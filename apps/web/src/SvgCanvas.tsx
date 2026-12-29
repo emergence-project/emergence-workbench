@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { outputsApi, type OutputRow } from './api'
 import { moveSvg, setSvgText, svgTags } from './svgEdit'
 import { t } from './i18n'
+import { phoneNow } from './phoneLayout'
 
 /** 이보다 크면 끌지 않고 그림만 보인다 (글자마다 다시 읽는다) */
 const MAX = 3 * 1024 * 1024
@@ -15,7 +16,7 @@ export function SvgCanvas({ rid, o, text, onChange, onKey }: { rid: string; o: O
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
   const [seen, setSeen] = useState<{ items: number; shapes: boolean; bad: boolean } | null>(null)
-  const phone = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 600px)').matches
+  const phone = phoneNow()
   const drag = !phone && text.length <= MAX
   const now = useRef({ text, onChange, onKey, ok: false })
   now.current = { ...now.current, text, onChange, onKey }

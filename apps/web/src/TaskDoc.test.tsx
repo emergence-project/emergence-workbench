@@ -7,9 +7,13 @@ import { sourceRecordText } from '@rw/core'
 import type { ChatRow } from '@rw/core/contract/agentChats'
 import type { Claim, TaskMarks, TaskRuns, TaskV2 } from '@rw/core/contract/tasks'
 import type { Task } from './api'
+import { setRightMode } from './noteScreen'
 import { qk } from './queries'
 import { TaskDoc } from './TaskDoc'
 import { TaskDocInfo } from './TaskDocInfo'
+import { approvedNotice } from './TaskHead'
+import { taskRefs } from './TaskLinks'
+import { markPlanSeen, planMark } from './taskPlanSeen'
 import { ConvertBanner } from './TaskConvert'
 import { HandedCard } from './TaskHandOver'
 import { holderGone, taskMain } from './taskHolder'
@@ -32,6 +36,8 @@ const wrap = (node: ReactNode, fill?: (q: QueryClient) => void) => { const q = n
 const html = (t: ReturnType<typeof task>, o: { marks?: Partial<TaskMarks> | null; canWrite?: boolean } = {}) => wrap(
   <TaskDoc rid="r" task={t} v2={t.v2} canWrite={o.canWrite ?? true} topics={[]} onSaved={() => {}} tocOwner={null} />,
   (q) => { q.setQueryData(qk.taskRuns('r', 't'), RUNS); if (o.marks !== null) q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t, o.marks)) })
+/** 머리줄만 */
+const head = (h: string) => h.slice(h.indexOf('data-ui="작업 머리줄"'), h.indexOf('data-ui="작업 머리"'))
 const count = (s: string, x: string) => s.split(x).length - 1
 
 describe('C1 · C2 다섯 절과 주장 카드', () => {
@@ -45,14 +51,57 @@ describe('C1 · C2 다섯 절과 주장 카드', () => {
     expect(card > at[1]! && card < at[2]!).toBe(true)
     expect(h).toContain('>주장 C-01<')
   })
-  it('plan-by: agent면 주의 태그와 「이대로 확인」, user면 둘 다 없고 「수정」만', () => {
-    const a = html(task({ planBy: 'agent' }))
-    expect(a).toMatch(/class="[^"]*tag[^"]*caution[^"]*"[^>]*>에이전트 제안 · 미확인/)
-    expect(a).toContain('이대로 확인')
+  it('plan-by: agent면 주의 태그와 머리줄의 「계획 승인」, user면 둘 다 없고 「수정」만', () => {
+    const a = html(task({ planBy: 'agent', status: { top: 'confirm', reasons: [{ kind: 'plan-confirm', count: 1 }] } as never }, { resultAt: undefined }))
+    expect(a).toMatch(/class="[^"]*tag[^"]*caution[^"]*"[^>]*>에이전트 제안 · 승인 전/)
+    expect(head(a)).toMatch(/class="btn[^"]*primary[^"]*"[^>]*data-ui="계획 승인"|data-ui="계획 승인"[^>]*class="btn[^"]*primary/)
+    expect(head(a)).toContain('계획 승인 대기')
+    // 단추가 말하는 사유는 되풀이하지 않는다
+    expect(head(a)).not.toContain('내 차례')
+    expect(a).toContain('자동으로 시작하지는 않으니')
+    // 이미 보고한 작업에는 시작하라는 말이 없다
+    expect(html(task({ planBy: 'agent' }))).not.toContain('자동으로 시작하지는 않으니')
+    expect(html(task({ planBy: 'agent' }), { canWrite: false })).not.toContain('data-ui="계획 승인"')
     const u = html(task())
-    expect(u).not.toContain('에이전트 제안 · 미확인')
-    expect(u).not.toContain('이대로 확인')
+    for (const x of ['에이전트 제안', 'data-ui="계획 승인"', 'data-ui="승인하면"']) expect(u).not.toContain(x)
     expect(u).toContain('>수정<')
+  })
+  it('승인 뒤 알림은 저절로 시작하지 않는다고 말하고 대화를 열 수 있다. 이미 보고한 작업에는 시작하라고 하지 않는다', () => {
+    const open = vi.fn()
+    const [text, action] = approvedNotice(task({}, { resultAt: undefined }), open)
+    expect(text).toContain('시작은 오른쪽 에이전트 칸에서 말해 주세요')
+    action?.run()
+    expect(open).toHaveBeenCalledOnce()
+    expect(approvedNotice(task(), open)).toEqual(['계획을 승인했습니다'])
+    expect(approvedNotice(task({}, { resultAt: undefined }), open, true)[0]).toContain('시작하라고 보냈습니다')
+    expect(approvedNotice(task({}, { resultAt: undefined }), open, false)[0]).toContain('보내지 못했습니다')
+  })
+  it('시작할 대화가 있고 보고가 없으면 「승인하고 시작」이 주 단추다. 이미 보고했으면 없다', () => {
+    const row = { id: 'c-1', rid: 'r', title: '맡은 대화', state: 'idle' } as unknown as ChatRow
+    const show = (more: Partial<Task>) => { const t = task({ planBy: 'agent' }, more); return wrap(<TaskDoc rid="r" task={t} v2={t.v2} canWrite topics={[]} onSaved={() => {}} tocOwner={null} />, (q) => { q.setQueryData(qk.taskRuns('r', 't'), RUNS); q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)); q.setQueryData(qk.agentChatList('r', false), { chats: [row] }) }) }
+    const h = show({ resultAt: undefined })
+    expect(head(h)).toContain('data-ui="계획 승인"')
+    expect(head(h)).toContain('data-ui="승인하고 시작"')
+    expect(count(head(h), 'primary')).toBe(1)
+    expect(h).toContain('대화가 바로 일을 시작합니다')
+    expect(h).not.toContain('자동으로 시작하지는 않으니')
+    expect(show({})).not.toContain('data-ui="승인하고 시작"')
+  })
+  it('지난번에 본 계획과 다르면 「계획이 바뀜 · 승인 전」 태그 하나다', () => {
+    const saved = new Map([['rw-task-plan-seen', JSON.stringify({ 'r/t': planMark('옛 계획') })]])
+    vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v), removeItem: () => undefined })
+    try {
+      const h = html(task({ planBy: 'agent' }))
+      expect(h).toContain('계획이 바뀜 · 승인 전')
+      expect(h).not.toContain('에이전트 제안 · 승인 전')
+      markPlanSeen('r/t', planMark('### 목표\n\n목표 글'))
+      expect(html(task({ planBy: 'agent' }))).toContain('에이전트 제안 · 승인 전')
+    } finally { vi.unstubAllGlobals() }
+  })
+  it('제목 옆에 고치기 단추가 있고, 쓸 수 없거나 닫은 작업에는 없다', () => {
+    expect(html(task())).toContain('data-ui="작업 제목 고치기"')
+    expect(html(task(), { canWrite: false })).not.toContain('data-ui="작업 제목 고치기"')
+    expect(html(task({ closed: { kind: 'pause', at: '2026-12-20 10:00' } }))).not.toContain('data-ui="작업 제목 고치기"')
   })
   it('주제 후보는 네 칸이고, 기대는 주장이 없으면 그렇다고 적는다. 「안 됨」을 보인다', () => {
     const h = html(task({ claims: [claim({ negative: true })] }, { next: [{ task: '후보', near: 'N', gap: 'G', first: 'F' }, { task: '보통 일' }] } as Partial<Task>))
@@ -68,12 +117,10 @@ describe('C1 · C2 다섯 절과 주장 카드', () => {
 })
 
 describe('맡은 대화가 없는 작업 (12/26)', () => {
-  it('맡은 대화가 없으면 「주 대화에 말하기」만 있고, 닫았으면 없다', () => {
+  it('맡은 대화가 없으면 본문에 카드나 단추를 두지 않고, 5절에 오른쪽 에이전트 칸을 알린다 (12/28)', () => {
     const h = html(task({ chat: undefined }))
-    expect(h).toContain('맡은 대화가 없습니다. 확인과 판정은 그대로 할 수 있습니다.')
-    expect(h).toContain('data-ui="주 대화에 말하기"')
-    for (const x of ['data-ui="대화 복원"', '새 대화에 맡기기']) expect(h).not.toContain(x)
-    expect(html(task({ chat: undefined, closed: { kind: 'done', at: '2026-12-20 10:00' } }))).not.toContain('data-ui="주 대화에 말하기"')
+    for (const x of ['data-ui="맡은 대화 없음"', '주 대화에 말하기', 'data-ui="대화 복원"', '새 대화에 맡기기']) expect(h).not.toContain(x)
+    expect(h).toContain('오른쪽 에이전트 칸에 말합니다.')
   })
 })
 
@@ -173,9 +220,8 @@ describe('C7 · C8 의견과 닫기', () => {
     const no = html(task({ claims: [sent], chat: undefined }), { marks: { delivery: 'no-chat' } })
     expect(no).toContain('프로젝트의 주 대화를 한 번 열면 받을 수 있습니다')
     expect(no).not.toContain('다시 보내기')
-    // 같은 말을 하는 카드 둘이 겹치지 않고, 주 대화에 말하기는 그 카드에 하나다
+    // 같은 말을 하는 카드 둘이 겹치지 않는다
     expect(no).not.toContain('data-ui="맡은 대화 없음"')
-    expect(no.split('data-ui="주 대화에 말하기"')).toHaveLength(2)
     const unsent = html(task({ claims: [sent] }), { marks: { delivery: 'unsent' } })
     expect(unsent).toContain('의견 전달 못 함')
     expect(unsent).toContain('아직 대화에 보내지 못했습니다')
@@ -189,20 +235,27 @@ describe('C7 · C8 의견과 닫기', () => {
     expect(h).toContain('의견 전달 못 함')
     expect(h).not.toContain('의견 다시 보내기')
   })
-  it('주장이 없는 작업은 2절에 「완료 조건 확인」이 있고, 보고 전에는 없다', () => {
-    expect(html(task({ claims: [] }))).toMatch(/<button[^>]*>완료 조건 확인/)
-    const h = html(task({ claims: [] }, { resultAt: undefined }))
+  it('주장이 없는 작업은 머리줄에 「완료 조건 확인」이 있고, 확인한 뒤에는 「확인 취소」다. 보고 전에는 둘 다 없다', () => {
+    const w = html(task({ claims: [], status: { top: 'confirm', reasons: [{ kind: 'end-confirm', count: 1 }] } as never }))
+    expect(head(w)).toMatch(/<button[^>]*>완료 조건 확인/)
+    const c = html(task({ claims: [], endConfirmedAt: '2026-12-20 09:30', status: { top: 'done', reasons: [] } as never }))
+    expect(head(c)).toMatch(/<button[^>]*>확인 취소/)
+    expect(head(c)).toContain('해결')
+    expect(c).toContain('확인함')
+    // 확인한 뒤에 새 보고가 왔으면 확인한 것이 아니다
+    expect(html(task({ claims: [], endConfirmedAt: '2026-12-20 08:30' }))).not.toContain('확인함')
+    const h = html(task({ claims: [], status: { top: 'agent', note: 'first-report', reasons: [] } as never }, { resultAt: undefined }))
     expect(h).toContain('첫 보고를 기다립니다')
-    expect(h).not.toMatch(/<button[^>]*>완료 조건 확인/)
+    expect(h).not.toMatch(/<button[^>]*>(완료 조건 확인|확인 취소)/)
   })
-  it('닫은 작업에는 다시 열기만 있고 판정 · 수정 · 닫기 단추가 없다. 끝난 작업에는 「이대로 끝냄」이 없다', () => {
+  it('닫은 작업에는 머리줄에 다시 열기만 있고 판정 · 수정 단추가 없다. 판정할 주장이 있으면 머리줄에 단추가 없다', () => {
     const c = html(task({ closed: { kind: 'drop', at: '2026-12-20 11:00', note: '까닭' }, status: { top: 'closed', note: 'drop', reasons: [] } as never }))
-    expect(c).toContain('다시 열기')
+    expect(head(c)).toContain('다시 열기')
+    expect(head(c)).toContain('폐기')
     expect(c).toContain('까닭')
-    for (const x of ['data-ui="주장 승인"', 'data-ui="작업 닫기"', '>수정<']) expect(c).not.toContain(x)
-    const d = html(task({ status: { top: 'done', reasons: [] } as never }))
-    expect(d).not.toContain('이대로 끝냄')
-    expect(d).toContain('작업 멈추기')
+    for (const x of ['data-ui="주장 승인"', '>수정<']) expect(c).not.toContain(x)
+    expect(head(html(task()))).not.toContain('class="btn')
+    expect(head(html(task(), { canWrite: false }))).not.toContain('<button')
   })
   it('바뀐 주장은 새 주장으로 가는 링크와 까닭을 보인다', () => {
     const h = html(task({ claims: [claim({ replacedBy: 'C-05' })] }))
@@ -217,14 +270,56 @@ describe('C10 · C16 부록과 정보 칸', () => {
     expect(h).toMatch(/data-ui="실행 칩"[^>]*>R1/)
     expect(h).toMatch(/data-ui="실행 줄"[^>]*data-ui-item="R1"|data-ui-item="R1"[^>]*data-ui="실행 줄"/)
   })
-  it('정보 칸은 형식 · 1절 · 담당 대화 · 세 신호를 보인다. 노트 편입은 노트 링크에서 센 주장 수다', () => {
+  it('정보 칸은 형식 · 1절 · 세 신호를 보인다. 노트 편입은 노트 링크에서 센 주장 수다', () => {
+    setRightMode('info')
     const t = task()
     const h = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)))
-    for (const x of ['format: 2', 'plan-by: user', '담당 대화', '저장하지 않고 계산', '주장 1개의 세 신호', '계산 1 · 문헌 0', '판정 대기 1']) expect(h).toContain(x)
+    for (const x of ['format: 2', 'plan-by: user', '저장하지 않고 계산', '주장 1개의 세 신호', '계산 1 · 문헌 0', '판정 대기 1']) expect(h).toContain(x)
     expect(h).not.toContain('노트 편입')
-    const note = (claim: string, file: string) => ({ claim, file, title: file, mark: 'm', hash: 'h', line: 1, reviewing: false })
-    const n = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => q.setQueryData(qk.claimNotes('r', 't'), [note('C-01', 'a'), note('C-01', 'b')]))
+    // 담당 대화는 링크 칸에 있다 (12/28)
+    expect(h).not.toContain('담당')
+    const n = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => q.setQueryData(qk.claimNotes('r', 't'), [inNote('C-01', 'a'), inNote('C-01', 'b')]))
     expect(n).toMatch(/노트 편입[\s\S]*1개 \(노트 링크에서 계산\)/)
+  })
+})
+
+const inNote = (claim: string, file: string) => ({ claim, file, title: file, mark: 'm', hash: 'h', line: 1, reviewing: false })
+
+describe('작업의 링크 칸 (12/28)', () => {
+  const NOTES = ['workbench/notes/a/note.md', 'workbench/notes/b/note.md', 'workbench/notes/c/note.md'].map((file, i) => ({ file, title: `노트 ${'가나다'[i]}`, status: 'blocked' }))
+  const panel = (t: ReturnType<typeof task>, chats: object[] = [{ id: 'c-1', rid: 'r', title: '맡은 대화 제목', state: 'idle' }]) => {
+    setRightMode('links')
+    const h = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => {
+      q.setQueryData(qk.notes('r'), NOTES); q.setQueryData(qk.agentChatList('r'), { chats })
+      q.setQueryData(qk.tasks('r'), { tasks: [t, { ...task({ status: { top: 'judge', reasons: [], cautions: [] } as unknown as TaskV2['status'] }), id: 'other', title: '앞선 작업' }], diagnostics: [] })
+      q.setQueryData(qk.claimNotes('r', 't'), [inNote('C-02', NOTES[0]!.file), inNote('C-01', NOTES[0]!.file), inNote('C-01', 'y.md')])
+    })
+    setRightMode('info')
+    return h
+  }
+  it('참조한 노트 · 사용처 · 관련 대화를 노트와 같은 차례로 보인다. 참조한 노트는 종류로 나누고, 사용처의 오른쪽 끝은 주장 번호와 노트의 상태다', () => {
+    const h = panel(task({}, { references: ['workbench/notes/b/note.md', 'workbench/tasks/other.md'] }))
+    const at = ['참조한 노트', '사용처', '관련 대화'].map((x) => h.indexOf(`data-ui="${x}"`))
+    expect(at.every((x) => x > 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    expect(h).toMatch(/프로젝트 노트 1[\s\S]*노트 나[\s\S]*멈춤[\s\S]*작업 1[\s\S]*앞선 작업[\s\S]*data-ui="사용처"/)
+    expect(h).not.toContain('노트 다')
+    // 목록에 없는 노트는 번호만
+    expect([...h.slice(h.indexOf('data-ui="사용처"')).matchAll(/class="iv-state"><span title="([^"]+)"/g)].map((m) => m[1])).toEqual(['C-01 · C-02 · 멈춤', 'C-01'])
+    expect(h).toMatch(/맡은 대화 제목[\s\S]*담당/)
+  })
+  it('이 컴퓨터에 없는 대화는 그렇다고 알리고, 맡은 대화가 없으면 묶음이 숨는다', () => {
+    expect(panel(task(), [])).toContain('이 컴퓨터에 없음')
+    expect(panel(task({ chat: undefined }))).not.toContain('관련 대화')
+  })
+  it('글 속의 링크와 그대로 적은 경로가 가리키는 노트와 작업을 하나씩 센다', () => {
+    const refs = (text: string) => taskRefs('r', { id: 't', file: 'workbench/tasks/t.md' }, text, NOTES.map((n) => n.file))
+    const files = (text: string) => refs(text).notes.map((f) => f.split('/')[2])
+    // 이 작업 자신과 다른 프로젝트의 것은 세지 않는다
+    expect(refs('[앞](other.md) [나](t.md) [딴 곳](#/r/q/k/far) [주소](#/r/r/k/near) workbench/tasks/third.md').tasks).toEqual(['other', 'near', 'third'])
+    expect(files('[다](../notes/c/note.md#절) 그리고 `workbench/notes/a/note.md`, 다시 workbench/notes/c/note.md')).toEqual(['c', 'a'])
+    // 주제 폴더로 옮긴 뒤의 경로도 같은 노트다. 웹 주소와 없는 노트는 세지 않는다
+    expect(files('workbench/topics/t1/b/note.md https://example.org/workbench/notes/a/note.md workbench/notes/z/note.md')).toEqual(['b'])
   })
 })
 
@@ -277,12 +372,12 @@ describe('C11 맡은 대화', () => {
       expect(h).not.toContain('ac-new-dock')
     }
   })
-  it('맡은 대화를 보관했으면 의견을 모으는 동안에도 본문에 「대화 복원」과 「주 대화에 말하기」가 한 번씩 있다', () => {
+  it('맡은 대화를 보관했으면 의견을 모으는 동안에도 본문에 「대화 복원」이 한 번 있다', () => {
     const t = task({ claims: [claim({ verdict: 'send-back', reason: '표도' })] })
     for (const delivery of ['no-chat', 'waiting', 'unsent', 'none'] as const) {
       const h = wrap(<TaskDoc rid="r" task={t} v2={t.v2} canWrite topics={[]} onSaved={() => {}} tocOwner={null} />,
         (q) => { chats([row({ id: 'c-1', archived: true }), MAIN])(q); q.setQueryData(qk.taskRuns('r', 't'), RUNS); q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t, { delivery })) })
-      expect([delivery, count(h, 'data-ui="대화 복원"'), count(h, 'data-ui="주 대화에 말하기"')]).toEqual([delivery, 1, 1])
+      expect([delivery, count(h, 'data-ui="대화 복원"')]).toEqual([delivery, 1])
     }
   })
   it('어느 대화를 열지는 맡은 대화의 상태와 주 대화로 정한다.다른 컴퓨터의 대화는 그곳에서 일하므로 맡은 대화 그대로다', () => {
@@ -354,6 +449,6 @@ describe('C17 스위치', () => {
   it('켜지 않은 저장소의 형식 2 작업은 읽기만 하고 까닭을 적는다', () => {
     const h = html(task({ planBy: 'agent' }), { canWrite: false })
     expect(h).toContain('작업 형식 2로 쓰기를 켜지 않아')
-    for (const x of ['data-ui="주장 승인"', '이대로 확인', '>수정<', 'data-ui="작업 닫기"', '<textarea']) expect(h).not.toContain(x)
+    for (const x of ['data-ui="주장 승인"', 'data-ui="계획 승인"', '>수정<', 'data-ui="상태 버튼"', '<textarea']) expect(h).not.toContain(x)
   })
 })

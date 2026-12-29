@@ -1,0 +1,7 @@
+/* 대화와 노트를 잇는 링크 목록 (RelatedLinks.tsx, 12/28 사용자 승인 시안): 한 줄에 링크 칩, 시각이나 상태는 오른쪽 끝에 맞춘다 */
+.rel-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 28px; font-size: var(--fs-sm); }
+.rel-row .doc-chip { flex: 0 1 auto; }
+.rel-role { flex: none; font-size: var(--fs-xs); color: var(--text-3); }
+.rel-meta { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
+.rs-list:has(.rel-row) { gap: 0; }
+.ac-side-name .side-head-views { margin-left: auto; }

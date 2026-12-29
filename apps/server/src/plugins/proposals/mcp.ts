@@ -1,26 +1,27 @@
 // 에이전트 제안의 MCP 도구 (12/2 사용자 「관련 에이전트 도구도 제작해」). 도구는 앱 서버 API만 부른다.
 // - feedback_report: 모든 대화(앱 안 · 중앙 · 앱 밖)에서. 보고 수에는 한도가 없고(12/25 사용자 결정) 제안 기준(core PROPOSAL_CRITERIA)을 설명에 넣는다. 필수 칸이 빠지면 서버가 거절한다
 // - feedback_report_results: feedback_report를 가진 대화가 지난 보고의 검수 결과를 읽는다 (12/2 피드백 「에이전트 제안」 #3)
-// - feedback_reports · feedback_screen: 앱이 연 검수 대화에서만
+// - feedback_reports · feedback_screen · feedback_accept(받기 카드, 12/27): 앱이 연 검수 대화에서만
 // 설명은 ASD-STE100 원칙으로 쓴다: 짧은 평서문, 한 문장 한 사실, 정해진 용어
 // 12/2 사용자 「에이전트 입장에서 필요한 기능이나 디자인 또는 개선점을 자유롭게 제시 … 에이전트를 통한 앱의 자기 개선」: 기능 제안도 받는다(분야 「도구 · 기능 필요」).
 // 근거 없는 것을 거르는 일은 검수(제안 기준 ②)만 한다
 import { z } from 'zod'
 import { EVIDENCE_KINDS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYPES, REPORT_URGENCIES, Reports, SCREEN_BATCH, SCREEN_VERDICTS } from '@rw/core/contract/proposals'
-import { PROPOSAL_CRITERIA, RAISE_MAX, resultsText } from '@rw/core/plugins/proposals'
+import { ACCEPT_MAX, AcceptAsked } from '@rw/core/contract/acceptCard'
+import { PROPOSAL_CRITERIA, resultsText } from '@rw/core/plugins/proposals'
 import type { McpDeps } from '../index.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 
 const text = (s: string) => ({ content: [{ type: 'text' as const, text: s }] })
 
 /** 연결 안내 한 줄 (대화가 정해진 연결) */
-export const PROPOSALS_INSTRUCTIONS = 'Help the app improve itself: when something in the app gets in your way, or you need a tool or feature that it does not have, send a feedback_report if the problem meets the five criteria in the description of that tool, and continue your work. Read feedback_report_results first to see whether it was already reported and what the screening decided.'
+export const PROPOSALS_INSTRUCTIONS = 'Help the app improve itself: when something in the app gets in your way, or you need a tool or feature that it does not have, send a feedback_report if the problem meets the five criteria in the description of that tool, and continue your work. Search feedback_report_results with query first to see whether it was already reported and what the screening decided.'
 
 export const REPORT_DESCRIPTION = [
   'Report one problem in the app, or one tool or feature that you needed, so that the app improves itself through its agents. A screening conversation checks the report later with the same criteria. The user sees it only if the screening raises it.',
   'Criteria. Send a report only when all five are true. The number of reports has no limit.',
   ...PROPOSAL_CRITERIA.map((c) => `${c.n}. ${c.en}`),
-  'For criterion 3, read feedback_report_results before you send.',
+  'For criterion 3, search feedback_report_results with query before you send.',
   'Do not use this tool for feedback that the user asks you to leave. For that, use feedback_add: it opens a card in the conversation and the user files it.',
   'Design problems include: a color, font size, weight or radius that is not a variable in apps/web/src/tokens.css; a value that exists for light but not for dark (or the reverse); a part, symbol, button name or term that does not match .agents/design/design-system.md, or two that conflict (for example two symbols for one action); overlap or clipping. A line that scripts/ci/check-design.mjs reports is a tool record. A problem that the check does not find (for example text that overlaps in dark mode) is the most useful to report; give a picture from pnpm shots when you can.',
   'The app adds the conversation, the agent and the model. After you send it, continue your work. Do not wait for an answer.',
@@ -59,18 +60,20 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
   // 보고한 쪽(과 다음 대화)이 검수 결과를 본다 (12/2 피드백 「에이전트 제안」 #3). 읽기만
   if (!conn.screen) server.registerTool('feedback_report_results', {
     title: 'Results of app problem reports',
-    description: 'The app problem reports sent so far (feedback_report), newest first, and what happened to each: waiting, held, raised to the user, dropped or merged by the screening with its reasons and criterion, accepted or rejected by the user, and the user\'s notes. Read it before you send a report, so you do not send the same problem twice and you learn which reports were useful. mine: true shows only the reports of this conversation.',
+    description: 'The app problem reports sent so far (feedback_report) and what happened to each. Before you send a report, search all reports with query, so you do not send the same problem twice. The list is short: id, state, screening verdict with criterion or merge target, and the problem in one sentence. Without query it shows the newest reports. Give id to read one report in full: evidence, the reasons of the screening and the user\'s notes. mine: true shows only the reports of this conversation.',
     inputSchema: {
+      query: z.string().max(200).optional().describe('Words to find in all reports, separated by spaces: a tool, file, screen name or error. One matching word is enough; reports that match more words come first'),
+      id: z.string().max(60).optional().describe('One report id (r-...), to read that report in full. The other fields are then ignored'),
       mine: z.boolean().optional().describe('Only the reports of this conversation'),
       max: z.number().int().min(1).max(50).optional().describe('How many reports (default 20)'),
     },
     annotations: deps.ro,
-  }, async ({ mine, max }) => {
+  }, async ({ mine, max, query, id }) => {
     const r = await deps.read('/api/proposals/reports')
     if (!r.ok) return r.error
     const b = Reports.safeParse(r.body)
     if (!b.success) return text('The app server answered in a shape this entrance does not know (the entrance and the running app are different versions).')
-    return text(resultsText(b.data.reports, { chat: conn.id!, ...(mine && { mine }), ...(max && { max }) }))
+    return text(resultsText(b.data.reports, { chat: conn.id!, ...(mine && { mine }), ...(max && { max }), ...(query && { query }), ...(id && { id: id.trim() }) }))
   })
   if (!conn.screen) return
   server.registerTool('feedback_reports', {
@@ -88,10 +91,10 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     title: 'Screen reports',
     description: [
       'Record your verdict on one or more reports. Give one item for each report.',
-      `올림 (raise): the user sees it. At most ${RAISE_MAX} in this screening.`,
+      '올림 (raise): the user sees it. Raise every report that meets the criteria. The number has no limit.',
       '합침 (merge): the same problem is already reported. Give into: the report id or the feedback key. Do not merge into a feedback item that is already done: the app refuses it.',
       '거름 (drop): the report fails a criterion. Give criterion: the number (1-5).',
-      '보류 (hold): you could not check the evidence. The next screening checks it again.',
+      '보류 (hold): you could not check the evidence. The next screening checks it again. Do not hold a report because of the number of raised reports.',
       'reasons: one to five lines, one fact each. They show as a numbered list in the 검수 row of the report. Give type, importance and urgency only when you change them.',
       'If one item is wrong, the app records nothing. Then fix the item and call again.',
       'If the user says in this conversation that one of your verdicts is wrong, check it again and call feedback_screen for that report with the new verdict. This works only for verdicts of this conversation, only after the user wrote here, and not after the user accepted, rejected or restored the report.',
@@ -114,5 +117,23 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     if (!r.ok) return r.error
     const b = z.object({ saved: z.number(), raised: z.number() }).parse(r.body)
     return text(`Recorded ${b.saved} verdicts (${b.raised} raised). The feedback screen shows them now.`)
+  })
+  // 12/27 피드백 「검수 대화 › 받기」: 사용자가 대화에서 받자고 한 보고들을 카드 하나로 묻는다. 받는 것은 사용자의 누름뿐이다
+  server.registerTool('feedback_accept', {
+    title: 'Ask to accept reports',
+    description: [
+      'Open one card that asks the user to accept reports as feedback. Use it only when the user says in this conversation that they want to accept reports.',
+      'Put all the reports the user named in one call. The card lists them, and the user can leave some out.',
+      'This tool accepts nothing. Only the user answers the card; you cannot. The answer comes with the next message.',
+      'A raised (올림) or waiting (대기, 보류) report can be accepted. A dropped report cannot: judge it again first.',
+      'A new card replaces the open one.',
+    ].join('\n'),
+    inputSchema: { ids: z.array(z.string().min(1).max(60)).min(1).max(ACCEPT_MAX).describe('Report ids (r-...) that the user wants to accept') },
+    annotations: deps.writeOnce,
+  }, async (a) => {
+    const r = await deps.write('/api/proposals/accept-ask', { chat: conn.id!, ids: a.ids })
+    if (!r.ok) return r.error
+    const b = AcceptAsked.parse(r.body)
+    return text(`Card ${b.card} asks the user to accept ${b.count} reports${b.replaced ? ', in place of the earlier card' : ''}. Nothing is accepted yet. Tell the user in one short line that the card waits for their answer, and do not say that the reports are accepted.`)
   })
 }

@@ -1,14 +1,12 @@
 // 에이전트 제안의 검수 (12/2 사용자 결정 「불필요한 기능을 slop으로 제시하지 않도록 모아서 단체로 점검하는 검수자」).
-// 보고한 대화가 아닌 검수 대화(대화 종류 「피드백 검수」, 기본 읽기만 · Opus)를 앱이 연다: 하루 한 번 22:00, 또는 검수 전 보고가 8건이면.
-// 기다리는 보고가 없으면 열지 않는다. 비용 · 실패: 하루 3번까지, 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 연 검수는 앞 검수 1시간 뒤부터,
-// 검수가 오류로 끝났으면 1시간 쉰다. 다른 컴퓨터가 서버면 저절로 열지 않는다(「지금 검수」는 된다)
-import { localDate } from '@rw/core'
-import { PROPOSAL_CRITERIA, RAISE_MAX, SCREEN_AT, SCREEN_WAITING, toScreen, unscreened, levelOf } from '@rw/core/plugins/proposals'
+// 보고한 대화가 아닌 검수 대화(대화 종류 「피드백 검수」, 기본 읽기만 · Opus)를 앱이 연다: 설정의 수면시간이 끝나는 때부터 반복주기마다 (12/28, 시각의 계산은 @rw/core screen-schedule.ts).
+// 그 시각에 기다리는 보고가 없으면 건너뛴다. 비용 · 실패: 한 시각에 한 번만 열고(오류로 끝나도 다음 시각에), 수면시간에는 열지 않고, 도는 검수가 있으면 겹쳐 열지 않고,
+// 검수가 오류로 끝났으면 1시간 쉰다. 다른 컴퓨터가 서버면 저절로 열지 않고, 서버를 정하지 않았으면 맡은 한 컴퓨터만 연다(round.ts, 12/27). 「지금 검수」는 도는 검수가 없고 검수할 보고가 있으면 늘 연다 (12/27)
+import { screenSlot, type ScreenPlan } from '@rw/core'
+import { PROPOSAL_CRITERIA, toScreen, levelOf } from '@rw/core/plugins/proposals'
 import { SCREEN_BATCH, type Report } from '@rw/core/contract/proposals'
 
-/** 하루에 여는 검수 대화 수 (「지금 검수」 포함) */
-export const SCREENS_PER_DAY = 3
-/** 대기 수로 다시 열기 · 오류 뒤 쉬는 때 */
+/** 오류 뒤 쉬는 때 */
 export const SCREEN_GAP_MS = 60 * 60_000
 /** 이만큼 보류한 보고는 저절로 여는 검수의 까닭이 되지 않는다 */
 export const HOLD_MAX = 2
@@ -17,34 +15,36 @@ export const HOLD_MAX = 2
 export const userWrote = (items: readonly { kind: string; at: string; relayed?: boolean | undefined }[], since: number): boolean =>
   items.some((it) => it.kind === 'user' && !it.relayed && Date.parse(it.at) > since)
 
-export interface ScreenRun { id: string; state: string; created: string; live: boolean }
+/** byUser = 「지금 검수」로 열었다 (판정 파일에 남기는 표시) */
+export interface ScreenRun { id: string; state: string; created: string; live: boolean; byUser?: boolean }
 
-/** 지금 검수 대화를 열지와 그 까닭. manual = 「지금 검수」 */
-export function screenDue(o: { reports: Report[]; runs: ScreenRun[]; now: Date; manual?: boolean; elsewhere?: boolean }): { open: boolean; why: string } {
+/**
+ * 지금 검수 대화를 열지와 그 까닭. manual = 「지금 검수」, plan = 설정의 수면시간과 반복주기.
+ * 검수 시각이 지나고 아직 검수하지 않았으면 연다: 10분마다 보고 맡는 데 한 차례가 더 들어, 정각보다 늦게 열린다. 그 시각 뒤에 온 보고만 있으면 다음 시각까지 기다린다
+ */
+export function screenDue(o: { reports: Report[]; runs: ScreenRun[]; now: Date; plan: ScreenPlan; manual?: boolean; elsewhere?: boolean }): { open: boolean; why: string } {
   const { reports, runs, now } = o
   if (runs.some((r) => r.live)) return { open: false, why: 'running' }
   // 두 번 보류한 보고는 저절로 다시 열지 않는다 (같은 보고로 매일 검수가 열리지 않게). 「지금 검수」와 다른 보고의 검수에서는 다시 본다
   const pending = toScreen(reports).filter((r) => o.manual || (r.holds ?? 0) < HOLD_MAX)
   if (!pending.length) return { open: false, why: 'empty' }
-  const today = localDate(now)
-  const todays = runs.filter((r) => localDate(new Date(r.created)) === today)
-  if (todays.length >= SCREENS_PER_DAY) return { open: false, why: 'limit' }
   if (o.manual) return { open: true, why: 'manual' }
+  if (!o.plan.screenEvery) return { open: false, why: 'off' }
   if (o.elsewhere) return { open: false, why: 'elsewhere' }
   const last = runs.map((r) => Date.parse(r.created)).filter((n) => !Number.isNaN(n)).sort((a, b) => b - a)[0]
   const lastRun = runs.find((r) => Date.parse(r.created) === last)
   if (last !== undefined && lastRun?.state === 'error' && now.getTime() - last < SCREEN_GAP_MS) return { open: false, why: 'failed' }
-  const [h, m] = SCREEN_AT.split(':').map(Number)
-  const at = new Date(now); at.setHours(h!, m!, 0, 0)
-  if (now >= at && (last === undefined || last < at.getTime())) return { open: true, why: 'daily' }
-  if (unscreened(reports).length >= SCREEN_WAITING && (last === undefined || now.getTime() - last >= SCREEN_GAP_MS)) return { open: true, why: 'waiting' }
-  return { open: false, why: 'not-due' }
+  const slot = screenSlot(o.plan, now)?.getTime()
+  if (slot === undefined) return { open: false, why: 'asleep' }
+  if (last !== undefined && last >= slot) return { open: false, why: 'not-due' }
+  return pending.some((r) => Date.parse(r.at) <= slot) ? { open: true, why: 'slot' } : { open: false, why: 'not-due' }
 }
 
 /** 제안 기준(보내는 에이전트가 읽는 것과 같은 글)과, 어긋난 보고에 내릴 판정 */
 const CRITERIA_LINES = [
   ...PROPOSAL_CRITERIA.map((c) => `${c.n}. ${c.ko}`),
   '판정: 1 · 4에 어긋나면 거름. 2는 직접 확인한다. 근거가 없으면 거름, 확인하지 못하면 보류. 3에 어긋나면 합침(합칠 곳을 적는다). 5에 어긋나면 중요도를 낮추거나 거름.',
+  '올림: 기준에 맞으면 모두 올린다. 올리는 수에는 한도가 없고, 수 때문에 보류하지 않는다. 지난 검수가 수 때문에 보류한 보고도 기준으로 다시 판정한다.',
   '사용자가 정한 것은 결정 기록 · docs/rules/registry.json · 반려한 피드백에서 본다.',
 ]
 
@@ -57,16 +57,17 @@ export function screenPrompt(n: number): string {
     '1. feedback_reports로 검수할 보고, 기준, 사용자가 되살린 것과 거절한 것, 지금 피드백 목록을 읽는다. ' +
       `보고는 오래된 것부터 ${SCREEN_BATCH}건까지 준다. 더 기다린다고 적혀 있으면 판정한 뒤 다시 읽는다. 남은 것이 없을 때까지 되풀이한다.`,
     '2. 보고마다 근거를 직접 확인한다: 파일 읽기(Read · Grep)로만 본다. 이 대화는 읽기만이라 명령은 막힌다. 다시 시도하지 않는다. 겹침은 feedback_reports의 보고 · 피드백 · 열린 PR 목록으로 본다.',
-    `3. feedback_screen으로 판정한다. 올림은 이번 검수에 ${RAISE_MAX}건까지다. 판정마다 근거를 번호 목록(reasons, 한 줄에 한 사실, 다섯 줄까지)으로 적는다. 유형(수정 · 제안 · 질문)이 맞지 않으면 다시 매긴다(type).`,
+    '3. feedback_screen으로 판정한다. 판정마다 근거를 번호 목록(reasons, 한 줄에 한 사실, 다섯 줄까지)으로 적는다. 유형(수정 · 제안 · 질문)이 맞지 않으면 다시 매긴다(type).',
     '4. 끝나면 이 대화에 짧게 적는다: 올린 것, 거른 것과 걸린 기준, 보류한 것과 까닭.',
     '',
     '기준:',
     ...CRITERIA_LINES,
     '',
     '사용자가 되살린 보고는 사용자가 그 거름에 동의하지 않은 것이다. 비슷한 보고를 같은 까닭으로 거르지 않는다.',
-    '중요도 · 긴급은 근거에 맞게 다시 매긴다(importance · urgency). 확신이 없으면 올리지 말고 보류한다.',
+    '중요도 · 긴급은 근거에 맞게 다시 매긴다(importance · urgency). 근거를 확인하지 못했으면 올리지 말고 보류한다.',
     '합침은 끝나지 않은 피드백 · 보고 · 열린 PR에만 한다. 반영이 끝난 피드백에는 합치지 않는다(앱이 거절한다): 같은 문제가 남아 있으면 올리고 까닭에 그 키를 적는다.',
     '사용자가 이 대화에서 판정이 틀렸다고 하면 그 보고를 다시 확인하고 feedback_screen으로 다시 판정한다(이 대화의 판정만, 사용자가 받기 · 거절 · 복원하기 전까지).',
+    '사용자가 이 대화에서 보고를 받자고 하면 feedback_accept로 그 보고들의 받기 카드를 연다. 받는 것은 사용자가 카드에서 누를 때뿐이다. 사용자가 말하기 전에는 열지 않는다.',
   ].join('\n')
 }
 
@@ -100,7 +101,7 @@ export function queueText(o: { reports: Report[]; feedback: { key: string; text:
   const others = o.reports.filter((r) => r.state !== '대기').slice(0, 30)
   const fb = o.feedback.filter((f) => !f.done).slice(0, 40)
   return [
-    `# 검수할 보고 ${pending.length}건${left ? ` 가운데 오래된 것부터 ${shown.length}건` : ''} (올림은 이번 검수를 통틀어 ${RAISE_MAX}건까지)`,
+    `# 검수할 보고 ${pending.length}건${left ? ` 가운데 오래된 것부터 ${shown.length}건` : ''}`,
     ...(left ? [`${left}건이 더 기다린다. 아래 ${shown.length}건을 feedback_screen으로 판정한 뒤 feedback_reports를 다시 읽는다.`] : []),
     ...(held ? [`이 검수에서 보류한 ${held}건은 다음 검수가 본다.`] : []),
     ...(shown.length ? shown.map(one) : ['없음']),

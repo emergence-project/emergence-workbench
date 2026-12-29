@@ -1,12 +1,12 @@
 /**
  * 대화가 쓰는 바깥 MCP 서버 (설정 › 에이전트 › 에이전트 도구와 연결 › 대화가 쓰는 도구, 12/2 시안 「에이전트 설정 탭 넷」 4절).
- * 목록은 대화가 도는 컴퓨터의 Claude Code 사용자 설정(~/.claude.json mcpServers)이고, 쓰는 대화(종류)는 그 컴퓨터의 앱 설정에 둔다.
+ * 목록은 대화가 도는 컴퓨터의 Claude Code 사용자 설정(~/.claude.json mcpServers)이고, 쓰는 환경(명세 138)은 그 컴퓨터의 앱 설정에 둔다.
  * 서버 routes/agentMcp.ts · 화면 api/agentMcp.ts. 화면에는 명령의 첫 낱말 · 주소의 호스트 · 열쇠 이름만 보낸다(열쇠 값 · 인자는 보내지 않는다)
  */
 import { z } from 'zod'
-import { CONV_KINDS } from '../agent-kinds.js'
+import { CHAT_ENVS, CONV_KINDS } from '../agent-kinds.js'
 
-/** 쓰는 대화: 모든 대화 · 쓰지 않음 · 한 종류 (하위 대화는 맡은 일, 기록은 프로젝트 대화를 따른다) */
+/** 옛 「쓰는 대화」: 모든 대화 · 쓰지 않음 · 한 종류. 앞 버전의 앱과 주고받고, 앞 버전이 적은 값을 옮길 때만 쓴다 (서버 agentMcp.ts envsFromUse) */
 export const McpUse = z.union([z.literal('all'), z.literal('off'), z.enum(CONV_KINDS)])
 export const MCP_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/
 
@@ -18,6 +18,8 @@ export const AgentMcpServer = z.object({
   /** 열쇠 이름 (환경 변수 · 머리). 값은 보내지 않는다 */
   keys: z.array(z.string()),
   use: McpUse,
+  /** 쓰는 환경. 앞 버전의 서버가 보낸 답에는 없다: 받은 컴퓨터가 use로 채운다 (서버 routes/agentMcp.ts) */
+  envs: z.array(z.enum(CHAT_ENVS)).optional(),
 }).strict()
 
 export const AgentMcpList = z.object({
@@ -37,7 +39,8 @@ export const AgentMcpAddBody = z.object({
   keys: z.array(Key).max(10).default([]),
   use: McpUse.default('all'),
 }).strict().refine((b) => !!b.command !== !!b.url, { message: 'Expected a command or a URL' })
-export const AgentMcpUseBody = z.object({ use: McpUse }).strict()
+/** 환경 하나에서 켜고 끈다. { use }는 앞 버전의 앱이 보낸다 */
+export const AgentMcpUseBody = z.union([z.object({ env: z.enum(CHAT_ENVS), on: z.boolean() }).strict(), z.object({ use: McpUse }).strict()])
 
 export type McpUse = z.infer<typeof McpUse>
 export type AgentMcpServer = z.infer<typeof AgentMcpServer>

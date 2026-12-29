@@ -34,8 +34,9 @@ let failed = false
 async function caseOf(name, viewport, colorScheme) {
   if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
   const browser = await chromium.launch(chromiumLaunch([])) // 셸 격리 안의 브라우저는 컨텍스트를 하나만 연다
+  let page
   try {
-    const page = await (await browser.newContext({ viewport, colorScheme, reducedMotion: 'reduce', deviceScaleFactor: 2 })).newPage()
+    page = await (await browser.newContext({ viewport, colorScheme, reducedMotion: 'reduce', deviceScaleFactor: 2 })).newPage()
     page.setDefaultTimeout(10000)
     await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
     await page.route(`${base.origin}/api/**`, async (route) => {
@@ -75,7 +76,11 @@ async function caseOf(name, viewport, colorScheme) {
     assert.equal(wrong.join(' · '), '')
     console.log(`PASS ${name}`)
   } catch (e) { failed = true; console.error(`FAIL ${name}: ${e.message}`) }
-  finally { await browser.close().catch(() => {}) }
+  finally {
+    // 서버 답을 기다리는 가로채기(route.fetch)가 남은 채 닫으면, 처리기의 오류가 검사 전체를 멈춘다
+    await page?.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
+    await browser.close().catch(() => {})
+  }
 }
 
 for (const scheme of ['light', 'dark']) {
@@ -116,7 +121,11 @@ async function steps(name, act) {
     await act({ page, card, ui, on, answered, sent })
     console.log(`PASS ${name}`)
   } catch (e) { failed = true; await page?.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
-  finally { await browser.close().catch(() => {}) }
+  finally {
+    // 서버 답을 기다리는 가로채기(route.fetch)가 남은 채 닫으면, 처리기의 오류가 검사 전체를 멈춘다
+    await page?.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
+    await browser.close().catch(() => {})
+  }
 }
 await steps('question-card-own-then-next', async ({ card, ui, on, answered, sent }) => {
   await ui('질문 직접 쓰기').click()

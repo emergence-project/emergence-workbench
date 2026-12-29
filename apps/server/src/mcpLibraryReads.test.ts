@@ -133,9 +133,9 @@ describe('library_check', () => {
 })
 
 // 가짜 목록이 아니라 실제 라이브러리 폴더에서 찾는다 (12/26 피드백: 논문을 하나도 찾지 못함)
-describe('search_library', () => {
+describe('library_search', () => {
   const ids = async (query: string, kind?: string) => {
-    const r = await call('search_library', { query, ...(kind && { kind }) })
+    const r = await call('library_search', { query, ...(kind && { kind }) })
     expect(r.error, r.text).toBe(false)
     return (JSON.parse(r.text) as { id: string }[]).map((i) => i.id)
   }
@@ -165,18 +165,62 @@ describe('search_library', () => {
     const bib = path.join(lib, 'references.bib')
     fs.rmSync(bib)
     fs.symlinkSync(path.join(lib, 'gone.bib'), bib)
-    const dangling = await call('search_library', { query: 'peeling', kind: 'paper' })
+    const dangling = await call('library_search', { query: 'peeling', kind: 'paper' })
     expect(dangling.error).toBe(true)
     expect(dangling.text).toContain('references.bib')
     fs.rmSync(bib)
     fs.mkdirSync(bib)
-    expect((await call('search_library', { query: 'peeling' })).error).toBe(true)
+    expect((await call('library_search', { query: 'peeling' })).error).toBe(true)
     expect(() => withLibraryPapers([], undefined)).toThrow()
   })
 
-  it('the search dialog lists Markdown literature notes but not the paper library', async () => {
-    const { items } = (await app.inject({ url: '/api/search/catalog' })).json() as { items: { kind: string; id: string }[] }
-    expect(items.filter((i) => i.kind === 'paper').map((i) => i.id).sort()).toEqual(['onlyNote2020', 'peelSample2022'])
+  // 검색 창의 논문 찾기: 같은 목록에서, 찾을 때마다 맞은 몇 편만
+  describe('the search dialog', () => {
+    const papers = async (q: string, limit = 5) => (await app.inject({ url: `/api/search/papers?${new URLSearchParams({ q, limit: String(limit) })}` })).json() as { items: { id: string; title: string; authors: string[]; noteOnly?: true }[]; total: number; error?: string }
+
+    it('does not get papers or literature notes in the list it loads on opening', async () => {
+      const { items } = (await app.inject({ url: '/api/search/catalog' })).json() as { items: { kind: string }[] }
+      expect(items.length).toBeGreaterThan(0)
+      expect(items.filter((i) => i.kind === 'paper')).toEqual([])
+    })
+
+    it('finds a paper by each of the six fields, once, also when it has a literature note', async () => {
+      const before = snapshot()
+      for (const q of ['peelSample2022', 'peeling', 'somple', '2022', '0000.00001', '10.0000/peel', 'on peeling']) {
+        expect(await papers(q), q).toEqual({ items: [{ id: 'peelSample2022', title: 'Peeling', authors: ['Sömple'], year: '2022', eprint: '0000.00001' }], total: 1 })
+      }
+      expect((await papers('roe 2020')).items).toEqual([{ id: 'onlyNote2020', title: 'Only a note', authors: ['Roe'], year: '2020', noteOnly: true }])
+      expect(await papers('no-such-paper')).toEqual({ items: [], total: 0 })
+      expect(await papers('  ')).toEqual({ items: [], total: 0 })
+      expect(snapshot()).toEqual(before)
+    })
+
+    it('puts title matches first, sends only the first few, and follows a changed file', async () => {
+      const entry = (key: string, title: string, author: string) => `@article{${key},\n  title = {${title}},\n  author = {${author}}\n}`
+      const bib = path.join(lib, 'references.bib')
+      fs.writeFileSync(bib, [entry('a1', 'Other topic', 'Plum, Ann'), entry('b2', 'On the plum', 'Doe, Jane'), entry('c3', 'Plum trees', 'Doe, Jane'), ...Array.from({ length: 40 }, (_, i) => entry(`z${i}`, `Other ${i}`, 'Plum, Ann'))].join('\n'))
+      const r = await papers('plum', 3)
+      expect(r.items.map((i) => i.id)).toEqual(['c3', 'b2', 'a1'])
+      expect(r.total).toBe(43)
+      fs.writeFileSync(bib, entry('d4', 'Plum again', 'Doe, Jane'))
+      expect((await papers('plum')).items.map((i) => i.id)).toEqual(['d4'])
+    })
+
+    it('still finds literature notes and tells why when references.bib cannot be read', async () => {
+      const bib = path.join(lib, 'references.bib')
+      fs.rmSync(bib)
+      fs.symlinkSync(path.join(lib, 'gone.bib'), bib)
+      const dangling = await papers('peeling')
+      expect(dangling.items).toEqual([expect.objectContaining({ id: 'peelSample2022', noteOnly: true })])
+      expect(dangling.error).toContain('references.bib')
+      fs.rmSync(bib)
+      fs.mkdirSync(bib)
+      const folder = await papers('peeling')
+      expect(folder.error).toContain('references.bib')
+      expect(folder.error).not.toContain(lib) // 이 컴퓨터의 경로는 보이지 않는다
+      fs.rmdirSync(bib)
+      expect(await papers('peeling')).not.toHaveProperty('error') // 논문 목록이 아직 없는 라이브러리
+    })
   })
 })
 

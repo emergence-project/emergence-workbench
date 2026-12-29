@@ -19,6 +19,9 @@ export const queryClient = new QueryClient({
 export const qk = {
   researches: ['researches'] as const,
   library: ['library'] as const,
+  /** 라이브러리 맨 위의 운영 문서: 목록과 글 하나 */
+  libraryDocs: ['library', 'docs'] as const,
+  libraryDoc: (file: string) => ['library', 'docs', file] as const,
   project: (rid: string) => ['project', rid] as const,
   summary: (rid: string) => ['project', rid, 'summary'] as const,
   notes: (rid: string) => ['project', rid, 'notes'] as const,
@@ -76,12 +79,22 @@ export const qk = {
   /** 변경사항 (프로젝트 정보 › 변경사항 · 홈 카드의 수): 저장소의 거의 모든 파일에서 뽑으므로 현황처럼 그 프로젝트의 알림마다 다시 받는다 */
   changes: (rid: string) => ['project', rid, 'changes'] as const,
   changesCount: (rid: string) => ['project', rid, 'changes', 'count'] as const,
+  /** 에이전트가 덮어쓰기 전의 사본: 변경사항 키 아래에 두어 파일이 바뀌면 함께 */
+  writeCopies: (rid: string) => ['project', rid, 'changes', 'copies'] as const,
   /** 주제 카드와 그 수: 주제 키 아래에 두어 주제를 다시 받을 때 함께 */
   topicsOverview: (rid: string) => ['project', rid, 'topics', 'overview'] as const,
   /** 지운 노트: 노트 키 아래에 두어 노트를 다시 받을 때 함께 */
   noteTrash: (rid: string) => ['project', rid, 'notes', 'trash'] as const,
   /** 에이전트 고침 검토 목록. scope = 프로젝트 id 또는 library */
   agentEdits: (scope: string) => ['agent-edits', scope] as const,
+  /** 노트를 만든 대화와 댓글로 연 대화 (댓글의 처음 받을 대화) */
+  noteChats: (scope: string, key: string) => ['agent-edits', scope, 'note-chats', key] as const,
+  /** 노트 하나의 검토 (오른쪽 「수정 검토」 칸과 본문): 목록 키 아래라 목록과 함께 다시 받는다 */
+  agentEditReview: (scope: string, key: string) => ['agent-edits', scope, 'review', key] as const,
+  /** 검토하는 노트의 본문 (왼쪽 「수정 검토」 화면이 문단을 떼어 보인다): 목록 키 아래라 정하거나 노트가 바뀌면 함께 다시 받는다 */
+  agentEditText: (scope: string, key: string) => ['agent-edits', scope, 'text', key] as const,
+  /** 바뀐 곳에서 주고받은 말이 든 노트 기록: 기록 키 아래라 기록이 바뀌면 함께 다시 받는다 */
+  editTalk: (rid: string, target: string) => ['project', rid, 'records', 'edit-talk', target] as const,
   /** 문제와 시도 나무 (workbench/problems/). 문제 하나는 그 아래 키 */
   problems: (rid: string) => ['project', rid, 'problems'] as const,
   problem: (rid: string, id: string) => ['project', rid, 'problems', id] as const,
@@ -98,9 +111,13 @@ export const qk = {
   appFolders: ['app-folders'] as const,
   /** 이 화면에서 터미널을 쓸 수 있는지 (이 컴퓨터에서 연 화면만) */
   terminal: ['terminal'] as const,
+  /** 열려 있는 셸 (알림이 없어 셸을 잇거나 끝낼 때와 목록을 펼칠 때 다시 받는다) */
+  terminalShells: ['terminal-shells'] as const,
   /** 에이전트 대화 (앱 설정 폴더, 연구 저장소 밖). 지금 작업 상태(agentWork)는 모든 프로젝트 것 */
   /** 대화 서버 상태 (새 대화의 서버 | 이 맥 고르기) */
   chatPlace: ['chat-place'] as const,
+  /** 고를 수 있는 클라우드 (명세 154) */
+  clouds: (here: boolean) => ['chat-clouds', here] as const,
   agentChats: ['agent-chats'] as const,
   /** 대화 목록 (rid가 없으면 모든 프로젝트) · 대화 하나 */
   agentChatLists: ['agent-chats', 'list'] as const,
@@ -108,6 +125,10 @@ export const qk = {
   /** 중앙 대화와 하위 대화 (목록 키 아래라 대화가 바뀌면 함께 다시 받는다) */
   agentCentral: ['agent-chats', 'list', 'central'] as const,
   agentChat: (id: string) => ['agent-chats', 'one', id] as const,
+  /** 긴 대화에서 잘린 앞줄. n(잘린 수)이 늘 때만 다시 받는다 */
+  agentChatOlder: (id: string, n: number) => ['agent-chat-older', id, n] as const,
+  /** 지난 대화의 글에서 찾기. agent-chats 아래가 아니다: 도는 대화의 알림마다 모든 대화를 다시 뒤지지 않게 */
+  agentChatFind: (q: string) => ['agent-chat-find', q] as const,
   /** 대화 작업 폴더의 시안 파일 (11/19). agent-chats 아래라 대화 알림 때 함께 다시 받는다 */
   agentMockups: (dir: string) => ['agent-chats', 'mockups', dir] as const,
   agentWork: ['agent-work'] as const,
@@ -135,8 +156,6 @@ export const qk = {
   agentExtras: (rid: string) => ['agent-extras', rid] as const,
   /** 앱 피드백 (설정 폴더의 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   feedback: ['feedback'] as const,
-  /** 클라우드 피드백 처리 스위치: 피드백 알림에 같이 다시 받는다 (['feedback', …]) */
-  feedbackCloud: ['feedback', 'cloud'] as const,
   /** 소개 절 확인 기록 (about.yaml, 11/11 안 C′): 피드백 알림에 같이 다시 받는다 */
   aboutChecks: ['feedback', 'about'] as const,
   /** 규칙 · 실험 목록과 사용자 답 (소개 › 실험, rules.yaml): 피드백 알림에 같이 다시 받는다 */
@@ -144,6 +163,10 @@ export const qk = {
   /** 앱 문서 (명세 133, 서버 appDocs.ts) */
   appDocs: ['app-docs'] as const,
   appDocsStatus: ['app-docs', 'status'] as const,
+  /** 앱 이력 (12/27, 서버 appHistory.ts) */
+  appHistory: ['app-history'] as const,
+  appHistoryOne: (id: string) => ['app-history', id] as const,
+  appActivity: (kind?: string) => ['app-history', 'activity', kind ?? ''] as const,
   entrust: ['entrust'] as const,
   appDocsSearch: (q: string) => ['app-docs', 'search', q] as const,
   appDocsTree: ['app-docs', 'tree'] as const,
@@ -156,6 +179,10 @@ export const qk = {
   names: ['names'] as const,
   /** 피드백 전부: 피드백 화면 · 레일의 수 · 맥 알림 · 폰 내 차례가 요청 하나를 나눠 쓴다 */
   feedbackAll: ['feedback', 'all'] as const,
+  /** 피드백이 기다리는 PR (명세 145): GitHub을 읽으므로 피드백 알림마다 다시 받지 않는다 */
+  feedbackWait: (key: string) => ['feedback-wait', key] as const,
+  /** 피드백과 대화의 연결 (명세 155). of = 피드백 키나 대화 id: 피드백 알림에 같이 다시 받는다 */
+  feedbackLinks: (by: 'key' | 'chat', of: string) => ['feedback', 'links', by, of] as const,
   /** 개인 저장소 줄 (저장소 화면): 피드백 알림에 같이 다시 받는다 */
   personalRepo: ['feedback', 'personal'] as const,
   /** 프로젝트마다 확인할 것의 수(판단할 맡긴 일 · 에이전트 고침 · 물은 기록): 레일 · 홈 · 폰 내 차례 */
@@ -184,7 +211,7 @@ export const qk = {
   googleStatus: ['google-status'] as const,
   /** 홈 한 일 달력의 날짜별 모아 보기 (12/1): 한 주 · 보이는 프로젝트마다. 일지 · 기록 · 피드백 알림에 다시 받는다 */
   days: ['days'] as const,
-  daysOf: (from: string, rids: string[]) => ['days', from, rids.join(',')] as const,
+  daysOf: (from: string, to: string, rids: string[]) => ['days', from, to, rids.join(',')] as const,
   /** 홈 달력 아래의 메모 (피드백 폴더 안이라 피드백 알림에 같이 다시 받는다: ['feedback', …]) */
   memos: ['feedback', 'memos'] as const,
   /** 시작 준비 (계정, 홈 카드) */

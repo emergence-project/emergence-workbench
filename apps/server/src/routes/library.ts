@@ -10,11 +10,12 @@ import { listLibraryPreambles } from '../library.js'
 import { contentTypeOf, listMaterials } from '../materials.js'
 import { libraryBibEntries } from '../papers.js'
 import { nameOwner } from '../conceptNames.js'
+import { listLibraryDocs, readLibraryDoc, saveLibraryDoc, setLibraryDoc } from '../libraryDocs.js'
 import { createConcept, createPaper, findStudyAsset, libraryNoteFile, readLibraryNote, readStudy, writeLibraryNote } from '../libraryNotes.js'
 import { WorkbenchError, ConflictError } from '../workbench.js'
-import { setProjectConcept } from '../projectConcepts.js'
+import { linkProjectConcepts, setProjectConcept } from '../projectConcepts.js'
 import { checkCitations, citedKeys } from '../libraryBib.js'
-import { repoInfo } from '../gitsync.js'
+import { GitHubUnreachable, leftUnpushed, mergeDiverged, mergeNotPushed, repoInfo, SyncError } from '../gitsync.js'
 import { gitUsable } from '../git.js'
 import { previewStart, startLibraryGit } from '../libraryGitStart.js'
 import { sameComputer } from '../hostGuard.js'
@@ -33,7 +34,28 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
   app.get('/api/library/repo', replies(C.LibraryRepo), async (): Promise<C.LibraryRepo> => {
     if (!registry.libraryPath || !fs.existsSync(registry.libraryPath)) return { repo: null }
     if (!await gitUsable()) return { repo: { state: 'none' }, gitMissing: true }
-    return { repo: await repoInfo(registry.libraryPath) }
+    return libraryRepo(registry.libraryPath)
+  })
+  const libraryRepo = async (lib: string): Promise<C.LibraryRepo> => {
+    const repo = await repoInfo(lib)
+    if (registry.librarySync === 'folder' || repo.state !== 'ok' || !repo.ahead) return { repo }
+    if (repo.behind) return { repo, diverged: true }
+    // 합친 뒤 올리지 못했으면 받을 것이 없어도 알린다: 같은 요청(merge)을 다시 보내면 올린다
+    if (await mergeNotPushed(lib)) return { repo, notPushed: true }
+    // 셸로 만든 커밋은 앱이 올리지 않는다: 갈라지기 전에 알려 같은 요청으로 올리게 한다 (12/28 사용자 결정)
+    return { repo, ...(await leftUnpushed(lib) && { unpushed: true }) }
+  }
+  /** Git 줄의 「합치기」 (12/26): 라이브러리가 GitHub와 갈라져 저절로 받기가 멈췄을 때. 조건은 프로젝트의 「합치기」와 같다 (gitsync.ts mergeDiverged) */
+  app.post('/api/library/repo/merge', replies(C.LibraryRepo), async (): Promise<C.LibraryRepo> => {
+    const lib = registry.libraryPath
+    if (!lib || !fs.existsSync(lib)) throw new WorkbenchError(404, t('라이브러리 폴더가 없습니다.', 'There is no library folder.'))
+    if (registry.librarySync === 'folder') throw new WorkbenchError(409, t('동기화 폴더가 맞추는 라이브러리라 GitHub와 합치지 않습니다.', 'A sync folder keeps this library in step, so it is not merged with GitHub.'))
+    try { await mergeDiverged(lib) } catch (e) {
+      // GitHub에 닿지 못함은 502: 화면이 「에이전트에게 맡기기」를 보이지 않는다
+      if (e instanceof SyncError) throw new WorkbenchError(e instanceof GitHubUnreachable ? 502 : 409, e.message)
+      throw e
+    }
+    return libraryRepo(lib)
   })
   /** 「git 저장소로 시작」 미리보기: 무엇이 커밋되고 무엇이 빠지는지. 라이브러리에는 쓰지 않는다 (12/1) */
   app.get('/api/library/repo/start', replies(C.LibraryGitPlan), async (): Promise<C.LibraryGitPlan> => previewStart(registry.libraryPath, { pdfFolders: registry.pdfFoldersSet }))
@@ -47,10 +69,29 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     if (!sameComputer({ headers: req.headers, remoteAddress: req.socket?.remoteAddress })) throw new WorkbenchError(403, t('git 저장소로 시작하기는 라이브러리가 있는 컴퓨터의 화면에서만 합니다.', 'Starting the Git repository is done only from the screen of the computer that holds the library.'))
     return startLibraryGit(registry.libraryPath, hash, { pdfFolders: registry.pdfFoldersSet })
   })
+  /** 맨 위의 운영 문서 (설정 › 라이브러리 관리 · 앱 문서). 개념노트가 아니라 지식 목록에 없다 */
+  app.get('/api/library/docs', replies(C.LibraryDocs), async (): Promise<C.LibraryDocs> => listLibraryDocs(registry.libraryPath))
+  app.put('/api/library/docs', replies(C.LibraryDocs), async (req): Promise<C.LibraryDocs> => {
+    const { file, on } = parseBody(C.SetLibraryDocBody, req.body)
+    return setLibraryDoc(registry.libraryPath, file, on)
+  })
+  app.get<{ Params: { file: string } }>('/api/library/docs/:file', replies(C.LibraryDocText), async (req): Promise<C.LibraryDocText> => readLibraryDoc(registry.libraryPath, req.params.file))
+  app.put<{ Params: { file: string } }>('/api/library/docs/:file', replies(C.LibraryNoteSaved), async (req): Promise<C.LibraryNoteSaved> => {
+    const { text, baseHash } = parseBody(C.SaveLibraryDocBody, req.body)
+    return saveLibraryDoc(registry.libraryPath, req.params.file, text, baseHash)
+  })
   /** 프로젝트 전체를 개념노트에 잇거나 끊는다 (research.yaml의 concepts:). 노트 없이 메인 노트만 있는 프로젝트용 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/concepts', replies(C.ProjectConcepts), async (req): Promise<C.ProjectConcepts> => {
     const b = parseBody(C.LinkConceptBody, req.body)
     return setProjectConcept(wbOf(req.params.rid), b.id, b.on)
+  })
+  /** 여러 개를 한 번에 잇기만 한다 (에이전트 도구 concept_link). 있는 노트인지는 색인으로 본다: 파일 이름으로 보면 맥은 대소문자가 다른 이름도 있다고 한다 */
+  app.post<{ Params: { rid: string } }>('/api/researches/:rid/concepts/link', replies(C.ConceptsLinked), async (req): Promise<C.ConceptsLinked> => {
+    const { ids } = parseBody(C.LinkConceptsBody, req.body)
+    const wb = wbOf(req.params.rid), index = ctx.conceptIndex()
+    if (!index) throw new WorkbenchError(404, t('공유 라이브러리가 설정되지 않았음', 'No shared library is set'))
+    await index.ready()
+    return linkProjectConcepts(wb, ids, (id) => { const row = index.rows([id])[0]; return row && { id: row.id, title: row.title } })
   })
   app.get<{ Params: { kind: string; id: string } }>('/api/library/notes/:kind/:id', replies(C.LibraryNoteText), async (req): Promise<C.LibraryNoteText> => readLibraryNote(registry.libraryPath, req.params.kind, req.params.id))
   app.put<{ Params: { kind: string; id: string } }>('/api/library/notes/:kind/:id', replies(C.LibraryNoteSaved), async (req, reply): Promise<C.LibraryNoteSaved> => {

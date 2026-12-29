@@ -104,6 +104,12 @@ describe('할 일과 물음 한 장', () => {
     expect(pickedFirst(status.todos.later, '없는 것')).toBe(status.todos.later)
     for (const s of ['승인한 명세 2', '명세가 없는 할 일 1', '기다리는 할 일 1']) expect(html).toContain(s)
   })
+  it('내가 할 일은 문서 홈에서 누른 하나만 펴서 보인다 (12/27 사용자 결정)', () => {
+    expect(draw(<TodoPage model={model} />)).not.toContain('손일')
+    const html = draw(<TodoPage model={model} id="손일 4" />)
+    expect(items(html, '할 일 줄').filter((x) => x!.startsWith('손일'))).toEqual(['손일 4'])
+    expect(html).toContain('글 4')
+  })
   it('물음은 배경과 선택지를 보이고, 답한 물음의 주소는 없어졌다고 말한다', () => {
     const html = draw(<AskPage model={model} id={`${S(2)}#Q1`} />)
     for (const s of ['무엇으로 할까?', '셋 가운데 하나다.', '빠르다', '추천']) expect(html).toContain(s)
@@ -111,6 +117,10 @@ describe('할 일과 물음 한 장', () => {
     expect(draw(<AskPage model={model} id="x#Q9" />)).toContain('이미 답했거나 없어진 물음입니다')
     const q = status.questions[0]!
     expect(nextAsk([q], q.id)).toBeUndefined()
-    expect(nextAsk([q, { ...q, id: 'b' }], 'b')?.id).toBe(q.id)
+    // 같은 글의 물음은 이미 한 화면에 있다: 다른 글의 것만 다음 물음이다
+    const other = { ...q, id: '32#Q1', to: { kind: 'todo' as const, id: '32' } }
+    expect(nextAsk([q, { ...q, id: 'b' }], q.id)).toBeUndefined()
+    expect(nextAsk([q, { ...q, id: 'b' }, other], q.id)?.id).toBe(other.id)
+    expect(nextAsk([q, other], other.id)?.id).toBe(q.id)
   })
 })

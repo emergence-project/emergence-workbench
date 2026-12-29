@@ -19,14 +19,18 @@ code:
   - apps/server/src/routes/terminal.ts
 ---
 <!-- ko -->
-- **터미널**은 이 컴퓨터의 셸입니다(11/19). 에이전트 대화 창 안에서 엽니다(11/23: 상단바의 터미널 아이콘을 뺌). 대화의 코드 블록 「터미널에서 실행」과 프로젝트 안 에이전트의 터미널 단추도 터미널을 엽니다.
+- **터미널**은 이 컴퓨터의 셸입니다(11/19). 에이전트 대화 창 안에서 엽니다(11/23: 상단바의 터미널 아이콘을 뺌). 대화를 연 에이전트 화면에서는 오른쪽 레일의 터미널 단추로 여닫습니다(12/27). 대화의 코드 블록 「터미널에서 실행」과 프로젝트 안 에이전트의 터미널 단추도 터미널을 엽니다.
 - **열리는 폴더**: 보고 있는 프로젝트의 저장소 폴더에서 열립니다. 중앙과 프로젝트 밖 화면은 앱 저장소(설정 › 앱 기본정보에 작업 폴더를 적어 둔 맥에서는 그 작업 폴더, 12/1. 그 폴더가 없어졌거나 git 저장소가 아니면 앱 저장소), 에이전트 화면은 연 대화의 프로젝트 폴더이고, 폴더를 못 찾으면(내려받은 앱의 중앙 등) 홈 폴더입니다.
 - **머리줄**(12/13): 터미널 머리줄에 「이 컴퓨터 · 폴더 이름」을 적어, 이 셸이 어느 컴퓨터의 어느 폴더에서 도는지 보입니다. 에이전트 대화가 다른 컴퓨터(서버 맥)에서 돌게 맞춰 두었으면 「에이전트: 그 컴퓨터」도 함께 적어, 대화와 터미널이 다른 곳에서 돈다는 것을 알립니다.
-- 터미널을 가려도 셸은 살아 있습니다. 사용자가 직접 치는 창이라 중앙 · 에이전트의 권한은 그대로입니다.
+- **셸은 화면을 떠나도 살아 있습니다**(12/27): 터미널을 가리거나, 다른 화면으로 가거나, 앱 화면을 새로 고쳐도 셸과 그 안의 명령은 계속 돕니다. 다시 열면 그 프로젝트에서 마지막에 본 셸에 지난 출력과 함께 이어집니다. 셸은 `exit`, 「이 터미널 끝내기」, 앱이 다시 켜질 때 끝납니다.
+- **열린 터미널**(12/27): 머리줄의 「이 컴퓨터 · 폴더 이름」을 누르면 이 컴퓨터에 열린 터미널이 모두 나옵니다(폴더, 도는 프로그램, 연 때). 골라서 이어 보고, 「새 터미널」로 하나 더 열고, 「이 터미널 끝내기」로 끝냅니다. 프로그램이 돌고 있으면 끝내기 전에 묻습니다. 여덟 개까지 엽니다.
+- **다른 기기의 터미널**(12/27): 앱을 쓰는 다른 컴퓨터가 있으면 같은 목록의 「새 터미널을 열 기기」에서 켜져 있는 기기를 고릅니다. 이 컴퓨터의 터미널에서 ssh로 그 기기에 들어갑니다. 주소는 Tailscale이 아는 같은 계정의 기기에서 찾고, 없으면 기기 이름으로 짐작합니다. 그 맥의 「원격 로그인」이 켜져 있어야 하고, 로그인은 ssh가 터미널에서 묻습니다. 머리줄에 「기기 이름 · ssh」가 보입니다. 이 출력은 에이전트가 읽지 못합니다.
+- 사용자가 직접 치는 창이라 중앙 · 에이전트의 권한은 그대로입니다.
 - **대화에 붙이기**: 출력을 고르고 「대화에 붙이기」를 누르면 그 프로젝트의 에이전트 입력란에 붙습니다.
-- **에이전트가 읽기**(12/14): 앱 안 대화의 에이전트는 그 프로젝트 터미널의 최근 출력(500줄까지 담아 둔 것 가운데 고른 줄 수)을 묻지 않고 읽습니다(MCP `terminal_read`). 열쇠 · 토큰 · 이메일 꼴은 가려서 받고, 대화 과정에 「터미널 출력 n줄 읽음 · 가린 줄 m」이 남습니다. 중앙 대화도 중앙 화면에서 연 터미널을 같은 방식으로 읽습니다(12/25). 이 컴퓨터에서 연 터미널만 읽고, 다른 컴퓨터에서 연 터미널은 읽지 못한다고 답합니다. 설정 › 에이전트 › 권한과 자동화 범위의 「터미널 출력 읽기」로 끕니다.
+- **에이전트가 읽기**(12/14): 앱 안 대화의 에이전트는 그 프로젝트 터미널의 최근 출력(500줄까지 담아 둔 것 가운데 고른 줄 수)을 묻지 않고 읽습니다(MCP `terminal_read`). 열쇠 · 토큰 · 이메일 꼴은 가려서 받고, 대화 과정에 「터미널 출력 n줄 읽음 · 가린 줄 m」이 남습니다. 중앙 대화도 중앙 화면에서 연 터미널을 같은 방식으로 읽습니다(12/25). 이 컴퓨터에서 연 터미널만 읽고, 다른 컴퓨터에서 연 터미널은 읽지 못한다고 답합니다. 설정 › 에이전트 › 환경의 「도구」에서 환경마다 끕니다.
 - 폰 등 다른 기기에서 연 화면에는 터미널이 없고, 서버도 그 기기에서 오는 셸 요청을 막습니다.
 - **터미널에서 실행**: 대화 답의 코드 블록에는 「복사」가 붙고, 셸 명령 블록(sh · bash · zsh · console · 언어 표시 없음)에는 「터미널에서 실행」도 붙습니다. 명령을 터미널에 넣기만 하므로, 확인하고 Enter를 눌러야 실행됩니다. 여러 줄은 셸이 붙여 넣기 모드를 켰을 때만 넣고, 아니면 복사만 합니다.
+- **클라우드에 맡긴 대화의 명령**(12/28)도 같은 식으로 넣기만 합니다. 명령은 시작과 끝에 화면에 보이지 않는 표시를 찍습니다. 앱은 셸의 출력에서 두 표시 사이에 나온 클라우드 대화의 주소만 찾아 [그 대화](#/about/agents/agent-conversations)에 잇습니다. 사용자가 터미널에서 직접 연 클라우드 대화는 잇지 않습니다.
 - 이미 열린 셸은 다른 대화 · 프로젝트로 옮겨도 그대로 두고 cd를 붙이지 않습니다(직접 옮긴 폴더를 바꾸지 않으려고). 셸이 연 폴더가 지금 대화의 것과 다르면 터미널 위에 그 폴더를 알리니, 확인하고 Enter를 누르거나 exit 뒤 「새 세션」으로 지금 폴더에서 새로 엽니다.
 ### 목적
 - 에이전트가 낸 명령을 앱 밖 터미널로 옮기지 않고, 대화 옆에서 확인하고 돌립니다.
@@ -43,6 +47,7 @@ code:
 ### 지킬 것
 - 「터미널에서 실행」은 명령을 넣기만 합니다. 실행은 사용자가 Enter로 합니다.
 - 이미 열린 셸에 cd를 붙이지 않습니다.
+- 화면이 없어졌다고 셸을 끄지 않습니다. 끝내는 것은 사용자가 합니다.
 - 셸 요청은 이 컴퓨터에서 연 화면에서만 받습니다.
 - 터미널은 중앙 · 에이전트의 권한을 바꾸지 않습니다.
 - 에이전트는 터미널을 읽기만 하고 치지 않습니다. 읽은 출력은 가려서 주고, 읽은 기록을 대화에 남깁니다.
@@ -55,16 +60,24 @@ code:
   - 출처: #658
 - **실사용 앱 폴더와 작업 폴더를 나눌 수 있고, 중앙의 터미널은 작업 폴더에서 연다.** (2026-12-01)
   - 출처: #887
+- **셸은 화면을 떠나도 살려 두고, 머리줄의 목록에서 다시 찾는다. 다른 기기는 앱 서버가 셸 요청을 받게 여는 대신 이 컴퓨터에서 ssh로 들어간다.** (2026-12-27)
+  - 까닭: 셸이 화면에 묶여 있어, 화면을 떠나면 돌리던 명령과 출력이 사라졌다. 앱 서버가 다른 기기의 셸 요청을 받으면 그 기기를 앱의 열쇠만으로 조종할 수 있게 된다.
+  - 다시 볼 때: 앱이 다시 켜져도 셸을 이어야 할 때, 또는 ssh를 켤 수 없는 기기에서 터미널이 필요할 때.
+  - 출처: 피드백 12/27 16:53
 
 <!-- en -->
-- The **terminal** is this computer's shell (11/19). It opens inside the agent conversation window (11/23: the terminal icon left the top bar). "Run in terminal" on a code block in a conversation and the terminal button of a project's agent pane open it too.
+- The **terminal** is this computer's shell (11/19). It opens inside the agent conversation window (11/23: the terminal icon left the top bar). On the agent screen with a conversation open, the terminal button of the right rail opens and closes it (12/27). "Run in terminal" on a code block in a conversation and the terminal button of a project's agent pane open it too.
 - **Where it opens**: in the repository folder of the project the user is looking at. Central and pages outside projects use the app repository (on a Mac with a work folder set in Settings › About this app, that work folder, 12/1; if that folder is gone or not a git repository, the app repository), the agent page uses the open conversation's project folder, and when no folder is found (Central in the downloaded app, for example) the home folder.
 - **Header** (12/13): the terminal header shows "this computer · folder name", so the user sees which computer and folder the shell runs in. When agent conversations are set to run on another computer (the server Mac), it also shows "Agents: that computer", so the user knows the conversation and the terminal run in different places.
-- Hiding the terminal keeps the shell alive. It is a window the user types in themselves, so Central's and the agents' permissions do not change.
+- **The shell stays alive when the user leaves the screen** (12/27): hiding the terminal, moving to another screen or reloading the app page keeps the shell and its commands running. Opening the terminal again returns to the shell last viewed in that project, with its earlier output. A shell ends with `exit`, with "End this terminal", or when the app restarts.
+- **Open terminals** (12/27): pressing "this computer · folder name" in the header lists every terminal open on this computer (folder, running program, when it was opened). Pick one to return to it, open another with "New terminal", or end the current one with "End this terminal". If a program is running, the app asks before ending it. Up to eight can be open.
+- **A terminal on another device** (12/27): when other computers use the app, the same list has "Open a new terminal on", where the user picks a device that is on. The terminal on this computer enters that device over ssh. The address comes from Tailscale devices of the same account, or is guessed from the device name when none is found. Remote Login must be on on that Mac, and ssh asks for the login in the terminal. The header shows "device name · ssh". Agents cannot read this output.
+- The terminal is a window the user types in themselves, so Central's and the agents' permissions do not change.
 - **Attach to chat**: select output and press "Attach to chat" to attach it to that project's agent input box.
-- **Agents read it** (12/14): an agent in an in-app conversation reads the latest output of that project's terminal (a chosen number of lines from the last 500 kept) without asking (MCP `terminal_read`). Keys, tokens and emails come masked, and the conversation's process shows "Read n terminal lines · m masked". The central conversation reads the terminal opened on the central screen the same way (12/25). Only a terminal opened on this computer can be read; for one opened on another computer the agent is told it cannot read it. Turn it off with "Read the terminal" in Settings › Agents › Permissions and automation.
+- **Agents read it** (12/14): an agent in an in-app conversation reads the latest output of that project's terminal (a chosen number of lines from the last 500 kept) without asking (MCP `terminal_read`). Keys, tokens and emails come masked, and the conversation's process shows "Read n terminal lines · m masked". The central conversation reads the terminal opened on the central screen the same way (12/25). Only a terminal opened on this computer can be read; for one opened on another computer the agent is told it cannot read it. Turn it off per environment under Tools in Settings › Agents › Environments.
 - Pages opened on a phone or another device have no terminal, and the server blocks shell requests from that device.
 - **Run in terminal**: code blocks in answers get Copy, and shell blocks (sh, bash, zsh, console or no language) also get "Run in terminal". It only puts the command in the terminal; it runs only after the user checks it and presses Enter. Several lines are put in only when the shell has paste mode on; otherwise they are only copied.
+- **The command of a conversation handed to a cloud** (12/28) is put in the same way and never run by the app. The command prints a mark that the screen does not show at its start and at its end. In the shell output, the app looks only for the address of a cloud conversation between the two marks and links it to [that conversation](#/about/agents/agent-conversations). It does not link a cloud conversation that the user opens in the terminal themselves.
 - A shell that is already open stays as it is when the user moves to another conversation or project, with no cd added (so a folder the user moved to themselves is not changed). When the shell's folder differs from the current conversation's, the terminal says so above it; check and press Enter, or exit and open a new session in the current folder.
 ### Purpose
 - Check and run the commands an agent gives next to the conversation, without moving to a terminal outside the app.
@@ -81,6 +94,7 @@ code:
 ### Keep
 - "Run in terminal" only puts the command in. The user runs it with Enter.
 - No cd is added to a shell that is already open.
+- A shell is not ended because its screen went away. The user ends it.
 - Shell requests are accepted only from pages opened on this computer.
 - The terminal does not change Central's or the agents' permissions.
 - Agents only read the terminal and never type in it. Output they read comes masked, and the read is recorded in the conversation.
@@ -93,3 +107,7 @@ code:
   - Source: #658
 - **The live app folder and the work folder can be separate, and Central's terminal opens in the work folder.** (2026-12-01)
   - Source: #887
+- **The shell stays alive when the user leaves the screen and is found again in the header's list. Another device is entered over ssh from this computer, instead of opening the app server to shell requests.** (2026-12-27)
+  - Why: the shell was tied to the screen, so leaving the screen lost the running command and its output. If the app server took shell requests from other devices, the app's key alone would be enough to control that computer.
+  - Revisit when: shells must survive an app restart, or a terminal is needed on a device where ssh cannot be turned on.
+  - Source: feedback 12/27 16:53

@@ -1,12 +1,11 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
-import { setupApi, type ProjectState, type SetupView } from './api'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { setupApi, type ProjectState } from './api'
 import { useMachineName, type ElsewhereItem as Item } from './elsewhereNews'
 import { t } from './i18n'
 import { PROJECT_STATE_DOT, PROJECT_STATE_LABEL } from './projectProfile'
-import { useMultiDevice } from './multiDevice'
 import { qk } from './queries'
-import { href } from './router'
+import { useReveal } from './reveal'
 import { StatusDot } from './parts/StatusDot'
 import { Button } from './parts/Button'
 import { SecHead } from './parts/PageHead'
@@ -14,8 +13,8 @@ import { SecHead } from './parts/PageHead'
 /**
  * 다른 컴퓨터의 프로젝트 (10/21 사용자 "새 컴퓨터에 원래 프로젝트가 나와야, 최소한 받을지 물어야" → 결정 "목록을 보이고 묻기").
  * 개인 저장소에 올린 다른 컴퓨터의 목록 중 이 컴퓨터에 없는 것. 프로젝트마다 받기(이미 받을 곳에 있으면 등록), 모두 받기.
- * 계정 › 시작 준비에 늘. 새로 생긴 것은 홈 카드 대신 알림 종의 소식으로 알린다 (12/23, elsewhereNews.ts).
- * 여러 기기로 쓰기가 꺼진 맥(12/2, 새 설치의 기본)에는 둘 다 보이지 않는다.
+ * 설정 › 여러 기기로 쓰기에 늘 (명세 161, 그 전에는 계정). 새로 생긴 것은 홈 카드 대신 알림 종의 소식으로 알린다 (12/23, elsewhereNews.ts).
+ * 여러 기기로 쓰기가 꺼진 맥(12/2, 새 설치의 기본)에는 보이지 않는다.
  */
 export function useElsewhere() {
   const client = useQueryClient()
@@ -74,41 +73,29 @@ function ProjectRow({ p, machine, busy, error, onFetch }: { p: Item; machine: st
   )
 }
 
-/** 계정 › 시작 준비의 절. 알림 종의 소식을 누르면 이 절로 온다 (#/account/elsewhere) */
-export function ElsewhereSection({ setup }: { setup?: SetupView }) {
+/** 설정 › 여러 기기로 쓰기의 마지막 절. 알림 종의 소식을 누르면 이 절로 온다 (#/settings/elsewhere, 옛 주소 #/account/elsewhere) */
+export function ElsewhereSection({ reveal }: { reveal: boolean }) {
   const { busy, errors, fetch, fetchAll } = useElsewhere()
-  const multi = useMultiDevice()
+  const setup = useQuery({ queryKey: qk.setup, queryFn: setupApi.get }).data
   const items = setup?.elsewhere ?? []
-  const shown = multi && items.length > 0
+  const shown = items.length > 0
   const nameOf = useMachineName(shown)
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!shown) return
-    const reveal = () => {
-      if (location.hash !== href({ page: 'account', part: 'elsewhere' })) return
-      box.current?.scrollIntoView({ block: 'center' })
-      // 한 번만: 새로 고침해도 다시 내려가지 않게 주소를 계정으로 되돌린다 (구글 캘린더 줄과 같은 길)
-      history.replaceState(history.state, '', href({ page: 'account' }))
-    }
-    reveal()
-    window.addEventListener('hashchange', reveal)
-    return () => window.removeEventListener('hashchange', reveal)
-  }, [shown])
+  const box = useReveal<HTMLElement>(reveal && shown)
   if (!shown) return null
   const machines = [...new Set(items.map((p) => nameOf(p.machine)))].join(' · ')
   const all = allLabel(items)
   const intro = [t('개인 저장소에 올라온 목록 중 이 컴퓨터에 등록하지 않은 것입니다.', 'Projects listed in your personal repository that are not registered on this computer.'),
     summary(items), all && t(`받을 곳: ${setup!.cloneDir}`, `Downloaded to ${setup!.cloneDir}`)].filter(Boolean).join(' ')
   return (
-    <>
+    <section data-ui="다른 컴퓨터의 프로젝트" ref={box}>
       <SecHead className="elsewhere-head">
-        <h3 className="set-h3" data-toc="2">{t('다른 컴퓨터의 프로젝트', 'Projects on your other computers')} <small className="setup-sub" data-toc-skip>{machines}</small></h3>
+        <h2>{t('다른 컴퓨터의 프로젝트', 'Projects on your other computers')} <small className="setup-sub" data-toc-skip>{machines}</small></h2>
         {all && <Button primary disabled={!!busy} onClick={() => void fetchAll(items)}>{busy === '*' ? t('받는 중…', 'Downloading…') : all}</Button>}
       </SecHead>
       <p className="setup-desc elsewhere-note">{intro}</p>
-      <div className="set-rows" data-ui="다른 컴퓨터의 프로젝트" ref={box}>
+      <div className="set-rows">
         {items.map((p) => <ProjectRow key={p.folder} p={p} machine={nameOf(p.machine)} busy={busy} error={errors[p.folder]} onFetch={() => void fetch(p)} />)}
       </div>
-    </>
+    </section>
   )
 }

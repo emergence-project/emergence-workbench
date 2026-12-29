@@ -1,6 +1,7 @@
 /** 앱 설정 파일(config.yaml)을 읽고 쓰는 것과 프로젝트가 아닌 설정 (registry.ts에서 나눔): 라이브러리 · 폴더 · 화면 · 에이전트 · 동기화 · 기능 · LaTeX 서식 · 저자 · 사람. 프로젝트 등록과 목록은 registry.ts에 있다 */
 import fs from 'node:fs'
 import path from 'node:path'
+import { noteSettings } from './appActivity.js'
 import { identityOf } from './meSync.js'
 import { BUILTIN_TEMPLATES, DEFAULT_TEMPLATE_ID, newTemplateId, normalizeAuthors, normalizePeople, normalizeTemplate, normalizeTemplates, normalizeUi, normalizeAgentSettings, agentSettingsAtInstall, normalizeSyncSettings, normalizePluginStates, withInstallDefaults, type PluginStates, type AgentSettings, type SyncSettings, type Author, type LatexTemplate, type Person, type UiSettings } from '@rw/core'
 import { readYaml, writeYaml } from './yamlFile.js'
@@ -28,10 +29,13 @@ export abstract class RegistrySettings {
   private readonly file: string
   protected config: AppConfig
   private readonly saveListeners: (() => void)[] = []
+  /** 마지막으로 읽거나 저장한 설정: 저장할 때 견주어 바뀐 칸을 앱 이력에 적는다 (appActivity.ts) */
+  private saved: string
 
   constructor(readonly configDir: string) {
     this.file = path.join(configDir, 'config.yaml')
     this.config = this.load()
+    this.saved = JSON.stringify(this.config)
   }
 
   get engine(): Engine { return this.config.engine }
@@ -169,6 +173,14 @@ export abstract class RegistrySettings {
     this.save()
   }
 
+  /** 「전원에 연결되어 있으면 잠자지 않기」 (12/29). 처음에는 켬. 켜면 키를 지운다 */
+  get keepAwake(): boolean { return this.config.keepAwake !== false }
+  setKeepAwake(on: boolean): void {
+    if (on) delete this.config.keepAwake
+    else this.config.keepAwake = false
+    this.save()
+  }
+
   /** 설정 › 기기 관리 「닿으면 서버 화면으로 열기」 (1단계, 11/30): 이 컴퓨터의 역할이라 컴퓨터마다. 끄면 키를 지운다 */
   get openServer(): boolean { return this.config.openServer === true }
   setOpenServer(on: boolean): boolean {
@@ -294,11 +306,14 @@ export abstract class RegistrySettings {
     // 예전 설정의 latex:(서식 하나)는 PRL 서식으로 옮긴다
     const latexTemplates = normalizeTemplates(raw.latexTemplates, raw.latex, raw.latexBuiltins)
     const latexBuiltins = BUILTIN_TEMPLATES.map((t) => t.id)
-    return { engine, library, ...(raw.librarySync === 'folder' && { librarySync: 'folder' }), ...(typeof raw.libraryCode === 'string' && { libraryCode: raw.libraryCode }), ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0, !!firstRun)), agents: agentSettingsAtInstall(raw.agents, !!firstRun), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.multiDevice === 'boolean' && { multiDevice: raw.multiDevice }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), ...(raw.envFolders !== undefined && { envFolders: normalizeEnvFolders(raw.envFolders) }), ...(raw.envNets !== undefined && { envNets: normalizeEnvNets(raw.envNets) }), ...(firstRun && { firstRun }), ...tutorialOf(raw.tutorial), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
+    return { engine, library, ...(raw.librarySync === 'folder' && { librarySync: 'folder' }), ...(typeof raw.libraryCode === 'string' && { libraryCode: raw.libraryCode }), ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0, !!firstRun)), agents: agentSettingsAtInstall(raw.agents, !!firstRun), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.multiDevice === 'boolean' && { multiDevice: raw.multiDevice }), ...(raw.keepAwake === false && { keepAwake: false }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), ...(raw.envFolders !== undefined && { envFolders: normalizeEnvFolders(raw.envFolders) }), ...(raw.envNets !== undefined && { envNets: normalizeEnvNets(raw.envNets) }), ...(firstRun && { firstRun }), ...tutorialOf(raw.tutorial), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
   }
 
   protected save(): void {
     writeYaml(this.file, { ...this.unknownKeys(), ...this.config }, { header: CONFIG_HEADER })
+    const now = JSON.stringify(this.config)
+    if (now !== this.saved) noteSettings(JSON.parse(this.saved), JSON.parse(now))
+    this.saved = now
     for (const f of this.saveListeners) f()
   }
 

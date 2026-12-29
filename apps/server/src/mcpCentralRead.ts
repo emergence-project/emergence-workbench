@@ -1,5 +1,5 @@
 // 중앙 대화의 읽기 도구 (12/1 「중앙이 읽기 명령에 허락을 묻는 문제」 1단계): 중앙이 curl로 앱 API를 읽고 셸 반복문으로 git · gh를 훑느라
-// 읽기마다 허락 카드를 띄우던 것을 셸 없는 도구로. chat_read = 대화 하나의 상태와 최근 항목(줄여서), repos_status = 저장소 · 작업 사본 · 열린 PR.
+// 읽기마다 허락 카드를 띄우던 것을 셸 없는 도구로. chat_read = 대화 하나의 상태와 최근 항목(줄여서), repo_status = 저장소 · 작업 사본 · 열린 PR.
 // 중앙 대화만 받는다(mcpChats.ts의 opts.central). chat_read와 chat_list all은 앱 고치기 · 피드백 대화도 받는다(12/2, registerChatReadTool). 프로젝트 대화는 같은 프로젝트의 대화만(명세 87, registerProjectChatTools). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 답의 열쇠 · 토큰 · 이메일은 가린다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
@@ -16,16 +16,37 @@ const SHAPE = 'The app server answered in a shape this entrance does not know (t
 /**
  * 답에서 가리는 것: 이메일, 흔한 열쇠 꼴(Anthropic · OpenAI · GitHub · Slack · Google · AWS), JWT, 개인 열쇠 묶음, Bearer 머리글, 「…key/token/secret/password = 값」의 값.
  * 커밋 해시처럼 이름 없는 16진 글은 둔다 (가려도 얻는 것이 없고 읽기만 나빠진다)
+ *
+ * 걸리는 시간은 글 길이에 비례해야 한다: 띄어쓰기 없는 긴 글(base64 · 한 줄로 압축한 글)에서 서버가 멈추지 않게, 이어진 토막을 시작 자리마다 다시 훑지 않는다.
+ * 그래서 이메일과 JWT는 토막을 통째로 먹고 뒤가 맞을 때만 가린다
  */
 export function maskSecrets(s: string): string {
-  return s
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi, '<email>')
+  return maskNamed(s
+    .replace(/[\w.+-]+(@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,})?/gi, (run: string, domain?: string) => (domain ? '<email>' : run))
     .replace(/\b(?:sk-(?:ant-)?[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abposr]-[\w-]{10,}|AIza[\w-]{30,}|ya29\.[\w-]{20,})/g, '<secret>')
     .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '<secret>')
-    .replace(/\b(?:(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]*)/g, '<secret>')
-    .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{12,}/gi, '$1 <secret>')
-    // 값은 글자와 숫자가 섞인 12자 이상만 (feedback key: 2026-11-30 … 같은 날짜는 둔다)
-    .replace(/\b([\w-]*(?:key|token|secret|password|passwd))(["']?\s*[:=]\s*["']?)(?=[^\s"',;]*\d)(?=[^\s"',;]*[a-z])[^\s"',;]{12,}/gi, '$1$2<secret>')
+    .replace(/\beyJ[\w-]{8,}(\.eyJ[\w-]{8,}\.[\w-]*)?/g, (run: string, rest?: string) => (rest ? '<secret>' : run))
+    .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{16}/g, '<secret>')
+    .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{12,}/gi, '$1 <secret>'))
+}
+
+/** 「…key/token/secret/password = 값」의 값. 글자와 숫자가 섞인 12자 이상만 (feedback key: 2026-11-30 … 같은 날짜는 둔다) */
+function maskNamed(s: string): string {
+  const value = /[^\s"',;]+/y
+  let out = ''
+  let done = 0 // 여기까지 out에 옮겼다
+  let seen = 0 // 여기까지는 본 값이다: 가리지 않은 값의 뒷부분도 가릴 것이 아니라 다시 훑지 않는다
+  for (const m of s.matchAll(/(?:key|token|secret|password|passwd)["']?\s*[:=]\s*["']?(?=[^\s"',;]{12})/gi)) {
+    const from = m.index + m[0].length
+    if (m.index < done || from < seen) continue
+    value.lastIndex = from
+    const v = value.exec(s)?.[0] ?? ''
+    seen = from + v.length
+    if (!/\d/.test(v) || !/[a-z]/i.test(v)) continue
+    out += `${s.slice(done, from)}<secret>`
+    done = seen
+  }
+  return out + s.slice(done)
 }
 
 /** 지난 시간 한 낱말 (12m · 3h 5m · 2d) */
@@ -45,8 +66,13 @@ const cut = (s: string, n: number) => {
 const flat = (s: string, n: number) => cut(s.replace(/\s*\n\s*/g, ' ⏎ '), n)
 const hm = (iso: string) => iso.slice(11, 16)
 
-/** 대화 항목 한 줄 (생각 · /usage는 뺀다). last = 대화의 마지막 에이전트 글이면 길게 */
-function itemLine(i: ChatItem, last: boolean): string | undefined {
+type Cut = (s: string, n: number) => string
+const SHORT: { flat: Cut; cut: Cut } = { flat, cut }
+/** 전문: 자르지 않고 줄바꿈도 둔다 (chat_read의 item) */
+const FULL: { flat: Cut; cut: Cut } = { flat: (s) => s.trim(), cut: (s) => s.trim() }
+
+/** 대화 항목 한 줄 (생각 · /usage는 뺀다). last = 대화의 마지막 에이전트 글이면 길게. how = FULL이면 글을 자르지 않는다 */
+function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | undefined {
   switch (i.kind) {
     case 'user': {
       const who = i.from ? `conversation ${i.from.id} (${i.from.what})` : i.relayed ? 'central (relayed)' : i.auto ? 'app (auto)' : i.nudge ? 'app (report request)' : i.resumed ? 'app (resumed)' : 'user'
@@ -66,15 +92,19 @@ function itemLine(i: ChatItem, last: boolean): string | undefined {
     case 'info': return `project info card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'topic': return `topic card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.now.title, 80)} (${i.topic}) · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'setting': return `settings card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.setting}${i.next ? ` → ${flat(i.next.label.en, 80)}` : ''}${i.screen ? ' (opens the settings screen)' : ''} · ${flat(i.why, 200)}`
+    case 'moved': return i.was !== undefined ? `renamed note "${flat(i.was, 80)}" → "${flat(i.title, 80)}", links changed in ${i.links.length}${i.answer ? ' (undone by the user)' : ''}` : `moved note "${flat(i.title, 80)}": ${flat(i.from.place, 80)} → ${flat(i.to.place, 80)}, links changed in ${i.links.length}${i.answer ? ' (undone by the user)' : ''}`
+    case 'newtask': return `task card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.title ?? i.draft.title, 80)}${i.task ? ` (${i.task})` : ''} · ${flat(i.draft.task, 200)}`
     case 'env': return `folder or site request card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.want} ${flat(i.place, 200)} · ${flat(i.why, 200)}`
     case 'account': return `paid account card ${i.id} (user only) ${i.answer ?? (i.later ? 'approved, changes when the turn ends' : 'WAITING')}: ${flat(i.from.name, 80)} → ${flat((i.picked ?? i.later ?? i.to).name, 80)} · ${flat(i.why, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
-    case 'todos': return `todos ${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
+    case 'accept': return `accept card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.reports.length} reports${i.done ? `, ${i.done.length} accepted` : ''} · ${i.reports.map((r) => r.id).join(', ')}`
+    case 'todos': return `todos${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
     case 'edit': return `edit ${i.file} +${i.added} −${i.removed}${i.via ? ' (by command)' : ''}`
     case 'blocked': return `blocked ${i.tool}: ${flat(i.reason, 200)}`
     case 'bypass': return `ran with permission (${i.how}): ${flat(i.command, 200)}`
     case 'result': return `turn ${i.ok ? 'ended' : 'FAILED'}${i.seconds ? ` after ${Math.round(i.seconds / 60)}m` : ''}${i.spent !== undefined ? ` · $${i.spent.toFixed(2)}` : ''}`
     case 'interrupted': return `interrupted by app restart: ${i.tool} ${flat(i.command, 120)}`
     case 'error': return `error${i.crash ? ' (crash)' : ''}: ${flat(i.text, 400)}`
+    case 'notice': return `notice from the agent program${i.warn ? ' (warning)' : ''}: ${flat(i.text, 400)}`
     case 'compact': return `context compacted${i.auto ? ' (auto)' : ''}: ${i.before}${i.after ? ` → ${i.after}` : ''} tokens`
     case 'side': return `side question: ${flat(i.q, 200)}${i.answer ? ` → ${flat(i.answer, 300)}` : ''}`
     case 'review': return `review by ${i.by}: ${i.text ? flat(i.text, 600) : i.error ? `error ${flat(i.error, 200)}` : 'running'}`
@@ -94,12 +124,41 @@ const stepRun = (steps: Extract<ChatItem, { kind: 'step' }>[]): string => {
   return `tools ×${steps.length} (${[...by].map(([t, n]) => `${t} ${n}`).join(', ')}); last: ${flat(last.summary, 160)}`
 }
 
-/** 대화 하나를 중앙이 읽을 몇 줄로 (머리 + 마지막 n 묶음). last 0 = 머리만 */
-export function chatDigest(c: Chat, last: number, now = new Date()): string {
+/** 격리하지 못한 까닭 (codexBox.ts). 화면의 기본정보(AgentChatInfo.tsx unboxedText)와 같은 뜻 */
+const UNBOXED: Record<NonNullable<Chat['unboxed']>, string> = {
+  version: 'this Codex version was not tested',
+  config: 'the work folder has Codex settings (.codex)',
+  login: 'the git settings hold a sign-in for a remote repository',
+  mcp: 'other MCP servers in the Codex settings could not be turned off',
+  check: 'the blocking could not be confirmed',
+}
+/** 기본정보의 「격리」 칸 (12/28 피드백). 값은 에이전트를 켤 때 정해져, 쉬는 대화의 것은 지금 앱의 결과가 아닐 수 있다 */
+function isolationLine(c: Chat): string {
+  if (c.cloud) return 'isolation: a separate computer in the cloud'
+  if (c.isolated === undefined) return `isolation: unknown (${c.machine ? 'another computer does not share it' : 'its agent has not started yet'})`
+  return `isolation: ${c.isolated ? 'isolated' : `not isolated${c.unboxed ? ` (${UNBOXED[c.unboxed]})` : ''}`}, as of the last start of its agent`
+}
+
+/**
+ * 항목 하나를 전문으로 (12/28 피드백: 앞 대화를 가리키는 피드백을 맡은 에이전트가 500자에서 잘린 글을 읽지 못했다).
+ * 번호 = 잘려 나간 앞줄 수(trimmed) + 몇째 줄. 새 줄이 붙거나 앞줄이 잘려도 뒤의 번호는 그대로다
+ */
+export function chatItemFull(c: Chat, n: number): string {
+  const first = (c.trimmed ?? 0) + 1, i = c.items[n - first]
+  if (!i) return `Not read: ${c.id} has no entry #${n}. ${c.items.length ? `Entries #${first} to #${first + c.items.length - 1} can be read` : 'It has no entries'}.`
+  const body = i.kind === 'step' ? `tool ${i.tool}: ${i.summary}`
+    : i.kind === 'ask' && i.plan !== undefined ? `${itemLine(i, false, FULL)}\n${i.plan}`
+      : itemLine(i, false, FULL)
+  return maskSecrets(`${c.id} · entry #${n} · ${i.at}\n${body ?? `(${i.kind}: not shown)`}`)
+}
+
+/** 대화 하나를 중앙이 읽을 몇 줄로 (머리 + 마지막 n 묶음). last 0 = 머리만. before = 이 번호보다 앞의 항목만 */
+export function chatDigest(c: Chat, last: number, now = new Date(), before?: number): string {
   const head = [
     `${c.id} · "${c.title}" · project ${c.rid}${c.scope.kind === 'app' ? ` (app fix${c.scope.app ? ` of ${c.scope.app}` : ''})` : ''} · ${c.agent} ${c.model}/${c.effort} · mode ${c.mode}`,
     `state ${c.state}${c.wait ? ` (waits on ${c.wait})` : ''}${c.archived ? ' · archived' : ''}${c.machine ? ` · on ${c.machine}` : ''} · updated ${ago(c.updated, now)}${c.since ? ` · working since ${ago(c.since, now)}` : ''}`,
   ]
+  head.push(isolationLine(c))
   if (c.waiting) head.push(`waiting for: ${c.waiting.kind}: ${flat(c.waiting.text, 300)}`)
   if (c.branch || c.pr || c.merged) head.push(`branch ${c.branch ?? '-'}${c.pr ? ` · PR #${c.pr.number}` : ''}${c.merged ? ` · merged ${c.merged.slice(0, 7)}${c.shipped ? ' (in the running app)' : ''}` : ''}`)
   if (c.parent) head.push(`opened by central ${c.parent}`)
@@ -113,8 +172,8 @@ export function chatDigest(c: Chat, last: number, now = new Date()): string {
   const result = results.at(-1)
   // 누적값(cost)은 다시 켜면 옛 값으로 돌아갈 수 있어 차례마다 쓴 값을 더한다. 기록이 길어 앞이 잘렸으면 남은 첫 차례 앞의 누적값부터
   const [first] = results
-  const before = first?.cost !== undefined && first.spent !== undefined ? Math.max(0, first.cost - first.spent) : 0
-  if (result?.context) head.push(`context ${Math.round(result.context.used / 1000)}k / ${Math.round(result.context.window / 1000)}k tokens${result.cost !== undefined ? ` · cost so far $${(before + costOf(results)).toFixed(2)}` : ''}`)
+  const spentBefore = first?.cost !== undefined && first.spent !== undefined ? Math.max(0, first.cost - first.spent) : 0
+  if (result?.context) head.push(`context ${Math.round(result.context.used / 1000)}k / ${Math.round(result.context.window / 1000)}k tokens${result.cost !== undefined ? ` · cost so far $${(spentBefore + costOf(results)).toFixed(2)}` : ''}`)
   const jobs = (c.jobs ?? []).filter((j) => j.state === 'running' || j.state === 'waiting')
   if (jobs.length) head.push(`background: ${jobs.map((j) => `${j.kind} "${flat(j.title, 60)}" ${j.state}`).join('; ')}`)
   for (const a of c.items) {
@@ -124,22 +183,35 @@ export function chatDigest(c: Chat, last: number, now = new Date()): string {
   if (c.summary) head.push(`summary: ${cut(c.summary, 800)}`)
   if (last <= 0) return maskSecrets(head.join('\n'))
   // 묶음: 도구 줄이 이어지면 한 묶음, 나머지는 항목 하나가 한 묶음
-  const groups: { at: string; line: string }[] = []
-  let run: Extract<ChatItem, { kind: 'step' }>[] = []
+  // 번호(n)는 chatItemFull과 같은 셈이고, 도구 묶음은 첫 줄의 번호다
+  const groups: { n: number; at: string; line: string }[] = []
+  let run: Extract<ChatItem, { kind: 'step' }>[] = [], runAt = 0
   const lastText = [...c.items].reverse().find((i) => i.kind === 'text')
-  const flush = () => { if (run.length) groups.push({ at: run[0]!.at, line: stepRun(run) }); run = [] }
-  for (const i of c.items) {
-    if (i.kind === 'step') { run.push(i); continue }
+  const flush = () => { if (run.length) groups.push({ n: runAt, at: run[0]!.at, line: stepRun(run) }); run = [] }
+  for (const [k, i] of c.items.entries()) {
+    const n = (c.trimmed ?? 0) + k + 1
+    if (i.kind === 'step') { if (!run.length) runAt = n; run.push(i); continue }
     const line = itemLine(i, i === lastText)
     if (!line) continue
     flush()
-    groups.push({ at: i.at, line })
+    groups.push({ n, at: i.at, line })
   }
   flush()
-  const shown = groups.slice(-last)
-  const older = groups.length - shown.length + (c.trimmed ?? 0)
-  return maskSecrets([...head, `--- last ${shown.length} of ${groups.length} entries${older ? ` (${older} older not shown)` : ''}`, ...shown.map((g) => `${hm(g.at)} ${g.line}`)].join('\n'))
+  const upTo = before === undefined ? groups : groups.filter((g) => g.n < before)
+  const shown = upTo.slice(-last)
+  const older = upTo.length - shown.length + (c.trimmed ?? 0)
+  return maskSecrets([...head, `--- last ${shown.length} of ${upTo.length} entries${before === undefined ? '' : ` before #${before}`}${older ? ` (${older} older not shown)` : ''}`, ...shown.map((g) => `#${g.n} ${hm(g.at)} ${g.line}`)].join('\n'))
 }
+
+/** chat_read의 인자 (모든 대화용과 프로젝트 대화용이 같이 쓴다) */
+const CHAT_PART = {
+  last: z.number().int().min(0).max(40).optional().describe('How many last entries (default 10, at most 40; 0 = head only)'),
+  before: z.number().int().positive().optional().describe('Only entries older than this entry number (the # of a line), to page back; use with last'),
+  item: z.number().int().positive().optional().describe('Entry number (the # of a line): returns only that entry, with its text in full'),
+}
+type ChatPart = { last?: number | undefined; before?: number | undefined; item?: number | undefined }
+const chatPart = (c: Chat, { last, before, item }: ChatPart): string =>
+  item === undefined ? chatDigest(c, last ?? 10, new Date(), before) : chatItemFull(c, item)
 
 /** chat_list의 찾기와 다음 쪽 (12/18 피드백: 60개 뒤의 대화에 닿을 길이 없었다). 세 입구(중앙 all · 앱 고치기와 피드백 · 프로젝트)가 같이 쓴다 */
 export const CHAT_FIND = {
@@ -159,7 +231,7 @@ function chatRows(rows: readonly ChatRow[], { archived, query = '', offset = 0 }
     ...(list.length > next ? [`… ${list.length - next} more (offset: ${next} for the next ones, or query: words of the title)`] : [])].join('\n'))
 }
 
-/** 저장소 상태 표 (repos_status) */
+/** 저장소 상태 표 (repo_status) */
 export function reposText(r: CentralRepos, now = new Date()): string {
   const prLine = (p: NonNullable<RepoState['prs']>[number]) => `#${p.number} ${p.branch}${p.draft ? ' draft' : ''} CI ${p.ci} "${p.title}"`
   const out: string[] = []
@@ -190,11 +262,11 @@ export function serverLine(body: unknown, base: string, now = new Date()): strin
   return `Server: started ${s.data.started} (${ago(s.data.started, now)}), pid ${s.data.pid}${port ? `, port ${port}` : ''}.`
 }
 
-/** gh_read: 중앙 대화와 앱 고치기 대화(격리 안이라 gh가 로그인하지 못한다, 명세 58). fallback = 저장소를 적지 않았을 때 */
+/** github_read: 중앙 대화와 앱 고치기 대화(격리 안이라 gh가 로그인하지 못한다, 명세 58). fallback = 저장소를 적지 않았을 때 */
 export function registerGhRead(server: McpServer, get: (url: string) => Promise<Reply>, fallback?: 'app'): void {
-  server.registerTool('gh_read', {
+  server.registerTool('github_read', {
     title: 'Read GitHub (gh)',
-    description: 'Read GitHub through the app server instead of gh in the shell (your shell runs in an OS sandbox where gh cannot log in). what: pr-list (open pull requests; branch = only that head branch), pr-view and pr-checks (number or branch), run-list (workflow runs; branch filters), run-view and run-log (number = run id; run-log gives the log of the failed steps, its end when long), repo-view. repo: app, work or a project id as repos_status shows them (default: the work folder, else the app folder). Read only: nothing changes on GitHub or in a repository, and there is no other gh command here. A gh command that changes something (merge, comment, edit, create) belongs to the sub-conversation that owns the pull request. Long output is cut; keys, tokens and emails are hidden.',
+    description: 'Read GitHub through the app server instead of gh in the shell (your shell runs in an OS sandbox where gh cannot log in). what: pr-list (open pull requests; branch = only that head branch), pr-view and pr-checks (number or branch), run-list (workflow runs; branch filters), run-view and run-log (number = run id; run-log gives the log of the failed steps, its end when long), repo-view. repo: app, work or a project id as repo_status shows them (default: the work folder, else the app folder). Read only: nothing changes on GitHub or in a repository, and there is no other gh command here. A gh command that changes something (merge, comment, edit, create) belongs to the sub-conversation that owns the pull request. Long output is cut; keys, tokens and emails are hidden.',
     inputSchema: {
       what: z.enum(GH_READS),
       repo: z.string().optional().describe(`app, work or a project id (default: ${fallback ?? 'work folder, else app folder'})`),
@@ -214,7 +286,7 @@ export function registerGhRead(server: McpServer, get: (url: string) => Promise<
 export function registerCentralReadTools(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
   registerGhRead(server, get)
   registerChatReadTool(server, get, ro)
-  server.registerTool('repos_status', {
+  server.registerTool('repo_status', {
     title: 'Repositories and work copies',
     description: 'One table instead of git/gh loops in the shell: for the app folder, the work folder, each registered research repository and the knowledge library: branch, uncommitted files, ahead/behind its upstream (against the last fetch; this does not fetch), and its work copies (worktrees: folder name, branch, uncommitted files, commits ahead of origin/main, merged), plus open pull requests with their CI (only when gh is logged in; otherwise that line says unknown). Folders are shown by name only.',
     annotations: ro,
@@ -233,17 +305,17 @@ export function registerCentralReadTools(server: McpServer, get: (url: string) =
 export function registerChatReadTool(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
   server.registerTool('chat_read', {
     title: 'Read one conversation',
-    description: 'Read one conversation instead of calling the app API with curl: its state, what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for any conversation on this computer or synced from another (ids from chat_list all: true; in the central conversation also its sub-conversations from chat_list). last: 0 gives the head only. Long text is cut; keys, tokens and emails are hidden.',
+    description: 'Read one conversation instead of calling the app API with curl: its agent and model, its state, whether its commands are isolated (and why not), what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for any conversation on this computer or synced from another (ids from chat_list all: true; in the central conversation also its sub-conversations from chat_list). last: 0 gives the head only. Long text is cut: item (the # of a line) reads that entry in full, before pages back to older entries. Keys, tokens and emails are hidden.',
     inputSchema: {
       id: z.string().describe('Conversation id (e.g. 2026-12-01-1a2b3c4d)'),
-      last: z.number().int().min(0).max(40).optional().describe('How many last entries (default 10, at most 40; 0 = head only)'),
+      ...CHAT_PART,
     },
     annotations: ro,
-  }, async ({ id, last }) => {
+  }, async ({ id, ...part }) => {
     const r = await get(`/api/agent-chats/${encodeURIComponent(id)}`)
     if (!r.ok) return r.error
     const b = ChatOne.safeParse(r.body)
-    return text(b.success ? chatDigest(b.data.chat, last ?? 10) : SHAPE)
+    return text(b.success ? chatPart(b.data.chat, part) : SHAPE)
   })
 }
 
@@ -273,13 +345,13 @@ export function registerProjectChatTools(server: McpServer, get: (url: string) =
   })
   server.registerTool('chat_read', {
     title: 'Read a conversation of this project',
-    description: 'Read one earlier conversation of this project by id from chat_list: its state, branch, to-dos and summary, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). last: 0 gives the head only. Conversations of other projects are refused. Long text is cut; keys, tokens and emails are hidden.',
+    description: 'Read one earlier conversation of this project by id from chat_list: its state, isolation, branch, to-dos and summary, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). last: 0 gives the head only. Conversations of other projects are refused. Long text is cut: item (the # of a line) reads that entry in full, before pages back to older entries. Keys, tokens and emails are hidden.',
     inputSchema: {
       id: z.string().describe('Conversation id from chat_list'),
-      last: z.number().int().min(0).max(40).optional().describe('How many last entries (default 10, at most 40; 0 = head only)'),
+      ...CHAT_PART,
     },
     annotations: ro,
-  }, async ({ id, last }) => {
+  }, async ({ id, ...part }) => {
     const rid = await ridOf()
     if (typeof rid !== 'string') return rid
     const r = await get(`/api/agent-chats/${encodeURIComponent(id)}`)
@@ -287,7 +359,7 @@ export function registerProjectChatTools(server: McpServer, get: (url: string) =
     const b = ChatOne.safeParse(r.body)
     if (!b.success) return text(SHAPE)
     if (b.data.chat.rid !== rid) return text(`Not read: ${id} is a conversation of another project. A project conversation reads only the conversations of its own project.`)
-    return text(chatDigest(b.data.chat, last ?? 10))
+    return text(chatPart(b.data.chat, part))
   })
 }
 

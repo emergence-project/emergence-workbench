@@ -12,7 +12,7 @@ import { AboutPage, AgentEditsPage, DocsPage, DocsSide, Lazy } from './lazyPages
 import { KnowledgeList } from './KnowledgeList'
 import { ConceptSide } from './ConceptNotes'
 import { StudyPage } from './Study'
-import { FeedbackPage, FeedbackRailCount, FeedbackTurnCount } from './FeedbackPage'
+import { FeedbackRailCount, FeedbackTurnCount } from './FeedbackPage'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { KnowledgeMapPage, LibraryPage } from './Library'
@@ -26,10 +26,13 @@ import { REPO_PAGE } from './agentChatGroups'
 import { FiguresPage, FiguresSide, figureListFilter } from './FiguresPage'
 import { NetworkPage, NetworkRailCount, NetworkSide } from './NetworkPage'
 import { FiguresRailCount, LibraryRailCount } from './LibraryRailCounts'
-import { SettingsPage, SettingsSide } from './SettingsPage'
+import { SettingsSide } from './SettingsPage'
 import { TutorialPage } from './Tutorial'
 import { AgentScreen } from './phone/PhoneChats'
 import { PhoneProjects } from './phone/PhoneProjects'
+import { FeedbackScreen } from './FeedbackPhone'
+import { PhoneManage, SettingsScreen } from './phone/PhoneManage'
+import { PhoneShelves } from './phone/PhoneShelves'
 import { PhoneTurns } from './phone/PhoneTurns'
 
 export { PhoneTabs } from './phone/PhoneTabs'
@@ -146,19 +149,25 @@ export const GLOBAL_PAGES: {
   // 폰의 첫 화면 내 차례 (10/31 사용자 결정 "안 A · 내 차례 먼저"): 띠 버튼 없이 폰 아래 탭(phone/PhoneTabs.tsx)에서 연다
   { page: 'turns', label: '내 차례', name: t('내 차례', 'Your turn'), aria: t('내 차례', 'Your turn'), tip: t('내 차례 — 모든 프로젝트에서 나를 기다리는 것', 'Your turn: what is waiting for you in every project'), icon: Icon.flag, rail: 'none',
     render: (p) => <PhoneTurns onSaved={p.onSaved} /> },
-  // 메모 페이지 (12/26 사용자 결정 「메모 페이지로 하자」): 띠 버튼 없이 홈의 달력 메모에서 연다
-  { page: 'memos', label: '메모', name: t('메모', 'Memos'), aria: t('메모', 'Memos'), tip: t('메모 — 프로젝트에 속하지 않는 메모를 읽고 수정', 'Memos: read and edit memos that belong to no project'), icon: Icon.memo, rail: 'none',
-    render: (p) => <MemoPage id={p.route.page === 'memos' ? p.route.id : undefined} /> },
+  // 폰의 관리와 라이브러리 첫 화면 (12/26 사용자 승인): 띠 버튼 없이 홈의 ⚙와 아래 탭에서 연다
+  { page: 'manage', label: '관리', name: t('관리', 'Manage'), aria: t('관리', 'Manage'), tip: t('관리 — 설정과 앱 수정', 'Manage: settings and app fixes'), icon: Icon.settings, rail: 'none',
+    render: () => <PhoneManage /> },
+  { page: 'shelves', label: '라이브러리', name: t('라이브러리', 'Library'), aria: t('라이브러리', 'Library'), tip: t('라이브러리 — 지식 · 논문 · 작업물', 'Library: knowledge, papers and outputs'), icon: Icon.library, rail: 'none',
+    render: () => <PhoneShelves /> },
+  // 달력 · 메모 페이지 (12/26 「메모 페이지로 하자」, 12/28 달력 탭): 띠 버튼 없이 홈의 한 일 달력과 달력 메모의 제목에서 연다
+  { page: 'memos', label: '메모', name: t('달력 · 메모', 'Calendar and memos'), aria: t('달력 · 메모', 'Calendar and memos'), tip: t('달력 · 메모 — 한 달의 일정 · 한 일과, 프로젝트에 속하지 않는 메모', 'Calendar and memos: a month of events and activity, and memos that belong to no project'), icon: Icon.memo, rail: 'none',
+    render: (p) => p.route.page === 'memos' ? <MemoPage id={p.route.id} calendar={p.route.calendar} onSaved={p.onSaved} /> : null },
   // 폰의 프로젝트 탭 (10/31 2단계 "프로젝트와 노트 읽기"): 띠 버튼 없이 폰 아래 탭에서 연다
   { page: 'projects', label: '프로젝트', name: t('프로젝트', 'Projects'), aria: t('프로젝트', 'Projects'), tip: t('프로젝트 — 주제 · 기록 · 흐름', 'Projects: topics, records and flows'), icon: Icon.research, rail: 'none',
     render: (p) => p.route.page === 'projects' ? <PhoneProjects rid={p.route.project} view={p.route.view} tid={p.route.tid} onSaved={p.onSaved} /> : null },
-  { page: 'feedback', label: '피드백', name: t('피드백', 'Feedback'), aria: t('피드백 모아 보기', 'All feedback'), tip: t('피드백 모아 보기 — 반영 여부', 'All feedback and whether it was applied'), icon: Icon.feedback, rail: 'bottom', render: (p) => <FeedbackPage focus={p.route.page === 'feedback' ? p.route.key : undefined} proposals={p.route.page === 'feedback' && p.route.proposals ? p.route.report ?? '' : undefined} />,
+  { page: 'feedback', label: '피드백', name: t('피드백', 'Feedback'), aria: t('피드백 모아 보기', 'All feedback'), tip: t('피드백 모아 보기 — 반영 여부', 'All feedback and whether it was applied'), icon: Icon.feedback, rail: 'bottom', render: (p) => <FeedbackScreen focus={p.route.page === 'feedback' ? p.route.key : undefined} proposals={p.route.page === 'feedback' && p.route.proposals ? p.route.report ?? '' : undefined} onSaved={p.onSaved} />,
     // 앱 문서의 왼쪽 목록과 함께 연다 (12/26 명세 142: 피드백을 앱 문서로 조금씩 옮기는 첫 단계). 레일 단추는 그대로다
     side: (p) => docsSide(p.route),
     badge: () => <FeedbackRailCount /> },
   // 개념노트의 에이전트 고침 검토 (10/8): 띠 버튼 없이 지식 첫 화면 점검에서 연다. 연구노트의 고침은 프로젝트의 고침 검토 화면(10/14)
-  { page: 'review', label: '고침 검토', name: t('수정 검토', 'Edit review'), aria: t('개념노트 수정 검토', 'Review concept note edits'), tip: t('개념노트 수정 검토', 'Review concept note edits'), icon: Icon.review, rail: 'none',
-    render: (p) => <Lazy><AgentEditsPage selected={p.route.page === 'review' ? p.route.key : undefined} version={p.version} onSaved={p.onSaved} /></Lazy> },
+  { page: 'review', label: '고침 검토', name: t('수정 검토', 'Edit review'), aria: t('개념노트 수정 검토', 'Review concept note edits'), tip: t('개념노트 수정 검토', 'Review concept note edits'), icon: Icon.review, rail: 'none', under: 'library',
+    side: (p) => <ConceptSide info={p.library} route={p.route} />,
+    render: (p) => <Lazy><AgentEditsPage selected={p.route.page === 'review' ? p.route.key : undefined} onSaved={p.onSaved} /></Lazy> },
   // 시작하기 (12/2 공개 배포 준비): 띠 버튼 없이 새 설치의 첫 화면 · 설정 › 앱 기본정보의 「다시 보기」에서 연다
   { page: 'start', label: '시작하기', name: t('시작하기', 'First steps'), aria: t('시작하기', 'First steps'), tip: t('시작하기 — 로그인 · 폴더 · 첫 질문', 'First steps: sign-in, folder and first question'), icon: Icon.play, rail: 'none',
     render: () => <TutorialPage /> },
@@ -177,9 +186,9 @@ export const GLOBAL_PAGES: {
   // 에이전트 계정(Claude · Codex · 질문 답변용 키)은 설정 › 에이전트 › 계정 (12/1 사용자 결정), 여기에는 그리로 가는 줄 하나. 사이드바는 머리줄과 목차만 (목록 없음)
   { page: 'account', label: '계정', name: t('계정', 'Account'), aria: t('계정', 'Account'), tip: t('계정 — GitHub · 구글 연결', 'Account: GitHub and Google'), icon: <AccountRailIcon />, rail: 'bottom',
     side: () => <AccountSide />,
-    render: (p) => <AccountPage onUi={p.onUi} onSaved={p.onSaved} /> },
+    render: (p) => <AccountPage onSaved={p.onSaved} /> },
   { page: 'settings', label: '설정', name: t('설정', 'Settings'), aria: t('설정', 'Settings'), tip: t('설정', 'Settings'), icon: Icon.settings, rail: 'bottom', side: (p) => <SettingsSide part={p.route.page === 'settings' ? p.route.part : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} sub={p.route.page === 'settings' ? p.route.sub : undefined} />,
-    render: (p) => <SettingsPage ui={p.ui} onChange={p.onUi} part={p.route.page === 'settings' ? p.route.part : undefined} pr={p.route.page === 'settings' ? p.route.pr : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} sub={p.route.page === 'settings' ? p.route.sub : undefined} onSaved={p.onSaved} /> },
+    render: (p) => <SettingsScreen ui={p.ui} onChange={p.onUi} part={p.route.page === 'settings' ? p.route.part : undefined} pr={p.route.page === 'settings' ? p.route.pr : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} sub={p.route.page === 'settings' ? p.route.sub : undefined} onSaved={p.onSaved} /> },
 ]
 
 /** #/about: 앱 소개의 첫 화면은 앱 문서의 탭이다 */

@@ -14,6 +14,7 @@ import { ProjectEditDialog } from './ProjectEditDialog'
 import { ProjectIntro } from './ProjectIntro'
 import { PROJECT_KIND_LABEL } from './projectProfile'
 import { locale, plural, t } from './i18n'
+import { MERGE_TIP } from './mergeTip'
 import { journalTextLabel } from './recordLabels'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { splitStatus, statusBody } from './statusBody'
@@ -27,7 +28,8 @@ import { StarIcon } from './marks'
 import { taskLine, TASK_DOT, TASK_GROUPS, TASK_STATE_LABEL } from './taskView'
 import { flash } from './flash'
 import { sendJudgment } from './WorkTasks'
-import { TurnCounts } from './TurnGroup'
+import { approveTasks } from './TurnConfirmTasks'
+import { ApproveConfirmAll, TurnCounts } from './TurnGroup'
 import { reviewStatusLabel } from './reviewStatus'
 import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID } from './noteKinds'
 import { ProjectRepoRows } from './ProjectRepoRows'
@@ -196,7 +198,10 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
       <SyncLine rid={rid} rapi={rapi} />
 
       <section className="info-sec" data-ui="내 차례">
-        <h2>{t('내 차례', 'Your turn')} {tasks && turnRows.length ? <TurnCounts decide={decideN} confirm={my.confirm.length} /> : <span className="muted">{tasks ? 0 : '…'}</span>}{turnRows.length > 0 && toWork}</h2>
+        <h2>{t('내 차례', 'Your turn')} {tasks && turnRows.length ? <TurnCounts decide={decideN} confirm={my.confirm.length} /> : <span className="muted">{tasks ? 0 : '…'}</span>}
+          {/* 줄은 다섯까지라 확인만 줄이 가려질 수 있다: 한꺼번에 승인은 머리에 (12/27, 오른쪽 기록 칸에서 옮김) */}
+          <ApproveConfirmAll count={my.confirm.length} onApprove={() => approveTasks(rid, my.confirm, (m) => flash(m), () => scan.refetch())} />
+          {turnRows.length > 0 && toWork}</h2>
         {!tasks ? <p className="muted">{reading}</p> : !turnRows.length ? <p className="muted">{t('판단을 기다리는 작업 · 에이전트의 질문 · 검토할 문서가 없습니다', 'No task, agent question or document is waiting for you')}</p> : (
           <ul className="info-list">
             {turnRows.slice(0, TURN_ROWS).map((x) => (
@@ -361,7 +366,6 @@ export function WorkbenchUpload({ rapi }: { rapi: ResearchApi }) {
 
 /** 동기화하기 아이콘 버튼 (저장소 표의 줄에만: 에이전트 › 저장소, 설정 › 저장소 (12/23)). 도는 화살표 둘, 도는 동안 돈다 */
 const SYNC_TIP = () => t('동기화하기: GitHub를 확인하고, 새 커밋은 받고 이 컴퓨터에만 있는 커밋은 올립니다. 커밋 안 한 변경은 그대로 두고, 합쳐야 하면 멈춥니다', 'Sync: check GitHub, pull new commits and push commits only on this computer. Uncommitted changes stay as they are; stops if a merge is needed')
-const MERGE_TIP = () => t('합치기: 이 컴퓨터와 GitHub가 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨 올립니다. 같은 파일을 고쳤으면 아무것도 바꾸지 않고 그 파일을 알립니다', 'Merge: if this computer and GitHub changed different files, move this computer\'s commits after the GitHub commits and push. If they changed the same files, nothing changes and those files are listed')
 export function SyncButton({ state }: { state: RepoState }) {
   const ba = repoBehindAhead(state.repo)
   // 양쪽에 새 커밋이 있으면 동기화하기 대신 「합치기」 (11/5): 서로 다른 파일만 고쳤을 때 합쳐 올리고, 겹치면 멈추고 그 파일을 알린다
@@ -397,7 +401,7 @@ function SyncLine({ rapi }: { rid: string; rapi: ResearchApi }) {
       {repo.fetchedAt && <span className="muted">{t(`${relativeTime(repo.fetchedAt)} 확인`, `checked ${relativeTime(repo.fetchedAt)}`)}</span>}
       <span className="sp" />
       {/* 동기화하기는 저장소 표에만 (10/29 10:00 제안 진행, 시안 3절 안 B; 표는 12/23에 설정 › 저장소로) */}
-      <TextButton data-ui="저장소에서 동기화" title={t('설정 › 저장소: 모든 프로젝트의 GitHub 상태와 동기화하기', 'Settings › Repositories: every project\'s GitHub state and sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>
+      <TextButton data-ui="저장소에서 동기화" title={t('설정 › 동기화: 모든 프로젝트의 GitHub 상태와 동기화하기', 'Settings › Sync: every project\'s GitHub state and sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>
       {updateError && <span className="repo-err info-sync-err">! {updateError}</span>}
       {repo.fetchError && <span className="repo-err info-sync-err" title={repo.fetchDetail}>! {repo.fetchError}</span>}
     </section>
@@ -429,7 +433,7 @@ export function RepoBrief({ state, root, rid }: { state: RepoState; root: string
       {repo.branch ? <span><span className="muted">{t('브랜치', 'Branch')}</span> <code>{repo.branch}</code>{repo.defaultBranch && <ToMain repo={repo} main={repo.defaultBranch} busy={checking} onRun={toMain} />}</span>
         : <span className="muted">{t('브랜치가 아님', 'Not on a branch')}</span>}
       {compare}
-      {rid && (!!repo.ahead || !!repo.behind) && <TextButton data-ui="저장소에서 동기화" title={t('동기화하기는 설정 › 저장소에 있습니다', 'Sync is in Settings › Repositories')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>}
+      {rid && (!!repo.ahead || !!repo.behind) && <TextButton data-ui="저장소에서 동기화" title={t('동기화하기는 설정 › 동기화에 있습니다', 'Sync is in Settings › Sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>}
       {changes > 0 && <span className="muted"><span className="fv-mod" aria-hidden /> {t(`커밋 안 한 변경 ${changes}`, plural(changes, 'uncommitted change'))}</span>}
       {updateError && <span className="repo-err">! {updateError}</span>}
       {repo.fetchError && <span className="repo-err" title={repo.fetchDetail}>! {repo.fetchError}</span>}

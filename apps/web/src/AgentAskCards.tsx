@@ -11,6 +11,7 @@ import { AutoDefaultLine } from './AgentAskAutoDefault'
 import { AskBox, AskHead, AskWhy, FolderLine } from './AgentAskParts'
 import { unreadAsk } from '@rw/core'
 import { askReason } from './askReason'
+import { ToolName } from './ToolName'
 import { TRUST_NAME } from './ChatComposer'
 import { CopyButton } from './AgentChatParts'
 import { CardActions, CardLabel } from './parts/Card'
@@ -26,7 +27,7 @@ const answeredName = (it: Ask): string => {
     if (it.answer === 'deny') return t('계획을 고쳐 달라고 함', 'Asked to revise the plan')
     return it.mode ? t(`계획 승인함 · ${TRUST_NAME[it.mode]}`, `Plan approved · ${TRUST_NAME[it.mode]}`) : t('계획 승인함', 'Plan approved')
   }
-  return it.answer === 'allow' ? t('허락함', 'Allowed') : it.answer === 'always' ? t('이 대화에서 늘 허락함', 'Always allowed here') : t('거절함', 'Declined')
+  return it.answer === 'allow' ? t('허락함', 'Allowed') : it.answer === 'always' ? it.untilMerge ? t('PR을 합칠 때까지 허락함', 'Allowed until the PR is merged') : t('이 대화에서 늘 허락함', 'Always allowed here') : t('거절함', 'Declined')
 }
 
 /** 「늘」 버튼 말: 토글이 있는 일은 그 토글을 켠다고, 실행은 그 프로그램을 */
@@ -35,7 +36,8 @@ const ALWAYS_NAME: Partial<Record<NonNullable<Ask['does']>, string>> = {
   edit: t('네, 편집은 늘 (편집 자동)', 'Yes, always for edits (Auto edit)'),
   web: t('네, 웹 보기는 늘 (자동 허용 켜기)', 'Yes, always for the web (turn on auto)'),
 }
-const alwaysName = (it: Ask) => (it.does && ALWAYS_NAME[it.does]) || (it.does === 'run' ? t('네, 이 대화에서 이 프로그램은 늘', 'Yes, always for this program here') : t('네, 이 대화에서 이것은 늘', 'Yes, always for this in this conversation'))
+/** 보호 경로 카드는 그 파일만, 이 대화의 PR을 합칠 때까지 (12/27 시안 protected-once) */
+const alwaysName = (it: Ask) => it.untilMerge ? t('허락 · PR을 합칠 때까지 이 파일은 묻지 않기', 'Allow, and do not ask for this file until the PR is merged') : (it.does && ALWAYS_NAME[it.does]) || (it.does === 'run' ? t('네, 이 대화에서 이 프로그램은 늘', 'Yes, always for this program here') : t('네, 이 대화에서 이것은 늘', 'Yes, always for this in this conversation'))
 export const DOES_NAME: Record<NonNullable<Ask['does']>, string> = { read: t('읽기', 'Read'), edit: t('편집', 'Edit'), delete: t('삭제', 'Delete'), run: t('실행', 'Run'), web: t('웹 보기', 'Web'), outside: t('외부', 'Outside') }
 
 export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
@@ -58,16 +60,16 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   // 에이전트의 설명이 있는 카드 (12/23 시안 permit-one-press): 설명 · 묻는 까닭을 먼저, 명령은 접어 둔다
   const told = !!it.told && !appFacts
   // 「늘」을 고를 수 있는 카드: 접어도 명령 첫 줄은 보인다. 무엇을 늘 허락하는지 보지 않고 누르지 않게 (12/25 검토 1)
-  const always = !it.heavy && !it.once && !changed
+  const always = !it.heavy && (!it.once || !!it.untilMerge) && !changed
   return (
     <AskFrame dock={dock} kind="permit" done={done} ui="허락 카드" className="ac-ask"
       top={done ? <>
         <CardLabel>{answeredName(it)}</CardLabel>
         {it.does && <Tag>{DOES_NAME[it.does]}</Tag>}
-        <span className="kcard-m kcard-fixed ac-tool mono">{it.tool}</span>
+        <ToolName tool={it.tool} className="kcard-m kcard-fixed ac-tool" />
         {/* 답한 뒤 접힌 한 줄: 명령은 덧붙임 자리에 말줄임으로 (전문은 툴팁) */}
         <code className="kcard-m ac-ask-sum one" title={it.summary}>{it.summary}</code>
-      </> : <AskHead kind="permit" pager={pager} src={it.tool} mono
+      </> : <AskHead kind="permit" pager={pager} src={<ToolName tool={it.tool} className="" />}
         q={it.heavy ? t('되돌릴 수 없는 일을 해도 될까요?', 'Allow something that cannot be undone?') : unreadAsk(it) ? t('앱이 다 읽지 못한 명령을 실행해도 될까요?', 'Run a command the app could not fully read?') : it.tool === 'Bash' ? t('명령을 실행해도 될까요?', 'Run this command?') : t('이 일을 해도 될까요?', 'Allow this?')} />}>
       {/* 에이전트의 설명 (12/23 시안 permit-one-press): 에이전트가 명령에 적은 한 문장을 맨 위에, 묻는 까닭은 그 아래, 명령은 접어 둔다.
           설명은 에이전트가 적은 말이라 참고로만. 묻는 까닭과 칠 문장은 앱이 정한다. 설명이 없으면 이유 줄 · 명령 상자를 그대로 보인다 */}
@@ -134,7 +136,7 @@ function PlanText({ text }: { text: string }) {
   </>
 }
 
-/** 계획 먼저: 에이전트가 보인 계획. 승인할 때 이어 갈 맡기는 정도(편집 자동 · 묻기)를 함께 고른다 */
+/** 계획 먼저: 에이전트가 보인 계획. 승인할 때 이어 갈 권한을 함께 고르고, 첫 답은 자동이다 (12/26 사용자 결정) */
 export function PlanCard({ chat, it, onError, dock, pager }: CardProps) {
   const { busy, answer } = useAnswer(chat, it.id, onError)
   const done = !!it.answer
@@ -154,10 +156,11 @@ export function PlanCard({ chat, it, onError, dock, pager }: CardProps) {
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {!done && <RestoredLine it={it} />}
       {!done && <>
-        <div className="muted ac-hint ac-choices-q">{t('이 카드는 사용자만 답합니다 · 명령은 승인 뒤에도 묻습니다', 'Only you can answer this card · Commands still ask after approval')}</div>
+        <div className="muted ac-hint ac-choices-q">{t('이 카드는 사용자만 답합니다 · 자동이어도 삭제 · 외부 전송은 묻습니다', 'Only you can answer this card · Auto still asks before deleting or sending outside')}</div>
         <Choices busy={busy}
           choices={[
             // 앱 고치기 대화는 노트가 아니라 작업 폴더의 파일을 고친다
+            { label: t('허락 · 자동', 'Allow, auto'), ui: '계획 승인 자동 버튼', run: () => void answer('allow', { mode: 'auto' }) },
             { label: t('허락 · 수정 자동', 'Allow, auto-edit'), ui: '계획 승인 버튼', run: () => void answer('allow', { mode: 'edit' }) },
             { label: t('허락 · 하나씩 확인', 'Allow, confirm one by one'), ui: '계획 승인 묻기 버튼', run: () => void answer('allow', { mode: 'ask' }) },
           ]}
@@ -189,7 +192,7 @@ export function MockupCard({ chat, it, onError, dock, pager }: CardProps) {
   return (
     <AskFrame dock={dock} kind="plan" done={false} ui="시안 카드" className="ac-mockup-card"
       top={<AskHead kind="question" q={m.q ?? t('어느 시안으로 만들까요?', 'Which mockup should it build?')} pager={pager} />}>
-      {m.files.length > 0 && <AskBox label={t('시안', 'Mockup')}><Mockups text={m.files.map((f) => `mockups/${f}.png`).join(' ')} chat={chat.id} /></AskBox>}
+      {m.files.length > 0 && <AskBox label={m.files.length > 1 ? t(`시안 ${m.files.length}개`, `${m.files.length} mockups`) : t('시안', 'Mockup')}><Mockups text={m.files.map((f) => `mockups/${f}.png`).join(' ')} chat={chat.id} /></AskBox>}
       <div className="muted ac-hint ac-choices-q">{t('이 카드는 사용자만 답합니다', 'Only you can answer this card')}</div>
       <Choices busy={busy}
         choices={m.options.length > 1

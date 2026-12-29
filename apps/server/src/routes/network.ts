@@ -1,14 +1,14 @@
 // 네트워킹: 사람 목록과 사람마다 노트 참고 문헌에 있는 그 사람의 논문 (10/4 피드백)
 import fs from 'node:fs'
 import path from 'node:path'
-import { isAuthorOf, orgOf, personId, suggestPeople, type Person } from '@rw/core'
+import { isAuthorOf, mergePeople, orgOf, paperKeys, peopleOverLimit, personId, suggestPeople, type Person } from '@rw/core'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/network'
 import { parseBody, replies } from '../contract.js'
 import { repeat } from '../scheduler.js'
 import { listMaterials, parseBib, type BibEntry } from '../materials.js'
 import { listRecords } from '../comments.js'
-import { freshCount, markPapers, moveOldIds, movePerson, photoFile, photoStamp, readPeoplePapers, refreshPersonPapers, searchS2Authors } from '../peoplePapers.js'
+import { freshCount, markPapers, mergePersonFiles, moveOldIds, movePerson, photoFile, photoStamp, readPeoplePapers, refreshPersonPapers, searchS2Authors } from '../peoplePapers.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -54,12 +54,13 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
         if (p.note) same.note = p.note
         if (p.homepage) same.homepage = p.homepage
         if (p.s2) same.s2 = p.s2
+        if (p.excluded) same.excluded = p.excluded
         continue
       }
       const affs = p.affiliations ?? []
       out.push({
         id: personId(p.name), name: p.name, aliases: p.aliases ?? [], ...(p.note && { note: p.note }), author: false, affiliations: affs, orgs: orgs(affs),
-        tags: renameTags(p.tags), ...(p.email && { email: p.email }), emails: p.emails ?? [], ...(p.homepage && { homepage: p.homepage }), ...(p.s2 && { s2: p.s2 }), added: true, star: !!p.star,
+        tags: renameTags(p.tags), ...(p.email && { email: p.email }), emails: p.emails ?? [], ...(p.homepage && { homepage: p.homepage }), ...(p.s2 && { s2: p.s2 }), ...(p.excluded && { excluded: p.excluded }), added: true, star: !!p.star,
       })
     }
     // 사진 · 보지 않은 새 논문 수 (10/19 사람 페이지)
@@ -104,10 +105,16 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
         const same = out[at]
         if (same) { if (!same.where.some((w) => w.rid === where.rid)) same.where.push(where); continue }
         for (const f of FIELDS) { const k = norm(e[f]); if (k && !seen[f].has(k)) seen[f].set(k, out.length) }
-        out.push({ key: e.key, title: e.title, author: e.author, year: e.year, journal: e.journal, eprint: e.eprint, doi: e.doi, where: [where] })
+        out.push({ id: paperKeys(e)[0]!, key: e.key, title: e.title, author: e.author, year: e.year, journal: e.journal, eprint: e.eprint, doi: e.doi, where: [where] })
       }
     }
     return out
+  }
+  /** 참고 문헌에서 이 사람의 논문과, 이름은 맞지만 사용자가 제외한 논문 */
+  const papersOf = (v: PersonView, bib: PersonPaper[]): { papers: PersonPaper[]; excluded: PersonPaper[] } => {
+    const out = new Set(v.excluded), named = bib.filter((e) => isAuthorOf({ name: v.name, aliases: v.aliases }, e.author))
+    const isOut = (e: PersonPaper) => out.size > 0 && paperKeys(e).some((k) => out.has(k))
+    return { papers: named.filter((e) => !isOut(e)), excluded: named.filter(isOut) }
   }
 
   app.get('/api/network', replies(C.PeopleList), async (): Promise<C.PeopleList> => ({ people: people() }))
@@ -124,6 +131,13 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
     return { suggestions }
   })
 
+  /** 한도를 넘는 값은 setPeople이 말없이 자르므로, 넘으면 저장하지 않고 까닭을 답한다 (12/27 피드백) */
+  const savePeople = (list: Person[]) => {
+    const over = peopleOverLimit(list)
+    if (over) throw new WorkbenchError(400, over)
+    registry.setPeople(list)
+  }
+
   /** 네트워킹에서 더한 사람 목록 전체를 바꾼다 (저자와 소속은 그대로) */
   app.put('/api/network/people', replies(C.PeopleList), async (req): Promise<C.PeopleList> => {
     const body = parseBody(C.SavePeopleBody, req.body)
@@ -135,21 +149,50 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
       if (first) throw new WorkbenchError(409, t(`같은 이름의 사람이 이미 있습니다: ${first}`, `A person with this name already exists: ${first}`))
       names.set(id, p.name)
     }
-    registry.setPeople(body.people)
+    savePeople(body.people)
     if (body.renamed) movePerson(configDir, body.renamed.from, body.renamed.to)
     return { people: people() }
   })
 
   app.get<{ Params: { id: string } }>('/api/network/people/:id', replies(C.PersonPage), async (req): Promise<C.PersonPage> => {
     const view = viewOf(req.params.id)
-    const person: Person = { name: view.name, aliases: view.aliases }
-    const papers = allBib().filter((e) => isAuthorOf(person, e.author))
-      .sort((a, b) => (b.year ?? '').localeCompare(a.year ?? '') || (a.title ?? '').localeCompare(b.title ?? ''))
+    const { papers, excluded } = papersOf(view, allBib())
+    papers.sort((a, b) => (b.year ?? '').localeCompare(a.year ?? '') || (a.title ?? '').localeCompare(b.title ?? ''))
     // 함께 쓴 사람: 네트워킹에 있는 다른 사람 중 이 사람의 논문에 함께 이름이 있는 사람 (많은 순)
     const coauthors = people().filter((p) => p.id !== view.id)
-      .map((p) => ({ id: p.id, name: p.name, count: papers.filter((e) => isAuthorOf({ name: p.name, aliases: p.aliases }, e.author)).length }))
+      .map((p) => ({ id: p.id, name: p.name, count: papersOf(p, papers).papers.length }))
       .filter((c) => c.count > 0).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    return { person: view, papers, coauthors, appears: appearsOf(view, papers) }
+    return { person: view, papers, excluded, coauthors, appears: appearsOf(view, papers) }
+  })
+
+  /** 참고 문헌의 논문을 이 사람 목록에서 제외 · 복원 (12/27): 논문과 참고 문헌은 그대로고, 이 사람의 논문 · 공저자 · 나오는 곳에서만 빠진다 */
+  app.post<{ Params: { id: string } }>('/api/network/people/:id/papers', replies(C.PeopleList), async (req): Promise<C.PeopleList> => {
+    const view = viewOf(req.params.id), { paper, excluded } = parseBody(C.HidePaperBody, req.body)
+    const found = allBib().find((e) => e.id === paper)
+    const keys = found ? paperKeys(found) : [paper]
+    const rest = (view.excluded ?? []).filter((k) => !keys.includes(k))
+    const next = excluded ? [...rest, paper] : rest
+    const list = registry.people, has = list.some((p) => personId(p.name) === view.id)
+    savePeople(has ? list.map((p) => (personId(p.name) === view.id ? { ...p, excluded: next } : p)) : [...list, { name: view.name, excluded: next }])
+    return { people: people() }
+  })
+
+  /** 프로필 합치기 (12/27): 같은 연구자의 프로필 둘을 하나로. 대표 이름이 아닌 이름은 다른 이름으로 남는다 */
+  app.post<{ Params: { id: string } }>('/api/network/people/:id/merge', replies(C.PeopleList), async (req): Promise<C.PeopleList> => {
+    const body = parseBody(C.MergePersonBody, req.body)
+    const view = viewOf(req.params.id), other = viewOf(body.other)
+    if (view.id === other.id) throw new WorkbenchError(400, t('서로 다른 두 프로필을 골라 주세요', 'Pick two different profiles'))
+    const main = [view, other].find((p) => p.name === body.name)
+    if (!main) throw new WorkbenchError(400, t('대표 이름은 두 프로필의 이름 가운데 하나여야 합니다', 'The main name must be one of the two names'))
+    // 한쪽에서 제외했어도 다른 쪽에 보이던 논문은 이 사람의 것이다
+    const bib = allBib(), shown = new Set([view, other].flatMap((p) => papersOf(p, bib).papers).flatMap(paperKeys))
+    const excluded = [...new Set([...(view.excluded ?? []), ...(other.excluded ?? [])])].filter((k) => !shown.has(k))
+    const next = mergePeople(registry.authors, registry.people, view.id, other.id, main.name, excluded)
+    if (next.lost) throw new WorkbenchError(409, t('소속 · 이메일 · 다른 이름 · 분야 · 메모가 너무 많아 모두 담을 수 없습니다. 한쪽 프로필에서 줄인 뒤 다시 합쳐 주세요', 'There are too many affiliations, emails, other names, fields or memo text to keep them all. Shorten one profile, then merge again'))
+    if (view.author || other.author) registry.setAuthors(next.authors)
+    registry.setPeople(next.people)
+    mergePersonFiles(configDir, main === view ? other.id : view.id, main.id)
+    return { people: people() }
   })
 
   /**
@@ -190,6 +233,7 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
     return {
       source: e?.source ?? (view.s2 ? 's2' : 'arxiv'), checkedAt: e?.at ?? null, live, hidden: e?.hidden.length ?? 0, ...(e?.error && { error: e.error }),
       papers: (e?.papers ?? []).filter((p) => !e!.hidden.includes(p.id)).map((p) => ({ ...p, fresh: !e!.seen.includes(p.id), inLibrary: has(p) })),
+      excluded: (e?.papers ?? []).filter((p) => e!.hidden.includes(p.id)).map((p) => ({ ...p, fresh: false, inLibrary: has(p) })),
     }
   })
   app.post<{ Params: { id: string } }>('/api/network/people/:id/new-papers/seen', replies(C.PeopleList), async (req): Promise<C.PeopleList> => {
@@ -197,7 +241,8 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
     return { people: people() }
   })
   app.post<{ Params: { id: string } }>('/api/network/people/:id/new-papers/hide', replies(C.PeopleList), async (req): Promise<C.PeopleList> => {
-    markPapers(configDir, viewOf(req.params.id).id, { hide: parseBody(C.HidePaperBody, req.body).paper })
+    const { paper, excluded } = parseBody(C.HidePaperBody, req.body)
+    markPapers(configDir, viewOf(req.params.id).id, excluded ? { hide: paper } : { show: paper })
     return { people: people() }
   })
   /** Semantic Scholar 저자 찾기 (사람 고치기 창의 "Semantic Scholar 저자") */
@@ -241,6 +286,6 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
         }
       } finally { running = false }
     }
-    repeat(app, { first: 60_000, every: opts.peoplePapersMs, run: sweep })
+    repeat(app, { name: '사람의 새 논문 찾기', first: 60_000, every: opts.peoplePapersMs, run: sweep })
   }
 }

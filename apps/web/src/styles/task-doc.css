@@ -2,8 +2,15 @@
  * 본문 틀은 노트 화면(.page-body.cn-body), 카드 · 절 머리 · 사실 줄 · 근거 줄 · 표는 앱 부품이다. 여기는 자리만 정한다 */
 .td-body { display: flex; flex-direction: column; gap: var(--sp-6); }
 .td-top { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
-.td-top > h1 { margin: 0; }
-.td-top > .kcard { align-self: stretch; }
+.td-top > .kcard, .td-top > .td-title, .td-top > .td-wide { align-self: stretch; }
+/* 제목과 연필 (TaskTitle.tsx, 12/28): 고치는 칸은 읽을 때와 같은 폭이라 같은 곳에서 줄이 바뀐다. 연필은 첫 줄에 맞춘다 */
+.td-title { align-items: flex-start; gap: var(--sp-1); }
+.td-title > .icon-btn { margin-top: 3px; }
+.td-title > textarea.note-title-input { display: block; max-width: calc(100% - 26px); resize: none; overflow: hidden; }
+.td-line > .td-end { margin-left: auto; }
+/* 머리줄 (TaskHead.tsx): 좁으면 내 차례의 글이 먼저 줄고 상태와 단추는 남는다 */
+.td-bar > :not(.crumb):not(.sp) { flex: none; }
+.td-bar .g { margin-left: 0; }
 .td-line > .tag, .td-acts > .tag { margin-right: 0; }
 .td-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; font-size: var(--fs-sm); }
 .td-line > .sp { flex: 1; }
@@ -33,6 +40,11 @@
 .ho-sent { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 /* 글 입력란의 참조 (RefMenu.tsx · RefsField.tsx, 12/23): 메뉴는 맨 위 층에 떠서 자리(left · top)를 부품이 정한다 */
 .rf-menu { position: fixed; inset: auto; right: auto; box-sizing: border-box; margin: 0; }
+/* 에이전트를 부르는 입력란의 두 묶음: 에이전트 | 글에 넣을 링크 (12/27) */
+.rf-menu > [role="group"] { display: flex; flex-direction: column; flex: none; min-width: 0; }
+.rf-menu > [role="group"] + [role="group"] { margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--line); }
+.rf-group-h { padding: var(--sp-1) var(--sp-2); }
+.rf-menu .ag-logo { align-self: center; width: 12px; height: 12px; }
 .rf-refs { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .rf-refs .ac-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .rf-refs .ac-chip { max-width: 100%; margin: 0; }

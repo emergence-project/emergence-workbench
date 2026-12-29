@@ -61,7 +61,7 @@ async function checkStartable(library: string | undefined, home: string | undefi
   const lib = fs.realpathSync.native(library)
   if (!fs.statSync(lib).isDirectory()) throw refuse('라이브러리 경로가 폴더가 아닙니다.', 'The library path is not a folder.')
   const broad = broadFolder(lib, home)
-  if (broad) throw refuse(`라이브러리 경로가 ${broad}라 통째로 git 저장소로 시작하지 않습니다. 계정 › 공용 라이브러리에서 그 안의 폴더를 골라 주세요.`, `The library path is ${broad}, so it is not started as a Git repository as a whole. Pick a folder inside it in Account › Shared library.`)
+  if (broad) throw refuse(`라이브러리 경로가 ${broad}라 통째로 git 저장소로 시작하지 않습니다. 설정 › 라이브러리에서 그 안의 폴더를 골라 주세요.`, `The library path is ${broad}, so it is not started as a Git repository as a whole. Pick a folder inside it in Settings › Library.`)
   if (!await gitUsable()) throw refuse('이 컴퓨터에서 git을 쓸 수 없습니다.', 'Git is not available on this computer.')
   // 그 이름이 무엇으로든 있으면 건드리지 않는다. 빈 폴더만 저장소도 남의 것도 아니다
   const place = path.join(lib, '.git')

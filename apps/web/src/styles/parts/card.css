@@ -69,9 +69,9 @@
 .kcard[data-kind="memo"] .kcard-text { color: var(--card-memo-c); font-size: var(--card-memo-fs); line-height: 1.6; }
 /* 할 일의 종류 이름은 옅게: 굵은 제목과 다투지 않는다 */
 .kcard[data-kind="todo"] .kcard-name { font-weight: var(--t-meta-fw); color: var(--t-meta-c); }
-/* 할 일: 첫 줄이 제목(굵게), 둘째 줄부터 본문(보통 굵기 · 옅게) (12/25 사용자 결정) */
-.kcard[data-kind="todo"] .kcard-text .record-todo-title { display: block; font-weight: var(--card-todo-fw); }
-.kcard[data-kind="todo"] .kcard-text .record-todo-rest { display: block; margin-top: var(--sp-1); color: var(--text-2); }
+/* 할 일 · 메모 · 질문: 첫 줄이 제목(굵게), 둘째 줄부터 본문(보통 굵기 · 옅게) (12/25, 12/26 사용자 결정) */
+.kcard .kcard-text .record-todo-title { display: block; font-weight: var(--card-todo-fw); }
+.kcard .kcard-text .record-todo-rest { display: block; margin-top: var(--sp-1); color: var(--text-2); }
 .kcard[data-kind="task"] .kcard-title { font-weight: var(--fw-strong); }
 .kcard-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--sp-3); margin: var(--sp-1) 0 0; font-size: var(--fs-sm); }
 .kcard-kv > div { display: contents; }
@@ -88,6 +88,8 @@
 .kcard-diff-del, .kcard-diff-add { display: grid; grid-template-columns: var(--card-ico) minmax(0, 1fr); column-gap: var(--sp-1); padding: 2px var(--sp-2) 2px var(--sp-1); border-radius: var(--r-xs); }
 .kcard-diff-del { background: var(--diff-del-bg); }
 .kcard-diff-add { background: var(--diff-add-bg); }
+/* 바뀐 낱말이나 문장을 칠했으면(diffPaint.ts paintChange) 줄 전체는 칠하지 않는다 (12/27) */
+.kcard-diff.by-word > * { background: none; }
 .kcard-diff-sign { text-align: center; font-family: "SF Mono", Menlo, Consolas, monospace; font-weight: var(--fw-strong); user-select: none; }
 .kcard-diff-del > .kcard-diff-sign { color: var(--diff-del-c); }
 .kcard-diff-add > .kcard-diff-sign { color: var(--diff-add-c); }
@@ -108,8 +110,8 @@ button.kcard-more:hover { color: var(--text); }
  * 가지(::before)는 이름 줄이 있는 답 · 한 줄 · 묶음 머리에, 다음 답까지 잇는 선(::after)은 마지막이 아닌 답 · 한 줄에 그린다. 머리 하나 아래의 목록(변경사항)은 가지가 하나다 */
 .kcard-thread { display: grid; gap: var(--sp-2); margin: var(--sp-2) 0 0 var(--sp-1); padding-left: var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); }
 .kcard-thread > * { position: relative; }
-.kcard-thread > :is(.kcard-thread-line, .kcard-thread-head, .kcard-thread-say:has(> .kcard-thread-head))::before { content: ''; position: absolute; left: calc(-1 * var(--sp-4)); top: 0; box-sizing: border-box; width: 10px; height: 9px; border-left: 1.5px solid var(--card-thread-line); border-bottom: 1.5px solid var(--card-thread-line); border-bottom-left-radius: var(--r-sm); }
-.kcard-thread > :is(.kcard-thread-line, .kcard-thread-say:has(> .kcard-thread-head)):not(:last-child)::after { content: ''; position: absolute; left: calc(-1 * var(--sp-4)); top: 0; bottom: calc(-1 * var(--sp-2)); border-left: 1.5px solid var(--card-thread-line); }
+.kcard-thread > :is(.kcard-thread-line, .kcard-thread-row, .kcard-thread-head, .kcard-thread-say:has(> .kcard-thread-head))::before { content: ''; position: absolute; left: calc(-1 * var(--sp-4)); top: 0; box-sizing: border-box; width: 10px; height: 9px; border-left: 1.5px solid var(--card-thread-line); border-bottom: 1.5px solid var(--card-thread-line); border-bottom-left-radius: var(--r-sm); }
+.kcard-thread > :is(.kcard-thread-line, .kcard-thread-row, .kcard-thread-say:has(> .kcard-thread-head)):not(:last-child)::after { content: ''; position: absolute; left: calc(-1 * var(--sp-4)); top: 0; bottom: calc(-1 * var(--sp-2)); border-left: 1.5px solid var(--card-thread-line); }
 .kcard-thread-line { display: inline-flex; align-items: center; gap: var(--sp-1); justify-self: start; min-height: 1.55em; font-size: inherit; color: var(--text-2); }
 button.kcard-thread-line:hover { color: var(--text); }
 .kcard-thread-line.is-wait { color: var(--text-3); }
@@ -118,6 +120,10 @@ button.kcard-thread-line:hover { color: var(--text); }
 .kcard-thread-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
 .kcard-thread-head .a { font-size: inherit; color: var(--text-3); }
 .kcard-thread-say { min-width: 0; }
+/* 여러 부품이 든 한 줄 (12/28): 가지는 줄에 하나 */
+.kcard-thread-row { display: grid; gap: var(--sp-2); min-width: 0; }
+/* 앱이 그 답에 덧붙인 한 줄 (12/28): 말풍선 안 맨 아래, 답의 글과 같은 왼쪽 줄 */
+.kcard-thread-note { margin-top: var(--sp-2); padding-top: var(--sp-1); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
 /* 고치는 중: 입력란 상자 안에 글 칸, 아래 줄 오른쪽에 취소 · 저장(채우지 않은 단추) */
 .kcard-edit { display: grid; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); }
 .kcard-edit textarea { display: block; width: 100%; box-sizing: border-box; padding: 0; border: 0; outline: 0; font: inherit; line-height: 1.5; color: var(--text); background: transparent; resize: vertical; }

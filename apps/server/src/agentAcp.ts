@@ -11,12 +11,16 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import os from 'node:os'
+import { currentCode } from '@rw/core'
 import type { ModelChoice } from '@rw/core/contract/agentChats'
 import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type ToolDecision, type Turn } from './agentChats.js'
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
-import { gitIdentityEnv } from './git.js'
+import { AGY_ID, agyArgs, agyRepoOk } from './agyGuard.js'
+import { agentGitEnv } from './git.js'
+import { noteUnboxed } from './appHistory.js'
 import { ensureCodexAcp } from './codexAcp.js'
 import { ownChild, stopChildSurely } from './childStop.js'
+import { yieldCpu } from './threadShare.js'
 import { eachLine } from '../codexbox/lines.mjs'
 import { codexAppGuideConfig, codexBin } from './codexCli.js'
 import type { Unboxed } from '@rw/core/contract/agentChats'
@@ -135,20 +139,28 @@ export function commandOf(v: unknown): string {
  * 앱 MCP 도구의 이름. 앱 서버(workbench)라고 적힌 호출만, 등록된 도구 표에서 찾는다 (12/5: 손으로 적은 목록은 낡았고, about 같은 낱말은 경로에도 나온다).
  * 여기서 찾은 호출은 허락을 다시 묻지 않으므로(HTTP 입구가 판단한다) 다른 서버(emergence-workbench 등)의 같은 이름은 앱 도구로 보지 않는다.
  * - Codex: rawInput { server, tool, arguments } (kind는 execute)
- * - Gemini: 허락 요청의 _meta, 제목 "read_note (workbench MCP Server)", 호출 id "mcp_workbench_read_note-…"
+ * - Antigravity: rawInput { ServerName, ToolName, Arguments } (kind는 execute, 제목은 "MCP Tool note_read")
+ * - Gemini: 허락 요청의 _meta, 제목 "note_read (workbench MCP Server)", 호출 id "mcp_workbench_note_read-…"
  */
 function mcpName(tc: Json): string | undefined {
   const raw = rec(tc.rawInput)
   const gemini = rec(rec(rec(tc._meta)['gemini-cli']).mcp)
-  const known = (name: string | undefined) => (name && mcpToolKinds().has(name) ? name : undefined)
+  const known = (called: string | undefined) => { const name = called && currentCode(called); return name && mcpToolKinds().has(name) ? name : undefined }
   if (str(gemini.server_name)) return gemini.server_name === MCP_NAME ? known(str(gemini.tool_name)) : undefined
   if (str(raw.server)) return raw.server === MCP_NAME ? known(str(raw.tool)) : undefined
+  const agy = agyMcp(raw)
+  if (agy) return agy.server === MCP_NAME ? known(agy.tool) : undefined
   // 명령 · 고치기는 글(명령 줄, 경로)로 앱 도구인 척할 수 있다: 위의 서버 칸으로만 본다
   if (tc.kind === 'execute' || tc.kind === 'edit') return undefined
   const title = str(tc.title)
   return known(/^(?:mcp[.:]\s*)?workbench\.([a-z_]+)$/.exec(title)?.[1]
     ?? /^([a-z_]+) \(workbench MCP Server\)$/.exec(title)?.[1]
     ?? /^mcp_workbench_([a-z_]+)(?:-|$)/.exec(str(tc.toolCallId))?.[1])
+}
+
+/** Antigravity의 MCP 호출. 셸 명령의 인자(CommandLine)와 함께 온 것은 명령으로 본다 */
+function agyMcp(raw: Json): { server: string; tool: string } | undefined {
+  return str(raw.ServerName) && str(raw.ToolName) && !('CommandLine' in raw) && !('command' in raw) ? { server: str(raw.ServerName), tool: str(raw.ToolName) } : undefined
 }
 
 /** ACP의 toolCall 하나를 앱의 도구 부르기로 (고치기가 여러 파일이면 파일마다) */
@@ -158,7 +170,9 @@ export function callsOf(tc: Json): AcpCall[] {
   const paths = list(tc.locations).map((l) => str(rec(l).path)).filter(Boolean)
   const p = paths[0] || str(raw.file_path) || str(raw.path) || str(raw.absolute_path)
   const name = mcpName(tc)
-  if (name) return [{ tool: `mcp__${MCP_NAME}__${name}`, input: isRec(raw.arguments) ? raw.arguments : raw, mcp: true }]
+  if (name) return [{ tool: `mcp__${MCP_NAME}__${name}`, input: isRec(raw.arguments) ? raw.arguments : isRec(raw.Arguments) ? raw.Arguments : raw, mcp: true }]
+  const agy = agyMcp(raw)
+  if (agy) return [{ tool: `MCP ${agy.server} · ${agy.tool}`.slice(0, 80), input: rec(raw.Arguments) }] // 앱 도구가 아닌 커넥터: 이름을 보이고 묻는다
   if (kind === 'execute') return [{ tool: 'Bash', input: { command: commandOf(raw.command ?? raw.cmd) || str(tc.title) } }]
   if (kind === 'delete') return (paths.length ? paths : [p]).map((f) => ({ tool: 'Bash', input: { command: `rm ${JSON.stringify(f)}` } }))
   if (kind === 'edit' || kind === 'move') {
@@ -197,7 +211,7 @@ const boxedNo = (tc: Json): string => {
 const acpError = (e: unknown): string => (e instanceof Error ? JSON.stringify([e.message, e.cause]) : '')
 
 /** 격리되었던 대화를 격리 없이 이을 때의 안내 */
-const UNBOXED_NOW = '[From the app, not the user] This conversation is no longer isolated: what was said about the OS sandbox does not hold now. The app checks commands and edits again and may ask the user. commit_files is not available; commit with git.'
+const UNBOXED_NOW = '[From the app, not the user] This conversation is no longer isolated: what was said about the OS sandbox does not hold now. The app checks commands and edits again and may ask the user. file_commit is not available; commit with git.'
 
 /** 지시 하나를 ACP 내용 조각으로 */
 function blocksOf(text: string, x: Turn, images: boolean): Json[] {
@@ -213,13 +227,16 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   const cmd = acpCommand(spec, configDir)
   if (!cmd) {
     if (spec.id === 'codex' && configDir && codexBin(configDir)) throw new Error(t('Codex 연결부를 받지 못했습니다. 인터넷 연결을 확인하고 다시 보내 주세요', 'Could not download the Codex connector. Check the internet connection and send again'))
-    if (spec.id === 'codex' && configDir) throw new Error(t(`${HERE.ko}에 Codex가 아직 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 연결해 주세요`, `Codex is not on ${HERE.en} yet. Connect ChatGPT in the Codex "This computer" row in Settings › Agents › Accounts`))
-    if (!spec.install) throw new Error(t(`${HERE.ko}에서 ${spec.name}의 실행 명령 ${spec.bin}을 찾지 못했습니다. 설정 › 에이전트 › 계정과 기기관리의 「맡길 에이전트」에서 명령을 확인해 주세요`, `The command ${spec.bin} for ${spec.name} was not found on ${HERE.en}. Check it under Agents to hand work to in Settings › Agents › Accounts`))
+    if (spec.id === 'codex' && configDir) throw new Error(t(`${HERE.ko}에 Codex가 아직 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 연결해 주세요`, `Codex is not on ${HERE.en} yet. Connect ChatGPT in the Codex "This computer" row in Settings › Agents › Agent accounts`))
+    if (!spec.install) throw new Error(t(`${HERE.ko}에서 ${spec.name}의 실행 명령 ${spec.bin}을 찾지 못했습니다. 설정 › 에이전트 › 에이전트 계정의 「맡길 에이전트」에서 명령을 확인해 주세요`, `The command ${spec.bin} for ${spec.name} was not found on ${HERE.en}. Check it under Agents to hand work to in Settings › Agents › Agent accounts`))
     throw new Error(t(`${HERE.ko}에서 ${spec.name}를 찾지 못했습니다. 깔고 한 번 로그인해 주세요: ${spec.install}`, `${spec.name} was not found on ${HERE.en}. Install it and sign in once: ${spec.install}`))
   }
   // 앱을 고치는 Codex는 앱 밖과 같이 작업 폴더의 AGENTS.md · .agents/를 스스로 읽는다. 앱 저장소에서 도는 다른 대화(중앙 등)는 개발 지침을 읽지 않는다 (명세 133, codexCli.ts)
   const guide = spec.id === 'codex' && !appChat ? codexAppGuideConfig(cwd) : undefined
-  return ownChild(spawn(cmd.file, cmd.args, { cwd, env: acpEnv({ ...gitIdentityEnv(), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
+  const args = spec.id === AGY_ID ? [...cmd.args, ...agyArgs()] : cmd.args
+  const proc = ownChild(spawn(cmd.file, args, { cwd, env: acpEnv({ ...agentGitEnv('parameters'), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
+  if (appChat) yieldCpu(proc.pid)
+  return proc
 }
 
 /** Codex: codex는 있는데 연결부를 아직 받지 않았으면 받고 띄운다 (codexAcp.ts, 시험의 가짜 에이전트는 건너뜀) */
@@ -228,6 +245,10 @@ async function ready(spec: AcpSpec, configDir?: string): Promise<void> {
 }
 
 const INIT = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'emergence-workbench', version: '1' } }
+/** 대화를 여는 Codex에게만: 알림(session/update의 notice)을 받을 수 있다고 알린다. 알리지 않으면 연결부가 경고를 답변 글(agent_message_chunk)로 보낸다 (12/28 피드백) */
+const INIT_NOTICES = { ...INIT, clientCapabilities: { ...INIT.clientCapabilities, session: { notices: {} } } }
+/** 세션을 다시 열 때 Codex가 내는 「X로 기록한 세션을 Y로 이어 간다」. Y는 그 컴퓨터의 Codex 기본 모델이고, 앱이 고른 모델은 그 뒤에 정한다 */
+const RESUME_MODEL = /\bresuming with\b/i
 
 /** session/new · load 응답의 모델 목록 (ACP의 models, 아직 시험 단계라 없을 수 있다) */
 export function modelsOf(r: unknown): ModelChoice[] {
@@ -301,15 +322,18 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
   const quietMs = limits.quietMs ?? QUIET_MS
   return Object.assign(async function* run(input: RunInput): AsyncIterable<RunEvent> {
     await ready(spec, configDir)
+    if (spec.id === AGY_ID) await agyRepoOk(input, configDir)
     // Codex: 환경의 범위로 격리한다 (명세 138, codexBox.ts). 앱이 고정한 연결부일 때만. 확인하지 못하면 전의 길로 열고 격리되었다고 알리지 않는다
     const cmd = spec.id === 'codex' && configDir ? acpCommand(spec, configDir) : undefined
-    const got = cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? await codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...gitIdentityEnv(), ...input.env })) : undefined
+    const got = cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? await codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...agentGitEnv('parameters'), ...input.env })) : undefined
     const box = got?.box
     let why = got?.why
     if (box) {
       input.onSandbox?.(true, true, box.wall)
       let opened = false
-      try { for await (const e of open(input, box)) { opened ||= e.type === 'session'; yield e } return } catch (e) { if (opened || input.signal.aborted || e instanceof AcpQuiet) throw e; why = unboxedWhy(acpError(e)) ?? 'check' }
+      /** 열리지 않은 대화의 알림: 오류로 끝날 때만 보인다. 다시 열면 Codex가 다시 알리므로 버린다 (두 번 보이지 않게) */
+      const unopened: RunEvent[] = []
+      try { for await (const e of open(input, box)) { opened ||= e.type === 'session'; if (!opened && e.type === 'notice') unopened.push(e); else yield e } return } catch (e) { if (opened || input.signal.aborted || e instanceof AcpQuiet) { yield* unopened; throw e } why = unboxedWhy(acpError(e)) ?? 'check'; if (why === 'check') noteUnboxed('open', acpError(e) || e, input.chat ?? input.appChat) }
       // 대화가 열리지 않았다(묶음이 걸리지 않음 등). 지시는 아직 보내지 않았다: 격리가 없다고 알리고 전의 길로 한 번 다시 연다. 묻는 정도는 격리 없는 대화와 같다
       input.onSandbox?.(false, false)
     }
@@ -333,11 +357,26 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       thought = ''
       text = ''
     }
+    /** 고른 모델을 정하기 전에 온 알림: 어느 모델로 답하는지 안 뒤에 보인다. 정한 뒤에는 undefined */
+    let early: Json[] | undefined = []
+    /** 에이전트가 받아들인 고른 모델 (기본 모델이거나 실패했으면 없음) */
+    let applied: string | undefined
+    const notice = (u: Json) => {
+      if (early) { early.push(u); return }
+      const said = [str(u.title), str(u.description)].map((x) => x.trim()).filter(Boolean).join('\n')
+      if (!said) return
+      const now = applied && RESUME_MODEL.test(said) ? `\n${t(`그 뒤 고른 모델을 적용했습니다. 답하는 모델: ${applied}`, `The selected model was applied after that. Answering model: ${applied}`)}` : ''
+      out.push({ type: 'notice', text: said + now, ...(u.severity !== 'info' && !now && { warn: true }) })
+    }
+    /** 보류한 알림을 내보낸다 (한 번만): 모델을 정한 뒤, 또는 여는 과정이 실패해 오류로 끝나기 앞에 */
+    const release = () => { const held = early; early = undefined; held?.forEach(notice) }
     const onNotify = (method: string, params: Json) => {
-      if (method !== 'session/update' || loading) return
       const u = rec(params.update)
       const kind = str(u.sessionUpdate)
+      if (method === 'session/update' && kind === 'notice') { notice(u); return }
+      if (method !== 'session/update' || loading) return
       const chunk = str(rec(u.content).text)
+      if (kind === 'tool_call' || (kind === 'agent_message_chunk' && chunk)) mute = undefined
       if (kind === 'agent_message_chunk' && chunk) {
         if (thought) { out.push({ type: 'think', text: thought }); thought = '' }
         text += chunk
@@ -361,6 +400,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     const appCalls = new Set<string>()
     /** 앱이 막은 까닭: 에이전트가 계속할 거절을 주지 않아 차례가 취소되면 이 까닭을 알리고 이어 간다 */
     let blocked: string | undefined
+    /** 거절한 뒤 에이전트가 아무것도 하지 않았다: Antigravity는 거절되면 취소가 아니라 정상으로, 글 없이 차례를 끝낸다 (12/29) */
+    let mute: string | undefined
     const permission = async (params: Json): Promise<Json> => {
       const calls = callsOf(rec(params.toolCall))
       const call = str(rec(params.toolCall).toolCallId) // tool 사건의 id와 같다: 카드가 어느 단계 줄의 것인지 (agentInterrupted.ts)
@@ -374,6 +415,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       }
       const picked = optionFor(params.options, ok.allow)
       if (!ok.allow && endsTurn(picked)) blocked = ok.message
+      mute = ok.allow ? undefined : ok.message
       return picked
     }
     const onRequest = async (method: string, params: Json): Promise<unknown> => {
@@ -385,7 +427,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     const optional = (e: unknown) => { if (e instanceof AcpQuiet) throw e }
     let failure: Error | undefined
     const work = (async () => {
-      const init = rec(await conn.request('initialize', INIT, quietMs))
+      const init = rec(await conn.request('initialize', spec.id === 'codex' ? INIT_NOTICES : INIT, quietMs))
       const caps = rec(init.agentCapabilities)
       const images = rec(caps.promptCapabilities).image === true
       const mcpServers = server && rec(caps.mcpCapabilities).http === true ? [{ type: 'http', name: MCP_NAME, url: server.url, headers: [] }] : []
@@ -407,7 +449,16 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       const modes = list(rec(rec(opened).modes).availableModes).map((m) => str(rec(m).id))
       const want = spec.modeFor({ app: !!input.appChat, write: input.write }).find((m) => modes.includes(m))
       if (want) await conn.request('session/set_mode', { sessionId, modeId: want }, quietMs).catch(optional)
-      if (input.model !== 'default') await conn.request('session/set_model', { sessionId, modelId: input.model }, quietMs).catch(optional)
+      if (input.model !== 'default') {
+        try { await conn.request('session/set_model', { sessionId, modelId: input.model }, quietMs); applied = input.model } catch (e) {
+          optional(e)
+          // 고른 모델이 아닌 모델로 답하게 된다: 조용히 넘기지 않는다
+          const cur = modelsOf(opened)[0]?.resolved
+          const cause = e instanceof Error ? str(rec(rec(e.cause).data).details) || e.message : '' // 연결부는 까닭을 data.details에 싣고 message는 「Internal error」다
+          out.push({ type: 'notice', warn: true, model: true, text: `${t('고른 모델을 적용하지 못했습니다', 'Could not apply the selected model')}: ${input.model}${cause ? ` (${cause.slice(0, 200)})` : ''}${cur ? `\n${t('답하는 모델', 'Answering model')}: ${cur}` : ''}` })
+        }
+      }
+      release()
       let stopping = false
       input.control?.({ interrupt: async () => { stopping = true; conn.notify('session/cancel', { sessionId }); return true } })
       // 새 세션이면 첫 지시 앞에 안내를 붙인다 (Claude는 시스템 프롬프트에 붙이는 것)
@@ -417,16 +468,18 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         context = undefined
         const prompt = first && fresh ? `${input.brief}${box ? `\n${box.brief}` : ''}\n\n---\n\n${x.prompt}` : changed && !x.prompt.startsWith('/') ? `${changed}\n\n---\n\n${x.prompt}` : x.prompt
         if (prompt !== x.prompt) changed = undefined
-        blocked = undefined
+        blocked = mute = undefined
         let r = rec(await conn.request('session/prompt', { sessionId, prompt: blocksOf(prompt, x, images) }))
         // 앱이 명령 하나를 막았는데 에이전트가 차례를 통째로 취소했으면, 까닭을 알리고 그 명령 없이 이어 가게 한다 (두 번까지)
-        for (let again = 0; again < 2 && !stopping && blocked !== undefined && str(r.stopReason) === 'cancelled'; again++) {
-          const why = blocked
-          blocked = undefined
+        const stuck = () => (str(r.stopReason) === 'cancelled' ? blocked : str(r.stopReason) === 'end_turn' ? mute : undefined)
+        for (let again = 0; again < 2 && !stopping && stuck() !== undefined; again++) {
+          const why = stuck()
+          blocked = mute = undefined
           flush()
           r = rec(await conn.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: `The app did not run that command: ${why}\nContinue the task without it.` }] }))
         }
         flush()
+        if (!stopping && str(r.stopReason) === 'end_turn' && mute !== undefined) out.push({ type: 'notice', warn: true, text: t('앱이 요청을 허락하지 않자 에이전트가 답 없이 끝냈습니다. 이어서 지시할 수 있습니다', 'The agent ended without an answer after the app refused its request. You can send another message') })
         const used = usedModel(r)
         if (used) input.onModel?.({ model: used })
         const reason = str(r.stopReason)
@@ -438,7 +491,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       }
       await turn(input, true)
       if (input.inbox) for await (const x of input.inbox) await turn(x, false)
-    })().catch((e: Error) => { if (!input.signal.aborted) failure = e }).finally(() => out.close())
+    })().catch((e: Error) => { if (!input.signal.aborted) { failure = e; release() } }).finally(() => out.close())
     try {
       for await (const e of out) yield e
       await work

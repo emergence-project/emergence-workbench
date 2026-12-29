@@ -19,6 +19,8 @@ export const HOME_TAB = 'home'
 export const ABOUT_TAB = 'about'
 /** 개발 현황. 할 일(#/docs/todo)도 이 탭의 화면이다 */
 export const STATUS_TAB = 'status'
+/** 앱 이력 (12/27): 앱이 적은 오류의 표 */
+export const HISTORY_TAB = 'history'
 /** 에이전트 지침: 첫 화면과 환경은 AgentEnvironments.tsx가 그린다 */
 export const GUIDES_TAB = 'guides'
 
@@ -101,8 +103,8 @@ export function docsModel({ list, index, about, lang, paired, moved, chats }: Mo
   const say = (w: Words) => w[lang] ?? w.ko
   const docs = new Map((list?.docs ?? []).map((d) => [d.path, d]))
   const locked = (p: string) => (!admin ? false : list!.locks ? isProtected(p, list!.locks) : true)
-  // 관리자 앱이 아니면 앱 소개만 보인다
-  const shownTabs = index.tabs.filter((x) => admin || x.id === ABOUT_TAB)
+  // 관리자 앱이 아니면 앱 소개와 에이전트 지침만 보인다. 그 지침은 앱을 쓰는 대화의 것이라, 앱 개발의 글(묶음)은 뺀다: 그 소개 글은 앱 소개에 남는다
+  const shownTabs = admin ? index.tabs : index.tabs.filter((x) => x.id === ABOUT_TAB || x.id === GUIDES_TAB).map((x): DocTab => (x.id === GUIDES_TAB ? { ...x, groups: [] } : x))
   const groupsOf = (tab: DocTab) => tab.groups ?? []
 
   // ---------- 앱 소개의 글 ----------
@@ -234,6 +236,8 @@ export function docsModel({ list, index, about, lang, paired, moved, chats }: Mo
     /** 지침 글과 짝인 소개 절의 키: 결정과 이유를 글 끝에 잇는다 */
     pairedAbout: (path: string) => [...(moved ?? [])].find(([, to]) => to === path)?.[0],
     row: (path: string, from?: string) => allRows.find((r) => r.path === path && (from ? r.sources.some((s) => s.id === from) : r.sources.length === 0)),
+    /** 경로만 아는 링크(「맡은 명세」 등)로 연 글이 main에 없으면 그 초안이 있는 곳. 남이 연 PR의 초안은 고르지 않는다 */
+    draftAt: (path: string): string | undefined => (docs.has(path) ? undefined : allRows.find((r) => r.path === path && r.trusted)?.sources[0]?.id),
     /** 이 영역을 적은 목표와 명세 */
     inArea: (area: string) => allRows.filter((r) => r.area.includes(area) && !heads.has(r.path)),
     /** 사용자가 그 글을 고치는 방식 (서버와 같은 core docWay). 고칠 수 없는 앱이면 undefined */

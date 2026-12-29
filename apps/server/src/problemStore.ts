@@ -170,7 +170,7 @@ export function refuse(wb: Workbench, actor: string, where: Where, rule: string,
   throw new WorkbenchError(status, t(ko, en))
 }
 export function userOnly(wb: Workbench, actor: string, problem: string | undefined, ko: string, en: string): void {
-  if (!isUser(actor)) refuse(wb, actor, { problem }, 'user-only', 403, `${ko}은(는) 사용자가 앱에서 합니다. 필요하면 기록(add_record)으로 제안하세요.`, `${en} is done by the user in the app. Propose it with a record (add_record) if needed.`)
+  if (!isUser(actor)) refuse(wb, actor, { problem }, 'user-only', 403, `${ko}은(는) 사용자가 앱에서 합니다. 필요하면 기록(record_add)으로 제안하세요.`, `${en} is done by the user in the app. Propose it with a record (record_add) if needed.`)
 }
 export function fresh(l: Loaded, baseHash: string): void {
   const now = hashOf(l.text)

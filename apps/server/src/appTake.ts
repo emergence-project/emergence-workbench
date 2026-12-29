@@ -10,8 +10,9 @@ import path from 'node:path'
 import { z } from 'zod'
 import { specLinkOf, withSpecLine, type SpecLink } from '@rw/core/contract/agentWork'
 import { dropClone, isClone, makeClone, sweepHalves } from './appClone.js'
-import { markPushed } from './appWorktreeRewind.js'
+import { isOurs, markPushed } from './appWorktreeRewind.js'
 import type { Gh } from './appWorktreeTidy.js'
+import { orRest, prView } from './ghRest.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
 import { withRepoLock } from './repoLock.js'
@@ -167,30 +168,34 @@ const Ready = z.object({ headRefOid: z.string(), isDraft: z.boolean(), changedFi
 /**
  * 고위험 관문을 지난 뒤, 합치기 바로 앞 (appWorktree.ts merge가 부른다, 명세 133 PR 4): 끝 커밋이 관문이 본 그 커밋이고 바뀐 파일이 있어야 한다. 초안이면 앱이 열었거나 이어받은 PR만 푼다
  * (그 밖의 초안은 전에도 GitHub이 합치기를 거절했다: 누가 아직 합치지 말라고 둔 것일 수 있다). 여기서는 막기만 더하고, 관문이 막은 것을 지나가게 하지 않는다.
+ * 이어받은 브랜치(클라우드의 결과도, 명세 154)는 끝 커밋이 이 작업 폴더의 커밋이거나 여기서 올린 커밋이어야 한다: 처음 만든 곳이 계속 올릴 수 있다.
  * 돌려주는 것 = 여기서 초안을 풀었나
  */
 export async function readyToMerge(gh: Gh, root: string, dir: string, number: number, head: string): Promise<boolean> {
-  const v = Ready.parse(JSON.parse(await gh(root, ['pr', 'view', String(number), '--json', 'headRefOid,isDraft,isCrossRepository,changedFiles'])))
+  const v = Ready.parse(await prView(gh, root, number, 'headRefOid,isDraft,isCrossRepository,changedFiles'))
   if (v.headRefOid !== head) throw new WorkbenchError(409, t(`확인하는 사이에 PR이 바뀌어 합치지 않았습니다 (#${number}). 다시 부르세요`, `The pull request changed while it was being checked, so it was not merged (#${number}). Call again`))
+  const r = takenRecord(dir)
+  if (r?.taken && !(await isOurs(dir, r.branch, head))) throw new WorkbenchError(409, t(`PR #${number}의 끝 커밋(${head.slice(0, 8)})이 이 작업 폴더에서 확인한 커밋이 아니라 합치지 않았습니다. 이 폴더에만 있는 커밋은 app_submit으로 올리세요. 다른 곳에서 올린 커밋이면 git fetch origin ${r.branch} 뒤 git merge FETCH_HEAD로 가져와, 바뀐 코드를 읽고 시험한 다음 다시 부르세요`, `The last commit of pull request #${number} (${head.slice(0, 8)}) is not the one checked in this work folder, so it was not merged. If this folder has commits of its own, push them with app_submit. If the commit was pushed elsewhere, bring it with git fetch origin ${r.branch} and git merge FETCH_HEAD, read and test the change, and call again`))
   if (v.isCrossRepository) throw new WorkbenchError(409, t(`다른 저장소(fork)에서 연 PR이라 합치지 않았습니다 (#${number})`, `This pull request comes from another repository (a fork), so it was not merged (#${number})`))
   if (!v.changedFiles) throw new WorkbenchError(409, t(`바뀐 파일이 없는 PR은 합치지 않습니다 (#${number})`, `A pull request with no changed files is not merged (#${number})`))
   if (!v.isDraft) return false
-  if (takenRecord(dir)?.pr !== number) throw new WorkbenchError(409, t(`초안 PR이라 합치지 않았습니다 (#${number}). GitHub에서 초안을 푼 뒤 다시 부르세요`, `This pull request is a draft, so it was not merged (#${number}). Mark it ready on GitHub and call again`))
-  await gh(root, ['pr', 'ready', String(number)])
+  if (r?.pr !== number) throw new WorkbenchError(409, t(`초안 PR이라 합치지 않았습니다 (#${number}). GitHub에서 초안을 푼 뒤 다시 부르세요`, `This pull request is a draft, so it was not merged (#${number}). Mark it ready on GitHub and call again`))
+  // 초안을 푸는 것은 GraphQL에만 있다: 한도가 찼으면 풀리는 때를 알린다
+  await orRest(gh, root, () => gh(root, ['pr', 'ready', String(number)]))
   return true
 }
 
 /** 열린 PR 하나 (이 저장소의 브랜치에서 연 것만) */
-export interface OpenPr { number: number; title: string; url: string; branch: string; draft: boolean; updated: string; files: string[]; link?: SpecLink }
+export interface OpenPr { number: number; title: string; url: string; branch: string; draft: boolean; created: string; updated: string; files: string[]; link?: SpecLink }
 const Listed = z.array(z.object({
-  number: z.number().int(), title: z.string(), url: z.string(), body: z.string(), headRefName: z.string(), isDraft: z.boolean(), isCrossRepository: z.boolean(), updatedAt: z.string(),
+  number: z.number().int(), title: z.string(), url: z.string(), body: z.string(), headRefName: z.string(), isDraft: z.boolean(), isCrossRepository: z.boolean(), createdAt: z.string(), updatedAt: z.string(),
   files: z.array(z.object({ path: z.string() })),
 }))
 /** 저장소가 공개라 누구나 fork에서 PR을 열 수 있다: fork의 PR은 명세를 맡은 것으로 보지 않는다 */
 export async function openPrs(gh: Gh, root: string): Promise<OpenPr[]> {
-  const raw = Listed.parse(JSON.parse(await gh(root, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,title,url,body,headRefName,isDraft,isCrossRepository,updatedAt,files'])))
+  const raw = Listed.parse(JSON.parse(await gh(root, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,title,url,body,headRefName,isDraft,isCrossRepository,createdAt,updatedAt,files'])))
   return raw.filter((p) => !p.isCrossRepository).map((p) => {
     const link = specLinkOf(p.body)
-    return { number: p.number, title: p.title, url: p.url, branch: p.headRefName, draft: p.isDraft, updated: p.updatedAt, files: p.files.map((f) => f.path), ...(link && { link }) }
+    return { number: p.number, title: p.title, url: p.url, branch: p.headRefName, draft: p.isDraft, created: p.createdAt, updated: p.updatedAt, files: p.files.map((f) => f.path), ...(link && { link }) }
   })
 }

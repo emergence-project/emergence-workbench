@@ -42,6 +42,7 @@ const state = (id: string, s: string) => vi.waitFor(async () => expect((await ch
 describe('조각의 대화', () => {
   it('새 대화로 열고, 같은 조각은 그 대화를 준다. 끝난 차례는 쉬는 것이고 앱의 말은 사용자의 말로 세지 않는다', async () => {
     const id = await open()
+    expect(chats.get(id).openedBy).toMatchObject({ kind: 'app', spec: SPEC }) // 사용자가 직접 맡긴 것과 가른다
     expect(await chats.entrust.open({ spec: SPEC, unit: 'PR 1' }, 'x', 'default', 'r2')).toEqual({ chat: id, opened: false })
     // 이번 실행이 만든 대화만 제 것으로 본다
     const u = { spec: SPEC, unit: 'PR 1' }
@@ -97,14 +98,44 @@ describe('조각의 대화', () => {
   it('독립 검토의 결과는 중앙을 깨우지 않고 받는다: 지적 없음 · 실패', async () => {
     const id = await open(), wakes = vi.spyOn(chats as unknown as { note(): void }, 'note')
     await state(id, 'idle')
-    await chats.entrust.review(id)
-    await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [] }))
-    runner.side = async () => { throw new Error('모델 오류') }
+    const clean = async (o: { prompt: string }) => `없음\n판정 · ${/판정 · ([0-9a-f]+) · 심각 N/.exec(o.prompt)![1]} · 심각 0`
     try {
+      runner.side = clean
+      await chats.entrust.review(id)
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [] }))
+      // 정한 꼴이 아닌 답은 지적 없음과 다르다 (12/27)
+      runner.side = async () => '[]'
+      await chats.entrust.review(id)
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [], doubt: expect.stringContaining('판정을 읽지 못함') }))
+      // 확인 단계가 뺀 심각도 지적 없음과 다르다
+      let n = 0
+      runner.side = async (o) => (n++ ? clean(o) : (await clean(o)).replace('없음', '버그 · 심각 · a.ts:1 · 큰 것').replace(/0$/, '1'))
+      await chats.entrust.review(id)
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [], doubt: '확인 단계가 뺀 심각한 지적 1개: 버그 · 심각 · a.ts:1 · 큰 것' }))
+      // 같은 줄이 겹쳐도 수가 맞다
+      const line = '버그 · 심각 · a.ts:1 · 큰 것', many = (k: number) => async (o: { prompt: string }) => (await clean(o)).replace('없음', Array(k).fill(line).join('\n')).replace(/0$/, String(k))
+      n = 0
+      runner.side = async (o) => many(n++ ? 1 : 3)(o)
+      await chats.entrust.review(id)
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [line], doubt: `확인 단계가 뺀 심각한 지적 2개: ${line}` }))
+      runner.side = async () => { throw new Error('모델 오류') }
       await chats.entrust.review(id)
       await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toMatchObject({ running: false, error: '모델 오류' }))
     } finally { runner.side = async () => answers.shift() ?? '[]' }
     expect(wakes).not.toHaveBeenCalled()
+  })
+
+  it('도는 독립 검토는 대화 파일에 적지 않는다: 앱이 다시 켜지면 맡긴 명세가 다시 부른다 (12/28)', async () => {
+    const id = await open()
+    await state(id, 'idle')
+    let free = (_: string) => {}
+    try {
+      runner.side = () => new Promise<string>((r) => { free = r })
+      await chats.entrust.review(id)
+      expect(chats.entrust.reviewed(id)).toMatchObject({ running: true })
+      expect(JSON.parse(fs.readFileSync(path.join(dir, 'chats', `${id}.json`), 'utf8'))).not.toHaveProperty('review')
+      await vi.waitFor(() => { free('[]'); expect(chats.entrust.reviewed(id)).toMatchObject({ running: false }) })
+    } finally { runner.side = async () => answers.shift() ?? '[]' }
   })
 
   it('검토의 두 번째 물음 앞에서도 돈을 본다: 그사이 과금될 수 있게 됐으면 묻지 않고 실패로 남긴다', async () => {
@@ -142,7 +173,7 @@ describe('조각의 대화', () => {
       chats.hold(id, false)
       expect(chats.entrust.reviewed(id)).toMatchObject({ running: true })
       done('[]')
-      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [] }))
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toMatchObject({ running: false, found: [] }))
     } finally { runner.side = async () => answers.shift() ?? '[]' }
   })
 })

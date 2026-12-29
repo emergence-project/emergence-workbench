@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { convertedText, LIBRARY_RID } from '@rw/core'
 import type { CommentEntry, Task } from './api'
-import { claimProject } from './ChatQuote'
+import { chatLink, chatProject } from './ChatQuote'
 import { qk } from './queries'
 import { hasNewAnswer } from './recordsPanelHelpers'
 import { NextStart, RecordTask } from './TaskStart'
@@ -56,7 +56,13 @@ describe('4절 다음 일 (C5)', () => {
   })
 })
 
-it('주장으로 남기기는 프로젝트 대화에서만: 토론 · 중앙 · 앱 고치기 · 라이브러리의 작업 목록은 묻지 않는다 (C7)', () => {
-  expect(claimProject({ rid: 'r' })).toBe('r')
-  for (const rid of ['_debate', '_central', '_app', LIBRARY_RID]) expect(claimProject({ rid })).toBeUndefined()
+it('주장으로 남기기와 기록은 프로젝트 대화에서만: 토론 · 중앙 · 앱 고치기 · 라이브러리 · 다른 컴퓨터의 대화에는 없다 (C7)', () => {
+  expect(chatProject({ rid: 'r' })).toBe('r')
+  for (const rid of ['_debate', '_central', '_app', LIBRARY_RID]) expect(chatProject({ rid })).toBeUndefined()
+  expect(chatProject({ rid: 'r', machine: 'other' })).toBeUndefined()
+})
+
+it('기록에 붙는 대화 링크는 제목의 기호로 깨지지 않는다', () => {
+  expect(chatLink({ id: 'a1', title: '인용 [1]과 $x$ `code`\n확인' })).toBe('[대화 · 인용 1 과 x code 확인](#/agent/a1)')
+  expect(chatLink({ id: 'a1', title: '[]' })).toBe('[대화 · a1](#/agent/a1)')
 })

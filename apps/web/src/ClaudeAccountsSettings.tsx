@@ -20,7 +20,7 @@ export const ROLE: Record<ConvKind, () => [string, string]> = {
   project: () => [t('프로젝트 대화', 'Project conversations'), t('프로젝트 · 지식 라이브러리의 대화', 'Conversations in projects and the knowledge library')],
   sub: () => [t('하위 대화', 'Sub-conversations'), t('중앙이 맡긴 앱 고치기 · 프로젝트 대화', 'App and project conversations that Central opens')],
   record: () => [t('기록', 'Records'), t('기록의 지시 · 질문을 맡은 대화', 'Conversations that take an instruction or question from records')],
-  screen: () => [t('피드백 검수', 'Feedback screening'), t('에이전트 제안을 모아 거르는 대화 (하루 한 번, 읽기만)', 'The conversation that screens agent proposals (once a day, read only)')],
+  screen: () => [t('피드백 검수', 'Feedback screening'), t('에이전트 제안을 모아 거르는 대화 (읽기만)', 'The conversation that screens agent proposals (read only)')],
 }
 
 /** 계정 이름 (이 컴퓨터 계정은 「이 컴퓨터」, 요금제가 보이면 함께) */

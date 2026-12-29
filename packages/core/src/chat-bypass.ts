@@ -100,24 +100,28 @@ function outermost<T>(cmd: string, run: () => T, rmOk?: boolean): T {
 /** 링크를 만들지 않는 명령. cp 는 따로 본다: 폴더째 베끼면(-R · -a) 그 안의 링크도 온다 */
 const LINKLESS = /^(mkdir|touch|tee|rm|rmdir|echo|printf|cat|ls|head|tail|wc|grep|diff|cmp|test|true|pwd|cd)$/
 const GIT_READ = /^(show|cat-file|log|diff|ls-tree|ls-files|status|rev-parse)$/
+/** 링크가 생겼을 수 있는 뒤에 와도 되는 조각: 파일을 쓰지 않는 아는 읽기와 작업 파일의 형식 검사(읽기만 한다)뿐이다 */
+const readsAfter = ({ w: [prog = '', ...a], out }: { w: string[]; out: string[] }) =>
+  out.every((x) => SINK.test(x)) && (/^(echo|cat|ls|head|tail|wc|grep|diff|cmp|test|true|pwd)$/.test(prog) || (prog === 'pnpm' && a[0] === 'agent:check-tasks'))
 /**
  * 줄 안에서 링크가 새로 생긴 뒤에 쓰는 일이 없는가 (명세 125). 판정은 돌리기 전의 링크만 따라가 볼 수 있어서(reallyTemp),
  * `ln -s <저장소> /tmp/a/l && cp x /tmp/a/l/workbench/` 는 글자로도 실제로도 임시 폴더로 보인다. 아는 명령만 든 줄에서만 그렇다고 본다.
  * - 변수 · 치환 · 묶음 · 히어독 · 주석 · \\ · 뒤에서 돌리기(&) · 뜻이 셸마다 다른 돌려보내기(>| · >&!)가 있으면 아니다.
  *   $TMPDIR 도 아니다: 격리 안의 값이 서버가 아는 값과 달라 링크를 확인할 수 없다 (독립 검토)
- * - 폴더째 베끼는 cp · pnpm · node · git(설정이 프로그램을 돌린다)은 링크를 만들 수 있다: 줄의 마지막일 때만, 함께 도는 파이프 없이
+ * - 폴더째 베끼는 cp · pnpm · node · git(설정이 프로그램을 돌린다)은 링크를 만들 수 있다: 함께 도는 파이프 없이, 그 뒤에 읽기만 할 때만 (readsAfter)
  */
 function noLinks(cmd: string): boolean {
   const plain = cmd.replace(/&&|\|\||\d?>&\d/g, ' ')
   if (/[$`(){}\\#&]|<<|>\s*[|!]/.test(plain)) return false
-  const all = segments(cmd).map((seg) => words(redirects(seg).rest)).filter((w) => w.length)
-  return all.every(([prog = '', ...a], i) => {
-    if (LINKLESS.test(prog)) return true
+  if (/[^\S \t\n]/.test(cmd)) return false // 아는 공백만 받는다
+  const all = segments(cmd).map((seg) => { const r = redirects(seg); return { w: words(r.rest), out: r.out } }).filter((x) => x.w.length || x.out.length)
+  return all.every(({ w: [prog = '', ...a] }, i) => {
+    if (!prog || LINKLESS.test(prog)) return true // (명령 없이 돌려보내기만 있는 조각: 파일을 비울 뿐이다)
     if (prog === 'cp') {
       if (a.some((x) => /^-\w*t|^--t/.test(x))) return false // 받는 폴더를 앞에 적는 꼴: 마지막 낱말이 받는 곳이 아니다
       if (!a.some((x) => /^-(?![finpv]+$)/.test(x))) return true
     } else if (!(prog === 'pnpm' || prog === 'node' || (prog === 'git' && GIT_READ.test(a[0] ?? '')))) return false
-    return i === all.length - 1 && !plain.includes('|')
+    return !plain.includes('|') && all.slice(i + 1).every(readsAfter)
   })
 }
 /** 임시 폴더에 만든 사본의 workbench/ 가 아닌 workbench/ (명세 125). 무늬 · 중괄호 · 빈칸이 든 경로는 어디인지 모른다: 연구 저장소로 본다 */

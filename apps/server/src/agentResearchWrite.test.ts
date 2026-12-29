@@ -90,16 +90,16 @@ describe.skipIf(process.platform === 'win32')('프로젝트 대화의 파일 쓰
     it('범위 밖 노트 · 다른 프로젝트 · 개념노트는 전처럼 고치지 못한다', () => {
       const tool = (name: string, input: object, scope: PolicyCtx['scope']) => judge(ctx({ scope }), `mcp__workbench__${name}`, { ...input }).kind
       for (const scope of narrow) {
-        expect(tool('edit_note', { file: 'workbench/notes/b/note.md' }, scope)).toBe('deny')
-        expect(tool('edit_note', { project: 'q', file: 'workbench/notes/b/note.md' }, scope)).toBe('deny')
-        expect(tool('add_record', { project: 'q' }, scope)).toBe('deny')
-        expect(tool('edit_concept', { id: 'x' }, scope)).toBe('deny')
+        expect(tool('note_edit', { file: 'workbench/notes/b/note.md' }, scope)).toBe('deny')
+        expect(tool('note_edit', { project: 'q', file: 'workbench/notes/b/note.md' }, scope)).toBe('deny')
+        expect(tool('record_add', { project: 'q' }, scope)).toBe('deny')
+        expect(tool('concept_edit', { id: 'x' }, scope)).toBe('deny')
       }
-      expect(tool('edit_note', { file: 'workbench/notes/a/note.md' }, narrow[1])).toBe('allow')
+      expect(tool('note_edit', { file: 'workbench/notes/a/note.md' }, narrow[1])).toBe('allow')
     })
 
     it('안내가 판정과 같은 말을 한다: 노트는 그 범위만, 코드와 자료는 저장소 어디나. 읽기 전용이면 그 말이 없다', () => {
-      const o = { rid: 'p', title: 'P', write: 'notes' as const, others: [], boxed: true }, open = 'code and data may be changed anywhere in this repository'
+      const o = { rid: 'p', title: 'P', write: 'notes' as const, others: [], boxed: true }, open = 'code and data anywhere in this repository'
       for (const scope of narrow) {
         const b = briefFor({ ...o, scope })
         expect(b).toContain(open)

@@ -4,11 +4,11 @@
  * - 「확인함」은 앱이 연 PR의 설명에 조건의 글의 해시와 함께 적어야 센다. 확인 대화의 「맞음」도 그렇다. 그래서 맡은 대화의 브랜치에 더하지 않고 늘 앱의 PR로 보낸다
  * - 조건은 번호와 해시로 고른다: 화면을 본 뒤 조건의 글이 바뀌었으면 적지 않는다
  */
-import { conditionIn, confirmAgain, confirmCondition, goneCondition, goneSum, heldKey, isHeld, okKey, reopenedPath, rejectCondition, reopenSpec, repickCondition, withdrawn, type Pressed, type Reviewed, type SpecCondition, type Tried } from '@rw/core'
+import { conditionIn, confirmAgain, confirmCondition, goneCondition, goneSum, heldKey, isHeld, okKey, reopenedPath, rejectCondition, reopenSpec, readSpecDoc, repickCondition, reviewSpec, withdrawn, type Pressed, type Reviewed, type SpecCondition, type Tried } from '@rw/core'
 import type { AppDocWriteBody } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
 import type { DocNow } from './appDocs.js'
-import { quoted, type Did, type Job, type Note } from './appDocsJob.js'
+import { missing, quoted, type Did, type Job, type Note } from './appDocsJob.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -36,6 +36,35 @@ export function reviewStep(cur: DocNow, results: readonly Reviewed[], tries: rea
     line: `${day} ${said.length ? `확인한 결과: ${said.join(' · ')}` : `해 볼 방법의 초안을 적음: ${tries.map((x) => x.id).join(' · ')}`}`,
     notes: bad.length ? [{ open: false, text: `${t(`다른 에이전트가 명세를 확인해 어긋난 조건을 찾았습니다: ${p}`, `Another agent checked the spec and found conditions that do not hold: ${p}`)}\n${bad.map((r) => `- ${r.id}: ${r.text}`).join('\n')}\n${t('앱이 그 조건의 [x]를 지웠습니다. 고친 뒤 새 근거와 [x]를 적어 주세요.', 'The app cleared the [x] of those conditions. Fix them, then write new evidence and the [x].')}` }] : [],
   }
+}
+
+// ---------- 두 컴퓨터의 확인이 다를 때: 더 나쁜 쪽이 남는다 (12/27) ----------
+/** 확인한 조건 하나의 결과. bad: 0 = 맞음, 1 = 확인 못 함, 2 = 어긋남 */
+export interface Said { id: string; sum: string; evidence: string | null; bad: 0 | 1 | 2; text: string }
+const saidOn = (c: SpecCondition): Said | null => {
+  const m = /· (맞음|확인 못 함|어긋남)(?: · ([^·]+))? ·/.exec(c.review?.text ?? '')
+  return m && { id: c.id, sum: c.sum, evidence: c.evidence, bad: m[1] === '맞음' ? 0 : m[1] === '어긋남' ? 2 : 1, text: m[1] === '맞음' ? '' : m[2]?.trim() ?? '' }
+}
+const listOf = (text: string) => readSpecDoc(text, { file: '.agents/specs/0-x.md' }).conditions.list
+/** before → after로 적은 확인의 결과. after는 reviewSpec이 적은 글이라 이유에 「·」가 없다 (「,」로 바꿔 적는다) */
+export const saidIn = (before: string, after: string): Said[] => {
+  const was = new Map(listOf(before).map((c) => [c.id, c.review?.text]))
+  return listOf(after).flatMap((c) => (c.review && c.review.text !== was.get(c.id) ? saidOn(c) ?? [] : []))
+}
+/** 다른 컴퓨터가 더 낫게 적은 같은 조건 · 같은 근거에 이 컴퓨터의 나쁜 결과를 적는 일. 그런 조건이 없으면 null */
+export function overStep(cur: DocNow, ours: readonly Said[], day: string): { text: string; step: MarkStep } | null {
+  const list = cur.doc?.spec?.conditions.list ?? []
+  const pick = ours.filter((o) => list.some((c) => { const x = c.id === o.id && c.sum === o.sum && c.evidence === o.evidence && !c.review?.claimed ? saidOn(c) : null; return !!x && x.bad < o.bad }))
+  const results = pick.filter((o) => o.bad === 2).map(({ id, sum, text }) => ({ id, sum, ok: false, text })), tries = pick.filter((o) => o.bad === 1).map(({ id, sum, text }) => ({ id, sum, text: '', unsure: text }))
+  const text = pick.length ? reviewSpec(cur.text, results, tries, day) : null
+  return text === null ? null : { text, step: reviewStep(cur, results, tries, day) }
+}
+/** 확인 대화의 결과를 적은 글. same = 확인할 때 본 글 그대로다. 그사이 달라졌으면 다른 컴퓨터가 더 낫게 적은 조건에만 적는다. 적을 것이 없으면 null */
+export function reviewedStep(cur: DocNow, same: boolean, results: readonly Reviewed[], tries: readonly Tried[], ours: readonly Said[] = [], day: string): { text: string; step: MarkStep } | null {
+  if (!same) return overStep(cur, ours, day)
+  const text = reviewSpec(cur.text, results, tries, day)
+  if (text === null) throw missing()
+  return text === cur.text ? null : { text, step: reviewStep(cur, results, tries, day) }
 }
 
 const no = (ko: string, en: string) => new WorkbenchError(409, t(ko, en))

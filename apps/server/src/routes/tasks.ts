@@ -15,7 +15,7 @@ import { startReview, withOld } from '../proofReview.js'
 import { TaskOpinions } from '../taskOpinions.js'
 import { holderOf, mainOf } from '../taskHolder.js'
 import { keepClaim, startTask } from '../taskStart.js'
-import { closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan } from '../taskVerdict.js'
+import { cancelEnd, closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan, saveTitle } from '../taskVerdict.js'
 import { checkedBody, lostCommits, material, startRunCheck } from '../runCheck.js'
 import { LIBRARY_RID } from '@rw/core'
 import { t } from '../i18n.js'
@@ -85,10 +85,10 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const other = await otherBranch(wbOf(rid).repo)
     return other ? { ...done, otherBranch: other } : done
   }
-  /** 에이전트의 보고: 완료 조건 제안(proposed) 또는 결과(result). MCP report_task가 부른다 (10/21) */
+  /** 에이전트의 보고: 완료 조건 제안(proposed) 또는 결과(result). MCP task_report가 부른다 (10/21) */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/report', replies(C.TaskOne), async (req): Promise<C.TaskOne> =>
     withBranch(req.params.rid, { task: reportTask(wbOf(req.params.rid), req.params.id, parseBody(C.ReportBody, req.body)) }))
-  /** 지금 상태 한 줄 (10/30): MCP checkpoint_task가 부른다 */
+  /** 지금 상태 한 줄 (10/30): MCP task_checkpoint가 부른다 */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/checkpoint', replies(C.TaskOne), async (req): Promise<C.TaskOne> =>
     ({ task: checkpointTask(wbOf(req.params.rid), req.params.id, parseBody(C.CheckpointBody, req.body)) }))
   /** 다음 지시: 맡기기 · 빼기 · 되살리기 */
@@ -105,14 +105,14 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const rows = ctx.agentChats.listAll()
     return mainOf(rows, rid)?.id === chat && !holderOf(rows, rid, readTask(wbOf(rid), taskId))
   }
-  /** 형식 2 작업의 보고 (MCP report_task의 새 칸). taskId가 없으면 그 대화의 작업을 찾거나 만든다 */
+  /** 형식 2 작업의 보고 (MCP task_report의 새 칸). taskId가 없으면 그 대화의 작업을 찾거나 만든다 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-reports', replies(C.Report2Reply), async (req): Promise<C.Report2Reply> =>
   {
     const { rid } = req.params, body = parseBody(C.Report2Body, req.body), { chat } = body
     if (chat && ctx.agentChats?.askedOf(chat)) throw new WorkbenchError(403, t('앱이 검산이나 점검을 시켜 연 대화는 작업 보고를 쓰지 않습니다.', 'A conversation that the app opened for a check does not write task reports: report with the tool for its job.'))
     return withBranch(rid, reportTask2(wbOf(rid), body, agentOf(req), new Date(), convertsMany(rid, body.taskId, chat, ctx.agentChats), standsIn(rid, body.taskId, chat)))
   })
-  /** 실행 기록 하나 덧붙이기 (MCP record_run) */
+  /** 실행 기록 하나 덧붙이기 (MCP task_run_add) */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-runs', replies(C.RunReply), async (req): Promise<C.RunReply> =>
   {
     const wb = wbOf(req.params.rid), asked = checkIn(req.params.rid, chatIn(req.body))
@@ -147,7 +147,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     startOk(req, ctx.agentChats, rid, body.start)
     return { chat: startConvert(wbOf(rid), rid, body, ctx.agentChats) }
   })
-  /** 작업 하나를 옮긴다 (MCP convert_task). 옮기라고 연 대화만, 고른 작업만 */
+  /** 작업 하나를 옮긴다 (MCP task_convert). 옮기라고 연 대화만, 고른 작업만 */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/convert', replies(C.ConvertReply), async (req): Promise<C.ConvertReply> => {
     const { rid, id } = req.params
     return convertInChat(wbOf(rid), rid, id, parseBody(C.ConvertBody, req.body).chat, ctx.agentChats)
@@ -162,7 +162,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     startOk(req, ctx.agentChats, rid, body.start)
     return { chat: startReview(wb, rid, id, body, ctx.agentChats) }
   })
-  /** 검토 대화의 보고 (MCP record_review). 그 대화만, 연 때 정한 주장과 글에만 */
+  /** 검토 대화의 보고 (MCP proof_review_add). 그 대화만, 연 때 정한 주장과 글에만 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-reviews', replies(C.RunReply), async (req): Promise<C.RunReply> => {
     const asked = askedIn(req.params.rid, chatIn(req.body))
     if (asked?.kind !== 'review') throw new WorkbenchError(403, t('앱이 증명 검토를 시켜 연 대화만 적습니다.', 'Only a conversation that the app opened for a proof review records one.'))
@@ -171,7 +171,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     ctx.agentChats?.askedReported(body.chat, body.result !== 'inconclusive')
     return done
   })
-  /** 검산 대화의 read_task: 첫 말과 같은 자료만 */
+  /** 검산 대화의 task_read: 첫 말과 같은 자료만 */
   app.get<{ Params: { rid: string }; Querystring: { chat?: string } }>('/api/researches/:rid/run-check', async (req) => {
     const asked = checkIn(req.params.rid, req.query.chat)
     if (!asked) throw new WorkbenchError(404, t('검산하라고 연 대화가 아닙니다', 'The app did not open this conversation for a check'))
@@ -211,10 +211,12 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const task = readTask(wbOf(rid), id)
     return { task, delivery: opinions.state(rid, task) }
   })
-  /** 1절 저장 · 「이대로 확인」(text 없음) */
-  app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/plan', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+  /** 1절 저장 · 「계획 승인」(text 없음) · 「승인하고 시작」(start: 승인한 뒤 대화에 시작하라고 보낸다) */
+  app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/plan', replies(C.PlanReply), async (req): Promise<C.PlanReply> => {
     userOnly(req)
-    return { task: savePlan(wbOf(req.params.rid), req.params.id, parseBody(C.PlanBody, req.body)) }
+    const { rid, id } = req.params, body = parseBody(C.PlanBody, req.body)
+    const save = () => savePlan(wbOf(rid), id, body)
+    return body.start ? opinions.startPlan(rid, id, save) : { task: save() }
   })
   /** 5절 저장 */
   app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/opinion', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
@@ -226,7 +228,17 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     userOnly(req)
     return { task: confirmEnd(wbOf(req.params.rid), req.params.id, parseBody(C.EndConfirmBody, req.body)) }
   })
-  /** 작업 멈추기 · 버리기 · 이대로 끝냄 */
+  /** 완료 조건 확인 취소 */
+  app.delete<{ Params: P }>('/api/researches/:rid/tasks/:id/end-confirm', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: cancelEnd(wbOf(req.params.rid), req.params.id) }
+  })
+  /** 제목 고치기 */
+  app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/title', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: saveTitle(wbOf(req.params.rid), req.params.id, parseBody(C.TitleBody, req.body)) }
+  })
+  /** 작업 멈추기 · 폐기 · 이대로 끝냄 */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/close', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
     userOnly(req)
     return { task: closeTask(wbOf(req.params.rid), req.params.id, parseBody(C.CloseBody, req.body)) }

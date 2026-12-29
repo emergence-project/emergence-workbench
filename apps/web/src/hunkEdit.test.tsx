@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { diffBlocks, splitBlocks, withContext, withSections } from '../../server/src/agentEditsDiff'
 import type { EditTarget } from './api'
-import { draftAt, dropHunkDraft, hunkKeys, leftDrafts, settleHunkDrafts, useHunkDraft, writeHunkDraft } from './hunkEdit'
+import { draftAt, dropHunkDraft, hunkKeys, leftDrafts, settleHunkDrafts, useHunkDraft, useOpenEdits, writeHunkDraft } from './hunkEdit'
 import { LeftDrafts } from './LeftDrafts'
 import { anyUnsent } from './unsent'
 
@@ -51,6 +51,9 @@ describe('수정 검토에서 적던 글', () => {
     expect(state(next)).toEqual({ on: ['가에 적음', null], left: ['새 글에 적음'] })
     const Show = () => <p>{String(useHunkDraft(next, next.hunks[0]!, 'edit').moved)}</p>
     expect(renderToStaticMarkup(<Show />)).toBe('<p>true</p>')
+    // 본문에서 고치기(12/27): 「수정」이 열린 제안과, 그 문단이 바뀌었는지
+    const Open = () => <p>{JSON.stringify([...useOpenEdits(next.hunks.map((h) => ({ id: h.id, at: { rv: next, h } })))])}</p>
+    expect(renderToStaticMarkup(<Open />)).toBe(`<p>${JSON.stringify([[next.hunks[0]!.id, true]]).replaceAll('"', '&quot;')}</p>`)
   })
   it('저장한 뒤 목록이 먼저 바뀌어도 그 글을 지운다', () => {
     const rv = review('가\n\n나\n', '가 고침\n\n나\n')

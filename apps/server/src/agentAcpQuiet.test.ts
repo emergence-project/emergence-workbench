@@ -21,7 +21,9 @@ require('readline').createInterface({ input: process.stdin }).on('line', (line) 
   const m = JSON.parse(line)
   if (!m.method) return
   fs.appendFileSync(FAKE_DIR + '/log', m.method + '\n')
-  const reply = () => send({ id: m.id, result: results[m.method] ?? {} })
+  // FAKE_WARN: 세션을 여는 요청을 받으면 경고부터 보낸다. FAKE_FAIL에 적은 요청에는 오류로 답한다
+  if (process.env.FAKE_WARN && /^session\/(new|load)$/.test(m.method)) send({ method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'notice', severity: 'warning', title: 'early warning' } } })
+  const reply = () => send(m.method === process.env.FAKE_FAIL ? { id: m.id, error: { code: -32603, message: 'cannot open' } } : { id: m.id, result: results[m.method] ?? {} })
   if (m.method !== FAKE_HANG) return reply()
   if (FAKE_ASK) { send({ id: 900, method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: 't', kind: 'execute', rawInput: { command: 'ls' } }, options: [] } }); fs.closeSync(0); return }
   if (FAKE_LOGS) setInterval(() => process.stdout.write('waiting...\n"text"\n{"level":"info"}\n'), 100)
@@ -59,6 +61,19 @@ describe('답하지 않는 ACP 에이전트', () => {
       expect(read('log'), hang).not.toContain('session/prompt')
       await vi.waitFor(() => expect(alive()).toBe(false), { timeout: 3000 })
       expect(read('term'), hang).toBe('1') // 종료 신호를 먼저 받았고 무시했다
+    }
+  })
+  it('여는 과정이 실패해도 그 전에 온 경고를 오류 앞에 한 번 내보낸다 (12/28)', async () => {
+    const cases: [Record<string, string>, Partial<RunInput>, string][] = [
+      [{ FAKE_FAIL: 'session/new' }, {}, 'cannot open'],
+      [{ FAKE_HANG: 'session/load' }, { sessionId: 'old' }, '안에 답하지 않았습니다'],
+      [{ FAKE_HANG: 'session/set_mode' }, {}, '안에 답하지 않았습니다'],
+      [{ FAKE_HANG: 'session/set_model' }, { model: 'm1' }, '안에 답하지 않았습니다'],
+    ]
+    for (const [env, o, error] of cases) {
+      const got: RunEvent[] = []
+      await expect((async () => { for await (const e of run({ FAKE_WARN: '1', ...env }, o)) got.push(e) })(), JSON.stringify(env)).rejects.toThrow(error)
+      expect(got.filter((e) => e.type === 'notice'), JSON.stringify(env)).toEqual([{ type: 'notice', text: 'early warning', warn: true }])
     }
   })
   it('이어 열기에 답이 없으면 맥락 없는 새 세션으로 넘어가지 않는다', async () => {

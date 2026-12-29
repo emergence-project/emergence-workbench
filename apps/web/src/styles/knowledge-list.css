@@ -13,7 +13,7 @@
 /* 카드 보기 (CardGrid · 문서 카드, 12/5) */
 .kl-cards { padding: var(--sp-4); }
 .kl-scroll .more-bar { margin: var(--sp-4); }
-.kl-column-menu { position: fixed; inset: auto; margin: 0; min-width: var(--pl-col-title); max-width: calc(100vw - var(--sp-4)); max-height: calc(100vh - var(--sp-4)); overflow: auto; }
+.kl-column-menu { position: fixed; inset: auto; margin: 0; min-width: var(--pl-col-title); max-width: calc(100vw - var(--sp-4)); max-height: calc(100dvh - var(--sp-4)); overflow: auto; }
 .kl-column-menu .kh-hint { margin: var(--sp-1) var(--sp-2); }
 .kl-subject-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); overflow-wrap: anywhere; }
 .kl-subject-path { margin: 0; color: var(--text-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }

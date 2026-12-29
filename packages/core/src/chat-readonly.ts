@@ -5,9 +5,10 @@
  * ok = 묻지 않고, sensitive = 비밀이 든 곳(~/.ssh · .env …)을 보니 한 번 묻고, no = 막는다
  */
 import { sureEnd } from './chat-sure.js'
-import { bare, joinLines, longOpt, own, segments, substitutions, unmask, words } from './chat-shell.js'
+import { bare, grepOpens, joinLines, longOpt, own, segments, substitutions, unmask, words } from './chat-shell.js'
 import { gitOutside } from './chat-place.js'
 import { printsEnvironment } from './chat-envdump.js'
+import { builtinSafe, loopNameSafe, subscriptEvaluates } from './chat-evaluates.js'
 
 export type StateOnly = 'ok' | 'sensitive' | 'no'
 
@@ -47,7 +48,7 @@ const GIT: Record<string, Rule> = {
   worktree: (a) => a[0] === 'list',
   submodule: (a) => a.length === 0 || a[0] === 'status',
   // -O · --open-files-in-pager는 지정한 프로그램을 돌린다
-  grep: (a) => !a.some((x) => /^-[a-zA-Z]*O/.test(x) || longOpt('--open-files-in-pager')(x)),
+  grep: (a) => !a.some((x) => grepOpens(x) || longOpt('--open-files-in-pager')(x)),
   branch: (a) => a.every((x) => /^(-a|-r|-v|-vv|--all|--remotes|--list|-l|--show-current|--verbose)$/.test(x)),
   remote: (a) => (a.length === 0 || a.every((x) => x === '-v') || /^(show|get-url)$/.test(a[0] ?? '')) && !gitOutside('remote', a),
   reflog: (a) => a.length === 0 || a[0] === 'show' || a[0]!.startsWith('-'),
@@ -329,7 +330,7 @@ const PROGRAMS: Record<string, Rule> = {
     'realpath', 'readlink', 'true', 'false', 'test', '[', 'system_profiler',
   ].map((p) => [p, any])),
   // 파일을 쓰거나 다른 프로그램을 돌리는 옵션은 뺀다. 짧은 옵션은 붙여 쓴 꼴(-ofile · -uo)도 막는다
-  sort: (a) => !a.some((x) => longOpt('--output', '--compress-program')(x) || /^-[a-zA-Z]*o/.test(x)),
+  sort: (a) => !a.some((x) => longOpt('--output', '--compress-program')(x) || /^-(?!-).*o/s.test(x)),
   // -R은 폴더마다 -o 00Tree.html을 쓴다
   tree: (a) => !a.some((x) => /^-[a-zA-Z]*[oR]/.test(x)),
   rg: without('--pre', '--hostname-bin'),
@@ -415,7 +416,7 @@ const SECRET_PATTERN = new RegExp(String.raw`(^|\/)\.(ssh|aws|gnupg|netrc|docker
 /** 비밀이 든 곳 (열쇠 · 토큰 · 환경 파일): 읽기라도 한 번 묻는다 */
 const SECRET = { test: (s: string) => SECRET_PATTERN.test(s) || HOME_SECRET.test(s) }
 /** 앱의 개인 설정 · 대화 기록 폴더, 더한 Claude · Codex 계정의 로그인 폴더 · 비밀 폴더(11/30), 키체인 꺼내기: 자동 모드에서도 읽기 전에 한 번 묻는다 (11/23) */
-const APP_SECRET = /research-workspace\/(personal\/_(settings|chats)(?=\/|$|[\s'"`;|&)])|server\.json|ai-key\.json|google[\w.-]*\.(json|yaml)|agent-hooks\/endpoint\.env|(?:claude|codex)-accounts(?=\/|$|[\s'"`;|&)])|secrets(?=\/|$|[\s'"`;|&)]))|\bsecurity\s+(find|dump|export)-/
+const APP_SECRET = /research-workspace\/((?:personal|backup)\/_(settings|chats)(?=\/|$|[\s'"`;|&)])|server\.json|ai-key\.json|google[\w.-]*\.(json|yaml)|agent-hooks\/endpoint\.env|(?:claude|codex)-accounts(?=\/|$|[\s'"`;|&)])|secrets(?=\/|$|[\s'"`;|&)]))|\bsecurity\s+(find|dump|export)-/
 /** 열쇠가 든 환경 변수를 펼치는 글: echo $GITHUB_TOKEN 은 열쇠를 대화에 적는다 (11/25 검토) */
 // 이름이 그 말로 끝나거나 _ 로 이어질 때만 ($MAX_TOKENS · $TOKENIZER 는 아니다)
 const SECRET_VAR = /\$\{?\w*(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_KEY|CREDENTIALS?)(?![A-Za-z])/
@@ -468,6 +469,31 @@ const HASHES = /^\s*git\s+(merge-base(\s+--(octopus|fork-point|all))*|rev-parse(
 
 const FETCH_PROGRAMS: Record<string, Rule> = { ...PROGRAMS, git: gitRule(GIT_FETCH) }
 
+/** 끝이 분명한 입력 파일의 이름: 글자 · 한 낱말의 변수 · 따옴표로 싼 글로만 되고, 빈칸이나 다음 기호에서 끝난다 */
+const INPUT_NAME = /^[ \t]*(?:[\p{L}\p{M}\p{N}_./~@%+,:=-]|\\ |\$\{\w+\}|\$\w|"[^"`\\]*"|'[^']*')+(?=[ \t<]|$)/u
+/**
+ * 조각 하나를 낱말로 읽은 것들 (12/27). 입력 돌려보내기(< 파일)가 있으면 그 이름을 낱말로 남긴 읽기와 뺀 읽기 둘이고, 둘 다 통과해야 한다:
+ * 이름은 셸에서 낱말이 아니라서, 남긴 읽기만 보면 이름이 명령이나 옵션의 값 자리를 차지해 진짜 낱말을 가린다.
+ * 뺀 읽기만 보지 않는 까닭은 전보다 가벼워지는 판정이 없게 하려는 것이다. 이름이 어디서 끝나는지 분명하지 않으면 null (막는다)
+ */
+function readings(seg: string): string[][] | null {
+  const text = seg.replace(HARMLESS_REDIRECT, ' ')
+  const kept = words(text.replace(/<\s*/g, ' ')).map(unmask)
+  let rest = '', at = 0
+  for (const m of bare(text).matchAll(/(?<!\d)\d*</g)) {
+    const end = m.index + m[0].length, name = INPUT_NAME.exec(text.slice(end))
+    // < 에 붙은 숫자는 앞이 빈칸인 한 자리일 때만 번호로 읽는다: 그 밖은 셸마다 낱말로도 번호로도 읽는다
+    if (!name || (m[0].length > 1 && !/(^|[^\\][ \t])\d<$/.test(text.slice(Math.max(0, m.index - 2), end)))) return null
+    rest += `${text.slice(at, m.index)} `
+    at = end + name[0].length
+  }
+  if (!at) return [kept]
+  // for 의 머리에는 돌려보내기가 올 수 없고, 돌려보내기만 있는 명령은 셸이 정한 프로그램($READNULLCMD)을 돌린다
+  const without = words(rest + text.slice(at)).map(unmask)
+  const odd = kept[0] === 'for' || without[0] === 'for' || without.join(' ') === 'do'
+  return without.length && !odd ? [kept, without] : null
+}
+
 /** fetch: 중앙용. 상태 보기에 더해 git fetch 까지 ok (12/1: 커밋 · 푸시 · PR · 합치기는 뺐다) */
 export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth = 0): StateOnly {
   if (depth > 2) return 'no'
@@ -483,26 +509,34 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   const loopVars = new Set<string>()
   // $( … ) · ` … `: 안쪽도 같은 목록으로 보고, 자리표 낱말로 바꾼다 (겹친 것은 안쪽부터, 다 풀지 못하면 막는다)
   const { inner: inners, flat, left } = substitutions(cmd)
-  if (left) return 'no'
+  if (left || subscriptEvaluates(flat)) return 'no'
   for (const part of inners) {
     const inner = stateOnlyCommand(part, o, depth + 1)
     if (inner === 'no') return 'no'
     if (inner === 'sensitive') worst = 'sensitive'
   }
   const b = bare(flat)
+  // 낱말 나누기(words · trim)는 셸이 나누지 않는 빈칸(\r · 전각 빈칸)에서도 나눈다: 입력 돌려보내기의 줄에 그런 글자가 있으면 읽지 않는다
+  if (b.includes('<') && /[^\S \t\n]/.test(raw)) return 'no'
   // 따옴표 밖에 남은 괄호도 막는다: zsh의 =( 명령 ) · 무늬 꼬리표 *(e:'명령':) · *(+이름)은 명령을 돌리고, 묶음 ( … )은 이 목록이 읽지 않는다
   if (/\$\(|`|<<|[()]/.test(b)) return 'no'
   const noRedirect = b.replace(HARMLESS_REDIRECT, ' ')
   if (/>/.test(noRedirect)) return 'no'
   // 홀로 선 & (백그라운드)
   if (/(^|[^&])&([^&]|$)/.test(noRedirect.replace(/&&/g, '  '))) return 'no'
-  for (const seg of segments(flat)) {
-    // 규칙은 진짜 글을 본다: 작은따옴표 안을 가린 채로 두면 python -c 'exec(…)' 의 exec( 가 보이지 않는다
-    let w = words(seg.replace(HARMLESS_REDIRECT, ' ').replace(/<\s*/g, ' ')).map(unmask)
+  const segs = segments(flat)
+  // 내장 명령(경로 없이 적은 printf · test · [)은 따옴표 안의 글을 식으로 계산해 안의 명령을 돌릴 수 있다: 그러지 않는다고 아는 꼴만.
+  // 낱말의 따옴표를 보아야 하므로 따옴표를 벗긴 아래의 읽기가 아니라 조각의 글을 본다
+  if (!segs.every((seg) => builtinSafe(seg, HARMLESS_REDIRECT))) return 'no'
+  // 규칙은 진짜 글을 본다(unmask): 작은따옴표 안을 가린 채로 두면 python -c 'exec(…)' 의 exec( 가 보이지 않는다
+  const reads = segs.map(readings)
+  if (reads.includes(null)) return 'no'
+  for (let w of reads.flatMap((r) => r ?? [])) {
     // for 반복문 (11/20): for 이름 in 낱말…; do 명령; done. 낱말은 글자 그대로 적은 것만(-로 시작하거나 $ · $( ) 가 들면
     // 반복 변수가 옵션이 될 수 있어 막는다). do 뒤 명령은 같은 목록으로 본다
     if (w[0] === 'for') {
-      if (!/^[A-Za-z_]\w*$/.test(w[1] ?? '') || w[2] !== 'in' || w.slice(3).some((x) => x.startsWith('-') || /\$|SUBST/.test(x))) return 'no'
+      // 이름은 셸 · 다른 프로그램이 쓰지 않는 것만: for PATH in … 은 뒤 명령을 다른 프로그램으로 바꾼다
+      if (!loopNameSafe(w[1] ?? '') || w[2] !== 'in' || w.slice(3).some((x) => x.startsWith('-') || /\$|SUBST/.test(x))) return 'no'
       if (w.some((x) => SECRET.test(x))) worst = 'sensitive'
       if (w.slice(3).every((x) => SIMPLE_WORD.test(x))) loopVars.add(w[1]!)
       else loopVars.delete(w[1]!)

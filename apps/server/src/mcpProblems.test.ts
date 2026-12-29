@@ -73,7 +73,7 @@ describe('MCP: 옛 흐름은 읽기만 한다 (명세 113 C5)', () => {
     for (const [method, url] of urls) for (const headers of [{}, { 'x-rw-agent': 'claude-code' }]) {
       const r = await app.inject({ method, url, headers, ...(method !== 'DELETE' && { payload: {} }) })
       expect(r.statusCode, `${method} ${url}`).toBe(409)
-      expect(r.json().error, url).toContain(url.endsWith('/verdict') ? '에이전트가 판정하는 도구는 없습니다' : 'report_task')
+      expect(r.json().error, url).toContain(url.endsWith('/verdict') ? '에이전트가 판정하는 도구는 없습니다' : 'task_report')
     }
     expect(filesIn(dir)).toEqual(before)
   })

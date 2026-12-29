@@ -153,6 +153,8 @@ export const ResearchInfo = z.object({
   latexMacros: z.string().optional(),
   /** 프로젝트 카드 그림 (figure:<그림 id> 또는 예전 저장소 기준 경로) */
   image: z.string().optional(),
+  /** 고유 폴더 folders: 의 줄 그대로 ("폴더 — 설명"). 없으면 칸이 없다 */
+  folders: z.array(z.string()).optional(),
 }).strict()
 /** 끝내지 않은 할 일 하나: 기록 파일(comments/<대상>.md)의 할 일 기록 */
 export const OpenTodo = z.object({
@@ -320,7 +322,8 @@ export const ManuscriptView = ManuscriptInfo.extend(ManuscriptPdfStatus.shape).s
 export const ManuscriptList = z.array(ManuscriptInfo)
 /** POST /manuscript/compile. template: 노트를 감싼 LaTeX 서식의 id (자기 머리가 있는 원고면 없음) */
 export const ManuscriptCompileResult = CompileResult.extend(ManuscriptPdfStatus.shape).extend({ template: z.string().optional() }).strict()
-export const PartDoc = z.object({ content: z.string(), hash: z.string() }).strict()
+/** GET /manuscript/part. movedTo = 옛 경로(주제를 바꿔 폴더가 옮겨 간 노트)로 불렀을 때 지금 경로 */
+export const PartDoc = z.object({ content: z.string(), hash: z.string(), movedTo: z.string().optional() }).strict()
 /** 메인 노트로 고를 수 있는 .tex와 지금 research.yaml의 해시 */
 export const MainNoteCandidate = z.object({ path: z.string(), title: z.string() }).strict()
 export const MainNoteCandidates = z.object({ candidates: z.array(MainNoteCandidate), hash: z.string() }).strict()
@@ -374,7 +377,11 @@ export const RepoFile = z.object({
   at: z.string().optional(), commit: z.string().optional(), short: z.boolean().optional(),
   kind: z.enum(['markdown', 'text', 'pdf', 'image', 'html', 'other']),
   text: z.string().optional(), truncated: z.boolean().optional(),
+  /** 파일 탭에서 고칠 수 있는 파일일 때만 (서버 repoEdit.ts). 저장할 때 baseHash로 보낸다 */
+  hash: z.string().optional(),
 }).strict()
+/** PUT /researches/:rid/file (사용자만): 저장소의 글 파일 하나를 통째로 저장한다 */
+export const RepoFileSave = z.object({ path: z.string().min(1), text: z.string(), baseHash: z.string() }).strict()
 /** 노트에 적힌 커밋 번호 가운데 GitHub에서 열리는 것: 적힌 번호 그대로와 저장소의 웹 주소 (없으면 null) */
 export const RepoCommits = z.object({ web: z.string().nullable(), shas: z.array(z.string()) }).strict()
 /** 프로젝트 정보 › 파일 (10/21): 저장소 파일 목록 · 커밋 안 한 변경 · git으로 읽었는지(아니면 폴더를 훑음) · 너무 많아 자른 것 */
@@ -410,13 +417,13 @@ export const ContentBody = z.object({ content: z.string(), baseHash: z.string() 
 export const JournalAddBody = z.object({ kind: z.enum(['memo']), text: z.string(), target: z.string().optional() })
 /** 할 일 끝냄(done) 또는 글 고치기(text). was·link: 읽을 때의 글과 연결 (그새 바뀌었으면 409) */
 export const JournalPatchBody = z.object({ was: z.string(), done: z.boolean().optional(), text: z.string().optional(), link: z.string().optional() })
-export const InfoBody = z.object({ title: z.string().optional(), question: z.string().optional(), started: z.string().optional(), image: z.string().optional(), baseHash: z.string().optional() })
+export const InfoBody = z.object({ title: z.string().optional(), question: z.string().optional(), started: z.string().optional(), image: z.string().optional(), folders: z.array(z.string()).optional(), baseHash: z.string().optional() })
 export const PartSaveBody = z.object({ file: z.string(), content: z.string(), baseHash: z.string() })
 export const MainNoteBody = z.object({ path: z.string(), name: z.string().optional(), baseHash: z.string().optional() })
 /** 연구노트·계산 노트의 note.yaml 정보. baseHash: 노트 목록 줄의 hash */
 export const NoteMetaBody = z.object({ summary: z.string().optional(), done: z.boolean().optional(), state: z.enum(NOTE_STATES).optional(), resume: z.string().optional(), baseHash: z.string().optional() })
-/** from: 복사할 원고 key (없으면 빈 노트) */
-export const CreateNoteBody = z.object({ kind: z.enum(['note', 'calc']), name: z.string(), from: z.string().optional() })
+/** from: 복사할 원고 key (없으면 빈 노트). chat: 앱 안 에이전트 대화가 만들면 그 대화 (12/28, 이 노트의 댓글을 먼저 받는다) */
+export const CreateNoteBody = z.object({ kind: z.enum(['note', 'calc']), name: z.string(), from: z.string().optional(), chat: z.string().max(200).optional() })
 
 export type LatexProblem = z.infer<typeof LatexProblem>
 export type CompileResult = z.infer<typeof CompileResult>

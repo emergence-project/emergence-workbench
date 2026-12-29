@@ -45,7 +45,15 @@ export const onlySpacing = (a: string, b: string) => a !== b && a.replace(/\s+/g
 
 // ── 그린 화면에 칠하기 ────────────────────────────────────────────
 
-const ATOM = '.katex, img, canvas, .ob-embed'
+const ATOM = '.katex, img, canvas, .ob-embed, .md-fig-missing'
+/** 노트에 적힌 글이 아닌 것: 앱이 붙인 번호 · 단추 · 태그 · 끼워 보인 글 */
+const NOT_TEXT = 'button, script, style, .ns-host, .rv-foreign, .md-secno, .md-eqno, .md-figno, .nb-from, .nb-more, .nb-mark'
+
+/** 덩어리의 이름: 수식은 원문(앱이 단 번호 \tag는 뺀다), 노트의 그림은 파일 이름(그리는 길이 자리마다 다르다), 그 밖은 주소나 글 */
+function blockKey(n: Element): string {
+  const tex = n.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.replace(/\s*\\tag\{[^{}]*\}/g, '')
+  return tex ?? n.closest<HTMLElement>('.md-fig')?.dataset.file ?? n.getAttribute('src') ?? n.getAttribute('data-src') ?? n.textContent ?? ''
+}
 
 /** 그린 글의 비교 단위: 글 노드는 낱말로, 수식 · 그림은 덩어리 하나로 */
 export function atomsOf(root: Element): Atom[] {
@@ -57,9 +65,9 @@ export function atomsOf(root: Element): Atom[] {
       return
     }
     if (!(n instanceof Element)) return
+    if (n !== root && n.matches(NOT_TEXT)) return
     if (n.matches(ATOM)) {
-      const tex = n.querySelector('annotation[encoding="application/x-tex"]')?.textContent
-      out.push({ key: `a:${tex ?? n.getAttribute('src') ?? n.getAttribute('data-src') ?? n.textContent ?? ''}`, el: n })
+      out.push({ key: `a:${blockKey(n)}`, el: n })
       return
     }
     n.childNodes.forEach(walk)
@@ -68,11 +76,40 @@ export function atomsOf(root: Element): Atom[] {
   return out
 }
 
-function paintAtoms(atoms: Atom[], changed: boolean[], cls: string) {
+/** 문장이 끝나는 낱말인가: 마침 기호이고 그 뒤가 빈칸이거나 글의 끝 (3.14나 a.b는 끝이 아니다) */
+export const closesSentence = (text: string, start: number, end: number) => /^[.!?。]+$/.test(text.slice(start, end)) && !/^\S/.test(text.slice(end))
+
+const BLOCK = 'p, li, h1, h2, h3, h4, h5, h6, td, th, blockquote, pre, div'
+
+/** 비교 단위를 문장으로 묶는다: 마침 기호에서, 그리고 문단 · 목록 줄이 바뀌면 끊는다 */
+function sentencesOf(atoms: Atom[]): Atom[][] {
+  const out: Atom[][] = []
+  let block: Element | null = null, open = false
+  for (const a of atoms) {
+    const at: Element | null = (a.el ? a.el.parentElement : a.node!.parentElement)?.closest(BLOCK) ?? null
+    if (!open || at !== block) out.push([])
+    out[out.length - 1]!.push(a)
+    block = at
+    open = !(a.node && closesSentence(a.node.data, a.start!, a.end!))
+  }
+  return out
+}
+
+/** 문장끼리 견주어, 다른 쪽에 없는 문장의 낱말을 모두 바뀐 것으로 본다 (낱말마다의 표시로 돌려준다) */
+export function sentenceFlags(a: string[][], b: string[][]): { a: boolean[]; b: boolean[] } | null {
+  const f = changedFlags(a.map((s) => s.join('\n')), b.map((s) => s.join('\n')))
+  if (!f) return null
+  const spread = (ss: string[][], flags: boolean[]) => ss.flatMap((s, k) => s.map(() => flags[k]!))
+  return { a: spread(a, f.a), b: spread(b, f.b) }
+}
+
+/** 칠하고, 칠을 지우는 함수를 돌려준다 */
+function paintAtoms(atoms: Atom[], changed: boolean[], cls: string): () => void {
+  const marks: HTMLElement[] = [], blocks: Element[] = []
   // 글 노드마다 모아 뒤에서부터 감싼다 (앞쪽 자리가 밀리지 않게)
   const byNode = new Map<Text, { words: { start: number; end: number }[]; changed: boolean[] }>()
   atoms.forEach((a, k) => {
-    if (a.el) { if (changed[k]) a.el.classList.add(cls); return }
+    if (a.el) { if (changed[k]) { a.el.classList.add(cls); blocks.push(a.el) } return }
     const g = byNode.get(a.node!) ?? { words: [], changed: [] }
     g.words.push({ start: a.start!, end: a.end! })
     g.changed.push(changed[k]!)
@@ -86,7 +123,12 @@ function paintAtoms(atoms: Atom[], changed: boolean[], cls: string) {
       const mark = document.createElement('span')
       mark.className = cls
       range.surroundContents(mark)
+      marks.push(mark)
     }
+  }
+  return () => {
+    for (const el of blocks) el.classList.remove(cls)
+    for (const m of marks) { const up = m.parentNode; m.replaceWith(...m.childNodes); up?.normalize() }
   }
 }
 
@@ -98,4 +140,18 @@ export function paintDiff(base: Element, current: Element, always = false): bool
   paintAtoms(a, flags.a, 'ae-del')
   paintAtoms(b, flags.b, 'ae-ins')
   return true
+}
+
+/**
+ * 제안 카드의 칠 (12/27 피드백 「이러면 다 읽어야 하잖아」): 바뀐 낱말만, 절반 넘게 바뀌었으면 바뀐 문장만 칠한다.
+ * 칠했으면 지우는 함수를, 남은 글이 하나도 없으면(모두 새로 씀) null을 준다: 그때는 부르는 쪽의 줄 칠이 그대로 맞다
+ */
+export function paintChange(base: Element, current: Element): (() => void) | null {
+  const a = atomsOf(base), b = atomsOf(current)
+  const keys = (atoms: Atom[]) => atoms.map((x) => x.key)
+  const words = changedFlags(keys(a), keys(b))
+  const flags = words && worthPainting(words) ? words : sentenceFlags(sentencesOf(a).map(keys), sentencesOf(b).map(keys))
+  if (!flags || (flags.a.every(Boolean) && flags.b.every(Boolean))) return null
+  const undo = [paintAtoms(a, flags.a, 'ae-del'), paintAtoms(b, flags.b, 'ae-ins')]
+  return () => undo.forEach((f) => f())
 }

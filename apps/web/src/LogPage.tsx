@@ -3,10 +3,9 @@ import { useEffect, useState } from 'react'
 import { type CommentEntry, type ProjectInfo, type RecordFile, type ResearchSummary } from './api'
 import { reviewStatusLabel } from './reviewStatus'
 import { revealComment } from './Comments'
-import { isDoneRecord, recordRoute, SIDE_KINDS, type SideKind } from './recordsPanelHelpers'
+import { isDoneRecord, recordRoute, SIDE_KINDS } from './recordsPanelHelpers'
 import { isRecordPlace, pickKey, RecordBoard, INSTRUCTION_KIND, useBoardState, type BoardKind, type RecordView } from './RecordBoard'
-import { RecordComposer } from './RecordsPanel'
-import { requestRecordComposer } from './RecordContext'
+import { RecordComposer } from './RecordComposer'
 import { go } from './router'
 import { clearRecordPlace, clearTodoFocus, peekRecordPlace, peekTodoFocus, readRecordFilter, RECORD_PLACE_EVENT, TODO_FOCUS_EVENT, WORK_FILTER_EVENT, WORK_FILTER_KEY } from './workRecords'
 import { useProjectInfo, useRecords } from './projectQueries'
@@ -19,15 +18,15 @@ import { TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
 
 const NO_FILES: RecordFile[] = []
-/** 메모 화면의 종류: 오른쪽 기록 칸의 셋과 옛 기록 종류 지시 */
+/** 기록 화면의 종류: 오른쪽 기록 칸의 셋과 옛 기록 종류 지시 */
 const WIDE_KINDS: readonly BoardKind[] = [...SIDE_KINDS, INSTRUCTION_KIND]
 /** 다른 화면이 골라서 여는 종류 하나 → 「보기」 값. 전체 · 모르는 값은 모두 */
 const viewOf = (kind: string | null): RecordView => { const found = WIDE_KINDS.find((k) => k === kind); return found ? `kind:${found}` : 'all' }
 const forgetKinds = () => store.remove(WORK_FILTER_KEY.records)
 
 /**
- * 메모 · 할 일 · 질문 화면 (명세 108 C4): 왼쪽 목차 「기록」의 하위 줄이 연다. 질문 · 할 일 · 메모를 세 칸에 나란히 보이고(RecordBoard wide, RecordColumns), 누르면 오른쪽 기록 칸과 같은 기록 카드로 펼친다.
- * 작업(workbench/tasks)은 하위 줄 「작업」의 목록(TaskListPage)에 있다. 작업 일지 영역은 화면에서 뺐고 파일(workbench/log)과 서버 길은 그대로다.
+ * 기록 화면 (명세 108 C4, 12/28 바꿈): 왼쪽 목차의 「기록」이 연다. 질문 · 할 일 · 메모를 한 목록의 카드 격자로 보이고(RecordBoard wide, RecordCards), 누르면 오른쪽 기록 칸과 같은 기록 카드로 펼친다.
+ * 작업(workbench/tasks)은 왼쪽 목차 「작업」의 목록(TaskListPage)에 있다. 작업 일지 영역은 화면에서 뺐고 파일(workbench/log)과 서버 길은 그대로다.
  * 옛 주소(#/…/todo, #/…/log)도 이 화면을 연다.
  */
 export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
@@ -84,12 +83,11 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   // 남길 곳: 머릿줄에서 고른 노트, 아니면 이 프로젝트
   const into = isRecordPlace(files, board.place) ? files.find((f) => f.target === board.place) : undefined
   const target = into ? { target: into.target, title: into.title, source: into.source } : { target: 'project', title: summary.research.title }
-  const add = (kind: SideKind) => requestRecordComposer(rid, target, undefined, { kind, text: '' })
   return (
     <div className="ws-doc" data-ui="기록 화면">
       <section className="pane records-panel records-page">
         {/* 안 올린 기록 줄은 머릿줄 아래에: 저장할 때마다 30초쯤 보였다 사라져도 머릿줄은 그 자리에 있다 */}
-        <RecordBoard rid={rid} state={board} files={files} allKinds={WIDE_KINDS} showSource wide onOpen={openRecord} onAdd={add} listUi="작업 기록 목록"
+        <RecordBoard rid={rid} state={board} files={files} allKinds={WIDE_KINDS} showSource wide onOpen={openRecord} listUi="작업 기록 목록"
           between={<PendingRecords rid={rid} />}
           top={reviews.length ? { count: reviews.length, node: <Reviews rid={rid} list={reviews} /> } : null}
           ready={recordsShown && !recordsError}

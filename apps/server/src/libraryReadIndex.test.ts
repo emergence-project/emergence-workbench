@@ -197,4 +197,13 @@ describe('library L4 incremental reads', () => {
     expect((await first).notes).toHaveLength(150)
     expect((await second).total).toBe(150)
   })
+
+  it.each(['/api/figures/brief', '/api/papers/brief'])('builds a cold index for %s without holding up unrelated requests', async (url) => {
+    for (let i = 0; i < 150; i++) note(`n-${i}`, `Note ${i}`)
+    let done = false
+    const first = get(url).then(() => { done = true })
+    await get('/api')
+    expect(done).toBe(false)
+    await first
+  })
 })

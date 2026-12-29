@@ -64,8 +64,8 @@ describe('중앙 대화의 명령', () => {
     expect(v.kind === 'deny' && v.message).toContain('chat_open')
     expect(v.kind === 'deny' && v.message).toContain('git log/status/diff')
     // 정리 도구와 하위 대화를 가리킨다 (12/1: 셸의 git 쓰기는 안내에서도 뺐다)
-    expect(v.kind === 'deny' && v.message).toContain('repos_tidy')
-    expect(v.kind === 'deny' && v.message).toContain('repos_pull')
+    expect(v.kind === 'deny' && v.message).toContain('repo_tidy')
+    expect(v.kind === 'deny' && v.message).toContain('repo_pull')
     expect(v.kind === 'deny' && v.message).not.toContain('Git and gh changes also run directly')
   })
 })
@@ -92,7 +92,7 @@ describe('자동 모드', () => {
   })
   it('읽기 도구는 어디든 읽되 비밀이 든 곳은 한 번 묻는다', () => {
     expect(judge(app, 'Read', { file_path: '/etc/hosts' }).kind).toBe('allow')
-    for (const f of ['/Users/x/.ssh/config', '/Users/x/.config/research-workspace/personal/_settings/a.json', '/Users/x/.config/research-workspace/personal/_chats/c.json', '/w/wt/.env']) {
+    for (const f of ['/Users/x/.ssh/config', '/Users/x/.config/research-workspace/personal/_settings/a.json', '/Users/x/.config/research-workspace/personal/_chats/c.json', '/Users/x/.config/research-workspace/backup/_settings/a.yaml', '/Users/x/.config/research-workspace/backup/_chats/c.json', '/w/wt/.env']) {
       const v = judge(app, 'Read', { file_path: f })
       expect(v.kind === 'ask' && v.once, f).toBe(true)
     }

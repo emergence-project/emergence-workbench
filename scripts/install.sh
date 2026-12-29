@@ -16,7 +16,7 @@ set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$HOME/Applications/Emergence Workbench.app"
 DOCK=1 AGENTS=1 DESKTOP=1 YES=0 MOVED=""
-source "${${(%):-%x}:A:h}/common.sh"  # 이 파일 옆의 common.sh: ko · say · msg · use_node22 · base_path
+source "${${(%):-%x}:A:h}/common.sh"  # 이 파일 옆의 common.sh: ko · say · msg · use_node22 · use_rust · base_path
 for a in "$@"; do
   case "$a" in
     --no-dock) DOCK=0 ;;
@@ -114,15 +114,16 @@ fi
 
 # 4. 앱: Rust가 있으면 Tauri 창, 아니면 크롬 전용 창을 여는 실행기
 step "$(msg "4. 앱" "4. App")"
-WINDOW=launcher
-if [ $DESKTOP = 1 ] && [ -x "$HOME/.cargo/bin/cargo" -o -n "$(command -v cargo)" ]; then
+WINDOW=launcher RUST=0
+if [ $DESKTOP = 1 ] && use_rust; then
+  RUST=1
   if zsh "$REPO/scripts/make-desktop.sh"; then WINDOW=tauri; DONE+=("$(msg "앱 (Tauri 창, ~/Applications · 바탕화면)" "App (Tauri window, ~/Applications and desktop)")")
   else WARN+=("$(msg "Tauri 창을 만들지 못해 실행기를 씀 (zsh scripts/make-desktop.sh로 다시)" "Could not build the Tauri window, using the launcher (retry with zsh scripts/make-desktop.sh)")"); fi
 fi
 if [ $WINDOW = launcher ]; then
   zsh "$REPO/scripts/make-app.sh"
   DONE+=("$(msg "앱 아이콘 (~/Applications · 바탕화면)" "App icon (~/Applications and desktop)")")
-  [ $DESKTOP = 1 ] && SKIP+=("$(msg "Tauri 창 (Rust가 없음: https://rustup.rs)" "Tauri window (Rust not installed: https://rustup.rs)")")
+  [ $DESKTOP = 1 ] && [ $RUST = 0 ] && SKIP+=("$(msg "Tauri 창 (Rust가 없음: https://rustup.rs)" "Tauri window (Rust not installed: https://rustup.rs)")")
 fi
 
 # 5. Dock: Tauri 창이면 그 앱, 아니면 크롬에서 "앱으로 설치"한 것이 있으면 그것을(실행하면 그 아이콘이 뜬다), 없으면 위 앱을

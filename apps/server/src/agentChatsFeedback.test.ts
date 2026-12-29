@@ -8,12 +8,17 @@ import { appBriefFor, feedbackPrompt, pictureImage, type AgentRunner, type RunEv
 import { CentralChats } from './agentCentral.js'
 import { buildApp } from './app.js'
 import { FeedbackChats } from './agentFeedbackTick.js'
+import { ChatUploads } from './chatUploads.js'
 import { DeviceHub } from './deviceServer.js'
 import { DEFAULT_AGENT_SETTINGS, agentTurns, type AgentSettings } from '@rw/core'
+import { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { addFeedbackComment, appendFeedback, listAllFeedback, writeFeedbackAnswer } from './feedback.js'
+import { AppHistory, setAppHistory } from './appHistory.js'
+import { WorkbenchError } from './workbench.js'
 import { readClaims } from './feedbackClaims.js'
-import { writeFeedbackCloud } from './feedbackCloud.js'
+import type { PrOnGithub } from './commitsInApp.js'
+import { feedbackCloudTimezone } from './feedbackCloud.js'
 
 const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')
 const REWORK = '2026-10-04 10:15 사이드바 › 목차'
@@ -56,6 +61,18 @@ describe('처리 기록 쓰기 (writeFeedbackAnswer)', () => {
     const st = statusOf(dir)[NEW]!
     expect(st.state).toBe('동의')
     expect(st.replies).toEqual([{ at: '2026-10-21T15:20', to: '2026-10-04T13:30', note: '네, 그렇게 합니다.', by: 'claude' }])
+  })
+
+  it('그림만 보내면 지금 처리에 붙이고 다른 칸은 그대로 둔다. 처리가 없으면 거절한다 (12/28 피드백)', () => {
+    const before = statusOf(dir)[NEW]!
+    writeFeedbackAnswer(dir, NEW, { pictures: ['pictures/after.png'] })
+    expect(statusOf(dir)[NEW]).toEqual({ ...before, pictures: ['pictures/after.png'] })
+    const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-fbpic-'))
+    try {
+      fs.cpSync(FIX, fresh, { recursive: true })
+      expect(() => writeFeedbackAnswer(fresh, NEW, { pictures: ['pictures/after.png'] })).toThrow(/처리가 아직 없습니다/)
+      expect(statusOf(fresh)[NEW]).toBeUndefined()
+    } finally { fs.rmSync(fresh, { recursive: true, force: true }) }
   })
 })
 
@@ -105,7 +122,8 @@ describe('피드백 맡기기 API', () => {
     // 목록에서 대화와 피드백이 이어진다
     const list = (await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats as { id: string; feedback?: string }[]
     expect(list.find((c) => c.id === id)?.feedback).toBe(REWORK)
-    // 그림은 PR을 연 뒤에만
+    // 그림은 PR을 연 뒤에만 (after만 보낸 것도 계약은 지난다: 400이 아니라 409)
+    expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/feedback/answer`, payload: { after: 'sidebar' } })).statusCode).toBe(409)
     const early = await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/feedback/answer`, payload: { state: '반영', note: '수정 완료', after: 'sidebar' } })
     expect(early.statusCode).toBe(409)
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/app/submit`, payload: { title: '목차 너비', body: '' } })).statusCode).toBe(200)
@@ -113,9 +131,9 @@ describe('피드백 맡기기 API', () => {
     expect(r.statusCode, r.body).toBe(200)
     const st = statusOf(fb)[REWORK]!
     expect(st).toMatchObject({ state: '반영', commit: '#234', by: 'claude' })
-    // 이 항목은 남길 때 그림이 없어 전/후 두 장을 만들지 않는다 (후 그림만 그림 폴더에)
-    expect(st.pictures).toBeUndefined()
-    expect(fs.readdirSync(path.join(fb, 'pictures')).some((f) => f.endsWith('-sidebar-after.png'))).toBe(true)
+    // 이 항목은 남길 때 그림이 없어 후 한 장만 붙는다 (12/28 피드백)
+    expect(st.pictures).toEqual([expect.stringMatching(/^pictures\/.*-sidebar-after\.png$/)])
+    expect(fs.existsSync(path.join(fb, (st.pictures as string[])[0]!))).toBe(true)
     // 다시 처리했으니 더는 에이전트 차례가 아니다
     expect((await app.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key: REWORK } })).statusCode).toBe(400)
   })
@@ -202,7 +220,11 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
   let ci: { done: boolean; ok: boolean; log?: string; link: string; conflict?: true } = { done: false, ok: false, link: 'r1' }
   const merged: string[] = []
   let inApp: boolean | undefined
+  let prInApp: boolean | undefined
+  let prOnMain: boolean | undefined
+  let onGithub: PrOnGithub | undefined
   let conflicted = false
+  let onConflicted: (() => void) | undefined
   let userMerged: string | undefined
   let settings: AgentSettings = { ...DEFAULT_AGENT_SETTINGS }
   const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
@@ -225,13 +247,14 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
         return { ...r, done: ci.done, ok: ci.ok, checks: [{ name: 'check', state: ci.done ? (ci.ok ? 'SUCCESS' : 'FAILURE') : 'IN_PROGRESS', link: ci.link }], ...(ci.log ? { log: ci.log } : {}), ...(ci.conflict && { conflict: true as const }) }
       },
       async merge(_dir, branch) { merged.push(branch); return { number: 234, sha: 'abc1234def' } },
-      async conflicted() { return conflicted },
+      async conflicted() { onConflicted?.(); return conflicted },
       async prMerged() { return userMerged ? { number: 77, sha: userMerged } : undefined },
     }
     chats = new CentralChats({
       dir: path.join(tmp, 'chats'), runner, limit: 2,
       project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
-      app: work, feedback: { dir: fb }, settings: () => settings, inApp: async () => inApp,
+      app: work, feedback: { dir: fb }, settings: () => settings, inApp: async () => inApp, prInApp: async () => prInApp, prOnMain: async () => prOnMain,
+      prOnGithub: async () => { if (!onGithub) throw new Error('gh down'); return onGithub },
     })
   })
   afterAll(() => {
@@ -270,13 +293,19 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     settings = { ...settings, merge: 'approved' }
     await chats.tickFeedback()
     expect(merged).toEqual([])
+    // 승인을 기다리는 PR도 main과 부딪히게 되면 알린다 (명세 135 C7). 합칠 때가 되어도 같은 올림에 두 번 보내지 않는다
+    conflicted = true
+    chats['ghAsked'].clear()
+    await chats.tickFeedback()
+    await idle(id)
+    expect(prompts.length).toBe(n + 1)
     settings = { ...settings, merge: 'green' }
     // main과 부딪히면 합치지 않고, 풀라고 한 번만 보낸다
-    conflicted = true
     await chats.tickFeedback()
     await idle(id)
     expect(merged).toEqual([])
-    expect(prompts.at(-1)).toContain('git merge origin/main')
+    expect(prompts.at(-1)).toContain('`app_sync`로 main을 병합')
+    expect(prompts.length).toBe(n + 1)
     expect(mineOf(id)).toEqual(mine)
     const m = prompts.length
     await chats.tickFeedback()
@@ -297,6 +326,63 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(chats.list().find((c) => c.id === id)!.archived).toBeFalsy()
   })
 
+  it('피드백을 맡지 않은 앱 고치기 대화도 PR이 main과 부딪히게 되면 한 번 알림을 받고, 다시 올린 뒤 또 부딪히면 다시 받는다 (명세 135 C7)', async () => {
+    const before = prompts.length
+    const told = () => prompts.slice(before).filter((p) => p.includes('main과 부딪힙니다'))
+    const { id } = chats.create({ rid: '_app', text: '목차를 고쳐 줘', scope: { kind: 'app' } })
+    const tick = async () => { chats['ghAsked'].clear(); await chats.tickFeedback(); await idle(id) }
+    await idle(id)
+    conflicted = true
+    await tick()
+    expect(told()).toEqual([]) // 올린 PR이 없다
+    conflicted = false
+    await chats.appSubmit(id, { title: '목차', body: '' })
+    await tick()
+    expect(told()).toEqual([])
+    const mine = mineOf(id)
+    conflicted = true
+    await tick(); await tick()
+    expect(told()).toHaveLength(1)
+    expect(told()[0]).toMatch(/PR #\d+.*app_sync/s)
+    expect(mineOf(id)).toEqual(mine)
+    await new Promise((r) => setTimeout(r, 5))
+    await chats.appSubmit(id, { title: '목차', body: '' })
+    await tick()
+    expect(told()).toHaveLength(2)
+    // PR마다 세 번까지
+    for (const n of [3, 3]) {
+      await new Promise((r) => setTimeout(r, 5))
+      await chats.appSubmit(id, { title: '목차', body: '' })
+      await tick()
+      expect(told()).toHaveLength(n)
+    }
+    conflicted = false
+    chats.remove(id)
+  })
+
+  it('GitHub에 묻는 사이 사용자가 보관하거나 멈추면 부딪혔다는 알림으로 깨우지 않는다 (명세 135 C7)', async () => {
+    const told = () => prompts.filter((p) => p.includes('main과 부딪힙니다')).length
+    const before = told()
+    const { id } = chats.create({ rid: '_app', text: '색인을 고쳐 줘', scope: { kind: 'app' } })
+    await idle(id)
+    await chats.appSubmit(id, { title: '색인', body: '' })
+    conflicted = true
+    onConflicted = () => chats.archive(id, true)
+    chats['ghAsked'].clear()
+    await chats.tickFeedback()
+    onConflicted = undefined
+    expect(told()).toBe(before)
+    expect(chats.list().find((c) => c.id === id)!.archived).toBeTruthy()
+    chats.archive(id, false)
+    const held = vi.spyOn(chats as unknown as { stoppedByUser: (id: string) => boolean }, 'stoppedByUser').mockReturnValue(true)
+    chats['ghAsked'].clear()
+    await chats.tickFeedback()
+    held.mockRestore()
+    expect(told()).toBe(before)
+    conflicted = false
+    chats.remove(id)
+  })
+
   it('완료 조건의 app(✓)은 명세만 보낼 때, 이 대화의 PR이 합쳐져 지금 도는 앱에 들어 있을 때만 받는다 (12/2 검토)', async () => {
     const c = chats.list().find((x) => x.feedback === REWORK && x.merged)!
     const pr = chats.get(c.id).pr!.number
@@ -315,6 +401,59 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     inApp = true
     await chats.feedbackAnswer(c.id, { done_when: [{ text: '목차가 보인다.', pr: true, app: true }] })
     expect(listAllFeedback(fb).find((e) => e.key === REWORK)!.status!.done_when).toEqual([{ text: '목차가 보인다.', pr: true, app: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/) }])
+  })
+
+  it('다른 대화의 PR이 이미 고쳤으면 그 번호를 결과로 적고, 그 PR이 지금 도는 앱에 있을 때만 app(✓)을 받는다 (12/26 피드백 「완료 조건」)', async () => {
+    const c = chats.list().find((x) => x.feedback === REWORK && x.merged)!
+    const tick = () => chats.feedbackAnswer(c.id, { done_when: [{ text: '목차가 보인다.', pr: true, app: true }] })
+    // 제 PR이 아직 합쳐지지 않았으면 거절하고 아무것도 적지 않는다: 그 답의 승인이 기록에 없는 PR을 합치지 않게
+    const stored = (chats as unknown as { chats: Map<string, { merged?: string }> }).chats.get(c.id)!
+    const sha = stored.merged, before = statusOf(fb)[REWORK]
+    delete stored.merged
+    await expect(chats.feedbackAnswer(c.id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704 })).rejects.toThrow(/#234/)
+    expect(statusOf(fb)[REWORK]).toEqual(before)
+    stored.merged = sha
+    // 제 PR이 합쳐졌으면 보낸 번호가 앞선다
+    const say = () => chats.feedbackAnswer(c.id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704, done_when: [{ text: '목차가 보인다.', pr: true }] })
+    prInApp = false
+    // 합쳐지지 않은 PR · 없는 번호 · 읽지 못한 것은 적지 않는다: 적으면 ✓를 끝내 달 수 없다
+    for (const v of ['none', { state: 'OPEN', base: 'main' }, { state: 'CLOSED', base: 'main' }, undefined] as const) {
+      onGithub = v
+      await expect(say()).rejects.toThrow(/#1704/)
+      expect(statusOf(fb)[REWORK]).toEqual(before)
+    }
+    onGithub = { state: 'MERGED', base: 'main', sha: 'abc1234' }
+    // main에서 이미 되돌렸거나(도는 앱은 아직 모른다) main을 읽지 못해도 적지 않는다
+    for (const v of [false, undefined]) {
+      prOnMain = v
+      await expect(say()).rejects.toThrow(/#1704/)
+      expect(statusOf(fb)[REWORK]).toEqual(before)
+    }
+    // 합쳐졌지만 도는 앱에 없으면 적고, 앱에 들어온 뒤 확인하라고 알린다 (later)
+    prOnMain = true
+    expect(await say()).toMatchObject({ state: '반영', later: 1704 })
+    expect(statusOf(fb)[REWORK]).toMatchObject({ state: '반영', commit: '#1704' })
+    // 도는 앱에 있으면 GitHub을 읽지 못해도 적고, 기다릴 것이 없다
+    onGithub = undefined
+    prInApp = true
+    expect(await say()).not.toHaveProperty('later')
+    // 이 대화의 PR이 앱에 있는 것(inApp)으로는 받지 않는다
+    expect(inApp).toBe(true)
+    prInApp = false
+    await expect(tick()).rejects.toThrow(/#1704/)
+    prInApp = undefined
+    await expect(tick()).rejects.toThrow(/app/)
+    prInApp = true
+    await tick()
+    expect(statusOf(fb)[REWORK]!.done_when).toEqual([{ text: '목차가 보인다.', pr: true, app: expect.any(String) }])
+    // 고친 PR이 적히지 않은 처리는 받지 않고, 무엇을 보낼지 말한다
+    await chats.feedbackAnswer(c.id, { state: '답변', note: '답변: 있음', done_when: [{ text: '목차가 보인다.' }] })
+    await expect(tick()).rejects.toThrow(/pr/)
+    // pr은 반영과 함께만
+    expect(FeedbackAnswerBody.safeParse({ pr: 1704, done_when: [{ text: 'a' }] }).success).toBe(false)
+    expect(FeedbackAnswerBody.safeParse({ state: '답변', note: 'x', pr: 1704 }).success).toBe(false)
+    expect(FeedbackAnswerBody.safeParse({ state: '반영', note: 'x', pr: 1704, after: 'sidebar' }).success).toBe(false)
+    expect(FeedbackAnswerBody.safeParse({ state: '반영', note: 'x', pr: 1704 }).success).toBe(true)
   })
 
   it('앱 고치기 대화는 사용자가 PR을 합치고 앱에 들어오면 저절로 보관하고, 꺼내면 다시 넣지 않는다', async () => {
@@ -355,15 +494,15 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     userMerged = undefined
   })
 
-  it('cloud.yaml에 이 컴퓨터의 시간대를 적어 클라우드의 pnpm agent:feedback이 맞춘다 (11/9)', () => {
-    writeFeedbackCloud(fb, true, new Date('2026-11-09T01:00:00Z'), 'Asia/Seoul')
-    expect(fs.readFileSync(path.join(fb, 'cloud.yaml'), 'utf8')).toContain('timezone: Asia/Seoul\n')
-    writeFeedbackCloud(fb, false)
+  it('예전에 적힌 cloud.yaml의 시간대를 읽는다', () => {
+    fs.writeFileSync(path.join(fb, 'cloud.yaml'), 'enabled: true\ntimezone: Asia/Seoul\n')
+    expect(feedbackCloudTimezone(fb)).toBe('Asia/Seoul')
+    fs.rmSync(path.join(fb, 'cloud.yaml'))
+    expect(feedbackCloudTimezone(fb)).toBeUndefined()
   })
 
-  it('바로 맡기기는 쉬는 동안 에이전트 차례 하나를 맡고(클라우드 처리를 켜 두어도, 11/20), 맡은 뒤 바뀐 것이 없으면 다시 맡지 않는다', async () => {
+  it('바로 맡기기는 쉬는 동안 에이전트 차례 하나를 맡고, 맡은 뒤 바뀐 것이 없으면 다시 맡지 않는다', async () => {
     settings = { ...settings, feedback: 'instant' }
-    writeFeedbackCloud(fb, true)
     const before = chats.list().length
     await chats.tickFeedback()
     // 예제의 에이전트 차례 가운데 아직 맡지 않은 것: 13:05 새 항목과 15:00(진행 · 고친 보고서, 12/2 PR1b)
@@ -374,7 +513,6 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     const keys = new Set(chats.list().map((c) => c.feedback))
     await chats.tickFeedback()
     for (const c of chats.list()) expect(keys.has(c.feedback)).toBe(true)
-    writeFeedbackCloud(fb, false)
     settings = { ...settings, feedback: 'manual' }
   })
 
@@ -394,7 +532,9 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     // 수는 고정하지 않는다: 두 대화가 거의 함께 만들어져 어느 항목이 잡히는지 다르고, 15:00 항목에는 답 없는 코멘트가 이미 하나 있다
     expect(prompts.at(-1)).toMatch(/종류를 고르지 않은 말 [12]개/)
     expect(prompts.at(-1)).not.toContain('답만 한다')
-    expect(prompts.at(-1)).toContain('origin/main')
+    // main에서 새로 시작하는 일은 앱이 한다: 격리 안의 git checkout은 보호 파일의 옛 글을 남긴다 (12/28 피드백 「app_sync」)
+    expect(prompts.at(-1)).toMatch(/app_sync[\s\S]*main에서 시작/)
+    expect(prompts.at(-1)).not.toContain('git checkout')
     expect(stored.merged).toBeUndefined()
     // 12/25 피드백 「처리 기록」: 합친 PR은 지우지 않고 남겨, 새 PR 없이 적는 처리 기록이 그 PR을 쓴다
     expect(stored).toMatchObject({ lastMerged: { pr: { number: 91 }, sha: 'abc' } })
@@ -447,6 +587,39 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     chats.send(id, { text: '이 파일도', attach: [{ kind: 'file', ref: 'apps/web/src/pictures/a.png', label: 'a' }] })
     await idle(id)
     expect(prompts.at(-1)).toContain('file (Read): apps/web/src/pictures/a.png')
+  })
+
+  // 피드백 폴더는 앱 설정 폴더 안이라, 격리된 대화에서는 Claude Code의 읽기 거절 규칙이 그 경로를 막았다
+  it('피드백 그림은 첫 지시의 것도 붙인 것도 그 대화가 읽는 사본의 경로로 간다 (12/28 피드백 「붙인 그림」)', async () => {
+    const box = path.join(tmp, 'pics'), dir = path.join(box, 'feedback'), at = (c: string) => path.join(box, 'temp', c)
+    fs.cpSync(FIX, dir, { recursive: true })
+    const { picture } = appendFeedback(dir, { kind: '수정', target: '홈 › 할 일', text: '글자가 작아요', image: `data:image/png;base64,${Buffer.from('LEFT').toString('base64')}` })
+    const key = listAllFeedback(dir).find((e) => e.picture === picture)!.key
+    fs.writeFileSync(path.join(dir, 'pictures/marked.png'), 'MARKED')
+    fs.writeFileSync(path.join(box, 'secret.png'), 'SECRET')
+    fs.symlinkSync(path.join(box, 'secret.png'), path.join(dir, 'pictures/link.png'))
+    const uploads = new ChatUploads(path.join(box, 'up'), { make: (c) => { fs.mkdirSync(at(c), { recursive: true }); return at(c) }, at })
+    const own = new FeedbackChats({
+      dir: path.join(box, 'chats'), runner, limit: 2, uploads,
+      project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
+      app: sampleAppWork(path.join(box, 'wt')), feedback: { dir }, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, feedback: 'manual' }),
+    })
+    const id = own.handOff(key).id, rested = () => vi.waitFor(() => expect(own.get(id).state).toBe('idle'))
+    await rested()
+    const copyOf = (prompt: string) => prompt.match(new RegExp(`${at(id)}/[0-9a-f]{16}/[^\\s)]+`))?.[0] ?? ''
+    expect(fs.readFileSync(copyOf(prompts.at(-1)!), 'utf8')).toBe('LEFT')
+    expect(prompts.at(-1)).not.toContain(path.join(dir, 'pictures'))
+    const send = async (ref: string) => { own.send(id, { text: '여기를 봐', attach: [{ kind: 'file', ref, label: '시안' }] }); await rested(); return prompts.at(-1)! }
+    const first = await send('pictures/marked.png')
+    expect(fs.readFileSync(copyOf(first), 'utf8')).toBe('MARKED')
+    expect(first).not.toContain(path.join(dir, 'pictures'))
+    // 다시 보내도 사본은 한 벌
+    expect(copyOf(await send('pictures/marked.png'))).toBe(copyOf(first))
+    expect(fs.readdirSync(at(id))).toHaveLength(2)
+    // 폴더 밖을 가리키는 링크는 복사하지 않는다
+    expect(copyOf(await send('pictures/link.png'))).toBe('')
+    expect(fs.readdirSync(at(id))).toHaveLength(2)
+    own.stopAll()
   })
 
   // 전에는 대화가 피드백을 맡았는지 보지 않아, 맨 위에 pictures/ 폴더가 있는 프로젝트의 그림을 붙이면 피드백 폴더의 경로로 바뀌었다 (12/23 검토 FB-3)
@@ -530,7 +703,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     const before = merged.length
     await chats.tickFeedback()
     await idle(id)
-    expect(prompts.at(-1)).toContain('git merge origin/main')
+    expect(prompts.at(-1)).toContain('`app_sync`로 main을 병합')
     expect(prompts.at(-1)).not.toContain('CI가 실패')
     expect((chats as unknown as { chats: Map<string, { ciRetries?: number }> }).chats.get(id)!.ciRetries ?? 0).toBe(0)
     const n = prompts.length
@@ -583,6 +756,17 @@ describe('자동 처리: 쌓인 대기를 한 번에 맡기기 (11/20 22:37 제�
     expect([...keys].sort()).toEqual([...waiting].sort())
   })
 
+  it('저절로 맡기다 난 오류는 앱 이력에 남기고, 거절은 남기지 않는다', async () => {
+    const h = new AppHistory(path.join(tmp, 'history'))
+    setAppHistory(h)
+    const chats = make(7)
+    vi.spyOn(chats, 'handOff').mockImplementationOnce(() => { throw new WorkbenchError(409, '일하는 중') }).mockImplementation(() => { throw new Error('ENOSPC: no space left on device') })
+    await chats.pickFeedback()
+    const refused = vi.mocked(chats.handOff).mock.calls.length
+    expect(refused).toBeGreaterThan(1)
+    expect(h.errors()).toMatchObject([{ kind: 'job', title: '피드백 맡기기: ENOSPC: no space left on device', count: refused - 1 }])
+  })
+
   it('한도만큼만 맡긴다', async () => {
     const chats = make(1)
     await chats.pickFeedback()
@@ -603,6 +787,32 @@ describe('자동 처리: 쌓인 대기를 한 번에 맡기기 (11/20 22:37 제�
     expect(sent.length).toBeGreaterThan(0)
     expect(sent.some((k) => keysIn(chats).includes(k))).toBe(false)
     expect(hub.free()).toBeUndefined()
+  })
+
+  it('이 서버의 대화가 맡은 항목은 돕는 맥에 넘기지 않고, 다음 항목을 넘긴다 (12/27)', async () => {
+    const sentWith = async (name: string, held?: string, by: 'server' | 'laptop' = 'server') => {
+      const hub = new DeviceHub()
+      const beat = () => hub.beat({ name: 'laptop', seen: '', accounts: [], helper: { slots: 1, busy: 0, keys: [] } }).feedback
+      beat()
+      // held = by가 맡고 있는 항목: 다른 이름에는 다른 곳이 맡은 것이다
+      const taken = (k: string, _s: number, m = 'server') => k === held && m !== by
+      const claims = { taken, claim: async (k: string, s: number, m?: string) => !taken(k, s, m) }
+      const chats = new FeedbackChats({
+        dir: path.join(tmp, name), runner, limit: 1,
+        project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
+        app: sampleAppWork(path.join(tmp, `wt-${name}`)), feedback: { dir: fb, helpers: hub, claims }, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, feedback: 'instant' }),
+      })
+      await chats.pickFeedback()
+      return beat()
+    }
+    const held = (await sentWith('chats-free'))[0]!
+    expect(held).toBeTruthy()
+    // 그 돕는 맥이 이미 맡아 일하는 항목도 다시 보내지 않는다
+    for (const by of ['server', 'laptop'] as const) {
+      const sent = await sentWith(`chats-held-${by}`, held, by)
+      expect(sent.length).toBeGreaterThan(0)
+      expect(sent).not.toContain(held)
+    }
   })
 
   it('돕는 맥이 받은 항목을 시작하지 못하면 다시 맡긴다 (11/26)', async () => {
@@ -668,6 +878,8 @@ describe('앱 밖 처리의 완료 조건 app(✓) (12/2 사용자 결정 「바
     // 글 · pr 표시를 바꾸거나 다른 칸을 함께 보내면 받지 않는다
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다!', pr: true, app: true }, { text: '좁은 폭에서도 보인다.' }] })).rejects.toThrow(/app/)
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: true }] })).rejects.toThrow(/app/)
+    // 남은 조건을 「내가 확인」으로 바꿔 닫히게 하는 것도 받지 않는다 (12/28)
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: true }, { text: '좁은 폭에서도 보인다.', user: true }] })).rejects.toThrow(/app/)
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: true }, { text: '좁은 폭에서도 보인다.', pr: true }] })).rejects.toThrow(/app/)
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', target: '본문', done_when: marked })).rejects.toThrow(/app/)
     expect(lines()).toEqual([{ text: '본문이 보인다.', pr: true }, { text: '좁은 폭에서도 보인다.' }])

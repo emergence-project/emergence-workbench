@@ -27,6 +27,7 @@ vi.mock('./agentSpend.js', () => ({ noteClaudeSpend: () => undefined }))
 
 const { claudeAgentRunner } = await import('./agentRunner.js')
 const { wallHooks } = await import('./agentWallNotice.js')
+const { PLANS_DIR } = await import('./planNotice.js')
 
 describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138)', () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-notice-'))), cwd = path.join(tmp, 'p'), lib = path.join(tmp, 'lib')
@@ -81,12 +82,20 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
   it('셸: 길은 하나만 알린다. 앱 도구가 맡는 일은 그 도구, 읽기만 열린 폴더는 수정 청하기, 작업 폴더 안은 멈추기, 사이트는 사이트 청하기', async () => {
     const say = (kind: 'app' | 'central' | 'project', command: string, error: string, o: string[][] = []) => call(wallHooks(cwd, [lib], { kind, onBlocked: (...x) => o.push(x) }).after, { ...base, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command }, error })
     const far = 'cat: /far/a.md: Operation not permitted'
-    for (const [kind, command, tool] of [['app', 'git push origin x', 'app_submit'], ['app', 'cd /w && gh pr merge 1', 'app_merge'], ['central', 'gh pr list', 'gh_read'], ['project', 'git push', 'confirm_ask']] as const) {
+    for (const [kind, command, tool] of [['app', 'git push origin x', 'app_submit'], ['app', 'cd /w && gh pr merge 1', 'app_merge'], ['app', 'gh pr close 1', 'pr_close'], ['central', 'gh pr close 1', 'pr_close'], ['central', 'gh pr list', 'github_read'], ['project', 'git push', 'confirm_ask']] as const) {
       const r = await say(kind, command, far); expect(r, command).toContain(tool); expect(r, command).toContain('does not have that tool, tell the user'); expect(r, command).not.toContain('env_request')
     }
     // 로그인 파일이 가려져 실패한 push도 앱 도구로 잇는다. 그 밖의 로그인 실패에는 붙이지 않는다
     const login = "fatal: could not read Username for 'https://github.com': terminal prompts disabled"
-    expect(await say('app', 'git push origin x', login)).toContain('app_submit'); expect(await say('project', 'git clone https://github.com/a/b', login)).toBeUndefined()
+    expect(await say('app', 'git push origin x', login)).toContain('app_submit')
+    // gh는 설정 파일을 읽지 못해 끝난다: 그 폴더를 청하지 않고 앱 도구로 잇는다
+    const gh = 'open /far/.config/gh/config.yml: operation not permitted'
+    for (const [c, tool] of [['gh pr create --fill', 'app_submit'], ['gh api repos/a/b', 'github_read']] as const) { const r = await say('app', c, gh); expect(r, c).toContain(tool); expect(r, c).not.toContain('env_request') }
+    // 찾는 말 · 커밋 글에 든 낱말은 돈 명령이 아니다: 막힌 폴더를 알린다
+    for (const c of ['grep -rn "git push" /far/a.md', 'cat /far/a.md; echo "gh pr merge"', 'git commit -m "gh pr merge"', 'timeout 60 grep "git push" /far/a.md']) { const r = await say('app', c, far); expect(r, c).toContain('env_request'); expect(r, c).not.toMatch(/app_\w+|github_read/) }
+    expect(await say('app', 'for i in 1; do GH_PAGER=cat gh pr view 3; done', gh)).toContain('github_read')
+    for (const c of ['/usr/bin/git push origin x', '(git push origin x)', 'if git push; then echo; fi', 'if ! git push; then echo; fi', 'env A=b git push', 'env -i git push', 'timeout 60 git push', 'timeout -k 5 1.5m git push', 'command git push', 'env timeout 60 git push']) expect(await say('app', c, login), c).toContain('app_submit')
+    expect(await say('project', 'git clone https://github.com/a/b', login)).toBeUndefined()
     expect(await say('project', 'cat /far/a.md', far)).toMatch(/refused \/far\/a\.md.*want "read"/)
     expect(await say('project', 'touch x', `touch: ${lib}/x: Operation not permitted`)).toMatch(/want "write" \(/)
     const own = await say('project', 'x', `${cwd}/.git/hooks/a: Operation not permitted`); expect(own).toContain('tell the user'); expect(own).not.toContain('env_request')
@@ -181,5 +190,13 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     const app = (await run({ appChat: 'c' })).o.hooks
     expect(Object.keys(app ?? {})).toEqual(['PostToolUse'])
     expect(app?.PostToolUse?.map((m) => m.matcher)).toEqual(['Read|Edit|Write|MultiEdit', 'Write|Edit|MultiEdit|NotebookEdit|ExitPlanMode'])
+  })
+  // 12/27 피드백: 계정 폴더의 plans/는 읽기 거절 규칙에 막혀 계획을 쓰지 못했고, 계획 카드가 비었다
+  it('격리에 든 앱 고치기 대화만 계획 파일을 작업 폴더의 git이 무시하는 자리에 둔다', async () => {
+    expect((await run({ appChat: 'c' })).o.settings).toEqual({ plansDirectory: PLANS_DIR })
+    seen.wall = wall
+    expect((await run({ appChat: 'c' })).o.settings).toEqual({ permissions: { blockReadsOutsideWorkingDirectories: true }, plansDirectory: PLANS_DIR })
+    expect((await run()).o.settings).not.toHaveProperty('plansDirectory')
+    expect(fs.readFileSync(new URL('../../../.gitignore', import.meta.url), 'utf8').split('\n')).toContain(`/${PLANS_DIR}/`)
   })
 })

@@ -9,6 +9,7 @@ import type { MarkedBlock } from '../BlockMarks'
 import { Component, type ComponentType, type ErrorInfo, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { pluginInstalled, type PluginManifest, type PluginScope, type PluginStates, type PluginText } from '@rw/core'
+import { reportScreenError } from '../api/appHistory'
 import { pluginsCalls } from '../api/plugins'
 import type { ProjectKind } from '../api'
 import { qk } from '../queries'
@@ -165,7 +166,7 @@ export function PluginPage({ name, ...props }: PluginPageProps & { name: Route['
               <p>{t(`${label.ko} 기능이 꺼져 있습니다. 연구 파일은 그대로 있습니다.`, `${label.en} is turned off. Its research files are kept.`)}</p>
               <div className="plugin-off-acts">
                 <Button data-ui="기능 켜기 버튼" disabled={turnOn.isPending} onClick={() => turnOn.mutate(id)}>{t('켜기', 'Turn on')}</Button>
-                <TextButton href={href({ page: 'settings', part: 'features', item: id })}>{t('설정 › 기능에서 보기', 'See in Settings › Features')}</TextButton>
+                <TextButton href={href({ page: 'settings', part: 'features', item: id })}>{t('설정 › 확장 기능에서 보기', 'See in Settings › Extensions')}</TextButton>
               </div>
             </EmptyBox>
           </div>
@@ -229,7 +230,7 @@ export interface PluginInfoFrame { key: string; title: string; more: ReactNode; 
 export class PluginSlotBoundary extends Component<{ name: string; fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError(): { failed: boolean } { return { failed: true } }
-  componentDidCatch(error: Error, info: ErrorInfo) { console.error(`plugin slot crashed: ${this.props.name}`, error, info.componentStack) }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error(`plugin slot crashed: ${this.props.name}`, error, info.componentStack); reportScreenError(error, info.componentStack, this.props.name) }
   render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 

@@ -109,6 +109,10 @@ describe('구글 연결', () => {
     const n = mergeGoogleAuthor(typed, { name: 'Cy New', email: 'cy@gmail.example' })
     expect(n.authors.map((a) => a.name)).toEqual(['Cy New', 'Ada Researcher', 'Ben Collaborator'])
     expect(n.authors[0]).toEqual({ name: 'Cy New', email: 'cy@gmail.example', affiliations: [] })
+    // 다른 이름으로 적어 둔 이름이면 그 저자다: 한글 이름과 영문 이름으로 저자가 둘이 되지 않는다 (12/27)
+    const k = mergeGoogleAuthor(typed, { name: '홍예시', email: 'hong@gmail.example' }, [{ name: 'Ada Researcher', aliases: ['홍예시'] }])
+    expect(k.authors).toHaveLength(2)
+    expect(k.me?.name).toBe('Ada Researcher')
     // 이름을 받지 못하면 (profile 권한 전에 연결한 경우) 더하지 않는다
     expect(mergeGoogleAuthor(typed, { email: 'cy@gmail.example' }).items).toEqual([])
   })

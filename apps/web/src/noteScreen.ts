@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { store } from './store'
 import { t } from './i18n'
+import { isRightMode, openRight, useRightMode, type RightMode } from './rightSide'
 
 /**
  * 노트 화면(10/5 시안 "노트 화면")이 여러 부품에 걸쳐 함께 쓰는 작은 상태:
@@ -20,46 +20,23 @@ export function tiny<T>(initial: T) {
 
 // ---------- 오른쪽 사이드바 갈래 ----------
 
-/**
- * 정보 · 기록 · 수정 검토 · 에이전트 (10/22 안 A: 에이전트 패널도 오른쪽 사이드바의 탭) · 터미널 (이 컴퓨터에서 연 화면만, TerminalPane.tsx).
- * 수정 검토(review, 12/1 사용자 결정 「정보 = 지금 상태와 지난 이력, 기록 = 대화, 아직 정하지 않은 고침은 따로」): 지금 연 문서의 기다리는 제안 · 에이전트 고침
- */
-export type RightMode = 'info' | 'records' | 'review' | 'agent' | 'terminal' | ExtMode
-/** 확장이 낸 칸 (plugins/index.tsx의 railPane): ext:<확장 id>. 다시 열 때 기억하지 않는다 */
-export type ExtMode = `ext:${string}`
-export const isExtMode = (x: string): x is ExtMode => x.startsWith('ext:')
-/** 레일에 버튼이 있는 칸 (터미널은 없다) */
-const isSlot = (x: string): x is RightMode => x === 'info' || x === 'records' || x === 'review' || x === 'agent' || isExtMode(x)
-export const normalizeRightMode = (value: string): RightMode => value === 'info' ? 'info' : 'records'
-const MODE_KEY = 'rw-right-mode'
-const mode = tiny<RightMode>(normalizeRightMode(store.get<string>(MODE_KEY, 'info')))
-/** 에이전트 · 터미널 탭은 기억하지 않는다: 다시 열면 정보나 기록에서 시작한다(예전 패널도 닫힌 채 시작했다) */
-export function setRightMode(m: RightMode) { mode.set(m); if (m === 'info' || m === 'records') store.set(MODE_KEY, m) }
-export const useRightMode = () => useSyncExternalStore(mode.subscribe, mode.get, mode.get)
-/** 터미널 갈래에서 나간다: 마지막에 본 정보 · 기록으로. 터미널 갈래에는 갈래 아이콘 줄이 없어 닫기 단추(TerminalPane.tsx의 SideTerminalClose)가 부른다 */
-export const leaveTerminal = () => setRightMode(normalizeRightMode(store.get<string>(MODE_KEY, 'info')))
-/** 지금 고른 갈래 (OPEN_RIGHT를 듣는 쪽이 읽는다) */
-export const rightModeNow = () => mode.get()
+// 어느 칸이 열렸는지는 화면 종류마다 하나로 기억한다 (rightSide.ts)
+export { isExtMode, leaveTerminal, openRight, rightModeNow, setRightMode, useRightMode, type ExtMode, type RightMode } from './rightSide'
 
 /** 지금 화면의 오른쪽 사이드바가 가진 칸 (열려 있는 사이드바가 알린다. 닫혀 있으면 null이고 오른쪽 레일은 화면 종류의 기본 칸을 쓴다) */
 const slots = tiny<string>('')
 export function publishRightSlots(next: RightMode[] | null) { slots.set(next ? next.join(',') : '') }
-export const useRightSlots = (): RightMode[] | null => { const s = useSyncExternalStore(slots.subscribe, slots.get, slots.get); return s ? s.split(',').filter(isSlot) : null }
+export const useRightSlots = (): RightMode[] | null => { const s = useSyncExternalStore(slots.subscribe, slots.get, slots.get); return s ? s.split(',').filter(isRightMode) : null }
 /** 지금 화면에 열린 것의 기록 중 내 차례 수: 오른쪽 레일 기록 버튼의 주황 배지 (11/30, 지금은 PDF 화면이 알린다) */
 const recordsTurn = tiny<number>(0)
 export const useRecordsTurn = () => useSyncExternalStore(recordsTurn.subscribe, recordsTurn.get, recordsTurn.get)
 export function useRecordsTurnOwner(n: number) { useEffect(() => { recordsTurn.set(n); return () => recordsTurn.set(0) }, [n]) }
-/** 사이드바는 열려 있지만 보일 것이 없다 (논문 목록에서 아무것도 고르지 않았을 때): 오른쪽 레일이 어느 칸에도 불을 켜지 않는다 */
-const hidden = tiny<boolean>(false)
-export const useRightHidden = () => useSyncExternalStore(hidden.subscribe, hidden.get, hidden.get)
-export const rightHiddenNow = () => hidden.get()
-export function useRightHiddenOwner(v: boolean) { useEffect(() => { hidden.set(v); return () => hidden.set(false) }, [v]) }
 /** 열려 있는 동안 자기 칸을 알린다. null이면 알리지 않는다(바깥 화면이 대신 알릴 때) */
 export function useRightSlotsOwner(list: RightMode[] | null) {
   const key = list ? list.join(',') : null
   useEffect(() => {
     if (key === null) return
-    publishRightSlots(key ? key.split(',').filter(isSlot) : null)
+    publishRightSlots(key ? key.split(',').filter(isRightMode) : null)
     return () => publishRightSlots(null)
   }, [key])
 }
@@ -91,13 +68,6 @@ export async function toggleInfoEditing() {
 const recordsWide = tiny<(() => void) | null>(null)
 export const useRecordsWide = () => useSyncExternalStore(recordsWide.subscribe, recordsWide.get)
 export const setRecordsWide = (open: (() => void) | null) => recordsWide.set(open)
-
-/** 오른쪽 사이드바를 열고 그 갈래를 보여 달라 (App.tsx가 듣는다) */
-export const OPEN_RIGHT = 'rw:open-right'
-export function openRight(m: RightMode) {
-  setRightMode(m)
-  window.dispatchEvent(new CustomEvent(OPEN_RIGHT))
-}
 
 // ---------- 절 목차 ----------
 
@@ -189,16 +159,14 @@ export const setRightSlot = (el: HTMLElement | null) => slot.set(el)
 export const useRightSlot = () => useSyncExternalStore(slot.subscribe, slot.get)
 
 
-// ---------- 정보 칸의 보기 단추: 정보 · 링크 · 인용한 논문 (명세 70 정보 패널, 12/12 시안 2판 「오른쪽 단추로」) ----------
+// ---------- 노트의 정보 · 링크 · 인용한 논문 칸 (명세 70 정보 패널, 12/28 사용자 결정: 보기 단추를 오른쪽 레일로) ----------
 
-/** 노트 문서(개념노트 · 프로젝트 Markdown 노트)의 정보 칸은 세 보기로 나뉜다. 마지막에 본 보기를 기억한다 */
-export type InfoView = 'info' | 'links' | 'cites'
-const VIEW_KEY = 'rw-info-view'
-const isInfoView = (v: string): v is InfoView => v === 'info' || v === 'links' || v === 'cites'
-const infoView = tiny<InfoView>(((v) => (isInfoView(v) ? v : 'info'))(store.get<string>(VIEW_KEY, 'info')))
-export const useInfoView = () => useSyncExternalStore(infoView.subscribe, infoView.get, infoView.get)
-export function setInfoView(v: InfoView) { infoView.set(v); store.set(VIEW_KEY, v) }
-/** 지금 정보 칸이 보기 단추를 쓰면 링크 수(0 이상), 아니면 -1. 정보 칸의 내용이 알린다 */
+/** 노트 문서(개념노트 · 프로젝트 Markdown 노트 · Markdown 문헌노트)에는 정보 옆에 링크 · 인용한 논문 칸이 있다. 어느 칸인지는 레일이 정한다 (rightSide.ts) */
+export type InfoView = Extract<RightMode, 'info' | 'links' | 'cites'>
+export const NOTE_VIEWS: RightMode[] = ['links', 'cites']
+export const infoViewOf =(m: RightMode): InfoView => (m === 'links' || m === 'cites' ? m : 'info')
+export const useInfoView = () => infoViewOf(useRightMode())
+/** 지금 열린 것이 노트 문서면 링크 수(0 이상), 아니면 -1. 칸의 내용이 알린다 */
 const viewLinks = tiny<number>(-1)
 export const useInfoViews = (): number | null => { const n = useSyncExternalStore(viewLinks.subscribe, viewLinks.get, viewLinks.get); return n < 0 ? null : n }
 export function useInfoViewsOwner(links: number | null) {
@@ -211,7 +179,7 @@ export const useCiteCount = () => useSyncExternalStore(citeCount.subscribe, cite
 export function useCiteCountOwner(n: number | null) {
   useEffect(() => { if (n === null) return; citeCount.set(n); return () => citeCount.set(0) }, [n])
 }
-/** 인용 목록이 그려질 자리: 「인용한 논문」 보기가 두고, 노트 본문이 그 안에 목록을 그린다 (createPortal) */
+/** 인용 목록이 그려질 자리: 「인용한 논문」 칸이 두고, 노트 본문이 그 안에 목록을 그린다 (createPortal) */
 const citesSlot = tiny<HTMLElement | null>(null)
 export const setCitesSlot = (el: HTMLElement | null) => citesSlot.set(el)
 export const useCitesSlot = () => useSyncExternalStore(citesSlot.subscribe, citesSlot.get, citesSlot.get)
@@ -219,8 +187,8 @@ export const useCitesSlot = () => useSyncExternalStore(citesSlot.subscribe, cite
 const citePick = tiny<{ key: string; n: number } | null>(null)
 export const useCitePick = () => useSyncExternalStore(citePick.subscribe, citePick.get, citePick.get)
 export function pickCite(key: string | null) { citePick.set(key === null ? null : { key, n: (citePick.get()?.n ?? 0) + 1 }) }
-/** 본문의 [n]을 눌렀을 때: 오른쪽 정보 칸의 「인용한 논문」을 열고 그 논문을 고른다 */
-export function openCite(key: string) { pickCite(key); setInfoView('cites'); openRight('info') }
+/** 본문의 [n]을 눌렀을 때: 오른쪽 「인용한 논문」 칸을 열고 그 논문을 고른다 */
+export function openCite(key: string) { pickCite(key); openRight('cites') }
 /** 지금 본문 화면에 보이는 인용 키 (인용 목록의 파란 점) */
 const visibleCites = tiny<string>('')
 export const useVisibleCites = () => useSyncExternalStore(visibleCites.subscribe, visibleCites.get, visibleCites.get)

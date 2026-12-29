@@ -28,7 +28,7 @@ button.cb-title { cursor: pointer; }
 button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-stage.turn, .cb-links { z-index: 1; }
 .cb-row:hover > button.cb-title { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
-.cb-stage { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
+.cb-stage { justify-self: end; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .cb-move { position: relative; z-index: 1; display: inline-flex; margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) var(--sp-1); vertical-align: middle; }
 .cb-stage.turn { color: var(--s-blocked); font-weight: var(--fw-medium); }
 .cb-brief, .cb-now, .cb-links { grid-column: 2 / 4; }
@@ -71,6 +71,23 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-2); line-height: 1.55; }
 .cb-facts > dt { color: var(--text-3); white-space: nowrap; }
 .cb-facts > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* 맡은 대화 (12/27 명세 127, 시안 work-list-box): 하나면 설명 줄 오른쪽 끝의 「대화 열기 ›」, 여럿이면 접는 상자. 펴도 머리줄의 자리와 높이는 그대로다 */
+.cb-brief.short, .cb-now.short { grid-column: 2; }
+.cb-open { grid-column: 3; align-self: start; justify-self: end; z-index: 1; line-height: 1.55; }
+.cb-chats { grid-column: 2 / 4; position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; margin-top: var(--sp-2); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
+.cb-chats-h, .cb-chat { align-items: center; min-height: 30px; border: 0; border-radius: 0; background: none; font: inherit; font-size: var(--fs-xs); text-align: left; cursor: pointer; }
+.cb-chats-h { display: flex; gap: var(--sp-2); padding: 0 var(--sp-2); color: var(--text-2); }
+.cb-chats.open > .cb-chats-h { border-bottom: 1px solid var(--line); }
+.cb-dots { display: inline-flex; gap: var(--sp-1); }
+.cb-chats .cb-mark { width: 7px; height: 7px; }
+.cb-chev { display: inline-flex; margin-left: auto; }
+.cb-chev > svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cb-chats.open .cb-chev { transform: rotate(90deg); }
+.cb-chat { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px; padding: 0 var(--sp-2) 0 3px; color: var(--text); }
+.cb-chat-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-chat.end > .cb-chat-t { color: var(--text-3); }
+.cb-chats-h:hover, .cb-chat:hover { background: var(--bg-hover); }
+.cb-chats > button:focus-visible { outline-offset: -2px; }
 .cb-said { display: block; }
 .cb-said + .cb-said { margin-top: var(--sp-1); }
 .cb-title.cb-loose { font-weight: var(--fw-normal); white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
@@ -92,18 +109,18 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .ac-auto-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 어느 화면에서나 오른쪽 사이드바로 에이전트 (11/16, AgentSide.tsx): 프로젝트 밖 화면의 오른쪽 열 */
-.body.with-agent { --col-main: minmax(0, 1fr); --col-agent: var(--right-w, 340px); }
+.body.with-agent { --col-main: minmax(0, 1fr); --col-agent: var(--right-w); }
 .agent-side { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); border-left: 1px solid var(--line); }
 .ac-side-talk { display: flex; flex-direction: column; gap: var(--sp-2); }
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   .agent-side { position: absolute; inset: 0; z-index: var(--z-overlay); border-left: 0; }
 }
-/* 지식 · 논문 · 그림 첫 화면: 자기 사이드바 맨 위 「정보 | 에이전트」. 에이전트일 때 칸을 넓히고 안쪽 여백 없이 */
+/* 지식 · 논문 · 그림 첫 화면: 자기 사이드바 맨 위 「정보 | 에이전트」. 에이전트일 때 안쪽 여백 없이, 좁은 폭에서도 옆에 */
 .kh-side-tabs { display: flex; flex-direction: column; gap: var(--sp-3); }
 .kh-side-agent { padding: 0; overflow: hidden; }
 .kh-side-agent > .segmented { margin: 0 var(--sp-4); width: auto; }
 .kh-side-agent > .ac-panel { flex: 1; min-height: 0; }
-.kh-layout:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
+.kh-layout:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w); }
 /* 설정 › 에이전트 › Claude 계정 (11/16) */
 .setup-acts { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .ac-acct-code { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }

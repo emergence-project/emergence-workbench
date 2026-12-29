@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { updateApp } from './appupdate.js'
-import { BEFORE_MERGE_REF, mergeDiverged } from './gitsync.js'
+import { BEFORE_MERGE_REF, mergeDiverged, rebaseAside } from './gitsync.js'
 import { gitTest as g, syncRepo } from './gitSyncTestkit.js'
 import { tmp, useSampleApp } from './testkit.js'
 
@@ -112,7 +112,7 @@ describe('합치기와 커밋 안 한 글', () => {
     expect(leftovers(mine)).toEqual(CLEAN)
   })
 
-  it('합치기 커밋에서만 고친 내용이 rebase에서 빠지면 멈춘다', async () => {
+  it('합치기 커밋에서만 고친 내용이 rebase에서 빠지면 멈추고, 「합치기」는 합치기 커밋으로 이어 그 내용을 지킨다', async () => {
     const { mine, read } = diverged('aside-evil')
     g(mine, 'switch', '-qc', 'side', 'HEAD~1')
     fs.writeFileSync(path.join(mine, 'side.md'), 's\n'); g(mine, 'add', 'side.md'); g(mine, 'commit', '-qm', 'Side')
@@ -120,9 +120,15 @@ describe('합치기와 커밋 안 한 글', () => {
     g(mine, 'merge', '-q', '--no-ff', '--no-commit', 'side')
     fs.writeFileSync(path.join(mine, 'rec.md'), '합치며 고친 글\n'); g(mine, 'add', 'rec.md'); g(mine, 'commit', '-qm', 'Merge side')
     const head = g(mine, 'rev-parse', 'HEAD')
-    await expect(mergeDiverged(mine)).rejects.toThrow('그대로 두었습니다')
+    g(mine, 'fetch', '-q')
+    // 앱 업데이트가 쓰는 rebase 길
+    await expect(rebaseAside(mine, '@{upstream}')).rejects.toThrow('이 파일의 내용을 담지 못합니다: rec.md')
     expect(g(mine, 'rev-parse', 'HEAD')).toBe(head)
     expect(read('rec.md')).toBe('합치며 고친 글\n')
+    expect(await mergeDiverged(mine)).toMatchObject({ ahead: 0, behind: 0, dirty: 0 })
+    expect(['rec.md', 'side.md', 'a.md', 'b.md'].map(read)).toEqual(['합치며 고친 글\n', 's\n', 'remote a\n', 'mine b\n'])
+    expect(g(mine, 'rev-parse', BEFORE_MERGE_REF)).toBe(head)
+    expect(leftovers(mine)).toEqual(CLEAN)
   })
   it('앱 업데이트가 커밋을 옮기는 사이에 남긴 피드백도 사라지지 않는다', async () => {
     const { mine, incoming, read } = syncedApp()

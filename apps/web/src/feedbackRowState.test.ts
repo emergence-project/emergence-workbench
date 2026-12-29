@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CENTRAL_ASK, centralConfirmation, doneLineChecked, doneLineMark, partlyDone } from '@rw/core'
 import type { FeedbackItem } from './api'
-import { APP_STAGE, confirmOnly, passedLabel, primaryOf, rowState, stageDone, stageOf } from './feedbackRowState'
+import { APP_STAGE, confirmOnly, passedFirst, passedLabel, primaryOf, rowState, stageDone, stageOf, waitName } from './feedbackRowState'
 
 const NOW = new Date('2026-10-31T12:00').getTime()
 const entry = (key: string, overrides: Partial<FeedbackItem> = {}): FeedbackItem => ({
@@ -21,6 +21,18 @@ describe('피드백 상태 이름 (12/2 시안 2절: 내가 할 일)', () => {
     expect(rowState(entry('묻는 답변', { kind: '질문', status: { state: '답변', ask: '이렇게 할까요?', handled_at: AT } }), undefined, NOW).state).toBe('답 필요')
     expect(rowState(entry('중앙', { by: 'central', status: { state: '확인 필요', ask: CENTRAL_ASK, by: 'app' } }), undefined, NOW)).toEqual({ state: '답 필요', mine: true })
   })
+  it('다른 PR을 기다리면 「#n을 기다림」, 누구의 차례도 아니고 주 버튼(진행)이 없다. 새 말을 보내면 에이전트 차례 (명세 145)', () => {
+    const e = (over: Partial<FeedbackItem> = {}) => entry('기다림', { status: { state: '확인 필요', note: '확인 필요', handled_at: AT, waits_pr: 1478 }, ...over })
+    const row = rowState(e(), undefined, NOW)
+    expect(row).toEqual({ state: '기다림', mine: false, waits: 1478 })
+    expect(waitName(row.waits!)).toBe('#1478을 기다림')
+    expect(primaryOf(row)).toBeNull()
+    // 단계의 주황은 합치기를 요청할 수 있는 동안만
+    expect(stageOf(e(), row, true)).toEqual({ now: 1, mine: true })
+    expect(stageOf(e(), row)).toEqual({ now: 1, mine: false })
+    expect(rowState(e({ comments: [{ at: '2026-10-31T11:30', note: '바로 해 줘' }] }), undefined, NOW).state).toBe('에이전트 차례')
+    expect(rowState(e({ review: { verdict: '중단', at: '2026-10-31T11:30' } }), undefined, NOW).state).toBe('끝남')
+  })
   it('완료 조건이 남은 반영은 일부 반영이고 주 버튼은 진행, 다 되면 반영 확인 (12/23 피드백)', () => {
     const fixed = (...pr: boolean[]) => entry('반영', { status: { state: '반영', note: '수정 완료 (#940)', handled_at: AT, done_when: pr.map((ok, i) => ({ text: `조건 ${i}`, ...(ok ? { pr: true } : {}) })) } })
     const part = rowState(fixed(true, true, false), undefined, NOW)
@@ -29,6 +41,24 @@ describe('피드백 상태 이름 (12/2 시안 2절: 내가 할 일)', () => {
     expect(confirmOnly(part)).toBe(false)
     expect(stageOf(fixed(true, false), part)).toEqual({ now: 4, mine: true })
     expect(rowState(fixed(true, true), undefined, NOW)).toEqual({ state: '반영 확인', mine: true, extra: '#940' })
+  })
+  it('남은 것이 「내가 확인」뿐이면 반영 확인이고 주 버튼은 승인, 에이전트가 할 것이 남으면 그 수만 센다 (12/28)', () => {
+    const fixed = (rest: object[], inApp?: boolean) => entry('반영', { inApp, status: { state: '반영', note: '수정 완료 (#940)', handled_at: AT, done_when: [{ text: 'ㄱ', pr: true }, { text: '맥 앱 창', user: true }, ...rest] as never } })
+    const row = rowState(fixed([]), undefined, NOW)
+    expect(row).toEqual({ state: '반영 확인', mine: true, extra: '#940' })
+    expect(primaryOf(row)).toBe('승인')
+    expect(rowState(fixed([{ text: 'ㄷ' }]), undefined, NOW)).toEqual({ state: '일부 반영', mine: true, extra: 'PR 1/2' })
+    // 고침이 앱에 없을 때만 통과한 것을 먼저 승인해 합치게 한다
+    expect(passedFirst(fixed([], false))).toEqual(['ㄱ'])
+    expect(passedFirst(fixed([], true))).toEqual([])
+    // 승인하면 사라지고, 그 뒤 다시 처리하면(새 PR) 다시 나온다
+    const said = (at: string) => ({ ...fixed([], false), review: { verdict: '승인' as const, at, approved: ['ㄱ'] } })
+    expect(passedFirst(said('2026-10-31T11:30'))).toEqual([])
+    expect(passedFirst(said('2026-10-31T10:30'))).toEqual(['ㄱ'])
+    // 처리와 같은 분의 승인은 합치기가 세지 않으므로 다시 누를 수 있다
+    expect(passedFirst(said(AT))).toEqual(['ㄱ'])
+    // 전체를 승인해 닫은 항목에는 없다
+    expect(passedFirst({ ...fixed([], false), review: { verdict: '승인', at: '2026-10-31T11:30' } })).toEqual([])
   })
   it('수 · ✓ · 단계 줄 「앱에 반영」이 한 규칙 (12/25 피드백 13:44 「일부 반영 9/10인데 체크가 하나도 없어」)', () => {
     const done = [...Array.from({ length: 9 }, (_, i) => ({ text: `조건 ${i}`, pr: true as const })), { text: '남은 조건' }]

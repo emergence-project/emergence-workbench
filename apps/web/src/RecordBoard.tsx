@@ -1,5 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { RecordHeadSlot } from './recordHeadSlot'
+import { originState, useOriginOf } from './recordOrigin'
 import { unsentReplies } from './RecordThread'
 import { agentChatsApi, type CommentEntry, type CommentFile, type RecordFile } from './api'
 import { asking, askKey, useAskTick } from './Comments'
@@ -11,13 +14,13 @@ import { deleteHint } from './recordLocks'
 import { askConfirm } from './askText'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { RecordList, type RecordPlaceOf } from './RecordList'
-import { RecordLine } from './RecordLine'
-import { RecordColumn, RecordTile } from './RecordColumns'
+import { previewText, RecordLine } from './RecordLine'
+import { RecordCards, RecordTile } from './RecordColumns'
 import { RecordHead } from './RecordHead'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { cardClass, CardLabel } from './parts/Card'
 import { useRecordActions, type RecordWrites } from './useRecordActions'
-import { flatRecords, hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, turnsIn, foldedTurns, recordDue, recordKind, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
+import { flatRecords, hasMemoAnswer, hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, talksInTodo, turnsIn, foldedTurns, recordDue, recordKind, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel } from './recordLabels'
 import { placesOf } from './workRecords'
 import { qk } from './queries'
@@ -29,12 +32,10 @@ import { IconButton } from './parts/Button'
 export const INSTRUCTION_KIND = '지시'
 export type BoardKind = SideKind | typeof INSTRUCTION_KIND
 /**
- * 넓은 메모 화면이 보일 것 (명세 108 C4, 12/26 머릿줄로 꺼냄 RecordHead.tsx): 모두 · 내 차례는 머릿줄 탭, 나머지 넷은 필터 메뉴. 종류는 세 칸으로 나란히 보이고, 다른 화면이 종류 하나로 열면 그 칸만 보인다.
+ * 넓은 기록 화면이 보일 것 (명세 108 C4, 12/26 머릿줄로 꺼냄 RecordHead.tsx): 모두 · 내 차례는 머릿줄 탭, 종류 셋과 나머지 넷은 필터 메뉴. 다른 화면이 종류 하나로 열면 그 종류로 거른 채 연다.
  * 노트는 이것과 따로 고른다(BoardState.place): 고른 노트 안에서도 내 차례만 볼 수 있다
  */
 export type RecordView = 'all' | 'turn' | 'fresh' | 'working' | 'due' | 'old' | `kind:${BoardKind}`
-/** 넓은 화면의 칸 차례: 답을 기다리는 질문, 마감이 있는 할 일, 메모 */
-const COLUMNS: readonly SideKind[] = ['질문', '할 일', '메모']
 /** 7일 넘게 열린 질문: 닫지 않은 질문 · 지시 가운데 적은 지 7일이 지난 것 */
 const OLD_DAYS = 7
 export function matchView({ file, c }: RecordAt, view: RecordView, working: (r: RecordAt) => boolean, now = new Date()): boolean {
@@ -44,8 +45,9 @@ export function matchView({ file, c }: RecordAt, view: RecordView, working: (r: 
   if (view === 'turn') return !isDoneRecord(c) && isUserTurnRecord(c)
   // 질문을 고르면 옛 지시도 함께 (오른쪽 칸의 「질문」과 같게)
   if (view.startsWith('kind:')) return wideKindOf(c) === view.slice(5) || (view === 'kind:질문' && wideKindOf(c) === INSTRUCTION_KIND)
-  if (view === 'fresh') return isTalkKind(c.kind) && hasNewAnswer(c)
-  if (view === 'working') return working({ file, c })
+  if (view === 'fresh') return isTalkKind(c.kind) && hasNewAnswer(c) || hasMemoAnswer(c)
+  // 에이전트가 답하는 중인 질문은 아직 내 차례가 아니라 foldedTurns에 없다: 할 일에 딸린 질문을 모두 본다 (12/28)
+  if (view === 'working') return [c, ...talksInTodo(file.comments, c)].some((x) => working({ file, c: x }))
   if (view === 'due') return !isDoneRecord(c) && recordDue(c) !== null
   const day = recordDay(c.id)
   return isTalkKind(c.kind) && !isDoneRecord(c) && day !== '' && day < isoDay(new Date(now.getTime() - OLD_DAYS * 86_400_000))
@@ -64,7 +66,7 @@ export function useBoardState(first?: () => RecordView, firstPlace?: () => strin
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null)
   // 보기 (넓은 화면만, 머릿줄)
   const [view, setView] = useState<RecordView>(first ?? 'all')
-  // 넓은 화면에서 고른 노트 (12/26 사용자 「세 칸을 지킨 채로 노트를 골라 보기」). null이면 모든 노트
+  // 넓은 화면에서 고른 노트 (12/26 사용자 결정). null이면 모든 노트
   const [place, setPlace] = useState<string | null>(firstPlace ?? null)
   return { place, setPlace, kinds, setKinds, order, setOrder, doneOpen, setDoneOpen, unfolded, setUnfolded, picked, setPicked, view, setView }
 }
@@ -72,7 +74,7 @@ export type BoardState = ReturnType<typeof useBoardState>
 
 /**
  * 기록 목록 (11/28 결정 「목록 하나」): 내가 답할 것, 고정한 것, 나머지, 맨 아래 접힌 완료.
- * 오른쪽 사이드바 기록 칸은 둘째 줄(수 · 필터 · 정렬 · 선택)과 한 목록, 넓은 메모 화면(wide, 명세 108)은 목록 페이지 머릿줄(PageHead: 보기 · 필터 · 선택)과 종류별 세 칸(RecordColumns)이다
+ * 오른쪽 사이드바 기록 칸은 머리줄 안의 수 · 필터 · 정렬 · 선택(12/28)과 한 목록, 넓은 기록 화면(wide, 명세 108)은 목록 페이지 머릿줄(PageHead: 보기 · 필터 · 선택)과 카드 격자(RecordCards, 12/28)다. 차례와 카드는 둘이 같다
  */
 /**
  * 필터의 「곳」으로 쓸 수 있는 곳인가: 메모 · 할 일 · 질문 기록이 있는 곳 (하이라이트만 있는 노트는 아님).
@@ -84,12 +86,10 @@ export const isRecordPlace = (files: RecordFile[], place: string | null): place 
 /** 문서 안의 자리: 절 이름 · 줄 · 쪽 */
 const spotOf = (c: CommentEntry, placeOf?: RecordPlaceOf) => c.lost || !(c.line || c.page) ? undefined : placeOf?.(c)?.label ?? (c.page ? t(`${c.page}쪽`, `p. ${c.page}`) : t(`${c.line}줄`, `line ${c.line}`))
 
-export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, onOpen, wide = false, onAdd, top, between, head, footer, ready, listUi, emptyText }: {
+export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, onOpen, wide = false, top, between, head, footer, ready, listUi, emptyText }: {
   rid: string; state: BoardState; files: RecordFile[]; allKinds: readonly BoardKind[]; showSource: boolean
   placeOf?: RecordPlaceOf; onOpen(file: RecordFile, c?: CommentEntry): void
   wide?: boolean
-  /** 넓은 화면의 칸마다 ＋: 그 종류로 입력란을 연다 */
-  onAdd?(kind: SideKind): void
   /** 맨 위 묶음 (검토 대기 문서): 거르지 않을 때만. turns = 그 가운데 내 차례 수 (없으면 count 전부, 명세 59) */
   top?: { node: ReactNode; count: number; turns?: number } | null
   between?: ReactNode; head?: ReactNode
@@ -105,7 +105,8 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   // 일하는 중인 기록 (기록 카드의 「답변 중…」과 같은 셈, RecordList)
   useAskTick()
   const chats = useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid) }).data?.chats
-  const working = ({ file, c }: RecordAt) => asking.has(askKey(rid, file.target, c.id)) || liveChat(chats?.find((x) => x.record?.target === file.target && x.record.id === c.id))
+  const originOf = useOriginOf(useMemo(() => files.flatMap((f) => f.comments), [files]))
+  const working = ({ file, c }: RecordAt) => asking.has(askKey(rid, file.target, c.id)) || originState(rid, file.target, c, originOf(c)) === 'works' || liveChat(chats?.find((x) => x.record?.target === file.target && x.record.id === c.id))
   const { setPlace } = state
   // 받은 목록에 없는 곳은 모든 노트로 본다
   const place = wide && isRecordPlace(files, state.place) ? state.place : null
@@ -113,8 +114,8 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   useEffect(() => { if (ready && state.place && !place) setPlace(null) }, [ready, place, state.place, setPlace])
   const view: RecordView = wide ? state.view : 'all'
   const shownFiles = useMemo(() => place ? files.filter((f) => f.target === place) : files, [files, place])
-  // 마감 있는 할 일은 마감이 이른 것부터
-  const order = wide ? view === 'due' ? 'due' : 'new' : state.order
+  // 할 일만 볼 때는 마감이 이른 것부터
+  const order = wide ? view === 'due' || view === 'kind:할 일' ? 'due' : 'new' : state.order
   const everything = useMemo(() => flatRecords(shownFiles, new Set(allKinds), 'new', kindOf, true), [shownFiles, allKinds, kindOf])
   const allPlaces = useMemo(() => wide ? placesOf(flatRecords(files, new Set(allKinds), 'new', kindOf, true)) : [], [wide, files, allKinds, kindOf])
   const sorted = useMemo(() => flatRecords(shownFiles, wide ? new Set(allKinds) : kinds, order, kindOf, true), [shownFiles, wide, allKinds, kinds, order, kindOf])
@@ -130,7 +131,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   }, [ready, rid]) // eslint-disable-line react-hooks/exhaustive-deps
   // 고정한 것은 내 차례 바로 다음에 (flatRecords가 이미 내 차례 · 고정 · 나머지 차례로 둔다)
   const pinnedRows = flat.open.filter((r) => !turnsIn(r) && r.c.pinned)
-  const restRows = flat.open.filter((r) => !turnsIn(r) && !r.c.pinned)
+  const openRows = [...turnRows, ...pinnedRows, ...flat.open.filter((r) => !turnsIn(r) && !r.c.pinned)]
   // 「내 차례 n」은 사이드바의 주황 수와 같게 (명세 59): 에이전트가 물은 기록 + 맨 위 묶음의 내 차례. 넓은 화면의 머릿줄은 거르기와 상관없이 전체를 센다
   const counted = wide ? everything.open : flat.open, countedTop = wide && !place ? top : above
   const turns = counted.reduce((n, r) => n + turnsIn(r), 0) + (countedTop ? countedTop.turns ?? countedTop.count : 0)
@@ -155,16 +156,11 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
     if (!pick && unfolded.has(k)) return card(r)
     return <RecordLine key={k} rid={rid} file={r.file} c={r.c} source working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined} onOpen={() => unfold(r, true)} onDone={() => close(r)} />
   })}</div>
-  /** 종류별 세 칸 (12/26): 질문 · 할 일 · 메모를 나란히. 칸 안은 내 차례 · 고정 · 최근 것, 할 일은 마감이 이른 것부터. 노트를 고르거나 걸러도 칸은 제자리에 있고, 종류 하나로 열 때만 그 칸만 보인다 */
-  const columns = () => {
-    const cols = COLUMNS.map((kind) => ({ kind, rows: kind === '할 일' ? viewed(flatRecords(shownFiles, new Set([kind]), 'due', kindOf).open) : flat.open.filter((r) => matchView(r, `kind:${kind}`, working)) })).filter((x) => !view.startsWith('kind:') || x.rows.length || view === `kind:${x.kind}`)
-    return <div className={`record-cols n${cols.length}`} data-ui="기록 세 칸">{cols.map((x) => <RecordColumn key={x.kind} {...x} isOpen={isOpen} onAdd={() => onAdd?.(x.kind)} render={tile} />)}</div>
-  }
   const isOpen = (r: RecordAt) => unfolded.has(pickKey(r.file.target, r.c.id))
   const tile = (r: RecordAt) => {
     const k = pickKey(r.file.target, r.c.id)
     if (!pick && unfolded.has(k)) return card(r)
-    return <RecordTile key={k} rid={rid} r={r} mark={!wide} spot={spotOf(r.c, placeOf)} byPlace={wide ? !!place : !showSource} working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined} onOpen={() => unfold(r, true)} onDone={() => close(r)} onGo={() => onOpen(r.file, r.c)} />
+    return <RecordTile key={k} rid={rid} r={r} spot={spotOf(r.c, placeOf)} byPlace={wide ? !!place : !showSource} working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined} onOpen={() => unfold(r, true)} onDone={() => close(r)} onGo={() => onOpen(r.file, r.c)} />
   }
   // 여럿을 한꺼번에 (11/28): 화면이 본 판의 hash로 시작해, 쓸 때마다 돌려받은 hash를 이어 쓴다. 그사이 바깥에서 바뀐 파일은 거기서 멈추고 다시 읽는다
   const bulk = useRecordActions(rid, { report: 'flash' })
@@ -198,8 +194,9 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   const pickButton = <IconButton sm className="tip-end" data-ui="기록 선택 켜기" data-tip={t('선택: 여럿을 골라 한꺼번에', 'Select several at once')} aria-label={t('선택', 'Select')} disabled={!flat.open.length && !flat.done.length} onClick={() => setPicked(new Set())}>{Icon.pick}</IconButton>
   const turnText = turns > 0 && <> · <b className="turn">{t(`내 차례 ${turns}`, `Your turn ${turns}`)}</b></>
   const second = wide ? ' wide' : ''
-  return <>
-    {picked ? <div className={`records-second picking${second}`} data-ui="기록 여럿 선택" role="toolbar" aria-label={t('고른 기록에 할 일', 'Actions for the selected records')}>
+  // 오른쪽 사이드바에서는 이 줄이 머리줄 안에 선다 (12/28). 그 자리가 없으면(폰 · 넓은 화면) 목록 위에
+  const slot = useContext(RecordHeadSlot)
+  const headRow = picked ? <div className={`records-second picking${second}`} data-ui="기록 여럿 선택" role="toolbar" aria-label={t('고른 기록에 할 일', 'Actions for the selected records')}>
       <span className="records-count">{t(`${picked.size}개 선택`, `${picked.size} selected`)}</span>
       <span className="sp" />
       <IconButton sm data-ui="선택 완료" data-tip={t('완료로 넘기기', 'Move to done')} aria-label={t('완료로 넘기기', 'Move to done')} disabled={!picked.size || bulk.busy} onClick={() => void bulkDone()}>{Icon.check}</IconButton>
@@ -220,16 +217,18 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
         { label: t('마감 순', 'By deadline'), checked: order === 'due', radio: { group: t('정렬', 'Sort') }, onClick: () => setOrder('due') },
       ]} />
       {pickButton}
-    </div>}
+    </div>
+  return <>
+    {slot && !wide ? createPortal(headRow, slot) : headRow}
     {between}
     <div className={`records-list${second}`} data-ui={listUi}>
       {head}
       {/* 내 차례 · 고정 · 나머지를 따로 이어 붙인다: 할 일에 딸린 내 차례 질문이 그 할 일과 한 덩어리가 되면 할 일 아래로 숨는다 */}
-      {(shownCount > 0 || !!place) && <div className="record-flat">
+      {shownCount > 0 && <div className="record-flat">
         {above?.node}
-        {!wide ? <>{[...turnRows, ...pinnedRows, ...restRows].map(tile)}</> : columns()}
+        {!wide ? openRows.map(tile) : openRows.length > 0 && <RecordCards rows={openRows} isOpen={isOpen} render={tile} />}
       </div>}
-      {ready && !shownCount && !place && <Empty className="records-empty">{filtered ? t('고른 기록이 없습니다.', 'No records match.') : doneCount ? t('남은 기록이 없습니다.', 'No open records.') : emptyText}</Empty>}
+      {ready && !shownCount && <Empty className="records-empty">{filtered ? t('고른 기록이 없습니다.', 'No records match.') : doneCount ? t('남은 기록이 없습니다.', 'No open records.') : emptyText}</Empty>}
       {/* 완료한 것은 맨 아래에 접어 둔다 (11/21 시안 코멘트) */}
       {doneCount > 0 && <details className="record-done-fold" data-ui="완료한 기록" open={doneOpen} onToggle={(e) => setDoneOpen(e.currentTarget.open)}>
         <summary>{t('완료', 'Done')} <span className="n">{doneCount}</span></summary>
@@ -242,7 +241,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
           return <button key={k} type="button" className={cardClass({ line: true, link: true, className: 'record-line' })} data-ui="한 줄 기록" data-ui-item={r.c.body.slice(0, 20)} data-tip={t('펼치기', 'Expand')}
             onClick={() => setUnfolded((v) => new Set(v).add(k))}>
             <span className="kcard-top">
-              <CardLabel icon={RECORD_KIND_ICON[recordKind(r.c) === '지시' ? '지시' : kind ?? '메모']}>{r.c.body.replace(/\s+/g, ' ')}</CardLabel>
+              <CardLabel icon={RECORD_KIND_ICON[recordKind(r.c) === '지시' ? '지시' : kind ?? '메모']}>{previewText(r.c.body)}</CardLabel>
               <span className="kcard-m kcard-fixed kcard-when" title={at.title}>{at.label}</span>
             </span>
           </button>

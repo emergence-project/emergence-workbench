@@ -73,7 +73,24 @@ describe('대화를 서버에서', () => {
     await app.inject({ method: 'GET', url: '/api/agent-chats/here1' })
     await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'p', text: '이 맥에서', here: true } })
     await app.inject({ method: 'GET', url: '/api/devices' })
+    // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터가 받는다
+    const file = (q: string) => app.inject({ method: 'PUT', url: `/api/agent-chats/files?name=a.csv${q}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from('1,2') })
+    for (const q of ['&chat=here1', '&here=1']) expect((await file(q)).json()).toMatchObject({ name: 'a.csv', bytes: 3 })
     expect(calls).toHaveLength(2)
+    await file('&chat=s1')
+    expect(calls.at(-1)).toMatchObject({ method: 'PUT', url: 'https://studio.example.ts.net/api/agent-chats/files?name=a.csv&chat=s1' })
+    expect(Buffer.from(calls.at(-1)!.body as Uint8Array).toString()).toBe('1,2')
+    // 다시 쓸 수 있는지도 받을 컴퓨터에 묻는다: 이 컴퓨터에 올린 파일은 여기에만 있다
+    const mine = (await file('&here=1')).json().ref, before = calls.length
+    expect((await app.inject({ method: 'GET', url: `/api/agent-chats/files?ref=${encodeURIComponent(mine)}&here=1` })).json()).toEqual({ have: true })
+    expect(calls).toHaveLength(before)
+    await app.inject({ method: 'GET', url: `/api/agent-chats/files?ref=${encodeURIComponent(mine)}&chat=s1` })
+    expect(calls.at(-1)).toMatchObject({ method: 'GET', url: `https://studio.example.ts.net/api/agent-chats/files?ref=${encodeURIComponent(mine)}&chat=s1` })
+    // 댓글로 고른 영역의 그림(12/28)도 같다
+    const crop = (chat: string) => app.inject({ method: 'PUT', url: `/api/agent-chats/files/crop?chat=${chat}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from('jpeg') })
+    expect((await crop('here1')).json()).toMatchObject({ name: 'crop.jpg', bytes: 4 })
+    await crop('s1')
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/files/crop?chat=s1')
     await app.inject({ method: 'GET', url: '/api/agent-chats/s1' })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1')
     // 이 컴퓨터에서 도는 대화가 중앙에게 청하는 중재(central_help): 중앙은 서버에서 돌고 서버는 이 대화를 모른다.
@@ -88,6 +105,12 @@ describe('대화를 서버에서', () => {
     expect(calls).toHaveLength(n)
     await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { chat: 's1', kind: '수정', target: '피드백', text: '카드' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/feedback/add')
+    // 지침 제안 카드(guide_propose)도 같다 (12/27)
+    const before126 = calls.length, guide = { file: 'AGENTS.md', edits: [{ old: '', new: '- 규칙' }], why: '까닭' }
+    await app.inject({ method: 'POST', url: '/api/agent-central/guide/add', payload: { chat: 'here1', ...guide } })
+    expect(calls).toHaveLength(before126)
+    await app.inject({ method: 'POST', url: '/api/agent-central/guide/add', payload: { chat: 's1', ...guide } })
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/guide/add')
     // 피드백 카드의 답 (12/1): 화면의 누름은 넘기고, MCP 입구의 표시가 붙은 요청은 넘기지 않고 거절한다 (넘기면 표시가 떨어져 서버가 화면의 요청으로 본다)
     const m = calls.length
     // 명세 맡기기도 같다 (명세 133 PR 4)
@@ -104,8 +127,8 @@ describe('대화를 서버에서', () => {
     expect(calls).toHaveLength(k)
     await app.inject({ method: 'POST', url: '/api/agent-chats/s1/confirm-card', payload: { card: 'c1', answer: 'confirm' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/confirm-card')
-    // 프로젝트 정보 제안 카드(12/23 피드백 09:12)와 주제 제안 카드(12/25 피드백 18:59)의 답도 같다
-    for (const p of ['info-card', 'topic-card']) {
+    // 프로젝트 정보(12/23 피드백 09:12) · 주제(12/25 피드백 18:59) · 작업(12/26 피드백 19:15) 제안 카드의 답도 같다
+    for (const p of ['info-card', 'topic-card', 'task-card']) {
       const before = calls.length
       expect((await app.inject({ method: 'POST', url: `/api/agent-chats/s1/${p}`, payload: { card: 'c1', answer: 'changed' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(403)
       expect(calls).toHaveLength(before)
@@ -120,12 +143,38 @@ describe('대화를 서버에서', () => {
     }
     await app.inject({ method: 'POST', url: '/api/agent-chats/s1/setting-card', payload: { card: 'c1', answer: 'changed' }, headers: { 'x-rw-screen': '1' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/setting-card')
+    // 대화 카드의 답은 화면의 누름만 받는다. 중앙이 하위 대화의 카드에 답하는 길은 따로 있다
+    for (const answer of ['allow', 'always', 'deny']) {
+      const before = calls.length, post = (url: string, headers: Record<string, string>) => app.inject({ method: 'POST', url, payload: { ask: 'a1', answer }, headers })
+      for (const id of ['s1', 'here1']) expect((await post(`/api/agent-chats/${id}/answer`, { 'x-rw-agent': 'claude-code' })).statusCode).toBe(403)
+      expect(calls).toHaveLength(before)
+      await post('/api/agent-chats/s1/answer', {})
+      expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/answer')
+      await post('/api/agent-central/answer', { 'x-rw-agent': 'claude-code' })
+      expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/answer')
+    }
     // 돈이 드는 계정 카드의 답 (명세 140): 화면의 표시가 있는 요청만 넘긴다. 표시 없는 요청도 여기서 멈춘다
     const q = calls.length, screen = { 'x-rw-screen': '1' }, card = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/api/agent-chats/s1/account-card', payload: { card: 'c1', answer: 'switch' }, headers })
     for (const h of [{}, { 'x-rw-agent': 'claude-code' }, { ...screen, 'x-rw-agent': 'claude-code' }] as Record<string, string>[]) expect((await card(h)).statusCode).toBe(403)
     expect(calls).toHaveLength(q)
     await card(screen)
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/account-card')
+    // 클라우드 카드의 답과 클라우드를 고른 새 대화 (명세 154)도 같다
+    const cloud: [string, object][] = [['/api/agent-chats/s1/cloud-card', { answer: 'check' }], ['/api/agent-chats', { rid: 'p', text: '고쳐 줘', cloud: 'claude' }]]
+    for (const [url, payload] of cloud) {
+      const before = calls.length, post = (headers: Record<string, string>) => app.inject({ method: 'POST', url, payload, headers })
+      for (const h of [{}, { 'x-rw-agent': 'claude-code' }, { ...screen, 'x-rw-agent': 'claude-code' }] as Record<string, string>[]) expect((await post(h)).statusCode, url).toBe(403)
+      expect(calls).toHaveLength(before)
+      await post(screen)
+      expect(calls.at(-1)).toMatchObject({ method: 'POST', url: `https://studio.example.ts.net${url}` })
+      expect(JSON.parse(String(calls.at(-1)!.body))).toEqual(payload)
+    }
+    // 고를 수 있는 클라우드: 「이 맥」에서 돌 새 대화면 이 컴퓨터의 것, 아니면 서버의 것
+    const c = calls.length
+    expect((await app.inject({ method: 'GET', url: '/api/agent-chats/cloud?here=1' })).json().clouds).toHaveLength(3)
+    expect(calls).toHaveLength(c)
+    await app.inject({ method: 'GET', url: '/api/agent-chats/cloud' })
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/cloud')
     // 서버에서 도는 대화의 것은 전처럼 넘긴다
     await app.inject({ method: 'POST', url: '/api/agent-central/help', payload: { chat: 's1', text: '도와 주세요' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/help')
@@ -137,11 +186,11 @@ describe('대화를 서버에서', () => {
     const routes = path.join(import.meta.dirname, 'routes')
     const guarded = fs.readdirSync(routes).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).flatMap((f) =>
       fs.readFileSync(path.join(routes, f), 'utf8').split(/\n\s*(?=app\.(?:get|post|put|patch|delete)\b)/).slice(1).flatMap((part) => {
-        const m = /^app\.(post|put|patch|delete)\b[^'\n]*'([^']+)'/.exec(part)
-        return m && isChatPath(m[2]!) && /\b(?:userOnly|screenOnly)\(req|x-rw-agent'\] !== undefined\) throw/.test(part) ? [{ method: m[1]!.toUpperCase() as 'POST', url: m[2]!.replace(/:\w+/g, 's1') }] : []
+        const m = /^app\.(get|post|put|patch|delete)\b[^'\n]*'([^']+)'/.exec(part)
+        return m && isChatPath(m[2]!) && /\b(?:userOnly|screenOnly)\(req|x-rw-agent'\] !== undefined\) throw/.test(part) ? [{ method: m[1]!.toUpperCase() as 'GET' | 'POST', url: m[2]!.replace(/:\w+/g, 's1') }] : []
       }))
     // 모으기가 헛돌지 않는지: 쓰는 꼴이 다른 길을 하나씩
-    expect(guarded.map((g) => g.url)).toEqual(expect.arrayContaining(['/api/agent-chats/s1/env-card', '/api/agent-chats/s1/feedback-card', '/api/agent-chats/s1/account-card', '/api/agent-chats/s1/work-order', '/api/agent-chats/main', '/api/agent-work/specs/take']))
+    expect(guarded.map((g) => g.url)).toEqual(expect.arrayContaining(['/api/agent-chats/s1/env-card', '/api/agent-chats/s1/feedback-card', '/api/agent-chats/s1/account-card', '/api/agent-chats/s1/work-order', '/api/agent-chats/main', '/api/agent-work/specs/take', '/api/agent-chats/find', '/api/agent-chats/s1/older']))
 
     const dir = mk()
     const backup = path.join(dir, 'backup')
@@ -149,15 +198,34 @@ describe('대화를 서버에서', () => {
     const calls: string[] = []
     const fake: typeof fetch = async (input) => { calls.push(new URL(String(input)).pathname); return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }) }
     const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
-    for (const g of guarded) await app.inject({ ...g, payload: {}, headers: { 'x-rw-agent': 'claude-code' } })
+    for (const g of guarded) await app.inject({ ...g, ...(g.method !== 'GET' && { payload: {} }), headers: { 'x-rw-agent': 'claude-code' } })
     expect(calls).toEqual([])
     // 화면의 누름은 전처럼 모두 넘긴다
-    for (const g of guarded) await app.inject({ ...g, payload: {}, headers: { 'x-rw-screen': '1' } })
+    for (const g of guarded) await app.inject({ ...g, ...(g.method !== 'GET' && { payload: {} }), headers: { 'x-rw-screen': '1' } })
     expect(calls).toEqual(guarded.map((g) => g.url))
+    // 주소를 어떻게 적든 넘기지 않는다 (다르게 적은 주소는 oddPath가 400으로 거절한다)
+    const spell = (u: string) => [u.replace(/.$/, (c) => `%${c.charCodeAt(0).toString(16)}`), u.replace('/api/a', '/api/%61'), `${u}?x=1`, `${u}#x`]
+    for (const g of [...guarded, { method: 'POST' as const, url: '/api/agent-chats/s1/answer' }]) for (const url of spell(g.url)) {
+      expect((await app.inject({ method: g.method, url, payload: {}, headers: { 'x-rw-agent': 'claude-code' } })).statusCode, url).toBe(url.includes('%') ? 400 : 403)
+      expect(calls).toHaveLength(guarded.length)
+    }
     // 읽기는 막지 않는다 (같은 주소의 GET: 주 대화 새로 시작의 요약 초안)
     await app.inject({ method: 'GET', url: '/api/agent-chats/s1/main-fresh', headers: { 'x-rw-agent': 'claude-code' } })
     expect(calls.at(-1)).toBe('/api/agent-chats/s1/main-fresh')
     expect(calls).toHaveLength(guarded.length + 1)
+    await app.close()
+  })
+
+  it('지난 대화에서 찾기: 서버가 찾은 것에 이 컴퓨터의 대화에서 찾은 것을 더한다', async () => {
+    const dir = mk()
+    const backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
+    const fake: typeof fetch = async () => new Response(JSON.stringify({ hits: [{ id: 's1', text: '서버의 말' }, { id: 'here1', text: '옛 사본' }] }), { status: 200, headers: { 'content-type': 'application/json' } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const asked: string[] = []
+    setLocalChats(app, { has: (id) => id === 'here1', list: () => [], find: async (q) => { asked.push(q); return [{ id: 'here1', text: '이 맥의 말' }] } })
+    expect((await app.inject({ method: 'GET', url: `/api/agent-chats/find?q=${encodeURIComponent(' 말 ')}` })).json()).toEqual({ hits: [{ id: 's1', text: '서버의 말' }, { id: 'here1', text: '이 맥의 말' }] })
+    expect(asked).toEqual(['말'])
     await app.close()
   })
 
@@ -358,6 +426,11 @@ describe('대화를 서버에서', () => {
     const saved = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { feedback: 'manual', review: 'edits' } })).json()
     expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: { feedback: 'manual' } })
     expect(saved).toMatchObject({ feedback: 'manual', review: 'edits', place: { server: 'Mac Studio' } })
+    // 제안 검수의 반복주기와 수면시간도 서버의 값: 서버만 저절로 연다 (12/28)
+    const plan = { screenEvery: 8, sleepFrom: '23:00', sleepTo: '07:00' }
+    const screening = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: plan })).json()
+    expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: plan })
+    expect(screening).toMatchObject({ ...plan, place: { server: 'Mac Studio' } })
     // 서버에서 온 요청(기기 열쇠)은 이 컴퓨터의 값으로 답한다
     const own = (await app.inject({ method: 'GET', url: '/api/settings/agents', headers: { 'x-rw-device-key': 'k' } })).json()
     expect(own.place).toBeUndefined()

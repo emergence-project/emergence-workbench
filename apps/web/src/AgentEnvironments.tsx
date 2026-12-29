@@ -13,8 +13,9 @@ import { agentMcpApi, api } from './api'
 import { agentEnvironment, agentEnvironments } from './api/agentEnvironments'
 import { useProjects } from './AgentChatParts'
 import { bundleName, bundleSum, envName, groupName, guideSubs, hookName, shortLength, whenName, locksName, type GuideBundleId, type GuidePage, type GuideTarget } from './agentGuideNames'
-import { lang, t } from './i18n'
+import { lang, plural, t } from './i18n'
 import { Icon } from './icons'
+import { libraryDocRoute, useLibraryDocs } from './LibraryDocs'
 import { TextButton } from './parts/Button'
 import { Card } from './parts/Card'
 import { cx } from './parts/cx'
@@ -22,10 +23,12 @@ import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { ProtectedPaths } from './ProtectedPaths'
 import { qk } from './queries'
-import { go } from './router'
+import { go, type Route } from './router'
 import { FoldRow } from './RuleRows'
 
 type Open = (to: GuideTarget) => void
+/** 공통 규칙을 고치는 화면 */
+const COMMON_RULES: Route = { page: 'settings', part: 'agents', sub: 'rules' }
 /** 폴더(양식)는 폴더 이름 */
 const baseName = (p: string) => p.replace(/\/$/, '').split('/').at(-1)!
 /** 소개 절의 한 줄 요약. 상자에는 코드 표시 없이 글자만 */
@@ -62,27 +65,61 @@ function DocBox({ doc, onOpen, who, locked }: { doc: GuideDoc; onOpen: Open; who
   return <Box ui="지침 글" title={title} locked={locked} sum={gist(words(doc.summary))} meta={who && whoOf(doc)} file={file === title || file === 'SKILL.md' ? undefined : file} onOpen={() => onOpen({ kind: 'doc', path: doc.path })} />
 }
 
-/** 첫 화면: AGENTS.md · 양식 · 환경 넷 · 지침 · 지침을 다루는 법 */
-export function AgentGuideHome({ data, onOpen }: { data: AgentEnvironments; onOpen: Open }) {
+/** 사용자의 글 한 줄: 바로 고치는 화면을 연다 */
+const LineBox = ({ ui, title, meta, to }: { ui: string; title: string; meta?: string; to: Route }) => <Box line ui={ui} title={title} meta={meta} onOpen={() => go(to)} />
+
+/** 프로젝트 규칙: 누르면 그 자리에서 프로젝트마다 한 줄, 그 줄은 프로젝트 정보의 규칙을 연다 */
+function ProjectRules({ projects }: { projects: Named[] }) {
+  const [shown, setShown] = useState(false)
+  return <li><Card link line data-ui="프로젝트 규칙 묶음" onClick={() => setShown(!shown)}
+    top={<><span className="ag-doc-ico" aria-hidden>{Icon.papers}</span><TextButton inherit className="kcard-title" aria-expanded={shown}>{t('프로젝트 규칙', 'Project rules')}</TextButton>
+      <span className="ag-doc-meta">{t(`그 프로젝트의 대화가 받음 · 프로젝트 ${projects.length}`, `Received by conversations of that project · ${plural(projects.length, 'project')}`)}</span></>} />
+    {shown && <ul className="ag-docs is-tight ag-in">{projects.map((p) => <LineBox key={p.id} ui="프로젝트 규칙" title={p.title} to={{ page: 'agents', rid: p.id }} />)}</ul>}
+  </li>
+}
+
+type Named = { id: string; title: string }
+/** 사용자가 바로 고치는 글: 공통 규칙 · 프로젝트 규칙과 라이브러리의 운영 문서 */
+export interface MyGuides { projects: Named[]; library: { file: string; title?: string }[] }
+
+function MySections({ projects, library }: MyGuides) {
+  return <>
+    <Section title={t('내 규칙', 'My rules')} count={projects.length ? 2 : 1}>
+      <p className="ag-note">{t('중앙과 프로젝트 · 라이브러리 대화가 받는 내 글입니다. 바로 고치고, 다음 대화부터 적용됩니다.', 'Your own texts, received by Central, project and library conversations. Edit them directly; they apply from the next conversation.')}</p>
+      <Boxes tight>
+        <LineBox ui="공통 규칙" title={t('공통 규칙', 'Common rules')} meta={t('중앙 · 프로젝트 · 라이브러리가 받음', 'Received by Central, projects and the library')} to={COMMON_RULES} />
+        {projects.length > 0 && <ProjectRules projects={projects} />}
+      </Boxes>
+    </Section>
+    {library.length > 0 && <Section title={t('라이브러리', 'Library')} count={library.length}>
+      <p className="ag-note">{t('공유 라이브러리의 운영 문서입니다. 잠긴 글이 아니어서 바로 고칩니다. 저장하면 라이브러리의 파일이 바뀝니다.', 'Operating documents of the shared library. They are not locked, so you edit them directly. Saving changes the file in the library.')}</p>
+      <Boxes tight>{library.map((d) => <LineBox key={d.file} ui="라이브러리 문서" title={d.file} meta={d.title} to={libraryDocRoute(d.file)} />)}</Boxes>
+    </Section>}
+  </>
+}
+
+/** 첫 화면: AGENTS.md · 양식 · 환경 · 내 규칙 · 라이브러리 · 지침 · 지침을 다루는 법. 관리자 앱이 아니면 앱 개발의 글(AGENTS.md · 양식 · 지침 · 다루는 법)이 없다 */
+export function AgentGuideHome({ data, admin = true, mine, onOpen }: { data: AgentEnvironments; admin?: boolean; mine?: MyGuides; onOpen: Open }) {
   const { docs } = data
   const bundle = (id: GuideBundleId) => docs[id].length > 0 && <Box key={id} many ui={`지침 묶음 ${id}`} title={bundleName(id)} sum={bundleSum(id)} meta={t(`글 ${docs[id].length}`, `${docs[id].length} texts`)} onOpen={() => onOpen({ kind: 'bundle', id })} />
-  const subs = guideSubs(data)
+  const subs = guideSubs(data, admin), top = subs.filter((s) => s.to.kind !== 'env')
   const guides = [bundle('rules'), bundle('skills'), docs.design && <DocBox key="design" doc={docs.design} onOpen={onOpen} />, bundle('manage')].filter(Boolean)
   return <div className="ag-guide" data-ui="에이전트 지침">
     <Head title={t('에이전트 지침', 'Agent guides')}>{t('에이전트는 일하는 환경에 따라 다른 글을 받습니다. 환경을 누르면 실제로 받는 글이 보입니다.', 'Agents receive different texts depending on where they work. Press an environment to read what it really receives.')}</Head>
-    <Boxes>{subs.map((s) => (s.to.kind === 'bundle' ? bundle(s.to.id) : s.to.kind === 'doc' && <Box key={s.key} ui="지침 글" title={s.name} sum={t('앱을 개발하는 에이전트가 맨 먼저 받습니다. 중앙과 프로젝트 대화는 받지 않습니다.', 'Agents that develop the app receive it first. Central and project conversations do not.')} onOpen={() => onOpen(s.to)} />))}</Boxes>
-    <Section title={t('환경', 'Environments')} count={data.envs.length}>
+    {top.length > 0 && <Boxes>{top.map((s) => (s.to.kind === 'bundle' ? bundle(s.to.id) : s.to.kind === 'doc' && <Box key={s.key} ui="지침 글" title={s.name} sum={t('앱을 개발하는 에이전트가 맨 먼저 받습니다. 중앙은 「작업 원칙」 절만 받고, 프로젝트 대화는 받지 않습니다.', 'Agents that develop the app receive it first. Central receives only its “Working principles” section, and project conversations do not receive it.')} onOpen={() => onOpen(s.to)} />))}</Boxes>}
+    <Section title={t('환경', 'Environments')} count={subs.length - top.length}>
       <Boxes tight>{subs.flatMap(({ key, name, to }) => {
         const e = to.kind === 'env' && data.envs.find((x) => x.id === to.id)
         return e ? [<Box key={key} many line ui={`환경 ${e.id}`} title={name} onOpen={() => onOpen(to)}
           meta={<>{t(`글 파일 ${e.files}`, `${e.files} text files`)}{e.chars !== null && ` · ${t(`늘 받는 길이 ${shortLength(e.chars)}`, `always ${shortLength(e.chars)}`)}`}</>} />] : []
       })}</Boxes>
     </Section>
-    {guides.length > 0 && <Section title={t('지침', 'Guides')} count={guides.length}><Boxes two>{guides}</Boxes></Section>}
-    <Section title={t('지침을 다루는 법', 'Handling the guides')} count={docs.about.length + 1}><Boxes two>
+    {mine && <MySections {...mine} />}
+    {admin && guides.length > 0 && <Section title={t('지침', 'Guides')} count={guides.length}><Boxes two>{guides}</Boxes></Section>}
+    {admin && <Section title={t('지침을 다루는 법', 'Handling the guides')} count={docs.about.length + 1}><Boxes two>
       {docs.about.map((d) => <DocBox key={d.path} doc={d} onOpen={onOpen} />)}
       <Box ui="잠긴 글 목록" title={locksName()} sum={t('에이전트가 내 승인을 받아야 고치는 폴더와 파일입니다.', 'Folders and files agents may change only with your approval.')} onOpen={() => onOpen({ kind: 'locks' })} />
-    </Boxes></Section>
+    </Boxes></Section>}
   </div>
 }
 
@@ -117,15 +154,16 @@ const LAYER: Record<EnvFile['layer'], () => string> = {
 }
 
 /** 받는 글 파일 한 줄. 앱이 넣는 글은 대화가 받은 글을 그 자리에 펼치고, 에이전트가 직접 읽는 글은 그 글을 연다 */
-function FileRow({ f, project, onOpen }: { f: EnvFile; project?: string; onOpen(): void }) {
+function FileRow({ f, project, part, readOnly, onOpen }: { f: EnvFile; project?: string; /** 그 글의 「작업 원칙」 절만 받는다 (중앙의 AGENTS.md, agentGuide.ts workingPrinciples) */ part?: boolean; /** 앱에 든 글을 고칠 길이 없는 앱 (관리자 앱이 아님) */ readOnly?: boolean; onOpen(): void }) {
   const [shown, setShown] = useState(false)
   const file = baseName(f.path), fold = f.text !== null
-  const edit = f.layer === 'user' ? { label: t('공통 규칙에서 수정 ›', 'Edit in Common rules ›'), to: { page: 'settings', part: 'agents', sub: 'rules' } as const }
-    : f.layer === 'repo' && project && project !== LIBRARY_RID ? { label: t('프로젝트 정보의 규칙 ›', 'Rules in project info ›'), to: { page: 'agents', rid: project } as const } : undefined
+  // 사용자의 글은 줄에서 바로 고치러 간다
+  const edit: Route | undefined = f.layer === 'user' ? COMMON_RULES : f.layer !== 'repo' || !project ? undefined : project === LIBRARY_RID ? libraryDocRoute(f.path) : { page: 'agents', rid: project }
   return <li><Card link line data-ui="받는 글 파일" onClick={() => (fold ? setShown(!shown) : onOpen())}
     top={<><span className="ag-doc-ico" aria-hidden>{Icon.manuscript}</span><TextButton inherit className="kcard-title" aria-expanded={fold ? shown : undefined}>{f.title}</TextButton>
-      <span className="ag-doc-meta">{f.changed && <Tag>{t('새 버전에서 바뀜', 'Changed in the new version')}</Tag>}{file !== f.title && file !== 'SKILL.md' && <code className="ag-doc-file" title={f.path}>{file}</code>}{f.layer === 'forms' && !fold ? LAYER.skill() : LAYER[f.layer]()}</span></>} />
-    {shown && <div className="ag-original" data-ui="받는 글 원문"><pre>{f.text}</pre>{edit && <TextButton sm onClick={() => go(edit.to)}>{edit.label}</TextButton>}</div>}
+      <span className="ag-doc-meta">{f.changed && <Tag>{t('새 버전에서 바뀜', 'Changed in the new version')}</Tag>}{file !== f.title && file !== 'SKILL.md' && <code className="ag-doc-file" title={f.path}>{file}</code>}{part ? t('「작업 원칙」 절만 받음', 'Only its “Working principles”') : f.layer === 'forms' && !fold ? LAYER.skill() : LAYER[f.layer]()}{readOnly && !edit && ` · ${t('앱의 글, 읽기만', 'App text, read only')}`}
+        {edit && <TextButton sm data-ui="내 글 수정" onClick={(e) => { e.stopPropagation(); go(edit) }}>{t('수정', 'Edit')}</TextButton>}</span></>} />
+    {shown && <div className="ag-original" data-ui="받는 글 원문"><pre>{f.text}</pre></div>}
   </li>
 }
 
@@ -186,14 +224,14 @@ const CODEX: Record<Exclude<AgentEnv, 'outside'>, () => string> = {
 }
 
 /** 환경 하나: 글 파일 · 앱이 넣는 글 · 함께 받는 것 · 이 환경에서 다른 것 */
-export function AgentEnvironmentPage({ id, onOpen }: { id: AgentEnv; onOpen: Open }) {
+export function AgentEnvironmentPage({ id, admin, onOpen }: { id: AgentEnv; admin: boolean; onOpen: Open }) {
   const [pick, setPick] = useState<string>()
   const q = useQuery({ queryKey: [...qk.agentEnvironments, 'env', id, pick ?? ''], queryFn: () => agentEnvironment(id, pick), refetchOnMount: 'always' })
   const e = q.data
   return <div className="ag-guide" data-ui="에이전트 환경">
     <Head title={envName(id)}>{WHO[id]()}{e && e.situations.length > 0 && ` ${t('상황에 따라 더 붙는 글:', 'Added in some situations:')} ${e.situations.map(whenName).join(' · ')}`}</Head>
     {id === 'project' && <ProjectPick value={e?.project?.id ?? pick} onPick={setPick} />}
-    {e ? <EnvBody e={e} onOpen={onOpen} /> : <Loading error={q.error} what={envName(id)} />}
+    {e ? <EnvBody e={e} admin={admin} onOpen={onOpen} /> : <Loading error={q.error} what={envName(id)} />}
   </div>
 }
 
@@ -205,16 +243,16 @@ function ProjectPick({ value, onPick }: { value?: string; onPick(id: string): vo
   return <label className="ag-pick">{t('대화를 연 곳', 'Opened in')} <Select className="set-pick" value={value ?? ''} onChange={(x) => onPick(x.target.value)}>{list.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</Select></label>
 }
 
-function EnvBody({ e, onOpen }: { e: AgentEnvironment; onOpen: Open }) {
-  const inApp = e.id !== 'outside', kind = e.id
+function EnvBody({ e, admin, onOpen }: { e: AgentEnvironment; admin: boolean; onOpen: Open }) {
+  const kind = e.id, inApp = kind !== 'outside'
   const mcp = useQuery({ queryKey: qk.agentMcp, queryFn: agentMcpApi.list, enabled: inApp })
-  const servers = inApp ? mcp.data?.servers.filter((s) => s.use === 'all' || s.use === kind).map((s) => s.name) ?? [] : []
+  const servers = inApp ? mcp.data?.servers.filter((s) => s.envs?.includes(kind)).map((s) => s.name) ?? [] : []
   // 스킬은 한 번만 보인다: 앱을 개발하는 두 환경은 글 파일의 자리에 있다
   const dev = e.id === 'app' || e.id === 'outside'
   const names = (xs: { name: string }[]) => xs.map((s) => s.name).join(' · ')
   const none = t('없음', 'None')
   const folded = (f: EnvFile) => dev && bundleOf(f) !== undefined
-  const row = (f: EnvFile) => <FileRow key={f.path} f={f} project={e.project?.id} onOpen={() => onOpen({ kind: 'doc', path: f.path })} />
+  const row = (f: EnvFile) => <FileRow key={f.path} f={f} project={e.project?.id} readOnly={!admin} part={kind === 'central' && f.path === 'AGENTS.md'} onOpen={() => onOpen({ kind: 'doc', path: f.path })} />
   return <>
     <Section title={t('글 파일', 'Text files')} count={e.files.length} more={e.chars !== null && e.tokens !== null && <span className="muted info-more" data-ui="늘 받는 길이">{t(`늘 받는 길이 ${e.chars.toLocaleString()}자 · 약 ${e.tokens.toLocaleString()}토큰`, `Always ${e.chars.toLocaleString()} characters, about ${e.tokens.toLocaleString()} tokens`)}</span>}>
       <Boxes tight>
@@ -242,10 +280,10 @@ function EnvBody({ e, onOpen }: { e: AgentEnvironment; onOpen: Open }) {
 }
 
 /** 탭 하나: at이 없으면 첫 화면. 주소에서 at을, onOpen에서 주소를 만드는 것은 appdocs/DocsPage.tsx */
-export function AgentGuideTab({ at, onOpen, locked }: { at?: GuidePage; onOpen: Open; locked?(path: string): boolean }) {
-  const q = useAgentEnvironments()
-  if (at?.kind === 'env') return <AgentEnvironmentPage key={at.id} id={at.id} onOpen={onOpen} />
+export function AgentGuideTab({ at, admin, onOpen, locked }: { at?: GuidePage; admin: boolean; onOpen: Open; locked?(path: string): boolean }) {
+  const q = useAgentEnvironments(), projects = useProjects() ?? [], library = useLibraryDocs().data?.docs ?? []
+  if (at?.kind === 'env') return <AgentEnvironmentPage key={at.id} id={at.id} admin={admin} onOpen={onOpen} />
   if (at?.kind === 'locks') return <LockedListPage />
   if (!q.data) return <Loading error={q.error} what={t('에이전트 지침', 'Agent guidance')} />
-  return at ? <GuideBundlePage id={at.id} data={q.data} onOpen={onOpen} locked={locked} /> : <AgentGuideHome data={q.data} onOpen={onOpen} />
+  return at ? <GuideBundlePage id={at.id} data={q.data} onOpen={onOpen} locked={locked} /> : <AgentGuideHome data={q.data} admin={admin} mine={{ projects, library }} onOpen={onOpen} />
 }

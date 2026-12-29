@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import { CENTRAL_RID } from '@rw/core/contract/agentChats'
 import * as T from '@rw/core/contract/agentTalk'
+import { AppDocRetried, AppDocRetry } from '@rw/core/contract/appDocs'
 import { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { ConfirmAnswerBody, ConfirmAskBody, ConfirmAsked } from '@rw/core/contract/agentConfirm'
 import { CentralMoveBody, CentralMoved } from '@rw/core/contract/nextAccounts'
@@ -11,19 +12,41 @@ import { TopicAskBody, TopicAsked } from '@rw/core/contract/topicCard'
 import { AccountAnswerBody, AccountAskBody, AccountAsked } from '@rw/core/contract/accountCard'
 import { EnvAnswerBody, EnvAskBody, EnvAsked } from '@rw/core/contract/envAsk'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
+import { FileWorksReply } from '@rw/core/contract/devStatus'
 import { OpenForBody, SendForBody } from '../centralHelp.js'
+import { openFiles } from '../centralOpen.js'
 import { parseBody, replies } from '../contract.js'
+import { innerCall } from './appVersion.js'
 import { defaultCloneDir } from '../clone.js'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import { pickOk, userOnly as screenOnly, type AccountsRelay } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 
-export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry'>>, device?: AccountsRelay['device']): void {
+/** 새 대화를 열 때 알리는 줄 수와, 그것을 기다리는 시간 */
+const NEAR_ROWS = 5, NEAR_MS = 8000
+/**
+ * 열려는 앱 고치기와 같은 파일을 고치는 다른 일 (12/27): 멈춘 작업 폴더 · 앱 밖의 브랜치와 PR까지 개발 현황에서 읽는다. 알리기만 하고 막지 않는다 (막고 묻는 것은 centralOpen.ts).
+ * 겹치는 일이 있으면 near(보지 못한 것도 그 글에 있다), 겹치는 일을 찾지 못했지만 다 보지 못했거나 개발 현황을 읽지 못했으면 unseen이다.
+ * 다 보았는데 없거나 개발 현황이 없는 앱이면 빈 것을 준다. 던지지 않는다
+ */
+async function nearWorks(app: FastifyInstance, ctx: Pick<RouteContext, 'opts'>, files: string[]): Promise<Pick<C.CentralOpened, 'near' | 'unseen'>> {
+  const lost = { unseen: '개발 현황을 읽지 못해, 같은 파일을 고치는 다른 일이 있는지 보지 못했습니다.' }
+  let timer: NodeJS.Timeout | undefined
+  const read = innerCall(app, ctx, 'GET', `/api/app-docs/works?max=${NEAR_ROWS}&files=${encodeURIComponent(files.join('\n'))}`).then((r) => {
+    if (r.statusCode === 404) return {}
+    const got = FileWorksReply.safeParse(r.statusCode === 200 ? r.json() : null)
+    if (!got.success) return lost
+    return got.data.found ? { near: got.data.text } : got.data.gaps.length ? { unseen: got.data.gaps.join('\n') } : {}
+  }).catch(() => lost)
+  try { return await Promise.race([read, new Promise<typeof lost>((r) => { timer = setTimeout(() => r(lost), NEAR_MS) })]) } finally { clearTimeout(timer) }
+}
+
+export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry' | 'opts'>>, device?: AccountsRelay['device']): void {
   /** 중앙 대화 id와 하위 대화 (화면 · chat_list) */
   app.get('/api/agent-central', replies(C.CentralState), async (): Promise<C.CentralState> => chats.centralState())
 
-  /** 에이전트 차례인 피드백 (feedback_turns) */
+  /** 에이전트 차례인 피드백 (feedback_list) */
   app.get('/api/agent-central/feedback', replies(C.CentralFeedback), async (): Promise<C.CentralFeedback> => chats.feedbackTurns())
 
   /**
@@ -72,7 +95,10 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
 
   /** 대화끼리 말하기 (명세 111, agentTalk.ts): chat_message · 주 대화의 chat_open. 프로젝트는 그 대화의 것으로 본다. 카드의 답은 사용자만 */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/talk', replies(T.Talked), async (req): Promise<T.Talked> => chats.message(req.params.id, parseBody(T.TalkBody, req.body)))
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/kids', replies(T.KidOpened), async (req): Promise<T.KidOpened> => chats.openByMain(req.params.id, parseBody(T.KidOpenBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/kids', replies(T.KidOpened), async (req): Promise<T.KidOpened> => {
+    const b = parseBody(T.KidOpenBody, req.body), { id } = req.params
+    return chats.openByMain(id, b.agent || b.model || b.effort ? { ...b, ...await chats.openPick(b, chats.get(id).rid, 'project') } : b)
+  })
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/turns', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     userOnly(req.headers['x-rw-agent'], t('차례 카드의 답', 'Answering a turns card'))
     return { chat: chats.answerTurns(req.params.id, parseBody(T.TurnsAnswerBody, req.body)) }
@@ -143,7 +169,11 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   })
 
   /** 중앙 에이전트가 하위 대화를 연다 · 이어 보낸다 · 허락에 답한다 · 닫는다 (chat_open · chat_send · chat_answer · chat_close) */
-  app.post('/api/agent-central/open', replies(C.CentralOpened), async (req): Promise<C.CentralOpened> => chats.openOrHold(parseBody(OpenForBody, req.body)))
+  app.post('/api/agent-central/open', replies(C.CentralOpened), async (req): Promise<C.CentralOpened> => {
+    const b = parseBody(OpenForBody, req.body), files = b.role === 'app' && !b.app && ctx.opts ? openFiles(b) : [], near = files.length ? nearWorks(app, { opts: ctx.opts! }, files) : undefined
+    const opened = await chats.openOrHold(b), told = await near
+    return { ...opened, ...told }
+  })
   app.post('/api/agent-central/send', replies(C.CentralKidOne), async (req): Promise<C.CentralKidOne> => {
     const b = parseBody(SendForBody, req.body)
     return { kid: chats.sendKid(b.id, b.text, b.request) }
@@ -155,6 +185,11 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
     const b = parseBody(C.CentralCloseBody, req.body)
     return { kid: chats.closeKid(b.id, b.summary) }
   })
+
+  /** 앱 저장소의 PR 닫기 (pr_close, 12/27): 중앙 대화의 카드에서 사용자가 허락한 PR만 (prClose.ts) */
+  app.post('/api/agent-central/pr-close', replies(C.PrClosed), async (req): Promise<C.PrClosed> => chats.prCloseCentral(parseBody(C.PrCloseBody, req.body)))
+  /** 막힌 앱 문서 PR 다시 시도 (doc_pr_retry, 12/28) */
+  app.post('/api/agent-central/doc-pr-retry', replies(AppDocRetried), async (req): Promise<AppDocRetried> => chats.docRetryCentral(parseBody(AppDocRetry, req.body).number))
 
   /** 하위 대화가 아닌 대화를 보관한다 (chat_archive, 11/20): 다른 컴퓨터의 대화는 그 컴퓨터의 다음 맞추기 때 */
   app.post('/api/agent-central/archive', replies(C.CentralArchived), async (req): Promise<C.CentralArchived> => {

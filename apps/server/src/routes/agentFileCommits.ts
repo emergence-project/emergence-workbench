@@ -1,5 +1,5 @@
 // 에이전트가 앱 MCP로 새로 만들거나 바꾼 파일도 에이전트 이름으로 커밋해 올린다 (12/16 사용자 결정, 안정성 검토 #6).
-// 전에는 고치기(edit_note · edit_concept, routes/agentEdits.ts)만 커밋해서, new_note로 만든 노트와 add_output 작업물,
+// 전에는 고치기(note_edit · concept_edit, routes/agentEdits.ts)만 커밋해서, note_new로 만든 노트와 output_add 작업물,
 // 맡긴 일 · 주제 파일은 git에 들어가지 않았다(다른 기기에 가지 않고 되돌릴 이력도 없었다. eval-1에서 작업물 43개 중 9개만 git에 있었다).
 // 각 라우트에 커밋을 붙이지 않고 한 곳에서 한다: 그 요청이 쓴 파일과 내용을 모아(writeLog.ts) 그것만 커밋한다.
 // 요청 전 · 뒤의 git status를 견주지 않는다: 그사이 다른 사람 · 다른 요청이 바꾼 파일까지 에이전트 이름으로 올라갔다.
@@ -22,7 +22,7 @@ export const WRITES: Record<string, string> = {
   'POST /api/researches/:rid/task-reports': 'report task',
   'POST /api/researches/:rid/task-runs': 'record run',
   'POST /api/researches/:rid/topics': 'new topic',
-  'PATCH /api/researches/:rid/notes/head': 'set note topics',
+  'PATCH /api/researches/:rid/notes/head': 'set note info',
 }
 
 interface Pending { top: string; log: WriteLog; what: string; agent: string }

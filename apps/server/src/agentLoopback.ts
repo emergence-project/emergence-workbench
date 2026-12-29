@@ -118,7 +118,7 @@ export function loopbackFirst(ctx: PolicyCtx, cmd: string, summary: string, run:
 }
 
 /** 격리 안의 대화가 가진 앱 MCP 도구 가운데 curl 로 읽던 것을 읽는 도구 (실제로 있는 이름만: agentLoopback.test.ts 가 등록 표와 견준다) */
-export const BOXED_TOOLS = ['project_status', 'list_notes', 'read_note', 'list_records', 'read_records', 'list_tasks', 'read_task', 'rules', 'app_version']
+export const BOXED_TOOLS = ['project_status', 'note_list', 'note_read', 'record_list', 'record_read', 'task_list', 'task_read', 'rules', 'app_version']
 /** 격리 안의 대화에서 루프백에 붙는 curl 의 거절: 까닭 · 대신 쓸 것 · 다시 하지 말 것 (Bash 거절 글은 도구 결과로 에이전트에게 그대로 간다) */
 export function boxedDenied(): Verdict {
   return {
@@ -140,10 +140,10 @@ const boxed = (ko: string, en: string, message: string): Verdict => ({ kind: 'de
 export function centralBoxed(ctx: Pick<PolicyCtx, 'sandboxed'>, tool: string, input: Record<string, unknown>): Verdict | undefined {
   const cmd = tool === 'Bash' && ctx.sandboxed?.() && typeof input.command === 'string' ? input.command : ''
   if (!cmd) return undefined
-  if (RUNS_GH.test(cmd)) return boxed('중앙의 셸은 OS 격리 안이라 gh가 돌지 않습니다. 읽기는 gh_read 도구로, 바꾸는 일은 하위 대화가 합니다', 'gh does not run in the central shell (OS sandbox). Reading goes through the gh_read tool; changes are done by a sub-conversation',
+  if (RUNS_GH.test(cmd)) return boxed('중앙의 셸은 OS 격리 안이라 gh가 돌지 않습니다. 읽기는 github_read 도구로, 바꾸는 일은 하위 대화가 합니다', 'gh does not run in the central shell (OS sandbox). Reading goes through the github_read tool; changes are done by a sub-conversation',
     `Not run: gh cannot run in your shell (it runs inside an OS sandbox that cannot read the gh login, and the user cannot allow it). Read pull requests, checks, workflow runs and their failed logs with mcp__workbench__${GH_TOOL}. A gh command that changes something (merge, comment, edit, create) is not yours: send it to the sub-conversation that owns the pull request. Do not retry gh in another form.`)
   if (curlsLoopback(cmd)) return boxedDenied()
-  if (stateOnlyCommand(cmd) === 'no' && stateOnlyCommand(cmd, { fetch: true }) !== 'no') return boxed('중앙의 셸은 OS 격리 안이라 저장소에 쓰는 git fetch가 돌지 않습니다. 작업 폴더의 main 받기는 repos_pull 도구로 합니다', 'git fetch does not run in the central shell (OS sandbox: it cannot write a repository). Pull main of the work folder with the repos_pull tool',
+  if (stateOnlyCommand(cmd) === 'no' && stateOnlyCommand(cmd, { fetch: true }) !== 'no') return boxed('중앙의 셸은 OS 격리 안이라 저장소에 쓰는 git fetch가 돌지 않습니다. 작업 폴더의 main 받기는 repo_pull 도구로 합니다', 'git fetch does not run in the central shell (OS sandbox: it cannot write a repository). Pull main of the work folder with the repo_pull tool',
     `Not run: git fetch cannot write a repository from your shell (OS sandbox; the user cannot allow it). Run the other steps of the line without it. To bring the work folder's main up to date call mcp__workbench__${PULL_TOOL}; pull requests and CI on GitHub are read with mcp__workbench__${GH_TOOL}. Do not retry the fetch in another form.`)
   return undefined
 }

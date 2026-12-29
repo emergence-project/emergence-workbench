@@ -78,7 +78,7 @@
 .kg-pv-sum .ob-md { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.55; }
 .kg-pv-act { display: flex; gap: var(--sp-2); margin: 10px 0 14px; }
 .kg-pv-h { margin: 10px 0 6px; color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-strong); }
-.kg-chips { display: flex; flex-wrap: wrap; gap: 2px 0; }
+.kg-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); font-size: var(--fs-sm); }
 
 /* 좁은 폭: 범례는 한 칸씩 세로로. 머리줄은 덜 중요한 것부터 숨긴다(찾기 · 범례 ?는 남김). 폰의 ＋ 메모 버튼 자리를 비운다 */
 /* 지도 폭이 좁으면 (오른쪽 사이드바를 연 1200 폭 등) 분야는 한 줄씩, 더 좁으면 칸을 세로로 */
@@ -100,4 +100,4 @@
   .kg-legend { grid-template-columns: 1fr; }
   .kg-lgrp + .kg-lgrp { border-left: 0; border-top: 1px solid var(--line); }
 }
-@media (max-width: 600px) { .kg-legend { padding-right: 112px; } }
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .kg-legend { padding-right: 112px; } }

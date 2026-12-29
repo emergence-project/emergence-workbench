@@ -21,16 +21,21 @@ code:
   - apps/server/src/agentChats.ts
   - apps/server/src/agentChatsView.ts
   - apps/server/src/agentChatsResume.ts
+  - apps/server/src/agentOpening.ts
+  - apps/server/src/agentCardAnswers.ts
   - apps/server/src/parentLink.ts
   - apps/web/src/AgentAskRestored.tsx
 ---
 <!-- ko -->
-- 앱이 다시 켜지면(새 버전 · 다시 시작) 돌던 대화는 잠깐 멈췄다가 같은 대화로 저절로 이어 갑니다. 대화에 「앱이 다시 켜졌습니다. 멈춘 데서 이어서 해 주세요.」가 남고, 이어 가는 말에는 멈춘 차례의 마지막 지시가 함께 붙습니다(11/23). 그때 돌던 명령은 [다시 켜질 때 끊긴 명령](#/about/agents/interrupted-commands)으로 남습니다. 앱이 정리하고 닫혀도(서비스 재시작 · 앱 끄기 · 터미널의 Ctrl-C), 갑자기 꺼져도 같습니다. 사용자가 멈춘 대화는 멈추는 도중에 꺼졌어도 이어 가지 않고, 쉬던 대화는 쉬던 그대로입니다(12/26).
+- 앱이 다시 켜지면(새 버전 · 다시 시작) 돌던 대화는 잠깐 멈췄다가 같은 대화로 저절로 이어 갑니다. 대화에 「앱이 다시 켜졌습니다. 멈춘 데서 이어서 해 주세요.」가 남고, 이어 가는 말에는 멈춘 차례의 마지막 지시가 함께 붙습니다(11/23). 그 지시 뒤에 사용자가 시안 · 질문 · 계획 카드에 한 답도 붙어, 에이전트가 이미 승인된 일을 옛 지시대로 다시 하지 않습니다(12/28). 허락 카드의 답은 붙이지 않습니다. 그때 돌던 명령은 [다시 켜질 때 끊긴 명령](#/about/agents/interrupted-commands)으로 남습니다. 앱이 정리하고 닫혀도(서비스 재시작 · 앱 끄기 · 터미널의 Ctrl-C), 갑자기 꺼져도 같습니다. 사용자가 멈춘 대화는 멈추는 도중에 꺼졌어도 이어 가지 않고, 쉬던 대화는 쉬던 그대로입니다(12/26).
+  - 뒤에서 돌던 명령이 끊긴 대화를 이으면 에이전트가 그 알림만 적은 빈 결과를 먼저 냅니다. 앱은 이것을 차례의 끝으로 세지 않습니다. 그래서 이어 가는 말이나 카드의 답을 읽기 전에 보고를 부탁하지 않습니다(12/28).
 - 줄 서 있던 대화는 받은 지시 그대로 다시 줄을 섭니다. 줄에 서 있는 동안은 몇 번 다시 켜져도 지시를 지닌 채 줄에 남습니다. 끝난 대화는 깨우지 않습니다. 실제로 돌던 차례가 끝나기 전에 두 번 이어 갔으면 멈춤 그대로 두니, 이어서 지시하면 다시 시작합니다. 앱이 정리하고 닫힌 뒤에 이어 간 것은 이 두 번에 세지 않습니다(12/26).
+  - 첫 차례를 시작했지만 에이전트의 세션이 열리기 전에 앱이 꺼진 대화도 받은 지시 그대로 다시 줄을 섭니다(12/28). 횟수는 위와 같이 셉니다. 두 번을 넘어 멈추면 그 지시는 「다음에 보냄」에 남아 다음 말과 함께 읽힙니다.
+  - 저절로 이어 가지 못하고 멈춘 하위 대화와 피드백 대화는 중앙에 알립니다(12/28).
 - 화면만 바뀐 새 버전은 다시 시작하지 않으므로 대화가 끊기지 않습니다(11/19).
 - **새 버전을 기다리는 동안**(11/29, 12/1): 새 버전으로 다시 시작하는 것은 일하는 에이전트 대화(중앙 포함)가 끝날 때까지 20분까지 기다리고, 그동안 설정 › 앱 기본정보와 레일에 「업데이트 대기 중」이 보입니다. 「지금 다시 시작」을 누르면 바로 다시 시작하고, 다시 켜진 뒤 그 대화를 잇습니다.
   - 기다리는 동안 앱이 저절로 여는 차례(중앙이 연 하위 대화 · 피드백 대화 · 중앙이 전한 말 · 보고 부탁)는 「대기」로 줄을 섭니다. 중앙(깨우기 포함)과 사용자가 입력란에서 보낸 말(줄 선 대화에 보내면 줄 선 차례와 함께)은 바로 시작합니다(12/1 피드백). 뒤에서 명령이 도는 대화에 보낸 지시도 그대로 넘깁니다.
-  - 줄 선 지시는 파일에 남아 다시 켜진 뒤 시작하고, 새 버전이 없어져 기다림이 풀리면 바로 시작합니다. 줄 선 대화는 「업데이트 기다림이 끝나면 시작합니다」로 그 까닭을 보입니다(11/30).
+  - 줄 선 지시는 파일에 남아 다시 켜진 뒤 시작하고, 새 버전이 없어져 기다림이 풀리면 바로 시작합니다. 줄 선 대화는 「업데이트 기다림이 끝나면 시작합니다」로 그 까닭을 입력란과 작업 현황에 보입니다(11/30, 작업 현황은 12/28).
   - 돌던 차례(바로 시작한 차례 포함)는 기다리기 시작한 때부터 20분까지만 기다린 뒤 다시 켜고 같은 대화로 이어 가니, 다시 시작이 그보다 늦어지지 않습니다. 줄 세우기도 그 20분까지입니다. 다만 20분이 되었을 때 시험 · PR 올리기 같은 명령이 도는 중이면, 그 명령이 끝날 때까지 10분까지 더 기다리고 줄도 그때까지 섭니다(12/22).
 - **일하는 중에는 45분에 한 번**(12/2 사용자 결정 「일할 때는 30–60분에 한 번만」): 일하는 대화가 있으면 위의 기다림은 앱이 마지막으로 켜진 뒤 45분이 지나야 시작합니다. 그 전에는 새 버전을 받아 빌드만 해 두고 줄도 세우지 않습니다. 쉬는 중이면 간격 없이 바로 다시 켜고, 사용자가 누른 「업데이트하고 다시 시작」 · 「지금 다시 시작」에도 간격이 없습니다(`BUSY_RESTART_GAP_MS`).
 - 구독 한도로 멈춰 풀리기를 기다리던 대화는 앱이 다시 켜져도 그 때에 한 번만 이어 갑니다. 다른 에이전트로 일을 넘기는 도중에 꺼졌으면 넘기기 전으로 되돌린 뒤 다시 넘깁니다(12/25, [대화가 도는 계정](#/about/agents/chat-accounts)).
@@ -86,12 +91,15 @@ code:
   - 출처: #1393, 사용자 요청
 
 <!-- en -->
-- When the app restarts (new version or restart), running conversations stop for a moment and then continue the same conversation by themselves. The conversation shows "The app restarted. Please continue where you stopped.", and the continue message carries the last instruction of the stopped turn (11/23). Commands running at that moment remain as [Commands cut off by a restart](#/about/agents/interrupted-commands). This is the same whether the app closes in order (service restart, quitting the app, Ctrl-C in the terminal) or goes down suddenly. A conversation the user stopped does not continue, even when the app went off while it was still stopping, and an idle one stays idle (12/26).
+- When the app restarts (new version or restart), running conversations stop for a moment and then continue the same conversation by themselves. The conversation shows "The app restarted. Please continue where you stopped.", and the continue message carries the last instruction of the stopped turn (11/23). It also carries what the user answered on mockup, question and plan cards after that instruction, so the agent does not redo approved work from an older instruction (12/28). Answers on permission cards are not added. Commands running at that moment remain as [Commands cut off by a restart](#/about/agents/interrupted-commands). This is the same whether the app closes in order (service restart, quitting the app, Ctrl-C in the terminal) or goes down suddenly. A conversation the user stopped does not continue, even when the app went off while it was still stopping, and an idle one stays idle (12/26).
+  - When a conversation whose background command was cut off continues, the agent first returns an empty result that only notes the cut. The app does not count it as the end of the turn, so it does not ask for a report before the agent has read the continue message or the card answer (12/28).
 - A queued conversation queues again with the message it was given. While queued, it keeps its message through any number of restarts. A finished conversation is not woken. A conversation whose running turn already continued twice before finishing stays stopped; send another message and it starts again. Continuing after the app closed in order does not count toward the two (12/26).
+  - A conversation whose first turn had started, but whose agent session was not open yet when the app went off, also queues again with the message it was given (12/28). Restarts are counted as above. When it stays stopped after two, that message stays under "Sends next" and is read together with the next one.
+  - Central is told about sub-conversations and feedback conversations that stay stopped because they could not continue by themselves (12/28).
 - A new version that only changes screens does not restart, so conversations are not cut off (11/19).
 - **While a new version waits** (11/29, 12/1): restarting into a new version waits up to 20 minutes for working agent conversations (Central included) to finish, and meanwhile Settings › About this app and the rail show "Update waiting". "Restart now" restarts at once, and the conversations carry on after it.
   - While it waits, turns the app opens by itself (sub-conversations opened by Central, feedback conversations, messages passed on by Central, report requests) queue as "Queued". Central (wake-ups included) and what the user sends from an input box (sent to a queued conversation, it goes with the queued turn) start at once (12/1 feedback). A message to a conversation with a background command running also goes through.
-  - Queued messages stay in a file and start after the restart, or at once if the new version goes away and the wait ends. A queued conversation shows why: "Starts when the update wait ends" (11/30).
+  - Queued messages stay in a file and start after the restart, or at once if the new version goes away and the wait ends. A queued conversation shows why, in its input box and in the work status: "Starts once the update wait is over" (11/30, work status 12/28).
   - A running turn (including one that started at once) is waited for only up to 20 minutes from when the wait began, then the app restarts and the same conversation carries on, so the restart is never later than that. Queuing also lasts only those 20 minutes. If a command such as a test run or a pull request submission is running when the 20 minutes end, the app waits up to 10 more minutes for it to finish, and queuing lasts until then (12/22).
 - **Once every 45 minutes while agents work** (12/2 user decision "while I work, only once every 30–60 minutes"): with a working conversation, the wait above starts only 45 minutes after the app last started. Before that, the app downloads and builds the new version and queues nothing. When idle it restarts at once with no gap, and "Update and restart" or "Restart now" pressed by the user has no gap either (`BUSY_RESTART_GAP_MS`).
 - A conversation that waits for a subscription limit to reset still continues at that time, once, after the app restarts. If the app went off while handing work to another agent, it goes back to before the hand-over and hands it over again (12/25, [Which account a conversation runs on](#/about/agents/chat-accounts)).

@@ -21,7 +21,7 @@ declare global {
 }
 
 /** 이 화면을 연 컴퓨터가 서버가 도는 컴퓨터인지 (맥 앱의 창은 tauri.localhost) */
-const isLocalHost = (host: string) => /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|.+\.localhost)$/.test(host)
+export const isLocalHost = (host: string) => /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|.+\.localhost)$/.test(host)
 
 /**
  * 서버에 닿지 못할 때의 안내. 서버를 다시 띄우는 길은 연 방법마다 다르다 (12/22: 설치한 앱의 사용자에게도 pnpm start를 알렸다).
@@ -61,7 +61,7 @@ export interface RelinkHow { text: string; commands: string[] }
 export function relinkHow({ standalone, windows = false, chrome = false, host = 'localhost' }: { standalone?: boolean; windows?: boolean; chrome?: boolean; host?: string }): RelinkHow {
   const here = isLocalHost(host)
   if (standalone || (here ? windows : standalone !== undefined)) return { text: t('앱을 종료했다가 다시 여세요. 종료하기 전에 적던 글을 복사해 두세요.', 'Quit the app and open it again. Copy what you were writing before you quit.'), commands: [] }
-  if (!here) return { text: t('앱이 도는 컴퓨터의 설정 › 폰에서 보기에서 QR을 찍으세요. 그 뒤 이 화면으로 돌아오면 연결됩니다.', 'Scan the QR code in Settings › On your phone on the computer the app runs on. Then come back to this screen and it reconnects.'), commands: [] }
+  if (!here) return { text: t('앱이 도는 컴퓨터의 설정 › 여러 기기로 쓰기의 「폰에서 보기」에서 QR을 찍으세요. 그 뒤 이 화면으로 돌아오면 연결됩니다.', 'Scan the QR code in Settings › Use on several devices › On your phone on the computer the app runs on. Then come back to this screen and it reconnects.'), commands: [] }
   if (standalone === false) return {
     text: t('적던 글을 복사해 두고, 앱을 종료한(⌘Q) 뒤 다시 여세요. 다시 열어도 연결되지 않으면 옛 앱입니다. 터미널을 열고 앱 폴더에서 첫째 명령으로 앱을 새로 만들거나, 둘째 명령으로 크롬에서 여세요.', 'Copy what you were writing, quit the app (⌘Q) and open it again. If it still does not connect, the app is an old one. Open a terminal in the app folder and rebuild the app with the first command, or open it in Chrome with the second.'),
     commands: ['pnpm desktop:build', 'pnpm app:open:chrome'],

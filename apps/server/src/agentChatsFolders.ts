@@ -36,8 +36,10 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
     // 에이전트를 열 때 격리를 만들기 전에 처음 부른다: 그때의 잠금을 적어 두고 wallMoved가 견준다
     if (s) s.locked ??= this.locksOf(c, f)
     if (!f) return undefined
-    return { ...f, files: [...new Set([...f.files, ...this.feedbackPlaces(c).map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length, ...(app && !app.profile?.id && { kept: readProtectedList() }) }
+    return { ...f, read: [...f.read, ...this.uploadsOf(c).map(realAt)].sort(), files: [...new Set([...f.files, ...this.feedbackPlaces(c).map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length, ...(app && !app.profile?.id && { kept: readProtectedList() }) }
   }
+  /** 이 대화에 올린 파일의 사본 (chatUploads.ts): 이 대화에만, 읽기로. 올린 것이 없어도 넣는다 (첫 파일에 벽이 달라지지 않게) */
+  protected uploadsOf(c: Stored): string[] { return this.deps.uploads ? [this.deps.uploads.folder(c.id)] : [] }
   /** 이 대화의 격리가 쓰기를 막을 잠긴 지침 (guideLocks.ts): 작업 폴더와 추가한 「읽기와 수정」 폴더 */
   private locksOf(c: Stored, f: ChatFolders | undefined): string { return this.workOf(c) ? '' : [this.cwdOf(c), ...(f?.write ?? [])].flatMap(lockedGuides).join('\n') }
   /** 「이 대화만」 허락한 폴더 (agentEnvAsk.ts) */
@@ -53,6 +55,7 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
   protected sessionOpened(c: Stored, e: { id: string; box?: string; unboxed?: Unboxed }, isolated: boolean): void {
     if (c.isolated !== isolated || c.unboxed !== e.unboxed) { c.isolated = isolated; if (e.unboxed) c.unboxed = e.unboxed; else delete c.unboxed; this.touch(c) }
     c.sessionId = e.id
+    delete c.opening // 이제 다시 켜지면 이 세션으로 이어 간다
     if (e.box) c.box = e.box; else delete c.box
     delete c.resumeAt
     this.write(c)
@@ -81,7 +84,7 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
       this.shut(c, s)
     }
   }
-  /** 앱이 대신 커밋하는 대화인가: 격리된 채 열려 있는 Codex 연구 대화 (그때만 commit_files 도구를 준다). 격리가 없으면 전처럼 명령의 판정을 거쳐 스스로 커밋한다 */
+  /** 앱이 대신 커밋하는 대화인가: 격리된 채 열려 있는 Codex 연구 대화 (그때만 file_commit 도구를 준다). 격리가 없으면 전처럼 명령의 판정을 거쳐 스스로 커밋한다 */
   commits(id: string): boolean { const c = this.chats.get(id); return !!c && !this.workOf(c) && c.rid !== CENTRAL_RID && c.write !== 'read' && this.sessions.get(id)?.codexNet !== undefined }
   async commitFiles(id: string, b: CommitFilesBody): Promise<FilesCommitted> {
     if (!this.commits(id)) throw new WorkbenchError(409, t('이 대화는 앱이 대신 커밋하지 않습니다', 'The app does not commit for this conversation'))
@@ -103,6 +106,10 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
   /** 환경의 네트워크를 좁힌 뒤: 격리는 한 번 연 사이트를 에이전트가 닫힐 때까지 열어 두므로, 그 환경의 에이전트를 닫는다 */
   netNarrowed(env: ChatEnv): void {
     for (const [id, s] of this.sessions) { const c = this.chats.get(id); if (c && envOf(c.rid) === env) { this.narrowedNote(c); this.shut(c, s) } }
+  }
+  /** 환경의 MCP 서버가 바뀐 뒤 (agentMcp.ts): 서버는 에이전트를 열 때 붙으므로, 그 환경의 Claude 에이전트를 닫아 다음 지시에 다시 연다. 다른 에이전트에는 붙지 않는다 */
+  toolsChanged(envs: readonly ChatEnv[]): void {
+    for (const [id, s] of this.sessions) { const c = this.chats.get(id); if (c && (!c.agent || c.agent === 'claude-code') && envs.includes(envOf(c.rid))) this.shut(c, s) }
   }
   /** 「늘 허락한 것」에서 「이 대화만」 허락한 폴더나 사이트를 뺀다 */
   protected dropOwn(c: Stored, label: string): void {

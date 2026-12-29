@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { docHunks, sectionAt } from '@rw/core'
+import { docHunks, pressedInApp, sectionAt, writtenFiles } from '@rw/core'
 import { appDocsApi, type AppDocCheck, type AppDocWrite, type AppDocWriteBody, type AppDocWritten } from '../api'
 import { flash } from '../flash'
 import { monthDay } from '../format'
@@ -126,17 +126,24 @@ export function ChangedBar({ sections, before, now, onCompare }: { sections: str
 
 /** 승인한 때와 길: 「승인」 칸의 첫 줄과 마지막 고침 줄에서 읽는다 */
 export function approvalFacts(text: string, on: string | null): string {
-  const fix = [...text.matchAll(/^고침: (\d{4}-\d{2}-\d{2}) · (.+?) · 사용자가 /gm)].at(-1), pressed = on !== null && new RegExp(`${on} 앱에서 「승인」 단추를 누름`).test(text)
-  return [on ? monthDay(on) : t('날짜 없음', 'no date'), pressed ? t('앱의 단추', 'button in the app') : t('대화의 말', 'words in a conversation'), fix && `${t('수정', 'Edited')} ${monthDay(fix[1]!)}: ${fix[2]!}`].filter(Boolean).join(' · ')
+  const fix = [...text.matchAll(/^고침: (\d{4}-\d{2}-\d{2}) · (.+?) · 사용자가 /gm)].at(-1)
+  return [on ? monthDay(on) : t('날짜 없음', 'no date'), pressedInApp(text) ? t('앱의 단추', 'button in the app') : t('대화의 말', 'words in a conversation'), fix && `${t('수정', 'Edited')} ${monthDay(fix[1]!)}: ${fix[2]!}`].filter(Boolean).join(' · ')
+}
+
+/** 「앱에서 승인」 아래에 적는 말: 누르면 어느 파일이 어떻게 달라지나 (늘 묻는 것은 specMerge.ts의 OPEN_AREAS 밖이다) */
+export function againNote(text: string): string {
+  const files = writtenFiles(text).map((p) => p.replace(/^.*\//, '')).join(' · ')
+  return t(`이 명세의 고위험 파일(${files}) 변경을, 검토와 검사를 통과하면 묻지 않고 합칩니다. 허락 · 격리 · 합치기 · 비밀번호 · CI 파일은 그래도 묻습니다.`, `Changes to the high-risk files of this spec (${files}) are merged without asking once the review and checks pass. Permission, isolation, merge, password and CI files still ask.`)
 }
 
 /** 명세는 「진행 승인」, 목표는 「승인」: 화면에 보인 글과 파일이 같을 때만 듣는다. 명세의 승인은 만들기 전에 누르고, 만든 뒤에는 「확인함」이다 (12/26 사용자 결정) */
-export function ApproveButton({ path, from, hash, text, onCompare }: { path: string; from: string | undefined; hash: string | null; text: string; onCompare(c: Compare): void }) {
+export function ApproveButton({ path, from, hash, text, again, onCompare }: { /** 말로 승인한 명세를 앱에서 한 번 더 승인한다 */ again?: boolean; path: string; from: string | undefined; hash: string | null; text: string; onCompare(c: Compare): void }) {
   const { busy, write } = useSend(), spec = path.startsWith('.agents/specs/')
   const press = async () => {
     const r = hash && await write({ op: 'approve', path, hash, ...(from && { from }) })
     if (r && r.changed) onCompare({ from: text, to: r.changed.text, note: t('화면을 연 뒤 글이 바뀌어 승인하지 않았습니다. 변경사항을 읽고 다시 누릅니다.', 'The doc changed after you opened it, so it was not approved. Read the changes and press again.') })
     else if (r) flash(t('승인했습니다', 'Approved'))
   }
+  if (again) return <Button sm data-ui="앱에서 승인" disabled={busy || !hash} onClick={() => void press()}>{t('앱에서 승인', 'Approve in the app')}</Button>
   return <Button sm primary data-ui="승인" data-tip={spec ? t('이대로 만들어도 됨. 만든 뒤에는 「확인할 것」에서 「확인함」을 누릅니다', 'OK to build as written. After it is built, press Checked under To check') : t('승인 = 이대로 만들어도 됨', 'Approve = OK to build as written')} disabled={busy || !hash} onClick={() => void press()}>{spec ? t('진행 승인', 'Approve to build') : t('승인', 'Approve')}</Button>
 }

@@ -1,5 +1,5 @@
 /**
- * 저장소 상태 한 번에 읽기 (12/1 「중앙이 읽기 명령에 허락을 묻는 문제」 1단계, MCP repos_status · GET /api/agent-central/repos).
+ * 저장소 상태 한 번에 읽기 (12/1 「중앙이 읽기 명령에 허락을 묻는 문제」 1단계, MCP repo_status · GET /api/agent-central/repos).
  * 중앙이 `for w in $(git worktree list …); do git -C "$w" status …; done` 같은 셸 반복문으로 훑던 것을 서버가 대신 읽는다.
  * - 읽기만 한다: 받기(fetch) · 지우기 · 고치기를 하지 않는다. 앞섬 · 뒤처짐은 마지막으로 받아 둔 ref 기준이다(fetched가 그때).
  * - git은 git.ts로만 부른다(시간 한도 표). gh는 GitHub 저장소에서만, 정해 둔 인자로 셸 없이 부르고, 실패하면 그 칸만 비운다.

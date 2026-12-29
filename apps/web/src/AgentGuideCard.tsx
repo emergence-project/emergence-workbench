@@ -1,20 +1,28 @@
 /**
- * 지침 제안 카드 (명세 126 2단계, 서버 agentGuideCard.ts, 12/23 사용자가 고른 시안 A): 에이전트가 바꾸자는 지침의 바뀐 줄을 처음부터 보인다.
+ * 지침 제안 카드 (명세 126 2단계, 서버 agentGuideCard.ts, 12/23 사용자가 고른 시안 A): 에이전트가 바꾸자는 지침의 바뀐 줄을 처음부터 보인다. 새 결정 · 새 규칙이면 들어갈 글 전체다.
  * 단추는 거절 · 승인(「반려」는 이름 사전이 피드백의 「재처리」로 바꾼 말이라, 허락 카드와 같은 「거절」). 승인해야 파일에 들어가고, 그새 파일이 바뀌었으면 넣지 않는다. 잠긴 지침은 승인한 한 번만 들어가고 잠금은 남는다.
+ * 「수정」은 글 상자를 입력란으로 바꾸고 「의견 쓰기」는 에이전트에게 할 말을 적는다 (12/28 사용자 승인 시안 guide-card-plain-edit). 파일 이름과 폴더는 글 상자 밖에 두고 고치지 않는다.
  */
-import type { ReactNode } from 'react'
-import type { Chat, ChatItem } from './api'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { APP_RID, type Chat, type ChatItem } from './api'
 import { answerGuideCard } from './api/agentGuideCard'
 import { t } from './i18n'
 import { qk } from './queries'
 import { href } from './router'
-import { AskFrame, Choices, SpotLine } from './AgentAskFrame'
-import { AskBox, AskHead, AskWhy } from './AgentAskParts'
-import { useCardRun } from './ChangeBox'
+import { errorOf } from './AgentChatParts'
+import { AskFrame, askScope, Choices, SpotLine } from './AgentAskFrame'
+import { AskHead, AskWhy } from './AgentAskParts'
+import { useOpinion } from './AgentOpinion'
+import { FileIcon } from './fileIcons'
+import { forgetKept, useKept } from './keptEdit'
 import { CardLabel } from './parts/Card'
+import { cx } from './parts/cx'
+import { useFitHeight } from './parts/ListArea'
 import { Tag } from './parts/Tag'
 
 export type GuideCardItem = Extract<ChatItem, { kind: 'guide' }>
+type Guide = GuideCardItem['guide']
 
 /** 아직 답할 지침 제안 카드 */
 export const guideCardPending = (it: ChatItem): it is GuideCardItem => it.kind === 'guide' && !it.answer
@@ -22,15 +30,40 @@ export const guideCardPending = (it: ChatItem): it is GuideCardItem => it.kind =
 /** 계약의 COMMON_GUIDE와 같은 값 (값을 가져오면 화면 번들에 zod가 들어간다) */
 const COMMON = 'common'
 const nameOf = (file: string) => file === COMMON ? t('공통 규칙', 'Common rules') : file
-const linkOf = (rid: string, file: string) => file === COMMON ? href({ page: 'settings', part: 'agents', sub: 'rules' }) : href({ page: 'file', rid, path: file })
+const linkOf = (rid: string, file: string) => file === COMMON ? href({ page: 'settings', part: 'agents', sub: 'rules' })
+  : rid === APP_RID ? href({ page: 'docs', view: 'doc', id: file }) : href({ page: 'file', rid, path: file })
+/** 앱 고치기 대화의 카드는 앱 문서를 바꾼다 (12/27) */
+const askOf = (rid: string, g: Guide) => g.fresh === 'decision' ? t('새 결정을 남길까요?', 'Record a new decision?') : g.fresh ? t('새 규칙을 만들까요?', 'Create a new rule?')
+  : rid === APP_RID ? t('앱 문서를 바꿀까요?', 'Change the app document?') : t('지침을 바꿀까요?', 'Change the guidance?')
 const linesOf = (s: string) => s ? s.split('\n') : []
 
-export const GuideCardSpot = ({ it }: { it: GuideCardItem }) => <SpotLine id={it.id}>{t('지침을 바꿀까요?', 'Change the guidance?')} · {nameOf(it.guide.file)}</SpotLine>
+export const GuideCardSpot = ({ rid, it }: { rid: string; it: GuideCardItem }) => <SpotLine id={it.id}>{askOf(rid, it.guide)} · {nameOf(it.guide.file)}</SpotLine>
 
-/** 내용 상자: 바뀔 파일 한 줄(누르면 연다)과 바뀐 줄. 길면 상자 안에서 내린다 */
-function Changes({ rid, guide }: { rid: string; guide: GuideCardItem['guide'] }) {
-  const rows = guide.parts.map((p) => ({ del: linesOf(p.old), add: linesOf(p.new) }))
-  const count = (k: 'del' | 'add') => rows.reduce((n, r) => n + r[k].length, 0)
+/** 글이 들어갈 파일 한 줄 (글 상자 밖, 12/28): 이름은 진하게, 폴더는 옅게. 새 파일은 아직 없어 링크가 아니다. 대신할 옛 결정이 있으면 그 아래 한 줄 */
+function FileLine({ rid, guide: g }: { rid: string; guide: Guide }) {
+  const at = g.file.lastIndexOf('/') + 1, name = g.file === COMMON ? nameOf(g.file) : g.file.slice(at)
+  const tag = g.fresh ? t('새 파일', 'New file') : !g.locked ? '' : rid === APP_RID ? t('잠긴 글', 'Locked text') : t('잠긴 지침', 'Locked guidance')
+  return (
+    <div className="ac-guide-file" data-ui="제안한 파일">
+      <FileIcon name={g.file} />
+      {g.fresh ? <b>{name}</b> : <a data-ui="바뀔 지침 열기" href={linkOf(rid, g.file)}><b>{name}</b></a>}
+      {at > 0 && <span className="muted">{g.file.slice(0, at)}</span>}
+      {tag && <><span className="sp" /><Tag>{tag}</Tag></>}
+      {g.replaces && <div className="ac-guide-old" data-ui="대체할 결정"><span className="muted">{t('승인하면 대체되는 결정', 'Superseded if you approve')}</span> <a href={linkOf(rid, g.replaces.file)}>{g.replaces.title}</a></div>}
+    </div>
+  )
+}
+
+/** 고치는 글 칸: 보던 줄과 같은 왼쪽 자리 · 줄 사이. 목록 입력란(ListArea)은 「- 」를 「•」로 바꿔 보여 쓰지 않는다: 여기서는 파일에 들어갈 글자 그대로다 */
+function TextEdit({ value, onText, focus, label }: { value: string; onText(v: string): void; focus: boolean; label: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null), first = useRef(focus)
+  useFitHeight(ref, value, true)
+  useLayoutEffect(() => { if (first.current) ref.current?.focus({ preventScroll: true }) }, [])
+  return <textarea ref={ref} className="ac-guide-area" rows={1} value={value} aria-label={label} data-ui="제안한 글 고치기" onChange={(e) => onText(e.target.value)} />
+}
+
+/** 글 상자: 바뀌는 글만. 길면 상자 안에서 내린다. texts가 있으면(수정 중) 새 줄이 입력란이 되고 지울 줄은 그대로 보인다 */
+function Changes({ guide, texts, onTexts, focus }: { guide: Guide; texts: string[] | null; onTexts(v: string[]): void; focus: boolean }) {
   const line = (k: 'del' | 'add', s: string, i: number) => (
     <div key={`${k}${i}`} className={`kcard-diff-${k}`}>
       <span className="kcard-diff-sign" role="img" aria-label={k === 'del' ? t('지울 줄', 'Line to remove') : t('새 줄', 'New line')}>{k === 'del' ? '−' : '+'}</span>
@@ -38,46 +71,78 @@ function Changes({ rid, guide }: { rid: string; guide: GuideCardItem['guide'] })
     </div>
   )
   return (
-    <AskBox label={t('바뀔 지침', 'Guidance to change')} ui="바뀔 지침">
-      <div className="ac-guide-file">
-        <a data-ui="바뀔 지침 열기" href={linkOf(rid, guide.file)}>{guide.file === COMMON ? nameOf(guide.file) : <code>{guide.file}</code>}</a>
-        <span className="sp" />
-        {guide.locked && <Tag>{t('잠긴 지침', 'Locked guidance')}</Tag>}
-        <span className="muted">+{count('add')} −{count('del')}</span>
-      </div>
+    <div className={cx('ac-well', texts && 'ac-guide-edit')} role="group" aria-label={t('바뀌는 글', 'Changed text')} data-ui="바뀔 지침">
       <div className="ac-guide-diff">
-        {rows.map((r, i) => <div key={i} className="kcard-diff" data-ui="지침의 바뀐 줄">{r.del.map((s, n) => line('del', s, n))}{r.add.map((s, n) => line('add', s, n))}</div>)}
+        {guide.parts.map((p, i) => (
+          <div key={i} className="kcard-diff" data-ui="지침의 바뀐 줄">
+            {linesOf(p.old).map((s, n) => line('del', s, n))}
+            {texts ? <TextEdit value={texts[i] ?? p.new} focus={focus && i === 0} label={guide.parts.length > 1 ? t(`새 글 ${i + 1}`, `New text ${i + 1}`) : t('새 글', 'New text')} onText={(v) => onTexts(guide.parts.map((x, n) => n === i ? v : texts[n] ?? x.new))} />
+              : linesOf(p.new).map((s, n) => line('add', s, n))}
+          </div>
+        ))}
       </div>
-      {guide.locked && <p className="muted ac-guide-hint">{t('승인하면 이번 한 번만 들어가고, 잠금은 그대로 남습니다.', 'If you approve, only this change is written. The lock stays.')}</p>}
-    </AskBox>
+    </div>
   )
 }
 
-const doneLabel = (it: GuideCardItem) => it.answer === 'applied'
-  ? it.unpushed ? t('지침에 넣음 · GitHub에는 아직', 'Added to the guidance · not on GitHub yet') : t('지침에 넣음', 'Added to the guidance')
-  : it.answer === 'stale' ? t('그새 파일이 바뀌어 넣지 않음', 'Not added: the file changed in the meantime')
-    : t('거절함', 'Declined')
+const doneLabel = (rid: string, it: GuideCardItem) => {
+  const g = it.guide, wait = it.unpushed ? t(' · GitHub에는 아직', ' · not on GitHub yet') : ''
+  switch (it.answer) {
+    case 'applied':
+      if (rid === APP_RID) return t('승인함 · 진행은 글에서 보기', 'Approved · see the progress on the document')
+      if (g.fresh === 'decision') return `${it.texts ? t('고쳐서 결정을 남김', 'Edited and recorded the decision') : t('결정을 남김', 'Recorded the decision')}${wait}`
+      if (g.fresh) return `${it.texts ? t('고쳐서 규칙을 만듦', 'Edited and created the rule') : t('규칙을 만듦', 'Created the rule')}${wait}`
+      return `${it.texts ? t('고쳐서 지침에 넣음', 'Edited and added to the guidance') : t('지침에 넣음', 'Added to the guidance')}${wait}`
+    case 'stale': return g.fresh ? t('그새 파일이 바뀌어 만들지 않음', 'Not created: the files changed in the meantime') : t('그새 파일이 바뀌어 넣지 않음', 'Not added: the file changed in the meantime')
+    case 'said': return t('의견을 보냄', 'Sent a comment')
+    default: return t('거절함', 'Declined')
+  }
+}
 
 export function GuideCard({ chat, it, onError, dock, pager }: { chat: Chat; it: GuideCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
-  const { client, busy, run, settle } = useCardRun(chat, it.id, onError)
-  const answer = (a: 'approve' | 'reject') => run(async () => {
-    await settle(answerGuideCard(chat.id, it.id, a))
-    if (a === 'approve') void client.invalidateQueries({ queryKey: it.guide.file === COMMON ? qk.commonRules : qk.guide(chat.rid, it.guide.file) })
+  const client = useQueryClient()
+  const g = it.guide, scope = askScope(chat.id, it.id)
+  const [busy, setBusy] = useState(false)
+  // 고치던 글은 다른 화면을 보고 와도 남는다 (keptEdit.ts). null = 고치지 않는 중
+  const [texts, setTexts] = useKept<string[] | null>(scope, 'texts', null)
+  const [pressed, setPressed] = useState(false)
+  const run = async (answer: 'approve' | 'reject' | 'say', note?: string) => {
+    setBusy(true)
+    const own = answer === 'approve' && texts?.some((x, i) => x !== g.parts[i]?.new) ? texts : undefined
+    try {
+      client.setQueryData(qk.agentChat(chat.id), await answerGuideCard(chat.id, it.id, answer, { ...(own && { texts: own }), ...(note && { note }) }))
+      forgetKept(scope)
+      if (answer === 'approve') void client.invalidateQueries({ queryKey: g.file === COMMON ? qk.commonRules : chat.rid === APP_RID ? qk.appDocs : g.fresh ? qk.repoFiles(chat.rid) : qk.guide(chat.rid, g.file) })
+    } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
+  }
+  const opinion = useOpinion({
+    scope, busy, send: (note) => void run('say', note),
+    hint: t('↑는 의견만 보냅니다. 파일은 그대로이고 에이전트가 다시 제안합니다. 승인이나 거절을 누르면 의견도 함께 갑니다.', '↑ sends only the comment. The file stays the same and the agent proposes again. Approve or Decline sends the comment with it.'),
   })
   if (it.answer) {
+    const made = !g.fresh || it.answer === 'applied'
     return (
       <AskFrame dock={dock} kind="permit" done ui="지침 제안 카드" className="ac-fbcard"
-        top={<><CardLabel>{doneLabel(it)}</CardLabel><a className="kcard-m" data-ui="바뀔 지침 열기" href={linkOf(chat.rid, it.guide.file)}>{nameOf(it.guide.file)}</a></>} />
+        top={<><CardLabel>{doneLabel(chat.rid, it)}</CardLabel>{made ? <a className="kcard-m" data-ui="바뀔 지침 열기" href={linkOf(chat.rid, g.file)}>{nameOf(g.file)}</a> : <span className="kcard-m">{g.file}</span>}</>} />
     )
   }
   return (
     <AskFrame dock={dock} kind="permit" done={false} ui="지침 제안 카드" className="ac-fbcard"
-      top={<AskHead kind="offer" q={t('지침을 바꿀까요?', 'Change the guidance?')} pager={pager} />}>
-      {it.guide.why && <AskWhy>{it.guide.why}</AskWhy>}
-      <Changes rid={chat.rid} guide={it.guide} />
-      <Choices busy={busy} choices={[
-        { label: t('승인', 'Approve'), ui: '지침 제안 승인', run: () => answer('approve') },
-        { label: t('거절', 'Decline'), ui: '지침 제안 거절', run: () => answer('reject') },
+      top={<AskHead kind="offer" q={askOf(chat.rid, g)} pager={pager} />}>
+      {g.why && <AskWhy>{g.why}</AskWhy>}
+      <FileLine rid={chat.rid} guide={g} />
+      <Changes guide={g} texts={texts} onTexts={setTexts} focus={pressed} />
+      {g.locked && <p className="muted ac-guide-hint">{t('승인하면 이번 한 번만 들어가고, 잠금은 그대로 남습니다.', 'If you approve, only this change is written. The lock stays.')}</p>}
+      {opinion.box}
+      <Choices busy={busy} choices={texts ? [
+        { label: t('고친 글로 승인', 'Approve the edited text'), ui: '고친 글로 승인', disabled: !!g.fresh && !texts.some((x) => x.trim()), run: () => void run('approve', opinion.note) },
+        { label: t('취소', 'Cancel'), ui: '제안한 글 고치기 취소', left: true, run: () => setTexts(null) },
+        opinion.choice,
+      ] : [
+        { label: t('승인', 'Approve'), ui: '지침 제안 승인', run: () => void run('approve', opinion.note) },
+        { label: t('거절', 'Decline'), ui: '지침 제안 거절', run: () => void run('reject', opinion.note) },
+        { label: t('수정', 'Edit'), ui: '제안한 글 수정', left: true, run: () => { setPressed(true); setTexts(g.parts.map((p) => p.new)) } },
+        opinion.choice,
       ]} />
     </AskFrame>
   )

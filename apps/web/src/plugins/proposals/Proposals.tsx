@@ -3,10 +3,14 @@
 // 거른 것은 표 아래 「검수에서 거른 것」, 줄마다 까닭 한 줄 + 「되살리기」. 부품 · 모양은 사용자 피드백 표 · 보고서와 같은 것을 쓴다 (feedback.css)
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { nextScreen } from '@rw/core'
 import { levelOf, REPORT_ID } from '@rw/core/plugins/proposals'
 import { CENTRAL_REPORTER, REPORT_KINDS, REPORT_TYPES, type EvidenceKind, type ReportAnswer, type ReportKind, type ReportLevel, type ReportState, type ReportType, type ReportUrgency, type Screened, type ScreenVerdict } from '@rw/core/contract/proposals'
 import { ComposeBox } from '../../parts/Conversation'
-import { showFeedbackAt } from '../../feedbackFocus'
+import { api } from '../../api'
+import { qk } from '../../queries'
+import { showFeedbackAt, useFeedbackMoves } from '../../feedbackFocus'
+import { feedbackWhen } from '../../feedbackFormat'
 import { flash } from '../../flash'
 import { t } from '../../i18n'
 import { Icon } from '../../icons'
@@ -14,8 +18,10 @@ import { MemoText } from '../../memo'
 import { MoreMenu, type MoreItem } from '../../parts/MoreMenu'
 import { groupMockups, MockupThumbs, mockupUrl } from '../../FeedbackMockups'
 import { PictureGallery, type GalleryPicture } from '../../PictureGallery'
+import { KIND_NAME, LEVEL_NAME, TYPE_NAME } from '../../reportNames'
 import { go } from '../../router'
 import { PROPOSALS_KEY, proposalsApi, type Report, type Reports } from './api'
+import { AgentTag, UserTag } from '../../parts/NameTag'
 import { Tag } from '../../parts/Tag'
 import { Button, IconButton, TextButton } from '../../parts/Button'
 import { PaneHead } from '../../parts/PageHead'
@@ -26,14 +32,10 @@ const PICK_NAME: Record<ReportState, string> = { 올림: t('올림', 'Raised'), 
 const STATE_NAME: Record<ReportState, string> = { 올림: t('올림', 'Raised'), 대기: t('대기', 'Waiting'), 받음: t('받음', 'Accepted'), 거름: t('거름', 'Dropped') }
 const VERDICT_NAME: Record<ScreenVerdict, string> = { 올림: t('올림', 'Raised'), 합침: t('합침', 'Merged'), 거름: t('거름', 'Dropped'), 보류: t('보류', 'Held') }
 const ANSWER_NAME: Record<ReportAnswer, string> = { 받음: t('받음', 'Accepted'), 거절: t('거절', 'Rejected'), 되살림: t('되살림', 'Restored'), 의견: t('의견', 'Note') }
-/** 보고 칸의 값은 파일에 한국어로 남고, 영어 화면에서는 이름만 바꾼다 */
-const KIND_NAME: Record<ReportKind, string> = { 버그: t('버그', 'Bug'), '토큰 낭비': t('토큰 낭비', 'Token waste'), '작업 환경': t('작업 환경', 'Work setup'), 디자인: t('디자인', 'Design'), '도구 · 기능 필요': t('도구 · 기능 필요', 'Tool or feature') }
-const TYPE_NAME: Record<ReportType, string> = { 수정: t('수정', 'Fix'), 제안: t('제안', 'Proposal'), 질문: t('질문', 'Question') }
-const LEVEL_NAME: Record<ReportLevel, string> = { 높음: t('높음', 'High'), 중간: t('중간', 'Medium'), 낮음: t('낮음', 'Low') }
 const URGENCY_NAME: Record<ReportUrgency, string> = { 지금: t('지금', 'Now'), '이번 주': t('이번 주', 'This week'), 언젠가: t('언젠가', 'Someday') }
 const EVIDENCE_NAME: Record<EvidenceKind, string> = { 재현: t('재현', 'Repro'), 측정: t('측정', 'Measure'), 그림: t('그림', 'Picture'), '도구 기록': t('도구 기록', 'Tool log') }
-/** 피드백 표의 시각과 같은 꼴 (올해면 월-일 시:분, feedbackFormat.ts feedbackWhen) */
-const when = (at: string) => `${at.startsWith(`${new Date().getFullYear()}-`) ? at.slice(5, 10) : at.slice(0, 10)} ${at.slice(11, 16)}`
+/** 피드백 표의 시각과 같은 꼴 */
+const when = (at: string) => feedbackWhen(at.slice(0, 10), at.slice(11, 16))
 
 /** 에이전트 제안 자료 (피드백 화면의 갈래 단추도 올림 수를 읽는다) */
 export function useProposals(enabled = true) {
@@ -45,6 +47,10 @@ export const raisedCount = (d: Reports | undefined) => d?.reports.filter((r) => 
 /** focus = 주소가 가리키는 보고 id (#/feedback/proposals/<id>): 그 보고가 든 칩을 고르고 펼친다 */
 export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?: string }) {
   const q = useProposals()
+  // 다음 검수 시각은 설정 › 에이전트의 반복주기와 수면시간에서 (서버를 정했으면 서버의 값, 12/28). 끔이면 시각을 보이지 않는다
+  const settings = useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 })
+  const next = settings.data && nextScreen(settings.data, new Date())
+  const waits = t(`대기 ${q.data?.waiting ?? 0}`, `${q.data?.waiting ?? 0} waiting`)
   const list = useMemo(() => q.data?.reports ?? [], [q.data])
   const count = (p: ReportState) => list.filter((r) => r.state === p).length
   const [picked, setPicked] = useState<ReportState | null>(null)
@@ -54,6 +60,11 @@ export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?
   const aimed = focus ? list.find((x) => x.id === focus) : undefined
   // 주소가 바뀌거나 처음 읽었을 때만: 목록을 다시 읽을 때마다 하면 사용자가 그 뒤에 펼친 제안이 닫힌다
   useEffect(() => { if (aimed) { setPicked(aimed.state); setOpen(aimed.id) } }, [focus, !!aimed]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 펼친 것은 주소에만 적어 focus가 그대로다: 처음 연 제안으로 돌아가는 「합칠 곳」 링크는 여기서 듣는다 (사용자 피드백과 같게, 12/27)
+  useFeedbackMoves((at) => {
+    const r = at.report ? list.find((x) => x.id === at.report) : undefined
+    if (r) { setPicked(r.state); setOpen(r.id) }
+  })
   // 펼친 제안을 주소에도 (사용자 피드백 표와 같게, 12/26)
   useEffect(() => showFeedbackAt({ proposals: true, report: open ?? undefined }), [open])
   const client = useQueryClient()
@@ -89,8 +100,8 @@ export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?
           </div>
           {branches}
           <div className="fbp-tools">
-            {q.data && <span className="muted fbx-next" data-ui="다음 검수">{q.data.running ? t('검수 중', 'Screening now') : t(`다음 검수 ${q.data.next} · 대기 ${q.data.waiting}`, `Next screening ${q.data.next} · ${q.data.waiting} waiting`)}</span>}
-            <Button type="button" data-ui="지금 검수" disabled={screen.isPending || !!q.data?.running} title={t('검수 대화를 지금 엽니다 (하루 3번까지)', 'Open the screening conversation now (up to 3 a day)')} onClick={() => screen.mutate()}>{t('지금 검수', 'Screen now')}</Button>
+            {q.data && <span className="muted fbx-next" data-ui="다음 검수">{q.data.running ? t('검수 중', 'Screening now') : !settings.data ? waits : next ? t(`다음 검수 ${next} · ${waits}`, `Next screening ${next} · ${waits}`) : t(`자동 검수 끔 · ${waits}`, `Automatic screening off · ${waits}`)}</span>}
+            <Button type="button" data-ui="지금 검수" disabled={screen.isPending || !!q.data?.running} title={t('검수 대화를 지금 엽니다 (횟수 제한 없음)', 'Open the screening conversation now (no daily limit)')} onClick={() => screen.mutate()}>{t('지금 검수', 'Screen now')}</Button>
           </div>
         </PaneHead>
         <div className="scroll">
@@ -100,9 +111,9 @@ export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?
             {q.data && !q.data.on && <p className="muted">{t('보고를 둘 피드백 폴더가 없습니다.', 'There is no feedback folder for reports.')}</p>}
             {q.data?.on && (
               <div className="fbp-table-box"><table className="fbp-table" data-ui="에이전트 제안 표">
-                <colgroup><col className="c-when" /><col className="c-who" /><col className="c-kind c-type" /><col className="c-kind c-level" /><col className="c-kind c-urgency" /><col /><col className="c-kind c-screen" /><col className="c-open" /></colgroup>
+                <colgroup><col className="c-when" /><col className="c-who fbp-fold-mid" /><col className="c-kind c-type fbp-fold-mid" /><col className="c-kind c-level fbp-fold-narrow" /><col className="c-kind c-urgency fbp-fold-narrow" /><col /><col className="c-kind c-screen" /><col className="c-open" /></colgroup>
                 <thead><tr>
-                  <th>{t('시각', 'Time')}</th><th>{t('분야', 'Area')}</th><th>{t('유형', 'Type')}</th><th>{t('중요도', 'Importance')}</th><th>{t('긴급성', 'Urgency')}</th><th>{t('내용', 'Report')}</th><th>{t('검수', 'Screening')}</th><th><span className="sr-only">{t('자세히', 'Details')}</span></th>
+                  <th>{t('시각', 'Time')}</th><th className="fbp-fold-mid">{t('분야', 'Area')}</th><th className="fbp-fold-mid">{t('유형', 'Type')}</th><th className="fbp-fold-narrow">{t('중요도', 'Importance')}</th><th className="fbp-fold-narrow">{t('긴급성', 'Urgency')}</th><th>{t('내용', 'Report')}</th><th>{t('검수', 'Screening')}</th><th><span className="sr-only">{t('자세히', 'Details')}</span></th>
                 </tr></thead>
                 <tbody>
                   {rows.length ? rows.flatMap((r) => ReportRow({ r, open: open === r.id, setOpen })) : <tr className="fbp-empty-row"><td colSpan={8}><div className="fbp-empty" data-ui="제안 없음">{pick === '올림' ? t('올라온 제안이 없습니다', 'No raised proposals') : t('고른 검수 · 분야 · 유형의 제안이 없습니다', 'No proposals for this screening, area and type')}</div></td></tr>}
@@ -138,10 +149,10 @@ function ReportRow({ r, open, setOpen }: { r: Report; open: boolean; setOpen(id:
   return [
     <tr key={r.id} className={`fbp-row${open ? ' on' : ''}${r.state === '올림' ? '' : ' fbp-row-quiet'}`} data-ui="제안 줄" data-ui-item={r.id} onClick={() => setOpen(open ? null : r.id)}>
       <td className="mono fbp-when">{when(r.at)}</td>
-      <td className="fbp-cell">{KIND_NAME[r.kind]}</td>
-      <td className="fbp-cell">{TYPE_NAME[type]}</td>
-      <td className="fbp-cell">{importance === '높음' ? <b>{LEVEL_NAME[importance]}</b> : LEVEL_NAME[importance]}</td>
-      <td className="fbp-cell">{URGENCY_NAME[urgency]}</td>
+      <td className="fbp-cell fbp-fold-mid">{KIND_NAME[r.kind]}</td>
+      <td className="fbp-cell fbp-fold-mid">{TYPE_NAME[type]}</td>
+      <td className="fbp-cell fbp-fold-narrow">{importance === '높음' ? <b>{LEVEL_NAME[importance]}</b> : LEVEL_NAME[importance]}</td>
+      <td className="fbp-cell fbp-fold-narrow">{URGENCY_NAME[urgency]}</td>
       <td className="fbp-cell-text" title={r.what}>{r.what}{dropped && r.screen && <WhyLine r={r} />}</td>
       <td className="fbp-cell-state"><ScreenState r={r} /></td>
       <td className="fbp-cell-open">{dropped && !r.rejected ? <Restore r={r} /> : <IconButton type="button" sm className="fbp-open" aria-expanded={open} aria-label={`${open ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${r.what.slice(0, 40)}`} onClick={(ev) => { ev.stopPropagation(); setOpen(open ? null : r.id) }}>{Icon.forward}</IconButton>}</td>
@@ -257,11 +268,11 @@ function ReportPictures({ paths }: { paths: string[] }) {
 /** 보고한 대화의 이름: 중앙은 대화 id 대신 central로 적힌다 (12/2) */
 const chatName = (chat: string) => (chat === CENTRAL_REPORTER ? t('중앙 대화', 'the central conversation') : chat)
 
-interface Say { key: string; me: boolean; who: string; at: string; text: ReactNode; tag?: string; changes?: string[] }
+interface Say { key: string; me: boolean; who: string; /** 이름 태그 옆의 말 (보고한 대화) */ from?: string; at: string; text: ReactNode; tag?: string; changes?: string[] }
 
 /** 대화: 에이전트가 먼저(보고), 검수 말풍선, 내 답. 상태가 바뀐 것은 말풍선 밖 「ㄴ」 줄 */
 function Talk({ r }: { r: Report }) {
-  const says: Say[] = [{ key: 'report', me: false, who: t(`${r.by ?? 'Claude'} · ${chatName(r.chat)}에서`, `${r.by ?? 'Claude'} · in ${chatName(r.chat)}`), at: r.at, text: t(`앱 문제를 보고했습니다: ${r.what}`, `Reported an app problem: ${r.what}`) }]
+  const says: Say[] = [{ key: 'report', me: false, who: r.by ?? 'Claude', from: t(`${chatName(r.chat)}에서`, `in ${chatName(r.chat)}`), at: r.at, text: t(`앱 문제를 보고했습니다: ${r.what}`, `Reported an app problem: ${r.what}`) }]
   if (r.screen) says.push({ key: 'screen', me: false, who: t('검수', 'Screening'), at: r.screen.at, text: r.screen.reasons.join(' '), changes: [r.screen.before ? t(`상태 — ${r.screen.before} → ${r.screen.verdict} (다시 판정)`, `Status — ${VERDICT_NAME[r.screen.before]} → ${VERDICT_NAME[r.screen.verdict]} (judged again)`) : t(`상태 — 검수 대기 → ${r.screen.verdict}`, `Status — waiting → ${VERDICT_NAME[r.screen.verdict]}`), t(`검수 — 근거 ${r.screen.reasons.length}줄을 적음`, `Screening — wrote ${r.screen.reasons.length} lines`)] })
   for (const [i, x] of (r.answers ?? []).entries()) says.push({ key: `a${i}`, me: true, who: t('나', 'Me'), at: x.at, tag: ANSWER_NAME[x.answer], text: x.note ?? (x.answer === '받음' ? t('피드백으로 옮김', 'Moved to feedback') : x.answer === '되살림' ? t('거른 것을 되살림', 'Restored') : t('거절함', 'Rejected')) })
   says.sort((a, b) => a.at.localeCompare(b.at))
@@ -269,7 +280,7 @@ function Talk({ r }: { r: Report }) {
     <ol className="fbt-list" data-ui="주고받은 기록">
       {says.map((s) => [
         <li key={s.key} className={`fbt-item${s.me ? ' me' : ''}`} data-ui={s.me ? '사용자 글' : '에이전트 글'}>
-          <div className="fbt-who">{s.who} · {when(s.at)}</div>
+          <div className="fbt-who">{s.me ? <UserTag /> : <AgentTag by={s.who} />}{s.from && <span>{s.from}</span>}<span>{when(s.at)}</span></div>
           <div className={s.me ? 'ac-me fbt-bub' : 'fbt-bub fbt-bub-ag'}>{s.tag && <Tag className="fbt-tag">{s.tag}</Tag>}{s.text}</div>
         </li>,
         s.changes && <li key={`${s.key}-c`} className="fbt-item"><Changes list={s.changes} /></li>,
@@ -283,6 +294,6 @@ function Changes({ list }: { list: string[] }) {
   const [open, setOpen] = useState(false)
   const title = t(`변경사항 ${list.length}`, `${list.length} changes`)
   return <div className="kcard-thread">{open
-    ? <><div className="kcard-thread-head">{title} <TextButton type="button" onClick={() => setOpen(false)}>{t('접기', 'Collapse')}</TextButton></div>{list.map((c) => <div key={c} className="kcard-thread-say">{c}</div>)}</>
+    ? <><div className="kcard-thread-head">{title} <TextButton type="button" onClick={() => setOpen(false)}>{t('접기', 'Collapse')} ‹</TextButton></div>{list.map((c) => <div key={c} className="kcard-thread-say">{c}</div>)}</>
     : <button type="button" className="kcard-thread-line" aria-expanded={false} onClick={() => setOpen(true)}>{title} ›</button>}</div>
 }

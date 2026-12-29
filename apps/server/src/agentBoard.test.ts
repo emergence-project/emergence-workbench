@@ -72,6 +72,14 @@ describe('중앙이 관리하는 대화', () => {
     expect(k({}, [ask()], false)).toBe(true)
     expect(k({}, [ask({ plan: '1. 하나' })])).toBe(true)
   })
+
+  it('질문 카드는 바로 사용자 차례이고, 허락 카드로 펼치지 않게 wait · ask를 주지 않는다 (12/27 피드백)', () => {
+    const questions = [{ question: '어느 쪽으로 할까요?', header: '쪽', multi: false, options: [{ label: 'A' }, { label: 'B' }] }]
+    const row = boardKid(chat('k', { state: 'waiting', items: [ask({ tool: 'AskUserQuestion', summary: '어느 쪽으로 할까요?', does: undefined, questions } as Partial<Extract<ChatItem, { kind: 'ask' }>>)] }), { central: true })
+    expect(row).toMatchObject({ turn: true, now: '어느 쪽으로 할까요?' })
+    expect(row).not.toHaveProperty('wait')
+    expect(row).not.toHaveProperty('ask')
+  })
 })
 
 describe('지금 하는 일', () => {
@@ -91,6 +99,13 @@ describe('지금 하는 일', () => {
     expect(now({ state: 'error', items: [user('고쳐'), error('API Error: 500')], ci: 'pending', pr }).now).toBe('API Error: 500')
     expect(now({ items: [user('고쳐'), said('올렸습니다')], ci: 'pending', pr }).now).toBe('검사 결과를 기다립니다')
     expect(now({ state: 'running', items: [user('고쳐'), said('## 진행\n\n색을 고칩니다.\n둘째 줄')] }).now).toBe('색을 고칩니다.')
+  })
+
+  it('줄 선 대화는 무엇을 기다리는지 적는다 (12/26)', () => {
+    expect(boardKid(chat('k', { state: 'queued' }), { central: true, why: 'cpu' }).now).toBe('CPU에 여유가 생기면 시작합니다')
+    expect(now({ state: 'queued' }).now).toBe('자리가 나면 시작합니다')
+    // 업데이트 기다림: 화면 입력란(AgentChats.tsx)과 같은 말
+    expect(boardKid(chat('k', { state: 'queued' }), { central: true, why: 'restart' }).now).toBe('업데이트 기다림이 끝나면 시작합니다')
   })
 
   it('새 지시를 받은 뒤에는 앞 차례의 마지막 글을 보이지 않는다: 진행 중인 할 일을 보인다', () => {

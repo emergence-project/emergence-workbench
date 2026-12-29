@@ -1,7 +1,7 @@
 /* 논문 라이브러리 (PapersPage.tsx) */
-.stage.pl.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, 300px); }
-/* 오른쪽 사이드바가 에이전트 대화일 때는 다른 화면의 에이전트 칸과 같은 폭 */
-.stage.pl.with-side:not(.pl-open):has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
+.stage.pl.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w); }
+/* 에이전트 대화일 때는 좁은 폭에서도 본문 아래로 내리지 않고 옆에 둔다 */
+.stage.pl.with-side:not(.pl-open):has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w); }
 /* 정보 창을 열어 본문이 좁아지면 머리줄을 두 줄로: 위 왼쪽 무엇 · 오른쪽 보기, 아래 정렬 (정렬이 보기 버튼을 덮지 않게) */
 .stage.pl > .pane { container: pl-pane / inline-size; }
 @container pl-pane (max-width: 760px) {
@@ -38,26 +38,39 @@
 .pl-grip { color: var(--text-3); font-size: var(--fs-2xs); letter-spacing: -2px; }
 .pl-colreset { display: block; margin: var(--sp-1) var(--sp-2) 2px; }
 
-/* 더하기 카드: 빈 목록에서도 카드 높이 (모양은 AddRow, styles/parts/add-row.css) */
-.pl-add.as-card { min-height: 280px; }
-
 /* 카드 */
-/* 카드 격자 (CardGrid fixed, 목록 페이지 부품) */
-.pl-cards { padding: var(--sp-4); }
-/* 논문 카드 (12/1 카드 틀 .kcard): 미리보기 칸에 표지, 상단줄 제목, 본문줄 저자 · 연도, 하단줄 프로젝트 · PDF 자리 · 코멘트 */
-.pl-cards > .pl-card { grid-template-rows: auto auto auto 1fr; }
-.pl-card .kcard-pv > .pl-cover { margin: 0; border-radius: 0; }
-.pl-card > .kcard-bot { align-self: end; }
-.pl-cover { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: var(--r-md); background: var(--bg-sunken); overflow: hidden; margin-bottom: var(--sp-1); }
+/* 카드 보기 (PaperCards.tsx, 명세 153): 위에서부터 분야 칩 · 더하기 줄 · 분야마다 묶은 카드 격자 */
+.pl-cards { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.pl-cards > .pl-add { margin: 0; width: 100%; }
+.pl-fields { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.pl-fields > .tag { margin: 0; }
+.pl-group > .sec-head { margin-bottom: var(--sp-2); }
+.pl-group > .wg-more { margin-top: var(--sp-2); }
+/* 가로 카드 (카드 틀 .kcard.pv-left): 왼쪽 표지, 오른쪽 제목(줄이지 않음) · 저자 · 연도 · 칩, 맨 아래 프로젝트 · PDF 자리 · 기록 */
+.pl-card { grid-template-rows: auto 1fr auto; container: pl-card / inline-size; }
+/* 부품 예외: 한 줄 제목도 여러 줄 제목처럼 저자 바로 위에 붙인다 */
+.pl-card > .kcard-top { min-height: 0; }
+.pl-cover { position: relative; display: block; width: var(--pl-cover-width); height: 100%; min-height: calc(var(--pl-cover-width) * 4 / 3); background: var(--bg-sunken); overflow: hidden; }
+.pl-card-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1); }
+.pl-card-chips .tag { margin: 0; }
+/* 분류 없는 카드에는 「＋ 분류」만 (고르기 부품의 「분류 없음」 글은 묶음 이름이 이미 말한다) */
+.pl-card-chips .subject-chips > .muted { display: none; }
 .pl-cover canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; }
 .pl-cover.drawn canvas { opacity: 1; }
-.pl-cover-text { position: absolute; inset: 0; padding: var(--sp-3); font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text-2); line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; }
+.pl-cover-text { position: absolute; inset: 0; padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-3); font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; }
+.pl-cover-text.has-venue > .ico { display: none; }
+/* 좁은 창에서 한 줄에 둘일 때: 표지를 줄이고, 낱말이 끊기는 저널 이름 대신 아이콘과 연도만 */
+@container pl-card (max-width: 320px) {
+  .pl-cover { --pl-cover-width: var(--pl-cover-width-sm); }
+  .pl-cover-text.has-venue > .ico { display: inline-flex; }
+  .pl-cover-venue { display: none; }
+}
 .pl-card-sub { display: block; font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-card-cm { display: inline-flex; align-items: center; gap: 2px; }
 .pl-card-cm .ico svg { width: 12px; height: 12px; }
 
 /* 오른쪽 사이드바: 고른 논문 */
-.pl-rs { background: var(--bg-side); }
+.pl-rs { background: var(--bg); }
 /* 목록의 정보 칸(InfoOrAgent): 머리줄이 칸 맨 위 가장자리까지, 그 아래만 스크롤 */
 .stage.pl:not(.pl-open) > .kh-side.pl-rs { padding: 0; gap: 0; overflow: hidden; }
 .pl-ax { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); }
@@ -74,6 +87,10 @@
 /* 프로젝트 이름은 알약 .tag.label, 빼기 ×는 태그 부품의 안 단추 (12/1 태그 통일: 자리별 글 크기 · 여백을 뺌) */
 .pl-rs-chips > .tag { margin: 0; }
 .pl-rs-body p { margin: 0; }
+/* 부품 예외: 칸 폭을 채운 버튼의 글을 가운데에 */
+.pl-abs > .btn { justify-content: center; text-align: center; }
+/* 정보 칸 맨 위의 초록과 「본문 보기」. 줄 높이는 접기(.clamp)가 세는 1.55와 같게 */
+.pl-abs-text { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); line-height: 1.55; overflow-wrap: anywhere; }
 
 /* 설정 › 논문 PDF 폴더 */
 .pl-folders > .set-desc { max-width: none; }
@@ -86,10 +103,12 @@
 .pl-folder-add .btn { flex: none; }
 
 /* 논문 하나 열기: 가운데 PDF, 오른쪽 사이드바 정보 · 기록 (오른쪽 레일로 고른다). 접었을 때(with-side 없음)는 옆 칸을 비워 두지 않는다 (12/26: 폭 그대로 빈 칸이 남았고, 폰에서는 본문이 55px만 남았다) */
-.stage.pl.pl-open.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, 380px); }
+.stage.pl.pl-open.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w); }
 .pl-open .pane-head .muted { white-space: nowrap; flex: none; }
 .pl-open .pane-head .btn { flex: none; }
 .pl-open .pl-rs { display: flex; flex-direction: column; min-height: 0; }
+/* 정보 칸의 안쪽 여백은 다른 화면처럼 .note-info의 것 하나: 사이드바(.kh-side)의 여백과 겹치지 않게 가장자리까지 */
+.pl-open .pl-rs > .pl-rs-body { margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-4)) calc(-1 * var(--sp-5)); }
 .pl-open .pl-rs .rs-col { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* 숨긴 기록 칸 (정보를 보는 동안에도 내려 두지 않는다, AgentSide.tsx InfoOrAgent) */
 .pl-open .pl-rs .rs-col[hidden] { display: none; }
@@ -99,7 +118,6 @@
 .pr-info p { margin: 0; }
 .pr-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-title); line-height: 1.4; }
 .pr-abstract { line-height: 1.7; font-size: var(--fs-sm); }
-.pr-hint { font-size: var(--fs-xs); }
 .pr-none { display: grid; place-items: center; padding: var(--sp-6); }
 /* 좁은 창: 정보 · 기록 창을 옆에 두면 본문(PDF · 목록)이 몇 px만 남는다. 본문을 위에, 창을 아래에 쌓는다.
    연 논문은 창이 380px라 태블릿 폭(1000px 아래)부터, 목록은 폰 폭부터 */
@@ -107,7 +125,7 @@
   .stage.pl.pl-open.with-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .stage.pl.pl-open.with-side > .pl-rs { border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; }
 }
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   .stage.pl.with-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .stage.pl.with-side > .pl-rs { border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; }
 }

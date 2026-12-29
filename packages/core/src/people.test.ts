@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAuthorOf, nameKey, normalizePeople, orgOf, personId, suggestPeople } from './people.js'
+import { isAuthorOf, mergePeople, nameKey, normalizePeople, orgOf, paperKeys, personId, sameReason, suggestPeople } from './people.js'
 
 describe('네트워킹의 사람', () => {
   it('이름을 성과 첫 글자로 읽는다', () => {
@@ -61,5 +61,31 @@ describe('네트워킹의 사람', () => {
     const s = suggestPeople(authors, [{ name: 'Ada E. Example' }])
     expect(s).toEqual([{ name: 'Bea Sample', count: 4 }, { name: 'Theo Tester', count: 2, aliases: ['T. Tester'] }])
     expect(suggestPeople(["D{\\'e}nes Sample", "Sample, D\\'enes"], [])).toEqual([{ name: 'Dénes Sample', count: 2 }])
+  })
+})
+
+describe('프로필 합치기와 논문 제외', () => {
+  it('같은 사람일 근거: 이메일 · Semantic Scholar ID · 성과 이니셜. 한글 이름과 영문 이름은 모른다', () => {
+    expect(sameReason({ name: 'Bea Sample', email: 'B@x.org' }, { name: '배예시', emails: ['b@x.org'] })).toBe('email')
+    expect(sameReason({ name: 'Bea Sample', s2: '7' }, { name: '배예시', s2: '7' })).toBe('s2')
+    expect(sameReason({ name: 'Bea Sample' }, { name: 'B. Sample' })).toBe('name')
+    expect(sameReason({ name: 'Bea Sample' }, { name: '배예시' })).toBeNull()
+  })
+
+  it('하나만 둘 수 있는 값은 앞의 것을 쓰고 뒤의 것은 메모에 남긴다. 자리는 앞에 있던 곳', () => {
+    const r = mergePeople([], [{ name: 'Gus Grey' }, { name: 'B. Sample', homepage: 'https://b.example', s2: '2', note: 'later' }, { name: 'Bea Sample', homepage: 'https://a.example', s2: '1', star: true }, { name: 'Zed' }], 'bea-sample', 'b-sample', 'Bea Sample')
+    expect(r.lost).toBe(false)
+    expect(r.people.map((p) => p.name)).toEqual(['Gus Grey', 'Bea Sample', 'Zed'])
+    expect(r.people[1]).toEqual({ name: 'Bea Sample', aliases: ['B. Sample'], note: 'later · https://b.example · Semantic Scholar 2', star: true, homepage: 'https://a.example', s2: '1' })
+  })
+
+  it('개수 제한에 걸려 잃는 것이 있으면 lost', () => {
+    const affs = (k: string) => [1, 2, 3].map((n) => `${k}${n}`)
+    expect(mergePeople([], [{ name: 'A B', affiliations: affs('x') }, { name: 'C D', affiliations: affs('y') }], 'a-b', 'c-d', 'A B').lost).toBe(true)
+  })
+
+  it('논문은 arXiv · DOI · 제목으로 가리킨다', () => {
+    expect(paperKeys({ title: 'Same Work!', doi: '10.1/A' })).toEqual(['doi:101a', 'title:samework'])
+    expect(paperKeys({ key: 'k' })).toEqual(['key:k'])
   })
 })

@@ -2,7 +2,7 @@
  * 에이전트 설정 (설정 › 에이전트). 앱 설정 파일(config.yaml)의 `agents:`에 저장한다.
  * instructions: 기록의 지시를 누가 언제 하는지 (10/16 사용자 결정 "설정에서 조절할 수 있게 하자").
  * questions: 기록의 질문을 누가 언제 하는지 (10/28 23:07 피드백 "질문 따로 지시 따로"). 값은 instructions와 같은 셋이고, 저장된 값이 없으면 instructions를 이어받는다.
- *   manual  = 맥의 Claude가 하지 않는다. 에이전트 세션이 MCP list_records로 집어 간다 (10/15까지의 동작)
+ *   manual  = 맥의 Claude가 하지 않는다. 에이전트 세션이 MCP record_list로 집어 간다 (10/15까지의 동작)
  *   instant = 지시를 남기면 맥의 Claude가 바로 한다
  *   daily   = 하루 한 번 at 시각에 대기 중인 지시를 모아 한다
  * 맥의 Claude는 한 번에 하나씩 차례로 돈다 (여러 개가 함께 떠 메모리를 다 쓰지 않게).
@@ -27,6 +27,8 @@ export type FeedbackPick = (typeof FEEDBACK_PICKS)[number]
 export const FEEDBACK_MERGES = ['green', 'approved', 'never'] as const
 export type FeedbackMerge = (typeof FEEDBACK_MERGES)[number]
 export const FEEDBACK_MINUTES = [10, 20, 30, 60] as const
+/** 에이전트 제안의 검수를 앱이 저절로 여는 반복주기 (시간, 12/28 하루 검수 횟수를 대신함). 0 = 끔, 처음 값 6. 시각의 계산은 screen-schedule.ts. 서버를 정했으면 서버의 값 */
+export const SCREEN_EVERY = [0, 2, 3, 4, 6, 8, 12, 24] as const
 /**
  * 피드백 돕기 (11/23 피드백 "이 맥에서도 에이전트가 피드백을 처리하게", 안 A): 서버가 아닌 맥이 서버의 자리가 찼을 때 넘치는 피드백을
  * 한 번에 몇 개까지 맡을지. 0 = 돕지 않음. 이 맥의 값이라 서버로 보내지 않는다 (맡길지는 서버가 정한다, deviceServer.ts의 DeviceHub)
@@ -75,6 +77,11 @@ export interface AgentSettings {
   feedback: FeedbackPick
   merge: FeedbackMerge
   minutes: number
+  /** 에이전트 제안의 검수를 저절로 여는 반복주기 (SCREEN_EVERY, 시간, 0 = 끔) */
+  screenEvery: number
+  /** 검수를 저절로 열지 않는 수면시간의 시작과 끝 (HH:00). 끝나는 때부터 반복주기를 센다. 둘이 같으면 수면시간 없음 */
+  sleepFrom: string
+  sleepTo: string
   /** 피드백 돕기: 서버가 넘칠 때 이 맥이 한 번에 맡는 수 (0 = 끔) */
   helper: number
   per: Record<AgentPrefKind, AgentPref>
@@ -101,26 +108,28 @@ export interface AgentSettings {
   agent?: AgentPrefKind
   /** 개발 기간 보고 규칙을 끈 때만 'off' (12/12, 설정 › 관리자 · 개발자). 이 컴퓨터의 값 (서버로 보내지 않는다) */
   devReport?: 'off'
-  /** 에이전트가 터미널 출력을 읽는 것을 끈 때만 'off' (12/14). 이 컴퓨터의 값 */
+  /** 터미널 출력 읽기를 끈 환경 (명세 138). 없으면 모두 켬. 이 컴퓨터의 값 */
+  terminalOff?: ChatEnv[]
+  /** 앞 버전이 읽는 값 (12/14): 한 환경에서라도 껐으면 'off'. 지금은 terminalOff를 본다 */
   terminalRead?: 'off'
 }
 
 /**
  * 앱이 정하는 값 (12/2, 시안 「에이전트 설정 탭 넷」 3절, 결정 8 C 「앱이 정하는 값도 고칠 수 있게」).
- * chats = 동시에 도는 대화 수 (앱이 컴퓨터 크기로 정한 상한보다 낮추기만, 서버 appMemory.ts chatCap).
+ * chats = 사용자가 고른 동시 실행 수 (없으면 자동: 메모리와 CPU에 여유가 있는 만큼, 서버 appMemory.ts chatRoom).
  * compactCentralPct · compactOtherPct = 자동 압축 기준 (모델 컨텍스트 창 전체의 %): 중앙 대화 · 그 밖의 대화 (12/2 사용자 결정 「대화 종류별로 나눔, 퍼센트로」, 시안 i-pct).
  * 12/2 첫 판의 토큰 창 한 값 compact는 읽을 때 두 칸의 %로 옮긴다 (normalizeLimits)
  */
 export interface AgentLimits { chats?: number; compactCentralPct?: number; compactOtherPct?: number }
-/** 동시 실행 수로 고를 수 있는 가장 큰 값 (서버 appMemory.ts CHAT_MAX와 같다) */
-export const CHAT_PICK_MAX = 8
+/** 동시 실행 수로 고를 수 있는 가장 큰 값 (12/26 「상한 올리는 것 가능하게 하자」, 전에는 8). 실제로는 컴퓨터마다의 안전 상한까지만 돈다 (서버 appMemory.ts chatCap) */
+export const CHAT_PICK_MAX = 32
 /** 자동 압축 기준으로 고를 수 있는 % (모델 창 전체 기준). 지금 Claude 모델은 창이 100만이라 10% = 약 10만 토큰 */
-export const COMPACT_PCTS = [10, 15, 20, 30, 50] as const
+export const COMPACT_PCTS = [10, 15, 20, 30, 40, 50] as const
 /**
- * 자동 압축 기준의 처음 값 (12/2 사용자 결정): 중앙 15% · 그 밖의 대화 30%. 잰 값이 아니라 판단이다:
- * 중앙은 일이 자주 바뀌어 일찍 줄이고, 한 가지 일을 길게 하는 대화는 앞 맥락을 오래 둔다 (그 전에는 모든 대화가 창 20만 = 약 16.7만에서, 11/23)
+ * 자동 압축 기준의 처음 값: 중앙 15% (12/2 사용자 결정) · 그 밖의 대화 40% (12/27 사용자 결정, 12/2에는 30%). 잰 값이 아니라 판단이다:
+ * 중앙은 일이 자주 바뀌어 일찍 줄이고, 한 가지 일을 길게 하는 대화는 앞 맥락을 오래 둔다 (12/2 전에는 모든 대화가 창 20만 = 약 16.7만에서, 11/23)
  */
-export const COMPACT_DEFAULTS = { central: 15, other: 30 } as const
+export const COMPACT_DEFAULTS = { central: 15, other: 40 } as const
 /** 모델의 창을 아직 모를 때(첫 차례 전) 보는 값: 지금 Claude 모델(Opus · Sonnet · Haiku · Fable 5.x)은 모두 100만 */
 export const MODEL_WINDOW_GUESS = 1_000_000
 /** Claude Code는 응답 몫(약 2만)과 여유(약 1.3만)를 남기고 줄인다: 12만일 때 8.7만에서 줄었다 (11/23 대화 기록). 차례 끝 줄 · 「이 대화」 막대가 재는 선은 창에서 이만큼 뺀 값 */
@@ -157,7 +166,7 @@ const pctPick = (v: unknown): number | undefined => COMPACT_PCTS.find((x) => x =
 /**
  * 바꾸기 몸 · 저장된 값의 limits: 칸이 null이면 지워 앱이 정하게, 없으면 지금 값을 둔다.
  * 옛 한 값 compact(토큰 창, 12/2 첫 판이나 옛 버전의 맥 · 서버가 보낸 것)는 두 칸 모두의 %로 옮긴다 (pctFromOldWindow): 사용자가 직접 고른 자리를 두 줄 모두 거의 그대로 둔다.
- * 고르지 않았으면 compact가 없으므로 새 처음 값(중앙 15% · 그 밖 30%)이 된다
+ * 고르지 않았으면 compact가 없으므로 지금 처음 값(COMPACT_DEFAULTS)이 된다
  */
 function normalizeLimits(raw: unknown, base: AgentLimits | undefined): AgentLimits | undefined {
   const src: { chats?: unknown; compact?: unknown; compactCentralPct?: unknown; compactOtherPct?: unknown } = raw && typeof raw === 'object' ? raw : {}
@@ -183,7 +192,7 @@ export const DEFAULT_AGENT_PREFS: Record<AgentPrefKind, AgentPref> = {
   gemini: { trust: 'ask', role: 'both' },
 }
 
-export const DEFAULT_AGENT_SETTINGS: AgentSettings = { instructions: 'manual', questions: 'manual', at: '09:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, per: DEFAULT_AGENT_PREFS, review: 'off', kinds: defaultKinds(DEFAULT_AGENT_PREFS['claude-code'].trust) }
+export const DEFAULT_AGENT_SETTINGS: AgentSettings = { instructions: 'manual', questions: 'manual', at: '09:00', feedback: 'manual', merge: 'green', minutes: 30, screenEvery: 6, sleepFrom: '00:00', sleepTo: '11:00', helper: 0, per: DEFAULT_AGENT_PREFS, review: 'off', kinds: defaultKinds(DEFAULT_AGENT_PREFS['claude-code'].trust) }
 
 /** 저장된 값이나 요청 값을 믿지 않고, 고를 수 있는 값만 남긴다 */
 export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): AgentSettings {
@@ -199,6 +208,10 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     feedback: (FEEDBACK_PICKS as readonly unknown[]).includes(src.feedback) ? src.feedback as FeedbackPick : base.feedback,
     merge: (FEEDBACK_MERGES as readonly unknown[]).includes(src.merge) ? src.merge as FeedbackMerge : base.merge,
     minutes: (FEEDBACK_MINUTES as readonly unknown[]).includes(src.minutes) ? src.minutes as number : base.minutes,
+    // 12/28 전의 하루 검수 횟수(screens)는 끔(0)만 이어받는다. 나머지 횟수는 처음 주기로 읽는다
+    screenEvery: SCREEN_EVERY.find((n) => n === src.screenEvery) ?? (src.screens === 0 ? 0 : base.screenEvery),
+    sleepFrom: INSTRUCTION_HOURS.find((h) => h === src.sleepFrom) ?? base.sleepFrom,
+    sleepTo: INSTRUCTION_HOURS.find((h) => h === src.sleepTo) ?? base.sleepTo,
     helper: FEEDBACK_HELPERS.find((h) => h === src.helper) ?? base.helper ?? 0,
     per: normalizePrefs(src.per, base.per),
     review: has(REVIEW_MODES, src.review) ? src.review : base.review,
@@ -211,7 +224,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
     ...((v) => v && { agent: v })(has(AGENT_PREF_KINDS, src.agent) ? src.agent : base.agent),
     ...((v) => v === 'off' && { devReport: v })(has(DEV_REPORTS, src.devReport) ? src.devReport : base.devReport),
-    ...((v) => v === 'off' && { terminalRead: v })(has(DEV_REPORTS, src.terminalRead) ? src.terminalRead : base.terminalRead),
+    ...((v) => v.length > 0 && { terminalOff: v, terminalRead: 'off' as const })(normalizeTerminal(src, current)),
   }
 }
 
@@ -234,6 +247,23 @@ function normalizeFree(raw: unknown, base: readonly ChatEnv[] | undefined): Chat
   on.delete('central')
   return CHAT_ENVS.filter((e) => on.has(e))
 }
+
+/**
+ * 터미널 출력 읽기를 끈 환경 (명세 138). 바꾸기 몸은 환경마다 끔 · 켬이고 (예: { project: true }), terminalRead는 앞 버전 화면의 스위치 하나라 모든 환경에 듣는다.
+ * 저장된 값을 읽을 때 옛 terminalRead: 'off'는 모든 환경의 끔이다. 읽지 못하는 값도 모두 끈다
+ */
+function normalizeTerminal(src: Record<string, unknown>, current: AgentSettings | undefined): ChatEnv[] {
+  const raw = src.terminalOff
+  if (!current) {
+    if (Array.isArray(raw) && raw.length) return raw.every((e) => has(CHAT_ENVS, e)) ? CHAT_ENVS.filter((e) => raw.includes(e)) : [...CHAT_ENVS]
+    return (raw === undefined || Array.isArray(raw)) && (src.terminalRead === undefined || src.terminalRead === 'on') ? [] : [...CHAT_ENVS]
+  }
+  const off = new Set<ChatEnv>(src.terminalRead === 'off' ? CHAT_ENVS : src.terminalRead === 'on' ? [] : current.terminalOff)
+  for (const [k, v] of Object.entries(rec(raw))) if (has(CHAT_ENVS, k)) { if (v === true) off.add(k); else if (v === false) off.delete(k) }
+  return CHAT_ENVS.filter((e) => off.has(e))
+}
+/** 이 환경의 대화가 터미널 출력을 읽나 */
+export const readsTerminal = (s: Pick<AgentSettings, 'terminalOff'>, env: ChatEnv): boolean => !s.terminalOff?.includes(env)
 
 /**
  * 새 대화의 시작 권한 · 모델 · 노력. 기본(base) 하나를 모든 대화가 쓴다 (명세 138 「에이전트 설정을 줄이는 표」).

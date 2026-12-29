@@ -3,10 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { isProtected } from '@rw/core'
 import { AboutInfo } from '../AboutInfo'
 import { ABOUT_INDEX } from '../about/pages'
 import type { AppDocFile, AppDocs, AppDocWrite } from '../api'
 import { qk } from '../queries'
+import { setRightMode } from '../rightSide'
 import { DocView } from './DocView'
 import { LockSwitch } from './LockSwitch'
 import { docsModel } from './model'
@@ -29,6 +31,7 @@ let client: QueryClient
 beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0 })
   client = new QueryClient()
+  setRightMode('info')
 })
 const draw = (node: ReactNode) => renderToStaticMarkup(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
 const at = (path: string, list = listOf()) => { const lock = model(list).lock(path); return lock ? draw(<LockSwitch path={path} lock={lock} />) : '' }
@@ -50,6 +53,19 @@ describe('잠금 스위치', () => {
     for (const [html, why] of [[at('AGENTS.md'), '코드에 고정된'], [draw(<LockSwitch path="docs/[a].md" lock={{ on: true, why: 'name' }} />), '특수한 글자'], [at(LIST), '.agents/rules/ 폴더째'], [at(DOC, listOf({ locks: null })), '목록을 읽지 못해']] as const) {
       expect(sw(html), why).toContain('disabled'); expect(sw(html), why).toContain('aria-checked="true"'); expect(html).toContain(why)
     }
+  })
+  it('글을 연 화면의 자물쇠가 잠긴 글 목록과 같다 (C17)', () => {
+    const marked = (path: string, o: Partial<AppDocs> = {}) => {
+      const list = listOf(o), locks = list.locks
+      client.setQueryData(qk.appDocs, list)
+      client.setQueryData(qk.appDocFile(path), { path, from: null, text: '# 글\n', hash: 'a'.repeat(64), approved: null, size: 1, updated: null, locked: isProtected(path, locks ?? []), fullPath: null } satisfies AppDocFile)
+      const head = draw(<DocView model={model(list)} path={path} rightOpen={false} onSaved={() => {}} />)
+      return head.includes('data-ui="잠김"')
+    }
+    for (const locks of [LOCKS, [DOC], []]) for (const path of [DOC, FORM, LIST, 'AGENTS.md']) expect(marked(path, { locks }), `${path} · ${locks.join(' ')}`).toBe(isProtected(path, locks))
+    // 파일의 답이 오기 전에도 목록으로 정한다
+    client.clear(); client.setQueryData(qk.appDocs, listOf())
+    for (const path of [DOC, FORM]) expect(draw(<DocView model={model()} path={path} rightOpen={false} onSaved={() => {}} />).includes('data-ui="잠김"'), path).toBe(isProtected(path, LOCKS))
   })
   it('도는 앱의 목록이 아직 전과 같으면 언제 적용되는지 보인다. 바뀌는 중에는 보이지 않는다', () => {
     const later = (path: string, o: Partial<AppDocs> = {}) => { const l = listOf(o); return at(path, { ...l, docs: l.docs.map((d) => (d.path === path ? { ...d, lockLater: true } : d)) }) }

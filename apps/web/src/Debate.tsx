@@ -5,18 +5,20 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { roomName } from '@rw/core'
 import type { DebateSeat, DebateStage } from '@rw/core/contract/agentChats'
-import { agentChatsApi, type Chat, type ChatEffort, type ChatItem } from './api'
-import { AGENT_KINDS, effortsOf, modelFamilies, useAgentKinds, useModels } from './AgentPick'
+import { agentChatsApi, type AgentKind, type Chat, type ChatEffort, type ChatItem, type ModelChoice } from './api'
+import { AGENT_KINDS, effortsOf, familyOf, modelFamilies, pickFamily, useAgentKinds, useModels } from './AgentPick'
 import { isClaude, isCustomAgent } from './agentKind'
 import { EFFORT_NAME, effortLabel } from './ModelPick'
 import { Seg, TallyChip, tallyText, V_NAME, Who, type ComposerRoom } from './CentralRoom'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { MemberError } from './MemberError'
 import { MemoText } from './memo'
 import { qk } from './queries'
 import { go } from './router'
 import { Select } from './parts/Select'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { Tag } from './parts/Tag'
 
 /** 계약의 DEBATE_STAGES와 같은 차례 (값을 가져오면 화면 번들에 zod가 들어간다) */
 const DEBATE_STAGES: DebateStage[] = ['answer', 'critique', 'revise', 'sum']
@@ -54,14 +56,14 @@ export function DebateStrip({ chat }: { chat: Chat }) {
 export function DebateMember({ it }: { it: Extract<ChatItem, { kind: 'member' }> }) {
   const stage = it.stage!
   const tally = it.votes && it.votes.length >= 2 ? tallyText(it.votes) : undefined
-  const body = it.text ? <MemoText text={it.text} /> : it.error ? <span className="error-text">! {it.error}</span> : <span className="muted">{t('답하는 중…', 'Answering…')}</span>
+  const body = it.text ? <MemoText text={it.text} /> : it.error ? <MemberError agent={it.by} error={it.error} /> : <span className="muted">{t('답하는 중…', 'Answering…')}</span>
   return (
     <li className={`room-member debate-member ${stage}`} data-ui="토론 답" title={new Date(it.at).toLocaleString()}>
       <div className="room-member-h">
         <span className="debate-stage">{STAGE_NAME[stage]}{it.round && stage !== 'answer' && stage !== 'sum' ? ` ${it.round}` : ''}</span>
         <Who agent={it.by} />{it.label && <span className="debate-label">{t(`답 ${it.label}`, `Answer ${it.label}`)}</span>}
         {it.prev && it.verdict && <span className="verdict-stance" data-ui="입장 바꿈">{t(`입장 바꿈 · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`, `Changed · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`)}{it.bare && <span data-ui="근거 없는 바꿈" data-tip={t('「새 근거:」 없이 판정을 바꿨습니다', 'Changed the verdict without a "New reason:" line')}> · {t('근거 없음', 'no reason')}</span>}</span>}
-        {it.verdict && <span className="verdict-chip" data-ui="판정">{t('판정', 'Verdict')} · {V_NAME[it.verdict]}</span>}
+        {it.verdict && <Tag className="verdict-tag" data-ui="판정">{t('판정', 'Verdict')} · {V_NAME[it.verdict]}</Tag>}
         {tally && <TallyChip split={tally.split} data-ui="판정 모음">{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</TallyChip>}
       </div>
       {body}
@@ -104,21 +106,44 @@ export function DebateEnd({ chat, onError }: { chat: Chat; onError(m: string): v
 const EFFORT_KEYS: ChatEffort[] = ['low', 'medium', 'high', 'xhigh', 'max']
 const effortName = (x: string) => { const k = EFFORT_KEYS.find((y) => y === x); return k ? EFFORT_NAME[k] : effortLabel(x) }
 
+/**
+ * 모델에 노력을 붙인 값(예: x/high)으로만 고르는 에이전트인가 (12/29): Claude와 Codex는 노력을 따로 받지만,
+ * 그 밖(Gemini · 더한 에이전트)은 목록에 있는 값 그대로가 아니면 모델을 적용하지 못한다
+ */
+const joined = (agent: AgentKind) => !isClaude(agent) && agent !== 'codex'
+/** 자리에서 모델 묶음(base)을 고른 값. 노력이 붙는 에이전트는 목록의 값 그대로, 나머지는 묶음과 노력을 따로 */
+export function seatModel(seat: DebateSeat, base: string, list: ModelChoice[]): DebateSeat {
+  const { model: was, effort, ...rest } = seat
+  const f = base ? modelFamilies(list).find((x) => x.base === base) : undefined
+  if (!joined(seat.agent)) return { ...rest, ...(base && { model: base }), ...(effort && { effort }) }
+  return f ? { ...rest, model: pickFamily(f, was ? familyOf(was, list).suffix : '') } : rest
+}
+
 /** 자리 한 줄: 에이전트 · 모델 · 생각 (× 빼기) */
 function SeatRow({ seat, role, onPick, onRemove, disabled }: { seat: DebateSeat; role?: string; onPick(s: DebateSeat): void; onRemove?(): void; disabled?: string }) {
   const list = useModels(seat.agent)
   const fams = modelFamilies(list).filter((f) => f.base !== 'default')
-  const fam = fams.find((f) => f.base === seat.model)
-  const efforts: string[] = isClaude(seat.agent) ? effortsOf(seat.model ?? 'default', list) : (fam ?? fams[0])?.variants.map((v) => v.suffix) ?? []
+  const one = joined(seat.agent), at = seat.model ? familyOf(seat.model, list) : undefined
+  const fam = one ? at?.family : fams.find((f) => f.base === seat.model)
+  // 전에 노력 없이 저장한 모델은 적용되지 않는다: 고른 것처럼 보이지 않고 다시 고르게 한다
+  const stale = one && !!fam?.variants.length && !at?.suffix && !list.some((m) => m.value === seat.model)
+  const efforts: string[] = isClaude(seat.agent) ? effortsOf(seat.model ?? 'default', list) : one ? (stale ? [] : fam?.variants.map((v) => v.suffix) ?? []) : (fam ?? fams[0])?.variants.map((v) => v.suffix) ?? []
+  const pickEffort = (x: string) => {
+    if (one) { const v = fam?.variants.find((y) => y.suffix === x); if (v) onPick({ ...seat, model: v.value }); return }
+    const { effort: _e, ...rest } = seat
+    onPick(x ? { ...rest, effort: EFFORT_KEYS.find((k) => k === x) } : rest)
+  }
   return (
     <div className="debate-seat" data-ui="토론 자리" data-ui-item={roomName(seat.agent)}>
       <Who agent={seat.agent} />{role && <span className="muted">{role}</span>}
-      <Select mini aria-label={t('모델', 'Model')} data-ui="토론 모델" value={seat.model ?? ''} onChange={(e) => { const { model: _m, ...rest } = seat; onPick(e.target.value ? { ...rest, model: e.target.value } : rest) }}>
+      <Select mini aria-label={t('모델', 'Model')} data-ui="토론 모델" value={stale ? '?' : one ? fam?.base ?? seat.model ?? '' : seat.model ?? ''} onChange={(e) => onPick(seatModel(seat, e.target.value, list))}>
         <option value="">{t('기본 모델', 'Default model')}</option>
+        {seat.model && !fam && <option value={seat.model}>{seat.model}</option>}
+        {stale && <option value="?" disabled>{t(`${fam!.name} · 다시 고르기`, `${fam!.name} · pick again`)}</option>}
         {fams.map((f) => <option key={f.base} value={f.base}>{f.name}</option>)}
       </Select>
-      {efforts.length > 0 ? <Select mini aria-label={t('노력', 'Effort')} data-ui="토론 생각" value={seat.effort ?? ''} onChange={(e) => { const { effort: _e, ...rest } = seat; onPick(e.target.value ? { ...rest, effort: EFFORT_KEYS.find((k) => k === e.target.value) } : rest) }}>
-        <option value="">{t('노력 기본', 'Default effort')}</option>
+      {efforts.length > 0 ? <Select mini aria-label={t('노력', 'Effort')} data-ui="토론 생각" value={one ? at?.suffix ?? '' : seat.effort ?? ''} onChange={(e) => pickEffort(e.target.value)}>
+        {!one && <option value="">{t('노력 기본', 'Default effort')}</option>}
         {efforts.map((x) => <option key={x} value={x}>{effortName(x)}</option>)}
       </Select> : <span />}
       {onRemove ? <IconButton sm data-ui="토론 참가자 빼기" aria-label={t('참가자 제거', 'Remove participant')} data-tip={disabled ?? t('참가자 제거', 'Remove participant')} disabled={!!disabled} onClick={onRemove}>{Icon.x}</IconButton> : <span />}

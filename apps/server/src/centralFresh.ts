@@ -22,10 +22,10 @@ const kidLine = (k: CentralKid): string => {
   return `- ${k.id} · ${where} · 「${k.title}」 · ${stateName(k)}${pr}${k.report ? ` — ${oneLine(k.report, LINE)}` : ''}`
 }
 
-/** 대화에서 앞 내용을 요약한 횟수와 마지막 시각 (자동 · /compact 모두). 대화는 마지막 400줄만 두므로 그 안의 것 */
-export function compactions(items: readonly ChatItem[]): { count: number; last?: string } {
-  const all = items.filter((i): i is Extract<ChatItem, { kind: 'compact' }> => i.kind === 'compact')
-  return { count: all.length, ...(all.length && { last: all.at(-1)!.at }) }
+/** 대화에서 앞 내용을 요약한 횟수와 마지막 시각 (자동 · /compact 모두). 대화는 마지막 400줄만 두므로 잘린 앞줄의 것(cutCompacts)을 더한다 (12/28 피드백) */
+export function compactions(c: { items: readonly ChatItem[]; cutCompacts?: number }): { count: number; last?: string } {
+  const all = c.items.filter((i): i is Extract<ChatItem, { kind: 'compact' }> => i.kind === 'compact')
+  return { count: (c.cutCompacts ?? 0) + all.length,...(all.length && { last: all.at(-1)!.at }) }
 }
 
 /** Feedback the user has to answer: one line each in the summary handed to a fresh Central */

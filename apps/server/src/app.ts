@@ -23,6 +23,10 @@ import { checkReplies, replies } from './contract.js'
 import { registerApiIndex } from './routes/apiIndex.js'
 import { registerResearches } from './routes/researches.js'
 import { registerSettings } from './routes/settings.js'
+import { registerSettingsNow } from './routes/settingsNow.js'
+import { AppActivity, setAppActivity } from './appActivity.js'
+import { AppHistory, noteError, setAppHistory } from './appHistory.js'
+import { registerAppHistory } from './routes/appHistory.js'
 import { registerAppFolders } from './routes/appFolders.js'
 import { registerAppBox } from './routes/appBox.js'
 import { AppPassword, PasswordRefused } from './appPassword.js'
@@ -83,6 +87,7 @@ import { registerNetwork } from './routes/network.js'
 import { registerNoteTrash } from './routes/noteTrash.js'
 import { registerWriteCopies } from './routes/writeCopies.js'
 import { registerDocs } from './routes/docs.js'
+import { registerAgentMoves } from './routes/agentMoves.js'
 import { registerSearch } from './routes/search.js'
 import { registerLearn } from './routes/learn.js'
 import { registerNotes } from './routes/notes.js'
@@ -112,11 +117,13 @@ import type { RepoIO } from './githubRepos.js'
 import { AppPageKey, AppTicket } from '@rw/core/contract/phone'
 import { PAGE_PATH, registerKeyGate, TICKET_PATH, type KeyMode } from './appKey.js'
 import { machineName } from './backup.js'
-import { deviceKeyOk } from './deviceServer.js'
+import { deviceKeyOk, readServerConfig } from './deviceServer.js'
+import { keepAwake } from './keepAwake.js'
+import { repeat } from './scheduler.js'
 import { EventSockets, fromOtherServer } from './eventSockets.js'
 import { registerContractGuard } from './sharedContract.js'
 import { registerChatPlace, type ChatPlaceDeps } from './routes/chatPlace.js'
-import { GithubAccount, sampleGithubFetch } from './githubAccount.js'
+import { GithubAccount, githubScope, sampleGithubFetch } from './githubAccount.js'
 import { memorySecretStore, secretStore } from './secretStore.js'
 import { registerAccount } from './routes/account.js'
 import { setUiSource } from './agentUiFiles.js'
@@ -241,6 +248,8 @@ export const READ_ONLY_REQUESTS = new Set([
   'DELETE /api/memos/:id',
   'POST /api/memos/:id/feedback',
   'POST /api/app/update',
+  // 화면의 오류는 설정 폴더의 앱 이력에만 쓴다
+  'POST /api/app-history/screen',
   'POST /api/app/restart',
   'POST /api/devices/:name/update',
   'POST /api/devices/remote-update',
@@ -252,6 +261,9 @@ export const READ_ONLY_REQUESTS = new Set([
 
 export function buildApp(opts: AppOptions): FastifyInstance & { registry: Registry } {
   const registry = new Registry(opts.configDir)
+  const version = opts.appRepo?.running ?? opts.bundled?.commit
+  setAppHistory(new AppHistory(opts.configDir, version))
+  setAppActivity(new AppActivity(opts.configDir, version))
   // 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태를 현황 · 검사 · 개요가 읽게 한다
   setPluginStates(registry.plugins, opts.plugins ?? SERVER_PLUGINS)
   setUserLatexFilesDir(opts.configDir)
@@ -389,7 +401,11 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     const e = err as { statusCode?: number; message?: string; stack?: string }
     const status = e.statusCode ?? 500
     // 500은 서버 로그에 남긴다 (logger: false라 여기 말고는 흔적이 없어, 화면에 "500"만 보이고 원인을 못 찾는다)
-    if (status >= 500) console.error(`[${_req.method} ${_req.url}] ${e.stack ?? e.message ?? String(err)}`)
+    if (status >= 500) {
+      console.error(`[${_req.method} ${_req.url}] ${e.stack ?? e.message ?? String(err)}`)
+      // 앱 이력에는 주소 대신 라우트 꼴(/api/x/:id)을 적는다: 같은 오류가 하나로 묶이고 프로젝트 이름이 들지 않는다
+      noteError({ kind: 'server', title: `${status} ${_req.method} ${_req.routeOptions.url ?? '?'}: ${e.message ?? String(err)}`, text: e.stack ?? e.message ?? String(err) })
+    }
     return reply.status(status).send({ error: e.message ?? t('알 수 없는 오류', 'Unknown error') } satisfies ErrorReply)
   })
 
@@ -475,7 +491,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   })
   const clients = () => sockets.windows()
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다
-  const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }))
+  const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }), undefined, githubScope(opts))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
   const password = opts.appPassword ?? new AppPassword(opts.configDir)
   const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account, password }
@@ -501,6 +517,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     },
   } : undefined)
   registerSettings(app, ctx)
+  registerSettingsNow(app, ctx)
+  registerAppHistory(app, ctx)
   registerAppFolders(app, ctx)
   registerAppVersion(app, ctx)
   registerAppBox(app, ctx)
@@ -541,16 +559,24 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAccount(app, ctx, runBackup)
   const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
   registerPhone(app, phone, seePhone)
-  registerMultiDevice(app, ctx, () => phoneSeen.host !== null)
+  const realMac = !!opts.port && !opts.sandbox && process.platform === 'darwin'
+  registerMultiDevice(app, ctx, () => phoneSeen.host !== null, realMac || !!opts.sandbox)
   // serve 설정은 tailscaled가 기억하므로, 시작할 때 읽어 폰에서 오는 요청을 받을 준비를 한다 (Tailscale이 늦게 켜지면 준비될 때까지 다시 읽는다)
   const port = opts.port
   if (port) { const stop = readPhoneUntilReady(() => phone.status(port), seePhone, () => phoneSeen); app.addHook('onClose', async () => stop()) }
+  // 이 맥을 서버로 정했거나 폰에서 보기를 켰으면 저절로 잠자지 않게 한다 (keepAwake.ts, 12/29). 설정에서 끌 수 있다. 실사용 맥만: 시험과 예제 모드는 포트나 실제 설정이 없다
+  if (realMac) {
+    const awake = keepAwake(() => ctx.registry.keepAwake && (phoneSeen.host !== null || readServerConfig([opts.backup?.dir, opts.personalDir])?.machine === machineName()))
+    repeat(app, { first: 10_000, every: 60_000, run: async () => awake.check() })
+    app.addHook('onClose', async () => awake.stop())
+  }
   registerLatexSetup(app, ctx)
   registerTex(app, ctx)
   registerNetwork(app, ctx)
   registerNoteTrash(app, ctx)
   registerWriteCopies(app, ctx)
   registerDocs(app, ctx)
+  registerAgentMoves(app, ctx)
   registerSearch(app, ctx)
   registerLearn(app, ctx)
   registerNotes(app, ctx)

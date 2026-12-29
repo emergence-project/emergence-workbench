@@ -115,7 +115,7 @@ export function registerPluginRoutes(app: FastifyInstance, ctx: RouteContext, pl
     const { routes, manifest } = p
     void app.register(async (scope) => {
       scope.addHook('onRequest', async () => {
-        if (!pluginInstalled(manifest, ctx.registry.plugins)) throw new WorkbenchError(404, t(`${manifest.name.ko} 기능이 제거되어 있습니다. 설정 › 기능에서 설치하세요`, `${manifest.name.en} is removed. Install it in Settings › Features`))
+        if (!pluginInstalled(manifest, ctx.registry.plugins)) throw new WorkbenchError(404, t(`${manifest.name.ko} 기능이 제거되어 있습니다. 설정 › 확장 기능에서 설치하세요`, `${manifest.name.en} is removed. Install it in Settings › Extensions`))
       })
       routes(scope, ctx)
     })

@@ -6,7 +6,7 @@ import YAML from 'yaml'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceAccountJob } from '@rw/core/contract/devices'
 import { buildApp } from './app.js'
-import { deviceAuthOf } from './claudeAccounts.js'
+import { deviceAuthOf } from './loginOutput.js'
 import { devicePath, otherDevices, setDeviceJobs, writeDevice, type DeviceRecord } from './devices.js'
 import { DeviceHub, JOB_HOLD_MS, SERVER_FILE, markJob, readServerConfig, replyFromServer } from './deviceServer.js'
 import { samplePhone } from './phone.js'
@@ -101,12 +101,12 @@ describe('API: 계정 일', () => {
     fs.writeFileSync(path.join(backup, SERVER_FILE), 'machine: far-server\nurl: https://far-server.example\nsecret: s3cret\nat: "2026-11-20T00:00:00Z"\n')
     const calls: { url: string; key: string | null; body: Record<string, unknown> }[] = []
     let reply: Record<string, unknown> = { devices: [], logout: false, jobs: [ADD, LOGIN] }
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-      calls.push({ url, key: new Headers(init.headers).get('x-rw-device-key'), body: JSON.parse(String(init.body)) })
-      return new Response(JSON.stringify(url.endsWith('/beat') ? reply : { ok: true }), { status: 200 })
-    })
+    const server: typeof fetch = async (url, init) => {
+      calls.push({ url: String(url), key: new Headers(init?.headers).get('x-rw-device-key'), body: JSON.parse(String(init?.body)) })
+      return new Response(JSON.stringify(String(url).endsWith('/beat') ? reply : { ok: true }), { status: 200 })
+    }
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
-    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone(), chatPlace: { fetch: server, socket: () => ({ on: () => {}, close: () => {} }) } })
     const ran: string[] = []
     setDeviceJobs('codex', { busy: () => false, run: (j) => { ran.push(j.op) } })
     setDeviceJobs('claude', { busy: () => false, run: () => { throw new Error('그 기기에 그 계정이 없습니다') } })

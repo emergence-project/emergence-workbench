@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
-import { fetchArxiv, OPENABLE, openWithSystem } from './materials.js'
+import { APP_OPENABLE } from '@rw/core'
+import { fetchArxiv, openWithSystem } from './materials.js'
 import { app, hasLatex, makeRepo, R, repo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -14,8 +15,8 @@ describe('자료 (논문·발표자료)', () => {
   })
 
   it('웹 쪽은 시스템 앱(브라우저)으로 연다', () => {
-    for (const f of ['a.html', 'a.HTM', 'a.pdf']) expect(OPENABLE.test(f)).toBe(true)
-    for (const f of ['a.html.command', 'html', 'a.webloc']) expect(OPENABLE.test(f)).toBe(false)
+    for (const f of ['a.html', 'a.HTM', 'a.pdf']) expect(APP_OPENABLE.test(f)).toBe(true)
+    for (const f of ['a.html.command', 'html', 'a.webloc']) expect(APP_OPENABLE.test(f)).toBe(false)
   })
 
   it('이름이 문서여도 링크의 실제 대상이 실행 파일이면 열지 않는다', async () => {

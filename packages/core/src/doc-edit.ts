@@ -2,10 +2,11 @@
  * 앱 문서에서 사용자가 고치고 승인하고 답할 때 글을 바꾸는 함수 (명세 133 PR 5). 글을 받아 글을 돌려준다: 파일 · git · 네트워크를 쓰지 않는다.
  * 건드리지 않은 줄은 바이트까지 그대로다. 줄 끝(CRLF)도 그 글의 것을 따른다. 서버(appDocsWrite.ts)와 화면이 함께 쓴다.
  */
-import { APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, unfenced, type SpecDoc } from './spec-doc.mjs'
+import { approvalLine, APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, specSection, unfenced, type SpecDoc } from './spec-doc.mjs'
 import { readTodo, TODO_FILE } from './dev-status.mjs'
 import { foldPath, protectedPaths } from './chat-protected.js'
 import { askRulesFor, denyWritePaths, FIXED_PROTECTED, okProtectedPath, protectedGroups } from './protected-edit.js'
+import { approvalHead, approvalNote, isReport, REPORT_PARTS, reportRanges, seenLines } from './spec-doc.mjs'
 
 // ---------- 고치는 방식 ----------
 /** 직접 고치는 글의 길이 한도. 넘으면 말로 먼저 고친다 */
@@ -63,6 +64,8 @@ export function setFront(text: string, fields: Partial<Record<FrontField, string
     if (at >= 0) lines.splice(at, 1, ...(v ? [line] : []))
     else if (v) lines.splice(lines.length - 1, 0, line)
   }
+  // 칸이 하나도 남지 않으면 머리말도 없다: 빈 머리말(---만 두 줄)은 읽는 쪽이 본문으로 읽는다
+  if (lines.length === 2) return body
   return lines.join(eol) + eol + body
 }
 
@@ -129,25 +132,50 @@ export const privateIn = (s: string): string | null => PRIVATE.exec(s)?.[0] ?? n
 /** 앞의 글에 없던 비공개 글 (이미 있던 것은 그 글을 고친 사람의 것이다) */
 export const newPrivate = (before: string, after: string): string | null => docHunks(before, after).flatMap((h) => h.add).map(privateIn).find((x) => x !== null) ?? null
 
-/** 줄을 고르는 일은 울타리 밖만 보고, 바꾸는 일은 원문의 줄에 한다 */
-export { edit as editLines, rangeOf as sectionRange }
+/** 줄을 고르는 일은 읽는 쪽과 같은 줄(seenLines)을 보고, 바꾸는 일은 원문의 줄에 한다 */
+export { edit as editLines, rangesOf as sectionRanges }
 function edit(text: string, f: (seen: string[], raw: string[]) => boolean): string | null {
   const { front, body } = splitFront(text), eol = eolOf(text), raw = body.split(/\r?\n/)
-  return f(unfenced(body), raw) ? front + raw.join(eol) : null
+  return f(seenLines(body), raw) ? front + raw.join(eol) : null
 }
 const PENDING = /^(\s*)(?:승인 전|미승인|아직[^.]*)\.?(?:\s*\d{4}-\d{2}-\d{2} 앱에서 승인을 취소함\.?)?\s*/
-const headAt = (seen: string[]) => seen.findIndex((l) => /^\*\*승인\.\*\*|^## 승인[ \t]*$/.test(l))
-/** 「승인」 칸의 첫 글이 있는 줄 (견줌 줄과 괄호뿐인 설명은 지나친다) */
-const firstIn = (seen: string[], at: number) => seen.findIndex((l, i) => i > at && !!l.trim() && !/^[-*_(\s]*견줌:/.test(l) && !/^\([^()]*\)$/.test(l.trim()))
+const headAt = (seen: string[]) => { const head = approvalHead(seen); return seen.findIndex((l) => head.test(l)) }
+/** 「승인」 칸이 없는 글의 끝에 그 칸을 만든다 */
+const addApproval = (seen: string[], raw: string[], words: string, ...more: string[]) => { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', ...(isReport(seen) ? ['## 12. 승인', '', words] : [`**승인.** ${words}`]), ...more, '') }
+/** 「승인」 칸의 첫 글이 있는 줄 (견줌 줄과 괄호뿐인 설명은 지나친다). 새 양식은 다음 `##` 제목 앞까지만 본다: 빈 「승인」 칸 뒤에 다른 칸이 있어도 그 칸에 적지 않게 */
+const firstIn = (seen: string[], at: number) => {
+  const next = isReport(seen) ? seen.findIndex((l, i) => i > at && /^##[ \t]+\S/.test(l)) : -1
+  return seen.findIndex((l, i) => i > at && (next < 0 || i < next) && !!l.trim() && !/^[-*_(\s]*견줌:/.test(l) && !approvalNote(l))
+}
+/** 「승인」 칸의 머리가 제목 줄인가 (아니면 글이 이어 적힌 「**승인.** …」이다) */
+const isHeadLine = (l: string) => /^##[ \t]/.test(l)
 
-/** 단추로 한 승인을 적는 말. sum = 그때 다섯 칸의 해시 */
-export const approvalWords = (day: string, commit: string, sum?: string) => `${day} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\`${sum ? ` · 칸 \`${sum.slice(0, 12)}\`` : ''}.`
-/** 「승인」 칸의 첫 줄에 승인을 적는다. 앞의 승인과 사용자의 말은 그 아래에 남긴다. 칸이 없으면 글 끝에 만든다 */
+/** 단추로 한 승인을 적는 말. sum = 그때 다섯 칸의 해시. first = 대화에서 먼저 승인한 날: 맨 앞에 두어야 승인한 날이 그대로여서 그 뒤에 합친 PR이 진행에서 빠지지 않는다 */
+export const approvalWords = (day: string, commit: string, sum?: string, first?: string | null) => `${first ? `${first} 대화에서 승인 · ` : ''}${day} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\`${sum ? ` · 칸 \`${sum.slice(0, 12)}\`` : ''}.`
+/** 앱의 「승인」 단추로 한 승인인가: 지금의 승인 줄만 본다 (취소한 승인은 그 아래에 남아 있다) */
+export const pressedInApp = (text: string): boolean => /\d{4}-\d{2}-\d{2} 앱에서 「승인」 단추를 누름/.test(approvalLine(text))
+/** 「건드릴 영역」의 「고위험:」 줄에 전체 경로로 적은 파일. 줄에 파일과 쉼표 · 가운뎃점 말고 다른 말이 있으면 그 줄은 세지 않는다: 고친다는 뜻인지 앱이 풀이하지 않는다. 다른 줄에 딸린 줄(들여쓴 줄)도, 화면에서 가려질 수 있는 HTML이 든 글도 세지 않는다 */
+export function writtenFiles(text: string): string[] {
+  const { body } = specFrontMatter(text), area = specSection(body, '건드릴 영역') ?? ''
+  if (body.includes('<!--') || /<[a-z/]/i.test(area)) return []
+  return area.split('\n').flatMap((l) => {
+    const list = /^ ?(?:[-*]\s+)?고위험:((?:[\s,·]*`[^`\s*]+`)+)\s*\.?\s*$/.exec(l)?.[1] ?? ''
+    return [...list.matchAll(/`([^`]+)`/g)].map((m) => m[1]!).filter((p) => !p.endsWith('/'))
+  })
+}
+/**
+ * 앱에서 한 번 더 승인하면 달라지는 명세인가: 대화에서 말로 승인했고, 고위험 파일을 적었다. 카드 없이 합칠 때 앱은 앱에서 누른 승인만 센다 (12/26 사용자 결정).
+ * 처음 승인과 같은 것을 본다: 「내가 읽을 것」이 다 있고, 다른 에이전트가 지금의 글과 견준 결과가 「맞음」이다. 승인한 뒤 칸이 바뀐 명세는 「진행 승인」으로 다시 승인한다
+ */
+export const approvableAgain = (spec: SpecDoc, text: string): boolean =>
+  spec.kind === 'spec' && !spec.design && spec.approved && !spec.archived && spec.state !== '완료' && !spec.changedSections.length
+  && !spec.gaps.length && !!spec.compare?.ok && !spec.compare.stale && !pressedInApp(text) && writtenFiles(text).length > 0
+/** 「승인」 칸의 첫 줄에 승인을 적는다. 앞의 승인과 사용자의 말은 그 아래에 남긴다. 칸이 없으면 글 끝에 만든다. 승인한 글에는 머리말의 status를 두지 않는다 (.agents/specs/README.md 「꼴」). 취소하면 cancelDoc이 다시 적는다 */
 export function approveDoc(text: string, words: string): string {
-  return edit(text, (seen, raw) => {
+  return edit(setFront(text, { status: '' }), (seen, raw) => {
     const at = headAt(seen)
-    if (at < 0) { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', `**승인.** ${words}`, ''); return true }
-    const inline = raw[at]!.startsWith('## ') ? null : raw[at]!.slice('**승인.**'.length)
+    if (at < 0) { addApproval(seen, raw, words); return true }
+    const inline = isHeadLine(raw[at]!) ? null : raw[at]!.slice('**승인.**'.length)
     if (inline?.trim()) {
       const rest = PENDING.test(inline) ? inline.replace(PENDING, '').trim() : null
       raw.splice(at, 1, `**승인.** ${words}${rest ? ` ${rest}` : ''}`, ...(rest === null ? ['', inline.trim()] : []))
@@ -165,9 +193,10 @@ export function cancelDoc(text: string, day: string): string | null {
   if (!specApproval(text).approved) return null
   const words = `승인 전. ${day} 앱에서 승인을 취소함.`
   const out = edit(text, (seen, raw) => {
-    const at = headAt(seen), inline = raw[at]!.startsWith('## ') ? '' : raw[at]!.slice('**승인.**'.length).trim()
+    const at = headAt(seen), inline = isHeadLine(raw[at]!) ? '' : raw[at]!.slice('**승인.**'.length).trim()
     if (inline) raw.splice(at, 1, `**승인.** ${words}`, '', `취소한 승인: ${inline}`)
-    else { const first = firstIn(seen, at); raw[first] = `취소한 승인: ${raw[first]!.trim()}`; raw.splice(first, 0, words, '') }
+    // firstIn은 다음 `##` 제목 앞까지만 본다: 거기에 없어도 승인한 글이므로 승인 줄은 반드시 있다
+    else { const found = firstIn(seen, at), first = found < 0 ? seen.indexOf(approvalLine(text), at) : found; raw[first] = `취소한 승인: ${raw[first]!.trim()}`; raw.splice(first, 0, words, '') }
     return true
   })!
   return setFront(out, { status: '승인 기다림' })
@@ -178,14 +207,14 @@ export function compareDoc(text: string, line: string): string {
     const old = seen.findIndex((l) => /^[-*\s]*견줌:/.test(l))
     if (old >= 0) { raw[old] = line; return true }
     const at = headAt(seen)
-    if (at < 0) { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', '**승인.** 승인 전.', '', line, ''); return true }
+    if (at < 0) { addApproval(seen, raw, '승인 전.', '', line); return true }
     const inline = /^\*\*승인\.\*\*\s*\S/.test(raw[at]!), first = inline ? at : firstIn(seen, at)
     raw.splice((first >= 0 ? first : at) + 1, 0, '', line)
     return true
   })!
 }
 
-/** 물음 하나 아래에 답을 적는다. 이미 답했거나 물음이 없으면 null. id = Q1, 번호 없는 물음(「내가 읽을 것」의 그 칸)은 Q */
+/** 물음 하나 아래에 답을 적는다. 이미 답했거나 물음이 없으면 null. id = Q1, 번호 없는 물음(「승인할 내용」의 「정할 것」)은 Q */
 function answerIn(seen: string[], raw: string[], from: number, to: number, id: string, words: string): boolean {
   const q = id === 'Q' ? /^(\s*)[-*][ \t]+\*\*정할 것\.\*\*/ : new RegExp(`^(\\s*)[-*][ \\t]+(?:\\*\\*)?${id}\\.`)
   const at = seen.findIndex((l, i) => i >= from && i < to && q.test(l))
@@ -202,17 +231,28 @@ function answerIn(seen: string[], raw: string[], from: number, to: number, id: s
   raw.splice(last + 1, 0, `${pad}  - 답: ${words}`)
   return true
 }
-const rangeOf = (seen: string[], name: string): [number, number] | null => {
-  const at = seen.findIndex((l) => new RegExp(`^(?:\\*\\*${name}(?:\\s*\\([^)]*\\))?\\.?\\*\\*|#{2,6}[ \\t]+(?:\\d+\\.[ \\t]*)?${name}[ \\t]*$)`).test(l))
-  if (at < 0) return null
-  const end = seen.findIndex((l, i) => i > at && /^(?:\*\*[^*]+\.\*\*|#{1,6}[ \t])/.test(l))
-  return [at, end < 0 ? seen.length : end]
+/** 새 양식의 번호 없는 물음: 「정할 것」 칸 전체(두 번 적었으면 둘 다)가 물음 하나라 글이 있는 마지막 줄 아래에 답을 적는다 */
+function answerPart(seen: string[], raw: string[], parts: [number, number][], words: string): boolean {
+  const at = parts.flatMap(([from, to]) => seen.slice(from + 1, to).flatMap((l, i) => (l.trim() ? [from + 1 + i] : [])))
+  if (!at.length || at.some((i) => /^\s*[-*][ \t]+(?:답:[ \t]*\S|(?:\*\*)?Q\d+\.)/.test(seen[i]!))) return false
+  raw.splice(at.at(-1)! + 1, 0, `  - 답: ${words}`)
+  return true
 }
-/** 명세 · 목표의 물음에 답을 적는다 */
+/** 그 이름의 칸들 [머리 줄, 끝). 새 양식은 같은 이름을 두 번 적으면 읽는 쪽(specSection)이 둘 다 읽으므로 모두 준다. 옛 양식은 첫 칸 하나다 */
+const rangesOf = (seen: string[], name: string): [number, number][] => {
+  if (isReport(seen) && REPORT_PARTS.some((x) => x === name)) return reportRanges(seen, name)
+  const at = seen.findIndex((l) => new RegExp(`^(?:\\*\\*${name}(?:\\s*\\([^)]*\\))?\\.?\\*\\*|#{2,6}[ \\t]+(?:\\d+\\.[ \\t]*)?${name}[ \\t]*$)`).test(l))
+  if (at < 0) return []
+  const end = seen.findIndex((l, i) => i > at && /^(?:\*\*[^*]+\.\*\*|#{1,6}[ \t])/.test(l))
+  return [[at, end < 0 ? seen.length : end]]
+}
+/** 명세 · 목표의 물음에 답을 적는다. 두 칸에 같은 번호의 물음이 있으면 어느 것의 답인지 몰라 null이다 */
 export const answerSpec = (text: string, id: string, day: string, words: string): string | null => edit(text, (seen, raw) => {
   if (!/^Q\d*$/.test(id)) return false
-  const at = rangeOf(seen, id === 'Q' ? '내가 읽을 것' : '정할 것')
-  return !!at && answerIn(seen, raw, at[0], at[1], id, `${day} · ${oneLineWords(words)}`)
+  const report = isReport(seen), parts = rangesOf(seen, id === 'Q' && !report ? '내가 읽을 것' : '정할 것'), said = `${day} · ${oneLineWords(words)}`
+  if (report && id === 'Q') return answerPart(seen, raw, parts, said)
+  const own = report ? parts.filter(([a, b]) => seen.slice(a, b).some((l) => new RegExp(`^[-*][ \\t]+(?:\\*\\*)?${id}\\.`).test(l))) : parts
+  return own.length === 1 && answerIn(seen, raw, own[0]![0], own[0]![1], id, said)
 })
 
 // ---------- 할 일 파일 ----------
@@ -260,7 +300,7 @@ export const addTodo = (text: string, words: string): string | null => edit(text
 const IDEA = /^\d+\.\s+\*\*(.+?)\.?\*\*/
 /** 그 줄에 승인한 날짜를 적는다. 이미 승인했거나 없거나, 화면에 보인 줄(line)과 다르면 null */
 export const approveIdea = (text: string, title: string, line: string, day: string): string | null => edit(text, (seen, raw) => {
-  const r = rangeOf(seen, '비전에 더할 것')
+  const r = rangesOf(seen, '비전에 더할 것')[0]
   const at = r ? seen.findIndex((l, i) => i > r[0] && i < r[1] && IDEA.exec(l)?.[1] === title) : -1
   if (at < 0 || ideaApproved(raw[at]!) || raw[at]!.trimEnd() !== line.trimEnd()) return false
   raw[at] = `${raw[at]!.trimEnd()} (승인: ${day})`

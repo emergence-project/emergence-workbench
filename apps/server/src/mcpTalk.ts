@@ -6,8 +6,10 @@ import { ALARM_MAX_MIN, ALARM_MIN_MIN, AlarmSet } from '@rw/core/contract/agentA
 import { ConfirmAsked } from '@rw/core/contract/agentConfirm'
 import { FilesCommitted } from '@rw/core/contract/agentChats'
 import { InfoAsked, InfoPatch } from '@rw/core/contract/projectInfoCard'
+import { TASK_CARD_ASKS_MAX, TaskAsked, TaskCardAsk, TaskDraft } from '@rw/core/contract/taskCard'
 import { TopicAsked, TopicChange } from '@rw/core/contract/topicCard'
 import type { Text } from './mcp.js'
+import { PICK_INPUT } from './openPick.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -57,7 +59,7 @@ export function registerWakeTool(server: McpServer, post: (url: string, payload:
 
 /** 격리된 Codex 대화의 커밋 (명세 138, codexCommit.ts): 그 격리는 .git을 읽기만 하게 둔다 */
 function registerCommitTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
-  server.registerTool('commit_files', {
+  server.registerTool('file_commit', {
     title: 'Commit files',
     description: 'Commit the files you name, as they are now, to the current branch of this conversation\'s work folder. Use it instead of git commit: your sandbox keeps .git read only. Only the named files go in (a deleted file too), not folders, and not files another conversation is editing; nothing is pushed. Hooks of the repository do not run, so run its checks yourself first. Not for workbench/, which the app commits.',
     inputSchema: {
@@ -114,14 +116,47 @@ function registerTopicTool(server: McpServer, post: (url: string, payload: unkno
   })
 }
 
+/**
+ * 새 작업을 카드로 제안한다 (12/26 피드백 19:15, agentTaskCard.ts): 프로젝트의 주 대화만. 카드만 연다.
+ * 쓰는 법은 여기에 둔다: 주 대화의 처음 안내(agentMainChat.ts)는 이미 열린 주 대화에 닿지 않는다
+ */
+function registerTaskTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  const f = TaskDraft.shape
+  server.registerTool('task_propose', {
+    title: 'Propose a task',
+    description: `Propose one new task of this project on a card, when the user asks you to add tasks or agrees to a next step. One call opens one card for one task; for several tasks call it once per task, in the order you suggest. It creates nothing: the user presses Create, edits it first, or refuses, and creating starts no work and opens no conversation.
+Before the first call, read task_list. If a similar task exists, open no card for that one: name the existing task with a link and its state, and ask the user whether to continue it or make a new one.
+A task is good when a conversation that has not seen this one can start from it. Look these up in the project (notes, records, finished tasks, handover files) before you write: why it is worth doing and what the result decides (why); what was already done and found (sofar); what to start from (refs); when to finish or give up (end); what to leave alone and any limit on time or size (limits); what to leave behind (output). Write only what you know. Leave out a field that does not matter for this task: a short task needs only title, task and why. Never invent a value to fill a field. When something you do not know would change the work, put it in asks for that field, at most ${TASK_CARD_ASKS_MAX} questions; the user answers on the card, and an unanswered question stays in the task as "not known yet".
+End your turn after the last call: the answers come with the user's next message. A new call with the same title replaces its unanswered card; other cards stay.`,
+    inputSchema: {
+      title: f.title.describe('One line, up to 80 characters: what this task settles or makes. In the language of the conversation'),
+      task: f.task.describe('What to do, as free Markdown: paragraphs, lists and $…$ math show on the card as they are. Use ### or smaller for headings'),
+      why: f.why.describe('One or two sentences: what the result decides. Required unless asks has a question for why'),
+      end: f.end.describe('When it is finished, or when to give up'),
+      refs: f.refs.describe('What to start from. Each item is a file path from the top of the repository, [[concept note name]] or [@bib key]; these show as chips, and one that does not exist is refused. Other short text is kept as text'),
+      sofar: f.sofar.describe('What was already done and found'),
+      limits: f.limits.describe('What not to do, and limits on time or size'),
+      output: f.output.describe('What to leave behind: a figure, a table, a changed note'),
+      asks: z.array(TaskCardAsk).optional().describe('Questions to the user, at most one per field. field: the field the answer belongs to; q: one sentence in the language of the conversation'),
+      slug: z.string().max(100).optional().describe('English words for the file name (a-z, 0-9, hyphens). Give it when the title is not in English'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ asks, slug, ...draft }) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/task`, { draft, ...(asks && { asks }), ...(slug && { slug }) })
+    if (!r.ok) return r.error
+    const b = TaskAsked.parse(r.body)
+    return text(`Card opened${b.replaced ? ', replacing the earlier unanswered one with this title' : ''}: "${b.title}". ${b.open} task card${b.open === 1 ? ' waits' : 's wait'} for the user. No task exists yet. After the last card, tell the user in one line and end your turn.`)
+  })
+}
+
 /** 프로젝트 정보를 바꾸자고 묻는 카드 (12/23 피드백 09:12, agentInfoCard.ts): 프로젝트의 주 대화와 하위 대화. 카드만 연다 */
 function registerInfoTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
   registerTopicTool(server, post, chat)
   server.registerTool('project_info_propose', {
     title: 'Propose project info',
-    description: 'Propose a change to this project\'s info, for example when its goal, scope or stage no longer matches the description. It only opens a card in this conversation that shows the changed fields; nothing changes until the user presses Change on the card. The user can also edit your values first, or refuse. This is the only way for you to change project info: do not edit workbench/research.yaml for it. The start date and "Show in the rail" cannot be proposed. Read the values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call replaces the unanswered card, so send every field you want changed.',
+    description: 'Propose a change to this project\'s info, for example when its goal, scope or stage no longer matches the description. It only opens a card in this conversation that shows the changed fields; nothing changes until the user presses Change on the card. The user can also edit your values first, refuse, or send a comment. This is the only way for you to change project info: do not edit workbench/research.yaml for it. The start date and "Show in the rail" cannot be proposed. Read the values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call replaces the unanswered card, so send every field you want changed.',
     inputSchema: {
-      changes: InfoPatch.describe('Only the fields to change, with their whole new value. title: up to 80 characters. question: the description, the basic intro of the project, up to 600 characters; lines that start with "- " are a list, $…$ is math, [note name](path in the repository) links a note. kind: research or work. fields: all fields, not only the new ones. state: active, paused or done (done archives the main conversation). image: figure:<figure id>, or empty to remove it. color: null is automatic'),
+      changes: InfoPatch.describe('Only the fields to change, with their whole new value. title: up to 80 characters. question: the description, the basic intro of the project, up to 600 characters; lines that start with "- " are a list, $…$ is math, [note name](path in the repository) links a note. kind: research or work. fields: all fields, not only the new ones. state: active, paused or done (done archives the main conversation). image: figure:<figure id>, or empty to remove it. color: null is automatic. folders: every top-level folder outside the standard ones (folders: of research.yaml), one "folder — description" line each'),
       why: z.string().max(300).describe('One sentence the user reads on the card: why change it now. In the language of the conversation'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -150,13 +185,16 @@ export function registerTalkTools(server: McpServer, post: (url: string, payload
     annotations,
   }, async (a) => { const r = await post(`${base}/talk`, a); return r.ok ? text(talkedText(Talked.parse(r.body))) : r.error })
   if (!main) return
+  if (!library) registerTaskTool(server, post, chat)
   server.registerTool('chat_open', {
     title: 'Open sub-conversation',
     description: 'Open a new conversation in this project and hand it one piece of work. This is the project\'s main conversation: only it can open conversations, and those it opens cannot open more. Use it for work that stands on its own; do short work here. It sends its result here as a notice when done; a notice does not wake this conversation, so when this turn\'s work must go on with the result, send it an ask with chat_message right after opening. Do not rewrite its task: link to it. To hand over an existing format 2 task that no conversation holds (or whose conversation is archived), pass its taskId: the new conversation holds the task and reads the goal, done condition, plan and references from the task file, so do not copy them. It also gets the user\'s comments that were not delivered.',
     inputSchema: {
       title: z.string().max(60).optional().describe('Short title the user sees in the conversation list. Required without taskId; with taskId the task title is used when you omit it'),
       task: z.string().max(20000).optional().describe('What to do: the user\'s own words, then the context it needs. With taskId: only what you add to the task file; omit it when there is nothing to add'),
-      taskId: z.string().optional().describe('Id of an existing task to hand over (list_tasks)'),
+      taskId: z.string().optional().describe('Id of an existing task to hand over (task_list)'),
+      work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
+      ...PICK_INPUT,
     },
     annotations,
   }, async (a) => {

@@ -15,7 +15,7 @@ summary:
 code: [apps/server/src/deadlinesIcs.ts, apps/server/src/routes/deadlines.ts, apps/web/src/WeekCalendar.tsx]
 ---
 <!-- ko -->
-- 「마감 내보내기」는 홈에 보이는 프로젝트의 마감 있는 할 일을 모두 달력 파일(.ics)로 받습니다. 마감마다 종일 일정 하나입니다. 마감이 하나도 없으면 흐립니다.
+- 「마감 내보내기」는 한 일 달력 머리줄의 ⋯에 있고, 홈에 보이는 프로젝트의 마감 있는 할 일을 모두 달력 파일(.ics)로 받습니다. 마감마다 종일 일정 하나입니다. 마감이 하나도 없으면 흐립니다.
 - 구글 캘린더 › 설정 › 가져오기 및 내보내기 › 가져오기에서 넣고, 마감이 바뀌면 다시 내보내 가져옵니다.
 - 일정의 UID가 내보낼 때마다 같아서, 받는 달력이 같은 일정으로 알아볼 수 있습니다.
 - 파일은 이 컴퓨터에 받아지기만 하고 어디로도 보내지 않습니다.
@@ -40,7 +40,7 @@ code: [apps/server/src/deadlinesIcs.ts, apps/server/src/routes/deadlines.ts, app
   - 출처: #872
 
 <!-- en -->
-- "Export deadlines" downloads every to-do with a deadline in the projects shown on Home as a calendar file (.ics), one all-day event per deadline. The button is dimmed when there are no deadlines.
+- "Export deadlines", in ⋯ in the header of the activity calendar, downloads every to-do with a deadline in the projects shown on Home as a calendar file (.ics), one all-day event per deadline. The item is dimmed when there are no deadlines.
 - Add it in Google Calendar › Settings › Import & export › Import, and export again when deadlines change.
 - Each event keeps the same UID on every export, so the receiving calendar can tell it is the same event.
 - The file is only downloaded to this computer and sent nowhere.

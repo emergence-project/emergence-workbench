@@ -7,6 +7,7 @@
 .outputs-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); }
 .outputs-sum { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-3); }
 .outputs-sum .tag { margin: 0; }
+.outputs-new { margin-left: auto; }
 .outputs-second { display: flex; align-items: center; gap: var(--sp-1); min-height: 34px; margin: var(--sp-1) calc(-1 * var(--sp-5)) 0; padding: 0 var(--sp-4) 0 var(--sp-5); border-bottom: 1px solid var(--line); }
 .outputs-second .sp { flex: 1; }
 .outputs-second.picking { background: var(--bg-hover); }
@@ -107,8 +108,7 @@
 /* 라이브러리로 올리기 창 */
 
 /* 에이전트 › 작업물 받은편지함 (12/8, OutputsInbox.tsx): 오른쪽 정보 칸은 그림 라이브러리와 같은 폭 */
-.stage.ob.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, 320px); }
-.stage.ob.with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
+.stage.ob.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w); }
 .stage.ob > .pane { min-height: 0; }
 .ob-turn { color: var(--s-blocked); font-weight: var(--fw-strong); font-size: var(--fs-sm); white-space: nowrap; }
 .outputs-head .ob-turn { font-size: var(--fs-lg); font-weight: var(--fw-title); }

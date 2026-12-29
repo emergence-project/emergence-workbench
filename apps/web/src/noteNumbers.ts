@@ -66,6 +66,10 @@ export function resolveNoteRefs(s: string, labels: ReadonlyMap<string, string>, 
     .replace(new RegExp(LABEL, 'g'), '')
 }
 
+/** 수식 밖과 안을 나눠 참조를 바꾼다 */
+export const withNoteRefs = (s: string, labels: ReadonlyMap<string, string>): string =>
+  s.split(/(\$\$[\s\S]*?\$\$|(?<!\\)\$[^$\n]+?\$)/).map((p, k) => resolveNoteRefs(p, labels, k % 2 === 1)).join('')
+
 /** 맨 바깥 \\ 에서 줄을 나눈다 (괄호·안쪽 환경 속의 \\는 그대로) */
 export function splitRows(body: string): string[] {
   const rows: string[] = []
@@ -88,13 +92,14 @@ export function splitRows(body: string): string[] {
   return rows
 }
 
-/** 표시 수식 하나: 번호를 \tag로 달고 \label의 번호를 적는다. next()는 다음 식 번호 */
+/** 표시 수식 하나: 번호를 \tag로 달고 \label의 번호를 적는다. next()는 다음 식 번호 (빈 글이면 번호를 달지 않는다) */
 export function numberDisplay(tex: string, next: () => number | string, labels: Map<string, string>): string {
   // % 메모는 KaTeX도 무시한다. 그 안의 \\·\nonumber를 세지 않게 먼저 뺀다
   const t = tex.split('\n').map((l) => l.replace(/(?<!\\)%.*$/, '')).join('\n').trim()
   const sub = /^\\begin\{subequations\}([\s\S]*)\\end\{subequations\}$/.exec(t)
   if (sub) {
     const parent = String(next())
+    const letter = (k: number) => (parent ? `${parent}${String.fromCharCode(97 + k)}` : '')
     const inner = sub[1]!.trim()
     const m = /\\begin\{(equation|align|eqnarray|gather|multline)\*?\}[\s\S]*\\end\{\1\*?\}/.exec(inner)
     // 안쪽 환경 밖의 \label은 묶음 전체의 번호
@@ -102,7 +107,7 @@ export function numberDisplay(tex: string, next: () => number | string, labels: 
     if (!m) return inner.replace(new RegExp(LABEL, 'g'), '')
     // 묶음 안의 줄은 3a, 3b, …
     let k = 0
-    return numberDisplay(m[0], () => `${parent}${String.fromCharCode(97 + k++)}`, labels)
+    return numberDisplay(m[0], () => letter(k++), labels)
   }
   const env = NUMBERED_ENV.exec(t)
   if (!env) return t.replace(new RegExp(LABEL, 'g'), '')
@@ -119,7 +124,7 @@ export function numberDisplay(tex: string, next: () => number | string, labels: 
     if (!plain) {
       const n = String(next())
       if (label) labels.set(label, n)
-      r = `${r.replace(/\s+$/, '')} \\tag{${n}}\n`
+      r = `${r.replace(/\s+$/, '')}${n && ` \\tag{${n}}`}\n`
     }
     return r
   })
@@ -147,8 +152,9 @@ export function dropNoteTitle(body: string, title?: string): string {
 /**
  * 번호·참조를 단 Markdown과 그림·각주 목록.
  * noteTitle을 주면 본문 첫 줄의 같은 "# 제목"은 노트 제목이라 절 번호를 달지 않고 세지도 않는다 (개념노트 편집 미리보기가 읽기와 같은 번호를 쓰게).
+ * piece: 노트에서 떼어 낸 문단이다. 노트의 몇 번째인지 모르므로 절 · 식 · 그림에 번호를 달지 않는다 (12/28 피드백 「1번이 아닌데 왜 1로 보이나」).
  */
-export function numberNote(src: string, details?: NoteNumberDetails, noteTitle?: string): NumberedNote {
+export function numberNote(src: string, details?: NoteNumberDetails, noteTitle?: string, piece = false): NumberedNote {
   const mapped = details ? mappedSource(src) : undefined
   const lines = (mapped?.text ?? stripHtmlComments(src.replace(/\r\n/g, '\n'))).split('\n')
   const titleAt = titleLine(lines, noteTitle)
@@ -190,7 +196,7 @@ export function numberNote(src: string, details?: NoteNumberDetails, noteTitle?:
         const n = sec.slice(0, depth + 1).map((x, k) => (k === 0 && appendix ? letters(x) : String(x))).join('.')
         if (label) labels.set(label, n)
         // Keep section counters and labels even when the title supplies its own number.
-        const own = HEADING_NUMBER.test(title)
+        const own = piece || HEADING_NUMBER.test(title)
         headingNumbers.push(own ? null : n)
         out.push(`${h[1]} ${own ? title : `${n} ${title}`}`)
       } else { headingNumbers.push(null); out.push(`${h[1]} ${title}`) }
@@ -212,7 +218,7 @@ export function numberNote(src: string, details?: NoteNumberDetails, noteTitle?:
         i = j
         tex = math.join('\n')
       }
-      const numbered = numberDisplay(tex, () => ++eq, labels)
+      const numbered = numberDisplay(tex, () => (piece ? '' : ++eq), labels)
       if (details && mapped) details.displays.push({ ...mapped.span(from, to), tex: numbered })
       out.push('$$', numbered, '$$')
       continue
@@ -221,7 +227,7 @@ export function numberNote(src: string, details?: NoteNumberDetails, noteTitle?:
     if (f && !(lines[i - 1] ?? '').trim() && !(lines[i + 1] ?? '').trim()) {
       const label = LABEL.exec(f[1]!)?.[1]
       const caption = f[1]!.replace(new RegExp(LABEL, 'g'), '').trim()
-      const n = caption || label ? String(++fig) : ''
+      const n = !piece && (caption || label) ? String(++fig) : ''
       if (label) labels.set(label, n)
       const figure = { n, file: f[2]!, caption }
       figures.push(figure)
@@ -242,8 +248,7 @@ export function numberNote(src: string, details?: NoteNumberDetails, noteTitle?:
     }
     out.push(line)
   }
-  // 수식 밖과 안을 나눠 참조를 바꾼다
-  const withRefs = (s: string) => s.split(/(\$\$[\s\S]*?\$\$|(?<!\\)\$[^$\n]+?\$)/).map((p, k) => resolveNoteRefs(p, labels, k % 2 === 1)).join('')
+  const withRefs = (s: string) => withNoteRefs(s, labels)
   if (details) for (const display of details.displays) display.tex = resolveNoteRefs(display.tex, labels, true)
   let text = withRefs(out.join('\n'))
   for (const fg of figures) fg.caption = withRefs(fg.caption)

@@ -1,10 +1,15 @@
 // ---------- 에이전트 대화 (10/21): 서버 routes/agentChats.ts. 대화는 앱 설정 폴더에 있다 ----------
 import { enc, json, req, send } from './http'
+import type { AcceptAnswerBody } from '@rw/core/contract/acceptCard'
 import type { ConfirmAnswerBody } from '@rw/core/contract/agentConfirm'
 import type { SettingAnswerBody } from '@rw/core/contract/agentSettingCard'
+import type { MovedUndoBody } from '@rw/core/contract/agentMove'
+import type { TaskCardAnswerBody } from '@rw/core/contract/taskCard'
+import type { CloudCardBody, CloudChoices, CloudSend } from '@rw/core/contract/agentCloud'
+export type { CloudCardBody, CloudChoice, CloudKind, CloudSend } from '@rw/core/contract/agentCloud'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
-import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
+import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatFileHave, ChatFileUp, ChatFound, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOlder, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
 export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, ContextKey, ContextPart, ContextEntry, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
 export type { BoardKid, ChatBoard } from '@rw/core/contract/agentBoard'
@@ -21,8 +26,13 @@ export const DEBATE_RID = '_debate'
 
 const base = '/api/agent-chats'
 const one = (r: Response) => json<ChatOne>(r).then((x) => x.chat)
+/** 파일을 올릴 곳: 이어 쓰는 대화의 id, 또는 새 대화를 이 컴퓨터에서 여는가 */
+export interface UploadTo { chat?: string; here?: boolean }
+const toOf = (to: UploadTo) => `${to.chat ? `&chat=${enc(to.chat)}` : ''}${to.here ? '&here=1' : ''}`
 /** 시안 파일 하나의 주소 (그림 · 새 창) */
 export const mockupUrl = (dir: string, file: string) => `/api/agent-mockups/${enc(dir)}/${enc(file)}`
+/** 보낸 댓글의 영역 그림 (attachCrop.ts) */
+export const cropUrl = (ref: string, chat?: string) => `${base}/files/crop?ref=${enc(ref)}${toOf({ chat })}`
 
 export const agentChatsApi = {
   /** 앱 고치기 대화 작업 폴더의 mockups/ 파일 이름 (11/19 시안을 화면에서 바로). dir은 작업 폴더 이름(대화 id) */
@@ -30,6 +40,10 @@ export const agentChatsApi = {
   /** rid가 없으면 모든 프로젝트의 대화. also면 그 프로젝트를 함께 보는 대화(scope.also)도 (에이전트 칸, 명세 59) */
   list: (rid?: string, also = false) => req(`${base}${rid ? `?rid=${enc(rid)}${also ? '&also=1' : ''}` : ''}`).then((r) => json<ChatList>(r)),
   get: (id: string) => req(`${base}/${enc(id)}`).then(one),
+  /** 긴 대화에서 잘린 앞줄 */
+  older: (id: string) => req(`${base}/${enc(id)}/older`).then((r) => json<ChatOlder>(r)).then((x) => x.items),
+  /** 글에 그 말이 든 대화와 그 줄 (보관함까지) */
+  find: (q: string, signal?: AbortSignal) => req(`${base}/find?q=${enc(q)}`, { signal }).then((r) => json<ChatFound>(r)).then((x) => x.hits),
   /** 고를 수 있는 모델 (맥의 Claude Code가 아는 것, 못 물으면 빈 목록) */
   extras: (rid?: string) => req(`${base}/extras${rid ? `?rid=${encodeURIComponent(rid)}` : ''}`).then((r) => json<ChatExtras>(r)),
   /** 그 에이전트가 고를 수 있게 하는 모델 (agent가 없으면 Claude) */
@@ -37,6 +51,17 @@ export const agentChatsApi = {
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령 */
   agents: () => req(`${base}/agents`).then((r) => json<ChatAgents>(r)).then((x) => x.agents),
   create: (body: NewChatBody) => req(base, send('POST', body)).then(one),
+  /** 고를 수 있는 클라우드 (명세 154). here = 이 컴퓨터에서 도는 대화의 것 */
+  clouds: (here: boolean) => req(`${base}/cloud${here ? '?here=1' : ''}`).then((r) => json<CloudChoices>(r)),
+  cloudCard: (id: string, body: CloudCardBody) => req(`${base}/${enc(id)}/cloud-card`, send('POST', body)).then(one),
+  /** Enter를 기다리는 대화의 명령과 보낼 글 */
+  cloudSend: (id: string) => req(`${base}/${enc(id)}/cloud-send`).then((r) => json<CloudSend>(r)),
+  /** 입력란에 붙인 파일 하나를 대화가 도는 컴퓨터로 올린다 (12/26, chatFiles.ts) */
+  upload: (file: File, to: UploadTo) => req(`${base}/files?name=${enc(file.name)}${toOf(to)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file }).then((r) => json<ChatFileUp>(r)),
+  /** 댓글로 고른 영역의 그림 (attachCrop.ts) */
+  uploadCrop: (jpeg: Blob, to: UploadTo) => req(`${base}/files/crop?${toOf(to).slice(1)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: jpeg }).then((r) => json<ChatFileUp>(r)),
+  /** 전에 올린 파일(ref)이 지금 받을 컴퓨터에 있어 다시 쓸 수 있는가 */
+  uploaded: (ref: string, to: UploadTo) => req(`${base}/files?ref=${enc(ref)}${toOf(to)}`).then((r) => json<ChatFileHave>(r)).then((x) => x.have),
   /** 맡길 에이전트 (12/14): 사람이 더하고 지우고 연결을 확인한다. found = 이 컴퓨터에서 찾은 알려진 ACP CLI */
   acpFound: () => req('/api/acp-agents/found').then((r) => json<AcpAgentFound>(r)).then((x) => x.found),
   acpAdd: (body: AcpAgentAddBody) => req('/api/acp-agents', send('POST', body)).then((r) => json<{ ok: true }>(r)),
@@ -60,6 +85,8 @@ export const agentChatsApi = {
   /** 방 참가자의 모델 · 노력 (방장은 중앙 대화의 settings로 바꾼다) */
   roomModel: (agent: AgentKind, pick: { model?: ChatModel; effort?: ChatEffort }) => req('/api/agent-room/model', send('POST', { agent, ...pick })).then((r) => json<RoomState>(r)),
   roomRemove:(agent: AgentKind) => req('/api/agent-room/remove', send('POST', { agent })).then((r) => json<RoomState>(r)),
+  /** 답하는 중인 참가자 멈추기 (12/29) */
+  roomStop: (agent: AgentKind) => req('/api/agent-room/stop', send('POST', { agent })).then((r) => json<RoomState>(r)),
   roomRules: (rules: Partial<RoomRules>) => req('/api/agent-room/rules', send('POST', rules)).then((r) => json<RoomState>(r)),
   /** 토론 (11/20): 열기 · 설정(다음 토론의 기본이 됨) · 끝내기(기록 · 중앙 결론 · 보관함) */
   debateOpen: (q: string, agents?: AgentKind[]) => req('/api/agent-debate', send('POST', { q, ...(agents?.length && { agents }) })).then((r) => json<DebateOpened>(r)),
@@ -91,11 +118,18 @@ export const agentChatsApi = {
   envCard: (id: string, card: string, answer: 'chat' | 'always' | 'denied') => req(`${base}/${enc(id)}/env-card`, send('POST', { card, answer })).then(one),
   /** 돈이 드는 계정 카드에 답한다 (명세 140). note = 거절 이유, account = 제안과 다른 계정 */
   accountCard: (id: string, card: string, answer: 'switch' | 'refuse' | 'cancel', more: { note?: string; account?: string } = {}) => req(`${base}/${enc(id)}/account-card`, send('POST', { card, answer, ...more })).then(one),
-  infoCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
+  /** 검수 대화의 받기 카드에 답한다 (12/27) */
+  acceptCard: (id: string, b: AcceptAnswerBody) => req(`${base}/${enc(id)}/accept-card`, send('POST', b)).then(one),
+  /** say = 의견만(note가 있어야 한다). note는 다른 답과도 함께 간다 (12/28) */
+  infoCard: (id: string, card: string, answer: 'changed' | 'drop' | 'say', edited = false, note?: string) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }), ...(note && { note }) })).then(one),
   /** 설정 제안 카드에 답한다 (명세 139). changed = 화면이 저장을 마친 뒤(before = 바꾸기 바로 전의 값), opened = 설정 화면을 엶 */
   settingCard: (id: string, card: string, answer: SettingAnswerBody['answer'], before?: SettingAnswerBody['before']) => req(`${base}/${enc(id)}/setting-card`, send('POST', { card, answer, ...(before && { before }) })).then(one),
   /** 주제 제안 카드에 답한다 (12/26). 뜻은 infoCard와 같다 */
   topicCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/topic-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
+  /** 작업 제안 카드에 답한다 (12/26). create면 서버가 작업을 만든다 (draft = 고친 값) */
+  taskCard: (id: string, body: TaskCardAnswerBody) => req(`${base}/${enc(id)}/task-card`, send('POST', body)).then(one),
+  /** 에이전트가 옮긴 노트를 되돌린다 (12/28). skipped = 그사이 바뀌어 그대로 둔 노트 */
+  undoMoved: (id: string, line: string) => req(`${base}/${enc(id)}/moved-undo`, send('POST', { line } satisfies MovedUndoBody)).then((r) => json<{ chat: Chat; skipped: string[] }>(r)),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
   unqueue: (id: string, index: number, at: string) => req(`${base}/${enc(id)}/unqueue`, send('POST', { index, at })).then((r) => json<Unqueued>(r)),
   /** 되돌리기: 내 지시(point) 하나와 그 뒤를 지운다. 지운 지시의 글이 돌아온다 */

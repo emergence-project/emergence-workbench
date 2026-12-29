@@ -2,19 +2,13 @@
 /* ---------- 홈: 프로젝트 목록 · 카드, 연구 등록 카드 ---------- */
 .page-body.home-body { max-width: 1320px; }
 
-.today-sub { font-size: var(--fs-sm); }
-.week .sec-head { flex-wrap: wrap; }
-.week .sec-head h2 { white-space: nowrap; }
 .week-nav { display: inline-flex; align-items: center; gap: var(--sp-2); white-space: nowrap; } /* 좁아도 ‹ 이번 주 › 는 한 줄 */
 
 .due { display: inline-block; font-size: var(--fs-xs); border-radius: var(--r-xs); padding: 0 6px; margin-left: var(--sp-2); white-space: nowrap; background: var(--bg-sunken); color: var(--text-3); }
 
-/* 한 일 달력 (한 주) */
-.week { margin-top: var(--sp-6); }
-.home-projects .add-card { min-height: 0; }
-.week .sec-head { align-items: center; }
-.week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
-.week-day { border-left: 1px solid var(--line); min-height: 200px; display: flex; flex-direction: column; min-width: 0; }
+/* 한 일 달력 (한 주): 위젯 틀 안이라 제 틀이 없고 아래 선만 (12/28). 칸은 낮게 두고 일정이 많으면 늘어난다 */
+.week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.week-day { border-left: 1px solid var(--line); min-height: 104px; display: flex; flex-direction: column; min-width: 0; }
 .week-day:first-child { border-left: 0; }
 .week-dh { display: flex; align-items: baseline; gap: 6px; padding: var(--sp-2) 10px; background: var(--bg-sunken); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
 .week-dh b { font-size: var(--fs-sm); color: var(--text); }
@@ -29,7 +23,6 @@
 .week-ev i { font-style: normal; display: inline-block; width: 13px; color: var(--text-3); }
 .week-ev.ev-due { color: var(--text); }
 .week-ev.ev-due i { color: var(--s-blocked); }
-.week-legend { font-size: var(--fs-xs); color: var(--text-3); }
 @media (max-width: 860px) {
   .week-grid { grid-template-columns: minmax(0, 1fr); }
   .week-day { border-left: 0; border-top: 1px solid var(--line); min-height: 0; }
@@ -41,40 +34,30 @@
 button.week-dh { width: 100%; text-align: left; }
 .week-day.on { background: var(--bg-hover); }
 .week-counts { font-size: var(--fs-2xs); color: var(--text-3); overflow-wrap: anywhere; }
-.day-list { margin-top: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--sp-2) var(--sp-2) var(--sp-1); }
-.day-list-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); margin: 0 0 var(--sp-1); padding: 0 var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.day-list { padding-top: var(--sp-2); }
+.day-list-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); margin: 0 0 var(--sp-1); padding: 0 var(--sp-4); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .day-list-h .muted { font-size: var(--fs-xs); font-weight: var(--fw-normal); }
-.day-list .empty { margin: var(--sp-1) var(--sp-2) var(--sp-2); }
+.day-list .empty { padding-top: 0; }
 .day-rows { list-style: none; margin: 0; padding: 0; }
 .day-rows li + li { border-top: 1px solid var(--line); }
-.day-row { display: grid; grid-template-columns: 5em minmax(0, 1fr) minmax(0, 18em) 3.2em; gap: var(--sp-2); align-items: baseline; width: 100%; text-align: left; padding: 6px var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.day-row { display: grid; grid-template-columns: 5em minmax(0, 1fr) minmax(0, 18em) 3.2em; gap: var(--sp-2); align-items: baseline; width: 100%; text-align: left; padding: 6px var(--sp-4); font-size: var(--fs-sm); }
 .day-row:hover { background: var(--bg-hover); }
 .day-row .tag { justify-self: start; white-space: nowrap; margin-right: 0; }
 .day-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-text .mark-ico { color: var(--text-3); margin-right: var(--sp-1); }
 .day-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--fs-xs); }
 .day-time { color: var(--text-3); font-size: var(--fs-xs); text-align: right; font-variant-numeric: tabular-nums; }
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   .day-row { grid-template-columns: 5em minmax(0, 1fr) auto; }
   .day-where { grid-column: 2 / -1; grid-row: 2; }
 }
 
-/* 프로젝트 머리: 제목 · 보기 고르기(목록 | 카드), 거르기: 왼쪽 성격, 오른쪽 진행 상태 (10/5 시안 "홈") */
-.hp-head { align-items: center; }
-.hp-view { margin-left: auto; }
-.hp-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-3); }
-.hp-filters .count { color: var(--text-3); font-size: var(--fs-xs); margin-left: 2px; }
-.hp-filters .on .count { color: var(--text-2); }
-
-/* 목록 보기: 상태 · 프로젝트 · 분야 · 최근 작업 */
-.hp-list { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--card-bg); }
-.hp-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 220px) 110px; align-items: center; gap: var(--sp-3); padding: 10px var(--sp-4) 10px 0; border-top: 1px solid var(--line); min-width: 0; width: 100%; text-align: left; cursor: pointer; }
+/* 목록 보기: 프로젝트 · 분야 · 받지 못함 · 최근 작업 · ⋯ (12/28 안 B, 표 머리 없음). 한 줄 55px이라 위젯 4×3에 다섯 줄이 들어간다 */
+.hp-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px) auto 84px var(--input-h-sm); align-items: center; gap: var(--sp-3); padding: 7px var(--sp-2) 7px var(--sp-4); border-top: 1px solid var(--line); min-width: 0; width: 100%; box-sizing: border-box; text-align: left; cursor: pointer; }
 .hp-row:first-child { border-top: 0; }
-.hp-row:not(.hp-th):not(.off):hover { background: var(--bg-hover); }
+.hp-row:not(.off):hover { background: var(--bg-hover); }
 .hp-row.off { cursor: default; opacity: .7; }
-.hp-th { cursor: default; background: var(--bg-sunken); font-size: var(--fs-xs); color: var(--text-3); padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
-.hp-th > :first-child { text-align: center; }
-.hp-mark { display: flex; justify-content: center; }
+.hp-stuck .tag { margin: 0; }
 /* 머리 글자 네모(40px)가 두 줄을 차지하고, 이름 · 설명은 그 오른쪽 (10/7 작업 탭 시안 "홈") */
 .hp-main { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: var(--sp-3); row-gap: 2px; align-items: center; min-width: 0; }
 .hp-main > :not(.hp-av) { grid-column: 2; }
@@ -86,37 +69,27 @@ button.week-dh { width: 100%; text-align: left; }
 .hp-desc { font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .hp-desc b { color: var(--text); font-weight: var(--fw-strong); }
 .hp-fields { display: flex; min-width: 0; }
-.hp-fields .kc-tags { flex: 1; margin-top: 0; }
+.hp-fields .kc-tags { flex: 1; margin-top: 0; justify-content: flex-end; }
 .hp-time { text-align: right; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.hp-add { display: flex; gap: var(--sp-2); align-items: baseline; padding-left: var(--sp-4); color: var(--text-2); font-size: var(--fs-sm); }
-.hp-add:hover { color: var(--text); }
-.hp-empty { padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); }
 .hp-row.dragging, .pcard.dragging { opacity: .5; }
 .hp-row.over { box-shadow: inset 0 2px 0 var(--text-3); }
 .pcard.over { outline: 2px dashed var(--line-strong); outline-offset: 2px; }
-@media (max-width: 860px) {
-  .hp-row { grid-template-columns: 40px minmax(0, 1fr) 90px; }
-  .hp-fields, .hp-th > :nth-child(3) { display: none; } /* 분야 칸은 머리와 줄을 함께 뺀다 (머리만 남으면 「최근 작업」이 둘째 줄로 밀린다) */
+/* 위젯(.wg-box)의 폭을 따른다: 창이 넓어도 두 칸짜리 위젯은 좁다 (12/28) */
+@container (max-width: 640px) {
+  .hp-row { grid-template-columns: minmax(0, 1fr) auto 84px var(--input-h-sm); }
+  .hp-fields { display: none; }
 }
-/* 폰: 위젯 높이 안에 프로젝트 줄이 들어가고 이름이 읽히게 표 머리와 최근 작업을 뺀다. 끌어서 순서 바꾸기는 손가락으로 되지 않아 그 안내도 뺀다 */
-@media (max-width: 600px) {
-  .hp-row.hp-th, .hp-row > .hp-time, .hp-legend > .hp-drag { display: none; }
-  .hp-row { grid-template-columns: 40px minmax(0, 1fr); padding-block: var(--sp-2); }
-  .hp-rows { border-top: 0; }
+/* 접은 화면의 한 칸: 이름이 읽히게 최근 작업을 뺀다 */
+@container (max-width: 351px) {
+  .hp-row > .hp-time { display: none; }
+  .hp-row { grid-template-columns: minmax(0, 1fr) auto var(--input-h-sm); }
 }
 
-
-/* 상태 기호: 주황 점(.turn-dot, 11/30 시안 H-2: 따로 만든 11px 점을 뺌) = 확인 필요, 돌아가는 화살표 = 업데이트 필요, 둘 다면 화살표 오른쪽 위에 주황 점 */
-/* 버튼이면 .icon-btn.sm, 기호만이면 같은 22px 자리 (11/30 시안 H-4: 22 · 18px이 섞였다). 부품 예외: 같은 클래스를 버튼이 아닌 기호(span)도 쓴다 */
-.am-sync { position: relative; display: inline-grid; place-items: center; width: var(--input-h-sm); height: var(--input-h-sm); color: var(--text-2); flex: none; }
-.am-sync svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.am-badge { position: absolute; top: 0; right: -1px; box-shadow: 0 0 0 1.5px var(--card-bg); } /* .turn-dot의 자리 */
-.hp-legend { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--sp-3); margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--text-3); }
-.hp-legend > span { display: inline-flex; align-items: center; gap: var(--sp-1); }
-.hp-legend .am-badge { box-shadow: 0 0 0 1.5px var(--bg); }
+/* 확인 필요의 수: 목록은 머리 글자 네모 오른쪽 위 (12/28, 레일과 같은 자리) */
+.hp-av .rail-count { position: absolute; top: -4px; right: -5px; box-shadow: 0 0 0 2px var(--bg); letter-spacing: 0; }
 
 /* 카드 보기: 프로젝트 카드 (10/5 시안 "프로젝트 카드", 12/1 카드 틀 .kcard.pv-left). 테두리 · 모서리 · 바탕 · 여백 · 가리킴은 카드 틀이 정한다 */
-.hp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.hp-cards { padding: var(--sp-3) var(--sp-4); display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .pcard.off { cursor: default; opacity: .7; }
 .pcard > .kcard-pv { display: flex; }
 .pcard-band { width: 60px; flex: none; display: flex; align-items: center; justify-content: center; padding: var(--sp-2); box-sizing: border-box; background: color-mix(in srgb, var(--pc) var(--tc-mix), var(--card-bg)); cursor: grab; }
@@ -128,24 +101,12 @@ button.week-dh { width: 100%; text-align: left; }
 .pcard .kc-tags { margin-top: 0; }
 /* 목록의 머리 글자 네모 (왼쪽 띠와 같은 프로젝트 색) */
 .card-av { flex: none; width: 30px; height: 30px; border-radius: var(--r-sm); display: grid; place-items: center; color: var(--on-color); font-size: var(--fs-xs); font-weight: var(--fw-title); letter-spacing: .02em; }
-.card-av.hp-av { grid-column: 1; grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: var(--r-md); font-size: var(--fs-md); cursor: grab; }
-/* 한 일 달력 머리줄의 「마감 내보내기」(받기 링크): 마감이 없으면 흐리게 */
-.week .sec-head a.btn.disabled { opacity: .5; pointer-events: none; }
-
-/* 홈 위젯 격자 (12/6, HomePage · homeLayout.ts): 프로젝트 · 한 일 달력 · 달력 메모는 칸보다 길면 자르고 머리줄 「n개 더 보기」로 펴 칸 안에서 내린다
-   (자르기 · 펴기는 parts/widget-grid.css .wg-fit, 머리줄 · 거르기 · 기호 뜻 · 표 머리는 고정) */
-.home-grid .wg-body > .home-projects { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.home-grid .hp-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; } /* 표 머리 · 등록 줄은 고정, 줄(.hp-rows)만 내린다 */
-.hp-rows { border-top: 1px solid var(--line); }
-.hp-rows:empty { display: none; }
-/* 카드 보기의 등록: 카드 격자 아래 고정한 한 줄 (12/6 사용자 결정, 그 전에는 격자 끝의 등록 카드) */
-.hp-add-bar { flex: none; margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-4); border-radius: var(--r-md); color: var(--text-2); font-size: var(--fs-sm); }
-.hp-add-bar:hover { color: var(--text); }
-.home-grid .wg-body > .week { flex: 1; min-height: 0; margin-top: 0; display: flex; flex-direction: column; overflow: hidden; }
-.home-memos-widget { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.home-memos-widget > .day-memos { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.home-memos-widget > .day-list { margin-top: 0; }
-/* 접힌 한 일 달력의 그날 목록 (12/12 22:44 피드백 「박스가 잘려있어」): 위젯 끝에서 목록 상자째 잘려 아래 테두리가 없었다.
-   접혀 있으면 그날 목록이 남은 높이만큼 줄어 제 테두리 안에서 줄을 자른다. 넘는 줄은 useClip이 숨기고 머리줄 「n개 더 보기」로 편다 */
-.home-grid .week-body.wg-fit:not(.open) { display: flex; flex-direction: column; }
-.home-grid .week-body.wg-fit:not(.open) > .day-list { flex-shrink: 1; min-height: 0; overflow: hidden; }
+.card-av.hp-av { position: relative; grid-column: 1; grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: var(--r-md); font-size: var(--fs-md); cursor: grab; }
+/* 홈 위젯 (12/6, HomePage · homeLayout.ts): 틀과 머리줄은 parts/widget-grid.css .wg-box (12/28), 자르기 · 펴기는 .wg-fit. 머리줄과 맨 아래 줄은 고정이고 그 사이만 내린다 */
+/* 프로젝트가 하나도 없을 때의 등록 칸 (있으면 머리줄 ＋) */
+.hp-first { flex: none; margin: var(--sp-3) var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); }
+/* 홈의 줄 목록 (답할 것 · 최근 노트 · 추천 논문): 줄 사이 선만 틀 끝까지, 마지막 줄 아래에는 선이 없다 */
+.wg-box :is(.kh-stat, .kh-row) { padding: var(--sp-2) var(--sp-4); border-bottom: 0; }
+.wg-box :is(.kh-stat, .kh-row) + :is(.kh-stat, .kh-row) { border-top: 1px solid var(--line); }
+.wg-box .lh-interests { margin: 0; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line); }
+.wg-box .lh-source { margin: auto 0 0; padding: var(--sp-1) var(--sp-4); border-top: 1px solid var(--line); }

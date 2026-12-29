@@ -17,11 +17,11 @@ import { claudeTooOld, WALL_CLAUDE } from './ask.js'
 import { sandboxReady } from './agentIsolation.js'
 import { realAt, wallRoots, type AddedFolder, type EnvFolders } from './envFolderParts.js'
 import type { RunInput } from './agentRun.js'
-import { gitDirsOf, homeDenied } from './agentSandbox.js'
+import { homeDenied, ownGitDirs } from './agentSandbox.js'
 import { appBoxOn, boxedClone } from './appBox.js'
 import { isClone } from './appClone.js'
 import { isInside } from './fsutil.js'
-import { git } from './git.js'
+import { git, publicEmailFile } from './git.js'
 import { GIT_WRAPPER } from './gitBox.js'
 import { t } from './i18n.js'
 import { processTexEnv, withTinyTex } from './texTools.js'
@@ -180,7 +180,9 @@ export const foldersLost = (was: ChatFolders, now: ChatFolders): boolean =>
 const TOOL_DIRS = ['.local/share/uv/python', '.local/share/uv/tools', '.local/pipx', '.local/share/pipx', '.local/share/gem/ruby', '.gem/ruby', '.local/share/mise/installs', '.local/share/pnpm', '.local/share/fonts', '.local/lib',
   '.elan', '.rustup', '.cargo/registry', '.cargo/git', '.nvm/versions', '.volta', '.bun', '.pyenv', '.rbenv', '.asdf', '.sdkman/candidates', '.juliaup', '.julia/juliaup', '.julia/packages', '.julia/artifacts', '.julia/compiled', '.julia/registries', '.julia/environments',
   '.opam', '.ghcup', '.npm-global', 'go/bin', 'go/pkg', 'miniconda3', 'miniforge3', 'mambaforge', 'anaconda3', '.TinyTeX',
-  'Library/TinyTeX', 'Library/texlive', 'Library/texmf', 'Library/Fonts', 'Library/Python', 'Library/pnpm', 'Library/Caches/ms-playwright', '.cache/ms-playwright']
+  'Library/TinyTeX', 'Library/texlive', 'Library/texmf', 'Library/Fonts', 'Library/Python', 'Library/pnpm', 'Library/Caches/ms-playwright', '.cache/ms-playwright',
+  // Corepack이 받은 pnpm · yarn을 두는 곳: 닫으면 받아 둔 판이 있어도 pnpm이 EPERM으로 시작하지 못한다
+  '.cache/node/corepack']
 
 let texAt: { path: string; root: Promise<string | undefined> } | undefined
 /** 이 컴퓨터의 TeX 뿌리 (kpsewhich에게 묻는다). PATH가 바뀔 때만 다시 묻는다 */
@@ -252,7 +254,8 @@ export function wallFor(o: { cwd: string; configDir: string; folders: ChatFolder
   // 벽이 전에 막던 곳을 다시 열지 않는다. 작업 폴더만은 앱 설정 폴더 안이어도 연다 (떼어 낸 clone, 앱 저장소 없는 앱의 중앙 폴더)
   const kept = (d: string) => !login.some((x) => isInside(x, d)) && (d === cwd || !isInside(config, d))
   const added = o.readOnly ? [] : folders.write, read = [...folders.read, ...(folders.more ?? []), ...(o.readOnly ? folders.write : [])]
-  const { gitDir, commonDir } = gitDirsOf(cwd)
+  // 작업 폴더 밖의 git 폴더는 이 폴더를 되가리킬 때만 연다: 꾸민 .git 파일로 다른 폴더를 열지 못하게
+  const { gitDir, commonDir } = ownGitDirs(cwd)
   // 작업 폴더가 more에 든 저장소의 worktree면, 본체의 .git은 전처럼 sandboxFor가 정한 대로 둔다: 읽게 된 것 때문에 커밋이 막히지 않게
   const repo = [gitDir, commonDir].filter((d): d is string => !!d && !isInside(cwd, d)).map(real)
   const shell = [...new Set([cwd, ...repo, ...read, ...added, ...o.tools])].filter(kept)
@@ -325,7 +328,7 @@ export async function wallForRun(input: Pick<RunInput, 'cwd' | 'folders' | 'appC
   const temp = ownTemp(session), account = input.env?.CLAUDE_CONFIG_DIR
   if (!temp) throw new WallError(409, t(`이 대화의 임시 폴더를 만들지 못해 열지 않았습니다. ${ownTemps()} 폴더가 내 것이고 나만 쓸 수 있는지 확인하세요`, `Could not make this conversation's temporary folder, so it was not opened. Check that ${ownTemps()} belongs to you and only you can use it`))
   const cwd = realAt(input.cwd), others = [cwd, ...input.folders.read, ...(input.folders.more ?? []), ...input.folders.write, ...(input.folders.roots ?? []), ...(cache ? [realAt(cache)] : [])]
-  const wall = wallFor({ cwd: input.cwd, configDir, folders: input.folders, tools: await toolFolders({ configDir, appRoots: [appFile('')] }), readOnly: input.write === 'read' || !!input.central, gits: await gitFiles(input.cwd, others), temp, ...(cache && { cache }), ...(account && { account }) })
+  const wall = wallFor({ cwd: input.cwd, configDir, folders: input.folders, tools: await toolFolders({ configDir, appRoots: [appFile('')] }), readOnly: input.write === 'read' || !!input.central, gits: [...await gitFiles(input.cwd, others), ...publicEmailFile().flatMap((p) => [p, real(p)])], temp, ...(cache && { cache }), ...(account && { account }) })
   return wall && { ...wall, denyWrite: [...new Set([...wall.denyWrite, ...await hooksOf([cwd, ...wall.write])])] }
 }
 

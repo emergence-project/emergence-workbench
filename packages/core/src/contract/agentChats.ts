@@ -8,6 +8,8 @@ import { PROJECT_DESCRIPTION_MAX } from '../char-count.js'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
 import { WorkLinks } from './agentWork.js'
+import { CLOUDS } from './agentCloud.js'
+import { OPEN_PICK } from './openPick.js'
 export * from './agentChatsItems.js'
 import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
@@ -18,6 +20,17 @@ export const ImageIn = z.object({ type: z.enum(IMAGE_TYPES), data: z.string().ma
 export const CHAT_TEXT_MAX = 20000
 /** 한 번에 붙이는 그림 수 */
 export const CHAT_IMAGES_MAX = 4
+/** 그림을 붙인 말의 몸 한도: 그림 4장(ImageIn)과 글이 다 들어가게. 앱의 기본 한도(5MB)는 base64로 바꾼 그림 한 장도 넘는다 */
+export const CHAT_BODY_MAX = 30 * 1024 * 1024
+/** 입력란에 올리는 파일 하나의 크기와 한 번에 붙이는 수 (12/26) */
+export const CHAT_FILE_MAX = 50 * 1024 * 1024
+export const CHAT_FILES_MAX = 10
+/** PUT /agent-chats/files?name=&chat=&here=: 보내기 전에 올린 파일 하나. ref를 첨부(kind upload)에 적어 보낸다 */
+export const ChatFileUp = z.object({ ref: z.string(), name: z.string(), bytes: z.number().int() }).strict()
+export type ChatFileUp = z.infer<typeof ChatFileUp>
+/** GET /agent-chats/files?ref=&chat=&here=: 전에 올린 파일을 다시 쓸 수 있는가 (보내지 못해 다시 보낼 때) */
+export const ChatFileHave = z.object({ have: z.boolean() }).strict()
+export type ChatFileHave = z.infer<typeof ChatFileHave>
 const message = {
   /** 첨부(attach · images)가 있으면 비워도 된다 (12/24 피드백 「첨부만으로는 보내지지 않음」, hasContent) */
   text: z.string().trim().max(CHAT_TEXT_MAX),
@@ -42,6 +55,8 @@ export const NewChatBody = z.object({
   here: z.boolean().optional(),
   /** 시작한 곳 (명세 133 PR 4): 명세 · 할 일 · 피드백 · 답한 물음의 글. 앱이 첫 말에 출처를 붙이고 첫 작업의 링크를 채운다. 명세를 맡는 것(초안 PR)은 POST /api/agent-work/specs/take */
   source: ChatSource.optional(),
+  /** 이 컴퓨터가 아니라 고른 클라우드에서 한다 (12/27, 앱 개발 대화만, 화면에서 누른 요청만) */
+  cloud: z.enum(CLOUDS).optional(),
   ...ChatSettings.shape,
 }).strict().refine(hasContent, EMPTY)
 /** 이어서 지시. 일하는 중이면 다음 차례에 읽는다 */
@@ -128,7 +143,7 @@ export type RecordDraft = z.infer<typeof RecordDraft>
 export const RewindBody = z.object({ point: z.string().min(1) }).strict()
 export const Rewound = z.object({ chat: Chat, text: z.string(), attach: z.array(Attach).optional(), files: z.number().optional() }).strict()
 
-// ---------- 격리된 Codex 대화의 커밋 (명세 138, 앱 MCP commit_files) ----------
+// ---------- 격리된 Codex 대화의 커밋 (명세 138, 앱 MCP file_commit) ----------
 export const CommitFilesBody = z.object({ files: z.array(z.string().min(1).max(1000)).min(1).max(200), message: z.string().trim().min(1).max(4000) }).strict()
 export type CommitFilesBody = z.infer<typeof CommitFilesBody>
 /** others = 이 대화가 고친 기록이 없는 파일 (셸 명령으로 고친 것도 여기 든다) */
@@ -141,8 +156,8 @@ export type FilesCommitted = z.infer<typeof FilesCommitted>
 export const AppSubmitBody = z.object({ title: z.string().trim().min(1).max(120), body: z.string().max(20000) }).strict()
 /** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 소개 검사가 짚은 소개 절, 11/27), kept = 이미 있던 PR에 올렸지만 제목과 설명은 바꾸지 못한 까닭 (12/25) */
 export const AppSubmitted = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional(), kept: z.string().optional() }).strict()
-/** app_sync: 브랜치가 갈라져 나온 main의 커밋, 꾸러미를 새로 깔았는지, 꾸러미 목록이 main과 다른 파일 */
-export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()) }).strict()
+/** app_sync: 브랜치가 갈라져 나온 main의 커밋, 꾸러미를 새로 깔았는지, 꾸러미 목록이 main과 다른 파일, main을 병합한 결과와 그 파일 (12/26, 서버의 appSyncMerge.ts) */
+export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()), merge: z.object({ state: z.enum(['merged', 'already', 'conflict', 'open', 'dirty', 'guarded', 'manual']), files: z.array(z.string()), links: z.array(z.string()).optional(), edited: z.array(z.string()).optional(), fresh: z.boolean().optional(), restored: z.array(z.string()).optional(), kept: z.array(z.string()).optional(), missing: z.array(z.string()).optional() }).strict() }).strict()
 /** 그 PR의 CI: done = 모두 끝남, ok = 모두 통과, log = 실패한 줄과 기록 끝부분, conflict = main과 부딪혀 시험 CI가 시작하지 않음 (12/25) */
 export const AppChecks = z.object({
   pr: z.number().optional(),
@@ -155,6 +170,11 @@ export const AppChecks = z.object({
 /** 자기 PR을 squash로 합친 결과 (app_merge): sha = main에 생긴 커밋 */
 /** inApp = 합친 커밋이 지금 도는 앱에 들어 있나 (11/29: 대개 false. 도는 앱은 다시 시작한 뒤에야 바뀐다), running = 도는 앱의 한 줄 (appVersion.ts) */
 export const AppMerged = z.object({ number: z.number(), sha: z.string(), inApp: z.boolean().optional(), running: z.string().optional() }).strict()
+/** 앱 저장소의 PR 닫기 (pr_close, 서버 prClose.ts): why = 허락 카드에 보일 까닭, replaced_by = 대신한 PR */
+export const PrCloseBody = z.object({ number: z.number().int().positive(), why: z.string().trim().min(1).max(300), replaced_by: z.number().int().positive().optional() }).strict()
+export const PrClosed = z.object({ number: z.number(), title: z.string(), url: z.string() }).strict()
+export type PrCloseBody = z.infer<typeof PrCloseBody>
+export type PrClosed = z.infer<typeof PrClosed>
 
 // ---------- 피드백 맡기기: 피드백 하나를 앱 고치기 대화에 넘기고, 그 대화가 처리 기록을 앱을 거쳐 적는다 ----------
 
@@ -169,7 +189,7 @@ const ANSWER_STATES = ['반영', '거절', '확인 필요', '답변', '동의', 
 /**
  * 대화가 맡은 피드백의 처리 기록 (에이전트의 MCP feedback_answer). 앱이 status.yaml에 YAML로 적는다.
  * 수정 요청 · 진행 · 논의로 다시 처리하면 앱이 그 전 처리(전후 그림까지)를 revised로 옮기고 rework를 적는다(miss · lesson은 그 revised에).
- * after = 고친 뒤 화면: 그 PR의 CI가 찍은 그림 이름(shots의 파일 이름, .png 없이). 앱이 받아 그림 폴더에 두고 pictures: [전, 후].
+ * after = 고친 뒤 화면: 그 PR의 CI가 찍은 그림 이름(shots의 파일 이름, .png 없이). 앱이 받아 그림 폴더에 두고 pictures: [전, 후], 남길 때 그림이 없으면 [후]. state 없이 보내면 지금 처리에 붙인다 (12/28).
  * replies = 답 없는 코멘트에 단 답 (to = 그 코멘트의 at). state 없이 replies만 보내면 처리는 그대로 두고 답만 더한다.
  * verdict = 사용자가 이 대화에서 말한 판정 (verdictNote = 그 말). 피드백 화면에서 고른 것처럼 reviews.yaml에 적고, state가 함께 오면 판정을 먼저 적는다 (11/20).
  * mockups = 이 대화 작업 폴더 mockups/의 시안 이름 (확장자 없이도). 앱이 그림과 같은 이름의 .html을 피드백 그림 폴더에 옮겨 적는다:
@@ -178,16 +198,20 @@ const ANSWER_STATES = ['반영', '거절', '확인 필요', '답변', '동의', 
 const MockupNames = z.array(z.string().regex(/^[\w.-]+$/).max(120)).max(12)
 /**
  * 보고서의 명세 칸 (12/2 PR1b, 규약 4절): done_when = 완료 조건(확인 가능한 문장 한 줄씩. pr = PR에서 통과, app = 지금 앱에 들어가 앱에서 확인함:
- * true면 앱이 지금 시각을 적는다), scope = 바꾼다 · 바꾸지 않는다, target = 대상(화면 주소 · data-ui · 파일), verify = 확인 방법.
+ * true면 앱이 지금 시각을 적는다. user = 에이전트가 확인할 수 없어 사용자가 앱에서 볼 조건, 12/28), scope = 바꾼다 · 바꾸지 않는다, target = 대상(화면 주소 · data-ui · 파일), verify = 확인 방법.
  * state와 함께면 새 판에, state 없이 보내면 지금 판의 그 칸만 고친다(판 번호는 그대로)
  */
 const SpecArgs = {
-  done_when: z.array(z.object({ text: z.string().trim().min(1).max(500), pr: z.boolean().optional(), app: z.union([z.literal(true), z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)]).optional() }).strict()).max(20).optional(),
+  done_when: z.array(z.object({ text: z.string().trim().min(1).max(500), pr: z.boolean().optional(), app: z.union([z.literal(true), z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)]).optional(), user: z.boolean().optional() }).strict()).max(20).optional(),
   scope: z.object({ change: z.array(z.string().trim().min(1).max(300)).max(20), keep: z.array(z.string().trim().min(1).max(300)).max(20) }).strict().optional(),
   target: z.string().trim().min(1).max(1000).optional(),
   verify: z.string().trim().min(1).max(1000).optional(),
 }
 const specSent = (b: { done_when?: unknown; scope?: unknown; target?: unknown; verify?: unknown }) => !!(b.done_when || b.scope || b.target || b.verify)
+/** 남은 일이 다른 PR을 기다림 (명세 145): 새 처리(state)와 함께, 물음(ask) 없이. 열려 있는 PR인지는 서버가 본다 */
+const WaitArg = { waits_pr: z.number().int().positive().optional() }
+const waitOk = (b: { waits_pr?: number | undefined; state?: string | undefined; ask?: string | undefined }) => !b.waits_pr || (!!b.state && !b.ask)
+const WAIT_NEEDS = { message: 'waits_pr goes with a new handling (state and note) and without ask: a question to the user is not waiting for a PR' }
 export const FeedbackAnswerBody = z.object({
   /** 묶어 맡긴 대화에서 어느 항목의 기록인지 (하나만 맡았으면 없어도 됨) */
   key: z.string().optional(),
@@ -200,15 +224,21 @@ export const FeedbackAnswerBody = z.object({
   miss: z.enum(FEEDBACK_MISSES).optional(),
   lesson: z.string().trim().max(500).optional(),
   after: z.string().regex(/^[\w-]+$/).max(80).optional(),
+  /** 다른 대화의 PR이 이미 고쳤을 때 그 PR 번호 (12/26): state 반영과 함께만, after 없이. 이 대화의 PR 대신 commit "#n"으로 적는다 */
+  pr: z.number().int().positive().optional(),
   mockups: MockupNames.optional(),
   replies: z.array(z.object({ to: z.string().min(1), note: z.string().trim().min(1).max(4000), mockups: MockupNames.optional() }).strict()).max(20).optional(),
   /** 쓰지 않게 된 시안을 이 항목의 피드백 답(지금 · revised · replies)에서 뗀다 (11/24). 그림 · 원문 · 판정 · 코멘트는 그대로 */
   dropMockups: MockupNames.optional(),
   verdict: z.enum(FEEDBACK_VERDICTS).optional(),
   verdictNote: z.string().trim().max(4000).optional(),
+  ...WaitArg,
   ...SpecArgs,
-}).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict || specSent(b), { message: 'state needs note; without state send replies, mockups, dropMockups, verdict or spec fields (done_when, scope, target, verify)' })
-export const FeedbackAnswered = z.object({ key: z.string(), state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), replies: z.number() }).strict()
+}).strict().refine(waitOk, WAIT_NEEDS).refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict || !!b.after || specSent(b), { message: 'state needs note; without state send replies, mockups, dropMockups, verdict, after or spec fields (done_when, scope, target, verify)' })
+  .refine((b) => !b.pr || (b.state === '반영' && !b.after), { message: 'pr goes only with state 반영 and without after (after is a picture of this conversation\'s own pull request)' })
+  .refine((b) => !b.pr || b.pr !== b.waits_pr, { message: 'pr is a merged pull request that fixed this; waits_pr is another one that is still open' })
+/** later = 결과로 적은 다른 대화의 PR 번호: 합쳐졌지만 도는 앱에 아직 없어, 앱에 들어온 뒤에야 app(✓)을 받는다 (12/26). dropped = 새 처리가 통과 표시를 뗀 완료 조건 수 (12/28) */
+export const FeedbackAnswered = z.object({ key: z.string(), state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), later: z.number().optional(), dropped: z.number().optional(),replies: z.number() }).strict()
 /**
  * 앱 밖 에이전트(pnpm mcp로 붙은 터미널 세션 등)의 피드백 처리 (12/1 사용자 결정 「자주 쓰는 피드백 일은 셸 명령 대신 MCP 도구로」).
  * 대화에 묶이지 않아 key가 꼭 있고, me = 맡는 이름(handoff.yaml, pnpm agent:feedback --me와 같은 이름). 판정 · 시안 · 고친 뒤 그림은
@@ -237,8 +267,9 @@ export const AgentFeedbackAnswerBody = z.object({
   /** 고친 PR 번호: state 반영이면 commit "#n"으로 적는다 */
   pr: z.number().int().positive().optional(),
   replies: z.array(z.object({ to: z.string().min(1), note: z.string().trim().min(1).max(4000) }).strict()).max(20).optional(),
+  ...WaitArg,
   ...SpecArgs,
-}).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length || specSent(b), { message: 'state needs note; without state send replies or spec fields (done_when, scope, target, verify)' })
+}).strict().refine(waitOk, WAIT_NEEDS).refine((b) => b.state ? !!b.note : !!b.replies?.length || specSent(b), { message: 'state needs note; without state send replies or spec fields (done_when, scope, target, verify)' })
 export type AgentFeedbackTakeBody = z.infer<typeof AgentFeedbackTakeBody>
 export type AgentFeedbackTaken = z.infer<typeof AgentFeedbackTaken>
 export type AgentFeedbackReleaseBody = z.infer<typeof AgentFeedbackReleaseBody>
@@ -379,10 +410,14 @@ export const CentralOpenBody = z.object({
   urgent: z.boolean().optional(),
   /** 앱 고치기만: 고칠 다른 앱 (ChatList.apps의 id). 없으면 이 앱 (11/20) */
   app: z.string().regex(/^[a-z][\w-]{0,30}$/).optional(),
-  /** 앱 고치기만: 고칠 것으로 보이는 파일 (저장소 기준, 11/30). 열기 전 겹침(열린 대화 · 3일 안에 합친 PR)을 보고, 첫 지시에 그 파일의 소개 절 요약을 붙인다 */
+  /** 앱 고치기만: 고칠 것으로 보이는 파일 (저장소 기준, 11/30). 열린 대화와 겹치면 열지 않고, 첫 지시에 3일 안에 합친 PR(12/27)과 그 파일의 소개 절 요약을 붙인다 */
   files: z.array(z.string().trim().min(1).max(300)).max(40).optional(),
-  /** 겹침을 사용자에게 물은 뒤 그래도 연다 (11/30) */
+  /** 열린 대화와의 겹침을 사용자에게 물은 뒤 그래도 연다 (11/30) */
   overlapOk: z.boolean().optional(),
+  /** 중앙의 작업 목록에서 맡기는 줄의 id (12/27, 명세 127): 앱이 연 대화를 그 줄에 잇는다. 자리를 기다리면 열릴 때 잇는다 */
+  work: z.string().trim().min(1).max(20).optional(),
+  /** 앱 고치기 · 프로젝트 작성만: 사용자가 지시한 에이전트 · 모델 · 노력 (12/28). 피드백은 앞서 맡은 대화에 이어 보낼 수 있어 받지 않는다 */
+  ...OPEN_PICK,
 }).strict()
 export const CentralSendBody = z.object({ id: z.string(), text: z.string().trim().min(1).max(20000) }).strict()
 export const CentralCloseBody = z.object({ id: z.string(), summary: z.string().trim().min(1).max(2000) }).strict()
@@ -411,8 +446,8 @@ export const CentralHelped = z.object({
   central: z.string(), opened: z.boolean().optional(), state: z.enum(['idle', 'working', 'waiting', 'queued']),
   ahead: z.number().int().nonnegative(), together: z.number().int().nonnegative(), restart: z.boolean().optional(), mine: z.boolean(),
 }).strict()
-/** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다) */
-export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional() }).strict()
+/** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다). near = 같은 파일을 고치는 다른 일 (막지 않고 알림, 12/27), unseen = 그런 일을 찾지 못했지만 다 보지도 못했을 때 보지 못한 것. 둘 가운데 하나만 온다. merged = 같은 파일을 3일 안에 바꾼 합친 PR의 줄들 (막지 않고 알림, 12/27) */
+export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional(), merged: z.string().optional(), near: z.string().optional(), unseen: z.string().optional() }).strict()
 /** GET /agent-central/feedback: 에이전트 차례인 피드백 (pnpm agent:feedback --peek와 같은 계산). taken = 다른 컴퓨터 · 클라우드 루틴이 맡음, chat = 이미 맡은 이 앱의 대화, group = 옛 묶음 번호 (11/19, 12/2부터 적지 않음: 피드백 하나에 대화 하나) */
 export const CentralFeedback = z.object({
   items: z.array(z.object({ key: z.string(), kind: z.string().optional(), target: z.string(), text: z.string(), reasons: z.array(z.string()), taken: z.boolean(), by: z.string().optional(), chat: z.string().optional(), group: z.number().optional() }).strict()),

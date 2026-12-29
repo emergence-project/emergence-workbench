@@ -77,8 +77,8 @@ export function useCardRun(chat: Chat, card: string, onError: (m: string) => voi
   return { client, busy, warn, setWarn, run, settle }
 }
 
-/** 고칠 칸을 담은 제안 카드(프로젝트 정보 · 주제)의 답하기 */
-export function useProposal(chat: Chat, card: string, send: (answer: 'changed' | 'drop', edited: boolean) => Promise<Chat>, onError: (m: string) => void) {
+/** 고칠 칸을 담은 제안 카드(프로젝트 정보 · 주제)의 답하기. note = 답과 함께 보내는 의견 (AgentOpinion.tsx) */
+export function useProposal<A extends string = 'changed' | 'drop'>(chat: Chat, card: string, send: (answer: A, edited: boolean, note?: string) => Promise<Chat>, onError: (m: string) => void) {
   const { settle, ...rest } = useCardRun(chat, card, onError)
-  return { ...rest, tell: (answer: 'changed' | 'drop', edited = false) => settle(send(answer, edited)) }
+  return { ...rest, tell: (answer: A, edited = false, note?: string) => settle(send(answer, edited, note)) }
 }

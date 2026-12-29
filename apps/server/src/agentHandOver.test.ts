@@ -27,7 +27,7 @@ class Agreeing extends CentralChats {
 
 describe('다른 에이전트로 넘기기 (C13)', () => {
   let dir: string, claude: RunInput[], codex: RunInput[], onClaude: (i: RunInput) => string | undefined, onCodex: (i: RunInput) => Promise<string | void>, disposed: string[], notified: { id: string; here: boolean }[]
-  const made: CentralChats[] = []
+  const made: CentralChats[] = [], origins: { id: string; a: object }[] = []
   const runner = (seen: RunInput[], on: (i: RunInput) => Promise<string | void>): AgentRunner => async function* (input): AsyncIterable<RunEvent> {
     seen.push(input)
     yield { type: 'session', id: `${seen === claude ? 'c' : 'x'}${seen.length}` }
@@ -43,7 +43,7 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     const accounts = { claude: new ClaudeAccounts(config, opts), codex: new ClaudeAccounts(config, { ...opts, kind: 'codex' as const }) }
     const next = new NextAccounts(path.join(dir, 'next.json'), accounts, { codex: true })
     const app: AppWork = { ...sampleAppWork(path.join(config, 'agent-worktrees')), dispose: async (d) => { disposed.push(d) }, ...o.app }
-    const chats = new Agreeing({ dir: path.join(dir, 'chats'), runner: runner(claude, async (i) => onClaude(i)), others: { codex: runner(codex, (i) => onCodex(i)) }, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: (c) => { notified.push({ id: c.id, here: !!stored(chats, c.id) }) }, settings: () => o.settings ?? codexLimit('auto'), accounts, next, app })
+    const chats = new Agreeing({ dir: path.join(dir, 'chats'), runner: runner(claude, async (i) => onClaude(i)), others: { codex: runner(codex, (i) => onCodex(i)) }, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: (c) => { notified.push({ id: c.id, here: !!stored(chats, c.id) }) }, settings: () => o.settings ?? codexLimit('auto'), accounts, next, app, originAnswer: (rec, _by, seen, a) => { origins.push({ id: rec.id, a }); return seen } })
     made.push(chats)
     return { chats, next }
   }
@@ -92,12 +92,22 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     expect(codex[0]!.cwd).toBe(cwd)
     expect(fs.readFileSync(path.join(codex[0]!.cwd, 'half.txt'), 'utf8')).toBe('반쯤')
     expect(r).toMatchObject({ agent: 'codex', title: '판정 고치기', taken: true, pr: { number: 7 }, worktree: cwd, handedFrom: c.id })
+    expect(stored(chats, r.id).madeBy).toEqual([stored(chats, c.id).model, expect.stringMatching(/^codex:/)]) // 검토 모델을 고를 때 앞 대화의 모델도 만든 모델이다
     expect(branch).toBeUndefined() // 앞 대화는 폴더 · 브랜치 · PR을 놓는다
     expect([c.worktree, c.pr, c.taken]).toEqual([undefined, undefined, undefined])
     for (const s of ['판정 함수를 고치고 시험을 붙여 줘', 'src/judge.ts', '시험 붙이기', 'git status', '#7']) expect(codex[0]!.prompt).toContain(s)
     expect(chats.get(c.id)).toMatchObject({ state: 'idle', handedTo: r.id })
     expect(chats.get(c.id).items.at(-1)).toMatchObject({ kind: 'talk', what: 'open', to: { id: r.id } })
     expect(r.items.find((x) => x.kind === 'user')).toMatchObject({ auto: true })
+  })
+
+  it('앞 대화가 읽지 못한 기록 글은 넘기면 까닭을 한 번 적고 지운다. 이은 대화의 답은 기록에 적지 않는다 (12/28)', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    const c = await limited(chats, { more: { pending: [{ prompt: '기록에 단 글', apart: true }], originAsks: [{ rid: 'p', target: 'project', id: 'm-1', prompt: '기록에 단 글', seen: 0 }] } })
+    await heir(chats, c)
+    expect(origins).toEqual([{ id: 'm-1', a: { why: 'stopped' } }])
+    expect([c.originAsks, c.pending]).toEqual([undefined, undefined])
+    expect(codex[0]!.prompt).toContain('기록에 단 글')
   })
 
   it('앞 대화는 한도가 풀려도, 앱이 다시 켜져도 같은 일을 다시 하지 않는다', async () => {
@@ -135,11 +145,11 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
   // Codex가 작업 폴더 안에서 하는 일은 자기 샌드박스가 정하고 앱의 판정을 거치지 않는다: 여기서는 앱이 적는 칸만 잰다
   it('이은 대화의 권한 칸(mode · auto)은 앞 대화와 Codex 설정 가운데 좁은 쪽이고, 늘 허락은 옮기지 않는다', async () => {
     const { chats, next } = make(); next.set(CODEX)
-    const c = await limited(chats, { more: { mode: 'edit', modeBy: 'pick', auto: { read: true, run: false, web: false }, alwaysKeys: [{ key: 'run:curl', label: 'curl' }], riskOk: 'abc' } })
+    const c = await limited(chats, { more: { mode: 'edit', modeBy: 'pick', auto: { read: true, run: false, web: false }, alwaysKeys: [{ key: 'run:curl', label: 'curl' }], riskOk: 'abc', closeOk: [{ number: 3, head: 'abc' }] } })
     const r = await heir(chats, c)
     expect(r.mode).toBe('edit')
     expect(autoOf(r)).toMatchObject({ run: false, web: false })
-    expect([r.alwaysKeys, r.riskOk, c.riskOk]).toEqual([undefined, undefined, undefined])
+    expect([r.alwaysKeys, r.riskOk, c.riskOk, r.closeOk, c.closeOk]).toEqual([undefined, undefined, undefined, undefined, undefined])
     const own = { folders: [{ path: '/far', access: 'read' as const }], sites: ['example.org'] }
     const m = make(); m.next.set(CODEX)
     const w = await limited(m.chats, { more: { own, refused: [{ want: 'read', place: '/no' }], items: [{ kind: 'env', at: '', id: 'k', want: 'read', place: '/far/b', why: 'x' }, { kind: 'account', at: '', id: 'm', why: 'x', from: { id: 'default', name: 'a' }, to: { id: 'b', name: 'b', cost: 'c' } }] } }), to = await heir(m.chats, w)
@@ -379,6 +389,15 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     expect(claude[1]!.prompt).toContain('git status')
     expect(c).toMatchObject({ pr: { number: 7 }, taken: true })
     expect([c.handedTo, r.worktree, r.pr, r.handedTo?.id]).toEqual([undefined, undefined, undefined, c.id])
+  })
+
+  it('PR을 합칠 때까지 준 보호 경로 허락은 일을 넘길 때 끝난다: 이은 대화가 합친 뒤 돌려받아도 남지 않는다 (12/27)', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    const c = await limited(chats, { more: { alwaysKeys: [{ key: 'protected:goals/a.md', label: 'a' }, { key: 'run:curl', label: 'curl' }] } }), r = await heir(chats, c)
+    expect(c.alwaysKeys).toEqual([{ key: 'run:curl', label: 'curl' }])
+    r.alwaysKeys = [{ key: 'protected:goals/b.md', label: 'b' }]
+    chats.remove(r.id)
+    expect(c.alwaysKeys).toEqual([{ key: 'run:curl', label: 'curl' }])
   })
 
   it('이은 대화를 지우면 작업 폴더를 버리지 않고 앞 대화에 돌려준다', async () => {

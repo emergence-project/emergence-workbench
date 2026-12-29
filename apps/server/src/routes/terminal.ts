@@ -1,27 +1,70 @@
 // 터미널 (오른쪽 사이드바 › 터미널, terminal.ts): 이 컴퓨터의 화면에서만 셸을 연다. 폰 · 다른 기기에서 온 요청은 막는다
+import { randomUUID } from 'node:crypto'
+import os from 'node:os'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { envOf, readsTerminal } from '@rw/core'
 import * as C from '@rw/core/contract/terminal'
 import type { IPty } from '@lydell/node-pty'
+import { CloudWatch } from '../cloudWatch.js'
 import { replies } from '../contract.js'
+import { readServerConfig } from '../deviceServer.js'
 import { sameComputer } from '../hostGuard.js'
 import { t } from '../i18n.js'
 import { maskSecrets } from '../mcpCentralRead.js'
-import { folderFor, loadPty, messageOf, openShell, startDir, TermLog } from '../terminal.js'
+import { tailnetHost } from '../phone.js'
+import { folderFor, foreground, loadPty, messageOf, openShell, openSsh, sshHost, startDir, TermBack, TermLog } from '../terminal.js'
+import { WorkbenchError } from '../workbench.js'
 import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
 
-/** 한꺼번에 여는 셸 수 (창을 여러 개 열어 둘 때) */
+/** 한꺼번에 살려 두는 셸 수 */
 const MAX_SHELLS = 8
 
 // 연결(socket)이 없는 요청(테스트의 injectWS)은 어디서 왔는지 모르니 막는다
 const fromHere = (req: FastifyRequest) => sameComputer({ headers: req.headers, remoteAddress: req.socket?.remoteAddress })
 const remoteReason = () => t('터미널은 이 컴퓨터에서 연 화면에서만 씁니다', 'The terminal works only in a window opened on this computer')
 
+/** 살아 있는 셸 하나. 화면(웹소켓)은 여럿이 이을 수 있고, 하나도 없어도 셸은 남는다 */
+type Kept = { id: string; rid?: string; /** ssh로 들어간 다른 기기의 이름 */ device?: string; cwd: string; shell: string; started: string; proc: IPty; log: TermLog; back: TermBack; /** 앱이 넣은 명령으로 클라우드 대화가 열리는지 (다른 기기의 셸에는 없다) */ cloud?: CloudWatch; screens: Set<(m: C.TerminalOutput) => void> }
+
+/**
+ * 셸은 화면이 아니라 앱 서버가 가진다 (12/27 피드백 「돌렸던 터미널을 앱 내에서 못 찾겠어」): 다른 화면으로 가거나 새로 고쳐 웹소켓이 끊겨도 셸을 끄지 않는다.
+ * 다시 열면 그 프로젝트의 마지막 셸에 이어지고, 다른 것은 목록에서 고른다. 셸은 exit · 목록의 끝내기 · 앱 서버가 꺼질 때만 끝난다
+ */
 export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void {
-  const shells = new Set<IPty>()
+  const shells = new Map<string, Kept>()
   // 프로젝트(rid)마다 마지막에 연 터미널의 최근 출력 (12/14 피드백 19:34 2단계): 그 프로젝트의 대화만 terminal_read로 읽는다. rid 없이 연 것은 남기지 않는다
   const logs = new Map<string, TermLog>()
-  app.addHook('onClose', async () => { for (const p of shells) p.kill() })
+  app.addHook('onClose', async () => { for (const s of shells.values()) s.proc.kill() })
+  const list = (): C.TerminalShells => ({
+    shells: [...shells.values()].sort((a, b) => a.started.localeCompare(b.started)).map((s) => ({ id: s.id, ...(s.rid && { rid: s.rid }), cwd: s.cwd, started: s.started, ...(s.device && { device: s.device }), ...foreground(s.proc.process, s.shell) })),
+  })
+  /** 고른 기기의 ssh 주소. 갈 수 없으면 그 까닭 */
+  const sshTo = async (name: string): Promise<{ host: string; label: string; failed: string } | string> => {
+    if (process.platform === 'win32') return t('이 컴퓨터에서는 다른 기기의 터미널을 열 수 없습니다', 'Terminals on other devices do not open from this computer')
+    const d = (await ctx.devicesNow?.())?.devices.find((x) => x.name === name && !x.this)
+    // 예제 모드의 지어낸 기기는 실제 Tailscale에서 찾지 않는다
+    const found = d && !ctx.opts.sandbox ? await tailnetHost([d.name, ...(d.label ? [d.label] : [])]) : null
+    const host = d && sshHost(d.name, readServerConfig([ctx.opts.backup?.dir, ctx.opts.personalDir]), found)
+    if (!host) return t('그 기기를 찾지 못했습니다. 설정 › 서버의 기기 목록을 확인하세요', 'That device was not found. Check the device list in Settings › Server')
+    const label = d.label ?? d.name
+    return { host, label, failed: t(`${label}에 접속하지 못했거나 연결이 끊겼습니다. 그 맥의 시스템 설정 › 일반 › 공유에서 「원격 로그인」이 켜져 있는지 보세요. Enter를 누르면 닫습니다.`, `Could not connect to ${label}, or the connection was lost. Check that Remote Login is on in System Settings › General › Sharing on that Mac. Press Enter to close.`) }
+  }
+  const onlyHere = (req: FastifyRequest) => { if (!fromHere(req)) throw new WorkbenchError(403, remoteReason()) }
+
+  app.get('/api/terminal/shells', replies(C.TerminalShells), async (req): Promise<C.TerminalShells> => { onlyHere(req); return list() })
+
+  /** 셸 하나를 끝낸다 (화면의 사용자만). 셸이 끝나는 것을 잠깐 기다려, 돌려주는 목록에 끝낸 것이 남지 않게 한다 */
+  app.delete<{ Params: { id: string } }>('/api/terminal/shells/:id', replies(C.TerminalShells), async (req): Promise<C.TerminalShells> => {
+    onlyHere(req)
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('터미널은 사용자가 화면에서 끝냅니다', 'The user ends a terminal on the screen'))
+    const s = shells.get(req.params.id)
+    if (s) {
+      s.proc.kill()
+      for (let i = 0; i < 20 && shells.has(s.id); i++) await new Promise((r) => { setTimeout(r, 50) })
+    }
+    return list()
+  })
 
   app.get('/api/terminal', replies(C.TerminalStatus), async (req): Promise<C.TerminalStatus> => {
     if (!fromHere(req)) return { available: false, reason: remoteReason() }
@@ -37,10 +80,10 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
   app.get<{ Params: { id: string }; Querystring: { lines?: string } }>('/api/agent-chats/:id/terminal-read', replies(C.TerminalRead), async (req): Promise<C.TerminalRead> => {
     const no = (reason: string): C.TerminalRead => ({ ok: false, lines: 0, masked: 0, text: '', reason })
     if (!fromHere(req)) return no(remoteReason())
-    if (ctx.registry.agents.terminalRead === 'off') return no(t('사용자가 설정 › 에이전트에서 터미널 출력 읽기를 껐습니다. 출력이 필요하면 사용자에게 붙여 달라고 하세요', 'The user turned off reading the terminal in Settings › Agents. Ask the user to paste the output if you need it'))
     const chats = ctx.agentChats
     if (!chats) return no(t('에이전트 대화가 꺼져 있습니다', 'Agent conversations are off'))
     const rid = chats.get(req.params.id).rid
+    if (!readsTerminal(ctx.registry.agents, envOf(rid))) return no(t('사용자가 설정 › 에이전트 › 환경에서 이 환경의 터미널 출력 읽기를 껐습니다. 출력이 필요하면 사용자에게 붙여 달라고 하세요', 'The user turned off reading the terminal for this environment in Settings › Agents › Environments. Ask the user to paste the output if you need it'))
     const log = logs.get(rid)
     if (!log) return no(t('이 컴퓨터에서 이 프로젝트의 터미널을 연 적이 없습니다. 다른 컴퓨터에서 연 터미널은 읽지 못합니다', 'No terminal for this project has been opened on this computer. A terminal opened on another computer cannot be read'))
     const raw = log.tail(Math.min(500, Math.max(1, Number(req.query.lines) || 80)))
@@ -51,7 +94,8 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
   })
 
   void app.register(async (scope) => {
-    scope.get<{ Querystring: { rid?: string; cols?: string; rows?: string } }>('/api/terminal/ws', {
+    // open: 이을 셸의 id, 또는 new(새 셸. device면 그 기기에 ssh로). 없으면 그 프로젝트의 마지막 셸
+    scope.get<{ Querystring: { rid?: string; open?: string; device?: string; cols?: string; rows?: string } }>('/api/terminal/ws', {
       websocket: true,
       preValidation: async (req, reply) => { if (!fromHere(req)) await reply.status(403).send({ error: remoteReason() }) },
     }, async (socket, req) => {
@@ -59,31 +103,56 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
       const fail = (message: string) => { send({ t: 'error', message }); socket.close() }
       const pty = await loadPty()
       if (typeof pty === 'string') return fail(t(`터미널 부품을 읽지 못했습니다: ${pty}`, `Could not load the terminal module: ${pty}`))
-      if (shells.size >= MAX_SHELLS) return fail(t(`터미널은 ${MAX_SHELLS}개까지 엽니다`, `Up to ${MAX_SHELLS} terminals can be open`))
-      const size = (v: string | undefined, d: number) => Math.min(1000, Math.max(2, Number(v) || d))
-      const cwd = startDir(folderFor(req.query.rid, { appRoot: startRoot(ctx.opts.appRepo?.root, ctx.registry.workFolder), repoPath: ctx.repoPath }))
-      let proc: IPty
-      let shell: string
-      try { ({ proc, shell } = openShell(pty, cwd, { cols: size(req.query.cols, 80), rows: size(req.query.rows, 24) })) } catch (e) {
-        return fail(t(`셸을 열지 못했습니다: ${messageOf(e)}`, `Could not start the shell: ${messageOf(e)}`))
+      const { rid, open } = req.query
+      // 다른 기기 (12/27 사용자가 고른 시안): 앱이 아는 기기의 이름만 받고, 이 컴퓨터에서 ssh로 들어간다. 그 기기의 앱 서버는 셸 요청을 받지 않는다
+      const far = open === 'new' && req.query.device ? await sshTo(req.query.device) : null
+      if (typeof far === 'string') return fail(far)
+      // 기다리는 사이 화면이 떠났으면 아무도 보지 않을 셸을 새로 열지 않는다
+      if (socket.readyState !== socket.OPEN) return
+      const dim = (v: string | undefined, d: number) => Math.min(1000, Math.max(2, Number(v) || d))
+      const size = { cols: dim(req.query.cols, 80), rows: dim(req.query.rows, 24) }
+      // 고른 셸 → 없으면(그사이 끝남) 그 프로젝트에서 마지막에 연 셸 → 없으면 새 셸
+      const kept = open === 'new' ? undefined : shells.get(open ?? '') ?? [...shells.values()].reverse().find((s) => s.rid === (rid || undefined))
+      if (!kept && shells.size >= MAX_SHELLS) return fail(t(`터미널은 ${MAX_SHELLS}개까지 엽니다. 위의 「열린 터미널」에서 쓰지 않는 것을 골라 끝내세요`, `Up to ${MAX_SHELLS} terminals can be open. Pick one you do not use under Open terminals above and end it`))
+      let s: Kept
+      if (kept) s = kept
+      else {
+        const cwd = startDir(folderFor(rid, { appRoot: startRoot(ctx.opts.appRepo?.root, ctx.registry.workFolder), repoPath: ctx.repoPath }))
+        try {
+          s = { id: randomUUID(), ...(rid && { rid }), ...(far && { device: far.label }), cwd: far ? os.homedir() : cwd, ...(far ? openSsh(pty, far.host, far.failed, size) : openShell(pty, cwd, size)), started: new Date().toISOString(), log: new TermLog(), back: new TermBack(), ...(!far && { cloud: new CloudWatch() }), screens: new Set() }
+        } catch (e) {
+          return fail(t(`셸을 열지 못했습니다: ${messageOf(e)}`, `Could not start the shell: ${messageOf(e)}`))
+        }
       }
-      shells.add(proc)
-      const log = new TermLog()
-      if (req.query.rid) logs.set(req.query.rid, log)
-      send({ t: 'start', cwd, shell })
-      proc.onData((d) => { log.add(d); send({ t: 'out', d }) })
-      proc.onExit(({ exitCode }) => { shells.delete(proc); send({ t: 'exit', code: exitCode }); socket.close() })
+      const { proc } = s
+      // 마지막에 본 것이 맨 뒤 (rid로 다시 열 때 그것을 잇는다)
+      shells.delete(s.id); shells.set(s.id, s)
+      // 에이전트가 읽는 것은 그 프로젝트의 셸 가운데 사용자가 마지막에 본 것. 다른 기기에 들어간 터미널은 주지 않는다: 에이전트가 이 컴퓨터의 출력으로 잘못 읽는다
+      if (s.rid && !s.device) logs.set(s.rid, s.log)
+      send({ t: 'start', id: s.id, ...(s.rid && { rid: s.rid }), ...(s.device && { device: s.device }), cwd: s.cwd, shell: s.shell, ...(kept && { back: s.back.text() }) })
+      const screen = (m: C.TerminalOutput) => { send(m); if (m.t === 'exit') socket.close() }
+      s.screens.add(screen)
+      if (kept) proc.resize(size.cols, size.rows)
+      else {
+        proc.onData((d) => {
+          s.log.add(d); s.back.add(d)
+          for (const f of s.screens) f({ t: 'out', d })
+          for (const o of s.cloud?.out(d) ?? []) ctx.cloudOpened?.(o.chat, o.session)
+        })
+        proc.onExit(({ exitCode }) => { shells.delete(s.id); for (const f of s.screens) f({ t: 'exit', code: exitCode }) })
+      }
       socket.on('message', (raw: Buffer) => {
+        if (!shells.has(s.id)) return
         let m: C.TerminalInput
         try {
           const r = C.TerminalInput.safeParse(JSON.parse(raw.toString('utf8')))
           if (!r.success) return
           m = r.data
         } catch { return }
-        if (m.t === 'in') proc.write(m.d)
+        if (m.t === 'in') { s.cloud?.put(m.d); proc.write(m.d) }
         else proc.resize(m.cols, m.rows)
       })
-      socket.on('close', () => { if (shells.delete(proc)) proc.kill() })
+      socket.on('close', () => { s.screens.delete(screen) })
     })
   })
 }

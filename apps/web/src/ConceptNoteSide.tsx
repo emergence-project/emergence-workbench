@@ -4,13 +4,16 @@ import { NoteCites, citeLines, revealCite, type CiteItem } from './NoteCites'
 import { api, conceptsApi, type ConceptMd, type ConceptRow, type ConceptSources, type ConceptUse, type LibraryInfo } from './api'
 import { go } from './router'
 import { setInfoEditing, setRightSlot, useInfoEditing, useInfoToolsOwner } from './noteScreen'
-import { BasicInfo, InfoEditButton, InfoFacts, lastChangeText, useLastChange } from './DocInfo'
-import { InfoViews, LinkGroup, NoLinks } from './InfoViews'
+import { BasicInfo, InfoEditButton, InfoFacts, useLastChange } from './DocInfo'
+import { InfoViews } from './InfoViews'
+import { LinkPane, linkPaneCount, type NoteLink, type ProjectUse } from './LinkPane'
+import { conceptLink } from './noteLinkState'
+import { useChatsOfNote } from './RelatedLinks'
 import { InfoSection } from './RightSidebar'
 import { plural, t } from './i18n'
 import { PluginInfoSections } from './plugins'
 import { Tag } from './parts/Tag'
-import { NoteHistorySide, useNoteHistory } from './NoteHistory'
+import { changedLink, NoteHistorySide, useNoteHistory } from './NoteHistory'
 import { LIBRARY_RID } from '@rw/core'
 import type { DocReviewChoice } from './api'
 import { ReviewState, useSummaryField } from './noteInfoParts'
@@ -37,7 +40,6 @@ export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
   const { tree, error } = useSubjects(id, note.hash)
   const m = note.meta
   const editing = useInfoEditing()
-  // 버전 기록과 고치기 연필은 정보 칸(ConceptSidePanel)이 알린다: 링크 · 인용 보기에서도 ⋯에 버전 기록이 있게 (명세 70)
   const history = useNoteHistory()
   useEffect(() => () => setInfoEditing(false), [])
   // 고친 때: 노트 파일이 바뀔 때(hash) 다시 읽는다
@@ -62,7 +64,7 @@ export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
         summary={sum.field}
         wide={[...(editing ? ['state' as const] : []), ...(sum.open ? ['summary' as const] : [])]}
         file={<code title={`shared-library/concepts/${id}.md`}>{id.split('/').pop()}.md</code>}
-        changed={lastChangeText(last)}
+        changed={changedLink(last)}
       />
       {/* 개념노트만의 한 줄 값 (접지 않음, 8d). 분류는 연필을 켜면 고르기 (11/30: 늘 바로 고치던 분류도 연필 뒤로) */}
       <InfoFacts label={t('개념노트', 'Concept note')} ui="개념노트 절" wide={editing ? ['분류'] : []} rows={[
@@ -137,46 +139,39 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
 }) {
   const [links, setLinks] = useState<{ out: ConceptRow[]; back: ConceptRow[]; missing: string[] } | null>(null)
   const history = useNoteHistory()
+  const chats = useChatsOfNote(LIBRARY_RID, conceptFile(id))
+  const uses = useConceptUses({ id, info, rid, project, onChanged, onSaved })
   useEffect(() => {
     let live = true
     conceptsApi.links(id).then((l) => { if (live) setLinks(l) }).catch(() => { if (live) setLinks(null) })
     return () => { live = false }
   }, [id, info])
-  const chips = (rows: ConceptRow[]) => <div className="cn-facts">{rows.map((r) => <button key={r.id} className="dep-chip" onClick={(ev) => { ev.stopPropagation(); go(rid ? { page: 'concept', rid, id: r.id } : { page: 'library', topic: r.id }) }}>{r.title}</button>)}</div>
-  // 목록 절은 앱이 색인에서 계산하므로 비면 연필을 켜도 숨는다 (11/30 8f ②). 목록이라 접는다 (8d)
-  const out = links?.out ?? []
-  const missing = links?.missing ?? []
-  const back = links?.back ?? []
-  // 버전 기록과 고치기 연필 (문서 정보가 있을 때): 정보 머리줄 ⋯ · 기본정보 줄 끝
+  const open = (conceptId: string) => () => go(rid ? { page: 'concept', rid, id: conceptId } : { page: 'library', topic: conceptId })
+  const linked = {
+    out: (links?.out ?? []).map((r) => conceptLink(r, open(r.id))),
+    back: (links?.back ?? []).map((r) => conceptLink(r, open(r.id))),
+    missing: (links?.missing ?? []).map((n): NoteLink => ({ key: n, title: n, kind: 'concept', missing: true, onClick: open(n) })),
+    projects: uses.projects, chats,
+  }
+  // 버전 기록과 고치기 연필 (문서 정보가 있을 때): 기본정보의 「고친 때」 · 기본정보 줄 끝
   useInfoToolsOwner({ history: !!(doc || slot), edit: !!(doc || slot) })
   const docInfo = doc ? <ConceptDocInfo id={id} doc={doc} /> : slot ? <div ref={setRightSlot} className="rs-slot" /> : null
-  // 버전 기록이 켜지면 정보 칸 전체가 커밋 목록이 된다 (프로젝트 노트와 같다)
-  if (docInfo && history.on) return <div className="cn-side-panel">{docInfo}</div>
   // 확장이 낸 절은 본체 절 아래에 (자리 info-section, .agents/design/design-system.md 6절 「확장의 자리」). 노트 정보와 같은 접는 절
   const plugins = <PluginInfoSections at={{ scope: 'concept', id, ...(rid && { rid }) }} frame={(f) => <InfoSection label={f.title} ui="확장 정보 절" item={f.key} act={f.more}>{f.body}</InfoSection>} />
-  // 링크 보기 (명세 70 정보 패널): 거는 링크 · 받는 링크 · 노트 없는 링크 · 사용처. 앱이 색인에서 계산하므로 빈 묶음은 숨는다
-  const linkBody = <>
-    {!out.length && !back.length && !missing.length && <NoLinks />}
-    <LinkGroup label={t('거는 링크', 'Links out')} count={out.length} hint={t('이 노트가 [[링크]]로 가리키는 개념노트', 'Concept notes this note links to with [[links]]')} ui="거는 링크">{chips(out)}</LinkGroup>
-    <LinkGroup label={t('받는 링크', 'Links in')} count={back.length} hint={t('이 개념을 [[링크]]로 쓰는 개념노트', 'Concept notes that link to this one')} ui="받는 링크">{chips(back)}</LinkGroup>
-    {/* 이름을 누르면 「아직 없는 노트」 화면 (11/30 결정 2 B) */}
-    <LinkGroup label={t('노트 없는 링크', 'Links without a note')} count={missing.length} hint={t('본문의 [[링크]] 가운데 그 이름의 개념노트가 아직 없는 것', '[[Links]] in the text with no concept note of that name yet')} ui="노트 없는 링크 절">
-      <div className="cn-facts">{missing.map((n) => <TextButton key={n} data-ui="노트 없는 링크" data-tip={t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet')} onClick={(ev) => { ev.stopPropagation(); go(rid ? { page: 'concept', rid, id: n } : { page: 'library', topic: n }) }}>{n}</TextButton>)}</div>
-    </LinkGroup>
-    <ConceptUses id={id} info={info} rid={rid} project={project} onChanged={onChanged} onSaved={onSaved} />
-  </>
-  // 정보 · 링크 · 인용한 논문 세 보기 (인용 목록은 노트 본문 ConceptNoteView가 그린다)
-  return <div className="cn-side-panel"><InfoViews links={out.length + back.length + missing.length} info={<>{docInfo}{plugins}</>} linksBody={linkBody} /></div>
+  // 버전 기록이 켜지면 정보 칸 전체가 커밋 목록이 된다 (프로젝트 노트와 같다). 인용 목록은 노트 본문 ConceptNoteView가 그린다
+  return <div className="cn-side-panel"><InfoViews links={linkPaneCount(linked)} info={<>{docInfo}{!(docInfo && history.on) && plugins}</>}
+    linksBody={<LinkPane rid={rid ?? LIBRARY_RID} {...linked} error={uses.error}>{uses.add}</LinkPane>} /></div>
 }
 
 /**
  * 쓰는 곳과 인용 (10/4 16:59 피드백 "쓰는 곳이랑 인용 문헌 관리 같이 생각해줘야해").
  * 이 개념을 쓰는 프로젝트마다: 기대는 연구노트, 그리고 개념노트의 출처([1], [2] …)를 그 프로젝트 bib도 갖고 있는지.
  * 원고에서 이 개념을 쓸 때 출처를 빠뜨리지 않게 한다. 같은 논문을 다른 키로 적어도 arXiv 번호·DOI·제목으로 알아본다.
+ * 링크 칸의 「사용처」 묶음이 그린다 (12/28, 받는 링크와 합침). add = 이 프로젝트를 잇는 단추
  */
-function ConceptUses({ id, info, rid, project, onChanged, onSaved }: {
+function useConceptUses({ id, info, rid, project, onChanged, onSaved }: {
   id: string; info: LibraryInfo | null; rid?: string; project?: string; onChanged(): void; onSaved(msg: string): void
-}) {
+}): { projects: ProjectUse[]; error?: string; add: ReactNode } {
   const [uses, setUses] = useState<ConceptUse[] | null>(null)
   const [usesError, setUsesError] = useState('')
   const [srcs, setSrcs] = useState<ConceptSources | null>(null)
@@ -193,34 +188,24 @@ function ConceptUses({ id, info, rid, project, onChanged, onSaved }: {
   const num = (key: string) => (srcs?.sources.findIndex((s) => s.key === key) ?? -1) + 1
   const label = (key: string) => { const e = srcs?.sources.find((s) => s.key === key); return e && !e.missing ? citeLabel(e) : key }
   const linkedHere = !!rid && !!uses?.some((u) => u.rid === rid && u.linked)
-  const editing = useInfoEditing()
-  // 쓰는 프로젝트가 없으면 절을 숨긴다. 연필을 켜면 「연결」 단추와 함께 보인다(고칠 수 있는 절이라 「없음」과 ＋, 11/30 8f ②)
-  if (!editing && !usesError && !uses?.length) return null
-  return (
-    <InfoSection label={t('사용처', 'Used in')} count={uses?.length || undefined} ui="쓰는 곳">
-      {usesError && <p className="error-text">{t(`사용처를 읽지 못했습니다: ${usesError}`, `Could not read where this is used: ${usesError}`)}</p>}
-      {uses?.length === 0 && <p className="muted">{t('아직 쓰는 프로젝트가 없습니다', 'No project uses this yet')}</p>}
-      {uses?.map((u) => {
-        const have = u.cites.filter((c) => c.projectKey)
-        const lack = u.cites.filter((c) => !c.projectKey)
-        return (
-          <div key={u.rid} className="cn-use">
-            <div className="cn-use-head">
-              <TextButton className="cn-use-name" onClick={(ev) => { ev.stopPropagation(); go({ page: 'map', rid: u.rid }) }}>{u.project}</TextButton>
-              {u.linked && <span className="hover-actions"><IconButton data-ui="개념 연결 끊기" title={t(`연결 끊기 — ${u.project}의 research.yaml concepts:에서 뺍니다`, `Unlink: removes it from concepts: in ${u.project}'s research.yaml`)} aria-label={t('연결 끊기', 'Unlink')} onClick={() => link(u.rid, u.project, false)}>×</IconButton></span>}
-            </div>
-            {u.notes.length > 0 && <div className="cn-facts">{u.notes.map((n) => <button key={n.file} className="dep-chip" onClick={(ev) => { ev.stopPropagation(); go({ page: 'part', rid: u.rid, file: n.file }) }}>{n.title}</button>)}</div>}
-            {u.cites.length > 0 && (
-              <p className="cn-use-cites" title={t('이 개념노트의 출처가 프로젝트 bib에도 있는지 (같은 논문을 다른 키로 적어도 arXiv 번호·DOI·제목으로 찾습니다)', "Whether this concept note's sources are also in the project bib (matched by arXiv number, DOI, or title even under a different key)")}>
-                {lack.length === 0 ? <>✓ {t(`출처 ${have.length}개 모두 이 프로젝트 bib에 있음`, `All ${plural(have.length, 'source')} are in this project's bib`)}</> : <>{t(`출처 ${u.cites.length}개 중 ${have.length}개가 이 프로젝트 bib에 있음`, `${have.length} of ${plural(u.cites.length, 'source')} are in this project's bib`)}</>}
-              </p>
-            )}
-            {lack.length > 0 && <p className="muted">{t('bib에 없음', 'Not in bib')}: {lack.map((c) => `[${num(c.key)}] ${label(c.key)}`).join(', ')}</p>}
-            {have.some((c) => c.projectKey !== c.key) && <p className="muted">{t('다른 키', 'Other keys')}: {have.filter((c) => c.projectKey !== c.key).map((c) => `[${num(c.key)}] ${c.projectKey}`).join(', ')}</p>}
-          </div>
-        )
-      })}
-      {editing && rid && uses && !linkedHere && <TextButton className="cn-use-add" data-ui="개념 연결" title={t('프로젝트 전체가 이 개념에 기댄다고 적습니다 (workbench/research.yaml의 concepts:)', 'Records that the whole project relies on this concept (concepts: in workbench/research.yaml)')} onClick={() => link(rid, project ?? t('이 프로젝트', 'this project'), true)}>＋ {t(`${project ?? '이 프로젝트'}에 연결`, `Link to ${project ?? 'this project'}`)}</TextButton>}
-    </InfoSection>
-  )
+  const projects = (uses ?? []).map((u): ProjectUse => {
+    const have = u.cites.filter((c) => c.projectKey)
+    const lack = u.cites.filter((c) => !c.projectKey)
+    return {
+      rid: u.rid, project: u.project, notes: u.notes,
+      act: u.linked && <span className="hover-actions"><IconButton data-ui="개념 연결 끊기" title={t(`연결 끊기 — ${u.project}의 research.yaml concepts:에서 뺍니다`, `Unlink: removes it from concepts: in ${u.project}'s research.yaml`)} aria-label={t('연결 끊기', 'Unlink')} onClick={() => link(u.rid, u.project, false)}>×</IconButton></span>,
+      below: <>
+        {u.cites.length > 0 && (
+          <p className="cn-use-cites" title={t('이 개념노트의 출처가 프로젝트 bib에도 있는지 (같은 논문을 다른 키로 적어도 arXiv 번호·DOI·제목으로 찾습니다)', "Whether this concept note's sources are also in the project bib (matched by arXiv number, DOI, or title even under a different key)")}>
+            {lack.length === 0 ? <>✓ {t(`출처 ${have.length}개 모두 이 프로젝트 bib에 있음`, `All ${plural(have.length, 'source')} are in this project's bib`)}</> : <>{t(`출처 ${u.cites.length}개 중 ${have.length}개가 이 프로젝트 bib에 있음`, `${have.length} of ${plural(u.cites.length, 'source')} are in this project's bib`)}</>}
+          </p>
+        )}
+        {lack.length > 0 && <p className="muted">{t('bib에 없음', 'Not in bib')}: {lack.map((c) => `[${num(c.key)}] ${label(c.key)}`).join(', ')}</p>}
+        {have.some((c) => c.projectKey !== c.key) && <p className="muted">{t('다른 키', 'Other keys')}: {have.filter((c) => c.projectKey !== c.key).map((c) => `[${num(c.key)}] ${c.projectKey}`).join(', ')}</p>}
+      </>,
+    }
+  })
+  // 정보의 연필은 링크 칸에 없다: 연결 단추는 늘 보인다
+  const add = rid && uses && !linkedHere && <TextButton className="cn-use-add" data-ui="개념 연결" title={t('프로젝트 전체가 이 개념에 기댄다고 적습니다 (workbench/research.yaml의 concepts:)', 'Records that the whole project relies on this concept (concepts: in workbench/research.yaml)')} onClick={() => link(rid, project ?? t('이 프로젝트', 'this project'), true)}>＋ {t(`${project ?? '이 프로젝트'}에 연결`, `Link to ${project ?? 'this project'}`)}</TextButton>
+  return { projects, ...(usesError && { error: usesError }), add }
 }

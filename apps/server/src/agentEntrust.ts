@@ -4,6 +4,7 @@
  */
 import { pendingAlarm } from './agentAlarm.js'
 import { ArchiveLaterChats } from './agentArchiveLater.js'
+import type { ReviewDoubt } from './agentCentralReview.js'
 import { lastError } from './agentLastError.js'
 import { LIVE, waitCard, type Stored } from './agentChatsBase.js'
 import { lineOf, pendingWait } from './agentJobs.js'
@@ -51,11 +52,17 @@ export abstract class EntrustedChats extends ArchiveLaterChats {
     return no?.why
   }
 
-  private readonly unitReviews = new Map<string, { running: boolean; found: string[]; error?: string }>()
+  private readonly unitReviews = new Map<string, { running: boolean; found: string[]; error?: string; unseen?: readonly string[]; doubt?: string }>()
+  /** 다시 켜진 뒤의 검토는 entrust.ts가 정한다: 대화 파일에 적어 다시 돌리지 않는다 (12/28) */
+  protected override unitReview(id: string): boolean { return !!this.unitReviews.get(id)?.running }
   /** 맡긴 조각의 독립 검토가 끝났나: 결과는 entrust.ts가 읽으므로 중앙을 깨우지 않는다 */
-  protected takesReview(c: Stored, found: string[], error?: string): boolean {
+  protected takesReview(c: Stored, found: string[], error?: string, unseen: readonly string[] = [], d?: ReviewDoubt): boolean {
     if (!this.unitReviews.get(c.id)?.running) return false
-    this.unitReviews.set(c.id, { running: false, found, ...(error && { error }) })
+    const doubt = [
+      ...(d?.unread.length ? [t('검토자의 답에서 판정을 읽지 못함', 'the verdict could not be read from the reviewer\'s answer')] : []),
+      ...(d?.dropped.length ? [t(`확인 단계가 뺀 심각한 지적 ${d.dropped.length}개: ${d.dropped[0]}`, `${d.dropped.length} severe findings dropped by the confirming step: ${d.dropped[0]}`)] : []),
+    ].join(' · ')
+    this.unitReviews.set(c.id, { running: false, found, ...(error && { error }), ...(unseen.length && { unseen }), ...(doubt && { doubt }) })
     return true
   }
 

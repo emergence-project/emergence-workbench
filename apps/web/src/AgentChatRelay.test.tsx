@@ -48,6 +48,12 @@ describe('시안 카드', () => {
     const html = wrap(<MockupCard chat={chat} it={{ ...ask, mockup: { files: ['a'], options: [] } }} onError={() => undefined} dock />)
     expect(html.match(/data-ui="시안 진행 버튼"/g)).toHaveLength(1)
     expect(html).not.toContain('로 진행')
+    expect(html).toContain('ac-well-label">시안</div>')
+  })
+
+  it('시안이 둘 이상이면 이름표에 수를 보인다 (12/27: 그림이 카드 아래로 밀려도 몇 개인지 알게)', () => {
+    const html = wrap(<MockupCard chat={chat} it={{ ...ask, mockup: { files: ['a', 'b', 'c'], options: ['A', 'B', 'C'] } }} onError={() => undefined} dock />)
+    expect(html).toContain('ac-well-label">시안 3개</div>')
   })
 
   it('할 말 없이 「아니요」면 「닫음」, 할 말이 있으면 「바꿔서 다시」', () => {
@@ -69,7 +75,13 @@ describe('계획 카드', () => {
   it('기다릴 때 시안 카드와 같은 물음 줄에 「이 카드는 사용자만 답합니다」 (중앙이 답하는 허락 카드와 헷갈리지 않게, 11/30)', () => {
     const html = wrap(<PlanCard chat={chat} it={ask} onError={() => undefined} dock />)
     expect(html).toContain('data-ui="계획 카드"')
-    expect(html).toMatch(/class="muted ac-hint ac-choices-q">이 카드는 사용자만 답합니다 · 명령은 승인 뒤에도 묻습니다</)
+    expect(html).toMatch(/class="muted ac-hint ac-choices-q">이 카드는 사용자만 답합니다 · 자동이어도 삭제 · 외부 전송은 묻습니다</)
+  })
+
+  it('첫 답은 「허락 · 자동」이고, 다른 권한으로 이어 가는 답과 거절은 그대로다 (12/26 사용자 결정)', () => {
+    const html = wrap(<PlanCard chat={chat} it={ask} onError={() => undefined} dock />)
+    expect(html.match(/<button[^>]*primary[^>]*>/g)).toEqual([expect.stringContaining('data-ui="계획 승인 자동 버튼"')])
+    for (const ui of ['계획 승인 버튼', '계획 승인 묻기 버튼', '다르게 말하기']) expect(html).toContain(`data-ui="${ui}"`)
   })
 
   it('새 계획 카드가 대신해 닫힌 카드는 「새 계획으로 바뀜」, 멈춤으로 닫힌 카드는 「답하기 전에 멈춤」', () => {

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChatRow } from './api'
-import { isUnseenIn, isWatching, myTurn, putOnScreen, seenWith, toAnswer, todosNow, type Seen } from './agentSeen'
+import { isUnseenIn, isWatching, myTurn, putOnScreen, seenWith, shownState, toAnswer, todosNow, type Seen } from './agentSeen'
 import { newlyAsks } from './chatSound'
+import { cloudLine } from './cloudName'
 
 const base: Seen = { since: '2026-11-16T00:00:00Z', ids: {} }
 const chat = (o: Partial<{ id: string; state: 'idle' | 'running' | 'waiting' | 'queued' | 'stopped' | 'error'; archived: boolean; updated: string; tasks: number; unopened: boolean }> = {}) =>
@@ -28,6 +29,31 @@ describe('확인하지 않은 대화', () => {
   it('더 오래된 시각으로는 되돌리지 않는다', () => {
     const seen = seenWith(base, 'a', '2026-11-16T02:00:00Z')
     expect(seenWith(seen, 'a', '2026-11-16T01:00:00Z')).toBe(seen)
+  })
+})
+
+describe('클라우드에서 도는 대화 (명세 154)', () => {
+  const since = '2026-12-27T10:00:00Z', after = (min: number) => Date.parse(since) + min * 60_000
+  const at = (state: NonNullable<ChatRow['cloud']>['state']) => ({ cloud: { kind: 'claude' as const, state, since } })
+  it('결과가 오기 전에는 작업 중이고 확인할 것으로 세지 않는다. 결과가 오면 센다', () => {
+    for (const s of ['enter', 'working'] as const) {
+      expect(shownState({ state: 'idle', ...at(s) })).toBe('running')
+      expect(isUnseenIn(base, { ...chat(), ...at(s) })).toBe(false)
+    }
+    for (const s of ['ready', 'merged', 'local'] as const) {
+      expect(shownState({ state: 'idle', ...at(s) })).toBe('idle')
+      expect(isUnseenIn(base, { ...chat(), ...at(s) })).toBe(true)
+    }
+  })
+  it('목록 줄에는 클라우드의 이름과 지난 시간을, 결과가 왔으면 이름만 보인다', () => {
+    expect(cloudLine(at('working'), after(0.5))).toBe('Claude 클라우드')
+    expect(cloudLine(at('working'), after(4))).toBe('Claude 클라우드 · 4분째')
+    expect(cloudLine(at('working'), after(130))).toBe('Claude 클라우드 · 2시간째')
+    expect(cloudLine(at('enter'), after(130))).toBe('Claude 클라우드 · Enter 기다림')
+    expect(cloudLine({ cloud: { ...at('working').cloud, news: { ask: '무엇?' } } }, after(4))).toBe('Claude 클라우드 · 물어볼 것 있음')
+    expect(cloudLine(at('ready'), after(130))).toBe('Claude 클라우드')
+    for (const s of ['local', 'dropped', 'merged'] as const) expect(cloudLine(at(s), after(4))).toBeNull()
+    expect(cloudLine({}, after(4))).toBeNull()
   })
 })
 

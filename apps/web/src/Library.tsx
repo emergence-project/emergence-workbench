@@ -20,6 +20,7 @@ import { shown, t } from './i18n'
 import { store, str } from './store'
 import { NoLibraryActions } from './LibraryLink'
 import { EmptyBox } from './parts/Empty'
+import { LinkChip } from './parts/LinkChip'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
@@ -32,11 +33,12 @@ export const KIND_NAME: Record<LibraryKind, string> = { concept: t('개념노트
 /** 피드백 모드 부위 이름 (언어와 상관없이 한국어) */
 const KIND_UI: Record<LibraryKind, string> = { concept: '개념노트', paper: '문헌노트' }
 
-/** 라이브러리 노트 탭: Markdown 문헌노트(papers/<키>.md, 11/5)는 읽기 화면, 그 밖(LaTeX)은 편집기 */
-export function LibraryNote(props: Parameters<typeof LibraryNoteEditor>[0]) {
-  const md = props.kind === 'paper' && props.info?.notes.find((n) => n.kind === 'paper' && n.id === props.id)?.format === 'md'
-  return md ? <PaperNoteMd id={props.id} info={props.info} onChanged={props.onChanged} onSaved={props.onSaved} /> : <LibraryNoteEditor {...props} />
-}
+/** 읽기 화면으로 여는 Markdown 문헌노트(papers/<키>.md, 11/5)인가 */
+export const isPaperMd = (info: LibraryInfo | null, id: string): boolean => info?.notes.find((n) => n.kind === 'paper' && n.id === id)?.format === 'md'
+/** 문헌노트 탭: Markdown은 읽기 화면, 옛 LaTeX은 편집기 */
+export const PaperNote = ({ rapi, tocOwner, ...props }: Omit<Parameters<typeof LibraryNoteEditor>[0], 'kind' | 'rid'> & Pick<Parameters<typeof PaperNoteMd>[0], 'rid' | 'rapi' | 'tocOwner'>) =>
+  isPaperMd(props.info, props.id) ? <PaperNoteMd id={props.id} info={props.info} rid={props.rid} rapi={rapi} tocOwner={tocOwner} onChanged={props.onChanged} onSaved={props.onSaved} />
+    : <LibraryNoteEditor kind="paper" {...props} />
 
 /**
  * 공유 라이브러리 노트 하나 (개념노트·문헌노트): 머리 정보(상태·쓰는 곳·Study 출처) + LaTeX 원문.
@@ -153,9 +155,9 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
           <span className="muted">{t('사용처', 'Used in')}</span>
           {uses.length === 0 && <span className="muted">{t('아직 없음', 'None yet')}</span>}
           {uses.map((u, i) => (
-            <button key={i} className="dep-chip" onClick={() => go(u.file ? { page: 'part', rid: u.rid, file: u.file } : { page: 'map', rid: u.rid })}>
+            <LinkChip key={i} kind={u.file ? 'manuscript' : 'screen'} onClick={() => go(u.file ? { page: 'part', rid: u.rid, file: u.file } : { page: 'map', rid: u.rid })}>
               {u.project}{u.noteTitle ? ` · ${u.noteTitle}` : ''}
-            </button>
+            </LinkChip>
           ))}
           {kind === 'concept' && rid && (linkedHere
             ? <Button ghost data-ui="개념 연결 끊기" title={t('research.yaml의 concepts:에서 뺍니다', 'Removes it from concepts: in research.yaml')} onClick={() => link(false)}>{t('연결 끊기', 'Unlink')}</Button>
@@ -184,7 +186,7 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
         <div className="statusline">
           <span className="mono">shared-library/{kind === 'concept' ? 'concepts' : 'papers'}/{id}.tex</span>
           <span className="sp" />
-          <Select mini className="tex-pick" data-ui="PDF 서식" title={t('PDF를 만들 LaTeX 서식 (설정 › LaTeX 서식)', 'LaTeX template for the PDF (Settings › LaTeX templates)')} value={template}
+          <Select mini className="tex-pick" data-ui="PDF 서식" title={t('PDF를 만들 LaTeX 서식 (설정 › 문서의 서식)', 'LaTeX template for the PDF (Settings › Documents › Templates)')} value={template}
             onChange={(e) => { setTemplate(e.target.value); writePick(kind, id, e.target.value); void compile(e.target.value) }}>
             <option value="">{t('기본 (라이브러리 서식만)', 'Default (library template only)')}</option>
             {templates.map((x) => <option key={x.id} value={x.id}>{shown(x.name)}</option>)}

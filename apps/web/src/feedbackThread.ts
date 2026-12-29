@@ -9,7 +9,7 @@ import { isCentralAsk, reworked, sendsBack } from '@rw/core'
  */
 export type ThreadStep =
   | { who: 'Claude'; kind: '처리' | '다시 처리'; note?: string; commit?: string; changes?: ThreadChange[]; at?: string; by?: string; mockups?: string[] }
-  | { who: '나'; kind: FeedbackVerdict | '코멘트'; at: string; note?: string; edited?: string; edit?: FeedbackReportEdit }
+  | { who: '나'; kind: FeedbackVerdict | '코멘트'; at: string; note?: string; edited?: string; edit?: FeedbackReportEdit; approved?: string[] }
   | { who: 'Claude'; kind: '답'; at: string; note: string; by?: string; mockups?: string[] }
   | { who: 'Claude'; kind: '대기' }
 
@@ -54,8 +54,8 @@ export function feedbackThread(e: Pick<FeedbackItem, 'status' | 'review'>): Thre
  * revised(다시 처리하기 전의 처리들)가 있으면 처리마다 그 글을 보인다: revised[k]는 revised[k].at의 반려가 되돌려 보낸 처리,
  * 지금 칸(understood · cause · note · commit)이 마지막 처리. 다시 처리마다 앞 처리와 달라진 칸을 붙인다.
  */
-type Verdict = { verdict: FeedbackVerdict; at: string; note?: string; edited?: string }
-const mine = (v: Verdict): ThreadStep => ({ who: '나', kind: v.verdict, at: v.at, ...(v.note && { note: v.note }), ...(v.edited && { edited: v.edited }) })
+type Verdict = { verdict: FeedbackVerdict; at: string; note?: string; edited?: string; approved?: string[] }
+const mine = (v: Verdict): ThreadStep => ({ who: '나', kind: v.verdict, at: v.at, ...(v.note && { note: v.note }), ...(v.edited && { edited: v.edited }), ...(v.approved && { approved: v.approved }) })
 const handlingsOf = (st: NonNullable<FeedbackItem['status']>): Handling[] =>
   [...(st.revised ?? []), { understood: st.understood, cause: st.cause, note: st.note, commit: st.commit, handled_at: st.handled_at, by: st.by, mockups: st.mockups }]
 

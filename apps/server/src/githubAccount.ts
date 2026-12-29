@@ -2,7 +2,7 @@
  * GitHub 계정으로 로그인 (11/8 사용자 "로그인하는 계정이 같으면 어디서든지 동일한 상태로 확인해야해").
  * 터미널 없이 앱 안에서: GitHub의 기기 코드 로그인(device flow)으로 열쇠를 받아 OS 보안 저장소(secretStore.ts)에 둔다.
  * - 앱은 emergence-project 조직에 등록한 OAuth 앱(Device Flow, 비밀 값 없음)의 Client ID만 쓴다. Client ID는 공개 값이다
- * - 권한은 repo: 앱이 그 계정에 비공개 저장소를 만들고 받고 올린다(다음 단계, 계정 동기화)
+ * - 권한은 repo: 앱이 그 계정에 비공개 저장소를 만들고 받고 올린다(다음 단계, 계정 동기화). 관리자 앱만 workflow도 묻는다 (githubScope)
  * - 로그인하면 이 서버가 부르는 git이 github.com에 그 열쇠로 붙고(git.ts setGithubToken),
  *   git 전체 설정에 이름 · 이메일이 없으면 커밋 이름을 GitHub 계정 이름과 noreply 주소로 적는다
  * - 계정 정보(이름 · 아이디)는 설정 폴더 account.json에, 열쇠는 보안 저장소에만 둔다
@@ -19,6 +19,13 @@ import { WorkbenchError } from './workbench.js'
 /** emergence-project 조직의 OAuth 앱 (11/8 사용자 등록, Device Flow 켬). 공개 값 */
 export const GITHUB_CLIENT_ID = process.env.RW_GITHUB_CLIENT_ID || 'Ov23liIXuLtjdKQKBXh3'
 export const GITHUB_SCOPE = 'repo'
+/**
+ * 관리자 앱(앱 저장소에 올릴 수 있음을 GitHub에서 확인한 앱)이 묻는 권한 (12/26 사용자 결정): CI 파일(.github/workflows/)을 고친 PR도 app_submit으로 올리게.
+ * 내려받은 앱과, 올릴 수 있는지 확인하지 못한 앱은 repo만 묻는다
+ */
+export const ADMIN_GITHUB_SCOPE = 'repo workflow'
+export const githubScope = (o: { outside?: boolean; appPush?: { push: boolean; guess?: true } | null }): string =>
+  !o.outside && o.appPush?.push && !o.appPush.guess ? ADMIN_GITHUB_SCOPE : GITHUB_SCOPE
 const TOKEN_KEY = 'github-token'
 
 export interface GithubUser { login: string; id: number; name: string; avatar: string }
@@ -49,6 +56,8 @@ export class GithubAccount {
     /** 상태가 바뀌면 (화면에 알림) */
     private readonly changed: () => void = () => undefined,
     private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+    /** 로그인할 때 묻는 권한 (githubScope) */
+    private readonly scope: string = GITHUB_SCOPE,
   ) {}
 
   private get file() { return path.join(this.configDir, 'account.json') }
@@ -87,7 +96,7 @@ export class GithubAccount {
     if (this.pending && this.pending.expiresAt > Date.now()) return this.view()
     const res = await this.f('https://github.com/login/device/code', {
       method: 'POST', headers: { ...UA, 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ client_id: GITHUB_CLIENT_ID, scope: GITHUB_SCOPE }).toString(), signal: AbortSignal.timeout(20_000),
+      body: new URLSearchParams({ client_id: GITHUB_CLIENT_ID, scope: this.scope }).toString(), signal: AbortSignal.timeout(20_000),
     }).catch(() => null)
     const body: unknown = res ? await res.json().catch(() => null) : null
     if (!res?.ok || !isRec(body) || !str(body.device_code) || !str(body.user_code)) {

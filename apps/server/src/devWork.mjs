@@ -18,7 +18,7 @@ const CHATS = 'agent-worktrees'
 const MAX_FOLDERS = 60
 const MAX_BRANCHES = 300
 /** 서로 견주는 일의 수. 넘으면 최근 것부터 견준다 */
-const MAX_PAIRED = 30
+const MAX_PAIRED = 100
 /** 견주려고 읽는 커밋하지 않은 파일의 크기와 수 */
 const MAX_BLOB = 5 << 20
 const MAX_DIRTY = 2000
@@ -50,8 +50,11 @@ export function readStatus(out) {
 }
 
 export async function gatherWork({ root, work, chats, git, prs, since, until = Infinity, memo = new Map(), kept }) {
-  const mine = kept ?? keepWork()
-  try { return await collect({ root, work, chats, prs, since, memo, kept: mine, git: limited(git, until) }) } finally { if (!kept) await mine.drop() }
+  const mine = kept ?? keepWork(), late = { cut: false }
+  try {
+    const r = await collect({ root, work, chats, prs, since, memo, kept: mine, late, git: limited(git, until, late) })
+    return r && late.cut ? { ...r, cut: true } : r
+  } finally { if (!kept) await mine.drop() }
 }
 
 /** 아직 지우지 않은 임시 폴더. 끝날 때 지운다 */
@@ -82,18 +85,21 @@ export function keepWork() {
   }
 }
 
-/** 한 번에 PARALLEL개까지. 끝낼 때가 지나면 부르지 않고 실패로 답한다 */
-function limited(git, until) {
+/** 한 번에 PARALLEL개까지. 끝낼 때가 지나면 부르지 않고 실패로 답하고 late.cut을 켠다: 그 결과에는 이미 합친 일이 섞이고 서로 부딪히는 일이 빠진다 (12/27) */
+function limited(git, until, late) {
   let busy = 0
   const line = []
   return async (dir, args, o = {}) => {
     if (busy >= PARALLEL) await new Promise((r) => { line.push(r) }); else busy++
-    try { return Date.now() >= until ? { code: -1, out: '' } : await git(dir, [...QUIET, ...args], { ...o, env: { GIT_OPTIONAL_LOCKS: '0', ...o.env } }) }
-    finally { const next = line.shift(); if (next) next(undefined); else busy-- }
+    try {
+      const r = Date.now() >= until ? { code: -1, out: '' } : await git(dir, [...QUIET, ...args], { ...o, env: { GIT_OPTIONAL_LOCKS: '0', ...o.env } })
+      if (r.code < 0 && Date.now() >= until) late.cut = true
+      return r
+    } finally { const next = line.shift(); if (next) next(undefined); else busy-- }
   }
 }
 
-async function collect({ root, work, chats, prs, since, memo, kept, git }) {
+async function collect({ root, work, chats, prs, since, memo, kept, late, git }) {
   const text = async (dir, ...args) => { const r = await git(dir, args); return r.code === 0 ? r.out.trim() : '' }
   let missed = 0
 
@@ -278,8 +284,8 @@ async function collect({ root, work, chats, prs, since, memo, kept, git }) {
 
   await Promise.all(early.values())
   const before = new Map(memo)
-  memo.clear()
-  for (const [k, r] of fresh) memo.set(k, r)
+  // 때가 지나 덜 본 답은 외우지 않는다
+  if (!late.cut) { memo.clear(); for (const [k, r] of fresh) memo.set(k, r) }
 
   // ---------- 서로 견주기 ----------
   const paired = list.filter((x) => x.tips.length && x.tips.every(Boolean) && (x.pr !== null || (x.updated && Date.parse(x.updated) >= since)))

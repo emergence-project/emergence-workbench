@@ -23,7 +23,7 @@ export async function openMain(base, rid) {
   return id
 }
 
-/** 만든 작업의 id: { judge, recheck, end, closed, plan, replaced } */
+/** 만든 작업의 id: { judge, recheck, end, closed, plan, start, replaced } */
 export async function seedTaskDocs(base, rid, repo) {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...WHO }, stdio: 'pipe' })
   const commit = (msg) => { git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', msg) }
@@ -60,7 +60,7 @@ export async function seedTaskDocs(base, rid, repo) {
 
   // ① 판정 대기: 계산(다시 돌림 · 커밋 안 한 코드) · 형식 검증 · 문헌 · 추론 근거, 주제 후보
   const judgeId = (await report({ title: '꼭짓점 12개까지의 다섯 색 확인', slug: 'five-color-12', chat, plan: plan('꼭짓점 12개 이하의 평면 그래프를 모두 다섯 색으로 칠할 수 있는지 확인한다.', '그래프 수와 실패 수를 표로 낸다', '다른 방법으로 한 번 더 센다'),
-    summary: '꼭짓점 12개 이하의 평면 그래프에서 다섯 색이 모자란 예를 찾지 못했습니다.', process: '### 1) 그래프 만들기\n\n`plantri`로 꼭짓점 수마다 그래프를 만들었습니다.\n\n### 2) 색칠\n\n차수가 작은 꼭짓점부터 칠하고, 막히면 Kempe 사슬을 바꿨습니다.\n\n### 3) 막힌 길: 차수 차례만으로 칠하기\n\n사슬을 바꾸지 않으면 11개에서 실패가 나와 버렸습니다.',
+    summary: '꼭짓점 12개 이하의 평면 그래프에서 다섯 색이 모자란 예를 찾지 못했습니다.', process: '### 1) 그래프 만들기\n\n`plantri`로 꼭짓점 수마다 그래프를 만들었습니다.\n\n### 2) 색칠\n\n차수가 작은 꼭짓점부터 칠하고, 막히면 [Kempe 사슬](../notes/kempe-recoloring/note.md)을 바꿨습니다.\n\n### 3) 막힌 길: 차수 차례만으로 칠하기\n\n사슬을 바꾸지 않으면 11개에서 실패가 나와 버렸습니다.',
     issues: '- 연결되지 않은 그래프는 세지 않았습니다.' })).taskId
   await run(judgeId, { chat, cmd: 'python scripts/five_color.py --max 12 --seed 1', result: '그래프 7,595개 · 실패 0개', compare: { atol: 0 } })
   await run(judgeId, { chat, cmd: 'lake env lean FiveColor/Small.lean', kind: 'formal', result: '정리문 small_case 증명됨', lean: "'small_case' depends on axioms: [propext, Classical.choice, Quot.sound]" })
@@ -97,6 +97,8 @@ export async function seedTaskDocs(base, rid, repo) {
   await judge(closed, 'C-01', 'approve')
   await call('POST', `${R}/tasks/${closed}/close`, { kind: 'pause', note: '방전 규칙을 정한 뒤 다시' })
   const planId = (await report({ title: '방전 규칙의 형식 증명', slug: 'discharging-lean', plan: plan('방전 규칙 하나를 Lean으로 적는다.', '`#print axioms`에 허용 공리만 나온다'), summary: '정리문을 적고 증명을 반쯤 채웠습니다.' })).taskId
+  // 아직 보고가 없는 계획: 맡은 대화가 있어 「승인하고 시작」이 보인다
+  const start = (await report({ title: '차수 5 꼭짓점의 이웃 세기', slug: 'degree-five', chat: await open('차수 5 꼭짓점의 이웃을 세어 줘'), plan: plan('차수 5 꼭짓점마다 이웃의 차수를 센다.', '꼭짓점 12개까지의 표를 낸다') })).taskId
 
   // ⑧ 의견에 새 주장으로 답함: C-01의 의견은 받을 대화가 없어 전달하지 못했고, C-02는 C-03으로 바뀜
   const replaced = (await report({ title: '목록 색칠의 하한', slug: 'list-lower', plan: plan('목록 크기의 하한을 찾는다.', '하한과 예를 하나씩 낸다'), summary: '목록 크기 4로는 모자란 평면 그래프가 있습니다.', claims: { add: [
@@ -106,5 +108,5 @@ export async function seedTaskDocs(base, rid, repo) {
   await judge(replaced, 'C-01', 'send-back', '예의 꼭짓점 수를 적어 주세요')
   await judge(replaced, 'C-02', 'send-back', '반례가 알려져 있습니다. 문장을 다시 보세요')
   await more(replaced, { claims: { add: [{ replaces: 'C-02', statement: '목록 크기 4로는 칠할 수 없는 평면 그래프가 있다.', question: '반례가 맞는가', evidence: [{ kind: 'lit', ref: 'Voigt 1993', level: 'full' }] }] } })
-  return { judge: judgeId, recheck, end, closed, plan: planId, replaced }
+  return { judge: judgeId, recheck, end, closed, plan: planId, start, replaced }
 }

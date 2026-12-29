@@ -1,29 +1,32 @@
-import { useQueries, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState, type DragEvent } from 'react'
+import { useQueries } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { api, changesApi, type ChangesCount, type ProjectState, type RepoSync, type ResearchListItem } from './api'
 import { SetupHomeCard } from './SetupChecklist'
-import { deadlines, doneByDay, type Loaded } from './homeData'
+import { useLoaded } from './calendarData'
+import { deadlines, doneByDay } from './homeData'
 import { ProjectCard, ProjectRow, type ProjectRowData } from './HomeProjectCard'
 import { Icon } from './icons'
-import { attentionOf, filterProjects, KIND_FILTERS, kindFilterLabel, lastWorkMs, moveId, PROJECT_KIND_LABEL, PROJECT_STATE_LABEL, PROJECT_STATES, stateCounts, type KindFilter } from './projectProfile'
+import { filterProjects, KIND_FILTERS, kindFilterLabel, lastWorkMs, moveId, PROJECT_KIND_LABEL, PROJECT_STATE_LABEL, PROJECT_STATES, stateCounts, type KindFilter } from './projectProfile'
 import { qk } from './queries'
 import { WeekCalendar } from './WeekCalendar'
-import { t, locale } from './i18n'
+import { josa, t, locale } from './i18n'
 import { oneOf, store } from './store'
 import { Empty } from './parts/Empty'
-import { Segmented } from './parts/Segmented'
+import { IconButton } from './parts/Button'
+import { MoreMenu } from './parts/MoreMenu'
+import { WidgetBox } from './parts/WidgetBox'
 import { MoreToggle, useClip, WidgetGrid } from './parts/WidgetGrid'
 import { homeDefs } from './homeLayout'
 import { AnswersWidget, HomeNotesWidget, MemosWidget } from './HomeWidgets'
 import type { WidgetPlace } from '@rw/core'
 import { RecommendPapers } from './LibraryHome'
-import { PaneHead, SecHead } from './parts/PageHead'
-
+import { PaneHead } from './parts/PageHead'
 
 /**
  * 홈 (10/5 시안 "홈"): 프로젝트 목록(기본) · 카드 보기 → "한 일 달력"(한 주). 12/6부터 위젯 격자(parts/WidgetGrid.tsx, 배치는 설정 ui.layouts.home, 위젯 목록은 homeLayout.ts).
- * 거르기는 왼쪽 성격(전체 · 연구 · 업무), 오른쪽 진행 상태(진행 · 멈춤 · 완료). 분야는 보이기만.
- * 상태 기호: 주황 점 = 확인 필요(첫 화면의 확인이 필요한 노트 + 판단할 맡긴 일, 왼쪽 띠의 수와 같음), 돌아가는 화살표 = 업데이트 필요(GitHub에 받을 새 커밋).
+ * 위젯은 모두 같은 틀과 머리줄을 쓴다(parts/WidgetBox.tsx, 12/28 사용자 결정 「안 B」).
+ * 거르기는 머리줄의 상태 알약(진행 · 멈춤 · 완료와 수)과 성격 필터(전체 · 연구 · 업무). 분야는 보이기만.
+ * 주황 수 = 확인 필요(첫 화면의 확인이 필요한 노트 + 판단할 맡긴 일, 왼쪽 띠의 수와 같음), 「받지 못함」 = 앱이 저절로 받지 못하는 새 커밋(projectProfile.ts pullStuck).
  * 순서는 카드 왼쪽 색 영역(목록은 머리 글자 네모)을 잡아 끌어 바꾸고, 왼쪽 띠도 그 순서를 따른다.
  */
 type View = 'list' | 'card'
@@ -59,32 +62,18 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
   const [view, setViewState] = useState<View>(() => read(VIEW_KEY, ['list', 'card'] as const, 'list'))
   const [kind, setKindState] = useState<KindFilter>(() => read(KIND_KEY, KIND_FILTERS, 'all'))
   const [state, setStateState] = useState<ProjectState>(() => read(STATE_KEY, PROJECT_STATES, 'active'))
-  // 새 프로젝트는 진행으로 등록되므로 등록 카드는 진행 목록에만 (10/15 피드백)
-  const canAdd = state === 'active' || all.length === 0
   const setView = (v: View) => { setViewState(v); remember(VIEW_KEY, v) }
   const setKind = (v: KindFilter) => { setKindState(v); remember(KIND_KEY, v) }
   const setState = (v: ProjectState) => { setStateState(v); remember(STATE_KEY, v) }
 
   // 프로젝트마다 요약 · 일지 · GitHub 상태를 화면 캐시(queries.ts)에서 받는다: 파일 알림은 그 프로젝트의 것만 다시 받고(invalidationKeys),
   // 순서만 바뀐 것(카드 끌기)으로는 다시 받지 않는다. GitHub 상태는 원격을 확인하므로(서버가 1분에 한 번까지) 1분이 지난 것만 다시 받는다
-  const client = useQueryClient()
   const available = all.filter((x) => x.available)
-  const summaryQs = useQueries({ queries: available.map((r) => ({ queryKey: qk.summary(r.id), queryFn: () => api.research(r.id).summary() })) })
-  const journalQs = useQueries({ queries: available.map((r) => ({ queryKey: qk.journal(r.id, 365), queryFn: () => api.research(r.id).journal(365) })) })
+  const loaded = useLoaded(available)
   const syncQs = useQueries({ queries: available.map((r) => ({ queryKey: qk.sync(r.id), queryFn: () => api.research(r.id).sync(true).catch(() => null), staleTime: 60_000 })) })
   // 카드 바닥 줄 "변경사항 N": 내가 그 프로젝트의 변경사항 쪽을 마지막으로 연 뒤 바뀐 것 (10/27)
   const changeQs = useQueries({ queries: available.map((r) => ({ queryKey: qk.changesCount(r.id), queryFn: () => changesApi(r.id).count().catch(() => null) })) })
   const changes: Record<string, ChangesCount | null | undefined> = Object.fromEntries(available.map((r, i) => [r.id, changeQs[i]!.data]))
-  const stamp = [...summaryQs, ...journalQs].map((q) => `${q.dataUpdatedAt}:${q.errorUpdatedAt}`).join() + available.map((r) => r.id).join()
-  const loaded = useMemo(() => {
-    const out: Record<string, Loaded | Error> = {}
-    available.forEach((r, i) => {
-      const s = summaryQs[i]!, j = journalQs[i]!
-      if (s.error || j.error) out[r.id] = (s.error ?? j.error) as Error
-      else if (s.data && j.data) out[r.id] = { summary: s.data, entries: j.data.entries }
-    })
-    return out
-  }, [stamp]) // eslint-disable-line react-hooks/exhaustive-deps
   const syncs: Record<string, RepoSync | null> = Object.fromEntries(available.flatMap((r, i) => syncQs[i]!.data !== undefined ? [[r.id, syncQs[i]!.data ?? null]] : []))
 
   const counts = useMemo(() => stateCounts(all, kind), [all, kind])
@@ -117,9 +106,14 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
     onDrop: (e: DragEvent) => { e.preventDefault(); drop(id) },
   })
 
-  const update = (rid: string) => {
-    api.research(rid).update().then((s) => { client.setQueryData(qk.sync(rid), s); onSaved(t('GitHub의 새 커밋을 받았습니다', 'Pulled new commits from GitHub')) })
-      .catch((e: Error) => onSaved(t(`받지 못했습니다 — ${e.message}`, `Could not pull: ${e.message}`)))
+  // 진행 상태 바꾸기 (12/28, 줄 · 카드의 ⋯): 프로젝트 수정 창과 같은 값에 저장한다. 고른 상태의 목록으로 옮겨 가 이 목록에서 사라지므로 어디 있는지 알린다
+  const listNow = useRef(all)
+  useEffect(() => { listNow.current = all }, [all])
+  const changeState = (r: ResearchListItem, s: ProjectState) => {
+    api.setProfile(r.id, { state: s }).then((saved) => {
+      onReordered(listNow.current.map((x) => (x.id === saved.id ? saved : x)))
+      onSaved(t(`${r.title}: 진행 상태를 「${PROJECT_STATE_LABEL[s]}」${josa(PROJECT_STATE_LABEL[s], '로')} 바꿨습니다. 프로젝트 위젯의 상태 「${PROJECT_STATE_LABEL[s]}」에 있습니다`, `${r.title}: status is now "${PROJECT_STATE_LABEL[s]}". Choose "${PROJECT_STATE_LABEL[s]}" in the Projects widget to see it`))
+    }).catch((e: Error) => onSaved(t(`진행 상태를 바꾸지 못했습니다 — ${e.message}`, `Could not change the status: ${e.message}`)))
   }
   const rowOf = (r: ResearchListItem): ProjectRowData => {
     const l = loaded[r.id]
@@ -130,8 +124,6 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
       image: l && !(l instanceof Error) ? l.summary.research.image : undefined,
       last: l && !(l instanceof Error) ? lastWorkMs(l.entries) : undefined,
       error: l instanceof Error ? l.message : r.problem,
-      // 기본 브랜치가 아닌 폴더는 새 커밋이 없어도 업데이트 기호로 알린다 (저절로 받기 · 기록 올리기가 멈춤, 10/22)
-      mark: attentionOf(issues[r.id] ?? 0, sync?.defaultBranch ? Math.max(1, sync.behind) : sync?.behind ?? 0),
       issues: issues[r.id] ?? 0,
       tasks: judgeTasks[r.id] ?? 0,
       edits: agentEdits[r.id] ?? 0,
@@ -140,60 +132,44 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
       reviews: reviewDocs[r.id] ?? 0,
       sync: sync ?? null,
       changes: changes[r.id] ?? null,
-      onUpdate: () => update(r.id),
+      onState: (s) => changeState(r, s),
       drag: dragProps(r.id), dropTarget: dropProps(r.id),
       dragging: dragging === r.id, over: over === r.id && dragging !== r.id,
     }
   }
 
-  // 프로젝트 위젯: 그 전 홈의 프로젝트 절 그대로(보기 · 거르기 · 목록이나 카드 · 기호 뜻). 칸보다 길면 들어가는 줄만 보이고 머리줄 「프로젝트 n개 더 보기」로
-  // 펴면 목록만 칸 안에서 내린다(머리 · 거르기 · 기호 뜻 · 표 머리는 고정, 12/6 사용자 결정 「더 보기로 통일」)
+  // 프로젝트 위젯 (12/28 안 B): 머리줄에 상태 알약 · 성격 필터 · ＋ 등록 · ⋯ 보기. 칸보다 길면 들어가는 줄만 보이고 머리줄 「n개 더 보기」로
+  // 펴면 목록만 칸 안에서 내린다(머리줄은 고정, 12/6 사용자 결정 「더 보기로 통일」)
+  const REGISTER_TIP = t('GitHub 저장소나 이 컴퓨터 폴더에서', 'From a GitHub repository or a folder on this computer')
+  const empty = shown.length === 0 && all.length > 0 && <Empty className="hp-empty">{t(`${PROJECT_STATE_LABEL[state]} 중인 ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind]} `}프로젝트가 없습니다.`, `No ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind].toLowerCase()} `}projects with status "${PROJECT_STATE_LABEL[state]}".`)}</Empty>
   const projectsWidget = (
-    <section className="home-projects" data-ui="프로젝트 카드">
-      <SecHead className="hp-head">
-        <h2>{t('프로젝트', 'Projects')}</h2>
-        <Segmented className="hp-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 고르기">
-          {(['list', 'card'] as const).map((v) => (
-            <button key={v} role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v === 'list' ? t('목록', 'List') : t('카드', 'Cards')}</button>
-          ))}
-        </Segmented>
-        <span className="sp" />
-        <MoreToggle more={fit.more} cut={fit.cut} open={fit.open} noun={t('프로젝트', 'projects')} ui="프로젝트 더 보기" onToggle={fit.toggle} />
-      </SecHead>
-      {all.length > 0 && (
-        <div className="hp-filters">
-          <Segmented role="radiogroup" aria-label={t('성격 필터', 'Kind filter')} data-ui="성격 거르기">
-            {KIND_FILTERS.map((k) => <button key={k} role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{kindFilterLabel(k)}</button>)}
-          </Segmented>
-          <Segmented role="radiogroup" aria-label={t('진행 상태 필터', 'Status filter')} data-ui="진행 상태 거르기">
-            {PROJECT_STATES.map((s) => <button key={s} role="radio" aria-checked={state === s} className={state === s ? 'on' : ''} onClick={() => setState(s)}>{PROJECT_STATE_LABEL[s]} <span className="count">{counts[s]}</span></button>)}
-          </Segmented>
-        </div>
-      )}
-      {/* 내리는 곳은 프로젝트 줄 · 카드만: 표 머리와 아래 「＋ 프로젝트 등록」은 그 밖에 고정 (12/6 사용자 결정 「등록 영역 위까지가 스크롤 영역」) */}
+    <WidgetBox className="home-projects" folds ui="프로젝트 위젯" title={t('프로젝트', 'Projects')}
+      pick={all.length > 0 && <MoreMenu pop align="start" ui="진행 상태 거르기" tip={t('진행 상태 필터', 'Status filter')} chip={{ label: `${PROJECT_STATE_LABEL[state]} ${counts[state]}` }}
+        items={PROJECT_STATES.map((s) => ({ label: PROJECT_STATE_LABEL[s], note: String(counts[s]), checked: state === s, radio: { group: t('진행 상태', 'Status') }, onClick: () => setState(s) }))} />}
+      more={<MoreToggle more={fit.more} cut={fit.cut} open={fit.open} ui="프로젝트 더 보기" onToggle={fit.toggle} />}
+      actions={all.length > 0 && <>
+        <MoreMenu icon={Icon.filter} on={kind !== 'all'} ui="성격 거르기" tip={kind === 'all' ? t('성격 필터', 'Kind filter') : t(`성격 필터: ${kindFilterLabel(kind)}`, `Kind filter: ${kindFilterLabel(kind)}`)} title={t('성격', 'Kind')}
+          items={KIND_FILTERS.map((k) => ({ label: kindFilterLabel(k), checked: kind === k, radio: { group: t('성격', 'Kind') }, onClick: () => setKind(k) }))} />
+        <IconButton className="tip-end" data-ui="연구 등록 카드" data-tip={t('프로젝트 등록', 'Register project')} aria-label={t('프로젝트 등록', 'Register project')} onClick={onRegister}>{Icon.plus}</IconButton>
+        <MoreMenu ui="보기 고르기" tip={t('목록 · 카드 보기', 'List or cards')} title={t('보기', 'View')}
+          items={(['list', 'card'] as const).map((v) => ({ label: v === 'list' ? t('목록', 'List') : t('카드', 'Cards'), checked: view === v, radio: { group: t('보기', 'View') }, onClick: () => setView(v) }))} />
+      </>}>
       {view === 'list' ? (
-        <div className="hp-list" role="table" aria-label={t('프로젝트 목록', 'Project list')} data-ui="카드 목록">
-          <div className="hp-row hp-th" role="row">
-            <span role="columnheader">{t('상태', 'Status')}</span><span role="columnheader">{t('프로젝트', 'Project')}</span><span role="columnheader">{t('분야', 'Field')}</span><span role="columnheader" className="hp-time">{t('최근 작업', 'Last worked')}</span>
-          </div>
-          <div ref={fit.ref} className={`hp-rows ${fit.cls}`} role="rowgroup">
-            {shown.map((r) => <ProjectRow key={r.id} {...rowOf(r)} />)}
-            {shown.length === 0 && all.length > 0 && <Empty className="hp-empty">{t(`${PROJECT_STATE_LABEL[state]} 중인 ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind]} `}프로젝트가 없습니다.`, `No ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind].toLowerCase()} `}projects with status "${PROJECT_STATE_LABEL[state]}".`)}</Empty>}
-          </div>
-          {canAdd && <button className="hp-row hp-add" data-ui="연구 등록 카드" title={t('GitHub 저장소나 이 컴퓨터 폴더에서', 'From a GitHub repository or a folder on this computer')} onClick={onRegister}>{t('＋ 프로젝트 등록', '＋ Register project')}</button>}
+        <div ref={fit.ref} className={`hp-rows ${fit.cls}`} role="group" aria-label={t('프로젝트 목록', 'Project list')} data-ui="카드 목록">
+          {shown.map((r) => <ProjectRow key={r.id} {...rowOf(r)} />)}
+          {empty}
         </div>
-      ) : (<>
+      ) : (
         <div ref={fit.ref} className={`hp-scroll ${fit.cls}`}>
           <div className="hp-cards" data-ui="카드 목록">
             {shown.map((r) => <ProjectCard key={r.id} {...rowOf(r)} />)}
           </div>
-          {shown.length === 0 && all.length > 0 && <Empty className="hp-empty">{t(`${PROJECT_STATE_LABEL[state]} 중인 ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind]} `}프로젝트가 없습니다.`, `No ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind].toLowerCase()} `}projects with status "${PROJECT_STATE_LABEL[state]}".`)}</Empty>}
+          {empty}
         </div>
-        {canAdd && <button className="add-card hp-add-bar" data-ui="연구 등록 카드" title={t('GitHub 저장소나 이 컴퓨터 폴더에서', 'From a GitHub repository or a folder on this computer')} onClick={onRegister}>{t('＋ 프로젝트 등록', '＋ Register project')}</button>}
-      </>)}
-      {/* 기호 뜻은 스크롤 밖 (12/6: 위젯 머리 · 끝줄은 고정, 목록만 내린다) */}
-      {all.length > 0 && <Legend view={view} />}
-    </section>
+      )}
+      {/* 프로젝트가 하나도 없을 때만 본문에 등록 칸을 둔다 (있으면 머리줄 ＋) */}
+      {all.length === 0 && <button className="add-card hp-first" data-ui="연구 등록 카드" title={REGISTER_TIP} onClick={onRegister}>{t('＋ 프로젝트 등록', '＋ Register project')}</button>}
+    </WidgetBox>
   )
 
   // 위젯 격자 (12/6, 설정 ui.layouts.home): 기본은 프로젝트 → 한 일 달력. 달력 메모 · 답할 것 · 최근 노트는 「+ 위젯」으로 더한다
@@ -227,14 +203,3 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
   )
 }
 
-/** 기호 뜻 (목록 오른쪽 아래) */
-function Legend({ view }: { view: View }) {
-  return (
-    <p className="hp-legend" aria-label={t('상태 기호와 순서 바꾸기', 'Status marks and reordering')}>
-      <span className="hp-drag" data-ui="프로젝트 순서 안내">{view === 'card' ? t('색 띠를 끌어 순서 바꾸기', 'Drag the color band to reorder') : t('이니셜 아이콘을 끌어 순서 바꾸기', 'Drag the initials square to reorder')}</span>
-      <span><span className="turn-dot" aria-hidden />{t('확인 필요', 'Needs review')}</span>
-      <span><span className="am-sync" aria-hidden>{Icon.sync}</span>{t('업데이트 필요', 'Needs update')}</span>
-      <span><span className="am-sync" aria-hidden>{Icon.sync}<span className="turn-dot am-badge" /></span>{t('둘 다', 'Both')}</span>
-    </p>
-  )
-}

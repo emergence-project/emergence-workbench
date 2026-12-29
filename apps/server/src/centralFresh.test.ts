@@ -37,8 +37,9 @@ describe('요약 초안', () => {
   })
   it('요약 횟수는 compact 줄을 세고 마지막 시각을 준다', () => {
     const items: ChatItem[] = [{ kind: 'user', at: 'a', text: '말' }, { kind: 'compact', at: 'b', auto: true, before: 9 }, { kind: 'compact', at: 'c', auto: false, before: 8, after: 2 }]
-    expect(compactions(items)).toEqual({ count: 2, last: 'c' })
-    expect(compactions([])).toEqual({ count: 0 })
+    expect(compactions({ items })).toEqual({ count: 2, last: 'c' })
+    expect(compactions({ items, cutCompacts: 3 })).toEqual({ count: 5, last: 'c' }) // 잘린 앞줄의 압축까지 (12/28 피드백)
+    expect(compactions({ items: [] })).toEqual({ count: 0 })
   })
 })
 

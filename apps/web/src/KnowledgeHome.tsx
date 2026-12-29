@@ -24,6 +24,7 @@ import { inPeriod, ListWidget, periodNote, StatWidget, useFit, type StatRow } fr
 import { subjectTree } from './knowledgeSubjects'
 import { Banner } from './parts/Banner'
 import { LibraryAgent } from './LibraryAgent'
+import { editNotes } from './turnCounts'
 
 /**
  * 지식 첫 화면 (라이브러리 L1, 설계 결정 2026-10-06 "라이브러리 첫 화면" · "지식 점검 기준"). 12/6부터 위젯 격자(parts/WidgetGrid.tsx, 배치는 설정 ui.layouts.knowledge).
@@ -39,8 +40,9 @@ export function KnowledgeHome({ info, rightOpen = true, layout, onLayout, onChan
   const [opened, setOpened] = useState<ConceptRow[]>([])
   // 에이전트 고침 (10/8): 검토할 개념노트 · 확인된 개념노트 고치기 요청. 점검에 한 줄씩
   const editList = useAgentEdits('library').data
-  // 수정 검토 줄은 에이전트가 고친 개념노트와 내 문단에 대한 제안(승인 · 거절을 기다리는 것, 12/1)을 함께 센다: 둘 다 같은 화면에서 정한다
-  const edits = { reviews: (editList?.reviews.length ?? 0) + (editList?.suggestions.length ?? 0), attempts: editList?.attempts.length ?? 0 }
+  // 수정 검토 줄은 검토할 개념노트마다 하나로 센다 (12/28). 옛 요청만 있는 노트는 아래 줄에서 세어, 두 줄의 합이 레일의 수(editReviewCount)와 같다
+  const editRows = editNotes(editList), toReview = editRows.filter((n) => n.changes + n.suggestions > 0).length
+  const edits = { reviews: toReview, attempts: editRows.length - toReview }
   const load = useCallback(() => {
     conceptsApi.brief(RECENT_MAX).then((b) => { setBrief(b); setError(null) }).catch((e: Error) => setError(e.message))
     const ids = readOpened().map((x) => x.id)

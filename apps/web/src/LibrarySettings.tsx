@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import type { LibraryRepo } from '@rw/core/contract/library'
 import { api, conceptsApi, figuresApi, type FigureBrief, type LibraryInfo, type RepoInfo } from './api'
 import { LibraryGitRow } from './LibraryGitRow'
+import { LIBRARY_REPO_KEY, stoppedOf, type LibraryStopped } from './librarySync'
 import { PdfFolderSettings } from './PdfFolderSettings'
 import { plural, t } from './i18n'
-import { LibraryLink } from './LibraryLink'
+import { LibraryDocsSection } from './LibraryDocs'
+import { LibraryPathRow } from './LibraryPathRow'
 import { SetRow } from './parts/SetRow'
 import { Button } from './parts/Button'
 import { Banner } from './parts/Banner'
@@ -12,11 +16,12 @@ import { SecHead } from './parts/PageHead'
 export const LIBRARY_SECTIONS = [
   { id: 'library-folder', label: t('라이브러리 폴더', 'Library folder') },
   { id: 'library-knowledge', label: t('지식', 'Knowledge') },
-  { id: 'library-papers', label: t('논문', 'Papers') },
+  { id: 'library-docs', label: t('운영 문서', 'Operating documents') },
+  { id: 'library-papers',label: t('논문', 'Papers') },
   { id: 'library-figures', label: t('그림', 'Figures') },
 ] as const
 
-/** 기존 읽기 API만 사용한다. 라이브러리 경로를 쓰는 공개 API는 없다. */
+/** 설정 › 라이브러리: 폴더를 정하고(LibraryPathRow, 명세 161에 계정에서 옮김), 무엇이 어디에 얼마나 있는지 본다 */
 export function LibrarySettings({ onSaved, section }: { onSaved(message: string): void; section?: string }) {
   const [info, setInfo] = useState<LibraryInfo | null>(null)
   const [repo, setRepo] = useState<RepoInfo | null>(null)
@@ -27,14 +32,19 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
   const [loaded, setLoaded] = useState(false)
   const [foldersLoaded, setFoldersLoaded] = useState(false)
   const onFoldersReady = useCallback(() => setFoldersLoaded(true), [])
-  const reloadRepo = useCallback(() => conceptsApi.libraryRepoState().then((r) => { setRepo(r.repo); setGitMissing(!!r.gitMissing) }, () => setRepo(null)), [])
+  const [stopped, setStopped] = useState<LibraryStopped>(null)
+  const showRepo = useCallback((r: LibraryRepo) => { setRepo(r.repo); setGitMissing(!!r.gitMissing); setStopped(stoppedOf(r)) }, [])
+  const reloadRepo = useCallback(() => conceptsApi.libraryRepoState().then(showRepo, () => { setRepo(null); setStopped(null) }), [showRepo])
+  const queries = useQueryClient()
+  // 라이브러리 폴더를 바꾼 횟수: 바뀌면 아래를 다시 읽는다
+  const [epoch, setEpoch] = useState(0)
   useEffect(() => {
     let active = true
     // KnowledgeList의 라이브러리 정보와 같은 색인 집계: 빈 노트 포함, 옛 LaTeX 노트 제외.
     void Promise.allSettled([api.library(), conceptsApi.libraryRepoState(), figuresApi.brief(1), conceptsApi.list({ showEmpty: true, limit: 1 })]).then(([library, git, brief, concepts]) => {
       if (!active) return
       if (library.status === 'fulfilled') setInfo(library.value)
-      if (git.status === 'fulfilled') { setRepo(git.value.repo); setGitMissing(!!git.value.gitMissing) }
+      if (git.status === 'fulfilled') showRepo(git.value)
       if (brief.status === 'fulfilled') setFigures(brief.value)
       if (concepts.status === 'fulfilled') setConceptTotal(concepts.value.total)
       setErrors([library, git, brief, concepts].flatMap((r, i) => r.status === 'rejected'
@@ -42,7 +52,7 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
       setLoaded(true)
     })
     return () => { active = false }
-  }, [])
+  }, [showRepo, epoch])
   useEffect(() => {
     if (loaded && foldersLoaded) document.getElementById(section === 'library' || !section ? 'library-folder' : section)?.scrollIntoView({ block: 'start' })
   }, [section, loaded, foldersLoaded])
@@ -55,12 +65,10 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
         <SecHead><h2>{t('라이브러리 폴더', 'Library folder')}</h2></SecHead>
         <p className="set-desc">{t('글과 작은 그림을 Git으로 보관하는 공유 라이브러리입니다.', 'A shared library that keeps text and small figures in Git.')}</p>
         <div className="set-rows">
-          <SetRow ui="라이브러리 경로" name={t('경로', 'Path')}
-            desc={info?.path ? <ReadOnlyPath label={t('라이브러리 경로', 'Library path')} path={info.path} />
-              : !loaded ? t('라이브러리를 읽는 중…', 'Reading the library…') : info ? t('라이브러리 폴더가 연결되지 않았습니다.', 'No library folder is linked.') : t('라이브러리 경로를 확인할 수 없습니다.', 'Could not find the library path.')}>
-            <span className="nowrap tip-end" data-tip={t('앱 설정 파일 config.yaml의 library:', 'library: in the app settings file config.yaml')}><LibraryLink /></span>
-          </SetRow>
-          {info?.path && <LibraryGitRow loaded={loaded} repo={repo} gitMissing={gitMissing} onStarted={(message) => { onSaved(message); void reloadRepo() }} />}
+          <LibraryPathRow onSaved={onSaved} onChanged={() => setEpoch((n) => n + 1)} />
+          {info?.path && <LibraryGitRow loaded={loaded} repo={repo} gitMissing={gitMissing} stopped={stopped} onStarted={(message) => { onSaved(message); void reloadRepo() }}
+            onMerged={(r) => { showRepo(r); onSaved(stopped !== 'diverged' ? t('라이브러리를 GitHub에 올렸습니다', 'Pushed the library to GitHub') : t('라이브러리를 GitHub와 합쳤습니다', 'Merged the library with GitHub')); void queries.invalidateQueries({ queryKey: LIBRARY_REPO_KEY }) }}
+            onMergeFailed={() => void conceptsApi.libraryRepoState().then((r) => { showRepo(r); queries.setQueryData(LIBRARY_REPO_KEY, r) /* 알림 종도 같은 상태를 말한다 */ }, () => { /* 다시 읽지 못하면 앞의 안내와 단추를 그대로 둔다 */ })} />}
         </div>
       </section>
 
@@ -75,6 +83,8 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
           </SetRow>}
         </div>
       </section>
+
+      <LibraryDocsSection onSaved={onSaved} />
 
       <section id="library-papers" data-ui="논문 PDF 폴더 묶음">
         <SecHead><h2>{t('논문', 'Papers')}</h2></SecHead>

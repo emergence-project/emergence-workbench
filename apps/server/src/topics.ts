@@ -172,6 +172,16 @@ function normalizeIndexed(list: unknown[], strict: boolean, before: Topic[] = []
   return out.slice(0, MAX_TOPICS).map((topic, i) => ({ topic, at: from[i]! }))
 }
 
+/** 새 주제로 저장할 수 있는가 (이름 · 설명 · 미리보기 글의 한도). 아니면 던진다 */
+export const assertNewTopic = (topic: Topic): void => { normalize([topic], true) }
+
+/** 주제 폴더의 topic.yaml을 그대로 옮겨 적는다: 앱이 모르는 칸과 주석이 남게. 그 뒤 saveTopics가 바뀐 칸만 고친다 */
+export function copyTopicYaml(from: Workbench, id: string, to: Workbench, next: string): void {
+  if (!to.usesTopicFolders() || !fs.existsSync(topicFile(from, id)) || fs.existsSync(topicFile(to, next))) return
+  fs.mkdirSync(path.dirname(topicFile(to, next)), { recursive: true })
+  writeAtomic(topicFile(to, next), fs.readFileSync(topicFile(from, id), 'utf8'))
+}
+
 /** 이름에서 id를 만든다 (겹치면 -2, -3 …) */
 export function topicIdOf(title: string, taken: string[]): string {
   const base = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'topic'

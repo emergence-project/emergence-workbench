@@ -9,6 +9,7 @@ import { settingsCalls } from './api/settings'
 
 export { ConflictError, req } from './api/http'
 export * from './api/research'
+export * from './api/events'
 export * from './api/library'
 export * from './api/feedback'
 export * from './api/about'

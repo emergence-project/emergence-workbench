@@ -109,7 +109,7 @@ export function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) 
 export function LongBand({ chat }: { chat: Chat }) {
   const [hidden, setHidden] = useState(() => store.get<string[]>(HIDDEN_KEY, [], strings))
   if (!showLongBand(chat, hidden)) return null
-  const n = compactsOf(chat.items).count
+  const n = compactsOf(chat).count
   const hide = () => { const next = [...hidden.filter((x) => x !== chat.id), chat.id].slice(-20); store.set(HIDDEN_KEY, next); setHidden(next) }
   const look = () => { if (!showPaneSection(true, 'info', CONTEXT_SECTION)) go({ page: 'agent', id: chat.id }) }
   return (

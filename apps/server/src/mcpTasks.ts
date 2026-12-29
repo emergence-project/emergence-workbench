@@ -1,6 +1,7 @@
-// 에이전트용 입구(mcp.ts)의 맡긴 일 도구: list_tasks · read_task · add_task · report_task · record_run(실행 기록, 명세 106) · checkpoint_task(지금 상태 한 줄, 10/30).
+// 에이전트용 입구(mcp.ts)의 맡긴 일 도구: task_list · task_read · task_add · task_report · task_run_add(실행 기록, 명세 106) · task_checkpoint(지금 상태 한 줄, 10/30).
 // mcp.ts에서 떼어 냄 (10/30, 구조 래칫). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { LIBRARY_RID } from '@rw/core'
 import { z } from 'zod'
 import { registerOutputTools } from './mcpOutputs.js'
 import type { ChatAsked } from '@rw/core/contract/agentChats'
@@ -14,6 +15,10 @@ type WriteHints = { readonly readOnlyHint: false; readonly openWorldHint: false;
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const fail = (s: string): Text => ({ content: [{ type: 'text', text: s }], isError: true })
 const enc = encodeURIComponent
+/** 작업 문서의 앱 주소 (apps/web/src/router.ts의 task): 에이전트가 사용자에게 링크로 건넨다. 주소를 스스로 조립하면 틀린 화면으로 보낸다 */
+/** 라이브러리의 작업은 여는 화면이 아직 없어 주소를 주지 않는다 (12/28 피드백) */
+const taskScreen = (rid: string, id: string) => (rid === LIBRARY_RID ? undefined : `#/r/${enc(rid)}/k/${enc(id)}`)
+const screenNote = (rid: string, id: string) => { const at = taskScreen(rid, id); return at ? ` Link for the user: ${at}` : '' }
 /** 앱 서버가 돌려준 맡긴 일 (답에 쓰는 칸만) */
 const TaskReply = z.object({ task: z.object({ id: z.string(), file: z.string(), state: z.string(), hash: z.string() }).passthrough() })
 const taskOf = (body: unknown) => TaskReply.parse(body).task
@@ -30,11 +35,11 @@ export function registerTaskTools(server: McpServer, o: {
   write: (url: string, payload: unknown) => Promise<Reply>
   ro: Hints
   writeOnce: Hints
-  /** 이 입구가 붙은 앱 안 대화: 작업물 건네기(add_output)가 판을 그 대화로 묶는다 */
+  /** 이 입구가 붙은 앱 안 대화: 작업물 건네기(output_add)가 판을 그 대화로 묶는다 */
   chat?: string | undefined
   /** 앱 안 연구 대화의 id: 형식 2의 보고 · 실행 기록이 「프로젝트 + 대화」의 작업을 찾거나 만든다. 앱 고치기 · 중앙 대화와 앱 밖 입구는 없다 */
   taskChat?: string | undefined
-  /** 앱이 검산하라고 연 대화 (명세 110): read_task는 첫 말과 같은 자료만 준다 */
+  /** 앱이 검산하라고 연 대화 (명세 110): task_read는 첫 말과 같은 자료만 준다 */
   asked?: ChatAsked['kind'] | undefined
   /** 옛 형식 작업을 옮기라고 연 대화 (명세 113) */
   converts?: boolean | undefined
@@ -47,7 +52,7 @@ export function registerTaskTools(server: McpServer, o: {
   const appends: WriteHints = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   // 작업물 도구 (12/2, mcpOutputs.ts): 맡긴 일처럼 대화가 일한 결과를 앱에 남기는 도구라 여기서 함께 건다
   registerOutputTools(server, o)
-  server.registerTool('list_tasks', {
+  server.registerTool('task_list', {
     title: 'List delegated tasks',
     description: 'Delegated tasks (workbench/tasks/*.md; one file per task, which is also its report): id, title, state (working, proposed, result, done, paused, stopped), agent, conclusion. A format 2 task (format: 2) has no stored state: status is computed (top = closed, recheck, judge, undelivered, confirm, agent, held or done, with the reasons it is the turn of the user). A task with readOnly has a format this app does not know or front matter errors (readOnly.errors: file, line, reason): the app never writes it, so do not report on it or edit its file; tell the user.',
     inputSchema: { project },
@@ -58,12 +63,12 @@ export function registerTaskTools(server: McpServer, o: {
     ...(b.diagnostics?.length ? { diagnostics: b.diagnostics } : {}),
   })))
 
-  server.registerTool('read_task', {
+  server.registerTool('task_read', {
     title: 'Read delegated task',
     description: 'All fields of one delegated task and its body. Old format: task, done condition, references, things to avoid, results, user answers, judgments; the result format is in rules. '
-      + 'Format 2 (format: 2): v2.sections (plan = section 1, summary, process, issues, opinion = section 5, the user\'s opinion: read it before you go on), v2.claims (each with the user\'s verdict and reason; a claim with verdict send-back carries the user\'s comment in reason and is yours to fix), v2.status (computed), v2.reportHash (pass it as baseHash to report_task) and runs (the run records of <id>.runs.jsonl). '
-      + 'Without id it returns the task of this conversation (inside the app only), or task: null when the conversation has none yet. A read-only task (unknown format or front matter errors) returns only id, file, title and readOnly with the error positions.',
-    inputSchema: { project, id: z.string().optional().describe('Task id from list_tasks. Omit inside the app to read this conversation\'s task') },
+      + 'Format 2 (format: 2): v2.sections (plan = section 1, summary, process, issues, opinion = section 5, the user\'s opinion: read it before you go on), v2.claims (each with the user\'s verdict and reason; a claim with verdict send-back carries the user\'s comment in reason and is yours to fix), v2.status (computed), v2.reportHash (pass it as baseHash to task_report) and runs (the run records of <id>.runs.jsonl). '
+      + 'Without id it returns the task of this conversation (inside the app only), or task: null when the conversation has none yet. A read-only task (unknown format or front matter errors) returns only id, file, title and readOnly with the error positions. screen is the in-app address of the task: link the user to it.',
+    inputSchema: { project, id: z.string().optional().describe('Task id from task_list. Omit inside the app to read this conversation\'s task') },
     annotations: ro,
   }, async ({ project: rid, id }) => {
     if (o.asked) return call(`/api/researches/${enc(rid)}/run-check?chat=${enc(taskChat ?? '')}`, (b) => b)
@@ -73,22 +78,23 @@ export function registerTaskTools(server: McpServer, o: {
       if (!r.ok) return r.error
       task = z.object({ task: z.record(z.string(), z.unknown()) }).parse(r.body).task
     } else {
-      if (!taskChat) return fail('Pass id (from list_tasks): only a conversation inside the app has a task of its own.')
+      if (!taskChat) return fail('Pass id (from task_list): only a conversation inside the app has a task of its own.')
       const r = await read(`/api/researches/${enc(rid)}/task-of-chat?chat=${enc(taskChat)}`)
       if (!r.ok) return r.error
       task = z.object({ task: z.record(z.string(), z.unknown()).optional() }).parse(r.body).task
-      if (!task) return text(JSON.stringify({ task: null, note: 'This conversation has no task yet. The first report_task or record_run creates it (pass title, and slug when the title is Korean).' }))
+      if (!task) return text(JSON.stringify({ task: null, note: 'This conversation has no task yet. The first task_report or task_run_add creates it (pass title, and slug when the title is Korean).' }))
     }
-    if (task.readOnly) return text(JSON.stringify(pick(task, ['id', 'file', 'title', 'hash', 'readOnly'])))
-    if (task.format !== 2) return text(JSON.stringify(task))
+    const screen = taskScreen(rid, String(task.id))
+    if (task.readOnly) return text(JSON.stringify({ ...pick(task, ['id', 'file', 'title', 'hash', 'readOnly']), screen }))
+    if (task.format !== 2) return text(JSON.stringify({ ...task, screen }))
     const runs = await read(`/api/researches/${enc(rid)}/tasks/${enc(String(task.id))}/runs`)
-    return text(JSON.stringify({ ...task, ...(runs.ok ? { runs: runs.body } : {}) }))
+    return text(JSON.stringify({ ...task, screen,...(runs.ok ? { runs: runs.body } : {}) }))
   })
 
-  // 앱 안 연구 대화는 add_task를 쓰지 않는다 (명세 102 절 5): 다음 일은 보고의 next에 적고, add_task는 앱 밖 에이전트의 인계 용도로만 남는다
-  const addTask = server.registerTool('add_task', {
+  // 앱 안 연구 대화는 task_add를 쓰지 않는다 (명세 102 절 5): 다음 일은 보고의 next에 적고, task_add는 앱 밖 에이전트의 인계 용도로만 남는다
+  const addTask = server.registerTool('task_add', {
     title: 'Add a task (to-do, handoff, proposal)',
-    description: 'Create a task file workbench/tasks/<date>-<name>.md through the app (one task per file; the user sees it in the task tab). Use it for a to-do, a handoff to a later session or a proposal instead of writing the file. <name> comes from slug, else from the English words of the title; a title with no English words gets task-<short hash>. Leave endCondition empty when it is not settled: in the older format the agent who takes the task proposes it first (report_task kind proposal). In a repository with task-format: 2 the task is created in format 2: what you wrote becomes the proposal in section 1 and the user confirms it (no kind proposal). Not offered to research conversations inside the app: there the next task goes in next of report_task, and this tool is for handoffs.',
+    description: 'Create a task file workbench/tasks/<date>-<name>.md through the app (one task per file; the user sees it in the task tab). Use it for a to-do, a handoff to a later session or a proposal instead of writing the file. <name> comes from slug, else from the English words of the title; a title with no English words gets task-<short hash>. Leave endCondition empty when it is not settled: in the older format the agent who takes the task proposes it first (task_report kind proposal). In a repository with task-format: 2 the task is created in format 2: what you wrote becomes the proposal in section 1 and the user confirms it (no kind proposal). Not offered to research conversations inside the app: there the next task goes in next of task_report, and this tool is for handoffs.',
     inputSchema: {
       project,
       title: z.string().trim().min(1).describe('Task name, up to 80 characters'),
@@ -106,7 +112,7 @@ export function registerTaskTools(server: McpServer, o: {
     if (!r.ok) return r.error
     const { task: t } = C.TaskCreated.parse(r.body)
     // A format 2 task made by an agent waits for the user to confirm section 1; its legacy state reads "result", which would say the new task is already reported
-    return text(`Added task ${t.id} (${t.file}, ${t.format === 2 ? 'format 2: the user confirms section 1 first' : t.state}). Hash: ${t.hash}.`)
+    return text(`Added task ${t.id} (${t.file}, ${t.format === 2 ? 'format 2: the user confirms section 1 first' : t.state}). Hash: ${t.hash}.${screenNote(rid, t.id)}`)
   })
   if (taskChat) addTask.disable()
 
@@ -118,28 +124,28 @@ export function registerTaskTools(server: McpServer, o: {
     uses: z.array(C.ReportUse).optional().describe('Every other theorem this claim rests on (theorem = block label or its name), with each of its conditions checked here: holds and why. A theorem with a condition that does not hold is refused'),
     tried: z.array(C.ReportTried).optional().describe('Methods that failed: method, why, and evidence (run id, counterexample, error) when you confirmed the failure; without evidence it means you gave up. Entries are only added, never removed, and do not change the state of the claim'),
   }
-  server.registerTool('report_task', {
+  server.registerTool('task_report', {
     title: 'Report on a delegated task',
     description: 'Write your report into a task instead of editing its file. Two contracts, by task format. '
       + 'FORMAT 2 (no kind; the repository has task-format: 2): only the fields you send change. summary · process · issues are Markdown and each replaces the whole body of its section (2 결론 · 3 과정 · 4 남은 문제); an empty string clears it. '
       + 'A claim is one sentence the user can judge true or false, with its evidence: claims.add (the server assigns C-01…; replaces = id of an older claim this one supersedes) and claims.update (id plus the fields to change; fixing a claim the user sent back returns it to waiting for judgment; a claim that became a different proposition is a new claim, not an update). All of claims is saved or none. '
-      + 'Evidence kind: run (ref = run id from record_run, e.g. R1), lit (ref = bib key or DOI, note = page or equation), reason (note = the step of section 3 it rests on), user (ref = the record id of what the user said). negative: true means "this does not work", nothing else. '
+      + 'Evidence kind: run (ref = run id from task_run_add, e.g. R1), lit (ref = bib key or DOI, note = page or equation), reason (note = the step of section 3 it rests on), user (ref = the record id of what the user said). negative: true means "this does not work", nothing else. '
       + 'next = proposed next tasks (the user starts them); for a topic candidate add near (closest literature), gap, rests (claim ids it rests on) and first (first check). outputs = files, data folders, output ids. '
-      + 'plan = your proposal for section 1 (goal, done condition, plan): accepted once, only while the task has no plan (v2.planBy none); then wait for the user to confirm. You cannot write section 1 after that, section 5, verdicts or marks: those are the user\'s, and such fields are rejected. A task the user closed takes no report. '
+      + 'plan = your proposal for section 1 (goal, done condition, plan): accepted until the user confirms it (v2.planBy none or agent). Send the whole plan again, with baseHash, to work in what the user says: it replaces your earlier proposal and keeps what the user wrote above it. Keep it short (what, why, when it is done); steps and progress go in process. Wait for the user to confirm. You cannot write section 1 once the user confirmed or edited it (planBy user), nor section 5, verdicts or marks: those are the user\'s, and such fields are rejected. A task the user closed takes no report. '
       + 'Inside the app omit taskId: the server finds this conversation\'s task or creates it (then pass title; if the title is Korean also pass slug, a few English words for the file name). '
       + 'The main conversation of a project reports on a task that no conversation holds by passing its taskId every time. '
-      + 'baseHash = v2.reportHash from read_task: needed to replace a section or list that already has content, or for claims.update; without it you can only fill empty sections and lists and add claims. A stale baseHash is refused only when the agent part changed; userChanged in the reply lists what the user changed meanwhile (plan, opinion, verdicts): read the task again. '
+      + 'baseHash = v2.reportHash from task_read: needed to replace a section or list that already has content, or for claims.update; without it you can only fill empty sections and lists and add claims. A stale baseHash is refused only when the agent part changed; userChanged in the reply lists what the user changed meanwhile (plan, opinion, verdicts): read the task again. '
       + 'What goes inside the sections (the shape of 과정 per kind of work, search records, dropped evidence, topic exploration) is in rules part: "tasks". '
       + 'OLD FORMAT (kind proposal or result, with id and baseHash = hash): proposal = the completion criteria you propose → proposed; result = conclusion, endCheck, summary, evidence → result, the user\'s turn. You never set done: only the user approves.',
     inputSchema: z.object({
       project,
       taskId: z.string().optional().describe('Format 2: task id. Omit inside the app (this conversation\'s task)'),
-      id: z.string().optional().describe('Old format: task id from list_tasks'),
-      baseHash: z.string().optional().describe('Format 2: v2.reportHash from read_task (optional, see description). Old format: hash from read_task (required)'),
+      id: z.string().optional().describe('Old format: task id from task_list'),
+      baseHash: z.string().optional().describe('Format 2: v2.reportHash from task_read (optional, see description). Old format: hash from task_read (required)'),
       kind: z.enum(['proposal', 'result']).optional().describe('Old format only. Omit for a format 2 task'),
       title: z.string().optional().describe('Format 2: task name, read only when the task is created (up to 80 characters)'),
       slug: z.string().max(60).optional().describe('Format 2: a few English words for the file name, read only when the task is created; pass it when the title is Korean'),
-      plan: z.object({ goal: z.string(), endCondition: z.array(z.string()), plan: z.string() }).strict().optional().describe('Format 2: section 1 proposal, once, only while planBy is none'),
+      plan: z.object({ goal: z.string(), endCondition: z.array(z.string()), plan: z.string() }).strict().optional().describe('Format 2: section 1 proposal, until the user confirms it (planBy none or agent); sending it again replaces your earlier proposal'),
       summary: z.string().optional().describe('Format 2: section 2 결론, the summary (Markdown). Old format result: section 요약과 결론. Mark unchecked readings as 추정'),
       process: z.string().optional().describe('Format 2: section 3 과정 (Markdown)'),
       issues: z.union([z.string(), z.array(z.object({ text: z.string(), impact: z.string().optional(), next: z.number().int().positive().optional() }))]).optional().describe('Format 2: section 4 미확인 · 남은 일 (Markdown string). Old format result: list of open issues'),
@@ -168,7 +174,7 @@ export function registerTaskTools(server: McpServer, o: {
       const r = await write(`/api/researches/${enc(rid)}/task-reports`, payload)
       if (!r.ok) return r.error
       const done = C.Report2Reply.parse(r.body)
-      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: read_task again.` : ''}${branchNote(done.otherBranch)}`)
+      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: task_read again.` : ''}${branchNote(done.otherBranch)}${screenNote(rid, done.taskId)}`)
     }
     const taskId = id ?? rest.taskId
     if (!taskId || !rest.baseHash) return fail('kind (old format) needs id and baseHash.')
@@ -182,10 +188,10 @@ export function registerTaskTools(server: McpServer, o: {
     if (!r.ok) return r.error
     const t = taskOf(r.body)
     const { otherBranch } = C.Report2Reply.pick({ otherBranch: true }).strip().parse(r.body)
-    return text(`Reported. The task is now ${t.state}${t.state === 'result' || t.state === 'proposed' ? ' (the user\'s turn)' : ''}. Hash: ${t.hash}. Run agent:check-tasks only if you also edited task files directly.${branchNote(otherBranch)}`)
+    return text(`Reported. The task is now ${t.state}${t.state === 'result' || t.state === 'proposed' ? ' (the user\'s turn)' : ''}. Hash: ${t.hash}. Run agent:check-tasks only if you also edited task files directly.${branchNote(otherBranch)}${screenNote(rid, t.id)}`)
   })
 
-  server.registerTool('record_run', {
+  server.registerTool('task_run_add', {
     title: 'Record a run',
     description: 'Append one run record (a calculation, a formal check or a build) to a format 2 task: workbench/tasks/<id>.runs.jsonl, append-only. A claim cites it as evidence { kind: "run", ref: "R1" }. '
       + 'You pass cmd (the command that reruns it from the repository root, with seed and arguments), result (one line; over 1,000 characters is stored as a file under data-space/), out (files or output ids it made), and when needed in (input files), ext (outside code as address@40-character commit; a branch or tag is refused), compare (how a re-run should be compared: rtol · atol or a sentence), lean (output of a formal check; over 16 KiB is stored as a file). '
@@ -222,20 +228,20 @@ export function registerTaskTools(server: McpServer, o: {
   })
 
   // 사용자가 화면에서 옮기기를 누른 대화에만 있다 (명세 113): 옮길 작업은 그때 고른 것뿐이다
-  if (o.converts) server.registerTool('convert_task', {
+  if (o.converts) server.registerTool('task_convert', {
     title: 'Convert an old-format task to format 2',
-    description: 'Convert one of the old-format tasks the user picked for this conversation. The app moves all of its text into the five sections (task, done condition and avoid to 1; conclusion to 2; body and earlier verdicts to 3; issues to 4) and keeps the original at workbench/tasks/archive/<id>.md. It adds no claims and no verdicts: read_task it next, then report_task with taskId and claims.add. A task that is already format 2 is returned unchanged.',
+    description: 'Convert one of the old-format tasks the user picked for this conversation. The app moves all of its text into the five sections (task, done condition and avoid to 1; conclusion to 2; body and earlier verdicts to 3; issues to 4) and keeps the original at workbench/tasks/archive/<id>.md. It adds no claims and no verdicts: task_read it next, then task_report with taskId and claims.add. A task that is already format 2 is returned unchanged.',
     inputSchema: { project, taskId: z.string().describe('Id of a task the user picked (listed in the first message)') },
     annotations: appends,
   }, async ({ project: rid, taskId }) => {
     const r = await write(`/api/researches/${enc(rid)}/tasks/${enc(taskId)}/convert`, { chat: taskChat })
     if (!r.ok) return r.error
     const done = C.ConvertReply.parse(r.body)
-    return text(`${done.taskId} is format 2.${done.archived ? ` Original: ${done.archived}.` : ''} It has ${done.task.v2?.claims.length ?? 0} claims. reportHash: ${done.task.v2?.reportHash ?? ''}. Read it with read_task, then add its claims with report_task.`)
+    return text(`${done.taskId} is format 2.${done.archived ? ` Original: ${done.archived}.` : ''} It has ${done.task.v2?.claims.length ?? 0} claims. reportHash: ${done.task.v2?.reportHash ?? ''}. Read it with task_read, then add its claims with task_report.${screenNote(rid, done.taskId)}`)
   })
 
   // 증명 검토를 시켜 연 대화에만 있다 (명세 110): 무엇을 검토했는지는 앱이 연 때 적어 두었으므로 받지 않는다
-  if (o.asked === 'review') server.registerTool('record_review', {
+  if (o.asked === 'review') server.registerTool('proof_review_add', {
     title: 'Report the proof review',
     description: 'Report the review the app asked this conversation for. result: objection (you found a step that is wrong or does not follow: say which step and why), no-objection (you checked every step and found none; this does not mean the statement is proved) or inconclusive (you could not decide: say what is missing). '
       + 'note is one line the user reads next to the claim. The app fills the claim, the text you reviewed, the time and the model. To correct your own report, send a new requestId with supersedes.',
@@ -254,13 +260,13 @@ export function registerTaskTools(server: McpServer, o: {
     return text(`${done.existing ? 'Already recorded' : 'Recorded'} review ${done.runId} on ${done.taskId}.`)
   })
 
-  server.registerTool('checkpoint_task', {
+  server.registerTool('task_checkpoint', {
     title: 'Set the current state of a delegated task',
-    description: 'Overwrite the one-line current state of a task you are working on (old format: state working or paused; format 2: not closed, baseHash = hash or v2.reportHash): what just happened, where, and the next step, e.g. "L=24 done, eta 0.23 (data-space/x.csv); next L=32". Call it at milestones: a hypothesis confirmed or refuted, a blocker, a move from investigation to calculation. The user sees it on the task row and card without opening the conversation; a result report (report_task) replaces it. Read the task first (read_task): keep what the user wrote there if it still holds, and pass its hash.',
+    description: 'Overwrite the one-line current state of a task you are working on (old format: state working or paused; format 2: not closed, baseHash = hash or v2.reportHash): what just happened, where, and the next step, e.g. "L=24 done, eta 0.23 (data-space/x.csv); next L=32". Call it at milestones: a hypothesis confirmed or refuted, a blocker, a move from investigation to calculation. The user sees it on the task row and card without opening the conversation; a result report (task_report) replaces it. Read the task first (task_read): keep what the user wrote there if it still holds, and pass its hash.',
     inputSchema: {
       project,
-      id: z.string().describe('Task id from list_tasks'),
-      baseHash: z.string().describe('hash from read_task'),
+      id: z.string().describe('Task id from task_list'),
+      baseHash: z.string().describe('hash from task_read'),
       text: z.string().trim().min(1).max(300).describe('One line: what just happened, where, next step'),
     },
     annotations: writeOnce,

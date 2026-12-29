@@ -12,8 +12,10 @@ import { plural, t } from './i18n'
 import type { Notice } from './NoticeBell'
 import { markSuggestionsSeen, useNewSuggestions } from './network/Suggestions'
 import { useAgentEdits } from './projectQueries'
+import { LIBRARY_REPO_KEY } from './librarySync'
 import { useReposDiffCount } from './ReposPage'
 import { go } from './router'
+import { editReviewCount } from './turnCounts'
 
 /** 프로젝트가 아닌 곳의 이름표 (프로젝트 id와 겹치지 않는다) */
 export const PAPERS = '_papers'
@@ -29,7 +31,7 @@ const SLOW = { staleTime: 60_000, refetchInterval: 5 * 60_000, retry: false } as
 export function useKnowledgeCheckCount() {
   const concepts = useQuery({ queryKey: ['notice-counts', 'concepts'], queryFn: () => conceptsApi.brief(1), ...SLOW }).data
   const edits = useAgentEdits('library').data
-  return (concepts ? concepts.check.unchecked.count + concepts.check.changedAfterCheck.count + concepts.check.draftsToReview.count : 0) + (edits ? edits.reviews.length + edits.suggestions.length + edits.attempts.length : 0)
+  return (concepts ? concepts.check.unchecked.count + concepts.check.changedAfterCheck.count + concepts.check.draftsToReview.count : 0) + editReviewCount(edits)
 }
 
 /** 그림으로 못 바꾼 tikz 수 */
@@ -49,12 +51,21 @@ export function useNoticeCounts(): Omit<Notice, 'key'>[] {
   const docs = useDocTurns(), merged = useLockedMerged()
   const knowledge = useKnowledgeCheckCount()
   const broken = useBrokenFigureCount()
+  const libraryRepo = useQuery({ queryKey: LIBRARY_REPO_KEY, queryFn: () => conceptsApi.libraryRepoState(), ...SLOW }).data
+  const libraryDiverged = libraryRepo?.diverged ? 1 : 0, libraryNotPushed = libraryRepo?.notPushed ? 1 : 0, libraryUnpushed = libraryRepo?.unpushed ? 1 : 0
   const answered = papers?.check.answered ?? 0
   const elsewhere = useElsewhereNews()
   return useMemo(() => [
     { kind: 'check', need: true, place: LIBRARY_RID, n: knowledge, text: t(`점검할 개념노트 ${knowledge}개`, `${plural(knowledge, 'concept note')} to check`), open: () => go({ page: 'library' }) },
     { kind: 'check', need: true, place: FIGURES, n: broken, text: t(`그림으로 못 바꾼 tikz ${broken}개`, `${plural(broken, 'tikz source')} failed to render`), open: () => go({ page: 'figures' }) },
     { kind: 'repo', need: true, n: repos, text: t(`GitHub와 다른 프로젝트 ${repos}개`, `${plural(repos, 'project')} out of sync with GitHub`), open: () => go({ page: 'settings', part: 'repos' }) },
+    // 라이브러리가 GitHub와 갈라져 저절로 받기가 멈춤 (12/26): 「합치기」는 설정 › 라이브러리 관리의 Git 줄에 있다.
+    // 시각이 없어 답할 것이 많으면 「n개 더 보기」 뒤로 숨으므로, 막힌 자동 업데이트처럼 맨 위에 고정한다
+    { kind: 'repo', need: true, pin: true, place: LIBRARY_RID, n: libraryDiverged, text: t('라이브러리가 GitHub와 갈라져 자동 받기가 멈춤', 'The library and GitHub have diverged, so automatic pulls stopped'), open: () => go({ page: 'settings', part: 'library' }) },
+    // 합쳤지만 올리지 못했을 때 (갈라짐과 함께 오지 않는다)
+    { kind: 'repo', need: true, pin: true, place: LIBRARY_RID, n: libraryNotPushed, text: t('라이브러리의 합친 커밋을 GitHub에 올리지 못해 자동 받기가 멈춤', 'The merged library commits could not be pushed to GitHub, so automatic pulls stopped'), open: () => go({ page: 'settings', part: 'library' }) },
+    // 올리지 않은 커밋만 있을 때 (12/28 사용자 결정): 셸로 만든 커밋은 앱이 올리지 않는다. 「올리기」는 그 Git 줄에 있다
+    { kind: 'repo', need: true, pin: true, place: LIBRARY_RID, n: libraryUnpushed, text: t('라이브러리에 GitHub에 올리지 않은 커밋이 있음', 'The library has commits not pushed to GitHub'), open: () => go({ page: 'settings', part: 'library' }) },
     // 결정을 기다리는 규칙 · 실험 (소개 › 실험, 11/27): 답은 그 표에서 한다
     ...asks.map((r) => ({ kind: 'about' as const, need: true, place: APP_RID, text: t(`결정할 ${r.entry.kind === 'experiment' ? '실험' : '규칙'}: ${r.entry.rule}`, `${r.entry.kind === 'experiment' ? 'Experiment' : 'Rule'} to decide: ${ruleShown(r.entry).rule}`), open: () => go({ page: 'about', part: askPart(r) }) })),
     // 대화가 남긴 물음은 그 대화의 알림(NoticeBell.tsx의 chat)으로 이미 있다: 두 번 세지 않는다
@@ -64,5 +75,5 @@ export function useNoticeCounts(): Omit<Notice, 'key'>[] {
     { kind: 'person', need: false, place: NETWORK, n: suggested, text: t(`새로 추천된 사람 ${suggested}명`, `${suggested} newly suggested people`), open: () => go({ page: 'network' }), read: () => markSuggestionsSeen(suggestedNames) },
     { kind: 'answer', need: false, place: PAPERS, n: answered, text: t(`답이 온 논문 질문 ${answered}개`, `${plural(answered, 'paper question')} answered`), open: () => go({ page: 'shelf' }) },
     ...(elsewhere ? [elsewhere] : []),
-  ], [knowledge, broken, repos, asks, docs, merged, suggested, suggestedNames, answered, elsewhere])
+  ], [knowledge, broken, repos, libraryDiverged, libraryNotPushed, libraryUnpushed, asks, docs, merged, suggested, suggestedNames, answered, elsewhere])
 }

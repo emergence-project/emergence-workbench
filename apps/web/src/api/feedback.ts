@@ -1,6 +1,6 @@
 // ---------- 피드백 (feedback/날짜.md · status.yaml · reviews.yaml, 서버 feedback.ts) ----------
 import { enc, json, req, send } from './http'
-import type { EditFeedbackBody, FeedbackClaimBody, FeedbackPickableKind, FeedbackAdded, FeedbackAll, FeedbackCloud, FeedbackExported, FeedbackImported, FeedbackToday, FeedbackCommentBody, FeedbackCommented, FeedbackReportEdit, FeedbackReportEditBody, FeedbackNoteBody, FeedbackOk, FeedbackPublished, FeedbackReviewBody, FeedbackReviewed, FeedbackVerdict, NewFeedbackBody, PersonalRepo, RecordsPublished, UnpublishedFiles } from '@rw/core/contract/feedback'
+import type { FeedbackLinks, FeedbackLinksQuery, FeedbackWait, FeedbackWaitBody, EditFeedbackBody, FeedbackClaimBody, FeedbackPickableKind, FeedbackAdded, FeedbackAll, FeedbackExported, FeedbackImported, FeedbackToday, FeedbackCommentBody, FeedbackCommented, FeedbackReportEdit, FeedbackReportEditBody, FeedbackNoteBody, FeedbackOk, FeedbackPublished, FeedbackReviewBody, FeedbackReviewed, FeedbackVerdict, NewFeedbackBody, PersonalRepo, RecordsPublished, UnpublishedFiles } from '@rw/core/contract/feedback'
 
 /** 피드백 하나와 처리 기록 (feedback/status.yaml). 기록이 없으면 처리 대기 */
 export type { FeedbackDoneWhen, FeedbackReportEdit, FeedbackScope, FeedbackKind, FeedbackPickableKind, FeedbackState, FeedbackVerdict, FeedbackVerdictEntry, FeedbackComment, FeedbackReply, FeedbackRevision, FeedbackReview, FeedbackItem } from '@rw/core/contract/feedback'
@@ -19,6 +19,9 @@ export const feedbackCalls = {
   /** 처리한 피드백 승인·반려(verdict: null이면 지움) */
   reviewFeedback: (key: string, verdict: FeedbackVerdict | null, note?: string) =>
     req('/api/feedback/review', send('PUT', { key, verdict, ...(note && { note }) } satisfies FeedbackReviewBody)).then((r) => json<FeedbackReviewed>(r)).then((r) => { feedbackChanged(); return r }),
+  /** 일부 반영에서 통과한 완료 조건만 승인하기 (12/26): 항목은 닫히지 않고 남은 조건이 남는다 */
+  approveFeedbackPart: (key: string) =>
+    req('/api/feedback/review', send('PUT', { key, verdict: '승인', part: true } satisfies FeedbackReviewBody)).then((r) => json<FeedbackReviewed>(r)).then((r) => { feedbackChanged(); return r }),
   /** 코멘트 남기기 (처리는 그대로) */
   commentFeedback: (key: string, note: string) =>
     req('/api/feedback/comment', send('POST', { key, note } satisfies FeedbackCommentBody)).then((r) => json<FeedbackCommented>(r)).then((r) => { feedbackChanged(); return r }),
@@ -32,15 +35,18 @@ export const feedbackCalls = {
   feedbackState: () => req('/api/feedback').then((r) => json<FeedbackToday>(r)),
   /** user: 피드백을 남기는 GitHub 계정 (모르면 null) */
   feedbackAll: () => req('/api/feedback/all').then((r) => json<FeedbackAll>(r)),
+  /** 이 피드백이 기다리는 PR의 지금 (명세 145) */
+  feedbackWait: (key: string) => req(`/api/feedback/wait?key=${enc(key)}`).then((r) => json<FeedbackWait>(r)),
+  /** 피드백의 관련 대화(key)나 대화의 관련 피드백(chat) (명세 155) */
+  feedbackLinks: (q: FeedbackLinksQuery) => req(`/api/feedback/links?${new URLSearchParams(q)}`).then((r) => json<FeedbackLinks>(r)).then((r) => r.links),
+  /** 그 PR을 만든 대화에 합치기 요청 (같은 커밋에는 한 번만) */
+  requestFeedbackMerge: (key: string) => req('/api/feedback/wait/request', send('POST', { key } satisfies FeedbackWaitBody)).then((r) => json<FeedbackWait>(r)),
   /** 에이전트의 맡음 풀기 (11/9) */
   releaseFeedbackClaim: (key: string) =>
     req('/api/feedback/claim', send('DELETE', { key } satisfies FeedbackClaimBody)).then((r) => json<FeedbackOk>(r)).then((r) => { feedbackChanged(); return r }),
   /** 개인 저장소(피드백 · 공통 규칙)가 GitHub와 같은지와 마지막 받기 (11/9, 저장소 화면 「앱」 묶음) */
   personalRepo: () => req('/api/feedback/personal').then((r) => json<PersonalRepo>(r)),
   syncPersonalRepo: () => req('/api/feedback/personal/sync', { method: 'POST' }).then((r) => json<PersonalRepo>(r)).then((r) => { feedbackChanged(); return r }),
-  /** 클라우드 정기 작업이 피드백을 처리할지 (11/4) */
-  feedbackCloud: () => req('/api/feedback/cloud').then((r) => json<FeedbackCloud>(r)),
-  setFeedbackCloud: (enabled: boolean) => req('/api/feedback/cloud', send('PUT', { enabled })).then((r) => json<FeedbackCloud>(r)),
   /** 남긴 피드백을 파일 하나로 (내려받기 폴더, 11/8) */
   exportFeedback: () => req('/api/feedback/export', { method: 'POST' }).then((r) => json<FeedbackExported>(r)),
   /** 받은 피드백 파일 가져오기: 파일 내용(JSON) 그대로 보낸다 */

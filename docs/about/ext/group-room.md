@@ -19,7 +19,7 @@ code:
 ### 끄면 달라지는 것
 - 끄면 중앙은 방장 혼자입니다. 방 사람 줄 · 참가와 권한 · 입력란 @ 메뉴의 방 사람 · `/토론` · 토론 기록이 없고, `@Codex`나 `/토론`도 보통 말로 중앙에게 갑니다.
 - 끄면 중앙의 첫 안내에 방 · 토론 줄이 없고, 방 도구(`room_ask` · `room_invite` · `room_remove` · `debate_open`)와 방 · 토론 API도 없습니다.
-- 설정 › 기능에는 아직 줄이 없어 화면에서 켜고 끄지 못합니다.
+- 설정 › 확장 기능에는 아직 줄이 없어 화면에서 켜고 끄지 못합니다.
 - 새 설치에서는 꺼져 있습니다. 새 설치 표식이 없는 설정, 곧 그 전부터 쓰던 맥은 켜진 그대로입니다. 공개판에서는 켤 수 없습니다(「추후 배포 예정」).
 ### 지킬 것
 - 꺼져 있으면 방 · 토론은 화면에도, 알림에도, 에이전트의 도구와 안내에도 나타나지 않습니다.
@@ -38,7 +38,7 @@ code:
 ### When off
 - When off, Central is the host alone. There is no room members row, no Members and permissions, no room members in the @ menu of the input, no `/debate` and no debate log, and `@Codex` or `/debate` go to Central as ordinary words.
 - When off, Central's first brief has no room or debate lines, and there are no room tools (`room_ask`, `room_invite`, `room_remove`, `debate_open`) and no room or debate API.
-- Settings › Features has no row for them yet, so the user cannot turn them on or off on the screen.
+- Settings › Extensions has no row for them yet, so the user cannot turn them on or off on the screen.
 - A new install has them off. Settings without the new-install mark, that is a Mac already in use before, keep them on. The public build cannot turn them on ("Coming later").
 ### Keep
 - When off, room and debate show nowhere: not on screens, in notices, or in the agents' tools and briefs.

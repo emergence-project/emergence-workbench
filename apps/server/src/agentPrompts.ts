@@ -4,8 +4,8 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Attach, Chat, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
-import { APP_RID, CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
+import type { Attach, Chat, ChatAsked, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, CHAT_IMAGES_MAX, DEBATE_RID } from '@rw/core/contract/agentChats'
 import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, APP_SYNC, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
@@ -49,7 +49,7 @@ export const reportBrief = (root?: string): string => `End every turn with a rep
 
 /**
  * 보고 없이 쉬며 끝난 하위 대화에 앱이 한 번 보내는 부탁 (11/30 사용자 피드백: 보고가 없으면 중앙은 마지막 줄만 본다).
- * 앱이 알아보는 모양(agentCentralDigest.ts REPORT_HEAD) 그대로 쓰게 틀을 준다. 일을 다시 하지 말고 보고만
+ * 앱이 알아보는 모양(core chat-asks.ts REPORT_HEAD) 그대로 쓰게 틀을 준다. 일을 다시 하지 말고 보고만
  */
 export const reportNudge = (root?: string): string => ['[Automatic message from the app, not from the user or the central conversation.] Your turn ended without the report section, so the central conversation saw only your last line.',
   'Do not redo or continue the work. Reply now with only the report, in Korean, in this form (the heading line alone, then the lines that apply):',
@@ -111,8 +111,8 @@ export function appBriefLines(o: Omit<AppBrief, 'other'>): BriefLine[] {
     ...(o.screen ? [] : L('work', WORK_BRIEF)),
     // 시안 (11/19): 대화 화면이 mockups/ 경로를 찾아 그림과 새 창 링크로 보인다 (routes/agentMockups.ts, 화면 Mockups.tsx)
     ...L('check', 'Put screen mockups in mockups/ of this folder (not committed) as <name>.png, plus <name>.html with its css and pictures inline if you made one, and write their absolute path (…/agent-worktrees/<this folder>/mockups/<name>.png) in your text and report: the app shows the picture under that text and links the html.',
-    'Check your own work before submitting: `pnpm type-check`, `pnpm test` (or the one test file you touched, e.g. `pnpm --filter @rw/server exec vitest run src/<file>.test.ts`), and for screen changes `pnpm shots` and look at the pictures in shots/ yourself (SHOTS_PORT is already set for this conversation, and SHOTS_SCALE=1 keeps them half size). Every picture you read stays in this conversation and fills its context: open only the screens your change touches, once each, and do not read the same picture again; to compare many screens, hand it to a subagent that returns what it saw. Fix what fails before submitting.'),
-    ...L('check', `Do not push, open or merge PRs with git or gh yourself and do not touch the running app service: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the PR template; the app commits, pushes this conversation's own branch and opens or updates its pull request (other open PRs do not block it). GitHub CI then runs again. Call ${APP_CHECKS} with wait (minutes) to wait for the result; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, run \`git fetch origin main && git merge origin/main\`, resolve, check again and submit.`),
+    'Check your own work before submitting: `pnpm type-check` and the tests of what you changed (e.g. `pnpm --filter @rw/server exec vitest run src/<file>.test.ts`). Leave the full `pnpm test` to CI (conversations share this CPU). CI is Linux: also run here the tests of what only this computer shows (isolation, service, paths). For screen changes run `pnpm shots` and look at the pictures in shots/ yourself (SHOTS_PORT is already set for this conversation, and SHOTS_SCALE=1 keeps them half size). To start an example server by hand, get a free port from `node scripts/shots/free-port.mjs`: a fixed port may be the server of another conversation. Every picture you read stays in this conversation and fills its context: open only the screens your change touches, once each, and do not read the same picture again; to compare many screens, hand it to a subagent that returns what it saw. Fix what fails before submitting.'),
+    ...L('check', `Do not push, open or merge PRs with git or gh yourself and do not touch the running app service: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the PR template; the app commits, pushes this conversation's own branch and opens or updates its pull request (other open PRs do not block it). GitHub CI then runs again. Call ${APP_CHECKS} with wait (minutes) to wait for the result; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, commit your changes, call ${APP_SYNC} (it merges main), resolve and commit the conflicts it names, check again and submit.`),
     // 앱 고치기와 연구 작업은 섞지 않는다 (명세 111 C7)
     ...L('scope', 'Do not create research tasks or claims from this conversation: it leaves only its pull request link.'),
     // 공개 저장소라 (11/19 개인정보 점검)
@@ -142,7 +142,7 @@ export function appBriefLines(o: Omit<AppBrief, 'other'>): BriefLine[] {
 }
 
 /** 격리 안에서 도는 앱 고치기 대화의 안내 (명세 58). 위 줄들과 다르면 이 줄이 맞다 */
-const appBoxBrief = (other?: boolean): string => `Your commands run inside an OS sandbox, so the app does not stop to ask about them. This replaces what is said above where they differ. You can write only this folder and $TMPDIR (use mktemp -d "$TMPDIR/x.XXXXXX"), and local ports are open for tests and pictures. pnpm install, gh, git push and git repositories nested in this folder do not work here: packages and the latest main come from ${APP_SYNC}, ${other ? '' : 'GitHub is read with gh_read, '}and a new dependency is for the user to decide. ${APP_SUBMIT} does not run the checks for you: run pnpm type-check, the tests and ${other ? 'the checks this app\'s guidance names' : 'node scripts/ci/check-about.mjs, check-ports.mjs and check-ratchet.mjs'} before it. When something is blocked, do not try to get around it: use the tool named here or tell the user.`
+const appBoxBrief = (other?: boolean): string => `Your commands run inside an OS sandbox, so the app does not stop to ask about them. This replaces what is said above where they differ. You can write only this folder and $TMPDIR (use mktemp -d "$TMPDIR/x.XXXXXX"; write there with shell commands, heredocs included, because Edit and Write refuse it, and keep scratch files there, not in this folder), and local ports are open for tests and pictures. pnpm install, gh, git push and git repositories nested in this folder do not work here: packages and the latest main come from ${APP_SYNC} (it merges main too), ${other ? '' : 'GitHub is read with github_read, '}and a new dependency is for the user to decide. ${APP_SUBMIT} does not run the checks for you: run pnpm type-check, the tests${other ? '' : ' of what you changed'} and ${other ? 'the checks this app\'s guidance names' : 'node scripts/ci/check-about.mjs, check-ports.mjs, check-ratchet.mjs and check-wording.mjs'} before it. When something is blocked, do not try to get around it: use the tool named here or tell the user.`
 
 /**
  * 다른 앱을 고치는 대화의 안내 (11/20, 퀀텀캐드): 올리기 · CI · 합치기 도구와 막는 명령은 같고,
@@ -160,7 +160,7 @@ function otherAppBrief(o: { boxed?: boolean; folders?: string; branch: string; w
       'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.'] : []),
     WAKE_BRIEF,
     WORK_BRIEF,
-    `Do not push, open or merge PRs with git or gh yourself and do not touch the running app: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the repository's PR template; the app runs quick checks, commits, pushes this conversation's own branch and opens or updates its pull request. Call ${APP_CHECKS} with wait (minutes) to wait for CI; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, run \`git fetch origin main && git merge origin/main\`, resolve, check again and submit.`,
+    `Do not push, open or merge PRs with git or gh yourself and do not touch the running app: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the repository's PR template; the app runs quick checks, commits, pushes this conversation's own branch and opens or updates its pull request. Call ${APP_CHECKS} with wait (minutes) to wait for CI; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, commit your changes, call ${APP_SYNC} (it merges main), resolve and commit the conflicts it names, check again and submit.`,
     `When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main.`,
     'Research projects are read-only here: do not change notes, records, tasks or problems of other repositories.',
   ]
@@ -195,13 +195,13 @@ function contextLines(o: { rid: string; scope: ChatScope }): string[] {
 }
 
 /** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
-export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean; /** 파이썬을 쓰는 프로젝트 (agentCache.ts isPythonProject) */ python?: boolean } & Guided
+export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string; /** 앱이 한 가지만 시켜 연 대화: 그 일의 도구만 받는다 (agentAskedTools.ts) */ asked?: ChatAsked['kind']; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean; /** 파이썬을 쓰는 프로젝트 (agentCache.ts isPythonProject) */ python?: boolean } & Guided
 export const briefFor = (o: Brief): string => withGuide(briefLines(o), o.guide)
 
 /** 중앙 · 토론 · 프로젝트 · 라이브러리 대화의 안내 줄 (받는 지침은 withGuide가 뒤에 붙인다) */
 export const briefLines = (o: Brief): BriefLine[] => [...kindLines(o), ...(o.folders ? L('scope', o.folders) : [])]
 const kindLines = (o: Brief): BriefLine[] => (o.rid === CENTRAL_RID || o.rid === DEBATE_RID ? hubLines(o) : researchLines(o, {
-  claude: claudeOf(o), scope: scopeOf(o), helpTool: HELP_TOOL, writeIn: writeIn(o.lang), ownOutput: OWN_OUTPUT_BRIEF, noSandbox: SANDBOX_BRIEF,
+  claude: claudeOf(o), scope: scopeOf(o), helpTool: HELP_TOOL, writeIn: writeIn(o.lang), ownOutput: OWN_OUTPUT_BRIEF,
   proposals: proposalsOn(), context: contextLines(o), plan: planLines(o), parent: parentLines(o), busy: busyLines(o),
 }))
 
@@ -228,7 +228,7 @@ function hubLines(o: Brief): BriefLine[] {
       `Scope: ${scopeOf(o)}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : `Read outside the scope only when the work needs it. ${outside}`}`),
     ...L('scope', o.write === 'read'
       ? `This conversation is read-only: do not change notes, records or files.${boxed ? '' : ' Commands that change files are blocked; reading and running commands follow the user\'s permission switches (the app may ask).'}`
-      : `Change notes only with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash); the user reviews each changed paragraph. Records: add_record / answer_record. Editing files directly is blocked; prefer edit_note over shell edits so the user can review them.${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`),
+      : `Change notes only with the workbench MCP tool note_edit (note_read first, pass its hash as baseHash); the user reviews each changed paragraph. Records: record_add / record_answer. Editing files directly is blocked; prefer note_edit over shell edits so the user can review them.${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`),
     ...L('work', o.guide
       ? `${GUIDE_AT_END}. Start with the workbench MCP tool project_status; rules gives the safety rules, the longer rules (part) and another project's rules (project). Keep reads short and read more only when needed.`
       : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`),
@@ -246,8 +246,9 @@ function hubLines(o: Brief): BriefLine[] {
   lines.push(...L('answer', claude ? `${TALK_BRIEF} Collect the claims of your own subagents yourself before you report them.` : TALK_BRIEF))
   if (proposalsOn()) lines.push(...L('answer', PROPOSAL_BRIEF))
   lines.push(...busyLines(o))
-  // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자
-  lines.push(...L('answer', `To send the user to an app screen, write a Markdown link to its in-app address instead of describing the way there, e.g. [기록](#/r/${o.rid}/records). [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens the registration form filled in (URL-encode the values; the user checks it and presses the button).`))
+  // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자.
+  // 이 대화의 id(_central · _debate)는 프로젝트가 아니라서 주소에 넣지 않는다
+  lines.push(...L('answer', `To send the user to an app screen, write a Markdown link to its in-app address instead of describing the way there, e.g. [기록](#/r/<project id>/records), [작업 목록](#/r/<project id>/tasks), one task: #/r/<project id>/k/<task id>, a concept note: #/library/t/<concept id>. [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens the registration form filled in (URL-encode the values; the user checks it and presses the button).`))
   lines.push(...L('answer', `${writeIn(o.lang)}, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.`))
   return lines
 }
@@ -256,13 +257,18 @@ function hubLines(o: Brief): BriefLine[] {
 export const CC_COMMAND = /^\/(compact|context)(\s|$)/
 // 입력란의 명령을 명령으로 넘기기 (12/2 피드백 19:24: 중앙에서 /compact가 글로 갔다). Claude Code는 말 전체가 명령일 때만 명령으로 읽는다:
 // 다른 지시와 이어 붙이거나 앞에 무엇을 붙이면 에이전트에게 글로 간다
-type Queued = { prompt: string; images?: ImageIn[]; typed?: true }
+/** apart = 명령처럼 홀로 한 차례: 기록에 단 글. 그 차례의 답이 그 기록에 달린다 (agentOriginAsks.ts) */
+type Queued = { prompt: string; images?: ImageIn[]; typed?: true; apart?: true }
 
-/** 줄 선 지시 가운데 이번 차례에 함께 넘길 앞쪽: 명령은 홀로 한 차례, 그 앞의 지시들은 함께. rest = 그 차례가 끝난 뒤에 넘길 것 */
+/**
+ * 줄 선 지시 가운데 이번 차례에 함께 넘길 앞쪽: 명령과 apart는 홀로 한 차례, 그 앞의 지시들은 함께. rest = 그 차례가 끝난 뒤에 넘길 것.
+ * 한 차례의 그림은 CHAT_IMAGES_MAX장까지라, 넘치게 하는 지시부터는 다음 차례로 (그림을 버리지 않는다, 12/28)
+ */
 export function turnOf(queued: readonly Queued[]): { prompt: string; images: ImageIn[]; typed: boolean; rest: Queued[] } {
-  const i = queued.findIndex((p) => CC_COMMAND.test(p.prompt.trim()))
+  let pics = 0
+  const i = queued.findIndex((p) => p.apart || CC_COMMAND.test(p.prompt.trim()) || (pics += p.images?.length ?? 0) > CHAT_IMAGES_MAX)
   const now = i < 0 ? [...queued] : queued.slice(0, Math.max(1, i))
-  return { prompt: now.map((p) => p.prompt).join('\n\n'), images: now.flatMap((p) => p.images ?? []).slice(0, 4), typed: now.some((p) => p.typed), rest: queued.slice(now.length) }
+  return { prompt: now.map((p) => p.prompt).join('\n\n'), images: now.flatMap((p) => p.images ?? []).slice(0, CHAT_IMAGES_MAX), typed: now.some((p) => p.typed), rest: queued.slice(now.length) }
 }
 
 /** Codex · Gemini는 이 명령을 모른다: 보내지 않고 입력란에 까닭을 돌려준다 (입력란이 보낸 말만, routes/agentChats.ts) */
@@ -276,18 +282,18 @@ export function promptOf(text: string, attach?: Attach[], o: { files?: boolean }
   // Claude Code 명령은 그대로 (붙인 것을 더하면 명령의 인자가 된다)
   if (CC_COMMAND.test(text.trim())) return text.trim()
   // 글 없이 첨부만 보낸 말 (12/24 피드백): 빈 글 대신 그렇다고 알린다
-  if (!text.trim()) text = '(The user sent only the attachments, with no message.)'
+  if (!text.trim()) text = attach?.some((a) => a.note) ? '(The user wrote no separate message. What the user says is in the notes on the attachments.)' : '(The user sent only the attachments, with no message.)'
   if (!attach?.length) return text
   const how: Record<Attach['kind'], string> = {
-    note: 'note (read_note)', topic: 'topic (project_status / list_notes)', file: 'file (Read)', selection: 'selected text', paper: 'paper (library)', record: 'record (read_records)', connector: 'connector (MCP server; its tools are mcp__<name>__*, use them for this)',
+    note: 'note (note_read)', topic: 'topic (project_status / note_list)', file: 'file (Read)', selection: 'selected text', paper: 'paper (library)', record: 'record (record_read)', connector: 'connector (MCP server; its tools are mcp__<name>__*, use them for this)',
     element: 'app screen element (data-ui names, outermost first; the attached image shows it)', terminal: 'terminal output (the user\'s own shell)',
-    screen: 'the screen the user is looking at (answer about it)',
+    screen: 'the screen the user is looking at (answer about it)', upload: 'file uploaded by the user (a copy for this conversation, read only)',
   }
   const quote = (s?: string) => (s ?? '').split('\n').map((l) => `  > ${l}`).join('\n')
-  const lineOf = (a: Attach) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}`
+  const lineOf = (a: Attach) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}${a.note ? `\n  the user says about this text: ${a.note.split('\n').join('\n    ')}` : ''}`
     : a.kind === 'element' ? elementLines(a, o.files)
     : a.kind === 'screen' ? `- ${how.screen}: ${a.text ?? a.label} (${a.ref})`
-    : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`
+    : `- ${how[a.kind]}: ${a.ref}${a.kind !== 'upload' && a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`
   // 앱이 붙인 지금 보는 문서는 필요할 때만 읽게 따로 알린다 (12/25 피드백). 사용자가 같은 문서를 직접도 붙였으면 직접 붙인 쪽만
   const picked = attach.filter((a) => !a.onScreen)
   const open = attach.filter((a) => a.onScreen && !picked.some((p) => p.kind === a.kind && p.ref === a.ref))
@@ -358,7 +364,7 @@ const unanswered = (e: FeedbackListItem): string[] => {
  * 같은 항목을 앞서 맡은 대화에 다시 맡길 때의 지시 (11/20): 항목은 이미 읽었으니 새로 온 것만.
  * 앞 PR이 합쳐졌으면 그 브랜치는 main 뒤에 있으므로 고치기 전에 main에서 다시 시작하게 한다
  */
-export function feedbackAgainPrompt(e: FeedbackListItem, reasons: string[], merged?: { pr?: number; branch?: string }): string {
+export function feedbackAgainPrompt(e: FeedbackListItem, reasons: string[], merged?: { pr?: number }): string {
   const lines = [
     t('이 대화가 맡은 피드백 항목에 새 글이 왔습니다. 피드백 처리 규칙대로 이어서 처리해 주세요.', 'There is something new on the feedback item this conversation handles. Continue handling it by the feedback rules.'),
     '',
@@ -369,8 +375,8 @@ export function feedbackAgainPrompt(e: FeedbackListItem, reasons: string[], merg
   if (e.review) lines.push(`- ${t('사용자 답', 'User answer')}: ${e.review.verdict} (${e.review.at})${e.review.note ? ` — ${e.review.note}` : ''}`)
   lines.push(...unanswered(e).map((l) => `- ${l}`))
   if (merged) lines.push('', t(
-    `앞 PR${merged.pr ? ` #${merged.pr}` : ''}은 이미 main에 합쳐졌습니다. 코드를 다시 고치려면 먼저 \`git fetch origin main && git checkout -B ${merged.branch ?? '<this branch>'} origin/main\`으로 main에서 시작하세요. app_submit은 새 PR을 엽니다.`,
-    `The earlier PR${merged.pr ? ` #${merged.pr}` : ''} is already merged into main. Before changing code again, start from main with \`git fetch origin main && git checkout -B ${merged.branch ?? '<this branch>'} origin/main\`. app_submit then opens a new PR.`,
+    `앞 PR${merged.pr ? ` #${merged.pr}` : ''}은 이미 main에 합쳐졌습니다. 코드를 다시 고치려면 먼저 \`app_sync\`를 불러 main에서 시작하세요. app_submit은 새 PR을 엽니다.`,
+    `The earlier PR${merged.pr ? ` #${merged.pr}` : ''} is already merged into main. Before changing code again, call \`app_sync\` to start from main. app_submit then opens a new PR.`,
   ))
   return lines.join('\n')
 }

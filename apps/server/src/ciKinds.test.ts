@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -50,8 +50,49 @@ describe('CI가 도는 PR (ci.yml changes)', () => {
   })
   it('파일 목록을 받지 못하면 실패한다 (결과가 비어 check · shots가 돈다)', () => {
     expect(() => kinds([])).toThrow()
-    expect(yml.jobs.check.if).toBe("${{ !cancelled() && needs.changes.outputs.check != 'false' }}")
-    expect(yml.jobs.shots.if).toBe("${{ !cancelled() && needs.changes.outputs.code != 'false' }}")
+    for (const part of ['rules', 'server']) expect(yml.jobs[part].if, part).toBe("${{ !cancelled() && needs.changes.outputs.check != 'false' }}")
+    for (const part of ['pictures', 'browser']) expect(yml.jobs[part].if, part).toBe("${{ !cancelled() && needs.changes.outputs.code != 'false' }}")
     expect(yml.jobs.changes.outputs).toEqual({ code: '${{ steps.kind.outputs.code }}', check: '${{ steps.kind.outputs.check }}' })
+  })
+})
+
+/** 필수 검사의 이름을 가진 관문과 그 조건 (명세 159) */
+const GATES = { check: "${{ always() && needs.changes.outputs.check != 'false' }}", shots: "${{ always() && needs.changes.outputs.code != 'false' }}" }
+describe('나눈 작업의 관문 (ci.yml, 명세 159)', () => {
+  const gate = (name: string, results: Record<string, string>) => {
+    const [step] = yml.jobs[name].steps
+    expect(step.env).toEqual({ NEEDS: '${{ toJSON(needs) }}' })
+    const NEEDS = JSON.stringify(Object.fromEntries(Object.entries(results).map(([k, result]) => [k, { result, outputs: {} }])))
+    return spawnSync('bash', ['-e', '-c', step.run], { env: { PATH: process.env.PATH, NEEDS } }).status
+  }
+  it('관문은 늘 돌고, 나눈 작업은 빠짐없이 관문에 든다', () => {
+    for (const [name, when] of Object.entries(GATES)) expect(yml.jobs[name].if, name).toBe(when)
+    const waited = Object.keys(GATES).flatMap((g) => yml.jobs[g].needs)
+    expect(Object.keys(yml.jobs).filter((j) => !(j in GATES) && j !== 'changes' && !waited.includes(j))).toEqual([])
+    // 실패를 성공으로 바꾸는 줄이나, 필수 검사의 이름을 바꾸는 줄이 없다
+    for (const j of waited) for (const s of [yml.jobs[j], ...yml.jobs[j].steps]) expect(s['continue-on-error'], j).toBeUndefined()
+    for (const g of Object.keys(GATES)) expect(yml.jobs[g].name, g).toBeUndefined()
+  })
+  it('나눈 작업이 모두 성공해야 통과한다: 실패 · 취소 · 건너뜀은 막는다', () => {
+    for (const name of Object.keys(GATES)) {
+      const needs: string[] = yml.jobs[name].needs, ok = Object.fromEntries(needs.map((n) => [n, 'success']))
+      expect(gate(name, ok), name).toBe(0)
+      // 바뀐 파일을 읽지 못하면 작업이 모두 돌므로, 그 결과만 본다
+      expect(gate(name, { ...ok, changes: 'failure' }), name).toBe(0)
+      for (const part of needs.filter((n) => n !== 'changes')) for (const bad of ['failure', 'cancelled', 'skipped']) expect(gate(name, { ...ok, [part]: bad }), `${part} ${bad}`).toBe(1)
+      expect(gate(name, { changes: 'success' }), name).toBe(1)
+    }
+  })
+  it('서버 시험은 몫을 빠짐없이 돌고, 뺀 파일은 rules가 따로 돈다', () => {
+    const run = (job: string): string[] => yml.jobs[job].steps.flatMap((s: { run?: string }) => s.run ?? [])
+    const shards: number[] = yml.jobs.server.strategy.matrix.shard
+    expect(shards).toEqual(shards.map((_, i) => i + 1))
+    expect(run('server')).toContain(`pnpm --filter @rw/server run test:main --shard=\${{ matrix.shard }}/${shards.length}`)
+    expect(run('rules')).toContain('pnpm test --without-server-main')
+    const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'apps/server/package.json'), 'utf8'))
+    expect(scripts.test).toBe('pnpm run test:main && pnpm run test:watch')
+    const files = (s: string) => s.match(/src\/\S+\.test\.ts/g)
+    expect(files(scripts['test:main'].replaceAll('--exclude ', ''))).toEqual(files(scripts['test:watch']))
+    expect(scripts['test:main'].replace(/ --exclude \S+/g, '')).toBe('vitest run')
   })
 })

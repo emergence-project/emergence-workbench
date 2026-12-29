@@ -6,6 +6,7 @@ import { descriptionLines, MathText } from './parts/cardParts'
 import { useConceptMacros } from './conceptMacros'
 import { NewCard, NoteCardView } from './NoteCardView'
 import { AddNotesDialog } from './AddNotesDialog'
+import { MoveTopicDialog } from './MoveTopic'
 import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID } from './noteKinds'
 import { routeOfNote } from './RightSidebar'
 import { store } from './store'
@@ -126,6 +127,7 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
   const [partsOpen, setPartsOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [moving, setMoving] = useState(false)
 
   const loose = tid === LOOSE_TOPIC_ID
   const topics = data?.topics ?? []
@@ -142,6 +144,8 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
   const fail = (e: unknown) => onSaved(e instanceof ConflictError ? tr('다른 곳에서 파일이 바뀌어 고치지 않았습니다. 다시 해 보세요.', 'The file changed elsewhere, so nothing was changed. Try again.') : (e as Error).message)
   const titleOf = (id: string) => topics.find((x) => x.id === id)?.title
   const mine = notesOfTopic(tid, notes, topics.map((x) => x.id))
+  /** 주제를 옮기면 함께 가는 노트: 이 주제가 주 주제(있는 주제 가운데 첫째)인 것 */
+  const own = mine.filter((n) => n.topics.find((id) => titleOf(id) !== undefined) === tid)
   const all = sortNotes(mine, sort)
   const grid = sort === 'status' ? all : all.filter((n) => !isClosed(n.status))
   const closed = sort === 'status' ? [] : all.filter((n) => isClosed(n.status))
@@ -176,6 +180,7 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
         <IconButton muted className={cx('ts-star', t.star && 'starred')} data-ui="중요 표시" aria-pressed={t.star} title={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기 (주제 목록 앞에 둡니다)', 'Favorite (puts it first in the topic list)')} aria-label={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기', 'Favorite')} onClick={() => void starTopic()}><StarIcon on={t.star} /></IconButton>
         <span className="ts-actions" data-ui="주제 머리 행동">
           <IconButton data-ui="주제 고치기" title={tr('수정 — 이름 · 설명 · 카드 미리보기', 'Edit name, description, card preview')} aria-label={tr('주제 수정', 'Edit topic')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>
+          <IconButton data-ui="주제 옮기기" title={tr('주제 옮기기 — 노트와 함께 다른 프로젝트로', 'Move topic with its notes to another project')} aria-label={tr('주제 옮기기', 'Move topic')} onClick={() => setMoving(true)}>{Icon.goto}</IconButton>
           <IconButton data-ui="카드 지우기" title={tr('주제 삭제 — 노트와 파일은 그대로', 'Delete topic. Notes and files stay')} aria-label={tr('주제 삭제', 'Delete topic')} onClick={() => void removeTopic()}>{Icon.trash}</IconButton>
         </span>
       </div>
@@ -230,6 +235,8 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
 
     {adding && t && <AddNotesDialog rid={rid} topic={{ id: t.id, title: t.title }} notes={notes} topicIds={topics.map((x) => x.id)} titleOf={titleOf}
       onClose={() => setAdding(false)} onDone={(m) => { setAdding(false); onChanged(); onSaved(m) }} />}
+    {moving && t && <MoveTopicDialog rid={rid} topic={{ id: t.id, title: t.title }} notes={own.length} files={own.map((n) => n.file)} onClose={() => setMoving(false)}
+      onChanged={() => { void client.invalidateQueries(); onChanged() }} />}
     {editing && t && <TopicEditDialog rid={rid} topic={t} hash={data.hash} pc={pc} project={project} onClose={() => setEditing(false)}
       onSaved={(m) => { setEditing(false); done(); onSaved(m) }} />}
   </>)

@@ -19,7 +19,7 @@ code:
   - packages/core/src/topic-key.ts
 ---
 <!-- ko -->
-- 본문의 [[이름]]을 눌렀는데 그 이름의 개념노트가 없으면, 그 이름의 화면이 열립니다. 정보의 「노트 없는 링크」에서 이름을 눌러도 같습니다.
+- 본문의 [[이름]]을 눌렀는데 그 이름의 개념노트가 없으면, 그 이름의 화면이 열립니다. 「링크」 패널의 「아직 없는 노트」에서 이름을 눌러도 같습니다.
 - 화면은 「아직 없는 노트」 태그, 이 이름을 가리키는 곳(개념노트 n · 프로젝트 노트 m), 「＋ 이 이름으로 만들기」, 이름 · 다른 이름이 비슷한 노트 다섯(이름 · 분류 · 본문 첫 문장)을 보입니다.
 - 링크의 이름과 노트 이름은 대소문자, 악센트, 낱말 사이(빈칸 · `_` · 붙임표 무리)만 무시하고 견줍니다. 다른 기호와 그리스 문자는 그대로 견주므로 `σ-algebra`는 `algebra`와, `C*-algebra`는 `C-algebra`와 다른 이름입니다. 비슷한 노트 목록에서는 기호를 빼면 이름이 같은 노트가 맨 앞에 옵니다.
 - 「＋ 이 이름으로 만들기」는 그 이름을 제목으로 새 개념노트를 만듭니다.
@@ -39,7 +39,7 @@ code:
 ### 중단 조건
 - 사용자가 노트 없는 링크를 손으로 고치는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 잠긴 노트와 프로젝트 노트는 그대로 둡니다.
+- 이 화면은 잠긴 노트와 프로젝트 노트를 고치지 않습니다. 노트를 옮기거나 프로젝트 노트의 제목을 바꿀 때는 앱이 프로젝트 노트의 링크도 고칩니다(「노트 옮기기」 절, 12/28).
 - 확인한 노트는 본문이 바뀌므로 다시 확인할 것이 됩니다.
 - 화면을 연 뒤 다른 곳에서 바뀐 노트가 있으면 아무것도 바꾸지 않습니다.
 ### 결정
@@ -69,7 +69,7 @@ code:
 ### Stop when
 - The user decides that it is better to fix links without a note by hand.
 ### Keep
-- Locked notes and project notes are left as they are.
+- This screen does not change locked notes or project notes. When a note moves or a project note gets a new title, the app also fixes the links in project notes (see "Moving notes", 12/28).
 - A reviewed note needs review again, because its body changes.
 - If a note changed elsewhere after the screen opened, nothing is changed.
 ### Decisions

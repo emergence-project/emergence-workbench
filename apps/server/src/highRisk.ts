@@ -6,9 +6,11 @@
  * - 관문은 합치는 모든 길이 지나는 appWorktree.ts merge 안의 mergeGuard 하나다: 합치는 순간의 PR(끝 커밋)이 바꾼 파일을 읽어
  *   고위험 영역이 있으면, 사용자가 그 커밋을 허락했을 때만(riskOk = 그 커밋) 합친다. 파일 목록을 다 읽지 못하면 고위험으로 본다.
  * - 사용자의 허락은 app_merge의 허락 카드다(agentPolicy.ts → riskAsk): 크리티컬이라 중앙의 chat_answer가 거절되고, 「늘」이 없다.
+ *   승인한 명세의 일로 앱이 확인한 끝 커밋만 카드 없이 허락한 것으로 본다 (12/26 사용자 결정, specMerge.ts). 관문은 같다.
  */
 import path from 'node:path'
 import { z } from 'zod'
+import { prView } from './ghRest.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -29,6 +31,10 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
   { key: 'judge', ko: '권한 · 명령 판정', en: 'permission and command judging',
     paths: ['packages/core/src/chat-*.ts', 'apps/server/src/agentPolicy.ts', 'apps/server/src/critical.ts', 'apps/server/src/agentLoopback.ts', 'apps/server/src/agentSandbox.ts'] },
   { key: 'delete', ko: '파일이나 브랜치를 저절로 지우는 코드', en: 'code that deletes files or branches by itself', paths: ['agentTidy.ts', 'appWorktreeTidy.ts'], also: 'and new code that does so' },
+  // 저장 공간 정리 (명세 93, 12/26 독립 검토): 빠져 있으면 지울 것을 넓히거나 사용자만 누르는 문을 푸는 PR이 저절로 합쳐진다
+  { key: 'tidy', ko: '저장 공간을 정리하며 파일을 지우는 코드 · 그 시험', en: 'code that deletes files when storage is tidied, and its tests', extra: true,
+    paths: ['apps/server/src/storageUnits.ts', 'apps/server/src/storageTidy.ts', 'apps/server/src/appTrash.ts', 'apps/server/src/wipe.ts', 'apps/server/src/realBelow.ts', 'apps/server/src/inUse.ts', 'apps/server/src/chatShelf.ts', 'apps/server/src/routes/storage.ts',
+      'apps/server/src/storageTidy.test.ts', 'apps/server/src/appTrash.test.ts', 'apps/server/src/storageTidyRemake.test.ts', 'apps/server/src/storageTidyCheck.test.ts', 'apps/server/src/chatShelf.test.ts'] },
   { key: 'sync', ko: '두 컴퓨터의 파일을 합치는 코드', en: 'code that merges files between two computers', paths: ['feedbackMerge.ts', 'gitsync.ts', 'gitSyncState.ts'] },
   { key: 'secret', ko: '비밀값', en: 'secrets', paths: ['secretStore.ts'] },
   // 로그인 · 키 · 돈이 드는 계정을 바꾸는 일의 문 (명세 140): 비밀번호 저장과 확인, 묻는 일의 표, 정하기 · 잊었을 때의 라우트와 그 시험
@@ -45,12 +51,18 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
   { key: 'gate', ko: '합치기 관문과 관문을 거는 곳 · 그 시험', en: 'the merge gate, the code that applies it, and its tests', extra: true,
     paths: ['apps/server/src/highRisk.ts', 'apps/server/src/appWorktree.ts', 'apps/server/src/appLocalChecks.ts', 'apps/server/src/agentChatsRun.ts', 'apps/server/src/agentCentralReview.ts', 'apps/server/src/agentFeedbackTick.ts',
       'apps/server/src/highRisk.test.ts', 'apps/server/src/agentRiskMerge.test.ts', 'apps/server/src/appTake.ts', 'apps/server/src/appTake.test.ts',
+      // 관문이 읽는 끝 커밋과 합치는 호출 (12/28): 한도가 찼을 때의 길이 느슨해지면 허락하지 않은 커밋이 합쳐진다
+      'apps/server/src/ghRest.ts', 'apps/server/src/ghRest.test.ts',
+      // 카드 없이 합쳐도 되는지 판단하는 코드와, 그 근거인 검토의 모델을 고르는 코드 (12/26): 빠져 있으면 조건을 푸는 PR이 저절로 합쳐진다
+      'apps/server/src/specMerge.ts', 'apps/server/src/specMerge.test.ts', 'apps/server/src/reviewerModel.ts', 'apps/server/src/reviewerModel.test.ts',
+      // 사용자가 허락한 PR만 닫는 코드 (12/27): 허락한 번호와 커밋을 견주는 곳이 느슨해지면 묻지 않은 PR이 닫힌다
+      'apps/server/src/prClose.ts', 'apps/server/src/prClose.test.ts',
       // 앱 문서에서 고치고 승인한 글을 PR로 만들어 저절로 합치고 되돌리는 코드 (명세 133 PR 5): 넣지 않으면 그것을 고친 PR이 저절로 합쳐진다
       'apps/server/src/appDocsWrite.ts', 'apps/server/src/appDocsJob.ts', 'apps/server/src/appDocsWrite.test.ts', 'apps/server/src/appDocsWrite.stuck.test.ts', 'apps/server/src/appDocsWrite.fixture.ts', 'apps/server/src/appDocsApproval.ts', 'apps/server/src/approvedText.mjs', 'apps/server/src/approvedText.d.mts', 'apps/server/src/appDocsApproval.test.ts', 'apps/server/src/appDocsCheck.ts', 'apps/server/src/appDocsCheck.test.ts', 'apps/server/src/routes/appDocs.ts', 'packages/core/src/doc-edit.ts',
       // 사용자의 「확인함」을 적고 명세를 완료로 만드는 코드 (명세 133 PR 2c)
       'apps/server/src/appDocsMarks.ts', 'apps/server/src/appDocsMarks.test.ts', 'apps/server/src/appDocsDone.ts', 'apps/server/src/appDocsDone.test.ts', 'packages/core/src/doc-check.ts',
       // 승인 · 누른 확인 · 완료를 판정하는 곳: 느슨해지면 사용자가 누르지 않은 승인이나 완료를 세게 된다
-      'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts',
+      'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts', 'packages/core/src/spec-lines.mjs',
       // 다르게 정한 판단이 사용자의 말인지 가리는 곳 (명세 133 PR 7)
       'packages/core/src/spec-progress.mjs', 'packages/core/src/spec-progress.d.mts', 'apps/server/src/appDocsCourse.test.ts'] },
   // 아래 셋은 12/26 사용자 결정: 느슨해지면 안전이 풀리는 파일만 넣는다. 벽을 받아 쓰기만 하는 실행기(agentRunner.ts 등), 화면에 보이기만 하는 파일, 여러 일을 함께 맡는 넓은 라우트(routes/agentChats.ts 등)는 뺀다
@@ -85,7 +97,9 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
       // 에이전트가 쓴 것만 커밋하고, 정한 파일만 올리는 곳
       'apps/server/src/agentCommit.ts', 'apps/server/src/exactCommit.ts', 'apps/server/src/codexCommit.ts', 'apps/server/src/pathsync.ts',
       // 앱 고치기 clone의 커밋을 앱 저장소로 옮기고 폴더를 지우는 곳, 되돌린 뒤 덮어 올리는 곳, 합친 작업 사본과 브랜치를 치우는 곳
-      'apps/server/src/appClone.ts', 'apps/server/src/appWorktreeRewind.ts', 'apps/server/src/centralTidy.ts'] },
+      'apps/server/src/appClone.ts', 'apps/server/src/appWorktreeRewind.ts', 'apps/server/src/centralTidy.ts',
+      // main을 clone에 병합하며, 격리가 막는 설정 · 스킬 파일을 main의 글 그대로만 쓰는 곳 (app_sync)
+      'apps/server/src/appSyncMerge.ts'] },
   // 확정 카드 (명세 95): 사용자가 고른 연구 저장소의 브랜치를 앱이 GitHub에 올리고 합친다
   { key: 'confirm', ko: '연구 저장소를 올리고 합치는 코드 · 그 시험', en: 'code that pushes and merges research repositories, and its tests', extra: true,
     paths: ['apps/server/src/repoConfirm.ts', 'apps/server/src/agentConfirmCard.ts', 'apps/server/src/repoConfirm.test.ts', 'apps/server/src/agentConfirmCard.test.ts'] },
@@ -115,7 +129,7 @@ export const highRiskFiles = (files: readonly string[], areas: readonly RiskArea
 export interface MergeRisk { number: number; head: string; files: string[]; unread?: true }
 
 type Gh = (dir: string, args: string[]) => Promise<string>
-/** gh pr view --json title,headRefOid,changedFiles (모양이 다르면 던진다: 합치지 않는다) */
+/** gh pr view --json title,headRefOid,changedFiles (모양이 다르면 던진다: 합치지 않는다). GraphQL 한도가 찼으면 REST로 읽고, 그것도 찼으면 GhLimited를 던진다 (ghRest.ts) */
 const PrHead = z.object({ title: z.string(), headRefOid: z.string().min(1), changedFiles: z.number().optional() })
 
 /**
@@ -128,14 +142,14 @@ export async function prRisk(gh: Gh, dir: string, number: number, areas: readonl
   // 달라졌으면 한 번 다시 읽고, 또 달라졌으면 다 읽지 못한 것으로 본다
   for (let n = 0; ; n++) {
     const r = await readOnce(gh, dir, number, areas)
-    const after = PrHead.pick({ headRefOid: true }).parse(JSON.parse(await gh(dir, ['pr', 'view', String(number), '--json', 'headRefOid']))).headRefOid
+    const after = PrHead.pick({ headRefOid: true }).parse(await prView(gh, dir, number, 'headRefOid')).headRefOid
     if (after === r.head) return r
     if (n >= 1) return { title: r.title, head: after, risk: { number, head: after, files: r.risk?.files ?? [], unread: true } }
   }
 }
 
 async function readOnce(gh: Gh, dir: string, number: number, areas: readonly RiskArea[]): Promise<{ title: string; head: string; risk?: MergeRisk }> {
-  const v = PrHead.parse(JSON.parse(await gh(dir, ['pr', 'view', String(number), '--json', 'title,headRefOid,changedFiles'])))
+  const v = PrHead.parse(await prView(gh, dir, number, 'title,headRefOid,changedFiles'))
   const names: string[] = []
   let unread = typeof v.changedFiles !== 'number'
   try {
@@ -177,8 +191,9 @@ export const prMergeCommand = (cmd: string): boolean => /\bgh\s+pr\s+merge\b|\/p
 export const mergeAsk = <V extends { bypass?: string }>(v: V): V | (V & { once: true; critical: 'merge' }) =>
   (v.bypass !== undefined && prMergeCommand(v.bypass) ? { ...v, once: true, critical: 'merge' } : v)
 
-/** 대화에 적어 두는 것 (agentChatsBase.ts Stored): riskOk = 사용자가 app_merge 허락 카드에서 허락한 끝 커밋, riskSeen = 저절로 합치지 않는다고 알린 끝 커밋 (같은 것을 두 번 알리지 않게) */
-export interface RiskMarks { riskOk?: string; riskSeen?: string }
+/** 대화에 적어 두는 것 (agentChatsBase.ts Stored): riskOk = 사용자가 app_merge 허락 카드에서 허락했거나 앱이 승인한 명세의 일로 확인한(specMerge.ts) 끝 커밋, riskSeen = 저절로 합치지 않는다고 알린 끝 커밋 (같은 것을 두 번 알리지 않게) */
+/** noCard = riskOk를 카드 없이 정했다 */
+export interface RiskMarks { riskOk?: string; noCard?: true; riskSeen?: string }
 
 /** 관문: 고위험 PR은 사용자가 허락한 커밋(ok)이 지금 끝 커밋일 때만 지나간다 */
 export function mergeGuard(risk: MergeRisk | undefined, ok?: string): void {
@@ -209,4 +224,17 @@ export function riskAsk(r: MergeRisk): { kind: 'ask'; summary: string; key: stri
       `고위험 영역 PR 합치기 (squash) · #${r.number} · ${riskFilesLine(r)} · 독립 검토 결과와 브리핑(바꾼 것 · 검토가 찾고 고친 것 · 남은 위험 · 하지 않은 시험)을 받은 뒤에만 허락하세요`,
       `Merge a high-risk pull request (squash) · #${r.number} · ${riskFilesLine(r)} · allow only after you got the independent review and the briefing (what changed · what review found and fixed · remaining risk · tests not done)`),
   }
+}
+
+/** head = 카드 없이 합칠 끝 커밋, why = 묻는 까닭 (카드에 적는다) */
+export type Cleared = { head: string; why?: undefined } | { head?: undefined; why: string }
+/** 합치기 판정에 넘기는 것: 고위험인 까닭과, 카드 없이 합쳐도 되는지 본 결과 (없으면 묻는다) */
+export type CheckedRisk = MergeRisk & { clear?: Cleared | undefined }
+
+/** 고위험 PR의 카드. 확인한 커밋이 바로 이 끝 커밋이면 undefined (묻지 않는다). 「묻기」는 늘 묻는다 */
+export function riskCard(risk: CheckedRisk, mode: string): ReturnType<typeof riskAsk> | undefined {
+  const { clear } = risk
+  if (mode !== 'ask' && !risk.unread && risk.head && clear?.head === risk.head) return undefined
+  const v = riskAsk(risk)
+  return clear?.why ? { ...v, summary: `${v.summary} · ${t('카드로 묻는 까닭', 'Why it asks')}: ${clear.why}` } : v
 }

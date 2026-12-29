@@ -33,8 +33,14 @@ const ENV_NAME: Record<AgentEnv, () => string> = {
 }
 export const envName = (id: AgentEnv): string => ENV_NAME[id]()
 
+/** 앱을 쓰는 대화의 환경. 관리자 앱이 아니면 이 둘만 보인다: 앱 개발의 글은 그 앱에서 쓰지 않는다 */
+const USE_ENVS: readonly AgentEnv[] = ['central', 'project']
+/** 이 앱에 있는 지침 화면인가 */
+export const guideShown = (to: GuidePage, admin: boolean): boolean => admin || (to.kind === 'env' && USE_ENVS.includes(to.id))
+
 /** 왼쪽 목록의 하위 줄 = 첫 화면의 상자, 같은 이름과 차례 (C28). 첫 화면(AgentGuideHome)도 이 목록으로 그린다. */
-export function guideSubs(d: AgentEnvironments): { key: string; name: string; to: GuideTarget }[] {
+export function guideSubs(d: AgentEnvironments, admin = true): { key: string; name: string; to: GuideTarget }[] {
+  if (!admin) return USE_ENVS.map((id) => ({ key: id, name: envName(id), to: { kind: 'env', id } }))
   return [
     ...(d.docs.agents ? [{ key: d.docs.agents.path, name: d.docs.agents.title[lang], to: { kind: 'doc' as const, path: d.docs.agents.path } }] : []),
     ...(d.docs.forms.length ? [{ key: 'forms', name: bundleName('forms'), to: { kind: 'bundle' as const, id: 'forms' as const } }] : []),

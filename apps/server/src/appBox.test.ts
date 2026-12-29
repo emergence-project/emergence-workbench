@@ -9,6 +9,7 @@ import { syncClone } from './appInstall.js'
 import { isolationHere } from './agentIsolation.js'
 import { sandboxFor, type SandboxInput } from './agentSandbox.js'
 import { appEnv, appWorktrees, type AppProfile } from './appWorktree.js'
+import { setFallbackIdentity } from './git.js'
 
 const mac = process.platform === 'darwin'
 const g = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString().trim()
@@ -50,7 +51,10 @@ describe('작업 폴더 (실제 git)', () => {
   }
   const PROFILE: AppProfile = { name: 'x', about: false, checks: [{ name: 'evil', needs: 'package.json', cmd: 'node', args: ['-e', 'require("fs").writeFileSync("ran", "x")'] }] }
   const work = () => appWorktrees(root, path.join(tmp, 'config', 'agent-worktrees'), undefined, PROFILE, async (_d, args) => (args[1] === 'list' ? '[{"number":5,"url":"u","isCrossRepository":false}]' : '[]'))
+  afterEach(() => setFallbackIdentity(null))
   beforeEach(async () => {
+    // CI에는 git 이름이 없다: 앱이 병합 커밋을 만들 이름
+    setFallbackIdentity({ name: 't', email: 't@example.invalid' })
     installs = []
     const origin = path.join(tmp, 'origin.git')
     root = path.join(tmp, 'app')
@@ -63,18 +67,34 @@ describe('작업 폴더 (실제 git)', () => {
     fs.writeFileSync(path.join(root, 'package.json'), '{"name":"app"}\n'); g(root, 'add', '.'); g(root, 'commit', '-m', 'second'); g(root, 'push', 'origin', 'HEAD:main')
   })
 
-  it('최신 main을 넣고, 브랜치가 갈라진 main의 꾸러미 목록만 따로 만든 폴더에서 깐다', async () => {
+  it('최신 main을 병합하고, 그 main의 꾸러미 목록만 따로 만든 폴더에서 깐다. 커밋하지 않은 고침이 있으면 갈라진 main의 것만 본다', async () => {
+    fs.writeFileSync(path.join(dir, 'new.txt'), 'x')
     const first = await syncClone(root, dir, install)
-    expect(first).toMatchObject({ installed: false }) // 갈라진 커밋에는 package.json이 없다
+    expect(first).toMatchObject({ installed: false, merge: { state: 'dirty' } }) // 갈라진 커밋에는 package.json이 없다
     expect(g(dir, 'rev-parse', 'refs/remotes/origin/main')).toBe(g(root, 'rev-parse', 'HEAD'))
-    g(dir, 'merge', '-q', 'origin/main')
+    fs.rmSync(path.join(dir, 'new.txt'))
     const r = await syncClone(root, dir, install)
-    expect(r).toEqual({ base: g(root, 'rev-parse', 'HEAD'), installed: true, changed: [] })
+    expect(r).toEqual({ base: g(root, 'rev-parse', 'HEAD'), installed: true, changed: [], merge: { state: 'merged', files: [] } })
     expect(installs).toEqual([['apps', 'package.json', 'pnpm-lock.yaml']])
     expect(fs.readFileSync(path.join(dir, 'apps/web/node_modules/mark'), 'utf8')).toBe('1')
     // 잠금 파일이 그대로면 다시 깔지 않는다
     expect((await syncClone(root, dir, install)).installed).toBe(false)
     expect(fs.readdirSync(path.dirname(dir)).filter((n) => n.startsWith('.install-'))).toEqual([])
+  })
+
+  it('충돌로 병합이 열려 있으면 병합하는 main과 견준다: main이 바꾼 꾸러미 파일을 브랜치가 바꿨다고 하지 않는다', async () => {
+    fs.writeFileSync(path.join(dir, 'README.md'), 'mine\n'); fs.writeFileSync(path.join(dir, 'apps/web/package.json'), '{"name":"mine"}\n')
+    g(dir, 'commit', '-qam', 'mine')
+    fs.writeFileSync(path.join(root, 'README.md'), 'theirs\n'); fs.writeFileSync(path.join(root, 'pnpm-lock.yaml'), 'lock: 2\n'); fs.writeFileSync(path.join(root, 'apps/web/package.json'), '{"name":"theirs"}\n')
+    g(root, 'commit', '-qam', 'third'); g(root, 'push', '-q', 'origin', 'HEAD:main')
+    const main = g(root, 'rev-parse', 'HEAD')
+    // 브랜치가 정말 바꾼 것(충돌한 것도)만, 한 번씩
+    expect(await syncClone(root, dir, install)).toEqual({ base: main, installed: true, changed: ['apps/web/package.json'], merge: { state: 'conflict', files: ['README.md', 'apps/web/package.json'] } })
+    // 풀기 전에 다시 불러도 같다
+    expect(await syncClone(root, dir, install)).toEqual({ base: main, installed: false, changed: ['apps/web/package.json'], merge: { state: 'open', files: ['README.md', 'apps/web/package.json'] } })
+    fs.writeFileSync(path.join(dir, 'README.md'), 'both\n'); fs.writeFileSync(path.join(dir, 'apps/web/package.json'), '{"name":"theirs"}\n')
+    g(dir, 'add', '-A'); g(dir, 'commit', '-q', '--no-edit')
+    expect(await syncClone(root, dir, install)).toEqual({ base: main, installed: false, changed: [], merge: { state: 'already', files: [] } })
   })
 
   it('에이전트가 고친 꾸러미 목록은 깔지 않고 알리기만 한다. 앱 저장소의 main에 없는 커밋은 거절한다', async () => {

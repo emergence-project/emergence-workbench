@@ -4,41 +4,38 @@ import { t } from '../i18n'
 import { Icon } from '../icons'
 import { usePhone } from '../phoneLayout'
 import { go, type Route } from '../router'
-import { PhoneMemo } from './PhoneMemo'
-import { useTurns } from './turns'
+import { TAB_ROOT, tabOf, type TabKey } from './screen'
+import { researchTurns, turnSum, useTurns } from './turns'
 
 /**
- * 폰의 아래 탭 넷 (10/31 사용자 결정 "안 A · 내 차례 먼저"): 차례 · 프로젝트 · 대화 · 설정.
- * 폰에서는 레일 대신 이것을 둔다(styles/phone.css가 레일을 숨긴다). 오른쪽 아래 ＋ 메모 버튼도 여기서 그린다. 맥 폭에서는 아무것도 그리지 않는다.
+ * 폰의 아래 탭 다섯 (12/26 사용자 승인): 홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부.
+ * 앱의 일(피드백 · 앱 문서 · 설정)은 여기에 두지 않는다: 홈의 ⚙ 안 「관리」에 있다. 주황 수는 홈에만, 연구에서 답할 것만 센다.
+ * 폰에서는 레일 대신 이것을 둔다(styles/phone.css가 레일을 숨긴다). 맥 폭에서는 아무것도 그리지 않는다.
  */
 export function PhoneTabs({ route }: { route: Route }) {
   return usePhone() ? <Tabs route={route} /> : null
 }
 
-type TabKey = 'turns' | 'projects' | 'agent' | 'settings'
-
-// 앱 문서는 설정에서 들어간다 (명세 133)
-const tabOf = (r: Route): TabKey => (r.page === 'turns' ? 'turns' : r.page === 'agent' ? 'agent' : r.page === 'settings' || r.page === 'docs' || r.page === 'about' ? 'settings' : 'projects')
+const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
+  { key: 'home', label: t('홈', 'Home'), icon: Icon.home },
+  { key: 'projects', label: t('프로젝트', 'Projects'), icon: Icon.research },
+  { key: 'agent', label: t('에이전트', 'Agents'), icon: Icon.sparkList },
+  { key: 'library', label: t('라이브러리', 'Library'), icon: Icon.library },
+  { key: 'study', label: t('공부', 'Study'), icon: Icon.study },
+]
 
 function Tabs({ route }: { route: Route }) {
-  const { count } = useTurns()
+  const count = turnSum(researchTurns(useTurns().items))
   const on = tabOf(route)
-  const tabs: { key: TabKey; label: string; icon: ReactNode; to: Route; n?: number }[] = [
-    { key: 'turns', label: t('차례', 'Turn'), icon: Icon.flag, to: { page: 'turns' }, n: count },
-    { key: 'projects', label: t('프로젝트', 'Projects'), icon: Icon.research, to: { page: 'projects' } },
-    { key: 'agent', label: t('대화', 'Conversations'), icon: Icon.sparkList, to: { page: 'agent' } },
-    { key: 'settings', label: t('설정', 'Settings'), icon: Icon.settings, to: { page: 'settings' } },
-  ]
   return (
     <nav className="ph-tabs" aria-label={t('화면', 'Screens')} data-ui="폰 탭 바">
-      {tabs.map((x) => (
+      {TABS.map((x) => (
         <button key={x.key} className={`ph-tab${on === x.key ? ' on' : ''}`} aria-current={on === x.key ? 'page' : undefined} data-ui="폰 탭" data-ui-item={x.key}
-          onClick={() => go(x.to)}>
-          <span className="ph-tab-icon">{x.icon}{!!x.n && <span className="rail-count ph-n" aria-label={t(`내 차례 ${x.n}`, `${x.n} for you`)}>{countBadge(x.n).children}</span>}</span>
+          onClick={() => go(TAB_ROOT[x.key])}>
+          <span className="ph-tab-icon">{x.icon}{x.key === 'home' && count > 0 && <span className="rail-count ph-n" aria-label={t(`답할 것 ${count}`, `${count} to answer`)}>{countBadge(count).children}</span>}</span>
           {x.label}
         </button>
       ))}
-      <PhoneMemo route={route} />
     </nav>
   )
 }

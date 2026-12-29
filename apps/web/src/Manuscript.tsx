@@ -22,19 +22,19 @@ import { NOT_DELETED, reloadMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
 import { CompileSettings, ExportLink, groupOf, savedLatexChoice } from './NoteExport'
 import { MarkdownNoteBody } from './MarkdownNote'
-import { useNoteSuggestions } from './NoteSuggestions'
 import { linesOf } from './suggestionText'
-import { takeSpot, useReviewTargetOwner, useSuggestionReview } from './suggestionView'
+import { sameReviewTarget, takeSpot, useReviewTargetOwner, useSuggestionReview } from './suggestionView'
 import { BLOCK_CHANGED } from './BlockMenu'
 import { NOTE_KIND_LABEL } from './NewNote'
 import { reread, useFileEvents } from './autosave'
 import type { Draft } from './autosaveDraft'
 import { DraftOffer } from './DraftOffer'
 import { useNoteEdit } from './noteEdit'
-import { noteGone } from './noteGone'
+import { NOTE_GONE, noteGone } from './noteGone'
 import { josa, plural, revealLabel, t } from './i18n'
 import { flash } from './flash'
 import { Button } from './parts/Button'
+import { Tag } from './parts/Tag'
 import { TexMissingAsk, templateUse } from './texStatus'
 import { Banner } from './parts/Banner'
 import { PaneHead } from './parts/PageHead'
@@ -191,17 +191,18 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const { saver, state: save, editing, view, titleDraft, setTitleDraft, notice, setNotice } = edit
   /** 열린 편집기의 본문을 바깥에서 바뀐 글로 바꾼다 */
   const replace = useRef<((body: string) => void) | null>(null)
-  const load = useCallback((msg?: string, discard = false) => reread(saver, () => rapi.readPart(file), (d) => {
+  /** onDiscard를 주면 고침을 버리고 편집기를 닫는다 (「파일 다시 읽기」) */
+  const load = useCallback((msg?: string, onDiscard?: () => void) => reread(saver, () => rapi.readPart(file), (d) => {
     saver.load(d.content, d.hash)
     // 고치는 중이면 열린 편집기의 글도 곧바로 바꾼다 (여기 오면 저장하지 않은 고침이 없다). 화면을 먼저 그려, 그사이 적은 글이 옛 글 위에 놓이지 않게 한다
     flushSync(() => setText(d.content))
-    if (!discard) replace.current?.(d.content.slice(frontMatterEnd(d.content)))
-    if (discard) { edit.setEditing(false); setTitleDraft(null) }
+    if (!onDiscard) replace.current?.(d.content.slice(frontMatterEnd(d.content)))
+    else { edit.setEditing(false); setTitleDraft(null); onDiscard() }
     if (msg) setNotice(msg)
-  }, { discard }).catch((e: Error) => setNotice(e.message)), [rapi, file, saver, setNotice]) // eslint-disable-line react-hooks/exhaustive-deps -- edit의 setEditing은 바뀌지 않는다
+  }, { discard: !!onDiscard }).catch((e: Error) => setNotice(e.message)), [rapi, file, saver, setNotice]) // eslint-disable-line react-hooks/exhaustive-deps -- edit의 setEditing은 바뀌지 않는다
   useEffect(() => { void load() }, [load])
   useFileEvents(bus, saver, (e) => (e.type === 'note' && e.research === rid && e.file === file ? e.hash : undefined), {
-    gone: () => setNotice(t('이 노트 파일이 지워졌습니다.', 'This note file was deleted.')),
+    gone: () => setNotice(NOTE_GONE()),
     // 저장하지 않은 고침이 없으면 새 내용을 보인다. 고치는 중이면 편집기를 닫지 않고 그 안의 글을 바꾼다. 고침이 있으면 저장을 멈춘다 (onOutside)
     reload: () => { void load(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).')) },
   })
@@ -232,7 +233,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     await tools.endEdit()
   }
   const finish = () => edit.finish((draft) => { setText(saver.text); return afterEdit(draft) })
-  const reload = () => void load(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.'), true)
+  // 편집기를 닫으므로 편집 완료처럼 잠시 푼 잠금을 다시 건다
+  const reload = () => void load(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.'), () => void tools.endEdit())
   const restoreDraft = async (d: Draft) => {
     if (!(await tools.beginEdit())) return
     saver.restore(d)
@@ -269,6 +271,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
           {ex && <ExportLink rid={rid} ms={info} control={{ open: ex, setOpen: setEx }} />}
         </>,
       }}>
+        {tools.dialog}
         {problems.length > 0 && (
           <div className="problems"><div className="problems-head">{t(`PDF 오류 ${problems.length}`, `PDF errors ${problems.length}`)}</div>
             {problems.slice(0, 8).map((p, i) => <div key={i} className="problem"><span>{p.message}</span></div>)}
@@ -322,7 +325,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
   const save = edit.saveNow
   const onChange = useCallback((text: string) => saver.edit(text), [saver])
   useFileEvents(bus, saver, (e) => (e.type === 'note' && e.research === rid && e.file === file ? e.hash : undefined), {
-    gone: () => setNotice(t('이 노트 파일이 지워졌습니다.', 'This note file was deleted.')),
+    gone: () => setNotice(NOTE_GONE()),
     reload: () => void load(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).')),
   })
 
@@ -364,15 +367,13 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
   // 오른쪽 「수정 검토」 칸이 볼 문서 (12/8 사용자 결정, 할 일 38): 고른 칸에 보이는 노트만 알린다 (MarkdownNote.tsx와 같게). 원고의 장은 노트가 아니라 수정 검토가 없다
   const reviewDoc = useMemo(() => (row?.file === file && tocOwner ? { scope: rid, file } : null), [row?.file, file, tocOwner, rid])
   useReviewTargetOwner(reviewDoc)
-  // 제안 카드의 「노트에서 이 자리로」: 바꿀 문단의 줄로
-  const suggestions = useNoteSuggestions(rid, reviewDoc?.file)
-  const { spot } = useSuggestionReview()
+  // 수정 검토에서 고른 제안: 그 문단의 줄로
+  const { spot, target: reviewed } = useSuggestionReview()
   useEffect(() => {
-    if (!spot || loaded === null) return
-    const id = takeSpot(suggestions.map((s) => s.id))
-    const at = id && linesOf(saver.text, suggestions.find((s) => s.id === id)?.before ?? '')
+    if (!spot || loaded === null || !reviewDoc || !sameReviewTarget(reviewed, reviewDoc)) return
+    const at = linesOf(saver.text, takeSpot([spot.id])?.text ?? '')
     if (at) editor.current?.revealLines(at.from, at.to)
-  }, [spot, suggestions, loaded, saver])
+  }, [spot, reviewed, reviewDoc, loaded, saver])
 
   // 절 목차: \section 줄. 커서가 든 절이 지금 절 (편집기는 늘 고치는 중이라 커서를 따라간다)
   const sections = useMemo(() => latexSections(loaded === null ? '' : content.current), [loaded, state]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -400,7 +401,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
         </>,
       }}
       head={titleDraft === null && <NoteHead title={title} editing={false}>
-        {!row && info && info.name !== title && <span className="nk-tag" title={info.name}>{info.name}</span>}
+        {!row && info && info.name !== title && <Tag label line className="nk-tag" title={info.name}>{info.name}</Tag>}
       </NoteHead>}
       banner={<><DraftOffer saver={saver} onRestore={(d) => { saver.restore(d); editor.current?.replaceContent(d.text) }} />{info?.needsBodyOnly && file === info.main && stripped !== info.key && (
           // 10/4 15:41 피드백: 머리와 제목·저자는 노트에 두지 않고 앱이 컴파일·내보내기 때 붙인다
@@ -474,7 +475,7 @@ export function ManuscriptPdfTab({ rid, info, rapi, onSaved, active, pairedEdito
   return (
     <div className="ws-doc pdf-tab" data-ui="원고 PDF">
       <PaneHead ui="머리줄">
-        <span className="crumb">{info && <span className="nk-tag">{NOTE_KIND_LABEL[info.kind]}</span>} PDF · <b>{info?.name ?? t('원고', 'Manuscript')}</b></span>
+        <span className="crumb">{info && <Tag line>{NOTE_KIND_LABEL[info.kind]}</Tag>} PDF · <b>{info?.name ?? t('원고', 'Manuscript')}</b></span>
         <span className="sp" />
         {s.compiling ? <span className="pdf-state">{t('컴파일 중…', 'Compiling…')}</span> : status?.lastCompile?.ok === false && <span className="pdf-state bad" title={errs.slice(0, 8).map((p) => `${p.file}:${p.line} ${p.message}`).join('\n')}>{errs.length ? t(`! 오류 ${errs.length}`, `! Errors ${errs.length}`) : t('! 컴파일 오류', '! Compile error')}</span>}
         {!pairedEditor && <Button primary className="btn-icon" disabled={!info || s.compiling || pending} aria-label={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)} title={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)}

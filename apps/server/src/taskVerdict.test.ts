@@ -12,6 +12,7 @@ import type { AgentRunner, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
 import { TaskOpinions } from './taskOpinions.js'
 import { fixture } from './testkit.js'
+import { savePlan } from './taskVerdict.js'
 import { Workbench } from './workbench.js'
 
 const RID = 'sample-research'; const R = `/api/researches/${RID}`
@@ -42,7 +43,7 @@ const text = (id: string) => fs.readFileSync(file(id), 'utf8')
 const front = (id: string) => YAML.parse(text(id).split('---\n')[1]!) as Record<string, unknown> & { claims?: Record<string, unknown>[] }
 const sha = (x: string | Buffer) => createHash('sha256').update(x).digest('hex')
 const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@example.com', ...args], { cwd: repo, stdio: 'pipe' }).toString()
-const send = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: Record<string, unknown>, headers = {}) => app.inject({ method, url: `${R}${url}`, headers, ...(payload ? { payload } : {}) })
+const send = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: Record<string, unknown>, headers = {}) => app.inject({ method, url: `${R}${url}`, headers, ...(payload ? { payload } : {}) })
 const report = async (payload: Record<string, unknown>) => { const r = await send('POST', '/task-reports', payload, AGENT); expect(r.statusCode, r.body).toBe(200); return r.json().taskId as string }
 const run = async (taskId: string, payload: Record<string, unknown> = {}) => {
   const r = await send('POST', '/task-runs', { taskId, requestId: String(Math.random()), cmd: 'python run.py', result: '0.23', ...payload }, AGENT)
@@ -114,6 +115,70 @@ describe('C1 · 1절과 5절의 저장', () => {
     expect(r.json().task.v2).toMatchObject({ planBy: 'user' })
     expect(text(id).split('---\n').slice(2).join('---\n')).toBe(body)
     expect((await send('POST', '/task-reports', { taskId: id, plan: { goal: 'G', endCondition: ['E'], plan: 'P' } }, AGENT)).statusCode).toBe(409)
+  })
+  it('사용자가 읽은 뒤 에이전트가 1절을 다시 내면 「이대로 확인」과 저장을 거절하고, 바뀐 글을 읽은 해시로만 확인한다 (12/28)', async () => {
+    const plan = { goal: 'G', endCondition: ['E'], plan: 'P' }
+    const id = await report({ title: 'Plan moves', plan })
+    const read1 = (await read(id)).v2!.reportHash
+    await report({ taskId: id, baseHash: read1, plan: { ...plan, plan: 'P2' } })
+    const kept = text(id)
+    expect((await send('PUT', `/tasks/${id}/plan`, { baseHash: read1 })).statusCode).toBe(409)
+    expect((await send('PUT', `/tasks/${id}/plan`, { text: '내 글', baseHash: read1 })).statusCode).toBe(409)
+    expect(text(id)).toBe(kept)
+    const base = (await read(id)).v2!.reportHash
+    expect((await send('PUT', `/tasks/${id}/plan`, { baseHash: base })).json().task.v2).toMatchObject({ planBy: 'user' })
+    expect(front(id)['plan-from']).toBeUndefined()
+    expect((await send('POST', '/task-reports', { taskId: id, baseHash: base, plan }, AGENT)).statusCode).toBe(409)
+  })
+  describe('「승인하고 시작」 (12/28)', () => {
+    const plan = { goal: 'G', endCondition: ['E'], plan: 'P' }
+    const start = async (id: string, headers?: Record<string, string>) => send('PUT', `/tasks/${id}/plan`, { baseHash: (await read(id)).v2!.reportHash, start: true }, headers)
+    const asked = (n: number, id: string) => prompts.slice(n).filter((p) => p.includes('asks you to start the work now') && p.includes(id))
+    it('승인을 적고 맡은 대화에 한 번 보낸다. 이미 승인한 계획이면 다시 보내지 않고, 에이전트는 하지 못한다', async () => {
+      const chat = await openChat()
+      const id = await report({ chat, title: 'Start plan', plan })
+      const n = prompts.length, kept = text(id)
+      expect((await start(id, AGENT)).statusCode).toBe(403)
+      expect(text(id)).toBe(kept)
+      const r = await start(id)
+      expect(r.statusCode, r.body).toBe(200)
+      expect(r.json()).toMatchObject({ started: true, task: { v2: { planBy: 'user' } } })
+      await vi.waitFor(() => expect(asked(n, id)).toHaveLength(1))
+      expect((await start(id)).statusCode).toBe(409)
+      expect((await chatOf(chat)).items.filter((i) => i.kind === 'user' && i.text?.includes('시작해 주세요'))).toHaveLength(1)
+    })
+    it('받을 대화가 없거나, 읽은 뒤 계획이 바뀌었으면 승인도 적지 않고 보내지도 않는다', async () => {
+      const lone = await report({ title: 'Start alone', plan }), kept = text(lone)
+      expect((await start(lone)).statusCode).toBe(409)
+      expect(text(lone)).toBe(kept)
+      const id = await report({ chat: await openChat(), title: 'Start moved', plan })
+      const old = (await read(id)).v2!.reportHash
+      await report({ taskId: id, baseHash: old, plan: { ...plan, plan: 'P2' } })
+      const n = prompts.length
+      expect((await send('PUT', `/tasks/${id}/plan`, { baseHash: old, start: true })).statusCode).toBe(409)
+      await quiet()
+      expect(front(id)['plan-by']).toBe('agent')
+      expect(asked(n, id)).toHaveLength(0)
+    })
+    it('사용자가 멈춘 대화도 시작한다: 사용자가 그 대화에 말한 것과 같다', async () => {
+      const chat = await openChat('길게 생각해 주세요')
+      await vi.waitFor(() => expect(holds.has(chat)).toBe(true))
+      const id = await report({ chat, title: 'Start stopped', plan })
+      await app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/stop` })
+      await vi.waitFor(async () => expect((await chatOf(chat)).state).toBe('stopped'))
+      const n = prompts.length
+      expect((await start(id)).json().started).toBe(true)
+      await vi.waitFor(() => expect(asked(n, id)).toHaveLength(1))
+    })
+    it('승인을 적은 뒤 보내지 못했으면 started: false로 알린다', async () => {
+      const chat = await openChat(), id = await report({ chat, title: 'Start fails', plan })
+      const rows = (await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const wb = new Workbench(at('workbench')), before = (await read(id)).v2!.reportHash
+      const r =new TaskOpinions(() => ({ listAll: () => rows, send: () => { throw new Error('no') }, stoppedByUser: () => false }), () => wb, WAIT)
+        .startPlan(RID, id, () => savePlan(wb, id, { baseHash: before }))
+      expect(r).toMatchObject({ started: false, task: { v2: { planBy: 'user' } } })
+    })
   })
   it('에이전트가 그사이 보고해도 5절은 저장되고, 같은 절이 바뀌었으면 거절한다. 절을 깨는 글도 거절한다', async () => {
     const id = await report({ title: 'Opinion task', summary: 's' })
@@ -585,6 +650,28 @@ describe('C8 · 확인과 닫기', () => {
     const c = await make()
     expect((await send('POST', `/tasks/${c}/end-confirm`, { baseHash: (await read(c)).v2!.reportHash })).statusCode).toBe(409)
   })
+  it('완료 조건 확인을 취소하면 확인한 때만 지우고 다시 내 차례가 된다. 확인하지 않았거나 닫은 작업은 거절한다 (12/28)', async () => {
+    const id = await report({ title: 'Cancel end', summary: 's' })
+    expect((await send('DELETE', `/tasks/${id}/end-confirm`)).statusCode).toBe(409)
+    await send('PUT', `/tasks/${id}/plan`, { text: '목표', baseHash: (await read(id)).v2!.reportHash })
+    const before = text(id)
+    await send('POST', `/tasks/${id}/end-confirm`, { baseHash: (await read(id)).v2!.reportHash })
+    const r = await send('DELETE', `/tasks/${id}/end-confirm`)
+    expect(r.json().task.v2.status).toMatchObject({ top: 'confirm', reasons: [{ kind: 'end-confirm' }] })
+    expect(text(id)).toBe(before)
+    await send('POST', `/tasks/${id}/end-confirm`, { baseHash: (await read(id)).v2!.reportHash })
+    await send('POST', `/tasks/${id}/close`, { kind: 'pause' })
+    const kept = text(id)
+    expect((await send('DELETE', `/tasks/${id}/end-confirm`)).statusCode).toBe(409)
+    expect(text(id)).toBe(kept)
+  })
+  it('닫은 작업을 다른 상태로 바로 바꿀 수 있다 (12/28 상태 메뉴)', async () => {
+    const id = await report({ title: 'Change kind', summary: 's' })
+    await send('POST', `/tasks/${id}/close`, { kind: 'pause', note: '잠시' })
+    const r = await send('POST', `/tasks/${id}/close`, { kind: 'drop' })
+    expect(r.json().task.v2.closed.kind).toBe('drop')
+    expect(r.json().task.v2.closed.note).toBeUndefined()
+  })
   it('닫기 셋과 다시 열기는 claims를 바꾸지 않고, 닫은 동안 판정을 거절하고, 열면 상태를 다시 계산한다', async () => {
     const id = await report({ title: 'Close', claims: { add: [claim(), claim()] } })
     await ok(judge(id, 'approve', { reason: 'ok' }))
@@ -604,7 +691,33 @@ describe('C8 · 확인과 닫기', () => {
     for (const [url, body] of [['end-confirm', { baseHash: (await read(id)).v2!.reportHash }], ['close', { kind: 'done' }], ['reopen', {}]] as const) {
       expect((await send('POST', `/tasks/${id}/${url}`, body, AGENT)).statusCode).toBe(403)
     }
+    expect((await send('DELETE', `/tasks/${id}/end-confirm`, undefined, AGENT)).statusCode).toBe(403)
+    expect((await send('PUT', `/tasks/${id}/title`, { title: '바꿈', was: 'Agent close' }, AGENT)).statusCode).toBe(403)
     expect(text(id)).toBe(kept)
+  })
+})
+
+describe('제목 고치기 (12/28)', () => {
+  const title = (id: string, next: string, was: string) => send('PUT', `/tasks/${id}/title`, { title: next, was })
+  it('머리말의 제목만 바꾸고 파일 이름과 id는 그대로다. 본 제목이 지금과 다르면 409이고 덮어쓰지 않는다', async () => {
+    const id = await report({ title: 'First title', summary: 's' })
+    const before = text(id)
+    const r = await title(id, '  고친\n 제목: 둘 ', 'First title')
+    expect(r.json().task).toMatchObject({ id, title: '고친 제목: 둘' })
+    expect({ ...front(id), title: 0 }).toEqual({ ...YAML.parse(before.split('---\n')[1]!), title: 0 })
+    expect(text(id).split('---\n').slice(2)).toEqual(before.split('---\n').slice(2))
+    const kept = text(id)
+    expect((await title(id, '늦은 제목', 'First title')).statusCode).toBe(409)
+    expect((await title(id, ' ', '고친 제목: 둘')).statusCode).toBe(400)
+    expect((await title(id, '가'.repeat(81), '고친 제목: 둘')).statusCode).toBe(400)
+    expect(text(id)).toBe(kept)
+  })
+  it('에이전트의 다음 보고는 사용자가 고친 제목을 되돌리지 않는다. 읽은 판이 옛 것이어도 보고를 막지 않는다', async () => {
+    const id = await report({ title: 'Agent title', summary: 's' })
+    const baseHash = (await read(id)).v2!.reportHash
+    await title(id, '사용자가 고친 제목', 'Agent title')
+    await report({ taskId: id, title: 'Agent title', summary: '새 결론', baseHash })
+    expect(await read(id)).toMatchObject({ title: '사용자가 고친 제목', v2: { sections: { summary: '새 결론' } } })
   })
 })
 

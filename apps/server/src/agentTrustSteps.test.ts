@@ -22,7 +22,7 @@ describe('권한 단계 표는 판정과 같다', () => {
       expect(cellOf(judge(ctx, 'Bash', { command: 'ls' }).kind, trust), 'readCmd').toBe(s.readCmd)
       expect(cellOf(judge(ctx, 'Bash', { command: 'pnpm test' }).kind, trust), 'run').toBe(s.run)
       expect(cellOf(judge(ctx, 'WebSearch', { query: 'x' }).kind, trust), 'web').toBe(s.web)
-      expect(cellOf(judge(ctx, `${MCP}edit_note`, { file: 'notes/a.md' }).kind, trust), 'edit').toBe(s.edit)
+      expect(cellOf(judge(ctx, `${MCP}note_edit`, { file: 'notes/a.md' }).kind, trust), 'edit').toBe(s.edit)
     })
   }
   it('표의 값 (바뀌면 화면 설명 · 소개도 고친다)', () => {

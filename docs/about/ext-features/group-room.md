@@ -14,22 +14,28 @@ summary:
 code:
   - apps/server/src/agentRoom.ts
   - apps/server/src/roomSuggest.ts
+  - apps/server/src/roomAttach.ts
   - apps/server/src/mcpRoom.ts
   - apps/server/src/routes/agentRoom.ts
   - apps/web/src/CentralRoom.tsx
+  - apps/web/src/MemberError.tsx
   - packages/core/src/chat-room.ts
 was: [agents/group-room]
 ---
 <!-- ko -->
 - **중앙 = 여럿이 말하는 방**(11/20): 방에 있는 에이전트와 권한이 중앙 머리 아래에 보입니다. **방장**은 **수정**(하위 대화 · 파일 · PR)을 가진 사람이고 지금은 Claude입니다. 다른 사람은 **답변 · 제안**(부르면 방에서 답하고 앱 개선을 제안함) 또는 **요약**(부르면 다섯 줄까지 접힌 요약)입니다(12/26 이름을 바꿈). 둘 다 읽기 전용으로 돌아 파일과 기록을 고치지 못합니다. 처음 방은 Claude(수정)와 Codex(답변 · 제안)입니다.
 - **앱 개선 제안**(12/26): 「답변 · 제안」 참가자가 답에 앱 개선을 제안하면 중앙 대화에 피드백 카드가 뜨고, 카드에 제안한 이가 보입니다. 사용자가 「올리기」를 눌러야 피드백으로 올라갑니다([대화가 남긴 피드백](#/about/feedback/from-chat)). 참가자에게 앱 도구를 주지 않고, 앱이 답에 정한 꼴로 적힌 제안을 읽습니다. 한 답에 둘까지이고, 카드로 열지 못한 제안은 답 글에 남습니다.
-- **받는 이**: 그냥 말하면 방장만, `@Codex`처럼 부르면 그 사람만(방장은 답하지 않음), `@모두`(`@all`도 같음)면 모두가 받고 방장이 마지막에 정리합니다. 입력란에서 @를 누르면 방 사람과 「모두」가 먼저 나오고, 지금 누가 받는지가 입력란 아래에 보입니다.
+- **받는 이**: 그냥 말하면 방장만, `@Codex`처럼 부르면 그 사람만(방장은 답하지 않음), `@모두`(`@all`도 같음)면 모두가 받고 방장이 마지막에 정리합니다. `@Codex가` · `(@Codex)` · `@Codex,@Gemini`처럼 조사나 괄호, 쉼표가 붙어도 부른 것입니다(12/29). 입력란에서 @를 누르면 방 사람과 「모두」가 먼저 나오고, 지금 누가 받는지가 입력란 아래에 보입니다.
 - **각자 답**: 여럿을 부르면 각자 그 말까지의 같은 대화만 보고 서로의 답을 보지 않은 채 동시에 답하고, 방장만 다 나온 뒤 모두의 답을 봅니다. 다음 차례부터는 앞 답들도 방 대화로 함께 봅니다. 서로 비판하게 하려면 [토론](#/about/ext-features/debate)을 엽니다. 방장이 아직 못 본 다른 사람의 답은 다음에 방장에게 말할 때 함께 갑니다.
+- **붙인 것**(12/29): 부른 사람도 붙인 글과 올린 파일의 내용을 받습니다. 그림과 글을 뽑을 수 없는 파일은 볼 수 없다고 알려 줍니다.
+- **멈추기와 한도**(12/29): 답하는 중인 참가자마다 「멈추기」가 있습니다. 답은 6분까지 기다립니다. 멈추거나 한도를 넘은 답, 빈 답, 쓰다가 거절로 끝난 답은 오류로 남고, 방장은 그 사람이 답하지 못했다고 듣습니다.
 - **방장이 묻고 초대하기**: 방장도 다른 사람에게 물을 수 있고(한 번에 방 규칙의 수까지, 처음 2), 방 규칙이 허락하면 요약이나 답변 · 제안으로 초대합니다. 그때 방에 「Claude가 Gemini를 「요약」으로 초대 · 이유: …」 한 줄이 남고, 사용자는 바로 내보낼 수 있습니다.
-- **답한 모델**(12/26): 참가자의 답마다 이름 옆에 실제로 쓴 모델과 노력이 보입니다. 그 에이전트의 실행 프로그램이 알린 것만 적습니다(Codex는 `codex exec`의 머리, Gemini는 답에 붙은 사용량). 알리지 않으면 「모델 확인 불가」라고 적고, 설정한 모델을 「설정: …」으로 따로 적습니다.
+- **답한 모델**(12/26): 참가자의 답마다 이름 옆에 실제로 쓴 모델과 노력이 보입니다. 그 에이전트의 실행 프로그램이 알린 것만 적습니다(Codex는 `codex exec`의 머리, Gemini는 답에 붙은 사용량). 알리지 않으면 「모델 확인 불가」라고 적고, 설정한 모델을 「설정: …」으로 따로 적습니다. 고른 모델을 적용하지 못하면 다른 모델의 답을 받지 않고 까닭을 보입니다(12/29).
 - **답한 권한**(12/26): 답의 이름 옆 권한은 그 답을 부를 때의 권한입니다. 나중에 권한을 바꾸거나 참가자를 내보내도 지난 답의 표시는 그대로입니다. 지금 권한은 방 사람 줄과 「참가와 권한」에 보입니다.
+- **답하지 못함**(12/28): 참가자가 답하지 못하면 답 자리에 까닭이 보입니다. 설정이 덜 된 탓이면(설치 · 로그인 · Gemini API 키) 그 옆에 고치는 설정 화면으로 가는 링크가 붙습니다. 토론의 답도 같습니다. 고친 뒤에는 그 참가자를 다시 부릅니다.
+- **방장의 물음**(12/28): 방장이 물어 받은 답은 머리줄에 그 물음의 첫 줄이 보입니다. 길면 물음만 줄이고, 마우스를 올리면 물음이 보입니다. 이름 · 권한 · 모델은 줄이지 않습니다.
 - **참가와 권한**: 중앙의 「이 대화」 패널에서 에이전트마다 알약 둘로 권한과 모델 · 노력을 바꾸고, 내보냅니다. 권한 알약에 마우스를 올리면 되는 일과 안 되는 일이 보입니다. 고른 모델은 다음에 부를 때부터 씁니다. 방장의 모델은 중앙 입력란의 모델과 같은 값입니다. 여기서 방 규칙(방장이 초대 · 새로 들어올 때 권한 · 방장이 한 번에 부르는 수)도 정합니다. 방에는 사용자 빼고 넷까지 둡니다. 수정(방장)을 다른 에이전트에게 넘기는 것은 다음 단계입니다.
-- **실험**(12/2): 새 설치(이 컴퓨터에서 처음 켠 앱)에서는 꺼져 있어 중앙은 방장 혼자입니다. 방 사람 줄 · 참가와 권한 · 입력란 @ 메뉴의 방 사람 · `/토론` · 토론 기록이 없고, `@Codex`나 `/토론`도 보통 말로 중앙에게 갑니다. 중앙의 첫 안내에도 방 · 토론 줄이 없고 방 도구(`room_ask` · `room_invite` · `room_remove` · `debate_open`)와 방 · 토론 API도 없습니다. 그 전부터 쓰던 맥은 켜져 있습니다. 아직 플러그인이 아니라 설정 › 기능에 줄이 없고, 켜짐은 설정 파일 `plugins:`의 `group-room` 한 줄입니다([단체방 · 토론 확장](#/about/ext/group-room)).
+- **실험**(12/2): 새 설치(이 컴퓨터에서 처음 켠 앱)에서는 꺼져 있어 중앙은 방장 혼자입니다. 방 사람 줄 · 참가와 권한 · 입력란 @ 메뉴의 방 사람 · `/토론` · 토론 기록이 없고, `@Codex`나 `/토론`도 보통 말로 중앙에게 갑니다. 중앙의 첫 안내에도 방 · 토론 줄이 없고 방 도구(`room_ask` · `room_invite` · `room_remove` · `debate_open`)와 방 · 토론 API도 없습니다. 그 전부터 쓰던 맥은 켜져 있습니다. 아직 플러그인이 아니라 설정 › 확장 기능에 줄이 없고, 켜짐은 설정 파일 `plugins:`의 `group-room` 한 줄입니다([단체방 · 토론 확장](#/about/ext/group-room)).
 ### 목적
 - 한 에이전트의 답에만 기대지 않고, 같은 물음에 여러 에이전트의 생각을 따로 받습니다.
 ### 의도
@@ -70,13 +76,17 @@ was: [agents/group-room]
 <!-- en -->
 - **Central is a room** (11/20): the agents in the room and their permissions show under Central's head. The **host** is the one with **edit** (sub-conversations, files, pull requests), now Claude. Others have **answer · suggest** (answer in the room when called and suggest app improvements) or **summary** (a folded summary of up to five lines when called) (renamed 12/26). Both run read-only and cannot change files or records. A new room has Claude (edit) and Codex (answer · suggest).
 - **Suggesting app improvements** (12/26): when a member with answer · suggest suggests an app improvement in its answer, a feedback card appears in the central conversation and shows who suggested it. Only the user's "File it" files it ([Feedback left by a conversation](#/about/feedback/from-chat)). Members get no app tools; the app reads suggestions written in a set form in the answer. An answer can hold up to two, and a suggestion that cannot open as a card stays in the answer text.
-- **Recipients**: a plain message goes to the host only, `@Codex` goes only to Codex (the host does not answer), and `@모두` (or `@all`) goes to everyone, with the host answering last to sum up. Typing @ in the input lists room members and "all" first, and who will receive the message shows under the input box.
+- **Recipients**: a plain message goes to the host only, `@Codex` goes only to Codex (the host does not answer), and `@모두` (or `@all`) goes to everyone, with the host answering last to sum up. A name still counts as called with brackets, a comma or a Korean particle attached, as in `(@Codex)` or `@Codex,@Gemini` (12/29). Typing @ in the input lists room members and "all" first, and who will receive the message shows under the input box.
 - **Answer alone**: when several are called, each sees the same conversation up to the user's message and answers at the same time without seeing the others; only the host sees them all, once they are in. From the next turn on those answers are part of the room conversation. For critique, open a [debate](#/about/ext-features/debate). Answers the host has not seen go along the next time the user talks to the host.
+- **Attachments** (12/29): called members also get attached text and the contents of uploaded files. They are told about images and files whose text cannot be read.
+- **Stopping and the time limit** (12/29): each member that is answering has a Stop button. An answer is waited for up to 6 minutes. A stopped, late or empty answer, or one that ends in a refusal halfway, stays as an error, and the host is told that the member could not answer.
 - **The host asks and invites**: the host can also ask members (as many at once as the room rule allows, 2 at first) and, if the rules let it, invite with summary or answer · suggest. The room then shows "Claude invited Gemini (Summary) · Reason: …", and the user can remove it at once.
-- **Model of an answer** (12/26): each member's answer shows, next to the name, the model and effort it really used. Only what the agent's own program reports is shown (Codex in the header of `codex exec`, Gemini in the usage attached to its answer). Without a report it says "Model unknown" and names the chosen model apart as "set to: …".
+- **Model of an answer** (12/26): each member's answer shows, next to the name, the model and effort it really used. Only what the agent's own program reports is shown (Codex in the header of `codex exec`, Gemini in the usage attached to its answer). Without a report it says "Model unknown" and names the chosen model apart as "set to: …". When the chosen model cannot be applied, the answer of another model is not taken and the reason shows instead (12/29).
 - **Permission of an answer** (12/26): the permission next to the name on an answer is the one the member had when it was called. Changing the permission or removing the member later leaves earlier answers as they were. The current permission shows in the room members row and in Members and permissions.
+- **Could not answer** (12/28): when a member cannot answer, the reason shows in place of the answer. When the cause is unfinished setup (install, sign-in or the Gemini API key), a link next to it opens the settings page that fixes it. Debate answers do the same. After fixing it, call the member again.
+- **The host's question** (12/28): an answer the host asked for shows the first line of the question in its header. Only a long question is cut, and pointing at it shows the question. The name, permission and model are not cut.
 - **Members and permissions**: in Central's This conversation panel, two pills per agent change its permission and its model and effort, and × removes it. Hovering the permission pill shows what that agent can and cannot do. The chosen model is used from the next call. The host's model is the same value as the model in Central's input. Here you also set the room rules (host may invite, permission for newcomers, how many the host calls at once). The room holds up to four besides the user. Handing edit (the host role) to another agent comes next.
-- **Experiment** (12/2): on a new install (the first time the app runs on a computer) it is off and Central is the host alone. There is no room members row, no Members and permissions, no room members in the @ menu, no `/debate` and no debate log, and `@Codex` or `/debate` go to Central as ordinary words. Central's first brief has no room or debate lines, and there are no room tools (`room_ask`, `room_invite`, `room_remove`, `debate_open`) or room and debate API. A Mac already in use keeps them on. It is not a plugin yet, so there is no row in Settings › Features; whether it is on is one `group-room` line in the settings file's `plugins:` ([Group room and debate extension](#/about/ext/group-room)).
+- **Experiment** (12/2): on a new install (the first time the app runs on a computer) it is off and Central is the host alone. There is no room members row, no Members and permissions, no room members in the @ menu, no `/debate` and no debate log, and `@Codex` or `/debate` go to Central as ordinary words. Central's first brief has no room or debate lines, and there are no room tools (`room_ask`, `room_invite`, `room_remove`, `debate_open`) or room and debate API. A Mac already in use keeps them on. It is not a plugin yet, so there is no row in Settings › Extensions; whether it is on is one `group-room` line in the settings file's `plugins:` ([Group room and debate extension](#/about/ext/group-room)).
 ### Purpose
 - Get several agents' views on the same question separately, instead of relying on one agent's answer.
 ### Intent

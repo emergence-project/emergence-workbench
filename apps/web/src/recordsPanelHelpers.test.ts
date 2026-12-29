@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CommentEntry } from './api/comments'
-import { isAgentAskTurn, todoParts } from './recordsPanelHelpers'
+import { answerConclusion, isAgentAskTurn, todoParts } from './recordsPanelHelpers'
 import { inSideKinds, flatRecords, todoTalks, recordRuns, classifiedRecordCount, filterRecords, recordDate, recordPdfTab, recordRoute, rebaseRecordEdit, isUserTurnRecord, filterByStatus, sortRecords, recordWhen, wideKindOf } from './recordsPanelHelpers'
-import { normalizeRightMode } from './noteScreen'
 const entry = (kind: CommentEntry['kind'], rest: Partial<CommentEntry> = {}): CommentEntry => ({ id: 'c-20261006-1200', kind, body: 'text', where: '전체', rects: [], state: null, answers: [], ...rest })
 
 describe('sidebar records', () => {
@@ -103,10 +102,7 @@ describe('sidebar records', () => {
     expect(recordRoute('r', { target: 'block-proof', source: 'proof' }, () => undefined)).toBeNull()
     expect(recordRoute('r', { target: 'manuscript' }, () => 'main.tex')).toEqual({ page: 'part', rid: 'r', file: 'main.tex' })
   })
-  it('migrates both saved old writing modes and tolerates legacy ids', () => {
-    expect(normalizeRightMode('memo')).toBe('records')
-    expect(normalizeRightMode('comments')).toBe('records')
-    expect(normalizeRightMode('info')).toBe('info')
+  it('tolerates legacy ids', () => {
     expect(recordDate('c-20261006-1200')).toBe('10/6')
     expect(recordDate('legacy')).toBe('')
   })
@@ -150,5 +146,20 @@ describe('todoParts', () => {
     const long = '그림 3을 다시 그린다. ' + '바깥 면의 꼭짓점 번호가 본문과 다르다. '.repeat(4).trim()
     expect(todoParts(long)).toEqual({ title: '그림 3을 다시 그린다', rest: long.slice(13).trim() })
     expect(todoParts('  한 줄뿐  ')).toEqual({ title: '한 줄뿐', rest: '' })
+  })
+  it('does not end the title at an abbreviation, a list number or a very short sentence', () => {
+    const more = 'Then write down every place where the sign differs from the draft.'
+    for (const title of [
+      'Check Eq. 12 against the appendix',
+      'Compare the plot with Fig. 3 of the draft',
+      '1. Compare both tables',
+      'Read Kim et al. and p. 4 of the notes',
+      '네. 그림 3을 다시 그린다',
+      'Restart the app',
+    ]) expect(todoParts(`${title}. ${more}`)).toEqual({ title, rest: more })
+    expect(todoParts(`Compare both tables. 2. ${more}`)).toEqual({ title: 'Compare both tables', rest: `2. ${more}` })
+  })
+  it('uses the same sentence end for the conclusion of an answer', () => {
+    expect(answerConclusion('The sign is wrong in Eq. 12 of the draft. The rest is fine.')).toBe('The sign is wrong in Eq. 12 of the draft.')
   })
 })

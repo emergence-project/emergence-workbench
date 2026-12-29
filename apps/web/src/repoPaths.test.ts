@@ -2,7 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { MemoText } from './memo'
-import { fileTip, looksLikeRepoPath, movedNote, replaceRecordPath, repoPathFrom, splitOpening } from './repoPaths'
+import { repoPathFrom } from '@rw/core'
+import { fileTip, looksLikeRepoPath, movedNote, replaceRecordPath, splitOpening } from './repoPaths'
 
 describe('저장소 글 속 상대 경로', () => {
   it('그 글의 폴더를 기준으로 풀고, /로 시작하면 저장소 맨 위부터', () => {

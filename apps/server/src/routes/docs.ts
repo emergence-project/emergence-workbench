@@ -3,7 +3,9 @@ import type { FastifyInstance } from 'fastify'
 import { LIBRARY_RID } from '@rw/core'
 import * as D from '@rw/core/contract/docs'
 import { parseBody, replies } from '../contract.js'
-import { docAbsPath, docBacklinks, listDocTrash, patchDocHead, readDoc, restoreDoc, searchDocs, trashDoc, writeDocBody, type DocPlace } from '../docs.js'
+import { docAbsPath, docBacklinks, listDocTrash, patchDocHead, readDoc, renameProjectNote, restoreDoc, searchDocs, trashDoc, writeDocBody, type DocPlace } from '../docs.js'
+import { undoChanges } from '../fileChanges.js'
+import { moveNote, movePlaces, previewMove } from '../noteMove.js'
 import { revealInFinder } from '../materials.js'
 import { labelBlock, labelUsers, projectBlocks } from '../noteBlocks.js'
 import { WorkbenchError } from '../workbench.js'
@@ -28,7 +30,7 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
     return writeDocBody(place(), req.params.rid, doc, body, baseHash)
   })
   /** 머리말 고치기: 이름 · 요약 · 잠금 · 사용자 확인 중 보낸 칸만 */
-  app.patch<Rid>('/api/researches/:rid/docs/head', replies(D.NoteDoc), async (req): Promise<D.NoteDoc> => {
+  app.patch<Rid>('/api/researches/:rid/docs/head', replies(D.DocHeadSaved), async (req): Promise<D.DocHeadSaved> => {
     const { doc, patch, baseHash } = parseBody(D.DocHeadBody, req.body)
     const library = req.params.rid === LIBRARY_RID
     // 개념노트 이름은 다른 노트가 이미 쓰는 이름(제목 · 별칭)이면 바꾸지 않는다 (명세 58, /concepts/:id/title과 같은 검사)
@@ -38,9 +40,27 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
       const title = patch.title.trim()
       assertConceptTitleFree(index?.resolve(title), doc, title)
     }
+    if (!library && patch.title !== undefined) return renameProjectNote(place(), req.params.rid, doc, { ...patch, title: patch.title }, baseHash)
     const out = patchDocHead(place(), req.params.rid, doc, patch, baseHash)
     if (library && patch.title !== undefined) ctx.conceptIndex()?.invalidate()
     return out
+  })
+  /** 노트 옮기기 (noteMove.ts): 고를 수 있는 곳 · 옮기기 전에 보일 것 · 옮기기 · 되돌리기 */
+  const move = async () => { const index = ctx.conceptIndex(); await index?.ready(); return { registry, place: place(), index } }
+  app.get<RidDoc>('/api/researches/:rid/docs/move', replies(D.DocMovePlaces), async (req): Promise<D.DocMovePlaces> => movePlaces(await move(), req.params.rid, docOf(req.query)))
+  app.post<Rid>('/api/researches/:rid/docs/move/preview', replies(D.DocMovePlan), async (req): Promise<D.DocMovePlan> => {
+    const { doc, to } = parseBody(D.DocMovePreviewBody, req.body)
+    return previewMove(await move(), req.params.rid, doc, to)
+  })
+  app.post<Rid>('/api/researches/:rid/docs/move', replies(D.DocMoved), async (req): Promise<D.DocMoved> => {
+    const { doc, to, plan } = parseBody(D.DocMoveBody, req.body)
+    return moveNote(await move(), req.params.rid, doc, to, plan)
+  })
+  app.post('/api/docs/undo', replies(D.DocUndone), async (req): Promise<D.DocUndone> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('옮긴 노트는 사용자만 되돌립니다. 에이전트 도구로는 하지 못합니다', 'Only the user undoes a move. An agent tool cannot'))
+    const { back, skipped } = undoChanges(parseBody(D.DocUndoBody, req.body).undo)
+    ctx.conceptIndex()?.invalidate()
+    return { ...back, skipped }
   })
   /** 노트의 블록 (명세 123): 프로젝트의 블록 목록과, 가리킬 이름표 붙이기 */
   app.get<Rid>('/api/researches/:rid/docs/blocks', replies(D.DocBlocks), async (req): Promise<D.DocBlocks> => ({ blocks: projectBlocks(wbOf(req.params.rid)) }))

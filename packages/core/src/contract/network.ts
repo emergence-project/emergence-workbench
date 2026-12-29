@@ -26,6 +26,8 @@ export const PersonView = z.object({
   homepage: z.string().optional(),
   /** Semantic Scholar 저자 ID (10/19) */
   s2: z.string().optional(),
+  /** 이 사람 논문이 아니라고 뺀 참고 문헌의 논문 (목록을 통째로 저장하므로 화면이 그대로 돌려보낸다) */
+  excluded: z.array(z.string()).optional(),
   /** 사진이 있으면 그 파일의 고친 시각 (주소 뒤에 붙여 새로 받게 한다) */
   photo: z.number().optional(),
   /** 아직 보지 않은 새 논문 수 */
@@ -33,6 +35,8 @@ export const PersonView = z.object({
 }).strict()
 
 export const PersonPaper = z.object({
+  /** 논문을 가리키는 값 (paperKeys의 첫째). bib 키는 프로젝트마다 다른 논문일 수 있다 */
+  id: z.string(),
   key: z.string(),
   title: z.string().optional(),
   author: z.string().optional(),
@@ -88,13 +92,18 @@ export const NewPapers = z.object({
   /** 찾지 않는 모드(개발용 예제 · 테스트)면 false */
   live: z.boolean(),
   papers: z.array(NewPaper),
+  /** 제외한 것 가운데 최근 90일 결과에 있는 논문 (복원할 수 있다) */
+  excluded: z.array(NewPaper),
   hidden: z.number(),
   error: z.string().optional(),
 }).strict()
 /** Semantic Scholar 저자 후보 */
 export const S2Author = z.object({ id: z.string(), name: z.string(), affiliations: z.array(z.string()), paperCount: z.number(), sample: z.string().optional() }).strict()
 export const S2Authors = z.object({ authors: z.array(S2Author) }).strict()
-export const HidePaperBody = z.object({ paper: z.string().min(1).max(200) })
+/** 논문을 이 사람 목록에서 제외 · 복원 (excluded: false). paper는 논문의 id */
+export const HidePaperBody = z.object({ paper: z.string().min(1).max(200), excluded: z.boolean().default(true) })
+/** 프로필 합치기: 이 사람과 other를 하나로, 대표 이름은 둘 중 하나 */
+export const MergePersonBody = z.object({ other: z.string().min(1), name: z.string().min(1) })
 /** 사진: data:image/jpeg;base64,… (화면이 작게 줄여 보낸다) */
 export const PersonPhotoBody = z.object({ data: z.string().regex(/^data:image\/(jpeg|png);base64,/).max(400_000) })
 
@@ -102,7 +111,7 @@ export const PersonPhotoBody = z.object({ data: z.string().regex(/^data:image\/(
 export const PeopleList = z.object({ people: z.array(PersonView) }).strict()
 export const PersonSuggestions = z.object({ suggestions: z.array(PersonSuggestion) }).strict()
 /** GET /network/people/:id */
-export const PersonPage = z.object({ person: PersonView, papers: z.array(PersonPaper), coauthors: z.array(Coauthor), appears: z.array(PersonAppearance) }).strict()
+export const PersonPage = z.object({ person: PersonView, papers: z.array(PersonPaper), excluded: z.array(PersonPaper), coauthors: z.array(Coauthor), appears: z.array(PersonAppearance) }).strict()
 
 // ---------- 요청 ----------
 // 길이·개수 제한과 빈 이름은 @rw/core normalizePeople이 정리한다.
@@ -119,6 +128,7 @@ export const Person = z.object({
   emails: z.array(z.string()).optional(),
   homepage: z.string().optional(),
   s2: z.string().optional(),
+  excluded: z.array(z.string()).optional(),
 }) satisfies z.ZodType<PersonType>
 export const SavePeopleBody = z.object({
   people: z.array(Person),

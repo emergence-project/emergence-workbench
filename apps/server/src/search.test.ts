@@ -17,4 +17,8 @@ describe('전역 검색 목록', () => {
     expect(person).toMatchObject({ id: 'bea-sample' })
     expect(person?.also).toMatch(/B\. Sample/)
   })
+  it('라이브러리가 없으면 논문 찾기는 오류도 까닭도 없이 빈 답을 준다', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/search/papers?q=planar' })
+    expect([res.statusCode, res.json()]).toEqual([200, { items: [], total: 0 }])
+  })
 })

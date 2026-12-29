@@ -7,17 +7,21 @@ import { repeat } from '../scheduler.js'
 import { fixPrompt } from '../recordFix.js'
 import { archivePlan, tidyHint } from '../recordArchive.js'
 import * as C from '@rw/core/contract/comments'
-import { calledAgent, LIBRARY_RID } from '@rw/core'
+import { calledAgent, LIBRARY_RID, memoWaits } from '@rw/core'
+import { agentAnswers, knownOrigin, originChat, originMessage } from '../recordOrigin.js'
 import { parseBody, replies } from '../contract.js'
 import { forgetRecordsOutside } from '../commentsRead.js'
 import { addComment, classifyComments, isAgentKind, isUserTurnRecord, lastAnsweringAgent, commentSourceFile, checkTextEditable, deleteComment, listComments, listRecords, pendingQuestions, readComments, updateComment } from '../comments.js'
 import { materialPath } from '../materials.js'
 import { paperPdfFile } from '../papers.js'
 import { WorkbenchError } from '../workbench.js'
+import { fromScreen } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 import { projectRules } from '../agentRules.js'
-import { ClaudeQueue, dailyDue } from '../instructions.js'
+import { ClaudeQueue, dailyDue, type DailyRecord, DailyRound } from '../instructions.js'
+import { machineName } from '../backup.js'
+import { oneComputer } from '../oneComputer.js'
 
 export function registerComments(app: FastifyInstance, ctx: RouteContext): void {
   const { wbOf, repoPath, recordsRoot, opts, registry } = ctx
@@ -52,10 +56,10 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   })
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/records', replies(C.RecordList), async (req): Promise<C.RecordList> => {
     const rid = req.params.rid
-    return { files: listRecords(recordsRoot(rid), rid === LIBRARY_RID ? null : wbOf(rid).readResearch().title) }
+    return { files: listRecords(recordsRoot(rid), rid === LIBRARY_RID ? null : wbOf(rid).readResearch().title).map((f) => knownOrigin(ctx.agentChats, rid, f)) }
   })
   app.get<{ Params: { rid: string; target: string } }>('/api/researches/:rid/comments/:target', replies(C.CommentFile), async (req): Promise<C.CommentFile> =>
-    readComments(recordsRoot(req.params.rid), req.params.target))
+    knownOrigin(ctx.agentChats, req.params.rid, readComments(recordsRoot(req.params.rid), req.params.target)))
   app.post<{ Params: { rid: string; target: string } }>('/api/researches/:rid/comments/:target', replies(C.CommentAdded), async (req): Promise<C.CommentAdded> => {
     const body = parseBody(C.NewCommentBody, req.body)
     // 메모에 @로 에이전트를 부르면 질문이 되고, 설정의 「질문 처리」와 상관없이 바로 넘긴다 (11/21 안 A3). 부르지 않은 메모는 그대로 남는다
@@ -104,7 +108,9 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
     let q = f.comments.find((c) => c.id === id)
     // 그냥 남긴 메모의 「답 요청」(11/21 안 A3): 사용자가 쓴 메모를 질문으로 바꾸고 넘긴다
     if (q && q.kind === '메모' && !q.by) { f = updateComment(root, target, id, { kind: '질문' }, f.hash); q = f.comments.find((c) => c.id === id) }
-    if (!q || !isAgentKind(q.kind)) throw new WorkbenchError(404, t(`질문이나 지시가 없음: ${id}`, `No such question or instruction: ${id}`))
+    // 에이전트의 메모는 사용자가 글을 달았을 때만 (쓴 대화를 찾지 못한 메모, 12/28): 종류는 메모 그대로 둔다
+    const memo = !!q && memoWaits(q)
+    if (!q || !isAgentKind(q.kind) && !memo) throw new WorkbenchError(404, t(`질문이나 지시가 없음: ${id}`, `No such question or instruction: ${id}`))
     // 기록은 그 기록의 에이전트 대화로 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ): 기록에는 결과만, 대화는 에이전트 탭에. 기다리지 않는다.
     // 지식 라이브러리(개념노트)의 기록도 대화로 (11/8 14:17 제안 진행). 시험(opts.ask)은 예전처럼 claude -p 한 번
     const chats = ctx.agentChats
@@ -116,14 +122,14 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
       const last = q.answers.at(-1)
       const called = calledAgent(q.body ?? '')
       chats.forRecord(rid, { target, id }, {
-        kind: q.kind as '질문' | '지시',
-        title: (q.body || q.quote || f.title).split('\n')[0]!.slice(0, 60),
-        shown: q.body || q.quote || f.title,
+        kind: q.kind === '지시' ? '지시' : '질문',
+        title: (memo && last?.body || q.body || q.quote || f.title).split('\n')[0]!.slice(0, 60),
+        shown: memo && last?.body || q.body || q.quote || f.title,
         first: recordChatPrompt(f, id, pdf ?? (source ? path.relative(repo, source) : undefined)),
         ...(last?.by === C.USER_ANSWER_BY && { reply: { shown: last.body, prompt: t(`연구자가 기록에 이어 썼습니다:\n${last.body}`, `The researcher wrote more in the record:\n${last.body}`) } }),
         count: q.answers.length,
         // 글에서 이름으로 부른 에이전트가 답한다. 이름이 없으면 기본 에이전트
-        ...(called && called !== 'default' && { agent: called }),
+        ...(called && { agent: called }),
       })
       return f
     }
@@ -179,7 +185,7 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   function enqueue(rid: string, target: string, id: string): void {
     queue.add(`${rid}/${target}/${id}`, async () => {
       const q = readComments(recordsRoot(rid), target).comments.find((c) => c.id === id)
-      if (q && isAgentKind(q.kind) && q.state === '대기' && !q.by && !asking.has(`${rid}/${target}/${id}`)) await answerWithClaude(rid, target, id)
+      if (q && (isAgentKind(q.kind) && q.state === '대기' && !q.by || memoWaits(q)) && !asking.has(`${rid}/${target}/${id}`)) await answerWithClaude(rid, target, id)
     })
   }
   /** 질문 · 지시마다 따로 고른 때 (10/29 "질문 따로 지시 따로") */
@@ -188,34 +194,66 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   function instantFor(rid: string, target: string): void {
     for (const c of readComments(recordsRoot(rid), target).comments) if (isAgentKind(c.kind) && c.state === '대기' && !c.by && modeOf(c.kind) === 'instant') enqueue(rid, target, c.id)
   }
+  // 하루 한 번은 한 컴퓨터만 답한다 (12/27). 개인 저장소가 없으면 이 컴퓨터만 쓰는 것으로 본다 (routes/appDocs.ts와 같다)
+  const { feedbackDir, feedbackSync } = opts
+  const claims = feedbackDir && opts.feedbackPublish && feedbackSync ? oneComputer({ dir: feedbackDir, machine: machineName(), pull: feedbackSync }) : undefined
+  const daily = new DailyRound({
+    ...(claims && { claims }),
+    // 맡음을 기다리는 사이 답했거나, 지웠거나, 설정을 바꿨으면 뺀다
+    pending: ({ rid, target, id }) => {
+      try { return readComments(recordsRoot(rid), target).comments.some((c) => c.id === id && isAgentKind(c.kind) && c.state === '대기' && modeOf(c.kind) === 'daily') } catch { return false }
+    },
+    run: ({ rid, target, id }) => enqueue(rid, target, id),
+  })
   let lastDaily: string | null = null
-  repeat(app, { first: 60_000, every: 60_000, run: async () => {
-    const s = registry.agents
+  repeat(app, { name: '하루 한 번 답하기', first: 60_000, every: 60_000, run: async () => {
     const kinds = (['질문', '지시'] as const).filter((k) => modeOf(k) === 'daily')
-    if (!kinds.length) return
-    const day = dailyDue(s.at, new Date(), lastDaily)
-    if (!day) return
-    lastDaily = day
-    // 멈춤 · 완료 프로젝트는 하루 한 번 모아 돌리지 않는다 (사용자가 그 프로젝트에 바로 쓴 지시는 instantFor가 받는다)
-    // 지식 라이브러리의 지시도 함께 모은다 (10/18)
-    for (const rid of [...registry.list().filter((x) => x.state === 'active').map((x) => x.id), ...(registry.libraryPath ? [LIBRARY_RID] : [])]) {
-      try { for (const p of kinds.flatMap((k) => pendingQuestions(recordsRoot(rid), k))) enqueue(rid, p.target, p.id) } catch { /* 저장소가 없거나 읽지 못하면 그 연구는 건너뛴다 */ }
+    const day = kinds.length ? dailyDue(registry.agents.at, new Date(), lastDaily) : null
+    if (day) {
+      lastDaily = day
+      const found: DailyRecord[] = []
+      // 멈춤 · 완료 프로젝트는 하루 한 번 모아 돌리지 않는다 (사용자가 그 프로젝트에 바로 쓴 지시는 instantFor가 받는다)
+      // 지식 라이브러리의 지시도 함께 모은다 (10/18)
+      for (const rid of [...registry.list().filter((x) => x.state === 'active').map((x) => x.id), ...(registry.libraryPath ? [LIBRARY_RID] : [])]) {
+        try { for (const p of kinds.flatMap((k) => pendingQuestions(recordsRoot(rid), k))) found.push({ rid, target: p.target, id: p.id }) } catch { /* 저장소가 없거나 읽지 못하면 그 연구는 건너뛴다 */ }
+      }
+      daily.start(found)
     }
+    await daily.step()
   } })
   ;(app as unknown as { instructionQueue?: ClaudeQueue }).instructionQueue = queue
 
-  /** 에이전트가 쓴 답을 질문 · 지시 아래에 덧붙인다 (MCP answer_record, 10/15; 클라우드는 pnpm agent:answer가 같은 agentAnswer를 부른다) */
+  /** 에이전트가 쓴 답을 질문 · 지시 아래에 덧붙인다 (MCP record_answer, 10/15; 클라우드는 pnpm agent:answer가 같은 agentAnswer를 부른다) */
   app.post<{ Params: { rid: string; target: string; id: string } }>('/api/researches/:rid/comments/:target/:id/answers', replies(C.CommentFile), async (req): Promise<C.CommentFile> => {
     const { by, body } = parseBody(C.AgentAnswerBody, req.body)
     return agentAnswer(recordsRoot(req.params.rid), req.params.target, req.params.id, by, body)
   })
+  /** 기록을 쓴 대화에 보낸다. 이미 새 대화가 이 기록을 맡았으면(쓴 대화를 찾지 못했던 메모) 그 대화가 잇는다. 보내지 못하면 false */
+  function toOrigin(rid: string, f: C.CommentFile, q: C.CommentEntry, text: string): boolean {
+    const chats = ctx.agentChats, origin = originChat(chats, rid, f.target, q)
+    if (!chats || !origin || chats.recordChat(rid, f.target, q.id)) return false
+    try { chats.fromRecord(origin.id, { rid, target: f.target, id: q.id, seen: agentAnswers(q) },originMessage(origin, rid, f, q, text)); return true } catch (e) {
+      app.log.warn(e, '기록에 단 글을 그 기록을 쓴 대화에 보내지 못함')
+      return false
+    }
+  }
   /** 사용자가 질문 · 지시 아래에 이어 쓴다 (10/15). 사용자가 쓴 기록은 다시 대기(에이전트 차례), 에이전트가 쓴 기록은 답함 */
   app.post<{ Params: { rid: string; target: string; id: string } }>('/api/researches/:rid/comments/:target/:id/reply', replies(C.CommentFile), async (req): Promise<C.CommentFile> => {
+    // 사용자의 글로 남으므로 화면의 사용자만. 에이전트의 답은 …/answers로 온다
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('기록에 이어 쓰기는 사용자가 화면에서만 합니다. 에이전트의 답은 record_answer로 적습니다', 'Only you can write a follow-up on a record, on the screen. Agents answer with record_answer'))
     const { text } = parseBody(C.ReplyBody, req.body)
-    const f = replyToRecord(recordsRoot(req.params.rid), req.params.target, req.params.id, text)
+    const { rid, target, id } = req.params
+    const f = replyToRecord(recordsRoot(rid), target, id, text)
+    const q = f.comments.find((c) => c.id === id)
+    // 에이전트가 쓴 기록이면 그것을 쓴 대화로 (12/28, recordOrigin.ts). 대화가 없으면 메모는 새 대화가 답하고, 질문은 예전처럼 다음에 일하는 에이전트가 읽는다
+    if (q?.by) {
+      if (!toOrigin(rid, f, q, text) && memoWaits(q)) enqueue(rid, target, id)
+      return f
+    }
     // @로 부른 기록에 이어 쓰면 설정과 상관없이 바로 넘긴다 (11/21 안 A3)
-    if (calledAgent(f.comments.find((c) => c.id === req.params.id)?.body ?? '')) enqueue(req.params.rid, req.params.target, req.params.id)
-    instantFor(req.params.rid, req.params.target)
+    // 이 기록을 맡은 대화가 이미 있으면 그 대화가 잇는다: 설정은 새 기록을 누가 언제 맡는지만 정한다 (12/28)
+    if (calledAgent(q?.body ?? '') || ctx.agentChats?.recordChat(rid, target, id)) enqueue(rid, target, id)
+    instantFor(rid, target)
     return f
   })
   /** 답에 든 고침을 노트에 적용한다 (사용자가 "노트에 적용"을 누를 때). { answer: 답 번호, baseHash: 기록 파일 hash } */

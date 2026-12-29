@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, DEBATE_RID, type ChatItem, type ChatRow, type ChatState } from './api'
 import { askConfirm } from './askText'
+import { copyText } from './CodeBlock'
 import { countBadge, relativeTime } from './format'
 import { HERE, plural, t } from './i18n'
 import { Icon } from './icons'
@@ -12,7 +13,8 @@ import type { TaskListRow } from './taskList'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { store } from './store'
-import { asksMe, fixesMe, inBackground, isUnseen, isWatching, myTurn, shownState, toAnswer, useSeen } from './agentSeen'
+import { cloudLine } from './cloudName'
+import { asksMe, fixesMe, inBackground, inCloud, isUnseen, isWatching, myTurn, shownState, toAnswer, useSeen } from './agentSeen'
 import { flash } from './flash'
 import { appInView } from './bannerQueue'
 import { armSound, claimSound, newlyAsks, soundForUser, soundPlan } from './chatSound'
@@ -22,7 +24,7 @@ import { isClaude } from './agentKind'
 import { ChatMark } from './PlaceMark'
 import { UPDATE_HOLD_REASON, useUpdateHolding } from './AppUpdate'
 import { Tag } from './parts/Tag'
-import { WorkLink, workName } from './specLink'
+import { LineMeta, WorkLink, workName } from './specLink'
 import { IconButton, TextButton } from './parts/Button'
 
 /** 잡은 오류의 글 (단언 없이) */
@@ -49,7 +51,7 @@ export const waitLine = (w: ChatRow['waiting']) => (w ? `${WAIT_HEAD[w.kind]()}:
 export const REST_NAME = () => t('쉼', 'Idle')
 /** 로그인이 풀려 멈춘 대화: 사용자가 로그인해야 이어 간다 (할 일 104) */
 const LOGIN_NAME = () => t('오류 · 로그인 필요', 'Error · sign-in needed')
-export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback' | 'unopened' | 'handedTo' | 'fix'>>) => (c.unopened ? t('열면 기본 점검 시작', 'Starts its check when opened') : c.wait || asksMe(c) ? USER_WAIT() : fixesMe(c) ? LOGIN_NAME() : c.handedTo ? t('넘김', 'Handed over') : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
+export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback' | 'unopened' | 'handedTo' | 'fix' | 'cloud'>>) => cloudLine(c) ?? (c.unopened && c.state === 'idle' && !c.wait && !asksMe(c) && !c.tasks ? t('열면 기본 점검 시작', 'Starts its check when opened') : c.wait || asksMe(c) ? USER_WAIT() : fixesMe(c) ? LOGIN_NAME() : c.handedTo ? t('넘김', 'Handed over') : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
 
 /** 대화 상태: 작업 중은 진행 점, 사용자 차례(허락 · 계획)는 주황 점, 오류는 위험 색 글자, 나머지는 옅은 이름 */
 export function ChatStateMark({ state, label, name: given }: { state: ChatState; label?: boolean; name?: string }) {
@@ -74,7 +76,7 @@ export const costName = (usd: number, billed = false) => billed
 /** 글 복사 (내 지시 · 에이전트 글 · 계획). 누르면 잠깐 체크. labeled = 답 말풍선 아래 줄의 늘 보이는 「복사」(아이콘 + 글, 폰에서도, 12/2 시안 E) */
 export function CopyButton({ text, labeled = false }: { text: string; labeled?: boolean }) {
   const [done, setDone] = useState(false)
-  const copy = () => void navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500) }, () => undefined)
+  const copy = () => void copyText(text).then((ok) => { if (ok) { setDone(true); setTimeout(() => setDone(false), 1500) } })
   if (labeled) return <TextButton className="ac-answer-copy" data-ui="글 복사" aria-label={t('답 복사 (Markdown)', 'Copy answer (Markdown)')} onClick={copy}>{done ? Icon.check : Icon.copy}{done ? t('복사했습니다', 'Copied') : t('복사', 'Copy')}</TextButton>
   return <IconButton sm className="ac-copy" data-ui="글 복사" data-tip={done ? t('복사했습니다', 'Copied') : t('복사', 'Copy')} aria-label={t('복사', 'Copy')} onClick={copy}>{done ? Icon.check : Icon.copy}</IconButton>
 }
@@ -93,12 +95,7 @@ export const useProjects = () => useQuery({ queryKey: qk.researches, queryFn: ()
 /** 대화 목록 · 머리에 보일 프로젝트 이름 (앱 고치기 대화는 「앱」) */
 export const projectName = (rid: string, projects?: { id: string; title: string }[]) => (rid === APP_RID ? t('앱', 'App') : rid === CENTRAL_RID ? t('중앙', 'Central') : rid === DEBATE_RID ? t('토론', 'Debate') : rid === LIBRARY_RID ? t('지식', 'Knowledge') : projects?.find((p) => p.id === rid)?.title ?? rid)
 
-/**
- * 대화의 종류 이름 (「이 대화」 기본정보의 종류 칸): 기록의 질문 · 지시가 연 대화와 직접 연 대화.
- * 오른쪽 사이드바 대화 목록은 12/2부터 이 종류로 묶지 않고 하나의 목록이다(디자인 기준 「목록은 묶음 없이 하나」, 예외는 상태 묶음뿐)
- */
-export const chatGroupName = (c: Pick<ChatRow, 'record'>) => c.record ? t('기록의 질문 · 지시', 'Record questions and instructions') : t('직접 연 대화', 'Conversations you opened')
-export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackground(c) ? 1 : 2)
+export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackground(c) || inCloud(c) ? 1 : 2)
 
 /** 줄의 상태 점: 사용자 차례 · 열어 보지 않은 끝은 주황 점, 그 밖은 ChatStateMark (작업 중 파랑 · 오류 빨강, 종료 · 대기는 없음) */
 export function ChatLineDot({ c }: { c: ChatRow }) {
@@ -116,10 +113,13 @@ export function ChatLineMark({ rid, projects, dot }: { rid: string; projects?: {
 /** 일하는 중에 보관을 고른 대화 (할 일 101) */
 export const ARCHIVE_LATER = () => t('끝나면 보관', 'Archives when done')
 
+/** 「수정 검토」의 댓글로 시작한 대화 (12/28): 제목이 노트 이름이라 직접 연 대화와 갈리게. 대화 머리와 목록 줄이 함께 쓴다 */
+export const CommentTag = () => <Tag line data-ui="댓글 태그" title={t('「수정 검토」의 댓글로 시작한 대화', 'Started by a comment in edit review')}>{t('댓글', 'Comment')}</Tag>
+
 /** 목록 한 줄: 대상 표지(모서리에 상태 점) · 이름, 아래 줄에 무엇을 기다리는지(상태) · +n −n · 시각. 대상 이름은 표지의 툴팁 (12/2, 그 전에는 「전체」 보기에서 상태 글 뒤에 적었다) */
 /** withRid: 그 프로젝트의 목록에 함께 보는 대화(scope.also)로 들어온 줄이면 「함께 봄」을 단다 (명세 59) */
 /** task: 이 대화가 맡은 작업 (명세 114, 프로젝트의 대화 목록): 상태를 아래 줄에, 「작업 열기 ›」를 오른쪽에 */
-export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task }: { c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; task?: TaskListRow; pick?: { on: boolean; disabled?: string; toggle(): void }; withRid?: string }) {
+export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task, hit }: { /** 찾은 말이 든 줄 (대화 찾기) */ hit?: string; c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; task?: TaskListRow; pick?: { on: boolean; disabled?: string; toggle(): void }; withRid?: string }) {
   const [editing, setEditing] = useState(false)
   const { rename } = useChatActions(c.id)
   const projects = useProjects()
@@ -132,13 +132,13 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task }
       disabled={!!pick?.disabled} aria-pressed={pick ? pick.on : undefined} onClick={pick ? pick.toggle : onOpen}>
       <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<ChatLineMark rid={c.rid} projects={projects} dot={<ChatLineDot c={c} />} />
         <span className={`label${editing ? ' hide' : ''}`}>{c.title}</span></span>
-      <span className="ac-line-meta">
-        {withRid && c.rid !== withRid && <><Tag dim data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
-        {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{said && `${said} · `}{c.machine ?? stateName(c)}{c.archiveLater && ` · ${ARCHIVE_LATER()}`}
-        {(c.added > 0 || c.removed > 0) && <> · <Delta added={c.added} removed={c.removed} /></>}
-        {` · ${relativeTime(Date.parse(c.updated))}`}
+      <LineMeta link={linked ? workName(c) : null}>
+        <span className="ac-line-state">{c.comment && <><CommentTag /> </>}{withRid && c.rid !== withRid && <><Tag dim data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
+        {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{said && `${said} · `}{c.machine ?? stateName(c)}{c.archiveLater && ` · ${ARCHIVE_LATER()}`}</span>
+        {(c.added > 0 || c.removed > 0) && <span> · <Delta added={c.added} removed={c.removed} /></span>}
+        <span className="ac-line-time">{` · ${relativeTime(Date.parse(c.updated))}`}</span>
         {task && <> · {t('작업', 'Task')} <StatusDot s={task.dot} name={task.text} /> {task.text}</>}
-      </span>{c.archived && c.summary && <span className="ac-line-sum" data-ui="결과 요약">{c.summary.split('\n')[0]}</span>}
+      </LineMeta>{hit ?<span className="ac-line-sum" data-ui="찾은 줄">{hit}</span> : c.archived && c.summary && <span className="ac-line-sum" data-ui="결과 요약">{c.summary.split('\n')[0]}</span>}
       {/* 사용자 차례면 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 위 줄 이름은 「사용자 대기」 하나, 무엇을 해야 하는지는 이 줄의 머리(허락 · 계획 · 질문) */}
       {c.waiting && !c.archived && <span className="ac-line-wait" data-ui="기다리는 것">{waitLine(c.waiting)}</span>}
     </button>
@@ -147,7 +147,7 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task }
   // 목록 줄의 고치기 (10/28 피드백 21:19, 시안 5절): 줄에 마우스를 올리면 오른쪽 위에 연필.
   // 지우기는 줄마다 두지 않고 보관함에서 골라 한꺼번에 (10/28 시안 4절 코멘트 "보관된 채팅만 지울 수 있게")
   return (
-    <div className={`ac-line-wrap${task ? ' has-task' : linked ? ' has-link' : ''}`}>
+    <div className={`ac-line-wrap${task ? ' has-task' : ''}`}>
       {line}
       {linked && <WorkLink c={c} className="ac-line-link" />}
       {task && <TextButton sm className="ac-line-task" data-ui="작업 열기" onClick={() => go({ page: 'task', rid: withRid ?? c.rid, task: task.task.id })}>{t('작업 열기 ›', 'Open task ›')}</TextButton>}
@@ -230,7 +230,9 @@ export function askNotify(): void {
 }
 
 /** 알릴 바뀜: 일하던(돌거나 기다리거나 줄 선) 대화가 내 차례(허락 · 계획) · 끝남 · 오류로. 알리지 않으면 null */
-export function notifyWhy(before: ChatState | undefined, c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'waiting'>>): string | null {
+export function notifyWhy(before: ChatState | undefined, c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'waiting' | 'cloud'>>, asksNow = false): string | null {
+  // 클라우드로 옮긴 것은 끝난 것이 아니다. 새로 물었거나(asksNow) 결과가 오면 그때 알린다 (last가 도는 것으로 적는다)
+  if (before && inCloud(c)) return asksNow ? [stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ') : null
   if (!before || before === c.state) return null
   if (c.state === 'waiting') return [stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ')
   if (!isLive(before)) return null
@@ -249,21 +251,21 @@ export function useAgentNotify(): void {
   useEffect(() => {
     if (!list) return
     const before = last.current
-    last.current = new Map(list.map((c) => [c.id, c.state]))
+    last.current = new Map(list.map((c) => [c.id, inCloud(c) ? 'running' : c.state]))
     // 소리 (12/18 피드백, 안 가): 답할 대화가 새로 생길 때만. OS 알림이 뜨면 그 기본음에 맡기고, 뜨지 않는 때(창을 보는 중 · 알림을 끔 · 막힘)는 앱의 두 음
     const asked = askedBefore.current
     const asks = new Map(countedChats(list).map((c) => [c.id, toAnswer(c)]))
     askedBefore.current = asks
     const fresh = new Set(asked ? newlyAsks(asked, asks, isWatching) : [])
     const canShow = !!before && notifyOn() && notifyPermission() === 'granted' && !appInView()
-    const news = canShow ? list.flatMap((c) => { const why = notifyWhy(before.get(c.id), c); return why ? [{ c, why }] : [] }) : []
+    const news = canShow ? list.flatMap((c) => { const why = notifyWhy(before.get(c.id), c, fresh.has(c.id)); return why ? [{ c, why }] : [] }) : []
     const sound = soundPlan(fresh, news.map(({ c }) => c.id))
     if (sound.chime) void soundForUser()
     for (const { c, why } of news) {
       const silent = !(sound.loud.has(c.id) && claimSound())
       const show = (body: string) => { showOsNotice({ title: c.title, body, tag: `agent-${c.id}`, silent, onClick: () => go({ page: 'agent', id: c.id }) }) }
       // 답을 마쳤으면 마지막 글 앞부분을 함께
-      if (c.state !== 'idle') { show(why); continue }
+      if (c.state !== 'idle' || inCloud(c)) { show(why); continue }
       agentChatsApi.get(c.id).then((chat) => {
         const text = [...chat.items].reverse().find((i): i is Extract<ChatItem, { kind: 'text' }> => i.kind === 'text' && !i.sub)?.text
         show(text ? `${why} · ${text.replace(/\s+/g, ' ').slice(0, 140)}` : why)

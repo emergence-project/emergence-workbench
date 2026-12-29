@@ -2,7 +2,7 @@
 import type { FeedbackItem } from './api'
 import { useChat } from './AgentChatParts'
 import { useFeedbackChat } from './FeedbackAgentLine'
-import { whenOf } from './FeedbackConversation'
+import { whenOf } from './feedbackFormat'
 import { sinceReport } from './feedbackChatPart'
 import { t } from './i18n'
 import { LinkText } from './memo'

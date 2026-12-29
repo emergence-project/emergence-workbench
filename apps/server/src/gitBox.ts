@@ -29,6 +29,12 @@ const under = (p: string) => `(subpath ${q(p)})`
 const KEPT = ['hooks', 'config', 'config\\.lock', 'config\\.worktree', 'commondir', 'modules', 'info']
 const anyCase = (s: string) => s.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`)
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const regex = (s: string) => `(regex ${JSON.stringify(s).replace(/^"/, '#"').replace(/\\\\/g, '\\')})`
+const DOT_GIT = anyCase('.git').replace('.', '\\.')
+/** 커밋이 쓰는 본체의 폴더와, 제 git 폴더 바로 아래의 파일. 이름을 하나씩 적는다: 폴더를 본체로 꾸미고 그 안의 잠긴 파일로 링크를 걸어도 쓰지 못하게 */
+const BODY = ['objects', 'refs', 'logs', 'reftable']
+// 커밋을 끝낼 때 지우는 것까지 (git 2.54 builtin/commit.c · sequencer.c sequencer_post_commit_cleanup). merge · cherry-pick · rebase 중에는 git이 고른 파일만의 커밋을 거절하므로 그 표시(MERGE_HEAD · CHERRY_PICK_HEAD)는 없다
+const BODY_FILES = '(HEAD|index|COMMIT_EDITMSG|AUTO_MERGE|SQUASH_MSG|MERGE_MSG|REVERT_HEAD|next-index-[0-9]+|sharedindex[._][^/]+)(\\.lock)?'
 
 /** git이 저절로 하는 일 가운데 작업 폴더의 것을 따라가는 것을 끈다. 서명은 열쇠를 읽어야 해서 하지 않는다 (격리 안의 커밋도 같다) */
 export const QUIET = ['core.fsmonitor=false', 'core.hooksPath=/dev/null', 'submodule.recurse=false', 'fetch.recurseSubmodules=false', 'push.recurseSubmodules=no', 'gc.auto=0', 'maintenance.auto=false', 'commit.gpgSign=false']
@@ -55,18 +61,24 @@ export function netError(e: unknown): Error {
   return new Error(`git could not exchange with the remote repository.\n${lines.length ? lines.join('\n') : 'Its output is not shown, because it may quote files outside the work folder.'}`)
 }
 
-/** 격리 규칙 글. net = GitHub와 주고받는 git. shell = 앱 저장소에서 받는 fetch: git이 보내는 쪽 git을 sh로 띄운다. run = git 말고 돌릴 명령 하나. also = 함께 쓸 폴더. wall = 대화의 벽: 읽기도 그 대화가 읽는 곳만 (codexCommit.ts) */
-export function gitProfile(dir: string, configDir: string, o: { net?: boolean; shell?: boolean; run?: string; also?: string; wall?: { closed: string[]; opened: string[] } } = {}): string {
+/** 격리 규칙 글. net = GitHub와 주고받는 git. shell = 앱 저장소에서 받는 fetch: git이 보내는 쪽 git을 sh로 띄운다. run = git 말고 돌릴 명령 하나. also = 함께 쓸 폴더. wall = 대화의 벽: 읽기도 그 대화가 읽는 곳만 (codexCommit.ts). body = 작업 폴더 밖에 있는 제 git 폴더와 본체 (agentSandbox.ts ownGitDirs) */
+export function gitProfile(dir: string, configDir: string, o: { net?: boolean; shell?: boolean; run?: string; also?: string; body?: { gitDir: string; commonDir: string }; wall?: { closed: string[]; opened: string[] } } = {}): string {
   const at = real(dir), git = gitHere(), home = os.homedir()
+  // 본체는 통째로 열지 않는다: 커밋이 쓰는 자리만 실제 자리로 연다. 에이전트가 쓸 수 있는 폴더를 본체로 꾸며도, 거기 둔 링크나 그 안의 다른 저장소에는 쓰지 못한다
+  const body = o.body && { own: real(o.body.gitDir), common: real(o.body.commonDir) }
   const login = LOGIN.map((p) => path.join(home, p)), secret = homeDenied().filter((p) => !o.net || !login.some((l) => p === l || p.startsWith(l + path.sep)))
   const open = [at, ...(o.also ? [real(o.also)] : [])]
   return ['(version 1)', '(allow default)', '(deny file-write*)',
     `(allow file-write* ${open.map(under).join(' ')} (literal "/dev/null"))`,
-    `(deny file-write* (regex ${JSON.stringify(`^${literal(at)}/${anyCase('.git').replace('.', '\\.')}/(${KEPT.map(anyCase).join('|')})(/|$)`).replace(/^"/, '#"').replace(/\\\\/g, '\\')}))`,
+    ...(body ? [
+      `(allow file-write* ${[...new Set([body.own, body.common])].flatMap((d) => BODY.map((n) => under(path.join(d, n)))).join(' ')} ${under(path.join(body.own, 'sequencer'))} ${regex(`^${literal(body.own)}/${BODY_FILES}$`)} ${regex(`^${literal(body.common)}/packed-refs(\\.lock|\\.new)?$`)})`,
+      `(deny file-write* ${[...new Set([body.own, body.common])].flatMap((d) => [regex(`^${literal(d)}/(${[...KEPT, 'gitdir'].map(anyCase).join('|')})(/|$)`), regex(`^${literal(d)}/(.*/)?${DOT_GIT}(/|$)`)]).join(' ')})`,
+    ] : []),
+    `(deny file-write* ${regex(`^${literal(at)}/${DOT_GIT}/(${KEPT.map(anyCase).join('|')})(/|$)`)})`,
     // 벽: 닫고, 여는 곳을 열고, 그 안의 열쇠 · 앱 설정은 아래 줄이 다시 닫는다. 무늬로 적은 닫는 곳은 통째로 닫는 임시 폴더 안이다
     ...(o.wall ? [`(deny file-read-data ${o.wall.closed.filter((p) => !p.includes('*')).map(under).join(' ')})`, `(allow file-read-data ${o.wall.opened.map(under).join(' ')})`] : []),
     `(deny file-read-data ${[real(configDir), ...secret].map(under).join(' ')})`,
-    `(allow file-read-data ${open.map(under).join(' ')})`,
+    `(allow file-read-data ${[...open, ...(body ? [body.own, body.common] : [])].map(under).join(' ')})`,
     ...(o.net ? [] : [
       '(deny network*)',
       '(deny process-exec*)',
@@ -97,7 +109,7 @@ export function gitBoxEnv(dir: string, env: NodeJS.ProcessEnv = process.env): Re
 }
 
 /** 작업 폴더의 파일을 바꾸는 명령 하나를 같은 격리 안에서 (rm · mv · tee): 확인한 뒤 링크로 바꿔 놓아도 폴더 밖은 바뀌지 않는다 */
-function change(dir: string, at: string, run: string, args: string[], o: { also?: string; input?: string } = {}): Promise<void> {
+function change(dir: string, at: string, run: string, args: string[], o: { also?: string; input?: string | Buffer } = {}): Promise<void> {
   return new Promise((ok, fail) => {
     const p = execFile('/usr/bin/sandbox-exec', ['-p', gitProfile(dir, at, { run, ...(o.also && { also: o.also }) }), run, ...args], { cwd: '/', timeout: 120_000 }, (e) => (e ? fail(e) : ok()))
     // 명령이 글을 다 읽기 전에 끝나면 EPIPE가 난다. 듣는 곳이 없으면 서버가 꺼진다. 명령의 실패는 위의 콜백이 알린다
@@ -113,12 +125,17 @@ export async function removeIn(dir: string, files: string[]): Promise<void> {
   for (let i = 0; i < files.length; i += 500) await change(dir, at, '/bin/rm', ['-f', '--', ...files.slice(i, i + 500).map((f) => path.join(dir, f))])
 }
 
-/** 작업 폴더에 파일 하나를 쓴다 */
-export async function writeIn(dir: string, file: string, text: string): Promise<void> {
+/** 작업 폴더에 파일 하나를 쓴다. mode를 주면 그 모드로 둔다 (있던 파일을 덮으면 옛 모드가 남는다) */
+export async function writeIn(dir: string, file: string, text: string | Buffer, mode?: '644' | '755'): Promise<void> {
   const to = path.join(dir, file), at = boxed(dir)
-  if (!at) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); return }
+  if (!at) {
+    fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text)
+    if (mode) fs.chmodSync(to, mode)
+    return
+  }
   await change(dir, at, '/bin/mkdir', ['-p', '--', path.dirname(to)])
   await change(dir, at, '/usr/bin/tee', ['--', to], { input: text })
+  if (mode) await change(dir, at, '/bin/chmod', [mode, to])
 }
 
 /**

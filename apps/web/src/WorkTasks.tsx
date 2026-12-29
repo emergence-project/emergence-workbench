@@ -226,6 +226,12 @@ export function TaskDiagnostics({ diagnostics }: { diagnostics: readonly TaskDia
 
 export type TaskDraft = Partial<NewTask> & { mode?: 'new' | 'proposal' | 'next'; from?: Task; nextIndex?: number }
 
+/** 「고쳐서 승인」으로 여는 창의 처음 값: 에이전트가 제안한 완료 조건 */
+export const proposalDraft = (from: Task): TaskDraft => {
+  const ends = from.proposal?.endCondition ?? []
+  return { mode: 'proposal', from, endCondition: ends.length === 1 ? ends[0] : ends.map((c, i) => `${i + 1}) ${c}`).join('\n') }
+}
+
 /**
  * 맡기기 창: 제목 · 주제 · 맡을 에이전트 · 작업 내용 · 완료 조건(직접 적기 / 에이전트가 먼저 제안) · 참고 자료 · 하지 말 것.
  * 다음 지시를 고쳐 맡길 때와 완료 조건 제안을 고쳐 승인할 때도 같은 창을 쓴다.

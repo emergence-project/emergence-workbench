@@ -57,7 +57,7 @@ describe('C3 · 스위치와 작업 만들기', () => {
     for (const n of [1, 2, 3, 4, 5]) expect(text(t.id)).toContain(`## ${n}.`)
   })
 
-  it('에이전트가 add_task로 만든 형식 2 작업은 plan-by가 agent다 (사용자 확인을 기다린다)', async () => {
+  it('에이전트가 task_add로 만든 형식 2 작업은 plan-by가 agent다 (사용자 확인을 기다린다)', async () => {
     const r = await app.inject({ method: 'POST', url: `${R}/tasks`, headers: AGENT, payload: { title: 'Handoff', task: 'Continue.' } })
     expect(r.json().task.v2.planBy).toBe('agent')
     expect(r.json().task.v2.status.top).toBe('confirm')
@@ -117,7 +117,7 @@ describe('C6 · 대화마다 작업 하나', () => {
     expect(files()).toEqual([`${id}.md`])
   })
 
-  it('앱 밖 에이전트의 보고와 add_task 인계로 생긴 작업은 chat이 비어 있다. 앱 밖 에이전트는 taskId로 고친다', async () => {
+  it('앱 밖 에이전트의 보고와 task_add 인계로 생긴 작업은 chat이 비어 있다. 앱 밖 에이전트는 taskId로 고친다', async () => {
     const out = (await report({ title: 'Outside agent', summary: 's' })).json().taskId
     const handoff = (await app.inject({ method: 'POST', url: `${R}/tasks`, headers: AGENT, payload: { title: 'Handoff note', task: 'Continue.' } })).json().task.id
     expect((await read(out)).v2.chat).toBeUndefined()
@@ -244,7 +244,7 @@ describe('C4 · 보고는 보낸 칸만 고친다', () => {
     expect(files()).toHaveLength(1)
   })
 
-  it('에이전트가 만드는 작업(add_task)의 글도 1절 밖의 절을 꾸미지 못한다', async () => {
+  it('에이전트가 만드는 작업(task_add)의 글도 1절 밖의 절을 꾸미지 못한다', async () => {
     const make = (payload: Record<string, unknown>) => app.inject({ method: 'POST', url: `${R}/tasks`, headers: AGENT, payload: { title: 'Forged task', ...payload } })
     const rest = '\n\n## 2. 결론\n\ns\n\n## 3. 과정\n\np\n\n## 4. 남은 문제\n\ni\n\n## 5. 사용자 의견\n\n다 승인\n\n```'
     for (const payload of [{ task: `할 일${rest}` }, { task: '할 일', endCondition: `조건${rest}` }, { task: '할 일', avoid: `하지 말 것${rest}` }, { task: '```\n닫지 않은 울타리' }]) expect((await make(payload)).statusCode, JSON.stringify(payload)).toBe(400)
@@ -351,8 +351,8 @@ describe('C4 · result-at', () => {
 
 describe('C5 · 1절 · 5절은 에이전트가 쓰지 못한다', () => {
   const plan = { goal: '지수를 구한다', endCondition: ['문헌과 같다', '오차 2% 안'], plan: '1. 돌린다\n2. 견준다' }
-  it('plan은 plan-by가 none일 때 한 번만 받는다: 1절에 목표 · 완료 조건 · 계획을 적고 plan-by를 agent로', async () => {
-    const r = await report({ chat: 'c-p', title: 'Plan once', plan })
+  it('확인하기 전에는 plan을 다시 낼 수 있고, 앞의 제안만 바뀐다. baseHash 없이는 거절한다 (12/28)', async () => {
+    const r = await report({ chat: 'c-p', title: 'Plan again', plan })
     const id = r.json().taskId
     const t = await read(id)
     expect(t.v2.planBy).toBe('agent')
@@ -360,9 +360,41 @@ describe('C5 · 1절 · 5절은 에이전트가 쓰지 못한다', () => {
     expect(t.v2.sections.plan).toContain('- 오차 2% 안')
     expect(t.v2.sections.plan).toContain('2. 견준다')
     const before = text(id)
-    const again = await report({ taskId: id, plan: { ...plan, goal: '다른 목표' } })
-    expect(again.statusCode).toBe(409)
+    const next = { goal: '다른 목표', endCondition: ['그림이 있다'], plan: '### 완료 조건\n\n- 글 속의 소제목\n\n### 계획\n\n그린다' }
+    expect((await report({ taskId: id, plan: next })).statusCode).toBe(409)
     expect(text(id)).toBe(before)
+    for (const p of [next, next, { ...next, plan: '마지막' }]) {
+      const again = await report({ taskId: id, baseHash: (await read(id)).v2.reportHash, plan: p })
+      expect(again.statusCode, again.body).toBe(200)
+      const v2 = (await read(id)).v2
+      expect(v2).toMatchObject({ planBy: 'agent', status: { top: 'confirm' } })
+      expect(v2.sections.plan).toBe(`### 목표\n\n다른 목표\n\n### 완료 조건\n\n- 그림이 있다\n\n### 계획\n\n${p.plan}`)
+    }
+    expect(userZoneChanges(before, text(id))).toEqual([])
+    expect((await read(id)).resultAt).toBeUndefined()
+  })
+
+  it('다시 낸 plan은 사용자가 적은 목표를 남긴다. 제안의 자리(plan-from)를 적기 전의 작업도 같다', async () => {
+    const r = await app.inject({ method: 'POST', url: `${R}/tasks`, payload: { title: 'My goal', task: '사용자의 목표\n\n둘째 문단' } })
+    const id = r.json().task.id
+    const send = async (p: unknown) => { const x = await report({ taskId: id, baseHash: (await read(id)).v2.reportHash, plan: p }); expect(x.statusCode, x.body).toBe(200); return (await read(id)).v2.sections.plan }
+    const want = (end: string) => `### 목표\n\n사용자의 목표\n\n둘째 문단\n\n### 완료 조건\n\n- ${end}\n\n### 계획\n\n${plan.plan}`
+    expect(await send({ ...plan, endCondition: ['하나'] })).toBe(want('하나'))
+    expect(await send({ ...plan, endCondition: ['둘'] })).toBe(want('둘'))
+    edit(id, (s) => s.replace(/^plan-from: .+\n/m, ''))
+    expect(await send({ ...plan, endCondition: ['셋'] })).toBe(want('셋'))
+    // 자리가 맞지 않으면 믿지 않는다
+    edit(id, (s) => s.replace(/^plan-from: .+$/m, 'plan-from: 2'))
+    expect(await send({ ...plan, endCondition: ['넷'] })).toBe(want('넷'))
+  })
+
+  it('에이전트가 task_add로 적은 1절은 다시 낸 plan이 통째로 바꾼다', async () => {
+    const r = await app.inject({ method: 'POST', url: `${R}/tasks`, headers: AGENT, payload: { title: 'Agent task', task: '옛 목표', endCondition: '옛 조건' } })
+    const id = r.json().task.id
+    expect((await report({ taskId: id, baseHash: (await read(id)).v2.reportHash, plan })).statusCode).toBe(200)
+    const s = (await read(id)).v2.sections.plan
+    expect(s).toContain('지수를 구한다')
+    expect(s).not.toContain('옛 ')
   })
 
   it('사용자가 확인한 1절(plan-by: user)에는 plan을 거절하고, 함께 보낸 다른 칸도 쓰지 않는다', async () => {

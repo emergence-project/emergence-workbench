@@ -5,7 +5,7 @@ import { aboutPlaceOf } from '../about/places'
 import { INTRO_SUB } from '../AboutParts'
 import { AboutHeadCount, ReviewFlag, useUnchecked } from '../AboutPage'
 import { AgentGuideTab } from '../AgentEnvironments'
-import { guidePageName, guidePageOf, guideRoute } from '../agentGuideNames'
+import { guidePageName, guidePageOf, guideRoute, guideShown } from '../agentGuideNames'
 import { appDocsApi, type ChatRow } from '../api'
 import { monthDay } from '../format'
 import { t } from '../i18n'
@@ -19,16 +19,21 @@ import { qk } from '../queries'
 import { go, href, type Route } from '../router'
 import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, UnreadBar, useChats } from './docParts'
 import { AgentGroups, agentGroups } from './AgentGroups'
-import { claimKey, DocTalkButton, useAppChats, useSpecClaims } from './claims'
+import { claimKey, useDocTalk, useAppChats, useSpecClaims } from './claims'
 import { DocView, docLinks, QuoteFold, Reading } from './DocView'
 import { DocsHome } from './DocsHome'
 import { atTime } from './docTime'
 import { AskPage, StatusPage, TodoPage } from './StatusPages'
-import { ABOUT_TAB, attachments, GUIDES_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, STATUS_TAB, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
+import { HistoryPage } from './HistoryPage'
+import { LIBRARY_VIEW } from '../LibraryDocs'
+import { LibraryDocPage } from './LibraryDocPage'
+import { ABOUT_TAB, attachments, GUIDES_TAB, HISTORY_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, STATUS_TAB, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
 import { docText, readVision, type Vision } from './text'
 import { askEdit } from './drafts'
 import { useDocs } from './useDocs'
 import { useSend } from './write'
+import { useScreenBar } from '../phone/screen'
+import { Icon } from '../icons'
 
 type DocsRoute = Extract<Route, { page: 'docs' }>
 /** 화면이 저마다 다른 탭. 그 밖의 탭은 index.yaml의 모양(묶음 · 글 하나 · 폴더)대로 그린다 */
@@ -36,24 +41,37 @@ const GOALS = 'goals', SPECS = 'specs'
 /** 에이전트가 받는 지침을 설명하는 소개의 글 */
 const GUIDES_ABOUT = 'agents/agent-guides'
 
+/** 폰: 이름과 「에이전트와 대화하기」는 머리줄과 ⋯에 있다. 화면마다 훅의 수가 달라지지 않게 따로 둔다 */
+function DocsBar({ title, talk, claims, chats }: { title: string; talk: boolean; claims: ReturnType<typeof useSpecClaims>; chats: ReturnType<typeof useChats> }) {
+  const at = useDocTalk({ file: TODO_FILE, title: t('할 일', 'To-dos'), kind: 'file' }, claims, chats)
+  useScreenBar({ title, items: [talk && { label: t('에이전트와 대화하기', 'Talk with an agent'), ui: '글의 대화', lead: Icon.sparkList, onClick: at.start }] })
+  return <>{at.sheet}</>
+}
+
 /** 앱 문서 (명세 133): 앱 개발의 글을 한자리에서 읽고, 글을 열어 고치고 승인한다 */
 export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; rightOpen: boolean; onSaved(m: string): void }) {
   const { query, list, model } = useDocs()
   const phone = usePhone(), talks = useAppChats(model.admin), claims = useSpecClaims(), chats = useChats(model.admin)
   const view = route.view ?? (model.admin ? HOME_TAB : ABOUT_TAB)
-  // 관리자 앱이 아니면 에이전트 지침 탭이 없다: 같은 내용을 설명하는 소개의 글로 간다
-  const elsewhere = view === GUIDES_TAB && !!query.data && !model.admin
+  // 관리자 앱이 아니면 앱 개발의 지침 화면이 없다: 지침을 설명하는 소개의 글로 간다
+  const asked = view === GUIDES_TAB && route.id ? guidePageOf(route.id) : undefined
+  const elsewhere = !!asked && !!query.data && !guideShown(asked, model.admin)
   useEffect(() => { const at = elsewhere && aboutPlaceOf(GUIDES_ABOUT); if (at) location.replace(href({ page: 'about', part: at.part, anchor: at.anchor })) }, [elsewhere])
   if (view === 'ask' && route.id) return <AskPage model={model} id={route.id} />
+  if (view === LIBRARY_VIEW) return <LibraryDocPage file={route.id} onSaved={onSaved} />
   if (view === 'todo') return <TodoPage model={model} id={route.id} />
-  if (view === 'doc' && route.id) return <DocView key={`${route.id}\0${route.from ?? ''}`} model={model} path={route.id} from={route.from} at={route.at} rightOpen={rightOpen} onSaved={onSaved} />
+  if (view === 'doc' && route.id) {
+    // 「맡은 명세」 같은 링크는 경로만 안다: main에 없는 글이면 그 초안을 연다 (12/28 피드백: 명세가 사라진 것처럼 보였다)
+    const from = route.from ?? model.draftAt(route.id)
+    return <DocView key={`${route.id}\0${from ?? ''}`} model={model} path={route.id} from={from} at={route.at} list={query} rightOpen={rightOpen} onSaved={onSaved} />
+  }
   // 글 하나인 탭(결정 기록)은 그 글을 바로 연다: 연필과 정보가 다른 글과 같은 자리에 있다
   const only = route.id ? undefined : model.raw(view)?.file
   if (only) return <DocView key={only} model={model} path={only} rightOpen={rightOpen} onSaved={onSaved} />
   const tab = model.tab(view), bundle = route.id ? model.bundle(view, route.id) : undefined, page = view === ABOUT_TAB && route.id ? model.aboutPage(route.id) : undefined
   const area = view === 'area' && route.id ? route.id : undefined
   // 에이전트 지침은 제목까지 스스로 그린다
-  const guide = view === GUIDES_TAB && route.id ? guidePageOf(route.id) : undefined, guides = view === GUIDES_TAB && !!tab && (!route.id || !!guide)
+  const guide = elsewhere ? undefined : asked, guides = view === GUIDES_TAB && !!tab && (!route.id || !!guide)
   const up = (id: string) => { const x = model.tab(id); return x && <><TextButton href={href(id === ABOUT_TAB ? { page: 'about' } : { page: 'docs', view: id })}>{x.name}</TextButton> / </> }
   // 관리자 앱인지 알기 전에는 어느 첫 화면인지 모른다: 이름만 보인다
   const waiting = query.isPending && !route.view
@@ -65,9 +83,9 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
         <PaneHead className="about-tools" ui="머리줄">
           <span className="crumb">{area ? route.tab && up(route.tab) : (guide || bundle || page) && up(view)}<b>{title}</b></span>
           {(bundle?.locked || guide?.kind === 'locks' || (!route.id && tab?.locked)) && <LockMark />}
-          {(view === ABOUT_TAB || (phone && talks && view === STATUS_TAB)) && <span className="ad-acts" data-ui="글에 하는 일">{view === ABOUT_TAB ? <AboutHeadCount current={undefined} />
-            : <DocTalkButton doc={{ file: TODO_FILE, title: t('할 일', 'To-dos'), kind: 'file' }} claims={claims} chats={chats} />}</span>}
+          {view === ABOUT_TAB && <span className="ad-acts" data-ui="글에 하는 일"><AboutHeadCount current={undefined} /></span>}
         </PaneHead>
+        {phone && <DocsBar title={title} talk={!!talks && view === STATUS_TAB} claims={claims} chats={chats} />}
         {list?.prs.error && <div className="file-notice" data-ui="받지 못함"><span title={list.prs.error}>{list.fetchedAt ? t(`GitHub에 닿지 못해 ${atTime(list.fetchedAt)}에 받은 글을 보입니다.`, `GitHub cannot be reached; showing the docs received ${atTime(list.fetchedAt)}.`) : t('GitHub에 닿지 못해 마지막으로 받은 글을 보입니다.', 'GitHub cannot be reached; showing the docs received last.')}{model.editable && ` ${t('승인과 저장은 이 컴퓨터에 두었다가 연결되면 보냅니다.', 'Approvals and saves are kept on this computer and sent when the connection is back.')}`}</span><TextButton data-ui="다시 받기" onClick={() => void query.refetch()}>{t('다시 받기', 'Fetch again')}</TextButton></div>}
         {list?.docs.some((x) => x.spec?.unread) && <UnreadBar />}
         <div className="scroll">
@@ -77,7 +95,7 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
               {view === HOME_TAB && list?.fetchedAt && !list.prs.error && <span className="muted" data-ui="받은 때"> · {t(`GitHub에서 받은 때 ${atTime(list.fetchedAt)}`, `Received from GitHub ${atTime(list.fetchedAt)}`)}</span>}</p></header>}
             {query.isPending ? <Reading />
               : query.isError && view !== ABOUT_TAB ? <EmptyBox data-ui="읽지 못함"><p>{t('글의 목록을 읽지 못했습니다', 'Could not read the list of docs')}: {query.error.message}</p><TextButton onClick={() => void query.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox>
-              : guides ? <AgentGuideTab at={guide} locked={model.locked} onOpen={(to) => go(to.kind === 'doc' ? model.routeOf(to.path) : guideRoute(to))} />
+              : guides ? <AgentGuideTab at={guide} admin={model.admin} locked={model.locked} onOpen={(to) => go(to.kind === 'doc' ? model.routeOf(to.path) : guideRoute(to))} />
               : area ? <AreaView model={model} area={area} tab={route.tab ?? SPECS} />
               : bundle ? <Boxes>{bundle.docs.map((d) => <DocBox key={d.path} card={d} />)}</Boxes>
               : page ? <PageDocs page={page} />
@@ -94,6 +112,7 @@ function TabBody({ id, model }: { id: string; model: DocsModel }) {
   const raw = model.raw(id)!
   if (id === HOME_TAB) return <DocsHome model={model} />
   if (id === STATUS_TAB) return <StatusPage model={model} />
+  if (id === HISTORY_TAB) return <HistoryPage />
   if (id === ABOUT_TAB) return <About model={model} />
   if (id === GOALS) return <Goals model={model} />
   if (id === SPECS) return <Specs model={model} />

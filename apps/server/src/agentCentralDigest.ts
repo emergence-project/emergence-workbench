@@ -2,15 +2,13 @@
  * 중앙에게 넘기는 하위 대화 요약 글 (agentCentral.ts에서 떼어 냄, 11/20). 상태 없는 순수 함수만 둔다:
  * 보고 절 찾기(kidReport) · 보고 부탁 차례(nudgedLast) · 마지막 글(lastReport) · 한 줄 표지(kidSig) · 요약(digestOf) · 자르기(cut · tail).
  */
+import { REPORT_HEAD } from '@rw/core'
 import { APP_RID, type CentralKid, type ChatItem } from '@rw/core/contract/agentChats'
 
 /** 중앙에게 넘기는 하위 대화 한 줄의 마지막 글 길이 */
 export const REPORT_CHARS = 300
 /** 하위 대화가 차례 끝에 남기는 보고(「## 보고」 절)의 길이 상한. 깨우기 · chat_list에 이 안에서 자르지 않고 싣는다 (11/19) */
 export const KID_REPORT_MAX = 2000
-
-/** 보고 절의 머리 줄: 「## 보고」 (굵게 · 쌍점도 받는다) */
-const REPORT_HEAD = /^\s*(#{1,4}\s*|\*\*)(보고|Report)[:：]?(\*\*)?\s*$/
 
 /**
  * 하위 대화가 차례 끝에 남긴 보고 (agentPrompts.ts reportBrief의 「## 보고」 절, 11/19 사용자 "하위대화가 요약해서 보고").
@@ -66,7 +64,7 @@ export const kidSig = (k: CentralKid) => JSON.stringify([k.state, k.wait, k.ask?
  */
 export function digestOf(kids: CentralKid[], held = 0, seen?: ReadonlyMap<string, string>): string {
   const open = kids.filter((k) => !k.archived)
-  const wait = held ? `\n[Held app tasks waiting for free memory: ${held}; the app opens them]` : ''
+  const wait = held ? `\n[Held app tasks waiting for free memory or CPU:${held}; the app opens them]` : ''
   if (!open.length) return `[Sub-conversations: none open]${wait}`
   const same = seen ? open.filter((k) => seen.get(k.id) === kidSig(k)).length : 0
   return [same ? '[Sub-conversations; "unchanged" = same as your last turn]' : '[Sub-conversations]', ...open.map((k) => {

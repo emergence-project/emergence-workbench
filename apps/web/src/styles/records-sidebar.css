@@ -10,7 +10,18 @@
 .records-count .turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
 .records-second.picking { background: var(--bg-hover); }
 .records-second.picking .records-count { color: var(--text); font-weight: var(--fw-strong); }
-/* 넓은 메모 화면: 여럿 선택 중의 줄만 이 높이로 선다. 평소의 머릿줄은 목록 페이지의 PageHead (명세 108) */
+/* 오른쪽 사이드바에서는 이 줄이 머리줄 안에 있다 (12/28): 이름 바로 뒤에 수, 단추는 「넓게 보기」 옆에 */
+.rs-head > .rs-name-t:has(+ .rs-records) { flex: none; }
+.rs-records { flex: 1; display: flex; min-width: 0; margin-left: var(--sp-2); }
+/* 두 패널이 보일 때 이름 뒤에 붙는 문서 이름 (12/28): 길면 …로 줄고, 기록의 수와 단추는 줄지 않는다 */
+.rs-name-doc { margin-left: var(--sp-2); color: var(--text-3); font-weight: var(--fw-normal); }
+.rs-head > .rs-name-t:has(.rs-name-doc):has(+ .rs-records) { flex: 0 1 auto; }
+.rs-name-t:has(.rs-name-doc) + .rs-records { flex: 1 0 auto; }
+.rs-records > .records-second { flex: 1; height: auto; padding: 0; background: none; }
+/* 이 줄이 머리줄로 올라가 맨 앞에 온 것은 머리줄 아래 금에서 띄운다 */
+.records-panel > .records-list:first-child { padding-top: var(--sp-3); }
+.records-panel > .records-other-turns:first-child, .records-panel > .records-classify:first-child { margin-top: var(--sp-3); }
+/* 기록 화면: 여럿 선택 중의 줄만 이 높이로 선다. 평소의 머릿줄은 목록 페이지의 PageHead (명세 108) */
 .records-second.wide { height: var(--head-h); padding: 0 var(--sp-4); border-bottom: 1px solid var(--line); }
 /* 작업 목록 (명세 108): 머릿줄 왼쪽의 수와 「보기」, 카드 격자 · 표의 칸, 끝남 · 닫음 접기 줄 */
 .task-list { display: flex; flex-direction: column; min-height: 0; }
@@ -20,7 +31,7 @@
 .task-list-head > .records-count { flex: none; }
 .task-list-head > .head-pick, .task-list-head > .head-pick > .mini-select { min-width: 0; }
 /* 폰: 수와 「보기」가 첫 줄, 표 · 카드와 정렬이 둘째 줄 (12/26: 한 줄에 두면 수가 사라지고 「보기」 상자의 오른쪽이 잘렸다) */
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   .task-list > .lib-head { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--sp-2); height: auto; min-height: var(--head-h); padding-block: var(--sp-2); }
   .task-list > .lib-head > .lib-head-left { grid-column: 1 / -1; }
   .task-list > .lib-head > .lib-head-mid { grid-column: 1; justify-self: start; }
@@ -46,6 +57,10 @@
 .records-classify .a { white-space: nowrap; }
 /* 부품 예외: 누를 수 없을 때 옅게, 밑줄 없이 */
 .records-classify .a:disabled { color: var(--text-3); cursor: default; text-decoration: none; }
+/* 카드 위 한 줄: 기록이 아닌 내 차례(작업 · 문서)의 수와 링크 (12/27) */
+.records-other-turns { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin: 0 var(--sp-3) var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+.records-other-turns .muted { font-size: var(--fs-xs); }
+.records-other-turns > span { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
 .records-list { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--sp-3) var(--sp-3); }
 /* 묶음 없이 한 목록 (11/28): 순서가 뜻을 전한다 (내 차례, 고정, 나머지, 접힌 완료) */
 .record-flat { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -56,10 +71,10 @@
 .record-row.done .record-body, .record-row.split .record-body { color: var(--text-3); }
 input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .record-composer { flex: none; min-width: 0; border-top: 1px solid var(--line); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); max-height: 60%; overflow: auto; }
-.record-composer .segmented { display: flex; flex-wrap: wrap; }
-.record-composer .segmented button { flex: 1; white-space: nowrap; min-width: 0; padding-inline: var(--sp-1); justify-content: center; text-align: center; }
-/* 글 칸과 ↑는 댓글 입력란(.fbp-compose)과 같은 값. 여기는 처음 높이 두 줄만 */
-.record-composer .ac-input textarea { display: block; min-height: calc(3em + 4px); }
+/* 글 칸과 ↑는 댓글 입력란(.fbp-compose)과 같은 값. 여기는 늘 두 줄과 상자 안 여백만 (12/28). :not은 뒤에 오는 .ac-composer-sm의 min-height: 0에 덮이지 않게 */
+.record-composer .ac-input textarea { display: block; }
+.record-composer:not(.is-small) .ac-input textarea { min-height: calc(3em + 4px); }
+.record-composer:not(.is-small, .is-pick) > .ac-composer { gap: var(--sp-2); padding: var(--sp-2); }
 /* 고른 글 앞 색 동그라미와 누르면 뜨는 네 색 (10/19) */
 .record-paint-pick { position: relative; flex: none; display: flex; margin-right: var(--sp-2); }
 .record-paint-pick > .record-swatch { width: var(--fs-md); height: var(--fs-md); padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; cursor: pointer; }
@@ -90,30 +105,34 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 /* 적기 칸 아랫줄 왼쪽: 가리키기와 남길 곳 (10/15) */
 /* 부품 예외: 켜진 가리키기는 주 색 */
 .record-composer-actions .icon-btn.on { color: var(--primary); }
+/* 좁으면 「남길 곳」만 줄어든다: 종류 알약과 단추는 줄지 않는다 (12/28) */
+.record-composer-actions > :is(.ac-pop, .icon-btn, .ac-send) { flex: none; }
 .record-composer-actions > .record-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .record-composer-actions > .sp { flex: 1; }
 .record-where b { color: var(--text-2); font-weight: var(--fw-strong); }
 /* 기록 줄의 가리킨 곳 */
 .record-part { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
-.record-part svg { width: 12px; height: 12px; flex: none; }
+.record-part svg { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .record-part span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 .record-reply { margin-top: var(--sp-2); }
-/* 기록 종류 그림 (10/16): 적기 칸 종류 고르기의 글자 앞 */
-.record-kind-ico { display: inline-flex; vertical-align: -2px; margin-right: 3px; }
+/* 기록 종류 그림 (10/16): 적기 칸 종류 알약과 그 메뉴의 글자 앞 */
+.record-kind-ico { flex: none; align-self: center; display: inline-flex; }
 .record-kind-ico svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-/* 좁은 사이드바(약 340px 아래)에서는 적기 칸 종류 버튼의 아이콘을 숨기고 글자만 (10/29 09:16 피드백 안 2): 아이콘이 글자 위로 겹치지 않게 */
-.record-composer { container-type: inline-size; }
-@container (max-width: 316px) { .record-composer .segmented .record-kind-ico { display: none; } }
 /* 할 일 아래 대화 (10/19 "할 일에 에이전트에게"): 기록 대화와 같은 말풍선, 아래 입력란 */
 .kcard-thread-head > .record-actions { display: inline-flex; align-items: center; flex: none; margin-left: auto; }
 .record-stop-sq { display: block; width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 
-/* 입력란의 「할 일」 칩 (11/21 안 A3): 종류 줄 대신 켜고 끄는 버튼 하나. 켜면 선택 표시 */
-/* 부품 예외: 꺼진 칩은 글자를 옅게 */
-.record-todo-chip { flex: none; white-space: nowrap; color: var(--text-2); }
-/* 부품 예외: 켜진 칩은 글자도 굵게 (바탕 · 테두리는 Button on) */
-.record-todo-chip.on { font-weight: var(--fw-medium); }
+/* 부를 에이전트 알약 (12/26 사용자 결정): 입력란 글의 첫 줄 맨 앞에 놓이고 글은 그 폭만큼만 들여 쓴다. 남은 기록에서도 같은 모양 */
+.record-agent-pill { position: absolute; z-index: 1; top: 2px; left: 0; display: flex; padding-right: var(--sp-1); }
+.record-agent-pill .ac-pop-btn.pill { height: calc(1.5 * var(--fs-sm)); padding: 0 var(--sp-2) 0 var(--sp-1); }
+.record-called { display: inline-flex; align-items: center; gap: var(--sp-1); height: calc(1.5 * var(--fs-sm)); margin-right: var(--sp-1); padding: 0 var(--sp-2) 0 var(--sp-1); border: 1px solid var(--line-strong); border-radius: var(--r-pill); color: var(--text); font-size: var(--fs-xs); font-weight: var(--fw-normal); vertical-align: middle; white-space: nowrap; }
+.record-called .ag-logo, .record-agent-pill .ag-logo { flex: none; width: 12px; height: 12px; }
+.record-called-row { display: flex; align-items: flex-start; }
+.record-called-row > .record-called { flex: none; }
+/* 고른 글 아래에 뜬 칸 (PickBox.tsx): 상자 · 여백은 띄움 층의 것 */
+.record-composer.is-pick { max-height: none; padding: 0; border-top: 0; overflow: visible; }
+.record-composer.is-pick .ac-input textarea { min-height: 0; }
 /* 완료한 기록 접기 (11/21 안 A3): 목록 맨 아래 한 줄, 누르면 펼친다 */
 .record-done-fold > summary { cursor: pointer; padding: var(--sp-1) var(--sp-1); color: var(--text-3); font-size: var(--fs-xs); user-select: none; }
 .record-done-fold > summary .n { font-variant-numeric: tabular-nums; }
@@ -153,5 +172,7 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .records-side-turns .muted { font-size: var(--fs-xs); }
 /* 한 줄 목록은 현황 줄처럼 분류를 오른쪽 끝에 모은다 (12/12 사용자 결정). 긴 제목은 말줄임 */
 .records-side-turns li { display: flex; align-items: center; gap: var(--sp-2); }
-.records-side-turn-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.records-side-turn-title { flex: 1; min-width: 0; }
+/* 말줄임은 글을 가진 버튼에 준다: 바깥 칸에 주면 버튼이 한 덩어리로 잘려 「…」가 나오지 않는다 (12/28) */
+.records-side-turn-title > .a { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .records-side-turn-kind { flex: none; white-space: nowrap; }

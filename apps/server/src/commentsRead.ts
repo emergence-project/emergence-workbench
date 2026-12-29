@@ -4,7 +4,7 @@ import { hashOf, isBackupCopy } from './fsutil.js'
 import { ANSWER_RE, COMMENT_STATES, HIGHLIGHT_COLORS } from './commentFormat.js'
 import { WorkbenchError } from './workbench.js'
 import { hasNewAnswer, isTalkKind, isUserTurnRecord, lastAnsweringAgent } from '@rw/core'
-import { RECORD_AUTHOR_RE, RECORD_AUTHOR_REQUIRED_FROM, USER_ANSWER_BY, type CommentAnswer, type CommentEntry, type CommentFile, type CommentKind, type NoteHighlight, type PendingQuestion, type RecordFile as RecordGroup } from '@rw/core/contract/comments'
+import { RECORD_AUTHOR_RE, RECORD_AUTHOR_REQUIRED_FROM, RECORD_CHAT_RE, USER_ANSWER_BY, type CommentAnswer, type CommentEntry, type CommentFile, type CommentKind, type NoteHighlight, type PendingQuestion, type RecordFile as RecordGroup } from '@rw/core/contract/comments'
 import { t } from './i18n.js'
 import { fileCache, settledStamp, settling, statStamp } from './readCache.js'
 
@@ -116,6 +116,7 @@ export function parseComments(target: string, text: string): CommentFile {
           if (typeof m.part === 'string' && m.part) cur.part = m.part
           if (typeof m.partText === 'string' && m.partText) cur.partText = m.partText
           if (typeof m.by === 'string' && RECORD_AUTHOR_RE.test(m.by)) cur.by = m.by
+          if (cur.by && typeof m.chat === 'string' && RECORD_CHAT_RE.test(m.chat)) cur.chat = m.chat
           if (m.src === 'user' || m.src === 'app') cur.src = m.src
           if (typeof m.todo === 'string' && /^c-[\w-]+$/.test(m.todo)) cur.todo = m.todo
         } catch { /* 깨진 숨은 줄은 무시 */ }
@@ -297,7 +298,7 @@ export function pendingQuestions(root: string, kind: '질문' | '지시' = '질�
     }))
 }
 
-/** 에이전트가 물은 질문에 사용자가 답한 것 (10/16): 에이전트가 그 답을 읽고 반영한 뒤 answer_record로 끝냄으로 닫는다 */
+/** 에이전트가 물은 질문에 사용자가 답한 것 (10/16): 에이전트가 그 답을 읽고 반영한 뒤 record_answer로 끝냄으로 닫는다 */
 export function userReplies(root: string): PendingQuestion[] {
   return peekComments(root).flatMap((f) => f.comments
     .filter((c) => !!c.by && c.state === '답함' && c.answers.at(-1)?.by === USER_ANSWER_BY)

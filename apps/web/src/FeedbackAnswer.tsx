@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { api, type FeedbackItem } from './api'
 import { ComposeBox } from './parts/Conversation'
 import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
-import { centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone } from '@rw/core'
+import { approvableLines, centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone, waitingFor } from '@rw/core'
 import { t } from './i18n'
-import { useFeedbackAuto } from './FeedbackAgentLine'
+import { useFeedbackAuto, useFeedbackChat } from './FeedbackAgentLine'
+import { approvePartName, passedFirst, restName } from './feedbackRowState'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
 import { fillDraft } from './ChatComposer'
@@ -16,6 +17,9 @@ import { Segmented } from './parts/Segmented'
 import { Button, IconButton } from './parts/Button'
 
 // 피드백 항목에 답하는 부품 (11/8 처리와 대화 나누기, 시안 N7ik 3절): 지금 처리 카드의 승인 · 전후 그림, 대화 아래 입력란. 피드백 화면과 폰 내 차례가 함께 쓴다
+
+/** 「통과한 n개 승인」이 하는 일 */
+const PASSED_ONLY = t('통과한 조건만 승인합니다. 남은 조건은 이 피드백에 남습니다', 'Approve only the conditions that passed. The rest stay on this feedback')
 
 /** 결과를 알린 답이나 묻는 답에 사용자가 답할 수 있는 때 (승인 · 중단으로 끝났거나 관리자 차례면 아니다) */
 export const answerable = (e: FeedbackItem) => {
@@ -40,14 +44,16 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
     setBusy(true)
     api.reviewFeedback(e.key, '승인').then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
+  const passed = passedFirst(e).length
+  const first = passed > 0 && <Button data-ui="통과한 조건 승인" disabled={busy} title={PASSED_ONLY} onClick={() => { setBusy(true); api.approveFeedbackPart(e.key).then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false)) }}>{approvePartName(passed)}</Button>
   const approve = <Button primary={!inline} data-ui="처리 승인" disabled={busy} title={t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')} onClick={send}>{t('승인', 'Approve')}</Button>
   // inline: 크게 본 창 옆 입력란 상자 안 아래 줄 왼쪽에 (보내기 ↑와 같은 줄, 11/23 피드백 "승인 버튼 위치가 이상해")
-  if (inline) return <>{approve}{error && <span className="error-text">{error}</span>}</>
+  if (inline) return <>{first}{approve}{error && <span className="error-text">{error}</span>}</>
   return (
     <div className="fbp-now-act">
       {error && <span className="error-text">{error}</span>}
       {onOpinion && <Button data-ui="의견 남기기" title={closed ? t('진행 · 질문 · 논의 · 재처리를 적습니다', 'Go ahead, ask, discuss or redo') : t('승인하기 전에 진행 · 질문 · 논의 · 재처리를 적습니다', 'Go ahead, ask, discuss or redo before approving')} onClick={onOpinion}>{t('의견 남기기', 'Leave a reply')}</Button>}
-      {!closed && approve}
+      {!closed && <>{first}{approve}</>}
     </div>
   )
 }
@@ -55,21 +61,30 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
 /**
  * 주 버튼 하나 (primaryOf): 이대로 진행 · 확인 · 닫기. 보고서의 행동 줄과 크게 본 창의 위 줄이 함께 쓴다.
  * 승인은 결과를 알린 답에만 (확인 전인 중앙 대화의 글 · 대화에서 함께 끝낸 처리는 빼고, 12/1).
+ * 일부 반영이면 버튼이 무엇에 하는지 수로 말한다 (12/26): 「통과한 2개 승인」은 그 조건만 승인하고, 「남은 1개 진행」은 나머지를 시킨다.
+ * 「내가 확인」 조건만 남았는데 고침이 앱에 없으면 확인 · 닫기 옆에 「통과한 n개 승인」을 함께 둔다 (passedFirst, 12/28).
  * stale: 보던 판보다 새 판이 있으면 그 판을 보기 전에는 누르지 못한다. note: 진행과 함께 적을 말 (크게 본 시안의 이름)
+ * hold: 맡은 대화가 일하는 중이면 그 까닭 (goHold). 진행만 막는다: 확인 · 닫기와 통과한 조건 승인은 에이전트에게 일을 시키지 않는다 (12/26)
  */
-export function JudgeButton({ e, verdict, stale, note }: { e: FeedbackItem; verdict: '진행' | '승인' | null; stale?: boolean; note?: string }) {
+export function JudgeButton({ e, verdict, stale, hold, note }: { e: FeedbackItem; verdict: '진행' | '승인' | null; stale?: boolean; hold?: string; note?: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   if (!verdict || (verdict === '승인' && (!answerable(e) || centralUnconfirmed(e) || confirmedInChat(e)))) return null
-  const send = () => {
+  const run = (send: Promise<unknown>) => {
     setBusy(true)
-    api.reviewFeedback(e.key, verdict, note).then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
+    send.then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
+  const send = () => run(api.reviewFeedback(e.key, verdict, note))
   const go = verdict === '진행'
+  const part = go ? partlyDone(e) : undefined
+  const passed = (part ? approvableLines(e) : go ? [] : passedFirst(e)).length
+  const old = stale ? t('새 판을 먼저 보세요', 'See the new version first') : undefined
   return <>
     {error && <span className="error-text">{error}</span>}
-    <Button type="button" primary data-ui={go ? '이대로 진행' : '처리 승인'} disabled={busy || stale} onClick={send}
-      title={stale ? t('새 판을 먼저 보세요', 'See the new version first') : go ? t('이 보고서대로 만들게 합니다', 'Have it built as this report says') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')}>{go ? t('이대로 진행', 'Go ahead') : t('확인 · 닫기', 'Confirm · close')}</Button>
+    {passed > 0 && <Button type="button" data-ui="통과한 조건 승인" disabled={busy || stale} title={old ?? PASSED_ONLY}
+      onClick={() => run(api.approveFeedbackPart(e.key))}>{approvePartName(passed)}</Button>}
+    <Button type="button" primary data-ui={go ? '이대로 진행' : '처리 승인'} disabled={busy || stale || (go && !!hold)} onClick={send}
+      title={old ?? (go ? hold ??t('이 보고서대로 만들게 합니다', 'Have it built as this report says') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is'))}>{part ? restName(part.total - part.met) : go ? t('이대로 진행', 'Go ahead') : t('확인 · 닫기', 'Confirm · close')}</Button>
   </>
 }
 
@@ -88,7 +103,9 @@ export function JudgeButton({ e, verdict, stale, note }: { e: FeedbackItem; verd
 type Opinion = '코멘트' | '반려' | '진행' | '중단' | '논의'
 const NEEDS_TEXT: Opinion[] = ['반려', '논의', '코멘트']
 /** 이 항목에 고를 수 있는 의견 종류 (까닭은 아래 Compose) */
-const opinions = (e: FeedbackItem): Opinion[] => !answerable(e) ? ['코멘트'] : isCentralAsk(e.status) && !e.review ? ['진행', '논의', '중단'] : asksUser(e) || centralUnconfirmed(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
+const kinds = (e: FeedbackItem): Opinion[] => !answerable(e) ? ['코멘트'] : isCentralAsk(e.status) && !e.review ? ['진행', '논의', '중단'] : asksUser(e) || centralUnconfirmed(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
+/** 다른 PR을 기다리는 동안에는 「진행」을 두지 않는다 (명세 145): 진행해도 그 PR은 나아가지 않는다 */
+const opinions = (e: FeedbackItem): Opinion[] => waitingFor(e) ? kinds(e).filter((k) => k !== '진행') : kinds(e)
 /** 폰 카드의 「질문」 단추가 고를 종류. 질문을 받지 않는 항목(중앙 대화가 남긴 글)은 논의 (12/22) */
 export const askOpinion = (e: FeedbackItem): Opinion => opinions(e).includes('코멘트') ? '코멘트' : '논의'
 /** 보내지 않은 답: 항목의 열쇠, 크게 본 그림 옆에서 적은 것은 열쇠 다음 줄에 무엇을 보고 적었는지 */
@@ -111,6 +128,11 @@ const PILL_DESC: Record<Opinion, string> = {
   진행: t('이어서 더 하기', 'go on with more'), 코멘트: t('궁금한 것 묻기 · 처리는 그대로', 'just ask, nothing changes'),
   논의: t('고치기 전에 시안 · 물음', 'mockup or question before any change'), 반려: t('결과가 틀렸다', 'the result is wrong'), 중단: t('여기서 멈추기', 'stop here'),
 }
+/** 입력란 자리의 「기다리는 중 · 까닭」 (12/28). unhanded = 자동 처리를 꺼 두었고 맡은 대화도 일하지 않는다: 사용자가 맡겨야 답이 온다 */
+export const waitingText = (unhanded: boolean, agent: boolean): string => unhanded
+  ? t('기다리는 중 · 에이전트에게 맡기면 답합니다.', 'Waiting: the agent answers after you hand this off.')
+  : agent ? t('기다리는 중 · 에이전트의 차례가 끝나면 답합니다.', 'Waiting: the agent answers when its turn ends.')
+    : t('기다리는 중 · 관리자가 읽으면 답합니다.', 'Waiting: the maintainer answers after reading this.')
 /** pill: 피드백 화면의 한 줄 입력란. 종류 고르기는 상자 안 왼쪽 아래 작은 알약(위로 열리는 메뉴), 아니면(크게 보기 · 폰) 상자 위 세그먼트 */
 /** marks: 크게 본 그림 옆이면 그림에 모은 댓글 (칩은 글 칸 위, 보낼 때 위치와 말을 글 끝에, PictureChat.tsx) */
 /** start: 처음 골라 둘 의견 종류. 폰 카드의 「질문」으로 열면 「진행」이 골라져 있어, 물은 글이 진행으로 갔다 (12/22) */
@@ -125,7 +147,7 @@ export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: 
   const [picked, setPicked] = useState<Opinion | null>(start ?? null)
   // 중앙 대화가 남긴 글의 확인 물음(11/30)에는 진행 · 논의 · 중단만: 확인 전 코멘트는 답할 관리자가 없다 (규약 6절).
   // 확인 전에는 논의 뒤에도 반려 대신 중단 (12/1): 서버가 반려 · 승인을 받지 않으므로, 어떤 답이 적혀 있든 닫을 길을 둔다
-  const talks = useFeedbackAuto(e).on
+  const { on: talks, off } = useFeedbackAuto(e), { live } = useFeedbackChat(e)
   const choices: Opinion[] = talks ? ['코멘트'] : opinions(e)
   // 결정을 묻는 답은 「진행」이 골라진 채로 시작해 그대로 보내면 된다 (11/8 20:41 시안 코멘트). 나머지는 질문
   const choice = picked && choices.includes(picked) ? picked : choices.includes('진행') && asksUser(e) ? '진행' : '코멘트'
@@ -152,7 +174,7 @@ export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: 
       error={error} focus={focus} chips={<MarkChips kit={marks} />}
       start={pick || (approve && <ApproveButton e={e} inline />)}
       send={{ onSend: send, disabled: busy || !canSend, tip: canSend ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write a reply to send') }}
-      waiting={feedbackBucket(e) === '대기' ? (pill ? t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer') : t('관리자의 답을 기다립니다', 'Waiting for the maintainer to answer')) : undefined}
+      waiting={feedbackBucket(e) === '대기' ? waitingText(off && !live, !!pill || talks || live) : undefined}
       lead={!pill && choices.length > 1 && (
         <Segmented className="fbp-opinion" role="radiogroup" data-ui="의견 종류" aria-label={t('의견 종류', 'Kind of reply')}>
           {choices.map((c) => <button key={c} type="button" role="radio" aria-checked={c === choice} className={c === choice ? 'on' : ''} title={REPLY_MEANING[c]} onClick={() => setPicked(c)}>{REPLY[c]}</button>)}

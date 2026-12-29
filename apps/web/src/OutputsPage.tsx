@@ -1,5 +1,5 @@
 // 작업물 화면 (12/2 사용자 결정 「작업물 · Outputs」, docs/repo-format.md §17): 프로젝트 › 자료 › 작업물.
-// 작업물은 노트와 원고를 뺀 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안)이고, 대화가 add_output으로 건넨다.
+// 작업물은 노트와 원고를 뺀 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안)이고, 대화가 output_add로 건넨다.
 // 정사각 여는 카드의 격자 · 접힌 보관 칸 · 고르기와 삭제 확인 창. 고른 것의 판 · 근거는 오른쪽 정보 칸(OutputInfo.tsx)
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
@@ -171,6 +171,7 @@ export function OutputsPage({ rid }: { rid: string }) {
         <h2>{t('작업물', 'Outputs')}</h2>
         {all.length > 0 && <span className="outputs-sum">{t(`${all.length}개`, `${all.length}`)} · {bytes(q.data?.size ?? 0)}
           {outside > 0 && <Tag label line title={t('10MB가 넘어 git에 올리지 않은 것', 'Over 10 MB, kept out of git')}>{t(`git 밖 ${outside}개`, `${outside} outside git`)}</Tag>}</span>}
+        {all.length > 0 && <TextButton sm muted className="outputs-new" data-ui="새 슬라이드" title={t('빈 HTML 슬라이드를 만들어 바로 고칩니다', 'Make an empty HTML deck and start editing it')} onClick={() => void a.newSlides()}>{t('＋ 슬라이드 만들기', '＋ New slides')}</TextButton>}
       </div>
       {q.error && <OutputsReadBanner error={q.error} onRetry={retry} />}
       {!all.length ? null : picked ?<div className="outputs-second picking" data-ui="작업물 여럿 선택" role="toolbar" aria-label={t('고른 작업물에 할 일', 'Actions for the selected outputs')}>
@@ -192,6 +193,7 @@ export function OutputsPage({ rid }: { rid: string }) {
       </div>}
       {!all.length ? <EmptyBox center>
         <p>{t('아직 작업물이 없습니다.', 'No outputs yet.')}<br />{t('에이전트가 건넨 파일이 여기에 보입니다.', 'Files that agents hand over appear here.')}</p>
+        <Button sm data-ui="새 슬라이드" onClick={() => void a.newSlides()}>{t('＋ 슬라이드 만들기', '＋ New slides')}</Button>
         <RepoFiguresButton rid={rid} />
       </EmptyBox> : <>
         {live.length > 0 ? groups ? <>

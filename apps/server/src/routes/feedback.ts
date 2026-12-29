@@ -13,12 +13,12 @@ import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 import { syncDelayMs } from '../syncTiming.js'
 import { repeat } from '../scheduler.js'
-import { readFeedbackCloud, writeFeedbackCloud } from '../feedbackCloud.js'
-import { CLAIM_TTL_MS, isLiveClaim, lastTouched, readClaims, releaseClaims } from '../feedbackClaims.js'
+import { CLAIM_TTL_MS, claimSince, isLiveClaim, readClaims, releaseClaims } from '../feedbackClaims.js'
 import { exportFeedback, importFeedback, senderId } from '../feedbackBundle.js'
 import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
+import { withMockupPlace } from '../mockupPlace.js'
 import { reportEditNote } from '../feedbackSpec.js'
-import { feedbackBucket, handledRef } from '@rw/core'
+import { approvableLines, feedbackBucket, handledRef } from '@rw/core'
 import { chatWorks, talkingNow } from '../feedbackTalking.js'
 import { revealInFinder } from '../materials.js'
 import { repoInfo } from '../gitsync.js'
@@ -155,7 +155,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
       const claims = readClaims(opts.feedbackDir)
       for (const e of entries) {
         const c = claims[e.key]
-        if (isLiveClaim(c, lastTouched(e))) e.claim = { machine: c.machine, at: c.at, until: new Date(Date.parse(c.at) + CLAIM_TTL_MS).toISOString() }
+        if (isLiveClaim(c, claimSince(e))) e.claim = { machine: c.machine, at: c.at, until: new Date(Date.parse(c.at) + CLAIM_TTL_MS).toISOString() }
       }
     }
     const chats = ctx.agentChats, talks = chats?.list().filter(chatWorks).map((c) => chats.get(c.id)) ?? []
@@ -164,7 +164,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     const user = opts.sandbox ? 'example-user' : opts.feedbackDir ? await (account ??= feedbackAccount(opts.feedbackDir)) : null
     return { enabled: !!opts.feedbackDir, entries, user, statusError: opts.feedbackDir ? feedbackStatusError(opts.feedbackDir) : null }
   })
-  /** 한 항목 전문 (11/30, MCP feedback_read): feedback_turns는 글을 줄여 보이므로 처리 · 판단 전에 원문 · 처리 기록 · 답 · 코멘트를 잘림 없이 읽는다 */
+  /** 한 항목 전문 (11/30, MCP feedback_read): feedback_list는 글을 줄여 보이므로 처리 · 판단 전에 원문 · 처리 기록 · 답 · 코멘트를 잘림 없이 읽는다 */
   app.get<{ Querystring: { key?: string } }>('/api/feedback/item', replies(C.FeedbackOne), async (req): Promise<C.FeedbackOne> => {
     if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
     const key = req.query.key?.trim()
@@ -179,15 +179,6 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     const b = parseBody(C.FeedbackClaimBody, req.body)
     if (releaseClaims(opts.feedbackDir, [b.key])) scheduleAutoPublish()
     return { ok: true }
-  })
-  /** 클라우드 피드백 처리 켜기 · 끄기 (11/4): cloud.yaml에 적고 피드백처럼 올린다 */
-  app.get('/api/feedback/cloud', replies(C.FeedbackCloud), async (): Promise<C.FeedbackCloud> => opts.feedbackDir ? readFeedbackCloud(opts.feedbackDir) : { enabled: false, at: null })
-  app.put('/api/feedback/cloud', replies(C.FeedbackCloud), async (req): Promise<C.FeedbackCloud> => {
-    if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
-    const b = parseBody(C.FeedbackCloudBody, req.body)
-    const r = writeFeedbackCloud(opts.feedbackDir, b.enabled)
-    scheduleAutoPublish()
-    return r
   })
   /**
    * 피드백 파일로 보내기 (11/8): GitHub 없이 쓰는 사람이 남긴 피드백을 한 파일로 묶어 내려받기 폴더에 두고 탐색기 · Finder에서 보여 준다.
@@ -208,10 +199,12 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     return r
   })
   /** 피드백의 그림 (feedback/pictures/ 안의 파일만): 남길 때의 화면, 처리 전후 그림, 처리 · 답에 붙인 시안(그림 · html. html은 /api/ 응답 머리의 sandbox로 연다) */
-  app.get<{ Querystring: { path?: string } }>('/api/feedback/picture', async (req, reply) => {
+  app.get<{ Querystring: { path?: string; place?: string } }>('/api/feedback/picture', async (req, reply) => {
     const rel = req.query.path ?? ''
     if (!opts.feedbackDir || !new RegExp(`^pictures/${MOCKUP_FILE}$`, 'u').test(rel)) throw new WorkbenchError(404, t('그림이 없음', 'No picture'))
     const file = assertRealInside(path.join(opts.feedbackDir, 'pictures'), path.join(opts.feedbackDir, rel), t('그림이 없음', 'No picture'))
+    // 크게 보기가 여는 html: 스크롤한 자리를 앱에 알린다 (mockupPlace.ts)
+    if (req.query.place && rel.endsWith('.html')) return reply.type(mockupType(rel)).send(withMockupPlace(fs.readFileSync(file, 'utf8')))
     return reply.type(mockupType(rel)).send(fs.readFileSync(file))
   })
   /** 코멘트: 처리를 바꾸지 않고 묻거나 덧붙인다. reviews.yaml comments에 적고 피드백처럼 올린다 */
@@ -282,9 +275,9 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     // 이 길은 피드백 화면의 길이다 (에이전트 도구는 /api/agent-chats/:id/feedback/answer로만 판정을 적는다. 앱 밖 입구 /api/agent-feedback/answer는 판정을 받지 않는다). MCP 입구가 붙이는 x-rw-agent가 있으면 화면이 아니다:
     // 뒤에 이 길을 부르는 도구가 생겨도 확인 전 중앙 대화의 글을 대신 확인하지 못하게 (12/1)
     const via = req.headers['x-rw-agent'] === undefined ? 'screen' : 'agent'
-    const bad = b.verdict !== null && feedbackVerdictError(item, b.verdict, b.note, via)
+    const bad = b.verdict !== null && feedbackVerdictError(item, b.verdict, b.note, via, b.part)
     if (bad) throw new WorkbenchError(400, bad)
-    const review = setFeedbackReview(opts.feedbackDir, b.key, b.verdict, b.note)
+    const review = setFeedbackReview(opts.feedbackDir, b.key, b.verdict, b.note, undefined, b.part ? approvableLines(item) : undefined)
     scheduleAutoPublish()
     ctx.feedbackSaved?.()
     return { review }
@@ -298,6 +291,22 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     scheduleAutoPublish()
     ctx.feedbackSaved?.()
     return { entry }
+  })
+  /** 이 피드백이 기다리는 PR의 지금 (명세 145): 제목 · 맡은 대화 · 검사 결과 · 내 허락이 필요한지 */
+  app.get<{ Querystring: { key?: string } }>('/api/feedback/wait', replies(C.FeedbackWait), async (req): Promise<C.FeedbackWait> => {
+    if (!ctx.agentChats) throw new WorkbenchError(404, t('에이전트 대화가 없습니다', 'There are no agent conversations'))
+    return ctx.agentChats.feedbackWait(parseBody(C.FeedbackWaitBody, req.query).key)
+  })
+  /** 피드백 하나의 관련 대화(key)나 대화 하나의 관련 피드백(chat) (명세 155) */
+  app.get('/api/feedback/links', replies(C.FeedbackLinks), async (req): Promise<C.FeedbackLinks> => {
+    const q = parseBody(C.FeedbackLinksQuery, req.query)
+    return ctx.agentChats?.linksOf(q) ?? { links: [] }
+  })
+  /** 「합치기 요청」: 그 PR을 만든 대화에 정해진 글을 보낸다. 사용자가 화면에서만 (다른 대화에 일을 시키는 일이라 에이전트 도구로는 받지 않는다) */
+  app.post('/api/feedback/wait/request', replies(C.FeedbackWait), async (req): Promise<C.FeedbackWait> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('합치기 요청은 사용자가 피드백 화면에서만 보냅니다', 'Only the user hands this over, on the feedback screen'))
+    if (!ctx.agentChats) throw new WorkbenchError(404, t('에이전트 대화가 없습니다', 'There are no agent conversations'))
+    return ctx.agentChats.requestMerge(parseBody(C.FeedbackWaitBody, req.body).key)
   })
   // 중앙 대화의 feedback_add(POST /api/agent-central/feedback/add)는 이제 여기서 쓰지 않는다 (12/1): 중앙 대화에 카드를 열고, 사용자가 카드에서 올리기를 눌러야 적힌다 (routes/agentCentral.ts)
   ctx.feedbackVersion = appVersion

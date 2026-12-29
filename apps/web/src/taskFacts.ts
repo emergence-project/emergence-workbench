@@ -33,19 +33,27 @@ export const CLAIM_STATE: Record<ClaimState, { name: string; dot?: Dot; line?: b
   pause: { name: t('멈춤', 'Paused'), line: true },
 }
 
-export const CLOSED_NAME: Record<NonNullable<TaskV2['closed']>['kind'], string> = { pause: t('멈춤', 'Paused'), drop: t('버림', 'Dropped'), done: t('이대로 끝냄', 'Finished as is') }
+/** 사용자가 고른 상태: 노트와 같은 이름과 색 (멈춤 주황 · 폐기 고리 · 해결 청록) */
+export const CLOSED_FACE: Record<NonNullable<TaskV2['closed']>['kind'], { dot: Dot; name: string }> = {
+  pause: { dot: 'blocked', name: t('멈춤', 'Paused') }, drop: { dot: 'stopped', name: t('폐기', 'Dropped') }, done: { dot: 'solved', name: t('해결', 'Solved') },
+}
 
-/** 작업의 대표 상태: 점과 이름 */
-export function statusFace(s: TaskStatus, delivery?: OpinionDelivery): { dot: Dot; name: string } {
+/** 맡은 대화도 첫 보고도 없는 작업 (12/26): 만들기만 했다. 에이전트가 일하는 것처럼 보이지 않게 한다 */
+export const NOT_STARTED = t('시작 전', 'Not started')
+export const notStarted = (s: TaskStatus, chat: string | undefined): boolean => s.top === 'agent' && s.note === 'first-report' && !chat
+
+/** 작업의 대표 상태: 점과 이름. chat = 이 작업을 맡은 대화 */
+export function statusFace(s: TaskStatus, delivery: OpinionDelivery | undefined, chat: string | undefined): { dot: Dot; name: string } {
+  if (notStarted(s, chat)) return { dot: 'stopped', name: NOT_STARTED }
   switch (s.top) {
-    case 'closed': return { dot: s.note === 'done' ? 'solved' : 'stopped', name: t(`닫음 · ${CLOSED_NAME[closedKind(s.note)]}`, `Closed · ${CLOSED_NAME[closedKind(s.note)]}`) }
+    case 'closed': return CLOSED_FACE[closedKind(s.note)]
     case 'recheck': return { dot: 'blocked', name: CLAIM_STATE.recheck.name }
     case 'judge': return { dot: 'blocked', name: CLAIM_STATE.judge.name }
     case 'undelivered': return { dot: delivery === 'waiting' ? 'in-progress' : 'blocked', name: CLAIM_STATE[delivery === 'waiting' ? 'sending' : 'undelivered'].name }
-    case 'confirm': return { dot: 'blocked', name: t('완료 조건 확인 대기', 'Awaiting done-condition check') }
+    case 'confirm': return { dot: 'blocked', name: s.reasons.some((r) => r.kind === 'plan-confirm') ? t('계획 승인 대기', 'Awaiting plan approval') : t('완료 조건 확인 대기', 'Awaiting done-condition check') }
     case 'agent': return { dot: 'in-progress', name: s.note === 'rereport' ? t('에이전트 차례 · 재보고 대기', 'Agent\'s turn · awaiting new report') : t('에이전트 차례 · 첫 보고 대기', 'Agent\'s turn · awaiting first report') }
     case 'held': return { dot: 'stopped', name: s.note === 'all-discarded' ? t('모두 폐기됨', 'All dropped') : t('멈춘 주장 있음', 'Has paused claims') }
-    case 'done': return { dot: 'solved', name: t('완료', 'Done') }
+    case 'done': return { dot: 'solved', name: t('해결', 'Solved') }
   }
 }
 const closedKind = (note: TaskStatus['note']) => (note === 'pause' || note === 'drop' ? note : 'done')
@@ -53,10 +61,13 @@ const closedKind = (note: TaskStatus['note']) => (note === 'pause' || note === '
 /** 「내 차례」의 사유: 「재확인 필요 · 판정 대기 2」. 보내는 중인 의견은 뺀다 */
 export function turnReasons(s: TaskStatus, delivery?: OpinionDelivery): string[] {
   return s.reasons.filter((r) => !(r.kind === 'undelivered' && delivery === 'waiting')).map((r) => {
-    const name = r.kind === 'plan-confirm' ? t('1절 확인', 'Confirm section 1') : r.kind === 'end-confirm' ? t('완료 조건 확인', 'Check the done condition') : CLAIM_STATE[r.kind].name
+    const name = r.kind === 'plan-confirm' ? t('계획 승인', 'Approve the plan') : r.kind === 'end-confirm' ? t('완료 조건 확인', 'Confirm the done condition') : CLAIM_STATE[r.kind].name
     return r.count > 1 ? `${name} ${r.count}` : name
   })
 }
+
+/** 상태 메뉴의 네 상태 가운데 지금 것 (12/28). 닫지도 끝나지도 않았으면 진행이다: 판정 대기 · 재확인 필요 같은 이름은 계산한 것이라 고르지 않는다 */
+export const pickedStatus = (s: TaskStatus): Dot => (s.top === 'closed' ? CLOSED_FACE[closedKind(s.note)].dot : s.top === 'done' ? 'solved' : 'in-progress')
 
 // ---------- 근거의 사실 ----------
 

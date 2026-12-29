@@ -1,15 +1,15 @@
-// 중앙 대화의 읽기 도구 (12/1): chat_read · chat_list all · repos_status · app_version의 서버 줄. 중앙에게만 붙고, 답은 줄이고 비밀은 가린다
+// 중앙 대화의 읽기 도구 (12/1): chat_read · chat_list all · repo_status · app_version의 서버 줄. 중앙에게만 붙고, 답은 줄이고 비밀은 가린다
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
-import { ChatRow, type Chat } from '@rw/core/contract/agentChats'
+import { ChatRow, Unboxed, type Chat } from '@rw/core/contract/agentChats'
 import { CENTRAL_BRIEF, CENTRAL_READS } from './centralBrief.js'
 import { GH_TOOL } from './centralGuide.js'
 import { createMcpServer } from './mcp.js'
-import { chatDigest, maskSecrets, reposText } from './mcpCentralRead.js'
+import { chatDigest, chatItemFull, maskSecrets, reposText } from './mcpCentralRead.js'
 import { isResearchWrite, mcpToolKinds } from './mcpToolKinds.js'
 import { ciOf, parseWorktrees, repoState, type RepoGh, type RepoTarget } from './repoStatus.js'
 import { centralGh, ghArgs, ghTarget } from './centralGh.js'
@@ -18,7 +18,7 @@ import { app, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
 
-const READS = ['chat_read', 'repos_status', 'gh_read']
+const READS = ['chat_read', 'repo_status', 'github_read', 'settings_read']
 const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
 const textOf = (r: Awaited<ReturnType<Client['callTool']>>) => (r.content as { type: string; text: string }[])[0]!.text
 
@@ -48,7 +48,7 @@ const chat = (over: Partial<Chat> = {}): Chat => ({
 })
 
 describe('중앙의 읽기 도구는 중앙에게만 (12/1)', () => {
-  it('repos_status는 중앙 입구에만, gh_read는 앱 고치기 대화에도(명세 58), chat_read · chat_list는 중앙 · 앱 고치기 · 피드백 대화와 (같은 프로젝트만) 연구 대화에 붙는다. 모두 읽기 표시라 묻지 않는다', async () => {
+  it('repo_status는 중앙 입구에만, github_read는 앱 고치기 대화에도(명세 58), chat_read · chat_list는 중앙 · 앱 고치기 · 피드백 대화와 (같은 프로젝트만) 연구 대화에 붙는다. 모두 읽기 표시라 묻지 않는다', async () => {
     const names = async (opts: Parameters<typeof createMcpServer>[0]) => new Set((await (await connect(opts)).listTools()).tools.map((t) => t.name))
     const central = await names({ central: true, chat: 'c0' })
     for (const n of READS) expect(central, n).toContain(n)
@@ -104,6 +104,17 @@ describe('chat_read', () => {
     const c = chat()
     expect(chatDigest({ ...c, items: [r(8.5, 8.5), r(13.5, 5), r(8.5, 0)] }, 0, NOW)).toContain('cost so far $13.50')
   })
+  it('머리에 격리 여부와 까닭을 한 줄로 보인다. 켜지 않은 대화와 다른 컴퓨터의 대화는 모름이다 (12/28 피드백)', () => {
+    const line = (over: Partial<Chat>) => chatDigest(chat(over), 0, NOW).split('\n').find((l) => l.startsWith('isolation: '))
+    expect(line({ isolated: true })).toBe('isolation: isolated, as of the last start of its agent')
+    expect(line({ isolated: false })).toBe('isolation: not isolated, as of the last start of its agent')
+    const why = Unboxed.options.map((unboxed) => line({ agent: 'codex', isolated: false, unboxed }))
+    for (const l of why) expect(l).toMatch(/^isolation: not isolated \(.{10,}\), as of the last start/)
+    expect(new Set(why).size).toBe(Unboxed.options.length)
+    expect(line({})).toContain('unknown (its agent has not started yet)')
+    expect(line({ machine: '다른 맥' })).toContain('unknown (another computer')
+    expect(line({ cloud: { kind: 'claude', state: 'working', since: at(0) } })).toBe('isolation: a separate computer in the cloud')
+  })
   it('머리(상태 · 기다리는 카드 전문 · PR · 할 일 · 맥락)와 마지막 항목을 줄여 보이고, 이메일 · 열쇠를 가린다', () => {
     const out = chatDigest(chat(), 10, NOW)
     expect(out).toContain('state waiting (waits on ask)')
@@ -126,6 +137,65 @@ describe('chat_read', () => {
     expect(chatDigest(chat(), 0, NOW)).not.toContain('--- last')
   })
 
+  describe('번호로 전문과 앞 항목 읽기 (12/28 피드백: 앞 대화의 글이 500자에서 잘려 읽지 못했다)', () => {
+    const long = `첫 줄\n${'가'.repeat(900)}\n메일 someone@example.com 열쇠 sk-ant-${'a1'.repeat(20)}\n끝 줄`
+    const items: Chat['items'] = [
+      { kind: 'user', at: at(1), text: '보고해 주세요' },
+      { kind: 'step', at: at(2), tool: 'Read', summary: '읽기 1' },
+      { kind: 'step', at: at(3), tool: 'Read', summary: '읽기 2' },
+      { kind: 'text', at: at(4), text: long },
+      { kind: 'text', at: at(5), text: '마지막' },
+    ]
+
+    it('줄마다 번호가 있고, 새 항목이 붙거나 앞줄이 잘려도 같은 항목의 번호는 그대로다', () => {
+      const out = chatDigest(chat({ items }), 10, NOW)
+      expect(out).toContain('#1 09:01 user: 보고해 주세요')
+      expect(out).toContain('#2 09:02 tools ×2')
+      expect(out).toMatch(/#4 09:04 agent: .*… \(\+\d+ chars\)/)
+      expect(chatDigest(chat({ items: [...items, { kind: 'text', at: at(6), text: '더' }] }), 10, NOW)).toContain('#4 09:04 agent')
+      const trimmed = chat({ items: items.slice(3), trimmed: 3 })
+      expect(chatDigest(trimmed, 10, NOW)).toContain('#4 09:04 agent')
+      expect(chatItemFull(trimmed, 4)).toContain('끝 줄')
+      expect(chatItemFull(trimmed, 3)).toContain('has no entry #3. Entries #4 to #5 can be read')
+    })
+
+    it('item은 중간 글을 줄바꿈까지 전문으로 보이고, 이메일 · 열쇠는 가린다. 없는 번호면 범위를 알린다', () => {
+      const out = chatItemFull(chat({ items }), 4)
+      expect(out).toContain(`agent: 첫 줄\n${'가'.repeat(900)}\n메일 <email>`)
+      expect(out).toContain('끝 줄')
+      expect(out).not.toMatch(/chars\)|someone@|sk-ant-a1/)
+      expect(chatItemFull(chat({ items }), 3)).toContain('tool Read: 읽기 2')
+      expect(chatItemFull(chat({ items }), 6)).toContain('Entries #1 to #5 can be read')
+      const plan = { kind: 'ask' as const, at: at(1), id: 'k2', tool: 'ExitPlanMode', summary: '계획', plan: '계획 전문', answer: 'allow' as const }
+      expect(chatItemFull(chat({ items: [plan] }), 1)).toContain('계획 전문')
+    })
+
+    it('에이전트 프로그램의 알림은 에이전트의 글과 다른 줄로, 경고면 그렇게 적는다 (12/28)', () => {
+      const out = chatDigest(chat({ items: [{ kind: 'notice', at: at(1), text: 'resuming with m0', warn: true }, { kind: 'notice', at: at(2), text: 'compacted' }] }), 10, NOW)
+      expect(out).toContain('notice from the agent program (warning): resuming with m0')
+      expect(out).toContain('notice from the agent program: compacted')
+    })
+
+    it('before는 그 번호보다 앞의 항목을 last만큼 보인다', () => {
+      const out = chatDigest(chat({ items }), 1, NOW, 4)
+      expect(out).toContain('--- last 1 of 2 entries before #4 (1 older not shown)')
+      expect(out).toContain('#2 09:02 tools ×2')
+      expect(out).not.toMatch(/^#(1|4|5) /m)
+    })
+
+    it('도구 인자로도 되고, 프로젝트 대화는 다른 프로젝트의 대화를 item · before로도 읽지 못한다', async () => {
+      const rows = [chat({ id: 'p-1', rid: 'proj' }), chat({ id: 'p-0', rid: 'proj', items }), chat({ id: 'q-0', rid: 'other', items })]
+      const f = (async (u: string | URL) => json({ chat: rows.find((x) => new URL(String(u)).pathname.endsWith(`/${x.id}`)) })) as typeof fetch
+      for (const opts of [{ central: true, chat: 'c0', fetch: f }, { chat: 'p-1', fetch: f }]) {
+        const c = await connect(opts)
+        expect(textOf(await c.callTool({ name: 'chat_read', arguments: { id: 'p-0', item: 4 } }))).toContain('끝 줄')
+        expect(textOf(await c.callTool({ name: 'chat_read', arguments: { id: 'p-0', before: 4 } }))).toContain('before #4')
+      }
+      const c = await connect({ chat: 'p-1', fetch: f })
+      for (const part of [{ item: 4 }, { before: 4 }]) expect(textOf(await c.callTool({ name: 'chat_read', arguments: { id: 'q-0', ...part } }))).toMatch(/^Not read: q-0 is a conversation of another project/)
+    })
+  })
+
   it('비밀 가림은 날짜 · 커밋 해시 · 대화 id를 둔다', () => {
     const s = 'feedback key: 2026-11-30 02:19 계정 · commit 4c0340b8e2 · 2026-12-01-1a2b3c4d · token=ghp_abcdefghijklmnopqrstuvwxyz0123'
     const m = maskSecrets(s)
@@ -134,6 +204,26 @@ describe('chat_read', () => {
     expect(m).toContain('2026-12-01-1a2b3c4d')
     expect(m).not.toContain('ghp_')
     expect(maskSecrets('Authorization: Bearer abcdef0123456789xyz')).toBe('Authorization: Bearer <secret>')
+  })
+
+  it('비밀 가림은 토막 가운데의 이메일 · JWT · 이름 붙은 값도 가린다', () => {
+    const jwt = 'eyJhbGciOiJI.eyJzdWIiOiIx.c2ln'
+    expect(maskSecrets('a@b.com1x@c.com')).toBe('<email><email>')
+    expect(maskSecrets(`x-eyJ-${jwt}`)).toBe('x-<secret>')
+    expect(maskSecrets('eyJ-aaaaaaaa-AKIAABCDEFGHIJKLMNOP')).toBe('eyJ-aaaaaaaa-<secret>')
+    expect(maskSecrets('my-api_key="abcdef123456" b')).toBe('my-api_key="<secret>" b')
+    // 앞 값이 가릴 것이 아니어도 그 끝에 걸친 이름의 값은 가린다
+    expect(maskSecrets('token=abcdefghijkey = realsecret1234')).toBe('token=abcdefghijkey = <secret>')
+  })
+
+  it('비밀 가림의 시간은 띄어쓰기 없는 긴 글에서도 길이에 비례한다', () => {
+    // 길이의 제곱이면 토막마다 1초를 크게 넘는다(고치기 전 8천 자에 0.3초)
+    for (const part of ['a', 'a-', 'a.', 'a+', 'a@', 'eyJ-', 'eyJaaaaaaaa.', 'key=', 'token-', 'key:"', 'sk-', '-----BEGIN ', 'Bearer ']) {
+      const long = part.repeat(Math.ceil(200_000 / part.length))
+      const t = performance.now()
+      maskSecrets(long)
+      expect(performance.now() - t, part).toBeLessThan(1000)
+    }
   })
 
   it('도구는 GET /api/agent-chats/:id만 부르고, chat_list all은 모든 대화를 한 줄씩 (보관은 빼고)', async () => {
@@ -184,7 +274,7 @@ describe('chat_list가 60개에서 자를 때 (12/18 피드백: 화면에서 가
   }
 })
 
-describe('repos_status', () => {
+describe('repo_status', () => {
   const run = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString().trim()
 
   it('worktree 목록 · CI 묶음 읽기', () => {
@@ -257,12 +347,12 @@ describe('repos_status', () => {
     }) as typeof fetch
     const v = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'app_version', arguments: {} }))
     expect(v).toMatch(new RegExp(`Server: started .* pid ${process.pid}, port 5174\\.`))
-    const repos = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'repos_status', arguments: {} }))
+    const repos = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'repo_status', arguments: {} }))
     expect(repos).toContain('[project] sample-research')
   })
 })
 
-describe('gh_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 서버가 대신 돌린다', () => {
+describe('github_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 서버가 대신 돌린다', () => {
   const run = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' }).toString().trim()
   const repoAt = (name: string, url: string) => { const d = fs.mkdtempSync(path.join(tmp, `${name}-`)); execFileSync('git', ['init', '-q', '-b', 'main', d]); run(d, 'remote', 'add', 'origin', url); return d }
 
@@ -317,13 +407,12 @@ describe('gh_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 서�
     // 12/25 피드백 「run-log」: 긴 로그의 실패한 줄은 끝에 없어도 앞에 싣는다
     const buried: RepoGh = async () => ['test\tstep\t FAIL  src/a.test.ts > keeps the title', ...Array.from({ length: 2000 }, (_, i) => `test\tstep\tline ${i} ${'.'.repeat(20)}`), 'END'].join('\n')
     const b = await centralGh(targets, { what: 'run-log', number: 9 }, buried)
-    expect(b.text.startsWith('Failing lines')).toBe(true)
-    expect(b.text).toContain('FAIL  src/a.test.ts > keeps the title')
+    expect(b.text.startsWith('Failures (1):\nFAIL src/a.test.ts > keeps the title\n')).toBe(true)
     expect(b.text.endsWith('END')).toBe(true)
     expect(b.text.length).toBeLessThanOrEqual(12_000)
   })
 
-  it('GET /api/agent-central/gh 는 계약을 지키고(모르는 칸 · 바꾸는 명령은 400), MCP gh_read 는 답에서 비밀을 가린다', async () => {
+  it('GET /api/agent-central/gh 는 계약을 지키고(모르는 칸 · 바꾸는 명령은 400), MCP github_read 는 답에서 비밀을 가린다', async () => {
     expect((await app.inject({ method: 'GET', url: '/api/agent-central/gh?what=pr-merge&number=1' })).statusCode).toBe(400)
     expect((await app.inject({ method: 'GET', url: '/api/agent-central/gh?what=pr-view&number=1&args=--web' })).statusCode).toBe(400)
     // 예제 저장소는 GitHub 저장소가 아니다: gh 를 부르지 않고 까닭을 답한다
@@ -333,7 +422,7 @@ describe('gh_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 서�
     expect(JSON.stringify(r.json())).not.toContain(tmp)
     const asked: string[] = []
     const f = (async (input: string | URL) => { asked.push(String(input)); return json({ ok: true, repo: 'app', text: `title: x\ntoken ghp_${'a1'.repeat(12)} someone@example.com` }) }) as typeof fetch
-    const shown = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'gh_read', arguments: { what: 'pr-view', number: 3 } }))
+    const shown = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'github_read', arguments: { what: 'pr-view', number: 3 } }))
     expect(asked.map((u) => new URL(u).pathname + new URL(u).search)).toEqual(['/api/agent-central/gh?what=pr-view&number=3'])
     expect(shown).toContain('[app] title: x')
     expect(shown).toContain('<secret>')

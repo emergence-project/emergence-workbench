@@ -54,9 +54,10 @@ export const FeedbackEntry = z.object({
 
 /**
  * 보고서를 작업 명세로 (12/2 PR1b, 규약 4절): 받은 에이전트가 보고서만 보고 모호함 없이 일하게 하는 칸. 모두 에이전트가 처리 기록에 적고, 없으면 옛 양식.
- * 완료 조건 한 줄: pr = PR에서 통과, app = 지금 앱 버전에 그 PR이 들어 있고 앱에서 확인한 시각(YYYY-MM-DDTHH:MM). app이 있어야 ✓
+ * 완료 조건 한 줄: pr = PR에서 통과, app = 지금 앱 버전에 그 PR이 들어 있고 앱에서 확인한 시각(YYYY-MM-DDTHH:MM). app이 있어야 ✓.
+ * user = 에이전트가 확인할 수 없어 사용자가 앱에서 볼 조건 (「내가 확인」, 12/28). 항목을 승인하는 것이 그 확인이다
  */
-export const FeedbackDoneWhen = z.object({ text: z.string(), pr: z.literal(true).optional(), app: z.string().optional() }).strict()
+export const FeedbackDoneWhen = z.object({ text: z.string(), pr: z.literal(true).optional(), app: z.string().optional(), user: z.literal(true).optional() }).strict()
 /** 범위: 바꾼다 · 바꾸지 않는다 (한 줄에 하나) */
 export const FeedbackScope = z.object({ change: z.array(z.string()), keep: z.array(z.string()) }).strict()
 /** 명세 칸 넷: 완료 조건 · 범위 · 대상(화면 주소 · data-ui · 파일) · 확인 방법. 처리와 다시 처리한 이력(revised)이 함께 쓴다 */
@@ -97,6 +98,12 @@ export const FeedbackStatus = z.object({
   understood: z.string().optional(),
   cause: z.string().optional(),
   merged_into: z.string().optional(),
+  /**
+   * 남은 일이 기다리는 다른 PR의 번호 (명세 145). 있는 동안은 사용자 차례도 에이전트 차례도 아니다 (feedback-buckets.ts waitingFor).
+   * 그 PR이 합쳐지거나 닫히면 앱이 이 칸을 지우고 waited_pr을 적어 에이전트 차례로 돌린다. 새 처리를 적으면 둘 다 사라진다
+   */
+  waits_pr: z.number().int().positive().optional(),
+  waited_pr: z.object({ number: z.number().int().positive(), state: z.enum(['merged', 'closed']), at: z.string() }).strict().optional(),
   area: z.string().optional(),
   /** 에이전트가 가린 종류. 있으면 날짜 파일의 종류 대신 쓴다 */
   kind: kind.optional(),
@@ -119,8 +126,26 @@ export const FeedbackStatus = z.object({
   ...specFields,
 }).strict()
 
-/** 승인·반려 한 번 */
-export const FeedbackVerdictEntry = z.object({ verdict: z.enum(FEEDBACK_VERDICTS), at: z.string(), note: z.string().optional(), edited: z.string().optional() }).strict()
+/**
+ * GET /feedback/wait: 이 피드백이 기다리는 PR의 지금 (명세 145).
+ * risk = 고위험이라 사용자의 허락이 있어야 합쳐짐. chat = 그 PR을 만든 이 컴퓨터의 대화(없으면 앱 밖에서 만든 PR). sent = 지금 커밋에 합치기 준비를 이미 맡김
+ */
+export const FeedbackWait = z.object({
+  number: z.number(), title: z.string(), url: z.string(), state: z.enum(['open', 'merged', 'closed']),
+  ci: z.enum(['passed', 'failed', 'pending', 'none']), risk: z.boolean(),
+  chat: z.object({ id: z.string(), title: z.string() }).strict().optional(), sent: z.boolean(),
+}).strict()
+/** POST /feedback/wait/request: 그 PR을 만든 대화에 합칠 준비를 맡긴다 (사용자가 화면에서만) */
+export const FeedbackWaitBody = z.object({ key: z.string().min(1) }).strict()
+
+/** 피드백과 대화의 연결 하나 (명세 155). role: owner = 맡음(처리 기록을 적는 대화), maker = 만듦(고친 PR을 낸 대화, 맡은 대화가 작업 목록으로 일을 맡긴 대화) */
+export const FeedbackLink = z.object({ key: z.string(), chat: z.string(), title: z.string(), role: z.enum(['owner', 'maker']) }).strict()
+/** GET /feedback/links: 피드백 하나(key)의 관련 대화, 또는 대화 하나(chat)의 관련 피드백 */
+export const FeedbackLinksQuery = z.union([z.object({ key: z.string().min(1) }).strict(), z.object({ chat: z.string().min(1) }).strict()])
+export const FeedbackLinks = z.object({ links: z.array(FeedbackLink) }).strict()
+
+/** 승인·반려 한 번. approved = 일부 반영에서 승인한 완료 조건의 글 (12/26): 이 칸이 있는 승인은 그 조건만 승인하고 항목은 닫지 않는다 */
+export const FeedbackVerdictEntry = z.object({ verdict: z.enum(FEEDBACK_VERDICTS), at: z.string(), note: z.string().optional(), edited: z.string().optional(), approved: z.array(z.string()).optional() }).strict()
 /** 최신 승인·반려와 그 전의 것들(history, 오래된 것부터) */
 export const FeedbackReview = FeedbackVerdictEntry.extend({ history: z.array(FeedbackVerdictEntry).optional() }).strict()
 /**
@@ -178,15 +203,12 @@ export const FeedbackToday = z.object({
   lastAutoPublish: z.object({ at: z.number(), error: z.string().nullable() }).strict().nullable(),
   entries: z.array(FeedbackEntry),
 }).strict()
-/** GET·PUT /feedback/cloud: 클라우드 정기 작업이 피드백을 처리할지 (피드백 폴더 cloud.yaml, 11/4) */
 /**
  * GET /feedback/personal · POST /feedback/personal/sync (11/9, 11/8 20:45 질문 진행): 개인 저장소(피드백 · 공통 규칙) 사본이 GitHub와 같은지와 마지막 받기.
  * 설정 › 저장소의 「앱」 묶음이 보인다. 개인 저장소가 없는 앱(설치 파일)은 repo가 null.
  * app은 이 앱의 코드 저장소가 GitHub와 같은지 (12/23). 설치 파일로 깐 앱과 예제 모드는 null
  */
 export const PersonalRepo = z.object({ repo: RepoInfo.nullable(), app: RepoInfo.nullable(),lastPull: z.object({ at: z.number(), error: z.string().nullable() }).strict().nullable() }).strict()
-export const FeedbackCloud = z.object({ enabled: z.boolean(), at: z.string().nullable() }).strict()
-export const FeedbackCloudBody = z.object({ enabled: z.boolean() })
 /** POST /feedback/export: 피드백을 묶은 파일(내려받기 폴더)과 담은 항목 수 */
 export const FeedbackExported = z.object({ file: z.string(), count: z.number() }).strict()
 /** POST /feedback/import 몸: 보내기로 만든 파일 그대로 (날짜 → 날짜 파일 글, 그림 이름 → base64) */
@@ -242,7 +264,8 @@ export const NewFeedbackBody = z.object({
 /** 남긴 피드백 고치기(text) · 지우기(text: null) */
 export const EditFeedbackBody = z.object({ date: z.string(), time: z.string(), target: z.string(), n: z.number().optional(), text: z.string().nullable(), kind: z.enum(FEEDBACK_PICKABLE_KINDS).optional() })
 /** 승인·반려·진행·중단·논의 (verdict: null이면 마지막 것을 취소) */
-export const FeedbackReviewBody = z.object({ key: z.string(), verdict: z.enum(FEEDBACK_VERDICTS).nullable(), note: z.string().optional() })
+/** part = 일부 반영에서 통과한 완료 조건만 승인 (승인에만, 12/26). 어느 조건인지는 서버가 처리 기록에서 읽는다 */
+export const FeedbackReviewBody = z.object({ key: z.string(), verdict: z.enum(FEEDBACK_VERDICTS).nullable(), note: z.string().optional(), part: z.literal(true).optional() })
 export const FeedbackCommentBody = z.object({ key: z.string(), note: z.string() })
 /** POST /feedback/report-edit: 보고서 고치기. base(필수) = 고친 값을 견준 판의 처리 시각(handled_at): 그 사이 새 판이 생겼으면 409 */
 export const FeedbackReportEditBody = z.object({ key: z.string(), base: z.string().min(1), edit: FeedbackReportEdit }).strict()
@@ -255,8 +278,6 @@ export type FeedbackState = (typeof FEEDBACK_STATES)[number]
 export type FeedbackVerdict = (typeof FEEDBACK_VERDICTS)[number]
 export type FeedbackEntry = z.infer<typeof FeedbackEntry>
 export type PersonalRepo = z.infer<typeof PersonalRepo>
-export type FeedbackCloud = z.infer<typeof FeedbackCloud>
-export type FeedbackCloudBody = z.infer<typeof FeedbackCloudBody>
 export type FeedbackExported = z.infer<typeof FeedbackExported>
 export type FeedbackBundleBody = z.infer<typeof FeedbackBundleBody>
 export type FeedbackImported = z.infer<typeof FeedbackImported>
@@ -267,6 +288,11 @@ export type FeedbackReportEdit = z.infer<typeof FeedbackReportEdit>
 export type FeedbackReportEditBody = z.input<typeof FeedbackReportEditBody>
 export type FeedbackReply = z.infer<typeof FeedbackReply>
 export type FeedbackStatus = z.infer<typeof FeedbackStatus>
+export type FeedbackWait = z.infer<typeof FeedbackWait>
+export type FeedbackWaitBody = z.infer<typeof FeedbackWaitBody>
+export type FeedbackLink = z.infer<typeof FeedbackLink>
+export type FeedbackLinks = z.infer<typeof FeedbackLinks>
+export type FeedbackLinksQuery = z.infer<typeof FeedbackLinksQuery>
 export type FeedbackVerdictEntry = z.infer<typeof FeedbackVerdictEntry>
 export type FeedbackReview = z.infer<typeof FeedbackReview>
 export type FeedbackComment = z.infer<typeof FeedbackComment>

@@ -38,7 +38,7 @@ export function registerRoomTools(server: McpServer, post: (url: string, payload
   server.registerTool('debate_open', {
     title: 'Open a debate',
     description: 'Open a debate: a separate conversation for one question where being wrong is costly (a bug cause, a design choice, a math or physics claim). The app runs fixed steps: the participants answer blind, critique each other with names hidden, revise (a changed position needs a new reason), and a judge that does not vote sums up in three lines. You do not take part. The user watches it and ends it; then its one-line result comes back to you before your next turn. Use it instead of asking members one by one when a careful cross-check matters.',
-    inputSchema: { q: z.string().min(1).max(8000).describe('The question, with the context the participants need (they read only this)'), agents: z.array(agent).min(2).max(4).optional().describe('Participants; default = the room members other than you') },
+    inputSchema: { q: z.string().min(1).max(8000).describe('The question, with the context the participants need (they read only this)'), agents: z.array(agent).min(2).max(4).optional().describe('Participants; default = the room members other than you; when that is only one, a separate run of your model that has not seen this conversation joins too') },
     annotations: write,
   }, async (a) => {
     const r = await post('/api/agent-debate/host', a)
@@ -72,7 +72,7 @@ export function registerArchiveTool(server: McpServer, post: (url: string, paylo
   })
   server.registerTool('chat_priority', {
     title: 'Reorder waiting app tasks',
-    description: 'Move one app-fix task that waits for free memory (held; it opens when room frees, front first) to another place in that line, e.g. to the front when the user is waiting on it. Nothing is dropped. A line in your conversation shows it.',
+    description: 'Move one app-fix task that waits for free memory or CPU (held; it opens when room frees, front first) to another place in that line, e.g. to the front when the user is waiting on it. Nothing is dropped. A line in your conversation shows it.',
     inputSchema: { title: z.string().min(1).max(60).describe('The waiting task\'s title (exact, or a part that matches only one)'), to: z.number().int().min(1).optional().describe('New place, 1 = front (default)'), reason: z.string().min(1).max(300).describe('One line in Korean: why') },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async (a) => {

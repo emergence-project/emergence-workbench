@@ -34,6 +34,8 @@ import { GO_FRESH_MS } from './agentLimits.js'
 import { moveAccount } from './claudeAccounts.js'
 import { t } from './i18n.js'
 import { keyOfAccount, type AccountKey, type NextKind } from './nextAccounts.js'
+import { endProtected } from './protectedList.js'
+import { passMakers } from './reviewerModel.js'
 import { WorkbenchError } from './workbench.js'
 
 type HandAgent = 'claude-code' | 'codex'
@@ -66,7 +68,7 @@ export interface HandFields {
 /** 작업 폴더 안의 고치기를 묻지 않는 권한 */
 const AUTO_MODES: ReadonlySet<ChatMode> = new Set(['edit', 'auto'])
 /** 일과 함께 옮기는 칸 */
-const WORK = ['worktree', 'branch', 'pr', 'ci', 'ciSince', 'ciFailed', 'ciSeen', 'ciRetries', 'merged', 'shipped', 'feedback', 'bundle', 'handed', 'taken', 'entrust', 'diffSeen', 'snap', 'work', 'stuck', 'boxed'] as const
+const WORK = ['worktree', 'branch', 'pr', 'ci', 'ciSince', 'ciFailed', 'ciPassed', 'ciSeen', 'ciRetries', 'clashTold', 'merged', 'shipped', 'feedback', 'bundle', 'handed', 'taken', 'entrust', 'diffSeen', 'branchFiles', 'snap', 'work', 'stuck', 'boxed'] as const
 const LEFT_MAX = 20
 const FILES_MAX = 60
 const LAST_MAX = 4000
@@ -173,7 +175,8 @@ export abstract class HandChats extends NextChats {
     for (const k of WORK) move(k)
     delete from.folder
     if (folder && folder !== to.id) to.folder = folder; else delete to.folder
-    delete from.riskOk; delete to.riskOk // 사용자의 허락은 그 대화의 그 카드에만
+    passMakers(from, to)
+    for (const c of [from, to]) { delete c.riskOk; delete c.noCard; delete c.closeOk; endProtected(c) } // 사용자의 허락은 그 대화의 그 카드에만
     to.changed = [...new Set([...to.changed, ...from.changed])]
     const alarm = from.jobs?.find((j) => j.alarm && j.state === 'running')
     if (alarm) { from.jobs = from.jobs!.filter((j) => j !== alarm); to.jobs = putAlarm(to.jobs, alarm) }
@@ -191,7 +194,7 @@ export abstract class HandChats extends NextChats {
   private heir(c: Stored, agent: HandAgent, account: string): Stored {
     const p = this.permsFor(c, agent)
     const made = super.create({ rid: c.rid, text: c.title, title: c.title, agent, write: p.write, mode: p.mode, auto: p.auto, scope: { ...c.scope } },
-      { hold: true, ...(c.parent && { parent: c.parent }), ...(c.urgent && { urgent: true }), ...(c.feedback && { feedback: c.feedback }), ...(c.bundle && { bundle: c.bundle }) })
+      { hold: true, openedBy: c.openedBy ?? null, ...(c.parent && { parent: c.parent }), ...(c.urgent && { urgent: true }), ...(c.feedback && { feedback: c.feedback }), ...(c.bundle && { bundle: c.bundle }) })
     const r = this.must(made.id)
     if (c.titleBy) r.titleBy = c.titleBy; else delete r.titleBy
     if (c.modeBy) r.modeBy = c.modeBy // 설정이 좁아지면 앞 대화처럼 따라 좁아진다
@@ -234,6 +237,7 @@ export abstract class HandChats extends NextChats {
         : t(`${name}가 사용량 한도에 닿아 이 일을 넘겼습니다. 같은 작업 폴더에서 이어서 해 주세요.`, `${name} reached its usage limit and handed this over. Please continue in the same work folder.`)
       super.send(r.id, { text, app: true, ...(images.length && { images }) }, prompt)
       this.markApp(r)
+      if (c.originAsks) { this.settleOrigin(c, undefined, 'lost'); this.write(c) } // 이 대화가 읽지 못한 기록 글: 이은 대화의 답은 어느 글의 답인지 가릴 수 없다
       return r.id
     } catch (e) {
       for (const f of undo) f()

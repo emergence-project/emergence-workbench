@@ -1,11 +1,13 @@
 import type { LibraryReadIndex } from '../libraryReadIndex.js'
 import type { FSWatcher } from 'chokidar'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
+import type { GuideDoor } from '../agentGuideCard.js'
 import type { AppOptions } from '../app.js'
 import type { AppPassword } from '../appPassword.js'
 import type { ConceptIndex } from '../conceptIndex.js'
 import type { DeviceHub } from '../deviceServer.js'
-import type { DeviceHelper } from '@rw/core/contract/devices'
+import type { AppDocRetried } from '@rw/core/contract/appDocs'
+import type { DeviceHelper, Devices } from '@rw/core/contract/devices'
 import type { GithubAccount } from '../githubAccount.js'
 import type { RestartHold } from '../restartHold.js'
 import type { Registry } from '../registry.js'
@@ -45,14 +47,22 @@ export interface RouteContext {
   password: AppPassword
   /** 에이전트 대화 (registerAgentChats가 채운다). 기록의 질문 · 지시가 그 기록의 대화로 간다 */
   agentChats?: FeedbackCardChats
+  /** 터미널에서 그 대화의 클라우드 대화가 열렸다 (registerAgentChats가 채운다, routes/terminal.ts가 부른다. 명세 154) */
+  cloudOpened?: (chat: string, session: string) => void
   /** 앱이 컴퓨터 크기로 정한 동시 실행 수 (registerAgentChats가 채운다, 설정 화면의 「자동 (지금 N)」, 12/2) */
   chatCap?: number
   /** 에이전트 대화가 바뀔 때마다 (routes/agentEdits.ts가 채운다: 의견을 받은 대화의 차례가 끝났는지 본다, 12/1) */
   chatChanged?: (chat: { id: string }) => void
   /** 이 앱을 고치는 앱 고치기 대화의 작업 사본 폴더 (registerAgentChats가 채운다. 버전 알림 routes/appVersion.ts가 읽는다) */
   appWorkDir?: (chat: string) => string | undefined
+  /** 앱 고치기 대화의 제안 카드가 앱 문서를 읽고 넣는 길 (registerAppDocs가 채운다. PR을 열지 않는 앱에는 없다, routes/agentGuideCard.ts) */
+  appDocDoor?: GuideDoor
+  /** 막힌 앱 문서 PR을 번호로 다시 시도한다 (registerAppDocs가 채우고 대화의 docRetry만 부른다) */
+  docRetry?: (number: number) => Promise<AppDocRetried>
   /** 서버 쪽 기기 알림 (deviceServer.ts). 기기 관리(routes/devices.ts)와 피드백 돕기의 맡기기(routes/agentChats.ts)가 함께 쓴다: hubOf로 */
   deviceHub?: DeviceHub
+  /** 기기 관리가 보이는 서버와 기기 목록 (routes/devices.ts가 채운다. 읽기만 하는 routes/settingsNow.ts가 함께 쓴다) */
+  devicesNow?: () => Promise<Devices>
   /** 다시 시작이 에이전트 대화를 기다리는 상태 (restartHold.ts, 11/29 0½단계). 기기 관리의 「기다리는 중」과 버전 알림이 읽는다 */
   restartHold?: RestartHold
   /** 서버 컴퓨터의 계약 번호 (기기 알림의 답에서, routes/devices.ts). 이 컴퓨터와 다르면 서버의 상태를 읽기만 한다 */

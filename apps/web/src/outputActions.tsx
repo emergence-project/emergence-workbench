@@ -10,6 +10,8 @@ import { qk } from './queries'
 import { plural, t } from './i18n'
 import { bytes, deletable, dropSecondPress, openOutputTab, pickOutput, whenLong, type Press } from './outputsView'
 import { openRight } from './noteScreen'
+import { askOutputName, canRename, openOutputEdit } from './outputEdit'
+import { phoneNow } from './phoneLayout'
 import type { MoreItem } from './parts/MoreMenu'
 import { Icon } from './icons'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -93,6 +95,18 @@ export function useOutputActions(rid: string) {
     reveal: (o: OutputRow) => api.reveal(o.id).catch(fail),
     open: (o: OutputRow, v?: number) => api.open(o.id, v).catch(fail),
     remove,
+    /** 새 HTML 슬라이드(from이 있으면 그 사본)를 만들고 바로 고치는 탭을 연다. 이름은 거기서 정한다 (12/28 시안 A) */
+    newSlides: async (from?: OutputRow) => {
+      try {
+        const { output } = await api.newSlides(from?.id)
+        await reload()
+        askOutputName(rid, output.id)
+        openOutputEdit(rid, output.id)
+        // 만들고 고치는 일의 대부분은 에이전트에게 말한다: 입력란에 이 파일이 붙은 칸을 함께 연다 (폰은 칸이 화면을 덮는다)
+        if (!from && !phoneNow()) openRight('agent')
+      } catch (e) { fail(e) }
+    },
+    rename: async (o: OutputRow, name: string) => { try { await api.patch(o.id, o.hash, { name }); await reload() } catch (e) { fail(e) } },
   }
 }
 
@@ -150,7 +164,7 @@ export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>,
   return [other, ...menuItems(o, a).map((it, i) => (i === 0 ? { ...it, divider: true } : it))]
 }
 /** 막대 ⋯ (작업물 탭, 명세 122): 노트에 넣기 · 판 바꿔 보기 · 카드와 같은 일 */
-export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, view: { /** 그 형식의 보기 (outputLook.tsx): 맨 위에 둔다 */ top?: MoreItem[]; v?: number; onVersion(v?: number): void; onNote(): void }): MoreItem[] {
+export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, view: { /** 머리줄의 이름을 칸으로 바꾼다 (앱에서 만든 작업물만) */ onRename?(): void; /** 그 형식의 보기 (outputLook.tsx): 맨 위에 둔다 */ top?: MoreItem[]; v?: number; onVersion(v?: number): void; onNote(): void }): MoreItem[] {
   const last = o.versions.at(-1)?.n, seen = [...o.versions].reverse().filter((v) => v.n === last || v.kept)
   return [
     ...view.top ?? [],
@@ -159,6 +173,7 @@ export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputAction
       label: t('판', 'Version'), ui: '작업물 판 고르기', onClick: () => undefined,
       select: { value: String(view.v ?? last), options: seen.map((v) => ({ value: String(v.n), label: v.n === last ? t(`판 ${v.n} · 지금`, `v${v.n} · current`) : t(`판 ${v.n} · ${whenLong(v.at)}`, `v${v.n} · ${whenLong(v.at)}`) })), onChange: (x: string) => view.onVersion(Number(x) === last ? undefined : Number(x)) },
     }] : []),
+    ...(view.onRename && canRename(o) ? [{ label: t('이름 바꾸기', 'Rename'), ui: '작업물 이름 바꾸기', onClick: view.onRename }] : []),
     ...menuItems(o, a).map((it, i) => (i === 0 ? { ...it, divider: true } : it)),
   ]
 }
@@ -171,6 +186,7 @@ export function lockText(lock: 'used' | 'task' | null, what: 'archive' | 'delete
 function menuItems(o: OutputRow, a: ReturnType<typeof useOutputActions>): MoreItem[] {
   return [
     ...(o.state === 'waiting' ? [{ label: t('확인함으로 표시', 'Mark checked'), ui: '작업물 확인함', onClick: () => void a.check([o]) }] : []),
+    ...(o.slides && !o.outsideGit ? [{ label: t('사본 만들기', 'Make a copy'), ui: '작업물 사본 만들기', disabled: !!o.missing, onClick: () => void a.newSlides(o) }] : []),
     o.state === 'archived'
       ? { label: t('보관에서 꺼내기', 'Unarchive'), ui: '작업물 꺼내기', onClick: () => void a.unarchive([o]) }
       : { label: t('보관', 'Archive'), ui: '작업물 보관', disabled: !!archiveLock(o.uses), desc: lockText(archiveLock(o.uses), 'archive'), onClick: () => void a.archive([o]) },

@@ -66,7 +66,7 @@ describe('바로 보기', () => {
 
 describe('칩이 여는 자리', () => {
   const note = { k: 'part', file: 'workbench/notes/a/note.md' } as const, out = { k: 'output', id: ID } as const
-  const layout = (split: boolean): Layout => ({ panes: [{ tabs: [note], active: `part:${note.file}` }, { tabs: [], active: null }], focus: 0, split, ctx: false, ctxWidth: 300, frac: 0.5 })
+  const layout = (split: boolean): Layout => ({ panes: [{ tabs: [note], active: `part:${note.file}` }, { tabs: [], active: null }], focus: 0, split, frac: 0.5 })
   it('나눈 화면이면 옆 칸에 열어 노트가 그대로 보인다', () => {
     const l = openRoute(layout(true), out, null, { newTab: true })
     expect(l.panes.map((p) => p.active)).toEqual([`part:${note.file}`, `output:${ID}`])

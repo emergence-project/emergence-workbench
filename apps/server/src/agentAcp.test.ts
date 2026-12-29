@@ -23,25 +23,25 @@ describe('ACP 도구 → 앱의 도구 이름', () => {
     expect(callsOf({ kind: 'delete', locations: [{ path: '/r/a.md' }] })).toEqual([{ tool: 'Bash', input: { command: 'rm "/r/a.md"' } }])
     expect(callsOf({ kind: 'read', locations: [{ path: '/r/a.md' }] })[0]).toEqual({ tool: 'Read', input: { file_path: '/r/a.md' } })
     expect(callsOf({ kind: 'fetch', rawInput: { url: 'https://x' } })[0]!.tool).toBe('WebFetch')
-    expect(callsOf({ kind: 'other', title: 'edit_note (workbench MCP Server)', rawInput: { file: 'n.md' } })).toEqual([{ tool: 'mcp__workbench__edit_note', input: { file: 'n.md' }, mcp: true }])
-    expect(callsOf({ kind: 'other', title: 'mcp: workbench.read_note', rawInput: { arguments: { file: 'n.md' } } })[0]).toMatchObject({ tool: 'mcp__workbench__read_note', input: { file: 'n.md' } })
+    expect(callsOf({ kind: 'other', title: 'note_edit (workbench MCP Server)', rawInput: { file: 'n.md' } })).toEqual([{ tool: 'mcp__workbench__note_edit', input: { file: 'n.md' }, mcp: true }])
+    expect(callsOf({ kind: 'other', title: 'mcp: workbench.note_read', rawInput: { arguments: { file: 'n.md' } } })[0]).toMatchObject({ tool: 'mcp__workbench__note_read', input: { file: 'n.md' } })
     expect(callsOf({ kind: 'think' })[0]!.free).toBe(true)
   })
   it('앱 MCP 도구는 앱 서버라고 적힌 호출만, 등록된 도구 표에서 찾는다 (12/5)', () => {
     const tool = (tc: Record<string, unknown>) => { const c = callsOf(tc)[0]!; return c.mcp ? c.tool : undefined }
     // Codex: kind는 execute이고 서버 이름은 rawInput에 (codex-acp McpToolReporter)
     const codex = (server: string, name: string) => ({ kind: 'execute', title: `mcp.${server}.${name}`, rawInput: { server, tool: name, arguments: { project: 'p' } } })
-    expect(callsOf(codex('workbench', 'add_journal'))).toEqual([{ tool: 'mcp__workbench__add_journal', input: { project: 'p' }, mcp: true }])
+    expect(callsOf(codex('workbench', 'journal_add'))).toEqual([{ tool: 'mcp__workbench__journal_add', input: { project: 'p' }, mcp: true }])
     // Gemini: 인자가 있으면 제목에 서버가 없고, 허락 요청의 _meta나 호출 id에 있다
     const meta = (server_name: string) => ({ 'gemini-cli': { mcp: { server_name, tool_name: 'chat_open' } } })
     expect(tool({ kind: 'other', title: 'chat_open(project: p)', _meta: meta('workbench') })).toBe('mcp__workbench__chat_open')
     expect(tool({ kind: 'other', title: 'about(section: a)', toolCallId: 'mcp_workbench_about-1764900000000-1' })).toBe('mcp__workbench__about')
     // 다른 서버의 같은 이름, 글에 나온 낱말, 앱 도구인 척하는 명령은 앱 도구가 아니다: 허락을 묻는다
-    expect(tool(codex('emergence-workbench', 'read_note'))).toBeUndefined()
-    expect(tool({ kind: 'other', title: 'read_note (workbench MCP Server)', _meta: meta('other') })).toBeUndefined()
-    expect(tool({ kind: 'other', title: 'mcp: emergence-workbench.read_note' })).toBeUndefined()
+    expect(tool(codex('emergence-workbench', 'note_read'))).toBeUndefined()
+    expect(tool({ kind: 'other', title: 'note_read (workbench MCP Server)', _meta: meta('other') })).toBeUndefined()
+    expect(tool({ kind: 'other', title: 'mcp: emergence-workbench.note_read' })).toBeUndefined()
     expect(tool({ kind: 'read', title: 'apps/web/src/about/rules', locations: [{ path: '/r/about' }] })).toBeUndefined()
-    expect(callsOf({ kind: 'execute', title: 'workbench.read_note', rawInput: { command: ['bash', '-lc', 'workbench.read_note'] } })).toEqual([{ tool: 'Bash', input: { command: 'workbench.read_note' } }])
+    expect(callsOf({ kind: 'execute', title: 'workbench.note_read', rawInput: { command: ['bash', '-lc', 'workbench.note_read'] } })).toEqual([{ tool: 'Bash', input: { command: 'workbench.note_read' } }])
   })
   it('허락 답은 에이전트가 준 선택지 중에서, 없으면 취소', () => {
     const options = [{ optionId: 'a1', kind: 'allow_once' }, { optionId: 'a2', kind: 'allow_always' }, { optionId: 'r1', kind: 'reject_once' }]
@@ -64,12 +64,12 @@ describe('ACP 도구 → 앱의 도구 이름', () => {
   })
   it('앱 MCP 입구: 도구 부르기마다 대화의 판단을 거치고, 막히면 도구 오류로 답한다', async () => {
     const seen: string[] = []
-    const gate = async (tool: string): Promise<ToolDecision> => { seen.push(tool); return tool.endsWith('edit_note') ? { allow: false, message: 'read-only' } : { allow: true } }
-    expect(await gateCall(gate, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'edit_note', arguments: { file: 'a' } } }))
+    const gate = async (tool: string): Promise<ToolDecision> => { seen.push(tool); return tool.endsWith('note_edit') ? { allow: false, message: 'read-only' } : { allow: true } }
+    expect(await gateCall(gate, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'note_edit', arguments: { file: 'a' } } }))
       .toEqual({ jsonrpc: '2.0', id: 3, result: { content: [{ type: 'text', text: 'read-only' }], isError: true } })
-    expect(await gateCall(gate, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'read_note', arguments: {} } })).toBeUndefined()
+    expect(await gateCall(gate, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'note_read', arguments: {} } })).toBeUndefined()
     expect(await gateCall(gate, { jsonrpc: '2.0', id: 5, method: 'tools/list' })).toBeUndefined()
-    expect(seen).toEqual(['mcp__workbench__edit_note', 'mcp__workbench__read_note'])
+    expect(seen).toEqual(['mcp__workbench__note_edit', 'mcp__workbench__note_read'])
   })
 })
 
@@ -89,18 +89,20 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
   const reply = (result) => send({ id: m.id, result })
   if (m.method === 'initialize') return reply({ protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, mcpCapabilities: { http: true } } })
   if (m.method === 'session/new') return reply({ sessionId: 's-new', modes: { currentModeId: 'auto', availableModes: [{ id: 'read-only' }, { id: 'auto' }] }, models: { currentModelId: 'm1', availableModels: [{ modelId: 'm1', name: 'M one' }] } })
-  if (m.method === 'session/load') { update(m.params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OLD' } }); return reply({}) }
+  if (m.method === 'session/load') { update(m.params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OLD' } }); if (m.params.sessionId === 's-warn') update('s-warn', { sessionUpdate: 'notice', severity: 'warning', title: 'This session was recorded with model m1 but is resuming with m0.' }); return reply({}) }
   if (m.method === 'session/cancel') return
+  if (m.method === 'session/set_model' && m.params.modelId === 'gone') return send({ id: m.id, error: { code: -32603, message: 'Internal error', data: { details: 'Unknown model gone' } } })
   if (m.method !== 'session/prompt') return reply({})
   const sid = m.params.sessionId
   const text = m.params.prompt[0].text
   if (text.includes('did not run')) { update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'went on: ' + text.split('\n')[0] } }); return reply({ stopReason: 'end_turn' }) }
+  if (text.includes('RESUMED')) update(sid, { sessionUpdate: 'notice', severity: 'warning', title: 'This session was recorded with model m1 but is resuming with m0.' })
   if (text.includes('PUSH')) {
     const r = await ask({ sessionId: sid, toolCall: { toolCallId: 't3', kind: 'execute', title: 'git push', rawInput: { command: ['bash', '-lc', 'git push'] } }, options: [{ optionId: 'allow_once', kind: 'allow_once' }, { optionId: 'cancel', kind: 'reject_once' }] })
     return reply({ stopReason: r.outcome.optionId === 'cancel' ? 'cancelled' : 'end_turn' })
   }
   if (text.includes('APPTOOL')) {
-    update(sid, { sessionUpdate: 'tool_call', toolCallId: 'm1', kind: 'execute', title: 'mcp.workbench.add_record', rawInput: { server: 'workbench', tool: 'add_record', arguments: {} } })
+    update(sid, { sessionUpdate: 'tool_call', toolCallId: 'm1', kind: 'execute', title: 'mcp.workbench.record_add', rawInput: { server: 'workbench', tool: 'record_add', arguments: {} } })
     const r = await ask({ sessionId: sid, toolCall: { toolCallId: 'm1', kind: 'execute', status: 'pending' }, options: [{ optionId: 'allow_once', kind: 'allow_once' }, { optionId: 'cancel', kind: 'reject_once' }] })
     return reply({ stopReason: r.outcome.optionId === 'allow_once' ? 'end_turn' : 'cancelled' })
   }
@@ -226,7 +228,7 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     const run = acpAgentRunner(ACP_AGENTS.codex, () => undefined)
     const ev = await collect(run(input({ prompt: 'APPTOOL', chat: 'c-1', canUseTool: async (tool) => { gated.push(tool); return { allow: false, message: 'no' } } })))
     expect(gated).toEqual([])
-    expect(ev).toContainEqual({ type: 'tool', tool: 'mcp__workbench__add_record', input: {}, id: 'm1' })
+    expect(ev).toContainEqual({ type: 'tool', tool: 'mcp__workbench__record_add', input: {}, id: 'm1' })
     expect(ev.at(-1)).toMatchObject({ type: 'result', ok: true })
   })
 
@@ -312,6 +314,25 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     expect(prompts[0]).not.toContain('BRIEF')
   })
 
+  it('다시 열 때의 모델 경고는 답변이 아니라 알림으로, 적용된 모델은 확인한 때만 함께 알린다 (12/28)', async () => {
+    fs.rmSync(logFile, { force: true })
+    const run = acpAgentRunner(ACP_AGENTS.codex, () => undefined)
+    const go = async (o: Partial<RunInput>) => { const ev = await collect(run(input({ sessionId: 's-old', prompt: 'RESUMED', ...o }))); return { notices: ev.filter((e) => e.type === 'notice'), texts: ev.filter((e) => e.type === 'text') } }
+    const WARN = 'This session was recorded with model m1 but is resuming with m0.'
+    // 고른 모델을 적용했다: 경고 표시 없이, 답하는 모델을 함께
+    const ok = await go({ model: 'm1' })
+    expect(ok.texts).toEqual([{ type: 'text', text: 'hello world' }])
+    expect(ok.notices).toEqual([{ type: 'notice', text: `${WARN}\n그 뒤 고른 모델을 적용했습니다. 답하는 모델: m1` }])
+    expect(logged().find((m) => m.method === 'initialize')!.params.clientCapabilities).toMatchObject({ session: { notices: {} } })
+    // 세션을 여는 중(session/load)에 온 경고도 모델을 정한 뒤에 한 번, 답하는 모델과 함께
+    expect((await go({ model: 'm1', sessionId: 's-warn', prompt: 'hi' })).notices).toEqual(ok.notices)
+    // 적용하지 못했다: 그 까닭과 경고를 그대로
+    const bad = await go({ model: 'gone' })
+    expect(bad.notices).toEqual([{ type: 'notice', warn: true, model: true, text: '고른 모델을 적용하지 못했습니다: gone (Unknown model gone)' }, { type: 'notice', warn: true, text: WARN }])
+    // 기본 모델: 앱이 바꾸지 않았으니 경고가 맞다
+    expect((await go({})).notices).toEqual([{ type: 'notice', warn: true, text: WARN }])
+  })
+
   it('실행 파일이 없으면 깔 명령을 알린다', async () => {
     const run = acpAgentRunner(ACP_AGENTS.gemini, () => undefined)
     const was = process.env.RW_GEMINI_BIN
@@ -331,19 +352,19 @@ describe('앱 MCP HTTP 입구', () => {
     const called: string[] = []
     const open = registerChatMcp(app, () => {
       const s = new McpServer({ name: 't', version: '1' })
-      for (const name of ['read_note', 'edit_note']) s.registerTool(name, { description: name }, async () => { called.push(name); return { content: [{ type: 'text', text: `${name} ok` }] } })
+      for (const name of ['note_read', 'note_edit']) s.registerTool(name, { description: name }, async () => { called.push(name); return { content: [{ type: 'text', text: `${name} ok` }] } })
       return s
     })
     expect(open({ gate: async () => ({ allow: true }) })).toBeUndefined() // 아직 듣지 않음
     await app.listen({ port: 0, host: '127.0.0.1' })
     try {
-      const m = open({ gate: async (tool) => (tool.endsWith('edit_note') ? { allow: false, message: 'blocked by the app' } : { allow: true }) })!
+      const m = open({ gate: async (tool) => (tool.endsWith('note_edit') ? { allow: false, message: 'blocked by the app' } : { allow: true }) })!
       const client = new Client({ name: 'codex', version: '1' })
       await client.connect(new StreamableHTTPClientTransport(new URL(m.url)))
-      expect((await client.listTools()).tools.map((x) => x.name).sort()).toEqual(['edit_note', 'read_note'])
-      expect(await client.callTool({ name: 'read_note', arguments: {} })).toMatchObject({ content: [{ text: 'read_note ok' }] })
-      expect(await client.callTool({ name: 'edit_note', arguments: {} })).toMatchObject({ isError: true, content: [{ text: 'blocked by the app' }] })
-      expect(called).toEqual(['read_note'])
+      expect((await client.listTools()).tools.map((x) => x.name).sort()).toEqual(['note_edit', 'note_read'])
+      expect(await client.callTool({ name: 'note_read', arguments: {} })).toMatchObject({ content: [{ text: 'note_read ok' }] })
+      expect(await client.callTool({ name: 'note_edit', arguments: {} })).toMatchObject({ isError: true, content: [{ text: 'blocked by the app' }] })
+      expect(called).toEqual(['note_read'])
       await client.close()
       m.close()
       const res = await fetch(m.url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) })
@@ -353,6 +374,33 @@ describe('앱 MCP HTTP 입구', () => {
 })
 
 describe('대화의 에이전트', () => {
+  it('에이전트 프로그램의 알림: 줄로 남기고(길면 자름, 경고 표시 그대로), 쉬는 대화를 도는 중으로 바꾸지 않는다 (12/28)', async () => {
+    const { AgentChats } = await import('./agentChats.js')
+    const { MAX_TEXT } = await import('./agentChatsStored.js')
+    const { vi } = await import('vitest')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-notice-'))
+    let late = () => {}
+    const rest = new Promise<void>((ok) => { late = ok })
+    const codex = async function* (input: RunInput): AsyncIterable<RunEvent> {
+      yield { type: 'session', id: 's' }
+      yield { type: 'notice', text: 'x'.repeat(MAX_TEXT + 5), warn: true }
+      yield { type: 'result', ok: true }
+      await rest
+      yield { type: 'notice', text: 'late' }
+      await new Promise<void>((ok) => { if (input.signal.aborted) ok(); else input.signal.addEventListener('abort', () => ok(), { once: true }) })
+    }
+    const chats = new AgentChats({ dir, runner: codex, others: { codex }, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    try {
+      const c = chats.create({ rid: 'p', text: '봐 줘', agent: 'codex' })
+      const notices = () => chats.get(c.id).items.filter((x) => x.kind === 'notice')
+      await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+      late()
+      await vi.waitFor(() => expect(notices()).toHaveLength(2))
+      expect(chats.get(c.id).state).toBe('idle')
+      expect(notices()).toEqual([{ kind: 'notice', at: expect.any(String), text: 'x'.repeat(MAX_TEXT), warn: true }, { kind: 'notice', at: expect.any(String), text: 'late' }])
+    } finally { chats.stopAll(); fs.rmSync(dir, { recursive: true, force: true }) }
+  })
+
   it('Codex 대화는 Codex 실행기로, 계획은 수동으로, 안내에서 Claude만의 줄은 뺀다', async () => {
     const { AgentChats } = await import('./agentChats.js')
     const { vi } = await import('vitest')

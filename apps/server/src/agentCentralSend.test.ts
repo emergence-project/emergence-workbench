@@ -9,6 +9,8 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AUTO_SEND_MAX, CENTRAL_BRIEF, CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
+import { FeedbackCardChats } from './agentFeedbackCardChats.js'
+import { MAIN_TASK } from './agentMainChat.js'
 import { RELAY_HEAD } from './agentRelay.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { mergeGuard, type MergeRisk } from './highRisk.js'
@@ -47,7 +49,7 @@ describe('중앙이 어느 대화에나 보내기', () => {
     const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-send-'))
     dirs.push(dir)
     const app: AppWork = { ...sampleAppWork(path.join(dir, 'wt')), async risk() { return RISK }, async merge(_d, _b, o) { mergeGuard(RISK, o?.riskOk); merged.push(o?.riskOk); return { number: 234, sha: 'abc1234def' } } }
-    const chats = new CentralChats({ dir, runner: fake, limit: 9, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app, settings: () => DEFAULT_AGENT_SETTINGS })
+    const chats = new FeedbackCardChats({ dir, runner: fake, limit: 9, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app, settings: () => DEFAULT_AGENT_SETTINGS })
     made.push(chats)
     chats.wakeMs = wakeMs
     chats.memory = async () => ({ free: 0.9, total: 32 * 1024 ** 3 })
@@ -90,6 +92,49 @@ describe('중앙이 어느 대화에나 보내기', () => {
       await vi.waitFor(() => expect(lastKid()).toContain('멈춘 대화에'))
       await idle(chats, id)
     }
+  })
+
+  it('열지 않은 주 대화에는 말만 전하고, 기본 점검은 사용자가 처음 열 때 한 번 시작한다 (12/28 피드백)', async () => {
+    const { chats } = await make()
+    const kids = () => seen.filter((s) => !s.central).map((s) => s.prompt)
+    const id = chats.ensureMain('chiral')!.id
+    chats.sendKid(id, '표를 봐 줘')
+    await vi.waitFor(() => expect(kids()).toHaveLength(1))
+    await idle(chats, id)
+    expect(users(chats, id)).toMatchObject([{ text: '표를 봐 줘', relayed: true }])
+    expect(kids()[0]).toContain("this project's main conversation")
+    expect(kids()[0]).toContain(RELAY_HEAD)
+    expect(kids()[0]).not.toContain('First run a basic check')
+    expect(chats.get(id).unopened).toBe(true)
+    // 두 번째 말에는 역할 안내를 되풀이하지 않고, 앱이 저절로 보내는 말도 점검을 시작시키지 않는다
+    chats.sendKid(id, '하나 더')
+    await vi.waitFor(() => expect(kids()).toHaveLength(2))
+    await idle(chats, id)
+    expect(kids()[1]!.startsWith(RELAY_HEAD)).toBe(true)
+    chats.send(id, { text: '이어서', app: true })
+    await vi.waitFor(() => expect(kids()).toHaveLength(3))
+    await idle(chats, id)
+    expect(chats.get(id).unopened).toBe(true)
+    // 사용자가 처음 열면 한 번
+    chats.openMain(id)
+    chats.openMain(id)
+    await vi.waitFor(() => expect(kids()).toHaveLength(4))
+    await idle(chats, id)
+    expect(kids().filter((p) => p.includes(MAIN_TASK))).toHaveLength(1)
+    expect(chats.get(id).unopened).toBeUndefined()
+  })
+
+  it('중앙의 말을 받은 열지 않은 주 대화에 사용자가 직접 적으면 기본 점검을 먼저 시작한다', async () => {
+    const { chats } = await make()
+    const id = chats.ensureMain('chiral')!.id
+    chats.sendKid(id, '표를 봐 줘')
+    await idle(chats, id)
+    chats.send(id, { text: '사용자의 말', typed: true })
+    await idle(chats, id)
+    const texts = users(chats, id).map((u) => u.text)
+    expect(texts).toHaveLength(3)
+    expect(texts[1]).toContain('기본 점검')
+    expect(texts[2]).toBe('사용자의 말')
   })
 
   it('조건 1: 보관한 대화는 까닭을 밝히고 거절하며 꺼내지 않는다 (중앙이 연 것도). 중앙 자신 · 없는 대화도 거절', async () => {

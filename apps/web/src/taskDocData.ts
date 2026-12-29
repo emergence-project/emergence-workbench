@@ -20,8 +20,9 @@ export function useTaskMarks(rid: string, task: Task | undefined) {
 }
 
 /** 이 작업의 주장이 든 노트들: 노트 본문의 출처 링크에서 서버가 센다 (명세 109) */
-export const useClaimNotes = (rid: string, id: string) =>
-  useQuery({ queryKey: qk.claimNotes(rid, id), queryFn: () => tasksApi(rid).notes(id), refetchOnMount: 'always' }).data
+export const useClaimNotesQuery = (rid: string, id: string) =>
+  useQuery({ queryKey: qk.claimNotes(rid, id), queryFn: () => tasksApi(rid).notes(id), refetchOnMount: 'always' })
+export const useClaimNotes = (rid: string, id: string) => useClaimNotesQuery(rid, id).data
 
 export const useTaskRuns = (rid: string, id: string, enabled = true) =>
   useQuery({ queryKey: qk.taskRuns(rid, id), queryFn: () => tasksApi(rid).runs(id), enabled })

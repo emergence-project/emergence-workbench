@@ -14,6 +14,7 @@ summary:
   en: The user picks Claude, Codex or Gemini to handle a new conversation. Codex and Gemini run the CLI installed on this computer through the common protocol (ACP) with its sign-in, and the user can add any other CLI that speaks ACP (such as agy) to use the same way. Permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
 code:
   - apps/server/src/agentAcp.ts
+  - apps/server/src/agyGuard.ts
   - apps/server/src/childStop.ts
   - apps/server/src/codexAcp.ts
   - apps/server/src/codexCli.ts
@@ -27,18 +28,22 @@ code:
 <!-- ko -->
 - 대화를 맡을 에이전트는 새 대화의 모델 메뉴에서 Claude · Codex · Gemini 중 하나를 고릅니다(10/30). 대화에는 그 에이전트의 로고와 이름이 붙고(11/9), 시작한 대화는 그 에이전트로 고정됩니다(세션이 에이전트마다 따로라서, 다른 에이전트는 새 대화에서).
 - Codex와 Gemini는 이 컴퓨터에 깐 CLI를 에디터 공통 규약(ACP)으로 띄워 그 로그인을 그대로 씁니다: Gemini는 `gemini --acp`, Codex는 공개 연결부 `codex-acp`입니다.
-- **Codex는 앱이 맡습니다**: 설정 › 에이전트 › 에이전트 계정과 기기관리의 Codex 「기기 기본 로그인」에서 「ChatGPT로 연결」만 하면 Node · npm 없이 Codex가 ChatGPT 계정으로 노트를 읽고 만들고 고칩니다. 설치 파일로 깐 앱은 연결부를 앱에 넣어 두었고, 저장소에서 도는 앱(맥)은 처음 Codex 대화를 열 때 같은 판을 받아 둡니다(11/8). 질문에 답하는 Codex와 같은 codex · 같은 로그인을 씁니다.
+- **Codex는 앱이 맡습니다**: 설정 › 에이전트 › 에이전트 계정의 Codex 「기기 기본 로그인」에서 「ChatGPT로 연결」만 하면 Node · npm 없이 Codex가 ChatGPT 계정으로 노트를 읽고 만들고 고칩니다. 설치 파일로 깐 앱은 연결부를 앱에 넣어 두었고, 저장소에서 도는 앱(맥)은 처음 Codex 대화를 열 때 같은 판을 받아 둡니다(11/8). 질문에 답하는 Codex와 같은 codex · 같은 로그인을 씁니다.
 - 새 대화는 고른 에이전트가 이 컴퓨터에 없으면, 깔리고 로그인한 에이전트 가운데 첫째로 시작합니다. 깔리지 않은 에이전트는 메뉴에 「설치 안 됨」으로 보이고, 깔 명령(Gemini)과 「ChatGPT로 연결」(Codex)은 설정 › 에이전트에 있습니다.
-- 노트 만들기는 앱 도구 `new_note`로 빈 노트를 만든 뒤 내용을 노트 고치기로 채워, 고친 문단은 수정 검토에 올라갑니다.
+- 노트 만들기는 앱 도구 `note_new`로 빈 노트를 만든 뒤 내용을 노트 고치기로 채워, 고친 문단은 수정 검토에 올라갑니다. 주제에 넣어 노트 폴더가 옮겨 가면 앱 도구는 옮긴 뒤의 경로를 돌려주고, 옛 경로로 노트를 읽거나 고치면 지금 경로를 함께 알립니다(12/28).
 - 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다. 앱 도구(노트 고치기 등)는 에이전트가 묻지 않고 불러도 앱이 같은 규칙으로 판단합니다.
 - 맥의 Codex 대화는 환경의 폴더로 격리하고 그 안에서는 묻지 않습니다([명령의 OS 격리](#/about/promises/command-sandbox)). 격리를 확인하지 못한 Codex의 연구 대화는 읽기 전용 샌드박스에서 돌아, 파일을 쓰거나 네트워크를 쓰려면 허락을 묻습니다. 앱이 명령 하나를 막으면 Codex는 그 명령만 건너뛰고 이어 가고, 차례를 통째로 멈추려 하면 앱이 막은 까닭을 알려 이어 가게 합니다(11/9).
 - 「이 대화」의 모델 칸은 그 에이전트가 알려 준 모델 이름입니다. Codex가 모델 이름에 붙여 보내는 노력은 앱이 떼어 따로 보이고, 입력란에서도 노력으로 고릅니다(11/9).
+- Codex가 내는 경고와 알림은 답변에 섞지 않고 옅은 한 줄로 따로 보입니다(12/28). 대화를 다시 열 때 Codex가 다른 모델로 이어 간다고 경고하면, 고른 모델이 적용된 때만 답하는 모델을 그 줄에 함께 적습니다. 고른 모델을 적용하지 못하면 그 까닭을 알리고 경고도 그대로 둡니다.
 - Codex · Gemini가 대화를 여는 동안 2분 넘게 아무 말도 없으면 앱이 오류로 끝내고 그 프로세스를 끕니다. 일하는 차례에는 기한이 없습니다(12/26). 앱이 닫힐 때 바로 끝나지 않는 Codex · Gemini 프로세스도 남기지 않고 끕니다(12/26).
 - 「계획」 권한 · 되돌리기 · 탐색 하위 에이전트 · 뒤에서 도는 명령은 Claude만 됩니다(Codex · Gemini에서는 메뉴에 없음).
 - 에이전트 이름은 어디서나 Codex이고, ChatGPT는 로그인하는 계정 이름입니다.
-- **맡길 에이전트 더하기 · 삭제**(12/14): 설정 › 에이전트 › 에이전트 계정과 기기관리 아래 「맡길 에이전트」 절에 Claude · Codex · Gemini(기본 제공, 삭제 없음)와 사용자가 더한 에이전트가 줄마다 설치 · 연결과 함께 보입니다. 「＋ 에이전트 추가」 창은 앱이 아는 ACP CLI(지금은 Antigravity의 `agy acp`) 가운데 이 컴퓨터에 깔린 것만 보이고, 「추가」를 누르면 더합니다(12/17). 이름 · 명령 · 인자를 넣는 칸은 없습니다. 더한 에이전트는 새 대화와 작업 맡기기의 에이전트 메뉴 · 단체방 초대 · 토론 참가자 · @부르기(@Antigravity) · room_ask에 Codex · Gemini처럼 나옵니다. `/토론`은 방에 없는 에이전트도 @이름으로 부릅니다.
+- **맡길 에이전트 더하기 · 삭제**(12/14): 설정 › 에이전트 › 에이전트 계정 아래 「맡길 에이전트」 절에 Claude · Codex · Gemini(기본 제공, 삭제 없음)와 사용자가 더한 에이전트가 줄마다 설치 · 연결과 함께 보입니다. 「＋ 에이전트 추가」 창은 앱이 아는 ACP CLI(지금은 Antigravity의 `agy acp`) 가운데 이 컴퓨터에 깔린 것만 보이고, 「추가」를 누르면 더합니다(12/17). 이름 · 명령 · 인자를 넣는 칸은 없습니다. 더한 에이전트는 새 대화와 작업 맡기기의 에이전트 메뉴 · 단체방 초대 · 토론 참가자 · @부르기(@Antigravity) · room_ask에 Codex · Gemini처럼 나옵니다. `/토론`은 방에 없는 에이전트도 @이름으로 부릅니다.
   - 설치는 실행 파일을 찾았는지, 연결은 「연결 확인」이 ACP 초기화와 세션 열기를 실제로 해 본 결과(연결됨 · 로그인 필요 · 연결 실패)입니다. 더하면 한 번 저절로 확인합니다. 그래서 불렀을 때에야 「찾지 못함」이 나오지 않습니다.
   - 목록은 이 컴퓨터의 앱 설정 폴더(acp-agents.json)에만 둡니다. 다른 기기에는 그 기기에서 더합니다. 더한 에이전트의 대화는 「묻기」에서 시작하고 그보다 넓은 상한은 없습니다. 지운 에이전트로 연 대화는 Claude로 넘기지 않고 「맡길 에이전트에 없다」고 알립니다.
+- Antigravity 대화는 사용자의 터미널용 허용 규칙과 자동 모드를 따르지 않고, 도구마다 앱에 묻습니다(12/29). 앱은 사용자의 설정 파일을 고치지 않고 앱 아래에서만 읽는 설정을 따로 둡니다. 사용자의 막기 · 묻기 규칙은 그대로 따릅니다.
+  - 저장소에 Antigravity가 스스로 실행하는 훅 · MCP 서버 · 플러그인이 있으면 대화를 열기 전에 허락을 묻습니다. 허락한 내용이 그대로면 다시 묻지 않고, 거절하면 열지 않습니다.
+  - 앱이 요청을 거절한 뒤 Antigravity가 답 없이 끝내면, 앱이 까닭을 알려 이어 가게 합니다.
 ### 목적
 - 한 회사의 에이전트에만 매이지 않고, 일에 맞는 에이전트에게 맡깁니다.
 ### 의도
@@ -79,18 +84,22 @@ code:
 <!-- en -->
 - In a new conversation, pick the agent from Claude, Codex and Gemini in the model menu (10/30). The conversation carries that agent's logo and name (11/9), and once started it stays with that agent (each agent has its own session; use a new conversation for another agent).
 - Codex and Gemini run the CLI installed on this computer through the editors' common protocol (ACP) and use its sign-in as it is: Gemini with `gemini --acp`, Codex with the public adapter `codex-acp`.
-- **The app takes care of Codex**: "Connect with ChatGPT" in Codex's "device default sign-in" in Settings › Agents › Agent accounts and devices is enough for Codex to read, create and edit notes with the user's ChatGPT account, with no Node or npm. The installed app carries the adapter, and the app running from the repository (Mac) downloads the same version when it opens the first Codex conversation (11/8). It uses the same codex and sign-in as the Codex that answers questions.
+- **The app takes care of Codex**: "Connect with ChatGPT" in Codex's "device default sign-in" in Settings › Agents › Agent accounts is enough for Codex to read, create and edit notes with the user's ChatGPT account, with no Node or npm. The installed app carries the adapter, and the app running from the repository (Mac) downloads the same version when it opens the first Codex conversation (11/8). It uses the same codex and sign-in as the Codex that answers questions.
 - If the chosen agent is not on this computer, a new conversation starts with the first agent that is installed and signed in. Agents that are not installed show as "Not installed" in the menu; the install command (Gemini) and "Connect with ChatGPT" (Codex) are in Settings › Agents.
-- Creating a note makes an empty note with the app tool `new_note`, then fills it with note edits, so the changed paragraphs go to edit review.
+- Creating a note makes an empty note with the app tool `note_new`, then fills it with note edits, so the changed paragraphs go to edit review. When putting a note in a topic moves its folder, the app tools return the path after the move, and reading or editing a note by its old path also tells the current path (12/28).
 - Permission cards, scope, claimed files, edit review and app tools are the same as for Claude. When an agent calls an app tool (such as editing a note) without asking, the app still judges it by the same rules.
 - On a Mac, Codex conversations are isolated to the environment's folders and do not ask inside them ([OS isolation for commands](#/about/promises/command-sandbox)). When the isolation could not be confirmed, Codex research conversations run in a read-only sandbox and ask before writing files or using the network. When the app blocks one command, Codex skips only that command and goes on; when it tries to cancel the whole turn, the app tells it why the command was blocked so it goes on (11/9).
 - The model field of This conversation shows the model name the agent reports. The effort Codex attaches to the model name is split off and shown separately, and the user also picks it as effort in the input box (11/9).
+- Warnings and notices from Codex show as a faint line of their own, not inside the answer (12/28). When Codex warns on reopening a conversation that it resumes with another model, the line also names the answering model, but only when the selected model was applied. When the selected model could not be applied, the app says why and keeps the warning.
 - When Codex or Gemini says nothing for 2 minutes while a conversation opens, the app ends it with an error and stops the process. A working turn has no such limit (12/26). When the app closes, it also stops a Codex or Gemini process that does not end by itself (12/26).
 - The Plan permission, rewind, the search sub-agent and background commands work only with Claude (the menus of Codex and Gemini do not have them).
 - The agent is called Codex everywhere; ChatGPT is the name of the account the user signs in with.
-- **Adding and deleting agents** (12/14): the "Agents to hand work to" section under Settings › Agents › Agent accounts and devices lists Claude, Codex and Gemini (built in, no delete) and the agents the user added, each with its install and connection state. "＋ Add agent" shows only the ACP CLIs the app knows (for now Antigravity's `agy acp`) that are installed on this computer, and "Add" adds one (12/17). There are no fields for a name, command or arguments. An added agent shows like Codex and Gemini in the agent menu of new conversations and of handing over a task, room invites, debate seats, @mentions (@Antigravity) and room_ask. `/debate` also calls an agent that is not in the room by @name.
+- **Adding and deleting agents** (12/14): the "Agents to hand work to" section under Settings › Agents › Agent accounts lists Claude, Codex and Gemini (built in, no delete) and the agents the user added, each with its install and connection state. "＋ Add agent" shows only the ACP CLIs the app knows (for now Antigravity's `agy acp`) that are installed on this computer, and "Add" adds one (12/17). There are no fields for a name, command or arguments. An added agent shows like Codex and Gemini in the agent menu of new conversations and of handing over a task, room invites, debate seats, @mentions (@Antigravity) and room_ask. `/debate` also calls an agent that is not in the room by @name.
   - Install means the command was found; connection is the result of "Check connection", which actually runs ACP initialize and opens a session (connected, sign-in needed, could not connect). Adding checks once by itself, so "not found" no longer shows only when the agent is called.
   - The list lives only in this computer's app settings folder (acp-agents.json); on another device, add it there. An added agent's conversations start at Ask, with no wider limit. A conversation opened with an agent that was later deleted does not fall back to Claude; it says the agent is not in the list.
+- An Antigravity conversation does not follow the user's allow rules for the terminal or auto mode; it asks the app for every tool (12/29). The app leaves the user's settings file as it is and keeps separate settings read only under the app. The user's deny and ask rules still hold.
+  - If the repository has hooks, MCP servers or plugins that Antigravity runs on its own, the app asks before opening the conversation. It does not ask again while the allowed content is unchanged, and it does not open the conversation when refused.
+  - When Antigravity ends without an answer after the app refused a request, the app tells it why and lets it go on.
 ### Purpose
 - Hand work to the agent that suits it, without being tied to one company's agent.
 ### Intent

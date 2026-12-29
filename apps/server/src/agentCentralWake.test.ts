@@ -1,6 +1,6 @@
 // 중앙을 저절로 깨우기 (11/18): 하위 대화가 끝나거나 · 허락을 기다리거나 · CI가 실패하거나 · PR이 합쳐지면 앱이 중앙을 깨우고,
 // 중앙은 크리티컬하지 않은 허락에 스스로 답한다 (사용자 "허락이 크리티컬한 것이 아니면 자동이면 좋을 것 같아")
-import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
+import { DEFAULT_AGENT_SETTINGS, parseInline } from '@rw/core'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, CentralChats, criticalOf } from './agentCentral.js'
 import { reportNudge } from './agentPrompts.js'
 import { judge, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
-import { sampleAppWork, type AppWork } from './appWorktree.js'
+import { sampleAppWork, type AppChecks, type AppWork } from './appWorktree.js'
+import { NO_PR_MS, RECHECK_MS } from './agentCi.js'
 import type { Mem } from './appMemory.js'
 
 const GB = 1024 ** 3
@@ -33,11 +34,15 @@ describe('중앙을 저절로 깨우기', () => {
       const d = await input.canUseTool('WebFetch', { url: 'https://example.com/doc', prompt: '읽기' })
       yield { type: 'text', text: d.allow ? 'ran' : 'declined' }
     } else if (input.prompt.includes('[odd]')) {
-      const d = await input.canUseTool('Mystery', { what: 'x' })
+      const d = await input.canUseTool('Mystery', { what: `cat \${TMPDIR:-/tmp}/a $f/tc \`date\` ${'x'.repeat(120)}` })
       yield { type: 'text', text: d.allow ? 'ran' : 'declined' }
     } else if (input.prompt.includes('[rm]')) {
       const d = await input.canUseTool('Bash', { command: 'rm out.txt' })
       yield { type: 'text', text: d.allow ? 'removed' : 'kept' }
+    } else if (input.prompt.includes('[ask]')) {
+      // 질문 카드를 기다림
+      const d = await input.canUseTool('AskUserQuestion', { questions: [{ question: '어느 쪽?', header: '쪽', multiSelect: false, options: [{ label: 'A', description: 'a' }, { label: 'B', description: 'b' }] }] })
+      yield { type: 'text', text: d.allow ? 'answered' : 'skipped' }
     } else if (input.prompt.includes('[plan]')) {
       const d = await input.canUseTool('ExitPlanMode', { plan: '1. 2절 다듬기' })
       yield { type: 'text', text: d.allow ? 'planned' : 'revise' }
@@ -275,7 +280,13 @@ describe('중앙을 저절로 깨우기', () => {
     chats.answerKid({ id: run.id, ask: runAsk.id, answer: 'allow' })
     await vi.waitFor(() => expect(chats.get(run.id).state).toBe('idle'))
     expect(chats.get(run.id).items.find((i) => i.kind === 'ask')).toMatchObject({ answer: 'allow', by: 'central' })
-    expect(chats.get(chats.get(run.id).parent!).items).toContainEqual(expect.objectContaining({ kind: 'text', text: expect.stringMatching(/자동: 「돌리기」의 .* → 허락/) }))
+    // 명령은 $ · 백틱이 들어 있어도 원문 그대로 코드 하나로 읽히고, 자른 끝에 …가 붙는다 (12/27 피드백 01:44)
+    const line = chats.get(chats.get(run.id).parent!).items.find((i) => i.kind === 'text' && i.text.startsWith('자동: 「돌리기」'))
+    expect(parseInline(line?.kind === 'text' ? line.text : '')).toEqual([
+      { kind: 'text', text: '자동: 「돌리기」의 ' },
+      { kind: 'code', text: expect.stringMatching(/^Mystery · .*cat \$\{TMPDIR:-\/tmp\}\/a \$f\/tc `date` x+…$/) },
+      { kind: 'text', text: ' → 허락' },
+    ])
     expect(chats.get(run.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'ran' }))
     expect(() => chats.answerKid({ id: run.id, ask: runAsk.id, answer: 'allow' })).toThrow(/이미|already/)
     chats.stopAll()
@@ -289,6 +300,22 @@ describe('중앙을 저절로 깨우기', () => {
     expect(ask.critical).toBeTruthy()
     await new Promise((r) => setTimeout(r, 50))
     expect(centralPrompts().some((p) => p.includes(`ask ${ask.id}`))).toBe(false)
+    chats.stopAll()
+  })
+
+  it('질문 카드는 중앙을 혼자 깨우지 않고 (12/27 피드백) 사용자의 말에 함께 실리며, 작업 현황에서는 바로 내 차례다', async () => {
+    const { chats, c } = await make(5)
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '질문', task: '[ask]' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('waiting'))
+    const ask = chats.centralState().kids.find((k) => k.id === kid.id)!.ask!
+    expect(ask.critical).toBe('질문')
+    expect(chats.board(c.id).kids.find((k) => k.id === kid.id)).toMatchObject({ turn: true })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(centralPrompts().some((p) => p.includes(`ask ${ask.id}`))).toBe(false)
+    expect(chats.flushWakes()).toBe(false)
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    chats.send(c.id, { text: '어디까지 왔어' })
+    await vi.waitFor(() => expect(centralPrompts().some((p) => p.includes(`waits for the user's answers to its questions: ask ${ask.id}`))).toBe(true))
     chats.stopAll()
   })
 
@@ -500,6 +527,28 @@ describe('중앙을 저절로 깨우기', () => {
     again.stopAll()
   })
 
+  it('앱이 다시 켜진 뒤 저절로 이어 가지 못한 하위 대화 · 피드백 대화는 중앙에 알리고, 그 밖의 대화는 알리지 않는다 (12/28)', async () => {
+    const { chats, c } = await make(5)
+    chats.stopAll()
+    const dir = dirs.at(-1)!, at = new Date().toISOString()
+    const put = (id: string, more: object) => fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, rid: 'chiral', title: `제목-${id}`, agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'running', claims: [], created: at, updated: at, items: [{ kind: 'user', at, text: '일' }], opening: { prompt: '일' }, restarts: 2, ...more }))
+    put('fb', { feedback: '2026-12-28 10:00 홈' })
+    put('kid', { parent: c.id })
+    put('mine', {})
+    const again = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(os.tmpdir(), 'rw-wake-wt')) })
+    again.wakeMs = 5
+    again.memory = async () => mem
+    const before = centralPrompts().length
+    again.resumeRestarted()
+    await vi.waitFor(() => expect(centralPrompts()).toHaveLength(before + 1))
+    const p = centralPrompts().at(-1)!
+    expect(p).toContain('제목-fb')
+    expect(p).toContain('제목-kid')
+    expect(p).toContain('did not continue it by itself')
+    expect(p).not.toContain('제목-mine')
+    again.stopAll()
+  })
+
   it('부탁한 차례가 앱이 다시 켜져 끊기면: 끊긴 동안은 「보고 없음」이 아니고, 이어 간 말은 부탁 글이 아닌 마지막 지시를 싣고, 이어 간 차례는 다시 부탁하지 않는다', async () => {
     nudge.hold = true
     const { chats, c } = await make(5)
@@ -602,6 +651,51 @@ describe('중앙을 저절로 깨우기', () => {
     expect(chats.centralState().kids.find((k) => k.id === kid.id)?.ci).toBeUndefined()
     expect(asked.length).toBeGreaterThan(0)
     expect(asked.every((n) => n === chats.get(kid.id).pr?.number)).toBe(true)
+    chats.stopAll()
+  })
+
+  // 12/27 피드백 「CI」: 닫힌 PR의 끝난 CI가 「도는 중」으로 되돌아가 시간이 끝없이 늘었다
+  it('하위 대화의 PR을 합치지 않고 닫으면 CI 줄을 거두고, CI를 더 묻지 않고, 중앙을 깨우지 않는다. 다시 열어 합치면 알아챈다', async () => {
+    const FAILED: AppChecks = { pr: 234, checks: [{ name: 'check', state: 'FAILURE' }], done: true, ok: false }
+    let now: AppChecks = FAILED, asked = 0, mergeAsked = 0, merged = false
+    const app: AppWork = {
+      ...sampleAppWork(path.join(os.tmpdir(), 'rw-wake-wt3')),
+      async checks() { asked++; return now },
+      async prMerged(_d, _b, number) { mergeAsked++; return merged ? { number: number ?? 234, sha: 'abe' } : undefined },
+    }
+    const { chats, c } = await make(60_000, app)
+    const kid = await chats.openKid({ role: 'app', title: '닫힘', task: '고쳐' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    await chats.appSubmit(kid.id, { title: '고침', body: 'b' })
+    await chats.tickCentral()
+    chats.talk('알겠어')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    chats.flushWakes()
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    const inner = chats as unknown as { chats: Map<string, { ci?: string; ciSince?: string }>; ciAsked: Map<string, number> }
+    const stored = inner.chats.get(kid.id)!
+    expect(stored.ci).toBe('failed')
+    // 막 올린 PR은 목록에 늦게 나올 수 있다: 끝난 결과를 「도는 중」으로 되돌리지 않고 기다린다
+    now = { checks: [], done: false, ok: false }
+    await chats.tickCentral()
+    expect(stored.ci).toBe('failed')
+    expect(chats.flushWakes()).toBe(false)
+    // 이미 「도는 중」으로 잘못 적힌 대화도 거둔다
+    stored.ci = 'pending'
+    stored.ciSince = new Date(Date.now() - NO_PR_MS - 1000).toISOString()
+    await chats.tickCentral()
+    expect(stored.ci).toBeUndefined()
+    const n = asked
+    await chats.tickCentral()
+    const m = mergeAsked
+    await chats.tickCentral()
+    expect(asked).toBe(n)
+    expect(mergeAsked).toBe(m)
+    expect(chats.flushWakes()).toBe(false)
+    merged = true
+    inner.ciAsked.set(kid.id, Date.now() - RECHECK_MS - 1000)
+    await chats.tickCentral()
+    expect(chats.centralState().kids.find((k) => k.id === kid.id)).toMatchObject({ merged: 'abe' })
     chats.stopAll()
   })
 

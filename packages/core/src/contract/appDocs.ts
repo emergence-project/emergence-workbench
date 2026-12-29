@@ -6,11 +6,12 @@ import { z } from 'zod'
 import { FRONT_FIELDS } from '../doc-edit.js'
 import { SPEC_STATES, type SpecDoc } from '../spec-doc.mjs'
 import type { SpecJudgment } from '../spec-progress.mjs'
+import { AskOption } from './devStatus.js'
 
 const nullable = z.string().nullable()
 const Words = z.object({ ko: z.string(), en: z.string().optional() }).strict()
 
-const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(z.object({ name: z.string(), text: nullable }).strict()) }).strict()
+const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(AskOption), multi: z.boolean().optional() }).strict()
 const Judgment: z.ZodType<SpecJudgment> = z.object({
   id: z.string(), text: z.string(), decided: nullable, grounds: z.array(z.object({ name: z.string(), to: z.string() }).strict()), changed: z.array(z.object({ on: z.string(), words: z.string() }).strict()), mine: z.boolean(),
 }).strict()
@@ -84,6 +85,8 @@ export const AppDocWriteBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('idea'), ...At, title: z.string().min(1).max(500), line: z.string().min(1).max(8000) }).strict(),
   /** id = 물음(Q1, 번호 없는 물음은 Q). 할 일 파일이면 todo에 그 할 일 */
   z.object({ op: z.literal('answer'), ...At, id: z.string().regex(/^Q\d*$/), todo: z.string().min(1).max(500).optional(), words: Said }).strict(),
+  /** 한 글의 물음 여럿에 한 번에 답한다: 모두 적거나 하나도 적지 않고, 맡은 대화에 한 번만 전한다 */
+  z.object({ op: z.literal('answers'), ...At, todo: z.string().min(1).max(500).optional(), answers: z.array(z.object({ id: z.string().regex(/^Q\d*$/), words: Said }).strict()).min(1).max(50) }).strict(),
   z.object({ op: z.literal('done'), todo: z.string().min(1).max(500) }).strict(),
   z.object({ op: z.literal('add'), words: Said }).strict(),
   /** 말로 맡겨 에이전트가 낸 글의 승인. id = AppDocCheck.id */
@@ -106,6 +109,11 @@ export type AppDocWritten = z.infer<typeof AppDocWritten>
 /** 막힌 PR · 브리핑을 에이전트에게 맡기거나(hand), 고친 글을 버리거나(drop), 지금 다시 보낸다(retry) */
 export const AppDocWriteAct = z.object({ id: z.string().min(1).max(100), act: z.enum(['hand', 'drop', 'retry']) }).strict()
 export type AppDocWriteAct = z.infer<typeof AppDocWriteAct>
+
+/** 에이전트의 「다시 시도」 (MCP doc_pr_retry: POST /api/agent-chats/:id/doc-pr-retry · /api/agent-central/doc-pr-retry). rerun = 떨어진 검사를 다시 돌렸다 */
+export const AppDocRetry = z.object({ number: z.number().int().positive() }).strict()
+export const AppDocRetried = z.object({ number: z.number(), title: z.string(), state: AppDocWrite.shape.state, error: nullable, rerun: z.boolean() }).strict()
+export type AppDocRetried = z.infer<typeof AppDocRetried>
 
 /** chat = 맡긴 대화 */
 export const AppDocActed = AppDocWritten.extend({ chat: nullable })
@@ -191,6 +199,8 @@ export const AppDoc = z.object({
   spec: AppDocSpec.nullable(),
   /** 승인한 명세만 */
   course: AppDocCourse.nullable(),
+  /** 나중에 다시 볼 명세만 (core spec-revisit.mjs) */
+  revisit: z.object({ when: z.string(), due: z.boolean() }).strict().optional(),
   /** 「건드릴 영역」 가운데 고위험 · 잠긴 파일: 앱이 읽어 보인다 */
   risk: z.array(z.string()),
   /** 글자 수 (긴 글은 말로 먼저 고친다) */

@@ -13,6 +13,7 @@ import type { RunRecord, TaskMarks, TaskRuns } from '@rw/core/contract/tasks'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
+import { codexBoxFor, CODEX_TESTED } from './codexBox.js'
 import { wallFor, wallsHere } from './envFolders.js'
 import { isInside } from './fsutil.js'
 import { fixture } from './testkit.js'
@@ -22,6 +23,18 @@ const got: { make?: Make } = {}
 vi.mock('./agentMcpHttp.js', async (orig) => {
   const real = await orig<typeof import('./agentMcpHttp.js')>()
   return { ...real, registerChatMcp: (app: Parameters<typeof real.registerChatMcp>[0], make: Make) => { got.make = make; return real.registerChatMcp(app, make) } }
+})
+
+/** 벽이 선 맥처럼 돌릴 때만 켠다 (CI는 리눅스): 대화의 임시 폴더는 시험 폴더 안에 만들고, Codex의 벽을 짜는 곳이 청한 이름을 적는다 */
+const mac = vi.hoisted(() => ({ on: false, dir: '', walled: [] as string[] }))
+vi.mock('./envFolders.js', async (orig) => {
+  const real = await orig<typeof import('./envFolders.js')>()
+  const over: Pick<typeof real, 'wallsHere' | 'walls' | 'ownTemp' | 'wallForRun'> = {
+    wallsHere: () => mac.on || real.wallsHere(), walls: (...a) => mac.on || real.walls(...a),
+    ownTemp: (s) => { if (!mac.on) return real.ownTemp(s); const d = path.join(mac.dir, s); fs.mkdirSync(d, { recursive: true }); return d },
+    wallForRun: async (...a) => { if (!mac.on) return real.wallForRun(...a); mac.walled.push(a[2]); return undefined },
+  }
+  return { ...real, ...over }
 })
 
 const RID = 'sample-research', R = `/api/researches/${RID}`, AGENT = { 'x-rw-agent': 'claude-code' }
@@ -109,15 +122,15 @@ afterAll(async () => {
 })
 
 describe('독립 검산 (명세 110)', () => {
-  it('C1 첫 말과 read_task에 자료만 있고 원래 대화 · 작성자 · 판정 · 앞선 검산 · 3절이 없다', async () => {
+  it('C1 첫 말과 task_read에 자료만 있고 원래 대화 · 작성자 · 판정 · 앞선 검산 · 3절이 없다', async () => {
     const { chat, prompt } = await opened(first, { criterion: 'rtol 1e-2' })
     for (const x of ['지수가 0.23이다', 'L=32', 'python run.py --seed 1', '0.23', 'rtol 1e-2', 'results/out.csv']) expect(prompt).toContain(x)
-    const c = await client(chat), r = JSON.stringify((await c.callTool({ name: 'read_task', arguments: { project: RID, id: taskId } })).content)
+    const c = await client(chat), r = JSON.stringify((await c.callTool({ name: 'task_read', arguments: { project: RID, id: taskId } })).content)
     expect(r).toContain('지수가 0.23이다')
     const seen = JSON.stringify((await chatOf(chat)).items)
     for (const s of SECRETS) { expect(prompt).not.toContain(s); expect(r).not.toContain(s); expect(seen).not.toContain(s) }
     // 다른 작업을 물어도 맡은 것만
-    expect(JSON.stringify((await c.callTool({ name: 'read_task', arguments: { project: RID, id: '2026-01-01-old' } })).content)).not.toContain('비밀 결론')
+    expect(JSON.stringify((await c.callTool({ name: 'task_read', arguments: { project: RID, id: '2026-01-01-old' } })).content)).not.toContain('비밀 결론')
     // 누를 때마다 새 대화, 부모 없음, 사용자만
     const again = await opened(first)
     expect(again.chat).not.toBe(chat)
@@ -125,11 +138,11 @@ describe('독립 검산 (명세 110)', () => {
     expect((await check(first, {}, AGENT)).statusCode).toBe(403)
   })
 
-  it('C2 도구는 record_run · wake_later · chat_title과 읽기만 남고', async () => {
+  it('C2 도구는 task_run_add · wake_later · chat_title과 읽기만 남고', async () => {
     const { chat } = await opened(first), c = await client(chat), tools = (await c.listTools()).tools
-    expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).filter((x) => !['wake_later', 'chat_title'].includes(x))).toEqual(['record_run'])
-    expect(tools.map((t) => t.name)).not.toContain('list_tasks')
-    expect(c.getInstructions()).not.toContain('report_task')
+    expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).filter((x) => !['wake_later', 'chat_title'].includes(x))).toEqual(['task_run_add'])
+    expect(tools.map((t) => t.name)).not.toContain('task_list')
+    expect(c.getInstructions()).not.toContain('task_report')
     const row = await chatOf(chat)
     expect(row.asked).toEqual({ kind: 'run-check', task: taskId, run: first })
   })
@@ -190,6 +203,22 @@ describe('독립 검산 (명세 110)', () => {
     fs.writeFileSync(path.join(dir, 'results/out.csv'), 'eta\n0.99\n')
     await ok(report(chat, { result: 'no-criterion', diff: '0.76' }))
     expect((await seen()).items.filter((i) => i.now !== 'match')).toEqual([])
+  })
+
+  it.skipIf(process.platform === 'win32')('C4 벽이 선 맥의 Codex 대화는 사본을 자기 임시 폴더에 받는다 (12/26)', async () => {
+    mac.on = true; mac.dir = path.join(tmp, 'temps')
+    try {
+      const { chat, dir } = await opened(first, { start: { agent: 'codex' } })
+      expect((await chatOf(chat)).agent).toBe('codex')
+      expect(fs.readFileSync(path.join(dir, 'run.py'), 'utf8')).toBe('print(0.23)\n')
+      // Codex의 벽을 짜는 곳이 같은 이름의 임시 폴더를 연다: 이름이 어긋나면 사본을 읽지 못한다
+      const bin = path.join(tmp, 'codex'); fs.writeFileSync(bin, `#!/bin/sh\necho "codex-cli ${CODEX_TESTED[0]}0"\n`, { mode: 0o755 })
+      await codexBoxFor({ cwd: repo, chat, write: 'notes', mode: 'edit', extraDirs: [], folders: { read: [], write: [], files: [] } }, path.join(tmp, 'config'), bin, process.env)
+      expect(mac.walled).toHaveLength(1)
+      expect(isInside(path.join(fs.realpathSync(mac.dir), mac.walled[0]!), fs.realpathSync(dir)), dir).toBe(true)
+      // Claude 대화의 자리는 그대로 (임시 폴더의 이름이 세션 id라 열기 전에는 모른다)
+      expect(isInside(mac.dir, (await opened(first)).dir)).toBe(false)
+    } finally { mac.on = false }
   })
 
   it('C4 해시가 다르거나 없는 입력은 검산 불가로 적게 알린다', async () => {

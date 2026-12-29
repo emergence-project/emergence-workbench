@@ -4,6 +4,7 @@ import path from 'node:path'
 import { buildLibraryNoteMainTex, buildSettingTex, parseLatexErrors, type LatexTemplate } from '@rw/core'
 import { placeTemplateFiles } from './latexFiles.js'
 import { t } from './i18n.js'
+import { holdWhile } from './inUse.js'
 import { bibOutside, boxFailed, boxFailedText, texBox, withOutside } from './texBox.js'
 import type { CompileResult } from '@rw/core/contract/research'
 
@@ -55,13 +56,13 @@ export function compileLibraryNote(library: string, preambles: string[], note: s
     return { ok: outcome.ok, durationMs: Date.now() - started, hasPdf, problems: outcome.problems, logTail: log.split('\n').slice(-40).join('\n') }
   })
   queues.set(buildDir, next)
-  return next
+  return holdWhile(buildDir, next)
 }
 
 /** latexmk를 띄우지 못했을 때의 글: 대개 TeX가 없는 컴퓨터라서, 무엇을 깔고 어디서 확인하는지까지 적는다 */
 export const noLatexmk = (): string => (process.platform === 'win32'
-  ? t('latexmk를 실행하지 못했습니다. PDF를 만들려면 TeX가 있어야 합니다: MiKTeX나 TeX Live를 설치한 뒤 계정 › TeX에서 「다시 확인」을 눌러 주세요.', 'Could not run latexmk. Making PDFs needs TeX: install MiKTeX or TeX Live, then press "Check again" under Account › TeX.')
-  : t('latexmk를 실행하지 못했습니다. PDF를 만들려면 TeX가 있어야 합니다: MacTeX를 설치한 뒤 계정 › TeX에서 「다시 확인」을 눌러 주세요.', 'Could not run latexmk. Making PDFs needs TeX: install MacTeX, then press "Check again" under Account › TeX.'))
+  ? t('latexmk를 실행하지 못했습니다. PDF를 만들려면 TeX가 있어야 합니다: MiKTeX나 TeX Live를 설치한 뒤 설정 › 문서에서 「다시 확인」을 눌러 주세요.', 'Could not run latexmk. Making PDFs needs TeX: install MiKTeX or TeX Live, then press "Check again" under Settings › Documents.')
+  : t('latexmk를 실행하지 못했습니다. PDF를 만들려면 TeX가 있어야 합니다: MacTeX를 설치한 뒤 설정 › 문서에서 「다시 확인」을 눌러 주세요.', 'Could not run latexmk. Making PDFs needs TeX: install MacTeX, then press "Check again" under Settings › Documents.'))
 
 /** 시간 한도에 걸려 멈춘 컴파일의 종료 코드. 실행하지 못한 것(-1)과 가른다: 죽인 자식은 코드가 없어 -1이 되고, 그러면 TeX가 있는데도 설치하라고 안내한다 */
 export const COMPILE_STOPPED = -1000

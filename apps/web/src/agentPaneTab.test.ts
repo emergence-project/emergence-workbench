@@ -1,14 +1,21 @@
 import { expect, test } from 'vitest'
 import { paneTabIn, paneTabsFor } from './agentPaneTab'
 
-test('every conversation has the same three views; central adds the debate log under ⋯', () => {
-  expect(paneTabsFor({ central: false, debate: false })).toEqual({ main: ['info', 'work', 'changes'], more: [], off: [] })
-  expect(paneTabsFor({ central: true, debate: false })).toEqual({ main: ['info', 'work', 'changes'], more: ['log'], off: [] })
-  // 토론 대화는 고치지 않아 변경사항이 흐리다
-  expect(paneTabsFor({ central: false, debate: true }).off).toEqual(['changes'])
+test('every conversation has the same views; central adds the debate log and a debate has no changes', () => {
+  expect(paneTabsFor({ central: false, debate: false })).toEqual(['info', 'work', 'changes'])
+  expect(paneTabsFor({ central: true, debate: false })).toEqual(['info', 'work', 'changes', 'log'])
+  // 토론 대화는 고치지 않아 변경사항 단추가 없다 (12/27: 흐리게 두지 않는다)
+  expect(paneTabsFor({ central: false, debate: true })).toEqual(['info', 'work'])
   // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 중앙에도 토론 기록이 없다
-  expect(paneTabsFor({ central: true, debate: false, room: false }).more).toEqual([])
-  expect(paneTabIn('log', paneTabsFor({ central: true, debate: false, room: false }))).toBe('info')
+  expect(paneTabsFor({ central: true, debate: false, room: false })).toEqual(['info', 'work', 'changes'])
+})
+
+test('links and records come right after This conversation, where the conversation has them (12/28)', () => {
+  const project = paneTabsFor({ central: false, debate: false, links: true, records: true })
+  expect(project).toEqual(['info', 'links', 'records', 'work', 'changes'])
+  const library = paneTabsFor({ central: false, debate: false, records: true })
+  expect(library).toEqual(['info', 'records', 'work', 'changes'])
+  expect(paneTabIn('links', library)).toBe('info')
 })
 
 test('a remembered view this conversation does not have falls back to This conversation', () => {
@@ -19,6 +26,7 @@ test('a remembered view this conversation does not have falls back to This conve
   expect(paneTabIn('changes', paneTabsFor({ central: false, debate: true }))).toBe('info')
   // 옛 「검토」 칸은 변경사항 안으로
   expect(paneTabIn('review', plain)).toBe('changes')
-  // 터미널을 연 것(null)은 그대로
+  // 에이전트 칸은 모든 대화에 있고, 터미널을 연 것(null)은 그대로
+  expect(paneTabIn('agent', plain)).toBe('agent')
   expect(paneTabIn(null, plain)).toBe(null)
 })

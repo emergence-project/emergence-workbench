@@ -1,6 +1,7 @@
 /** dev-status.mjs의 타입. 설명은 그 파일에 있다 */
-import type { SpecDoc, SpecQuestion } from './spec-doc.mjs'
+import type { AskOption, SpecDoc, SpecQuestion } from './spec-doc.mjs'
 import type { SpecBranch } from './spec-progress.mjs'
+import type { SpecRevisit } from './spec-revisit.mjs'
 
 export interface Words { ko: string; en: string }
 /** 줄을 누르면 가는 곳 */
@@ -11,6 +12,8 @@ export type StatusTo =
   | { kind: 'ask'; id: string }
   | { kind: 'feedback' }
   | { kind: 'chat'; id: string }
+/** 물음의 답을 적을 글. 대화가 남긴 물음과 피드백은 줄(StatusRow)로만 보인다: 물음의 화면에는 답을 적을 글이 있는 것만 온다 */
+export type AskTo = Extract<StatusTo, { kind: 'doc' | 'todo' }>
 export interface StatusRow { title: string; area: string[]; sub: Words; /** 「겹치는 파일」과, 올리지 않았고 명세도 모르는 일은 갈 곳이 없어 null이다 */ to: StatusTo | null }
 export interface StatusGroup {
   id: string
@@ -26,7 +29,7 @@ export interface StatusGroup {
 }
 export interface StatusSection { id: string; name: Words; note: Words | null; count: number; groups: StatusGroup[] }
 export interface StatusTodo { id: string; number: number | null; title: string; /** 마크다운 */ body: string; /** 비어 있으면 시작할 수 있다 */ waits: Words[] }
-export interface StatusAsk { id: string; title: string; background: string | null; options: { name: string; text: string | null }[]; source: Words; to: StatusTo; /** 맡은 브랜치에만 있는 물음이면 그 자리: 답할 때 넣는다 */ from?: string }
+export interface StatusAsk { id: string; title: string; background: string | null; options: AskOption[]; multi?: boolean | undefined; source: Words; to: AskTo; /** 맡은 브랜치에만 있는 물음이면 그 자리: 답할 때 넣는다 */ from?: string }
 export interface DevStatus {
   at: string
   mainAt: string | null
@@ -92,11 +95,24 @@ export interface GatheredWork {
   checked: string[]
   /** 읽지 못한 작업 폴더 수 */
   missed: number
+  /** 때가 지나 덜 본 결과: 이미 합친 일이 섞여 있어 줄로 보이지 않는다 */
+  cut?: boolean
+  /** 지금 것을 몰라 앞서 끝까지 모은 것을 쓸 때, 그것을 모은 때 */
+  asOf?: string
+}
+export interface FileWorks {
+  rows: { name: Words; files: string[] }[]
+  /** 이 파일을 고치지만 사흘 넘게 멈춘 일의 수 */
+  idle: number
+  /** 이 파일을 고치는 다른 계정의 PR 수: 제목은 싣지 않는다 */
+  others: number
+  /** 보지 못한 것이나 덜 새로운 것 */
+  gaps: Words[]
 }
 export interface SpecOverlaps { mine: Words[]; rows: { name: Words; files: string[] }[] }
 export interface DevStatusInput {
   /** main의 명세 · 목표와 믿는 초안. from · where · prs는 초안이 있는 곳 */
-  specs: { spec: SpecDoc; from?: string; where?: Words; prs?: number[]; /** 맡은 브랜치에만 있는 것 */ branches?: readonly SpecBranch[] }[]
+  specs: { spec: SpecDoc; from?: string; where?: Words; prs?: number[]; /** 맡은 브랜치에만 있는 것 */ branches?: readonly SpecBranch[]; /** 나중에 다시 볼 명세 (spec-revisit.mjs) */ revisit?: SpecRevisit | null | undefined }[]
   prs: StatusPr[]
   /** 새것부터 */
   merged: { number: number; title: string; date: string }[]
@@ -113,7 +129,11 @@ export interface DevStatusInput {
   prsError?: string | null
   /** PR 없는 일과 부딪히는 파일. 읽지 못했으면 null, 모으지 않았으면 없음: 그때는 고치는 파일이 같으면 겹친다고 본다 */
   work?: GatheredWork | null
+  /** 지금 것을 모르는 까닭: work가 null이거나 앞서 모은 것(asOf)일 때. 없으면 읽기 실패 */
+  workWhy?: WorkWhy | undefined
 }
+/** collecting = 앱이 아직 모으는 중, stopped = 앱이 모으다 한도를 넘겨 멈춤, cut = 앱 없이 모으다 때가 지남 */
+export type WorkWhy = 'collecting' | 'stopped' | 'cut'
 
 export const TODO_FILE: string
 export const STATUS_ROWS: number
@@ -127,6 +147,12 @@ export function repoWeb(remote: string | null | undefined): string | null
 export function buildDevStatus(input: DevStatusInput): DevStatus
 export function specOverlaps(spec: SpecDoc, o: Pick<DevStatusInput, 'prs' | 'work' | 'chats' | 'at'> & { specs?: DevStatusInput['specs'] }): SpecOverlaps
 export function specOverlapText(spec: SpecDoc, o: SpecOverlaps): string
+/** 하는 일을 몰라 견주지 못했다는 글과 그 까닭 */
+export function workUncompared(why?: WorkWhy): Words
+/** not = 묻는 대화의 브랜치: 자기 일은 뺀다 */
+export function fileWorks(files: readonly string[], o: Pick<DevStatusInput, 'prs' | 'work' | 'workWhy' |'chats' | 'at' | 'prsAt' | 'prsError'> & { not?: string | undefined }): FileWorks
+/** max = 줄 수. 넘으면 나머지는 수만 */
+export function fileWorksText(files: readonly string[], r: FileWorks, max?: number): string
 export function statusLine(row: StatusRow, short?: boolean): string
 export function unreadNote(s: DevStatus): Words | null
 export function statusNames(s: DevStatus): string[]

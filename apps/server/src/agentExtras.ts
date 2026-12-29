@@ -81,7 +81,7 @@ export function skillsIn(root: string, cwd?: string): { id: string; dir: string;
 /**
  * 앱 밖 에이전트에게 등록하는 이 앱의 MCP 이름 (scripts/register-agents.sh NAME, agentExtras.test.ts가 견준다).
  * 앱 안 대화는 같은 서버를 앱 MCP로 이미 받는다. 사용자 범위에 등록된 이 서버까지 붙이면 종류별 도구 목록(12/5 ④)을 건너 연구 쓰기 도구가 다시 보이고,
- * 그 호출은 앱 도구의 판정이 아니라 모르는 도구의 카드로 간다 (12/5 시험: 앱 고치기 대화가 add_journal · edit_note를 이 서버에서 받았다)
+ * 그 호출은 앱 도구의 판정이 아니라 모르는 도구의 카드로 간다 (12/5 시험: 앱 고치기 대화가 journal_add · note_edit를 이 서버에서 받았다)
  */
 export const OUTSIDE_MCP_NAME = 'emergence-workbench'
 

@@ -75,12 +75,14 @@ export interface RunInput {
   signal: AbortSignal
 }
 
+export interface SubBy { call: string; model?: string }
 export type RunEvent =
   /** box = 격리된 Codex 대화에 준 격리 안내. unboxed = Codex 대화를 격리하지 못한 까닭 */
   | { type: 'session'; id: string; box?: string; unboxed?: Unboxed }
-  | { type: 'text'; text: string; sub?: boolean }
+  /** by = 하위 에이전트의 것이면 그것을 띄운 도구 호출과 답한 모델 (reviewerModel.ts noteSub) */
+  | { type: 'text'; text: string; sub?: boolean; by?: SubBy }
   /** id = 그 도구 호출의 id (실행기가 주면): 결과가 오면 toolDone이 같은 id로 온다 */
-  | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string }
+  | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string; by?: SubBy }
   /** 도구 호출 하나의 결과가 돌아옴 (성공 · 실패 · 거절 모두). 앱이 다시 켜질 때 결과 없이 끊긴 명령을 가린다 (agentInterrupted.ts) */
   /** text = 결과의 글, failed = 실패나 거절 (실행기가 주면, agentBoxedLog.ts) */
   | { type: 'toolDone'; id: string; text?: string; failed?: boolean }
@@ -89,6 +91,8 @@ export type RunEvent =
   | { type: 'compact'; auto: boolean; before: number; after?: number }
   /** 요약하는 중 */
   | { type: 'status'; compacting: boolean }
+  /** 에이전트 프로그램의 알림 (답변이 아니다, agentAcp.ts) */
+  | { type: 'notice'; text: string; warn?: true; /** 고른 모델을 적용하지 못했다 (방 · 토론은 이때 답을 받지 않는다, agentReviewers.ts) */ model?: true }
   /** 뒤에서 도는 명령 수가 바뀜 */
   | { type: 'tasks'; count: number }
   /** 백그라운드 일(하위 에이전트 · 뒤에서 도는 명령 · 모니터) 하나가 시작 · 바뀜 · 끝남 (agentJobs.ts) */
@@ -100,8 +104,8 @@ export type RunEvent =
   /** 주 에이전트의 메시지 하나가 끝남 (되돌리기: 다음 지시 앞에서 대화를 가를 자리) */
   | { type: 'mark'; uuid: string }
 
-/** 지시 하나 (글과 붙인 그림) */
-export type Turn = { prompt: string; images?: ImageIn[] }
+/** 지시 하나 (글과 붙인 그림). apart = 읽지 못하고 돌아와도 홀로 한 차례 (agentPrompts.ts turnOf) */
+export type Turn = { prompt: string; images?: ImageIn[]; apart?: true }
 
 /**
  * 실행기. models = 고를 수 있는 모델 (맥의 Claude Code에게 묻는다, 모르면 없음),
@@ -109,6 +113,6 @@ export type Turn = { prompt: string; images?: ImageIn[] }
  * usage = 계정 하나(env의 계정 폴더)의 5시간 · 주간 한도를 Claude Code에게 묻는다 (/usage, 토큰을 쓰지 않음)
  */
 export type AgentRunner = ((input: RunInput) => AsyncIterable<RunEvent>) & { models?: () => Promise<ModelChoice[]>; side?: (o: OneShot) => Promise<string>; review?: (o: OneShot) => Promise<string>; usage?: (env: Record<string, string>) => Promise<Limits | undefined> }
-/** 한 번 묻기: model · effort = 토론 자리의 모델 · 생각 수준 (없으면 실행기의 기본) */ export type OneShot = { prompt: string; cwd: string; model?: string; effort?: ChatEffort; onModel?: OnModel }
+/** 한 번 묻기: model · effort = 토론 자리의 모델 · 생각 수준 (없으면 실행기의 기본) */ export type OneShot = { prompt: string; cwd: string; model?: string; effort?: ChatEffort; onModel?: OnModel; /** 멈추면 그 실행의 프로세스도 끝낸다 (12/29) */ signal?: AbortSignal }
 /** 실행 프로그램이 그 답에 쓴 모델을 알린다 (12/26). 고른 값을 되돌려 보내지 않는다: 프로그램이 알리지 않으면 부르지 않는다 */
 export type OnModel = (used: { model: string; effort?: string }) => void

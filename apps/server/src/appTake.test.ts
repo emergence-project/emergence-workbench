@@ -28,7 +28,7 @@ describe('맡기 · 이어받기 (실제 git)', () => {
   const gh = async (_d: string, a: string[]): Promise<string> => {
     calls.push(a)
     const one = () => prs.find((p) => String(p.number) === a[2])!
-    if (a[0] === 'pr' && a[1] === 'list') return JSON.stringify(prs.filter((p) => (a.includes('--head') ? p.head === arg(a, '--head') : true) && (arg(a, '--state') !== 'open' || p.open)).map((p) => ({ number: p.number, url: `https://x/pull/${p.number}`, title: p.title, body: p.body, headRefName: p.head, isDraft: p.draft, isCrossRepository: !!p.fork, updatedAt: '2026-12-24T00:00:00Z', state: p.open ? 'OPEN' : 'MERGED', headRefOid: '', files: p.fork ? [] : filesOf(p).map((f) => ({ path: f })) })))
+    if (a[0] === 'pr' && a[1] === 'list') return JSON.stringify(prs.filter((p) => (a.includes('--head') ? p.head === arg(a, '--head') : true) && (arg(a, '--state') !== 'open' || p.open)).map((p) => ({ number: p.number, url: `https://x/pull/${p.number}`, title: p.title, body: p.body, headRefName: p.head, isDraft: p.draft, isCrossRepository: !!p.fork, createdAt: '2026-12-24T00:00:00Z', updatedAt: '2026-12-24T00:00:00Z', state: p.open ? 'OPEN' : 'MERGED', headRefOid: '', files: p.fork ? [] : filesOf(p).map((f) => ({ path: f })) })))
     if (a[0] === 'pr' && a[1] === 'create') {
       if (odd.refuse) throw Object.assign(new Error('Command failed'), { stderr: 'GraphQL: No commits between main and x\nmore' })
       if (odd.raced) { prs.push({ number: 12, head: arg(a, '--head'), title: '다른 이의 제목', body: '다른 이의 글', draft: true, open: true }); throw new Error('already exists') }
@@ -47,6 +47,7 @@ describe('맡기 · 이어받기 (실제 git)', () => {
       for (const f of a) { if (f.startsWith('title=')) p.title = f.slice(6); if (f.startsWith('body=')) p.body = f.slice(5) }
       return ''
     }
+    if (a.some((x) => x.includes('/commits?'))) return JSON.stringify({ message: '표\n\n설명', emails: ['t@t'], merge: false })
     if (a[0] === 'api') return filesOf(prs.find((x) => a[2]!.includes(`/${x.number}/`))!).map((f) => JSON.stringify([f, null])).join('\n')
     throw new Error(`unexpected gh ${a.join(' ')}`)
   }
@@ -175,7 +176,7 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     const order = calls.map((c) => c.slice(0, 2).join(' '))
     expect(order.indexOf('pr ready')).toBeGreaterThan(-1)
     expect(order.indexOf('pr ready')).toBeLessThan(order.indexOf('pr merge'))
-    expect(used('pr', 'merge')[0]).toEqual(['pr', 'merge', '11', '--squash', '--subject', '표를 고침 (#11)', '--match-head-commit', head])
+    expect(used('pr', 'merge')[0]).toEqual(['pr', 'merge', '11', '--squash', '--subject', '표를 고침 (#11)', '--body', '설명', '--match-head-commit', head])
     expect(takenRecord(r.dir)).toEqual({ branch: r.branch, taken: false })
   })
 
@@ -225,6 +226,30 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     prs = [{ number: 12, head: b.branch, title: 'c', body: '', draft: true, open: true }]; calls = []
     await expect(w.merge(b.dir, b.branch)).rejects.toThrow(/초안 PR이라 합치지 않았습니다/)
     expect(used('pr', 'ready')).toEqual([]); expect(used('pr', 'merge')).toEqual([])
+  })
+
+  it('이어받은 브랜치는 이 폴더에서 확인했거나 올린 커밋만 합친다', async () => {
+    const more = () => { const d = fs.mkdtempSync(path.join(tmp, 'more-')); g(tmp, 'clone', '-q', '-b', OUT, origin, d); put(d, `${path.basename(d)}.md`, 'more\n'); g(d, 'add', '.'); g(d, 'commit', '-qm', 'more'); g(d, 'push', '-q', 'origin', OUT); return g(d, 'rev-parse', 'HEAD') }
+    const open = async (id: string) => { prs = [{ number: 5, head: OUT, title: '앞 사람', body: '', draft: true, open: true }]; calls = []; return w.open!(id, { branch: OUT }, at) }
+    outside()
+    const r = await open(A), late = more()
+    // 고위험 허락(riskOk)이 있어도 대신하지 못한다
+    for (const o of [undefined, { riskOk: late }]) await expect(w.merge(r.dir, OUT, o)).rejects.toMatchObject({ status: 409, message: expect.stringContaining(late.slice(0, 8)) })
+    expect(used('pr', 'ready')).toEqual([]); expect(used('pr', 'merge')).toEqual([])
+    // 가져와 확인한 뒤에는 합친다
+    g(r.dir, 'fetch', '-q', 'origin', OUT); g(r.dir, 'merge', '-q', '--ff-only', 'FETCH_HEAD')
+    await w.merge(r.dir, OUT)
+    expect(used('pr', 'merge')[0]).toContain(late)
+    await w.dispose(r.dir, OUT)
+    // 여기서 올린 커밋이면, 그 뒤에 올리지 않은 커밋이 있어도 합친다
+    outside()
+    const b = await open(B)
+    put(b.dir, 'table.md', 'whole\n')
+    await w.submit(b.dir, OUT, { title: '표', body: '' })
+    const mine = tip(OUT)
+    g(b.dir, 'commit', '-q', '--allow-empty', '-m', 'not pushed')
+    await w.merge(b.dir, OUT)
+    expect(used('pr', 'merge')[0]).toContain(mine)
   })
 
   it('이어받은 폴더가 없어지면 그 브랜치에서 다시 만든다. 대화를 지우면 올리지 않은 커밋을 이 대화의 이름으로 남기고 사용자의 같은 이름 브랜치는 그대로다', async () => {
@@ -282,6 +307,22 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     expect(prs[0]).toMatchObject({ title: '새 제목' })
     // 올리기는 했다
     expect(g(origin, 'show', `${tip(c.branch)}:a.md`)).toBe('c')
+  })
+
+  // 12/26 피드백: CI 파일을 고친 PR이 workflow 권한이 없어 거절됐는데 git의 글만 돌려주었다
+  it('GitHub가 workflow 권한이 없다고 거절하면 할 일을 알리고, 권한을 얻은 뒤 다시 부르면 남은 커밋이 PR로 올라간다', async () => {
+    const c = await w.prepare('2026-12-24-eeeeeeee')
+    put(c.dir, '.github/workflows/ci.yml', 'name: ci\n')
+    const hook = path.join(origin, 'hooks', 'pre-receive')
+    const refuse = (why: string) => { fs.mkdirSync(path.dirname(hook), { recursive: true }); fs.writeFileSync(hook, `#!/bin/sh\ncat >/dev/null\necho '${why}' >&2\nexit 1\n`, { mode: 0o755 }) }
+    refuse('refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope')
+    await expect(w.submit(c.dir, c.branch, { title: 'CI를 고침', body: '' })).rejects.toThrow(/workflow 권한이 없습니다[\s\S]*app_submit을 다시/)
+    refuse('protected branch')
+    await expect(w.submit(c.dir, c.branch, { title: 'CI를 고침', body: '' })).rejects.toThrow(/protected branch/)
+    expect(prs).toEqual([])
+    fs.rmSync(hook)
+    expect(await w.submit(c.dir, c.branch, { title: 'CI를 고침', body: '' })).toMatchObject({ number: 11, created: true })
+    expect(g(origin, 'show', `${tip(c.branch)}:.github/workflows/ci.yml`)).toBe('name: ci')
   })
 
   it('fork의 같은 이름 브랜치에서 연 PR은 이어받거나 올리거나 합치는 PR로 보지 않는다', async () => {

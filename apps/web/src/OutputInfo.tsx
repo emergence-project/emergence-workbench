@@ -13,9 +13,8 @@ import { TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { useState } from 'react'
 import { canEditText, openOutputEdit } from './outputEdit'
-import { canLook, OutputBody, viewOf } from './OutputBody'
-import { PictureGallery } from './PictureGallery'
-import { outputPicture } from './chatOpen'
+import { canLook, viewOf } from './OutputBody'
+import { OutputGallery } from './OutputViewer'
 import { usePhone } from './phoneLayout'
 
 /** id: 지금 앞에 있는 작업물 탭의 작업물(없으면 카드로 고른 것). 탭에 이미 전부 보이므로 작은 미리보기는 뺀다. 「수정」도 뺀다: 탭의 막대에 같은 단추가 있다 (12/23 사용자). place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
@@ -96,12 +95,11 @@ export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputR
       {noArchive ? <p className="out-hint">{isUsed(o.uses) ? t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted') : t('진행 중인 작업이 가리키는 동안은 보관 · 삭제할 수 없습니다', 'While an open task points to it, it cannot be archived or deleted')}</p> : noDelete && <p className="out-hint">{noDelete}</p>}
       <div className="out-btns">
         {canEditText(o) && !inTab && <Button primary data-ui="작업물 고치기" title={t('가운데 탭에서 바로 고칩니다', 'Edit it in the center tab')} onClick={() => openOutputEdit(rid, o.id)}>{t('수정', 'Edit')}</Button>}
-        {canLook(o) && <Button onClick={() => setBig(true)}>{t('크게 보기', 'View larger')}</Button>}
+        {canLook(o) && <Button data-ui="작업물 크게 보기" onClick={() => setBig(true)}>{t('크게 보기', 'View larger')}</Button>}
         <Button data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</Button>
         {!o.missing && <Button data-ui="작업물 열기" title={t('이 컴퓨터에서 그 형식에 연결된 앱(VSCode 등)으로 엽니다', 'Opens in the app this computer uses for the format, such as VSCode')} onClick={() => void a.open(o)}>{openElsewhereLabel()}</Button>}
       </div>
-      {big && <PictureGallery pictures={[outputPicture(rid, o)]} start={0} onClose={() => setBig(false)}
-        own={() => ({ zoom: true, bar: viewOf(o.ext) !== 'pdf', body: (zoom) => <OutputBody rid={rid} o={o} zoom={zoom} /> })} />}
+      {big && <OutputGallery rid={rid} o={o} onClose={() => setBig(false)} />}
     </div>
   )
 }

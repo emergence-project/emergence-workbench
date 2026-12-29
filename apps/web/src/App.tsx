@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, subscribeEvents, type Chat, type RecordFile, type ResearchListItem, type ResearchSummary, type WorkbenchEvent } from './api'
 import { useFeedbackNotify } from './feedbackNotify'
-import { AGENT_OPEN, CENTRAL_PAGE, useAgentNotify } from './AgentChats'
+import { AGENT_OPEN, useAgentNotify } from './AgentChats'
 import { AppUpdateRail, appUpdateEvent } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
@@ -23,15 +23,18 @@ import { commentsChanged, manuscriptTarget, OPEN_CONTEXT } from './Comments'
 import { libraryRecordOf } from './commentStore'
 import { figuresMaybeChanged } from './figureEmbed'
 import { QuickMemo } from './memo'
-import { OPEN_RIGHT, rightHiddenNow, setRightMode, useRightMode, type RightMode } from './noteScreen'
+import { NOTE_VIEWS, openRight, rightModeNow, setRightMode, type RightMode } from './noteScreen'
 import { RightRail } from './RightRail'
 import { recordPdfTab, recordRoute } from './recordsPanelHelpers'
 import { useFormat2Task } from './taskSide'
 import { useTaskScan } from './projectQueries'
-import { CHATS_PAGE, OUTPUTS_PAGE, REPO_PAGE } from './agentChatGroups'
 import { TopBar } from './TopBar'
+import { NewFeedbackSheet } from './FeedbackPhone'
+import { PhoneBar } from './phone/PhoneBar'
+import { PhoneHome } from './phone/PhoneHome'
 import { crumbsOf, msKeyOfPdfTab, tabTitle } from './appCrumbs'
 import { useAppKeys, useGuardedRoute } from './appHooks'
+import { useChatSelection } from './chatSelection'
 import { SideResize, useSideWidth } from './sideWidth'
 import { PageHeadingToc } from './pageToc'
 import { useProjectIssues } from './projectIssues'
@@ -46,7 +49,10 @@ import { useLibraryMain } from './projectMain'
 import { batchInvalidation, fileNotice, invalidationKeys, qk, rareCall, slowInvalidationKeys } from './queries'
 import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
-import { usePhone, usePhoneCloses, useGlobalRight, useLeftSide, useStoredFlag } from './phoneLayout'
+import { ChatRailPlace } from './chatRail'
+import { useNarrow, usePhone, usePhoneCloses, useLeftSide } from './phoneLayout'
+import { isChatRoute, setRightOpen, toggleRight, useRightOpen } from './rightSide'
+import { ScreenInfoPane } from './ScreenInfo'
 import { applyUi, cachedUi } from './ui'
 import { useScreenLayout } from './useScreenLayout'
 import { useFlashToast } from './useFlashToast'
@@ -54,6 +60,7 @@ import { usePageH1 } from './usePageH1'
 import { useRailOrder } from './useRailOrder'
 import { renderAppTab } from './appTabs'
 import { renderRightPane } from './appRightPane'
+import { hasNoteViews } from './topicOf'
 import type { AutoDoc } from './ChatChips'
 import { useOutputs } from './outputsView'
 import { useProjectRemove } from './projectRemove'
@@ -94,22 +101,19 @@ export function App() {
   const [error, setError] = useState<string | null>(null)
   const [layout, setLayout] = useLayout(rid)
   /** 에이전트 패널은 오른쪽 사이드바의 에이전트 칸이다 (10/22 안 A. 「작업 화면 아래」 자리는 11/28에 없앰) */
-  const rightMode = useRightMode()
   const [recordOpenRequest, setRecordOpenRequest] = useState<WorkspaceOpenRequest | null>(null)
   const workspaceDragging = useWorkspaceDragging()
-  // 프로젝트 밖 화면의 오른쪽 사이드바 (라이브러리 정보 등, globalPages.tsx의 right). 프로젝트의 것(layout.ctx)과 따로 기억한다
-  const [globalRight, setGlobalRight, closeGlobalRight] = useGlobalRight(route.page === 'about'), globalRightHere = useRef(false), [agentSide, setAgentSide] = useStoredFlag('rw-agent-side', false), agentSideHere = useRef(false), agentColHere = useRef(false) // 아래 globalRightAble · agentSideAble
-  // 질문을 남기면 답이 붙는 오른쪽 사이드바를 적기 갈래로 연다 (Comments.tsx의 OPEN_CONTEXT), 노트 머리줄의 말풍선 (noteScreen.ts의 OPEN_RIGHT). 지식 화면 등은 그 화면의 것 (11/5 19:50)
+  // 오른쪽 사이드바의 열림과 칸: 화면 종류마다 기억하는 상태 하나 (rightSide.ts, 12/27)
+  const rightOpen = useRightOpen()
+  // 질문을 남기면 답이 붙는 오른쪽 사이드바를 기록 칸으로 연다 (Comments.tsx의 OPEN_CONTEXT). 노트의 고른 글 메뉴 「에이전트에게」(ChatComposer.tsx의 sendToAgent)는 에이전트 칸
   useEffect(() => {
-    const openCtx = () => setLayout((l) => (l.ctx ? l : { ...l, ctx: true })), open = () => { if (agentColHere.current) return; if (agentSideHere.current) setAgentSide(true); else if (globalRightHere.current) setGlobalRight(true); else openCtx() }
-    const ask = () => { setRightMode('records'); open() }
-    // 노트의 고른 글 메뉴 「에이전트에게」 (ChatComposer.tsx의 sendToAgent): 오른쪽 사이드바의 에이전트 칸을 연다
-    const agent = () => { setRightMode('agent'); openCtx() }
-    window.addEventListener(OPEN_CONTEXT, ask); window.addEventListener(OPEN_RIGHT, open); window.addEventListener(AGENT_OPEN, agent)
-    return () => { window.removeEventListener(OPEN_CONTEXT, ask); window.removeEventListener(OPEN_RIGHT, open); window.removeEventListener(AGENT_OPEN, agent) }
-  }, [setLayout, setGlobalRight, setAgentSide])
+    const ask = () => openRight('records'), agent = () => openRight('agent')
+    window.addEventListener(OPEN_CONTEXT, ask); window.addEventListener(AGENT_OPEN, agent)
+    return () => { window.removeEventListener(OPEN_CONTEXT, ask); window.removeEventListener(AGENT_OPEN, agent) }
+  }, [])
   const [sideOpen, setSideOpen, closeSides] = useLeftSide(route.page === 'agent')
-  usePhoneCloses(usePhone(), JSON.stringify(route), () => { closeSides(); closeGlobalRight(); setAgentSide(false); setLayout((l) => (l.ctx ? { ...l, ctx: false } : l)) })
+  const phone = usePhone()
+  usePhoneCloses(phone, JSON.stringify(route), () => { closeSides(); setRightOpen(false) })
   const [quickMemo, setQuickMemo] = useState(false); const [feedback, setFeedback] = useState(false)
   // 대화 입력란의 화면 고르기에서 「피드백으로 남기기」를 고른 부위: 피드백 모드를 그 부위의 창으로 연다 (11/30 시안 2절 안 A)
   const [feedbackAt, clearFeedbackAt] = usePickToFeedback(() => setFeedback(true))
@@ -230,34 +234,24 @@ export function App() {
   const setScreenLayout = useScreenLayout(setUi, flash)
   /** 사이드바를 쓰는 전역 화면 (지식: 개념노트 목록) */
   const globalSide = globalPageOf(route.page)?.side
-  const globalRightAble = globalRightHere.current = !!globalPageOf(route.page)?.right?.(route)
-  // 오른쪽 사이드바가 없는 전역 화면은 그 자리에서 에이전트와 대화한다 (11/16 "모든 페이지에서 오른쪽 사이드바로", AgentSide.tsx). 에이전트 화면(새 대화 · 중앙)은 터미널만 (이 컴퓨터에서 연 화면, 11/19). 대화를 연 에이전트 화면은 대화 머리의 「>_」가 오른쪽 칸을 터미널로 바꾸고 「터미널에서 실행」도 그 칸이 받는다 (WorkAside.tsx의 useSideColumn, 11/19 B1)
-  const terminalHere = useTerminalAvailable(), agentCol = agentColHere.current = route.page === 'agent' && !!route.id && ![CENTRAL_PAGE, OUTPUTS_PAGE, CHATS_PAGE, REPO_PAGE].includes(route.id), agentSideAble = agentSideHere.current = globalPage && !globalRightAble && (route.page !== 'agent' || (terminalHere && !agentCol)), agentSideShown = agentSideAble && agentSide
+  const globalRightAble = !!globalPageOf(route.page)?.right?.(route)
+  // 자기 오른쪽 사이드바가 없는 전역 화면은 창이 에이전트와 화면 정보를 둔다 (11/16 "모든 페이지에서 오른쪽 사이드바로", 12/27 정보도, AgentSide.tsx). 대화를 연 에이전트 화면은 자기 칸이 있어(WorkAside.tsx의 useSideColumn, 11/19 B1) 창은 레일의 자리와 상단바 단추만 준다 (chatRail.tsx). 폭 900px 이하에는 그 칸도 레일도 없다. 폰의 새 대화 화면은 예전 그대로 터미널이 될 때만
+  const terminalHere = useTerminalAvailable(), agentCol = isChatRoute(route), agentSideAble = globalPage && !globalRightAble && !agentCol && (!phone || route.page !== 'agent' || terminalHere), agentSideShown = agentSideAble && rightOpen
+  const chatRail = !useNarrow() && agentCol
   const showSide = (!globalPage && !!rid && sideOpen) || (!!globalSide && sideOpen)
-  const rightOpenNow = globalPage ? (agentSideAble ? agentSide : globalRight) : layout.ctx, toggleRight = () => { if (agentSideAble) setAgentSide((v) => !v); else if (globalPage) setGlobalRight((v) => !v); else setLayout((l) => ({ ...l, ctx: !l.ctx })) }
-  // 오른쪽 레일 (11/28): 버튼 하나가 오른쪽 사이드바의 칸 하나. 사이드바가 닫혀 있을 때 보일 칸은 화면 종류로 정한다(열려 있으면 사이드바가 알린다, noteScreen.ts의 useRightSlotsOwner)
-  const rightAble = (!!rid && !globalPage) || globalRightAble || agentSideAble
-  // 열린 것에 정보가 없으면(주제 · 프로젝트 첫 화면 · PDF 등) 정보 칸 버튼을 보이지 않는다 (11/28 틀 「빈 칸을 열어 두지 않는다」)
+  const rightAble = (!!rid && !globalPage) || globalRightAble || agentSideAble || chatRail
   const focusPane = layout.panes[layout.split ? layout.focus : 0], focusTab = homeShown(layout, route.page) ? undefined : focusPane?.tabs.find((x) => tabKey(x) === focusPane.active)
   // 작업 탭의 이름은 작업 목록에서 온다 (taskTitles). 목록이 오면 탭 줄을 다시 그린다: 폰은 사이드바가 목록을 읽지 않는다 (12/26)
   void useTaskScan(rid ?? '', !!rid && layout.panes.some((p) => p.tabs.some((x) => x.k === 'task'))).data
   const docTask = useFormat2Task(rid, focusTab?.k === 'task' ? focusTab.task : undefined)
   // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx). 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
   const outputsHere = homeShown(layout, route.page) && route.page === 'outputs'
-  const infoHere = outputsHere || focusTab?.k === 'output' || (focusTab?.k === 'part' ? notes.some((n) => n.file === focusTab.file) : focusTab?.k === 'task' || (focusTab?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === focusTab.id)?.format === 'md'))
-  const rightFallback: RightMode[] = agentSideAble ? ['agent'] : globalPage ? ['info', 'agent'] : infoHere ? ['agent', 'info', 'records'] : route.page === 'records' ? ['agent'] : ['agent', 'records']
-  const pickRight = (m: RightMode, on: boolean) => {
-    if (on) { toggleRight(); return }
-    setRightMode(m)
-    if (!rightOpenNow) toggleRight()
-  }
+  // 오른쪽 레일에서 에이전트 · 정보 말고 이 화면에 더 있는 칸 (사이드바가 닫혀 있을 때. 열려 있으면 사이드바가 알린다, noteScreen.ts의 useRightSlotsOwner)
+  const rightFallback: RightMode[] = route.page === 'agent' ? (terminalHere && agentSideAble ? ['terminal'] : []) : globalPage || (route.page === 'records' && !focusTab) ? [] : hasNoteViews(focusTab, { notes, library }) ? [...NOTE_VIEWS, 'records'] : docTask ? ['links', 'records'] : ['records']
   const sideW = useSideWidth('left'), rightW = useSideWidth('right')
 
-  // 상단바 단추와 ⌥⌘\가 같은 일: 열려 있어도 보일 칸이 없으면(논문 목록에서 고른 것이 없을 때) 에이전트 칸을 연다
-  const pressRight = () => { if (rightOpenNow && rightHiddenNow()) setRightMode('agent'); else toggleRight() }
-  const rightKey = useRef(pressRight)
-  rightKey.current = pressRight
-  useAppKeys({ dialog, quickMemo, feedback, search, rid, setSideOpen, setSearch, setQuickMemo, rightKey })
+  useChatSelection()
+  useAppKeys({ dialog, quickMemo, feedback, search, rid, setSideOpen, setSearch, setQuickMemo })
 
   const { railBox, railIds, railShown, railDrag, railDragProps, railDropProps } = useRailOrder({ researches, setResearches, rid, flash })
 
@@ -319,7 +313,7 @@ export function App() {
   /** 나란히: 대화를 다른 칸의 탭으로 열고 패널은 닫는다 */
   const openChatBeside = (id: string) => {
     setLayout((l) => { const p = l.panes[l.split ? l.focus : 0]; return showBeside(l, { k: 'chat', chat: id }, p.active ?? '') })
-    if (rightMode === 'agent') setRightMode('info')
+    if (rightModeNow() === 'agent') setRightMode('info')
   }
 
   return (
@@ -329,12 +323,13 @@ export function App() {
           {t('개발용 예제 모드 — 설정과 연구는 저장소 안 .sandbox/ 복사본입니다. 내 연구로 쓰려면 터미널에서 ', 'Sample mode for development: settings and projects are copies in .sandbox/ inside the repository. To use it for your own projects, run ')}<code>zsh scripts/install.sh</code>{t('을 한 번 하고 주소 :5174를 여세요.', ' once in the terminal and open port :5174.')}
         </div>
       )}
-      <TopBar crumbs={crumbs} heading={!pageH1} home={route.page === 'home'} leftToggle={(!!rid && !globalPage) || !!globalSide} sideOpen={sideOpen} onSide={() => setSideOpen((v) => !v)}
+      {phone ? <PhoneBar route={route} crumbs={openNote ? [...crumbs, { label: openNote.title.replace(/\$([^$]+)\$/g, '$1') }] : crumbs} heading={!pageH1} left={(!!rid && !globalPage) || (!!globalSide && !(route.page === 'settings' && !route.part))} onLeft={() => setSideOpen(true)}
+        right={rightAble} onRight={toggleRight} onSearch={() => setSearch(true)} newFeedback={(close) => <NewFeedbackSheet onClose={close} />} /> : <TopBar crumbs={crumbs} heading={!pageH1} home={route.page === 'home'} leftToggle={(!!rid && !globalPage) || !!globalSide} sideOpen={sideOpen} onSide={() => setSideOpen((v) => !v)}
         rightToggle={rightAble}
-        rightOpen={rightOpenNow} onRight={pressRight} search={search} onSearch={() => setSearch(true)}
-        feedback={feedback} onFeedback={() => { clearFeedbackAt(); setFeedback((v) => !v) }} />
+        rightOpen={rightOpen} onRight={toggleRight} search={search} onSearch={() => setSearch(true)}
+        feedback={feedback} onFeedback={() => { clearFeedbackAt(); setFeedback((v) => !v) }} />}
 
-      <div className={`body${showSide ? '' : ' no-side'}${agentSideShown ? ' with-agent' : ''}${rightAble ? ' with-rrail' : ''}`} style={{ '--side-w': `${sideW}px`, ...(rightW > 0 && { '--right-w': `${rightW}px` }) } as React.CSSProperties}>
+      <div className={`body${showSide ? '' : ' no-side'}${agentSideShown ? ' with-agent' : ''}${rightAble ? ' with-rrail' : ''}`} style={{ '--side-w': `${sideW}px`, '--right-w': `${rightW}px` } as React.CSSProperties}>
         <nav className="rail" aria-label={t('공간', 'Spaces')} data-ui="왼쪽 띠">
           {GLOBAL_PAGES.filter((g) => g.rail === 'home').map(railPage)}<span className="rail-hr" />
           {researches && <RailProjects box={railBox} ids={railIds} order={railShown} researches={researches} rid={rid} issues={issues} dragging={railDrag.over ? railDrag.from : null}
@@ -350,7 +345,7 @@ export function App() {
         {showSide && <aside className="side" data-ui="사이드바">
           <SideResize edge="left" />
           {globalSide ? (
-            <div className="side-scroll">{globalSide({ route, version, library, onLibraryChanged: libraryChanged, ui, onUi: changeUi, onLayout: setScreenLayout, onSaved: flash, rightOpen: globalRightAble && globalRight, sideOpen: showSide, onSide: () => setSideOpen(true) })}</div>
+            <div className="side-scroll">{globalSide({ route, version, library, onLibraryChanged: libraryChanged, ui, onUi: changeUi, onLayout: setScreenLayout, onSaved: flash, rightOpen: globalRightAble && rightOpen, sideOpen: showSide, onSide: () => setSideOpen(true) })}</div>
           ) : current && <>
             {/* 프로젝트 이름은 제목줄에만 둔다 (10/3 피드백: 중복 없애기) */}
             <div className="side-scroll project-side-scroll">
@@ -361,11 +356,11 @@ export function App() {
         </aside>}
 
         <CrashScreen inside resetKey={location.hash}>{globalPageOf(route.page) ? (<>
-          {globalPageOf(route.page)!.render({ route, version, library, onLibraryChanged: libraryChanged, ui, onUi: changeUi, onLayout: setScreenLayout, onSaved: flash, rightOpen: globalRightAble && globalRight, sideOpen: showSide, onSide: () => setSideOpen(true) })}
+          {globalPageOf(route.page)!.render({ route, version, library, onLibraryChanged: libraryChanged, ui, onUi: changeUi, onLayout: setScreenLayout, onSaved: flash, rightOpen: globalRightAble && rightOpen, sideOpen: showSide, onSide: () => setSideOpen(true) })}
           {/* 그 화면 본문의 제목을 왼쪽 사이드바 목차로 (pageToc.tsx, 11/30) */}
           <PageHeadingToc />
         </>) : route.page === 'home' ? (
-          researches ? <HomePage researches={researches} issues={issues.counts} judgeTasks={issues.tasks} agentEdits={issues.edits} askRecords={issues.records} flowTurns={issues.problems} reviewDocs={issues.reviews} layout={ui.layouts?.home} onLayout={(next) => setScreenLayout('home', next)} onReordered={(list) => setResearches(list)} onRegister={() => setDialog('register')} onSaved={flash} /> : <main className="stage full"><section className="pane"><div className="page-body"><p className="muted">{error ?? t('불러오는 중…', 'Loading…')}</p></div></section></main>
+          phone && !regDraft && researches?.length ? <PhoneHome onSaved={flash} /> : researches ? <HomePage researches={researches} issues={issues.counts} judgeTasks={issues.tasks} agentEdits={issues.edits} askRecords={issues.records} flowTurns={issues.problems} reviewDocs={issues.reviews} layout={ui.layouts?.home} onLayout={(next) => setScreenLayout('home', next)} onReordered={(list) => setResearches(list)} onRegister={() => setDialog('register')} onSaved={flash} /> : <main className="stage full"><section className="pane"><div className="page-body"><p className="muted">{error ?? t('불러오는 중…', 'Loading…')}</p></div></section></main>
         ) : !rid || !summary || !rapi ? (
           <main className="stage full">
             <section className="pane">
@@ -388,12 +383,13 @@ export function App() {
             uiTitleOf={(t) => tabTitle(t, summary, manuscripts, library, topics, true)}
             renderTab={(t, c) => <CrashScreen inside>{renderTab(t, c)}</CrashScreen>}
             home={<CrashScreen inside resetKey={route.page}>{renderTab({ k: isSection(route.page) ? route.page : 'overview' })}</CrashScreen>}
-            context={renderRightPane({ rid, summary, route, version, current, layout, docTask, outputsHere, agentNote, flash, changed,
+            rightOpen={rightOpen} context={renderRightPane({ rid, summary, route, version, current, layout, docTask, outputsHere, agentNote, flash, changed,
               msOfFile, firstPartOfRecord, openRecordPdf, openChatBeside, library, libraryChanged, manuscripts, topics, notes, notesChanged })} />
           </div>
         )}</CrashScreen>
-        {agentSideShown && <aside className="agent-side" data-ui="에이전트 사이드바"><AgentSideBody onSaved={flash} terminalOnly={route.page === 'agent'} chatId={route.page === 'agent' ? route.id : undefined} /><SideResize edge="right" /></aside>}
-        {rightAble && <RightRail rid={globalPage ? null : rid} fallback={rightFallback} open={rightOpenNow} onPick={pickRight} />}
+        {agentSideShown && <aside className="agent-side" data-ui="에이전트 사이드바"><AgentSideBody onSaved={flash} agentPage={route.page === 'agent'} chatId={route.page === 'agent' ? route.id : undefined}
+          info={<ScreenInfoPane page={route.page} name={globalPageOf(route.page)?.name ?? t('홈', 'Home')} />} /><SideResize edge="right" /></aside>}
+        {chatRail ? <ChatRailPlace /> : rightAble && <RightRail rid={globalPage ? null : rid} fallback={rightFallback} open={rightOpen} />}
       </div>
 
       {quickMemo && rapi && summary && (() => {

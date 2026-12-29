@@ -1,17 +1,19 @@
 // 설정 › 에이전트 › 권한과 자동화 범위 (12/1 시안 「에이전트 설정 탭 넷」 3절): 권한 단계 · 늘 묻는 것(AgentPermSteps.tsx) · 에이전트(AgentPrefs.tsx) · 자동으로 하는 일 · 앱이 정하는 값(AgentLimits.tsx). 알림은 설정 › 알림(AlertSettings.tsx, 12/25)
 // 12/1 「단계 하나를 고르게」: 에이전트마다의 「하는 일」을 자동 검토의 「검토자 ▾」로 접었다 (값은 per[*].role 그대로: 검토 · 둘 다 = 검토자).
-// 자동으로 하는 일 = 옛 「자동으로 하는 일」 쪽의 질문 처리 · 지시 처리 · 시각, 옛 권한 쪽의 자동 검토, 앱 피드백(맡기기 · 클라우드 · 합치기 · 한 차례 한도). 값 · API는 그대로
-import { FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_AGENTS, reviewersOf, type FeedbackMerge, type FeedbackPick, type InstructionMode, type ReviewAgent } from '@rw/core'
+// 자동으로 하는 일 = 옛 「자동으로 하는 일」 쪽의 질문 처리 · 지시 처리 · 시각, 옛 권한 쪽의 자동 검토, 앱 피드백(맡기기 · 합치기 · 한 차례 한도). 값 · API는 그대로
+import { FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_AGENTS, SCREEN_EVERY, reviewersOf, screenTimes, type FeedbackMerge, type FeedbackPick, type InstructionMode, type ReviewAgent } from '@rw/core'
 import type { AgentSettings as Settings, AgentSettingsBody } from '@rw/core/contract/settings'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { agentChatsApi, api } from './api'
+import { agentSettingsQuery } from './agentSettingsQuery'
 import { AgentPrefs, locked } from './AgentPrefs'
 import { PermSteps } from './AgentPermSteps'
 import { AgentLimits } from './AgentLimits'
 import { agentName, useAgentKinds } from './AgentPick'
 import { t, HERE } from './i18n'
 import { qk } from './queries'
+import { usePluginOn } from './plugins'
 import { useAdmin } from './admin'
 import { SetRow, Switch } from './parts/SetRow'
 import { Segmented } from './parts/Segmented'
@@ -47,7 +49,7 @@ export function AgentPermissionsPage({ onSaved }: { onSaved(message: string): vo
  * 자동 검토(11/9), 앱 피드백. 맥의 Claude는 한 번에 하나씩 하고, 노트 고침은 수정 검토로 간다.
  */
 function AgentAuto() {
-  const q = useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 })
+  const q = useQuery(agentSettingsQuery)
   const s = q.data
   const client = useQueryClient()
   const [err, setErr] = useState<string | null>(null)
@@ -80,10 +82,6 @@ function AgentAuto() {
         </Select>
       </SetRow>}
       <AutoReview s={s} save={save} />
-      {/* 터미널 출력 읽기 (12/14 피드백 19:34 2단계 안 A): 처음은 켬. 끄면 대화의 에이전트가 오른쪽 사이드바 터미널의 최근 출력을 읽지 못한다 */}
-      <SetRow ui="터미널 출력 읽기" name={t('터미널 출력 읽기', 'Read the terminal')} desc={t('대화의 에이전트가 그 프로젝트 터미널의 최근 출력을 묻지 않고 읽습니다. 열쇠 · 토큰 꼴은 가리고, 대화에 읽은 줄 수가 남습니다.', 'Agents in a conversation read the latest output of that project\'s terminal without asking. Keys and tokens are masked, and the conversation shows how many lines were read.')}>
-        <Switch on={s.terminalRead !== 'off'} label={t('터미널 출력 읽기', 'Read the terminal')} onChange={(on) => save({ terminalRead: on ? 'on' : 'off' })} />
-      </SetRow>
       <AppFeedback s={s} save={save} />
     </div>}
   </>)
@@ -122,6 +120,27 @@ export function AutoReview({ s, save }: { s: Settings; save(patch: AgentSettings
   )
 }
 
+/** 정기 검수 (12/28 피드백 「수면시간과 반복주기를 정하자」): 반복주기와 계산된 검수 시각, 그리고 열지 않는 수면시간. 끔이면 수면시간 줄이 없다 */
+function ScreenPlanRows({ s, save, away }: { s: Settings; save(patch: AgentSettingsBody): void; away: boolean }) {
+  const times = screenTimes(s)
+  const hour = (key: 'sleepFrom' | 'sleepTo', label: string) => (
+    <Select className="set-select" value={s[key]} aria-label={label} disabled={away} onChange={(e) => save({ [key]: e.target.value })}>
+      {INSTRUCTION_HOURS.map((h) => <option key={h} value={h}>{h}</option>)}
+    </Select>
+  )
+  return (<>
+    <SetRow ui="에이전트 제안 검수" name={t('에이전트 제안 검수', 'Agent proposal screening')}
+      desc={times.length ? t(`검수 시각: ${times.join(' · ')}`, `Screening times: ${times.join(' · ')}`) : t('앱이 자동으로 열지 않습니다. 「지금 검수」로만 엽니다.', 'The app does not open it by itself. Only "Screen now" does.')}>
+      <Select className="set-select" value={s.screenEvery} aria-label={t('검수 반복주기', 'Screening interval')} disabled={away} onChange={(e) => save({ screenEvery: Number(e.target.value) })}>
+        {SCREEN_EVERY.map((n) => <option key={n} value={n}>{n ? t(`${n}시간마다`, `Every ${n} h`) : t('끔', 'Off')}</option>)}
+      </Select>
+    </SetRow>
+    {times.length > 0 && <SetRow ui="검수 수면시간" name={t('검수 수면시간', 'Screening sleep hours')} desc={t('이 시간에는 검수를 열지 않고, 끝나는 때부터 반복주기를 셉니다.', 'No screening opens in these hours, and the interval counts from their end.')}>
+      <div className="ag-review-ctl">{hour('sleepFrom', t('수면시간 시작', 'Sleep hours start'))}<span className="muted">~</span>{hour('sleepTo', t('수면시간 끝', 'Sleep hours end'))}</div>
+    </SetRow>}
+  </>)
+}
+
 /**
  * 앱 피드백 (2단계 다, 10/21 "앱 안 대화 + CI가 시험"): 피드백을 이 맥의 앱 고치기 대화가 언제 맡고, 그 PR을 언제 합치나, 한 차례 한도.
  * 앱 저장소가 있는 맥에서만 보인다. 자동으로 하는 일 카드 안의 묶음 (12/1 시안). 다시 시작하는 때는 설정 › 동기화의 앱 업데이트가 정한다.
@@ -129,9 +148,7 @@ export function AutoReview({ s, save }: { s: Settings; save(patch: AgentSettings
  */
 function AppFeedback({ s, save }: { s: Settings; save(patch: AgentSettingsBody): void }) {
   const list = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list() })
-  const cloud = useQuery({ queryKey: qk.feedbackCloud, queryFn: () => api.feedbackCloud() })
-  const queryClient = useQueryClient()
-  const setCloud = useMutation({ mutationFn: (on: boolean) => api.setFeedbackCloud(on), onSuccess: (r) => queryClient.setQueryData(qk.feedbackCloud, r) })
+  const proposals = usePluginOn()('proposals') // 에이전트 제안을 끈 컴퓨터에는 「제안 검수」 줄이 없다
   const locked = list.data?.locked
   // 앱 저장소에 올릴 권한이 없어 앱 고치기를 끈 앱 (12/12 시안): 묶음 자리에 까닭 한 줄만
   if (!list.data?.app && locked) return (<>
@@ -141,19 +158,15 @@ function AppFeedback({ s, save }: { s: Settings; save(patch: AgentSettingsBody):
     </div>
   </>)
   if (!list.data?.app) return null
-  const cloudOn = cloud.data?.enabled === true
   const away = !!s.place?.error
   return (<>
     <div className="set-group-h">{t('앱 피드백', 'App feedback')}</div>
     <div className="set-group" data-ui="앱 피드백">
-      {s.place && <p className={`ag-group-note ${s.place.error ? 'error-text' : 'set-desc'}`} data-ui="피드백 처리 서버">{s.place.error ?? t(`맡기기 · 합치기 · 한도는 서버(${s.place.server})의 값입니다.`, `Hand off, Merge and the limit are the server's (${s.place.server}) values.`)}</p>}
+      {s.place && <p className={`ag-group-note ${s.place.error ? 'error-text' : 'set-desc'}`} data-ui="피드백 처리 서버">{s.place.error ?? proposals ? t(`맡기기 · 합치기 · 한도 · 제안 검수는 서버(${s.place.server})의 값입니다.`, `Hand off, Merge, the limit and proposal screening are the server's (${s.place.server}) values.`) : t(`맡기기 · 합치기 · 한도는 서버(${s.place.server})의 값입니다.`, `Hand off, Merge and the limit are the server's (${s.place.server}) values.`)}</p>}
       <SetRow ui="피드백 맡기기" name={t('맡기기', 'Hand off')} desc={t('에이전트 차례인 피드백을 Claude가 언제 맡을지 고릅니다.', 'When Claude takes feedback that is the agent\'s turn.')}>
         <Segmented small role="radiogroup" data-ui="고르기">
           {FEEDBACK_PICKS.map((m) => <button key={m} role="radio" aria-checked={s.feedback === m} className={s.feedback === m ? 'on' : ''} disabled={away} onClick={() => save({ feedback: m })}>{PICK[m]()}</button>)}
         </Segmented>
-      </SetRow>
-      <SetRow ui="클라우드 피드백 처리" name={t('클라우드에서 처리', 'Handle in the cloud')} desc={t('claude.ai의 정기 작업이 밤마다 한 번 처리합니다.', 'A scheduled task on claude.ai handles it once a night.')}>
-        <Switch on={cloudOn} label={t('클라우드에서 처리', 'Handle in the cloud')} disabled={!cloud.data || setCloud.isPending} onChange={(on) => setCloud.mutate(on)} />
       </SetRow>
       <SetRow ui="피드백 합치기" name={t('합치기', 'Merge')} desc={t('맡은 대화의 PR을 언제 합칠지 고릅니다.', 'When the conversation\'s PR is merged.')}>
         <Segmented small role="radiogroup" data-ui="고르기">
@@ -165,6 +178,7 @@ function AppFeedback({ s, save }: { s: Settings; save(patch: AgentSettingsBody):
           {FEEDBACK_MINUTES.map((m) => <option key={m} value={m}>{t(`${m}분`, `${m} min`)}</option>)}
         </Select>
       </SetRow>
+      {proposals && <ScreenPlanRows s={s} save={save} away={away} />}
     </div>
   </>)
 }

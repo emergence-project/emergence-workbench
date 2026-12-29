@@ -18,7 +18,7 @@ export const PROPOSALS_MANIFEST: PluginManifest = {
   writes: [
     { ko: '피드백 폴더 reports/ · screening/ · report-answers/ (덧붙이기만)', en: 'The feedback folder reports/, screening/, report-answers/ (append only)' },
     { ko: '받은 제안은 피드백 날짜 파일에 항목 하나', en: 'An accepted proposal becomes one item in the feedback day file' },
-    { ko: '하루 한 번(22:00) 또는 대기 8건이면 검수 대화 하나', en: 'One screening conversation a day (22:00) or when 8 reports wait' },
+    { ko: '설정에서 고른 검수 시각마다, 기다리는 보고가 있으면 검수 대화 하나', en: 'One screening conversation at each screening time picked in Settings, when a report waits' },
   ],
   about: { part: 'feedback', anchor: 'proposals' },
 }

@@ -4,6 +4,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { buildFrontMatter, buildSettingTex, canonicalNoteFile, isBodyOnly, sameNoteFile, latexTitle, markdownToLatex, markRecords, resolveRecordMarks, PDF_RECORDS_PREAMBLE, type RecordMark, MD_PREAMBLE, parseLatexErrors, type Author, parseSynctexEdit, parseSynctexView, type LatexTemplate, type PdfBox, frontMatterLines } from '@rw/core'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
+import { holdWhile } from './inUse.js'
 import { hasFrontMatter, hasMaketitle, needsBodyOnly, NOTE_MACROS } from './noteBody.js'
 import { COMPILE_STOPPED, compileStopped, isCompletePdf, noLatexmk, spawnLatexmk, type CompileResult, type Engine } from './latex.js'
 import { placeTemplateFiles, SHARED_MACROS, templateFilePath } from './latexFiles.js'
@@ -14,11 +15,11 @@ import { readNoteMeta, type NoteMeta } from './noteMeta.js'
 import { assertRealInside, isMarkdownNote, WorkbenchError, type NoteKind, type SaveResult, type Workbench } from './workbench.js'
 import { withBlocks } from './noteBlocks.js'
 import { t } from './i18n.js'
+import { notPart } from './guideLocks.js'
 import { bibOutside, boxFailed, boxFailedText, leftOut, withOutside } from './texBox.js'
 import { addHighlightQuads, noteRecordMarks, XDVIPDFMX_PLAIN, type RecordScope } from './pdfRecords.js'
 import type { ManuscriptPart } from '@rw/core/contract/research'
 import { NOTE_ASSET } from '@rw/core/contract/notes'
-export type { ManuscriptPart }
 
 /**
  * 원고: 프로젝트가 이미 가진 LaTeX 원고(research.yaml의 sources.manuscript, 예: docs/model/main.tex).
@@ -187,38 +188,43 @@ export function allManuscripts(wb: Workbench): ManuscriptInfo[] {
  * 어느 메인 노트에 속한 파일만 (main.tex와 \input한 장·부록). 그 밖은 거절.
  * 주인 주제를 바꿔 노트 폴더가 옮겨 간 뒤의 옛 경로(열어 둔 화면)는 지금 자리의 같은 파일로 읽고 쓴다
  */
-function partOf(wb: Workbench, file: string): { abs: string; key: string } {
+function partOf(wb: Workbench, file: string): { abs: string; key: string; movedTo?: string } {
   const all = allManuscripts(wb)
   const exact = all.find((info) => file === info.main || info.parts.some((p) => p.file === file))
   if (exact) return { abs: path.join(wb.repo, file), key: exact.key }
   for (const info of all) {
     const now = [info.main, ...info.parts.map((p) => p.file)].find((f) => sameNoteFile(f, file))
-    if (now) return { abs: path.join(wb.repo, now), key: info.key }
+    if (now) return { abs: path.join(wb.repo, now), key: info.key, movedTo: now.split(path.sep).join('/') }
   }
-  throw new WorkbenchError(400, t(`원고에 속한 파일이 아님: ${file}`, `Not a file of the manuscript: ${file}`))
+  throw new WorkbenchError(400, notPart(file))
 }
 const partFile = (wb: Workbench, file: string) => partOf(wb, file).abs
 
 /**
- * Markdown 노트가 부르는 그림 (노트 폴더 안의 그림·PDF만). 읽기 화면의 ![](파일)이 쓴다.
- * outputs(작업물 폴더)를 주면 노트에 적은 작업물 그림 ../../outputs/<작업물>/<파일>도 내준다. 그 아래 폴더(앞 판 .versions/)는 아니다
+ * Markdown 노트가 부르는 그림·PDF. 읽기 화면의 ![](파일)이 쓴다. 노트 폴더 밖이어도 저장소 안이면 내준다
+ * (../../../docs/figures/x.png, 피드백 12/27 23:38. PDF로 만들 때와 같게). 저장소 밖과 숨은 폴더(.git · 작업물의 앞 판 .versions)는 아니다.
+ * 노트 폴더와 작업물 폴더(outputs)의 링크는 그 폴더 안을 가리킬 때만 따라간다
  */
 export { NOTE_ASSET }
 export function noteAsset(wb: Workbench, file: string, name: string, outputs?: string): string {
   const { abs } = partOf(wb, file)
   const dir = path.dirname(abs)
   const target = path.resolve(dir, name)
-  const root = target.startsWith(dir + path.sep) ? dir : outputs && path.dirname(path.dirname(target)) === outputs ? path.dirname(target) : undefined
-  if (!root || !NOTE_ASSET.test(target)) throw new WorkbenchError(400, t(`노트 폴더나 작업물의 그림이 아님: ${name}`, `Not a figure in the note folder or an output: ${name}`))
-  const real = fs.existsSync(target) ? fs.realpathSync(target) : ''
-  if (!real || !isInside(fs.realpathSync(root), real) || !fs.statSync(real).isFile()) throw new WorkbenchError(404, t(`그림이 없음: ${name}`, `No such figure: ${name}`))
+  const open = (root: string, p: string) => isInside(root, p) && !path.relative(root, p).split(path.sep).some((s) => s.startsWith('.'))
+  const root = target.startsWith(dir + path.sep) ? dir
+    : outputs && path.dirname(path.dirname(target)) === outputs ? path.dirname(target)
+      : open(path.resolve(wb.repo), target) ? wb.repo : undefined
+  if (!root || !NOTE_ASSET.test(target)) throw new WorkbenchError(400, t(`저장소 안의 그림이 아님: ${name}`, `Not a figure in the repository: ${name}`))
+  const real = fs.existsSync(target) ? fs.realpathSync(target) : '', realRoot = fs.realpathSync(root)
+  if (!real || !(root === wb.repo ? open(realRoot, real) && NOTE_ASSET.test(real) : isInside(realRoot, real)) || !fs.statSync(real).isFile()) throw new WorkbenchError(404, t(`그림이 없음: ${name}`, `No such figure: ${name}`))
   return real
 }
 
-export function readPart(wb: Workbench, file: string): { content: string; hash: string } {
+export function readPart(wb: Workbench, file: string): { content: string; hash: string; movedTo?: string } {
+  const { abs, movedTo } = partOf(wb, file)
   // 링크를 따라간 실제 파일도 연구 저장소 안이어야 한다 (보안 검토 L1)
-  const content = fs.readFileSync(assertRealInside(wb.repo, partFile(wb, file), t(`원고에 속한 파일이 아님: ${file}`, `Not a file of the manuscript: ${file}`)), 'utf8')
-  return { content, hash: hashOf(content) }
+  const content = fs.readFileSync(assertRealInside(wb.repo, abs, notPart(file)), 'utf8')
+  return { content, hash: hashOf(content), ...(movedTo && { movedTo }) }
 }
 
 export function writePart(wb: Workbench, file: string, content: string, baseHash: string): SaveResult {
@@ -397,8 +403,7 @@ export function compileManuscript(wb: Workbench, engine: Engine, key = '', templ
     // 기록 없이도 실패하면 기록 탓이 아니다: 노트의 오류를 그대로 보인다
     return again.ok ? { ...again, records: { added: 0, failed: true } } : again
   })
-  queues.set(q, next)
-  return next
+  queues.set(q, next); return holdWhile(buildDirOf(wb, key), next)
 }
 
 async function doCompile(wb: Workbench, key: string, readOptions: () => ManuscriptCompileOptions): Promise<ManuscriptCompiled> {
@@ -433,7 +438,7 @@ async function doCompile(wb: Workbench, key: string, readOptions: () => Manuscri
     // 감싸는 main은 다른 이름(WRAP_FILE)으로 두고 -jobname으로 PDF 이름을 노트와 같게 한다.
     // (TeX는 \input 파일을 빌드 폴더에서 먼저 찾아서, 같은 이름이면 노트 대신 감싸는 main을 다시 부른다)
     let target = path.basename(main)
-    if (md && !template) throw new WorkbenchError(400, t('Markdown 노트는 LaTeX 서식으로 감싸 컴파일합니다. 설정 › LaTeX 서식을 확인하세요', 'Markdown notes are compiled inside a LaTeX template. Check Settings › LaTeX templates'))
+    if (md && !template) throw new WorkbenchError(400, t('Markdown 노트는 LaTeX 서식으로 감싸 컴파일합니다. 설정 › 문서의 서식을 확인하세요', 'Markdown notes are compiled inside a LaTeX template. Check Settings › Documents › Templates'))
     if (template && (md || isBodyOnly(text))) {
       const own = wb.readResearch().latexMacros
       const macros = own ? path.join(repo, own) : path.join(wb.root, 'macros.tex')

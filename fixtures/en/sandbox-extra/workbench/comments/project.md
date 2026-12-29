@@ -13,6 +13,12 @@ The discharging rules belong to the four-color theorem, not the five-color one. 
 
 - 상태: 답함
 
+### 답 · 앱 · 2026-10-14 10:40
+
+The answer has no change (before/after), so the note was not changed.
+
+- 상태: 답함
+
 ### 답 · 사용자 · 2026-10-14 11:05
 
 Then should the discharging note move to the four-color topic?
@@ -38,7 +44,8 @@ Redraw the figure in chapter 2
 ## c-20261012-0900 · 메모 · 전체
 <!-- rw: {"src":"user","pinned":true} -->
 
-Compare with the Thomassen proof whether outer-face vertices can do with lists of size 3.
+Lists of size $3$: [Thomassen proof](https://example.org/a)
+Compare whether outer-face vertices can do with lists of size 3.
 
 ## c-20260928-1400 · 할 일 · 전체
 - 상태: 끝냄

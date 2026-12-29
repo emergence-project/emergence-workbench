@@ -58,7 +58,7 @@ function KeyRow({ p, v, onOpen, onSaved }: { p: KeyProvider; v: AiKeyView; onOpe
       if (await askPassword({
         title: t(`${AI_NAME[p]} API 키를 지울까요?`, `Remove the ${AI_NAME[p]} API key?`), danger: true, ok: t('제거', 'Remove'), kept: t('키는 그대로입니다.', 'The key is unchanged.'),
         hint: t('이 컴퓨터에 저장한 키를 지웁니다. 다시 쓰려면 키를 다시 넣습니다.', 'This removes the key saved on this computer. To use it again, add it again.'),
-        run: async (password) => { client.setQueryData(qk.aiKey, await api.removeAiKey(p, password)) },
+        run: async (password) => { client.setQueryData(qk.aiKey, await api.removeAiKey(p, password)); void client.invalidateQueries({ queryKey: qk.agentKinds }) },
       })) onSaved(t(`${AI_NAME[p]} 키를 지웠습니다`, `Removed the ${AI_NAME[p]} key`))
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
   }
@@ -92,7 +92,7 @@ function KeyDialog({ first, saved, onClose, onSaved }: { first: KeyProvider; sav
   const save = useMutation({
     mutationFn: () => api.saveAiKey({ provider: p, key: value.trim() }, pw.value),
     onError: pw.failed,
-    onSuccess: (k) => { client.setQueryData(qk.aiKey, k); onClose(); onSaved(t(`${AI_NAME[p]} 키를 저장했습니다`, `Saved the ${AI_NAME[p]} key`)) },
+    onSuccess: (k) => { client.setQueryData(qk.aiKey, k); void client.invalidateQueries({ queryKey: qk.agentKinds }); onClose(); onSaved(t(`${AI_NAME[p]} 키를 저장했습니다`, `Saved the ${AI_NAME[p]} key`)) },
   })
   const cards: KindCard<KeyProvider>[] = [
     { id: 'gemini', logo: 'gemini', name: 'Gemini API', desc: t('Google AI Studio에서 받음', 'From Google AI Studio') },

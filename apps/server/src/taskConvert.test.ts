@@ -184,9 +184,9 @@ describe('옮기는 길 (C1 · C3 · C4)', () => {
     await free()
     const goOn = (await open('2026-10-05-bare-working')).prompt
     expect(goOn).toContain('Go on with the work')
-    // report_task replaces a whole section: the conversation that goes on must keep the moved text and the record block of section 3
+    // task_report replaces a whole section: the conversation that goes on must keep the moved text and the record block of section 3
     for (const x of ['replaces the whole body of each section you send', 'send all of section 3 as it is', '"### 옮기기 전 기록" or "### Record from before the conversion", by the language of the file) unchanged', 'add your new text below that block']) expect(goOn).toContain(x)
-    // convert_task can write the file in the other language than the first message: the message names the block of either file
+    // task_convert can write the file in the other language than the first message: the message names the block of either file
     const lang = process.env.RW_LANG
     for (const l of ['ko', 'en']) {
       process.env.RW_LANG = l
@@ -275,10 +275,12 @@ describe('옮기는 길 (C1 · C3 · C4)', () => {
       await client.connect(b)
       return { client, names: (await client.listTools()).tools.map((t) => t.name) }
     }
-    expect((await tools(plain)).names).not.toContain('convert_task')
+    expect((await tools(plain)).names).not.toContain('task_convert')
     const mine = await tools(chat)
-    for (const x of ['convert_task', 'read_task', 'report_task']) expect(mine.names).toContain(x)
-    expect(JSON.stringify((await mine.client.callTool({ name: 'convert_task', arguments: { project: RID, taskId: id } })).content)).toContain('is format 2')
+    for (const x of ['task_convert', 'task_read', 'task_report']) expect(mine.names).toContain(x)
+    const converted = JSON.stringify((await mine.client.callTool({ name: 'task_convert', arguments: { project: RID, taskId: id } })).content)
+    expect(converted).toContain('is format 2')
+    expect(converted).toContain(`#/r/${RID}/k/${id}`)
   })
 
   it('끝남 · 중단 · 읽기 전용 · 형식 2를 켜지 않은 저장소는 옮기지 않고 파일이 그대로다', async () => {

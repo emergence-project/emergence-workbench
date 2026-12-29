@@ -1,4 +1,4 @@
-// 개념노트 정보(분류 · 다른 이름 · 관련 개념 · 출처)의 에이전트 고침과 검토 (12/23, 피드백 「MCP edit_concept」)
+// 개념노트 정보(분류 · 다른 이름 · 관련 개념 · 출처)의 에이전트 고침과 검토 (12/23, 피드백 「MCP concept_edit」)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -56,6 +56,10 @@ describe('개념노트 정보의 에이전트 고침', () => {
     const before = text()
     expect((await write({ info: { subjects: ['cooking'] } })).statusCode).toBe(400)
     expect((await write({ info: { aliases: ['Cost function'] } })).statusCode).toBe(409)
+    // 함께 보낸 작은 고침도 쓰지 않는다: 전에는 그것만 쓰고 거절해, 같은 요청을 다시 보내면 409였다 (12/27)
+    const small = [{ old: 'First.', new: 'First!', small: true, reason: '부호' }]
+    expect((await write({ edits: small, info: { subjects: ['cooking'] } })).statusCode).toBe(400)
+    expect((await write({ edits: small, info: { sources: ['x'.repeat(5000)] } })).statusCode).toBe(400)
     expect(text()).toBe(before)
     expect(await review()).toBeNull()
   })
@@ -148,15 +152,20 @@ describe('개념노트 정보의 에이전트 고침', () => {
     put('loss', head)
     const same = () => expect(text().startsWith(`---\n${head}\n---\n`)).toBe(true)
     const add = () => write({ edits: [{ old: '# Loss function', new: '# Loss function\n\nNew.', reason: '더함' }] })
+    /** 개념노트의 새 글은 제안으로 남으므로(12/28) 승인해 쓴다 */
+    const take = async (more: object = {}) => {
+      const [s] = (await get('/api/agent-edits/suggestions?scope=concept:loss')).suggestions
+      return (await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: true, ...more } })).statusCode
+    }
     expect((await add()).statusCode).toBe(200)
+    expect(text().endsWith(`---\n${BODY}`)).toBe(true)
+    expect(await take()).toBe(200)
     expect(text()).toContain('\n\nNew.\n')
     same()
-    // 검토의 되돌리기 · 직접 고치기도 같은 길로 쓴다
-    expect((await decide(0, 'revert')).statusCode).toBe(200)
-    expect(text().endsWith(`---\n${BODY}`)).toBe(true)
-    same()
+    // 직접 고쳐 승인하는 것도 같은 길로 쓴다
+    put('loss', head)
     await add()
-    expect((await decide(0, 'edit', { text: 'Mine.' })).statusCode).toBe(200)
+    expect(await take({ text: '# Loss function\n\nMine.' })).toBe(200)
     expect(text()).toContain('\n\nMine.\n')
     same()
   })
@@ -185,7 +194,9 @@ describe('개념노트 정보의 에이전트 고침', () => {
   it('본문과 함께 고치면 변경사항이 따로 생기고, 정보의 글은 본문 바꾸기에 걸리지 않는다', async () => {
     const r = await write({ edits: [{ old: '# Loss function', new: '# Loss function\n\nNew.', reason: '더함' }], info: { aliases: ['First.'] } })
     expect(r.statusCode).toBe(200)
-    expect((await review()).hunks.map((h: { section?: string }) => h.section)).toEqual(['정보', 'Loss function'])
+    // 정보는 쓰고 검토에 오르고, 본문의 새 글은 제안으로 남는다 (12/28)
+    expect(r.json()).toMatchObject({ changes: 1, suggested: 1 })
+    expect((await review()).hunks.map((h: { section?: string }) => h.section)).toEqual(['정보'])
     // 'First.'는 별칭에도 있지만 본문의 한 곳만 센다 (git 밖이라 제안으로 남는다)
     expect((await write({ edits: [{ old: 'First.', new: 'One.', reason: '고침' }] })).json()).toMatchObject({ suggested: 1 })
   })
@@ -207,11 +218,16 @@ describe('개념노트 정보의 에이전트 고침', () => {
 
   it('본문만 적힌 예전 검토 기록도 그대로 이어진다', async () => {
     put('loss', 'title: Loss function\naliases: [objective]')
-    await write({ edits: [{ old: '# Loss function', new: '# Loss function\n\nNew.', reason: '더함' }] })
+    // 12/28 전에 바로 들어간 새 문단의 기록: 정보를 고친 기록을 그 꼴로 바꾼다
+    await write({ info: { aliases: ['objective', 'cost'] } })
+    put('loss', 'title: Loss function\naliases: [objective]')
+    fs.writeFileSync(file('loss'), text().replace('# Loss function', '# Loss function\n\nNew.'))
     const dir = path.join(tmp, 'config/agent-edits')
     const at = path.join(dir, fs.readdirSync(dir).find((f) => f.startsWith('edits-'))!)
     const d = JSON.parse(fs.readFileSync(at, 'utf8'))
-    for (const k of ['base', 'after']) d.pending[0][k] = d.pending[0][k].slice(d.pending[0][k].indexOf('\n\n') + 2)
+    d.pending[0].base = BODY
+    d.pending[0].after = BODY.replace('# Loss function', '# Loss function\n\nNew.')
+    delete d.pending[0].turns
     fs.writeFileSync(at, JSON.stringify(d))
     expect((await get('/api/agent-edits?scope=library')).reviews).toMatchObject([{ changes: 1 }])
     expect((await review()).hunks).toHaveLength(1)

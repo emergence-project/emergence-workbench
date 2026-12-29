@@ -7,6 +7,7 @@ import { appInfo, appStatus, updateApp, UpdateError, type AppStatus } from '../a
 import { trackStuck } from '../appUpdateStuck.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
+import { appActivity } from '../appActivity.js'
 import { aiKeyView, readAiKeys, removeAiKey, saveAiKey, useAi } from '../aiKey.js'
 import { installCodexAcp } from '../codexAcp.js'
 import { codexStatus, installCodex, loginCodex, switchCodex } from '../codexCli.js'
@@ -15,12 +16,12 @@ import { releaseChecker } from '../releaseCheck.js'
 import { t } from '../i18n.js'
 import { SYNC_RECHECK_MS, syncDefaultMode, syncDelayMs } from '../syncTiming.js'
 import { errorLog, repeat } from '../scheduler.js'
-import { normalizeAgentSettings, SYNC_KINDS, type SyncChoice, type SyncKind } from '@rw/core'
+import { normalizeAgentSettings, sharedBody, sharedDiff, SYNC_KINDS, type SyncChoice, type SyncKind } from '@rw/core'
 import { DEVICE_KEY_HEADER } from '../deviceServer.js'
 import { RestartHold } from '../restartHold.js'
 import { restartLog, type RestartSource } from '../restartLog.js'
 import { isolationFrom, isolationHere } from '../agentIsolation.js'
-import { ServerRefused, askServer, mirrorBody, pickFeedback, remoteServer, sameShared, serverName, splitFeedback, unreachable } from '../serverRelay.js'
+import { ServerRefused, askServer, failedHow, pickFeedback, readServerSettings, remoteServer, serverName, splitFeedback, unreachable } from '../serverRelay.js'
 
 export function registerSettings(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, opts } = ctx
@@ -61,12 +62,14 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   app.put('/api/settings/ai-key', replies(C.AiKeyView), async (req): Promise<C.AiKeyView> => {
     const body = parseBody(C.AiKeyBody, req.body)
     saveAiKey(registry.configDir, body.provider, body.key)
+    appActivity()?.setting({ key: 'aiKey' })
     return aiKeyView(registry.configDir)
   })
   app.delete<{ Params: { provider: string } }>('/api/settings/ai-key/:provider', replies(C.AiKeyView), async (req): Promise<C.AiKeyView> => {
     const p = req.params.provider
     if (p !== 'claude' && p !== 'gemini') throw new WorkbenchError(400, t('지울 수 있는 키는 claude · gemini입니다', 'Only claude and gemini keys can be removed'))
     removeAiKey(registry.configDir, p)
+    appActivity()?.setting({ key: 'aiKey' })
     return aiKeyView(registry.configDir)
   })
   app.put('/api/settings/ai-key/use', replies(C.AiKeyView), async (req): Promise<C.AiKeyView> => {
@@ -77,6 +80,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     }
     if ((provider === 'claude' || provider === 'gemini') && !readAiKeys(registry.configDir).keys[provider]) throw new WorkbenchError(400, t('설정 › 에이전트 › 계정에서 이 AI의 키를 먼저 넣으세요', 'Add this AI\'s key in Settings › Agents › Accounts first'))
     useAi(registry.configDir, provider)
+    appActivity()?.setting({ key: 'aiUse' })
     return aiKeyView(registry.configDir)
   })
   // ChatGPT로 답하기 (11/8): 앱이 Codex를 받아 두고 ChatGPT 계정으로 로그인한다. 둘 다 오래 걸려 시작만 하고 GET으로 본다
@@ -99,7 +103,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   })
   // 피드백 자동 처리 (맡기기 · 합치기 · 한도)는 서버로 정한 컴퓨터가 있으면 그 서버의 값 하나 (11/20 「피드백 자동 처리 설정은 동기화」):
   // 서버가 아닌 맥은 서버에 읽고 쓰고, 닿지 않으면 그렇다고 보인다 (이 맥의 값으로 대신 맡지 않는다)
-  const relayFetch = opts.chatPlace?.fetch ?? fetch
+  const relayFetch = opts.chatPlace?.fetch
   const langOf = (h: unknown) => (typeof h === 'string' ? h : undefined)
   /**
    * 이 컴퓨터의 시작 권한이 바뀐 뒤: 이 컴퓨터에서 도는 열린 대화를 맞춘다 (좁아진 축만, agentTrustNarrow.ts). prev = 바꾸기 전 설정.
@@ -118,8 +122,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (!cfg) return { ...local, ...capHere(), isolation: isolationHere() }
     const server = serverName(cfg)
     try {
-      const raw = await askServer(cfg, '/api/settings/agents', { lang }, relayFetch)
-      const got = normalizeAgentSettings(raw, local)
+      const { raw, got } = await readServerSettings(cfg, local, { lang }, relayFetch)
       // 대화 종류별 값은 서버의 것만 (옛 서버라 칸이 없으면 그 서버의 에이전트 값에서 옮긴 값: 이 맥 값을 서버 값처럼 보이지 않게). 격리도 대화가 도는 서버의 것
       // per · review도 이 맥 값을 바탕으로 깔지 않고 서버의 것만 (서버가 비운 자동 허용에 이 맥 값이 끼지 않게)
       const fresh = normalizeAgentSettings(raw)
@@ -129,15 +132,15 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       const cap = local.sync === 'on' ? capFrom(raw) ?? capHere() : capHere()
       // 서버와 맞춘 맥(12/1)은 시작 권한 · 자동 허용 · 하는 일 · 자동 검토 · 대화 종류별 값도 서버의 값을 보인다. 맞추지 않았으면 이 맥 값과 함께 서버 값(theirs)을 보낸다.
       // 맞춘 맥은 받은 서버 값을 이 맥 설정에도 그대로 적어 둔다 (12/1 재검토): 「이 맥」에서 도는 대화도 같은 값으로 시작하고, 서버에 닿지 않으면 마지막으로 맞춘 값이 남는다
-      if (local.sync === 'on' && !sameShared(local, theirs)) {
-        registry.setAgents(mirrorBody(theirs))
+      if (local.sync === 'on' && sharedDiff(local, theirs).length) {
+        registry.setAgents(sharedBody(theirs))
         // 「이 맥」에서 도는 열린 대화도 맞춘 값으로 좁힌다 (넓어진 축은 그대로)
         const n = narrowOpen(local)
         if (counted) counted.n += n
       }
       return { ...registry.agents, ...pickFeedback(got), ...(local.sync === 'on' && theirs), ...cap, isolation, place: { server, theirs, here: isolationHere() } }
     } catch (e) {
-      return { ...local, ...capHere(), isolation: isolationHere(), place: { server, error: unreachable(server, e), here: isolationHere() } }
+      return { ...local, ...capHere(), isolation: isolationHere(), place: { server, error: unreachable(server, e), failed: failedHow(e), here: isolationHere() } }
     }
   }
   app.get('/api/settings/agents', replies(C.AgentSettings), async (req): Promise<C.AgentSettings> =>
@@ -148,7 +151,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (req.headers['x-rw-agent'] !== undefined && (body.per !== undefined || body.kinds !== undefined || body.free !== undefined || body.start !== undefined)) throw new WorkbenchError(403, t('시작 권한 · 에이전트 권한은 사용자가 설정 화면에서 바꿉니다. 에이전트 도구로는 바꾸지 못합니다', 'Starting and agent permissions are changed by the user in Settings. An agent tool cannot change them'))
     // 개발 기간 보고 규칙(12/12)도 사용자가 설정 › 관리자 · 개발자에서만 켜고 끈다: 에이전트가 자기가 받는 지침을 끄지 못하게
     // 터미널 읽기(12/14)도: 에이전트가 사용자가 끈 터미널 읽기를 스스로 켜지 못하게
-    if (req.headers['x-rw-agent'] !== undefined && body.terminalRead !== undefined) throw new WorkbenchError(403, t('터미널 출력 읽기는 사용자가 설정 › 에이전트에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'Reading the terminal is turned on or off by the user in Settings › Agents. An agent tool cannot change it'))
+    if (req.headers['x-rw-agent'] !== undefined && (body.terminalRead !== undefined || body.terminalOff !== undefined)) throw new WorkbenchError(403, t('터미널 출력 읽기는 사용자가 설정 › 에이전트 › 환경에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'Reading the terminal is turned on or off by the user in Settings › Agents › Environments. An agent tool cannot change it'))
     if (req.headers['x-rw-agent'] !== undefined && body.devReport !== undefined) throw new WorkbenchError(403, t('개발 기간 보고 규칙은 사용자가 설정 › 관리자 · 개발자에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'The development-period report rule is turned on or off by the user in Settings › Admin and developer. An agent tool cannot change it'))
     if (req.headers['x-rw-agent'] !== undefined && body.mergeSeen !== undefined) throw new WorkbenchError(403, t('바뀐 설정의 안내는 사용자가 화면에서 닫습니다. 에이전트 도구로는 닫지 못합니다', 'The notice about changed settings is closed by the user on the screen. An agent tool cannot close it'))
     const cfg = req.headers[DEVICE_KEY_HEADER] !== undefined ? null : remoteServer(opts)

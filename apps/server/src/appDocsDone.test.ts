@@ -325,7 +325,7 @@ describe('돈과 한도 (명세 137)', () => {
     expect(opened).toEqual([])
     expect(only(c).map((r) => [r.path, r.state, r.chat, r.error])).toEqual([SPEC, SECOND].map((p) => [p, 'failed', null, '돈이 들 수 있어 확인하는 대화를 열지 않음: 추가 사용량이 켜져 있음']))
     await c.start({ kind: 'done', path: SPEC })
-    expect(opened).toMatchObject([{ b: { write: 'read' }, link: { typed: true } }])
+    expect(opened).toMatchObject([{ b: { write: 'read' }, link: { typed: true, openedBy: { kind: 'user' } } }])
     expect(only(c).filter((r) => r.path === SPEC)).toMatchObject([{ state: 'running', chat: 'k1' }])
   })
   it('새로 읽는 동안은 기다리고, 돈이 들지 않으면 연다. 10분이 지나도 모르면 돈이 드는 쪽으로 본다', async () => {
@@ -333,7 +333,7 @@ describe('돈과 한도 (명세 137)', () => {
     const c = make(); await c.tick(); wait(5); await c.tick()
     expect([opened.length, only(c).length]).toEqual([0, 0])
     paid = undefined; wait(1); await c.tick()
-    expect(opened).toMatchObject([{ link: undefined }])
+    expect(opened.map((x) => x.link)).toEqual([{ openedBy: { kind: 'app', spec: SPEC } }]) // 저절로 연 것에는 typed가 없다
     f.rows.set('k1', { id: 'k1', state: 'idle', items: [{ kind: 'text', at: DAY, text: OK }] }); paid = { why: '확인하지 못함', asking: true }
     await c.tick(); wait(9); await c.tick(); expect(only(c)).toHaveLength(1)
     wait(1); await c.tick()

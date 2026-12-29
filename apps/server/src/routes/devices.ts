@@ -9,6 +9,7 @@ import { machineName } from '../backup.js'
 import { deviceAdded, deviceSigning, logoutDevice, runDeviceJob, otherDevices, removeDeviceAccountNow, removeDeviceAccounts, setDeviceAccounts, setDeviceLogout, thisDevice } from '../devices.js'
 import { BEAT_MS, FAST_BEAT_MS, DEVICE_KEY_HEADER, beatFromOther, deviceKeyOk, hubOf, markJob, markLogout, markRemove, markUpdate, mergeDevices, readServerConfig, replyFromServer, writeServerConfig, type ServerConfig } from '../deviceServer.js'
 import { deviceBuild } from '../deviceBuild.js'
+import { freshFetch } from '../freshFetch.js'
 import { t } from '../i18n.js'
 import type { PhoneStatus } from '@rw/core/contract/phone'
 import type { Phone } from '../phone.js'
@@ -102,6 +103,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   }
 
   app.get('/api/devices', replies(C.Devices), async (): Promise<C.Devices> => view())
+  ctx.devicesNow = view
 
   // ── 버전 맞추기 (11/29 0½단계): 기다리는 중 알리기와 「지금 업데이트」 ──
   const inner = (method: 'GET' | 'POST', url: string, payload?: Record<string, unknown>) => innerCall(app, ctx, method, url, payload)
@@ -122,6 +124,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     await inner('POST', '/api/app/restart', { force: true })
   })
   const updateLog = errorLog('지금 업데이트')
+  const serverLog = errorLog('서버로 정한 것 올리기')
   const runUpdate = () => void updateNow().then(() => updateLog.ok(), (e) => updateLog.fail(e))
 
   /** 다른 기기에 「지금 업데이트」: 서버에 걸어 두고 그 컴퓨터가 다음에 알릴 때(켜져 있으면 1분 안) 한 번 받는다. 서버 컴퓨터가 대상이면 서버가 바로 한다 */
@@ -156,7 +159,8 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     const me = thisDevice(machineName(), undefined)
     writeServerConfig(opts.backup.dir, { machine: me.name, ...(me.label && { label: me.label }), url: st.url })
     hub.beat({ ...deviceForBackup(ctx) })
-    void deps.runBackup?.().catch(() => {})
+    // 올리지 못하면 다른 컴퓨터가 이 서버를 모른다. 맞추기 안의 실패는 routes/backup.ts가, 시작하지 못한 것은 여기서 앱 이력에 적는다
+    void deps.runBackup?.().then(() => serverLog.ok(), (e: unknown) => serverLog.fail(e))
     return view()
   })
 
@@ -304,7 +308,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   // ── 다른 컴퓨터 쪽: 1분마다 서버에 알린다 ──
   /** old = 서버의 앱이 옛 버전이라 그 주소가 없을 때(404) 보일 말 */
   async function callServer(cfg: ServerConfig, p: string, body: unknown, old?: string): Promise<unknown> {
-    const r = await fetch(`${cfg.url}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', [DEVICE_KEY_HEADER]: cfg.secret, ...contractHeader() }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })
+    const r = await (opts.chatPlace?.fetch ?? freshFetch)(`${cfg.url}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', [DEVICE_KEY_HEADER]: cfg.secret, ...contractHeader() }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })
     const j: unknown = await r.json().catch(() => null)
     if (!r.ok) {
       if (r.status === 404 && old) throw new WorkbenchError(502, old)

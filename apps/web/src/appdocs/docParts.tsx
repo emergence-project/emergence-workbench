@@ -17,6 +17,7 @@ import { tiny } from '../noteScreen'
 import { AgentLine, claimsOn, useSpecClaims } from './claims'
 import { useDrafts } from './drafts'
 import { ABOUT_TAB, type BundleCard, type DocCard, type DocsModel, type SpecRow } from './model'
+import { useScreenBar } from '../phone/screen'
 
 /** 앱 문서의 상자와 태그 (명세 133). 상자는 앱의 카드 틀(parts/Card)이고, 글 한 장이나 묶음 하나만 상자로 보인다 */
 
@@ -168,8 +169,11 @@ export const filesShown = tiny(false)
 /** 글을 연 화면의 머리: 「탭 / 묶음 / 글」. 모든 파일 보기에서 열었으면 파일의 경로. 폰에는 자리가 없어 글의 이름만 */
 export function DocCrumb({ model, path, title, known = true }: { model: DocsModel; path: string; title: string; /** 앱 문서의 탭에 드는 글인가 */ known?: boolean }) {
   const phone = usePhone(), place = model.placeOf(path), tab = place && model.tab(place.tab), cut = path.lastIndexOf('/'), files = useSyncExternalStore(filesShown.subscribe, filesShown.get, filesShown.get)
-  if (!phone && (!known || files)) return <span className="crumb ad-crumb-path" data-ui="글의 경로">{cut > 0 && `${path.slice(0, cut).replaceAll('/', ' / ')} / `}<b title={title}>{path.slice(cut + 1)}</b></span>
-  return <span className="crumb">{known && !phone && <>
+  // 폰은 글 이름을 머리줄이 보인다
+  useScreenBar(phone ? { title } : null)
+  if (phone) return null
+  if (!known || files) return <span className="crumb ad-crumb-path" data-ui="글의 경로">{cut > 0 && `${path.slice(0, cut).replaceAll('/', ' / ')} / `}<b title={title}>{path.slice(cut + 1)}</b></span>
+  return <span className="crumb">{known && <>
     {tab && tab.name !== title && <><TextButton href={href(tab.id === ABOUT_TAB ? { page: 'about' } : { page: 'docs', view: tab.id })}>{tab.name}</TextButton> / </>}
     {place?.name && place.to && <><TextButton href={href(place.to)}>{place.name}</TextButton> / </>}
   </>}<b title={path}>{known ? title : path}</b></span>

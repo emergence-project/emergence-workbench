@@ -25,6 +25,7 @@ function fakeGh(o: { files: [string, string | null][]; changedFiles?: number; he
     if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify([{ number: 7, url: 'u', isCrossRepository: false }])
     if (args[0] === 'pr' && args[1] === 'view' && args.includes('mergeCommit')) return JSON.stringify({ mergeCommit: { oid: 'f'.repeat(40) } })
     if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ title: '고침', headRefOid: head(), ...(args.at(-1)!.includes('changedFiles') && { changedFiles: o.changedFiles ?? o.files.length }), isDraft: false, isCrossRepository: false })
+    if (args.some((a) => a.includes('/pulls/7/commits'))) return JSON.stringify({ message: '고침\n\n설명', emails: [], merge: false })
     if (args[0] === 'api') {
       if (o.filesFail) throw new Error('HTTP 502')
       return o.raw ?? o.files.map((f) => JSON.stringify(f)).join('\n')
@@ -50,6 +51,8 @@ describe('고위험 영역 목록', () => {
 
   it('합치기 코드에서 나눈 맡기 코드와 그 시험도 관문의 파일이다 (명세 133 PR 4)', () => {
     for (const f of ['apps/server/src/appTake.ts', 'apps/server/src/appTake.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+    // 카드 없이 합치는 판단과 검토의 모델 (12/26)
+    for (const f of ['specMerge', 'reviewerModel']) for (const x of ['.ts', '.test.ts']) expect(riskAreaOf(`apps/server/src/${f}${x}`)?.key, f + x).toBe('gate')
   })
 
   it('앱 문서의 글을 PR로 만들어 합치는 코드와 그 시험도 관문의 파일이다 (명세 133 PR 5)', () => {
@@ -57,7 +60,7 @@ describe('고위험 영역 목록', () => {
   })
 
   it('사용자의 확인을 적고 명세를 완료로 만드는 코드와 그 시험도 관문의 파일이다 (명세 133 PR 2c)', () => {
-    for (const f of ['apps/server/src/appDocsMarks.ts', 'apps/server/src/appDocsMarks.test.ts', 'apps/server/src/appDocsDone.ts', 'apps/server/src/appDocsDone.test.ts', 'packages/core/src/doc-check.ts', 'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+    for (const f of ['apps/server/src/appDocsMarks.ts', 'apps/server/src/appDocsMarks.test.ts', 'apps/server/src/appDocsDone.ts', 'apps/server/src/appDocsDone.test.ts', 'packages/core/src/doc-check.ts', 'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts', 'packages/core/src/spec-lines.mjs']) expect(riskAreaOf(f)?.key, f).toBe('gate')
   })
 
   it('다르게 정한 판단이 사용자의 말인지 가리는 코드도 관문의 파일이다 (명세 133 PR 7)', () => {
@@ -78,7 +81,7 @@ describe('고위험 영역 목록', () => {
     const want = {
       wall: [...src('appBox', 'appKey', 'agentIsolation', 'envFolderParts', 'envFolders', 'envNet', 'routes/envFolders', 'agentEnvAsk', 'codexBox', 'codexProfile', 'codexInner', 'texBox', 'plugins/verification/checkBox'), 'apps/server/codexbox/shim.mjs', 'scripts/service.sh'],
       money: src('agentAccounts', 'agentLimits', 'claudeAccounts', 'routes/claudeAccounts', 'accountRemove', 'nextAccounts', 'routes/nextAccounts', 'agentNextChats', 'agentEntrust', 'entrust', 'routes/entrust', 'agentAccountCard'),
-      git: [...src('git', 'gitBox', 'agentCommit', 'exactCommit', 'codexCommit', 'pathsync', 'appClone', 'appWorktreeRewind', 'centralTidy'), 'apps/server/boxbin/git'],
+      git: [...src('git', 'gitBox', 'agentCommit', 'exactCommit', 'codexCommit', 'pathsync', 'appClone', 'appWorktreeRewind', 'centralTidy', 'appSyncMerge'), 'apps/server/boxbin/git'],
     }
     for (const [key, files] of Object.entries(want)) for (const f of files) expect(riskAreaOf(f)?.key, f).toBe(key)
     // 이름이 바뀌거나 옮겨지면 여기서 떨어진다: 목록에 남은 옛 이름은 아무것도 막지 못한다
@@ -122,6 +125,10 @@ describe('고위험 영역 목록', () => {
 
   it('보호 목록의 정본(.agents/rules/development.md)을 고친 PR은 고위험이다 (12/7 독립 검토)', () => {
     expect(highRiskFiles(['.agents/rules/development.md', '.agents/rules/working.md'])).toEqual(['.agents/rules/development.md'])
+  })
+  it('저장 공간을 정리하며 지우는 코드와 그 문은 고위험이다 (명세 93)', () => {
+    const files = ['storageUnits', 'storageTidy', 'appTrash', 'wipe', 'realBelow', 'inUse', 'chatShelf', 'routes/storage', 'storageTidy.test', 'appTrash.test', 'storageTidyRemake.test', 'storageTidyCheck.test', 'chatShelf.test'].map((n) => `apps/server/src/${n}.ts`)
+    for (const f of files) expect(riskAreaOf(f)?.key, f).toBe('tidy')
   })
   it('이번 사례(#932: agentPolicy.ts · chat-auto.ts · chat-cleanup.ts)는 고위험으로 판별된다', () => {
     const files = ['apps/server/src/agentPolicy.cleanup.test.ts', 'apps/server/src/agentPolicy.ts', 'apps/server/src/fsutil.ts', 'apps/web/src/about/prs/932.json', 'packages/core/src/chat-auto.ts', 'packages/core/src/chat-cleanup.ts', 'packages/core/src/index.ts']
@@ -176,7 +183,7 @@ describe('관문 (appWorktree merge: 합치는 모든 길이 지난다)', () => 
   it('고위험이 아닌 PR은 전처럼 합친다 (승인 없이, 읽은 끝 커밋으로만)', async () => {
     const f = fakeGh({ files: [['apps/web/src/App.tsx', null]] })
     expect(await work(f.gh).merge(DIR, 'claude/app-x')).toEqual({ number: 7, sha: 'f'.repeat(40) })
-    expect(f.merged).toEqual([['pr', 'merge', '7', '--squash', '--subject', '고침 (#7)', '--match-head-commit', HEAD]])
+    expect(f.merged).toEqual([['pr', 'merge', '7', '--squash', '--subject', '고침 (#7)', '--body', '설명', '--match-head-commit', HEAD]])
   })
   it('고위험 PR은 사용자 승인 없이 합치지 않는다. 사용자가 허락한 커밋이 지금 끝 커밋일 때만 합친다', async () => {
     const f = fakeGh({ files: [['packages/core/src/chat-auto.ts', null], ['apps/web/src/App.tsx', null]] })
@@ -188,7 +195,7 @@ describe('관문 (appWorktree merge: 합치는 모든 길이 지난다)', () => 
     await expect(w.merge(DIR, 'claude/app-x', { riskOk: '' })).rejects.toMatchObject({ status: 409 })
     expect(f.merged).toEqual([])
     expect((await w.merge(DIR, 'claude/app-x', { riskOk: HEAD })).number).toBe(7)
-    expect(f.merged).toEqual([['pr', 'merge', '7', '--squash', '--subject', '고침 (#7)', '--match-head-commit', HEAD]])
+    expect(f.merged).toEqual([['pr', 'merge', '7', '--squash', '--subject', '고침 (#7)', '--body', '설명', '--match-head-commit', HEAD]])
     expect(await w.risk!(DIR, 'claude/app-x')).toEqual({ number: 7, head: HEAD, files: ['packages/core/src/chat-auto.ts'] })
   })
   it('파일 목록을 읽지 못하면 막는다', async () => {
@@ -204,11 +211,11 @@ describe('관문 (appWorktree merge: 합치는 모든 길이 지난다)', () => 
     expect(() => mergeGuard(r, undefined)).toThrow()
     expect(() => mergeGuard(undefined, undefined)).not.toThrow()
   })
-  it('관문이 없는 다른 앱은 전과 같은 gh 호출로 합친다 (파일 목록을 읽지 않는다)', async () => {
+  it('관문이 없는 다른 앱은 파일 목록을 읽지 않고 합친다 (커밋 글은 똑같이 앱이 넘긴다)', async () => {
     const f = fakeGh({ files: [['.github/workflows/x.yml', null]] })
     const other: AppProfile = { id: 'other', name: 'Other', checks: [], about: false }
     await work(f.gh, other).merge(DIR, 'claude/app-x')
-    expect(f.calls.map((c) => c.join(' '))).toEqual(['pr list --state open --head claude/app-x --json number,url,isCrossRepository', 'pr view 7 --json title,headRefOid', `pr merge 7 --squash --subject 고침 (#7) --match-head-commit ${HEAD}`, 'pr view 7 --json mergeCommit'])
+    expect(f.calls.map((c) => c.join(' '))).toEqual(['pr list --state open --head claude/app-x --json number,url,isCrossRepository', 'pr view 7 --json title,headRefOid', expect.stringContaining('/pulls/7/commits'), `pr merge 7 --squash --subject 고침 (#7) --body 설명 --match-head-commit ${HEAD}`, 'pr view 7 --json mergeCommit'])
     expect(await work(f.gh, other).risk!(DIR, 'claude/app-x')).toBeUndefined()
     expect(THIS_APP.highRisk).toBe(HIGH_RISK_AREAS)
     // 설정의 다른 앱은 고위험 칸을 가질 수 없다 (otherAppsConfig.ts OtherAppEntry가 모르는 칸을 버리고, otherApps가 칸을 골라 프로필을 만든다)
@@ -258,6 +265,24 @@ describe('app_merge 판정 (main과 견준 표: 무거워지기만 한다)', () 
     // 다른 도구의 판정은 까닭이 있어도 바뀌지 않는다
     for (const tool of ['app_submit', 'app_checks', 'feedback_answer']) for (const mode of MODES) {
       expect(judge(ctx({ mode, mergeRisk: () => risk }), `${W}${tool}`, {}), `${tool} ${mode}`).toEqual(judge(ctx({ mode }), `${W}${tool}`, {}))
+    }
+  })
+
+  it('가벼워진 칸은 하나다 (12/26): 확인한 커밋이 바로 이 끝 커밋이고 전에 카드로 묻던 자동 · 편집 · 계획 뒤. 그 밖은 판정도 카드의 무게도 전과 같다', () => {
+    const lighter: string[] = []
+    const reads = { 읽음: risk, '못 읽음': { ...risk, unread: true as const }, '커밋 모름': { ...risk, head: '' } }
+    const clears = { 없음: undefined, 묻음: { why: '검토가 없음' }, '다른 커밋': { head: 'f'.repeat(40) }, 맞음: { head: HEAD }, '빈 커밋': { head: '' } }
+    for (const [r, one] of Object.entries(reads)) for (const [k, clear] of Object.entries(clears)) for (const mode of MODES) for (const write of ['notes', 'read'] as const) for (const planOk of [false, true]) {
+      const before = judge(ctx({ mode, write, planOk, mergeRisk: () => one }), `${W}app_merge`, {})
+      const v = judge(ctx({ mode, write, planOk, mergeRisk: () => ({ ...one, clear }) }), `${W}app_merge`, {})
+      if (v.kind === 'allow') { expect(before.kind).toBe('ask'); lighter.push([r, k, mode, write, planOk].join(' ')); continue }
+      if (v.kind === 'ask' && before.kind === 'ask') expect({ ...v, summary: v.summary.split(' · 카드로 묻는 까닭')[0] }).toEqual(before)
+      else expect(v).toEqual(before)
+    }
+    expect(lighter).toEqual(['읽음 맞음 plan notes true', '읽음 맞음 edit notes false', '읽음 맞음 edit notes true', '읽음 맞음 auto notes false', '읽음 맞음 auto notes true'])
+    // 다른 도구에는 쓰지 못한다
+    for (const [tool, input] of [['Bash', { command: 'gh pr merge 7 --squash' }], [`${W}app_submit`, {}]] as const) for (const mode of MODES) {
+      expect(judge(ctx({ mode, mergeRisk: () => ({ ...risk, clear: { head: HEAD } }) }), tool, input)).toEqual(judge(ctx({ mode }), tool, input))
     }
   })
 
