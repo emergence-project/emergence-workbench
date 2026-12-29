@@ -8,7 +8,7 @@ import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, gre
 import { GAP_PROGRAM, readings, reclosed, variants } from './chat-readings.js'
 import { ghReadRemoved } from './chat-gh.js'
 import { askInside, once, perLine, xargsLift } from './chat-once.js'
-import { uniqNames } from './chat-readonly.js'
+import { fileCompiles, uniqNames } from './chat-readonly.js'
 import { sedScripts, sedWrites } from './chat-sed.js'
 import { GIT_VALUE, hashesOnly, markQuotedSubst, VAR_PROGS, VarWatch, XARGS_WORD } from './chat-vars.js'
 import { codeSpawns, codeTouchesOutside } from './chat-pycode.js'
@@ -480,6 +480,9 @@ function kindOf(prog: string, args: string[], W = WEIGHT): ChatKind {
   if (prog === 'sort' && args.some((a) => /^--compress-program/.test(a))) return 'run'
   if (prog === 'sort' && (shortHas('o') || args.some((a) => /^--output(=|$)/.test(a)))) return 'edit'
   if (prog === 'tree' && args.some((a) => /^-[a-zA-Z]*[oR]/.test(a))) return 'edit'
+  // less -o · -O · --log-file 은 받은 글을 파일에 쓴다 (맥의 more 도 less 다). 묶음의 글자는 세지 않고 o 가 있으면 엄한 쪽으로 (grepOpens 처럼)
+  if (/^(less|more)$/.test(prog) && args.some((a) => /^-(?!-).*[oO]/s.test(a) || /^--log?(-|=|$)/i.test(a))) return 'edit'
+  if (prog === 'file' && fileCompiles(args)) return 'edit'
   // uniq [입력 [출력]]: 둘째 이름은 쓸 파일이다. 입력을 뜻하는 - 와 -- 뒤의 낱말도 이름으로 센다 (uniq - out · uniq -- -a out, 11/26 검토)
   if (prog === 'uniq' && uniqNames(args) > 1) return 'edit'
   // 둘째 이름은 쓸 파일이다

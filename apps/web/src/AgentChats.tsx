@@ -317,7 +317,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   return (
     <WorkAside>
       <SideName name={<>{PANE_NAME[tab]}{(links ?? feedback ?? records) && <span className="rs-name-n">{(links ?? feedback ?? records)!.count}</span>}</>} />
-      {tab === 'links' ? feedback ? <ChatFeedback chat={chat} links={feedback} /> : links && <ChatLinksBody chat={chat} links={links} /> : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <VerdictLog />
+      {tab === 'links' ? feedback ? <ChatFeedback chat={chat} links={feedback} /> : links && <ChatLinksBody chat={chat} links={links} /> : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <VerdictLog /> : tab === 'debate' ? <DebatePanel chat={chat} />
         : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
             {hasEdits && !chat.machine && <Changes key={chat.id} chat={chat} onSaved={onSaved} />}
@@ -327,9 +327,9 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
           </>)
           : <>
       {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 참가와 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트.
-          참가와 권한은 대화 종류마다: 중앙은 방 사람과 권한 · 초대, 토론은 참가 에이전트와 토론 설정 (3절 안 C) */}
+          참가와 권한은 대화 종류마다: 중앙은 방 사람과 권한 · 초대. 토론의 참가와 설정은 「토론」 칸에 있다 (12/29 사용자 결정) */}
       <ChatBasic chat={chat} />
-      {central ? <RoomManage chat={chat} /> : debate ? <DebatePanel chat={chat} /> : cloudLine(chat) === null && <>
+      {central ? <RoomManage chat={chat} /> : !debate && cloudLine(chat) === null && <>
       {/* 권한은 이름 한 줄만, 토글은 「상세 보기」로 펼쳐서 (10/28 21:19 수정 요청) */}
       <section data-ui="이 대화의 허락">
         <h3>{t('이 대화의 권한', 'Permissions here')}</h3>

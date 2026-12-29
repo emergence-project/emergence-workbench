@@ -35,11 +35,11 @@ export function FigurePreview({ fig, big, className = '' }: { fig: FigurePreview
 }
 
 /** 주소만 아는 그림 (노트 폴더의 그림 · 라이브러리의 작업물 카드): PDF는 첫 쪽을 그린다. 그림 크게 보기가 쓴다 (big=false면 카드 칸) */
-export function FigureUrlPreview({ url, pdf, name, big = true, className = '' }: { url: string; pdf: boolean; name: string; big?: boolean; className?: string }) {
-  return <FigurePreviewContent key={url} fig={{ id: url, kind: pdf ? 'pdf' : 'png', name }} url={url} big={big} className={className} />
+export function FigureUrlPreview({ url, pdf, name, page = 1, big = true, className = '' }: { url: string; pdf: boolean; name: string; /** PDF의 몇째 쪽 (넘으면 마지막 쪽) */ page?: number; big?: boolean; className?: string }) {
+  return <FigurePreviewContent key={`${url} ${page}`} fig={{ id: url, kind: pdf ? 'pdf' : 'png', name }} url={url} at={page} big={big} className={className} />
 }
 
-function FigurePreviewContent({ fig, url, big, className }: { fig: FigurePreviewData; url: string; big?: boolean; className: string }) {
+function FigurePreviewContent({ fig, url, at = 1, big, className }: { fig: FigurePreviewData; url: string; at?: number; big?: boolean; className: string }) {
   const [failed, setFailed] = useState<string | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const errorRequest = useRef<AbortController | null>(null)
@@ -62,7 +62,7 @@ function FigurePreviewContent({ fig, url, big, className }: { fig: FigurePreview
         loading = pdfjs.getDocument({ url })
         const doc = await loading.promise
         if (!live) return
-        const page = await doc.getPage(1)
+        const page = await doc.getPage(Math.min(at, doc.numPages))
         if (!live) return
         const vp0 = page.getViewport({ scale: 1 })
         const vp = page.getViewport({ scale: ((el.clientWidth || el.width) * window.devicePixelRatio) / vp0.width })
@@ -76,7 +76,7 @@ function FigurePreviewContent({ fig, url, big, className }: { fig: FigurePreview
       finally { destroy() }
     })()
     return () => { live = false; rendering?.cancel(); destroy() }
-  }, [fig.kind, url])
+  }, [fig.kind, url, at])
   const onError = () => {
     if (fig.kind !== 'tikz') { setFailed(t('그림을 읽지 못했습니다', 'Could not read the figure')); return }
     // 서버가 못 그린 표시를 남겼으니 그림 목록을 다시 읽는다: 그림 화면의 TeX 묻는 줄이 못 그린 tikz(broken)를 보고 뜬다
