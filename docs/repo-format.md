@@ -688,10 +688,12 @@ checked:
 ```yaml
 title: Graph Theory
 kind: 강의            # 책 · 강의 (없거나 모르면 책)
+subject: Graph Theory # 공부 현황에서 묶는 주제, 없으면 책 하나가 주제 (12/29)
 source: doeStructurePlanar2004   # references.bib 키, 없어도 됨
 chapters:
   - title: Kempe chains and the five color theorem
     state: 읽는 중     # 아직(적지 않음) · 읽는 중 · 끝
+    days: [2026-12-26, 2026-12-28] # 공부한 날, 앱이 적는다 (12/29)
     goals:            # 학습 목표: 체크하지 않는다
       - Kempe 사슬로 다섯 색 정리를 증명한다
     read:             # 읽을 것: 문헌 키 + 쪽 · 절, 또는 글 + 주소
@@ -715,6 +717,7 @@ chapters:
 - 체크리스트 셋(`read` · `concepts` · `do`)의 항목은 체크하지 않았으면 글자 하나(`read`는 글자 하나가 bib 키 모양이면 키, 아니면 글), 체크했으면 `done: true`가 붙은 묶음이다. `read`의 `key`는 `references.bib` 키(§10.4 모양)이고, 공부의 교재 · 논문도 bib에 등록한다(11/11).
 - 앱이 저장할 때는 파일 전체를 다시 쓴다(주석은 사라진다). 기본값(`state: 아직`, 빈 목록, `done: false`)은 적지 않는다.
 - 고치기 창에서 고칠 때는 읽을 때 받은 hash를 `baseHash`로 보낸다. 그새 바뀌었으면 409. 화면의 체크 하나(`POST /api/library/study/<id>/check`)는 파일을 새로 읽어 그 칸만 바꾸고, 그 줄이 그새 바뀌었으면 409.
+- `days`(12/29)는 장의 상태를 읽는 중 · 끝으로 바꾸거나 항목을 체크한 날(그 컴퓨터의 날짜)이고, 장마다 최근 60일치를 남긴다. 고치기 창의 저장은 같은 제목의 장에서 이어받고, 제목만 고친 장은 같은 차례의 장에서 이어받는다.
 - 없는 개념노트 id는 지우지 않고 「만들 노트」(점선)로 보인다. 누르면 id의 하이픈을 띄어 쓴 제목으로 만들어 같은 id가 된다.
 
 ### 10.4 `references.bib`에 덧붙일 때

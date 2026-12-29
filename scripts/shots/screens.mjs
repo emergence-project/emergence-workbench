@@ -151,6 +151,9 @@ export const DEFAULT_SCREENS = [
   ['knowledge-suggestion-review', '#/review', '제안'],
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
   // 공부 (11/10, 안 A): 레일의 「공부」에서 연 책 · 강의 하나, 그 고치기 창
+  // 공부 현황 (12/29): 최근 주제 셋 · 다른 주제 · 모든 주제. 예제에 적힌 날은 찍는 날에 맞춰 옮겨 보인다 (study-days.mjs)
+  ['study-home', '#/library/study', '공부 현황'],
+  ['study-topic', '#/library/study/topic:Graph%20Theory', '공부 주제'],
   ['study', '#/library/study/graph-theory', '장 표'],
   ['study-edit', '#/library/study/graph-theory', '책 · 강의 창', '책 · 강의 고치기'],
   // 에이전트 고침 검토 (10/8): 예제 연구노트에 고침을 넣고 찍은 뒤 되돌린다 (agent-edits.mjs)
@@ -1004,7 +1007,7 @@ export const PHONE_SCREENS = [
   ['phone-info-agents', '#/r/{rid}/agents', '글 줄'],
   ['phone-manage', '#/manage', '관리 앱 수정'],
   ['phone-shelves', '#/shelves', '라이브러리 자료'],
-  ['phone-study', '#/library/study', '책 · 강의 줄'],
+  ['phone-study', '#/library/study', '공부 현황'],
   ['phone-settings', '#/settings', '폰 설정 목록'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
   ['phone-turns', '#/turns', '내 차례'],
