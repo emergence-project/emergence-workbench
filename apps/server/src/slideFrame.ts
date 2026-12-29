@@ -266,7 +266,8 @@ for (const k of ['keyup', 'keypress']) addEventListener(k, (e) => { if (el) stop
 addEventListener('beforeinput', (e) => {
   if (!el || !el.contains(e.target)) return
   if (/^history/.test(e.inputType)) { e.preventDefault(); return }
-  if (e.timeStamp - typed > 1000) keep(el)
+  // 0 = 막 고치기 시작함: 틀을 연 지 1초가 안 됐어도 처음 것을 되돌릴 수 있게 둔다
+  if (!typed || e.timeStamp - typed > 1000) keep(el)
   typed = e.timeStamp
 }, true)
 addEventListener('input', (e) => {

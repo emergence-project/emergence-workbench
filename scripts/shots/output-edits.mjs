@@ -115,17 +115,24 @@ await caseOf('plain-page-edit', async (page) => {
   await tab(page).locator('[data-ui="막대 메뉴"]').first().click()
   await page.screenshot({ path: `${out}/mockup-menu.png` })
   await page.locator('[data-ui="시안 직접 수정"]').click()
-  const inner = tab(page).frameLocator('iframe').first().frameLocator('iframe')
+  const inner = tab(page).frameLocator('iframe[src*="slide-frame"]').frameLocator('iframe')
+  const bold = tab(page).locator('[data-ui="슬라이드 글 굵게"]'), undo = tab(page).locator('[data-ui="슬라이드 되돌리기"]')
+  await inner.locator('h2[data-rw-n]').first().waitFor()
+  assert.deepEqual([await bold.isVisible(), await undo.isVisible()], [false, false], 'Nothing is picked, so the bar has no text tools')
+  const seat = await tab(page).locator('[data-ui="작업물 저장"]').boundingBox()
   // 틀은 줄여 그려져(transform) Playwright의 click이 자리를 잘못 잡는다: 틀 안의 자리를 화면의 자리로 옮겨 누른다
   const place = async (x) => {
     const at = await x.evaluate((e) => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, all: innerWidth } })
-    const f = await tab(page).locator('iframe').first().boundingBox(), k = f.width / at.all
+    const f = await tab(page).locator('iframe[src*="slide-frame"]').boundingBox(), k = f.width / at.all
     return { x: f.x + at.x * k, y: f.y + at.y * k, width: at.w * k, height: at.h * k }
   }
   const press = async (x) => { const b = await place(x); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return b }
   await press(inner.locator('h2[data-rw-n]', { hasText: '보고서' }))
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('문서')
+  await bold.waitFor()
+  await undo.waitFor()
+  assert.equal((await tab(page).locator('[data-ui="작업물 저장"]').boundingBox()).x, seat.x, 'Save stays in place when the text tools appear')
   // 글의 테두리를 끌어 옮긴다
   const button = inner.locator('button[data-rw-n]').nth(1)
   const b = await press(button)
