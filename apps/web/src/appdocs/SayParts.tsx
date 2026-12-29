@@ -44,7 +44,7 @@ export function ItemSays({ item, as: As = 'div' }: { item: string; as?: 'div' | 
  * 글 전체의 의견과, 글이 바뀌어 자리를 찾지 못한 의견은 글 끝에 모은다
  */
 export function SayLayer({ path, root }: { path: string; root: RefObject<HTMLElement | null> }) {
-  const says = useSays([path])[0]!.says, hosts = useRef(new Map<string, HTMLElement>()), [, redraw] = useState(''), ids = says.map((s) => s.id).join(' ')
+  const says = useSays([path])[0]!.says, /* null = 글 끝 */ hosts = useRef(new Map<string, HTMLElement | null>()), [, redraw] = useState(''), ids = says.map((s) => s.id).join(' ')
   const now = useRef(says)
   now.current = says
   // 처음 그릴 때 바깥 글의 ref는 이 부품의 layout effect 뒤에 붙는다: 그려진 다음에 찾는다
@@ -52,16 +52,16 @@ export function SayLayer({ path, root }: { path: string; root: RefObject<HTMLEle
     const el = root.current, map = hosts.current
     if (!el) return
     const place = () => {
-      for (const [id, host] of map) if (!now.current.some((s) => s.id === id)) { host.remove(); map.delete(id) }
+      for (const [id, host] of map) if (!now.current.some((s) => s.id === id)) { host?.remove(); map.delete(id) }
       for (const s of now.current) {
         if (s.item && hasItem(el, s.item)) { map.delete(s.id); continue }
         const block = sayBlock(el, s)
-        if (!block) { map.get(s.id)?.remove(); map.set(s.id, tail); continue }
-        const had = map.get(s.id), host = had && had !== tail ? had : Object.assign(document.createElement('div'), { className: SAY_HOST })
+        if (!block) { map.get(s.id)?.remove(); map.set(s.id, null); continue }
+        const had = map.get(s.id), host = had ?? Object.assign(document.createElement('div'), { className: SAY_HOST })
         placeHost(block, host)
         map.set(s.id, host)
       }
-      redraw(now.current.map((s) => `${s.id}${!map.has(s.id) ? '' : map.get(s.id) === tail ? '끝' : '글'}`).join(' '))
+      redraw(now.current.map((s) => `${s.id}${!map.has(s.id) ? '' : map.get(s.id) === null ? '끝' : '글'}`).join(' '))
     }
     place()
     if (!ids) return
@@ -70,15 +70,13 @@ export function SayLayer({ path, root }: { path: string; root: RefObject<HTMLEle
     watch.observe(el, { childList: true, subtree: true })
     return () => watch.disconnect()
   }, [root, ids])
-  useEffect(() => { const map = hosts.current; return () => { for (const host of map.values()) host.remove(); map.clear() } }, [])
-  const at = (s: DocSay) => hosts.current.get(s.id), end = says.filter((s) => at(s) === tail)
+  useEffect(() => { const map = hosts.current; return () => { for (const host of map.values()) host?.remove(); map.clear() } }, [])
+  const at = (s: DocSay) => hosts.current.get(s.id), end = says.filter((s) => at(s) === null)
   return <>
-    {says.map((s) => { const host = at(s); return host && host !== tail && createPortal(<SayBox path={path} s={s} />, host, s.id) })}
+    {says.map((s) => { const host = at(s); return host && createPortal(<SayBox path={path} s={s} />, host, s.id) })}
     {end.length > 0 && <div className="ad-says" data-ui="글 끝의 의견">{end.map((s) => <SayBox key={s.id} path={path} s={s} />)}</div>}
   </>
 }
-/** 글 끝을 뜻하는 표시 */
-const tail = typeof document === 'undefined' ? ({ remove() {} } as HTMLElement) : document.createElement('div')
 
 /** 하단 띠의 의견: 적은 것이 없으면 「의견」(글 전체), 있으면 「의견 n개 보내기」. before = 승인하기 전에 부른다: 보내지 않은 의견이 있으면 먼저 묻는다 */
 export function useSaySend(model: DocsModel, paths: readonly string[], can: boolean) {

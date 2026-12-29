@@ -42,8 +42,8 @@ export const dropSays = (path: string, ids: readonly string[]) => put(path, docS
 const listen = (f: () => void) => { window.addEventListener(CHANGED, f); window.addEventListener('storage', f); return () => { window.removeEventListener(CHANGED, f); window.removeEventListener('storage', f) } }
 /** 그 글들의 의견. 바뀔 때마다 다시 그린다 */
 export function useSays(paths: readonly string[]): { path: string; says: DocSay[] }[] {
-  const all = useSyncExternalStore(listen, () => JSON.stringify(paths.map((p) => docSays(p))), () => '[]')
-  return (JSON.parse(all) as DocSay[][]).map((says, i) => ({ path: paths[i]!, says }))
+  useSyncExternalStore(listen, () => JSON.stringify(paths.map((p) => docSays(p))), () => '')
+  return paths.map((path) => ({ path, says: docSays(path) }))
 }
 /** 보낼 것: 글이 있는 의견 */
 export const written = (list: readonly { path: string; says: DocSay[] }[]) => list.map((x) => ({ path: x.path, says: x.says.filter((s) => s.words.trim()) })).filter((x) => x.says.length)
@@ -60,7 +60,7 @@ const cut = (s: string) => (s.length > 160 ? `${s.slice(0, 159)}…` : s)
 /** 그 문단의 글: 안에 든 목록과 의견은 뺀다 */
 export function blockText(el: Element): string {
   if (!el.querySelector(`ul, ol, .${SAY_HOST}`)) return squash(el.textContent)
-  const copy = el.cloneNode(true) as Element
+  const copy = document.importNode(el, true)
   copy.querySelectorAll(`ul, ol, .${SAY_HOST}`).forEach((x) => x.remove())
   return squash(copy.textContent)
 }
