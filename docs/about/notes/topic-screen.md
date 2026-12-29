@@ -69,7 +69,7 @@ code:
   - 같은 주제의 새 제안은 답하지 않은 옛 카드를 대신합니다. 다른 주제의 카드는 그대로 있습니다.
   - 카드 미리보기 글 · 그림 · 바탕색 · 즐겨찾기와 주제 삭제는 제안할 수 없습니다. 중앙 대화는 이 카드를 열지 못합니다.
   - 사용자의 답은 대화를 깨우지 않고, 다음에 보내는 말과 함께 에이전트에게 갑니다.
-- 「주제 없는 노트」는 주제를 정하지 않은 노트를 성격과 관계없이 모은 화면이고, 주제 화면과 같습니다. 주제가 하나도 없는 프로젝트에서도, 폰에서도 같은 이름입니다(12/23). 노트의 오른쪽 사이드바에서 주제를 고르면 그 노트는 그 주제로 갑니다.
+- 「주제 없는 노트」는 주제를 정하지 않은 노트를 성격과 관계없이 모은 화면이고, 주제 화면과 같습니다. 작업에 딸린 노트는 여기가 아니라 그 작업의 「읽을 글」에 있습니다(12/29, 명세 156). 주제가 하나도 없는 프로젝트에서도, 폰에서도 같은 이름입니다(12/23). 노트의 오른쪽 사이드바에서 주제를 고르면 그 노트는 그 주제로 갑니다.
 ### 목적
 - 한 소주제에 딸린 노트를 한곳에서 보고 묶고 싶습니다.
 ### 의도
@@ -138,7 +138,7 @@ code:
   - A new proposal for the same topic replaces its unanswered card. Cards of other topics stay.
   - The card preview text, image, background color, star and deletion cannot be proposed. The Central conversation cannot open this card.
   - The user's answer does not wake the conversation. The agent gets it with the next message.
-- "Notes without a topic" collects the notes that have no topic, whatever their kind, and it is the same as a topic screen. The name is the same in a project with no topics and on a phone (12/23). When the user selects a topic in the right sidebar of a note, the note moves to that topic.
+- "Notes without a topic" collects the notes that have no topic, whatever their kind, and it is the same as a topic screen. Notes of a task are not here but in the "Reading" of that task (12/29, spec 156). The name is the same in a project with no topics and on a phone (12/23). When the user selects a topic in the right sidebar of a note, the note moves to that topic.
 ### Purpose
 - The user wants to see and group the notes of one subtopic in one place.
 ### Intent

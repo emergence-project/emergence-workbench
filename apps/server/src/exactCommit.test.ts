@@ -57,6 +57,14 @@ describe('쓴 내용 그대로 커밋 (exactCommit)', () => {
     expect(status(dir)).toEqual([])
   })
 
+  it('쓴 뒤 바로 또 고친 파일도 글자 수가 같은 다음 저장이 커밋된다 (12/29)', async () => {
+    const dir = repo('twice', { 'a.md': 'aaaa\n' })
+    const first = wrote(dir, 'a.md', 'bbbb\n'), second = wrote(dir, 'a.md', 'cccc\n')
+    expect((await commit(dir, first))?.paths).toEqual(['a.md'])
+    expect((await commit(dir, second))?.paths).toEqual(['a.md'])
+    expect(status(dir)).toEqual([])
+  })
+
   it('쓰기 전에 사람의 고침이 있던 파일 · 스테이징해 둔 파일 · 무시하는 파일 · 저장소 밖 파일은 커밋하지 않는다', async () => {
     const dir = repo('skip', { 'dirty.md': 'd\n', 'staged.md': 's\n', '.gitignore': '*.log\n' })
     put(dir, 'dirty.md', 'person\n')

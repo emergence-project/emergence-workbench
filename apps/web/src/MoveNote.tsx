@@ -6,6 +6,7 @@ import { initials, projectColor } from './format'
 import { josa, plural, t } from './i18n'
 import { Icon } from './icons'
 import { noteGone } from './noteGone'
+import { TASK_NOTE_LABEL } from './noteKinds'
 import { Button } from './parts/Button'
 import { cx } from './parts/cx'
 import { Dialog } from './parts/Dialog'
@@ -20,7 +21,7 @@ import { go } from './router'
 
 export interface MoveRow { key: string; to: DocMoveTo; title: string; depth: number; meta: string; /** 프로젝트 줄 */ project?: boolean }
 
-const keyOf = (to: DocMoveTo) => `${to.rid}\n${to.group ?? ''}`
+const keyOf = (to: DocMoveTo) => `${to.rid}\n${to.group ?? ''}\n${to.task ?? ''}`
 const LIBRARY = () => t('지식 라이브러리', 'Knowledge library')
 const NO_TOPIC = () => t('주제 없음', 'No topic')
 const NO_SUBJECT = () => t('분류 없음', 'No subject')
@@ -57,9 +58,20 @@ export function libraryRows(places: DocMovePlaces, find = ''): MoveRow[] {
   return has(LIBRARY(), q) ? all : all.filter((r) => has(r.title, q))
 }
 
+/** 찾지 않을 때 보이는 작업의 수: 작업이 많아도 아래의 주제와 분류가 밀려나지 않게 */
+const TASKS_SHOWN = 5
+/** 이 노트의 프로젝트에서 노트를 딸리게 할 작업 (명세 156 Q16). 닫은 작업과 나머지는 찾을 때만. more = 보이지 않은 수 */
+export function taskRows(places: DocMovePlaces, find = ''): { rows: MoveRow[]; more: number } {
+  const q = find.trim().toLowerCase(), rid = places.here.rid, own = has(t('작업', 'Tasks'), q)
+  const all = places.tasks.filter((x) => (q ? own || has(x.title, q) : !x.closed || x.id === places.here.task))
+  const shown = q ? all : [...all.filter((x) => x.id === places.here.task), ...all.filter((x) => x.id !== places.here.task)].slice(0, TASKS_SHOWN)
+  return { rows: shown.map((x) => ({ key: `w:${x.id}`, to: { rid, group: null, task: x.id }, title: x.title, depth: 0, meta: notesOf(x.notes) })), more: all.length - shown.length }
+}
+
 export const spaceTitle = (places: DocMovePlaces, rid: string) => (rid === LIBRARY_RID ? LIBRARY() : places.projects.find((p) => p.rid === rid)?.title ?? rid)
-/** 주제 · 분류의 이름. 분류를 쓰지 않는 라이브러리에는 없다 */
-function groupTitle(places: DocMovePlaces, { rid, group }: DocMoveTo): string | null {
+/** 주제 · 작업 · 분류의 이름. 분류를 쓰지 않는 라이브러리에는 없다 */
+function groupTitle(places: DocMovePlaces, { rid, group, task }: DocMoveTo): string | null {
+  if (task) return places.tasks.find((x) => x.id === task)?.title ?? task
   if (rid === LIBRARY_RID && !places.library?.enabled) return null
   if (rid === LIBRARY_RID) return group ?places.library?.subjects.find((s) => s.id === group)?.title ?? group : NO_SUBJECT()
   return group ? places.projects.find((p) => p.rid === rid)?.topics.find((x) => x.id === group)?.title ?? group : NO_TOPIC()
@@ -68,7 +80,15 @@ function groupTitle(places: DocMovePlaces, { rid, group }: DocMoveTo): string | 
 const placeTitle = (places: DocMovePlaces, to: DocMoveTo) => [spaceTitle(places, to.rid), groupTitle(places, to)].filter(Boolean).join(' › ')
 
 /** 그 자리에 있는 노트의 종류 */
-const noteKind = (rid: string) => (rid === LIBRARY_RID ? t('개념노트', 'Concept note') : t('연구노트', 'Research note'))
+const noteKind = ({ rid, task }: DocMoveTo) => (rid === LIBRARY_RID ? t('개념노트', 'Concept note') : task ? TASK_NOTE_LABEL : t('연구노트', 'Research note'))
+/** 같은 곳 안에서 옮길 때 바뀌는 것 */
+function withinText({ here }: DocMovePlaces, to: DocMoveTo): string {
+  if (to.rid === LIBRARY_RID) return t('분류만 바꿉니다. 링크는 그대로입니다', 'Only the subject changes. Links stay as they are')
+  if (to.task && here.task) return t('노트가 이 작업의 「읽을 글」로 옮겨집니다. 링크는 그대로입니다', 'The note moves to this task\'s reading list. Links stay as they are')
+  if (to.task) return t('노트가 이 작업의 「읽을 글」에 놓이고 주제에서 빠집니다. 링크는 그대로입니다', 'The note goes to this task\'s reading list and leaves its topics. Links stay as they are')
+  if (here.task) return to.group ? t('노트가 주제에 놓입니다. 나온 작업은 노트 정보에 남고, 링크는 그대로입니다', 'The note goes to the topic. Its info keeps the task it came from. Links stay as they are') : t('노트를 작업에서 뗍니다. 링크는 그대로입니다', 'The note leaves the task. Links stay as they are')
+  return t('주제만 바꿉니다. 링크는 그대로입니다', 'Only the topic changes. Links stay as they are')
+}
 
 /** 맨 위의 「지금 → 옮긴 뒤」: 어디에 있는 무슨 노트가 어디의 무슨 노트가 되는지 */
 export function MoveRoute({ places, to, title }: { places: DocMovePlaces | null; to: DocMoveTo | null; title: string }) {
@@ -77,7 +97,7 @@ export function MoveRoute({ places, to, title }: { places: DocMovePlaces | null;
       <span className="mv-stop-l">{label}</span>
       {places && at ? <>
         <span className="mv-stop-p"><Tile rid={at.rid} title={spaceTitle(places, at.rid)} /><b title={placeTitle(places, at)}>{placeTitle(places, at)}</b></span>
-        <LinkChip kind={at.rid === LIBRARY_RID ? 'concept' : 'manuscript'} title={title}>{noteKind(at.rid)} · {title}</LinkChip>
+        <LinkChip kind={at.rid === LIBRARY_RID ? 'concept' : 'manuscript'} title={title}>{noteKind(at)} · {title}</LinkChip>
       </> : <span className="muted">{places ? t('아래에서 옮길 곳을 고르세요', 'Pick a place below') : t('읽는 중…', 'Loading…')}</span>}
     </div>)
   return <div className="mv-route" data-ui="지금과 옮긴 뒤">{stop(t('지금', 'Now'), places?.here ?? null)}<span className="mv-arrow" aria-hidden>{Icon.goto}</span>{stop(t('옮긴 뒤', 'After the move'), to)}</div>
@@ -116,7 +136,7 @@ export const PlanUnread = ({ unread }: { unread?: string[] }) => (unread?.length
 export function MovePlanView({ places, to, plan }: { places: DocMovePlaces; to: DocMoveTo; plan: DocMovePlan | null }) {
   return (
     <>
-      {plan && !plan.refuse && places.here.rid === to.rid && <p className="mv-wait">{to.rid === LIBRARY_RID ? t('분류만 바꿉니다. 링크는 그대로입니다', 'Only the subject changes. Links stay as they are') : t('주제만 바꿉니다. 링크는 그대로입니다', 'Only the topic changes. Links stay as they are')}</p>}
+      {plan && !plan.refuse && places.here.rid === to.rid && <p className="mv-wait">{withinText(places, to)}</p>}
       {!plan && <p className="muted mv-wait">{t('바뀌는 것을 확인하는 중…', 'Checking what changes…')}</p>}
       {plan?.refuse && <p className="mv-refuse" role="alert">{plan.refuse}</p>}
       {plan && !plan.refuse && <>
@@ -196,12 +216,12 @@ export function MoveNoteDialog({ rid, note, onClose, onMoved, onUndone }: {
     const isHere = !twin && keyOf(r.to) === here, on = !twin && !!to && keyOf(r.to) === keyOf(to)
     return (
       <button key={r.key} type="button" className={cx('sr-row', on && 'on')} style={depthStyle(r.depth)} aria-pressed={on} disabled={isHere || (twin && here === keyOf(r.to))} title={r.title} data-ui="옮길 곳" data-ui-item={r.key} onClick={() => pick(r.to)}>
-        {r.project ? <Tile rid={r.to.rid} title={r.title} /> : r.to.rid === LIBRARY_RID && r.depth === 0 ? <Tile rid={LIBRARY_RID} title="" /> : null}
+        {r.project ? <Tile rid={r.to.rid} title={r.title} /> : r.to.rid === LIBRARY_RID && r.depth === 0 ? <Tile rid={LIBRARY_RID} title="" /> : r.to.task ? <span className="sr-icon" aria-hidden>{Icon.task}</span> : null}
         <span className="sr-title">{r.title}</span>
         <span className="sr-kind">{isHere ? t('지금 자리', 'Now here') : on ? <span className="sr-icon" aria-hidden>{Icon.check}</span> : r.meta}</span>
       </button>)
   }
-  const projects = places ? projectRows(places, find) : [], library = places ? libraryRows(places, find) : []
+  const projects = places ? projectRows(places, find) : [], library = places ? libraryRows(places, find) : [], tasks = places ? taskRows(places, find) : { rows: [], more: 0 }
   // 노트가 없는 쪽을 먼저 보인다: 프로젝트 노트면 지식 라이브러리가 맨 위라 옮길 수 있음을 바로 안다
   const groups: [string, MoveRow[]][] = [[t('프로젝트', 'Projects'), projects], [LIBRARY(), library]]
   return (
@@ -213,11 +233,12 @@ export function MoveNoteDialog({ rid, note, onClose, onMoved, onUndone }: {
       <div className="mv-two">
         <div className="mv-left">
           <div className="mv-h">{t('옮길 곳 고르기', 'Pick a place')}</div>
-          <FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('프로젝트 · 주제 · 분류 찾기', 'Find a project, topic or subject')} aria-label={t('옮길 곳 찾기', 'Find where to move')} data-ui="옮길 곳 찾기" />
+          <FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('작업 · 프로젝트 · 주제 · 분류 찾기', 'Find a task, project, topic or subject')} aria-label={t('옮길 곳 찾기', 'Find where to move')} data-ui="옮길 곳 찾기" />
           <div className="mv-list" data-ui="옮길 곳 목록">
             {!places && !error && <p className="muted mv-wait">{t('읽는 중…', 'Loading…')}</p>}
+            {tasks.rows.length > 0 && <div><div className="sr-head">{t('이 프로젝트의 작업', 'Tasks in this project')}</div>{tasks.rows.map(row)}{tasks.more > 0 && <p className="muted mv-wait">{t(`나머지 ${tasks.more}개는 이름으로 찾습니다`, `Search by name for ${tasks.more} more`)}</p>}</div>}
             {(rid === LIBRARY_RID ? groups : [...groups].reverse()).map(([name, rows]) => rows.length > 0 && <div key={name}><div className="sr-head">{name}</div>{rows.map(row)}</div>)}
-            {places && !projects.length && !library.length && <p className="muted mv-wait">{t('맞는 곳이 없습니다', 'No match')}</p>}
+            {places && !projects.length && !library.length && !tasks.rows.length && <p className="muted mv-wait">{t('맞는 곳이 없습니다', 'No match')}</p>}
           </div>
         </div>
         <div className="mv-right" data-ui="옮기면 바뀌는 것" aria-live="polite">

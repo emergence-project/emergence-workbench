@@ -60,7 +60,7 @@ export interface WriteRequest {
   revising?: string[]
 }
 
-export interface WriteResult { ok: true; hash: string; changes: number; suggested?: number; replaced?: number }
+export interface WriteResult { ok: true; hash: string; changes: number; suggested?: number; replaced?: number; /** 작업 노트라 수정 검토에 올리지 않은 쓰기. 커밋하지 못해 버전 기록에 남지 않으면 불러서 올린다 */ toReview?: () => void }
 
 export function applyEdits(text: string, edits: WriteRequest['edits']): string {
   let out = text
@@ -212,8 +212,10 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   const reasons = req.edits.filter((e) => typeof e.reason === 'string' && e.reason.trim() && e.new.trim())
     .map((e) => ({ text: e.new.trim(), reason: e.reason!.replace(/\s+/g, ' ').trim().slice(0, 300), ...(req.agent && { by: req.agent }), at: now }))
   if (plan && infoReason && infoText(plan.write) !== head.trim()) reasons.push({ text: infoText(plan.write), reason: infoReason, ...(req.agent && { by: req.agent }), at: now })
-  const changes = keepForReview(store, { key, target: req.target, title: st.title, before: from, after: next, now, agent: req.agent, summary: req.summary, reasons, source: { chat: req.chat, turn: req.turn } })
-  return { ok: true, hash, changes, ...suggested() }
+  const review = () => keepForReview(store, { key, target: req.target, title: st.title, before: from, after: next, now, agent: req.agent, summary: req.summary, reasons, source: { chat: req.chat, turn: req.turn } })
+  // 작업 노트 (명세 156 Q2): 버전 기록에 남으므로 검토에 올리지 않는다. 이미 열린 검토가 있으면 그것을 마칠 때까지 이어 올린다
+  if (st.task && !before && !settled) return { ok: true, hash, changes: 0, toReview: review, ...suggested() }
+  return { ok: true, hash, changes: review(), ...suggested() }
 }
 
 /** 작다고 했지만 한 문단이나 글자 한도를 넘은 고침이 건드린 문단과 새로 넣은 문단. 자리를 가릴 수 없으면 null: 이 쓰기를 모두 제안으로 */

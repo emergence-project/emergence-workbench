@@ -25,7 +25,7 @@ import { store } from './store'
 import { byStar } from './Topics'
 import { plural, t } from './i18n'
 import { useAgentEdits, useMaterials, usePapers, useProjectInfo } from './projectQueries'
-import { awaitsUserReview } from '@rw/core'
+import { awaitsUserReview, isTaskNote } from '@rw/core'
 import { OutputsRow } from './OutputsPage'
 import { StarIcon } from './marks'
 
@@ -67,8 +67,8 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   onChanged(): void; onSaved(message: string): void
 }) {
   const current = noteOfRoute(route, notes)
-  /** 연 노트의 주 주제 (없으면 주제 없는 노트) */
-  const here: Group | null = current ? current.topics[0] ?? LOOSE : route.page === 'topic' ? route.tid : null
+  /** 연 노트의 주 주제 (없으면 주제 없는 노트. 작업 노트는 목차에 없다) */
+  const here: Group | null = current ? current.topics[0] ?? (isTaskNote(current) ? null : LOOSE) : route.page === 'topic' ? route.tid : null
   const paperOpen = route.page === 'part' && manuscripts.some((m) => m.kind === 'paper' && (m.main === route.file || m.parts.some((p) => p.file === route.file)))
   const [open, setOpen] = useState<Group[]>(() => [...(here ? [here] : []), ...(paperOpen ? ['papers'] : [])])
   // 다른 노트를 열면 그 노트의 주제만 펼친다
@@ -99,7 +99,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   const turns = turnParts({ ask: askCount, task: taskCount, flow: judgeCount, edit: editCount, review: reviewCount })
 
   const known = new Set(topics.map((t) => t.id))
-  const notesOf = (g: Group) => notes.filter((n) => (g === LOOSE ? !n.topics.some((t) => known.has(t)) : n.topics[0] === g))
+  const notesOf = (g: Group) => notes.filter((n) => (g === LOOSE ? !isTaskNote(n) && !n.topics.some((t) => known.has(t)) : n.topics[0] === g))
   // 두 번째 이후 주제에도 걸친 노트는 그 주제 아래에 흐리게 한 번 더 (주제 화면의 노트 수와 같게, 10/27 18:27 피드백)
   const alsoOf = (g: Group) => (g === LOOSE ? [] : notes.filter((n) => n.topics[0] !== g && n.topics.slice(1).includes(g)))
   const titleOf = new Map(topics.map((x) => [x.id, x.title]))

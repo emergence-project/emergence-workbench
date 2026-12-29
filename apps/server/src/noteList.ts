@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { projectStamp } from './projectReadCache.js'
 import path from 'node:path'
 import { titleLinks } from './noteTitleLinks.js'
-import { appLinkTarget, markdownHrefs, pathLinkTarget, sameNoteFile, topicKey, type BlockStatus, type NoteLinkTarget } from '@rw/core'
+import { appLinkTarget, markdownHrefs, pathLinkTarget, sameNoteFile, topicKey, type BlockStatus, type NoteLinkTarget, isTaskNote } from '@rw/core'
 import YAML from 'yaml'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { trackedMove } from './writeLog.js'
@@ -10,7 +10,7 @@ import { wikiTargets } from './knowledge.js'
 import { msKeyOf } from './manuscript.js'
 import { readNoteMeta } from './noteMeta.js'
 import { reviewedAt, reviewOf, setReview, splitFrontmatter, type ReviewChoice } from './conceptNotes.js'
-import { scanTasks } from './tasks.js'
+import { scanTasks, taskExists } from './tasks.js'
 import { readTopics, takeDescription, type Topic } from './topics.js'
 import { ConflictError, NOTE_DIRS, WorkbenchError, type Workbench } from './workbench.js'
 import { t } from './i18n.js'
@@ -26,6 +26,7 @@ import { t } from './i18n.js'
  *   description: |-             # 설명: 여러 줄("- " 목록), 200자까지. 연구노트는 예전 summary:도 설명으로 읽는다
  *     …
  *   star: true                  # 즐겨찾기
+ *   task: 2026-12-29-five-color # 나온 작업 (명세 156). 주제가 없으면 작업 노트: 작업의 「읽을 글」에만 보인다
  * 주제 폴더 배치(10/13): workbench/topics/<주제>/<노트>/의 노트는 그 폴더의 주제가 주인 주제(첫째)다. note.yaml topics:가 달라도 폴더가 이긴다.
  * 주제 폴더를 쓰는 프로젝트에서 주인 주제를 바꾸면 연구노트 폴더를 그 주제 폴더로(주제가 없으면 notes/로) 옮긴다. 계산 노트(calc/)는 옮기지 않는다.
  */
@@ -87,7 +88,7 @@ function sourceOf(wb: Workbench, n: OwnNote, manuscripts: Manuscripts): Source |
       status: meta.state ? STATE_TO_STATUS[meta.state] : 'in-progress', ...(meta.resume && { resume: meta.resume }),
       ...(kind && { kind }), ...(kind && !isNoteCategory(y.kind) && { kindAuto: true as const }),
       ...(meta.summary && { description: meta.summary }), ...(meta.summaryAuto && { descriptionAuto: true as const }),
-      topics: [], star: y.star === true, ...(y.locked === true && { locked: true as const }), ...((review === 'ok' || review === 'changed') && { review, ...(at && { reviewedAt: at }) }), mtime, hash: hashOf(yamlText),
+      topics: [], ...(typeof y.task === 'string' && y.task && { task: y.task }), star: y.star === true, ...(y.locked === true && { locked: true as const }), ...((review === 'ok' || review === 'changed') && { review, ...(at && { reviewedAt: at }) }), mtime, hash: hashOf(yamlText),
     },
     body, headTopics: uniq([...(n.topic ? [n.topic] : []), ...asList(y.topics)]), concepts: uniq(asList(y.concepts)),
   }
@@ -104,9 +105,15 @@ function topicsOf(s: Source, topics: Topic[]): string[] {
   return s.headTopics.filter((id) => known.has(id))
 }
 
+/** 주제와 나온 작업을 지금 있는 것만 남긴 줄. 작업 파일이 없어졌으면 task를 뺀다: 남기면 노트가 어느 화면에도 보이지 않는다 */
+function rowOf(wb: Workbench, s: Source, topics: Topic[]): NoteRow {
+  const { task, ...row } = s.row
+  return { ...row, topics: topicsOf(s, topics), ...(task && taskExists(wb, task) && { task }) }
+}
+
 /** 읽기 전용 조회(목록·개괄·연결)는 프로젝트가 바뀌지 않았으면 지난번 읽은 것을 쓴다. 고치기 직전에는 noteSources로 새로 읽는다 */
 function sourcesWithTopics(wb: Workbench, topics = readTopics(wb), fresh = false): Source[] {
-  return (fresh ? noteSources(wb) : cachedNoteSources(wb)).map((s) => ({ ...s, row: { ...s.row, topics: topicsOf(s, topics) } }))
+  return (fresh ? noteSources(wb) : cachedNoteSources(wb)).map((s) => ({ ...s, row: rowOf(wb, s, topics) }))
 }
 
 /** 프로젝트의 노트 전부. 최근 고친 것부터 */
@@ -128,7 +135,7 @@ export function noteBodies(wb: Workbench, fresh = false): { row: NoteRow; body: 
 export function noteBody(wb: Workbench, file: string): { row: NoteRow; body: string } {
   const own = wb.ownNote(file)
   const one = own && sourceOf(wb, own, wb.readResearch().sources.manuscripts)
-  const src = one ? { ...one, row: { ...one.row, topics: topicsOf(one, readTopics(wb)) } } : findSource(sourcesWithTopics(wb, undefined, true), file)
+  const src = one ? { ...one, row: rowOf(wb, one, readTopics(wb)) } : findSource(sourcesWithTopics(wb, undefined, true), file)
   if (!src) throw new WorkbenchError(404, t(`노트가 아님: ${file}`, `Not a note: ${file}`))
   return { row: src.row, body: src.body }
 }
@@ -155,13 +162,13 @@ export function topicsOverview(wb: Workbench): { topics: (Topic & TopicStats)[];
   const rows = sourcesWithTopics(wb, topics).map((s) => s.row)
   return {
     topics: topics.map((t) => ({ ...t, ...statsOf(rows.filter((r) => r.topics.includes(t.id))) })),
-    loose: statsOf(rows.filter((r) => !r.topics.length)),
+    loose: statsOf(rows.filter((r) => !r.topics.length && !isTaskNote(r))),
   }
 }
 
 export { noteRecordTarget } from '@rw/core'
 
-export interface NoteHeadPatch { title?: unknown; topics?: unknown; kind?: unknown; description?: unknown; star?: unknown; locked?: unknown; review?: unknown }
+export interface NoteHeadPatch { title?: unknown; topics?: unknown; task?: unknown; kind?: unknown; description?: unknown; star?: unknown; locked?: unknown; review?: unknown }
 
 /**
  * 노트 머리말 고치기 (이름·주제·성격·설명·★, note.yaml의 name … 10/5 "노트 이름 고치기"). file = NoteRow.file. baseHash를 주면 그 뒤로 머리말 파일이 바뀌었을 때 409.
@@ -175,7 +182,7 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
   if (baseHash !== undefined && baseHash !== null && baseHash !== src.row.hash) {
     throw new ConflictError(t('다른 곳에서 노트가 바뀌어 고치지 않았음', 'The note changed elsewhere, so it was not edited'), src.row.hash)
   }
-  for (const k of Object.keys(patch)) if (!['title', 'topics', 'kind', 'description', 'star', 'locked', 'review'].includes(k)) throw new WorkbenchError(400, t(`고칠 수 없는 키: ${k}`, `Key cannot be edited: ${k}`))
+  for (const k of Object.keys(patch)) if (!['title', 'topics', 'task', 'kind', 'description', 'star', 'locked', 'review'].includes(k)) throw new WorkbenchError(400, t(`고칠 수 없는 키: ${k}`, `Key cannot be edited: ${k}`))
 
   let nextTopics: string[] | undefined
   if (patch.topics !== undefined) {
@@ -183,6 +190,8 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
     nextTopics = uniq(((patch.topics ?? []) as string[]).map((x) => x.trim()).filter(Boolean))
     for (const id of nextTopics) if (!topics.some((t) => t.id === id)) throw new WorkbenchError(400, t(`없는 주제: ${id}`, `No such topic: ${id}`))
   }
+  const task = patch.task
+  if (task !== undefined && task !== null && !(typeof task === 'string' && taskExists(wb, task))) throw new WorkbenchError(400, t(`없는 작업: ${String(task)}`, `No such task: ${String(task)}`))
   let kind: NoteCategory | null | undefined
   if (patch.kind !== undefined) {
     if (patch.kind === null || patch.kind === '') kind = null
@@ -223,6 +232,7 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
     if (doc.contents != null && !YAML.isMap(doc.contents)) throw new WorkbenchError(409, t('note.yaml 모양이 달라 고치지 않음', 'note.yaml has an unexpected shape, so it was not edited'))
     if (title !== undefined) doc.set('name', title)
     if (nextTopics) { if (nextTopics.length) doc.set('topics', doc.createNode(nextTopics, { flow: true })); else doc.delete('topics') }
+    if (task !== undefined) { if (task === null) doc.delete('task'); else doc.set('task', task) }
     // calc/ 노트는 적지 않으면 계산으로 읽으므로, 미분류는 none으로 적는다
     if (kind !== undefined) { if (kind) doc.set('kind', kind); else if (src.row.type === 'calc') doc.set('kind', KIND_NONE); else doc.delete('kind') }
     if (description !== undefined) {
