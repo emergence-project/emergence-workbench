@@ -298,6 +298,20 @@ async function mergeFile(root: string, tmp: string, file: string, base: string |
   }
 }
 
+/**
+ * 합친 blob의 바이트를 이 컴퓨터의 파일에 쓸 바이트로. git이 꺼낼 때 바꾸는 파일(working-tree-encoding · 줄 끝)은 git으로 똑같이 바꾼다:
+ * 그대로 쓰면 고치지 않은 줄까지 git 안의 꼴(UTF-8 · LF)이 된다. 이 컴퓨터의 파일이 blob과 같으면 바꾸지 않는 파일이다. 바꾸지 못하면 null
+ */
+async function forDisk(root: string, tmp: string, file: string, merged: Buffer, sameAsBlob: boolean): Promise<Buffer | null> {
+  if (sameAsBlob) return merged
+  const at = path.join(tmp, 'merged')
+  fs.writeFileSync(at, merged)
+  try {
+    const blob = await git(root, ['hash-object', '-w', '--no-filters', '--', at])
+    return await gitBuffer(root, ['cat-file', '--filters', `--path=${file}`, blob])
+  } catch { return null }
+}
+
 /** base 뒤의 이 컴퓨터 커밋이 하나하나 모두 정한 경로 안만 바꿨는지 (병합 커밋이 있으면 false). 처음과 끝만 견주면 넣었다 지운 파일이 안 보인다 */
 async function commitsInPaths(root: string, paths: string[], base: string): Promise<boolean> {
   if (await git(root, ['rev-list', '--merges', `${base}..HEAD`])) return false
@@ -422,12 +436,14 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
         // 견주기 전에 읽어 둔다: 견준 뒤에 읽으면 견주는 사이에 저장한 글을 「견준 글」로 안다
         if (both && fs.existsSync(disk)) bytes.set(f, fs.readFileSync(disk))
         // 합친 글이 이 컴퓨터의 글 그대로면 GitHub의 고침이 하나도 남지 않는다: 일부러 뺐는지 옛 글로 덮어 저장했는지 가릴 수 없다
-        const mine = bytes.get(f), wipes = undone.clash.has(f) && !!mine && !!both?.equals(mine)
-        if (!both || !mine || wipes || await git(root, ['hash-object', '--', f]) !== ours) {
+        const mine = bytes.get(f), blob = both && ours ? await gitBuffer(root, ['cat-file', 'blob', ours]) : null
+        const wipes = undone.clash.has(f) && !!blob && !!both?.equals(blob)
+        const next = both && mine && blob ? await forDisk(root, tmp, f, both, mine.equals(blob)) : null
+        if (!next || wipes || await git(root, ['hash-object', '--', f]) !== ours) {
           if (undone.clash.has(f)) { left.add(f); continue }
           out.clear(); break
         }
-        out.set(f, both)
+        out.set(f, next)
       }
       const want = conflicts.filter((f) => !left.has(f)).length
       // 합친 글을 쓰기 바로 전에, 기다리는 사이(git 호출) 누가 그 파일을 고치지 않았는지 다시 본다.
@@ -435,7 +451,7 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
       // (바이트를 그대로 견준다: 줄 끝 변환 · 필터가 있는 저장소에서도 hash-object와 어긋나지 않게)
       if ([...out.keys()].some((f) => !sameBytes(path.join(root, f), bytes.get(f)))) out.clear()
       if (out.size && out.size === want) {
-        for (const [f, both] of out) writeAtomic(path.join(root, f), both)
+        for (const [f, next] of out) writeAtomic(path.join(root, f), next)
         await git(root, ['add', '--', ...out.keys()])
         await git(root, ['commit', '--only', '-m', `${opts.message} (merged with GitHub)`, '--', ...out.keys()], who)
         commit = await git(root, ['rev-parse', '--short', 'HEAD'])

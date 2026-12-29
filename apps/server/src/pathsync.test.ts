@@ -313,6 +313,27 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(fs.readFileSync(path.join(mac, log)).equals(logMine)).toBe(true)
   })
 
+  it('git이 꺼낼 때 인코딩이나 줄 끝을 바꾸는 파일도, 합친 뒤 이 컴퓨터의 파일은 바뀐 꼴 그대로다', async () => {
+    const { remote, mac, cloud } = setup('converted')
+    const enc = 'workbench/comments/enc.txt', crlf = 'workbench/comments/crlf.md'
+    const euc = (text: string) => Buffer.concat([...text].map((c) => (c === '가' ? Buffer.from([0xb0, 0xa1]) : Buffer.from(c))))
+    const put = (dir: string, one: string, last: string) => {
+      fs.writeFileSync(path.join(dir, enc), euc(`${one}\n가\n2\n가\n${last}\n`))
+      fs.writeFileSync(path.join(dir, crlf), `${one}\r\n가\r\n2\r\n가\r\n${last}\r\n`)
+    }
+    write(mac, '.gitattributes', 'enc.txt working-tree-encoding=EUC-KR\ncrlf.md text eol=crlf\n')
+    put(mac, '1', '3'); g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'files'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    put(cloud, '1', '3 cloud'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    put(mac, '1 mac', '3')
+    const r = await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    expect([...r.merged ?? []].sort()).toEqual([crlf, enc])
+    const both = '1 mac\n가\n2\n가\n3 cloud'
+    for (const f of [enc, crlf]) expect(g(remote, 'show', `main:${f}`)).toBe(both)
+    expect(fs.readFileSync(path.join(mac, enc)).equals(euc(`${both}\n`))).toBe(true)
+    expect(fs.readFileSync(path.join(mac, crlf), 'utf8')).toBe(`${both}\n`.replaceAll('\n', '\r\n'))
+    expect(g(mac, 'status', '--porcelain')).toBe('')
+  })
+
   it('다른 곳에서 옮긴 파일의 새 이름이 이 컴퓨터의 무시하는 파일과 같으면, 브랜치를 옮기지 않고 그 파일을 덮지 않는다', async () => {
     const { remote, mac, cloud } = setup('moved-ignored')
     g(cloud, 'mv', 'manuscript.tex', 'local.tex'); g(cloud, 'commit', '-qm', 'move'); g(cloud, 'push', '-q')
