@@ -2,6 +2,7 @@
 // 그림 · PDF · 표 · 글 · 웹 쪽. 앱이 그리지 못하는 형식은 그렇다고 적고 「다른 앱으로 열기」를 둔다
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { APP_OPENABLE } from '@rw/core'
 import { outputsApi, type OutputRow } from './api'
 import { openElsewhereLabel, useOutputActions } from './outputActions'
 import { bytes } from './outputsView'
@@ -87,7 +88,8 @@ function NoPreview({ rid, o, why }: { rid: string; o: OutputRow; why: string }) 
   const a = useOutputActions(rid)
   return <EmptyBox center className="ob-none" data-ui="작업물 미리보기 없음">
     <p>{why}</p>
-    <Button data-ui="작업물 열기" onClick={() => void a.open(o)}>{openElsewhereLabel()}</Button>
+    {APP_OPENABLE.test(o.name) ? <Button data-ui="작업물 열기" onClick={() => void a.open(o)}>{openElsewhereLabel()}</Button>
+      : <Button data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</Button>}
   </EmptyBox>
 }
 

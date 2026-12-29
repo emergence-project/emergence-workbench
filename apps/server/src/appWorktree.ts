@@ -18,6 +18,7 @@ import { writeIn } from './gitBox.js'
 import { worktreeDiff } from './worktreeDiff.js'
 import { writePlace } from './agentPlaces.js'
 import { describePr, dropTaken, openPrs, openTaken, readyToMerge, takenRecord, writeTaken, type OpenAsk, type Opened, type OpenPr } from './appTake.js'
+import { liftWork, takeBack, type LiftAsk, type Lifted } from './appLift.js'
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
 import { syncClone, type Synced } from './appInstall.js'
 import { missingText } from './appSubmitText.js'
@@ -82,6 +83,9 @@ export interface AppWork {
   tidy?(dir: string, branch: string, still?: () => boolean): Promise<boolean>
   /** 바뀐 것을 모두 커밋해 브랜치를 올리고, PR이 없으면 연다 */
   submit(dir: string, branch: string, o: { title: string; body: string; /** 격리 밖에서 도는 대화(Codex · Gemini): 올리기 전 검사를 앱이 돌린다 */ unboxed?: boolean }): Promise<AppPr>
+  /** 하던 것을 모두 올려 초안 PR에 정리한 글을 적는다 · 클라우드가 더한 커밋을 받는다 (명세 167, appLift.ts) */
+  lift?(dir: string, branch: string, o: LiftAsk): Promise<Lifted>
+  takeBack?(dir: string, branch: string): Promise<void>
   /** 최신 main을 브랜치에 병합하고(appSyncMerge.ts), 그 main의 꾸러미를 작업 폴더에 넣는다 (appInstall.ts). 격리 안의 대화가 스스로 받지 못하는 것 */
   sync?(dir: string, branch: string): Promise<Synced>
   /** 그 브랜치 PR의 CI. 실패한 것이 있으면 실패 기록 끝부분 */
@@ -428,6 +432,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       }
       return { ...pr, created: !had, ...(notes.length && { notes }), ...(kept && { kept }) }
     },
+    lift: (dir, branch, o) => liftWork({ gh: ghRun, at: at(dir), prOf: () => prOf(dir, branch) }, dir, branch, o),
+    takeBack,
     async sync(dir, branch) {
       const landed = await landedHead(root, dir, branch, ghRun)
       return atRoot(async () => { await git(root, ['fetch', 'origin', 'main']); return syncClone(root, dir, undefined, landed) })
@@ -531,6 +537,8 @@ export function sampleAppWork(base: string, sampleShots?: string): AppWork {
     async openPrs() { return [] },
     async dispose(dir) { for (const d of [dir, keptMockups(dir)]) fs.rmSync(d, { recursive: true, force: true }) },
     async submit() { return { number: 234, url: 'https://github.com/emergence-project/emergence-workbench/pull/234', created: true } },
+    async lift() { return { number: 234, url: 'https://github.com/emergence-project/emergence-workbench/pull/234', head: '0'.repeat(40) } },
+    async takeBack() { /* 예제에는 git이 없다 */ },
     async checks() { return { pr: 234, checks: [{ name: 'check', state: 'SUCCESS' }], done: true, ok: true } },
     async merge() { return { number: 234, sha: '0000000000000000000000000000000000000234' } },
     // 예제의 "고친 뒤" 그림: 예제 피드백 폴더에 있는 그림을 그대로 쓴다 (없으면 없음)

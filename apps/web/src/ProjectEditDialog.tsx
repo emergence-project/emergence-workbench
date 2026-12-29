@@ -3,11 +3,13 @@ import { api, ConflictError, LIMITS, type ProjectColor, type ResearchApi, type R
 import { CardEditDialog } from './CardEditDialog'
 import { CardImageField, CardImagePicker } from './CardImagePicker'
 import { ProjectCard } from './HomeProjectCard'
-import { PROJECT_DESCRIPTION_MAX } from '@rw/core'
+import { PROJECT_DESCRIPTION_MAX, type ProjectFormats } from '@rw/core'
 import type { InfoPatch } from '@rw/core/contract/projectInfoCard'
+import type { InfoBody } from '@rw/core/contract/research'
 import { ListArea } from './parts/ListArea'
 import { isDialogHostDisplayed } from './dialogVisibility'
 import { autoProjectColor, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL, projectColor } from './format'
+import { formatsPatch, ProjectFormatFields } from './madeFormats'
 import { projectTextState, readProjectEditSnapshot } from './projectEdit'
 import { ProjectProfileFields, ProjectRailCheck, type ProfilePatch } from './ProjectProfileFields'
 import { t } from './i18n'
@@ -42,8 +44,10 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, draft,
   const [image, setImage] = useKept(scope, 'image', v?.image ?? opened.image ?? '')
   // 고유 폴더는 에이전트가 제안했을 때만 보이는 칸이다 (12/28): 한 줄에 하나
   const [folders, setFolders] = useKept(scope, 'folders', (v?.folders ?? []).join('\n'))
+  // 에이전트가 만드는 형식: 고른 칸만 있다 (명세 163)
+  const [formats, setFormats] = useKept<ProjectFormats>(scope, 'formats', opened.outputFormats ?? {})
   // 파일을 읽은 뒤 견줄 열 때의 값과 칸 설정 함수, 제안한 값 (처음 그린 때의 것으로 충분하다)
-  const atOpen = useRef({ opened, v, setTitle, setQuestion, setStarted, setImage })
+  const atOpen = useRef({ opened, v, setTitle, setQuestion, setStarted, setImage, setFormats })
   const [pickingImage, setPickingImage] = useState(false)
   const [profile, setProfile] = useKept<{ kind: ResearchListItem['kind']; fields: string[]; state: ResearchListItem['state']; rail: boolean; color: ProjectColor | null }>(scope, 'profile', { kind: v?.kind ?? listed.kind, fields: v?.fields ?? listed.fields, state: v?.state ?? listed.state, rail: listed.rail, color: v?.color !== undefined ? v.color : listed.color ?? null })
   const [busy, setBusy] = useState(false)
@@ -63,12 +67,13 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, draft,
       base.current = { ...research, image: research.image ?? '' }
       // 고치던 칸은 그대로 두고, 파일에서 바뀐 칸만 새 값으로 (되살린 고침이 바깥 수정을 덮지 않게)
       const fresh = (now: string, was: string, set: Dispatch<SetStateAction<string>>) => set((cur) => (cur === was || now !== was ? now : cur))
-      const { opened: was0, v: put, setTitle: sT, setQuestion: sQ, setStarted: sS, setImage: sI } = atOpen.current
+      const { opened: was0, v: put, setTitle: sT, setQuestion: sQ, setStarted: sS, setImage: sI, setFormats: sF } = atOpen.current
       // 제안으로 채운 칸은 제안한 값을 그대로 둔다 (다른 곳에서 바뀌었으면 draft.note가 알린다)
       if (put?.title === undefined) fresh(research.title, was0.title, sT)
       if (put?.question === undefined) fresh(research.question, was0.question, sQ)
       if (put?.image === undefined) fresh(research.image ?? '', was0.image ?? '', sI)
       fresh(research.started, was0.started, sS)
+      if (JSON.stringify(research.outputFormats) !== JSON.stringify(was0.outputFormats)) sF(research.outputFormats ?? {})
       setBaseHash(hash)
     }).catch((e: Error) => { if (active) setError(e.message) })
     return () => { active = false }
@@ -83,19 +88,22 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, draft,
     saving.current = true
     setBusy(true); setError(null)
     try {
-      const info: { title?: string; question?: string; started?: string; image?: string; folders?: string[] } = {}
+      const info: { title?: string; question?: string; started?: string; image?: string; folders?: string[]; outputFormats?: InfoBody['outputFormats'] } = {}
       const lines = folders.split('\n').map((x) => x.trim()).filter(Boolean)
       if (v?.folders && lines.join('\n') !== (base.current.folders ?? []).join('\n')) info.folders = lines
       if (trimmed !== base.current.title) info.title = trimmed
       if (question.trim() !== base.current.question) info.question = question.trim()
       if (started.trim() !== base.current.started) info.started = started.trim()
       if (image.trim() !== base.current.image) info.image = image.trim()
+      const made = formatsPatch(base.current.outputFormats ?? {}, formats)
+      if (made) info.outputFormats = made
       if (Object.keys(info).length) {
         if (!baseHash) throw new Error(t('research.yaml을 아직 읽지 못했습니다. 잠시 뒤 다시 저장해 주세요', 'research.yaml has not been read yet. Try saving again in a moment'))
         const r = await rapi.setInfo(info, baseHash)
         // 다음 저장(아래 성격 저장이 실패해 다시 누를 때)은 방금 쓴 것을 기준으로
         setBaseHash(r.hash)
-        base.current = { ...base.current, ...info }
+        const { outputFormats: _, ...text } = info
+        base.current = { ...base.current, ...text, outputFormats: formats }
         onChanged()
       }
       const patch: ProfilePatch = {}
@@ -134,6 +142,8 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, draft,
           <ProjectProfileFields kind={profile.kind} fields={profile.fields} state={profile.state} all={all}
             onChange={(p) => setProfile((cur) => ({ ...cur, ...p }))} />
         </fieldset>
+      } wide={
+        <fieldset className="td-fields" disabled={busy || !baseHash}><ProjectFormatFields value={formats} onChange={setFormats} /></fieldset>
       } foot={
         <fieldset className="td-fields" disabled={busy || !baseHash}>
           <ProjectRailCheck state={profile.state} rail={profile.rail} onChange={(p) => setProfile((cur) => ({ ...cur, ...p }))} />

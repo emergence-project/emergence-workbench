@@ -37,6 +37,8 @@ export function registerTaskTools(server: McpServer, o: {
   writeOnce: Hints
   /** 이 입구가 붙은 앱 안 대화: 작업물 건네기(output_add)가 판을 그 대화로 묶는다 */
   chat?: string | undefined
+  /** 사용자가 고른 만드는 형식의 문장: output_add의 설명에 (madeNote.ts) */
+  made?: string | undefined
   /** 앱 안 연구 대화의 id: 형식 2의 보고 · 실행 기록이 「프로젝트 + 대화」의 작업을 찾거나 만든다. 앱 고치기 · 중앙 대화와 앱 밖 입구는 없다 */
   taskChat?: string | undefined
   /** 앱이 검산하라고 연 대화 (명세 110): task_read는 첫 말과 같은 자료만 준다 */

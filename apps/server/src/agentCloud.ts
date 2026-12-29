@@ -20,7 +20,7 @@ import { WorkbenchError } from './workbench.js'
 
 /** 서버만 아는 것 (화면에 보내지 않는다). head · seen = PR의 마지막 커밋과 그것을 처음 본 때, told = 결과로 알린 커밋, open = 그 커밋을 CI가 끝나기 전에 알렸다: 끝나면 결과를 한 번 더 알린다 */
 // draft = 초안 PR로 일하는 중, asked = 이미 알린 물음, answered = 사용자가 이어 말해 답한 물음(PR의 글이 바뀔 때까지 다시 보이지 않는다)
-export interface CloudRun { branch: string; session?: string; head?: string; seen?: string; told?: string; open?: true; draft?: true; asked?: string; answered?: string }
+export interface CloudRun { branch: string; session?: string; head?: string; seen?: string; told?: string; open?: true; draft?: true; asked?: string; answered?: string; /** 하던 대화를 올렸다 (명세 167, agentLift.ts) */ lift?: import('./agentLift.js').LiftRun }
 
 /** 클라우드에 맡긴 채 결과를 기다리는 상태. enter도 넣는다: 앱이 주소를 읽지 못했어도 PR은 온다 */
 const AWAY = ['enter', 'working', 'ready']
@@ -35,11 +35,15 @@ const NAME: Record<CloudKind, string> = { claude: 'Claude', codex: 'Codex', anti
 export const cloudName = (k: CloudKind): string => t(`${NAME[k]} 클라우드`, `${NAME[k]} cloud`)
 
 /** 클라우드의 에이전트가 받는 글. 공개 저장소에서 시작하므로 저장소의 지침(AGENTS.md)은 스스로 읽는다 */
-export function cloudPrompt(branch: string, task: string): string {
+/** lifted = 이 컴퓨터에서 하던 일이 이미 그 브랜치와 초안 PR에 있다 (명세 167) */
+export function cloudPrompt(branch: string, task: string, lifted?: number): string {
   return [
     'You change this repository (Emergence Workbench) on your own in a cloud environment. Read AGENTS.md and .agents/rules/ first and follow them. The app tools they name (app_submit, app_merge, workbench MCP) are not available here: use git and the GitHub REST API instead.',
-    `- Work only on the branch \`${branch}\`, made from origin/main. Push only that branch.`,
-    '- Before you change anything, push an empty commit on that branch and open one draft pull request from it to main with a Korean title. If the push is refused, stop and say why. The user follows your work only through this pull request.',
+    ...(lifted ? [
+      `- An agent on the user's computer already started this work. Continue on its branch: \`git fetch origin ${branch} && git checkout -B ${branch} FETCH_HEAD\`. Do not make another branch, do not start over from main, and never rewrite the commits already there (no rebase, amend or force push). Push only that branch.`,
+      `- Its draft pull request is #${lifted}. Do not open another one. Before you change anything, read \`git diff origin/main...HEAD\` and the pull request body: it says what is done and what is left. Keep any line that starts with 「명세:」 in the body. If the push is refused, stop and say why.`,
+    ] : [`- Work only on the branch \`${branch}\`, made from origin/main. Push only that branch.`,
+    '- Before you change anything, push an empty commit on that branch and open one draft pull request from it to main with a Korean title. If the push is refused, stop and say why. The user follows your work only through this pull request.']),
     `- While you work, keep this section at the top of the pull request body and edit it after each step. One short Korean sentence per line, 「없음」 when there is nothing:\n  ${NEWS_HEAD}\n  - 한 일: what you finished\n  - 다음: what you do next\n  - 물어볼 것: a question only the user can decide. Go on with what does not depend on it. The answer comes as a message here: then set the line back to 「없음」.`,
     `- When the work is done and checked, replace the body with one that follows .github/PULL_REQUEST_TEMPLATE.md, without the ${NEWS_HEAD} section, and say in it what you could not check. Then mark the pull request ready for review. If you cannot mark it ready, keep it a draft and add at the top a section ${NEWS_HEAD} with the one line 「- 상태: 끝」.`,
     '- Do not merge any pull request, do not enable auto-merge, and do not change other branches, pull requests, issues or repository settings. An agent on the user\'s computer checks your change and merges it.',
@@ -53,7 +57,7 @@ export function cloudPrompt(branch: string, task: string): string {
 }
 
 /** 이 컴퓨터의 에이전트에게: 클라우드가 만든 변경을 확인하고 합치기 */
-function checkPrompt(c: Stored, number: number, task: string): string {
+export function checkPrompt(c: Stored, number: number, task: string): string {
   return [
     `Another agent made this change in a cloud environment: pull request #${number} on the branch ${c.cloudRun?.branch}, which is checked out in your work folder. The user pressed "Check and merge".`,
     'What to do:',
@@ -76,7 +80,7 @@ export class CloudChats extends RoomChats {
   privateNames: () => string[] = () => []
   private readonly cloudAsked = new Map<string, number>()
   /** 「확인하고 합치기」로 작업 폴더를 여는 중인 대화 */
-  private readonly bringing = new Set<string>()
+  protected readonly bringing = new Set<string>()
 
   constructor(...a: ConstructorParameters<typeof RoomChats>) {
     super(...a)
@@ -84,11 +88,11 @@ export class CloudChats extends RoomChats {
     for (const c of this.chats.values()) if (c.cloud && !CLOUD_STATES.some((s) => s === c.cloud?.state)) { c.cloud.state = 'dropped'; this.write(c) }
   }
 
-  private away(c: Stored): boolean { return !!c.cloud && AWAY.includes(c.cloud.state) }
+  protected away(c: Stored): boolean { return !!c.cloud && AWAY.includes(c.cloud.state) }
   /** 사용자가 이 대화에 쓴 글 (앱이 보낸 말은 뺀다) */
-  private taskOf(c: Stored): string { return c.items.flatMap((it) => (it.kind === 'user' && !it.nudge && !it.resumed ? [it.text] : [])).join('\n\n') }
+  protected taskOf(c: Stored): string { return c.items.flatMap((it) => (it.kind === 'user' && !it.nudge && !it.resumed ? [it.text] : [])).join('\n\n') }
 
-  private mustSend(kind: CloudKind, text: string, extra: boolean): void {
+  protected mustSend(kind: CloudKind, text: string, extra: boolean): void {
     if (!this.clouds?.ready(kind) || !this.cloudPr || !this.deps.app?.open) throw new WorkbenchError(409, t(`지금은 ${cloudName(kind)}에 맡길 수 없습니다`, `${cloudName(kind)} is not available now`))
     if (extra) throw new WorkbenchError(400, t('클라우드에는 글만 보냅니다. 첨부를 빼고 보내거나 이 컴퓨터에서 하세요', 'Only text goes to the cloud. Remove the attachments or run it on this computer'))
     if (!text.trim()) throw new WorkbenchError(400, t('맡길 일을 글로 쓰세요', 'Write what to do'))
@@ -135,11 +139,10 @@ export class CloudChats extends RoomChats {
   }
 
   /** 보낼 글을 두고 사용자의 Enter를 기다린다 */
-  private sendOut(c: Stored, kind: CloudKind): Chat {
-    const branch = `claude/cloud-${c.id}`
-    this.clouds!.prepare(c.id, cloudPrompt(branch, this.taskOf(c)))
+  protected sendOut(c: Stored, kind: CloudKind, run: CloudRun = { branch: `claude/cloud-${c.id}` }, pr?: number): Chat {
+    this.clouds!.prepare(c.id, cloudPrompt(run.branch, this.taskOf(c), pr))
     c.cloud = { kind, state: 'enter', since: now() }
-    c.cloudRun = { branch }
+    c.cloudRun = run
     this.touch(c)
     return this.get(c.id)
   }
@@ -212,7 +215,7 @@ export class CloudChats extends RoomChats {
   }
 
   /** 「확인하고 합치기」: 클라우드의 브랜치를 이어받은 작업 폴더를 열고, 이 컴퓨터의 에이전트가 평소의 차례로 시작한다 */
-  private async checkHere(c: Stored): Promise<Chat> {
+  protected async checkHere(c: Stored): Promise<Chat> {
     const app = this.deps.app, branch = c.cloudRun?.branch
     if (c.cloud?.state !== 'ready' || !branch || !app?.open || this.bringing.has(c.id)) throw new WorkbenchError(409, t('지금은 확인할 결과가 없습니다', 'There is no result to check now'))
     this.bringing.add(c.id)
@@ -245,7 +248,7 @@ export class CloudChats extends RoomChats {
   }
 
   /** 클라우드의 PR을 이 대화의 것으로 보지 않는다: 이 컴퓨터에서 다시 하면 새 PR을 연다 */
-  private letGo(c: Stored): void {
+  protected letGo(c: Stored): void {
     this.clouds?.clear(c.id)
     c.cloud!.state = 'dropped'
     delete c.cloud!.news
@@ -273,7 +276,7 @@ export class CloudChats extends RoomChats {
     return true
   }
 
-  private cameBack(c: Stored, pr: CloudPr, at: number): void {
+  protected cameBack(c: Stored, pr: CloudPr, at: number): void {
     const cloud = c.cloud!, run = c.cloudRun!, name = cloudName(cloud.kind), link = `[#${pr.number}](${pr.url})`
     const state = () => JSON.stringify([c.pr, c.ci, c.ciFailed, cloud.state, cloud.news, run])
     const was = state(), working = this.working(c, pr), seen = run.head === pr.head && run.seen ? run.seen : new Date(at).toISOString()

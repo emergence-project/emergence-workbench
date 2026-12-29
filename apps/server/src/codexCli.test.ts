@@ -8,7 +8,7 @@ import { buildApp } from './app.js'
 import { asUser, fastPassword } from './testPassword.js'
 import { readAiKey } from './aiKey.js'
 import { questionRunner } from './ask.js'
-import { accessibleCodexModel, codexAsk, codexStatus, codexTriple, codexUsed, installCodex, ownCodexBin, REGISTRY, unsupportedModel, versionOf } from './codexCli.js'
+import { accessibleCodexModel, codexAsk, codexStatus, codexTriple, codexUsed, installCodex, ownCodexBin, REGISTRY, unsupportedModel, versionOf, codexPickArgs } from './codexCli.js'
 
 const tmps: string[] = []
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-codex-')); tmps.push(d); return d }
@@ -71,6 +71,13 @@ describe.skipIf(process.platform === 'win32')('ChatGPT로 답하기 (Codex)', ()
     const cwd = tmp()
     expect(await codexAsk(tmp(), cwd, '이 논문의 결론은?', pdf)).toBe('PDF 글을 읽고 답함')
     expect(await codexAsk(tmp(), cwd, '그냥 질문')).toBe('글 없이 답함')
+  })
+
+  it('노력은 0.180부터 전용 인자로, 그 앞과 버전을 모르면 -c로 (12/29)', () => {
+    const pick = { model: 'gpt-6.3-astra[high]' }, old = ['-m', 'gpt-6.3-astra', '-c', 'model_reasoning_effort="high"']
+    expect(codexPickArgs({ ...pick, version: 'codex-cli 0.180.0' })).toEqual(['-m', 'gpt-6.3-astra', '--effort', 'high'])
+    expect(codexPickArgs({ ...pick, version: 'codex-cli 1.2.0' })).toEqual(['-m', 'gpt-6.3-astra', '--effort', 'high'])
+    for (const version of ['codex-cli 0.179.0', 'unknown', undefined]) expect(codexPickArgs({ ...pick, version })).toEqual(old)
   })
 
   it('토론 자리의 모델 · 생각 깊이가 codex exec 인자(-m · model_reasoning_effort)로 간다', async () => {

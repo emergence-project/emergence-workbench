@@ -212,6 +212,7 @@ groups:
           - settings/common-rules
           - settings/library-admin
           - settings/latex
+          - settings/output-formats
           - settings/sync
           - settings/backup
           - settings/storage

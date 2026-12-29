@@ -202,7 +202,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   // 다시 켠 뒤 남은 허락 · 계획 카드가 있으면 그 카드에 답해서 잇는다 (11/28)
   const canResume = (chat.state === 'error' || chat.state === 'stopped') && !chat.wait
   const cloud = cloudLine(chat) !== null ? chat.cloud : undefined // 클라우드에 있는 대화 (명세 154): 쓴 말은 클라우드로 간다
-  const placeholder = cloud?.state === 'enter' ? t('클라우드 대화가 열리면 이어서 말할 수 있습니다', 'You can continue once the cloud conversation is open') : cloud ? t(`${cloudName(cloud.kind)}에 이어서 말하기`, `Continue in ${cloudName(cloud.kind)}`) : chat.state === 'waiting' ? t('위 카드에 답하거나 이어서 쓰기', 'Answer the card above, or keep writing')
+  const placeholder = cloud?.state === 'tidy' || cloud?.state === 'enter' ? t('클라우드 대화가 열리면 이어서 말할 수 있습니다', 'You can continue once the cloud conversation is open') : cloud ? t(`${cloudName(cloud.kind)}에 이어서 말하기`, `Continue in ${cloudName(cloud.kind)}`) : chat.state === 'waiting' ? t('위 카드에 답하거나 이어서 쓰기', 'Answer the card above, or keep writing')
     : chat.state === 'queued' ? (holding ? t('업데이트 기다림이 끝나면 시작합니다 · 이어서 쓰기', 'Starts once the update wait is over · keep writing') : queuedHint(chat.queueWhy))
       : live ? t('보내면 다음 차례에 읽습니다', 'Sent now, read next turn')
         : chat.rid === APP_RID ? t('이어서 쓰기 · 파일 붙여넣기', 'Continue · paste files') : t('이어서 쓰기 · / 명령 · @ 붙이기', 'Continue · / commands · @ attach')

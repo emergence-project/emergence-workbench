@@ -11,7 +11,7 @@ useSampleApp()
 
 describe('자료 (논문·발표자료)', () => {
   it('시스템 앱으로 여는 것은 문서·그림·글뿐이고, 실행 파일은 열지 않는다', async () => {
-    for (const f of ['/x/run.command', '/x/Tool.app', '/x/a.sh', '/x/notebook.nb']) await expect(openWithSystem(f)).rejects.toMatchObject({ status: 415 })
+    for (const f of ['/x/run.command', '/x/Tool.app', '/x/a.sh', '/x/notebook.nb', '/x/a.py', '/x/a.js', '/x/a.ts']) await expect(openWithSystem(f)).rejects.toMatchObject({ status: 415 })
   })
 
   it('웹 쪽은 시스템 앱(브라우저)으로 연다', () => {

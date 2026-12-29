@@ -26,10 +26,10 @@ const OPENS = new Set(['thread/start', 'thread/resume', 'thread/fork'])
 const SETS = new Set(['turn/start', 'thread/settings/update'])
 /** 대화를 열거나 차례를 시작할 때 넘기는 인자. 나머지(샌드박스 · 작업 환경 · 모르는 것)는 넘기지 않는다 */
 const PARAMS = new Set(['threadId', 'cwd', 'modelProvider', 'developerInstructions', 'ephemeral', 'excludeTurns', 'lastTurnId', 'input', 'summary', 'effort', 'model', 'serviceTier', 'clientUserMessageId', 'outputSchema', 'collaborationMode'])
-/** 그 밖에 연결부(codex-acp 2.5.0)가 쓰는 요청. 뺀 것: 사용자의 Codex 설정 파일을 고치는 config/batchWrite(앱은 부르지 않는다), 끈 MCP 서버를 다시 띄울 수 있는 MCP 새로 읽기 · 상태 보기 · 로그인(/mcp 명령) */
+/** 그 밖에 연결부(codex-acp 2.18.0)가 대화를 열고 잇는 데 쓰는 요청. permissionProfile/list를 거절하면 연결부가 대화를 열지 못한다. 뺀 것: 사용자의 Codex 설정 파일을 고치는 config/batchWrite(앱은 부르지 않는다), 끈 MCP 서버를 다시 띄울 수 있는 MCP 새로 읽기 · 상태 보기 · 로그인(/mcp 명령) */
 const PASSES = new Set(['initialize', 'initialized', 'turn/interrupt', 'turn/steer', 'review/start', 'thread/name/set', 'thread/list', 'thread/loaded/list', 'thread/read', 'thread/turns/list', 'thread/items/list',
   'thread/archive', 'thread/unarchive', 'thread/delete', 'thread/unsubscribe', 'thread/compact/start', 'thread/backgroundTerminals/list', 'thread/backgroundTerminals/terminate', 'thread/goal/set', 'thread/goal/get', 'thread/goal/clear',
-  'account/login/start', 'account/login/cancel', 'account/logout', 'account/read', 'account/rateLimits/read', 'config/read', 'hooks/list', 'model/list', 'skills/extraRoots/set', 'skills/list'])
+  'account/login/start', 'account/login/cancel', 'account/logout', 'account/read', 'account/rateLimits/read', 'config/read', 'permissionProfile/list', 'hooks/list', 'model/list', 'skills/extraRoots/set', 'skills/list'])
 /** 대화마다 실어도 되는 설정. 나머지(권한 · 기능 · 셸 환경 …)는 앱이 명령 줄로 준 값만 듣는다 */
 const CONFIG = new Set(['model_provider', 'model_providers', 'skills', 'project_doc_max_bytes'])
 
