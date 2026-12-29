@@ -1,5 +1,5 @@
 import { normalizeKnown, normalizeLayouts, patchKnown, patchLayouts, type LayoutKnown, type LayoutPatch, type ScreenLayouts } from './home-layout.js'
-import { MADE_FORMATS, OPEN_PLACES, type MadeFormats } from './output-formats.js'
+import { MADE_FORMATS, type MadeFormats } from './output-formats.js'
 
 /**
  * 화면 설정 (설정 화면에서 바꾸는 것). 앱 설정 파일(config.yaml)의 `ui:`에 저장한다.
@@ -24,14 +24,6 @@ export const UI_OPTIONS = {
   partOn: ['fill', 'line', 'accent'],
   linkWeight: ['normal', 'medium', 'bold'],
   linkUnderline: ['hover', 'always'],
-  // 작업물을 누르면 열리는 곳, 형식의 묶음마다 (명세 163, output-formats.ts)
-  openText: OPEN_PLACES,
-  openLatex: OPEN_PLACES,
-  openTable: OPEN_PLACES,
-  openWeb: OPEN_PLACES,
-  openImage: OPEN_PLACES,
-  openPdf: OPEN_PLACES,
-  openData: OPEN_PLACES,
   // 에이전트가 만드는 형식 (명세 163, output-formats.ts)
   ...MADE_FORMATS,
 } as const
@@ -53,13 +45,6 @@ export interface UiSettings extends MadeFormats {
   partOn: Opt<'partOn'>
   linkWeight: Opt<'linkWeight'>
   linkUnderline: Opt<'linkUnderline'>
-  openText: Opt<'openText'>
-  openLatex: Opt<'openLatex'>
-  openTable: Opt<'openTable'>
-  openWeb: Opt<'openWeb'>
-  openImage: Opt<'openImage'>
-  openPdf: Opt<'openPdf'>
-  openData: Opt<'openData'>
   /** 첫 화면의 위젯 배치, 화면 종류마다 하나 (12/5, home-layout.ts). 없는 종류는 코드의 기본 배치 */
   layouts?: ScreenLayouts
   /** 배치를 저장할 때 알던 위젯, 화면 종류마다 (12/8, home-layout.ts knownOf). 서버가 layoutPatch에 맞춰 적는다 */
@@ -81,13 +66,6 @@ export const DEFAULT_UI: UiSettings = {
   partOn: 'fill',
   linkWeight: 'medium',
   linkUnderline: 'hover',
-  openText: 'app',
-  openLatex: 'app',
-  openTable: 'app',
-  openWeb: 'app',
-  openImage: 'app',
-  openPdf: 'app',
-  openData: 'app',
   makeReport: 'agent',
   makeTable: 'agent',
   makeFigure: 'agent',

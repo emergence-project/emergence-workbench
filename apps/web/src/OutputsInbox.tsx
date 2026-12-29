@@ -172,8 +172,8 @@ function ChatGroup({ rid, place, c, folds, picked, onCheckAll }: { rid: string; 
 /** 받은편지함의 카드: 누르면 그 프로젝트의 가운데 탭. ⋯는 그 프로젝트의 행동이고, 누르면 먼저 그 카드를 고른다(삭제 창이 고른 프로젝트에서 열린다) */
 function InboxCard({ rid, o, place, on }: { rid: string; o: OutputRow; place: string; on: boolean }) {
   const a = useOutputActions(rid)
-  const { press, others } = outputPress(rid, o, usePhone(), a)
-  const menu = outputMenu(o, a, others).map((it) => ({ ...it, onClick: () => { pickOutput(rid, o.id); it.onClick() } }))
+  const { press, other } = outputPress(rid, o.id, usePhone())
+  const menu = outputMenu(o, a, other).map((it) => ({ ...it, onClick: () => { pickOutput(rid, o.id); it.onClick() } }))
   return <OutputCard rid={rid} o={o} on={on} menu={menu} place={place} onPress={(_, at) => press(at)} />
 }
 

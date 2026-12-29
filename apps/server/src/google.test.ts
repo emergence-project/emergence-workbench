@@ -118,28 +118,26 @@ describe('구글 연결', () => {
   })
 
   it('처음에는 저절로 올리지 않고, 올리거나 불러온 뒤부터 올린다', async () => {
-    await app.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { theme: 'dark', openTable: 'system' } } })
+    await app.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { theme: 'dark' } } })
     expect(fake.files.size).toBe(0)
     const push = await app.inject({ method: 'POST', url: '/api/google/sync/push' })
     expect(push.statusCode).toBe(200)
     const saved = JSON.parse([...fake.files.values()][0]!)
     expect(saved).toMatchObject({ version: 1, ui: { theme: 'dark' }, researches: [] })
-    // 작업물을 여는 곳은 이 컴퓨터의 값이라 올리지 않는다 (명세 163)
-    expect(saved.ui).not.toHaveProperty('openTable')
     expect((await app.inject({ url: '/api/google' })).json().synced).toBe(true)
   })
 
   it('다른 컴퓨터의 설정을 불러오면 화면 설정을 되살리고 없는 프로젝트를 알려 준다', async () => {
     const id = [...fake.files.keys()][0]!
     fake.files.set(id, JSON.stringify({
-      version: 1, savedAt: '2026-10-03T00:00:00Z', machine: 'example-mac', ui: { theme: 'light', fontSize: 'large', openTable: 'app' },
+      version: 1, savedAt: '2026-10-03T00:00:00Z', machine: 'example-mac', ui: { theme: 'light', fontSize: 'large' },
       researches: [{ id: 'alpha', title: 'Alpha project', tags: ['연구'], remote: 'https://github.com/someone/alpha.git', folder: 'alpha' }],
     }))
     const cmp = (await app.inject({ url: '/api/google/sync' })).json()
     expect(cmp.missing.map((r: { id: string }) => r.id)).toEqual(['alpha'])
     const res = await app.inject({ method: 'POST', url: '/api/google/sync/restore' })
     expect(res.json()).toMatchObject({ ok: true, restored: 0 })
-    expect((await app.inject({ url: '/api/settings' })).json().ui).toMatchObject({ theme: 'light', fontSize: 'large', openTable: 'system' })
+    expect((await app.inject({ url: '/api/settings' })).json().ui).toMatchObject({ theme: 'light', fontSize: 'large' })
   })
 
   it('연결을 끊으면 토큰을 지운다', async () => {

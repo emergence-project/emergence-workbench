@@ -16,7 +16,7 @@ const HOLDS: Record<string, string> = {
   library: t('공용 라이브러리 폴더 · 논문 PDF 폴더', 'Shared library folder, and the paper PDF folder'),
   screen: t('언어 · 테마(다크) · 글자 크기 · 밀도 · 색 · 버튼 모양', 'Language, theme (dark), font size, density, colors and button look'),
   alerts: t('대화 · 피드백 알림과 소리', 'Conversation and feedback notifications, and sound'),
-  formats: t('에이전트가 만드는 형식(보고서 · 표 · 그림 · 슬라이드) · 작업물의 형식마다 여는 곳 · 다른 앱으로 열기 · csv · html · tex · pdf · svg', 'Formats agents make (reports, tables, figures, slides), where each output format opens, other apps, csv, html, tex, pdf and svg'),
+  formats: t('에이전트가 만드는 형식(보고서 · 표 · 그림 · 슬라이드) · csv · html · tex · pdf · svg', 'Formats agents make (reports, tables, figures, slides), csv, html, tex, pdf and svg'),
   latex: t('LaTeX · TeX 패키지 · 편집기 글꼴 · 서식 · 명령어', 'LaTeX, TeX packages, editor font, templates and macros'),
 }
 

@@ -25,7 +25,6 @@
 //   - viewer-edit.mjs: 크게 보기 창에서 작업물을 고쳐 새 판으로 저장하고, 저장하지 않았으면 닫기 전에 묻는지, 코드와 수정 칸이 창 가장자리에 닿는지 (12/27), 막대가 이름 줄에 있고 좁으면 선으로 나뉜 둘째 줄로 가는지 (12/28)
 //   - figure-source.mjs: 그림 원본과 작업물을 고치는 사이 파일이 바뀌면 덮지 않고 「다시 읽기」를 보이는지, 고친 svg · tikz가 그 그림을 넣은 노트에 보이는지, 「새 tikz 그림」이 틀로 파일을 만들고 수정 창을 여는지 (명세 92, 12/29)
 //   - output-edits.mjs: 작업물 탭의 「보기」에서 파일이 바뀌지 않고, 표의 칸과 svg의 레전드 · 제목을 고치면 그것만 바뀌고, 노트에 넣은 그림이 보이고, 댓글이 위치와 함께 대화로만 가는지 (명세 122, 12/29)
-//   - output-open.mjs: 설정에서 다른 앱으로 열기로 한 형식이 카드 · 받은편지함 · 대화 · 노트에서 그 앱으로 열리고, 다른 기기에서는 탭으로 열리는지 (명세 163)
 //   - app-box.mjs: 앱 개발 대화의 격리를 켤 수 없으면 단추 대신 이유가, 켜다 실패하면 껐다는 말과 다시 이을 것이 보이는지 (명세 134, 12/29)
 //   - doc-edits.mjs: 앱 문서의 편집기에서 보기 셋이 모두 듣고, 쓰던 글이 저장할 때까지 남고, 저장소에 적히는 말을 쓰는 칸마다 공개된다는 말이 보이는지 (명세 133, 12/29)
 //   - side-chats.mjs: 오른쪽 에이전트 칸의 찾기가 모든 곳의 대화와 보관함을 제목과 글로 찾고, 다른 곳의 대화가 화면을 옮기지 않고 그 칸에서 열리는지 (12/28)
@@ -89,7 +88,7 @@ async function check(sample, env, names) {
 }
 
 // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
-const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'chat-links', 'chat-copy', 'first-run', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'output-open', 'app-box', 'doc-edits', 'side-chats', 'task-doc-check', 'verification-check'])
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'chat-links', 'chat-copy', 'first-run', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'task-doc-check', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 // 폰의 이름으로 들어온 요청을 받는 예제

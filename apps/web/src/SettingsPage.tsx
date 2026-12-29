@@ -77,7 +77,7 @@ export const SETTINGS_GROUPS = [
     { key: 'features', label: t('확장 기능', 'Extensions') },
     // 문서: TeX · 편집기 · 서식 · 명령어. LaTeX는 편집기와 서식을 한 화면의 절로 둔다 (10/4 19:29 "Latex 탭 두개 합치고, 서브섹션으로 만들어")
     { key: 'latex', label: t('문서', 'Documents') },
-    // 작업물 (명세 163): 작업물이 열리는 곳을 형식마다
+    // 작업물 (명세 163): 에이전트가 만드는 형식
     { key: 'formats', label: t('작업물', 'Outputs') },
     { key: 'library', label: t('라이브러리', 'Library') },
   ] },

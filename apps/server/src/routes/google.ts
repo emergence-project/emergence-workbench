@@ -2,7 +2,6 @@
 import os from 'node:os'
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
-import { withoutOpenPlaces } from '@rw/core'
 import * as C from '@rw/core/contract/google'
 import { parseBody, replies } from '../contract.js'
 import { parseGitHubRepo } from '../clone.js'
@@ -41,7 +40,7 @@ export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: 
     version: 1,
     savedAt: new Date().toISOString(),
     machine: os.hostname(),
-    ui: withoutOpenPlaces(registry.ui),
+    ui: registry.ui,
     engine: registry.engine,
     latexTemplates: registry.latexTemplates,
     latexDefault: registry.latexDefault,
@@ -155,7 +154,7 @@ export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: 
     const remote = await google.readSettings()
     if (!remote) throw new WorkbenchError(404, t('구글에 저장된 설정이 없습니다.', 'No settings are saved in Google.'))
     const { matched, missing } = await compare(remote)
-    if (remote.ui && typeof remote.ui === 'object') registry.setUi(withoutOpenPlaces(remote.ui))
+    if (remote.ui) registry.setUi(remote.ui)
     if (remote.latexTemplates) registry.restoreTemplates(remote.latexTemplates, remote.latexDefault)
     if (Array.isArray(remote.authors)) registry.setAuthors(remote.authors)
     if (Array.isArray(remote.people)) registry.setPeople(remote.people)
