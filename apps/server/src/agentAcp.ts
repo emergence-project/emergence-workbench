@@ -253,13 +253,41 @@ const INIT_NOTICES = { ...INIT, clientCapabilities: { ...INIT.clientCapabilities
 /** 세션을 다시 열 때 Codex가 내는 「X로 기록한 세션을 Y로 이어 간다」. Y는 그 컴퓨터의 Codex 기본 모델이고, 앱이 고른 모델은 그 뒤에 정한다 */
 const RESUME_MODEL = /\bresuming with\b/i
 
-/** session/new · load 응답의 모델 목록 (ACP의 models, 아직 시험 단계라 없을 수 있다) */
+/** 세션 설정 칸 하나 (ACP의 configOptions). values = 고를 수 있는 값 (묶음으로 와도 편다) */
+interface ConfigSelect { id: string; now: string; values: { value: string; name: string; desc: string }[] }
+/**
+ * 세션 응답에서 그 갈래의 고르기 칸. ACP는 모델과 모드를 이것으로 정하게 하고 session/set_model은 규약에서 뺐다 (12/29 옮김).
+ * 칸이 없는 에이전트(전의 규약)면 undefined: 부르는 곳이 전의 방식으로 한다
+ */
+function configSelect(r: unknown, category: 'model' | 'mode' | 'thought_level'): ConfigSelect | undefined {
+  const o = list(rec(r).configOptions).map(rec).find((x) => x.type === 'select' && x.category === category)
+  if (!o || !str(o.id)) return undefined
+  const values = list(o.options).map(rec).flatMap((x) => (Array.isArray(x.options) ? x.options.map(rec) : [x])).map((x) => ({ value: str(x.value), name: str(x.name), desc: str(x.description) })).filter((x) => x.value)
+  return { id: str(o.id), now: str(o.currentValue), values }
+}
+const DEPTH = 'minimal|low|medium|high|xhigh|max|ultra'
+/** 고른 모델 값을 모델 칸의 값과 깊이로: 앱의 값은 「이름[깊이]」 · 「이름/깊이」 · 「이름-깊이」로 깊이를 함께 적는다. 모델 칸에 없으면 undefined */
+export function modelPick(r: unknown, model: string): { base: string; depth?: string } | undefined {
+  const has = (v: string) => configSelect(r, 'model')?.values.some((x) => x.value === v)
+  if (has(model)) return { base: model }
+  const [, base, a, b] = new RegExp(`^(.+?)(?:\\[(${DEPTH})\\]|[/-](${DEPTH}))$`).exec(model) ?? []
+  const depth = a ?? b
+  return base && depth && has(base) ? { base, depth } : undefined
+}
+/** 세션이 지금 쓰는 모델 */
+function modelNow(r: unknown): string | undefined {
+  const m = configSelect(r, 'model'), depth = configSelect(r, 'thought_level')?.now
+  return m?.now ? `${m.now}${depth ? `[${depth}]` : ''}` : modelsOf(r)[0]?.resolved
+}
+
+/** session/new · load 응답의 모델 목록. models(전의 규약)는 모델마다 되는 깊이까지 알려 먼저 보고, 없으면 모델 칸에서 */
 export function modelsOf(r: unknown): ModelChoice[] {
-  const m = rec(rec(r).models)
-  const cur = str(m.currentModelId)
+  const m = rec(rec(r).models), option = list(m.availableModels).length ? undefined : configSelect(r, 'model')
+  const cur = option ? option.now : str(m.currentModelId)
   // Codex 연결부는 gpt-6-astra를 "6 Astra"로 줄여 보낸다: 앞의 GPT를 되살린다 (11/9 피드백 "6 Astra (ultra)")
   const named = (id: string, name: string) => (name && /^gpt-/i.test(id) && !/gpt/i.test(name) ? `GPT-${name}` : name || id)
-  const got = list(m.availableModels).map(rec).map((x) => ({ value: str(x.modelId), name: named(str(x.modelId), str(x.name)), desc: str(x.description) }))
+  const got = (option?.values ?? list(m.availableModels).map(rec).map((x) => ({ value: str(x.modelId), name: str(x.name), desc: str(x.description) })))
+    .map((x) => ({ ...x, name: named(x.value, x.name) }))
     .filter((x) => /^[a-z][a-z0-9._:/\-[\]]{0,79}$/i.test(x.value) && x.value !== 'default')
   return got.length ? [{ value: 'default', name: t('기본 모델', 'Default model'), desc: '', ...(cur && { resolved: cur }) }, ...got.map((x) => ({ ...x, ...(x.value === cur && { resolved: cur }) }))] : []
 }
@@ -451,14 +479,35 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       out.push({ type: 'session', id: sessionId, ...(box && { box: box.brief }), ...(why && { unboxed: why }) })
       // 이은 대화의 격리가 앞과 달라졌으면 다음 지시 앞에 알린다. / 명령 앞에는 붙이지 않고 그다음 지시로 미룬다
       let changed = fresh || (box?.brief ?? '') === (input.lastBox ?? '') ? undefined : box ? `[From the app, not the user] ${box.brief}` : UNBOXED_NOW
-      const modes = list(rec(rec(opened).modes).availableModes).map((m) => str(rec(m).id))
-      const want = spec.modeFor({ app: !!input.appChat, write: input.write }).find((m) => modes.includes(m))
-      if (want) await conn.request('session/set_mode', { sessionId, modeId: want }, quietMs).catch(optional)
+      /** 마지막으로 받은 세션 설정: 칸 하나를 바꾸면 에이전트가 모든 칸을 다시 준다 */
+      let state = opened
+      const setOption = async (o: ConfigSelect, value: string) => {
+        const r = await conn.request('session/set_config_option', { sessionId, configId: o.id, value }, quietMs)
+        if (list(rec(r).configOptions).length) state = r
+      }
+      // 모드: 모드 칸에서, 거기 없으면 전의 방식(modes)에서 찾는다
+      const wants = spec.modeFor({ app: !!input.appChat, write: input.write }), modeOption = configSelect(opened, 'mode')
+      const mode = wants.find((m) => modeOption?.values.some((x) => x.value === m))
+      if (modeOption && mode) await setOption(modeOption, mode).catch(optional)
+      else {
+        const modes = list(rec(rec(opened).modes).availableModes).map((m) => str(rec(m).id)), want = wants.find((m) => modes.includes(m))
+        if (want) await conn.request('session/set_mode', { sessionId, modeId: want }, quietMs).catch(optional)
+      }
+      /** 고른 모델을 정한다: 모델 칸과 깊이 칸으로, 칸이 없거나 그 값을 모르면 전의 방식으로 */
+      const setModel = async () => {
+        const option = configSelect(state, 'model'), pick = modelPick(state, input.model)
+        if (!option || !pick) { await conn.request('session/set_model', { sessionId, modelId: input.model }, quietMs); return }
+        await setOption(option, pick.base)
+        const depth = pick.depth ? configSelect(state, 'thought_level') : undefined
+        if (!pick.depth || depth?.now === pick.depth) return
+        if (!depth?.values.some((x) => x.value === pick.depth)) throw new Error(`${pick.base}: no ${pick.depth}`)
+        await setOption(depth, pick.depth)
+      }
       if (input.model !== 'default') {
-        try { await conn.request('session/set_model', { sessionId, modelId: input.model }, quietMs); applied = input.model } catch (e) {
+        try { await setModel(); applied = input.model } catch (e) {
           optional(e)
           // 고른 모델이 아닌 모델로 답하게 된다: 조용히 넘기지 않는다
-          const cur = modelsOf(opened)[0]?.resolved
+          const cur = modelNow(state)
           const cause = e instanceof Error ? str(rec(rec(e.cause).data).details) || e.message : '' // 연결부는 까닭을 data.details에 싣고 message는 「Internal error」다
           out.push({ type: 'notice', warn: true, model: true, text: `${t('고른 모델을 적용하지 못했습니다', 'Could not apply the selected model')}: ${input.model}${cause ? ` (${cause.slice(0, 200)})` : ''}${cur ? `\n${t('답하는 모델', 'Answering model')}: ${cur}` : ''}` })
         }
