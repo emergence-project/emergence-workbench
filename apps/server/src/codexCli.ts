@@ -11,6 +11,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { OnModel } from './agentRun.js'
+import { ownChild, stopChildSurely } from './childStop.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { pdfPages } from './pdfText.js'
@@ -279,14 +280,14 @@ export async function codexAsk(configDir: string, cwd: string, prompt: string, f
     fs.rmSync(out, { force: true })
     const stopped = () => new WorkbenchError(409, t('멈췄습니다', 'Stopped'))
     if (pick.signal?.aborted) { reject(stopped()); return }
-    const p = spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, ...codexAppGuideArgs(cwd), '--cd', cwd, '--output-last-message', out, '-'], { cwd, env: { ...process.env, ...pick.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    const p = ownChild(spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, ...codexAppGuideArgs(cwd), '--cd', cwd, '--output-last-message', out, '-'], { cwd, env: { ...process.env, ...pick.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }))
     // 머리(모델 · 노력)는 앞에, 오류는 끝에 있다: 앞 8000자와 끝 4000자만 둔다
     let err = '', head = ''
     p.stdout.resume()
     p.stderr.on('data', (d: Buffer) => { const s = d.toString(); if (head.length < 8000) head += s.slice(0, 8000 - head.length); err = (err + s).slice(-4000) })
-    const stop = () => { p.kill(); reject(stopped()) }
+    const stop = () => { stopChildSurely(p); reject(stopped()) }
     pick.signal?.addEventListener('abort', stop, { once: true })
-    const timer = setTimeout(() => { p.kill(); reject(new WorkbenchError(504, t(`Codex가 ${TIMEOUT_MS / 60_000}분 안에 답하지 못했습니다`, `Codex did not answer within ${TIMEOUT_MS / 60_000} minutes`))) }, TIMEOUT_MS)
+    const timer = setTimeout(() => { stopChildSurely(p); reject(new WorkbenchError(504, t(`Codex가 ${TIMEOUT_MS / 60_000}분 안에 답하지 못했습니다`, `Codex did not answer within ${TIMEOUT_MS / 60_000} minutes`))) }, TIMEOUT_MS)
     p.on('error', (e) => { clearTimeout(timer); reject(new WorkbenchError(500, t(`codex를 실행하지 못했습니다: ${e.message}`, `Could not run codex: ${e.message}`))) })
     p.on('close', (code) => {
       clearTimeout(timer)

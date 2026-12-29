@@ -27,6 +27,9 @@ describe('받는 이', () => {
     for (const x of ['@모두에게 물어보자', '@모두가 답해 줘', '@모두의 의견은?']) expect(mentionsOf(x), x).toEqual(['all'])
     expect(mentionsOf('@antigravity랑 @Codex랑', ['x-Antigravity'])).toEqual(['x-Antigravity', 'codex'])
     for (const x of ['a@codex.io 로 보내', '글@codex', '@codex.json을 열어', '@codex_box', '@codex-acp 버전', 'npm i @openai/codex', '@모두들', '@codexbox가', '@allow를 붙인다']) expect(mentionsOf(x), x).toEqual([])
+    expect(mentionsOf('@Codex랑@Gemini 봐 줘')).toEqual(['codex', 'gemini'])
+    expect(withoutCalls('@Codex랑@Gemini 맞나?')).toBe('맞나?')
+    expect(withoutCalls('@Codex한테는 이것만')).toBe('이것만')
     // 기록에서 부르기는 전처럼 좁게 읽는다
     expect(calledAgent('@Codex가 한 말')).toBeNull()
     expect(withoutCalls('@property와 @dataclass 중 맞는 것은? @Codex @Gemini')).toBe('@property와 @dataclass 중 맞는 것은?')

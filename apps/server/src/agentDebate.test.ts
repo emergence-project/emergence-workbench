@@ -230,7 +230,7 @@ describe('토론', () => {
       const { chats, asked } = make((p) => (stageOf(p) === 'critique' ? '→ 답 B: 틀림' : '판정: 틀림 — 아님'), (p) => (stageOf(p) === 'sum' ? SUM : stageOf(p) === 'critique' ? '→ 답 A: 틀림' : '판정: 맞음 — 됨'))
       const c = chats.talk('시작')
       await idle(chats, c.id)
-      chats.send(c.id, { text: '/토론 맞아? @codex @gemini', attach: [{ kind: 'selection', ref: 'notes/a.md', label: '고른 글', text: 'E = kT' }] })
+      chats.send(c.id, { text: '/토론 맞아? @codex @gemini', attach: [{ kind: 'selection', ref: 'notes/a.md', label: '고른 글', text: `E = kT ${'가'.repeat(1500)} 끝표시` }] })
       const line = lineOf(chats, c.id)
       if (line?.kind !== 'debate') throw new Error('토론 줄이 없다')
       await idle(chats, line.chat)
@@ -240,6 +240,7 @@ describe('토론', () => {
       chats.send(line.chat, { text: '다시' })
       await idle(chats, line.chat)
       expect(asked[0]!.o.prompt).toContain('> E = kT')
+      expect(asked[0]!.o.prompt).toContain('끝표시')
     })
 
     it('토론을 멈추면 묻고 있던 실행도 끝난다', async () => {
@@ -250,6 +251,16 @@ describe('토론', () => {
       expect(asked.map((a) => a.o.signal?.aborted)).toEqual([true, true])
       await vi.waitFor(() => expect(chats.get(d.id).items.flatMap((x) => (x.kind === 'member' ? [x.error] : []))).toEqual(['멈췄습니다', '멈췄습니다']))
       expect(chats.roomState().asking).toEqual([])
+    })
+
+    it('앱이 닫히며 끊긴 토론은 오류나 정리로 넘어가지 않고, 다시 켜면 멈춘 토론이다', async () => {
+      const { chats, asked } = make(() => '', () => '', () => new Promise(() => {}))
+      const d = chats.openDebate('맞아?', 'user', ['codex', 'gemini'])
+      await vi.waitFor(() => expect(asked).toHaveLength(2))
+      chats.stopAll()
+      await new Promise((r) => setTimeout(r, 20))
+      expect(chats.get(d.id).state).toBe('running')
+      expect(chats.get(d.id).items.some((x) => x.kind === 'error')).toBe(false)
     })
 
     it('빈 답을 한 참가자는 비판과 정리에 들지 않는다', async () => {

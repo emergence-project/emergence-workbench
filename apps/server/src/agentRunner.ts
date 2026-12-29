@@ -189,8 +189,9 @@ async function sideAnswer(o: OneShot): Promise<string> {
   try {
     for await (const m of q) {
       if (m.type === 'assistant' && !m.message.model.startsWith('<')) o.onModel?.({ model: m.message.model })
-      const r = m as { type: string; subtype?: string; result?: string; is_error?: boolean; errors?: string[] }
+      const r = m as { type: string; subtype?: string; result?: string; is_error?: boolean; errors?: string[]; stop_reason?: string | null }
       if (r.type !== 'result') continue
+      if (r.stop_reason === 'refusal') throw new Error(t('에이전트가 이 지시를 거절했습니다', 'The agent refused this request'))
       if (r.subtype !== 'success' || r.is_error) throw new Error(r.errors?.join('\n') || r.result || r.subtype || 'failed')
       answer = r.result ?? ''
     }

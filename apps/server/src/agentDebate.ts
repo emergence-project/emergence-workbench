@@ -359,14 +359,16 @@ export class DebateChats extends CloudChats {
   }
 
   override stopAll(): void {
+    // 끊긴 답을 보고 다음 단계나 오류로 넘어가지 않게 한다: 도는 중으로 남아, 다시 켤 때 멈춘 것으로 맞춘다
+    for (const id of this.cuts.keys()) this.runs.set(id, (this.runs.get(id) ?? 0) + 1)
     for (const x of this.cuts.values()) x.abort()
     super.stopAll()
   }
 }
 
 const lastAt = (xs: ChatItem[], f: (x: ChatItem) => boolean): number => xs.map(f).lastIndexOf(true)
-/** 보이는 첨부: 고른 글은 짧게 */
-const shown = (attach?: Attach[]) => (attach?.length ? { attach: attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) } : {})
+/** 붙인 것은 줄이지 않고 남긴다: 더 물을 때 이것을 다시 보낸다 (earlier) */
+const shown = (attach?: Attach[]) => (attach?.length ? { attach } : {})
 
 /**
  * 토론의 결론 (12/29): 정리까지 끝난 마지막 물음과 그 정리, 그 물음에서 참가자마다 마지막 판정.

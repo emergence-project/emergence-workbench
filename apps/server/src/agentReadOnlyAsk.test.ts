@@ -40,15 +40,15 @@ describe.skipIf(process.platform === 'win32')('codexAsk', () => {
   let dir = ''
   const old = process.env.RW_CODEX_BIN
   afterEach(() => { if (old === undefined) delete process.env.RW_CODEX_BIN; else process.env.RW_CODEX_BIN = old; fs.rmSync(dir, { recursive: true, force: true }) })
-  it('멈추면 codex 프로세스를 끝낸다', async () => {
+  it('멈추면 종료 신호를 무시하는 codex 프로세스도 끝낸다', async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-codex-stop-'))
     const bin = path.join(dir, 'codex'), pid = path.join(dir, 'pid')
-    fs.writeFileSync(bin, `#!/usr/bin/env node\nrequire('fs').writeFileSync(${JSON.stringify(pid)}, String(process.pid)); setInterval(() => {}, 1000)\n`, { mode: 0o755 })
+    fs.writeFileSync(bin, `#!/usr/bin/env node\nprocess.on('SIGTERM', () => {}); require('fs').writeFileSync(${JSON.stringify(pid)}, String(process.pid)); setInterval(() => {}, 1000)\n`, { mode: 0o755 })
     process.env.RW_CODEX_BIN = bin
     const ac = new AbortController(), got = codexAsk(dir, dir, 'q', undefined, { signal: ac.signal })
     const n = await vi.waitFor(() => { const x = Number(fs.readFileSync(pid, 'utf8')); expect(x).toBeGreaterThan(0); return x }, { timeout: 5000 })
     ac.abort()
     await expect(got).rejects.toThrow('멈췄습니다')
-    await vi.waitFor(() => expect(() => process.kill(n, 0)).toThrow(), { timeout: 5000 })
-  })
+    await vi.waitFor(() => expect(() => process.kill(n, 0)).toThrow(), { timeout: 8000 })
+  }, 15000)
 })

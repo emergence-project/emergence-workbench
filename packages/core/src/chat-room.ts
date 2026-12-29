@@ -17,12 +17,12 @@ function whoOf(name: string, custom: readonly AgentKind[]): AgentKind | 'all' | 
 }
 
 /** 이름 뒤에 붙는 조사 · 부름말 (긴 것부터) */
-const PARTICLE = '(?:에게만|한테만|이랑|에게|한테|하고|으로|님|씨|이|가|은|는|을|를|와|과|도|야|아|의|랑|로|께|만)(?![가-힣])'
+const PARTICLE = '(?:에게만|한테만|에게는|한테는|에게도|한테도|는요|은요|이랑|에게|한테|하고|으로|님|씨|이|가|은|는|을|를|와|과|도|야|아|의|랑|로|께|만)(?![가-힣])'
 /**
  * 대화에서 부른 이름의 꼴 (12/29): 「@Codex가」 · 「@Codex야」 · 「(@Codex)」 · 「@Codex,@Gemini」도 부른 것이다.
  * 앞은 줄 처음 · 빈칸 · 여는 괄호와 따옴표 · 쉼표라 메일 주소(a@codex.io)는 아니다. 영문 이름 뒤의 한글은 무엇이든 이름의 끝이고, 「모두」 뒤는 조사만 (「@모두들」은 아니다)
  */
-const CALL = new RegExp(`(^|[\\s,(（\\[「『"'“‘·])@(?:([A-Za-z][A-Za-z0-9]*)(${PARTICLE})?(?=$|[가-힣\\s,!?:;)）\\]」』"'”’·…~]|\\.(?![A-Za-z0-9]))|(모두)(${PARTICLE})?(?=$|[\\s.,!?:;)）\\]」』"'”’·…~]))`, 'g')
+const CALL = new RegExp(`(^|[\\s,(（\\[「『"'“‘·]|(?<=@[A-Za-z0-9]{1,40}${PARTICLE}))@(?:([A-Za-z][A-Za-z0-9]*)(${PARTICLE})?(?=$|[가-힣\\s,!?:;)）\\]」』"'”’·…~]|\\.(?![A-Za-z0-9])|(?<=[가-힣])@)|(모두)(${PARTICLE})?(?=$|[\\s.,!?:;)）\\]」』"'”’·…~]))`, 'g')
 
 /** 대화의 글에서 부른 이름: @Claude · @Codex · @Gemini · @모두(@all) · 더한 에이전트. 모르는 @이름은 부른 것이 아니다 */
 export function mentionsOf(text: string, custom: readonly AgentKind[] = []): (AgentKind | 'all')[] {
