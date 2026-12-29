@@ -114,6 +114,8 @@ export const DEFAULT_SCREENS = [
   // 지식 첫 화면 (라이브러리 L1, 10/6): 최근 노트 · 점검 · 통계 · 라이브러리 정보, "개념노트 만들기" 메뉴. 지도는 지식 안의 페이지(사이드바 "지도" 줄)
   ['knowledge', '#/library', '통계 줄'],
   ['knowledge-list', '#/library/list', '지식 목록 줄'],
+  // 프로젝트 공통지식만 모은 「프로젝트」 탭 (명세 165)
+  ['knowledge-projects', '#/library/list?scope=shared', '지식 목록 머리줄'],
   ['knowledge-list-filtered', '#/library/list?subject=Mathematics', '분류 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 지식 목록의 카드 보기 (12/5 목록 페이지 부품): 최근 노트와 같은 문서 카드, 머리줄 오른쪽 「정렬」 상자. 보기가 기억되므로 표를 찍은 뒤에 둔다
   ['knowledge-list-cards', '#/library/list', '지식 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],

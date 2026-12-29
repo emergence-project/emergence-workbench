@@ -152,10 +152,10 @@
   /* 문서 카드 격자(.doc-cards)의 칸 최소 폭. 반 폭 칸(논문 첫 화면의 최근 확인한 논문)은 작은 값으로 두 장 이상 나란히 */
   --doc-card-min: 150px;
   --doc-card-min-sm: 112px;
-  /* 지식 표: 기본 열 합계 760px. 좁으면 프로젝트, 링크 순으로 숨긴다. */
-  --kl-col-subject: 144px; --kl-col-projects: 128px; --kl-col-num: 56px;
-  --kl-col-issues: 112px; --kl-col-date: 64px; --kl-col-aliases: 160px;
-  --kl-col-checked: 120px;
+  /* 지식 표: 기본 열 합계 830px. 좁으면 이상, 프로젝트 순으로 숨긴다. 분류는 태그 둘(큰 주제 · 하위 분류)이 들어가는 폭 */
+  --kl-col-subject: 240px; --kl-col-projects: 160px; --kl-col-projects-wide: 280px; --kl-col-num: 56px;
+  --kl-col-issues: 64px; --kl-col-date: 64px; --kl-col-aliases: 160px;
+  --kl-col-checked: 102px;
 
   /* 글자 크기·여백은 설정 화면의 배율(--ui-scale, --density)을 곱한다. 기준값은 목업 그대로 */
   --ui-scale: 1; --density: 1;

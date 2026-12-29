@@ -120,7 +120,7 @@ function SubjectGroup({ node, depth, reveal }: { node: SubjNode; depth: number; 
 
 /**
  * 왼쪽 사이드바 (2026-10-04, 노트가 수만 개여도; 10/6 라이브러리 첫 화면).
- * 맨 위 줄 "지식 라이브러리"(첫 화면), 목록 · 지도 줄, 그 아래 접힌 분류 나무(노트 줄 없이 이름으로 목록 거르기).
+ * 맨 위 줄 "지식 라이브러리"(첫 화면), 목록 · 지도 · 프로젝트(프로젝트 공통지식, 명세 165) 줄, 그 아래 접힌 분류 나무(노트 줄 없이 이름으로 목록 거르기).
  * 찾기는 제목줄 검색이, 최근 노트 · 점검 · 통계는 첫 화면이 맡는다. 목록은 서버 색인(SQLite)에서 한 쪽씩 받는다.
  * 아직 옮기지 않은 Study 노트와 옛 LaTeX 노트는 맨 아래 따로. 지도 화면에서 노트를 고르면 지도의 초점이 된다.
  */
@@ -128,17 +128,20 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
   const { data } = useKnowledge(info)
   const [subjects, setSubjects] = useState<SubjectCount[] | null>(null)
   const [noteCount, setNoteCount] = useState(0)
+  const [sharedCount, setSharedCount] = useState(0)
   const [classifiedTotal, setClassifiedTotal] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [subjectRevision, setSubjectRevision] = useState(0)
   useEffect(() => { const refresh = () => setSubjectRevision((n) => n + 1); window.addEventListener(SUBJECTS_CHANGED, refresh); return () => window.removeEventListener(SUBJECTS_CHANGED, refresh) }, [])
   const onMap = route.page === 'kmap'
+  const onShared = route.page === 'library' && isListRoute(route) && route.scope === 'shared', onList = isListRoute(route) && !onShared
   const sel = route.page === 'library' || route.page === 'kmap' ? route.topic : undefined
   useEffect(() => {
     let live = true
     conceptsApi.subjects({}).then((s) => { if (live) { setSubjects(s); setError(null) } }).catch((e: Error) => { if (live) setError(e.message) })
     conceptsApi.list({ limit: 1 }).then((r) => { if (live) setClassifiedTotal(r.total) }).catch(() => {})
     conceptsApi.list({ showEmpty: true, limit: 1 }).then((r) => { if (live) setNoteCount(r.total) }).catch(() => {})
+    conceptsApi.list({ scope: 'shared', showEmpty: true, limit: 1 }).then((r) => { if (live) setSharedCount(r.total) }).catch(() => {})
     return () => { live = false }
   }, [info, subjectRevision])
   const [current, setCurrent] = useState<ConceptRow | null>(null)
@@ -169,10 +172,12 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
       <div className="side-quick" data-ui="빠른 이동">
         <button className={`nav side-row${route.page === 'library' && !sel && !isListRoute(route) ? ' on' : ''}`} aria-current={route.page === 'library' && !sel && !isListRoute(route) ? 'page' : undefined} data-ui="지식 라이브러리 줄" title={t('최근 노트 · 점검 · 통계', 'Recent notes · Checks · Stats')} onClick={() => go({ page: 'library' })}>
           <span className="q-ico" aria-hidden>{Icon.library}</span><span className="label">{t('지식 라이브러리', 'Knowledge library')}</span></button>
-        <button className={`nav side-row${isListRoute(route) ? ' on' : ''}`} aria-current={isListRoute(route) ? 'page' : undefined} data-ui="목록 줄" onClick={() => showKnowledgeList()}>
+        <button className={`nav side-row${onList ? ' on' : ''}`} aria-current={onList ? 'page' : undefined} data-ui="목록 줄" onClick={() => showKnowledgeList()}>
           <span className="q-ico" aria-hidden>{Icon.list}</span><span className="label">{t('목록', 'List')}</span><span className="n">{noteCount}</span></button>
         <button className={`nav side-row${onMap && !sel ? ' on' : ''}`} aria-current={onMap && !sel ? 'page' : undefined} data-ui="지도 줄" title={t('개념노트 사이의 링크', 'Links between concept notes')} onClick={() => go({ page: 'kmap' })}>
           <span className="q-ico" aria-hidden>{Icon.tree}</span><span className="label">{t('지도', 'Map')}</span></button>
+        <button className={`nav side-row${onShared ? ' on' : ''}`} aria-current={onShared ? 'page' : undefined} data-ui="프로젝트 공통지식 줄" title={t('프로젝트 공통지식: 조건이 맞는 여러 프로젝트가 함께 쓰는 지식', 'Shared project knowledge: used by several projects under the same conditions')} onClick={() => showKnowledgeList({ scope: 'shared' })}>
+          <span className="q-ico" aria-hidden>{Icon.repo}</span><span className="label">{t('프로젝트', 'Projects')}</span><span className="n">{sharedCount}</span></button>
       </div>
       {error && <EmptyBox className="space-empty">{t('목록을 읽지 못했습니다', 'Could not read the list')}: {error}</EmptyBox>}
       {!subjects && !error && <div className="cn-loading">{t('목록을 모으는 중…', 'Gathering the list…')}</div>}
@@ -416,7 +421,12 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     try { adopt(await subjectsApi.concept(id, ids, note.hash)); onChanged(); onSaved(t('분류를 고쳤습니다', 'Subjects updated')) }
     catch (e) { await reload(); throw e } finally { setBusy(false) }
   }
-  const doc: DocState = { note, onSubjects: setSubjects, busy: busy || editing || tools.busy, onReview: (c) => void tools.setReview(c), onLock: (on: boolean) => void tools.setLocked(on),
+  const setShared = async (shared: boolean) => {
+    setBusy(true)
+    try { adopt(await conceptsApi.setScope(id, shared, note.hash)); onChanged(); onSaved(t('지식 종류를 고쳤습니다', 'Kind of knowledge updated')) }
+    catch (e) { await reload(); onSaved((e as Error).message) } finally { setBusy(false) }
+  }
+  const doc: DocState = { note, onSubjects: setSubjects, onShared: (on) => void setShared(on), busy: busy || editing || tools.busy, onReview: (c) => void tools.setReview(c), onLock: (on: boolean) => void tools.setLocked(on),
     summary: tools.doc?.summary, onSummary: tools.setSummary }
   // 머리줄 상태 칸: 확인 표시와 잠김 (프로젝트 노트와 같은 부품, 명세 70 ④)
   const status = <><ReviewMark review={note.checked} />{tools.lockTag}</>
