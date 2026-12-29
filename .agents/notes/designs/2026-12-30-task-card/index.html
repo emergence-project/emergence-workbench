@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>작업 카드 시안</title>
-<meta name="claude:search" content="작업 탭의 카드와 작업 화면의 시안. 지금 화면과 시안을 단추로 바꿔 보며 비교하는 검토 페이지로, 긴 글 · 빈 경우 · 좁은 화면의 그림도 있다.">
+<meta name="claude:search" content="작업 탭의 카드와 작업 화면의 시안. 지금 화면과 시안을 단추로 바꿔 보며 비교하는 검토 페이지로, 진행 내용을 지금 · 결과 · 다음 · 과정으로 나누는 규칙도 있다.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1e);--ink:light-dark(#1b1b1a,#f0f0ee);--soft:light-dark(#5c5c58,#b4b4ae);--line:light-dark(#dededa,#474744);--well:light-dark(#f3f3f1,#2b2b2a)}
@@ -18,51 +18,39 @@ button:focus-visible{outline:3px solid #7c4ddb;outline-offset:2px}
 img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
 img[hidden]{display:none}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
 @media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}h1{font-size:28px}}
+h3{font-size:18px;margin:0}.rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;background:var(--well);border-radius:12px;padding:18px;margin:14px 0}.rules p{font-size:15px}a{color:inherit}@media(max-width:800px){.rules{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}@media(max-width:420px){.rules{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><main>
-<h1>작업 카드 시안</h1>
-<p>작업 카드는 글의 앞부분 대신 무엇을 묻는 작업인지, 어디까지 다루는지, 무엇이 나왔는지를 보입니다.</p>
-<p class="soft">예제 프로젝트로 찍은 실제 앱 화면입니다. 시안은 앱에 아직 없고, 짧은 설명과 범위의 글은 예시입니다.</p>
+<h1>작업 카드 시안 2</h1>
+<p>작업을 글로 읽는 가로 줄로 바꿨습니다. 왼쪽에는 잘 안 바뀌는 것을, 오른쪽에는 자주 바뀌는 것을 나눠 놓습니다.</p>
+<p class="soft">예제 프로젝트로 찍은 화면입니다. 시안은 앱에 아직 없고, 짧은 설명 · 범위 · 지금 · 다음의 글은 예시입니다.</p>
 
-<h2>1. 작업 탭의 카드</h2>
+<h2>1. 작업 탭</h2>
+<div class="cmp"><div class="seg"><button data-i="0">지금 화면</button><button data-i="1">가로 줄</button><button data-i="2">앞의 세로 카드</button></div>
+<img src="list-now.webp" width="1720" height="1618" alt="지금의 작업 탭"><img src="list-row.webp" width="1720" height="2860" alt="가로 줄 시안: 왼쪽은 제목과 짧은 설명과 범위, 오른쪽은 상태와 지금, 결과, 다음"><img src="list-new.webp" width="1720" height="2372" alt="앞서 보인 세로 카드 시안"></div>
+<p>대신 한 화면에 보이는 작업이 줄어듭니다. 1200×735 창에서 네 개쯤입니다. 많이 훑어볼 때는 지금 있는 「표」 보기를 씁니다.</p>
+
+<h2>2. 바뀌는 내용을 정돈하는 규칙</h2>
+<p>진행 내용은 바뀌는 방법이 서로 달라 섞이면 어지럽습니다. 바뀌는 방법마다 자리를 하나씩 정합니다.</p>
+<div class="rules">
+<div><h3>지금</h3><p>한 문장이고 새 문장이 옛 문장을 덮어씁니다. 늘 하나뿐이라 길어지지 않습니다.</p></div>
+<div><h3>결과</h3><p>끝난 내용만 보고 노트로 쌓입니다. 제목을 결론 문장으로 쓰고, 목록에는 최근 하나와 나머지 수를 보입니다.</p></div>
+<div><h3>다음</h3><p>남은 일 가운데 첫 하나만 보입니다. 나머지는 작업을 열면 있습니다.</p></div>
+<div><h3>과정</h3><p>시도, 막힌 길, 중간 계산입니다. 목록에는 보이지 않고 작업 안과 맡은 대화에 남습니다.</p></div>
+</div>
+
+<h2>3. 작업 화면</h2>
+<p>같은 세 줄이 작업 화면의 맨 위에도 있습니다. 목록에서 읽은 것을 이어서 읽고, 아래로 내려가며 자세한 글을 봅니다.</p>
+<div class="cmp"><div class="seg"><button data-i="0">지금 화면</button><button data-i="1">시안</button></div>
+<img src="task-now.webp" width="1720" height="2100" alt="지금의 작업 화면"><img src="task-row.webp" width="1720" height="2100" alt="제목 아래에 지금, 결과, 다음 세 줄이 있는 작업 화면"></div>
+
+<h2>4. 좁은 창</h2>
+<p>창이 좁으면 오른쪽 내용이 제목 아래로 내려옵니다.</p>
+<img src="narrow.webp" width="850" height="2500" style="max-width:480px" alt="좁은 창의 어두운 작업 탭">
+
+<h2>5. 참고한 방식</h2>
 <ul>
-<li><b>색 칸:</b> 보고 · 노트 · 작업물의 수와 최근 보고 제목 두 개입니다. 지금은 카드 대부분이 「1. 목표 · 완료 조건 · 계획」으로 시작해 서로 비슷해 보입니다.</li>
-<li><b>짧은 설명:</b> 작업이 답하려는 물음입니다. 두 줄까지 보입니다.</li>
-<li><b>범위:</b> 어디까지 다루는지를 알약으로 보입니다. 한 줄이고 넘치면 「+n」입니다.</li>
-<li><b>상태와 고친 때:</b> 내용은 지금과 같습니다. 한 줄에 들어가면 나란히 둡니다.</li>
-<li><b>대신 잃는 것:</b> 카드가 커져 한 줄에 다섯 장이 네 장이 됩니다.</li>
-</ul>
-<div class="cmp" data-name="작업 탭"><div class="seg"><button data-i="0">지금</button><button data-i="1">시안</button></div>
-<img src="list-now.webp" width="1720" height="1618" alt="지금의 작업 탭: 글 앞부분을 미리 보이는 카드"><img src="list-new.webp" width="1720" height="2372" alt="시안의 작업 탭: 색 칸, 짧은 설명, 범위가 있는 카드"></div>
-
-<h2>2. 작업 화면</h2>
-<p>제목 아래에 짧은 설명과 범위를 보입니다. 다루지 않는 것은 「제외」로 여기에만 보입니다. 보고를 보이는 방법은 둘 가운데 고르시면 됩니다.</p>
-<ul>
-<li><b>가. 줄 그대로:</b> 지금의 「읽을 글」을 그대로 둡니다. 판정할 「결론」이 위쪽에 있습니다.</li>
-<li><b>나. 카드로:</b> 보고와 작업물을 미리보기 카드로 모읍니다. 작업물도 여기서 보이지만 「결론」이 아래로 밀립니다. 보고가 12개면 카드가 세 줄입니다.</li>
-</ul>
-<div class="cmp" data-name="작업 화면"><div class="seg"><button data-i="0">지금</button><button data-i="1">가. 줄 그대로</button><button data-i="2">나. 카드로</button></div>
-<img src="task-now.webp" width="1720" height="2100" alt="지금의 작업 화면"><img src="task-line.webp" width="1720" height="2100" alt="가: 짧은 설명과 범위를 더하고 읽을 글은 줄로 둔 작업 화면"><img src="task-card.webp" width="1720" height="2100" alt="나: 보고와 작업물을 카드로 모은 작업 화면"></div>
-
-<h2>3. 글이 길거나 없을 때</h2>
-<p>제목과 설명은 두 줄까지 보이고 범위는 한 줄을 지킵니다. 짧은 설명이 없는 옛 작업은 목표의 첫 문장을 대신 보이고, 범위는 비워 둡니다.</p>
-<img src="extreme.webp" width="840" height="500" style="max-width:640px" alt="짧은 설명과 범위가 없는 작업, 제목과 범위가 긴 작업의 카드">
-<div class="two"><div><h2>긴 작업의 화면</h2><p>작업 화면에서는 제목, 설명, 범위를 줄이지 않고 모두 보입니다.</p><img src="long.webp" width="1720" height="2100" alt="제목이 길고 범위가 열 개인 작업 화면"></div>
-<div><h2>좁은 창, 어두운 화면</h2><p>창 너비 760에서는 카드가 두 장씩 놓입니다.</p><img src="narrow.webp" width="850" height="2500" alt="좁은 창의 어두운 작업 탭"></div></div>
-
-<h2>4. 전에 올린 그림에서 고친 것</h2>
-<ul>
-<li>범위의 모양을 네모에서 알약으로 바꿨습니다. 사람이 새로 짓는 이름은 알약이라는 12/27 칩 규칙에 맞췄습니다.</li>
-<li>한 줄에 세 장이던 카드를 주제 카드와 같은 폭으로 줄여 네 장을 놓았습니다.</li>
-<li>범위가 두 줄로 늘어나던 것을 한 줄과 「+n」으로 바꿨습니다.</li>
-<li>접혀 있던 목표와 완료 조건을 다시 펼쳤습니다. 명세 156에서 보이기로 정한 것입니다.</li>
-<li>「나」의 보고 카드에서 빠졌던 「정본으로 옮기기」를 카드의 ⋯에 넣었습니다.</li>
-</ul>
-
-<h2>5. 앱으로 만들 때</h2>
-<ul>
-<li>작업 파일에 짧은 설명, 범위, 제외를 적을 칸이 새로 생깁니다. 에이전트가 계획과 함께 적고 사용자가 고칩니다.</li>
-<li>이미 있는 작업의 제목은 앱이 바꾸지 않습니다. 새 작업에는 제목을 짧게 짓도록 에이전트의 안내를 고칩니다.</li>
-<li>표 보기와 폰 화면은 바꾸지 않습니다.</li>
+<li><a href="https://www.nngroup.com/articles/cards-component/">Nielsen Norman Group</a>: 비슷한 항목을 훑고 견줄 때는 카드보다 세로 목록이 낫다고 권합니다.</li>
+<li><a href="https://linear.app/docs/initiative-and-project-updates">Linear의 프로젝트 업데이트</a>: 개요에는 최신 소식 하나만 보이고, 지난 소식은 활동 탭에 둡니다.</li>
 </ul>
 </main><script>{
 for(const c of document.querySelectorAll('.cmp')){const b=[...c.querySelectorAll('button')],m=[...c.querySelectorAll('img')];
