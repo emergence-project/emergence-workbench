@@ -5,7 +5,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PathSyncError, pendingPaths, publishPaths } from './pathsync.js'
 import { buildApp } from './app.js'
-import { autoPull, syncNow } from './gitsync.js'
+import { autoPull, mergeDiverged, syncNow } from './gitsync.js'
 import { withRepoLock } from './repoLock.js'
 
 let tmp: string
@@ -394,8 +394,8 @@ describe('정한 경로만 GitHub에 올리기', () => {
     const old = `맨 위\n${body}`
     write(mac, a, old)
     expect(await send()).toMatchObject({ pushed: true, merged: [a] })
-    // 합치기 전 글 그대로, 그리고 거기에 새 줄을 더한 글
-    for (const text of [old, old.replace('3\n', '3\n새 줄\n')]) {
+    // 합치기 전 글 그대로, 그리고 거기에 새 줄을 더하거나 고친 글 (다른 곳의 고침과 맞닿은 끝자리도)
+    for (const text of [old, `${old}끝\n`, old.replace('6\n', '6 다르게\n'), old.replace('3\n', '3\n새 줄\n')]) {
       write(mac, a, text); write(mac, c, text)
       await expect(send()).rejects.toThrow(/다른 곳의 고침을 지울 수 있어.*a\.md.*나머지 1개 파일은 올렸습니다/)
       expect(up()).toBe(`${old}클라우드`)
@@ -407,7 +407,9 @@ describe('정한 경로만 GitHub에 올리기', () => {
     g(cloud, 'pull', '-q'); write(cloud, a, fs.readFileSync(path.join(cloud, a), 'utf8').replace('6\n', '6 고침\n')); g(cloud, 'commit', '-qam', 'cloud 2'); g(cloud, 'push', '-q')
     await expect(send()).rejects.toThrow('다른 곳의 고침을 지울 수 있어')
     expect(up()).toContain('클라우드')
-    // 안내대로 git pull로 합치면 고침과 새 줄이 모두 남고, 그 뒤 일부러 뺀 것은 올라간다
+    // 앱의 「합치기」도 rebase를 권하지 않는다: 옛 글의 저장이 다시 얹혀 고침이 빠진다
+    await expect(mergeDiverged(mac)).rejects.toThrow('git pull --no-rebase')
+    // 안내대로 git pull --no-rebase로 합치면 고침과 새 줄이 모두 남고, 그 뒤 일부러 뺀 것은 올라간다
     g(mac, 'pull', '-q', '--no-rebase', '--no-edit')
     expect(await send()).toMatchObject({ pushed: true })
     expect(up()).toBe(`${old.replace('3\n', '3\n새 줄\n').replace('6\n', '6 고침\n')}클라우드`)
@@ -422,13 +424,33 @@ describe('정한 경로만 GitHub에 올리기', () => {
     const send = (text: string) => { write(mac, a, text); return publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true }) }
     write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
     write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
-    fs.appendFileSync(path.join(cloud, a), '클라우드\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    fs.appendFileSync(path.join(cloud, a), '클라우드\n둘째 줄\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
     await send(`맨 위\n${body}`)
-    // 고침, 다른 곳의 줄 고침, 되돌림(합친 판으로), 이 컴퓨터가 쓴 줄 빼기
-    for (const text of [`맨 위\n${body}클라우드\n끝\n`, `맨 위\n${body}클라우드 고침\n끝\n`, `맨 위\n${body}클라우드\n`, `${body}클라우드\n`]) {
+    // 고침, 다른 곳의 줄 고침, 되돌림(합친 판으로), 이 컴퓨터가 쓴 줄 빼기, 다른 곳의 줄을 앞줄과 함께 통째로 빼기
+    for (const text of [`맨 위\n${body}클라우드\n둘째 줄\n끝\n`, `맨 위\n${body}클라우드 고침\n둘째 줄\n끝\n`, `맨 위\n${body}클라우드\n둘째 줄\n`, `${body}클라우드\n둘째 줄\n`, '1\n2\n3\n4\n5\n']) {
       expect(await send(text)).toMatchObject({ pushed: true, adopted: false })
       expect(g(remote, 'show', `main:${a}`)).toBe(text.trim())
     }
+  })
+
+  it('다른 곳이 제 고침을 스스로 빼거나 이 컴퓨터가 올린 파일을 지웠으면, 이 컴퓨터가 이어 고쳐도 되살리지 않는다', async () => {
+    const { remote, mac, cloud } = setup('withdrawn')
+    const a = 'workbench/comments/a.md', n = 'workbench/comments/n.md', body = '1\n2\n3\n4\n5\n6\n'
+    const send = (file: string, text: string) => { write(mac, file, text); return publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true }) }
+    const there = (edit: () => void) => { g(cloud, 'pull', '-q'); edit(); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q') }
+    write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q')
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    there(() => fs.appendFileSync(path.join(cloud, a), '클라우드\n'))
+    await send(a, `맨 위\n${body}`)
+    there(() => write(cloud, a, `맨 위\n${body}`)) // GitHub의 글이 이 컴퓨터의 합치기 전 판과 같아진다
+    expect(await send(a, `맨 위\n${body.replace('2\n', '2\n새 줄\n')}클라우드\n`)).toMatchObject({ pushed: true, merged: [a] })
+    expect(g(remote, 'show', `main:${a}`)).toBe(`맨 위\n${body.replace('2\n', '2\n새 줄\n')}`.trim())
+    // 제 글을 되돌리는 것은 막지 않는다: 다른 곳의 고침은 이미 GitHub에 없다
+    expect(await send(a, `맨 위\n${body}`)).toMatchObject({ pushed: true })
+    await send(n, 'n\n')
+    there(() => fs.rmSync(path.join(cloud, n)))
+    await expect(send(n, 'n\n더함\n')).rejects.toThrow('다른 곳의 고침을 지울 수 있어')
+    expect(() => g(remote, 'show', `main:${n}`)).toThrow()
   })
 
   it('다른 곳이 따로 쓴 같은 글이나 다른 곳이 지운 파일은, 이 컴퓨터의 옛 판과 같아도 아는 글로 보지 않는다', async () => {
@@ -460,14 +482,17 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(g(remote, 'show', `main:${a}`)).toBe(`맨 위\n${body}클라우드`)
   })
 
-  it('올린 기록이 없어도 이 컴퓨터가 덧붙이기만 했으면 이어서 올린다', async () => {
+  it('올린 기록이 없거나 올린 뒤 커밋을 다시 썼어도, 이 컴퓨터가 올린 것이 분명하면 이어서 고친 것을 올린다', async () => {
     const { remote, mac } = setup('no-log-added')
     const a = 'workbench/comments/a.md'
     const send = (text: string) => { write(mac, a, text); return publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true }) }
     write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
     await send('# a\n하나\n'); fs.rmSync(path.join(mac, '.git/rw-pushed'))
-    expect(await send('# a\n하나\n둘\n')).toMatchObject({ pushed: true })
-    expect(g(remote, 'show', `main:${a}`)).toBe('# a\n하나\n둘')
+    expect(await send('# a\n하나 고침\n둘\n')).toMatchObject({ pushed: true })
+    expect(g(remote, 'show', `main:${a}`)).toBe('# a\n하나 고침\n둘')
+    g(mac, 'rebase', '-q', '--force-rebase', g(mac, 'merge-base', 'HEAD', 'origin/main'))
+    expect(await send('# a\n하나 또 고침\n')).toMatchObject({ pushed: true })
+    expect(g(remote, 'show', `main:${a}`)).toBe('# a\n하나 또 고침')
   })
 
   it('되돌린 파일을 합치지 못하면 그 파일만 빼고 나머지를 올리며, 뺀 파일을 알린다. 고친 파일이 겹치면 아무것도 올리지 않는다', async () => {
