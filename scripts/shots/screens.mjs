@@ -569,6 +569,9 @@ export const DEFAULT_SCREENS = [
   // 고친 것이 있는 목록은 새로 받아야 해서 다시 연다 (shots.mjs). 바로 뒤의 docs-offline도 다시 열어 목록을 되돌린다
   ['docs-words-done', '#/docs/doc/AGENTS.md', '바뀌는 곳', '[data-ui="고친 글 보기"]'],
   ['docs-home-stuck', '#/docs', '막힌 PR'],
+  ['docs-goal', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '목표: 배경과 이유, 조건마다 채우는 명세'],
+  ['docs-goal-empty', '#/docs/doc/.agents%2Fgoals%2F2026-12-29-quiet-notices.md', '새 목표의 빈 칸'],
+  ['docs-goal-ended', '#/docs/doc/.agents%2Fgoals%2Farchive%2F2026-11-10-note-folders.md', '바뀐 목표: 왜 바꿨는지와 처음의 배경'],
   ['docs-doc-stuck', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '막힌 PR'],
   ['docs-doc-merged', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '합침'],
   // 「잠금」 스위치: GitHub에서 합치기를 기다리는 풀기, 막힌 풀기 (켜고 끌 수 있는 글은 agent-guide-form)
