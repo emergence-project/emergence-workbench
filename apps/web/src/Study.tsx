@@ -3,6 +3,7 @@ import { conceptsApi, libraryCalls, papersApi, studyApi, STUDY_KINDS, STUDY_STAT
 import type { StudyCheckBody } from '@rw/core/contract/study'
 import { Dialog } from './parts/Dialog'
 import { Icon } from './icons'
+import { SideTabs } from './SectionToc'
 import { go } from './router'
 import { usePhone } from './phoneLayout'
 import { useScreenBar } from './phone/screen'
@@ -20,7 +21,7 @@ import { Banner } from './parts/Banner'
  * 공부 (11/10 사용자 결정 "공부는 지식 라이브러리에", 시안 N7ik 4절 안 A).
  * 책 · 강의 하나가 라이브러리 study/<id>.yaml 하나이고, 장(회차)마다 상태 · 학습 목표와 체크리스트 셋(읽을 것 · 개념노트 · 할 일)을 둔다(11/11 시안 5절).
  * 정리는 개념노트에 쌓이고(11/4 "지식이 흩어지지 않게"), 여기는 차례와 진도만 본다.
- * 왼쪽 사이드바: 지식 사이드바의 「공부」 묶음(ConceptSide). 본문: 책 하나 또는 책 목록.
+ * 왼쪽 사이드바: 책 · 강의의 줄(StudySide, 12/29부터 레일의 「공부」가 연다). 본문: 책 하나 또는 책 목록.
  */
 
 export const STUDY_CHANGED = 'rw-study-changed'
@@ -45,6 +46,25 @@ const kindName = (k: StudyKind) => shown(k)
 
 function Bar({ value }: { value: number }) {
   return <span className="st-bar" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></span>
+}
+
+/** 공부의 왼쪽 사이드바 (12/29): 맨 위 전체 보기 줄, 그 아래 책 · 강의마다 끝낸 장 / 전체 */
+export function StudySide({ book }: { book?: string }) {
+  const { books } = useStudyBooks()
+  return (
+    <div className="cn-side" data-ui="공부 목록">
+      <SideTabs label={t('공부', 'Study')}>
+      <div className="side-quick" data-ui="빠른 이동">
+        <button className={`nav side-row${book ? '' : ' on'}`} aria-current={book ? undefined : 'page'} data-ui="공부 줄" onClick={() => go({ page: 'study' })}>
+          <span className="q-ico" aria-hidden>{Icon.study}</span><span className="label">{t('모든 책 · 강의', 'All books and lectures')}</span>{!!books?.length && <span className="n">{books.length}</span>}</button>
+        {books?.map((b) => (
+          <button key={b.id} className={`nav side-row cn-book${book === b.id ? ' on' : ''}`} aria-current={book === b.id ? 'page' : undefined} data-ui="공부 책 줄" data-ui-item={b.title} title={b.title} onClick={() => go({ page: 'study', book: b.id })}>
+            <span className="label">{b.title}</span><span className="n">{b.done}/{b.chapters}</span></button>
+        ))}
+      </div>
+      </SideTabs>
+    </div>
+  )
 }
 
 export function StudyPage({ book, onSaved }: { book?: string; onSaved(msg: string): void }) {
