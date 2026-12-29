@@ -1,5 +1,6 @@
 /**
  * 앱에 든 지침을 내 글로 바꾸는 줄 (명세 157, 서버 routes/myGuides.ts). 앱 문서 › 에이전트 지침의 중앙 · 프로젝트 · 라이브러리 화면이 쓴다.
+ * 기본 설정은 화면 위의 줄, 연 글, 고치는 칸에서 바로 볼 수 있다 (12/29 사용자).
  * 줄에 늘 보이는 것은 「내 글」 표시와 「수정」뿐이다. 되돌리기는 가끔 쓰므로 ⋯에 둔다 (12/29 사용자).
  * 업데이트로 기본 설정이 바뀌면 띠 하나로 알린다. 앱은 내 글을 바꾸거나 합치지 않는다.
  */
@@ -83,6 +84,15 @@ function DefaultDialog({ guides, onClose }: { guides: readonly MyGuideView[]; on
   </Dialog>
 }
 
+/** 기본 설정을 여는 글자 단추와 그 창 */
+function DefaultLink({ guides }: { guides: readonly MyGuideView[] }) {
+  const [shown, setShown] = useState(false)
+  return <><TextButton sm className="mg-link" data-ui="기본 설정 보기" onClick={() => setShown(true)}>{t('기본 설정 보기', 'View the default')}</TextButton>
+    {shown && createPortal(<DefaultDialog guides={guides} onClose={() => setShown(false)} />, document.body)}</>
+}
+/** 화면 위의 안내 한 줄: 이 대화의 기본 지침을 바꾸기 전에도 바꾼 뒤에도 본다 */
+export const MyGuideIntro = ({ guides }: { guides: readonly MyGuideView[] }) => guides.length ? <p className="ag-note" data-ui="기본 지침 안내">{t('「수정」이 있는 글은 내 글로 바꿀 수 있습니다. 앱의 기본 설정은 언제든 볼 수 있습니다.', 'You can replace the texts that have “Edit”. The defaults of the app are always here to read.')} <DefaultLink guides={guides} /></p> : null
+
 /** 「글 파일」 제목의 ⋯: 바꾼 글을 한 번에 되돌린다. 바꾼 글이 없으면 없다 */
 export function MyGuidesMenu({ guides, onSaved }: { guides: readonly MyGuideView[]; onSaved: Say }) {
   const [asking, setAsking] = useState(false)
@@ -146,7 +156,7 @@ export function MyGuideRow({ g, onSaved }: { g: MyGuideView; onSaved: Say }) {
     {mine?.problem && <p className="cr-stale mg-problem" data-ui="내 글의 문제">{PROBLEM[mine.problem]()}</p>}
     {editing ? <Editor g={g} onSaved={onSaved} onClose={() => setEditing(false)} /> : shown && <div className="mg-open" data-ui="받는 글">
       <p className="ag-note">{using ? t(`${mine.updated ? `${mine.updated}에 바꾼 ` : ''}내 글입니다. 새로 여는 대화부터 받습니다.`, `Your text${mine.updated ? `, changed on ${mine.updated}` : ''}. New conversations receive it.`) : mine ? t('기본 설정을 씁니다. 전에 바꾼 내 글은 남아 있습니다.', 'The default is in use. The text you wrote before is kept.') : t('기본 설정입니다. 「수정」으로 내 글로 바꿉니다.', 'The default. Use “Edit” to make it your own.')}
-        {mine?.unpublished && ` ${t('내 글을 아직 GitHub에 올리지 못했습니다. 다음 저장 때 함께 올립니다.', 'Your text is not on GitHub yet. It is pushed with the next save.')}`}</p>
+        {mine?.unpublished && ` ${t('내 글을 아직 GitHub에 올리지 못했습니다. 다음 저장 때 함께 올립니다.', 'Your text is not on GitHub yet. It is pushed with the next save.')}`}{using && <> <DefaultLink guides={[g]} /></>}</p>
       <Read text={using ? mine.body : g.app} />
     </div>}
   </Card>{viewing && <DefaultDialog guides={[g]} onClose={() => setViewing(false)} />}</li>
@@ -168,7 +178,7 @@ function Editor({ g: first, onSaved, onClose }: { g: MyGuideView; onSaved: Say; 
     if (now) { setBase(now); setDraft(now.mine?.body || now.app.trim()); setStale(false) }
   }
   return <div className="mg-open" data-ui="지침 고치기">
-    <p className="ag-note">{t('내 글로 저장합니다. 앱에 든 기본 설정은 바뀌지 않습니다.', 'This saves your own text. The default in the app does not change.')}</p>
+    <p className="ag-note">{t('내 글로 저장합니다. 앱에 든 기본 설정은 바뀌지 않습니다.', 'This saves your own text. The default in the app does not change.')} <DefaultLink guides={[g]} /></p>
     {stale && <p className="cr-stale">{t('그새 내 글이 바뀌었습니다. 다시 읽으면 여기서 수정한 내용은 없어집니다. ', 'Your text changed in the meantime. Reloading discards what you edited here. ')}<TextButton onClick={() => void reload()}>{t('다시 읽기', 'Reload')}</TextButton></p>}
     <textarea className="tex-code cr-edit" data-ui="지침 원문" aria-label={NAMES[g.id]().name} rows={Math.min(28, Math.max(12, draft.split('\n').length + 1))} value={draft} spellCheck={false} autoFocus onChange={(e) => setDraft(e.target.value)} />
     <div className="mg-foot">

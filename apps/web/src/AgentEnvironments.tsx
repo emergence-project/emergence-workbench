@@ -14,7 +14,7 @@ import { agentEnvironment, agentEnvironments } from './api/agentEnvironments'
 import { useProjects } from './AgentChatParts'
 import { bundleName, bundleSum, envName, groupName, guideSubs, hookName, shortLength, whenName, locksName, type GuideBundleId, type GuidePage, type GuideTarget } from './agentGuideNames'
 import { lang, plural, t } from './i18n'
-import { MyGuideBanner, MyGuideRow, MyGuidesMenu, useMyGuides } from './MyGuides'
+import { MyGuideBanner, MyGuideIntro, MyGuideRow, MyGuidesMenu, useMyGuides } from './MyGuides'
 import { Icon } from './icons'
 import { libraryDocRoute, useLibraryDocs } from './LibraryDocs'
 import { TextButton } from './parts/Button'
@@ -263,6 +263,7 @@ function EnvBody({ e, admin, onOpen, onSaved }: { e: AgentEnvironment; admin: bo
   const row = (f: EnvFile) => { const g = mineOf(f); return g ? <MyGuideRow key={g.id} g={g} onSaved={onSaved} /> : <FileRow key={f.path} f={f} project={e.project?.id} readOnly={!admin} part={kind === 'central' && f.path === 'AGENTS.md'} onOpen={() => onOpen({ kind: 'doc', path: f.path })} /> }
   return <>
     <Section title={t('글 파일', 'Text files')} count={e.files.length} more={e.chars !== null && e.tokens !== null && <span className="muted info-more" data-ui="늘 받는 길이">{t(`늘 받는 길이 ${e.chars.toLocaleString()}자 · 약 ${e.tokens.toLocaleString()}토큰`, `Always ${e.chars.toLocaleString()} characters, about ${e.tokens.toLocaleString()} tokens`)}</span>} end={<MyGuidesMenu guides={guides} onSaved={onSaved} />}>
+      <MyGuideIntro guides={here} />
       <MyGuideBanner guides={here} onSaved={onSaved} />
       <Boxes tight>
         {e.files.filter((f) => !folded(f)).map(row)}
