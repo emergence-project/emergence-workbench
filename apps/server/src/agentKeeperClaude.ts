@@ -1,0 +1,101 @@
+/**
+ * Claude 대화의 이음 (명세 162): Agent SDK의 spawnClaudeCodeProcess로 지킴이의 에이전트에 잇는다 (층은 agentKeeper.ts).
+ *
+ * 다시 붙은 새 query()는 initialize를 다시 보내고, Claude Code는 답이 없는 허락 물음을 다시 준다. 그 밖에 꺼진 동안 남은 요청은 여기서 답한다.
+ * - 훅의 물음: 빈 답. 훅은 순서로 매긴 번호로 불려, 새 버전의 훅 구성이 다르면 엉뚱한 훅이 돈다.
+ * - 앞의 앱이 받고 답하지 못한 앱 도구 호출: 결과를 모른다는 오류. 저절로 다시 부르지 않는다 (올리기 · 합치기가 두 번 되지 않게).
+ */
+import { EventEmitter } from 'node:events'
+import { PassThrough, Writable } from 'node:stream'
+import type { SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk'
+import { attachKeeper, type Keeper, openKeeper } from './agentKeeper.js'
+
+/** 끊긴 앱 도구 호출에 주는 말 (에이전트가 읽는다) */
+export const CUT_CALL = 'The app restarted while this tool was running, so its result is unknown. It may or may not have taken effect. Check the current state first, and call it again only if it did not take effect.'
+
+type Control = { type?: string; uuid?: string; request_id?: string; request?: { subtype?: string; message?: { id?: unknown; method?: string } } }
+const read = (l: string): Control => { try { const v: unknown = JSON.parse(l); return v && typeof v === 'object' ? v : {} } catch { return {} } }
+const answer = (id: string, response: object) => JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: id, response } })
+
+/** 다시 붙었을 때 꺼진 동안의 줄 하나를 어떻게 할까: 답을 주면 그것을 보내고 줄은 넘기지 않는다. drop = 버린다, pass = 새 query()에 넘긴다 */
+export function leftover(l: string, seenBefore: boolean, open: boolean): { answer: string } | 'drop' | 'pass' {
+  const m = read(l), sub = m.request?.subtype
+  if (m.type === 'control_response') return 'drop' // 앞의 앱이 물은 것의 답
+  if (m.type !== 'control_request' || !m.request_id) return 'pass'
+  if (!open || sub === 'can_use_tool') return 'drop' // 이미 답했거나, initialize 뒤에 다시 온다
+  if (sub === 'hook_callback') return { answer: answer(m.request_id, {}) }
+  if (sub === 'mcp_message' && seenBefore) {
+    const id = m.request?.message?.id
+    return { answer: answer(m.request_id, { mcp_response: id === undefined ? { jsonrpc: '2.0', result: {}, id: 0 } : { jsonrpc: '2.0', id, error: { code: -32000, message: CUT_CALL } } }) }
+  }
+  return seenBefore ? 'drop' : 'pass'
+}
+
+export interface ClaudeLink {
+  spawn: (o: SpawnOptions) => SpawnedProcess
+  /** SDK가 준 메시지의 줄 번호 (uuid로 찾는다). 대화 파일에 적은 뒤 keeper.ack에 준다 */
+  numberOf: (uuid: string) => number | undefined
+  keeper: () => Keeper | undefined
+}
+
+/** attach가 있으면 그 지킴이에 다시 붙고, 없으면 새로 띄운다 */
+export function claudeLink(o: { root: string; attach?: { id: string; from: number }; onOpen?: (k: Keeper) => void; onSpawned?: (pid: number) => void }): ClaudeLink {
+  let keeper: Keeper | undefined
+  const numbers = new Map<string, number>()
+  const spawn = (cmd: SpawnOptions): SpawnedProcess => {
+    const events = new EventEmitter(), stdout = new PassThrough()
+    const early: (() => void)[] = []
+    const later = (f: () => void) => { if (keeper) f(); else early.push(f) }
+    const state = { killed: false, exitCode: null as number | null, signalCode: null as NodeJS.Signals | null }
+    let rest = ''
+    const stdin = new Writable({
+      decodeStrings: false,
+      write(d: string | Buffer, _e, done) {
+        const parts = (rest + d.toString()).split('\n')
+        rest = parts.pop()!
+        for (const l of parts) if (l) later(() => keeper!.input(l))
+        done()
+      },
+      final(done) { later(() => keeper!.endInput()); done() },
+    })
+    const finish = (code: number | null, signal: NodeJS.Signals | null) => {
+      if (state.exitCode !== null || state.signalCode) return
+      state.exitCode = code; state.signalCode = signal
+      stdout.end()
+      events.emit('exit', code, signal)
+    }
+    void (async () => {
+      const k = o.attach ? await attachKeeper(o.root, o.attach.id, o.attach.from) : await openKeeper(o.root, { command: cmd.command, args: cmd.args, cwd: cmd.cwd, env: cmd.env })
+      keeper = k
+      if (k.hello.pid !== undefined && !o.attach) o.onSpawned?.(k.hello.pid)
+      o.onOpen?.(k)
+      for (const f of early.splice(0)) f()
+      const waiting = new Set(k.hello.open.map((x) => x.n))
+      const old = (n: number, l: string): boolean => {
+        const r = leftover(l, n <= k.hello.sent, waiting.delete(n))
+        if (typeof r === 'object') k.input(r.answer)
+        return r === 'pass'
+      }
+      // 앞의 앱이 이미 적은 줄 가운데 답이 없는 요청
+      if (o.attach) for (const x of k.hello.open) if (x.n <= o.attach.from) old(x.n, x.l)
+      k.listen({
+        line: (n, l) => {
+          if (o.attach && n <= k.hello.last && !old(n, l)) return
+          const id = read(l).uuid
+          if (id) numbers.set(id, n)
+          stdout.write(`${l}\n`)
+        },
+        exit: (x) => finish(x.code, x.signal),
+      })
+    })().catch((e: unknown) => { stdout.end(); events.emit('error', e instanceof Error ? e : new Error(String(e))) })
+    cmd.signal.addEventListener('abort', () => { state.killed = true; later(() => keeper!.kill('SIGTERM')) }, { once: true })
+    return Object.assign(events, {
+      stdin, stdout,
+      get killed() { return state.killed },
+      get exitCode() { return state.exitCode },
+      get signalCode() { return state.signalCode },
+      kill(signal: NodeJS.Signals) { state.killed = true; later(() => keeper!.kill(signal)); return true },
+    }) as unknown as SpawnedProcess
+  }
+  return { spawn, keeper: () => keeper, numberOf: (u) => { const n = numbers.get(u); if (n !== undefined) for (const [k, v] of numbers) { if (v > n) break; numbers.delete(k) } return n } }
+}
