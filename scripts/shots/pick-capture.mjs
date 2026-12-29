@@ -220,7 +220,7 @@ await caseOf('feedback-capture-gallery', async (page, name) => {
     const file = new URL(route.request().url()).pathname.split('/')[4]
     if (!file) return route.fulfill({ json: { files: ['page.html', 'page.svg', 'plain.svg'] } })
     // 위 600px는 빨강, 아래는 초록인 쪽을 600px 내려 둔다: 그림도 내린 만큼 올라가 초록만 보여야 한다
-    if (file === 'page.html') return route.fulfill({ contentType: 'text/html', body: `<body style="margin:0;height:3000px;background:linear-gradient(#c00000 600px,#00c000 600px)"><script>onload = () => { scrollTo(0, 600); setTimeout(() => parent.postMessage({ rwPlace: { x: 0, y: scrollY, vw: innerWidth, vh: innerHeight, w: 1440, h: 3000 } }, '*'), 100) }</script>` })
+    if (file === 'page.html') return route.fulfill({ contentType: 'text/html', body: `<body style="margin:0;height:3000px;background:linear-gradient(#c00000 600px,#00c000 600px)"><script>onload = () => setInterval(() => { scrollTo(0, 600); parent.postMessage({ rwPlace: { x: 0, y: scrollY, vw: innerWidth, vh: innerHeight, w: 1440, h: 3000 } }, '*') }, 100)</script>` })
     return route.fulfill({ contentType: 'image/svg+xml', body: file === 'page.svg' ? paint(1440, 3000, '#00c000').replace('</svg>', '<rect width="1440" height="600" fill="#c00000"/></svg>') : paint(1440, 1200, '#c000c0') })
   })
   await page.route((u) => /^\/api\/agent-chats\/[^/]+$/.test(u.pathname), async (route) => {
@@ -237,6 +237,8 @@ await caseOf('feedback-capture-gallery', async (page, name) => {
     const gallery = page.locator('[data-ui="그림 크게 보기"]')
     const big = await gallery.locator(part).boundingBox(), dialog = await gallery.boundingBox()
     assert(big && dialog)
+    // 시안이 600px 내려간 뒤에 찍는다. load 때 한 번만 내리면 가끔 0으로 남아 위의 빨강이 찍혔다 (그래서 위 쪽은 되풀이해 내린다)
+    if (n === 0) await gallery.locator(`${part} iframe[data-top="600"]`).waitFor({ state: 'attached' })
     await page.waitForTimeout(500)
     await fs.writeFile(`${out}/${name}-${n}-screen.png`, await screenshot(page))
     const { posted } = await feedbackAt(page, `${name}-${n}`, { x: dialog.x + 40, y: dialog.y + 20 }) // 큰 그림의 틀(iframe)은 누름을 받지 않는다: 창 머리를 고른다

@@ -17,7 +17,7 @@ type Theirs = NonNullable<NonNullable<AgentSettings['place']>['theirs']>
 export function differences(s: SharedSettings, theirs: Theirs): string[] {
   const defaults = t('대화 기본 설정', 'Conversation defaults')
   const names: Record<SyncedKey, () => string[]> = {
-    review: () => [t('자동 검토', 'Automatic review')],
+    review: () => [t('자동 검토', 'Automatic review')], reviewBy: () => [t('자동 검토', 'Automatic review')],
     per: () => AGENT_PREF_KINDS.filter((k) => JSON.stringify(s.per[k]) !== JSON.stringify(theirs.per[k])).map((k) => agentName(k)),
     kinds: () => [defaults], free: () => [defaults], start: () => [defaults],
     limits: () => [t('앱이 정하는 값', 'Values the app sets')],

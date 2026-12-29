@@ -19,7 +19,7 @@ const Judgment: z.ZodType<SpecJudgment> = z.object({
 /** 명세 · 목표 한 장에서 읽은 것 (core spec-doc.mjs의 SpecDoc) */
 export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
   file: z.string(), unread: z.literal(true).optional(), kind: z.enum(['spec', 'goal']), archived: z.boolean(), number: z.number().int().nullable(),
-  title: z.string(), short: nullable, area: z.array(z.string()), goal: nullable, summary: nullable,
+  title: z.string(), short: nullable, area: z.array(z.string()), goal: nullable, meets: z.array(z.string()), summary: nullable,
   state: z.enum(SPEC_STATES).nullable(), design: z.boolean(),
   approved: z.boolean(), approvedOn: nullable, changedSections: z.array(z.string()), gaps: z.array(z.string()), asks: z.boolean(),
   compare: z.object({ date: z.string(), commit: z.string(), ok: z.boolean(), text: z.string(), stale: z.boolean() }).strict().nullable(),

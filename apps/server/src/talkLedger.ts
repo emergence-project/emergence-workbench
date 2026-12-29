@@ -10,8 +10,8 @@ import { readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
 export interface TalkAsk { id: string; root: string; from: string; to: string; text: string; due: number; state: 'wait' | 'answered' | 'none' }
 /** 중앙이 맡긴 요청: kid = 일을 맡은 대화, from = 요청한 대화 */
 interface HelpJob { kid: string; from: string; text: string }
-/** 아직 에이전트에게 전하지 않은 말. quiet = 깨우지 않고 다음 차례에 (알림 · help 중앙에 보낸 요청의 결과), none = 답 없음 소식 (gone = 전하기 전에 받는 대화가 보관되거나 지워짐) */
-export interface TalkPost { to: string; from: string; title: string; what: 'ask' | 'answer' | 'tell' | 'none' | 'help'; text: string; root: string; ask?: string; gone?: true }
+/** 아직 에이전트에게 전하지 않은 말. quiet = 깨우지 않고 다음 차례에 (알림 · help 중앙에 보낸 요청의 결과 · review 하위 대화의 검토가 끝남), none = 답 없음 소식 (gone = 전하기 전에 받는 대화가 보관되거나 지워짐) */
+export interface TalkPost { to: string; from: string; title: string; what: 'ask' | 'answer' | 'tell' | 'none' | 'help' | 'review'; text: string; root: string; ask?: string; gone?: true }
 interface Data {
   /** 대화 → 지금 그 대화가 쓰는 예산의 뿌리. 없으면 자기 자신 */
   of: Record<string, string>
@@ -29,7 +29,7 @@ interface Data {
 /** 닫힌 부탁을 남겨 두는 때 (늦은 답을 알아보게) */
 const KEEP_MS = 7 * 24 * 3600_000
 
-export const quietPost = (p: TalkPost): boolean => p.what === 'tell' || p.what === 'help'
+export const quietPost = (p: TalkPost): boolean => p.what === 'tell' || p.what === 'help' || p.what === 'review'
 
 export class TalkLedger {
   private readonly d: Data

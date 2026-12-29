@@ -35,6 +35,7 @@ import { FileMenu } from './DocsSide'
 import { DocWords } from './DocWords'
 import { docDraft, doneAsking, editAsked, takeBack, useDrafts } from './drafts'
 import { FrontForm } from './FrontForm'
+import { GoalParts, hasGoalParts } from './GoalParts'
 import { OneFile } from './OneFile'
 import { conditionLook, SpecParts } from './SpecParts'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
@@ -172,6 +173,7 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
   const linked = useMemo(() => (spec ? evidenceLinks(withoutRepeats(body), model, repo) : body), [spec, body, model, repo])
   // 목표와 「설계 참고」는 명세의 칸으로 쓴 글이 아니다
   const report = useMemo(() => (spec?.kind === 'spec' && !spec.design ? specReport(linked) : null), [spec, linked])
+  const goalLike = useMemo(() => spec?.kind === 'goal' && hasGoalParts(spec, linked), [spec, linked])
   const card = model.card(path), about = model.pairedAbout(path)
   // 비전의 글: 사용자의 말은 원문이라 길다. 접어 두고 누르면 보인다
   const plain = useMemo(() => cutQuotes(linked), [linked]), [quotes, setQuotes] = useState(false), folds = path === model.raw(model.placeOf(path)?.tab ?? '')?.head && plain !== linked
@@ -184,7 +186,7 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
       <DoneCheck model={model} path={path} row={row} from={from} />
       {spec && !from && <Uncounted model={model} path={path} spec={spec} />}
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
-      {report && spec ? <SpecParts key={path} answer={{ model, path, from }} report={report} spec={spec} risk={risk} opts={opts} course={course} again={again} onWrite={onWrite} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
+      {report && spec ? <SpecParts key={path} answer={{ model, path, from }} report={report} spec={spec} risk={risk} opts={opts} course={course} again={again} onWrite={onWrite} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : goalLike && row && spec ? <GoalParts model={model} row={row} spec={spec} body={linked} opts={opts} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
       {about && <GuideDecisions about={about} />}
     </article>
   )
