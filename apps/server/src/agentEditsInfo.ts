@@ -1,4 +1,4 @@
-// 개념노트 정보(머리말 네 칸)의 에이전트 고침 (12/23, 피드백 「MCP concept_edit」): 칸마다 쓸지 제안으로 둘지 가르고, 사용자의 고침을 기준판에 옮긴다.
+// 개념노트 정보(머리말 칸들)의 에이전트 고침 (12/23, 피드백 「MCP concept_edit」): 칸마다 쓸지 제안으로 둘지 가르고, 사용자의 고침을 기준판에 옮긴다.
 // 더하기만 하는 칸은 바로 쓰고 수정 검토에서 승인한다. 사용자의 값을 지우거나 바꾸는 칸은 파일에 쓰지 않고 제안으로 둔다.
 import { changedFields, INFO_FIELDS, infoText, isInfo, parseInfo, sameValues, splitInfo, type ConceptInfo, type InfoField } from '@rw/core/contract/conceptInfo'
 import type { PendingEdit } from './agentEdits.js'
@@ -20,6 +20,7 @@ export function cleanInfo(v: Partial<ConceptInfo>, existing?: ConceptInfo): Part
     const had = new Map((existing?.[f] ?? []).map((x) => [x.trim(), x]))
     const values = [...new Set(given.map((x) => (f === 'related' ? x.trim().replace(/^\[\[|\]\]$/g, '') : x).trim()).filter(Boolean))]
     const tooMany = values.length > MAX_VALUES && values.length > had.size
+    if (f === 'scope' && values.some((x) => x !== 'shared')) throw new WorkbenchError(400, t('scope: 값은 shared뿐입니다', 'scope: the only value is shared'))
     if (tooMany || values.some((x) => !had.has(x) && (x.length > MAX_LENGTH || /[\r\n]/.test(x)))) throw new WorkbenchError(400, t(`${f}: 값은 한 줄 ${MAX_LENGTH}자, ${MAX_VALUES}개까지입니다`, `${f}: up to ${MAX_VALUES} values, one line of ${MAX_LENGTH} characters each`))
     out[f] = values.map((x) => had.get(x) ?? x)
   }
@@ -29,18 +30,19 @@ export function cleanInfo(v: Partial<ConceptInfo>, existing?: ConceptInfo): Part
 /**
  * 칸마다 가른다. 사용자의 값 = 지금 값 가운데 기준판에도 있는 것(검토를 기다리는 에이전트의 값은 뺀다).
  * 에이전트가 고친 뒤 사용자가 다시 고친 칸(yoursInfo)은 지금 값이 모두 사용자의 것이다. 다른 칸이 그 뒤에 바뀌어도 그대로다.
- * 사용자의 값이 새 목록의 앞에 차례 그대로 있으면 더하기만 한 것이라 쓴다 (분류는 첫째가 주 분류라 차례도 사용자의 것이다)
+ * 사용자의 값이 새 목록의 앞에 차례 그대로 있으면 더하기만 한 것이라 쓴다 (분류는 첫째가 주 분류라 차례도 사용자의 것이다).
+ * 지식 종류(scope)는 사용자가 정하는 것이라 더하기도 늘 제안으로 둔다 (명세 165)
  */
 export function planInfo(head: string, want: Partial<ConceptInfo>, p?: Pick<PendingEdit, 'base' | 'yours' | 'yoursInfo'>): { write: ConceptInfo; held: { field: InfoField; values: string[] }[] } {
   const now = parseInfo(head)!
-  // 12/23의 첫 기록은 yours에 정보 조각 글 전체를 적었다: 그 글이 지금과 같으면 네 칸 모두 사용자의 것으로 본다
+  // 12/23의 첫 기록은 yours에 정보 조각 글 전체를 적었다: 그 글이 지금과 같으면 모든 칸을 사용자의 것으로 본다
   const base = p && !p.yours?.includes(head.trim()) ? parseInfo(splitInfo(p.base).head) : null
   const write = { ...now }
   const held: { field: InfoField; values: string[] }[] = []
   for (const f of changedFields(now, { ...now, ...want })) {
     const values = want[f]!
     const users = base && !p?.yoursInfo?.includes(f) ? now[f].filter((x) => base[f].includes(x)) : now[f]
-    if (users.every((x, i) => values[i] === x)) write[f] = values
+    if (f !== 'scope' && users.every((x, i) => values[i] === x)) write[f] = values
     else held.push({ field: f, values })
   }
   return { write, held }
