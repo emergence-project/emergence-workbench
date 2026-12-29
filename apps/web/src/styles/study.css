@@ -131,8 +131,7 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 .st-week .on i { border-color: transparent; background: var(--text-2); }
 
 /* 주제 하나: 공부할 내용 | 공부한 내용 */
-.st-prog { display: flex; align-items: center; gap: var(--sp-2); padding-right: var(--sp-2); font-size: var(--fs-sm); }
-.st-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.st-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-lg); }
 .st-col { display: flex; flex-direction: column; min-width: 0; padding: var(--sp-3) var(--sp-2); font-size: var(--fs-sm); }
 .st-col + .st-col { border-left: 1px solid var(--line); }
 .st-col > :is(.st-cap, .st-none) { align-self: flex-start; margin: 0 var(--sp-2) var(--sp-1); font-weight: var(--fw-normal); }

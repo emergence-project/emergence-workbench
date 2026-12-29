@@ -20,7 +20,6 @@ import { isoDay, projectColor, shareColors } from './format'
 import { cx } from './parts/cx'
 import { Card } from './parts/Card'
 import { Tag } from './parts/Tag'
-import { WidgetBox } from './parts/WidgetBox'
 import { SideLabel, SideRow } from './parts/SideRow'
 
 /**
@@ -242,14 +241,20 @@ function Rows({ ui, name, rows }: { ui: string; name: string; rows: { x: Topic; 
 /** 주제 하나: 공부할 내용과 공부한 내용을 나란히. 책이 여럿인 주제에서만 연다 */
 function TopicView({ x }: { x: Topic }) {
   const done = doneOf(x), of = (s: StudyState) => x.parts.filter((q) => q.p.state === s), many = x.books.length > 1
+  const phone = usePhone()
   return (
-    <WidgetBox title={x.name} ui="공부 주제" note={x.books.map((b) => b.title).join(' · ')}
-      actions={<span className="st-prog"><Bar value={x.parts.length ? Math.round((100 * done.length) / x.parts.length) : 0} /><span className="st-n">{countOf(x)}</span></span>}>
+    <section className="st-sec" data-ui="공부 주제">
+      {/* 화면의 제목은 틀 밖에 둔다 (12/29 사용자: 「페이지의 제목에 해당하는 것은 위젯안에 두지마」). 폰은 상단바가 제목이다 */}
+      {!phone && <h2 className="st-h st-book-h">{x.name}</h2>}
+      <div className="st-meta">
+        <span>{x.books.map((b) => b.title).join(' · ')}</span>
+        <Bar value={x.parts.length ? Math.round((100 * done.length) / x.parts.length) : 0} /><span>{countOf(x)}</span>
+      </div>
       <div className="st-board">
         <Column ui="공부할 내용" name={t('공부할 내용', 'To study')} parts={[...of('읽는 중'), ...of('아직')]} many={many} empty={t('모두 공부했습니다.', 'All studied.')} />
         <Column ui="공부한 내용" name={t('공부한 내용', 'Studied')} parts={done} many={many} empty={t('아직 없습니다.', 'None yet.')} />
       </div>
-    </WidgetBox>)
+    </section>)
 }
 
 const BOARD = 6
