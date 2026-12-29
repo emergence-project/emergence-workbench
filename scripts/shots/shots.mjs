@@ -1332,6 +1332,7 @@ try {
         await ended.waitFor({ timeout: 10_000 })
       })().catch(() => problems.push(`${name}: 셸이 끝난 화면이 나오지 않음`))
     }
+    if (name === 'agent-screen-card') { await page.locator('[data-ui="조립한 카드"]').last().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {}); await page.waitForTimeout(600) }
     if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
     // 슬라이드의 글 도구는 글을 골라야 보인다 (명세 169). 2배로 찍을 때는 틀 안에서 누르는 자리가 어긋나, 자리 대신 글에 바로 누르기를 보낸다
     if (name === 'output-slide-edit') await page.locator('[data-ui="작업물 탭"] iframe[src*="slide-frame"]').filter({ visible: true }).contentFrame().frameLocator('iframe').locator('[data-rw-n]').first()

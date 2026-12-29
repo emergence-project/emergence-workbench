@@ -79,8 +79,6 @@ code:
 - 중앙이 전한 말은 사용자가 한 말과 구별되게 보입니다.
 - 위로 올려 읽는 동안 새 줄이 와도 읽는 자리를 옮기지 않습니다.
 ### 결정
-- **생각 · 도구 줄을 대화에서 「과정 n」 한 줄로 접는다.** (2026-11-20)
-  - 출처: #531
 - **피드백 항목 옆에 맡은 에이전트 대화를 붙인다.** (2026-11-23)
   - 출처: #663
 - **답을 한 차례에 카드 하나로 묶고, 늘 보이는 복사 · 인용 · 넓은 표 · 앱 안 링크를 둔다.** (2026-12-02)
@@ -160,8 +158,6 @@ code:
 - Messages passed on by Central are told apart from what the user said.
 - New lines never move the user's reading position while they scroll up.
 ### Decisions
-- **Thinking and tool lines fold into one "Process n" line in the conversation.** (2026-11-20)
-  - Source: #531
 - **The agent conversation that handled a feedback item is shown next to it.** (2026-11-23)
   - Source: #663
 - **An answer is one card per turn, with Copy always shown, quotes, wide tables and in-app links.** (2026-12-02)
