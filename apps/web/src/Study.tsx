@@ -191,7 +191,7 @@ function Session({ no, c, busy, onCheck, onMake }: {
           {c.concepts.length === 0 ? <span className="st-none">—</span> : c.concepts.map((n, i) => (
             <div key={n.id} className={`st-check${n.done ? ' on' : ''}`}>{box('concepts', i, n.id, n.done, n.title)}
               <LinkChip kind="concept" missing={n.missing} className="st-tag" data-ui-item={n.title}
-                title={n.missing ? t(`아직 없는 노트: 누르면 만듭니다 (${n.id})`, `Not written yet: click to create (${n.id})`) : n.checked === 'ok' ? t('확인함', 'Checked') : undefined}
+                title={n.missing ? t(`아직 없는 노트: 누르면 만듭니다 (${n.id})`, `Not written yet: click to create (${n.id})`) : n.checked === 'ok' ? t('확인함', 'Reviewed') : undefined}
                 onClick={() => (n.missing ? onMake(n.id) : (pushRecent(n.id), go({ page: 'library', topic: n.id })))}>
                 {n.checked === 'ok' && <span className="st-ok" aria-hidden>{Icon.check}</span>}{n.title}</LinkChip>
             </div>

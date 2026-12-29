@@ -64,7 +64,6 @@
 /* 정본으로 옮기기 (CanonDialog.tsx · AgentCanonCard.tsx, 명세 156 PR 3) */
 .td-sec > .sec-head > .td-end { margin-left: auto; }
 .canon-one { margin: 0; overflow-wrap: anywhere; }
-.canon-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
 .canon-left { margin: 0; padding-left: var(--sp-5); font-size: var(--fs-sm); }
 .canon-note { box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; padding: var(--sp-5) var(--sp-6) 0; }
 .ac-well > .canon-one { margin-bottom: var(--sp-2); }

@@ -1,25 +1,22 @@
 import { LIBRARY_RID } from '@rw/core'
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { docsApi, undoDocs, type DocMoveBreak, type DocMovePlaces, type DocMovePlan, type DocMoveTo, type NoteDoc } from './api'
+import { useEffect, useState, type ReactNode } from 'react'
+import { canonApi, docsApi, undoDocs, type DocMoveBreak, type DocMovePlaces, type DocMovePlan, type DocMoveTo, type NoteDoc } from './api'
+import { CANON_HINT, MOVE_REVIEWED, useCanonRefresh } from './canon'
 import { flash, type FlashAction } from './flash'
-import { initials, projectColor } from './format'
 import { josa, plural, t } from './i18n'
 import { Icon } from './icons'
+import { MoveFrame, PlaceRow, Route, Tile, type MoveRow, type MoveStop } from './MoveFrame'
 import { noteGone } from './noteGone'
 import { TASK_NOTE_LABEL } from './noteKinds'
 import { Button } from './parts/Button'
-import { cx } from './parts/cx'
-import { Dialog } from './parts/Dialog'
-import { FindBox } from './parts/FindBox'
 import { LinkChip } from './parts/LinkChip'
 import { go } from './router'
 
 /**
  * 「옮기기…」 창 (12/28 사용자 결정 안 B, 두 칸): 왼쪽에서 받는 곳(프로젝트의 주제 · 라이브러리의 분류)을 고르면
  * 오른쪽에 링크를 고칠 노트 · 함께 옮기는 것 · 끊기는 링크를 보인다. 무엇이 바뀌는지는 서버의 계획(noteMove.ts)이 정한다.
+ * 이 프로젝트의 주제를 고르면 「옮기고 확인함」으로 정본이 된다 (명세 156, 12/29에 「정본으로 옮기기」 창을 여기에 합침).
  */
-
-export interface MoveRow { key: string; to: DocMoveTo; title: string; depth: number; meta: string; /** 프로젝트 줄 */ project?: boolean }
 
 const keyOf = (to: DocMoveTo) => `${to.rid}\n${to.group ?? ''}\n${to.task ?? ''}`
 const LIBRARY = () => t('지식 라이브러리', 'Knowledge library')
@@ -90,17 +87,11 @@ function withinText({ here }: DocMovePlaces, to: DocMoveTo): string {
   return t('주제만 바꿉니다. 링크는 그대로입니다', 'Only the topic changes. Links stay as they are')
 }
 
-/** 맨 위의 「지금 → 옮긴 뒤」: 어디에 있는 무슨 노트가 어디의 무슨 노트가 되는지 */
-export function MoveRoute({ places, to, title }: { places: DocMovePlaces | null; to: DocMoveTo | null; title: string }) {
-  const stop = (label: string, at: DocMoveTo | null) => (
-    <div className={cx('mv-stop', !at && 'unset')}>
-      <span className="mv-stop-l">{label}</span>
-      {places && at ? <>
-        <span className="mv-stop-p"><Tile rid={at.rid} title={spaceTitle(places, at.rid)} /><b title={placeTitle(places, at)}>{placeTitle(places, at)}</b></span>
-        <LinkChip kind={at.rid === LIBRARY_RID ? 'concept' : 'manuscript'} title={title}>{noteKind(at)} · {title}</LinkChip>
-      </> : <span className="muted">{places ? t('아래에서 옮길 곳을 고르세요', 'Pick a place below') : t('읽는 중…', 'Loading…')}</span>}
-    </div>)
-  return <div className="mv-route" data-ui="지금과 옮긴 뒤">{stop(t('지금', 'Now'), places?.here ?? null)}<span className="mv-arrow" aria-hidden>{Icon.goto}</span>{stop(t('옮긴 뒤', 'After the move'), to)}</div>
+/** 맨 위의 「지금 → 옮긴 뒤」: 어디에 있는 무슨 노트가 어디의 무슨 노트가 되는지. canon = 정본으로만 옮기는 창 */
+export function MoveRoute({ places, to, title, canon }: { places: DocMovePlaces | null; to: DocMoveTo | null; title: string; canon?: boolean }) {
+  const stop = (at: DocMoveTo | null | undefined, kind: (at: DocMoveTo) => string): MoveStop | null => (places && at ? { rid: at.rid, space: spaceTitle(places, at.rid), place: placeTitle(places, at),
+    what: <LinkChip kind={at.rid === LIBRARY_RID ? 'concept' : 'manuscript'} title={title}>{kind(at)} · {title}</LinkChip> } : null)
+  return <Route loading={!places} now={stop(places?.here, noteKind)} after={stop(to, canon ? () => t('✓ 정본', '✓ Canonical note') : noteKind)} />
 }
 
 export const WHY: Record<DocMoveBreak, () => string> = {
@@ -109,11 +100,6 @@ export const WHY: Record<DocMoveBreak, () => string> = {
   block: () => t('블록이 보이지 않음', 'The block will not show'),
   list: () => t('개념노트 목록에서 빠짐', 'Removed from the list of concept notes'),
 }
-
-/** 옮길 곳 줄의 들여쓰기 (move-note.css) */
-export const depthStyle = (depth: number) => ({ '--mv-depth': depth } as CSSProperties)
-export const Tile = ({ rid, title }: { rid: string; title: string }) => (rid === LIBRARY_RID ? <span className="sr-icon" aria-hidden>{Icon.library}</span>
-  : <span className="mv-tile" style={{ '--pc': projectColor(rid) } as CSSProperties} aria-hidden>{initials(title)}</span>)
 
 export const Section = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => (
   <section className="mv-sec"><div className="mv-h">{title}{count !== undefined && <span className="muted">{count}</span>}</div>{children}</section>)
@@ -169,84 +155,92 @@ export function undoAction(undo: string, onBack: (at: { rid: string; doc: string
   }, (e: Error) => flash(e.message, undefined, { error: true })) }
 }
 
-export function MoveNoteDialog({ rid, note, onClose, onMoved, onUndone }: {
-  rid: string; note: NoteDoc; onClose(): void
+export function MoveNoteDialog({ rid, note, canon, onClose, onMoved, onUndone }: {
+  rid: string; note: Pick<NoteDoc, 'doc' | 'title'>
+  /** 「정본으로 옮기기」로 열었다: 이 프로젝트의 주제만 보이고 「옮기고 확인함」만 둔다 */
+  canon?: boolean
+  onClose(): void
   /** 옮긴 뒤: other면 노트가 다른 곳으로 갔다 (연 화면을 닫고 새 자리를 연다) */
   onMoved(at: { rid: string; doc: string }, other: boolean): void
   onUndone(at: { rid: string; doc: string }, other: boolean): void
 }) {
+  const refresh = useCanonRefresh(rid)
   const [places, setPlaces] = useState<DocMovePlaces | null>(null)
   const [find, setFind] = useState('')
   const [to, setTo] = useState<DocMoveTo | null>(null)
   const [plan, setPlan] = useState<DocMovePlan | null>(null)
+  /** 창을 연 때 본문의 해시. 정본이 될 수 있는 노트에만 있다. 그 뒤에 본문이 바뀌었으면 서버가 확인함을 적지 않는다 */
+  const [body, setBody] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   /** 계획을 다시 세울 차례 (옮기는 사이 노트가 바뀌었을 때) */
   const [round, setRound] = useState(0)
   const doc = note.doc
-  useEffect(() => { docsApi(rid).movePlaces(doc).then(setPlaces, (e: Error) => setError(e.message)) }, [rid, doc])
+  const here = places ? keyOf(places.here) : '', inPlace = !!to && keyOf(to) === here
   useEffect(() => {
-    if (!to) return
-    let live = true
+    docsApi(rid).movePlaces(doc).then((p) => { setPlaces(p); if (canon && p.here.group) setTo(p.here) }, (e: Error) => setError(e.message))
+    if (rid !== LIBRARY_RID) canonApi.bodies(rid, [doc]).then(([n]) => setBody(n && !n.no ? n.body : null), (e: Error) => setError(e.message))
+  }, [rid, doc, canon])
+  useEffect(() => {
     setPlan(null)
+    if (!to || inPlace) return
+    let live = true
     docsApi(rid).movePreview(doc, to).then((p) => { if (live) setPlan(p) }, (e: Error) => { if (live) setError(e.message) })
     return () => { live = false }
-  }, [rid, doc, to, round])
+  }, [rid, doc, to, inPlace, round])
 
+  /** 정본의 자리: 이 프로젝트의 주제 */
+  const canBe = (at: DocMoveTo | null) => body !== null && !!at && at.rid === rid && at.group !== null && !at.task
+  const ready = !busy && !!to && (inPlace || (!!plan && !plan.refuse))
   const pick = (next: DocMoveTo) => { setError(null); setTo(next) }
-  const move = async () => {
-    if (!to || !plan || plan.refuse || busy) return
+  const run = async (work: () => Promise<void>) => {
     setBusy(true); setError(null)
-    try {
-      const r = await docsApi(rid).move(doc, to, plan.plan), other = r.rid !== rid
-      const where = places ? placeTitle(places, to) : ''
-      onClose(); onMoved(r, other)
-      flash(t(`"${r.title}" 노트를 「${where}」${josa(where, '로')} 옮겼습니다`, `Moved "${r.title}" to ${where}`) + (r.links ? t(` · 노트 ${r.links}개의 링크를 고쳤습니다`, ` · fixed the links in ${plural(r.links, 'note')}`) : ''), undoAction(r.undo, (at) => {
-        // 옮긴 자리를 연 탭은 닫는다: 그 파일은 이제 없다
-        if (other && r.rid !== LIBRARY_RID) noteGone(r.rid, { k: 'part', file: r.doc })
-        onUndone(at, other)
-      }))
-    } catch (e) { setError((e as Error).message); setRound((n) => n + 1) } finally { setBusy(false) }
+    try { await work() } catch (e) { setError((e as Error).message); setRound((n) => n + 1) } finally { setBusy(false) }
   }
+  const move = () => run(async () => {
+    if (!to || !plan) return
+    const r = await docsApi(rid).move(doc, to, plan.plan), other = r.rid !== rid
+    const where = places ? placeTitle(places, to) : ''
+    onClose(); onMoved(r, other)
+    flash(t(`"${r.title}" 노트를 「${where}」${josa(where, '로')} 옮겼습니다`, `Moved "${r.title}" to ${where}`) + (r.links ? t(` · 노트 ${r.links}개의 링크를 고쳤습니다`, ` · fixed the links in ${plural(r.links, 'note')}`) : ''), undoAction(r.undo, (at) => {
+      // 옮긴 자리를 연 탭은 닫는다: 그 파일은 이제 없다
+      if (other && r.rid !== LIBRARY_RID) noteGone(r.rid, { k: 'part', file: r.doc })
+      onUndone(at, other)
+    }))
+  })
+  const moveReviewed = () => run(async () => {
+    if (!to?.group || body === null) return
+    const r = await canonApi.move(rid, { file: doc, topic: to.group, body }), where = places ? groupTitle(places, to) ?? '' : ''
+    onClose(); refresh(); onMoved({ rid, doc: r.file }, false)
+    flash(t(`"${r.title}" 노트를 「${where}」의 정본으로 옮겼습니다`, `Moved "${r.title}" to the canon of ${where}`), undoAction(r.undo, (at) => { refresh(); onUndone(at, false) }))
+  })
 
-  const here = places ? keyOf(places.here) : ''
   const row = (r: MoveRow) => {
     // 주제가 있는 프로젝트의 「주제 없음」은 제 줄이 따로 있다: 프로젝트 줄은 고른 표시를 하지 않는다
     const twin = r.project && !!places?.projects.find((p) => p.rid === r.to.rid)?.topics.length
-    const isHere = !twin && keyOf(r.to) === here, on = !twin && !!to && keyOf(r.to) === keyOf(to)
-    return (
-      <button key={r.key} type="button" className={cx('sr-row', on && 'on')} style={depthStyle(r.depth)} aria-pressed={on} disabled={isHere || (twin && here === keyOf(r.to))} title={r.title} data-ui="옮길 곳" data-ui-item={r.key} onClick={() => pick(r.to)}>
-        {r.project ? <Tile rid={r.to.rid} title={r.title} /> : r.to.rid === LIBRARY_RID && r.depth === 0 ? <Tile rid={LIBRARY_RID} title="" /> : r.to.task ? <span className="sr-icon" aria-hidden>{Icon.task}</span> : null}
-        <span className="sr-title">{r.title}</span>
-        <span className="sr-kind">{isHere ? t('지금 자리', 'Now here') : on ? <span className="sr-icon" aria-hidden>{Icon.check}</span> : r.meta}</span>
-      </button>)
+    const at = keyOf(r.to) === here
+    // 지금 자리도 정본의 자리면 고를 수 있다: 자리는 그대로 두고 확인함만 적는다
+    return <PlaceRow key={r.key} r={r} here={!twin && at} on={!twin && !!to && keyOf(r.to) === keyOf(to)} disabled={at && !canBe(r.to)} onPick={pick} />
   }
-  const projects = places ? projectRows(places, find) : [], library = places ? libraryRows(places, find) : [], tasks = places ? taskRows(places, find) : { rows: [], more: 0 }
+  const projects = places ? projectRows(places, find) : [], library = places && !canon ? libraryRows(places, find) : [], tasks = places && !canon ? taskRows(places, find) : { rows: [], more: 0 }
   // 노트가 없는 쪽을 먼저 보인다: 프로젝트 노트면 지식 라이브러리가 맨 위라 옮길 수 있음을 바로 안다
-  const groups: [string, MoveRow[]][] = [[t('프로젝트', 'Projects'), projects], [LIBRARY(), library]]
+  const groups = [{ name: t('프로젝트', 'Projects'), rows: projects.map(row) }, { name: LIBRARY(), rows: library.map(row) }]
+  const topics = { name: t('이 프로젝트의 주제', 'Topics in this project'), rows: projects.filter((r) => r.to.rid === rid && r.to.group !== null).map((r) => row({ ...r, depth: 0 })) }
+  const canReview = canBe(to)
   return (
-    <Dialog title={t('노트 옮기기', 'Move note')} ui="노트 옮기기" className="mv-dialog" onClose={onClose}
-      footer={<><span className="muted mv-undo">{t('옮긴 뒤 알림에서 되돌릴 수 있습니다', 'You can undo it from the notice after moving')}</span>
+    <MoveFrame title={t('노트 옮기기', 'Move note')} ui="노트 옮기기" onClose={onClose} loading={!places} error={error}
+      buttons={<>
         <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
-        <Button primary data-ui="노트 옮기기 확인" disabled={!plan || !!plan.refuse || busy} onClick={() => void move()}>{busy ? t('옮기는 중…', 'Moving…') : !to || to.rid === rid ? t('옮기기', 'Move') : to.rid === LIBRARY_RID ? t('지식 라이브러리로 옮기기', 'Move to the library') : t('이 프로젝트로 옮기기', 'Move to this project')}</Button></>}>
-      <MoveRoute places={places} to={to} title={note.title} />
-      <div className="mv-two">
-        <div className="mv-left">
-          <div className="mv-h">{t('옮길 곳 고르기', 'Pick a place')}</div>
-          <FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('작업 · 프로젝트 · 주제 · 분류 찾기', 'Find a task, project, topic or subject')} aria-label={t('옮길 곳 찾기', 'Find where to move')} data-ui="옮길 곳 찾기" />
-          <div className="mv-list" data-ui="옮길 곳 목록">
-            {!places && !error && <p className="muted mv-wait">{t('읽는 중…', 'Loading…')}</p>}
-            {tasks.rows.length > 0 && <div><div className="sr-head">{t('이 프로젝트의 작업', 'Tasks in this project')}</div>{tasks.rows.map(row)}{tasks.more > 0 && <p className="muted mv-wait">{t(`나머지 ${tasks.more}개는 이름으로 찾습니다`, `Search by name for ${tasks.more} more`)}</p>}</div>}
-            {(rid === LIBRARY_RID ? groups : [...groups].reverse()).map(([name, rows]) => rows.length > 0 && <div key={name}><div className="sr-head">{name}</div>{rows.map(row)}</div>)}
-            {places && !projects.length && !library.length && !tasks.rows.length && <p className="muted mv-wait">{t('맞는 곳이 없습니다', 'No match')}</p>}
-          </div>
-        </div>
-        <div className="mv-right" data-ui="옮기면 바뀌는 것" aria-live="polite">
-          <div className="mv-h">{t('옮기면 바뀌는 것', 'What changes')}</div>
-          {error && <p className="mv-refuse" role="alert">{error}</p>}
-          {places && to ? <MovePlanView places={places} to={to} plan={plan} /> : !error && <p className="muted mv-wait">{t('옮길 곳을 고르면 바뀌는 링크와 함께 옮기는 것을 보입니다', 'Pick a place to see which links change and what moves with the note')}</p>}
-        </div>
-      </div>
-    </Dialog>
+        {(canon || canReview) && <Button primary={canon} data-ui="옮기고 확인함" disabled={!ready || !canReview} onClick={() => void moveReviewed()}>{busy && canon ? t('옮기는 중…', 'Moving…') : inPlace ? t('확인함으로 표시', 'Mark as reviewed') : MOVE_REVIEWED()}</Button>}
+        {!canon && <Button primary data-ui="노트 옮기기 확인" disabled={!ready || inPlace} onClick={() => void move()}>{busy ? t('옮기는 중…', 'Moving…') : !to || to.rid === rid ? t('옮기기', 'Move') : to.rid === LIBRARY_RID ? t('지식 라이브러리로 옮기기', 'Move to the library') : t('이 프로젝트로 옮기기', 'Move to this project')}</Button>}
+      </>}
+      route={<MoveRoute places={places} to={to} title={note.title} canon={canon} />}
+      find={find} onFind={setFind} placeholder={canon ? t('주제 찾기', 'Find a topic') : t('작업 · 프로젝트 · 주제 · 분류 찾기', 'Find a task, project, topic or subject')}
+      groups={canon ? [topics] : [{ name: t('이 프로젝트의 작업', 'Tasks in this project'), rows: tasks.rows.map(row), ...(tasks.more > 0 && { more: t(`나머지 ${tasks.more}개는 이름으로 찾습니다`, `Search by name for ${tasks.more} more`) }) },
+        ...(rid === LIBRARY_RID ? groups : [...groups].reverse())]}>
+      {places && to ? inPlace ? <p className="mv-wait">{t('자리는 그대로이고 확인함만 적습니다', 'The note stays here and is only marked as reviewed')}</p> : <MovePlanView places={places} to={to} plan={plan} />
+        : !error && <p className="muted mv-wait">{t('옮길 곳을 고르면 바뀌는 링크와 함께 옮기는 것을 보입니다', 'Pick a place to see which links change and what moves with the note')}</p>}
+      {(canon || canReview) && <p className="muted mv-wait" data-ui="정본 설명">{CANON_HINT()}</p>}
+    </MoveFrame>
   )
 }
