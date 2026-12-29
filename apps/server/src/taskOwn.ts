@@ -1,0 +1,57 @@
+// 작업의 글에서 사용자가 쓴 문단을 지킨다 (명세 156 PR 5, C13): 에이전트의 보고가 그 문단을 바꾸거나 빼면 그 문단만 제안으로 남긴다.
+// 누가 썼는지는 노트와 같게 git 기록으로 본다(agentSuggest.ts humanBlocks). 작업 파일에는 사용자의 판정도 적히므로 에이전트의 보고가 커밋되지 않거나
+// 사용자의 이름으로 함께 커밋될 수 있다. 그래서 보고가 쓴 문단을 앱 설정 폴더에 적어 두고 그것은 에이전트의 글로 본다
+import path from 'node:path'
+import type { EditTarget } from '@rw/core/contract/agentEdits'
+import type { Task } from '@rw/core/contract/tasks'
+import type { AgentEditStore } from './agentEditsStore.js'
+import { splitBlocks } from './agentEditsDiff.js'
+import { holdHumanEdits, humanBlocks, talkOn, type Suggestion } from './agentSuggest.js'
+import { targetKey } from './agentEdits.js'
+import { taskPath, TASKS_DIR } from './tasks.js'
+import type { Workbench } from './workbench.js'
+
+export interface Held { before: string; after: string; section?: string }
+/** 보고를 쓰는 동기 부분에 넘기는 것. hash = mine을 본 때의 파일: 그사이 바뀌었으면 다시 본다. mine이 없으면 가리지 않고 쓴다 (예제 모드) */
+export interface OwnGuard { hash: string; mine?: ReadonlySet<string> }
+
+/** 절 머리와 붙어 있는 첫 문단에서 머리 줄을 뗀다 */
+const noHead = (b: string) => b.replace(/^## [1-5]\.[^\n]*(?:\n|$)/, '').trim()
+const blocksOf = (body: string) => splitBlocks(body.replace(/\r\n/g, '\n')).map((b) => noHead(b.trim())).filter(Boolean)
+export const taskTarget = (rid: string, wb: Workbench, id: string): Extract<EditTarget, { kind: 'task' }> => ({ kind: 'task', rid, id, file: path.posix.join(path.basename(wb.root), TASKS_DIR, `${id}.md`) })
+
+export async function guardOf(store: AgentEditStore, wb: Workbench, rid: string, task: Task, sandbox: boolean): Promise<OwnGuard> {
+  const owned = await humanBlocks(taskPath(wb, task.id), task.body, wb.root)
+  if (owned === null && sandbox) return { hash: task.hash }
+  const agent = new Set(store.read(true).tasks?.[targetKey(taskTarget(rid, wb, task.id))] ?? [])
+  // 주인을 모르면(git 밖) 노트처럼 모두 사용자의 글로 본다
+  return { hash: task.hash, mine: new Set((owned ? [...owned].map((b) => noHead(b.replace(/\r\n/g, '\n'))) : blocksOf(task.body)).filter((b) => b && !agent.has(b))) }
+}
+
+/** 한 절의 새 글(next)에서 사용자의 문단을 바꾸는 곳을 뺀다. head = 그 절의 머리 줄 (제안의 자리 이름이 된다) */
+export function holdSection(head: string, now: string, next: string, mine: ReadonlySet<string>): { text: string; held: Held[] } {
+  const top = `${head.trim()}\n\n`, lf = (s: string) => s.replace(/\r\n/g, '\n').trim()
+  if (!lf(now)) return { text: next, held: [] }
+  const { applied, held } = holdHumanEdits(`${top}${lf(now)}\n`, `${top}${lf(next)}\n`, new Set(mine))
+  return held.length ? { text: applied.slice(top.length).trim(), held } : { text: next, held }
+}
+
+/** 보고를 쓴 뒤: 제안을 적고, 이 보고가 새로 쓴 문단을 에이전트의 글로 적는다. 같은 문단에 다시 온 제안은 앞의 것을 갈음하되 id는 그대로다 */
+export function keepReport(store: AgentEditStore, target: Extract<EditTarget, { kind: 'task' }>, was: string, now: Task, held: readonly Held[], from: { agent?: string | undefined; chat?: string | undefined }): void {
+  const key = targetKey(target), at = new Date().toISOString(), before = new Set(blocksOf(was))
+  store.update((d) => {
+    const had = new Set(d.tasks?.[key] ?? [])
+    d.tasks = { ...d.tasks, [key]: [...new Set(blocksOf(now.body).filter((b) => had.has(b) || !before.has(b)))] }
+    if (!held.length) return
+    const all = d.suggestions ?? [], same = (x: Suggestion) => x.key === key && held.some((h) => h.before === x.before)
+    d.suggestions = [...all.filter((x) => !same(x)), ...held.map((h, k): Suggestion => {
+      const old = all.find((x) => x.key === key && x.before === h.before)
+      return { ...talkOn(old, { by: from.agent, chat: from.chat, at }), id: old?.id ?? `${Date.now().toString(36)}-t${k}`, key, target, title: now.title, ...h, ...(from.agent && { by: from.agent }), at, ...(from.chat && { chat: from.chat }) }
+    })]
+  })
+}
+
+/** 그대로 승인한 제안의 글은 에이전트의 글이다 */
+export function keepTaken(store: AgentEditStore, s: Suggestion): void {
+  if (s.target.kind === 'task') store.update((d) => { d.tasks = { ...d.tasks, [s.key]: [...new Set([...(d.tasks?.[s.key] ?? []), ...blocksOf(s.after)])] } })
+}

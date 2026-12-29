@@ -120,7 +120,7 @@ describe('맡은 대화가 없는 작업 (12/26)', () => {
   it('맡은 대화가 없으면 본문에 카드나 단추를 두지 않고, 5절에 오른쪽 에이전트 칸을 알린다 (12/28)', () => {
     const h = html(task({ chat: undefined }))
     for (const x of ['data-ui="맡은 대화 없음"', '주 대화에 말하기', 'data-ui="대화 복원"', '새 대화에 맡기기']) expect(h).not.toContain(x)
-    expect(h).toContain('오른쪽 에이전트 칸에 말합니다.')
+    expect(h).toContain('오른쪽 에이전트 칸에 말하세요.')
   })
 })
 
@@ -211,6 +211,32 @@ describe('C3 · C5 판정과 재확인', () => {
     const c = html(task({ claims: [approved], closed: { kind: 'pause', at: '2026-12-20 11:00' }, status: { top: 'closed', note: 'pause', reasons: [] } as never }), { marks: { claims: [changed] } as never })
     expect(c).toMatch(/caution[^>]*>실행 R1이 정정됨/)
     expect(c).not.toContain('data-ui="재확인 사유"')
+  })
+})
+
+describe('명세 156 PR 5 작업의 글 고치기', () => {
+  const held = (section: string) => ({ id: 's1', key: 'task:r:t', title: '작업 이름', target: { kind: 'task', rid: 'r', id: 't', file: 'workbench/tasks/t.md' }, before: '내 글', after: '보고의 글', section, at: '2026-12-20T01:00:00Z' })
+  const withHeld = (section: string) => { const t = task(); return wrap(<TaskDoc rid="r" task={t} v2={t.v2} canWrite topics={[]} onSaved={() => {}} tocOwner={null} />, (q) => { q.setQueryData(qk.taskRuns('r', 't'), RUNS); q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)); q.setQueryData(qk.agentEdits('r'), { reviews: [], suggestions: [held(section)], attempts: [] }) }) }
+  const part = (h: string, ui: string) => { const at = h.indexOf(`class="td-sec" data-ui="${ui}"`); return h.slice(at, h.indexOf('</section>', at)) }
+  it('1–4절의 머리에 「수정」이 있고, 5절은 늘 열려 있다. 닫은 작업과 읽기 전용에는 없다', () => {
+    const h = html(task())
+    for (const x of ['요청', '결론', '과정', '남은 문제 · 다음 일']) expect(part(h, x)).toContain('data-ui="절 수정"')
+    expect(part(h, '사용자 의견')).toContain('data-ui="작업 글 편집"')
+    expect(html(task(), { canWrite: false })).not.toMatch(/절 수정|작업 글 편집/)
+    // 누가 쓰는 절인지 나누던 옛 말이 없다
+    expect(h).not.toMatch(/2–4절은 에이전트|사용자 구역|에이전트가 쓰고/)
+  })
+  it('내가 쓴 문단에 온 제안은 그 절 아래에만 보인다', () => {
+    const h = withHeld('3. 과정')
+    expect(part(h, '과정')).toContain('data-ui="절의 제안"')
+    expect(count(h, 'data-ui="절의 제안"')).toBe(1)
+    expect(h).not.toContain('노트에서 이 자리로')
+  })
+  it('문장을 고친 주장은 판정 대기이고, 이력은 문장을 고쳐 내려갔다고 말한다', () => {
+    const h = html(task({ claims: [claim({ editedAt: '2026-12-20 10:00', history: [{ verdict: 'approve', at: '2026-12-20 09:10', endedAt: '2026-12-20 10:00', by: 'rejudge', edited: true }] })] }))
+    expect(h).toContain('data-ui="문장 고침"')
+    expect(h).toContain('문장을 고침')
+    expect(h).not.toContain('판정을 바꿈')
   })
 })
 
