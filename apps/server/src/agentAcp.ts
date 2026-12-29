@@ -123,8 +123,8 @@ export class AcpConnection {
 /** 도구 호출이 끝난 상태 (ACP tool_call_update의 status) */
 const DONE = new Set(['completed', 'failed'])
 
-/** 도구 부르기 하나: 앱 MCP면 mcp, 판단 없이 둘 것(생각 · 모드 바꾸기)이면 free */
-export type AcpCall = { tool: string; input: Json; mcp?: boolean; free?: boolean }
+/** 도구 부르기 하나: 앱 MCP면 mcp, 그 에이전트가 제 설정에서 띄운 다른 MCP면 foreign, 판단 없이 둘 것(생각 · 모드 바꾸기)이면 free */
+export type AcpCall = { tool: string; input: Json; mcp?: boolean; foreign?: boolean; free?: boolean }
 
 /** 셸로 감싼 명령(["bash", "-lc", "…"])은 안의 명령만 */
 export function commandOf(v: unknown): string {
@@ -162,6 +162,8 @@ function agyMcp(raw: Json): { server: string; tool: string } | undefined {
   return str(raw.ServerName) && str(raw.ToolName) && !('CommandLine' in raw) && !('command' in raw) ? { server: str(raw.ServerName), tool: str(raw.ToolName) } : undefined
 }
 
+const otherMcp = (server: string, tool: string, input: unknown): AcpCall => ({ tool: `MCP ${server} · ${tool}`.slice(0, 80), input: rec(input), foreign: true })
+
 /** ACP의 toolCall 하나를 앱의 도구 부르기로 (고치기가 여러 파일이면 파일마다) */
 export function callsOf(tc: Json): AcpCall[] {
   const raw = rec(tc.rawInput)
@@ -171,7 +173,9 @@ export function callsOf(tc: Json): AcpCall[] {
   const name = mcpName(tc)
   if (name) return [{ tool: `mcp__${MCP_NAME}__${name}`, input: isRec(raw.arguments) ? raw.arguments : isRec(raw.Arguments) ? raw.Arguments : raw, mcp: true }]
   const agy = agyMcp(raw)
-  if (agy) return [{ tool: `MCP ${agy.server} · ${agy.tool}`.slice(0, 80), input: rec(raw.Arguments) }] // 앱 도구가 아닌 커넥터: 이름을 보이고 묻는다
+  // 앱 도구가 아닌 커넥터: 이름을 보이고 묻는다
+  if (agy) return [otherMcp(agy.server, agy.tool, raw.Arguments)]
+  if (str(raw.server) && str(raw.tool) && !('command' in raw)) return [otherMcp(str(raw.server), str(raw.tool), raw.arguments)]
   if (kind === 'execute') return [{ tool: 'Bash', input: { command: commandOf(raw.command ?? raw.cmd) || str(tc.title) } }]
   if (kind === 'delete') return (paths.length ? paths : [p]).map((f) => ({ tool: 'Bash', input: { command: `rm ${JSON.stringify(f)}` } }))
   if (kind === 'edit' || kind === 'move') {
@@ -385,7 +389,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         flush()
         const c = callsOf(u)[0]!
         const id = str(u.toolCallId)
-        if (c.mcp && id) appCalls.add(id)
+        if ((c.mcp || c.foreign) && id) mcpCalls.set(id, c)
         if (!c.free) out.push({ type: 'tool', tool: c.tool, input: c.input, ...(id && { id }) })
         if (box && c.tool === 'Edit') for (const x of callsOf(u).slice(1)) out.push({ type: 'tool', tool: x.tool, input: x.input }) // 격리된 대화는 허락을 거치지 않아 고친 파일을 여기서만 안다
         if (id && DONE.has(str(u.status))) out.push({ type: 'toolDone', id })
@@ -395,8 +399,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         out.push({ type: 'tool', tool: 'TodoWrite', input: { todos: list(u.entries).map(rec).map((e) => ({ content: str(e.content), status: str(e.status) })) } })
       } else if (kind === 'usage_update' && typeof u.used === 'number' && typeof u.size === 'number') context = { used: u.used, window: u.size }
     }
-    /** 앱 도구로 알린 호출의 id: Codex의 허락 요청은 이름 없이 이 id만 싣는다 */
-    const appCalls = new Set<string>()
+    /** MCP 도구로 알린 호출 (id마다): Codex의 허락 요청은 이름 없이 이 id만 싣는다 */
+    const mcpCalls = new Map<string, AcpCall>()
     /** 앱이 막은 까닭: 에이전트가 계속할 거절을 주지 않아 차례가 취소되면 이 까닭을 알리고 이어 간다 */
     let blocked: string | undefined
     /** 거절한 뒤 에이전트가 아무것도 하지 않았다: Antigravity는 거절되면 취소가 아니라 정상으로, 글 없이 차례를 끝낸다 (12/29) */
@@ -405,10 +409,12 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       const calls = callsOf(rec(params.toolCall))
       const call = str(rec(params.toolCall).toolCallId) // tool 사건의 id와 같다: 카드가 어느 단계 줄의 것인지 (agentInterrupted.ts)
       let ok: ToolDecision = { allow: true }
-      for (const c of calls) {
-        if (c.mcp || c.free || (c.tool === 'Bash' && !c.input.command && appCalls.has(call))) continue
+      for (const said of calls) {
+        // 빈 명령은 판정이 읽기로 보고 지나간다: 먼저 알린 MCP 호출로 바꾸고, 그것도 없으면 모르는 도구로 묻는다 (12/29)
+        const c = said.tool === 'Bash' && !said.input.command ? mcpCalls.get(call) ?? { tool: 'Unnamed command', input: {} } : said
+        if (c.mcp || c.free) continue
         // 격리된 Codex가 묻는 명령 · 고치기는 격리 밖에서 하겠다는 것이다: 판정에 넘기지 않고 거절한다 (이음쇠가 먼저 거절한다)
-        if (box && (BOXED_IN.has(c.tool) || str(rec(rec(params.toolCall).rawInput).server))) { ok = { allow: false, message: boxedNo(rec(params.toolCall)) }; break }
+        if (box && (BOXED_IN.has(c.tool) || c.foreign || c.tool === 'Unnamed command' || str(rec(rec(params.toolCall).rawInput).server))) { ok = { allow: false, message: boxedNo(rec(params.toolCall)) }; break }
         ok = await input.canUseTool(c.tool, c.input, call ? { call } : undefined)
         if (!ok.allow) break
       }

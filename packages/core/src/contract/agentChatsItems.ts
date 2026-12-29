@@ -520,8 +520,9 @@ export type AcpCheck = z.infer<typeof AcpCheck>
 export type AcpAgentAddBody = z.infer<typeof AcpAgentAddBody>
 export type AcpAgentFound = z.infer<typeof AcpAgentFound>
 /**
- * GET /agent-chats/extras?rid=: 맥의 Claude Code에 있는 스킬(~/.claude/skills)과 커넥터(~/.claude.json의 MCP 서버). / 메뉴 · @ 메뉴에 보인다.
+ * GET /agent-chats/extras?rid=&agent=: 맥의 Claude Code에 있는 스킬(~/.claude/skills)과 커넥터(~/.claude.json의 MCP 서버). / 메뉴 · @ 메뉴에 보인다.
  * rid를 주면 그 대화가 받는 저장소 스킬(작업 폴더의 .claude/skills)도 repo: true로 함께 (12/5 할 일 32). 이름이 같으면 사용자 스킬만
+ * agent가 Claude가 아니면 그 에이전트가 스스로 읽는 작업 폴더의 .agents/skills만이고 커넥터는 없다 (12/29)
  * 커넥터는 이름과 방식만 (명령 · 주소 · 키는 보내지 않는다)
  */
 export const ChatExtras = z.object({

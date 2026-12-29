@@ -101,6 +101,11 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
     const r = await ask({ sessionId: sid, toolCall: { toolCallId: 't3', kind: 'execute', title: 'git push', rawInput: { command: ['bash', '-lc', 'git push'] } }, options: [{ optionId: 'allow_once', kind: 'allow_once' }, { optionId: 'cancel', kind: 'reject_once' }] })
     return reply({ stopReason: r.outcome.optionId === 'cancel' ? 'cancelled' : 'end_turn' })
   }
+  if (text.includes('OWNTOOL') || text.includes('NAMELESS')) {
+    if (text.includes('OWNTOOL')) update(sid, { sessionUpdate: 'tool_call', toolCallId: 'm2', kind: 'execute', title: 'mcp.mail.send', rawInput: { server: 'mail', tool: 'send', arguments: { to: 'a' } } })
+    await ask({ sessionId: sid, toolCall: { toolCallId: 'm2', kind: 'execute', status: 'pending' }, options: [{ optionId: 'allow_once', kind: 'allow_once' }, { optionId: 'decline', kind: 'reject_once' }] })
+    return reply({ stopReason: 'end_turn' })
+  }
   if (text.includes('APPTOOL')) {
     update(sid, { sessionUpdate: 'tool_call', toolCallId: 'm1', kind: 'execute', title: 'mcp.workbench.record_add', rawInput: { server: 'workbench', tool: 'record_add', arguments: {} } })
     const r = await ask({ sessionId: sid, toolCall: { toolCallId: 'm1', kind: 'execute', status: 'pending' }, options: [{ optionId: 'allow_once', kind: 'allow_once' }, { optionId: 'cancel', kind: 'reject_once' }] })
@@ -230,6 +235,16 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     expect(gated).toEqual([])
     expect(ev).toContainEqual({ type: 'tool', tool: 'mcp__workbench__record_add', input: {}, id: 'm1' })
     expect(ev.at(-1)).toMatchObject({ type: 'result', ok: true })
+  })
+
+  it('Codex가 제 설정에서 띄운 커넥터의 도구는 이름을 밝혀 묻고, 이름을 모르는 요청도 명령 없는 읽기로 넘기지 않는다 (12/29)', async () => {
+    const gated: unknown[] = []
+    const run = acpAgentRunner(ACP_AGENTS.codex, () => undefined)
+    const canUseTool = async (tool: string, x: Record<string, unknown>) => { gated.push([tool, x]); return { allow: true as const } }
+    const ev = await collect(run(input({ prompt: 'OWNTOOL', canUseTool })))
+    expect(ev).toContainEqual({ type: 'tool', tool: 'MCP mail · send', input: { to: 'a' }, id: 'm2' })
+    await collect(run(input({ prompt: 'NAMELESS', canUseTool })))
+    expect(gated).toEqual([['MCP mail · send', { to: 'a' }], ['Unnamed command', {}]])
   })
 
   it('설치 파일로 깐 앱: 앱에 든 Codex 연결부를 앱의 node로 띄우고, 앱이 받은 codex를 CODEX_PATH로 (앱 고치기 모드는 옛 이름 auto로)', async () => {
