@@ -7,7 +7,7 @@ import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { InfoCard as InfoCardItem, InfoPatch } from '@rw/core/contract/projectInfoCard'
 import { infoFieldsOf, infoLeft, infoMoved, type InfoField } from '@rw/core/contract/projectInfoValues'
-import { agentChatsApi, api, type Chat, type ChatItem, type ResearchListItem, type ResearchSummary } from './api'
+import { agentChatsApi, api, type ChatItem, type ResearchListItem, type ResearchSummary } from './api'
 import { ASK_FOCUS, AskFrame, askScope, Choices } from './AgentAskFrame'
 import { AskHead, AskWhy } from './AgentAskParts'
 import { useOpinion } from './AgentOpinion'
@@ -23,6 +23,7 @@ import { ProjectIntro } from './ProjectIntro'
 import { PROJECT_KIND_LABEL, PROJECT_STATE_LABEL } from './projectProfile'
 import { qk } from './queries'
 import { href } from './router'
+import type { RowChat } from './rowChat'
 
 export type { InfoCardItem }
 export const infoCardPending = (it: ChatItem): it is InfoCardItem => it.kind === 'info' && !it.answer
@@ -71,7 +72,7 @@ function Pane({ it, v }: { it: InfoCardItem; v: InfoPatch }) {
 /** 수정 창을 열 때 새로 읽은 것 */
 interface Editing { summary: ResearchSummary; listed: ResearchListItem; all: ResearchListItem[]; note?: string }
 
-export function InfoCard({ chat, it, onError, dock, pager }: { chat: Chat; it: InfoCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
+export function InfoCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: InfoCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const { client, busy, warn, setWarn, run, tell } = useProposal<'changed' | 'drop' | 'say'>(chat, it.id, (answer, edited, note) => agentChatsApi.infoCard(chat.id, it.id, answer, edited, note), onError)
   const opinion = useOpinion({
     scope: askScope(chat.id, it.id), busy, send: (note) => run(() => tell('say', false, note)),

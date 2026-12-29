@@ -47,3 +47,29 @@ describe('appLinks', () => {
     expect(repoOfPr(undefined)).toBeUndefined()
   })
 })
+
+describe('피드백 키를 날짜와 시각으로 찾기 (명세 141)', () => {
+  /** 옛 방식: 모든 키를 하나의 정규식으로 */
+  const old = (text: string, keys: string[]) => {
+    const sorted = [...new Set(keys)].sort((a, b) => b.length - a.length).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    return [...text.matchAll(new RegExp(sorted.join('|'), 'g'))].map((m) => [m.index, m[0]])
+  }
+  const now = (text: string, keys: string[]) => {
+    let at = 0
+    return appLinks(text, appLinkIndex({ chats: [], feedback: keys })).flatMap((p) => { const from = at; at += p.text.length; return p.kind === 'feedback' && keys.includes(p.text) ? [[from, p.text]] : [] })
+  }
+  it('출처 말이 앞에 붙은 키와 #번호가 붙은 키도 찾는다', () => {
+    const keys = ['2026-01-01 09:00 홈', '벗 2026-01-01 09:00 홈', '2026-01-01 09:00 홈 #2']
+    expect(now('벗 2026-01-01 09:00 홈, 2026-01-01 09:00 홈 #2, 2026-01-01 09:00 홈', keys)).toEqual([[0, keys[1]], [22, keys[2]], [45, keys[0]]])
+  })
+  it('아무렇게나 섞은 글에서 옛 방식과 같은 자리를 찾는다', () => {
+    let seed = 7
+    const pick = <T,>(list: readonly T[]): T => { seed = (seed * 1103515245 + 12345) % 2147483648; return list[seed % list.length]! }
+    const stamps = ['2026-01-01 09:00', '2026-01-01 09:20', '2026-01-02 09:00'], places = ['홈', '홈 › 목록', '홈 › 목록 #2', '(a+b)', '2026-01-02 09:00 뒤'], from = ['', '', '벗 ', '벗 2 ']
+    for (let i = 0; i < 400; i++) {
+      const keys = Array.from({ length: 6 }, () => `${pick(from)}${pick(stamps)} ${pick(places)}`)
+      const text = Array.from({ length: 12 }, () => pick([...keys, ...keys, ...stamps, ...places, ' ', ', ', '20', '벗 ', '1'])).join(pick(['', ' ']))
+      expect(now(text, keys), JSON.stringify({ text, keys })).toEqual(old(text, keys))
+    }
+  })
+})

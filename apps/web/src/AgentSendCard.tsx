@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { agentChatsApi, api, type Chat, type ChatItem } from './api'
+import { agentChatsApi, api, type ChatItem } from './api'
 import { t } from './i18n'
 import { MemoText } from './memo'
 import { qk } from './queries'
@@ -22,6 +22,7 @@ import { Button, TextButton } from './parts/Button'
 import { Dialog } from './parts/Dialog'
 import { ListArea } from './parts/ListArea'
 import { Select } from './parts/Select'
+import type { RowChat } from './rowChat'
 
 export type SendCardItem = Extract<ChatItem, { kind: 'send' }>
 
@@ -95,7 +96,7 @@ export function SendToProjectDialog({ rid: first, text: firstText, onClose, send
     </Dialog>, document.body)
 }
 
-export function SendCard({ chat, it, onError, dock, pager }: { chat: Chat; it: SendCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
+export function SendCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: SendCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)

@@ -313,15 +313,14 @@ export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open:
  * 대화 본문의 「과정 n–m · 요약 ›」 한 줄. 누르면 그 자리에서 로그 줄을 펼친다 (11/20 16:05 진행: 세부 패널의 작업 로그를 없애고
  * 보통 에이전트처럼 대화 안에 접어 둔다). 지금 쓰는 도구는 입력란 위의 「작업 중」 줄이 보인다 (ChatWorking.tsx)
  */
-export function ProcLine(p: { from: number; to: number; log: LogEntry[] }) {
+export function ProcLine(p: { from: number; to: number; steps: LogEntry[] }) {
   return <li className="ac-proc" data-from={p.from} data-to={p.to}><ProcSteps {...p} /></li>
 }
 
-/** 과정 줄의 속: 대화 본문의 줄과 끊긴 차례의 안내 말풍선(AgentStopped.tsx)이 함께 쓴다 */
-export function ProcSteps({ from, to, log }: { from: number; to: number; log: LogEntry[] }) {
+/** 과정 줄의 속: 대화 본문의 줄과 끊긴 차례의 안내 말풍선(AgentStopped.tsx)이 함께 쓴다. steps = 로그의 from..to번 줄 */
+export function ProcSteps({ from, to, steps: entries }: { from: number; to: number; steps: LogEntry[] }) {
   const [inline, setInline] = useState(false)
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
-  const entries = log.slice(from - 1, to)
   return (
     <>
       <TextButton sm muted className="ac-proc-toggle" data-ui="과정 표시" aria-expanded={inline} onClick={() => setInline(!inline)}>
