@@ -1,8 +1,8 @@
 // ---------- 노트 문서 (명세 70): 개념노트와 프로젝트 마크다운 노트를 한 경로로 (서버 docs.ts) ----------
-import type { DocBacklinks, DocBlockLabel, DocBlockLabelBody, DocBlocks, DocBlockUsers, DocBodyBody, DocHeadBody, DocHeadSaved, DocMoveBody, DocMoved, DocMovePlaces, DocMovePlan, DocMovePreviewBody, DocMoveTo, DocOk, DocUndoBody, DocUndone,DocRestored, DocSearch, DocTrashed, DocTrashList, NoteDoc } from '@rw/core/contract/docs'
+import type { DocBacklinks, DocBlockLabel, DocBlockLabelBody, DocBlocks, DocBlockUsers, DocBodyBody, DocHeadBody, DocHeadSaved, DocMoveBody, DocMoved, DocMovePlaces, DocMovePlan, DocMovePreviewBody, DocMoveTo, DocOk, DocUndoBody, DocUndone,DocRestored, DocSearch, DocTrashed, DocTrashList, NoteDoc, TopicMoveBody, TopicMoved, TopicMovePlan, TopicMovePreviewBody } from '@rw/core/contract/docs'
 import { enc, json, req, send } from './http'
 
-export type { DocBlock, DocHeadSaved, DocKind, DocMoveBreak, DocMovePlaces, DocMovePlan, DocMoveTo,DocReview, DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc } from '@rw/core/contract/docs'
+export type { DocBlock, DocHeadSaved, DocKind, DocMoveBreak, DocMovePlaces, DocMovePlan, DocMoveTo,DocReview, DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc, TopicMovePlan } from '@rw/core/contract/docs'
 
 /** rid: 프로젝트 id 또는 지식 라이브러리(LIBRARY_RID). doc: 개념노트 id 또는 노트 본문 파일 */
 export function docsApi(rid: string) {
@@ -28,6 +28,15 @@ export function docsApi(rid: string) {
   }
 }
 
-/** 노트 옮기기 · 프로젝트 노트의 제목 바꾸기를 되돌린다 */
+/** 주제를 통째로 다른 프로젝트로 옮기기 (12/29, 서버 topicMove.ts) */
+export function topicMoveApi(rid: string, tid: string) {
+  const base = `/api/researches/${enc(rid)}/topics/${enc(tid)}/move`
+  return {
+    places: () => req(base).then((r) => json<DocMovePlaces>(r)),
+    preview: (to: DocMoveTo) => req(`${base}/preview`, send('POST', { to } satisfies TopicMovePreviewBody)).then((r) => json<TopicMovePlan>(r)),
+    move: (to: DocMoveTo, plan: string) => req(base, send('POST', { to, plan } satisfies TopicMoveBody)).then((r) => json<TopicMoved>(r)),
+  }
+}
+/** 노트 옮기기 · 주제 옮기기 · 프로젝트 노트의 제목 바꾸기를 되돌린다 */
 export const undoDocs = (undo: string) => req('/api/docs/undo', send('POST', { undo } satisfies DocUndoBody)).then((r) => json<DocUndone>(r))
 export const searchDocs =(q: string, limit = 20) => req(`/api/docs/search?q=${enc(q)}&limit=${limit}`).then((r) => json<DocSearch>(r)).then((r) => r.items)

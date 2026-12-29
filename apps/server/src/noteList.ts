@@ -269,6 +269,9 @@ function placeNoteFolder(wb: Workbench, file: string, owner: string | undefined)
   return path.relative(wb.repo, path.join(dest, path.basename(abs))).split(path.sep).join('/')
 }
 
+/** 노트 머리말에 적힌 주제 id 모두 (이제 없는 주제도): 새 주제의 id가 옛 노트를 끌어오지 않게 */
+export const headTopicIds = (wb: Workbench): string[] => noteSources(wb).flatMap((s) => s.headTopics)
+
 /** 지운 주제를 노트 머리말에서도 뺀다 (같은 id로 새 주제를 만들 때 예전 노트가 저절로 들지 않게) */
 export function dropTopicsFromNotes(wb: Workbench, removed: string[]): number {
   if (!removed.length) return 0
