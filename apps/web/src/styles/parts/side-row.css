@@ -1,6 +1,6 @@
 /*
  * 왼쪽 목록 (12/29 사용자 결정 「왼쪽 목록을 부품 하나로」, parts/SideRow.tsx): 줄과 묶음 이름의 모양은 여기 한 곳에서만 정한다.
- * 높이는 --side-row-h, 묶음 이름의 글자는 --t-list-* (tokens.css). 여기 값을 바꾸면 모든 왼쪽 사이드바가 함께 바뀐다.
+ * 높이는 --side-row-h(하위 줄 --side-sub-h), 묶음 이름의 글자는 --t-list-* (tokens.css). 여기 값을 바꾸면 모든 왼쪽 사이드바가 함께 바뀐다.
  * 화면 CSS는 자리(들임 · 여백)만 정한다.
  */
 .nav, .tree-head, .side-grp > summary { display: flex; align-items: center; gap: var(--sp-2); box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--side-row-h); padding: 0 var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-sm); font-weight: var(--fw-normal); color: var(--text); text-align: left; }
@@ -12,6 +12,13 @@
 .nav .label .katex { font-size: 1.05em; }
 .nav.muted { color: var(--text-3); cursor: default; }
 .nav.muted:hover { background: transparent; }
+/* 하위 줄은 한 단계 낮다 */
+:is(.nav.tree-note, .tree-head) { min-height: var(--side-sub-h); }
+/* 이름 아래에 설명이 있는 줄 (에이전트 목록의 고정 메뉴): 설명은 표지 18px만큼 들여 이름과 맞춘다 */
+.nav.has-desc { flex-direction: column; align-items: stretch; gap: 1px; padding-block: var(--sp-1); }
+.nav-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.nav.has-desc .label { font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.nav-desc { padding-left: calc(18px + var(--sp-2)); font-size: var(--fs-2xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 오른쪽 끝의 수 · 짧은 글 */
 .nav :is(.meta, .n), .tree-head .n, .side-grp > summary .n { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nav .num { flex: none; min-width: 1.4em; color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
@@ -33,7 +40,7 @@
 
 /* 주제 나무의 줄: 꺾쇠와 이름이 따로 눌린다 */
 .tree-head { position: relative; gap: 0; padding-left: 0; }
-.tree-head .tree-chev { width: 22px; height: var(--side-row-h); }
+.tree-head .tree-chev { width: 22px; height: var(--side-sub-h); }
 .tree-name { flex: 1; min-width: 0; align-self: stretch; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 주제 이름 고치기 연필: 가리키면 수 자리에 (명세 156) */
 .tree-actions { position: absolute; right: 2px; display: flex; }

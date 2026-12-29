@@ -41,7 +41,7 @@ const archivedOf = (chats: ChatRow[]) => chats.filter((c) => c.archived && (c.ri
 export function ChatsLine({ on }: { on: boolean }) {
   const n = archivedOf(useChatList().data?.chats ?? []).length
   return (
-    <SideRow on={on} data-ui="대화 목록 줄" title={t('모든 대화 보기 · 여러 개 보관 · 삭제', 'See every conversation, archive or delete several')} label={t('대화 목록', 'Conversations')} onClick={() => go({ page: 'agent', id: CHATS_PAGE })}
+    <SideRow on={on} data-ui="대화 목록 줄" desc={t('모든 대화 보기 · 여러 개 보관 · 삭제', 'See every conversation, archive or delete several')} label={t('대화 목록', 'Conversations')} onClick={() => go({ page: 'agent', id: CHATS_PAGE })}
       mark={<span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.list}</span>}>
       {n > 0 && <span className="acp-line-n" data-ui="보관 수" title={t(`보관한 대화 ${n}개`, `${plural(n, 'archived conversation')}`)}>{t(`보관 ${n}`, `Archived ${n}`)}</span>}
     </SideRow>
