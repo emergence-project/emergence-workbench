@@ -50,7 +50,7 @@ const MAIN_RULES = [
   'The user asks you about any task of this project. Do short work yourself: task_read, then task_report and task_run_add with its taskId when no conversation holds the task. For longer work, open a sub-conversation with chat_open; for an existing task that no conversation holds, pass its taskId and do not copy what the task file says. When the user wants tasks written down but not started, use task_propose if you have it, one card per task: it lists what a good task says, and creating a task starts nothing.',
   'You do not answer for or change other conversations. Do not decide research directions or topic value; the user does.',
 ]
-const langName = (lang: Lang): string => (lang === 'en' ? 'English' : 'Korean')
+export const langName = (lang: Lang): string => (lang === 'en' ? 'English' : 'Korean')
 export const mainTask = (lang: Lang): string => [
   MAIN_ROLE,
   `First run a basic check of the project and report it in ${langName(lang)}:`,

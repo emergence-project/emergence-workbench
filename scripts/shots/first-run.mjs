@@ -147,6 +147,11 @@ await caseOf('walk-to-end', async (page) => {
   assert.equal(await page.locator('[data-ui="시작하기 건너뛰기"]').count(), 0)
   await shot(page, '8-end')
   assert.equal((await (await api.get('/api/tutorial')).json()).state, 'done')
+  // 「중앙과 이어서 정하기」 (명세 171): 누르면 중앙 대화가 열리고 고른 프로젝트의 이름이 든 말이 보인다
+  await page.locator('[data-ui="중앙과 이어서 정하기"]').click()
+  await page.waitForURL((u) => u.hash.startsWith('#/agent/'))
+  await page.locator('main').getByText(`고른 프로젝트는 「${path.basename(dir)}」입니다`).filter({ visible: true }).first().waitFor()
+  await shot(page, '9-central')
 
   // 설정 › 앱 기본정보의 다시 보기: 진행을 지우고 처음부터 (로그인은 이 맥의 상태라 그대로 됨)
   await page.goto(`${base.href}#/settings/update`)
