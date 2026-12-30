@@ -50,6 +50,8 @@ export const DEFAULT_SCREENS = [
   ['project-layout-drag', '#/r/{rid}', '위젯 고치기 줄', '배치 고치기'],
   // 본문이 720px보다 좁으면 2칸으로 접는다 (창 폭을 줄여 찍는다)
   ['project-fold2', '#/r/{rid}', '첫 화면 위젯'],
+  // 카드 한 줄이 위젯의 최대 높이보다 큰 폭 (12/30 피드백): 주제 카드 아래에 위젯 여백이 남아야 한다
+  ['project-cards-row', '#/r/{rid}', '주제 카드 목록'],
   // 넓은 본문 5칸 (12/6): 창 1600이면 본문이 964px 이상이라 소개 · 할 일 / 주제 · 확인할 것 / 노트. 주제 위젯 목록 보기는 4칸에서
   ['project-wide', '#/r/{rid}', '첫 화면 위젯'],
   ['project-topics-list', '#/r/{rid}', '주제 목록'],
@@ -811,7 +813,10 @@ export const DEFAULT_SCREENS = [
   ['papers-abstract-open', '#/papers/list', '초록 더 보기', '[data-ui="초록 더 보기"]'],
   ['paper-info-edit', '#/papers/list', '논문 정보', ['[data-ui="논문 카드"][data-ui-item="doeStructurePlanar2004"] .kcard-title', '[data-ui="논문 정보"] [data-ui="정보 고치기"]']],
   ['papers-read', '#/papers/list', 'PDF', ['[data-ui="논문 카드"][data-ui-item="readerGraph2010"] .kcard-title', '[data-ui="본문 보기"]']],
-  ['settings-papers', '#/settings/library', 'PDF 폴더 줄'],
+  // 라이브러리의 저장 위치 (명세 172): 고르는 목록 · 클라우드 추가 · 논문 PDF 폴더
+  ['settings-library-places', '#/settings/library', '논문 PDF 저장 위치 목록', '[data-ui="논문 PDF 저장 위치 고르기"]'],
+  ['settings-library-cloud', '#/settings/library', '클라우드 추가 창', ['[data-ui="논문 PDF 저장 위치 고르기"]', '[data-ui="클라우드 추가"]']],
+  ['settings-papers', '#/settings/library', '새 PDF를 저장하는 폴더', ['[data-ui="논문 PDF 저장 위치 고르기"]', '[data-ui="논문 PDF 폴더"]']],
   // 라이브러리의 운영 문서 (12/28): 라이브러리 관리의 절과, 앱 문서에서 읽는 같은 문서
   ['settings-library-docs', '#/settings/library', '운영 문서 줄', '[data-ui="운영 문서 더하기"] .set-name'],
   ['docs-library', '#/docs/library', '운영 문서 본문'],
@@ -962,7 +967,12 @@ export const DEFAULT_SCREENS = [
   ['task-doc-closed', '#/r/{rid}/k/{doc:closed}', '닫은 작업'],
   ['task-doc-plan', '#/r/{rid}/k/{doc:plan}', '1절 미확인'],
   ['task-doc-start', '#/r/{rid}/k/{doc:start}', '승인하고 시작'],
-  ['task-doc-plan-edit', '#/r/{rid}/k/{doc:plan}', '1절 미확인', '[data-ui="요청"] .sec-head .a'],
+  ['task-doc-plan-edit', '#/r/{rid}/k/{doc:plan}', '저장하고 승인', '[data-ui="요청"] [data-ui="절 수정"]'],
+  // 작업의 글 고치기 (명세 156 PR 5): 결론을 그 자리에서, 주장의 문장, 내가 쓴 문단에 온 제안(절 아래 · 수정 검토)
+  ['task-doc-section-edit', '#/r/{rid}/k/{doc:held}', '작업 글 편집', '[data-ui="과정"] [data-ui="절 수정"]'],
+  ['task-doc-claim-edit', '#/r/{rid}/k/{doc:recheck}', '[data-ui="주장 카드"] [data-ui="작업 글 편집"]', ['[data-ui="주장 카드"] .tk-more button', '[role="menuitem"]:has-text("문장 수정"), [role="menuitem"]:has-text("Edit statement")']],
+  ['task-doc-held', '#/r/{rid}/k/{doc:held}', '절의 제안'],
+  ['task-doc-held-review', '#/r/{rid}/edits', '[data-ui="검토할 노트"] [data-ui="제안"]'],
   ['task-doc-status', '#/r/{rid}/k/{doc:end}', '작업 머리줄', '[data-ui="작업 상태"] button'],
   ['task-doc-title', '#/r/{rid}/k/{doc:plan}', '작업 머리', '작업 제목 고치기'],
   ['task-doc-replaced', '#/r/{rid}/k/{doc:replaced}', '바뀐 주장'],

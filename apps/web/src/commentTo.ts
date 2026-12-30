@@ -8,7 +8,7 @@ import { lang, plural, t } from './i18n'
 /** 고른 받을 대화: 대화 id, 또는 새 대화 */
 export type Receiver = { chat: string } | 'new'
 
-export const ridOf = (tg: EditTarget): string => (tg.kind === 'note' ? tg.rid : LIBRARY_RID)
+export const ridOf = (tg: EditTarget): string => (tg.kind === 'concept' ? LIBRARY_RID : tg.rid)
 /** 받는 대화가 지금 일하는 중인가: 댓글은 그 차례가 끝난 뒤에 읽힌다 */
 export const working = (c: Pick<ChatRow, 'state'>): boolean => c.state === 'running' || c.state === 'waiting' || c.state === 'queued'
 

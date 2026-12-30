@@ -29,7 +29,7 @@ import { StarIcon } from './marks'
 import { TopicEditDialog } from './TopicEditDialog'
 import { routeOfNote } from './RightSidebar'
 import { createNoteAsk, NoteTrash } from './Topics'
-import { cardsPerRow, notesInPeriod, PERIODS, RECENT_SORTS, SORTS, sortRecent, sortTopics, type NotePeriod, type NoteSort, type RecentSort } from './topicNotes'
+import { cardsPerRow, notesInPeriod, PERIODS, RECENT_SORTS, shortCardHeight, SORTS, sortRecent,sortTopics, type NotePeriod, type NoteSort, type RecentSort } from './topicNotes'
 import { eulReul, t } from './i18n'
 import { WorkbenchUpload } from './ProjectInfoPage'
 import { Empty } from './parts/Empty'
@@ -306,10 +306,11 @@ const atTop = (open: boolean) => (el: HTMLDivElement | null) => { if (el && !ope
  * list면 카드 대신 줄(.now-row) 높이로 센다.
  * 상자가 늦게 그려지거나(자료가 온 뒤 · 처음에 못 읽었다가 다시 읽음) 바뀌어도(카드 ↔ 목록, 빈 칸 ↔ 카드) 다시 재도록 ref는 함수다 (12/7).
  * reserve는 카드 아래 늘 보일 줄(노트 위젯의 「지운 노트」 머리)의 선택자: 그 높이와 간격만큼 남기고 잰다 (12/7)
+ * cardH는 한 줄도 다 들어가지 않을 때만 있는 카드 높이: 카드 아래가 위젯 틀에 잘리지 않고 여백이 남게 한다 (12/30)
  */
 function useCardFit(ratio: number, list = false, reserve?: string, frozen = false) {
   const [el, ref] = useState<HTMLDivElement | null>(null)
-  const [fit, setFit] = useState({ perRow: 4, rows: 1 })
+  const [fit, setFit] = useState<{ perRow: number; rows: number; cardH?: number }>({ perRow: 4, rows: 1 })
   useLayoutEffect(() => {
     if (!el) return
     const measure = () => {
@@ -334,7 +335,12 @@ function useCardFit(ratio: number, list = false, reserve?: string, frozen = fals
       const rowsIn = (h: number) => Math.max(1, Math.floor((h + gap) / (rowH + gap)))
       const rows = rowsIn(avail)
       // 펴서 위젯이 늘어난 동안(useWidgetGrow)은 줄 수를 다시 재지 않는다: 늘어난 칸으로 재면 모두 들어가 저절로 접혀 버린다
-      setFit((f) => { const r = frozen ? f.rows : rows; return f.perRow === perRow && f.rows === r ? f : { perRow, rows: r } })
+      // 카드 높이는 최대 높이가 있을 때만 다시 잰다: 없으면(편 위젯 · 배치 고치기) 상자 높이가 카드에서 나와 제 높이로 저를 재게 된다
+      const short = list ? undefined : shortCardHeight(rowH, avail)
+      setFit((f) => {
+        const r = frozen ? f.rows : rows, cardH = frozen || !Number.isFinite(cap) ? f.cardH : short
+        return f.perRow === perRow && f.rows === r && f.cardH === cardH ? f : { perRow, rows: r, cardH }
+      })
     }
     measure()
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
@@ -345,6 +351,11 @@ function useCardFit(ratio: number, list = false, reserve?: string, frozen = fals
   }, [el, ratio, list, reserve, frozen])
   return [ref, fit] as const
 }
+/** 잰 카드 수와 높이를 카드 격자에 붙인다 (overview.css .is-short) */
+const cardGrid = ({ perRow, cardH }: { perRow: number; cardH?: number }) => ({
+  className: `kc-grid${cardH ? ' is-short' : ''}`,
+  style: { gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))`, ...(cardH && { gridAutoRows: `${cardH}px` }) },
+})
 
 /**
  * 주제 위젯 (10/5 시안 "프로젝트 첫 화면" · "만들기"): 주제 카드(★ 먼저, 정렬 최근 작업 · 상태 · 이름). 「＋ 주제 만들기」(이름만 받아 만들고 주제 고치기 창을 연다)는
@@ -403,7 +414,7 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
         {overview.error && !data ? <p className="muted">{t(`주제를 읽지 못했습니다: ${overview.error.message}`, `Could not read the topics: ${overview.error.message}`)}</p>
         // 주제가 하나도 없으면 빈 칸에 만들기 안내 (읽는 중에는 비워 둔다)
         : data && topics.length === 0 ? (
-          <div className="kc-grid" ref={gridRef} data-ui="주제 카드 목록" style={{ gridTemplateColumns: `repeat(${fit.perRow}, minmax(0, 1fr))` }}>
+          <div {...cardGrid(fit)} ref={gridRef} data-ui="주제 카드 목록">
             <NewCard shape="topic" label={t('첫 주제 만들기', 'Create the first topic')} ui="새 주제" onClick={() => void createTopic()} />
           </div>
         ) : list ? (
@@ -418,7 +429,7 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
             </ul>
           </div>
         ) : (
-          <div className="kc-grid" ref={gridRef} data-ui="주제 카드 목록" style={{ gridTemplateColumns: `repeat(${fit.perRow}, minmax(0, 1fr))` }}>
+          <div {...cardGrid(fit)} ref={gridRef} data-ui="주제 카드 목록">
             {sorted.slice(0, cap).map((x) => (
               <TopicCardView key={x.id} pc={pc} onOpen={() => go({ page: 'topic', rid, tid: x.id })} onStar={() => void starTopic(x)} data={{
                 title: x.title, description: x.description, star: x.star, kinds: x.kinds, byStatus: x.byStatus, updated: x.updated,
@@ -497,7 +508,7 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
             </ul>
           </div>
         ) : (
-          <div className="kc-grid" ref={gridRef} data-ui="최근 손댄 노트" style={{ gridTemplateColumns: `repeat(${fit.perRow}, minmax(0, 1fr))` }}>
+          <div {...cardGrid(fit)} ref={gridRef} data-ui="최근 손댄 노트">
             {notes.length === 0 && <NewCard shape="note" label={t('첫 노트 만들기', 'Create the first note')} ui="새 노트" onClick={create} />}
             {shown.map((n) => <NoteCardView key={n.file} rid={rid} row={n} topicTitle={titleOf} onOpen={() => go(routeOfNote(rid, n))} onStar={() => void starNote(n)} />)}
           </div>

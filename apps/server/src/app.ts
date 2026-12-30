@@ -59,7 +59,7 @@ import { registerTutorial } from './routes/tutorial.js'
 import { registerPluginRoutes, setPluginStates, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
 import { registerRecordsPublish } from './routes/recordsPublish.js'
 import { registerSync } from './routes/sync.js'
-import { registerLibrary } from './routes/library.js'
+import { registerLibrary, type LibraryOptions } from './routes/library.js'
 import { registerKnowledge } from './routes/knowledge.js'
 import { registerSubjects } from './routes/subjects.js'
 import { registerStudy } from './routes/study.js'
@@ -137,7 +137,7 @@ import { registerAccount } from './routes/account.js'
 import { setUiSource } from './agentUiFiles.js'
 import { libraryRecordsRoot, moveLibraryRecordsDir } from './libraryRecordsDir.js'
 
-export interface AppOptions {
+export interface AppOptions extends LibraryOptions {
   /** 앱 설정 폴더 (기본 ~/.config/research-workspace) */
   configDir: string
   /** 내장 플러그인 목록 (기본 plugins/index.ts의 SERVER_PLUGINS. 테스트가 바꿔 끼운다) */
