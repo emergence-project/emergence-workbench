@@ -7,7 +7,7 @@ import { caseBrowser } from './boxed.mjs'
 
 // 시작하기 (12/2 공개 배포 준비, Tutorial.tsx · tutorialGuide.tsx): 시작하기 쪽에서 세 단계를 실제 화면으로 따라가 「준비됐습니다」까지 간다.
 //   ① Claude 로그인: 이 맥의 로그인 상태(/api/agent-chats/agents)를 가로채 처음에는 로그인 안 됨 → 설정의 로그인 자리 + 안내 카드 → 로그인됨으로 바꾸면 저절로 돌아온다
-//   ② 폴더 고르기: 노트가 없는 임시 폴더(git 아님)를 등록 창 「이 컴퓨터 폴더」로 등록 → 예제 노트가 생기고 돌아온다
+//   ② 폴더 고르기: 노트가 없는 임시 폴더(git 아님)를 새 프로젝트 창에서 골라 만들기(맥의 폴더 고르기 창은 가로챈다) → 예제 노트가 생기고 돌아온다
 //   ③ 질문: 예제 노트에서 글을 골라 질문 → @claude로 보내기 → 예제 모드의 정해진 에이전트(agentSample.ts)가 답한다 → 답이 펼쳐져 보이고 마치기
 //   끝: 「준비됐습니다」와 「<폴더> 열기」 · 「홈으로」. 건너뛰기와 설정 › 앱 기본정보의 다시 보기도 본다.
 // 단계마다 그림을 shots/first-run/에 남긴다(CI 산출물 shots에 들어간다). 실패한 사례는 그 순간의 그림을 <사례>-fail.png로.
@@ -80,18 +80,19 @@ await caseOf('walk-to-end', async (page) => {
   await row(page, 'Claude 로그인 단계').getByText('name@example.com').waitFor()
   await row(page, '폴더 고르기 단계').locator('.g.blocked').waitFor()
 
-  // ② 등록 창이 「이 컴퓨터 폴더」로 열리고, 노트가 없는 폴더를 등록하면 예제 노트가 생긴다
+  // ② 새 프로젝트 창에서 노트가 없는 폴더를 고르면 예제 노트가 생긴다
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'rw-first-run-'))
   temps.push(dir)
   await fs.writeFile(path.join(dir, 'README.md'), '# 내 폴더\n')
+  await page.route('**/api/researches/pick-folder', (route) => route.fulfill({ json: { path: dir } }))
   await page.locator('[data-ui="시작하기 단계 버튼"]').click()
   const dialog = page.locator('[data-ui="연구 등록 창"]')
   await dialog.waitFor()
-  await dialog.locator('[role="radio"][aria-checked="true"]', { hasText: '이 컴퓨터 폴더' }).waitFor()
   await page.locator('[data-ui="안내 카드"]', { hasText: '폴더 고르기' }).waitFor()
-  await dialog.locator('input.mono').fill(dir)
-  await dialog.locator('input.mono').press('Enter')
-  const add = dialog.locator('.dialog-foot .btn.primary:not(:disabled)', { hasText: '등록' })
+  await dialog.locator('[data-ui="폴더 더 보기"]').click()
+  await page.locator('[data-ui="이 컴퓨터 폴더 고르기"]').click()
+  await dialog.locator('[data-ui="폴더 줄"]', { hasText: path.basename(dir) }).waitFor()
+  const add = dialog.locator('.dialog-foot .btn.primary:not(:disabled)', { hasText: '만들기' })
   await add.waitFor()
   await shot(page, '3-folder-guide')
   await add.click()

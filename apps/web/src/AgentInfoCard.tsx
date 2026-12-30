@@ -54,6 +54,7 @@ function value(p: InfoPatch, f: InfoField): ReactNode {
     case 'image': return p.image ? cardFigurePreview(p.image)?.name ?? p.image.split('/').pop() : none()
     case 'color': return p.color ? PROJECT_COLOR_LABEL[p.color] : t('자동', 'Auto')
     case 'question': return p.question
+    case 'summary': return p.summary || none()
     case 'folders': return p.folders?.length ? <span className="ac-info-lines">{p.folders.map((x) => <span key={x}>{x}</span>)}</span> : none()
   }
 }

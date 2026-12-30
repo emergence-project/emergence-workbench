@@ -9,7 +9,7 @@ import type { ChatItem } from '@rw/core/contract/agentChats'
 import { t } from './i18n.js'
 
 /** 끊기면 결과를 확인해야 하는 도구: 셸 명령(모든 실행기의 셸은 Bash로 온다, agentAcp.ts)과 앱 고치기 대화의 올리기 · 합치기 */
-const COMMAND_TOOLS = new Set(['Bash', 'app_submit', 'app_merge'])
+export const COMMAND_TOOLS = new Set(['Bash', 'app_submit', 'app_merge'])
 /** 명령 머리의 길이 */
 const HEAD = 80
 

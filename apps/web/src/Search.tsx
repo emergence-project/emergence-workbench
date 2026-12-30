@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { LIBRARY_RID } from '@rw/core'
 import { conceptsApi, searchApi, type ConceptRow, type LibraryPaperHit, type RecordHit, type SearchItem, type TextHit } from './api'
-import { shortAuthors } from './PaperFind'
+import { shortAuthors } from './paperPick'
 import { PaperTitle } from './PaperTitle'
 import { GLOBAL_PAGES } from './globalPages'
 import { Icon } from './icons'

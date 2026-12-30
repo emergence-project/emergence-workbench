@@ -241,7 +241,7 @@ const WRAP_FILE = 'rw-wrap-main.tex'
 /** Markdown 노트를 LaTeX로 바꾼 본문 (빌드 폴더에만) */
 const MD_BODY_FILE = 'rw-note-body.tex'
 
-/** \documentclass가 없는 노트: 본문만 두고 머리는 앱의 LaTeX 서식이 붙인다 (10/4 사용자 "본문만 남기고, 컴파일러가 처리하도록") */
+/** \documentclass가 없는 노트: 본문만 두고 머리는 앱의 PDF 서식이 붙인다 (10/4 사용자 "본문만 남기고, 컴파일러가 처리하도록") */
 export { isBodyOnly } from '@rw/core'
 
 /** 연구의 공통 서식 파일 (옛 블록 노트가 읽던 workbench/preamble.tex) */
@@ -438,7 +438,7 @@ async function doCompile(wb: Workbench, key: string, readOptions: () => Manuscri
     // 감싸는 main은 다른 이름(WRAP_FILE)으로 두고 -jobname으로 PDF 이름을 노트와 같게 한다.
     // (TeX는 \input 파일을 빌드 폴더에서 먼저 찾아서, 같은 이름이면 노트 대신 감싸는 main을 다시 부른다)
     let target = path.basename(main)
-    if (md && !template) throw new WorkbenchError(400, t('Markdown 노트는 LaTeX 서식으로 감싸 컴파일합니다. 설정 › 문서의 서식을 확인하세요', 'Markdown notes are compiled inside a LaTeX template. Check Settings › Documents › Templates'))
+    if (md && !template) throw new WorkbenchError(400, t('Markdown 노트는 PDF 서식으로 감싸 컴파일합니다. 설정 › 문서의 서식을 확인하세요', 'Markdown notes are compiled inside a PDF template. Check Settings › Documents › Templates'))
     if (template && (md || isBodyOnly(text))) {
       const own = wb.readResearch().latexMacros
       const macros = own ? path.join(repo, own) : path.join(wb.root, 'macros.tex')

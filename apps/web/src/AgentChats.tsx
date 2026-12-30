@@ -265,7 +265,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const target = app && apps.some((a) => a.id === appPick) ? appPick : ''
   // 고른 프로젝트만 고치고 다른 프로젝트 · 개념노트는 읽기만 (11/19 사용자 결정, '전체' 범위는 없앰). 함께 고칠 프로젝트는 also
   const [also, setAlso] = useState(() => store.get<string[]>('rw-agent-also', [], strings))
-  const here = useChatHere(), [settings, change, picked] = useChatSettings(app ? 'app' : 'project', here.here), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change)
+  const here = useChatHere(), [settings, change, picked] = useChatSettings(app ? 'app' : 'project', here.here, undefined, app ? undefined : projects?.find((p) => p.id === rid)?.chat), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change)
   const more = fixed || app ? [] : also.filter((r) => r !== rid && projects?.some((p) => p.id === r)), scope: ChatScope = app ? { kind: 'app', ...(target && { app: target }) } : { kind: 'project', ...(more.length && { also: more }) }
   const cloudOk = app && !target // 클라우드에는 이 앱의 대화만 맡긴다 (명세 154)
   const start = async (m: ChatMessageBody) => {

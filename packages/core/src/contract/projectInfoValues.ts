@@ -4,12 +4,12 @@ import type { ResearchInfo, ResearchListItem } from './research.js'
 
 export type InfoField = keyof InfoPatch
 /** 카드에 보이는 차례 */
-export const INFO_FIELDS = ['title', 'question', 'kind', 'fields', 'state', 'image', 'color', 'folders'] as const satisfies readonly InfoField[]
+export const INFO_FIELDS = ['title', 'summary', 'question', 'kind', 'fields', 'state', 'image', 'color', 'folders'] as const satisfies readonly InfoField[]
 export type InfoValues = Required<InfoPatch>
 
 /** 지금 값: 이름 · 설명 · 카드 그림 · 고유 폴더는 research.yaml, 나머지는 컴퓨터의 설정 */
-export const infoValues = (r: Pick<ResearchInfo, 'title' | 'question' | 'image' | 'folders'>, p: Pick<ResearchListItem, 'kind' | 'fields' | 'state' | 'color'>): InfoValues =>
-  ({ title: r.title, question: r.question, image: r.image ?? '', folders: r.folders ?? [], kind: p.kind, fields: p.fields, state: p.state, color: p.color ?? null })
+export const infoValues = (r: Pick<ResearchInfo, 'title' | 'question' | 'summary' | 'image' | 'folders'>, p: Pick<ResearchListItem, 'kind' | 'fields' | 'state' | 'color'>): InfoValues =>
+  ({ title: r.title, question: r.question, summary: r.summary ?? '', image: r.image ?? '', folders: r.folders ?? [], kind: p.kind, fields: p.fields, state: p.state, color: p.color ?? null })
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export const infoFieldsOf = (p: InfoPatch): InfoField[] => INFO_FIELDS.filter((k) => p[k] !== undefined)

@@ -3,6 +3,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import { PROJECT_COLORS } from '@rw/core/contract/research'
 import { machineName } from './backup.js'
+import { kindNameOf } from './registrySettings.js'
 import { PROJECT_KINDS, PROJECT_STATES, type ProjectProfile, type ProjectState, type Registry } from './registry.js'
 
 /**
@@ -25,7 +26,7 @@ function profileFrom(r: Record<string, unknown>): ProjectProfile | null {
   if (p && typeof p === 'object') {
     if (!PROJECT_KINDS.includes(p.kind as ProjectProfile['kind']) || !PROJECT_STATES.includes(p.state as ProjectState) || !Array.isArray(p.fields)) return null
     return {
-      kind: p.kind as ProjectProfile['kind'], fields: p.fields.map(String), state: p.state as ProjectState, rail: p.rail === true,
+      kind: p.kind as ProjectProfile['kind'], ...(kindNameOf(p.kindName) && { kindName: kindNameOf(p.kindName)! }), fields: p.fields.map(String), state: p.state as ProjectState, rail: p.rail === true,
       ...(PROJECT_COLORS.includes(p.color as ProjectProfile['color'] & string) && { color: p.color as ProjectProfile['color'] }),
     }
   }
@@ -74,7 +75,7 @@ export async function adoptOtherProfiles(registry: Registry, dir: string, deps: 
     const newest = theirs.filter((o) => o.profile).sort((a, b) => time(b.profileAt) - time(a.profileAt))[0]
     if (newest?.profile && time(newest.profileAt) > time(mine.profileAt)) {
       const p = newest.profile
-      registry.setProfile(r.id, { kind: p.kind, fields: p.fields, state: p.state, rail: p.rail, color: p.color ?? null }, newest.profileAt)
+      registry.setProfile(r.id, { kind: p.kind, kindName: p.kindName && registry.kindNameFree(p.kindName) ? p.kindName : null, fields: p.fields, state: p.state, rail: p.rail, color: p.color ?? null }, newest.profileAt)
       if (JSON.stringify(p) !== JSON.stringify(mine.profile)) changed.push(r.id)
       continue
     }

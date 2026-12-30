@@ -48,6 +48,12 @@ describe('프로젝트 정보 카드의 바꾸기', () => {
     expect(s.setProfile).not.toHaveBeenCalled()
   })
 
+  it('짧은 설명도 research.yaml 쪽 길로 쓴다 (명세 171)', async () => {
+    const s = setup()
+    expect(await applyInfo({ now: { summary: '' }, next: { summary: '무역 품목의 변화' } }, s.store)).toEqual([])
+    expect(s.setInfo).toHaveBeenCalledExactlyOnceWith({ summary: '무역 품목의 변화' }, 'h1')
+  })
+
   it('자동 색(null)과 그림 빼기(빈 글)도 쓴다', async () => {
     const s = setup({ listed: { color: 'teal' } })
     expect(await applyInfo({ now: { color: 'teal' }, next: { color: null } }, s.store)).toEqual([])

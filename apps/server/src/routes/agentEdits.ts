@@ -472,9 +472,9 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
       const r: Revising = { chat: sent.chat, at: s.at, text, prompt: m.prompt, line: sent.line, picked: true, ...(id && { memo: id }) }
       revising.set(s.id, stateOf(r) === 'taken' ? { ...r, taken: true } : r)
       reviseFailed.delete(s.id)
-      const said = heard(s, text)
+      const suggestion = shown(heard(s, text)) // 답은 보낸 때의 상태다: 알림(STATUS.md 쓰기)을 기다리는 사이 끝나도 바뀌지 않는다
       await notify(s.target)
-      return { ok: true, suggestion: shown(said), ...(memo && { file: memo }) }
+      return { ok: true, suggestion, ...(memo && { file: memo }) }
     }
     const origin = opinionChat(ctx.agentChats, s)
     if (origin && ctx.agentChats) {
@@ -490,17 +490,17 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
         if (stateOf(r) === 'taken') revising.set(s.id, { ...r, taken: true })
         else { revising.set(s.id, r); armClaim(s.id, until) }
         reviseFailed.delete(s.id)
-        const file = memoOf(s, text), said = heard(s, text)
+        const file = memoOf(s, text), suggestion = shown(heard(s, text))
         await notify(s.target)
-        return { ok: true, suggestion: shown(said), ...(file && { file }) }
+        return { ok: true, suggestion, ...(file && { file }) }
       } catch (e) {
         revising.delete(s.id)
         app.log.warn(e, '의견을 제안을 만든 대화에 보내지 못해 한 번짜리 실행으로 넘김')
       }
     }
-    const file = oneShot(s, text), said = heard(s, text)
+    const file = oneShot(s, text), suggestion = shown(heard(s, text))
     await notify(s.target)
-    return { ok: true, suggestion: shown(said), file }
+    return { ok: true, suggestion, file }
   })
   /** 보낸 의견을 제안 아래의 말로 남기고 그 제안을 준다 (12/27) */
   const heard = (s: Suggestion, text: string): Suggestion => { addTalk(store(), s.id, { me: true, at: new Date().toISOString(), text }); return suggestionOf(s.id) ?? s }

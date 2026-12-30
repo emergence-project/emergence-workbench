@@ -171,6 +171,8 @@ export interface AppOptions {
   personalDir?: string
   /** 앱 자신의 업데이트(설정 화면). 실사용만: 저장소 위치, 지금 돌고 있는 커밋, 설치·빌드·재시작 방법 */
   appRepo?: { root: string; running: string; steps: UpdateSteps }
+  /** 내려받은 앱의 서버도 앱이 다시 켜질 때 에이전트를 살려 둔다 (명세 162). 맥의 서비스는 적지 않아도 그렇다. quits = 이 서버가 끝나는 것은 앱을 끝내는 것이다 */
+  agentKeeper?: { quits: boolean }
   /** 소개의 업데이트 날짜 · 제목을 읽는 앱 저장소 (없으면 appRepo). 예제 모드도 지금 코드의 git 기록을 읽기만 한다 */
   aboutRepo?: { root: string; running: string }
   /**
@@ -378,7 +380,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     } catch { /* 없는 연구 */ }
   }
   app.addHook('onClose', async () => { await Promise.all([...sourceWatchers.values()].map((w) => w.close())) })
-  // research.yaml에 agent-status: true인 프로젝트는 바뀔 때마다 workbench/STATUS.md를 다시 쓴다 (잠시 모아서)
+  // research.yaml에 agent-status: false를 적지 않은 프로젝트는 바뀔 때마다 workbench/STATUS.md를 다시 쓴다 (잠시 모아서)
   const statusTimers = new Map<string, ReturnType<typeof setTimeout>>()
   function scheduleStatus(rid: string) {
     clearTimeout(statusTimers.get(rid))
