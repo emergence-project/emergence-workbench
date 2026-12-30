@@ -21,6 +21,10 @@ import { recordMarkLook, recordRevealRange } from './recordHelpers'
 import { keepLineBreaks } from './lineBreaks'
 import { openNote, placeInsert } from './noteInsert'
 import { t } from './i18n'
+import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_SCOPE } from './api'
+import { Button } from './parts/Button'
+import { addPictures, pictureTypes, type PendingPicture } from './notePictures'
 
 /**
  * 개념노트 본문 고치기 (3단계 편집기).
@@ -31,7 +35,7 @@ import { t } from './i18n'
  */
 type Mode = 'live' | 'split' | 'source'
 
-export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('한두 문장 요약부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with a one or two sentence summary. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, noteTitle, at, replace, around, caret, summary = false }: {
+export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('한두 문장 요약부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with a one or two sentence summary. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, sharedPictures, noteTitle, at, replace, around, caret, summary = false }: {
   initial: string; options: RenderOptions; onSave(body: string): void; onCancel(dirty: boolean): void
   /**
    * 보기는 노트 머리줄이 가진다 (10/10 노트 화면 틀): 원문(source) · 원문과 미리보기(split) · 미리보기(live, 커서가 있는 줄만 원문).
@@ -66,6 +70,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
    */
   replace?: React.RefObject<((body: string) => void) | null>
   /** 프로젝트 노트: [@ 인용 찾기가 이 프로젝트 bib의 키도 함께 보인다 */
+  sharedPictures?: boolean
   rid?: string
 }) {
   const host = useRef<HTMLDivElement>(null)
@@ -77,6 +82,20 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   recordsRef.current = records
   const [text, setText] = useState(initial)
   const [shown, setShown] = useState(initial)
+  const scope = sharedPictures || rid === LIBRARY_RID ? LIBRARY_SCOPE : rid
+  const input = useRef<HTMLInputElement>(null)
+  const pending = useRef(new Set<PendingPicture>())
+  const [uploading, setUploading] = useState(0)
+  const add = (v: EditorView, files: File[], at = v.state.selection.main.head) => {
+    if (!scope || !files.length) return
+    const point = { at }
+    pending.current.add(point)
+    setUploading(pending.current.size)
+    void addPictures(v, scope, files, point, () => view.current === v).finally(() => {
+      pending.current.delete(point)
+      if (view.current === v) setUploading(pending.current.size)
+    })
+  }
   const cb = useRef({ onSave, onCancel, initial, onChange })
   cb.current = { onSave, onCancel, initial, onChange }
 
@@ -100,6 +119,29 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
         doc: initial,
         extensions: [
           highlightActiveLine(),
+          ...(scope ? [Prec.highest(EditorView.domEventHandlers({
+            dragover(e) {
+              if (!e.dataTransfer?.types.includes('Files')) return false
+              e.preventDefault()
+              e.dataTransfer.dropEffect = 'copy'
+              return true
+            },
+            drop(e, editor) {
+              if (!e.dataTransfer?.files.length) return false
+              e.preventDefault()
+              const at = editor.posAtCoords({ x: e.clientX, y: e.clientY }, false)
+              editor.dispatch({ selection: { anchor: at } })
+              editor.focus()
+              add(editor, [...e.dataTransfer.files], at)
+              return true
+            },
+            paste(e, editor) {
+              if (!e.clipboardData?.files.length) return false
+              e.preventDefault()
+              add(editor, [...e.clipboardData.files])
+              return true
+            },
+          }))] : []),
           history(),
           // markdown()의 Enter(목록 잇기)보다 앞에 둔다: 목록은 코멘트 입력란과 같은 규칙으로. 자동 완성의 Enter(highest)는 그대로 먼저
           Prec.high(keymap.of([{ key: 'Enter', run: continueListItem }])),
@@ -137,6 +179,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
             },
           }),
           EditorView.updateListener.of((u) => {
+            if (u.docChanged) for (const point of pending.current) point.at = u.changes.mapPos(point.at, -1)
             if (u.docChanged) { const t = keepLineBreaks(u.state.doc.toString(), cb.current.initial); setText(t); cb.current.onChange?.(t) }
             if (u.selectionSet) selected(u.view)
           }),
@@ -218,6 +261,14 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   }
   return (
     <div className={`cn-edit ${mode === 'live' ? 'cn-edit-live' : mode === 'split' ? 'cn-edit-split' : 'cn-edit-source'}${notePreview ? ' md-note-preview' : ''}`} data-ui="개념노트 편집기">
+      {scope && <div className="cn-picture-tools">
+        <Button type="button" sm data-ui="노트 그림 삽입" onClick={() => input.current?.click()}>{t('그림 삽입', 'Insert image')}</Button>
+        <input ref={input} type="file" multiple hidden accept={pictureTypes} onChange={e => {
+          if (view.current && e.target.files?.length) { view.current.focus(); add(view.current, [...e.target.files]) }
+          e.target.value = ''
+        }} />
+        <span className="muted" role="status">{uploading ? t('그림 저장 중…', 'Saving images…') : t('파일을 본문에 놓거나 복사한 그림을 붙여넣으세요.', 'Drop files into the text or paste a copied image.')}</span>
+      </div>}
       <div className="cn-edit-panes">
         <div className="cn-edit-src" ref={host} />
         {mode === 'split' && <div ref={preview} className="cn-edit-preview page-body cn-body" onMouseUp={selectPreview} onKeyUp={(event) => { if (event.key === 'Shift' || event.shiftKey) selectPreview() }}><RecordContext.Provider value={previewRecords}>{notePreview ? <NoteMarkdown text={shown} options={options} asset={asset} title={noteTitle} /> : <ObsidianMarkdown text={shown} options={options} />}</RecordContext.Provider></div>}

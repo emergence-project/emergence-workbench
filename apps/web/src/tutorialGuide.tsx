@@ -36,10 +36,11 @@ export function useTutorial(poll = false) {
   return useQuery({ queryKey: qk.tutorial, queryFn: tutorialApi.get, refetchInterval: poll ? 2000 : false })
 }
 
-/** 이 맥의 Claude Code가 깔렸는지 · 로그인했는지 (설정 › 에이전트 계정의 「기기 기본 로그인」 줄과 같은 값). ① 동안은 3초마다 */
-export function useClaudeLogin(poll = false) {
-  const kinds = useQuery({ queryKey: qk.agentKinds, queryFn: () => agentChatsApi.agents(), staleTime: poll ? 0 : 5 * 60_000, refetchInterval: poll ? 3000 : false }).data
-  return kinds?.find((k) => k.id === 'claude-code')
+/** 이 컴퓨터에서 로그인한 Claude 또는 Codex (설정 › 에이전트 계정의 「기기 기본 로그인」 줄과 같은 값). ① 동안은 3초마다 */
+export function useTutorialLogin(poll = false) {
+  const kinds = useQuery({ queryKey: qk.agentKindsHere, queryFn: () => agentChatsApi.agents(true), staleTime: poll ? 0 : 5 * 60_000, refetchInterval: poll ? 3000 : false }).data
+  return kinds?.find((k) => k.id === 'codex' && k.installed && k.login === true)
+    ?? kinds?.find((k) => k.id === 'claude-code' && k.installed && k.login === true)
 }
 
 /** ① 로그인 화면으로: 설정 › 에이전트 › 계정 (Claude 로그인이 있는 곳) */
@@ -190,16 +191,13 @@ const back = () => { setStep(null); go({ page: 'start' }) }
 
 /** ① 설정 › 에이전트 › 계정: 「터미널에서 로그인」(이 맥의 Claude Code 기본 로그인). 로그인되면 저절로 돌아간다 */
 function LoginGuide({ route }: { route: Route }) {
-  const claude = useClaudeLogin(true)
-  useEffect(() => { if (claude?.login === true) back() }, [claude?.login])
+  const connected = useTutorialLogin(true)
+  useEffect(() => { if (connected) back() }, [connected])
   if (!(route.page === 'settings' && route.part === 'agents')) return null
-  const missing = claude && !claude.installed && !claude.bundled
   return <>
-    <GuideMark selectors={['[data-ui="터미널에서 로그인"]', '[data-ui="기기별 계정"]']} tip={t('여기를 누르세요', 'Press here')} />
-    <GuideCard at={0} title={t('Claude 로그인', 'Sign in to Claude')} onSkip={skip} actions={<Button onClick={back}>{t('시작하기로', 'Back to First steps')}</Button>}>
-      {missing
-        ? t('이 컴퓨터에 Claude Code가 없습니다. 표의 복사 단추로 깔 명령을 복사해 터미널에서 돌린 뒤 로그인하세요. 로그인되면 자동으로 다음 단계로 넘어갑니다.', 'Claude Code is not on this computer. Copy the install command from the table, run it in a terminal, then sign in. Once you are signed in, the next step opens by itself.')
-        : t('에이전트가 쓸 계정입니다. 「터미널에서 로그인」을 누르면 앱 안 터미널에 로그인 명령이 들어갑니다. Enter를 누르면 브라우저에서 Claude에 로그인하고, 로그인되면 자동으로 다음 단계로 넘어갑니다.', 'The account the agent uses. "Sign in in terminal" puts the sign-in command in the app\'s terminal. Press Enter to sign in to Claude in the browser; once you are signed in, the next step opens by itself.')}
+    <GuideMark selectors={['[data-ui="ChatGPT로 연결"] button', '[data-ui="터미널에서 로그인"]', '[data-ui="기기별 계정"]']} tip={t('여기를 누르세요', 'Press here')} />
+    <GuideCard at={0} title={t('ChatGPT 또는 Claude 로그인', 'Sign in to ChatGPT or Claude')} onSkip={skip} actions={<Button onClick={back}>{t('시작하기로', 'Back to First steps')}</Button>}>
+      {t('ChatGPT는 이 컴퓨터의 Codex 줄에서 「ChatGPT로 연결」을 누르세요. 앱 비밀번호를 입력하고 브라우저에서 로그인합니다. 첫 연결에는 「계정 추가」나 API 키가 필요 없습니다. Claude는 「터미널에서 로그인」을 누르고 Enter를 누르세요.', 'For ChatGPT, select Connect ChatGPT in the Codex row on this computer. Enter your app password and sign in in the browser. No extra account or API key is needed. For Claude, select Sign in in terminal and press Enter.')}
     </GuideCard>
   </>
 }
