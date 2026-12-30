@@ -110,7 +110,7 @@ export function callsOf(tc: Json): AcpCall[] {
   if (kind === 'edit' || kind === 'move') {
     const files = paths.length ? paths : [p]
     if (typeof raw.content === 'string' && !('old_string' in raw)) return files.map((f) => ({ tool: 'Write', input: { file_path: f, content: raw.content } }))
-    return files.map((f) => ({ tool: 'Edit', input: { file_path: f, old_string: str(raw.old_string) || str(raw.oldString), new_string: str(raw.new_string) || str(raw.newString) } }))
+    return files.map((f) => ({ tool: 'Edit', input: { file_path: f, old_string: str(raw.old_string) || str(raw.oldString), new_string: str(raw.new_string) || str(raw.newString) || str(raw.patchText) } }))
   }
   if (kind === 'read' || kind === 'search') return [{ tool: kind === 'search' ? 'Grep' : 'Read', input: { file_path: p, ...(kind === 'search' && { pattern: str(raw.pattern) || str(tc.title) }) } }]
   if (kind === 'fetch') return [{ tool: str(raw.query) ? 'WebSearch' : 'WebFetch', input: { url: str(raw.url) || str(raw.prompt) || str(tc.title), query: str(raw.query) } }]

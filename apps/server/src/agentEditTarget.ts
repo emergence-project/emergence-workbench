@@ -8,10 +8,12 @@ import { cleanInfo } from './agentEditsInfo.js'
 import { infoOf, noteFile, patchFrontmatter, readConceptMd, setReview, writeConceptWithInfo } from './conceptNotes.js'
 import { assertUnlocked } from './docs.js'
 import { hashOf, writeAtomic } from './fsutil.js'
+import { taskPath } from './tasks.js'
 import { guideNotNote } from './guideLocks.js'
 import { t } from './i18n.js'
 import { listNotes, writeNoteHead, type NoteRow } from './noteList.js'
 import { isOperatingFile, readOperatingDoc } from './operatingDocs.js'
+import { readTaskText, writeTaskText } from './taskText.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 
 export interface TargetState {
@@ -48,6 +50,7 @@ export function readTarget(io: TargetIo, t0: EditTarget, fresh = true, locked = 
     if (!locked) assertUnlocked({ locked: c.meta.locked })
     return { locked: c.meta.locked === true, title: c.meta.title || t0.id, text: `${infoText(infoOf(c.meta))}\n\n${c.body}`, hash: c.hash, confirmed: c.checked !== 'none', checked: c.checked === 'ok' }
   }
+  if (t0.kind === 'task') return { ...readTaskText(io.wbOf(t0.rid), t0.id), confirmed: true, checked: false, locked: false }
   if (!fresh) { try { return readNote(io, t0, false, locked) } catch { /* 아래에서 새로 읽는다 */ } }
   return readNote(io, t0, true, locked)
 }
@@ -75,7 +78,7 @@ function readNoteFile(wb: Workbench, file: string): { content: string; hash: str
 
 /** 고칠 파일의 절대 경로 (에이전트 저장 커밋) */
 export function targetFile(io: TargetIo, t0: EditTarget): string {
-  return t0.kind === 'concept' ? noteFile(io.lib, t0.id) : noteAbs(io.wbOf(t0.rid), fileOf(io, t0).file)
+  return t0.kind === 'concept' ? noteFile(io.lib, t0.id) : t0.kind === 'task' ? taskPath(io.wbOf(t0.rid), t0.id) : noteAbs(io.wbOf(t0.rid), fileOf(io, t0).file)
 }
 
 /** 고칠 파일: 운영 문서는 노트 목록에 없으므로 제 폴더에서 찾는다 */
@@ -104,6 +107,7 @@ export function writeTarget(io: TargetIo, t0: EditTarget, text: string, baseHash
     for (const f of changedFields(now, info)) changed[f] = info[f]
     return writeConceptWithInfo(io.lib, t0.id, { ...now, ...cleanInfo(changed, now) }, body, baseHash).hash
   }
+  if (t0.kind === 'task') return writeTaskText(io.wbOf(t0.rid), t0.id, text, baseHash)
   const row = fileOf(io, t0)
   assertUnlocked(row)
   const wb = io.wbOf(t0.rid)
@@ -117,6 +121,7 @@ export function writeTarget(io: TargetIo, t0: EditTarget, text: string, baseHash
 
 /** 에이전트의 제안을 승인한 뒤 ✓를 남긴다 (명세 156 Q10): 사용자가 읽고 승인한 글이므로 지금 본문을 오늘 확인한 것으로 적는다. 새 hash를 돌려준다 */
 export function keepChecked(io: TargetIo, t0: EditTarget, hash: string): string {
+  if (t0.kind === 'task') return hash
   if (t0.kind === 'concept') return patchFrontmatter(io.lib, t0.id, hash, (doc, body) => setReview(doc, 'ok', body)).hash
   writeNoteHead(io.wbOf(t0.rid), noteRow(io, t0).file, { review: 'ok' })
   io.rows?.delete(t0.rid)

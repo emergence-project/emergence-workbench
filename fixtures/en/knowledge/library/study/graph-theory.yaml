@@ -1,0 +1,69 @@
+title: Graph Theory
+kind: 강의
+summary: Prove the main results on planar graphs and coloring once before the spring exam
+due: {date: 2027-05-16, name: Exam day}
+from: sample-research
+about:
+  goal:
+    - Prove the five color theorem without looking
+    - Pick the right tool for a coloring problem
+  scope: [Planar graphs, Coloring, Discharging]
+  out: [The computer proof of the four color theorem]
+  level: I know the definitions. Discharging is new to me.
+  how: One lecture week over two days, writing notes on the second day.
+  agent: ["Give hints only where I am stuck, not full proofs", Add one small example graph to each explanation]
+refs:
+  - {key: doeStructurePlanar2004, use: 주교재}
+  - {key: ipsumListColoringPlanar2015, use: 보충}
+  - {text: Lecture notes, url: https://example.org/graph-theory, use: 목차의 근거}
+do:
+  - Check the exam registration date
+chapters:
+  - title: Graphs and planar embeddings
+    group: Planar graphs
+    state: 끝
+    days: [2026-12-17, 2026-12-18]
+    goals:
+      - Define planar graphs and their embeddings
+    read:
+      - key: doeStructurePlanar2004
+        at: §1–2
+        done: true
+    concepts:
+      - id: planar-graph
+        done: true
+      - id: graph-coloring
+        done: true
+  - title: Euler's formula
+    group: Planar graphs
+    state: 끝
+    days: [2026-12-23, 2026-12-25]
+  - title: Kempe chains and the five color theorem
+    group: Coloring
+    state: 읽는 중
+    days: [2026-12-26, 2026-12-28]
+    goals:
+      - Prove the five color theorem with Kempe chains
+      - Say why the same argument fails for four colors
+    read:
+      - key: doeStructurePlanar2004
+        at: §3
+        done: true
+      - text: Lecture notes, week 3
+        url: https://example.org/graph-theory/week3
+    concepts:
+      - id: discharging-method
+        done: true
+      - kempe-chain
+      - four-color-theorem
+    do:
+      - text: Rewrite the proof of the five color theorem without figures
+        done: true
+      - Swap a Kempe chain by hand on the wheel graph W5
+  - title: Discharging
+    group: Coloring
+    read:
+      - key: ipsumListColoringPlanar2015
+    concepts: [discharging-method]
+  - title: List coloring
+    group: Coloring

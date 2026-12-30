@@ -1,3 +1,20 @@
-/** 공부(책 · 강의)의 종류와 장 상태 (11/10, 라이브러리 study/<id>.yaml). 화면이 zod 없이 쓰게 계약 밖에 둔다 */
+/** 공부 주제의 종류와 장 상태 (11/10, 라이브러리 study/<id>.yaml). 화면이 zod 없이 쓰게 계약 밖에 둔다 */
 export const STUDY_KINDS = ['책', '강의'] as const
 export const STUDY_STATES = ['아직', '읽는 중', '끝'] as const
+
+/** 주제 설명의 칸 (명세 181). 화면에 보이는 차례 그대로이고, why(계기)는 적은 주제에서만 보인다 */
+export const STUDY_ABOUT = ['goal', 'scope', 'out', 'why', 'level', 'how', 'agent'] as const
+export type StudyAboutKey = (typeof STUDY_ABOUT)[number]
+/** 에이전트가 읽을 이름 */
+const ABOUT_EN: Record<StudyAboutKey, string> = { goal: 'Goal', scope: 'Scope', out: 'Out of scope', why: 'Why it started', level: 'What the user already knows', how: 'How the user studies', agent: 'How to help (instructions for you)' }
+
+/** 주제 설명을 에이전트에게 줄 글로 (명세 181 C11): 이 주제에서 연 대화와 도구 study_chapter가 같은 글을 쓴다. 적은 것이 없으면 빈 글 */
+export function studyBrief(b: { title: string; summary?: string; due?: { date: string; name?: string }; about?: Partial<Record<StudyAboutKey, string[]>> }): string {
+  const parts = STUDY_ABOUT.flatMap((k) => (b.about?.[k]?.length ? [`${ABOUT_EN[k]}:\n${b.about[k].map((x) => `- ${x}`).join('\n')}`] : []))
+  if (!b.summary && !b.due && !parts.length) return ''
+  return [`Study topic: ${b.title}`, ...(b.summary ? [b.summary] : []), ...(b.due ? [`Finish by: ${b.due.date}${b.due.name ? ` (${b.due.name})` : ''}`] : []), ...parts].join('\n')
+}
+
+/** 참고 자료의 쓰임 (파일에 적는 값). 사람이 적은 다른 말도 그대로 둔다 */
+export const STUDY_MAIN_REF = '주교재'
+export const STUDY_REF_USES = [STUDY_MAIN_REF, '목차의 근거', '문제', '보충'] as const

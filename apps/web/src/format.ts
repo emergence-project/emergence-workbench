@@ -73,10 +73,10 @@ const preferred = (id: string): ProjectColor => {
 }
 let assigned = new Map<string, ProjectColor>()
 /**
- * 프로젝트 목록을 받을 때마다 색을 다시 정한다 (App이 부른다). 고른 색은 그대로, 자동은 id에서 정한 색이되
+ * 목록에 색을 나눈다. 고른 색은 그대로, 자동은 id에서 정한 색이되
  * 다른 프로젝트가 이미 쓰는 색이면 다음 색으로. 처음 일곱이 다 쓰였으면 더한 일곱에서 (열넷이 다 쓰였으면 겹친다). 자동은 id 순서로 정해 목록 순서를 바꿔도 색이 그대로다.
  */
-export function setProjectColors(list: { id: string; color?: ProjectColor }[]): void {
+export function shareColors(list: { id: string; color?: ProjectColor }[]): Map<string, ProjectColor> {
   const next = new Map<string, ProjectColor>()
   const taken = new Set<ProjectColor>()
   for (const r of list) if (r.color) { next.set(r.id, r.color); taken.add(r.color) }
@@ -86,8 +86,10 @@ export function setProjectColors(list: { id: string; color?: ProjectColor }[]): 
     const c = free ?? preferred(r.id)
     next.set(r.id, c); taken.add(c)
   }
-  assigned = next
+  return next
 }
+/** 프로젝트 목록을 받을 때마다 색을 다시 정한다 (App이 부른다) */
+export function setProjectColors(list: { id: string; color?: ProjectColor }[]): void { assigned = shareColors(list) }
 /** 그 프로젝트의 색 (setProjectColors 전이면 id에서 정한 색) */
 export function projectColor(id: string, chosen?: ProjectColor | null): string {
   return PROJECT_COLOR_HEX[chosen ?? assigned.get(id) ?? preferred(id)]

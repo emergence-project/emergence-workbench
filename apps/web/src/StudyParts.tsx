@@ -1,0 +1,65 @@
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { StudyPart } from '@rw/core/contract/study'
+import type { StudyBookRow, StudyState } from './api'
+import { projectColor, shareColors } from './format'
+import { Icon } from './icons'
+import { t } from './i18n'
+import { Button, IconButton } from './parts/Button'
+import { cx } from './parts/cx'
+import { go } from './router'
+import { nowIndex } from './studyModel'
+
+/** 공부의 여러 화면이 함께 쓰는 작은 것들 */
+
+export function Bar({ value }: { value: number }) {
+  return <span className="st-bar" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></span>
+}
+export const percent = (done: number, all: number) => (all ? Math.round((100 * done) / all) : 0)
+
+/** 장의 표시: 아직은 빈 동그라미, 읽는 중은 진행 점, 끝은 체크 */
+export const Mark = ({ state }: { state: StudyState }) => <i className={cx('st-mark', state === '읽는 중' && 'reading', state === '끝' && 'done')} aria-hidden>{state === '끝' && Icon.check}</i>
+
+/** 장마다 한 칸: 끝낸 장은 진하게, 읽는 장은 반만. 칸이 너무 잘아지는 만큼 많으면 막대 하나로 */
+export const Steps = ({ parts, max }: { parts: StudyPart[]; max: number }) => parts.length > max ? <Bar value={percent(parts.filter((p) => p.state === '끝').length, parts.length)} />
+  : <span className="st-steps" aria-hidden>{parts.map((p, i) => <i key={i} className={p.state === '끝' ? 'done' : p.state === '읽는 중' ? 'reading' : ''} />)}</span>
+export const countOf = (b: StudyBookRow) => t(`${b.done}/${b.chapters}장`, `${b.done}/${b.chapters} ch.`)
+
+/** 주제의 첫 글자. 색은 주제들이 나눠 갖는다 (monoColors) */
+export const Mono = ({ b, colors }: { b: StudyBookRow; colors: ReturnType<typeof monoColors> }) => <span className="st-mono" style={{ ['--pc' as string]: projectColor('', colors.get(b.id)) }} aria-hidden>{[...b.title][0]}</span>
+export const monoColors = (books: StudyBookRow[]) => shareColors(books.map((b) => ({ id: b.id })))
+
+export function GoOn({ b, className }: { b: StudyBookRow; className?: string }) {
+  const at = nowIndex(b.parts)
+  return at < 0 ? null : <IconButton className={cx('st-go', className)} data-ui="이어서 하기" data-ui-item={b.title} data-tip={t('이어서 하기', 'Continue')} aria-label={t(`${b.title} 이어서 하기`, `Continue ${b.title}`)}
+    onClick={(e) => { e.stopPropagation(); go({ page: 'study', book: b.id, chapter: at + 1 }) }}>{Icon.play}</IconButton>
+}
+
+/** 절 하나: 이름 · 수 · 오른쪽 끝의 ＋. ＋를 누르면 아래에 더하는 줄이 열린다 */
+export function Sec({ ui, name, n, add, adding, children }: { ui: string; name: string; n?: ReactNode; add?: string; adding?(close: () => void): ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section className="st-sec" data-ui={ui}>
+      <div className="st-sec-h"><h3>{name}</h3>{!!n && <span className="muted">{n}</span>}<span className="sp" />
+        {add && <IconButton sm on={open} aria-expanded={open} data-tip={add} aria-label={add} onClick={() => setOpen(!open)}>{Icon.plus}</IconButton>}</div>
+      {children}
+      {open && adding?.(() => setOpen(false))}
+    </section>
+  )
+}
+
+/** 한 줄 적어 더하기. Enter는 더하고 다음 줄을 기다리고, Esc는 닫는다. onAdd가 거짓을 주면 글을 남긴다 */
+export function AddLine({ label, placeholder, onAdd, onClose, children }: { label: string; placeholder: string; onAdd(text: string): Promise<boolean>; onClose(): void; children?: ReactNode }) {
+  const [text, setText] = useState('')
+  const submit = async () => { if (text.trim() && await onAdd(text.trim())) setText('') }
+  const keys = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { e.stopPropagation(); onClose() }
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void submit() }
+  }
+  return (
+    <div className="st-add">
+      <input autoFocus aria-label={label} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={keys} />
+      {children}
+      <Button sm disabled={!text.trim()} onClick={() => void submit()}>{t('추가', 'Add')}</Button>
+    </div>
+  )
+}

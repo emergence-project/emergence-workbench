@@ -203,6 +203,32 @@ describe('대화를 서버에서', () => {
     await app.close()
   })
 
+  it('이 컴퓨터에서 도는 중앙은 이 컴퓨터의 하위 대화를 chat_list로 보고 다룬다. 서버의 대화는 서버로 (12/30 피드백 「chat_send」)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac Studio', url: 'https://studio.example.ts.net' })
+    const calls: string[] = []
+    const kid = (id: string, updated: string) => ({ id, rid: '_app', title: id, state: 'idle', updated, archived: false })
+    const fake: typeof fetch = async (input, init) => {
+      calls.push(`${init?.method ?? 'GET'} ${new URL(String(input)).pathname}`)
+      return new Response(JSON.stringify({ id: 'c-server', kids: [kid('s1', '2026-12-29T09:00:00Z')], app: true }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    setLocalChats(app, { has: (id) => id === 'here1', list: () => [], kids: () => [kid('here1', '2026-12-29T10:00:00Z') as never] })
+    const agent = { 'x-rw-agent': 'claude-code' }
+    const ids = async (headers: Record<string, string>) => (await app.inject({ method: 'GET', url: '/api/agent-central', headers })).json().kids.map((k: { id: string }) => k.id)
+    expect(await ids(agent)).toEqual(['here1', 's1'])
+    // 화면은 서버의 중앙 그대로
+    expect(await ids({})).toEqual(['s1'])
+    for (const [act, rest] of [['send', { text: '멈춰' }], ['answer', { ask: 'a1', answer: 'deny' }], ['close', { summary: '끝' }], ['move', {}]] as const) {
+      const n = calls.length, post = (id: string) => app.inject({ method: 'POST', url: `/api/agent-central/${act}`, payload: { id, ...rest }, headers: agent })
+      await post('here1')
+      expect(calls, act).toHaveLength(n)
+      await post('s1')
+      expect(calls.at(-1)).toBe(`POST /api/agent-central/${act}`)
+    }
+    await app.close()
+  })
+
   it('사용자만 하는 길은 에이전트의 요청이면 하나도 서버로 넘기지 않는다: 라우트가 거절하는 길을 코드에서 모아 견준다', async () => {
     // 넘기면 에이전트의 표시가 떨어져 서버가 화면의 요청으로 본다. 새 카드의 길을 SCREEN_ONLY에 빠뜨리면 여기서 걸린다 (12/26 피드백 14:05)
     const routes = path.join(import.meta.dirname, 'routes')

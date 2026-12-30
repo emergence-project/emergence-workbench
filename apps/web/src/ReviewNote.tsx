@@ -27,9 +27,10 @@ import { drawer, flowOf, rawDraw, showBlocks, showWoven, sourceFlow, spotsOf, ty
 import { groupMenu } from './ReviewPane'
 import { go } from './router'
 import { beginBodyEdit, routeOfTarget, showSuggestionSpot } from './suggestionView'
+import { useTasks } from './WorkTasks'
 
 /** 그린 글로 볼 수 있는 대상: 개념노트와 .md 노트. LaTeX 노트는 원문 그대로 */
-const isMarkdown = (tg: EditTarget) => tg.kind === 'concept' || tg.file.endsWith('.md')
+const isMarkdown = (tg: EditTarget) => tg.kind !== 'note' || tg.file.endsWith('.md')
 /** 옛 배치(notes/)와 주제 폴더 경로가 섞여도 노트 폴더 이름으로 맞춘다 */
 const folder = (f: string) => f.split('/').slice(-2).join('/')
 
@@ -42,7 +43,8 @@ interface NoteProps { note: NoteToReview; scope: string; topic?: string; open: b
  */
 export function ReviewNote(p: NoteProps) {
   if (!p.open) return <section className="rvn is-closed" data-ui="검토할 노트" data-ui-item={p.note.title} data-note={p.note.key}><NoteHead {...p} /></section>
-  return p.note.target.kind === 'note' ? <OfNote {...p} rid={p.note.target.rid} file={p.note.target.file} /> : <OfConcept {...p} id={p.note.target.id} />
+  const tg = p.note.target
+  return tg.kind === 'note' ? <OfNote {...p} rid={tg.rid} file={tg.file} /> : tg.kind === 'task' ? <OfTask {...p} rid={tg.rid} id={tg.id} /> : <OfConcept {...p} id={tg.id} />
 }
 
 /** 노트의 본문: 문단을 여기서 떼어 보인다 (수식 · 인용 번호가 노트와 같게). 받지 못하면 바뀐 문단만 따로 그린다 */
@@ -54,6 +56,12 @@ function OfNote({ rid, file, ...p }: NoteProps & { rid: string; file: string }) 
 function OfConcept({ id, ...p }: NoteProps & { id: string }) {
   const text = useQuery({ queryKey: qk.agentEditText(p.scope, p.note.key), queryFn: () => conceptsApi.read(id).then((r) => r.body) }).data
   return <OpenNote {...p} text={text} options={useConceptRender()} />
+}
+
+/** 작업의 글 (명세 156 PR 5): 사용자가 쓴 문단을 보고가 바꾸려 한 제안. 다섯 절의 전체 글을 보인다 */
+function OfTask({ rid, id, ...p }: NoteProps & { rid: string; id: string }) {
+  const text = useTasks(rid).tasks.find((x) => x.id === id)?.body
+  return <OpenNote {...p} text={text} options={useConceptRender(rid)} />
 }
 
 function OpenNote({ text = '', options, ...p }: NoteProps & { text?: string; options: RenderOptions }) {
@@ -140,7 +148,7 @@ function NoteHead({ note, topic, open, onToggle, menu = [], applied, action }: N
   return (
     <div className="rvn-head" onClick={(e) => { if (!open && !(e.target instanceof Element && e.target.closest('button'))) onToggle() }}>
       <IconButton sm className="tip-start" data-ui="펼치기 버튼" aria-expanded={open} data-tip={fold} aria-label={`${fold} — ${note.title}`} onClick={onToggle}>{open ? Icon.collapse : Icon.expand}</IconButton>
-      <h2><TextButton inherit data-ui="노트 열기" title={note.target.kind === 'note' ? note.target.file : undefined} aria-label={t(`노트 열기 — ${note.title}`, `Open note: ${note.title}`)} onClick={() => go(routeOfTarget(note.target))}>{note.title}</TextButton></h2>
+      <h2><TextButton inherit data-ui="노트 열기" title={note.target.kind !== 'concept' ? note.target.file : undefined} aria-label={note.target.kind === 'task' ? t(`작업 열기 — ${note.title}`, `Open task: ${note.title}`) : t(`노트 열기 — ${note.title}`, `Open note: ${note.title}`)} onClick={() => go(routeOfTarget(note.target))}>{note.title}</TextButton></h2>
       {topic && <span className="rvn-topic">{topic}</span>}
       <span className="sp" />
       <span className="rvn-n">{t(`제안 ${note.count}개`, note.count === 1 ? '1 suggestion' : `${note.count} suggestions`)}</span>

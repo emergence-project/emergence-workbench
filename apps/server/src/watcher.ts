@@ -56,7 +56,7 @@ export type WorkbenchEvent =
   /** research.yaml sources의 파일(작업 목록·검토 문서·참고문헌)이 바뀜. 작업 탭·개괄이 다시 읽는다 */
   | { type: 'sources'; research: string }
   /** 공용 라이브러리 파일이 바뀜. 어느 프로젝트의 것도 아니다. file은 라이브러리 기준 경로 */
-  | { type: 'library'; research: null; part: 'concepts' | 'figures' | 'papers' | 'records'; file: string }
+  | { type: 'library'; research: null; part: 'concepts' | 'figures' | 'papers' | 'records' | 'study'; file: string }
 
 /** workbench 안의 어떤 파일인지. 알림 대상이 아니면 null */
 export function classify(root: string, file: string): Target | null {
@@ -71,6 +71,7 @@ export function classify(root: string, file: string): Target | null {
   if (rel.length === 2 && a === 'tasks' && b!.endsWith('.md')) return { type: 'tasks', id: b!.slice(0, -3) }
   // 작업 옆의 실행 기록: 작업 문서의 부록과 근거의 사실이 다시 읽는다 (명세 107 C10)
   if (rel.length === 2 && a === 'tasks' && b!.endsWith('.runs.jsonl')) return { type: 'tasks', id: b!.slice(0, -'.runs.jsonl'.length) }
+  if (rel.length === 2 && a === 'tasks' && b!.endsWith('.attempts.jsonl')) return { type: 'tasks', id: b!.slice(0, -'.attempts.jsonl'.length) }
   if (rel.length === 3 && a === 'problems' && rel[2]!.endsWith('.yaml')) return { type: 'problems' }
   if (a === 'outputs' && rel.length >= 3) return { type: 'outputs' }
   if (rel.length === 1 && a === 'research.yaml') return { type: 'research' }
