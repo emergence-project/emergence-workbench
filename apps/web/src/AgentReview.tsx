@@ -35,14 +35,22 @@ export function useReviewers(worker?: string, here = false): Reviewer[] {
   return (kinds ?? []).filter((k) => k.installed && k.login !== false && !k.existingOnly && (!worker || k.id !== agentOf(worker))).map((k) => k.id)
 }
 
-/** 검토를 맡길 에이전트 고르기 (이 브라우저에 기억). 고른 것이 없으면 쓸 수 있는 첫 검토자 */
+/** 체크된 검토자. 사용자가 모두 풀었으면(saved가 빔) 없음(12/31), 기억한 검토자를 이 대화에서 쓸 수 없으면 쓸 수 있는 첫 검토자 */
+export function pickedReviewers(saved: readonly Reviewer[], avail: readonly Reviewer[]): Reviewer[] {
+  const on = saved.filter((a) => avail.includes(a))
+  return on.length || !saved.length ? on : avail.slice(0, 1)
+}
+
+/** 검토를 맡길 에이전트 고르기 (이 브라우저에 기억, 모두 푼 것도) */
 function usePick(avail: Reviewer[]) {
   const [saved, setSaved] = useState<Reviewer[]>(() => store.get<Reviewer[]>(PICK_KEY, ['codex'], (v) => strings(v)?.filter(isReviewer)))
-  const on = saved.filter((a) => avail.includes(a))
-  const pick = on.length ? on : avail.slice(0, 1)
-  const toggle = (a: Reviewer) => { const next = pick.includes(a) ? pick.filter((x) => x !== a) : [...pick, a]; if (!next.length) return; setSaved(next); store.set(PICK_KEY, next) }
+  const pick = pickedReviewers(saved, avail)
+  const toggle = (a: Reviewer) => { const next = pick.includes(a) ? pick.filter((x) => x !== a) : [...pick, a]; setSaved(next); store.set(PICK_KEY, next) }
   return { pick, toggle }
 }
+
+/** 고른 검토자가 없어 「검토하기」가 잠긴 까닭 */
+const noPickTip = (pick: readonly Reviewer[]) => (pick.length ? undefined : t('검토자를 고르면 누를 수 있습니다', 'Pick a reviewer first'))
 
 const pendingOf = (chat: Pick<Chat, 'items'>) => new Set(chat.items.filter((i): i is Review => i.kind === 'review' && i.text === undefined && !i.error).map((i) => i.by))
 
@@ -86,7 +94,7 @@ function useRun(chat: Pick<Chat, 'id'>, onError: (m: string) => void) {
 
 /**
  * 대화 머리의 검토 (사이드바가 없는 패널 · 탭 대화. 11/30 화면 결정 2b A): 에이전트 화면 머리줄의 검토 칸과 같은 돋보기 아이콘.
- * 누르면 작은 메뉴: 검토자 체크(검토 칸과 같은 고르기, 하나는 늘 남음) · 「검토하기」 · 「지난 검토 n」(대화의 마지막 검토 카드로)
+ * 누르면 작은 메뉴: 검토자 체크(검토 칸과 같은 고르기, 모두 풀 수 있고 그러면 「검토하기」가 잠김 12/31) · 「검토하기」 · 「지난 검토 n」(대화의 마지막 검토 카드로)
  */
 export function ReviewButton({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const avail = useReviewers(agentOf(chat.agent), !!chat.local)
@@ -99,8 +107,8 @@ export function ReviewButton({ chat, onError }: { chat: Chat; onError(m: string)
   // 지난 검토는 대화 줄에 카드로 있다: 이 대화 칸에서 마지막 카드로 내린다
   const toLast = () => { const cards = box.current?.closest('.ac-chat')?.querySelectorAll('[data-ui="검토 카드"]'); cards?.[cards.length - 1]?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
   const items: MoreItem[] = [
-    ...avail.map((a): MoreItem => ({ label: agentName(a), lead: <AgentLogo agent={a} />, checked: pick.includes(a), disabled: pick.length === 1 && pick.includes(a), note: pending.has(a) ? t('읽는 중…', 'reading…') : undefined, ui: '검토자 고르기', onClick: () => toggle(a) })),
-    { label: t('검토하기', 'Review'), divider: true, disabled: going || pick.every((a) => pending.has(a)), ui: '검토하기', onClick: () => void run(pick) },
+    ...avail.map((a): MoreItem => ({ label: agentName(a), lead: <AgentLogo agent={a} />, checked: pick.includes(a), note: pending.has(a) ? t('읽는 중…', 'reading…') : undefined, ui: '검토자 고르기', onClick: () => toggle(a) })),
+    { label: t('검토하기', 'Review'), divider: true, disabled: going || !pick.length || pick.every((a) => pending.has(a)), tip: noPickTip(pick), ui: '검토하기', onClick: () => void run(pick) },
     { label: t('지난 검토', 'Past reviews'), note: String(past), disabled: !past, ui: '지난 검토 보기', onClick: toLast },
   ]
   return <span ref={box} className="ac-review-menu"><MoreMenu items={items} icon={Icon.inspect} small ui="검토 버튼" tip={t('검토 (다른 에이전트가 각자 읽기만 하며 검토 · 지난 검토)', 'Review (other agents each review read-only; past reviews)')} /></span>
@@ -118,9 +126,9 @@ export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): 
       {/* 「검토」 이름은 오른쪽 칸 머리줄이 적는다 (11/29). 검토하기는 검토자 고르기 줄 끝에 */}
       {avail.length > 0 && <div className="ac-review-pick" data-ui="검토자 고르기" role="group" aria-label={t('검토자', 'Reviewers')}>
         {avail.map((a) => (
-          <label key={a} className="ac-review-who"><input type="checkbox" checked={pick.includes(a)} disabled={pick.length === 1 && pick.includes(a)} onChange={() => toggle(a)} /><AgentChip agent={a} />{pending.has(a) && <span className="muted">{t('읽는 중…', 'reading…')}</span>}</label>
+          <label key={a} className="ac-review-who"><input type="checkbox" checked={pick.includes(a)} onChange={() => toggle(a)} /><AgentChip agent={a} />{pending.has(a) && <span className="muted">{t('읽는 중…', 'reading…')}</span>}</label>
         ))}
-        <Button sm className="ac-review-go" data-ui="검토하기" disabled={going || pick.every((a) => pending.has(a))} onClick={() => void run(pick)}>{t('검토하기', 'Review')}</Button>
+        <Button sm className="ac-review-go tip-end" data-ui="검토하기" data-tip={noPickTip(pick)} disabled={going || !pick.length || pick.every((a) => pending.has(a))} onClick={() => void run(pick)}>{t('검토하기', 'Review')}</Button>
       </div>}
       <span className="muted ac-hint">{t('고른 에이전트 각각이 읽기만 하면서 고친 곳 · 요청 · 마지막 답을 따로 읽습니다. 서로의 검토는 보지 않고, 결과 카드는 대화에도 하나씩 붙습니다. Claude는 파일을 열지 않고 받은 글만 읽습니다', 'Each chosen agent reads the changes, the request and the latest answer on its own, without editing or seeing the others. Claude reads only that text and opens no files. Each result card also goes into the conversation')}</span>
       {!reviews.length && <span className="muted ac-hint">{t('아직 검토가 없습니다', 'No reviews yet')}</span>}
