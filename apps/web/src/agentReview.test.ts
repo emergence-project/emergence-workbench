@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { isReviewCommand, passTargets, reviewLines } from './AgentReview'
+import { isReviewCommand, passTargets, pickedReviewers, reviewLines } from './AgentReview'
 import { readyAgent } from './AgentPick'
+
+describe('검토자 고르기 (12/31)', () => {
+  it('모두 풀면 아무도 고르지 않은 채로 남는다', () => {
+    expect(pickedReviewers([], ['codex', 'gemini'])).toEqual([])
+  })
+  it('기억한 검토자 가운데 쓸 수 있는 것만, 하나도 쓸 수 없으면 첫 검토자를 고른다', () => {
+    expect(pickedReviewers(['codex', 'gemini'], ['claude-code', 'gemini'])).toEqual(['gemini'])
+    expect(pickedReviewers(['codex'], ['claude-code', 'gemini'])).toEqual(['claude-code'])
+    expect(pickedReviewers(['codex'], [])).toEqual([])
+  })
+})
 
 describe('Codex 검토 (11/9)', () => {
   it('검토 글을 고칠 것 · 볼 것 · 없음으로 나눈다', () => {
