@@ -22,7 +22,7 @@ const acts=(note,k,ap)=>`<div class="ns-edit-acts"><span class="muted">${note}</
 const editor=(k,note=NOTE)=>`<div class="ns-edit te"><textarea data-t="${k}" rows="1" aria-label="${E.f[k].name}">${esc(E.d)}</textarea>${acts(note,k)}</div>`
 const held=(k,l='내가 쓴 글이라 에이전트가 바꾸지 않고 제안했습니다.')=>{const s=E.f[k];return s.s?`<div class="sg" role="group" aria-label="에이전트의 제안"><p class="muted">${l}</p><p class="sx">${diff(s.t,s.s)}</p><div class="sf"><span class="muted">Claude Code · 12월 30일 15:20</span><span class="sa">${ib('pencil','고쳐서 쓰기',`data-e="tweak" data-k="${k}"`)}${ib('x','거절',`data-e="reject" data-k="${k}"`)}${ib('ok','승인',`data-e="take" data-k="${k}"`)}</span></div></div>`:''}
 const by=k=>({a:k=='ans'?tag('에이전트 해석 · 검토 전'):'',me:tag('내가 고침'),ok:tag('내가 승인한 제안')})[E.f[k].by]
-const tail=(t,x,q='')=>{const i=t.lastIndexOf(' ');return `${esc(t.slice(0,i+1))}<span class="nb">${esc(t.slice(i+1))}${q} ${x}</span>`}
+const tail=(t,x,q='')=>{const i=t.lastIndexOf(' ');return `${esc(t.slice(0,i+1))}<span class="te-nb">${esc(t.slice(i+1))}${q} ${x}</span>`}
 const pen=(k,n)=>ib('pencil',`${n} 고치기`,`data-e="open" data-k="${k}"`)
 const all=()=>{page();dlg()}
 const page=()=>{const p=$('.pg');if(!p)return
