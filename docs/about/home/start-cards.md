@@ -21,7 +21,7 @@ code: [apps/web/src/SetupChecklist.tsx, apps/web/src/ElsewhereProjects.tsx, apps
   - GitHub 주소가 없는 프로젝트는 눌러도 할 일이 없어 알리지 않습니다. 그 컴퓨터에서 GitHub에 올리면 그때 알립니다.
 - 소식을 누르면 계정의 **다른 컴퓨터의 프로젝트** 절로 갑니다. 이 컴퓨터에 없는 프로젝트가 모두 있고, 몇 개는 등록만 하면 되고 몇 개는 받아야 하는지 적습니다. 프로젝트마다 받기(받을 곳에 이미 있으면 등록)와 모두 등록 · 받기가 있고, 받을 것이 없으면 모두 받기 단추가 없습니다. GitHub 주소가 없는 줄은 어느 컴퓨터에 있는지와 받을 수 있게 하는 방법을 적습니다. 등록하면 바로 레일과 목록에 나옵니다. 하나가 안 되면 그 줄에 이유를 적고 나머지는 계속합니다.
   - 저장소에 `workbench/`를 올리지 않는 프로젝트는 개인 저장소 백업의 것을 가져오고, 백업에도 없으면 새로 만들지 않고 알립니다.
-  - 목록은 각 컴퓨터가 개인 저장소에 올린 것입니다. 등록할 때 그 컴퓨터의 성격 · 분야 · 진행 상태 · 레일에 보이기 · 색도 가져옵니다. 그 뒤에도 한쪽에서 고치면 맞추기(설정 › 백업, 한 시간마다) 뒤 다른 컴퓨터가 더 늦게 고친 쪽을 따릅니다. 그래서 한 컴퓨터에서 완료로 바꾼 프로젝트가 다른 컴퓨터에서 진행으로 남지 않습니다.
+  - 목록은 각 컴퓨터가 개인 저장소에 올린 것입니다. 등록할 때 그 컴퓨터의 유형 · 분야 · 진행 상태 · 레일에 보이기 · 색도 가져옵니다. 그 뒤에도 한쪽에서 고치면 맞추기(설정 › 백업, 한 시간마다) 뒤 다른 컴퓨터가 더 늦게 고친 쪽을 따릅니다. 그래서 한 컴퓨터에서 완료로 바꾼 프로젝트가 다른 컴퓨터에서 진행으로 남지 않습니다.
 - 여러 기기로 쓰기가 꺼진 맥(새 설치의 기본)에는 이 소식도, 설정의 그 절도 없습니다.
 ### 목적
 - 앱을 처음 받은 사람과 새 컴퓨터를 들인 사람은 무엇이 남았고 어느 프로젝트를 받아야 하는지 모릅니다.
@@ -40,7 +40,7 @@ code: [apps/web/src/SetupChecklist.tsx, apps/web/src/ElsewhereProjects.tsx, apps
 - 눌러도 할 일이 없는 프로젝트는 소식으로 알리지 않습니다.
 - 백업에도 없는 `workbench/`는 새로 만들지 않고 알립니다.
 - 한 프로젝트가 실패해도 나머지는 계속 받습니다.
-- 프로젝트 값(성격 · 분야 · 진행 상태 · 레일에 보이기 · 색)은 더 늦게 고친 컴퓨터를 따릅니다.
+- 프로젝트 값(유형 · 분야 · 진행 상태 · 레일에 보이기 · 색)은 더 늦게 고친 컴퓨터를 따릅니다.
 ### 결정
 - **새 컴퓨터에서 다른 컴퓨터의 프로젝트를 목록으로 보이고 받는다. 앱 설정은 컴퓨터마다 따로 둔다.** (2026-10-22)
   - 까닭: 다른 컴퓨터의 프로젝트 목록을 지우지 않으려고.
@@ -63,7 +63,7 @@ code: [apps/web/src/SetupChecklist.tsx, apps/web/src/ElsewhereProjects.tsx, apps
   - A project without a GitHub address is not announced, because a click would lead to nothing to do. It is announced once it is put on GitHub from its computer.
 - A click on the news opens the **Projects on your other computers** section in Settings › Use on several devices. It lists every project missing here and says how many only need registering and how many need downloading. There is Download for each project (Register when the folder is already there) and Register and download all; with nothing to download there is no such button. A row without a GitHub address says which computer has the project and how to make it downloadable. Registered projects appear on the rail and in the list right away. If one fails, its row says why and the rest continue.
   - For projects whose repository does not hold `workbench/`, it is taken from the personal repository backup. If the backup has none either, nothing is created and the row says so.
-  - Each computer puts its list in the user's personal repository. Registering also brings that computer's kind, fields, progress status, rail visibility and color. Later changes on either side are followed after a sync (Settings › Backup, hourly): the computer that changed it last wins. So a project marked done on one computer does not stay active on another.
+  - Each computer puts its list in the user's personal repository. Registering also brings that computer's type, fields, progress status, rail visibility and color. Later changes on either side are followed after a sync (Settings › Backup, hourly): the computer that changed it last wins. So a project marked done on one computer does not stay active on another.
 - On a Mac with Use on several devices off (the default on a new install) there is no such news, no such section in Settings.
 ### Purpose
 - A person who just got the app, or who set up a new computer, does not know what is left and which projects to download.
@@ -82,7 +82,7 @@ code: [apps/web/src/SetupChecklist.tsx, apps/web/src/ElsewhereProjects.tsx, apps
 - A project with nothing to do on a click is not announced.
 - A `workbench/` that the backup does not have either is not created; the app says so.
 - When one project fails, the rest still download.
-- Project values (kind, fields, progress status, rail visibility, color) follow the computer that changed them last.
+- Project values (type, fields, progress status, rail visibility, color) follow the computer that changed them last.
 ### Decisions
 - **A new computer lists and downloads the projects from the user's other computers. App settings are kept per computer.** (2026-10-22)
   - Why: so that the project list of the other computers is not erased.

@@ -28,7 +28,7 @@ import { claudeSettings } from './planNotice.js'
 import { ownOutputs } from './agentOwnOutput.js'
 import { defaultClaudeDir } from './claudeAccounts.js'
 import { shellRefused } from './envBlocked.js'
-import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
+import { bundledClaudeVersion, claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
 import { skillsPluginDir, userConnectors } from './agentExtras.js'
 import type { HookCallback, McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import { aboutNotifier } from './aboutGuide.js'
@@ -42,6 +42,9 @@ import { apiLimitNotice } from './agentApiLimit.js'
 import { isLoginExpired, loginNotice, loginWorks } from './claudeLogin.js'
 import { JobTracker } from './agentJobs.js'
 import { yieldCpu } from './threadShare.js'
+import { attachKeeper } from './agentKeeper.js'
+import { claudeLink } from './agentKeeperClaude.js'
+import { type KeepState, type LineEnd, numbered, RENEW, shapeOf, toolsOf } from './agentKeep.js'
 import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
 import type { ContextBreakdown } from '@rw/core/contract/agentChats'
 
@@ -253,31 +256,40 @@ const exploreAgent = {
 }
 
 export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, chat?: string) => McpServer): AgentRunner {
-  return Object.assign(async function* run(input: RunInput): AsyncIterable<RunEvent> {
+  return Object.assign(numbered(async function* run(input: RunInput): AsyncIterable<RunEvent | LineEnd> {
+    // 백그라운드 실행기 아래에서 도는 에이전트에 다시 붙는다 (명세 162). 붙지 못하면 여기서 던진다: 앱이 같은 세션을 새로 연다
+    const again = input.keeper?.attach, held = again && await attachKeeper(input.keeper!.root, again.id, again.from)
     const { query } = await import('@anthropic-ai/claude-agent-sdk')
     let done!: () => void
     const finished = new Promise<void>((r) => { done = r })
     // 넘긴 지시마다 uuid: 주 에이전트의 답이 읽었다고 알리기 전에 닫히면 앱이 되돌린다(input.control의 unread)
-    const unread = new Unread<Turn>()
+    const unread = new Unread<Turn, crypto.UUID>()
+    if (again?.state) unread.restore(again.state)
     const userMsg = (x: Turn) => {
       const content = x.images?.length
         ? [{ type: 'text' as const, text: x.prompt }, ...x.images.map((i) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: i.type, data: i.data } }))]
         : x.prompt
-      const uuid = crypto.randomUUID()
+      const uuid = x.uuid ?? crypto.randomUUID()
       unread.add(x, uuid)
       return { type: 'user' as const, message: { role: 'user' as const, content }, parent_tool_use_id: null, uuid }
     }
     // 입력 흐름 방식 (앱 MCP를 같은 프로세스에 붙이려면): 첫 지시 뒤 inbox의 지시를 넘기고, inbox가 닫히면 입력을 끝낸다.
     // inbox가 없으면 지시 하나의 차례가 끝날 때까지만 연다
+    // 백그라운드 실행기가 뜨기 전에 적는 상태에도 첫 지시가 들게 미리 번호를 붙인다
+    const first: Turn & { uuid: crypto.UUID } = { prompt: input.prompt, ...(input.images && { images: input.images }), uuid: crypto.randomUUID() }
+    if (!held) unread.add(first, first.uuid)
     async function* prompt() {
-      yield userMsg(input)
+      if (!held) yield userMsg(first)
+      // 앞의 앱이 넘기려다 꺼진 지시: 에이전트에 닿지 않은 것만 보낸다
+      else for (const x of unread.kept.sent) if (!held.hello.took.includes(x.uuid)) yield userMsg({ ...x.turn, uuid: x.uuid })
       if (!input.inbox) { await finished; return }
       for await (const x of input.inbox) yield userMsg(x)
     }
     const abortController = new AbortController()
     const jobs = new JobTracker()
+    if (again) jobs.seed(again.jobs)
     // 허락한 호출(tool_use_id)마다 끝난 뒤 건넬 말 (allowedHook)
-    const allowed = new Map<string, string>()
+    const allowed = new Map<string, string>(again?.state?.notes)
     input.signal.addEventListener('abort', () => { abortController.abort(); done() }, { once: true })
     // 새 세션 · 되돌려 가른 세션의 id 는 앱이 정해 넘긴다 (12/2): 격리가 이 대화의 기록 폴더만 읽기를 열려면 시작 전에 알아야 한다. 이어 열면 그 세션 그대로
     const session = input.sessionId && !input.resumeAt ? input.sessionId : crypto.randomUUID()
@@ -292,6 +304,17 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     // 넷째 값: 이 격리가 쓰기를 막는 자리. 쓰기 도구의 판정이 같은 목록으로 막는다 (agentResearchWrite.ts)
     input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable, wall, sandbox?.filesystem.denyWrite)
     const notice = wall && wallHooks(input.cwd, wall.open, { kind: input.appChat ? 'app' : input.central ? 'central' : 'project', own: ownOutputs(() => ({ configDir: input.env?.CLAUDE_CONFIG_DIR || defaultClaudeDir(), session: live })),...(input.onBlocked && { onBlocked: input.onBlocked }) })
+    // 파일 쓰기 도구: 앱 고치기 대화와, 격리가 실제로 걸린 쓰는 프로젝트 대화에만 준다 (명세 136). 고칠 자리는 앱의 판정이 정한다 (agentResearchWrite.ts)
+    const disallowedTools = [...(input.appChat || (input.fileWrites && !input.central && input.write !== 'read' && sandbox?.failIfUnavailable) ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined, undefined, { cwd: input.cwd, session, account: input.env?.CLAUDE_CONFIG_DIR }), ...(wall?.rules ?? [])]
+    const mcp = mcpFor(input.appChat, input.central, input.chat)
+    // 이어 연 세션: 첫 결과의 비용만 그 세션의 앞 값에서 잇는다. 그 뒤에 줄면 /clear다 (agentSpend.ts)
+    let resumed = again ? again.state?.resumed : input.sessionId
+    const use = input.keeper
+    const link = use && claudeLink({
+      root: use.root, ...(held && again && { attach: { keeper: held, from: again.from } }), ...(input.appChat && { onSpawned: yieldCpu }),
+      onOpen: (k) => use.opened(held ? { id: k.id, ack: (n) => k.ack(n), restBase: () => k.restBase(), detach: (quit) => k.detach(quit), caught: link!.caught } : k, shapeOf({ sandbox, disallowed: disallowedTools, soon: [use.guide, toolsOf(mcp), claudeExecutable() ?? bundledClaudeVersion()] }), (): KeepState => ({ ...unread.kept, notes: [...allowed], ...(resumed && { resumed }) })),
+    })
+    if (link) input.signal.addEventListener('abort', () => { if (input.signal.reason === RENEW) link.cut() }, { once: true })
     const q = query({
       prompt: prompt(),
       options: {
@@ -309,10 +332,9 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         settingSources: [],
         strictMcpConfig: true,
         // 맥의 Claude Code 커넥터(사용자 범위 MCP 서버)와 스킬 (10/21 22:40). 사용자 설정 파일은 여전히 읽지 않는다
-        mcpServers: { ...Object.fromEntries(Object.entries(userConnectors(MCP_NAME)).filter(([n]) => input.connectors?.(n) ?? true)) as Record<string, McpServerConfig>, [MCP_NAME]: { type: 'sdk', name: MCP_NAME, instance: mcpFor(input.appChat, input.central, input.chat) } },
+        mcpServers: { ...Object.fromEntries(Object.entries(userConnectors(MCP_NAME)).filter(([n]) => input.connectors?.(n) ?? true)) as Record<string, McpServerConfig>, [MCP_NAME]: { type: 'sdk', name: MCP_NAME, instance: mcp } },
         ...(() => { const dir = skillsPluginDir(undefined, input.skillsRepo); return dir ? { plugins: [{ type: 'local' as const, path: dir }], skills: 'all' as const } : {} })(),
-        // 파일 쓰기 도구: 앱 고치기 대화와, 격리가 실제로 걸린 쓰는 프로젝트 대화에만 준다 (명세 136). 고칠 자리는 앱의 판정이 정한다 (agentResearchWrite.ts)
-        disallowedTools: [...(input.appChat || (input.fileWrites && !input.central && input.write !== 'read' && sandbox?.failIfUnavailable) ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined, undefined, { cwd: input.cwd, session, account: input.env?.CLAUDE_CONFIG_DIR }), ...(wall?.rules ?? [])],
+        disallowedTools,
         allowedTools: SEARCH_TOOLS_ON,
         systemPrompt: { type: 'preset', preset: 'claude_code', append: input.brief },
         // 계획 먼저: SDK의 계획 모드로 시작하고, ExitPlanMode(계획 카드)를 허락하면 SDK가 보통 모드로 돌아온다. 고치기 허락은 늘 앱이 정한다
@@ -347,7 +369,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         env: envFor({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...agentGitEnv('count'), ...(sandbox && leanDir && cacheEnv(leanDir)) }, { ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) }),
         ...executable(),
         // SDK의 타입에 없는 옵션이다(0.3.291). 공개된 spawnClaudeCodeProcess로 직접 띄우면 SDK가 오류에 붙이는 stderr 끝을 잃는다. SDK가 이것을 빼면 agentPriority.test.ts가 떨어진다
-        ...(input.appChat && { onProcessSpawned: yieldCpu }),
+        ...(link ? { spawnClaudeCodeProcess: link.spawn } : input.appChat && { onProcessSpawned: yieldCpu }),
       },
     })
     // 생각은 요약으로 받는다 (모델마다 기본이 '보이지 않음'일 수 있다). 못 바꾸면 그대로 둔다
@@ -362,8 +384,6 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
       return ok
     }, unread: () => unread.left(), stopTask: (id) => q.stopTask(id) })
     let context = 0
-    // 이어 연 세션: 첫 결과의 비용만 그 세션의 앞 값에서 잇는다. 그 뒤에 줄면 /clear다 (agentSpend.ts)
-    let resumed = input.sessionId
     // 로그인 만료를 이 에이전트의 결과로 이미 알렸다
     let told = false
     const loginDir = input.env?.CLAUDE_CONFIG_DIR ?? claudeEnv().CLAUDE_CONFIG_DIR
@@ -372,8 +392,9 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     try {
       for await (const m of q) {
         if (m.type === 'system' && m.subtype === 'init' && m.session_id) live = m.session_id
+        const line = link && m.uuid ? link.numberOf(m.uuid) : undefined
         const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage }; context_usage?: unknown; error?: unknown }
-        if (noticeOnly(msg)) continue
+        if (noticeOnly(msg)) { link?.took(line); continue }
         // 계정마다 한도 (11/20 시안 4절): 이 계정 폴더의 값으로 적어 둔다 (설정 › 에이전트 › 에이전트 계정과 기기관리)
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         // 콘솔 계정의 이번 달 추정 지출 (11/30): 이 계정 폴더의 값에 이 세션이 늘린 만큼 더한다 (agentSpend.ts)
@@ -389,6 +410,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         try { seen = jobs.see(m) } catch { seen = [] }
         for (const j of seen) yield { type: 'job', ...j }
         if (msg.type === 'assistant' && msg.context_usage) slashContext = breakdownOf(msg.context_usage, new Date().toISOString()) ?? slashContext
+        if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.uuid) yield { type: 'mark', uuid: msg.uuid }
         for (const e of eventsOf(msg, context, input.compactWindow)) {
           // 로그인 만료를 Claude Code가 답 글로도 넘긴 것: 바로 뒤의 실패 결과가 안내로 보이므로 원문은 보이지 않는다
           if (e.type === 'text' && msg.error === 'authentication_failed' && isLoginExpired(e.text)) continue
@@ -403,19 +425,22 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           yield { ...e, ...(spent !== undefined && { spent }), ...(breakdown && { breakdown }) }
           if (!input.inbox) done()
         }
-        if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.uuid) yield { type: 'mark', uuid: msg.uuid }
+        if (line !== undefined) yield { type: 'line', n: line }
+        link?.took(line)
       }
     } catch (e) {
       // 로그인 만료: 실패 결과 뒤에 SDK가 같은 글을 다시 던진다. 이미 알렸으면 그대로 끝내고(앱의 비정상 종료가 아니다), 결과 없이 끝났으면 안내로 바꾼다
-      const raw = e instanceof Error ? e.message : String(e)
+      const tail = link?.keeper()?.tail.trim(), said = e instanceof Error ? e.message : String(e)
+      const raw = tail && !input.signal.aborted ? `${said}\n${tail.slice(-2000)}` : said // 직접 띄우는 길에서는 SDK가 붙이지 않는다
       if (told && !input.signal.aborted) return
       const expired = loginNotice(raw, loginDir, true)
-      throw expired ? new Error(expired) : e
+      throw expired ? new Error(expired) : tail ? new Error(raw) : e
     } finally {
       done()
       q.close()
+      link?.close() // 앱이 닫히며 떨어진 백그라운드 실행기(detach)에는 닿지 않는다
     }
-  }, { models: modelLister(), side: sideAnswer, usage: usageOf })
+  }), { models: modelLister(), side: sideAnswer, usage: usageOf })
 }
 
 /** 요약 뒤 훅: 요약이 끝나 새로 시작할 때(source compact) 과제 · 결정을 맥락에 덧붙인다. 만들다 오류가 나도 대화는 그대로 */

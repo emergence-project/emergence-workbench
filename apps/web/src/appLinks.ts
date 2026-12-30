@@ -19,7 +19,6 @@ export type AppLinkKnown = {
   repo?: string
 }
 
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const CHAT_RE = /(?<![\w-])(?:(\d{4}-\d{2}-\d{2})-)?([0-9a-f]{8})(?![\w-])/g
 // A work folder is named after its conversation, so a file path can hold a conversation id: that id is part of the path, not a link (12/26).
 // `#/agent/<id>` is an address in the app, not a file path
@@ -31,6 +30,8 @@ const pathSpans = (text: string) => [...text.matchAll(PATH_RE)]
   .map((m) => ({ at: m.index, end: m.index + m[0].length }))
 const PR_RE =/(?<![\w&#/])#(\d{1,6})(?!\w)/g
 const WHEN_RE = /(?<!\d)(\d{4}-\d{2}-\d{2} \d{2}:\d{2})(?!\d)/g
+/** 피드백 키 속의 날짜와 시각. 겹친 것도 모두 찾는다 */
+const STAMP_RE = /(?=(\d{4}-\d{2}-\d{2} \d{2}:\d{2}))/g
 
 type Hit = { at: number; end: number; part: Exclude<AppLinkPart, { kind: 'text' }> }
 
@@ -39,19 +40,36 @@ export function appLinkIndex(known: AppLinkKnown) {
   const short = new Map<string, string>()
   for (const id of known.chats) { const s = /-([0-9a-f]{8})$/.exec(id)?.[1]; if (s) short.set(s, short.has(s) ? '' : id) }
   const keys = [...new Set(known.feedback)].sort((a, b) => b.length - a.length)
-  const keyRe = keys.length ? new RegExp(keys.map(esc).join('|'), 'g') : null
+  // 키마다 글 전체를 뒤지지 않게, 키 속의 날짜와 시각으로 묶어 둔다 (명세 141). 긴 키가 먼저다. from = 그 앞에 붙은 출처 말의 길이
+  const minutes = new Map<string, { key: string; from: number }[]>()
+  for (const key of keys) for (const m of key.matchAll(STAMP_RE)) {
+    const at = minutes.get(m[1]!)
+    if (at) at.push({ key, from: m.index }); else minutes.set(m[1]!, [{ key, from: m.index }])
+    break
+  }
   // "날짜 시각"만 적었을 때: 그 시각의 항목이 하나뿐이면 그 항목
   const when = new Map<string, string>()
   for (const k of keys) { const w = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) /.exec(k)?.[1]; if (w) when.set(w, when.has(w) ? '' : k) }
-  return { chats: new Set(known.chats), short, keyRe, when, repo: known.repo?.replace(/\/+$/, '') }
+  return { chats: new Set(known.chats), short, minutes, when, repo: known.repo?.replace(/\/+$/, '') }
 }
 export type AppLinkIndex = ReturnType<typeof appLinkIndex>
+
+/** 글에 적힌 피드백 키: 앞에서부터, 같은 자리면 긴 것. 겹친 것은 앞의 것만 */
+function feedbackKeys(text: string, ix: AppLinkIndex): { at: number; key: string }[] {
+  if (!ix.minutes.size) return []
+  const found = [...text.matchAll(STAMP_RE)].flatMap((m) => (ix.minutes.get(m[1]!) ?? []).flatMap(({ key, from }) => (text.startsWith(key, m.index - from) && m.index >= from ? [{ at: m.index - from, key }] : [])))
+  found.sort((a, b) => a.at - b.at || b.key.length - a.key.length)
+  const out: typeof found = []
+  let end = 0
+  for (const x of found) if (x.at >= end) { out.push(x); end = x.at + x.key.length }
+  return out
+}
 
 export function appLinks(text: string, ix: AppLinkIndex): AppLinkPart[] {
   const hits: Hit[] = []
   const free = (at: number, end: number) => hits.every((h) => end <= h.at || at >= h.end)
   const add = (at: number, end: number, part: Hit['part']) => { if (free(at, end)) hits.push({ at, end, part }) }
-  if (ix.keyRe) for (const m of text.matchAll(ix.keyRe)) add(m.index!, m.index! + m[0].length, { kind: 'feedback', key: m[0], text: m[0] })
+  for (const { at, key } of feedbackKeys(text, ix)) add(at, at + key.length, { kind: 'feedback', key, text: key })
   for (const m of text.matchAll(WHEN_RE)) {
     const key = ix.when.get(m[1]!)
     if (key) add(m.index!, m.index! + m[0].length, { kind: 'feedback', key, text: m[0] })

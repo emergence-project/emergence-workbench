@@ -17,6 +17,8 @@ import { isPaperRecord, watchLibrary } from './libraryWatch.js'
 import { Workbench, ConflictError, WorkbenchError } from './workbench.js'
 import { LibraryReadIndex } from './libraryReadIndex.js'
 import { migrateLibraryPaperNotes } from './papers.js'
+import { CODEX_TESTED } from './codexBox.js'
+import { preferCodex } from './codexCli.js'
 import { conceptIndexOpener } from './conceptIndex.js'
 import type { RouteContext } from './routes/context.js'
 import { checkReplies, replies } from './contract.js'
@@ -40,6 +42,7 @@ import { registerFeedback } from './routes/feedback.js'
 import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
 import { outsideApp } from './adminApp.js'
 import type { AppPush } from './appPush.js'
+import { askPushAgain, workWithPush } from './appPushNow.js'
 import { registerAbout } from './routes/about.js'
 import { registerAgentEnvironments } from './routes/agentEnvironments.js'
 import { registerEnvFolders } from './routes/envFolders.js'
@@ -123,6 +126,7 @@ import { AppPageKey, AppTicket } from '@rw/core/contract/phone'
 import { PAGE_PATH, registerKeyGate, TICKET_PATH, type KeyMode } from './appKey.js'
 import { machineName } from './backup.js'
 import { deviceKeyOk, readServerConfig } from './deviceServer.js'
+import { holdDevicesUntil } from './firstPull.js'
 import { keepAwake } from './keepAwake.js'
 import { repeat } from './scheduler.js'
 import { EventSockets, fromOtherServer } from './eventSockets.js'
@@ -161,12 +165,18 @@ export interface AppOptions {
   outside?: boolean
   /** 앱 저장소(origin)와 이 컴퓨터의 GitHub 계정이 거기에 올릴 수 있는지 (appPush.ts). push가 false면 앱 고치기를 끄고 설정에 까닭을 보인다 */
   appPush?: AppPush | null
+  /** 지난 답으로 켠 앱이 연 뒤에 다시 묻는 것 (appPush.ts appPushAtStart). appPush를 그 자리에서 고치고, 바뀌었으면 true */
+  appPushAgain?: () => Promise<boolean>
   /** 피드백 폴더가 든 개인 저장소 사본에 GitHub의 새 내용(처리 기록 등)을 받는다 (실사용만, personalRepo.ts) */
   feedbackSync?: () => Promise<{ ok: boolean; error?: string }>
+  /** 켤 때 받기를 미뤘으면 true: 연 뒤에 바로 받는다 (명세 141) */
+  feedbackSyncOnOpen?: boolean
   /** 개인 저장소 사본 폴더 (실사용, 개인 저장소를 정했을 때만). 설정 › 공통 규칙을 저장하면 받고 그 파일만 올린다 */
   personalDir?: string
   /** 앱 자신의 업데이트(설정 화면). 실사용만: 저장소 위치, 지금 돌고 있는 커밋, 설치·빌드·재시작 방법 */
   appRepo?: { root: string; running: string; steps: UpdateSteps }
+  /** 내려받은 앱의 서버도 앱이 다시 켜질 때 에이전트를 살려 둔다 (명세 162). 맥의 서비스는 적지 않아도 그렇다. quits = 이 서버가 끝나는 것은 앱을 끝내는 것이다 */
+  agentKeeper?: { quits: boolean }
   /** 소개의 업데이트 날짜 · 제목을 읽는 앱 저장소 (없으면 appRepo). 예제 모드도 지금 코드의 git 기록을 읽기만 한다 */
   aboutRepo?: { root: string; running: string }
   /**
@@ -269,6 +279,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   const version = opts.appRepo?.running ?? opts.bundled?.commit
   setAppHistory(new AppHistory(opts.configDir, version))
   setAppActivity(new AppActivity(opts.configDir, version))
+  preferCodex(CODEX_TESTED)
   // 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태를 현황 · 검사 · 개요가 읽게 한다
   setPluginStates(registry.plugins, opts.plugins ?? SERVER_PLUGINS)
   setUserLatexFilesDir(opts.configDir)
@@ -286,6 +297,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   app.addHook('onRequest', async (req, reply) => { if (oddPath(req.url)) return reply.status(400).send({ error: t('주소의 글자를 읽을 수 없습니다', 'Unreadable address') }) })
   // 설치 파일로 깐 앱: 창이 넘긴 열쇠가 없는 요청은 받지 않는다 (appKey.ts). 창은 /__open으로 한 번 들어와 쿠키를 받는다
   setAppPort(opts.port)
+  if (opts.feedbackSyncOnOpen && opts.feedbackSync) opts = { ...opts, feedbackSync: holdDevicesUntil(app, opts.feedbackSync) }
   if (opts.key) registerKeyGate(app, opts.key, opts.port ?? 0, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()), opts.keyMode)
   else {
     app.post(PAGE_PATH, replies(AppPageKey), async () => ({}))
@@ -374,7 +386,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     } catch { /* 없는 연구 */ }
   }
   app.addHook('onClose', async () => { await Promise.all([...sourceWatchers.values()].map((w) => w.close())) })
-  // research.yaml에 agent-status: true인 프로젝트는 바뀔 때마다 workbench/STATUS.md를 다시 쓴다 (잠시 모아서)
+  // research.yaml에 agent-status: false를 적지 않은 프로젝트는 바뀔 때마다 workbench/STATUS.md를 다시 쓴다 (잠시 모아서)
   const statusTimers = new Map<string, ReturnType<typeof setTimeout>>()
   function scheduleStatus(rid: string) {
     clearTimeout(statusTimers.get(rid))
@@ -496,7 +508,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   })
   const clients = () => sockets.windows()
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다
-  const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }), undefined, githubScope(opts))
+  const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }), undefined, () => githubScope(opts))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
   const password = opts.appPassword ?? new AppPassword(opts.configDir)
   const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account, password }
@@ -605,7 +617,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     : undefined)
   // 화면 요소 첨부에 소스 파일:줄을 붙일 앱 저장소 (agentUiFiles.ts, 11/30)
   setUiSource(opts.appRepo?.root)
-  const mainWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
+  const madeWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
+  const mainWork = madeWork && workWithPush(madeWork, opts)
   // 앱 문서의 고치기 · 승인. 승인을 취소한 명세의 PR을 막는 합치기를 돌려준다: 아래의 대화들은 그것을 쓴다
   const appWork = registerAppDocs(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir).filter((e) => agentTurns(e).length).length : undefined, mainWork)
   registerAppEntrust(app, ctx, mainWork)
@@ -616,5 +629,6 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerGoogle(app, ctx, opts.google ?? new Google(opts.configDir), opts.calendars ?? new CalendarFeeds(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir)))
   registerDevices(app, ctx, { phone, seePhone, runBackup, ...(opts.deviceUpdateNow && { updateNow: opts.deviceUpdateNow }) })
 
+  if (opts.appPushAgain) askPushAgain(app, opts.appPushAgain, broadcast)
   return app
 }

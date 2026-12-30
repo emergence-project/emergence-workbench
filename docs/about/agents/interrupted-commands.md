@@ -22,6 +22,7 @@ code:
 - 같은 대화가 저절로 이어 가면(앞의 「앱에서 맡기는 대화」 절, 두 번까지) 그 말 뒤에 에이전트에게만 안내가 붙습니다: 끊긴 명령 목록, 그 결과는 모른다는 것, 먼저 지금 상태를 확인하라는 것(git status · git log · gh pr view 등), 무언가를 바꾸는 명령(push · merge · gh pr merge · app_submit · app_merge · 지우기)은 그냥 다시 돌리지 말고 이미 되었는지 본 뒤 되지 않았을 때만 다시 하라는 것. 대화에 보이는 말은 「앱이 다시 켜졌습니다. 멈춘 데서 이어서 해 주세요.」 그대로입니다.
 - 새로 깨우는 길은 없습니다. 이어 가기 횟수를 다 썼거나 보관한 대화는 줄만 붙고 깨우지 않습니다.
 - 한계: 뒤로 돌린 명령(run_in_background)은 곧바로 결과가 와서 끝남이 되므로 끊긴 명령으로 세지 않습니다. 뒤에서 돌던 일은 작업 현황의 「백그라운드」에 「멈춤」으로 남습니다.
+- 에이전트 백그라운드 실행기를 켜고 연 대화(명세 162, [앱이 다시 켜질 때 이어 가기](#/about/agents/restart-continue))는 명령이 끊기지 않으므로 이 줄이 붙지 않습니다. 다시 붙지 못한 때에만 붙습니다.
 ### 목적
 - 다시 켜진 뒤 에이전트가 결과를 모르는 명령을 끝난 것으로 여기거나 그냥 다시 돌리지 않게 합니다.
 ### 의도
@@ -54,6 +55,7 @@ code:
 - When the same conversation continues by itself (see the section Conversations started from the app, up to twice), a note is added after that message for the agent only: the list of cut-off commands, that their result is unknown, to check the current state first (git status, git log, gh pr view and so on), and not to simply rerun commands that change things (push, merge, gh pr merge, app_submit, app_merge, deletes) but to check whether they already took effect and run them again only if not. The message shown in the conversation stays "The app restarted. Please continue where you stopped."
 - There is no new wake-up path. A conversation that used up its continues, or an archived one, only gets the lines and is not woken.
 - Limit: a command moved to the background (run_in_background) gets its result at once, so it is marked done and never counted as cut off. The background job itself shows as Stopped under Background in Work status.
+- A conversation opened with the agent background runner on (spec 162, [Carrying on when the app restarts](#/about/agents/restart-continue)) has no commands cut off, so it gets no such line unless the app could not attach again.
 ### Purpose
 - After a restart, the agent does not treat a command with an unknown result as done, nor simply rerun it.
 ### Intent

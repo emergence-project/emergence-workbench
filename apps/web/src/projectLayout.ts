@@ -12,7 +12,7 @@ export type ProjectWidget = Omit<WidgetDef, 'id' | 'render'> & { id: ProjectWidg
 // 넓은 화면 5칸(명세 114, 12/23 사용자 결정): 소개(3 × 2) 옆에 결과 판정(2 × 2), 주제(3 × 4) 옆에 할 일(2 × 2)과 확인할 것(2 × 2), 맨 아래 전체 폭 노트(5 × 3).
 // 확인할 것 · 할 일은 12/6 사용자 결정으로 한 「작업」 위젯(1 × 5)을 둘로 나눈 것. 확인할 것은 예전 작업의 id(work)를 이어 받아 저장한 배치에서 제자리를 지킨다
 export const PROJECT_WIDGETS: readonly ProjectWidget[] = [
-  { id: 'intro', title: t('프로젝트 소개', 'Project intro'), desc: t('제목 · 설명 · 성격 · 분야', 'Title, description, kind, fields'), ui: '프로젝트 소개 위젯', size: { w: 2, h: 2 }, min: { w: 2, h: 2 }, at: { x: 0, y: 0 }, wide: { size: { w: 3, h: 2 }, at: { x: 0, y: 0 } } },
+  { id: 'intro', title: t('프로젝트 소개', 'Project intro'), desc: t('제목 · 설명 · 유형 · 분야', 'Title, description, type, fields'), ui: '프로젝트 소개 위젯', size: { w: 2, h: 2 }, min: { w: 2, h: 2 }, at: { x: 0, y: 0 }, wide: { size: { w: 3, h: 2 }, at: { x: 0, y: 0 } } },
   // 배치를 저장한 사용자에게는 소개를 밀지 않고 그 아래에 끼운다 (under)
   { id: 'judge', title: t('결과 판정', 'Results to judge'), desc: t('내 차례 작업', 'Tasks that are your turn'), ui: '결과 판정 위젯', size: { w: 2, h: 2 }, min: { w: 1, h: 2 }, at: { x: 2, y: 0 }, wide: { size: { w: 2, h: 2 }, at: { x: 3, y: 0 } }, under: 'intro' },
   { id: 'work', title: t('확인할 것', 'To check'), desc: t('검토 대기 · 에이전트 고침 · 멈춤', 'Awaiting review, agent edits, blocked'), ui: '확인 항목 위젯', size: { w: 2, h: 2 }, min: { w: 1, h: 2 }, at: { x: 2, y: 2 }, wide: { size: { w: 2, h: 2 }, at: { x: 3, y: 4 } } },

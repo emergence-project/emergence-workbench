@@ -22,7 +22,7 @@ export type RepoList =
 export interface RepoIO {
   /** 명령을 돌려 표준 출력을 돌려준다. 실패하면 던진다 */
   run(cmd: string, args: string[], input?: string): Promise<string>
-  /** GitHub API GET. 토큰은 머리글에만 쓴다 */
+  /** GitHub API GET. 토큰은 머리글에만 쓴다. 빈 글이면 로그인 없이 묻는다 (공개 저장소) */
   getJson(url: string, token: string): Promise<unknown>
   exists(p: string): boolean
 }
@@ -36,7 +36,7 @@ export const realIO: RepoIO = {
     else p.stdin?.end()
   }),
   getJson: async (url, token) => {
-    const res = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'research-workspace' }, signal: AbortSignal.timeout(20_000) })
+    const res = await fetch(url, { headers: { ...(token && { authorization: `Bearer ${token}` }), accept: 'application/vnd.github+json', 'user-agent': 'research-workspace' }, signal: AbortSignal.timeout(20_000) })
     if (!res.ok) throw new Error(`GitHub ${res.status}`)
     return res.json()
   },

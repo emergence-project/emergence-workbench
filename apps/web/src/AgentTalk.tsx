@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { TALK_TURNS, TALK_WAIT_MIN, type HelpResult, type TalkFrom, type TalkLine, type TurnsCard as TurnsCardItem } from '@rw/core/contract/agentTalk'
-import { agentChatsApi, type Chat, type ChatItem } from './api'
+import { agentChatsApi, type ChatItem } from './api'
 import { hm } from './AgentAskCards'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { AskBox, AskHead, AskWhy } from './AgentAskParts'
@@ -18,6 +18,7 @@ import { href } from './router'
 import { CardLabel } from './parts/Card'
 import { TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
+import type { RowChat } from './rowChat'
 
 export type { TurnsCardItem }
 export const turnsCardPending = (it: ChatItem): it is TurnsCardItem => it.kind === 'turns' && !it.answer
@@ -92,7 +93,7 @@ export function TurnsCardSpot({ it }: { it: TurnsCardItem }) {
   )
 }
 
-export function TurnsCard({ chat, it, onError, dock, pager }: { chat: Chat; it: TurnsCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
+export function TurnsCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: TurnsCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const run = (answer: 'more' | 'stop') => () => {

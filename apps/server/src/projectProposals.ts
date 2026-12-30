@@ -54,7 +54,7 @@ export function scanProposals(wb: Workbench): Pick<C.ProposalList, 'proposals' |
   const rel = (n: string) => path.posix.join(path.basename(wb.root), PROPOSALS_DIR, n)
   let names: string[]
   try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.md') && !n.startsWith('.')) } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') out.broken.push({ file: path.posix.join(path.basename(wb.root), PROPOSALS_DIR), message: t('폴더를 읽지 못했습니다.', 'Could not read the folder.') })
+    if (!(e instanceof Error && 'code' in e && e.code === 'ENOENT')) out.broken.push({ file: path.posix.join(path.basename(wb.root), PROPOSALS_DIR), message: t('폴더를 읽지 못했습니다.', 'Could not read the folder.') })
     return out
   }
   for (const n of names) {

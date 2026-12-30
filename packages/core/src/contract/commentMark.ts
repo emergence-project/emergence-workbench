@@ -8,6 +8,8 @@ import { z } from 'zod'
 export const EditTarget = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('concept'), id: z.string() }).strict(),
   z.object({ kind: z.literal('note'), rid: z.string(), file: z.string() }).strict(),
+  /** 작업의 글 (명세 156 PR 5): 사용자가 쓴 문단을 보고가 바꾸려 할 때의 제안. id = 작업 id, file = 그 작업 파일 (저장소 기준) */
+  z.object({ kind: z.literal('task'), rid: z.string(), id: z.string(), file: z.string() }).strict(),
 ])
 export type EditTarget = z.infer<typeof EditTarget>
 

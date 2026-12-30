@@ -68,7 +68,7 @@ function conceptsSection(text: string): string | null {
 
 /**
  * 공유 라이브러리 README.md의 개념노트 절. README나 그 절이 없으면 앱에 실린 틀 README의 절을 기본 규칙으로 준다
- * (명세 55: 예전에는 README 전체, 곧 LaTeX 서식 설명을 규칙으로 건넸다). 라이브러리가 없으면 null
+ * (명세 55: 예전에는 README 전체, 곧 PDF 서식 설명을 규칙으로 건넸다). 라이브러리가 없으면 null
  */
 export function conceptRules(lib: string | undefined, templateLib = TEMPLATE_LIBRARY): RuleFile | null {
   if (!lib) return null

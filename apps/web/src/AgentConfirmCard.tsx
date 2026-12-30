@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { confirmTarget, type ConfirmAnswerBody, type ConfirmCard as ConfirmCardItem } from '@rw/core/contract/agentConfirm'
-import { agentChatsApi, type Chat, type ChatItem } from './api'
+import { agentChatsApi, type ChatItem } from './api'
 import { errorOf } from './AgentChatParts'
 import { heavyReady, HeavyType } from './AgentAskHeavy'
 import { ASK_FOCUS, askScope, AskFrame, Choices } from './AgentAskFrame'
@@ -17,6 +17,7 @@ import { qk } from './queries'
 import { CardActions, CardLabel } from './parts/Card'
 import { TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
+import type { RowChat } from './rowChat'
 
 export type { ConfirmCardItem }
 export const confirmCardPending = (it: ChatItem): it is ConfirmCardItem => it.kind === 'confirm' && !it.answer
@@ -46,7 +47,7 @@ function doneName(it: ConfirmCardItem): string {
   return { pushing: t('올리는 중', 'Pushing'), checks: t('검사 기다림', 'Waiting for checks'), merged: t('확정함', 'Confirmed'), pr: t('PR까지 올림', 'Pull request opened'), stopped: t('멈춤', 'Stopped') }[it.state ?? 'pushing']
 }
 
-export function ConfirmCard({ chat, it, onError, dock, pager }: { chat: Chat; it: ConfirmCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
+export function ConfirmCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: ConfirmCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [typed, setTyped] = useState('')

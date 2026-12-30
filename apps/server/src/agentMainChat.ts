@@ -1,14 +1,14 @@
 /**
  * 프로젝트의 주 대화 (12/15 사용자 결정): 중앙이 앱 관리자라면 주 대화는 그 프로젝트 관리 책임자다.
- * 프로젝트마다 하나, 이름은 프로젝트 이름. 프로젝트를 처음 열 때 앱이 만들고(ensureMain), 첫 지시는 프로젝트 기본 점검이다.
+ * 프로젝트마다 하나, 이름은 프로젝트 이름. 프로젝트를 처음 열 때 앱이 만들고(ensureMain), 첫 지시는 빈 프로젝트면 인터뷰(명세 171), 아니면 프로젝트 기본 점검이다.
  * 다른 대화를 열거나 대신 답하지 않는다. 저절로 보관하지 않는다(agentCentral.ts tidy). 목록은 「주 대화」 묶음에 고정(AgentChatList.tsx)
  */
 import { LIBRARY_RID } from '@rw/core'
-import { APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
+import { AgentId, APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
 import type { ProjectState } from '@rw/core/contract/research'
 import { closeAccountCards, LIVE, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
 import { mainDraft } from './mainFresh.js'
-import { t } from './i18n.js'
+import { t, type Lang } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
 /** AgentChats가 주 대화 일에 빌려주는 것 */
@@ -22,6 +22,10 @@ export interface MainHost {
   title(rid: string): string
   /** 프로젝트 진행 상태 (등록 설정, 없으면 진행) */
   state(rid: string): ProjectState
+  /** 아직 지침 · 노트 · 작업이 없는 프로젝트인가 (projectBare.ts) */
+  bare(rid: string): boolean
+  /** 에이전트가 사용자에게 쓸 말 */
+  lang(): Lang
   /** 만들어만 둔다 (에이전트를 돌리지 않는다) */
   hold(b: NewChatBody): Chat
   /** 만들고 바로 돌린다 (prompt = 에이전트가 받는 첫 지시) */
@@ -36,7 +40,9 @@ export interface MainHost {
 }
 
 /** 주 대화가 처음 받는 말 (화면에 보이는 것) */
-const MAIN_TEXT = '이 프로젝트의 주 대화입니다. 프로젝트 기본 점검부터 해 주세요.'
+const mainText = () => t('이 프로젝트의 주 대화입니다. 프로젝트 기본 점검부터 해 주세요.', 'This is the main conversation of this project. Start with a basic check of the project.')
+/** 인터뷰로 시작할 때 화면에 보이는 말 (명세 171) */
+const interviewText = () => t('이 프로젝트를 어떻게 시작할지 저에게 몇 가지 물어보고, 답을 프로젝트 설명과 지침으로 제안해 주세요.', 'Ask me a few questions about how to start this project, then propose its description and guidance from my answers.')
 /** 주 대화의 첫 지시 (에이전트에게): 기본 점검. 고치는 것은 보통 대화처럼 허락을 거친다 */
 const MAIN_ROLE = 'You are this project\'s main conversation: responsible for managing this project, as the central conversation manages the app (setup, basic upkeep, checking how the other conversations of this project are doing).'
 const MAIN_RULES = [
@@ -44,23 +50,40 @@ const MAIN_RULES = [
   'The user asks you about any task of this project. Do short work yourself: task_read, then task_report and task_run_add with its taskId when no conversation holds the task. For longer work, open a sub-conversation with chat_open; for an existing task that no conversation holds, pass its taskId and do not copy what the task file says. When the user wants tasks written down but not started, use task_propose if you have it, one card per task: it lists what a good task says, and creating a task starts nothing.',
   'You do not answer for or change other conversations. Do not decide research directions or topic value; the user does.',
 ]
-export const MAIN_TASK = [
+const langName = (lang: Lang): string => (lang === 'en' ? 'English' : 'Korean')
+export const mainTask = (lang: Lang): string => [
   MAIN_ROLE,
-  'First run a basic check of the project and report it in Korean:',
+  `First run a basic check of the project and report it in ${langName(lang)}:`,
   '1. Read the project status (project_status).',
   '2. Check the workbench folder against the repository format: workbench/research.yaml, topics/<topic>/topic.yaml, tasks/, decisions/. List what is missing or broken.',
   '3. Propose fixes, most useful first. Make only the fixes the user approves.',
   ...MAIN_RULES,
 ].join('\n')
 /**
+ * 빈 프로젝트의 첫 지시 (명세 171, 2026-12-29 사용자 요구): 기본 점검 대신 짧게 묻고, 답을 이미 있는 카드로 제안한다. 적는 것은 사용자가 카드에서 승인할 때뿐이다.
+ * more = 인터뷰 뒤에 이어 할 일 (중앙의 프로젝트 제안 카드는 첫 주제 제안)
+ */
+export const interviewTask = (lang: Lang, more?: string): string => [
+  MAIN_ROLE,
+  `The user is starting this project. Do not run a basic check. Interview the user briefly in ${langName(lang)}, then turn the answers into proposals:`,
+  '1. Before asking, read what is already there: the project status (project_status), AGENTS.md, CLAUDE.md and workbench/rules/ if they exist, the reference materials the user added (the files in workbench/materials/, the linked concept notes and the papers of this project), and the names of the files in the folder. Never ask for what is already written (title, description, fields, guidance).',
+  '2. Ask with the question card (AskUserQuestion), at most three questions at once, only those whose answer is missing: (a) what the user wants to do or find out here, (b) what agents must always or never do in this project, (c) what form the results should take (for example notes, tables, a manuscript, slides) and how documents are kept. Fit the choices to the title and the files, in everyday words. Do not assume the topic is physics or mathematics. Give each question a choice such as "Not decided yet". Without a question card, ask the same questions as text and end your turn.',
+  '3. At most one more round, and only when an answer leaves something open that would change the guidance. Every question may be skipped. If the user has no goal yet, leave the description empty and do not ask again.',
+  '4. Propose the short description (summary), description, kind (research or work) and fields with project_info_propose. Send only fields the answers support, and leave out what the user already wrote when creating the project. If the project has no card image, also draw one simple SVG picture that fits the topic (no text in it, plain shapes, readable on light and dark backgrounds), save it as workbench/figures/card.svg, and send that path as image in the same call. If you cannot write files here, leave the image out.',
+  '5. Propose the guidance with guide_propose as workbench/rules/project.md, or as edits to that file if it exists: a short "# Title" and a list of what the user said to keep. If the user gave nothing to keep, open no guidance card. Only if the user wants documents managed differently from the app\'s usual way, also propose workbench/rules/documents.md.',
+  '6. Write only what the user said. Do not add rules, goals or fields of your own. Nothing is written until the user approves a card, so do not edit these files yourself. Open the cards in the same turn, say in one or two lines what they hold, and end your turn.',
+  ...(more ? [`After the user has answered the cards, continue with this:\n${more}`] : ['After the user has answered the cards, say in one line what the user can do next.']),
+  ...MAIN_RULES,
+].join('\n')
+/**
  * 지식 라이브러리의 주 대화 (12/25 사용자 결정 「지식 주 대화 하나가 문헌도 맡는다, 필요하면 다시 본다」): 개념노트와 논문(문헌)을 함께 맡는다.
  * 논문에는 따로 대화가 속할 곳이 없고, 라이브러리 대화가 library_search · paper_read로 논문을 읽는다
  */
-const LIBRARY_TEXT = '지식 라이브러리(개념노트 · 문헌)의 주 대화입니다. 기본 점검부터 해 주세요.'
+const libraryText = () => t('지식 라이브러리(개념노트 · 문헌)의 주 대화입니다. 기본 점검부터 해 주세요.', 'This is the main conversation of the knowledge library (concept notes and papers). Start with a basic check.')
 const LIBRARY_ROLE = 'You are the knowledge library\'s main conversation: responsible for managing the shared library of concept notes and papers (literature), as a project\'s main conversation manages that project (basic upkeep, checking how the other library conversations are doing).'
-export const LIBRARY_TASK = [
+export const libraryTask = (lang: Lang): string => [
   LIBRARY_ROLE,
-  'First run a basic check of the library and report it in Korean:',
+  `First run a basic check of the library and report it in ${langName(lang)}:`,
   '1. Check the concept notes with library_check and summarize each list it returns.',
   '2. Look over the papers with library_search (kind: paper): note papers without a PDF, a year or authors, and papers that no concept note or project uses, as far as the tools show.',
   '3. Propose fixes, most useful first. Make only the fixes the user approves.',
@@ -68,8 +91,8 @@ export const LIBRARY_TASK = [
 ].join('\n')
 const roleOf = (rid: string): string => (rid === LIBRARY_RID ? LIBRARY_ROLE : MAIN_ROLE)
 /** 새로 시작한 주 대화의 첫 지시: 기본 점검 대신 사용자가 고친 요약을 이어 받는다 (중앙 새로 시작과 같은 길) */
-const freshTask = (rid: string, text: string): string => [roleOf(rid),
-  'The user started this main conversation fresh. Below is what carries over from the previous main conversation; the user may have edited it. Read the project status (project_status) first, then continue from it. Reply in Korean.',
+const freshTask = (rid: string, text: string, lang: Lang): string => [roleOf(rid),
+  `The user started this main conversation fresh. Below is what carries over from the previous main conversation; the user may have edited it. Read the project status (project_status) first, then continue from it. Reply in ${langName(lang)}.`,
   ...MAIN_RULES, '', text].join('\n')
 
 /** 프로젝트의 주 대화로 정하거나 푼다. 같은 프로젝트의 다른 주 대화는 풀고, 이름은 프로젝트 이름으로 바꾼다 */
@@ -78,16 +101,18 @@ export function setMain(h: MainHost, id: string, main: boolean): Chat {
   if (main) {
     if (c.rid === APP_RID || c.rid === CENTRAL_RID || c.machine) throw new WorkbenchError(400, t('주 대화는 이 컴퓨터의 프로젝트 대화만 됩니다', 'Only a project conversation on this computer can be the main one'))
     if (c.archived) throw new WorkbenchError(409, t('보관한 대화는 먼저 복원하세요', 'Restore the conversation first'))
-    for (const o of [...h.chats.values()]) {
+    for (const row of [...h.chats.values()]) {
+      const o: Followed = row
       if (o.id === c.id || o.rid !== c.rid || !o.main) continue
       if (o.unopened && !o.items.length) { h.remove(o.id); continue } // 열어 보지도 않은 옛 주 대화는 빈 대화로 남기지 않는다
+      if (!o.unopened) o.wasMain = true
       delete o.main; delete o.unopened; h.touch(o) // 보통 대화가 되면 기본 점검을 기다리지 않는다
     }
     c.main = true
     c.seen = stateOf(h, c.rid) // 지금 상태를 기준으로: 완료한 프로젝트의 대화를 정해도 곧바로 보관하지 않는다
     const title = h.title(c.rid)
     if (title) { c.title = title.slice(0, 60); delete c.titleBy }
-  } else { delete c.main; delete c.unopened }
+  } else { if (c.main && !c.unopened) c.wasMain = true; delete c.main; delete c.unopened }
   h.touch(c)
   return wireOf(c)
 }
@@ -102,7 +127,7 @@ export function ensureMain(h: MainHost, rid: string): Chat | undefined {
   const title = h.title(rid)
   h.making.add(rid)
   try {
-    const c = h.must(h.hold({ rid, text: rid === LIBRARY_RID ? LIBRARY_TEXT : MAIN_TEXT, title }).id)
+    const c = h.must(h.hold({ rid, text: rid === LIBRARY_RID ? libraryText() : mainText(), title }).id)
     c.unopened = true // 기본 점검은 사용자가 처음 열 때 (12/15 사용자 결정: 둘러보기만 하는 프로젝트에 토큰을 쓰지 않고, 로그인 전 오류 대화도 남기지 않게)
     return setMain(h, c.id, true)
   } finally { h.making.delete(rid) }
@@ -135,7 +160,8 @@ export function freshMain(h: MainHost, id: string, text: string): Chat {
   const old = h.must(id)
   delete old.main
   h.save(old)
-  const made = h.make({ rid: c.rid, text, title: h.title(c.rid).slice(0, 60), ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && old.account && { account: old.account }) }, freshTask(c.rid, text))
+  const agent = AgentId.safeParse(old.agent) // 쓰던 에이전트로 이어 간다 (명세 171: 프로젝트마다 다를 수 있다)
+  const made = h.make({ rid: c.rid, text, title: h.title(c.rid).slice(0, 60), ...(agent.success && agent.data !== 'claude-code' && { agent: agent.data }), ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && old.account && { account: old.account }) }, freshTask(c.rid, text, h.lang()))
   old.retired = made.id
   h.save(old)
   return setMain(h, made.id, true)
@@ -153,12 +179,27 @@ export function yieldMain(h: MainHost, c: Stored): boolean {
   return true
 }
 
-/** 아직 열어 보지 않은 주 대화를 처음 열 때 (화면의 길, 보내기 카드가 넘길 때도): 기본 점검을 시작한다. 이미 시작했으면 그대로 */
+/** 인터뷰로 시작할 프로젝트인가 (명세 171): 앞선 주 대화가 없고(보관 · 새로 시작으로 물러난 것도 센다) 지침 · 노트 · 작업이 없다. id = 지금 여는 주 대화 */
+export const interviews = (h: MainHost, rid: string, id?: string): boolean => rid !== LIBRARY_RID && rid !== CENTRAL_RID
+  && ![...h.chats.values()].some((c: Followed) => c.rid === rid && c.id !== id && (c.main || c.wasMain || c.retired)) && h.bare(rid)
+
+/** 아직 열어 보지 않은 주 대화를 처음 열 때 (화면의 길, 보내기 카드가 넘길 때도): 인터뷰나 기본 점검을 시작한다. 이미 시작했으면 그대로 */
 export function openMain(h: MainHost, id: string): Chat {
   const c = h.must(id)
   if (!c.unopened) return wireOf(c)
+  const ask = interviews(h, c.rid, id)
   delete c.unopened
-  return c.rid === LIBRARY_RID ? h.send(id, LIBRARY_TEXT, LIBRARY_TASK) : h.send(id, MAIN_TEXT, MAIN_TASK)
+  if (ask) return h.send(id, interviewText(), interviewTask(h.lang()))
+  return c.rid === LIBRARY_RID ? h.send(id, libraryText(), libraryTask(h.lang())) : h.send(id, mainText(), mainTask(h.lang()))
+}
+
+/** 사용자가 인터뷰를 고름 (「에이전트와 만들기」, 명세 171): 조건을 보지 않고 주 대화를 열어 묻는다. 이미 쓰던 주 대화가 있으면 거기서 묻는다 */
+export function interviewMain(h: MainHost, rid: string): Chat {
+  if (rid === LIBRARY_RID) throw new WorkbenchError(400, t('라이브러리는 아직 인터뷰하지 않습니다', 'The library has no interview yet'))
+  const id = ensureMain(h, rid)?.id ?? [...h.chats.values()].find((c) => c.rid === rid && c.main && !c.machine && !c.archived)?.id
+  if (!id) throw new WorkbenchError(409, t('완료한 프로젝트라 주 대화를 만들지 않습니다. 진행으로 바꾼 뒤 하세요', 'The project is done, so no main conversation is made. Set it back to active first'))
+  delete h.must(id).unopened
+  return h.send(id, interviewText(), interviewTask(h.lang()))
 }
 
 /**
@@ -169,11 +210,11 @@ export const opensMain = (c: Stored, m: SendBody): boolean => !!c.unopened && !m
 
 /** 열지 않은 주 대화가 중앙의 말을 처음 받을 때 앞에 붙이는 역할 안내 (기본 점검 지시 없이) */
 export const relayedMain = (rid: string): string => [roleOf(rid),
-  'The user has not opened this conversation yet. Do only what the message below asks. Do not run the basic check now: the app starts it when the user first opens this conversation.',
+  'The user has not opened this conversation yet. Do only what the message below asks. Do not run the basic check or interview the user now: the app starts that when the user first opens this conversation.',
   ...MAIN_RULES].join('\n')
 
-/** 대화 파일에만 두는 표시 (화면 줄에는 없다): shelved = 앱이 프로젝트 완료 때 보관함, seen = 마지막으로 따른 프로젝트 상태 */
-type Followed = Stored & { shelved?: boolean; seen?: ProjectState }
+/** 대화 파일에만 두는 표시 (화면 줄에는 없다): shelved = 앱이 프로젝트 완료 때 보관함, seen = 마지막으로 따른 프로젝트 상태, wasMain = 연 적 있는 앞선 주 대화 (새 주 대화가 인터뷰를 되풀이하지 않게) */
+type Followed = Stored & { shelved?: boolean; seen?: ProjectState; wasMain?: boolean }
 
 /** 등록에서 뺀 프로젝트는 완료처럼 다룬다 (이름 · 상태를 읽다 404) */
 const stateOf = (h: MainHost, rid: string): ProjectState => { try { return h.state(rid) } catch { return 'done' } }

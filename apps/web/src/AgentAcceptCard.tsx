@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { AcceptCard as AcceptCardItem } from '@rw/core/contract/acceptCard'
-import { agentChatsApi, type Chat, type ChatItem } from './api'
+import { agentChatsApi, type ChatItem } from './api'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { AskBox, AskHead } from './AgentAskParts'
 import { errorOf } from './AgentChatParts'
@@ -16,6 +16,7 @@ import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { KIND_NAME, LEVEL_NAME, nameIn, TYPE_NAME } from './reportNames'
 import { href } from './router'
+import type { RowChat } from './rowChat'
 
 export type { AcceptCardItem }
 /** 아직 답할 받기 카드 */
@@ -53,7 +54,7 @@ function Answered({ it, dock }: { it: AcceptCardItem; dock?: boolean }) {
   )
 }
 
-export function AcceptCard({ chat, it, dock, pager }: { chat: Chat; it: AcceptCardItem; dock?: boolean; pager?: ReactNode }) {
+export function AcceptCard({ chat, it, dock, pager }: { chat: RowChat; it: AcceptCardItem; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [warn, setWarn] = useState('')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addToDeck, applyChanges, readChange, readDeck, readMove, removeBox, scanSlides, slideColors, slideTextName, slideTexts, stampSlides, styleTag, type SlideChange } from './slideEdit'
+import { addToDeck, applyChanges, editDeck, readChange, readDeck, readMove, removeBox, scanSlides, slideColors, slideTextName, slideTexts, stampSlides, styleTag, type SlideChange } from './slideEdit'
 
 const DECK = `<!doctype html>
 <html><head><meta name="hz:slide-selector" content=".slide"><style>.a > b { color: red }</style></head><body>
@@ -132,6 +132,19 @@ describe('상자 옮기기와 장 더하기 (12/28)', () => {
     expect(r.html).toContain('<section class="slide" id="b" style="position: relative">둘<div data-text-path="box-1"')
     expect(r.html.slice(r.enter)).toMatch(/^<div data-text-path="box-1"/)
   })
+})
+
+it('주소가 없는 쪽에서 글 전체를 굵게 한 뒤에도 고른 상자와 장이 그대로 이어진다: 새로 생긴 태그가 상자로 세어져 번호가 밀리지 않는다', () => {
+  const html = '<body><section class="slide"><h1>제목</h1><p>둘</p><p>셋</p></section>\n<section class="slide"><p>넷</p></section></body>'
+  const { texts, boxes } = scanSlides(html), name = (h: string, x: { start: number; end: number }) => h.slice(x.start, x.end)
+  const bold = readChange({ n: 0, c: [{ s: { bold: true }, c: ['제목'] }] }, texts)!
+  const out = editDeck(html, texts, new Map([[0, bold]]), boxes, new Map([[2, { b: 2, x: 5, y: 6, same: false }]]))
+  expect(out.html).toContain('<h1><span style="font-weight: 700">제목</span></h1><p style="translate: 5px 6px">둘</p>')
+  expect(out.boxes.map((x) => name(out.html, x))).toEqual(['<section class="slide">', '<h1>', '<p style="translate: 5px 6px">', '<p>', '<section class="slide">', '<p>'])
+  const slides = readDeck([{ b: 0, w: 1280 }, { b: 4, w: 1280 }], out.html, out.boxes)!
+  expect(slides).toHaveLength(2)
+  // 넷째 상자(b = 3)는 「셋」이다
+  expect(removeBox(out.html, slides, out.boxes[3])).toEqual({ html: out.html.replace('<p>셋</p>', ''), at: 1 })
 })
 
 describe('주소가 없는 쪽의 글 (명세 169)', () => {

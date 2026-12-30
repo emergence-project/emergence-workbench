@@ -14,7 +14,7 @@ import { EntrustedChats } from './agentEntrust.js'
 import { CC_COMMAND, promptOf } from './agentPrompts.js'
 import { cardFigureRef } from './figures.js'
 import { t } from './i18n.js'
-import { ownFolders, projectImage } from './projectInfo.js'
+import { ownFolders, projectImage, projectSummary } from './projectInfo.js'
 import { MAX_FIELD_LENGTH, MAX_TAGS, normalizeTags, type Registry } from './registry.js'
 import { TITLE_MAX } from './topics.js'
 import { WorkbenchError } from './workbench.js'
@@ -35,6 +35,7 @@ export function tidyInfo(registry: Registry, rid: string, p: InfoPatch): InfoPat
     const n = descriptionCount(out.question)
     if (n > PROJECT_DESCRIPTION_MAX) throw bad(`설명은 ${PROJECT_DESCRIPTION_MAX}자까지 (지금 ${n}자)`, `question is ${n} characters; the limit is ${PROJECT_DESCRIPTION_MAX} (math counts visible characters, links count their names)`)
   }
+  if (p.summary !== undefined) out.summary = projectSummary(p.summary)
   if (p.fields !== undefined) {
     const fields = normalizeTags(p.fields, MAX_FIELD_LENGTH)
     if (!fields) throw bad(`분야는 ${MAX_TAGS}개까지, 하나에 ${MAX_FIELD_LENGTH}자까지`, `Up to ${MAX_TAGS} fields, ${MAX_FIELD_LENGTH} characters each`)

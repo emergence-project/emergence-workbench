@@ -2,7 +2,7 @@
 // OpenAI의 Codex CLI는 ChatGPT 계정(Plus 이상)으로 로그인하면 API 크레딧 없이 그 요금제의 사용량을 쓴다.
 // 친구 컴퓨터에는 Node · npm이 없으므로 앱이 npm 저장소에서 이 컴퓨터용 Codex 실행 파일 묶음(@openai/codex의 플랫폼판)을 받아
 // 앱 설정 폴더 codex/에 풀고(SHA-512를 맞춘다), `codex login`(브라우저가 열린다)과 `codex exec`(읽기 전용)를 그 파일로 부른다.
-// 이미 깐 codex(맥의 npm 전역 등)가 PATH에 있으면 그것을 쓴다. RW_CODEX_BIN이 먼저 (시험은 가짜를 넣는다).
+// 이미 깐 codex(맥의 npm 전역 등)가 있으면 그것을 쓴다. 여럿이면 격리를 시험한 버전이 먼저다. RW_CODEX_BIN이 맨 먼저 (시험은 가짜를 넣는다).
 import { spawn, spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -12,6 +12,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { OnModel } from './agentRun.js'
 import { ownChild, stopChildSurely } from './childStop.js'
+import { homeBins, nvmBins } from './homeBins.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { pdfPages } from './pdfText.js'
@@ -45,14 +46,27 @@ const runnable = (p: string) => { try { fs.accessSync(p, fs.constants.X_OK); ret
 /** 맥의 ChatGPT 앱 안에 든 codex (routes/setup.ts의 BUNDLED_CODEX와 같은 곳) */
 const CHATGPT_APP_CODEX = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex'
 
-/** 쓸 codex: RW_CODEX_BIN → 앱이 받은 것 → PATH의 codex → 맥 ChatGPT 앱 안의 codex (윈도우의 npm 껍데기 codex.cmd는 셸이 있어야 해서 쓰지 않는다) */
+/** 쓸 수 있는 codex를 보는 차례대로: 앱이 받은 것 → PATH → npm 전역 · Homebrew → 홈의 다른 설치 폴더 → 맥 ChatGPT 앱 안. 같은 파일을 가리키는 링크는 하나로 (윈도우의 npm 껍데기 codex.cmd는 셸이 있어야 해서 쓰지 않는다) */
+function codexBins(configDir: string): string[] {
+  const own = ownCodexBin(configDir), home = os.homedir()
+  const dirs = [...(process.env.PATH ?? '').split(path.delimiter), path.join(home, '.npm-global/bin'), '/opt/homebrew/bin', '/usr/local/bin', ...homeBins(home), ...nvmBins(home)].filter(Boolean)
+  const found = [...dirs.map((d) => path.join(d, exe('codex'))), ...(process.platform === 'darwin' ? [CHATGPT_APP_CODEX] : [])].filter(runnable)
+  const seen = new Set<string>()
+  return [...(own ? [own] : []), ...found].filter((p) => { const real = fs.realpathSync(p); return !seen.has(real) && !!seen.add(real) })
+}
+
+let preferred: readonly string[] = []
+/** 먼저 쓸 버전의 앞자리: 앱이 켜질 때 codexBox.ts의 CODEX_TESTED를 넘긴다 (app.ts). 여기서 바로 불러오면 두 파일이 서로 물린다 */
+export function preferCodex(versions: readonly string[]): void { preferred = versions }
+
+/**
+ * 쓸 codex: RW_CODEX_BIN → 격리를 시험한 버전(preferCodex) 가운데 첫째 → 그런 것이 없으면 그냥 첫째.
+ * 서비스의 PATH는 터미널과 달라, 첫째만 보면 옛 Homebrew 판이 잡혀 격리가 풀렸다 (12/30). 여기는 고르기만 하고, 격리해도 되는 버전인지는 codexBoxFor가 다시 본다
+ */
 export function codexBin(configDir: string): string | undefined {
   if (process.env.RW_CODEX_BIN) return process.env.RW_CODEX_BIN
-  const own = ownCodexBin(configDir)
-  if (own) return own
-  const home = os.homedir()
-  const dirs = [...(process.env.PATH ?? '').split(path.delimiter), path.join(home, '.npm-global/bin'), '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean)
-  return [...dirs.map((d) => path.join(d, exe('codex'))), ...(process.platform === 'darwin' ? [CHATGPT_APP_CODEX] : [])].find(runnable)
+  const bins = codexBins(configDir)
+  return (bins.length > 1 && preferred.length ? bins.find((b) => preferred.some((v) => versionOf(b, Date.now(), PICK_TIMEOUT_MS)?.startsWith(`codex-cli ${v}`))) : undefined) ?? bins[0]
 }
 
 /** ChatGPT로 로그인했나: CODEX_HOME(기본 ~/.codex)의 auth.json, 없으면 `codex login status`(키체인에 둔 경우). 5초 동안 기억한다 */
@@ -69,16 +83,19 @@ export function codexLoggedIn(bin?: string): boolean {
 }
 
 /** 갓 받은 실행 파일은 첫 실행이 느리다(Windows 백신 검사 등). 그래서 30초를 기다리고,
- * 실패는 1분만 기억해 다음 확인에서 다시 묻는다. 성공한 버전은 앱이 도는 동안 기억한다. */
+ * 실패는 1분만 기억해 다음 확인에서 다시 묻는다. 성공한 버전은 그 파일이 바뀔 때까지 기억한다(brew upgrade는 같은 자리에 새 판을 놓는다). */
 const VERSION_TIMEOUT_MS = 30_000
+/** 여럿 가운데 고를 때는 짧게: 답 없는 codex 하나가 앱을 오래 멈추지 않게 */
+const PICK_TIMEOUT_MS = 10_000
 const VERSION_RETRY_MS = 60_000
-const versions = new Map<string, { v: string | undefined; at: number }>()
-export function versionOf(bin: string, now = Date.now()): string | undefined {
-  const seen = versions.get(bin)
-  if (seen && (seen.v !== undefined || now - seen.at < VERSION_RETRY_MS)) return seen.v
-  const r = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: VERSION_TIMEOUT_MS, windowsHide: true })
+const versions = new Map<string, { v: string | undefined; at: number; file: string }>()
+const fileMark = (p: string): string => { try { const s = fs.statSync(p); return `${fs.realpathSync(p)}:${s.size}:${s.mtimeMs}:${s.ctimeMs}` } catch { return '' } }
+export function versionOf(bin: string, now = Date.now(), timeout = VERSION_TIMEOUT_MS): string | undefined {
+  const seen = versions.get(bin), file = fileMark(bin)
+  if (seen?.file === file && (seen.v !== undefined || now - seen.at < VERSION_RETRY_MS)) return seen.v
+  const r = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout, windowsHide: true })
   const v = r.status === 0 ? (r.stdout || '').trim().split('\n')[0]?.slice(0, 60) : undefined
-  versions.set(bin, { v, at: now })
+  versions.set(bin, { v, at: now, file })
   return v
 }
 

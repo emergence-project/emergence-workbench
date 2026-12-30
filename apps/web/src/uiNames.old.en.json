@@ -270,6 +270,7 @@
   "AI 계정 관리": "Manage AI accounts",
   "Gemini API 키 넣기": "Add a Gemini API key",
   "Claude API 키 넣기": "Add a Claude API key",
+  "사용자 구역 입력란": "Your section editor",
   "고치기와 승인": "Edit and approve",
   "폰 결정 단추": "Phone decision buttons",
   "묶어서 승인하기": "Approve together",
@@ -277,5 +278,12 @@
   "함께 시작할 명세": "Specs to start together",
   "고칠 것 말하기": "Say what to change",
   "묶어서 승인하는 화면": "Approve together screen",
-  "지침 파일 줄": "Guidance file row"
+  "지침 파일 줄": "Guidance file row",
+  "서식 줄": "Template row",
+  "설명·미리보기": "Description and preview",
+  "성격 고르기": "Choose kind",
+  "폴더 비우기": "Clear the folder",
+  "GitHub에서 받기": "Get from GitHub",
+  "직접 만들기": "Set up myself",
+  "LaTeX 서식 고르기": "Choose LaTeX templates"
 }

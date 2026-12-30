@@ -17,6 +17,19 @@ import { Tag } from './parts/Tag'
 import { TitleText } from './parts/cardParts'
 export { AppLinkProvider } from './AppLinkText'
 
+/** 그린 수식을 기억하는 수. 넘으면 쓴 지 가장 오래된 것부터 버린다 */
+const MATH_KEPT = 500
+const drawnMath = new Map<string, string>()
+/** 같은 수식은 한 번만 그린다: 메모 글의 수식은 매크로 없이 글만으로 정해진다 (명세 141) */
+export function mathHtml(tex: string, display: boolean): string {
+  const key = `${display ? 'd' : 'i'}${tex}`
+  const html = drawnMath.get(key) ?? katex.renderToString(tex, { throwOnError: false, displayMode: display })
+  drawnMath.delete(key)
+  drawnMath.set(key, html)
+  if (drawnMath.size > MATH_KEPT) for (const oldest of drawnMath.keys()) { drawnMath.delete(oldest); break }
+  return html
+}
+
 /** 글 속 주소(https://…)는 새 창으로 여는 링크로(대화의 논문 주소는 앱의 논문 화면으로), 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
 export function LinkText({ text }: { text: string }) {
   return <>{textLinks(text).map((x, j) => x.kind === 'url'
@@ -36,7 +49,7 @@ function InlineText({ parts, inLink }: { parts: Inline[]; inLink?: boolean }) {
     const held = opening(i - 1)
     if (held) return <ChipHold key={i} opening={held}><InlineText parts={[p]} /></ChipHold>
     switch (p.kind) {
-      case 'math': return <span key={i} className={p.display ? 'memo-math-block' : undefined} dangerouslySetInnerHTML={{ __html: katex.renderToString(p.tex, { throwOnError: false, displayMode: !!p.display }) }} />
+      case 'math': return <span key={i} className={p.display ? 'memo-math-block' : undefined} dangerouslySetInnerHTML={{ __html: mathHtml(p.tex, !!p.display) }} />
       case 'bold': return <strong key={i}><InlineText parts={parseInline(p.text)} inLink={inLink} /></strong>
       case 'code': return inLink ? <code key={i} className="memo-code">{p.text}</code> : <AppLinkCode key={i} text={p.text} />
       // 앱 안 링크 · 저장소 경로 링크의 이름은 코드 글씨로 그리지 않는다 (기호 + 밑줄 글로 코드와 가름, 12/2 피드백 19:13)
@@ -53,7 +66,7 @@ const MANY_COLUMNS = 6
 
 function MemoBlockView({ b }: { b: MemoBlock }) {
   switch (b.kind) {
-    case 'math': return <div className="memo-math-block" dangerouslySetInnerHTML={{ __html: katex.renderToString(b.tex, { throwOnError: false, displayMode: true }) }} />
+    case 'math': return <div className="memo-math-block" dangerouslySetInnerHTML={{ __html: mathHtml(b.tex, true) }} />
     case 'pre': return <CodeBlock lang={b.lang} text={b.text} />
     // 짧은 글 속 제목이라 h1은 쓰지 않고 h3부터 (# · ## → h3, ### → h4, 그 밑은 h5)
     case 'heading': { const H = b.level <= 2 ? 'h3' : b.level === 3 ? 'h4' : 'h5'; return <H className="memo-h"><InlineText parts={b.inline} /></H> }

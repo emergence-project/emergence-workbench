@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { envOf } from '@rw/core'
 import type { EnvAnswerBody, EnvCard as EnvCardItem } from '@rw/core/contract/envAsk'
-import { agentChatsApi, type Chat, type ChatItem } from './api'
+import { agentChatsApi, type ChatItem } from './api'
 import { ASK_FOCUS, askScope, AskFrame, Choices } from './AgentAskFrame'
 import { errorOf } from './AgentChatParts'
 import { AskBox, AskHead, AskWhy, FolderLine } from './AgentAskParts'
@@ -16,6 +16,7 @@ import { forgetKept } from './keptEdit'
 import { CardLabel } from './parts/Card'
 import { qk } from './queries'
 import { href } from './router'
+import type { RowChat } from './rowChat'
 
 export type { EnvCardItem }
 export const envCardPending = (it: ChatItem): it is EnvCardItem => it.kind === 'env' && !it.answer
@@ -42,7 +43,7 @@ export function EnvCardSpot({ it }: { it: EnvCardItem }) {
   )
 }
 
-export function EnvCard({ chat, it, dock, pager }: { chat: Chat; it: EnvCardItem; dock?: boolean; pager?: ReactNode }) {
+export function EnvCard({ chat, it, dock, pager }: { chat: RowChat; it: EnvCardItem; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [warn, setWarn] = useState('')

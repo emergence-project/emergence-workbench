@@ -154,7 +154,7 @@ describe('진술 (저장소의 statements/)', () => {
 })
 
 describe('프로젝트 정본과 STATUS.md', () => {
-  it('research.yaml의 sources로 작업 목록·검토 문서·bib·자료 폴더를 읽고, agent-status일 때만 STATUS.md를 쓴다', async () => {
+  it('research.yaml의 sources로 작업 목록·검토 문서·bib·자료 폴더를 읽고, agent-status: false가 아니면 STATUS.md를 쓴다', async () => {
     const proj = makeRepo('gamma-like')
     fs.rmSync(path.join(proj, 'workbench/notes'), { recursive: true }) // 예제의 노트 없이 시작한다
     const w = (rel: string, text: string) => { fs.mkdirSync(path.dirname(path.join(proj, rel)), { recursive: true }); fs.writeFileSync(path.join(proj, rel), text) }
@@ -185,7 +185,7 @@ describe('프로젝트 정본과 STATUS.md', () => {
       { file: 'docs/theory/02-c.md', title: 'Ready', status: 'in-review' },
       { file: 'docs/theory/03-d.md', title: 'Working', status: 'in-progress' },
     ])
-    expect(prj.agentStatus).toBe(false)
+    expect(prj.agentStatus).toBe(true) // 적지 않으면 켜짐 (명세 171)
 
     // 자료: 다른 위치의 bib와 자료 폴더. 자료 폴더 밖 경로는 거절
     const mats = (await a.inject({ method: 'GET', url: `${P}/materials` })).json()
@@ -201,7 +201,7 @@ describe('프로젝트 정본과 STATUS.md', () => {
     expect(html.headers['content-type']).toContain('text/html')
     expect(html.headers['content-security-policy']).toBe('sandbox allow-scripts allow-popups')
 
-    // STATUS.md: 미리보기는 늘 되고, 쓰기는 agent-status일 때만
+    // STATUS.md: 미리보기는 늘 되고, 쓰기는 agent-status: false가 아닐 때만
     const md = (await a.inject({ method: 'GET', url: `${P}/agent-status` })).json().markdown as string
     expect(md).toContain('# STATUS — Model')
     expect(md).toContain('`docs/model` — 모형 원고')
@@ -222,9 +222,11 @@ describe('프로젝트 정본과 STATUS.md', () => {
     expect(nope.statusCode).toBe(404)
     expect(nope.json().error).toContain('사용자 검토 대기 문서')
     expect(md).not.toContain('outside')
+    research('agent-status: false\n')
+    fs.rmSync(path.join(proj, 'workbench/STATUS.md'), { force: true })
     expect((await a.inject({ method: 'POST', url: `${P}/agent-status` })).statusCode).toBe(409)
     expect(fs.existsSync(path.join(proj, 'workbench/STATUS.md'))).toBe(false)
-    research('agent-status: true\n')
+    research('')
     const wr = (await a.inject({ method: 'POST', url: `${P}/agent-status` })).json()
     expect(wr.written).toBe(true)
     expect(fs.readFileSync(path.join(proj, 'workbench/STATUS.md'), 'utf8')).toContain('# STATUS — Model')

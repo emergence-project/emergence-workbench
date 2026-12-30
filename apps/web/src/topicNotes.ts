@@ -74,3 +74,5 @@ export const sortRecent = (list: NoteRow[], sort: RecentSort) => sortNotes(list,
 export const gridColumns = (W: number, card = 184, gap = 14) => Math.max(1, Math.floor((W + gap + 0.5) / (card + gap)))
 /** 위젯 안 카드 격자의 한 줄 카드 수 (12/5): 카드 폭(card)에 가장 가깝게 나눈다. 카드는 칸 폭에 맞춰 조금 늘거나 준다 (적어도 1) */
 export const cardsPerRow = (W: number, card = 184, gap = 14) => Math.max(1, Math.round((W + gap) / (card + gap)))
+/** 한 줄도 다 들어가지 않는 위젯의 카드 높이 (12/30): 남은 자리에 맞춰 아래 여백이 남게 한다. 들어가면 undefined(제 비율 그대로), 읽을 수 없게 낮아지면 더 줄이지 않는다 */
+export const shortCardHeight = (natural: number, avail: number, min = 160) => avail >= natural ? undefined : Math.min(natural, Math.max(min, Math.floor(avail)))

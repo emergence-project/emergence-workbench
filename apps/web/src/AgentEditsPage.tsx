@@ -47,6 +47,7 @@ export function AgentEditsPage({ selected, rid, onSaved }: { selected?: string; 
   // 노트 폴더(workbench/topics/<주제>/…)의 주제 이름
   const topics = useTopicsOverview(rid ?? '', !!rid).data?.topics
   const topicOf = (tg: EditTarget) => {
+    if (tg.kind === 'task') return t('작업', 'Task')
     const tid = tg.kind === 'note' ? /^workbench\/topics\/([^/]+)\//.exec(tg.file)?.[1] : undefined
     return tid && (topics?.find((x) => x.id === tid)?.title ?? tid)
   }
@@ -54,15 +55,15 @@ export function AgentEditsPage({ selected, rid, onSaved }: { selected?: string; 
     try { await agentEditsApi.dismissAttempt(a.key); void client.invalidateQueries({ queryKey: qk.agentEdits(scope) }) } catch (e) { onSaved(e instanceof Error ? e.message : String(e)) }
   }
   const canon = useCanonCards(rid ?? '', !!rid)
-  const total = notes.reduce((n, x) => n + x.count, 0)
+  const total = notes.reduce((n, x) => n + x.count, 0), ofTasks = notes.filter((n) => n.target.kind === 'task').length, ofNotes = notes.length - ofTasks
   return (
     <Frame inProject={!!rid}>
       <section className="pane">
         <div className="scroll ae-page">
           <div className="ae-body" ref={box}>
             {query.error && <Banner danger>{query.error.message}</Banner>}
-            {list && <LeftDrafts match={(tg) => (tg.kind === 'note' ? tg.rid === rid : !rid)} open={openKeys(list.reviews, list.suggestions)} />}
-            {notes.length > 0 && <p className="ae-sum">{t(`노트 ${notes.length}개 · 제안 ${total}개`, `${plural(notes.length, 'note')} · ${plural(total, 'suggestion')}`)}</p>}
+            {list && <LeftDrafts match={(tg) => (tg.kind === 'concept' ? !rid : tg.rid === rid)} open={openKeys(list.reviews, list.suggestions)} />}
+            {notes.length > 0 && <p className="ae-sum">{[ofNotes > 0 && t(`노트 ${ofNotes}개`, plural(ofNotes, 'note')), ofTasks > 0 && t(`작업 ${ofTasks}개`, plural(ofTasks, 'task')), t(`제안 ${total}개`, plural(total, 'suggestion'))].filter(Boolean).join(' · ')}</p>}
             {list && !notes.length && !canon.length && <Empty>{t('지금 검토할 제안이 없습니다.', 'No suggestions to review right now.')}</Empty>}
             {notes.map((n) => {
               const open = picked[n.key] ?? n.key === leadKey
