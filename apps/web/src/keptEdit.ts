@@ -44,6 +44,17 @@ export function useKept<T>(scope: string, field: string, initial: T, carry?: (fr
 /** 그 대상에 저장하지 않은 고침이 남아 있나 */
 export const hasKept = (scope: string): boolean => [...kept.keys()].some((k) => k.startsWith(`${scope}\u0000`))
 
+/** 그 칸에 남은 고친 값. 없으면 undefined */
+export function keptOf<T>(scope: string, field: string): T | undefined {
+  const k = kept.get(keyOf(scope, field))
+  return k && JSON.parse(k.value)
+}
+
+/** 창이 열리기 전에 그 칸의 고친 값을 넣어 둔다. initial = 그 칸의 useKept가 여는 값 */
+export function keep<T>(scope: string, field: string, initial: T, value: T): void {
+  kept.set(keyOf(scope, field), { base: JSON.stringify(initial), value: JSON.stringify(value) })
+}
+
 /** 저장했으면 그 대상의 고침을 모두 지운다 */
 export function forgetKept(scope: string): void {
   const prefix = `${scope}\u0000`

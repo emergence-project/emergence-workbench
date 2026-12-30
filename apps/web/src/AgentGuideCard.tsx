@@ -18,6 +18,7 @@ import { ASK_FOCUS, AskFrame, askScope, Choices } from './AgentAskFrame'
 import { AskHead, AskWhy } from './AgentAskParts'
 import { useOpinion } from './AgentOpinion'
 import { FileIcon } from './fileIcons'
+import { carryGuideDrafts } from './guideCardCarry'
 import { forgetKept, useKept } from './keptEdit'
 import { CardLabel } from './parts/Card'
 import { cx } from './parts/cx'
@@ -125,15 +126,34 @@ const doneLabel = (rid: string, it: GuideCardItem) => {
       return `${it.texts ? t('고쳐서 지침에 넣음', 'Edited and added to the guidance') : t('지침에 넣음', 'Added to the guidance')}${wait}`
     case 'stale': return g.fresh ? t('그새 파일이 바뀌어 만들지 않음', 'Not created: the files changed in the meantime') : t('그새 파일이 바뀌어 넣지 않음', 'Not added: the file changed in the meantime')
     case 'said': return t('의견을 보냄', 'Sent a comment')
+    case 'withdrawn': return t('새 카드로 바뀜', 'Replaced by a newer card')
     default: return t('거절함', 'Declined')
   }
 }
 
-export function GuideCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: GuideCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
+interface GuideCardProps { chat: RowChat; it: GuideCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode; /** 이 카드가 대신한 옛 카드들 (guideCardCarry.ts): 거기서 고치던 글과 의견을 이어받는다 */ before?: readonly GuideCardItem[] }
+
+/** 답한 카드는 고치던 글을 쥐지 않는다: 쥐면 새 카드로 옮긴 글을 옛 카드가 다시 적는다 */
+export function GuideCard(p: GuideCardProps) { return p.it.answer ? <DoneCard {...p} /> : <OpenCard {...p} /> }
+
+function DoneCard({ chat, it, dock }: GuideCardProps) {
+  const g = it.guide, link = !g.fresh || it.answer === 'applied' ? linkOf(chat.rid, g.file) : undefined
+  return (
+    <AskFrame dock={dock} kind="permit" done ui="지침 제안 카드" className="ac-fbcard"
+      top={<><CardLabel>{doneLabel(chat.rid, it)}</CardLabel>{link ? <a className="kcard-m" data-ui="바뀔 지침 열기" href={link}>{nameOf(chat.rid, g.file)}</a> : <span className="kcard-m">{nameOf(chat.rid, g.file)}</span>}</>} />
+  )
+}
+
+/** 분류는 이름만 보이고 이름만 고친다: 카드의 글은 그대로 두고 보이는 글만 바꾼다 */
+const isNaming = (rid: string, g: Guide) => libraryOf(rid, g.file)?.file === SUBJECTS_FILE
+const shownParts = (rid: string, g: Guide) => isNaming(rid, g) ? g.parts.map((p) => ({ old: '', new: subjectNames(p.new) })) : g.parts
+
+function OpenCard({ chat, it, onError, dock, pager, before }: GuideCardProps) {
   const client = useQueryClient()
-  // 분류는 이름만 보이고 이름만 고친다: 카드의 글은 그대로 두고 보이는 글만 바꾼다
-  const raw = it.guide, naming = libraryOf(chat.rid, raw.file)?.file === SUBJECTS_FILE
-  const g = naming ? { ...raw, parts: raw.parts.map((p) => ({ old: '', new: subjectNames(p.new) })) } : raw, scope = askScope(chat.id, it.id)
+  const raw = it.guide, naming = isNaming(chat.rid, raw)
+  const g = { ...raw, parts: shownParts(chat.rid, raw) }, scope = askScope(chat.id, it.id)
+  // 아래의 칸들이 남은 글을 읽기 전에 한 번. 옮기고 나면 옛 카드에 남은 글이 없어 다시 불러도 그대로다
+  useState(() => { if (before?.length) carryGuideDrafts(before.map((x) => ({ scope: askScope(chat.id, x.id), parts: shownParts(chat.rid, x.guide) })), scope, g.parts) })
   const [busy, setBusy] = useState(false)
   // 고치던 글은 다른 화면을 보고 와도 남는다 (keptEdit.ts). null = 고치지 않는 중
   const [texts, setTexts] = useKept<string[] | null>(scope, 'texts', null)
@@ -156,13 +176,6 @@ export function GuideCard({ chat, it, onError, dock, pager }: { chat: RowChat; i
     scope, busy, send: (note) => void run('say', note),
     hint: t('↑는 의견만 보냅니다. 파일은 그대로이고 에이전트가 다시 제안합니다. 승인이나 거절을 누르면 의견도 함께 갑니다.', '↑ sends only the comment. The file stays the same and the agent proposes again. Approve or Decline sends the comment with it.'),
   })
-  if (it.answer) {
-    const link = !g.fresh || it.answer === 'applied' ? linkOf(chat.rid, g.file) : undefined
-    return (
-      <AskFrame dock={dock} kind="permit" done ui="지침 제안 카드" className="ac-fbcard"
-        top={<><CardLabel>{doneLabel(chat.rid, it)}</CardLabel>{link ? <a className="kcard-m" data-ui="바뀔 지침 열기" href={link}>{nameOf(chat.rid, g.file)}</a> : <span className="kcard-m">{nameOf(chat.rid, g.file)}</span>}</>} />
-    )
-  }
   return (
     <AskFrame dock={dock} kind="permit" done={false} ui="지침 제안 카드" className="ac-fbcard"
       top={<AskHead kind="offer" q={askOf(chat.rid, g)} pager={pager} />}>

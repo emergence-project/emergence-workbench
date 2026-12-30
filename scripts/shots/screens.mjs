@@ -315,6 +315,8 @@ export const DEFAULT_SCREENS = [
   ['agent-guide-card-say', '#/agent/{done}', '카드 의견 글', ['의견 쓰기']],
   ['agent-guide-card-new', '#/agent/{done}', '대체할 결정'],
   ['agent-guide-card-new-edit', '#/agent/{done}', '제안한 글 고치기', ['제안한 글 수정']],
+  // 같은 글의 새 카드가 대신한 옛 카드 (피드백 12/29 17:35): 옛 카드는 「새 카드로 바뀜」 한 줄, 답할 카드는 새 카드 하나
+  ['agent-guide-card-replaced', '#/agent/{done}', '지침 제안 카드'],
   // 앱 고치기 대화의 같은 카드 (12/27): 에이전트가 바꾸자는 앱 문서의 줄
   ['agent-guide-doc', '#/agent/{appchat}', '지침 제안 카드'],
   // 질문 카드 (피드백 12/23 17:00): 첫 질문을 고르고 둘째 질문에 직접 쓴 모습. 머리줄의 닫기 ×, 아래의 건너뛰기 · 켜진 보내기. 위에는 하나를 건너뛴 답한 카드 (shots.mjs)

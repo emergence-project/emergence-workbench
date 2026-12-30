@@ -47,7 +47,7 @@ export function registerGuideFor(server: McpServer, post: (url: string, payload:
 function registerGuideTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, what: What, chat?: string): void {
   server.registerTool('guide_propose', {
     title: 'Propose a guidance change',
-    description: `Propose a change to ${what.text}. It changes nothing: it opens a card in this conversation that shows the changed lines, and only the user's approval writes them. The user can edit your text on the card or send a comment back; you are told what went in. ${what.read} A locked file can be proposed too; the lock stays. If the file changes before the user answers, nothing is written and you are told.`,
+    description: `Propose a change to ${what.text}. It changes nothing: it opens a card in this conversation that shows the changed lines, and only the user's approval writes them. The user can edit your text on the card or send a comment back; you are told what went in. ${what.read} A locked file can be proposed too; the lock stays. If the file changes before the user answers, nothing is written and you are told. One card waits per file: a new proposal for the same file closes your unanswered card for it, so put every change that should still go in into the new one.`,
     inputSchema: {
       file: (what.optional ? GuideCardAskBody.shape.file.optional() : GuideCardAskBody.shape.file).describe(what.path),
       edits: GuideCardAskBody.shape.edits.describe('Changes in order. old = text that appears exactly once in the file (without the front matter), new = its replacement. An empty old adds new at the end of the file'),
@@ -58,7 +58,7 @@ function registerGuideTool(server: McpServer, post: (url: string, payload: unkno
   }, async (a) => {
     const r = await post('/api/agent-central/guide/add', { ...a, file: a.file ?? COMMON_GUIDE, ...(chat && { chat }) })
     if (!r.ok) return r.error
-    const { card } = z.object({ card: z.string() }).parse(r.body)
-    return { content: [{ type: 'text', text: `Card ${card} is open for the user. The file is unchanged. Do not ask again in text and do not change the file another way. Tell the user in one short line that the card waits for their answer.` }] }
+    const { card, replaced } = z.object({ card: z.string(), replaced: z.boolean().optional() }).parse(r.body)
+    return { content: [{ type: 'text', text: `Card ${card} is open for the user${replaced ? '. It replaced your unanswered card for this file: changes that were only on that card are no longer proposed' : ''}. The file is unchanged. Do not ask again in text and do not change the file another way. Tell the user in one short line that the card waits for their answer.` }] }
   })
 }
