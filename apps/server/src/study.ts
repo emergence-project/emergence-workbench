@@ -3,6 +3,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import type { ConceptRow } from '@rw/core/contract/concepts'
 import { StudyDue as DueSchema, StudyKind as KindSchema, StudyState as StateSchema, type NewStudyBookBody, type SaveStudyBookBody, type StudyAbout, type StudyBook, type StudyBookRow, type StudyCheckBody, type StudyDue, type StudyKind, type StudyRead, type StudyRef, type StudyState, type StudyStateBody } from '@rw/core/contract/study'
+import type { StudyBase, StudyDraft, StudyDraftRef } from '@rw/core/contract/studyCard'
 import { conceptBaseName, isConceptId, localDate, STUDY_ABOUT, STUDY_MAIN_REF } from '@rw/core'
 import { EMPTY_NOTE } from './conceptNotes.js'
 import { parseBib, type BibEntry } from './materials.js'
@@ -175,6 +176,7 @@ type ChapterIn = { title: string; group?: string; state: StudyState; goals?: str
 
 const badKey = (key: string) => new WorkbenchError(400, t(`bib 키가 아닙니다: ${key}`, `Not a bib key: ${key}`))
 const noEmpty = (xs: string[]) => xs.map((x) => x.trim().slice(0, 1000)).filter(Boolean)
+const cleanAbout = (a: StudyAbout): StudyAbout => Object.fromEntries(STUDY_ABOUT.flatMap((k) => { const l = noEmpty(a[k] ?? []); return l.length ? [[k, l]] : [] }))
 function cleanReads(xs: ReadIn[]): RawRead[] {
   return some(xs.map((r) => { if (r.key !== undefined && !BIB_KEY.test(r.key.trim())) throw badKey(r.key); return readOf(r) }))
 }
@@ -222,11 +224,12 @@ export function studySlug(title: string, taken: Set<string>): string {
   return id
 }
 
-export function createStudy(lib: string | undefined, input: NewStudyBookBody): { id: string } {
+/** more = 에이전트의 초안에만 있는 칸 (명세 181 PR 2) */
+export function createStudy(lib: string | undefined, input: NewStudyBookBody, more: { about?: StudyAbout; refs?: StudyDraftRef[]; from?: string; goals?: string[][] } = {}): { id: string } {
   const root = needLib(lib)
   const summary = input.summary?.trim().slice(0, 300)
-  const book: RawBook = { title: cleanTitle(input.title), kind: input.kind ?? '책', ...(summary && { summary }), ...(input.due && { due: dueOf(input.due) }), about: {}, refs: [], read: [], do: [],
-    chapters: cleanChapters(input.chapters.map((c) => ({ ...(typeof c === 'string' ? { title: c } : c), state: '아직', concepts: [] }))).map((x) => x.c).filter((c) => c.title) }
+  const book: RawBook = { title: cleanTitle(input.title), kind: input.kind ?? '책', ...(summary && { summary }), ...(input.due && { due: dueOf(input.due) }), ...(more.from && { from: more.from }), about: cleanAbout(more.about ?? {}), refs: some((more.refs ?? []).map(refOf)), read: [], do: [],
+    chapters: cleanChapters(input.chapters.map((c, i) => ({ ...(typeof c === 'string' ? { title: c } : c), state: '아직', concepts: [], goals: more.goals?.[i] ?? [] }))).map((x) => x.c).filter((c) => c.title) }
   // 'list'는 목록 화면의 주소라 주제의 id로 쓰지 않는다
   const taken = new Set(['list', ...listStudy(root).books.map((b) => b.id)])
   const id = studySlug(book.title, taken)
@@ -283,7 +286,7 @@ export function saveStudy(lib: string | undefined, id: string, input: SaveStudyB
   if (input.kind) b.kind = input.kind
   if (input.summary !== undefined) b.summary = input.summary.trim().slice(0, 300) || undefined
   if (input.due !== undefined) b.due = input.due ? dueOf(input.due) : undefined
-  if (input.about) b.about = Object.fromEntries(STUDY_ABOUT.flatMap((k) => { const l = noEmpty(input.about![k] ?? []); return l.length ? [[k, l]] : [] }))
+  if (input.about) b.about = cleanAbout(input.about)
   if (input.refs) {
     for (const r of input.refs) if (r.key !== undefined && !BIB_KEY.test(r.key.trim())) throw badKey(r.key)
     b.refs = keepExtra(b.refs, some(input.refs.map(refOf)), itemName)
@@ -316,5 +319,39 @@ export function setStudyState(lib: string | undefined, id: string, input: StudyS
   if (ch.state === input.state) return
   ch.state = input.state
   if (input.state !== '아직') studiedToday(ch)
+  writeAtomic(file, dump(b))
+}
+
+/** 에이전트의 안이 기준으로 삼는 지금 목차 (명세 181 PR 2) */
+export function studyBase(lib: string | undefined, id: string): { title: string; base: StudyBase[] } {
+  const { b } = openStudy(lib, id)
+  return { title: b.title, base: b.chapters.map(({ title, group }) => ({ title, ...(group && { group }) })) }
+}
+
+/**
+ * 「적용」: 에이전트의 안을 있는 주제에 넣는다. 있던 장은 파일의 장을 그대로 옮기고 제목 · 과목 · 목표만 바꾼다: 상태 · 공부한 날 · 노트 · 체크 · 모르는 칸이 남는다 (C10).
+ * 안을 낸 뒤 목차가 바뀌었으면 번호가 다른 장을 가리킬 수 있어 409
+ */
+export function applyStudy(lib: string | undefined, id: string, d: StudyDraft, base: readonly StudyBase[]): void {
+  const { file, text, b } = openStudy(lib, id)
+  if (d.chapters) {
+    const same = base.length === b.chapters.length && base.every((x, i) => x.title === b.chapters[i]!.title && x.group === b.chapters[i]!.group)
+    if (!same) throw new ConflictError(t('그새 목차가 바뀌어 적용하지 않았습니다. 대화에서 다시 제안해 달라고 해 주세요', 'The outline changed meanwhile, so nothing was applied. Ask for a new proposal in the conversation'), hashOf(text))
+    const before = b.chapters
+    b.chapters = d.chapters.map(({ was, title, group, goals }): RawChapter => {
+      const old = was === undefined ? undefined : before[was - 1]
+      const c: RawChapter = old ? { ...old } : { title: '', state: '아직', days: [], goals: [], read: [], concepts: [], do: [] }
+      if (title) c.title = title
+      if (group !== undefined) { if (group) c.group = group; else delete c.group }
+      if (goals) c.goals = goals
+      return c
+    })
+  }
+  if (d.title) b.title = cleanTitle(d.title)
+  if (d.summary !== undefined) b.summary = d.summary || undefined
+  if (d.due) b.due = d.due
+  if (d.about) b.about = cleanAbout({ ...b.about, ...d.about })
+  const have = new Set([b.source, ...b.refs.map(itemName)])
+  b.refs.push(...some((d.refs ?? []).map(refOf)).filter((r) => !have.has(itemName(r))))
   writeAtomic(file, dump(b))
 }

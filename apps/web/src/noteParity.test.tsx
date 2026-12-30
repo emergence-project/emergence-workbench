@@ -105,7 +105,8 @@ describe('concept and project notes have the same tools (spec 70 ④)', () => {
   it('builds the ⋯ menu from the same items', () => {
     const view = fn(CONCEPT, 'ConceptNoteView')
     const menu = /menu: (\[[^\n]*\]),\n/.exec(view)?.[1] ?? ''
-    expect(menu).toBe('[reloadMenuItem(discardAndReload), ...tools.menu]')
+    // toStudy(「공부 주제로 만들기」, 명세 181)는 개념노트에만 있다: 공부의 정리는 개념노트로 쌓는다
+    expect(menu).toBe('[reloadMenuItem(discardAndReload), toStudy, ...tools.menu]')
     const part = fn(MANUSCRIPT, 'partMenu')
     expect(part).toContain('reloadMenuItem(reload)')
     expect(part).toContain('...(docMenu ?? [])')

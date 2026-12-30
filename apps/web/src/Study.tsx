@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { StudyPart } from '@rw/core/contract/study'
 import type { StudyBookRow } from './api'
 import { isoDay } from './format'
@@ -14,9 +14,10 @@ import { go, type StudyView } from './router'
 import { SideTabs } from './SectionToc'
 import { store } from './store'
 import { countOf, GoOn, Mark, Mono, monoColors, Steps } from './StudyParts'
-import { studyChanged, useStudyBooks } from './studyData'
-import { TopicDialog } from './StudyDialogs'
+import { studyChanged, useStudyBooks, useStudyTalks } from './studyData'
+import { NewTopicDialog } from './StudyDialogs'
 import { StudyList } from './StudyList'
+import { DraftPage } from './StudyTalk'
 import { StudyTopic } from './StudyTopic'
 import { dayName, daysAgo, dueName, lastDay, nowIndex, STALE_DAYS, topicsOf, type Topic } from './studyModel'
 
@@ -31,34 +32,40 @@ import { dayName, daysAgo, dueName, lastDay, nowIndex, STALE_DAYS, topicsOf, typ
 const RECENT = 5
 
 /** 공부의 왼쪽 사이드바 (명세 181): 「목록」을 누르면 목록이 열리고 최근 주제가 펼쳐진다. 목록에서 다시 누르면 접힌다 */
-export function StudySide({ book, list }: { book?: string; list?: boolean }) {
+export function StudySide({ book, list, draft }: { book?: string; list?: boolean; draft?: string }) {
   const topics = topicsOf(useStudyBooks().books ?? [])
   const [open, setOpenState] = useState(() => store.get('rw-study-recent', false))
   const setOpen = (v: boolean) => { setOpenState(v); store.set('rw-study-recent', v) }
   const recent = topics.filter((x, i) => (i < RECENT && x.last) || x.b.id === book)
+  // 에이전트와 정하는 중인 새 주제. 만들기 전이라 수에는 세지 않는다
+  const drafts = (useStudyTalks() ?? []).filter((x) => !x.book), shown = open || !!draft
   return (
     <div className="cn-side" data-ui="공부 목록">
       <SideTabs label={t('공부', 'Study')}>
       <div className="side-quick" data-ui="빠른 이동">
-        <SideRow on={!book && !list} icon={Icon.study} label={t('공부', 'Study')} data-ui="공부 줄" onClick={() => go({ page: 'study' })} />
-        <SideRow on={!!list || (!!book && !open)} icon={Icon.list} label={t('목록', 'List')} open={open} data-ui="공부 목록 줄"
+        <SideRow on={!book && !list && !draft} icon={Icon.study} label={t('공부', 'Study')} data-ui="공부 줄" onClick={() => go({ page: 'study' })} />
+        <SideRow on={!!list || (!!book && !open)} icon={Icon.list} label={t('목록', 'List')} open={shown} data-ui="공부 목록 줄"
           onClick={() => { setOpen(list ? !open : true); if (!list) go({ page: 'study', list: true }) }}>{topics.length > 0 && <span className="n">{topics.length}</span>}</SideRow>
-        {open && recent.length > 0 && <div className="tree-notes side-sub">{recent.map(({ b }) => (
-          <SideRow key={b.id} sub on={book === b.id} label={b.title} title={b.title} data-ui="공부 최근 주제 줄" data-ui-item={b.title} onClick={() => go({ page: 'study', book: b.id })}>{b.chapters > 0 && <span className="n">{b.done}/{b.chapters}</span>}</SideRow>))}</div>}
+        {shown && recent.length + drafts.length > 0 && <div className="tree-notes side-sub">{recent.map(({ b }) => (
+          <SideRow key={b.id} sub on={book === b.id} label={b.title} title={b.title} data-ui="공부 최근 주제 줄" data-ui-item={b.title} onClick={() => go({ page: 'study', book: b.id })}>{b.chapters > 0 && <span className="n">{b.done}/{b.chapters}</span>}</SideRow>))}
+          {drafts.map((x) => <SideRow key={x.chat} sub on={draft === x.chat} label={x.title} title={x.title} data-ui="공부 정하는 주제 줄" data-ui-item={x.title} onClick={() => go({ page: 'study', draft: x.chat })}><Tag>{t('초안', 'Draft')}</Tag></SideRow>)}</div>}
       </div>
       </SideTabs>
     </div>
   )
 }
 
-export function StudyPage({ book, chapter, view, list, rightOpen, onSaved }: { book?: string; chapter?: number; view?: StudyView; list?: boolean; rightOpen: boolean; onSaved(msg: string): void }) {
+export function StudyPage({ book, chapter, view, list, draft, rightOpen, onSaved }: { book?: string; draft?: string; chapter?: number; view?: StudyView; list?: boolean; rightOpen: boolean; onSaved(msg: string): void }) {
   const [adding, setAdding] = useState(false)
+  // 뒤로 가기로 다른 공부 화면에 가면 창을 닫는다
+  useEffect(() => setAdding(false), [book, draft, list, view])
   return (
     <main className="kn-page st-page" data-ui="공부">
       {book ? <StudyTopic key={book} id={book} chapter={chapter} view={view} rightOpen={rightOpen} onSaved={onSaved} />
+        : draft ? <DraftPage key={draft} chat={draft} rightOpen={rightOpen} onSaved={onSaved} />
         : list ? <StudyList onAdd={() => setAdding(true)} />
           : <div className="scroll st-main"><Overview onAdd={() => setAdding(true)} /></div>}
-      {adding && <TopicDialog onClose={() => setAdding(false)} onDone={(id) => { setAdding(false); studyChanged(); onSaved(t('주제를 추가했습니다', 'Added the topic')); go({ page: 'study', book: id }) }} />}
+      {adding && <NewTopicDialog onClose={() => setAdding(false)} onDone={(id) => { setAdding(false); studyChanged(); onSaved(t('주제를 추가했습니다', 'Added the topic')); go({ page: 'study', book: id }) }} />}
     </main>
   )
 }

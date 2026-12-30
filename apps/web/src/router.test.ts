@@ -46,7 +46,7 @@ const ROUTES: Route[] = [
   { page: 'library', list: true },
   { page: 'library', list: true, subjectPrefix: '수학 › A_% / B?', issue: 'todo', check: 'unchecked', showEmpty: true },
   { page: 'library', list: true, subjectPrefix: '' },
-  { page: 'study' }, { page: 'study', book: 'graph-theory' }, { page: 'study', book: 'graph-theory', chapter: 3 }, { page: 'study', list: true }, { page: 'study', book: 'graph-theory', view: 'about' }, { page: 'study', book: 'graph-theory', view: 'refs' }, { page: 'study', book: 'graph-theory', view: 'plan' },
+  { page: 'study' }, { page: 'study', book: 'graph-theory' }, { page: 'study', book: 'graph-theory', chapter: 3 }, { page: 'study', list: true }, { page: 'study', book: 'graph-theory', view: 'about' }, { page: 'study', book: 'graph-theory', view: 'refs' }, { page: 'study', book: 'graph-theory', view: 'plan' }, { page: 'study', book: 'graph-theory', view: 'outline' }, { page: 'study', draft: '2026-12-30-0a1b2c3d' },
   { page: 'library', topic: 'modular-flow' },
   { page: 'kmap' },
   { page: 'kmap', topic: 'modular-flow' },

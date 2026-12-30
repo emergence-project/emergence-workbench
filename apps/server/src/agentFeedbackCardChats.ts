@@ -2,11 +2,12 @@
  * 피드백 카드를 여는 · 답하는 길 (12/1, 카드의 일 자체는 agentFeedbackCard.ts). 중앙 대화(agentCentral.ts)와 방(agentRoom.ts) 사이의 한 겹이다:
  * agentCentral.ts가 줄 수 한도에 닿아 있어 MockupChats처럼 따로 둔다
  */
-import { myGuideOfFile } from '@rw/core'
+import { LIBRARY_RID, myGuideOfFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
 import type { GuideCard, GuideCardAnswerBody, GuideCardAskBody } from '@rw/core/contract/agentGuideCard'
 import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
+import { centralStartTask, centralStartText, type StartPlace } from './centralStart.js'
 import { ensureMain, freshMain, freshMainDraft, followState, interviewMain, interviews, interviewTask, isOldMain, mainTask, openMain, opensMain, relayedMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
 import { rowOf, wireOf, type SendBody } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
@@ -139,11 +140,11 @@ export class FeedbackCardChats extends CentralChats {
   }
 
   /** guide_propose (명세 126): 지침 제안 카드를 연다. 파일은 그대로다. chat이 없으면 중앙(공통 규칙) */
-  async guideCardAsk(b: GuideCardAskBody, door: GuideDoor): Promise<FeedbackCardAsked> {
-    const c = b.chat ? this.must(b.chat) : this.central()
+  async guideCardAsk(asked: GuideCardAskBody, door: GuideDoor): Promise<FeedbackCardAsked> {
+    const c = asked.chat ? this.must(asked.chat) : this.central()
     if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
-    guideScope(c.rid, b.file, !!c.scope.app)
-    const doc = await door.read(c.rid, b.file)
+    guideScope(c.rid, asked.file, !!c.scope.app)
+    const doc = await door.read(c.rid, asked.file), b = { ...asked, edits: door.shape?.(c.rid, asked.file, asked.edits) ?? asked.edits }
     const { body } = guideEdits(doc.body, b)
     await door.check?.(c.rid, b.file, body, doc.hash)
     if (b.replaces && doc.fresh !== 'decision') throw new WorkbenchError(400, t('replaces는 새 결정을 낼 때만 씁니다', 'replaces is only for a new decision'))
@@ -210,6 +211,17 @@ export class FeedbackCardChats extends CentralChats {
   ensureMain(rid: string): Chat | undefined { return ensureMain(this.mainHost, rid) }
   /** 사용자가 인터뷰로 시작하기를 고름 (「에이전트와 만들기」, 명세 171) */
   interviewMain(rid: string): Chat { return interviewMain(this.mainHost, rid) }
+  /** 시작하기를 마친 사용자를 중앙이 이어서 안내한다 (명세 171, centralStart.ts). 주 대화는 만들어만 두고 열지 않는다. library = 라이브러리 폴더가 있다 */
+  startCentral(rid: string | undefined, library: boolean): Chat {
+    const place = (at: string): StartPlace | undefined => {
+      this.ensureMain(at)
+      const c = [...this.chats.values()].find((x) => x.rid === at && x.main && !x.machine && !x.archived)
+      return c && { title: c.title, id: c.id, ...(c.unopened && { opens: interviews(this.mainHost, at, c.id) ? 'interview' : 'check' }) }
+    }
+    const project = rid === undefined ? undefined : place(rid), lib = library ? place(LIBRARY_RID) : undefined
+    const s = { ...(project && { project }), ...(lib?.opens === 'interview' && { library: lib }) }
+    return this.talkTask(centralStartText(s), centralStartTask(this.mainHost.lang(), s))
+  }
   /** 보관 · 꺼내기: 주 대화의 「앱이 보관함」 표시는 지운다 (agentMainChat.ts followState가 그 뒤에 다시 단다) */
   override archive(id: string, archived: boolean): Chat {
     const c = this.chats.get(id)

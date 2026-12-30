@@ -6,7 +6,7 @@
  * 이 파일은 카드의 글만 다룬다. 파일을 읽고 쓰는 것은 부르는 쪽이 GuideDoor로 준다(routes/agentGuideCard.ts).
  */
 import crypto from 'node:crypto'
-import { formsRulesEnd, LIBRARY_RID, MY_GUIDE_ASKS, myGuideFile, myGuideOfFile } from '@rw/core'
+import { formsRulesEnd, LIBRARY_GUIDES, LIBRARY_RID, libraryGuideOf, MY_GUIDE_ASKS, myGuideFile, myGuideOfFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type ChatItem } from '@rw/core/contract/agentChats'
 import { COMMON_GUIDE, type GuideCard, type GuideCardAskBody, type GuideCardText } from '@rw/core/contract/agentGuideCard'
 import { now, type Stored } from './agentChatsBase.js'
@@ -22,6 +22,8 @@ export interface GuideDoor {
   read(rid: string, file: string): Promise<GuideNow>
   /** 카드를 열기 전에: 승인해도 넣을 수 없는 글이면 까닭을 던진다 (에이전트가 바로 안다) */
   check?(rid: string, file: string, body: string, baseHash: string): Promise<void>
+  /** 카드에 담을 꼴로 고친다 (라이브러리의 첫 분류만) */
+  shape?(rid: string, file: string, edits: Edit[]): Edit[]
   /** 그 글에 그대로 없는 안전 규칙의 줄 (앱에 든 지침만) */
   safety?(file: string, body: string): string[]
   /** 새 결정이 대신할 옛 결정. 결정이 아니거나 이미 대체됐으면 던진다 */
@@ -43,6 +45,11 @@ export function guideScope(rid: string, file: string, other = false): void {
     const list = mine.map(myGuideFile).join(', ')
     throw new WorkbenchError(403, mine.length ? t(`이 대화는 자기가 받는 앱 지침만 제안합니다: ${list}`, `This conversation proposes only the app guides it receives: ${list}`)
       : t('이 대화는 앱 지침을 제안하지 않습니다', 'This conversation does not propose the app guides'))
+  }
+  if (rid === LIBRARY_RID) {
+    if (libraryGuideOf(file)) return
+    const list = [...LIBRARY_GUIDES.map((g) => g.file), ...MY_GUIDE_ASKS.library.map(myGuideFile)].join(', ')
+    throw new WorkbenchError(403, t(`라이브러리 대화는 이 글만 제안합니다: ${list}`, `A library conversation proposes only: ${list}`))
   }
   if (rid === APP_RID && !other) {
     if (file === COMMON_GUIDE) throw new WorkbenchError(403, t('앱 고치기 대화는 앱 문서의 글만 제안합니다. 공통 규칙은 중앙 대화가 제안합니다', 'An app conversation proposes only app documents. The central conversation proposes the common rules'))
@@ -142,11 +149,12 @@ const RESULT = {
   stale: 'the user approved it, but the file had changed since the proposal, so nothing was written. Read the file again and propose again if it is still needed',
   said: 'the user did not decide yet and sent a comment instead; the file is unchanged and the card is closed. Answer the comment, and propose again when the text should change',
 } as const
+const MADE_LIBRARY = 'the user approved it; the app created the file in the library'
 const MADE = 'the user approved it; the app created the file with status: accepted'
 
 /** 카드 하나의 답: 결과, 사용자가 고친 글(고친 줄만), 함께 보낸 의견 */
 function resultOf(it: GuideCard, app: boolean): string {
-  const g = it.guide, head = it.answer === 'applied' ? (myGuideOfFile(g.file) ? MINE_APPLIED : app ? APP_APPLIED : g.fresh ? MADE : RESULT.applied) : RESULT[it.answer!]
+  const g = it.guide, head = it.answer === 'applied' ? (myGuideOfFile(g.file) ? MINE_APPLIED : app ? APP_APPLIED : g.fresh === 'library' ? MADE_LIBRARY : g.fresh ? MADE : RESULT.applied) : RESULT[it.answer!]
   const own = it.answer === 'applied' ? it.texts?.flatMap((x, i) => lf(x) === g.parts[i]?.new ? [] : [x.trim() || '(removed)']) ?? [] : []
   return [
     `${head}${it.answer === 'applied' && g.replaces ? `. ${g.replaces.file} is now status: superseded` : ''}`,

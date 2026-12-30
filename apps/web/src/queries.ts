@@ -135,6 +135,8 @@ export const qk = {
   /** 대화 작업 폴더의 시안 파일 (11/19). agent-chats 아래라 대화 알림 때 함께 다시 받는다 */
   agentMockups: (dir: string) => ['agent-chats', 'mockups', dir] as const,
   agentWork: ['agent-work'] as const,
+  /** 에이전트와 정하거나 조율하는 중인 공부 주제 (명세 181 PR 2) */
+  studyTalks: ['study-talks'] as const,
   /** 답을 기다리는 정본 후보 카드 (명세 156): 대화가 카드를 열고 닫을 때와 노트가 바뀔 때 다시 받는다 */
   canonCards: (rid: string) => ['canon-cards', rid] as const,
   /** 터미널 세션(터미널에서 띄운 Claude Code · Codex)의 상태 (훅, 10/30) */
@@ -264,7 +266,7 @@ export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   // 플러그인을 설치 · 제거하면 그 기능의 자리(사이드바 줄 · 내 차례 · 홈의 수)가 바뀐다. App.tsx가 invalidatePluginChange로 따로 다시 받는다
   if (e.type === 'plugins') return []
   // 앱 고치기 대화의 피드백 화면은 slowInvalidationKeys가 (자주 오므로 느리게)
-  if (e.type === 'agent-chat') return [qk.agentChatLists, ...(e.id ? [qk.agentChat(e.id)] : [qk.agentChats]), qk.agentWork, ...(e.research.startsWith('_') ? [] : [qk.canonCards(e.research)])]
+  if (e.type === 'agent-chat') return [qk.agentChatLists, ...(e.id ? [qk.agentChat(e.id)] : [qk.agentChats]), qk.agentWork, ...(e.research === APP_RID ? [] : [qk.studyTalks]), ...(e.research.startsWith('_') ? [] : [qk.canonCards(e.research)])]
   const keys = projectKeys(e)
   // research는 프로젝트 키 전체라 현황도 들어 있다
   return e.type === 'research' ? keys : [...keys, qk.status(e.research), qk.changes(e.research)]

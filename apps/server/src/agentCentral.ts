@@ -155,6 +155,12 @@ export class CentralChats extends TalkChats {
     return this.get(this.openCentral(m, start, promptOf(m.text, m.attach, { files: true })).id)
   }
 
+  /** 화면에는 text가 보이고 중앙은 task를 읽는다 (시작하기 뒤의 안내, centralStart.ts). 요약 · 안내 · 메모는 사용자의 말과 같이 붙는다. 중앙이 없으면 연다 */
+  talkTask(text: string, task: string): Chat {
+    const c = this.central()
+    return c ? this.sayCentral(c, { text }, task) : this.get(this.openCentral({ text }, undefined, task).id)
+  }
+
   /** 중앙을 연다 (talk · 중앙이 없을 때의 help). 12/1 전에 보관한 옛 중앙에 남은 하위 대화 · 기다리는 앱 고치기는 첫 요약에 싣고 새 중앙으로 옮긴다 */
   private openCentral(m: ChatMessageBody, start: CentralMessageBody['start'], tail: string): Stored {
     const olds = this.orphans()
@@ -219,7 +225,13 @@ export class CentralChats extends TalkChats {
       if (!c.sessionId) throw new WorkbenchError(409, NOTHING_YET())
       return super.send(id, m)
     }
-    if (c.rid === CENTRAL_RID && prompt === undefined) return this.sendingWakes(() => {
+    if (c.rid === CENTRAL_RID && prompt === undefined) return this.sayCentral(c, m, promptOf(m.text, m.attach, { files: true }))
+    return super.send(id, m, prompt)
+  }
+  /** 사용자의 말을 중앙에 보낸다: 하위 대화 요약 · 안내 · 메모 · 깨우기를 앞에 붙인다. tail = 에이전트가 읽을 사용자의 말 */
+  private sayCentral(c: Stored, m: ChatMessageBody, tail: string): Chat {
+    const id = c.id
+    return this.sendingWakes(() => {
       const w = this.w()
       const woke = this.wakeText()
       if (!w.events.size && w.timer) { clearTimeout(w.timer); w.timer = undefined }
@@ -230,9 +242,8 @@ export class CentralChats extends TalkChats {
       const head = `${brief}${!brief && this.memoSent.get(id) === memo ? '' : memoBlock(memo, !!brief)}`
       this.memoSent.set(id, memo)
       const room = this.roomNote(c)
-      return super.send(id, m, `${head ? `${head}\n\n` : ''}${this.digest(c)}\n\n${woke ? `${woke.en}\n\n` : ''}${room ? `${room}\n\n` : ''}${woke || room ? '[The user writes:]\n' : ''}${promptOf(m.text, m.attach, { files: true })}`)
+      return super.send(id, m, `${head ? `${head}\n\n` : ''}${this.digest(c)}\n\n${woke ? `${woke.en}\n\n` : ''}${room ? `${room}\n\n` : ''}${woke || room ? '[The user writes:]\n' : ''}${tail}`)
     })
-    return super.send(id, m, prompt)
   }
 
   /** 중앙 방 (agentRoom.ts): 방장이 아직 못 본 방 사람의 답 · 방 소식. 없으면 빈 글 */
