@@ -44,7 +44,7 @@ import { JobTracker } from './agentJobs.js'
 import { yieldCpu } from './threadShare.js'
 import { attachKeeper } from './agentKeeper.js'
 import { claudeLink } from './agentKeeperClaude.js'
-import { type KeepState, shapeOf } from './agentKeep.js'
+import { type KeepState, shapeOf, RENEW } from './agentKeep.js'
 import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
 import type { ContextBreakdown } from '@rw/core/contract/agentChats'
 
@@ -332,6 +332,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
       root: use.root, ...(held && again && { attach: { keeper: held, from: again.from } }), ...(input.appChat && { onSpawned: yieldCpu }),
       onOpen: (k) => use.opened(k, shapeOf({ sandbox, disallowed: disallowedTools, soon: [use.guide, toolsOf(mcp), claudeExecutable() ?? bundledClaudeVersion()] }), (): KeepState => ({ ...unread.kept, notes: [...allowed], ...(resumed && { resumed }) })),
     })
+    if (link) input.signal.addEventListener('abort', () => { if (input.signal.reason === RENEW) link.cut() }, { once: true })
     const q = query({
       prompt: prompt(),
       options: {

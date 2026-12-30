@@ -36,6 +36,8 @@ export interface ClaudeLink {
   /** SDK가 준 메시지의 줄 번호 (uuid로 찾는다). 대화 파일에 적은 뒤 keeper.ack에 준다 */
   numberOf: (uuid: string) => number | undefined
   keeper: () => Keeper | undefined
+  /** 에이전트를 바로 끝낸다. SDK의 중단은 입력을 닫고 2초를 더 기다리므로, 그동안 옛 벽으로 새 명령을 돌릴 수 있다 */
+  cut: () => void
   /** 대화를 닫는다. 아직 뜨는 중이면 뜬 뒤에 닫는다 */
   close: () => void
 }
@@ -96,5 +98,5 @@ export function claudeLink(o: { root: string; attach?: { keeper: Keeper; from: n
     // Object.assign은 그때의 값으로 베낀다: SDK가 이미 꺼진 것을 모르고 exit을 끝없이 기다리지 않게 지금 값을 읽게 바꾼다
     return Object.defineProperties(proc, { killed: { get: () => state.killed }, exitCode: { get: () => state.exitCode }, signalCode: { get: () => state.signalCode } })
   }
-  return { spawn, keeper: () => keeper, close: () => { closed = true; (keeper ?? o.attach?.keeper)?.close() }, numberOf: (u) => { const n = numbers.get(u); if (n !== undefined) for (const [k, v] of numbers) { if (v > n) break; numbers.delete(k) } return n } }
+  return { spawn, keeper: () => keeper, cut: () => (keeper ?? o.attach?.keeper)?.kill('SIGTERM'), close: () => { closed = true; (keeper ?? o.attach?.keeper)?.close() }, numberOf: (u) => { const n = numbers.get(u); if (n !== undefined) for (const [k, v] of numbers) { if (v > n) break; numbers.delete(k) } return n } }
 }

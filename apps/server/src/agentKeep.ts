@@ -65,3 +65,6 @@ export function changeOf(old: Shape, next: Shape, openedAt: number): 'now' | 'so
   if (old.wall?.open.some((d) => !opens.has(d) && fs.existsSync(d.slice(2)))) return 'now'
   return old.soon === next.soon ? undefined : 'soon'
 }
+
+/** 새 버전의 벽이 달라 에이전트를 닫고 같은 대화를 새로 연다 (명세 162) */
+export const RENEW = new DOMException('Reopening with the new rules', 'AbortError')
