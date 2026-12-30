@@ -44,7 +44,7 @@ export const TaskReadOnly = z.object({ reason: z.enum(['format', 'invalid']), er
 export const EVIDENCE_KINDS = ['run', 'lit', 'reason', 'user'] as const
 /**
  * 형식 2 주장에 적힐 수 있는 판정 (명세 180). reject = 기각: 근거를 보고 주장이 아니라고 답했다. 폐기(discard)는 답하지 않고 쓰지 않는 것이다.
- * 이 판은 읽기만 한다: 판정 요청(VerdictBody)은 아직 VERDICTS만 받는다. 옛 형식 작업에는 없다
+ * 옛 형식 작업에는 없다
  */
 export const CLAIM_VERDICTS = [...VERDICTS, 'reject'] as const
 /** 폐기 이유 (명세 180): 연구 방향이 바뀜 · 물음이 목적에 맞지 않음 · 겹치거나 필요 없음 · 계산 방법에 오류가 있음 · 원자료를 믿기 어려움. 뒤의 둘은 그 근거를 쓴 다른 글도 다시 봐야 한다 */
@@ -74,6 +74,8 @@ export const ClaimHistory = z.object({
   verdict: z.enum(CLAIM_VERDICTS), reason: z.string().optional(), at: z.string(), sentAt: z.string().optional(), endedAt: z.string(), by: z.enum(HISTORY_BY),
   /** 사용자가 주장의 문장을 고쳐 내려간 판정 (명세 156 C14). by는 rejudge다: 옛 판의 앱이 모르는 까닭을 보면 그 작업을 읽기 전용으로 연다 */
   edited: z.literal(true).optional(),
+  /** 폐기 이유 (판정이 폐기였을 때만) */
+  discardWhy: z.enum(DISCARD_WHYS).optional(),
 }).strict()
 /** 지문 항목의 종류 (명세 102 절 6): 주장의 칸 넷 · 실행 기록 한 줄 · 파일 · 문헌의 서지 칸 · 기록 본문 · 근거의 note */
 export const MARK_KINDS = ['statement', 'condition', 'question', 'negative', 'run', 'file', 'lit', 'record', 'note', 'evidence-note', 'level', 'correction', 'block', 'block-ref'] as const
@@ -160,8 +162,12 @@ export const TaskV2 = z.object({
   endConfirmedAt: z.string().optional(),
   closed: z.object({ kind: z.enum(CLOSED_KINDS), at: z.string(), note: z.string().optional() }).strict().optional(),
   types: z.array(z.enum(TASK_TYPES)).optional(),
+  /** 사용자가 유형을 정했다: 에이전트의 보고가 바꾸지 못한다. 없으면 에이전트의 제안이다 */
+  typesBy: z.literal('user').optional(),
   goalResult: z.enum(GOAL_RESULTS).optional(),
   questions: z.array(TaskQuestion).optional(),
+  /** 사용자가 마지막으로 점검한 때. 판정이나 물음의 답과 따로다 */
+  checkedAt: z.string().optional(),
   frozen: TaskFrozen.optional(),
   /** 이 작업이 이은 앞 작업 */
   follows: z.object({ task: z.string(), why: z.enum(FOLLOW_WHYS) }).strict().optional(),
@@ -323,6 +329,8 @@ const ReportNext = z.object({
 }).strict()
 /** 사용자 구역 가운데 그사이 바뀐 것 */
 export const USER_ZONES = ['plan', 'opinion', 'verdicts'] as const
+/** 유형 목록: 겹치지 않게 하나 이상 */
+export const taskTypes = z.array(z.enum(TASK_TYPES)).min(1).refine((v) => new Set(v).size === v.length, 'types must not repeat')
 /**
  * 형식 2 작업의 보고 (MCP task_report의 새 계약). 보낸 칸만 고친다(필드 마스크). 모르는 칸은 거절한다(strict):
  * 판정 · 지문 · from · plan-by · 상태 칸은 이 계약에 없어 400이다.
@@ -344,9 +352,15 @@ export const Report2Body = z.object({
   claims: z.object({ add: z.array(ReportClaimAdd).optional(), update: z.array(ReportClaimUpdate).optional() }).strict().optional(),
   next: z.array(ReportNext).optional(),
   outputs: z.array(z.string()).optional(),
+  /** 유형의 제안. 맨 앞이 종료 기준을 정한다. 사용자가 정한 뒤에는 바꾸지 못한다 */
+  types: taskTypes.optional(),
+  /** 사용자가 정할 물음을 더한다. id는 서버가 매긴다. 있는 물음은 바꾸지 못한다. 보이는 화면이 생길 때까지 MCP 도구에는 넣지 않는다 (명세 180 PR 5) */
+  questions: z.object({ add: z.array(z.object({ text: z.string().trim().min(1).max(2000), options: z.array(z.string().trim().min(1).max(200)).max(10).optional() }).strict()).min(1).max(20) }).strict().optional(),
 }).strict()
 export const Report2Reply = z.object({
   taskId: z.string(), hash: z.string(),
+  /** 이번에 더한 물음의 id (add의 차례대로) */
+  questionIds: z.array(z.string()).optional(),
   /** 이번에 더한 주장의 id (add의 차례대로) */
   claimIds: z.array(z.string()),
   userChanged: z.array(z.enum(USER_ZONES)).optional(),
@@ -487,8 +501,8 @@ export const ReviewBody = z.object({ chat: z.string().min(1), requestId: z.strin
 
 // ---------- 사용자의 판정 · 확인 · 닫기 (명세 107). 사용자만: 에이전트 이름표가 붙은 요청은 403이다 ----------
 
-/** 지문 항목을 견준 결과의 까닭. 앞의 일곱은 바뀜, 뒤의 다섯은 비교 못 함이다 */
-export const MARK_WHYS = ['edited', 'superseded', 'mismatch', 'objection', 'gone', 'added', 'removed', 'absent', 'no-mark', 'no-access', 'too-many', 'not-found'] as const
+/** 지문 항목을 견준 결과의 까닭. 앞의 여덟은 바뀜 (discarded = 같은 근거에 기댄 주장을 근거의 오류로 폐기함), 뒤의 다섯은 비교 못 함이다 */
+export const MARK_WHYS = ['edited', 'superseded', 'mismatch', 'objection', 'discarded', 'gone', 'added', 'removed', 'absent', 'no-mark', 'no-access', 'too-many', 'not-found'] as const
 export const MarkCompare = z.enum(['match', 'changed', 'unable'])
 /** 항목 하나. 승인한 주장은 판정 때의 지문을 지금과 견준 것, 그 밖의 주장은 now 없이 지금 지문이다. text = 화면에 그대로 보일 재확인 사유 · 주의 글 */
 export const MarkCheck = z.object({
@@ -506,19 +520,25 @@ export const ClaimMarks = z.object({
   items: z.array(MarkCheck),
   /** 실행이 적어 둔 해시와 지금 파일이 다른 것 (실행 뒤에 바뀐 파일). 판정과 상관없이 알리는 주의이고 판정을 막지 않는다 */
   drift: z.array(z.object({ run: z.string(), text: z.string() }).strict()).optional(),
+  /** 「재검토」: 이 주장의 근거를 쓴 다른 주장을 근거의 오류로 폐기했다. 판정한 뒤에도 근거가 그대로면 남는다. 폐기한 주장에는 없다 */
+  suspect: z.array(z.object({ ref: z.string(), claim: z.string(), why: z.enum(DISCARD_WHYS), text: z.string() }).strict()).optional(),
 }).strict()
 /** 의견 전달: waiting = 모으는 중이거나 대화의 차례가 끝나기를 기다림 · no-chat = 받을 대화가 없음(맡은 대화도 프로젝트의 주 대화도 받지 못함) · stopped = 사용자가 멈춘 대화라 깨우지 않음 · none = 보낼 의견이 없음 · unsent = 보내지 못한 의견이 남음 */
 export const OPINION_DELIVERY = ['none', 'waiting', 'unsent', 'no-chat', 'stopped'] as const
 /** GET tasks/:id/marks. status는 지문까지 본 상태다(GET tasks/:id의 status는 지문을 보지 않는다) */
-export const TaskMarks = z.object({ hash: z.string(), status: TaskStatus, claims: z.array(ClaimMarks), delivery: z.enum(OPINION_DELIVERY) }).strict()
+export const TaskMarks = z.object({ hash: z.string(), status: TaskStatus, claims: z.array(ClaimMarks), delivery: z.enum(OPINION_DELIVERY),
+  /** 「재검토」가 붙는 시도와, 폐기되어 그렇게 만든 주장 */
+  suspectAttempts: z.array(z.object({ id: z.string(), claims: z.array(z.string()) }).strict()).optional() }).strict()
 
 export const VerdictBody = z.object({
-  verdict: z.enum(VERDICTS),
+  verdict: z.enum(CLAIM_VERDICTS),
+  /** 폐기 이유. 판정이 폐기일 때만 */
+  discardWhy: z.enum(DISCARD_WHYS).optional(),
   /** 한 줄 이유. 「의견 보내기」는 의견 글이고 꼭 있어야 한다 */
   reason: z.string().max(10_000).optional(),
   /** 화면이 본 지문 (ClaimMarks.seen) */
   seen: z.string().min(1),
-}).strict()
+}).strict().refine((b) => b.discardWhy === undefined || b.verdict === 'discard', { message: 'discardWhy is only for the verdict discard', path: ['discardWhy'] })
 /** 1절 저장. text가 없으면 「계획 승인」(글은 그대로). start = 「승인하고 시작」: 승인한 뒤 작업을 받을 대화에 시작하라고 보낸다. baseHash = 읽은 reportHash */
 export const PlanBody = z.object({ text: z.string().max(200_000).optional(), /** 글과 함께 승인한다. 없이 글만 보내면 승인 상태는 그대로다 (명세 156 Q6). 글이 없으면 늘 승인이다 */ approve: z.literal(true).optional(), start: z.literal(true).optional(), baseHash }).strict()
 /** PUT plan의 답. started는 start를 보냈을 때만: false면 승인은 했지만 대화에 보내지 못했다 */

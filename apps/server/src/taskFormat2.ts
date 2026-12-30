@@ -131,6 +131,8 @@ function inspectAdded(data: Rec, issue: (key: string, message: string) => void):
     if (v !== undefined && v !== null && !ok(v)) issue(key, tl(`${key}: ${shape} 꼴로 적으세요.`, `${key}: write ${shape}.`))
   }
   check('types', (v) => Array.isArray(v) && v.every((x) => oneOf(x, TASK_TYPES)), `[${TASK_TYPES.join(' | ')}]`)
+  check('types-by', (v) => v === 'user', 'user')
+  check('checked-at', isText, 'text')
   check('goal-result', (v) => oneOf(v, GOAL_RESULTS), GOAL_RESULTS.join(' | '))
   check('questions', (v) => Array.isArray(v) && v.every(questionOk) && new Set(recs(v).map((q) => q.id)).size === v.length, `[{ id, text, at, options[], state: ${QUESTION_STATES.join(' | ')}, answer, answered-at }]`)
   check('frozen', frozenOk, '{ at, conclusion, why, limits, claims[] }')
@@ -173,19 +175,20 @@ export function inspectFormat2(data: Rec, issue: (key: string, message: string) 
 }
 
 /**
- * 보고의 baseHash (명세 102 절 5): 에이전트 구역과 사용자 구역 셋(1절 · 5절 · 판정)을 따로 해시해 점으로 이은 글.
+ * 보고의 baseHash (명세 102 절 5): 에이전트 구역과 사용자 구역 셋(1절 · 5절 · 판정과 유형 · 물음)을 따로 해시해 점으로 이은 글.
  * 충돌 검사는 첫 마디(에이전트 구역)만 본다: 사용자가 1 · 5절이나 판정을 고친 직후의 보고가 거절되지 않는다.
  * 막힌 길(tried)은 더하기만 하고 주장의 상태를 바꾸지 않으므로 넣지 않는다: 막힌 길만 적은 보고는 사용자 차례를 만들지 않는다.
  * 사용자가 누른 다음 일의 시작 · 버림(started · dropped)은 에이전트 구역에 넣지 않는다.
  */
-export function reportHashOf(t: { sections?: TaskSections | undefined; claims: readonly Claim[]; next: Task['next']; outputs: readonly string[]; planBy: string; planConfirmedAt?: string | undefined; closed?: unknown }): string {
+export function reportHashOf(t: { sections?: TaskSections | undefined; claims: readonly Claim[]; next: Task['next']; outputs: readonly string[]; planBy: string; planConfirmedAt?: string | undefined; closed?: unknown; types?: unknown; questions?: unknown }): string {
   const h = (v: unknown) => hashOf(JSON.stringify(v)).slice(0, 10)
   const agent = h([t.sections?.summary ?? '', t.sections?.process ?? '', t.sections?.issues ?? '',
     t.claims.map((c) => [c.id, c.statement, c.evidence, c.condition ?? '', c.negative === true, c.question ?? '', ...(c.uses?.length ? [c.uses] : [])]),
     t.next.filter((n) => !n.started && !n.dropped).map((n) => [n.task, n.endCondition ?? '', n.near ?? '', n.gap ?? '', n.rests ?? [], n.first ?? '']), t.outputs])
   const plan = h([t.sections?.plan ?? '', t.planBy, t.planConfirmedAt ?? ''])
   const opinion = h(t.sections?.opinion ?? '')
-  const verdicts = h([t.claims.map((c) => [c.id, c.verdict ?? '', c.reason ?? '', c.judgedAt ?? '', c.sentAt ?? '']), t.closed ?? null])
+  const verdicts = h([t.claims.map((c) => [c.id, c.verdict ?? '', c.reason ?? '', c.judgedAt ?? '', c.sentAt ?? '', ...(c.discardWhy ? [c.discardWhy] : [])]), t.closed ?? null,
+    ...(t.types || t.questions ? [t.types ?? null, t.questions ?? null] : [])])
   return [agent, plan, opinion, verdicts].join('.')
 }
 
@@ -193,7 +196,7 @@ export function reportHashOf(t: { sections?: TaskSections | undefined; claims: r
 export const KNOWN_KEYS = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'state', 'task', 'end-condition', 'references', 'avoid', 'checkpoint', 'checkpoint-at',
   'result-at', 'conclusion', 'end-check', 'ask', 'issues', 'next', 'outputs', 'check', 'proposal', 'answers', 'judged'])
 export const KNOWN_KEYS2 = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'chat', 'references', 'outputs', 'checkpoint', 'checkpoint-at',
-  'plan-by', 'plan-from', 'plan-confirmed-at', 'result-at', 'end-confirmed-at', 'closed', 'next', 'claims', 'types', 'goal-result', 'questions', 'frozen', 'follows'])
+  'plan-by', 'plan-from', 'plan-confirmed-at', 'result-at', 'end-confirmed-at', 'closed', 'next', 'claims', 'types', 'types-by', 'checked-at', 'goal-result', 'questions', 'frozen', 'follows'])
 
 /** 저장소의 스위치 (명세 102 절 11 ②): workbench/research.yaml에 `task-format: 2`가 있으면 새 작업을 형식 2로 만든다. 읽지 못하면 옛 형식 */
 export function writesFormat2(wb: Workbench): boolean {
@@ -230,7 +233,7 @@ const claimOf = (v: Rec): Claim => C.Claim.parse(prune({
   judgedAt: str(v['judged-at']),
   sentAt: str(v['sent-at']),
   mark: isRec(v.mark) ? { version: v.mark.version, at: str(v.mark.at), items: v.mark.items, more: v.mark.more } : undefined,
-  history: recs(v.history).map((h) => ({ verdict: h.verdict, reason: str(h.reason), at: str(h.at), sentAt: str(h['sent-at']), endedAt: str(h['ended-at']), by: h.by, edited: h.edited === true ? true : undefined })),
+  history: recs(v.history).map((h) => ({ verdict: h.verdict, reason: str(h.reason), at: str(h.at), sentAt: str(h['sent-at']), endedAt: str(h['ended-at']), by: h.by, edited: h.edited === true ? true : undefined, discardWhy: h.verdict === 'discard' ? h['discard-why'] : undefined })),
   replacedBy: str(v['replaced-by']),
   editedAt: str(v['edited-at']),
 }))
@@ -238,6 +241,8 @@ const claimOf = (v: Rec): Claim => C.Claim.parse(prune({
 /** 명세 180이 더한 칸. 없으면 칸을 만들지 않는다 */
 const addedOf = (fm: Rec) => ({
   types: texts(fm.types).length ? texts(fm.types) : undefined,
+  typesBy: fm['types-by'] ?? undefined,
+  checkedAt: str(fm['checked-at']),
   goalResult: fm['goal-result'] ?? undefined,
   questions: Array.isArray(fm.questions) ? recs(fm.questions).map((q) => ({
     id: str(q.id), text: str(q.text), at: str(q.at), options: texts(q.options).length ? texts(q.options) : undefined,
@@ -272,6 +277,7 @@ export function taskFromFormat2(base: Pick<Task, 'id' | 'file' | 'hash' | 'mtime
   const next = C.Task.shape.next.parse(prune((Array.isArray(fm.next) ? fm.next : []).map(nextOf).filter((n) => n !== undefined)))
   const outputs = texts(fm.outputs)
   const planConfirmedAt = str(fm['plan-confirmed-at'])
+  const added = addedOf(fm)
   return C.Task.parse(prune({
     ...base,
     title: str(fm.title),
@@ -292,9 +298,9 @@ export function taskFromFormat2(base: Pick<Task, 'id' | 'file' | 'hash' | 'mtime
     body,
     format: 2,
     v2: {
-      planBy, planConfirmedAt, endConfirmedAt, closed, ...addedOf(fm), chat: str(fm.chat),
+      planBy, planConfirmedAt, endConfirmedAt, closed, ...added, chat: str(fm.chat),
       sections, sectionsError: error, claims, status,
-      reportHash: reportHashOf({ sections, claims, next, outputs, planBy, planConfirmedAt, closed }),
+      reportHash: reportHashOf({ sections, claims, next, outputs, planBy, planConfirmedAt, closed, types: added.types, questions: added.questions }),
     },
   }))
 }

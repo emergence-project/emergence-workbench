@@ -1,6 +1,7 @@
 // 맡긴 일 (작업 탭, workbench/tasks/*.md). 요청·응답 모양은 @rw/core/contract/tasks
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/tasks'
+import { AnswerQuestionBody, TypesBody } from '@rw/core/contract/taskReview'
 import { parseBody, replies } from '../contract.js'
 import path from 'node:path'
 import * as H from '@rw/core/contract/history'
@@ -19,7 +20,7 @@ import { guardOf, keepReport, taskTarget, type Held, type OwnGuard } from '../ta
 import { TaskOpinions } from '../taskOpinions.js'
 import { holderOf, mainOf } from '../taskHolder.js'
 import { keepClaim, startTask } from '../taskStart.js'
-import { cancelEnd, closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan, saveSection, saveStatement, saveTitle } from '../taskVerdict.js'
+import { answerQuestion, cancelEnd, checkTask, closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan, saveSection, saveStatement, saveTitle, saveTypes } from '../taskVerdict.js'
 import { checkedBody, lostCommits, material, startRunCheck } from '../runCheck.js'
 import { LIBRARY_RID } from '@rw/core'
 import { t } from '../i18n.js'
@@ -223,7 +224,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const marks = await readMarks(wbOf(rid), library(), id)
     return { ...marks, delivery: opinions.state(rid, readTask(wbOf(rid), id)) }
   })
-  /** 주장 하나의 판정: 승인 · 의견 보내기 · 멈춤으로 두기 · 폐기 */
+  /** 주장 하나의 판정: 승인 · 기각 · 의견 보내기 · 멈춤으로 두기 · 폐기 */
   app.post<{ Params: P & { cid: string } }>('/api/researches/:rid/tasks/:id/claims/:cid/verdict', replies(C.VerdictReply), async (req): Promise<C.VerdictReply> => {
     userOnly(req)
     const { rid, id, cid } = req.params
@@ -257,6 +258,21 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   app.put<{ Params: P & { cid: string } }>('/api/researches/:rid/tasks/:id/claims/:cid/statement', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
     userOnly(req)
     return { task: saveStatement(wbOf(req.params.rid), req.params.id, req.params.cid, parseBody(C.StatementBody, req.body)) }
+  })
+  /** 유형 정하기 (명세 180) */
+  app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/types', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: saveTypes(wbOf(req.params.rid), req.params.id, parseBody(TypesBody, req.body)) }
+  })
+  /** 물음 하나에 답하기 · 미루기 · 닫기 (명세 180) */
+  app.put<{ Params: P & { qid: string } }>('/api/researches/:rid/tasks/:id/questions/:qid', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: answerQuestion(wbOf(req.params.rid), req.params.id, req.params.qid, parseBody(AnswerQuestionBody, req.body)) }
+  })
+  /** 점검한 때 적기 (명세 180) */
+  app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/checked', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: checkTask(wbOf(req.params.rid), req.params.id) }
   })
   /** 5절 저장 */
   app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/opinion', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {

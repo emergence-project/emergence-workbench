@@ -161,6 +161,7 @@ export function registerTaskTools(server: McpServer, o: {
       }).strict().optional().describe('Format 2: claims to add or update'),
       next: z.array(z.object({ task: z.string(), endCondition: z.string().optional(), near: z.string().optional(), gap: z.string().optional(), rests: z.array(claimId).optional(), first: z.string().optional() }).strict()).optional().describe('Proposed next tasks; the user starts them in the app. near, gap, rests, first: format 2 topic candidates'),
       outputs: z.array(z.string()).optional().describe('Files, data folders, commits or output ids the work made'),
+      types: z.array(z.enum(C.TASK_TYPES)).optional().describe('Format 2: what kind of work this is, as a proposal: explore (find out what is there), verify (does a statement hold), explain (why it happens), improve (make something better). The first one decides when the task can end. Refused once the user has set them (typesBy: user)'),
       endCondition: z.array(z.string()).optional().describe('Old format proposal: the completion criteria, one per item'),
       reason: z.string().optional().describe('Old format proposal: why these criteria'),
       conclusion: z.string().optional().describe('Old format result: one sentence, shown on the card and at the top of the report'),
@@ -176,7 +177,7 @@ export function registerTaskTools(server: McpServer, o: {
       if (old.length) return fail(`Without kind this is a format 2 report, which has no ${old.join(', ')}. Use summary, process, issues, claims, next, outputs (and plan for section 1), or pass kind for an old-format task.`)
       if (typeof rest.issues === 'object') return fail('Format 2: issues is one Markdown string (section 4), not a list.')
       const taskId = rest.taskId ?? id
-      const payload = { ...pick(rest, ['baseHash', 'title', 'slug', 'plan', 'summary', 'process', 'issues', 'claims', 'next', 'outputs']), ...(taskId ? { taskId } : {}), ...(taskChat ? { chat: taskChat } : {}) }
+      const payload = { ...pick(rest, ['baseHash', 'title', 'slug', 'plan', 'summary', 'process', 'issues', 'claims', 'next', 'outputs', 'types']), ...(taskId ? { taskId } : {}), ...(taskChat ? { chat: taskChat } : {}) }
       const r = await write(`/api/researches/${enc(rid)}/task-reports`, payload)
       if (!r.ok) return r.error
       const done = C.Report2Reply.parse(r.body)

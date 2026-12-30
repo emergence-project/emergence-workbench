@@ -13,7 +13,7 @@ export type ClaimState = 'recheck' | 'judge' | 'first' | 'undelivered' | 'sendin
 /** resultAt = 그 작업의 마지막 보고 때 */
 export function claimState(c: Claim, resultAt: string | undefined, marks?: ClaimMarks, delivery?: OpinionDelivery): ClaimState {
   if (!c.verdict) return awaitsFirstReport(c, resultAt) ? 'first' : 'judge'
-  if (c.verdict === 'approve') return marks?.result === 'changed' ? 'recheck' : 'approve'
+  if (c.verdict === 'approve' || c.verdict === 'reject') return marks?.result === 'changed' ? 'recheck' : c.verdict
   if (c.verdict === 'send-back') return c.sentAt ? 'rereport' : delivery === 'waiting' ? 'sending' : 'undelivered'
   return c.verdict
 }

@@ -100,10 +100,11 @@ export function lowerVerdict(claim: Rec, by: (typeof C.HISTORY_BY)[number], at: 
   if (typeof claim.reason === 'string' && claim.reason.trim()) entry.reason = claim.reason
   entry.at = typeof claim['judged-at'] === 'string' && claim['judged-at'].trim() ? claim['judged-at'] : at
   if (typeof claim['sent-at'] === 'string' && claim['sent-at'].trim()) entry['sent-at'] = claim['sent-at']
+  if (claim.verdict === 'discard' && claim['discard-why']) entry['discard-why'] = claim['discard-why']
   entry['ended-at'] = at
   entry.by = by
   claim.history = [...(Array.isArray(claim.history) ? claim.history : []), entry]
-  for (const key of ['verdict', 'reason', 'judged-at', 'sent-at', 'mark']) delete claim[key]
+  for (const key of ['verdict', 'discard-why', 'reason', 'judged-at', 'sent-at', 'mark']) delete claim[key]
 }
 
 const evidenceOut = (e: z.output<typeof C.ClaimEvidence>): Rec => ({ kind: e.kind, ...(e.ref?.trim() ? { ref: e.ref.trim() } : {}), ...(e.note?.trim() ? { note: e.note.trim() } : {}), ...(e.level ? { level: e.level } : {}) })
@@ -126,7 +127,7 @@ const addTried = (claim: Rec, tried: z.output<typeof C.ReportTried>[] | undefine
  * 보고를 글에 입힌다 (순수 함수: 파일을 쓰지 않는다). 돌려주는 글은 다시 읽어 형식 2 검사를 통과한 것이다.
  * 거절(예외)이면 아무것도 바뀌지 않는다.
  */
-export function applyReport(t: Task, content: string, body: Report, now: Date, hold?: HoldSection): { content: string; claimIds: string[]; held: Held[] } {
+export function applyReport(t: Task, content: string, body: Report, now: Date, hold?: HoldSection): { content: string; claimIds: string[]; questionIds: string[]; held: Held[] } {
   const v2 = t.v2
   if (!v2) throw oldFormatError(t.id)
   const at = stamp(now)
@@ -252,6 +253,24 @@ export function applyReport(t: Task, content: string, body: Report, now: Date, h
     if (outputs.length) doc.set('outputs', doc.createNode(outputs, { flow: true })); else doc.delete('outputs')
   }
 
+  // 유형의 제안과 물음 (명세 180). 보고로 치지 않는다: result-at을 바꾸지 않는다
+  if (body.types && JSON.stringify(body.types) !== JSON.stringify(v2.types ?? [])) {
+    if (v2.typesBy === 'user') throw new WorkbenchError(409, tl(`유형은 사용자가 정했습니다(${(v2.types ?? []).join(', ')}). types를 빼고 보고하고, 바꿀 까닭이 있으면 사용자에게 말하세요.`, `The user set the types of this task (${(v2.types ?? []).join(', ')}). Report without types, and tell the user if there is a reason to change them.`))
+    doc.set('types', doc.createNode(body.types, { flow: true }))
+  }
+  const questionIds: string[] = []
+  if (body.questions) {
+    const asked = isRec(rawFront) && Array.isArray(rawFront.questions) ? rawFront.questions.filter(isRec) : []
+    let n = Math.max(0, ...asked.map((q) => Number(/^Q(\d+)$/.exec(String(q.id))?.[1] ?? 0)))
+    for (const q of body.questions.add) {
+      if (asked.some((x) => x.text === q.text && !x.state)) throw new WorkbenchError(409, tl(`같은 물음이 이미 답을 기다립니다: ${q.text}`, `The same question is already waiting for an answer: ${q.text}`))
+      const id = `Q${++n}`
+      asked.push({ id, text: q.text, at, ...(q.options?.length ? { options: q.options } : {}) })
+      questionIds.push(id)
+    }
+    doc.set('questions', doc.createNode(asked))
+  }
+
   const build = () => `---${eol}${doc.toString({ lineWidth: 0 }).replace(/\n$/, '').split('\n').join(eol)}${eol}---${eol}${text}`
   const check = (next: string) => {
     const parsed = parseTask(t.id, t.file, next)
@@ -266,7 +285,7 @@ export function applyReport(t: Task, content: string, body: Report, now: Date, h
   // 마지막 확인: 어느 칸으로 왔든 보고가 사용자 구역(1 · 5절 · 판정 칸 · 닫음 · 확인 시각)을 바꾸지 않는다. 규칙은 바뀐 것 검사와 같다
   const touched = userZoneChanges(content, next)
   if (touched.length) throw new WorkbenchError(400, tl(`보고가 사용자 구역을 바꾸게 되어 쓰지 않았습니다: ${touched.join(', ')}.`, `Not written: the report would change what only the user writes: ${touched.join(', ')}.`))
-  return { content: next, claimIds, held }
+  return { content: next, claimIds, questionIds, held }
 }
 
 /**
@@ -307,8 +326,8 @@ const onlyAddsClaims = (b: Report) => !!b.claims?.add?.length && !b.claims.updat
  * standIn = 맡은 대화가 보관 · 삭제된 작업에 주 대화가 대신 보고한다 (12/26). 주 대화를 맡은 대화로 적지는 않는다: 주 대화는 여러 작업에 보고하고, 어느 작업인지는 늘 taskId가 정한다
  */
 export function reportTask2(wb: Workbench, body: Report, by: string | undefined, now = new Date(), converting = false, standIn = false, own?: { guard?: OwnGuard | undefined; /** 쓴 바로 뒤: 제안과 에이전트의 문단을 적는다 */ done(was: string, now: Task, held: Held[]): void }): C.Report2Reply {
-  const reply = (id: string, claimIds: string[], userChanged?: UserZone[], read = true, held = 0) => {
-    return { taskId: id, hash: hashWithoutOpinions(readFormat2(wb, id), body.baseHash, read), claimIds, ...(userChanged ? { userChanged } : {}), ...(held ? { suggested: held } : {}) }
+  const reply = (id: string, claimIds: string[], userChanged?: UserZone[], read = true, held = 0, questionIds: string[] = []) => {
+    return { taskId: id, hash: hashWithoutOpinions(readFormat2(wb, id), body.baseHash, read), claimIds, ...(userChanged ? { userChanged } : {}), ...(held ? { suggested: held } : {}), ...(questionIds.length ? { questionIds } : {}) }
   }
   const existing = body.taskId ? readFormat2(wb, body.taskId) : body.chat ? taskOfChat(wb, body.chat) : undefined
   if (existing) {
@@ -319,19 +338,19 @@ export function reportTask2(wb: Workbench, body: Report, by: string | undefined,
     const userChanged = checkBase(t, body)
     needOpinionsRead(t, body.baseHash, [...(body.claims?.update ?? []).map((u) => u.id), ...(body.claims?.add ?? []).flatMap((a) => a.replaces ?? [])])
     if (own?.guard && own.guard.hash !== t.hash) throw new ConflictError(tl('그새 파일이 바뀌었습니다. 다시 읽은 뒤 고치세요', 'The file changed in the meantime. Read it again, then edit'), t.hash)
-    let claimIds: string[] = [], held: Held[] = []
-    const saved = saveTask(wb, t, (content) => { const r = applyReport(t, content, body, now, own?.guard?.hold); claimIds = r.claimIds; held = r.held; return r.content })
+    let claimIds: string[] = [], questionIds: string[] = [], held: Held[] = []
+    const saved = saveTask(wb, t, (content) => { const r = applyReport(t, content, body, now, own?.guard?.hold); claimIds = r.claimIds; questionIds = r.questionIds; held = r.held; return r.content })
     own?.done(t.body, saved, held)
-    return reply(t.id, claimIds, userChanged, hasReadOpinions(t, body.baseHash), held.length)
+    return reply(t.id, claimIds, userChanged, hasReadOpinions(t, body.baseHash), held.length, questionIds)
   }
   // 새 작업: 앱 안 대화의 첫 보고(chat을 적는다)이거나 앱 밖 에이전트(chat 없음). 글을 다 만든 뒤 한 번에 쓴다: 보고가 거절되면 빈 작업도 남지 않는다
   const draft = draftFormat2(wb, { title: body.title, slug: body.slug, agent: by, chat: body.chat }, now)
   const file = path.posix.join(path.basename(wb.root), TASKS_DIR, `${draft.id}.md`)
   const fresh = parseTask(draft.id, file, draft.content)
-  const { content, claimIds } = applyReport(fresh, draft.content, body, now)
+  const { content, claimIds, questionIds } = applyReport(fresh, draft.content, body, now)
   writeAtomic(taskPath(wb, draft.id), content)
   own?.done('', readTask(wb, draft.id), [])
-  return reply(draft.id, claimIds)
+  return reply(draft.id, claimIds, undefined, true, 0, questionIds)
 }
 
 /** 보고 해시도 받는 「지금」 줄의 baseHash: 형식 2는 파일 해시나 reportHash 가운데 하나와 같으면 된다 */

@@ -36,9 +36,10 @@ type Reason = TaskStatus['reasons'][number]
  */
 export function taskStatus(t: TaskStatusInput, marks: Readonly<Record<string, MarkCompare>> = {}): TaskStatus {
   const ids = (pick: (c: TaskStatusClaim) => boolean) => t.claims.filter(pick).map((c) => c.id)
-  // 2 재확인 필요: 승인한 주장만. 의견을 보낸 주장 · 멈춤 · 폐기는 지문이 바뀌어도 사유가 아니다
-  const recheck = ids((c) => c.verdict === 'approve' && marks[c.id] === 'changed')
-  const unable = ids((c) => c.verdict === 'approve' && marks[c.id] === 'unable')
+  const settled = (c: TaskStatusClaim) => c.verdict === 'approve' || c.verdict === 'reject'
+  // 2 재확인 필요: 승인하거나 기각한 주장만(둘 다 근거를 보고 답한 것이다). 의견을 보낸 주장 · 멈춤 · 폐기는 지문이 바뀌어도 사유가 아니다
+  const recheck = ids((c) => settled(c) && marks[c.id] === 'changed')
+  const unable = ids((c) => settled(c) && marks[c.id] === 'unable')
   const cautions: TaskStatus['cautions'] = []
   if (unable.length) cautions.push({ kind: 'mark-unable', claims: unable })
 

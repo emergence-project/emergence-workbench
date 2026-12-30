@@ -18,8 +18,10 @@ import { blockReader } from './noteBlocks.js'
 import { outputFile } from './outputs.js'
 import { libraryBibEntries } from './papers.js'
 import { ARCHIVE_DIR } from './recordArchive.js'
+import { readAttempts } from './taskAttempts.js'
 import { readFormat2 } from './taskReport2.js'
 import { readRuns, reviewOld, runsPath } from './taskRuns.js'
+import { suspectsOf, type SuspectCause, type Suspects } from './taskSuspects.js'
 import type { Workbench } from './workbench.js'
 
 /** 이 앱이 적고 견주는 지문의 판 */
@@ -34,7 +36,7 @@ interface Ran { run: string; abs: string; name: string; sha: string }
  * 근거로 든 실행(ref)을 정정한 실행(by), 또는 다시 돌려 불일치가 난 검산(by, mismatch: 명세 110 C7). 판정 때 알던 것은 mark에 correction으로 적고, 모르던 것만 재확인 사유다.
  * hash로 하나하나를 가린다: 두 기기가 같은 실행 id를 만들 수 있다
  */
-interface Correction { ref: string; by: string; at: string; hash: string; mismatch?: true; /** 증명 검토의 반론 (명세 110 C9): 실행이 아니라 주장에 붙어 ref가 비어 있다 */ objection?: true }
+interface Correction { ref: string; by: string; at: string; hash: string; mismatch?: true; /** 증명 검토의 반론 (명세 110 C9): 실행이 아니라 주장에 붙어 ref가 비어 있다 */ objection?: true; /** 같은 근거에 기댄 주장(by)을 근거의 오류로 폐기함 (명세 180) */ discarded?: SuspectCause['why'] }
 export interface ClaimPlan { id: string; parts: Part[]; superseded: Correction[]; ran: Ran[] }
 export interface ClaimPrint extends ClaimPlan { /** 실행 뒤에 바뀐 파일 (ClaimMarks.drift) */ drift: { run: string; text: string }[]; /** 화면과 서버가 같은 것을 봤는지 견주는 값 */ seen: string; shapes: Map<string, string> }
 
@@ -81,7 +83,14 @@ function finders(wb: Workbench, taskId: string, library: string | undefined, fre
   const objections = (claim: string) => { const all = runs()?.reviews ?? []; return all.filter((r) => r.claim === claim && r.result === 'objection' && !all.some((x) => x.supersedes === r.id && x.chat === r.chat)) }
   /** 3절의 글. 읽지 못하면 null */
   const process = lazy(() => { try { return readFormat2(wb, taskId).v2.sections?.process ?? null } catch { return null } })
-  return { runs, records, bib, original, blocks, objections, process }
+  /** 근거의 오류로 폐기한 주장에서 번진 실행과 문헌. 그런 폐기가 없으면 시도 기록을 읽지 않는다 */
+  const litKey = (ref: string) => bib(ref)?.key ?? ref.trim()
+  const suspects = lazy((): Suspects | undefined => {
+    let claims: readonly Claim[]
+    try { claims = readFormat2(wb, taskId).v2.claims } catch { return undefined }
+    return claims.some((c) => c.verdict === 'discard' && (c.discardWhy === 'method-error' || c.discardWhy === 'bad-data')) ? suspectsOf(claims, readAttempts(wb, taskId).attempts, litKey) : undefined
+  })
+  return { runs, records, bib, original, blocks, objections, process, suspects, litKey }
 }
 
 const isMore = (kind: MarkItem['kind']) => C.MARK_MORE_KINDS.includes(kind)
@@ -199,6 +208,13 @@ function planOne(wb: Workbench, taskId: string, claim: Claim, find: ReturnType<t
   })
   // 증명 검토의 반론: 검산 불일치와 같은 규칙이다. 그 뒤 주장 · 조건 · 증명이 바뀌었으면 옛 글을 본 것이라 세지 않는다
   for (const r of find.objections(claim.id)) if (!reviewOld(r, claim, find.process())) superseded.push({ ref: '', by: r.id, at: r.at, hash: sha(['objection', r.id, r.requestId, claim.id]), objection: true })
+  // 근거의 오류로 폐기한 다른 주장과 근거를 함께 쓴다 (명세 180 C6)
+  const bad = find.suspects()
+  if (bad) for (const e of claim.evidence) {
+    const ref = e.ref?.trim()
+    const causes = !ref ? undefined : e.kind === 'run' ? bad.runs.get(ref) : e.kind === 'lit' ? bad.lits.get(find.litKey(ref)) : undefined
+    for (const c of causes ?? []) if (c.claim !== claim.id && !superseded.some((s) => s.discarded && s.ref === ref && s.by === c.claim)) superseded.push({ ref: ref ?? '', by: c.claim, at: c.at, hash: sha(['discarded', c.claim, c.why, c.at, ref]), discarded: c.why })
+  }
   parts.push(...moreParts(claim), ...blockParts(claim, find), ...useParts(claim, find))
   const seen = new Set<string>()
   return { id: claim.id, parts: parts.filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p))), superseded, ran }
@@ -300,9 +316,14 @@ const nameOf = (i: MarkItem): string => (i.kind === 'file' ? (i.ref ? tl(`작업
   : i.kind === 'run' ? tl(`실행 ${i.ref}`, `Run ${i.ref}`) : i.kind === 'lit' ? tl(`문헌 ${i.ref}`, `Reference ${i.ref}`)
   : isMore(i.kind) ? moreName(i.kind, i.ref) : i.kind === 'record' ? tl(`기록 ${i.ref}`, `Record ${i.ref}`) : tl(`근거 ${i.ref}의 글`, `Note of evidence ${i.ref}`))
 
-/** 승인한 주장의 지문을 지금과 견준다. 그 밖의 주장은 지금 지문만 돌려준다 (의견을 보냄 · 멈춤 · 폐기는 바뀌어도 표시하지 않는다) */
+const suspectText = (s: Correction, name: string): string => (s.discarded === 'bad-data'
+  ? tl(`${name}의 원자료를 믿기 어려움 · ${s.by} 폐기`, `The raw data of ${name} is not reliable · ${s.by} dropped`)
+  : tl(`${name}의 계산 방법에 오류가 있음 · ${s.by} 폐기`, `The method of ${name} has an error · ${s.by} dropped`))
+
+/** 승인하거나 기각한 주장의 지문을 지금과 견준다. 그 밖의 주장은 지금 지문만 돌려준다 (의견을 보냄 · 멈춤 · 폐기는 바뀌어도 표시하지 않는다) */
 export function compareMark(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
-  return { ...compare(wb, claim, print), ...(print.drift.length ? { drift: print.drift } : {}) }
+  const suspect = claim.verdict === 'discard' ? [] : print.superseded.flatMap((s) => (s.discarded ? [{ ref: s.ref, claim: s.by, why: s.discarded, text: suspectText(s, print.parts.find((p) => p.ref === s.ref && (p.kind === 'run' || p.kind === 'lit'))?.name ?? s.ref) }] : []))
+  return { ...compare(wb, claim, print), ...(print.drift.length ? { drift: print.drift } : {}), ...(suspect.length ? { suspect } : {}) }
 }
 function compare(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
   const base = (p: Pick<Part, 'kind' | 'ref' | 'path'>, name: string, hash: string | undefined) => ({ kind: p.kind, ...(p.ref !== undefined ? { ref: p.ref } : {}), ...(p.path !== undefined ? { path: p.path } : {}), name, ...(hash ? { hash } : {}) })
@@ -311,7 +332,7 @@ function compare(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
     const why = p.why === 'missing' ? 'absent' : p.why
     return { ...base(p, p.name, p.hash), why, text: unableText(why, p.name) }
   })
-  if (claim.verdict !== 'approve') return { id: claim.id, seen: print.seen, items: plain() }
+  if (claim.verdict !== 'approve' && claim.verdict !== 'reject') return { id: claim.id, seen: print.seen, items: plain() }
   const whole = (text: string): ClaimMarks => ({ id: claim.id, seen: print.seen, result: 'unable', text, items: plain() })
   const mark = claim.mark
   if (!mark) return whole(tl('비교 못 함 · 판정 때 지문 없음', 'Cannot compare · no fingerprint at the verdict'))
@@ -332,8 +353,10 @@ function compare(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
     const unable = (why: Parameters<typeof unableText>[0]): MarkCheck => ({ ...row, now: 'unable', why, text: unableText(why, name) })
     // git이 추적하던 파일이 없으면 바뀜, git 밖 파일이 없으면 이 기기에 없을 뿐이다
     const missing = () => (i.git ? changed('gone') : unable('absent'))
-    const news = i.kind === 'run' ? print.superseded.filter((s) => s.ref === i.ref && fresh(s)) : []
-    if (news.some((s) => !s.mismatch)) return changed('superseded')
+    const news = i.kind === 'run' || i.kind === 'lit' ? print.superseded.filter((s) => s.ref === i.ref && fresh(s)) : []
+    if (news.some((s) => !s.mismatch && !s.discarded)) return changed('superseded')
+    const bad = news.find((s) => s.discarded)
+    if (bad) return { ...row, now: 'changed', why: 'discarded', text: suspectText(bad, name) }
     if (news.length) { const by = [...new Set(news.map((s) => s.by))].join(', '); return { ...row, now: 'changed', why: 'mismatch', text: tl(`검산 불일치 · ${by}${josa(by, '을', '를')} ${i.ref ?? ''}에 대조`, `Check mismatch · ${by} against ${i.ref ?? ''}`) } }
     if (!cur) {
       if (i.kind === 'file' && i.path && !path.isAbsolute(i.path)) {

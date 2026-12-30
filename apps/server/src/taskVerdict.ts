@@ -6,11 +6,14 @@ import YAML from 'yaml'
 import { frontMatter, taskStatus } from '@rw/core'
 import type { z } from 'zod'
 import * as C from '@rw/core/contract/tasks'
+import type * as R from '@rw/core/contract/taskReview'
 import type { Task, TaskMarks } from '@rw/core/contract/tasks'
 import { t as tl } from './i18n.js'
 import { readSections, scanSections, writesFormat2 } from './taskFormat2.js'
 import { compareMark, filePaths, markOf, planClaims, takePrints, trackedPaths, unmoved, type Prints } from './taskMarks.js'
 import { cleanTitle, lowerVerdict, readFormat2 } from './taskReport2.js'
+import { readAttempts } from './taskAttempts.js'
+import { suspectsOf } from './taskSuspects.js'
 import { readTask, saveTask, stamp, taskPath } from './tasks.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 
@@ -152,6 +155,37 @@ export function reopenTask(wb: Workbench, id: string): Task {
   return edit(wb, t, (doc) => { doc.delete('closed') })
 }
 
+/** 유형을 정한다 (명세 180). 이 뒤로 에이전트의 보고는 유형을 바꾸지 못한다 */
+export function saveTypes(wb: Workbench, id: string, body: z.output<typeof R.TypesBody>): Task {
+  const t = mine(wb, id)
+  if (t.v2.closed) throw closed()
+  if (JSON.stringify(t.v2.types ?? []) !== JSON.stringify(body.was)) throw changedSince(t.v2.reportHash)
+  return edit(wb, t, (doc) => { doc.set('types', doc.createNode(body.types, { flow: true })); doc.set('types-by', 'user') })
+}
+
+/** 물음 하나에 답하거나, 나중에 정하기 · 근거 요청 · 정하지 않아도 됨으로 둔다 (명세 180). 다른 물음과 판정은 그대로다 */
+export function answerQuestion(wb: Workbench, id: string, qid: string, body: z.output<typeof R.AnswerQuestionBody>, now = new Date()): Task {
+  const t = mine(wb, id)
+  if (t.v2.closed) throw closed()
+  const i = t.v2.questions?.findIndex((q) => q.id === qid) ?? -1, q = t.v2.questions?.[i]
+  if (!q) throw new WorkbenchError(404, tl(`없는 물음: ${qid}`, `No such question: ${qid}`))
+  if (q.state !== body.was.state || (q.answer ?? '') !== (body.was.answer ?? '')) throw changedSince(t.v2.reportHash)
+  return edit(wb, t, (doc) => {
+    const put = (key: string, v: string | undefined) => { if (v) doc.setIn(['questions', i, key], v); else doc.deleteIn(['questions', i, key]) }
+    const open = body.state === 'open'
+    put('state', open ? undefined : body.state)
+    put('answer', open ? undefined : body.answer)
+    put('answered-at', open ? undefined : stamp(now))
+  })
+}
+
+/** 점검한 때만 적는다 (명세 180 C3). 판정 · 물음 · 상태는 건드리지 않는다: 답하지 않은 물음은 그대로 남는다 */
+export function checkTask(wb: Workbench, id: string, now = new Date()): Task {
+  const t = mine(wb, id)
+  if (t.v2.closed) throw closed()
+  return edit(wb, t, (doc) => doc.set('checked-at', stamp(now)))
+}
+
 /** 주장 하나의 머리말 칸을 고친다. 다른 주장과 모르는 하위 칸은 그대로 */
 function editClaim(doc: YAML.Document, id: string, change: (claim: Rec) => void): void {
   const front: unknown = doc.toJS()
@@ -201,6 +235,7 @@ export async function judgeClaim(wb: Workbench, library: string | undefined, id:
     if (claim.verdict) lowerVerdict(claim, 'rejudge', at)
     claim.verdict = body.verdict
     if (reason) claim.reason = reason; else delete claim.reason
+    if (body.discardWhy) claim['discard-why'] = body.discardWhy; else delete claim['discard-why']
     claim['judged-at'] = at
     delete claim['sent-at']
     claim.mark = markOf(print, tracked, at)
@@ -213,7 +248,8 @@ export async function readMarks(wb: Workbench, library: string | undefined, id: 
   const prints = await takePrints(planClaims(wb, id, t.v2.claims, library), false, done)
   const claims = t.v2.claims.flatMap((c, i) => { const p = prints[i]; return p ? [compareMark(wb, c, p)] : [] })
   const results = Object.fromEntries(claims.flatMap((c) => (c.result ? [[c.id, c.result]] : [])))
-  return { hash: t.hash, status: taskStatus({ ...t.v2, resultAt: t.resultAt }, results), claims }
+  const attempts = [...suspectsOf(t.v2.claims, readAttempts(wb, id).attempts).attempts].map(([a, causes]) => ({ id: a, claims: causes.map((c) => c.claim) }))
+  return { hash: t.hash, status: taskStatus({ ...t.v2, resultAt: t.resultAt }, results), claims, ...(attempts.length ? { suspectAttempts: attempts } : {}) }
 }
 
 /** 담당 대화에 넣은 의견에 sent-at을 적는다 (넣는 데 성공한 뒤에만 부른다). 부르는 쪽이 읽은 때와 사이에 await가 없어야 한다 */

@@ -154,7 +154,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
               : delivery === 'no-chat' ? t('· 저장만 하고 전달하지 못했습니다(받을 대화 없음).', '· Saved but not delivered (no conversation to receive it).') : delivery === 'stopped' ? t('· 저장만 했습니다(대화를 멈춰 둠).', '· Saved but not sent (you stopped the conversation).') : t('· 저장만 하고 전달하지 못했습니다.', '· Saved but not delivered.')}</span>
         </Row>}
         {noteRow}
-        {c.verdict === 'approve' && <MarkRow marks={marks} />}
+        {(c.verdict === 'approve' || c.verdict === 'reject') && <MarkRow marks={marks} />}
         {c.history.length > 0 && <Row name={t('이력', 'History')}>
           <EvidenceList data-ui="판정 이력">{c.history.map((h, i) => <EvidenceRow key={i} className="muted">{`${shortStamp(h.at)} ${VERDICT_NAME[h.verdict]}${h.reason ? `: ${h.reason}` : ''} → ${shortStamp(h.endedAt)} ${endedBy(h)}`}</EvidenceRow>)}</EvidenceList>
         </Row>}

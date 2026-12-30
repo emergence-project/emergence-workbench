@@ -16,7 +16,7 @@ function parse(text: string | undefined): { fm: Rec; body: string } | undefined 
   try { const fm: unknown = YAML.parse(m.yaml); return isRec(fm) ? { fm, body: m.body } : undefined } catch { return undefined }
 }
 const claimsOf = (fm: Rec | undefined): Rec[] => (Array.isArray(fm?.claims) ? fm.claims.filter(isRec) : [])
-const VERDICT_KEYS = ['verdict', 'reason', 'judged-at', 'sent-at', 'mark'] as const
+const VERDICT_KEYS = ['verdict', 'discard-why', 'reason', 'judged-at', 'sent-at', 'mark'] as const
 const judged = (c: Rec | undefined) => VERDICT_KEYS.map((k) => c?.[k] ?? null)
 const historyOf = (c: Rec | undefined): unknown[] => (Array.isArray(c?.history) ? c.history : [])
 
@@ -46,7 +46,13 @@ export function userZoneChanges(before: string | undefined, after: string): stri
   if ((s1?.opinion ?? '') !== (s0?.opinion ?? '')) out.push('5절')
   if (was && !same(now.fm['plan-by'], was.fm['plan-by']) && !(planBy0 === 'none' && now.fm['plan-by'] === 'agent')) out.push('plan-by')
   const kept = !was && old?.fm.state === 'paused' && isRec(now.fm.closed) && now.fm.closed.kind === 'pause'
-  for (const key of ['plan-confirmed-at', 'end-confirmed-at', ...(kept ? [] : ['closed'])]) if (!same(now.fm[key], was?.fm[key])) out.push(key)
+  for (const key of ['plan-confirmed-at', 'end-confirmed-at', 'types-by', 'checked-at', 'goal-result', 'frozen', ...(kept ? [] : ['closed'])]) if (!same(now.fm[key], was?.fm[key])) out.push(key)
+  if (was?.fm['types-by'] === 'user' && !same(now.fm.types, was.fm.types)) out.push('types')
+  // 물음: 에이전트는 답이 없는 새 물음을 더하기만 한다
+  const asked = (fm: Rec | undefined): Rec[] => (Array.isArray(fm?.questions) ? fm.questions.filter(isRec) : [])
+  const had = new Map(asked(was?.fm).map((q) => [String(q.id), q]))
+  const kept2 = new Map(asked(now.fm).map((q) => [String(q.id), q]))
+  if ([...had].some(([id, q]) => !same(q, kept2.get(id))) || [...kept2].some(([id, q]) => !had.has(id) && ['state', 'answer', 'answered-at'].some((k) => q[k] !== undefined))) out.push('questions')
   const prior = new Map(claimsOf(was?.fm).map((c) => [String(c.id), c]))
   const bad = claimsOf(now.fm).filter((c) => {
     const b = prior.get(String(c.id))
