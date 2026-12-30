@@ -1,4 +1,4 @@
-import { withActions } from './nextActions.js'
+import { withActions } from './agentPrompts.js'
 import fs from 'node:fs'
 import { NO_LOCAL_BRIEF } from './researchBrief.js'
 import os from 'node:os'

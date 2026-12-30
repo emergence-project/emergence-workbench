@@ -1,5 +1,5 @@
 /** 에이전트 대화의 바탕: 저장 모양 · 상수 · 상태와 줄 (agentChats.ts 머리 설명 참고) */
-import { visibleDraft, withActions } from './nextActions.js'
+import { visibleDraft } from './actionDraft.js'
 import { sinceOf } from './agentAskRestore.js'
 import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -20,7 +20,7 @@ import { DEFAULT_ACCOUNT, type AccountRole } from '@rw/core/contract/claudeAccou
 import { accountOf, roleOf, syncAccount } from './claudeAccounts.js'
 import type { AgentRunner } from './agentRun.js'
 import { clip } from './agentPolicy.js'
-import { promptFor, turnOf } from './agentPrompts.js'
+import { promptFor, turnOf, withActions } from './agentPrompts.js'
 import { appendOlder, compactsIn, olderFile, savedCompacts } from './agentChatOlder.js'
 import { unpack } from './agentTidy.js'
 import { lastTouched } from './feedbackClaims.js'
@@ -450,7 +450,7 @@ export abstract class AgentChatsBase {
     if (n.rest.length) c.pending = n.rest
     showQueued(c, n.rest.length - 1) // 이 지시의 줄은 바로 아래에서
     c.items.push(userItem(m, !!n.rest.length, pending.length || n.rest.length ? undefined : this.point(c)))
-    this.begin(c, n.prompt, n.images, !!m.typed || n.typed)
+    this.begin(c, n.prompt, n.images, n.typed)
   }
 
   protected begin(c: Stored, prompt: string, images?: ImageIn[], typed = false): void {

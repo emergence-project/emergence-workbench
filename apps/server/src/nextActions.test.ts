@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
-import { splitActions, visibleDraft, withActions } from './nextActions.js'
+import { splitActions } from './nextActions.js'
+import { visibleDraft } from './actionDraft.js'
+import { withActions } from './agentPrompts.js'
 
 it('only requests questions on eligible turns', () => {
   expect(withActions('message', true)).toContain('<!--rw-next:')

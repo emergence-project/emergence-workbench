@@ -14,12 +14,11 @@
  */
 import { codeSpan } from '@rw/core'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
-import { withActions } from './nextActions.js'
 import { tourPrompt } from './tour.js'
 import { AgentId, type AgentKind, APP_RID, CENTRAL_RID, type CentralAnswerBody, type CentralMemo, type CentralKid, type CentralState, type CentralFreshDraft, type CentralHelped, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
 import type { RequestCloseBody, RequestClosed } from '@rw/core/contract/agentTalk'
 import { LIVE, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
-import { CC_COMMAND, endSummaryPrompt } from './agentPrompts.js'
+import { CC_COMMAND, endSummaryPrompt, withActions } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
 import { TalkChats } from './agentTalk.js'
 import { closeAccountCards, now } from './agentChatsBase.js'

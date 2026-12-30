@@ -1,5 +1,5 @@
 /** 대화 하나를 목록의 줄과 화면에 보내는 꼴로 바꾸기, 기다리는 카드 (agentChatsBase.ts에서 나눔) */
-import { visibleDraft } from './nextActions.js'
+import { visibleDraft } from './actionDraft.js'
 import { wireItem } from './agentAskFull.js'
 import { CENTRAL_RID } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ChatRow } from '@rw/core/contract/agentChats'

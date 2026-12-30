@@ -1,35 +1,6 @@
 import type { AskQuestion } from '@rw/core/contract/agentChats'
 import { questionsOf } from './agentQuestions.js'
-import { CC_COMMAND } from './agentPrompts.js'
-
-const questionMarker = '<!--rw-questions:'
-const marker = '<!--rw-next:'
-
-export function withActions(prompt: string, enabled: boolean, tour = false) {
-  if (!enabled || CC_COMMAND.test(prompt.trim())) return prompt
-  const goal = tour
-    ? 'Offer short questions about distinct unvisited screens other than the one you are opening. Name the target explicitly. Omit when finished.'
-    : 'Only if useful, offer concrete follow-up questions specific to your answer. Skip for exact-format requests or when nothing useful remains.'
-  return '[Workbench UI, this turn only. ' + goal +
-    ' End with a separate line ' + marker + '["question?"]--> containing 1-3 short plain questions in the user’s language and voice. No commands, links or authorizations. Never include this line on turns without this instruction.]\n\n' + prompt
-}
-
-// Only consume a standalone trailer, never an inline example in the answer.
-function questionStart(raw: string) {
-  const at = raw.lastIndexOf(questionMarker)
-  if (at < 0 || raw.slice(raw.lastIndexOf('\n', at) + 1, at).trim()) return -1
-  return at
-}
-
-// Hide even a partially streamed trailer. Keep the raw draft until the stream completes.
-export function visibleDraft(raw: string) {
-  const last = raw.trimEnd()
-  const at = questionStart(last)
-  if (at >= 0 && (!last.slice(at).includes('-->') || last.endsWith('-->'))) return raw.slice(0, at).trimEnd()
-  const start = last.lastIndexOf('\n') + 1
-  const tail = last.slice(start).trimStart()
-  return tail && [marker, questionMarker].some(m => m.startsWith(tail) || tail.startsWith(m)) ? raw.slice(0, start).trimEnd() : raw
-}
+import { marker, questionMarker, questionStart } from './actionDraft.js'
 
 export function splitActions(raw: string, enabled: boolean): { text: string; nextActions?: string[]; questions?: AskQuestion[] } {
   const line = raw.trimEnd()
