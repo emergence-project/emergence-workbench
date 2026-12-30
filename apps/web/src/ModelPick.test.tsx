@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { agentsForNew, readyAgent } from './AgentPick'
-import { agentTrouble, troubleIn, troubleRoute } from './agentTrouble'
+import { agentTrouble, holdNew, troubleIn, troubleRoute } from './agentTrouble'
 import type { AgentKind } from './api'
 import type { Settings } from './ChatComposer'
 import { ModelMenu, ModelPick } from './ModelPick'
@@ -135,6 +135,14 @@ describe('API 키 없는 Gemini CLI (12/30)', () => {
   it('시작한 대화는 그대로 잇는다', () => expect(draw({ kinds, settings, fixed: true })).not.toContain('키 없음'))
   it('Claude를 쓸 수 없을 때도 대신 고르지 않는다', () => {
     expect(readyAgent('claude-code', kinds.filter((k) => k.id !== 'codex').map((k) => (k.id === 'claude-code' ? { ...k, installed: false } : k)))).toBeUndefined()
+  })
+  it('고른 것은 두고 새 대화의 보내기만 막는다: 키가 있거나 다른 에이전트면 막지 않는다', () => {
+    expect(holdNew(kinds, 'gemini')).toMatchObject({ text: expect.stringContaining('API 키가 필요합니다'), to: { sub: 'accounts' } })
+    // 서버에서 도는 대화의 키는 이 컴퓨터의 설정에서 넣지 못한다
+    expect(holdNew(kinds, 'gemini', 'Mac mini')).toEqual({ text: expect.stringContaining('Mac mini의 앱에서') })
+    expect(holdNew(KINDS, 'gemini')).toBeUndefined()
+    expect(holdNew(kinds, 'codex')).toBeUndefined()
+    expect(holdNew(undefined, 'gemini')).toBeUndefined()
   })
   it('목록을 받기 전에는 기본 제공 셋을 권한다', () => expect(agentsForNew(undefined)).toEqual(['claude-code', 'codex', 'x-Antigravity']))
 })

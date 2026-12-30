@@ -23,6 +23,8 @@ import { readAiKeys } from './aiKey.js'
 import { customAcp, isBuiltinAcp, isCustomId, readCustomAcp, type CustomAcp } from './acpCustom.js'
 import { writeAtomic } from './fsutil.js'
 import { homeBins } from './homeBins.js'
+import { WorkbenchError } from './workbench.js'
+import { t } from './i18n.js'
 
 export interface AcpSpec {
   id: Exclude<AgentKind, 'claude-code'>
@@ -125,6 +127,12 @@ export function geminiKeyEnv(configDir: string | undefined): Record<string, stri
  */
 export const geminiForNew = (configDir: string | undefined): boolean =>
   (!!configDir && !!readAiKeys(configDir).keys.gemini) || ACP_AGENTS.gemini.loginEnv.some((k) => !!process.env[k])
+
+/** 키 없는 Gemini CLI의 새 대화는 열지 않는다 (12/30 검토): 전에 고른 것을 기억한 화면이나 옛 화면이 보내도. 클라우드 대화와 가짜 실행기(sample)는 이 컴퓨터의 키를 쓰지 않아 보지 않는다 */
+export function keyForNew<T extends { agent?: string | undefined; cloud?: unknown }>(b: T, configDir: string | undefined, sample = false): T {
+  if (b.agent === 'gemini' && !b.cloud && !sample && !geminiForNew(configDir)) throw new WorkbenchError(409, t('Gemini CLI로 새 대화를 열려면 Gemini API 키가 필요합니다. 설정 › 에이전트의 「API 키」에 넣거나 다른 에이전트를 고르세요.', 'A new Gemini CLI conversation needs a Gemini API key. Add it under Settings › Agents › API keys, or pick another agent.'))
+  return b
+}
 
 /** Google의 Antigravity CLI를 까는 명령 (맥 · 리눅스, antigravity.google). 윈도우의 것은 확인하지 못해 보이지 않는다 */
 const AGY_INSTALL = process.platform === 'win32' ? undefined : 'curl -fsSL https://antigravity.google/cli/install.sh | bash'

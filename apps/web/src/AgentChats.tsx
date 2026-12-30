@@ -40,8 +40,9 @@ import { ChatPlaceChip, useChatHere } from './ChatHere'
 import { CloudCard, putWhenShown } from './CloudChat'
 import { cloudLine, cloudName } from './cloudName'
 import { queuedHint } from './queuedHint'
-import { accountRoleOf, chatIsolated, useAgentPrefs, useChatSettings, useNewChatAccount } from './AgentPick'
-import { isClaude } from './agentKind'
+import { accountRoleOf, chatIsolated, useAgentKinds, useAgentPlace, useAgentPrefs, useChatSettings, useNewChatAccount } from './AgentPick'
+import { agentOf, isClaude } from './agentKind'
+import { holdNew } from './agentTrouble'
 import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
 import { CENTRAL_PAGE, CentralStart } from './CentralChat'
 import { SideChatList } from './SideChatList'
@@ -256,6 +257,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const here = useChatHere(), [settings, change, picked] = useChatSettings(app ? 'app' : 'project', here.here, undefined, app ? undefined : projects?.find((p) => p.id === rid)?.chat), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change, here.here)
   const more = fixed || app ? [] : also.filter((r) => r !== rid && projects?.some((p) => p.id === r)), scope: ChatScope = app ? { kind: 'app', ...(target && { app: target }) } : { kind: 'project', ...(more.length && { also: more }) }
   const cloudOk = app && !target // 클라우드에는 이 앱의 대화만 맡긴다 (명세 154)
+  const kinds = useAgentKinds(here.here), { server } = useAgentPlace(here.here), hold = cloudOk && here.cloud ? undefined : holdNew(kinds, agentOf(settings.agent), server)
   const start = async (m: ChatMessageBody) => {
     if (!rid) return false
     askNotify()
@@ -274,7 +276,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const lead = <>{before}{!fixed && <ProjectPick picked={rid ? [rid, ...more] : []} projects={projects ?? []} appOk={appOk} apps={apps} appTarget={target} onAppTarget={(id) => { setAppPick(id); store.set('rw-agent-app', id) }} onPick={([r = '', ...rest]) => { setPick(r); store.set('rw-agent-project', r); setAlso(rest); store.set('rw-agent-also', rest) }} />}</>
   return (
     <div className="ac-new" data-ui="새 대화">
-      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && newChatAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} upTo={{ here: here.here }} cloud={cloudOk && !!here.cloud} place={<ChatPlaceChip h={here} cloudOk={cloudOk} />}
+      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && newChatAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} upTo={{ here: here.here }} hold={hold} cloud={cloudOk && !!here.cloud} place={<ChatPlaceChip h={here} cloudOk={cloudOk} />}
         placeholder={app ? t('고칠 것을 쓰세요 · 파일 붙여넣기', 'What should change in the app? · paste files') : t('맡길 일을 쓰세요 · / 명령 · @ 노트 붙이기 · 파일 붙여넣기', 'What should the agent do? · / commands · @ attach · paste files')} />}
       {app && <AppFixHint name={target && (apps.find((a) => a.id === target)?.name ?? target)} />}
     </div>

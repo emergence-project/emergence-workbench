@@ -25,6 +25,17 @@ export const troubleIn = (kinds: readonly (Parameters<typeof agentTrouble>[0] & 
 export const troubleForNew = (kinds: readonly (Parameters<typeof agentTrouble>[0] & { id: AgentKind; existingOnly?: boolean })[] | undefined, a: AgentKind): AgentTrouble | undefined =>
   troubleIn(kinds, a) ?? (kinds?.find((x) => x.id === a)?.existingOnly ? 'key' : undefined)
 
+/**
+ * 새 대화를 보내지 못하는 까닭과 고칠 곳 (12/30 검토): 전에 골라 기억한 Gemini CLI에 API 키가 없으면, 고른 것은 그대로 두고 보내기를 막는다. 서버도 거절한다(agentKinds.ts keyForNew).
+ * 목록을 아직 못 받았으면 막지 않는다: 그때는 서버의 답이 까닭을 보인다. server = 대화가 서버에서 돌 때의 서버 이름 (키는 그 컴퓨터에 넣는다)
+ */
+export function holdNew(kinds: Parameters<typeof troubleForNew>[0], a: AgentKind, server?: string): { text: string; to?: Route } | undefined {
+  if (troubleForNew(kinds, a) !== 'key') return undefined
+  return server
+    ? { text: t(`Gemini CLI로 새 대화를 열려면 Gemini API 키가 필요합니다. ${server}의 앱에서 설정 › 에이전트의 「API 키」에 넣거나, 다른 에이전트를 고르세요.`, `A new Gemini CLI conversation needs a Gemini API key. Add it in the app on ${server}, under Settings › Agents › API keys, or pick another agent.`) }
+    : { text: t('Gemini CLI로 새 대화를 열려면 Gemini API 키가 필요합니다. 키를 넣거나 다른 에이전트를 고르세요.', 'A new Gemini CLI conversation needs a Gemini API key. Add a key or pick another agent.'), to: troubleRoute(a, 'key') }
+}
+
 /** 답하지 못한 글에서 읽은 까닭: Gemini는 터미널의 옛 구글 로그인 파일만 있어도 로그인한 것으로 보여, 실제로는 키가 없다는 답이 온다 (12/28) */
 export const answerTrouble = (a: AgentKind, error: string): AgentTrouble | undefined => (a === 'gemini' && /API[ _]?(key|키)/i.test(error) ? 'key' : undefined)
 

@@ -12,6 +12,7 @@ import { acpSpecOf, agentsHere, customSpec, isAcp } from './agentKinds.js'
 import { saveAiKey } from './aiKey.js'
 import { otherRunnerOf } from './agentOthers.js'
 import type { RunEvent, RunInput } from './agentChats.js'
+import { buildApp } from './app.js'
 import { registerAcpAgents } from './routes/acpAgents.js'
 
 const AGY = { id: 'x-Antigravity', name: 'Antigravity', command: 'agy', args: ['acp'] }
@@ -95,6 +96,22 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
     vi.unstubAllEnvs()
     expect(agentsHere(home, cfg).map((a) => a.id)).toEqual(['claude-code', 'codex', 'x-Antigravity', 'gemini'])
   })
+
+  it('키 없는 Gemini CLI의 새 대화 요청은 서버가 거절한다 (12/30): 전에 고른 것을 기억한 화면이 보내도', async () => {
+    const cfg = path.join(dir, 'gemini-new')
+    vi.stubEnv('GEMINI_API_KEY', ''); vi.stubEnv('GOOGLE_API_KEY', '')
+    const app = buildApp({ configDir: cfg })
+    const open = async (agent: string) => (await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'no-such-project', agent, text: '안녕' } }))
+    const no = await open('gemini')
+    expect(no.statusCode).toBe(409)
+    expect(no.json().error).toContain('Gemini API 키가 필요합니다')
+    // 막는 것은 키 없는 Gemini뿐: 나머지는 이 까닭으로 멈추지 않는다 (없는 프로젝트라 열리지는 않는다)
+    expect((await open('codex')).json().error).not.toContain('API 키')
+    saveAiKey(cfg, 'gemini', 'AIza-test-key-000000')
+    expect((await open('gemini')).json().error).not.toContain('API 키')
+    vi.unstubAllEnvs()
+    await app.close()
+  }, 30_000)
 
   it('목록 파일에 적힌 명령은 쓰지 않는다: 명령 · 인자는 앱이 아는 목록에서, 모르는 이름은 버린다', () => {
     const cfg = path.join(dir, 'tampered')
