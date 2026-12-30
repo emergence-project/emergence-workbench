@@ -812,7 +812,10 @@ export const DEFAULT_SCREENS = [
   ['papers-abstract-open', '#/papers/list', '초록 더 보기', '[data-ui="초록 더 보기"]'],
   ['paper-info-edit', '#/papers/list', '논문 정보', ['[data-ui="논문 카드"][data-ui-item="doeStructurePlanar2004"] .kcard-title', '[data-ui="논문 정보"] [data-ui="정보 고치기"]']],
   ['papers-read', '#/papers/list', 'PDF', ['[data-ui="논문 카드"][data-ui-item="readerGraph2010"] .kcard-title', '[data-ui="본문 보기"]']],
-  ['settings-papers', '#/settings/library', 'PDF 폴더 줄'],
+  // 라이브러리의 저장 위치 (명세 172): 고르는 목록 · 클라우드 추가 · 논문 PDF 폴더
+  ['settings-library-places', '#/settings/library', '논문 PDF 저장 위치 목록', '[data-ui="논문 PDF 저장 위치 고르기"]'],
+  ['settings-library-cloud', '#/settings/library', '클라우드 추가 창', ['[data-ui="논문 PDF 저장 위치 고르기"]', '[data-ui="클라우드 추가"]']],
+  ['settings-papers', '#/settings/library', '새 PDF를 저장하는 폴더', ['[data-ui="논문 PDF 저장 위치 고르기"]', '[data-ui="논문 PDF 폴더"]']],
   // 라이브러리의 운영 문서 (12/28): 라이브러리 관리의 절과, 앱 문서에서 읽는 같은 문서
   ['settings-library-docs', '#/settings/library', '운영 문서 줄', '[data-ui="운영 문서 더하기"] .set-name'],
   ['docs-library', '#/docs/library', '운영 문서 본문'],

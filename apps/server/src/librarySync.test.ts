@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { buildApp } from './app.js'
+import { publishPaths } from './pathsync.js'
 import { Registry } from './registry.js'
 
 let tmp: string
@@ -58,6 +59,30 @@ it('folder면 받지도 올리지도 않는다', async () => {
     expect(published(remote)).toBe(false)
     expect(g(lib, 'rev-parse', 'HEAD')).toBe(before)
     expect(g(lib, 'log', '-1', '--format=%s')).toBe('init')
+  } finally { await app.close() }
+}, 30_000)
+
+it('off(이 컴퓨터만)면 받지도 올리지도 않고, 저장은 커밋까지만 한다. GitHub로 되돌리면 그사이의 고침이 합치기로 간다 (명세 172)', async () => {
+  const { app, remote, lib } = await run('off', '')
+  const put = (payload: object) => app.inject({ method: 'PUT', url: '/api/library/places', payload })
+  try {
+    // 켜 둔 채 바꿔도 바로 듣는다
+    expect((await put({ text: 'here' })).json().text).toMatchObject({ at: 'here' })
+    const first = g(remote, 'rev-parse', 'main'), had = fs.existsSync(path.join(lib, 'concepts/new.md'))
+    if (!had) write(lib, 'concepts/new.md', '# New\n')
+    expect((await addRecord(app)).statusCode).toBeLessThan(300)
+    write(lib, 'concepts/here.md', '# Here\n')
+    const r = await publishPaths(lib, ['concepts/here.md'], { message: 'here' })
+    expect(r).toMatchObject({ pushed: false, commit: expect.any(String) })
+    expect((await app.inject({ method: 'POST', url: '/api/library/repo/merge' })).statusCode).toBe(409)
+    await new Promise((res) => setTimeout(res, 1_500))
+    expect(g(remote, 'rev-parse', 'main')).toBe(first)
+    fs.rmSync(path.join(lib, 'concepts/new.md'), { force: true })
+    if (had) g(lib, 'checkout', '--', 'concepts/new.md')
+    // 되돌리면: 있던 저장소에 이어지고, 합치기가 이 컴퓨터의 커밋을 올린다
+    expect((await put({ text: 'github' })).json().text).toMatchObject({ at: 'github' })
+    expect((await app.inject({ method: 'POST', url: '/api/library/repo/merge' })).statusCode).toBe(200)
+    expect(g(remote, 'ls-tree', '-r', '--name-only', 'main')).toContain('concepts/here.md')
   } finally { await app.close() }
 }, 30_000)
 
