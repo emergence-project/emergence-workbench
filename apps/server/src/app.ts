@@ -3,7 +3,6 @@ import path from 'node:path'
 import chokidar, { type FSWatcher } from 'chokidar'
 import websocket from '@fastify/websocket'
 import Fastify, { type FastifyInstance } from 'fastify'
-import { APP_RID } from '@rw/core/contract/agentChats'
 import type { ErrorReply } from '@rw/core/contract/error'
 import { setAppHosts, setAppPort } from './agentLoopback.js'
 import { isUnreachable, unreachableMessage } from './netError.js'
@@ -39,8 +38,9 @@ import { registerSetup } from './routes/setup.js'
 import { noteAgentCall } from './agentSeen.js'
 import { registerFeedback } from './routes/feedback.js'
 import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
-import { outsideApp, pushLocked } from './adminApp.js'
+import { outsideApp } from './adminApp.js'
 import type { AppPush } from './appPush.js'
+import { askPushAgain, workWithPush } from './appPushNow.js'
 import { registerAbout } from './routes/about.js'
 import { registerAgentEnvironments } from './routes/agentEnvironments.js'
 import { registerEnvFolders } from './routes/envFolders.js'
@@ -611,11 +611,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 화면 요소 첨부에 소스 파일:줄을 붙일 앱 저장소 (agentUiFiles.ts, 11/30)
   setUiSource(opts.appRepo?.root)
   const madeWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
-  // 켠 뒤에 올릴 권한이 없어진 것을 알았으면 새 작업 폴더를 열지 않는다: 앱 문서의 저장 · 승인도 여기서 까닭을 듣는다 (명세 141)
-  const mainWork: AppWork | undefined = madeWork && { ...madeWork, prepare: async (id) => {
-    if (pushLocked(opts)) throw new WorkbenchError(403, t('이 컴퓨터의 GitHub 계정에 앱 저장소에 올릴 권한이 없어 앱을 고칠 수 없습니다', 'This computer’s GitHub account cannot push to the app repository, so the app cannot be changed here'))
-    return madeWork.prepare(id)
-  } }
+  const mainWork = madeWork && workWithPush(madeWork, opts)
   // 앱 문서의 고치기 · 승인. 승인을 취소한 명세의 PR을 막는 합치기를 돌려준다: 아래의 대화들은 그것을 쓴다
   const appWork = registerAppDocs(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir).filter((e) => agentTurns(e).length).length : undefined, mainWork)
   registerAppEntrust(app, ctx, mainWork)
@@ -626,16 +622,6 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerGoogle(app, ctx, opts.google ?? new Google(opts.configDir), opts.calendars ?? new CalendarFeeds(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir)))
   registerDevices(app, ctx, { phone, seePhone, runBackup, ...(opts.deviceUpdateNow && { updateNow: opts.deviceUpdateNow }) })
 
-  // 올릴 권한을 뒤에서 다시 묻는다. 바뀌었으면 관리자 칸과 앱 고치기 자리를 화면이 다시 읽게 한다 (명세 141)
-  const again = opts.appPushAgain
-  if (again) app.addHook('onListen', () => {
-    void again().then((changed) => {
-      if (!changed) return
-      broadcast({ type: 'research', research: APP_RID })
-      broadcast({ type: 'agent-chat', research: APP_RID, id: '' })
-      broadcast({ type: 'plugins', research: null })
-    }, (e: unknown) => app.log.warn({ err: e }, '올릴 권한을 다시 묻지 못함'))
-  })
-
+  if (opts.appPushAgain) askPushAgain(app, opts.appPushAgain, broadcast)
   return app
 }
