@@ -69,7 +69,7 @@ export function OwnTalk({ e, chat }: { e: FeedbackItem; chat: ChatRow }) {
       toEnd.current = false
       ev.target.setSelectionRange(ev.target.value.length, ev.target.value.length)
     }}>
-      <ChatView id={chat.id} head={false} fold fillIn={typing ? CURSOR : undefined} onDeleted={() => undefined} onSaved={() => undefined} />
+      <ChatView id={chat.id} head={false} fold attachElsewhere fillIn={typing ? CURSOR : undefined} onDeleted={() => undefined} onSaved={() => undefined} />
     </div>
   </>
 }

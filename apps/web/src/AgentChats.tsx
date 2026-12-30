@@ -88,8 +88,10 @@ export { AGENT_OPEN, sendToAgent } from './ChatChips'
 export { CENTRAL_PAGE } from './CentralChat'
 
 /** 대화 하나: 머리, 주고받은 줄, 입력란 위의 할 일 · 다음에 보냄, 입력란 (auto = 지금 보는 노트) */
-export function ChatView({ id, guideSend, auto, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at, shown }: {
+export function ChatView({ id, guideSend, auto, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at, shown, attachElsewhere }: {
   id: string
+  /** 이 대화에 보낸 첨부를 받지 않는다: 첨부가 여는 오른쪽 사이드바의 같은 대화가 받는다 (피드백 보고서 아래의 대화) */
+  attachElsewhere?: boolean
   guideSend?(m: ChatMessageBody): Promise<boolean>
   auto?: Attach
   head?: boolean
@@ -226,7 +228,7 @@ export function ChatView({ id, guideSend, auto, head = true, fold, pane, onPane,
         {working}
         <ReplyQuestions chat={chat} send={send}>
         <Composer actionChat={prefs && prefs.nextActions !== false && !guideSend && !cloud ? chat : undefined}
-          rid={chat.rid} keep={chat.id} upTo={{ chat: chat.id, here: !!chat.local }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
+          rid={chat.rid} keep={chat.id} attachElsewhere={attachElsewhere} upTo={{ chat: chat.id, here: !!chat.local }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           cloud={!!cloud} placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && !cloud && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
         </ReplyQuestions>
