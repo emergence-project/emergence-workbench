@@ -695,10 +695,12 @@ export const DEFAULT_SCREENS = [
   ['settings-claude-accounts', '#/settings/agents/accounts', '기기별 계정'],
   // 이어서 할 계정 (명세 137): 차례 · 여기까지 쓰기 · 넣지 못하는 계정의 이유
   ['settings-next-accounts', '#/settings/agents/conversation', '이어서 할 계정'],
+  // 「Google로 연결」 창 (12/30): 설치 → 로그인 → 연결 확인
+  ['settings-google-connect', '#/settings/agents/accounts', 'Antigravity 설치', 'Google로 연결'],
   // 「＋ 계정 추가」 창: 종류 카드 셋 · 이름 · 안내 상자
   ['settings-account-add', '#/settings/agents/accounts', '계정 추가 창', '계정 추가'],
-  // 맡길 에이전트 (12/14 시안 「맡길 에이전트」): 기본 제공 셋과 더한 에이전트의 설치 · 연결, 「＋ 에이전트 추가」 창의 「이 컴퓨터에서 찾음」
-  ['settings-acp-agents', '#/settings/agents/accounts', '맡길 에이전트'],
+  // 기기의 에이전트 (12/14, 12/30 시안 「Google 연결」): 기본 제공 셋과 더한 에이전트의 설치 · 연결, 「＋ 에이전트 추가」 창의 「이 컴퓨터에서 찾음」
+  ['settings-acp-agents', '#/settings/agents/accounts', '기기의 에이전트'],
   ['settings-acp-add', '#/settings/agents/accounts', '에이전트 추가 창', '에이전트 추가'],
   // 다른 기기의 줄 (12/1 「기기별 계정을 모아 보는 한 쪽」): 기기 고르기에서 다른 기기를 고른 표 (12/8)
   ['settings-device-accounts', '#/settings/agents/accounts', '기기별 계정', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]']],

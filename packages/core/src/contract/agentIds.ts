@@ -7,7 +7,7 @@ import { z } from 'zod'
  */
 export const AGENT_KINDS = ['claude-code', 'codex', 'gemini'] as const
 /**
- * 사용자가 설정 › 에이전트 › 맡길 에이전트에 더한 ACP 에이전트 (12/14 사용자 결정 「에이전트 추가 · 삭제」): x- + 화면 이름 (@부르기에 쓰는 글자 · 숫자).
+ * 사용자가 설정 › 에이전트 › 에이전트 계정에 더한 ACP 에이전트 (12/14 사용자 결정 「에이전트 추가 · 삭제」): x- + 화면 이름 (@부르기에 쓰는 글자 · 숫자).
  * 기본 제공 셋과 겹치지 않게 앞에 x-를 붙인다. 이 컴퓨터의 설정 폴더(acp-agents.json)에 둔다 (apps/server/src/acpCustom.ts)
  */
 export const CUSTOM_AGENT_NAME = /^[A-Za-z][A-Za-z0-9]{0,23}$/

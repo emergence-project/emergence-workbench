@@ -38,7 +38,7 @@ export function noteNarrowed(v: Pick<AgentSettings, 'narrowed'>, onSaved: (messa
 
 /** 설정 › 에이전트 › 권한과 자동화 범위의 「에이전트」: 에이전트마다 한 줄 (자동 검토는 같은 쪽 「자동으로 하는 일」로) */
 export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
-  // 사용자가 더한 에이전트(x-이름)는 시작 권한이 「묻기」로 정해져 있어 여기 줄이 없다 (설정은 계정과 기기관리의 맡길 에이전트)
+  // 사용자가 더한 에이전트(x-이름)는 시작 권한이 「묻기」로 정해져 있어 여기 줄이 없다 (설정은 에이전트 계정의 에이전트 표)
   const kinds = useAgentKinds(true)?.filter((k): k is typeof k & { id: AgentPrefKind } => !isCustomAgent(k.id))
   const prefs = useAgentPrefs()
   const client = useQueryClient()
