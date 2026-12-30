@@ -3,7 +3,7 @@
  * ACP(v1)에는 끼어드는 말이 없어 에이전트마다 제 확장을 쓴다. 하던 명령은 끊지 않는다.
  * - Codex 연결부: `_session/steering` (initialize가 steering.supported로 알린다). 받을 차례가 없으면 promptRequired라 답하고, 그 말은 다음 차례가 된다.
  * - Grok: `_x.ai/interject` (1.0.122에서 확인). 차례가 막 끝난 뒤에 받으면 Grok이 스스로 차례를 하나 연다: 그 차례가 끝날 때까지 기다린다.
- * - Gemini · Antigravity · OpenCode: 길이 없거나 확인하지 못했다. 차례가 끝난 뒤 읽는다. Gemini에 session/prompt를 겹쳐 보내면 하던 명령이 끊기고 맥락을 잃을 수 있다.
+ * - Gemini · Antigravity · OpenCode: 길이 없거나 확인하지 못했다. 차례가 끝난 뒤 읽는다(「다음에 보냄」, Gemini CLI의 기본도 같다). Gemini에 session/prompt를 겹쳐 보내면 하던 명령이 끊기고 맥락을 잃을 수 있다.
  * 둘 다 멈추면 아직 읽지 않은 말을 버린다. 그래서 읽었다고 볼 수 있을 때까지 여기서 쥐고 있다가 앱에 돌려준다(「다음에 보냄」).
  */
 import type { ChildProcess } from 'node:child_process'
@@ -46,7 +46,8 @@ export class Steer {
     inbox.take = (x) => this.take(x)
   }
 
-  private fits(x: Turn): boolean { return !x.apart && !x.prompt.startsWith('/') && (this.way.images || !x.images?.length) }
+  /** 도는 차례에 넣을 수 있는 말인가 (명령과 홀로 가는 글은 아니다) */
+  fits(x: Turn): boolean { return !x.apart && !x.prompt.startsWith('/') && (this.way.images || !x.images?.length) }
 
   private take(x: Turn): boolean {
     if (!this.busy || this.inbox.size || !this.fits(x)) return false

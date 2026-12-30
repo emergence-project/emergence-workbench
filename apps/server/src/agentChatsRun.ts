@@ -413,7 +413,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
         signal: abort.signal,
         inbox,
         ...(c.sessionId && c.resumeAt && { resumeAt: c.resumeAt }),
-        control: (x) => { session.interrupt = x.interrupt; session.unread = x.unread; session.stopTask = x.stopTask },
+        control: (x) => { session.interrupt = x.interrupt; session.unread = x.unread; session.later = x.later; session.stopTask = x.stopTask },
       }
       for await (const e of this.runnerFor(c)(input)) {
         if (session.left) break // 앱이 닫힌다: 여기부터는 다시 켜진 앱이 받는다

@@ -134,6 +134,8 @@ export interface Session {
   last: number
   /** 하던 차례만 끊기 · 가져갔지만 읽지 않은 지시 (실행기가 주면) */
   interrupt?: () => Promise<boolean>; unread?: () => Turn[]
+  /** 도는 차례에서 읽히지 않는 말인가 (실행기가 주면, agentRun.ts control) */
+  later?: (x: Turn) => boolean
   /** 백그라운드 일 하나만 멈추기 (실행기가 주면, 작업 현황의 ×) */
   stopTask?: (id: string) => Promise<void>
   /** 환경의 벽(명세 138)을 세운 대화가 연 때의 폴더. 바뀌면 다음 지시 전에 닫고 다시 열고, 폴더를 뺐으면(stale) 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫는다 */

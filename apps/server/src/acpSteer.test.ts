@@ -129,6 +129,7 @@ describe.skipIf(process.platform === 'win32')('ACP 실행기의 끼어들기 (�
     expect(r.texts()).toEqual(['read first+second'])
     expect(r.got.filter((e) => e.type === 'result')).toHaveLength(1)
     expect(r.control().unread?.()).toEqual([])
+    expect(['x', '/compact'].map((prompt) => r.control().later?.({ prompt }))).toEqual([false, true])
   })
 
   it('길이 없는 에이전트는 차례가 끝난 뒤 읽는다', async () => {
@@ -136,6 +137,7 @@ describe.skipIf(process.platform === 'win32')('ACP 실행기의 끼어들기 (�
     r.onTool(() => { r.inbox.push({ prompt: 'second' }); r.inbox.close() })
     await r.done
     expect(r.texts()).toEqual(['read first', 'read second'])
+    expect(r.control().later?.({ prompt: 'x' })).toBe(true)
   })
 
   it('읽기 전에 멈추면 그 말을 잃지 않고 앱에 돌려준다', async () => {

@@ -561,7 +561,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       release()
       let stopping = false
       steer = steerFor(input.inbox, steerWay(spec.id, init, (method, params) => conn.request(method, params, quietMs), sessionId, images), proc)
-      input.control?.({ interrupt: async () => { stopping = true; conn.notify('session/cancel', { sessionId }); return !steer?.unread().length }, unread: () => steer?.unread() ?? [] })
+      input.control?.({ interrupt: async () => { stopping = true; conn.notify('session/cancel', { sessionId }); return !steer?.unread().length }, unread: () => steer?.unread() ?? [], later: (x) => !steer?.fits(x) })
       // 새 세션이면 첫 지시 앞에 안내를 붙인다 (Claude는 시스템 프롬프트에 붙이는 것)
       const turn = async (x: Turn, first: boolean) => {
         const started = Date.now()
