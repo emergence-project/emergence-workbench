@@ -187,6 +187,16 @@ describe('올리기 · PR · 합치기', () => {
     const got = await inspectBranch(h.io, repo, tmp, { branch: 'feature/x', title: 't', items: [{ text: 'x', commits: [one] }], only: 'push' })
     expect(got).toMatchObject({ only: 'push', open: 12 })
     expect(h.calls.find((c) => c[1] === 'list')).not.toContain('--base')
+    // 카드가 보인 PR이면 올린다
+    expect(await run(h.io, await card(h.io, [one], { ...ONLY, only: 'push', open: 12 }))).toMatchObject({ state: 'pushed', open: 12 })
+  })
+  it('카드에 없던 열린 PR이 있거나 PR 목록을 읽지 못하면 브랜치만 올리기를 멈춘다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), it1 = await card(h.io, [one], ONLY)
+    const list = (out: () => string): ConfirmIO => ({ ...h.io, gh: async (a) => a[1] === 'list' ? out() : h.io.gh(a) })
+    const got = await run(list(() => JSON.stringify([{ number: 31, url: 'https://github.com/sample/tools/pull/31', isCrossRepository: false }])), { ...it1 })
+    expect(got).toMatchObject({ state: 'stopped', why: expect.stringContaining('#31') })
+    expect((await run(list(() => { throw new Error('offline') }), { ...it1 })).state).toBe('stopped')
+    expect(farHas('feature/x')).toBe('')
   })
   it('C8 저장소에 심은 pre-push 훅이 돌지 않는다', async () => {
     const h = hub(), one = commit('b.md', 'b'), mark = path.join(root, 'ran')

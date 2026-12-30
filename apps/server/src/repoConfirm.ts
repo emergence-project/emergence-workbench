@@ -232,6 +232,12 @@ export async function runConfirm(io: ConfirmIO, repo: string, tmp: string, it: C
       if (seen.default_branch !== it.base || it.branch === it.base) throw new Stop(t(`기본 브랜치가 ${seen.default_branch}로 바뀜`, `The default branch changed to ${seen.default_branch}`))
       if (seen.archived || seen.permissions?.push !== true) throw new Stop(t('이 GitHub 계정에 올릴 권한이 없음', 'This GitHub account may not push to the repository'))
       if (it.answer === 'confirm' && seen.allow_merge_commit === false) throw new Stop(t('저장소가 커밋을 그대로 남기는 합치기(merge commit)를 막음', 'The repository does not allow merge commits'))
+      if (it.only) {
+        // 카드는 「PR을 열지 않고, 합치지 않음」이라고 말했다: 카드에 없던 열린 PR에 커밋이 들어가게 하지 않는다 (12/31 독립 검토)
+        const now = (await openPr(io, it.repo.slug, it.branch).catch((e: unknown) => { throw ghStop(e) }))?.number
+        if (now && now !== it.open) throw new Stop(t(`카드에 없던 열린 PR #${now}에 커밋이 들어가게 되어 올리지 않음`, `Not pushed: the commits would go into the open pull request #${now}, which the card did not show`))
+        if (!now) delete it.open
+      }
       if (!o.alive()) return
       await withPeek(repo, tmp, (g) => g(['push', '--porcelain', '--no-verify', '--end-of-options', remote.url, `${it.head}:refs/heads/${it.branch}`], GIT_TIMEOUT.clone))
         .catch((e: unknown) => { throw new Stop(noLogin(e) ? LOGIN() : /rejected|fetch first|non-fast-forward/i.test(errText(e) + String(part(e, 'stdout') ?? '')) ? t('GitHub의 같은 브랜치에 다른 커밋이 있거나 저장소 규칙이 막아 올리지 못함', 'Not pushed: the branch on GitHub has other commits, or a repository rule refused it') : t(`올리지 못함${farLine(e)}`, `Not pushed${farLine(e)}`)) })
