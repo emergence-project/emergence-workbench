@@ -529,4 +529,50 @@ await caseOf('pick-in-picture-chat', async (page) => {
   assert.equal(await kept.count(), 1, 'The attachment did not stay once in the conversation')
 })
 
+// 피드백 보고서 아래와 오른쪽 사이드바에 같은 대화가 있으면, 보고서에서 고른 글은 사이드바의 입력란에만 붙는다 (12/31 피드백).
+// 사이드바에 그 대화가 없으면 첨부가 거기서 열고 붙인다
+for (const opened of [true, false]) await caseOf(opened ? 'pick-feedback-side-open' : 'pick-feedback-side-closed', async (page) => {
+  const ITEM = '2026-10-04 14:30', title = '보고서 옆 대화'
+  const made = await api.post('/api/agent-chats', { data: { rid: '_app', text: '카드 지우기 시안을 만들어 줘', mode: 'edit' } })
+  assert(made.ok(), 'The sandbox conversation was not made')
+  const { id } = (await made.json()).chat
+  for (let i = 0; i < 100 && (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.state !== 'idle'; i++) await page.waitForTimeout(150)
+  const patch = (url, change) => page.route(url, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const res = await route.fetch()
+    return route.fulfill({ response: res, json: change(await res.json()) })
+  })
+  await patch(/\/api\/settings\/agents$/, (b) => ({ ...b, feedback: 'instant' }))
+  await patch(/\/api\/agent-chats(\?|$)/, (b) => ({ ...b, chats: b.chats.map((c) => (c.id === id ? { ...c, title, feedback: `${ITEM} 홈 › 프로젝트 카드` } : c)) }))
+  await page.route(/\/api\/feedback\/links\?/, (route) => route.fulfill({ json: { links: [{ chat: id, title, role: 'owner' }] } }))
+  await page.goto(new URL('#/feedback', base).href)
+  await page.locator(`[data-ui="피드백 줄"][data-ui-item^="${ITEM}"]`).first().click()
+  const below = page.locator('.fbp-own'), side = page.locator('[data-ui="에이전트 사이드바"]')
+  await below.locator('textarea').waitFor()
+  if (opened) {
+    await page.locator('[data-ui="관련 대화 링크"]').click()
+    await side.locator('[data-ui="에이전트 대화"] textarea').waitFor()
+  }
+  const cell = page.locator('[data-ui="처리 요약"] dd').first()
+  await cell.scrollIntoViewIfNeeded()
+  await page.waitForTimeout(500)
+  await cell.evaluate((el) => {
+    getSelection()?.selectAllChildren(el)
+    el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+  })
+  await page.locator('[data-ui="고른 글 메뉴"] [data-ui="대화에 첨부"]').click()
+  if (!opened) {
+    await page.locator('[data-ui="받을 대화"]').click()
+    await page.locator('.pick-chats').getByRole('menuitemradio', { name: title }).click()
+  }
+  const area = page.locator('[data-ui="고른 글 첨부 칸"] textarea')
+  await area.fill('이 줄이 이상하다')
+  await area.press('Meta+Enter')
+  await page.locator('[data-ui="첨부 칩"].has-note', { hasText: '이 줄이 이상하다' }).first().waitFor()
+  await page.screenshot({ path: `${out}/${opened ? 'pick-feedback-side-open' : 'pick-feedback-side-closed'}.png` })
+  assert.equal(await below.locator('[data-ui="첨부 칩"]').count(), 0, 'The attachment went to the input under the report')
+  assert.equal(await side.locator('[data-ui="첨부 칩"].has-note').count(), 1, 'The attachment is not once in the sidebar input')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 process.exit(failed ? 1 : 0)

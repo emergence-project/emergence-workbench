@@ -126,8 +126,10 @@ export function fillDraft(keep: string, text: string) {
 /** 같은 대화의 다른 입력란(그림 + 대화 창)에서 쓴 글을 이 대화의 입력란들이 다시 읽게 한다 (창을 닫을 때, PictureChat) */
 export const syncDraft = (keep: string) => window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 
-export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust: hideTrust, cloud, keep, upTo, hold }: {
+export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust: hideTrust, cloud, keep, attachElsewhere, upTo, hold }: {
   rid: string
+  /** 이 대화(keep)에 보낸 첨부는 같은 대화의 다른 입력란이 받는다. 받는 곳은 먼저 읽는 입력란 하나뿐이라, 둘이 함께 받으면 어느 쪽에 들어갈지 정해지지 않는다 */
+  attachElsewhere?: boolean
   /** 지금은 보내지 못하는 까닭과 고칠 곳 (API 키 없는 Gemini CLI의 새 대화, agentTrouble.ts holdNew). 글과 고른 것은 그대로 둔다 */
   hold?: { text: string; to?: Route }
   /** 붙인 파일을 올릴 곳 (chatFiles.ts) */
@@ -217,7 +219,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
     box.current?.focus()
   }, root)
   // 작업 현황의 물어보기가 이 대화에 붙일 것 (12/23). 대화의 입력란은 keep이 대화 id다
-  useInbox(chatInbox(keep ?? ''), (got) => { setAttach((a) => [...a, ...got.map((g) => g.a).filter((x) => !a.some((y) => attachKey(y) === attachKey(x)))]); box.current?.focus() })
+  useInbox(chatInbox((!attachElsewhere && keep) || ''),(got) => { setAttach((a) => [...a, ...got.map((g) => g.a).filter((x) => !a.some((y) => attachKey(y) === attachKey(x)))]); box.current?.focus() })
   const autoKey = auto ? `${auto.kind}:${auto.ref}` : ''
   useEffect(() => setAutoOff(false), [autoKey])
   useEffect(() => {
