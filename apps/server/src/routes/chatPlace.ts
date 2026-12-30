@@ -4,7 +4,7 @@
 // 이 컴퓨터에서 돈 대화(예전 대화 · 새 대화에서 「이 맥」을 고른 것)는 이 컴퓨터에서 그대로 돌고, 목록에 「이 맥」(local)으로 함께 보인다 (11/20 「그렇게하자」)
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import WebSocket from 'ws'
-import { ChatFindQuery, ChatFound as ChatFoundShape, ChatList as ChatListShape, type ChatFound, type ChatHit, type ChatList, type ChatRow } from '@rw/core/contract/agentChats'
+import { CentralState as CentralStateShape, ChatFindQuery, ChatFound as ChatFoundShape, ChatList as ChatListShape, type CentralKid, type CentralState, type ChatFound, type ChatHit, type ChatList, type ChatRow } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/devices'
 import { SHARED_CONTRACT, contractGap } from '@rw/core/contract/sharedVersion'
 import { TICKET_PATH } from '../appKey.js'
@@ -61,15 +61,22 @@ export const isChatPath = (url: string): boolean => {
 }
 
 /** 이 컴퓨터의 대화 (routes/agentChats.ts가 알린다): 그 대화의 요청은 넘기지 않는다 */
-export interface LocalChats { has(id: string): boolean; list(rid?: string, also?: boolean): ChatRow[]; find?(q: string, stopped: () => boolean): Promise<ChatHit[]> }
+export interface LocalChats { has(id: string): boolean; list(rid?: string, also?: boolean): ChatRow[]; find?(q: string, stopped: () => boolean): Promise<ChatHit[]>; /** 이 컴퓨터에 남은 중앙의 하위 대화 */ kids?(): CentralKid[] }
 const locals = new WeakMap<FastifyInstance, LocalChats>()
 export function setLocalChats(app: FastifyInstance, l: LocalChats): void { locals.set(app, l) }
 
 /** 카드를 여는 길 가운데 대화 id를 주소가 아니라 몸(chat)에 싣는 것 (feedback_add · guide_propose): 이 컴퓨터의 대화면 넘기지 않는다 */
 const CARD_ADDS = ['/api/agent-central/feedback/add', '/api/agent-central/guide/add']
-/** 요청 몸의 chat이 이 컴퓨터의 대화인가 (central_help · CARD_ADDS가 보내는 대화 id) */
-const localChatIn = (body: unknown, local: LocalChats | undefined): boolean =>
-  !!body && typeof body === 'object' && 'chat' in body && typeof body.chat === 'string' && !!local?.has(body.chat)
+/**
+ * 중앙이 대화 하나를 다루는 길 (chat_send · chat_answer · chat_close · chat_move): 대화 id를 몸(id)에 싣는다. 이 컴퓨터의 대화면 넘기지 않는다.
+ * 중앙이 이 컴퓨터에서 돌던 중에 서버를 다른 컴퓨터로 정하면, 하위 대화는 여기 있는데 말은 서버로 가 「대화가 없음」(404)이 됐다 (12/30 피드백)
+ */
+const KID_ACTS = ['send', 'answer', 'close', 'move'].map((x) => `/api/agent-central/${x}`)
+/** 요청 몸의 chat(central_help · CARD_ADDS) · id(KID_ACTS)가 이 컴퓨터의 대화인가 */
+const localChatIn = (body: unknown, local: LocalChats | undefined, key: 'chat' | 'id' = 'chat'): boolean => {
+  const id: unknown = body && typeof body === 'object' ? Object.entries(body).find(([k]) => k === key)?.[1] : undefined
+  return typeof id === 'string' && !!local?.has(id)
+}
 
 /** 경로의 대화 id (/api/agent-chats/<id>/… · /api/agent-mockups/<id>/… · /api/agent-debate/<id>/…) */
 function chatIdOf(url: string): string | null {
@@ -169,6 +176,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     // 이 컴퓨터에서 도는 대화의 피드백 카드(feedback_add, 12/2): 카드는 그 대화에 열리니 이 컴퓨터에서 연다.
     // 전에는 서버로 넘겨 서버가 이 대화를 몰라 「No such conversation」(404)이 돌아왔다 (12/2 피드백 「검수 대화 #2」: 「지금 검수」로 이 컴퓨터에 열린 검수 대화). 지침 제안 카드(guide_propose)도 같다 (12/27)
     if (req.method === 'POST' && CARD_ADDS.includes(pathOnly) && localChatIn(req.body, local)) return
+    if (req.method === 'POST' && KID_ACTS.includes(pathOnly) && localChatIn(req.body, local, 'id')) return
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
     // 「이 맥」을 고른 새 대화의 클라우드 목록 (명세 154): 연결은 컴퓨터마다다
@@ -197,6 +205,14 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
         try { got = JSON.parse(buf.toString('utf8')) } catch { got = undefined }
         const parsed = ChatListShape.safeParse(got)
         if (parsed.success) buf = Buffer.from(JSON.stringify(mergeLists(parsed.data, local.list(rid, q.get('also') === '1'), machineName())))
+      }
+      // 이 컴퓨터에서 도는 중앙의 chat_list: 이 컴퓨터에 있는 하위 대화를 더한다 (12/30 피드백). 화면은 서버의 중앙을 보이므로 에이전트의 요청에만
+      const kids = req.method === 'GET' && pathOnly === '/api/agent-central' && req.headers['x-rw-agent'] !== undefined && r.ok ? local?.kids?.() ?? [] : []
+      if (kids.length) {
+        let got: unknown
+        try { got = JSON.parse(buf.toString('utf8')) } catch { got = undefined }
+        const parsed = CentralStateShape.safeParse(got), mine = new Set(kids.map((k) => k.id))
+        if (parsed.success) buf = Buffer.from(JSON.stringify({ ...parsed.data, kids: [...parsed.data.kids.filter((k) => !mine.has(k.id)), ...kids].sort((a, b) => b.updated.localeCompare(a.updated)) } satisfies CentralState))
       }
       // 글에서 찾기: 이 컴퓨터의 대화에서 찾은 것을 더한다 (서버가 받아 둔 이 컴퓨터의 사본은 뺀다)
       const asked = req.method === 'GET' && pathOnly === '/api/agent-chats/find' && r.ok && local?.find ? ChatFindQuery.safeParse(req.query) : null

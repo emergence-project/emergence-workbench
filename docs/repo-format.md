@@ -508,11 +508,14 @@ workbench/notes/
   - `result`가 1,000자를 넘거나 `lean`이 16KiB를 넘으면 원문을 `data-space/task-runs/<작업 id>/<실행 id>-result.txt` · `-lean.txt`에 두고 줄에는 `resultFile` · `leanFile`(`{path, sha, bytes}`)만 적는다.
   - `taskId`가 있으면 그 작업에 덧붙이고 작업을 만들지 않는다. 없으면 `chat`의 작업에 적고, 없으면 그때 만든다. `checks`가 있으면 `taskId`가 필수다. 닫은 작업에도 덧붙인다. 앱이 독립 검산을 시켜 연 대화(명세 110)는 시킨 실행의 `checks`만 적을 수 있고, `criterion`(사용자가 정한 기준)과 `commit`(다시 돌린 커밋)은 서버가 채운다. 옛 형식 · 읽기 전용 작업에는 적지 않는다.
   - 읽을 때(`GET …/tasks/:id/runs`): `format`이 `1`이 아닌 줄과 깨진 줄은 건너뛰고 수(`skipped`)만 센다. 증명 검토 줄은 `reviews`에 따로 주고, 검토한 뒤 글이 바뀐 것에는 `old: true`를 붙인다(저장하지 않는다). 두 기기가 같은 `id`를 만들었으면 `duplicates`로 알린다.
-- **시도 기록 (`workbench/tasks/<id>.attempts.jsonl`, `GET /api/researches/:rid/tasks/:id/attempts`, 명세 180, 2026-12-30~).** 덧붙이기만 하는 JSON 줄이고 지금은 읽기만 한다. 줄마다 `format: 1` · `at` · `agent?` · `chat?`이 있다.
+- **시도 기록 (`workbench/tasks/<id>.attempts.jsonl`, `GET /api/researches/:rid/tasks/:id/attempts`, 명세 180, 2026-12-30~).** 덧붙이기만 하는 JSON 줄이다. 줄마다 `format: 1` · `at` · `agent?` · `chat?` · `requestId?`가 있다.
   - 시작: `{kind: "start", id, title, method, change?, why, expect?, uses?: [시도 id]}`. `id`는 `A1`부터다. `method`는 속한 방법의 이름, `uses`는 근거로 쓴 앞 시도다.
   - 끝: `{kind: "end", of, outcome, result, compare?, learned?, runs?: [실행 id], outputs?}`. `outcome`은 `support` · `against` · `unclear` · `stopped`다. 끝이 여럿이면 마지막 줄이 지금 결과다.
   - 고침: `{kind: "fix", of, by: "user"|"agent", set: {title?, method?, change?, uses?}}`. 시작할 때의 이유(`why`)와 예상(`expect`)은 고치지 못한다.
   - 읽지 못한 줄과 시작이 없는 끝 · 고침은 건너뛰고 수(`skipped`)만 센다. 같은 `id`로 시작한 줄이 둘이면 먼저 적힌 것을 쓰고 `duplicates`로 알린다.
+  - 에이전트가 적는다: `POST …/task-attempts`(MCP `task_attempt_start` · `task_attempt_end`), 몸은 `{kind: "start"|"end", taskId?, chat?, requestId, …}`. `id` · `at` · `agent`는 서버가 채운다. `taskId`가 없으면 `chat`의 작업에 적고, 시작이면 없을 때 만든다(`taskTitle` · `slug`). 같은 `requestId`에 같은 내용이면 `existing: true`, 다르면 409다.
+  - `uses`는 먼저 시작한 시도, `runs`는 이 작업의 실행, `outputs`는 있는 작업물만 받는다. 이미 끝난 시도의 끝은 `correct: true`일 때만 다시 받는다. 닫았거나 동결한 작업은 409다.
+  - 사용자가 고친다: `POST …/tasks/:id/attempts/:aid/fix`, 몸은 `{seen, set}`. `seen`은 화면이 본 고침의 수이고 다르면 409다. 바뀐 칸만 `fix` 줄로 덧붙인다. 에이전트는 403이다.
 - **증명 검토 줄 (같은 `<id>.runs.jsonl`, `POST /api/researches/:rid/task-reviews`, MCP `proof_review_add`, 명세 110, 2026-12-23~).** `{format: 1, id, kind: "review", at, agent, model?, chat, requestId, claim, part?, seen{statement, condition, proof}, result, note, supersedes?}`. 실행이 아니라 `cmd` · `commit` · `env`가 없다. `id`는 실행과 한 줄로 센다.
   - 앱이 증명 검토를 시켜 연 대화만 적는다. 넘기는 칸은 `requestId` · `result` · `note`(1,000자까지) · `supersedes?`(자기가 적은 검토만)이고, 나머지는 서버가 채운다.
   - `result`: `objection`(반론 있음) · `no-objection`(반론 못 찾음, 증명됨이 아니다) · `inconclusive`(판단 불가).
@@ -585,7 +588,7 @@ euler-check.svg:
 | `figures/`, `figures/figures.yaml` | 공용 그림 (§8) |
 | `subjects.yaml` | 분류 나무 (§10.2) |
 | `recommend.yaml` | 추천 논문의 관심 분야 (`interests: [분류 id]`, 11/20~). 논문 첫 화면의 칩으로 고치며, 분류 나무에 없는 id는 읽을 때 무시한다. 없으면 최근 연 · 더한 논문을 기준으로 추천한다 |
-| `study/<id>.yaml` | 공부: 책 · 강의 하나 (§10.6, 11/10~) |
+| `study/<id>.yaml` | 공부 주제 하나 (§10.6, 11/10~) |
 | `to-learn.yaml` | 공부할 것 (`items: [{id, term, at, note?, from?, concept?}]`). 앱은 YAML 문서로 읽어 고친 항목만 바꾼다. 주석, 다른 키, 앱이 못 읽는 항목(id 없는 것 등)은 남는다 |
 | `preamble/*.tex` | 컴파일 머리. 이름 `^[a-z0-9-]+\.tex$`, 머리 `% place: first|last` |
 
@@ -658,17 +661,34 @@ checked:
 - 라이브러리 기록 모음(`GET …/_library/records`)에는 빈 `project` 묶음이 없다(라이브러리에는 프로젝트가 없다).
 - 논문 기록(§10.3, `paper-<bib 키>`)도 11/29부터 같은 자리 · 같은 API다.
 
-### 10.6 공부 (`study/<id>.yaml`, 2026-11-10 "공부는 지식 라이브러리에", 11/11 "회차별 계획")
+### 10.6 공부 (`study/<id>.yaml`, 2026-11-10 "공부는 지식 라이브러리에", 11/11 "회차별 계획", 12/30 명세 181)
 
-책 · 강의 하나가 파일 하나다. 정리한 내용은 개념노트(§10.1)에 쌓고, 이 파일은 장(강의는 회차)마다 계획과 진도만 가진다. 왼쪽 레일의 「공부」에서 보고 고친다.
+공부 주제(시험 범위 · 강좌 · 책 · 개념) 하나가 파일 하나다. 정리한 내용은 개념노트(§10.1)에 쌓고, 이 파일은 주제의 설명 · 자료와 장마다의 계획 · 진도만 가진다. 왼쪽 레일의 「공부」에서 보고 고친다. `title`과 `chapters`가 아닌 칸은 모두 선택이다.
 
 ```yaml
 title: Graph Theory
-kind: 강의            # 책 · 강의 (없거나 모르면 책)
-source: doeStructurePlanar2004   # references.bib 키, 없어도 됨
+kind: 강의            # 책 · 강의 (없거나 모르면 책). 화면에는 보이지 않는다
+summary: 봄 시험까지 평면 그래프와 색칠을 한 번씩 증명한다   # 한 줄 설명
+due: {date: 2027-05-16, name: 시험일}   # 끝낼 날. name은 선택
+from: sample-research  # 이 주제가 시작된 프로젝트의 id
+about:                 # 주제 설명. 칸마다 글 하나 또는 여러 줄. 에이전트가 먼저 읽는다
+  goal: [다섯 색 정리를 보지 않고 증명한다]
+  scope: [평면 그래프, 색칠]
+  out: [네 색 정리의 컴퓨터 증명]
+  why: [논문을 읽다가 막혔다]
+  level: 정의는 안다
+  how: 강의 한 주를 이틀에 나눠 듣는다
+  agent: [막힌 곳만 힌트를 준다]
+refs:                  # 참고 자료: 문헌 키 또는 글 + 주소. use는 쓰임
+  - {key: doeStructurePlanar2004, use: 주교재}   # 주교재 · 목차의 근거 · 문제 · 보충
+  - {text: Lecture notes, url: https://example.org, use: 보충}
+read: []               # 딸린 장이 없는 읽을 것 (모양은 장의 read와 같다)
+do: [시험 접수일 확인하기]   # 딸린 장이 없는 할 일
 chapters:
   - title: Kempe chains and the five color theorem
+    group: 색칠        # 과목: 같은 이름의 장끼리 묶인다
     state: 읽는 중     # 아직(적지 않음) · 읽는 중 · 끝
+    days: [2026-12-26, 2026-12-28] # 공부한 날, 앱이 적는다 (12/29)
     goals:            # 학습 목표: 체크하지 않는다
       - Kempe 사슬로 다섯 색 정리를 증명한다
     read:             # 읽을 것: 문헌 키 + 쪽 · 절, 또는 글 + 주소
@@ -688,11 +708,13 @@ chapters:
   - Euler's formula   # 글자 하나면 제목만 있는 장
 ```
 
-- id(파일 이름): `^[a-z0-9][a-z0-9-]{0,80}$`. 앱은 제목에서 만들고(영문이 없으면 `book`), 겹치면 `-2` …를 붙인다.
+- id(파일 이름): `^[a-z0-9][a-z0-9-]{0,80}$`. 앱은 제목에서 만들고(영문이 없으면 `topic`), 겹치면 `-2` …를 붙인다. `list`는 앱의 주소라 쓰지 않는다.
 - 체크리스트 셋(`read` · `concepts` · `do`)의 항목은 체크하지 않았으면 글자 하나(`read`는 글자 하나가 bib 키 모양이면 키, 아니면 글), 체크했으면 `done: true`가 붙은 묶음이다. `read`의 `key`는 `references.bib` 키(§10.4 모양)이고, 공부의 교재 · 논문도 bib에 등록한다(11/11).
-- 앱이 저장할 때는 파일 전체를 다시 쓴다(주석은 사라진다). 기본값(`state: 아직`, 빈 목록, `done: false`)은 적지 않는다.
-- 고치기 창에서 고칠 때는 읽을 때 받은 hash를 `baseHash`로 보낸다. 그새 바뀌었으면 409. 화면의 체크 하나(`POST /api/library/study/<id>/check`)는 파일을 새로 읽어 그 칸만 바꾸고, 그 줄이 그새 바뀌었으면 409.
-- 없는 개념노트 id는 지우지 않고 「만들 노트」(점선)로 보인다. 누르면 id의 하이픈을 띄어 쓴 제목으로 만들어 같은 id가 된다.
+- 앱이 저장할 때는 파일 전체를 다시 쓴다(주석은 사라진다). 기본값(`state: 아직`, 빈 목록, `done: false`)은 적지 않는다. 앱이 모르는 칸은 어느 자리의 것이든 그대로 남긴다. YAML로 읽지 못하는 파일은 덮어쓰지 않는다(409).
+- 옛 칸 `source`(교재 하나의 bib 키)는 읽을 때 첫 참고 자료(주교재)로 보인다. 참고 자료를 고쳐 저장하면 `refs`로 옮겨 적는다.
+- 고칠 때는 바꾸는 칸만 보내고, 읽을 때 받은 hash를 `baseHash`로 보낸다. 그새 바뀌었으면 409. 화면의 체크 하나(`POST /api/library/study/<id>/check`)와 장의 상태(`…/state`)는 파일을 새로 읽어 그 칸만 바꾸고, 그 줄이 그새 바뀌었으면 409.
+- `days`(12/29)는 장의 상태를 읽는 중 · 끝으로 바꾸거나 항목을 체크한 날(그 컴퓨터의 날짜)이고, 장마다 최근 60일치를 남긴다. 목차를 고칠 때 화면은 장마다 고치기 전의 차례(`was`)를 보내 그 장의 날을 이어받는다. `was`가 없으면 같은 제목의 장에서, 다음으로 같은 차례의 장에서 이어받는다.
+- 없는 개념노트 id는 지우지 않고 「만들 노트」(점선)로 보인다. 새로 적는 id는 그 이름으로 만들 노트의 id(`concepts/<제목>`)다. 옛 영문 id(`kempe-chain`)는 하이픈을 띄어 쓴 제목으로 만들고, 앱이 장의 id를 새 노트의 id로 고친다.
 
 ### 10.4 `references.bib`에 덧붙일 때
 

@@ -160,6 +160,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     expect(text(true)).not.toContain(DELETE_PATHS_BRIEF)
   })
 
+  // mcpCentral · mcpApp · mcpDebate: 작업 한 줄에 시도의 시작과 끝을 적는 도구를 더함 (12/30, 명세 180 PR 2)
   it('C9 중앙 · 토론 · 앱 개발은 기본 원칙을 그대로 받는다', () => {
     for (const kind of ['central', 'app', 'feedback', 'outside'] as const) {
       expect(agentGuide({ kind, configDir }), kind).toContain('(.agents/rules/working.md)')
@@ -224,7 +225,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
       central: '3be5d011c5bbb72e', debate: '97864cd83c76fd52', app: 'cebc1c4d77738218', first: 'ae6d4ef9efc5373b',
-      mcpCentral: 'ede11b67e6aa475a', mcpApp: 'b9ec818f0ac34559', mcpDebate: '14dafb74de091d61', safety: '50c139ba83e0f622',
+      mcpCentral: '7af7b3131ae3366d', mcpApp: 'c578f815c1cada80', mcpDebate: 'db0a1ac167cd5d7b', safety: '50c139ba83e0f622',
     })
   })
 
