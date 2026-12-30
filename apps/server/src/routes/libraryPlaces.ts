@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { parseGitHubRepo } from '../clone.js'
-import { findClouds, inCloud, isIn, PAPERS_IN_CLOUD, writableRoot } from '../cloudPlaces.js'
+import { findClouds, inCloud, isIn, makeFolder, PAPERS_IN_CLOUD, writableRoot } from '../cloudPlaces.js'
 import { parseBody, replies } from '../contract.js'
 import { gitUsable } from '../git.js'
 import { t } from '../i18n.js'
@@ -62,7 +62,7 @@ export function registerLibraryPlaces(app: FastifyInstance, ctx: RouteContext): 
     const refused = () => new WorkbenchError(409, t(`${place.name}에 폴더를 만들지 못했습니다. 맥이면 시스템 설정 › 개인정보 보호 및 보안 › 파일 및 폴더에서 이 앱에 허락하세요. 「클라우드 추가」의 「다른 폴더」로 직접 고를 수도 있습니다.`, `Could not make a folder in ${place.name}. On a Mac, allow this app under System Settings › Privacy & Security › Files and Folders. You can also choose a folder yourself with Other folder under Add cloud.`))
     if (!root) throw refused()
     const dir = path.join(root, ...PAPERS_IN_CLOUD)
-    try { fs.mkdirSync(dir, { recursive: true }) } catch { throw refused() }
+    if (!await makeFolder(dir)) throw refused()
     putFirst(dir)
   }
 

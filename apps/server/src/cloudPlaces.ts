@@ -23,15 +23,19 @@ export const PAPERS_IN_CLOUD = ['Emergence Workbench', 'papers'] as const
 const WAIT_MS = 3000
 
 const real = (p: string): string => { try { return fs.realpathSync.native(p) } catch { return p } }
-const isDir = (p: string): boolean => { try { return fs.statSync(p).isDirectory() } catch { return false } }
 /** NFD로 적힌 한글 폴더 이름도 같게 본다 (맥) */
 const plain = (s: string): string => s.normalize('NFC').toLowerCase()
 
-function list(dir: string): Promise<string[]> {
+/** 실패하거나 ms 안에 끝나지 않으면 other. 클라우드가 답하지 않거나 macOS가 허락을 묻는 동안 앱 전체가 멈추지 않게, 클라우드의 파일은 늘 이것으로 본다 */
+function within<T>(work: Promise<T>, ms: number, other: T): Promise<T> {
   let timer: NodeJS.Timeout | undefined
-  const late = new Promise<string[]>((resolve) => { timer = setTimeout(() => resolve([]), WAIT_MS) })
-  return Promise.race([fs.promises.readdir(dir).catch(() => []), late]).then((names) => names.filter((n) => !n.startsWith('.')).sort()).finally(() => clearTimeout(timer))
+  const late = new Promise<T>((resolve) => { timer = setTimeout(() => resolve(other), ms) })
+  return Promise.race([work.catch(() => other), late]).finally(() => clearTimeout(timer))
 }
+const isDir = (p: string): Promise<boolean> => within(fs.promises.stat(p).then((s) => s.isDirectory()), WAIT_MS, false)
+const list = (dir: string): Promise<string[]> => within(fs.promises.readdir(dir), WAIT_MS, []).then((names) => names.filter((n) => !n.startsWith('.')).sort())
+/** 클라우드 안에 폴더를 만든다. 사용자가 macOS의 허락 창에 답할 시간을 준다. 못 만들었으면 false */
+export const makeFolder = (dir: string, ms = 30_000): Promise<boolean> => within(fs.promises.mkdir(dir, { recursive: true }).then(() => true), ms, false)
 
 /** CloudStorage의 폴더 이름 → 서비스와 계정. 모르는 서비스는 이름 그대로 */
 export function placeName(folder: string): { name: string; account?: string } {
@@ -43,17 +47,17 @@ export function placeName(folder: string): { name: string; account?: string } {
 /** 이 컴퓨터에 연결된 클라우드. id는 그 클라우드 폴더의 경로다 */
 export async function findClouds(home: string): Promise<CloudPlace[]> {
   const out: CloudPlace[] = [], seen = new Set<string>()
-  const add = (dir: string, v: { name: string; account?: string }) => {
+  const add = async (dir: string, v: { name: string; account?: string }) => {
     const id = real(dir)
-    if (seen.has(id) || !isDir(id)) return
+    if (seen.has(id) || !await isDir(id)) return
     seen.add(id); out.push({ id, ...v })
   }
-  add(path.join(home, ICLOUD), { name: 'iCloud Drive' })
+  await add(path.join(home, ICLOUD), { name: 'iCloud Drive' })
   const hasICloud = out.length > 0
-  for (const n of await list(path.join(home, STORAGE))) if (!(hasICloud && n.startsWith('iCloud'))) add(path.join(home, STORAGE, n), placeName(n))
+  for (const n of await list(path.join(home, STORAGE))) if (!(hasICloud && n.startsWith('iCloud'))) await add(path.join(home, STORAGE, n), placeName(n))
   for (const n of await list(home)) {
     const m = AT_HOME.exec(n)
-    if (m) add(path.join(home, n), { name: m[1] === 'iCloudDrive' ? 'iCloud Drive' : m[1]!, ...((m[2] ?? m[3]) && { account: m[2] ?? m[3] }) })
+    if (m) await add(path.join(home, n), { name: m[1] === 'iCloudDrive' ? 'iCloud Drive' : m[1]!, ...((m[2] ?? m[3]) && { account: m[2] ?? m[3] }) })
   }
   return out
 }
@@ -64,7 +68,8 @@ export async function writableRoot(place: CloudPlace): Promise<string | undefine
   const names = await list(place.id), mine = names.find((n) => MY_DRIVE.includes(plain(n)))
   if (mine) return path.join(place.id, mine)
   // 다른 언어의 「내 드라이브」: 공유 드라이브 등을 뺀 폴더가 하나뿐일 때만. 계정 폴더 바로 아래에는 쓸 수 없다
-  const rest = names.filter((n) => !NOT_MINE.includes(plain(n)) && isDir(path.join(place.id, n)))
+  const rest: string[] = []
+  for (const n of names) if (!NOT_MINE.includes(plain(n)) && await isDir(path.join(place.id, n))) rest.push(n)
   return rest.length === 1 ? path.join(place.id, rest[0]!) : undefined
 }
 

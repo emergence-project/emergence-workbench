@@ -2,9 +2,9 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
-import { findClouds, inCloud, placeName } from './cloudPlaces.js'
+import { findClouds, inCloud, makeFolder, placeName } from './cloudPlaces.js'
 import { Registry } from './registry.js'
 
 let home: string, lib: string, configDir: string
@@ -42,6 +42,12 @@ describe('findClouds', () => {
     expect(inCloud(path.join(home, 'OneDrive', 'papers'), home)).toBe(true)
     expect(inCloud(path.join(home, 'Documents', 'papers'), home)).toBe(false)
   })
+})
+
+it('클라우드가 답하지 않으면 기다리다 그만둔다: 앱이 멈추지 않는다', async () => {
+  const stuck = vi.spyOn(fs.promises, 'mkdir').mockReturnValue(new Promise(() => undefined))
+  try { expect(await makeFolder(path.join(home, 'x'), 20)).toBe(false) } finally { stuck.mockRestore() }
+  expect(await makeFolder(path.join(home, 'x', 'y'))).toBe(true)
 })
 
 describe('/api/library/places', () => {
