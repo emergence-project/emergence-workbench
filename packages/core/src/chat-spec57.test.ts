@@ -210,7 +210,7 @@ describe('읽는 프로그램이 파일을 쓰거나 코드를 받는 남은 꼴
       "less '--lesskey-content=#env;LESSOPEN = |touch %s' f", "less --lesskey-content '#env' f", 'less --lesskey-c=x f', 'less --LESSKEY-SRC=k f', 'more --lesskey-src=k f', 'less -kk f', 'less -Nk k f', "less '-Px$--lesskey-src=k' f", "less '--no-init -kk' f",
       "ls | xargs less '+!touch x'", 'ls | xargs -I{} less +{}', "/usr/bin/less '+!touch x' f",
       // 독립 검토가 찾은 꼴: $ · 수 · 빈칸 뒤에서 다음 옵션을 읽는다, 중괄호 · 기본값이 낱말을 만든다, more 의 -p 는 명령이다
-      "less '+/x$--lesskey-src=k' f", "less '++?x$-kk' f", 'less --buffers=1kk f', 'less -b1kk f', 'less "--no-init kk" f', "less {'--lesskey-content=#env;LESSOPEN=|touch x%s',f}", "less {+,}'!touch x' f", 'less {--lesskey-src=,}k f', 'less ${x:---lesskey-src=k} f', 'less ${x-+v} f', 'less ${${:---lesskey-src=k}} f', 'less "${${:-+v}}" f', 'less ${:-+v} f', "less ''${:-}+v f", 'less -{k,N}k f',
+      "less '+/x$--lesskey-src=k' f", "less '++?x$-kk' f", 'less --buffers=1kk f', 'less -b1kk f', 'less "--no-init kk" f', "less {'--lesskey-content=#env;LESSOPEN=|touch x%s',f}", "less {+,}'!touch x' f", 'less {--lesskey-src=,}k f', 'less ${x:---lesskey-src=k} f', 'less ${x-+v} f', 'less ${${:---lesskey-src=k}} f', 'less "${${:-+v}}" f', 'less ${:-+v} f', "less ''${:-}+v f", 'less -{k,N}k f', 'less $(){+v,f}', 'less ``{+v,f}', 'less $(:){+v,f}', 'less $e{+v,f}', 'less ${e}{--lesskey-src=k,f}', 'less "$@"{+v,f}', "less ''{+v,f}",
       "more -p '!id' f", "more '-p!id' f", "more -Np '!id' f", "more '--pattern=!id' f", "less -p -- '+!id' f", 'less --unknown f']) {
       expect(k(c), c).toBe('run')
       expect(unread(c), c).toBeDefined()

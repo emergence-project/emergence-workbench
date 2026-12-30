@@ -17,13 +17,21 @@ const LONG = new RegExp(`^--(?:(?:pattern|prompt)=${TEXT}|(?:buffers|max-back-sc
 const PLUS = new RegExp(`^${START}$`)
 const ONLY_TEXT = new RegExp(`^${TEXT}$`)
 const ONLY_NUM = new RegExp(`^${NUM}$`)
-/** 셸이 펼쳐 옵션으로 만들 수 있는 것: 맨 앞이나 - · + 뒤의 {a,b} · {1..3}, 이름만 적지 않은 ${…} (${x:-글} · ${${:-글}}). src/{a,b}.ts 는 늘 파일 이름이다 */
-const EXPANDS = /^(?:[-+].*)?\{.*(?:,|\.\.).*\}|\$\{(?!\w+\})/s
+const BRACES = /^(.*?)\{.*(?:,|\.\.).*\}/s
+/**
+ * 셸이 펼쳐 옵션으로 만들 수 있는 낱말인가: 이름만 적지 않은 ${…} (${x:-글} · ${${:-글}}) 와 {a,b} · {1..3}.
+ * 중괄호 앞이 옵션 모양이 아닌 글자 그대로일 때만(src/{a,b}.ts) 늘 파일 이름이다. 변수 · 치환($(){+v,f})은 빈 글이 될 수 있다 (SUBST = 치환이 있던 자리)
+ */
+function expands(a: string): boolean {
+  if (/\$\{(?!\w+\})/.test(a)) return true
+  const before = BRACES.exec(a)?.[1]
+  return before !== undefined && (!/^[\p{L}\p{N}_./~@%:,=][\p{L}\p{N}_./~@%:,=-]*$/u.test(before) || before.includes('SUBST'))
+}
 
 export function lessRuns(prog: string, args: string[]): boolean {
   let value = false
   for (const [i, a] of args.entries()) {
-    if (EXPANDS.test(a)) return true
+    if (expands(a)) return true
     // 옵션의 값이 아닌 -- 뒤는 모두 파일 이름이다
     if (a === '--') return value
     value = false
