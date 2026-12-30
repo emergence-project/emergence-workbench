@@ -23,7 +23,7 @@ code:
 ---
 <!-- ko -->
 - **검토만 맡기기**(11/9): 대화의 검토(검토자 고르기 · 「검토하기」 · 지난 검토)나 입력란의 `/codex`(Codex만)로 검토만 맡깁니다. 노트 검토 `/검토`와 다릅니다.
-- 검토는 어느 에이전트의 대화에서나 합니다(12/29, 그 전에는 Claude의 대화만). 검토자는 이 컴퓨터에 깔리고 로그인한 Claude · Codex · Gemini · 더한 에이전트이고, 그 대화에서 일한 에이전트는 빠집니다. 여럿을 고르면 **고른 에이전트 각각이 따로** 같은 글을 읽고 카드를 하나씩 붙입니다(서로의 검토는 보지 않음, 고른 것은 이 브라우저에 기억, 11/23).
+- 검토는 어느 에이전트의 대화에서나 합니다(12/29, 그 전에는 Claude의 대화만). 검토자는 이 컴퓨터에 깔리고 로그인한 Claude · Codex · Antigravity · Gemini CLI(API 키가 있을 때만, 12/30) · 더한 에이전트이고, 그 대화에서 일한 에이전트는 빠집니다. 여럿을 고르면 **고른 에이전트 각각이 따로** 같은 글을 읽고 카드를 하나씩 붙입니다(서로의 검토는 보지 않음, 고른 것은 이 브라우저에 기억, 11/23).
 - 검토자는 늘 읽기 전용으로, 사용자의 첫 요청과 마지막 요청, 지난 검토 뒤에 고친 곳, 마지막 답을 읽고 대화에 **검토 카드**를 붙입니다. 카드는 항목마다 「고칠 것」 또는 「볼 것」과 위치이고, 문제가 없으면 「고칠 것 없음」입니다. 카드에 걸린 시간과 「넘기기 전에는 (일한 에이전트가) 보지 않음」이 적힙니다.
   - Claude는 도구 없이 받은 글만 읽습니다. 카드에 「파일은 열지 않음」이 적힙니다.
   - 격리된 대화에서는 Codex만 작업 폴더를 엽니다. Gemini와 더한 에이전트는 받은 글만 읽고, 카드에 「파일은 열지 않음」이 적힙니다(12/29).
@@ -72,7 +72,7 @@ code:
 
 <!-- en -->
 - **Review only** (11/9): ask only for a review with the conversation's review (pick reviewers · "Review" · past reviews) or `/codex` in the input box (Codex only). This is not note review with `/검토`.
-- Any agent's conversation can be reviewed (12/29; before, only Claude's). The reviewers are Claude, Codex, Gemini and added agents that are installed and signed in on this computer, without the agent that worked in the conversation. Picking several makes **each picked agent review alone**: each reads the same text and adds its own card (they do not see each other's reviews; the pick is remembered in this browser, 11/23).
+- Any agent's conversation can be reviewed (12/29; before, only Claude's). The reviewers are Claude, Codex, Antigravity, Gemini CLI (only with an API key, 12/30) and added agents that are installed and signed in on this computer, without the agent that worked in the conversation. Picking several makes **each picked agent review alone**: each reads the same text and adds its own card (they do not see each other's reviews; the pick is remembered in this browser, 11/23).
 - A reviewer is always read-only. It reads the user's first and last requests, the changes since the last review and the last answer, and adds a **review card** to the conversation: per item "Fix" or "Look" with the place, or "Nothing to fix". The card shows the time taken and that the agent that worked does not see it until the user passes it on.
   - Claude reads only the text it is given, without tools. The card says "Opened no files".
   - In an isolated conversation only Codex opens the working folder. Gemini and added agents read only the text they are given, and the card says "Opened no files" (12/29).

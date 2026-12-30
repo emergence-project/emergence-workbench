@@ -5,7 +5,7 @@
 import { z } from 'zod'
 import { UI_OPTIONS, type UiPatch, type UiSettings as UiSettingsType } from '../ui-settings.js'
 import { GRID_MAX_H, layoutCols, LAYOUT_WIDGETS, WIDGET_AMOUNTS, WIDGET_PERIODS, WIDGET_VIEWS, type LayoutKind } from '../home-layout.js'
-import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_PCTS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SCREEN_EVERY, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
+import { AGENT_PREF_KINDS, DEFAULT_AGENT_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_PCTS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SCREEN_EVERY, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
 import { CHAT_ENVS, CONV_KINDS, type ChatEnv } from '../agent-kinds.js'
 import { SYNC_MODES } from '../sync-settings.js'
 import { AgentId } from './agentChatsItems.js'
@@ -123,7 +123,7 @@ export const AgentSettings = z.object({
   /** 서버와 맞추나 (12/1): on이면 per · review · kinds도 서버의 값, off면 이 맥 값, 없으면 아직 묻지 않음. 이 맥의 값 */
   sync: z.enum(SERVER_SYNCS).optional(),
   /** 새 대화의 기본 에이전트 (12/12, 명세 85). 이 컴퓨터의 값 */
-  agent: z.enum(AGENT_PREF_KINDS).optional(),
+  agent: z.enum(DEFAULT_AGENT_KINDS).optional(),
   /** 개발 기간 보고 규칙을 끈 때만 'off' (12/12, 설정 › 관리자 · 개발자). 이 컴퓨터의 값 */
   devReport: z.literal('off').optional(),
   /** 에이전트가 터미널 출력을 읽는 것(terminal_read)을 끈 환경 (명세 138, 설정 › 에이전트 › 환경 › 도구). 이 컴퓨터의 값 */

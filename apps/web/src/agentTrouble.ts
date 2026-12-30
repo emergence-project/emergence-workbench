@@ -21,6 +21,10 @@ export const troubleIn = (kinds: readonly (Parameters<typeof agentTrouble>[0] & 
   return kinds && !k && isCustomAgent(a) ? 'absent' : agentTrouble(k)
 }
 
+/** 새 대화에서 본 까닭: 고른 에이전트가 새 일을 받지 않으면(API 키 없는 Gemini CLI, 12/30) 키 없음. 시작한 대화는 troubleIn으로 본다 */
+export const troubleForNew = (kinds: readonly (Parameters<typeof agentTrouble>[0] & { id: AgentKind; existingOnly?: boolean })[] | undefined, a: AgentKind): AgentTrouble | undefined =>
+  troubleIn(kinds, a) ?? (kinds?.find((x) => x.id === a)?.existingOnly ? 'key' : undefined)
+
 /** 답하지 못한 글에서 읽은 까닭: Gemini는 터미널의 옛 구글 로그인 파일만 있어도 로그인한 것으로 보여, 실제로는 키가 없다는 답이 온다 (12/28) */
 export const answerTrouble = (a: AgentKind, error: string): AgentTrouble | undefined => (a === 'gemini' && /API[ _]?(key|키)/i.test(error) ? 'key' : undefined)
 

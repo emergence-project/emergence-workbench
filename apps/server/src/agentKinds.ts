@@ -20,7 +20,7 @@ import { claudeAccount, codexAccount } from './agentAccounts.js'
 import { codexAcpJs } from './codexAcp.js'
 import { codexBin, codexLoggedIn } from './codexCli.js'
 import { readAiKeys } from './aiKey.js'
-import { customAcp, isCustomId, readCustomAcp, type CustomAcp } from './acpCustom.js'
+import { customAcp, isBuiltinAcp, isCustomId, readCustomAcp, type CustomAcp } from './acpCustom.js'
 import { writeAtomic } from './fsutil.js'
 import { homeBins } from './homeBins.js'
 
@@ -54,19 +54,19 @@ export const ACP_AGENTS: Record<'codex' | 'gemini', AcpSpec> = {
     modeFor: ({ app, write }) => (app && write !== 'read' ? ['workspace-write', 'auto'] : ['read-only']),
   },
   gemini: {
-    id: 'gemini', name: 'Gemini', bin: 'gemini', envBin: 'RW_GEMINI_BIN', args: ['--acp'],
+    id: 'gemini', name: 'Gemini CLI', bin: 'gemini', envBin: 'RW_GEMINI_BIN', args: ['--acp'],
     install: 'npm i -g @google/gemini-cli',
     loginFiles: ['.gemini/oauth_creds.json'], loginEnv: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
     modeFor: () => [],
   },
 }
 
-export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
+export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini CLI' }
 
 export const isAcp = (a: string | undefined): a is AcpSpec['id'] => a === 'codex' || a === 'gemini' || isCustomId(a)
 
 /** 사용자가 더한 에이전트의 띄우는 방법: 로그인 흔적은 모르므로 「연결 확인」(agentAcp.ts acpProbe)으로 본다. 모드는 default(묻기)가 있으면 그것으로: Antigravity는 자동 모드로 시작할 수 있다 */
-export const customSpec = (c: CustomAcp): AcpSpec => ({ id: c.id, name: c.name, bin: c.command, args: c.args, custom: true, loginFiles: [], loginEnv: [], modeFor: () => ['default'] })
+export const customSpec = (c: CustomAcp): AcpSpec => ({ id: c.id, name: c.name, bin: c.command, args: c.args, custom: true, ...(isBuiltinAcp(c.id) && AGY_INSTALL && { install: AGY_INSTALL }), loginFiles: [], loginEnv: [], modeFor: () => ['default'] })
 
 /** 그 id의 ACP 에이전트 (기본 제공 · 사용자가 더한 것, 없으면 undefined) */
 export function acpSpecOf(id: string | undefined, configDir?: string): AcpSpec | undefined {
@@ -119,6 +119,16 @@ export function geminiKeyEnv(configDir: string | undefined): Record<string, stri
   return { GEMINI_API_KEY: key, GEMINI_CLI_SYSTEM_SETTINGS_PATH: file }
 }
 
+/**
+ * Gemini CLI로 새 일을 시작할 수 있는가: Gemini API 키가 앱이나 환경 변수에 있을 때만 (12/30 사용자 결정, Google이 개인 계정의 Gemini CLI 로그인을 닫았다).
+ * 키가 없어도 이미 있는 대화와 방 참가자는 그대로 잇는다
+ */
+export const geminiForNew = (configDir: string | undefined): boolean =>
+  (!!configDir && !!readAiKeys(configDir).keys.gemini) || ACP_AGENTS.gemini.loginEnv.some((k) => !!process.env[k])
+
+/** Google의 Antigravity CLI를 까는 명령 (맥 · 리눅스, antigravity.google). 윈도우의 것은 확인하지 못해 보이지 않는다 */
+const AGY_INSTALL = process.platform === 'win32' ? undefined : 'curl -fsSL https://antigravity.google/cli/install.sh | bash'
+
 /** 에이전트를 띄우는 명령: 실행 파일 · 인자 · 셸 여부 · 더할 환경 */
 export interface AcpCommand { file: string; args: string[]; shell: boolean; env?: Record<string, string>; bundled?: true }
 
@@ -152,6 +162,7 @@ function versionOf(cmd: { file: string; args?: string[]; shell: boolean }): stri
  * 설정 › 에이전트와 모델 메뉴: 이 컴퓨터에서 맡길 수 있는 에이전트 (버전은 5초 안에 답할 때만).
  * Claude는 Agent SDK에 든 것(저장소에서 돌 때)이나 이 컴퓨터에 깐 claude가 있을 때만 installed (설치 파일로 깐 앱에는 없을 수 있다).
  * bundled = Codex를 앱이 맡는다(설정 폴더를 알 때): 깔 명령 대신 「ChatGPT로 연결」이 그 자리이고, 로그인은 묻기와 같은 codex로 본다
+ * builtin = 더하지 않아도 있는 ACP 에이전트 (Antigravity). existingOnly = 새 일에는 권하지 않고 이미 있는 대화만 잇는다 (geminiForNew)
  * key = Gemini가 앱에 넣은 API 키로 돈다 (geminiKeyEnv). 키가 있으면 로그인한 것으로 본다
  */
 export function agentsHere(home = os.homedir(), configDir?: string): ChatAgents['agents'] {
@@ -166,13 +177,15 @@ export function agentsHere(home = os.homedir(), configDir?: string): ChatAgents[
       : spec.loginFiles.some((f) => fs.existsSync(path.join(home, f))) || spec.loginEnv.some((k) => !!process.env[k]))
     const version = cmd ? versionOf(cmd.bundled ? cmd : { ...cmd, args: [] }) : undefined
     // 앱이 맡는 Codex는 codex만 있으면 깔린 것: 연결부는 대화를 열 때 받는다 (codexAcp.ts의 ensureCodexAcp)
-    out.push({ id: spec.id, name: spec.name, installed: !!cmd || (own && !!configDir && !!codexBin(configDir)), ...(version && { version }), login, ...(own ? { bundled: true } : !cmd && { install: spec.install }), ...(key && { key: true }), ...(spec.id === 'codex' && login && codexAccount(home)) })
+    out.push({ id: spec.id, name: spec.name, installed: !!cmd || (own && !!configDir && !!codexBin(configDir)), ...(version && { version }), login, ...(own ? { bundled: true } : !cmd && { install: spec.install }), ...(key && { key: true }), ...(spec.id === 'gemini' && !geminiForNew(configDir) && { existingOnly: true as const }), ...(spec.id === 'codex' && login && codexAccount(home)) })
   }
   // 사용자가 더한 에이전트 (12/14): 설치 = 실행 파일을 찾음, 로그인 = 마지막 「연결 확인」이 세션을 열었는가 (확인 전과, 로그인 말고 다른 까닭으로 실패했을 때는 모름)
   for (const c of readCustomAcp(configDir)) {
     const cmd = acpCommand(customSpec(c), configDir)
     const version = cmd ? versionOf({ ...cmd, args: [] }) : undefined
-    out.push({ id: c.id, name: c.name, installed: !!cmd, ...(version && { version }), ...(c.checked && { ...(c.checked.state !== 'error' && { login: c.checked.state === 'ok' }), checked: c.checked }), custom: true, command: [c.command, ...c.args].join(' ') })
+    out.push({ id: c.id, name: c.name, installed: !!cmd, ...(version && { version }), ...(c.checked && { ...(c.checked.state !== 'error' && { login: c.checked.state === 'ok' }), checked: c.checked }), custom: true, ...(isBuiltinAcp(c.id) && { builtin: true as const, ...(!cmd && AGY_INSTALL && { install: AGY_INSTALL }) }), command: [c.command, ...c.args].join(' ') })
   }
-  return out
+  // 기본 제공을 먼저, Gemini CLI는 선택이라 그 뒤에
+  const rank = (a: (typeof out)[number]) => (a.id === 'gemini' ? 1 : a.custom && !a.builtin ? 2 : 0)
+  return out.sort((a, b) => rank(a) - rank(b))
 }

@@ -43,7 +43,7 @@ import type { RunInput } from '../agentRun.js'
 import { claudeMcpStore, sampleMcpStore } from '../agentMcp.js'
 import { registerAgentMcp } from './agentMcp.js'
 import { acpAgentRunner } from '../agentAcp.js'
-import { ACP_AGENTS, acpSpecOf, agentsHere, isAcp } from '../agentKinds.js'
+import { ACP_AGENTS, acpSpecOf, agentsHere, geminiForNew, isAcp } from '../agentKinds.js'
 import { customAcp, isCustomId, readCustomAcp } from '../acpCustom.js'
 import { registerAcpAgents } from './acpAgents.js'
 import { ensureCodexAcp } from '../codexAcp.js'
@@ -204,7 +204,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const withMcp = (r: AgentRunner): AgentRunner => Object.assign((input: RunInput) => r({ ...input, connectors: (n: string) => mcpStore.allowed(n, ridOf(input)) }), { ...r })
   // 프로젝트 대화가 처음부터 아는 그 프로젝트의 목록 (명세 87 PR 1). 읽지 못하면 넣지 않는다
   useProjectContext((rid) => { try { return projectContextBrief(registry.get(rid)) } catch { return '' } })
-  const customRunners = new Map<string, AgentRunner>()
+  const customRunners = new Map<string, AgentRunner>() // Antigravity와 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
   const working = new Set<string>()
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
   const chats: ProposeCardChats = new ProposeCardChats({
@@ -212,8 +212,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     ...(!runner && (ctx.opts.agentKeeper || ctx.opts.appRepo?.steps?.canRestart()) && keeperFits(path.join(registry.configDir, 'keepers')) && { keeper: { root: path.join(registry.configDir, 'keepers'), on: () => fs.existsSync(path.join(registry.configDir, KEEPER_SWITCH)), quits: () => !!ctx.opts.agentKeeper?.quits } }),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
-    // 사용자가 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
-    ...(!runner && { customIds: () => readCustomAcp(registry.configDir).map((x) => x.id), otherFor: (agent: string) => {
+    ...(!runner && { geminiForNew: () => geminiForNew(registry.configDir), customIds: () => readCustomAcp(registry.configDir).map((x) => x.id), otherFor: (agent: string) => {
       const spec = acpSpecOf(agent, registry.configDir)
       if (!spec?.custom) return undefined
       const key = JSON.stringify([spec.id, spec.bin, spec.args])

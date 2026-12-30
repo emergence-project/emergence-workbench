@@ -18,8 +18,17 @@ import { agentOf, isClaude } from './agentKind'
 import { knownModel } from './modelLines'
 
 export const AGENT_KINDS: AgentKind[] = ['claude-code', 'codex', 'gemini']
-export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
+export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini CLI' }
 const AGENT_CLASS: Record<string, string> = { 'claude-code': 'cc', codex: 'cx', gemini: 'gm' }
+/** 더하지 않아도 있는 Google의 에이전트 (12/30 사용자 결정). 사용자가 더하던 때의 id 그대로라 그 대화를 잇는다 */
+export const ANTIGRAVITY: AgentKind = 'x-Antigravity'
+/**
+ * 새 일(새 대화 · 방 초대 · 토론 · 검토)에 권할 에이전트 (12/30 사용자 결정): 그 컴퓨터의 목록에서 새 일을 받지 않는 것(API 키 없는 Gemini CLI)만 뺀다.
+ * 목록을 아직 못 받았으면 기본 제공 셋. keep = 이미 고른 것이라 빠지지 않는 것
+ */
+export function agentsForNew(kinds: readonly { id: AgentKind; existingOnly?: boolean }[] | undefined, keep?: AgentKind): AgentKind[] {
+  return kinds?.filter((k) => !k.existingOnly || k.id === keep).map((k) => k.id) ?? [...new Set<AgentKind>(['claude-code', 'codex', ANTIGRAVITY, ...(keep ? [keep] : [])])]
+}
 /** 에이전트 이름: 기본 제공 셋, 사용자가 더한 것은 그 이름 */
 export const agentName = (a: AgentKind): string => AGENT_NAME[a] ?? a.replace(/^x-/, '')
 
@@ -69,13 +78,13 @@ export function useAgentKinds(onHere = false) {
  * - 깔렸지만 로그인하지 않았으면(12/12, 명세 85): 로그인한 것이 확실한 다른 에이전트가 있을 때만 그것으로. 예: Claude는 앱에 딸려 오지만 로그인하지 않았고 Gemini 키만 넣은 컴퓨터.
  * 목록을 아직 못 받았거나 바꿀 것이 없으면 undefined
  */
-export function readyAgent(now: string, kinds: { id: AgentKind; installed: boolean; login?: boolean }[] | undefined): AgentKind | undefined {
-  if (!kinds) return undefined
-  const mine = kinds.find((k) => k.id === agentOf(now))
+export function readyAgent(now: string, all: { id: AgentKind; installed: boolean; login?: boolean; existingOnly?: boolean }[] | undefined): AgentKind | undefined {
+  if (!all) return undefined
+  const mine = all.find((k) => k.id === agentOf(now)), kinds = all.filter((k) => !k.existingOnly)
   if (!mine) return undefined
   if (mine.installed && mine.login === false) return kinds.find((k) => k.id !== mine.id && k.installed && k.login === true)?.id
   if (mine.installed) return undefined
-  const pick = kinds.find((k) => k.installed && k.login !== false) ?? kinds.find((k) => k.installed)
+  const pick = kinds.find((k) => k.installed && k.login === true) ?? kinds.find((k) => k.installed && k.login !== false) ?? kinds.find((k) => k.installed)
   return pick && pick.id !== mine.id ? pick.id : undefined
 }
 /** 이 브라우저가 기억하는 입력란의 에이전트 (없으면 undefined: 설정 › 대화 기본 설정의 기본 에이전트를 따른다) */

@@ -42,7 +42,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
   - 콘솔로 더했는데 브라우저에서 구독 조직으로 이어져 구독으로 로그인되면, 줄에 그렇다고 적고 「로그인」을 다시 보입니다.
   - 콘솔 한도나 크레딧이 다 되면 그 대화의 차례가 멈추고, 할 일(콘솔에서 한도 늘리기 · 크레딧 채우기 · 다른 계정으로 바꾸기)을 적습니다.
 - **API 키** 절(옛 이름 「AI API 키」 · 「질문 답변용 키」)에서 Gemini · Claude API 키를 넣고 바꾸고 지웁니다. 화면에는 끝 네 자만 보이고, 질문에 쓰는 키에는 「질문에 답하는 중」이 붙습니다(11/20). 키는 이 컴퓨터의 앱 설정 폴더(`ai-key.json`)에만 둡니다(11/8). 처음 넣은 키는 바로 골라집니다.
-  - Gemini 키를 넣으면 Gemini 에이전트 대화도 그 키로 돕니다(12/12). 앱이 Gemini CLI에 자기 시스템 설정 파일(`gemini-system-settings.json`, 앱 설정 폴더)을 넘겨 키 로그인으로 띄우고, 사용자의 `~/.gemini` 설정과 구글 계정 로그인은 건드리지 않습니다. Gemini가 돌리는 명령에는 키가 보이지 않습니다. 키가 없으면 전처럼 Gemini CLI 자신의 로그인을 씁니다.
+  - Gemini 키를 넣으면 Gemini 에이전트 대화도 그 키로 돕니다(12/12). 앱이 Gemini CLI에 자기 시스템 설정 파일(`gemini-system-settings.json`, 앱 설정 폴더)을 넘겨 키 로그인으로 띄우고, 사용자의 `~/.gemini` 설정과 구글 계정 로그인은 건드리지 않습니다. Gemini가 돌리는 명령에는 키가 보이지 않습니다. 키가 없으면 이미 있는 대화만 Gemini CLI 자신의 로그인으로 잇고, 새 대화에는 나오지 않습니다(12/30).
 - **질문에 답할 AI**(API 키 절 맨 위, 12/1 전에는 연결 쪽)에서 이 컴퓨터의 Claude · Codex(ChatGPT) · Gemini · Claude API 가운데 연결해 둔 것 하나를 고릅니다. 그러면 Claude Code가 없는 컴퓨터에서도 논문 · 노트에 남긴 질문에 이 앱이 그 AI를 직접 불러 답합니다.
   - 질문이 가리키는 PDF나 노트를 요청에 붙이고(PDF는 글을 뽑아 붙임), 답은 그 AI 이름으로 질문 아래에 붙습니다.
   - 이름 앞에 그 회사 로고가 붙습니다. ChatGPT · Codex가 나오는 고르기 · 「ChatGPT로 연결」 · 계정 줄에는 OpenAI 로고입니다(11/10).
@@ -118,7 +118,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
   - If an account added as Console ends up signed in with a subscription (the browser went to the subscription organization), the row says so and shows Sign in again.
   - When the Console limit or credits run out, that conversation's turn stops with what to do (raise the limit or add credits on the Console, or switch to another account).
 - The **API keys** section (formerly "AI API keys" and "Keys for answering questions") adds, changes and removes Gemini and Claude API keys. The screen shows only the last four characters, and the key in use says "Answering questions" (11/20). Keys stay only in this computer's app settings folder (`ai-key.json`, 11/8). The first key the user adds is picked at once.
-  - A Gemini key also runs Gemini agent conversations (12/12). The app hands Gemini CLI its own system settings file (`gemini-system-settings.json` in the app settings folder) so it starts on the key, and leaves the user's `~/.gemini` settings and Google sign-in alone. Commands Gemini runs do not see the key. Without a key, Gemini CLI's own sign-in is used as before.
+  - A Gemini key also runs Gemini agent conversations (12/12). The app hands Gemini CLI its own system settings file (`gemini-system-settings.json` in the app settings folder) so it starts on the key, and leaves the user's `~/.gemini` settings and Google sign-in alone. Commands Gemini runs do not see the key. Without a key, only existing conversations continue on Gemini CLI's own sign-in, and new conversations do not offer it (12/30).
 - Under **AI for questions** (at the top of the API keys section; before 12/1 on Connections) the user picks one of Claude on this computer, Codex (ChatGPT), Gemini or Claude API that is connected. The app then calls that AI itself for questions left on papers and notes, even on a computer without Claude Code.
   - It attaches the PDF or note the question points to (PDFs as extracted text), and the answer appears under the question with that AI's name.
   - Each name has its company's logo. The OpenAI logo goes with ChatGPT and Codex in the picker, Connect ChatGPT and the account row (11/10).
