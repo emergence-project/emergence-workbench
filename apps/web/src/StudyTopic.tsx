@@ -118,7 +118,7 @@ function Head({ book, phone, folded, onFold, onEdit }: { book: StudyBook; phone:
         <span className="st-prog"><Bar value={percent(done, n)} />{t(`${done}/${n}장`, `${done}/${n} ch.`)}</span>
         {book.due && <span>{dueName(book.due)} · {dueLeft(book.due)}</span>}
         {last && <span>{t('마지막 공부', 'Last studied')} {dayName(last)}</span>}
-        {book.from && <span>{t('출처', 'From')} {from ? <TextButton onClick={() => go({ page: 'overview', rid: from.id })}>{from.title}</TextButton> : book.from}</span>}
+        {book.from && <span className="st-from">{t('출처', 'From')} {from ? <TextButton title={from.title} onClick={() => go({ page: 'overview', rid: from.id })}>{from.title}</TextButton> : book.from}</span>}
         <TextButton sm muted className="st-fold-top" data-ui="위 칸 접기" aria-expanded={!folded} onClick={() => onFold(!folded)}>{folded ? t('펼치기', 'Expand') : t('접기', 'Collapse')}<span className={cx('st-chev', !folded && 'up')} aria-hidden>⌄</span></TextButton>
       </div>}
     </header>

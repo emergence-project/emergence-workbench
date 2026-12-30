@@ -96,8 +96,8 @@ export const readName = (r: StudyRead) => r.key ?? r.text ?? ''
 
 /** 「다음에 할 것」의 까닭: 그 장에 남은 것 */
 export function whyOf(c: StudyChapter): string {
-  const left = [[t('읽을 것', 'reading'), c.read.filter((x) => !x.done).length], [t('쓸 노트', 'note to write'), c.concepts.filter((x) => x.missing).length], [t('할 일', 'to-do'), c.do.filter((x) => !x.done).length]] as const
-  const said = left.filter(([, n]) => n > 0).map(([k, n]) => t(`${k} ${n}개`, `${n} ${k}`)).join(', ')
+  const left = [[t('읽을 것', 'reading'), c.read.filter((x) => !x.done).length], [t('쓸 노트', 'notes to write'), c.concepts.filter((x) => x.missing).length], [t('할 일', 'to-dos'), c.do.filter((x) => !x.done).length]] as const
+  const said = left.filter(([, n]) => n > 0).map(([k, n]) => t(`${k} ${n}개`, `${k} ${n}`)).join(', ')
   if (said) return t(`${said}가 남았습니다.`, `Left: ${said}.`)
   return c.goals.length ? t('이 장의 학습 목표부터 봅니다.', 'Start with the learning goals.') : t('이 장의 학습 목표부터 적습니다.', 'Start by writing the learning goals.')
 }

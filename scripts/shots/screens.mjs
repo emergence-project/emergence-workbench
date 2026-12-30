@@ -161,8 +161,8 @@ export const DEFAULT_SCREENS = [
   ['study-about', '#/library/study/graph-theory/about', '설명 고치기'],
   ['study-refs', '#/library/study/graph-theory/refs', '참고 자료 줄'],
   ['study-plan', '#/library/study/graph-theory/plan', '주제 할 일'],
-  ['study-edit', '#/library/study/graph-theory', '장 고치기 줄', '목차 고치기'],
   ['study-folded', '#/library/study/graph-theory/3', '접은 위 칸', '위 칸 접기'],
+  ['study-edit', '#/library/study/graph-theory', '장 고치기 줄', '목차 고치기'],
   ['study-new', '#/library/study', '공부 주제 고치기 창', '공부 주제 더하기'],
   // 에이전트 고침 검토 (10/8): 예제 연구노트에 고침을 넣고 찍은 뒤 되돌린다 (agent-edits.mjs)
   // 노트마다 모은 제안 (12/28 시안, 명세 156 PR 4): 펼친 노트의 전체 글과 바뀐 곳

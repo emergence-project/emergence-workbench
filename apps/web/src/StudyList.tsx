@@ -34,13 +34,11 @@ export function StudyList({ onAdd }: { onAdd(): void }) {
   return (
     <section className="pane st-list" data-ui="공부 주제 목록">
       <PageHead ui="공부 주제 목록 머리" title={<>{t('주제', 'Topics')} {books ? topics.length : '…'}</>}
+        mid={<div className="st-picks" role="group" aria-label={t('상태', 'State')} data-ui="공부 주제 상태">{[null, ...TOPIC_STATES].map((s) => <PickChip key={s ?? 'all'} small on={state === s} onClick={() => setState(s)}>{s ? STATE_NAME[s] : t('모두', 'All')}</PickChip>)}</div>}
         find={<div className="pf"><FindBox value={q} placeholder={t('주제 이름 · 설명', 'Topic name or description')} aria-label={t('주제 찾기', 'Search topics')} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.blur() }} /></div>}>
         {!phone && <HeadPick label={t('정렬', 'Sort')} ui="공부 주제 정렬" value={sort} onChange={(e) => { const s = TOPIC_SORTS.find((x) => x === e.target.value); if (s) setSort(s) }}>{TOPIC_SORTS.map((s) => <option key={s} value={s}>{SORT_NAME[s]}</option>)}</HeadPick>}
         <Button sm data-ui="공부 주제 더하기" onClick={onAdd}>+ {t('주제 추가', 'Add topic')}</Button>
       </PageHead>
-      <div className="st-picks" role="group" aria-label={t('상태', 'State')} data-ui="공부 주제 상태">
-        {[null, ...TOPIC_STATES].map((s) => <PickChip key={s ?? 'all'} small on={state === s} onClick={() => setState(s)}>{s ? STATE_NAME[s] : t('모두', 'All')}</PickChip>)}
-      </div>
       <div className="scroll st-blocks">
         {!books ? <Empty>{t('읽는 중…', 'Reading…')}</Empty>
           : topics.length ? topics.map((x) => <Block key={x.b.id} x={x} colors={colors} />)
