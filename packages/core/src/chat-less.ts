@@ -9,11 +9,13 @@
 const FLAG = '[aABcCdeEfFgGiIJKLmMnNqQrRsSuUVwWX~?]'
 /** 값으로 받는 글: $ 는 값을 끝내고 다음 옵션을 시작하므로 맨 끝에만, 줄바꿈 같은 제어 글자는 새 명령을 시작하므로 없어야 한다 */
 const TEXT = String.raw`[^$\x00-\x1f\x7f]*\$?`
+/** 옵션에 붙여 쓴 값: 비었으면 less 가 다음 낱말을 값으로 받으므로 아는 꼴이 아니다. $ · 빈칸뿐인 것도 빈 값으로 본다 */
+const VALUE = String.raw`(?! *\$?$)${TEXT}`
 /** 읽기만 하는 + 명령: 움직이기(+10 · +G · +F) · 찾기(+/글 · +?글) · 거르기(+&글). ++ 는 파일마다 돌린다 */
 const START = String.raw`\+{1,2}(?:[\dgGpPF%jkdubf]*|[/?&]${TEXT})`
 const NUM = String.raw`[\d.,]+`
-const SHORT = new RegExp(`^-(?:\\d+|\\+?${FLAG}*(?:${START})?|${FLAG}*[bhjxyz]${NUM}|${FLAG}*[pP]${TEXT})$`)
-const LONG = new RegExp(`^--(?:(?:pattern|prompt)=${TEXT}|(?:buffers|max-back-scroll|max-forw-scroll|jump-target|tabs|window|shift|header|line-num-width|wheel-lines)=${NUM}|use-backslash|wordwrap|hilite-unread|clear-screen|no-lessopen|quit-at-eof|quit-if-one-screen|quit-on-intr|ignore-case|no-init|no-keypad|line-numbers|raw-control-chars|chop-long-lines|squeeze-blank-lines|long-prompt|silent|quiet|force|mouse|status-column|hilite-search|follow-name|use-color|tilde|incsearch|version|help)$`, 'i')
+const SHORT = new RegExp(`^-(?:\\d+|\\+?${FLAG}*(?:${START})?|${FLAG}*[bhjxyz]${NUM}|${FLAG}*[pP](?:${VALUE})?)$`)
+const LONG = new RegExp(`^--(?:(?:pattern|prompt)=${VALUE}|(?:buffers|max-back-scroll|max-forw-scroll|jump-target|tabs|window|shift|header|line-num-width|wheel-lines)=${NUM}|use-backslash|wordwrap|hilite-unread|clear-screen|no-lessopen|quit-at-eof|quit-if-one-screen|quit-on-intr|ignore-case|no-init|no-keypad|line-numbers|raw-control-chars|chop-long-lines|squeeze-blank-lines|long-prompt|silent|quiet|force|mouse|status-column|hilite-search|follow-name|use-color|tilde|incsearch|version|help)$`, 'i')
 const PLUS = new RegExp(`^${START}$`)
 const ONLY_TEXT = new RegExp(`^${TEXT}$`)
 const ONLY_NUM = new RegExp(`^${NUM}$`)

@@ -228,6 +228,16 @@ describe('읽는 프로그램이 파일을 쓰거나 코드를 받는 남은 꼴
       expect(unread(c), c).toBeUndefined()
     }
   })
+  it('less 옵션에 붙여 쓴 값이 비었으면 다음 낱말이 값이라 읽기로 두지 않는다 (12/30)', () => {
+    for (const c of ['less --pattern= -- f', 'less --prompt= -- f', 'less --PATTERN= x f', "less '--pattern=$' -- f", "less '--prompt=$' f", "less '--pattern= ' -- f", "less '-p$' -- f", "less '-NP$' f", "less '-p ' -- f"]) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toBeDefined()
+    }
+    for (const c of ['less --pattern=foo f', "less '--pattern=a b' f", "less '--pattern=end$' f", 'less --prompt=x f', 'less --pattern=foo -- f', 'less -pbar f', 'less -p foo f', 'less -p foo -- f', 'less -P x f']) {
+      expect(k(c), c).toBe('read')
+      expect(unread(c), c).toBeUndefined()
+    }
+  })
   it('xargs 가 붙이는 낱말이 awk 의 코드가 되면 읽기로 두지 않는다', () => {
     for (const c of ['echo x | xargs awk', 'echo x | xargs nice awk', 'echo x | xargs awk -F ,', 'echo x | xargs awk -v a=1', 'echo x | xargs awk --', "echo x | xargs -I{} awk 'NR=={}' f", 'echo x | xargs -I{} awk {} f', 'echo x | xargs -I{} awk -f {} f', 'echo x | xargs -J % awk % f', "echo x | xargs -J % awk -F % '{print}' f", "echo x | xargs -J % awk -v % '{print}' f"]) {
       expect(k(c), c).toBe('run')
