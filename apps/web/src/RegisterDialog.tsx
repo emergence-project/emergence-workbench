@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { charCount } from '@rw/core'
 import { PROJECT_SUMMARY_MAX } from '@rw/core/contract/research'
 import { api, FolderTaken, githubRepos, inspectFolder, LIMITS, pickFolder, type ProjectColor, type ResearchListItem } from './api'
+import { useProjectHandoff } from './ProjectHandoff'
 import { CardImageField, CardImagePicker } from './CardImagePicker'
 import { homeShort } from './EnvNetwork'
 import { FolderIcon } from './fileIcons'
@@ -50,7 +51,7 @@ function Near({ n, max }: { n: number; max: number }) {
 export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, single = tutorial, draft }: {
   sandbox?: boolean; onClose(): void
   /** 만들었거나 열었거나 되돌렸다. how = 'agent'면 주 대화를 연다 */
-  onRegistered(id: string, how?: 'agent'): void
+  onRegistered(id: string, how?: 'agent', context?: string): void
   /** 시작하기 ②에서 연 창: 첫 화면에서 바로 만든다 */
   tutorial?: boolean
   /** 만드는 버튼을 「만들기」 하나로: 다음 일이 이미 정해진 곳(시작하기, 중앙의 프로젝트 제안 카드) */
@@ -95,7 +96,8 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
   const colors = found ? [color ?? auto] : projectColorChoices(all, d.color)
   const pc = color ? PROJECT_COLOR_HEX[color] : PROJECT_COLOR_HEX[auto]
   const busy = run === 'wait' || run === 'make'
-  const can = !busy && !choosing && (found ? !errors.length : draftValid(d))
+  const handoff = useProjectHandoff(!found && !single && d.step === 2 && !d.about, d.title.trim(), d.summary.trim(), about => set({ about }))
+  const can = !handoff.pending && !busy && !choosing && (found ? !errors.length : draftValid(d))
 
   /** 폴더를 바꾼다. 비어 있거나 앞서 폴더 이름으로 채운 제목만 새 이름으로 채운다 */
   const move = (source: Source, name = '') => {
@@ -120,7 +122,7 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
     made.current = true; newDrafts.delete(key)
     if (d.imageFile) URL.revokeObjectURL(d.image)
     void client.invalidateQueries({ queryKey: qk.projectKinds })
-    onRegistered(rid, how)
+    onRegistered(rid, how, how === 'agent' ? d.about.trim().slice(0, 2000) : undefined)
   }
   const make = async (how?: 'agent') => {
     if (!can) return
@@ -234,7 +236,7 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
       ? <Button primary data-ui="만들기" disabled={!can} onClick={() => void make()}>{wait ?? t('만들기', 'Create')}</Button>
       : <Button primary data-ui="다음" disabled={!can} onClick={next}>{t('다음', 'Next')}</Button>}</>
     : <>
-      {step === 2 && <Button className="np-left" data-ui="고급 설정" disabled={busy} onClick={() => set({ step: 3 })}>{t('고급 설정', 'Advanced')}</Button>}
+      {step === 2 && <Button className="np-left" data-ui="고급 설정" disabled={busy || handoff.pending} onClick={() => set({ step: 3 })}>{t('고급 설정', 'Advanced')}</Button>}
       <Button data-ui="뒤로" disabled={busy} onClick={() => set({ step: step === 3 ? 2 : 1 })}>{t('뒤로', 'Back')}</Button>
       {single
         ? <Button primary data-ui="만들기" disabled={!can} onClick={() => void make()}>{wait ?? t('만들기', 'Create')}</Button>
@@ -254,7 +256,7 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
           {basics}
           {folder}
           {(errors.length > 0 || warnings.length > 0) && <div className={`notes ${errors.length ? 'err' : 'warn'}`}><ul>{(errors.length ? errors : warnings).map((e) => <li key={e}>{e}</li>)}</ul></div>}
-        </> : step === 2 ? <NewProjectStart about={d.about} materials={d.materials} disabled={busy} onAbout={(about) => set({ about })} onMaterials={(materials) => set({ materials })} />
+        </> : step === 2 ? <NewProjectStart review={handoff.notice} draft={handoff.value !== undefined} about={handoff.value ?? d.about} materials={d.materials} disabled={busy} onAbout={handoff.onChange} onMaterials={(materials) => set({ materials })} />
           : <NewProjectAdvanced d={d} disabled={busy} set={set} />}
       </fieldset>
       {error && !typed && run !== 'fail' && <p className="error-text reg-hint" role="alert">{error}</p>}

@@ -36,6 +36,8 @@ async function caseOf(name, run, { phone = false, dark = false } = {}) {
   const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1200, height: 760 }, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' })
   const page = await context.newPage()
   page.setDefaultTimeout(15000)
+  // 앞선 둘러보기에서 남긴 대화와 무관하게 직접 작성한다. 확인 전 생성 차단과 초안 제외는 first-run에서 검사한다.
+  await page.route('**/api/agent-central/project-draft', route => route.fulfill({ json: { text: '' } }))
   await page.addInitScript((theme) => { try { localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko', theme })) } catch { /* ignore */ } }, dark ? 'dark' : 'light')
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

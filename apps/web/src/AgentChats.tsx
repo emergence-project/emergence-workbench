@@ -1,3 +1,4 @@
+import { ReplyQuestions } from './ReplyQuestions'
 import { useOpenMain } from './projectMain'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -87,8 +88,9 @@ export { AGENT_OPEN, sendToAgent } from './ChatChips'
 export { CENTRAL_PAGE } from './CentralChat'
 
 /** 대화 하나: 머리, 주고받은 줄, 입력란 위의 할 일 · 다음에 보냄, 입력란 (auto = 지금 보는 노트) */
-export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at, shown }: {
+export function ChatView({ id, guideSend, auto, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at, shown }: {
   id: string
+  guideSend?(m: ChatMessageBody): Promise<boolean>
   auto?: Attach
   head?: boolean
   /** 화면에 보이는가 (없으면 보인다): 뒤에 있는 탭의 대화는 false */
@@ -164,6 +166,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
     setFail(null)
     askNotify()
     // 곁 질문: 에이전트에게 보내지 않고 작은 모델이 따로 답한다
+    if (guideSend) return guideSend(m)
     const side = sideQuestion(m.text)
     client.setQueryData(qk.agentChat(id), await (isReviewCommand(m.text) ? agentChatsApi.review(id) : side ? agentChatsApi.side(id, side) : agentChatsApi.send(id, m)))
     onSent?.()
@@ -221,9 +224,12 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
         {chat.rid === LIBRARY_RID && <LibraryPushBar key={`library-${chat.id}`} chat={chat} />}
         {working}
-        <Composer rid={chat.rid} keep={chat.id} upTo={{ chat: chat.id, here: !!chat.local }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
+        <ReplyQuestions chat={chat} send={send}>
+        <Composer actionChat={prefs && prefs.nextActions !== false && !guideSend && !cloud ? chat : undefined}
+          rid={chat.rid} keep={chat.id} upTo={{ chat: chat.id, here: !!chat.local }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           cloud={!!cloud} placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && !cloud && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
+        </ReplyQuestions>
       </div>}
     </div></ChatOpenHost></ChatViewContext.Provider></RepoPathContext.Provider></AppLinkProvider>
   )
@@ -459,7 +465,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
 }
 
 /** 패널 안의 대화: 둘째 줄(제목 · 묶음 · 상태 · ⋯)과 대화. 목록으로 가기는 머리줄의 대화 목록 버튼이나 onBack(머리줄이 없는 곳). 바뀐 곳은 에이전트 화면에서 */
-export function PanelChat({ id, auto, onBack, onDeleted, onSaved, tools, recordTarget }: { id: string; auto?: Attach; onBack?(): void; onDeleted(): void; onSaved(m: string): void; tools?: ReactNode; recordTarget?: { target: string; title: string; source?: string } }) {
+export function PanelChat({ id, guideSend, auto, onBack, onDeleted, onSaved, tools, recordTarget }: { id: string; guideSend?(m: ChatMessageBody): Promise<boolean>; auto?: Attach; onBack?(): void; onDeleted(): void; onSaved(m: string): void; tools?: ReactNode; recordTarget?: { target: string; title: string; source?: string } }) {
   const chat = useChat(id).data
   const [fail, setFail] = useState<string | null>(null)
   const [drafting, setDrafting] = useState(false)
@@ -477,7 +483,7 @@ export function PanelChat({ id, auto, onBack, onDeleted, onSaved, tools, recordT
       {chat && <ChatHead chat={chat} compact onBack={onBack} tools={tools} onRecord={keep} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}
       {drafting && <div className="muted ac-hint" role="status">{t('기록 초안을 쓰는 중…', 'Writing a record draft…')}</div>}
       {fail && <div className="error-text ac-hint">{fail}</div>}
-      <ChatView id={id} auto={auto} head={false} onDeleted={onDeleted} onSaved={onSaved} />
+      <ChatView id={id} guideSend={guideSend} auto={auto} head={false} onDeleted={onDeleted} onSaved={onSaved} />
     </div>
   )
 }

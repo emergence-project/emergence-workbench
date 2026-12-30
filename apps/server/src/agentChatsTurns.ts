@@ -97,10 +97,11 @@ export abstract class AgentChatsTurns extends AgentChatsFolders {
     return `${note}\n\n${prompt}`
   }
   /** 열어 둔 에이전트에 지시를 넘긴다 (send). 닫혔으면 넘기지 않고 안내도 꺼내지 않는다 */
-  protected pushNoted(c: Stored, s: Session, p: Turn): boolean {
+  protected pushNoted(c: Stored, s: Session, p: Turn & { typed?: boolean }): boolean {
     if (s.inbox.closed) return false
     ;(s.given ??= []).push(p.prompt)
-    return s.inbox.push({ ...p, ...(s.keeper && { uuid: crypto.randomUUID() }), ...(c.trustNote && { prompt: this.takeTrustNote(c, p.prompt) }) })
+    const prompt = this.replyPrompt(c, p.prompt, p.typed)
+    return s.inbox.push({ ...p, prompt: this.takeTrustNote(c, prompt), ...(s.keeper && { uuid: crypto.randomUUID() }) })
   }
   /**
    * 설정이 바뀐 때 (설정 PUT · 서버 값 맞춤): prev → 지금 설정에서 좁아진 칸만 대화마다 대기 중인 좁힘으로 적고,

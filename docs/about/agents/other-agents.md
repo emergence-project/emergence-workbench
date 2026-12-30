@@ -13,6 +13,7 @@ summary:
   ko: 새 대화를 맡을 에이전트로 Claude · Codex · Antigravity를 고르고, Gemini API 키가 있으면 Gemini CLI도 고릅니다. 이 컴퓨터에 깐 CLI를 공통 규약(ACP)으로 띄워 그 로그인을 쓰고, ACP를 지원하는 다른 CLI(OpenCode · Grok)도 사용자가 더해 같이 씁니다. 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다.
   en: The user picks Claude, Codex or Antigravity to handle a new conversation, or Gemini CLI when there is a Gemini API key. The app runs the CLI installed on this computer through the common protocol (ACP) with its sign-in, and the user can add other CLIs that speak ACP (OpenCode, Grok) to use the same way. Permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
 code:
+  - apps/server/src/acpCompaction.ts
   - apps/server/src/agentAcp.ts
   - apps/server/src/acpSteer.ts
   - apps/server/src/agyGuard.ts
@@ -28,6 +29,7 @@ code:
   - apps/web/src/AcpAgents.tsx
 ---
 <!-- ko -->
+- Codex 연결부가 자동 압축 완료를 알리면 [이 대화](#/about/agents/this-conversation)에 한 번 셉니다. 이전 대화를 다시 열 때 읽는 내역과 실패하거나 취소한 압축은 세지 않습니다.
 - 대화를 맡을 에이전트는 새 대화의 모델 메뉴에서 Claude · Codex · Antigravity 중 하나를 고릅니다(10/30, Antigravity는 12/30부터 기본 제공). Gemini CLI와 사용자가 더한 에이전트도 쓸 수 있으면 함께 나옵니다. 대화에는 그 에이전트의 로고와 이름이 붙고(11/9), 시작한 대화는 그 에이전트로 고정됩니다(세션이 에이전트마다 따로라서, 다른 에이전트는 새 대화에서).
 - Codex와 Gemini는 이 컴퓨터에 깐 CLI를 에디터 공통 규약(ACP)으로 띄워 그 로그인을 그대로 씁니다: Gemini는 `gemini --acp`, Codex는 공개 연결부 `codex-acp`입니다.
 - **Google은 Antigravity가 기본이고 Gemini CLI는 선택입니다**(12/30). Antigravity는 더하지 않아도 목록에 있고, 깔려 있으면 앱이 찾습니다. 전에 더한 Antigravity는 같은 줄로 이어져 대화와 확인 결과가 그대로입니다.
@@ -109,6 +111,7 @@ code:
   - 출처: 사용자 결정(12/30)
 
 <!-- en -->
+- When the Codex connector reports a completed automatic compaction, [This conversation](#/about/agents/this-conversation) counts it once. Replayed history, failures and cancellations do not count.
 - In a new conversation, pick the agent from Claude, Codex and Antigravity in the model menu (10/30; Antigravity is built in since 12/30). Gemini CLI and agents the user added also show there when they can be used. The conversation carries that agent's logo and name (11/9), and once started it stays with that agent (each agent has its own session; use a new conversation for another agent).
 - Codex and Gemini run the CLI installed on this computer through the editors' common protocol (ACP) and use its sign-in as it is: Gemini with `gemini --acp`, Codex with the public adapter `codex-acp`.
 - **For Google, Antigravity is the default and Gemini CLI is optional** (12/30). Antigravity is in the list without being added, and the app finds it when it is installed. An Antigravity added earlier continues as the same row, with its conversations and last check kept.

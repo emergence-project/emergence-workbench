@@ -459,7 +459,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   /** 프로젝트를 처음 열 때 화면이 부른다: 주 대화가 없으면 만든다 (사용자만) */
   app.post('/api/agent-chats/main', replies(C.MainEnsured), async (req): Promise<C.MainEnsured> => {
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('주 대화는 앱이 만듭니다', 'The app makes the main conversation'))
-    const b = parseBody(C.MainEnsureBody, req.body), c = b.interview ? chats.interviewMain(b.rid) : chats.ensureMain(b.rid)
+    const b = parseBody(C.MainEnsureBody, req.body), c = b.interview ? chats.interviewMain(b.rid, b.context) : chats.ensureMain(b.rid)
     return c ? { chat: c } : {}
   })
   /** 아직 열어 보지 않은 주 대화를 처음 열 때 기본 점검을 시작한다 (화면이 부른다. 에이전트는 못 부른다) */

@@ -1,4 +1,5 @@
 /** 에이전트 대화: 차례 하나를 돌리는 run (agentChats.ts 머리 설명 참고) */
+import { splitActions } from './nextActions.js'
 import { restorableDelete } from './restorableDelete.js'
 import { heavyShown, toldOf, heavyChanged } from './heavyFacts.js'
 import crypto from 'node:crypto'
@@ -448,8 +449,10 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
           continue
         }
         if (e.type === 'text') {
-          if (!e.sub) { this.undraft(c); if (e.text.trim()) session.said = e.text.slice(0, MAX_TEXT) }
-          if (e.text.trim()) this.push(c, { kind: 'text', at: now(), text: e.text.slice(0, MAX_TEXT), ...(e.sub && { sub: true }) })
+          const answer = e.sub ? { text: e.text, sub: true } : splitActions(e.text, this.deps.settings?.().nextActions !== false)
+          const text = answer.text.slice(0, MAX_TEXT) || ('questions' in answer && answer.questions ? t('아래 질문에 답해 주세요.', 'Please answer the questions below.') : '')
+          if (!e.sub) { this.undraft(c); if (text.trim()) session.said = text }
+          if (text.trim()) this.push(c, { kind: 'text', at: now(), ...answer, text })
           continue
         }
         if (e.type === 'think') { if (e.text.trim()) this.push(c, { kind: 'think', at: now(), text: e.text.trim().slice(0, MAX_TEXT) }); continue }

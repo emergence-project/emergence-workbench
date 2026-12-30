@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { mentionsOf, routeOf } from '@rw/core'
 import { AcpAgentAddBody, AgentId } from '@rw/core/contract/agentChats'
 import { TaskStart } from '@rw/core/contract/tasks'
-import { addCustomAcp, readCustomAcp, removeCustomAcp, setCustomChecked } from './acpCustom.js'
+import { calledRecordAgent, addCustomAcp, readCustomAcp, removeCustomAcp, setCustomChecked } from './acpCustom.js'
 import { acpAgentRunner, acpProbe } from './agentAcp.js'
 import { acpSpecOf, agentsHere, customSpec, isAcp } from './agentKinds.js'
 import { saveAiKey } from './aiKey.js'
@@ -172,11 +172,16 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
     expect(readCustomAcp(cfg)).toEqual([AGY])
     const found = await app.inject({ method: 'GET', url: '/api/acp-agents/found' })
     const others = [...(process.platform === 'win32' ? [] : [{ name: 'Grok', command: 'grok', args: ['agent', '--no-leader', 'stdio'] }])]
-    expect(found.json()).toEqual({ found: [{ name: 'OpenCode', command: 'opencode', args: ['acp'] }, ...others] })
+    expect(calledRecordAgent(cfg, '@x-Antigravity hello')).toBe('x-Antigravity')
+    expect(calledRecordAgent(cfg, '@x-OpenCode hello')).toBeNull()
+    expect(calledRecordAgent(cfg, '@x-Unknown hello')).toBeNull()
+    const supported = ['Antigravity', 'OpenCode', ...others.map(k => k.name)]
+    expect(found.json()).toEqual({ supported, found: [{ name: 'OpenCode', command: 'opencode', args: ['acp'] }, ...others] })
     expect((await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'OpenCode', command: 'sh', args: [] } })).statusCode).toBe(400)
     const user = await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'OpenCode' } })
     expect(user.statusCode).toBe(200)
-    expect((await app.inject({ method: 'GET', url: '/api/acp-agents/found' })).json()).toEqual({ found: others })
+    expect(calledRecordAgent(cfg, '@x-OpenCode hello')).toBe('x-OpenCode')
+    expect((await app.inject({ method: 'GET', url: '/api/acp-agents/found' })).json()).toEqual({ supported, found: others })
     // 예제 모드의 연결 확인은 이 컴퓨터의 CLI를 띄우지 않고 연결됨으로 답한다
     expect((await app.inject({ method: 'POST', url: '/api/acp-agents/x-Antigravity/check' })).json()).toMatchObject({ state: 'ok' })
     expect((await app.inject({ method: 'DELETE', url: '/api/acp-agents/x-OpenCode', headers: { 'x-rw-agent': 'c1' } })).statusCode).toBe(403)

@@ -24,7 +24,7 @@ import { go, parseRoute } from './router'
 import { store, str } from './store'
 import { SideResize } from './sideWidth'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
-import { IconButton } from './parts/Button'
+import { Button, IconButton } from './parts/Button'
 export { useTerminalAvailable } from './TerminalPane'
 
 const KEY = agentPanelKey(ANYWHERE)
@@ -45,7 +45,7 @@ export function GlobalAgentPanel({ except, seen, onSaved }: { except?: string; s
   )
   if (current) return (
     <div className="rs ac-panel" data-ui="에이전트 패널">
-      <PanelChat key={current} id={current} onBack={() => setOpen(null)} onDeleted={() => setOpen(null)} onSaved={onSaved} tools={wide(current)} />
+      <PanelChat key={current} id={current} onBack={() => setOpen(null)} onDeleted={() => setOpen(null)} onSaved={onSaved} tools={<>{current === central?.id && <Button data-ui="중앙 프로젝트 만들기" onClick={() => go({ page: 'home', register: {} })}>{t('프로젝트 만들기', 'Create project')}</Button>}{wide(current)}</>} />
     </div>
   )
   return (
@@ -182,7 +182,7 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   return (
     <div className="ac-side-talk" data-ui="중앙에게 말하기">
       <Composer rid={CENTRAL_RID} keep="side:central" upTo={{ chat: central?.id }} agentFixed noTrust lead={chip}
-        settings={central ? { trust: 'read', agent: 'claude', model: central.model, effort: central.effort, account: central.account ?? 'default', accountBy: central.accountBy ?? (central.account ? 'pick' : 'kind') } : { trust: 'read', agent: 'claude', model: start.model ?? shownStart?.model ?? CLAUDE_START_MODEL, effort: start.effort ?? shownStart?.effort ?? 'medium', ...acc.shown }}
+        settings={central ? { trust: 'read', agent: central.agent, model: central.model, effort: central.effort, account: central.account ?? 'default', accountBy: central.accountBy ?? (central.account ? 'pick' : 'kind') } : { trust: 'read', agent: 'claude', model: start.model ?? shownStart?.model ?? CLAUDE_START_MODEL, effort: start.effort ?? shownStart?.effort ?? 'medium', ...acc.shown }}
         onSettings={(v) => { if (central) void agentChatsApi.settings(central.id, { ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }), ...(v.account && { account: v.account }) }).then((c) => client.setQueryData(qk.agentChat(c.id), c), () => undefined); else acc.onSettings(v) }}
         onSubmit={submit} placeholder={t('중앙에게 말하기 · 붙여넣기 · 그림', 'Talk to Central · paste · images')} />
     </div>

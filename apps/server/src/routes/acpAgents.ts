@@ -20,7 +20,7 @@ export function registerAcpAgents(app: FastifyInstance, configDir: string, sampl
     const added = readCustomAcp(configDir)
     const found = KNOWN_ACP.filter((k) => !added.some((a) => a.command === k.command || a.name.toLowerCase() === k.name.toLowerCase()))
       .filter((k) => sample || !!acpBin(customSpec({ id: `x-${k.name}`, ...k })))
-    return { found: found.map((k) => ({ ...k, args: [...k.args] })) }
+    return { supported: KNOWN_ACP.map(k => k.name), found: found.map((k) => ({ ...k, args: [...k.args] })) }
   })
 
   app.post('/api/acp-agents', replies(Ok), async (req): Promise<{ ok: true }> => {

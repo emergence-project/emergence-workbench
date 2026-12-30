@@ -4,19 +4,15 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { Chat } from './api'
 import { useCmdEnter } from './cmdEnter'
 import { askScope, useAnswer, AskFrame, type Ask } from './AgentAskFrame'
-import { CardLabel, CardPager } from './parts/Card'
-import { AskBox, AskHead } from './AgentAskParts'
-import { Tag } from './parts/Tag'
+import { CardLabel } from './parts/Card'
+import { AskHead } from './AgentAskParts'
+import { QuestionChoices, OWN } from './QuestionChoices'
 import { Button, IconButton } from './parts/Button'
 import { Icon } from './icons'
 import { afterQuestion, skipGate } from './questionSteps'
-import { ComposeBox } from './parts/Conversation'
 import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 import type { RowChat } from './rowChat'
-
-/** 직접 쓴 답의 자리 (선택지 이름과 겹치지 않게) */
-const OWN = '\u0000own'
 
 export function QuestionCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: Ask; onError(m: string): void; dock?: boolean; pager?: React.ReactNode }) {
   const { busy, answer } = useAnswer(chat, it.id, onError)
@@ -92,28 +88,9 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: RowChat
       {done
         ? it.picked && <ul className="ac-q-picked" data-ui="고른 답">{qs.map((q) => <li key={q.question}><span className="muted">{q.header ?? q.question}</span> {it.picked?.[q.question] ?? <span className="muted">{t('건너뜀', 'Skipped')}</span>}</li>)}</ul>
         : <div ref={keys} className="ac-q-keys" tabIndex={-1} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd}>{shown.map((q) => (
-          <div key={q.question} className="ac-q" data-ui="질문">
-            {/* 묻는 말은 머리줄에. 여기는 그 질문의 머리표 · 여럿 고르기 · 넘기기만 */}
-            {(q.header || q.multi || paged) && <div className="ac-q-head">{q.header && <Tag>{q.header}</Tag>}{q.multi && <span className="muted ac-q-multi">{t('여럿 고르기', 'Pick any')}</span>}
-              {paged && <CardPager data-ui="질문 넘기기" at={at} count={qs.length} onMove={setAt} prev={t('앞 질문', 'Previous question')} next={t('다음 질문', 'Next question')} />}</div>}
-            <AskBox ui="질문 선택지 상자"><div className="kcard-opts ac-choices" role="group">
-              {q.options.map((o, i) => {
-                const on = (picked[q.question] ?? []).includes(o.label)
-                return (
-                  <button key={o.label} className={`ac-choice ac-q-opt${on ? ' on' : ''}`} data-ui="질문 선택지" aria-pressed={on} disabled={busy}
-                    onClick={() => pick(q, o.label)}>
-                    <b className="mono">{i + 1}</b><span className="ac-q-opt-text"><span>{o.label}</span>{o.description && <span className="muted">{o.description}</span>}</span>
-                  </button>
-                )
-              })}
-              <button className={`ac-choice ac-q-opt${(picked[q.question] ?? []).includes(OWN) ? ' on' : ''}`} data-ui="질문 직접 쓰기" disabled={busy} onClick={() => pick(q, OWN)}>
-                <b className="mono">{q.options.length + 1}</b>{t('직접 쓰기', 'Write my own')}
-              </button>
-              {(picked[q.question] ?? []).includes(OWN) && (
-                <ComposeBox focus value={own[q.question] ?? ''} placeholder={t('답을 적어 주세요', 'Write your answer')} onChange={(v) => setOwn((p) => ({ ...p, [q.question]: v }))} />
-              )}
-            </div></AskBox>
-          </div>
+          <QuestionChoices key={q.question} q={q} at={at} count={qs.length} move={setAt} busy={busy}
+            selected={picked[q.question] ?? []} pick={name => pick(q, name)} own={own[q.question] ?? ''}
+            change={text => setOwn(p => ({ ...p, [q.question]: text }))} />
         ))}
         <div className="ac-card-row ac-answers">
           <span className="sp" />

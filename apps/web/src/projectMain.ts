@@ -38,10 +38,10 @@ export function useLibraryMain(page: string, ready: boolean) {
  * 새 프로젝트 창에서 만든 뒤 (명세 171): 「에이전트와 만들기」는 주 대화를 열어 인터뷰를 시작하고, 「바로 만들기」는 첫 화면을 연다(에이전트는 돌지 않는다).
  * 대화를 열지 못하면 프로젝트는 만들어졌으니 까닭을 알리고 첫 화면으로 간다
  */
-export async function afterMade(rid: string, how?: 'agent'): Promise<void> {
+export async function afterMade(rid: string, how?: 'agent', context?: string): Promise<void> {
   if (how === 'agent') {
     try {
-      const { chat } = await agentChatsApi.interviewMain(rid)
+      const { chat } = await agentChatsApi.interviewMain(rid, context)
       if (chat) return go({ page: 'agent', id: chat.id })
     } catch (e) { flash(t(`프로젝트는 만들었지만 대화를 열지 못했습니다: ${errorOf(e)}`, `The project was created, but the conversation did not open: ${errorOf(e)}`)) }
   }

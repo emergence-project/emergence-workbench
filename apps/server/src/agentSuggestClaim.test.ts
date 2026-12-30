@@ -1,6 +1,7 @@
 // 맡을 시간 (12/8 · 12/9 사용자 결정 #928): 제안을 만든 대화가 정한 시간(30분, 시험에서는 opinionClaimMs) 안에 의견을 맡지(읽지) 않으면
 // 그 대화에서 의견을 거두고 한 줄을 남긴 뒤 이 컴퓨터의 한 번짜리 실행이 맡는다. 거두지 못하면 한 번짜리 실행을 시작하지 않는다.
 // 에이전트는 가짜 실행기다: 앱 MCP의 note_edit가 하듯 그 대화 id를 붙여 쓰기 API를 부른다. 실제 모델은 돌리지 않는다
+import { withActions } from './agentPrompts.js'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -173,7 +174,7 @@ describe('맡을 시간이 지나면 의견을 거두고 한 번짜리 실행이
     // 실행기가 일하는 중에 넘긴 지시를 가져가지만 아직 읽지 않는다. 처음에는 읽은 것으로 알린다(옛 실행기처럼): 의견을 맡은 것으로 본다
     showUnread = false
     expect((await say(chat, '쥐기')).statusCode).toBe(200)
-    await vi.waitFor(() => expect(seen.at(-1)).toBe('쥐기'))
+    await vi.waitFor(() => expect(seen.at(-1)).toBe(withActions('쥐기', true)))
     const calls = ask.mock.calls.length
     ask.mockResolvedValueOnce('```before\nGamma.\n```\n```after\nGamma, after the take was undone.\n```')
     const res = await opinion(s.id, '읽기 전에 멈추면 다시 기다려요')
@@ -202,7 +203,7 @@ describe('맡을 시간이 지나면 의견을 거두고 한 번짜리 실행이
     const s = await suggest(chat, 'Delta.', 'Delta, from a holding chat.')
     showUnread = true
     expect((await say(chat, '쥐기')).statusCode).toBe(200)
-    await vi.waitFor(() => expect(seen.at(-1)).toBe('쥐기'))
+    await vi.waitFor(() => expect(seen.at(-1)).toBe(withActions('쥐기', true)))
     const calls = ask.mock.calls.length
     const res = await opinion(s.id, '가져갔지만 읽지 않음')
     expect(res.json().suggestion.reviseUntil).toBeTruthy()
