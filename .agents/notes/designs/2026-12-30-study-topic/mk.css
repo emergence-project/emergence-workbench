@@ -27,7 +27,7 @@
 [hidden]{display:none!important}
 .mk-list{container-type:inline-size}@container(max-width:800px){.mk-c3{display:none}}
 .st-minis+.mk-tolist{margin-top:var(--sp-1)}
-@media(max-width:600px){.mk-list .lib-head{display:flex;flex-wrap:wrap;height:auto;row-gap:var(--sp-2);padding-block:var(--sp-2)}.mk-list .lib-head-right{margin-left:auto}.mk-list .lib-head-mid{order:3;width:100%}.mk-list .lib-head-mid button{flex:1;justify-content:center;text-align:center;padding-inline:0}.mk-list .lt-cell{padding-inline:var(--sp-4)}}
+@media(max-width:600px){.mk-list .lib-head{display:flex;flex-wrap:wrap;height:auto;row-gap:var(--sp-2);padding-block:var(--sp-2)}.mk-list .lib-head-right{margin-left:auto}.mk-list .lib-head-mid{order:3;width:100%}.mk-list .lt-cell{padding-inline:var(--sp-4)}}
 
 .mk-blks{display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4) var(--sp-6)}
 .mk-blk{display:grid;grid-template-columns:auto minmax(0,1.3fr) minmax(0,1fr) 150px 92px 28px;align-items:center;column-gap:var(--sp-4);min-height:60px;padding:var(--sp-2) var(--sp-3);font-size:var(--fs-sm);cursor:pointer}
@@ -39,4 +39,5 @@
 
 .mk-b3 .st-steps i{flex:1;max-width:none;min-width:0;width:auto}
 .mk-sort{appearance:none;padding-right:22px!important;font-size:var(--fs-sm)!important;background:linear-gradient(45deg,transparent 50%,currentColor 50%) right 11px center/4px 4px no-repeat,linear-gradient(-45deg,transparent 50%,currentColor 50%) right 7px center/4px 4px no-repeat,var(--bg)}
-@container(max-width:680px){.mk-list .lib-head{display:flex;flex-wrap:wrap;height:auto;row-gap:var(--sp-2);padding-block:var(--sp-2)}.mk-list .lib-head-right{margin-left:auto}.mk-list .lib-head-mid{order:3;width:100%}.mk-list .lib-head-mid button{flex:1;justify-content:center;text-align:center;padding-inline:0}}
+@container(max-width:680px){.mk-list .lib-head{display:flex;flex-wrap:wrap;height:auto;row-gap:var(--sp-2);padding-block:var(--sp-2)}.mk-list .lib-head-right{margin-left:auto}.mk-list .lib-head-mid{order:3;width:100%}}
+.mk-pills{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
