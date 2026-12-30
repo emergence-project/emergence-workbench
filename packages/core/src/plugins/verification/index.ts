@@ -35,6 +35,7 @@ export function blockState(c: StateClaim | undefined, { changed = false, closed 
     case 'send-back': return closed ? 'none' : 'revise'
     case 'pause': return 'paused'
     case 'discard': return 'none'
+    case 'reject': return 'false'
     case undefined: break
   }
   if (!c) return 'none'
