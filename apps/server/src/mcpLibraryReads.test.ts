@@ -263,6 +263,12 @@ describe('study_chapter', () => {
     expect(isResearchWrite('study_chapter')).toBe(false)
   })
 
+  it('lists the outputs of a chapter apart from its readings (spec 181 C7)', async () => {
+    fs.writeFileSync(path.join(lib, 'study', 'veg.yaml'), YAML.stringify({ title: 'Vegetables', chapters: [{ title: 'Roots', read: [{ text: 'roots.csv', url: '#/r/demo/outputs/2026-12-01-roots', done: true }, 'Page 3'] }] }))
+    const { text } = await call('study_chapter', { plan: 'veg', chapter: 1 })
+    expect(text).toContain('## Read (0/1 done)\n- [ ] Page 3\n\n## Outputs made for this chapter (1)\n- roots.csv (project demo, output 2026-12-01-roots)')
+  })
+
   it('finds the plan by title and the chapter by words of its title', async () => {
     expect((await call('study_chapter', { plan: 'fruit course', chapter: 'common FRUIT' })).text).toContain('chapter 2 of 3')
     expect((await call('study_chapter', { plan: 'fruit', chapter: '1' })).text).toContain('chapter 1 of 3: Introduction')

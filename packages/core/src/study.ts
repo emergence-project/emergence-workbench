@@ -18,3 +18,11 @@ export function studyBrief(b: { title: string; summary?: string; due?: { date: s
 /** 참고 자료의 쓰임 (파일에 적는 값). 사람이 적은 다른 말도 그대로 둔다 */
 export const STUDY_MAIN_REF = '주교재'
 export const STUDY_REF_USES = [STUDY_MAIN_REF, '목차의 근거', '문제', '보충'] as const
+
+/** 장에 이은 작업물 (명세 181 PR 3): 「읽을 것」의 주소가 앱의 작업물 주소(#/r/<프로젝트>/outputs/<작업물>)인 항목. 새 칸을 두지 않아 옛 앱에서도 이름과 주소로 남는다 */
+export const studyOutputUrl = (rid: string, id: string) => `#/r/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(id)}`
+export function studyOutput(url: string | undefined): { rid: string; id: string } | null {
+  const m = /^#\/r\/([^/?#]+)\/outputs\/([^/?#]+)$/.exec(url ?? '')
+  if (!m) return null
+  try { return { rid: decodeURIComponent(m[1]!), id: decodeURIComponent(m[2]!) } } catch { return null }
+}

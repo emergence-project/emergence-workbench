@@ -1,6 +1,7 @@
+import { studyOutputUrl } from '@rw/core'
 import { describe, expect, it } from 'vitest'
 import type { StudyBook, StudyBookRow, StudyChapter, StudyState } from './api'
-import { chapterBody, chapterName, chapterTag, conceptId, dueLeft, groupsOf, itemsOf, nowIndex, parseOutline, pickTopics, planOf, planSays, stateOf, topicsOf } from './studyModel'
+import { chapterBody, chapterName, chapterTag, conceptId, dueLeft, groupsOf, itemsOf, nowIndex, parseOutline, pickTopics, planOf, planSays, stateOf, topicsOf, whyOf } from './studyModel'
 
 const part = (title: string, state: StudyState, ...days: string[]) => ({ title, state, days, notes: 0, todo: [], missing: [] })
 const row = (id: string, parts: ReturnType<typeof part>[], summary?: string): StudyBookRow =>
@@ -52,6 +53,13 @@ describe('주제의 목차와 할 것 (명세 181)', () => {
   it('할 일은 지금 장, 그 뒤, 장 없는 것, 앞의 장 순서이고 남은 것이 먼저다', () => {
     const b = { chapters: [chapter('1', { state: '끝', do: [todo('p')] }), chapter('2', { do: [todo('n', true), todo('m')] }), chapter('3', { do: [todo('q')] })], do: [todo('z')], read: [] } as unknown as StudyBook
     expect(itemsOf(b, 'do').map((i) => [i.x.text, i.chapter, i.index])).toEqual([['m', 1, 1], ['q', 2, 0], ['z', null, 0], ['p', 0, 0], ['n', 1, 0]])
+  })
+  it('장에 이은 작업물은 읽을 것에 섞이지 않고, 나머지의 차례 번호는 파일의 것이다 (명세 181 PR 3)', () => {
+    const read = [{ text: 'fig.png', label: 'fig.png', url: studyOutputUrl('r1', '2026-12-01-fig'), done: false }, { text: 'web', label: 'web', url: 'https://example.org/#/r/r1/outputs/x', done: false }] as StudyChapter['read']
+    const b = { chapters: [chapter('1', { read })], read: [], do: [] } as unknown as StudyBook
+    expect(itemsOf(b, 'read').map((i) => [i.x.label, i.index])).toEqual([['web', 1]])
+    expect(whyOf(b.chapters[0]!)).toBe('읽을 것 1개가 남았습니다.')
+    expect(whyOf(chapter('1', { read: read.slice(0, 1) }))).toBe('이 장의 학습 목표부터 적습니다.')
   })
   it('목차 글: 한 줄에 장 하나, #은 그 아래 장들의 과목', () => {
     expect(parseOutline('A\n\n# 1과목\n B \n#\nC')).toEqual([{ title: 'A' }, { title: 'B', group: '1과목' }, { title: 'C' }])

@@ -19,6 +19,7 @@ code:
   - apps/web/src/StudyViews.tsx
   - apps/web/src/StudyDialogs.tsx
   - apps/web/src/StudyParts.tsx
+  - apps/web/src/StudyOutputs.tsx
   - apps/web/src/StudyTalk.tsx
   - apps/web/src/StudyTalkLine.tsx
   - apps/web/src/studyModel.ts
@@ -47,6 +48,7 @@ was: [ext-features/study, ext/study]
 - 왼쪽에는 「주제 설명」, 「참고 자료」, 목차가 있고, 오른쪽에 고른 것의 내용이 보입니다. 장을 과목으로 묶을 수 있고, 과목이 둘 이상이면 지금 공부하는 장의 과목만 펼칩니다. 폰에서는 목차를 먼저 보이고, 장을 누르면 내용이 열립니다.
 - 「에이전트와 목차 조율」은 바꿀 곳을 대화로 말하는 화면입니다. 에이전트의 제안은 목차에 「제안」 · 「수정 제안」 · 「이동 제안」 · 「제거 제안」으로 표시하고, 「적용」을 눌러야 저장합니다. 있던 장의 상태 · 공부한 날 · 노트는 그대로입니다.
 - 장에는 상태(아직 · 읽는 중 · 끝), 학습 목표, 노트가 있습니다. 노트는 앞부분만 보이고, 누르면 노트 전체가 열립니다. 아직 없는 노트는 「노트 쓰기」로 그 이름의 개념노트를 만듭니다.
+- 장의 「작업물」에는 그 장을 공부하며 만든 그림 · 계산 결과 · 보고서를 둡니다. 「작업물 추가」에서 프로젝트를 고르고 작업물을 고르면 카드로 보이고, 누르면 앱 안에서 열립니다. 작업물은 프로젝트에 그대로 있고 장은 가리키기만 합니다. 장에서 제거해도 작업물은 남고, 삭제한 작업물은 이름과 「작업물을 찾지 못했습니다」로 보입니다.
 - 주제 설명은 목표 · 범위 · 제외 범위 · 계기 · 현재 수준 · 공부 방법 · 에이전트 지침의 칸입니다. 이 주제 옆에서 새로 여는 대화의 에이전트가 이 글을 먼저 받습니다.
 - 참고 자료의 정본은 라이브러리에 한 번만 있고, 주제는 쓰는 자료를 잇기만 합니다. 라이브러리에서 고르거나, PDF 파일을 넣거나, 주소를 적습니다. 파일이 없어 에이전트가 읽지 못하는 자료에는 「파일 없음」이 붙습니다.
 - 읽을 것과 할 일은 주제 전체의 목록입니다. 장에 딸린 것에는 장이 적히고, 장이 없는 것도 둘 수 있습니다. 체크하면 바로 저장됩니다.
@@ -108,6 +110,7 @@ was: [ext-features/study, ext/study]
 - On the left are About this topic, References and the outline, and on the right is what the user picked. Chapters can be grouped into parts; with two or more parts, only the part being studied is unfolded. On a phone the outline comes first, and a chapter opens its content.
 - "Adjust the outline with an agent" is where the user says what to change. The agent's proposal is marked in the outline as Proposed, Edit proposed, Move proposed or Removal proposed, and is saved only with Apply. Existing chapters keep their state, days studied and notes.
 - A chapter has a state (not started, reading, done), learning goals and notes. Only the beginning of a note shows, and clicking it opens the whole note. "Write the note" creates a concept note under the planned name.
+- Outputs of a chapter hold the figures, results and reports made while studying it. "Add an output" picks a project and one of its outputs, which then shows as a card and opens inside the app. The output stays in its project and the chapter only points to it. Removing it from the chapter keeps the output, and a deleted output shows its name with "Output not found".
 - The description has these fields: goal, scope, out of scope, why it started, current level, how to study, and agent instructions. An agent in a new conversation opened beside the topic gets this text first.
 - References live once in the library, and a topic only links the ones it uses. Pick from the library, add a PDF file, or write a URL. References agents cannot read because no file is attached are marked "No file".
 - Reading and to-dos are lists of the whole topic. Items of a chapter name that chapter, and items without a chapter are fine too. Ticking a box saves at once.

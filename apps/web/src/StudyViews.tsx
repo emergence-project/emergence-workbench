@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { LIBRARY_RID, STUDY_ABOUT, STUDY_REF_USES, type StudyAboutKey } from '@rw/core'
+import { LIBRARY_RID, STUDY_ABOUT, STUDY_REF_USES, studyOutput, type StudyAboutKey } from '@rw/core'
 import type { SaveStudyBookBody, StudyCheckBody } from '@rw/core/contract/study'
 import { openChatInSidebar } from './agentPanelOpen'
 import { conceptsApi, libraryCalls, papersApi, STUDY_STATES, type StudyBook, type StudyConcept, type StudyRead, type StudyRef, type StudyState, type StudyTodo } from './api'
@@ -23,6 +23,7 @@ import { reviewLabel } from './noteInfoParts'
 import { qk } from './queries'
 import { go, type StudyView } from './router'
 import { RefDialog } from './StudyDialogs'
+import { ChapterOutputs } from './StudyOutputs'
 import { AddLine, Sec } from './StudyParts'
 import { chapterName, chapterTag, conceptId, groupsOf, itemsOf, nowIndex, readBody, readName, type ChapterBody, type Group, type Item } from './studyModel'
 
@@ -55,6 +56,7 @@ function ViewHead({ name, say, children }: { name: string; say?: string; childre
 
 function ReadLink({ r }: { r: StudyRead }) {
   if (r.key && !r.missing) return <TextButton title={r.title ?? r.label} onClick={() => go({ page: 'shelf', open: r.key! })}>{r.label}</TextButton>
+  if (studyOutput(r.url)) return <TextButton href={r.url} title={t('작업물 열기', 'Open the output')}>{r.label}</TextButton>
   if (r.url) return <TextButton href={r.url} target="_blank" rel="noreferrer" title={t('브라우저에서 열기', 'Open in the browser')}>{r.label} <span className="ico" aria-hidden>{Icon.external}</span></TextButton>
   return <span className={r.missing ? 'st-none' : undefined} title={r.missing ? t('references.bib에 없는 키', 'Key not in references.bib') : r.label}>{r.label}</span>
 }
@@ -156,6 +158,7 @@ export function ChapterView({ book, groups, at, phone, goOn, acts }: { book: Stu
         {c.concepts.length ? <div className="st-notes">{c.concepts.map((n, i) => <NoteCard key={n.id} n={n} busy={acts.busy} onMake={() => void make(n)}
           onCheck={(done) => void acts.check({ chapter: at, list: 'concepts', index: i, item: n.id, done })} onRemove={() => void acts.chapter(at, (x) => ({ concepts: x.concepts.filter((y) => y.id !== n.id) }))} />)}</div>
           : <p className="st-none">{t('이 장에서 정리한 노트가 여기에 쌓입니다.', 'Notes you write for this chapter gather here.')}</p>}</Sec>
+      <ChapterOutputs book={book} c={c} at={at} acts={acts} />
       <div className="st-turn">{turn(order[here - 1], true)}{turn(order[here + 1], false)}</div>
     </div>
   )

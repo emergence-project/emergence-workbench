@@ -41,7 +41,7 @@ export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
  * 하단줄: 형식(확장자) · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다.
  * 누르기 · Enter · Space는 모두 onPress다. 무엇을 하는지는 부르는 쪽이 정한다 (작업물 화면 · 받은편지함은 outputPress: 가운데 탭). at은 마우스로 누른 자리
  */
-export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, tasks, pic, onPress }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; /** 공통 묶음의 카드: 쓰는 작업들의 이름 */ tasks?: string[]; /** 대화 안 카드: 파일 경로 (chatOpen.tsx가 같은 답의 것을 모은다) */ pic?: string; onPress(el: HTMLElement, at?: Press): void }) {
+export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, menuTip, place, who = true, tasks, pic, onPress }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; menuTip?: string; place?: string; who?: boolean; /** 공통 묶음의 카드: 쓰는 작업들의 이름 */ tasks?: string[]; /** 대화 안 카드: 파일 경로 (chatOpen.tsx가 같은 답의 것을 모은다) */ pic?: string; onPress(el: HTMLElement, at?: Press): void }) {
   const last = o.versions[o.versions.length - 1], changed = changedNotes(o)
   return (
     <Card link on={on || chosen} className="ocard" data-ui="작업물 카드" data-ui-item={o.name} data-pic={pic} data-pic-rid={pic && rid} tabIndex={0} role="button" aria-pressed={picking ? chosen : undefined}
@@ -61,7 +61,7 @@ export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, 
       top={<>
         {o.state === 'waiting' && <CardTurn tip={t('기다림: 아직 보지 않음', 'Waiting: not looked at yet')} />}
         <OutputName name={o.name} tip={o.description ? `${o.name}\n${o.description}` : o.name} />
-        {!picking && menu && <CardActions onClick={(e) => e.stopPropagation()}><MoreMenu small items={menu} ui="작업물 메뉴" tip={t('보관 · 삭제 · 폴더에서 보기', 'Archive, delete, show in folder')} /></CardActions>}
+        {!picking && menu && <CardActions onClick={(e) => e.stopPropagation()}><MoreMenu small items={menu} ui="작업물 메뉴" tip={menuTip ?? t('보관 · 삭제 · 폴더에서 보기', 'Archive, delete, show in folder')} /></CardActions>}
       </>}
       bottom={<>
         <span title={GROUP_LABEL[o.group]()}>{formatLabel(o)}</span>

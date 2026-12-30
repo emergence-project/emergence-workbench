@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { conceptBaseName, STUDY_REF_USES } from '@rw/core'
+import { conceptBaseName, STUDY_REF_USES, studyOutput } from '@rw/core'
 import type { PaperRow } from '@rw/core/contract/papers'
 import type { SaveStudyBookBody } from '@rw/core/contract/study'
 import { conceptsApi, papersApi, studyApi, STUDY_STATES, type StudyBook, type StudyState } from './api'
@@ -150,7 +150,7 @@ export function OutlineDialog({ book, onClose, onDone }: { book: StudyBook; onCl
     } catch (e) { setError(said(e)); setBusy(false) }
   }
   const count = (r: Draft) => [
-    [t('목표', 'goals'), r.goals.filter((g) => g.trim()).length], [t('읽을 것', 'reading'), r.read.length],
+    [t('목표', 'goals'), r.goals.filter((g) => g.trim()).length], [t('읽을 것', 'reading'), r.read.filter((x) => !studyOutput(x.url)).length],
     [t('노트', 'notes'), r.concepts.length], [t('할 일', 'to do'), r.todo.filter((d) => d.text.trim()).length],
   ].filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ')
   return (
@@ -179,7 +179,7 @@ export function OutlineDialog({ book, onClose, onDone }: { book: StudyBook; onCl
                 <section className="st-part">
                   <h4 className="st-cap">{t('읽을 것', 'Reading')}</h4>
                   <div className="st-lines">
-                    {r.read.map((x, k) => (
+                    {r.read.map((x, k) => !studyOutput(x.url) && (
                       <div key={k} className="st-line st-read-line">
                         {x.key
                           ? <span className="st-read-name" title={x.key}>{x.label ?? papers.find((p) => p.key === x.key)?.label.split(' — ')[0] ?? x.key}</span>

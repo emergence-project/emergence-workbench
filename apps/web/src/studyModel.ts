@@ -1,4 +1,4 @@
-import { conceptFileNameOf, conceptIdOfFile } from '@rw/core'
+import { conceptFileNameOf, conceptIdOfFile, studyOutput } from '@rw/core'
 import type { StudyDraft, StudyDraftChapter } from '@rw/core/contract/studyCard'
 import type { StudyBook, StudyBookRow, StudyChapter, StudyRead, StudyState } from './api'
 import { monthDay } from './format'
@@ -85,10 +85,10 @@ export function chapterTag(groups: Group[], at: number): string {
 
 /** 읽을 것 · 할 일 하나와 그것이 적힌 곳. chapter가 null이면 딸린 장이 없는 항목 */
 export interface Item<T> { x: T; chapter: number | null; index: number }
-/** 주제의 읽을 것 · 할 일 전부: 지금 장, 그 뒤의 장, 딸린 장이 없는 것, 앞의 장 순서. 남은 것이 먼저다 */
+/** 주제의 읽을 것 · 할 일 전부: 지금 장, 그 뒤의 장, 딸린 장이 없는 것, 앞의 장 순서. 남은 것이 먼저다. 장에 이은 작업물은 장의 「작업물」에 보이므로 뺀다 (명세 181 PR 3) */
 export function itemsOf<K extends 'read' | 'do'>(b: StudyBook, list: K): Item<StudyBook[K][number]>[] {
   const now = Math.max(0, nowIndex(b.chapters))
-  const of = (chapter: number): Item<StudyBook[K][number]>[] => b.chapters[chapter]![list].map((x, index) => ({ x, chapter, index }))
+  const of = (chapter: number): Item<StudyBook[K][number]>[] => b.chapters[chapter]![list].map((x, index) => ({ x, chapter, index })).filter((i) => !('url' in i.x) || !studyOutput(i.x.url))
   const at = b.chapters.map((_, i) => i)
   const all = [...at.filter((i) => i >= now).flatMap(of), ...b[list].map((x, index) => ({ x, chapter: null, index })), ...at.filter((i) => i < now).flatMap(of)]
   return [...all.filter((i) => !i.x.done), ...all.filter((i) => i.x.done)]
@@ -97,7 +97,7 @@ export const readName = (r: StudyRead) => r.key ?? r.text ?? ''
 
 /** 「다음에 할 것」의 까닭: 그 장에 남은 것 */
 export function whyOf(c: StudyChapter): string {
-  const left = [[t('읽을 것', 'reading'), c.read.filter((x) => !x.done).length], [t('쓸 노트', 'notes to write'), c.concepts.filter((x) => x.missing).length], [t('할 일', 'to-dos'), c.do.filter((x) => !x.done).length]] as const
+  const left = [[t('읽을 것', 'reading'), c.read.filter((x) => !x.done && !studyOutput(x.url)).length], [t('쓸 노트', 'notes to write'), c.concepts.filter((x) => x.missing).length], [t('할 일', 'to-dos'), c.do.filter((x) => !x.done).length]] as const
   const said = left.filter(([, n]) => n > 0).map(([k, n]) => t(`${k} ${n}개`, `${k} ${n}`)).join(', ')
   if (said) return t(`${said}가 남았습니다.`, `Left: ${said}.`)
   return c.goals.length ? t('이 장의 학습 목표부터 봅니다.', 'Start with the learning goals.') : t('이 장의 학습 목표부터 적습니다.', 'Start by writing the learning goals.')

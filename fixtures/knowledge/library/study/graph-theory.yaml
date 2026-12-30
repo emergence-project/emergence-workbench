@@ -51,6 +51,12 @@ chapters:
         done: true
       - text: Lecture notes, week 3
         url: https://example.org/graph-theory/week3
+      - text: 색 바꾸기 횟수 그림.svg
+        url: "#/r/sample-research/outputs/2026-12-01-color-swaps"
+        done: true
+      - text: 평면 그래프 318개.csv
+        url: "#/r/sample-research/outputs/2026-11-28-planar-graphs"
+        done: true
     concepts:
       - id: discharging-method
         done: true

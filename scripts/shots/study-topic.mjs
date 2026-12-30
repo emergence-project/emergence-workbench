@@ -22,6 +22,10 @@ const { id } = await made.json()
 const book = await (await api.get(`/api/library/study/${id}`)).json()
 const saved = await api.put(`/api/library/study/${id}`, { data: { baseHash: book.hash, about: { goal: ['Recall the marker phrase'], level: ['Knows nothing yet'] }, do: [{ text: LONG }] } })
 assert(saved.ok(), await saved.text())
+const projects = (await (await api.get('/api/researches')).json()).researches
+let rid = '', output
+for (const p of projects) { const r = await api.get(`/api/researches/${p.id}/outputs`); const o = r.ok() && (await r.json()).outputs?.[0]; if (o) { rid = p.id; output = o; break } }
+assert(output, 'The sample has no output')
 const browser = await caseBrowser(chromium)
 let failed = false
 
@@ -106,6 +110,42 @@ await caseOf('study-brief', {}, async ({ page, ui, open }) => {
   await page.waitForFunction(() => true)
   for (let i = 0; i < 40 && !sent.includes('Recall the marker phrase'); i++) await page.waitForTimeout(100)
   assert(sent.includes('Recall the marker phrase'), 'The new conversation did not carry the description')
+})
+
+// 장에 이은 작업물은 그 장에 카드로 보이고 앱 안에서 열린다. 읽을 것에는 섞이지 않고, 지운 작업물은 이름이 남는다 (C7)
+await caseOf('study-outputs', {}, async ({ page, ui, open }) => {
+  await open(`/${id}/5`)
+  const sec = ui('주제 작업물'), dialog = ui('장 작업물 추가 창')
+  await sec.getByText('이 장에서 만든 작업물이 없습니다.').waitFor()
+  await sec.getByRole('button', { name: '작업물 추가' }).click()
+  await dialog.locator('select').selectOption({ value: rid })
+  await dialog.getByRole('searchbox').fill(output.name)
+  await ui('추가할 작업물 줄').first().click()
+  await page.screenshot({ path: `${out}/output-dialog.png` })
+  await dialog.getByRole('button', { name: '추가', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await sec.getByText(output.name).first().waitFor()
+  const now = await (await api.get(`/api/library/study/${id}`)).json()
+  assert.deepEqual(now.chapters[4].read.map((r) => [r.text, r.url, r.done]), [[output.name, `#/r/${rid}/outputs/${output.id}`, true]])
+  const kept = await api.put(`/api/library/study/${id}`, { data: { baseHash: now.hash, chapters: now.chapters.map((c, was) => ({ was, title: c.title, ...(c.group && { group: c.group }), state: c.state, goals: c.goals, concepts: [], do: [], read: was === 4 ? [...c.read.map(({ text, url, done }) => ({ text, url, done })), { text: 'gone.png', url: `#/r/${rid}/outputs/2026-01-01-gone`, done: true }] : [] })) } })
+  assert(kept.ok(), await kept.text())
+  await page.reload()
+  const gone = sec.locator('[data-ui="없는 작업물"]')
+  await gone.getByText('작업물을 찾지 못했습니다').waitFor()
+  await sec.getByText(output.name).first().waitFor()
+  assert.equal(await ui('공부 읽을 것 줄').count(), 0)
+  await page.screenshot({ path: `${out}/outputs.png` })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await gone.scrollIntoViewIfNeeded()
+  assert.deepEqual(await spilled(page), [])
+  await page.screenshot({ path: `${out}/outputs-phone.png` })
+  await page.setViewportSize({ width: 1200, height: 800 })
+  await gone.getByRole('button').click()
+  await page.getByRole('menuitem', { name: '이 장에서 제거' }).click()
+  await gone.waitFor({ state: 'detached' })
+  await sec.getByText(output.name).first().click()
+  await page.waitForURL((u) => u.hash === `#/r/${rid}/outputs/${output.id}`)
+  await ui('작업물 탭').waitFor()
 })
 
 const SIZES = { wide: { width: 1440, height: 900 }, small: { width: 1200, height: 735 }, narrow: { width: 900, height: 735 }, phone: { width: 390, height: 844 } }

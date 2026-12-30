@@ -3,7 +3,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { ConceptBrief } from '@rw/core/contract/concepts'
-import { studyBrief } from '@rw/core'
+import { studyBrief, studyOutput } from '@rw/core'
 import { StudyBook, StudyBooks, type StudyBookRow, type StudyConcept, type StudyRead } from '@rw/core/contract/study'
 import type { Text } from './mcp.js'
 
@@ -90,6 +90,7 @@ function readLine(r: StudyRead): string {
 export function studyChapterText(b: StudyBook, i: number): string {
   const c = b.chapters[i]
   if (!c) return UNEXPECTED
+  const read = c.read.filter((r) => !studyOutput(r.url)), made = c.read.flatMap((r) => { const o = studyOutput(r.url); return o ? [`- ${r.label} (project ${o.rid}, output ${o.id})`] : [] })
   const states = c.concepts.map(noteState)
   const n = (s: string) => states.filter((x) => x === s).length
   const part = (head: string, l: string[]) => (l.length ? ['', `## ${head}`, ...l] : [])
@@ -97,8 +98,9 @@ export function studyChapterText(b: StudyBook, i: number): string {
     `# ${b.title} (${b.id}) · chapter ${i + 1} of ${b.chapters.length}: ${c.title}`,
     `state: ${c.state}`,
     ...part(`Goals (${c.goals.length})`, c.goals.map((g) => `- ${g}`)),
-    ...part(`Read (${doneOf(c.read)})`, c.read.map(readLine)),
+    ...part(`Read (${doneOf(read)})`, read.map(readLine)),
     ...part(`Do (${doneOf(c.do)})`, c.do.map((d) => `${box(d.done)} ${d.text}`)),
+    ...part(`Outputs made for this chapter (${made.length})`, made),
     ...part(`Concept notes (${c.concepts.length}: missing ${n('missing')} · empty ${n('empty')} · draft ${n('draft')} · checked ${n('checked')})`,
       c.concepts.map((x, j) => `${box(x.done)} ${x.id}: ${states[j]}${states[j] === 'draft' && x.checked === 'changed' ? ' (changed after the user checked it)' : ''}`)),
   ].join('\n')
