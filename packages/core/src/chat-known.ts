@@ -7,6 +7,7 @@
  */
 import { DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped, xargsInner } from './chat-auto.js'
 import { evalFlags, grepOpens, qualifierRuns, qualifiers, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
+import { lessRuns } from './chat-less.js'
 import { hashesOnly, knownValue, markQuotedSubst, unknownVarArg, XARGS_WORD } from './chat-vars.js'
 import { xargsWrites } from './chat-xargs.js'
 
@@ -159,6 +160,7 @@ function progOptionWhy(prog: string, args: string[]): string | undefined {
   if (/^g?sort$/.test(prog) && abbrev(['--compress-program'])) return 'sort --compress-program'
   if (/^g?tar$/.test(prog) && (abbrev(['--to-command', '--checkpoint-action', '--use-compress-program', '--info-script', '--new-volume-script', '--rsh-command']) || args.some((a) => /^-[a-zA-Z]*[IF]/.test(a)))) return 'tar'
   if (prog === 'rsync' && (abbrev(['--rsh', '--rsync-path']) || args.some((a) => /^-[a-zA-Z]*e/.test(a)))) return 'rsync -e'
+  if (/^(less|more)$/.test(prog) && lessRuns(prog, args)) return `${prog} 옵션`
   if (prog === 'env') return envWhy(args)
   return undefined
 }

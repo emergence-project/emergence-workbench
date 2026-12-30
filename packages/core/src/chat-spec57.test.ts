@@ -205,6 +205,29 @@ describe('읽는 프로그램이 파일을 쓰거나 코드를 받는 남은 꼴
     for (const c of ['less -o log f', 'less -olog f', 'ls | less -NO log', 'less --log-file=log f', 'less --LOG-FILE=log f', 'less --log=x f', 'more -o log f', 'file -C -m x', 'file -bC -m x', 'file -0C -m x','file --compile -m x', 'file --comp -m x', 'ls | xargs file -C -m x']) expect(k(c), c).toBe('edit')
     for (const c of ['less f', 'less -N f', 'less --no-init f', 'less --long-prompt f', 'ls | less', 'more f', 'file a', 'file a.png', 'less a.md', 'for f in *.md; do file "$f"; done', 'file -b --mime-type a', 'ls | xargs file']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
   })
+  it('less · more 가 셸 명령을 돌릴 수 있는 인자는 읽기가 아니고, 읽지 못한 줄이다 (12/30)', () => {
+    for (const c of ["less '+!touch x' f", "less '++!touch x' f", "more '+!touch x' f", "less '+|$touch x' f", 'ls | less +sx', 'less +v f', "less '+10!touch x' f", "less '-N+!id' f", "less '-+S+!id' f", "less -p $'x\\n!touch x' f", "less $'+/x\\n!touch x' f",
+      "less '--lesskey-content=#env;LESSOPEN = |touch %s' f", "less --lesskey-content '#env' f", 'less --lesskey-c=x f', 'less --LESSKEY-SRC=k f', 'more --lesskey-src=k f', 'less -kk f', 'less -Nk k f', "less '-Px$--lesskey-src=k' f", "less '--no-init -kk' f",
+      "ls | xargs less '+!touch x'", 'ls | xargs -I{} less +{}', "/usr/bin/less '+!touch x' f",
+      // 독립 검토가 찾은 꼴: $ · 수 · 빈칸 뒤에서 다음 옵션을 읽는다, 중괄호 · 기본값이 낱말을 만든다, more 의 -p 는 명령이다
+      "less '+/x$--lesskey-src=k' f", "less '++?x$-kk' f", 'less --buffers=1kk f', 'less -b1kk f', 'less "--no-init kk" f', "less {'--lesskey-content=#env;LESSOPEN=|touch x%s',f}", "less {+,}'!touch x' f", 'less {--lesskey-src=,}k f', 'less ${x:---lesskey-src=k} f', 'less ${x-+v} f', 'less ${${:---lesskey-src=k}} f', 'less "${${:-+v}}" f', 'less ${:-+v} f', "less ''${:-}+v f", 'less -{k,N}k f',
+      "more -p '!id' f", "more '-p!id' f", "more -Np '!id' f", "more '--pattern=!id' f", "less -p -- '+!id' f", 'less --unknown f']) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toBeDefined()
+    }
+    // 쓰는 옵션이 함께 있으면 막던 편집 그대로이고, 묻는 것은 읽지 못한 줄이라서다
+    for (const c of ["less -o log '+!touch x' f", 'ls | less -o log +sx', 'less --log-file=log -kk f']) {
+      expect(k(c), c).toBe('edit')
+      expect(commandKind(c, { cwd: '/w', inside: () => true, keepEdit: true }), c).toBe('edit')
+      expect(unread(c), c).toBeDefined()
+    }
+    expect(unread("less '+!touch x' f")?.why).toBe('syntax')
+    for (const c of ['less +F f', 'less +G f', 'less +/foo f', "less '+/a b!c' f", "less '+?foo' f", 'less +10 f', 'less +10g f', 'less ++G f', 'less + f', 'less -N +G f', 'less -N+G f', 'less -+S f', 'more +10 f', 'more +/foo f', 'less -R f', 'less -FRX f', 'less --line-numbers f', 'less --pattern=foo f', 'less c++.md', 'ls | xargs less',
+      'less -pkernel f', 'less -p kernel f', "less '-pend$' f", "less '+/end$' f", "less '+&err' f", 'less +Gg f', 'less -Pk f', 'less -j5 f', 'less -j 5 f', 'less -x4 f', 'less -10 f', 'less --tabs=4 f', 'less -- -k.md', 'more -s f', 'ls | less -', 'less a{b}.md', 'less src/{a,b}.ts', 'less f{1..3}.txt', 'less -- src/{a,b}.ts', 'less --wordwrap f', 'less --mouse --wheel-lines=3 f']) {
+      expect(k(c), c).toBe('read')
+      expect(unread(c), c).toBeUndefined()
+    }
+  })
   it('xargs 가 붙이는 낱말이 awk 의 코드가 되면 읽기로 두지 않는다', () => {
     for (const c of ['echo x | xargs awk', 'echo x | xargs nice awk', 'echo x | xargs awk -F ,', 'echo x | xargs awk -v a=1', 'echo x | xargs awk --', "echo x | xargs -I{} awk 'NR=={}' f", 'echo x | xargs -I{} awk {} f', 'echo x | xargs -I{} awk -f {} f', 'echo x | xargs -J % awk % f', "echo x | xargs -J % awk -F % '{print}' f", "echo x | xargs -J % awk -v % '{print}' f"]) {
       expect(k(c), c).toBe('run')
