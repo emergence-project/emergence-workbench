@@ -34,6 +34,8 @@ export const mockupUrl = (dir: string, file: string) => `/api/agent-mockups/${en
 /** 보낸 댓글의 영역 그림 (attachCrop.ts) */
 export const cropUrl = (ref: string, chat?: string) => `${base}/files/crop?ref=${enc(ref)}${toOf({ chat })}`
 
+/** 서버로 정한 컴퓨터의 목록을 고칠 때 (routes/chatPlace.ts가 넘긴다) */
+const atServer = (server: boolean) => (server ? '?at=server' : '')
 export const agentChatsApi = {
   /** 앱 고치기 대화 작업 폴더의 mockups/ 파일 이름 (11/19 시안을 화면에서 바로). dir은 작업 폴더 이름(대화 id) */
   mockups: (dir: string) => req(`/api/agent-mockups/${enc(dir)}`).then((r) => json<MockupFiles>(r)),
@@ -62,11 +64,11 @@ export const agentChatsApi = {
   uploadCrop: (jpeg: Blob, to: UploadTo) => req(`${base}/files/crop?${toOf(to).slice(1)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: jpeg }).then((r) => json<ChatFileUp>(r)),
   /** 전에 올린 파일(ref)이 지금 받을 컴퓨터에 있어 다시 쓸 수 있는가 */
   uploaded: (ref: string, to: UploadTo) => req(`${base}/files?ref=${enc(ref)}${toOf(to)}`).then((r) => json<ChatFileHave>(r)).then((x) => x.have),
-  /** 맡길 에이전트 (12/14): 사람이 더하고 지우고 연결을 확인한다. found = 이 컴퓨터에서 찾은 알려진 ACP CLI */
-  acpFound: () => req('/api/acp-agents/found').then((r) => json<AcpAgentFound>(r)).then((x) => x.found),
-  acpAdd: (body: AcpAgentAddBody) => req('/api/acp-agents', send('POST', body)).then((r) => json<{ ok: true }>(r)),
-  acpRemove: (id: string) => req(`/api/acp-agents/${enc(id)}`, { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
-  acpCheck: (id: string) => req(`/api/acp-agents/${enc(id)}/check`, send('POST', {})).then((r) => json<AcpCheck>(r)),
+  /** 기기의 에이전트 (12/14): 사람이 더하고 지우고 연결을 확인한다. server = 서버의 목록을. found = 그 컴퓨터에서 찾은 알려진 ACP CLI */
+  acpFound: (server = false) => req(`/api/acp-agents/found${atServer(server)}`).then((r) => json<AcpAgentFound>(r)).then((x) => x.found),
+  acpAdd: (body: AcpAgentAddBody, server = false) => req(`/api/acp-agents${atServer(server)}`, send('POST', body)).then((r) => json<{ ok: true }>(r)),
+  acpRemove: (id: string, server = false) => req(`/api/acp-agents/${enc(id)}${atServer(server)}`, { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
+  acpCheck: (id: string, server = false) => req(`/api/acp-agents/${enc(id)}/check${atServer(server)}`, send('POST', {})).then((r) => json<AcpCheck>(r)),
   /** 중앙 대화 id와 하위 대화 (11/16) */
   central: () => req('/api/agent-central').then((r) => json<CentralState>(r)),
   /** 그 대화가 관리하는 대화 (작업 현황, 12/23) */

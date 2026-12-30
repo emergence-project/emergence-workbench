@@ -68,7 +68,7 @@ export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', 
 export const isAcp = (a: string | undefined): a is AcpSpec['id'] => a === 'codex' || a === 'gemini' || isCustomId(a)
 
 /** 사용자가 더한 에이전트의 띄우는 방법: 로그인 흔적은 모르므로 「연결 확인」(agentAcp.ts acpProbe)으로 본다. 모드는 default(묻기)가 있으면 그것으로: Antigravity는 자동 모드로 시작할 수 있다 */
-export const customSpec = (c: CustomAcp): AcpSpec => ({ id: c.id, name: c.name, bin: c.command, args: c.args, custom: true, ...(isBuiltinAcp(c.id) && AGY_INSTALL && { install: AGY_INSTALL }), loginFiles: [], loginEnv: [], modeFor: () => ['default'] })
+export const customSpec = (c: CustomAcp): AcpSpec => ({ id: c.id, name: c.name, bin: c.command, args: c.args, custom: true, ...(isBuiltinAcp(c.id) && { install: AGY_INSTALL }), loginFiles: [], loginEnv: [], modeFor: () => ['default'] })
 
 /** 그 id의 ACP 에이전트 (기본 제공 · 사용자가 더한 것, 없으면 undefined) */
 export function acpSpecOf(id: string | undefined, configDir?: string): AcpSpec | undefined {
@@ -134,8 +134,8 @@ export function keyForNew<T extends { agent?: string | undefined; cloud?: unknow
   return b
 }
 
-/** Google의 Antigravity CLI를 까는 명령 (맥 · 리눅스, antigravity.google). 윈도우의 것은 확인하지 못해 보이지 않는다 */
-const AGY_INSTALL = process.platform === 'win32' ? undefined : 'curl -fsSL https://antigravity.google/cli/install.sh | bash'
+/** Google의 Antigravity CLI를 까는 명령 (github.com/google-antigravity/antigravity-cli README) */
+const AGY_INSTALL = process.platform === 'win32' ? 'irm https://antigravity.google/cli/install.ps1 | iex' : 'curl -fsSL https://antigravity.google/cli/install.sh | bash'
 
 /** 에이전트를 띄우는 명령: 실행 파일 · 인자 · 셸 여부 · 더할 환경 */
 export interface AcpCommand { file: string; args: string[]; shell: boolean; env?: Record<string, string>; bundled?: true }
@@ -191,7 +191,7 @@ export function agentsHere(home = os.homedir(), configDir?: string): ChatAgents[
   for (const c of readCustomAcp(configDir)) {
     const cmd = acpCommand(customSpec(c), configDir)
     const version = cmd ? versionOf({ ...cmd, args: [] }) : undefined
-    out.push({ id: c.id, name: c.name, installed: !!cmd, ...(version && { version }), ...(c.checked && { ...(c.checked.state !== 'error' && { login: c.checked.state === 'ok' }), checked: c.checked }), custom: true, ...(isBuiltinAcp(c.id) && { builtin: true as const, ...(!cmd && AGY_INSTALL && { install: AGY_INSTALL }) }), command: [c.command, ...c.args].join(' ') })
+    out.push({ id: c.id, name: c.name, installed: !!cmd, ...(version && { version }), ...(c.checked && { ...(c.checked.state !== 'error' && { login: c.checked.state === 'ok' }), checked: c.checked }), custom: true, ...(isBuiltinAcp(c.id) && { builtin: true as const, ...(!cmd && { install: AGY_INSTALL }) }), command: [c.command, ...c.args].join(' ') })
   }
   // 기본 제공을 먼저, Gemini CLI는 선택이라 그 뒤에
   const rank = (a: (typeof out)[number]) => (a.id === 'gemini' ? 1 : a.custom && !a.builtin ? 2 : 0)

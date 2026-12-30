@@ -1,4 +1,4 @@
-// Claude 말고 대화 · 방을 맡는 실행기 고르기 (agentChatsBase.ts에서 나눔): Codex · Gemini, 사용자가 더한 ACP 에이전트 (x-이름, 12/14 설정 › 에이전트 › 맡길 에이전트)
+// Claude 말고 대화 · 방을 맡는 실행기 고르기 (agentChatsBase.ts에서 나눔): Codex · Gemini, 사용자가 더한 ACP 에이전트 (x-이름, 12/14 설정 › 에이전트 › 에이전트 계정)
 import type { AgentRunner } from './agentRun.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -19,6 +19,6 @@ export function otherRunnerOf(d: OtherRunners, agent: string | undefined): Agent
   if (agent === 'codex' || agent === 'gemini') return d.others?.[agent]
   if (!agent?.startsWith('x-')) return undefined
   const r = d.otherFor?.(agent)
-  if (!r) throw new WorkbenchError(404, t(`${agent.slice(2)}는 설정 › 에이전트의 맡길 에이전트에 없습니다`, `${agent.slice(2)} is not under Agents to hand work to in Settings › Agents`))
+  if (!r) throw new WorkbenchError(404, t(`${agent.slice(2)}는 이 기기의 에이전트 목록에 없습니다. 설정 › 에이전트 › 에이전트 계정에서 추가하세요`, `${agent.slice(2)} is not in this device's list of agents. Add it under Settings › Agents › Agent accounts`))
   return r
 }

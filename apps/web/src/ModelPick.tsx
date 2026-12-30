@@ -110,7 +110,7 @@ export function ModelMenu({ settings, account, fixed, here = false, noAgent, onS
     ? { text: t('로그인 풀림', 'Signed out'), to: troubleRoute(now, 'login') }
     : why && { text: `${agentName(about)} ${TROUBLE_NAME[why]}${server ? ` · ${server}` : ''}`, to: troubleRoute(about, why),
       // 서버의 목록은 이 컴퓨터의 설정에서 고치지 못한다: 링크로 보내면 이 컴퓨터에 더하고도 그대로다
-      ...(why === 'absent' && server && { tip: t(`${server}의 앱에서 설정 › 에이전트 › 맡길 에이전트에 추가하세요`, `Add it in the app on ${server}, under Settings › Agents › Agents to hand work to`) }) }
+      ...(why === 'absent' && server && { tip: t(`${server}의 앱에서 설정 › 에이전트 › 에이전트 계정에 추가하세요`, `Add it in the app on ${server}, under Settings › Agents › Agent accounts`) }) }
   // kind는 「대화 종류 · 계정」: 여기서는 계정 이름만
   const follow = t('설정을 따름', 'Follow settings') + (account ? account.kind.slice(account.kind.indexOf(' · ')) : '')
   const picked = account?.follows ? undefined : account?.accounts.find((x) => x.id === account.id)

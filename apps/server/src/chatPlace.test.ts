@@ -191,6 +191,31 @@ describe('대화를 서버에서', () => {
     await app.close()
   }, 30_000)
 
+  it('?at=server를 붙인 더하기 · 삭제 · 연결 확인만 서버로 넘기고, 에이전트의 것은 넘기지 않으며, 서버가 없으면 이 컴퓨터에 하지 않는다 (12/30)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac mini', url: 'https://studio.example.ts.net' })
+    const calls: string[] = []
+    const fake: typeof fetch = async (input, init) => { calls.push(`${init?.method} ${String(input)}`); return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } }) }
+    const app = buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const add = (q: string, headers = {}) => app.inject({ method: 'POST', url: `/api/acp-agents${q}`, payload: { name: 'OpenCode' }, headers })
+    const mine = async () => (await app.inject({ method: 'GET', url: '/api/agent-chats/agents?here=1' })).json().agents.some((a: { id: string }) => a.id === 'x-OpenCode')
+    expect((await add('?at=server', { 'x-rw-agent': 'codex' })).statusCode).toBe(403)
+    expect(calls).toEqual([])
+    expect((await add('?at=server')).statusCode).toBe(200)
+    await app.inject({ method: 'POST', url: '/api/acp-agents/x-OpenCode/check?at=server' })
+    await app.inject({ method: 'DELETE', url: '/api/acp-agents/x-OpenCode?at=server' })
+    const S = 'https://studio.example.ts.net/api/acp-agents'
+    expect(calls).toEqual([`POST ${S}?at=server`, `POST ${S}/x-OpenCode/check?at=server`, `DELETE ${S}/x-OpenCode?at=server`])
+    expect(await mine()).toBe(false)
+    fs.rmSync(path.join(backup, '_settings/server.yaml'))
+    expect((await add('?at=server')).statusCode).toBe(409)
+    expect(await mine()).toBe(false)
+    expect((await add('')).statusCode).toBe(200)
+    expect(await mine()).toBe(true)
+    expect(calls).toHaveLength(3)
+    await app.close()
+  }, 30_000)
+
   it('이 맥에서 도는 대화 하나를 읽어도 「이 맥」(local)이 적힌다 (12/30)', async () => {
     const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
     writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })

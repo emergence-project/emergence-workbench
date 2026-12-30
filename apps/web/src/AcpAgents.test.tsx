@@ -13,14 +13,14 @@ function draw(o: { place?: ReturnType<typeof place>; here?: string[] }) {
   // here를 붙이지 않고 물은 답: 서버를 쓰는 맥에서는 서버의 목록이다
   q.setQueryData(qk.agentKinds, [custom('ServerOnly')])
   if (o.here) q.setQueryData(qk.agentKindsHere, o.here.map(custom))
-  return renderToStaticMarkup(<QueryClientProvider client={q}><AcpAgents onSaved={() => {}} /></QueryClientProvider>)
+  return renderToStaticMarkup(<QueryClientProvider client={q}><AcpAgents at="here" name="이 컴퓨터" nameEn="this computer" onSaved={() => {}} /></QueryClientProvider>)
 }
 
 describe('이 컴퓨터의 설정은 처음부터 이 컴퓨터의 목록을 본다', () => {
   it('기기 정보를 읽는 동안 서버의 에이전트와 삭제 단추가 나오지 않는다', () => {
     const h = draw({})
     expect(h).not.toContain('ServerOnly')
-    expect(h).not.toContain('aria-label="삭제"')
+    expect(h).not.toContain('에이전트 삭제')
     expect(h).toContain('읽는 중…')
   })
   it('기기 정보보다 이 컴퓨터의 목록이 먼저 오면 그것을 보인다', () => {

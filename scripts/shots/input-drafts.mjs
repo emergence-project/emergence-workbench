@@ -1649,6 +1649,22 @@ try {
     await eventually(() => opened().length === 1, 'Another agent could not be sent')
     assert.equal(opened()[0].body.agent, 'codex')
   })
+  // 기기 정보를 읽는 동안의 에이전트 계정 화면 (12/30 검토): here=1 없이 물으면 서버가 답한다. 이 컴퓨터의 설정에 그 목록과 삭제 단추가 나오지 않는다
+  await caseOf('agent-accounts-never-show-server-list-while-loading', async (page) => {
+    const row = (name) => ({ id: `x-${name}`, name, installed: true, custom: true, command: 'x acp' })
+    let release = /** @type {(value?: unknown) => void} */ (() => {})
+    const held = new Promise((done) => { release = done })
+    await page.route(`${base.origin}/api/chat-place`, async (route) => { await held; await route.fallback() })
+    await page.route(`${base.origin}/api/agent-chats/agents`, (route) => route.fulfill({ json: { agents: [row('ServerOnly')] } }))
+    await page.route(`${base.origin}/api/agent-chats/agents?here=1`, (route) => route.fulfill({ json: { agents: [row('HereOnly')] } }))
+    try {
+      await page.goto(`${base.href}#/settings/agents/accounts`)
+      const table = page.locator('[data-ui="기기의 에이전트"]')
+      await table.getByText('HereOnly', { exact: true }).waitFor()
+      assert.equal(await table.getByText('ServerOnly').count(), 0, "The server's agents showed in this computer's settings")
+      assert.equal(await table.locator('[data-ui="에이전트 삭제"]').count(), 1, 'Only the agent on this computer can be deleted')
+    } finally { release() }
+  })
   // 상단바 「서버 화면 열기」 (11/30 저장 · 서버 1단계, 9b 추천안): 보내지 않은 글이 있으면 다른 출처(서버)로 넘어가지 않고 알린다.
   // 예제 모드는 이 컴퓨터가 서버라 버튼이 없으므로, 다른 컴퓨터가 서버이고 닿는다고 답을 바꾼다
   await caseOf('server-link-keeps-unsent-draft', async (page) => {

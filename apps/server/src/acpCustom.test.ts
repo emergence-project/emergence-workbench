@@ -140,7 +140,7 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
     try { expect((await acpProbe(spec)).state).toBe('login') } finally { delete process.env.FAKE_AUTH }
     const gone = await acpProbe(customSpec({ id: 'x-Gone', name: 'Gone', command: path.join(dir, 'nope'), args: [] }))
     expect(gone.state).toBe('error')
-    expect(gone.error).toMatch(/맡길 에이전트|Agents to hand work to/)
+    expect(gone.error).toMatch(/에이전트 표에서 설치|agents table/)
   })
 
   it('대화: Codex · Gemini와 같은 ACP 실행기로 돌고, 지운 에이전트는 Claude로 몰래 돌리지 않는다', async () => {
@@ -151,7 +151,7 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
     expect(JSON.stringify(out)).toContain('hi from custom')
     expect(otherRunnerOf({ otherFor: () => run }, 'x-Fake')).toBe(run)
     expect(otherRunnerOf({}, 'claude-code')).toBeUndefined()
-    expect(() => otherRunnerOf({ otherFor: () => undefined }, 'x-Gone')).toThrow(/맡길 에이전트|Agents to hand work to/)
+    expect(() => otherRunnerOf({ otherFor: () => undefined }, 'x-Gone')).toThrow(/에이전트 목록에 없습니다|list of agents/)
   })
 
   it('방: @이름은 방에 있는 더한 에이전트만 부른다 (대소문자 없이)', () => {
