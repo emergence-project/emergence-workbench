@@ -39,6 +39,8 @@ import { envDeps, envFoldersOf } from './envFolders.js'
 import type { AppWork } from '../appWorktree.js'
 import { claudeAgentRunner } from '../agentRunner.js'
 import { KEEPER_SWITCH, keeperFits } from '../agentKeeper.js'
+import { CHAT_TOOL_HEADER } from '../restartHold.js'
+import { injectFetch } from '../injectFetch.js'
 import type { RunInput } from '../agentRun.js'
 import { claudeMcpStore, sampleMcpStore } from '../agentMcp.js'
 import { registerAgentMcp } from './agentMcp.js'
@@ -98,20 +100,6 @@ export const CHAT_LIMIT = 3
 /** 이 컴퓨터의 여유를 다시 재고 줄 선 대화를 시작해 보는 간격 */
 const MEMORY_EVERY = 15_000
 
-/** 앱 MCP가 같은 프로세스에서 앱 API를 부를 때: 네트워크 대신 fastify inject */
-function injectFetch(app: FastifyInstance): typeof fetch {
-  return (async (url: string | URL | Request, init?: RequestInit) => {
-    const u = new URL(typeof url === 'string' ? url : url instanceof URL ? url.href : url.url)
-    const res = await app.inject({
-      method: (init?.method ?? 'GET') as 'GET',
-      url: u.pathname + u.search,
-      headers: init?.headers as Record<string, string> | undefined,
-      ...(init?.body !== undefined && { payload: init.body as string }),
-    })
-    return new Response(res.body, { status: res.statusCode, headers: { 'content-type': String(res.headers['content-type'] ?? 'application/json') } })
-  }) as typeof fetch
-}
-
 /** 중앙 메모 파일 (시안 §9 ⑤): 개인 저장소가 있으면 agent/central-memo.md로 두고 써지면 올린다, 없으면 이 컴퓨터 설정 폴더 */
 const MEMO_PATH = 'agent/central-memo.md'
 /** 의도 장부 (agentCentralReview.ts, 11/23): 사용자의 말 그대로라 공개 저장소가 아닌 개인 저장소에, 메모 옆 */
@@ -165,7 +153,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const made = madeNote(registry.ui, rids.map((r) => { try { return { id: r, formats: ctx.taskWbOf(r).readResearch().outputFormats } } catch { return { id: r } } }))
     return { library: c?.rid === LIBRARY_RID, made, ...(ctx.agentChats?.noteToolsOff(id) ?? { notesOff: true }),...(!debating(id) && keptTools(id, () => fieldTools(wbs(), registry.libraryPath))) }
   }
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), ...(!appChat && (central || chat) && { forms: () => myFormsText(registry.configDir) }), guided: guidedChat(appChat ?? chat, central),
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app, { [CHAT_TOOL_HEADER]: '1' }), during: async (run) => ctx.agentChats ? ctx.agentChats.duringTool(chat ?? appChat, run) : run(), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), ...(!appChat && (central || chat) && { forms: () => myFormsText(registry.configDir) }), guided: guidedChat(appChat ?? chat, central),
     wroteRecord: (rid, target, entry) => { const id = chat ?? appChat; if (id) ctx.agentChats?.noteWrote(id, wroteOf(rid, target, entry)) } })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
@@ -207,9 +195,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const customRunners = new Map<string, AgentRunner>() // Antigravity와 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
   const working = new Set<string>()
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
+  const keepers = path.join(registry.configDir, 'keepers')
+  const keeper = !runner && (ctx.opts.agentKeeper || ctx.opts.appRepo?.steps?.canRestart()) && keeperFits(keepers) ? { root: keepers, on: () => fs.existsSync(path.join(registry.configDir, KEEPER_SWITCH)), quits: () => !!ctx.opts.agentKeeper?.quits } : undefined
   const chats: ProposeCardChats = new ProposeCardChats({
     dir: path.join(registry.configDir, 'agent-chats'), uploads,
-    ...(!runner && (ctx.opts.agentKeeper || ctx.opts.appRepo?.steps?.canRestart()) && keeperFits(path.join(registry.configDir, 'keepers')) && { keeper: { root: path.join(registry.configDir, 'keepers'), on: () => fs.existsSync(path.join(registry.configDir, KEEPER_SWITCH)), quits: () => !!ctx.opts.agentKeeper?.quits } }),
+    ...(keeper && { keeper }),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
     ...(!runner && { geminiForNew: () => geminiForNew(registry.configDir), customIds: () => readCustomAcp(registry.configDir).map((x) => x.id), otherFor: (agent: string) => {
@@ -267,7 +257,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     ...(prInApp && { prInApp }),
     ...(ctx.opts.appRepo && { prOnGithub: prReader(realGh, ctx.opts.appRepo.root), prOnMain: mainPrChecker(ctx.opts.appRepo.root) }),
     // 다시 시작을 기다리는 동안 저절로 여는 새 차례는 줄을 선다 (routes/settings.ts가 기다림을 시작 · 끝낸다). 다시 시작을 건 뒤에는 모두
-    holding: () => (!ctx.restartHold?.queues() ? false : ctx.restartHold.called ? 'closing' : true),
+    // 백그라운드 실행기를 켰으면 새 차례도 다시 켠 뒤 이어지므로 줄 세우지 않는다 (명세 162)
+    holding: () => ctx.restartHold?.holding(keeper?.on()) ?? false,
     recordAnswer: (rid, rec, text, edits) => {
       const changed = edits.length ? [t('고친 곳 (아래 「고친 곳 검토」에서 승인. 내가 쓴 문단은 제안으로 남아, 받아야 노트에 씁니다):', 'Changed (approve under "Review changes" below; paragraphs you wrote stay as suggestions until you take them):'), ...edits.map((e) => `- ${e.file} +${e.added} −${e.removed}`)].join('\n') : ''
       agentAnswer(ctx.recordsRoot(rid), rec.target, rec.id, 'claude', [text, changed].filter(Boolean).join('\n\n'))

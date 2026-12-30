@@ -1,6 +1,7 @@
 /** 대화를 바꾸지 않고 읽는 것 (agentChats.ts에서 나눔): 목록 · 하나 · 앱 밖에서 이어 보기 · 일하는 대화 · 다시 시작이 기다릴 대화 */
 import fs from 'node:fs'
-import type { Chat, ChatRow, QueueWhy, WorkState } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID } from '@rw/core/contract/agentChats'
+import type { Chat, ChatItem, ChatRow, QueueWhy, WorkState } from '@rw/core/contract/agentChats'
 import { canShelve, chatBusy, type ChatHeld } from './chatShelf.js'
 import { accountEnv } from './claudeAccounts.js'
 import { inList } from './agentChatsList.js'
@@ -10,6 +11,10 @@ import { interruptedCommands } from './agentInterrupted.js'
 import { readJsonKeepingCorrupt } from './fsutil.js'
 import { LIVE, rowOf, wireOf, type Stored } from './agentChatsBase.js'
 import { AgentChatsRun } from './agentChatsRun.js'
+import { COMMAND_GRACE_MS } from './restartHold.js'
+
+/** 앱 안에서 답하는 중인 검토 · 단체방 구성원의 줄 */
+const answering = (it: ChatItem): boolean => (it.kind === 'review' || it.kind === 'member') && it.text === undefined && !it.error
 
 export abstract class AgentChatsView extends AgentChatsRun {
   /** 줄 선 대화들의 까닭 (줄은 하나라 모두 같다). 다시 시작을 기다리는 것이면 없다 */
@@ -90,14 +95,33 @@ export abstract class AgentChatsView extends AgentChatsRun {
    * 다시 시작이 기다릴 대화 (11/28): running = 차례가 도는 대화, background = 차례는 끝났지만 뒤에서 명령(계산 등)이 도는 대화.
    * command = running 가운데 지금 명령의 결과를 기다리는 대화: 다시 켜면 「끊긴 명령」이 될 것이 있는 대화다 (agentInterrupted.ts와 같은 판단).
    * 허락 · 계획 카드를 기다리는 대화는 세지 않는다: 다시 켜도 카드가 남고 답하면 이어 간다 (agentAskRestore.ts)
+   * 에이전트 백그라운드 실행기 아래의 대화도 세지 않는다: 다시 켜도 차례와 계산이 이어진다 (명세 162). 앱 안에서 도는 것만 센다:
+   * tools = 앱 도구가 도는 대화 (도구마다 COMMAND_GRACE_MS까지), 그 대화에서 답하는 중인 검토 · 단체방 구성원은 전처럼 running
    */
-  restartHolds(): { running: number; background: number; command: number } {
-    let running = 0, background = 0, command = 0
+  restartHolds(): { running: number; background: number; command: number; tools: number } {
+    let running = 0, background = 0, command = 0, tools = 0
     for (const c of this.chats.values()) {
+      if (c.keep && this.sessions.get(c.id)?.keeper && !(c.state === 'running' && c.items.some(answering))) {
+        if ([...this.toolRuns.get(c.id) ?? []].some((r) => Date.now() - r.at < COMMAND_GRACE_MS)) tools++
+        continue
+      }
       // 뒤에서 명령이 도는 대화는 차례가 돌든 아니든 계산 쪽으로 센다 (11/29 검토): 차례로만 세면 상한 뒤 다시 시작해 그 계산이 끊긴다
       if (c.live && (c.tasks ?? 0) > 0) background++
       else if (c.state === 'running') { running++; if (interruptedCommands(c.items).length) command++ }
     }
-    return { running, background, command }
+    return { running, background, command, tools }
+  }
+  /** 도는 차례나 뒤에서 도는 계산이 있는 대화 수. 다시 켜도 이어지는 것까지 센다: 「쉬는 때」의 판단 (명세 162) */
+  workingNow(): number { return [...this.chats.values()].filter((c) => c.state === 'running' || (c.live && (c.tasks ?? 0) > 0)).length }
+
+  /** 대화마다 지금 도는 앱 도구와 시작한 때 */
+  private readonly toolRuns = new Map<string, Set<{ at: number }>>()
+  /** 앱 도구 하나를 돌리는 동안 적어 둔다 (routes/agentChats.ts mcpFor). id가 없으면 중앙 대화의 도구다 */
+  async duringTool<T>(chat: string | undefined, run: () => T | Promise<T>): Promise<T> {
+    const id = chat ?? [...this.chats.values()].find((c) => c.rid === CENTRAL_RID && this.sessions.has(c.id))?.id
+    if (!id) return run()
+    const runs = this.toolRuns.get(id) ?? new Set(), mark = { at: Date.now() }
+    this.toolRuns.set(id, runs.add(mark))
+    try { return await run() } finally { runs.delete(mark); if (!runs.size) this.toolRuns.delete(id) }
   }
 }

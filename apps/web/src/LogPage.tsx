@@ -133,7 +133,7 @@ function Reviews({ rid, list }: { rid: string; list: ProjectInfo['reviews'] }) {
   for (const r of list) by.set(r.status, [...(by.get(r.status) ?? []), r])
   return (
     <section className="todo-sec" data-ui="검토 대기 문서">
-      <div className="todo-sec-h">{t('검토 대기 문서', 'Documents awaiting review')} <span className="rail-count">{list.length}</span> <span className="muted">{t('물리·수학 검토는 사용자만', 'Only the user does physics and math review')}</span></div>
+      <div className="todo-sec-h">{t('검토 대기 문서', 'Documents awaiting review')} <span className="rail-count">{list.length}</span> <span className="muted">{t('내용 검토는 사용자만', 'Only the user reviews the content')}</span></div>
       {[...by].map(([st, docs]) => (
         <details key={st} className="review-group">
           <summary><b>{reviewStatusLabel(st)}</b> {docs.length}</summary>

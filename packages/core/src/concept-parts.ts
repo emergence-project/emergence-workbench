@@ -3,7 +3,7 @@
  * 서버(agentSuggestParts.ts)가 이 단위로 제안을 만들고, 화면(「수정 검토」 패널)이 접힌 제안의 이름을 여기서 얻는다
  */
 
-/** 빈 틀(CONCEPT_TEMPLATE)의 채우지 않은 자리: 글 없는 번호나 글머리표, 빈 증명 */
+/** 성질 절의 채우지 않은 자리: 글 없는 번호나 글머리표, 빈 증명 */
 export const isBlankSlot = (block: string): boolean => /^(?:\d+[.)]|[-*+]|\*\*(?:Proof|증명)\.?\*\*\s*∎?)$/.test(block.trim())
 
 const HEADING = /^#{1,6}\s/
