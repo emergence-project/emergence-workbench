@@ -3,7 +3,7 @@
  * 프로젝트마다 하나, 이름은 프로젝트 이름. 프로젝트를 처음 열 때 앱이 만들고(ensureMain), 첫 지시는 빈 프로젝트면 인터뷰(명세 171), 아니면 프로젝트 기본 점검이다.
  * 다른 대화를 열거나 대신 답하지 않는다. 저절로 보관하지 않는다(agentCentral.ts tidy). 목록은 「주 대화」 묶음에 고정(AgentChatList.tsx)
  */
-import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_RID, SUBJECTS_FILE } from '@rw/core'
 import { AgentId, APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
 import type { ProjectState } from '@rw/core/contract/research'
 import { closeAccountCards, LIVE, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
@@ -22,7 +22,7 @@ export interface MainHost {
   title(rid: string): string
   /** 프로젝트 진행 상태 (등록 설정, 없으면 진행) */
   state(rid: string): ProjectState
-  /** 아직 지침 · 노트 · 작업이 없는 프로젝트인가 (projectBare.ts) */
+  /** 아직 지침 · 노트 · 작업이 없는 프로젝트인가 (projectBare.ts). 라이브러리는 분류 · 개념노트 · 논문 (libraryGuides.ts) */
   bare(rid: string): boolean
   /** 에이전트가 사용자에게 쓸 말 */
   lang(): Lang
@@ -50,7 +50,7 @@ const MAIN_RULES = [
   'The user asks you about any task of this project. Do short work yourself: task_read, then task_report and task_run_add with its taskId when no conversation holds the task. For longer work, open a sub-conversation with chat_open; for an existing task that no conversation holds, pass its taskId and do not copy what the task file says. When the user wants tasks written down but not started, use task_propose if you have it, one card per task: it lists what a good task says, and creating a task starts nothing.',
   'You do not answer for or change other conversations. Do not decide research directions or topic value; the user does.',
 ]
-const langName = (lang: Lang): string => (lang === 'en' ? 'English' : 'Korean')
+export const langName = (lang: Lang): string => (lang === 'en' ? 'English' : 'Korean')
 export const mainTask = (lang: Lang): string => [
   MAIN_ROLE,
   `First run a basic check of the project and report it in ${langName(lang)}:`,
@@ -87,6 +87,19 @@ export const libraryTask = (lang: Lang): string => [
   '1. Check the concept notes with library_check and summarize each list it returns.',
   '2. Look over the papers with library_search (kind: paper): note papers without a PDF, a year or authors, and papers that no concept note or project uses, as far as the tools show.',
   '3. Propose fixes, most useful first. Make only the fixes the user approves.',
+  ...MAIN_RULES,
+].join('\n')
+/** 빈 라이브러리의 인터뷰 (명세 171): 화면에 보이는 말과 첫 지시. 문헌까지 이 하나로 정한다 */
+const libraryInterviewText = () => t('이 라이브러리를 무엇으로 채울지 저에게 몇 가지 물어보고, 답을 분류와 노트 규칙으로 제안해 주세요.', 'Ask me a few questions about what this library will hold, then propose its subjects and note rules from my answers.')
+export const libraryInterviewTask = (lang: Lang): string => [
+  LIBRARY_ROLE,
+  `The library is empty and the user is starting it. Do not run a basic check. Interview the user briefly in ${langName(lang)}, then turn the answers into proposals:`,
+  '1. Read the concept note rules first with rules (part: "concepts"). Never ask for what is already decided there.',
+  '2. Ask with the question card (AskUserQuestion), at most three questions at once: (a) which topics the notes and papers here will cover, (b) what kinds of concepts the notes will explain, for example a thing and its properties, a law or theorem and why it holds, a method and its steps, a quantity and how it is measured, or an event and its causes, (c) which language the titles and text use. Use everyday words and fit the choices to the topics. Do not assume the topic is physics or mathematics. Give each question a choice such as "Not decided yet". Without a question card, ask the same questions as text and end your turn.',
+  '3. At most one more round, and only when an answer leaves something open that would change the proposals. Every question may be skipped: for a skipped one, propose nothing and keep the app\'s usual way.',
+  `4. Propose from the answers with guide_propose, one card each: the first subjects (${SUBJECTS_FILE}; the same subjects serve notes and papers), and the concept note rules (README.md, short edits to its concepts section) when the answers change them: the language, or the table of sections to add for each kind of concept. The app's rules give every note a summary, Definition, Examples and Applications; keep that structure unless the user asks for another. A library with older rules may set none: then propose this structure in one edit. When the user named a kind of concept that the table lacks, add one row with at most three sections. When the rules already cover the answers, open no card for them and say so.`,
+  '5. Write only what the user said. Subject names may come from the topics the user named; do not add topics of your own. Nothing is written until the user approves a card, so do not edit these files yourself. Open the cards in the same turn, say in one or two lines what they hold, and end your turn.',
+  'After the user has answered the cards, say in one line what the user can do next, such as making the first note or adding a paper.',
   ...MAIN_RULES,
 ].join('\n')
 const roleOf = (rid: string): string => (rid === LIBRARY_RID ? LIBRARY_ROLE : MAIN_ROLE)
@@ -179,8 +192,8 @@ export function yieldMain(h: MainHost, c: Stored): boolean {
   return true
 }
 
-/** 인터뷰로 시작할 프로젝트인가 (명세 171): 앞선 주 대화가 없고(보관 · 새로 시작으로 물러난 것도 센다) 지침 · 노트 · 작업이 없다. id = 지금 여는 주 대화 */
-export const interviews = (h: MainHost, rid: string, id?: string): boolean => rid !== LIBRARY_RID && rid !== CENTRAL_RID
+/** 인터뷰로 시작할 프로젝트인가 (명세 171): 앞선 주 대화가 없고(보관 · 새로 시작으로 물러난 것도 센다) 지침 · 노트 · 작업이 없다. 라이브러리는 분류 · 개념노트 · 논문이 없다. id = 지금 여는 주 대화 */
+export const interviews = (h: MainHost, rid: string, id?: string): boolean => rid !== CENTRAL_RID
   && ![...h.chats.values()].some((c: Followed) => c.rid === rid && c.id !== id && (c.main || c.wasMain || c.retired)) && h.bare(rid)
 
 /** 아직 열어 보지 않은 주 대화를 처음 열 때 (화면의 길, 보내기 카드가 넘길 때도): 인터뷰나 기본 점검을 시작한다. 이미 시작했으면 그대로 */
@@ -189,18 +202,20 @@ export function openMain(h: MainHost, id: string): Chat {
   if (!c.unopened) return wireOf(c)
   const ask = interviews(h, c.rid, id)
   delete c.unopened
-  if (ask) return h.send(id, interviewText(), interviewTask(h.lang()))
+  if (ask) return startInterview(h, id, c.rid)
   return c.rid === LIBRARY_RID ? h.send(id, libraryText(), libraryTask(h.lang())) : h.send(id, mainText(), mainTask(h.lang()))
 }
 
 /** 사용자가 인터뷰를 고름 (「에이전트와 만들기」, 명세 171): 조건을 보지 않고 주 대화를 열어 묻는다. 이미 쓰던 주 대화가 있으면 거기서 묻는다 */
 export function interviewMain(h: MainHost, rid: string): Chat {
-  if (rid === LIBRARY_RID) throw new WorkbenchError(400, t('라이브러리는 아직 인터뷰하지 않습니다', 'The library has no interview yet'))
   const id = ensureMain(h, rid)?.id ?? [...h.chats.values()].find((c) => c.rid === rid && c.main && !c.machine && !c.archived)?.id
   if (!id) throw new WorkbenchError(409, t('완료한 프로젝트라 주 대화를 만들지 않습니다. 진행으로 바꾼 뒤 하세요', 'The project is done, so no main conversation is made. Set it back to active first'))
   delete h.must(id).unopened
-  return h.send(id, interviewText(), interviewTask(h.lang()))
+  return startInterview(h, id, rid)
 }
+
+const startInterview = (h: MainHost, id: string, rid: string): Chat =>
+  rid === LIBRARY_RID ? h.send(id, libraryInterviewText(), libraryInterviewTask(h.lang())) : h.send(id, interviewText(), interviewTask(h.lang()))
 
 /**
  * 열어 보지 않은 주 대화에 온 이 말이 기본 점검을 시작시키나 (12/28 피드백): 사용자의 말만. 중앙이 전한 말(relayed)은 그 말만 전하고
