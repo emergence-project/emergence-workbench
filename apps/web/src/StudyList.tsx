@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { t } from './i18n'
+import { TitleText } from './parts/cardParts'
 import { Button } from './parts/Button'
 import { Card } from './parts/Card'
 import { Empty } from './parts/Empty'
@@ -54,7 +55,7 @@ function Block({ x, colors }: { x: Topic; colors: ReturnType<typeof monoColors> 
     <Card link className="st-block" data-ui="공부 주제 블럭" data-ui-item={b.title} onClick={() => go({ page: 'study', book: b.id })}>
       <Mono b={b} colors={colors} />
       <span className="st-b-name"><button type="button" className="st-name" title={b.title}>{b.title}</button>{b.summary && <small title={b.summary}>{b.summary}</small>}</span>
-      <span className="st-b-now">{now && <><span className="st-cap">{state === '시작 전' ? t('첫 장', 'First chapter') : t('지금', 'Now')}</span><span title={now.title}>{now.title}</span></>}</span>
+      <span className="st-b-now">{now && <><span className="st-cap">{state === '시작 전' ? t('첫 장', 'First chapter') : t('지금', 'Now')}</span><span title={now.title}><TitleText text={now.title} /></span></>}</span>
       <span className="st-b-steps">{b.parts.length ? <><Steps parts={b.parts} max={STEPS} /><span>{countOf(b)}</span></> : t('장 없음', 'No chapters')}</span>
       <span className="st-b-last">{state === '멈춤' && <Tag>{STATE_NAME[state]}</Tag>}{state === '끝냄' ? `✓ ${STATE_NAME[state]}` : last ? dayName(last) : STATE_NAME[state]}</span>
       <GoOn b={b} className="st-b-go" />

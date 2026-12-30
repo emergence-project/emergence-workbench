@@ -312,30 +312,31 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
 /**
  * 알림은 몰려서 온다(저장 한 번, 에이전트가 파일 여러 개를 한꺼번에 바꿀 때). 첫 알림은 바로 다시 받고,
  * 그 뒤 잠깐(0.4초) 동안 온 키는 모았다가 한 번에(겹침 없이) 다시 받는다.
+ * 받는 중인 자료는 겹쳐 요청하지 않는다. 받는 중인 답에는 이 알림의 변경이 없을 수 있으므로, 끝난 뒤 한 번 더 받는다.
+ * (겹쳐 받으면 느린 목록의 요청이 쌓이고 다른 자료까지 그 뒤에 줄을 서, 화면이 1분 넘게 옛 내용에 머문다)
  */
 export function batchInvalidation(client: QueryClient, wait = 400) {
   let pending: QueryKey[] = []
+  /** 알림이 왔을 때 이미 받고 있던 자료 (자료 하나씩, 끝나면 다시 받는다) */
+  let held = new Map<string, QueryKey>()
   let timer: ReturnType<typeof setTimeout> | undefined
   const run = (keys: QueryKey[]) => {
-    const seen = new Set<string>()
-    for (const key of keys) {
-      const id = JSON.stringify(key)
-      if (seen.has(id)) continue
-      seen.add(id)
-      void client.invalidateQueries({ queryKey: key })
-    }
+    const filters = [...new Map(keys.map((k) => [JSON.stringify(k), { queryKey: k, exact: false }])).values(), ...[...held.values()].map((k) => ({ queryKey: k, exact: true }))]
+    // 이번에 새로 시작하는 요청을 받는 중으로 세지 않게, 다시 받기 전에 먼저 모두 살핀다
+    held = new Map(filters.flatMap((f) => client.getQueryCache().findAll({ ...f, type: 'active', fetchStatus: 'fetching' })).map((q) => [q.queryHash, q.queryKey]))
+    for (const f of filters) void client.invalidateQueries(f, { cancelRefetch: false })
   }
   const close = () => {
     const keys = pending
     pending = []
-    if (keys.length) { run(keys); timer = setTimeout(close, wait) } else timer = undefined
+    if (keys.length || held.size) { run(keys); timer = setTimeout(close, wait) } else timer = undefined
   }
   return {
     add(keys: QueryKey[]) {
       if (!keys.length) return
       if (timer === undefined) { run(keys); timer = setTimeout(close, wait) } else pending.push(...keys)
     },
-    cancel() { clearTimeout(timer); timer = undefined; pending = [] },
+    cancel() { clearTimeout(timer); timer = undefined; pending = []; held.clear() },
   }
 }
 
