@@ -52,8 +52,8 @@ const GROK_HOOKS = {
   },
 }
 
-function grokGuard(args: string[]): AcpGuard {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-grok-')))
+function grokGuard(args: string[], at?: string): AcpGuard {
+  const dir = fs.realpathSync(at ? fs.mkdirSync(path.join(at, 'guard'), { recursive: true, mode: 0o700 }) ?? path.join(at, 'guard') : fs.mkdtempSync(path.join(os.tmpdir(), 'rw-grok-')))
   fs.mkdirSync(path.join(dir, 'hooks'))
   fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ name: 'emergence-workbench-ask' }))
   fs.writeFileSync(path.join(dir, 'hooks', 'hooks.json'), JSON.stringify(GROK_HOOKS))
@@ -95,8 +95,10 @@ export function mergeCall(before: Json | undefined, u: Json, cwd: string, asked 
   return { ...b, ...u, kind: str(u.kind) || str(b.kind), title, rawInput: raw, locations: Array.isArray(u.locations) && u.locations.length ? u.locations : b.locations, elsewhere: dir && dir !== cwd ? dir : '' }
 }
 
-/** 그 에이전트를 묻게 하는 인자 · 환경 (다른 에이전트면 undefined). 만들지 못하면 던진다: 묻지 않는 에이전트를 띄우지 않는다 */
-export function acpGuard(id: string, args: string[], cwd: string): AcpGuard | undefined {
+/** 그 에이전트를 묻게 하는 인자 · 환경 (다른 에이전트면 undefined). at = 훅을 둘 지킴이의 폴더. 만들지 못하면 던진다: 묻지 않는 에이전트를 띄우지 않는다 */
+export function acpGuard(id: string, args: string[], cwd: string, at?: string): AcpGuard | undefined {
   if (id === OPENCODE_ID) return { args, env: openCodeEnv(cwd), mode: MODE }
-  return id === GROK_ID ? grokGuard(args) : undefined
+  return id === GROK_ID ? grokGuard(args, at) : undefined
 }
+/** 다시 붙은 에이전트: 묻는 설정은 띄울 때 이미 걸었다 */
+export const keptGuard = (id: string): AcpGuard | undefined => (id === OPENCODE_ID || id === GROK_ID ? { args: [], env: {} } : undefined)

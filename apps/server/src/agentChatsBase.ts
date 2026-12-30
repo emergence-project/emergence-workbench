@@ -54,8 +54,7 @@ export function gitIgnored(dir: string, file: string): boolean {
   } catch { return false }
 }
 
-/** 새 버전의 벽이 달라 에이전트를 닫고 같은 대화를 새로 연다 (명세 162) */
-export const RENEW = new DOMException('Reopening with the new rules', 'AbortError')
+export { RENEW } from './agentKeep.js'
 /** 앱이 닫히며 끊은 신호의 까닭 (stopAll): 사용자의 멈춤 · 한도와 가른다 */
 export const CLOSING = new DOMException('The app is closing', 'AbortError')
 

@@ -170,7 +170,7 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
   it('새 세션: 안내를 첫 지시 앞에 붙이고, 모드 · 앱 MCP를 넘기고, 글 · 생각 · 명령 · 할 일 · 차례 끝을 사건으로', async () => {
     fs.rmSync(logFile, { force: true })
     let closed = false
-    const run = acpAgentRunner(ACP_AGENTS.codex, () => ({ url: 'http://127.0.0.1:1/api/agent-mcp/k', close: () => { closed = true } }))
+    const run = acpAgentRunner(ACP_AGENTS.codex, () => ({ url: 'http://127.0.0.1:1/api/agent-mcp/k', key: 'k', origin: 'http://127.0.0.1:1', tools: () => [], close: () => { closed = true } }))
     const ev = await collect(run(input({ write: 'read', chat: 'c-1' })))
     expect(ev[0]).toEqual({ type: 'session', id: 's-new' })
     expect(ev.filter((e) => e.type === 'delta').map((e) => e.type === 'delta' && e.text).join('')).toBe('hello world')

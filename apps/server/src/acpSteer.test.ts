@@ -39,6 +39,19 @@ describe('끼어드는 말의 자리', () => {
     expect(says(steer.unread())).toEqual(['a', 'b'])
   })
 
+  it('되살릴 때 글이 같은 다른 말을 지우지 않고, 되돌아왔다가 다시 넣은 말은 하나로 본다', async () => {
+    const inbox = new Inbox<Turn>(), x: Turn = { prompt: 'go on' }, same: Turn = { prompt: 'go on' }
+    const book = { replay: true, note: () => 0, save: () => {} }
+    const steer = new Steer(inbox, { send: async (_, id) => id !== 1, images: true }, new Promise(() => {}), undefined, book)
+    inbox.push(same) // 다음 차례를 기다리던, 글이 같은 다른 말
+    steer.start()
+    steer.again({ id: 1, at: 1, x })
+    await vi.waitFor(() => expect(inbox.size).toBe(2))
+    steer.again({ id: 2, at: 2, x, first: 1 })
+    expect(inbox.peek()).toEqual([same])
+    expect(steer.unread()).toEqual([x])
+  })
+
   it('받은 말은 한 단계가 끝나고 새 글이 온 뒤에 읽은 것으로 보고, 그 전에 멈추면 돌려준다', async () => {
     const { inbox, steer } = make(async () => true)
     steer.start()

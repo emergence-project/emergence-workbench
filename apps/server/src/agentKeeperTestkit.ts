@@ -26,7 +26,7 @@ export function fakeModel(): http.Server {
       const results = parts.filter((c) => c.type === 'tool_result'), all = JSON.stringify(j.messages)
       const call = j.tools?.some((t) => t.name === 'Bash') && !results.length ? Object.entries(CALLS).find(([k]) => all.includes(k))?.[1] : undefined
       const blocks: Block[] = call ? [call].flat().map((x) => ({ ...x, id: `toolu_${++n}` })) : [{ type: 'text', text: `SAW ${JSON.stringify(results.at(-1)?.content ?? '')}${all.includes('<status>completed') ? ' NOTIFIED' : ''}` }]
-      // THINK: 도구의 결과를 받고 답하기까지 잠시 걸린다
+      // THINK: 도구의 결과를 받고 답하기까지 1초 걸린다. SDK가 중단할 때 기다리는 2초보다 짧아야, 바로 끝내지 않으면 옛 차례가 답한다
       setTimeout(() => {
       r.writeHead(200, { 'content-type': 'text/event-stream' })
       const s = (type: string, d: object) => r.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...d })}\n\n`)
@@ -39,7 +39,7 @@ export function fakeModel(): http.Server {
       s('message_delta', { delta: { stop_reason: call ? 'tool_use' : 'end_turn' }, usage: { output_tokens: 5 } })
       s('message_stop', {})
       r.end()
-      }, results.length && all.includes('THINK') ? 2000 : 0)
+      }, results.length && all.includes('THINK') ? 1000 : 0)
     })
   })
 }

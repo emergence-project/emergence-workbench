@@ -70,6 +70,10 @@ export class Keeper {
   }
   listen(on: Listener): void { this.on = on; for (const m of this.waiting.splice(0)) this.take(m) }
 
+  /** 이 에이전트에만 쓰는 값을 지킴이의 폴더에 둔다 (앱 도구의 열쇠). 대화를 닫으면 함께 지워진다 */
+  put(name: 'mcp', text: string): void { fs.writeFileSync(path.join(this.dir, name), text, { mode: 0o600 }) }
+  got(name: 'mcp'): string | undefined { try { return fs.readFileSync(path.join(this.dir, name), 'utf8') } catch { return undefined } }
+
   private say(m: object): void { if (!this.left && !this.sock.destroyed) this.sock.write(`${JSON.stringify(m)}\n`) }
   input(line: string): void { this.say({ in: line }) }
   /** 여기까지 대화 파일에 적었다: 지킴이가 그 출력을 버린다 */
@@ -117,13 +121,15 @@ function connect(root: string, id: string, from: number, ms = 5000): Promise<Kee
   })
 }
 
-/** 에이전트를 새 지킴이 아래에서 띄우고 붙는다 */
-export async function openKeeper(root: string, cmd: AgentCommand, times = KEEPER_TIMES): Promise<Keeper> {
+/** 에이전트를 새 지킴이 아래에서 띄우고 붙는다. make가 함수면 지킴이의 폴더를 받아 명령을 짓는다 (그 폴더에 둔 것은 함께 지워진다) */
+export async function openKeeper(root: string, make: AgentCommand | ((dir: string) => AgentCommand), times = KEEPER_TIMES): Promise<Keeper> {
   if (!keeperFits(root)) throw new KeeperGone('the keeper folder path is too long')
   const id = crypto.randomBytes(5).toString('hex'), dir = dirOf(root, id), key = crypto.randomBytes(24).toString('hex')
   fs.mkdirSync(root, { recursive: true, mode: 0o700 })
   fs.mkdirSync(dir, { mode: 0o700 })
   fs.writeFileSync(path.join(dir, 'key'), key, { mode: 0o600 })
+  let cmd: AgentCommand
+  try { cmd = typeof make === 'function' ? make(dir) : make } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e }
   // 지킴이의 환경에는 로그인 정보를 두지 않는다. 에이전트의 것은 표준 입력으로만 간다
   const child = spawn(process.execPath, [SCRIPT], { cwd: '/', detached: true, stdio: ['pipe', 'ignore', 'ignore'], env: { PATH: process.env.PATH, HOME: process.env.HOME } })
   let dead = false

@@ -16,10 +16,15 @@ export type ToolDecision = { allow: true; note?: string; input?: Record<string, 
  * 앱이 다시 켜져도 사는 에이전트 (명세 162): 지킴이 아래에서 띄운다. attach = 새로 띄우지 않고 도는 것에 다시 붙는다 (첫 지시도 보내지 않는다).
  * guide = 받는 지침의 글 (새 버전과 견준다). opened = 붙었다: 그 지킴이, 연 때의 모양, 적어 둘 실행기의 상태
  */
+/** 붙은 지킴이에서 대화 쪽이 쓰는 것 */
+/** caught = 다시 붙었을 때, 꺼진 사이의 사건을 대화가 다 처리했다. 그 전에는 무엇이 도는지 모른다 */
+export type Kept = Pick<Keeper, 'id' | 'ack' | 'restBase' | 'detach'> & { caught?: Promise<void> }
 export interface KeeperUse {
   root: string; guide: string
-  attach?: { id: string; from: number; state?: KeepState; jobs: { id: string; tool?: string }[] }
-  opened: (k: Keeper, shape: Shape, state: () => KeepState) => void
+  attach?: { id: string; from: number; part?: number; state?: KeepState; jobs: { id: string; tool?: string }[] }
+  opened: (k: Kept, shape: Shape, state: () => KeepState, from?: number) => void
+  /** 지금 상태를 대화 파일에 적는다: 요청을 보내기 앞에 */
+  save: () => void
 }
 
 export interface RunInput {
