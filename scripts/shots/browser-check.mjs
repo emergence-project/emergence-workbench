@@ -18,6 +18,7 @@
 //   - late-figure.mjs: 개념노트의 그림 파일이 아직 없으면 까닭이 보이고, 파일이 오면 노트를 다시 열지 않아도 그림이 보이는지 (12/27)
 //   - note-links.mjs: 노트 본문의 상대 경로 링크를 누르면 그 노트 · 작업 · 파일이 열리는지 (12/28)
 //   - topic-tree.mjs: 왼쪽 목차에서 주제를 만들고 이름을 고치고 노트를 끌어 옮기는지, 확인한 노트에만 ✓가 붙는지 (명세 156, 12/29)
+//   - study-topic.mjs: 공부의 왼쪽 탭이 최근 주제를 펼치고 접는지, 목차와 내용이 따로 내려가는지, 접은 위 칸이 남는지, 새 대화가 주제 설명을 받는지, 주제 60개와 장 40개가 넘치지 않는지 (명세 181, 12/30)
 //   - chat-links.mjs: 대화 답 속의 앱 안 링크가 화면을 열고, 답 아래 「노트 n」의 링크가 노트를 열며 오른쪽 대화를 남기는지 (12/23, 12/28)
 //   - chat-copy.mjs: 대화에서 고른 글이 대화 줄 안에 머물고(끌기 · ⌘A), 복사하면 목록 · 굵게 · 코드 · 수식 · 표가 마크다운으로 남는지. 입력란의 목록 · ⌘B · ⌘E · 감싸기가 ⌘Z로 되돌아가는지 (12/29)
 //   - first-run.mjs: 시작하기의 세 단계(로그인 · 폴더 · 첫 질문)를 실제 화면으로 따라가 「준비됐습니다」까지 가는지, 건너뛰기 · 다시 보기 (12/2)
@@ -91,7 +92,7 @@ async function check(sample, env, names) {
 }
 
 // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
-const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'screen-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'topic-tree', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'task-doc-check', 'library-places', 'verification-check'])
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'screen-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'topic-tree', 'study-topic', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'task-doc-check', 'library-places', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 // 폰의 이름으로 들어온 요청을 받는 예제

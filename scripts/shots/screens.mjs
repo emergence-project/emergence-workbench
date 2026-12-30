@@ -152,9 +152,18 @@ export const DEFAULT_SCREENS = [
   ['knowledge-suggestion-answering', '#/library/t/graphcoloring', '본문에서 수정', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '고치기 버튼']],
   ['knowledge-suggestion-review', '#/review', '제안'],
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
-  // 공부 (11/10, 안 A): 레일의 「공부」에서 연 책 · 강의 하나, 그 고치기 창
-  ['study', '#/library/study/graph-theory', '장 표'],
-  ['study-edit', '#/library/study/graph-theory', '책 · 강의 창', '책 · 강의 고치기'],
+  // 공부 현황 (12/29): 최근 주제 셋 · 다른 주제 · 모든 주제. 예제에 적힌 날은 찍는 날에 맞춰 옮겨 보인다 (study-days.mjs)
+  ['study-home', '#/library/study', '공부 현황'],
+  // 주제 목록과 주제 하나 (명세 181): 위의 칸, 왼쪽 목차, 오른쪽은 장 · 설명 · 자료 · 읽을 것과 할 일
+  ['study-list', '#/library/study/list', '공부 주제 블럭'],
+  ['study-recent', '#/library/study', '공부 최근 주제 줄', '공부 목록 줄'],
+  ['study', '#/library/study/graph-theory/3', '장 노트'],
+  ['study-about', '#/library/study/graph-theory/about', '설명 고치기'],
+  ['study-refs', '#/library/study/graph-theory/refs', '참고 자료 줄'],
+  ['study-plan', '#/library/study/graph-theory/plan', '주제 할 일'],
+  ['study-folded', '#/library/study/graph-theory/3', '접은 위 칸', '위 칸 접기'],
+  ['study-edit', '#/library/study/graph-theory', '장 고치기 줄', '목차 고치기'],
+  ['study-new', '#/library/study', '공부 주제 고치기 창', '공부 주제 더하기'],
   // 에이전트 고침 검토 (10/8): 예제 연구노트에 고침을 넣고 찍은 뒤 되돌린다 (agent-edits.mjs)
   // 노트마다 모은 제안 (12/28 시안, 명세 156 PR 4): 펼친 노트의 전체 글과 바뀐 곳
   ['review', '#/r/{rid}/edits', '바뀌지 않은 글'],
@@ -1016,7 +1025,10 @@ export const PHONE_SCREENS = [
   ['phone-info-agents', '#/r/{rid}/agents', '글 줄'],
   ['phone-manage', '#/manage', '관리 앱 수정'],
   ['phone-shelves', '#/shelves', '라이브러리 자료'],
-  ['phone-study', '#/library/study', '책 · 강의 줄'],
+  ['phone-study', '#/library/study', '공부 현황'],
+  ['phone-study-list', '#/library/study/list', '공부 주제 블럭'],
+  ['phone-study-topic', '#/library/study/graph-theory', '공부 목차'],
+  ['phone-study-chapter', '#/library/study/graph-theory/3', '장 노트'],
   ['phone-settings', '#/settings', '폰 설정 목록'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
   ['phone-turns', '#/turns', '내 차례'],

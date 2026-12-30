@@ -247,7 +247,7 @@ export const qk = {
 export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   // 라이브러리의 개념노트를 에이전트가 고치면 라이브러리 고침 검토도 바뀐다
   // 개념노트 기록(records)은 라이브러리 기록 모음만 다시 받는다 (10/18)
-  if (e.type === 'library') return e.part === 'papers' ? [qk.library, qk.papers] : e.part === 'concepts' ? [qk.library, qk.agentEdits('library'), qk.blocks(LIBRARY_RID), qk.verification(LIBRARY_RID), qk.verificationAll] : e.part === 'records' ? [qk.records(LIBRARY_RID)] : e.part === 'figures' ? [qk.library, qk.figureOutputs] : [qk.library]
+  if (e.type === 'library') return e.part === 'papers' ? [qk.library, qk.papers] : e.part === 'concepts' ? [qk.library, qk.agentEdits('library'), qk.blocks(LIBRARY_RID), qk.verification(LIBRARY_RID), qk.verificationAll] : e.part === 'records' ? [qk.records(LIBRARY_RID)] : e.part === 'figures' ? [qk.library, qk.figureOutputs] : e.part === 'study' ? [] : [qk.library]
   // 에이전트 대화는 파일이 아니라 현황과 상관없다
   // 앱 고치기 대화가 맡은 피드백의 처리 기록을 적으면 피드백 화면도 바뀐다
   // 그 대화 하나와 목록만 다시 받는다 (열린 대화를 모두 다시 받지 않게)
