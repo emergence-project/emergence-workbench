@@ -102,7 +102,7 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
   })
   /** 라이브러리 노트를 PDF로 (라이브러리 서식을 모두 불러와서). 빌드는 앱 설정 폴더 아래 library-build/ */
   const libBuildDir = (kind: string, id: string) => path.join(registry.configDir, 'library-build', `${kind}-${id}`)
-  /** body.template: 설정의 LaTeX 서식 id (10/4 13:05 피드백 "compile시 선택"). 없으면 예전처럼 article. 발표 서식은 노트에 쓰지 않는다 */
+  /** body.template: 설정의 PDF 서식 id (10/4 13:05 피드백 "compile시 선택"). 없으면 예전처럼 article. 발표 서식은 노트에 쓰지 않는다 */
   app.post<{ Params: { kind: string; id: string } }>('/api/library/notes/:kind/:id/compile', replies(C.LibraryCompiled), async (req): Promise<C.LibraryCompiled> => {
     const tid = parseBody(C.CompileLibraryNoteBody, req.body).template
     const template = typeof tid === 'string' && tid ? registry.template(tid) : undefined

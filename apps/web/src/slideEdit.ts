@@ -198,7 +198,13 @@ export function readMove(v: unknown, boxes: readonly unknown[]): SlideMove | nul
 }
 
 /** 고친 글들과 옮긴 상자들을 원본에 끼운다. 고치지 않은 곳은 한 글자도 바뀌지 않는다 */
-export function applyChanges(html: string, texts: SlideText[], changes: ReadonlyMap<number, SlideChange>, boxes: Tag[] = [], moves: ReadonlyMap<number, SlideMove> = new Map()): string {
+export const applyChanges = (html: string, texts: SlideText[], changes: ReadonlyMap<number, SlideChange>, boxes: Tag[] = [], moves: ReadonlyMap<number, SlideMove> = new Map()): string => editDeck(html, texts, changes, boxes, moves).html
+
+/**
+ * applyChanges에 더해, 고친 원본에서 상자마다의 새 자리를 같은 번호로 돌려준다.
+ * 고친 원본을 다시 읽어 찾으면 안 된다: 주소가 없는 쪽에서는 글 전체를 칠한 태그가 새 상자로 세어져 뒤의 번호가 밀린다
+ */
+export function editDeck(html: string, texts: SlideText[], changes: ReadonlyMap<number, SlideChange>, boxes: Tag[], moves: ReadonlyMap<number, SlideMove>): { html: string; boxes: Tag[] } {
   const moved = new Map([...moves.values()].flatMap((m): [number, SlideMove][] => { const b = boxes[m.b]; return b ? [[b.start, m]] : [] }))
   const shift = (tag: string, start: number) => { const m = moved.get(start); return m ? putStyle(tag, [['translate', `${m.x}px ${m.y}px`]]) : tag }
   const edited = new Set([...changes.keys()].map((n) => texts[n]?.start))
@@ -215,7 +221,16 @@ export function applyChanges(html: string, texts: SlideText[], changes: Readonly
     return x ? [{ start: x.start, end: x.close, text: shift(styleTag(html.slice(x.start, x.end), c.s), x.start) + render(x, c.c) }] : []
   })
   for (const m of moves.values()) { const b = boxes[m.b]; if (b && !edited.has(b.start)) cuts.push({ start: b.start, end: b.end, text: shift(html.slice(b.start, b.end), b.start) }) }
-  return splice(html, cuts.sort((a, b) => a.start - b.start))
+  const out = splice(html, cuts.sort((a, b) => a.start - b.start)), open = new RegExp(TOKEN.source, 'iy')
+  return {
+    html: out,
+    // 상자는 고친 글의 안에 있지 않다: 앞에서 끼운 글만큼 밀리고, 여는 태그의 길이만 다시 잰다
+    boxes: boxes.map((b) => {
+      const start = cuts.reduce((at, c) => (c.start < b.start ? at + c.text.length - (c.end - c.start) : at), b.start)
+      open.lastIndex = start
+      return { ...b, start, end: start + (open.exec(out)?.[0].length ?? b.end - b.start) }
+    }),
+  }
 }
 
 // ---------- 장과 텍스트 상자 더하기 · 복제 · 삭제 (12/28 시안 A 「＋ 추가」) ----------

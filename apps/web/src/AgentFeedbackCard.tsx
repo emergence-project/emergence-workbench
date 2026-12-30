@@ -27,6 +27,7 @@ import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
 import { cardIssueDraft, IssueConfirm, useIssueBase } from './FeedbackSend'
+import type { RowChat } from './rowChat'
 
 export type FeedbackCardItem = Extract<ChatItem, { kind: 'feedback' }>
 type Draft = FeedbackCardItem['fb']
@@ -60,7 +61,7 @@ export function FeedbackCardSpot({ it }: { it: FeedbackCardItem }) {
   )
 }
 
-export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; it: FeedbackCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
+export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: FeedbackCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const issueBase = useIssueBase()

@@ -141,7 +141,9 @@ export const agentChatsApi = {
   recordDraft: (id: string, place: string) => req(`${base}/${enc(id)}/record-draft`, send('POST', { place })).then((r) => json<RecordDraft>(r)),
   /** 프로젝트를 처음 열 때: 주 대화가 없으면 만든다 (돌리지는 않는다) */
   ensureMain: (rid: string) => req(`${base}/main`, send('POST', { rid })).then((r) => json<MainEnsured>(r)),
-  /** 아직 열어 보지 않은 주 대화를 처음 열 때: 기본 점검을 시작한다 */
+  /** 「에이전트와 만들기」 (명세 171): 주 대화를 열어 인터뷰를 시작한다 */
+  interviewMain: (rid: string) => req(`${base}/main`, send('POST', { rid, interview: true })).then((r) => json<MainEnsured>(r)),
+  /** 아직 열어 보지 않은 주 대화를 처음 열 때: 인터뷰나 기본 점검을 시작한다 */
   openMain: (id: string) => req(`${base}/${enc(id)}/open-main`, send('POST', {})).then(one),
   /** 주 대화 새로 시작 (중앙과 같은 창): 넘길 요약 초안, 그리고 고친 요약으로 새 주 대화를 열고 이 주 대화는 보관 */
   freshMainDraft: (id: string) => req(`${base}/${enc(id)}/main-fresh`).then((r) => json<CentralFreshDraft>(r)),

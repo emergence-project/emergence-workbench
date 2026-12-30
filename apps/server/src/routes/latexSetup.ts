@@ -1,4 +1,4 @@
-// LaTeX 서식 모음과 저자·소속 (설정 › LaTeX 서식, 네트워킹 화면)
+// PDF 서식 모음과 저자·소속 (설정 › PDF 서식, 네트워킹 화면)
 import { authorsOverLimit, buildExportMainTex, buildSettingTex, LATEX_PACKAGES, type LatexTemplate } from '@rw/core'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/latex'
