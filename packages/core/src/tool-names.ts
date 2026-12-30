@@ -51,6 +51,7 @@ const READS: Names = {
   note_search: ['노트 글 찾기', 'Search note text'],
   settings_read: ['지금 켜진 설정 읽기', 'Read current settings'],
   study_chapter: ['공부 장 읽기', 'Read study chapter'],
+  study_propose: ['공부 주제 제안하기', 'Propose study topic'],
   terminal_read: ['터미널 읽기', 'Read terminal'],
   verification_find: ['검증된 명제 찾기', 'Find verified statements'],
   verification_material: ['검증 재료 읽기', 'Read verification material'],

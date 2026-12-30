@@ -38,6 +38,8 @@ export interface TopicActs {
   chapter(at: number, patch: (c: ChapterBody) => Partial<ChapterBody>): Promise<boolean>
   open(chapter: number): void
   openView(v: StudyView): void
+  /** 에이전트와 조율하기를 시작하거나 이어서 한다 */
+  tune(): void
 }
 interface ViewProps { book: StudyBook; acts: TopicActs; /** 폰은 상단바가 이름이라 비운다 */ name: string }
 
@@ -199,7 +201,7 @@ function NoteAdd({ c, onAdd, onClose }: { c: StudyConcept[]; onAdd(id: string): 
 
 // ---------- 주제 설명 ----------
 
-const ABOUT: Record<StudyAboutKey, [name: string, hint: string]> = {
+export const ABOUT: Record<StudyAboutKey, [name: string, hint: string]> = {
   goal: [t('목표', 'Goal'), t('이 주제를 마치면 할 수 있는 것', 'What you can do once this is finished')],
   scope: [t('범위', 'Scope'), t('공부할 범위', 'What to study')],
   out: [t('제외 범위', 'Out of scope'), t('빼 둘 범위', 'What to leave out')],
@@ -215,7 +217,7 @@ export function AboutView({ book, acts, name }: ViewProps) {
   return (
     <div className="st-detail">
       <ViewHead name={name} say={t('이 주제에서 새로 여는 대화의 에이전트는 이 글을 먼저 읽습니다.', 'Agents in new conversations opened here read this first.')}>
-        <Button sm data-ui="설명 조율" onClick={() => askAgent(t(`공부 주제 「${book.title}」의 설명을 함께 다듬고 싶습니다. 지금 설명에서 비었거나 모호한 칸을 한 번에 하나씩 물어 주세요. 고칠 글은 먼저 보여 주고, 제가 좋다고 하면 study/${book.id}.yaml의 about에 적어 주세요.`, `Help me refine the description of the study topic "${book.title}". Ask me about empty or vague fields one at a time. Show me the new text first, and write it to about in study/${book.id}.yaml only after I agree.`))}>{t('에이전트와 조율', 'Work on it with an agent')}</Button>
+        <Button sm data-ui="설명 조율" onClick={acts.tune}>{t('에이전트와 조율', 'Work on it with an agent')}</Button>
         <Button sm data-ui="설명 고치기" onClick={() => setEditing(true)}>{t('수정', 'Edit')}</Button></ViewHead>
       <div className="st-about">{STUDY_ABOUT.filter((k) => k !== 'why' || book.about.why).map((k) => { const l = book.about[k]
         return <section key={k}><h3>{ABOUT[k][0]}</h3>{!l ? <p className="st-none">{ABOUT[k][1]}</p> : l.length > 1 ? <ul>{l.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p>{l[0]}</p>}</section> })}</div>

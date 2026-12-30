@@ -10,6 +10,7 @@ import { ScreenCard } from './screenCard.js'
 import { TaskCard } from './taskCard.js'
 import { CanonCard } from './canon.js'
 import { TopicCard } from './topicCard.js'
+import { StudyCard } from './studyCard.js'
 import { MovedLine } from './agentMove.js'
 import { EnvCard } from './envAsk.js'
 import { AcceptCard } from './acceptCard.js'
@@ -236,6 +237,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
   CanonCard,
   /** 작업 제안 카드 「작업을 만들까요?」 (12/26, contract/taskCard.ts) */
   TaskCard,
+  /** 공부 주제의 초안 · 목차 조율 (명세 181 PR 2, contract/studyCard.ts) */
+  StudyCard,
   /** 에이전트가 부품으로 조립한 카드 (명세 176, contract/screenCard.ts) */
   ScreenCard,
   /** 에이전트가 옮긴 노트와 「되돌리기」 (12/28, contract/agentMove.ts) */
