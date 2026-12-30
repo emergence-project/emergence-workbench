@@ -16,7 +16,8 @@ import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { agentName, agentPrompt, cardAsks, cardConclusion, judgeFace, needsJudgment, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
 import { t } from './i18n'
-import { draftMap } from './unsent'
+import { like } from './store'
+import { keptDrafts } from './unsent'
 import { ListArea } from './parts/ListArea'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
@@ -236,8 +237,8 @@ export const proposalDraft = (from: Task): TaskDraft => {
  * 맡기기 창: 제목 · 주제 · 맡을 에이전트 · 작업 내용 · 완료 조건(직접 적기 / 에이전트가 먼저 제안) · 참고 자료 · 하지 말 것.
  * 다음 지시를 고쳐 맡길 때와 완료 조건 제안을 고쳐 승인할 때도 같은 창을 쓴다.
  */
-/** 새로 맡기는 창을 Esc · 바깥 누르기로 닫아도 적던 것이 남게: 프로젝트마다 하나, 맡기면 지운다 (화면을 새로 열면 없어진다) */
-const keptTasks = draftMap<TaskDraft & { endMode?: 'self' | 'agent' }>()
+/** 새로 맡기는 창을 Esc · 바깥 누르기로 닫아도 적던 것이 남게: 프로젝트마다 하나, 맡기면 지운다 */
+const keptTasks = keptDrafts<TaskDraft & { endMode?: 'self' | 'agent' }>('task-new', like({ title: '', topic: '', agent: '', task: '', endCondition: '', references: [], avoid: '' }), { words: (d) => [d.title, d.task, d.endCondition, ...(d.references ?? []), d.avoid].filter(Boolean).join('\n') })
 
 export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload }: {
   rid: string; topics: Topic[]; draft: TaskDraft; onClose(): void; onSaved: Saved; reload(): unknown

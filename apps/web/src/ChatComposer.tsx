@@ -24,7 +24,8 @@ import type { ComposerRoom } from './CentralRoom'
 import { AgentLogo } from './agentLogos'
 import { ModelPick } from './ModelPick'
 import { agentOf, isClaude } from './agentKind'
-import { draftMap } from './unsent'
+import { str } from './store'
+import { draftMap, keptDrafts } from './unsent'
 import { imageType, useFileDrop } from './chatDrop'
 import { linksIn, pastedText } from './chatPaste'
 import { ROUTE_NAME } from './AppLinkText'
@@ -103,11 +104,11 @@ function readImage(f: File): Promise<ImageIn & { name: string }> {
  * 아래 줄 ＋ · 맡기는 정도 ▾ · 모델 · 생각 ▾ · 보내기(도는 중이고 글이 없으면 멈추기). ⇧⇥로 맡기는 정도를 바꾼다.
  * 대화 중에 바꾼 설정은 다음 차례부터 (onSettings)
  */
-/** 보내지 않은 글: 다른 화면을 보고 와도 남게 입력란마다(대화 · 새 대화의 프로젝트) 하나, 보내면 지운다 (화면을 새로 열면 없어진다) */
-const unsent = draftMap<string>()
+/** 보내지 않은 글: 다른 화면을 보고 와도 남게 입력란마다(대화 · 새 대화의 프로젝트) 하나, 보내면 지운다. 이 브라우저에도 남아 앱을 새로 열어도 있다 */
+const unsent = keptDrafts('chat', str, { onOther: (keep) => syncDraft(keep) })
 /** 붙인 그림. of = 이 그림이 딸린 첨부(화면 요소)의 열쇠: 그 첨부와 한 칩으로 보인다 (11/30 시안 1절 안 B) */
 type Picture = ImageIn & { name: string; of?: string }
-/** 보내지 않은 첨부: 글과 같은 이름(keep)으로 함께 남고 함께 지워진다. 글이 「①」 · 「이 그림」으로 가리키는 것이 빠지지 않게 */
+/** 보내지 않은 첨부: 글과 같은 이름(keep)으로 함께 남고 함께 지워진다(앱을 새로 열면 첨부만 없어진다). 글이 「①」 · 「이 그림」으로 가리키는 것이 빠지지 않게 */
 const unsentKit = draftMap<{ attach: Attach[]; images: Picture[] }>()
 const FILL_DRAFT = 'rw:chat-fill-draft'
 /**

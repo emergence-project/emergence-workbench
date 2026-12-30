@@ -19,13 +19,13 @@ import { BasicInfo, InfoActs, InfoFacts, lastChangeText, useLastChange } from '.
 import { go } from './router'
 import { figureListFilter, rememberFigureList, showFigure, takeFigureInfo } from './figureView'
 import { cardOrder } from './figureOrder'
-import { obj, store } from './store'
+import { like, obj, store } from './store'
 import { eulReul, plural, revealLabel, t } from './i18n'
 import { askConfirm } from './askText'
 import { useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
 import { NoLibraryActions } from './LibraryLink'
-import { draftMap, markTyped } from './unsent'
+import { keptDrafts, markTyped } from './unsent'
 import { InfoOrAgent } from './AgentSide'
 import { openRight } from './noteScreen'
 import { Empty } from './parts/Empty'
@@ -401,7 +401,7 @@ export function AddFigure({ look, scope, scopeLabel, onSaved, onAdded, compact =
 /** 그림 보기의 오른쪽 사이드바 정보 칸: 고른 그림의 정보 (그림은 본문에 크게 있으니 여기서는 뺀다).
  *  머리줄은 「정보」와 수정 연필 하나(11/28 틀: 읽기가 기본, 연필이 이름 · 설명 고치기를 켠다). 에이전트 대화와는 오른쪽 레일로 오간다 */
 /** 그림마다 고치던 이름 · 설명 (보내지 않은 글로 센다: 저절로 하는 새로 고침이 기다린다, unsent.ts) */
-const figDrafts = draftMap<{ name: string; desc: string }>()
+const figDrafts = keptDrafts('figure', like({ name: '', desc: '' }), { words: (d) => `${d.name}\n${d.desc}` })
 /** 바깥(Finder · 에이전트)에서 지운 그림의 초안은 버린다 (11/29: 남으면 저절로 하는 새로 고침이 끝없이 미뤄졌다) */
 function pruneFigDrafts(list: FigureList) {
   if (!figDrafts.size) return

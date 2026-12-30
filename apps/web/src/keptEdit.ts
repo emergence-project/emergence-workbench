@@ -1,14 +1,15 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import { draftMap } from './unsent'
+import { like } from './store'
+import { keptDrafts } from './unsent'
 
 /**
  * 고치기 창을 Esc · 바깥 누르기 · 취소로 닫아도 고치던 칸이 남게 (11/27 사용자 결정 "추천대로": 맡기기 창처럼).
  * 칸마다 { 열 때의 값, 고친 값 }을 쥐고, 같은 대상의 창을 다시 열 때 열 때의 값이 그대로면 고친 값으로 되살린다.
  * 그 사이 바깥(다른 컴퓨터 · 에이전트)에서 그 칸이 바뀌었으면 옛 고침을 버리고 새 값으로 연다. 저장하면 forgetKept로 지운다.
- * 앱을 새로 열면 없어진다 (unsent.ts: 쥐는 동안은 저절로 하는 새로 고침을 미룬다).
+ * 앱을 새로 열어도 남는다 (unsent.ts: 이 창에서 고친 동안은 저절로 하는 새로 고침을 미룬다).
  */
 // 값은 JSON 글로 쥔다 (칸 값은 글 · 숫자 · 단순한 객체뿐이고, 되살릴 때 타입 단언 없이 읽게)
-const kept = draftMap<{ base: string; value: string }>()
+const kept = keptDrafts('edit', like({ base: '', value: '' }), { words: (d) => { const v: unknown = JSON.parse(d.value); return typeof v === 'string' ? v : d.value } })
 const keyOf = (scope: string, field: string) => `${scope}\u0000${field}`
 
 /**

@@ -35,7 +35,7 @@ code:
 - 폴더 옆 말은 앱에서 그것이 무엇인지(앱 기록 · 주제 · 노트 · 흐름 · 기록 · 작업 · 규칙 · 참고문헌 · 자료 등)를 보이고, 주황 점은 커밋 안 한 변경입니다. 파일 이름으로 찾습니다. 찾은 줄은 이름을 먼저, 폴더를 뒤에 보입니다(12/26).
 - 앱이 아는 파일은 「…에서 보기」로 그 화면에 갑니다.
 - 파일 줄의 ⋯ 메뉴와 나무 모양은 [앱 문서](#/about/settings/app-docs)의 「모든 파일」과 같은 부품입니다.
-- 파일 탭의 연필을 누르면 그 자리에서 고치고 저장합니다(12/27). `workbench/research.yaml`과 `workbench/` 밖의 글 · 코드 · 설정 파일에 연필이 있습니다. 저장은 파일에 쓰기만 하고 커밋하지 않습니다. 저장하지 않은 글은 앱을 새로 고치기 전까지 남습니다.
+- 파일 탭의 연필을 누르면 그 자리에서 고치고 저장합니다(12/27). `workbench/research.yaml`과 `workbench/` 밖의 글 · 코드 · 설정 파일에 연필이 있습니다. 저장은 파일에 쓰기만 하고 커밋하지 않습니다. 저장하지 않은 글은 앱을 새로 고쳐도 남습니다(12/30).
   - 연 뒤 바깥에서 파일이 바뀌었으면 저장하지 않고 알립니다. 문법이 틀린 YAML은 저장하지 않고 틀린 줄을 알립니다.
   - 노트 · 원고와 `workbench/`의 나머지 파일, 잠긴 파일(`locked: true`), 1MB가 넘는 파일, UTF-8이 아닌 파일, 웹 쪽(html)에는 연필이 없습니다. 노트 · 원고는 그 편집기에서 고칩니다.
   - 지침 파일(`AGENTS.md` · `CLAUDE.md` · `workbench/rules/`)의 탭은 고치고 잠급니다([규칙](#/about/project/rules)).
@@ -57,6 +57,10 @@ code:
 - 파일 탭의 저장은 사용자만 합니다. 에이전트의 요청은 거절합니다.
 - 바깥에서 바뀐 파일을 덮어쓰지 않습니다.
 ### 결정
+- **적던 글과 저장하지 않은 수정을 이 브라우저에 초안으로 남긴다(사용자 결정).** (2026-12-30)
+  - 까닭: 앱이 저절로 새로 고칠 때는 기다렸지만, 손으로 새로 고치거나 갑자기 꺼지면 적던 글이 사라졌다. 노트는 이미 초안이 남았다.
+  - 다시 볼 때: 한 브라우저를 여럿이 쓰게 될 때, 또는 붙인 파일까지 남길 필요가 생길 때.
+  - 출처: 명세 162의 대화, 12/30 15:21
 - **글 파일은 파일 탭에서 바로 고친다. 그 전에는 읽기 전용이고 맥 앱으로 열어 고쳤다.** (2026-12-27)
   - 까닭: `.yaml`은 맥 앱으로도 열리지 않아, 앱에서 research.yaml을 고칠 길이 없었다.
   - 다시 볼 때: `workbench/`의 다른 파일도 손으로 고칠 일이 잦을 때.
@@ -79,7 +83,7 @@ code:
 - The words next to a folder say what it is in the app (app records, topic, note, flows, records, tasks, rules, references, materials and so on), and an orange dot marks uncommitted changes. The user finds files by name. A found line shows the name first and the folder after it (12/26).
 - For files the app knows, "View in …" goes to that screen.
 - The ⋯ menu of a file row and the tree itself are the same parts as All files in [App docs](#/about/settings/app-docs).
-- The pencil of a file tab edits and saves the file in place (12/27). `workbench/research.yaml` and the text, code and settings files outside `workbench/` have the pencil. Saving only writes the file and does not commit. Unsaved text stays until the app is reloaded.
+- The pencil of a file tab edits and saves the file in place (12/27). `workbench/research.yaml` and the text, code and settings files outside `workbench/` have the pencil. Saving only writes the file and does not commit. Unsaved text stays even after the app is reloaded (12/30).
   - If the file changed elsewhere after it was opened, it is not saved and the tab says so. YAML with a syntax error is not saved, and the tab names the line.
   - Notes and manuscripts, the other files of `workbench/`, locked files (`locked: true`), files over 1 MB, files that are not UTF-8 and web pages (html) have no pencil. Notes and manuscripts are edited in their own editor.
   - The tab of a guidance file (`AGENTS.md`, `CLAUDE.md`, `workbench/rules/`) edits and locks it ([Rules](#/about/project/rules)).
@@ -101,6 +105,10 @@ code:
 - Only the user saves in a file tab. Requests from agents are refused.
 - A file that changed elsewhere is never overwritten.
 ### Decisions
+- **Text being typed and unsaved edits are kept as drafts in this browser (user decision).** (2026-12-30)
+  - Why: automatic reloads waited, but a manual reload or a sudden shutdown lost the text. Notes already kept drafts.
+  - Revisit when: several people share one browser, or attachments need to be kept too.
+  - Source: the conversation of spec 162, 12/30 15:21
 - **Text files are edited right in the file tab. Before, tabs were read only and files were edited in a Mac app.** (2026-12-27)
   - Why: `.yaml` does not open in a Mac app either, so the app had no way to edit research.yaml.
   - Revisit when: other files of `workbench/` often need editing by hand too.

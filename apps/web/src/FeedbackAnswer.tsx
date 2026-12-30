@@ -9,7 +9,8 @@ import { approvePartName, passedFirst, restName } from './feedbackRowState'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
 import { fillDraft } from './ChatComposer'
-import { draftMap } from './unsent'
+import { str } from './store'
+import { keptDrafts } from './unsent'
 import { MarkChips, type MarkKit } from './MarkChips'
 import { marksSuffix } from './pictureMarks'
 import { MoreMenu } from './parts/MoreMenu'
@@ -109,7 +110,7 @@ const opinions = (e: FeedbackItem): Opinion[] => waitingFor(e) ? kinds(e).filter
 /** 폰 카드의 「질문」 단추가 고를 종류. 질문을 받지 않는 항목(중앙 대화가 남긴 글)은 논의 (12/22) */
 export const askOpinion = (e: FeedbackItem): Opinion => opinions(e).includes('코멘트') ? '코멘트' : '논의'
 /** 보내지 않은 답: 항목의 열쇠, 크게 본 그림 옆에서 적은 것은 열쇠 다음 줄에 무엇을 보고 적었는지 */
-export const unsentAnswers = draftMap<string>()
+export const unsentAnswers = keptDrafts('answer', str)
 /**
  * 답 입력란이 맡은 대화의 입력란으로 바뀔 때 적던 답을 그 대화로 옮긴다 (12/23): 두면 보이는 입력란이 없어 글을 잃은 것처럼 된다.
  * pictures: 크게 본 그림 옆에서 적던 글을, 무엇을 보고 적었는지(prefix)를 앞에 붙여. 아니면 보고서 아래에서 적던 글

@@ -7,10 +7,11 @@ import { t } from './i18n'
 import type { MoreItem } from './parts/MoreMenu'
 import { qk } from './queries'
 import { go } from './router'
-import { draftMap } from './unsent'
+import { str } from './store'
+import { keptDrafts } from './unsent'
 
 /** 적던 글 (새 메모는 NEW_MEMO, 고치는 중인 메모는 그 id): 화면을 떠났다 와도 남고, 있는 동안 저절로 새로 고침을 미룬다 (unsent.ts). 홈 위젯과 메모 페이지가 함께 쓴다 */
-export const memoDrafts = draftMap<string>()
+export const memoDrafts = keptDrafts('memo', str)
 export const NEW_MEMO = 'new'
 export const keepMemoDraft = (key: string, text: string) => { if (text.trim()) memoDrafts.set(key, text); else memoDrafts.delete(key) }
 

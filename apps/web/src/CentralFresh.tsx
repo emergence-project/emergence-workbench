@@ -3,7 +3,7 @@
 // 12/1 사용자 결정: 중앙은 보관하지 않고 대화창 정리는 이 「새로 시작」 하나로 한다(머리줄 ⋯ 메뉴의 보관 자리에도 「새로 시작」).
 // 넘길 요약 초안은 서버가 가진 자료로 모으고(centralFresh.ts), 사용자가 고친 뒤 확인하면 새 중앙을 열고 옛 중앙은 보관한다(지우지 않음)
 import { useEffect, useRef, useState } from 'react'
-import { draftMap } from './unsent'
+import { keptDrafts } from './unsent'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, CENTRAL_RID, type Chat } from './api'
 import { askConfirm } from './askText'
@@ -16,7 +16,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { go } from './router'
-import { store, strings } from './store'
+import { store, str, strings } from './store'
 import { showPaneSection } from './WorkAside'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -24,7 +24,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
 export const CONTEXT_SECTION = 'context'
 const HIDDEN_KEY = 'rw-central-long-hidden'
 /** 고친 요약 (중앙 id마다): 창이 화면에서 내려가도(칸을 바꾸거나 다른 화면으로) 남고, 남아 있는 동안 저절로 새로 고침을 미룬다 (unsent.ts, 11/30 검토) */
-const edits = draftMap<string>()
+const edits = keptDrafts('fresh', str)
 const LIVE = new Set(['running', 'waiting', 'queued'])
 
 /** 새로 시작을 막는 까닭 (일하는 중 · 답을 기다리는 중 · 아직 열지 않은 주 대화). 없으면 undefined. 머리줄 ⋯ 메뉴도 쓴다 */

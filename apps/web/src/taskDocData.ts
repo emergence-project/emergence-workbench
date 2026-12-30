@@ -4,7 +4,8 @@ import type { TaskMarks } from '@rw/core/contract/tasks'
 import { ConflictError, tasksApi, type Task, type TaskScan } from './api'
 import { t } from './i18n'
 import { qk } from './queries'
-import { draftMap, useUnsent } from './unsent'
+import { like } from './store'
+import { keptDrafts, useUnsent } from './unsent'
 
 /** 작업 문서(TaskDoc.tsx)의 자료: 지문 비교 · 실행 기록 · 고친 작업을 화면에 넣기 · 고치는 절 · 주장 문장의 초안 (명세 107 · 156) */
 
@@ -38,7 +39,7 @@ export function useApplyTask(rid: string) {
 
 /** 고치는 글의 초안: 적기 시작한 때의 판(base)을 함께 쥔다. 저장할 때 그 판과 견주어, 그사이 바뀐 글을 덮어쓰지 않는다 */
 interface ZoneDraft { text: string; base: string }
-const drafts = draftMap<ZoneDraft>()
+const drafts = keptDrafts<ZoneDraft>('task-zone', like({ text: '', base: '' }))
 
 /** 절 하나나 주장의 문장을 고치고 저장한다. base = 저장할 때 견줄 것: 1 · 5절은 읽은 reportHash, 2–4절과 주장은 그 글. 저장하지 못하면 적은 글을 그대로 두고 까닭을 낸다 */
 export function useZone(key: string, saved: string, base: string, save: (text: string, base: string, approve: boolean) => Promise<unknown>, reload: () => unknown) {

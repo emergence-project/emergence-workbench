@@ -8,7 +8,8 @@ import { Button } from './parts/Button'
 import { ListArea } from './parts/ListArea'
 import { Segmented } from './parts/Segmented'
 import { usePhone } from './phoneLayout'
-import { draftMap } from './unsent'
+import { like } from './store'
+import { keptDrafts } from './unsent'
 import { PhoneTurns } from './phone/PhoneTurns'
 import { Sheet } from './phone/Sheet'
 import { feedbackTurns, turnSum, useTurns } from './phone/turns'
@@ -47,7 +48,7 @@ function ViewPick({ view, pick }: { view: 'turns' | 'all'; pick(v: 'turns' | 'al
 const KINDS = ['수정', '질문', '제안'] as const
 type Kind = typeof KINDS[number]
 const KIND_NAME: Record<Kind, string> = { 수정: t('수정', 'Fix'), 질문: t('질문', 'Question'), 제안: t('제안', 'Suggestion') }
-const unsent = draftMap<{ kind: Kind; text: string }>()
+const unsent = keptDrafts<{ kind: Kind; text: string }>('phone-feedback', like({ kind: '수정', text: '' }))
 
 const themeName = () => {
   const theme = document.documentElement.getAttribute('data-theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
