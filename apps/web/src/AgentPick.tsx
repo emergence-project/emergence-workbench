@@ -50,11 +50,13 @@ const FALLBACK_OTHER: ModelChoice[] = [{ value: 'default', name: t('기본 모�
 /**
  * 에이전트 · 모델 목록을 어느 컴퓨터에 묻는가 (12/30): 설치 · 로그인 · 더한 에이전트는 컴퓨터마다라, 대화가 도는 컴퓨터의 것을 보인다.
  * here = 「이 컴퓨터」에서 도는 대화나 이 컴퓨터의 설정. 서버를 쓰지 않으면 어느 쪽이든 이 컴퓨터라 한 번만 읽는다.
- * server = 서버에 묻는 때의 서버 이름
+ * server = 서버에 묻는 때의 서버 이름.
+ * 어디서 도는지 아직 모르면 이 컴퓨터의 것은 이 컴퓨터에 묻는다: 그냥 물으면 서버가 답해, 이 컴퓨터의 설정에 서버의 목록과 삭제 단추가 잠깐 나왔다 (12/30 검토)
  */
 export function useAgentPlace(here = false): { here: boolean; server?: string } {
   const p = useQuery({ queryKey: qk.chatPlace, queryFn: devicesApi.chatPlace, refetchInterval: 60_000 }).data
-  if (!p?.remote) return { here: false }
+  if (!p) return { here }
+  if (!p.remote) return { here: false }
   return here ? { here: true } : { here: false, server: p.server?.label ?? p.server?.machine ?? t('서버', 'Server') }
 }
 /** 고를 수 있는 모델: 그 에이전트가 아는 것 (Claude는 버전까지, 예: Opus 5.5 · Opus 5) */
