@@ -10,14 +10,15 @@ goal:
   ko: 사용자는 긴 대화를 이어 가도 차례마다 드는 값이 커지지 않고, 압축한 뒤에도 에이전트가 자신의 지시와 결정을 잃지 않는 것을 본다.
   en: The user keeps a long conversation going without each turn growing more costly, and the agent keeps their instructions and decisions after compaction.
 summary:
-  ko: 컨텍스트가 모델 창의 정한 %(중앙 15% · 그 밖 40%)만큼 차면 앞 내용을 압축해 이어 가고, 압축한 뒤에는 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙입니다. 짧은 물음은 /곁으로 하위 모델에 묻고, 찾기는 작은 모델의 하위 에이전트가 맡습니다.
-  en: When the context fills a set % of the model window (15% for Central, 40% for others), earlier turns are compacted and the conversation goes on, and after compaction the first instruction and later instructions and decisions are attached again word for word. Short questions go to a smaller model with /곁, and searching goes to a sub-agent on a small model.
+  ko: Claude Code는 컨텍스트가 모델 창의 정한 %(중앙 15% · 그 밖 40%)만큼 차면 앞 내용을 압축해 이어 가고, 압축한 뒤에는 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙입니다. 짧은 물음은 /곁으로 하위 모델에 묻고, 찾기는 작은 모델의 하위 에이전트가 맡습니다.
+  en: In Claude Code, when the context fills a set % of the model window (15% for Central, 40% for others), earlier turns are compacted and the conversation goes on, and after compaction the first instruction and later instructions and decisions are attached again word for word. Short questions go to a smaller model with /곁, and searching goes to a sub-agent on a small model.
 code:
   - apps/server/src/agentCompact.ts
   - apps/server/src/agentContextUsage.ts
   - apps/server/src/agentAnchor.ts
 ---
 <!-- ko -->
+- Codex는 압축 시점을 직접 정합니다. 앱은 [이 대화](#/about/agents/this-conversation)에 완료 횟수를 표시합니다. 아래의 압축 기준과 지시 원문을 다시 붙이는 동작은 Claude Code에 적용됩니다.
 - 컨텍스트가 모델 창의 정한 %만큼 차면 앞 내용을 압축해 이어 가고, 대화에 「앞 내용을 압축해 이어 갑니다 · 컨텍스트 40만 → 1만」 줄이 남습니다. 압축한 뒤에는 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙입니다(12/1, 중앙은 빼고).
 - **압축 창**: 차례 끝 줄 「컨텍스트 87k / 433k」는 지금 들고 있는 크기와 압축 창(자동 압축이 시작되는 양 + Claude Code가 남겨 두는 버퍼 약 3.3만, 12/2. 그 전에는 요약하는 선)입니다. 이번 차례에 처리한 토큰 합(요청마다 앞 내용을 다시 읽은 몫까지 더해 수십만이 되기도 함)은 가리키면 보입니다. 「이 대화」 패널의 막대도 같은 압축 창으로 잽니다([이 대화 패널](#/about/agents/this-conversation)).
 - **자동 압축 기준**(12/2 사용자 결정 「대화 종류별로, 퍼센트로」): 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값의 「자동 압축 기준」은 중앙 대화와 그 밖의 대화(프로젝트 · 하위 대화 · 앱 고치기 · 피드백 처리 등 중앙이 아닌 모든 대화) 두 줄이고, 모델 컨텍스트 창 전체의 %를 10 · 15 · 20 · 30 · 40 · 50% 가운데 고릅니다. 줄 설명에 지금 모델이면 몇 토큰에서 압축하는지 적습니다.
@@ -61,6 +62,7 @@ code:
   - 출처: 사용자 결정 「40%로 하자」. 12/2의 처음 값(중앙 15% · 그 밖 30%)을 바꾼 것이고, 중앙 15%는 그대로 둔다.
 
 <!-- en -->
+- Codex chooses when to compact. The app shows completed compactions in [This conversation](#/about/agents/this-conversation). The thresholds and automatic instruction reattachment below apply to Claude Code.
 - When the context fills a set % of the model window, earlier turns are compacted and the conversation goes on, leaving the line "Compacting earlier turns and continuing · context 400k → 10k". After compaction the first instruction and later instructions and decisions are attached again word for word (12/1; not Central).
 - **Compaction window**: the turn-end line "Context 87k / 433k" shows the size held now and the compaction window (where auto-compact starts plus the buffer of about 33k that Claude Code keeps, 12/2; before, the line where summarizing started). The total tokens handled in this turn (which can reach hundreds of thousands, as each request rereads earlier turns) shows on hover. The bar in the This conversation panel uses the same compaction window ([This conversation panel](#/about/agents/this-conversation)).
 - **Auto-compact at** (12/2 user decision "per conversation kind, as a percentage"): "Auto-compact at" in Settings › Agents › Permissions and automation › Values the app sets has two rows, Central and other conversations (projects, sub-conversations, app fixes, feedback handling and every conversation that is not Central), and each picks a % of the whole model context window from 10, 15, 20, 30, 40 and 50%. Each row says at how many tokens the current model compacts.

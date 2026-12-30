@@ -65,7 +65,7 @@ export const agentChatsApi = {
   /** 전에 올린 파일(ref)이 지금 받을 컴퓨터에 있어 다시 쓸 수 있는가 */
   uploaded: (ref: string, to: UploadTo) => req(`${base}/files?ref=${enc(ref)}${toOf(to)}`).then((r) => json<ChatFileHave>(r)).then((x) => x.have),
   /** 기기의 에이전트 (12/14): 사람이 더하고 지우고 연결을 확인한다. server = 서버의 목록을. found = 그 컴퓨터에서 찾은 알려진 ACP CLI */
-  acpFound: (server = false) => req(`/api/acp-agents/found${atServer(server)}`).then((r) => json<AcpAgentFound>(r)).then((x) => x.found),
+  acpFound: (server = false) => req(`/api/acp-agents/found${atServer(server)}`).then((r) => json<AcpAgentFound>(r)),
   acpAdd: (body: AcpAgentAddBody, server = false) => req(`/api/acp-agents${atServer(server)}`, send('POST', body)).then((r) => json<{ ok: true }>(r)),
   acpRemove: (id: string, server = false) => req(`/api/acp-agents/${enc(id)}${atServer(server)}`, { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
   acpCheck: (id: string, server = false) => req(`/api/acp-agents/${enc(id)}/check${atServer(server)}`, send('POST', {})).then((r) => json<AcpCheck>(r)),
@@ -76,6 +76,7 @@ export const agentChatsApi = {
   /** 작업 설명의 차례를 사용자가 정한다 (12/24 명세 127): 작업 id를 볼 차례대로. 고친 작업 현황을 돌려준다 */
   workOrder: (id: string, order: string[]) => req(`${base}/${enc(id)}/work-order`, send('POST', { order })).then((r) => json<ChatBoard>(r)),
   /** 중앙 새로 시작 (11/30): 넘길 요약 초안, 그리고 고친 요약으로 새 중앙을 열고 옛 중앙(from)을 보관 */
+  projectDraft: (id: string, title: string, summary: string) => req('/api/agent-central/project-draft', send('POST', { id, title, summary })).then(r => json<RecordDraft>(r)),
   freshDraft: () => req('/api/agent-central/fresh').then((r) => json<CentralFreshDraft>(r)),
   freshStart: (from: string, text: string) => req('/api/agent-central/fresh', send('POST', { from, text })).then(one),
   /** 중앙 메모: 사용자가 정한 오래 갈 사실 (11/16 시안 §6) */
@@ -96,6 +97,7 @@ export const agentChatsApi = {
   debateEnd: (id: string) => req(`/api/agent-debate/${enc(id)}/end`, send('POST', {})).then((r) => json<Chat>(r)),
   roomVerdictFlip: (at: string, flipped: boolean) => req('/api/agent-room/verdict', send('POST', { at, flipped })).then((r) => json<RoomState>(r)),
   /** 중앙에게 말하기 (중앙이 없으면 연다) */
+  guide: (body: CentralMessageBody) => req('/api/agent-central/messages', send('POST', body)).then(one),
   talk: (text: string, view?: string, start?: CentralMessageBody['start'], attach?: CentralMessageBody['attach']) => req('/api/agent-central/messages', send('POST', { text, view, ...(start && { start }), ...(attach?.length && { attach }) })).then(one),
   /** 이어서 지시 (일하는 중이면 다음 차례에 읽는다) */
   send: (id: string, body: ChatMessageBody) => req(`${base}/${enc(id)}/messages`, send('POST', body)).then(one),
@@ -146,7 +148,7 @@ export const agentChatsApi = {
   /** 프로젝트를 처음 열 때: 주 대화가 없으면 만든다 (돌리지는 않는다) */
   ensureMain: (rid: string) => req(`${base}/main`, send('POST', { rid })).then((r) => json<MainEnsured>(r)),
   /** 「에이전트와 만들기」 (명세 171): 주 대화를 열어 인터뷰를 시작한다 */
-  interviewMain: (rid: string) => req(`${base}/main`, send('POST', { rid, interview: true })).then((r) => json<MainEnsured>(r)),
+  interviewMain: (rid: string, context?: string) => req(`${base}/main`, send('POST', { rid, interview: true, context })).then((r) => json<MainEnsured>(r)),
   /** 아직 열어 보지 않은 주 대화를 처음 열 때: 인터뷰나 기본 점검을 시작한다 */
   openMain: (id: string) => req(`${base}/${enc(id)}/open-main`, send('POST', {})).then(one),
   /** 주 대화 새로 시작 (중앙과 같은 창): 넘길 요약 초안, 그리고 고친 요약으로 새 주 대화를 열고 이 주 대화는 보관 */

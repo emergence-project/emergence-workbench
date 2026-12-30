@@ -4,6 +4,7 @@
 // 이름 · 명령 · 인자를 직접 넣는 칸은 두지 않는다 (12/17 사용자: 쓰지 않을 기능이고, 적은 명령을 그대로 실행하는 위험만 는다).
 // 목록은 이 컴퓨터의 앱 설정 폴더 acp-agents.json에만 둔다: 실행 파일은 컴퓨터마다 다르고, 실행할 명령이라 다른 기기 · 저장소로 나가지 않게 한다.
 // 더하기 · 지우기 · 연결 확인은 사람만 화면에서 한다 (routes/acpAgents.ts가 에이전트를 막는다).
+import { calledAgent } from '@rw/core'
 import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
@@ -85,4 +86,10 @@ export function setCustomChecked(configDir: string, id: string, checked: AcpChec
   const list = readCustomAcp(configDir)
   if (!list.some((x) => x.id === id)) return
   save(configDir, list.map((x) => (x.id === id ? { ...x, checked } : x)))
+}
+
+/** A note can address an ACP agent only by its exact registered id at the start. */
+export function calledRecordAgent(configDir: string | undefined, text: string): AgentKind | null {
+  const id = /^\s*@(x-[A-Za-z][A-Za-z0-9]{0,23})(?=\s|$)/.exec(text)?.[1]
+  return id ? customAcp(configDir, id)?.id ?? null : calledAgent(text)
 }

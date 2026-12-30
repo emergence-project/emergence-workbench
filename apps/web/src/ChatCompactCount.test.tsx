@@ -27,3 +27,10 @@ it('잘린 앞줄의 압축을 더해 보이고, 남은 줄에 압축이 없으�
   expect(line(chat({ trimmed: 9, older: 9, cutCompacts: 4, items: [] })).text).toBe('압축 4번')
   expect(line(chat({ items: [] })).text).toBe('아직 압축하지 않았습니다')
 })
+
+it('shows the Codex completion count without invented token counts', () => {
+  const item = { kind: 'compact', at: compact.at, auto: true, before: 0 }
+  const { text } = line(chat({ agent: 'codex', items: [item] }))
+  expect(text).toMatch(/^압축 1번 · 마지막 /)
+  expect(text).not.toContain('(')
+})

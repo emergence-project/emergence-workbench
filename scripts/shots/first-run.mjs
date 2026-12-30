@@ -5,11 +5,7 @@ import path from 'node:path'
 import { chromium, request } from 'playwright-core'
 import { caseBrowser } from './boxed.mjs'
 
-// 시작하기 (12/2 공개 배포 준비, Tutorial.tsx · tutorialGuide.tsx): 시작하기 쪽에서 세 단계를 실제 화면으로 따라가 「준비됐습니다」까지 간다.
-//   ① Claude 로그인: 이 맥의 로그인 상태(/api/agent-chats/agents)를 가로채 처음에는 로그인 안 됨 → 설정의 로그인 자리 + 안내 카드 → 로그인됨으로 바꾸면 저절로 돌아온다
-//   ② 폴더 고르기: 노트가 없는 임시 폴더(git 아님)를 새 프로젝트 창에서 골라 만들기(맥의 폴더 고르기 창은 가로챈다) → 예제 노트가 생기고 돌아온다
-//   ③ 질문: 예제 노트에서 글을 골라 질문 → @claude로 보내기 → 예제 모드의 정해진 에이전트(agentSample.ts)가 답한다 → 답이 펼쳐져 보이고 마치기
-//   끝: 「준비됐습니다」와 「<폴더> 열기」 · 「홈으로」. 건너뛰기와 설정 › 앱 기본정보의 다시 보기도 본다.
+// 에이전트 로그인 → 대화로 화면 전환 → 첫 프로젝트 생성 → 원하는 경우에만 질문 연습.
 // 단계마다 그림을 shots/first-run/에 남긴다(CI 산출물 shots에 들어간다). 실패한 사례는 그 순간의 그림을 <사례>-fail.png로.
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/first-run.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/first-run.mjs <loopback-sandbox-url> [output-directory]')
@@ -59,6 +55,12 @@ const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` })
 
 await caseOf('codex-only', async page => {
   let login = false, installed = false, passwordSet = false
+  await page.route(`${base.origin}/api/tutorial`, async route => {
+    const res = await route.fetch()
+    const view = await res.json()
+    await route.fulfill({ response: res, json: { ...view, auto: view.state === 'open' } })
+  })
+  await page.route(`${base.origin}/api/settings/ai-key`, route => route.fulfill({ json: { saved: {}, key: provider ? { provider } : null } }))
   await page.route(`${base.origin}/api/agent-chats/agents`, route => route.fulfill({ json: { agents: [
     { id: 'claude-code', name: 'Claude', installed: true, login: true },
   ] } }))
@@ -81,8 +83,7 @@ await caseOf('codex-only', async page => {
   })
   let agent, provider
   await page.route(`${base.origin}/api/settings/agents`, async route => {
-    if (route.request().method() !== 'PUT') return route.continue()
-    agent = route.request().postDataJSON().agent
+    if (route.request().method() === 'PUT') agent = route.request().postDataJSON().agent
     await route.fulfill({ json: { ...(await (await api.get('/api/settings/agents')).json()), agent } })
   })
   await page.route(`${base.origin}/api/settings/ai-key/use`, async route => {
@@ -90,6 +91,10 @@ await caseOf('codex-only', async page => {
     await route.fulfill({ json: { saved: {}, key: { provider } } })
   })
   await page.goto(`${base.href}#/start`)
+  const choices = row(page, 'AI 연결 단계').locator('.tut-agents')
+  for (const name of ['Claude', 'ChatGPT · Codex', 'Gemini CLI', 'Antigravity', 'OpenCode', ...(process.platform === 'win32' ? [] : ['Grok'])]) await choices.getByText(name, { exact: true }).waitFor()
+  await shot(page, 'agent-choices')
+  await choices.getByText('ChatGPT · Codex').click()
   await row(page, 'ChatGPT로 연결').waitFor()
   await shot(page, 'codex-connect')
   await row(page, 'ChatGPT로 연결').getByRole('button').click()
@@ -100,21 +105,22 @@ await caseOf('codex-only', async page => {
   await page.getByRole('button', { name: '로그인', exact: true }).waitFor()
   await fields.first().fill('test-only')
   await page.getByRole('button', { name: '로그인', exact: true }).click()
-  await page.getByText('새 대화와 노트 질문에 Codex 사용', { exact: true }).click()
-  await page.getByText('Codex 사용 중', { exact: true }).waitFor()
+  await row(page, 'AI 연결 단계').locator('.g.solved').waitFor()
   assert.equal(agent, 'codex')
   assert.equal(provider, 'chatgpt')
-  await row(page, '폴더 고르기 단계').locator('.g.blocked').waitFor()
+  await row(page, '둘러보기 단계').locator('.g.blocked').waitFor()
   await shot(page, 'codex-ready')
+  await finishTutorial(page, 'Codex')
 })
 
 await caseOf('walk-to-end', async (page) => {
   const signIn = await fakeLogin(page, false)
   await page.goto(`${base.href}#/start`)
   await row(page, '시작하기 단계').waitFor()
-  // 세 단계가 늘 보이고, 지금 단계(①)만 주황 점 · 주 버튼
-  assert.equal(await page.locator('[data-ui="시작하기 단계"] .setup-row').count(), 3)
+  // 두 단계가 늘 보이고, 지금 단계(①)만 주황 점 · 주 버튼
+  assert.equal(await page.locator('[data-ui="시작하기 단계"] .setup-row').count(), 2)
   await row(page, 'AI 연결 단계').locator('.g.blocked').waitFor()
+  await row(page, 'AI 연결 단계').locator('.tut-agents').getByText('Claude', { exact: true }).click()
   assert.equal(await page.locator('[data-ui="시작하기 단계 버튼"]').count(), 1)
   await page.locator('[data-ui="시작하기 단계 버튼"]:not(:disabled)').waitFor()
   await shot(page, '1-start')
@@ -127,35 +133,91 @@ await caseOf('walk-to-end', async (page) => {
   await shot(page, '2-login-guide')
   signIn()
   await page.waitForURL((u) => u.hash === '#/start', { timeout: 15000 })
-  await row(page, 'AI 연결 단계').locator('.g.solved').waitFor()
+  await row(page, 'AI 연결 단계').getByRole('button', { name: /Claude/ }).or(row(page, 'AI 연결 단계').locator('.g.solved')).first().waitFor()
+  const pick = row(page, 'AI 연결 단계').getByRole('button', { name: /Claude/ })
+  if (await pick.count()) await pick.click()
   await row(page, 'AI 연결 단계').getByText('name@example.com').waitFor()
-  await row(page, '폴더 고르기 단계').locator('.g.blocked').waitFor()
+  await row(page, '둘러보기 단계').locator('.g.blocked').waitFor()
 
+  await finishTutorial(page, 'Claude')
+})
+
+async function finishTutorial(page, name) {
+  await page.getByText('둘러보기 시작').click()
+  const tour = row(page, '에이전트 둘러보기')
+  const ask = async text => {
+    await tour.locator('textarea:visible').last().fill(text)
+    await tour.locator('[data-ui="지시 보내기"]').click()
+  }
+  const next = row(page, '다음 행동')
+  await next.waitFor()
+  assert.equal(await next.getAttribute('aria-expanded'), 'true')
+  await tour.getByRole('button', { name: '연구 프로젝트가 뭐예요?', exact: true }).click()
+  await page.getByText('예시 프로젝트 · 읽기 전용').waitFor()
+  await row(page, '에이전트 사이드바').locator('.agent-tour').waitFor()
+  await tour.getByText('접기').click()
+  await tour.waitFor({state:'hidden'})
+  await row(page, '맥락 칸 켜고 끄기').click()
+  await row(page, '예시 노트 열기').click()
+  await tour.locator('.tour-task').getByText(/✓/).waitFor()
+  assert.ok((await row(page, '예시 기록').locator('p').first().boundingBox()).width > 150)
+  await ask('공부는 어디서 하나요?')
+  await page.waitForURL(u => u.hash === '#/library/study')
+  await tour.getByText(/화면입니다/).last().waitFor()
+  await shot(page, '2-tour')
+  assert.equal((await (await api.get('/api/tutorial')).json()).folder, undefined)
+  await page.route('**/api/researches', async route => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    const data = await response.json()
+    await route.fulfill({response, json: {...data, researches: data.researches.filter(r => r.path.includes('rw-first-run-'))}})
+  })
+  await page.evaluate(() => localStorage.removeItem('rw-record-agent'))
+  await page.reload()
+  await tour.getByText(/화면입니다/).last().waitFor()
+  await tour.getByText('공부는 어디서 하나요?').last().waitFor()
+  const before = (await (await api.get('/api/agent-central')).json()).id
+  await tour.getByText('끝내기', {exact:true}).click()
+  await tour.waitFor({state:'hidden'})
+  await next.waitFor()
+  assert.equal(await next.getAttribute('aria-expanded'), 'false')
+  await next.click()
+  await page.keyboard.press('Escape')
+  assert.equal(await next.getAttribute('aria-expanded'), 'false')
+  await row(page, '중앙 프로젝트 만들기').click()
+  assert.ok(before)
+  assert.equal((await (await api.get('/api/agent-central')).json()).id, before)
   // ② 새 프로젝트 창에서 노트가 없는 폴더를 고르면 예제 노트가 생긴다
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'rw-first-run-'))
   temps.push(dir)
   await fs.writeFile(path.join(dir, 'README.md'), '# 내 폴더\n')
   await page.route('**/api/researches/pick-folder', (route) => route.fulfill({ json: { path: dir } }))
-  await page.locator('[data-ui="시작하기 단계 버튼"]').click()
   const dialog = page.locator('[data-ui="연구 등록 창"]')
   await dialog.waitFor()
-  await page.locator('[data-ui="안내 카드"]', { hasText: '폴더 고르기' }).waitFor()
+  await page.locator('[data-ui="안내 카드"]').waitFor({state:'hidden'})
   await dialog.locator('[data-ui="폴더 더 보기"]').click()
   await page.locator('[data-ui="이 컴퓨터 폴더 고르기"]').click()
   await dialog.locator('[data-ui="폴더 줄"]', { hasText: path.basename(dir) }).waitFor()
-  const add = dialog.locator('.dialog-foot .btn.primary:not(:disabled)', { hasText: '만들기' })
-  await add.waitFor()
-  await shot(page, '3-folder-guide')
-  await add.click()
-  await page.waitForURL((u) => u.hash === '#/start')
-  await row(page, '폴더 고르기 단계').locator('.g.solved').waitFor()
-  await row(page, '폴더 고르기 단계').getByText('예제 노트를 만들었습니다').waitFor()
+  const draftText = '독해 과제의 조건 비교'
+  await page.route('**/api/agent-central/project-draft', route => route.fulfill({ json: { text: draftText } }))
+  await dialog.locator('[data-ui="다음"]').click()
+  const confirm = row(page, '중앙 맥락 확인')
+  await confirm.waitFor()
+  const description = row(page, '새 프로젝트 설명')
+  assert.equal(await description.inputValue(), draftText)
+  assert.ok(await row(page, '에이전트와 만들기').isDisabled())
+  assert.ok(await row(page, '바로 만들기').isDisabled())
+  await description.fill('검토 중인 문장')
+  await row(page, '중앙 맥락 제외').click()
+  assert.equal(await description.inputValue(), '')
+  await dialog.locator('[data-ui="바로 만들기"]').click()
+  await page.getByText('연습하기', {exact:true}).click()
+  await page.waitForURL(u => u.hash.includes('/w/'))
   const notes = await fs.readdir(path.join(dir, 'workbench/notes'))
   assert.equal(notes.length, 1, 'Exactly one sample note is made')
   assert.deepEqual((await fs.readdir(dir)).sort(), ['README.md', 'workbench'], 'Nothing outside workbench/ is touched')
 
   // ③ 노트에서 글을 골라 질문 → 보내기 → 에이전트(예제)의 답이 펼쳐져 보인다
-  await page.locator('[data-ui="시작하기 단계 버튼"]').click()
   await page.waitForURL((u) => u.hash.includes('/w/'))
   await page.locator('[data-ui="안내 카드"]', { hasText: '질문 남기기' }).waitFor()
   // 사람처럼 문장 일부를 끌어 고른다
@@ -174,7 +236,7 @@ await caseOf('walk-to-end', async (page) => {
   const input = composer.locator('textarea').first()
   await composer.locator('[data-ui="기록 종류 고르기"]').click()
   await page.locator('[data-ui="기록 종류 고르기 항목"] button', { hasText: '질문' }).click()
-  await composer.locator('.record-agent-pill', { hasText: 'Claude' }).waitFor()
+  await composer.locator('.record-agent-pill', { hasText: name }).waitFor()
   await input.press('End')
   await input.pressSequentially('구면에서도 그럴까?')
   await page.locator('.guide-tip', { hasText: '눌러 보내기' }).waitFor()
@@ -189,37 +251,35 @@ await caseOf('walk-to-end', async (page) => {
   await shot(page, '7-ask-answer')
   await finish.click()
 
-  // 끝: 준비됐습니다
-  await page.waitForURL((u) => u.hash === '#/start')
-  await page.locator('main[data-ui="시작하기"] h1.h-title', { hasText: '준비됐습니다' }).waitFor()
-  assert.equal(await page.locator('[data-ui="시작하기 단계"] .g.solved').count(), 3)
-  await page.locator('[data-ui="시작하기 프로젝트 열기"]', { hasText: path.basename(dir) }).waitFor()
-  await page.locator('[data-ui="시작하기 홈으로"]').waitFor()
-  assert.equal(await page.locator('[data-ui="시작하기 건너뛰기"]').count(), 0)
+  await row(page, '안내 카드').waitFor({ state: 'hidden' })
   await shot(page, '8-end')
   assert.equal((await (await api.get('/api/tutorial')).json()).state, 'done')
   // 「중앙과 이어서 정하기」 (명세 171): 누르면 중앙 대화가 열리고 고른 프로젝트의 이름이 든 말이 보인다
+  await page.goto(`${base.href}#/start`)
   await page.locator('[data-ui="중앙과 이어서 정하기"]').click()
   await page.waitForURL((u) => u.hash.startsWith('#/agent/'))
   await page.locator('main').getByText(`고른 프로젝트는 「${path.basename(dir)}」입니다`).filter({ visible: true }).first().waitFor()
   await shot(page, '9-central')
 
+  if (name === 'Claude') {
   // 설정 › 앱 기본정보의 다시 보기: 진행을 지우고 처음부터 (로그인은 이 맥의 상태라 그대로 됨)
   await page.goto(`${base.href}#/settings/update`)
   await page.locator('[data-ui="시작하기 다시 보기"]').click()
   await page.waitForURL((u) => u.hash === '#/start')
-  await row(page, '폴더 고르기 단계').locator('.g.blocked').waitFor()
+  await row(page, '둘러보기 단계').locator('.g.blocked').waitFor()
   await page.locator('main[data-ui="시작하기"] h1.h-title', { hasText: '시작하기' }).waitFor()
+  }
   // 등록한 임시 폴더는 목록에서 뺀다 (예제 설정에만 남는 기록)
   const real = await fs.realpath(dir)
   const list = (await (await api.get('/api/researches')).json()).researches
   for (const r of list.filter((x) => x.path === dir || x.path === real)) await api.delete(`/api/researches/${encodeURIComponent(r.id)}`)
-})
+}
 
 await caseOf('skip-and-replay', async (page) => {
   await fakeLogin(page, true)
+  await page.route(`${base.origin}/api/settings/agents`, async route => route.fulfill({ json: { ...(await (await api.get('/api/settings/agents')).json()), agent: 'claude-code' } }))
   await page.goto(`${base.href}#/start`)
-  await row(page, '폴더 고르기 단계').locator('.g.blocked').waitFor()
+  await row(page, '둘러보기 단계').locator('.g.blocked').waitFor()
   await page.locator('[data-ui="시작하기 건너뛰기"]').click()
   await page.waitForURL((u) => u.hash === '#/' || u.hash === '')
   assert.equal((await (await api.get('/api/tutorial')).json()).state, 'skipped')

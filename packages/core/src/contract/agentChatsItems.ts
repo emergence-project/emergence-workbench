@@ -181,7 +181,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * task = 이 말과 함께 맡긴 작업
    */
   z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), task: HandedTask.optional(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional(), /** 「수정 검토」의 댓글로 온 말 (12/28) */ comment: CommentMark.optional(), /** 기록 카드에서 쓴 말 (12/28) */ record: z.boolean().optional() }).strict(),
-  z.object({ kind: z.literal('text'), at: z.string(), text: z.string(), sub: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('text'), at: z.string(), text: z.string(), questions: z.array(AskQuestion).min(1).max(3).optional(), nextActions: z.array(z.string().max(100)).max(3).optional(), sub: z.boolean().optional() }).strict(),
   /**
    * 에이전트가 쓴 도구 한 번. outside = 범위 밖을 읽음, sub = 서브에이전트가 씀.
    * done = 결과가 돌아왔나 (실행기가 호출 id를 줄 때만 적는다: false로 시작해 결과가 오면 true. 없으면 모름, 옛 대화 · 11/30 agentInterrupted.ts),
@@ -528,7 +528,7 @@ export const ChatAgents = z.object({
 /** 설정 › 에이전트 › 에이전트 계정: 사람이 더하는 ACP 에이전트. 앱이 아는 목록(KNOWN_ACP)의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정한다 (12/17 사용자: 직접 입력 칸 없이) */
 export const AcpAgentAddBody = z.object({ name: z.string().regex(CUSTOM_AGENT_NAME) }).strict()
 /** 이 컴퓨터에서 찾은, 아직 더하지 않은 알려진 ACP CLI (추가 창의 「이 컴퓨터에서 찾음」) */
-export const AcpAgentFound = z.object({ found: z.array(z.object({ name: z.string(), command: z.string(), args: z.array(z.string()) }).strict()) }).strict()
+export const AcpAgentFound = z.object({ supported: z.array(z.string()), found: z.array(z.object({ name: z.string(), command: z.string(), args: z.array(z.string()) }).strict()) }).strict()
 export type AcpCheck = z.infer<typeof AcpCheck>
 export type AcpAgentAddBody = z.infer<typeof AcpAgentAddBody>
 export type AcpAgentFound = z.infer<typeof AcpAgentFound>

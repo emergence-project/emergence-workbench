@@ -210,7 +210,7 @@ export class FeedbackCardChats extends CentralChats {
   setMain(id: string, main: boolean): Chat { return setMain(this.mainHost, id, main) }
   ensureMain(rid: string): Chat | undefined { return ensureMain(this.mainHost, rid) }
   /** 사용자가 인터뷰로 시작하기를 고름 (「에이전트와 만들기」, 명세 171) */
-  interviewMain(rid: string): Chat { return interviewMain(this.mainHost, rid) }
+  interviewMain(rid: string, context?: string): Chat { return interviewMain(this.mainHost, rid, context) }
   /** 시작하기를 마친 사용자를 중앙이 이어서 안내한다 (명세 171, centralStart.ts). 주 대화는 만들어만 두고 열지 않는다. library = 라이브러리 폴더가 있다 */
   startCentral(rid: string | undefined, library: boolean): Chat {
     const place = (at: string): StartPlace | undefined => {

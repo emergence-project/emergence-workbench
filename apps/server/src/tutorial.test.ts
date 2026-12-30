@@ -132,3 +132,50 @@ describe('③ 질문 남기기', () => {
     await a.close()
   })
 })
+
+it.each(['codex', 'gemini', 'x-Antigravity'])('a new project main conversation inherits %s after sign-in', async agent => {
+  const configDir = dir('new-' + agent)
+  markFirstRun(configDir)
+  const app = buildApp({ configDir, agentRunner: runner })
+  try {
+    const saved = await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { agent } })
+    expect(saved.json().agent).toBe(agent)
+    const rid = await register(app, folder('sample-' + agent, false))
+    const result = await app.inject({ method: 'POST', url: '/api/agent-chats/main', payload: { rid } })
+    expect(result.json().chat).toMatchObject({ agent, unopened: true })
+  } finally { await app.close() }
+})
+
+it('continues the same Central after the tour and hands only approved context to a distinct main', async () => {
+  const prompts: string[] = []
+  const app = buildApp({ configDir: dir('tour'), agentRunner: async function* (input) {
+    prompts.push(input.prompt)
+    yield { type: 'text', text: '[공부](#/library/study)' }
+    yield { type: 'result', ok: true }
+  } })
+  try {
+    const headers = { 'x-rw-screen': '1' }
+    const tour = { current: 'home', hasProject: false, available: false, practiced: false }
+    const payload = { text: 'private-example', tour }
+    const url = '/api/agent-central/messages'
+    expect((await app.inject({ method: 'POST', url, payload })).statusCode).toBe(403)
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers, payload: { agent: 'codex' } })
+    const result = await app.inject({ method: 'POST', url, headers, payload })
+    const first = result.json().chat
+    expect(first).toMatchObject({ rid: '_central', agent: 'codex' })
+    await vi.waitFor(() => expect(prompts[0]).toContain('THIS TURN ONLY'))
+    expect((await view(app)).folder).toBeUndefined()
+    expect((await app.inject({ method: 'POST', url, headers, payload: { text: 'stale', tour: { ...tour, id: 'stale' } } })).statusCode).toBe(409)
+    await put(app, 'done')
+    const next = (await app.inject({ method: 'POST', url: '/api/agent-chats/' + first.id + '/messages', headers, payload: { text: 'continue' } })).json().chat
+    expect(next.id).toBe(first.id)
+    expect(next.items.filter((i: { kind: string }) => i.kind === 'user')).toHaveLength(2)
+    const rid = await register(app, folder('tour-goal', false))
+    const main = (await app.inject({ method: 'POST', url: '/api/agent-chats/main', headers, payload: { rid, interview: true, context: 'chosen-goal' } })).json().chat
+    expect(main.id).not.toBe(first.id)
+    expect(main.agent).toBe('codex')
+    expect(JSON.stringify(main.items)).toContain('chosen-goal')
+    expect(JSON.stringify(main.items)).not.toContain('private-example')
+    await vi.waitFor(() => expect(prompts.some(p => p.includes('chosen-goal') && !p.includes('private-example'))).toBe(true))
+  } finally { await app.close() }
+})

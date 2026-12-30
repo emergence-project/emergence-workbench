@@ -175,7 +175,8 @@ function versionOf(cmd: { file: string; args?: string[]; shell: boolean }): stri
  */
 export function agentsHere(home = os.homedir(), configDir?: string): ChatAgents['agents'] {
   const claude = claudeExecutable()
-  const out: ChatAgents['agents'] = [{ id: 'claude-code', name: AGENT_NAME['claude-code'], installed: claudeInstalled(), ...(claude && { version: versionOf(spawnTarget(claude)) }), ...claudeAccount(home) }]
+  const { email, plan } = claudeAccount(home)
+  const out: ChatAgents['agents'] = [{ id: 'claude-code', name: AGENT_NAME['claude-code'], installed: claudeInstalled(), ...(claude && { version: versionOf(spawnTarget(claude)) }), ...(email && { email }), ...(plan && { plan }) }]
   for (const spec of Object.values(ACP_AGENTS)) {
     const cmd = acpCommand(spec, configDir)
     const own = spec.id === 'codex' && !!spec.envBin && !process.env[spec.envBin] && !!configDir

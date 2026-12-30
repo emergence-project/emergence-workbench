@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type ChatEffort, type ChatMessageBody, type ChatModel, type ImageIn } from './api'
+import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type Chat, type ChatEffort, type ChatMessageBody, type ChatModel, type ImageIn } from './api'
+import { NextActions } from './NextActions'
 import { useCmdEnter } from './cmdEnter'
 import { bulletsToMarkdown, markdownToBullets, trustChoices } from '@rw/core'
 import { CHAT_IMAGES_MAX, CHAT_TEXT_MAX } from '@rw/core/contract/agentChats'
@@ -125,7 +126,7 @@ export function fillDraft(keep: string, text: string) {
 /** 같은 대화의 다른 입력란(그림 + 대화 창)에서 쓴 글을 이 대화의 입력란들이 다시 읽게 한다 (창을 닫을 때, PictureChat) */
 export const syncDraft = (keep: string) => window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 
-export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust: hideTrust, cloud, keep, upTo, hold }: {
+export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust: hideTrust, cloud, keep, upTo, hold }: {
   rid: string
   /** 지금은 보내지 못하는 까닭과 고칠 곳 (API 키 없는 Gemini CLI의 새 대화, agentTrouble.ts holdNew). 글과 고른 것은 그대로 둔다 */
   hold?: { text: string; to?: Route }
@@ -142,6 +143,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   onSettings(s: Partial<Settings>): void
   onSubmit(m: ChatMessageBody): Promise<boolean>
   /** 도는 중이면 멈추기 (글이 비었을 때 보내기 자리) */
+  actionChat?: Chat
   onStop?(): void
   placeholder: string
   fail?: string | null
@@ -397,7 +399,9 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
       onNote={own && a.kind === 'selection' ? (note) => setAttach((xs) => xs.map((x, j) => (j === i ? withNote(x, note) : x))) : undefined}
       onRemove={() => { if (own) removeAttach(i); else { setOpenChip(null); setAutoOff(true) } }} />
   }
-  return (
+  return (<>
+    <NextActions chat={actionChat} blocked={!!(text || busy || onStop || shooting || attach.length || images.length)}
+      send={message => void submit(message)} />
     <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>
       {dropping && <div className="ac-drop-hint" data-ui="파일 놓을 곳" aria-hidden><span className="ac-drop-ico">{Icon.clip}</span>{t('놓으면 파일을 붙입니다', 'Drop to attach files')}</div>}
       {(all.length > 0 || images.length > 0) && (
@@ -462,5 +466,5 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
           : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || !!hold || (!text.trim() && !attach.length && !images.length && !shooting)} onClick={() => void submit()}>{Icon.up}</button>}
       </div>
     </div>
-  )
+  </>)
 }

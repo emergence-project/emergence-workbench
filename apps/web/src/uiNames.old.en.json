@@ -294,7 +294,6 @@
   "직접 만들기": "Set up myself",
   "LaTeX 서식 고르기": "Choose LaTeX templates",
   "책 · 강의 목록": "Book and lecture list",
-  "책 · 강의 더하기": "Add book or lecture",
   "책 · 강의 고치기": "Edit book or lecture",
   "책 출처": "Book source",
   "장 표": "Chapter table",
@@ -304,5 +303,8 @@
   "공부한 내용": "Studied",
   "공부 장 줄": "Study chapter row",
   "책의 주제": "Book topic",
-  "공부 책 줄": "Study book row"
+  "공부 책 줄": "Study book row",
+  "폴더 고르기 단계": "Choose a folder step",
+  "질문 남기기 단계": "Leave a question step",
+  "시작하기 프로젝트 열기": "First steps open project"
 }

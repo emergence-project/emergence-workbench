@@ -1,4 +1,5 @@
 /** 에이전트 대화의 바탕: 저장 모양 · 상수 · 상태와 줄 (agentChats.ts 머리 설명 참고) */
+import { visibleDraft, withActions } from './nextActions.js'
 import { sinceOf } from './agentAskRestore.js'
 import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -310,7 +311,7 @@ export abstract class AgentChatsBase {
     if (this.draftTimers.has(c.id)) return
     const timer = setTimeout(() => {
       this.draftTimers.delete(c.id)
-      if (c.draft) this.deps.draft?.(c, c.draft.slice(-MAX_TEXT))
+      if (c.draft) this.deps.draft?.(c, visibleDraft(c.draft.slice(-MAX_TEXT)))
     }, DRAFT_MS)
     timer.unref?.()
     this.draftTimers.set(c.id, timer)
@@ -463,30 +464,30 @@ export abstract class AgentChatsBase {
       this.drain()
       return
     }
-    this.launch(c, prompt, images)
+    this.launch(c, prompt, images, typed)
   }
 
   /**
    * 줄 선 차례를 시작한다. 기다리는 동안 더 보낸 말도 이 차례에 함께 넘긴다 (12/28): 남겨 두면 대화가 도는데도 첫 차례가 끝날 때까지 「다음에 보냄」에 묶이고,
    * 도는 동안 보낸 말까지 그 뒤에 줄 선다. 제 차례의 답을 받아야 하는 것(명령 · 기록 글 · 「수정 검토」의 댓글)은 섞지 않는다
    */
-  private launchQueued(c: Stored, q: { prompt: string; images?: ImageIn[] }): void {
+  private launchQueued(c: Stored, q: { prompt: string; images?: ImageIn[]; typed?: true }): void {
     delete c.turn
     const pending = c.pending ?? [], said = c.items.flatMap((it) => (it.kind === 'user' ? [it] : []))
     const own = !!said.filter((it) => !it.queued).at(-1)?.comment || !!c.originAsks?.some((a) => q.prompt.includes(a.prompt))
     const note = said.filter((it) => it.queued).findIndex((it) => it.comment) // 줄 선 줄과 pending은 같은 순서다 (unqueue)
     const upTo = own ? 0 : note < 0 ? pending.length : note
-    if (!upTo) { this.launch(c, q.prompt, q.images); return }
+    if (!upTo) { this.launch(c, q.prompt, q.images, q.typed); return }
     const n = turnOf([q, ...pending.slice(0, upTo)])
     c.pending = [...n.rest, ...pending.slice(upTo)]
     showQueued(c, c.pending.length)
-    this.launch(c, n.prompt, n.images)
+    this.launch(c, n.prompt, n.images, n.typed)
   }
 
   /** 차례를 띄운다. run 안에서 잡지 못한 오류로 서버가 꺼지지 않게, 그 대화만 오류로 끝낸다 (12/26) */
-  private launch(c: Stored, prompt: string, images?: ImageIn[]): void {
+  private launch(c: Stored, prompt: string, images?: ImageIn[], typed = false): void {
     noteOpening(c, prompt, images)
-    const turn = this.run(c, prompt, images), mine = this.aborts.get(c.id)
+    const turn = this.run(c, this.replyPrompt(c, prompt, typed), images), mine = this.aborts.get(c.id)
     turn.catch((e: unknown) => {
       console.error(`[chat] ${c.id}: turn failed`, e)
       const latest = this.aborts.get(c.id)
@@ -557,6 +558,10 @@ export abstract class AgentChatsBase {
     if (by && me?.rid === APP_RID && rid === APP_RID && me.worktree && fs.existsSync(me.worktree) && gitIgnored(me.worktree, file)) return undefined
     if (by && rid === APP_RID) askMerged(by, this.workOf(by), () => { if (this.chats.get(by.id) === by) this.touch(by) })
     return by?.title
+  }
+
+  protected replyPrompt(c: Stored, prompt: string, typed = false): string {
+    return withActions(prompt, typed && !c.debate && !c.cloud && this.deps.settings?.().nextActions !== false)
   }
 
   protected abstract run(c: Stored, prompt: string, images?: ImageIn[]): Promise<void>

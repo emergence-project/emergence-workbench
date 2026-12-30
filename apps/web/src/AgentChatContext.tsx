@@ -74,7 +74,7 @@ export function ChatContext({ chat }: { chat: Chat }) {
       {canFresh && <FreshStartButton chat={chat} />}
     </div>}
     {(claude || compacts > 0) && <span className="ctx-meta" data-ui="요약 횟수" title={t('앞 내용을 압축한 횟수 (자동 · /compact)', 'Times earlier turns were compacted (auto or /compact)') + (lost ? t('. 앞줄을 저장하기 전(12/26 전)에 지워진 줄의 압축은 빠져 있습니다', '. Compactions in lines removed before the app saved them (before 12/26) are not counted') : '')}>
-      {compacts > 0 ? <>{t(`압축 ${compacts}번`, `Compacted ${compacts} time${compacts > 1 ? 's' : ''}`)}{last && <>{t(` · 마지막 ${relativeTime(Date.parse(last.at))}`, ` · last ${relativeTime(Date.parse(last.at))}`)}{` (${tokensName(last.before)}${last.after !== undefined ? ` → ${tokensName(last.after)}` : ''})`}</>}</> : t('아직 압축하지 않았습니다', 'Not compacted yet')}
+      {compacts > 0 ? <>{t(`압축 ${compacts}번`, `Compacted ${compacts} time${compacts > 1 ? 's' : ''}`)}{last && <>{t(` · 마지막 ${relativeTime(Date.parse(last.at))}`, ` · last ${relativeTime(Date.parse(last.at))}`)}{last.before > 0 && ` (${tokensName(last.before)}${last.after !== undefined ? ` → ${tokensName(last.after)}` : ''})`}</>}</> : t('아직 압축하지 않았습니다', 'Not compacted yet')}
     </span>}
     {v && v.compactAt && v.used / v.compactAt >= COMPACT_HINT && claude && <span className="muted ac-hint ctx-meta">{t('곧 앞 내용을 자동으로 압축합니다. 나눌 만한 곳이면 지금 압축할 수 있습니다', 'Earlier turns will be compacted soon. At a good break, compact them now')}</span>}
     {claude && v?.compactAt !== undefined && <div className="ctx-row ctx-threshold" data-ui="자동 압축 기준 보기">
