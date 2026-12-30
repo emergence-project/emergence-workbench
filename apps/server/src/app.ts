@@ -17,6 +17,8 @@ import { isPaperRecord, watchLibrary } from './libraryWatch.js'
 import { Workbench, ConflictError, WorkbenchError } from './workbench.js'
 import { LibraryReadIndex } from './libraryReadIndex.js'
 import { migrateLibraryPaperNotes } from './papers.js'
+import { CODEX_TESTED } from './codexBox.js'
+import { preferCodex } from './codexCli.js'
 import { conceptIndexOpener } from './conceptIndex.js'
 import type { RouteContext } from './routes/context.js'
 import { checkReplies, replies } from './contract.js'
@@ -276,6 +278,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   const version = opts.appRepo?.running ?? opts.bundled?.commit
   setAppHistory(new AppHistory(opts.configDir, version))
   setAppActivity(new AppActivity(opts.configDir, version))
+  preferCodex(CODEX_TESTED)
   // 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태를 현황 · 검사 · 개요가 읽게 한다
   setPluginStates(registry.plugins, opts.plugins ?? SERVER_PLUGINS)
   setUserLatexFilesDir(opts.configDir)
