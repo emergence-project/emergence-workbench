@@ -1,4 +1,4 @@
-# 공부 주제 화면과 왼쪽 목록 시안 (2026-12-30, 승인 전)
+# 공부 주제 화면 · 왼쪽 탭 · 목록 페이지 시안 (2026-12-30, 승인 전)
 
 - 화면: https://claude.ai/artifact/M6ff6X86DCC5ERssQNWge2
 - 만들기: 웹을 빌드한 뒤(`pnpm --filter @rw/web build`) 이 폴더에서 `python3 build.py`를 돌리면 `index.html`이 나온다.

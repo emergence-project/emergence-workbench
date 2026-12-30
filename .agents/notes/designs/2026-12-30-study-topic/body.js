@@ -1,7 +1,7 @@
 {
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)]
 const svg=(d,x='')=>`<svg viewBox="0 0 24 24"${x}>${d}</svg>`
-const I={check:svg('<path d="M5 12.5l4.5 4.5L19 7.5"></path>'),pencil:svg('<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"></path><path d="M13.5 7.5l3 3"></path>'),play:svg('<path d="M8 5.5v13l10-6.5z"></path>'),plus:svg('<path d="M12 5v14M5 12h14"></path>'),dia:svg('<path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"></path>'),study:$('#desk .side-quick .q-ico')?.innerHTML??''}
+const I={check:svg('<path d="M5 12.5l4.5 4.5L19 7.5"></path>'),pencil:svg('<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"></path><path d="M13.5 7.5l3 3"></path>'),play:svg('<path d="M8 5.5v13l10-6.5z"></path>'),plus:svg('<path d="M12 5v14M5 12h14"></path>'),list:svg('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"></path>'),dia:svg('<path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"></path>'),study:$('#desk .side-quick .q-ico')?.innerHTML??''}
 const book=$('#t-book').content,ses=$$('.st-ses',book)
 const detail=i=>[...ses[i].children].slice(1).map(e=>e.outerHTML).join('').replaceAll('>개념노트<','>노트<')
 const long='무작위 그래프의 색칠수와 임계 확률에 관한 아주 긴 이름의 주제, 그리고 그 응용'
@@ -20,9 +20,13 @@ const S={
   side:[[long,'20/70',[long,'둘째 책']],...Array.from({length:24},(_,i)=>['Topic '+(i+1),`${i%4}/${i+4}`])]},
  empty:{name:'Knot Theory',desc:'',last:'',books:[],refs:[],notes:[],outs:0,side:[['Knot Theory','0장'],['Graph Theory','2/8',['Graph Theory','Random Graphs']],['Linear Algebra','3/4'],['Topology','1/4']]}}
 const NAMES='Linear Algebra|Topology|Probability|Number Theory|Category Theory|Real Analysis|Complex Analysis|Functional Analysis|Measure Theory|Group Theory|Galois Theory|Ring Theory|Commutative Algebra|Homological Algebra|Algebraic Geometry|Differential Geometry|Riemannian Geometry|Symplectic Geometry|Lie Groups|Representation Theory|Combinatorics|Extremal Graph Theory|Ramsey Theory|Matroid Theory|Polyhedral Combinatorics|Integer Programming|Convex Optimization|Graph Algorithms|Complexity Theory|Computability|Mathematical Logic|Set Theory|Model Theory|Proof Assistants|Information Theory|Coding Theory|Cryptography|Stochastic Processes|Martingales|Random Matrices|Statistical Mechanics|Quantum Mechanics|Quantum Information|Fourier Analysis|Harmonic Analysis|Partial Differential Equations|Ordinary Differential Equations|Dynamical Systems|Ergodic Theory|Numerical Analysis|Knot Invariants|Low-dimensional Topology|Geometric Group Theory|Spectral Graph Theory|Topological Data Analysis|Bayesian Statistics|Machine Learning Theory|Game Theory|Discrete Geometry'.split('|')
-const GR=['공부 중','시작 전','멈춤','끝냄'],GN={6:[4,1,1,0],25:[6,6,8,5],60:[8,14,21,17]}
-let topics=6,q='',grp={},edit=false,adding=false,W=['refs','notes','outs'],cur='normal',tab='nav',open={},more={}
-const list=()=>{const d=S[cur],me=cur=='empty'?1:0,c=[...GN[topics]];c[me]--;const out=[{n:d.name,g:me,p:d.side[0][1],k:d.side[0][2]}];let i=0;c.forEach((m,g)=>{for(let j=0;j<m;j++){const t=3+(i*7)%9,o=g==3?t:g==1?0:1+(i%(t-1));out.push({n:NAMES[i++],g,p:o+'/'+t})}});return out}
+const GR=['공부 중','시작 전','멈춤','끝냄']
+let topics=25,edit=false,adding=false,W=['refs','notes','outs'],cur='normal',tab='nav',open={},more={},view='list',unf=true,q='',st=-1,sort=['last',-1],pick=null
+const day=n=>{const x=new Date(2026,11,30-n);return n==1?'어제':n==0?'오늘':x.getMonth()+1+'/'+x.getDate()}
+const list=()=>{const d=S[cur],six=[['Graph Theory',2,8,1,['Graph Theory','Random Graphs']],['Linear Algebra',3,4,3],['Topology',1,4,22,['Algebraic Topology']],['Probability',1,3,27],['Number Theory',2,3,45],['Category Theory',0,2,null]]
+ const L=topics==6?six:[six[0],...NAMES.slice(0,topics-1).map((n,i)=>{const t=3+(i*7)%9,a=topics==25?5:8;if(i>=topics*.75)return [n,0,t,null];if(n=='Topology')return [n,1,4,4,['Algebraic Topology']];const fin=i>a&&i%3==0;return [n,fin?t:n=='Linear Algebra'?3:1+i%(t-1),n=='Linear Algebra'?4:t,i<a?i+3:14+i*4]})]
+ if(cur=='many')L[0]=[d.name,20,70,0,[d.name,'둘째 책']];if(cur=='empty')L[L.length-1]=[d.name,0,0,null,[]]
+ return L.map(([n,o,t,ago,b])=>({n,o,t,ago,b:b??[n],g:ago==null?1:o==t?3:ago>14?2:0}))}
 const h=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
 const ib=(ic,tip,x='')=>`<button class="icon-btn" data-tip="${tip}" aria-label="${tip}" ${x}>${ic}</button>`
 const wg=(t,n,body,act='')=>`<section class="wg-box" id="s-${t.replace(' ','')}"><header class="pane-head wg-head"><h2 class="wg-title">${t}</h2>${n?`<span class="wg-note">${n}</span>`:''}<span class="sp"></span>${act}</header>${body}</section>`
@@ -57,32 +61,53 @@ function main(d,phone){const all=d.books.flatMap(b=>b.ch),done=all.filter(c=>c[1
  ${wg('목차',all.length?`책 · 강의 ${d.books.length}`:'',all.length?`<div class="mk-toc">${toc(d)}</div>`:none('책 · 강의가 없습니다. 오른쪽 ＋로 더합니다.'),ib(I.plus,'책 · 강의 추가'))}
  ${widgets(d,phone,none,outs)}
  </section>`}
-function line(x,d){const on=x.n==d.name,k=on&&x.k;return `<div class="tree-head${on?' on':''}${k?' open':''}"><span class="tree-chev">${k?'<span>›</span>':''}</span><button class="tree-name" title="${h(x.n)}">${h(x.n)}</button><span class="n">${x.p}</span></div>${k?`<div class="tree-notes">${x.k.map((y,i)=>`<button class="nav tree-note" data-to="${i}" title="${h(y)}"><span class="label">${h(y)}</span><span class="n">${d.books[i].k}</span></button>`).join('')}</div>`:''}`}
-function tree(d){const L=list();if(topics<=10)return L.sort((a,b)=>a.g-b.g).map(x=>line(x,d)).join('')
- if(q){const f=L.filter(x=>x.n.toLowerCase().includes(q.toLowerCase()));return f.map(x=>line(x,d)).join('')||'<span class="mk-nf">찾는 주제가 없습니다.</span>'}
- return GR.map((g,i)=>{const a=L.filter(x=>x.g==i),on=grp[i]??(i==0||a.some(x=>x.n==d.name)),key='g'+i,M=10;return `<button class="mk-grp" data-grp="${i}" aria-expanded="${on}"><span class="chev">›</span>${g}<span class="n">${a.length}</span></button>${on?(more[key]?a:a.slice(0,M)).map(x=>line(x,d)).join('')+(a.length>M?mb(key,a.length-M):''):''}`}).join('')}
+const col=n=>['#7c3aed','#475569','#4f46e5','#0f766e','#be185d','#9333ea'][n.charCodeAt(0)%6]
+function home(d,phone){const t=document.createElement('div');t.innerHTML=$(phone?'#t-homep':'#t-home').innerHTML;const L=list(),rest=L.slice(3),box=$('.st-minis',t),tpl=$('.st-mini',box),cs=$$('.st-topic',t)
+ cs.forEach((c,i)=>{const x=L[i];$('.st-name',c).textContent=x.n;c.dataset.t=x.n;$('.st-mono',c).textContent=x.n[0];if(topics>6||cur=='many')$('.st-sub',c).textContent=day(x.ago);if(i==0&&cur=='many')$('.st-steps-row span:last-child',c).textContent='20/70장'})
+ $('.st-over-h span',t).textContent=rest.length;$$('.st-minis-more,.st-board-more',t).forEach(e=>e.remove())
+ box.innerHTML=rest.slice(0,6).map(x=>{const c=tpl.cloneNode(true);c.dataset.t=x.n;const m=$('.st-mono',c);m.textContent=x.n[0];m.style.setProperty('--pc',col(x.n));$('.st-name',c).textContent=x.n;$('.st-sub',c).innerHTML=`<span class="st-steps">${Array.from({length:Math.min(x.t,12)},(_,i)=>`<i class="${i<x.o?'done':i==x.o&&x.o?'reading':''}"></i>`).join('')}</span>${x.t?`${x.o}/${x.t}장 · `:''}${x.ago==null?'시작 전':day(x.ago)}`;return c.outerHTML}).join('')
+ if(rest.length>6||phone)box.insertAdjacentHTML('afterend',`<button class="a sm muted mk-more flat mk-tolist" data-v="list">${rest.length>6?rest.length-6+'개 더 보기':'목록 보기'}</button>`)
+ return t.innerHTML}
+const prog=x=>x.t?`<span class="mk-pg"><span class="st-bar"><i style="width:${100*x.o/x.t}%"></i></span>${x.o}/${x.t}장</span>`:'<span class="muted">장 없음</span>'
+const stx=x=>x.g==0?GR[0]:x.g==3?'✓ 끝냄':`<span class="muted">${GR[x.g]}</span>`
+const COLS=[['n','주제'],['g','상태'],['p','진도'],['b','책 · 강의'],['last','마지막 공부']]
+function rows(phone){const K={n:x=>x.n,g:x=>x.g,p:x=>x.t?x.o/x.t:-1,b:x=>x.b.join(),last:x=>x.ago==null?-1e6:-x.ago}[sort[0]]
+ const f=q.trim().toLowerCase(),A=list().filter(x=>(st<0||x.g==st)&&(!f||(x.n+' '+x.b.join(' ')).toLowerCase().includes(f))),L=A.map((x,i)=>[x,i]).sort(([a,i],[b,j])=>{const u=K(a),v=K(b);return (u<v?-1:u>v?1:0)*sort[1]||i-j}).map(x=>x[0])
+ const body=L.map(x=>phone?`<div role="row" class="lt-tr" data-t="${h(x.n)}" tabindex="0"><div class="lt-cell lt-stack"><span class="lt-stack-top"><b class="lt-stack-title">${h(x.n)}</b><span class="lt-stack-sub">${x.ago==null?'':day(x.ago)}</span></span><span class="mk-sk">${stx(x)}${prog(x)}</span></div></div>`
+  :`<div role="row" class="lt-tr" data-t="${h(x.n)}" tabindex="0">${[h(x.n),stx(x),prog(x),h(x.b.join(' · '))||'',x.ago==null?'':day(x.ago)].map((v,i)=>`<div role="cell" class="lt-cell mk-c${i}"${i==0||i==3?` title="${i?h(x.b.join(' · ')):h(x.n)}"`:''}>${v}</div>`).join('')}</div>`).join('')
+ return {n:L.length,html:(phone?'':`<div class="lt-tr lt-th" role="row">${COLS.map(([k,t],i)=>`<div role="columnheader" class="lt-cell mk-c${i}"><button class="lt-sort" data-sort="${k}"><span class="lt-label">${t}</span><span class="lt-dir">${sort[0]==k?(sort[1]>0?'↑':'↓'):''}</span></button></div>`).join('')}</div>`)+(body||'<div class="empty">찾는 주제가 없습니다.</div>')}}
+function listv(phone){const r=rows(phone);return `<div class="mk-list"><div class="page-find"><div class="pf"><label class="pf-box"><span class="pf-icon">${svg('<circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path>')}</span><input class="mk-q" type="search" placeholder="주제 · 책 이름" aria-label="주제 찾기" value="${h(q)}">${phone?'':'<kbd class="kbd pf-kbd">/</kbd>'}</label></div></div>
+ <div class="pane-head bar3 lib-head"><span class="lib-head-left">주제 <span class="mk-cnt">${r.n}</span></span><div role="radiogroup" aria-label="상태" class="segmented small lib-head-mid">${['전체',...GR].map((g,i)=>`<button role="radio" aria-checked="${st==i-1}" class="${st==i-1?'on':''}" data-st="${i-1}">${g}</button>`).join('')}</div><div class="lib-head-right"><button class="btn sm">+ 주제 추가</button></div></div>
+ <div class="lt-table kl-table" role="table" aria-label="주제 목록">${r.html}</div></div>`}
 function side(d){const box=$('#desk .cn-side');$$(':scope>:not(.side-tabbar)',box).forEach(e=>e.remove())
- const [a,b]=$$('.side-head-views button',box);b.disabled=false;a.classList.toggle('on',tab=='nav');b.classList.toggle('on',tab=='toc');b.dataset.tip='목차';a.onclick=()=>{tab='nav';draw()};b.onclick=()=>{tab='toc';draw()}
+ const [a,b]=$$('.side-head-views button',box);if(view!='topic')tab='nav';b.disabled=view!='topic';a.classList.toggle('on',tab=='nav');b.classList.toggle('on',tab=='toc');b.dataset.tip=view=='topic'?'목차':'이 화면에는 목차가 없습니다';a.onclick=()=>{tab='nav';draw()};b.onclick=()=>{tab='toc';draw()}
  let s=''
- if(tab=='nav'){s=`<div class="side-quick"><button class="nav"><span class="q-ico">${I.study}</span><span class="label">공부</span></button></div><div class="side-name">주제<span class="side-name-act">${ib(I.plus,'주제 추가').replace('icon-btn','icon-btn sm muted')}</span></div>${topics>10?`<label class="mk-find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg><input type="search" placeholder="주제 찾기" aria-label="주제 찾기" value="${h(q)}"></label>`:''}<div class="side-tree">${tree(d)}</div>`
+ if(tab=='nav'){const L=list(),R=L.filter(x=>x.ago!=null).slice(0,5),me=view=='topic'?d.name:'';if(me&&!R.some(x=>x.n==me))R.push(L.find(x=>x.n==me)??{n:me,o:0,t:0})
+ s=`<div class="set-side"><div class="side-quick"><button class="nav${view=='home'?' on':''}" data-v="home"><span class="q-ico">${I.study}</span><span class="label">공부</span></button><button class="nav mk-lrow${view=='list'?' on':''}" data-v="list" aria-expanded="${unf}"><span class="q-ico">${I.list}</span><span class="label">목록</span><span class="n">${L.length}</span><span class="chev${unf?' open':''}" data-fold="1" title="${unf?'최근 주제 접기':'최근 주제 펴기'}">›</span></button>${unf?`<div class="tree-notes side-sub">${R.map(x=>`<button class="nav tree-note${x.n==me?' on':''}" data-t="${h(x.n)}" title="${h(x.n)}"><span class="label">${h(x.n)}</span><span class="n">${x.t?x.o+'/'+x.t:''}</span></button>`).join('')}</div>`:''}</div></div>`
  }else s=`<div class="side-toc sec-toc side-toc-full">${d.books.map((b,bi)=>`<button class="toc-row" data-to="${bi}"><span class="label">${h(b.t)}</span></button>`+b.ch.map((c,i)=>`<button class="toc-row sub${c[1]=='reading'?' on':''}" data-go="${bi}-${i}">${mark(c[1])}<span class="label">${i+1}. ${h(c[0])}</span></button>`).join('')).join('')}${['참고 자료','노트','작업물'].map(x=>`<button class="toc-row" data-sec="${x.replace(' ','')}"><span class="label">${x}</span></button>`).join('')}</div>`
  box.insertAdjacentHTML('beforeend',s)}
-function draw(){const d=S[cur];for(const [q,p] of [['#desk',0],['#phone',1]]){const m=$(q+' .st-main'),y=m.scrollTop;m.innerHTML=main(d,p);m.scrollTop=y}
- $('#phone .ph-bar-name').textContent=d.name;side(d)
- for(const b of $$('.sandbox-bar'))b.innerHTML='<span>내용</span>'+[['normal','보통'],['many','많을 때'],['empty','새 주제']].map(([k,t])=>`<button data-s="${k}" class="${k==cur?'on':''}">${t}</button>`).join('')+'<span class="mk-dt">주제 수</span>'+[6,25,60].map(n=>`<button data-n="${n}" class="mk-dt ${n==topics?'on':''}">${n}</button>`).join('')+`<button data-act="edit" class="mk-dt ${edit?'on':''}">배치 고치기</button>`
- $('.mk-layout')?.classList.toggle('on',edit)}
-document.addEventListener('input',e=>{if(e.target.closest('.mk-find')){q=e.target.value;$('#desk .side-tree').innerHTML=tree(S[cur])}})
+function D0(){if(!pick)return S[cur];const x=list().find(x=>x.n==pick);return {name:x.n,desc:'',last:x.ago==null?'없음':day(x.ago),refs:[],notes:[],outs:0,books:x.t?[{t:x.b[0],k:'책',ch:Array.from({length:x.t},(_,i)=>['Chapter '+(i+1),i<x.o?'done':i==x.o&&x.o?'reading':''])}]:[]}}
+function draw(){const d=D0();for(const [q,p] of [['#desk',0],['#phone',1]]){const m=$(q+' .st-main'),y=m.scrollTop;m.innerHTML=view=='home'?home(d,p):view=='list'?listv(p):main(d,p);m.classList.toggle('mk-flush',view=='list');m.scrollTop=y}
+ $('#phone .ph-bar-name').textContent=view=='topic'?d.name:view=='list'?'주제 목록':'공부';side(d)
+ for(const b of $$('.sandbox-bar'))b.innerHTML='<span>화면</span>'+[['home','공부'],['list','목록'],['topic','주제']].map(([k,t])=>`<button data-v="${k}" class="${k==view?'on':''}">${t}</button>`).join('')+'<span class="mk-gap">내용</span>'+[['normal','보통'],['many','많을 때'],['empty','새 주제']].map(([k,t])=>`<button data-s="${k}" class="${k==cur?'on':''}">${t}</button>`).join('')+'<span class="mk-dt">주제 수</span>'+[6,25,60].map(n=>`<button data-n="${n}" class="mk-dt ${n==topics?'on':''}">${n}</button>`).join('')+`<button data-act="edit" class="mk-dt ${edit?'on':''}">배치 고치기</button>`
+ $('.mk-layout')?.classList.toggle('on',edit);$('.mk-layout')?.toggleAttribute('hidden',view!='topic')}
+document.addEventListener('input',e=>{if(e.target.closest('.mk-q')){q=e.target.value;const b=e.target.closest('.mk-list'),r=rows(!!b.closest('#phone'));$('.lt-table',b).innerHTML=r.html;$('.mk-cnt',b).textContent=r.n}})
 let dg=null;document.addEventListener('dragstart',e=>{const w=e.target.closest?.('[data-w]');if(w&&edit){dg=w.dataset.w;e.dataTransfer.setData('text',dg)}})
 document.addEventListener('dragover',e=>{if(dg&&e.target.closest('[data-w]'))e.preventDefault()})
 document.addEventListener('drop',e=>{const w=e.target.closest('[data-w]');if(!dg||!w)return;e.preventDefault();const to=W.indexOf(w.dataset.w);W=W.filter(k=>k!=dg);W.splice(to,0,dg);dg=null;draw()})
-document.addEventListener('click',e=>{const t=e.target.closest('[data-n],[data-grp],[data-act],[data-put],[data-cutw],[data-s],[data-more],[data-ch],[data-to],[data-go],[data-sec],.mk-go');if(!t)return
+document.addEventListener('click',e=>{const t=e.target.closest('[data-fold],[data-v],[data-t],[data-st],[data-sort],[data-n],[data-act],[data-put],[data-cutw],[data-s],[data-more],[data-ch],[data-to],[data-go],[data-sec],.mk-go');if(!t)return
  const D=t.dataset,m=[...$$('.st-main')].find(x=>x.offsetParent)
- if(D.n){topics=+D.n;q='';grp={};tab='nav';draw()}
- else if(D.grp){grp[D.grp]=t.getAttribute('aria-expanded')!='true';draw()}
- else if(D.act){const k=D.act;if(k=='edit')edit=!edit;if(k=='done')edit=false;if(k=='reset')W=['refs','notes','outs'];adding=k=='add'?!adding:false;draw();if(k=='edit'&&edit)$('.wg-bar',m)?.scrollIntoView({block:'center'})}
+ const top=()=>{draw();m.scrollTop=0}
+ if(D.fold){unf=!unf;draw()}
+ else if(D.v){if(D.v=='list'&&t.closest('.side'))unf=view=='list'?!unf:true;view=D.v;if(view=='topic')pick=null;edit=false;top()}
+ else if(D.t){pick=D.t==S[cur].name?null:D.t;view='topic';open={};more={};edit=false;top()}
+ else if(D.st){st=+D.st;draw()}
+ else if(D.sort){sort=sort[0]==D.sort?[D.sort,-sort[1]]:[D.sort,D.sort=='last'?-1:1];draw()}
+ else if(D.n){topics=+D.n;q='';st=-1;pick=null;draw()}
+ else if(D.act){const k=D.act;if(k=='edit'){edit=!edit;view='topic'};if(k=='done')edit=false;if(k=='reset')W=['refs','notes','outs'];adding=k=='add'?!adding:false;draw();if(k=='edit'&&edit)$('.wg-bar',m)?.scrollIntoView({block:'center'})}
  else if(D.put){W.push(D.put);draw()}
  else if(D.cutw){W=W.filter(k=>k!=D.cutw);draw()}
- else if(D.s){cur=D.s;open={};more={};draw();m.scrollTop=0}
+ else if(D.s){cur=D.s;pick=null;open={};more={};draw();m.scrollTop=0}
  else if(D.more){more[D.more]=!more[D.more];draw()}
  else if(D.ch){open[D.ch]=t.getAttribute('aria-expanded')!='true';draw()}
  else if(D.go){const [b]=D.go.split('-');more['b'+b]=1;open[D.go]=true;draw();$(`[data-ch="${D.go}"]`,m)?.scrollIntoView({block:'start'})}
