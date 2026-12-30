@@ -1,4 +1,4 @@
-// 지킴이 시험(명세 162)이 함께 쓰는 가짜 모델 서버: 진짜 Claude Code가 여기에 묻는다
+// 백그라운드 실행기 시험(명세 162)이 함께 쓰는 가짜 모델 서버: 진짜 Claude Code가 여기에 묻는다
 import http from 'node:http'
 
 type Block = { type: string; text?: string; name?: string; input?: object; id?: string }

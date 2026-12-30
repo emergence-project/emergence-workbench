@@ -1,4 +1,4 @@
-// 지킴이 시험(명세 162)의 가짜 ACP 에이전트: 실제 Codex · Gemini · Grok에서 본 차례대로 말한다 (.agents/notes/2026-12-30-agent-restart-trial.md)
+// 백그라운드 실행기 시험(명세 162)의 가짜 ACP 에이전트: 실제 Codex · Gemini · Grok에서 본 차례대로 말한다 (.agents/notes/2026-12-30-agent-restart-trial.md)
 // 지시의 글로 할 일을 정한다. 명령은 진짜 셸로 돌린다. KIND = codex · gemini · grok
 export const FAKE_ACP = String.raw`#!/usr/bin/env node
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path')

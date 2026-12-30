@@ -1,5 +1,5 @@
 /**
- * Claude 대화의 이음 (명세 162): Agent SDK의 spawnClaudeCodeProcess로 지킴이의 에이전트에 잇는다 (층은 agentKeeper.ts).
+ * Claude 대화의 이음 (명세 162): Agent SDK의 spawnClaudeCodeProcess로 백그라운드 실행기의 에이전트에 잇는다 (층은 agentKeeper.ts).
  *
  * 다시 붙은 새 query()는 initialize를 다시 보내고, Claude Code는 답이 없는 허락 물음을 다시 준다. 그 밖에 꺼진 동안 남은 요청은 여기서 답한다.
  * - 훅의 물음: 빈 답. 훅은 순서로 매긴 번호로 불려, 새 버전의 훅 구성이 다르면 엉뚱한 훅이 돈다.
@@ -49,7 +49,7 @@ export interface ClaudeLink {
   close: () => void
 }
 
-/** attach가 있으면 그 지킴이(attachKeeper로 붙은 것)에 잇고, 없으면 새로 띄운다 */
+/** attach가 있으면 그 백그라운드 실행기(attachKeeper로 붙은 것)에 잇고, 없으면 새로 띄운다 */
 export function claudeLink(o: { root: string; attach?: { keeper: Keeper; from: number }; onOpen?: (k: Keeper) => void; onSpawned?: (pid: number) => void }): ClaudeLink {
   let keeper: Keeper | undefined, closed = false
   const numbers = new Map<string, number>()

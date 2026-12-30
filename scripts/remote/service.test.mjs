@@ -339,7 +339,7 @@ describe('common.sh', { skip: noZsh }, () => {
   })
 })
 
-describe('service.sh 지킴이 (명세 162)', { skip: noZsh }, () => {
+describe('service.sh 백그라운드 실행기 (명세 162)', { skip: noZsh }, () => {
   // service.sh를 가짜 launchctl과 함께 사본으로 돌린다 (runBoxCommand와 같은 길)
   const place = () => {
     const root = tmp(), scripts = path.join(root, 'app/scripts'), config = path.join(root, '.config/research-workspace')
@@ -360,7 +360,7 @@ describe('service.sh 지킴이 (명세 162)', { skip: noZsh }, () => {
     assert.ok(!fs.existsSync(at))
     assert.equal(run(root, 'keeper', 'wrong').status, 1)
   })
-  it('uninstall은 지킴이만 끈다. 같은 번호를 쓰는 다른 프로그램은 그대로 둔다', async () => {
+  it('uninstall은 백그라운드 실행기만 끈다. 같은 번호를 쓰는 다른 프로그램은 그대로 둔다', async () => {
     const { root, config } = place(), js = path.join(root, 'keeper.mjs')
     fs.writeFileSync(js, 'setInterval(() => {}, 1000)')
     const keeper = spawn(process.execPath, [js]), other = spawn('sleep', ['30']), kids = [keeper, other]

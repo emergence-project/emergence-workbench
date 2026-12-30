@@ -1,4 +1,4 @@
-// 지킴이와 다시 붙기 (명세 162): 가짜 에이전트(줄을 주고받는 작은 node 프로그램)를 진짜 지킴이 아래에서 띄운다
+// 백그라운드 실행기와 다시 붙기 (명세 162): 가짜 에이전트(줄을 주고받는 작은 node 프로그램)를 진짜 백그라운드 실행기 아래에서 띄운다
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -25,7 +25,7 @@ setInterval(() => {}, 1000)
 const wait = (f: () => unknown, ms = 8000) => vi.waitFor(() => { if (!f()) throw new Error('not yet') }, { timeout: ms, interval: 20 })
 const alive = (pid: number | undefined) => { try { process.kill(pid!, 0); return !/^Z/.test(fs.existsSync(`/proc/${pid}/stat`) ? fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]! : '') } catch { return false } }
 
-describe.skipIf(process.platform === 'win32')('지킴이 (명세 162)', () => {
+describe.skipIf(process.platform === 'win32')('백그라운드 실행기 (명세 162)', () => {
   let tmp = '', root = '', bin = ''
   const quick = { awayMs: 300, leaveMs: 100, checkMs: 50 }
   beforeEach(() => {
@@ -130,7 +130,7 @@ describe.skipIf(process.platform === 'win32')('지킴이 (명세 162)', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(n)
   })
 
-  it('지킴이가 갑자기 꺼지면 남은 에이전트를 끄고, 다시 붙으려 하면 던진다', async () => {
+  it('백그라운드 실행기가 갑자기 꺼지면 남은 에이전트를 끄고, 다시 붙으려 하면 던진다', async () => {
     const k = await open({ STUBBORN: '1' }), h = hear(k)
     const { keeper } = JSON.parse(fs.readFileSync(path.join(root, k.id, 'keeper.json'), 'utf8')) as { keeper: number }
     process.kill(keeper, 'SIGKILL')
@@ -159,7 +159,7 @@ describe.skipIf(process.platform === 'win32')('지킴이 (명세 162)', () => {
     expect(b.tail).toContain('boom')
   })
 
-  it('대화가 가리키지 않는 지킴이만 치운다', async () => {
+  it('대화가 가리키지 않는 백그라운드 실행기만 치운다', async () => {
     const a = await open(), b = await open()
     expect(sweepKeepers(root, new Set([a.id]))).toBe(1)
     await wait(() => !alive(b.hello.pid))

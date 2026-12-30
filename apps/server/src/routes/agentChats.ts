@@ -341,7 +341,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 한도 뒤에 이어 가기 (명세 137, agentNextChats.ts): 때가 된 대화를 잇고, 정한 만큼 쓴 맡긴 일을 다음 계정으로
   repeat(app, { name: '한도 뒤 이어 가기', first: 10_000, every: 30_000, run: async () => chats.tickLimits(Date.now(), () => broadcast({ type: 'agent-accounts', research: null })) })
   // 앱이 다시 켜질 때 돌던 대화를 이어 간다 (서버가 다 뜬 뒤 잠깐 기다렸다가)
-  // 꺼진 사이에도 지킴이 아래에서 돈 대화에는 먼저 다시 붙는다 (명세 162)
+  // 꺼진 사이에도 백그라운드 실행기 아래에서 돈 대화에는 먼저 다시 붙는다 (명세 162)
   // 포트를 연 뒤에: 다시 붙은 에이전트가 부를 앱 도구의 주소가 있어야 한다. 그 전에 이어 갈 때가 되면 먼저 붙는다
   let attach = () => { attach = () => undefined; chats.reattach() }
   app.addHook('onListen', async () => attach())

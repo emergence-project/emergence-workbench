@@ -1,9 +1,9 @@
 /**
- * ACP 대화(Codex · Gemini · Grok 등)의 이음 (명세 162): 지킴이 아래의 에이전트에 다시 붙어 돌던 차례를 잇는다 (층은 agentKeeper.ts, 실행기는 agentAcp.ts).
+ * ACP 대화(Codex · Gemini · Grok 등)의 이음 (명세 162): 백그라운드 실행기 아래의 에이전트에 다시 붙어 돌던 차례를 잇는다 (층은 agentKeeper.ts, 실행기는 agentAcp.ts).
  *
- * ACP에는 다시 붙는 말이 없다. 그래서 실행기의 상태를 저마다 적지 않고, 차례가 끝날 때까지 지킴이가 그 차례의 줄을 버리지 않게 한다.
+ * ACP에는 다시 붙는 말이 없다. 그래서 실행기의 상태를 저마다 적지 않고, 차례가 끝날 때까지 백그라운드 실행기가 그 차례의 줄을 버리지 않게 한다.
  * 다시 붙은 앱은 차례의 처음 줄부터 다시 읽어 상태(쓰던 글, 도구 호출, 읽지 않은 말)를 되살린다. 이미 대화에 적은 줄(Keep.n까지)의 사건은 내지 않는다.
- * 에이전트의 줄에 없는 것(지시와 요청의 번호, 끼어든 말, 거절한 까닭)만 대화 파일에 적는다. 요청은 적은 뒤에 보낸다: 꺼졌다 켜지면 지킴이가 받은 요청인지 답하므로, 같은 지시가 두 번 가지 않는다.
+ * 에이전트의 줄에 없는 것(지시와 요청의 번호, 끼어든 말, 거절한 까닭)만 대화 파일에 적는다. 요청은 적은 뒤에 보낸다: 꺼졌다 켜지면 백그라운드 실행기가 받은 요청인지 답하므로, 같은 지시가 두 번 가지 않는다.
  */
 import crypto from 'node:crypto'
 import type { AcpWire } from './acpConnection.js'
@@ -159,7 +159,7 @@ export class AcpKept implements SteerBook {
     // sent: 다시 붙지 못하면 「다음에 보냄」으로 되돌릴 것
     return { sent: [...unread, ...waiting].map((turn) => ({ uuid: crypto.randomUUID(), turn })), stamped: true, notes: [], acp: { ...base, steers: this.steers, from: this.from, ...(this.turn && { turn: this.turn }), sent: [...this.sent], refused: [...this.refused], waiting: rest } }
   }
-  /** 에이전트와 지킴이를 끈다. 앱이 떨어진 뒤면 에이전트에 닿지 않는다 */
+  /** 에이전트와 백그라운드 실행기를 끈다. 앱이 떨어진 뒤면 에이전트에 닿지 않는다 */
   close(): void {
     this.k.close()
     this.done = this.pushed; this.wakeAll()

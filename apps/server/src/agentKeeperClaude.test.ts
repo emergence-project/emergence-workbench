@@ -116,7 +116,7 @@ describe.skipIf(process.platform === 'win32')('Claude 대화에 다시 붙기 (�
     await b.close()
   }, 60_000)
 
-  it('닫으면 에이전트와 지킴이가 남지 않는다', async () => {
+  it('닫으면 에이전트와 백그라운드 실행기가 남지 않는다', async () => {
     const one = claudeLink({ root }), a = app(work('close'), one, 'SLOW')
     await wait(() => a.asked.length)
     const { id, hello } = one.keeper()!

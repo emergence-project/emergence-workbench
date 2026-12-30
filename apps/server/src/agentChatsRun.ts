@@ -56,7 +56,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
 
   /**
    * 앱이 꺼진 사이에도 돈 대화에 다시 붙는다 (명세 162). 서버가 뜬 바로 뒤, 저절로 이어 가기(resumeRestarted)보다 먼저 한 번 부른다.
-   * 어느 대화도 가리키지 않는 지킴이는 먼저 치운다: 같은 세션을 새로 열기 전에 옛 에이전트가 꺼져 있게
+   * 어느 대화도 가리키지 않는 백그라운드 실행기는 먼저 치운다: 같은 세션을 새로 열기 전에 옛 에이전트가 꺼져 있게
    */
   reattach(): number {
     const root = this.deps.keeper?.root
@@ -75,7 +75,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
   /**
    * 에이전트를 열어 첫 지시를 넘기고, 닫힐 때까지 여러 차례를 받는다. 차례가 끝나면(result) 쉬는 상태로 두고 열어 둔다:
    * 다음 지시는 send가 inbox로 바로 넘기고, 뒤에서 돌던 명령이 끝나 에이전트가 스스로 이어 가면 다시 일하는 중이 된다.
-   * again = 새로 열지 않고 지킴이 아래에서 돌던 에이전트에 다시 붙는다: 설정 · 계정 · 권한은 연 때의 것이고, 차례는 돌던 그대로다
+   * again = 새로 열지 않고 백그라운드 실행기 아래에서 돌던 에이전트에 다시 붙는다: 설정 · 계정 · 권한은 연 때의 것이고, 차례는 돌던 그대로다
    */
   protected async run(c: Stored, prompt: string, images?: ImageIn[], again?: Keep): Promise<void> {
     if (!again) delete c.stoppedBy
@@ -369,7 +369,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
       // 중앙이 연 하위 대화는 시작할 때 서버 주소 · 작업 폴더 · 계정을 안다 (11/30 피드백 「하위 대화」)
       const guide = app ? guideOf(c.feedback ? 'feedback' : 'app') : guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : c.rid === LIBRARY_RID ? 'library' : 'project', p.repo)
       const box = this.deps.keeper
-      // 지킴이 (명세 162): 모든 에이전트. 스위치를 꺼도 이미 도는 것에는 붙고, 차례를 마치면 닫는다
+      // 백그라운드 실행기 (명세 162): 모든 에이전트. 스위치를 꺼도 이미 도는 것에는 붙고, 차례를 마치면 닫는다
       const keeper: RunInput['keeper'] = box && (again || box.on()) ? {
         root: box.root, guide: JSON.stringify(guide),
         ...(again && { attach: { id: again.id, from: again.n, ...(again.part && { part: again.part }), jobs: (c.jobs ?? []).filter((j) => j.state === 'running'), ...(again.state && { state: again.state }) } }),

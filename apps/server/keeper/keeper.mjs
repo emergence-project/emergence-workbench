@@ -1,19 +1,19 @@
-// 지킴이 (명세 162): 에이전트 하나를 쥐고, 앱이 꺼졌다 켜져도 그 에이전트를 살려 두는 작은 프로그램. 의존성이 없다.
+// 에이전트 백그라운드 실행기 (명세 162): 에이전트 하나를 쥐고, 앱이 꺼졌다 켜져도 그 에이전트를 살려 두는 작은 프로그램. 의존성이 없다.
 // - 앱(agentKeeper.ts)이 떼어 내어 띄운다. 여는 데 필요한 값(명령 · 환경 변수 · 열쇠)은 표준 입력으로만 받는다: 로그인 정보가 파일에 남지 않게.
 // - 에이전트의 표준 입출력을 유닉스 소켓으로 한 줄씩 나른다. 줄에 번호를 매겨, 앱이 처리했다고 알릴 때(ack)까지 디스크에 둔다.
 // - 에이전트의 종류를 모른다. JSON 줄에서 답이 필요한 요청만 알아보고, 답이 없는 것을 기억한다. 허락은 판단하지 않는다.
 // - 앱이 오래 붙지 않으면 에이전트를 끄고 끝난다. 에이전트 아래에서 계산이 도는 동안에는 그 시간을 세지 않는다.
 //
 // 소켓의 말 (한 줄에 JSON 하나)
-//   앱 → 지킴이: {key, from} 첫 줄 · {in: 줄} · {ack: 번호} · {end: true} 입력 닫기 · {kill: 신호} · {base: true} 지금의 하위 프로세스를 계산으로 세지 않기 · {leave: true} 앱을 끝냄 · {quit: true} 대화를 닫음(에이전트까지 끈다)
-//   지킴이 → 앱: {hello: {v, pid, last, sent, open, took, tail, exit?}} · {n, l: 줄} · {err: 글} · {exit: {code, signal}}
+//   앱 → 백그라운드 실행기: {key, from} 첫 줄 · {in: 줄} · {ack: 번호} · {end: true} 입력 닫기 · {kill: 신호} · {base: true} 지금의 하위 프로세스를 계산으로 세지 않기 · {leave: true} 앱을 끝냄 · {quit: true} 대화를 닫음(에이전트까지 끈다)
+//   백그라운드 실행기 → 앱: {hello: {v, pid, last, sent, open, took, tail, exit?}} · {n, l: 줄} · {err: 글} · {exit: {code, signal}}
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { timingSafeEqual } from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 
-/** 소켓의 말이 바뀌면 올린다. 앱은 번호가 다른 지킴이에 붙지 않고 새로 연다 (agentKeeper.ts PROTOCOL) */
+/** 소켓의 말이 바뀌면 올린다. 앱은 번호가 다른 백그라운드 실행기에 붙지 않고 새로 연다 (agentKeeper.ts PROTOCOL) */
 const V = 1
 
 const text = await new Promise((ok) => { let s = ''; process.stdin.setEncoding('utf8').on('data', (d) => { s += d }).on('end', () => ok(s)) })
@@ -153,7 +153,7 @@ const server = net.createServer((s) => {
 fs.rmSync(sock, { force: true })
 server.listen(sock, () => {
   fs.chmodSync(sock, 0o600)
-  // 앱이 지킴이를 찾고, 지킴이가 갑자기 꺼졌을 때 남은 에이전트를 끄는 데 쓰는 값. 열쇠는 앱이 따로 둔다
+  // 앱이 백그라운드 실행기를 찾고, 백그라운드 실행기가 갑자기 꺼졌을 때 남은 에이전트를 끄는 데 쓰는 값. 열쇠는 앱이 따로 둔다
   fs.writeFileSync(file('keeper.json'), JSON.stringify({ v: V, keeper: process.pid, agent: agent.pid, born: born(agent.pid) }), { mode: 0o600 })
 })
 
@@ -168,7 +168,7 @@ function under(out) {
   return all
 }
 const PS = ['-axo', 'pid=,ppid='], PS_OPTS = { encoding: 'utf8', maxBuffer: 8 << 20 }
-/** 에이전트 아래에서 도는 프로세스. ps가 실패하면 undefined: 모르면 계산이 도는 것으로 본다. ps 자신은 지킴이의 자식이라 들지 않는다 */
+/** 에이전트 아래에서 도는 프로세스. ps가 실패하면 undefined: 모르면 계산이 도는 것으로 본다. ps 자신은 백그라운드 실행기의 자식이라 들지 않는다 */
 const below = () => new Promise((ok) => execFile('ps', PS, PS_OPTS, (e, out) => ok(e ? undefined : under(out))))
 function belowNow() { try { return under(execFileSync('ps', PS, PS_OPTS)) } catch { return [] } }
 

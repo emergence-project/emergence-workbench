@@ -13,10 +13,10 @@ import type { KeepState, Shape } from './agentKeep.js'
 export type ToolDecision = { allow: true; note?: string; input?: Record<string, unknown> } | { allow: false; message: string }
 
 /**
- * 앱이 다시 켜져도 사는 에이전트 (명세 162): 지킴이 아래에서 띄운다. attach = 새로 띄우지 않고 도는 것에 다시 붙는다 (첫 지시도 보내지 않는다).
- * guide = 받는 지침의 글 (새 버전과 견준다). opened = 붙었다: 그 지킴이, 연 때의 모양, 적어 둘 실행기의 상태
+ * 앱이 다시 켜져도 사는 에이전트 (명세 162): 백그라운드 실행기 아래에서 띄운다. attach = 새로 띄우지 않고 도는 것에 다시 붙는다 (첫 지시도 보내지 않는다).
+ * guide = 받는 지침의 글 (새 버전과 견준다). opened = 붙었다: 그 백그라운드 실행기, 연 때의 모양, 적어 둘 실행기의 상태
  */
-/** 붙은 지킴이에서 대화 쪽이 쓰는 것 */
+/** 붙은 백그라운드 실행기에서 대화 쪽이 쓰는 것 */
 /** caught = 다시 붙었을 때, 꺼진 사이의 사건을 대화가 다 처리했다. 그 전에는 무엇이 도는지 모른다 */
 export type Kept = Pick<Keeper, 'id' | 'ack' | 'restBase' | 'detach'> & { caught?: Promise<void> }
 export interface KeeperUse {
@@ -96,7 +96,7 @@ export interface RunInput {
 }
 
 export interface SubBy { call: string; model?: string }
-/** n = 이 사건까지 처리하면 지킴이의 이 줄까지 처리한 것이다 (명세 162) */
+/** n = 이 사건까지 처리하면 백그라운드 실행기의 이 줄까지 처리한 것이다 (명세 162) */
 export type RunEvent = RunEventBody & { n?: number }
 type RunEventBody =
   /** box = 격리된 Codex 대화에 준 격리 안내. unboxed = Codex 대화를 격리하지 못한 까닭 */

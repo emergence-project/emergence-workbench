@@ -95,7 +95,7 @@ export function mergeCall(before: Json | undefined, u: Json, cwd: string, asked 
   return { ...b, ...u, kind: str(u.kind) || str(b.kind), title, rawInput: raw, locations: Array.isArray(u.locations) && u.locations.length ? u.locations : b.locations, elsewhere: dir && dir !== cwd ? dir : '' }
 }
 
-/** 그 에이전트를 묻게 하는 인자 · 환경 (다른 에이전트면 undefined). at = 훅을 둘 지킴이의 폴더. 만들지 못하면 던진다: 묻지 않는 에이전트를 띄우지 않는다 */
+/** 그 에이전트를 묻게 하는 인자 · 환경 (다른 에이전트면 undefined). at = 훅을 둘 백그라운드 실행기의 폴더. 만들지 못하면 던진다: 묻지 않는 에이전트를 띄우지 않는다 */
 export function acpGuard(id: string, args: string[], cwd: string, at?: string): AcpGuard | undefined {
   if (id === OPENCODE_ID) return { args, env: openCodeEnv(cwd), mode: MODE }
   return id === GROK_ID ? grokGuard(args, at) : undefined
