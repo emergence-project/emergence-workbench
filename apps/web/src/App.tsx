@@ -51,6 +51,7 @@ import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
 import { ChatRailPlace } from './chatRail'
 import { useNarrow, usePhone, usePhoneCloses, useLeftSide } from './phoneLayout'
+import { studyChanged } from './studyData'
 import { isChatRoute, setRightOpen, toggleRight, useRightOpen } from './rightSide'
 import { ScreenInfoPane } from './ScreenInfo'
 import { applyUi, cachedUi } from './ui'
@@ -213,6 +214,7 @@ export function App() {
       // 개념노트 · 논문 기록 파일(.workbench/comments/concept-<id>.md · paper-<키>.md)이 바뀌면 열린 기록 패널 · 본문 · PDF 칠도 다시 읽는다
       const record = e.part === 'records' && libraryRecordOf(e.file)
       if (record) commentsChanged(LIBRARY_RID, record)
+      if (e.part === 'study') { studyChanged(); return }
       bumpHome(); return
     }
     if (e.type === 'comments') commentsChanged(e.research, e.target)
