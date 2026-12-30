@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { req, type AppStatus, type WorkbenchEvent } from './api'
 import { json } from './api/http'
 import type { NewRelease } from '@rw/core/contract/app'
-import { anyPending } from './autosave'
+import { anyPending, failedSavers } from './autosave'
 import { anyUnsent } from './unsent'
 import { flash } from './flash'
 import { go } from './router'
@@ -125,13 +125,18 @@ export async function catchUpApp(): Promise<void> {
 const RESTART_WAIT_S = 600
 const RESTART_TIMEOUT = t('10분 안에 다시 켜지지 않았습니다. 터미널에서 pnpm service:logs로 확인해 주세요', 'The app did not come back within 10 minutes. Check pnpm service:logs in a terminal')
 
-/** 새 코드로 다시 켜질 때까지 기다렸다가 화면을 새로 읽는다. 10분 안에 켜지지 않으면 false. 보내지 않은 글이 있으면 읽지 않고 「새 화면 · 새로 고침」으로 남긴다 */
+/** 새 코드로 다시 켜질 때까지 기다렸다가 화면을 새로 읽는다. 10분 안에 켜지지 않으면 false. 저장하지 못했거나 보내지 않은 글이 있으면 읽지 않고 「새 화면 · 새로 고침」으로 남긴다 */
 async function waitForRestart(old: AppStatus): Promise<boolean> {
   for (let i = 0; i < RESTART_WAIT_S; i++) {
     await new Promise((r) => setTimeout(r, 1000))
     try {
       const s = await (await req('/api/app/status')).json()
-      if (s.status && appliedSince(old, s.status)) { if (anyUnsent()) { set({ phase: 'idle', message: null }); applyStatus(s) } else location.reload(); return true }
+      if (s.status && appliedSince(old, s.status)) {
+        // 꺼져 있던 동안 저장하지 못한 글을 먼저 저장한다. 그래도 남으면(충돌 등) 새로 읽지 않는다 (12/30)
+        await Promise.all(failedSavers().filter((a) => a.state === 'error').map((a) => a.flush()))
+        if (holdsWork()) { set({ phase: 'idle', message: null }); applyStatus(s) } else location.reload()
+        return true
+      }
     } catch { /* 다시 시작하는 중 */ }
   }
   return false
