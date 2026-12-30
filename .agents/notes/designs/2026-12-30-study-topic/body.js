@@ -21,7 +21,7 @@ const S={
  empty:{name:'Knot Theory',desc:'',last:'',books:[],refs:[],notes:[],outs:0,side:[['Knot Theory','0장'],['Graph Theory','2/8',['Graph Theory','Random Graphs']],['Linear Algebra','3/4'],['Topology','1/4']]}}
 const NAMES='Linear Algebra|Topology|Probability|Number Theory|Category Theory|Real Analysis|Complex Analysis|Functional Analysis|Measure Theory|Group Theory|Galois Theory|Ring Theory|Commutative Algebra|Homological Algebra|Algebraic Geometry|Differential Geometry|Riemannian Geometry|Symplectic Geometry|Lie Groups|Representation Theory|Combinatorics|Extremal Graph Theory|Ramsey Theory|Matroid Theory|Polyhedral Combinatorics|Integer Programming|Convex Optimization|Graph Algorithms|Complexity Theory|Computability|Mathematical Logic|Set Theory|Model Theory|Proof Assistants|Information Theory|Coding Theory|Cryptography|Stochastic Processes|Martingales|Random Matrices|Statistical Mechanics|Quantum Mechanics|Quantum Information|Fourier Analysis|Harmonic Analysis|Partial Differential Equations|Ordinary Differential Equations|Dynamical Systems|Ergodic Theory|Numerical Analysis|Knot Invariants|Low-dimensional Topology|Geometric Group Theory|Spectral Graph Theory|Topological Data Analysis|Bayesian Statistics|Machine Learning Theory|Game Theory|Discrete Geometry'.split('|')
 const GR=['공부 중','시작 전','멈춤','끝냄']
-let topics=25,edit=false,adding=false,W=['refs','notes','outs'],cur='normal',tab='nav',open={},more={},view='list',unf=true,q='',st=-1,sort=['last',-1],pick=null
+let topics=25,edit=false,adding=false,W=['refs','notes','outs'],cur='normal',tab='nav',open={},more={},view='list',unf=true,q='',st=-1,sort=['last',-1],pick=null,blk=true
 const day=n=>{const x=new Date(2026,11,30-n);return n==1?'어제':n==0?'오늘':x.getMonth()+1+'/'+x.getDate()}
 const list=()=>{const d=S[cur],six=[['Graph Theory',2,8,1,['Graph Theory','Random Graphs']],['Linear Algebra',3,4,3],['Topology',1,4,22,['Algebraic Topology']],['Probability',1,3,27],['Number Theory',2,3,45],['Category Theory',0,2,null]]
  const L=topics==6?six:[six[0],...NAMES.slice(0,topics-1).map((n,i)=>{const t=3+(i*7)%9,a=topics==25?5:8;if(i>=topics*.75)return [n,0,t,null];if(n=='Topology')return [n,1,4,4,['Algebraic Topology']];const fin=i>a&&i%3==0;return [n,fin?t:n=='Linear Algebra'?3:1+i%(t-1),n=='Linear Algebra'?4:t,i<a?i+3:14+i*4]})]
@@ -61,7 +61,7 @@ function main(d,phone){const all=d.books.flatMap(b=>b.ch),done=all.filter(c=>c[1
  ${wg('목차',all.length?`책 · 강의 ${d.books.length}`:'',all.length?`<div class="mk-toc">${toc(d)}</div>`:none('책 · 강의가 없습니다. 오른쪽 ＋로 더합니다.'),ib(I.plus,'책 · 강의 추가'))}
  ${widgets(d,phone,none,outs)}
  </section>`}
-const col=n=>['#7c3aed','#475569','#4f46e5','#0f766e','#be185d','#9333ea'][n.charCodeAt(0)%6]
+const col=n=>({'Graph Theory':'#7c3aed','Linear Algebra':'#475569',Topology:'#4f46e5',Probability:'#0f766e','Number Theory':'#be185d','Category Theory':'#9333ea'})[n]??['#7c3aed','#475569','#4f46e5','#0f766e','#be185d','#9333ea'][n.charCodeAt(0)%6]
 function home(d,phone){const t=document.createElement('div');t.innerHTML=$(phone?'#t-homep':'#t-home').innerHTML;const L=list(),rest=L.slice(3),box=$('.st-minis',t),tpl=$('.st-mini',box),cs=$$('.st-topic',t)
  cs.forEach((c,i)=>{const x=L[i];$('.st-name',c).textContent=x.n;c.dataset.t=x.n;$('.st-mono',c).textContent=x.n[0];if(topics>6||cur=='many')$('.st-sub',c).textContent=day(x.ago);if(i==0&&cur=='many')$('.st-steps-row span:last-child',c).textContent='20/70장'})
  $('.st-over-h span',t).textContent=rest.length;$$('.st-minis-more,.st-board-more',t).forEach(e=>e.remove())
@@ -71,14 +71,24 @@ function home(d,phone){const t=document.createElement('div');t.innerHTML=$(phone
 const prog=x=>x.t?`<span class="mk-pg"><span class="st-bar"><i style="width:${100*x.o/x.t}%"></i></span>${x.o}/${x.t}장</span>`:'<span class="muted">장 없음</span>'
 const stx=x=>x.g==0?GR[0]:x.g==3?'✓ 끝냄':`<span class="muted">${GR[x.g]}</span>`
 const COLS=[['n','주제'],['g','상태'],['p','진도'],['b','책 · 강의'],['last','마지막 공부']]
+const DS={'Graph Theory':'평면 그래프의 색칠을 중심으로 그래프 이론의 기본을 배운다','Linear Algebra':'내적 공간과 스펙트럼 정리까지 다시 정리한다','Topology':'기본군에서 호몰로지까지 대수적 위상수학의 기초를 배운다','Probability':'집중 부등식을 익혀 확률론적 방법에 쓴다'},NW={'Graph Theory':'Kempe chains and the five color theorem','Linear Algebra':'Spectral theorem','Topology':'Covering spaces'}
+const seg=x=>x.t<=12?`<span class="st-steps">${Array.from({length:x.t},(_,i)=>`<i class="${i<x.o?'done':i==x.o&&x.o?'reading':''}"></i>`).join('')}</span>`:`<span class="st-bar"><i style="width:${100*x.o/x.t}%"></i></span>`
+function block(x){const long=x.n==S.many.name,ds=long?S.many.desc:DS[x.n],nw=x.g==3||!x.t?'':long?S.many.books[0].ch[20][0]:NW[x.n]??'Chapter '+(x.o+1)
+ return `<article class="kcard is-link mk-blk" data-t="${h(x.n)}" tabindex="0"><span class="st-mono" style="--pc:${col(x.n)}">${h(x.n[0])}</span>
+ <span class="mk-b1"><b title="${h(x.n)}">${h(x.n)}</b>${ds?`<small>${h(ds)}</small>`:''}</span>
+ <span class="mk-b2">${nw?`<span class="st-cap">${x.o?'지금':'첫 장'}</span><span title="${h(nw)}">${h(nw)}</span>`:''}</span>
+ <span class="mk-b3">${x.t?`${seg(x)}<span>${x.o}/${x.t}장</span>`:'<span class="muted">장 없음</span>'}</span>
+ <span class="mk-b4">${x.g==0?day(x.ago):x.g==1?'시작 전':x.g==3?'✓ 끝냄':`<span class="tag">멈춤</span>${day(x.ago)}`}</span>
+ ${x.g==3||!x.t?'<span class="mk-b5"></span>':`<button class="icon-btn st-go mk-b5" data-t="${h(x.n)}" data-tip="이어서 하기" aria-label="${h(x.n)} 이어서 하기">${I.play}</button>`}</article>`}
 function rows(phone){const K={n:x=>x.n,g:x=>x.g,p:x=>x.t?x.o/x.t:-1,b:x=>x.b.join(),last:x=>x.ago==null?-1e6:-x.ago}[sort[0]]
  const f=q.trim().toLowerCase(),A=list().filter(x=>(st<0||x.g==st)&&(!f||(x.n+' '+x.b.join(' ')).toLowerCase().includes(f))),L=A.map((x,i)=>[x,i]).sort(([a,i],[b,j])=>{const u=K(a),v=K(b);return (u<v?-1:u>v?1:0)*sort[1]||i-j}).map(x=>x[0])
+ if(blk)return {n:L.length,html:L.map(block).join('')||'<div class="empty">찾는 주제가 없습니다.</div>'}
  const body=L.map(x=>phone?`<div role="row" class="lt-tr" data-t="${h(x.n)}" tabindex="0"><div class="lt-cell lt-stack"><span class="lt-stack-top"><b class="lt-stack-title">${h(x.n)}</b><span class="lt-stack-sub">${x.ago==null?'':day(x.ago)}</span></span><span class="mk-sk">${stx(x)}${prog(x)}</span></div></div>`
   :`<div role="row" class="lt-tr" data-t="${h(x.n)}" tabindex="0">${[h(x.n),stx(x),prog(x),h(x.b.join(' · '))||'',x.ago==null?'':day(x.ago)].map((v,i)=>`<div role="cell" class="lt-cell mk-c${i}"${i==0||i==3?` title="${i?h(x.b.join(' · ')):h(x.n)}"`:''}>${v}</div>`).join('')}</div>`).join('')
  return {n:L.length,html:(phone?'':`<div class="lt-tr lt-th" role="row">${COLS.map(([k,t],i)=>`<div role="columnheader" class="lt-cell mk-c${i}"><button class="lt-sort" data-sort="${k}"><span class="lt-label">${t}</span><span class="lt-dir">${sort[0]==k?(sort[1]>0?'↑':'↓'):''}</span></button></div>`).join('')}</div>`)+(body||'<div class="empty">찾는 주제가 없습니다.</div>')}}
 function listv(phone){const r=rows(phone);return `<div class="mk-list"><div class="page-find"><div class="pf"><label class="pf-box"><span class="pf-icon">${svg('<circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path>')}</span><input class="mk-q" type="search" placeholder="주제 · 책 이름" aria-label="주제 찾기" value="${h(q)}">${phone?'':'<kbd class="kbd pf-kbd">/</kbd>'}</label></div></div>
- <div class="pane-head bar3 lib-head"><span class="lib-head-left">주제 <span class="mk-cnt">${r.n}</span></span><div role="radiogroup" aria-label="상태" class="segmented small lib-head-mid">${['전체',...GR].map((g,i)=>`<button role="radio" aria-checked="${st==i-1}" class="${st==i-1?'on':''}" data-st="${i-1}">${g}</button>`).join('')}</div><div class="lib-head-right"><button class="btn sm">+ 주제 추가</button></div></div>
- <div class="lt-table kl-table" role="table" aria-label="주제 목록">${r.html}</div></div>`}
+ <div class="pane-head bar3 lib-head"><span class="lib-head-left">주제 <span class="mk-cnt">${r.n}</span></span><div role="radiogroup" aria-label="상태" class="segmented small lib-head-mid">${['전체',...GR].map((g,i)=>`<button role="radio" aria-checked="${st==i-1}" class="${st==i-1?'on':''}" data-st="${i-1}">${g}</button>`).join('')}</div><div class="lib-head-right">${blk?`<select class="mk-sort btn sm" aria-label="정렬">${[["last","최근 공부"],["n","이름"],["p","진도"]].map(([k,t])=>`<option value="${k}"${sort[0]==k?" selected":""}>${t}</option>`).join("")}</select>`:""}<button class="btn sm">+ 주제 추가</button></div></div>
+ <div class="${blk?'mk-blks':'lt-table kl-table'}" aria-label="주제 목록">${r.html}</div></div>`}
 function side(d){const box=$('#desk .cn-side');$$(':scope>:not(.side-tabbar)',box).forEach(e=>e.remove())
  const [a,b]=$$('.side-head-views button',box);if(view!='topic')tab='nav';b.disabled=view!='topic';a.classList.toggle('on',tab=='nav');b.classList.toggle('on',tab=='toc');b.dataset.tip=view=='topic'?'목차':'이 화면에는 목차가 없습니다';a.onclick=()=>{tab='nav';draw()};b.onclick=()=>{tab='toc';draw()}
  let s=''
@@ -89,16 +99,18 @@ function side(d){const box=$('#desk .cn-side');$$(':scope>:not(.side-tabbar)',bo
 function D0(){if(!pick)return S[cur];const x=list().find(x=>x.n==pick);return {name:x.n,desc:'',last:x.ago==null?'없음':day(x.ago),refs:[],notes:[],outs:0,books:x.t?[{t:x.b[0],k:'책',ch:Array.from({length:x.t},(_,i)=>['Chapter '+(i+1),i<x.o?'done':i==x.o&&x.o?'reading':''])}]:[]}}
 function draw(){const d=D0();for(const [q,p] of [['#desk',0],['#phone',1]]){const m=$(q+' .st-main'),y=m.scrollTop;m.innerHTML=view=='home'?home(d,p):view=='list'?listv(p):main(d,p);m.classList.toggle('mk-flush',view=='list');m.scrollTop=y}
  $('#phone .ph-bar-name').textContent=view=='topic'?d.name:view=='list'?'주제 목록':'공부';side(d)
- for(const b of $$('.sandbox-bar'))b.innerHTML='<span>화면</span>'+[['home','공부'],['list','목록'],['topic','주제']].map(([k,t])=>`<button data-v="${k}" class="${k==view?'on':''}">${t}</button>`).join('')+'<span class="mk-gap">내용</span>'+[['normal','보통'],['many','많을 때'],['empty','새 주제']].map(([k,t])=>`<button data-s="${k}" class="${k==cur?'on':''}">${t}</button>`).join('')+'<span class="mk-dt">주제 수</span>'+[6,25,60].map(n=>`<button data-n="${n}" class="mk-dt ${n==topics?'on':''}">${n}</button>`).join('')+`<button data-act="edit" class="mk-dt ${edit?'on':''}">배치 고치기</button>`
+ for(const b of $$('.sandbox-bar'))b.innerHTML='<span>화면</span>'+[['home','공부'],['list','목록'],['topic','주제']].map(([k,t])=>`<button data-v="${k}" class="${k==view?'on':''}">${t}</button>`).join('')+'<span class="mk-gap">목록</span>'+[['1','블럭'],['0','표']].map(([k,t])=>`<button data-blk="${k}" class="${(k=='1')==blk?'on':''}">${t}</button>`).join('')+'<span class="mk-gap">내용</span>'+[['normal','보통'],['many','많을 때'],['empty','새 주제']].map(([k,t])=>`<button data-s="${k}" class="${k==cur?'on':''}">${t}</button>`).join('')+'<span class="mk-dt">주제 수</span>'+[6,25,60].map(n=>`<button data-n="${n}" class="mk-dt ${n==topics?'on':''}">${n}</button>`).join('')+`<button data-act="edit" class="mk-dt ${edit?'on':''}">배치 고치기</button>`
  $('.mk-layout')?.classList.toggle('on',edit);$('.mk-layout')?.toggleAttribute('hidden',view!='topic')}
-document.addEventListener('input',e=>{if(e.target.closest('.mk-q')){q=e.target.value;const b=e.target.closest('.mk-list'),r=rows(!!b.closest('#phone'));$('.lt-table',b).innerHTML=r.html;$('.mk-cnt',b).textContent=r.n}})
+document.addEventListener('input',e=>{if(e.target.closest('.mk-q')){q=e.target.value;const b=e.target.closest('.mk-list'),r=rows(!!b.closest('#phone'));$('.lt-table,.mk-blks',b).innerHTML=r.html;$('.mk-cnt',b).textContent=r.n}})
+document.addEventListener('change',e=>{if(e.target.matches('.mk-sort')){sort=[e.target.value,e.target.value=='n'?1:-1];draw()}})
 let dg=null;document.addEventListener('dragstart',e=>{const w=e.target.closest?.('[data-w]');if(w&&edit){dg=w.dataset.w;e.dataTransfer.setData('text',dg)}})
 document.addEventListener('dragover',e=>{if(dg&&e.target.closest('[data-w]'))e.preventDefault()})
 document.addEventListener('drop',e=>{const w=e.target.closest('[data-w]');if(!dg||!w)return;e.preventDefault();const to=W.indexOf(w.dataset.w);W=W.filter(k=>k!=dg);W.splice(to,0,dg);dg=null;draw()})
-document.addEventListener('click',e=>{const t=e.target.closest('[data-fold],[data-v],[data-t],[data-st],[data-sort],[data-n],[data-act],[data-put],[data-cutw],[data-s],[data-more],[data-ch],[data-to],[data-go],[data-sec],.mk-go');if(!t)return
+document.addEventListener('click',e=>{const t=e.target.closest('[data-blk],[data-fold],[data-v],[data-t],[data-st],[data-sort],[data-n],[data-act],[data-put],[data-cutw],[data-s],[data-more],[data-ch],[data-to],[data-go],[data-sec],.mk-go');if(!t)return
  const D=t.dataset,m=[...$$('.st-main')].find(x=>x.offsetParent)
  const top=()=>{draw();m.scrollTop=0}
- if(D.fold){unf=!unf;draw()}
+ if(D.blk){blk=D.blk=='1';view='list';sort=['last',-1];top()}
+ else if(D.fold){unf=!unf;draw()}
  else if(D.v){if(D.v=='list'&&t.closest('.side'))unf=view=='list'?!unf:true;view=D.v;if(view=='topic')pick=null;edit=false;top()}
  else if(D.t){pick=D.t==S[cur].name?null:D.t;view='topic';open={};more={};edit=false;top()}
  else if(D.st){st=+D.st;draw()}
