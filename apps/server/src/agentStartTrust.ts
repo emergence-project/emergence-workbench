@@ -31,8 +31,10 @@ const BASIC_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
  * 프로젝트 대화만. 모델 · 노력은 그 에이전트의 것이라 같은 에이전트로 여는 대화에만 넣는다. o.own = 에이전트를 고르지 않은 대화(주 대화)라 프로젝트의 에이전트로 연다
  */
 export function withProjectStart(b: NewChatBody, kind: ConvKind, start: ProjectChatStart | undefined, o: { own?: boolean; settings?: AgentSettings | undefined } = {}): NewChatBody {
-  if (kind !== 'project' || !start) return b
-  const agent = b.agent ?? (o.own ? start.agent : undefined) ?? 'claude-code'
+  if (kind !== 'project') return b
+  // Only app-created project main chats inherit the user's new-chat preference.
+  const agent = b.agent ?? (o.own ? start?.agent ?? o.settings?.agent : undefined) ?? 'claude-code'
+  if (!start) return agent === 'claude-code' || b.agent ? b : { ...b, agent }
   const mine = agent === (start.agent ?? 'claude-code')
   const picked = b.mode !== undefined || b.write !== undefined
   // 계획은 Claude만 된다. Codex · Gemini는 설정의 「격리가 없는 대화의 권한」보다 넓게 시작하지 않는다: 넓으면 그 설정을 따른다

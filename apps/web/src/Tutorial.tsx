@@ -4,12 +4,14 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { TutorialView } from './api'
+import { api, type TutorialView } from './api'
+import { rememberAgent } from './AgentPick'
+import { ChatGptConnect } from './ChatGptConnect'
 import { flash } from './flash'
 import { t } from './i18n'
 import { qk } from './queries'
 import { go } from './router'
-import { replayTutorial, skipTutorial, startTutorialStep, useClaudeLogin, useTutorial, type TutorialStep } from './tutorialGuide'
+import { replayTutorial, skipTutorial, startTutorialStep, useTutorialLogin, useTutorial, type TutorialStep } from './tutorialGuide'
 import { Button, TextButton } from './parts/Button'
 import { PaneHead } from './parts/PageHead'
 
@@ -31,13 +33,14 @@ function StepRow({ n, name, state, children, action, ui }: { n: number; name: st
 export function TutorialPage() {
   const client = useQueryClient()
   const tut = useTutorial(true).data
-  const claude = useClaudeLogin()
+  const connected = useTutorialLogin()
+  const [picked, setPicked] = useState(false)
   const [busy, setBusy] = useState(false)
   const run = async (f: () => Promise<TutorialView | void>) => {
     setBusy(true)
     try { const v = await f(); if (v) client.setQueryData(qk.tutorial, v) } catch (e) { flash(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  const login = claude?.login === true
+  const login = !!connected
   const folder = !!tut?.folder
   const asked = !!tut?.ask?.answer
   const now: TutorialStep | null = !login ? 'login' : !folder ? 'folder' : !asked ? 'ask' : null
@@ -65,11 +68,22 @@ export function TutorialPage() {
                 : t('세 단계로 에이전트와 함께 쓰는 법을 봅니다. 몇 분이면 됩니다.', 'Three steps show how to work with the agent. It takes a few minutes.')}</p>
             </div>
             <div className="set-rows tut-steps" data-ui="시작하기 단계">
-              <StepRow n={1} name={t('Claude 로그인', 'Sign in to Claude')} state={state('login')} ui="Claude 로그인 단계" action={step('login', t('Claude 로그인', 'Sign in to Claude'))}>
-                {login
-                  ? <>{[t('로그인됨', 'Signed in'), claude?.email, claude?.plan].filter(Boolean).join(' · ')}</>
-                  : <>{t('에이전트가 쓸 계정입니다. 누르면 설정의 Claude 로그인으로 가고, 브라우저에서 Claude에 로그인합니다.', 'The account the agent uses. It takes you to the Claude sign-in in Settings, and you sign in to Claude in the browser.')}
-                    <small className="tut-hint">{t('이 컴퓨터의 Claude Code에 이미 로그인했으면 자동으로 넘어갑니다.', 'If Claude Code on this computer is already signed in, this step completes by itself.')}</small></>}
+              <StepRow n={1} name={t('AI 연결', 'Connect AI')} state={state('login')} ui="AI 연결 단계" action={step('login', t('계정 설정', 'Account settings'))}>
+                {connected
+                  ? <>{[connected.id === 'codex' ? 'ChatGPT · Codex' : 'Claude', connected.email, connected.plan].filter(Boolean).join(' · ')}
+                    {connected.id === 'codex' && !ended && !skipped && <div><Button sm disabled={busy || picked} onClick={() => void run(async () => {
+                      const prefs = await api.saveAgentSettings({ agent: 'codex' })
+                      client.setQueryData(qk.agentSettings, prefs)
+                      rememberAgent('codex')
+                      client.setQueryData(qk.aiKey, await api.useAi('chatgpt'))
+                      setPicked(true)
+                      flash(t('새 대화와 노트 질문에 Codex를 사용합니다.', 'Codex will handle new conversations and note questions.'))
+                    })}>{picked ? t('Codex 사용 중', 'Using Codex') : t('새 대화와 노트 질문에 Codex 사용', 'Use Codex for new chats and note questions')}</Button></div>}</>
+                  : <>{t('ChatGPT는 별도 API 키 없이 브라우저에서 로그인하세요. Claude는 계정 설정에서 연결하세요.', 'Sign in to ChatGPT in the browser without an API key. For Claude, open Account settings.')}
+                    {!skipped && !ended && <div><ChatGptConnect onDone={() => {
+                      void client.invalidateQueries({ queryKey: qk.agentKinds })
+                      void client.invalidateQueries({ queryKey: qk.codexAccounts })
+                    }} /></div>}</>}
               </StepRow>
               <StepRow n={2} name={t('폴더 고르기', 'Choose a folder')} state={state('folder')} ui="폴더 고르기 단계" action={step('folder', t('폴더 고르기', 'Choose a folder'))}>
                 {tut?.folder

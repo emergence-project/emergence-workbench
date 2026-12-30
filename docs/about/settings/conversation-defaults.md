@@ -15,6 +15,7 @@ summary:
 code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.tsx, apps/web/src/AgentDefaults.tsx, apps/web/src/AgentMergeNotice.tsx, apps/web/src/AppBoxRow.tsx, apps/web/src/NextAccounts.tsx, apps/server/src/nextAccounts.ts, apps/web/src/AgentServerSync.tsx, apps/web/src/CentralMemoSettings.tsx, apps/web/src/AgentPrefs.tsx, apps/server/src/agentKinds.ts, apps/server/src/agentStartTrust.ts, apps/server/src/agentSandbox.ts, apps/server/src/routes/settings.ts, apps/server/src/routes/appBox.ts]
 ---
 <!-- ko -->
+- 새 프로젝트의 주 대화는 프로젝트에서 따로 고른 에이전트가 없으면 새 대화의 기본 에이전트를 씁니다. 이미 열린 대화는 그대로입니다.
 - 이 쪽은 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 프로젝트 › 기본) · 계정 · 모델 · 노력 · 앱 개발 대화의 격리 · 중앙입니다. 종류마다 고르던 표는 12/26에 기본값 하나로 합쳤습니다.
 - **새 대화의 권한**(12/25, 명세 138): 새 대화는 「자동」으로 시작합니다. 새 설치에서는 다릅니다(아래). 대화의 입력란에서 「계획 먼저」 · 「읽기만」으로 바꿉니다. 격리가 없는 대화에서는 「묻기」도 고릅니다. 중앙 대화는 늘 읽기만 합니다. 종류마다 고르던 시작 권한은 없앴습니다.
   - **새 설치**(12/26부터 처음 켠 설치): 격리되어 도는 새 대화는 「자동」, 격리가 없거나 격리를 확인하지 못한 새 대화는 「묻기」로 시작합니다. 묻기로 시작하는 환경에는 종류와 단추 「묻지 않게 바꾸기」가 보입니다. 이미 쓰던 설치와 사용자가 저장한 권한은 그대로입니다.
@@ -105,6 +106,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - 출처: 명세 134, 사용자 결정
 
 <!-- en -->
+- A new project’s main chat uses the default agent for new chats unless the project specifies one. Existing chats keep their agent.
 - This page has Permission of new conversations, Which value wins (picked in that conversation › project › default), Account, model and effort, Isolation for app development, and Central. The table per conversation kind became one default on 12/26.
 - **Permission of new conversations** (12/25, spec 138): a new conversation starts at Auto, except on a new install (below). The user changes it to Plan first or Read only in the conversation's input box. A conversation that is not isolated also offers Ask. The central conversation always reads only. The starting permission per conversation kind is gone.
   - **New install** (first opened on 12/26 or later): a new conversation that runs isolated starts at Auto. One that is not isolated, or whose isolation is not confirmed, starts at Ask. An environment that starts at Ask shows the kinds and a button, "Stop asking". Existing installs and a permission the user saved stay as they are.
