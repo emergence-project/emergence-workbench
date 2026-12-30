@@ -1,5 +1,6 @@
 /**
  * 확정 카드의 일 (명세 95, 12/23 사용자 승인): 연구 저장소의 브랜치 하나를 GitHub에 올리고 · PR을 열고 · 합친다. 카드는 agentConfirmCard.ts.
+ * 「브랜치만 올릴까요?」 카드(only: 'push', 12/31 피드백)는 올리기에서 끝난다.
  * 사용자가 카드에서 고른 뒤에만 runConfirm이 돈다. 카드에 적힌 끝 커밋(head)만 올리고 합친다.
  * - 저장소의 설정 · 훅을 쓰지 않는다: 에이전트가 고친 것이 격리 밖에서 돌 수 있다. 연구 저장소에서 부르는 git은 이름 읽기(rev-parse · symbolic-ref · remote get-url)뿐이고,
  *   나머지(견주기 · 받기 · 올리기)는 앱 폴더에 잠깐 만든 빈 저장소에서 그 저장소의 객체만 빌려(alternates) 한다. 사용자의 저장소에는 아무것도 쓰지 않는다.
@@ -121,7 +122,7 @@ async function knownBase(repo: string): Promise<string | undefined> {
 
 /** 카드에 보이고 GitHub에 올라가는 한 줄: 보이지 않는 글자(글 방향 바꾸기 등)로 다르게 보이지 않게 */
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '')
-type Seen = Pick<ConfirmCard, 'repo' | 'branch' | 'base' | 'head' | 'title' | 'items' | 'loose' | 'files' | 'open'>
+type Seen = Pick<ConfirmCard, 'repo' | 'branch' | 'base' | 'head' | 'title' | 'items' | 'loose' | 'files' | 'open' | 'only'>
 
 /** 카드의 자료를 읽는다. 아무것도 올리지 않는다. 카드를 열지 못할 까닭이 있으면 던진다. git의 오류 글은 에이전트에게 돌려주지 않는다 */
 export const inspectBranch = (io: ConfirmIO, repo: string, tmp: string, b: ConfirmAskBody): Promise<Seen> => inspect(io, repo, tmp, b)
@@ -144,7 +145,8 @@ async function inspect(io: ConfirmIO, repo: string, tmp: string, b: ConfirmAskBo
   if (!base) throw refuse('GitHub의 기본 브랜치를 알 수 없습니다', 'No card: the default branch on GitHub is unknown')
   if (base === branch) throw refuse(`${branch}는 기본 브랜치입니다. 일은 다른 브랜치에 커밋하고 그 브랜치로 물으세요`, `No card: ${branch} is the default branch. Commit the work on another branch and ask with that branch`)
   const slug = seen?.full_name ?? remote.slug
-  const open = seen && (await openPr(io, slug, branch, base).catch(() => undefined))?.number
+  // 브랜치만 올릴 때는 받는 브랜치가 무엇이든 그 PR에 커밋이 들어간다
+  const open = seen && (await openPr(io, slug, branch, b.only ? undefined : base).catch(() => undefined))?.number
   return withPeek(repo, tmp, async (g) => {
     // 이 저장소가 아는 origin/<기본 브랜치>로 대신하지 않는다: 에이전트가 고칠 수 있어 올릴 커밋이 적어 보일 수 있다
     const from = await g(['fetch', '--quiet', '--no-tags', '--end-of-options', remote.url, `+refs/heads/${base}:refs/heads/base`]).then(() => g(['rev-parse', '--verify', 'refs/heads/base^{commit}']), () => '')
@@ -166,7 +168,7 @@ async function inspect(io: ConfirmIO, repo: string, tmp: string, b: ConfirmAskBo
     }))
     const loose = commits.filter((c) => !told.has(c))
     const files = (await g(['diff', '--name-only', '--no-ext-diff', '--no-textconv', '--no-renames', '-z', `${from}...${head}`])).split('\0').filter(Boolean).length
-    return { repo: { slug, name: slug.split('/')[1]!, public: seen?.private !== true }, branch, base, head, title: oneLine(b.title), items, ...(open && { open }), ...(loose.length && { loose: { n: loose.length, shas: loose.slice(0, 10) } }), files }
+    return { repo: { slug, name: slug.split('/')[1]!, public: seen?.private !== true }, branch, base, head, title: oneLine(b.title), items, ...(b.only && { only: b.only }), ...(open && { open }), ...(loose.length && { loose: { n: loose.length, shas: loose.slice(0, 10) } }), files }
   })
 }
 
@@ -194,8 +196,8 @@ const PrView = z.object({ state: z.string(), headRefOid: z.string(), baseRefName
 const PrList = z.array(z.object({ number: z.number(), url: z.string(), isCrossRepository: z.boolean() }).passthrough())
 const Parents = z.object({ parents: z.array(z.object({ sha: z.string() }).passthrough()) }).passthrough()
 
-/** 이 브랜치에서 기본 브랜치로 가는 열린 PR (fork의 같은 이름은 아니다) */
-const openPr = async (io: ConfirmIO, slug: string, branch: string, base: string) => PrList.parse(JSON.parse(await io.gh(['pr', 'list', '--repo', slug, '--state', 'open', '--head', branch, '--base', base, '--json', 'number,url,isCrossRepository']))).find((p) => !p.isCrossRepository)
+/** 이 브랜치에서 base로 가는 열린 PR (fork의 같은 이름은 아니다). base가 없으면 어디로 가는 것이든 */
+const openPr = async (io: ConfirmIO, slug: string, branch: string, base?: string) => PrList.parse(JSON.parse(await io.gh(['pr', 'list', '--repo', slug, '--state', 'open', '--head', branch, ...(base ? ['--base', base] : []), '--json', 'number,url,isCrossRepository']))).find((p) => !p.isCrossRepository)
 
 /** 이 브랜치의 열린 PR, 없으면 연다. 있던 PR의 제목과 설명은 사용자의 글일 수 있어 고치지 않는다 (카드가 그렇게 말한다) */
 async function pullRequest(io: ConfirmIO, it: ConfirmCard): Promise<{ number: number; url: string }> {
@@ -214,7 +216,7 @@ async function pullRequest(io: ConfirmIO, it: ConfirmCard): Promise<{ number: nu
  * alive가 false면(앱을 닫음 · 대화를 지움) 아무것도 더 하지 않고 돌아온다
  */
 export async function runConfirm(io: ConfirmIO, repo: string, tmp: string, it: ConfirmCard, o: { save(): void; alive(): boolean }): Promise<void> {
-  const settle = (state: 'merged' | 'pr' | 'stopped', why?: string) => { it.state = state; if (why) it.why = why; o.save() }
+  const settle = (state: 'merged' | 'pr' | 'pushed' | 'stopped', why?: string) => { it.state = state; if (why) it.why = why; o.save() }
   const sameTip = async () => {
     const tip = await tipOf(repo, it.branch)
     if (tip !== it.head) throw new Stop(tip ? t('카드를 연 뒤 브랜치에 새 커밋이 생김', 'The branch got new commits after the card opened') : t('이 컴퓨터에 브랜치가 없음', 'The branch is no longer on this computer'))
@@ -234,6 +236,7 @@ export async function runConfirm(io: ConfirmIO, repo: string, tmp: string, it: C
       await withPeek(repo, tmp, (g) => g(['push', '--porcelain', '--no-verify', '--end-of-options', remote.url, `${it.head}:refs/heads/${it.branch}`], GIT_TIMEOUT.clone))
         .catch((e: unknown) => { throw new Stop(noLogin(e) ? LOGIN() : /rejected|fetch first|non-fast-forward/i.test(errText(e) + String(part(e, 'stdout') ?? '')) ? t('GitHub의 같은 브랜치에 다른 커밋이 있거나 저장소 규칙이 막아 올리지 못함', 'Not pushed: the branch on GitHub has other commits, or a repository rule refused it') : t(`올리지 못함${farLine(e)}`, `Not pushed${farLine(e)}`)) })
       if (!o.alive()) return
+      if (it.only || it.answer === 'push') return settle('pushed') // 브랜치만: PR을 열지 않는다
       it.pr = { ...await pullRequest(io, it).catch((e: unknown) => { throw e instanceof Stop ? e : ghStop(e) }), at: new Date().toISOString() }
       if (it.answer === 'confirm') { it.state = 'checks'; o.save() }
     }

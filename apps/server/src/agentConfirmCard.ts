@@ -1,5 +1,6 @@
 /**
  * 확정 카드 「확정할까요?」 (명세 95, 12/23 사용자 승인): 프로젝트 대화의 confirm_ask는 카드만 연다. 사용자가 화면에서 답하면 앱이 올리기 · PR · 합치기를 한다(repoConfirm.ts).
+ * - only: 'push'로 물으면 「브랜치만 올릴까요?」 카드다 (12/31 피드백): 답은 올리기 · 하지 않기 · 할 말뿐이고 PR과 합치기가 없다. 두 카드의 답은 섞이지 않는다.
  * - 저장소는 그 대화의 프로젝트, 받는 브랜치는 GitHub의 기본 브랜치다. 카드 하나는 브랜치 하나이고, 같은 브랜치로 다시 물으면 답하지 않은 옛 카드를 거둔다.
  * - 공개 저장소는 사용자가 친 문장을 서버가 다시 견준다. 공개인지 읽지 못하면 공개로 본다.
  * - 끝나거나 멈춘 결과는 대화를 한 번 깨워 전한다. 일하는 중 · 답을 기다림 · 사용자가 멈춤이면 풀린 뒤에. 그 전에 대화가 말을 받으면 그 말 앞에 붙는다. 「하지 않기」는 깨우지 않는다.
@@ -13,7 +14,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { APP_RID, CENTRAL_RID, DEBATE_RID, type Chat } from '@rw/core/contract/agentChats'
-import { confirmRuns, confirmTarget, type ConfirmAnswerBody, type ConfirmAskBody, type ConfirmAsked, type ConfirmCard } from '@rw/core/contract/agentConfirm'
+import { confirmRuns, confirmStarts, confirmTarget,type ConfirmAnswerBody, type ConfirmAskBody, type ConfirmAsked, type ConfirmCard } from '@rw/core/contract/agentConfirm'
 import { heavyTyped, LIBRARY_RID } from '@rw/core'
 import { AlarmChats } from './agentAlarm.js'
 import { LIVE, now, waitCard, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
@@ -31,7 +32,7 @@ const LOOK_MS = 30_000
 const LEFT_MS = 60 * 60_000
 const cardsOf = (c: Stored): ConfirmCard[] => c.packed ? [] : c.items.filter((x): x is ConfirmCard => x.kind === 'confirm')
 /** 끝난 결과인데 아직 대화에 전하지 않은 카드 */
-const untold = (c: Stored) => cardsOf(c).filter((x) => !x.told && (x.answer === 'drop' || (x.answer === 'confirm' || x.answer === 'pr') && !confirmRuns(x)))
+const untold = (c: Stored) => cardsOf(c).filter((x) => !x.told && (x.answer === 'drop' || confirmStarts(x.answer) && !confirmRuns(x)))
 /** 압축해 둔 원문에 도는 확정 카드가 있는가. 읽지 못하면 undefined (적지 않고 다음에 켤 때 다시 본다). 압축 파일은 읽기만 한다 */
 function packedRuns(dir: string, id: string): boolean | undefined {
   try {
@@ -43,14 +44,16 @@ function packedRuns(dir: string, id: string): boolean | undefined {
 
 /** 에이전트에게 전하는 결과 */
 export function confirmNote(it: ConfirmCard): string {
-  const head = `Confirm card ${it.id} (${it.branch} → ${it.base} in ${it.repo.slug})`, pr = it.pr ? ` Pull request: ${it.pr.url}` : ''
+  const head = `Confirm card ${it.id} (${it.only ? `push only, ${it.branch}` : `${it.branch} → ${it.base}`} in ${it.repo.slug})`, pr = it.pr ? ` Pull request: ${it.pr.url}` : ''
   if (it.answer === 'drop') return `${head}: the user chose not to do it. Nothing was pushed. Do not offer it again unless the user asks.`
   if (it.state === 'merged') return `${head}: the user confirmed it and the app merged it with a merge commit.${pr}`
   if (it.state === 'pr') return `${head}: the user chose the pull request only. The app pushed the branch and the pull request is open, not merged.${pr}`
+  if (it.state === 'pushed') return `${head}: the user allowed it and the app pushed commit ${it.head} to the branch of the same name on GitHub. It opened no pull request and merged nothing.${it.open ? ` The open pull request #${it.open} of this branch now has these commits too.` : ''}`
+  if (it.only) return `${head}: stopped; the push is not confirmed. Reason: ${it.why ?? 'unknown'}. The app opened no pull request and merged nothing. Do not give the user terminal commands for it. Fix what this conversation can fix on the branch, commit, and call confirm_ask again with only "push"; otherwise tell the user the reason.`
   return `${head}: stopped; the app did not merge it. Reason: ${it.why ?? 'unknown'}.${pr || ' No pull request was opened.'} If the reason says that it was merged outside the app, tell the user and do not ask again. Do not give the user terminal commands for it. Fix what this conversation can fix on the branch, commit, and call confirm_ask again; otherwise tell the user the reason.`
 }
 /** 화면의 자동 알림 한 줄 */
-const lineFor = (it: ConfirmCard) => `${it.branch} → ${it.base} · ${it.state === 'merged' ? t('확정함', 'Merged') : it.state === 'pr' ? t('PR까지 올림', 'Pull request opened') : t(`멈춤: ${it.why ?? ''}`, `Stopped: ${it.why ?? ''}`)}`
+const lineFor = (it: ConfirmCard) => `${it.only ? it.branch : `${it.branch} → ${it.base}`} · ${it.state === 'pushed' ? t('브랜치 올림', 'Branch pushed') : it.state === 'merged' ? t('확정함', 'Merged') : it.state === 'pr' ? t('PR까지 올림', 'Pull request opened') : t(`멈춤: ${it.why ?? ''}`, `Stopped: ${it.why ?? ''}`)}`
 
 export abstract class ConfirmChats extends AlarmChats {
   /** 시험은 가짜 GitHub으로 바꾼다 */
@@ -76,11 +79,13 @@ export abstract class ConfirmChats extends AlarmChats {
     return { card: card.id, repo: card.repo.slug, branch: card.branch, base: card.base, public: card.repo.public, loose: card.loose?.n ?? 0, replaced: old.length > 0 }
   }
 
-  /** 사용자가 카드에 답한다 (화면의 길만, routes/agentCentral.ts). 확정 · PR까지만은 여기서 시작하고 바로 돌아온다 */
+  /** 사용자가 카드에 답한다 (화면의 길만, routes/agentCentral.ts). 확정 · PR까지만 · 올리기는 여기서 시작하고 바로 돌아온다 */
   confirmAnswer(id: string, b: ConfirmAnswerBody): Chat {
     const c = this.must(id), it = cardsOf(c).find((x) => x.id === b.card)
     if (!it || it.answer || c.machine) throw new WorkbenchError(409, t('이미 답했거나 없는 확정 카드입니다', 'This confirm card was already answered or does not exist'))
-    if (b.answer === 'confirm' || b.answer === 'pr') {
+    if (confirmStarts(b.answer)) {
+      // 옛 화면이 새 카드에 「확정」을 보내도 합치지 않는다
+      if ((b.answer === 'push') !== (it.only === 'push')) throw new WorkbenchError(400, t('이 카드에 없는 답입니다', 'This card does not have that answer'))
       const typed = it.repo.public ? heavyTyped(confirmTarget(it.repo.slug), b.typed) : undefined
       if (it.repo.public && !typed) throw new WorkbenchError(400, t('공개 저장소입니다. 카드의 문장을 그대로 써야 합니다', 'This repository is public: type the sentence on the card exactly'))
       if (typed) it.typed = typed

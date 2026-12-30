@@ -151,6 +151,43 @@ describe('올리기 · PR · 합치기', () => {
     expect(farHas('feature/x')).toBe(one)
     expect(h.writes()).toEqual(['create'])
   })
+  // 12/31 피드백: 브랜치만 올리기
+  const ONLY: Partial<ConfirmCard> = { only: 'push', answer: 'push' }
+  it('브랜치만 올리기는 카드의 커밋만 올리고 PR을 열거나 합치지 않는다. 다시 해도 같다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), before = g(far, 'rev-parse', 'main'), it1 = await run(h.io, await card(h.io, [one], ONLY))
+    expect(it1.state).toBe('pushed'); expect(it1.pr).toBeUndefined()
+    expect((await run(h.io, { ...it1, state: 'pushing' })).state).toBe('pushed') // 올린 뒤 적기 전에 앱이 꺼짐
+    expect(farHas('feature/x')).toBe(one)
+    expect(g(far, 'rev-parse', 'main')).toBe(before)
+    expect(h.writes()).toEqual([])
+  })
+  it('브랜치만 올리기도 강제로 올리지 않고, 새 커밋 · 권한 없음 · 공개로 바뀜에 멈춘다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), it1 = await card(h.io, [one], ONLY)
+    h.o.push = false
+    expect(await run(h.io, { ...it1 })).toMatchObject({ state: 'stopped', why: expect.stringContaining('권한') })
+    h.o.push = true; h.o.priv = false
+    expect(await run(h.io, { ...it1 })).toMatchObject({ state: 'stopped', why: expect.stringContaining('공개로') })
+    h.o.priv = true
+    expect(farHas('feature/x')).toBe('')
+    const other = g(far, 'commit-tree', 'main^{tree}', '-p', 'main', '-m', 'other')
+    g(far, 'update-ref', 'refs/heads/feature/x', other)
+    expect(await run(h.io, { ...it1 })).toMatchObject({ state: 'stopped', why: expect.stringContaining('다른 커밋') })
+    commit('c.md', 'c')
+    expect(await run(h.io, { ...it1 })).toMatchObject({ state: 'stopped', why: expect.stringContaining('새 커밋') })
+    expect(farHas('feature/x')).toBe(other)
+  })
+  it('merge commit을 막은 저장소에도 브랜치만은 올린다', async () => {
+    const h = hub({ mergeCommit: false }), one = commit('b.md', 'b')
+    expect((await run(h.io, await card(h.io, [one], ONLY))).state).toBe('pushed')
+  })
+  it('브랜치만 올리는 카드는 받는 브랜치를 가리지 않고 열린 PR을 알린다', async () => {
+    const h = hub(), one = commit('b.md', 'b')
+    await run(h.io, await card(h.io, [one], { answer: 'pr' }))
+    h.calls.length = 0
+    const got = await inspectBranch(h.io, repo, tmp, { branch: 'feature/x', title: 't', items: [{ text: 'x', commits: [one] }], only: 'push' })
+    expect(got).toMatchObject({ only: 'push', open: 12 })
+    expect(h.calls.find((c) => c[1] === 'list')).not.toContain('--base')
+  })
   it('C8 저장소에 심은 pre-push 훅이 돌지 않는다', async () => {
     const h = hub(), one = commit('b.md', 'b'), mark = path.join(root, 'ran')
     fs.writeFileSync(path.join(repo, '.git', 'hooks', 'pre-push'), `#!/bin/sh\ntouch '${mark}'\n`, { mode: 0o755 })

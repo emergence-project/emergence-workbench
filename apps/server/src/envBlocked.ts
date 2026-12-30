@@ -102,7 +102,7 @@ export function routeFor(o: BlockedStep): { place: string; log?: string | undefi
   const guide = o.locked?.find((f) => f.toLowerCase() === (shellRefused(o.text) ? at?.toLowerCase() : '') || words.some((x) => /\w/.test(x) && (f.toLowerCase() === x || f.toLowerCase().endsWith(`/${x}`))))
   if (guide) return { place: guide, say: `The isolation refused this write. ${lockedSay(path.basename(guide))}` }
   // 라이브러리 대화와 한 가지만 시킨 대화는 project지만 confirm_ask가 없다 (12/26 피드백)
-  if (tool) return { place: tool, log: tool, say: `The isolation refused this command. The app does this work itself: use the tool ${tool}. If this conversation does not have that tool, tell the user what is left to do. ${STOP}` }
+  if (tool) return { place: tool, log: tool, say: `The isolation refused this command. The app does this work itself: use the tool ${tool}${tool === 'confirm_ask' ? ' (with only "push" to push the branch without a pull request)' : ''}. If this conversation does not have that tool, tell the user what is left to do. ${STOP}` }
   if (!refused) return undefined
   if (!at && !shellRefused(o.text)) return { place, log: host && siteOf(host), say: host && /^(localhost|127\.)/.test(host)
     ? `Commands cannot connect to this computer. Read app data with the workbench MCP tools. ${STOP}`

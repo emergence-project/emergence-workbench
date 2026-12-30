@@ -52,6 +52,7 @@ code:
   - 카드의 계획은 Claude Code가 계획 파일에서 읽어 넣습니다. 격리에 든 앱 고치기 대화는 이 파일을 작업 폴더의 `planning/`에 둡니다(12/27). 계정 폴더의 기본 자리는 읽기 거절 규칙이 막아 카드가 비었습니다. git이 이 폴더를 무시하므로 계획은 PR에 들지 않습니다.
 - **질문 카드**(12/13): 에이전트가 AskUserQuestion으로 물으면 허락 카드의 코드 상자 대신 질문 카드가 뜹니다. 묻는 말은 머리줄에, 번호 붙은 선택지(이름과 옅은 설명)와 「직접 쓰기」는 내용 상자에 있고, 여럿 고르기 질문은 여러 개를 고릅니다. 질문이 여럿이면 한 장씩 넘깁니다: 답할 카드 묶음과 같은 「‹ 1 / 3 ›」(CardPager)이 질문 머리줄에 있고, 하나 고르기 질문은 고르면 다음 장으로 갑니다. 「보내기」는 지금 질문에 답하면 켜지고, 누르면 남은 질문으로 넘어가며, 남은 질문이 없으면 답을 모두 보냅니다(12/23). 「건너뛰기」는 지금 질문을 답 없이 넘깁니다. 빨리 두 번 눌러도 한 질문만 건너뜁니다. 질문 하나 · 하나 고르기면 누르는 즉시 보냅니다. 키보드로도 답합니다: 번호 키는 그 번호의 선택지(마지막은 「직접 쓰기」)를 고르고, `⌘↵`는 「보내기」입니다(12/26). 고른 답은 도구의 답으로 에이전트에게 갑니다. 머리줄 오른쪽 끝의 ×(답하지 않고 닫기)는 도구를 거절하고, 모두 건너뛴 것도 닫은 것과 같습니다. 건너뛰거나 닫은 질문은 에이전트에게 답이 없고, 승인도 선택도 아니며, 그 답이 있어야 하는 일은 하지 말라고 갑니다. 이 도구는 무엇도 바꾸지 않으므로 권한 판정을 거치지 않고, 사용자만 답합니다(중앙은 답하지 못함).
 - **확정 카드**(12/23): 프로젝트 대화가 브랜치의 일을 마치면 「확정할까요?」 카드를 띄웁니다(도구 `confirm_ask`). 카드는 저장소와 공개 여부, 올릴 컴퓨터, 브랜치 → 기본 브랜치, 바뀐 파일 수, PR 제목, 설명 항목과 근거 커밋을 보입니다. 어느 설명에도 없는 커밋은 「설명 없는 커밋」으로 따로 보입니다. 답은 1 확정(올리기 · PR · 합치기) · 2 PR까지만 · 3 하지 않기 · 4 아니요, 할 말 쓰기입니다. 누르면 브랜치가 있는 컴퓨터의 앱이 합니다. 대화는 GitHub 로그인을 받지 않습니다.
+  - **브랜치만 올리기**(12/31): 백업처럼 PR이 필요 없으면 대화가 「브랜치만 올릴까요?」 카드를 띄웁니다. 답은 1 올리기 · 2 하지 않기 · 3 아니요, 할 말 쓰기입니다. 앱은 브랜치를 GitHub의 같은 이름으로 올리기만 하고, PR을 열거나 합치지 않습니다. 그 브랜치에 열린 PR이 있으면 커밋이 그 PR에도 들어가므로 카드가 번호를 보입니다. 공개 저장소의 문장과 멈추는 조건은 확정 카드와 같습니다.
   - 지식 라이브러리 대화는 이 카드를 열지 못합니다. 도구 `confirm_ask`도 받지 않습니다. 대화는 이 컴퓨터에만 있는 브랜치와 커밋을 사용자에게 알립니다(12/26).
   - 공개 저장소에서는 「사용자는 <소유자/저장소>에 공개로 올리기를 허용합니다」를 쳐야 1과 2가 켜집니다. 공개인지 읽지 못하면 공개로 봅니다.
   - 그 브랜치에 열린 PR이 이미 있으면 그 PR에 올립니다. 카드가 번호를 보이고, 그 PR의 제목과 설명은 고치지 않습니다.
@@ -99,6 +100,10 @@ code:
   - 까닭: 격리된 대화는 GitHub에 올릴 수 없어, 사용자가 터미널 명령을 받아 직접 돌려야 했다.
   - 다시 볼 때: 파일을 골라 확정하는 일(할 일 97의 3단계)이 이 카드를 넓힐 때.
   - 출처: 피드백 12/14 14:40
+- **PR 없이 브랜치만 올리는 일은 확정 카드에 답을 더하지 않고 따로 된 카드로 묻는다(사용자 결정, 시안 confirm-branch-only로 진행).** (2026-12-31)
+  - 까닭: 백업 브랜치를 올릴 때 필요 없는 PR이 생겼다. 카드를 나누면 「확정」을 잘못 눌러 합쳐지는 일이 없다.
+  - 다시 볼 때: 파일을 골라 확정하는 일(할 일 97의 3단계)이 확정 카드를 넓힐 때.
+  - 출처: 피드백 12/31 00:52
 - **앱이 다 읽지 못했을 뿐인 명령은 문장 없이 한 번 눌러 허락한다. 보이는 지우기 · 강제 올리기 · 보내기만 문장의 대상이고, 명령 전문은 문장에 넣지 않는다(사용자 결정 「이렇게 하자」).** (2026-12-23)
   - 까닭: 긴 명령이 문장에 들어가 읽지 않고 붙여 넣게 되었다. 앱이 읽지 못한 글 속에 숨은 지우기가 한 번 눌러 지나갈 수 있음은 감수한다.
   - 다시 볼 때: 한 번 누른 명령이 숨은 지우기를 돌린 일이 생기면.
@@ -125,6 +130,7 @@ code:
   - When a conversation on a permission other than Plan puts out a plan (ExitPlanMode), it passes without a card. The tool then tells the agent that the user approved the plan, so the app adds afterwards that this plan was not shown to the user and no one approved it (12/25). If the plan needs the user's approval, the agent writes it in its reply and asks.
   - Claude Code fills the card's plan from a plan file. An isolated app-fixing conversation keeps this file in `planning/` of its work folder (12/27): the default place in the account folder is closed by the read deny rules, which left the card empty. Git ignores this folder, so a plan never enters a pull request.
 - **Confirm card** (12/23): when a project conversation has finished the work on a branch, it opens a "Confirm this?" card (tool `confirm_ask`). The card shows the repository and whether it is public, the computer that will push, branch → default branch, the number of changed files, the pull request title, and the descriptions with their commits. Commits that no description covers show separately as "commits without a description". The answers are 1 Confirm (push, pull request, merge) · 2 Pull request only · 3 Do not do it · 4 No, write a note. The app on the computer that has the branch then does the work. The conversation never gets the GitHub login.
+  - **Push only the branch** (12/31): when no pull request is needed, for example for a backup, the conversation opens a "Push only the branch?" card. The answers are 1 Push · 2 Do not do it · 3 No, write a note. The app only pushes the branch to the same name on GitHub. It opens no pull request and merges nothing. When the branch already has an open pull request, the commits also go into it, so the card shows its number. The sentence for a public repository and the reasons to stop are the same as on the confirm card.
   - A knowledge library conversation cannot open this card and does not get the tool `confirm_ask`. It tells the user which branch and commits are only on this computer (12/26).
   - For a public repository, 1 and 2 turn on only after the user types "The user allows publishing to the public repository <owner/repository>". A repository whose visibility cannot be read counts as public.
   - When the branch already has an open pull request, the app uses it. The card shows its number, and its title and description stay as they are.
@@ -172,6 +178,10 @@ code:
   - Why: an isolated conversation cannot push to GitHub, so the user had to run terminal commands by hand.
   - Revisit when: confirming picked files (step 3 of to-do 97) widens this card.
   - Source: feedback 12/14 14:40
+- **Pushing only a branch, without a pull request, is asked on its own card instead of one more answer on the confirm card (user decision, mockup confirm-branch-only).** (2026-12-31)
+  - Why: pushing a backup branch created a pull request nobody needed. With separate cards, a wrong press on "Confirm" cannot merge the branch.
+  - Revisit when: confirming picked files (step 3 of to-do 97) widens the confirm card.
+  - Source: feedback 12/31 00:52
 - **A command the app merely could not read in full is allowed with one click, without a sentence. Only visible deletes, force pushes and sends are the target of the sentence, and the whole command never goes into it (user decision).** (2026-12-23)
   - Why: long commands ended up in the sentence, so users pasted it without reading. A delete hidden in text the app cannot read may pass with one click; this is accepted.
   - Revisit when: a command allowed with one click ran a hidden delete.
