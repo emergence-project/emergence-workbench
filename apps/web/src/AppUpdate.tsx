@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { req, type AppStatus, type WorkbenchEvent } from './api'
 import { json } from './api/http'
 import type { NewRelease } from '@rw/core/contract/app'
-import { anyPending } from './autosave'
+import { anyPending, failedSavers } from './autosave'
 import { anyUnsent } from './unsent'
 import { flash } from './flash'
 import { go } from './router'
@@ -125,25 +125,33 @@ export async function catchUpApp(): Promise<void> {
 const RESTART_WAIT_S = 600
 const RESTART_TIMEOUT = t('10분 안에 다시 켜지지 않았습니다. 터미널에서 pnpm service:logs로 확인해 주세요', 'The app did not come back within 10 minutes. Check pnpm service:logs in a terminal')
 
-/** 새 코드로 다시 켜질 때까지 기다렸다가 화면을 새로 읽는다. 10분 안에 켜지지 않으면 false. 보내지 않은 글이 있으면 읽지 않고 「새 화면 · 새로 고침」으로 남긴다 */
+/** 새 코드로 다시 켜질 때까지 기다렸다가 화면을 새로 읽는다. 10분 안에 켜지지 않으면 false. 저장하지 못했거나 보내지 않은 글이 있으면 읽지 않고 「새 화면 · 새로 고침」으로 남긴다 */
 async function waitForRestart(old: AppStatus): Promise<boolean> {
   for (let i = 0; i < RESTART_WAIT_S; i++) {
     await new Promise((r) => setTimeout(r, 1000))
     try {
       const s = await (await req('/api/app/status')).json()
-      if (s.status && appliedSince(old, s.status)) { if (anyUnsent()) { set({ phase: 'idle', message: null }); applyStatus(s) } else location.reload(); return true }
+      if (s.status && appliedSince(old, s.status)) {
+        // 꺼져 있던 동안 저장하지 못한 글을 먼저 저장한다. 그래도 남으면(충돌 등) 새로 읽지 않는다 (12/30)
+        await Promise.all(failedSavers().filter((a) => a.state === 'error').map((a) => a.flush()))
+        if (holdsWork()) { set({ phase: 'idle', message: null }); applyStatus(s) } else location.reload()
+        return true
+      }
     } catch { /* 다시 시작하는 중 */ }
   }
   return false
 }
 
-/** 쉴 때 다시 시작: 서버가 처리 중인 일이 있거나 빌드해 둔 새 버전이 없으면 거절하고, 그때는 다음에 다시 본다 */
-async function restartWhenIdle(): Promise<void> {
+/**
+ * 저절로 다시 시작을 청한다. 쓰는 중(idle = false)이면 서버가 설정 › 동기화의 간격이 지났을 때만 받는다 (명세 162).
+ * 서버가 처리 중인 일이 있거나 빌드해 둔 새 버전이 없으면 거절하고, 그때는 다음에 다시 본다
+ */
+async function askRestart(idle: boolean): Promise<void> {
   const status = state.status
   if (!status?.prepared || state.phase !== 'idle' || anyPending()) return
-  const res = await req('/api/app/restart', { method: 'POST' }).catch(() => null)
+  const res = await req('/api/app/restart', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idle }) }).catch(() => null)
   if (!res?.ok) return
-  set({ phase: 'restarting', message: t('쉬는 동안 새 버전으로 다시 시작합니다', 'Restarting into the new version while idle') })
+  set({ phase: 'restarting', message: idle ? t('쉬는 동안 새 버전으로 다시 시작합니다', 'Restarting into the new version while idle') : t('새 버전으로 다시 시작합니다', 'Restarting into the new version') })
   if (!(await waitForRestart(status))) { set({ phase: 'idle' }); await checkAppUpdate(); set({ failed: RESTART_TIMEOUT }) }
 }
 
@@ -312,7 +320,7 @@ export function AppUpdateRail() {
     const idle = setInterval(() => {
       // 새 화면 읽기를 미룬 창(적던 글이 있음)도 쉴 때의 다시 시작은 건다: 미룬 동안 받아 둔 새 버전이 기다리지 않게
       if (newScreen(state.status) && Date.now() - lastInput >= SCREEN_IDLE_MS && !holdsWork()) reloadScreen()
-      else if (Date.now() - lastInput >= IDLE_RESTART_MS) void restartWhenIdle()
+      else void askRestart(Date.now() - lastInput >= IDLE_RESTART_MS)
     }, IDLE_CHECK_MS)
     return () => {
       clearInterval(timer); clearInterval(idle)

@@ -79,6 +79,8 @@ describe('에이전트 요청이 쓴 파일만 커밋한다', () => {
       await call('POST /api/researches/:rid/task-runs', '/task-runs', { taskId: report.taskId, requestId: 'r1', cmd: 'echo 1', result: '1' }, ['^A .*runs\\.jsonl$'])
       await call('POST /api/researches/:rid/task-runs', '/task-runs', { taskId: report.taskId, requestId: 'r2', cmd: 'echo 2', result: '2' }, ['^M .*runs\\.jsonl$'])
       await call('POST /api/researches/:rid/task-runs', '/task-runs', { chat: 'c2', title: 'Other', requestId: 'r3', cmd: 'echo 3', result: '3' }, ['^A .*\\.md$', '^A .*runs\\.jsonl$'])
+      await call('POST /api/researches/:rid/task-attempts', '/task-attempts', { kind: 'start', taskId: report.taskId, requestId: 'a1', title: 'First', method: 'Grid', why: 'Baseline.' }, ['^A .*attempts\\.jsonl$'])
+      await call('POST /api/researches/:rid/task-attempts', '/task-attempts', { kind: 'end', taskId: report.taskId, requestId: 'a2', of: 'A1', outcome: 'support', result: 'Fits.' }, ['^M .*attempts\\.jsonl$'])
 
       // 옛 형식의 보고와 지금 줄
       const yaml = path.join(s.mac, 'workbench/research.yaml')

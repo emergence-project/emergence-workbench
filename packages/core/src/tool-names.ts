@@ -132,6 +132,8 @@ const ACTS: Names = {
   project_send: ['프로젝트에 전하기', 'Send to project'],
   proof_review_add: ['증명 검토 적기', 'Record proof review'],
   task_run_add: ['계산 기록하기', 'Record run'],
+  task_attempt_start: ['시도 시작 적기', 'Record attempt start'],
+  task_attempt_end: ['시도 결과 적기', 'Record attempt result'],
   task_report: ['작업 보고하기', 'Report task'],
   repo_pull: ['작업 폴더에 main 받기', 'Pull main'],
   repo_tidy: ['작업 사본 정리하기', 'Tidy work copies'],

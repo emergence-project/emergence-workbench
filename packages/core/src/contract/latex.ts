@@ -1,5 +1,5 @@
 /**
- * LaTeX 서식 모음 · 저자와 소속 · 함께 쓰는 기호 API의 계약 (서버 routes/latexSetup.ts · 화면 api/latex.ts).
+ * PDF 서식 모음 · 저자와 소속 · 함께 쓰는 기호 API의 계약 (서버 routes/latexSetup.ts · 화면 api/latex.ts).
  * 서식과 저자의 모양은 @rw/core의 LatexTemplate · Author와 같다.
  */
 import { z } from 'zod'

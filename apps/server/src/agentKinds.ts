@@ -22,6 +22,7 @@ import { codexBin, codexLoggedIn } from './codexCli.js'
 import { readAiKeys } from './aiKey.js'
 import { customAcp, isCustomId, readCustomAcp, type CustomAcp } from './acpCustom.js'
 import { writeAtomic } from './fsutil.js'
+import { homeBins } from './homeBins.js'
 
 export interface AcpSpec {
   id: Exclude<AgentKind, 'claude-code'>
@@ -78,7 +79,7 @@ export function acpSpecOf(id: string | undefined, configDir?: string): AcpSpec |
 function binDirs(home = os.homedir()): string[] {
   const extra = process.platform === 'win32'
     ? [...(process.env.APPDATA ? [path.join(process.env.APPDATA, 'npm')] : []), ...(process.env.LOCALAPPDATA ? [path.join(process.env.LOCALAPPDATA, 'pnpm')] : [])]
-    : ['.npm-global/bin', '.local/share/pnpm', 'Library/pnpm', '.volta/bin', '.bun/bin', '.local/bin'].map((d) => path.join(home, d))
+    : homeBins(home)
   return [...new Set([...pathDirs(claudeEnv()), ...extra])]
 }
 

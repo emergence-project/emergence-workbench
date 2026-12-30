@@ -1,9 +1,9 @@
-// 빈 라이브러리의 인터뷰와, 라이브러리 대화가 카드로 제안하는 글 셋 (명세 171 PR 2)
+// 빈 라이브러리의 인터뷰와, 라이브러리 대화가 카드로 제안하는 글 둘 (명세 171 PR 2)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CONCEPT_TEMPLATE_FILE, LIBRARY_RID, subjectsYaml } from '@rw/core'
+import { LIBRARY_RID, subjectsYaml } from '@rw/core'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { buildApp } from './app.js'
@@ -49,6 +49,9 @@ describe('라이브러리의 인터뷰와 카드', () => {
     await open()
     expect(prompts[0]).toContain('Interview the user briefly in Korean')
     expect(prompts[0]).not.toContain('First run a basic check')
+    // 노트의 구조는 틀 파일이 아니라 규칙(README의 표)으로 제안한다 (12/30 사용자)
+    expect(prompts[0]).toContain('the table of sections to add for each kind of concept')
+    expect(prompts[0]).not.toMatch(/template of new notes/)
     expect(fs.readdirSync(lib).sort()).toEqual(['README.md', 'preamble'])
   })
 
@@ -104,25 +107,27 @@ describe('라이브러리의 인터뷰와 카드', () => {
   it('README.md가 없으면 앱의 기본 규칙에 더해 만든다', async () => {
     const id = await open(), r = await propose(id, 'README.md', [{ old: '', new: '- 제목은 한국어로 씁니다.' }])
     expect(r.statusCode, r.body).toBe(200)
+    expect((await cards(id))[0]!.guide.fresh).toBe('library')
     await answer(id, r.json().card)
     expect(read('README.md')).toMatch(/^# 라이브러리\n\n## concepts\//)
     expect(read('README.md')).toMatch(/- 제목은 한국어로 씁니다\.\n$/)
     expect((await app.inject({ url: '/api/concepts/rules' })).json().rules.text).toMatch(/^## concepts\//)
   })
 
-  it('새 노트의 틀을 승인하면 새 개념노트가 그 틀로 시작한다. 제목 줄이나 머리말이 든 틀은 거절한다', async () => {
-    const id = await open()
-    for (const bad of ['# 제목\n\n## 주장', '---\na: 1\n---\n## 주장', '글만']) expect((await propose(id, CONCEPT_TEMPLATE_FILE, [{ old: '', new: bad }])).statusCode, bad).toBe(400)
-    const r = await propose(id, CONCEPT_TEMPLATE_FILE, [{ old: '', new: '## 주장\n\n## 근거' }])
+  it('성격에 따라 더할 절의 표에 줄을 더하면 에이전트가 읽는 규칙에 들어간다 (12/30 사용자, 명세 171)', async () => {
+    const id = await open(), last = /^\| 양:.*$/m.exec((await app.inject({ url: '/api/concepts/rules' })).json().rules.text)![0]
+    const row = '| 사건: 왜 일어났고 무엇이 바뀌었나 | **Background**, **Course**, **Consequences** |'
+    const r = await propose(id, 'README.md', [{ old: last, new: `${last}\n${row}` }])
     expect(r.statusCode, r.body).toBe(200)
+    expect(fs.existsSync(at('README.md'))).toBe(false)
     await answer(id, r.json().card)
-    expect(read(CONCEPT_TEMPLATE_FILE)).toBe('## 주장\n\n## 근거\n')
-    expect((await post('/api/agent-edits/new-concept', { title: 'Silver', agent: 'claude' })).statusCode).toBe(200)
-    expect(read('concepts/Silver.md')).toContain('# Silver\n\n## 주장\n\n## 근거\n')
+    const text = (await app.inject({ url: '/api/concepts/rules' })).json().rules.text as string
+    expect(text).toContain(`${last}\n${row}\n`)
+    for (const w of ['**요약**', '**Definition**', '**Steps**']) expect(text).toContain(w)
   })
 
   it('라이브러리 대화는 그 밖의 파일을 제안하지 못한다', async () => {
     const id = await open()
-    for (const file of ['AGENTS.md', 'common', '../x.md', 'papers.yaml']) expect((await propose(id, file, [{ old: '', new: 'x' }])).statusCode, file).toBe(403)
+    for (const file of ['AGENTS.md', 'common', '../x.md', 'papers.yaml', '.workbench/concept-template.md']) expect((await propose(id, file, [{ old: '', new: 'x' }])).statusCode, file).toBe(403)
   })
 })

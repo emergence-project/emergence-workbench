@@ -14,9 +14,12 @@ import { WorkbenchError } from './workbench.js'
 export type CustomId = `x-${string}`
 export interface CustomAcp { id: CustomId; name: string; command: string; args: string[]; checked?: AcpCheck }
 
-/** 이 컴퓨터에서 찾으면 추가 창이 채워 주는 알려진 ACP CLI. Antigravity CLI는 `agy acp`로 ACP를 연다(플래그 --acp가 아닌 하위 명령, 1.6.4에서 확인). 띄울 때 앱의 설정 폴더를 더한다 (agyGuard.ts) */
+/** 이 컴퓨터에서 찾으면 추가 창이 채워 주는 알려진 ACP CLI. Antigravity CLI는 `agy acp`로 ACP를 연다(플래그 --acp가 아닌 하위 명령, 1.6.4에서 확인). 띄울 때 앱의 설정 폴더를 더한다 (agyGuard.ts).
+ * OpenCode · Grok(xAI의 Grok Build)은 띄울 때마다 모든 도구를 앱에 묻게 한다 (12/30, acpGuard.ts). Grok을 묻게 하는 훅은 유닉스 셸로 돌아 윈도우에서는 보이지 않는다 */
 export const KNOWN_ACP: readonly { name: string; command: string; args: string[] }[] = [
   { name: 'Antigravity', command: 'agy', args: ['acp'] },
+  { name: 'OpenCode', command: 'opencode', args: ['acp'] },
+  ...(process.platform === 'win32' ? [] : [{ name: 'Grok', command: 'grok', args: ['agent', '--no-leader', 'stdio'] }]),
 ]
 
 const FILE = 'acp-agents.json'

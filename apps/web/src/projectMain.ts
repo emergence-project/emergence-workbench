@@ -35,27 +35,18 @@ export function useLibraryMain(page: string, ready: boolean) {
 }
 
 /**
- * 새 프로젝트 창에서 만든 뒤 (명세 171): 「에이전트와 만들기」는 주 대화를 열어 인터뷰를 시작하고, 「직접 만들기」는 첫 화면 위에 프로젝트 고치기 창을 연다(에이전트는 돌지 않는다).
+ * 새 프로젝트 창에서 만든 뒤 (명세 171): 「에이전트와 만들기」는 주 대화를 열어 인터뷰를 시작하고, 「바로 만들기」는 첫 화면을 연다(에이전트는 돌지 않는다).
  * 대화를 열지 못하면 프로젝트는 만들어졌으니 까닭을 알리고 첫 화면으로 간다
  */
-export async function afterMade(rid: string, how?: 'agent' | 'self'): Promise<void> {
+export async function afterMade(rid: string, how?: 'agent'): Promise<void> {
   if (how === 'agent') {
     try {
       const { chat } = await agentChatsApi.interviewMain(rid)
       if (chat) return go({ page: 'agent', id: chat.id })
     } catch (e) { flash(t(`프로젝트는 만들었지만 대화를 열지 못했습니다: ${errorOf(e)}`, `The project was created, but the conversation did not open: ${errorOf(e)}`)) }
   }
-  if (how === 'self') editNext = rid
   go({ page: 'overview', rid })
 }
-/** 첫 화면이 뜰 때 고치기 창을 열 프로젝트 (한 번만) */
-let editNext: string | null = null
-export function takeEdit(rid: string): boolean {
-  if (editNext !== rid) return false
-  editNext = null
-  return true
-}
-
 /** 아직 열어 보지 않은 주 대화를 처음 열면 인터뷰(빈 프로젝트)나 기본 점검을 시작한다 (12/15 사용자 결정 「주 대화를 처음 열 때」, 서버 openMain). 한 번만 부른다 */
 export function useOpenMain(chat: Chat | undefined) {
   const client = useQueryClient()

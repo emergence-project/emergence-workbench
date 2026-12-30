@@ -22,10 +22,11 @@ export function opinionChat(chats: AgentChats | undefined, s: Pick<Suggestion, '
  * to = 사용자가 고른 대화로 보낼 때 (12/28): 그 제안을 만든 대화가 아닐 수 있고(mine), 이 노트를 고치지 못하는 대화면(edits: false) 답만 한다. 보일 글은 댓글 그대로다 (말풍선 머리가 어디의 댓글인지 말한다)
  */
 export function opinionMessage(s: Suggestion, text: string, to?: { mine: boolean; edits: boolean }): { shown: string; prompt: string } {
-  const where = s.target.kind === 'concept' ? `concept note ${s.target.id} (concept_read, then concept_edit)` : `note ${s.target.file} in project ${s.target.rid} (note_read, then note_edit)`
+  const where = s.target.kind === 'concept' ? `concept note ${s.target.id} (concept_read, then concept_edit)` : s.target.kind === 'task' ? `task ${s.target.id} in project ${s.target.rid} (task_read, then task_report)` : `note ${s.target.file} in project ${s.target.rid} (note_read, then note_edit)`
   // 정보 제안은 본문에 없는 글이라 edits로는 다시 쓸 수 없다: info로 그 칸을 다시 보낸다 (12/23)
   const how = isInfo(s.before)
     ? 'read the note again (keep the hash) and call concept_edit with info = only the changed field with its full new list, and a one-line infoReason. The app replaces this same suggestion; the file is still not changed until the user approves. Change only that field.'
+    : s.target.kind === 'task' ? 'read the task again and call task_report with that whole section, in which only this paragraph has your revised text (baseHash = v2.reportHash). The app replaces this same suggestion with the new text; the file is still not changed until the user approves.'
     : 'read the note again (keep the hash) and call the edit tool with old = that paragraph exactly as it is in the file and new = your revised text, with a one-line reason. The app replaces this same suggestion with the new text; the file is still not changed until the user approves. Change only this paragraph.'
   const mine = to?.mine ?? true, earlier = to ? (s.talk ?? []).slice(1).slice(-12) : []
   const prompt = [

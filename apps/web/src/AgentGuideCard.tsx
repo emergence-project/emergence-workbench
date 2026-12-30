@@ -2,13 +2,13 @@
  * 지침 제안 카드 (명세 126 2단계, 서버 agentGuideCard.ts, 12/23 사용자가 고른 시안 A): 에이전트가 바꾸자는 지침의 바뀐 줄을 처음부터 보인다. 새 결정 · 새 규칙이면 들어갈 글 전체다.
  * 단추는 거절 · 승인(「반려」는 이름 사전이 피드백의 「재처리」로 바꾼 말이라, 허락 카드와 같은 「거절」). 승인해야 파일에 들어가고, 그새 파일이 바뀌었으면 넣지 않는다. 잠긴 지침은 승인한 한 번만 들어가고 잠금은 남는다.
  * 앱에 든 지침(명세 157)의 카드는 승인하면 내 글이 된다. 빠지거나 바뀐 안전 규칙의 줄을 「승인」 앞에 보인다.
- * 라이브러리 대화의 카드(명세 171)는 첫 분류 · 개념노트 규칙 · 새 노트의 틀이다. 분류는 파일의 글 대신 이름을 단계대로 보이고, 이름만 고친다.
+ * 라이브러리 대화의 카드(명세 171)는 첫 분류 · 개념노트 규칙이다. 분류는 파일의 글 대신 이름을 단계대로 보이고, 이름만 고친다.
  * 「수정」은 글 상자를 입력란으로 바꾸고 「의견 쓰기」는 에이전트에게 할 말을 적는다 (12/28 사용자 승인 시안 guide-card-plain-edit). 파일 이름과 폴더는 글 상자 밖에 두고 고치지 않는다.
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { LIBRARY_RID, libraryGuideOf, MY_GUIDE_NAMES, myGuideOfFile, renameSubjects, subjectNames, SUBJECTS_FILE } from '@rw/core'
-import { APP_RID, CENTRAL_RID, type Chat, type ChatItem } from './api'
+import { APP_RID, CENTRAL_RID, type ChatItem } from './api'
 import { answerGuideCard } from './api/agentGuideCard'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -23,6 +23,8 @@ import { CardLabel } from './parts/Card'
 import { cx } from './parts/cx'
 import { useFitHeight } from './parts/ListArea'
 import { Tag } from './parts/Tag'
+import type { RowChat } from './rowChat'
+import { subjectsChanged } from './SubjectPicker'
 
 export type GuideCardItem = Extract<ChatItem, { kind: 'guide' }>
 type Guide = GuideCardItem['guide']
@@ -38,7 +40,7 @@ const nameOf = (rid: string, file: string) => {
   const id = myGuideOfFile(file), lib = libraryOf(rid, file)
   return lib ? t(lib.ko, lib.en) : id ? t(MY_GUIDE_NAMES[id].ko, MY_GUIDE_NAMES[id].en) : file === COMMON ? t('공통 규칙', 'Common rules') : file
 }
-/** 그 글을 여는 화면. 새 노트의 틀은 여는 화면이 없다 */
+/** 그 글을 여는 화면 */
 const linkOf = (rid: string, file: string) => libraryOf(rid, file) ? (file === SUBJECTS_FILE ? href({ page: 'library' }) : file === 'README.md' ? href({ page: 'docs', view: 'library', id: file }) : undefined)
   : myGuideOfFile(file) ? href({ page: 'docs', view: 'guides', id: rid === CENTRAL_RID ? 'central' : rid === LIBRARY_RID ? 'library' : 'project' }) : file === COMMON ? href({ page: 'settings', part: 'agents', sub: 'rules' })
   : rid === APP_RID ? href({ page: 'docs', view: 'doc', id: file }) : href({ page: 'file', rid, path: file })
@@ -127,7 +129,7 @@ const doneLabel = (rid: string, it: GuideCardItem) => {
   }
 }
 
-export function GuideCard({ chat, it, onError, dock, pager }: { chat: Chat; it: GuideCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
+export function GuideCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: GuideCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   // 분류는 이름만 보이고 이름만 고친다: 카드의 글은 그대로 두고 보이는 글만 바꾼다
   const raw = it.guide, naming = libraryOf(chat.rid, raw.file)?.file === SUBJECTS_FILE
@@ -145,6 +147,8 @@ export function GuideCard({ chat, it, onError, dock, pager }: { chat: Chat; it: 
       client.setQueryData(qk.agentChat(chat.id), await answerGuideCard(chat.id, it.id, answer, { ...(own && { texts: own }), ...(note && { note }) }))
       forgetKept(scope)
       if (answer === 'approve') void client.invalidateQueries({ queryKey: libraryOf(chat.rid, g.file) ? qk.library : myGuideOfFile(g.file) ? qk.myGuides : g.file === COMMON ? qk.commonRules : chat.rid === APP_RID ? qk.appDocs : g.fresh ? qk.repoFiles(chat.rid) : qk.guide(chat.rid, g.file) })
+      // 왼쪽의 분류 목록은 이 알림으로 다시 읽는다
+      if (answer === 'approve' && naming) subjectsChanged()
       if (answer === 'approve' && myGuideOfFile(g.file)) void client.invalidateQueries({ queryKey: qk.agentEnvironments })
     } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
   }

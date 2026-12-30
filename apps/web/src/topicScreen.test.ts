@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { NoteRow } from './api'
 import { cardDay, cardTime, charCount, descriptionLines } from './parts/cardParts'
 import { LOOSE_TOPIC_ID } from './noteKinds'
-import { gridColumns, isClosed, notesInPeriod, notesOfTopic, periodStart, sortNotes, sortTopics, topicsAfterMove } from './topicNotes'
+import { gridColumns, isClosed, notesInPeriod, notesOfTopic, periodStart, shortCardHeight, sortNotes, sortTopics, topicsAfterMove } from './topicNotes'
 
 const row = (id: string, p: Partial<NoteRow>): NoteRow => ({
   id, type: 'note', file: `workbench/topics/t/${id}/note.md`, format: 'md', title: id, status: 'in-progress', topics: [], star: false, mtime: 0, hash: '', ...p,
@@ -88,5 +88,11 @@ describe('첫 화면 주제 · 노트 섹션', () => {
     expect(gridColumns(579)).toBe(2)
     expect(gridColumns(4 * 181.3 + 3 * 14 - 0.01, 181.3)).toBe(4)
     expect(gridColumns(100)).toBe(1)
+  })
+  it('한 줄도 다 들어가지 않으면 카드 높이를 남은 자리에 맞춘다', () => {
+    expect(shortCardHeight(272, 253.5)).toBe(253)
+    expect(shortCardHeight(245, 253)).toBeUndefined()
+    expect(shortCardHeight(272, 40)).toBe(160)
+    expect(shortCardHeight(141, 100)).toBe(141)
   })
 })

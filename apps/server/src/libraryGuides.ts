@@ -1,9 +1,9 @@
-// 라이브러리 대화가 카드로 제안하는 라이브러리의 글 셋 (명세 171, core library-guides.ts): 첫 분류 만들기, README.md의 concepts 절, 새 노트의 틀.
+// 라이브러리 대화가 카드로 제안하는 라이브러리의 글 둘 (명세 171, core library-guides.ts): 첫 분류 만들기, README.md의 concepts 절.
 // 사용자가 카드에서 승인할 때만 쓴다. 이미 있는 분류는 카드로 바꾸지 않는다: 사용자가 라이브러리 화면에서 고친다
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
-import { CONCEPT_TEMPLATE_FILE, frontMatter, libraryGuideOf, SUBJECTS_FILE, subjectsYaml } from '@rw/core'
+import { frontMatter, libraryGuideOf, SUBJECTS_FILE, subjectsYaml } from '@rw/core'
 import type { GuideNow } from './agentGuideCard.js'
 import { conceptSection } from './agentRules.js'
 import { scanConceptFiles } from './conceptFiles.js'
@@ -43,8 +43,7 @@ export function readLibraryGuide(lib: string | undefined, file: string): GuideNo
     if (raw !== null) throw new ConflictError(t('분류가 이미 있습니다. 분류는 사용자가 라이브러리 화면에서 더하고 고칩니다', 'The library already has subjects. The user adds and renames subjects on the library screen; tell the user what to change'), '')
     return { body: '', hash, locked, fresh: 'library' }
   }
-  if (file === CONCEPT_TEMPLATE_FILE) return raw?.trim() ? { body: raw, hash, locked } : { body: '', hash, locked, fresh: 'library' }
-  return { body: `${conceptSection(lib)?.text ?? ''}\n`, hash, locked }
+  return { body: `${conceptSection(lib)?.text ?? ''}\n`, hash, locked, ...(raw === null && { fresh: 'library' as const }) }
 }
 
 /** 첫 분류는 앱이 쓰는 꼴로 고쳐 담는다: 카드가 이름만 보이고 이름만 고치게. 읽히지 않으면 까닭을 던진다 */
@@ -64,10 +63,7 @@ export function assertLibraryGuide(file: string, body: string): void {
   if (file === SUBJECTS_FILE) { parseSubjects(body); return }
   if (frontMatter(body)) throw new WorkbenchError(400, t('머리말(---)은 적지 않습니다', 'Do not write front matter (---)'))
   const heads = body.match(/^##?[ \t].*$/gm) ?? []
-  if (file === CONCEPT_TEMPLATE_FILE) {
-    if (heads.some((h) => /^#[ \t]/.test(h))) throw new WorkbenchError(400, t('제목 줄(# …)은 앱이 노트마다 씁니다. 틀에는 절(## …)만 적어 주세요', 'The app writes the title line (# …) of each note. Give only sections (## …)'))
-    if (!heads.length) throw new WorkbenchError(400, t('틀에 절(## …)이 하나는 있어야 합니다', 'The template needs at least one section (## …)'))
-  } else if (heads.length !== 1 || !/^##\s+concepts\//.test(body.trimStart())) {
+  if (heads.length !== 1 || !/^##\s+concepts\//.test(body.trimStart())) {
     throw new WorkbenchError(400, t('README.md에서는 「## concepts/」 절 하나만 고칩니다. 그 제목 줄은 그대로 두고 다른 절을 더하지 마세요', 'Only the "## concepts/" section of README.md can change. Keep its heading line and add no other section'))
   }
 }

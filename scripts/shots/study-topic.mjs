@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
+
+// 공부의 주제 목록과 주제 화면 (명세 181): 왼쪽 탭의 최근 주제, 목차와 내용의 스크롤, 접은 위 칸, 에이전트가 받는 설명, 주제와 장이 많을 때 넘치지 않는지.
+// 새 주제 하나를 만들어 그것으로 본다. 예제의 주제는 바꾸지 않는다.
+// 떠 있는 예제 서버에 대고 돌린다: node scripts/shots/study-topic.mjs <url> [그림 폴더]
+assert(process.argv[2], 'Usage: node scripts/shots/study-topic.mjs <loopback-sandbox-url> [output-directory]')
+const base = new URL(process.argv[2])
+assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
+const out = path.resolve(process.argv[3] ?? 'shots/study-topic')
+await fs.mkdir(out, { recursive: true })
+const api = await request.newContext({ baseURL: base.href })
+assert.equal((await (await api.get('/api/researches')).json()).sandbox, true, 'Requires a sandbox server')
+const LONG = 'A very long name that has to be cut somewhere because no column is wide enough to hold all of it'
+const chapters = Array.from({ length: 40 }, (_, i) => ({ title: i === 7 ? LONG : `Sample part ${i + 1}`, group: i < 20 ? 'First half' : `Second half, ${LONG}` }))
+const made = await api.post('/api/library/study', { data: { title: `Long sample. ${LONG}`, summary: LONG, chapters } })
+assert(made.ok(), await made.text())
+const { id } = await made.json()
+const book = await (await api.get(`/api/library/study/${id}`)).json()
+const saved = await api.put(`/api/library/study/${id}`, { data: { baseHash: book.hash, about: { goal: ['Recall the marker phrase'], level: ['Knows nothing yet'] }, do: [{ text: LONG }] } })
+assert(saved.ok(), await saved.text())
+const browser = await caseBrowser(chromium)
+let failed = false
+
+async function caseOf(name, options, body) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce', ...options })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  await page.addInitScript(() => { try { localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+  const ui = (n) => page.locator(`[data-ui="${n}"]`)
+  const open = (hash) => page.goto(new URL(`#/library/study${hash}`, base).href)
+  try { await body({ page, ui, open }); console.log(`PASS ${name}`) }
+  catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
+  finally { await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {}); await context.close().catch(() => {}) }
+}
+
+/** 옆으로 넘친 칸의 이름. 글을 말줄임으로 자르는 칸은 넘친 것이 아니다 */
+const spilled = (page) => page.evaluate(() => {
+  const main = document.querySelector('[data-ui="공부"]:is(main)')
+  if (!main) return ['no study screen']
+  const right = main.getBoundingClientRect().right
+  return [document.documentElement, ...main.querySelectorAll('*')].filter((el) => {
+    if (el === document.documentElement) return el.scrollWidth > window.innerWidth
+    const box = el.getBoundingClientRect()
+    return box.width > 0 && box.right > right + 1 && !el.closest('.st-name, .st-title, small, b')
+  }).map((el) => el.className || el.tagName).slice(0, 5)
+})
+
+await caseOf('study-recent', {}, async ({ page, ui, open }) => {
+  await open('')
+  const row = ui('공부 목록 줄'), recent = ui('공부 최근 주제 줄')
+  await row.click()
+  await recent.first().waitFor()
+  assert.equal(new URL(page.url()).hash, '#/library/study/list')
+  assert(await recent.count() <= 5)
+  await row.click()
+  await recent.first().waitFor({ state: 'detached' })
+})
+
+await caseOf('study-panes', { viewport: { width: 1200, height: 1000 } }, async ({ page, ui, open }) => {
+  await open(`/${id}`)
+  await ui('장 줄').nth(9).click()
+  await ui('장 내용').getByRole('heading', { name: '10. Sample part 10' }).waitFor()
+  assert.equal(new URL(page.url()).hash, `#/library/study/${id}/10`)
+  // 목차를 끝까지 내려도 내용과 머리는 그대로다
+  const top = () => ui('장 내용').evaluate((el) => el.getBoundingClientRect().top)
+  const before = await top(), list = page.locator('.st-chapters-list')
+  const moved = await list.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop })
+  assert(moved > 0, 'The outline does not scroll')
+  assert.equal(await top(), before)
+  // 다른 과목은 접혀 있고, 누르면 펼쳐진다
+  assert.equal(await ui('장 줄').count(), 20)
+  await ui('과목 줄').nth(1).click()
+  assert.equal(await ui('장 줄').count(), 40)
+})
+
+await caseOf('study-fold', {}, async ({ page, ui, open }) => {
+  await open(`/${id}`)
+  await ui('위 칸 접기').click()
+  await ui('접은 위 칸').waitFor()
+  await open('/graph-theory')
+  await ui('접은 위 칸').waitFor()
+  await page.reload()
+  await ui('접은 위 칸').waitFor()
+  await ui('위 칸 접기').click()
+  await ui('위 칸').waitFor()
+})
+
+// 이 주제에서 새로 여는 대화는 주제 설명을 함께 보낸다. 보내기 요청은 서버에 가지 않게 막는다
+await caseOf('study-brief', {}, async ({ page, ui, open }) => {
+  await open(`/${id}/about`)
+  await ui('설명 조율').click()
+  let sent = ''
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
+    const req = route.request()
+    if (req.method() === 'GET') return route.continue()
+    sent += req.postData() ?? ''
+    return route.fulfill({ status: 500, json: { error: 'browser test' } })
+  })
+  const send = page.getByRole('button', { name: '보내기', exact: true }).filter({ visible: true }).last()
+  await send.click()
+  await page.waitForFunction(() => true)
+  for (let i = 0; i < 40 && !sent.includes('Recall the marker phrase'); i++) await page.waitForTimeout(100)
+  assert(sent.includes('Recall the marker phrase'), 'The new conversation did not carry the description')
+})
+
+const SIZES = { wide: { width: 1440, height: 900 }, small: { width: 1200, height: 735 }, narrow: { width: 900, height: 735 }, phone: { width: 390, height: 844 } }
+for (const [size, viewport] of Object.entries(SIZES)) for (const colorScheme of size === 'wide' || size === 'phone' ? ['light', 'dark'] : ['light']) {
+  await caseOf(`study-fits-${size}-${colorScheme}`, { viewport, colorScheme }, async ({ page, ui, open }) => {
+    let many = 60
+    await page.route((url) => url.pathname === '/api/library/study', async (route) => {
+      const response = await route.fetch(), json = await response.json()
+      const one = json.books.find((b) => b.id === id)
+      return route.fulfill({ response, json: { ...json, books: Array.from({ length: many }, (_, i) => ({ ...one, id: `${id}-${i}` })) } })
+    })
+    await open('/list')
+    await ui('공부 주제 블럭').nth(59).waitFor()
+    assert.deepEqual(await spilled(page), [])
+    await page.screenshot({ path: `${out}/list-${size}-${colorScheme}.png` })
+    await open('')
+    await ui('공부 현황').waitFor()
+    assert.deepEqual(await spilled(page), [])
+    many = 0
+    await page.goto('about:blank')
+    await open('/list')
+    await page.getByText('아직 주제가 없습니다.').waitFor()
+    for (const at of ['', '/8', '/about', '/refs', '/plan']) {
+      await open(`/${id}${at}`)
+      await ui(at || size !== 'phone' ? '주제 내용' : '공부 목차').waitFor()
+      assert.deepEqual(await spilled(page), [], `at ${at || 'topic'}`)
+      if (!at || at === '/8') await page.screenshot({ path: `${out}/topic${at.replace('/', '-')}-${size}-${colorScheme}.png` })
+    }
+  })
+}
+await api.dispose()
+await browser.close()
+process.exit(failed ? 1 : 0)

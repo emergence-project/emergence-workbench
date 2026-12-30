@@ -83,6 +83,9 @@ export class JobTracker {
   private tasks = new Map<string, string>()
   private known = new Set<string>()
 
+  /** 앱이 다시 켜져 도는 에이전트에 다시 붙음 (명세 162): 앞의 앱이 알던 일 */
+  seed(jobs: readonly { id: string; tool?: string }[]): void { for (const j of jobs) { this.known.add(j.id); if (j.tool) this.tasks.set(j.tool, j.id) } }
+
   /** SDK 메시지 하나 → 일 사건들 (일과 상관없으면 빈 목록) */
   see(m: unknown): { id: string; patch: JobPatch }[] {
     if (!isObj(m)) return []

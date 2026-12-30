@@ -50,8 +50,6 @@ export const ConceptMd = z.object({
 /** 본문 밖 메모 (concepts/<id>.memo.md) */
 export const ConceptMemo = z.object({ id: z.string(), text: z.string(), hash: z.string(), exists: z.boolean() }).strict()
 /** 기호 모음 (concepts/macros.tex → KaTeX macros) */
-/** GET /concepts/template: 새 개념노트의 틀 (라이브러리의 것, 없으면 기본 틀) */
-export const ConceptTemplate = z.object({ text: z.string() }).strict()
 export const ConceptMacros = z.object({ file: z.string(), exists: z.boolean(), macros: z.record(z.string(), z.string()) }).strict()
 
 // ---------- 색인 (서버 conceptIndex.ts) ----------
@@ -232,7 +230,6 @@ export type CheckState = z.infer<typeof CheckState>
 export type ConceptMeta = z.infer<typeof ConceptMeta>
 export type ConceptMd = z.infer<typeof ConceptMd>
 export type ConceptMemo = z.infer<typeof ConceptMemo>
-export type ConceptTemplate = z.infer<typeof ConceptTemplate>
 export type ConceptMacros = z.infer<typeof ConceptMacros>
 export type ConceptIssue = (typeof CONCEPT_ISSUES)[number]
 export type ConceptCheck = (typeof CONCEPT_CHECKS)[number]

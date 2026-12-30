@@ -10,8 +10,7 @@ import { changedFields, infoText, isInfo, parseInfo, splitInfo, type ConceptInfo
 import { hashOf, localDate, localTime } from './fsutil.js'
 import { t } from './i18n.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
-import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, LIBRARY_RID, noteRecordTarget, refKey } from '@rw/core'
-import { conceptSlots, readConceptTemplate } from './conceptTemplate.js'
+import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, CONCEPT_TEMPLATE, LIBRARY_RID, noteRecordTarget, refKey } from '@rw/core'
 import { addsOnly, holdHumanEdits, replaces, talkOn, type Suggestion } from './agentSuggest.js'
 import { addParts, inWrittenOrder, relocate, splitNewParts } from './agentSuggestParts.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
@@ -31,7 +30,7 @@ import { noteRow, readTarget, writeTarget, type TargetIo, type TargetState } fro
 export { keepChecked, readTarget, targetFile, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
 
 /** 노트는 주제 폴더 사이를 옮겨도 같은 key (notes/<노트>/의 경로) */
-export const targetKey = (t: EditTarget): string => (t.kind === 'concept' ? `concept:${t.id}` : `note:${t.rid}:${canonicalNoteFile(t.file)}`)
+export const targetKey = (t: EditTarget): string => (t.kind === 'concept' ? `concept:${t.id}` : t.kind === 'task' ? `task:${t.rid}:${t.id}` : `note:${t.rid}:${canonicalNoteFile(t.file)}`)
 
 // ── 에이전트 쓰기 ──────────────────────────────────────────────────
 
@@ -154,8 +153,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
     }
   })
   // 개념노트의 새 글은 확인하지 않은 노트에서도 쓰지 않고, 읽는 단위(성질 하나)마다 제안으로 둔다 (12/28 사용자 결정, agentSuggestParts.ts)
-  const slots = req.target.kind === 'concept' ? conceptSlots(io.lib) : undefined
-  const fresh = slots && !req.approved ? splitNewParts(st.text, next, slots) : undefined
+  const fresh = req.target.kind === 'concept' && !req.approved ? splitNewParts(st.text, next) : undefined
   if (fresh?.parts.length) {
     next = fresh.applied
     const made = fresh.parts.map((p, k): Suggestion => {
@@ -164,7 +162,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       return { id: `${Date.now().toString(36)}-n${k}-${hashOf(text).slice(0, 6)}`, key, target: req.target, title: st.title, ...p, add: { ...p.add, seq: k }, ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) }
     })
     suggest.push((d) => {
-      const r = addParts(relocate(d.suggestions ?? [], key, st.text, slots), made, req.revising ?? [], (was, s) => talkOn(was, { reason: s.reason, by: s.by, chat: s.chat, at: now }))
+      const r = addParts(relocate(d.suggestions ?? [], key, st.text), made, req.revising ?? [], (was, s) => talkOn(was, { reason: s.reason, by: s.by, chat: s.chat, at: now }))
       d.suggestions = r.all
       replaced += r.replaced
     })
@@ -241,8 +239,7 @@ function heldBlocks(body: string, edits: WriteRequest['edits']): Set<string> | n
 export function keepCreatedConcept(io: TargetIo, store: AgentEditStore, id: string, w: { agent?: string | undefined; chat?: string | undefined; turn?: string | undefined }): number {
   const target: EditTarget = { kind: 'concept', id }
   const st = readTarget(io, target)
-  const template = readConceptTemplate(io.lib)
-  const before = st.text.endsWith(template) ? st.text.slice(0, st.text.length - template.length).trimEnd() : st.text
+  const before = st.text.endsWith(CONCEPT_TEMPLATE) ? st.text.slice(0, st.text.length - CONCEPT_TEMPLATE.length).trimEnd() : st.text
   const summary = t('에이전트가 새 개념노트를 빈 틀로 만들었습니다', 'The agent created this concept note from the empty template')
   return keepForReview(store, { key: targetKey(target), target, title: st.title, before, after: st.text, now: new Date().toISOString(), agent: w.agent, summary, source: { chat: w.chat, turn: w.turn } })
 }
@@ -398,6 +395,7 @@ export function withReasons(hunks: Hunk[], reasons: PendingEdit['reasons']): Hun
 /** 바뀐 곳과 제안에 붙는 기록 자리: 개념노트는 라이브러리의 concept-<id>, 노트는 그 프로젝트의 노트 기록. 기록을 붙이지 않는 노트(main.tex 등)는 없음 */
 export function recordOf(io: TargetIo, t0: EditTarget, title: string): RecordPlace | undefined {
   if (t0.kind === 'concept') return { rid: LIBRARY_RID, target: conceptRecordTarget(t0.id), title: `개념노트 ${title}`, source: conceptFileOf(t0.id) }
+  if (t0.kind === 'task') return undefined
   let row: ReturnType<typeof noteRow>
   try { row = noteRow(io, t0) } catch { return undefined }
   const target = noteRecordTarget(row)
@@ -498,7 +496,7 @@ export function decideBundle(io0: TargetIo, store: AgentEditStore, req: BundleBo
 
 /** 목록: 검토를 기다리는 노트(바뀐 곳 수)와 확인된 노트 쓰기 시도. rid를 주면 그 프로젝트 노트만, 'library'면 개념노트만 */
 export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, readOnly = false): { reviews: EditReviewRow[]; attempts: EditAttempt[]; suggestions: Suggestion[] } {
-  const inScope = (t0: EditTarget) => !scope || (scope === 'library' ? t0.kind === 'concept' : t0.kind === 'note' && t0.rid === scope)
+  const inScope = (t0: EditTarget) => !scope || (scope === 'library' ? t0.kind === 'concept' : t0.kind !== 'concept' && t0.rid === scope)
   const reviews: EditReviewRow[] = []
   const first = store.read(readOnly)
   for (const p of first.pending.filter((x) => inScope(x.target))) {
@@ -522,7 +520,7 @@ export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, r
   // 붙일 문단이 그사이 바뀐 새 글은 지금 붙을 자리로 보인다 (승인할 때와 같은 셈)
   let suggestions = (d.suggestions ?? []).filter((x) => inScope(x.target)).sort((a, b) => a.at.localeCompare(b.at))
   for (const x of new Map(suggestions.filter((s) => s.add).map((s) => [s.key, s])).values()) {
-    try { suggestions = relocate(suggestions, x.key, readTarget(io, x.target, false, true).text, conceptSlots(io.lib)) } catch { /* 지워진 노트의 제안은 그대로 */ }
+    try { suggestions = relocate(suggestions, x.key, readTarget(io, x.target, false, true).text) } catch { /* 지워진 노트의 제안은 그대로 */ }
   }
   return { reviews: reviews.sort((a, b) => a.since.localeCompare(b.since)), attempts: d.attempts.filter((a) => inScope(a.target)).sort((a, b) => a.at.localeCompare(b.at)), suggestions: inWrittenOrder(suggestions) }
 }

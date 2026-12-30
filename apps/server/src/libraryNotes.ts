@@ -128,7 +128,7 @@ export function newConceptMdId(lib: string | undefined, title: string): string {
 const tex = (s: string) => s.replace(/([#%&$_{}])/g, '\\$1')
 
 /**
- * 새 개념노트 — 기본은 Markdown 기본 양식(conceptTemplate.ts, 10/4 개념노트 재설계).
+ * 새 개념노트 — 기본은 Markdown 기본 양식(conceptNotes.ts CONCEPT_TEMPLATE, 10/4 개념노트 재설계).
  * format: 'tex'는 옛 LaTeX 개념노트 (구조만 있는 draft, Study 원문은 아래 주석으로).
  */
 export function createConcept(lib: string | undefined, input: { title: string; study?: { path: string; text: string }; format?: 'md' | 'tex'; subject?: string; body?: string; fm?: Record<string, unknown> }): { id: string } {

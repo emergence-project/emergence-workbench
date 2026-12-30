@@ -1,6 +1,6 @@
 // ---------- 라이브러리 (개념노트·문헌노트·Study, 서버 libraryNotes.ts) ----------
 import type {
-  ConceptCreated, LibraryCompiled, LibraryDocs, LibraryDocText,LibraryInfo, LibraryKind, LibraryNoteSaved, LibraryNoteText, LibraryPaperCreated, NewConceptBody, ProjectConcepts,
+  ConceptCreated, LibraryCompiled, LibraryDocs, LibraryDocText,LibraryInfo, LibraryKind, LibraryNoteSaved, LibraryNoteText, LibraryPaperCreated, LibraryPlaces, NewConceptBody, ProjectConcepts, SetLibraryPlacesBody,
   StudyText,
 } from '@rw/core/contract/library'
 import { ConflictError, enc, json, req, send } from './http'
@@ -9,6 +9,9 @@ export type { LibraryKind, LibraryNote, LibraryUse, LibraryInfo, LibraryPreamble
 
 export const libraryCalls = {
   library: () => req('/api/library').then((r) => json<LibraryInfo>(r)),
+  /** 저장 위치 (명세 172) */
+  libraryPlaces: () => req('/api/library/places').then((r) => json<LibraryPlaces>(r)),
+  setLibraryPlaces: (body: SetLibraryPlacesBody) => req('/api/library/places', send('PUT', body)).then((r) => json<LibraryPlaces>(r)),
   readLibraryNote: (kind: LibraryKind, id: string) => req(`/api/library/notes/${kind}/${enc(id)}`).then((r) => json<LibraryNoteText>(r)),
   saveLibraryNote: async (kind: LibraryKind, id: string, content: string, baseHash: string): Promise<string> => {
     const r = await req(`/api/library/notes/${kind}/${enc(id)}`, send('PUT', { content, baseHash }))
@@ -22,7 +25,7 @@ export const libraryCalls = {
   saveLibraryDoc: (file: string, text: string, baseHash: string) => req(`/api/library/docs/${enc(file)}`, send('PUT', { text, baseHash })).then((r) => json<LibraryNoteSaved>(r)),
   createConcept: (input: Omit<NewConceptBody, 'format'>) => req('/api/library/concepts', send('POST', input)).then((r) => json<ConceptCreated>(r)),
   /** 라이브러리 노트를 PDF로 (서버 앱 설정 폴더에서 빌드) */
-  /** template: 설정의 LaTeX 서식 id. 비우면 예전처럼 article */
+  /** template: 설정의 PDF 서식 id. 비우면 예전처럼 article */
   compileLibraryNote: (kind: LibraryKind, id: string, template = '') => req(`/api/library/notes/${kind}/${enc(id)}/compile`, send('POST', { template })).then((r) => json<LibraryCompiled>(r)),
   libraryPdfUrl: (kind: LibraryKind, id: string, version: number) => `/api/library/notes/${kind}/${enc(id)}/pdf?v=${version}`,
   /** 프로젝트 전체를 개념노트에 잇거나 끊는다 (research.yaml의 concepts:) */

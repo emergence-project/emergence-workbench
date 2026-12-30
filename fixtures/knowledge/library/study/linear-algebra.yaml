@@ -1,0 +1,7 @@
+title: Linear Algebra
+kind: 강의
+chapters:
+  - {title: Vector spaces, state: 끝, days: [2026-12-11]}
+  - {title: Eigenvalues, state: 끝, days: [2026-12-16]}
+  - {title: Inner product spaces, state: 끝, days: [2026-12-23]}
+  - {title: Spectral theorem, state: 읽는 중, days: [2026-12-26], goals: [대칭 행렬을 대각화한다]}

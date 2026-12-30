@@ -7,9 +7,11 @@ import { APP_RID, type Chat } from './api'
 import { answerGuideCard } from './api/agentGuideCard'
 import { GuideCard, GuideCardSpot, type GuideCardItem } from './AgentGuideCard'
 import { qk } from './queries'
+import { subjectsChanged } from './SubjectPicker'
 
 const shown: { choices: { ui: string; run(): void }[] } = { choices: [] }
 vi.mock('./api/agentGuideCard', () => ({ answerGuideCard: vi.fn(async () => ({ id: 'c1' })) }))
+vi.mock('./SubjectPicker', () => ({ subjectsChanged: vi.fn() }))
 vi.mock('./AgentAskFrame', async (orig) => {
   const real = await orig<typeof import('./AgentAskFrame')>()
   return { ...real, Choices: (p: Parameters<typeof real.Choices>[0]) => { shown.choices = p.choices as typeof shown.choices; return real.Choices(p) } }
@@ -60,6 +62,7 @@ describe('지침 제안 카드', () => {
     expect(draw(LIBRARY_RID, card('subjects.yaml', { guide, answer: 'applied' }))).toContain('href="#/library"')
     expect(draw(LIBRARY_RID, card('README.md'))).toContain('개념노트 규칙을 바꿀까요?')
     expect(await reads(LIBRARY_RID, 'subjects.yaml', '지침 제안 승인')).toEqual([qk.library])
+    expect(subjectsChanged).toHaveBeenCalledOnce()
   })
   it('답한 카드: 앱 문서는 글에서 진행을 보라고 하고, 지침은 넣었다고 한다. 단추는 없다', () => {
     const html = draw(APP_RID, card(DOC, { answer: 'applied' }))

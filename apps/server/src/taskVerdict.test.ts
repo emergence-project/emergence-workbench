@@ -91,13 +91,13 @@ beforeEach(() => { fs.rmSync(at('workbench/tasks'), { recursive: true, force: tr
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('C1 · 1절과 5절의 저장', () => {
-  it('1절을 저장하면 plan-by: user와 plan-confirmed-at이 적히고, 다른 절은 그대로이고, 대화를 깨우지 않는다', async () => {
+  it('1절을 「저장하고 승인」하면 plan-by: user와 plan-confirmed-at이 적히고, 다른 절은 그대로이고, 대화를 깨우지 않는다', async () => {
     const chat = await openChat()
     const id = await report({ chat, title: 'Plan task', summary: '결론 글', process: '### 1\n\n과정', plan: { goal: 'G', endCondition: ['E'], plan: 'P' } })
     const before = (await read(id)).v2!
     expect(before.planBy).toBe('agent')
     const n = prompts.length
-    const r = await send('PUT', `/tasks/${id}/plan`, { text: '목표를 고쳤다\r\n\r\n- 하나', baseHash: before.reportHash })
+    const r = await send('PUT', `/tasks/${id}/plan`, { text: '목표를 고쳤다\r\n\r\n- 하나', approve: true, baseHash: before.reportHash })
     expect(r.statusCode, r.body).toBe(200)
     const v2 = (r.json().task as Task).v2!
     expect(v2).toMatchObject({ planBy: 'user', sections: { ...before.sections, plan: '목표를 고쳤다\n\n- 하나' } })
@@ -230,6 +230,27 @@ describe('C3 · 판정은 사용자만', () => {
     await ok(judge(id, 'discard'))
     expect(front(id).claims![0]).toMatchObject({ 'later-field': 'keep', verdict: 'discard' })
     expect(front(id).claims![1]).toEqual(other)
+  })
+  it('같은 주장의 판정이 다른 화면에서 바뀌었으면 옛 화면의 판정은 409이고 파일이 그대로다. 다시 읽으면 받는다', async () => {
+    const id = await make([]); const { seen } = await mark1(id)
+    const old = (verdict: string, more = {}) => send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict, seen, ...more })
+    await ok(old('discard', { reason: '계산 오류' })); const kept = text(id)
+    const r = await old('approve')
+    expect([r.statusCode, r.json().error]).toEqual([409, expect.stringContaining('이 주장의 판정이 바뀌었습니다')])
+    expect(text(id)).toBe(kept)
+    // 바뀌었다가 같은 판정으로 돌아와도 그사이의 판정을 보지 못한 화면이다
+    const once = (await mark1(id)).seen
+    await ok(judge(id)); await ok(judge(id, 'discard', { reason: '계산 오류' }))
+    expect((await send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict: 'approve', seen: once })).statusCode).toBe(409)
+    await ok(judge(id))
+  })
+  it('두 화면이 동시에 판정하면 하나만 저장한다. 다른 주장의 판정은 막지 않는다', async () => {
+    const id = await report({ title: 'Two screens', summary: '결론', claims: { add: [claim(), claim()] } })
+    const [a, b] = (await marks(id)).claims.map((c) => c.seen)
+    const post = (cid: string, verdict: string, seen: string | undefined) => send('POST', `/tasks/${id}/claims/${cid}/verdict`, { verdict, seen })
+    const both = await Promise.all([post('C-01', 'approve', a), post('C-01', 'discard', a)])
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 409])
+    await ok(post('C-02', 'approve', b))
   })
 })
 
@@ -641,7 +662,7 @@ describe('C7 · 의견 전달', () => {
 describe('C8 · 확인과 닫기', () => {
   it('주장이 없는 작업의 완료 조건을 확인하면 끝남이 되고, 주장이 있거나 보고가 바뀌었으면 거절한다', async () => {
     const id = await report({ title: 'No claims', summary: 's' })
-    await send('PUT', `/tasks/${id}/plan`, { text: '목표', baseHash: (await read(id)).v2!.reportHash })
+    await send('PUT', `/tasks/${id}/plan`, { text: '목표', approve: true, baseHash: (await read(id)).v2!.reportHash })
     const base = (await read(id)).v2!.reportHash
     const r = await send('POST', `/tasks/${id}/end-confirm`, { baseHash: base })
     expect(r.json().task.v2.status.top).toBe('done')
@@ -653,7 +674,7 @@ describe('C8 · 확인과 닫기', () => {
   it('완료 조건 확인을 취소하면 확인한 때만 지우고 다시 내 차례가 된다. 확인하지 않았거나 닫은 작업은 거절한다 (12/28)', async () => {
     const id = await report({ title: 'Cancel end', summary: 's' })
     expect((await send('DELETE', `/tasks/${id}/end-confirm`)).statusCode).toBe(409)
-    await send('PUT', `/tasks/${id}/plan`, { text: '목표', baseHash: (await read(id)).v2!.reportHash })
+    await send('PUT', `/tasks/${id}/plan`, { text: '목표', approve: true, baseHash: (await read(id)).v2!.reportHash })
     const before = text(id)
     await send('POST', `/tasks/${id}/end-confirm`, { baseHash: (await read(id)).v2!.reportHash })
     const r = await send('DELETE', `/tasks/${id}/end-confirm`)

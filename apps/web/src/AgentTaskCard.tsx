@@ -20,6 +20,7 @@ import { qk } from './queries'
 import { RefChips } from './RefsField'
 import { href } from './router'
 import { shownFields, type TaskField } from './taskCardFields'
+import type { RowChat } from './rowChat'
 
 export type { TaskCardItem }
 export const taskCardPending = (it: ChatItem): it is TaskCardItem => it.kind === 'newtask' && !it.answer
@@ -54,7 +55,7 @@ const doneLabel = (it: TaskCardItem) =>
   it.answer === 'created' ? (it.edited ? t('고쳐서 작업을 만듦', 'Edited and created the task') : t('작업을 만듦', 'Created the task'))
     : it.answer === 'withdrawn' ? t('새 카드로 바뀜', 'Replaced by a newer card') : t('작업을 만들지 않음', 'Did not create the task')
 
-export function TaskCard({ chat, it, dock, pager }: { chat: Chat; it: TaskCardItem; dock?: boolean; pager?: ReactNode }) {
+export function TaskCard({ chat, it, dock, pager }: { chat: RowChat; it: TaskCardItem; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const scope = askScope(chat.id, taskCardRoot(it))
   const [busy, setBusy] = useState(false)

@@ -20,12 +20,19 @@ import { gitUsable } from '../git.js'
 import { previewStart, startLibraryGit } from '../libraryGitStart.js'
 import { sameComputer } from '../hostGuard.js'
 import type { RouteContext } from './context.js'
+import { registerLibraryPlaces } from './libraryPlaces.js'
 import { t } from '../i18n.js'
 
 /** 공유 라이브러리의 참고문헌 하나 (나중에 Zotero Better BibTeX가 자동으로 내보낼 곳) */
 const LIBRARY_BIB = 'references.bib'
 
+export interface LibraryOptions {
+  /** 연결된 클라우드를 찾는 홈 (cloudPlaces.ts, 테스트에서 바꿈) */
+  home?: string
+}
+
 export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
+  registerLibraryPlaces(app, ctx)
   const { registry, wbOf } = ctx
   /** 공유 라이브러리: 위치와 고를 수 있는 서식 */
   app.get('/api/library', replies(C.LibraryInfo), async (): Promise<C.LibraryInfo> => ctx.libraryReads.library())
@@ -38,7 +45,7 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
   })
   const libraryRepo = async (lib: string): Promise<C.LibraryRepo> => {
     const repo = await repoInfo(lib)
-    if (registry.librarySync === 'folder' || repo.state !== 'ok' || !repo.ahead) return { repo }
+    if (registry.librarySync !== 'github' || repo.state !== 'ok' || !repo.ahead) return { repo }
     if (repo.behind) return { repo, diverged: true }
     // 합친 뒤 올리지 못했으면 받을 것이 없어도 알린다: 같은 요청(merge)을 다시 보내면 올린다
     if (await mergeNotPushed(lib)) return { repo, notPushed: true }
@@ -50,6 +57,7 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     const lib = registry.libraryPath
     if (!lib || !fs.existsSync(lib)) throw new WorkbenchError(404, t('라이브러리 폴더가 없습니다.', 'There is no library folder.'))
     if (registry.librarySync === 'folder') throw new WorkbenchError(409, t('동기화 폴더가 맞추는 라이브러리라 GitHub와 합치지 않습니다.', 'A sync folder keeps this library in step, so it is not merged with GitHub.'))
+    if (registry.librarySync === 'off') throw new WorkbenchError(409, t('라이브러리의 노트와 기록을 이 컴퓨터에만 저장하기로 정했습니다. 설정 › 라이브러리에서 GitHub를 고른 뒤 다시 누르세요.', 'Library notes and records are set to stay on this computer. Choose GitHub in Settings › Library, then try again.'))
     try { await mergeDiverged(lib) } catch (e) {
       // GitHub에 닿지 못함은 502: 화면이 「에이전트에게 맡기기」를 보이지 않는다
       if (e instanceof SyncError) throw new WorkbenchError(e instanceof GitHubUnreachable ? 502 : 409, e.message)
@@ -102,7 +110,7 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
   })
   /** 라이브러리 노트를 PDF로 (라이브러리 서식을 모두 불러와서). 빌드는 앱 설정 폴더 아래 library-build/ */
   const libBuildDir = (kind: string, id: string) => path.join(registry.configDir, 'library-build', `${kind}-${id}`)
-  /** body.template: 설정의 LaTeX 서식 id (10/4 13:05 피드백 "compile시 선택"). 없으면 예전처럼 article. 발표 서식은 노트에 쓰지 않는다 */
+  /** body.template: 설정의 PDF 서식 id (10/4 13:05 피드백 "compile시 선택"). 없으면 예전처럼 article. 발표 서식은 노트에 쓰지 않는다 */
   app.post<{ Params: { kind: string; id: string } }>('/api/library/notes/:kind/:id/compile', replies(C.LibraryCompiled), async (req): Promise<C.LibraryCompiled> => {
     const tid = parseBody(C.CompileLibraryNoteBody, req.body).template
     const template = typeof tid === 'string' && tid ? registry.template(tid) : undefined

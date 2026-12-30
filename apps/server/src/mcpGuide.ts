@@ -1,7 +1,7 @@
 // 지침 제안 도구 (명세 126 2단계, agentGuideCard.ts): 파일을 고치지 않고 사용자가 답할 카드를 연다. 프로젝트 · 라이브러리 · 중앙 대화와 앱 고치기 대화에 있다. 앱에 든 지침은 그 글을 받는 대화만 제안한다 (명세 157)
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { CONCEPT_TEMPLATE_FILE, MY_GUIDE_ASKS, myGuideFile, SUBJECTS_FILE } from '@rw/core'
+import { MY_GUIDE_ASKS, myGuideFile, SUBJECTS_FILE } from '@rw/core'
 import { COMMON_GUIDE, GuideCardAskBody } from '@rw/core/contract/agentGuideCard'
 import type { Text } from './mcp.js'
 
@@ -23,11 +23,11 @@ const CENTRAL: What = {
   read: `Read the text first and copy each old text exactly. ${MINE_READ}`,
   path: `"${COMMON_GUIDE}" (the default), ${asks('central')}`, optional: true,
 }
-/** 라이브러리 대화: 라이브러리의 글 셋(명세 171)과 앱에 든 지침 */
+/** 라이브러리 대화: 라이브러리의 글 둘(명세 171)과 앱에 든 지침 */
 const LIBRARY: What = {
-  text: `how this library is organized: the first subjects (${SUBJECTS_FILE}, only while the library has none), the concept note rules (README.md, only its "## concepts/" section) or the template of new concept notes (${CONCEPT_TEMPLATE_FILE}). Also ${mineText('library')}. Other guidance is refused`,
-  read: `For ${SUBJECTS_FILE} send one edit with an empty old and the whole YAML in new: each subject is "<id>:" with "name: <name>" below it; an id is lowercase English letters, digits and hyphens, a subject below another is "<parent id>/<id>", and every parent is listed too. Start with at most five top subjects and two levels. The card shows the user only the names. For README.md read the section with rules (part: "concepts"), leave out the first line in parentheses if there is one, and copy each old text exactly; keep the heading line. For ${CONCEPT_TEMPLATE_FILE} give only "## " sections with short hints or none (no title line, no front matter); when it does not exist yet, send one edit with an empty old. ${MINE_READ}`,
-  path: `${SUBJECTS_FILE}, README.md, ${CONCEPT_TEMPLATE_FILE}, or ${asks('library')}`,
+  text: `how this library is organized: the first subjects (${SUBJECTS_FILE}, only while the library has none) or the concept note rules (README.md, only its "## concepts/" section: language, structure, and which sections to add for each kind of concept). Also ${mineText('library')}. Other guidance is refused`,
+  read: `For ${SUBJECTS_FILE} send one edit with an empty old and the whole YAML in new: each subject is "<id>:" with "name: <name>" below it; an id is lowercase English letters, digits and hyphens, a subject below another is "<parent id>/<id>", and every parent is listed too. Start with at most five top subjects and two levels. The card shows the user only the names. For README.md read the section with rules (part: "concepts"), leave out the first line in parentheses if there is one, and copy each old text exactly; keep the heading line. ${MINE_READ}`,
+  path: `${SUBJECTS_FILE}, README.md, or ${asks('library')}`,
 }
 /** 앱 고치기 대화 (12/27): 앱 문서 화면에서 사용자가 고칠 수 있는 글. 코드와 함께 바뀌는 글은 작업 폴더에서 고친다 */
 const APP_DOC: What = {

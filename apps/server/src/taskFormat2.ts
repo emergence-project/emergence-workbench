@@ -20,7 +20,7 @@
 //   ## 5. 사용자 의견                  (사용자 구역)
 import { legacyStateOf, taskStatus } from '@rw/core'
 import * as C from '@rw/core/contract/tasks'
-import { CLAIM_ID, CLOSED_KINDS, EVIDENCE_KINDS, EVIDENCE_LEVELS, HISTORY_BY, PLAN_BY, VERDICTS } from '@rw/core/contract/tasks'
+import { CLAIM_ID, CLOSED_KINDS, EVIDENCE_KINDS, EVIDENCE_LEVELS, HISTORY_BY, PLAN_BY, CLAIM_VERDICTS, DISCARD_WHYS, FOLLOW_WHYS, GOAL_RESULTS, QUESTION_STATES, TASK_TYPES } from '@rw/core/contract/tasks'
 import type { Claim, Task, TaskSections } from '@rw/core/contract/tasks'
 
 const ClosedSchema = C.TaskV2.shape.closed.unwrap()
@@ -90,7 +90,7 @@ export function readSections(body: string): { sections?: TaskSections; error?: s
 
 /** level(확인 수준)은 문헌 근거에만, 아는 값만. 모르는 값을 버리고 읽으면 뒤 판이 더한 수준을 「수준 없음」으로 보이게 된다 */
 const evidenceOk = (v: unknown) => isRec(v) && oneOf(v.kind, EVIDENCE_KINDS) && optText(v, 'ref') && optText(v, 'note') && (v.level === undefined || (v.kind === 'lit' && oneOf(v.level, EVIDENCE_LEVELS)))
-const historyOk = (v: unknown) => isRec(v) && oneOf(v.verdict, VERDICTS) && optText(v, 'reason') && isText(v.at) && optText(v, 'sent-at') && isText(v['ended-at']) && oneOf(v.by, HISTORY_BY)
+const historyOk = (v: unknown) => isRec(v) && oneOf(v.verdict, CLAIM_VERDICTS) && optText(v, 'reason') && isText(v.at) && optText(v, 'sent-at') && isText(v['ended-at']) && oneOf(v.by, HISTORY_BY)
 const markOk = (v: unknown) => isRec(v) && typeof v.version === 'number' && optText(v, 'at') && Array.isArray(v.items) && v.items.every(isRec) && (v.more === undefined || (Array.isArray(v.more) && v.more.every(isRec)))
 const fromOk = (v: unknown) => isRec(v) && isText(v.chat) && (v.turn === undefined || (Number.isInteger(v.turn) && Number(v.turn) >= 0))
 
@@ -107,7 +107,8 @@ function claimProblem(v: unknown): string | null {
   for (const key of ['condition', 'question', 'reason', 'judged-at', 'sent-at', 'replaced-by']) if (!optText(v, key)) return tl(`${where}: ${key}는 글로 적어야 합니다.`, `${where}: ${key} must be text.`)
   if (v.block !== undefined && (typeof v.block !== 'string' || !/^[a-z0-9]{5}$/.test(v.block))) return tl(`${where}: block은 블록의 이름표(소문자와 숫자 다섯 글자)입니다.`, `${where}: block is a block label (five lowercase letters or digits).`)
   if (v.negative !== undefined && typeof v.negative !== 'boolean') return tl(`${where}: negative는 true · false입니다.`, `${where}: negative is true or false.`)
-  if (v.verdict !== undefined && v.verdict !== null && !oneOf(v.verdict, VERDICTS)) return tl(`${where}: verdict는 ${VERDICTS.join(' · ')} 중 하나입니다.`, `${where}: verdict is one of ${VERDICTS.join(' · ')}.`)
+  if (v.verdict !== undefined && v.verdict !== null && !oneOf(v.verdict, CLAIM_VERDICTS)) return tl(`${where}: verdict는 ${CLAIM_VERDICTS.join(' · ')} 중 하나입니다.`, `${where}: verdict is one of ${CLAIM_VERDICTS.join(' · ')}.`)
+  if (v['discard-why'] !== undefined && !oneOf(v['discard-why'], DISCARD_WHYS)) return tl(`${where}: discard-why는 ${DISCARD_WHYS.join(' · ')} 중 하나입니다.`, `${where}: discard-why is one of ${DISCARD_WHYS.join(' · ')}.`)
   if (v.uses !== undefined && (!Array.isArray(v.uses) || !v.uses.every(useOk))) return tl(`${where}: uses는 { theorem, conditions: [{ condition, why }] } 목록입니다.`, `${where}: uses is a list of { theorem, conditions: [{ condition, why }] }.`)
   if (v.tried !== undefined && (!Array.isArray(v.tried) || !v.tried.every(triedOk))) return tl(`${where}: tried는 { method, why, evidence, at } 목록입니다.`, `${where}: tried is a list of { method, why, evidence, at }.`)
   if (v.from !== undefined && !fromOk(v.from)) return tl(`${where}: from은 { chat, turn }입니다.`, `${where}: from is { chat, turn }.`)
@@ -118,6 +119,23 @@ function claimProblem(v: unknown): string | null {
 
 const nextOk = (v: unknown) => isText(v) || (isRec(v) && isText(v.task) && ['end-condition', 'started', 'near', 'gap', 'first'].every((k) => optText(v, k))
   && (v.dropped === undefined || typeof v.dropped === 'boolean') && (v.rests === undefined || (Array.isArray(v.rests) && v.rests.every(isText))))
+
+/** 물음 · 동결 · 연결 (명세 180). 모르는 하위 칸은 오류가 아니다: 같은 형식 안에서 뒤 판이 칸을 더할 수 있다 */
+const questionOk = (v: unknown) => isRec(v) && isText(v.id) && isText(v.text) && optText(v, 'at') && optText(v, 'answer') && optText(v, 'answered-at')
+  && (v.options === undefined || (Array.isArray(v.options) && v.options.every(isText))) && (v.state === undefined || oneOf(v.state, QUESTION_STATES))
+const frozenOk = (v: unknown) => isRec(v) && isText(v.at) && isText(v.conclusion) && isText(v.why) && optText(v, 'limits') && (v.claims === undefined || (Array.isArray(v.claims) && v.claims.every(isText)))
+/** 명세 180이 더한 선택 칸의 모양. 칸이 없거나 비었으면 옛 작업이라 보지 않는다 */
+function inspectAdded(data: Rec, issue: (key: string, message: string) => void): void {
+  const check = (key: string, ok: (v: unknown) => boolean, shape: string) => {
+    const v = data[key]
+    if (v !== undefined && v !== null && !ok(v)) issue(key, tl(`${key}: ${shape} 꼴로 적으세요.`, `${key}: write ${shape}.`))
+  }
+  check('types', (v) => Array.isArray(v) && v.every((x) => oneOf(x, TASK_TYPES)), `[${TASK_TYPES.join(' | ')}]`)
+  check('goal-result', (v) => oneOf(v, GOAL_RESULTS), GOAL_RESULTS.join(' | '))
+  check('questions', (v) => Array.isArray(v) && v.every(questionOk) && new Set(recs(v).map((q) => q.id)).size === v.length, `[{ id, text, at, options[], state: ${QUESTION_STATES.join(' | ')}, answer, answered-at }]`)
+  check('frozen', frozenOk, '{ at, conclusion, why, limits, claims[] }')
+  check('follows', (v) => isRec(v) && isText(v.task) && oneOf(v.why, FOLLOW_WHYS), `{ task, why: ${FOLLOW_WHYS.join(' | ')} }`)
+}
 
 /**
  * 형식 2 머리말의 모양 검사. 오류는 (칸 이름, 글)로 알린다: 오류가 있으면 그 작업은 읽기 전용이다 (명세 105와 같은 길).
@@ -140,6 +158,7 @@ export function inspectFormat2(data: Rec, issue: (key: string, message: string) 
   if (data.next !== undefined && data.next !== null && !(Array.isArray(data.next) && data.next.every(nextOk))) {
     issue('next', tl('next: 지시 글 또는 { task, end-condition, near, gap, rests[], first } 목록으로 적으세요.', 'next: give a list of instruction text or { task, end-condition, near, gap, rests[], first }.'))
   }
+  inspectAdded(data, issue)
   const claims = data.claims
   if (claims === undefined || claims === null) return
   if (!Array.isArray(claims)) { issue('claims', tl('claims: 주장 목록으로 적어야 합니다.', 'claims: must be a list of claims.')); return }
@@ -174,7 +193,7 @@ export function reportHashOf(t: { sections?: TaskSections | undefined; claims: r
 export const KNOWN_KEYS = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'state', 'task', 'end-condition', 'references', 'avoid', 'checkpoint', 'checkpoint-at',
   'result-at', 'conclusion', 'end-check', 'ask', 'issues', 'next', 'outputs', 'check', 'proposal', 'answers', 'judged'])
 export const KNOWN_KEYS2 = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'chat', 'references', 'outputs', 'checkpoint', 'checkpoint-at',
-  'plan-by', 'plan-from', 'plan-confirmed-at', 'result-at', 'end-confirmed-at', 'closed', 'next', 'claims'])
+  'plan-by', 'plan-from', 'plan-confirmed-at', 'result-at', 'end-confirmed-at', 'closed', 'next', 'claims', 'types', 'goal-result', 'questions', 'frozen', 'follows'])
 
 /** 저장소의 스위치 (명세 102 절 11 ②): workbench/research.yaml에 `task-format: 2`가 있으면 새 작업을 형식 2로 만든다. 읽지 못하면 옛 형식 */
 export function writesFormat2(wb: Workbench): boolean {
@@ -206,13 +225,27 @@ const claimOf = (v: Rec): Claim => C.Claim.parse(prune({
   question: str(v.question),
   from: isRec(v.from) ? { chat: str(v.from.chat), turn: v.from.turn } : undefined,
   verdict: v.verdict ?? undefined,
+  discardWhy: v.verdict === 'discard' ? v['discard-why'] : undefined,
   reason: str(v.reason),
   judgedAt: str(v['judged-at']),
   sentAt: str(v['sent-at']),
   mark: isRec(v.mark) ? { version: v.mark.version, at: str(v.mark.at), items: v.mark.items, more: v.mark.more } : undefined,
-  history: recs(v.history).map((h) => ({ verdict: h.verdict, reason: str(h.reason), at: str(h.at), sentAt: str(h['sent-at']), endedAt: str(h['ended-at']), by: h.by })),
+  history: recs(v.history).map((h) => ({ verdict: h.verdict, reason: str(h.reason), at: str(h.at), sentAt: str(h['sent-at']), endedAt: str(h['ended-at']), by: h.by, edited: h.edited === true ? true : undefined })),
   replacedBy: str(v['replaced-by']),
+  editedAt: str(v['edited-at']),
 }))
+
+/** 명세 180이 더한 칸. 없으면 칸을 만들지 않는다 */
+const addedOf = (fm: Rec) => ({
+  types: texts(fm.types).length ? texts(fm.types) : undefined,
+  goalResult: fm['goal-result'] ?? undefined,
+  questions: Array.isArray(fm.questions) ? recs(fm.questions).map((q) => ({
+    id: str(q.id), text: str(q.text), at: str(q.at), options: texts(q.options).length ? texts(q.options) : undefined,
+    state: q.state, answer: str(q.answer), answeredAt: str(q['answered-at']),
+  })) : undefined,
+  frozen: isRec(fm.frozen) ? { at: str(fm.frozen.at), conclusion: str(fm.frozen.conclusion), why: str(fm.frozen.why), limits: str(fm.frozen.limits), claims: texts(fm.frozen.claims) } : undefined,
+  follows: isRec(fm.follows) ? { task: str(fm.follows.task), why: fm.follows.why } : undefined,
+})
 
 const nextOf = (v: unknown): unknown => {
   if (typeof v === 'string') return v.trim() ? { task: v.trim() } : undefined
@@ -259,7 +292,7 @@ export function taskFromFormat2(base: Pick<Task, 'id' | 'file' | 'hash' | 'mtime
     body,
     format: 2,
     v2: {
-      planBy, planConfirmedAt, endConfirmedAt, closed, chat: str(fm.chat),
+      planBy, planConfirmedAt, endConfirmedAt, closed, ...addedOf(fm), chat: str(fm.chat),
       sections, sectionsError: error, claims, status,
       reportHash: reportHashOf({ sections, claims, next, outputs, planBy, planConfirmedAt, closed }),
     },

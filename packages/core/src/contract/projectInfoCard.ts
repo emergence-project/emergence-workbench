@@ -9,6 +9,8 @@ import { PROJECT_COLORS, PROJECT_KINDS, PROJECT_STATES } from './research.js'
 export const InfoPatch = z.object({
   title: z.string().max(1000).optional(),
   question: z.string().max(20_000).optional(),
+  /** 카드에 보이는 짧은 설명 */
+  summary: z.string().max(1000).optional(),
   kind: z.enum(PROJECT_KINDS).optional(),
   fields: z.array(z.string().max(200)).max(50).optional(),
   state: z.enum(PROJECT_STATES).optional(),

@@ -1,14 +1,11 @@
 /**
- * 라이브러리 대화가 지침 제안 카드로 제안하는 라이브러리의 글 셋 (명세 171): 첫 분류, 개념노트 규칙(README.md의 concepts 절), 새 노트의 틀.
+ * 라이브러리 대화가 지침 제안 카드로 제안하는 라이브러리의 글 둘 (명세 171): 첫 분류, 개념노트 규칙(README.md의 concepts 절).
  * 카드의 파일 이름은 라이브러리 기준 경로다. 서버(libraryGuides.ts)와 화면(AgentGuideCard.tsx)이 함께 쓴다
  */
-import { CONCEPT_TEMPLATE_FILE } from './concept-template.js'
-
 export const SUBJECTS_FILE = 'subjects.yaml'
 export const LIBRARY_GUIDES = [
   { file: SUBJECTS_FILE, ko: '라이브러리 분류', en: 'Library subjects', askKo: '이 분류로 시작할까요?', askEn: 'Start with these subjects?' },
   { file: 'README.md', ko: '개념노트 규칙', en: 'Concept note rules', askKo: '개념노트 규칙을 바꿀까요?', askEn: 'Change the concept note rules?' },
-  { file: CONCEPT_TEMPLATE_FILE, ko: '새 노트의 틀', en: 'Template for new notes', askKo: '새 노트의 틀을 이렇게 할까요?', askEn: 'Use this template for new notes?' },
 ] as const
 export const libraryGuideOf = (file: string) => LIBRARY_GUIDES.find((g) => g.file === file)
 
