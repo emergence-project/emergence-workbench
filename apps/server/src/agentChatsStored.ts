@@ -63,7 +63,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 피드백 대화: CI가 빨개 실패 기록을 다시 보낸 횟수와 마지막으로 본 실패 (같은 실패를 두 번 보내지 않게) */
   ciRetries?: number
   ciSeen?: string
-  /** PR이 main과 부딪히게 됐다고 알린 것: 어느 PR의 어느 때 올린 것인지와 그 PR에 알린 횟수 (prClashChats.ts) */ clashTold?: { pr: number; since?: string; n: number }
+  /** PR이 main과 부딪히게 됐다고 알린 것: 어느 PR의 어느 때 올린 것인지와 그 PR에 알린 횟수 (prClashChats.ts). twin = 같은 명세 단위를 나중에 맡은 PR이 있어 풀지 말고 물으라고 알렸다 */ clashTold?: { pr: number; since?: string; n: number; twin?: true }
   /** 이 대화의 PR에 「합치기 요청」 글을 보낸 표시 "PR:커밋" (명세 145, feedbackWaits.ts askMark): 같은 커밋에 두 번 보내지 않게 */ mergeAsked?: string
   /** 피드백 대화: 다른 PR을 기다린다(waits_pr)고 처리 기록에 적은 차례 (core turnStart). 그 차례의 글은 끝말로 「사용자 대기」가 되지 않는다. 새 말이 오면 저절로 풀린다 (12/27) */ prWait?: string
   /** 앱 고치기 대화: 마지막으로 본 작업 폴더의 바뀐 줄 수 (파일 → "더한/뺀"). 명령으로 고친 파일을 찾으려고 */
