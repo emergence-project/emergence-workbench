@@ -7,6 +7,7 @@ import { InfoOrAgent } from './AgentSide'
 import { agentChatsApi, studyApi, type StudyBook } from './api'
 import { shown, t } from './i18n'
 import { openRight } from './noteScreen'
+import { TitleText } from './parts/cardParts'
 import { Button } from './parts/Button'
 import { cx } from './parts/cx'
 import { DecideBar } from './parts/DecideBar'
@@ -64,7 +65,7 @@ function PlanLine({ r, no, many, fresh }: { r: PlanRow; no: number; many: boolea
   const [open, setOpen] = useState(false)
   const mark = fresh ? undefined : r.mark, day = lastOf([r]), has = r.goals.length > 0
   const inside = <>
-    <Mark state={r.state} /><span className="st-title">{chapterName(r.title, no)}{r.was && <small className="st-was">{t('지금', 'Now')}: {r.was}</small>}</span>
+    <Mark state={r.state} /><span className="st-title"><TitleText text={chapterName(r.title, no)} />{r.was && <small className="st-was">{t('지금', 'Now')}: <TitleText text={r.was} /></small>}</span>
     {mark ? <Tag>{MARK[mark]}</Tag> : r.state === '끝' && day ? <span className="st-n">{dayName(day)}</span> : null}
   </>
   return (
@@ -92,7 +93,7 @@ function PlanList({ plan, fresh }: { plan: Plan; fresh?: boolean }) {
           </div>
         })}
         {plan.gone.length > 0 && <section className="st-plan-gone" data-ui="제거할 장"><h3>{t('제거할 장', 'Chapters to remove')}</h3>
-          {plan.gone.map((c, i) => <div key={i} className="st-row still"><Mark state={c.state} /><s className="st-title">{c.title}</s><Tag>{t('제거 제안', 'Removal proposed')}</Tag></div>)}</section>}
+          {plan.gone.map((c, i) => <div key={i} className="st-row still"><Mark state={c.state} /><s className="st-title"><TitleText text={c.title} /></s><Tag>{t('제거 제안', 'Removal proposed')}</Tag></div>)}</section>}
       </div>
     </div>
   )

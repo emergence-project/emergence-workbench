@@ -4,6 +4,7 @@ import type { StudyBookRow } from './api'
 import { isoDay } from './format'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { TitleText } from './parts/cardParts'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Card } from './parts/Card'
 import { Empty } from './parts/Empty'
@@ -122,11 +123,11 @@ function TopicCard({ x: { b, last }, colors }: CardProps) {
           <span className="st-sub">{rest >= STALE_DAYS ? <Tag>{t(`${Math.floor(rest / 7)}주째 멈춤`, `Paused ${Math.floor(rest / 7)} weeks`)}</Tag> : [last && dayName(last), b.due && dueName(b.due)].filter(Boolean).join(' · ')}</span></span><GoOn b={b} /></div>
         <span className="st-steps-row"><Steps parts={b.parts} max={STEPS} /><span>{countOf(b)}</span></span>
       </div>
-      <div className="st-cell"><span className="st-cap">{t('지금', 'Now')}</span>{now ? <b className="st-now" title={now.title}>{now.title}</b> : none(b.parts.length ? t('모두 공부했습니다.', 'All studied.') : t('장이 없습니다.', 'No chapters.'))}</div>
+      <div className="st-cell"><span className="st-cap">{t('지금', 'Now')}</span>{now ? <b className="st-now" title={now.title}><TitleText text={now.title} /></b> : none(b.parts.length ? t('모두 공부했습니다.', 'All studied.') : t('장이 없습니다.', 'No chapters.'))}</div>
       <div className="st-cell"><span className="st-cap">{t('다음에 공부할 것', 'Up next')}</span>
-        {next.length === 0 ? none(t('없음', 'None')) : next.slice(0, 2).map((p, i) => <span key={i} className="st-item"><Mark state="아직" /><span className="st-title" title={p.title}>{p.title}</span></span>)}</div>
+        {next.length === 0 ? none(t('없음', 'None')) : next.slice(0, 2).map((p, i) => <span key={i} className="st-item"><Mark state="아직" /><span className="st-title" title={p.title}><TitleText text={p.title} /></span></span>)}</div>
       <div className="st-cell"><span className="st-cap">{t('공부한 것', 'Studied')}</span>
-        {done.length === 0 ? none(t('없음', 'None')) : done.slice(0, 2).map((p, i) => <span key={i} className="st-item done"><Mark state="끝" /><span className="st-title" title={p.title}>{p.title}</span>{lastDay(p) && <em>{dayName(lastDay(p)!)}</em>}</span>)}</div>
+        {done.length === 0 ? none(t('없음', 'None')) : done.slice(0, 2).map((p, i) => <span key={i} className="st-item done"><Mark state="끝" /><span className="st-title" title={p.title}><TitleText text={p.title} /></span>{lastDay(p) && <em>{dayName(lastDay(p)!)}</em>}</span>)}</div>
     </Card>
   )
 }
@@ -167,7 +168,7 @@ function Rows({ ui, name, rows }: { ui: string; name: string; rows: Left[] }) {
     <div data-ui={ui}><span className="st-cap">{name} {rows.length}</span>
       {rows.length === 0 && <span className="st-none">{t('없음', 'None')}</span>}
       {(all ? rows : rows.slice(0, ACROSS)).map(({ b, no, text }, i) => (
-        <button key={i} type="button" className="st-over-row" title={text} onClick={() => go({ page: 'study', book: b.id, ...(no ? { chapter: no } : { view: 'plan' }) })}><span className="st-title">{text}</span><em>{b.title}</em></button>))}
+        <button key={i} type="button" className="st-over-row" title={text} onClick={() => go({ page: 'study', book: b.id, ...(no ? { chapter: no } : { view: 'plan' }) })}><span className="st-title"><TitleText text={text} /></span><em>{b.title}</em></button>))}
       {rows.length > ACROSS && <TextButton sm muted className="st-board-more" onClick={() => setAll(!all)}>{all ? t('접기', 'Show less') : t(`${rows.length - ACROSS}개 더 보기`, `${rows.length - ACROSS} more`)}</TextButton>}
     </div>
   )

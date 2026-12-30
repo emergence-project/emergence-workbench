@@ -242,7 +242,7 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-note-body > :first-child { margin-top: 0; }
 .st-turn { display: flex; justify-content: space-between; gap: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 .st-turn > * { display: flex; gap: var(--sp-1); min-width: 0; max-width: 48%; }
-.st-turn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-turn > * > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-hit { animation: st-hit 1.6s ease-out; border-radius: var(--r-lg); outline: 2px solid transparent; outline-offset: 4px; }
 @keyframes st-hit { 0%, 60% { outline-color: var(--text-3); } 100% { outline-color: transparent; } }
 
