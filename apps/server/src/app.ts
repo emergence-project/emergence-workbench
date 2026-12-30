@@ -59,8 +59,7 @@ import { registerTutorial } from './routes/tutorial.js'
 import { registerPluginRoutes, setPluginStates, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
 import { registerRecordsPublish } from './routes/recordsPublish.js'
 import { registerSync } from './routes/sync.js'
-import { registerLibrary } from './routes/library.js'
-import { registerLibraryPlaces } from './routes/libraryPlaces.js'
+import { registerLibrary, type LibraryOptions } from './routes/library.js'
 import { registerKnowledge } from './routes/knowledge.js'
 import { registerSubjects } from './routes/subjects.js'
 import { registerStudy } from './routes/study.js'
@@ -138,15 +137,13 @@ import { registerAccount } from './routes/account.js'
 import { setUiSource } from './agentUiFiles.js'
 import { libraryRecordsRoot, moveLibraryRecordsDir } from './libraryRecordsDir.js'
 
-export interface AppOptions {
+export interface AppOptions extends LibraryOptions {
   /** 앱 설정 폴더 (기본 ~/.config/research-workspace) */
   configDir: string
   /** 내장 플러그인 목록 (기본 plugins/index.ts의 SERVER_PLUGINS. 테스트가 바꿔 끼운다) */
   plugins?: readonly ServerPlugin[]
   /** 에이전트 설정을 찾는 집 폴더 (상태 알리기 훅, 기본 os.homedir(). 테스트는 임시 폴더) */
   agentHome?: string
-  /** 연결된 클라우드를 찾는 홈 (cloudPlaces.ts, 테스트에서 바꿈) */
-  home?: string
   /** 파일 감시를 켤지 (테스트에서는 끔) */
   watch?: boolean
   /** 개발용 예제 모드(.sandbox/)인지. 화면이 실사용과 구분해 보여 준다 */
@@ -558,7 +555,6 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerRecordsPublish(app, ctx)
   registerSync(app, ctx)
   registerLibrary(app, ctx)
-  registerLibraryPlaces(app, ctx)
   registerKnowledge(app, ctx)
   registerConcepts(app, ctx)
   registerSubjects(app, ctx)

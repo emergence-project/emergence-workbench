@@ -20,12 +20,19 @@ import { gitUsable } from '../git.js'
 import { previewStart, startLibraryGit } from '../libraryGitStart.js'
 import { sameComputer } from '../hostGuard.js'
 import type { RouteContext } from './context.js'
+import { registerLibraryPlaces } from './libraryPlaces.js'
 import { t } from '../i18n.js'
 
 /** 공유 라이브러리의 참고문헌 하나 (나중에 Zotero Better BibTeX가 자동으로 내보낼 곳) */
 const LIBRARY_BIB = 'references.bib'
 
+export interface LibraryOptions {
+  /** 연결된 클라우드를 찾는 홈 (cloudPlaces.ts, 테스트에서 바꿈) */
+  home?: string
+}
+
 export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
+  registerLibraryPlaces(app, ctx)
   const { registry, wbOf } = ctx
   /** 공유 라이브러리: 위치와 고를 수 있는 서식 */
   app.get('/api/library', replies(C.LibraryInfo), async (): Promise<C.LibraryInfo> => ctx.libraryReads.library())
