@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { folderNameOf } from '@rw/core'
-import { agentChatsApi, api, newProject, type Chat, type ChatItem } from './api'
+import { agentChatsApi, api, newProject, type ChatItem } from './api'
 import { t } from './i18n'
 import { qk } from './queries'
 import { href } from './router'
@@ -21,6 +21,7 @@ import { AskBox, AskHead, FolderLine } from './AgentAskParts'
 import { PROJECT_KIND_LABEL } from './projectProfile'
 import { ProjectMain } from './ProjectRowMain'
 import { RegisterDialog } from './RegisterDialog'
+import type { RowChat } from './rowChat'
 
 export type ProjectCardItem = Extract<ChatItem, { kind: 'project' }>
 type Draft = ProjectCardItem['proj']
@@ -52,7 +53,7 @@ function Preview({ p }: { p: Draft }) {
   )
 }
 
-export function ProjectCard({ chat, it, onError, dock, pager }: { chat: Chat; it: ProjectCardItem; onError(m: string): void; dock?: boolean; pager?: React.ReactNode }) {
+export function ProjectCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: ProjectCardItem; onError(m: string): void; dock?: boolean; pager?: React.ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
