@@ -173,6 +173,36 @@ describe('대화를 서버에서', () => {
     await app.close()
   })
 
+  it('이 맥에 더한 에이전트는 ?here=1의 목록에 있고, 서버의 목록은 서버가 답한다: 등록한 기기와 읽는 기기가 갈리지 않게 (12/30)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac mini', url: 'https://studio.example.ts.net' })
+    const calls: string[] = []
+    const fake: typeof fetch = async (input) => { calls.push(String(input)); return new Response(JSON.stringify(String(input).includes('/models') ? { models: [] } : { agents: [] }), { status: 200, headers: { 'content-type': 'application/json' } }) }
+    const app = buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    expect((await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'Antigravity' } })).statusCode).toBe(200)
+    const ids = async (q: string) => (await app.inject({ method: 'GET', url: `/api/agent-chats/agents${q}` })).json().agents.map((a: { id: string }) => a.id)
+    expect(await ids('?here=1')).toContain('x-Antigravity')
+    expect((await app.inject({ method: 'GET', url: '/api/agent-chats/extras?rid=_app&agent=x-Antigravity&here=1' })).statusCode).toBe(200)
+    expect(calls).toEqual([])
+    // 서버에서 도는 대화의 목록: 이 맥에 더한 것이 섞이지 않는다
+    expect(await ids('')).toEqual([])
+    await app.inject({ method: 'GET', url: '/api/agent-chats/models?agent=x-Antigravity' })
+    expect(calls).toEqual(['agents', 'models?agent=x-Antigravity'].map((x) => `https://studio.example.ts.net/api/agent-chats/${x}`))
+    await app.close()
+  }, 30_000)
+
+  it('이 맥에서 도는 대화 하나를 읽어도 「이 맥」(local)이 적힌다 (12/30)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
+    writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
+    const app = buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, chatPlace: { fetch: async () => new Response(JSON.stringify({ chat: { id: 's1' } }), { status: 200, headers: { 'content-type': 'application/json' } }), socket: noSocket } })
+    const chat = { ...full('here1', '이 맥 대화', '2026-11-20T11:00:00Z'), items: [] }
+    setLocalChats(app, { has: (id) => id === 'here1', list: () => [] })
+    app.get('/api/agent-chats/here1', async () => ({ chat }))
+    expect((await app.inject({ method: 'GET', url: '/api/agent-chats/here1' })).json().chat.local).toBe(true)
+    expect((await app.inject({ method: 'GET', url: '/api/agent-chats/s1' })).json().chat.local).toBeUndefined()
+    await app.close()
+  })
+
   it('사용자만 하는 길은 에이전트의 요청이면 하나도 서버로 넘기지 않는다: 라우트가 거절하는 길을 코드에서 모아 견준다', async () => {
     // 넘기면 에이전트의 표시가 떨어져 서버가 화면의 요청으로 본다. 새 카드의 길을 SCREEN_ONLY에 빠뜨리면 여기서 걸린다 (12/26 피드백 14:05)
     const routes = path.join(import.meta.dirname, 'routes')

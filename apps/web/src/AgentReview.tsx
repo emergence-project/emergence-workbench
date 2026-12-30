@@ -29,9 +29,9 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const isReviewer = (a: string): a is Reviewer => a === 'claude-code' || a === 'codex' || a === 'gemini' || isCustomAgent(a)
 const PICK_KEY = 'rw-review-by'
 
-/** 이 컴퓨터에 깔리고 로그인한 검토자: Claude · Codex · Gemini · 더한 에이전트. worker = 그 대화에서 일한 에이전트(빼고 보인다) */
-export function useReviewers(worker?: string): Reviewer[] {
-  const kinds = useAgentKinds()
+/** 대화가 도는 컴퓨터(here = 이 컴퓨터, 아니면 서버)에 깔리고 로그인한 검토자: Claude · Codex · Gemini · 더한 에이전트. worker = 그 대화에서 일한 에이전트(빼고 보인다) */
+export function useReviewers(worker?: string, here = false): Reviewer[] {
+  const kinds = useAgentKinds(here)
   return (kinds ?? []).filter((k) => k.installed && k.login !== false && (!worker || k.id !== agentOf(worker))).map((k) => k.id)
 }
 
@@ -89,7 +89,7 @@ function useRun(chat: Pick<Chat, 'id'>, onError: (m: string) => void) {
  * 누르면 작은 메뉴: 검토자 체크(검토 칸과 같은 고르기, 하나는 늘 남음) · 「검토하기」 · 「지난 검토 n」(대화의 마지막 검토 카드로)
  */
 export function ReviewButton({ chat, onError }: { chat: Chat; onError(m: string): void }) {
-  const avail = useReviewers(agentOf(chat.agent))
+  const avail = useReviewers(agentOf(chat.agent), !!chat.local)
   const { pick, toggle } = usePick(avail)
   const { going, run } = useRun(chat, onError)
   const box = useRef<HTMLSpanElement>(null)
@@ -109,7 +109,7 @@ export function ReviewButton({ chat, onError }: { chat: Chat; onError(m: string)
 /** 사이드바의 「검토」 칸 (11/23 안 B): 검토자 고르기 · 「검토하기」와 지난 검토(최근 것 먼저). 카드 자체는 대화 줄에 그대로 있다 */
 export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const reviews = chat.items.filter((i): i is Review => i.kind === 'review').reverse()
-  const avail = useReviewers(agentOf(chat.agent))
+  const avail = useReviewers(agentOf(chat.agent), !!chat.local)
   const { pick, toggle } = usePick(avail)
   const { going, run } = useRun(chat, onError)
   const pending = pendingOf(chat)

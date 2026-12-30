@@ -16,6 +16,7 @@ import { cropSrc } from './attachCrop'
 import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, imageSrc, useInbox, withNote } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { capturePart } from './screenCapture'
+import { useAgentPlace } from './AgentPick'
 import { placeOf, readableHash, screenLine } from './screenView'
 import { fileAttaches, splitFiles, uploadFiles } from './chatFiles'
 import type { UploadTo } from './api/agentChats'
@@ -231,7 +232,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const topics = useQuery({ queryKey: qk.topics(rid), queryFn: () => api.research(rid).topics(), enabled: research && menu?.kind === '@' }).data
   // 맥의 Claude Code 스킬 · 커넥터 (10/21 22:40): / 메뉴 · @ 메뉴에 함께 보인다. 이 대화가 받는 저장소 스킬도 (12/5 할 일 32). Claude가 아니면 그 에이전트가 읽는 저장소 스킬만 (12/29)
   const agent = agentOf(settings.agent), claude = isClaude(agent)
-  const extras = useQuery({ queryKey: qk.agentExtras(rid, agent), queryFn: () => agentChatsApi.extras(rid, agent), enabled: !!menu, staleTime: 60_000 }).data
+  const at = useAgentPlace(upTo?.here)
+  const extras = useQuery({ queryKey: qk.agentExtras(rid, agent, at.here), queryFn: () => agentChatsApi.extras(rid, agent, at.here), enabled: !!menu, staleTime: 60_000 }).data
   // 앱 고치기 대화의 @ 파일은 그 대화의 작업 폴더에서 (12/23, appFiles.tsx). 새 대화는 아직 작업 폴더가 없다
   const chatFiles = useContext(RepoPathContext)?.rid, filesRid = research ? rid : isAppFiles(chatFiles) ? chatFiles : undefined
   const tree = useQuery({ queryKey: qk.repoTree(filesRid ?? ''), queryFn: () => api.research(filesRid ?? '').repoTree(), enabled: !!filesRid && menu?.kind === '@' && (menu.query.length >= 2) }).data
@@ -448,7 +450,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}
         {place}
-        {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} onSettings={onSettings} />}
+        {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} here={!!upTo?.here} onSettings={onSettings} />}
         </>}
         <span className="sp" />
         {stopping
