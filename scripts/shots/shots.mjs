@@ -330,6 +330,7 @@ try {
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
     if (name === 'project-layout' || name === 'project-layout-drag') await page.goto('about:blank')
     if (name === 'project-fold2') { await page.setViewportSize({ width: 1000, height: options.viewport.height }); await page.goto('about:blank') }
+    if (name === 'study-home-panels') { await page.setViewportSize({ width: 1440, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'project-cards-row') { await page.setViewportSize({ width: 1090, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'agent-work-note-narrow') { await page.setViewportSize({ width: 1100, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'feedback-proposals-narrow') { await page.setViewportSize({ width: 1060, height: options.viewport.height }); await page.goto('about:blank') }
@@ -1761,6 +1762,8 @@ try {
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
     if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2' || name === 'home-recommend') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name === 'project-fold2' || name === 'project-cards-row' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow' || name === 'subjects-papers-cards-phone') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    // 연 정보 칸과 넓힌 창이 다음 화면에 남지 않게
+    if (name === 'study-home-panels') { await page.setViewportSize(options.viewport); await page.evaluate(() => localStorage.removeItem('rw-right-side')); await page.goto('about:blank') }
     if (name === 'agent-terminal-ended') await page.goto('about:blank') // 다음 화면(agent-terminal)은 새 셸로 시작한다
     if (name === 'agent-central-work-rest') await page.goto('about:blank') // 펼친 목록이 다음 화면에 남지 않게
     if (name === 'project-notes-trash') {
