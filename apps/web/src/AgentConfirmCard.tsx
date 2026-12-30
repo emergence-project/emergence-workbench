@@ -6,7 +6,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { confirmTarget, type ConfirmAnswerBody, type ConfirmCard as ConfirmCardItem } from '@rw/core/contract/agentConfirm'
+import { confirmOpens, confirmTarget,type ConfirmAnswerBody, type ConfirmCard as ConfirmCardItem } from '@rw/core/contract/agentConfirm'
 import { agentChatsApi, type ChatItem } from './api'
 import { errorOf } from './AgentChatParts'
 import { heavyReady, HeavyType } from './AgentAskHeavy'
@@ -67,6 +67,7 @@ export function ConfirmCard({ chat, it, onError, dock, pager }: { chat: RowChat;
     </>} />
   }
 
+  const opens = confirmOpens(it).map((n) => `#${n}`).join(' · ')
   const ready = !it.repo.public || heavyReady(target, typed, busy)
   const go = (a: 'confirm' | 'pr' | 'push') => () => { if (ready) answer(a, it.repo.public ? { typed } : undefined) }
   return (
@@ -77,7 +78,7 @@ export function ConfirmCard({ chat, it, onError, dock, pager }: { chat: RowChat;
         {it.only
           ? <div className="ac-confirm-row"><span className="muted">{t('하는 일', 'What happens')}</span><span>{t('PR을 열지 않고, 합치지 않음', 'No pull request, no merge')}</span></div>
           : <div className="ac-confirm-row"><span className="muted">{t('PR 제목', 'PR title')}</span><span>{it.title}</span></div>}
-        {it.open && <div className="ac-confirm-row"><span className="muted">{t('열린 PR', 'Open PR')}</span><span>{it.only ? t(`#${it.open}에도 커밋이 들어감`, `The commits also go into #${it.open}`) : t(`#${it.open}에 올림`, `Goes to #${it.open}`)}</span><span className="muted">{t('그 PR의 제목과 설명은 그대로', 'its title and description stay')}</span></div>}
+        {opens && <div className="ac-confirm-row"><span className="muted">{t('열린 PR', 'Open PR')}</span><span>{it.only ? t(`${opens}에도 커밋이 들어감`, `The commits also go into ${opens}`) : t(`${opens}에 올림`, `Goes to ${opens}`)}</span><span className="muted">{t('그 PR의 제목과 설명은 그대로', 'its title and description stay')}</span></div>}
         <ul className="ac-confirm-items" data-ui="확정할 설명">
           {it.items.map((x, i) => <li key={i}><span>{x.text}</span><span className="mono muted" title={x.commits.join('\n')}>{shas(x.commits)}</span></li>)}
           {it.loose && <li data-ui="설명 없는 커밋"><Tag caution>{t(`설명 없는 커밋 ${it.loose.n}개`, `${it.loose.n} commits without a description`)}</Tag><span className="mono muted" title={it.loose.shas.join('\n')}>{shas(it.loose.shas, it.loose.n)}</span></li>}

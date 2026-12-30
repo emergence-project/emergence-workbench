@@ -14,7 +14,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { APP_RID, CENTRAL_RID, DEBATE_RID, type Chat } from '@rw/core/contract/agentChats'
-import { confirmRuns, confirmStarts, confirmTarget,type ConfirmAnswerBody, type ConfirmAskBody, type ConfirmAsked, type ConfirmCard } from '@rw/core/contract/agentConfirm'
+import { confirmOpens, confirmRuns,confirmStarts, confirmTarget,type ConfirmAnswerBody, type ConfirmAskBody, type ConfirmAsked, type ConfirmCard } from '@rw/core/contract/agentConfirm'
 import { heavyTyped, LIBRARY_RID } from '@rw/core'
 import { AlarmChats } from './agentAlarm.js'
 import { LIVE, now, waitCard, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
@@ -48,7 +48,7 @@ export function confirmNote(it: ConfirmCard): string {
   if (it.answer === 'drop') return `${head}: the user chose not to do it. Nothing was pushed. Do not offer it again unless the user asks.`
   if (it.state === 'merged') return `${head}: the user confirmed it and the app merged it with a merge commit.${pr}`
   if (it.state === 'pr') return `${head}: the user chose the pull request only. The app pushed the branch and the pull request is open, not merged.${pr}`
-  if (it.state === 'pushed') return `${head}: the user allowed it and the app pushed commit ${it.head} to the branch of the same name on GitHub. It opened no pull request and merged nothing.${it.open ? ` The open pull request #${it.open} of this branch now has these commits too.` : ''}`
+  if (it.state === 'pushed') return `${head}: the user allowed it and the app pushed commit ${it.head} to the branch of the same name on GitHub. It opened no pull request and merged nothing.${confirmOpens(it).length ? ` Open pull requests of this branch that now have these commits too: ${confirmOpens(it).map((n) => `#${n}`).join(', ')}.` : ''}`
   if (it.only) return `${head}: stopped; the push is not confirmed. Reason: ${it.why ?? 'unknown'}. The app opened no pull request and merged nothing. Do not give the user terminal commands for it. Fix what this conversation can fix on the branch, commit, and call confirm_ask again with only "push"; otherwise tell the user the reason.`
   return `${head}: stopped; the app did not merge it. Reason: ${it.why ?? 'unknown'}.${pr || ' No pull request was opened.'} If the reason says that it was merged outside the app, tell the user and do not ask again. Do not give the user terminal commands for it. Fix what this conversation can fix on the branch, commit, and call confirm_ask again; otherwise tell the user the reason.`
 }

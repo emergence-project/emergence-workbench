@@ -830,7 +830,7 @@ try {
           { text: en ? 'Wrote the result and its limits in the note.' : '확인한 결과와 한계를 노트에 적었습니다.', commits: ['7be2290f1a'] },
         ],
         ...(name === 'agent-confirm-card' && { loose: { n: 1, shas: ['c09e51d3b8'] } }),
-        ...(name === 'agent-confirm-push' && { only: 'push', open: 12 }),
+        ...(name === 'agent-confirm-push' && { only: 'push', opens: [12, 15] }),
       }
       const pr = (number) => ({ number, url: `https://github.com/sample/four-color/pull/${number}`, at })
       const cards = name !== 'agent-confirm-done' ? [card] : [

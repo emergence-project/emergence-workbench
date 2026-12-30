@@ -16,7 +16,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
-import { CONFIRM_WAIT_MIN, type ConfirmAskBody, type ConfirmCard } from '@rw/core/contract/agentConfirm'
+import { CONFIRM_WAIT_MIN, confirmOpens, type ConfirmAskBody, type ConfirmCard } from '@rw/core/contract/agentConfirm'
 import { githubSlug } from './appPush.js'
 import { appGithubToken, git, gitRun, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
@@ -122,7 +122,7 @@ async function knownBase(repo: string): Promise<string | undefined> {
 
 /** 카드에 보이고 GitHub에 올라가는 한 줄: 보이지 않는 글자(글 방향 바꾸기 등)로 다르게 보이지 않게 */
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '')
-type Seen = Pick<ConfirmCard, 'repo' | 'branch' | 'base' | 'head' | 'title' | 'items' | 'loose' | 'files' | 'open' | 'only'>
+type Seen = Pick<ConfirmCard, 'repo' | 'branch' | 'base' | 'head' | 'title' | 'items' | 'loose' | 'files' | 'open' | 'opens' | 'only'>
 
 /** 카드의 자료를 읽는다. 아무것도 올리지 않는다. 카드를 열지 못할 까닭이 있으면 던진다. git의 오류 글은 에이전트에게 돌려주지 않는다 */
 export const inspectBranch = (io: ConfirmIO, repo: string, tmp: string, b: ConfirmAskBody): Promise<Seen> => inspect(io, repo, tmp, b)
@@ -145,8 +145,9 @@ async function inspect(io: ConfirmIO, repo: string, tmp: string, b: ConfirmAskBo
   if (!base) throw refuse('GitHub의 기본 브랜치를 알 수 없습니다', 'No card: the default branch on GitHub is unknown')
   if (base === branch) throw refuse(`${branch}는 기본 브랜치입니다. 일은 다른 브랜치에 커밋하고 그 브랜치로 물으세요`, `No card: ${branch} is the default branch. Commit the work on another branch and ask with that branch`)
   const slug = seen?.full_name ?? remote.slug
-  // 브랜치만 올릴 때는 받는 브랜치가 무엇이든 그 PR에 커밋이 들어간다
-  const open = seen && (await openPr(io, slug, branch, b.only ? undefined : base).catch(() => undefined))?.number
+  // 브랜치만 올릴 때는 받는 브랜치가 무엇이든 이 브랜치의 열린 PR 모두에 커밋이 들어간다
+  const opens = seen && b.only ? await openPrs(io, slug, branch).then((l) => l.map((p) => p.number), () => []) : []
+  const open = seen && !b.only && (await openPr(io, slug, branch, base).catch(() => undefined))?.number
   return withPeek(repo, tmp, async (g) => {
     // 이 저장소가 아는 origin/<기본 브랜치>로 대신하지 않는다: 에이전트가 고칠 수 있어 올릴 커밋이 적어 보일 수 있다
     const from = await g(['fetch', '--quiet', '--no-tags', '--end-of-options', remote.url, `+refs/heads/${base}:refs/heads/base`]).then(() => g(['rev-parse', '--verify', 'refs/heads/base^{commit}']), () => '')
@@ -168,7 +169,7 @@ async function inspect(io: ConfirmIO, repo: string, tmp: string, b: ConfirmAskBo
     }))
     const loose = commits.filter((c) => !told.has(c))
     const files = (await g(['diff', '--name-only', '--no-ext-diff', '--no-textconv', '--no-renames', '-z', `${from}...${head}`])).split('\0').filter(Boolean).length
-    return { repo: { slug, name: slug.split('/')[1]!, public: seen?.private !== true }, branch, base, head, title: oneLine(b.title), items, ...(b.only && { only: b.only }), ...(open && { open }), ...(loose.length && { loose: { n: loose.length, shas: loose.slice(0, 10) } }), files }
+    return { repo: { slug, name: slug.split('/')[1]!, public: seen?.private !== true }, branch, base, head, title: oneLine(b.title), items, ...(b.only && { only: b.only }), ...(opens.length && { opens }), ...(open && { open }), ...(loose.length && { loose: { n: loose.length, shas: loose.slice(0, 10) } }), files }
   })
 }
 
@@ -196,8 +197,10 @@ const PrView = z.object({ state: z.string(), headRefOid: z.string(), baseRefName
 const PrList = z.array(z.object({ number: z.number(), url: z.string(), isCrossRepository: z.boolean() }).passthrough())
 const Parents = z.object({ parents: z.array(z.object({ sha: z.string() }).passthrough()) }).passthrough()
 
-/** 이 브랜치에서 base로 가는 열린 PR (fork의 같은 이름은 아니다). base가 없으면 어디로 가는 것이든 */
-const openPr = async (io: ConfirmIO, slug: string, branch: string, base?: string) => PrList.parse(JSON.parse(await io.gh(['pr', 'list', '--repo', slug, '--state', 'open', '--head', branch, ...(base ? ['--base', base] : []), '--json', 'number,url,isCrossRepository']))).find((p) => !p.isCrossRepository)
+/** 이 브랜치에서 base로 가는 열린 PR 모두 (fork의 같은 이름은 아니다). base가 없으면 어디로 가는 것이든. 한도는 거르기 전의 fork까지 세므로 gh의 처음 값(30)보다 넉넉히 준다 */
+const openPrs = async (io: ConfirmIO, slug: string, branch: string, base?: string) => PrList.parse(JSON.parse(await io.gh(['pr', 'list', '--repo', slug, '--state', 'open', '--head', branch, ...(base ? ['--base', base] : ['--limit', '1000']), '--json', 'number,url,isCrossRepository']))).filter((p) => !p.isCrossRepository)
+/** 이 브랜치에서 기본 브랜치로 가는 열린 PR 하나 (확정 카드) */
+const openPr = async (io: ConfirmIO, slug: string, branch: string, base: string) => (await openPrs(io, slug, branch, base))[0]
 
 /** 이 브랜치의 열린 PR, 없으면 연다. 있던 PR의 제목과 설명은 사용자의 글일 수 있어 고치지 않는다 (카드가 그렇게 말한다) */
 async function pullRequest(io: ConfirmIO, it: ConfirmCard): Promise<{ number: number; url: string }> {
@@ -234,9 +237,10 @@ export async function runConfirm(io: ConfirmIO, repo: string, tmp: string, it: C
       if (it.answer === 'confirm' && seen.allow_merge_commit === false) throw new Stop(t('저장소가 커밋을 그대로 남기는 합치기(merge commit)를 막음', 'The repository does not allow merge commits'))
       if (it.only) {
         // 카드는 「PR을 열지 않고, 합치지 않음」이라고 말했다: 카드에 없던 열린 PR에 커밋이 들어가게 하지 않는다 (12/31 독립 검토)
-        const now = (await openPr(io, it.repo.slug, it.branch).catch((e: unknown) => { throw ghStop(e) }))?.number
-        if (now && now !== it.open) throw new Stop(t(`카드에 없던 열린 PR #${now}에 커밋이 들어가게 되어 올리지 않음`, `Not pushed: the commits would go into the open pull request #${now}, which the card did not show`))
-        if (!now) delete it.open
+        const now = (await openPrs(io, it.repo.slug, it.branch).catch((e: unknown) => { throw ghStop(e) })).map((p) => p.number), shown = confirmOpens(it)
+        const more = now.filter((n) => !shown.includes(n)).map((n) => `#${n}`).join(' · ')
+        if (more) throw new Stop(t(`카드에 없던 열린 PR ${more}에 커밋이 들어가게 되어 올리지 않음`, `Not pushed: the commits would go into open pull requests that the card did not show: ${more}`))
+        it.opens = now // 그사이 닫힌 PR은 뺀다: 결과는 커밋이 들어간 PR만 말한다
       }
       if (!o.alive()) return
       await withPeek(repo, tmp, (g) => g(['push', '--porcelain', '--no-verify', '--end-of-options', remote.url, `${it.head}:refs/heads/${it.branch}`], GIT_TIMEOUT.clone))
