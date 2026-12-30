@@ -57,7 +57,7 @@ export function RunCheckMenu({ data, onCheck, onReview }: { data: TaskRuns; onCh
 export function OngoingChecks({ rid, taskId, chats }: { rid: string; taskId: string; chats: readonly ChatRow[] }) {
   const on = chats.flatMap((c) => {
     const a = c.asked
-    if (!a || a.kind === 'meaning' || a.task !== taskId || a.reported || c.archived) return []
+    if (!a || a.kind === 'meaning' || a.kind === 'proposals' || a.task !== taskId || a.reported || c.archived) return []
     return [{ id: c.id, what: a.kind === 'review' ? t(`${a.claim} 증명 검토를 맡겼습니다`, `Proof review of ${a.claim} handed over`) : t(`${a.run} 독립 검산을 맡겼습니다`, `Independent check of ${a.run} handed over`) }]
   })
   if (!on.length) return null

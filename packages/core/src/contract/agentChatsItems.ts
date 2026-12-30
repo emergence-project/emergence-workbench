@@ -333,6 +333,8 @@ export const ChatAsked = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('run-check'), task: z.string(), run: z.string(), reported: Reported }),
   z.object({ kind: z.literal('review'), task: z.string(), claim: z.string(), part: z.string().optional(), reported: Reported }),
   z.object({ kind: z.literal('meaning'), label: z.string(), reported: Reported }),
+  // 프로젝트 제안을 거르는 대화 (명세 164)
+  z.object({ kind: z.literal('proposals'), reported: Reported }),
 ])
 export type ChatAsked = z.infer<typeof ChatAsked>
 

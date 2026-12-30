@@ -12,6 +12,7 @@ import { LIBRARY_RID, conceptBaseName, conceptFileOf, conceptRecordTarget, noteR
 import { recordRows } from './recordRows.js'
 import { fold } from './recordSearch.js'
 import { askMadeNote } from './madeNote.js'
+import { registerProjectProposals } from './mcpProjectProposals.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { ACTIVITY_KINDS } from '@rw/core/contract/appHistory'
@@ -410,6 +411,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   const writeOnce = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   registerTaskTools(server, { project, call, write: (url, payload) => post(base, f, url, payload), ro, writeOnce, chat: opts.chat ?? opts.appChat, made: opts.made, taskChat: opts.chat, asked: opts.asked, converts: opts.converts, read: (url) => get(base, f, url) })
+  registerProjectProposals(server, { project, read: (url) => get(base, f, url), write: (url, payload) => post(base, f, url, payload), ro, writeOnce, chat: opts.central || opts.appChat ? undefined : opts.chat, on: !!opts.proposals, screens: opts.asked === 'proposals' })
   const deps = { project, read: (url: string) => get(base, f, url), write: (url: string, payload: unknown, method?: 'POST' | 'PATCH') => post(base, f, url, payload, method), ro, writeOnce, conn: connOf(opts, () => agentOf(server.server.getClientVersion()?.name)) }
   for (const p of plugins) p.mcp?.register(server, deps)
 
