@@ -386,7 +386,7 @@ function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string)
   // sh -c 의 명령 글은 -c 뒤 첫 낱말이다 (그 뒤는 $0 · $1 값: find -exec sh -c '…' _ {} 의 _ 는 명령이 아니다)
   // xargs 는 표준 입력의 낱말이 붙는 자리를 값을 모르는 낱말로 채워 본다 (명세 57, xargsInner)
   // 긴 옵션의 값을 따로 받는 읽기(GNU)로도 본다 (다섯째 검토)
-  const xins = prog === 'xargs' ? [xargsInner(args), xargsInner(args, true)].filter((x) => x.length) : []
+  const xins = prog === 'xargs' ? [xargsInner(args, false, w.slice(1)), xargsInner(args, true, w.slice(1))].filter((x) => x.length) : []
   const inner = /^(sh|bash|zsh|dash|ksh|fish)$/.test(prog) ? wrapped(prog, args).slice(0, 1) : prog === 'xargs' ? xins : wrapped(prog, args)
   for (const x of inner) {
     const r = typeof x === 'string' ? unreadWhy(x, o, depth + 1) : wordsWhy(x, o, depth, known, wrap + 1, hashes)

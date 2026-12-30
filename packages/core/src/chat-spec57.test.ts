@@ -215,12 +215,22 @@ describe('읽는 프로그램이 파일을 쓰거나 코드를 받는 남은 꼴
     const gawk = (c: string) => unreadWhy(c, { known: (p) => p === 'gawk' })
     for (const c of ['echo x | xargs gawk', 'echo x | xargs gawk -F ,', 'echo x | xargs -I{} gawk {} f']) expect(gawk(c), c).toEqual({ why: 'var' })
     for (const c of ["ls | xargs gawk '{print}'", "gawk '{print}' f"]) expect(gawk(c), c).toBeUndefined()
-    // $1 이 든 프로그램은 unreadWhy 가 전부터 xargs 안에서 변수로 읽어 묻는다: 여기서는 판정만 본다
-    expect(k("ls | xargs awk '{print $1}'")).toBe('read')
     for (const c of ["ls | xargs awk '{print}'", "ls | xargs awk -F, '{print}'", "ls | xargs awk -F , -v a=1 '{print a}'", "ls | xargs -I{} awk '{print}' {}", "ls | xargs -I{} awk -v n={} '{print n}' f", "ls | awk '{print $1}'"]) {
       expect(k(c), c).toBe('read')
       expect(unread(c), c).toBeUndefined()
     }
+  })
+  it('xargs 안에서도 작은따옴표 안의 $ 는 변수가 아니다 (12/30)', () => {
+    for (const c of ["ls | xargs awk '{print $1}'", "ls | xargs -n1 awk -F, '{print $1}'", "ls | xargs -I{} awk '{print $1}' {}", "ls | xargs awk '$1>2'", "ls | xargs awk '{print substr($1,1,3)}'", "ls | xargs rg '$x'"]) {
+      expect(k(c), c).toBe('read')
+      expect(unread(c), c).toBeUndefined()
+    }
+    // 셸이 펼치는 변수 · 붙는 낱말이 코드나 옵션이 되는 자리 · 자리 글자가 $ 인 줄은 그대로 묻는다
+    for (const c of ['ls | xargs awk "{print $x}"', 'ls | xargs awk $x', "ls | xargs -I% awk '% {print $1}'", "ls | xargs -I% awk '{print $1 %}' f", "ls | xargs -I '$' find . '$'", "ls | xargs -I '$' awk '{print $1}'", "ls | xargs -I '$' find . $", 'ls | xargs git log "$(cat a)"', "ls | xargs sh -c 'awk $x f'",
+      // 따옴표 안의 괄호를 묶음으로 읽어 프로그램을 잘못 고르지 않는다
+      "ls | xargs find ')' -delete", "ls | xargs -I{} find ')' x {} -delete", "ls | xargs sort ')' a", "ls | xargs uniq ')' a", "ls | xargs nice -n 5 find '()' -delete", "ls | xargs env find ')' -delete", "ls | xargs -I 't' sort ')' x",
+      // 자리 글자를 앱의 자리표와 똑같이 적은 줄
+      "ls | xargs -I '$__xargs_input' awk '$__xargs_input' f", "ls | xargs -I '$__xargs_input' find . '$__xargs_input'", "ls | xargs -J '$__xargs_input' find . '$__xargs_input'"]) expect(unread(c), c).toBeDefined()
   })
 })
 
