@@ -154,6 +154,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
   // 공부 현황 (12/29): 최근 주제 셋 · 다른 주제 · 모든 주제. 예제에 적힌 날은 찍는 날에 맞춰 옮겨 보인다 (study-days.mjs)
   ['study-home', '#/library/study', '공부 현황'],
+  // 본문이 약 680px일 때의 「모든 주제」 (12/31 피드백): 「최근 7일」의 네모가 옆 칸을 넘지 않는다
+  ['study-home-narrow', '#/library/study', '최근 7일'],
   // 주제 목록과 주제 하나 (명세 181): 위의 칸, 왼쪽 목차, 오른쪽은 장 · 설명 · 자료 · 읽을 것과 할 일
   ['study-list', '#/library/study/list', '공부 주제 블럭'],
   ['study-recent', '#/library/study', '공부 최근 주제 줄', '공부 목록 줄'],

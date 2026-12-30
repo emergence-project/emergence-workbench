@@ -1654,7 +1654,18 @@ try {
     if (name === 'subjects-papers-cards-phone' && await page.evaluate(() => [...document.querySelectorAll('.pl-cards, .pl-cards *')].some((el) => el.getBoundingClientRect().right > window.innerWidth + 1))) problems.push(`${name}: 카드나 칩이 옆으로 넘친다`)
     for (const at of await bareIcons(page)) problems.push(`${name}: 아이콘이 선 없이 검게 채워짐 (${at}의 svg에 fill · stroke가 없음)`)
     if (name === 'project-cards-row') await page.locator('[data-widget="topics"]').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    if (name === 'study-home-narrow') {
+      // 어느 창 폭에서도 「모든 주제」의 칸 안의 것이 칸을 넘지 않는다 (12/31 피드백). 마지막 폭(1060)으로 찍는다
+      for (const width of [1440, 1200, 960, 900, 780, 700, 1060]) {
+        await page.setViewportSize({ width, height: options.viewport.height })
+        await page.waitForTimeout(200)
+        const over = await page.locator('.st-across').evaluate((el) => [...el.children].filter((c) => c.scrollWidth > c.clientWidth).map((c) => c.getAttribute('data-ui')))
+        if (over.length) problems.push(`${name}: 창 ${width}에서 칸을 넘음 (${over.join(', ')})`)
+      }
+      await page.locator('.st-across').evaluate((el) => el.scrollIntoView({ block: 'end' }))
+    }
     await page.screenshot({ path: path.join(out, `${name}.png`) })
+    if (name === 'study-home-narrow') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
     // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
     // 찍은 뒤에 본다(펴면 화면이 내려가 그림이 바뀐다). 첫 「더 보기」를 눌러 펴면 그 위젯만 칸 안에서 내리고(끝에서 페이지로 넘기지 않음) 머리줄은 내리는 상자 밖이다. 다시 눌러 접는다
     if (['home', 'home-cards', 'home-memos', 'home-layout-custom', 'project', 'project-fold2', 'project-cards-row', 'project-wide', 'knowledge', 'papers', 'figures'].includes(name)) {
