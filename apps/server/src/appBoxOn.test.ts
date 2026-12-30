@@ -129,14 +129,14 @@ describe('격리 켜기', () => {
     const app = start()
     try {
       const holds = vi.spyOn(AgentChatsView.prototype, 'restartHolds')
-      for (const h of [{ running: 1, background: 0, command: 0 }, { running: 1, background: 0, command: 1 }, { running: 0, background: 1, command: 0 }]) {
+      for (const h of [{ running: 1, background: 0, command: 0, tools: 0 }, { running: 1, background: 0, command: 1, tools: 0 }, { running: 0, background: 1, command: 0, tools: 0 }]) {
         holds.mockReturnValue(h)
         expect(await view(app)).toEqual({ state: 'off', chats: 1 })
         const r = await press(app)
         expect([r.statusCode, r.json().error]).toEqual([409, expect.stringContaining('1개가 일하는 중')])
         expect([appBoxAsked(dir), calls]).toEqual([false, []])
       }
-      holds.mockReturnValue({ running: 0, background: 0, command: 0 })
+      holds.mockReturnValue({ running: 0, background: 0, command: 0, tools: 0 })
       expect((await press(app)).statusCode).toBe(200)
     } finally { await app.close() }
   })

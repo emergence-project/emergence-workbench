@@ -236,6 +236,37 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     await wait(() => !has(path.join(root, old)))
   }, 60_000)
 
+  it('업데이트는 도는 차례와 뒤에서 도는 계산을 기다리지 않는다. 쉬는 것으로 보지는 않는다', async () => {
+    const none = { running: 0, background: 0, command: 0, tools: 0 }
+    const p = place(), a = boot(p), id = await start(a, 'SLOW')
+    await wait(() => a.get(id).state === 'running')
+    expect(a.restartHolds()).toEqual(none)
+    expect(a.workingNow()).toBe(1)
+    await wait(() => a.get(id).state === 'idle')
+    expect(a.workingNow()).toBe(0)
+    const calc = await start(a, 'CALC')
+    await wait(() => a.get(calc).state === 'idle')
+    expect(a.restartHolds()).toEqual(none)
+    expect(a.workingNow()).toBe(1)
+    // 다시 켜면 끊기는 대화(백그라운드 실행기 없이 연 것)는 전처럼 기다린다
+    on = false
+    const plain = await start(a, 'SLOW')
+    await wait(() => a.get(plain).state === 'running')
+    expect(a.restartHolds()).toMatchObject({ running: 1, background: 0 })
+  }, 60_000)
+
+  it('도는 앱 도구는 시작한 때부터 10분까지만 센다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'SLOW')
+    let done!: () => void
+    const run = a.duringTool(id, () => new Promise<void>((r) => { done = r }))
+    expect(a.restartHolds()).toMatchObject({ running: 0, tools: 1 })
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10 * 60_000 + 1000)
+    try { expect(a.restartHolds().tools).toBe(0) } finally { clock.mockRestore() }
+    done()
+    await run
+    expect(a.restartHolds().tools).toBe(0)
+  }, 60_000)
+
   it('뒤에서 도는 계산은 앱이 꺼진 동안 끝까지 돌고, 다시 켜진 앱의 대화가 끝난 것을 안다', async () => {
     const p = place(), a = boot(p), id = await start(a, 'CALC')
     await wait(() => a.get(id).state === 'idle')

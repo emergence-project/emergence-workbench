@@ -25,7 +25,8 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
   - 차례가 도는 대화는 기다리기 시작한 때부터 20분까지만 기다립니다. 넘으면 「지금 다시 시작」과 같은 길로 다시 켠 뒤 같은 대화로 이어 갑니다. 20분은 새 버전이 준비된 때가 아니라 기다리기 시작한 때(창이 없고 5분 동안 쓰지 않았거나, 창에서 다시 시작을 청한 때)부터 셉니다.
   - 20분이 되었을 때 그 차례에서 명령(시험 · PR 올리기 등)이 도는 중이면 한가운데서 끊지 않습니다. 그 명령이 끝날 때까지 10분까지 더 기다렸다가 다시 켭니다. 이때는 새 차례가 계속 줄을 서고 「늦어도」 시각도 10분 늦춰 보입니다.
   - 기다리는 동안 새로 시작하는 차례는 줄을 섰다가 다시 켜진 뒤 시작합니다. 중앙 · 급한 대화와 사용자가 입력란에서 보낸 말은 줄을 서지 않고 바로 시작합니다.
-  - 에이전트가 일하는 동안에는 앱이 마지막으로 켜진 뒤 45분이 지나야 자동 다시 시작의 기다림을 시작합니다.
+  - 앱을 쓰는 중이거나 에이전트가 일하는 동안에는 앱이 마지막으로 켜진 뒤 고른 간격(처음 값 45분)이 지나야 저절로 다시 시작하거나 기다림을 시작합니다. 「쉴 때만」을 고르면 쉴 때까지 다시 시작하지 않습니다(12/30). 저장하지 않은 고침이 있는 창은 다시 시작을 청하지 않습니다.
+  - [에이전트 백그라운드 실행기](#/about/agents/restart-continue)를 켰으면 그 아래의 대화는 기다리지 않습니다.
   - 차례는 끝났지만 뒤에서 명령(수치 계산 등)이 도는 대화는, 다시 켜면 그 계산이 끝나 버리므로 한도 없이 기다립니다. 20분이 지나 뒤에서 도는 계산만 기다리는 동안에는 새 차례를 줄 세우지 않고(그때 시작한 차례는 다시 시작할 때 끊겼다가 이어 감), 대기 줄은 「뒤에서 도는 계산 n개가 끝나면 다시 시작」이 됩니다.
   - 기다리는 중에 다시 시작할 수 없게 되면(새 커밋이 더 옴 · 받기가 막힘 · 빌드 실패) 기다림을 끝내고 줄을 풀며, 다시 준비되면 다시 기다립니다. 20분 안에 다시 준비됐으면 그 전에 실제로 기다린 시간만 이어 셉니다.
   - 허락 · 계획 카드를 기다리는 대화는 기다리지 않습니다. 카드가 다시 켠 뒤에도 남고, 답하면 이어 갑니다.
@@ -110,7 +111,8 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
   - Conversations with a running turn are waited for only up to 20 minutes from when the wait started. After that the app restarts the same way as "Restart now" and continues the same conversations. The 20 minutes count from when the wait started (no window and 5 minutes unused, or a restart requested from a window), not from when the new version was ready.
   - If a command of that turn (tests, submitting a pull request) is running when the 20 minutes end, the app does not cut it midway. It waits up to 10 more minutes for that command to finish and then restarts. New turns keep queuing meanwhile, and the "at the latest" time shows 10 minutes later.
   - New turns that start during the wait queue and start after the restart. Central and urgent conversations, and what the user sends from the input, do not queue and start right away.
-  - While agents work, the wait for an automatic restart starts only 45 minutes after the app last started.
+  - While the app is in use or agents work, an automatic restart, or the wait for it, starts only after the chosen interval since the app last started (45 minutes at first). With "Only when idle" it does not restart until the app is idle (12/30). A window with unsaved edits does not ask for a restart.
+  - With the [agent background runner](#/about/agents/restart-continue) on, conversations under it are not waited for.
   - A conversation whose turn has ended but whose background command (a numerical computation, for example) still runs is waited for without limit, because a restart would end the computation. After 20 minutes, while only background computations are waited for, new turns are not queued (a turn started then is cut at the restart and continues), and the queue reads "Restarts when n background computations finish".
   - If a restart becomes impossible during the wait (more commits arrive, the pull is blocked, the build fails), the wait ends and the queue is released; when it is ready again, the wait starts again. If it is ready again within 20 minutes, only the time actually waited before counts on.
   - Conversations waiting on a permission or plan card are not waited for. The card stays after the restart, and answering it continues the conversation.
