@@ -193,6 +193,8 @@ export function applyReport(t: Task, content: string, body: Report, now: Date, h
     if (!claim) throw new WorkbenchError(400, tl(`없는 주장: ${u.id}`, `No such claim: ${u.id}`))
     if (seen.has(u.id)) throw new WorkbenchError(400, tl(`claims.update에 ${u.id}가 두 번 있습니다.`, `${u.id} appears twice in claims.update.`))
     seen.add(u.id)
+    // 사용자가 고친 문장은 바꾸지 않는다. 다른 문장은 새 주장으로 올려 사용자가 판정한다 (명세 156 C14)
+    if (u.statement !== undefined && claim['statement-by'] === 'user' && u.statement.trim() !== claim.statement) throw new WorkbenchError(409, tl(`${u.id}의 문장은 사용자가 고친 것이라 바꾸지 않았습니다. 근거만 고치려면 statement를 빼고, 다른 문장이면 claims.add에 replaces: ${u.id}로 새 주장을 올리세요.`, `The user edited the statement of ${u.id}, so it was not changed. To update only the evidence, leave out statement. For a different statement, send a new claim with claims.add and replaces: ${u.id}.`))
     if (u.statement !== undefined) claim.statement = u.statement
     if (u.evidence !== undefined) claim.evidence = u.evidence.map(evidenceOut)
     setText(claim, 'condition', u.condition)

@@ -98,6 +98,8 @@ export function saveStatement(wb: Workbench, id: string, cid: string, body: z.ou
     if (c.verdict) { lowerVerdict(c, 'rejudge', at); const last: unknown = Array.isArray(c.history) ? c.history.at(-1) : undefined; if (isRec(last)) last.edited = true }
     c.statement = text
     c['edited-at'] = at
+    // 이 뒤로 에이전트의 보고는 이 문장을 바꾸지 못한다 (taskReport2.ts)
+    c['statement-by'] = 'user'
   }))
 }
 

@@ -134,7 +134,15 @@ describe('주장의 문장 고치기 (C14)', () => {
     expect(t.v2.status.top).toBe('judge')
     await put(id, 'claims/C-01/statement', { text: 'x', was: 'Five suffice.' }, 409)
     await put(id, 'claims/C-01/statement', { text: 'x', was: 'Five always suffice.' }, 403, AGENT)
+    // 사용자가 고친 문장은 에이전트의 보고가 바꾸지 못한다. 새 주장으로는 올릴 수 있다
+    const now = (await read(id)).v2.reportHash
+    await report({ taskId: id, baseHash: now, claims: { update: [{ id: 'C-01', statement: 'Agent text.' }] } }, 409)
+    expect((await read(id)).v2.claims[0]!.statement).toBe('Five always suffice.')
     await again(id, { claims: { update: [{ id: 'C-01', evidence: [{ kind: 'reason', note: 'Checked again.' }] }] } })
     expect((await read(id)).v2.claims[0]!.editedAt).toBeUndefined()
+    // 근거를 다시 보고한 뒤에도 문장은 사용자의 것이다
+    await report({ taskId: id, baseHash: (await read(id)).v2.reportHash, claims: { update: [{ id: 'C-01', statement: 'Agent text.' }] } }, 409)
+    await again(id, { claims: { add: [{ statement: 'Agent text.', replaces: 'C-01', evidence: [{ kind: 'reason', note: 'Proof.' }] }] } })
+    expect((await read(id)).v2.claims.map((x) => x.statement)).toEqual(['Five always suffice.', 'Agent text.'])
   })
 })

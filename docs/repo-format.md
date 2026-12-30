@@ -461,7 +461,7 @@ workbench/notes/
   - `block`은 이 주장이 확인하는 노트 블록의 이름표(소문자와 숫자 다섯 글자, `rw-claim`)다. `replaces`로 바꾼 새 주장에 앱이 그대로 옮긴다(2026-12-22~).
   - `negative`는 `true` · `false`이고 뜻은 「안 됨」(부정 결과) 하나다.
   - `verdict`는 `approve` · `send-back` · `pause` · `discard`. `from`은 `{chat, turn?}`. `mark`는 `{version, at?, items: [...], more?: [...]}`(판정 때의 지문, 아래).
-  - `history`는 `{verdict, reason?, at, sent-at?, ended-at, by: rereport|replaced|rejudge, edited?}` 목록이다. `edited: true`(2026-12-29~)는 사용자가 문장을 고쳐 내려간 판정이고 `by`는 `rejudge`다. 주장의 `edited-at`은 사용자가 문장을 고친 때이고, 에이전트가 그 주장을 다시 보고하면 지운다.
+  - `history`는 `{verdict, reason?, at, sent-at?, ended-at, by: rereport|replaced|rejudge, edited?}` 목록이다. `edited: true`(2026-12-29~)는 사용자가 문장을 고쳐 내려간 판정이고 `by`는 `rejudge`다. 주장의 `edited-at`은 사용자가 문장을 고친 때이고, 에이전트가 그 주장을 다시 보고하면 지운다. `statement-by: user`(2026-12-30~)는 사용자가 고친 문장이라는 표시다. 지우지 않으며, 이 표시가 있으면 앱은 에이전트의 보고가 그 문장을 바꾸는 것을 거절한다.
 
 - **에이전트의 보고 (`POST /api/researches/:rid/task-reports`, MCP `task_report`에서 `kind` 없이).** 보낸 칸만 고친다.
   - 칸: `taskId?` · `chat?`(MCP 입구가 붙이는 앱 안 대화 id) · `baseHash?` · `title?` · `slug?`(둘은 만들 때만 읽음) · `plan?{goal, endCondition[], plan}` · `summary?`(2절) · `process?`(3절) · `issues?`(4절) · `claims?{add[], update[]}` · `next?[]` · `outputs?[]`. 다른 칸은 400이다(판정 · 지문 · `from` · `plan-by` · 상태 · 옛 `kind` · `conclusion` 등).

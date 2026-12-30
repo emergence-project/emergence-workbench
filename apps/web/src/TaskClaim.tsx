@@ -101,7 +101,8 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
         <ClaimStateTag s={s} />
         {c.negative && <Tag line data-ui="안 됨">{t('안 됨 (부정 결과)', 'Does not hold (negative result)')}</Tag>}
         {c.replacedBy && <TagButton line type="button" data-ui="바뀐 주장" onClick={() => onClaim(c.replacedBy ?? '')}>{t(`${c.replacedBy}${josa(c.replacedBy, '로')} 바꿈`, `Replaced by ${c.replacedBy}`)}</TagButton>}
-        {canJudge && <CardActions>
+        {/* 문장을 고치는 동안에는 판정하지 않는다: 저장하기 전의 문장을 승인하게 된다 */}
+        {canJudge && !editing && <CardActions>
           <CardAct icon={Icon.comment} label={t('의견 보내기', 'Send comment')} data-ui="주장 의견" className={c.verdict === 'send-back' ? 'on' : undefined} aria-expanded={opinion !== null} disabled={busy || wait}
             tip={wait ? waitTip : t('의견 보내기: 의견과 함께 다시 해 오게 합니다', 'Send comment: the agent works on it again with your comment')}
             onClick={() => setOpinion(opinion === null ? opinions.get(key) ?? (c.verdict === 'send-back' ? c.reason ?? '' : '') : null)} />
@@ -109,7 +110,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
           {!wait && !busy && <TaskMoreMenu items={[
             { label: t('멈춤으로 두기', 'Pause'), onClick: () => void withReason('pause', t(`주장 ${c.id} 멈춤으로 두기`, `Pause claim ${c.id}`), t('멈춤으로 두기', 'Pause')) },
             { label: t('폐기', 'Drop'), dot: 'stopped', onClick: () => void withReason('discard', t(`주장 ${c.id} 폐기`, `Drop claim ${c.id}`), t('폐기', 'Drop')) },
-            ...(edit && !c.replacedBy && !editing ? [{ label: t('문장 수정', 'Edit statement'), onClick: () => zone.start() }] : []),
+            ...(edit && !c.replacedBy ? [{ label: t('문장 수정', 'Edit statement'), onClick: () => zone.start() }] : []),
             { label: t('이유 적고 승인', 'Approve with a reason'), onClick: () => void withReason('approve', t(`주장 ${c.id} 승인`, `Approve claim ${c.id}`), t('승인', 'Approve')) },
             ...(onCopyLink ? [{ label: t('출처 링크 복사', 'Copy source link'), onClick: onCopyLink }] : []),
           ]} />}
@@ -159,7 +160,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
         </Row>}
       </ClaimPeek>
       {noteFoot}
-      {canJudge && opinion !== null && <div className="ns-opinion" data-ui="주장 의견 칸">
+      {canJudge && !editing && opinion !== null && <div className="ns-opinion" data-ui="주장 의견 칸">
         <ComposeBox value={opinion} onChange={write} focus placeholder={t('무엇을 고쳐 다시 해 올지 적기', 'What should be done again, and how')} send={{ onSend: () => void send(), disabled: busy || wait || !opinion.trim() }} />
       </div>}
     </Card>
