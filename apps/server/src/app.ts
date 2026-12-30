@@ -123,6 +123,7 @@ import { AppPageKey, AppTicket } from '@rw/core/contract/phone'
 import { PAGE_PATH, registerKeyGate, TICKET_PATH, type KeyMode } from './appKey.js'
 import { machineName } from './backup.js'
 import { deviceKeyOk, readServerConfig } from './deviceServer.js'
+import { holdDevicesUntil } from './firstPull.js'
 import { keepAwake } from './keepAwake.js'
 import { repeat } from './scheduler.js'
 import { EventSockets, fromOtherServer } from './eventSockets.js'
@@ -292,6 +293,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   app.addHook('onRequest', async (req, reply) => { if (oddPath(req.url)) return reply.status(400).send({ error: t('주소의 글자를 읽을 수 없습니다', 'Unreadable address') }) })
   // 설치 파일로 깐 앱: 창이 넘긴 열쇠가 없는 요청은 받지 않는다 (appKey.ts). 창은 /__open으로 한 번 들어와 쿠키를 받는다
   setAppPort(opts.port)
+  if (opts.feedbackSyncOnOpen && opts.feedbackSync) opts = { ...opts, feedbackSync: holdDevicesUntil(app, opts.feedbackSync) }
   if (opts.key) registerKeyGate(app, opts.key, opts.port ?? 0, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()), opts.keyMode)
   else {
     app.post(PAGE_PATH, replies(AppPageKey), async () => ({}))

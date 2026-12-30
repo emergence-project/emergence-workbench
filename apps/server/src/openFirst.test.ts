@@ -8,6 +8,9 @@ import type { AgentRunner, ToolDecision } from './agentChats.js'
 import { buildApp } from './app.js'
 import { appPushAtStart, type AppPushIO } from './appPush.js'
 import { sampleAppWork } from './appWorktree.js'
+import { DEVICE_KEY_HEADER, writeServerConfig } from './deviceServer.js'
+import { contractHeader } from './sharedContract.js'
+import { machineName } from './backup.js'
 import { ensurePersonalClone, pullPersonal, pullsBeforeOpening } from './personalRepo.js'
 
 const tmp: string[] = []
@@ -144,5 +147,29 @@ describe('개인 저장소', () => {
       await vi.waitFor(async () => expect((await app.inject({ url: '/api/feedback/personal' })).json().lastPull).toMatchObject({ error: expect.any(String) }))
       expect((await app.inject({ url: '/api/feedback/all' })).statusCode).toBe(200)
     } finally { await app.close() }
+  })
+
+  it('다른 컴퓨터의 요청은 첫 받기가 끝날 때까지 기다린다: 바뀌기 전의 기기 열쇠로는 들어오지 못한다', async () => {
+    const { base, bare } = remote(), dir = path.join(base, 'personal'), other = path.join(base, 'other')
+    const put = () => { const c = writeServerConfig(other, { machine: machineName(), url: 'https://example.ts.net' }); git(other, 'add', '.'); git(other, 'commit', '-qm', 'server'); git(other, 'push', '-q', 'origin', 'HEAD:main'); return c.secret }
+    const old = put()
+    await ensurePersonalClone(dir, bare)
+    const now = put()
+    let go: () => void = () => undefined
+    const held = new Promise<void>((r) => { go = r })
+    const app = buildApp({ configDir: path.join(base, 'config'), feedbackDir: path.join(dir, 'feedback'), personalDir: dir, key: 'a'.repeat(48), port: 5174, keyMode: { required: true, keep: true }, feedbackSync: async () => { await held; return pullPersonal(dir) }, feedbackSyncOnOpen: true })
+    const ticket = (key: string) => app.inject({ method: 'POST', url: '/api/app-key/ticket', headers: { [DEVICE_KEY_HEADER]: key, ...contractHeader() } })
+    try {
+      await app.listen({ host: '127.0.0.1', port: 0 })
+      let answered = false
+      const early = ticket(old).then((r) => { answered = true; return r })
+      // 이 컴퓨터의 화면은 기다리지 않는다
+      expect((await app.inject({ url: '/api', headers: { 'x-rw-key': 'a'.repeat(48) } })).statusCode).toBe(200)
+      await new Promise((r) => setTimeout(r, 50))
+      expect(answered).toBe(false)
+      go()
+      expect((await early).statusCode).toBe(401)
+      expect((await ticket(now)).statusCode).toBe(200)
+    } finally { go(); await app.close() }
   })
 })
