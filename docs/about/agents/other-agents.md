@@ -14,6 +14,7 @@ summary:
   en: The user picks Claude, Codex or Gemini to handle a new conversation. Codex and Gemini run the CLI installed on this computer through the common protocol (ACP) with its sign-in, and the user can add other CLIs that speak ACP (Antigravity, OpenCode, Grok) to use the same way. Permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
 code:
   - apps/server/src/agentAcp.ts
+  - apps/server/src/acpSteer.ts
   - apps/server/src/agyGuard.ts
   - apps/server/src/acpGuard.ts
   - apps/server/src/childStop.ts
@@ -40,6 +41,7 @@ code:
 - 「이 대화」의 모델 칸은 그 에이전트가 알려 준 모델 이름입니다. Codex가 모델 이름에 붙여 보내는 노력은 앱이 떼어 따로 보이고, 입력란에서도 노력으로 고릅니다(11/9).
 - Codex가 내는 경고와 알림은 답변에 섞지 않고 옅은 한 줄로 따로 보입니다(12/28). 대화를 다시 열 때 Codex가 다른 모델로 이어 간다고 경고하면, 고른 모델이 적용된 때만 답하는 모델을 그 줄에 함께 적습니다. 고른 모델을 적용하지 못하면 그 까닭을 알리고 경고도 그대로 둡니다.
 - Codex · Gemini가 대화를 여는 동안 2분 넘게 아무 말도 없으면 앱이 오류로 끝내고 그 프로세스를 끕니다. 일하는 차례에는 기한이 없습니다(12/26). 앱이 닫힐 때 바로 끝나지 않는 Codex · Gemini 프로세스도 남기지 않고 끕니다(12/26).
+- 도는 차례에 보낸 말은 Codex와 Grok도 Claude처럼 하던 명령을 끊지 않고 다음 단계에서 읽습니다(12/30). 읽기 전에 멈추면 그 말은 「다음에 보냄」에 남습니다. Gemini · Antigravity · OpenCode는 차례가 끝난 뒤 읽습니다. Grok에 그림을 붙여 보낸 말도 차례가 끝난 뒤 읽습니다.
 - 「계획」 권한 · 되돌리기 · 탐색 하위 에이전트 · 뒤에서 도는 명령은 Claude만 됩니다(Codex · Gemini에서는 메뉴에 없음).
 - 에이전트 이름은 어디서나 Codex이고, ChatGPT는 로그인하는 계정 이름입니다.
 - **맡길 에이전트 더하기 · 삭제**(12/14): 설정 › 에이전트 › 에이전트 계정 아래 「맡길 에이전트」 절에 Claude · Codex · Gemini(기본 제공, 삭제 없음)와 사용자가 더한 에이전트가 줄마다 설치 · 연결과 함께 보입니다. 「＋ 에이전트 추가」 창은 앱이 아는 ACP CLI(Antigravity의 `agy acp`, 12/30부터 OpenCode의 `opencode acp`와 Grok의 `grok agent stdio`) 가운데 이 컴퓨터에 깔린 것만 보이고, 「추가」를 누르면 더합니다(12/17). 이름 · 명령 · 인자를 넣는 칸은 없습니다. 더한 에이전트는 새 대화와 작업 맡기기의 에이전트 메뉴 · 단체방 초대 · 토론 참가자 · @부르기(@Antigravity) · room_ask에 Codex · Gemini처럼 나옵니다. `/토론`은 방에 없는 에이전트도 @이름으로 부릅니다.
@@ -108,6 +110,7 @@ code:
 - The model field of This conversation shows the model name the agent reports. The effort Codex attaches to the model name is split off and shown separately, and the user also picks it as effort in the input box (11/9).
 - Warnings and notices from Codex show as a faint line of their own, not inside the answer (12/28). When Codex warns on reopening a conversation that it resumes with another model, the line also names the answering model, but only when the selected model was applied. When the selected model could not be applied, the app says why and keeps the warning.
 - When Codex or Gemini says nothing for 2 minutes while a conversation opens, the app ends it with an error and stops the process. A working turn has no such limit (12/26). When the app closes, it also stops a Codex or Gemini process that does not end by itself (12/26).
+- Codex and Grok, like Claude, read a message sent during a turn at their next step without cutting off the running command (12/30). If the user stops before it is read, it stays under "Sends next". Gemini, Antigravity and OpenCode read it after the turn ends. Grok also reads a message with a picture after the turn ends.
 - The Plan permission, rewind, the search sub-agent and background commands work only with Claude (the menus of Codex and Gemini do not have them).
 - The agent is called Codex everywhere; ChatGPT is the name of the account the user signs in with.
 - **Adding and deleting agents** (12/14): the "Agents to hand work to" section under Settings › Agents › Agent accounts lists Claude, Codex and Gemini (built in, no delete) and the agents the user added, each with its install and connection state. "＋ Add agent" shows only the ACP CLIs the app knows (Antigravity's `agy acp`, and since 12/30 OpenCode's `opencode acp` and Grok's `grok agent stdio`) that are installed on this computer, and "Add" adds one (12/17). There are no fields for a name, command or arguments. An added agent shows like Codex and Gemini in the agent menu of new conversations and of handing over a task, room invites, debate seats, @mentions (@Antigravity) and room_ask. `/debate` also calls an agent that is not in the room by @name.

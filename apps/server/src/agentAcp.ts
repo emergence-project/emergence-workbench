@@ -6,7 +6,7 @@
  * - 앱 MCP: 대화마다 앱 서버의 HTTP 입구(agentMcpHttp.ts)를 열어 붙인다. 그 입구가 도구 부르기마다 같은 판단을 거치므로
  *   에이전트가 MCP 도구를 묻지 않고 불러도 노트 고치기는 수정 검토 · 범위를 지난다.
  * - 이어 하기: 에이전트가 session/load를 받으면 같은 세션을 다시 연다(앞 기록을 다시 보내는 알림은 버린다).
- * - 멈추기: session/cancel. 끄기(abort)는 프로세스를 닫는다.
+ * - 멈추기: session/cancel. 끄기(abort)는 프로세스를 닫는다. 도는 차례에 끼어들기는 acpSteer.ts.
  * - Claude만 되는 것: 되돌리기 · 탐색 하위 에이전트 · 계획 · 뒤에서 도는 명령 (대화 줄의 mark를 보내지 않으므로 되돌릴 자리가 생기지 않는다).
  */
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -18,6 +18,7 @@ import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type T
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { AGY_ID, agyArgs, agyRepoOk, agyToolDoc } from './agyGuard.js'
 import { acpGuard, grokMcp, inDir, mergeCall, OPENCODE_ID, OPENCODE_RUNS, type AcpGuard } from './acpGuard.js'
+import { blocksOf, steerFor, steerWay, type Steer } from './acpSteer.js'
 import { agentGitEnv } from './git.js'
 import { noteUnboxed } from './appHistory.js'
 import { codexAcpJs, ensureCodexAcp } from './codexAcp.js'
@@ -227,11 +228,6 @@ const acpError = (e: unknown): string => (e instanceof Error ? JSON.stringify([e
 /** 격리되었던 대화를 격리 없이 이을 때의 안내 */
 const UNBOXED_NOW = '[From the app, not the user] This conversation is no longer isolated: what was said about the OS sandbox does not hold now. The app checks commands and edits again and may ask the user. file_commit is not available; commit with git.'
 
-/** 지시 하나를 ACP 내용 조각으로 */
-function blocksOf(text: string, x: Turn, images: boolean): Json[] {
-  return [{ type: 'text', text }, ...(images ? (x.images ?? []).map((i) => ({ type: 'image', mimeType: i.type, data: i.data })) : [])]
-}
-
 // ---------- 실행기 ----------
 
 /** 대화마다 여는 앱 MCP 입구 (HTTP). 앱 서버가 듣는 중이 아니면(시험) 없음 */
@@ -423,7 +419,9 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     }
     /** 보류한 알림을 내보낸다 (한 번만): 모델을 정한 뒤, 또는 여는 과정이 실패해 오류로 끝나기 앞에 */
     const release = () => { const held = early; early = undefined; held?.forEach(notice) }
+    let steer: Steer | undefined
     const onNotify = (method: string, params: Json) => {
+      steer?.note(method, params)
       const u = rec(params.update)
       const kind = str(u.sessionUpdate)
       if (method === 'session/update' && kind === 'notice') { notice(u); return }
@@ -562,7 +560,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       }
       release()
       let stopping = false
-      input.control?.({ interrupt: async () => { stopping = true; conn.notify('session/cancel', { sessionId }); return true } })
+      steer = steerFor(input.inbox, steerWay(spec.id, init, (method, params) => conn.request(method, params, quietMs), sessionId, images), proc)
+      input.control?.({ interrupt: async () => { stopping = true; conn.notify('session/cancel', { sessionId }); return !steer?.unread().length }, unread: () => steer?.unread() ?? [] })
       // 새 세션이면 첫 지시 앞에 안내를 붙인다 (Claude는 시스템 프롬프트에 붙이는 것)
       const turn = async (x: Turn, first: boolean) => {
         const started = Date.now()
@@ -571,15 +570,19 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         const prompt = first && fresh ? `${input.brief}${box ? `\n${box.brief}` : ''}\n\n---\n\n${x.prompt}` : changed && !x.prompt.startsWith('/') ? `${changed}\n\n---\n\n${x.prompt}` : x.prompt
         if (prompt !== x.prompt) changed = undefined
         blocked = mute = undefined
+        steer?.start()
         let r = rec(await conn.request('session/prompt', { sessionId, prompt: blocksOf(prompt, x, images) }))
         // 앱이 명령 하나를 막았는데 에이전트가 차례를 통째로 취소했으면, 까닭을 알리고 그 명령 없이 이어 가게 한다 (두 번까지)
         const stuck = () => (str(r.stopReason) === 'cancelled' ? blocked ?? (guard ? mute : undefined) : str(r.stopReason) === 'end_turn' ? mute : undefined)
         for (let again = 0; again < 2 && !stopping && stuck() !== undefined; again++) {
           const why = stuck()
           blocked = mute = undefined
+          await steer?.end(str(r.stopReason) !== 'cancelled', () => stopping)
           flush()
+          steer?.start()
           r = rec(await conn.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: `The app did not run that command: ${why}\nContinue the task without it.` }] }))
         }
+        await steer?.end(str(r.stopReason) !== 'cancelled', () => stopping)
         flush()
         if (!stopping && str(r.stopReason) === 'end_turn' && mute !== undefined) out.push({ type: 'notice', warn: true, text: t('앱이 요청을 허락하지 않자 에이전트가 답 없이 끝냈습니다. 이어서 지시할 수 있습니다', 'The agent ended without an answer after the app refused its request. You can send another message') })
         const used = usedModel(r)
@@ -599,6 +602,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       await work
       if (failure) throw failure
     } finally {
+      steer?.close()
       server?.close()
       kill()
     }

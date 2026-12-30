@@ -5,12 +5,17 @@ export class Inbox<T> implements AsyncIterable<T> {
   private items: T[] = []
   private wake?: () => void
   closed = false
+  /** 도는 차례가 바로 받는다 (acpSteer.ts). true면 줄에 넣지 않는다 */
+  take?: (x: T) => boolean
   push(x: T): boolean {
     if (this.closed) return false
+    if (this.take?.(x)) return true
     this.items.push(x)
     this.ping()
     return true
   }
+  /** 도는 차례가 받지 못한 것을 줄 앞에 되돌린다 (닫힌 뒤에도: 앱이 꺼내 다음에 보낸다) */
+  unshift(xs: readonly T[]): void { this.items.unshift(...xs); this.ping() }
   close(): void { this.closed = true; this.ping() }
   /** 아직 읽지 않은 수 */
   get size(): number { return this.items.length }
