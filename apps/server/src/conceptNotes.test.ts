@@ -122,13 +122,13 @@ describe('개념노트 API', () => {
   })
   afterAll(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
-  it('새 개념노트는 기본 양식의 Markdown (Definition · Properties · Proof · Examples)', async () => {
+  it('새 개념노트는 기본 양식의 Markdown (요약 자리 · Definition · Examples · Applications)', async () => {
     const c = (await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title: 'Kempe recoloring' } })).json()
     // 새 노트의 파일 이름은 제목 그대로 (명세 86 PR 3)
     expect(c.id).toBe('concepts/Kempe recoloring')
     const n = (await app.inject({ url: `/api/concepts/${encodeURIComponent(c.id)}` })).json()
     expect(n.meta.title).toBe('Kempe recoloring')
-    expect(n.body).toBe('# Kempe recoloring\n\n## Definition\n\n## Properties\n\n1. \n\n**Proof.** ∎\n\n## Examples\n')
+    expect(n.body).toBe('# Kempe recoloring\n\n\n\n## Definition\n\n## Examples\n\n## Applications\n')
     expect(n.unfinished).toEqual(['제목·틀뿐'])
     expect((await app.inject({ url: `/api/concepts/${encodeURIComponent(c.id)}/memo` })).json().exists).toBe(false)
     // 같은 이름(대소문자 · 빈칸만 다른 것 포함)이면 또 만들지 않고 그 노트를 준다: 빈 노트가 같은 이름의 링크를 가로채지 않게

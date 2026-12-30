@@ -150,7 +150,7 @@ export function draftPrompt(it: LearnItem, subjects: string[]): string {
     'TITLE: <개념 이름, 라이브러리의 다른 제목들과 같은 언어>',
     `SUBJECT: <분류, "›"로 나눔. 될 수 있으면 있는 것에서 고름: ${subjects.slice(0, 60).join(' | ') || '없음'}>`,
     '---',
-    '<본문 Markdown, 제목 줄 없이 첫 절(## …)부터>',
+    '<본문 Markdown, 제목 줄 없이 요약 문단부터 (규칙이 요약을 정하지 않으면 첫 절 ## …부터)>',
     '=== MEMO ===',
     '<확인할 점, 본문에 못 넣은 출처, 더 공부할 것을 - 목록으로>',
   ].filter((l) => l !== null).join('\n')
