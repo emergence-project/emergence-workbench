@@ -13,6 +13,7 @@ summary:
   ko: 개념노트는 읽기 화면으로 열리고, 「수정」으로 바로 보이는 편집기가 열립니다. 고치는 동안 저절로 저장됩니다. 정보는 노트와 같은 양식이고, 앱이 색인에서 계산한 연결 목록을 보입니다.
   en: A concept note opens in the reading view, and "Edit" opens a live editor. Edits save on their own. Info uses the same form as notes and shows the link lists that the app computes from the index.
 code:
+  - apps/web/src/notePictures.ts
   - apps/web/src/ConceptNotes.tsx
   - apps/web/src/ConceptEditor.tsx
   - apps/web/src/ConceptNoteSide.tsx
@@ -31,6 +32,7 @@ code:
   - apps/web/src/Library.tsx
 ---
 <!-- ko -->
+- Markdown 본문을 고칠 때 **그림 삽입**으로 파일을 고르거나, 본문에 끌어놓거나, 복사한 그림을 붙여넣으세요(Windows Ctrl+V). PNG, JPG, SVG를 그림 목록에 저장하고 본문에 링크를 넣습니다. 실행 취소는 링크만 지웁니다.
 - 기본은 읽기 화면입니다. 「수정」은 바로 보이는 편집기를 엽니다. 보기는 원문 · 원문 | 미리보기 · 바로 보기 셋입니다.
 - 편집기에서 줄 맨 앞이나 띄어쓰기 뒤의 「/」 또는 ⌘K는 명령 메뉴를 엽니다. 「[[」는 개념을, 「[@」는 출처를 찾습니다.
 - 고치는 동안 앱이 저절로 저장합니다. ⌘S는 바로 저장하고 편집을 이어 갑니다. Esc는 편집을 마치고 읽기 화면으로 갑니다.
@@ -71,6 +73,7 @@ code:
   - 출처: 피드백 12/27 00:19 (시안에서 안 C를 진행)
 
 <!-- en -->
+- While editing Markdown, choose **Insert image**, drop a file into the text, or paste a copied picture (Ctrl+V on Windows). The editor saves PNG, JPG and SVG files in Figures and inserts links. Undo removes only the links.
 - The reading view is the default. "Edit" opens a live editor. There are three views: Source, Source | Preview, and Live.
 - In the editor, "/" at the start of a line or after a space, or ⌘K, opens the command menu. "[[" finds concepts and "[@" finds sources.
 - The app saves on its own while the user edits. ⌘S saves at once and keeps editing. Esc ends editing and goes to the reading view.
