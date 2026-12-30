@@ -148,9 +148,9 @@ export class FeedbackCardChats extends CentralChats {
     const { body } = guideEdits(doc.body, b)
     await door.check?.(c.rid, b.file, body, doc.hash)
     if (b.replaces && doc.fresh !== 'decision') throw new WorkbenchError(400, t('replaces는 새 결정을 낼 때만 씁니다', 'replaces is only for a new decision'))
-    const { card, opened } = openGuideCard(c, b, doc, b.replaces ? await door.replaced?.(c.rid, b.replaces) : undefined, door.safety?.(b.file, body))
+    const { card, opened, replaced } = openGuideCard(c, b, doc, b.replaces ? await door.replaced?.(c.rid, b.replaces) : undefined, door.safety?.(b.file, body), this.guidesBusy)
     if (opened) this.touch(c)
-    return { card: card.id, chat: c.id }
+    return { card: card.id, chat: c.id, ...(replaced && { replaced }) }
   }
 
   /**
