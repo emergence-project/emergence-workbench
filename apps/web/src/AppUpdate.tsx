@@ -137,13 +137,16 @@ async function waitForRestart(old: AppStatus): Promise<boolean> {
   return false
 }
 
-/** 쉴 때 다시 시작: 서버가 처리 중인 일이 있거나 빌드해 둔 새 버전이 없으면 거절하고, 그때는 다음에 다시 본다 */
-async function restartWhenIdle(): Promise<void> {
+/**
+ * 저절로 다시 시작을 청한다. 쓰는 중(idle = false)이면 서버가 설정 › 동기화의 간격이 지났을 때만 받는다 (명세 162).
+ * 서버가 처리 중인 일이 있거나 빌드해 둔 새 버전이 없으면 거절하고, 그때는 다음에 다시 본다
+ */
+async function askRestart(idle: boolean): Promise<void> {
   const status = state.status
   if (!status?.prepared || state.phase !== 'idle' || anyPending()) return
-  const res = await req('/api/app/restart', { method: 'POST' }).catch(() => null)
+  const res = await req('/api/app/restart', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idle }) }).catch(() => null)
   if (!res?.ok) return
-  set({ phase: 'restarting', message: t('쉬는 동안 새 버전으로 다시 시작합니다', 'Restarting into the new version while idle') })
+  set({ phase: 'restarting', message: idle ? t('쉬는 동안 새 버전으로 다시 시작합니다', 'Restarting into the new version while idle') : t('새 버전으로 다시 시작합니다', 'Restarting into the new version') })
   if (!(await waitForRestart(status))) { set({ phase: 'idle' }); await checkAppUpdate(); set({ failed: RESTART_TIMEOUT }) }
 }
 
@@ -312,7 +315,7 @@ export function AppUpdateRail() {
     const idle = setInterval(() => {
       // 새 화면 읽기를 미룬 창(적던 글이 있음)도 쉴 때의 다시 시작은 건다: 미룬 동안 받아 둔 새 버전이 기다리지 않게
       if (newScreen(state.status) && Date.now() - lastInput >= SCREEN_IDLE_MS && !holdsWork()) reloadScreen()
-      else if (Date.now() - lastInput >= IDLE_RESTART_MS) void restartWhenIdle()
+      else void askRestart(Date.now() - lastInput >= IDLE_RESTART_MS)
     }, IDLE_CHECK_MS)
     return () => {
       clearInterval(timer); clearInterval(idle)

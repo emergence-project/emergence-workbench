@@ -24,6 +24,18 @@ describe('동기화 설정', () => {
     await app.close()
   })
 
+  it('일하는 중에 다시 켜는 간격: 처음에는 45분, 고를 수 있는 값만 받고 다른 칸을 바꿔도 남는다 (명세 162)', async () => {
+    const app = buildApp({ configDir: path.join(tmp, 'r') })
+    const get = async () => (await app.inject({ method: 'GET', url: '/api/settings/sync' })).json().restart
+    const put = (payload: Record<string, unknown>) => app.inject({ method: 'PUT', url: '/api/settings/sync', payload })
+    expect(await get()).toBe(2700)
+    for (const v of [0, 1800, 10800, 'idle']) expect((await put({ restart: v })).json().restart).toBe(v)
+    for (const v of [5, 'never', null]) expect((await put({ restart: v })).json().restart).toBe('idle')
+    await put({ pull: { every: 900 } })
+    expect(await get()).toBe('idle')
+    await app.close()
+  })
+
   it('저장한 값은 다시 켜도 남는다', async () => {
     const app = buildApp({ configDir: path.join(tmp, 'a'), researchAutoPullMs: 600_000 })
     expect((await app.inject({ method: 'GET', url: '/api/settings/sync' })).json().pull).toEqual({ mode: 'auto', every: 900 })

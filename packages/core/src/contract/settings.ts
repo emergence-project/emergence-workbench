@@ -7,7 +7,7 @@ import { UI_OPTIONS, type UiPatch, type UiSettings as UiSettingsType } from '../
 import { GRID_MAX_H, layoutCols, LAYOUT_WIDGETS, WIDGET_AMOUNTS, WIDGET_PERIODS, WIDGET_VIEWS, type LayoutKind } from '../home-layout.js'
 import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_PCTS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SCREEN_EVERY, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
 import { CHAT_ENVS, CONV_KINDS, type ChatEnv } from '../agent-kinds.js'
-import { SYNC_MODES } from '../sync-settings.js'
+import { RESTART_EVERY, SYNC_MODES } from '../sync-settings.js'
 import { AgentId } from './agentChatsItems.js'
 import { MY_GUIDE_IDS } from '../guide.js'
 
@@ -153,11 +153,13 @@ export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSetti
 const SyncChoice = z.object({ mode: z.enum(SYNC_MODES), every: z.number().int().positive() }).strict()
 export const SyncSettingsView = z.object({
   publish: SyncChoice, pull: SyncChoice, update: SyncChoice,
+  /** 일하는 중에 새 버전으로 다시 켜는 간격 (초, 0 = 준비되면 바로, idle = 쉴 때만. 명세 162) */
+  restart: z.literal(RESTART_EVERY),
   /** 개발용 예제 모드 · 개인 저장소 없음 · 앱 사본이 아님 등으로 그 일을 하지 않으면 false */
   available: z.object({ publish: z.boolean(), pull: z.boolean(), update: z.boolean() }).strict(),
 }).strict()
 /** 바꿀 칸만 보낸다. 고를 수 없는 값은 서버(normalizeSyncSettings)가 무시한다 */
-export const SyncSettingsBody = z.custom<Partial<Record<'publish' | 'pull' | 'update', { mode?: string; every?: number }>>>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
+export const SyncSettingsBody = z.custom<Partial<Record<'publish' | 'pull' | 'update', { mode?: string; every?: number }>> & { restart?: number | string }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
 export type SyncSettingsView = z.infer<typeof SyncSettingsView>
 export type SyncSettingsBody = z.input<typeof SyncSettingsBody>
 export type AgentSettings = z.infer<typeof AgentSettings>
