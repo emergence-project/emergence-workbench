@@ -117,6 +117,9 @@ notes:                                    # 노트의 복습
 - 폰의 「대화 보기」는 그 대화의 화면으로 간다.
 
 **PR 3.** 명세 175의 PR 3과 같은 저장 방식을 쓴다. 장의 「읽을 것」에 작업물의 이름과 앱 주소를 적고, 장의 「작업물」은 그 주소를 카드로 보인다.
+- 주소는 `#/r/<프로젝트>/outputs/<작업물>`이다. 새 칸이 없으므로 옛 앱에서는 「읽을 것」에 이름과 주소로 보인다. 남은 것으로 세지 않게 `done: true`로 적는다.
+- 장에 이은 작업물은 「읽을 것」의 목록과 남은 수에서 뺀다. 도구 `study_chapter`도 따로 적는다.
+- 작업물은 프로젝트에 그대로 있다. 삭제했거나 이 컴퓨터에 없는 프로젝트의 것은 적어 둔 이름과 까닭을 보이고, 사용자가 장에서 제거한다.
 
 **PR 4.** 만들기 전에 노트 복습의 화면을 시안으로 먼저 보인다.
 - 문제 카드는 명세 176의 퀴즈 카드(#2234)의 모양과 답하기를 다시 쓴다. #2234를 먼저 사용자와 검토한다. 저장 · 다시 풀기 · 결과 기록 · 복습 날짜는 새로 만든다.
@@ -132,6 +135,7 @@ notes:                                    # 노트의 복습
 - C6. 사용자가 실제 책으로 목록과 주제 화면을 본다. (사용자 확인)
   - 해 보기: 레일의 「공부」에서 「목록」을 누르고 주제를 연다 · 화면 #/library/study/list
 - C7. 장에 더한 작업물이 그 장의 내용에 보이고, 누르면 앱 안에서 열린다. (시험)
+  - 근거: `scripts/shots/study-topic.mjs`의 study-outputs, `apps/web/src/Study.test.ts`, `packages/core/src/study.test.ts`
 - C8. 인터뷰의 초안은 「이대로 만들기」를 누르기 전에는 파일로 남지 않는다. (시험)
   - 근거: `apps/server/src/agentStudyCard.test.ts`, `scripts/shots/study-talk.mjs`의 study-new-topic
 - C9. 목차에서 장을 누르면 오른쪽에 그 장의 내용이 열리고, 목차와 내용은 따로 스크롤된다. (시험)
@@ -157,6 +161,7 @@ notes:                                    # 노트의 복습
 - 새 대화에 주제 설명 붙이기: `apps/web/src/ChatChips.tsx`, `apps/web/src/AgentChats.tsx`
 - 형식과 소개: `packages/core/src/study.ts`, `packages/core/src/contract/study.ts`, `docs/repo-format.md`, `docs/about/knowledge/study.md`
 - 인터뷰와 목차 조율(PR 2): `packages/core/src/contract/studyCard.ts`, `apps/server/src/agentStudyCard.ts`, `apps/server/src/routes/agentStudyCard.ts`, `apps/server/src/mcpTalk.ts`, `apps/web/src/StudyTalk.tsx`, `apps/web/src/StudyTalkLine.tsx`, `apps/web/src/AgentChatItems.tsx`, `apps/web/src/ConceptNotes.tsx`
+- 장의 작업물(PR 3): `apps/web/src/StudyOutputs.tsx`, `packages/core/src/study.ts`, `apps/server/src/mcpLibraryReads.ts`
 - 시험: `scripts/shots/study-topic.mjs`, `scripts/shots/study-talk.mjs`, `scripts/shots/screens.mjs`
 - 고위험: 없음
 
