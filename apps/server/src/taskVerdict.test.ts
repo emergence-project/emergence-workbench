@@ -231,6 +231,27 @@ describe('C3 · 판정은 사용자만', () => {
     expect(front(id).claims![0]).toMatchObject({ 'later-field': 'keep', verdict: 'discard' })
     expect(front(id).claims![1]).toEqual(other)
   })
+  it('같은 주장의 판정이 다른 화면에서 바뀌었으면 옛 화면의 판정은 409이고 파일이 그대로다. 다시 읽으면 받는다', async () => {
+    const id = await make([]); const { seen } = await mark1(id)
+    const old = (verdict: string, more = {}) => send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict, seen, ...more })
+    await ok(old('discard', { reason: '계산 오류' })); const kept = text(id)
+    const r = await old('approve')
+    expect([r.statusCode, r.json().error]).toEqual([409, expect.stringContaining('이 주장의 판정이 바뀌었습니다')])
+    expect(text(id)).toBe(kept)
+    // 바뀌었다가 같은 판정으로 돌아와도 그사이의 판정을 보지 못한 화면이다
+    const once = (await mark1(id)).seen
+    await ok(judge(id)); await ok(judge(id, 'discard', { reason: '계산 오류' }))
+    expect((await send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict: 'approve', seen: once })).statusCode).toBe(409)
+    await ok(judge(id))
+  })
+  it('두 화면이 동시에 판정하면 하나만 저장한다. 다른 주장의 판정은 막지 않는다', async () => {
+    const id = await report({ title: 'Two screens', summary: '결론', claims: { add: [claim(), claim()] } })
+    const [a, b] = (await marks(id)).claims.map((c) => c.seen)
+    const post = (cid: string, verdict: string, seen: string | undefined) => send('POST', `/tasks/${id}/claims/${cid}/verdict`, { verdict, seen })
+    const both = await Promise.all([post('C-01', 'approve', a), post('C-01', 'discard', a)])
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 409])
+    await ok(post('C-02', 'approve', b))
+  })
 })
 
 describe('C4 · 판정 때 적는 지문', () => {
