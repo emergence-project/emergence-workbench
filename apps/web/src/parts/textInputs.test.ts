@@ -19,7 +19,7 @@ const EXEMPT: Record<string, { n: number; why: string }> = {
   'AboutFix.tsx': { n: 1, why: '앱 소개의 원문: 글자 그대로 견준다' },
   'network/PersonEditDialog.tsx': { n: 1, why: '이메일 주소를 한 줄에 하나' },
   'TaskTitle.tsx': { n: 1, why: '작업의 제목: 한 줄인 글이 칸 폭에서 줄만 바뀐다. Enter는 저장이고 목록과 @ 링크가 없다' },
-  'Study.tsx': { n: 1, why: '장 · 회차 이름을 한 줄에 하나' },
+  'StudyDialogs.tsx': { n: 1, why: '목차를 한 줄에 장 하나' },
   'FeedbackSend.tsx': { n: 1, why: '공개 이슈의 본문: 내 노트 · 파일의 이름과 경로를 넣지 않는다' },
   'FeedbackSpecRows.tsx': { n: 1, why: '보고서의 제목 · 완료 조건 · 범위: 한 줄에 하나' },
   'noteInfoParts.tsx': { n: 1, why: '노트의 요약: 링크를 그리지 않으므로 목록 쓰기(useListText)만 한다' },

@@ -1,5 +1,4 @@
 ---
-status: 작성 중
 area: [노트]
 goal: 2026-12-24-vision
 summary: "공부에 주제 목록을 두고, 주제 화면 하나에서 다음에 할 것 · 설명 · 자료 · 목차 · 문제와 복습을 봅니다."
@@ -146,9 +145,11 @@ notes:                                    # 노트의 복습
 
 ## 10. 건드릴 영역
 
-- 서버: `apps/server/src/study.ts`, `apps/server/src/routes/study.ts`
-- 화면: `apps/web/src/Study.tsx`, `apps/web/src/styles/study.css`, `apps/web/src/router.ts`, `apps/web/src/globalPages.tsx`, `apps/web/src/phone/screen.ts`, `apps/web/src/api/study.ts`
-- 형식과 소개: `packages/core/src/contract/study.ts`, `docs/repo-format.md`, `docs/about/knowledge/study.md`
+- 서버: `apps/server/src/study.ts`, `apps/server/src/routes/study.ts`, `apps/server/src/mcpLibraryReads.ts`(에이전트가 주제 설명을 읽는 도구), `apps/server/src/libraryWatch.ts`와 `apps/server/src/watcher.ts`(에이전트가 고친 주제 파일을 화면에 알림)
+- 화면: `apps/web/src/Study.tsx`, `apps/web/src/StudyList.tsx`, `apps/web/src/StudyTopic.tsx`, `apps/web/src/StudyViews.tsx`, `apps/web/src/StudyDialogs.tsx`, `apps/web/src/StudyParts.tsx`, `apps/web/src/studyModel.ts`, `apps/web/src/studyData.ts`, `apps/web/src/styles/study.css`, `apps/web/src/router.ts`, `apps/web/src/globalPages.tsx`, `apps/web/src/phone/screen.ts`, `apps/web/src/api/study.ts`, `apps/web/src/App.tsx`
+- 새 대화에 주제 설명 붙이기: `apps/web/src/ChatChips.tsx`, `apps/web/src/AgentChats.tsx`
+- 형식과 소개: `packages/core/src/study.ts`, `packages/core/src/contract/study.ts`, `docs/repo-format.md`, `docs/about/knowledge/study.md`
+- 시험: `scripts/shots/study-topic.mjs`, `scripts/shots/screens.mjs`
 - 고위험: 없음
 
 ## 11. 참고
@@ -159,4 +160,4 @@ notes:                                    # 노트의 복습
 
 ## 12. 승인
 
-승인 전
+2026-12-30, 사용자: 「최종적으로 꼼꼼하게 점검하고 문제없으면 만들자.」. 시안과 이 명세를 보인 뒤의 답이다. 점검에서 막는 문제가 없었다. 칸 `81636e919df7`

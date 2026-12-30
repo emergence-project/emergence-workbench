@@ -38,7 +38,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - 폰 폭에서는 단추가 44px, 주된 단추가 48px, 보조 단추가 36px이고, 본문 글자는 16px, 가장 작은 글자는 12px입니다. 글의 「승인」 같은 결정 단추는 아래 탭 바로 위에 고정됩니다.
 - 아래에서 올라온 시트는 바깥 · × · 뒤로 가기 · Esc로 닫힙니다. 카드의 「질문」으로 열면 의견 종류가 질문으로 골라져 있습니다. 자동 처리를 켰으면 종류 없이 대화에 바로 묻습니다(12/23).
 - **에이전트** 탭은 답을 기다림 · 일하는 중 · 최근으로 묶은 대화 목록이고, 줄을 누르면 맥과 같은 대화가 이어집니다. 새 대화는 ＋로 시작합니다. 앱 고치기 대화의 답할 것은 관리 › 피드백에 있습니다.
-- **라이브러리** 탭은 지식 · 논문 · 작업물과 이어 보기, **공부** 탭은 책 · 강의 목록입니다.
+- **라이브러리** 탭은 지식 · 논문 · 작업물과 이어 보기, **공부** 탭은 공부 현황과 주제 목록입니다.
 - **＋ 메모**는 프로젝트 기록(메모 · 할 일 · 질문)을 남기고, 지금 보는 프로젝트가 먼저 골라져 있습니다(끝난 프로젝트여도). 탭의 첫 화면에서는 ＋로, 안쪽 화면에서는 ⋯의 「메모 남기기」로 엽니다. 프로젝트 화면의 ⋯에는 새 대화 · 할 일 더하기 · 질문하기도 있습니다. 저장하지 않고 닫은 메모는 다시 열면 적던 프로젝트 그대로 남아 있습니다.
 ### 목적
 - 연구실 밖에서는 사용자의 판단을 기다리는 일과 에이전트 대화에 닿을 수 없어, 맥 앞에 돌아올 때까지 일이 멈춥니다.
@@ -102,7 +102,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - At phone width buttons are 44px, main buttons 48px and secondary buttons 36px; body text is 16px and the smallest text 12px. Decision buttons such as Approve on a doc stay fixed right above the tabs.
 - A sheet from the bottom closes by tapping outside, ×, going back or Esc. Opened with a card's Question button, the kind of answer starts on Question. With auto handling on, the user asks right in the conversation without a kind (12/23).
 - The **Agents** tab lists conversations as Waiting for you · Working · Recent; a row continues the same conversation as on the Mac, and ＋ starts a new one. What to answer in app-fix conversations is in Manage › Feedback.
-- The **Library** tab has knowledge, papers and outputs with Continue, and the **Study** tab lists books and courses.
+- The **Library** tab has knowledge, papers and outputs with Continue, and the **Study** tab has the study overview and the list of topics.
 - **＋ Memo** leaves a project record (memo · to-do · question), with the project the user is looking at chosen first (even a finished one). It opens from ＋ on a tab's first screen and from "Write a memo" in ⋯ on an inner screen. ⋯ on a project screen also has New conversation, Add a to-do and Ask a question. A memo closed without saving is still there, with its project, when the sheet opens again.
 ### Purpose
 - Away from the lab the user cannot reach the work waiting for their decision or their agent conversations, so work stops until they are back at the Mac.

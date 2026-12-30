@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import type { ConceptRow } from '@rw/core/contract/concepts'
-import { StudyKind as KindSchema, StudyState as StateSchema, type StudyBook, type StudyBookRow, type StudyCheckBody, type StudyKind, type StudyRead, type StudyState } from '@rw/core/contract/study'
-import { isConceptId, localDate } from '@rw/core'
+import { StudyDue as DueSchema, StudyKind as KindSchema, StudyState as StateSchema, type NewStudyBookBody, type SaveStudyBookBody, type StudyAbout, type StudyBook, type StudyBookRow, type StudyCheckBody, type StudyDue, type StudyKind, type StudyRead, type StudyRef, type StudyState, type StudyStateBody } from '@rw/core/contract/study'
+import { conceptBaseName, isConceptId, localDate, STUDY_ABOUT, STUDY_MAIN_REF } from '@rw/core'
 import { EMPTY_NOTE } from './conceptNotes.js'
 import { parseBib, type BibEntry } from './materials.js'
 import { hashOf, writeAtomic } from './fsutil.js'
@@ -11,9 +11,10 @@ import { ConflictError, WorkbenchError } from './workbench.js'
 import { t } from './i18n.js'
 
 /**
- * 공부: 책 · 강의 하나가 라이브러리 study/<id>.yaml 하나 (11/10 사용자 결정 "공부는 지식 라이브러리에", 안 A).
+ * 공부: 주제 하나가 라이브러리 study/<id>.yaml 하나 (11/10 사용자 결정 "공부는 지식 라이브러리에", 안 A · 명세 181).
  * 장(회차)마다 상태(아직 · 읽는 중 · 끝), 학습 목표, 체크리스트 셋(읽을 것 · 개념노트 · 할 일)을 적는다(11/11 "회차별 계획").
  * 정리는 개념노트에 쌓이고, 이 파일은 계획과 진도만 가진다. 형식은 docs/repo-format.md §10.6.
+ * 앱이 모르는 칸은 extra에 담아 두었다가 그대로 다시 적는다 (명세 181 C15).
  */
 
 const ID = /^[a-z0-9][a-z0-9-]{0,80}$/
@@ -24,16 +25,20 @@ const fileOf = (lib: string, id: string) => {
   if (!ID.test(id)) throw new WorkbenchError(400, t('공부 id는 영문 소문자 · 숫자 · 하이픈입니다', 'Study IDs use lowercase letters, digits and hyphens'))
   return path.join(dir(lib), `${id}.yaml`)
 }
+const noTopic = () => new WorkbenchError(404, t('없는 주제입니다', 'No such topic'))
 const needLib = (lib: string | undefined): string => {
   if (!lib) throw new WorkbenchError(409, t('지식 라이브러리가 없습니다', 'There is no knowledge library'))
   return lib
 }
 
-interface RawRead { key?: string; at?: string; text?: string; url?: string; done: boolean }
-interface RawConcept { id: string; done: boolean }
-interface RawTodo { text: string; done: boolean }
-interface RawChapter { title: string; state: StudyState; days: string[]; goals: string[]; read: RawRead[]; concepts: RawConcept[]; do: RawTodo[] }
-interface RawBook { title: string; kind: StudyKind; subject?: string; source?: string; chapters: RawChapter[] }
+/** 앱이 모르는 칸. 없으면 이 칸도 없다 */
+interface Extra { extra?: Record<string, unknown> }
+interface RawRead extends Extra { key?: string; at?: string; text?: string; url?: string; done: boolean }
+interface RawConcept extends Extra { id: string; done: boolean }
+interface RawTodo extends Extra { text: string; done: boolean }
+interface RawRef extends Extra { key?: string; text?: string; url?: string; use?: string }
+interface RawChapter extends Extra { title: string; group?: string; state: StudyState; days: string[]; goals: string[]; read: RawRead[]; concepts: RawConcept[]; do: RawTodo[] }
+interface RawBook extends Extra { title: string; kind: StudyKind; summary?: string; due?: StudyDue; from?: string; about: StudyAbout; aboutExtra?: Record<string, unknown>; source?: string; refs: RawRef[]; read: RawRead[]; do: RawTodo[]; chapters: RawChapter[] }
 
 const kindOf = (v: unknown): StudyKind => KindSchema.safeParse(v).data ?? '책'
 const stateOf = (v: unknown): StudyState => StateSchema.safeParse(v).data ?? '아직'
@@ -42,22 +47,48 @@ const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : undefined)
 
+/** 아는 칸을 뺀 나머지 */
+const rest = (o: Record<string, unknown>, known: readonly string[]): Record<string, unknown> | undefined => {
+  const left = Object.entries(o).filter(([k]) => !known.includes(k))
+  return left.length ? Object.fromEntries(left) : undefined
+}
+const withRest = (o: Record<string, unknown>, known: readonly string[]): Extra => { const extra = rest(o, known); return extra ? { extra } : {} }
+
 /** 읽을 것: {key, at} 또는 {text, url}. 글자 하나면 bib 키 모양일 때 키, 아니면 글로 본다 */
 function readOf(v: unknown): RawRead | null {
   if (typeof v === 'string') return BIB_KEY.test(v.trim()) ? { key: v.trim(), done: false } : v.trim() ? { text: v.trim(), done: false } : null
   const r = rec(v)
   const key = str(r.key); const text = str(r.text)
   if (!(key && BIB_KEY.test(key)) && !text) return null
-  return { ...(key && BIB_KEY.test(key) && { key }), ...(str(r.at) && { at: str(r.at) }), ...(text && { text }), ...(str(r.url) && { url: str(r.url) }), done: r.done === true }
+  return { ...(key && BIB_KEY.test(key) && { key }), ...(str(r.at) && { at: str(r.at) }), ...(text && { text }), ...(str(r.url) && { url: str(r.url) }), done: r.done === true, ...withRest(r, ['key', 'at', 'text', 'url', 'done']) }
 }
 function conceptOf(v: unknown): RawConcept | null {
   const r = typeof v === 'string' ? { id: v } : rec(v)
-  return typeof r.id === 'string' && isConceptId(r.id) ? { id: r.id, done: 'done' in r && r.done === true } : null
+  return typeof r.id === 'string' && isConceptId(r.id) ? { id: r.id, done: 'done' in r && r.done === true, ...withRest(r, ['id', 'done']) } : null
 }
 function todoOf(v: unknown): RawTodo | null {
   const r = typeof v === 'string' ? { text: v } : rec(v)
   const text = str(r.text)
-  return text ? { text, done: 'done' in r && r.done === true } : null
+  return text ? { text, done: 'done' in r && r.done === true, ...withRest(r, ['text', 'done']) } : null
+}
+/** 참고 자료: {key, use} 또는 {text, url, use}. 글자 하나면 읽을 것과 같은 법으로 본다 */
+function refOf(v: unknown): RawRef | null {
+  if (typeof v === 'string') return BIB_KEY.test(v.trim()) ? { key: v.trim() } : v.trim() ? { text: v.trim() } : null
+  const r = rec(v)
+  const key = str(r.key); const text = str(r.text); const url = str(r.url); const use = str(r.use)
+  if (!(key && BIB_KEY.test(key)) && !text && !url) return null
+  return { ...(key && BIB_KEY.test(key) && { key }), ...(text && { text }), ...(url && { url }), ...(use && { use }), ...withRest(r, ['key', 'text', 'url', 'use']) }
+}
+/** 끝낼 날: {date, name} 또는 날짜 하나 */
+function dueOf(v: unknown): StudyDue | undefined {
+  const r = typeof v === 'string' ? { date: v } : rec(v)
+  const name = 'name' in r ? str(r.name) : undefined
+  return DueSchema.safeParse({ date: r.date, ...(name && { name }) }).data
+}
+const linesOf = (v: unknown): string[] => (Array.isArray(v) ? some(v.map((x) => str(x) ?? null)) : some([str(v) ?? null]))
+const aboutOf = (v: unknown): StudyAbout => {
+  const r = rec(v)
+  return Object.fromEntries(STUDY_ABOUT.flatMap((k) => { const l = linesOf(r[k]); return l.length ? [[k, l]] : [] }))
 }
 /** 공부한 날: 날짜 꼴만, 겹치지 않게 오래된 것부터 (YAML은 따옴표 없는 날짜도 글자로 준다) */
 const daysOf = (v: unknown): string[] => [...new Set(arr(v).map(String).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort()
@@ -74,15 +105,18 @@ export function parseStudy(text: string, id: string): RawBook {
   const chapters = arr(o.chapters).map((c): RawChapter => {
     if (typeof c === 'string') return { title: c, state: '아직', days: [], goals: [], read: [], concepts: [], do: [] }
     const r = rec(c)
-    return { title: String(r.title ?? ''), state: stateOf(r.state), days: daysOf(r.days), goals: some(arr(r.goals).map((g) => str(g) ?? null)),
-      read: some(arr(r.read).map(readOf)), concepts: some(arr(r.concepts).map(conceptOf)), do: some(arr(r.do).map(todoOf)) }
+    return { title: String(r.title ?? ''), ...(str(r.group) && { group: str(r.group) }), state: stateOf(r.state), days: daysOf(r.days), goals: some(arr(r.goals).map((g) => str(g) ?? null)),
+      read: some(arr(r.read).map(readOf)), concepts: some(arr(r.concepts).map(conceptOf)), do: some(arr(r.do).map(todoOf)), ...withRest(r, ['title', 'group', 'state', 'days', 'goals', 'read', 'concepts', 'do']) }
   })
-  return { title: typeof o.title === 'string' && o.title.trim() ? o.title : id, kind: kindOf(o.kind), ...(str(o.subject) && { subject: str(o.subject) }),
-    ...(typeof o.source === 'string' && o.source && { source: o.source }), chapters }
+  const due = dueOf(o.due); const aboutExtra = rest(rec(o.about), STUDY_ABOUT)
+  return { title: typeof o.title === 'string' && o.title.trim() ? o.title : id, kind: kindOf(o.kind), ...(str(o.summary) && { summary: str(o.summary) }),
+    ...(due && { due }), ...(str(o.from) && { from: str(o.from) }), about: aboutOf(o.about), ...(aboutExtra && { aboutExtra }),
+    ...(typeof o.source === 'string' && o.source && { source: o.source }), refs: some(arr(o.refs).map(refOf)), read: some(arr(o.read).map(readOf)), do: some(arr(o.do).map(todoOf)), chapters,
+    ...withRest(o, ['title', 'kind', 'summary', ...(due ? ['due'] : []), 'from', 'about', 'source', 'refs', 'read', 'do', 'chapters']) }
 }
 
-/** 아직 없는 개념노트의 이름: id의 하이픈을 띄어 쓰고 첫 글자를 크게 (이 제목으로 만들면 같은 id가 된다) */
-export const planTitle = (id: string) => id.replace(/[-_.]+/g, ' ').replace(/^./, (c) => c.toUpperCase())
+/** 아직 없는 개념노트의 이름: 경로 id(`concepts/비용 산정`)는 파일 이름 그대로, 영문 id는 하이픈을 띄어 쓰고 첫 글자를 크게 */
+export const planTitle = (id: string) => id.includes('/') ? conceptBaseName(id) : id.replace(/[-_.]+/g, ' ').replace(/^./, (c) => c.toUpperCase())
 
 /** 화면에 보일 짧은 문헌 이름: 첫 저자 성(둘이면 둘, 셋 넘으면 외) + 연도 */
 export function bibLabel(e: Pick<BibEntry, 'author' | 'editor' | 'year' | 'title'>): string {
@@ -100,82 +134,101 @@ export function listStudy(lib: string | undefined, rows?: (ids: string[]) => Con
   const raw = files.map((f) => { const id = f.slice(0, -5); return { id, b: parseStudy(fs.readFileSync(path.join(d, f), 'utf8'), id) } })
   // 색인을 주지 않으면(책 id만 볼 때) 없는 노트를 세지 않는다
   const have = rows && new Set(rows([...new Set(raw.flatMap(({ b }) => b.chapters.flatMap((c) => c.concepts.map((x) => x.id))))]).map((r) => r.id))
-  const books = raw.map(({ id, b }): StudyBookRow => ({ id, title: b.title, kind: b.kind, ...(b.subject && { subject: b.subject }),
+  const books = raw.map(({ id, b }): StudyBookRow => ({ id, title: b.title, kind: b.kind, ...(b.summary && { summary: b.summary }), ...(b.due && { due: b.due }),
     chapters: b.chapters.length, done: b.chapters.filter((c) => c.state === '끝').length,
     parts: b.chapters.map((c) => ({ title: c.title, state: c.state, days: c.days, ...(c.goals[0] && { goal: c.goals[0] }), notes: c.concepts.length,
-      todo: c.do.filter((x) => !x.done).map((x) => x.text), missing: have ? c.concepts.filter((x) => !have.has(x.id)).map((x) => ({ id: x.id, title: planTitle(x.id) })) : [] })) }))
+      todo: c.do.filter((x) => !x.done).map((x) => x.text), missing: have ? c.concepts.filter((x) => !have.has(x.id)).map((x) => ({ id: x.id, title: planTitle(x.id) })) : [] })), todo: b.do.filter((x) => !x.done).map((x) => x.text) }))
   return { enabled: true, books: books.sort((a, b) => a.title.localeCompare(b.title)) }
 }
 
 export function readStudy(lib: string | undefined, id: string, rows: (ids: string[]) => ConceptRow[]): StudyBook {
   const file = fileOf(needLib(lib), id)
-  if (!fs.existsSync(file)) throw new WorkbenchError(404, t('없는 책 · 강의입니다', 'No such book or lecture'))
+  if (!fs.existsSync(file)) throw noTopic()
   const text = fs.readFileSync(file, 'utf8')
   const b = parseStudy(text, id)
   const all = [...new Set(b.chapters.flatMap((c) => c.concepts.map((x) => x.id)))]
   const found = new Map(rows(all).map((r) => [r.id, r]))
   const bibFile = path.join(needLib(lib), 'references.bib')
-  const bib = b.chapters.some((c) => c.read.some((r) => r.key)) && fs.existsSync(bibFile) ? new Map(parseBib(fs.readFileSync(bibFile, 'utf8')).map((e) => [e.key, e])) : new Map<string, BibEntry>()
-  const readRow = (r: RawRead): StudyRead => {
+  // 옛 파일의 출처는 맨 앞의 주교재로 보인다. 사람이 참고 자료를 고칠 때 refs로 옮겨 적는다
+  const refs = b.source && !b.refs.some((r) => r.key === b.source) ? [{ key: b.source, use: STUDY_MAIN_REF }, ...b.refs] : b.refs
+  const bib = [...refs, ...b.read, ...b.chapters.flatMap((c) => c.read)].some((r) => r.key) && fs.existsSync(bibFile) ? new Map(parseBib(fs.readFileSync(bibFile, 'utf8')).map((e) => [e.key, e])) : new Map<string, BibEntry>()
+  const named = (r: { key?: string; text?: string; url?: string }) => {
     const e = r.key ? bib.get(r.key) : undefined
-    return { ...r, label: e ? bibLabel(e) : r.key ?? r.text ?? '', ...(e?.title && { title: e.title }), missing: !!r.key && !e }
+    return { label: e ? bibLabel(e) : r.key ?? r.text ?? r.url ?? '', ...(e?.title && { title: e.title }), missing: !!r.key && !e }
   }
+  const readRow = ({ extra: _, ...r }: RawRead): StudyRead => ({ ...r, ...named(r) })
+  const refRow = ({ extra: _, ...r }: RawRef): StudyRef => ({ ...r, ...named(r) })
+  const todoRow = ({ text: words, done }: RawTodo) => ({ text: words, done })
   return {
-    id, title: b.title, kind: b.kind, ...(b.subject && { subject: b.subject }), ...(b.source && { source: b.source }), hash: hashOf(text),
-    chapters: b.chapters.map((c) => ({ ...c, read: c.read.map(readRow), concepts: c.concepts.map(({ id: cid, done }) => {
+    id, title: b.title, kind: b.kind, ...(b.summary && { summary: b.summary }), ...(b.due && { due: b.due }), ...(b.from && { from: b.from }), about: b.about,
+    refs: refs.map(refRow), read: b.read.map(readRow), do: b.do.map(todoRow), hash: hashOf(text),
+    chapters: b.chapters.map(({ extra: _, ...c }) => ({ ...c, read: c.read.map(readRow), do: c.do.map(todoRow), concepts: c.concepts.map(({ id: cid, done }) => {
       const r = found.get(cid)
       return { id: cid, title: r?.title ?? planTitle(cid), checked: r?.checked ?? 'none', missing: !r, done, ...(r?.unfinished.includes(EMPTY_NOTE) && { empty: true as const }) }
     }) })),
   }
 }
 
-type ChapterIn = { title: string; state: StudyState; goals?: string[]; read?: { key?: string; at?: string; text?: string; url?: string; done?: boolean }[]; concepts: (string | { id: string; done?: boolean })[]; do?: (string | { text: string; done?: boolean })[] }
+type ReadIn = { key?: string; at?: string; text?: string; url?: string; done?: boolean }
+type TodoIn = string | { text: string; done?: boolean }
+type ChapterIn = { title: string; group?: string; state: StudyState; goals?: string[]; read?: ReadIn[]; concepts: (string | { id: string; done?: boolean })[]; do?: TodoIn[]; was?: number }
 
-function clean(input: { title: string; kind: StudyKind; subject?: string; source?: string; chapters: ChapterIn[] }): RawBook {
-  const title = input.title.trim()
+const badKey = (key: string) => new WorkbenchError(400, t(`bib 키가 아닙니다: ${key}`, `Not a bib key: ${key}`))
+const noEmpty = (xs: string[]) => xs.map((x) => x.trim().slice(0, 1000)).filter(Boolean)
+function cleanReads(xs: ReadIn[]): RawRead[] {
+  return some(xs.map((r) => { if (r.key !== undefined && !BIB_KEY.test(r.key.trim())) throw badKey(r.key); return readOf(r) }))
+}
+const cleanTodos = (xs: TodoIn[]): RawTodo[] => some(xs.map(todoOf)).map((d) => ({ ...d, text: d.text.slice(0, 300) }))
+function cleanTitle(v: string): string {
+  const title = v.trim()
   if (!title || title.length > 200) throw new WorkbenchError(400, t('제목을 200자 이내로 적어 주세요', 'Write a title of up to 200 characters'))
-  const subject = input.subject?.trim().slice(0, 80)
-  const source = input.source?.trim()
-  if (source && !BIB_KEY.test(source)) throw new WorkbenchError(400, t('출처 키가 bib 키 모양이 아닙니다', 'The source is not a bib key'))
-  if (input.chapters.length > 500) throw new WorkbenchError(400, t('장은 500개까지입니다', 'Up to 500 chapters'))
-  const chapters = input.chapters.map((c): RawChapter => {
+  return title
+}
+/** 보낸 장마다 고칠 장(was)도 함께 돌려준다 */
+function cleanChapters(xs: ChapterIn[]): { c: RawChapter; was?: number }[] {
+  if (xs.length > 500) throw new WorkbenchError(400, t('장은 500개까지입니다', 'Up to 500 chapters'))
+  return xs.map(({ was, ...c }) => {
     const concepts = c.concepts.map((x) => (typeof x === 'string' ? { id: x, done: false } : { id: x.id, done: x.done === true }))
     const bad = concepts.find((x) => !isConceptId(x.id))
     if (bad) throw new WorkbenchError(400, t(`개념노트 id가 아닙니다: ${bad.id}`, `Not a concept note ID: ${bad.id}`))
-    const read = (c.read ?? []).map((r) => {
-      if (r.key !== undefined && !BIB_KEY.test(r.key.trim())) throw new WorkbenchError(400, t(`bib 키가 아닙니다: ${r.key}`, `Not a bib key: ${r.key}`))
-      return readOf(r)
-    })
     const seen = new Set<string>()
-    return { title: c.title.trim().slice(0, 300), state: c.state, days: [],
+    const group = c.group?.trim().slice(0, 80)
+    return { c: { title: c.title.trim().slice(0, 300), ...(group && { group }), state: c.state, days: [],
       goals: (c.goals ?? []).map((g) => g.trim().slice(0, 300)).filter(Boolean),
-      read: some(read),
+      read: cleanReads(c.read ?? []),
       concepts: concepts.filter((x) => !seen.has(x.id) && !!seen.add(x.id)),
-      do: some((c.do ?? []).map(todoOf)).map((d) => ({ ...d, text: d.text.slice(0, 300) })) }
-  }).filter((c) => c.title || c.concepts.length || c.read.length || c.do.length || c.goals.length)
-  return { title, kind: input.kind, ...(subject && { subject }), ...(source && { source }), chapters }
+      do: cleanTodos(c.do ?? []) }, ...(was !== undefined && { was }) }
+  }).filter(({ c }) => c.title || c.concepts.length || c.read.length || c.do.length || c.goals.length)
 }
 
-/** 기본값(아직 · 빈 목록 · done: false)은 적지 않는다. 체크하지 않은 개념노트 · 할 일은 글자 하나로 */
-const dump = (b: RawBook) => YAML.stringify({ title: b.title, kind: b.kind, ...(b.subject && { subject: b.subject }), ...(b.source && { source: b.source }),
-  chapters: b.chapters.map((c) => ({ title: c.title, ...(c.state !== '아직' && { state: c.state }), ...(c.days.length && { days: c.days }),
+/** 기본값(아직 · 빈 목록 · done: false)은 적지 않는다. 체크하지 않은 개념노트 · 할 일은 글자 하나로. 앱이 모르는 칸은 뒤에 그대로 */
+const dumpRead = (r: RawRead) => ({ ...(r.key && { key: r.key }), ...(r.at && { at: r.at }), ...(r.text && { text: r.text }), ...(r.url && { url: r.url }), ...(r.done && { done: true }), ...r.extra })
+const dumpTodo = (d: RawTodo) => (d.done || d.extra ? { text: d.text, ...(d.done && { done: true }), ...d.extra } : d.text)
+const dump = (b: RawBook) => YAML.stringify({ title: b.title, kind: b.kind, ...(b.summary && { summary: b.summary }), ...(b.due && { due: b.due }), ...(b.from && { from: b.from }),
+  ...((Object.keys(b.about).length || b.aboutExtra) && { about: { ...b.about, ...b.aboutExtra } }), ...(b.source && { source: b.source }),
+  ...(b.refs.length && { refs: b.refs.map((r) => ({ ...(r.key && { key: r.key }), ...(r.text && { text: r.text }), ...(r.url && { url: r.url }), ...(r.use && { use: r.use }), ...r.extra })) }),
+  ...(b.read.length && { read: b.read.map(dumpRead) }), ...(b.do.length && { do: b.do.map(dumpTodo) }),
+  chapters: b.chapters.map((c) => ({ title: c.title, ...(c.group && { group: c.group }), ...(c.state !== '아직' && { state: c.state }), ...(c.days.length && { days: c.days }),
     ...(c.goals.length && { goals: c.goals }),
-    ...(c.read.length && { read: c.read.map((r) => ({ ...(r.key && { key: r.key }), ...(r.at && { at: r.at }), ...(r.text && { text: r.text }), ...(r.url && { url: r.url }), ...(r.done && { done: true }) })) }),
-    ...(c.concepts.length && { concepts: c.concepts.map((x) => (x.done ? { id: x.id, done: true } : x.id)) }),
-    ...(c.do.length && { do: c.do.map((d) => (d.done ? { text: d.text, done: true } : d.text)) }) })) }, { lineWidth: 0 })
+    ...(c.read.length && { read: c.read.map(dumpRead) }),
+    ...(c.concepts.length && { concepts: c.concepts.map((x) => (x.done || x.extra ? { id: x.id, ...(x.done && { done: true }), ...x.extra } : x.id)) }),
+    ...(c.do.length && { do: c.do.map(dumpTodo) }), ...c.extra })), ...b.extra }, { lineWidth: 0 })
 
-/** 제목에서 id를 만든다 (영문이 없으면 book-1 …) */
+/** 제목에서 id를 만든다 (영문이 없으면 topic · topic-2 …) */
 export function studySlug(title: string, taken: Set<string>): string {
-  const base = title.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'book'
+  const base = title.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'topic'
   let id = base; let n = 1
   while (taken.has(id)) id = `${base}-${++n}`
   return id
 }
 
-export function createStudy(lib: string | undefined, input: { title: string; kind: StudyKind; subject?: string; source?: string; chapters: string[] }): { id: string } {
+export function createStudy(lib: string | undefined, input: NewStudyBookBody): { id: string } {
   const root = needLib(lib)
-  const book = clean({ ...input, chapters: input.chapters.map((title) => ({ title, state: '아직', concepts: [] })) })
-  const taken = new Set(listStudy(root).books.map((b) => b.id))
+  const summary = input.summary?.trim().slice(0, 300)
+  const book: RawBook = { title: cleanTitle(input.title), kind: input.kind ?? '책', ...(summary && { summary }), ...(input.due && { due: dueOf(input.due) }), about: {}, refs: [], read: [], do: [],
+    chapters: cleanChapters(input.chapters.map((c) => ({ ...(typeof c === 'string' ? { title: c } : c), state: '아직', concepts: [] }))).map((x) => x.c).filter((c) => c.title) }
+  // 'list'는 목록 화면의 주소라 주제의 id로 쓰지 않는다
+  const taken = new Set(['list', ...listStudy(root).books.map((b) => b.id)])
   const id = studySlug(book.title, taken)
   fs.mkdirSync(dir(root), { recursive: true })
   writeAtomic(fileOf(root, id), dump(book))
@@ -183,45 +236,85 @@ export function createStudy(lib: string | undefined, input: { title: string; kin
 }
 
 const ticks = (c: RawChapter) => [...c.read, ...c.concepts, ...c.do].filter((x) => x.done).length
+/** 목록을 고쳐도 같은 항목의 모르는 칸은 남긴다. 같은 항목은 이름(키 · id · 글)으로 안다 */
+function keepExtra<T extends Extra>(before: T[], after: T[], name: (x: T) => string | undefined): T[] {
+  const left = before.filter((x) => x.extra)
+  return after.map((x) => {
+    const i = left.findIndex((o) => name(o) === name(x))
+    return i < 0 ? x : { ...x, extra: left.splice(i, 1)[0]!.extra }
+  })
+}
+const itemName = (x: { key?: string; text?: string; url?: string }) => x.key ?? x.text ?? x.url
+
 /**
- * 고치기 창은 공부한 날을 보내지 않는다. 앞 파일의 같은 장(제목이 같은 것, 제목만 고쳤으면 같은 차례의 것)에서 이어받고,
+ * 고치기 창은 공부한 날과 모르는 칸을 보내지 않는다. 앞 파일의 같은 장(was, 없으면 제목이 같은 것, 제목만 고쳤으면 같은 차례의 것)에서 이어받고,
  * 상태를 읽는 중 · 끝으로 바꾸었거나 체크가 늘었으면 오늘을 더한다
  */
-function carryDays(before: RawBook, after: RawBook): void {
-  const left = [...before.chapters]
-  const take = (c?: RawChapter) => { if (c) left.splice(left.indexOf(c), 1); return c }
-  const same = after.chapters.map((c) => take(left.find((x) => x.title === c.title)))
-  after.chapters.forEach((c, i) => {
-    const old = same[i] ?? take(left.find((x) => x === before.chapters[i]))
-    if (!old) return
-    c.days = old.days
-    if ((c.state !== old.state && c.state !== '아직') || ticks(c) > ticks(old)) studiedToday(c)
+function carryOver(before: RawChapter[], after: { c: RawChapter; was?: number }[]): RawChapter[] {
+  const left = [...before]
+  const take = (c?: RawChapter) => { const i = c ? left.indexOf(c) : -1; return i < 0 ? undefined : left.splice(i, 1)[0] }
+  const known = after.map(({ was }) => (was === undefined ? undefined : take(before[was])))
+  const told = after.some((x) => x.was !== undefined)
+  const same = after.map(({ c }, i) => known[i] ?? (told ? undefined : take(left.find((x) => x.title === c.title))))
+  return after.map(({ c }, i) => {
+    const old = same[i] ?? (told ? undefined : take(before[i]))
+    if (!old) return c
+    const next: RawChapter = { ...c, days: old.days, read: keepExtra(old.read, c.read, itemName), concepts: keepExtra(old.concepts, c.concepts, (x) => x.id), do: keepExtra(old.do, c.do, itemName), ...(old.extra && { extra: old.extra }) }
+    if ((c.state !== old.state && c.state !== '아직') || ticks(c) > ticks(old)) studiedToday(next)
+    return next
   })
 }
 
-export function saveStudy(lib: string | undefined, id: string, input: { title: string; kind: StudyKind; subject?: string; source?: string; chapters: ChapterIn[]; baseHash: string }): void {
+const openStudy = (lib: string | undefined, id: string) => {
   const file = fileOf(needLib(lib), id)
-  if (!fs.existsSync(file)) throw new WorkbenchError(404, t('없는 책 · 강의입니다', 'No such book or lecture'))
+  if (!fs.existsSync(file)) throw noTopic()
   const text = fs.readFileSync(file, 'utf8')
+  // 읽지 못한 파일을 빈 주제로 덮어쓰지 않는다
+  if (YAML.parseDocument(text).errors.length) throw new WorkbenchError(409, t('파일의 형식이 잘못되어 고칠 수 없습니다', 'The file has a format error and cannot be edited'))
+  return { file, text, b: parseStudy(text, id) }
+}
+
+/** 보낸 칸만 고친다 (명세 181 C3). 나머지 칸과 앱이 모르는 칸은 그대로다 */
+export function saveStudy(lib: string | undefined, id: string, input: SaveStudyBookBody): void {
+  const { file, text, b } = openStudy(lib, id)
   const now = hashOf(text)
   if (now !== input.baseHash) throw new ConflictError(t('그새 파일이 바뀌었습니다. 다시 읽고 고쳐 주세요', 'The file changed meanwhile. Read it again and edit'), now)
-  const book = clean(input)
-  carryDays(parseStudy(text, id), book)
-  writeAtomic(file, dump(book))
+  if (input.title !== undefined) b.title = cleanTitle(input.title)
+  if (input.kind) b.kind = input.kind
+  if (input.summary !== undefined) b.summary = input.summary.trim().slice(0, 300) || undefined
+  if (input.due !== undefined) b.due = input.due ? dueOf(input.due) : undefined
+  if (input.about) b.about = Object.fromEntries(STUDY_ABOUT.flatMap((k) => { const l = noEmpty(input.about![k] ?? []); return l.length ? [[k, l]] : [] }))
+  if (input.refs) {
+    for (const r of input.refs) if (r.key !== undefined && !BIB_KEY.test(r.key.trim())) throw badKey(r.key)
+    b.refs = keepExtra(b.refs, some(input.refs.map(refOf)), itemName)
+    b.source = undefined
+  }
+  if (input.read) b.read = keepExtra(b.read, cleanReads(input.read), itemName)
+  if (input.do) b.do = keepExtra(b.do, cleanTodos(input.do), itemName)
+  if (input.chapters) b.chapters = carryOver(b.chapters, cleanChapters(input.chapters))
+  writeAtomic(file, dump(b))
 }
 
 /** 체크 하나: 파일을 새로 읽어 그 칸만 바꾼다(다른 칸은 그대로라 baseHash 없이). 그새 그 줄이 바뀌었으면 409 */
 export function checkStudy(lib: string | undefined, id: string, input: StudyCheckBody): void {
-  const file = fileOf(needLib(lib), id)
-  if (!fs.existsSync(file)) throw new WorkbenchError(404, t('없는 책 · 강의입니다', 'No such book or lecture'))
-  const text = fs.readFileSync(file, 'utf8')
-  const b = parseStudy(text, id)
-  const ch = b.chapters[input.chapter]
-  const list = ch?.[input.list]
+  const { file, text, b } = openStudy(lib, id)
+  const ch = input.chapter === null ? undefined : b.chapters[input.chapter]
+  const list = input.chapter === null ? (input.list === 'concepts' ? undefined : b[input.list]) : ch?.[input.list]
   const it = list?.[input.index]
   const name = !it ? undefined : 'id' in it ? it.id : 'key' in it && it.key ? it.key : it.text
   if (!it || name !== input.item) throw new ConflictError(t('그새 파일이 바뀌었습니다. 다시 읽고 체크해 주세요', 'The file changed meanwhile. Read it again and check'), hashOf(text))
   it.done = input.done
-  if (input.done) studiedToday(ch!)
+  if (input.done && ch) studiedToday(ch)
+  writeAtomic(file, dump(b))
+}
+
+/** 장 하나의 상태. 체크처럼 파일을 새로 읽어 그 칸만 바꾼다 */
+export function setStudyState(lib: string | undefined, id: string, input: StudyStateBody): void {
+  const { file, text, b } = openStudy(lib, id)
+  const ch = b.chapters[input.chapter]
+  if (!ch || ch.title !== input.title) throw new ConflictError(t('그새 목차가 바뀌었습니다. 다시 읽고 바꿔 주세요', 'The outline changed meanwhile. Read it again and change'), hashOf(text))
+  if (ch.state === input.state) return
+  ch.state = input.state
+  if (input.state !== '아직') studiedToday(ch)
   writeAtomic(file, dump(b))
 }

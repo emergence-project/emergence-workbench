@@ -1,6 +1,5 @@
 title: Algebraic Topology
 kind: 책
-subject: Topology
 chapters:
   - {title: The fundamental group, state: 끝, days: [2026-11-28], goals: [Compute the fundamental group of the circle]}
   - {title: Covering spaces, state: 읽는 중, days: [2026-12-05], goals: [Match covering spaces with subgroups of the fundamental group], do: [List every covering of the circle]}

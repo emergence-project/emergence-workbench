@@ -271,6 +271,16 @@ describe('study_chapter', () => {
     expect(two.text).toBe('2 chapters of fruit match "common". Pass one number:\n2. Common fruit (읽는 중)\n3. Common errors (아직)')
   })
 
+  it('without a chapter it gives the topic description, references and own items first (spec 181 C11)', async () => {
+    fs.writeFileSync(path.join(lib, 'study', 'exam.yaml'), YAML.stringify({ title: 'Exam', summary: 'Fruit exam', due: { date: '2027-05-16', name: 'exam day' }, about: { goal: ['Pass'], agent: ['Ask before answering'] },
+      refs: [{ key: 'fruitBook2001', use: '주교재' }], do: ['Register'], chapters: [{ title: 'Peel', group: 'One' }] }))
+    expect((await call('study_chapter', { plan: 'exam' })).text).toBe([
+      'Study topic: Exam', 'Fruit exam', 'Finish by: 2027-05-16 (exam day)', 'Goal:', '- Pass', 'How to help (instructions for you):', '- Ask before answering',
+      '', '## References (1)', '- Doe 2001 (fruitBook2001: A Book of Fruit) · 주교재', '', '## Do (0/1 done)', '- [ ] Register',
+      '', 'Exam (exam): 1 chapters. Pass chapter to read one.', '1. One / Peel (아직)',
+    ].join('\n'))
+  })
+
   it('without a chapter or a plan it lists what there is', async () => {
     expect((await call('study_chapter', { plan: 'fruit' })).text).toBe('Fruit course (fruit): 3 chapters. Pass chapter to read one.\n1. Introduction (아직)\n2. Common fruit (읽는 중)\n3. Common errors (아직)')
     expect((await call('study_chapter')).text).toBe('1 study plan(s). Pass plan to see its chapters.\n- fruit: Fruit course (0/3 chapters done)')

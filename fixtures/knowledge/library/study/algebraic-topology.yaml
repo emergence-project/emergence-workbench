@@ -1,6 +1,5 @@
 title: Algebraic Topology
 kind: 책
-subject: Topology
 chapters:
   - {title: The fundamental group, state: 끝, days: [2026-11-28], goals: [원의 기본군을 직접 계산한다]}
   - {title: Covering spaces, state: 읽는 중, days: [2026-12-05], goals: [덮개 공간과 기본군의 부분군을 대응시킨다], do: [원의 덮개를 모두 적어 보기]}

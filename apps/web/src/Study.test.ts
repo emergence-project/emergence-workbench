@@ -1,26 +1,66 @@
 import { describe, expect, it } from 'vitest'
-import type { StudyBookRow, StudyState } from './api'
-import { nowOf, topicsOf } from './Study'
+import type { StudyBook, StudyBookRow, StudyChapter, StudyState } from './api'
+import { chapterBody, chapterName, chapterTag, conceptId, dueLeft, groupsOf, itemsOf, nowIndex, parseOutline, pickTopics, stateOf, topicsOf } from './studyModel'
 
 const part = (title: string, state: StudyState, ...days: string[]) => ({ title, state, days, notes: 0, todo: [], missing: [] })
-const book = (id: string, parts: ReturnType<typeof part>[], subject?: string): StudyBookRow =>
-  ({ id, title: id.toUpperCase(), kind: '책', ...(subject && { subject }), chapters: parts.length, done: parts.filter((p) => p.state === '끝').length, parts })
+const row = (id: string, parts: ReturnType<typeof part>[], summary?: string): StudyBookRow =>
+  ({ id, title: id.toUpperCase(), kind: '책', ...(summary && { summary }), chapters: parts.length, done: parts.filter((p) => p.state === '끝').length, parts, todo: [] })
+const now = new Date(2026, 11, 30)
 
-describe('공부 현황의 주제 (12/29)', () => {
+describe('공부의 주제 (명세 181)', () => {
   const books = [
-    book('a', [part('A1', '아직')]),
-    book('b', [part('B1', '끝', '2026-12-01'), part('B2', '아직')], 'Graphs'),
-    book('c', [part('C1', '읽는 중', '2026-12-10'), part('C2', '읽는 중', '2026-12-20')], 'Graphs'),
-    book('d', [part('D1', '끝', '2026-12-28')]),
+    row('a', [part('A1', '아직')], 'Knots'),
+    row('b', [part('B1', '끝', '2026-12-01'), part('B2', '아직')]),
+    row('c', [part('C1', '읽는 중', '2026-12-10'), part('C2', '읽는 중', '2026-12-20')]),
+    row('d', [part('D1', '끝', '2026-12-28')]),
+    row('e', []),
   ]
-  it('주제가 같은 책은 한 주제이고, 주제가 없는 책은 책 하나가 주제다. 마지막으로 공부한 주제부터 둔다', () => {
-    expect(topicsOf(books).map((x) => [x.name, x.books.map((b) => b.id), x.last])).toEqual([['D', ['d'], '2026-12-28'], ['Graphs', ['b', 'c'], '2026-12-20'], ['A', ['a'], undefined]])
+  const topics = topicsOf(books)
+  it('파일 하나가 주제 하나이고, 마지막으로 공부한 주제부터 둔다', () => {
+    expect(topics.map((x) => [x.b.id, x.last])).toEqual([['d', '2026-12-28'], ['c', '2026-12-20'], ['b', '2026-12-01'], ['a', undefined], ['e', undefined]])
   })
-  it('책의 이름이 다른 책의 주제와 같아도 섞지 않는다', () => {
-    expect(topicsOf([book('x', [part('1', '아직')], 'Y'), book('y', [part('2', '아직')])])).toHaveLength(2)
+  it('지금 할 장은 마지막으로 공부한 읽는 중의 장이고, 없으면 마치지 않은 첫 장, 모두 마쳤으면 없다', () => {
+    expect(topics.map((x) => nowIndex(x.b.parts))).toEqual([-1, 1, 1, 0, -1])
   })
-  it('지금 할 장은 마지막으로 공부한 읽는 중의 장이고, 없으면 아직인 첫 장, 모두 끝냈으면 없다', () => {
-    const [d, g, a] = topicsOf(books)
-    expect([nowOf(d!)?.p.title, nowOf(g!)?.p.title, nowOf(a!)?.p.title]).toEqual([undefined, 'C2', 'A1'])
+  it('상태는 앱이 정한다: 모두 마침 · 공부 중 · 두 주 넘게 쉼 · 시작 전', () => {
+    expect(topics.map((x) => stateOf(x, now))).toEqual(['끝냄', '공부 중', '멈춤', '시작 전', '시작 전'])
+  })
+  it('이름과 설명에서 찾고 정렬한다', () => {
+    const ids = (o: Partial<Parameters<typeof pickTopics>[1]>) => pickTopics(topics, { q: '', state: null, sort: 'last', ...o }).map((x) => x.b.id)
+    expect(ids({ q: ' knot ' })).toEqual(['a'])
+    expect(ids({ sort: 'name' })).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(ids({ sort: 'progress' })).toEqual(['d', 'b', 'c', 'a', 'e'])
+    expect(ids({ state: '끝냄' })).toEqual(['d'])
+  })
+  it('끝낼 날까지 남은 날', () => {
+    expect(['2027-01-02', '2026-12-30', '2026-12-27'].map((date) => dueLeft({ date }, now))).toEqual(['3일 남음', '오늘', '3일 지남'])
+  })
+})
+
+const chapter = (title: string, o: Partial<StudyChapter> = {}): StudyChapter => ({ title, state: '아직', days: [], goals: [], read: [], concepts: [], do: [], ...o })
+const todo = (text: string, done = false) => ({ text, done })
+
+describe('주제의 목차와 할 것 (명세 181)', () => {
+  it('같은 과목의 장을 모으고, 번호는 과목 안에서 센다', () => {
+    const g = groupsOf([chapter('A', { group: 'X' }), chapter('B', { group: 'Y' }), chapter('C', { group: 'X' })])
+    expect(g.map((x) => [x.name, x.chapters.map((c) => [c.at, c.no])])).toEqual([['X', [[0, 1], [2, 2]]], ['Y', [[1, 1]]]])
+    expect([chapterTag(g, 2), chapterTag(groupsOf([chapter('A')]), 0)]).toEqual(['1과목 2장', '1장'])
+  })
+  it('이름이 이미 차례로 시작하면 번호를 더하지 않는다', () => {
+    expect([chapterName('Euler', 2), chapterName('3주. Euler', 2), chapterName('1. Euler', 2)]).toEqual(['2. Euler', '3주. Euler', '1. Euler'])
+  })
+  it('할 일은 지금 장, 그 뒤, 장 없는 것, 앞의 장 순서이고 남은 것이 먼저다', () => {
+    const b = { chapters: [chapter('1', { state: '끝', do: [todo('p')] }), chapter('2', { do: [todo('n', true), todo('m')] }), chapter('3', { do: [todo('q')] })], do: [todo('z')], read: [] } as unknown as StudyBook
+    expect(itemsOf(b, 'do').map((i) => [i.x.text, i.chapter, i.index])).toEqual([['m', 1, 1], ['q', 2, 0], ['z', null, 0], ['p', 0, 0], ['n', 1, 0]])
+  })
+  it('목차 글: 한 줄에 장 하나, #은 그 아래 장들의 과목', () => {
+    expect(parseOutline('A\n\n# 1과목\n B \n#\nC')).toEqual([{ title: 'A' }, { title: 'B', group: '1과목' }, { title: 'C' }])
+  })
+  it('저장할 장은 고치기 전의 차례를 지니고, 보기만 하는 칸은 보내지 않는다', () => {
+    const c = chapter('A', { read: [{ key: 'k', label: 'K', done: true, missing: false }] as StudyChapter['read'], days: ['2026-12-01'] })
+    expect(chapterBody(c, 3)).toEqual({ title: 'A', state: '아직', goals: [], read: [{ key: 'k', done: true }], concepts: [], do: [], was: 3 })
+  })
+  it('새로 쓸 노트의 id는 그 이름으로 만들 노트의 id와 같다', () => {
+    expect(['비용 산정', 'Zeta lemma', 'Entropy', ''].map(conceptId)).toEqual(['concepts/비용 산정', 'concepts/Zeta lemma', 'Entropy', ''])
   })
 })
