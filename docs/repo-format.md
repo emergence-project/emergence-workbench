@@ -508,11 +508,14 @@ workbench/notes/
   - `result`가 1,000자를 넘거나 `lean`이 16KiB를 넘으면 원문을 `data-space/task-runs/<작업 id>/<실행 id>-result.txt` · `-lean.txt`에 두고 줄에는 `resultFile` · `leanFile`(`{path, sha, bytes}`)만 적는다.
   - `taskId`가 있으면 그 작업에 덧붙이고 작업을 만들지 않는다. 없으면 `chat`의 작업에 적고, 없으면 그때 만든다. `checks`가 있으면 `taskId`가 필수다. 닫은 작업에도 덧붙인다. 앱이 독립 검산을 시켜 연 대화(명세 110)는 시킨 실행의 `checks`만 적을 수 있고, `criterion`(사용자가 정한 기준)과 `commit`(다시 돌린 커밋)은 서버가 채운다. 옛 형식 · 읽기 전용 작업에는 적지 않는다.
   - 읽을 때(`GET …/tasks/:id/runs`): `format`이 `1`이 아닌 줄과 깨진 줄은 건너뛰고 수(`skipped`)만 센다. 증명 검토 줄은 `reviews`에 따로 주고, 검토한 뒤 글이 바뀐 것에는 `old: true`를 붙인다(저장하지 않는다). 두 기기가 같은 `id`를 만들었으면 `duplicates`로 알린다.
-- **시도 기록 (`workbench/tasks/<id>.attempts.jsonl`, `GET /api/researches/:rid/tasks/:id/attempts`, 명세 180, 2026-12-30~).** 덧붙이기만 하는 JSON 줄이고 지금은 읽기만 한다. 줄마다 `format: 1` · `at` · `agent?` · `chat?`이 있다.
+- **시도 기록 (`workbench/tasks/<id>.attempts.jsonl`, `GET /api/researches/:rid/tasks/:id/attempts`, 명세 180, 2026-12-30~).** 덧붙이기만 하는 JSON 줄이다. 줄마다 `format: 1` · `at` · `agent?` · `chat?` · `requestId?`가 있다.
   - 시작: `{kind: "start", id, title, method, change?, why, expect?, uses?: [시도 id]}`. `id`는 `A1`부터다. `method`는 속한 방법의 이름, `uses`는 근거로 쓴 앞 시도다.
   - 끝: `{kind: "end", of, outcome, result, compare?, learned?, runs?: [실행 id], outputs?}`. `outcome`은 `support` · `against` · `unclear` · `stopped`다. 끝이 여럿이면 마지막 줄이 지금 결과다.
   - 고침: `{kind: "fix", of, by: "user"|"agent", set: {title?, method?, change?, uses?}}`. 시작할 때의 이유(`why`)와 예상(`expect`)은 고치지 못한다.
   - 읽지 못한 줄과 시작이 없는 끝 · 고침은 건너뛰고 수(`skipped`)만 센다. 같은 `id`로 시작한 줄이 둘이면 먼저 적힌 것을 쓰고 `duplicates`로 알린다.
+  - 에이전트가 적는다: `POST …/task-attempts`(MCP `task_attempt_start` · `task_attempt_end`), 몸은 `{kind: "start"|"end", taskId?, chat?, requestId, …}`. `id` · `at` · `agent`는 서버가 채운다. `taskId`가 없으면 `chat`의 작업에 적고, 시작이면 없을 때 만든다(`taskTitle` · `slug`). 같은 `requestId`에 같은 내용이면 `existing: true`, 다르면 409다.
+  - `uses`는 먼저 시작한 시도, `runs`는 이 작업의 실행, `outputs`는 있는 작업물만 받는다. 이미 끝난 시도의 끝은 `correct: true`일 때만 다시 받는다. 닫았거나 동결한 작업은 409다.
+  - 사용자가 고친다: `POST …/tasks/:id/attempts/:aid/fix`, 몸은 `{seen, set}`. `seen`은 화면이 본 고침의 수이고 다르면 409다. 바뀐 칸만 `fix` 줄로 덧붙인다. 에이전트는 403이다.
 - **증명 검토 줄 (같은 `<id>.runs.jsonl`, `POST /api/researches/:rid/task-reviews`, MCP `proof_review_add`, 명세 110, 2026-12-23~).** `{format: 1, id, kind: "review", at, agent, model?, chat, requestId, claim, part?, seen{statement, condition, proof}, result, note, supersedes?}`. 실행이 아니라 `cmd` · `commit` · `env`가 없다. `id`는 실행과 한 줄로 센다.
   - 앱이 증명 검토를 시켜 연 대화만 적는다. 넘기는 칸은 `requestId` · `result` · `note`(1,000자까지) · `supersedes?`(자기가 적은 검토만)이고, 나머지는 서버가 채운다.
   - `result`: `objection`(반론 있음) · `no-objection`(반론 못 찾음, 증명됨이 아니다) · `inconclusive`(판단 불가).

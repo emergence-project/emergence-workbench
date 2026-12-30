@@ -52,6 +52,11 @@ describe('C8 · task_read와 도구 목록', () => {
     const id = /Reported on (\S+)\./.exec(made.text)![1]!
     expect((await call(c, 'task_run_add', { requestId: 'q1', cmd: 'python run.py', result: 'eta = 0.23' })).text).toContain(`Recorded run R1 on ${id}`)
     expect((await call(c, 'task_run_add', { requestId: 'q1', cmd: 'python run.py', result: 'eta = 0.23' })).text).toContain('Already recorded run R1')
+    expect(JSON.parse((await call(c, 'task_read', {})).text).attempts).toBeUndefined()
+    expect((await call(c, 'task_attempt_start', { requestId: 'a1', title: '첫 격자', method: '격자', why: '기준', expect: '0.2 근처' })).text).toContain(`Started attempt A1 on ${id}`)
+    expect((await call(c, 'task_attempt_end', { requestId: 'a2', of: 'A1', outcome: 'support', result: '0.23', runs: ['R1'] })).text).toContain('Recorded the end of attempt A1')
+    expect((await call(c, 'task_attempt_end', { requestId: 'a3', of: 'A1', outcome: 'against', result: '0.3' })).isError).toBe(true)
+    expect(JSON.parse((await call(c, 'task_read', {})).text).attempts.attempts).toMatchObject([{ id: 'A1', start: { chat: 'c-live' }, end: { runs: ['R1'] } }])
     // 사용자가 앱에서 한 일을 흉내 낸다 (5절 의견 · 의견 보내기): 쓰는 길은 명세 107
     fs.writeFileSync(taskFile(id), `${fs.readFileSync(taskFile(id), 'utf8').replace('    statement: 지수가 0.23이다', '    statement: 지수가 0.23이다\n    verdict: send-back\n    reason: 오차를 적어 주세요\n    judged-at: 2026-12-18 12:10\n    sent-at: 2026-12-18 12:11').trimEnd()}\n\n오차 막대를 넣어 주세요.\n`)
     const t = JSON.parse((await call(c, 'task_read', {})).text)
