@@ -3,6 +3,8 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { formsForChat, LIBRARY_RID, MY_GUIDE_IDS } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type Chat, type ChatItem } from '@rw/core/contract/agentChats'
@@ -13,6 +15,8 @@ import type { Stored } from './agentChatsBase.js'
 import { applyGuideEdits, guideScope, openGuideCard } from './agentGuideCard.js'
 import { commonRulesPath } from './agentRules.js'
 import { buildApp } from './app.js'
+import { injectFetch } from './injectFetch.js'
+import { createMcpServer } from './mcp.js'
 import { isResearchWrite } from './mcpToolKinds.js'
 import { SCREEN } from './testPassword.js'
 import { Workbench } from './workbench.js'
@@ -328,6 +332,19 @@ describe('지침 제안 카드', () => {
     cards[4]!.answer = 'rejected'
     expect(open('b', '2', new Set([cards[1]!.id])).replaced).toBe(false)
     expect(cards[1]!.answer).toBeUndefined()
+  })
+
+  it('에이전트는 새 카드가 옛 카드를 대신했다는 답을 그때만 받고, 고칠 곳을 새 카드에 모두 담으라는 안내를 받는다', async () => {
+    const s = await setup(), [a, b] = InMemoryTransport.createLinkedPair(), client = new Client({ name: 'test', version: '0' })
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: injectFetch(s.app), chat: s.chat }).connect(a); await client.connect(b)
+    const say = async (text: string) => JSON.stringify((await client.callTool({ name: 'guide_propose', arguments: { file: 'AGENTS.md', edits: [{ old: '', new: text }] } })).content)
+    const OLD = 'It replaced your unanswered card for this file: changes that were only on that card are no longer proposed'
+    const first = await say('- 하나.'), second = await say('- 둘.'), cards = await s.cards(s.chat)
+    expect(first).toContain(`Card ${cards[0]!.id} is open`); expect(first).not.toContain(OLD)
+    expect(second).toContain(`Card ${cards[1]!.id} is open`); expect(second).toContain(OLD)
+    expect(await say('- 둘.')).not.toContain(OLD)
+    expect((await client.listTools()).tools.find((x) => x.name === 'guide_propose')?.description).toContain('put every change that should still go in into the new one')
+    await client.close()
   })
 
   it('도구는 연구 쓰기가 아니라서 묻지 않고 카드를 연다',() => expect(isResearchWrite('guide_propose')).toBe(false))
