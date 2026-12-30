@@ -34,8 +34,14 @@ function within<T>(work: Promise<T>, ms: number, other: T): Promise<T> {
 }
 const isDir = (p: string): Promise<boolean> => within(fs.promises.stat(p).then((s) => s.isDirectory()), WAIT_MS, false)
 const list = (dir: string): Promise<string[]> => within(fs.promises.readdir(dir), WAIT_MS, []).then((names) => names.filter((n) => !n.startsWith('.')).sort())
-/** 클라우드 안에 폴더를 만든다. 사용자가 macOS의 허락 창에 답할 시간을 준다. 못 만들었으면 false */
-export const makeFolder = (dir: string, ms = 30_000): Promise<boolean> => within(fs.promises.mkdir(dir, { recursive: true }).then(() => true), ms, false)
+const isDenied = (e: unknown): boolean => e instanceof Error && 'code' in e && (e.code === 'EPERM' || e.code === 'EACCES')
+/** 읽어 보면 오류로 답하는 클라우드는 연결이 끊긴 것이다(MYBOX의 남은 폴더가 ETIMEDOUT을 냄, 12/30 맥북). 허락이 없거나 늦는 것은 연결된 것으로 본다 */
+const answers = (dir: string): Promise<boolean> => within(fs.promises.readdir(dir).then(() => true, isDenied), WAIT_MS, true)
+/** 클라우드 안에 폴더를 만든다. 사용자가 macOS의 허락 창에 답할 시간을 준다. denied = macOS가 막음, silent = 클라우드가 답하지 않음 */
+export const makeFolder = (dir: string, ms = 30_000): Promise<'ok' | 'denied' | 'silent'> =>
+  within(fs.promises.mkdir(dir, { recursive: true }).then(() => 'ok' as const, (e: unknown) => isDenied(e) ? 'denied' as const : 'silent' as const), ms, 'silent')
+/** 다시 연결할 때 맥이 옛 폴더에 붙이는 때: 「Dropbox (2026. 11. 26. 오후 7:02)」. 날짜가 없는 폴더가 함께 있으면 옛것이라 목록에서 뺀다 */
+const OLD = / \([^()]*\d{1,2}[:.]\d{2}[^()]*\)$/
 
 /** CloudStorage의 폴더 이름 → 서비스와 계정. 모르는 서비스는 이름 그대로 */
 export function placeName(folder: string): { name: string; account?: string } {
@@ -54,7 +60,8 @@ export async function findClouds(home: string): Promise<CloudPlace[]> {
   }
   await add(path.join(home, ICLOUD), { name: 'iCloud Drive' })
   const hasICloud = out.length > 0
-  for (const n of await list(path.join(home, STORAGE))) if (!(hasICloud && n.startsWith('iCloud'))) await add(path.join(home, STORAGE, n), placeName(n))
+  const names = await list(path.join(home, STORAGE)), old = (n: string) => OLD.test(n) && names.includes(n.replace(OLD, ''))
+  for (const n of names) if (!(hasICloud && n.startsWith('iCloud')) && !old(n) && await answers(path.join(home, STORAGE, n))) await add(path.join(home, STORAGE, n), placeName(n))
   for (const n of await list(home)) {
     const m = AT_HOME.exec(n)
     if (m) await add(path.join(home, n), { name: m[1] === 'iCloudDrive' ? 'iCloud Drive' : m[1]!, ...((m[2] ?? m[3]) && { account: m[2] ?? m[3] }) })
@@ -73,6 +80,8 @@ export async function writableRoot(place: CloudPlace): Promise<string | undefine
   return rest.length === 1 ? path.join(place.id, rest[0]!) : undefined
 }
 
+/** 맥이 클라우드를 두는 폴더 안인가 */
+export const inStorage = (dir: string, home: string): boolean => isIn(dir, path.join(home, STORAGE))
 export const isIn = (dir: string, parent: string): boolean => { const r = path.relative(real(parent), real(dir)); return !path.isAbsolute(r) && r !== '..' && !r.startsWith(`..${path.sep}`) }
 
 /**

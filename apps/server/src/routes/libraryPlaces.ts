@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { parseGitHubRepo } from '../clone.js'
-import { findClouds, inCloud, isIn, makeFolder, PAPERS_IN_CLOUD, writableRoot } from '../cloudPlaces.js'
+import { findClouds, inCloud, inStorage, isIn, makeFolder, PAPERS_IN_CLOUD, writableRoot } from '../cloudPlaces.js'
 import { parseBody, replies } from '../contract.js'
 import { gitUsable } from '../git.js'
 import { t } from '../i18n.js'
@@ -34,7 +34,8 @@ export function registerLibraryPlaces(app: FastifyInstance, ctx: RouteContext): 
     const clouds = await findClouds(home), folder = registry.pdfFoldersSet[0] ?? null
     // 가장 안쪽의 것: 홈의 폴더가 다른 클라우드 안을 가리킬 수 있다
     const on = folder && clouds.filter((c) => isIn(folder, c.id)).sort((a, b) => b.id.length - a.id.length)[0]
-    const gone = !!folder && registry.pdfFoldersSetByUser && !fs.existsSync(folder)
+    // 목록에서 빠진 클라우드(응답하지 않음 · 옛 연결) 안의 폴더도 끊긴 것이다
+    const gone = !!folder && registry.pdfFoldersSetByUser && (!fs.existsSync(folder) || (!on && inStorage(folder, home)))
     return {
       text: { at: registry.librarySync === 'folder' ? 'folder' : registry.librarySync === 'off' || !canGithub ? 'here' : 'github', account: owner ?? login, canGithub, signedIn: !!login },
       files: { at: gone ? 'gone' : on ? on.id : 'here', folder, clouds, onGithub: syncs() },
@@ -60,9 +61,11 @@ export function registerLibraryPlaces(app: FastifyInstance, ctx: RouteContext): 
     if (used) return putFirst(used)
     const root = await writableRoot(place)
     const refused = () => new WorkbenchError(409, t(`${place.name}에 폴더를 만들지 못했습니다. 맥이면 시스템 설정 › 개인정보 보호 및 보안 › 파일 및 폴더에서 이 앱에 허락하세요. 「클라우드 추가」의 「다른 폴더」로 직접 고를 수도 있습니다.`, `Could not make a folder in ${place.name}. On a Mac, allow this app under System Settings › Privacy & Security › Files and Folders. You can also choose a folder yourself with Other folder under Add cloud.`))
+    const silent = () => new WorkbenchError(409, t(`${place.name}의 폴더가 응답하지 않습니다. 클라우드 앱이 켜져 있고 로그인되어 있는지 본 뒤 다시 고르세요.`, `The ${place.name} folder is not responding. Check that the cloud app is running and signed in, then choose it again.`))
     if (!root) throw refused()
     const dir = path.join(root, ...PAPERS_IN_CLOUD)
-    if (!await makeFolder(dir)) throw refused()
+    const made = await makeFolder(dir)
+    if (made !== 'ok') throw made === 'denied' ? refused() : silent()
     putFirst(dir)
   }
 

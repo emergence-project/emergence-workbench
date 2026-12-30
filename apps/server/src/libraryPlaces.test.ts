@@ -28,6 +28,12 @@ describe('findClouds', () => {
       ['iCloud Drive', undefined], ['Box', undefined], ['Dropbox', undefined], ['Google Drive', 'lab@example.com'], ['Google Drive', 'me@example.com'], ['NewCloud-x', undefined],
     ])
   })
+  it('응답하지 않는 클라우드와 다시 연결하며 남은 옛 폴더는 빼고, 허락이 없는 것은 남긴다', async () => {
+    storage('Dropbox'); storage('Dropbox (2026. 11. 26. 오후 7:02)'); storage('Box (11-26-26 7.02 PM)'); const dead = storage('MYBOX-none'), denied = storage('OneDrive-a')
+    const read = fs.promises.readdir.bind(fs.promises)
+    const spy = vi.spyOn(fs.promises, 'readdir').mockImplementation(((d: string) => d === dead ? Promise.reject(Object.assign(new Error('x'), { code: 'ETIMEDOUT' })) : d === denied ? Promise.reject(Object.assign(new Error('x'), { code: 'EPERM' })) : read(d)) as never)
+    try { expect((await findClouds(home)).map((c) => path.basename(c.id))).toEqual(['Box (11-26-26 7.02 PM)', 'Dropbox', 'OneDrive-a']) } finally { spy.mockRestore() }
+  })
   it('홈의 폴더도 찾고, 같은 폴더를 가리키는 링크는 한 번만', async () => {
     const box = storage('Dropbox'); fs.symlinkSync(box, path.join(home, 'Dropbox'), 'junction')
     mk('OneDrive - Lab'); mk('Dropbox-notes')
@@ -46,8 +52,8 @@ describe('findClouds', () => {
 
 it('클라우드가 답하지 않으면 기다리다 그만둔다: 앱이 멈추지 않는다', async () => {
   const stuck = vi.spyOn(fs.promises, 'mkdir').mockReturnValue(new Promise(() => undefined))
-  try { expect(await makeFolder(path.join(home, 'x'), 20)).toBe(false) } finally { stuck.mockRestore() }
-  expect(await makeFolder(path.join(home, 'x', 'y'))).toBe(true)
+  try { expect(await makeFolder(path.join(home, 'x'), 20)).toBe('silent') } finally { stuck.mockRestore() }
+  expect(await makeFolder(path.join(home, 'x', 'y'))).toBe('ok')
 })
 
 describe('/api/library/places', () => {
