@@ -38,6 +38,16 @@ describe('MCP 입구 (읽기)', () => {
     expect(agentOf(undefined)).toBe('mcp')
   })
 
+  it('during을 주면 도구를 부르는 동안 그것으로 감싸 돌린다 (도는 앱 도구 세기, 명세 162)', async () => {
+    const [a, b] = InMemoryTransport.createLinkedPair(), log: string[] = []
+    const f = (async (...x: Parameters<typeof fetch>) => { log.push('fetch'); return injectFetch(...x) }) as typeof fetch
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f, during: async (run) => { log.push('start'); try { return await run() } finally { log.push('end') } } }).connect(a)
+    const client = new Client({ name: 'test', version: '0' })
+    await client.connect(b)
+    expect(textOf(await client.callTool({ name: 'project_list', arguments: {} }))).toContain('sample-research')
+    expect([log[0], log.includes('fetch'), log.at(-1)]).toEqual(['start', true, 'end'])
+  })
+
   it('note_new는 프로젝트에 빈 노트를 만들고 그 경로를 돌려준다 (친구도 에이전트에게 노트 만들기를 맡긴다, 11/8)', async () => {
     const f = (async (input: string | URL, init?: RequestInit) => {
       const u = new URL(String(input))

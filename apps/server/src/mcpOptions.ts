@@ -7,6 +7,8 @@ export interface McpOptions {
   baseUrl?: string
   key?: string
   fetch?: typeof fetch
+  /** 도구 하나를 부를 때마다 이것으로 감싸 돌린다: 앱이 도는 도구를 세어 다시 켜기를 기다린다 (agentChatsView.ts duringTool) */
+  during?: (run: () => unknown) => Promise<unknown>
   /** 앱 고치기 대화 안에서 열 때 그 대화 id (app_submit · app_merge · app_checks · feedback_answer를 더한다) */
   appChat?: string | undefined
   /** 이 앱이 아닌 다른 앱을 고치는 대화: 이 앱의 앱 문서를 제안하는 도구와 안내를 뺀다 (agentGuideCard.ts guideScope가 거절한다) */
