@@ -149,13 +149,14 @@ export abstract class AgentChatsTurns extends AgentChatsFolders {
   }
 
   /**
-   * 기다리던 말인데 뒤에서 명령이 돌면, 닫지 않고 이 에이전트가 읽게 한다: 닫으면 그 명령이 끊긴다.
+   * 도는 차례에 읽지 못하는 에이전트(later)가 기다리게 한 말은 열어 둔 채 그대로 넘긴다.
+   * 그 밖에 기다리던 말도 뒤에서 명령이 돌면, 닫지 않고 이 에이전트가 읽게 한다: 닫으면 그 명령이 끊긴다.
    * 환경이 바뀌어 기다린 말(명령이 끝나면 닫는다, stale)과 제 차례를 기다린 기록 글(apart, 12/28)이다
    */
   private passPending(c: Stored, s: Session): boolean {
-    if (!c.pending?.length || !this.jobsRun(c) || s.key !== keyOf(c)) return false
+    if (!c.pending?.length || !(s.later || this.jobsRun(c)) || s.key !== keyOf(c)) return false
     const moved = this.wallMoved(c, s), apart = c.pending[0]!.apart
-    if (!moved && !apart) return false
+    if (s.later ? s.stale || !this.sameFolders(c, s) : !moved && !apart) return false
     const { rest, prompt, images, typed } = turnOf(c.pending)
     if (!this.pushNoted(c, s, { prompt, ...(images.length && { images }), ...(typed && { typed: true }), ...(apart && { apart }) })) return false
     Object.assign(c, { pending: rest, state: 'running' }); if (moved) s.stale = true
