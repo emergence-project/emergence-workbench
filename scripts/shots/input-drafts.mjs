@@ -1584,7 +1584,7 @@ try {
   // 에이전트 · 모델 · 노력 메뉴 (12/23): 한 번 열어 셋을 고르고, 설정이 덜 된 에이전트에서 설정에 다녀와도 쓰던 글이 남는다
   await caseOf('model-menu-picks-three-and-settings-keeps-draft', async (page) => {
     await catchWrites(page)
-    const kinds = [{ id: 'claude-code', name: 'Claude', installed: true, login: true }, { id: 'codex', name: 'Codex', installed: true, login: true }, { id: 'gemini', name: 'Gemini', installed: false, login: false, install: 'npm i' }]
+    const kinds = [{ id: 'claude-code', name: 'Claude', installed: true, login: true }, { id: 'codex', name: 'Codex', installed: true, login: true }, { id: 'gemini', name: 'Gemini CLI', installed: false, login: false, install: 'npm i' }]
     await page.route(`${base.origin}/api/agent-chats/agents`, (route) => route.fulfill({ json: { agents: kinds } }))
     await page.route(`${base.origin}/api/agent-chats/models?*`, (route) => route.request().url().includes('codex')
       ? route.fulfill({ json: { models: [{ value: 'default', name: 'Default', desc: '', resolved: 'gpt-a/medium' }, ...['a', 'b'].flatMap((m) => ['low', 'medium', 'high'].map((d) => ({ value: `gpt-${m}/${d}`, name: `GPT ${m.toUpperCase()} (${d})`, desc: '', resolved: `gpt-${m}/${d}` })))] } })
@@ -1606,7 +1606,7 @@ try {
     // 깔리지 않은 에이전트: 고른 것은 그대로, 까닭과 설정 링크만
     await menu.getByRole('menuitemradio', { name: /Gemini/ }).click()
     assert.equal(await row('Codex').getAttribute('aria-checked'), 'true', 'An agent that is not installed was picked')
-    await menu.getByRole('link', { name: 'Gemini 설치 안 됨' }).click()
+    await menu.getByRole('link', { name: 'Gemini CLI 설치 안 됨' }).click()
     await eventually(() => page.url().includes('#/settings/agents/permissions'), 'The link did not open the settings page that fixes it')
     assert.equal(await menu.count(), 0, 'The menu stayed open over the settings page')
     await page.goBack()
