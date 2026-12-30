@@ -107,10 +107,10 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 .st-over-row { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; padding: 3px 0; text-align: left; font-size: var(--fs-sm); color: var(--text); }
 .st-over .st-over-row em { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .st-over-row:hover .st-title { text-decoration: underline; }
-/* 칸이 좁으면 네모 크기는 두고 사이만 줄인다 (넓을 때의 사이는 --sp-3) */
+/* 칸이 좁으면 사이부터 줄이고, 더 좁으면 네모도 줄인다 (넓을 때의 사이는 --sp-3) */
 .st-week { display: flex; justify-content: space-between; max-width: calc(7 * 22px + 6 * var(--sp-3)); padding-top: var(--sp-2); }
-.st-week span { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }
-.st-week i { box-sizing: border-box; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-sunken); }
+.st-week span { display: flex; flex: 0 1 22px; min-width: 0; flex-direction: column; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }
+.st-week i { box-sizing: border-box; width: 100%; aspect-ratio: 1; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-sunken); }
 .st-week .on i { border-color: transparent; background: var(--text-2); }
 
 /* 창이 아니라 본문 폭으로 접는다: 양옆 패널을 열면 창이 넓어도 본문은 좁다 */
