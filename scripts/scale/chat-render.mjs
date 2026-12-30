@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util'
 import { chromium } from 'playwright-core'
 import { fakeItems } from './fake-chat.mjs'
 import { root, sandboxPath } from './fake-concepts.mjs'
+import { ended, stop } from './server-process.mjs'
 import { midMax, RUNS } from './stats.mjs'
 
 const port = Number(process.env.SCALE_PORT ?? 8152)
@@ -55,7 +56,7 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], { c
 let browser
 try {
   const api = async (/** @type {string} */ url, /** @type {object} */ body) => { const r = await fetch(base + url, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(`${url}: ${r.status} ${await r.text()}`); return r.json() }
-  for (let i = 0; ; i++) { if (await fetch(`${base}/api/researches`).then((r) => r.ok, () => false)) break; if (i > 150) throw new Error('The sample server did not start'); await wait(200) }
+  for (let i = 0; ; i++) { if (await fetch(`${base}/api/researches`).then((r) => r.ok, () => false)) break; if (ended(server) || i > 150) throw new Error('The sample server did not start'); await wait(200) }
   const real = (await api('/api/agent-chats', { rid: '_app', text: '예제', scope: { kind: 'app' }, mode: 'edit' })).chat
   await wait(1500)
   const { chats: [row] } = await api('/api/agent-chats', undefined), one = (await api(`/api/agent-chats/${real.id}`, undefined)).chat
@@ -137,6 +138,6 @@ try {
   for (const [name, items] of sets) console.log(JSON.stringify(await measure(name, items)))
 } finally {
   await browser?.close()
-  await new Promise((r) => { server.once('exit', r); server.kill('SIGKILL') })
+  await stop(server)
   fs.rmSync(sandbox, { recursive: true, force: true })
 }

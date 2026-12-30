@@ -5,6 +5,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { root, sandboxPath } from './fake-concepts.mjs'
+import { ended, stop } from './server-process.mjs'
 import { midMax, RUNS } from './stats.mjs'
 
 const port = Number(process.env.SCALE_PORT ?? 8151)
@@ -41,14 +42,14 @@ async function start(/** @type {boolean} */ silent) {
   try {
     for (;;) {
       if (await fetch(url).then((r) => r.ok, () => false)) break
-      if (server.exitCode !== null || performance.now() - from > 30_000) throw new Error(`The server did not answer:\n${out}`)
+      if (ended(server) || performance.now() - from > 30_000) throw new Error(`The server did not answer:\n${out}`)
       await wait(5)
     }
     const ms = performance.now() - from
     await wait(50)
     return { ms, line: out.split('\n').find((l) => l.startsWith('켜는 데')) ?? '' }
   } finally {
-    await new Promise((r) => { server.once('exit', r); server.kill('SIGKILL') })
+    await stop(server)
   }
 }
 
