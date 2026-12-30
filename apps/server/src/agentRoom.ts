@@ -124,7 +124,7 @@ export class RoomChats extends FeedbackCardChats {
     return { ...structuredClone(this.saved), asking: [...this.asking.keys()], log: { total: log.length, flipped: log.filter((x) => x.flipped).length, recent: log.slice(0, 20) } }
   }
 
-  /** 단체방이 꺼져 있으면(12/2 새 설치) 방을 보내지 않는다: 화면의 방 사람 줄 · 참가와 권한 · 판정 기록 · @ 메뉴 · /토론이 모두 이것을 읽는다 */
+  /** 단체방이 꺼져 있으면(12/2 새 설치) 방을 보내지 않는다: 화면의 「단체방 · 토론」 칸 · @ 메뉴 · /토론이 모두 이것을 읽는다 */
   override centralState(): CentralState { const base = super.centralState(); return this.groupRoom() ? { ...base, room: this.roomState() } : base }
 
   /** 방 소식을 중앙 대화에 남기고(있으면) 저장한다 */
