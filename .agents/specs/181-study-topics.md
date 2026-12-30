@@ -110,6 +110,11 @@ notes:                                    # 노트의 복습
 - 옛 주소 `#/library/study/<책 id>/<장>`은 그 주제의 화면에서 그 장을 펼친다.
 
 **PR 2.** 명세 171의 인터뷰처럼 질문 카드를 쓴다. 답을 주제의 유형으로 저장하지 않는다. 물음은 모두 건너뛸 수 있다.
+- 에이전트는 도구 `study_propose`로 안을 낸다. 안은 대화의 카드로만 남고, 사용자가 화면에서 누를 때 앱이 파일에 쓴다.
+- 새 주제의 초안은 `#/library/study/_new/<대화>`, 목차 조율은 `#/library/study/<id>/outline`에서 본다. 정하는 중인 주제는 왼쪽 탭에 「초안」으로 보인다.
+- 안의 장은 지금 장의 번호로 이어서, 이름과 차례가 바뀌어도 상태 · 공부한 날 · 노트가 따라간다. 안을 낸 뒤 목차가 바뀌었으면 적용하지 않는다.
+- 초안에는 시안의 ＋와 연필을 두지 않는다. 고칠 것은 대화로 말하거나, 만든 뒤에 고친다.
+- 폰의 「대화 보기」는 그 대화의 화면으로 간다.
 
 **PR 3.** 명세 175의 PR 3과 같은 저장 방식을 쓴다. 장의 「읽을 것」에 작업물의 이름과 앱 주소를 적고, 장의 「작업물」은 그 주소를 카드로 보인다.
 
@@ -128,8 +133,10 @@ notes:                                    # 노트의 복습
   - 해 보기: 레일의 「공부」에서 「목록」을 누르고 주제를 연다 · 화면 #/library/study/list
 - C7. 장에 더한 작업물이 그 장의 내용에 보이고, 누르면 앱 안에서 열린다. (시험)
 - C8. 인터뷰의 초안은 「이대로 만들기」를 누르기 전에는 파일로 남지 않는다. (시험)
+  - 근거: `apps/server/src/agentStudyCard.test.ts`, `scripts/shots/study-talk.mjs`의 study-new-topic
 - C9. 목차에서 장을 누르면 오른쪽에 그 장의 내용이 열리고, 목차와 내용은 따로 스크롤된다. (시험)
 - C10. 목차 조율의 제안을 적용해도 있던 장의 상태 · 공부한 날 · 노트가 그대로다. (시험)
+  - 근거: `apps/server/src/agentStudyCard.test.ts`, `scripts/shots/study-talk.mjs`의 study-adjust
 - C11. 이 주제에서 연 대화의 에이전트가 주제 설명을 받는다. (시험)
 - C12. 참고 자료에 이은 것은 라이브러리의 자료를 가리키고, 주제에서 빼도 라이브러리에 남는다. (시험)
 - C13. 답하기 전에는 정답과 풀이가 보이지 않고, 답한 결과와 다음 복습 날짜가 앱을 다시 켜도 남는다. (시험)
@@ -149,7 +156,8 @@ notes:                                    # 노트의 복습
 - 화면: `apps/web/src/Study.tsx`, `apps/web/src/StudyList.tsx`, `apps/web/src/StudyTopic.tsx`, `apps/web/src/StudyViews.tsx`, `apps/web/src/StudyDialogs.tsx`, `apps/web/src/StudyParts.tsx`, `apps/web/src/studyModel.ts`, `apps/web/src/studyData.ts`, `apps/web/src/styles/study.css`, `apps/web/src/router.ts`, `apps/web/src/globalPages.tsx`, `apps/web/src/phone/screen.ts`, `apps/web/src/api/study.ts`, `apps/web/src/App.tsx`
 - 새 대화에 주제 설명 붙이기: `apps/web/src/ChatChips.tsx`, `apps/web/src/AgentChats.tsx`
 - 형식과 소개: `packages/core/src/study.ts`, `packages/core/src/contract/study.ts`, `docs/repo-format.md`, `docs/about/knowledge/study.md`
-- 시험: `scripts/shots/study-topic.mjs`, `scripts/shots/screens.mjs`
+- 인터뷰와 목차 조율(PR 2): `packages/core/src/contract/studyCard.ts`, `apps/server/src/agentStudyCard.ts`, `apps/server/src/routes/agentStudyCard.ts`, `apps/server/src/mcpTalk.ts`, `apps/web/src/StudyTalk.tsx`, `apps/web/src/StudyTalkLine.tsx`, `apps/web/src/AgentChatItems.tsx`, `apps/web/src/ConceptNotes.tsx`
+- 시험: `scripts/shots/study-topic.mjs`, `scripts/shots/study-talk.mjs`, `scripts/shots/screens.mjs`
 - 고위험: 없음
 
 ## 11. 참고

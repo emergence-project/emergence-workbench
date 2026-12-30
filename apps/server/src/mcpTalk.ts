@@ -10,6 +10,7 @@ import { SCREEN_PAGES_MAX, ScreenAskBody, ScreenPageAsk, ScreenShown } from '@rw
 import { TASK_CARD_ASKS_MAX, TaskAsked, TaskCardAsk, TaskDraft } from '@rw/core/contract/taskCard'
 import { CanonAsked, CanonWhy } from '@rw/core/contract/canon'
 import { TopicAsked, TopicChange } from '@rw/core/contract/topicCard'
+import { StudyAskBody, StudyAsked, StudyDraft, StudyDraftChapter } from '@rw/core/contract/studyCard'
 import type { Text } from './mcp.js'
 import { PICK_INPUT } from './openPick.js'
 
@@ -220,11 +221,42 @@ function registerScreenTool(server: McpServer, post: (url: string, payload: unkn
   })
 }
 
+/** 공부 주제의 초안이나 목차 조율안을 낸다 (명세 181 PR 2, agentStudyCard.ts). 공부 화면에 보일 뿐이고 저장하지 않는다 */
+function registerStudyTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  const f = StudyDraft.shape, c = StudyDraftChapter.shape
+  server.registerTool('study_propose', {
+    title: 'Propose a study topic',
+    description: 'Propose a new study topic (one exam, one course, or one concept the user wants to learn), or a change to an existing one, as a draft on the study page. It saves nothing until the user accepts it there. Use it when the user asks to make something a study topic or to change its description or outline. If you have study_chapter, read it first: without arguments it lists the topics, with plan the numbered chapters. A new call replaces the unanswered draft, so send the whole draft. End your turn after the call.',
+    inputSchema: {
+      topic: StudyAskBody.shape.topic.describe('Id of an existing topic to change. Leave it out for a new topic'),
+      title: f.title.describe('Name of the topic. Required for a new topic'),
+      summary: f.summary.describe('One line: what it covers'),
+      due: f.due.describe('The day to finish (YYYY-MM-DD) and its name, such as the exam day. Only when the user gave one'),
+      about: f.about.describe('Lists of short lines: goal, scope, out (left out on purpose), why (what started it), level (what the user knows), how (how the user studies), agent (how to help). Only what the user said or what follows from it'),
+      refs: f.refs.describe('References to add: key of a library paper, or text and url. use: 주교재 (main textbook), 목차의 근거 (source of the outline), 문제 (problems) or 보충 (extra)'),
+      chapters: z.array(z.object({
+        was: c.was.describe('Number of the existing chapter this is. It keeps its progress and notes, and the fields you leave out'),
+        title: c.title.describe('Required for a new chapter'),
+        group: c.group.describe('Subject or part it belongs to'),
+        goals: c.goals.describe('What the user can do after it, one to three'),
+      }).strict()).optional().describe('The whole outline in order. An existing chapter you leave out is removed with its progress'),
+      why: StudyAskBody.shape.why.describe('One sentence the user reads next to the link to the draft: what it does. In the language of the conversation'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ topic, why, ...draft }) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/study`, { draft, why, ...(topic && { topic }) })
+    if (!r.ok) return r.error
+    const b = StudyAsked.parse(r.body)
+    return text(`The draft for "${b.title}" is on the study page${b.replaced ? ', replacing the earlier one' : ''}. Nothing is saved yet. Tell the user in one or two lines and end your turn.`)
+  })
+}
+
 export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean, commits = false, library = false): void {
   if (commits) registerCommitTool(server, post, chat)
   // 라이브러리 대화가 부르면 서버가 늘 거절하는 카드 둘 (agentConfirmCard.ts · agentInfoCard.ts)
   if (!library) { registerConfirmTool(server, post, chat); registerInfoTool(server, post, chat) }
   registerScreenTool(server, post, chat)
+  registerStudyTool(server, post, chat)
   const base = `/api/agent-chats/${encodeURIComponent(chat)}`
   const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   server.registerTool('chat_message', {

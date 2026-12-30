@@ -92,8 +92,8 @@ await caseOf('study-fold', {}, async ({ page, ui, open }) => {
 
 // 이 주제에서 새로 여는 대화는 주제 설명을 함께 보낸다. 보내기 요청은 서버에 가지 않게 막는다
 await caseOf('study-brief', {}, async ({ page, ui, open }) => {
-  await open(`/${id}/about`)
-  await ui('설명 조율').click()
+  await open(`/${id}/refs`)
+  await ui('자료 부탁').click()
   let sent = ''
   await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     const req = route.request()

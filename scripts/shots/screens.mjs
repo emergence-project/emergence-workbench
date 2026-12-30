@@ -163,7 +163,10 @@ export const DEFAULT_SCREENS = [
   ['study-plan', '#/library/study/graph-theory/plan', '주제 할 일'],
   ['study-folded', '#/library/study/graph-theory/3', '접은 위 칸', '위 칸 접기'],
   ['study-edit', '#/library/study/graph-theory', '장 고치기 줄', '목차 고치기'],
-  ['study-new', '#/library/study', '공부 주제 고치기 창', '공부 주제 더하기'],
+  ['study-new', '#/library/study', '주제 추가 창', '공부 주제 더하기'],
+  // 에이전트와 정하는 새 주제의 초안과 목차 조율 (명세 181 PR 2, study-asks.mjs가 안을 넣는다)
+  ['study-draft', '#/library/study/_new/{done}', '이대로 만들기'],
+  ['study-adjust', '#/library/study/graph-theory/outline', '제안 적용'],
   // 에이전트 고침 검토 (10/8): 예제 연구노트에 고침을 넣고 찍은 뒤 되돌린다 (agent-edits.mjs)
   // 노트마다 모은 제안 (12/28 시안, 명세 156 PR 4): 펼친 노트의 전체 글과 바뀐 곳
   ['review', '#/r/{rid}/edits', '바뀌지 않은 글'],
@@ -1027,6 +1030,7 @@ export const PHONE_SCREENS = [
   ['phone-study-list', '#/library/study/list', '공부 주제 블럭'],
   ['phone-study-topic', '#/library/study/graph-theory', '공부 목차'],
   ['phone-study-chapter', '#/library/study/graph-theory/3', '장 노트'],
+  ['phone-study-draft', '#/library/study/_new/{done}', '이대로 만들기'],
   ['phone-settings', '#/settings', '폰 설정 목록'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
   ['phone-turns', '#/turns', '내 차례'],

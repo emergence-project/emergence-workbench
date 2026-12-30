@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { conceptBaseName, STUDY_REF_USES } from '@rw/core'
 import type { PaperRow } from '@rw/core/contract/papers'
 import type { SaveStudyBookBody } from '@rw/core/contract/study'
@@ -11,6 +12,7 @@ import { Dialog } from './parts/Dialog'
 import { LinkChip } from './parts/LinkChip'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
+import { startTalk } from './studyData'
 import { conceptId, parseOutline, shortNames } from './studyModel'
 
 /** 공부의 창 (명세 181): 주제 추가 · 이름과 날짜 수정, 목차 적기 · 수정, 참고 자료 추가. Esc · 취소로 닫아도 고치던 칸이 남는다 (keptEdit.ts) */
@@ -21,10 +23,38 @@ const said = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const OutlineArea = ({ value, onChange }: { value: string; onChange(v: string): void }) => (
   <label className="field"><span>{t('목차 (한 줄에 장 하나, #으로 시작하면 과목)', 'Outline (one chapter per line, # starts a part)')}</span><textarea rows={9} value={value} onChange={(e) => onChange(e.target.value)} /></label>)
 
+/** 주제 추가 (명세 181 PR 2): 이름을 적고 에이전트와 정하거나 직접 적는다. concept = 이 주제가 시작된 개념노트 */
+export function NewTopicDialog({ concept, onClose, onDone }: { concept?: { id: string; title: string }; onClose(): void; onDone(id: string): void }) {
+  const client = useQueryClient()
+  const scope = `study-topic:${concept ? `_${concept.id}` : ''}`
+  const [title, setTitle] = useKept(scope, 'title', concept?.title ?? '')
+  const [writing, setWriting] = useState(false), [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  if (writing) return <TopicDialog fresh={{ scope, title: concept?.title ?? '' }} onClose={onClose} onDone={onDone} />
+  const talk = async () => {
+    setBusy(true); setError(null)
+    try { await startTalk(client, { title: title.trim(), ...(concept && { concept: concept.id }) }); forgetKept(scope); onClose() } catch (e) { setError(said(e)); setBusy(false) }
+  }
+  return (
+    <Dialog title={t('주제 추가', 'Add topic')} ui="주제 추가" onClose={onClose} footer={<>
+      {error && <span className="st-err">{error}</span>}
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button disabled={busy} data-ui="직접 적기" onClick={() => setWriting(true)}>{t('직접 적기', 'Write it myself')}</Button>
+      <Button primary disabled={busy || !title.trim()} data-ui="에이전트와 정하기" onClick={() => void talk()}>{t('에이전트와 정하기', 'Set it up with an agent')}</Button>
+    </>}>
+      <div className="st-form">
+        <label className="field"><span>{t('무엇을 공부하나요?', 'What will you study?')}</span><input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && title.trim() && !busy) void talk() }} /></label>
+        <p className="muted st-form-hint">{t('시험 하나, 강좌 하나, 연구하다 막힌 개념 하나가 주제 하나입니다.', 'One topic is one exam, one course, or one concept you got stuck on.')}</p>
+      </div>
+    </Dialog>
+  )
+}
+
 /** 새 주제(직접 적기)와 있는 주제의 이름 · 한 줄 설명 · 끝낼 날 */
-export function TopicDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): void; onDone(id: string, saved?: StudyBook): void }) {
-  const scope = `study-topic:${book?.id ?? ''}`
-  const [title, setTitle] = useKept(scope, 'title', book?.title ?? '')
+export function TopicDialog({ book, fresh, onClose, onDone }: { book?: StudyBook; /** 새 주제: 앞 창에서 적은 이름을 잇는다 */ fresh?: { scope: string; title: string }; onClose(): void; onDone(id: string, saved?: StudyBook): void }) {
+  const scope = fresh?.scope ?? `study-topic:${book?.id ?? ''}`
+  const [title, setTitle] = useKept(scope, 'title', book?.title ?? fresh?.title ?? '')
   const [summary, setSummary] = useKept(scope, 'summary', book?.summary ?? '')
   const [date, setDate] = useKept(scope, 'date', book?.due?.date ?? '')
   const [dueName, setDueName] = useKept(scope, 'dueName', book?.due?.name ?? '')
