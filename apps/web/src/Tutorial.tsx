@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { api, type TutorialView } from './api'
+import { api, tutorialApi, type TutorialView } from './api'
 import { rememberAgent } from './AgentPick'
 import { ChatGptConnect } from './ChatGptConnect'
 import { flash } from './flash'
@@ -63,7 +63,7 @@ export function TutorialPage() {
             <div>
               <h1 className="h-title">{ended ? t('준비됐습니다', 'You are ready') : t('시작하기', 'First steps')}</h1>
               <p className="h-sub">{ended
-                ? t('로그인 · 폴더 · 첫 질문까지 마쳤습니다. 이제 노트에서 바로 물어보고 맡기면 됩니다.', 'Sign-in, folder and first question are done. Now ask and hand off work right from your notes.')
+                ? t('로그인 · 폴더 · 첫 질문까지 마쳤습니다. 중앙이 프로젝트의 지침과 라이브러리를 이어서 정하게 도와줍니다.', 'Sign-in, folder and first question are done. Central helps you set up the project guidance and the library next.')
                 : skipped ? t('건너뛴 안내입니다. 처음부터 다시 볼 수 있습니다.', 'You skipped this guide. You can start it again from the beginning.')
                 : t('세 단계로 에이전트와 함께 쓰는 법을 봅니다. 몇 분이면 됩니다.', 'Three steps show how to work with the agent. It takes a few minutes.')}</p>
             </div>
@@ -100,7 +100,8 @@ export function TutorialPage() {
             {skipped && <div><Button primary data-ui="시작하기 다시 보기" disabled={busy} onClick={() => void run(replayTutorial)}>{t('처음부터 다시 보기', 'Start over')}</Button></div>}
             {ended && <>
               <div className="tut-acts">
-                {tut?.folder && <Button primary data-ui="시작하기 프로젝트 열기" onClick={() => go({ page: 'overview', rid: tut.folder!.rid })}>{t(`${tut.folder.title} 열기`, `Open ${tut.folder.title}`)}</Button>}
+                <Button primary data-ui="중앙과 이어서 정하기" disabled={busy} onClick={() => void run(async () => { const { chat } = await tutorialApi.central(); void client.invalidateQueries({ queryKey: qk.agentChats }); go({ page: 'agent', id: chat.id }) })}>{t('중앙과 이어서 정하기', 'Continue with Central')}</Button>
+                {tut?.folder && <Button data-ui="시작하기 프로젝트 열기" onClick={() => go({ page: 'overview', rid: tut.folder!.rid })}>{t(`${tut.folder.title} 열기`, `Open ${tut.folder.title}`)}</Button>}
                 <Button data-ui="시작하기 홈으로" onClick={() => go({ page: 'home' })}>{t('홈으로', 'Go to Home')}</Button>
               </div>
               <div className="tut-next">

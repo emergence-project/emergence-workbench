@@ -39,6 +39,8 @@ import { NoteCitesPortal, useCitesInView } from './NoteCites'
 import { EmptyBox } from './parts/Empty'
 import { NoteMarkdown } from './NoteMarkdown'
 import { NoteTitleInput } from './NoteToolbar'
+import { NewTopicDialog } from './StudyDialogs'
+import { studyChanged } from './studyData'
 import { reloadMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
 import { NoteHistoryBody, openBlockHistory, pickedFor, useNoteHistory } from './NoteHistory'
@@ -50,6 +52,7 @@ import { useConceptRender } from './conceptRender'
 import { readingAt, readingBox } from './recordMarks'
 import { LibrarySide } from './LibrarySide'
 import { SideLabel, SideRow } from './parts/SideRow'
+import type { MoreItem } from './parts/MoreMenu'
 
 /**
  * 개념노트 (2026-10-04 재설계, shared-library/concepts/*.md).
@@ -321,6 +324,8 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   useEffect(() => { void reload() }, [reload, info])
 
   // 잠금 · 이름 바꾸기 · Finder · 지우기는 프로젝트 마크다운 노트와 같은 문서 도구 (명세 70, docTools.tsx)
+  const [studying, setStudying] = useState(false)
+  const toStudy: MoreItem = { label: t('공부 주제로 만들기', 'Make it a study topic'), ui: '공부 주제로 만들기', onClick: () => setStudying(true) }
   const tools = useDocTools({ rid: LIBRARY_RID, doc: note ? id : null, stamp: note?.hash, onSaved,
     onChanged: () => { onChanged(); void reload() },
     beforeRemove: edit.finishForDelete,
@@ -437,9 +442,10 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
         saveAction: edit.saveAction(discardAndReload),
         view: edit.view, onView: edit.setView,
         onEdit: () => void startEdit(), editDisabled: busy || tools.busy || save === 'conflict', onDone: () => void finish(),
-        menu: [reloadMenuItem(discardAndReload), ...tools.menu],
+        menu: [reloadMenuItem(discardAndReload), toStudy, ...tools.menu],
       }}>
       {tools.dialog}
+      {studying && <NewTopicDialog concept={{ id, title: m.title }} onClose={() => setStudying(false)} onDone={(book) => { setStudying(false); studyChanged(); onSaved(t('주제를 추가했습니다', 'Added the topic')); go({ page: 'study', book }) }} />}
       <div ref={scroller} className={`scroll kn-read${editing ? ' cn-editing' : ''}${tocOwner ? ' cn-toc-scroll' : ''}`} onClick={editing ? undefined : follow}>
         <div className={`cn-layout${side === 'inline' && rightOpen ? ' with-side' : ''}`}>
         {/* 고른 글 하이라이트 · 기록은 읽기와 고치기 모두에서 (기록은 라이브러리 .workbench/comments/concept-<id>.md, 10/18) */}
