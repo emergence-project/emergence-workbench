@@ -157,7 +157,9 @@ export class AccountSync {
     const lib = registry.librarySync !== 'github' ? undefined : registry.libraryPath
     if (lib) await step(t('라이브러리', 'Library'), async () => { skipped.push(...(await this.folder(lib, LIBRARY_REPO, owned, notes, this.d.libraryTemplate)).map((f) => `${t('라이브러리', 'Library')}/${f}`)) })
     // 적힌 첫 폴더로 정한다: 클라우드의 연결이 끊긴 사이에 그다음 폴더를 GitHub에 올리지 않게 (명세 172)
-    const first = registry.pdfFoldersSet[0], papers = first && !inCloud(first, this.d.home ?? os.homedir()) ? registry.pdfFolders[0] : undefined
+    // 적힌 폴더와 실제로 쓰는 폴더가 다를 수 있어(연결이 끊긴 외장 디스크) 둘 다 본다
+    const local = (dir: string | undefined) => !!dir && !inCloud(dir, this.d.home ?? os.homedir())
+    const papers = local(registry.pdfFoldersSet[0]) && local(registry.pdfFolders[0]) ? registry.pdfFolders[0] : undefined
     if (papers) await step(t('논문 PDF', 'Paper PDFs'), async () => { skipped.push(...await this.folder(papers, PAPERS_REPO, owned, notes)) })
 
     // 3. 프로젝트

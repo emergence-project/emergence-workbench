@@ -209,6 +209,11 @@ describe('AccountSync', () => {
     await c.sync.run()
     expect(c.sync.view().error).toBeNull()
     expect(fs.existsSync(path.join(cloud, '.git'))).toBe(false)
+    // 첫 폴더가 이 컴퓨터의 것인데 지금 없어서 클라우드의 폴더를 쓰는 동안에도
+    const drive = path.join(c.home, 'drive'); fs.mkdirSync(drive); c.registry.setPdfFolders([drive, cloud]); fs.rmdirSync(drive)
+    await c.sync.run()
+    expect(fs.existsSync(path.join(cloud, '.git'))).toBe(false)
+    c.registry.setPdfFolders([cloud, c.papers])
     // 연결이 끊긴 사이에도 그다음 폴더를 대신 올리지 않는다
     fs.rmSync(path.join(c.home, 'Library'), { recursive: true })
     await c.sync.run()
