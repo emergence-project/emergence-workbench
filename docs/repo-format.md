@@ -577,7 +577,6 @@ euler-check.svg:
 | `.workbench/comments/concept-<id>.md` | 개념노트 기록 (§10.5, 10/18~): 연구 저장소 기록(§6)과 같은 형식. 기록 폴더는 점 폴더다(아래). 경로 id는 `concept-<영문 슬러그>-<id의 sha256 앞 8자>.md` |
 | `concepts/<id>.tex` | 옛 LaTeX 개념노트 (블록 머리 형식). 같은 id의 `.md`가 있으면 숨김 |
 | `concepts/macros.tex` | 공용 매크로 |
-| `.workbench/concept-template.md` | 새 개념노트의 틀(12/29~, 명세 171). 머리말 없는 Markdown이고 제목 줄(`#`)은 적지 않는다. 없거나 비었으면 앱의 기본 틀을 쓴다. 제목이 아닌 문단이 노트에 그대로 남아 있으면 채우지 않은 자리로 본다 |
 | `concepts/attachments/` | 개념노트 그림 (없으면 라이브러리 어디서든 파일 이름으로, §8) |
 | `papers/<키>.md` | 문헌노트 (11/5~). YAML 머리말 `title` · `status`(draft · reviewed) · `authors` · `year` · `eprint` · `created`, 본문은 `# 제목`과 절 `## 요약` · `## 핵심 주장` · `## 방법` · `## 질문·열린 문제` |
 | `papers/<키>.tex` | 옛 LaTeX 문헌노트 (블록 머리 형식). 같은 키의 `.md`가 있으면 `.md`를 쓴다 |

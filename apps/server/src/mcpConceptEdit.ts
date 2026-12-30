@@ -70,7 +70,7 @@ export function registerConceptEdit(server: McpServer, o: {
 
   server.registerTool('concept_new', {
     title: 'Create concept note',
-    description: 'Create a new concept note in the shared library: an empty template (Definition, Properties, Examples) whose file name is the title, with empty info. One concept, one note: library_search first; if a note with this title or alias exists, nothing is created and the result names that note (change it with concept_edit instead). Then concept_read the new id and fill it with concept_edit (body and info): the user reviews the template and every change in the app. Follow the concept-note rules from the rules tool (they set the language of the body; do not invent content).',
+    description: 'Create a new concept note in the shared library: an empty template (a place for a short summary, Definition, Examples, Applications) whose file name is the title, with empty info. One concept, one note: library_search first; if a note with this title or alias exists, nothing is created and the result names that note (change it with concept_edit instead). Then concept_read the new id and fill it with concept_edit (body and info): the user reviews the template and every change in the app. Follow the concept-note rules from the rules tool (they set the language of the body and which sections to add for this kind of concept; do not invent content).',
     inputSchema: { title: z.string().trim().min(1).max(200).describe('The concept name, as the note title and file name (concepts/<title>.md)') },
     annotations: w,
   }, async ({ title }) => {

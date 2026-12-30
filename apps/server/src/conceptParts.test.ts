@@ -8,6 +8,8 @@ import { buildApp } from './app.js'
 import { hashOf } from './fsutil.js'
 
 const P = ['1. **Monotone.** A.\n\n**Proof.** pa ∎', '2. **Clique bound.** B, then\n\n$$\nx \\ge m.\n$$\n\n**Proof.** pb ∎', '3. **Greedy.** C.\n\n**Proof.** pc ∎']
+/** 성질과 증명의 빈 자리가 있는 노트 (12/30 전의 기본 틀) */
+const BLANK = '## Definition\n\n## Properties\n\n1. \n\n**Proof.** ∎\n\n## Examples\n'
 const HEAD = '---\ntitle: Colors\n---\n'
 const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
 
@@ -27,7 +29,7 @@ describe('개념노트의 새 글은 단위마다 제안 하나', () => {
     fs.mkdirSync(path.join(tmp, 'config'))
     fs.writeFileSync(path.join(tmp, 'config/config.yaml'), `library: ${path.join(tmp, 'library')}\nresearches: []\n`)
     file = path.join(tmp, 'library/concepts/colors.md')
-    put(CONCEPT_TEMPLATE)
+    put(BLANK)
     app = buildApp({ configDir: path.join(tmp, 'config'), agentCommits: false })
   })
   afterEach(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -37,17 +39,6 @@ describe('개념노트의 새 글은 단위마다 제안 하나', () => {
     expect(await fill()).toMatchObject({ changes: 0, suggested: 3 })
     expect(read()).toBe(before)
     expect((await list()).map((s) => [s.before, s.after, s.reason])).toEqual(P.map((p) => ['## Properties', `## Properties\n\n${p}`, '성질을 채움']))
-  })
-
-  it('라이브러리의 제 틀에 적힌 안내 글은 채우지 않은 자리로 보고, 채운 글을 승인하면 없어진다 (명세 171)', async () => {
-    fs.mkdirSync(path.join(tmp, 'library/.workbench'), { recursive: true })
-    fs.writeFileSync(path.join(tmp, 'library/.workbench/concept-template.md'), '## 주장\n\n(한 줄로)\n\n## 근거\n\n- \n')
-    put('## 주장\n\n(한 줄로)\n\n## 근거\n\n- \n')
-    await write([{ old: '(한 줄로)', new: '은은 두 길로 들어왔다.' }])
-    const [one] = await list()
-    expect([one!.before, one!.after]).toEqual(['## 주장', '## 주장\n\n은은 두 길로 들어왔다.'])
-    expect(await take(one!.id)).toBe(200)
-    expect(body()).toBe('## 주장\n\n은은 두 길로 들어왔다.\n\n## 근거\n\n- \n')
   })
 
   it.each(orders)('승인 차례 %i %i %i: 본문은 쓴 차례이고 빈 틀의 자리는 없어진다', async (...order) => {
@@ -120,6 +111,15 @@ describe('개념노트의 새 글은 단위마다 제안 하나', () => {
     expect(all).toHaveLength(3)
     for (const s of [...all].reverse()) expect(await take(s.id)).toBe(200)
     expect(body().trim()).toBe('## Motivation\n\nWhy.\n\n## Definition\n\nOld.\n\n## Examples\n\n**Example 1.** x\n\n**Example 2.** y')
+  })
+
+  it.each([[0, 1, 2], [2, 1, 0]])('새 기본 틀을 에이전트가 채우면 요약은 제목 바로 아래, 더한 절은 Definition 뒤에 놓인다 (12/30, 명세 171) %i %i %i', async (...order) => {
+    put(`# Colors\n\n${CONCEPT_TEMPLATE}`)
+    await write([{ old: '## Definition', new: 'What it is.\n\n## Definition\n\nExact.' }, { old: '## Examples', new: '## Steps\n\nDo it.\n\n## Examples' }])
+    const ids = (await list()).map((s) => s.id)
+    expect(ids).toHaveLength(3)
+    for (const k of order) expect(await take(ids[k]!)).toBe(200)
+    expect(body().replace(/\n{3,}/g, '\n\n')).toBe('# Colors\n\nWhat it is.\n\n## Definition\n\nExact.\n\n## Steps\n\nDo it.\n\n## Examples\n\n## Applications\n')
   })
 
   // 정보 조각은 파일에 없는 글이라 새 문단을 붙일 자리가 아니다 (12/28 피드백 「수정 검토 › 제안 › 승인 (개념노트)」)
