@@ -13,7 +13,12 @@ import { accessibleCodexModel, codexAsk, codexBin, codexStatus, codexTriple, cod
 const tmps: string[] = []
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-codex-')); tmps.push(d); return d }
 const env = { ...process.env }
-beforeEach(() => { process.env.CODEX_HOME = tmp(); delete process.env.RW_CODEX_BIN })
+beforeEach(() => {
+  process.env.CODEX_HOME = tmp(); delete process.env.RW_CODEX_BIN
+  // 이 컴퓨터에 진짜로 깔린 codex(PATH · Homebrew · ChatGPT 앱)는 없는 것으로 본다: 결과가 컴퓨터마다 달라지지 않게
+  const access = fs.accessSync
+  vi.spyOn(fs, 'accessSync').mockImplementation((p, mode) => { if (path.basename(String(p)) === 'codex' && !tmps.some((d) => String(p).startsWith(d + path.sep))) throw new Error(`outside the test: ${String(p)}`); access(p, mode) })
+})
 afterEach(() => { vi.restoreAllMocks(); process.env = { ...env }; for (const d of tmps.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
 
 /** 가짜 codex: --version, login status(0), exec(stdin을 받아 --output-last-message 파일에 답) */
