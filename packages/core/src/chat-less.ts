@@ -23,7 +23,8 @@ const BRACES = /^(.*?)\{.*(?:,|\.\.).*\}/s
  * 중괄호 앞이 옵션 모양이 아닌 글자 그대로일 때만(src/{a,b}.ts) 늘 파일 이름이다. 변수 · 치환($(){+v,f})은 빈 글이 될 수 있다 (SUBST = 치환이 있던 자리)
  */
 function expands(a: string): boolean {
-  if (/\$\{(?!\w+\})/.test(a)) return true
+  // 치환 바로 뒤의 + · - 는 치환이 비면 옵션이 된다: $()+v. 큰따옴표 친 치환의 자리표에 붙인 글자(QMARK)는 unmask 뒤에 $ 로 온다
+  if (/\$\{(?!\w+\})|^(?:\$\(\)|``|SUBST\$?)+[-+]/.test(a)) return true
   const before = BRACES.exec(a)?.[1]
   return before !== undefined && (!/^[\p{L}\p{N}_./~@%:,=][\p{L}\p{N}_./~@%:,=-]*$/u.test(before) || before.includes('SUBST'))
 }
