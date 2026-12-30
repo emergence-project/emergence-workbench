@@ -10,12 +10,13 @@ import { Icon } from './icons'
 import { isAppFiles } from './appFiles'
 import { RepoPathContext } from './repoPaths'
 import { qk } from './queries'
-import { href } from './router'
+import { href, type Route } from './router'
 import { useDismiss } from './useDismiss'
 import { cropSrc } from './attachCrop'
 import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, imageSrc, useInbox, withNote } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { capturePart } from './screenCapture'
+import { useAgentPlace } from './AgentPick'
 import { placeOf, readableHash, screenLine } from './screenView'
 import { fileAttaches, splitFiles, uploadFiles } from './chatFiles'
 import type { UploadTo } from './api/agentChats'
@@ -28,8 +29,12 @@ import { imageType, useFileDrop } from './chatDrop'
 import { linksIn, pastedText } from './chatPaste'
 import { ROUTE_NAME } from './AppLinkText'
 import { CaretMenu, menuAt, useCaretMenu, type MenuPick } from './parts/CaretMenu'
+import { TextButton } from './parts/Button'
 import { PopButton } from './parts/PopButton'
 import type { Trust } from './chatTrust'
+import { APP_HINT, CENTRAL_HINT, TRUST_HINT, TRUST_NAME, TrustMenu } from './TrustMenu'
+
+export { APP_HINT, TRUST_NAME }
 
 /**
  * 에이전트 입력란 (AgentChats.tsx의 대화 · 새 대화 · 패널이 함께 쓴다): / 명령 · @ 붙이기 · 그림,
@@ -42,31 +47,6 @@ export type Fill = { text?: string; n: number; attach?: Attach[]; images?: Image
 
 // ---------- 권한 · 모델 · 생각 깊이 ----------
 
-/**
- * 권한의 이름 (명세 138 Q2 「셋만 남기기」): 자동 · 계획 먼저 · 읽기만, 격리가 없는 대화에는 묻기. 저장 값은 그대로다(auto · plan · read · ask).
- * 「편집 자동」은 옛 값이다: 메뉴에 없고, 그 값으로 도는 대화에서만 보인다. 메뉴의 차례는 @rw/core trustChoices
- */
-export const TRUST_NAME: Record<Trust, string> = { read: t('읽기만', 'Read only'), ask: t('묻기', 'Ask'), plan: t('계획 먼저', 'Plan first'), edit: t('편집 자동', 'Auto edit'), auto: t('자동', 'Auto') }
-/** 앱 고치기 대화의 권한 설명 (판정 agentPolicy.ts judgeApp과 같게, 12/8 다시 맞춤): 작업 폴더에서 고치고 시험하며, 올리기 · 합치기는 앱이 한다 */
-export const APP_HINT: Record<Trust, string> = {
-  read: t('읽기만 합니다. 명령은 돌리지 않습니다', 'Reads only. Runs no commands'),
-  ask: t('파일 고치기 · 명령 · PR 올리기 · PR 합치기를 하나씩 묻습니다', 'Asks before each file edit, command, opening the PR and merging it'),
-  plan: t('먼저 계획을 보입니다. 승인할 때 이어 갈 방법(자동 · 수정 자동 · 하나씩 확인)을 고릅니다', 'Shows a plan first. You choose how to continue (auto, auto-edit or confirm one by one) when you approve it'),
-  edit: t('작업 폴더에서 묻지 않고 고치고 시험합니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 웹 · 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder without asking. Opens the PR and merges it without asking once CI is green. Asks for the web, deleting, sending outside, anything outside the work folder and places that hold secrets'),
-  auto: t('작업 폴더에서 묻지 않고 고치고 시험하며, 웹도 묻지 않습니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 돈 · 계정 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder and uses the web without asking. Opens the PR and merges it without asking once CI is green. Asks for deleting, sending outside, anything outside the work folder, money, accounts and places that hold secrets'),
-}
-
-/** 판정(agentPolicy.ts)과 같게: 「권한 단계」 표(@rw/core trustSteps, agentTrustSteps.test.ts)와 같은 값. 12/1 읽기 전용 「명령은 묻고」를 판정대로 고침, 12/8 고치는 명령을 판정대로 고침 */
-const TRUST_HINT: Record<Trust, string> = {
-  read: t('읽고 답만 합니다. 읽기 명령은 묻지 않습니다. 고치는 명령은 막고, 다른 명령 · 웹은 묻습니다', 'Reads and answers only. Read commands run. Commands that change files are blocked; other commands and the web ask'),
-  ask: t('노트 수정과 명령을 하나씩 묻습니다', 'Asks before each note edit and command'),
-  plan: t('먼저 계획을 보이고, 승인할 때 이어 갈 방법을 고릅니다', 'Shows a plan first; you choose how to continue when you approve it'),
-  edit: t('범위 안 노트 수정과 폴더 안 읽기 · 편집 명령은 묻지 않습니다. 실행 · 지우기 · 웹은 묻습니다. 범위 밖 노트는 고치지 않습니다', 'Edits notes in scope and runs read and edit commands in the folder without asking. Asks for running programs, deleting and the web. Does not change notes outside the scope'),
-  auto: t('어디든 읽고 폴더 안 명령 · 웹은 묻지 않습니다. 지우기 · 밖으로 보내기 · 돈 · 비밀처럼 늘 묻는 것만 묻습니다', 'Reads anywhere, runs folder commands and web. Asks only what always asks'),
-}
-/** 중앙 대화 (11/20): 명령은 맡기는 정도와 상관없이 같은 판정 — 읽기 명령은 묻지 않고, 바꾸는 일은 하위 대화에 맡긴다 */
-const CENTRAL_COMMANDS = t('읽기 명령은 묻지 않고 돌립니다. 바꾸는 일은 하위 대화에 맡깁니다', 'Read commands run without asking. Changes go to a sub-conversation')
-const CENTRAL_HINT: Record<Trust, string> = { read: CENTRAL_COMMANDS, ask: CENTRAL_COMMANDS, plan: TRUST_HINT.plan, edit: CENTRAL_COMMANDS, auto: CENTRAL_COMMANDS }
 /** ⇧⇥: 메뉴(list)의 다음 권한. 지금 값이 메뉴에 없으면 첫째 */
 export const nextTrust = (v: Trust, list: readonly Trust[]): Trust => list[(list.indexOf(v) + 1) % list.length] ?? v
 /** 하나씩 바꿔 권한 이름의 기본값과 다를 때의 이름 */
@@ -144,8 +124,10 @@ export function fillDraft(keep: string, text: string) {
 /** 같은 대화의 다른 입력란(그림 + 대화 창)에서 쓴 글을 이 대화의 입력란들이 다시 읽게 한다 (창을 닫을 때, PictureChat) */
 export const syncDraft = (keep: string) => window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 
-export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust: hideTrust, cloud, keep, upTo }: {
+export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust: hideTrust, cloud, keep, upTo, hold }: {
   rid: string
+  /** 지금은 보내지 못하는 까닭과 고칠 곳 (API 키 없는 Gemini CLI의 새 대화, agentTrouble.ts holdNew). 글과 고른 것은 그대로 둔다 */
+  hold?: { text: string; to?: Route }
   /** 붙인 파일을 올릴 곳 (chatFiles.ts) */
   upTo?: UploadTo
   /** 보내지 않은 글을 둘 이름 (없으면 두지 않는다) */
@@ -253,7 +235,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const topics = useQuery({ queryKey: qk.topics(rid), queryFn: () => api.research(rid).topics(), enabled: research && menu?.kind === '@' }).data
   // 맥의 Claude Code 스킬 · 커넥터 (10/21 22:40): / 메뉴 · @ 메뉴에 함께 보인다. 이 대화가 받는 저장소 스킬도 (12/5 할 일 32). Claude가 아니면 그 에이전트가 읽는 저장소 스킬만 (12/29)
   const agent = agentOf(settings.agent), claude = isClaude(agent)
-  const extras = useQuery({ queryKey: qk.agentExtras(rid, agent), queryFn: () => agentChatsApi.extras(rid, agent), enabled: !!menu, staleTime: 60_000 }).data
+  const at = useAgentPlace(upTo?.here)
+  const extras = useQuery({ queryKey: qk.agentExtras(rid, agent, at.here), queryFn: () => agentChatsApi.extras(rid, agent, at.here), enabled: !!menu, staleTime: 60_000 }).data
   // 앱 고치기 대화의 @ 파일은 그 대화의 작업 폴더에서 (12/23, appFiles.tsx). 새 대화는 아직 작업 폴더가 없다
   const chatFiles = useContext(RepoPathContext)?.rid, filesRid = research ? rid : isAppFiles(chatFiles) ? chatFiles : undefined
   const tree = useQuery({ queryKey: qk.repoTree(filesRid ?? ''), queryFn: () => api.research(filesRid ?? '').repoTree(), enabled: !!filesRid && menu?.kind === '@' && (menu.query.length >= 2) }).data
@@ -344,7 +327,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
     const v = bulletsToMarkdown(value.trim())
     // 글이 없어도 첨부가 있으면 보낸다 (12/24 피드백 「첨부만으로는 보내지지 않음」)
-    if ((!v && !attach.length && !images.length) || busy) return
+    if ((!v && !attach.length && !images.length) || busy || hold) return
     if (v.length > CHAT_TEXT_MAX) return setFail(t(`글이 너무 깁니다: ${v.length.toLocaleString()}자. 한 번에 ${CHAT_TEXT_MAX.toLocaleString()}자까지 보냅니다`, `The message is too long: ${v.length.toLocaleString()} characters. Up to ${CHAT_TEXT_MAX.toLocaleString()} at a time`))
     setBusy(true); setFail(null)
     try {
@@ -431,7 +414,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         {menu && <CaretMenu box={box} picks={picks} hi={caretMenu.hi} setHi={caretMenu.setHi} command={menu.kind === '/'} ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}
           none={menu.kind === '@' ? (menu.query ? t('맞는 것이 없습니다', 'Nothing matches') : claude ? t('노트 · 주제 · 커넥터 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note, topic or connector name (files from two letters)') : t('노트 · 주제 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note or topic name (files from two letters)')) : t('맞는 명령이 없습니다', 'No matching command')} />}
       </div>
-      {shownFail && <span className="error-text ac-hint">{shownFail}</span>}{room?.hint(text)}
+      {hold && <span className="error-text ac-hint" data-ui="보내지 못하는 까닭">{hold.text}{hold.to && <> <TextButton sm href={href(hold.to)}>{t('API 키 넣기', 'Add an API key')}</TextButton></>}</span>}{shownFail && <span className="error-text ac-hint">{shownFail}</span>}{room?.hint(text)}
       {picking && <ElementPicker title={t('화면 고르기', 'Pick on screen')} hint={t('화면 한 곳을 누르면 보낼 곳을 고릅니다 · Esc 취소', 'Click a part of the screen, then choose where it goes · Esc to cancel')}
         skip=".ac-composer" onPick={(p) => { setPicking(false); setSendAt(p) }} onCancel={() => setPicking(false)} />}
       {sendAt && <PickSendMenu at={sendAt} first="chat" chat onCancel={() => setSendAt(null)} onChoose={(d) => {
@@ -465,28 +448,17 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         {!room?.plain && <>
         {!noTrust && <>
         <PopButton ui="맡기는 정도" longTip={!!settings.custom} tip={settings.custom ? t('직접 정한 권한입니다. 세부 패널 「이 대화의 권한」에서 봅니다 (⇧⇥)', 'Custom permissions; see "Permissions here" in the detail pane (⇧⇥)') : t(`권한: ${trustName} (⇧⇥)`, `Permissions: ${trustName} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{settings.custom ? Icon.settings : TRUST_ICON[settings.trust]}</span><span className="ac-pop-text">{trustName} ▾</span></>}>
-          {(close) => <>
-            {trusts.map((v) => (
-              <button key={v} role="menuitemradio" aria-checked={settings.trust === v} className={`ac-pop-item${settings.trust === v ? ' on' : ''}`} onClick={() => { close(); onSettings({ trust: v }) }}>
-                <span className="ac-pop-check" aria-hidden>{settings.trust === v ? Icon.check : null}</span>
-                <span className="ac-pop-what"><span>{TRUST_NAME[v]}</span><span className="muted">{(rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT)[v]}</span></span>
-              </button>
-            ))}
-            {/* 권한 설명은 단추 줄의 ? 대신 이 메뉴 안에 (12/27 사용자가 고른 시안). 누르면 소개의 그 절 */}
-            <button role="menuitem" className="ac-add-item divided" data-ui="권한 자세히 보기" onClick={() => { close(); location.hash = href({ page: 'about', part: 'agents', anchor: 'conversations' }) }}>
-              <span className="ac-add-ico" aria-hidden>{Icon.help}</span><span className="ac-add-name">{t('권한 자세히 보기', 'More about permissions')}</span>
-            </button>
-          </>}
+          {(close) => <TrustMenu list={trusts} now={settings.trust} hint={rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT} onPick={(trust) => onSettings({ trust })} close={close} />}
         </PopButton>
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}
         {place}
-        {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} onSettings={onSettings} />}
+        {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} here={!!upTo?.here} onSettings={onSettings} />}
         </>}
         <span className="sp" />
         {stopping
           ? <button className="ac-send stop" data-ui="대화 멈추기" data-tip={t('멈추기 (Esc)', 'Stop (Esc)')} aria-label={t('멈추기', 'Stop')} onClick={onStop}><span className="ac-stop-sq" aria-hidden /></button>
-          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || (!text.trim() && !attach.length && !images.length && !shooting)} onClick={() => void submit()}>{Icon.up}</button>}
+          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || !!hold || (!text.trim() && !attach.length && !images.length && !shooting)} onClick={() => void submit()}>{Icon.up}</button>}
       </div>
     </div>
   )

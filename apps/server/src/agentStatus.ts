@@ -6,6 +6,7 @@ import type { EditList } from '@rw/core/contract/agentEdits'
 import { AgentEditStore, listEdits } from './agentEdits.js'
 import { localDate, writeAtomic } from './fsutil.js'
 import { appPath, homeShort } from './agentPaths.js'
+import { git } from './git.js'
 import { localSyncState } from './gitSyncState.js'
 import { allManuscripts, lastCompile } from './manuscript.js'
 import { listMaterials } from './materials.js'
@@ -120,9 +121,9 @@ function commonRulesBody(text: string): { status: string; body: string } {
 
 const KIND_KO: Record<ProjectProfile['kind'], string> = { research: '연구', work: '업무' }
 const STATE_KO: Record<ProjectProfile['state'], string> = { active: '진행', paused: '멈춤', done: '완료' }
-/** 설명 아래의 기본 소개 한 줄 (12/23 피드백 09:12): 프로젝트 수정 창의 성격 · 분야 · 진행 상태 · 시작일 */
+/** 설명 아래의 기본 소개 한 줄 (12/23 피드백 09:12): 프로젝트 수정 창의 유형 · 분야 · 진행 상태 · 시작일 */
 const introLine = (p: ProjectProfile, started: string) =>
-  `**기본 소개.** 성격 ${KIND_KO[p.kind]} · 분야 ${p.fields.join(', ') || '없음'} · 진행 상태 ${STATE_KO[p.state]} · 시작일 ${started || '없음'}`
+  `**기본 소개.** 유형 ${p.kindName ?? KIND_KO[p.kind]} · 분야 ${p.fields.join(', ') || '없음'} · 진행 상태 ${STATE_KO[p.state]} · 시작일 ${started || '없음'}`
 
 /**
  * common: 연구 공통 규칙 (agentRules.ts commonRules). 있으면 정본 위치 바로 뒤에 붙인다 (R1).
@@ -227,19 +228,19 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
 
 
   // ---------- 에이전트 수정 검토 대기 ----------
-  const editReviews = edits?.reviews.filter((r) => r.target.kind === 'note') ?? []
-  const editAttempts = edits?.attempts.filter((a) => a.target.kind === 'note') ?? []
-  const editSuggestions = edits?.suggestions?.filter((x) => x.target.kind === 'note') ?? []
+  const editReviews = edits?.reviews.filter((r) => r.target.kind !== 'concept') ?? []
+  const editAttempts = edits?.attempts.filter((a) => a.target.kind !== 'concept') ?? []
+  const editSuggestions = edits?.suggestions?.filter((x) => x.target.kind !== 'concept') ?? []
   if (editReviews.length || editAttempts.length || editSuggestions.length) {
     p(`## 에이전트 수정 검토 대기 ${editReviews.length + editAttempts.length + editSuggestions.length}`, '',
       '> 사용자 차례: 앱의 검토 화면(#/review)에서 바뀐 문단마다 승인 · 되돌리기 · 직접 고치기. 검토 전에 같은 노트를 또 고칠 때는 사용자가 되돌린 문단을 다시 넣지 않는다.', '')
-    for (const r of editReviews) if (r.target.kind === 'note') {
+    for (const r of editReviews) if (r.target.kind !== 'concept') {
       const first = new Date(r.since)
       p(`- **${r.title}** — \`${r.target.file}\` · 바뀐 곳 ${r.changes} · 에이전트 ${r.agents.join(', ') || '—'} · 첫 고침 ${localDate(first)} ${first.toTimeString().slice(0, 5)}`)
     }
-    for (const a of editAttempts) if (a.target.kind === 'note') p(`- 허락 대기: **${a.title}** — \`${a.target.file}\` · 에이전트 ${a.agent || '—'}`)
+    for (const a of editAttempts) if (a.target.kind !== 'concept') p(`- 허락 대기: **${a.title}** — \`${a.target.file}\` · 에이전트 ${a.agent || '—'}`)
     // 사용자가 쓴 문단은 파일을 바꾸지 않고 제안으로 남는다 (11/16): 같은 문단을 또 고치지 말고 승인 · 거절을 기다린다
-    for (const x of editSuggestions) if (x.target.kind === 'note') p(`- 제안(사용자 문단, 파일은 그대로): **${x.title}** — \`${x.target.file}\`${x.section ? ` · ${x.section}` : ''} · 에이전트 ${x.by || '—'}`)
+    for (const x of editSuggestions) if (x.target.kind !== 'concept') p(`- 제안(사용자 문단, 파일은 그대로): **${x.title}** — \`${x.target.file}\`${x.section ? ` · ${x.section}` : ''} · 에이전트 ${x.by || '—'}`)
     p('')
   }
 
@@ -292,7 +293,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
   const reviews = reviewDocs.filter((r) => awaitsUserReview(r.status))
   if (reviews.length) {
     const writing = reviewDocs.filter((r) => !awaitsUserReview(r.status) && !/^(accepted|closed|superseded)$/.test(r.status)).length
-    p(`## 사용자 검토 대기 문서 ${reviews.length}`, '', `> frontmatter \`status\`가 in-review인 문서. 물리·수학 검토는 사용자만 한다 — 에이전트는 acceptance를 대신하지 않는다.${writing ? ` 아직 쓰는 중인 문서(draft·in-progress 등) ${writing}개는 세지 않는다.` : ''}`, '')
+    p(`## 사용자 검토 대기 문서 ${reviews.length}`, '', `> frontmatter \`status\`가 in-review인 문서. 내용 검토는 사용자만 한다 — 에이전트는 acceptance를 대신하지 않는다.${writing ? ` 아직 쓰는 중인 문서(draft·in-progress 등) ${writing}개는 세지 않는다.` : ''}`, '')
     const by = new Map<string, ReviewDoc[]>()
     for (const r of reviews) by.set(r.status, [...(by.get(r.status) ?? []), r])
     for (const [st, list] of by) {
@@ -416,10 +417,28 @@ export function statusFor(registry: StatusRegistry & Pick<Registry, 'sharedProfi
   return generateStatus(wb, now, readStatusEdits(wb, registry.configDir, rid, registry.libraryPath), commonRules(registry.configDir), registry.sharedProfile(rid)?.profile)
 }
 
-/** STATUS.md 쓰기. agent-status를 켜지 않은 프로젝트는 쓰지 않고 null */
+/**
+ * STATUS.md를 처음 쓰기 전에: 그 저장소의 .gitignore가 빼지 않으면 이 컴퓨터의 제외 목록(.git/info/exclude)에 적는다.
+ * 기본으로 쓰게 된 뒤(명세 171) 옛 저장소에 올리지 않은 파일이 새로 생겨 보이지 않게. 저장소의 파일은 고치지 않는다
+ */
+async function keepOutOfGit(wb: Workbench): Promise<void> {
+  const rel = `${path.basename(wb.root)}/${STATUS_FILE}`
+  if (await git(wb.repo, ['check-ignore', '-q', '--', rel]).then(() => true, () => false)) return
+  try {
+    if (await git(wb.repo, ['rev-parse', '--show-toplevel']) !== fs.realpathSync(wb.repo)) return // 저장소 맨 위가 아니면 두지 않는다
+    const file = path.resolve(wb.repo, await git(wb.repo, ['rev-parse', '--git-path', 'info/exclude']))
+    const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+    if (text.split('\n').includes(`/${rel}`)) return
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.appendFileSync(file, `${text && !text.endsWith('\n') ? '\n' : ''}/${rel}\n`)
+  } catch { /* git 저장소가 아님 */ }
+}
+
+/** STATUS.md 쓰기. agent-status: false인 프로젝트는 쓰지 않고 null */
 export async function writeStatusFor(registry: StatusRegistry, rid: string, now = new Date()): Promise<{ written: boolean; file: string } | null> {
   const wb = registry.get(rid)
   if (!wb.readResearch().agentStatus) return null
+  if (!fs.existsSync(path.join(wb.root, STATUS_FILE))) await keepOutOfGit(wb)
   return writeStatus(wb, now, readStatusEdits(wb, registry.configDir, rid, registry.libraryPath), commonRules(registry.configDir))
 }
 

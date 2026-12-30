@@ -1,0 +1,7 @@
+title: Random Graphs
+kind: 책
+chapters:
+  - title: Models of random graphs
+    goals: ["Compare the models G(n,p) and G(n,m)"]
+  - The evolution of random graphs
+  - Chromatic number

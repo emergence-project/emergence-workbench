@@ -46,6 +46,10 @@ export const AGENT_ROLES = ['write', 'review', 'both'] as const
 export type AgentRole = (typeof AGENT_ROLES)[number]
 export const AGENT_PREF_KINDS = ['claude-code', 'codex', 'gemini'] as const
 export type AgentPrefKind = (typeof AGENT_PREF_KINDS)[number]
+/** 새 대화의 기본 에이전트가 될 수 있는 것: 앱이 기본 제공하는 것 (12/30부터 Antigravity도) */
+export const DEFAULT_AGENT_KINDS = [...AGENT_PREF_KINDS, 'x-Antigravity'] as const
+export type DefaultAgentKind = (typeof DEFAULT_AGENT_KINDS)[number]
+export const isDefaultAgent = (v: unknown): v is DefaultAgentKind => has(DEFAULT_AGENT_KINDS, v)
 export interface AgentPref { trust: AgentTrust; auto?: { read: boolean; run: boolean; web: boolean }; role: AgentRole }
 /** 검토를 맡을 수 있는 에이전트: 기본 제공 셋과 사용자가 더한 것 (x-이름, 명세 168) */
 export type ReviewAgent = AgentPrefKind | `x-${string}`
@@ -110,7 +114,7 @@ export interface AgentSettings {
   /** 이 맥의 값 (서버로 보내지 않는다) */
   sync?: ServerSync
   /** 새 대화의 기본 에이전트 (12/12, 명세 85). 입력란이 이 브라우저에서 고른 에이전트가 없을 때 이것으로 시작한다. 이 컴퓨터의 값 (서버로 보내지 않는다) */
-  agent?: AgentPrefKind
+  agent?: DefaultAgentKind
   /** 개발 기간 보고 규칙을 끈 때만 'off' (12/12, 설정 › 관리자 · 개발자). 이 컴퓨터의 값 (서버로 보내지 않는다) */
   devReport?: 'off'
   /** 터미널 출력 읽기를 끈 환경 (명세 138). 없으면 모두 켬. 이 컴퓨터의 값 */
@@ -228,7 +232,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     ...((typeof src.mergeSeen === 'boolean' ? src.mergeSeen : base.mergeSeen) && { mergeSeen: true as const }),
     ...((v) => v && { limits: v })(normalizeLimits(src.limits, base.limits)),
     ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
-    ...((v) => v && { agent: v })(has(AGENT_PREF_KINDS, src.agent) ? src.agent : base.agent),
+    ...((v) => v && { agent: v })(isDefaultAgent(src.agent) ? src.agent : base.agent),
     ...((v) => v === 'off' && { devReport: v })(has(DEV_REPORTS, src.devReport) ? src.devReport : base.devReport),
     ...((v) => v.length > 0 && { terminalOff: v, terminalRead: 'off' as const })(normalizeTerminal(src, current)),
   }

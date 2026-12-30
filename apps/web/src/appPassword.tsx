@@ -197,7 +197,7 @@ function NewPassword({ change, busy, setBusy, cancel, onDone }: { change?: boole
       <Button primary disabled={!ok} onClick={() => void go()}>{change ? t('비밀번호 바꾸기', 'Change password') : t('비밀번호 정하기', 'Set password')}</Button>
     </>}>
       {change ? <PasswordField input={old} label={t('지금 비밀번호', 'Current password')} autoFocus />
-        : <p className="set-desc">{t('이 컴퓨터에서 로그인 · 키 · 돈이 드는 설정을 바꿀 때 넣습니다. 맥 로그인 비밀번호와 다르게 정하세요.', 'You enter it to change sign-ins, keys and settings that cost money on this computer. Choose one that differs from your Mac login password.')}</p>}
+        : <p className="set-desc">{t('이 컴퓨터에서 로그인 · 키 · 돈이 드는 설정을 바꿀 때 넣습니다. 컴퓨터 로그인 비밀번호와 다르게 정하세요.', 'You enter it to change sign-ins, keys and settings that cost money on this computer. Choose one that differs from your computer login password.')}</p>}
       {field(t('새 비밀번호', 'New password'), a, setA, { placeholder: t(`${PASSWORD_MIN}자 이상`, `At least ${PASSWORD_MIN} characters`), autoFocus: !change })}
       {field(t('한 번 더', 'Once more'), b, setB)}
       {(err || differ) && <p className="error-text" role="alert">{err ?? t('두 비밀번호가 다릅니다.', 'The two passwords differ.')}</p>}

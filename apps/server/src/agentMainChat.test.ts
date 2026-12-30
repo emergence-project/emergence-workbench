@@ -8,7 +8,7 @@ import type { AgentRunner, RunEvent } from './agentChats.js'
 import { buildApp } from './app.js'
 import type { Stored } from './agentChatsBase.js'
 import { LIBRARY_RID } from '@rw/core'
-import { followState, openMain, type MainHost } from './agentMainChat.js'
+import { followState, interviewTask, libraryInterviewTask, libraryTask, mainTask, openMain, type MainHost } from './agentMainChat.js'
 
 const tmp: string[] = []
 const mk = () => { const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'mainchat-')); tmp.push(d); return d }
@@ -25,8 +25,9 @@ const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
   yield { type: 'result', ok: true }
 }
 
-async function setup() {
+async function setup(language?: 'en') {
   const root = mk()
+  if (language) { fs.mkdirSync(path.join(root, 'config')); fs.writeFileSync(path.join(root, 'config', 'config.yaml'), `ui:\n  language: ${language}\n`) }
   const app = buildApp({ configDir: path.join(root, 'config'), agentRunner: runner })
   apps.push(app)
   const made = await app.inject({ method: 'POST', url: '/api/researches/new', payload: { title: 'NQS 연구', parent: root } })
@@ -39,14 +40,14 @@ async function setup() {
 }
 
 describe('프로젝트 주 대화', () => {
-  it('처음 열면 프로젝트 이름으로 하나 만들고 기본 점검을 지시한다. 다시 열면 만들지 않는다. 에이전트는 만들지 못한다', async () => {
+  it('처음 열면 프로젝트 이름으로 하나 만들고, 빈 프로젝트면 인터뷰를 지시한다 (명세 171 C1). 다시 열면 만들지 않는다. 에이전트는 만들지 못한다', async () => {
     const s = await setup()
     expect((await s.ensure({ 'x-rw-agent': 'claude' })).statusCode).toBe(403)
     const r = await s.ensure()
     expect(r.statusCode, r.body).toBe(200)
     const c = r.json().chat as Chat
     expect(c).toMatchObject({ rid: s.rid, title: 'NQS 연구', main: true, unopened: true, state: 'idle', items: [] })
-    // 만들어만 둔다: 사용자가 처음 열 때 기본 점검을 시작한다 (에이전트는 못 연다)
+    // 만들어만 둔다: 사용자가 처음 열 때 시작한다 (에이전트는 못 연다)
     const before = prompts.length
     expect(prompts.length).toBe(before)
     expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/open-main`, payload: {}, headers: { 'x-rw-agent': 'claude' } })).statusCode).toBe(403)
@@ -58,7 +59,8 @@ describe('프로젝트 주 대화', () => {
     await s.app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/open-main`, payload: {} }) // 두 번 열어도 한 번만
     expect(prompts.length).toBe(before + 1)
     expect(prompts.at(-1)).toContain('responsible for managing this project')
-    expect(prompts.at(-1)).toContain('topic.yaml')
+    expect(prompts.at(-1)).toContain('Interview the user briefly in Korean')
+    expect(prompts.at(-1)).not.toContain('topic.yaml')
     expect((await s.ensure()).json()).toEqual({})
     expect((await s.rows()).filter((x) => x.main)).toHaveLength(1)
   })
@@ -119,7 +121,7 @@ describe('프로젝트 주 대화', () => {
     const h: MainHost = {
       chats, making: new Set(), must: (id) => chats.get(id)!, touch: () => {}, hold: () => { throw new Error('no') }, make: () => { throw new Error('no') }, send: () => { throw new Error('no') }, remove: () => {},
       title: (rid) => { if (rid === 'gone') throw new Error('404'); return `프로젝트 ${rid}` },
-      state: (rid) => { if (rid === 'gone') throw new Error('404'); return 'active' },
+      state: (rid) => { if (rid === 'gone') throw new Error('404'); return 'active' }, bare: () => false, lang: () => 'ko',
       archive: (id, a) => { archived.push(`${id}:${a}`); chats.get(id)!.archived = a; return {} as never }, save: (c) => { saved.push(c.id) },
     }
     expect(() => followState(h)).not.toThrow()
@@ -183,12 +185,77 @@ describe('프로젝트 주 대화', () => {
     expect((await s.app.inject({ method: 'DELETE', url: `/api/agent-chats/${a.id}` })).statusCode).toBeLessThan(300)
   })
 
+  it('지침이나 노트나 앞선 주 대화가 있으면 기본 점검으로 시작한다. 시작하기의 예제 노트는 세지 않는다 (명세 171 C1)', async () => {
+    const first = async (s: Awaited<ReturnType<typeof setup>>) => {
+      const id = (await s.ensure()).json().chat.id as string, n = prompts.length
+      await s.app.inject({ method: 'POST', url: `/api/agent-chats/${id}/open-main`, payload: {} })
+      await vi.waitFor(() => expect(prompts.length).toBe(n + 1))
+      await vi.waitFor(async () => expect((await s.chatOf(id)).state).toBe('idle'))
+      return { id, prompt: prompts.at(-1)! }
+    }
+    const repoOf = async (s: Awaited<ReturnType<typeof setup>>) => (await s.app.inject({ method: 'GET', url: '/api/researches' })).json().researches[0].path as string
+    // 지침
+    for (const file of ['AGENTS.md', 'CLAUDE.md', 'workbench/rules/style.md']) {
+      const s = await setup(), at = path.join(await repoOf(s), file)
+      fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, '# 규칙\n')
+      expect((await first(s)).prompt).toContain('First run a basic check')
+    }
+    // 노트
+    const noted = await setup()
+    expect((await noted.app.inject({ method: 'POST', url: `/api/researches/${noted.rid}/notes`, payload: { kind: 'note', name: '첫 생각' } })).statusCode).toBeLessThan(300)
+    expect((await first(noted)).prompt).toContain('First run a basic check')
+    // 시작하기의 예제 노트만 있는 프로젝트
+    const sample = await setup()
+    expect((await sample.app.inject({ method: 'POST', url: '/api/tutorial/folder', payload: { rid: sample.rid } })).json()).toMatchObject({ folder: { example: true } })
+    const a = await first(sample)
+    expect(a.prompt).toContain('Interview the user briefly')
+    // 보관한 앞선 주 대화가 있으면 다시 묻지 않는다
+    await sample.app.inject({ method: 'POST', url: `/api/agent-chats/${a.id}/archive`, payload: { archived: true } })
+    expect((await first(sample)).prompt).toContain('First run a basic check')
+  })
+
+  it('「에이전트와 만들기」는 조건과 상관없이 주 대화를 열어 묻고, 에이전트는 부르지 못한다. 그때까지 파일은 바뀌지 않는다 (명세 171 C2 · C3)', async () => {
+    const s = await setup()
+    const repo = (await s.app.inject({ method: 'GET', url: '/api/researches' })).json().researches[0].path as string
+    fs.writeFileSync(path.join(repo, 'AGENTS.md'), '# 규칙\n')
+    const files = () => (fs.readdirSync(repo, { recursive: true }) as string[]).filter((f) => !f.startsWith('.git')).sort().map((f) => { const at = path.join(repo, f); return [f, fs.statSync(at).isFile() ? fs.readFileSync(at, 'utf8') : ''] })
+    const was = files(), n = prompts.length
+    const ask = (headers?: Record<string, string>) => s.app.inject({ method: 'POST', url: '/api/agent-chats/main', payload: { rid: s.rid, interview: true }, ...(headers && { headers }) })
+    expect((await ask({ 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+    expect(prompts.length).toBe(n)
+    const r = await ask()
+    expect(r.statusCode, r.body).toBe(200)
+    const id = r.json().chat.id as string
+    expect(r.json().chat).toMatchObject({ main: true, rid: s.rid })
+    await vi.waitFor(async () => expect((await s.chatOf(id)).state).toBe('idle'))
+    expect(prompts.length).toBe(n + 1)
+    expect(prompts.at(-1)).toContain('Interview the user briefly in Korean')
+    expect(prompts.at(-1)).toContain('Nothing is written until the user approves a card')
+    expect(files()).toEqual(was)
+    // 이미 연 주 대화가 있으면 새로 만들지 않고 거기서 묻는다. 열기는 다시 시작시키지 않는다
+    await s.app.inject({ method: 'POST', url: `/api/agent-chats/${id}/open-main`, payload: {} })
+    expect(prompts.length).toBe(n + 1)
+    expect((await ask()).json().chat.id).toBe(id)
+    expect((await s.rows()).filter((x) => x.main)).toHaveLength(1)
+  })
+
+  it('첫 지시는 앱의 언어로 답하라고 한다 (명세 171 C4)', async () => {
+    for (const make of [mainTask, interviewTask, libraryTask, libraryInterviewTask]) {
+      expect(make('en')).toContain('in English'); expect(make('en')).not.toContain('Korean')
+      expect(make('ko')).toContain('in Korean')
+    }
+    const s = await setup('en')
+    const id = (await s.app.inject({ method: 'POST', url: '/api/agent-chats/main', payload: { rid: s.rid, interview: true } })).json().chat.id as string
+    await vi.waitFor(async () => expect((await s.chatOf(id)).state).toBe('idle'))
+    expect(prompts.at(-1)).toContain('Interview the user briefly in English')
+  })
+
   it('지식 라이브러리의 주 대화는 개념노트와 논문(문헌)을 함께 맡는 지시로 시작한다 (12/25 사용자 결정)', () => {
     const chats = new Map<string, Stored>()
     chats.set('lib', { id: 'lib', rid: LIBRARY_RID, main: true, unopened: true, title: '지식 라이브러리', state: 'idle' } as never)
     chats.set('p', { id: 'p', rid: 'p1', main: true, unopened: true, title: 'p1', state: 'idle' } as never)
     const sent: { text: string; task?: string }[] = []
-    const h = { chats, must: (id: string) => chats.get(id)!, send: (_id: string, text: string, task?: string) => { sent.push({ text, task }); return {} as Chat } } as unknown as MainHost
+    const h = { chats, bare: () => false, lang: () => 'ko', must: (id: string) => chats.get(id)!, send: (_id: string, text: string, task?: string) => { sent.push({ text, task }); return {} as Chat } } as unknown as MainHost
     openMain(h, 'lib'); openMain(h, 'p')
     expect(sent[0]!.text).toContain('문헌')
     expect(sent[0]!.task).toContain('library_check')

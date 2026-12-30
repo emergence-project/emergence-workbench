@@ -89,7 +89,7 @@ describe('GithubAccount', () => {
   it('asks for the workflow permission only in an app that GitHub confirmed can push to the app repository', async () => {
     const scopeAsked = async (o: Parameters<typeof githubScope>[0]) => {
       const { f, asked } = fakeGitHub([{ access_token: 'gho_friend' }])
-      const account = new GithubAccount(dir, memorySecretStore(), f, () => undefined, instant().sleep, githubScope(o))
+      const account = new GithubAccount(dir, memorySecretStore(), f, () => undefined, instant().sleep, () => githubScope(o))
       await account.start()
       await account.settled()
       return new URLSearchParams(asked[0]!.body).get('scope')

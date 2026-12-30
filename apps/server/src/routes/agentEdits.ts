@@ -12,6 +12,7 @@ import { reviewFixes, writeSmall, type SmallFix } from '../agentSmallFix.js'
 import { collectWrites, type FileWrite } from '../writeLog.js'
 import { addTalk, CLAIM_MIN, dropTalk, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
 import { lastSaid, OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
+import { keepTaken } from '../taskOwn.js'
 import { landedOf, onLanded } from '../agentSuggestLanded.js'
 import { ReviseState, type Revising } from '../agentSuggestRevise.js'
 import { lineKeyOf } from '../agentChatsWithdraw.js'
@@ -109,8 +110,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   }
   /** 화면이 다시 읽게: 노트 쪽은 그 프로젝트의 research 알림, 개념노트는 library 알림 */
   const notify = async (tg: EditTarget): Promise<void> => {
-    broadcast(tg.kind === 'note' ? { type: 'research', research: tg.rid } : { type: 'library', research: null, part: 'concepts', file: conceptFileOf(tg.id) })
-    if (tg.kind === 'note') {
+    broadcast(tg.kind !== 'concept' ? { type: 'research', research: tg.rid } : { type: 'library', research: null, part: 'concepts', file: conceptFileOf(tg.id) })
+    if (tg.kind !== 'concept') {
       try { await writeStatusFor(registry, tg.rid) } catch (e) { app.log.error(e, '에이전트 고침 뒤 STATUS 갱신 실패') }
     }
   }
@@ -300,7 +301,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const target = rv.target
     const rec = rv.record
     const root = recordsRoot(rec.rid)
-    if (b.to && 'new' in b.to) startOk(req, ctx.agentChats, target.kind === 'note' ? target.rid : LIBRARY_RID, b.to.new)
+    if (b.to && 'new' in b.to) startOk(req, ctx.agentChats, target.kind !== 'concept' ? target.rid : LIBRARY_RID, b.to.new)
     const door = b.to && comments.check(req, b.to, target)
     // 개념노트의 정보는 본문에 없는 글이라 인용하지 않는다: 고치기 전 글(editBase)로 그 바뀐 곳에 잇는다
     const info = isInfo(h.current)
@@ -434,6 +435,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const found = (s.read(true).suggestions ?? []).find((x) => x.id === b.id)
     const top = b.take && found && opts.agentCommits !== false ? await repoTopOf(targetFileOrNull(found.target), baseOf(found.target)) : null
     const { result: r, writes } = collectWrites(() => decideSuggestion(io(), s, b.id, b.take, b.text === undefined ? undefined : { text: b.text, seen: b.seen }))
+    if (r.hash && (b.text === undefined || b.text.trim() === r.suggestion.after.trim())) keepTaken(s, r.suggestion)
     reviseFailed.delete(b.id)
     const writer = revising.get(b.id)?.chat, put = writer && found && b.take ? landedOf(found, r.suggestion, b.text ?? r.suggestion.after, writer.id) : undefined
     if (put) revise.landed.set(b.id, put)
@@ -464,7 +466,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     if (!s) throw new WorkbenchError(404, t('그 제안이 없습니다. 다시 열어 주세요', 'That suggestion is gone. Open it again'))
     if (revising.has(s.id)) throw new WorkbenchError(409, t('이 제안은 지금 다시 쓰는 중입니다. 끝난 뒤에 보내 주세요', 'This suggestion is being rewritten. Send again when it is done'))
     if (b.to) {
-      if ('new' in b.to) startOk(req, ctx.agentChats, s.target.kind === 'note' ? s.target.rid : LIBRARY_RID, b.to.new)
+      if ('new' in b.to) startOk(req, ctx.agentChats, s.target.kind !== 'concept' ? s.target.rid : LIBRARY_RID, b.to.new)
       const { chats, edits } = comments.check(req, b.to, s.target), mine = 'chat' in b.to && b.to.chat === s.chat
       const m = opinionMessage(s, text, { mine, edits }), key = targetKey(s.target)
       const sent = deliver(chats, comments.store(), b.to, { target: s.target, title: s.title, text: m.shown, prompt: m.prompt, mark: { key, target: s.target, title: s.title, ...(b.n && { n: b.n }), quote: plainInfo(s.after || s.before).slice(0, 2000), suggestion: s.id } })
@@ -472,9 +474,9 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
       const r: Revising = { chat: sent.chat, at: s.at, text, prompt: m.prompt, line: sent.line, picked: true, ...(id && { memo: id }) }
       revising.set(s.id, stateOf(r) === 'taken' ? { ...r, taken: true } : r)
       reviseFailed.delete(s.id)
-      const said = heard(s, text)
+      const suggestion = shown(heard(s, text)) // 답은 보낸 때의 상태다: 알림(STATUS.md 쓰기)을 기다리는 사이 끝나도 바뀌지 않는다
       await notify(s.target)
-      return { ok: true, suggestion: shown(said), ...(memo && { file: memo }) }
+      return { ok: true, suggestion, ...(memo && { file: memo }) }
     }
     const origin = opinionChat(ctx.agentChats, s)
     if (origin && ctx.agentChats) {
@@ -490,17 +492,17 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
         if (stateOf(r) === 'taken') revising.set(s.id, { ...r, taken: true })
         else { revising.set(s.id, r); armClaim(s.id, until) }
         reviseFailed.delete(s.id)
-        const file = memoOf(s, text), said = heard(s, text)
+        const file = memoOf(s, text), suggestion = shown(heard(s, text))
         await notify(s.target)
-        return { ok: true, suggestion: shown(said), ...(file && { file }) }
+        return { ok: true, suggestion, ...(file && { file }) }
       } catch (e) {
         revising.delete(s.id)
         app.log.warn(e, '의견을 제안을 만든 대화에 보내지 못해 한 번짜리 실행으로 넘김')
       }
     }
-    const file = oneShot(s, text), said = heard(s, text)
+    const file = oneShot(s, text), suggestion = shown(heard(s, text))
     await notify(s.target)
-    return { ok: true, suggestion: shown(said), file }
+    return { ok: true, suggestion, file }
   })
   /** 보낸 의견을 제안 아래의 말로 남기고 그 제안을 준다 (12/27) */
   const heard = (s: Suggestion, text: string): Suggestion => { addTalk(store(), s.id, { me: true, at: new Date().toISOString(), text }); return suggestionOf(s.id) ?? s }

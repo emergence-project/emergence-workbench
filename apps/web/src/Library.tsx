@@ -66,7 +66,7 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
   const [compiling, setCompiling] = useState(false)
   const [result, setResult] = useState<(CompileResult & { warnings?: string[] }) | null>(null)
   const compileTimer = useRef<number | undefined>(undefined)
-  // PDF 서식 (10/4 13:05 피드백 "latex rendering template을 library에 추가하고, compile시 선택"): 설정의 LaTeX 서식 중 문서 서식. 비우면 예전처럼 article
+  // PDF 서식 (10/4 13:05 피드백 "latex rendering template을 library에 추가하고, compile시 선택"): 설정의 PDF 서식 중 문서 서식. 비우면 예전처럼 article
   const [templates, setTemplates] = useState<LatexTemplate[]>([])
   const [template, setTemplate] = useState(() => readPick(kind, id))
   useEffect(() => { latexApi.get().then((v) => setTemplates(v.templates.filter((t) => t.kind === 'document'))).catch(() => undefined) }, [])
@@ -124,7 +124,7 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
   const save = useCallback(() => saver.flush(), [saver])
   const onChange = useCallback((text: string) => saver.edit(text), [saver])
 
-  /** 머리말 status를 바꾼다 (draft ↔ reviewed). 물리·수학 검토는 사용자만 */
+  /** 머리말 status를 바꾼다 (draft ↔ reviewed). 내용 검토는 사용자만 */
   const setStatus = async (status: 'draft' | 'reviewed') => {
     const next = updateBlockMeta(saver.text, { status })
     saver.edit(next)
@@ -138,7 +138,7 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
       <section className="pane">
         <PaneHead ui="머리줄">
           <span className="crumb">{KIND_NAME[kind]} · <b>{note?.title ?? id}</b></span>
-          <Tag className={`lib-status ${status}`} title={t('확인 전: 아직 확인하지 않음 · 확인함: 사용자가 물리·수학 검토를 마침', 'Not reviewed: not checked yet · Reviewed: you finished the physics and math review')}>{STATUS_NAME[status as 'draft' | 'reviewed'] ?? status}</Tag>
+          <Tag className={`lib-status ${status}`} title={t('확인 전: 아직 확인하지 않음 · 확인함: 사용자가 내용 검토를 마침', 'Not reviewed: not checked yet · Reviewed: you finished reviewing the content')}>{STATUS_NAME[status as 'draft' | 'reviewed'] ?? status}</Tag>
           {note?.empty && <Tag className="lib-empty" title={t('구조만 있고 내용이 없습니다', 'Has structure but no content')}>{t('빈 노트', 'Empty note')}</Tag>}
           <span className="sp" />
           {status === 'reviewed'
@@ -186,7 +186,7 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
         <div className="statusline">
           <span className="mono">shared-library/{kind === 'concept' ? 'concepts' : 'papers'}/{id}.tex</span>
           <span className="sp" />
-          <Select mini className="tex-pick" data-ui="PDF 서식" title={t('PDF를 만들 LaTeX 서식 (설정 › 문서의 서식)', 'LaTeX template for the PDF (Settings › Documents › Templates)')} value={template}
+          <Select mini className="tex-pick" data-ui="PDF 서식" title={t('PDF 서식 (설정 › 문서의 서식)', 'PDF template (Settings › Documents › Templates)')} value={template}
             onChange={(e) => { setTemplate(e.target.value); writePick(kind, id, e.target.value); void compile(e.target.value) }}>
             <option value="">{t('기본 (라이브러리 서식만)', 'Default (library template only)')}</option>
             {templates.map((x) => <option key={x.id} value={x.id}>{shown(x.name)}</option>)}

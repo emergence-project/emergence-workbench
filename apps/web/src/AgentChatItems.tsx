@@ -9,6 +9,7 @@ import { Icon } from './icons'
 import { MemoText } from './memo'
 import { Mockups } from './Mockups'
 import { qk } from './queries'
+import type { RowChat } from './rowChat'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { secondsName } from './WorkLog'
@@ -47,6 +48,7 @@ import { GuideCard, GuideCardSpot, guideCardPending } from './AgentGuideCard'
 import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProjectCard'
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
+import { StudyLine } from './StudyTalkLine'
 import { TaskCard, TaskCardSpot, taskCardPending } from './AgentTaskCard'
 import { CanonCard, CanonCardSpot, canonCardPending } from './AgentCanonCard'
 import { TopicCard, TopicCardSpot, topicCardPending } from './AgentTopicCard'
@@ -109,7 +111,7 @@ export function TodoBar({ todos }: { todos: Todo[] }) {
 }
 
 /** 노트 고침: 대화 안에는 한 줄(무엇을 · +n −n), 바뀐 곳은 오른쪽 칸과 수정 검토에서 */
-function EditLine({ chat, it, onChanges }: { chat: Chat; it: Extract<ChatItem, { kind: 'edit' }>; onChanges?(): void }) {
+function EditLine({ chat, it, onChanges }: { chat: RowChat; it: Extract<ChatItem, { kind: 'edit' }>; onChanges?(): void }) {
   // 오른쪽 사이드바의 대화에서는 고친 곳을 이 줄 아래에 펼쳐 그 자리에서 검토한다 (10/28 사용자 정정: 페이지를 옮기지 않고)
   const [open, setOpen] = useState(false)
   const inline = !onChanges && chat.rid !== APP_RID
@@ -157,7 +159,7 @@ export function CutCommand({ it }: { it: Extract<ChatItem, { kind: 'interrupted'
   return <><ToolName tool={it.tool} /><span>{t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')} · <code>{it.command}</code></span></>
 }
 
-export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, onPass }: { chat: Chat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; docked?: boolean; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
+export function ItemView({ chat, it, who, lastReview = false, docked, onError, onChanges, onRewind, onPass }: { chat: RowChat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; lastReview?: boolean; docked?: boolean; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
   const when = new Date(it.at).toLocaleString()
   switch (it.kind) {
     // 중앙을 저절로 깨운 알림은 옅은 한 줄 (11/19: 진행은 작업 현황에서 보고, 대화에는 짧게)
@@ -204,6 +206,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'topic': return docked && topicCardPending(it) ? <TopicCardSpot it={it} /> : <TopicCard chat={chat} it={it} onError={onError} />
     case 'canon': return docked && canonCardPending(it) ? <CanonCardSpot it={it} /> : <CanonCard chat={chat.id} it={it} />
     case 'newtask': return docked && taskCardPending(it) ? <TaskCardSpot it={it} /> : <TaskCard chat={chat} it={it} />
+    case 'study': return <StudyLine chat={chat.id} it={it} />
     case 'screen': return <li className="ac-text" data-ui="조립한 카드 줄" title={when}><ScreenCard chat={chat.id} it={it} /></li>
     case 'moved': return <MovedNote chat={chat} it={it} onError={onError} />
     case 'todos': return null
@@ -223,7 +226,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
       </li>
     )
     case 'usage': return <UsageCard it={it} title={when} />
-    case 'review': return <ReviewCard chat={chat} it={it} onPass={onPass} onError={onError} />
+    case 'review': return <ReviewCard chat={chat} it={it} last={lastReview} onPass={onPass} onError={onError} />
     case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} onPass={onPass} />
     // 설정을 좁혀 이 대화의 권한도 좁힘 (12/1, 서버 agentTrustNarrow.ts): 옅은 한 줄
     case 'narrowed': return (

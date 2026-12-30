@@ -124,8 +124,8 @@ export function classify(file: string, wbRel: string): { kind: ChangeKind; id: s
   if ((top === 'notes' || top === 'calc') && a && p.length >= 3) return { kind: 'note', id: a }
   // 흐름 폴더의 흐름 파일과 시도 파일은 그 흐름 하나로 모은다 (휴지통은 다른 파일로)
   if (top === 'problems' && a && b && p.length === 3 && !/^[._]/.test(a) && /\.ya?ml$/.test(b)) return { kind: 'problem', id: a }
-  // 실행 기록(<작업>.runs.jsonl)은 그 작업의 줄로 모은다
-  const task = top === 'tasks' && a && p.length === 2 ? /^(.+?)(?:\.md|\.runs\.jsonl)$/.exec(a)?.[1] : undefined
+  // 실행 기록(<작업>.runs.jsonl)과 시도 기록(<작업>.attempts.jsonl)은 그 작업의 줄로 모은다
+  const task = top === 'tasks' && a && p.length === 2 ? /^(.+?)(?:\.md|\.runs\.jsonl|\.attempts\.jsonl)$/.exec(a)?.[1] : undefined
   if (task) return { kind: 'task', id: task }
   if (top === 'comments' && a) return { kind: 'record', id: p.slice(1).join('/').replace(/\.(md|ya?ml)$/, '') }
   return { kind: 'file', id: file }

@@ -64,7 +64,7 @@ Markdown 파일 첫 줄의 `---`부터 다음 `---`까지를 YAML 머리말로 �
 ```
 
 - **주제 폴더 배치 (2026-10-13 결정 "연구 저장소 폴더").** `workbench/topics/`가 있는 프로젝트는 주제 폴더를 쓴다: 주제 정보는 `topics/<주제>/topic.yaml`(§2.2), 연구노트는 주인 주제의 폴더 안(§4.4). 없으면 예전 배치(주제는 `research.yaml`, 노트는 `notes/`)로 읽는다. 한 프로젝트 안에서 두 모양이 섞여 있어도 읽는다(옮기는 중인 저장소).
-- 처음 만들 때(`Workbench.scaffold`) 없는 것만 쓴다: `research.yaml`(`title`·`question`·`started`), `preamble.tex`, `.gitignore`(`.build/`, `STATUS.md`), `figures/.gitkeep`, `log/.gitkeep`.
+- 처음 만들 때(`Workbench.scaffold`) 없는 것만 쓴다: `research.yaml`(`title`·`question`·`started`), `preamble.tex`, `.gitignore`(`.build/`, `STATUS.md`), `figures/.gitkeep`, `log/.gitkeep`. 새 프로젝트 창에서 정한 것이 있으면 `summary` · `image` · `latex-template` · `output-formats` · `concepts`와 `rules/project.md`도 쓰고, `agent-status: true`를 켠다(명세 171, 2026-12-30~).
 - `STATUS.md`는 새로 만든 `workbench/.gitignore`가 git에서 뺀다. 그 전에 만든 저장소는 각 연구 저장소의 `.gitignore`가 뺀다.
 - `workbench/`가 git에 한 번도 들어가지 않았으면(`research.yaml`이 추적되지 않음) 앱이 첫 화면과 현황에 알리고, 「커밋하고 올리기」(`POST /api/researches/:rid/repo/workbench`)가 `.gitignore`에 `.build/` · `STATUS.md`를 채운 뒤 `workbench/` 안만 커밋해 올린다(10/30).
 - 저장소 밖에 두는 것: 에이전트 고침 기록, 개념 색인, 그림 캐시, 앱 설정(§11).
@@ -94,6 +94,7 @@ YAML 지도 하나. 깨진 YAML이면 프로젝트가 "열 수 없음"으로 보
 |---|---|---|
 | `title` | 글자 | 저장소 폴더 이름 |
 | `question` | 글자 (연구의 질문) | `''` |
+| `summary` | 카드에 보이는 짧은 설명, 한 줄 80자까지 (명세 171, 2026-12-30~) | 없음 (카드는 `question`을 보인다) |
 | `started` | `YYYY-MM-DD` | `''` |
 | `agent-status` | `true`일 때만 `STATUS.md`를 쓴다 | 쓰지 않음 |
 | `latex-macros` | 저장소 기준 경로 (있어야 함) | `workbench/macros.tex` |
@@ -435,7 +436,7 @@ workbench/notes/
 - **작업 만들기.** id 규칙은 옛 형식과 같다(`slug` → 제목의 영어 낱말 → `task-<해시>`, 겹치면 `-2`. 작업 파일이 없어도 `<id>.runs.jsonl`이나 `data-space/task-runs/<id>/`가 남아 있으면 겹친 것이다). 사용자가 만든 작업은 적은 글이 1절에 들어가고 `plan-by: user`다. 에이전트가 `task_add`로 만든 작업은 `plan-by: agent`다. 앱 안 대화의 첫 보고나 첫 실행 기록이 만든 작업은 `plan-by: none`이고 `chat`에 그 대화 id를 적는다. 「프로젝트 + 대화」마다 작업은 하나다.
 
 - **본문은 다섯 절이다.** 절 머리는 줄 맨 앞의 `## 1.` … `## 5.`이고 앱은 번호만 본다(뒤의 글은 보지 않는다). 코드 울타리(```` ``` ```` · `~~~`) 안의 줄은 절 머리가 아니다.
-  - 1 목표 · 완료 조건 · 계획(사용자 구역) · 2 결론(요약. 주장은 머리말 `claims`) · 3 과정 · 4 미확인 · 남은 일(남은 일은 머리말 `next`. 옛 글의 제목은 「남은 문제 · 다음 일」이고, 앱은 절을 번호로 읽는다) · 5 사용자 의견(사용자 구역).
+  - 1 목표 · 완료 조건 · 계획(사용자 구역) · 2 결론(요약. 주장은 머리말 `claims`) · 3 과정 · 4 미확인 · 남은 일(남은 일은 머리말 `next`. 옛 글의 제목은 「남은 문제 · 다음 일」이고, 앱은 절을 번호로 읽는다) · 5 사용자 의견(사용자 구역). 2–4절과 주장의 문장도 사용자가 앱에서 고칠 수 있다(2026-12-29~). 보고가 사용자가 쓴 문단을 바꾸면 그 문단은 그대로이고 제안이 앱 설정 폴더에 남는다.
   - 다섯 절이 한 번씩 1 → 5 차례로 있어야 한다. 없거나 겹치거나 차례가 다르면 앱은 절을 풀지 않고 까닭(`sectionsError`)을 알린다. 그 작업은 목록에 남고 머리말(주장 · 상태)은 읽힌다.
 - **상태는 저장하지 않는다.** 앱이 읽을 때마다 머리말에서 계산한다(대표 상태 여덟과 「내 차례 사유」 목록, `packages/core/src/task-status.ts`). 파일에 `state`가 있어도 읽지 않는다.
 - **머리말.** 모양이 틀린 칸이 있으면 옛 형식과 같이 읽기 전용이 된다.
@@ -451,6 +452,11 @@ workbench/notes/
 | `closed` | `{kind: pause|drop|done, at, note?}` (사용자가 닫음) |
 | `next` | 글자 또는 `{task, end-condition?, started?, dropped?, near?, gap?, rests?: [주장 id], first?}`. 뒤의 넷은 주제 탐색 후보의 칸 |
 | `claims` | 주장 목록. 아래 |
+| `types` | 작업의 유형 목록: `explore` 탐색 · `verify` 검증 · `explain` 규명 · `improve` 개선. 맨 앞이 종료 기준을 정한다 (이 줄부터 `follows`까지 2026-12-30~, 명세 180. 지금은 읽기만 한다) |
+| `goal-result` | `met` 달성 · `unmet` 미달성 · `undecided` 판단 유보. 작업 상태와 따로다 |
+| `questions` | 사용자가 정할 물음: `{id, text, at?, options?: [글자], state?, answer?, answered-at?}`. `state`는 `answered` · `later`(나중에 정하기) · `more`(근거를 더 요청함) · `skip`(정하지 않아도 됨)이고, 없으면 답을 기다린다 |
+| `frozen` | 동결 기록: `{at, conclusion, why, limits?, claims?: [주장 id]}`. `why`는 그 결론이 그 자체로 완결된 이유다 |
+| `follows` | 이은 앞 작업: `{task, why}`. `why`는 `extend` 추가 연구 · `recheck` 재검증 · `correct` 정정. 「정정됨」은 앞 작업에 적지 않고 이 칸에서 계산한다 |
 | `task`, `end-condition`, `avoid`, `conclusion`, `issues`, `judged`, `state`, `check`, `end-check`, `ask`, `answers`, `proposal` | 형식 2에서 본문 · 주장으로 옮겼거나 없앤 칸. 파일에 있어도 읽지 않고 그대로 둔다 |
 
 - **주장 하나.** `{id, statement, block?, evidence, uses?, tried?, condition?, negative?, question?, from?, verdict?, reason?, judged-at?, sent-at?, mark?, history?, replaced-by?}`.
@@ -459,8 +465,8 @@ workbench/notes/
   - 근거 하나는 `{kind, ref?, note?}`이고 `kind`는 `run`(계산, `ref` = 실행 id) · `lit`(문헌) · `reason`(추론) · `user`(사용자 판단) 넷뿐이다. 다른 값은 오류다.
   - `block`은 이 주장이 확인하는 노트 블록의 이름표(소문자와 숫자 다섯 글자, `rw-claim`)다. `replaces`로 바꾼 새 주장에 앱이 그대로 옮긴다(2026-12-22~).
   - `negative`는 `true` · `false`이고 뜻은 「안 됨」(부정 결과) 하나다.
-  - `verdict`는 `approve` · `send-back` · `pause` · `discard`. `from`은 `{chat, turn?}`. `mark`는 `{version, at?, items: [...], more?: [...]}`(판정 때의 지문, 아래).
-  - `history`는 `{verdict, reason?, at, sent-at?, ended-at, by: rereport|replaced|rejudge}` 목록이다.
+  - `verdict`는 `approve` · `send-back` · `pause` · `discard` · `reject`(기각, 2026-12-30~, 지금은 읽기만 한다. 이 값을 모르는 옛 앱에서는 그 작업이 읽기 전용이 된다). `discard-why`는 폐기 이유다: `direction` · `off-question` · `duplicate` · `method-error` · `bad-data`. 판정이 `discard`일 때만 읽는다. `from`은 `{chat, turn?}`. `mark`는 `{version, at?, items: [...], more?: [...]}`(판정 때의 지문, 아래).
+  - `history`는 `{verdict, reason?, at, sent-at?, ended-at, by: rereport|replaced|rejudge, edited?}` 목록이다. `edited: true`(2026-12-29~)는 사용자가 문장을 고쳐 내려간 판정이고 `by`는 `rejudge`다. 주장의 `edited-at`은 사용자가 문장을 고친 때이고, 에이전트가 그 주장을 다시 보고하면 지운다. `statement-by: user`(2026-12-30~)는 사용자가 고친 문장이라는 표시다. 지우지 않으며, 이 표시가 있으면 앱은 에이전트의 보고가 그 문장을 바꾸는 것을 거절한다.
 
 - **에이전트의 보고 (`POST /api/researches/:rid/task-reports`, MCP `task_report`에서 `kind` 없이).** 보낸 칸만 고친다.
   - 칸: `taskId?` · `chat?`(MCP 입구가 붙이는 앱 안 대화 id) · `baseHash?` · `title?` · `slug?`(둘은 만들 때만 읽음) · `plan?{goal, endCondition[], plan}` · `summary?`(2절) · `process?`(3절) · `issues?`(4절) · `claims?{add[], update[]}` · `next?[]` · `outputs?[]`. 다른 칸은 400이다(판정 · 지문 · `from` · `plan-by` · 상태 · 옛 `kind` · `conclusion` 등).
@@ -476,9 +482,9 @@ workbench/notes/
   - 닫은 작업(`closed`)의 보고는 409 「사용자가 닫음」이다.
   - 응답: `{taskId, hash, claimIds[], userChanged?}`.
 - **사용자가 쓰는 것 (명세 107).** 에이전트 이름표(`x-rw-agent`)가 붙은 요청은 모두 403이다. `task-format: 2`를 켠 저장소의 형식 2 작업에만 쓴다(그 밖에는 409). 앞은 모두 `/api/researches/:rid/tasks/:id`다.
-  - `GET …/marks` → `{hash, status, claims: [{id, seen, result?, text?, items[], drift?[]}], delivery}`. `seen`은 지금 주장과 근거의 지문 하나다. `result`(`match` · `changed` · `unable`)와 항목의 `now` · `why` · `text`는 승인한 주장에만 있다. `drift`(2026-12-22~)는 계산 근거의 실행이 `out` · `in`에 적은 해시와 지금 파일이 다른 것 `{run, text}`이다. 판정과 상관없이 알리고 상태와 판정에 쓰지 않는다. 해시가 없는 것 · 짧은 `in` 해시 · 폴더 · 이 기기에 없는 파일 · 같은 번호의 실행이 둘인 것은 견주지 않는다. `status`는 이 비교까지 본 상태다(`GET …/tasks/:id`의 상태는 지문을 보지 않는다). 파일에 아무것도 쓰지 않는다.
-  - `POST …/claims/:cid/verdict` `{verdict, reason?, seen}` → `{task, delivery}`. `seen`이 지금과 다르거나 해시하는 동안 그 주장 · 근거가 바뀌면 409다. `send-back`은 `reason`이 꼭 있어야 한다. 앞 판정이 있으면 `history`로 내린다(`by: rejudge`). 닫은 작업은 409다.
-  - `PUT …/plan` `{text?, start?, baseHash}` → `{task, started?}`. `plan-by: user`와 `plan-confirmed-at`을 적는다. `text`가 없으면 「계획 승인」이고 본문은 그대로다. `start: true`(「승인하고 시작」, 2026-12-28~)면 승인을 적은 뒤 맡은 대화(없으면 주 대화)에 시작하라고 한 번 보낸다. 받을 대화가 이 컴퓨터에 없거나 이미 승인했거나 닫은 작업이면 아무것도 쓰지 않는다(409). `started: false`는 승인은 적었지만 보내지 못했다는 뜻이다. 파일에 새 칸은 없다. `PUT …/opinion` `{text, baseHash}` → `{task}`(5절). `baseHash`는 `v2.reportHash`이고 그 절의 마디만 견준다.
+  - `GET …/marks` → `{hash, status, claims: [{id, seen, result?, text?, items[], drift?[]}], delivery}`. `seen`은 지금 주장과 근거, 그 주장의 판정의 지문이다. `result`(`match` · `changed` · `unable`)와 항목의 `now` · `why` · `text`는 승인한 주장에만 있다. `drift`(2026-12-22~)는 계산 근거의 실행이 `out` · `in`에 적은 해시와 지금 파일이 다른 것 `{run, text}`이다. 판정과 상관없이 알리고 상태와 판정에 쓰지 않는다. 해시가 없는 것 · 짧은 `in` 해시 · 폴더 · 이 기기에 없는 파일 · 같은 번호의 실행이 둘인 것은 견주지 않는다. `status`는 이 비교까지 본 상태다(`GET …/tasks/:id`의 상태는 지문을 보지 않는다). 파일에 아무것도 쓰지 않는다.
+  - `POST …/claims/:cid/verdict` `{verdict, reason?, seen}` → `{task, delivery}`. `seen`이 지금과 다르거나 해시하는 동안 그 주장 · 근거가 바뀌면 409다. 그 주장의 판정이 다른 화면에서 바뀐 것도 409이고, 다른 주장의 판정은 막지 않는다(2026-12-30~). `send-back`은 `reason`이 꼭 있어야 한다. 앞 판정이 있으면 `history`로 내린다(`by: rejudge`). 닫은 작업은 409다.
+  - `PUT …/plan` `{text?, approve?, start?, baseHash}` → `{task, started?}`. `text`만 보내면 글만 쓰고 승인 상태는 그대로다(「저장」, 2026-12-29~). `approve: true`(「저장하고 승인」)거나 `text`가 없으면(「계획 승인」, 본문은 그대로) `plan-by: user`와 `plan-confirmed-at`을 적는다. `start: true`(「승인하고 시작」, 2026-12-28~)면 승인을 적은 뒤 맡은 대화(없으면 주 대화)에 시작하라고 한 번 보낸다. 받을 대화가 이 컴퓨터에 없거나 이미 승인했거나 닫은 작업이면 아무것도 쓰지 않는다(409). `started: false`는 승인은 적었지만 보내지 못했다는 뜻이다. 파일에 새 칸은 없다. `PUT …/opinion` `{text, baseHash}` → `{task}`(5절). `baseHash`는 `v2.reportHash`이고 그 절의 마디만 견준다. `PUT …/section` `{n: 2|3|4, text, was}`와 `PUT …/claims/:cid/statement` `{text, was}`(2026-12-29~)는 `was`(고치기 시작할 때 본 글)가 지금 글과 다르면 409다.
   - `POST …/end-confirm` `{baseHash}`(주장이 없고 보고가 있는 작업) · `DELETE …/end-confirm`(확인 취소: `end-confirmed-at`을 지운다) · `POST …/close` `{kind: pause|drop|done, note?}`(닫은 작업은 다른 `kind`로 바꿀 때만) · `POST …/reopen` · `PUT …/title` `{title, was}`(머리말의 `title`만. `was` = 고치기 시작할 때 본 제목, 지금과 다르면 409) → `{task}`. 주장의 판정 칸은 바뀌지 않는다.
   - 노트에 반영 (명세 109, 2026-12-23~): `POST …/to-note` `{file, baseHash, section?, claims: [{id, mark}]}` · `POST …/to-note-again` `{file, baseHash, claim: {id, mark}}` → `{hash, key}`. `file` = 노트 파일, `baseHash` = 그 파일의 해시, `section` = `GET /api/researches/:rid/note-sections?file=`이 준 차례(없으면 노트 끝), `mark` = 화면이 본 지문의 해시, `key` = 수정 검토의 이름. `format: md` 노트에만 쓴다. 쓰기 직전에 지문과 노트를 다시 견주고 하나라도 다르면 아무것도 쓰지 않는다(409). `GET …/notes` → 이 작업의 주장이 든 노트, `GET /api/researches/:rid/note-claims?file=` → 그 노트의 출처 링크와 상태. 둘 다 노트 본문에서 계산하고 저장하지 않는다.
   - 의견 전달: `send-back`의 의견을 10초 모아 담당 대화에 한 번에 넣고, 넣은 뒤에만 `sent-at`을 적는다. 대화가 일하는 중이면 차례가 끝난 뒤에 넣는다. 맡은 대화가 없거나 보관했거나 이 컴퓨터의 이 프로젝트에 없으면 넣지 않고 새 대화도 열지 않는다. `POST …/send-opinions` → `{task, delivery}`는 남은 의견을 지금 보낸다. `delivery`는 `none`(보낼 것 없음) · `waiting`(모으는 중이거나 차례가 끝나기를 기다림) · `unsent`(남음) · `no-chat`(받을 대화 없음)이다.
@@ -502,6 +508,14 @@ workbench/notes/
   - `result`가 1,000자를 넘거나 `lean`이 16KiB를 넘으면 원문을 `data-space/task-runs/<작업 id>/<실행 id>-result.txt` · `-lean.txt`에 두고 줄에는 `resultFile` · `leanFile`(`{path, sha, bytes}`)만 적는다.
   - `taskId`가 있으면 그 작업에 덧붙이고 작업을 만들지 않는다. 없으면 `chat`의 작업에 적고, 없으면 그때 만든다. `checks`가 있으면 `taskId`가 필수다. 닫은 작업에도 덧붙인다. 앱이 독립 검산을 시켜 연 대화(명세 110)는 시킨 실행의 `checks`만 적을 수 있고, `criterion`(사용자가 정한 기준)과 `commit`(다시 돌린 커밋)은 서버가 채운다. 옛 형식 · 읽기 전용 작업에는 적지 않는다.
   - 읽을 때(`GET …/tasks/:id/runs`): `format`이 `1`이 아닌 줄과 깨진 줄은 건너뛰고 수(`skipped`)만 센다. 증명 검토 줄은 `reviews`에 따로 주고, 검토한 뒤 글이 바뀐 것에는 `old: true`를 붙인다(저장하지 않는다). 두 기기가 같은 `id`를 만들었으면 `duplicates`로 알린다.
+- **시도 기록 (`workbench/tasks/<id>.attempts.jsonl`, `GET /api/researches/:rid/tasks/:id/attempts`, 명세 180, 2026-12-30~).** 덧붙이기만 하는 JSON 줄이다. 줄마다 `format: 1` · `at` · `agent?` · `chat?` · `requestId?`가 있다.
+  - 시작: `{kind: "start", id, title, method, change?, why, expect?, uses?: [시도 id]}`. `id`는 `A1`부터다. `method`는 속한 방법의 이름, `uses`는 근거로 쓴 앞 시도다.
+  - 끝: `{kind: "end", of, outcome, result, compare?, learned?, runs?: [실행 id], outputs?}`. `outcome`은 `support` · `against` · `unclear` · `stopped`다. 끝이 여럿이면 마지막 줄이 지금 결과다.
+  - 고침: `{kind: "fix", of, by: "user"|"agent", set: {title?, method?, change?, uses?}}`. 시작할 때의 이유(`why`)와 예상(`expect`)은 고치지 못한다.
+  - 읽지 못한 줄과 시작이 없는 끝 · 고침은 건너뛰고 수(`skipped`)만 센다. 같은 `id`로 시작한 줄이 둘이면 먼저 적힌 것을 쓰고 `duplicates`로 알린다.
+  - 에이전트가 적는다: `POST …/task-attempts`(MCP `task_attempt_start` · `task_attempt_end`), 몸은 `{kind: "start"|"end", taskId?, chat?, requestId, …}`. `id` · `at` · `agent`는 서버가 채운다. `taskId`가 없으면 `chat`의 작업에 적고, 시작이면 없을 때 만든다(`taskTitle` · `slug`). 같은 `requestId`에 같은 내용이면 `existing: true`, 다르면 409다.
+  - `uses`는 먼저 시작한 시도, `runs`는 이 작업의 실행, `outputs`는 있는 작업물만 받는다. 이미 끝난 시도의 끝은 `correct: true`일 때만 다시 받는다. 닫았거나 동결한 작업은 409다.
+  - 사용자가 고친다: `POST …/tasks/:id/attempts/:aid/fix`, 몸은 `{seen, set}`. `seen`은 화면이 본 고침의 수이고 다르면 409다. 바뀐 칸만 `fix` 줄로 덧붙인다. 에이전트는 403이다.
 - **증명 검토 줄 (같은 `<id>.runs.jsonl`, `POST /api/researches/:rid/task-reviews`, MCP `proof_review_add`, 명세 110, 2026-12-23~).** `{format: 1, id, kind: "review", at, agent, model?, chat, requestId, claim, part?, seen{statement, condition, proof}, result, note, supersedes?}`. 실행이 아니라 `cmd` · `commit` · `env`가 없다. `id`는 실행과 한 줄로 센다.
   - 앱이 증명 검토를 시켜 연 대화만 적는다. 넘기는 칸은 `requestId` · `result` · `note`(1,000자까지) · `supersedes?`(자기가 적은 검토만)이고, 나머지는 서버가 채운다.
   - `result`: `objection`(반론 있음) · `no-objection`(반론 못 찾음, 증명됨이 아니다) · `inconclusive`(판단 불가).
@@ -573,7 +587,7 @@ euler-check.svg:
 | `figures/`, `figures/figures.yaml` | 공용 그림 (§8) |
 | `subjects.yaml` | 분류 나무 (§10.2) |
 | `recommend.yaml` | 추천 논문의 관심 분야 (`interests: [분류 id]`, 11/20~). 논문 첫 화면의 칩으로 고치며, 분류 나무에 없는 id는 읽을 때 무시한다. 없으면 최근 연 · 더한 논문을 기준으로 추천한다 |
-| `study/<id>.yaml` | 공부: 책 · 강의 하나 (§10.6, 11/10~) |
+| `study/<id>.yaml` | 공부 주제 하나 (§10.6, 11/10~) |
 | `to-learn.yaml` | 공부할 것 (`items: [{id, term, at, note?, from?, concept?}]`). 앱은 YAML 문서로 읽어 고친 항목만 바꾼다. 주석, 다른 키, 앱이 못 읽는 항목(id 없는 것 등)은 남는다 |
 | `preamble/*.tex` | 컴파일 머리. 이름 `^[a-z0-9-]+\.tex$`, 머리 `% place: first|last` |
 
@@ -646,17 +660,34 @@ checked:
 - 라이브러리 기록 모음(`GET …/_library/records`)에는 빈 `project` 묶음이 없다(라이브러리에는 프로젝트가 없다).
 - 논문 기록(§10.3, `paper-<bib 키>`)도 11/29부터 같은 자리 · 같은 API다.
 
-### 10.6 공부 (`study/<id>.yaml`, 2026-11-10 "공부는 지식 라이브러리에", 11/11 "회차별 계획")
+### 10.6 공부 (`study/<id>.yaml`, 2026-11-10 "공부는 지식 라이브러리에", 11/11 "회차별 계획", 12/30 명세 181)
 
-책 · 강의 하나가 파일 하나다. 정리한 내용은 개념노트(§10.1)에 쌓고, 이 파일은 장(강의는 회차)마다 계획과 진도만 가진다. 왼쪽 레일의 「공부」에서 보고 고친다.
+공부 주제(시험 범위 · 강좌 · 책 · 개념) 하나가 파일 하나다. 정리한 내용은 개념노트(§10.1)에 쌓고, 이 파일은 주제의 설명 · 자료와 장마다의 계획 · 진도만 가진다. 왼쪽 레일의 「공부」에서 보고 고친다. `title`과 `chapters`가 아닌 칸은 모두 선택이다.
 
 ```yaml
 title: Graph Theory
-kind: 강의            # 책 · 강의 (없거나 모르면 책)
-source: doeStructurePlanar2004   # references.bib 키, 없어도 됨
+kind: 강의            # 책 · 강의 (없거나 모르면 책). 화면에는 보이지 않는다
+summary: 봄 시험까지 평면 그래프와 색칠을 한 번씩 증명한다   # 한 줄 설명
+due: {date: 2027-05-16, name: 시험일}   # 끝낼 날. name은 선택
+from: sample-research  # 이 주제가 시작된 프로젝트의 id
+about:                 # 주제 설명. 칸마다 글 하나 또는 여러 줄. 에이전트가 먼저 읽는다
+  goal: [다섯 색 정리를 보지 않고 증명한다]
+  scope: [평면 그래프, 색칠]
+  out: [네 색 정리의 컴퓨터 증명]
+  why: [논문을 읽다가 막혔다]
+  level: 정의는 안다
+  how: 강의 한 주를 이틀에 나눠 듣는다
+  agent: [막힌 곳만 힌트를 준다]
+refs:                  # 참고 자료: 문헌 키 또는 글 + 주소. use는 쓰임
+  - {key: doeStructurePlanar2004, use: 주교재}   # 주교재 · 목차의 근거 · 문제 · 보충
+  - {text: Lecture notes, url: https://example.org, use: 보충}
+read: []               # 딸린 장이 없는 읽을 것 (모양은 장의 read와 같다)
+do: [시험 접수일 확인하기]   # 딸린 장이 없는 할 일
 chapters:
   - title: Kempe chains and the five color theorem
+    group: 색칠        # 과목: 같은 이름의 장끼리 묶인다
     state: 읽는 중     # 아직(적지 않음) · 읽는 중 · 끝
+    days: [2026-12-26, 2026-12-28] # 공부한 날, 앱이 적는다 (12/29)
     goals:            # 학습 목표: 체크하지 않는다
       - Kempe 사슬로 다섯 색 정리를 증명한다
     read:             # 읽을 것: 문헌 키 + 쪽 · 절, 또는 글 + 주소
@@ -676,11 +707,13 @@ chapters:
   - Euler's formula   # 글자 하나면 제목만 있는 장
 ```
 
-- id(파일 이름): `^[a-z0-9][a-z0-9-]{0,80}$`. 앱은 제목에서 만들고(영문이 없으면 `book`), 겹치면 `-2` …를 붙인다.
+- id(파일 이름): `^[a-z0-9][a-z0-9-]{0,80}$`. 앱은 제목에서 만들고(영문이 없으면 `topic`), 겹치면 `-2` …를 붙인다. `list`는 앱의 주소라 쓰지 않는다.
 - 체크리스트 셋(`read` · `concepts` · `do`)의 항목은 체크하지 않았으면 글자 하나(`read`는 글자 하나가 bib 키 모양이면 키, 아니면 글), 체크했으면 `done: true`가 붙은 묶음이다. `read`의 `key`는 `references.bib` 키(§10.4 모양)이고, 공부의 교재 · 논문도 bib에 등록한다(11/11).
-- 앱이 저장할 때는 파일 전체를 다시 쓴다(주석은 사라진다). 기본값(`state: 아직`, 빈 목록, `done: false`)은 적지 않는다.
-- 고치기 창에서 고칠 때는 읽을 때 받은 hash를 `baseHash`로 보낸다. 그새 바뀌었으면 409. 화면의 체크 하나(`POST /api/library/study/<id>/check`)는 파일을 새로 읽어 그 칸만 바꾸고, 그 줄이 그새 바뀌었으면 409.
-- 없는 개념노트 id는 지우지 않고 「만들 노트」(점선)로 보인다. 누르면 id의 하이픈을 띄어 쓴 제목으로 만들어 같은 id가 된다.
+- 앱이 저장할 때는 파일 전체를 다시 쓴다(주석은 사라진다). 기본값(`state: 아직`, 빈 목록, `done: false`)은 적지 않는다. 앱이 모르는 칸은 어느 자리의 것이든 그대로 남긴다. YAML로 읽지 못하는 파일은 덮어쓰지 않는다(409).
+- 옛 칸 `source`(교재 하나의 bib 키)는 읽을 때 첫 참고 자료(주교재)로 보인다. 참고 자료를 고쳐 저장하면 `refs`로 옮겨 적는다.
+- 고칠 때는 바꾸는 칸만 보내고, 읽을 때 받은 hash를 `baseHash`로 보낸다. 그새 바뀌었으면 409. 화면의 체크 하나(`POST /api/library/study/<id>/check`)와 장의 상태(`…/state`)는 파일을 새로 읽어 그 칸만 바꾸고, 그 줄이 그새 바뀌었으면 409.
+- `days`(12/29)는 장의 상태를 읽는 중 · 끝으로 바꾸거나 항목을 체크한 날(그 컴퓨터의 날짜)이고, 장마다 최근 60일치를 남긴다. 목차를 고칠 때 화면은 장마다 고치기 전의 차례(`was`)를 보내 그 장의 날을 이어받는다. `was`가 없으면 같은 제목의 장에서, 다음으로 같은 차례의 장에서 이어받는다.
+- 없는 개념노트 id는 지우지 않고 「만들 노트」(점선)로 보인다. 새로 적는 id는 그 이름으로 만들 노트의 id(`concepts/<제목>`)다. 옛 영문 id(`kempe-chain`)는 하이픈을 띄어 쓴 제목으로 만들고, 앱이 장의 id를 새 노트의 id로 고친다.
 
 ### 10.4 `references.bib`에 덧붙일 때
 
@@ -706,7 +739,7 @@ chapters:
 
 | 파일 | 무엇 |
 |---|---|
-| `config.yaml` | 등록한 연구(`researches: [{id, path, kind?, fields?, state?, rail?}]`; `rail: true`면 멈춤 · 완료여도 레일에 보인다), `library`, 라이브러리를 맞추는 방식 `librarySync`(`folder`면 동기화 폴더가 맞추고 앱은 라이브러리를 GitHub로 저절로 올리거나 받지 않는다. 없거나 `github`면 지금처럼. 컴퓨터마다 따로), `pdfFolders`(비면 라이브러리의 `pdfs/`), `personalRepo`, `engine`, `ui`(첫 화면 위젯 배치 `ui.layouts: {<화면 종류>: [{id, x, y, w, h, period?, amount?, view?}]}` 포함, 12/5: 화면 종류는 `project`, 라이브러리 첫 화면 `knowledge` · `papers` · `figures`, 앱 홈 `home`(위젯 `projects` · `calendar` · `memos` · `answers` · `notes`)(12/6), 목록에 없는 위젯은 숨김, 화면 종류가 없으면 기본 배치, 모르는 id는 읽을 때 버림), 서식, 내 정보(`authors` · `gitIdentity`, 고친 때 `meAt`)와 네트워킹 사람(`people`, 고친 때 `peopleAt`): 둘 다 개인 저장소의 `_settings/<컴퓨터>/config.yaml`을 거쳐 더 늦게 고친 컴퓨터를 따른다(`meSync.ts`. 사람 목록은 고친 때가 없던 예전 목록끼리 합친다). 켠 기능 `plugins: {<id>: {installed, at}}`(설정 › 확장 기능. 단체방 · 토론은 아직 플러그인이 아니어도 `group-room`으로 적는다)와 새 설치 표식 `firstRun`(ISO 시각, 12/2: 실사용 서버가 처음 켤 때 설정 파일 · `agent-chats/`가 없으면 이것만 적은 파일을 만든다. 있으면 실험인 흐름 · 에이전트 제안 · 단체방 · 토론이 처음에 꺼져 있고, 없으면 옛 설치라 `plugins:`에 적지 않은 그 실험을 켜진 것으로 본다. 파일은 바꾸지 않는다. 화면 언어 `ui.language`를 적지 않았으면 새 설치는 `en`(12/2 「배포 버전은 영어를 기본으로」), 옛 설치는 프로젝트가 있으면 `ko`, 없으면 `system`), 여러 기기로 쓰기 `multiDevice`(true · false, 설정 › 고급, 12/2: 없으면 `firstRun`이 있는 새 설치는 꺼짐, 옛 설치는 켜짐. 개인 저장소에 서버(`_settings/server.yaml`)가 정해져 있거나 폰에서 보기가 켜져 있으면 이 값과 상관없이 켜짐. 꺼져 있으면 여러 기기 칸을 숨길 뿐 서버 알림 · 대화 넘기기는 `server.yaml`을 따른다). 시작하기의 진행 `tutorial: {state?, at?, project?, note?, example?, since?}`(12/2: `state`는 `done` · `skipped`와 그 때 `at`, `project` · `note`는 ② 폴더 고르기에서 고른 프로젝트 id와 노트 파일, `example`은 시작하기가 예제 노트를 만들었으면 true, `since`는 ③에서 질문을 세기 시작한 기록 id 꼴 시각. `firstRun`이 있고 `state`가 없으면 앱이 홈 대신 시작하기를 연다. 다시 보기는 이 키를 지운다). 앱이 저장할 때 전체를 다시 쓰므로 주석은 사라진다. 앱이 모르는 맨 위 키(다른 맥의 새 버전이 더한 설정 등)는 저장할 때 그대로 남긴다 |
+| `config.yaml` | 등록한 연구(`researches: [{id, path, kind?, kindName?, fields?, state?, rail?, chat?}]`; `kindName`은 사용자가 더한 유형의 이름, `chat`은 이 프로젝트의 새 대화가 시작하는 에이전트 · 모델 · 노력 · 권한(명세 171, 2026-12-30~); `rail: true`면 멈춤 · 완료여도 레일에 보인다), `library`, 라이브러리를 맞추는 방식 `librarySync`(`folder`면 동기화 폴더가 맞추고 앱은 라이브러리를 GitHub로 저절로 올리거나 받지 않는다. `off`면 「이 컴퓨터만」: 올리지도 받지도 않고 커밋까지만 한다. 없거나 `github`면 지금처럼. 컴퓨터마다 따로), `pdfFolders`(비면 라이브러리의 `pdfs/`), `personalRepo`, `engine`, `ui`(첫 화면 위젯 배치 `ui.layouts: {<화면 종류>: [{id, x, y, w, h, period?, amount?, view?}]}` 포함, 12/5: 화면 종류는 `project`, 라이브러리 첫 화면 `knowledge` · `papers` · `figures`, 앱 홈 `home`(위젯 `projects` · `calendar` · `memos` · `answers` · `notes`)(12/6), 목록에 없는 위젯은 숨김, 화면 종류가 없으면 기본 배치, 모르는 id는 읽을 때 버림), 서식, 내 정보(`authors` · `gitIdentity`, 고친 때 `meAt`)와 네트워킹 사람(`people`, 고친 때 `peopleAt`): 둘 다 개인 저장소의 `_settings/<컴퓨터>/config.yaml`을 거쳐 더 늦게 고친 컴퓨터를 따른다(`meSync.ts`. 사람 목록은 고친 때가 없던 예전 목록끼리 합친다). 켠 기능 `plugins: {<id>: {installed, at}}`(설정 › 확장 기능. 단체방 · 토론은 아직 플러그인이 아니어도 `group-room`으로 적는다)와 새 설치 표식 `firstRun`(ISO 시각, 12/2: 실사용 서버가 처음 켤 때 설정 파일 · `agent-chats/`가 없으면 이것만 적은 파일을 만든다. 있으면 실험인 흐름 · 에이전트 제안 · 단체방 · 토론이 처음에 꺼져 있고, 없으면 옛 설치라 `plugins:`에 적지 않은 그 실험을 켜진 것으로 본다. 파일은 바꾸지 않는다. 화면 언어 `ui.language`를 적지 않았으면 새 설치는 `en`(12/2 「배포 버전은 영어를 기본으로」), 옛 설치는 프로젝트가 있으면 `ko`, 없으면 `system`), 여러 기기로 쓰기 `multiDevice`(true · false, 설정 › 고급, 12/2: 없으면 `firstRun`이 있는 새 설치는 꺼짐, 옛 설치는 켜짐. 개인 저장소에 서버(`_settings/server.yaml`)가 정해져 있거나 폰에서 보기가 켜져 있으면 이 값과 상관없이 켜짐. 꺼져 있으면 여러 기기 칸을 숨길 뿐 서버 알림 · 대화 넘기기는 `server.yaml`을 따른다). 시작하기의 진행 `tutorial: {state?, at?, project?, note?, example?, since?}`(12/2: `state`는 `done` · `skipped`와 그 때 `at`, `project` · `note`는 ② 폴더 고르기에서 고른 프로젝트 id와 노트 파일, `example`은 시작하기가 예제 노트를 만들었으면 true, `since`는 ③에서 질문을 세기 시작한 기록 id 꼴 시각. `firstRun`이 있고 `state`가 없으면 앱이 홈 대신 시작하기를 연다. 다시 보기는 이 키를 지운다). 앱이 저장할 때 전체를 다시 쓰므로 주석은 사라진다. 앱이 모르는 맨 위 키(다른 맥의 새 버전이 더한 설정 등)는 저장할 때 그대로 남긴다 |
 | `latex-files/` | 앱에 싣지 않는 서식 스타일 파일. `config.yaml` 서식의 `files:`에 적은 이름을 앱의 `templates/latex/`에서 먼저, 없으면 여기서 찾는다 |
 | `index/concepts-*.sqlite` | 개념 색인 (지워도 다시 만듦) |
 | `figure-cache/` | tikz 그림 캐시, 이름은 `<원본 해시>-<엔진 · 서식 해시>.svg` (지워도 됨) |

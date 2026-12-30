@@ -33,6 +33,7 @@ export const opinions = draftMap<string>()
 
 /** 의견을 남길 기록 대상: 개념노트는 라이브러리의 concept-<id>, 노트는 그 프로젝트의 노트 기록. 기록을 붙이지 않는 노트는 null */
 export function recordPlace(s: EditSuggestion): { rid: string; target: CommentTarget } | null {
+  if (s.target.kind === 'task') return null
   if (s.target.kind === 'concept') return { rid: LIBRARY_RID, target: conceptTarget(s.target.id, s.title) }
   const target = noteTarget(s.target.file, s.title)
   return target && { rid: s.target.rid, target }
@@ -85,7 +86,10 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
   const place = useMemo(() => recordPlace(s), [s])
   const write = (text: string | null) => { if (text) opinions.set(s.id, text); else opinions.delete(s.id); setOpinion(text) }
   // 개념노트의 제안은 어느 화면에서 정하든 라이브러리 범위의 목록이다 (프로젝트 탭에서 연 개념노트 포함)
-  const refresh = () => void client.invalidateQueries({ queryKey: qk.agentEdits(s.target.kind === 'concept' ? LIBRARY_SCOPE : rid) })
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: qk.agentEdits(s.target.kind === 'concept' ? LIBRARY_SCOPE : rid) })
+    if (s.target.kind === 'task') void client.invalidateQueries({ queryKey: qk.tasks(rid) })
+  }
   const decide = async (take: boolean) => {
     setBusy(true); setFail(null)
     try {
@@ -116,8 +120,8 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
         <CardLabel>{t('제안', 'Suggestion')}</CardLabel>
         <span className="kcard-m">{info ? t('내가 적은 정보', 'Your info') : t('문단', 'Paragraph')}</span>
         <CardActions>
-          {/* 정보의 제안은 본문에 자리가 없다 */}
-          {!info && <CardAct icon={Icon.gotoSpot} label={t('노트에서 이 자리로', 'Go to this spot in the note')} data-ui="노트에서 이 자리로" onClick={() => showSuggestionSpot(s.id, s.target, s.before)} />}
+          {/* 정보의 제안은 본문에 자리가 없다. 작업의 제안은 그 절 바로 아래에 있다 */}
+          {!info && s.target.kind !== 'task' && <CardAct icon={Icon.gotoSpot} label={t('노트에서 이 자리로', 'Go to this spot in the note')} data-ui="노트에서 이 자리로" onClick={() => showSuggestionSpot(s.id, s.target, s.before)} />}
           {(place || s.chat) && <CardAct icon={Icon.comment} label={t('댓글', 'Comment')} data-ui="제안 의견" aria-expanded={opinion !== null} disabled={busy || revising}
             tip={t('댓글: 에이전트가 읽고 다시 제안합니다', 'Comment: the agent reads it and revises the suggestion')} onClick={() => setOpinion(opinion === null ? opinions.get(s.id) ?? '' : null)} />}
           <CardAct icon={Icon.approve} label={t('승인', 'Approve')} data-ui="제안 받기" disabled={busy || revising} tip={t('승인: 이 글을 파일에 씁니다', 'Approve: writes this text into the file')} onClick={() => void decide(true)} />
@@ -171,7 +175,7 @@ export function ReviseLine({ s, rid }: { s: EditSuggestion; rid: string }) {
   /** 의견이 간 대화 (그 제안을 만든 대화). 없이 다시 쓰는 중이면 이 컴퓨터의 에이전트가 한 번 고쳐 쓴다 */
   const chat = s.reviseChat
   // 이 문서의 프로젝트 대화면 오른쪽 사이드바에서, 아니면(다른 프로젝트 · 라이브러리 · 앱 고치기 대화) 에이전트 화면에서 연다
-  const chatLink = chat && (chat.rid === rid && s.target.kind === 'note'
+  const chatLink = chat && (chat.rid === rid && s.target.kind !== 'concept'
     ? <TextButton type="button" data-ui="대화 보기" onClick={() => openChatInSidebar(chat.rid, chat.id)}>{t('대화 보기', 'Open conversation')} ›</TextButton>
     : <TextButton data-ui="대화 보기" href={href({ page: 'agent', id: chat.id })}>{t('대화 보기', 'Open conversation')} ›</TextButton>)
   if (!s.revising) return s.reviseError ? <p className="error-text" data-ui="제안 다시 쓰기 실패">{t(`다시 제안하지 못했습니다: ${s.reviseError}`, `Could not suggest again: ${s.reviseError}`)} {chatLink}</p> : null

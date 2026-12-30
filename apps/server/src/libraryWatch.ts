@@ -13,7 +13,7 @@ import { DOCS_FILE, docsFile, MAX_DEPTH, SKIP_ROOT_FILES } from './conceptFiles.
  * tasks: 개념노트의 블록을 검증한 작업 (.workbench/tasks/, 명세 123).
  * 옛 자리 workbench/comments/도 본다: 다른 컴퓨터의 옛 앱이 쓴 기록이 오면 다시 읽으며 .workbench/로 옮긴다.
  */
-export type LibraryPart = 'concepts' | 'figures' | 'papers' | 'records' | 'tasks'
+export type LibraryPart = 'concepts' | 'figures' | 'papers' | 'records' | 'tasks' | 'study'
 /** 논문의 기록 파일(comments/paper-<키>.md, 지금 자리와 옛 자리)인가 */
 export const isPaperRecord = (file: string): boolean => /^\.?workbench\/comments\/paper-/.test(file)
 
@@ -34,12 +34,14 @@ export function libraryPart(lib: string, file: string): LibraryPart | null {
   if (top === 'concepts') return 'concepts'
   if (top === 'figures') return 'figures'
   if (top === 'papers' || top === 'comments') return 'papers'
+  // 공부 주제: 에이전트나 다른 창이 고치면 열린 공부 화면이 다시 읽는다 (명세 181)
+  if (top === 'study') return rel.length === 2 && file.endsWith('.yaml') ? 'study' : null
   if (UNWATCHED_TOP.has(top)) return null
   return file.endsWith('.md') ? 'concepts' : null
 }
 
-/** 알리지 않는 앱 폴더: 서식 · 공부 기록 · PDF는 다른 길로 읽는다 */
-const UNWATCHED_TOP = new Set(['preamble', 'study', 'pdfs'])
+/** 알리지 않는 앱 폴더: 서식 · PDF는 다른 길로 읽는다 */
+const UNWATCHED_TOP = new Set(['preamble', 'pdfs'])
 
 /** 기록 폴더(지금 자리 .workbench, 옛 자리 workbench) */
 const isRecordsTop = (top: string) => top === LIBRARY_RECORDS_DIR || top === OLD_LIBRARY_RECORDS_DIR

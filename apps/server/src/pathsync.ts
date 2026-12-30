@@ -4,6 +4,7 @@ import { mergeJournalText } from '@rw/core'
 import os from 'node:os'
 import path from 'node:path'
 import { git as gitAt, gitBuffer, gitRun, innerIn, withoutInner } from './git.js'
+import { heldNote } from './pushHold.js'
 import { withRepoLock } from './repoLock.js'
 import { t } from './i18n.js'
 import { writeAtomic } from './fsutil.js'
@@ -463,6 +464,8 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
     commit = await git(root, ['rev-parse', '--short', 'HEAD'])
   }
 
+  const held = heldNote(root)
+  if (held) return { commit, pushed: false, files: [], message: held }
   const far = { timeout: opts.timeout }
   try { await gitAt(root, ['fetch', '--quiet', remote], far) } catch (e) {
     throw new PathSyncError(t(`GitHub를 확인하지 못했습니다. ${commit ? '커밋은 이 컴퓨터에 남아 있습니다' : ''}: ${firstLine(e)}`, `Could not check GitHub. ${commit ? 'The commit stays on this computer' : ''}: ${firstLine(e)}`), commit)

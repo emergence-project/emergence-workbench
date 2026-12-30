@@ -52,7 +52,9 @@ export function ChatGptConnect({ onDone }: { onDone(): void }) {
   })
   const s = status.data
   useEffect(() => {
-    if (!going || !s || s.busy || start.isPending) return
+    if (!going || start.isPending) return
+    if (status.isError) { setGoing(false); return }
+    if (!s || s.busy) return
     if (s.installed && s.login) { setGoing(false); onDone(); return }
     if (!s.installed) {
       if (tried.current.install) { setGoing(false); return }
@@ -63,13 +65,13 @@ export function ChatGptConnect({ onDone }: { onDone(): void }) {
     if (tried.current.login) { setGoing(false); return }
     tried.current.login = true
     start.mutate('login')
-  }, [going, s, start, onDone])
+  }, [going, s, start, onDone, status.isError])
   return (<span className="chatgpt-connect" data-ui="ChatGPT로 연결">
-    <span>{t('ChatGPT 유료 계정(Plus 이상)으로 로그인하면 Codex 대화와 질문 답이 따로 돈을 내지 않고 그 요금제 안에서 돕니다. ', 'Sign in with a paid ChatGPT account (Plus or higher) and Codex conversations and answers come out of that plan, with no extra charge. ')}{codexLine(s)}</span>
-    {(s?.error || start.error) && <span className="error-text">{s?.error ?? start.error?.message}</span>}
+    <span>{t('ChatGPT 무료 계정으로도 Codex에 연결할 수 있습니다. 사용량 한도는 요금제마다 다릅니다. ', 'You can connect to Codex with a free ChatGPT account. Usage limits vary by plan. ')}{codexLine(s)}</span>
+    {(s?.error || start.error || status.error) && <span className="error-text">{s?.error ?? start.error?.message ?? status.error?.message}</span>}
     <span className="g-actions">
-      <Button primary disabled={going || !!s?.busy} onClick={() => { tried.current = {}; setGoing(true) }}>
-        <AgentLogo agent="codex" />{going || s?.busy ? t('연결하는 중…', 'Connecting…') : t('ChatGPT로 연결', 'Connect ChatGPT')}
+      <Button primary disabled={going || !!s?.busy} onClick={() => { tried.current = {}; if (status.isError) void status.refetch().then(r => { if (r.isSuccess) setGoing(true) }); else setGoing(true) }}>
+        <AgentLogo agent="codex" />{status.isError ? t('다시 확인', 'Retry') : going || s?.busy ? t('연결하는 중…', 'Connecting…') : t('ChatGPT로 연결', 'Connect ChatGPT')}
       </Button>
     </span>
   </span>)

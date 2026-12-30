@@ -304,8 +304,8 @@ function retitleBody(doc: YAML.Document, meta: ConceptMd['meta'], body: string, 
 // ---------- 새 개념노트 (기본 양식) ----------
 
 /**
- * 개념노트 기본 양식 (10/4 17:09 사용자: "필수로 ## Definition 섹션은 두고 싶어", 나머지 절은 제안대로 두고 나중에 바꿀 수 있다).
- * Definition(필수) → Properties(성질마다 번호, 바로 아래 접히는 Proof) → Examples. Remarks는 쓸 때만 ("/" 메뉴).
+ * 개념노트 기본 양식 (12/30 사용자, 명세 171): 요약 자리 → Definition(필수, 10/4) → Examples → Applications.
+ * 성질 · 증명 · 방법 등 노트의 성격에 따라 더할 절은 라이브러리 README의 `## concepts/`가 정한다.
  * 정본은 core `CONCEPT_TEMPLATE` (명세 55): 화면의 「개념노트 틀」 명령과 같은 글.
  */
 export { CONCEPT_TEMPLATE }

@@ -35,10 +35,12 @@ interface Ran { run: string; abs: string; name: string; sha: string }
  * hash로 하나하나를 가린다: 두 기기가 같은 실행 id를 만들 수 있다
  */
 interface Correction { ref: string; by: string; at: string; hash: string; mismatch?: true; /** 증명 검토의 반론 (명세 110 C9): 실행이 아니라 주장에 붙어 ref가 비어 있다 */ objection?: true }
-export interface ClaimPlan { id: string; parts: Part[]; superseded: Correction[]; ran: Ran[] }
-export interface ClaimPrint extends ClaimPlan { /** 실행 뒤에 바뀐 파일 (ClaimMarks.drift) */ drift: { run: string; text: string }[]; /** 화면과 서버가 같은 것을 봤는지 견주는 값 */ seen: string; shapes: Map<string, string> }
+export interface ClaimPlan { id: string; parts: Part[]; superseded: Correction[]; ran: Ran[]; /** 지금 저장된 판정의 지문. 다른 화면이 먼저 판정했는지 가린다 */ judged: string }
+export interface ClaimPrint extends ClaimPlan { /** 실행 뒤에 바뀐 파일 (ClaimMarks.drift) */ drift: { run: string; text: string }[]; /** 화면과 서버가 같은 것을 봤는지 견주는 값: 주장과 근거.판정 */ seen: string; shapes: Map<string, string> }
 
 const sha = (v: unknown) => createHash('sha256').update(typeof v === 'string' ? v : JSON.stringify(v), 'utf8').digest('hex')
+/** 판정의 지문. 이력의 수를 넣어, 바뀌었다가 같은 판정으로 돌아온 것도 가린다. sent-at은 앱이 의견을 보낸 뒤 적는 때라 넣지 않는다 */
+const judgedOf = (c: Claim) => sha([c.verdict ?? '', c.reason ?? '', c.judgedAt ?? '', c.history?.length ?? 0]).slice(0, 16)
 /** 작업물은 새 판이 나오면 옛 판의 경로가 바뀐다: 파일 항목은 ref(작업물@판)가 있으면 그것으로 가린다 */
 const keyOf = (i: Pick<Part, 'kind' | 'ref' | 'path'>) => `${i.kind}\0${i.kind === 'file' ? i.ref ?? i.path ?? '' : i.ref ?? ''}`
 const josa = (word: string, a: string, b: string): string => {
@@ -201,7 +203,7 @@ function planOne(wb: Workbench, taskId: string, claim: Claim, find: ReturnType<t
   for (const r of find.objections(claim.id)) if (!reviewOld(r, claim, find.process())) superseded.push({ ref: '', by: r.id, at: r.at, hash: sha(['objection', r.id, r.requestId, claim.id]), objection: true })
   parts.push(...moreParts(claim), ...blockParts(claim, find), ...useParts(claim, find))
   const seen = new Set<string>()
-  return { id: claim.id, parts: parts.filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p))), superseded, ran }
+  return { id: claim.id, parts: parts.filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p))), superseded, ran, judged: judgedOf(claim) }
 }
 
 /** 주장들의 항목. 동기라 부르는 쪽이 저장 직전에 다시 불러 그사이 바뀐 것을 가린다. fresh = 판정 직전: 노트를 캐시 없이 읽어 옛 글의 지문을 적지 않는다 */
@@ -246,7 +248,7 @@ export async function takePrints(plans: readonly ClaimPlan[], fresh = false, sha
     // 폴더 · 없는 파일은 실행이 적은 해시와 견줄 수 없다 (shapes에 그 경로가 있으면 보통 파일이다)
     const moved = plan.ran.filter((r) => { const p = done.get(r.abs); return !!p?.hash && p.shapes.has(r.abs) && !p.hash.startsWith(r.sha) })
     const drift = [...new Map(moved.map((r) => [`${r.run}\0${r.name}`, { run: r.run, text: tl(`실행 뒤 ${r.name}${josa(r.name, '이', '가')} 바뀜`, `${r.name} changed after the run`) }])).values()]
-    out.push({ ...plan, parts, drift, shapes, seen: sha([parts.map((p) => [keyOf(p), p.hash ?? '', p.why ?? '']), plan.superseded.map((s) => s.hash)]) })
+    out.push({ ...plan, parts, drift, shapes, seen: `${sha([parts.map((p) => [keyOf(p), p.hash ?? '', p.why ?? '']), plan.superseded.map((s) => s.hash)])}.${plan.judged}` })
   }
   return out
 }

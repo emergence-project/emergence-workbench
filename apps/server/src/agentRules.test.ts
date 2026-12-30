@@ -67,6 +67,8 @@ describe('에이전트 규칙 모음', () => {
     expect(none.text).toContain('출처를 적습니다')
     expect(none.text).not.toContain('## Definition')
     expect(none.text).not.toContain('preamble')
+    // 노트의 구조와 성격에 따라 더할 절을 절차로 준다 (12/30 사용자, 명세 171)
+    for (const w of ['**요약**', '**Definition**', '**Examples**', '**Applications**', '**Properties**', '**Derivation**', '**Steps**', '**Measurement**']) expect(none.text).toContain(w)
     fs.writeFileSync(path.join(d, 'README.md'), '# lib\n\n## concepts/ — notes\n\nRule.\n')
     expect(conceptRules(d)).toEqual({ file: 'README.md', text: '## concepts/ — notes\n\nRule.' })
     fs.writeFileSync(path.join(d, 'README.md'), '# lib\n\nNo sections.\n')

@@ -1,7 +1,7 @@
 import { tr } from './i18n.js'
 import { AUTHOR_LIMITS } from './profileLimits.js'
 /**
- * 노트가 함께 쓰는 LaTeX 서식과 저자·소속 (앱 설정 파일 config.yaml의 `latexTemplates:`, `authors:`).
+ * 노트가 함께 쓰는 PDF 서식과 저자·소속 (앱 설정 파일 config.yaml의 `latexTemplates:`, `authors:`).
  * 내보낼 때(main.tex·setting.tex를 만들 때) 이 값을 기계적으로 넣는다. 노트 본문은 바꾸지 않는다.
  */
 
@@ -185,7 +185,7 @@ export function buildExportMainTex(o: { setup: LatexSetup & { kind?: LatexTempla
 }
 
 /**
- * LaTeX 서식 모음 (10/4 12:58 피드백 "latex 서식을 라이브러리로 관리하자. article 뿐만 아니라 prl 유형, beamer 템플릿 등").
+ * PDF 서식 모음 (10/4 12:58 피드백 "latex 서식을 라이브러리로 관리하자. article 뿐만 아니라 prl 유형, beamer 템플릿 등").
  * 서식 하나 = 문서 종류 줄 + 공통 줄 + setting.tex(패키지·덧붙인 줄). 앱 설정 config.yaml의 `latexTemplates:`.
  * 내보내기는 기본 서식(`latexDefault:`)을 쓰고, 개념노트 PDF는 컴파일할 때 서식을 고른다 (13:05 피드백).
  * slides(발표) 서식은 본문을 frame으로 나눠야 해서 노트 컴파일에는 쓰지 않는다.

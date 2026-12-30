@@ -13,10 +13,10 @@ import { folderNameOf } from '@rw/core'
  */
 export interface GitHubRepo { owner: string; name: string; url: string }
 
-/** https://github.com/owner/repo(.git), git@github.com:owner/repo(.git), owner/repo 를 받는다 */
+/** https://github.com/owner/repo(.git), github.com/owner/repo, git@github.com:owner/repo(.git), owner/repo 를 받는다 */
 export function parseGitHubRepo(input: string): GitHubRepo | null {
   const s = input.trim().replace(/\/+$/, '')
-  const m = s.match(/^(?:https:\/\/github\.com\/|git@github\.com:)?([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?$/)
+  const m = s.match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|git@github\.com:)?([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?$/)
   const [, owner, name] = m ?? []
   if (!owner || !name || name === '.' || name === '..') return null
   return { owner, name, url: `https://github.com/${owner}/${name}.git` }
@@ -61,7 +61,7 @@ export { folderNameOf }
 export async function createProjectFolder(parent: string, title: string): Promise<{ path: string; git: boolean }> {
   if (!path.isAbsolute(parent)) throw new WorkbenchError(400, t('만들 곳은 절대 경로여야 합니다.', 'The location must be an absolute path.'))
   const dest = path.join(parent, folderNameOf(title))
-  if (fs.existsSync(dest)) throw new WorkbenchError(409, t(`이미 있는 폴더입니다: ${dest}. 다른 이름을 쓰거나 「이 컴퓨터 폴더」로 그 폴더를 등록하세요.`, `This folder already exists: ${dest}. Use another name, or add that folder with "Folder on this computer".`))
+  if (fs.existsSync(dest)) throw new WorkbenchError(409, t(`이미 있는 폴더입니다: ${dest}. 다른 이름을 쓰거나 「폴더 고르기」로 그 폴더를 고르세요.`, `This folder already exists: ${dest}. Use another name, or pick that folder with "Choose a folder".`))
   fs.mkdirSync(dest, { recursive: true })
   try {
     await gitRun(['init', '--quiet', dest], { timeout: GIT_TIMEOUT.remote })

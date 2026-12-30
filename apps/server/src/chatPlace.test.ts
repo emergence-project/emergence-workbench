@@ -173,6 +173,87 @@ describe('대화를 서버에서', () => {
     await app.close()
   })
 
+  it('이 맥에 더한 에이전트는 ?here=1의 목록에 있고, 서버의 목록은 서버가 답한다: 등록한 기기와 읽는 기기가 갈리지 않게 (12/30)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac mini', url: 'https://studio.example.ts.net' })
+    const calls: string[] = []
+    const fake: typeof fetch = async (input) => { calls.push(String(input)); return new Response(JSON.stringify(String(input).includes('/models') ? { models: [] } : { agents: [] }), { status: 200, headers: { 'content-type': 'application/json' } }) }
+    const app = buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    expect((await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'OpenCode' } })).statusCode).toBe(200)
+    const ids = async (q: string) => (await app.inject({ method: 'GET', url: `/api/agent-chats/agents${q}` })).json().agents.map((a: { id: string }) => a.id)
+    expect(await ids('?here=1')).toContain('x-OpenCode')
+    expect((await app.inject({ method: 'GET', url: '/api/agent-chats/extras?rid=_app&agent=x-OpenCode&here=1' })).statusCode).toBe(200)
+    expect(calls).toEqual([])
+    // 서버에서 도는 대화의 목록: 이 맥에 더한 것이 섞이지 않는다
+    expect(await ids('')).toEqual([])
+    await app.inject({ method: 'GET', url: '/api/agent-chats/models?agent=x-OpenCode' })
+    expect(calls).toEqual(['agents', 'models?agent=x-OpenCode'].map((x) => `https://studio.example.ts.net/api/agent-chats/${x}`))
+    await app.close()
+  }, 30_000)
+
+  it('?at=server를 붙인 더하기 · 삭제 · 연결 확인만 서버로 넘기고, 에이전트의 것은 넘기지 않으며, 서버가 없으면 이 컴퓨터에 하지 않는다 (12/30)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac mini', url: 'https://studio.example.ts.net' })
+    const calls: string[] = []
+    const fake: typeof fetch = async (input, init) => { calls.push(`${init?.method} ${String(input)}`); return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } }) }
+    const app = buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const add = (q: string, headers = {}) => app.inject({ method: 'POST', url: `/api/acp-agents${q}`, payload: { name: 'OpenCode' }, headers })
+    const mine = async () => (await app.inject({ method: 'GET', url: '/api/agent-chats/agents?here=1' })).json().agents.some((a: { id: string }) => a.id === 'x-OpenCode')
+    expect((await add('?at=server', { 'x-rw-agent': 'codex' })).statusCode).toBe(403)
+    expect(calls).toEqual([])
+    expect((await add('?at=server')).statusCode).toBe(200)
+    await app.inject({ method: 'POST', url: '/api/acp-agents/x-OpenCode/check?at=server' })
+    await app.inject({ method: 'DELETE', url: '/api/acp-agents/x-OpenCode?at=server' })
+    const S = 'https://studio.example.ts.net/api/acp-agents'
+    expect(calls).toEqual([`POST ${S}?at=server`, `POST ${S}/x-OpenCode/check?at=server`, `DELETE ${S}/x-OpenCode?at=server`])
+    expect(await mine()).toBe(false)
+    fs.rmSync(path.join(backup, '_settings/server.yaml'))
+    expect((await add('?at=server')).statusCode).toBe(409)
+    expect(await mine()).toBe(false)
+    expect((await add('')).statusCode).toBe(200)
+    expect(await mine()).toBe(true)
+    expect(calls).toHaveLength(3)
+    await app.close()
+  }, 30_000)
+
+  it('이 맥에서 도는 대화 하나를 읽어도 「이 맥」(local)이 적힌다 (12/30)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
+    writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
+    const app = buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, chatPlace: { fetch: async () => new Response(JSON.stringify({ chat: { id: 's1' } }), { status: 200, headers: { 'content-type': 'application/json' } }), socket: noSocket } })
+    const chat = { ...full('here1', '이 맥 대화', '2026-11-20T11:00:00Z'), items: [] }
+    setLocalChats(app, { has: (id) => id === 'here1', list: () => [] })
+    app.get('/api/agent-chats/here1', async () => ({ chat }))
+    expect((await app.inject({ method: 'GET', url: '/api/agent-chats/here1' })).json().chat.local).toBe(true)
+    expect((await app.inject({ method: 'GET', url: '/api/agent-chats/s1' })).json().chat.local).toBeUndefined()
+    await app.close()
+  })
+
+  it('이 컴퓨터에서 도는 중앙은 이 컴퓨터의 하위 대화를 chat_list로 보고 다룬다. 서버의 대화는 서버로 (12/30 피드백 「chat_send」)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac Studio', url: 'https://studio.example.ts.net' })
+    const calls: string[] = []
+    const kid = (id: string, updated: string) => ({ id, rid: '_app', title: id, state: 'idle', updated, archived: false })
+    const fake: typeof fetch = async (input, init) => {
+      calls.push(`${init?.method ?? 'GET'} ${new URL(String(input)).pathname}`)
+      return new Response(JSON.stringify({ id: 'c-server', kids: [kid('s1', '2026-12-29T09:00:00Z')], app: true }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    setLocalChats(app, { has: (id) => id === 'here1', list: () => [], kids: () => [kid('here1', '2026-12-29T10:00:00Z') as never] })
+    const agent = { 'x-rw-agent': 'claude-code' }
+    const ids = async (headers: Record<string, string>) => (await app.inject({ method: 'GET', url: '/api/agent-central', headers })).json().kids.map((k: { id: string }) => k.id)
+    expect(await ids(agent)).toEqual(['here1', 's1'])
+    // 화면은 서버의 중앙 그대로
+    expect(await ids({})).toEqual(['s1'])
+    for (const [act, rest] of [['send', { text: '멈춰' }], ['answer', { ask: 'a1', answer: 'deny' }], ['close', { summary: '끝' }], ['move', {}]] as const) {
+      const n = calls.length, post = (id: string) => app.inject({ method: 'POST', url: `/api/agent-central/${act}`, payload: { id, ...rest }, headers: agent })
+      await post('here1')
+      expect(calls, act).toHaveLength(n)
+      await post('s1')
+      expect(calls.at(-1)).toBe(`POST /api/agent-central/${act}`)
+    }
+    await app.close()
+  })
+
   it('사용자만 하는 길은 에이전트의 요청이면 하나도 서버로 넘기지 않는다: 라우트가 거절하는 길을 코드에서 모아 견준다', async () => {
     // 넘기면 에이전트의 표시가 떨어져 서버가 화면의 요청으로 본다. 새 카드의 길을 SCREEN_ONLY에 빠뜨리면 여기서 걸린다 (12/26 피드백 14:05)
     const routes = path.join(import.meta.dirname, 'routes')

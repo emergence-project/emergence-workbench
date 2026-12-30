@@ -5,7 +5,7 @@
  * - 이름이 바뀌거나, 거절하거나, 20초 안에 답이 없으면 undefined (던지지 않는다). 그러면 크레딧은 모름으로 남아 그 계정으로 저절로 잇지 않는다.
  */
 import { spawn } from 'node:child_process'
-import { AcpConnection } from './agentAcp.js'
+import { AcpConnection } from './acpConnection.js'
 import { acpEnv } from './agentKinds.js'
 import type { ExtraUsage, Limits, LimitWindow } from './agentLimits.js'
 import { stopChild } from './childStop.js'

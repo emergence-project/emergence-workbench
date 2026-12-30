@@ -38,6 +38,18 @@
 .td-old { margin-bottom: var(--sp-3); }
 .td-zone { display: flex; flex-direction: column; gap: var(--sp-2); }
 .td-zone p { margin: 0; }
+/* 읽던 자리의 편집기 (TaskZone.tsx, 명세 156 PR 5): 왼쪽 줄과 단추는 노트의 문단 고치기(.ns-edit)와 같다. 늘 열린 5절만 상자다 */
+.td-zone.is-box { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); }
+.td-zone.is-box:focus-within { border-color: var(--line-strong); }
+.td-zone .cn-edit-src { overflow: visible; }
+.td-zone > .cn-edit-live .cm-scroller { font-size: inherit; overflow: visible; }
+.td-zone.is-box > .cn-edit-live .cm-content { max-width: none; min-height: 4.5em; padding: 0; }
+.td-zone.is-box > .cn-edit-live .cm-line { padding: 0; }
+/* 좁은 화면에서 주장 카드의 단추가 카드 밖으로 넘치지 않게 (verification.css의 .vf-detail과 같다) */
+.td-sec .kcard[data-claim] > .kcard-top { flex-wrap: wrap; row-gap: var(--sp-1); }
+.claim-text > .td-zone::before { left: calc(-1 * var(--sp-2)); }
+.td-held { display: flex; flex-direction: column; gap: var(--sp-2); }
+.td-held > p { margin: 0; }
 /* 지난 대화의 첫 말에 붙은 맡긴 작업 (TaskHandOver.tsx HandedCard, 12/23) */
 .ho-said { padding-top: var(--sp-1); color: var(--text-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .ho-handed { align-self: flex-end; box-sizing: border-box; width: 88%; list-style: none; }

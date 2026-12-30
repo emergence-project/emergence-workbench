@@ -617,23 +617,79 @@ export function judgeCommand(command, matches, { cwdProtected = false, prefix = 
 
 // ---- 셸 샌드박스 (명세 117) ----
 
-/** 관리 설정 파일 (macOS). 여기서 샌드박스를 끄면 저장소 설정보다 앞선다 */
-const MANAGED = '/Library/Application Support/ClaudeCode/managed-settings.json'
+/** 관리 설정 파일. 여기서 샌드박스를 끄면 저장소 설정보다 앞선다 */
+const MANAGED = process.platform === 'darwin' ? '/Library/Application Support/ClaudeCode/managed-settings.json' : '/etc/claude-code/managed-settings.json'
+
+/** 이 훅을 부른 Claude Code가 시작한 때(ms). 부모 프로세스를 거슬러 찾고, 없으면 null (리눅스의 /proc) */
+function claudeStart(proc, pid) {
+  const boot = Number(/^btime (\d+)$/m.exec(fs.readFileSync(path.join(proc, 'stat'), 'utf8'))?.[1])
+  for (let at = pid; at > 0;) {
+    // `번호 (이름) 상태 부모 …`: 이름에 빈칸과 괄호가 올 수 있어 마지막 `)`에서 나눈다. 22번째 칸이 시작한 때(1/100초)
+    const stat = fs.readFileSync(path.join(proc, String(at), 'stat'), 'utf8')
+    const end = stat.lastIndexOf(')')
+    const rest = stat.slice(end + 2).split(' ')
+    if (stat.slice(stat.indexOf('(') + 1, end) === 'claude') return (boot + Number(rest[19]) / 100) * 1000
+    at = Number(rest[1])
+  }
+  return null
+}
+
+/**
+ * 파일까지 가는 길의 모든 폴더와 링크가 바뀐 때(ms). 전부터 있던 프로그램도 도는 중에 링크나 폴더 이름을 바꾸어 PATH에 놓을 수 있다 (12/30 독립 검토).
+ * 폴더는 담긴 것이 바뀌어도 때가 바뀌므로, 도는 중에 다른 프로그램을 설치한 세션도 꺼진 것으로 본다 (묻는 쪽)
+ */
+function pathTimes(file) {
+  const times = []
+  for (let at = path.resolve(file), hops = 0; hops < 40; hops++) {
+    let link
+    for (let p = at; p !== path.dirname(p); p = path.dirname(p)) {
+      const st = fs.lstatSync(p)
+      times.push(st.ctimeMs)
+      if (st.isSymbolicLink()) link = p
+    }
+    if (!link) return times
+    at = path.join(path.resolve(path.dirname(link), fs.readlinkSync(link)), path.relative(link, at))
+  }
+  return [Infinity]
+}
+
+/** 실행할 수 있는 파일인가. 파일만 있고 실행 권한이 없으면 Claude Code는 샌드박스를 켜지 않고 명령을 그냥 돌린다 (12/29 시험) */
+const runs = (f) => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile() } catch { return false } }
+
+/**
+ * 클라우드 세션(리눅스 컨테이너)의 샌드박스가 켜졌는가 (12/29 시험).
+ * Claude Code는 시작할 때 bwrap과 socat이 있어야 샌드박스를 켠다. 도는 중에 설치하면 다시 시작할 때까지 명령이 그냥 돈다.
+ * 그래서 두 프로그램이 Claude Code보다 먼저 있었을 때만 믿는다. 클라우드 환경의 설치 스크립트가 시작 전에 설치한다
+ */
+export function cloudSandbox({ env = process.env, proc = '/proc', pid = process.pid } = {}) {
+  if (env.CLAUDE_CODE_REMOTE !== 'true') return false
+  try {
+    const began = claudeStart(proc, pid)
+    return began !== null && ['bwrap', 'socat'].every((name) => {
+      const at = (env.PATH ?? '').split(':').filter(Boolean).map((d) => path.join(d, name)).find(runs)
+      return !!at && pathTimes(at).every((t) => t < began)
+    })
+  } catch { return false }
+}
 
 /**
  * 이 세션의 셸 샌드박스가 켜져 있는가. 확실할 때만 참이다 (모르면 꺼진 것으로 보고 글자 보기로 판정한다).
- * - macOS에서만 믿는다 (Seatbelt는 늘 있다. 다른 곳은 샌드박스가 못 뜨고 그냥 돌 수 있고, 시험하지 않았다).
+ * - macOS(Seatbelt는 늘 있다)와, 샌드박스가 켜진 것을 확인한 클라우드 세션(cloudSandbox)에서만 믿는다. 다른 곳은 샌드박스가 못 뜨고 그냥 돌 수 있다.
  * - 저장소 설정이 켜 두어야 한다. 다른 설정 파일(로컬 · 워크트리 · 사용자 · 관리)이 끄거나 읽히지 않으면 꺼진 것으로 본다.
  *   `/sandbox`로 끄면 settings.local.json에 적힌다. 명령줄 `--settings`로 끈 것은 알 수 없다.
  * - seen: 읽은 다른 설정 파일들을 담아 준다 (그 파일들의 제외 목록도 합쳐 보려고).
  * @param {any} settings
- * @param {{ root: string, cwd?: string, home?: string, platform?: string, managed?: string, seen?: any[] }} o
+ * @param {{ root: string, cwd?: string, home?: string, platform?: string, managed?: string, seen?: any[], cloud?: () => boolean }} o
  */
-export function sandboxOn(settings, { root, cwd = root, home = os.homedir(), platform = process.platform, managed = MANAGED, seen = [] }) {
-  if (platform !== 'darwin' || settings?.sandbox?.enabled !== true) return false
-  const files = [path.join(root, '.claude/settings.local.json'), path.join(home, '.claude/settings.json'), path.join(home, '.claude/settings.local.json'), managed]
+export function sandboxOn(settings, { root, cwd = root, home = os.homedir(), platform = process.platform, managed = MANAGED, seen = [], cloud = cloudSandbox }) {
+  if (settings?.sandbox?.enabled !== true || !(platform === 'darwin' || (platform === 'linux' && cloud()))) return false
+  // launcher-settings.json: 클라우드가 세션마다 넣는 설정
+  const files = [path.join(root, '.claude/settings.local.json'), ...['settings.json', 'settings.local.json', 'launcher-settings.json'].map((f) => path.join(home, '.claude', f)), managed]
   const m = /^\.claude\/worktrees\/([^/]+)(\/|$)/.exec(path.relative(root, cwd).split(path.sep).join('/'))
   if (m) for (const name of ['settings.json', 'settings.local.json']) files.push(path.join(root, '.claude/worktrees', m[1] ?? '', '.claude', name))
+  // 관리 설정은 옆의 managed-settings.d/*.json으로 나누어 적을 수도 있다
+  const parts = managed.replace(/\.json$/, '.d')
+  try { files.push(...fs.readdirSync(parts).filter((f) => f.endsWith('.json')).map((f) => path.join(parts, f))) } catch (e) { if (e?.code !== 'ENOENT' && e?.code !== 'ENOTDIR') return false }
   for (const file of files) {
     let text
     try { text = fs.readFileSync(file, 'utf8') } catch (e) { if (e?.code === 'ENOENT' || e?.code === 'ENOTDIR') continue; return false }

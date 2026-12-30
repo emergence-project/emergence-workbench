@@ -5,6 +5,7 @@
 import path from 'node:path'
 import { calledAgent, noteRecordTarget, stamp } from '@rw/core'
 import { USER_ANSWER_BY } from '@rw/core/contract/comments'
+import type { Chat } from '@rw/core/contract/agentChats'
 import type { TutorialView } from '@rw/core/contract/tutorial'
 import { listComments } from './comments.js'
 import { writeAtomic } from './fsutil.js'
@@ -98,6 +99,15 @@ export function tutorialAsk(d: TutorialDeps, now = new Date()): TutorialView {
   if (!saved.project) throw new WorkbenchError(409, t('폴더를 먼저 고르세요', 'Choose a folder first'))
   d.registry.setTutorial({ ...saved, since: stamp('compact', now) })
   return tutorialView(d)
+}
+
+/** 마친 뒤 「중앙과 이어서 정하기」 (명세 171): 중앙에 첫 안내를 한 번만 부탁한다. 이미 부탁했으면 그 중앙을 돌려준다. 보내지 못하면 적지 않아 다시 누를 수 있다 */
+export function tutorialCentral(d: TutorialDeps, chats: { centralState(): { id?: string }; get(id: string): Chat; startCentral(rid: string | undefined, library: boolean): Chat }): Chat {
+  const saved = d.registry.tutorial, id = chats.centralState().id
+  if (saved.central && id) return chats.get(id)
+  const chat = chats.startCentral(saved.project && d.registry.ids().includes(saved.project) ? saved.project : undefined, !!d.registry.libraryPath)
+  d.registry.setTutorial({ ...saved, central: true })
+  return chat
 }
 
 /** 마침 · 건너뜀을 적거나(open이면) 진행을 지우고 처음부터 (설정 › 앱 기본정보 「다시 보기」). 만든 예제 노트 · 등록한 프로젝트는 그대로 둔다 */

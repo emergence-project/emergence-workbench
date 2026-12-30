@@ -5,6 +5,11 @@
 .pop-menu button.on { background: var(--bg-sunken); font-weight: var(--fw-normal); }
 .pop-menu button.on:hover { background: var(--bg-hover); }
 .pop-menu button.divided { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); padding-top: var(--sp-2); }
+/* 맨 아래 나란한 두 버튼 (MoreMenu의 foot, 명세 172): 왼쪽은 더하기, 오른쪽 끝은 설정 */
+.pop-menu-foot { display: flex; justify-content: space-between; gap: var(--sp-3); margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.pop-menu .pop-menu-foot button { width: auto; flex: none; gap: 6px; }
+.pop-menu .pop-menu-foot button:last-child:not(:first-child) { color: var(--text-2); }
+.pop-menu-foot svg { width: 15px; height: 15px; }
 .pop-menu .more-menu-note { min-width: 18px; text-align: right; }
 .pop-menu-title { padding: var(--sp-1) 10px 6px; font-size: var(--fs-2xs); color: var(--text-3); }
 .pop-menu-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); }

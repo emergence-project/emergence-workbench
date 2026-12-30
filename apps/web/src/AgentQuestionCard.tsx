@@ -13,11 +13,12 @@ import { afterQuestion, skipGate } from './questionSteps'
 import { ComposeBox } from './parts/Conversation'
 import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
+import type { RowChat } from './rowChat'
 
 /** 직접 쓴 답의 자리 (선택지 이름과 겹치지 않게) */
 const OWN = '\u0000own'
 
-export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; it: Ask; onError(m: string): void; dock?: boolean; pager?: React.ReactNode }) {
+export function QuestionCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: Ask; onError(m: string): void; dock?: boolean; pager?: React.ReactNode }) {
   const { busy, answer } = useAnswer(chat, it.id, onError)
   const qs = it.questions ?? []
   const done = !!it.answer

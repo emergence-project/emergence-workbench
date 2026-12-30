@@ -95,3 +95,51 @@ describe('자리를 기다리는 대화에 더 보낸 말', () => {
     expect(turnOf([three, two])).toMatchObject({ prompt: 'a', images: [img, img, img], rest: [two] })
   })
 })
+
+describe('도는 차례에 읽지 못하는 에이전트(Gemini 등)에게 보낸 말 (12/30)', () => {
+  afterEach(async () => { chats?.stopAll(); await new Promise((r) => setTimeout(r, 50)); fs.rmSync(dir, { recursive: true, force: true }); turns.length = 0; gates.length = 0 })
+  let opened = 0
+  const open = async () => {
+    opened = 0
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-queued-send-'))
+    const late: AgentRunner = (input) => { opened++; input.control?.({ interrupt: async () => true, later: () => true }); return runner(input) }
+    chats = new AgentChats({ dir, runner: late, limit: 1, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    const { id } = chats.create({ rid: 'p', text: '첫 말' })
+    await vi.waitFor(() => expect(gates).toHaveLength(1))
+    return id
+  }
+
+  it('「다음에 보냄」으로 기다렸다가, 차례가 끝나면 열어 둔 에이전트가 함께 읽는다', async () => {
+    const id = await open()
+    chats.send(id, { text: '둘째 말' })
+    chats.send(id, { text: '셋째 말' })
+    chats.send(id, { text: '뺄 말' })
+    expect(waits(id)).toEqual(['둘째 말', '셋째 말', '뺄 말'])
+    chats.unqueue(id, 2)
+    await pass(0)
+    expect(turns[1]!.prompt).toMatch(/둘째 말[\s\S]*셋째 말/)
+    expect(turns[1]!.prompt).not.toContain('뺄 말')
+    expect(waits(id)).toEqual([])
+    expect(chats.get(id).state).toBe('running')
+    expect(opened).toBe(1)
+  })
+
+  it('쉬는 대화에 보낸 말은 바로 읽는다', async () => {
+    const id = await open()
+    gates[0]!()
+    await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
+    chats.send(id, { text: '둘째 말' })
+    expect(waits(id)).toEqual([])
+    await vi.waitFor(() => expect(turns).toHaveLength(2))
+    expect(opened).toBe(1)
+  })
+
+  it('모델을 바꾼 뒤 보낸 말은 전처럼 에이전트를 다시 열어 읽는다', async () => {
+    const id = await open()
+    chats.settings(id, { model: 'other' })
+    chats.send(id, { text: '둘째 말' })
+    await pass(0)
+    expect(turns[1]!.prompt).toContain('둘째 말')
+    expect(opened).toBe(2)
+  })
+})

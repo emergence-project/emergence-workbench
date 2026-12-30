@@ -1,10 +1,11 @@
 // 설정 › 에이전트 › 대화 기본 설정 (12/1 시안 「에이전트 설정 탭 넷」 2절): 새 대화의 기본 에이전트(12/12, 명세 85) · 새 대화의 권한(명세 138, AgentStartPerm.tsx) · 정하는 차례 · 계정 · 모델 · 노력(서버 띠 + 기본값 하나, AgentDefaults.tsx) · 중앙이 쓸 계정과 이어서 할 계정(NextAccounts.tsx) · 중앙.
 // 값은 「서버와 맞춤」을 켠 맥이면 서버의 값(고치면 서버에 적힘), 끄면 이 맥의 값
+import { isDefaultAgent } from '@rw/core'
 import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/settings'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from './api'
-import { agentName, rememberAgent, useAgentKinds, useAgentPrefs } from './AgentPick'
+import { agentName, ANTIGRAVITY, rememberAgent, useAgentKinds, useAgentPrefs } from './AgentPick'
 import { agentOf } from './agentKind'
 import { AgentLogo } from './agentLogos'
 import type { AgentKind } from './api'
@@ -48,7 +49,7 @@ export function AgentConversationPage({ onSaved }: { onSaved(message: string): v
   </>)
 }
 
-const AGENTS: readonly AgentKind[] = ['claude-code', 'codex', 'gemini']
+const AGENTS: readonly AgentKind[] = ['claude-code', 'codex', ANTIGRAVITY, 'gemini']
 /**
  * 새 대화의 기본 에이전트 (12/12, 명세 85, 시안 「AI 연결 시작 준비 시안」). 깔리고 로그인한 에이전트만 고른다(로그인을 모르면 고를 수 있음).
  * 이 컴퓨터의 값이고, 고르면 이 브라우저의 입력란도 그것으로 시작한다(입력란에서 고른 것은 이 브라우저가 기억한다)
@@ -56,9 +57,9 @@ const AGENTS: readonly AgentKind[] = ['claude-code', 'codex', 'gemini']
 export function DefaultAgent({ s, save }: { s: AgentSettings; save(p: AgentSettingsBody): void }) {
   const kinds = useAgentKinds()
   const now = agentOf(s.agent)
-  const ready = AGENTS.filter((a) => { const k = kinds?.find((x) => x.id === a); return !!k?.installed && k.login !== false })
+  const ready = AGENTS.filter((a) => { const k = kinds?.find((x) => x.id === a); return !!k?.installed && k.login !== false && !k.existingOnly })
   const shown = ready.includes(now) ? ready : [now, ...ready]
-  const pick = (v: string) => { const a = agentOf(v); if (a !== 'claude-code' && a !== 'codex' && a !== 'gemini') return; rememberAgent(a); save({ agent: a }) }
+  const pick = (v: string) => { const a = agentOf(v); if (!isDefaultAgent(a)) return; rememberAgent(a); save({ agent: a }) }
   return (
     <SetRow ui="기본 에이전트" name={t('새 대화의 기본 에이전트', 'Default agent for new conversations')}
       desc={t('입력란에서 다른 에이전트를 고르면 이 브라우저는 그것을 기억합니다. 중앙 대화 · 피드백 검수 · 계획 모드는 Claude로만 돕니다.', 'Picking another agent in the input box is remembered by this browser. The central conversation, feedback checks and Plan mode run on Claude only.')}>

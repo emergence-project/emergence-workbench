@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { outputsApi, type OutputRow } from './api'
 import type { OutputEdit } from './outputEdit'
 import { qk } from './queries'
-import { addToDeck, applyChanges, readChange, readDeck, readMove, readStyle, removeBox, scanSlides, SIZE_MAX, SIZE_MIN, slideColors, slideTextName, stampSlides, type Slide, type SlideAdd, type SlideChange, type SlideMove, type SlideStyle, type Tag } from './slideEdit'
+import { addToDeck, applyChanges, editDeck, readChange, readDeck, readMove, readStyle, removeBox, scanSlides, SIZE_MAX, SIZE_MIN, slideColors, slideTextName, stampSlides, type Slide, type SlideAdd, type SlideChange, type SlideMove, type SlideStyle, type Tag } from './slideEdit'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { IconButton } from './parts/Button'
@@ -118,8 +118,8 @@ export function SlideEditor({ rid, o, e, zoom, onNow }: { rid: string; o: Output
     /** 장 · 상자의 수가 바뀌는 일: 지금까지 고친 원본에서 하고, 하기 전의 것을 되돌리기에 둔다 */
     const redo = (name: string, work: (html: string, slides: Slide[], boxes: Tag[], cur: number) => { html: string; at: number; enter?: number } | null) => {
       if (!slides) return
-      // 고친 글이 든 원본에서는 장의 자리가 밀려 있다: 같은 번호의 상자로 다시 찾는다
-      const html = now(), boxes = scanSlides(html).boxes, moved = readDeck(slides.map((s) => ({ b: doc.boxes.findIndex((b) => b.start === s.start), flow: s.flow, w: s.w })), html, boxes)
+      // 고친 글이 든 원본에서는 장과 상자의 자리가 밀려 있다: 같은 번호의 상자로 다시 찾는다
+      const { html, boxes } = editDeck(doc.html, doc.texts, changes, doc.boxes, moves), moved = readDeck(slides.map((s) => ({ b: doc.boxes.findIndex((b) => b.start === s.start), flow: s.flow, w: s.w })), html, boxes)
       const cur = latest.current.at, r = moved && work(html, moved, boxes, cur)
       if (!r) return
       past.current.push({ html, at: cur })

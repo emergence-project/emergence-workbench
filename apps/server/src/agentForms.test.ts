@@ -147,6 +147,7 @@ describe('피할 칸 이름을 쓰지 않는다 (명세 133 C37)', () => {
     'apps/web/src/ResearchTables.tsx 대상': '읽을 사람을 적는 표의 칸이다',
     'apps/web/src/aboutFigures.tsx 대상': '예시 표의 열이다',
     'apps/web/src/aboutFigures.tsx 처리': '흐름 그림의 단계다',
+    'apps/web/src/StudyViews.tsx 범위': '공부 주제의 설명에서 공부할 범위를 적는 칸이다 (명세 181)',
     'apps/web/src/plugins/verification/VerificationPage.tsx 범위': '보일 프로젝트를 고르는 거르개다',
   }
   const avoided = readNames(appFile(''))!.names.filter(isField).flatMap((n) => (n.avoid?.ko ?? []).filter((a) => n.kind === 'field' || a.endsWith('(칸 이름으로)')).map((a) => a.replace('(칸 이름으로)', '')))

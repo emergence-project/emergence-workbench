@@ -16,6 +16,7 @@ import { Icon } from './icons'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { t } from './i18n'
 import { qk } from './queries'
+import type { RowChat } from './rowChat'
 import { store, strings } from './store'
 import { CardAct, CardActions, CardLabel, cardClass } from './parts/Card'
 import { AgentTag, agentFace } from './parts/NameTag'
@@ -28,10 +29,10 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const isReviewer = (a: string): a is Reviewer => a === 'claude-code' || a === 'codex' || a === 'gemini' || isCustomAgent(a)
 const PICK_KEY = 'rw-review-by'
 
-/** 이 컴퓨터에 깔리고 로그인한 검토자: Claude · Codex · Gemini · 더한 에이전트. worker = 그 대화에서 일한 에이전트(빼고 보인다) */
-export function useReviewers(worker?: string): Reviewer[] {
-  const kinds = useAgentKinds()
-  return (kinds ?? []).filter((k) => k.installed && k.login !== false && (!worker || k.id !== agentOf(worker))).map((k) => k.id)
+/** 대화가 도는 컴퓨터(here = 이 컴퓨터, 아니면 서버)에 깔리고 로그인한 검토자: Claude · Codex · Gemini · 더한 에이전트 (API 키 없는 Gemini CLI는 빼고, 12/30). worker = 그 대화에서 일한 에이전트(빼고 보인다) */
+export function useReviewers(worker?: string, here = false): Reviewer[] {
+  const kinds = useAgentKinds(here)
+  return (kinds ?? []).filter((k) => k.installed && k.login !== false && !k.existingOnly && (!worker || k.id !== agentOf(worker))).map((k) => k.id)
 }
 
 /** 검토를 맡길 에이전트 고르기 (이 브라우저에 기억). 고른 것이 없으면 쓸 수 있는 첫 검토자 */
@@ -43,7 +44,7 @@ function usePick(avail: Reviewer[]) {
   return { pick, toggle }
 }
 
-const pendingOf = (chat: Chat) => new Set(chat.items.filter((i): i is Review => i.kind === 'review' && i.text === undefined && !i.error).map((i) => i.by))
+const pendingOf = (chat: Pick<Chat, 'items'>) => new Set(chat.items.filter((i): i is Review => i.kind === 'review' && i.text === undefined && !i.error).map((i) => i.by))
 
 /** 입력란의 /codex: 검토를 부른다 (노트 검토 /검토와 다름) */
 export const isReviewCommand = (text: string) => /^\/codex\s*$/i.test(text.trim())
@@ -61,7 +62,7 @@ type PassRow = Pick<ChatRow, 'id' | 'rid' | 'title' | 'agent' | 'updated'> & Par
  * 열린 대화 = 보관하지 않았고 이 컴퓨터에서 이어 쓸 수 있는 프로젝트 대화 (앱 고치기 · 토론 · 지식 대화는 넣지 않는다: isProject).
  * 처음 값: 이 대화, 없으면 같은 프로젝트의 가장 최근 대화, 없으면 중앙
  */
-export function passTargets(rows: readonly PassRow[], self: PassRow, canSelf: boolean, isProject: (rid: string) => boolean, max = 8): PassTarget[] {
+export function passTargets(rows: readonly PassRow[], self: Omit<PassRow, 'updated'>, canSelf: boolean, isProject: (rid: string) => boolean, max = 8): PassTarget[] {
   const open = rows.filter((c) => c.id !== self.id && !c.archived && !c.machine).sort((a, b) => b.updated.localeCompare(a.updated))
   const central = open.find((c) => c.rid === CENTRAL_RID && !c.local)
   const chats = open.filter((c) => isProject(c.rid))
@@ -73,7 +74,7 @@ export function passTargets(rows: readonly PassRow[], self: PassRow, canSelf: bo
 const short = (s: string, n = 28) => ([...s].length > n ? `${[...s].slice(0, n).join('')}…` : s)
 
 /** 고른 검토자 각각에게 검토를 맡긴다 (이미 읽는 중인 검토자는 서버가 건너뛴다) */
-function useRun(chat: Chat, onError: (m: string) => void) {
+function useRun(chat: Pick<Chat, 'id'>, onError: (m: string) => void) {
   const client = useQueryClient()
   const [going, setGoing] = useState(false)
   const run = async (by: Reviewer[]) => {
@@ -88,7 +89,7 @@ function useRun(chat: Chat, onError: (m: string) => void) {
  * 누르면 작은 메뉴: 검토자 체크(검토 칸과 같은 고르기, 하나는 늘 남음) · 「검토하기」 · 「지난 검토 n」(대화의 마지막 검토 카드로)
  */
 export function ReviewButton({ chat, onError }: { chat: Chat; onError(m: string): void }) {
-  const avail = useReviewers(agentOf(chat.agent))
+  const avail = useReviewers(agentOf(chat.agent), !!chat.local)
   const { pick, toggle } = usePick(avail)
   const { going, run } = useRun(chat, onError)
   const box = useRef<HTMLSpanElement>(null)
@@ -108,7 +109,7 @@ export function ReviewButton({ chat, onError }: { chat: Chat; onError(m: string)
 /** 사이드바의 「검토」 칸 (11/23 안 B): 검토자 고르기 · 「검토하기」와 지난 검토(최근 것 먼저). 카드 자체는 대화 줄에 그대로 있다 */
 export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const reviews = chat.items.filter((i): i is Review => i.kind === 'review').reverse()
-  const avail = useReviewers(agentOf(chat.agent))
+  const avail = useReviewers(agentOf(chat.agent), !!chat.local)
   const { pick, toggle } = usePick(avail)
   const { going, run } = useRun(chat, onError)
   const pending = pendingOf(chat)
@@ -145,12 +146,12 @@ export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): 
  * 넘기기는 검토 글을 받을 대화의 입력란에 넣는다: 아이콘은 처음 값(이 대화, 누르면 지금처럼 이 입력란에)에 넘기고, 옆 ▾ 「받을 대화 고르기」에서 대화를 고르면 고르자마자 그 대화에 넘긴다 (12/8).
  * 다른 대화면 그 대화의 보내지 않은 글 뒤에 붙이고 그 대화를 연다 (보내지는 않는다. 고른 것은 저장하지 않음)
  */
-export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Review; onPass?(text: string): void; onError(m: string): void }) {
+/** last = 그 검토자의 마지막 카드 */
+export function ReviewCard({ chat, it, last, onPass, onError }: { chat: RowChat; it: Review; last: boolean; onPass?(text: string): void; onError(m: string): void }) {
   const { run } = useRun(chat, onError)
   const pending = it.text === undefined && !it.error
   const name = agentName(it.by)
   // 검토자마다 마지막 카드에만 넘기기 · 다시 검토 (여럿이 동시에 검토하면 카드가 검토자마다 하나씩)
-  const last = [...chat.items].reverse().find((i) => i.kind === 'review' && i.by === it.by) === it
   const lines = it.text ? reviewLines(it.text) : []
   const text = it.text
   const passable = !pending && last && !!text && !lines.every((l) => l.level === 'none')

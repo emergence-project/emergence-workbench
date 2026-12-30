@@ -1,0 +1,6 @@
+title: Probability
+kind: 책
+chapters:
+  - {title: Random variables, state: 끝, days: [2026-11-25]}
+  - {title: Concentration inequalities, state: 읽는 중, days: [2026-12-02], do: [Derive the Chernoff bound by hand], concepts: [concentration-inequality]}
+  - Martingales

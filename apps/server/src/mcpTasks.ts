@@ -1,4 +1,4 @@
-// 에이전트용 입구(mcp.ts)의 맡긴 일 도구: task_list · task_read · task_add · task_report · task_run_add(실행 기록, 명세 106) · task_checkpoint(지금 상태 한 줄, 10/30).
+// 에이전트용 입구(mcp.ts)의 맡긴 일 도구: task_list · task_read · task_add · task_report · task_run_add(실행 기록, 명세 106) · task_attempt_start · task_attempt_end(시도 기록, 명세 180) · task_checkpoint(지금 상태 한 줄, 10/30).
 // mcp.ts에서 떼어 냄 (10/30, 구조 래칫). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { LIBRARY_RID } from '@rw/core'
@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { registerOutputTools } from './mcpOutputs.js'
 import type { ChatAsked } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/tasks'
+import { ATTEMPT_OUTCOMES, AttemptReply, TaskAttempts } from '@rw/core/contract/taskAttempts'
 import { pick, type Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -68,7 +69,7 @@ export function registerTaskTools(server: McpServer, o: {
   server.registerTool('task_read', {
     title: 'Read delegated task',
     description: 'All fields of one delegated task and its body. Old format: task, done condition, references, things to avoid, results, user answers, judgments; the result format is in rules. '
-      + 'Format 2 (format: 2): v2.sections (plan = section 1, summary, process, issues, opinion = section 5, the user\'s opinion: read it before you go on), v2.claims (each with the user\'s verdict and reason; a claim with verdict send-back carries the user\'s comment in reason and is yours to fix), v2.status (computed), v2.reportHash (pass it as baseHash to task_report) and runs (the run records of <id>.runs.jsonl). '
+      + 'Format 2 (format: 2): v2.sections (plan = section 1, summary, process, issues, opinion = section 5, the user\'s opinion: read it before you go on), v2.claims (each with the user\'s verdict and reason; a claim with verdict send-back carries the user\'s comment in reason and is yours to fix; editedAt = the user rewrote its statement: check that the evidence still fits and send that claim again with claims.update), v2.status (computed), v2.reportHash (pass it as baseHash to task_report) and runs (the run records of <id>.runs.jsonl). '
       + 'Without id it returns the task of this conversation (inside the app only), or task: null when the conversation has none yet. A read-only task (unknown format or front matter errors) returns only id, file, title and readOnly with the error positions. screen is the in-app address of the task: link the user to it.',
     inputSchema: { project, id: z.string().optional().describe('Task id from task_list. Omit inside the app to read this conversation\'s task') },
     annotations: ro,
@@ -90,7 +91,9 @@ export function registerTaskTools(server: McpServer, o: {
     if (task.readOnly) return text(JSON.stringify({ ...pick(task, ['id', 'file', 'title', 'hash', 'readOnly']), screen }))
     if (task.format !== 2) return text(JSON.stringify({ ...task, screen }))
     const runs = await read(`/api/researches/${enc(rid)}/tasks/${enc(String(task.id))}/runs`)
-    return text(JSON.stringify({ ...task, screen,...(runs.ok ? { runs: runs.body } : {}) }))
+    const tried = await read(`/api/researches/${enc(rid)}/tasks/${enc(String(task.id))}/attempts`)
+    const attempts = tried.ok ? TaskAttempts.parse(tried.body) : undefined
+    return text(JSON.stringify({ ...task, screen, ...(runs.ok ? { runs: runs.body } : {}), ...(attempts && (attempts.attempts.length || attempts.skipped) ? { attempts } : {}) }))
   })
 
   // 앱 안 연구 대화는 task_add를 쓰지 않는다 (명세 102 절 5): 다음 일은 보고의 next에 적고, task_add는 앱 밖 에이전트의 인계 용도로만 남는다
@@ -134,6 +137,7 @@ export function registerTaskTools(server: McpServer, o: {
       + 'Evidence kind: run (ref = run id from task_run_add, e.g. R1), lit (ref = bib key or DOI, note = page or equation), reason (note = the step of section 3 it rests on), user (ref = the record id of what the user said). negative: true means "this does not work", nothing else. '
       + 'next = proposed next tasks (the user starts them); for a topic candidate add near (closest literature), gap, rests (claim ids it rests on) and first (first check). outputs = files, data folders, output ids. '
       + 'plan = your proposal for section 1 (goal, done condition, plan): accepted until the user confirms it (v2.planBy none or agent). Send the whole plan again, with baseHash, to work in what the user says: it replaces your earlier proposal and keeps what the user wrote above it. Keep it short (what, why, when it is done); steps and progress go in process. Wait for the user to confirm. You cannot write section 1 once the user confirmed or edited it (planBy user), nor section 5, verdicts or marks: those are the user\'s, and such fields are rejected. A task the user closed takes no report. '
+      + 'The user may edit any section and any claim statement in the app. If your report changes or drops a paragraph the user wrote in sections 1–4, that paragraph stays and your text becomes a suggestion the user decides on (suggested in the reply); do not send it again. A claim statement the user edited cannot be changed with claims.update: for a different statement add a new claim with replaces. '
       + 'Inside the app omit taskId: the server finds this conversation\'s task or creates it (then pass title; if the title is Korean also pass slug, a few English words for the file name). '
       + 'The main conversation of a project reports on a task that no conversation holds by passing its taskId every time. '
       + 'baseHash = v2.reportHash from task_read: needed to replace a section or list that already has content, or for claims.update; without it you can only fill empty sections and lists and add claims. A stale baseHash is refused only when the agent part changed; userChanged in the reply lists what the user changed meanwhile (plan, opinion, verdicts): read the task again. '
@@ -176,7 +180,7 @@ export function registerTaskTools(server: McpServer, o: {
       const r = await write(`/api/researches/${enc(rid)}/task-reports`, payload)
       if (!r.ok) return r.error
       const done = C.Report2Reply.parse(r.body)
-      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: task_read again.` : ''}${branchNote(done.otherBranch)}${screenNote(rid, done.taskId)}`)
+      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: task_read again.` : ''}${done.suggested ? ` ${done.suggested} ${done.suggested === 1 ? 'place was' : 'places were'} written by the user: kept as is, and your text is a suggestion the user decides on. Do not send it again.` : ''}${branchNote(done.otherBranch)}${screenNote(rid, done.taskId)}`)
     }
     const taskId = id ?? rest.taskId
     if (!taskId || !rest.baseHash) return fail('kind (old format) needs id and baseHash.')
@@ -227,6 +231,61 @@ export function registerTaskTools(server: McpServer, o: {
     if (!r.ok) return r.error
     const done = C.RunReply.parse(r.body)
     return text(`${done.existing ? 'Already recorded' : 'Recorded'} run ${done.runId} on ${done.taskId}. Cite it in a claim as evidence { kind: "run", ref: "${done.runId}" }.`)
+  })
+
+  const attemptIds = {
+    project,
+    taskId: z.string().optional().describe('Task id. Omit inside the app (this conversation\'s task). Required outside the app'),
+    requestId: z.string().describe('Idempotency key: one per record, the same on a retry'),
+  }
+  const attempt = async (rid: string, body: object) => {
+    const r = await write(`/api/researches/${enc(rid)}/task-attempts`, { ...body, ...(taskChat ? { chat: taskChat } : {}) })
+    return r.ok ? { done: AttemptReply.parse(r.body) } : { error: r.error }
+  }
+  server.registerTool('task_attempt_start', {
+    title: 'Record the start of an attempt',
+    description: 'Record one attempt of a format 2 task before you begin it: what you try, why, what you expect and which earlier attempts it rests on. Appended to workbench/tasks/<id>.attempts.jsonl; the research flow picture is drawn from it. '
+      + 'An attempt is one try that can support or go against an expectation (a calculation series, a proof route, a literature question), not one command: log each command with task_run_add. '
+      + 'why and expect can never be changed later, so write them before you see a result; leave expect out if you truly expect nothing. method is the short name of the approach; attempts of the same approach use exactly the same name. change is what differs from the attempt before. uses lists only attempts whose result you rely on here, not every earlier one. '
+      + 'The server gives the id (A1…). The user can correct the title, method, change and uses: read them back with task_read. Refused on a closed task. Finish it with task_attempt_end.',
+    inputSchema: z.object({
+      ...attemptIds,
+      title: z.string().max(200).describe('Short name of the attempt'),
+      method: z.string().max(100).describe('Name of the approach it belongs to'),
+      why: z.string().max(2000).describe('Why you try this now'),
+      expect: z.string().max(2000).optional().describe('What you expect to see, stated so that a result can go against it'),
+      change: z.string().max(1000).optional().describe('What differs from the attempt before'),
+      uses: z.array(z.string()).optional().describe('Ids of earlier attempts whose result this one rests on, e.g. ["A1"]'),
+      taskTitle: z.string().optional().describe('Task name, read only when the task is created'),
+      slug: z.string().max(60).optional().describe('English words for the task file name, read only when the task is created'),
+    }).strict(),
+    annotations: appends,
+  }, async ({ project: rid, ...body }) => {
+    const { done, error } = await attempt(rid, { kind: 'start', ...body })
+    if (!done) return error
+    return text(`${done.existing ? 'Already recorded' : 'Started'} attempt ${done.attemptId} on ${done.taskId}. When it is over, call task_attempt_end with of: "${done.attemptId}".`)
+  })
+  server.registerTool('task_attempt_end', {
+    title: 'Record the result of an attempt',
+    description: 'Record how an attempt ended. outcome is about the expectation written at the start: support (the result agrees), against (it disagrees), unclear (it cannot decide) or stopped (you broke it off: say why in result). An attempt that went against the expectation is as useful as one that supports it: record it too. '
+      + 'compare says how the result differs from what was expected, learned what to carry on. runs are run ids of this task (R1…), outputs are output ids. '
+      + 'A result written wrong is sent again with correct: true (the earlier line stays in the file); something new you tried is a new attempt. Whether a claim holds is judged by the user, not here.',
+    inputSchema: z.object({
+      ...attemptIds,
+      of: z.string().describe('Attempt id, e.g. A1'),
+      outcome: z.enum(ATTEMPT_OUTCOMES),
+      result: z.string().max(2000).describe('What came out, with the key figures'),
+      compare: z.string().max(2000).optional().describe('The result against the expectation'),
+      learned: z.string().max(2000).optional().describe('What the next attempt should know'),
+      runs: z.array(z.string()).optional().describe('Run ids of this task'),
+      outputs: z.array(z.string()).optional().describe('Output ids'),
+      correct: z.boolean().optional().describe('true only to correct an end you already recorded'),
+    }).strict(),
+    annotations: appends,
+  }, async ({ project: rid, ...body }) => {
+    const { done, error } = await attempt(rid, { kind: 'end', ...body })
+    if (!done) return error
+    return text(`${done.existing ? 'Already recorded' : 'Recorded'} the end of attempt ${done.attemptId} on ${done.taskId}.`)
   })
 
   // 사용자가 화면에서 옮기기를 누른 대화에만 있다 (명세 113): 옮길 작업은 그때 고른 것뿐이다

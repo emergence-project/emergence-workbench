@@ -28,7 +28,7 @@ describe('파일 알림 → 다시 받을 자료', () => {
     expect(invalidationKeys({ type: 'preamble', research: 'p' })).toEqual([qk.status('p'), qk.changes('p')])
     // 기록 올리기 결과가 바뀌면(실패가 생기거나 풀림) 그 결과와 안 올린 기록 (기록 탭 맨 위 줄 · 실패 알림 · 맥락 칸 올리기)
     expect(invalidationKeys({ type: 'records-publish', research: 'p' })).toEqual([qk.recordsPublish('p'), qk.status('p'), qk.changes('p')])
-    expect(invalidationKeys({ type: 'agent-chat', research: 'p', id: 'c1' })).toEqual([qk.agentChatLists, qk.agentChat('c1'), qk.agentWork, qk.canonCards('p')])
+    expect(invalidationKeys({ type: 'agent-chat', research: 'p', id: 'c1' })).toEqual([qk.agentChatLists, qk.agentChat('c1'), qk.agentWork, qk.studyTalks, qk.canonCards('p')])
     // 앱 고치기 대화의 알림은 피드백을 바로 다시 받지 않고 느린 쪽(15초 모음)으로: 대화 열기가 큰 피드백 요청 뒤에 줄 서지 않게
     expect(invalidationKeys({ type: 'agent-chat', research: '_app', id: 'c1' })).toEqual([qk.agentChatLists, qk.agentChat('c1'), qk.agentWork])
     expect(slowInvalidationKeys({ type: 'agent-chat', research: '_app', id: 'c1' })).toEqual([qk.feedback])

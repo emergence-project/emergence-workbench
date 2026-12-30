@@ -121,7 +121,7 @@ const when = (iso: string) => { const d = new Date(iso); return `${d.getMonth() 
  * 차례가 끝나기 전에도 보인다. 중앙 입력란 위 띠의 「컨텍스트 보기 ›」가 이 절로 내려온다
  */
 export function ChatUsage({ chat }: { chat: Chat }) {
-  const models = useModels(chat.agent)
+  const models = useModels(chat.agent, !!chat.local)
   const ref = useRef<HTMLElement>(null)
   useTakeSection(CONTEXT_SECTION, () => ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   const billed = !!useChatAccount(chat)?.spend
