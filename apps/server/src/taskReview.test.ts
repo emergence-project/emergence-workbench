@@ -144,17 +144,69 @@ describe('C6 재검토', () => {
       expect(rechecks(await marks(id))).toEqual([])
     }
   })
-  it('문헌도 본다. 아직 판정하지 않은 결론에도 보이고, 폐기 전의 화면으로는 판정하지 못한다', async () => {
+  it('문헌도 본다. 아직 판정하지 않은 결론에도 보인다', async () => {
     const lit = { statement: '문헌', evidence: [{ kind: 'lit', ref: 'doi:10.1/x' }] }
     const id = await make([lit, lit])
-    const { seen } = await mark(id, 'C-02')
     await good(judge(id, 'C-01', 'discard', { discardWhy: 'bad-data' }))
     expect((await mark(id, 'C-02')).suspect).toMatchObject([{ ref: 'doi:10.1/x', why: 'bad-data' }])
-    expect((await send('POST', `/tasks/${id}/claims/C-02/verdict`, { verdict: 'approve', seen })).statusCode).toBe(409)
   })
   it('시도가 서로를 근거로 적어도 끝난다', () => {
     const a = (id: string, uses: string[], runs: string[]) => ({ id, uses, end: { runs } }) as unknown as Parameters<typeof suspectsOf>[1][number]
     const c = { id: 'C-01', verdict: 'discard', discardWhy: 'method-error', evidence: [{ kind: 'run', ref: 'R1' }], history: [], statement: 's' } as unknown as Parameters<typeof suspectsOf>[0][number]
     expect([...suspectsOf([c], [a('A1', ['A2'], []), a('A2', ['A1'], ['R1', 'R2'])]).runs.keys()].sort()).toEqual(['R1', 'R2'])
+  })
+})
+
+describe('두 화면의 판정', () => {
+  /** 화면이 앞서 읽어 둔 지문으로 판정한다 */
+  const old = (id: string, cid: string, verdict: string, seen: string, more: object = {}) => send('POST', `/tasks/${id}/claims/${cid}/verdict`, { verdict, seen, ...more })
+
+  it('같은 주장을 다른 화면에서 근거의 오류로 폐기했으면 옛 화면의 승인은 409이고, 재검토 표시가 남는다', async () => {
+    const id = await make([by('R1'), by('R1')]); await run(id, 1)
+    await good(judge(id, 'C-02', 'approve'))
+    const { seen } = await mark(id, 'C-01')
+    await good(old(id, 'C-01', 'discard', seen, { discardWhy: 'method-error' }))
+    const kept = text(id)
+    const r = await old(id, 'C-01', 'approve', seen)
+    expect(r.statusCode, r.body).toBe(409)
+    expect(r.json().error).toContain('판정')
+    expect(text(id)).toBe(kept)
+    expect(rechecks(await marks(id))).toMatchObject([{ claims: ['C-02'] }])
+    // 다시 읽은 화면은 판정할 수 있다
+    await good(judge(id, 'C-01', 'approve'))
+  })
+  it('이유만 바뀌었거나, 바뀌었다가 같은 판정으로 돌아왔어도 409다', async () => {
+    const id = await make([by('R1')]); await run(id, 1)
+    await good(judge(id, 'C-01', 'discard', { discardWhy: 'duplicate' }))
+    const a = (await mark(id, 'C-01')).seen
+    await good(judge(id, 'C-01', 'discard', { discardWhy: 'bad-data' }))
+    expect((await old(id, 'C-01', 'approve', a)).statusCode).toBe(409)
+    await good(judge(id, 'C-01', 'discard', { discardWhy: 'duplicate' }))
+    expect((await old(id, 'C-01', 'approve', a)).statusCode).toBe(409)
+  })
+  it('동시에 온 판정 둘 가운데 하나만 저장한다', async () => {
+    const id = await make([by('R1')]); await run(id, 1)
+    const { seen } = await mark(id, 'C-01')
+    const both = await Promise.all([old(id, 'C-01', 'approve', seen), old(id, 'C-01', 'discard', seen, { discardWhy: 'method-error' })])
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 409])
+  })
+  it('다른 주장의 판정은 막지 않는다. 그 폐기가 이 근거를 의심하게 하면 저장한 뒤 바로 재확인으로 알린다', async () => {
+    const id = await make([by('R1'), by('R1'), by('R2')]); await run(id, 1); await run(id, 2)
+    const seen = Object.fromEntries((await marks(id)).claims.map((c) => [c.id, c.seen]))
+    await good(old(id, 'C-01', 'discard', seen['C-01']!, { discardWhy: 'method-error' }))
+    await good(old(id, 'C-03', 'approve', seen['C-03']!))
+    await good(old(id, 'C-02', 'approve', seen['C-02']!))
+    expect(rechecks(await marks(id))).toMatchObject([{ claims: ['C-02'] }])
+    // 폐기를 본 화면에서 다시 승인하면 사라진다
+    await good(judge(id, 'C-02', 'approve'))
+    expect(rechecks(await marks(id))).toEqual([])
+  })
+  it('의견을 대화에 보낸 것은 판정이 바뀐 것이 아니다', async () => {
+    const id = await make([by('R1')]); await run(id, 1)
+    await good(judge(id, 'C-01', 'send-back', { reason: '오차를 적어 줘' }))
+    const { seen } = await mark(id, 'C-01')
+    fs.writeFileSync(file(id), text(id).replace('reason: 오차를 적어 줘\n', "reason: 오차를 적어 줘\n    sent-at: '2026-12-30 19:40'\n"))
+    expect((await read(id)).v2!.claims[0]!.sentAt).toBe('2026-12-30 19:40')
+    expect((await mark(id, 'C-01')).seen).toBe(seen)
   })
 })

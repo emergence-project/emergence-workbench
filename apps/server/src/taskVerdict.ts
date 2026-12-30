@@ -10,7 +10,7 @@ import type * as R from '@rw/core/contract/taskReview'
 import type { Task, TaskMarks } from '@rw/core/contract/tasks'
 import { t as tl } from './i18n.js'
 import { readSections, scanSections, writesFormat2 } from './taskFormat2.js'
-import { compareMark, filePaths, markOf, planClaims, takePrints, trackedPaths, unmoved, type Prints } from './taskMarks.js'
+import { asSeen, compareMark, filePaths, markOf, planClaims, planKey, type Prints, seenOf, takePrints, trackedPaths, unmoved } from './taskMarks.js'
 import { cleanTitle, lowerVerdict, readFormat2 } from './taskReport2.js'
 import { readAttempts } from './taskAttempts.js'
 import { suspectsOf } from './taskSuspects.js'
@@ -210,7 +210,7 @@ const claimOf = (t: Task2, cid: string) => {
 }
 
 /**
- * 주장 하나의 판정. 화면이 본 지문(seen)과 지금 지문이 다르면 409이고 아무것도 쓰지 않는다.
+ * 주장 하나의 판정. 화면이 본 지문(seen)과 지금 지문이 다르면(그 주장의 판정이 바뀐 것도) 409이고 아무것도 쓰지 않는다.
  * 해시하는 동안(큰 파일은 오래 걸린다) 그 주장 · 근거가 바뀌어도 409다. 다른 주장이나 절의 보고는 판정을 막지 않는다.
  */
 export async function judgeClaim(wb: Workbench, library: string | undefined, id: string, cid: string, body: z.output<typeof C.VerdictBody>, clock = () => new Date()): Promise<Task> {
@@ -225,11 +225,16 @@ export async function judgeClaim(wb: Workbench, library: string | undefined, id:
   const [print] = await takePrints(first.plans, true)
   if (!print) throw new WorkbenchError(404, tl(`없는 주장: ${cid}`, `No such claim: ${cid}`))
   const moved = () => new ConflictError(tl('읽은 뒤 주장이나 근거가 바뀌었습니다. 다시 읽고 판정해 주세요.', 'The claim or its evidence changed after you read it. Read it again, then judge.'), print.seen)
-  if (print.seen !== body.seen) throw moved()
+  const judged = () => new ConflictError(tl('다른 화면에서 이 주장의 판정이 바뀌었습니다. 다시 읽고 판정해 주세요.', 'The verdict on this claim changed on another screen. Read it again, then judge.'), print.seen)
+  // 다른 주장의 판정은 막지 않는다: 화면이 보지 못한 폐기는 mark에 적지 않아 저장한 뒤 바로 재확인으로 보인다
+  const now = seenOf(print.seen), was = seenOf(body.seen)
+  if (now.evidence !== was.evidence) throw moved()
+  if (now.judged !== was.judged) throw judged()
   const tracked = await trackedPaths(wb.codeRepo, filePaths(print))
   // 여기부터 동기: 해시하는 동안 바뀐 것이 없는지 보고 바로 쓴다
   const last = plan()
-  if (JSON.stringify(last.plans) !== JSON.stringify(first.plans) || !unmoved(print)) throw moved()
+  if (last.plans[0]?.judged !== print.judged) throw judged()
+  if (planKey(last.plans[0]) !== planKey(first.plans[0]) || !unmoved(print)) throw moved()
   const at = stamp(clock())
   return edit(wb, last.t, (doc) => editClaim(doc, cid, (claim) => {
     if (claim.verdict) lowerVerdict(claim, 'rejudge', at)
@@ -238,7 +243,7 @@ export async function judgeClaim(wb: Workbench, library: string | undefined, id:
     if (body.discardWhy) claim['discard-why'] = body.discardWhy; else delete claim['discard-why']
     claim['judged-at'] = at
     delete claim['sent-at']
-    claim.mark = markOf(print, tracked, at)
+    claim.mark = markOf(asSeen(print, was.dropped), tracked, at)
   }))
 }
 
