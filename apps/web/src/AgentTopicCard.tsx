@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom'
 import type { TopicCard as TopicCardItem } from '@rw/core/contract/topicCard'
 import { topicFieldsOf, topicLeft, topicMoved, topicValues, type TopicValues } from '@rw/core/contract/topicCardValues'
 import type { TopicsOverview } from '@rw/core/contract/notes'
-import { agentChatsApi, notesApi, type Chat, type ChatItem } from './api'
+import { agentChatsApi, notesApi, type ChatItem } from './api'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { AskHead, AskWhy } from './AgentAskParts'
 import { Changed, ChangeBox, useProposal } from './ChangeBox'
@@ -21,6 +21,7 @@ import { qk } from './queries'
 import { href } from './router'
 import { applyTopic, readTopic, topicMovedText, topicNames } from './topicCard'
 import { TopicEditDialog } from './TopicEditDialog'
+import type { RowChat } from './rowChat'
 
 export type { TopicCardItem }
 export const topicCardPending = (it: ChatItem): it is TopicCardItem => it.kind === 'topic' && !it.answer
@@ -55,7 +56,7 @@ function Pane({ v, text }: { v: TopicValues; text: boolean }) {
 /** 수정 창을 열 때 새로 읽은 것 */
 interface Editing { topic: TopicsOverview['topics'][number]; hash: string; note?: string }
 
-export function TopicCard({ chat, it, onError, dock, pager }: { chat: Chat; it: TopicCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
+export function TopicCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: TopicCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const { client, busy, warn, setWarn, run, tell } = useProposal(chat, it.id, (answer, edited) => agentChatsApi.topicCard(chat.id, it.id, answer, edited), onError)
   const [editing, setEditing] = useState<Editing | null>(null)
   const store = useMemo(() => notesApi(it.rid), [it.rid])

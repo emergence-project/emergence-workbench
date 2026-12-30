@@ -16,6 +16,7 @@ import { qk } from './queries'
 import { AppFileText, isAppFiles, PlainPaths } from './appFiles'
 import { CodeText, FileLabel, looksLikeRepoPath, RepoPathContext } from './repoPaths'
 import { href, parseRoute, type Route } from './router'
+import { useSame } from './rowChat'
 import { TextButton } from './parts/Button'
 
 /**
@@ -29,13 +30,16 @@ const AppLinkContext = createContext<Links | null>(null)
 export function AppLinkProvider({ feedback, children }: { feedback: boolean; children: ReactNode }) {
   const chats = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list() }).data?.chats
   const entries = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll(), enabled: feedback }).data?.entries
-  const value = useMemo<Links>(() => {
-    const tips = new Map<string, string>()
-    for (const c of chats ?? []) tips.set(c.id, c.title)
-    for (const e of entries ?? []) tips.set(e.key, feedbackSummary(e.status?.clean ?? e.text))
-    const repo = repoOfPr((chats ?? []).find((c) => c.pr)?.pr?.url)
-    return { ix: appLinkIndex({ chats: (chats ?? []).map((c) => c.id), feedback: (entries ?? []).map((e) => e.key), repo }), tips }
-  }, [chats, entries])
+  // 목록은 대화 하나가 바뀔 때마다 새로 온다: 링크에 쓰는 것(id · 제목 · 키)이 그대로면 앞의 표를 둔다. 표가 새것이면 대화의 모든 글이 링크를 다시 찾는다
+  const known = useSame(useMemo(() => ({
+    chats: (chats ?? []).map((c) => [c.id, c.title] as const),
+    feedback: (entries ?? []).map((e) => [e.key, feedbackSummary(e.status?.clean ?? e.text)] as const),
+    repo: repoOfPr((chats ?? []).find((c) => c.pr)?.pr?.url),
+  }), [chats, entries]))
+  const value = useMemo<Links>(() => ({
+    ix: appLinkIndex({ chats: known.chats.map(([id]) => id), feedback: known.feedback.map(([key]) => key), repo: known.repo }),
+    tips: new Map([...known.chats, ...known.feedback]),
+  }), [known])
   return <AppLinkContext.Provider value={value}>{children}</AppLinkContext.Provider>
 }
 
