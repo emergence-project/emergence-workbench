@@ -21,7 +21,8 @@ import { qk } from './queries'
 import { newText } from './reviewItems'
 import { href } from './router'
 import { showSuggestionSpot } from './suggestionView'
-import { draftMap } from './unsent'
+import { str } from './store'
+import { keptDrafts } from './unsent'
 import { t } from './i18n'
 import { TextButton } from './parts/Button'
 
@@ -29,7 +30,7 @@ import { TextButton } from './parts/Button'
 export const LIBRARY_SCOPE = 'library'
 
 /** 적다 만 의견 (제안 id → 글): 칸을 닫거나 다른 문서로 가도 남고, 저절로 하는 새로 고침이 지우지 않는다 (unsent.ts) */
-export const opinions = draftMap<string>()
+export const opinions = keptDrafts('suggestion', str)
 
 /** 의견을 남길 기록 대상: 개념노트는 라이브러리의 concept-<id>, 노트는 그 프로젝트의 노트 기록. 기록을 붙이지 않는 노트는 null */
 export function recordPlace(s: EditSuggestion): { rid: string; target: CommentTarget } | null {

@@ -17,7 +17,8 @@ import { shown, t } from './i18n'
 import { ListArea } from './parts/ListArea'
 import { qk } from './queries'
 import { href } from './router'
-import { draftMap } from './unsent'
+import { like } from './store'
+import { keptDrafts } from './unsent'
 import { errorOf } from './AgentChatParts'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { Card, CardLabel } from './parts/Card'
@@ -37,7 +38,7 @@ const KINDS = ['수정', '질문', '제안'] as const
 export const feedbackCardPending = (it: ChatItem): it is FeedbackCardItem => it.kind === 'feedback' && !it.answer
 
 /** 고치던 글 (대화 · 카드마다): 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미룬다 (unsent.ts) */
-const drafts = draftMap<Draft>()
+const drafts = keptDrafts<Draft>('feedback-card', like({ kind: '수정', target: '', text: '' }))
 const keyOf = (chat: string, card: string) => `${chat}|${card}`
 /**
  * 이 대화에서 더는 답할 카드가 아닌 것(다른 창에서 답함 · 새 중앙으로 옮겨짐 · 대화에서 없어짐)의 초안을 지운다 (12/1 검토):

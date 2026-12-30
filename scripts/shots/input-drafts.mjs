@@ -1308,6 +1308,17 @@ try {
     await app.notify()
     await eventually(async () => !(await app.same()), 'The window did not reload once the draft was gone')
   })
+  await caseOf('typed-draft-survives-a-reload', async (page) => {
+    await page.goto(`${base.href}#/agent`)
+    const box = page.locator('[data-ui="에이전트 입력란"] textarea')
+    await box.fill('새로 고쳐도 남을 글')
+    await page.reload()
+    await eventually(async () => await box.inputValue() === '새로 고쳐도 남을 글', 'The typed text was gone after a reload')
+    await box.fill('')
+    await page.reload()
+    await box.waitFor()
+    assert.equal(await box.inputValue(), '', 'A cleared draft came back')
+  })
   await caseOf('restart-reload-waits-for-kept-draft', async (page) => {
     const app = await appStatus(page)
     const first = page.waitForResponse((r) => r.url().includes('/api/app/status'))

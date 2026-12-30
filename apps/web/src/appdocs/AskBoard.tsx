@@ -11,7 +11,8 @@ import { Facts } from '../parts/Facts'
 import { FindBox } from '../parts/FindBox'
 import { Icon } from '../icons'
 import { go } from '../router'
-import { draftMap, useUnsent } from '../unsent'
+import { like } from '../store'
+import { keptDrafts, useUnsent } from '../unsent'
 import { useAppChats, useDocTalk, useSpecClaims } from './claims'
 import { useChats } from './docParts'
 import type { DocsModel } from './model'
@@ -37,7 +38,7 @@ export function answerPlace(q: Pick<StatusAsk, 'id' | 'to' | 'from'>): { path: s
 export interface Picked { names: string[]; ownOn: boolean; own: string }
 const NOTHING: Picked = { names: [], ownOn: false, own: '' }
 /** 저장하지 않은 것: 대화에 물어보고 돌아와도 남는다 (화면을 새로 열면 없어진다) */
-const kept = draftMap<Picked>()
+const kept = keptDrafts<Picked>('board', like(NOTHING))
 const placeKey = (q: Pick<BoardAsk, 'id' | 'to' | 'from'>) => `${q.id.slice(0, q.id.lastIndexOf('#'))}\n${answerPlace(q).from ?? ''}\n`
 /** 고른 것의 자리: 다른 초안의 같은 번호나, 그새 글이 바뀐 물음에 옮겨 붙지 않게 초안과 물음의 글까지 넣는다 */
 export const pickKey = (q: Pick<BoardAsk, 'id' | 'to' | 'from' | 'title'>) => `${placeKey(q)}${q.id.slice(q.id.lastIndexOf('#') + 1)}\n${q.title}`
