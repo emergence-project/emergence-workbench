@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 한 대화가 어디를 고치는지, 누구 권한으로 어느 계정에서 도는지, 컨텍스트를 얼마나 썼는지 한 곳에서 보고, 필요하면 압축하거나 중앙을 새로 시작한다.
   en: In one place the user sees where a conversation may make changes, with whose permissions and on which account it runs and how much context it has used, and compacts it or starts Central fresh when needed.
 summary:
-  ko: 에이전트 화면 오른쪽 사이드바 「이 대화」(ⓘ). 기본정보(맨 위가 에이전트가 고칠 수 있는 담당 영역) · 참가와 권한 · 사용 중인 파일 · 하위 에이전트 · 모델 · 컨텍스트 차례이고, PR · 작업 폴더 옆 작은 단추가 GitHub · Finder · 터미널로 엽니다. 중앙은 보관하지 않고, 모델 · 컨텍스트나 ⋯ 메뉴의 「새로 시작」으로 요약을 넘겨 새로 시작합니다.
-  en: '"This conversation" (ⓘ) in the right sidebar of the agent screen: basics (starting with where the agent may make changes), members and permissions, claimed files, subagents, then model and context. Small buttons next to the PR and the work folder open them on GitHub, in Finder or in Terminal. Central is not archived: it starts fresh from model and context or the ⋯ menu, carrying a summary over.'
+  ko: 에이전트 화면 오른쪽 사이드바 「이 대화」(ⓘ). 기본정보(맨 위가 에이전트가 고칠 수 있는 담당 영역) · 이 대화의 권한 · 사용 중인 파일 · 하위 에이전트 · 모델 · 컨텍스트 차례이고, PR · 작업 폴더 옆 작은 단추가 GitHub · Finder · 터미널로 엽니다. 중앙은 보관하지 않고, 모델 · 컨텍스트나 ⋯ 메뉴의 「새로 시작」으로 요약을 넘겨 새로 시작합니다.
+  en: '"This conversation" (ⓘ) in the right sidebar of the agent screen: basics (starting with where the agent may make changes), its permissions, claimed files, subagents, then model and context. Small buttons next to the PR and the work folder open them on GitHub, in Finder or in Terminal. Central is not archived: it starts fresh from model and context or the ⋯ menu, carrying a summary over.'
 code:
   - apps/web/src/AgentChatInfo.tsx
   - apps/web/src/AgentChatCi.tsx
@@ -34,7 +34,8 @@ code:
   - packages/core/src/turn-cost.ts
 ---
 <!-- ko -->
-- 중요한 것부터 **기본정보**(담당 영역 · 종류 · 연 곳 · 상태 · 맡은 명세 · PR · CI · 받는 지침 · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크) · 참가와 권한(이 대화의 권한, 중앙은 방 사람과 권한) · 사용 중인 파일 · 하위 에이전트 · **모델 · 컨텍스트**(아래) 차례입니다(11/30). 좁은 패널에서는 대화 머리의 ⓘ가 기본정보를 펼칩니다.
+- Codex 대화에서는 첫 압축 완료 알림부터 모델 · 컨텍스트에 횟수와 마지막 압축 시각을 표시합니다. 이전 버전에서 받지 못한 알림은 소급해서 세지 않습니다.
+- 중요한 것부터 **기본정보**(담당 영역 · 종류 · 연 곳 · 상태 · 맡은 명세 · PR · CI · 받는 지침 · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크) · 이 대화의 권한(중앙과 토론은 확장 패널의 참가와 권한, 12/31) · 사용 중인 파일 · 하위 에이전트 · **모델 · 컨텍스트**(아래) 차례입니다(11/30). 좁은 패널에서는 대화 머리의 ⓘ가 기본정보를 펼칩니다.
 - **링크 패널**(12/28): 연구 프로젝트의 대화에서는 레일에 사슬 단추가 있습니다. 누르면 맡은 작업 · 고친 노트 · 건넨 작업물이 링크로 모입니다. 줄의 오른쪽 끝은 고치거나 건넨 때, 작업은 상태입니다. 누르면 그것이 가운데에 열리고 이 대화는 오른쪽 사이드바에 남습니다. 묶음마다 다섯 개까지 보입니다. 읽기만 한 노트와 개념노트는 고친 파일로 적히지 않아 보이지 않습니다. 지식 · 중앙 · 토론 대화에는 이 패널이 없습니다.
   - 앱을 고치는 대화의 링크 패널에는 **관련 피드백**이 모입니다(12/29). 이 대화가 맡은 피드백에는 「맡음」, 이 대화가 PR로 고쳤거나 일을 맡아 만드는 피드백에는 「만듦」이 붙습니다. 줄의 오른쪽 끝은 피드백의 상태입니다. 누르면 피드백 화면에서 그 항목이 열립니다. 피드백 쪽에서는 보고서의 「관련 대화」가 이 대화를 엽니다([처리와 반영](#/about/feedback/handling-and-shipping)).
 - **기록 패널**(12/28): 연구 프로젝트와 지식의 대화에서는 레일에 말풍선 단추가 있습니다. 이 대화의 기록을 [노트와 같은 카드](#/about/common/record-cards)로 보입니다.
@@ -123,7 +124,8 @@ code:
   - 출처: 12/28 피드백의 사용자 결정(시안 카드 안 C)
 
 <!-- en -->
-- From the most important: **Basics** (works in · kind · opened from · state · its spec · PR · CI · guidance it receives · computer · account · started and last · work folder · link) · members and permissions (this conversation's, Central's room) · claimed files · subagents · **Model · context** (below) (11/30). In a narrow panel the ⓘ in the conversation header opens the basics.
+- For Codex, Model and context shows the count and time of the last compaction starting with the first completion received. Events missed by older versions are not backfilled.
+- From the most important: **Basics** (works in · kind · opened from · state · its spec · PR · CI · guidance it receives · computer · account · started and last · work folder · link) · permissions of this conversation (Central and debates have members and permissions in the extension panel, 12/31) · claimed files · subagents · **Model · context** (below) (11/30). In a narrow panel the ⓘ in the conversation header opens the basics.
 - **Links panel** (12/28): in a conversation of a research project the rail has a chain button. It gathers, as links, the tasks this conversation works on, the notes it changed and the outputs it handed over. The right end of a row is when it was changed or handed over, or the state of a task. Clicking one opens it in the center and keeps this conversation in the right sidebar. Each group shows up to five. Notes it only read and concept notes are not recorded as changed files, so they do not show. Knowledge, Central and debate conversations do not have this panel.
   - In an app-fixing conversation the links panel gathers **Related feedback** (12/29). Feedback this conversation handles is marked “Handles”; feedback it fixed with a pull request, or was given the work for, is marked “Built”. The right end of a row is the state of the feedback. Clicking one opens that item on the feedback screen. From the other side, “Related conversations” in the report opens this conversation ([Handling and shipping](#/about/feedback/handling-and-shipping)).
 - **Records panel** (12/28): in conversations of a research project and of knowledge the rail has a speech bubble button. It shows the records of this conversation on [the same cards as in a note](#/about/common/record-cards).

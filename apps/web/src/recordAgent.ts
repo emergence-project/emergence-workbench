@@ -1,3 +1,4 @@
+import { isCustomAgent } from './agentKind'
 import type { AgentKind } from './api'
 
 /**
@@ -10,10 +11,12 @@ export type ComposerKind = '메모' | '할 일' | '질문'
 
 /** 글 맨 앞에서 부른 에이전트와 그 뒤의 글 */
 export function leadAgent(text: string): { agent: AgentKind; rest: string } | null {
+  const custom = /^\s*@(x-[A-Za-z][A-Za-z0-9]{0,23})(?:[ \t]|(?=\n)|$)/.exec(text)
+  if (custom && isCustomAgent(custom[1])) return { agent: custom[1], rest: text.slice(custom[0].length) }
   const m = /^\s*@(claude|codex|gemini)(?:[ \t]|(?=\n)|$)/i.exec(text)
   return m ? { agent: KIND[m[1]!.toLowerCase()]!, rest: text.slice(m[0].length) } : null
 }
-export const withAgent = (agent: AgentKind, rest: string): string => `@${CALL_NAMES[agent] ?? 'claude'} ${rest}`
+export const withAgent = (agent: AgentKind, rest: string): string => `@${CALL_NAMES[agent] ?? agent} ${rest}`
 
 /** 적던 글에서 이름을 끝까지 적은 @에이전트를 빼낸다. at = 빼낸 자리 (커서를 둘 곳) */
 export function takeCall(text: string): { agent: AgentKind; rest: string; at: number } | null {

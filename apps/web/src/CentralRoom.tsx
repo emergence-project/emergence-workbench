@@ -1,5 +1,5 @@
 // 중앙 방 (11/20 사용자 결정 "중앙 = 여럿이 말하는 방", 시안 https://claude.ai/artifact/1e4G2p1cQjgVNSSAZ9RFHr):
-// 중앙 머리 아래 방 사람 줄(왕관 = 방장), 방 사람의 답 · 방 소식 줄, 방장 글의 이름, 오른쪽 칸의 방 관리, 입력란 @ 메뉴와 「받는 이」
+// 방 사람의 답(왕관 = 방장) · 방 소식 줄, 방장 글의 이름, 오른쪽 칸의 방 관리, 입력란 @ 메뉴와 「받는 이」
 import { Popover } from './parts/Popover'
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -84,21 +84,6 @@ function InviteMenu({ room, onError }: { room: RoomState; onError(m: string): vo
   )
 }
 
-/** 중앙 머리 아래 방 사람 줄 */
-export function RoomStrip() {
-  const room = useRoom()
-  const [fail, setFail] = useState<string | null>(null)
-  if (!room) return null
-  return (
-    <div className="room-strip" data-ui="방 사람 줄">
-      <span className="muted">{t('방', 'Room')}</span>
-      {room.members.map((m) => <span key={m.agent} className={`room-chip${room.asking.includes(m.agent) ? ' asking' : ''}`} data-ui="방 사람" data-ui-item={roomName(m.agent)} title={m.reason ?? PERM_TIP[m.perm]}><Who agent={m.agent} host={m.agent === room.host} perm={m.perm} /></span>)}
-      <InviteMenu room={room} onError={setFail} />
-      {fail && <span className="error-text ac-hint">{fail}</span>}
-    </div>
-  )
-}
-
 export function Seg<T extends string | number>({ value, options, name, onPick, ui, disabled }: { value: T; options: { v: T; label: ReactNode; off?: string; /** 마우스를 올리면 보이는 설명 */ tip?: string }[]; name: string; onPick(v: T): void; ui: string; disabled?: string }) {
   return (
     <Segmented small role="radiogroup" aria-label={name} data-ui={ui} title={disabled}>
@@ -138,7 +123,7 @@ export function RoomManage({ chat }: { chat: Chat }) {
     agentChatsApi.settings(chat.id, pick).then((c) => client.setQueryData(qk.agentChat(chat.id), c)).catch((e: Error) => setFail(e.message))
   }
   return (
-    // 「이 대화」 칸의 한 절: 다른 절(기본정보 · 모델 · 컨텍스트)과 같은 제목 모양, 이름은 다른 대화의 「참가와 권한」과 맞춤 (11/30 「구조 통일」)
+    // 확장 칸 「단체방 · 토론」의 첫 절 (12/31 사용자 결정, 그 전에는 「이 대화」 칸과 머리 아래 방 사람 줄)
     <section data-ui="에이전트 관리">
       <h3>{t('참가와 권한', 'Members and permissions')} <span className="muted">{t(`${room.members.length}명 · 나 빼고 ${ROOM_MAX}명까지`, `${room.members.length} · up to ${ROOM_MAX} besides you`)}</span></h3>
       <div className="room-list">
@@ -242,11 +227,12 @@ export function VerdictLog() {
   const room = useRoom()
   const change = useRoomChange()
   const [all, setAll] = useState(false)
-  if (!room?.log.total) return null
-  const { total, flipped, recent } = room.log
+  if (!room) return null
+  const { total, flipped, recent } = room.log, title = t('토론 기록', 'Debate log')
+  if (!total) return <SideSection title={title} ui="판정 기록"><span className="muted ac-hint">{t('아직 토론 기록이 없습니다', 'No debates logged yet')}</span></SideSection>
   const shown = all ? recent : recent.slice(0, 3)
   return (
-    <SideSection title="" ui="판정 기록" aside={<span className="cb-counts">{t(`${total}번 · 나중에 뒤집힘 ${flipped}`, `${total} · flipped later ${flipped}`)}{total ? ` (${Math.round((flipped / total) * 100)}%)` : ''}</span>}>
+    <SideSection title={title} ui="판정 기록" aside={<span className="cb-counts">{t(`${total}번 · 나중에 뒤집힘 ${flipped}`, `${total} · flipped later ${flipped}`)}{total ? ` (${Math.round((flipped / total) * 100)}%)` : ''}</span>}>
       <div className="verdict-log">
         {shown.map((e) => {
           const tally = tallyText(e.votes.map((x) => x.v))

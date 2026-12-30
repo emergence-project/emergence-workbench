@@ -38,7 +38,7 @@ code:
 - 사이드바나 링크로 무엇을 열면 지금 탭이 그 화면으로 바뀝니다(브라우저처럼). ⌘/Ctrl+클릭하면 새 탭으로 열립니다.
 - 오른쪽 레일은 가운데에 열린 것의 면을 골라 오른쪽 사이드바만 바꿉니다. 켜진 패널을 다시 고르면 사이드바가 닫힙니다. 모든 화면에서 같습니다(12/27).
   - 구분선 위에는 모든 화면에 늘 있는 단추 둘이 있습니다. 첫째가 에이전트 대화, 둘째가 정보입니다. 고른 것이 없는 화면(홈 · 설정 등)의 정보는 그 화면의 설명입니다.
-  - 구분선 아래에는 지금 연 것에 따라 달라지는 단추가 있습니다. Markdown으로 쓴 노트와 개념노트는 기록 · 수정 검토 · 링크 · 인용한 논문, 문헌노트는 기록 · 링크 · 인용한 논문, 형식 2 작업은 기록 · 링크입니다(12/28). LaTeX 노트는 기록 · 수정 검토, 논문은 기록, 대화는 작업 현황 · 변경사항 · 터미널입니다. 중앙 대화에서 단체방이나 토론을 켜면 토론 기록도 있습니다. 아래에 둘 단추가 없으면 구분선도 없습니다.
+  - 구분선 아래에는 지금 연 것에 따라 달라지는 단추가 있습니다. Markdown으로 쓴 노트와 개념노트는 기록 · 수정 검토 · 링크 · 인용한 논문, 문헌노트는 기록 · 링크 · 인용한 논문, 형식 2 작업은 기록 · 링크입니다(12/28). LaTeX 노트는 기록 · 수정 검토, 논문은 기록, 대화는 작업 현황 · 변경사항 · 터미널입니다. 단체방 · 토론을 켜면 중앙 대화에는 「단체방 · 토론」도 있습니다. 아래에 둘 단추가 없으면 구분선도 없습니다.
   - 가운데에 두 패널이 보이면 레일과 오른쪽 사이드바는 마지막에 누른 패널의 것입니다. 그때 사이드바 머리줄은 이름 뒤에 그 문서의 이름을 옅게 붙입니다(예: 「링크 2 · Planar graph」, 12/28 사용자 결정). 에이전트 패널에는 붙지 않습니다.
   - 켠 확장의 단추는 그 아래에 구분선을 하나 더 두고 놓습니다.
   - 화면에 없는 패널은 흐리게 두지 않고 단추를 뺍니다.
@@ -106,7 +106,7 @@ code:
 - When the user opens something from a sidebar or a link, the current tab changes to it (like a browser). ⌘/Ctrl+click opens it in a new tab.
 - The right rail picks a view of what is open in the middle and changes only the right sidebar. Picking the lit panel again closes the sidebar. It works the same on every screen (12/27).
   - Above the divider are the two buttons that every screen always has: the agent conversation first, Info second. On a screen with nothing selected (Home, Settings and so on), Info describes that screen.
-  - Below the divider are the buttons that depend on what is open: Records, Edit review, Links and Cited papers for a Markdown note or a concept note; Records, Links and Cited papers for a literature note; Records and Links for a format 2 task (12/28); Records and Edit review for a LaTeX note; Records for a paper; and Work status, Changes and Terminal for a conversation. When a group room or a debate is on in Central, the debate log is there too. With no button to put below, there is no divider.
+  - Below the divider are the buttons that depend on what is open: Records, Edit review, Links and Cited papers for a Markdown note or a concept note; Records, Links and Cited papers for a literature note; Records and Links for a format 2 task (12/28); Records and Edit review for a LaTeX note; Records for a paper; and Work status, Changes and Terminal for a conversation. When group room and debate are on, Central also has Group room and debate. With no button to put below, there is no divider.
   - When two panes show in the middle, the rail and the right sidebar belong to the pane the user clicked last. The sidebar header then adds that document's name in faint text after its own (for example "Links 2 · Planar graph", user decision of 12/28). The agent panel does not add it.
   - Buttons of extensions that are on sit under one more divider below those.
   - A panel the screen does not have is left out, not dimmed.

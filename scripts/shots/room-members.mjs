@@ -4,7 +4,7 @@ import path from 'node:path'
 import { chromium, request } from 'playwright-core'
 import { chromiumLaunch } from './boxed.mjs'
 
-// 중앙 「이 대화」의 참가와 권한 (피드백 12/26): 권한 · 모델 알약의 높이와 자리가 줄마다 같은지(높이는 작은 고르기 상자), 잘린 모델 이름이 툴팁에 다 보이는지, 「새로 들어올 때 권한」도 같은 알약인지, 고르면 서버의 방에 남는지,
+// 중앙 「단체방 · 토론」 칸의 참가와 권한 (피드백 12/26): 권한 · 모델 알약의 높이와 자리가 줄마다 같은지(높이는 작은 고르기 상자), 잘린 모델 이름이 툴팁에 다 보이는지, 「새로 들어올 때 권한」도 같은 알약인지, 고르면 서버의 방에 남는지,
 // 방장의 모델이 입력란의 모델과 같은 값인지, 방장의 권한은 눌리지 않는지, 권한을 바꿔도 지난 답의 권한 표시가 그대로인지. 예제 서버의 방을 바꾼다.
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/room-members.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/room-members.mjs <loopback-sandbox-url> [output-directory]')
@@ -33,7 +33,7 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === name) {
     await page.goto(new URL(`#/agent/${encodeURIComponent(chat)}`, base).href)
     const rows = page.locator('[data-ui="방 관리 사람"]')
     await page.locator('[data-ui="에이전트 입력란"]').first().waitFor()
-    if (!await rows.first().isVisible()) await page.locator('[data-ui="이 대화 칸 버튼"]').first().click()
+    if (!await rows.first().isVisible()) await page.locator('[data-ui="단체방 칸 버튼"]').first().click()
     await rows.first().waitFor()
     const row = (agent) => page.locator(`[data-ui="방 관리 사람"][data-ui-item="${agent}"]`)
     const perm = (agent) => row(agent).locator('[data-ui="방 사람 권한"]'), model = (agent) => row(agent).locator('[data-ui="방 사람 모델"]')

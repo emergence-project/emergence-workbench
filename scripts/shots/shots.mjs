@@ -765,12 +765,13 @@ try {
         ? { file: 'workbench/decisions/2026-12-28-figure-format.md', hash: 'shot', edits: made, parts: made, fresh: 'decision', why: en ? 'You just chose PDF for the figures.' : '방금 그림 형식을 PDF로 정하셨습니다.', replaces: { file: 'workbench/decisions/2026-10-02-figures-png.md', title: en ? 'Save figures as PNG' : '그림은 PNG로 저장한다', hash: 'shot' } } : doc
         ? { file: '.agents/specs/12-split-list.md', hash: 'shot', edits: parts, parts, why: en ? 'The condition needs a number to check.' : '확인할 수 있게 숫자로 적습니다.' }
         : { file: 'workbench/rules/writing-style.md', hash: 'shot', edits: parts, parts, locked: true, why: en ? 'Small letters in the figures blur in print.' : '그림의 작은 글자가 인쇄하면 흐려집니다.' } }
+      const cards = name === 'agent-guide-card-replaced' ? [{ ...card, id: `shot-${name}-old`, answer: 'withdrawn', answeredAt: card.at }, card] : [card]
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(chat)}`)) return route.fallback()
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
-        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, card] } } : body })
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
     if (/^study-(draft|adjust)$/.test(name) && done) await showStudyAsk(page, name, done, options.lang === 'en')

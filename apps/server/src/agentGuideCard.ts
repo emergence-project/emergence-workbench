@@ -120,20 +120,26 @@ export function applyGuideEdits(raw: string, edits: readonly Edit[], texts?: rea
   return { body, parts }
 }
 
-/** 카드를 연다 (파일은 그대로다). 같은 제안의 답하지 않은 카드가 있으면 그 카드를 돌려준다. 부르는 쪽이 저장한다 */
-export function openGuideCard(c: Stored, b: Pick<GuideCardAskBody, 'file' | 'edits' | 'why'>, doc: GuideNow, replaces?: GuideCardText['replaces'], safety: string[] = []): { card: GuideCard; opened: boolean } {
+/**
+ * 카드를 연다 (파일은 그대로다). 같은 제안의 답하지 않은 카드가 있으면 그 카드를 돌려준다. 부르는 쪽이 저장한다.
+ * 같은 글의 다른 제안이 기다리면 새 카드가 대신한다 (피드백 12/29 17:35). busy = 사용자가 승인해 넣는 중인 카드: 그대로 둔다
+ */
+export function openGuideCard(c: Stored, b: Pick<GuideCardAskBody, 'file' | 'edits' | 'why'>, doc: GuideNow, replaces?: GuideCardText['replaces'], safety: string[] = [], busy?: ReadonlySet<string>): { card: GuideCard; opened: boolean; replaced: boolean } {
   const { parts } = applyGuideEdits(doc.body, b.edits, undefined, b.file)
   const open = openGuideCards(c.items)
   const dup = open.find((x) => x.guide.file === b.file && x.guide.hash === doc.hash && JSON.stringify([x.guide.edits, x.guide.replaces]) === JSON.stringify([b.edits, replaces]))
-  if (dup) return { card: dup, opened: false }
-  if (open.length >= OPEN_CARDS_MAX) throw new WorkbenchError(409, t(`사용자가 아직 답하지 않은 지침 제안 카드가 ${open.length}개 있습니다. 답을 기다리세요`, `${open.length} guidance cards still wait for the user's answer. Wait for the user; do not open more`))
+  if (dup) return { card: dup, opened: false, replaced: false }
+  const old = open.filter((x) => x.guide.file === b.file && !busy?.has(x.id)), left = open.length - old.length
+  if (left >= OPEN_CARDS_MAX) throw new WorkbenchError(409, t(`사용자가 아직 답하지 않은 지침 제안 카드가 ${left}개 있습니다. 답을 기다리세요`, `${left} guidance cards still wait for the user's answer. Wait for the user; do not open more`))
   const why = b.why?.replace(/\s+/g, ' ').trim()
   const card: GuideCard = {
     kind: 'guide', at: now(), id: crypto.randomBytes(6).toString('hex'),
     guide: { file: b.file, hash: doc.hash, edits: b.edits, parts, ...(doc.locked && { locked: true }), ...(why && { why }), ...(doc.fresh && { fresh: doc.fresh }), ...(replaces && { replaces }), ...(safety.length > 0 && { safety }), ...(doc.over && { over: true }) },
   }
+  // 에이전트는 guide_propose의 답으로 바로 안다 (told)
+  for (const x of old) { x.answer = 'withdrawn'; x.answeredAt = now(); x.told = true }
   c.items.push(card)
-  return { card, opened: true }
+  return { card, opened: true, replaced: old.length > 0 }
 }
 
 /** 답할 카드를 찾는다. 이미 답했거나 없으면 409 */
@@ -148,6 +154,7 @@ const RESULT = {
   rejected: 'the user rejected it; the file is unchanged. Do not propose it again unless the user asks',
   stale: 'the user approved it, but the file had changed since the proposal, so nothing was written. Read the file again and propose again if it is still needed',
   said: 'the user did not decide yet and sent a comment instead; the file is unchanged and the card is closed. Answer the comment, and propose again when the text should change',
+  withdrawn: 'your newer card for the same file replaced it; nothing was written',
 } as const
 const MADE_LIBRARY = 'the user approved it; the app created the file in the library'
 const MADE = 'the user approved it; the app created the file with status: accepted'

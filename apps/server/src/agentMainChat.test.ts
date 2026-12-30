@@ -239,6 +239,13 @@ describe('프로젝트 주 대화', () => {
     expect((await s.rows()).filter((x) => x.main)).toHaveLength(1)
   })
 
+  it('requests one batch of questions and waits for the combined answer before proposing changes', () => {
+    const prompt = interviewTask('ko')
+    expect(prompt).toContain('<!--rw-questions:')
+    expect(prompt).toContain('Do not ask another round')
+    expect(prompt).toContain('After receiving the answers')
+  })
+
   it('첫 지시는 앱의 언어로 답하라고 한다 (명세 171 C4)', async () => {
     for (const make of [mainTask, interviewTask, libraryTask, libraryInterviewTask]) {
       expect(make('en')).toContain('in English'); expect(make('en')).not.toContain('Korean')

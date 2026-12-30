@@ -1,3 +1,4 @@
+import { withActions } from './agentPrompts.js'
 import fs from 'node:fs'
 import { NO_LOCAL_BRIEF } from './researchBrief.js'
 import os from 'node:os'
@@ -292,8 +293,11 @@ describe('SDK 메시지', () => {
 /** 지시 글로 하는 일을 고르는 가짜 에이전트 */
 const seen: RunInput[] = []
 let gate: (() => void) | undefined
+// The fake dispatches on the user's exact command, independent of UI instructions.
+const userPrompt = (prompt: string) => prompt.replace(/^\[Workbench UI, this turn only\.[^\n]+\]\n\n/, '')
 const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
   seen.push(input)
+  input = { ...input, prompt: userPrompt(input.prompt) }
   yield { type: 'session', id: `s${seen.length}` }
   if (input.prompt.startsWith('bash')) {
     const d = await input.canUseTool('Bash', { command: 'python run.py' })
@@ -327,7 +331,7 @@ const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
       yield { type: 'tasks', count: 1 }
       yield { type: 'status', compacting: true }
       yield { type: 'compact', auto: true, before: 130_000, after: 9_000 }
-      yield { type: 'text', text: `got ${x.prompt}` }
+      yield { type: 'text', text: `got ${userPrompt(x.prompt)}` }
       yield { type: 'result', ok: true }
     }
     return
@@ -340,7 +344,7 @@ const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
     await cutP
     yield { type: 'result', ok: false, error: 'error_during_execution' }
     for await (const x of input.inbox!) {
-      yield { type: 'text', text: `got ${x.prompt}` }
+      yield { type: 'text', text: `got ${userPrompt(x.prompt)}` }
       yield { type: 'result', ok: true }
     }
     return
@@ -702,7 +706,7 @@ describe('대화 API', () => {
     await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '셋째' } })
     await vi.waitFor(() => expect(seen.length).toBe(runs + 1))
     await settle(c.id)
-    expect(seen.at(-1)).toMatchObject({ prompt: '셋째', model: 'sonnet', sessionId: `s${runs}` })
+    expect(seen.at(-1)).toMatchObject({ prompt: withActions('셋째', true), model: 'sonnet', sessionId: `s${runs}` })
   })
 
   it('되돌리기: 내 지시와 그 뒤를 지우고 글을 돌려주며, 다음 지시는 그 앞 메시지까지만 이은 세션으로 간다', async () => {
@@ -723,7 +727,7 @@ describe('대화 API', () => {
     expect(r.json().chat.items.map((i: { kind: string }) => i.kind)).toEqual(['user', 'step', 'text', 'result'])
     await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '셋째' } })
     await vi.waitFor(() => expect(seen.length).toBe(first + 2))
-    expect(seen.at(-1)).toMatchObject({ prompt: '셋째', sessionId: `s${first}`, resumeAt: `m${first}` })
+    expect(seen.at(-1)).toMatchObject({ prompt: withActions('셋째', true), sessionId: `s${first}`, resumeAt: `m${first}` })
     await settle(c.id)
     // 첫 지시로 되돌리면 처음부터 (세션 없이)
     const again = await get(c.id)

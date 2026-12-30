@@ -38,10 +38,10 @@ export function TerminalColumn({ rid, hidden }: { rid: string; hidden: boolean }
 /** 에이전트 화면 오른쪽 사이드바의 머리줄: 지금 보는 칸의 이름만 (다른 사이드바와 같은 부품 .rs-head.rs-name). 칸은 오른쪽 레일에서 고른다 (12/27, chatRail.tsx) */
 export const SideName = ({ name, children }: { name: ReactNode; /** 오른쪽 끝의 단추 */ children?: ReactNode }) => <div className="rs-head rs-name ac-side-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{name}</span>{children}</div>
 
-/** 세부 패널의 칸 (11/30 「구조 통일」): 이 대화 · 작업 현황 · 변경사항(검토 포함), 확장 「토론」의 칸(토론 대화의 토론, 중앙의 토론 기록). 에이전트는 다른 화면과 같은 칸이다 (12/27, AgentSide.tsx의 GlobalAgentPanel) */
+/** 세부 패널의 칸 (11/30 「구조 통일」): 이 대화 · 작업 현황 · 변경사항(검토 포함), 확장 「단체방 · 토론」의 칸(토론 대화의 토론, 중앙의 단체방 · 토론). 에이전트는 다른 화면과 같은 칸이다 (12/27, AgentSide.tsx의 GlobalAgentPanel) */
 export type PaneTab = 'agent' | 'info' | 'links' | 'records' | 'work' | 'changes' | 'debate' | 'log'
 /** 칸의 이름: 머리줄과 레일 단추가 같은 이름을 쓴다 */
-export const PANE_NAME: Record<PaneTab, string> = { agent: RAIL_AGENT, info: t('이 대화', 'This conversation'), links: t('링크', 'Links'), records: t('기록', 'Records'), work: t('작업 현황', 'Work status'), changes: t('변경사항', 'Changes'), debate: t('토론', 'Debate'), log: t('토론 기록', 'Debate log') }
+export const PANE_NAME: Record<PaneTab, string> = { agent: RAIL_AGENT, info: t('이 대화', 'This conversation'), links: t('링크', 'Links'), records: t('기록', 'Records'), work: t('작업 현황', 'Work status'), changes: t('변경사항', 'Changes'), debate: t('토론', 'Debate'), log: t('단체방 · 토론', 'Group room and debate') }
 const TAB_KEY = 'rw-agent-pane-tab'
 
 /** 다음에 여는 에이전트 화면이 사이드바의 변경사항 칸을 보이게 (프로젝트 화면 에이전트 패널 머리줄의 변경사항 버튼) */

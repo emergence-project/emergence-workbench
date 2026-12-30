@@ -76,7 +76,8 @@ export const AskAnswerBody = z.object({ ask: z.string().min(1), answer: z.enum(A
  */
 /** chat = 카드를 열 대화 (중앙이 아닌 앱 안 대화, 12/2). 없으면 중앙 대화 */
 export const FeedbackCardAskBody = z.object({ kind: FeedbackCardText.shape.kind, target: z.string(), text: z.string(), chat: z.string().optional() })
-export const FeedbackCardAsked = z.object({ card: z.string(), chat: z.string() }).strict()
+/** replaced = 답하지 않은 옛 카드를 이 카드가 대신했다 (지침 제안 카드만) */
+export const FeedbackCardAsked = z.object({ card: z.string(), chat: z.string(), replaced: z.literal(true).optional() }).strict()
 /**
  * POST /agent-central/feedback/revise (feedback_revise, 12/14 피드백 14:37): 카드를 연 대화가, 사용자가 답하기 전에만 글을 고치거나(fb) 거둔다(withdraw).
  * 올릴지는 여전히 사용자만 정한다. chat = 카드가 있는 대화 (없으면 중앙)
@@ -129,11 +130,15 @@ export const ArchiveBody = z.object({ archived: z.boolean(), whenDone: z.boolean
 /** POST /agent-chats/:id/main: 프로젝트의 주 대화로 정하거나 푼다 */
 export const MainBody = z.object({ main: z.boolean() }).strict()
 /** POST /agent-chats/main: 프로젝트를 처음 열 때 주 대화가 없으면 만든다. 만들었으면 chat. interview = 사용자가 「에이전트와 만들기」를 누름(명세 171): 주 대화를 열어 인터뷰를 시작하고, 이미 있던 대화라도 chat을 준다 */
-export const MainEnsureBody = z.object({ rid: z.string().min(1), interview: z.literal(true).optional() }).strict()
+export const MainEnsureBody = z.object({ rid: z.string().min(1), interview: z.literal(true).optional(), context: z.string().trim().max(2000).optional() }).strict()
 export const MainEnsured = z.object({ chat: Chat.optional() }).strict()
 export type MainEnsured = z.infer<typeof MainEnsured>
 export const TitleBody = z.object({ title: z.string().min(1).max(200) }).strict()
 /** 「기록으로 남기기」(10/28): 붙일 곳의 이름을 주면 작은 모델이 대화에서 기록 초안을 쓴다 */
+export const ProjectHandoffBody = z.object({
+  id: z.string().min(1).max(150), title: z.string().trim().min(1).max(1000), summary: z.string().max(2000),
+}).strict()
+export type ProjectHandoffBody = z.infer<typeof ProjectHandoffBody>
 export const RecordDraftBody = z.object({ place: z.string().min(1).max(300) }).strict()
 export const RecordDraft = z.object({ text: z.string() }).strict()
 export type RecordDraftBody = z.infer<typeof RecordDraftBody>
@@ -395,7 +400,12 @@ export const CentralState = z.object({
 }).strict()
 /** POST /agent-central/messages: 중앙에게 말하기 (중앙이 없으면 연다) */
 export const CentralMessageBody = z.object({
-  text: message.text, attach: message.attach, view: message.view,
+  ...message,
+  tour: z.object({
+    visited: z.array(z.enum(['#/', '#/start', '#/library', '#/papers', '#/library/study', '#/agent', '#/review'])).max(7).optional(),
+    current: z.string().max(40), hasProject: z.boolean(), available: z.boolean(), practiced: z.boolean(),
+    id: z.string().max(150).optional(),
+  }).strict().optional(),
   /** 중앙을 처음 열 때만: 모델 · 생각 깊이 · 계정 (11/20 시안 5절). 열린 뒤에는 입력란 메뉴로 바꾼다 */
   start: z.object({ model: ChatModel, effort: z.enum(CHAT_EFFORTS), account: z.string().min(1).max(40) }).partial().strict().optional(),
 }).strict().refine(hasContent, EMPTY)

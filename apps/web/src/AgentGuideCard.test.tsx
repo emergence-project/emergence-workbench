@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_RID, type Chat } from './api'
 import { answerGuideCard } from './api/agentGuideCard'
 import { GuideCard, GuideCardSpot, type GuideCardItem } from './AgentGuideCard'
+import { askScope } from './AgentAskFrame'
+import { guideCardsBefore } from './guideCardCarry'
+import { forgetKept, hasKept, keep } from './keptEdit'
 import { qk } from './queries'
 import { subjectsChanged } from './SubjectPicker'
 
@@ -70,6 +73,24 @@ describe('지침 제안 카드', () => {
     expect(draw('p', card('AGENTS.md', { answer: 'applied' }))).toContain('지침에 넣음')
     expect(draw(APP_RID, card(DOC, { answer: 'stale' }))).toContain('그새 파일이 바뀌어 넣지 않음')
     expect(draw(APP_RID, card(DOC, { answer: 'rejected' }))).toContain('거절함')
+    expect(draw(APP_RID, card(DOC, { answer: 'withdrawn' }))).toContain('새 카드로 바뀜')
+  })
+  it('새 카드가 대신하면 옛 카드에서 고치던 글과 의견을 이어받는다 (피드백 12/29 17:35)', () => {
+    const at = (id: string, news: string[], answer?: GuideCardItem['answer'], file = DOC): GuideCardItem => ({ ...card(file, { id, ...(answer && { answer }) }), guide: { file, hash: id, edits: [], parts: news.map((x) => ({ old: '', new: x })) } })
+    const old = at('g1', ['가', '나'], 'withdrawn'), next = at('g2', ['새 줄', '가', '나 바뀜'])
+    keep(askScope('c1', 'g1'), 'texts', null, ['가 고침', '나 고침'])
+    keep(askScope('c1', 'g1'), 'opinion', '', '왜요?')
+    const show = (it0: GuideCardItem, items: GuideCardItem[]) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><GuideCard chat={chat(APP_RID)} it={it0} before={guideCardsBefore(items, it0)} onError={() => {}} dock /></QueryClientProvider>)
+    const html = show(next, [old, next])
+    // 제안이 그대로인 줄은 입력란에, 달라진 줄에서 고치던 글은 의견 칸에
+    for (const x of ['>새 줄</textarea>', '>가 고침</textarea>', '>나 바뀜</textarea>', '왜요?', '앞 카드에서 고치던 글:\n나 고침']) expect(html).toContain(x)
+    expect(hasKept(askScope('c1', 'g1'))).toBe(false)
+    // 다시 그려도 한 번만 옮긴다
+    expect(show(next, [old, next])).toBe(html)
+    forgetKept(askScope('c1', 'g2'))
+    // 답한 카드 너머와 다른 글의 카드에서는 이어받지 않는다
+    const last = at('g5', ['가'])
+    expect(guideCardsBefore([old, at('g3', ['가'], 'rejected'), at('g4', ['가'], 'withdrawn', 'AGENTS.md'), at('g6', ['가'], 'withdrawn'), last], last).map((x) => x.id)).toEqual(['g6'])
   })
   it('승인하면 앱 문서를 새로 읽고, 거절하면 읽지 않는다. 프로젝트 대화는 그 지침을 읽는다', async () => {
     expect(await reads(APP_RID, DOC, '지침 제안 승인')).toEqual([qk.appDocs])

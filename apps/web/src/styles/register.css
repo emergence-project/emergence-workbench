@@ -49,6 +49,10 @@
 .np-fold .add-row.as-row { margin: 0; max-width: none; }
 
 /* 시작 준비: 설명 칸의 높이는 그대로이고 자료 목록만 구른다 */
+.np-central-goal { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); color: var(--text-2); font-size: var(--fs-sm); }
+.np-central-goal > span { flex: 1 1 290px; }
+.np-central-goal > div { display: flex; align-items: center; gap: var(--sp-3); }
+.np-central-goal > div:empty { display: none; }
 .np-about { flex: none; }
 .np-about > textarea.td-ta { height: 112px; min-height: 0; resize: none; }
 .np-refs { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }

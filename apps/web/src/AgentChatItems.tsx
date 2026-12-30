@@ -238,7 +238,7 @@ export function ItemView({ chat, it, who, lastReview = false, docked, onError, o
     case 'compact': return (
       <li className="ac-note muted" data-ui="앞 내용 요약" title={when}>
         {it.auto ? t('앞 내용을 압축해 이어 갑니다', 'Compacted earlier messages to keep going') : t('앞 내용을 압축했습니다', 'Compacted earlier messages')}
-        {` · ${t('컨텍스트', 'Context')} ${tokensName(it.before)}${it.after !== undefined ? ` → ${tokensName(it.after)}` : ''}`}
+        {it.before > 0 && ` · ${t('컨텍스트', 'Context')} ${tokensName(it.before)}${it.after !== undefined ? ` → ${tokensName(it.after)}` : ''}`}
       </li>
     )
   }

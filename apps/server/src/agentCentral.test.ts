@@ -100,14 +100,30 @@ describe('중앙과 하위 대화', () => {
     yield { type: 'text', text: `받음: ${input.prompt.split('\n').at(-1)}` }
     yield { type: 'result', ok: true }
   }
-  const make = () => {
+  const make = (settings = () => DEFAULT_AGENT_SETTINGS) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-central-'))
     dirs.push(dir)
-    const chats = new CentralChats({ dir, runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')), settings: () => DEFAULT_AGENT_SETTINGS })
+    const chats = new CentralChats({ dir, runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')), settings })
     chats.memory = async () => ({ free: 0.9, total: 32 * GB })
     return chats
   }
   afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0 })
+
+  it('reads the live preference before asking the agent for questions in Central and the tour', async () => {
+    let enabled = true
+    const chats = make(() => ({ ...DEFAULT_AGENT_SETTINGS, nextActions: enabled }))
+    const tour = { current: 'home', hasProject: false, available: false, practiced: false }
+    for (const on of [true, false, true]) {
+      enabled = on
+      for (const body of [{ text: 'question', tour }, { text: 'question' }]) {
+        const c = chats.talk(body)
+        await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+        expect(seen.at(-1)!.prompt.includes('<!--rw-next:')).toBe(on)
+      }
+    }
+    expect(seen).toHaveLength(6)
+    chats.stopAll()
+  })
 
   it('처음 말하면 중앙을 Opus · 읽기만으로 열고 안내를 붙인다. 하위 대화를 열면 다음 말 앞에 그 요약이 붙는다', async () => {
     const chats = make()
