@@ -50,7 +50,8 @@ const why = (e: unknown) => (e instanceof ConflictError || (e instanceof Error &
 /** 제안을 정한다. 아직 넣지 않은 제안의 승인은 파일에 쓰고, 이미 들어간 고침의 승인은 파일을 그대로 둔다. 거절은 버리기와 되돌리기다 */
 export function useReviewActions(scope: string) {
   const client = useQueryClient()
-  const refresh = () => client.invalidateQueries({ queryKey: qk.agentEdits(scope) })
+  // 작업의 글을 정하면 그 작업도 다시 읽는다 (명세 156 PR 5)
+  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: qk.agentEdits(scope) }), client.invalidateQueries({ queryKey: qk.tasks(scope) })])
   /** 앞의 것을 정한 뒤의 검토: 자리 번호와 hash가 바뀌므로 늘 가장 새 것을 쓴다 */
   const fresh = (rv: EditReview) => client.getQueryData<EditReview | null>(qk.agentEditReview(scope, rv.key)) ?? rv
   const keep = (key: string, rv: EditReview | null) => client.setQueryData(qk.agentEditReview(scope, key), rv)

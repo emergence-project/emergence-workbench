@@ -123,7 +123,7 @@ export function answerTo(items: readonly ChatItem[], line: string, id: string, b
 
 /** 답하는 법: 고칠 수 있으면 도구로 고쳐 수정 검토로, 아니면 답만. 넘기는 글은 도구 안내처럼 영어다 */
 export function howToAnswer(id: string, tg: EditTarget, edits: boolean, fix: string): string {
-  const read = tg.kind === 'concept' ? `concept note ${tg.id} (concept_read)` : `note ${tg.file} in project ${tg.rid} (note_read)`
+  const read = tg.kind === 'concept' ? `concept note ${tg.id} (concept_read)` : tg.kind === 'task' ? `task ${tg.id} in project ${tg.rid} (task_read)` : `note ${tg.file} in project ${tg.rid} (note_read)`
   return [
     `The app puts your last message of this turn under the comment in the edit review, so make that message the answer itself: short, in the user's language. If this turn holds more than one such comment, begin the answer to this one with a line that starts with ${tagOf(id)}. Do not call record_answer for it.`,
     edits ? `If the comment only asks, read what you need and change nothing. If it asks for a change: ${fix}`
