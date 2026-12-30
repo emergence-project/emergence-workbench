@@ -122,3 +122,4 @@ button.mk-book-h{width:100%;border-radius:var(--r-sm);text-align:left}button.mk-
 @container(max-width:520px){.mk-decide .decide-in{flex-direction:column;align-items:stretch}.mk-decide .decide-acts{justify-content:flex-end}}
 .mk-qf .btn.primary{margin-left:auto}
 @media(max-width:600px){.mk-decide{padding-inline:var(--sp-4)}}
+@media(max-width:600px){.mk-slim .mk-sc{order:2}}
