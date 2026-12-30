@@ -42,8 +42,8 @@ export class Steer {
   private busy = false
   private ownEnded = 0
   private wake?: () => void
-  /** 에이전트가 무엇이든 알렸다 (Grok이 스스로 여는 차례를 기다릴 때) */
-  private heard = false
+  /** Grok이 끼어든 말로 스스로 차례를 열었다 */
+  private opened = false
 
   /** gone = 에이전트가 끝났다 (기다리다 멈추지 않게) */
   constructor(private readonly inbox: Inbox<Turn>, private readonly way: SteerWay, private readonly gone: Promise<unknown>, private readonly lateMs = 15_000) {
@@ -88,7 +88,12 @@ export class Steer {
     this.retry()
   }
   /** 차례가 열리기 전에 보내 줄에 남은 말을 다시 넣어 본다 */
-  private retry(): void { if (this.busy && !this.held.length) for (const x of this.inbox.drain()) if (!this.take(x)) this.inbox.push(x) }
+  private retry(): void {
+    if (!this.busy || this.held.length) return
+    const xs = this.inbox.drain()
+    while (xs[0] && this.take(xs[0])) xs.shift()
+    if (xs.length) this.inbox.unshift(xs) // 닫힌 줄에도 남긴다: 앱이 되돌릴 말이다
+  }
 
   /**
    * 에이전트의 알림마다 (실제 CLI로 본 차례, .agents/notes/2026-12-30-agent-restart-trial.md).
@@ -96,13 +101,13 @@ export class Steer {
    * - Grok: 답이 끝나면 response_completed, 그다음 도구. 다음 단계의 답은 글이나 tool_call_delta_chunk로 시작한다. tool_call은 앞 단계의 것일 수 있다.
    */
   note(method: string, params: Json): void {
-    this.heard = true
     const u = rec(params.update), kind = String(u.sessionUpdate), done = /^tool_call/.test(kind) && /^(completed|failed)$/.test(String(u.status))
     if (method === 'session/update') {
       if (/^agent_(message|thought)_chunk$/.test(kind) ? rec(u.content).text : kind === 'tool_call' && !this.way.grok) this.saw('read')
       if (kind === 'usage_update' || (done && this.way.grok)) this.saw('step')
       else if (done) this.retry()
-    } else if (method === '_x.ai/session_notification') {
+    } else if (method === '_x.ai/queue/changed') { if (String(params.runningPromptId).startsWith(OWN_TURN)) this.opened = true }
+    else if (method === '_x.ai/session_notification') {
       if (kind === 'tool_call_delta_chunk') this.saw('read')
       else if (kind === 'response_completed') this.saw('step')
       else if (kind === 'turn_completed' && String(u.prompt_id).startsWith(OWN_TURN)) { this.ownEnded++; this.wake?.() }
@@ -110,7 +115,7 @@ export class Steer {
   }
 
   /**
-   * 넘긴 지시의 답이 왔다. ok = 끝까지 돈 차례: 그 안에 받은 말은 모두 읽혔다. 아니면(에이전트가 차례를 취소) 받은 말도 버려졌으니 다음 차례로 돌린다.
+   * 넘긴 지시의 답이 왔다. ok = 끝까지 돈 차례: 그 안에 받은 말은 모두 읽혔다. 아니면(취소, 길이 제한 등) 받은 말도 버려졌으니 다음 차례로 돌린다.
    * stopped = 사용자가 멈춤: 읽지 않은 말을 쥔 채 두어 앱이 「다음에 보냄」으로 되돌린다
    */
   async end(ok: boolean, stopped: () => boolean): Promise<void> {
@@ -121,11 +126,10 @@ export class Steer {
     if (!ok) { this.giveBack(() => true); return }
     // 답이 온 뒤에야 받은 말: Grok이 연 차례에서 읽힌다
     if (late.some((h) => h.taken) && this.ownEnded === before) {
-      this.heard = false
       let timer: NodeJS.Timeout | undefined
-      const quiet = new Promise<'quiet'>((r) => { timer = setTimeout(() => { if (!this.heard) r('quiet') }, this.lateMs) })
+      const quiet = new Promise<'quiet'>((r) => { timer = setTimeout(() => { if (!this.opened) r('quiet') }, this.lateMs) })
       const how = await Promise.race([this.gone, quiet, new Promise<void>((r) => { this.wake = r })])
-      clearTimeout(timer)
+      clearTimeout(timer); this.opened = false
       if (how === 'quiet' && !stopped()) { this.giveBack(() => true); return } // 차례를 열지 않았다: 다음 차례로
     }
     if (!stopped()) this.held = []

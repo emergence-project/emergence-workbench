@@ -577,12 +577,12 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         for (let again = 0; again < 2 && !stopping && stuck() !== undefined; again++) {
           const why = stuck()
           blocked = mute = undefined
-          await steer?.end(str(r.stopReason) !== 'cancelled', () => stopping)
+          await steer?.end(str(r.stopReason) === 'end_turn', () => stopping)
           flush()
           steer?.start()
           r = rec(await conn.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: `The app did not run that command: ${why}\nContinue the task without it.` }] }))
         }
-        await steer?.end(str(r.stopReason) !== 'cancelled', () => stopping)
+        await steer?.end(str(r.stopReason) === 'end_turn', () => stopping)
         flush()
         if (!stopping && str(r.stopReason) === 'end_turn' && mute !== undefined) out.push({ type: 'notice', warn: true, text: t('앱이 요청을 허락하지 않자 에이전트가 답 없이 끝냈습니다. 이어서 지시할 수 있습니다', 'The agent ended without an answer after the app refused its request. You can send another message') })
         const used = usedModel(r)

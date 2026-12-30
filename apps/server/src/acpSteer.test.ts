@@ -110,8 +110,31 @@ describe('끼어드는 말의 자리', () => {
     steer.start(); inbox.push({ prompt: 'a' }); await new Promise((r) => setTimeout(r))
     const end = steer.end(true, never)
     accept(true)
+    steer.note(...x('last_turn_summary')) // 앞 차례의 뒤늦은 알림은 새 차례가 아니다
     await end
     expect([says(inbox.peek()), says(steer.unread())]).toEqual([['a'], []])
+  })
+
+  it('Grok이 연 차례는 조용해도 끝날 때까지 기다린다', async () => {
+    let accept = (_: boolean) => {}
+    const { inbox, steer } = make(() => new Promise((r) => { accept = r }), false, true, 30)
+    steer.start(); inbox.push({ prompt: 'a' }); await new Promise((r) => setTimeout(r))
+    let ended = false
+    const end = steer.end(true, never).then(() => { ended = true })
+    accept(true)
+    steer.note('_x.ai/queue/changed', { entries: [], runningPromptId: 'interject-fallback-1' })
+    await new Promise((r) => setTimeout(r, 80))
+    expect(ended).toBe(false)
+    steer.note('_x.ai/session_notification', { update: { sessionUpdate: 'turn_completed', prompt_id: 'interject-fallback-1' } })
+    await end
+    expect([says(inbox.peek()), says(steer.unread())]).toEqual([[], []])
+  })
+
+  it('줄이 닫힌 뒤의 알림으로 기다리던 말을 잃지 않는다', async () => {
+    const { inbox, steer } = make(async () => true)
+    inbox.push({ prompt: '/compact' }); steer.start(); inbox.close()
+    steer.note(...usage)
+    expect(says(inbox.peek())).toEqual(['/compact'])
   })
 
   it('길이 있다고 알린 연결부와 Grok만 끼어들기를 쓴다', () => {
