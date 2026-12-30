@@ -58,12 +58,24 @@ const row = (page, ui) => page.locator(`[data-ui="${ui}"]`)
 const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` })
 
 await caseOf('codex-only', async page => {
-  let login = false
+  let login = false, installed = false, passwordSet = false
   await page.route(`${base.origin}/api/agent-chats/agents`, route => route.fulfill({ json: { agents: [
     { id: 'claude-code', name: 'Claude', installed: true, login: false },
-    { id: 'codex', name: 'Codex', installed: true, login },
+    { id: 'codex', name: 'Codex', installed, login },
   ] } }))
-  await page.route(`${base.origin}/api/settings/codex`, route => route.fulfill({ json: { installed: true, login } }))
+  await page.route(`${base.origin}/api/settings/codex`, route => route.fulfill({ json: { installed, login } }))
+  await page.route(`${base.origin}/api/settings/codex/install`, route => {
+    installed = true
+    return route.fulfill({ json: { installed, login } })
+  })
+  await page.route(`${base.origin}/api/app-password`, route => {
+    if (route.request().method() === 'POST') passwordSet = true
+    return route.fulfill({ json: { state: passwordSet ? 'set' : 'none', here: true } })
+  })
+  await page.route(`${base.origin}/api/settings/codex/login`, route => {
+    login = installed && passwordSet
+    return route.fulfill({ json: { installed, login } })
+  })
   let agent, provider
   await page.route(`${base.origin}/api/settings/agents`, async route => {
     if (route.request().method() !== 'PUT') return route.continue()
@@ -77,8 +89,14 @@ await caseOf('codex-only', async page => {
   await page.goto(`${base.href}#/start`)
   await row(page, 'ChatGPT로 연결').waitFor()
   await shot(page, 'codex-connect')
-  login = true
-  await page.reload()
+  await row(page, 'ChatGPT로 연결').getByRole('button').click()
+  const fields = page.locator('input[type=password]:visible')
+  await fields.nth(0).fill('test-only')
+  await fields.nth(1).fill('test-only')
+  await page.getByRole('button', { name: '비밀번호 정하기', exact: true }).click()
+  await page.getByRole('button', { name: '로그인', exact: true }).waitFor()
+  await fields.first().fill('test-only')
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
   await page.getByText('새 대화와 노트 질문에 Codex 사용', { exact: true }).click()
   await page.getByText('Codex 사용 중', { exact: true }).waitFor()
   assert.equal(agent, 'codex')
