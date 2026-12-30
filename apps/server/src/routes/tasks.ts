@@ -24,9 +24,11 @@ import { LIBRARY_RID, proposalsOn } from '@rw/core'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import { startOk } from './claudeAccounts.js'
+import { registerProjectProposals } from './projectProposals.js'
 import type { RouteContext } from './context.js'
 
 export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
+  registerProjectProposals(app, ctx) // 제안은 작업이 되므로 작업 옆에 둔다 (명세 164)
   const { taskWbOf: wbOf } = ctx // 라이브러리의 작업도 다룬다
   type P = { rid: string; id: string }
   const editsOf = () => new AgentEditStore(AgentEditStore.fileFor(ctx.registry.configDir, ctx.registry.libraryPath))
