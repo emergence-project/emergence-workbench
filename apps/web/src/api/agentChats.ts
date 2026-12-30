@@ -44,11 +44,11 @@ export const agentChatsApi = {
   /** 글에 그 말이 든 대화와 그 줄 (보관함까지) */
   find: (q: string, signal?: AbortSignal) => req(`${base}/find?q=${enc(q)}`, { signal }).then((r) => json<ChatFound>(r)).then((x) => x.hits),
   /** 고를 수 있는 모델 (맥의 Claude Code가 아는 것, 못 물으면 빈 목록) */
-  extras: (rid: string, agent: string) => req(`${base}/extras?rid=${enc(rid)}&agent=${enc(agent)}`).then((r) => json<ChatExtras>(r)),
-  /** 그 에이전트가 고를 수 있게 하는 모델 (agent가 없으면 Claude) */
-  models: (agent?: string) => req(`${base}/models${agent && agent !== 'claude-code' ? `?agent=${enc(agent)}` : ''}`).then((r) => json<ChatModels>(r)).then((x) => x.models),
-  /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령 */
-  agents: () => req(`${base}/agents`).then((r) => json<ChatAgents>(r)).then((x) => x.agents),
+  extras: (rid: string, agent: string, here = false) => req(`${base}/extras?rid=${enc(rid)}&agent=${enc(agent)}${here ? '&here=1' : ''}`).then((r) => json<ChatExtras>(r)),
+  /** 그 에이전트가 고를 수 있게 하는 모델 (agent가 없으면 Claude). here = 서버가 아니라 이 컴퓨터의 것 */
+  models: (agent = 'claude-code', here = false) => req(`${base}/models${agent !== 'claude-code' ? `?agent=${enc(agent)}${here ? '&here=1' : ''}` : here ? '?here=1' : ''}`).then((r) => json<ChatModels>(r)).then((x) => x.models),
+  /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령. here = 서버가 아니라 이 컴퓨터의 것 */
+  agents: (here = false) => req(`${base}/agents${here ? '?here=1' : ''}`).then((r) => json<ChatAgents>(r)).then((x) => x.agents),
   create: (body: NewChatBody) => req(base, send('POST', body)).then(one),
   /** 고를 수 있는 클라우드 (명세 154). here = 이 컴퓨터에서 도는 대화의 것 */
   clouds: (here: boolean) => req(`${base}/cloud${here ? '?here=1' : ''}`).then((r) => json<CloudChoices>(r)),

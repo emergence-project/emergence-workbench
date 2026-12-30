@@ -144,9 +144,11 @@ export const qk = {
   /** 설정 › 에이전트 › 환경의 폴더 (EnvFolders.tsx) */
   envFolders: ['env-folders'] as const,
   /** 고를 수 있는 모델 (맥의 Claude Code에게 묻는다. 대화 알림으로 다시 받지 않게 agent-chats 밖에 둔다) */
-  agentModels: (agent = 'claude-code') => ['agent-models', agent] as const,
+  agentModels: (agent = 'claude-code', here = false) => ['agent-models', agent, ...(here ? ['here'] : [])] as const,
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini, 10/30) */
   agentKinds: ['agent-kinds'] as const,
+  /** 서버를 쓰는 맥에서 이 컴퓨터의 것. agentKinds를 다시 읽으면 함께 다시 읽는다 (앞부분이 같다) */
+  agentKindsHere: ['agent-kinds', 'here'] as const,
   /** 설정 › 에이전트 (에이전트마다 시작 권한 · 하는 일, 저절로 검토) */
   agentSettings: ['agent-settings'] as const,
   claudeAccounts: ['claude-accounts'] as const,
@@ -158,7 +160,7 @@ export const qk = {
   devices: ['devices'] as const,
   /** 설정 › 고급 › 「여러 기기로 쓰기」 (12/2, multiDevice.ts) */
   multiDevice: ['multi-device'] as const,
-  agentExtras: (rid: string, agent: string) => ['agent-extras', rid, agent] as const,
+  agentExtras: (rid: string, agent: string, here = false) => ['agent-extras', rid, agent, ...(here ? ['here'] : [])] as const,
   /** 앱 피드백 (설정 폴더의 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   feedback: ['feedback'] as const,
   /** 소개 절 확인 기록 (about.yaml, 11/11 안 C′): 피드백 알림에 같이 다시 받는다 */

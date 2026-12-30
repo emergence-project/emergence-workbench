@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { agentTrouble, troubleRoute } from './agentTrouble'
+import { agentTrouble, troubleIn, troubleRoute } from './agentTrouble'
 import type { AgentKind } from './api'
 import type { Settings } from './ChatComposer'
 import { ModelMenu, ModelPick } from './ModelPick'
@@ -18,15 +18,19 @@ const MODELS = {
 }
 const set = (x: Partial<Settings> = {}) => ({ agent: 'claude-code', model: 'opus', effort: 'medium', trust: 'auto', ...x }) as Settings
 const accounts = (login = true) => ({ base: 'a', roles: {}, unset: [], accounts: [{ id: 'a', name: '개인 계정', login }, { id: 'b', name: '공용 계정', login: true }] })
-function draw(o: { settings?: Partial<Settings>; kinds?: Kind[]; fixed?: boolean; signedIn?: boolean; whole?: boolean; models?: Record<string, unknown[]> } = {}) {
+function draw(o: { settings?: Partial<Settings>; kinds?: Kind[]; fixed?: boolean; signedIn?: boolean; whole?: boolean; server?: boolean; here?: boolean; models?: Record<string, unknown[]> } = {}) {
   const q = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   q.setQueryData(qk.agentKinds, o.kinds ?? KINDS)
+  if (o.server) {
+    q.setQueryData(qk.chatPlace, { server: { machine: 'mini', label: 'Mac mini', this: false }, remote: true, live: true, checked: true, open: false })
+    q.setQueryData(qk.agentKindsHere, [...KINDS, { id: 'x-Antigravity', name: 'Antigravity', installed: true, login: true }])
+  }
   for (const [a, m] of Object.entries({ ...MODELS, ...o.models })) q.setQueryData(qk.agentModels(a as AgentKind), m)
   q.setQueryData(qk.claudeAccounts, accounts(o.signedIn))
   const s = set(o.settings)
   const account = { name: '개인 계정', follows: true, id: 'a', kind: '중앙 · 개인 계정', tip: '', accounts: accounts(o.signedIn).accounts } as unknown as Parameters<typeof ModelMenu>[0]['account']
   return renderToStaticMarkup(<QueryClientProvider client={q}>{o.whole ? <ModelPick settings={{ ...s, account: 'a', accountBy: 'kind', accountRole: 'project' } as Settings} rid="r" onSettings={() => {}} />
-    : <ModelMenu settings={s} account={s.agent === 'gemini' ? undefined : account} fixed={o.fixed} onSettings={() => {}} close={() => {}} />}</QueryClientProvider>)
+    : <ModelMenu settings={s} account={s.agent === 'gemini' ? undefined : account} fixed={o.fixed} here={o.here} onSettings={() => {}} close={() => {}} />}</QueryClientProvider>)
 }
 /** 그 단의 단추 글과 고름 */
 const rows = (h: string, col: '에이전트' | '모델' | '노력') => [...h.split('role="group"').find((x) => x.startsWith(` aria-label="${col}"`))!.matchAll(/<button role="menuitemradio" aria-checked="(true|false)"([^>]*)>(.*?)<\/button>/g)]
@@ -124,4 +128,22 @@ it('알약 하나에 모델 · 노력 · 계정이 보인다', () => {
   expect(h.match(/<button/g)).toHaveLength(1)
   expect(h).toContain('Opus 5.6 · 보통')
   expect(h).toContain('개인 계정')
+})
+
+describe('목록은 대화가 도는 컴퓨터의 것이다 (12/30)', () => {
+  const settings = { agent: 'x-Antigravity', model: 'default' }
+  it('이 컴퓨터에 더한 에이전트는 이 컴퓨터의 대화에서만 고른다', () => {
+    expect(rows(draw({ server: true, here: true, settings }), '에이전트')).toEqual(['Claude', 'Codex', 'Gemini', '✓Antigravity'])
+    expect(rows(draw({ server: true, settings }), '에이전트')).toEqual(['Claude', 'Codex', 'Gemini'])
+  })
+  it('서버에 더하지 않은 에이전트를 골라 두었으면 어느 기기에 없는지 알리고, 이 컴퓨터의 설정으로 보내지 않는다', () => {
+    const h = draw({ server: true, settings })
+    expect(h).toContain('Antigravity 추가 안 됨 · Mac mini')
+    expect(h).not.toMatch(/<a [^>]*>Antigravity 추가 안 됨/)
+    expect(draw({ server: true, here: true, settings })).not.toContain('추가 안 됨')
+  })
+  it('목록을 아직 못 받았으면 없다고 하지 않는다', () => {
+    expect(troubleIn(undefined, 'x-Antigravity')).toBeUndefined()
+    expect(troubleIn([], 'x-Antigravity')).toBe('absent')
+  })
 })

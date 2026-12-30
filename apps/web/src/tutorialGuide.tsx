@@ -38,7 +38,7 @@ export function useTutorial(poll = false) {
 
 /** 이 맥의 Claude Code가 깔렸는지 · 로그인했는지 (설정 › 에이전트 계정의 「기기 기본 로그인」 줄과 같은 값). ① 동안은 3초마다 */
 export function useClaudeLogin(poll = false) {
-  const kinds = useQuery({ queryKey: qk.agentKinds, queryFn: agentChatsApi.agents, staleTime: poll ? 0 : 5 * 60_000, refetchInterval: poll ? 3000 : false }).data
+  const kinds = useQuery({ queryKey: qk.agentKinds, queryFn: () => agentChatsApi.agents(), staleTime: poll ? 0 : 5 * 60_000, refetchInterval: poll ? 3000 : false }).data
   return kinds?.find((k) => k.id === 'claude-code')
 }
 

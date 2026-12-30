@@ -48,7 +48,7 @@ interface Props { rid: string; task: Task; claims: readonly Claim[]; sections: T
 /** 원래와 다른 에이전트를 먼저 골라 둔다. 쓸 수 있는 것이 없으면 같은 에이전트다 */
 export function ReviewDialog(p: Props) {
   const mine = agentOf(p.task.agent)
-  const other = useAgentKinds()?.find((k) => k.id !== mine && !agentTrouble(k))?.id
+  const other = useAgentKinds(true)?.find((k) => k.id !== mine && !agentTrouble(k))?.id
   return <ReviewForm key={other ?? 'same'} {...p} first={other ?? mine} />
 }
 

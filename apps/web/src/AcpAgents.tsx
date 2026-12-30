@@ -49,7 +49,7 @@ function Login({ a, checking, onCheck }: { a: Row; checking: boolean; onCheck():
 
 export function AcpAgents({ onSaved }: { onSaved(message: string): void }) {
   const client = useQueryClient()
-  const kinds = useAgentKinds()
+  const kinds = useAgentKinds(true)
   const [adding, setAdding] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [checking, setChecking] = useState<string | null>(null)

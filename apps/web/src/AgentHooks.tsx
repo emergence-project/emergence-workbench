@@ -27,7 +27,7 @@ const AGENTS = ['claude-code', 'codex'] as const
 export function AgentHooks({ onSaved }: { onSaved(message: string): void }) {
   const client = useQueryClient()
   const view = useQuery({ queryKey: qk.agentHooks, queryFn: agentHooksApi.get, refetchInterval: 60_000 })
-  const kinds = useAgentKinds()
+  const kinds = useAgentKinds(true)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const v = view.data

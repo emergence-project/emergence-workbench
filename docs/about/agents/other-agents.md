@@ -31,7 +31,8 @@ code:
 - 대화를 맡을 에이전트는 새 대화의 모델 메뉴에서 Claude · Codex · Gemini 중 하나를 고릅니다(10/30). 대화에는 그 에이전트의 로고와 이름이 붙고(11/9), 시작한 대화는 그 에이전트로 고정됩니다(세션이 에이전트마다 따로라서, 다른 에이전트는 새 대화에서).
 - Codex와 Gemini는 이 컴퓨터에 깐 CLI를 에디터 공통 규약(ACP)으로 띄워 그 로그인을 그대로 씁니다: Gemini는 `gemini --acp`, Codex는 공개 연결부 `codex-acp`입니다.
 - **Codex는 앱이 맡습니다**: 설정 › 에이전트 › 에이전트 계정의 Codex 「기기 기본 로그인」에서 「ChatGPT로 연결」만 하면 Node · npm 없이 Codex가 ChatGPT 계정으로 노트를 읽고 만들고 고칩니다. 설치 파일로 깐 앱은 연결부를 앱에 넣어 두었고, 저장소에서 도는 앱(맥)은 처음 Codex 대화를 열 때 같은 판을 받아 둡니다(11/8). 앱이 연결부의 판을 올리면 전에 받은 것을 뒤에서 새 판으로 바꾸고, 받지 못하면 전의 것을 그대로 씁니다(12/29). 질문에 답하는 Codex와 같은 codex · 같은 로그인을 씁니다. 이 컴퓨터에 codex가 여럿이면(앱이 받은 것, npm, Homebrew, ChatGPT 앱) [격리](#/about/promises/command-sandbox)를 시험한 버전을 먼저 씁니다. 그런 것이 없으면 앱이 받은 것, PATH의 것 차례로 첫째를 쓰고, 그 대화는 격리되지 않습니다(12/30).
-- 새 대화는 고른 에이전트가 이 컴퓨터에 없으면, 깔리고 로그인한 에이전트 가운데 첫째로 시작합니다. 깔리지 않은 에이전트는 메뉴에 「설치 안 됨」으로 보이고, 깔 명령(Gemini)과 「ChatGPT로 연결」(Codex)은 설정 › 에이전트에 있습니다.
+- 에이전트 · 모델 · 계정 목록은 대화가 도는 컴퓨터의 것입니다(12/30). 서버를 쓰는 맥에서 「이 컴퓨터」를 고른 새 대화와 이 컴퓨터에서 도는 대화는 이 컴퓨터의 목록을, 나머지는 서버의 목록을 봅니다. 설정 › 에이전트의 설치 · 연결은 이 컴퓨터의 것입니다.
+- 에이전트를 고른 적이 없는 새 대화는 Claude를 쓸 수 없으면, 깔리고 로그인한 에이전트 가운데 첫째로 시작합니다. 고른 에이전트는 대화가 도는 컴퓨터에 없어도 다른 에이전트로 바꾸지 않고, 모델 메뉴가 까닭과 그 기기를 알립니다(12/30). 깔리지 않은 에이전트는 메뉴에 「설치 안 됨」으로 보이고, 깔 명령(Gemini)과 「ChatGPT로 연결」(Codex)은 설정 › 에이전트에 있습니다.
 - 노트 만들기는 앱 도구 `note_new`로 빈 노트를 만든 뒤 내용을 노트 고치기로 채워, 고친 문단은 수정 검토에 올라갑니다. 주제에 넣어 노트 폴더가 옮겨 가면 앱 도구는 옮긴 뒤의 경로를 돌려주고, 옛 경로로 노트를 읽거나 고치면 지금 경로를 함께 알립니다(12/28).
 - 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다. 앱 도구(노트 고치기 등)는 에이전트가 묻지 않고 불러도 앱이 같은 규칙으로 판단합니다.
 - **스킬과 커넥터는 에이전트마다 다릅니다**(12/29). 앱이 Codex · Gemini · Antigravity에 붙이는 것은 앱 도구뿐입니다. 맥의 Claude Code에 둔 스킬과 커넥터는 넘기지 않습니다.
@@ -95,12 +96,17 @@ code:
   - 까닭: OpenCode는 여러 회사의 모델(DeepSeek 포함)을 골라 쓰고, Grok은 xAI의 CLI입니다. 둘 다 사용자 설정이 모두 허용이면 앱에 묻지 않고 도구를 돌려서, 앱이 띄울 때 묻게 하는 설정을 함께 넘깁니다.
   - 다시 볼 때: 두 CLI가 판을 올려 묻게 하는 방법이 바뀔 때.
   - 출처: 사용자 결정(12/30, 피드백에서 진행)
+- **에이전트 목록과 연결 상태는 대화를 돌릴 기기의 것을 보이고, 그 기기에 없는 에이전트를 다른 에이전트로 바꾸지 않는다.** (2026-12-30)
+  - 까닭: 더하기는 이 컴퓨터에 하고 목록은 서버에서 읽어, 더한 에이전트가 목록에 없고 추가 창에도 없었습니다.
+  - 다시 볼 때: 설정에서 다른 기기의 에이전트를 관리하게 될 때.
+  - 출처: 사용자 결정(12/30 「에이전트 목록과 연결 상태는 실제 작업을 실행할 기기를 기준으로 통일한다」)
 
 <!-- en -->
 - In a new conversation, pick the agent from Claude, Codex and Gemini in the model menu (10/30). The conversation carries that agent's logo and name (11/9), and once started it stays with that agent (each agent has its own session; use a new conversation for another agent).
 - Codex and Gemini run the CLI installed on this computer through the editors' common protocol (ACP) and use its sign-in as it is: Gemini with `gemini --acp`, Codex with the public adapter `codex-acp`.
 - **The app takes care of Codex**: "Connect with ChatGPT" in Codex's "device default sign-in" in Settings › Agents › Agent accounts is enough for Codex to read, create and edit notes with the user's ChatGPT account, with no Node or npm. The installed app carries the adapter, and the app running from the repository (Mac) downloads the same version when it opens the first Codex conversation (11/8). When the app moves to a newer adapter, it replaces the downloaded one in the background, and keeps the old one if the download fails (12/29). It uses the same codex and sign-in as the Codex that answers questions. When this computer has several (the app's download, npm, Homebrew, the ChatGPT app), one whose version was tested for the [isolation](#/about/promises/command-sandbox) comes first. If there is none, the app takes the first one in the order of its own download and then PATH, and the conversation is not isolated (12/30).
-- If the chosen agent is not on this computer, a new conversation starts with the first agent that is installed and signed in. Agents that are not installed show as "Not installed" in the menu; the install command (Gemini) and "Connect with ChatGPT" (Codex) are in Settings › Agents.
+- The lists of agents, models and accounts are those of the computer the conversation runs on (12/30). On a Mac that uses a server, a new conversation set to "This computer" and conversations running on this computer read this computer's lists; the others read the server's. Install and connection under Settings › Agents are for this computer.
+- When no agent was ever picked and Claude cannot be used, a new conversation starts with the first agent that is installed and signed in. A picked agent is never swapped for another when the computer that runs the conversation does not have it; the model menu says why and on which device (12/30). Agents that are not installed show as "Not installed" in the menu; the install command (Gemini) and "Connect with ChatGPT" (Codex) are in Settings › Agents.
 - Creating a note makes an empty note with the app tool `note_new`, then fills it with note edits, so the changed paragraphs go to edit review. When putting a note in a topic moves its folder, the app tools return the path after the move, and reading or editing a note by its old path also tells the current path (12/28).
 - Permission cards, scope, claimed files, edit review and app tools are the same as for Claude. When an agent calls an app tool (such as editing a note) without asking, the app still judges it by the same rules.
 - **Skills and connectors differ by agent** (12/29). The app attaches only the app tools to Codex, Gemini and Antigravity. It does not pass on the skills and connectors kept in Claude Code on the Mac.
@@ -164,3 +170,7 @@ code:
   - Why: OpenCode lets the user pick models of many companies (DeepSeek included), and Grok is xAI's CLI. When the user's settings allow everything, both run tools without asking the app, so the app passes settings that make them ask at launch.
   - Revisit when: a new version of either CLI changes how it is made to ask.
   - Source: user decision (12/30, approved in the feedback)
+- **The agent list and connection state are those of the device that runs the conversation, and an agent missing there is never swapped for another.** (2026-12-30)
+  - Why: adding wrote to this computer while the list was read from the server, so an added agent was neither in the list nor in the add dialog.
+  - Revisit when: Settings can manage the agents of another device.
+  - Source: user decision (12/30)
