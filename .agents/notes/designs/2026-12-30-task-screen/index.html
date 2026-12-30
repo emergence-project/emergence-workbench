@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>작업 화면 시안</title>
-<meta name="claude:search" content="연구 앱의 작업 화면 시안. 한 가지 틀에 수학 증명과 물질 계산 두 예를 바꿔 넣어 보고, 노트를 옆에 열어 읽고 고치며, 점검에서 정본을 고르는 것을 눌러 볼 수 있다.">
+<meta name="claude:search" content="연구 앱의 작업 화면 시안. 탐색, 검증, 규명, 개선 네 유형의 예시를 바꿔 보고, 유형 고르기, 새 작업으로 떼기, 에이전트의 점검 제안, 정본 고르기를 눌러 볼 수 있다.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<!-- 앱 CSS 복사 시작 (pnpm agent:mockup-css가 만듦, 손으로 고치지 않음: 출처 apps/web/src, 화면 CSS styles/library.css styles/concepts.css styles/note-markdown.css styles/note-screen.css styles/frame.css styles/memo.css styles/task-doc.css) -->
+<!-- 앱 CSS 복사 시작 (pnpm agent:mockup-css가 만듦, 손으로 고치지 않음: 출처 apps/web/src, 화면 CSS styles/library.css styles/concepts.css styles/note-markdown.css styles/note-screen.css styles/frame.css styles/memo.css styles/task-doc.css styles/dialogs.css) -->
 <style id="app-css">
 /* ── tokens.css ── */
 /* 디자인 토큰. 쓰는 법은 .agents/design/design-system.md, 화면의 정본은 main의 pnpm shots 그림이다 (v0.html 목업은 첫 기록일 뿐).
@@ -2169,6 +2169,58 @@ button.note-status-control:hover { background: var(--bg-hover); }
   .tg-prog { padding: var(--sp-2) 0 0; border-left: 0; border-top: 1px solid var(--line); }
 }
 
+/* ── styles/dialogs.css ── */
+/* 대화 상자, 서식 고르기 (dialogs) */
+/* ---------- 대화 상자 ---------- */
+.overlay { position: fixed; inset: 0; z-index: var(--z-overlay); background: var(--scrim); display: flex; align-items: flex-start; justify-content: center; padding: calc(8vh + var(--safe-t)) var(--safe-r) var(--safe-b) var(--safe-l); }
+.dialog { width: min(520px, 92vw); max-height: 84vh; background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.dialog-head { padding: var(--sp-4) var(--sp-5) 0; font-weight: var(--fw-title); font-size: var(--fs-lg); }
+.dialog-body { padding: var(--sp-4) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); overflow: auto; min-height: 0; }
+.dialog-foot { padding: var(--sp-3) var(--sp-5) var(--sp-4); display: flex; justify-content: flex-end; gap: var(--sp-2); }
+.field { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); }
+.field > span { color: var(--text-2); }
+.field input, .field textarea, .field select { border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); padding: 6px var(--sp-2); font-size: var(--fs-md); }
+/* 창의 고르기 상자는 옆 입력란과 같은 높이(공용 `select`의 28px을 쓰지 않음) */
+.field select { height: auto; }
+.field textarea { resize: vertical; min-height: 60px; }
+/* 세그먼트는 칸 크기만큼만 (폭 가득 회색 띠에 칸이 왼쪽에 몰리지 않게. 가득 채울 때는 .full) */
+.field > .segmented:not(.full), .g-fields > .segmented:not(.full) { align-self: flex-start; }
+.notes { font-size: var(--fs-sm); border-radius: var(--r-sm); padding: var(--sp-2) 10px; }
+.notes.warn { background: color-mix(in srgb, var(--s-caution-dot) 14%, var(--bg)); }
+.notes.err { background: var(--danger-bg); color: var(--danger); }
+.notes ul { margin: 0; padding-left: 18px; }
+.check { display: flex; gap: var(--sp-2); align-items: flex-start; font-size: var(--fs-sm); }
+.error-text { color: var(--danger); font-size: var(--fs-sm); }
+
+/* ---------- 서식 고르기 (연구 등록 창) ---------- */
+.dialog.wide { width: min(620px, 94vw); }
+.pick-list { border: 1px solid var(--line-strong); border-radius: var(--r-md); overflow: hidden; background: var(--bg); }
+.pick-row { display: grid; grid-template-columns: 20px 16px 1fr auto; gap: var(--sp-2) var(--sp-3); align-items: start; padding: 10px var(--sp-3); cursor: pointer; }
+.pick-row + .pick-row { border-top: 1px solid var(--line); }
+.pick-row:hover { background: var(--bg-hover); }
+.pick-row input { margin: 3px 0 0; }
+.pick-row.off .pick-body, .pick-row.off .src-tag { opacity: .45; }
+.pick-num { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-2xs); font-weight: var(--fw-strong); background: var(--primary); color: var(--on-primary); }
+.pick-row.off .pick-num { background: var(--bg-sunken); color: var(--text-3); }
+.pick-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pick-title { display: flex; align-items: center; gap: 6px; font-weight: var(--fw-strong); color: var(--text); font-size: var(--fs-md); }
+.pick-desc { color: var(--text-2); font-size: var(--fs-sm); }
+.pick-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; margin-top: 2px; font-size: var(--fs-xs); }
+.cmd-chip { font: var(--fs-2xs) "SF Mono", Menlo, monospace; color: var(--code-cmd); background: var(--bg-sunken); border: 1px solid var(--line); border-radius: var(--r-xs); padding: 0 var(--sp-1); line-height: 17px; }
+.src-tag { margin-top: 2px; }
+.pick-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); margin-top: 2px; }
+.pick-foot .a { white-space: nowrap; }
+.pick-preview { margin: 0; padding: 10px var(--sp-3); background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--r-sm); font: var(--fs-xs)/1.6 "SF Mono", Menlo, monospace; color: var(--text); white-space: pre-wrap; }
+.cmd-chip.shadowed { color: var(--text-3); text-decoration: line-through; background: transparent; }
+.ask-hint { margin: 0; font-size: var(--fs-sm); }
+/* 확인 창의 목록 (12/16): 지울 것의 이름 · 오른쪽 옅은 날짜, 낮은 칸 안에서 굴린다. 굵은 첫 문장은 본문 색 */
+.ask-items { list-style: none; margin: 0 0 var(--sp-3); padding: 0; max-height: 220px; overflow: auto; background: var(--bg-sunken); border-radius: var(--r-md); }
+.ask-items li { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); }
+.ask-items li + li { border-top: 1px solid var(--line); }
+.ask-item-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-item-meta { flex: none; color: var(--text-3); font-size: var(--fs-xs); }
+.ask-lead { color: var(--text); font-weight: var(--fw-strong); }
+
 </style>
 <!-- 앱 CSS 복사 끝 -->
 <style>
@@ -2201,6 +2253,10 @@ body{display:flex;flex-direction:column;overflow:hidden;word-break:keep-all}
 .chk dt{color:var(--text-2)}.chk dd{margin:0}
 .pickbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);padding:var(--sp-3);border:1px solid var(--line-strong);border-radius:var(--r-md);font-size:var(--fs-sm)}
 .pickbar .sp{flex:1}
+.sg{display:flex;flex-direction:column;gap:var(--sp-1);padding:var(--sp-3) var(--sp-4);border:1px solid var(--line-strong);border-radius:var(--r-md);font-size:var(--fs-sm)}.sg p{margin:0}.sg .acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2)}
+.tp .ty{flex-wrap:wrap;align-items:center}.tp .tag,.ln .tag{margin:0}.ln{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2)}.ln .a{text-align:left}
+.pickbar .endl{flex:1 1 100%;margin:0}.lastc{font-size:var(--fs-xs)}
+.pick-row.tyr{grid-template-columns:16px minmax(0,1fr) auto}.dialog .chk{margin:0;font-size:var(--fs-sm)}
 .add{display:flex;gap:var(--sp-2);margin-top:var(--sp-1)}
 .add input{flex:1;min-width:0;height:var(--input-h);padding:0 var(--sp-2);border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font:inherit}
 .nt{max-width:720px}.nt .ob-md[contenteditable=true]{outline:1px solid var(--line-strong);outline-offset:var(--sp-3);border-radius:var(--r-xs)}
@@ -2215,11 +2271,11 @@ body{display:flex;flex-direction:column;overflow:hidden;word-break:keep-all}
 .sl{border:1px solid var(--line-strong);border-radius:var(--r-md);overflow:hidden}.sl .pg{min-height:330px;padding:var(--sp-5);box-sizing:border-box;display:flex;flex-direction:column}.sl h3{margin:0 0 var(--sp-2);font-size:var(--fs-lg)}.sl .pg>figure{margin:auto 0 0}.sl .nav{display:flex;align-items:center;justify-content:center;gap:var(--sp-3);padding:var(--sp-1);border-top:1px solid var(--line);font-size:var(--fs-sm)}
 .old{padding-top:var(--sp-4);border-top:1px solid var(--line)}
 .back{display:none}
-@media(max-width:820px){.win.two{grid-template-columns:minmax(0,1fr)}.win.two>.L,.win.two>.bar{display:none}.back{display:inline}.page-body{padding-inline:var(--sp-4)}.mk .hint{display:none}.rp .hd{flex-wrap:wrap}.rp .hd .a{flex:1 1 100%}.rp .hd .d{margin-left:0}}
+@media(max-width:820px){.win.two{grid-template-columns:minmax(0,1fr)}.win.two>.L,.win.two>.bar{display:none}.back{display:inline}.page-body{padding-inline:var(--sp-4)}.mk .hint{display:none}.rp .hd{flex-wrap:wrap}.rp .hd .a{flex:1 1 calc(100% - 32px)}.rp .hd .d{margin-left:0}}
 @media(max-width:560px){svg.fig text{font-size:17px}}
 @media(pointer:coarse){.mk button,.btn,.a{min-height:36px}.add input{font-size:16px}}
 </style></head><body>
-<div class="mk"><b>작업 화면 시안</b><span class="segmented" role="group" aria-label="예 고르기"><button data-ex="math">수학 증명</button><button data-ex="mat">물질 계산</button></span><span class="hint">같은 틀에 내용만 바꿔 넣었습니다. 작업의 진행 상황은 예시입니다.</span></div>
+<div class="mk"><b>작업 화면 시안</b><span class="segmented" role="group" aria-label="예 고르기"><button data-ex="pri">탐색</button><button data-ex="math">검증</button><button data-ex="mat">규명</button><button data-ex="kp">개선</button></span><span class="hint">유형마다 예시 작업을 하나씩 넣었습니다. 진행 상황은 예시입니다.</span><span style="flex:1"></span><button class="btn sm" data-act="new">새 작업 창 보기</button></div>
 <div class="win" id="win"></div><div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="figures.js"></script><script src="content.js"></script><script src="app.js"></script>

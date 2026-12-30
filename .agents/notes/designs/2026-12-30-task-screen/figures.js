@@ -24,3 +24,8 @@ return `<svg class="fig" viewBox="0 0 ${W} 280" role="img" aria-label="두 부�
 // 이웃 다섯이 모두 다른 색인 꼭짓점
 const fiveFig=()=>{const c=['#c8553d','#d9a400','#0f766e','#2f6fbf','#7a5bb5'],p=c.map((_,i)=>[280+100*Math.sin(i*2*Math.PI/5),128-100*Math.cos(i*2*Math.PI/5)])
 return `<svg class="fig" viewBox="0 0 ${W} 250" role="img" aria-label="다섯 색 이웃에 둘러싸인 꼭짓점 v">${p.map(([x,y],i)=>`<line x1="280" y1="128" x2="${x}" y2="${y}" stroke="currentColor" stroke-width="1.5"/>`+(i==4?'':`<line x1="${x}" y1="${y}" x2="${p[i+1][0]}" y2="${p[i+1][1]}" stroke="var(--line-strong)" stroke-width="1.5"/>`)).join('')}<circle cx="280" cy="128" r="17" fill="var(--bg)" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/><text x="280" y="133" text-anchor="middle" style="font-size:14px;fill:currentColor">v</text>${p.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="15" fill="${c[i]}"/><text x="${x}" y="${y+5}" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:600">${i+1}</text>`).join('')}</svg>`}
+
+// 이차식 n²+n+c가 n=0…999에서 소수인 횟수
+const isP=n=>{if(n<2)return false;for(let d=2;d*d<=n;d++)if(n%d==0)return false;return true}
+let PRI;const priFig=()=>{PRI??=Array.from({length:150},(_,i)=>{const c=2*i+1;let s=0;for(let n=0;n<1000;n++)s+=isP(n*n+n+c);return[c,s]})
+return plot({x:[0,302],y:[0,640],yt:[0,200,400,600],xt:[1,100,200,300].map(v=>[v,v]),xl:'c',yl:'소수의 수',body:(X,Y)=>PRI.map(([c,s])=>`<circle cx="${X(c)}" cy="${Y(s)}" r="${s>450?4.5:3}" fill="${s>450?'var(--s-progress)':'var(--text-3)'}"/>`).join('')+`<text x="${X(41)+9}" y="${Y(581)+4}">c = 41</text><text x="${X(107)+9}" y="${Y(453)+4}">101 · 107</text>`})}
