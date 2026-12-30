@@ -17,7 +17,7 @@ code:
   - packages/core/src/about-guide.ts
 ---
 <!-- ko -->
-- **STATUS.md**: 앱이 각 프로젝트의 `workbench/STATUS.md`에 요약(정본 위치, 작업 목록, 원고와 마지막 컴파일, 최근 7일)을 씁니다. 에이전트는 이것을 먼저 읽습니다. 정본은 아닙니다.
+- **STATUS.md**: 앱이 각 프로젝트의 `workbench/STATUS.md`에 요약(정본 위치, 작업 목록, 원고와 마지막 컴파일, 최근 7일)을 씁니다. 에이전트는 이것을 먼저 읽습니다. 정본은 아닙니다. 앱에서 만든 프로젝트는 처음부터 켜져 있습니다(12/30).
 - **작업의 규칙**: 작업의 규칙은 `docs/agent-delegated-work.md` 하나이고, 각 `STATUS.md` 머리의 안내 줄 하나가 그것을 가리킵니다. 결과를 만든 에이전트는 자기 결과를 승인하지 않습니다.
 - 앱 없이도 `pnpm agent:status <연구 저장소 폴더>`로 같은 요약(할 일 · 질문 · 지시 · 검토 대기 · 최근 기록)을 봅니다.
 - **앱 소개 건네기**(11/27): 이 소개가 앱의 정본이라 에이전트가 기능을 고치거나 쓰기 전에 그 절을 읽게 합니다. 동작을 바꾸면 같은 PR에서 그 절을 고칩니다. 12/9에 소개를 고정했다가 12/12에 풀었습니다.
@@ -54,7 +54,7 @@ code:
   - 출처: #772
 
 <!-- en -->
-- **STATUS.md**: the app writes a summary (where the sources of truth are, task list, manuscript and last compile, last 7 days) to each project's `workbench/STATUS.md`. Agents read this first. It is not a source of truth.
+- **STATUS.md**: the app writes a summary (where the sources of truth are, task list, manuscript and last compile, last 7 days) to each project's `workbench/STATUS.md`. Agents read this first. It is not a source of truth. Projects made in the app have it on from the start (12/30).
 - **Rules for tasks**: the rules for tasks are in one file, `docs/agent-delegated-work.md`, and one note line at the head of each `STATUS.md` points to it. The agent that produced a result does not approve its own result.
 - Without the app, `pnpm agent:status <research repository folder>` shows the same summary (to-dos · questions · instructions · awaiting review · recent records).
 - **Handing agents the About** (11/27): the About is the app's source of truth, so agents read a feature's section before changing or using it. When the behavior changes, the agent updates the section in the same PR. The About was frozen on 12/9 and unfrozen on 12/12.

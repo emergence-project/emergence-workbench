@@ -33,13 +33,29 @@ export interface AcpGuard {
   done?(): void
 }
 
+/**
+ * OpenCode 2.x에만 있는 길을 막는다 (2.7.0에서 확인). 1.x는 이 칸을 읽지 않는다.
+ * - 터미널에서 누른 「항상 허용」이 프로젝트마다 저장되어 에이전트의 묻기를 건너뛴다. tool.auto를 막으면 저장된 허락을 쓰지 않고 늘 묻는다.
+ * - 코드(execute) 안에서 새 세션을 열거나 옮기거나 다른 세션에 시키면 이 에이전트의 규칙 밖에서 돈다. 예약(automations)은 대화가 끝난 뒤에도 돈다.
+ * 한 목록에서는 뒤의 줄이 이긴다.
+ */
+const OPENCODE_2 = {
+  automations: false,
+  policies: [
+    { action: 'experimental.tool.auto', resource: '*', effect: 'deny' },
+    ...['todowrite:*', 'skill:*', 'external_directory:*', 'workbench_*'].map((resource) => ({ action: 'experimental.tool.auto', resource, effect: 'allow' })),
+    ...['opencode_session_create:*', 'opencode_session_prompt:*', 'opencode_session_move:*', 'opencode_api:*', 'subagent:*'].map((resource) => ({ action: 'tool.use', resource, effect: 'deny' })),
+  ],
+}
+
 export function openCodeEnv(cwd: string): Record<string, string> {
   const up = foldersUp(cwd)
   const here = (rel: string) => up.map((d) => path.join(d, rel)).filter((f) => fs.existsSync(f)).reverse()
   // external_directory: 폴더 밖을 읽거나 고칠 때 한 번 더 묻는 것. 도구 자체를 경로와 함께 물으므로 두 번 묻지 않는다. 하위 에이전트는 제 규칙을 따로 가져 끈다
-  const permission = { '*': 'ask', todowrite: 'allow', skill: 'allow', external_directory: 'allow', task: 'deny', question: 'deny' }
+  // workbench_*: 앱 도구는 앱의 MCP 입구가 스스로 판단한다. 2.x는 앱 도구를 코드(execute) 안에서 불러 여기서 물으면 코드만 보인다
+  const permission = { '*': 'ask', todowrite: 'allow', skill: 'allow', external_directory: 'allow', 'workbench_*': 'allow', task: 'deny', question: 'deny' }
   return {
-    OPENCODE_CONFIG_CONTENT: JSON.stringify({ default_agent: MODE, instructions: here('AGENTS.md'), skills: { paths: here(path.join('.agents', 'skills')) }, agent: { [MODE]: { mode: 'primary', permission } } }),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify({ default_agent: MODE, ...OPENCODE_2,instructions: here('AGENTS.md'), skills: { paths: here(path.join('.agents', 'skills')) }, agent: { [MODE]: { mode: 'primary', permission } } }),
     OPENCODE_DISABLE_PROJECT_CONFIG: '1',
     OPENCODE_DISABLE_AUTOUPDATE: '1',
   }
@@ -52,8 +68,8 @@ const GROK_HOOKS = {
   },
 }
 
-function grokGuard(args: string[]): AcpGuard {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-grok-')))
+function grokGuard(args: string[], at?: string): AcpGuard {
+  const dir = fs.realpathSync(at ? fs.mkdirSync(path.join(at, 'guard'), { recursive: true, mode: 0o700 }) ?? path.join(at, 'guard') : fs.mkdtempSync(path.join(os.tmpdir(), 'rw-grok-')))
   fs.mkdirSync(path.join(dir, 'hooks'))
   fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ name: 'emergence-workbench-ask' }))
   fs.writeFileSync(path.join(dir, 'hooks', 'hooks.json'), JSON.stringify(GROK_HOOKS))
@@ -90,13 +106,15 @@ export const inDir = (command: string, dir: string) => (dir ? `cd '${dir.replace
 export function mergeCall(before: Json | undefined, u: Json, cwd: string, asked = false): Json {
   const b = before ?? {}
   const raw = { ...rec(b.rawInput), ...rec(u.rawInput) }
-  const dir = str(raw.cwd)
+  const dir = str(raw.workdir) || str(raw.cwd) // 2.x는 다른 폴더를 workdir로만 알린다
   const title = asked ? str(b.title) || str(u.title) : str(u.title) || str(b.title)
   return { ...b, ...u, kind: str(u.kind) || str(b.kind), title, rawInput: raw, locations: Array.isArray(u.locations) && u.locations.length ? u.locations : b.locations, elsewhere: dir && dir !== cwd ? dir : '' }
 }
 
-/** 그 에이전트를 묻게 하는 인자 · 환경 (다른 에이전트면 undefined). 만들지 못하면 던진다: 묻지 않는 에이전트를 띄우지 않는다 */
-export function acpGuard(id: string, args: string[], cwd: string): AcpGuard | undefined {
+/** 그 에이전트를 묻게 하는 인자 · 환경 (다른 에이전트면 undefined). at = 훅을 둘 백그라운드 실행기의 폴더. 만들지 못하면 던진다: 묻지 않는 에이전트를 띄우지 않는다 */
+export function acpGuard(id: string, args: string[], cwd: string, at?: string): AcpGuard | undefined {
   if (id === OPENCODE_ID) return { args, env: openCodeEnv(cwd), mode: MODE }
-  return id === GROK_ID ? grokGuard(args) : undefined
+  return id === GROK_ID ? grokGuard(args, at) : undefined
 }
+/** 다시 붙은 에이전트: 묻는 설정은 띄울 때 이미 걸었다 */
+export const keptGuard = (id: string): AcpGuard | undefined => (id === OPENCODE_ID || id === GROK_ID ? { args: [], env: {} } : undefined)

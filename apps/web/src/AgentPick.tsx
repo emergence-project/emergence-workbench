@@ -2,8 +2,9 @@
 // 대화를 시작할 때 Claude · Codex · Gemini 중 하나를 고르고, 시작한 대화는 그 에이전트로 고정한다 (세션이 에이전트마다 따로라서)
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { accountKindOf, andAuto, convKindOf, kindIsolated, kindStart, kindVia, permOf, type ConvKind, type KindChat } from '@rw/core'
+import { accountKindOf, AGENT_TRUSTS, andAuto, convKindOf, kindIsolated, kindStart, kindVia, permOf, type AgentTrust, type ConvKind, type KindChat } from '@rw/core'
 import type { AgentSettings } from '@rw/core/contract/settings'
+import type { ProjectChatStart } from '@rw/core/contract/research'
 import { agentChatsApi, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
 import { agentSettingsQuery } from './agentSettingsQuery'
 import { t } from './i18n'
@@ -155,6 +156,17 @@ export function chatIsolated(chat: KindChat & { agent: string; isolated?: boolea
   if (chat.isolated !== undefined) return chat.isolated || undefined
   return startIsolated(s, convKindOf(chat), chat.agent, true)
 }
+/**
+ * 프로젝트에 정해 둔 시작 값 가운데 이 에이전트로 여는 대화에 쓰는 것 (서버 withProjectStart와 같은 규칙):
+ * 모델 · 노력은 같은 에이전트일 때만. 계획은 Claude만 된다. Codex · Gemini는 앱의 시작 권한(app)보다 넓게 시작하지 않는다
+ */
+export function projectStart(own: ProjectChatStart | undefined, agent: string, app: AgentTrust | undefined): Pick<ProjectChatStart, 'trust' | 'model' | 'effort'> {
+  if (!own) return {}
+  const mine = agentOf(agent) === (own.agent ?? 'claude-code'), claude = isClaude(agent)
+  const trust = own.trust === 'plan' && !claude ? 'ask' : own.trust
+  const wide = !claude && !!trust && !!app && AGENT_TRUSTS.indexOf(trust) > AGENT_TRUSTS.indexOf(app)
+  return { ...(trust && !wide && { trust }), ...(mine && own.model && { model: own.model }), ...(mine && own.effort && { effort: own.effort }) }
+}
 /** 새 대화에서 사용자가 손댄 칸 (12/1): 이것만 보낸다 */
 export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
 /**
@@ -163,14 +175,19 @@ export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
  * 12/1 전에는 설정 값을 입력란에 한 번 심고 늘 보내서 서버가 「직접 고름」을 가를 수 없었고, 모델 · 노력은 이 브라우저의 마지막 값이 셋째 출처였다.
  * 에이전트만 이 브라우저에 기억한다. 기억한 것이 없으면 설정 › 대화 기본 설정의 기본 에이전트(12/12, 명세 85), 그것도 없으면 Claude.
  * first = 기억한 것보다 먼저 볼 에이전트 (작업 머리말의 agent, 명세 108).
+ * own = 그 프로젝트에 정해 둔 시작 값 (명세 171). 직접 고른 것보다 뒤, 앱의 값보다 앞이고, 보내지 않는다: 서버가 같은 값을 채운다(agentStartTrust.ts withProjectStart)
  * 고른 에이전트가 이 컴퓨터에 없거나 로그인하지 않았으면 쓸 수 있는 것으로 바꾼다(readyAgent, 11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
  */
-export function useChatSettings(kind: ConvKind, here = false, first?: AgentKind): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
-  const [kept, setAgent] = useState<string | undefined>(() => first ?? store.get<string | undefined>(AGENT_PICK_KEY, undefined, (v) => str(obj(v)?.agent)))
+export function useChatSettings(kind: ConvKind, here = false, first?: AgentKind, own?: ProjectChatStart): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
+  const [kept] = useState<string | undefined>(() => store.get<string | undefined>(AGENT_PICK_KEY, undefined, (v) => str(obj(v)?.agent)))
+  const [hand, setAgent] = useState<string>()
   const [picked, setPicked] = useState<Picked>({})
+  // 시작 값이 다른 프로젝트로 바꾸면 손댄 것을 풀고 그 프로젝트의 값으로 다시 시작한다
+  const ownKey = JSON.stringify(own ?? {}), [seen, setSeen] = useState(ownKey)
+  if (seen !== ownKey) { setSeen(ownKey); setAgent(undefined); setPicked({}) }
   // 보이는 값 = 그 대화가 도는 컴퓨터의 값: 서버에서 돌면 서버 값(theirs), 「이 맥」이면 이 맥 값(맞춘 맥은 서버 값과 같게 맞춰 둔다, routes/settings.ts)
   const server = useStartKinds(), mine = useAgentPrefs()
-  const agent = kept ?? mine?.agent ?? 'claude-code'
+  const agent = hand ?? first ?? own?.agent ?? kept ?? mine?.agent ?? 'claude-code'
   const start = here ? mine : server
   const per = start?.per
   const ready = readyAgent(agent, useAgentKinds())
@@ -184,14 +201,15 @@ export function useChatSettings(kind: ConvKind, here = false, first?: AgentKind)
   const ks = start && kindStart(start, kind, agent, kind === 'app' ? APP_RID : undefined, kindIsolated(iso, kind))
   const claude = isClaude(agent)
   const isolated = startIsolated(mine, kind, agent, here)
+  const project = projectStart(own, agent, ks?.trust)
   const shown: Settings = {
     agent, ...(isolated && { isolated }),
-    trust: picked.trust ?? ks?.trust ?? (claude ? 'auto' : 'ask'),
-    model: picked.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
-    effort: picked.effort ?? ks?.effort ?? 'medium',
+    trust: picked.trust ?? project.trust ?? ks?.trust ?? (claude ? 'auto' : 'ask'),
+    model: picked.model ?? project.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
+    effort: picked.effort ?? project.effort ?? ks?.effort ?? 'medium',
   }
-  const own = agentOf(agent)
-  const pref = own === 'claude-code' || own === 'codex' || own === 'gemini' ? per?.[own] : undefined
+  const id = agentOf(agent)
+  const pref = id === 'claude-code' || id === 'codex' || id === 'gemini' ? per?.[id] : undefined
   // 자동 허용: 고른 권한이면 그 에이전트 권한과 같을 때 거기서 고친 값(기본값보다 좁은 칸만, 명세 138), 아니면 종류의 한 벌. 「읽기만」에는 넓히는 자동 허용을 보내지 않는다 (12/1 검토)
   const auto = picked.trust ? (picked.trust !== 'read' && pref?.auto && picked.trust === pref.trust ? andAuto(permOf(pref.trust).auto, pref.auto) : undefined) : ks?.auto
   const change = (s: Partial<Settings>) => {

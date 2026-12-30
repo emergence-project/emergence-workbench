@@ -1,6 +1,6 @@
 /**
  * 노트 본문만 남기기 (10/4 05:04 "본문만 남기고, 컴파일러가 처리하도록", 15:41 "제목·저자 같은 것은 원고(노트)에 넣지 말라").
- * - 머리(\documentclass … \begin{document})는 앱의 LaTeX 서식이 붙인다.
+ * - 머리(\documentclass … \begin{document})는 앱의 PDF 서식이 붙인다.
  * - 제목·저자·소속·이메일·날짜 줄도 앱이 네트워킹의 저자 정보와 노트 이름으로 붙인다.
  * - 머리에 있던 이 노트만의 정의(\newcommand, \def, \DeclareMathOperator, \newtheorem)는 프로젝트 기호 파일로 옮긴다 (@가 든 내부 정의는 서식이 맡아 옮기지 않는다).
  *   서식에 이미 있는 것과 부딪히지 않게 \newcommand는 \providecommand로, \newtheorem은 없을 때만 정의한다.
@@ -80,7 +80,7 @@ export function headDefinitions(text: string): string[] {
 export const NOTE_MACROS = 'note-macros.tex'
 
 export const noteMacrosText = (from: string, lines: string[]) =>
-  [`% ${from}의 머리에서 옮긴 정의 (공통 머리는 앱의 LaTeX 서식이 붙인다)`, ...lines, ''].join('\n')
+  [`% ${from}의 머리에서 옮긴 정의 (공통 머리는 앱의 PDF 서식이 붙인다)`, ...lines, ''].join('\n')
 
 /** 노트 main.tex를 본문만 남긴 글로: \begin{document} … \end{document} 안에 제목 줄 없는 본문. macros는 note-macros.tex에 둘 정의 */
 export function toBodyOnly(text: string): { text: string; macros: string[]; removedHead: boolean; removedFront: number } {

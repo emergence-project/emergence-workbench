@@ -11,7 +11,7 @@ figure: DocKindsTable
 was: [layout/terms, principles/definitions]
 ---
 <!-- ko -->
-- 프로젝트 하나는 연구 하나이고, 성격은 연구 · 업무 둘입니다. 레일의 프로젝트 단추와 홈에서 엽니다.
+- 프로젝트 하나는 연구 하나이고, 유형은 연구 · 업무에서 시작해 사용자가 더합니다. 레일의 프로젝트 단추와 홈에서 엽니다.
 - 앱이 남기는 것은 연구 저장소의 `workbench/`(작업대 정보)에 있습니다. 프로젝트 정보와 주제 순서는 `research.yaml`, 주제와 그 노트는 `topics/<주제>/`(주제 없는 노트는 `notes/`), 기록은 `comments/`, 작업은 `tasks/`, 일지는 `log/`, 흐름은 `problems/`, 그림은 `figures/`에 있습니다. 원고는 저장소 안 어디든 두고 `research.yaml` `sources`에 적습니다. 형식은 `docs/repo-format.md` §1–8 · §16입니다.
 - 프로젝트는 「공통 요소」의 기록과 흐름 확장도 담습니다.
   - 기록은 메모 · 할 일 · 질문입니다. 예전의 지시도 보이고, 맡길 일은 에이전트 입력란에 씁니다. 오른쪽 기록 패널은 지금 연 것의 기록이고, 왼쪽 목차의 「작업」은 맡긴 작업의 목록, 「기록」은 이 프로젝트의 기록입니다(12/28). 수정 검토는 따로 봅니다.
@@ -56,7 +56,7 @@ was: [layout/terms, principles/definitions]
   - 출처: #1504, 사용자 결정(명세 114)
 
 <!-- en -->
-- A project is one piece of research, and its kind is Research or Work. Open it from its rail button or from Home.
+- A project is one piece of research, and its type is Research, Work or one the user added. Open it from its rail button or from Home.
 - What the app keeps is in the research repository's `workbench/` (workbench data). Project info and topic order are in `research.yaml`, topics and their notes in `topics/<topic>/` (notes without a topic in `notes/`), records in `comments/`, tasks in `tasks/`, the journal in `log/`, flows in `problems/`, figures in `figures/`. A manuscript can sit anywhere in the repository and is listed in `research.yaml` `sources`. Format: `docs/repo-format.md` §1–8, §16.
 - A project also holds the records of Shared elements and the Flow extension.
   - Records are memos, to-dos and questions. Old instructions still show; work to hand over goes in the agent input. The right Records panel holds the records of what is open. In the left sidebar, "Tasks" is the list of delegated work and "Records" is this project's records (12/28). Flow decisions and edit reviews are seen separately.

@@ -95,6 +95,8 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
       else if (feedbackFingerprint(opts.feedbackDir) !== before) ctx.broadcast({ type: 'feedback', research: null })
     }).finally(() => { syncing = null })
   }
+  // 켤 때 받기를 기다리지 않은 앱은 연 뒤에 바로 받는다 (명세 141). 받는 동안 남긴 피드백은 5분마다 받을 때와 같이 저장소 잠금과 합치기가 지킨다
+  if (opts.feedbackSyncOnOpen) app.addHook('onListen', () => { void syncSoon() })
   if (opts.feedbackSync) repeat(app, { first: 5 * 60_000, every: 5 * 60_000, run: async () => { syncSoon() } })
 
   const infoOf = (dir: string | undefined) => (dir ? repoInfo(dir).catch(() => null) : Promise.resolve(null))

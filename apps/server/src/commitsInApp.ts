@@ -21,23 +21,35 @@ export const prReader = (gh: RepoGh, root: string) => async (pr: number): Promis
 }
 
 /**
+ * 도는 커밋에 딸린 목록을 잠깐 기억한다. 읽는 중에 또 물으면 그 읽기를 함께 기다린다 (명세 141):
+ * 피드백 화면은 항목을 한꺼번에 물어, 목록이 식을 때마다 항목 수만큼 git을 띄우고 서버가 멈췄다.
+ * ttlMs가 0이면 기억하지 않고 물을 때마다 새로 읽는다. 읽지 못하면 다음에 다시 읽는다.
+ */
+function sharedLists<T>(running: string | (() => string), ttlMs: number, read: (head: string) => Promise<T>): () => Promise<T> {
+  let cached: { at: number; head: string; lists: Promise<T> } | null = null
+  return () => {
+    // 화면만 바꿔 끼우면(appupdate.ts swapNextBuild) 다시 시작하지 않고도 돌고 있는 커밋이 바뀐다
+    const head = typeof running === 'function' ? running() : running
+    if (cached && cached.head === head && Date.now() - cached.at < ttlMs) return cached.lists
+    const mine = { at: Date.now(), head, lists: read(head) }
+    cached = mine
+    mine.lists.then(() => { mine.at = Date.now() }, () => { if (cached === mine) cached = null })
+    return mine.lists
+  }
+}
+
+/**
  * 피드백의 반영 커밋이 지금 돌고 있는 앱에 들어 있는가 (10/4 피드백 "반영했는지 안 했는지 어떻게 봐?").
  * 돌고 있는 커밋의 조상 목록과 이 저장소가 아는 모든 커밋 목록을 한 번씩 읽어 짧은 해시로 찾는다.
  * - true: 앱에 들어 있다 · false: 저장소에는 있지만 앱이 더 옛것이다 (업데이트 필요) · undefined: 이 저장소가 모르는 커밋
  * 목록은 잠깐(1분) 기억한다. 업데이트 확인(fetch)이 새 커밋을 들여오면 그다음에 반영된다.
  */
 export function commitChecker(root: string, running: string | (() => string), ttlMs = 60_000) {
-  // 화면만 바꿔 끼우면(appupdate.ts swapNextBuild) 다시 시작하지 않고도 돌고 있는 커밋이 바뀐다
-  const now = () => typeof running === 'function' ? running() : running
-  let cached: { at: number; head: string; inApp: string[]; known: string[] } | null = null
   const revs = async (...args: string[]) => (await git(root, ['rev-list', ...args])).split('\n').filter(Boolean)
-  const load = async () => {
-    const head = now()
-    if (cached && cached.head === head && Date.now() - cached.at < ttlMs) return cached
+  const load = sharedLists(running, ttlMs, async (head) => {
     const [inApp, known] = await Promise.all([revs(head), revs('--all')])
-    cached = { at: Date.now(), head, inApp, known }
-    return cached
-  }
+    return { inApp, known }
+  })
   const has = (list: string[], short: string) => list.some((h) => h.startsWith(short))
   /** "6f45bc7, 3859d32"처럼 여럿이면 모두 들어 있어야 true */
   return async (commit: string): Promise<boolean | undefined> => {
@@ -57,20 +69,15 @@ export function commitChecker(root: string, running: string | (() => string), tt
  * - true: 들어 있다 · false: 없다 (아직 합치지 않았거나 앱이 더 옛것이거나 되돌림) · undefined: git을 읽지 못했다
  */
 export function prChecker(root: string, running: string | (() => string), ttlMs = 60_000) {
-  const now = () => typeof running === 'function' ? running() : running
-  let cached: { at: number; head: string; prs: Set<number> } | null = null
+  const load = sharedLists(running, ttlMs, async (head) => {
+    const subjects = (await git(root, ['log', '--format=%s', head])).split('\n')
+    const prs = new Set(subjects.flatMap((s) => parseSubject(s).pr ?? []))
+    // 되돌린 PR(제목 「Revert "… (#n)"」 · 「Revert "Merge pull request #n …"」)은 들어 있지 않은 것으로 본다 (12/2 검토)
+    for (const s of subjects) { const pr = parseSubject(/^Revert "(.*)"/.exec(s)?.[1] ?? '').pr; if (pr) prs.delete(pr) }
+    return prs
+  })
   return async (pr: number): Promise<boolean | undefined> => {
-    try {
-      const head = now()
-      if (!cached || cached.head !== head || Date.now() - cached.at >= ttlMs) {
-        const subjects = (await git(root, ['log', '--format=%s', head])).split('\n')
-        const prs = new Set(subjects.flatMap((s) => parseSubject(s).pr ?? []))
-        // 되돌린 PR(제목 「Revert "… (#n)"」 · 「Revert "Merge pull request #n …"」)은 들어 있지 않은 것으로 본다 (12/2 검토)
-        for (const s of subjects) { const pr = parseSubject(/^Revert "(.*)"/.exec(s)?.[1] ?? '').pr; if (pr) prs.delete(pr) }
-        cached = { at: Date.now(), head, prs }
-      }
-      return cached.prs.has(pr)
-    } catch { return undefined }
+    try { return (await load()).has(pr) } catch { return undefined }
   }
 }
 

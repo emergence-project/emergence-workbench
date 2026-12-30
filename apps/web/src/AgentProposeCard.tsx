@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ProposeCard as ProposeCardItem } from '@rw/core/contract/proposeCard'
-import { agentChatsApi, type Chat, type ChatItem } from './api'
+import { agentChatsApi, type ChatItem } from './api'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { AskBox, AskHead, AskWhy } from './AgentAskParts'
 import { errorOf } from './AgentChatParts'
@@ -14,6 +14,7 @@ import { agentOf } from './agentKind'
 import { t } from './i18n'
 import { CardLabel } from './parts/Card'
 import { qk } from './queries'
+import type { RowChat } from './rowChat'
 
 export type { ProposeCardItem }
 export const proposeCardPending = (it: ChatItem): it is ProposeCardItem => it.kind === 'propose' && !it.answer
@@ -36,7 +37,7 @@ export function ProposeCardSpot({ it }: { it: ProposeCardItem }) {
   )
 }
 
-export function ProposeCard({ chat, it, dock, pager }: { chat: Chat; it: ProposeCardItem; dock?: boolean; pager?: ReactNode }) {
+export function ProposeCard({ chat, it, dock, pager }: { chat: RowChat; it: ProposeCardItem; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [warn, setWarn] = useState('')

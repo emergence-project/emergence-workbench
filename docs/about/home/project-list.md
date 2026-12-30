@@ -10,17 +10,17 @@ goal:
   ko: 사용자는 모든 프로젝트를 한 목록에서 거르고, 어느 프로젝트에 확인할 것과 받을 것이 있는지 바로 안다.
   en: The user filters all their projects in one list and sees at once which projects have things to review or to pull.
 summary:
-  ko: 모든 프로젝트를 목록이나 카드로 보고, 진행 상태 · 성격으로 거르고, 확인할 것의 수를 보고, 진행 상태를 바꾸고, 끌어서 순서를 바꿉니다. 앱은 정한 간격마다 GitHub에서 받을 수 있는 것을 받고, 받지 못할 때만 알립니다.
-  en: See every project as a list or as cards, filter by progress and kind, see how much there is to review, change a project's progress status, and drag to reorder. At a set interval the app pulls from GitHub what it can, and speaks up only when it cannot.
+  ko: 모든 프로젝트를 목록이나 카드로 보고, 진행 상태 · 유형으로 거르고, 확인할 것의 수를 보고, 진행 상태를 바꾸고, 끌어서 순서를 바꿉니다. 앱은 정한 간격마다 GitHub에서 받을 수 있는 것을 받고, 받지 못할 때만 알립니다.
+  en: See every project as a list or as cards, filter by progress and type, see how much there is to review, change a project's progress status, and drag to reorder. At a set interval the app pulls from GitHub what it can, and speaks up only when it cannot.
 code: [apps/web/src/HomePage.tsx, apps/web/src/HomeProjectCard.tsx, apps/web/src/homeData.ts, apps/web/src/RailProjects.tsx, apps/web/src/railDrag.ts]
 was: [home/project-list-and-cards]
 ---
 <!-- ko -->
 - 프로젝트 목록은 **목록**(기본)과 **카드** 두 보기가 있고, 고른 보기를 기억합니다. 프로젝트를 누르면 그 프로젝트 첫 화면이 열립니다.
-- 프로젝트마다 **성격**(연구 · 업무 중 하나), **분야**(개념노트 분류에서 고르는 태그 여러 개), **진행 상태**(진행 · 멈춤 · 완료)가 있습니다. 목록은 성격(전체 · 연구 · 업무)과 진행 상태로 거릅니다. 분야는 보이기만 합니다.
-  - 홈 「프로젝트 목록」 위젯의 머리줄에서 거릅니다: 제목 옆 알약이 지금 고른 진행 상태와 그 수를 보이고, 누르면 다른 상태를 고릅니다. 성격은 오른쪽 필터 단추에서 고르고, 연구나 업무만 볼 때 단추에 불이 켜집니다. 목록과 카드는 머리줄의 ⋯에서 고릅니다.
+- 프로젝트마다 **유형**(처음에는 연구 · 업무, 유형 목록에서 더하고 이름을 고침), **분야**(개념노트 분류에서 고르는 태그 여러 개), **진행 상태**(진행 · 멈춤 · 완료)가 있습니다. 목록은 유형과 진행 상태로 거릅니다. 분야는 보이기만 합니다.
+  - 홈 「프로젝트 목록」 위젯의 머리줄에서 거릅니다: 제목 옆 알약이 지금 고른 진행 상태와 그 수를 보이고, 누르면 다른 상태를 고릅니다. 유형은 오른쪽 필터 단추에서 고르고, 한 유형만 볼 때 단추에 불이 켜집니다. 목록과 카드는 머리줄의 ⋯에서 고릅니다.
   - 진행 상태는 줄이나 카드의 ⋯에서 바로 바꿉니다. 바꾸면 그 상태의 목록으로 옮겨 가고, 어디로 갔는지 알립니다.
-  - 세 값은 프로젝트 첫 화면이나 정보 화면의 수정 창에서도 고르고, 이 컴퓨터의 설정에 남습니다. 개인 저장소 백업을 쓰면 다른 컴퓨터와 맞춰져 더 늦게 고친 쪽을 따릅니다. 예전 「업무」 태그는 성격 업무로, 나머지 태그는 분야로 읽습니다.
+  - 세 값은 프로젝트 첫 화면이나 정보 화면의 수정 창에서도 고르고, 이 컴퓨터의 설정에 남습니다. 개인 저장소 백업을 쓰면 다른 컴퓨터와 맞춰져 더 늦게 고친 쪽을 따릅니다. 예전 「업무」 태그는 유형 업무로, 나머지 태그는 분야로 읽습니다.
 - **확인 필요**는 주황 수입니다. 목록에서는 이니셜 아이콘에, 카드에서는 이름 앞에 있습니다. 판단할 작업 · 에이전트 고침 · 에이전트가 물은 기록의 합이고, 레일의 수와 같습니다. 가리키면 내역이 나옵니다.
 - **받지 못함**은 앱이 GitHub의 새 커밋을 저절로 받지 못할 때만 보입니다(12/28). 가리키면 까닭이 나오고, 누르면 설정 › 동기화가 열립니다.
   - 앱은 정한 간격(처음 10분, 설정 › 동기화)마다 GitHub를 확인해, 받을 수 있으면(빨리 감기만) 자동으로 받습니다. 진행 중인 프로젝트만 받습니다. 저절로 받을 수 있는 새 커밋은 홈에 표시하지 않습니다. 멈춤 · 완료인 프로젝트와, 받기를 수동으로 바꾼 앱에서는 설정 › 동기화에서 받습니다.
@@ -31,7 +31,7 @@ was: [home/project-list-and-cards]
 ### 목적
 - 여러 연구를 함께 하면 어느 프로젝트에 사용자의 판단이 필요하고 어느 프로젝트가 GitHub보다 뒤처졌는지 놓칩니다.
 ### 의도
-- 모든 프로젝트를 한 목록에 모아 성격과 진행 상태로 거르고, 확인할 것과 받을 것을 기호 하나로 봅니다.
+- 모든 프로젝트를 한 목록에 모아 유형과 진행 상태로 거르고, 확인할 것과 받을 것을 기호 하나로 봅니다.
 ### 종결 조건
 - 사용자는 프로젝트 목록을 실제 연구에 쓴다.
 - 사용자는 확인 필요의 수로 판단이 필요한 프로젝트를 바로 연다.
@@ -66,10 +66,10 @@ was: [home/project-list-and-cards]
 
 <!-- en -->
 - The project list has two views, **List** (default) and **Cards**, and it remembers the user's choice. Clicking a project opens its home screen.
-- Each project has a **kind** (Research or Work), **fields** (several tags chosen from the concept note subjects) and a **progress status** (In progress · Paused · Done). The list filters by kind (All · Research · Work) and by progress status. Fields are only shown.
-  - The header of the Project list widget on Home holds the filters. The pill next to the title shows the chosen progress status and its count; click it to choose another. The filter button on the right chooses the kind and is lit while only Research or Work is shown. List or Cards is chosen in ⋯ in the header.
+- Each project has a **type** (Research and Work at first; more can be added and renamed in the type list), **fields** (several tags chosen from the concept note subjects) and a **progress status** (In progress · Paused · Done). The list filters by type and by progress status. Fields are only shown.
+  - The header of the Project list widget on Home holds the filters. The pill next to the title shows the chosen progress status and its count; click it to choose another. The filter button on the right chooses the type and is lit while only one type is shown. List or Cards is chosen in ⋯ in the header.
   - The ⋯ on a row or a card changes the progress status directly. The project then moves to the list of that status, and a notice says where it went.
-  - All three can also be chosen in the edit dialog on the project home screen or the info screen, and are kept in this computer's settings. With the personal repository backup they are matched across computers, and the later edit wins. An old "업무" (work) tag is read as kind Work, and other tags are read as fields.
+  - All three can also be chosen in the edit dialog on the project home screen or the info screen, and are kept in this computer's settings. With the personal repository backup they are matched across computers, and the later edit wins. An old "업무" (work) tag is read as type Work, and other tags are read as fields.
 - **Needs review** is an orange count, on the initials square in the list and before the name on a card. It is the sum of tasks to decide, agent edits and agent questions; it is the same count as on the rail. Hover for the breakdown.
 - **Not pulled** shows only when the app cannot pull new commits from GitHub on its own (12/28). Hover for the reason; click it to open Settings › Sync.
   - At the set interval (10 minutes at first, Settings › Sync) the app checks GitHub and pulls on its own when it can (fast-forward only). It pulls only active projects. Home shows no mark for new commits the app can pull on its own. For paused or finished projects, or when pulling is set to manual, pull in Settings › Sync.
@@ -80,7 +80,7 @@ was: [home/project-list-and-cards]
 ### Purpose
 - When the user works on several projects, they miss which project needs their decision and which project is behind GitHub.
 ### Intent
-- Gather all projects in one list, filter them by kind and progress, and see what to review and what to pull with one mark.
+- Gather all projects in one list, filter them by type and progress, and see what to review and what to pull with one mark.
 ### Done when
 - The user actually uses the project list in their research.
 - The user opens a project that needs a decision straight from its Needs review count.

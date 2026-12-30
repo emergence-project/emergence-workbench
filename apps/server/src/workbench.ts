@@ -13,14 +13,16 @@ import { currentLang, t, type Lang } from './i18n.js'
 export interface ResearchInfo {
   title: string
   question: string
+  /** 카드에 보이는 짧은 설명 (research.yaml의 summary:, 명세 171) */
+  summary?: string
   started: string
   /** 이 프로젝트가 이미 가진 정본의 위치 (research.yaml의 sources:). 앱과 STATUS.md가 읽는다 */
   sources: ProjectSources
-  /** true면 앱이 workbench/STATUS.md를 저절로 다시 쓴다 (research.yaml의 agent-status:) */
+  /** 앱이 workbench/STATUS.md를 저절로 다시 쓴다. research.yaml에 agent-status: false를 적은 프로젝트만 쓰지 않는다 (명세 171) */
   agentStatus: boolean
   /** 프로젝트 전체가 기대는 공유 라이브러리 개념노트 id (research.yaml의 concepts:). 노트 없이도 연결된다 */
   concepts: string[]
-  /** 본문만 있는 노트(\documentclass 없음)를 컴파일할 때 붙일 LaTeX 서식 id (research.yaml의 latex-template:). 없으면 앱의 내보내기 기본 서식 */
+  /** 본문만 있는 노트(\documentclass 없음)를 컴파일할 때 붙일 PDF 서식 id (research.yaml의 latex-template:). 없으면 앱의 내보내기 기본 서식 */
   latexTemplate?: string
   /** 그 노트들에 함께 붙일 이 연구 전용 기호 파일 (research.yaml의 latex-macros:, 저장소 기준). 없으면 workbench/macros.tex */
   latexMacros?: string
@@ -141,9 +143,10 @@ export class Workbench {
     return {
       title: String(raw.title ?? path.basename(this.repo)),
       question: String(raw.question ?? ''),
+      ...(typeof raw.summary === 'string' && raw.summary.trim() && { summary: raw.summary.replace(/\s+/g, ' ').trim() }),
       started: raw.started ? String(raw.started) : '',
       sources: this.readSources(raw.sources),
-      agentStatus: raw['agent-status'] === true,
+      agentStatus: raw['agent-status'] !== false,
       ...(this.repoPath(raw['latex-macros']) && { latexMacros: this.repoPath(raw['latex-macros'])! }),
       ...(typeof raw['latex-template'] === 'string' && raw['latex-template'].trim() && { latexTemplate: raw['latex-template'].trim() }),
       ...(image && { image }),

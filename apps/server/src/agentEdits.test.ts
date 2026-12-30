@@ -344,6 +344,9 @@ describe('에이전트 고침 API', () => {
   })
 
   it('목록과 정하기는 기다리는 노트마다 프로젝트의 모든 노트 파일을 다시 읽지 않는다', async () => {
+    // STATUS.md를 다시 쓰는 읽기(요약 전체)는 세지 않는다: 여기서 보는 것은 목록과 정하기가 하는 읽기다
+    const research = path.join(repo, 'workbench/research.yaml'), original = fs.readFileSync(research, 'utf8')
+    fs.writeFileSync(research, `${original}\nagent-status: false\n`)
     const files = ['p1', 'p2', 'p3'].map((n) => `workbench/notes/${n}/note.md`)
     for (const f of files) {
       fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true })
@@ -379,7 +382,7 @@ describe('에이전트 고침 API', () => {
       expect((await decideOn({ key: r.key, hash: r.hash, hunk: r.hunks[0].id, action: 'revert' })).json().review).toBeNull()
       expect(reads()).toBeLessThanOrEqual(2)
       expect(fs.readFileSync(path.join(repo, files[2]!), 'utf8')).toBe('# P\n\nOne.\n\nTwo.\n')
-    } finally { read.mockRestore() }
+    } finally { read.mockRestore(); fs.writeFileSync(research, original) }
   })
 
   function hashOfFile(file = noteFile): string { return hashOf(fs.readFileSync(path.join(repo, file), 'utf8')) }

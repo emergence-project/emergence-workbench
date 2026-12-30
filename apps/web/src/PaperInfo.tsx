@@ -1,3 +1,4 @@
+import { PAPERS_CHANGED } from './papersChanged'
 import { InfoOrAgent } from './AgentSide'
 import { PaperTitle } from './PaperTitle'
 import { PdfElsewhere } from './PdfElsewhere'
@@ -18,8 +19,6 @@ import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { LibraryAgent } from './LibraryAgent'
 
-/** 목록이 바뀌면 사이드바와 본문이 함께 다시 읽는다 */
-export const PAPERS_CHANGED = 'rw-papers-changed'
 export const CHANGED = PAPERS_CHANGED
 export const announce = () => window.dispatchEvent(new Event(CHANGED))
 /** 논문 목록의 오른쪽 사이드바 정보 칸: 고른 논문 (11/29 틀: 머리줄은 「정보」, 여닫기는 오른쪽 레일 · 상단바 단추. 에이전트 대화와는 오른쪽 레일로 오간다).

@@ -24,7 +24,7 @@ import { store } from './store'
 import { cachedUi } from './ui'
 import { readRecordFilter } from './workRecords'
 import { load, restoreLayout } from './workspaceLayout'
-import { KIND_FILTERS, PROJECT_STATES } from './projectProfile'
+import { PROJECT_STATES } from './projectProfile'
 
 /*
  * 명세 52 PR 2: localStorage를 직접 부르던 곳을 store로 옮긴 키의 표.
@@ -68,7 +68,7 @@ const rows: [string, string, () => unknown, unknown][] = [
   ['rw-flow-view', 'chart', storedView, 'chart'],
   ['rw-map-p1', '{"k":"statement","id":"s1"}', () => store.get('rw-map-p1', null, focusOf), { k: 'statement', id: 's1' }],
   ['rw-home-view', 'card', () => readHome('rw-home-view', ['list', 'card'], 'list'), 'card'],
-  ['rw-home-kind', 'research', () => readHome('rw-home-kind', KIND_FILTERS, 'all'), 'research'],
+  ['rw-home-kind', 'research', () => store.get('rw-home-kind', 'all'), 'research'],
   ['rw-home-state', 'paused', () => readHome('rw-home-state', PROJECT_STATES, 'active'), 'paused'],
   ['rw-network-hidden-suggestions', '["홍길동"]', () => readList('rw-network-hidden-suggestions'), ['홍길동']],
   ['rw-network-seen-suggestions', '["홍길동","김철수"]', () => readList('rw-network-seen-suggestions'), ['홍길동', '김철수']],

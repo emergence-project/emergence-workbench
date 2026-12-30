@@ -1,19 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import { noteKindChoices } from './noteKinds'
-import { filterProjects, issueTip, lastWorkMs, moveId, pullStuck, railFit, railProjects, stateCounts } from './projectProfile'
+import { filterProjects, issueTip, kindFilters, kindId, lastWorkMs, moveId, pullStuck, railFit, railProjects, stateCounts } from './projectProfile'
 
 const P = (id: string, kind: 'research' | 'work', state: 'active' | 'paused' | 'done') => ({ id, kind, state })
 const list = [P('alpha', 'research', 'active'), P('ops', 'work', 'active'), P('ns', 'research', 'paused'), P('old', 'research', 'done')]
 
-describe('홈 거르기 (성격 · 진행 상태)', () => {
-  it('성격으로 거른 뒤 진행 상태마다 센다', () => {
+describe('홈 거르기 (유형 · 진행 상태)', () => {
+  it('유형으로 거른 뒤 진행 상태마다 센다', () => {
     expect(stateCounts(list, 'all')).toEqual({ active: 2, paused: 1, done: 1 })
-    expect(stateCounts(list, 'work')).toEqual({ active: 1, paused: 0, done: 0 })
+    expect(stateCounts(list, '업무')).toEqual({ active: 1, paused: 0, done: 0 })
   })
   it('두 거르기를 함께 쓰고 순서는 그대로 둔다', () => {
     expect(filterProjects(list, 'all', 'active').map((r) => r.id)).toEqual(['alpha', 'ops'])
-    expect(filterProjects(list, 'research', 'active').map((r) => r.id)).toEqual(['alpha'])
-    expect(filterProjects(list, 'work', 'done')).toEqual([])
+    expect(filterProjects(list, '연구', 'active').map((r) => r.id)).toEqual(['alpha'])
+    expect(filterProjects(list, '업무', 'done')).toEqual([])
+  })
+  it('더한 유형은 그 이름으로 거르고, 쓰지 않는 유형은 거르기에 없다', () => {
+    const own = [...list, { ...P('exam', 'research', 'active'), kindName: '시험 준비' }]
+    expect(filterProjects(own, '시험 준비', 'active').map((r) => r.id)).toEqual(['exam'])
+    expect(filterProjects(own, '연구', 'active').map((r) => r.id)).toEqual(['alpha'])
+    expect(kindFilters([{ id: 'research', used: 3 }, { id: 'work', name: '회사 일', used: 0 }, { id: '시험 준비', name: '시험 준비', used: 1 }, { id: '독서', name: '독서', used: 0 }])).toEqual(['all', '연구', '회사 일', '시험 준비'])
+  })
+  it('처음 둘의 이름만 고친 것은 처음 둘의 유형이다', () => {
+    const kinds = [{ id: 'research', used: 1 }, { id: 'work', name: '회사 일', used: 1 }]
+    expect(kindId({ kind: 'work', kindName: '회사 일' }, kinds)).toBe('work')
+    expect(kindId({ kind: 'research', kindName: '시험 준비' }, kinds)).toBe('시험 준비')
   })
 })
 
