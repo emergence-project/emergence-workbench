@@ -52,7 +52,7 @@ code:
   - Antigravity가 앱 도구를 부르기 전에 읽는 그 도구의 설명 파일은 묻지 않습니다(12/29). 묻지 않는 곳은 Antigravity가 앱 도구의 설명을 적어 두는 폴더 하나이고, 읽기만 됩니다.
   - 앱이 요청을 거절한 뒤 Antigravity가 답 없이 끝내면, 앱이 까닭을 알려 이어 가게 합니다. 여러 요청 가운데 하나만 거절했을 때도 같습니다.
 - OpenCode와 Grok 대화도 사용자의 터미널용 허용 설정(모두 허용 · 자동 승인)을 따르지 않고, 도구마다 앱에 묻습니다(12/30). 앱은 사용자의 설정 파일을 고치지 않고, 띄울 때만 쓰는 설정을 넘깁니다. 그 설정이 켜진 것을 확인하지 못하면 지시를 보내지 않고 오류로 알립니다.
-  - OpenCode: 저장소의 OpenCode 설정은 끄고, 규칙(AGENTS.md)과 `.agents/skills`만 앱이 알려 줍니다. 저장소에 OpenCode 설정 · 플러그인 · 도구가 있으면 대화를 열기 전에 허락을 묻습니다. OpenCode의 하위 에이전트는 쓰지 않습니다.
+  - OpenCode: 저장소의 OpenCode 설정은 끄고, 규칙(AGENTS.md)과 `.agents/skills`만 앱이 알려 줍니다. 저장소에 OpenCode 설정 · 플러그인 · 도구가 있으면 대화를 열기 전에 허락을 묻습니다. OpenCode의 하위 에이전트는 쓰지 않습니다. OpenCode 2.x에서는 터미널에서 저장한 「항상 허용」을 쓰지 않고, 다른 세션을 열거나 시키는 것과 예약도 막습니다.
   - Grok: 하위 에이전트의 도구도 저마다 묻습니다. 저장소의 규칙 · 스킬 · 훅 · MCP 서버는 사용자가 Grok에서 믿는다고 한 폴더에서만 읽습니다. 윈도우에서는 추가 창에 나오지 않습니다(묻게 하는 훅이 맥 · 리눅스의 셸로 돕니다).
   - DeepSeek 같은 다른 회사의 모델은 OpenCode에 그 회사의 키를 넣어 씁니다. 키는 OpenCode가 갖습니다.
 ### 목적
@@ -121,7 +121,7 @@ code:
   - The app does not ask when Antigravity reads the description file of an app tool before calling it (12/29). This covers only the one folder where Antigravity writes the app tools' descriptions, and only reading.
   - When Antigravity ends without an answer after the app refused a request, the app tells it why and lets it go on. The same holds when only one of several requests was refused.
 - OpenCode and Grok conversations do not follow the user's allow settings for the terminal (allow all, auto-approve) either; they ask the app for every tool (12/30). The app leaves the user's settings files as they are and passes settings used only for that launch. When it cannot confirm that those settings are on, it sends no instruction and reports an error.
-  - OpenCode: the repository's OpenCode settings are turned off, and the app passes only the rules (AGENTS.md) and `.agents/skills`. If the repository has OpenCode settings, plugins or tools, the app asks before opening the conversation. OpenCode's sub-agents are not used.
+  - OpenCode: the repository's OpenCode settings are turned off, and the app passes only the rules (AGENTS.md) and `.agents/skills`. If the repository has OpenCode settings, plugins or tools, the app asks before opening the conversation. OpenCode's sub-agents are not used. With OpenCode 2.x, "Always allow" answers saved in the terminal are not used, and opening or prompting other sessions and automations are blocked.
   - Grok: each tool of a sub-agent asks too. Grok reads the repository's rules, skills, hooks and MCP servers only in folders the user trusted in Grok. It does not show in the add dialog on Windows (the hook that makes it ask runs in a Mac or Linux shell).
   - Models of other companies, such as DeepSeek, are used by giving OpenCode that company's key. OpenCode keeps the key.
 ### Purpose
