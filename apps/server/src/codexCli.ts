@@ -1,5 +1,5 @@
 // ChatGPT 계정으로 질문에 답하기 (11/8 사용자 "친구가 chatgpt를 유료로 쓴다", "앱에서 간단히 고를 수만 있으면"):
-// OpenAI의 Codex CLI는 ChatGPT 계정(Plus 이상)으로 로그인하면 API 크레딧 없이 그 요금제의 사용량을 쓴다.
+// OpenAI의 Codex CLI는 ChatGPT 계정으로 로그인하면 해당 요금제의 사용량 한도를 적용한다.
 // 친구 컴퓨터에는 Node · npm이 없으므로 앱이 npm 저장소에서 이 컴퓨터용 Codex 실행 파일 묶음(@openai/codex의 플랫폼판)을 받아
 // 앱 설정 폴더 codex/에 풀고(SHA-512를 맞춘다), `codex login`(브라우저가 열린다)과 `codex exec`(읽기 전용)를 그 파일로 부른다.
 // 이미 깐 codex(맥의 npm 전역 등)가 있으면 그것을 쓴다. 여럿이면 격리를 시험한 버전이 먼저다. RW_CODEX_BIN이 맨 먼저 (시험은 가짜를 넣는다).

@@ -65,7 +65,7 @@ export function ChatGptConnect({ onDone }: { onDone(): void }) {
     start.mutate('login')
   }, [going, s, start, onDone])
   return (<span className="chatgpt-connect" data-ui="ChatGPT로 연결">
-    <span>{t('ChatGPT 유료 계정(Plus 이상)으로 로그인하면 Codex 대화와 질문 답이 따로 돈을 내지 않고 그 요금제 안에서 돕니다. ', 'Sign in with a paid ChatGPT account (Plus or higher) and Codex conversations and answers come out of that plan, with no extra charge. ')}{codexLine(s)}</span>
+    <span>{t('ChatGPT 무료 계정으로도 Codex에 연결할 수 있습니다. 사용량 한도는 요금제마다 다릅니다. ', 'You can connect to Codex with a free ChatGPT account. Usage limits vary by plan. ')}{codexLine(s)}</span>
     {(s?.error || start.error) && <span className="error-text">{s?.error ?? start.error?.message}</span>}
     <span className="g-actions">
       <Button primary disabled={going || !!s?.busy} onClick={() => { tried.current = {}; setGoing(true) }}>
