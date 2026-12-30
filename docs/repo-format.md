@@ -452,6 +452,11 @@ workbench/notes/
 | `closed` | `{kind: pause|drop|done, at, note?}` (사용자가 닫음) |
 | `next` | 글자 또는 `{task, end-condition?, started?, dropped?, near?, gap?, rests?: [주장 id], first?}`. 뒤의 넷은 주제 탐색 후보의 칸 |
 | `claims` | 주장 목록. 아래 |
+| `types` | 작업의 유형 목록: `explore` 탐색 · `verify` 검증 · `explain` 규명 · `improve` 개선. 맨 앞이 종료 기준을 정한다 (이 줄부터 `follows`까지 2026-12-30~, 명세 180. 지금은 읽기만 한다) |
+| `goal-result` | `met` 달성 · `unmet` 미달성 · `undecided` 판단 유보. 작업 상태와 따로다 |
+| `questions` | 사용자가 정할 물음: `{id, text, at?, options?: [글자], state?, answer?, answered-at?}`. `state`는 `answered` · `later`(나중에 정하기) · `more`(근거를 더 요청함) · `skip`(정하지 않아도 됨)이고, 없으면 답을 기다린다 |
+| `frozen` | 동결 기록: `{at, conclusion, why, limits?, claims?: [주장 id]}`. `why`는 그 결론이 그 자체로 완결된 이유다 |
+| `follows` | 이은 앞 작업: `{task, why}`. `why`는 `extend` 추가 연구 · `recheck` 재검증 · `correct` 정정. 「정정됨」은 앞 작업에 적지 않고 이 칸에서 계산한다 |
 | `task`, `end-condition`, `avoid`, `conclusion`, `issues`, `judged`, `state`, `check`, `end-check`, `ask`, `answers`, `proposal` | 형식 2에서 본문 · 주장으로 옮겼거나 없앤 칸. 파일에 있어도 읽지 않고 그대로 둔다 |
 
 - **주장 하나.** `{id, statement, block?, evidence, uses?, tried?, condition?, negative?, question?, from?, verdict?, reason?, judged-at?, sent-at?, mark?, history?, replaced-by?}`.
@@ -460,7 +465,7 @@ workbench/notes/
   - 근거 하나는 `{kind, ref?, note?}`이고 `kind`는 `run`(계산, `ref` = 실행 id) · `lit`(문헌) · `reason`(추론) · `user`(사용자 판단) 넷뿐이다. 다른 값은 오류다.
   - `block`은 이 주장이 확인하는 노트 블록의 이름표(소문자와 숫자 다섯 글자, `rw-claim`)다. `replaces`로 바꾼 새 주장에 앱이 그대로 옮긴다(2026-12-22~).
   - `negative`는 `true` · `false`이고 뜻은 「안 됨」(부정 결과) 하나다.
-  - `verdict`는 `approve` · `send-back` · `pause` · `discard`. `from`은 `{chat, turn?}`. `mark`는 `{version, at?, items: [...], more?: [...]}`(판정 때의 지문, 아래).
+  - `verdict`는 `approve` · `send-back` · `pause` · `discard` · `reject`(기각, 2026-12-30~, 지금은 읽기만 한다. 이 값을 모르는 옛 앱에서는 그 작업이 읽기 전용이 된다). `discard-why`는 폐기 이유다: `direction` · `off-question` · `duplicate` · `method-error` · `bad-data`. 판정이 `discard`일 때만 읽는다. `from`은 `{chat, turn?}`. `mark`는 `{version, at?, items: [...], more?: [...]}`(판정 때의 지문, 아래).
   - `history`는 `{verdict, reason?, at, sent-at?, ended-at, by: rereport|replaced|rejudge, edited?}` 목록이다. `edited: true`(2026-12-29~)는 사용자가 문장을 고쳐 내려간 판정이고 `by`는 `rejudge`다. 주장의 `edited-at`은 사용자가 문장을 고친 때이고, 에이전트가 그 주장을 다시 보고하면 지운다. `statement-by: user`(2026-12-30~)는 사용자가 고친 문장이라는 표시다. 지우지 않으며, 이 표시가 있으면 앱은 에이전트의 보고가 그 문장을 바꾸는 것을 거절한다.
 
 - **에이전트의 보고 (`POST /api/researches/:rid/task-reports`, MCP `task_report`에서 `kind` 없이).** 보낸 칸만 고친다.
@@ -503,6 +508,11 @@ workbench/notes/
   - `result`가 1,000자를 넘거나 `lean`이 16KiB를 넘으면 원문을 `data-space/task-runs/<작업 id>/<실행 id>-result.txt` · `-lean.txt`에 두고 줄에는 `resultFile` · `leanFile`(`{path, sha, bytes}`)만 적는다.
   - `taskId`가 있으면 그 작업에 덧붙이고 작업을 만들지 않는다. 없으면 `chat`의 작업에 적고, 없으면 그때 만든다. `checks`가 있으면 `taskId`가 필수다. 닫은 작업에도 덧붙인다. 앱이 독립 검산을 시켜 연 대화(명세 110)는 시킨 실행의 `checks`만 적을 수 있고, `criterion`(사용자가 정한 기준)과 `commit`(다시 돌린 커밋)은 서버가 채운다. 옛 형식 · 읽기 전용 작업에는 적지 않는다.
   - 읽을 때(`GET …/tasks/:id/runs`): `format`이 `1`이 아닌 줄과 깨진 줄은 건너뛰고 수(`skipped`)만 센다. 증명 검토 줄은 `reviews`에 따로 주고, 검토한 뒤 글이 바뀐 것에는 `old: true`를 붙인다(저장하지 않는다). 두 기기가 같은 `id`를 만들었으면 `duplicates`로 알린다.
+- **시도 기록 (`workbench/tasks/<id>.attempts.jsonl`, `GET /api/researches/:rid/tasks/:id/attempts`, 명세 180, 2026-12-30~).** 덧붙이기만 하는 JSON 줄이고 지금은 읽기만 한다. 줄마다 `format: 1` · `at` · `agent?` · `chat?`이 있다.
+  - 시작: `{kind: "start", id, title, method, change?, why, expect?, uses?: [시도 id]}`. `id`는 `A1`부터다. `method`는 속한 방법의 이름, `uses`는 근거로 쓴 앞 시도다.
+  - 끝: `{kind: "end", of, outcome, result, compare?, learned?, runs?: [실행 id], outputs?}`. `outcome`은 `support` · `against` · `unclear` · `stopped`다. 끝이 여럿이면 마지막 줄이 지금 결과다.
+  - 고침: `{kind: "fix", of, by: "user"|"agent", set: {title?, method?, change?, uses?}}`. 시작할 때의 이유(`why`)와 예상(`expect`)은 고치지 못한다.
+  - 읽지 못한 줄과 시작이 없는 끝 · 고침은 건너뛰고 수(`skipped`)만 센다. 같은 `id`로 시작한 줄이 둘이면 먼저 적힌 것을 쓰고 `duplicates`로 알린다.
 - **증명 검토 줄 (같은 `<id>.runs.jsonl`, `POST /api/researches/:rid/task-reviews`, MCP `proof_review_add`, 명세 110, 2026-12-23~).** `{format: 1, id, kind: "review", at, agent, model?, chat, requestId, claim, part?, seen{statement, condition, proof}, result, note, supersedes?}`. 실행이 아니라 `cmd` · `commit` · `env`가 없다. `id`는 실행과 한 줄로 센다.
   - 앱이 증명 검토를 시켜 연 대화만 적는다. 넘기는 칸은 `requestId` · `result` · `note`(1,000자까지) · `supersedes?`(자기가 적은 검토만)이고, 나머지는 서버가 채운다.
   - `result`: `objection`(반론 있음) · `no-objection`(반론 못 찾음, 증명됨이 아니다) · `inconclusive`(판단 불가).

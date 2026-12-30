@@ -9,6 +9,8 @@ import { answerTask, checkpointTask, createTask, judgeTask, nextTask, scanTasks,
 import { otherBranch } from '../agentOverview.js'
 import { reportTask2, taskOfChat } from '../taskReport2.js'
 import { writesFormat2 } from '../taskFormat2.js'
+import { TaskAttempts } from '@rw/core/contract/taskAttempts'
+import { readAttempts } from '../taskAttempts.js'
 import { readRuns, recordReview, recordRun } from '../taskRuns.js'
 import { convertInChat, convertsMany, startConvert } from '../taskConvert.js'
 import { startReview, withOld } from '../proofReview.js'
@@ -139,6 +141,12 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     readTask(wb, req.params.id)
     const { runs, duplicates, skipped, reviews } = readRuns(wb, req.params.id)
     return { runs, duplicates, skipped, lost: await lostCommits(wb.codeRepo, runs), ...(reviews.length ? { reviews: withOld(wb, req.params.id, reviews) } : {}) }
+  })
+  /** 한 작업의 시도 기록 (attempts.jsonl, 명세 180). 아직 읽기만 한다 */
+  app.get<{ Params: P }>('/api/researches/:rid/tasks/:id/attempts', replies(TaskAttempts), async (req): Promise<TaskAttempts> => {
+    const wb = wbOf(req.params.rid)
+    readTask(wb, req.params.id)
+    return readAttempts(wb, req.params.id)
   })
   /** 라이브러리의 작업은 독립 검산 · 증명 검토를 아직 받지 않는다: 코드가 짝 저장소에 있어 사본과 대화를 여는 길이 다르다 */
   const ownCode = (rid: string) => { if (rid === LIBRARY_RID) throw new WorkbenchError(409, t('라이브러리의 작업은 아직 독립 검산과 증명 검토를 받지 않습니다. 코드가 다른 저장소에 있습니다.', 'Tasks in the library cannot get an independent check or a proof review yet. Their code is in another repository.')) }

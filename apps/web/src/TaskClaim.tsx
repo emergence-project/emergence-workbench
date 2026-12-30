@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import type { Claim, ClaimMarks, OpinionDelivery, TaskRuns, Verdict } from '@rw/core/contract/tasks'
+import type { Claim, ClaimMarks, ClaimVerdict, OpinionDelivery, TaskRuns, Verdict } from '@rw/core/contract/tasks'
 import { askText } from './askText'
 import { josa, t } from './i18n'
 import { Icon } from './icons'
@@ -27,7 +27,7 @@ import { TaskMoreMenu } from './WorkTasks'
 /** 보내지 않은 의견 글 (주장마다) */
 const opinions = draftMap<string>()
 
-const VERDICT_NAME: Record<Verdict, string> = { approve: t('승인', 'Approved'), 'send-back': t('의견 보내기', 'Comment sent'), pause: t('멈춤으로 두기', 'Paused'), discard: t('폐기', 'Dropped') }
+const VERDICT_NAME: Record<ClaimVerdict, string> = { reject: t('기각', 'Rejected'), approve: t('승인', 'Approved'), 'send-back': t('의견 보내기', 'Comment sent'), pause: t('멈춤으로 두기', 'Paused'), discard: t('폐기', 'Dropped') }
 const ENDED_BY = { rereport: t('다시 보고함', 'reported again'), replaced: t('새 주장으로 바꿈', 'replaced by a new claim'), rejudge: t('판정을 바꿈', 'verdict changed') }
 const endedBy = (h: Claim['history'][number]) => (h.edited ? t('문장을 수정', 'statement edited') : ENDED_BY[h.by])
 
