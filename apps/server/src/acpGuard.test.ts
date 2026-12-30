@@ -87,6 +87,19 @@ describe('OpenCode · Grok 대화가 앱의 허락을 지난다 (12/30)', () => 
     for (const k of ['bash', 'edit', 'read', 'webfetch']) expect(p[k], k).toBeUndefined()
   })
 
+  it('OpenCode 2.x: 저장된 「항상 허용」을 쓰지 않고 늘 묻고, 새 세션 · 예약을 막는다. 앱 도구는 앱이 판단한다', () => {
+    type Line = { action: string; resource: string; effect: string }
+    const c = JSON.parse(openCodeEnv(repo).OPENCODE_CONFIG_CONTENT!) as { automations: boolean; policies: Line[]; agent: Record<string, { permission: Record<string, string> }> }
+    // OpenCode 2.7.0의 규칙: 이름이 맞는 줄 가운데 마지막이 이긴다
+    const last = (action: string, value: string) => c.policies.filter((p) => p.action === action && (p.resource.endsWith('*') ? value.startsWith(p.resource.slice(0, -1)) : value === p.resource)).at(-1)?.effect
+    for (const x of ['shell:rm x', 'edit:a.txt', 'read:a.txt', 'mine_send:*']) expect(last('experimental.tool.auto', x), x).toBe('deny')
+    for (const x of ['workbench_note_read:*', 'skill:report']) expect(last('experimental.tool.auto', x), x).toBe('allow')
+    for (const x of ['opencode_session_create:*', 'opencode_session_prompt:ses_1', 'opencode_api:x', 'subagent:build']) expect(last('tool.use', x), x).toBe('deny')
+    expect(last('tool.use', 'shell:ls')).toBeUndefined()
+    expect(c.automations).toBe(false)
+    expect(Object.values(c.agent)[0]!.permission['workbench_*']).toBe('allow')
+  })
+
   it('OpenCode: 앱의 모드로 열고, 경로 없이 묻는 읽기는 앞 알림의 경로로 묻는다', async () => {
     const { asked, out } = await run(OPENCODE_ID)
     expect(logged().find((m) => m.method === 'session/set_mode')?.params?.modeId).toBe('emergence-workbench')
@@ -144,6 +157,8 @@ describe('OpenCode · Grok 대화가 앱의 허락을 지난다 (12/30)', () => 
     expect(callsOf({ kind: 'other', title: 'workbench_note_read', rawInput: { file: 'n.md' } })[0]).toMatchObject({ mcp: true })
     for (const [kind, title] of [['execute', 'workbench_note_read'], ['other', 'mine_note_read'], ['other', 'workbench_nothing']] as const) expect(callsOf({ kind, title, rawInput: {} })[0]!.mcp, title).toBeUndefined()
     const cmd = (cwd: string) => callsOf(mergeCall({ kind: 'execute', rawInput: { cwd } }, { rawInput: { command: 'rm x' } }, '/repo', true))[0]!.input.command
+    expect(callsOf(mergeCall(undefined, { kind: 'execute', rawInput: { command: 'rm x', workdir: '/other' } }, '/repo'))[0]!.input.command).toBe("cd '/other' && rm x") // 2.x
+    expect(callsOf({ kind: 'edit', locations: [{ path: '/repo/a' }], rawInput: { patchText: '*** Begin Patch' } })[0]!.input.new_string).toBe('*** Begin Patch')
     expect(cmd('/repo')).toBe('rm x')
     expect(cmd("/o'ther")).toBe(`cd '/o'\\''ther' && rm x`)
     expect(callsOf({ kind: 'edit', rawInput: { filePath: '/repo/a', oldString: 'a', newString: 'b' } })[0]).toEqual({ tool: 'Edit', input: { file_path: '/repo/a', old_string: 'a', new_string: 'b' } })
