@@ -178,6 +178,8 @@ if (process.env.RW_SANDBOX === '1') {
     fs.writeFileSync(path.join(library, 'papers.yaml'), 'exampleDischarging2022:\n  projects: [sample-research]\ndoeStructurePlanar2004:\n  projects: [sample-research]\n')
   }
   if (!registry.pdfFoldersSetByUser) registry.setPdfFolders([paperPdfs])
+  // 라이브러리의 큰 파일을 둘 곳 예제 (명세 172): 이 컴퓨터에 연결된 클라우드 셋 (예제의 홈, routes/libraryPlaces.ts)
+  for (const c of ['Mobile Documents/com~apple~CloudDocs', 'CloudStorage/GoogleDrive-lab@example.com/My Drive', 'CloudStorage/GoogleDrive-me@example.com/My Drive']) fs.mkdirSync(path.join(sandboxRoot, 'home', 'Library', c), { recursive: true })
   // 논문 첫 화면 예제: 최근 확인한 논문(이 맥에서 연 때)과 추천 논문(바깥에 묻지 않고 정해 둔 답)
   const openedFile = path.join(configDir, 'papers-opened.json')
   if (!fs.existsSync(openedFile)) cpSample(path.join(repoRoot, 'fixtures/sandbox-papers/opened.json'), openedFile)

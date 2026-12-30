@@ -1305,6 +1305,8 @@ try {
     // 계정의 달력 이름 수정 창: 앞 화면(settings-google-calendar)이 같은 주소에서 열어 둔 추가 창을 닫고 시작한다
     // 고친 이력: 앞 화면(feedback-gallery)이 같은 주소에서 열어 둔 크게 보기를 닫고 시작한다
     // 맡길 에이전트: 앞 화면(settings-account-add)이 같은 주소에서 열어 둔 계정 추가 창을 닫고 시작한다
+    // 라이브러리의 둘 곳: 앞 화면이 같은 주소에서 열어 둔 메뉴나 창을 닫고 시작한다 (명세 172)
+    if (name === 'settings-library-cloud' || name === 'settings-papers' || name === 'settings-library-docs') await page.keyboard.press('Escape')
     if (name === 'agent-element-chip' || name === 'agent-answer-steps' || name === 'agent-pick-send' || name === 'agent-central-changes' || name === 'settings-google-calendar-rename' || name === 'feedback-revised' || name === 'settings-acp-agents') await page.keyboard.press('Escape')
     for (const c1 of [click ?? []].flat()) {
       const on = c1.startsWith('+')

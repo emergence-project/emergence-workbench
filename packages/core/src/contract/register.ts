@@ -25,8 +25,8 @@ export const GitHubRepoList = z.union([
   z.object({ parent: z.string(), home: z.string().optional(), ok: z.literal(false), reason: z.string() }).strict(),
 ])
 
-/** POST /researches/pick-folder: 맥의 Finder 폴더 고르기 창. 취소하면 path: null */
-export const PickFolderBody = z.object({ start: z.string().optional() }).strict()
+/** POST /researches/pick-folder: 맥의 Finder 폴더 고르기 창. 취소하면 path: null. what: 고르는 것 (papers = 논문 PDF를 둘 폴더, 없으면 연구 저장소) */
+export const PickFolderBody = z.object({ start: z.string().optional(), what: z.enum(['papers']).optional() }).strict()
 export const PickedFolder = z.object({ path: z.string().nullable() }).strict()
 
 // ---------- GitHub 주소로 등록 · 검사 · 등록 (routes/researches.ts, 화면 RegisterDialog.tsx · GoogleSettings.tsx) ----------
