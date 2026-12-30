@@ -68,7 +68,7 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 .st-mark svg { display: block; width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2.2; }
 
 /* 공부 현황 (12/29 사용자 결정): 큰 주제 카드 셋 · 다른 주제 · 모든 주제에 걸친 것 */
-.st-over { min-width: 0; }
+.st-over { min-width: 0; container-type: inline-size; }
 .st-over > .st-h { margin-bottom: var(--sp-3); }
 .st-over em { flex: none; margin-left: auto; padding-left: var(--sp-2); font-style: normal; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .st-over-h { margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); }
@@ -108,12 +108,14 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 .st-over-row { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; padding: 3px 0; text-align: left; font-size: var(--fs-sm); color: var(--text); }
 .st-over .st-over-row em { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .st-over-row:hover .st-title { text-decoration: underline; }
-.st-week { display: flex; gap: var(--sp-3); padding-top: var(--sp-2); }
-.st-week span { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }
-.st-week i { box-sizing: border-box; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-sunken); }
+/* 칸이 좁으면 사이부터 줄이고, 더 좁으면 네모도 줄인다 (넓을 때의 사이는 --sp-3) */
+.st-week { display: flex; justify-content: space-between; max-width: calc(7 * 22px + 6 * var(--sp-3)); padding-top: var(--sp-2); }
+.st-week span { display: flex; flex: 0 1 22px; min-width: 0; flex-direction: column; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }
+.st-week i { box-sizing: border-box; width: 100%; aspect-ratio: 1; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-sunken); }
 .st-week .on i { border-color: transparent; background: var(--text-2); }
 
-@media (max-width: 760px) {
+/* 창이 아니라 본문 폭으로 접는다: 양옆 패널을 열면 창이 넓어도 본문은 좁다 */
+@container (max-width: 640px) {
   .st-across { grid-template-columns: minmax(0, 1fr); }
   .st-across > div + div { border-left: 0; border-top: 1px solid var(--line); }
 }
