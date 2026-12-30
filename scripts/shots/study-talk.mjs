@@ -190,6 +190,8 @@ await caseOf('study-talk-phone', { viewport: { width: 390, height: 844 }, hasTou
   await shot('phone-topic')
 })
 
+// 예제 에이전트는 물음을 띄운 채 기다린다. 두고 가면 동시에 도는 대화의 자리를 차지해 뒤의 검사가 줄을 선다
+for (const c of (await (await api.get('/api/agent-chats')).json()).chats) if (c.state === 'waiting' && c.title.startsWith('주제 정하기')) await api.post(`/api/agent-chats/${c.id}/stop`)
 await browser.close()
 await api.dispose()
 await agent.dispose()
