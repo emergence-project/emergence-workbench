@@ -9,8 +9,8 @@ import { answerTask, checkpointTask, createTask, judgeTask, nextTask, scanTasks,
 import { otherBranch } from '../agentOverview.js'
 import { reportTask2, taskOfChat } from '../taskReport2.js'
 import { writesFormat2 } from '../taskFormat2.js'
-import { TaskAttempts } from '@rw/core/contract/taskAttempts'
-import { readAttempts } from '../taskAttempts.js'
+import { AttemptBody, AttemptFixBody, AttemptReply, TaskAttempts } from '@rw/core/contract/taskAttempts'
+import { fixAttempt, readAttempts, recordAttempt } from '../taskAttempts.js'
 import { readRuns, recordReview, recordRun } from '../taskRuns.js'
 import { convertInChat, convertsMany, startConvert } from '../taskConvert.js'
 import { startReview, withOld } from '../proofReview.js'
@@ -142,7 +142,17 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const { runs, duplicates, skipped, reviews } = readRuns(wb, req.params.id)
     return { runs, duplicates, skipped, lost: await lostCommits(wb.codeRepo, runs), ...(reviews.length ? { reviews: withOld(wb, req.params.id, reviews) } : {}) }
   })
-  /** 한 작업의 시도 기록 (attempts.jsonl, 명세 180). 아직 읽기만 한다 */
+  /** 시도의 시작이나 끝 덧붙이기 (MCP task_attempt_start · task_attempt_end, 명세 180) */
+  app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-attempts', replies(AttemptReply), async (req): Promise<AttemptReply> => {
+    if (askedIn(req.params.rid, chatIn(req.body))) throw new WorkbenchError(403, t('앱이 검산이나 점검을 시켜 연 대화는 시도를 적지 않습니다.', 'A conversation that the app opened for a check does not record attempts.'))
+    return recordAttempt(wbOf(req.params.rid), parseBody(AttemptBody, req.body), agentOf(req))
+  })
+  /** 사용자가 시도의 이름 · 방법 · 바꾼 것 · 쓴 근거를 고친다. 이유와 예상은 고치지 못한다 */
+  app.post<{ Params: P & { aid: string } }>('/api/researches/:rid/tasks/:id/attempts/:aid/fix', replies(TaskAttempts), async (req): Promise<TaskAttempts> => {
+    userOnly(req)
+    return fixAttempt(wbOf(req.params.rid), req.params.id, req.params.aid, parseBody(AttemptFixBody, req.body))
+  })
+  /** 한 작업의 시도 기록 (attempts.jsonl, 명세 180) */
   app.get<{ Params: P }>('/api/researches/:rid/tasks/:id/attempts', replies(TaskAttempts), async (req): Promise<TaskAttempts> => {
     const wb = wbOf(req.params.rid)
     readTask(wb, req.params.id)

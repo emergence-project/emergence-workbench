@@ -209,8 +209,9 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
 }
 
 /** 기록 파일의 끝에 한 줄을 덧붙인다 */
-function appendLine(wb: Workbench, taskId: string, record: object): void {
-  const file = runsPath(wb, taskId)
+const appendLine = (wb: Workbench, taskId: string, record: object): void => appendJsonl(runsPath(wb, taskId), record)
+/** 덧붙이기만 하는 JSON 줄 파일(실행 기록 · 시도 기록)에 한 줄. 끝에 줄바꿈이 없으면 먼저 넣는다 */
+export function appendJsonl(file: string, record: object): void {
   plainFile(file)
   let prefix = ''
   try { const old = fs.readFileSync(file, 'utf8'); if (old && !old.endsWith('\n')) prefix = '\n' } catch { /* 새 파일 */ }
