@@ -37,9 +37,10 @@ export interface PickHost {
 export async function checkPick(b: OpenPick, host: PickHost): Promise<Picked> {
   const agent = b.agent ?? 'claude-code', claude = agent === 'claude-code'
   if (!claude) {
-    const all = host.agents(), ready = all.filter((a) => a.installed && a.login !== false)
+    const all = host.agents(), ready = all.filter((a) => a.installed && a.login !== false && !a.existingOnly)
     if (!ready.some((a) => a.id === agent)) {
       const can = ready.map((a) => a.id).join(', ') || '-'
+      if (all.find((a) => a.id === agent)?.existingOnly) throw new WorkbenchError(409, t(`Gemini CLI는 Gemini API 키가 있을 때만 새 대화를 엽니다. 쓸 수 있는 에이전트: ${can}`, `Not opened: Gemini CLI opens new conversations only with a Gemini API key. Agents you can use: ${can}`))
       throw new WorkbenchError(409, all.find((a) => a.id === agent)?.installed
         ? t(`${agent}에 로그인하지 않아 열지 않았습니다. 쓸 수 있는 에이전트: ${can}`, `Not opened: ${agent} is not signed in. Agents you can use: ${can}`)
         : t(`이 컴퓨터에 ${agent} 에이전트가 없어 열지 않았습니다. 쓸 수 있는 에이전트: ${can}`, `Not opened: there is no agent ${agent} on this computer. Agents you can use: ${can}`))

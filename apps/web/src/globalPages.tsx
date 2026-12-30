@@ -129,9 +129,9 @@ export const GLOBAL_PAGES: {
     badge: () => <NetworkRailCount /> },
   // 공부: 책 · 강의. 명세 181: 주제 목록과 주제 화면. 12/29 사용자 결정: 확장이 아니라 기본 기능이고, 레일의 라이브러리 아래에 네트워킹과 한 묶음 (그 전에는 지식 사이드바의 줄, 11/10)
   { page: 'study', label: '공부', name: t('공부', 'Study'), aria: t('공부', 'Study'), tip: t('공부 — 주제마다 목차와 노트', 'Study: the outline and notes of each topic'), icon: Icon.study, rail: 'more',
-    side: (p) => <StudySide {...(p.route.page === 'study' && { book: p.route.book, list: p.route.list })} />,
-    right: (r) => r.page === 'study' && !!r.book,
-    render: (p) => <StudyPage {...(p.route.page === 'study' && { book: p.route.book, chapter: p.route.chapter, view: p.route.view, list: p.route.list })} rightOpen={p.rightOpen} onSaved={p.onSaved} /> },
+    side: (p) => <StudySide {...(p.route.page === 'study' && { book: p.route.book, list: p.route.list, draft: p.route.draft })} />,
+    right: (r) => r.page === 'study' && (!!r.book || !!r.draft),
+    render: (p) => <StudyPage {...(p.route.page === 'study' && { book: p.route.book, chapter: p.route.chapter, view: p.route.view, list: p.route.list, draft: p.route.draft })} rightOpen={p.rightOpen} onSaved={p.onSaved} /> },
   // 에이전트 대화 (10/21 사용자 결정 "프로젝트 관리 먼저"): 모든 프로젝트의 대화. 프로젝트 안에서는 오른쪽 사이드바의 에이전트 탭이 지금 프로젝트의 대화 (10/22 안 A).
   // 띠에서는 홈 바로 아래 (10/21 피드백 "중요한 거니까 위로" · 사용자 "홈 아래는 어때?")
   { page: 'agent', label: '에이전트', name: t('에이전트', 'Agents'), aria: t('에이전트 대화', 'Agent conversations'), tip: t('에이전트 — 프로젝트마다 맡긴 대화', 'Agents: conversations you handed work to, per project'), icon: Icon.sparkList, rail: 'home',

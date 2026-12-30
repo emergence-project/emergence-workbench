@@ -167,3 +167,4 @@
 .cn-sim-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); }
 .cn-sim-summary { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-2); }
 .cn-sim-row > .btn { flex: none; }
+.cn-picture-tools { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); flex-wrap: wrap; }

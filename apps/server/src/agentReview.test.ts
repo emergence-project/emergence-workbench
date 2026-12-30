@@ -234,8 +234,8 @@ describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
   })
 
   it('자동 검토: 고른 목록(reviewBy)에서 일한 에이전트를 뺀다. 일한 에이전트뿐이면 검토하지 않는다', async () => {
-    const run = async (reviewBy: AgentSettings['reviewBy']) => {
-      const o = await open('codex', { settings: () => ({ ...DEFAULT_AGENT_SETTINGS, review: 'edits', ...(reviewBy && { reviewBy }) }) }, 'fix 부호')
+    const run = async (reviewBy: AgentSettings['reviewBy'], geminiKey = true) => {
+      const o = await open('codex', { geminiForNew: () => geminiKey, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, review: 'edits', ...(reviewBy && { reviewBy }) }) }, 'fix 부호')
       await vi.waitFor(() => expect(o.reviews().every((r) => r.text !== undefined || r.error)).toBe(true))
       const by = o.reviews().map((r) => r.by)
       o.end()
@@ -245,6 +245,9 @@ describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
     expect(await run(['codex'])).toEqual([])
     expect(await run([])).toEqual([])
     expect(await run(undefined)).toEqual(['gemini'])
+    // API 키 없는 Gemini CLI에는 새 검토를 맡기지 않는다 (12/30)
+    expect(await run(['gemini', 'claude-code'], false)).toEqual(['claude-code'])
+    expect(await run(undefined, false)).toEqual([])
   })
 
   it('reviewBy는 아는 꼴만 남기고, null이면 지워 옛 값(role)을 따른다', () => {

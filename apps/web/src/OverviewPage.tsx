@@ -119,7 +119,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
   // 확인할 것의 묶음: 사용자 차례부터 (검토 대기 → 에이전트 고침 → 멈춤, 10/15 09:55 피드백). 할 일은 12/6부터 제 위젯
   const checkGroups: NowGroupSpec[] = [
     {
-      key: 'review', title: t('검토 대기', 'Awaiting review'), short: t('검토', 'Review'), count: reviews.length, turn: t('물리·수학 검토는 사용자만', 'Only you can do the physics and math review'), ui: '검토 대기', onMore: () => go({ page: 'records', rid }),
+      key: 'review', title: t('검토 대기', 'Awaiting review'), short: t('검토', 'Review'), count: reviews.length, turn: t('내용 검토는 사용자만', 'Only you can review the content'), ui: '검토 대기', onMore: () => go({ page: 'records', rid }),
       rows: reviews.map((r) => (tag?: string) => (
         <NowRow tag={tag} key={r.file} ui="검토 대기 문서" item={r.title}
           title={r.title} full={r.file} onOpen={() => go({ page: 'records', rid })}

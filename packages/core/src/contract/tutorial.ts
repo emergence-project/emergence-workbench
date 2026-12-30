@@ -21,6 +21,8 @@ export const TutorialSaved = z.object({
   example: z.literal(true).optional(),
   /** ③을 시작한 때 (기록 id와 같은 꼴 YYYYMMDD-HHMM): 이 때부터 그 프로젝트에 남긴 @ 질문을 시작하기의 질문으로 본다 */
   since: z.string().optional(),
+  /** 마친 뒤 중앙에 첫 안내를 부탁했다 (명세 171): 다시 눌러도 되풀이하지 않는다 */
+  central: z.literal(true).optional(),
 }).strict()
 
 /** GET /tutorial 과 고친 뒤의 응답 */

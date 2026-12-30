@@ -103,7 +103,7 @@ export function PaperNoteMd({ id, info, rid, rapi, tocOwner = null, onChanged, o
         {!editing && pickedFor(history, `${LIBRARY_RID}/${paperNoteFile(id)}`).length > 0 ? <NoteHistoryBody rid={LIBRARY_RID} file={paperNoteFile(id)} options={render} /> : <div className="scroll" ref={scroller} onClick={editing ? undefined : (e) => followLink(rid, e)}>
           {!loaded && !error && <p className="muted page-body">{t('읽는 중…', 'Loading…')}</p>}
           {loaded && (editing
-            ? <ConceptEditor initial={loaded.body} options={render} editView="live" onChange={edit} onSave={() => void saver.flush()} onCancel={() => void done()}
+            ? <ConceptEditor sharedPictures initial={loaded.body} options={render} editView="live" onChange={edit} onSave={() => void saver.flush()} onCancel={() => void done()}
               label={t('문헌노트 본문', 'Literature note body')} hint={t('요약부터 적어 보세요.', 'Start with the summary.')} />
             : <div className="page-body cn-body"><ObsidianMarkdown text={loaded.body} options={render} /></div>)}
         </div>}

@@ -112,6 +112,15 @@ describe('저장소에 프로젝트가 있는지 받기 전에 묻기', () => {
 
 describe('이 프로젝트의 새 대화가 시작하는 값', () => {
   const b = { rid: 'p', text: 'x' }
+  it('주 대화의 에이전트는 직접 선택, 프로젝트, 앱 기본값 순으로 고른다', () => {
+    const o = { own: true, settings: { ...DEFAULT_AGENT_SETTINGS, agent: 'codex' as const } }
+    expect(withProjectStart(b, 'project', undefined, o).agent).toBe('codex')
+    expect(withProjectStart(b, 'project', { trust: 'read' }, o)).toMatchObject({ agent: 'codex', write: 'read' })
+    expect(withProjectStart(b, 'project', { agent: 'claude-code' }, o).agent ?? 'claude-code').toBe('claude-code')
+    expect(withProjectStart({ ...b, agent: 'gemini' }, 'project', { agent: 'codex' }, o).agent).toBe('gemini')
+    expect(withProjectStart(b, 'sub', undefined, o)).toBe(b)
+    expect(withProjectStart(b, 'project', undefined, { settings: o.settings })).toBe(b)
+  })
   it('직접 고른 것이 앞서고, 다른 에이전트로 열면 모델은 넣지 않는다', () => {
     const start = { model: 'sonnet', effort: 'high' as const, trust: 'plan' as const }
     expect(withProjectStart(b, 'project', start)).toEqual({ ...b, model: 'sonnet', effort: 'high', write: 'notes', mode: 'plan' })

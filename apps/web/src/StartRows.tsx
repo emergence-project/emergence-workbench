@@ -36,6 +36,8 @@ export function ProjectStartRows({ value, disabled, onChange }: { value: Project
   const picked = !!(value.agent || value.model || value.effort)
   const change = (s: Partial<Settings>) => {
     const { trust } = value
+    // 보이는 에이전트를 다시 누른 것뿐이면 앱 기본을 따르던 칸을 굳히지 않는다
+    if (s.agent === agent && !s.model && !s.effort) return
     // 에이전트를 바꾸면 그 에이전트가 하지 못하는 권한은 함께 푼다
     if (s.agent && s.agent !== agent) return onChange({ agent: agentOf(s.agent), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }), ...(trust === 'read' && { trust }) })
     onChange({ ...value, agent, model: s.model ?? value.model ?? settings.model, effort: s.effort ?? value.effort ?? settings.effort })

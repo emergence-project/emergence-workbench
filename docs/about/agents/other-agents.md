@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 Claude 말고 Codex · Gemini에게도 같은 안전 규칙 아래에서 노트 일을 맡긴다.
   en: The user hands note work to Codex and Gemini as well as Claude, under the same safety rules.
 summary:
-  ko: 새 대화를 맡을 에이전트로 Claude · Codex · Gemini를 고릅니다. Codex · Gemini는 이 컴퓨터에 깐 CLI를 공통 규약(ACP)으로 띄워 그 로그인을 쓰고, ACP를 지원하는 다른 CLI(Antigravity · OpenCode · Grok)도 사용자가 더해 같이 씁니다. 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다.
-  en: The user picks Claude, Codex or Gemini to handle a new conversation. Codex and Gemini run the CLI installed on this computer through the common protocol (ACP) with its sign-in, and the user can add other CLIs that speak ACP (Antigravity, OpenCode, Grok) to use the same way. Permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
+  ko: 새 대화를 맡을 에이전트로 Claude · Codex · Antigravity를 고르고, Gemini API 키가 있으면 Gemini CLI도 고릅니다. 이 컴퓨터에 깐 CLI를 공통 규약(ACP)으로 띄워 그 로그인을 쓰고, ACP를 지원하는 다른 CLI(OpenCode · Grok)도 사용자가 더해 같이 씁니다. 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다.
+  en: The user picks Claude, Codex or Antigravity to handle a new conversation, or Gemini CLI when there is a Gemini API key. The app runs the CLI installed on this computer through the common protocol (ACP) with its sign-in, and the user can add other CLIs that speak ACP (OpenCode, Grok) to use the same way. Permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
 code:
   - apps/server/src/agentAcp.ts
   - apps/server/src/acpSteer.ts
@@ -28,10 +28,14 @@ code:
   - apps/web/src/AcpAgents.tsx
 ---
 <!-- ko -->
-- 대화를 맡을 에이전트는 새 대화의 모델 메뉴에서 Claude · Codex · Gemini 중 하나를 고릅니다(10/30). 대화에는 그 에이전트의 로고와 이름이 붙고(11/9), 시작한 대화는 그 에이전트로 고정됩니다(세션이 에이전트마다 따로라서, 다른 에이전트는 새 대화에서).
+- 대화를 맡을 에이전트는 새 대화의 모델 메뉴에서 Claude · Codex · Antigravity 중 하나를 고릅니다(10/30, Antigravity는 12/30부터 기본 제공). Gemini CLI와 사용자가 더한 에이전트도 쓸 수 있으면 함께 나옵니다. 대화에는 그 에이전트의 로고와 이름이 붙고(11/9), 시작한 대화는 그 에이전트로 고정됩니다(세션이 에이전트마다 따로라서, 다른 에이전트는 새 대화에서).
 - Codex와 Gemini는 이 컴퓨터에 깐 CLI를 에디터 공통 규약(ACP)으로 띄워 그 로그인을 그대로 씁니다: Gemini는 `gemini --acp`, Codex는 공개 연결부 `codex-acp`입니다.
+- **Google은 Antigravity가 기본이고 Gemini CLI는 선택입니다**(12/30). Antigravity는 더하지 않아도 목록에 있고, 깔려 있으면 앱이 찾습니다. 전에 더한 Antigravity는 같은 줄로 이어져 대화와 확인 결과가 그대로입니다.
+  - Gemini CLI는 그 컴퓨터에 Gemini API 키가 있을 때만(앱의 「API 키」나 환경 변수 `GEMINI_API_KEY` · `GOOGLE_API_KEY`) 새 일에 나옵니다: 새 대화 · 단체방 초대 · 토론 참가자 · 검토자 · 중앙의 위임(chat_open과 검토 · 토론 제안). 키가 없는 컴퓨터에서 중앙이 Gemini CLI를 부르면 다른 에이전트로 바꾸지 않고 거절합니다.
+  - 키가 없어도 이미 있는 Gemini CLI 대화와 방의 Gemini는 그대로 이어 씁니다. 전에 골라 둔 Gemini CLI는 「키 없음」과 함께 그대로 보이고, 새 대화는 보내지 못합니다. 입력란이 까닭과 키를 넣을 곳을 알리고, 쓰던 글은 남습니다.
 - **Codex는 앱이 맡습니다**: 설정 › 에이전트 › 에이전트 계정의 Codex 「기기 기본 로그인」에서 「ChatGPT로 연결」만 하면 Node · npm 없이 Codex가 ChatGPT 계정으로 노트를 읽고 만들고 고칩니다. 설치 파일로 깐 앱은 연결부를 앱에 넣어 두었고, 저장소에서 도는 앱(맥)은 처음 Codex 대화를 열 때 같은 판을 받아 둡니다(11/8). 앱이 연결부의 판을 올리면 전에 받은 것을 뒤에서 새 판으로 바꾸고, 받지 못하면 전의 것을 그대로 씁니다(12/29). 질문에 답하는 Codex와 같은 codex · 같은 로그인을 씁니다. 이 컴퓨터에 codex가 여럿이면(앱이 받은 것, npm, Homebrew, ChatGPT 앱) [격리](#/about/promises/command-sandbox)를 시험한 버전을 먼저 씁니다. 그런 것이 없으면 앱이 받은 것, PATH의 것 차례로 첫째를 쓰고, 그 대화는 격리되지 않습니다(12/30).
-- 새 대화는 고른 에이전트가 이 컴퓨터에 없으면, 깔리고 로그인한 에이전트 가운데 첫째로 시작합니다. 깔리지 않은 에이전트는 메뉴에 「설치 안 됨」으로 보이고, 깔 명령(Gemini)과 「ChatGPT로 연결」(Codex)은 설정 › 에이전트에 있습니다.
+- 에이전트 · 모델 · 계정 목록은 대화가 도는 컴퓨터의 것입니다(12/30). 서버를 쓰는 맥에서 「이 컴퓨터」를 고른 새 대화와 이 컴퓨터에서 도는 대화는 이 컴퓨터의 목록을, 나머지는 서버의 목록을 봅니다. 설정 › 에이전트의 설치 · 연결은 이 컴퓨터의 것입니다.
+- 에이전트를 고른 적이 없는 새 대화는 Claude를 쓸 수 없으면, 깔리고 로그인한 에이전트 가운데 첫째로 시작합니다. 고른 에이전트는 대화가 도는 컴퓨터에 없어도 다른 에이전트로 바꾸지 않고, 모델 메뉴가 까닭과 그 기기를 알립니다(12/30). 깔리지 않은 에이전트는 메뉴에 「설치 안 됨」으로 보이고, 깔 명령(Antigravity · Gemini CLI)과 「ChatGPT로 연결」(Codex)은 설정 › 에이전트에 있습니다.
 - 노트 만들기는 앱 도구 `note_new`로 빈 노트를 만든 뒤 내용을 노트 고치기로 채워, 고친 문단은 수정 검토에 올라갑니다. 주제에 넣어 노트 폴더가 옮겨 가면 앱 도구는 옮긴 뒤의 경로를 돌려주고, 옛 경로로 노트를 읽거나 고치면 지금 경로를 함께 알립니다(12/28).
 - 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다. 앱 도구(노트 고치기 등)는 에이전트가 묻지 않고 불러도 앱이 같은 규칙으로 판단합니다.
 - **스킬과 커넥터는 에이전트마다 다릅니다**(12/29). 앱이 Codex · Gemini · Antigravity에 붙이는 것은 앱 도구뿐입니다. 맥의 Claude Code에 둔 스킬과 커넥터는 넘기지 않습니다.
@@ -44,9 +48,9 @@ code:
 - 도는 차례에 보낸 말은 Codex와 Grok도 Claude처럼 하던 명령을 끊지 않고 다음 단계에서 읽습니다(12/30). 읽기 전에 멈추면 그 말은 「다음에 보냄」에 남습니다. Gemini · Antigravity · OpenCode에 보낸 말과 Grok에 그림을 붙여 보낸 말은 「다음에 보냄」으로 기다렸다가 차례가 끝나면 읽힙니다. Gemini CLI의 기본 동작도 이렇습니다.
 - 「계획」 권한 · 되돌리기 · 탐색 하위 에이전트 · 뒤에서 도는 명령은 Claude만 됩니다(Codex · Gemini에서는 메뉴에 없음).
 - 에이전트 이름은 어디서나 Codex이고, ChatGPT는 로그인하는 계정 이름입니다.
-- **맡길 에이전트 더하기 · 삭제**(12/14): 설정 › 에이전트 › 에이전트 계정 아래 「맡길 에이전트」 절에 Claude · Codex · Gemini(기본 제공, 삭제 없음)와 사용자가 더한 에이전트가 줄마다 설치 · 연결과 함께 보입니다. 「＋ 에이전트 추가」 창은 앱이 아는 ACP CLI(Antigravity의 `agy acp`, 12/30부터 OpenCode의 `opencode acp`와 Grok의 `grok agent stdio`) 가운데 이 컴퓨터에 깔린 것만 보이고, 「추가」를 누르면 더합니다(12/17). 이름 · 명령 · 인자를 넣는 칸은 없습니다. 창의 줄은 로고 · 이름 · 한 줄 설명 · 「추가」이고, 실행 명령은 더한 뒤 표에서 보입니다(12/30). 더한 에이전트는 새 대화와 작업 맡기기의 에이전트 메뉴 · 단체방 초대 · 토론 참가자 · @부르기(@Antigravity) · room_ask에 Codex · Gemini처럼 나옵니다. `/토론`은 방에 없는 에이전트도 @이름으로 부릅니다.
+- **에이전트 더하기 · 삭제**(12/14): 설정 › 에이전트 › 에이전트 계정의 「이 컴퓨터의 에이전트」 표(서버를 고르면 서버의 표, 12/30)에 Claude · Codex · Antigravity(기본 제공)와 Gemini CLI(선택)가 삭제 없이 있고, 사용자가 더한 에이전트가 줄마다 설치 · 연결과 함께 보입니다. 「＋ 에이전트 추가」 창은 앱이 아는 ACP CLI(OpenCode의 `opencode acp`와 Grok의 `grok agent stdio`, 12/30) 가운데 고른 기기에 깔린 것만 보이고, 「추가」를 누르면 더합니다(12/17). 이름 · 명령 · 인자를 넣는 칸은 없습니다. 창의 줄은 로고 · 이름 · 한 줄 설명 · 「추가」이고, 실행 명령은 더한 뒤 표에서 보입니다(12/30). 더한 에이전트는 새 대화와 작업 맡기기의 에이전트 메뉴 · 단체방 초대 · 토론 참가자 · @부르기(@OpenCode) · room_ask에 Codex · Gemini처럼 나옵니다. `/토론`은 방에 없는 에이전트도 @이름으로 부릅니다.
   - 설치는 실행 파일을 찾았는지, 연결은 「연결 확인」이 ACP 초기화와 세션 열기를 실제로 해 본 결과(연결됨 · 로그인 필요 · 연결 실패)입니다. 더하면 한 번 저절로 확인합니다. 그래서 불렀을 때에야 「찾지 못함」이 나오지 않습니다.
-  - 목록은 이 컴퓨터의 앱 설정 폴더(acp-agents.json)에만 둡니다. 다른 기기에는 그 기기에서 더합니다. 더한 에이전트의 대화는 「묻기」에서 시작하고 그보다 넓은 상한은 없습니다. 지운 에이전트로 연 대화는 Claude로 넘기지 않고 「맡길 에이전트에 없다」고 알립니다.
+  - 목록은 이 컴퓨터의 앱 설정 폴더(acp-agents.json)에만 둡니다. 다른 기기에는 그 기기에서 더합니다. 더한 에이전트의 대화는 「묻기」에서 시작하고 그보다 넓은 상한은 없습니다. 지운 에이전트로 연 대화는 Claude로 넘기지 않고 목록에 없다고 알립니다.
 - Antigravity 대화는 사용자의 터미널용 허용 규칙과 자동 모드를 따르지 않고, 도구마다 앱에 묻습니다(12/29). 앱은 사용자의 설정 파일을 고치지 않고 앱 아래에서만 읽는 설정을 따로 둡니다. 사용자의 막기 · 묻기 규칙은 그대로 따릅니다.
   - 저장소에 Antigravity가 스스로 실행하는 훅 · MCP 서버 · 플러그인이 있으면 대화를 열기 전에 허락을 묻습니다. 허락한 내용이 그대로면 다시 묻지 않고, 거절하면 열지 않습니다.
   - Antigravity가 앱 도구를 부르기 전에 읽는 그 도구의 설명 파일은 묻지 않습니다(12/29). 묻지 않는 곳은 Antigravity가 앱 도구의 설명을 적어 두는 폴더 하나이고, 읽기만 됩니다.
@@ -71,7 +75,7 @@ code:
 - 앱 도구는 에이전트가 묻지 않고 불러도 앱이 같은 규칙으로 판단합니다.
 - 격리를 확인하지 못한 Codex의 연구 대화는 읽기 전용 샌드박스에서 돌고, 쓰기 · 네트워크는 허락을 묻습니다.
 - 메뉴는 그 에이전트가 되는 것만 보입니다(계획 · 되돌리기 · 탐색 하위 에이전트 · 뒤에서 도는 명령은 Claude만).
-- 맡길 에이전트의 더하기 · 삭제 · 연결 확인은 사람만 설정 화면에서 합니다(이 컴퓨터에서 프로그램을 띄우는 일이라서). 에이전트 입구(x-rw-agent)는 막습니다.
+- 에이전트의 더하기 · 삭제 · 연결 확인은 사람만 설정 화면에서 합니다(이 컴퓨터에서 프로그램을 띄우는 일이라서). 에이전트 입구(x-rw-agent)는 막습니다.
 - 더하기는 앱이 아는 목록의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정합니다. 화면이나 요청이 아무 명령이나 넣지 못하고, 목록 파일(acp-agents.json)에 적힌 명령도 쓰지 않습니다.
 - 「터미널에서 이어 하기」는 Claude Code 대화만 됩니다. 다른 에이전트의 세션을 `claude --resume`에 넘기지 않습니다.
 - 앱은 더한 에이전트의 키 · 토큰을 받지 않습니다. 로그인은 그 CLI에서 합니다.
@@ -95,12 +99,24 @@ code:
   - 까닭: OpenCode는 여러 회사의 모델(DeepSeek 포함)을 골라 쓰고, Grok은 xAI의 CLI입니다. 둘 다 사용자 설정이 모두 허용이면 앱에 묻지 않고 도구를 돌려서, 앱이 띄울 때 묻게 하는 설정을 함께 넘깁니다.
   - 다시 볼 때: 두 CLI가 판을 올려 묻게 하는 방법이 바뀔 때.
   - 출처: 사용자 결정(12/30, 피드백에서 진행)
+- **에이전트 목록과 연결 상태는 대화를 돌릴 기기의 것을 보이고, 그 기기에 없는 에이전트를 다른 에이전트로 바꾸지 않는다.** (2026-12-30)
+  - 까닭: 더하기는 이 컴퓨터에 하고 목록은 서버에서 읽어, 더한 에이전트가 목록에 없고 추가 창에도 없었습니다.
+  - 다시 볼 때: 설정에서 다른 기기의 에이전트를 관리하게 될 때.
+  - 출처: 사용자 결정(12/30 「에이전트 목록과 연결 상태는 실제 작업을 실행할 기기를 기준으로 통일한다」)
+- **Antigravity를 기본 제공으로 두고, Gemini CLI는 Gemini API 키가 있을 때만 새 일에 권한다(12/14의 「이 컴퓨터에서 찾음」 추천을 바꿈).** (2026-12-30)
+  - 까닭: Google이 개인 계정의 Gemini CLI 로그인을 닫아, Google 계정으로는 Antigravity를 써야 합니다. 키 없는 Gemini CLI를 새 대화에 보이면 골라도 답하지 못합니다. 이미 있는 대화 · 키 · 기록은 지키려고 새 일에서만 뺍니다.
+  - 다시 볼 때: Google이 Gemini CLI의 계정 로그인을 다시 열거나, 회사 Google 계정으로 Gemini CLI를 쓰는 사람이 새 대화에도 쓰려 할 때.
+  - 출처: 사용자 결정(12/30)
 
 <!-- en -->
-- In a new conversation, pick the agent from Claude, Codex and Gemini in the model menu (10/30). The conversation carries that agent's logo and name (11/9), and once started it stays with that agent (each agent has its own session; use a new conversation for another agent).
+- In a new conversation, pick the agent from Claude, Codex and Antigravity in the model menu (10/30; Antigravity is built in since 12/30). Gemini CLI and agents the user added also show there when they can be used. The conversation carries that agent's logo and name (11/9), and once started it stays with that agent (each agent has its own session; use a new conversation for another agent).
 - Codex and Gemini run the CLI installed on this computer through the editors' common protocol (ACP) and use its sign-in as it is: Gemini with `gemini --acp`, Codex with the public adapter `codex-acp`.
+- **For Google, Antigravity is the default and Gemini CLI is optional** (12/30). Antigravity is in the list without being added, and the app finds it when it is installed. An Antigravity added earlier continues as the same row, with its conversations and last check kept.
+  - Gemini CLI is offered for new work only when that computer has a Gemini API key (in the app's "API keys" or the environment variables `GEMINI_API_KEY` and `GOOGLE_API_KEY`): new conversations, room invites, debate seats, reviewers, and what the central conversation hands over (chat_open and its review and debate proposals). Without a key, a central request for Gemini CLI is refused, not given to another agent.
+  - Without a key, existing Gemini CLI conversations and Gemini in the room still continue. A Gemini CLI picked earlier stays shown with "No key", and a new conversation cannot be sent with it. The composer says why and where to add the key, and the draft stays.
 - **The app takes care of Codex**: "Connect with ChatGPT" in Codex's "device default sign-in" in Settings › Agents › Agent accounts is enough for Codex to read, create and edit notes with the user's ChatGPT account, with no Node or npm. The installed app carries the adapter, and the app running from the repository (Mac) downloads the same version when it opens the first Codex conversation (11/8). When the app moves to a newer adapter, it replaces the downloaded one in the background, and keeps the old one if the download fails (12/29). It uses the same codex and sign-in as the Codex that answers questions. When this computer has several (the app's download, npm, Homebrew, the ChatGPT app), one whose version was tested for the [isolation](#/about/promises/command-sandbox) comes first. If there is none, the app takes the first one in the order of its own download and then PATH, and the conversation is not isolated (12/30).
-- If the chosen agent is not on this computer, a new conversation starts with the first agent that is installed and signed in. Agents that are not installed show as "Not installed" in the menu; the install command (Gemini) and "Connect with ChatGPT" (Codex) are in Settings › Agents.
+- The lists of agents, models and accounts are those of the computer the conversation runs on (12/30). On a Mac that uses a server, a new conversation set to "This computer" and conversations running on this computer read this computer's lists; the others read the server's. Install and connection under Settings › Agents are for this computer.
+- When no agent was ever picked and Claude cannot be used, a new conversation starts with the first agent that is installed and signed in. A picked agent is never swapped for another when the computer that runs the conversation does not have it; the model menu says why and on which device (12/30). Agents that are not installed show as "Not installed" in the menu; the install command (Antigravity and Gemini CLI) and "Connect with ChatGPT" (Codex) are in Settings › Agents.
 - Creating a note makes an empty note with the app tool `note_new`, then fills it with note edits, so the changed paragraphs go to edit review. When putting a note in a topic moves its folder, the app tools return the path after the move, and reading or editing a note by its old path also tells the current path (12/28).
 - Permission cards, scope, claimed files, edit review and app tools are the same as for Claude. When an agent calls an app tool (such as editing a note) without asking, the app still judges it by the same rules.
 - **Skills and connectors differ by agent** (12/29). The app attaches only the app tools to Codex, Gemini and Antigravity. It does not pass on the skills and connectors kept in Claude Code on the Mac.
@@ -113,7 +129,7 @@ code:
 - Codex and Grok, like Claude, read a message sent during a turn at their next step without cutting off the running command (12/30). If the user stops before it is read, it stays under "Sends next". A message to Gemini, Antigravity or OpenCode, or one with a picture to Grok, waits under "Sends next" and is read when the turn ends. This is also what Gemini CLI does by default.
 - The Plan permission, rewind, the search sub-agent and background commands work only with Claude (the menus of Codex and Gemini do not have them).
 - The agent is called Codex everywhere; ChatGPT is the name of the account the user signs in with.
-- **Adding and deleting agents** (12/14): the "Agents to hand work to" section under Settings › Agents › Agent accounts lists Claude, Codex and Gemini (built in, no delete) and the agents the user added, each with its install and connection state. "＋ Add agent" shows only the ACP CLIs the app knows (Antigravity's `agy acp`, and since 12/30 OpenCode's `opencode acp` and Grok's `grok agent stdio`) that are installed on this computer, and "Add" adds one (12/17). There are no fields for a name, command or arguments. A row of the dialog has a logo, a name, a one-line description and "Add"; the command shows in the table after adding (12/30). An added agent shows like Codex and Gemini in the agent menu of new conversations and of handing over a task, room invites, debate seats, @mentions (@Antigravity) and room_ask. `/debate` also calls an agent that is not in the room by @name.
+- **Adding and deleting agents** (12/14): the "Agents on this computer" table under Settings › Agents › Agent accounts (the server's table when the server is picked, 12/30) lists Claude, Codex and Antigravity (built in) and Gemini CLI (optional), which cannot be deleted, and the agents the user added, each with its install and connection state. "＋ Add agent" shows only the ACP CLIs the app knows (OpenCode's `opencode acp` and Grok's `grok agent stdio`, 12/30) that are installed on this computer, and "Add" adds one (12/17). There are no fields for a name, command or arguments. A row of the dialog has a logo, a name, a one-line description and "Add"; the command shows in the table after adding (12/30). An added agent shows like Codex and Gemini in the agent menu of new conversations and of handing over a task, room invites, debate seats, @mentions (@OpenCode) and room_ask. `/debate` also calls an agent that is not in the room by @name.
   - Install means the command was found; connection is the result of "Check connection", which actually runs ACP initialize and opens a session (connected, sign-in needed, could not connect). Adding checks once by itself, so "not found" no longer shows only when the agent is called.
   - The list lives only in this computer's app settings folder (acp-agents.json); on another device, add it there. An added agent's conversations start at Ask, with no wider limit. A conversation opened with an agent that was later deleted does not fall back to Claude; it says the agent is not in the list.
 - An Antigravity conversation does not follow the user's allow rules for the terminal or auto mode; it asks the app for every tool (12/29). The app leaves the user's settings file as it is and keeps separate settings read only under the app. The user's deny and ask rules still hold.
@@ -164,3 +180,11 @@ code:
   - Why: OpenCode lets the user pick models of many companies (DeepSeek included), and Grok is xAI's CLI. When the user's settings allow everything, both run tools without asking the app, so the app passes settings that make them ask at launch.
   - Revisit when: a new version of either CLI changes how it is made to ask.
   - Source: user decision (12/30, approved in the feedback)
+- **The agent list and connection state are those of the device that runs the conversation, and an agent missing there is never swapped for another.** (2026-12-30)
+  - Why: adding wrote to this computer while the list was read from the server, so an added agent was neither in the list nor in the add dialog.
+  - Revisit when: Settings can manage the agents of another device.
+  - Source: user decision (12/30)
+- **Antigravity is built in, and Gemini CLI is offered for new work only with a Gemini API key (replaces the "Found on this computer" suggestion of 12/14).** (2026-12-30)
+  - Why: Google closed Gemini CLI sign-in for personal accounts, so a Google account needs Antigravity. A Gemini CLI without a key could be picked but not answer. Existing conversations, keys and history are kept, so it is left out of new work only.
+  - Revisit when: Google opens account sign-in for Gemini CLI again, or someone with a company Google account wants Gemini CLI in new conversations.
+  - Source: user decision (12/30)

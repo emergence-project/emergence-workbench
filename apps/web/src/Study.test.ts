@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StudyBook, StudyBookRow, StudyChapter, StudyState } from './api'
-import { chapterBody, chapterName, chapterTag, conceptId, dueLeft, groupsOf, itemsOf, nowIndex, parseOutline, pickTopics, stateOf, topicsOf } from './studyModel'
+import { chapterBody, chapterName, chapterTag, conceptId, dueLeft, groupsOf, itemsOf, nowIndex, parseOutline, pickTopics, planOf, planSays, stateOf, topicsOf } from './studyModel'
 
 const part = (title: string, state: StudyState, ...days: string[]) => ({ title, state, days, notes: 0, todo: [], missing: [] })
 const row = (id: string, parts: ReturnType<typeof part>[], summary?: string): StudyBookRow =>
@@ -62,5 +62,29 @@ describe('주제의 목차와 할 것 (명세 181)', () => {
   })
   it('새로 쓸 노트의 id는 그 이름으로 만들 노트의 id와 같다', () => {
     expect(['비용 산정', 'Zeta lemma', 'Entropy', ''].map(conceptId)).toEqual(['concepts/비용 산정', 'concepts/Zeta lemma', 'Entropy', ''])
+  })
+})
+
+describe('에이전트의 안을 넣은 목차 (명세 181 PR 2)', () => {
+  const ch = (title: string, group?: string): StudyChapter => ({ title, ...(group && { group }), state: '끝', days: ['2026-12-01'], goals: [], read: [], concepts: [], do: [] })
+  const now = [ch('A', 'P'), ch('B', 'P'), ch('C', 'Q')]
+  const marks = (chapters: Parameters<typeof planOf>[1]) => planOf(now, chapters).rows.map((r) => [r.title, r.mark, r.state])
+  it('안에 장이 없으면 지금 목차 그대로다', () => {
+    expect(marks(undefined)).toEqual([['A', undefined, '끝'], ['B', undefined, '끝'], ['C', undefined, '끝']])
+    expect(planSays(planOf(now, undefined), { about: { level: ['x'] } })).toBe('주제 설명을 바꾸는 제안입니다')
+    expect(planSays(planOf(now, undefined), { refs: [{ text: 'x' }] })).toBe('참고 자료를 더하는 제안입니다')
+  })
+  it('더한 장만 제안으로 보이고, 있던 장은 상태와 과목을 잇는다', () => {
+    const d = { chapters: [{ was: 1 }, { title: 'N', group: 'P' }, { was: 2 }, { was: 3 }] }
+    expect(marks(d.chapters)).toEqual([['A', undefined, '끝'], ['N', 'new', '아직'], ['B', undefined, '끝'], ['C', undefined, '끝']])
+    expect(planOf(now, d.chapters).rows.map((r) => r.group)).toEqual(['P', 'P', 'P', 'Q'])
+    expect(planSays(planOf(now, d.chapters), d)).toBe('목차에 장 1개를 더하는 제안입니다')
+  })
+  it('차례를 바꾼 장 하나만 옮김으로, 이름이 바뀐 장은 지금 이름과 함께, 빠진 장은 따로 보인다', () => {
+    expect(marks([{ was: 3 }, { was: 1 }, { was: 2 }])).toEqual([['C', 'move', '끝'], ['A', undefined, '끝'], ['B', undefined, '끝']])
+    const d = { chapters: [{ was: 2, title: 'B2' }, { was: 3 }] }, p = planOf(now, d.chapters)
+    expect(p.rows[0]).toMatchObject({ title: 'B2', was: 'B', mark: 'edit', days: ['2026-12-01'] })
+    expect(p.gone.map((c) => c.title)).toEqual(['A'])
+    expect(planSays(p, d)).toBe('목차를 바꾸는 제안입니다: 제거 1 · 수정 1')
   })
 })

@@ -65,6 +65,10 @@ export interface LocalChats { has(id: string): boolean; list(rid?: string, also?
 const locals = new WeakMap<FastifyInstance, LocalChats>()
 export function setLocalChats(app: FastifyInstance, l: LocalChats): void { locals.set(app, l) }
 
+/** 대화가 돌 컴퓨터가 답하는 목록. ?here=1이면 서버로 넘기지 않는다 */
+const HERE_LISTS = ['/api/agent-chats/cloud', '/api/agent-chats/agents', '/api/agent-chats/models', '/api/agent-chats/extras']
+/** 에이전트의 더하기 · 삭제 · 연결 확인 (routes/acpAgents.ts): 늘 이 컴퓨터의 것이고, ?at=server를 붙인 것만 서버로 넘긴다 (12/30, 설정에서 서버를 고른 때) */
+const acpAtServer = (url: string): boolean => /^\/api\/acp-agents(?:\/|\?|$)/.test(url) && new URL(url, 'http://x').searchParams.get('at') === 'server'
 /** 카드를 여는 길 가운데 대화 id를 주소가 아니라 몸(chat)에 싣는 것 (feedback_add · guide_propose): 이 컴퓨터의 대화면 넘기지 않는다 */
 const CARD_ADDS = ['/api/agent-central/feedback/add', '/api/agent-central/guide/add']
 /**
@@ -157,12 +161,14 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     const pathOnly = req.url.split('?')[0] ?? '', route = req.routeOptions.url ?? pathOnly
     const read = req.method === 'GET' || req.method === 'HEAD'
     const hits = (re: RegExp) => re.test(route) || re.test(pathOnly)
-    if (!isChatPath(route) && !isChatPath(pathOnly)) return
-    if (req.headers['x-rw-agent'] !== undefined && (read ? SCREEN_READ.includes(route) : hits(SCREEN_ONLY))) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
+    const acp = acpAtServer(req.url)
+    if (!acp && !isChatPath(route) && !isChatPath(pathOnly)) return
+    if (req.headers['x-rw-agent'] !== undefined && (read ? SCREEN_READ.includes(route) : acp || hits(SCREEN_ONLY))) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
     // 서버에 온 요청(다른 컴퓨터가 넘긴 것)은 다시 넘기지 않는다
     if (req.headers[DEVICE_KEY_HEADER] !== undefined) return
     const cfg = remote()
-    if (!cfg) return
+    // 서버의 목록을 고치라는 요청을 이 컴퓨터에 하지 않는다 (화면을 연 뒤 서버를 뺀 때)
+    if (!cfg) return acp ? reply.status(409).send({ error: t('서버로 정한 컴퓨터가 없습니다. 이 화면을 다시 여세요', 'No computer is set as the server. Open this screen again') }) : undefined
     const local = locals.get(app)
     // 이 컴퓨터의 대화는 이 컴퓨터에서
     const id = chatIdOf(pathOnly)
@@ -179,8 +185,8 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     if (req.method === 'POST' && KID_ACTS.includes(pathOnly) && localChatIn(req.body, local, 'id')) return
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
-    // 「이 맥」을 고른 새 대화의 클라우드 목록 (명세 154): 연결은 컴퓨터마다다
-    if (pathOnly === '/api/agent-chats/cloud' && new URL(req.url, 'http://x').searchParams.get('here') === '1') return
+    // 「이 맥」에서 돌 대화의 클라우드 (명세 154) · 에이전트 · 모델 · 스킬 목록: 설치와 로그인은 컴퓨터마다다 (12/30: 이 맥에 더한 에이전트가 서버의 목록에 없어 보이지 않았다)
+    if (HERE_LISTS.includes(pathOnly) && new URL(req.url, 'http://x').searchParams.get('here') === '1') return
     // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터로: 이 컴퓨터의 대화이거나 「이 맥」을 고른 새 대화면 여기서 받는다
     if (pathOnly === '/api/agent-chats/files' || pathOnly === '/api/agent-chats/files/crop') { const q = new URL(req.url, 'http://x').searchParams; if (q.get('here') === '1' || local?.has(q.get('chat') ?? '')) return }
     if ((hits(PICK_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정과 클라우드는 사용자가 화면에서만 고릅니다', 'Only you can pick the account or the cloud of a conversation, on the screen') })
@@ -232,6 +238,15 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       const name = cfg.label ?? cfg.machine
       return reply.status(503).send({ error: t(`서버(${name})에 닿지 않습니다. 서버가 켜져 있고 Tailscale이 이어졌는지 보세요. 설정 › 여러 기기로 쓰기에서 대화를 이 컴퓨터에서 돌리게 바꿀 수도 있습니다`, `Cannot reach the server (${name}). Check that it is on and Tailscale is connected, or run conversations on this computer in Settings › Use on several devices`) })
     }
+  })
+
+  // 낱 대화의 답에도 목록(mergeLists)처럼 「이 맥」(local)을 적는다: 화면이 그 대화의 에이전트 · 모델 · 클라우드를 이 컴퓨터에 묻는다.
+  // 전에는 목록에만 적어, 연 대화가 서버에서 도는 것으로 보였다 (12/30)
+  app.addHook('preSerialization', async (req: FastifyRequest, _reply: FastifyReply, payload: unknown) => {
+    if (!payload || typeof payload !== 'object' || !('chat' in payload) || !isChatPath(req.url) || req.headers[DEVICE_KEY_HEADER] !== undefined || !remote()) return payload
+    const c = payload.chat
+    if (!c || typeof c !== 'object' || !('id' in c) || typeof c.id !== 'string' || ('machine' in c && c.machine) || !locals.get(app)?.has(c.id)) return payload
+    return { ...payload, chat: { ...c, local: true } }
   })
 
   // 서버의 대화 알림을 받아 이 컴퓨터 화면에 다시 알린다 (끊기면 1분 안에 다시 잇는다)

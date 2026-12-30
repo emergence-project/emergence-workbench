@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import type { AgentKind, ChatEffort, ModelChoice } from './api'
 import type { Settings } from './ChatComposer'
-import { AGENT_KINDS, AgentChip, agentName, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, pickFamily, readyAgent, useAgentKinds, useComposerAccount, useModels, type ModelFamily } from './AgentPick'
+import { AgentChip, agentName, agentsForNew, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, pickFamily, readyAgent, useAgentKinds, useAgentPlace, useComposerAccount, useModels, type ModelFamily } from './AgentPick'
 import { latestModels } from './modelLines'
 import { agentOf } from './agentKind'
 import { AgentLogo } from './agentLogos'
-import { agentTrouble, TROUBLE_NAME, troubleRoute } from './agentTrouble'
+import { troubleForNew, troubleIn, TROUBLE_NAME, troubleRoute } from './agentTrouble'
 import { accountLabel, KIND_ACCOUNT } from './ClaudeAccountsSettings'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -26,8 +26,8 @@ type Account = ReturnType<typeof useComposerAccount>
 const signedOut = (a: Account) => !!a?.accounts.some((x) => x.id === a.id && !x.login)
 
 /** 지금 고른 모델이 받는 노력. Claude는 effort 칸, Codex는 모델 id 뒤의 깊이(gpt-…/high): 기본 모델이면 실제로 도는 모델의 깊이를 고르면 그 모델로 바뀐다 */
-export function useEfforts(settings: Settings) {
-  const models = useModels(settings.agent)
+export function useEfforts(settings: Settings, here = false) {
+  const models = useModels(settings.agent, here)
   const fam = familyOf(settings.model, models)
   const variants = (fam.family?.variants.length ? fam.family : fam.real)?.variants ?? []
   const deep = variants.length > 1
@@ -43,20 +43,20 @@ function Choice({ on, ui, disabled, onClick, children }: { on: boolean; ui?: str
 
 /**
  * 에이전트 · 모델 · 노력을 한 번에 고르는 알약과 메뉴 (12/23 피드백 「모델 선택창을 깔끔하게」, 할 일 118). 대화 입력란(ChatComposer.tsx)과 작업을 새 대화에 맡기는 창(TaskStart.tsx)이 같은 것을 쓴다 (명세 108).
- * 왼쪽 단을 고르면 오른쪽 단이 바뀌고, 고른 뒤에도 열려 있다(바깥 누르기 · Esc로 닫음). fixed = 이미 시작한 대화라 에이전트는 바꾸지 못한다
+ * 왼쪽 단을 고르면 오른쪽 단이 바뀌고, 고른 뒤에도 열려 있다(바깥 누르기 · Esc로 닫음). fixed = 이미 시작한 대화라 에이전트는 바꾸지 못한다. here = 서버가 아니라 이 컴퓨터에서 도는 대화 (목록이 컴퓨터마다다)
  */
-export function ModelPick({ settings, rid, fixed, onSettings }: { settings: Settings; rid: string; fixed?: boolean; onSettings: Pick }) {
-  const { models, now } = useEfforts(settings)
-  const account = useComposerAccount(settings, rid)
+export function ModelPick({ settings, rid, fixed, here = false, onSettings }: { settings: Settings; rid: string; fixed?: boolean; here?: boolean; onSettings: Pick }) {
+  const { models, now } = useEfforts(settings, here)
+  const account = useComposerAccount(settings, rid, here)
   const agent = agentOf(settings.agent)
-  const kinds = useAgentKinds()
-  const bad = signedOut(account) || !!agentTrouble(kinds?.find((k) => k.id === agent))
+  const kinds = useAgentKinds(here)
+  const bad = signedOut(account) || !!(fixed ? troubleIn : troubleForNew)(kinds, agent)
   const model = familyName(settings.model, models)
   const what = now ? `${model} · ${now}` : model
   return (
     <PopButton pill ui="모델 고르기" tip={t(`에이전트 · 모델 · 노력: ${agentName(agent)} · ${what}`, `Agent · model · effort: ${agentName(agent)} · ${what}`) + (account?.tip ?? '')}
       label={<><AgentLogo agent={agent} /><span className="ac-pop-text">{what}</span>{account?.name && <span className="ac-pop-acct muted" data-ui="입력란 계정">{account.name}</span>}{bad && <span className="turn-dot" role="img" aria-label={t('설정이 덜 됨', 'Setup needed')} />}<span aria-hidden>▾</span></>}>
-      {(close) => <ModelMenu settings={settings} account={account} fixed={fixed} onSettings={onSettings} close={close} />}
+      {(close) => <ModelMenu settings={settings} account={account} fixed={fixed} here={here} onSettings={onSettings} close={close} />}
     </PopButton>
   )
 }
@@ -81,18 +81,20 @@ export function modelLine(value: string, effort: string | undefined, models: Mod
 }
 
 /** noAgent = 에이전트 단 없이 (에이전트가 이미 정해진 방 참가자) */
-export function ModelMenu({ settings, account, fixed, noAgent, onSettings, onReset, close }: { settings: Settings; account: Account; fixed?: boolean; noAgent?: boolean; onSettings: Pick; /** 고른 것을 풀고 앱의 대화 기본 설정을 따르게 (프로젝트의 새 대화 값, StartRows.tsx) */ onReset?(): void; close(): void }) {
-  const { models, fam, list } = useEfforts(settings)
-  const kinds = useAgentKinds()
+export function ModelMenu({ settings, account, fixed, here = false, noAgent, onSettings, onReset, close }: { settings: Settings; account: Account; fixed?: boolean; here?: boolean; noAgent?: boolean; onSettings: Pick; /** 고른 것을 풀고 앱의 대화 기본 설정을 따르게 (프로젝트의 새 대화 값, StartRows.tsx) */ onReset?(): void; close(): void }) {
+  const { models, fam, list } = useEfforts(settings, here)
+  const kinds = useAgentKinds(here), { server } = useAgentPlace(here)
   const now = agentOf(settings.agent)
   // 쓸 수 없어 고르지 않은 에이전트: 고른 것은 그대로 두고 까닭만 아래 줄에 보인다
   const [asked, setAsked] = useState<AgentKind>()
-  const troubleOf = (a: AgentKind) => agentTrouble(kinds?.find((k) => k.id === a))
+  const troubleOf = (a: AgentKind) => (fixed ? troubleIn : troubleForNew)(kinds, a)
   const pickAgent = (a: AgentKind) => {
-    // 로그인한 다른 에이전트가 있으면 로그인하지 않은 것은 골라도 되돌아온다 (readyAgent). 그래서 깔리지 않은 것과 같이 다룬다
+    // 로그인한 다른 에이전트가 있으면 로그인하지 않은 것은 깔리지 않은 것과 같이 다룬다
     if (troubleOf(a) && (troubleOf(a) === 'install' || readyAgent(a, kinds))) return setAsked(a)
     setAsked(undefined)
     if (a !== now) onSettings(agentSwitch(a, settings.trust))
+    // 저절로 고른 것을 누르면 직접 고른 것이 된다: 도는 곳을 바꿔도 따라 바뀌지 않는다
+    else if (!fixed) onSettings({ agent: a })
   }
   // 「기본 모델」은 고르지 않는다 (11/20): 정한 모델로 시작해 여기서 바꾼다. 목록을 받지 못한 에이전트만 그 하나를 보인다
   const all = modelFamilies(models), families = all.some((f) => f.base !== 'default') ? all.filter((f) => f.base !== 'default') : all
@@ -104,9 +106,11 @@ export function ModelMenu({ settings, account, fixed, noAgent, onSettings, onRes
   }
   const about = asked ?? now
   const why = troubleOf(about)
-  const fix: { text: string; to: Route } | undefined = !asked && signedOut(account)
+  const fix: { text: string; to: Route; tip?: string } | undefined = !asked && signedOut(account)
     ? { text: t('로그인 풀림', 'Signed out'), to: troubleRoute(now, 'login') }
-    : why && { text: `${agentName(about)} ${TROUBLE_NAME[why]}`, to: troubleRoute(about, why) }
+    : why && { text: `${agentName(about)} ${TROUBLE_NAME[why]}${server ? ` · ${server}` : ''}`, to: troubleRoute(about, why),
+      // 서버의 목록은 이 컴퓨터의 설정에서 고치지 못한다: 링크로 보내면 이 컴퓨터에 더하고도 그대로다
+      ...(why === 'absent' && server && { tip: t(`${server}의 앱에서 설정 › 에이전트 › 에이전트 계정에 추가하세요`, `Add it in the app on ${server}, under Settings › Agents › Agent accounts`) }) }
   // kind는 「대화 종류 · 계정」: 여기서는 계정 이름만
   const follow = t('설정을 따름', 'Follow settings') + (account ? account.kind.slice(account.kind.indexOf(' · ')) : '')
   const picked = account?.follows ? undefined : account?.accounts.find((x) => x.id === account.id)
@@ -115,8 +119,8 @@ export function ModelMenu({ settings, account, fixed, noAgent, onSettings, onRes
     <div className={`mp-cols${noAgent ? ' two' : ''}`}>
       {!noAgent && <div role="group" aria-label={t('에이전트', 'Agent')}>
         <div className="ac-pop-h">{t('에이전트', 'Agent')}</div>
-        {/* 서버가 알려 준 목록대로: 에이전트가 늘면 이 단만 길어진다 */}
-        {(kinds?.map((k) => k.id) ?? AGENT_KINDS).map((a) => {
+        {/* 서버가 알려 준 목록대로: 에이전트가 늘면 이 단만 길어진다. API 키 없는 Gemini CLI는 고른 때만 보인다 (agentsForNew) */}
+        {agentsForNew(kinds, now).map((a) => {
           const w = fixed ? undefined : troubleOf(a)
           return <Choice key={a} ui="에이전트 고르기" on={now === a} disabled={fixed && now !== a} onClick={() => pickAgent(a)}><AgentChip agent={a} />{w && <span className="ac-key mp-why">{TROUBLE_NAME[w]}</span>}</Choice>
         })}
@@ -150,7 +154,7 @@ export function ModelMenu({ settings, account, fixed, noAgent, onSettings, onRes
       </>}
       <span className="sp" />
       {onReset && <TextButton sm data-ui="앱 기본으로" onClick={onReset}>{t('앱 기본으로', 'Use the app default')}</TextButton>}
-      {fix && <span className="mp-why"><TextButton inherit href={to} onClick={close}>{fix.text}</TextButton></span>}
+      {fix && <span className="mp-why">{fix.tip ? <span data-tip={fix.tip}>{fix.text}</span> : <TextButton inherit href={to} onClick={close}>{fix.text}</TextButton>}</span>}
       <IconButton sm data-ui="에이전트 계정 관리" href={to} onClick={close} aria-label={t('에이전트 설정', 'Agent settings')} data-tip={t('설정 › 에이전트', 'Settings › Agents')}>{fix ? <span className="mp-why">{Icon.settings}</span> : Icon.settings}</IconButton>
     </div>
   </>

@@ -13,6 +13,7 @@ import { now, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
 import { DebateChats, LABELS } from './agentDebate.js'
 import type { Answered } from './agentInfoCard.js'
 import { clip } from './agentPolicy.js'
+import { AGY_ID } from './agyGuard.js'
 import { reviewersFor } from './agentReviewers.js'
 import { inGitBox } from './gitBox.js'
 import { t } from './i18n.js'
@@ -78,16 +79,18 @@ export class ProposeCardChats extends DebateChats {
     return [...new Set(names.map((n) => {
       const x = n.replace(/^@/, ''), low = x.toLowerCase(), a = known.find((k) => k.toLowerCase() === low || roomName(k).toLowerCase() === low) ?? NAMES[low] ?? AgentId.safeParse(low).data
       if (!a || (a.startsWith('x-') && !known.some((k) => k === a))) throw new Error(`there is no agent "${n}". Agents: Claude, Codex, Gemini${known.map((k) => `, ${roomName(k)}`).join('')}`)
+      if (a === 'gemini' && !this.geminiOk()) throw new Error('Gemini CLI takes new work only with a Gemini API key, and there is none on this computer. Name another agent')
       return a
     }))]
   }
+  private geminiOk(): boolean { return this.deps.geminiForNew?.() ?? true }
   /** 검토자: 적은 이름, 없으면 설정의 자동 검토 목록, 그것도 없으면 쓸 수 있는 첫 검토자 */
   private reviewersOf(c: Stored, names?: readonly string[]): Reviewer[] {
     const able = (by: readonly Reviewer[]) => reviewersFor(by, c.agent ?? 'claude-code', this.deps, inGitBox(this.cwdOf(c))).ask.map((a) => a.by)
     if (names?.length) return able(this.kindsOf(names))
     const set = this.deps.settings?.().reviewBy
     if (set?.length) try { return able(set) } catch { /* 고른 검토자를 쓸 수 없으면 아래에서 */ }
-    return able(['codex', 'claude-code', 'gemini']).slice(0, 1)
+    return able(['codex', 'claude-code', AGY_ID, ...(this.geminiOk() ? ['gemini' as const] : [])]).slice(0, 1)
   }
   /** 참가자: 적은 이름, 없으면 이름 없이 연 토론과 같다 (openDebate) */
   private debatersOf(names?: readonly string[]): AgentKind[] {

@@ -46,10 +46,10 @@ async function caseOf(name, run) {
 /** 이 맥의 Claude 로그인 상태를 흉내 낸다. 돌려준 함수로 로그인됨으로 바꾼다 */
 async function fakeLogin(page, login) {
   let now = login
-  await page.route(`${base.origin}/api/agent-chats/agents`, async (route) => {
+  await page.route(`${base.origin}/api/agent-chats/agents*`, async (route) => {
     const res = await route.fetch()
     const body = await res.json()
-    const agents = body.agents.map((a) => a.id === 'claude-code' ? { ...a, installed: true, login: now, ...(now ? { email: 'name@example.com', plan: 'Max' } : {}) } : a)
+    const agents = body.agents.map((a) => a.id === 'claude-code' ? { ...a, installed: true, login: now, ...(now ? { email: 'name@example.com', plan: 'Max' } : {}) } : { ...a, login: false })
     await route.fulfill({ response: res, json: { ...body, agents } })
   })
   return () => { now = true }
@@ -57,13 +57,64 @@ async function fakeLogin(page, login) {
 const row = (page, ui) => page.locator(`[data-ui="${ui}"]`)
 const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` })
 
+await caseOf('codex-only', async page => {
+  let login = false, installed = false, passwordSet = false
+  await page.route(`${base.origin}/api/agent-chats/agents`, route => route.fulfill({ json: { agents: [
+    { id: 'claude-code', name: 'Claude', installed: true, login: true },
+  ] } }))
+  await page.route(`${base.origin}/api/agent-chats/agents?here=1`, route => route.fulfill({ json: { agents: [
+    { id: 'claude-code', name: 'Claude', installed: true, login: false },
+    { id: 'codex', name: 'Codex', installed, login },
+  ] } }))
+  await page.route(`${base.origin}/api/settings/codex`, route => route.fulfill({ json: { installed, login } }))
+  await page.route(`${base.origin}/api/settings/codex/install`, route => {
+    installed = true
+    return route.fulfill({ json: { installed, login } })
+  })
+  await page.route(`${base.origin}/api/app-password`, route => {
+    if (route.request().method() === 'POST') passwordSet = true
+    return route.fulfill({ json: { state: passwordSet ? 'set' : 'none', here: true } })
+  })
+  await page.route(`${base.origin}/api/settings/codex/login`, route => {
+    login = installed && passwordSet
+    return route.fulfill({ json: { installed, login } })
+  })
+  let agent, provider
+  await page.route(`${base.origin}/api/settings/agents`, async route => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    agent = route.request().postDataJSON().agent
+    await route.fulfill({ json: { ...(await (await api.get('/api/settings/agents')).json()), agent } })
+  })
+  await page.route(`${base.origin}/api/settings/ai-key/use`, async route => {
+    provider = route.request().postDataJSON().provider
+    await route.fulfill({ json: { saved: {}, key: { provider } } })
+  })
+  await page.goto(`${base.href}#/start`)
+  await row(page, 'ChatGPT로 연결').waitFor()
+  await shot(page, 'codex-connect')
+  await row(page, 'ChatGPT로 연결').getByRole('button').click()
+  const fields = page.locator('input[type=password]:visible')
+  await fields.nth(0).fill('test-only')
+  await fields.nth(1).fill('test-only')
+  await page.getByRole('button', { name: '비밀번호 정하기', exact: true }).click()
+  await page.getByRole('button', { name: '로그인', exact: true }).waitFor()
+  await fields.first().fill('test-only')
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  await page.getByText('새 대화와 노트 질문에 Codex 사용', { exact: true }).click()
+  await page.getByText('Codex 사용 중', { exact: true }).waitFor()
+  assert.equal(agent, 'codex')
+  assert.equal(provider, 'chatgpt')
+  await row(page, '폴더 고르기 단계').locator('.g.blocked').waitFor()
+  await shot(page, 'codex-ready')
+})
+
 await caseOf('walk-to-end', async (page) => {
   const signIn = await fakeLogin(page, false)
   await page.goto(`${base.href}#/start`)
   await row(page, '시작하기 단계').waitFor()
   // 세 단계가 늘 보이고, 지금 단계(①)만 주황 점 · 주 버튼
   assert.equal(await page.locator('[data-ui="시작하기 단계"] .setup-row').count(), 3)
-  await row(page, 'Claude 로그인 단계').locator('.g.blocked').waitFor()
+  await row(page, 'AI 연결 단계').locator('.g.blocked').waitFor()
   assert.equal(await page.locator('[data-ui="시작하기 단계 버튼"]').count(), 1)
   await page.locator('[data-ui="시작하기 단계 버튼"]:not(:disabled)').waitFor()
   await shot(page, '1-start')
@@ -76,8 +127,8 @@ await caseOf('walk-to-end', async (page) => {
   await shot(page, '2-login-guide')
   signIn()
   await page.waitForURL((u) => u.hash === '#/start', { timeout: 15000 })
-  await row(page, 'Claude 로그인 단계').locator('.g.solved').waitFor()
-  await row(page, 'Claude 로그인 단계').getByText('name@example.com').waitFor()
+  await row(page, 'AI 연결 단계').locator('.g.solved').waitFor()
+  await row(page, 'AI 연결 단계').getByText('name@example.com').waitFor()
   await row(page, '폴더 고르기 단계').locator('.g.blocked').waitFor()
 
   // ② 새 프로젝트 창에서 노트가 없는 폴더를 고르면 예제 노트가 생긴다
@@ -147,6 +198,11 @@ await caseOf('walk-to-end', async (page) => {
   assert.equal(await page.locator('[data-ui="시작하기 건너뛰기"]').count(), 0)
   await shot(page, '8-end')
   assert.equal((await (await api.get('/api/tutorial')).json()).state, 'done')
+  // 「중앙과 이어서 정하기」 (명세 171): 누르면 중앙 대화가 열리고 고른 프로젝트의 이름이 든 말이 보인다
+  await page.locator('[data-ui="중앙과 이어서 정하기"]').click()
+  await page.waitForURL((u) => u.hash.startsWith('#/agent/'))
+  await page.locator('main').getByText(`고른 프로젝트는 「${path.basename(dir)}」입니다`).filter({ visible: true }).first().waitFor()
+  await shot(page, '9-central')
 
   // 설정 › 앱 기본정보의 다시 보기: 진행을 지우고 처음부터 (로그인은 이 맥의 상태라 그대로 됨)
   await page.goto(`${base.href}#/settings/update`)

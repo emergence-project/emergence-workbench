@@ -33,6 +33,7 @@ import { seedPartRecord } from './record-part.mjs'
 import { showCommentCrop } from './comment-crop.mjs'
 import { showCloud } from './cloud-chat.mjs'
 import { moveStudyDays } from './study-days.mjs'
+import { showStudyAsk } from './study-asks.mjs'
 import { emptyTurnLists, failTurnLists, unreadProblem, unreadRefusal } from './turns-empty.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -772,6 +773,7 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, card] } } : body })
       })
     }
+    if (/^study-(draft|adjust)$/.test(name) && done) await showStudyAsk(page, name, done, options.lang === 'en')
     if (name === 'agent-ask-question' && done) {
       // 질문 카드 (피드백 12/23 17:00): 끝난 대화에 질문 셋인 카드 하나와, 하나를 건너뛰고 답한 카드 하나가 있는 것처럼 대화 응답만 바꾼다
       await page.goto('about:blank')
@@ -1305,10 +1307,10 @@ try {
     // 앞 화면(agent-attach)이 같은 주소에서 열어 둔 ＋ 메뉴를 닫고 시작한다 (주소만 바뀌어 다시 읽지 않는다)
     // 계정의 달력 이름 수정 창: 앞 화면(settings-google-calendar)이 같은 주소에서 열어 둔 추가 창을 닫고 시작한다
     // 고친 이력: 앞 화면(feedback-gallery)이 같은 주소에서 열어 둔 크게 보기를 닫고 시작한다
-    // 맡길 에이전트: 앞 화면(settings-account-add)이 같은 주소에서 열어 둔 계정 추가 창을 닫고 시작한다
+    // 기기의 에이전트: 앞 화면(settings-account-add)이 같은 주소에서 열어 둔 계정 추가 창을 닫고 시작한다
     // 라이브러리의 둘 곳: 앞 화면이 같은 주소에서 열어 둔 메뉴나 창을 닫고 시작한다 (명세 172)
     if (name === 'settings-library-cloud' || name === 'settings-papers' || name === 'settings-library-docs') await page.keyboard.press('Escape')
-    if (name === 'agent-element-chip' || name === 'agent-answer-steps' || name === 'agent-pick-send' || name === 'agent-central-changes' || name === 'settings-google-calendar-rename' || name === 'feedback-revised' || name === 'settings-acp-agents') await page.keyboard.press('Escape')
+    if (name === 'agent-element-chip' || name === 'agent-answer-steps' || name === 'agent-pick-send' || name === 'agent-central-changes' || name === 'settings-google-calendar-rename' || name === 'feedback-revised' || name === 'settings-acp-agents' || name === 'settings-account-add') await page.keyboard.press('Escape')
     for (const c1 of [click ?? []].flat()) {
       const on = c1.startsWith('+')
       const c0 = on ? c1.slice(1) : c1
@@ -1453,8 +1455,8 @@ try {
     // 대화는 줄 아래에 열려 첫 화면 밖이라, 그 바뀐 곳부터 보이게 내린다
     // 상태별 모양 (12/5): 밝게 판의 머리부터
     if (name === 'about-parts-states') await page.locator('[data-ui="상태별 모양"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 상태별 모양까지 내리지 못함`))
-    // 맡길 에이전트 (12/14): 위 계정 표 · API 키가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
-    if (name === 'settings-acp-agents') await page.locator('[data-ui="맡길 에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="맡길 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 맡길 에이전트까지 내리지 못함`))
+    // 기기의 에이전트 (12/14): 위 계정 표가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
+    if (name === 'settings-acp-agents') await page.locator('[data-ui="에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="기기의 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 기기의 에이전트까지 내리지 못함`))
     if (name === 'feedback-wait') await page.locator('[data-ui="합치기 요청"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 합치기 요청 단추까지 내리지 못함`))
     if (name === 'feedback-partly-done') await page.locator('[data-ui="통과한 조건 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 통과한 조건 승인까지 내리지 못함`))
     if (name === 'feedback-user-check') await page.locator('.fbp-foot [data-ui="처리 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 확인 · 닫기까지 내리지 못함`))
@@ -1864,6 +1866,7 @@ try {
       if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
       if (name === 'phone-env-tools') await phone.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
+      if (name === 'phone-study-draft' && done) await showStudyAsk(phone, name, done, options.lang === 'en')
       const refill = name.endsWith('-turns-empty') ? await emptyTurnLists(phone) : name.endsWith('-unread') ? await failTurnLists(phone) : null
       const at = name.startsWith('phone-app-link-') ? await seedAppLink(phone, name, { base, lang: options.lang, root }) : base
       await phone.goto(at + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))

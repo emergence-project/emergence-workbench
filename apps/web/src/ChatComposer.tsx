@@ -10,12 +10,13 @@ import { Icon } from './icons'
 import { isAppFiles } from './appFiles'
 import { RepoPathContext } from './repoPaths'
 import { qk } from './queries'
-import { href } from './router'
+import { href, type Route } from './router'
 import { useDismiss } from './useDismiss'
 import { cropSrc } from './attachCrop'
 import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, imageSrc, useInbox, withNote } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { capturePart } from './screenCapture'
+import { useAgentPlace } from './AgentPick'
 import { placeOf, readableHash, screenLine } from './screenView'
 import { fileAttaches, splitFiles, uploadFiles } from './chatFiles'
 import type { UploadTo } from './api/agentChats'
@@ -29,6 +30,7 @@ import { imageType, useFileDrop } from './chatDrop'
 import { linksIn, pastedText } from './chatPaste'
 import { ROUTE_NAME } from './AppLinkText'
 import { CaretMenu, menuAt, useCaretMenu, type MenuPick } from './parts/CaretMenu'
+import { TextButton } from './parts/Button'
 import { PopButton } from './parts/PopButton'
 import type { Trust } from './chatTrust'
 import { APP_HINT, CENTRAL_HINT, TRUST_HINT, TRUST_NAME, TrustMenu } from './TrustMenu'
@@ -123,8 +125,10 @@ export function fillDraft(keep: string, text: string) {
 /** 같은 대화의 다른 입력란(그림 + 대화 창)에서 쓴 글을 이 대화의 입력란들이 다시 읽게 한다 (창을 닫을 때, PictureChat) */
 export const syncDraft = (keep: string) => window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 
-export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust: hideTrust, cloud, keep, upTo }: {
+export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust: hideTrust, cloud, keep, upTo, hold }: {
   rid: string
+  /** 지금은 보내지 못하는 까닭과 고칠 곳 (API 키 없는 Gemini CLI의 새 대화, agentTrouble.ts holdNew). 글과 고른 것은 그대로 둔다 */
+  hold?: { text: string; to?: Route }
   /** 붙인 파일을 올릴 곳 (chatFiles.ts) */
   upTo?: UploadTo
   /** 보내지 않은 글을 둘 이름 (없으면 두지 않는다) */
@@ -232,7 +236,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const topics = useQuery({ queryKey: qk.topics(rid), queryFn: () => api.research(rid).topics(), enabled: research && menu?.kind === '@' }).data
   // 맥의 Claude Code 스킬 · 커넥터 (10/21 22:40): / 메뉴 · @ 메뉴에 함께 보인다. 이 대화가 받는 저장소 스킬도 (12/5 할 일 32). Claude가 아니면 그 에이전트가 읽는 저장소 스킬만 (12/29)
   const agent = agentOf(settings.agent), claude = isClaude(agent)
-  const extras = useQuery({ queryKey: qk.agentExtras(rid, agent), queryFn: () => agentChatsApi.extras(rid, agent), enabled: !!menu, staleTime: 60_000 }).data
+  const at = useAgentPlace(upTo?.here)
+  const extras = useQuery({ queryKey: qk.agentExtras(rid, agent, at.here), queryFn: () => agentChatsApi.extras(rid, agent, at.here), enabled: !!menu, staleTime: 60_000 }).data
   // 앱 고치기 대화의 @ 파일은 그 대화의 작업 폴더에서 (12/23, appFiles.tsx). 새 대화는 아직 작업 폴더가 없다
   const chatFiles = useContext(RepoPathContext)?.rid, filesRid = research ? rid : isAppFiles(chatFiles) ? chatFiles : undefined
   const tree = useQuery({ queryKey: qk.repoTree(filesRid ?? ''), queryFn: () => api.research(filesRid ?? '').repoTree(), enabled: !!filesRid && menu?.kind === '@' && (menu.query.length >= 2) }).data
@@ -323,7 +328,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
     const v = bulletsToMarkdown(value.trim())
     // 글이 없어도 첨부가 있으면 보낸다 (12/24 피드백 「첨부만으로는 보내지지 않음」)
-    if ((!v && !attach.length && !images.length) || busy) return
+    if ((!v && !attach.length && !images.length) || busy || hold) return
     if (v.length > CHAT_TEXT_MAX) return setFail(t(`글이 너무 깁니다: ${v.length.toLocaleString()}자. 한 번에 ${CHAT_TEXT_MAX.toLocaleString()}자까지 보냅니다`, `The message is too long: ${v.length.toLocaleString()} characters. Up to ${CHAT_TEXT_MAX.toLocaleString()} at a time`))
     setBusy(true); setFail(null)
     try {
@@ -410,7 +415,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         {menu && <CaretMenu box={box} picks={picks} hi={caretMenu.hi} setHi={caretMenu.setHi} command={menu.kind === '/'} ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}
           none={menu.kind === '@' ? (menu.query ? t('맞는 것이 없습니다', 'Nothing matches') : claude ? t('노트 · 주제 · 커넥터 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note, topic or connector name (files from two letters)') : t('노트 · 주제 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note or topic name (files from two letters)')) : t('맞는 명령이 없습니다', 'No matching command')} />}
       </div>
-      {shownFail && <span className="error-text ac-hint">{shownFail}</span>}{room?.hint(text)}
+      {hold && <span className="error-text ac-hint" data-ui="보내지 못하는 까닭">{hold.text}{hold.to && <> <TextButton sm href={href(hold.to)}>{t('API 키 넣기', 'Add an API key')}</TextButton></>}</span>}{shownFail && <span className="error-text ac-hint">{shownFail}</span>}{room?.hint(text)}
       {picking && <ElementPicker title={t('화면 고르기', 'Pick on screen')} hint={t('화면 한 곳을 누르면 보낼 곳을 고릅니다 · Esc 취소', 'Click a part of the screen, then choose where it goes · Esc to cancel')}
         skip=".ac-composer" onPick={(p) => { setPicking(false); setSendAt(p) }} onCancel={() => setPicking(false)} />}
       {sendAt && <PickSendMenu at={sendAt} first="chat" chat onCancel={() => setSendAt(null)} onChoose={(d) => {
@@ -449,12 +454,12 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}
         {place}
-        {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} onSettings={onSettings} />}
+        {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} here={!!upTo?.here} onSettings={onSettings} />}
         </>}
         <span className="sp" />
         {stopping
           ? <button className="ac-send stop" data-ui="대화 멈추기" data-tip={t('멈추기 (Esc)', 'Stop (Esc)')} aria-label={t('멈추기', 'Stop')} onClick={onStop}><span className="ac-stop-sq" aria-hidden /></button>
-          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || (!text.trim() && !attach.length && !images.length && !shooting)} onClick={() => void submit()}>{Icon.up}</button>}
+          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || !!hold || (!text.trim() && !attach.length && !images.length && !shooting)} onClick={() => void submit()}>{Icon.up}</button>}
       </div>
     </div>
   )

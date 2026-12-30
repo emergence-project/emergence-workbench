@@ -1,4 +1,5 @@
 import { conceptFileNameOf, conceptIdOfFile } from '@rw/core'
+import type { StudyDraft, StudyDraftChapter } from '@rw/core/contract/studyCard'
 import type { StudyBook, StudyBookRow, StudyChapter, StudyRead, StudyState } from './api'
 import { monthDay } from './format'
 import { t } from './i18n'
@@ -62,10 +63,10 @@ export function pickTopics(topics: Topic[], o: { q: string; state: TopicState | 
 }
 
 /** 목차의 과목 하나와 그 장들. at은 파일에서의 차례 */
-export interface Group { name?: string; chapters: { c: StudyChapter; at: number; /** 과목 안에서 몇 번째 */ no: number }[] }
+export interface Group<T = StudyChapter> { name?: string; chapters: { c: T; at: number; /** 과목 안에서 몇 번째 */ no: number }[] }
 /** 같은 과목의 장을 모은다. 과목을 적은 장이 하나도 없으면 묶음 하나 */
-export function groupsOf(chapters: StudyChapter[]): Group[] {
-  const by = new Map<string, Group>()
+export function groupsOf<T extends { group?: string }>(chapters: T[]): Group<T>[] {
+  const by = new Map<string, Group<T>>()
   chapters.forEach((c, at) => {
     const key = c.group ?? '', g = by.get(key) ?? { ...(c.group && { name: c.group }), chapters: [] }
     g.chapters.push({ c, at, no: g.chapters.length + 1 })
@@ -120,3 +121,38 @@ export type ChapterBody = Omit<ReturnType<typeof chapterBody>, 'was'> & { was?: 
 /** 새로 쓸 노트의 id: 그 이름으로 노트를 만들면 생기는 id와 같다 (서버 libraryNotes.ts newConceptMdId). 쓸 수 없는 이름이면 빈 글 */
 export const conceptId = (title: string) => conceptIdOfFile(`concepts/${conceptFileNameOf(title)}.md`) ?? ''
 export const shortNames = (authors: string[]) => (authors.length > 2 ? `${authors[0]} ${t('외', 'et al.')}` : authors.join('–'))
+
+/** 에이전트의 안을 넣은 목차의 한 줄 (명세 181 PR 2). mark가 없으면 지금과 같다. was = 이름이 바뀌었을 때의 지금 이름 */
+export interface PlanRow { title: string; group?: string; goals: string[]; state: StudyState; days: string[]; mark?: 'new' | 'edit' | 'move'; was?: string }
+export interface Plan { rows: PlanRow[]; gone: StudyChapter[] }
+
+/** 차례가 그대로인 것 가운데 가장 많은 것: 나머지만 「옮김」으로 보인다 */
+function kept(was: number[]): Set<number> {
+  const best: number[][] = []
+  was.forEach((x, i) => { const before = best.slice(0, i).filter((b) => b.at(-1)! < x).reduce<number[]>((a, b) => (b.length > a.length ? b : a), []); best.push([...before, x]) })
+  return new Set(best.reduce<number[]>((a, b) => (b.length > a.length ? b : a), []))
+}
+/** 안의 장들을 지금 목차에 넣어 본다. 안에 장이 없으면 지금 목차 그대로다 */
+export function planOf(now: StudyChapter[], chapters: StudyDraftChapter[] | undefined): Plan {
+  if (!chapters) return { rows: now.map((c) => ({ title: c.title, ...(c.group && { group: c.group }), goals: c.goals, state: c.state, days: c.days })), gone: [] }
+  const used = chapters.flatMap((c) => (c.was ? [c.was] : [])), still = kept(used)
+  return {
+    gone: now.filter((_, i) => !used.includes(i + 1)),
+    rows: chapters.map((d): PlanRow => {
+      const c = d.was ? now[d.was - 1] : undefined
+      const title = d.title ?? c?.title ?? '', group = d.group ?? c?.group, goals = d.goals ?? c?.goals ?? []
+      const base = { title, ...(group && { group }), goals, state: c?.state ?? '아직' as const, days: c?.days ?? [] }
+      if (!c) return { ...base, mark: 'new' }
+      const edit = title !== c.title || (group ?? '') !== (c.group ?? '') || JSON.stringify(goals) !== JSON.stringify(c.goals)
+      return { ...base, ...(edit ? { mark: 'edit' as const } : !still.has(d.was!) && { mark: 'move' as const }), ...(title !== c.title && { was: c.title }) }
+    }),
+  }
+}
+/** 하단 띠의 한 줄: 「목차에 장 1개를 더하는 제안입니다」 */
+export function planSays(p: Plan, d: StudyDraft): string {
+  const n = (m: PlanRow['mark']) => p.rows.filter((r) => r.mark === m).length
+  const parts = [[n('new'), t('추가', 'added')], [p.gone.length, t('제거', 'removed')], [n('edit'), t('수정', 'edited')], [n('move'), t('이동', 'moved')]].filter(([k]) => k)
+  if (!parts.length) return d.refs?.length && !d.about ? t('참고 자료를 더하는 제안입니다', 'This proposal adds references') : t('주제 설명을 바꾸는 제안입니다', 'This proposal changes the description')
+  if (parts.length === 1 && n('new')) return t(`목차에 장 ${n('new')}개를 더하는 제안입니다`, `This proposal adds ${n('new')} chapter${n('new') === 1 ? '' : 's'}`)
+  return t(`목차를 바꾸는 제안입니다: ${parts.map(([k, w]) => `${w} ${k}`).join(' · ')}`, `This proposal changes the outline: ${parts.map(([k, w]) => `${k} ${w}`).join(' · ')}`)
+}

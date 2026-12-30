@@ -10,6 +10,7 @@ import { ScreenCard } from './screenCard.js'
 import { TaskCard } from './taskCard.js'
 import { CanonCard } from './canon.js'
 import { TopicCard } from './topicCard.js'
+import { StudyCard } from './studyCard.js'
 import { MovedLine } from './agentMove.js'
 import { EnvCard } from './envAsk.js'
 import { AcceptCard } from './acceptCard.js'
@@ -236,6 +237,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
   CanonCard,
   /** 작업 제안 카드 「작업을 만들까요?」 (12/26, contract/taskCard.ts) */
   TaskCard,
+  /** 공부 주제의 초안 · 목차 조율 (명세 181 PR 2, contract/studyCard.ts) */
+  StudyCard,
   /** 에이전트가 부품으로 조립한 카드 (명세 176, contract/screenCard.ts) */
   ScreenCard,
   /** 에이전트가 옮긴 노트와 「되돌리기」 (12/28, contract/agentMove.ts) */
@@ -518,9 +521,11 @@ export const ChatModels = z.object({ models: z.array(ModelChoice) }).strict()
 export const AcpCheck = z.object({ at: z.string(), state: z.enum(['ok', 'login', 'error']), error: z.string().optional() }).strict()
 export const ChatAgents = z.object({
   agents: z.array(z.object({ id: AgentId, name: z.string(), installed: z.boolean(), version: z.string().optional(), login: z.boolean().optional(), install: z.string().optional(), bundled: z.boolean().optional(), key: z.literal(true).optional(), email: z.string().optional(), plan: z.string().optional(),
+    /** 더하지 않아도 있는 ACP 에이전트 · 새 일에는 권하지 않고 이미 있는 대화만 잇는 에이전트 (키 없는 Gemini CLI) */
+    builtin: z.literal(true).optional(), existingOnly: z.literal(true).optional(),
     custom: z.literal(true).optional(), command: z.string().optional(), checked: AcpCheck.optional() }).strict()),
 }).strict()
-/** 설정 › 에이전트 › 맡길 에이전트: 사람이 더하는 ACP 에이전트. 앱이 아는 목록(KNOWN_ACP)의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정한다 (12/17 사용자: 직접 입력 칸 없이) */
+/** 설정 › 에이전트 › 에이전트 계정: 사람이 더하는 ACP 에이전트. 앱이 아는 목록(KNOWN_ACP)의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정한다 (12/17 사용자: 직접 입력 칸 없이) */
 export const AcpAgentAddBody = z.object({ name: z.string().regex(CUSTOM_AGENT_NAME) }).strict()
 /** 이 컴퓨터에서 찾은, 아직 더하지 않은 알려진 ACP CLI (추가 창의 「이 컴퓨터에서 찾음」) */
 export const AcpAgentFound = z.object({ found: z.array(z.object({ name: z.string(), command: z.string(), args: z.array(z.string()) }).strict()) }).strict()

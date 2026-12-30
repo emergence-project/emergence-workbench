@@ -135,6 +135,8 @@ export const qk = {
   /** 대화 작업 폴더의 시안 파일 (11/19). agent-chats 아래라 대화 알림 때 함께 다시 받는다 */
   agentMockups: (dir: string) => ['agent-chats', 'mockups', dir] as const,
   agentWork: ['agent-work'] as const,
+  /** 에이전트와 정하거나 조율하는 중인 공부 주제 (명세 181 PR 2) */
+  studyTalks: ['study-talks'] as const,
   /** 답을 기다리는 정본 후보 카드 (명세 156): 대화가 카드를 열고 닫을 때와 노트가 바뀔 때 다시 받는다 */
   canonCards: (rid: string) => ['canon-cards', rid] as const,
   /** 터미널 세션(터미널에서 띄운 Claude Code · Codex)의 상태 (훅, 10/30) */
@@ -144,9 +146,11 @@ export const qk = {
   /** 설정 › 에이전트 › 환경의 폴더 (EnvFolders.tsx) */
   envFolders: ['env-folders'] as const,
   /** 고를 수 있는 모델 (맥의 Claude Code에게 묻는다. 대화 알림으로 다시 받지 않게 agent-chats 밖에 둔다) */
-  agentModels: (agent = 'claude-code') => ['agent-models', agent] as const,
+  agentModels: (agent = 'claude-code', here = false) => ['agent-models', agent, ...(here ? ['here'] : [])] as const,
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini, 10/30) */
   agentKinds: ['agent-kinds'] as const,
+  /** 서버를 쓰는 맥에서 이 컴퓨터의 것. agentKinds를 다시 읽으면 함께 다시 읽는다 (앞부분이 같다) */
+  agentKindsHere: ['agent-kinds', 'here'] as const,
   /** 설정 › 에이전트 (에이전트마다 시작 권한 · 하는 일, 저절로 검토) */
   agentSettings: ['agent-settings'] as const,
   claudeAccounts: ['claude-accounts'] as const,
@@ -158,7 +162,7 @@ export const qk = {
   devices: ['devices'] as const,
   /** 설정 › 고급 › 「여러 기기로 쓰기」 (12/2, multiDevice.ts) */
   multiDevice: ['multi-device'] as const,
-  agentExtras: (rid: string, agent: string) => ['agent-extras', rid, agent] as const,
+  agentExtras: (rid: string, agent: string, here = false) => ['agent-extras', rid, agent, ...(here ? ['here'] : [])] as const,
   /** 앱 피드백 (설정 폴더의 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   feedback: ['feedback'] as const,
   /** 소개 절 확인 기록 (about.yaml, 11/11 안 C′): 피드백 알림에 같이 다시 받는다 */
@@ -262,7 +266,7 @@ export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   // 플러그인을 설치 · 제거하면 그 기능의 자리(사이드바 줄 · 내 차례 · 홈의 수)가 바뀐다. App.tsx가 invalidatePluginChange로 따로 다시 받는다
   if (e.type === 'plugins') return []
   // 앱 고치기 대화의 피드백 화면은 slowInvalidationKeys가 (자주 오므로 느리게)
-  if (e.type === 'agent-chat') return [qk.agentChatLists, ...(e.id ? [qk.agentChat(e.id)] : [qk.agentChats]), qk.agentWork, ...(e.research.startsWith('_') ? [] : [qk.canonCards(e.research)])]
+  if (e.type === 'agent-chat') return [qk.agentChatLists, ...(e.id ? [qk.agentChat(e.id)] : [qk.agentChats]), qk.agentWork, ...(e.research === APP_RID ? [] : [qk.studyTalks]), ...(e.research.startsWith('_') ? [] : [qk.canonCards(e.research)])]
   const keys = projectKeys(e)
   // research는 프로젝트 키 전체라 현황도 들어 있다
   return e.type === 'research' ? keys : [...keys, qk.status(e.research), qk.changes(e.research)]
