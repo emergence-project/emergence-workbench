@@ -312,7 +312,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     const use = input.keeper
     const link = use && claudeLink({
       root: use.root, ...(held && again && { attach: { keeper: held, from: again.from } }), ...(input.appChat && { onSpawned: yieldCpu }),
-      onOpen: (k) => use.opened(k, shapeOf({ sandbox, disallowed: disallowedTools, soon: [use.guide, toolsOf(mcp), claudeExecutable() ?? bundledClaudeVersion()] }), (): KeepState => ({ ...unread.kept, notes: [...allowed], ...(resumed && { resumed }) })),
+      onOpen: (k) => use.opened(held ? { id: k.id, ack: (n) => k.ack(n), restBase: () => k.restBase(), detach: (quit) => k.detach(quit), caught: link!.caught } : k, shapeOf({ sandbox, disallowed: disallowedTools, soon: [use.guide, toolsOf(mcp), claudeExecutable() ?? bundledClaudeVersion()] }), (): KeepState => ({ ...unread.kept, notes: [...allowed], ...(resumed && { resumed }) })),
     })
     if (link) input.signal.addEventListener('abort', () => { if (input.signal.reason === RENEW) link.cut() }, { once: true })
     const q = query({
@@ -394,7 +394,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         if (m.type === 'system' && m.subtype === 'init' && m.session_id) live = m.session_id
         const line = link && m.uuid ? link.numberOf(m.uuid) : undefined
         const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage }; context_usage?: unknown; error?: unknown }
-        if (noticeOnly(msg)) continue
+        if (noticeOnly(msg)) { link?.took(line); continue }
         // 계정마다 한도 (11/20 시안 4절): 이 계정 폴더의 값으로 적어 둔다 (설정 › 에이전트 › 에이전트 계정과 기기관리)
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         // 콘솔 계정의 이번 달 추정 지출 (11/30): 이 계정 폴더의 값에 이 세션이 늘린 만큼 더한다 (agentSpend.ts)
@@ -426,6 +426,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           if (!input.inbox) done()
         }
         if (line !== undefined) yield { type: 'line', n: line }
+        link?.took(line)
       }
     } catch (e) {
       // 로그인 만료: 실패 결과 뒤에 SDK가 같은 글을 다시 던진다. 이미 알렸으면 그대로 끝내고(앱의 비정상 종료가 아니다), 결과 없이 끝났으면 안내로 바꾼다

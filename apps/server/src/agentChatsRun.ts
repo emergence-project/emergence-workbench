@@ -35,7 +35,7 @@ import { boxedCommand, boxedResult, trimBoxed } from './agentBoxedLog.js'
 import { editOf, commandEdits, fileEditOf, noteConcept, todosOf } from './agentItems.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
 import { type Answer, CLOSING, keptPlan, LIVE, MAX_TEXT, RENEW, type Session, type Stored, keyOf, now, STALE_MS } from './agentChatsBase.js'
-import { changeOf, type Keep, KEEP_STEADY_MS } from './agentKeep.js'
+import { changeOf, COUNTED, type Keep, KEEP_STEADY_MS } from './agentKeep.js'
 import { dropKeeper, sweepKeepers } from './agentKeeper.js'
 import { SELF_TURN } from './agentOriginAsks.js'
 import { limitLeft } from './agentMockupAsk.js'
@@ -133,8 +133,9 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
     /** 벽이 달라진 대화 (renew): 도는 명령과 계산이 끝나면 닫는다. 쉬는 대화도 같다 */
     let cutAsk = false // 허락을 기다리는 호출이 있는 채 끊었다
     const held = new Set<string>() // 벽이 달라진 뒤 허락을 물어 답 없이 붙들어 둔 호출
+    let behind = false // 꺼진 사이의 사건을 다 받지 않았다: 그사이 시작한 명령을 아직 모른다
     const renewIfQuiet = () => {
-      if (!session.renew || (c.tasks ?? 0)) return
+      if (!session.renew || behind || session.left || abort.signal.aborted || (c.tasks ?? 0)) return
       // 도구는 부른 차례로 돈다: 허락을 기다리는 호출과 그 뒤의 명령은 아직 돌지 않는다 (뒤의 것이 함께 돈다면 읽기만 하는 명령이다)
       for (const x of running.values()) {
         if (x.sub) continue
@@ -371,7 +372,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
       // 지킴이 (명세 162): 모든 에이전트. 스위치를 꺼도 이미 도는 것에는 붙고, 차례를 마치면 닫는다
       const keeper: RunInput['keeper'] = box && (again || box.on()) ? {
         root: box.root, guide: JSON.stringify(guide),
-        ...(again && { attach: { id: again.id, from: again.n, jobs: (c.jobs ?? []).filter((j) => j.state === 'running'), ...(again.state && { state: again.state }) } }),
+        ...(again && { attach: { id: again.id, from: again.n, ...(again.part && { part: again.part }), jobs: (c.jobs ?? []).filter((j) => j.state === 'running'), ...(again.state && { state: again.state }) } }),
         save: () => this.write(c),
         opened: (k, shape, state, from = 0) => {
           attached = true
@@ -385,7 +386,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
           if (!again) return
           setTimeout(() => { if (c.keep === again && !session.left) { delete again.tries; this.write(c) } }, KEEP_STEADY_MS).unref()
           const change = changeOf(again.shape, shape, Date.parse(again.at))
-          if (change === 'now') { session.renew = renewIfQuiet; renewIfQuiet() } else if (change || !box.on()) session.stale = true
+          if (change === 'now') { session.renew = renewIfQuiet; behind = !!k.caught; if (behind) void k.caught!.then(() => { behind = false; renewIfQuiet() }); else renewIfQuiet() } else if (change || !box.on()) session.stale = true
           if (!abort.signal.aborted && !LIVE.has(c.state)) this.idleLater(c, session, session.stale && this.settled(c) ? STALE_MS : undefined)
         },
       } : undefined
@@ -421,7 +422,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
         if (session.left) break // 앱이 닫힌다: 여기부터는 다시 켜진 앱이 받는다
         session.last = Date.now()
         // 이 사건과 함께 적히게 먼저 옮긴다. 차례 끝은 아래에서 다 기다린 뒤에: 그 전에 꺼지면 다시 받아야 차례가 끝난다
-        if (e.n !== undefined && c.keep && e.type !== 'result') c.keep.n = e.n
+        if (c.keep && e.type !== 'result') { if (e.n !== undefined) { c.keep.n = e.n; delete c.keep.part } else if (COUNTED.has(e.type)) c.keep.part = (c.keep.part ?? 0) + 1 }
         if (e.type === 'session') { this.sessionOpened(c, e, sandboxed && sandboxUp); if (!again && !rested) { rested = true; session.keeper?.rest() } continue } // 연 때의 한 번만: 차례마다 오는 말이라, 뒤에서 도는 계산까지 쉬는 것으로 적힌다
         if (e.type === 'mark') { c.lastMark = e.uuid; continue }
         if (e.type === 'notice') { this.push(c, { kind: 'notice', at: now(), text: e.text.slice(0, MAX_TEXT), ...(e.warn && { warn: true }) }); continue } // 답변도 차례도 아니다: 쉬는 대화를 도는 중으로 바꾸지 않는다
@@ -473,7 +474,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
           if (app?.snapshot) c.snap = await app.snapshot(p.repo).catch(() => c.snap)
           touched = new Set()
           if (session.left) break
-          if (e.n !== undefined && c.keep) c.keep.n = e.n
+          if (e.n !== undefined && c.keep) { c.keep.n = e.n; delete c.keep.part }
           this.push(c, { kind: 'result', at: now(), ok: e.ok, ...(e.cost !== undefined && { cost: e.cost }), ...(e.spent !== undefined && { spent: e.spent }), ...(e.seconds !== undefined && { seconds: e.seconds }), ...(e.tokens && { tokens: e.tokens }), ...(e.context && { context: e.context }), ...(e.breakdown && { breakdown: e.breakdown }) })
           if (e.breakdown) dropOlderBreakdowns(c.items)
           // 멈춤으로 끊긴 차례: 오류가 아니다. 에이전트는 열어 두어 다음 지시가 맥락을 이어 간다

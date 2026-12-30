@@ -49,7 +49,7 @@ export function registerChatMcp(app: FastifyInstance, make: (appChat?: string, c
   return (o) => {
     const a = app.server.address()
     if (!a || typeof a === 'string') return undefined
-    const key = o.key ?? crypto.randomBytes(24).toString('hex')
+    const key = o.key || crypto.randomBytes(24).toString('hex')
     open.set(key, o)
     const host = a.family === 'IPv6' ? `[${a.address === '::' ? '::1' : a.address}]` : a.address === '0.0.0.0' ? '127.0.0.1' : a.address
     const origin = `http://${host}:${a.port}`

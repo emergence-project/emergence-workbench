@@ -31,11 +31,18 @@ export function leftover(l: string, seenBefore: boolean, open: boolean): { answe
   return seenBefore ? 'drop' : 'pass'
 }
 
+/** SDK가 넘기지 않고 삼키는 줄이 있어도 이만큼 뒤에는 다 읽은 것으로 본다 */
+const CAUGHT_MS = 5_000
+
 export interface ClaudeLink {
   spawn: (o: SpawnOptions) => SpawnedProcess
   /** SDK가 준 메시지의 줄 번호 (uuid로 찾는다). 대화 파일에 적은 뒤 keeper.ack에 준다 */
   numberOf: (uuid: string) => number | undefined
   keeper: () => Keeper | undefined
+  /** 그 줄의 사건을 대화가 다 처리했다 */
+  took: (n: number | undefined) => void
+  /** 다시 붙었을 때: 꺼진 사이의 줄을 다 처리했다 */
+  caught: Promise<void>
   /** 에이전트를 바로 끝낸다. SDK의 중단은 입력을 닫고 2초를 더 기다리므로, 그동안 옛 벽으로 새 명령을 돌릴 수 있다 */
   cut: () => void
   /** 대화를 닫는다. 아직 뜨는 중이면 뜬 뒤에 닫는다 */
@@ -46,6 +53,11 @@ export interface ClaudeLink {
 export function claudeLink(o: { root: string; attach?: { keeper: Keeper; from: number }; onOpen?: (k: Keeper) => void; onSpawned?: (pid: number) => void }): ClaudeLink {
   let keeper: Keeper | undefined, closed = false
   const numbers = new Map<string, number>()
+  /** 꺼진 사이의 줄(uuid가 있는 것) 가운데 아직 처리하지 않은 것. all = 다 받았다 */
+  const missed = new Set<number>()
+  let all = false, catchUp!: () => void
+  const caught = new Promise<void>((ok) => { catchUp = ok })
+  const check = () => { if (all && !missed.size) catchUp() }
   const spawn = (cmd: SpawnOptions): SpawnedProcess => {
     const events = new EventEmitter(), stdout = new PassThrough()
     const early: (() => void)[] = []
@@ -83,10 +95,15 @@ export function claudeLink(o: { root: string; attach?: { keeper: Keeper; from: n
       }
       // 앞의 앱이 이미 적은 줄 가운데 답이 없는 요청
       if (o.attach) for (const x of k.hello.open) if (x.n <= o.attach.from) old(x.n, x.l)
+      if (!o.attach || k.hello.last <= o.attach.from) all = true
+      else setTimeout(catchUp, CAUGHT_MS).unref()
+      check()
       k.listen({
         line: (n, l) => {
-          if (o.attach && n <= k.hello.last && !old(n, l)) return
-          const id = read(l).uuid
+          const late = !!o.attach && n <= k.hello.last, pass = !late || old(n, l), id = read(l).uuid
+          if (late && pass && id) missed.add(n)
+          if (late && n === k.hello.last) { all = true; check() }
+          if (!pass) return
           if (id) numbers.set(id, n)
           stdout.write(`${l}\n`)
         },
@@ -98,5 +115,6 @@ export function claudeLink(o: { root: string; attach?: { keeper: Keeper; from: n
     // Object.assign은 그때의 값으로 베낀다: SDK가 이미 꺼진 것을 모르고 exit을 끝없이 기다리지 않게 지금 값을 읽게 바꾼다
     return Object.defineProperties(proc, { killed: { get: () => state.killed }, exitCode: { get: () => state.exitCode }, signalCode: { get: () => state.signalCode } })
   }
-  return { spawn, keeper: () => keeper, cut: () => (keeper ?? o.attach?.keeper)?.kill('SIGTERM'), close: () => { closed = true; (keeper ?? o.attach?.keeper)?.close() }, numberOf: (u) => { const n = numbers.get(u); if (n !== undefined) for (const [k, v] of numbers) { if (v > n) break; numbers.delete(k) } return n } }
+  const took = (n: number | undefined) => { if (n === undefined || !missed.size) return; for (const x of missed) if (x <= n) missed.delete(x); check() }
+  return { spawn, took, caught, keeper: () => keeper, cut: () => (keeper ?? o.attach?.keeper)?.kill('SIGTERM'), close: () => { closed = true; (keeper ?? o.attach?.keeper)?.close() }, numberOf: (u) => { const n = numbers.get(u); if (n !== undefined) for (const [k, v] of numbers) { if (v > n) break; numbers.delete(k) } return n } }
 }

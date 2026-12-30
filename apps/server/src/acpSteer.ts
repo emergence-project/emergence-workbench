@@ -22,8 +22,9 @@ export function blocksOf(text: string, x: Turn, images: boolean): Json[] {
 export type SteerSend = (x: Turn, id?: number) => Promise<boolean>
 
 /** 지킴이 아래의 대화 (acpKeeper.ts): 넣은 말을 적어 두고, 앱이 다시 켜지면 그 줄 뒤에 되살린다. replay = 되살리는 중 */
-export interface SteerSent { id: number; at: number; x: Turn }
-export interface SteerBook { readonly replay: boolean; note(x: Turn): number }
+/** first = 되돌아왔다가 다시 넣은 말이면 처음 넣은 때의 번호: 파일에서 되살려도 같은 말 하나로 본다 */
+export interface SteerSent { id: number; at: number; x: Turn; first?: number }
+export interface SteerBook { readonly replay: boolean; note(x: Turn): number; save(): void }
 
 /** 그 에이전트가 끼어들기를 받는 길. images = 그림도 함께 넣을 수 있나, grok = Grok의 알림으로 단계를 안다 */
 export interface SteerWay { send: SteerSend; images: boolean; grok?: true }
@@ -64,7 +65,7 @@ export class Steer {
 
   /** 앞의 앱이 넣은 말을 되살린다. 그 앱이 줄로 되돌렸다가 다시 넣은 말이면 줄에서 뺀다 */
   again(s: SteerSent): void {
-    const xs = this.inbox.drain(), i = xs.findIndex((x) => x.prompt === s.x.prompt)
+    const xs = this.inbox.drain(), i = xs.indexOf(s.x)
     if (i >= 0) xs.splice(i, 1)
     if (xs.length) this.inbox.unshift(xs)
     this.hold(s.x, s.id)
@@ -108,6 +109,7 @@ export class Steer {
     const xs = this.inbox.drain()
     while (xs[0] && this.take(xs[0])) xs.shift()
     if (xs.length) this.inbox.unshift(xs) // 닫힌 줄에도 남긴다: 앱이 되돌릴 말이다
+    if (this.held.length) this.book?.save() // 보내기(다음 틱) 앞에 적는다
   }
 
   /**

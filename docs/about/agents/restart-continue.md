@@ -25,6 +25,7 @@ code:
   - apps/server/src/agentKeep.ts
   - apps/server/src/agentKeeper.ts
   - apps/server/src/agentKeeperClaude.ts
+  - apps/server/src/acpKeeper.ts
   - apps/server/keeper/keeper.mjs
   - apps/server/src/agentCardAnswers.ts
   - apps/server/src/parentLink.ts
@@ -45,7 +46,7 @@ code:
 - 구독 한도로 멈춰 풀리기를 기다리던 대화는 앱이 다시 켜져도 그 때에 한 번만 이어 갑니다. 다른 에이전트로 일을 넘기는 도중에 꺼졌으면 넘기기 전으로 되돌린 뒤 다시 넘깁니다(12/25, [대화가 도는 계정](#/about/agents/chat-accounts)).
 - 스스로 다시 시작할 수 없는 앱(서비스로 돌지 않는 개발 실행 등)은 기다리지 않아 줄도 세우지 않습니다. 뒤에서 계산이 도는 대화는 차례가 돌든 아니든 계산이 끝날 때까지 기다립니다.
 - 서버와 계약 번호가 달라 읽기만인 기기에서는 서버의 대화에 보내는 지시가 거절되고, 어느 쪽을 업데이트할지 한 줄이 뜨며, 새 대화는 이 컴퓨터에서 돕니다.
-- **끊기지 않고 이어 가기 (시험 중, 처음에는 꺼짐)**(12/29, 명세 162): 맥의 서비스 앱에서 `pnpm app:keeper on`으로 켜면, 그 뒤에 연 Claude 대화는 앱이 꺼졌다 켜져도 멈추지 않습니다. 대화마다 작은 프로그램 「지킴이」가 앱과 따로 떠서 에이전트를 쥐고, 다시 켜진 앱이 같은 에이전트에 다시 붙습니다. 돌던 명령과 뒤의 계산은 한 번만 끝까지 돌고, 답을 기다리던 카드에는 그대로 답합니다. Codex · Antigravity · Gemini 대화는 아직 위의 방식으로 이어 갑니다.
+- **끊기지 않고 이어 가기 (시험 중, 처음에는 꺼짐)**(12/29, 명세 162): 맥의 서비스 앱에서 `pnpm app:keeper on`으로 켜면, 그 뒤에 연 대화는 앱이 꺼졌다 켜져도 멈추지 않습니다. 대화마다 작은 프로그램 「지킴이」가 앱과 따로 떠서 에이전트를 쥐고, 다시 켜진 앱이 같은 에이전트에 다시 붙습니다. 돌던 명령과 뒤의 계산은 한 번만 끝까지 돌고, 답을 기다리던 카드에는 그대로 답합니다. Claude · Codex · Gemini · Grok 등 모든 에이전트가 같습니다(12/30). 멈춤과 일하는 중에 보낸 말도 다시 켜기 전과 같이 됩니다.
   - 새 버전이 에이전트가 받는 지침 · 앱 도구 · 에이전트 프로그램을 바꿨으면 하던 차례를 마친 뒤 새로 엽니다. 막는 자리를 더했으면 새 허락을 주지 않고, 도는 명령과 계산이 끝난 뒤 같은 대화로 새로 엽니다.
   - 앱이 꺼진 때에 돌던 앱 도구(PR 올리기 · 합치기 등)는 결과를 모른다고 에이전트에게 알리고, 저절로 다시 부르지 않습니다.
   - 다시 붙지 못한 대화는 위의 방식으로 이어 갑니다. 다시 붙은 뒤 앱이 두 번 갑자기 꺼진 대화는 멈춤으로 두고, 이어서 지시하면 다시 시작합니다. 앱이 하루 넘게 켜지지 않으면 쉬는 에이전트는 스스로 꺼집니다.
@@ -114,7 +115,7 @@ code:
 - A conversation that waits for a subscription limit to reset still continues at that time, once, after the app restarts. If the app went off while handing work to another agent, it goes back to before the hand-over and hands it over again (12/25, [Which account a conversation runs on](#/about/agents/chat-accounts)).
 - An app that cannot restart itself (a development run not running as a service, and so on) does not wait, so it queues nothing. A conversation with a calculation running in the background is waited for until the calculation ends, whether or not a turn runs.
 - On a device that is read-only because its contract number differs from the server's, messages to the server's conversations are refused, one line says which side to update, and new conversations run on this computer.
-- **Carrying on without a break (being tried, off at first)** (12/29, spec 162): on a Mac running the app as a service, `pnpm app:keeper on` makes Claude conversations opened after that keep running while the app restarts. A small program, the keeper, runs apart from the app for each conversation and holds the agent, and the restarted app attaches to the same agent again. Running commands and background computations run once to the end, and a card that was waiting is answered as it is. Codex, Antigravity and Gemini conversations still carry on in the way described above.
+- **Carrying on without a break (being tried, off at first)** (12/29, spec 162): on a Mac running the app as a service, `pnpm app:keeper on` makes conversations opened after that keep running while the app restarts. A small program, the keeper, runs apart from the app for each conversation and holds the agent, and the restarted app attaches to the same agent again. Running commands and background computations run once to the end, and a card that was waiting is answered as it is. This is the same for every agent, such as Claude, Codex, Gemini and Grok (12/30). Stopping and messages sent while it works behave as they did before the restart.
   - If the new version changed the guides, the app tools or the agent program, the agent is reopened after its turn ends. If it added places that are blocked, the old agent gets no new permission and is reopened in the same conversation once its commands and computations end.
   - An app tool that was running when the app went off (submitting or merging a pull request and so on) is reported to the agent as having an unknown result and is not called again by itself.
   - A conversation that cannot be attached again carries on in the way above. If the app crashed twice after attaching, the conversation stays stopped until the user gives the next instruction. If the app stays off for more than a day, resting agents end by themselves.

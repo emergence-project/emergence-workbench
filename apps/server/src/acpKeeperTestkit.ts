@@ -17,8 +17,15 @@ const run = (t, command) => new Promise((ok) => {
   const p = spawn('/bin/sh', ['-c', command], { cwd, detached: true }); let out = ''
   t.kids.push(p); p.stdout.on('data', (d) => { out += d }); p.on('close', () => ok(out.trim()))
 })
-async function tool(t, command) {
+async function tool(t, command, free) {
   const id = 'c' + ++seq, base = { toolCallId: id, kind: 'execute', title: command, rawInput: { command } }
+  if (free) { // 격리에 든 Codex처럼 묻지 않고 돌린다
+    up({ sessionUpdate: 'tool_call', ...base })
+    if (kind === 'grok') up({ sessionUpdate: 'tool_call_update', toolCallId: id, status: 'in_progress', rawInput: { command } })
+    const out = await run(t, command)
+    if (!t.over) up({ sessionUpdate: 'tool_call_update', toolCallId: id, status: 'completed' })
+    return out
+  }
   up(kind === 'gemini' ? { sessionUpdate: 'tool_call', ...base, status: 'pending' } : { sessionUpdate: 'tool_call', ...base })
   const r = await ask({ sessionId: 's', toolCall: base, options: [{ optionId: 'yes', kind: 'allow_once', name: 'y' }, { optionId: 'decline', kind: 'reject_once', name: 'n' }] })
   if (t.over) return ''
@@ -30,6 +37,7 @@ const over = (t, stopReason) => { if (t.over) return; t.over = true; turn = unde
 async function go(t, text) {
   log({ prompt: text })
   const cmds = Object.entries(CALLS).find(([k]) => text.includes(k))?.[1] ?? []
+  if (text.includes('QUIET')) await new Promise((ok) => setTimeout(ok, 2000)) // 받고도 한동안 말이 없다
   up({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'start ' } })
   let got = []
   if (text.includes('APPTOOL')) {
@@ -38,7 +46,8 @@ async function go(t, text) {
     const r = await fetch(mcp, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'overview', arguments: {} } }) }).then((x) => x.text(), (e) => 'no app: ' + e.message)
     up({ sessionUpdate: 'tool_call_update', toolCallId: 'm1', status: 'completed' })
     got = [r]
-  } else if (cmds.length) got = await Promise.all(cmds.map((c) => tool(t, c)))
+  } else if (text.includes('CHAIN')) got = [await tool(t, 'sleep 1; echo x >> first.txt; echo first-done', true), await tool(t, 'sleep 4; echo x >> late.txt; echo late-done', true)]
+  else if (cmds.length) got = await Promise.all(cmds.map((c) => tool(t, c)))
   if (t.over) return
   if (kind === 'codex') up({ sessionUpdate: 'usage_update', used: 1, size: 2 })
   if (text.includes('THINK')) await new Promise((ok) => setTimeout(ok, 1000))
@@ -52,7 +61,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
   const m = JSON.parse(l), reply = (result) => send({ id: m.id, result })
   if (!m.method) { asks.get(m.id)?.(m.result); asks.delete(m.id); return }
   if (m.method === 'initialize') return reply({ protocolVersion: 1, agentCapabilities: { loadSession: true, mcpCapabilities: { http: true }, promptCapabilities: { image: true } }, _meta: { steering: { supported: kind === 'codex' } } })
-  if (m.method === 'session/new' || m.method === 'session/load') { log({ open: m.method }); cwd = m.params.cwd; mcp = m.params.mcpServers[0]?.url; if (plugin > 0) fs.writeFileSync(path.join(process.argv[plugin + 1], 'on'), ''); return reply({ sessionId: 's' }) }
+  if (m.method === 'session/new' || m.method === 'session/load') { log({ open: m.method }); cwd = m.params.cwd; mcp = m.params.mcpServers[0]?.url; if (plugin > 0) setTimeout(() => fs.writeFileSync(path.join(process.argv[plugin + 1], 'on'), ''), 100); return reply({ sessionId: 's' }) }
   if (m.method === 'session/cancel') return turn && over(turn, 'cancelled')
   if (m.method === '_session/steering' || m.method === '_x.ai/interject') {
     if (!turn) return reply(kind === 'grok' ? { result: { status: 'queued' } } : { outcome: 'promptRequired' })

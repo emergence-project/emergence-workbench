@@ -215,6 +215,62 @@ describe.skipIf(process.platform === 'win32').each(['codex', 'gemini', 'grok'] a
     expect(kinds(b.c, id, 'result')).toEqual([])
   }, 40_000)
 
+  it('꺼진 사이에 새 명령이 시작되었으면, 벽이 달라졌어도 그 명령이 끝난 뒤에 닫는다', async () => {
+    const p = place(), a = await boot(p), id = create(a.c, 'CHAIN')
+    await wait(() => kinds(a.c, id, 'step').length === 1)
+    await off(a)
+    await wait(() => has(path.join(p.repo, 'first.txt')))
+    await pause(500)
+    const old = file(p, id).keep!.id, f = file(p, id) as unknown as { keep: { shape: { rules: number } } }
+    f.keep.shape.rules = 0
+    fs.writeFileSync(path.join(p.dir, `${id}.json`), JSON.stringify(f))
+    const b = await boot(p)
+    b.c.reattach()
+    await wait(() => !has(path.join(root, old)))
+    expect(read(path.join(p.repo, 'late.txt'))).toBe('x\n')
+  }, 40_000)
+
+  it('한 줄의 글과 결과 사이에 꺼져도 글이 두 번 보이지 않는다', async () => {
+    const p = place(), a = await boot(p), id = await start(a.c, 'SLOW', false), at = path.join(p.dir, `${id}.json`)
+    const c = a.c as unknown as { write(x: Chat, strict?: boolean): void }, write = c.write.bind(a.c)
+    let old: Buffer | undefined
+    c.write = (x, strict) => { write(x, strict); if (!old && texts(a.c, id).length === 2 && !kinds(a.c, id, 'result').length) { old = fs.readFileSync(at); live(a.c, id)!.keeper!.leave() } }
+    a.c.answer(id, card(a.c, id)!.id, 'allow')
+    await wait(() => old)
+    await a.app.close()
+    fs.writeFileSync(at, old!)
+    const b = await boot(p)
+    b.c.reattach()
+    await wait(() => b.c.get(id).state === 'idle')
+    expect(texts(b.c, id)).toEqual(['start ', 'SAW slow-done'])
+    expect([kinds(b.c, id, 'result').length, prompts()]).toEqual([1, ['SLOW']])
+  }, 40_000)
+
+  it('첫 지시를 받은 에이전트가 아직 말이 없을 때 꺼져도 지시를 다시 보내지 않는다', async () => {
+    const p = place(), a = await boot(p), id = create(a.c, 'QUIET')
+    await wait(() => prompts().length === 1)
+    await off(a)
+    const b = await boot(p)
+    expect(b.c.reattach()).toBe(1)
+    await wait(() => b.c.get(id).state === 'idle')
+    expect([texts(b.c, id), prompts()]).toEqual([['start SAW '], ['QUIET']])
+  }, 40_000)
+
+  it('앱 도구의 열쇠를 잃었으면 빈 주소를 열지 않고, 차례를 마친 뒤 새로 연다', async () => {
+    const p = place(), a = await boot(p), id = await start(a.c, 'SLOW')
+    await pause(300)
+    await off(a)
+    const old = file(p, id).keep!.id
+    fs.rmSync(path.join(root, old, 'mcp'))
+    const b = await boot(p)
+    b.c.reattach()
+    await wait(() => live(b.c, id)?.keeper)
+    const r = await fetch(`http://127.0.0.1:${port}/api/agent-mcp/`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' })
+    expect(r.status).toBe(404)
+    await wait(() => b.c.get(id).state === 'idle')
+    await wait(() => !has(path.join(root, old)))
+  }, 40_000)
+
   it('쉬는 대화를 닫으면 지킴이와 에이전트가 남지 않는다', async () => {
     const p = place(), a = await boot(p), id = create(a.c, 'hello')
     await wait(() => a.c.get(id).state === 'idle')

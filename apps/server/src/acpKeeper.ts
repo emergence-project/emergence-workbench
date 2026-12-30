@@ -44,7 +44,10 @@ export class AcpKept implements SteerBook {
   private frozen?: KeepState
   private pushed = 0
   private done = 0
-  private wake?: () => void
+  private wakes: (() => void)[] = []
+  /** 다시 읽은 줄의 사건을 대화가 다 처리했다 */
+  private readonly caught: Promise<void>
+  private catchUp!: () => void
   private h?: Parameters<AcpWire['on']>[0]
   private readonly queue: ({ n: number; l: string } | { code: number | null; signal: NodeJS.Signals | null })[] = []
   private pumping = false
@@ -63,7 +66,8 @@ export class AcpKept implements SteerBook {
     const was = use.attach?.state?.acp
     this.replay = !!use.attach
     this.from = this.cur = was ? was.turn ? was.from : use.attach!.from : 0
-    if (was) { this.steers = was.steers; this.turn = was.turn; this.oldSent = [...was.sent]; this.oldRefused = [...was.refused]; this.sent = [...was.sent]; this.refused = [...was.refused] }
+    if (was) { this.steers = was.steers; this.turn = was.turn; this.sent = was.sent.map((s) => ({ ...s })); for (const s of this.sent) s.x = this.sent.find((o) => o.id === s.first)?.x ?? s.x; this.oldSent = [...this.sent]; this.oldRefused = [...was.refused]; this.refused = [...was.refused] }
+    this.caught = new Promise<void>((ok) => { this.catchUp = ok })
     const gone = new Promise<void>((ok) => { this.over = ok })
     this.wire = { write: (l) => k.input(l), on: (h) => { this.h = h }, gone }
   }
@@ -100,7 +104,7 @@ export class AcpKept implements SteerBook {
     while (this.oldRefused[0] && this.oldRefused[0].at < n) this.on.refused(this.oldRefused.shift()!)
     while (this.oldSent[0] && this.oldSent[0].at < n) this.on.steer(this.oldSent.shift()!)
   }
-  private caughtUp(): void { this.restore(Infinity); this.replay = false; this.on.caught() }
+  private caughtUp(): void { this.restore(Infinity); this.replay = false; this.on.caught(); this.line(); void this.settled().then(this.catchUp) }
 
   /** 이 사건은 이미 대화에 적혔다 */
   get muted(): boolean { return this.replay && this.cur <= this.use.attach!.from }
@@ -108,25 +112,32 @@ export class AcpKept implements SteerBook {
   /** 지금 줄의 사건을 다 넘겼다 (첫 지시 뒤부터) */
   private line(): void { if (this.told) this.push({ type: 'line', n: this.cur }) }
   /** 대화가 사건 하나를 다 처리했다 */
-  took(): void { this.done++; this.wake?.() }
+  took(): void { this.done++; this.wakeAll() }
+  private wakeAll(): void { for (const f of this.wakes.splice(0)) f() }
+  /** 지금까지 넘긴 사건을 대화가 다 처리할 때까지 */
+  private async settled(): Promise<void> { while (this.done < this.pushed) await new Promise<void>((r) => { this.wakes.push(r) }) }
 
   // ---- 차례
+  /** 첫 지시 앞: 여는 동안의 사건(세션의 id)을 대화가 적을 때까지. 적기 전에 꺼지면 앱이 이 에이전트를 찾지 못해 같은 지시를 새 에이전트에 다시 보낸다 */
+  ready(): Promise<void> { this.push({ type: 'line', n: this.cur }); return this.settled() }
   /** 지시를 보내기 앞: 적은 뒤에 보낸다 */
   begin(t: AcpTurn): void {
     this.turn = t; this.from = this.cur; this.sent = []; this.refused = []
-    if (this.told) this.use.save()
+    this.save()
   }
   /** 결과까지 냈다. 대화가 다 적은 뒤에 다음 차례로 간다: 앞 차례의 결과를 적기 전에 다음 차례의 상태가 적히지 않게 */
   async end(): Promise<void> {
     this.line()
-    while (this.done < this.pushed) await new Promise<void>((r) => { this.wake = r })
+    await this.settled()
     delete this.turn; this.from = this.cur; this.sent = []; this.refused = []
-    if (!this.frozen) this.use.save()
+    this.save()
   }
-  refuse(why: string, ends: boolean): void { this.refused.push({ at: this.cur, why, ends }) }
+  /** 답을 보내기 앞에 적는다: 다시 켜진 앱이 거절을 모르면 차례가 까닭 없이 취소된 것으로 본다 */
+  refuse(why: string, ends: boolean): void { this.refused.push({ at: this.cur, why, ends }); this.save() }
+  save(): void { if (this.told && !this.frozen) this.use.save() }
 
   // ---- 끼어들기 (SteerBook)
-  note(x: Turn): number { const id = this.steers++; this.sent.push({ id, at: this.cur, x }); return id }
+  note(x: Turn): number { const id = this.steers++, was = this.sent.find((s) => s.x === x); this.sent.push({ id, at: this.cur, x, ...(was && { first: was.first ?? was.id }) }); return id }
 
   // ---- 대화 쪽
   /** 대화에 알린다. 새로 열었으면 첫 지시를 정한 뒤에, 다시 붙었으면 줄을 읽기 전에 */
@@ -136,7 +147,7 @@ export class AcpKept implements SteerBook {
     const { k } = this
     if (!this.use.attach) k.restBase()
     this.use.opened({
-      id: k.id, restBase: () => k.restBase(),
+      id: k.id, ...(this.use.attach && { caught: this.caught }), restBase: () => k.restBase(),
       // 도는 차례의 줄은 다시 읽어야 하므로 남긴다
       ack: (n) => k.ack(this.turn ? Math.min(n, this.from) : n),
       detach: (quit) => { this.frozen = this.state(); k.detach(quit) },
@@ -151,7 +162,7 @@ export class AcpKept implements SteerBook {
   /** 에이전트와 지킴이를 끈다. 앱이 떨어진 뒤면 에이전트에 닿지 않는다 */
   close(): void {
     this.k.close()
-    this.done = this.pushed; this.wake?.()
+    this.done = this.pushed; this.wakeAll()
     this.queue.push({ code: null, signal: 'SIGTERM' }); void this.pump()
   }
 }

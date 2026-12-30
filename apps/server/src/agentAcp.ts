@@ -350,7 +350,9 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     const kill = () => { if (kept) kept.close(); else if (proc) stopChildSurely(proc, limits.killMs) }
     input.signal.addEventListener('abort', kill, { once: true })
     // 종류 표시가 없는 물음(토론방의 자리 · 검토자)은 글로만 답한다: 앱 도구를 붙이지 않는다 (12/5)
-    const server = !input.appChat && !input.central && !input.chat ? undefined : mcp({ ...(input.appChat && { appChat: input.appChat }), ...(input.central && { central: true }), ...(input.chat && { chat: input.chat }), gate: input.canUseTool, ...(held && { key: held.keeper.got('mcp') ?? '' }) })
+    // 다시 붙었는데 열쇠를 잃었으면 붙이지 않는다: 그 에이전트가 부를 주소가 없다. 앱 도구가 달라진 것이 되어 차례를 마치고 새로 연다
+    const key = held?.keeper.got('mcp') || undefined
+    const server = (!input.appChat && !input.central && !input.chat) || (held && !key) ? undefined : mcp({ ...(input.appChat && { appChat: input.appChat }), ...(input.central && { central: true }), ...(input.chat && { chat: input.chat }), gate: input.canUseTool, ...(key && { key }) })
     if (keeper && !held && server) keeper.put('mcp', server.key)
     let text = ''
     let thought = ''
@@ -542,6 +544,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         context = undefined
         const prompt = old ? old.prompt : first && fresh ? `${input.brief}${box ? `\n${box.brief}` : ''}\n\n---\n\n${x.prompt}` : changed && !x.prompt.startsWith('/') ? `${changed}\n\n---\n\n${x.prompt}` : x.prompt
         if (!old && prompt !== x.prompt) changed = undefined
+        if (first) await kept?.ready()
         if (!old) kept?.begin({ x, prompt, id: conn.seq, started })
         if (first) kept?.tell(shape())
         blocked = mute = undefined
@@ -552,13 +555,13 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         for (let again = 0; again < 2 && !stopping && stuck() !== undefined; again++) {
           const why = stuck()
           blocked = mute = undefined
-          flush()
+          if (kept) flush()
           await steer?.end(str(r.stopReason) === 'end_turn', () => stopping)
           flush()
           steer?.start()
           r = rec(await conn.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: `The app did not run that command: ${why}\nContinue the task without it.` }] }))
         }
-        flush()
+        if (kept) flush()
         await steer?.end(str(r.stopReason) === 'end_turn', () => stopping)
         flush()
         if (!stopping && str(r.stopReason) === 'end_turn' && mute !== undefined) out.push({ type: 'notice', warn: true, text: t('앱이 요청을 허락하지 않자 에이전트가 답 없이 끝냈습니다. 이어서 지시할 수 있습니다', 'The agent ended without an answer after the app refused its request. You can send another message') })

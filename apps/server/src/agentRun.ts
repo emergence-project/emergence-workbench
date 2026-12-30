@@ -17,10 +17,11 @@ export type ToolDecision = { allow: true; note?: string; input?: Record<string, 
  * guide = 받는 지침의 글 (새 버전과 견준다). opened = 붙었다: 그 지킴이, 연 때의 모양, 적어 둘 실행기의 상태
  */
 /** 붙은 지킴이에서 대화 쪽이 쓰는 것 */
-export type Kept = Pick<Keeper, 'id' | 'ack' | 'restBase' | 'detach'>
+/** caught = 다시 붙었을 때, 꺼진 사이의 사건을 대화가 다 처리했다. 그 전에는 무엇이 도는지 모른다 */
+export type Kept = Pick<Keeper, 'id' | 'ack' | 'restBase' | 'detach'> & { caught?: Promise<void> }
 export interface KeeperUse {
   root: string; guide: string
-  attach?: { id: string; from: number; state?: KeepState; jobs: { id: string; tool?: string }[] }
+  attach?: { id: string; from: number; part?: number; state?: KeepState; jobs: { id: string; tool?: string }[] }
   opened: (k: Kept, shape: Shape, state: () => KeepState, from?: number) => void
   /** 지금 상태를 대화 파일에 적는다: 요청을 보내기 앞에 */
   save: () => void

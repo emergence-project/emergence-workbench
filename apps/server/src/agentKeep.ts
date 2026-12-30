@@ -28,6 +28,8 @@ export interface Shape { rules: number; wall?: { deny: string[]; open: string[];
 /** 대화 파일에 적는 것 (화면에는 보내지 않는다). n = 처리한 지킴이의 마지막 줄 */
 export interface Keep {
   id: string; n: number
+  /** n 다음 줄에서 이미 적은 사건 수 (COUNTED): 한 줄이 글과 결과처럼 여럿이면 그 사이에 꺼질 수 있다 */
+  part?: number
   /** 연 때의 설정 · 때 · 모양 */
   key: string; write: ChatWrite; mode: ChatMode; at: string; shape: Shape
   /** 이번 차례: 시작한 때, 고치기 도구로 바꾼 파일, 결과를 기다리는 도구 호출, 넘긴 글과 마지막 글 */
@@ -76,12 +78,15 @@ export const RENEW = new DOMException('Reopening with the new rules', 'AbortErro
 
 /** 지킴이의 줄 하나를 다 넘겼다는 표시. 바깥에는 그 줄의 마지막 사건에 붙은 n으로 나간다 (numbered) */
 export type LineEnd = { type: 'line'; n: number }
+/** 대화에 줄을 더하는 사건: 두 번 받으면 두 번 보인다. 나머지는 다시 받아도 같다 */
+export const COUNTED: ReadonlySet<RunEvent['type']> = new Set(['text', 'think', 'tool', 'notice', 'compact'])
 /** 줄 표시를 그 앞 사건의 n으로 바꾼다: 앱이 그 사건과 줄 번호를 대화 파일에 한 번에 적게 (명세 162) */
 export function numbered(run: (input: RunInput) => AsyncIterable<RunEvent | LineEnd>): AgentRunner {
   return async function* (input) {
     if (!input.keeper) { for await (const e of run(input)) if (e.type !== 'line') yield e; return }
-    let last: RunEvent | undefined
+    let last: RunEvent | undefined, skip = input.keeper.attach?.part ?? 0
     for await (const e of run(input)) {
+      if (skip && e.type !== 'line' && COUNTED.has(e.type)) { skip--; continue } // 앞의 앱이 이미 적었다
       if (e.type !== 'line') { if (last) yield last; last = e; continue }
       if (last) yield { ...last, n: e.n }
       last = undefined
