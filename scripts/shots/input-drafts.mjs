@@ -1319,6 +1319,49 @@ try {
     await box.waitFor()
     assert.equal(await box.inputValue(), '', 'A cleared draft came back')
   })
+  /** 같은 브라우저의 다른 창. 이 창에서 나가는 쓰기도 막는다 */
+  const nextWindow = async (context) => {
+    const p = await context.newPage()
+    p.setDefaultTimeout(10000)
+    await p.route(`${base.origin}/api/**`, (route) => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+      ? route.fallback() : route.fulfill({ status: 405, json: { error: 'Unexpected mutation blocked by read-only browser test' } }))
+    return p
+  }
+  // 앱이 갑자기 꺼지는 것: 렌더러를 죽여 창을 닫을 때의 저장(pagehide)이 돌지 않게 한다
+  await caseOf('typed-draft-survives-a-crash-while-typing', async (page) => {
+    await page.goto(`${base.href}#/agent`)
+    const box = page.locator('[data-ui="에이전트 입력란"] textarea')
+    await box.click()
+    for (let i = 0; i < 30; i++) { await page.keyboard.insertText('가'); await delay(100) }
+    const next = await nextWindow(page.context())
+    const crashed = page.waitForEvent('crash')
+    page.goto('chrome://crash').catch(() => undefined)
+    await crashed
+    await next.goto(`${base.href}#/agent`)
+    const kept = (await next.locator('[data-ui="에이전트 입력란"] textarea').inputValue()).length
+    assert.ok(kept >= 5, `Only ${kept} of 30 characters were left after a crash while typing`)
+    await next.close()
+  })
+  await caseOf('two-windows-keep-both-drafts', async (page) => {
+    const boxOf = (p) => p.locator('[data-ui="에이전트 입력란"] textarea')
+    const context = page.context(), other = await nextWindow(context)
+    for (const p of [page, other]) { await p.goto(`${base.href}#/agent`); await boxOf(p).waitFor() }
+    await boxOf(page).fill('첫 창에서 쓴 글')
+    await delay(500)
+    await boxOf(other).fill('둘째 창에서 쓴 글')
+    await delay(500)
+    await page.close(); await other.close()
+    const again = await nextWindow(context)
+    await again.goto(`${base.href}#/agent`)
+    await eventually(async () => await boxOf(again).inputValue() === '둘째 창에서 쓴 글', 'The later draft was not restored')
+    await again.getByText('다른 창에서 쓴 글도 남아 있습니다').waitFor()
+    await again.getByRole('button', { name: '그 글 복사' }).click()
+    await again.getByText('복사했습니다').waitFor()
+    await boxOf(again).fill('')
+    await again.reload()
+    await eventually(async () => await boxOf(again).inputValue() === '첫 창에서 쓴 글', 'The other window lost its draft')
+    await again.close()
+  })
   await caseOf('restart-reload-waits-for-kept-draft', async (page) => {
     const app = await appStatus(page)
     const first = page.waitForResponse((r) => r.url().includes('/api/app/status'))

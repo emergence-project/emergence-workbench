@@ -136,7 +136,7 @@ function Earlier({ e }: { e: FeedbackItem }) {
 }
 
 /** 고치다 만 보고서 (항목마다): 접었다 펴도 남고, 남아 있는 동안 저절로 새로 고치기가 미룬다 (unsent.ts). 바뀐 것이 있을 때만 쥔다 */
-const reportDrafts = keptDrafts<ReportDraft>('report', like({ title: '', done: [], change: '', keep: '', decided: '', orig: { title: '', done: [], change: '', keep: '', decided: '' } }))
+const reportDrafts = keptDrafts<ReportDraft>('report', like({ title: '', done: [], change: '', keep: '', decided: '', orig: { title: '', done: [], change: '', keep: '', decided: '' } }), { words: (d) => [d.title, ...d.done, d.change, d.keep, d.decided].filter(Boolean).join('\n') })
 
 /** 결과를 알린 뒤 · 끝난 항목에는 옛 양식 안내를 두지 않는다 (진행할 일이 없다) */
 const RESULT_STATES: readonly RowState['state'][] = ['반영 확인', '답 확인', '끝남']

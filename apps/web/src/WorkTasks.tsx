@@ -238,7 +238,7 @@ export const proposalDraft = (from: Task): TaskDraft => {
  * 다음 지시를 고쳐 맡길 때와 완료 조건 제안을 고쳐 승인할 때도 같은 창을 쓴다.
  */
 /** 새로 맡기는 창을 Esc · 바깥 누르기로 닫아도 적던 것이 남게: 프로젝트마다 하나, 맡기면 지운다 */
-const keptTasks = keptDrafts<TaskDraft & { endMode?: 'self' | 'agent' }>('task-new', like({ title: '', topic: '', agent: '', task: '', endCondition: '', references: [], avoid: '' }))
+const keptTasks = keptDrafts<TaskDraft & { endMode?: 'self' | 'agent' }>('task-new', like({ title: '', topic: '', agent: '', task: '', endCondition: '', references: [], avoid: '' }), { words: (d) => [d.title, d.task, d.endCondition, ...(d.references ?? []), d.avoid].filter(Boolean).join('\n') })
 
 export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload }: {
   rid: string; topics: Topic[]; draft: TaskDraft; onClose(): void; onSaved: Saved; reload(): unknown

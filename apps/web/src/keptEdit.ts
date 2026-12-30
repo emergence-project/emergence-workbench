@@ -9,7 +9,7 @@ import { keptDrafts } from './unsent'
  * 앱을 새로 열어도 남는다 (unsent.ts: 이 창에서 고친 동안은 저절로 하는 새로 고침을 미룬다).
  */
 // 값은 JSON 글로 쥔다 (칸 값은 글 · 숫자 · 단순한 객체뿐이고, 되살릴 때 타입 단언 없이 읽게)
-const kept = keptDrafts('edit', like({ base: '', value: '' }))
+const kept = keptDrafts('edit', like({ base: '', value: '' }), { words: (d) => { const v: unknown = JSON.parse(d.value); return typeof v === 'string' ? v : d.value } })
 const keyOf = (scope: string, field: string) => `${scope}\u0000${field}`
 
 /**
