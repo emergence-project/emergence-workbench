@@ -73,7 +73,7 @@ export class Steer {
   }
 
   /** 지시를 넘기기 직전 */
-  start(): void { this.busy = true }
+  start(): void { this.busy = true; this.opened = false }
 
   /** 사용자가 멈췄다: 이제 온 말은 넣지 않고 줄에 둔다. 에이전트가 그 차례와 함께 버린다 */
   halt(): void { this.busy = false }
