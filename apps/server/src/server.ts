@@ -16,7 +16,7 @@ import { Google, mockGoogleFetch, publicGoogleClient } from './google.js'
 import { CalendarFeeds, mockIcalFetch, SAMPLE_FEED_URL } from './calendarFeeds.js'
 import { secretStore } from './secretStore.js'
 import { macSteps, promoteNextBuild } from './appupdate.js'
-import { ensurePersonalClone, personalRemote, pullPersonal } from './personalRepo.js'
+import { ensurePersonalClone, personalRemote, pullPersonal, pullsBeforeOpening } from './personalRepo.js'
 import { adoptLocalFeedback } from './feedback.js'
 import { DEFAULT_AUTHORS } from '@rw/core'
 import { COMMON_RULES_FILE } from './agentRules.js'
@@ -30,7 +30,7 @@ import { appBoxAsked, freshKeyForBox, setAppBox } from './appBox.js'
 import { useGitBox } from './gitBox.js'
 import { startSteps } from './startSteps.js'
 import { BUSY_RESTART_GAP_MS } from './restartHold.js'
-import { appPush } from './appPush.js'
+import { appPushAtStart } from './appPush.js'
 import { keepEmailPrivate } from './appEmail.js'
 import { realIO } from './githubRepos.js'
 import { loop } from './scheduler.js'
@@ -236,7 +236,12 @@ if (process.env.RW_SANDBOX === '1') {
 steps.done('설정 준비')
 const personal = process.env.RW_SANDBOX !== '1' && !bundled ? await personalRemote(configDir) : null
 const personalDir = path.join(configDir, 'personal')
-if (personal) {
+// 옛 피드백: 설정 폴더 feedback/에만 쌓인 것과, 개인 저장소에 처리 기록이 없을 때의 앱 폴더 feedback/. 아래에서 사본으로 옮긴다
+const legacyFeedback = path.join(repoRoot, 'feedback')
+const oldFeedback = [path.join(configDir, 'feedback'), ...(fs.existsSync(path.join(personalDir, 'feedback/status.yaml')) ? [] : [path.join(legacyFeedback, 'status.yaml')])]
+// 있는 사본으로 앱을 먼저 열고, 받기는 연 뒤에 한다 (명세 141, routes/feedback.ts)
+const pullLater = !!personal && !pullsBeforeOpening(personalDir, { waiting: oldFeedback, elsewhere: !!process.env.RW_FEEDBACK_DIR })
+if (personal && !pullLater) {
   try { await ensurePersonalClone(personalDir, personal); await pullPersonal(personalDir) } catch (e) { console.warn(`개인 저장소(${personal})를 받지 못했습니다: ${(e as Error).message.split('\n')[0]}`) }
 }
 steps.done('개인 저장소 받기')
@@ -251,7 +256,6 @@ if (personal && !process.env.RW_FEEDBACK_DIR && process.env.RW_SANDBOX !== '1' &
   } catch (e) { console.warn(`이 컴퓨터에만 있던 피드백을 옮기지 못했습니다: ${(e as Error).message}`) }
 }
 // 예전 위치(앱 폴더의 feedback/)에서 한 번 옮긴다: 개인 저장소에 아직 처리 기록이 없을 때만, 있는 파일은 덮어쓰지 않고. 예전 폴더는 그대로 둔다
-const legacyFeedback = path.join(repoRoot, 'feedback')
 if (personal && !process.env.RW_FEEDBACK_DIR && fs.existsSync(path.join(personalDir, '.git')) && !fs.existsSync(path.join(feedbackDir, 'status.yaml')) && fs.existsSync(path.join(legacyFeedback, 'status.yaml'))) {
   fs.cpSync(legacyFeedback, feedbackDir, { recursive: true, force: false, errorOnExist: false })
 }
@@ -326,11 +330,12 @@ for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']) {
 // 앱 고치기는 앱 저장소에 올릴 권한이 있는 관리자 앱에서만 (appPush.ts, 12/12). 바깥 앱이면 묻지 않는다
 const outside = process.env.RW_SANDBOX !== '1' && !personal && !process.env.RW_FEEDBACK_DIR
 steps.done('피드백 · 계정 준비')
-const push = appRepo && !outside ? await appPush(repoRoot, configDir) : null
+// 지난번에 올릴 수 있었으면 기다리지 않고, 연 뒤에 다시 묻는다 (명세 141)
+const push = appRepo && !outside ? await appPushAtStart(repoRoot, configDir) : { push: null }
 steps.done('올릴 권한 확인')
 // 앱 저장소의 커밋에 사용자의 이메일이 남지 않게 (appEmail.ts, 12/28). 앱을 만들기 전에 막고, 계정은 뒤에서 찾는다 (켜지는 것을 기다리게 하지 않는다)
 if (appRepo && !outside) loop({ first: 0, every: 10 * 60_000, run: keepEmailPrivate(repoRoot, configDir, realIO) })
-const app = buildApp({ configDir, google, ...(process.env.RW_EXIT_WITH_PARENT === '1' && { agentKeeper: { quits: true } }), ...(calendars && { calendars }), ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, outside, appPush: push, feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000, busyGapMs: BUSY_RESTART_GAP_MS }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }), ...(keyMode && { keyMode }) })
+const app = buildApp({ configDir, google, ...(process.env.RW_EXIT_WITH_PARENT === '1' && { agentKeeper: { quits: true } }), ...(calendars && { calendars }), ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, outside, appPush: push.push, ...(push.again && { appPushAgain: push.again }), feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, feedbackSyncOnOpen: pullLater, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000, busyGapMs: BUSY_RESTART_GAP_MS }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }), ...(keyMode && { keyMode }) })
 // 예제 달력은 앱을 만든 뒤에 넣는다: 달력 이름(X-WR-CALNAME)이 설정의 화면 언어를 따르게
 if (calendars && !builtInGoogle && !calendars.count) await calendars.add(SAMPLE_FEED_URL)
 

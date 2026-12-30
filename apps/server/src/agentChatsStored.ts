@@ -226,10 +226,12 @@ export interface AgentChatsDeps extends OtherRunners {
   draft?: (chat: Pick<ChatRow, 'id' | 'rid'>, text: string) => void
   /** 고위험 PR을 카드 없이 합쳐도 되는지 앱이 스스로 읽는 것 (specMerge.ts). 없으면 늘 묻는다 */
   mergeFacts?: import('./specMerge.js').MergeFacts
-  /** 앱 고치기 대화의 작업 폴더와 PR (앱 저장소가 있는 맥에서만) */
+  /** 앱 고치기 대화의 작업 폴더와 PR (앱 저장소가 있는 맥에서만). 올릴 권한이 없어지면 그때부터 없다: 쓸 때마다 읽는다 */
   app?: AppWork
   /** 앱 고치기 대화가 고칠 수 있는 다른 앱 (id → 작업 폴더와 PR, 11/20. 12/8부터 설정 파일 other-apps.yaml에 적은 것, appWorktree.ts otherApps) */
   apps?: Record<string, AppWork>
+  /** 권한과 상관없이 켤 때 만든 것: 이미 세션을 연 앱 고치기 대화는 하던 폴더에서 마친다 (agentChatsBase.ts workOf) */
+  opened?: { app?: AppWork; apps?: Record<string, AppWork> }
   /**
    * 앱 피드백 폴더 (맡기기 · 처리 기록). written = 처리 기록을 적은 뒤 (저절로 올리기).
    * claims = 저절로 맡기기를 한 컴퓨터만 (feedbackClaims.ts): taken은 이 컴퓨터(machine을 주면 그 돕는 맥)가 아닌 곳이 맡고 있는지, claim은 이 컴퓨터(machine을 주면 그 돕는 맥)가 맡기 (since = claimSince), keep은 이 컴퓨터가 맡은 키를 늘리기. elsewhere = 저절로 맡는 것은 서버(다른 컴퓨터)라 이 컴퓨터는 맡지 않음 (serverRelay.ts). helpers = 피드백 돕기 (11/23 안 A, deviceServer.ts의 DeviceHub): 서버의 자리가 찼을 때 넘치는 항목을 맡길 돕는 맥. free = 자리가 남은 맥 이름, assign = 그 맥의 다음 알림 답에 실어 보낸다

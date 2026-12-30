@@ -189,9 +189,11 @@ export abstract class AgentChatsBase {
   /** 받는 지침을 프롬프트에 받는 대화인지 (12/4 D1, agentChatsRun.ts guideOf와 같은 조건, MCP rules가 사용자 원칙을 다시 줄지 정함) */
   guided(id: string): boolean { const c = this.chats.get(id); return !!c && !!this.deps.guide && !this.workOf(c)?.profile?.id }
   /** 그 대화가 고치는 앱의 작업 폴더와 PR (앱 고치기 대화가 아니거나 그 앱이 이 컴퓨터에 없으면 없음) */
-  protected workOf(c: Pick<Stored, 'scope'>): AppWork | undefined {
+  protected workOf(c: Pick<Stored, 'scope'> & { id?: string }): AppWork | undefined {
     if (c.scope.kind !== 'app') return undefined
-    return c.scope.app ? this.deps.apps?.[c.scope.app] : this.deps.app
+    // 도는 사이 올릴 권한이 없어져도 연 세션은 그 작업 폴더의 대화로 남는다: 갑자기 다른 대화로 보면 폴더와 벽의 판정이 바뀐다 (명세 141)
+    const from = c.id && this.sessions.has(c.id) ? this.deps.opened ?? this.deps : this.deps
+    return c.scope.app ? from.apps?.[c.scope.app] : from.app
   }
 
   /** 피드백을 맡길 수 있는지 (피드백 화면의 「에이전트에게 맡기기」) */
