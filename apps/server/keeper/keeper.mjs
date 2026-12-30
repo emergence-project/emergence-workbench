@@ -27,9 +27,9 @@ fs.writeFileSync(OUT, '', { mode: 0o600 })
 let last = 0, sent = 0, acked = 0
 /** 답이 없는 에이전트의 요청: 번호 → {n, l} */
 const open = new Map()
-/** 에이전트에 넘긴 지시의 uuid (마지막 200개): 앱이 넘긴 줄 모르고 꺼졌어도 두 번 보내지 않게 */
+/** 에이전트에 넘긴 지시의 uuid와 요청의 번호(ACP, j:번호) (마지막 200개): 앱이 넘긴 줄 모르고 꺼졌어도 두 번 보내지 않게 */
 const took = []
-let client = null, exit = null, awaySince = Date.now(), left = false, busyAt = Date.now(), base = new Set()
+let gone = false, client = null, exit = null, awaySince = Date.now(), left = false, busyAt = Date.now(), base = new Set()
 
 const agent = spawn(o.command, o.args, { cwd: o.cwd, env: o.env, stdio: ['pipe', 'pipe', 'pipe'], detached: true })
 agent.on('error', (e) => { say({ err: `${e.message}\n` }); done({ code: 127, signal: null }) })
@@ -51,7 +51,7 @@ function lines(stream, on) {
 const json = (l) => { try { const v = JSON.parse(l); return v && typeof v === 'object' ? v : {} } catch { return {} } }
 
 lines(agent.stdout, (l) => {
-  if (!l) return
+  if (!l || gone) return // 폴더를 지운 뒤에 온 줄은 적을 곳이 없다
   const n = ++last, m = json(l)
   busyAt = Date.now()
   // Claude: control_request와 그 취소 · ACP(JSON-RPC): method와 id가 함께 있는 줄
@@ -68,7 +68,8 @@ function input(l) {
   const m = json(l)
   if (m.type === 'control_response') open.delete(`c:${m.response?.request_id}`)
   else if (m.id !== undefined && !m.method) open.delete(`j:${JSON.stringify(m.id)}`)
-  if (m.type === 'user' && m.uuid) { took.push(m.uuid); if (took.length > 200) took.shift() }
+  const sentId = m.type === 'user' ? m.uuid : m.method && m.id !== undefined ? `j:${JSON.stringify(m.id)}` : undefined
+  if (sentId) { took.push(sentId); if (took.length > 200) took.shift() }
   if (!exit) agent.stdin.write(`${l}\n`)
 }
 
@@ -96,7 +97,6 @@ function kill(signal) {
   for (const p of all) hit(p, signal)
 }
 
-let gone = false
 function bye() {
   if (gone) return
   gone = true
@@ -110,6 +110,9 @@ function bye() {
 /** 대화를 닫는다: 에이전트가 제 하위 프로세스를 정리할 틈을 주고, 남은 것은 강제로 끈다 */
 function quit() {
   if (exit) { bye(); return }
+  // 에이전트가 제 명령을 끄지 않고 먼저 끝나면 그 명령은 떨어져 나간다: 지금 아래에 있는 것을 적어 두고 함께 끈다
+  const kids = belowNow()
+  process.once('exit', () => kids.forEach((p) => hit(p, 'SIGKILL')))
   kill('SIGTERM')
   setTimeout(bye, 2000)
   agent.once('close', () => setTimeout(bye, 100))

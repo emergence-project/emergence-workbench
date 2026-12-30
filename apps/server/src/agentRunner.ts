@@ -44,7 +44,7 @@ import { JobTracker } from './agentJobs.js'
 import { yieldCpu } from './threadShare.js'
 import { attachKeeper } from './agentKeeper.js'
 import { claudeLink } from './agentKeeperClaude.js'
-import { type KeepState, shapeOf, RENEW } from './agentKeep.js'
+import { type KeepState, type LineEnd, numbered, RENEW, shapeOf, toolsOf } from './agentKeep.js'
 import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
 import type { ContextBreakdown } from '@rw/core/contract/agentChats'
 
@@ -254,24 +254,6 @@ const exploreAgent = {
   model: EXPLORE_MODEL,
   prompt: 'You search and read for another agent. Do not change anything. Answer with only what was asked: the relevant file paths with line numbers, short quotes, and a few lines of conclusion. Do not paste whole files.',
 }
-
-/** 지킴이의 줄 하나를 다 넘겼다는 표시. 바깥에는 그 줄의 마지막 사건에 붙은 n으로 나간다 (numbered) */
-type LineEnd = { type: 'line'; n: number }
-/** 줄 표시를 그 앞 사건의 n으로 바꾼다: 앱이 그 사건과 줄 번호를 대화 파일에 한 번에 적게 (명세 162) */
-function numbered(run: (input: RunInput) => AsyncIterable<RunEvent | LineEnd>): AgentRunner {
-  return async function* (input) {
-    if (!input.keeper) { for await (const e of run(input)) if (e.type !== 'line') yield e; return }
-    let last: RunEvent | undefined
-    for await (const e of run(input)) {
-      if (e.type !== 'line') { if (last) yield last; last = e; continue }
-      if (last) yield { ...last, n: e.n }
-      last = undefined
-    }
-    if (last) yield last
-  }
-}
-/** 앱 도구의 이름과 설명: 새 버전이 바꿨는지 견준다. 다시 붙은 에이전트는 새 목록을 받지 못한다 */
-const toolsOf = (mcp: McpServer): string[] => Object.entries(Object(Reflect.get(mcp, '_registeredTools'))).map(([n, x]) => `${n}: ${String(Reflect.get(Object(x), 'description'))}`)
 
 export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, chat?: string) => McpServer): AgentRunner {
   return Object.assign(numbered(async function* run(input: RunInput): AsyncIterable<RunEvent | LineEnd> {

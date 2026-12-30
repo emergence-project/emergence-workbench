@@ -6,7 +6,6 @@
  * - Gemini · Antigravity · OpenCode: 길이 없거나 확인하지 못했다. 차례가 끝난 뒤 읽는다(「다음에 보냄」, Gemini CLI의 기본도 같다). Gemini에 session/prompt를 겹쳐 보내면 하던 명령이 끊기고 맥락을 잃을 수 있다.
  * 둘 다 멈추면 아직 읽지 않은 말을 버린다. 그래서 읽었다고 볼 수 있을 때까지 여기서 쥐고 있다가 앱에 돌려준다(「다음에 보냄」).
  */
-import type { ChildProcess } from 'node:child_process'
 import { GROK_ID } from './acpGuard.js'
 import type { Inbox } from './agentInbox.js'
 import type { Turn } from './agentRun.js'
@@ -20,15 +19,19 @@ export function blocksOf(text: string, x: Turn, images: boolean): Json[] {
 }
 
 /** 말 하나를 도는 차례에 넣는다. true = 에이전트가 받음, false = 다음 차례로 */
-export type SteerSend = (x: Turn) => Promise<boolean>
+export type SteerSend = (x: Turn, id?: number) => Promise<boolean>
+
+/** 지킴이 아래의 대화 (acpKeeper.ts): 넣은 말을 적어 두고, 앱이 다시 켜지면 그 줄 뒤에 되살린다. replay = 되살리는 중 */
+export interface SteerSent { id: number; at: number; x: Turn }
+export interface SteerBook { readonly replay: boolean; note(x: Turn): number }
 
 /** 그 에이전트가 끼어들기를 받는 길. images = 그림도 함께 넣을 수 있나, grok = Grok의 알림으로 단계를 안다 */
 export interface SteerWay { send: SteerSend; images: boolean; grok?: true }
 /** 없으면 undefined */
-export function steerWay(id: string, init: unknown, request: (method: string, params: Json) => Promise<unknown>, sessionId: string, images: boolean): SteerWay | undefined {
-  if (id === GROK_ID) return { images: false, grok: true, send: async (x) => rec(rec(await request('_x.ai/interject', { sessionId, text: x.prompt })).result).status === 'queued' }
+export function steerWay(id: string, init: unknown, request: (method: string, params: Json, id?: number) => Promise<unknown>, sessionId: string, images: boolean): SteerWay | undefined {
+  if (id === GROK_ID) return { images: false, grok: true, send: async (x, id) => rec(rec(await request('_x.ai/interject', { sessionId, text: x.prompt }, id)).result).status === 'queued' }
   if (rec(rec(rec(init)._meta).steering).supported !== true) return undefined
-  return { images, send: async (x) => rec(await request('_session/steering', { sessionId, prompt: blocksOf(x.prompt, x, images), _meta: { steering: { idleBehavior: 'promptRequired' } } })).outcome === 'injected' }
+  return { images, send: async (x, id) => rec(await request('_session/steering', { sessionId, prompt: blocksOf(x.prompt, x, images), _meta: { steering: { idleBehavior: 'promptRequired' } } }, id)).outcome === 'injected' }
 }
 
 /** Grok이 끼어든 말로 스스로 연 차례의 번호 */
@@ -46,7 +49,7 @@ export class Steer {
   private opened = false
 
   /** gone = 에이전트가 끝났다 (기다리다 멈추지 않게) */
-  constructor(private readonly inbox: Inbox<Turn>, private readonly way: SteerWay, private readonly gone: Promise<unknown>, private readonly lateMs = 15_000) {
+  constructor(private readonly inbox: Inbox<Turn>, private readonly way: SteerWay, private readonly gone: Promise<unknown>, private readonly lateMs = 15_000, private readonly book?: SteerBook) {
     inbox.take = (x) => this.take(x)
   }
 
@@ -54,16 +57,28 @@ export class Steer {
   fits(x: Turn): boolean { return !x.apart && !x.prompt.startsWith('/') && (this.way.images || !x.images?.length) }
 
   private take(x: Turn): boolean {
-    if (!this.busy || this.inbox.size || !this.fits(x)) return false
+    if (!this.busy || this.book?.replay || this.inbox.size || !this.fits(x)) return false
+    this.hold(x, this.book?.note(x))
+    return true
+  }
+
+  /** 앞의 앱이 넣은 말을 되살린다. 그 앱이 줄로 되돌렸다가 다시 넣은 말이면 줄에서 뺀다 */
+  again(s: SteerSent): void {
+    const xs = this.inbox.drain(), i = xs.findIndex((x) => x.prompt === s.x.prompt)
+    if (i >= 0) xs.splice(i, 1)
+    if (xs.length) this.inbox.unshift(xs)
+    this.hold(s.x, s.id)
+  }
+
+  private hold(x: Turn, id?: number): void {
     const h: Held = { x }
     this.held.push(h)
     this.line = this.line.then(async () => {
       // 앞의 말이 다음 차례로 밀렸으면 뒤의 말도 민다 (차례가 바뀌지 않게)
-      if (!this.held.some((o) => o.back) && await this.way.send(x).catch(() => false)) h.taken = true
+      if (!this.held.some((o) => o.back) && await this.way.send(x, id).catch(() => false)) h.taken = true
       else h.back = true
       if (this.held.every((o) => o.taken || o.back)) this.giveBack((o) => !!o.back)
     })
-    return true
   }
 
   private giveBack(which: (h: Held) => boolean): void {
@@ -141,6 +156,6 @@ export class Steer {
 }
 
 /** 그 에이전트의 길로 연다. 길이 없거나 이어 받을 지시가 없는 물음이면 undefined */
-export function steerFor(inbox: Inbox<Turn> | undefined, way: ReturnType<typeof steerWay>, proc: ChildProcess): Steer | undefined {
-  return inbox && way && new Steer(inbox, way, new Promise((ok) => { proc.once('exit', ok); proc.once('error', ok) }))
+export function steerFor(inbox: Inbox<Turn> | undefined, way: ReturnType<typeof steerWay>, gone: Promise<unknown>, book?: SteerBook): Steer | undefined {
+  return inbox && way && new Steer(inbox, way, gone, undefined, book)
 }

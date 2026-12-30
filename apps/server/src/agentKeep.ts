@@ -6,7 +6,9 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import type { ChatMode, ChatWrite } from '@rw/core/contract/agentChats'
-import type { Turn } from './agentRun.js'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { AcpKeep } from './acpKeeper.js'
+import type { AgentRunner, RunEvent, RunInput, Turn } from './agentRun.js'
 import { appHostNames } from './agentLoopback.js'
 import { LOOPBACK_DENIED, type SandboxPlan } from './agentSandbox.js'
 
@@ -17,8 +19,8 @@ export const KEEP_TRIES = 2
 /** 다시 붙은 뒤 이만큼 켜져 있으면 그 대화 때문에 꺼지는 것이 아니라고 본다 */
 export const KEEP_STEADY_MS = 60_000
 
-/** 실행기의 메모리에만 있던 것: 아직 읽히지 않은 지시, 허락한 호출이 끝난 뒤 건넬 말, 비용을 셀 기준 세션 */
-export interface KeepState { sent: { uuid: crypto.UUID; turn: Turn }[]; stamped: boolean; notes: [string, string][]; resumed?: string }
+/** 실행기의 메모리에만 있던 것: 아직 읽히지 않은 지시, 허락한 호출이 끝난 뒤 건넬 말, 비용을 셀 기준 세션. acp = Claude가 아닌 에이전트의 것 */
+export interface KeepState { sent: { uuid: crypto.UUID; turn: Turn }[]; stamped: boolean; notes: [string, string][]; resumed?: string; acp?: AcpKeep }
 
 /** 에이전트를 연 때의 모양. wall = 막는 자리와 여는 자리, soon = 지침 · 앱 도구 · 에이전트 프로그램 */
 export interface Shape { rules: number; wall?: { deny: string[]; open: string[]; rest: string }; soon: string }
@@ -39,6 +41,9 @@ const hash = (x: unknown): string => crypto.createHash('sha256').update(JSON.str
 
 /** 이 컴퓨터의 주소와 이름은 네트워크가 바뀌면 달라진다: 새 버전이 바꾼 것이 아니라 견주지 않는다 (그 뒤의 물음은 앱의 판정이 막는다) */
 const ownHost = (d: string): boolean => !LOOPBACK_DENIED.includes(d) && (net.isIP(d.replace(/^\[|\]$/g, '')) > 0 || appHostNames().includes(d))
+
+/** Codex의 격리(box)는 견줄 칸으로 나뉘지 않는다: 무엇이든 다르면 벽이 달라진 것으로 본다 */
+export const acpShape = (o: { box?: unknown; soon: unknown }): Shape => ({ rules: RULES, ...(o.box !== undefined && { wall: { deny: [], open: [], rest: hash(o.box) } }), soon: hash(o.soon) })
 
 export function shapeOf(o: { sandbox?: SandboxPlan | undefined; disallowed: readonly string[]; soon: unknown }): Shape {
   const wall = o.sandbox && (() => {
@@ -68,3 +73,21 @@ export function changeOf(old: Shape, next: Shape, openedAt: number): 'now' | 'so
 
 /** 새 버전의 벽이 달라 에이전트를 닫고 같은 대화를 새로 연다 (명세 162) */
 export const RENEW = new DOMException('Reopening with the new rules', 'AbortError')
+
+/** 지킴이의 줄 하나를 다 넘겼다는 표시. 바깥에는 그 줄의 마지막 사건에 붙은 n으로 나간다 (numbered) */
+export type LineEnd = { type: 'line'; n: number }
+/** 줄 표시를 그 앞 사건의 n으로 바꾼다: 앱이 그 사건과 줄 번호를 대화 파일에 한 번에 적게 (명세 162) */
+export function numbered(run: (input: RunInput) => AsyncIterable<RunEvent | LineEnd>): AgentRunner {
+  return async function* (input) {
+    if (!input.keeper) { for await (const e of run(input)) if (e.type !== 'line') yield e; return }
+    let last: RunEvent | undefined
+    for await (const e of run(input)) {
+      if (e.type !== 'line') { if (last) yield last; last = e; continue }
+      if (last) yield { ...last, n: e.n }
+      last = undefined
+    }
+    if (last) yield last
+  }
+}
+/** 앱 도구의 이름과 설명: 새 버전이 바꿨는지 견준다. 다시 붙은 에이전트는 새 목록을 받지 못한다 */
+export const toolsOf = (mcp: McpServer): string[] => Object.entries(Object(Reflect.get(mcp, '_registeredTools'))).map(([n, x]) => `${n}: ${String(Reflect.get(Object(x), 'description'))}`)

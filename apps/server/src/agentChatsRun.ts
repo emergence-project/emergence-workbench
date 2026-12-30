@@ -138,7 +138,8 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
       // 도구는 부른 차례로 돈다: 허락을 기다리는 호출과 그 뒤의 명령은 아직 돌지 않는다 (뒤의 것이 함께 돈다면 읽기만 하는 명령이다)
       for (const x of running.values()) {
         if (x.sub) continue
-        if (held.has(x.call!) || this.shownCard(c, x.call)) break
+        // Claude가 아닌 에이전트는 함께 부른 도구를 나란히 돌린다: 뒤의 명령도 본다
+        if (held.has(x.call!) || this.shownCard(c, x.call)) { if (this.otherRunner(c.agent)) continue; break }
         if (COMMAND_TOOLS.has(x.tool)) return
       }
       // 계획 카드와 하위 에이전트의 물음은 위에서 보지 않으므로 따로 센다
@@ -203,7 +204,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
         // 옛 벽의 에이전트에는 새 허락을 주지 않는다: 곧 닫히고, 새로 연 에이전트가 다시 묻는다
         // 도는 명령의 네트워크 물음은 붙들지 않고 거절한다: 답이 없으면 그 명령이 끝나지 않는다
         if (session.renew && tool === 'SandboxNetworkAccess') return { allow: false, message: 'The app is reopening this conversation after an update. No new site is allowed until then.' }
-        if (session.renew) { if (from?.call) held.add(from.call); session.renew(); return new Promise(() => {}) }
+        if (session.renew) { held.add(from?.call ?? ''); session.renew(); return new Promise(() => {}) }
         // 질문 카드 (12/13 피드백 12/10 09:52 「(가)」): AskUserQuestion은 무엇을 바꾸지 않고 사용자에게 묻기만 하므로 허락 판정 대신 질문 카드로 묻고, 고른 답을 도구 입력의 answers로 돌려준다
         const questions = tool === ASK_TOOL ? questionsOf(input) : undefined
         if (questions) return askQuestions(questions, input, from)
@@ -367,13 +368,14 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
       // 중앙이 연 하위 대화는 시작할 때 서버 주소 · 작업 폴더 · 계정을 안다 (11/30 피드백 「하위 대화」)
       const guide = app ? guideOf(c.feedback ? 'feedback' : 'app') : guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : c.rid === LIBRARY_RID ? 'library' : 'project', p.repo)
       const box = this.deps.keeper
-      // 지킴이 (명세 162): Claude 대화만. 스위치를 꺼도 이미 도는 것에는 붙고, 차례를 마치면 닫는다
-      const keeper: RunInput['keeper'] = box && (again || (box.on() && !this.otherRunner(c.agent))) ? {
+      // 지킴이 (명세 162): 모든 에이전트. 스위치를 꺼도 이미 도는 것에는 붙고, 차례를 마치면 닫는다
+      const keeper: RunInput['keeper'] = box && (again || box.on()) ? {
         root: box.root, guide: JSON.stringify(guide),
         ...(again && { attach: { id: again.id, from: again.n, jobs: (c.jobs ?? []).filter((j) => j.state === 'running'), ...(again.state && { state: again.state }) } }),
-        opened: (k, shape, state) => {
+        save: () => this.write(c),
+        opened: (k, shape, state, from = 0) => {
           attached = true
-          if (!again) c.keep = { id: k.id, n: 0, key: session.key, write: opened.write, mode: opened.mode, at: now(), shape, since, touched: [] }
+          if (!again) c.keep = { id: k.id, n: from, key: session.key, write: opened.write, mode: opened.mode, at: now(), shape, since, touched: [] }
           session.keeper = {
             leave: () => { session.left = true; if (c.keep) delete c.keep.tries; this.write(c); k.detach(!!box.quits?.()) },
             now: () => ({ since, touched: [...touched], calls: [...running.keys()], state: state(), ...(session.given && { given: session.given }), ...(session.said && { said: session.said }) }),
