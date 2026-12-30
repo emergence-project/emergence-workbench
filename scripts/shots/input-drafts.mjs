@@ -1652,7 +1652,7 @@ try {
   // 기기 정보를 읽는 동안의 에이전트 계정 화면 (12/30 검토): here=1 없이 물으면 서버가 답한다. 이 컴퓨터의 설정에 그 목록과 삭제 단추가 나오지 않는다
   await caseOf('agent-accounts-never-show-server-list-while-loading', async (page) => {
     const row = (name) => ({ id: `x-${name}`, name, installed: true, custom: true, command: 'x acp' })
-    let release = () => {}
+    let release = /** @type {(value?: unknown) => void} */ (() => {})
     const held = new Promise((done) => { release = done })
     await page.route(`${base.origin}/api/chat-place`, async (route) => { await held; await route.fallback() })
     await page.route(`${base.origin}/api/agent-chats/agents`, (route) => route.fulfill({ json: { agents: [row('ServerOnly')] } }))
