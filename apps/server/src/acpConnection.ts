@@ -12,7 +12,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '')
 export const QUIET_MS = 120_000
 export class AcpQuiet extends Error {}
 
-/** 에이전트의 표준 입출력. 앱이 직접 띄운 프로세스(procWire)이거나 지킴이(acpKeeper.ts)다. answered = 앞의 앱이 이미 답한 요청 */
+/** 에이전트의 표준 입출력. 앱이 직접 띄운 프로세스(procWire)이거나 백그라운드 실행기(acpKeeper.ts)다. answered = 앞의 앱이 이미 답한 요청 */
 export interface AcpWire {
   write(line: string): void
   on(h: { line(l: string, answered?: boolean): void; err(s: string): void; exit(code: number | null, signal: NodeJS.Signals | null): void; error(e: Error): void }): void

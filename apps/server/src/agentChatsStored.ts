@@ -151,7 +151,7 @@ export interface Session {
   /** 멈춤을 눌러 차례를 끊는 중: 다음 result는 오류가 아니라 멈춤이다 */
   stopping?: boolean
   /**
-   * 지킴이 아래의 에이전트 (명세 162). leave = 앱이 꺼질 때 떨어지기, now = 대화 파일에 적을 지금 값, ack = 그 줄까지 적었다, rest = 뒤에서 도는 일 없이 쉰다.
+   * 백그라운드 실행기 아래의 에이전트 (명세 162). leave = 앱이 꺼질 때 떨어지기, now = 대화 파일에 적을 지금 값, ack = 그 줄까지 적었다, rest = 뒤에서 도는 일 없이 쉰다.
    * left = 떨어졌다: 그 뒤의 사건과 마무리는 대화를 바꾸지 않는다. renew = 새 버전의 벽이 다르다: 새 허락 없이, 도는 명령이 끝나면 닫고 새로 연다
    */
   keeper?: { leave(): void; now(): Partial<Keep>; ack(n: number): void; rest(): void }; left?: true; renew?: () => void
@@ -264,7 +264,7 @@ export interface AgentChatsDeps extends OtherRunners {
   originAnswer?: (record: { rid: string; target: string; id: string }, by: string, seen: number, a: { text: string } | { why: import('./agentOriginAsks.js').Unsaid }) => number
   /** 다른 에이전트의 검토 (11/9): 읽기만 하는 Codex에게 묻는다 (codexCli.ts의 codexAsk). 없으면 검토를 쓸 수 없다 */
   review?: (o: OneShot) => Promise<string>
-  /** 지킴이를 두는 폴더와 스위치 (명세 162). 없으면(예제 · 시험 · 윈도우) 앱이 에이전트를 직접 띄운다. quits = 앱을 끝내는 것인가 (다시 켜는 것이 아니라) */ keeper?: { root: string; on: () => boolean; quits?: () => boolean }
+  /** 백그라운드 실행기를 두는 폴더와 스위치 (명세 162). 없으면(예제 · 시험 · 윈도우) 앱이 에이전트를 직접 띄운다. quits = 앱을 끝내는 것인가 (다시 켜는 것이 아니라) */ keeper?: { root: string; on: () => boolean; quits?: () => boolean }
   /** 이어서 할 계정 (명세 137, nextAccounts.ts). 없으면 한도가 풀릴 때 같은 계정으로만 잇는다 */ next?: import('./nextAccounts.js').NextAccounts
   /** Claude · Codex 계정 여럿 (claudeAccounts.ts): 대화 종류마다 · 대화마다 계정 폴더 */ accounts?: AccountBook
   /** 이 대화들을 돌리는 앱 서버 (하위 대화의 첫 안내에 싣는다, agentPrompts.ts placeBrief). 아직 듣기 전이면 undefined */

@@ -257,7 +257,7 @@ const exploreAgent = {
 
 export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, chat?: string) => McpServer): AgentRunner {
   return Object.assign(numbered(async function* run(input: RunInput): AsyncIterable<RunEvent | LineEnd> {
-    // 지킴이 아래에서 도는 에이전트에 다시 붙는다 (명세 162). 붙지 못하면 여기서 던진다: 앱이 같은 세션을 새로 연다
+    // 백그라운드 실행기 아래에서 도는 에이전트에 다시 붙는다 (명세 162). 붙지 못하면 여기서 던진다: 앱이 같은 세션을 새로 연다
     const again = input.keeper?.attach, held = again && await attachKeeper(input.keeper!.root, again.id, again.from)
     const { query } = await import('@anthropic-ai/claude-agent-sdk')
     let done!: () => void
@@ -275,7 +275,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     }
     // 입력 흐름 방식 (앱 MCP를 같은 프로세스에 붙이려면): 첫 지시 뒤 inbox의 지시를 넘기고, inbox가 닫히면 입력을 끝낸다.
     // inbox가 없으면 지시 하나의 차례가 끝날 때까지만 연다
-    // 지킴이가 뜨기 전에 적는 상태에도 첫 지시가 들게 미리 번호를 붙인다
+    // 백그라운드 실행기가 뜨기 전에 적는 상태에도 첫 지시가 들게 미리 번호를 붙인다
     const first: Turn & { uuid: crypto.UUID } = { prompt: input.prompt, ...(input.images && { images: input.images }), uuid: crypto.randomUUID() }
     if (!held) unread.add(first, first.uuid)
     async function* prompt() {
@@ -438,7 +438,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     } finally {
       done()
       q.close()
-      link?.close() // 앱이 닫히며 떨어진 지킴이(detach)에는 닿지 않는다
+      link?.close() // 앱이 닫히며 떨어진 백그라운드 실행기(detach)에는 닿지 않는다
     }
   }), { models: modelLister(), side: sideAnswer, usage: usageOf })
 }

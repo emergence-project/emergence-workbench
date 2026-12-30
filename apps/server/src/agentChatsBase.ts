@@ -98,7 +98,7 @@ export abstract class AgentChatsBase {
         const recount = c.olderFrom !== undefined && c.cutCompacts === undefined // 잘린 압축을 세기 전에 잘린 대화 (12/28 피드백 「요약 횟수」): 저장한 앞줄에서 한 번 세어 적는다
         if (recount) c.cutCompacts = savedCompacts(olderFile(deps.dir, c.id))
         for (const it of c.items) if ((it.kind === 'side' && it.answer === undefined || (it.kind === 'review' || it.kind === 'member') && it.text === undefined) && !it.error) it.error = t('앱이 다시 켜져 답하지 못했습니다', 'Not answered because the app restarted')
-        if (this.stillRuns(c)) this.kept.push(c.id) // 지킴이 아래에서 아직 돈다: reattach가 다시 붙는다
+        if (this.stillRuns(c)) this.kept.push(c.id) // 백그라운드 실행기 아래에서 아직 돈다: reattach가 다시 붙는다
         else this.settleRestarted(c)
         reopenAccountCards(c, t('앱이 다시 켜져 계정을 바꾸지 않았습니다. 바꾸려면 다시 누르세요', 'Not changed: the app restarted. Press the button again to change the account'))
         this.chats.set(c.id, c)
@@ -107,7 +107,7 @@ export abstract class AgentChatsBase {
     }
   }
 
-  /** 앱이 꺼진 사이에도 지킴이 아래에서 도는 대화 (명세 162): reattach가 다시 붙는다 (agentChatsRun.ts) */
+  /** 앱이 꺼진 사이에도 백그라운드 실행기 아래에서 도는 대화 (명세 162): reattach가 다시 붙는다 (agentChatsRun.ts) */
   protected readonly kept: string[] = []
   /**
    * 다시 붙을 대화인가: 에이전트가 열려 있었고, 사용자가 멈추던 것이 아니고, 세션이 이미 열렸다.
@@ -281,7 +281,7 @@ export abstract class AgentChatsBase {
       return
     }
     delete c.unsaved
-    if (held) held.ack(c.keep!.n) // 적은 데까지 지킴이가 버린다
+    if (held) held.ack(c.keep!.n) // 적은 데까지 백그라운드 실행기가 버린다
   }
 
   /** 잘린 앞줄을 저장하지 못한 대화 (알림을 한 번만 남긴다) */

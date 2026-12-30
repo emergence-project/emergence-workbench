@@ -280,7 +280,7 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     expect(fs.readdirSync(root)).toEqual([])
   }, 60_000)
 
-  it('멈춤은 지킴이까지 닫고, 스위치가 꺼져 있으면 지킴이를 쓰지 않는다', async () => {
+  it('멈춤은 백그라운드 실행기까지 닫고, 스위치가 꺼져 있으면 백그라운드 실행기를 쓰지 않는다', async () => {
     const p = place(), a = boot(p), id = await start(a, 'CARD', false), keep = file(p, id).keep!.id
     a.stop(id, 'user')
     await wait(() => a.get(id).state === 'stopped')

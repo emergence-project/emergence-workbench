@@ -1,4 +1,4 @@
-// 명세 162 시험 도구 (2026-12-30): 실제 CLI를 지킴이에 붙이고, 앱이 꺼졌다 켜지는 동안 하던 명령 · 끼어들기 · 멈춤 · 허락 물음이 이어지는지 본다.
+// 명세 162 시험 도구 (2026-12-30): 실제 CLI를 백그라운드 실행기에 붙이고, 앱이 꺼졌다 켜지는 동안 하던 명령 · 끼어들기 · 멈춤 · 허락 물음이 이어지는지 본다.
 // 모델은 이 파일의 가짜 서버라 계정과 요금이 들지 않는다. 임시 폴더만 쓴다.
 // 준비: 빈 폴더(기본 /tmp/clis, 바꾸려면 CLIS)에 npm i @openai/codex @agentclientprotocol/codex-acp @google/gemini-cli @xai-official/grok
 // 실행: node .agents/notes/2026-12-30-agent-restart-trial.mjs <codex|gemini|grok> <장면>

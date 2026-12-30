@@ -1,6 +1,6 @@
 /**
  * 앱이 다시 켜져도 사는 대화가 대화 파일에 적어 두는 것과, 새 버전이 에이전트 쪽을 얼마나 바꿨는지의 견줌 (명세 162).
- * 지킴이는 agentKeeper.ts, 다시 붙는 차례는 agentChatsRun.ts · agentChatsBase.ts
+ * 백그라운드 실행기는 agentKeeper.ts, 다시 붙는 차례는 agentChatsRun.ts · agentChatsBase.ts
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -25,7 +25,7 @@ export interface KeepState { sent: { uuid: crypto.UUID; turn: Turn }[]; stamped:
 /** 에이전트를 연 때의 모양. wall = 막는 자리와 여는 자리, soon = 지침 · 앱 도구 · 에이전트 프로그램 */
 export interface Shape { rules: number; wall?: { deny: string[]; open: string[]; rest: string }; soon: string }
 
-/** 대화 파일에 적는 것 (화면에는 보내지 않는다). n = 처리한 지킴이의 마지막 줄 */
+/** 대화 파일에 적는 것 (화면에는 보내지 않는다). n = 처리한 백그라운드 실행기의 마지막 줄 */
 export interface Keep {
   id: string; n: number
   /** n 다음 줄에서 이미 적은 사건 수 (COUNTED): 한 줄이 글과 결과처럼 여럿이면 그 사이에 꺼질 수 있다 */
@@ -76,7 +76,7 @@ export function changeOf(old: Shape, next: Shape, openedAt: number): 'now' | 'so
 /** 새 버전의 벽이 달라 에이전트를 닫고 같은 대화를 새로 연다 (명세 162) */
 export const RENEW = new DOMException('Reopening with the new rules', 'AbortError')
 
-/** 지킴이의 줄 하나를 다 넘겼다는 표시. 바깥에는 그 줄의 마지막 사건에 붙은 n으로 나간다 (numbered) */
+/** 백그라운드 실행기의 줄 하나를 다 넘겼다는 표시. 바깥에는 그 줄의 마지막 사건에 붙은 n으로 나간다 (numbered) */
 export type LineEnd = { type: 'line'; n: number }
 /** 대화에 줄을 더하는 사건: 두 번 받으면 두 번 보인다. 나머지는 다시 받아도 같다 */
 export const COUNTED: ReadonlySet<RunEvent['type']> = new Set(['text', 'think', 'tool', 'notice', 'compact'])

@@ -271,7 +271,7 @@ describe.skipIf(process.platform === 'win32').each(['codex', 'gemini', 'grok'] a
     await wait(() => !has(path.join(root, old)))
   }, 40_000)
 
-  it('쉬는 대화를 닫으면 지킴이와 에이전트가 남지 않는다', async () => {
+  it('쉬는 대화를 닫으면 백그라운드 실행기와 에이전트가 남지 않는다', async () => {
     const p = place(), a = await boot(p), id = create(a.c, 'hello')
     await wait(() => a.c.get(id).state === 'idle')
     const old = file(p, id).keep!.id, { agent: pid } = JSON.parse(read(path.join(root, old, 'keeper.json'))) as { agent: number }

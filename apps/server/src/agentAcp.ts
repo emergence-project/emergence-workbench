@@ -152,7 +152,7 @@ const UNBOXED_NOW = '[From the app, not the user] This conversation is no longer
 export type ChatMcp = (o: { appChat?: string; central?: boolean; chat?: string; gate: RunInput['canUseTool']; key?: string }) => { url: string; close(): void; /** 다시 붙을 때 쓰는 열쇠 · 견줄 주소와 도구 */ key: string; origin: string; tools(): string[] } | undefined
 
 interface Launch { file: string; args: string[]; env: NodeJS.ProcessEnv; shell: boolean; guard: AcpGuard | undefined }
-/** 띄울 명령. at = 지킴이의 폴더 */
+/** 띄울 명령. at = 백그라운드 실행기의 폴더 */
 function toLaunch(spec: AcpSpec, cwd: string, env?: Record<string, string>, configDir?: string, appChat = false, box?: CodexBox, at?: string): Launch {
   const cmd = acpCommand(spec, configDir)
   if (!cmd) {
@@ -314,7 +314,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     return cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...agentGitEnv('parameters'), ...input.env })) : undefined
   }
 
-  /** 지킴이 아래에서 도는 에이전트에 다시 붙는다 (명세 162). 새로 열면 걸 격리는 견주기만 한다: 다르면 대화 쪽이 닫고 새로 연다 */
+  /** 백그라운드 실행기 아래에서 도는 에이전트에 다시 붙는다 (명세 162). 새로 열면 걸 격리는 견주기만 한다: 다르면 대화 쪽이 닫고 새로 연다 */
   async function* rejoin(input: RunInput, again: NonNullable<NonNullable<RunInput['keeper']>['attach']>): AsyncIterable<RunEvent | LineEnd> {
     const was = again.state?.acp
     const keeper = await attachKeeper(input.keeper!.root, again.id, was?.turn ? was.from : again.from) // 붙지 못하면 던진다: 앱이 같은 세션을 새로 연다

@@ -21,7 +21,7 @@ export function blocksOf(text: string, x: Turn, images: boolean): Json[] {
 /** 말 하나를 도는 차례에 넣는다. true = 에이전트가 받음, false = 다음 차례로 */
 export type SteerSend = (x: Turn, id?: number) => Promise<boolean>
 
-/** 지킴이 아래의 대화 (acpKeeper.ts): 넣은 말을 적어 두고, 앱이 다시 켜지면 그 줄 뒤에 되살린다. replay = 되살리는 중 */
+/** 백그라운드 실행기 아래의 대화 (acpKeeper.ts): 넣은 말을 적어 두고, 앱이 다시 켜지면 그 줄 뒤에 되살린다. replay = 되살리는 중 */
 /** first = 되돌아왔다가 다시 넣은 말이면 처음 넣은 때의 번호: 파일에서 되살려도 같은 말 하나로 본다 */
 export interface SteerSent { id: number; at: number; x: Turn; first?: number }
 export interface SteerBook { readonly replay: boolean; note(x: Turn): number; save(): void }
