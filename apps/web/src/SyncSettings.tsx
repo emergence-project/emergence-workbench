@@ -1,5 +1,5 @@
-import { SYNC_LIMITS, SYNC_PRESETS, syncEveryLabel, type SyncChoice, type SyncKind } from '@rw/core'
-import type { SyncSettingsView } from '@rw/core/contract/settings'
+import { RESTART_EVERY, SYNC_LIMITS, SYNC_PRESETS, syncEveryLabel, type RestartEvery, type SyncChoice, type SyncKind } from '@rw/core'
+import type { SyncSettingsBody, SyncSettingsView } from '@rw/core/contract/settings'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { lang, t } from './i18n'
@@ -27,8 +27,8 @@ const ROWS: { kind: SyncKind; ui: string; name: (admin: boolean) => string; desc
   {
     kind: 'update', ui: '업데이트 주기',
     name: () => t('앱 업데이트 확인', 'Check for app updates'),
-    // 끄면 알림만 (12/2 공개 배포 결정): 새 버전이 있으면 레일의 새 버전 버튼으로 알리고, 받기는 그 버튼을 누를 때. 새 설치는 처음에 꺼져 있다
-    desc: () => t('자동이면 새 버전을 받아 두고 쉴 때 바꿉니다. 끄면 알리기만 합니다.', 'When on, new versions are downloaded and applied while you are idle. When off, you are only notified.'),
+    // 언제 바꾸는지는 아래 줄(RestartRow)이 말한다. 끄면 알림만 (12/2 공개 배포 결정): 새 버전이 있으면 레일의 새 버전 버튼으로 알리고, 받기는 그 버튼을 누를 때. 새 설치는 처음에 꺼져 있다
+    desc: () => t('자동이면 새 버전을 받아 둡니다. 끄면 알리기만 합니다.', 'When on, new versions are downloaded. When off, you are only notified.'),
     warn: () => null,
   },
 ]
@@ -51,10 +51,10 @@ export function SyncSettings() {
   useEffect(() => { api.syncSettings().then(setS).catch((e: Error) => setErr(e.message)) }, [])
   // 빠르게 여러 번 바꿀 때 늦게 온 앞 응답이 뒤 값을 덮지 않게 마지막 요청의 응답만 쓴다
   const seq = useRef(0)
-  const save = (kind: SyncKind, patch: Partial<SyncChoice>) => {
+  const save = (patch: SyncSettingsBody) => {
     setErr(null)
     const n = ++seq.current
-    api.saveSyncSettings({ [kind]: patch }).then((v) => { if (n === seq.current) setS(v) }).catch((e: Error) => setErr(e.message))
+    api.saveSyncSettings(patch).then((v) => { if (n === seq.current) setS(v) }).catch((e: Error) => setErr(e.message))
   }
   if (!s) return <p className="muted">{err ?? t('설정을 읽는 중…', 'Reading settings…')}</p>
   return (
@@ -68,11 +68,26 @@ export function SyncSettings() {
         return <SetRow key={row.kind} ui={row.ui} name={row.name(admin)} desc={row.desc(admin)}
           note={<>{!on && <div className="set-desc muted">{t('이 앱에서는 하지 않습니다(개발용 예제 모드이거나 앱 사본이 아님).', 'This app does not do this (sample mode, or not an app checkout).')}</div>}
             {warn && <div className="sync-warn">{warn}</div>}</>}>
-          <SyncPick kind={row.kind} name={row.name(admin)} c={c} disabled={!on} onSave={(p) => save(row.kind, p)} />
+          <SyncPick kind={row.kind} name={row.name(admin)} c={c} disabled={!on} onSave={(p) => save({ [row.kind]: p })} />
         </SetRow>
       })}
+      {(admin || s.available.update) && <RestartRow every={s.restart} disabled={!s.available.update || s.update.mode !== 'auto'} onSave={(restart) => save({ restart })} />}
     </div>
   )
+}
+
+const everyText = (x: RestartEvery) => x === 0 ? t('준비되면 바로', 'As soon as ready') : x === 'idle' ? t('쉴 때만', 'Only when idle')
+  : t(`${syncEveryLabel(x)}마다`, `Every ${syncEveryLabel(x, false)}`)
+
+/** 일하는 중에 새 버전으로 바꾸는 간격 (12/30, 명세 162). 새 버전을 받지 않으면(앱 업데이트 확인을 끔) 고를 수 없다 */
+function RestartRow({ every, disabled, onSave }: { every: RestartEvery; disabled: boolean; onSave(x: RestartEvery): void }) {
+  const name = t('일하는 중에 새 버전으로 바꾸기', 'Switch to a new version while working')
+  return <SetRow ui="새 버전으로 바꾸는 간격" name={name} desc={t('쉬고 있으면 바로, 일하는 중이면 고른 간격마다 바꿉니다.', 'Switches at once when idle, and at the chosen interval while working.')}
+    note={every === 'idle' && !disabled && <div className="sync-warn">{t('대화가 계속 돌면 새 버전이 오래 늦어질 수 있습니다.', 'If conversations keep running, new versions may come much later.')}</div>}>
+    <Select className="set-select" value={every} disabled={disabled} aria-label={name} onChange={(e) => { const x = RESTART_EVERY.find((v) => String(v) === e.target.value); if (x !== undefined) onSave(x) }}>
+      {RESTART_EVERY.map((x) => <option key={x} value={x}>{everyText(x)}</option>)}
+    </Select>
+  </SetRow>
 }
 
 function SyncPick({ kind, name, c, disabled, onSave }: { kind: SyncKind; name: string; c: SyncChoice; disabled: boolean; onSave(p: Partial<SyncChoice>): void }) {

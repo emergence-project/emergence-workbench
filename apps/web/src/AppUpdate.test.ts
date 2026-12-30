@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import type { AppStatus } from './api'
-import { canUpdate, checkAppUpdate, finishedSince, holdsNewTurns, pendingRestart, pendingText, waitingLine } from './AppUpdate'
+import { Autosaver } from './autosave'
+import { canUpdate, checkAppUpdate, finishedSince, holdsNewTurns, pendingRestart, pendingText, restartNow, waitingLine } from './AppUpdate'
 
 test('the waiting line says how many conversations and by when at the latest', () => {
   const until = new Date(2026, 10, 29, 9, 5).toISOString()
@@ -71,4 +72,45 @@ test('an error answer does not turn update checks off: the next check asks again
     await checkAppUpdate()
     expect(asked).toHaveBeenCalledTimes(2)
   } finally { vi.unstubAllGlobals() }
+})
+
+test('text whose save failed while the app was off is saved after the restart, before the screen is read again', async () => {
+  let up = true, now = status({ started: 'aaa' })
+  const steps: string[] = []
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { location: {} }))
+  vi.stubGlobal('location', { reload: () => { steps.push('reload') } })
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (!up) throw new TypeError('offline')
+    return new Response(JSON.stringify(String(url).includes('restart') ? { restarting: true } : { enabled: true, status: now }), { status: 200 })
+  })
+  let conflict = false
+  const editor = new Autosaver({ write: async (text) => { if (!up || conflict) throw new Error('offline'); steps.push(`saved ${text}`); return 'h2' } })
+  vi.useFakeTimers()
+  try {
+    editor.load('old', 'h1')
+    editor.attach()
+    await checkAppUpdate()
+    const restarting = restartNow()
+    await vi.advanceTimersByTimeAsync(0)
+    up = false
+    editor.edit('new')
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(editor.state).toBe('error')
+    up = true; now = status({ started: 'bbb', running: 'bbb' })
+    await vi.advanceTimersByTimeAsync(1500)
+    await restarting
+    expect(steps).toEqual(['saved new', 'reload'])
+    // 다시 켜진 뒤에도 저장하지 못하면 새로 읽지 않는다
+    steps.length = 0; conflict = true
+    await checkAppUpdate()
+    const again = restartNow()
+    editor.edit('newer')
+    await vi.advanceTimersByTimeAsync(900)
+    now = status({ started: 'ccc', running: 'ccc' })
+    await vi.advanceTimersByTimeAsync(1500)
+    await again
+    expect(steps).toEqual([])
+    expect(editor.text).toBe('newer')
+  } finally { editor.stop(); editor.dispose(); vi.useRealTimers(); vi.unstubAllGlobals() }
 })

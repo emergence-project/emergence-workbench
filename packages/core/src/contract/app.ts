@@ -112,7 +112,8 @@ export const WorkFolderBody = z.object({ path: z.string().max(1024) }).strict()
 /** swapped: 화면만 바뀐 새 버전이라 서버를 다시 켜지 않고 화면을 바꿔 끼웠다 (열린 창은 새로 고치면 된다) */
 export const AppUpdateResult = z.object({ status: AppStatus, restarting: z.boolean(), message: z.string(), swapped: z.boolean().optional() }).strict()
 /** POST /app/restart의 몸: force면 일하는 에이전트 대화를 기다리지 않는다 (돌던 차례는 다시 켜진 뒤 같은 세션으로 이어 간다) */
-export const AppRestartBody = z.object({ force: z.boolean().optional() }).strict()
+/** idle: false = 화면을 쓰는 중에 묻는다: 설정 › 동기화의 간격이 지났을 때만 다시 켠다 (명세 162). 없으면 쉬는 때다 */
+export const AppRestartBody = z.object({ force: z.boolean().optional(), idle: z.boolean().optional() }).strict()
 /** POST /app/restart: 미리 빌드한 새 버전으로 다시 시작한다. 할 수 없으면 409 */
 export const AppRestarted = z.object({ restarting: z.literal(true) }).strict()
 

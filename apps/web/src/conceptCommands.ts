@@ -8,17 +8,18 @@ import { t } from './i18n'
 
 /**
  * 개념노트 편집기의 명령 메뉴: 줄 머리나 빈칸 뒤에서 "/"를 치거나 ⌘K.
- * 본문 틀(Definition → Properties와 Proof → Examples), 수식, 개념 링크, 출처 인용을 넣는다.
+ * 본문 틀(요약 → Definition → Examples → Applications), 수식, 개념 링크, 출처 인용을 넣는다.
  * `[[`를 치면 개념노트 이름을, `[@`를 치면 references.bib 항목을 찾아 준다.
  */
 export interface Command { label: string; detail: string; tpl: string; then?: 'link' | 'cite' | 'block' }
 const COMMANDS: Command[] = [
-  // 기본 양식 (10/4 17:09): ## Definition 필수, Remarks는 쓸 때만. 정본은 core CONCEPT_TEMPLATE (명세 55, 서버의 새 개념노트와 같은 글)
-  { label: t('개념노트 틀', 'Concept note template'), detail: 'Definition · Properties · Examples', tpl: CONCEPT_TEMPLATE_SNIPPET },
+  // 기본 양식 (12/30): 요약 자리와 모든 개념에 쓰는 절만. 성질 · 참고 등은 쓸 때만. 정본은 core CONCEPT_TEMPLATE (명세 55, 서버의 새 개념노트와 같은 글)
+  { label: t('개념노트 틀', 'Concept note template'), detail: 'Definition · Examples · Applications', tpl: CONCEPT_TEMPLATE_SNIPPET },
   { label: t('정의', 'Definition'), detail: '## Definition', tpl: '## Definition\n\n${}' },
   { label: t('성질', 'Properties'), detail: '## Properties', tpl: '## Properties\n\n1. ${}' },
   { label: t('증명', 'Proof'), detail: t('**Proof.** … ∎ (접힘)', '**Proof.** … ∎ (folds)'), tpl: '**Proof.** ${} ∎' },
   { label: t('예', 'Examples'), detail: '## Examples', tpl: '## Examples\n\n${}' },
+  { label: t('응용', 'Applications'), detail: '## Applications', tpl: '## Applications\n\n${}' },
   { label: t('참고', 'Remarks'), detail: '## Remarks', tpl: '## Remarks\n\n${}' },
   { label: t('제목', 'Heading'), detail: t('## 제목', '## Heading'), tpl: '## ${}' },
   { label: t('작은 제목', 'Subheading'), detail: t('### 제목', '### Heading'), tpl: '### ${}' },

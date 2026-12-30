@@ -25,7 +25,7 @@ const PARTS = [
 const made = await post('api/agent-edits/new-concept', { title: 'Clique number', agent: 'claude-code' })
 const body = async () => (await get(`api/concepts/${encodeURIComponent(made.id)}`)).body
 const empty = await body()
-const wrote = await post('api/agent-edits/write', { target: { kind: 'concept', id: made.id }, baseHash: made.hash, agent: 'claude-code', chat: 'sample-parts', edits: [{ old: '1. \n\n**Proof.** ∎', new: PARTS.join('\n\n'), reason: '성질 세 개를 채움' }] })
+const wrote = await post('api/agent-edits/write', { target: { kind: 'concept', id: made.id }, baseHash: made.hash, agent: 'claude-code', chat: 'sample-parts', edits: [{ old: '## Examples', new: `## Properties\n\n${PARTS.join('\n\n')}\n\n## Examples`, reason: '성질 세 개를 채움' }] })
 assert.equal(wrote.suggested, 3)
 assert.equal(await body(), empty, 'the note does not change before approval')
 
@@ -70,7 +70,7 @@ try {
   await until(0, () => folded.count())
   await side.locator('[data-ui="제안"]', { hasText: 'Every graph satisfies' }).locator('[data-ui="제안 받기"]').click()
   await until(true, async () => (await body()).includes(PARTS.join('\n\n')))
-  assert.equal((await body()).match(/\*\*Proof\.\*\* ∎/), null, 'the empty slots of the template are gone')
+  assert.deepEqual((await body()).match(/^## .*$/gm), ['## Definition', '## Properties', '## Examples', '## Applications'], 'the added section is between Definition and Examples')
   console.log('concept-parts: 통과')
 } catch (e) {
   failed = true

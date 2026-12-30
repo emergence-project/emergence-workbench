@@ -132,4 +132,22 @@ describe('다시 시작 기다림', () => {
     expect(h.queues(T0)).toBe(true)
     expect(h.view()).toBeUndefined()
   })
+
+  it('도는 앱 도구는 상한 뒤에도 명령처럼 10분까지 더 기다린다 (명세 162 C16)', () => {
+    const h = new RestartHold(), tool = { running: 0, background: 0, command: 0, tools: 1 }
+    h.begin(T0)
+    expect(h.holds(tool, T0 + MIN)).toBe(1)
+    expect(h.holds(tool, T0 + 25 * MIN)).toBe(1)
+    expect(h.holds(tool, T0 + 30 * MIN)).toBe(0)
+  })
+
+  it('백그라운드 실행기를 켰으면 기다리는 동안 새 차례를 줄 세우지 않고, 다시 시작을 건 뒤에만 세운다 (명세 162 C5)', () => {
+    const h = new RestartHold()
+    expect(h.holding(true)).toBe(false)
+    h.begin()
+    expect(h.holding()).toBe(true)
+    expect(h.holding(true)).toBe(false)
+    h.closing()
+    expect(h.holding(true)).toBe('closing')
+  })
 })
