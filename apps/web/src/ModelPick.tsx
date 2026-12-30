@@ -49,7 +49,8 @@ export function ModelPick({ settings, rid, fixed, here = false, onSettings }: { 
   const { models, now } = useEfforts(settings, here)
   const account = useComposerAccount(settings, rid, here)
   const agent = agentOf(settings.agent)
-  const bad = signedOut(account) || !!troubleIn(useAgentKinds(here), agent)
+  const kinds = useAgentKinds(here)
+  const bad = signedOut(account) || !!troubleIn(kinds, agent)
   const model = familyName(settings.model, models)
   const what = now ? `${model} · ${now}` : model
   return (

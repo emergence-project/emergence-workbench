@@ -98,6 +98,7 @@ code:
   - 출처: 사용자 결정(12/30, 피드백에서 진행)
 - **에이전트 목록과 연결 상태는 대화를 돌릴 기기의 것을 보이고, 그 기기에 없는 에이전트를 다른 에이전트로 바꾸지 않는다.** (2026-12-30)
   - 까닭: 더하기는 이 컴퓨터에 하고 목록은 서버에서 읽어, 더한 에이전트가 목록에 없고 추가 창에도 없었습니다.
+  - 다시 볼 때: 설정에서 다른 기기의 에이전트를 관리하게 될 때.
   - 출처: 사용자 결정(12/30 「에이전트 목록과 연결 상태는 실제 작업을 실행할 기기를 기준으로 통일한다」)
 
 <!-- en -->
@@ -171,4 +172,5 @@ code:
   - Source: user decision (12/30, approved in the feedback)
 - **The agent list and connection state are those of the device that runs the conversation, and an agent missing there is never swapped for another.** (2026-12-30)
   - Why: adding wrote to this computer while the list was read from the server, so an added agent was neither in the list nor in the add dialog.
+  - Revisit when: Settings can manage the agents of another device.
   - Source: user decision (12/30)
