@@ -145,6 +145,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
     instructions: instructionsFor(plugins, { ...opts, asked: !!opts.asked, chat: !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, confirms: !!opts.chat && !opts.appChat && !opts.central && !opts.asked, taskChat: !!opts.chat, moves: !!moves, appDocs: !!opts.appChat && !opts.otherApp && !opts.screen }),
   })
+  const { during } = opts
+  if (during) Reflect.set(server, 'registerTool', (name: string, config: object, run: (...a: unknown[]) => unknown) => Reflect.apply(McpServer.prototype.registerTool, server, [name, config, (...a: unknown[]) => during(() => run(...a))]))
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from project_list)')
   /** 기록 도구는 지식 라이브러리(개념노트 기록)도 받는다 (10/18) */

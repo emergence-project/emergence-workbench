@@ -19,9 +19,13 @@ export const COMMAND_GRACE_MS = 10 * 60_000
  * 마지막으로 켜진 때(이 프로세스가 시작한 때)부터 이만큼 지나기 전에는 새 버전이 준비돼도 기다림(위 20분)을 시작하지 않는다.
  * 45분: PR이 30분쯤 간격으로 합쳐지는 날 다시 켜기가 합치기마다 오지 않고 두세 개씩 묶이고, 받기(10분) · 기다림(20분 상한)을
  * 더해도 일하는 동안 새 버전이 늦어도 한 시간 남짓 안에 들어온다. 쉬는 중이면 이 간격 없이 지금처럼 바로 다시 켠다.
+ * 설정 › 동기화에서 고르지 않았을 때의 처음 값이다 (명세 162, core sync-settings.ts RESTART_EVERY).
  * 사용자가 화면에서 누른 업데이트 · 다시 시작에는 걸지 않는다 (routes/settings.ts)
  */
 export const BUSY_RESTART_GAP_MS = 45 * 60_000
+
+/** 앱 안 대화의 앱 도구가 앱에 보내는 요청의 표시: 도구가 도는 것은 대화로 세므로(agentChatsView.ts restartHolds) 요청으로 또 세지 않는다 */
+export const CHAT_TOOL_HEADER = 'x-rw-chat-tool'
 
 export interface HoldCounts {
   /** 차례가 도는 대화 */
@@ -30,6 +34,8 @@ export interface HoldCounts {
   background: number
   /** running 가운데 지금 명령의 결과를 기다리는 대화 (시험 · PR 올리기 등) */
   command?: number
+  /** 다시 켜도 이어지는 대화(에이전트 백그라운드 실행기) 가운데 앱 도구가 도는 것. 도구는 앱 안에서 돌아 다시 켜면 끊긴다 (명세 162) */
+  tools?: number
   /** 허락 · 계획 카드를 띄우고 기다리는 대화. 세지 않는다: 다시 켜도 카드가 남고 답하면 이어 간다 (agentAskRestore.ts). 자리만 둔다 (정책이 바뀌면 여기서 센다) */
   asking?: number
 }
@@ -77,20 +83,25 @@ export class RestartHold {
    * 그때 시작한 차례는 다시 시작할 때 끊기고 같은 세션으로 이어 간다). 그래서 줄 세우기는 길어야 상한 + 명령 한도(30분)만큼이다
    */
   queues(now = Date.now()): boolean { return this.restarting || (this.since !== null && (!this.due(now) || this.lastCommands)) }
+  /**
+   * 새 차례를 어떻게 할까 (agentChatsStored.ts holding). kept = 에이전트 백그라운드 실행기를 켰다: 새 차례도 다시 켠 뒤 이어지므로
+   * 기다리는 동안 줄 세우지 않는다 (명세 162). 다시 시작을 건 뒤에는 여는 도중에 끊기므로 전처럼 모두 줄 세운다
+   */
+  holding(kept = false): boolean | 'closing' { return !this.queues() ? false : this.restarting ? 'closing' : !kept }
   /** 상한이 지났나 */
   due(now = Date.now()): boolean { return this.since !== null && now - this.since >= this.capMs }
   /**
    * 다시 시작이 아직 기다릴 대화 수. 0이면 다시 시작해도 된다.
    * 상한 전에는 차례가 도는 대화와 뒤에서 명령이 도는 대화를 모두 기다리고, 상한이 지나면 차례는 더 기다리지 않는다
    * (「지금 다시 시작」과 같은 길: 돌던 차례는 다시 켜진 뒤 같은 세션으로 이어 간다).
-   * 다만 그 차례가 명령의 결과를 기다리는 중이면 COMMAND_GRACE_MS까지 더 기다려, 명령 사이에서 끊는다
+   * 다만 그 차례가 명령의 결과를 기다리는 중이면 COMMAND_GRACE_MS까지 더 기다려, 명령 사이에서 끊는다. 도는 앱 도구(tools)도 그때까지 기다린다
    */
   holds(c: HoldCounts, now = Date.now()): number {
     const late = this.due(now)
     const background = late && this.background === 'cut' ? 0 : c.background
-    const command = late && this.since !== null && now - this.since < this.capMs + COMMAND_GRACE_MS ? c.command ?? 0 : 0
+    const command = late && this.since !== null && now - this.since < this.capMs + COMMAND_GRACE_MS ? (c.command ?? 0) + (c.tools ?? 0) : 0
     this.lastCommands = late && command > 0 && background === 0
-    const n = (late ? command : c.running) + background
+    const n = (late ? command : c.running + (c.tools ?? 0)) + background
     if (this.since !== null) this.seen = n
     return n
   }
