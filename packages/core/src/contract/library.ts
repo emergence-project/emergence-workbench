@@ -115,7 +115,7 @@ export const SetLibraryDocBody = z.object({ file: z.string().min(1), on: z.boole
 /** PUT /library/docs/:file (바뀌었으면 409) */
 export const SaveLibraryDocBody = z.object({ text: z.string(), baseHash: z.string() }).strict()
 export const SaveLibraryNoteBody =z.object({ content: z.string(), baseHash: z.string() })
-/** template: 설정의 LaTeX 서식 id. 비우면 article */
+/** template: 설정의 PDF 서식 id. 비우면 article */
 export const CompileLibraryNoteBody = z.object({ template: z.string().optional() })
 /** format: 'tex'면 옛 LaTeX (없으면 Markdown). study를 주면 그 Study 노트 원문을 재료로 붙인다 */
 export const NewConceptBody = z.object({ title: z.string().optional(), study: z.string().optional(), format: z.string().optional(),

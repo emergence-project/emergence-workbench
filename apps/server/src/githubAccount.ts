@@ -56,8 +56,8 @@ export class GithubAccount {
     /** 상태가 바뀌면 (화면에 알림) */
     private readonly changed: () => void = () => undefined,
     private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
-    /** 로그인할 때 묻는 권한 (githubScope) */
-    private readonly scope: string = GITHUB_SCOPE,
+    /** 로그인할 때 묻는 권한 (githubScope). 켠 뒤에 바뀔 수 있어 그때 읽는다 */
+    private readonly scope: () => string = () => GITHUB_SCOPE,
   ) {}
 
   private get file() { return path.join(this.configDir, 'account.json') }
@@ -96,7 +96,7 @@ export class GithubAccount {
     if (this.pending && this.pending.expiresAt > Date.now()) return this.view()
     const res = await this.f('https://github.com/login/device/code', {
       method: 'POST', headers: { ...UA, 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ client_id: GITHUB_CLIENT_ID, scope: this.scope }).toString(), signal: AbortSignal.timeout(20_000),
+      body: new URLSearchParams({ client_id: GITHUB_CLIENT_ID, scope: this.scope() }).toString(), signal: AbortSignal.timeout(20_000),
     }).catch(() => null)
     const body: unknown = res ? await res.json().catch(() => null) : null
     if (!res?.ok || !isRec(body) || !str(body.device_code) || !str(body.user_code)) {

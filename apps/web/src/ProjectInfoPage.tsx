@@ -9,7 +9,7 @@ import { ProjectStateDot, type ProfilePatch } from './ProjectProfileFields'
 import { Icon } from './icons'
 import { ProjectEditDialog } from './ProjectEditDialog'
 import { ProjectIntro } from './ProjectIntro'
-import { PROJECT_KIND_LABEL } from './projectProfile'
+import { kindName } from './projectProfile'
 import { locale, plural, t } from './i18n'
 import { MERGE_TIP } from './mergeTip'
 import { journalTextLabel } from './recordLabels'
@@ -67,7 +67,7 @@ export function SubHead({ title, desc }: { title: string; desc: string }) {
  * 프로젝트 정보 › 개요: 이 프로젝트가 무엇이고 무엇이 들어 있는지 (2026-10-03 13:48 피드백 — 첫 화면에서 따로 뗌).
  * 현황 · 규칙 · 저장소는 사이드바의 하위 쪽으로 나눴다 (10/16 사용자 승인, 시안 "세 가지 시안" 2번).
  * 읽기가 기본이며 제목 옆 연필로 첫 화면과 같은 고치기 창을 연다 (10/6 D3).
- * 제목·설명·시작일·카드 그림은 research.yaml, 성격·분야·진행 상태는 이 컴퓨터의 설정에 쓴다.
+ * 제목·설명·시작일·카드 그림은 research.yaml, 유형·분야·진행 상태는 이 컴퓨터의 설정에 쓴다.
  */
 export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, project: listed, all, onProfile, onChanged, onSaved }: {
   rid: string
@@ -75,7 +75,7 @@ export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, projec
   summary: ResearchSummary
   notes: NoteRow[]
   manuscripts: ManuscriptInfo[]
-  /** 이 프로젝트의 등록 정보 (성격 · 분야 · 진행 상태, 이 컴퓨터의 설정) */
+  /** 이 프로젝트의 등록 정보 (유형 · 분야 · 진행 상태, 이 컴퓨터의 설정) */
   project?: ResearchListItem
   all: ResearchListItem[]
   onProfile(patch: ProfilePatch, message: string): Promise<void>
@@ -105,14 +105,15 @@ export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, projec
         <h2>{t('기본', 'Basics')}</h2>
         <dl data-ui="프로젝트 성격과 분야">
           {listed && <><dt>{t('진행 상태', 'Progress')}</dt><dd><span className="info-state"><ProjectStateDot state={listed.state} label /></span></dd></>}
+          <dt>{t('짧은 설명', 'Short description')}</dt><dd data-ui="짧은 설명 칸">{research.summary || <span className="muted">—</span>}</dd>
           <dt>{t('시작', 'Started')}</dt><dd data-ui="시작일 칸">{research.started || <span className="muted">—</span>}</dd>
           {listed && <>
-            <dt>{t('성격', 'Kind')}</dt><dd>{PROJECT_KIND_LABEL[listed.kind]}</dd>
+            <dt>{t('유형', 'Type')}</dt><dd>{kindName(listed)}</dd>
             <dt>{t('분야', 'Fields')}</dt><dd className="info-fields">{listed.fields.length ? listed.fields.map((f) => <Tag key={f} label>{f}</Tag>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
           </>}
           <dt>{t('카드 그림', 'Card image')}</dt><dd data-ui="카드 그림 칸">{research.image ? <PathName path={research.image} /> : <span className="muted">{t('없음 — 홈 카드에 프로젝트 색만', 'None. The home card shows only the project color')}</span>}</dd>
         </dl>
-        {listed && <p className="muted info-note">{t('진행 상태 · 성격 · 분야는 이 컴퓨터의 설정, 나머지는 research.yaml입니다. 연필 하나로 함께 고칩니다.', 'Progress, kind and fields are settings on this computer; the rest is research.yaml. The pencil edits both.')}</p>}
+        {listed && <p className="muted info-note">{t('진행 상태 · 유형 · 분야는 이 컴퓨터의 설정, 나머지는 research.yaml입니다. 연필 하나로 함께 고칩니다.', 'Progress, type and fields are settings on this computer; the rest is research.yaml. The pencil edits both.')}</p>}
       </section>
 
       <section className="info-sec" data-ui="노트 정보">

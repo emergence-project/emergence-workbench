@@ -22,6 +22,11 @@ code:
   - apps/server/src/agentChatsView.ts
   - apps/server/src/agentChatsResume.ts
   - apps/server/src/agentOpening.ts
+  - apps/server/src/agentKeep.ts
+  - apps/server/src/agentKeeper.ts
+  - apps/server/src/agentKeeperClaude.ts
+  - apps/server/src/acpKeeper.ts
+  - apps/server/keeper/keeper.mjs
   - apps/server/src/agentCardAnswers.ts
   - apps/server/src/parentLink.ts
   - apps/web/src/AgentAskRestored.tsx
@@ -41,6 +46,11 @@ code:
 - 구독 한도로 멈춰 풀리기를 기다리던 대화는 앱이 다시 켜져도 그 때에 한 번만 이어 갑니다. 다른 에이전트로 일을 넘기는 도중에 꺼졌으면 넘기기 전으로 되돌린 뒤 다시 넘깁니다(12/25, [대화가 도는 계정](#/about/agents/chat-accounts)).
 - 스스로 다시 시작할 수 없는 앱(서비스로 돌지 않는 개발 실행 등)은 기다리지 않아 줄도 세우지 않습니다. 뒤에서 계산이 도는 대화는 차례가 돌든 아니든 계산이 끝날 때까지 기다립니다.
 - 서버와 계약 번호가 달라 읽기만인 기기에서는 서버의 대화에 보내는 지시가 거절되고, 어느 쪽을 업데이트할지 한 줄이 뜨며, 새 대화는 이 컴퓨터에서 돕니다.
+- **끊기지 않고 이어 가기 (시험 중, 처음에는 꺼짐)**(12/29, 명세 162): 맥의 서비스 앱에서 `pnpm app:keeper on`으로 켜면, 그 뒤에 연 대화는 앱이 꺼졌다 켜져도 멈추지 않습니다. 대화마다 작은 프로그램 「에이전트 백그라운드 실행기」가 앱과 따로 떠서 에이전트를 쥐고, 다시 켜진 앱이 같은 에이전트에 다시 붙습니다. 돌던 명령과 뒤의 계산은 한 번만 끝까지 돌고, 답을 기다리던 카드에는 그대로 답합니다. Claude · Codex · Gemini · Grok 등 모든 에이전트가 같습니다(12/30). 멈춤과 일하는 중에 보낸 말도 다시 켜기 전과 같이 됩니다.
+  - 새 버전이 에이전트가 받는 지침 · 앱 도구 · 에이전트 프로그램을 바꿨으면 하던 차례를 마친 뒤 새로 엽니다. 막는 자리를 더했으면 새 허락을 주지 않고, 도는 명령과 계산이 끝난 뒤 같은 대화로 새로 엽니다.
+  - 앱이 꺼진 때에 돌던 앱 도구(PR 올리기 · 합치기 등)는 결과를 모른다고 에이전트에게 알리고, 저절로 다시 부르지 않습니다.
+  - 다시 붙지 못한 대화는 위의 방식으로 이어 갑니다. 다시 붙은 뒤 앱이 두 번 갑자기 꺼진 대화는 멈춤으로 두고, 이어서 지시하면 다시 시작합니다. 앱이 하루 넘게 켜지지 않으면 쉬는 에이전트는 스스로 꺼집니다.
+  - 새 버전을 기다리는 규칙(20분 · 45분)은 켜도 그대로입니다.
 - **다시 켜도 남는 허락 · 계획 카드**(11/28): 허락 · 계획 승인을 기다리던 카드는 앱이 다시 켜져도 닫히지 않고 남습니다. 그 대화는 「내 차례」와 알림 종의 답할 것에 남고, 「이어 하기」 대신 카드에 답해서 잇습니다. 카드에는 물은 시각과 다시 켜진 시각이 붙습니다.
   - 물은 뒤 작업 폴더에서 바뀐 것(커밋하지 않은 파일 · 브랜치의 커밋 · main의 새 커밋 · PR 검사)이 없으면 「이상 없음」, 있으면 「⚠ 변경사항 n」이고, 펼치면 많이 바뀐 파일(+n −n)과 커밋 수가 보입니다. 커밋하지 않은 파일이 2,000개를 넘으면 하나씩 세지 않고 「⚠ 변경사항 많음」이고, 1MB가 넘는 파일은 내용 대신 크기와 수정 시각으로 견줍니다.
   - 답하면 같은 대화를 이어 가고, 에이전트에게는 파일 목록 대신 바뀐 파일 · 커밋 수와 함께 git status · git diff로 직접 보라고 알립니다(11/29). 허락했으면 에이전트가 바뀐 것을 보고 다시 판단해, 글자까지 같은 호출 하나만 묻지 않고 통과하고 다른 호출은 새 카드로 다시 묻습니다. 바뀐 것이 있거나 아직 세는 중이면 「늘」은 숨기고 허락은 「네, 변경사항을 보고 다시 판단하게」가 됩니다.
@@ -105,6 +115,11 @@ code:
 - A conversation that waits for a subscription limit to reset still continues at that time, once, after the app restarts. If the app went off while handing work to another agent, it goes back to before the hand-over and hands it over again (12/25, [Which account a conversation runs on](#/about/agents/chat-accounts)).
 - An app that cannot restart itself (a development run not running as a service, and so on) does not wait, so it queues nothing. A conversation with a calculation running in the background is waited for until the calculation ends, whether or not a turn runs.
 - On a device that is read-only because its contract number differs from the server's, messages to the server's conversations are refused, one line says which side to update, and new conversations run on this computer.
+- **Carrying on without a break (being tried, off at first)** (12/29, spec 162): on a Mac running the app as a service, `pnpm app:keeper on` makes conversations opened after that keep running while the app restarts. A small program, the agent background runner, runs apart from the app for each conversation and holds the agent, and the restarted app attaches to the same agent again. Running commands and background computations run once to the end, and a card that was waiting is answered as it is. This is the same for every agent, such as Claude, Codex, Gemini and Grok (12/30). Stopping and messages sent while it works behave as they did before the restart.
+  - If the new version changed the guides, the app tools or the agent program, the agent is reopened after its turn ends. If it added places that are blocked, the old agent gets no new permission and is reopened in the same conversation once its commands and computations end.
+  - An app tool that was running when the app went off (submitting or merging a pull request and so on) is reported to the agent as having an unknown result and is not called again by itself.
+  - A conversation that cannot be attached again carries on in the way above. If the app crashed twice after attaching, the conversation stays stopped until the user gives the next instruction. If the app stays off for more than a day, resting agents end by themselves.
+  - The rules for waiting for a new version (20 minutes, 45 minutes) stay the same.
 - **Permission and plan cards survive a restart** (11/28): a card waiting for permission or plan approval is not closed when the app restarts; it stays. The conversation stays in "Your turn" and in the bell's answers, and the user continues it by answering the card instead of "Continue". The card carries the time it asked and the time of the restart.
   - When nothing changed in the work folder since it asked (uncommitted files, commits on the branch, new commits on main, PR checks), it says "No changes"; otherwise "⚠ n changes", which opens to the most-changed files (+n −n) and the commit count. Over 2,000 uncommitted files are not counted one by one ("⚠ Many changes"), and files over 1 MB are compared by size and modification time instead of content.
   - Answering continues the same conversation, and the agent is told the changed files and commit count and asked to look with git status and git diff itself (11/29). If the user allowed it, the agent looks at the changes and judges again: only the one call with exactly the same text passes without asking, and other calls ask with a new card. While there are changes or counting is not done, "Always" is hidden and the permission reads "Yes, look at the changes and judge again".

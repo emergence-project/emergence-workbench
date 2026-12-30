@@ -6,17 +6,18 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import type { MovedLine } from '@rw/core/contract/agentMove'
-import { agentChatsApi, type Chat } from './api'
+import { agentChatsApi } from './api'
 import { flash } from './flash'
 import { plural, t } from './i18n'
 import { openDoc, undoneText, WHY } from './MoveNote'
 import { Button, TextButton } from './parts/Button'
 import { LinkChip } from './parts/LinkChip'
 import { qk } from './queries'
+import type { RowChat } from './rowChat'
 
 const kindOf = (rid: string) => (rid === LIBRARY_RID ? 'concept' as const : 'manuscript' as const)
 
-export function MovedNote({ chat, it, onError }: { chat: Chat; it: MovedLine; onError(m: string): void }) {
+export function MovedNote({ chat, it, onError }: { chat: RowChat; it: MovedLine; onError(m: string): void }) {
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)

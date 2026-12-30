@@ -111,7 +111,7 @@ describe('프로젝트로 보내기', () => {
     await vi.waitFor(async () => expect((await s.chatOf(main.id)).state).toBe('idle'))
     const got = await s.chatOf(main.id)
     expect(got.unopened).toBeUndefined()
-    expect(JSON.stringify(got.items)).toContain('기본 점검')
+    expect(JSON.stringify(got.items)).toContain('몇 가지 물어보고')
     expect(JSON.stringify(got.items)).toContain('넘겨받음')
   })
 })

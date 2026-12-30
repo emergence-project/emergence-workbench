@@ -3,18 +3,23 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { asUser, fastPassword } from './testPassword.js'
 import { readAiKey } from './aiKey.js'
 import { questionRunner } from './ask.js'
-import { accessibleCodexModel, codexAsk, codexStatus, codexTriple, codexUsed, installCodex, ownCodexBin, REGISTRY, unsupportedModel, versionOf, codexPickArgs } from './codexCli.js'
+import { accessibleCodexModel, codexAsk, codexBin, codexStatus, codexTriple, codexUsed, installCodex, ownCodexBin, REGISTRY, unsupportedModel, versionOf, codexPickArgs } from './codexCli.js'
 
 const tmps: string[] = []
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-codex-')); tmps.push(d); return d }
 const env = { ...process.env }
-beforeEach(() => { process.env.CODEX_HOME = tmp(); delete process.env.RW_CODEX_BIN })
-afterEach(() => { process.env = { ...env }; for (const d of tmps.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
+beforeEach(() => {
+  process.env.CODEX_HOME = tmp(); delete process.env.RW_CODEX_BIN
+  // 이 컴퓨터에 진짜로 깔린 codex(PATH · Homebrew · ChatGPT 앱)는 없는 것으로 본다: 결과가 컴퓨터마다 달라지지 않게
+  const access = fs.accessSync
+  vi.spyOn(fs, 'accessSync').mockImplementation((p, mode) => { if (path.basename(String(p)) === 'codex' && !tmps.some((d) => String(p).startsWith(d + path.sep))) throw new Error(`outside the test: ${String(p)}`); access(p, mode) })
+})
+afterEach(() => { vi.restoreAllMocks(); process.env = { ...env }; for (const d of tmps.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
 
 /** 가짜 codex: --version, login status(0), exec(stdin을 받아 --output-last-message 파일에 답) */
 function fakeCodex(): string {
@@ -63,6 +68,35 @@ describe.skipIf(process.platform === 'win32')('ChatGPT로 답하기 (Codex)', ()
     await expect(installCodex(configDir, bad)).rejects.toThrow(/SHA-512/)
     expect(ownCodexBin(configDir)).toBe(bin)
     expect(codexStatus(configDir).error).toMatch(/SHA-512/)
+  })
+
+  // 12/30: 서비스의 PATH에서 Homebrew의 0.160.0이 먼저 잡혀, 터미널의 0.180.0이 있는데도 격리가 풀렸다
+  it('codex가 여럿이면 격리를 시험한 버전을 쓰고, 없으면 첫째를 쓴다. 자리는 그대로인데 판이 바뀐 것도 안다', async () => {
+    const home = tmp(), cfg = tmp(), brew = tmp()
+    await buildApp({ configDir: cfg }).close() // 앱을 열면 시험한 버전의 목록(codexBox.ts)이 넘어온다
+    const put = (dir: string, version: string) => { const p = path.join(dir, 'codex'); fs.mkdirSync(dir, { recursive: true }); fs.rmSync(p, { force: true }); fs.writeFileSync(p, `#!/bin/sh\n${version ? `echo "codex-cli ${version}"` : 'exit 1'}\n`, { mode: 0o755 }); return p }
+    vi.spyOn(os, 'homedir').mockReturnValue(home)
+    process.env.PATH = `${brew}:/usr/bin:/bin`
+    const old = put(brew, '0.160.0')
+    expect(codexBin(cfg)).toBe(old) // 하나뿐이면 그것. 격리는 codexBoxFor가 막는다
+    const local = path.join(home, '.local/bin'), nvm = path.join(home, '.nvm/versions/node/v24.1.0/bin')
+    const newer = put(local, '0.181.0')
+    expect(codexBin(cfg)).toBe(old) // 시험한 버전이 없으면 전과 같이 첫째
+    const good = put(nvm, '0.180.0')
+    expect(codexBin(cfg)).toBe(good)
+    // 앱이 받은 것도 시험하지 않은 버전이면 비킨다
+    const own = put(path.join(cfg, 'codex/package/vendor', codexTriple()!, 'bin'), '0.181.0')
+    expect(codexBin(cfg)).toBe(good)
+    put(path.dirname(own), '0.180.2')
+    expect(codexBin(cfg)).toBe(own)
+    // brew upgrade로 첫째가 시험한 버전이 되면 앱을 다시 켜지 않아도 안다. 버전을 답하지 못하는 것은 건너뛴다
+    fs.rmSync(own); put(nvm, ''); put(local, '')
+    expect(codexBin(cfg)).toBe(old)
+    put(brew, '0.180.0'); put(nvm, '0.170.1')
+    expect(codexBin(cfg)).toBe(old)
+    expect(versionOf(old)).toBe('codex-cli 0.180.0')
+    process.env.RW_CODEX_BIN = newer
+    expect(codexBin(cfg)).toBe(newer)
   })
 
   it('codex exec에 PDF의 글을 붙여 묻고 마지막 답을 받는다', async () => {

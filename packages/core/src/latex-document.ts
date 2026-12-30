@@ -10,7 +10,7 @@ export const isBodyOnly = (text: string): boolean => !/^[^%\n]*\\documentclass/m
  * 노트 안의 상대 경로 \input은 라이브러리 기준으로 찾는다.
  * bib(라이브러리 references.bib)를 주면 끝에 참고문헌을 붙인다. 노트가 \cite를 쓸 때만 준다
  * (인용이 없는데 붙이면 빈 참고문헌 목록이 오류가 된다).
- * template(설정의 LaTeX 서식)을 주면 그 문서 종류 줄과 공통 줄(보통 \input{setting})을 라이브러리 서식 앞에 쓴다.
+ * template(설정의 PDF 서식)을 주면 그 문서 종류 줄과 공통 줄(보통 \input{setting})을 라이브러리 서식 앞에 쓴다.
  * setting.tex는 컴파일하는 쪽이 빌드 폴더에 만든다. 없으면 예전처럼 article.
  */
 export function buildLibraryNoteMainTex(paths: { library: string; preambles: string[]; note: string; bib?: string; template?: { documentClass: string; preamble: string } }): string {

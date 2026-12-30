@@ -5,13 +5,14 @@ import { api, papersApi, pickFolder } from './api'
 import { flash } from './flash'
 import { HERE, t } from './i18n'
 import { Icon } from './icons'
-import { PAPERS_CHANGED } from './PaperInfo'
+import { PAPERS_CHANGED } from './papersChanged'
 import { PdfFolderSettings } from './PdfFolderSettings'
 import { Button } from './parts/Button'
 import { Dialog } from './parts/Dialog'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { SecHead } from './parts/PageHead'
 import { SetRow } from './parts/SetRow'
+import { PlaceIcon, PlaceName } from './placeLogos'
 import { qk } from './queries'
 import { go } from './router'
 
@@ -26,7 +27,7 @@ const SERVICES: readonly { name: string; get: string; more?: string }[] = [
 ]
 
 /** 설정 › 라이브러리의 「저장 위치」 (명세 172): 노트와 기록, 논문 PDF의 저장 위치를 각각 목록에서 고른다. 목록에는 이 컴퓨터에 연결된 곳만 나온다 */
-export function LibraryPlaces({ onSaved, onChanged }: { onSaved(message: string): void; /** 노트와 기록 저장 위치이 바뀐 뒤: Git 줄을 다시 읽는다 */ onChanged(): void }) {
+export function LibraryPlaces({ onSaved, onChanged }: { onSaved(message: string): void; /** 노트와 기록 저장 위치가 바뀐 뒤: Git 줄을 다시 읽는다 */ onChanged(): void }) {
   const client = useQueryClient()
   const places = useQuery({ queryKey: qk.libraryPlaces, queryFn: api.libraryPlaces, staleTime: 0 })
   // 클라우드 앱에 로그인하고 돌아오면 목록이 저절로 바뀌게, 창으로 돌아올 때마다 다시 읽는다. react-query는 창이 가려졌다 보일 때만 읽어, 앱만 바꿨다 돌아오면 읽지 않는다
@@ -56,10 +57,10 @@ export function LibraryPlaces({ onSaved, onChanged }: { onSaved(message: string)
       <div className="set-rows">
         <SetRow ui="노트와 기록 저장 위치" name={t('노트와 기록', 'Notes and records')} desc={v?.text.at === 'here' ? t('개념노트, 기록, 참고문헌, 작은 그림. 다른 컴퓨터로 가지 않습니다.', 'Concept notes, records, references and small figures. They do not reach your other computers.') : t('개념노트, 기록, 참고문헌, 작은 그림', 'Concept notes, records, references and small figures')}>
           {v && (v.text.at === 'folder' ? <span className="muted">{t('동기화 폴더', 'Sync folder')}</span>
-            : <MoreMenu pop ui="노트와 기록 저장 위치 고르기" menuUi="노트와 기록 저장 위치 목록" tip={t('노트와 기록 저장 위치', 'Where notes and records are saved')} disabled={busy} chip={{ label: textLabel(v.text) }} items={textItems(v.text, choose)} />)}
+            : <MoreMenu pop ui="노트와 기록 저장 위치 고르기" menuUi="노트와 기록 저장 위치 목록" tip={t('노트와 기록 저장 위치', 'Where notes and records are saved')} disabled={busy} chip={{ label: <PlaceName of={v.text.at === 'here' ? 'here' : 'GitHub'}>{textLabel(v.text)}</PlaceName> }} items={textItems(v.text, choose)} />)}
         </SetRow>
         <SetRow ui="논문 PDF 저장 위치" name={t('논문 PDF', 'Paper PDFs')} desc={v?.files.at === 'gone' ? <span className="error-text">{t('고른 폴더를 지금 열 수 없습니다. 클라우드 앱이 켜져 있는지 보세요.', 'The chosen folder cannot be opened now. Check that the cloud app is running.')}</span> : t('용량이 커서 클라우드에 두면 좋습니다.', 'They are large, so a cloud suits them.')}>
-          {v && <MoreMenu pop ui="논문 PDF 저장 위치 고르기" menuUi="논문 PDF 저장 위치 목록" tip={t('논문 PDF 저장 위치', 'Where paper PDFs are saved')} title={t('이 컴퓨터에 연결된 곳', 'Connected to this computer')} disabled={busy} chip={{ label: filesLabel(v.files) }} items={fileItems(v.files, choose)}
+          {v && <MoreMenu pop ui="논문 PDF 저장 위치 고르기" menuUi="논문 PDF 저장 위치 목록" tip={t('논문 PDF 저장 위치', 'Where paper PDFs are saved')} title={t('이 컴퓨터에 연결된 곳', 'Connected to this computer')} disabled={busy} chip={{ label: v.files.at === 'gone' ? filesLabel(v.files) : <PlaceName of={v.files.clouds.find((c) => c.id === v.files.at)?.name ?? 'here'}>{filesLabel(v.files)}</PlaceName> }} items={fileItems(v.files, choose)}
             foot={[
               { label: t('클라우드 추가', 'Add cloud'), ui: '클라우드 추가', icon: Icon.plus, onClick: () => setOpen('add') },
               { label: t('폴더 설정', 'Folder settings'), ui: '논문 PDF 폴더', icon: Icon.settings, onClick: () => setOpen('set') },
@@ -81,10 +82,10 @@ const textLabel = (x: Places['text']) => x.at === 'here' ? HERE_ONLY() : x.accou
 function textItems(x: Places['text'], choose: (b: SetLibraryPlacesBody, m: string) => Promise<void>): MoreItem[] {
   const radio = { group: t('노트와 기록 저장 위치', 'Where notes and records are saved') }
   const github: MoreItem = x.canGithub
-    ? { label: 'GitHub', desc: x.account ?? undefined, radio, checked: x.at === 'github', onClick: () => { if (x.at !== 'github') void choose({ text: 'github' }, t('이제 노트와 기록을 GitHub에 맞춥니다', 'Notes and records are now kept in step with GitHub')) } }
-    : x.signedIn ? { label: 'GitHub', desc: t('라이브러리에 이어진 GitHub 저장소가 없습니다', 'No GitHub repository is linked to the library'), disabled: true, onClick: () => undefined }
-      : { label: t('GitHub 연결…', 'Connect GitHub…'), ui: 'GitHub 연결', onClick: () => go({ page: 'account' }) }
-  const here: MoreItem = { label: HERE_ONLY(), radio, checked: x.at === 'here', onClick: () => { if (x.at !== 'here') void choose({ text: 'here' }, t('노트와 기록을 이 컴퓨터에만 저장합니다. GitHub에 있는 것은 그대로 있습니다', 'Notes and records now stay on this computer. What is on GitHub stays there')) } }
+    ? { label: 'GitHub', lead: <PlaceIcon of="GitHub" />, desc: x.account ?? undefined, radio, checked: x.at === 'github', onClick: () => { if (x.at !== 'github') void choose({ text: 'github' }, t('이제 노트와 기록을 GitHub에 맞춥니다', 'Notes and records are now kept in step with GitHub')) } }
+    : x.signedIn ? { label: 'GitHub', lead: <PlaceIcon of="GitHub" />, desc: t('라이브러리에 이어진 GitHub 저장소가 없습니다', 'No GitHub repository is linked to the library'), disabled: true, onClick: () => undefined }
+      : { label: t('GitHub 연결…', 'Connect GitHub…'), lead: <PlaceIcon of="GitHub" />, ui: 'GitHub 연결', onClick: () => go({ page: 'account' }) }
+  const here: MoreItem = { label: HERE_ONLY(), lead: <PlaceIcon of="here" />, radio, checked: x.at === 'here', onClick: () => { if (x.at !== 'here') void choose({ text: 'here' }, t('노트와 기록을 이 컴퓨터에만 저장합니다. GitHub에 있는 것은 그대로 있습니다', 'Notes and records now stay on this computer. What is on GitHub stays there')) } }
   return [github, here]
 }
 
@@ -98,8 +99,8 @@ function fileItems(f: Places['files'], choose: (b: SetLibraryPlacesBody, m: stri
   const radio = { group: t('논문 PDF 저장 위치', 'Where paper PDFs are saved') }
   const pick = (id: string, name: string) => () => { if (f.at !== id) void choose({ files: id }, t(`새 PDF를 ${name}에 저장합니다. 있던 PDF는 그 자리에 있습니다`, `New PDFs go to ${name}. Existing PDFs stay where they are`)) }
   return [
-    ...f.clouds.map((c): MoreItem => ({ id: c.id, label: c.name, desc: c.account, tip: c.id, radio, checked: f.at === c.id, onClick: pick(c.id, cloudLabel(c)) })),
-    { id: 'here', label: t(HERE.ko, HERE.En), desc: f.onGithub ? t('GitHub로도 맞춤', 'Also synced with GitHub') : undefined, radio, checked: f.at === 'here', onClick: pick('here', t(HERE.ko, HERE.en)) },
+    ...f.clouds.map((c): MoreItem => ({ id: c.id, label: c.name, lead: <PlaceIcon of={c.name} />, desc: c.account, tip: c.id, radio, checked: f.at === c.id, onClick: pick(c.id, cloudLabel(c)) })),
+    { id: 'here', label: t(HERE.ko, HERE.En), lead: <PlaceIcon of="here" />, desc: f.onGithub ? t('GitHub로도 맞춤', 'Also synced with GitHub') : undefined, radio, checked: f.at === 'here', onClick: pick('here', t(HERE.ko, HERE.en)) },
   ]
 }
 
@@ -124,11 +125,11 @@ function AddCloud({ clouds, onClose, onPicked }: { clouds: CloudPlace[]; onClose
       <div className="set-rows">
         {SERVICES.map((s) => {
           const on = clouds.some((c) => c.name === s.name), url = on ? s.more : s.get
-          return <SetRow key={s.name} ui="클라우드 줄" item={s.name} name={s.name}>
+          return <SetRow key={s.name} ui="클라우드 줄" item={s.name} name={<PlaceName of={s.name}>{s.name}</PlaceName>}>
             {url ? <Button href={url} target="_blank" rel="noreferrer">{on ? t('계정 추가', 'Add account') : s.name === 'iCloud Drive' ? t('켜는 법', 'How to turn on') : t('앱 받기', 'Get app')}</Button> : <span className="muted">{t('연결됨', 'Connected')}</span>}
           </SetRow>
         })}
-        <SetRow ui="다른 폴더" name={t('다른 폴더', 'Other folder')} desc={t('연구실 저장 장치나 다른 클라우드의 폴더', 'A folder on lab storage or in another cloud')}>
+        <SetRow ui="다른 폴더" name={<PlaceName of="folder">{t('다른 폴더', 'Other folder')}</PlaceName>} desc={t('연구실 저장 장치나 다른 클라우드의 폴더', 'A folder on lab storage or in another cloud')}>
           <Button disabled={picking} onClick={() => void other()}>{picking ? t('고르는 중…', 'Choosing…') : t('고르기', 'Choose')}</Button>
         </SetRow>
       </div>

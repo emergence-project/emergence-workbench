@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { AccountCard as AccountCardItem } from '@rw/core/contract/accountCard'
-import { agentChatsApi, type Chat, type ChatItem, type ClaudeAccountRow } from './api'
+import { agentChatsApi, type ChatItem, type ClaudeAccountRow } from './api'
 import { ASK_FOCUS, askScope, AskFrame, Choices } from './AgentAskFrame'
 import { AgentLogo } from './agentLogos'
 import { AskBox, AskHead, AskWhy } from './AgentAskParts'
@@ -20,6 +20,7 @@ import { Button } from './parts/Button'
 import { CardActions, CardLabel } from './parts/Card'
 import { Tag } from './parts/Tag'
 import { qk } from './queries'
+import type { RowChat } from './rowChat'
 
 export type { AccountCardItem }
 export const accountCardPending = (it: ChatItem): it is AccountCardItem => it.kind === 'account' && !it.answer && !it.later
@@ -54,7 +55,7 @@ export function AccountCardSpot({ it }: { it: AccountCardItem }) {
   )
 }
 
-export function AccountCard({ chat, it, dock, pager }: { chat: Chat; it: AccountCardItem; dock?: boolean; pager?: ReactNode }) {
+export function AccountCard({ chat, it, dock, pager }: { chat: RowChat; it: AccountCardItem; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [warn, setWarn] = useState('')

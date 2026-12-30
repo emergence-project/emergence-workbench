@@ -1,7 +1,7 @@
 /** 답할 카드(허락 · 계획 · 시안 · 질문 · 피드백 · 프로젝트 · 보내기)가 함께 쓰는 틀 · 번호 붙은 답 · 답 보내기 (AgentChatItems.tsx에서 나눔: 카드들이 대화 줄을 거꾸로 부르지 않게) */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { agentChatsApi, type AskAnswer, type Chat, type ChatItem, type ChatMode } from './api'
+import { agentChatsApi, type AskAnswer, type ChatItem, type ChatMode } from './api'
 import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -9,6 +9,7 @@ import { errorOf } from './AgentChatParts'
 import { ComposeBox } from './parts/Conversation'
 import { cardClass } from './parts/Card'
 import { Button } from './parts/Button'
+import type { RowChat } from './rowChat'
 
 interface Choice { label: string; ui: string; run(): void; /** 왼쪽 자리: 고치는 쪽(수정 · 이유 쓰기) */ left?: boolean; /** 아직 못 누름 (무거운 허락의 문장이 맞기 전) */ disabled?: boolean; /** 지우기 모양(빨강), 번호 키로는 눌리지 않는다: 버튼 한 번으로 허락하는 무거운 카드 (12/25) */ danger?: boolean }
 
@@ -58,7 +59,7 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
 /** 답할 카드에 고르거나 적던 답을 둘 이름 (keptEdit.ts, 12/22): 다른 대화 · 화면을 보고 와도 남고, 답하면 지운다 */
 export const askScope = (chat: string, ask: string) => `ask:${chat}:${ask}`
 
-export function useAnswer(chat: Chat, id: string, onError: (m: string) => void) {
+export function useAnswer(chat: RowChat, id: string, onError: (m: string) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode; choice?: number; typed?: string; answers?: Record<string, string> }) => {
@@ -76,7 +77,7 @@ export const askPending = (it: ChatItem): it is Ask => it.kind === 'ask' && !it.
 export const ASK_FOCUS = 'rw-ask-focus'
 
 /** 카드 자리: 대화 줄(li) 또는 입력란 위 답할 카드(div, AgentAskDock.tsx). pager는 상단줄 끝 자리의 「‹ 1 / 3 ›」 */
-export interface CardProps { chat: Chat; it: Ask; onError(m: string): void; dock?: boolean; pager?: ReactNode }
+export interface CardProps { chat: RowChat; it: Ask; onError(m: string): void; dock?: boolean; pager?: ReactNode }
 
 /**
  * 허락 · 계획 · 시안 카드의 틀 (12/1 「카드 통일」 가-2a, Card.tsx의 카드 틀): 상단줄 [차례 점][이름][하는 일 태그][도구] … 끝 자리, 본문줄 회색 상자와 번호 목록.

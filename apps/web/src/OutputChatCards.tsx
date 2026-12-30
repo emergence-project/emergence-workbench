@@ -7,8 +7,9 @@ import { OutputCard } from './OutputsPage'
 import { outputPicture, useOpenFromChat } from './chatOpen'
 import { handedIn, useOutputs } from './outputsView'
 
+export type TurnSpan = { from: string; to?: string }
 /** 차례의 시각 범위: 답(at)보다 앞의 마지막 내 지시부터, 뒤의 첫 내 지시 전까지 (뒤에 없으면 끝없이) */
-export function turnSpan(items: readonly ChatItem[], at: ChatItem): { from: string; to?: string } {
+export function turnSpan(items: readonly ChatItem[], at: ChatItem): TurnSpan {
   const i = items.indexOf(at)
   const isTurn = (x: ChatItem) => x.kind === 'user' && !x.queued
   let from = at.at
@@ -20,12 +21,11 @@ export function turnSpan(items: readonly ChatItem[], at: ChatItem): { from: stri
 /** 프로젝트가 아닌 대화(앱 고치기 · 중앙 · 지식)는 작업물을 건네지 않는다 */
 const projectChat = (rid: string) => rid !== APP_RID && rid !== CENTRAL_RID && rid !== LIBRARY_RID
 
-export function ChatOutputs({ chat, at }: { chat: Chat; at: ChatItem }) {
+export function ChatOutputs({ chat, span }: { chat: Pick<Chat, 'id' | 'rid'>; span: TurnSpan }) {
   const project = projectChat(chat.rid)
   const open = useOpenFromChat()
   const list = useOutputs(chat.rid, project).data?.outputs
   if (!project || !list) return null
-  const span = turnSpan(chat.items, at)
   const mine = handedIn(list, chat.id, span.from, span.to)
   if (!mine.length) return null
   return <div className="ac-outputs" data-ui="대화 작업물">{mine.map((o) => <OutputCard key={o.id} rid={chat.rid} o={o} on={false} who={false} pic={`${o.folder}${o.name}`} onPress={(el) => open?.(outputPicture(chat.rid, o), el)} />)}</div>

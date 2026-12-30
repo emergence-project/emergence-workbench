@@ -48,7 +48,7 @@ const NAMES = (): Record<string, string> => ({
   study: t('Obsidian 폴더', 'Obsidian folder'), reviews: t('Topic Review 폴더', 'Topic Review folder'), pdfFolders: t('논문 PDF 폴더', 'Paper PDF folders'), personalRepo: t('개인 저장소', 'Personal repository'),
   gitIdentity: t('커밋 이름', 'Commit name'), researches: t('프로젝트 목록과 정보', 'Project list and details'), multiDevice: t('여러 기기로 쓰기', 'Use on several devices'), keepAwake: t('전원에 연결되어 있으면 잠자지 않기', 'Stay awake on power'), openServer: t('서버 화면으로 열기', 'Open the server screen'),
   workFolder: t('작업 폴더', 'Work folder'), envFolders: t('환경에 더한 폴더', 'Folders of environments'), envNets: t('환경의 네트워크', 'Network of environments'),
-  latexTemplates: t('LaTeX 서식', 'LaTeX templates'), latexDefault: t('기본 LaTeX 서식', 'Default LaTeX template'), authors: t('저자와 소속', 'Authors and affiliations'), people: t('네트워킹 사람', 'Networking people'),
+  latexTemplates: t('PDF 서식', 'PDF templates'), latexDefault: t('기본 PDF 서식', 'Default PDF template'), authors: t('저자와 소속', 'Authors and affiliations'), people: t('네트워킹 사람', 'Networking people'),
   aiKey: t('AI 키', 'AI key'), aiUse: t('앱이 묻는 AI', 'AI the app asks'),
   ui: t('화면', 'Display'), 'ui.language': t('언어', 'Language'), 'ui.theme': t('테마', 'Theme'), 'ui.fontSize': t('글자 크기', 'Font size'), 'ui.density': t('간격', 'Density'), 'ui.accent': t('강조 색', 'Accent color'), 'ui.layouts': t('위젯 배치', 'Widget layout'),
   'ui.makeReport': t('에이전트가 만드는 보고서의 형식', 'Report format agents make'), 'ui.makeTable': t('에이전트가 만드는 표의 형식', 'Table format agents make'), 'ui.makeFigure': t('에이전트가 만드는 그림의 형식', 'Figure format agents make'), 'ui.makeSlides': t('에이전트가 만드는 슬라이드의 형식', 'Slide format agents make'),
