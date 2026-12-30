@@ -148,6 +148,20 @@ await caseOf('study-outputs', {}, async ({ page, ui, open }) => {
   await ui('작업물 탭').waitFor()
 })
 
+// 양쪽 패널을 연 1440 화면에서도 큰 카드 셋이 한 줄이고, 카드가 200px보다 좁아질 폭에서는 둘, 폰에서는 하나다 (12/31 사용자 결정)
+await caseOf('study-cards-row', { viewport: { width: 1440, height: 900 } }, async ({ page, ui, open }) => {
+  await open('')
+  await ui('공부 주제 카드').nth(2).waitFor()
+  await ui('오른쪽 레일').locator('button[data-mode="info"]').click()
+  await page.waitForFunction(() => (document.querySelector('.st-cards')?.clientWidth ?? 752) < 752)
+  // 처음은 패널을 연 그대로 보고, 다음은 카드 자리의 폭을 정해 놓고 본다. 632는 셋이 놓이는 가장 좁은 폭이다
+  for (const [width, row] of [[0, 3], [680, 3], [632, 3], [620, 2], [500, 2], [340, 1]]) {
+    if (width) await ui('공부 현황').evaluate((el, w) => { el.style.width = `${w}px` }, width)
+    const tops = await ui('공부 주제 카드').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    assert.equal(tops.filter((y) => y === tops[0]).length, row, `cards in a row at ${width || 'open panels'}`)
+  }
+})
+
 const SIZES = { wide: { width: 1440, height: 900 }, small: { width: 1200, height: 735 }, narrow: { width: 900, height: 735 }, phone: { width: 390, height: 844 } }
 for (const [size, viewport] of Object.entries(SIZES)) for (const colorScheme of size === 'wide' || size === 'phone' ? ['light', 'dark'] : ['light']) {
   await caseOf(`study-fits-${size}-${colorScheme}`, { viewport, colorScheme }, async ({ page, ui, open }) => {

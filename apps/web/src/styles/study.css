@@ -73,8 +73,9 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 .st-over em { flex: none; margin-left: auto; padding-left: var(--sp-2); font-style: normal; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .st-over-h { margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); }
 .st-over-h span { color: var(--text-3); font-weight: var(--fw-normal); }
-.st-cards, .st-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(min(240px, 100%), (100% - 2 * var(--sp-4)) / 3), 1fr)); gap: var(--sp-4); } /* 넓어도 셋까지 */
-.st-minis { row-gap: var(--sp-3); }
+.st-cards, .st-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(min(var(--st-card-min), 100%), (100% - 2 * var(--sp-4)) / 3), 1fr)); gap: var(--sp-4); } /* 넓어도 셋까지 */
+.st-cards { --st-card-min: 200px; } /* 양쪽 패널을 열어도 셋이 한 줄 (12/31 사용자 결정) */
+.st-minis { --st-card-min: 240px; row-gap: var(--sp-3); }
 /* 나란한 카드의 칸 넷(머리 · 지금 · 다음 · 공부한 것)은 높이가 같다 */
 .st-topic, .st-topic > .kcard-body { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; min-width: 0; }
 .st-topic { padding: 0; }

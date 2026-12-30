@@ -97,6 +97,10 @@ was: [ext-features/study, ext/study]
   - 까닭: 시험의 범위나 강좌의 목차를 처음부터 손으로 적지 않아도 되고, 정하는 것은 사용자다.
   - 다시 볼 때: 초안을 거의 고치지 않거나, 거의 늘 버릴 때.
   - 출처: 명세 181
+- **공부 현황의 큰 카드 셋은 본문이 좁아도 한 줄에 둔다. 카드가 200px보다 좁아질 때만 둘로, 폰에서는 하나로 놓는다(사용자 결정).** (2026-12-31)
+  - 까닭: 둘씩 놓으면 셋째 카드 옆이 비고 「다른 주제」가 화면 아래로 밀린다. 대신 긴 장 이름은 끝이 잘린다.
+  - 다시 볼 때: 잘린 이름 때문에 다음에 공부할 것을 알아보기 어려울 때.
+  - 출처: 2026-12-31 피드백의 사용자 결정
 
 <!-- en -->
 - Open it from Study in the left rail, below the library. One topic is the whole scope of an exam, one course, one book, or one concept the user got stuck on in research.
@@ -159,3 +163,7 @@ was: [ext-features/study, ext/study]
   - Why: The user does not have to type the scope of an exam or the outline of a course, and still decides it.
   - Revisit when: Drafts are hardly ever changed, or almost always discarded.
   - Source: spec 181
+- **The three large cards of the Study overview stay in one row even when the content is narrow. Only when a card would get narrower than 200px do they go two in a row, and on a phone one (the user's decision).** (2026-12-31)
+  - Why: Two in a row leaves an empty space beside the third card and pushes Other topics off the screen. In return, long chapter names are cut at the end.
+  - Revisit when: The cut names make it hard to tell what to study next.
+  - Source: the user's decision on app feedback on 2026-12-31
