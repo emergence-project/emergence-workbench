@@ -42,6 +42,21 @@ export const TaskReadOnly = z.object({ reason: z.enum(['format', 'invalid']), er
 
 /** 근거 종류의 저장값: 계산(실행 id) · 문헌 · 추론 · 사용자 판단 */
 export const EVIDENCE_KINDS = ['run', 'lit', 'reason', 'user'] as const
+/**
+ * 형식 2 주장에 적힐 수 있는 판정 (명세 180). reject = 기각: 근거를 보고 주장이 아니라고 답했다. 폐기(discard)는 답하지 않고 쓰지 않는 것이다.
+ * 이 판은 읽기만 한다: 판정 요청(VerdictBody)은 아직 VERDICTS만 받는다. 옛 형식 작업에는 없다
+ */
+export const CLAIM_VERDICTS = [...VERDICTS, 'reject'] as const
+/** 폐기 이유 (명세 180): 연구 방향이 바뀜 · 물음이 목적에 맞지 않음 · 겹치거나 필요 없음 · 계산 방법에 오류가 있음 · 원자료를 믿기 어려움. 뒤의 둘은 그 근거를 쓴 다른 글도 다시 봐야 한다 */
+export const DISCARD_WHYS = ['direction', 'off-question', 'duplicate', 'method-error', 'bad-data'] as const
+/** 작업의 유형: 탐색 · 검증 · 규명 · 개선. 맨 앞의 유형이 종료 기준을 정한다 */
+export const TASK_TYPES = ['explore', 'verify', 'explain', 'improve'] as const
+/** 목표를 이뤘는가: 달성 · 미달성 · 판단 유보. 작업 상태와 따로다 */
+export const GOAL_RESULTS = ['met', 'unmet', 'undecided'] as const
+/** 물음의 처리: 답함 · 나중에 정하기 · 근거를 더 요청함 · 정하지 않아도 됨. 없으면 답을 기다린다 */
+export const QUESTION_STATES = ['answered', 'later', 'more', 'skip'] as const
+/** 앞 작업을 이은 까닭: 추가 연구 · 재검증 · 정정 */
+export const FOLLOW_WHYS = ['extend', 'recheck', 'correct'] as const
 /** 1절(사용자 구역)을 누가 채웠나: none = 비어 있음(에이전트가 한 번 채울 수 있음) · agent = 에이전트 제안 · 미확인 · user = 사용자가 확인해 잠김 */
 export const PLAN_BY = ['none', 'agent', 'user'] as const
 /** 사용자가 작업을 닫은 꼴: 멈춤 · 버림 · 이대로 끝냄 */
@@ -56,7 +71,7 @@ export const EVIDENCE_LEVELS = ['full', 'abstract'] as const
 export const ClaimEvidence = z.object({ kind: z.enum(EVIDENCE_KINDS), ref: z.string().optional(), note: z.string().optional(), level: z.enum(EVIDENCE_LEVELS).optional() }).strict()
   .refine((e) => e.level === undefined || e.kind === 'lit', { message: 'level is only for evidence of kind lit', path: ['level'] })
 export const ClaimHistory = z.object({
-  verdict: z.enum(VERDICTS), reason: z.string().optional(), at: z.string(), sentAt: z.string().optional(), endedAt: z.string(), by: z.enum(HISTORY_BY),
+  verdict: z.enum(CLAIM_VERDICTS), reason: z.string().optional(), at: z.string(), sentAt: z.string().optional(), endedAt: z.string(), by: z.enum(HISTORY_BY),
   /** 사용자가 주장의 문장을 고쳐 내려간 판정 (명세 156 C14). by는 rejudge다: 옛 판의 앱이 모르는 까닭을 보면 그 작업을 읽기 전용으로 연다 */
   edited: z.literal(true).optional(),
 }).strict()
@@ -96,7 +111,9 @@ export const Claim = z.object({
   question: z.string().optional(),
   /** 「주장으로 남기기」의 출처: 대화와, 그 대화의 처음부터 센 답의 줄 번호(1부터) */
   from: z.object({ chat: z.string(), turn: z.number().optional() }).strict().optional(),
-  verdict: z.enum(VERDICTS).optional(),
+  verdict: z.enum(CLAIM_VERDICTS).optional(),
+  /** 폐기 이유. 판정이 폐기일 때만 있다 */
+  discardWhy: z.enum(DISCARD_WHYS).optional(),
   /** 판정의 한 줄 이유 · 「의견 보내기」의 의견 글 */
   reason: z.string().optional(),
   judgedAt: z.string().optional(),
@@ -130,11 +147,24 @@ export const TaskStatus = z.object({
 
 /** 본문의 다섯 절 (머리 줄을 뺀 글). plan = 1절(사용자 구역) · summary = 2절 요약 · process = 3절 · issues = 4절 남은 문제 · opinion = 5절(사용자 구역) */
 export const TaskSections = z.object({ plan: z.string(), summary: z.string(), process: z.string(), issues: z.string(), opinion: z.string() }).strict()
+/** 사용자가 정할 물음 하나. state가 없으면 답을 기다린다: 점검만 하면 그대로 남는다 */
+export const TaskQuestion = z.object({
+  id: z.string(), text: z.string(), at: z.string().optional(), options: z.array(z.string()).optional(),
+  state: z.enum(QUESTION_STATES).optional(), answer: z.string().optional(), answeredAt: z.string().optional(),
+}).strict()
+/** 동결 기록: 확정한 결론과, 그 결론이 그 자체로 완결된 이유. claims = 그 결론이 기댄 주장 */
+export const TaskFrozen = z.object({ at: z.string(), conclusion: z.string(), why: z.string(), limits: z.string().optional(), claims: z.array(z.string()) }).strict()
 export const TaskV2 = z.object({
   planBy: z.enum(PLAN_BY),
   planConfirmedAt: z.string().optional(),
   endConfirmedAt: z.string().optional(),
   closed: z.object({ kind: z.enum(CLOSED_KINDS), at: z.string(), note: z.string().optional() }).strict().optional(),
+  types: z.array(z.enum(TASK_TYPES)).optional(),
+  goalResult: z.enum(GOAL_RESULTS).optional(),
+  questions: z.array(TaskQuestion).optional(),
+  frozen: TaskFrozen.optional(),
+  /** 이 작업이 이은 앞 작업 */
+  follows: z.object({ task: z.string(), why: z.enum(FOLLOW_WHYS) }).strict().optional(),
   /** 담당 대화 id. 앱 밖 에이전트 · task_add 인계로 생긴 작업은 없다 */
   chat: z.string().optional(),
   /** 절이 없거나 겹치거나 순서가 다르면 없다. 그때 sectionsError가 까닭이고 서버는 본문을 쓰지 않는다 */
@@ -512,6 +542,7 @@ export const TaskOfChat = z.object({ task: Task.optional() }).strict()
 
 export type TaskState = (typeof TASK_STATES)[number]
 export type Verdict = (typeof VERDICTS)[number]
+export type ClaimVerdict = (typeof CLAIM_VERDICTS)[number]
 export type TaskAsk = z.infer<typeof TaskAsk>
 export type TaskIssue = z.infer<typeof TaskIssue>
 export type TaskNext = z.infer<typeof TaskNext>

@@ -1,0 +1,6 @@
+title: Probability
+kind: 책
+chapters:
+  - {title: Random variables, state: 끝, days: [2026-11-25]}
+  - {title: Concentration inequalities, state: 읽는 중, days: [2026-12-02], do: [체르노프 부등식 직접 유도하기], concepts: [concentration-inequality]}
+  - Martingales

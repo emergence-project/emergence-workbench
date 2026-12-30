@@ -1,4 +1,4 @@
-// 에이전트용 입구(mcp.ts)의 맡긴 일 도구: task_list · task_read · task_add · task_report · task_run_add(실행 기록, 명세 106) · task_checkpoint(지금 상태 한 줄, 10/30).
+// 에이전트용 입구(mcp.ts)의 맡긴 일 도구: task_list · task_read · task_add · task_report · task_run_add(실행 기록, 명세 106) · task_attempt_start · task_attempt_end(시도 기록, 명세 180) · task_checkpoint(지금 상태 한 줄, 10/30).
 // mcp.ts에서 떼어 냄 (10/30, 구조 래칫). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { LIBRARY_RID } from '@rw/core'
@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { registerOutputTools } from './mcpOutputs.js'
 import type { ChatAsked } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/tasks'
+import { ATTEMPT_OUTCOMES, AttemptReply, TaskAttempts } from '@rw/core/contract/taskAttempts'
 import { pick, type Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -90,7 +91,9 @@ export function registerTaskTools(server: McpServer, o: {
     if (task.readOnly) return text(JSON.stringify({ ...pick(task, ['id', 'file', 'title', 'hash', 'readOnly']), screen }))
     if (task.format !== 2) return text(JSON.stringify({ ...task, screen }))
     const runs = await read(`/api/researches/${enc(rid)}/tasks/${enc(String(task.id))}/runs`)
-    return text(JSON.stringify({ ...task, screen,...(runs.ok ? { runs: runs.body } : {}) }))
+    const tried = await read(`/api/researches/${enc(rid)}/tasks/${enc(String(task.id))}/attempts`)
+    const attempts = tried.ok ? TaskAttempts.parse(tried.body) : undefined
+    return text(JSON.stringify({ ...task, screen, ...(runs.ok ? { runs: runs.body } : {}), ...(attempts && (attempts.attempts.length || attempts.skipped) ? { attempts } : {}) }))
   })
 
   // 앱 안 연구 대화는 task_add를 쓰지 않는다 (명세 102 절 5): 다음 일은 보고의 next에 적고, task_add는 앱 밖 에이전트의 인계 용도로만 남는다
@@ -228,6 +231,61 @@ export function registerTaskTools(server: McpServer, o: {
     if (!r.ok) return r.error
     const done = C.RunReply.parse(r.body)
     return text(`${done.existing ? 'Already recorded' : 'Recorded'} run ${done.runId} on ${done.taskId}. Cite it in a claim as evidence { kind: "run", ref: "${done.runId}" }.`)
+  })
+
+  const attemptIds = {
+    project,
+    taskId: z.string().optional().describe('Task id. Omit inside the app (this conversation\'s task). Required outside the app'),
+    requestId: z.string().describe('Idempotency key: one per record, the same on a retry'),
+  }
+  const attempt = async (rid: string, body: object) => {
+    const r = await write(`/api/researches/${enc(rid)}/task-attempts`, { ...body, ...(taskChat ? { chat: taskChat } : {}) })
+    return r.ok ? { done: AttemptReply.parse(r.body) } : { error: r.error }
+  }
+  server.registerTool('task_attempt_start', {
+    title: 'Record the start of an attempt',
+    description: 'Record one attempt of a format 2 task before you begin it: what you try, why, what you expect and which earlier attempts it rests on. Appended to workbench/tasks/<id>.attempts.jsonl; the research flow picture is drawn from it. '
+      + 'An attempt is one try that can support or go against an expectation (a calculation series, a proof route, a literature question), not one command: log each command with task_run_add. '
+      + 'why and expect can never be changed later, so write them before you see a result; leave expect out if you truly expect nothing. method is the short name of the approach; attempts of the same approach use exactly the same name. change is what differs from the attempt before. uses lists only attempts whose result you rely on here, not every earlier one. '
+      + 'The server gives the id (A1…). The user can correct the title, method, change and uses: read them back with task_read. Refused on a closed task. Finish it with task_attempt_end.',
+    inputSchema: z.object({
+      ...attemptIds,
+      title: z.string().max(200).describe('Short name of the attempt'),
+      method: z.string().max(100).describe('Name of the approach it belongs to'),
+      why: z.string().max(2000).describe('Why you try this now'),
+      expect: z.string().max(2000).optional().describe('What you expect to see, stated so that a result can go against it'),
+      change: z.string().max(1000).optional().describe('What differs from the attempt before'),
+      uses: z.array(z.string()).optional().describe('Ids of earlier attempts whose result this one rests on, e.g. ["A1"]'),
+      taskTitle: z.string().optional().describe('Task name, read only when the task is created'),
+      slug: z.string().max(60).optional().describe('English words for the task file name, read only when the task is created'),
+    }).strict(),
+    annotations: appends,
+  }, async ({ project: rid, ...body }) => {
+    const { done, error } = await attempt(rid, { kind: 'start', ...body })
+    if (!done) return error
+    return text(`${done.existing ? 'Already recorded' : 'Started'} attempt ${done.attemptId} on ${done.taskId}. When it is over, call task_attempt_end with of: "${done.attemptId}".`)
+  })
+  server.registerTool('task_attempt_end', {
+    title: 'Record the result of an attempt',
+    description: 'Record how an attempt ended. outcome is about the expectation written at the start: support (the result agrees), against (it disagrees), unclear (it cannot decide) or stopped (you broke it off: say why in result). An attempt that went against the expectation is as useful as one that supports it: record it too. '
+      + 'compare says how the result differs from what was expected, learned what to carry on. runs are run ids of this task (R1…), outputs are output ids. '
+      + 'A result written wrong is sent again with correct: true (the earlier line stays in the file); something new you tried is a new attempt. Whether a claim holds is judged by the user, not here.',
+    inputSchema: z.object({
+      ...attemptIds,
+      of: z.string().describe('Attempt id, e.g. A1'),
+      outcome: z.enum(ATTEMPT_OUTCOMES),
+      result: z.string().max(2000).describe('What came out, with the key figures'),
+      compare: z.string().max(2000).optional().describe('The result against the expectation'),
+      learned: z.string().max(2000).optional().describe('What the next attempt should know'),
+      runs: z.array(z.string()).optional().describe('Run ids of this task'),
+      outputs: z.array(z.string()).optional().describe('Output ids'),
+      correct: z.boolean().optional().describe('true only to correct an end you already recorded'),
+    }).strict(),
+    annotations: appends,
+  }, async ({ project: rid, ...body }) => {
+    const { done, error } = await attempt(rid, { kind: 'end', ...body })
+    if (!done) return error
+    return text(`${done.existing ? 'Already recorded' : 'Recorded'} the end of attempt ${done.attemptId} on ${done.taskId}.`)
   })
 
   // 사용자가 화면에서 옮기기를 누른 대화에만 있다 (명세 113): 옮길 작업은 그때 고른 것뿐이다

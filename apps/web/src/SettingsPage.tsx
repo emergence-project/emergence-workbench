@@ -17,7 +17,7 @@ import { PhoneSettings } from './PhoneSettings'
 import { MultiDeviceSettings } from './MultiDeviceSettings'
 import { useMultiDevice } from './multiDevice'
 import { CommonRulesSettings } from './CommonRulesSettings'
-import { LibrarySettings, LIBRARY_SECTIONS } from './LibrarySettings'
+import { LibrarySettings, isLibrarySection } from './LibrarySettings'
 import { OutputFormatSettings } from './OutputFormatSettings'
 import { AGENT_SUBS, go, type AgentSub } from './router'
 import { EnvironmentsPage } from './EnvFolders'
@@ -109,7 +109,7 @@ const SECTION_AT: Record<string, string> = { repos: 'sync', phone: 'devices', el
 /** 주소의 부분이 여는 쪽. 모르는 이름과 빈 주소는 첫 쪽(화면) */
 export const partOf = (part: string | undefined): string => {
   if (!part) return SETTINGS_PARTS[0]!.key
-  if (LIBRARY_SECTIONS.some((s) => s.id === part)) return 'library'
+  if (isLibrarySection(part)) return 'library'
   const at = SECTION_AT[part] ?? part
   return SETTINGS_PARTS.some((p) => p.key === at) ? at : SETTINGS_PARTS[0]!.key
 }

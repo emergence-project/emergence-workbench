@@ -48,7 +48,7 @@ const gitOut = (repo: string, args: string[]): string | null => {
  * 실행 기록 파일이 링크이거나 보통 파일이 아니면 읽지도 덧붙이지도 않는다. 넘친 원문을 둘 폴더가 링크를 타고 저장소 밖으로 나가도 쓰지 않는다.
  * 남이 만든 저장소의 `<id>.runs.jsonl → ~/.zshrc` 같은 링크로 저장소 밖 파일에 덧붙이지 않게 (fsutil.ts의 writeAtomic과 같은 까닭, PR #1351 검토).
  */
-function plainFile(file: string): void {
+export function plainFile(file: string): void {
   let st: fs.Stats
   try { st = fs.lstatSync(file) } catch { return }
   if (st.isSymbolicLink() || !st.isFile()) throw new WorkbenchError(409, tl(`실행 기록 파일이 보통 파일이 아닙니다(링크 등). 쓰지 않았습니다: ${path.basename(file)}. 사용자에게 알리세요.`, `The run record file is not a regular file (a link, for example). Nothing was written: ${path.basename(file)}. Tell the user.`))
@@ -209,8 +209,9 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
 }
 
 /** 기록 파일의 끝에 한 줄을 덧붙인다 */
-function appendLine(wb: Workbench, taskId: string, record: object): void {
-  const file = runsPath(wb, taskId)
+const appendLine = (wb: Workbench, taskId: string, record: object): void => appendJsonl(runsPath(wb, taskId), record)
+/** 덧붙이기만 하는 JSON 줄 파일(실행 기록 · 시도 기록)에 한 줄. 끝에 줄바꿈이 없으면 먼저 넣는다 */
+export function appendJsonl(file: string, record: object): void {
   plainFile(file)
   let prefix = ''
   try { const old = fs.readFileSync(file, 'utf8'); if (old && !old.endsWith('\n')) prefix = '\n' } catch { /* 새 파일 */ }
