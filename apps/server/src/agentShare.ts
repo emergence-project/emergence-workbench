@@ -277,6 +277,13 @@ export class SharedChats extends MockupChats {
     return otherMachineChats(this.shareDir).find((f) => f.row.id === id)
   }
 
+  /** 중앙이 다루는(보내기 · 답하기 · 닫기) 대화: chat_read로 읽히는 다른 컴퓨터의 대화면 「없음」이 아니라 그 까닭을 답한다 (12/30 피드백) */
+  protected mustHere(id: string): Stored {
+    const f = this.chats.has(id) ? undefined : this.foreign(id)
+    if (f) throw new WorkbenchError(409, t(`다른 컴퓨터(${f.machine})의 대화라 여기서는 읽기만 합니다. 전할 말은 사용자가 그 컴퓨터에서 하도록 알리세요`, `This conversation is on another computer (${f.machine}) and is read-only here. Tell the user to say it on that computer`))
+    return this.must(id)
+  }
+
   /** 대화 하나: 이 컴퓨터에 없으면 다른 컴퓨터의 것 (읽기만) */
   getAny(id: string): Chat {
     if (this.chats.has(id)) return this.get(id)

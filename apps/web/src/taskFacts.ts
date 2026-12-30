@@ -8,7 +8,7 @@ import { eulReul, josa, t } from './i18n'
  */
 
 /** 주장의 상태. first = 블록을 맡겨 생긴 주장이 첫 보고를 기다린다 (에이전트 차례). sending = 의견을 모아 보내는 중(앱이 보내고 있으니 내 차례로 보이지 않는다) */
-export type ClaimState = 'recheck' | 'judge' | 'first' | 'undelivered' | 'sending' | 'rereport' | 'approve' | 'discard' | 'pause'
+export type ClaimState = 'recheck' | 'judge' | 'first' | 'undelivered' | 'sending' | 'rereport' | 'approve' | 'discard' | 'reject' | 'pause'
 
 /** resultAt = 그 작업의 마지막 보고 때 */
 export function claimState(c: Claim, resultAt: string | undefined, marks?: ClaimMarks, delivery?: OpinionDelivery): ClaimState {
@@ -30,6 +30,7 @@ export const CLAIM_STATE: Record<ClaimState, { name: string; dot?: Dot; line?: b
   rereport: { name: t('재보고 대기', 'Awaiting new report'), dot: 'in-progress' },
   approve: { name: t('승인', 'Approved'), dot: 'solved' },
   discard: { name: t('폐기', 'Dropped'), dot: 'stopped', line: true },
+  reject: { name: t('기각', 'Rejected'), dot: 'solved' },
   pause: { name: t('멈춤', 'Paused'), line: true },
 }
 

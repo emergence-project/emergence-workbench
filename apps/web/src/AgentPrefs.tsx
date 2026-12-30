@@ -39,7 +39,7 @@ export function noteNarrowed(v: Pick<AgentSettings, 'narrowed'>, onSaved: (messa
 /** 설정 › 에이전트 › 권한과 자동화 범위의 「에이전트」: 에이전트마다 한 줄 (자동 검토는 같은 쪽 「자동으로 하는 일」로) */
 export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
   // 사용자가 더한 에이전트(x-이름)는 시작 권한이 「묻기」로 정해져 있어 여기 줄이 없다 (설정은 계정과 기기관리의 맡길 에이전트)
-  const kinds = useAgentKinds()?.filter((k): k is typeof k & { id: AgentPrefKind } => !isCustomAgent(k.id))
+  const kinds = useAgentKinds(true)?.filter((k): k is typeof k & { id: AgentPrefKind } => !isCustomAgent(k.id))
   const prefs = useAgentPrefs()
   const client = useQueryClient()
   // 같은 캐시 키로 읽지 못한 것만 알아낸다: 받지 못하면 「읽는 중…」에 머물렀다 (11/21)

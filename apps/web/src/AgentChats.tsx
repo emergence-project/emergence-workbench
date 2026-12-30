@@ -81,7 +81,7 @@ import { useNarrow } from './phoneLayout'
  */
 
 export { effortsOf, fitEffort, modelName } from './AgentPick'
-import { docAttach, type AutoDoc } from './ChatChips'
+import { docAttach, newChatAttach, type AutoDoc } from './ChatChips'
 export { AGENT_OPEN, sendToAgent } from './ChatChips'
 export { CENTRAL_PAGE } from './CentralChat'
 
@@ -220,7 +220,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
         {chat.rid === LIBRARY_RID && <LibraryPushBar key={`library-${chat.id}`} chat={chat} />}
         {working}
-        <Composer rid={chat.rid} keep={chat.id} upTo={{ chat: chat.id }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
+        <Composer rid={chat.rid} keep={chat.id} upTo={{ chat: chat.id, here: !!chat.local }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           cloud={!!cloud} placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && !cloud && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
       </div>}
@@ -253,7 +253,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const target = app && apps.some((a) => a.id === appPick) ? appPick : ''
   // 고른 프로젝트만 고치고 다른 프로젝트 · 개념노트는 읽기만 (11/19 사용자 결정, '전체' 범위는 없앰). 함께 고칠 프로젝트는 also
   const [also, setAlso] = useState(() => store.get<string[]>('rw-agent-also', [], strings))
-  const here = useChatHere(), [settings, change, picked] = useChatSettings(app ? 'app' : 'project', here.here, undefined, app ? undefined : projects?.find((p) => p.id === rid)?.chat), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change)
+  const here = useChatHere(), [settings, change, picked] = useChatSettings(app ? 'app' : 'project', here.here, undefined, app ? undefined : projects?.find((p) => p.id === rid)?.chat), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change, here.here)
   const more = fixed || app ? [] : also.filter((r) => r !== rid && projects?.some((p) => p.id === r)), scope: ChatScope = app ? { kind: 'app', ...(target && { app: target }) } : { kind: 'project', ...(more.length && { also: more }) }
   const cloudOk = app && !target // 클라우드에는 이 앱의 대화만 맡긴다 (명세 154)
   const start = async (m: ChatMessageBody) => {
@@ -274,7 +274,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const lead = <>{before}{!fixed && <ProjectPick picked={rid ? [rid, ...more] : []} projects={projects ?? []} appOk={appOk} apps={apps} appTarget={target} onAppTarget={(id) => { setAppPick(id); store.set('rw-agent-app', id) }} onPick={([r = '', ...rest]) => { setPick(r); store.set('rw-agent-project', r); setAlso(rest); store.set('rw-agent-also', rest) }} />}</>
   return (
     <div className="ac-new" data-ui="새 대화">
-      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && docAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} upTo={{ here: here.here }} cloud={cloudOk && !!here.cloud} place={<ChatPlaceChip h={here} cloudOk={cloudOk} />}
+      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && newChatAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} upTo={{ here: here.here }} cloud={cloudOk && !!here.cloud} place={<ChatPlaceChip h={here} cloudOk={cloudOk} />}
         placeholder={app ? t('고칠 것을 쓰세요 · 파일 붙여넣기', 'What should change in the app? · paste files') : t('맡길 일을 쓰세요 · / 명령 · @ 노트 붙이기 · 파일 붙여넣기', 'What should the agent do? · / commands · @ attach · paste files')} />}
       {app && <AppFixHint name={target && (apps.find((a) => a.id === target)?.name ?? target)} />}
     </div>
@@ -291,7 +291,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const setPerm = (v: boolean) => { setPermOpen(v); store.set(PERM_OPEN_KEY, v) }
   const chat = useChat(id).data
   const links = useChatLinks(chat, tab === 'links'), feedback = useChatFeedback(chat, tab === 'links'), records = useChatRecords(tab === 'records' ? chat : undefined)
-  const reviewers = useReviewers(chat?.agent)
+  const reviewers = useReviewers(chat?.agent, !!chat?.local)
   const work = useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
   if (!chat) return null
   const others = (work?.chats ?? []).filter((c) => c.id !== chat.id && c.rid === chat.rid && c.claims.length)

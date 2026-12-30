@@ -380,7 +380,7 @@ function ExtraRow({ cols, kind, a, base, mismatch, signing, code, setCode, busy,
 }
 
 /** 이 컴퓨터의 그 에이전트 (깔렸는지 · 로그인했는지). Claude는 claude-code */
-const useThisComputer = (kind: AccountKind) => useAgentKinds()?.find((k) => k.id === (kind === 'codex' ? 'codex' : 'claude-code'))
+const useThisComputer = (kind: AccountKind) => useAgentKinds(true)?.find((k) => k.id === (kind === 'codex' ? 'codex' : 'claude-code'))
 
 /** 기기 기본 로그인이 비었을 때의 안내: 깔 명령, Codex는 「ChatGPT로 연결」(받기 → 브라우저 로그인, 11/20). 할 것이 없으면 없음 */
 function BaseHint({ kind, login, onSaved }: { kind: AccountKind; login: boolean; onSaved(m: string): void }) {

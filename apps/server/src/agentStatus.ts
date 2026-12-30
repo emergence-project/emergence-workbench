@@ -228,19 +228,19 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
 
 
   // ---------- 에이전트 수정 검토 대기 ----------
-  const editReviews = edits?.reviews.filter((r) => r.target.kind === 'note') ?? []
-  const editAttempts = edits?.attempts.filter((a) => a.target.kind === 'note') ?? []
-  const editSuggestions = edits?.suggestions?.filter((x) => x.target.kind === 'note') ?? []
+  const editReviews = edits?.reviews.filter((r) => r.target.kind !== 'concept') ?? []
+  const editAttempts = edits?.attempts.filter((a) => a.target.kind !== 'concept') ?? []
+  const editSuggestions = edits?.suggestions?.filter((x) => x.target.kind !== 'concept') ?? []
   if (editReviews.length || editAttempts.length || editSuggestions.length) {
     p(`## 에이전트 수정 검토 대기 ${editReviews.length + editAttempts.length + editSuggestions.length}`, '',
       '> 사용자 차례: 앱의 검토 화면(#/review)에서 바뀐 문단마다 승인 · 되돌리기 · 직접 고치기. 검토 전에 같은 노트를 또 고칠 때는 사용자가 되돌린 문단을 다시 넣지 않는다.', '')
-    for (const r of editReviews) if (r.target.kind === 'note') {
+    for (const r of editReviews) if (r.target.kind !== 'concept') {
       const first = new Date(r.since)
       p(`- **${r.title}** — \`${r.target.file}\` · 바뀐 곳 ${r.changes} · 에이전트 ${r.agents.join(', ') || '—'} · 첫 고침 ${localDate(first)} ${first.toTimeString().slice(0, 5)}`)
     }
-    for (const a of editAttempts) if (a.target.kind === 'note') p(`- 허락 대기: **${a.title}** — \`${a.target.file}\` · 에이전트 ${a.agent || '—'}`)
+    for (const a of editAttempts) if (a.target.kind !== 'concept') p(`- 허락 대기: **${a.title}** — \`${a.target.file}\` · 에이전트 ${a.agent || '—'}`)
     // 사용자가 쓴 문단은 파일을 바꾸지 않고 제안으로 남는다 (11/16): 같은 문단을 또 고치지 말고 승인 · 거절을 기다린다
-    for (const x of editSuggestions) if (x.target.kind === 'note') p(`- 제안(사용자 문단, 파일은 그대로): **${x.title}** — \`${x.target.file}\`${x.section ? ` · ${x.section}` : ''} · 에이전트 ${x.by || '—'}`)
+    for (const x of editSuggestions) if (x.target.kind !== 'concept') p(`- 제안(사용자 문단, 파일은 그대로): **${x.title}** — \`${x.target.file}\`${x.section ? ` · ${x.section}` : ''} · 에이전트 ${x.by || '—'}`)
     p('')
   }
 
@@ -293,7 +293,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
   const reviews = reviewDocs.filter((r) => awaitsUserReview(r.status))
   if (reviews.length) {
     const writing = reviewDocs.filter((r) => !awaitsUserReview(r.status) && !/^(accepted|closed|superseded)$/.test(r.status)).length
-    p(`## 사용자 검토 대기 문서 ${reviews.length}`, '', `> frontmatter \`status\`가 in-review인 문서. 물리·수학 검토는 사용자만 한다 — 에이전트는 acceptance를 대신하지 않는다.${writing ? ` 아직 쓰는 중인 문서(draft·in-progress 등) ${writing}개는 세지 않는다.` : ''}`, '')
+    p(`## 사용자 검토 대기 문서 ${reviews.length}`, '', `> frontmatter \`status\`가 in-review인 문서. 내용 검토는 사용자만 한다 — 에이전트는 acceptance를 대신하지 않는다.${writing ? ` 아직 쓰는 중인 문서(draft·in-progress 등) ${writing}개는 세지 않는다.` : ''}`, '')
     const by = new Map<string, ReviewDoc[]>()
     for (const r of reviews) by.set(r.status, [...(by.get(r.status) ?? []), r])
     for (const [st, list] of by) {

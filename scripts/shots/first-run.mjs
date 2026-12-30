@@ -46,7 +46,7 @@ async function caseOf(name, run) {
 /** 이 맥의 Claude 로그인 상태를 흉내 낸다. 돌려준 함수로 로그인됨으로 바꾼다 */
 async function fakeLogin(page, login) {
   let now = login
-  await page.route(`${base.origin}/api/agent-chats/agents`, async (route) => {
+  await page.route(`${base.origin}/api/agent-chats/agents*`, async (route) => {
     const res = await route.fetch()
     const body = await res.json()
     const agents = body.agents.map((a) => a.id === 'claude-code' ? { ...a, installed: true, login: now, ...(now ? { email: 'name@example.com', plan: 'Max' } : {}) } : { ...a, login: false })
@@ -60,6 +60,9 @@ const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` })
 await caseOf('codex-only', async page => {
   let login = false, installed = false, passwordSet = false
   await page.route(`${base.origin}/api/agent-chats/agents`, route => route.fulfill({ json: { agents: [
+    { id: 'claude-code', name: 'Claude', installed: true, login: true },
+  ] } }))
+  await page.route(`${base.origin}/api/agent-chats/agents?here=1`, route => route.fulfill({ json: { agents: [
     { id: 'claude-code', name: 'Claude', installed: true, login: false },
     { id: 'codex', name: 'Codex', installed, login },
   ] } }))

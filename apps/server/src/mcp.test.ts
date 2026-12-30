@@ -38,6 +38,16 @@ describe('MCP 입구 (읽기)', () => {
     expect(agentOf(undefined)).toBe('mcp')
   })
 
+  it('during을 주면 도구를 부르는 동안 그것으로 감싸 돌린다 (도는 앱 도구 세기, 명세 162)', async () => {
+    const [a, b] = InMemoryTransport.createLinkedPair(), log: string[] = []
+    const f = (async (...x: Parameters<typeof fetch>) => { log.push('fetch'); return injectFetch(...x) }) as typeof fetch
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f, during: async (run) => { log.push('start'); try { return await run() } finally { log.push('end') } } }).connect(a)
+    const client = new Client({ name: 'test', version: '0' })
+    await client.connect(b)
+    expect(textOf(await client.callTool({ name: 'project_list', arguments: {} }))).toContain('sample-research')
+    expect([log[0], log.includes('fetch'), log.at(-1)]).toEqual(['start', true, 'end'])
+  })
+
   it('note_new는 프로젝트에 빈 노트를 만들고 그 경로를 돌려준다 (친구도 에이전트에게 노트 만들기를 맡긴다, 11/8)', async () => {
     const f = (async (input: string | URL, init?: RequestInit) => {
       const u = new URL(String(input))
@@ -185,10 +195,10 @@ describe('MCP 입구 (읽기)', () => {
     expect(fs.existsSync(path.join(repo, old))).toBe(true)
   })
 
-  it('쓰기 도구는 note_edit · note_new · concept_edit · concept_new · record_answer · record_add, 맡긴 일 task_add · task_report · task_checkpoint, 일지 journal_add, 달력 메모 day_memo_add · day_memo_edit, 작업물 output_add, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
+  it('쓰기 도구는 note_edit · note_new · concept_edit · concept_new · record_answer · record_add, 맡긴 일 task_add · task_report · task_checkpoint, 시도 task_attempt_start · task_attempt_end, 일지 journal_add, 달력 메모 day_memo_add · day_memo_edit, 작업물 output_add, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
     const { tools } = await (await connect()).listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'app_version', 'changes_since', 'concept_edit', 'concept_link', 'concept_new', 'concept_read', 'day_memo_add', 'day_memo_edit', 'day_memo_list', 'edit_review_list', 'journal_add', 'library_check', 'library_search', 'note_edit', 'note_info', 'note_list', 'note_new', 'note_read', 'note_search', 'note_topics', 'output_add', 'output_list', 'overview', 'paper_read', 'problem_brief', 'problem_exceptions', 'problem_read', 'problems', 'project_list', 'project_status', 'record_add', 'record_answer', 'record_list', 'record_read', 'rules', 'study_chapter', 'task_add', 'task_checkpoint', 'task_list', 'task_read', 'task_report', 'task_run_add', 'topic_new'])
-    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['note_edit', 'note_new', 'topic_new', 'note_topics', 'note_info', 'concept_link', 'concept_edit', 'concept_new', 'record_answer', 'record_add', 'output_add', 'task_add', 'task_report', 'task_run_add', 'task_checkpoint', 'journal_add', 'day_memo_add', 'day_memo_edit', 'changes_since', 'feedback_report'].includes(t.name))
+    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'app_version', 'changes_since', 'concept_edit', 'concept_link', 'concept_new', 'concept_read', 'day_memo_add', 'day_memo_edit', 'day_memo_list', 'edit_review_list', 'journal_add', 'library_check', 'library_search', 'note_edit', 'note_info', 'note_list', 'note_new', 'note_read', 'note_search', 'note_topics', 'output_add', 'output_list', 'overview', 'paper_read', 'problem_brief', 'problem_exceptions', 'problem_read', 'problems', 'project_list', 'project_status', 'record_add', 'record_answer', 'record_list', 'record_read', 'rules', 'study_chapter', 'task_add', 'task_attempt_end', 'task_attempt_start', 'task_checkpoint', 'task_list', 'task_read', 'task_report', 'task_run_add', 'topic_new'])
+    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['note_edit', 'note_new', 'topic_new', 'note_topics', 'note_info', 'concept_link', 'concept_edit', 'concept_new', 'record_answer', 'record_add', 'output_add', 'task_add', 'task_report', 'task_run_add', 'task_attempt_start', 'task_attempt_end', 'task_checkpoint', 'journal_add', 'day_memo_add', 'day_memo_edit', 'changes_since', 'feedback_report'].includes(t.name))
   })
 
   it('output_add는 그림을 고치기 쉬운 tikz 원본으로 건네라고 알리고, output_list는 마지막 판을 누가 만들었는지 보인다 (명세 92 PR 3)', async () => {

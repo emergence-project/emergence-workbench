@@ -52,6 +52,11 @@ describe('C8 · task_read와 도구 목록', () => {
     const id = /Reported on (\S+)\./.exec(made.text)![1]!
     expect((await call(c, 'task_run_add', { requestId: 'q1', cmd: 'python run.py', result: 'eta = 0.23' })).text).toContain(`Recorded run R1 on ${id}`)
     expect((await call(c, 'task_run_add', { requestId: 'q1', cmd: 'python run.py', result: 'eta = 0.23' })).text).toContain('Already recorded run R1')
+    expect(JSON.parse((await call(c, 'task_read', {})).text).attempts).toBeUndefined()
+    expect((await call(c, 'task_attempt_start', { requestId: 'a1', title: '첫 격자', method: '격자', why: '기준', expect: '0.2 근처' })).text).toContain(`Started attempt A1 on ${id}`)
+    expect((await call(c, 'task_attempt_end', { requestId: 'a2', of: 'A1', outcome: 'support', result: '0.23', runs: ['R1'] })).text).toContain('Recorded the end of attempt A1')
+    expect((await call(c, 'task_attempt_end', { requestId: 'a3', of: 'A1', outcome: 'against', result: '0.3' })).isError).toBe(true)
+    expect(JSON.parse((await call(c, 'task_read', {})).text).attempts.attempts).toMatchObject([{ id: 'A1', start: { chat: 'c-live' }, end: { runs: ['R1'] } }])
     // 사용자가 앱에서 한 일을 흉내 낸다 (5절 의견 · 의견 보내기): 쓰는 길은 명세 107
     fs.writeFileSync(taskFile(id), `${fs.readFileSync(taskFile(id), 'utf8').replace('    statement: 지수가 0.23이다', '    statement: 지수가 0.23이다\n    verdict: send-back\n    reason: 오차를 적어 주세요\n    judged-at: 2026-12-18 12:10\n    sent-at: 2026-12-18 12:11').trimEnd()}\n\n오차 막대를 넣어 주세요.\n`)
     const t = JSON.parse((await call(c, 'task_read', {})).text)
@@ -229,10 +234,10 @@ describe('C11 · 도구 설명과 작업 규칙 글', () => {
   it('task_report · task_run_add의 설명에 보고의 규칙과 「제목이 한국어면 slug」가 있다', async () => {
     const { tools } = await (await connect({ chat: 'c-1' })).listTools()
     const report = tools.find((t) => t.name === 'task_report')!.description!
-    for (const part of ['only the fields you send change', 'replaces the whole body of its section', 'claims.add', 'claims.update', 'run (ref = run id', 'lit (', 'reason (', 'user (', 'negative', 'near', 'rests', 'accepted until the user confirms it','section 5', 'closed', 'baseHash', 'userChanged', 'if the title is Korean also pass slug', 'rules part: "tasks"']) expect(report, part).toContain(part)
+    for (const part of ['only the fields you send change', 'replaces the whole body of its section', 'claims.add', 'claims.update', 'run (ref = run id', 'lit (', 'reason (', 'user (', 'negative', 'near', 'rests', 'accepted until the user confirms it','section 5', 'closed', 'baseHash', 'userChanged', 'if the title is Korean also pass slug', 'rules part: "tasks"', 'becomes a suggestion']) expect(report, part).toContain(part)
     const run = tools.find((t) => t.name === 'task_run_add')!.description!
     for (const part of ['append-only', 'requestId', 'supersedes', 'checks', '40-character commit', '1,000 characters', '16 KiB', 'slug when the title is Korean', 'Literature searches are not runs']) expect(run, part).toContain(part)
-    expect(tools.find((t) => t.name === 'task_read')!.description).toContain('opinion')
+    expect(tools.find((t) => t.name === 'task_read')!.description).toMatch(/opinion[^]*editedAt/)
   })
 
   it('연결 안내에 형식 2의 길이 한 줄 있다', () => {

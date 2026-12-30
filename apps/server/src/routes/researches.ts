@@ -119,7 +119,7 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
   /** 등록 창의 "Finder에서 고르기": 맥의 폴더 고르기 창 (10/15 피드백) */
   app.post('/api/researches/pick-folder', replies(PickedFolder), async (req): Promise<PickedFolder> => {
     const b = parseBody(PickFolderBody, req.body ?? {})
-    return { path: await chooseFolder(t('연구 저장소 폴더를 고르세요', 'Choose a project repository folder'), b.start) }
+    return { path: await chooseFolder(b.what === 'papers' ? t('논문 PDF를 둘 폴더를 고르세요', 'Choose a folder for paper PDFs') : t('연구 저장소 폴더를 고르세요', 'Choose a project repository folder'), b.start) }
   })
 
   app.post('/api/researches/inspect', replies(Inspection), async (req): Promise<Inspection> => {

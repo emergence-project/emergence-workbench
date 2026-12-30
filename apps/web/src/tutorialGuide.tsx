@@ -38,7 +38,7 @@ export function useTutorial(poll = false) {
 
 /** 이 컴퓨터에서 로그인한 Claude 또는 Codex (설정 › 에이전트 계정의 「기기 기본 로그인」 줄과 같은 값). ① 동안은 3초마다 */
 export function useTutorialLogin(poll = false) {
-  const kinds = useQuery({ queryKey: qk.agentKinds, queryFn: agentChatsApi.agents, staleTime: poll ? 0 : 5 * 60_000, refetchInterval: poll ? 3000 : false }).data
+  const kinds = useQuery({ queryKey: qk.agentKindsHere, queryFn: () => agentChatsApi.agents(true), staleTime: poll ? 0 : 5 * 60_000, refetchInterval: poll ? 3000 : false }).data
   return kinds?.find((k) => k.id === 'codex' && k.installed && k.login === true)
     ?? kinds?.find((k) => k.id === 'claude-code' && k.installed && k.login === true)
 }

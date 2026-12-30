@@ -66,7 +66,7 @@ export abstract class CentralBaseChats extends ReviewChats {
   }
 
   protected kidOfCentral(id: string): Stored {
-    const k = this.must(id)
+    const k = this.mustHere(id)
     const c = this.central()
     if (!c || k.parent !== c.id) throw new WorkbenchError(400, t('중앙이 연 하위 대화가 아닙니다', 'Not a sub-conversation of the central conversation'))
     return k
@@ -78,17 +78,16 @@ export abstract class CentralBaseChats extends ReviewChats {
    * 토론 대화는 받은 말로 여러 모델의 토론을 처음부터 다시 돌리고 그 말을 사용자의 말로 적으므로 받지 않는다
    */
   protected sendable(id: string): Stored {
-    const k = this.must(id)
+    const k = this.mustHere(id)
     if (k.rid === CENTRAL_RID) throw new WorkbenchError(400, t('중앙 대화 자신에게는 보내지 않습니다', 'The central conversation does not send to itself'))
     if (k.archived) throw new WorkbenchError(409, t('보관한 대화라 보내지 않았습니다. 이어 갈 일이면 먼저 보관함에서 꺼내세요(chat_unarchive)', 'Not sent: this conversation is archived. If its work must go on, take it out first with chat_unarchive'))
-    if (k.machine) throw new WorkbenchError(409, t('다른 컴퓨터의 대화라 보내지 않았습니다', 'Not sent: this conversation is on another computer'))
     if (k.debate) throw new WorkbenchError(409, t('토론 대화에는 보내지 않습니다. 더 물을 것은 사용자가 그 대화에 적습니다', 'Not sent: a debate takes further questions only from the user, in that conversation'))
     return k
   }
 
   /** chat_answer가 답할 수 있는 대화: 중앙이 연 하위 대화나 피드백 대화 */
   protected answerable(id: string): Stored {
-    const k = this.must(id)
+    const k = this.mustHere(id)
     const c = this.central()
     if (!c || (k.parent !== c.id && !k.feedback) || k.id === c.id) throw new WorkbenchError(400, t('중앙이 연 하위 대화나 피드백 대화가 아닙니다', 'Neither a sub-conversation of the central conversation nor a feedback conversation'))
     return k
