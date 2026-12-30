@@ -49,9 +49,9 @@ export const ConceptMd = z.object({
 }).strict()
 /** 본문 밖 메모 (concepts/<id>.memo.md) */
 export const ConceptMemo = z.object({ id: z.string(), text: z.string(), hash: z.string(), exists: z.boolean() }).strict()
-/** 기호 모음 (concepts/macros.tex → KaTeX macros) */
 /** GET /concepts/template: 새 개념노트의 틀 (라이브러리의 것, 없으면 기본 틀) */
 export const ConceptTemplate = z.object({ text: z.string() }).strict()
+/** 기호 모음 (concepts/macros.tex → KaTeX macros) */
 export const ConceptMacros = z.object({ file: z.string(), exists: z.boolean(), macros: z.record(z.string(), z.string()) }).strict()
 
 // ---------- 색인 (서버 conceptIndex.ts) ----------

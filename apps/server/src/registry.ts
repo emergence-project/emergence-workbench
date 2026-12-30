@@ -5,10 +5,10 @@ import { libraryRecordsRoot } from './libraryRecordsDir.js'
 import { describeTex, findRepoPreambles, listLibraryPreambles } from './library.js'
 import { Workbench, WorkbenchError } from './workbench.js'
 import { t as tl } from './i18n.js'
-import { PROJECT_COLORS, type ProjectKind, type ProjectState, type RemovedProject, type ResearchListItem } from '@rw/core/contract/research'
+import { PROJECT_COLORS, PROJECT_KIND_NAME_MAX, PROJECT_KINDS_MAX, type ProjectChatStart, type ProjectKind, type ProjectKindBody, type ProjectKindRow, type ProjectState, type RemovedProject, type ResearchListItem } from '@rw/core/contract/research'
 export { type AppConfig, type Inspection, MAX_TAGS, MAX_TAG_LENGTH, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type ProjectProfile } from './registryConfig.js'
-import { type Inspection, MAX_TAGS, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type RegisteredResearch, REMOVED_KEEP, type ProjectProfile, slug, uniqueId } from './registryConfig.js'
-import { isColor, RegistrySettings } from './registrySettings.js'
+import { type Inspection, MAX_TAGS, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type RegisteredResearch, REMOVED_KEEP, type ProjectKindsSaved, type ProjectProfile, slug, uniqueId } from './registryConfig.js'
+import { isColor, kindNameOf, RegistrySettings } from './registrySettings.js'
 
 export type { ProjectKind, ProjectState, ResearchListItem } from '@rw/core/contract/research'
 export function profileOf(r: RegisteredResearch): ProjectProfile {
@@ -16,7 +16,7 @@ export function profileOf(r: RegisteredResearch): ProjectProfile {
   const fresh = Array.isArray(r.fields)
   const work = r.kind === 'work' || (!fresh && tags.includes(LEGACY_WORK_TAG))
   const fields = fresh ? r.fields! : tags.filter((t) => t !== LEGACY_WORK_TAG)
-  return { kind: work ? 'work' : 'research', fields, state: PROJECT_STATES.includes(r.state as ProjectState) ? r.state! : 'active', rail: r.rail === true, ...(isColor(r.color) && { color: r.color }) }
+  return { kind: work ? 'work' : 'research', ...(r.kindName && { kindName: r.kindName }), fields, state: PROJECT_STATES.includes(r.state as ProjectState) ? r.state! : 'active', rail: r.rail === true, ...(isColor(r.color) && { color: r.color }) }
 }
 
 /** 예전 태그 하나 목록 모양 (구글 동기화 · 검색이 아직 쓴다): 업무면 "업무"를 앞에, 그 뒤에 분야 */
@@ -36,7 +36,8 @@ export class Registry extends RegistrySettings {
     return this.config.researches.map((r) => {
       const { id, path: p } = r
       const profile = profileOf(r)
-      const base = { id, path: p, ...profile, tags: legacyTags(profile) }
+      const shown = profile.kindName ?? this.config.projectKinds?.names?.[profile.kind]
+      const base = { id, path: p, ...profile, ...(shown && { kindName: shown }), ...(r.chat && { chat: r.chat }), tags: legacyTags(profile) }
       try {
         return { ...base, title: this.get(id).readResearch().title, available: true }
       } catch (e) {
@@ -62,13 +63,24 @@ export class Registry extends RegistrySettings {
    * 성격 · 분야 · 진행 상태 · 띠에 보이기 · 색 중 받은 것만 바꾼다. 고치면 새 키로 쓰고 예전 tags는 뺀다.
    * at: 고친 때 (기본 지금). 다른 컴퓨터에서 받은 것을 적을 때는 그 컴퓨터가 고친 때를 그대로 적는다
    */
-  setProfile(id: string, patch: { kind?: unknown; fields?: unknown; state?: unknown; rail?: unknown; color?: unknown }, at = new Date().toISOString()): ResearchListItem {
+  setProfile(id: string, patch: { kind?: unknown; kindName?: unknown; chat?: ProjectChatStart | null; fields?: unknown; state?: unknown; rail?: unknown; color?: unknown }, at = new Date().toISOString()): ResearchListItem {
     const entry = this.config.researches.find((r) => r.id === id)
     if (!entry) throw new WorkbenchError(404, tl(`등록되지 않은 프로젝트: ${id}`, `Project not registered: ${id}`))
     const next = { ...profileOf(entry) }
     if (patch.kind !== undefined) {
       if (!PROJECT_KINDS.includes(patch.kind as ProjectKind)) throw new WorkbenchError(400, tl('성격은 research(연구) · work(업무) 중 하나', 'kind must be research or work'))
       next.kind = patch.kind as ProjectKind
+      delete next.kindName // 유형만 보내면 처음 둘 가운데 하나로 (옛 화면 · 에이전트의 제안)
+    }
+    if (patch.kindName !== undefined) {
+      delete next.kindName
+      if (patch.kindName !== null) next.kindName = this.newKindName(patch.kindName)
+    }
+    if (patch.chat !== undefined) {
+      if (patch.chat && Object.keys(patch.chat).length) entry.chat = patch.chat
+      else delete entry.chat
+      // 새 대화의 시작 값은 이 컴퓨터만의 것이라, 이것만 바꾸면 고친 때(컴퓨터 사이 맞추기)를 적지 않는다
+      if (Object.keys(patch).length === 1) { this.save(); return this.list().find((r) => r.id === id)! }
     }
     if (patch.fields !== undefined) {
       const fields = normalizeTags(patch.fields, MAX_FIELD_LENGTH)
@@ -90,6 +102,8 @@ export class Registry extends RegistrySettings {
     }
     delete entry.tags
     entry.kind = next.kind
+    if (next.kindName) entry.kindName = next.kindName
+    else delete entry.kindName
     entry.fields = next.fields
     if (next.state === 'active') delete entry.state
     else entry.state = next.state
@@ -101,6 +115,75 @@ export class Registry extends RegistrySettings {
     this.save()
     return this.list().find((r) => r.id === id)!
   }
+
+  /** 더한 유형의 이름으로 쓸 수 있는 값. 처음 둘의 id나 고친 이름과 같으면 받지 않는다 */
+  private newKindName(raw: unknown): string {
+    const name = kindNameOf(raw)
+    if (!name) throw new WorkbenchError(400, tl(`유형 이름은 1–${PROJECT_KIND_NAME_MAX}자`, `A type name has 1 to ${PROJECT_KIND_NAME_MAX} characters`))
+    const names = this.config.projectKinds?.names
+    const taken = [...PROJECT_KINDS, names?.research ?? '연구', names?.work ?? '업무', ...(names?.research ? [] : ['Research']), ...(names?.work ? [] : ['Work'])]
+    if (taken.some((x) => x.toLowerCase() === name.toLowerCase())) throw new WorkbenchError(409, tl(`이미 있는 유형입니다: ${name}`, `This type already exists: ${name}`))
+    return name
+  }
+
+  /** 다른 컴퓨터가 쓰는 유형 이름을 이 컴퓨터에서도 쓸 수 있나 (이 컴퓨터가 처음 둘을 그 이름으로 고쳤으면 아니다) */
+  kindNameFree(name: string): boolean { try { this.newKindName(name); return true } catch { return false } }
+
+  /** 유형 목록 (명세 171): 처음 둘, 더한 것(이름을 적어 둔 것과 프로젝트가 쓰는 것) */
+  kinds(): ProjectKindRow[] {
+    const saved = this.config.projectKinds, rows = this.config.researches.map(profileOf)
+    const extra = [...new Set([...(saved?.extra ?? []), ...rows.flatMap((p) => p.kindName ?? [])])]
+    return [
+      ...PROJECT_KINDS.map((id) => ({ id, ...(saved?.names?.[id] && { name: saved.names[id] }), used: rows.filter((p) => !p.kindName && p.kind === id).length })),
+      ...extra.map((name) => ({ id: name, name, used: rows.filter((p) => p.kindName === name).length })),
+    ]
+  }
+
+  /** 유형을 더하거나 이름을 고치거나 지운다. 이름을 고치면 그 유형인 프로젝트가 모두 따라 바뀐다 */
+  editKinds(b: ProjectKindBody): ProjectKindRow[] {
+    const saved = this.config.projectKinds ?? {}, extra = this.kinds().slice(PROJECT_KINDS.length).map((k) => k.id)
+    const put = (names: ProjectKindsSaved['names'], list: string[]) => {
+      if (Object.keys(names ?? {}).length || list.length) this.config.projectKinds = { ...(names && Object.keys(names).length && { names }), ...(list.length && { extra: list }) }
+      else delete this.config.projectKinds
+      this.save()
+      return this.kinds()
+    }
+    const same = (a: string, c: string) => a.toLowerCase() === c.toLowerCase()
+    const clash = (name: string, but?: string) => { if (extra.some((x) => x !== but && same(x, name))) throw new WorkbenchError(409, tl(`이미 있는 유형입니다: ${name}`, `This type already exists: ${name}`)) }
+    if (b.op === 'add') {
+      const name = this.newKindName(b.name)
+      clash(name)
+      if (extra.length >= PROJECT_KINDS_MAX) throw new WorkbenchError(400, tl(`유형은 ${PROJECT_KINDS_MAX}개까지 더합니다`, `Up to ${PROJECT_KINDS_MAX} types can be added`))
+      return put(saved.names, [...extra, name])
+    }
+    const builtin = PROJECT_KINDS.find((k) => k === b.id)
+    if (!builtin && !extra.includes(b.id)) throw new WorkbenchError(404, tl(`없는 유형: ${b.id}`, `No such type: ${b.id}`))
+    if (b.op === 'remove') {
+      if (builtin) throw new WorkbenchError(400, tl('처음부터 있는 유형은 지우지 않습니다. 이름은 고칠 수 있습니다', 'The built-in types cannot be deleted, only renamed'))
+      if (this.config.researches.some((r) => r.kindName === b.id)) throw new WorkbenchError(409, tl('프로젝트가 쓰는 유형은 지우지 않습니다', 'A type in use cannot be deleted'))
+      return put(saved.names, extra.filter((x) => x !== b.id))
+    }
+    if (builtin) {
+      const { [builtin]: _, ...others } = saved.names ?? {}
+      const back = builtin === 'research' ? ['연구', 'Research'] : ['업무', 'Work']
+      const typed = b.name.replace(/\s+/g, ' ').trim()
+      if (back.includes(typed)) return put(others, extra) // 처음 이름으로 되돌림
+      // 자기 자신의 옛 이름은 겹침으로 보지 않는다
+      const kept = this.config.projectKinds
+      this.config.projectKinds = { ...saved, names: others }
+      let name: string
+      try { name = this.newKindName(typed); clash(name) } finally { if (kept) this.config.projectKinds = kept; else delete this.config.projectKinds }
+      return put({ ...others, [builtin]: name }, extra)
+    }
+    const name = this.newKindName(b.name)
+    clash(name, b.id)
+    const at = new Date().toISOString()
+    for (const r of this.config.researches) if (r.kindName === b.id) { r.kindName = name; r.profileAt = at }
+    return put(saved.names, extra.map((x) => (x === b.id ? name : x)))
+  }
+
+  /** 이 프로젝트의 새 대화가 시작하는 값 (명세 171). 정하지 않았거나 등록하지 않았으면 undefined */
+  chatStart(id: string): ProjectChatStart | undefined { return this.config.researches.find((r) => r.id === id)?.chat }
 
   /** 프로젝트 순서 (홈 카드를 끌어 바꾼다, 왼쪽 띠도 이 순서). ids에 없는 프로젝트는 원래 순서대로 뒤에 */
   setOrder(ids: unknown): ResearchListItem[] {
@@ -224,6 +307,15 @@ export class Registry extends RegistrySettings {
     this.config.removedResearches = [{ entry, at, title, removedAt: new Date().toISOString() }, ...kept].slice(0, REMOVED_KEEP)
     this.config.researches = this.config.researches.filter((r) => r.id !== id)
     this.workbenches.delete(id)
+    this.save()
+  }
+
+  /** 만들다 만 프로젝트를 목록에서 흔적 없이 뺀다 (「최근에 목록에서 뺀 프로젝트」에도 남기지 않는다) */
+  forget(at: string): void {
+    const real = fs.existsSync(at) ? fs.realpathSync(at) : at
+    if (!this.config.researches.some((r) => r.path === real)) return
+    this.config.researches = this.config.researches.filter((r) => r.path !== real)
+    this.workbenches.clear()
     this.save()
   }
 

@@ -273,13 +273,13 @@ export function FileTreeFigure() {
           {r(t('.workbench/comments/', '.workbench/comments/'), t('개념노트 · 논문 기록 (concept-<id>.md · paper-<키>.md)', 'Concept-note and paper records (concept-<id>.md · paper-<key>.md)'))}
           {r('figures/', t('함께 쓰는 그림 + figures.yaml', 'Shared figures + figures.yaml'))}
           {r('subjects.yaml', t('분류 나무', 'Subject tree'))}
-          {r('preamble/', t('LaTeX 서식', 'LaTeX templates'))}
+          {r('preamble/', t('PDF 서식', 'PDF templates'))}
         </ul>
       </div>
       <div className="about-tree"><b>{t('앱과 설정', 'App and settings')}</b>
         <ul>
           {r('research-workspace/feedback/', t('날짜.md(원문) · status.yaml(처리) · reviews.yaml(승인 · 반려 · 진행 · 중단) · pictures/', '<date>.md (original) · status.yaml (handling) · reviews.yaml (approve, request changes) · pictures/'))}
-          {r('~/.config/research-workspace/config.yaml', t('등록한 프로젝트 · 화면 설정 · LaTeX 서식 · 사람들 · 논문 PDF 폴더', 'Registered projects · display settings · LaTeX templates · people · paper PDF folders'))}
+          {r('~/.config/research-workspace/config.yaml', t('등록한 프로젝트 · 화면 설정 · PDF 서식 · 사람들 · 논문 PDF 폴더', 'Registered projects · display settings · PDF templates · people · paper PDF folders'))}
           {r('~/.config/research-workspace/google.yaml', t('구글 연결', 'Google connection'))}
         </ul>
       </div>

@@ -31,7 +31,7 @@ import { noteRow, readTarget, writeTarget, type TargetIo, type TargetState } fro
 export { keepChecked, readTarget, targetFile, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
 
 /** 노트는 주제 폴더 사이를 옮겨도 같은 key (notes/<노트>/의 경로) */
-export const targetKey = (t: EditTarget): string => (t.kind === 'concept' ? `concept:${t.id}` : `note:${t.rid}:${canonicalNoteFile(t.file)}`)
+export const targetKey = (t: EditTarget): string => (t.kind === 'concept' ? `concept:${t.id}` : t.kind === 'task' ? `task:${t.rid}:${t.id}` : `note:${t.rid}:${canonicalNoteFile(t.file)}`)
 
 // ── 에이전트 쓰기 ──────────────────────────────────────────────────
 
@@ -398,6 +398,7 @@ export function withReasons(hunks: Hunk[], reasons: PendingEdit['reasons']): Hun
 /** 바뀐 곳과 제안에 붙는 기록 자리: 개념노트는 라이브러리의 concept-<id>, 노트는 그 프로젝트의 노트 기록. 기록을 붙이지 않는 노트(main.tex 등)는 없음 */
 export function recordOf(io: TargetIo, t0: EditTarget, title: string): RecordPlace | undefined {
   if (t0.kind === 'concept') return { rid: LIBRARY_RID, target: conceptRecordTarget(t0.id), title: `개념노트 ${title}`, source: conceptFileOf(t0.id) }
+  if (t0.kind === 'task') return undefined
   let row: ReturnType<typeof noteRow>
   try { row = noteRow(io, t0) } catch { return undefined }
   const target = noteRecordTarget(row)
@@ -498,7 +499,7 @@ export function decideBundle(io0: TargetIo, store: AgentEditStore, req: BundleBo
 
 /** 목록: 검토를 기다리는 노트(바뀐 곳 수)와 확인된 노트 쓰기 시도. rid를 주면 그 프로젝트 노트만, 'library'면 개념노트만 */
 export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, readOnly = false): { reviews: EditReviewRow[]; attempts: EditAttempt[]; suggestions: Suggestion[] } {
-  const inScope = (t0: EditTarget) => !scope || (scope === 'library' ? t0.kind === 'concept' : t0.kind === 'note' && t0.rid === scope)
+  const inScope = (t0: EditTarget) => !scope || (scope === 'library' ? t0.kind === 'concept' : t0.kind !== 'concept' && t0.rid === scope)
   const reviews: EditReviewRow[] = []
   const first = store.read(readOnly)
   for (const p of first.pending.filter((x) => inScope(x.target))) {

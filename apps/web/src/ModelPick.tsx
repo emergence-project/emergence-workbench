@@ -26,7 +26,7 @@ type Account = ReturnType<typeof useComposerAccount>
 const signedOut = (a: Account) => !!a?.accounts.some((x) => x.id === a.id && !x.login)
 
 /** 지금 고른 모델이 받는 노력. Claude는 effort 칸, Codex는 모델 id 뒤의 깊이(gpt-…/high): 기본 모델이면 실제로 도는 모델의 깊이를 고르면 그 모델로 바뀐다 */
-function useEfforts(settings: Settings) {
+export function useEfforts(settings: Settings) {
   const models = useModels(settings.agent)
   const fam = familyOf(settings.model, models)
   const variants = (fam.family?.variants.length ? fam.family : fam.real)?.variants ?? []
@@ -81,7 +81,7 @@ export function modelLine(value: string, effort: string | undefined, models: Mod
 }
 
 /** noAgent = 에이전트 단 없이 (에이전트가 이미 정해진 방 참가자) */
-export function ModelMenu({ settings, account, fixed, noAgent, onSettings, close }: { settings: Settings; account: Account; fixed?: boolean; noAgent?: boolean; onSettings: Pick; close(): void }) {
+export function ModelMenu({ settings, account, fixed, noAgent, onSettings, onReset, close }: { settings: Settings; account: Account; fixed?: boolean; noAgent?: boolean; onSettings: Pick; /** 고른 것을 풀고 앱의 대화 기본 설정을 따르게 (프로젝트의 새 대화 값, StartRows.tsx) */ onReset?(): void; close(): void }) {
   const { models, fam, list } = useEfforts(settings)
   const kinds = useAgentKinds()
   const now = agentOf(settings.agent)
@@ -149,6 +149,7 @@ export function ModelMenu({ settings, account, fixed, noAgent, onSettings, close
         </PopButton>
       </>}
       <span className="sp" />
+      {onReset && <TextButton sm data-ui="앱 기본으로" onClick={onReset}>{t('앱 기본으로', 'Use the app default')}</TextButton>}
       {fix && <span className="mp-why"><TextButton inherit href={to} onClick={close}>{fix.text}</TextButton></span>}
       <IconButton sm data-ui="에이전트 계정 관리" href={to} onClick={close} aria-label={t('에이전트 설정', 'Agent settings')} data-tip={t('설정 › 에이전트', 'Settings › Agents')}>{fix ? <span className="mp-why">{Icon.settings}</span> : Icon.settings}</IconButton>
     </div>

@@ -7,7 +7,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { LIBRARY_RID, MY_GUIDE_NAMES, myGuideOfFile } from '@rw/core'
-import { APP_RID, CENTRAL_RID, type Chat, type ChatItem } from './api'
+import { APP_RID, CENTRAL_RID, type ChatItem } from './api'
 import { answerGuideCard } from './api/agentGuideCard'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -22,6 +22,7 @@ import { CardLabel } from './parts/Card'
 import { cx } from './parts/cx'
 import { useFitHeight } from './parts/ListArea'
 import { Tag } from './parts/Tag'
+import type { RowChat } from './rowChat'
 
 export type GuideCardItem = Extract<ChatItem, { kind: 'guide' }>
 type Guide = GuideCardItem['guide']
@@ -115,7 +116,7 @@ const doneLabel = (rid: string, it: GuideCardItem) => {
   }
 }
 
-export function GuideCard({ chat, it, onError, dock, pager }: { chat: Chat; it: GuideCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
+export function GuideCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: GuideCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const g = it.guide, scope = askScope(chat.id, it.id)
   const [busy, setBusy] = useState(false)

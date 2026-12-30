@@ -38,12 +38,13 @@ import { scanAdded } from '../envFolders.js'
 import { envDeps, envFoldersOf } from './envFolders.js'
 import type { AppWork } from '../appWorktree.js'
 import { claudeAgentRunner } from '../agentRunner.js'
+import { KEEPER_SWITCH, keeperFits } from '../agentKeeper.js'
 import type { RunInput } from '../agentRun.js'
 import { claudeMcpStore, sampleMcpStore } from '../agentMcp.js'
 import { registerAgentMcp } from './agentMcp.js'
 import { acpAgentRunner } from '../agentAcp.js'
 import { ACP_AGENTS, acpSpecOf, agentsHere, isAcp } from '../agentKinds.js'
-import { readCustomAcp } from '../acpCustom.js'
+import { customAcp, isCustomId, readCustomAcp } from '../acpCustom.js'
 import { registerAcpAgents } from './acpAgents.js'
 import { ensureCodexAcp } from '../codexAcp.js'
 import { codexAsk } from '../codexCli.js'
@@ -85,7 +86,7 @@ import type { SendBody } from '../agentChatsBase.js'
 import { refuseCommand, REPORT_FORM } from '../agentPrompts.js'
 import { formFields, myFormsText } from '../agentForms.js'
 import { agentGuide, devReportOn } from '../agentGuide.js'
-import { outsideApp } from '../adminApp.js'
+import { outsideApp, pushLocked } from '../adminApp.js'
 import { chatWorks } from '../feedbackTalking.js'
 import { kidTask } from '../taskStart.js'
 
@@ -120,6 +121,9 @@ const LEDGER_ENDED_PATH = 'agent/central-decisions-ended.json'
 
 export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runner?: AgentRunner, appWork?: AppWork, others?: Record<string, AppWork>): ProposeCardChats {
   const { registry, broadcast, repoPath } = ctx
+  // 앱을 연 뒤에 올릴 권한이 없어진 것을 알 수 있다 (appPush.ts appPushAtStart): 앱 고치기는 쓸 때마다 지금 값을 본다 (명세 141)
+  const locked = () => pushLocked(ctx.opts)
+  const apps = appWork && others && Object.keys(others).length ? others : undefined
   const personal = ctx.opts.personalDir
   const kept = (rel: string, local: string, message: string, also: string[] = []) => personal
     ? { file: path.join(personal, rel), where: 'personal' as const, publish: async () => { await assertPrivateRemote(personal); await publishPaths(personal, [rel, ...also.filter((a) => fs.existsSync(path.join(personal, a)))], { message }) } }
@@ -205,6 +209,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
   const chats: ProposeCardChats = new ProposeCardChats({
     dir: path.join(registry.configDir, 'agent-chats'), uploads,
+    ...(!runner && (ctx.opts.agentKeeper || ctx.opts.appRepo?.steps?.canRestart()) && keeperFits(path.join(registry.configDir, 'keepers')) && { keeper: { root: path.join(registry.configDir, 'keepers'), on: () => fs.existsSync(path.join(registry.configDir, KEEPER_SWITCH)), quits: () => !!ctx.opts.agentKeeper?.quits } }),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
     // 사용자가 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
@@ -235,11 +240,17 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
       broadcast({ type: 'feedback', research: null })
     },
     draft: (c, text) => broadcast({ type: 'agent-draft', research: c.rid, id: c.id, text }),
-    ...(appWork && { app: appWork }),
+    get app() { return locked() ? undefined : appWork },
     ...(!runner && ctx.opts.appRepo && { mergeFacts: mergeFacts({ root: ctx.opts.appRepo.root, gh: realGh, docs: () => shownDocs(app, ctx) }) }),
-    ...(appWork && others && Object.keys(others).length && { apps: others }),
+    get apps() { return locked() ? undefined : apps },
+    opened: { ...(appWork && { app: appWork }), ...(apps && { apps }) },
     ...(ctx.opts.feedbackDir && { feedback: { dir: ctx.opts.feedbackDir, written: () => ctx.feedbackWritten?.(), ...(claims && { claims }), elsewhere: () => !!remoteServer(ctx.opts), helpers: { free: () => hubOf(ctx).free(), assign: (name, keys) => hubOf(ctx).assign(name, keys), unstarted: () => hubOf(ctx).unstarted() } } }),
     settings: () => registry.agents,
+    chatStart: (rid) => {
+      const own = registry.chatStart(rid)
+      // 고른 뒤에 목록에서 뺀 에이전트: 열 수 없으니 권한만 따른다
+      return own && isCustomId(own.agent) && !customAcp(registry.configDir, own.agent) ? { ...(own.trust && { trust: own.trust }) } : own
+    },
     // 받는 지침 · 말 (12/4 D1): 소개 절은 이 서버의 앱(저장소 또는 내려받은 앱 폴더), 사용자 원칙은 설정 폴더의 개인 저장소 사본
     // 지침을 만들지 못하면 대화를 멈추지 않고 옛 안내(AGENTS.md · rules부터)로 연다 (12/4 D1 독립 검토)
     guide: (o) => { try { return agentGuide({ ...o, configDir: registry.configDir, devReport: devReportOn(outsideApp(ctx.opts), registry.agents) }) } catch (e) { console.warn(`받는 지침을 만들지 못함: ${(e as Error).message}`); return '' } },
@@ -276,35 +287,33 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   chats.retryDocPr = ctx.docRetry // doc_pr_retry (routes/appDocs.ts)
   // 오래된 대화 정리 (11/16 시안 §6): 끝나고 7일 지난 대화를 보관하고 요약 · 압축한다. 1시간마다 (예제 · 시험은 돌리지 않는다)
   if (!runner) repeat(app, { name: '오래된 대화 정리', first: 5 * 60_000, every: 60 * 60_000, run: () => { chats.followState(); return chats.tidy() } })
+  const care = (name: string, first: number, every: number, run: () => Promise<unknown>) => { if (appWork) repeat(app, { name, first, every, run: async () => { if (!locked()) await run() } }) }
   // 피드백 대화 돌보기 (CI 빨강 다시 보내기 · 합치기 · 반영됨 · 저절로 맡기기): 1분마다
-  if (appWork && ctx.opts.feedbackDir) repeat(app, { name: '피드백 대화 돌보기', first: 60_000, every: 60_000, run: () => chats.tickFeedback() })
+  if (ctx.opts.feedbackDir) care('피드백 대화 돌보기', 60_000, 60_000, () => chats.tickFeedback())
   // 올린 PR의 CI 상태 (「이 대화」 기본정보의 CI 줄, 12/23): 도는 동안만 1분마다
-  if (appWork) repeat(app, { name: 'CI 상태 보기', first: 60_000, every: 60_000, run: () => chats.tickCi() })
+  care('CI 상태 보기', 60_000, 60_000, () => chats.tickCi())
   // 멈춘 일(통과했는데 합쳐지지 않은 PR · 맡은 대화가 없는 PR · 사라진 합치기 카드)을 중앙에 한 번 알리기 (12/28): 10분마다
-  if (appWork) repeat(app, { name: '멈춘 일 찾기', first: 3 * 60_000, every: 10 * 60_000, run: () => chats.tickStalled() })
+  care('멈춘 일 찾기', 3 * 60_000, 10 * 60_000, () => chats.tickStalled())
   // 끝난 대화(PR을 합쳤거나 보관한 것)의 작업 폴더 치우기 (11/25): 10분마다. 잃을 것이 있는 폴더는 두고, 시안은 남긴다
-  if (appWork) repeat(app, { name: '작업 폴더 치우기', first: 2 * 60_000, every: 10 * 60_000, run: async () => { const n = await chats.tidyWorktrees(); if (n) appActivity()?.did({ what: 'tidy', n }) } })
+  care('작업 폴더 치우기', 2 * 60_000, 10 * 60_000, async () => { const n = await chats.tidyWorktrees(); if (n) appActivity()?.did({ what: 'tidy', n }) })
   // 실패는 버려도 된다: 위의 「피드백 대화 돌보기」가 1분 안에 같은 일을 다시 하고, 그때의 실패를 앱 이력에 적는다
-  if (appWork && ctx.opts.feedbackDir) ctx.feedbackSaved = () => void chats.pickFeedback().catch(() => undefined)
+  if (appWork && ctx.opts.feedbackDir) ctx.feedbackSaved = () => { if (!locked()) void chats.pickFeedback().catch(() => undefined) }
   // 맡음을 푼 것을 올리지 못하면 다른 컴퓨터는 아직 맡은 것으로 보고 그 피드백을 건너뛴다: 하던 일은 이어 가되 까닭을 앱 이력에 남긴다
   const claimLog = errorLog('피드백 맡음 올리기')
   const shareClaims = (dir: string) => publishFeedback(dir).then(() => claimLog.ok(), (e: unknown) => claimLog.fail(e))
   // 피드백 돕기 (11/23 안 A). 서버: 늦은 돕는 맥이 맡은 항목의 맡음을 풀고 다시 맡긴다 (1분마다)
-  if (appWork && fbDir) repeat(app, {
-    name: '늦은 피드백 맡음 풀기', first: 60_000, every: 60_000,
-    run: async () => {
-      const lapsed = hubOf(ctx).lapsed()
-      let n = 0
-      for (const l of lapsed) { n += releaseClaims(fbDir, l.keys, l.name); chats.unpick(l.keys) }
-      if (n) await shareClaims(fbDir)
-      if (lapsed.length) await chats.pickFeedback()
-    },
+  if (fbDir) care('늦은 피드백 맡음 풀기', 60_000, 60_000, async () => {
+    const lapsed = hubOf(ctx).lapsed()
+    let n = 0
+    for (const l of lapsed) { n += releaseClaims(fbDir, l.keys, l.name); chats.unpick(l.keys) }
+    if (n) await shareClaims(fbDir)
+    if (lapsed.length) await chats.pickFeedback()
   })
   // 돕는 맥: 설정 › 기기 관리에서 켜 두었고 서버가 따로 있으면, 1분 알림에 자리를 싣고 서버가 맡긴 피드백을 이 맥에서 시작한다 (routes/devices.ts)
   if (appWork && fbDir) ctx.feedbackHelp = {
     info: () => {
       const slots = registry.agents.helper
-      if (!slots || !remoteServer(ctx.opts)) return undefined
+      if (locked() || !slots || !remoteServer(ctx.opts)) return undefined
       const live = chats.liveFeedback()
       return { slots, busy: Math.min(live.count, 50), keys: live.keys.slice(0, 50) }
     },
@@ -324,7 +333,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     repeat(app, { name: '줄 선 대화 시작하기', first: MEMORY_EVERY, every: MEMORY_EVERY, run: async () => { await gauge.refresh(); chats.drain(); chats.tellQueue() } })
   }
   // 중앙 대화 깨우기 (11/18): 하위 대화의 PR이 합쳐졌는지 · CI가 실패했는지 1분마다
-  if (appWork) repeat(app, { name: '중앙 대화 깨우기', first: 60_000, every: 60_000, run: () => chats.tickCentral() })
+  care('중앙 대화 깨우기', 60_000, 60_000, () => chats.tickCentral())
   // 닫기 시작할 때 바로 (onClose는 도는 요청이 끝난 뒤에 온다: 허락을 기다리는 에이전트의 MCP 요청이 그것을 막는다)
   app.addHook('preClose', async () => chats.stopAll())
   // 「끝나면 보관」으로 고른 대화 (agentArchiveLater.ts)
@@ -332,7 +341,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 한도 뒤에 이어 가기 (명세 137, agentNextChats.ts): 때가 된 대화를 잇고, 정한 만큼 쓴 맡긴 일을 다음 계정으로
   repeat(app, { name: '한도 뒤 이어 가기', first: 10_000, every: 30_000, run: async () => chats.tickLimits(Date.now(), () => broadcast({ type: 'agent-accounts', research: null })) })
   // 앱이 다시 켜질 때 돌던 대화를 이어 간다 (서버가 다 뜬 뒤 잠깐 기다렸다가)
-  const resumeTimer = setTimeout(() => chats.resumeRestarted(), 5_000)
+  // 꺼진 사이에도 백그라운드 실행기 아래에서 돈 대화에는 먼저 다시 붙는다 (명세 162)
+  // 포트를 연 뒤에: 다시 붙은 에이전트가 부를 앱 도구의 주소가 있어야 한다. 그 전에 이어 갈 때가 되면 먼저 붙는다
+  let attach = () => { attach = () => undefined; chats.reattach() }
+  app.addHook('onListen', async () => attach())
+  const resumeTimer = setTimeout(() => { attach(); chats.resumeRestarted() }, 5_000)
   resumeTimer.unref()
   app.addHook('onClose', async () => clearTimeout(resumeTimer))
 

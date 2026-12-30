@@ -20,6 +20,7 @@ export const qk = {
   researches: ['researches'] as const,
   library: ['library'] as const,
   /** 라이브러리 맨 위의 운영 문서: 목록과 글 하나 */
+  libraryPlaces: ['library', 'places'] as const,
   libraryDocs: ['library', 'docs'] as const,
   libraryDoc: (file: string) => ['library', 'docs', file] as const,
   project: (rid: string) => ['project', rid] as const,
@@ -233,6 +234,8 @@ export const qk = {
   codex: ['settings', 'codex'] as const,
   /** GitHub 로그인으로 읽은 저장소 목록 (계정, 홈의 시작 준비, 프로젝트 등록) */
   githubRepos: ['github-repos'] as const,
+  projectKinds: ['project-kinds'] as const,
+  removedProjects: ['removed-projects'] as const,
 }
 
 /**

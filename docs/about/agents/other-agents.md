@@ -10,11 +10,13 @@ goal:
   ko: 사용자는 Claude 말고 Codex · Gemini에게도 같은 안전 규칙 아래에서 노트 일을 맡긴다.
   en: The user hands note work to Codex and Gemini as well as Claude, under the same safety rules.
 summary:
-  ko: 새 대화를 맡을 에이전트로 Claude · Codex · Gemini를 고릅니다. Codex · Gemini는 이 컴퓨터에 깐 CLI를 공통 규약(ACP)으로 띄워 그 로그인을 쓰고, ACP를 지원하는 다른 CLI(예: agy)도 사용자가 더해 같이 씁니다. 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다.
-  en: The user picks Claude, Codex or Gemini to handle a new conversation. Codex and Gemini run the CLI installed on this computer through the common protocol (ACP) with its sign-in, and the user can add any other CLI that speaks ACP (such as agy) to use the same way. Permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
+  ko: 새 대화를 맡을 에이전트로 Claude · Codex · Gemini를 고릅니다. Codex · Gemini는 이 컴퓨터에 깐 CLI를 공통 규약(ACP)으로 띄워 그 로그인을 쓰고, ACP를 지원하는 다른 CLI(Antigravity · OpenCode · Grok)도 사용자가 더해 같이 씁니다. 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다.
+  en: The user picks Claude, Codex or Gemini to handle a new conversation. Codex and Gemini run the CLI installed on this computer through the common protocol (ACP) with its sign-in, and the user can add other CLIs that speak ACP (Antigravity, OpenCode, Grok) to use the same way. Permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
 code:
   - apps/server/src/agentAcp.ts
+  - apps/server/src/acpSteer.ts
   - apps/server/src/agyGuard.ts
+  - apps/server/src/acpGuard.ts
   - apps/server/src/childStop.ts
   - apps/server/src/codexAcp.ts
   - apps/server/src/codexCli.ts
@@ -28,7 +30,7 @@ code:
 <!-- ko -->
 - 대화를 맡을 에이전트는 새 대화의 모델 메뉴에서 Claude · Codex · Gemini 중 하나를 고릅니다(10/30). 대화에는 그 에이전트의 로고와 이름이 붙고(11/9), 시작한 대화는 그 에이전트로 고정됩니다(세션이 에이전트마다 따로라서, 다른 에이전트는 새 대화에서).
 - Codex와 Gemini는 이 컴퓨터에 깐 CLI를 에디터 공통 규약(ACP)으로 띄워 그 로그인을 그대로 씁니다: Gemini는 `gemini --acp`, Codex는 공개 연결부 `codex-acp`입니다.
-- **Codex는 앱이 맡습니다**: 설정 › 에이전트 › 에이전트 계정의 Codex 「기기 기본 로그인」에서 「ChatGPT로 연결」만 하면 Node · npm 없이 Codex가 ChatGPT 계정으로 노트를 읽고 만들고 고칩니다. 설치 파일로 깐 앱은 연결부를 앱에 넣어 두었고, 저장소에서 도는 앱(맥)은 처음 Codex 대화를 열 때 같은 판을 받아 둡니다(11/8). 앱이 연결부의 판을 올리면 전에 받은 것을 뒤에서 새 판으로 바꾸고, 받지 못하면 전의 것을 그대로 씁니다(12/29). 질문에 답하는 Codex와 같은 codex · 같은 로그인을 씁니다.
+- **Codex는 앱이 맡습니다**: 설정 › 에이전트 › 에이전트 계정의 Codex 「기기 기본 로그인」에서 「ChatGPT로 연결」만 하면 Node · npm 없이 Codex가 ChatGPT 계정으로 노트를 읽고 만들고 고칩니다. 설치 파일로 깐 앱은 연결부를 앱에 넣어 두었고, 저장소에서 도는 앱(맥)은 처음 Codex 대화를 열 때 같은 판을 받아 둡니다(11/8). 앱이 연결부의 판을 올리면 전에 받은 것을 뒤에서 새 판으로 바꾸고, 받지 못하면 전의 것을 그대로 씁니다(12/29). 질문에 답하는 Codex와 같은 codex · 같은 로그인을 씁니다. 이 컴퓨터에 codex가 여럿이면(앱이 받은 것, npm, Homebrew, ChatGPT 앱) [격리](#/about/promises/command-sandbox)를 시험한 버전을 먼저 씁니다. 그런 것이 없으면 앱이 받은 것, PATH의 것 차례로 첫째를 쓰고, 그 대화는 격리되지 않습니다(12/30).
 - 새 대화는 고른 에이전트가 이 컴퓨터에 없으면, 깔리고 로그인한 에이전트 가운데 첫째로 시작합니다. 깔리지 않은 에이전트는 메뉴에 「설치 안 됨」으로 보이고, 깔 명령(Gemini)과 「ChatGPT로 연결」(Codex)은 설정 › 에이전트에 있습니다.
 - 노트 만들기는 앱 도구 `note_new`로 빈 노트를 만든 뒤 내용을 노트 고치기로 채워, 고친 문단은 수정 검토에 올라갑니다. 주제에 넣어 노트 폴더가 옮겨 가면 앱 도구는 옮긴 뒤의 경로를 돌려주고, 옛 경로로 노트를 읽거나 고치면 지금 경로를 함께 알립니다(12/28).
 - 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다. 앱 도구(노트 고치기 등)는 에이전트가 묻지 않고 불러도 앱이 같은 규칙으로 판단합니다.
@@ -39,15 +41,20 @@ code:
 - 「이 대화」의 모델 칸은 그 에이전트가 알려 준 모델 이름입니다. Codex가 모델 이름에 붙여 보내는 노력은 앱이 떼어 따로 보이고, 입력란에서도 노력으로 고릅니다(11/9).
 - Codex가 내는 경고와 알림은 답변에 섞지 않고 옅은 한 줄로 따로 보입니다(12/28). 대화를 다시 열 때 Codex가 다른 모델로 이어 간다고 경고하면, 고른 모델이 적용된 때만 답하는 모델을 그 줄에 함께 적습니다. 고른 모델을 적용하지 못하면 그 까닭을 알리고 경고도 그대로 둡니다.
 - Codex · Gemini가 대화를 여는 동안 2분 넘게 아무 말도 없으면 앱이 오류로 끝내고 그 프로세스를 끕니다. 일하는 차례에는 기한이 없습니다(12/26). 앱이 닫힐 때 바로 끝나지 않는 Codex · Gemini 프로세스도 남기지 않고 끕니다(12/26).
+- 도는 차례에 보낸 말은 Codex와 Grok도 Claude처럼 하던 명령을 끊지 않고 다음 단계에서 읽습니다(12/30). 읽기 전에 멈추면 그 말은 「다음에 보냄」에 남습니다. Gemini · Antigravity · OpenCode에 보낸 말과 Grok에 그림을 붙여 보낸 말은 「다음에 보냄」으로 기다렸다가 차례가 끝나면 읽힙니다. Gemini CLI의 기본 동작도 이렇습니다.
 - 「계획」 권한 · 되돌리기 · 탐색 하위 에이전트 · 뒤에서 도는 명령은 Claude만 됩니다(Codex · Gemini에서는 메뉴에 없음).
 - 에이전트 이름은 어디서나 Codex이고, ChatGPT는 로그인하는 계정 이름입니다.
-- **맡길 에이전트 더하기 · 삭제**(12/14): 설정 › 에이전트 › 에이전트 계정 아래 「맡길 에이전트」 절에 Claude · Codex · Gemini(기본 제공, 삭제 없음)와 사용자가 더한 에이전트가 줄마다 설치 · 연결과 함께 보입니다. 「＋ 에이전트 추가」 창은 앱이 아는 ACP CLI(지금은 Antigravity의 `agy acp`) 가운데 이 컴퓨터에 깔린 것만 보이고, 「추가」를 누르면 더합니다(12/17). 이름 · 명령 · 인자를 넣는 칸은 없습니다. 더한 에이전트는 새 대화와 작업 맡기기의 에이전트 메뉴 · 단체방 초대 · 토론 참가자 · @부르기(@Antigravity) · room_ask에 Codex · Gemini처럼 나옵니다. `/토론`은 방에 없는 에이전트도 @이름으로 부릅니다.
+- **맡길 에이전트 더하기 · 삭제**(12/14): 설정 › 에이전트 › 에이전트 계정 아래 「맡길 에이전트」 절에 Claude · Codex · Gemini(기본 제공, 삭제 없음)와 사용자가 더한 에이전트가 줄마다 설치 · 연결과 함께 보입니다. 「＋ 에이전트 추가」 창은 앱이 아는 ACP CLI(Antigravity의 `agy acp`, 12/30부터 OpenCode의 `opencode acp`와 Grok의 `grok agent stdio`) 가운데 이 컴퓨터에 깔린 것만 보이고, 「추가」를 누르면 더합니다(12/17). 이름 · 명령 · 인자를 넣는 칸은 없습니다. 창의 줄은 로고 · 이름 · 한 줄 설명 · 「추가」이고, 실행 명령은 더한 뒤 표에서 보입니다(12/30). 더한 에이전트는 새 대화와 작업 맡기기의 에이전트 메뉴 · 단체방 초대 · 토론 참가자 · @부르기(@Antigravity) · room_ask에 Codex · Gemini처럼 나옵니다. `/토론`은 방에 없는 에이전트도 @이름으로 부릅니다.
   - 설치는 실행 파일을 찾았는지, 연결은 「연결 확인」이 ACP 초기화와 세션 열기를 실제로 해 본 결과(연결됨 · 로그인 필요 · 연결 실패)입니다. 더하면 한 번 저절로 확인합니다. 그래서 불렀을 때에야 「찾지 못함」이 나오지 않습니다.
   - 목록은 이 컴퓨터의 앱 설정 폴더(acp-agents.json)에만 둡니다. 다른 기기에는 그 기기에서 더합니다. 더한 에이전트의 대화는 「묻기」에서 시작하고 그보다 넓은 상한은 없습니다. 지운 에이전트로 연 대화는 Claude로 넘기지 않고 「맡길 에이전트에 없다」고 알립니다.
 - Antigravity 대화는 사용자의 터미널용 허용 규칙과 자동 모드를 따르지 않고, 도구마다 앱에 묻습니다(12/29). 앱은 사용자의 설정 파일을 고치지 않고 앱 아래에서만 읽는 설정을 따로 둡니다. 사용자의 막기 · 묻기 규칙은 그대로 따릅니다.
   - 저장소에 Antigravity가 스스로 실행하는 훅 · MCP 서버 · 플러그인이 있으면 대화를 열기 전에 허락을 묻습니다. 허락한 내용이 그대로면 다시 묻지 않고, 거절하면 열지 않습니다.
   - Antigravity가 앱 도구를 부르기 전에 읽는 그 도구의 설명 파일은 묻지 않습니다(12/29). 묻지 않는 곳은 Antigravity가 앱 도구의 설명을 적어 두는 폴더 하나이고, 읽기만 됩니다.
   - 앱이 요청을 거절한 뒤 Antigravity가 답 없이 끝내면, 앱이 까닭을 알려 이어 가게 합니다. 여러 요청 가운데 하나만 거절했을 때도 같습니다.
+- OpenCode와 Grok 대화도 사용자의 터미널용 허용 설정(모두 허용 · 자동 승인)을 따르지 않고, 도구마다 앱에 묻습니다(12/30). 앱은 사용자의 설정 파일을 고치지 않고, 띄울 때만 쓰는 설정을 넘깁니다. 그 설정이 켜진 것을 확인하지 못하면 지시를 보내지 않고 오류로 알립니다.
+  - OpenCode: 저장소의 OpenCode 설정은 끄고, 규칙(AGENTS.md)과 `.agents/skills`만 앱이 알려 줍니다. 저장소에 OpenCode 설정 · 플러그인 · 도구가 있으면 대화를 열기 전에 허락을 묻습니다. OpenCode의 하위 에이전트는 쓰지 않습니다. OpenCode 2.x에서는 터미널에서 저장한 「항상 허용」을 쓰지 않고, 다른 세션을 열거나 시키는 것과 예약도 막습니다.
+  - Grok: 하위 에이전트의 도구도 저마다 묻습니다. 저장소의 규칙 · 스킬 · 훅 · MCP 서버는 사용자가 Grok에서 믿는다고 한 폴더에서만 읽습니다. 윈도우에서는 추가 창에 나오지 않습니다(묻게 하는 훅이 맥 · 리눅스의 셸로 돕니다).
+  - DeepSeek 같은 다른 회사의 모델은 OpenCode에 그 회사의 키를 넣어 씁니다. 키는 OpenCode가 갖습니다.
 ### 목적
 - 한 회사의 에이전트에만 매이지 않고, 일에 맞는 에이전트에게 맡깁니다.
 ### 의도
@@ -84,11 +91,15 @@ code:
   - 까닭: 실제로 쓰는 길은 「이 컴퓨터에서 찾음」을 한 번 누르는 것뿐이었습니다. 직접 입력 칸은 쓰지 않을 기능이고, 적은 명령을 앱이 그대로 실행하는 위험만 늘렸습니다. 새 CLI는 앱의 알려진 목록에 한 줄을 더해 지원합니다.
   - 다시 볼 때: 사용자가 앱이 모르는 ACP CLI를 쓰려 할 때.
   - 출처: 사용자 결정(12/17)
+- **앱이 아는 ACP CLI에 OpenCode와 Grok을 더한다.** (2026-12-30)
+  - 까닭: OpenCode는 여러 회사의 모델(DeepSeek 포함)을 골라 쓰고, Grok은 xAI의 CLI입니다. 둘 다 사용자 설정이 모두 허용이면 앱에 묻지 않고 도구를 돌려서, 앱이 띄울 때 묻게 하는 설정을 함께 넘깁니다.
+  - 다시 볼 때: 두 CLI가 판을 올려 묻게 하는 방법이 바뀔 때.
+  - 출처: 사용자 결정(12/30, 피드백에서 진행)
 
 <!-- en -->
 - In a new conversation, pick the agent from Claude, Codex and Gemini in the model menu (10/30). The conversation carries that agent's logo and name (11/9), and once started it stays with that agent (each agent has its own session; use a new conversation for another agent).
 - Codex and Gemini run the CLI installed on this computer through the editors' common protocol (ACP) and use its sign-in as it is: Gemini with `gemini --acp`, Codex with the public adapter `codex-acp`.
-- **The app takes care of Codex**: "Connect with ChatGPT" in Codex's "device default sign-in" in Settings › Agents › Agent accounts is enough for Codex to read, create and edit notes with the user's ChatGPT account, with no Node or npm. The installed app carries the adapter, and the app running from the repository (Mac) downloads the same version when it opens the first Codex conversation (11/8). When the app moves to a newer adapter, it replaces the downloaded one in the background, and keeps the old one if the download fails (12/29). It uses the same codex and sign-in as the Codex that answers questions.
+- **The app takes care of Codex**: "Connect with ChatGPT" in Codex's "device default sign-in" in Settings › Agents › Agent accounts is enough for Codex to read, create and edit notes with the user's ChatGPT account, with no Node or npm. The installed app carries the adapter, and the app running from the repository (Mac) downloads the same version when it opens the first Codex conversation (11/8). When the app moves to a newer adapter, it replaces the downloaded one in the background, and keeps the old one if the download fails (12/29). It uses the same codex and sign-in as the Codex that answers questions. When this computer has several (the app's download, npm, Homebrew, the ChatGPT app), one whose version was tested for the [isolation](#/about/promises/command-sandbox) comes first. If there is none, the app takes the first one in the order of its own download and then PATH, and the conversation is not isolated (12/30).
 - If the chosen agent is not on this computer, a new conversation starts with the first agent that is installed and signed in. Agents that are not installed show as "Not installed" in the menu; the install command (Gemini) and "Connect with ChatGPT" (Codex) are in Settings › Agents.
 - Creating a note makes an empty note with the app tool `note_new`, then fills it with note edits, so the changed paragraphs go to edit review. When putting a note in a topic moves its folder, the app tools return the path after the move, and reading or editing a note by its old path also tells the current path (12/28).
 - Permission cards, scope, claimed files, edit review and app tools are the same as for Claude. When an agent calls an app tool (such as editing a note) without asking, the app still judges it by the same rules.
@@ -99,15 +110,20 @@ code:
 - The model field of This conversation shows the model name the agent reports. The effort Codex attaches to the model name is split off and shown separately, and the user also picks it as effort in the input box (11/9).
 - Warnings and notices from Codex show as a faint line of their own, not inside the answer (12/28). When Codex warns on reopening a conversation that it resumes with another model, the line also names the answering model, but only when the selected model was applied. When the selected model could not be applied, the app says why and keeps the warning.
 - When Codex or Gemini says nothing for 2 minutes while a conversation opens, the app ends it with an error and stops the process. A working turn has no such limit (12/26). When the app closes, it also stops a Codex or Gemini process that does not end by itself (12/26).
+- Codex and Grok, like Claude, read a message sent during a turn at their next step without cutting off the running command (12/30). If the user stops before it is read, it stays under "Sends next". A message to Gemini, Antigravity or OpenCode, or one with a picture to Grok, waits under "Sends next" and is read when the turn ends. This is also what Gemini CLI does by default.
 - The Plan permission, rewind, the search sub-agent and background commands work only with Claude (the menus of Codex and Gemini do not have them).
 - The agent is called Codex everywhere; ChatGPT is the name of the account the user signs in with.
-- **Adding and deleting agents** (12/14): the "Agents to hand work to" section under Settings › Agents › Agent accounts lists Claude, Codex and Gemini (built in, no delete) and the agents the user added, each with its install and connection state. "＋ Add agent" shows only the ACP CLIs the app knows (for now Antigravity's `agy acp`) that are installed on this computer, and "Add" adds one (12/17). There are no fields for a name, command or arguments. An added agent shows like Codex and Gemini in the agent menu of new conversations and of handing over a task, room invites, debate seats, @mentions (@Antigravity) and room_ask. `/debate` also calls an agent that is not in the room by @name.
+- **Adding and deleting agents** (12/14): the "Agents to hand work to" section under Settings › Agents › Agent accounts lists Claude, Codex and Gemini (built in, no delete) and the agents the user added, each with its install and connection state. "＋ Add agent" shows only the ACP CLIs the app knows (Antigravity's `agy acp`, and since 12/30 OpenCode's `opencode acp` and Grok's `grok agent stdio`) that are installed on this computer, and "Add" adds one (12/17). There are no fields for a name, command or arguments. A row of the dialog has a logo, a name, a one-line description and "Add"; the command shows in the table after adding (12/30). An added agent shows like Codex and Gemini in the agent menu of new conversations and of handing over a task, room invites, debate seats, @mentions (@Antigravity) and room_ask. `/debate` also calls an agent that is not in the room by @name.
   - Install means the command was found; connection is the result of "Check connection", which actually runs ACP initialize and opens a session (connected, sign-in needed, could not connect). Adding checks once by itself, so "not found" no longer shows only when the agent is called.
   - The list lives only in this computer's app settings folder (acp-agents.json); on another device, add it there. An added agent's conversations start at Ask, with no wider limit. A conversation opened with an agent that was later deleted does not fall back to Claude; it says the agent is not in the list.
 - An Antigravity conversation does not follow the user's allow rules for the terminal or auto mode; it asks the app for every tool (12/29). The app leaves the user's settings file as it is and keeps separate settings read only under the app. The user's deny and ask rules still hold.
   - If the repository has hooks, MCP servers or plugins that Antigravity runs on its own, the app asks before opening the conversation. It does not ask again while the allowed content is unchanged, and it does not open the conversation when refused.
   - The app does not ask when Antigravity reads the description file of an app tool before calling it (12/29). This covers only the one folder where Antigravity writes the app tools' descriptions, and only reading.
   - When Antigravity ends without an answer after the app refused a request, the app tells it why and lets it go on. The same holds when only one of several requests was refused.
+- OpenCode and Grok conversations do not follow the user's allow settings for the terminal (allow all, auto-approve) either; they ask the app for every tool (12/30). The app leaves the user's settings files as they are and passes settings used only for that launch. When it cannot confirm that those settings are on, it sends no instruction and reports an error.
+  - OpenCode: the repository's OpenCode settings are turned off, and the app passes only the rules (AGENTS.md) and `.agents/skills`. If the repository has OpenCode settings, plugins or tools, the app asks before opening the conversation. OpenCode's sub-agents are not used. With OpenCode 2.x, "Always allow" answers saved in the terminal are not used, and opening or prompting other sessions and automations are blocked.
+  - Grok: each tool of a sub-agent asks too. Grok reads the repository's rules, skills, hooks and MCP servers only in folders the user trusted in Grok. It does not show in the add dialog on Windows (the hook that makes it ask runs in a Mac or Linux shell).
+  - Models of other companies, such as DeepSeek, are used by giving OpenCode that company's key. OpenCode keeps the key.
 ### Purpose
 - Hand work to the agent that suits it, without being tied to one company's agent.
 ### Intent
@@ -144,3 +160,7 @@ code:
   - Why: the only path actually used was one click on "Found on this computer". The free-form fields were a feature nobody would use, and they only added the risk of the app running whatever command was typed. A new CLI is supported by adding one line to the app's known list.
   - Revisit when: the user wants an ACP CLI the app does not know.
   - Source: user decision (12/17)
+- **Add OpenCode and Grok to the ACP CLIs the app knows.** (2026-12-30)
+  - Why: OpenCode lets the user pick models of many companies (DeepSeek included), and Grok is xAI's CLI. When the user's settings allow everything, both run tools without asking the app, so the app passes settings that make them ask at launch.
+  - Revisit when: a new version of either CLI changes how it is made to ask.
+  - Source: user decision (12/30, approved in the feedback)

@@ -154,6 +154,28 @@ await caseOf('plain-page-edit', async (page) => {
   await save(page, deck, 1)
   assert((await text(deck)).includes('<section class="slide"><h1>first</h1></section><section class="slide"><h1>two</h1></section>'), 'The slide text changed')
 })
+// 주소가 없는 쪽에서 글 전체를 굵게 하면 태그가 하나 는다. 그 뒤에 고른 상자를 지워도 그 상자만 없어진다 (12/30)
+await caseOf('slide-bold-then-drop', async (page) => {
+  const inner = tab(page).frameLocator('iframe[src*="slide-frame"]').frameLocator('iframe'), bold = tab(page).locator('[data-ui="슬라이드 글 굵게"]')
+  const press = async (x) => {
+    const at = await x.evaluate((e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, all: innerWidth } })
+    const f = await tab(page).locator('iframe[src*="slide-frame"]').boundingBox(), k = f.width / at.all
+    await page.mouse.click(f.x + at.x * k, f.y + at.y * k)
+  }
+  const three = await hand('bold-slides.html', `<!doctype html><html><head><style>body{margin:0}.slide{position:relative;width:960px;height:540px}</style></head><body><section class="slide"><p>one</p><p>two</p><p>three</p><p>four</p></section></body></html>`, 'mockup')
+  await openTab(page, three)
+  await tab(page).locator('[data-ui="작업물 편집"]').click()
+  await press(inner.locator('p[data-rw-n]', { hasText: 'one' }))
+  await page.keyboard.press('ControlOrMeta+a')
+  await bold.click()
+  await inner.locator('p span', { hasText: 'one' }).waitFor()
+  await press(inner.locator('p[data-rw-n]', { hasText: 'three' }))
+  await tab(page).locator('[data-ui="슬라이드 추가"]').click()
+  await page.locator('[data-ui="상자 삭제"]').click()
+  await inner.locator('p', { hasText: 'three' }).waitFor({ state: 'detached' })
+  await save(page, three, 1)
+  assert((await text(three)).includes('<section class="slide"><p><span style="font-weight: 700">one</span></p><p>two</p><p>four</p></section>'), `Only the picked box is removed: ${await text(three)}`)
+})
 await caseOf('output-bar-one-line', async (page) => {
   const pdf = await fs.readFile(new URL('../../fixtures/sandbox-papers/pdf/doeStructurePlanar2004.pdf', import.meta.url))
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')

@@ -6,6 +6,7 @@
 #   restart    화면을 다시 빌드하고 서비스를 재시작 (코드를 고친 뒤 실사용 앱에 반영)
 #   status     켜져 있는지, 어느 폴더에서 도는지
 #   box        앱 고치기 대화의 OS 격리: box on | off | status (명세 58, apps/server/src/appBox.ts)
+#   keeper     앱이 다시 켜져도 에이전트 대화를 살려 두기(에이전트 백그라운드 실행기): keeper on | off | status (명세 162, apps/server/src/agentKeeper.ts)
 #   where      등록된 서비스가 도는 앱 폴더 (등록 전이면 빈 줄)
 #   logs       최근 로그
 #   uninstall  서비스를 멈추고 등록을 지운다 (연구 파일·설정은 그대로)
@@ -74,6 +75,17 @@ box_here() {
   [ "${BOX:h:A}" = "${dir:A}" ] && return 0
   say "설정 폴더가 등록된 서비스의 것과 다릅니다. RW_CONFIG_DIR 없이 다시 하세요" "The settings folder is not the one the registered service uses. Try again without RW_CONFIG_DIR"
   return 1
+}
+# 앱이 다시 켜져도 에이전트를 살려 두는 백그라운드 실행기의 스위치와 폴더 (명세 162, apps/server/src/agentKeeper.ts). 앱은 대화를 열 때마다 스위치를 읽는다
+KEEPER="${BOX:h}/agent-keeper"
+# 백그라운드 실행기를 모두 끈다: 백그라운드 실행기가 제 에이전트와 그 아래의 프로세스를 끄고 끝난다. 번호가 다른 프로그램에 다시 쓰였으면 건드리지 않는다
+end_keepers() {
+  local f p
+  for f in "${BOX:h}"/keepers/*/keeper.json(N); do
+    p="$(sed -n 's/.*"keeper":\([0-9][0-9]*\).*/\1/p' "$f")"
+    [ -n "$p" ] && [[ "$(ps -o args= -p "$p" 2>/dev/null)" == *keeper.mjs* ]] && kill "$p" 2>/dev/null
+  done
+  return 0
 }
 # 스위치를 켠 뒤 앱을 다시 켠다. 앱이 열쇠를 요구하며(401) 켜져야 된 것이다. 안 되면 스위치를 지우고 격리 없이 켠다 (명세 134)
 box_restart() {
@@ -170,6 +182,14 @@ PLIST
         else say "스위치는 켰지만 도는 앱에는 아직 들지 않았습니다. 앱을 다시 켜세요 (service.sh restart)" "The switch is on, but the running app does not have it yet. Restart the app (service.sh restart)"; fi ;;
       *) say "사용법: service.sh box on|off|status" "Usage: service.sh box on|off|status"; exit 1 ;;
     esac ;;
+  keeper)
+    case "${2:-status}" in on|off) box_here || exit 1 ;; esac
+    case "${2:-status}" in
+      on) (umask 077; : > "$KEEPER"); say "에이전트 백그라운드 실행기를 켰습니다. 앞으로 여는 에이전트 대화는 앱이 다시 켜져도 끊기지 않습니다. 되돌리기: pnpm app:keeper off" "The agent background runner is on. Agent conversations opened from now on keep running when the app restarts. To undo: pnpm app:keeper off" ;;
+      off) rm -f "$KEEPER"; say "에이전트 백그라운드 실행기를 껐습니다. 이미 도는 대화는 앱이 다음에 켜질 때부터 하던 차례를 마친 뒤 지금 방식으로 돌아갑니다" "The agent background runner is off. After the app next starts, conversations already running go back to the usual way once their turn ends" ;;
+      status) if [ -e "$KEEPER" ]; then say "켜짐" "On"; else say "꺼짐" "Off"; fi ;;
+      *) say "사용법: service.sh keeper on|off|status" "Usage: service.sh keeper on|off|status"; exit 1 ;;
+    esac ;;
   where)
     registered ;;
   status)
@@ -182,8 +202,9 @@ PLIST
   uninstall)
     # 지운 바로 뒤에 다시 install해도 걸리지 않게 내려갈 때까지 기다린다
     unload
+    end_keepers
     rm -f "$PLIST"
     say "서비스를 지웠습니다. 연구 파일과 ~/.config/research-workspace 설정은 그대로입니다." "Service removed. Research files and ~/.config/research-workspace settings are untouched." ;;
   *)
-    say "사용법: service.sh install|start|restart|status|box|where|logs|uninstall" "Usage: service.sh install|start|restart|status|box|where|logs|uninstall"; exit 1 ;;
+    say "사용법: service.sh install|start|restart|status|box|keeper|where|logs|uninstall" "Usage: service.sh install|start|restart|status|box|keeper|where|logs|uninstall"; exit 1 ;;
 esac

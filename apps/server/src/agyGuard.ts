@@ -51,8 +51,9 @@ export function agyToolDoc(file: string, server: string, home = os.homedir()): b
 /** agy가 작업 폴더에서 저장소의 맨 위까지 올라가며 읽는 폴더와, 그 안에서 묻지 않고 실행되는 것 */
 const FOLDERS = ['.agents', '.agent', '_agents', '_agent']
 const RUNS = ['hooks.json', 'mcp_config.json', 'plugins.json', 'plugins']
+const AGY_RUNS = FOLDERS.flatMap((f) => RUNS.map((n) => path.join(f, n)))
 
-function foldersUp(cwd: string): string[] {
+export function foldersUp(cwd: string): string[] {
   const all: string[] = []
   for (let d = cwd; ; d = path.dirname(d)) {
     all.push(d)
@@ -62,7 +63,7 @@ function foldersUp(cwd: string): string[] {
 }
 
 /** 저장소가 정한 실행 파일들과 그 내용의 지문. again = 지문으로 다 담지 못해(다른 곳을 가리키는 목록, 너무 큰 플러그인) 열 때마다 묻는다 */
-export function repoRuns(cwd: string): { files: string[]; hash: string; again: boolean } | undefined {
+export function repoRuns(cwd: string, spots: readonly string[] = AGY_RUNS): { files: string[]; hash: string; again: boolean } | undefined {
   const root = fs.realpathSync(cwd)
   const files: string[] = []
   const sum = crypto.createHash('sha256')
@@ -77,24 +78,25 @@ export function repoRuns(cwd: string): { files: string[]; hash: string; again: b
     try { sum.update(fs.readFileSync(at)) } catch { again = true }
     sum.update('\0')
   }
-  for (const d of foldersUp(root)) for (const f of FOLDERS) for (const n of RUNS) {
-    const at = path.join(d, f, n)
+  for (const d of foldersUp(root)) for (const spot of spots) {
+    const at = path.join(d, spot)
     if (!fs.existsSync(at)) continue
     files.push(path.relative(root, at))
-    if (n === 'plugins.json') again = true
+    if (/(?:^|[\\/])(?:plugins\.json|opencode\.jsonc?)$/.test(spot)) again = true
     add(at)
   }
   return files.length ? { files, hash: sum.digest('hex'), again } : undefined
 }
 
 /** 저장소가 정한 실행이 있으면 띄우기 전에 묻는다. 거절하면 까닭을 알리고 열지 않는다 */
-export async function agyRepoOk(input: Pick<RunInput, 'cwd' | 'canUseTool'>, configDir?: string): Promise<void> {
-  const found = repoRuns(input.cwd)
+export async function agyRepoOk(input: Pick<RunInput, 'cwd' | 'canUseTool'>, configDir?: string, who: { name: string; spots?: readonly string[]; trust: string } = { name: 'Antigravity', trust: TRUST }): Promise<void> {
+  const found = repoRuns(input.cwd, who.spots)
   if (!found) return
-  const file = configDir && path.join(configDir, TRUST)
+  const { name } = who
+  const file = configDir && path.join(configDir, who.trust)
   const root = fs.realpathSync(input.cwd)
   if (file && !found.again && readJson(file)[root] === found.hash) return
-  const d = await input.canUseTool(t('저장소의 훅 켜기', 'Repository hooks'), { [t('Antigravity가 묻지 않고 실행할 파일', 'Files Antigravity will run without asking')]: found.files })
-  if (!d.allow) throw new Error(t(`이 저장소에는 Antigravity가 묻지 않고 실행하는 파일이 있어 대화를 열지 않았습니다: ${found.files.join(', ')}. 내용을 확인하고 허락하거나, 다른 에이전트로 대화를 여세요`, `This repository has files that Antigravity runs without asking, so the conversation was not opened: ${found.files.join(', ')}. Check them and allow it, or use another agent`))
+  const d = await input.canUseTool(t('저장소의 훅 켜기', 'Repository hooks'), { [t(`${name}가 묻지 않고 실행할 파일`, `Files ${name} will run without asking`)]: found.files })
+  if (!d.allow) throw new Error(t(`이 저장소에는 ${name}가 묻지 않고 실행하는 파일이 있어 대화를 열지 않았습니다: ${found.files.join(', ')}. 내용을 확인하고 허락하거나, 다른 에이전트로 대화를 여세요`, `This repository has files that ${name} runs without asking, so the conversation was not opened: ${found.files.join(', ')}. Check them and allow it, or use another agent`))
   if (file && !found.again) writeAtomic(file, JSON.stringify({ ...readJson(file), [root]: found.hash }, null, 2) + '\n')
 }

@@ -139,3 +139,8 @@
 .parts-sample-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .parts-sample-text { margin: 0; font-size: var(--fs-md); }
 .parts-sample .empty { padding: 0; }
+/* 저장 위치의 아이콘 + 이름 (placeLogos.tsx) */
+.place-name { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.place-ico { flex: none; display: inline-flex; color: var(--text-2); }
+.place-ico svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.place-ico svg.is-logo { fill: currentColor; stroke: none; }

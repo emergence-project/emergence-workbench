@@ -197,7 +197,7 @@ export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after' | 
 /** 제안 목록. scope = 프로젝트 id(그 프로젝트 노트) · library(개념노트) · key(노트 하나). 오래된 것이 위 */
 export function listSuggestions(store: AgentEditStore, scope?: string): Suggestion[] {
   const all = store.read(true).suggestions ?? []
-  const inScope = (s: Suggestion) => !scope || s.key === scope || (scope === 'library' ? s.target.kind === 'concept' : s.target.kind === 'note' && s.target.rid === scope)
+  const inScope = (s: Suggestion) => !scope || s.key === scope || (scope === 'library' ? s.target.kind === 'concept' : s.target.kind !== 'concept' && s.target.rid === scope)
   return inWrittenOrder(all.filter(inScope).sort((a, b) => a.at.localeCompare(b.at)))
 }
 

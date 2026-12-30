@@ -217,9 +217,9 @@ function FolderGuide() {
   }
   return <>
     <RegisterDialog sandbox={list?.sandbox} tutorial onClose={() => setStep(null)} onRegistered={(id) => void registered(id)} />
-    <GuideMark selectors={['[data-ui^="연구 등록"] .dialog-foot .btn.primary:not(:disabled)', '[data-ui^="연구 등록"] [data-ui="폴더 고르기"]']} />
+    <GuideMark selectors={['[data-ui^="연구 등록"] .dialog-foot .btn.primary:not(:disabled)', '[data-ui^="연구 등록"] [data-ui="폴더 더 보기"]']} />
     <GuideCard at={1} title={t('폴더 고르기', 'Choose a folder')} onSkip={skip}>
-      {t('연구 파일이 있는 폴더 하나를 고르고 「만들기」를 누르세요. 파일은 옮기지 않고 그 안에 workbench/ 폴더 하나만 더합니다. 노트가 없는 폴더면 예제 노트 하나를 만들어 둡니다.', 'Choose a folder with your research files and press Create. Nothing is moved; only a workbench/ folder is added inside. If the folder has no notes, a sample note is made.')}
+      {t('폴더 줄의 ⋯에서 연구 파일이 있는 폴더 하나를 고르고 「만들기」를 누르세요. 파일은 옮기지 않고 그 안에 workbench/ 폴더 하나만 더합니다. 노트가 없는 폴더면 예제 노트 하나를 만들어 둡니다.', 'Choose a folder with your research files in ⋯ of the folder row and press Create. Nothing is moved; only a workbench/ folder is added inside. If the folder has no notes, a sample note is made.')}
     </GuideCard>
   </>
 }
