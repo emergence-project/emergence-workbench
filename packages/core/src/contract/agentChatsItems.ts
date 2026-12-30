@@ -521,6 +521,8 @@ export const ChatModels = z.object({ models: z.array(ModelChoice) }).strict()
 export const AcpCheck = z.object({ at: z.string(), state: z.enum(['ok', 'login', 'error']), error: z.string().optional() }).strict()
 export const ChatAgents = z.object({
   agents: z.array(z.object({ id: AgentId, name: z.string(), installed: z.boolean(), version: z.string().optional(), login: z.boolean().optional(), install: z.string().optional(), bundled: z.boolean().optional(), key: z.literal(true).optional(), email: z.string().optional(), plan: z.string().optional(),
+    /** 더하지 않아도 있는 ACP 에이전트 · 새 일에는 권하지 않고 이미 있는 대화만 잇는 에이전트 (키 없는 Gemini CLI) */
+    builtin: z.literal(true).optional(), existingOnly: z.literal(true).optional(),
     custom: z.literal(true).optional(), command: z.string().optional(), checked: AcpCheck.optional() }).strict()),
 }).strict()
 /** 설정 › 에이전트 › 맡길 에이전트: 사람이 더하는 ACP 에이전트. 앱이 아는 목록(KNOWN_ACP)의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정한다 (12/17 사용자: 직접 입력 칸 없이) */

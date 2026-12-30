@@ -179,15 +179,15 @@ describe('대화를 서버에서', () => {
     const calls: string[] = []
     const fake: typeof fetch = async (input) => { calls.push(String(input)); return new Response(JSON.stringify(String(input).includes('/models') ? { models: [] } : { agents: [] }), { status: 200, headers: { 'content-type': 'application/json' } }) }
     const app = buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
-    expect((await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'Antigravity' } })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'OpenCode' } })).statusCode).toBe(200)
     const ids = async (q: string) => (await app.inject({ method: 'GET', url: `/api/agent-chats/agents${q}` })).json().agents.map((a: { id: string }) => a.id)
-    expect(await ids('?here=1')).toContain('x-Antigravity')
-    expect((await app.inject({ method: 'GET', url: '/api/agent-chats/extras?rid=_app&agent=x-Antigravity&here=1' })).statusCode).toBe(200)
+    expect(await ids('?here=1')).toContain('x-OpenCode')
+    expect((await app.inject({ method: 'GET', url: '/api/agent-chats/extras?rid=_app&agent=x-OpenCode&here=1' })).statusCode).toBe(200)
     expect(calls).toEqual([])
     // 서버에서 도는 대화의 목록: 이 맥에 더한 것이 섞이지 않는다
     expect(await ids('')).toEqual([])
-    await app.inject({ method: 'GET', url: '/api/agent-chats/models?agent=x-Antigravity' })
-    expect(calls).toEqual(['agents', 'models?agent=x-Antigravity'].map((x) => `https://studio.example.ts.net/api/agent-chats/${x}`))
+    await app.inject({ method: 'GET', url: '/api/agent-chats/models?agent=x-OpenCode' })
+    expect(calls).toEqual(['agents', 'models?agent=x-OpenCode'].map((x) => `https://studio.example.ts.net/api/agent-chats/${x}`))
     await app.close()
   }, 30_000)
 

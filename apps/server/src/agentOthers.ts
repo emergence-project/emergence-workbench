@@ -10,6 +10,8 @@ export interface OtherRunners {
   otherFor?: (agent: string) => AgentRunner | undefined
   /** 사용자가 더한 에이전트의 id (/토론의 @이름: 방에 없어도 부른다) */
   customIds?: () => `x-${string}`[]
+  /** Gemini CLI에 새 일을 맡길 수 있는가 (API 키가 있을 때만, agentKinds.ts geminiForNew). 없으면 가리지 않는다 */
+  geminiForNew?: () => boolean
 }
 
 /** 그 에이전트의 실행기 (Claude면 undefined). 설정에서 지운 x-이름은 Claude로 몰래 돌리지 않고 알린다 */

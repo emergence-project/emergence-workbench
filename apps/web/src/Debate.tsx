@@ -8,8 +8,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { readAsks, roomName } from '@rw/core'
 import type { DebateSeat, DebateStage } from '@rw/core/contract/agentChats'
 import { agentChatsApi, type AgentKind, type Chat, type ChatEffort, type ChatItem, type ModelChoice } from './api'
-import { AGENT_KINDS, effortsOf, familyOf, modelFamilies, pickFamily, useAgentKinds, useModels } from './AgentPick'
-import { isClaude, isCustomAgent } from './agentKind'
+import { agentsForNew, effortsOf, familyOf, modelFamilies, pickFamily, useAgentKinds, useModels } from './AgentPick'
+import { isClaude } from './agentKind'
 import { EFFORT_NAME, effortLabel } from './ModelPick'
 import { Seg, TallyChip, tallyText, V_NAME, Who, type ComposerRoom } from './CentralRoom'
 import { Icon } from './icons'
@@ -224,7 +224,7 @@ export function DebatePanel({ chat }: { chat: Chat }) {
   if (!d) return null
   const running = chat.state === 'running' ? t('토론이 도는 중에는 참가자를 바꾸지 않습니다', 'Participants do not change while the debate runs') : undefined
   const seats = (s: DebateSeat[]) => void change(() => agentChatsApi.debateSettings(chat.id, { seats: s }))
-  const free = [...AGENT_KINDS, ...(kinds ?? []).map((k) => k.id).filter(isCustomAgent)].filter((a) => !d.seats.some((s) => s.agent === a))
+  const free = agentsForNew(kinds).filter((a) => !d.seats.some((s) => s.agent === a))
   return (
     <section data-ui="토론 설정">
       <h3>{t('참가와 토론 설정', 'Members and debate settings')} <span className="muted">{t('고른 값은 다음 토론에도', 'Kept for the next debate')}</span></h3>

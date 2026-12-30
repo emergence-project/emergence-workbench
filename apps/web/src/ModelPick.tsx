@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import type { AgentKind, ChatEffort, ModelChoice } from './api'
 import type { Settings } from './ChatComposer'
-import { AGENT_KINDS, AgentChip, agentName, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, pickFamily, readyAgent, useAgentKinds, useAgentPlace, useComposerAccount, useModels, type ModelFamily } from './AgentPick'
+import { AgentChip, agentName, agentsForNew, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, pickFamily, readyAgent, useAgentKinds, useAgentPlace, useComposerAccount, useModels, type ModelFamily } from './AgentPick'
 import { latestModels } from './modelLines'
 import { agentOf } from './agentKind'
 import { AgentLogo } from './agentLogos'
-import { troubleIn, TROUBLE_NAME, troubleRoute } from './agentTrouble'
+import { troubleForNew, troubleIn, TROUBLE_NAME, troubleRoute } from './agentTrouble'
 import { accountLabel, KIND_ACCOUNT } from './ClaudeAccountsSettings'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -50,7 +50,7 @@ export function ModelPick({ settings, rid, fixed, here = false, onSettings }: { 
   const account = useComposerAccount(settings, rid, here)
   const agent = agentOf(settings.agent)
   const kinds = useAgentKinds(here)
-  const bad = signedOut(account) || !!troubleIn(kinds, agent)
+  const bad = signedOut(account) || !!(fixed ? troubleIn : troubleForNew)(kinds, agent)
   const model = familyName(settings.model, models)
   const what = now ? `${model} · ${now}` : model
   return (
@@ -87,7 +87,7 @@ export function ModelMenu({ settings, account, fixed, here = false, noAgent, onS
   const now = agentOf(settings.agent)
   // 쓸 수 없어 고르지 않은 에이전트: 고른 것은 그대로 두고 까닭만 아래 줄에 보인다
   const [asked, setAsked] = useState<AgentKind>()
-  const troubleOf = (a: AgentKind) => troubleIn(kinds, a)
+  const troubleOf = (a: AgentKind) => (fixed ? troubleIn : troubleForNew)(kinds, a)
   const pickAgent = (a: AgentKind) => {
     // 로그인한 다른 에이전트가 있으면 로그인하지 않은 것은 깔리지 않은 것과 같이 다룬다
     if (troubleOf(a) && (troubleOf(a) === 'install' || readyAgent(a, kinds))) return setAsked(a)
@@ -119,8 +119,8 @@ export function ModelMenu({ settings, account, fixed, here = false, noAgent, onS
     <div className={`mp-cols${noAgent ? ' two' : ''}`}>
       {!noAgent && <div role="group" aria-label={t('에이전트', 'Agent')}>
         <div className="ac-pop-h">{t('에이전트', 'Agent')}</div>
-        {/* 서버가 알려 준 목록대로: 에이전트가 늘면 이 단만 길어진다 */}
-        {(kinds?.map((k) => k.id) ?? AGENT_KINDS).map((a) => {
+        {/* 서버가 알려 준 목록대로: 에이전트가 늘면 이 단만 길어진다. API 키 없는 Gemini CLI는 고른 때만 보인다 (agentsForNew) */}
+        {agentsForNew(kinds, now).map((a) => {
           const w = fixed ? undefined : troubleOf(a)
           return <Choice key={a} ui="에이전트 고르기" on={now === a} disabled={fixed && now !== a} onClick={() => pickAgent(a)}><AgentChip agent={a} />{w && <span className="ac-key mp-why">{TROUBLE_NAME[w]}</span>}</Choice>
         })}

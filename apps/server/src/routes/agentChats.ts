@@ -44,7 +44,7 @@ import type { RunInput } from '../agentRun.js'
 import { claudeMcpStore, sampleMcpStore } from '../agentMcp.js'
 import { registerAgentMcp } from './agentMcp.js'
 import { acpAgentRunner } from '../agentAcp.js'
-import { ACP_AGENTS, acpSpecOf, agentsHere, isAcp } from '../agentKinds.js'
+import { ACP_AGENTS, acpSpecOf, agentsHere, geminiForNew, isAcp, keyForNew } from '../agentKinds.js'
 import { customAcp, isCustomId, readCustomAcp } from '../acpCustom.js'
 import { registerAcpAgents } from './acpAgents.js'
 import { ensureCodexAcp } from '../codexAcp.js'
@@ -192,7 +192,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const withMcp = (r: AgentRunner): AgentRunner => Object.assign((input: RunInput) => r({ ...input, connectors: (n: string) => mcpStore.allowed(n, ridOf(input)) }), { ...r })
   // 프로젝트 대화가 처음부터 아는 그 프로젝트의 목록 (명세 87 PR 1). 읽지 못하면 넣지 않는다
   useProjectContext((rid) => { try { return projectContextBrief(registry.get(rid)) } catch { return '' } })
-  const customRunners = new Map<string, AgentRunner>()
+  const customRunners = new Map<string, AgentRunner>() // Antigravity와 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
   const working = new Set<string>()
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
   const keepers = path.join(registry.configDir, 'keepers')
@@ -202,8 +202,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     ...(keeper && { keeper }),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
-    // 사용자가 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
-    ...(!runner && { customIds: () => readCustomAcp(registry.configDir).map((x) => x.id), otherFor: (agent: string) => {
+    ...(!runner && { geminiForNew: () => geminiForNew(registry.configDir), customIds: () => readCustomAcp(registry.configDir).map((x) => x.id), otherFor: (agent: string) => {
       const spec = acpSpecOf(agent, registry.configDir)
       if (!spec?.custom) return undefined
       const key = JSON.stringify([spec.id, spec.bin, spec.args])
@@ -392,7 +391,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
   uploads.sweep()
   app.post('/api/agent-chats', { bodyLimit: C.CHAT_BODY_MAX, ...replies(C.ChatOne) }, async (req): Promise<C.ChatOne> => {
-    const b = parseBody(C.NewChatBody, req.body)
+    const b = keyForNew(parseBody(C.NewChatBody, req.body), registry.configDir, !!runner)
     // 고른 계정이 이 컴퓨터(대화가 도는 곳)에 없으면 조용히 바꾸지 않고 알린다 (12/1)
     if (!chats.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
     pickOk(req, chats.costlyPick({ rid: b.rid, agent: b.agent }, b.account), device)

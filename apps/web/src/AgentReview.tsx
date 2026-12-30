@@ -29,10 +29,10 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const isReviewer = (a: string): a is Reviewer => a === 'claude-code' || a === 'codex' || a === 'gemini' || isCustomAgent(a)
 const PICK_KEY = 'rw-review-by'
 
-/** 대화가 도는 컴퓨터(here = 이 컴퓨터, 아니면 서버)에 깔리고 로그인한 검토자: Claude · Codex · Gemini · 더한 에이전트. worker = 그 대화에서 일한 에이전트(빼고 보인다) */
+/** 대화가 도는 컴퓨터(here = 이 컴퓨터, 아니면 서버)에 깔리고 로그인한 검토자: Claude · Codex · Gemini · 더한 에이전트 (API 키 없는 Gemini CLI는 빼고, 12/30). worker = 그 대화에서 일한 에이전트(빼고 보인다) */
 export function useReviewers(worker?: string, here = false): Reviewer[] {
   const kinds = useAgentKinds(here)
-  return (kinds ?? []).filter((k) => k.installed && k.login !== false && (!worker || k.id !== agentOf(worker))).map((k) => k.id)
+  return (kinds ?? []).filter((k) => k.installed && k.login !== false && !k.existingOnly && (!worker || k.id !== agentOf(worker))).map((k) => k.id)
 }
 
 /** 검토를 맡길 에이전트 고르기 (이 브라우저에 기억). 고른 것이 없으면 쓸 수 있는 첫 검토자 */

@@ -7,7 +7,7 @@ import { mentionsOf, roomName, routeOf, tallyOf } from '@rw/core'
 import { ROOM_MAX, type RoomVerdict } from '@rw/core/contract/agentChats'
 import { agentChatsApi, type AgentKind, type Chat, type ChatItem, type ModelChoice, type RoomMember, type RoomPerm, type RoomState } from './api'
 import { AgentLogo } from './agentLogos'
-import { useAgentKinds, useModels } from './AgentPick'
+import { agentsForNew, useAgentKinds, useModels } from './AgentPick'
 import type { Settings } from './ChatComposer'
 import { MemberError } from './MemberError'
 import { MemberModelPick, modelLine } from './ModelPick'
@@ -24,7 +24,6 @@ import { IconButton, TextButton } from './parts/Button'
 import { PickChip } from './parts/PickChip'
 import { Tag } from './parts/Tag'
 
-const AGENTS: AgentKind[] = ['claude-code', 'codex', 'gemini']
 export const PERM_NAME: Record<RoomPerm, string> = { read: t('요약', 'Summary'), talk: t('답변 · 제안', 'Answer · suggest'), edit: t('수정', 'Edit') }
 const PERM_TIP: Record<RoomPerm, string> = {
   read: t('부르면 다섯 줄까지 접어서 답합니다. 앱 개선은 제안하지 못합니다', 'Answers in up to five folded lines when called. Cannot suggest app improvements'),
@@ -72,9 +71,8 @@ function InviteMenu({ room, onError }: { room: RoomState; onError(m: string): vo
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
   const change = useRoomChange(onError)
-  // 기본 제공 셋과 설정 › 에이전트 › 맡길 에이전트에 더한 것 (12/14)
-  const custom = (useAgentKinds() ?? []).map((k) => k.id).filter(isCustomAgent)
-  const left = [...AGENTS, ...custom].filter((a) => !room.members.some((m) => m.agent === a))
+  // 새 대화와 같은 기준: 기본 제공과 더한 것 (12/14), API 키 없는 Gemini CLI는 빼고 (12/30)
+  const left = agentsForNew(useAgentKinds()).filter((a) => !room.members.some((m) => m.agent === a))
   if (!left.length || room.members.length >= ROOM_MAX) return null
   return (
     <span className="ac-pop" ref={box}>
@@ -283,7 +281,7 @@ export function useComposerDebate(on: boolean): ComposerRoom | undefined {
   const others = room.members.map((m) => m.agent).filter((a) => a !== room.host)
   const usual = others.length === 1 ? [...others, room.host] : others
   return {
-    people: [...new Set([...AGENTS, ...known])].map((a) => ({ label: roomName(a), meta: t('토론 참가자', 'Debate participant') })),
+    people: [...new Set([...agentsForNew(kinds), ...room.members.map((m) => m.agent)])].map((a) => ({ label: roomName(a), meta: t('토론 참가자', 'Debate participant') })),
     when: isDebate, commands: [DEBATE_COMMAND],
     hint: (text) => {
       if (!isDebate(text)) return null
