@@ -97,7 +97,7 @@ summary: "작업을 열면 지금 답과 근거, 정할 것이 먼저 보이고,
 
 ## 10. 건드릴 영역
 
-- 형식과 서버: `packages/core/src/contract/tasks.ts`, `packages/core/src/task-status.ts`, `apps/server/src/taskFormat2.ts`, `apps/server/src/taskAttempts.ts`, `apps/server/src/taskReport2.ts`, `apps/server/src/taskVerdict.ts`, `apps/server/src/routes/tasks.ts`, `apps/server/src/mcpTasks.ts`, `docs/repo-format.md`
+- 형식과 서버: `packages/core/src/contract/tasks.ts`, `packages/core/src/contract/taskAttempts.ts`, `packages/core/src/task-status.ts`, `apps/server/src/taskFormat2.ts`, `apps/server/src/taskAttempts.ts`, `apps/server/src/taskReport2.ts`, `apps/server/src/taskVerdict.ts`, `apps/server/src/routes/tasks.ts`, `apps/server/src/mcpTasks.ts`, `docs/repo-format.md`
 - 화면: `apps/web/src/TaskDoc.tsx`, `apps/web/src/TaskClaim.tsx`, `apps/web/src/TaskListPage.tsx`, `apps/web/src/styles/task-doc.css`
 
 ## 11. 참고

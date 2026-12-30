@@ -3,8 +3,8 @@
 // - 모르는 판의 줄 · 읽지 못한 줄은 건너뛰고 수만 센다.
 import fs from 'node:fs'
 import path from 'node:path'
-import * as C from '@rw/core/contract/tasks'
-import type { Attempt, TaskAttempts } from '@rw/core/contract/tasks'
+import * as C from '@rw/core/contract/taskAttempts'
+import type { Attempt, TaskAttempts } from '@rw/core/contract/taskAttempts'
 import { plainFile } from './taskRuns.js'
 import { TASKS_DIR } from './tasks.js'
 import type { Workbench } from './workbench.js'

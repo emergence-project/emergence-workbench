@@ -9,6 +9,7 @@ import { answerTask, checkpointTask, createTask, judgeTask, nextTask, scanTasks,
 import { otherBranch } from '../agentOverview.js'
 import { reportTask2, taskOfChat } from '../taskReport2.js'
 import { writesFormat2 } from '../taskFormat2.js'
+import { TaskAttempts } from '@rw/core/contract/taskAttempts'
 import { readAttempts } from '../taskAttempts.js'
 import { readRuns, recordReview, recordRun } from '../taskRuns.js'
 import { convertInChat, convertsMany, startConvert } from '../taskConvert.js'
@@ -130,7 +131,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     return { runs, duplicates, skipped, lost: await lostCommits(wb.codeRepo, runs), ...(reviews.length ? { reviews: withOld(wb, req.params.id, reviews) } : {}) }
   })
   /** 한 작업의 시도 기록 (attempts.jsonl, 명세 180). 아직 읽기만 한다 */
-  app.get<{ Params: P }>('/api/researches/:rid/tasks/:id/attempts', replies(C.TaskAttempts), async (req): Promise<C.TaskAttempts> => {
+  app.get<{ Params: P }>('/api/researches/:rid/tasks/:id/attempts', replies(TaskAttempts), async (req): Promise<TaskAttempts> => {
     const wb = wbOf(req.params.rid)
     readTask(wb, req.params.id)
     return readAttempts(wb, req.params.id)
