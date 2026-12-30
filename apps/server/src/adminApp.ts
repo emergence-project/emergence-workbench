@@ -2,6 +2,10 @@
 
 /**
  * 관리자 앱이 아닌 앱인가: 개인 저장소 없이 쓰거나(server.ts outside, 12/12),
- * 앱 저장소에 올릴 권한이 없는 앱(appPush.ts, 12/12 「올릴 권한 있으면 켜기」). 앱 고치기 · 실험 · 화면의 admin이 이것으로 갈린다
+ * 앱 저장소에 올릴 권한이 없는 앱(appPush.ts, 12/12 「올릴 권한 있으면 켜기」). 앱 고치기 · 실험 · 화면의 admin이 이것으로 갈린다.
+ * 올릴 권한은 앱을 연 뒤에 바뀔 수 있다 (appPush.ts appPushAtStart, 명세 141): 켤 때 한 번 정해 두지 말고 쓸 때마다 부른다
  */
 export const outsideApp = (o: { outside?: boolean; appPush?: { push: boolean } | null }): boolean => !!o.outside || o.appPush?.push === false
+
+/** 지금은 앱 저장소에 올릴 권한이 없는가 (켤 때 있던 것이 없어진 경우도) */
+export const pushLocked = (o: { appPush?: { push: boolean } | null }): boolean => o.appPush?.push === false

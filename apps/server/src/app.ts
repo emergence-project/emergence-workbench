@@ -3,6 +3,7 @@ import path from 'node:path'
 import chokidar, { type FSWatcher } from 'chokidar'
 import websocket from '@fastify/websocket'
 import Fastify, { type FastifyInstance } from 'fastify'
+import { APP_RID } from '@rw/core/contract/agentChats'
 import type { ErrorReply } from '@rw/core/contract/error'
 import { setAppHosts, setAppPort } from './agentLoopback.js'
 import { isUnreachable, unreachableMessage } from './netError.js'
@@ -38,7 +39,7 @@ import { registerSetup } from './routes/setup.js'
 import { noteAgentCall } from './agentSeen.js'
 import { registerFeedback } from './routes/feedback.js'
 import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
-import { outsideApp } from './adminApp.js'
+import { outsideApp, pushLocked } from './adminApp.js'
 import type { AppPush } from './appPush.js'
 import { registerAbout } from './routes/about.js'
 import { registerAgentEnvironments } from './routes/agentEnvironments.js'
@@ -160,8 +161,12 @@ export interface AppOptions {
   outside?: boolean
   /** 앱 저장소(origin)와 이 컴퓨터의 GitHub 계정이 거기에 올릴 수 있는지 (appPush.ts). push가 false면 앱 고치기를 끄고 설정에 까닭을 보인다 */
   appPush?: AppPush | null
+  /** 지난 답으로 켠 앱이 연 뒤에 다시 묻는 것 (appPush.ts appPushAtStart). appPush를 그 자리에서 고치고, 바뀌었으면 true */
+  appPushAgain?: () => Promise<boolean>
   /** 피드백 폴더가 든 개인 저장소 사본에 GitHub의 새 내용(처리 기록 등)을 받는다 (실사용만, personalRepo.ts) */
   feedbackSync?: () => Promise<{ ok: boolean; error?: string }>
+  /** 켤 때 받기를 미뤘으면 true: 연 뒤에 바로 받는다 (명세 141) */
+  feedbackSyncOnOpen?: boolean
   /** 개인 저장소 사본 폴더 (실사용, 개인 저장소를 정했을 때만). 설정 › 공통 규칙을 저장하면 받고 그 파일만 올린다 */
   personalDir?: string
   /** 앱 자신의 업데이트(설정 화면). 실사용만: 저장소 위치, 지금 돌고 있는 커밋, 설치·빌드·재시작 방법 */
@@ -495,7 +500,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   })
   const clients = () => sockets.windows()
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다
-  const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }), undefined, githubScope(opts))
+  const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }), undefined, () => githubScope(opts))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
   const password = opts.appPassword ?? new AppPassword(opts.configDir)
   const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account, password }
@@ -603,7 +608,12 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     : undefined)
   // 화면 요소 첨부에 소스 파일:줄을 붙일 앱 저장소 (agentUiFiles.ts, 11/30)
   setUiSource(opts.appRepo?.root)
-  const mainWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
+  const madeWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
+  // 켠 뒤에 올릴 권한이 없어진 것을 알았으면 새 작업 폴더를 열지 않는다: 앱 문서의 저장 · 승인도 여기서 까닭을 듣는다 (명세 141)
+  const mainWork: AppWork | undefined = madeWork && { ...madeWork, prepare: async (id) => {
+    if (pushLocked(opts)) throw new WorkbenchError(403, t('이 컴퓨터의 GitHub 계정에 앱 저장소에 올릴 권한이 없어 앱을 고칠 수 없습니다', 'This computer’s GitHub account cannot push to the app repository, so the app cannot be changed here'))
+    return madeWork.prepare(id)
+  } }
   // 앱 문서의 고치기 · 승인. 승인을 취소한 명세의 PR을 막는 합치기를 돌려준다: 아래의 대화들은 그것을 쓴다
   const appWork = registerAppDocs(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir).filter((e) => agentTurns(e).length).length : undefined, mainWork)
   registerAppEntrust(app, ctx, mainWork)
@@ -613,6 +623,17 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerTerminal(app, ctx)
   registerGoogle(app, ctx, opts.google ?? new Google(opts.configDir), opts.calendars ?? new CalendarFeeds(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir)))
   registerDevices(app, ctx, { phone, seePhone, runBackup, ...(opts.deviceUpdateNow && { updateNow: opts.deviceUpdateNow }) })
+
+  // 올릴 권한을 뒤에서 다시 묻는다. 바뀌었으면 관리자 칸과 앱 고치기 자리를 화면이 다시 읽게 한다 (명세 141)
+  const again = opts.appPushAgain
+  if (again) app.addHook('onListen', () => {
+    void again().then((changed) => {
+      if (!changed) return
+      broadcast({ type: 'research', research: APP_RID })
+      broadcast({ type: 'agent-chat', research: APP_RID, id: '' })
+      broadcast({ type: 'plugins', research: null })
+    }, (e: unknown) => app.log.warn({ err: e }, '올릴 권한을 다시 묻지 못함'))
+  })
 
   return app
 }
