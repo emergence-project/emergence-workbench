@@ -230,8 +230,9 @@ const claimOf = (v: Rec): Claim => C.Claim.parse(prune({
   judgedAt: str(v['judged-at']),
   sentAt: str(v['sent-at']),
   mark: isRec(v.mark) ? { version: v.mark.version, at: str(v.mark.at), items: v.mark.items, more: v.mark.more } : undefined,
-  history: recs(v.history).map((h) => ({ verdict: h.verdict, reason: str(h.reason), at: str(h.at), sentAt: str(h['sent-at']), endedAt: str(h['ended-at']), by: h.by })),
+  history: recs(v.history).map((h) => ({ verdict: h.verdict, reason: str(h.reason), at: str(h.at), sentAt: str(h['sent-at']), endedAt: str(h['ended-at']), by: h.by, edited: h.edited === true ? true : undefined })),
   replacedBy: str(v['replaced-by']),
+  editedAt: str(v['edited-at']),
 }))
 
 /** 명세 180이 더한 칸. 없으면 칸을 만들지 않는다 */

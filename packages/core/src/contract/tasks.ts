@@ -72,6 +72,8 @@ export const ClaimEvidence = z.object({ kind: z.enum(EVIDENCE_KINDS), ref: z.str
   .refine((e) => e.level === undefined || e.kind === 'lit', { message: 'level is only for evidence of kind lit', path: ['level'] })
 export const ClaimHistory = z.object({
   verdict: z.enum(CLAIM_VERDICTS), reason: z.string().optional(), at: z.string(), sentAt: z.string().optional(), endedAt: z.string(), by: z.enum(HISTORY_BY),
+  /** 사용자가 주장의 문장을 고쳐 내려간 판정 (명세 156 C14). by는 rejudge다: 옛 판의 앱이 모르는 까닭을 보면 그 작업을 읽기 전용으로 연다 */
+  edited: z.literal(true).optional(),
 }).strict()
 /** 지문 항목의 종류 (명세 102 절 6): 주장의 칸 넷 · 실행 기록 한 줄 · 파일 · 문헌의 서지 칸 · 기록 본문 · 근거의 note */
 export const MARK_KINDS = ['statement', 'condition', 'question', 'negative', 'run', 'file', 'lit', 'record', 'note', 'evidence-note', 'level', 'correction', 'block', 'block-ref'] as const
@@ -121,6 +123,8 @@ export const Claim = z.object({
   history: z.array(ClaimHistory),
   /** 이 주장을 대신한 새 주장 id */
   replacedBy: z.string().optional(),
+  /** 사용자가 문장을 고친 때 (명세 156 C14). 에이전트가 이 주장을 다시 보고하면 지워진다 */
+  editedAt: z.string().optional(),
 }).strict()
 
 /** 대표 상태 여덟 (명세 102 절 7의 차례): 닫음 · 재확인 필요 · 판정 대기 · 의견 전달 못 함 · 완료 조건 확인 대기 · 에이전트 차례 · 멈춘 주장 있음/모두 폐기됨 · 끝남 */
@@ -346,6 +350,8 @@ export const Report2Reply = z.object({
   /** 이번에 더한 주장의 id (add의 차례대로) */
   claimIds: z.array(z.string()),
   userChanged: z.array(z.enum(USER_ZONES)).optional(),
+  /** 사용자가 쓴 문단이라 쓰지 않고 제안으로 둔 곳의 수 (명세 156 C13) */
+  suggested: z.number().optional(),
   otherBranch: OtherBranch.optional(),
 }).strict()
 
@@ -514,9 +520,13 @@ export const VerdictBody = z.object({
   seen: z.string().min(1),
 }).strict()
 /** 1절 저장. text가 없으면 「계획 승인」(글은 그대로). start = 「승인하고 시작」: 승인한 뒤 작업을 받을 대화에 시작하라고 보낸다. baseHash = 읽은 reportHash */
-export const PlanBody = z.object({ text: z.string().max(200_000).optional(), start: z.literal(true).optional(), baseHash }).strict()
+export const PlanBody = z.object({ text: z.string().max(200_000).optional(), /** 글과 함께 승인한다. 없이 글만 보내면 승인 상태는 그대로다 (명세 156 Q6). 글이 없으면 늘 승인이다 */ approve: z.literal(true).optional(), start: z.literal(true).optional(), baseHash }).strict()
 /** PUT plan의 답. started는 start를 보냈을 때만: false면 승인은 했지만 대화에 보내지 못했다 */
 export const PlanReply = z.object({ task: Task, started: z.boolean().optional() }).strict()
+/** 2–4절 저장 (명세 156 PR 5). was = 고치기 시작할 때 본 그 절의 글: 그사이 바뀌었으면 409다 */
+export const SectionBody = z.object({ n: z.union([z.literal(2), z.literal(3), z.literal(4)]), text: z.string().max(200_000), was: z.string() }).strict()
+/** 주장의 문장만 고친다. was = 고치기 시작할 때 본 문장 */
+export const StatementBody = z.object({ text: z.string().trim().min(1).max(20_000), was: z.string() }).strict()
 /** 5절 저장. baseHash = 읽은 reportHash */
 export const OpinionBody = z.object({ text: z.string().max(200_000), baseHash }).strict()
 /** 완료 조건 확인 (주장 없는 작업). baseHash = 읽은 reportHash */
@@ -571,6 +581,8 @@ export type OpinionDelivery = (typeof OPINION_DELIVERY)[number]
 export type VerdictBody = z.input<typeof VerdictBody>
 export type PlanBody = z.input<typeof PlanBody>
 export type PlanReply = z.infer<typeof PlanReply>
+export type SectionBody = z.input<typeof SectionBody>
+export type StatementBody = z.input<typeof StatementBody>
 export type OpinionBody = z.input<typeof OpinionBody>
 export type EndConfirmBody = z.input<typeof EndConfirmBody>
 export type TitleBody = z.input<typeof TitleBody>
