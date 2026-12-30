@@ -561,7 +561,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       release()
       let stopping = false
       steer = steerFor(input.inbox, steerWay(spec.id, init, (method, params) => conn.request(method, params, quietMs), sessionId, images), proc)
-      input.control?.({ interrupt: async () => { stopping = true; conn.notify('session/cancel', { sessionId }); return !steer?.unread().length }, unread: () => steer?.unread() ?? [], later: (x) => !steer?.fits(x) })
+      input.control?.({ interrupt: async () => { stopping = true; steer?.halt(); conn.notify('session/cancel', { sessionId }); return !steer?.unread().length }, unread: () => steer?.unread() ?? [], later: (x) => !stopping && !steer?.fits(x) })
       // 새 세션이면 첫 지시 앞에 안내를 붙인다 (Claude는 시스템 프롬프트에 붙이는 것)
       const turn = async (x: Turn, first: boolean) => {
         const started = Date.now()
@@ -595,7 +595,9 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         out.push({ type: 'result', ok, seconds: Math.round((Date.now() - started) / 1000), ...(tokens && { tokens }), ...(context ? { context } : {}), ...(error !== undefined && { error }) })
       }
       await turn(input, true)
-      if (input.inbox) for await (const x of input.inbox) await turn(x, false)
+      // 멈췄는데 읽지 않은 말이 남았으면 앱이 이 에이전트를 닫고 그 말을 되돌린다: 뒤의 말을 가져가지 않는다
+      const left = () => stopping && !!steer?.unread().length
+      if (input.inbox && !left()) for await (const x of input.inbox) { await turn(x, false); if (left()) break }
     })().catch((e: Error) => { if (!input.signal.aborted) { failure = e; release() } }).finally(() => out.close())
     try {
       for await (const e of out) yield e

@@ -10,7 +10,7 @@ import { ACP_AGENTS } from './agentKinds.js'
 const says = (xs: readonly Turn[]) => xs.map((x) => x.prompt)
 
 describe('끼어드는 말의 자리', () => {
-  const make = (send: SteerSend, images = true) => { const inbox = new Inbox<Turn>(); return { inbox, steer: new Steer(inbox, { send, images }, new Promise(() => {})) } }
+  const make = (send: SteerSend, images = true, grok = false, lateMs?: number) => { const inbox = new Inbox<Turn>(); return { inbox, steer: new Steer(inbox, { send, images, ...(grok && { grok: true as const }) }, new Promise(() => {}), lateMs) } }
   const never = () => false
 
   it('차례가 돌 때만 넣고, 명령 · 홀로 갈 말 · 받지 못하는 그림은 다음 차례로 둔다', async () => {
@@ -34,19 +34,19 @@ describe('끼어드는 말의 자리', () => {
     for (const prompt of ['a', 'b']) inbox.push({ prompt })
     await vi.waitFor(() => expect(says(inbox.peek())).toEqual(['a', 'b']))
     ok = true
-    steer.saw('done')
+    steer.saw('step')
     expect(inbox.size).toBe(0)
     expect(says(steer.unread())).toEqual(['a', 'b'])
   })
 
-  it('받은 말은 도구가 끝나고 새 글이 온 뒤에 읽은 것으로 보고, 그 전에 멈추면 돌려준다', async () => {
+  it('받은 말은 한 단계가 끝나고 새 글이 온 뒤에 읽은 것으로 보고, 그 전에 멈추면 돌려준다', async () => {
     const { inbox, steer } = make(async () => true)
     steer.start()
     inbox.push({ prompt: 'a' })
     await Promise.resolve(); await new Promise((r) => setTimeout(r))
-    steer.saw('more') // 이미 만들던 글: 읽었는지 모른다
+    steer.saw('read') // 이미 만들던 글: 읽었는지 모른다
     expect(says(steer.unread())).toEqual(['a'])
-    steer.saw('done'); steer.saw('more')
+    steer.saw('step'); steer.saw('read')
     expect(steer.unread()).toEqual([])
     inbox.push({ prompt: 'b' })
     await steer.end(false, () => true)
@@ -72,6 +72,46 @@ describe('끼어드는 말의 자리', () => {
     steer.note('_x.ai/session_notification', { update: { sessionUpdate: 'turn_completed', prompt_id: 'interject-fallback-1' } })
     await end
     expect(steer.unread()).toEqual([])
+  })
+
+  const up = (update: object) => ['session/update', { update }] as const, x = (sessionUpdate: string) => ['_x.ai/session_notification', { update: { sessionUpdate } }] as const
+  const call = (id: string) => up({ sessionUpdate: 'tool_call', toolCallId: id, status: 'in_progress' }), done = (id: string) => up({ sessionUpdate: 'tool_call_update', toolCallId: id, status: 'completed' }), usage = up({ sessionUpdate: 'usage_update', used: 1, size: 2 })
+  const text = up({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'a' } })
+  /** 알림을 차례로 주고, 그 뒤에 아직 읽지 않은 것으로 남는 말 */
+  const after = async (grok: boolean, ...notes: (readonly [string, Record<string, unknown>])[]) => {
+    const { inbox, steer } = make(async () => true, true, grok)
+    steer.start(); inbox.push({ prompt: 'a' }); await new Promise((r) => setTimeout(r))
+    for (const n of notes) steer.note(...n)
+    return says(steer.unread())
+  }
+
+  it('Codex: 한 단계의 도구가 차례로 돌면 뒤의 도구가 시작해도 아직 읽지 않은 것이고, 다음 단계가 시작하면 읽은 것이다', async () => {
+    expect(await after(false, done('t1'), call('t2'))).toEqual(['a'])
+    expect(await after(false, done('t1'), call('t2'), done('t2'), usage)).toEqual(['a'])
+    expect(await after(false, done('t1'), call('t2'), done('t2'), usage, call('t3'))).toEqual([])
+    expect(await after(false, text, usage, text)).toEqual([]) // 도구 없이 글을 쓰던 중에 보낸 말
+  })
+
+  it('Grok: 앞 단계의 도구 알림으로는 읽었다고 보지 않는다', async () => {
+    expect(await after(true, x('response_completed'), call('t1'), done('t1'), call('t2'))).toEqual(['a'])
+    expect(await after(true, done('t1'), x('tool_call_delta_chunk'))).toEqual([])
+    expect(await after(true, done('t1'), text)).toEqual([])
+  })
+
+  it('멈춘 뒤에 온 말은 도는 차례에 넣지 않는다', async () => {
+    const { inbox, steer } = make(async () => true)
+    steer.start(); steer.halt(); inbox.push({ prompt: 'a' })
+    expect([says(inbox.peek()), says(steer.unread())]).toEqual([['a'], []])
+  })
+
+  it('Grok이 늦게 받고도 차례를 열지 않으면 오래 기다리지 않고 다음 차례로 돌린다', async () => {
+    let accept = (_: boolean) => {}
+    const { inbox, steer } = make(() => new Promise((r) => { accept = r }), false, true, 30)
+    steer.start(); inbox.push({ prompt: 'a' }); await new Promise((r) => setTimeout(r))
+    const end = steer.end(true, never)
+    accept(true)
+    await end
+    expect([says(inbox.peek()), says(steer.unread())]).toEqual([['a'], []])
   })
 
   it('길이 있다고 알린 연결부와 Grok만 끼어들기를 쓴다', () => {
@@ -100,6 +140,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
   const said = m.params.prompt[0].text.split('---').pop().trim()
   turn = { id: m.id, timer: setTimeout(() => {
     up({ sessionUpdate: 'tool_call_update', toolCallId: 't', status: 'completed' })
+    up({ sessionUpdate: 'usage_update', used: 1, size: 2 })
     up({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'read ' + [said, ...steers].join('+') } })
     finish('end_turn')
   }, 300) }
