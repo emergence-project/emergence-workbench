@@ -48,7 +48,7 @@ import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
 import { CENTRAL_PAGE, CentralStart } from './CentralChat'
 import { SideChatList } from './SideChatList'
 import type { Seen } from './sideChats'
-import { RoomManage, RoomStrip, useComposerDebate, useComposerRoom, VerdictLog } from './CentralRoom'
+import { RoomManage, useComposerDebate, useComposerRoom, VerdictLog } from './CentralRoom'
 import { DebatePanel, DebateStrip, debateComposer } from './Debate'
 import { APP_HINT, ChatQuoteMenu, Composer, CUSTOM_NAME, sideQuestion, TRUST_NAME, type Fill, type Settings } from './ChatComposer'
 import { useKeepClaim } from './ChatQuote'
@@ -206,7 +206,7 @@ export function ChatView({ id, guideSend, auto, head = true, fold, pane, onPane,
   act.current = { rewind: (p) => void rewind(p), changes: openChanges }
   return (
     <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={files}><ChatViewContext.Provider value={ChatView}><ChatOpenHost chat={chat.id}><div className="ac-chat" data-ui="에이전트 대화">
-      {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && chat.rid === CENTRAL_RID && <RoomStrip />}{head && <DebateStrip chat={chat} />}
+      {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && <DebateStrip chat={chat} />}
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
         {!(fold && !unfolded && view?.older) && <PastHead chat={chat} open={past} error={pastError} onToggle={togglePast} />}
         {fold && !!view?.older && <OlderToggle n={view.older} open={unfolded} onToggle={() => setUnfolded((v) => !v)} />}
@@ -313,7 +313,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   return (
     <WorkAside>
       <SideName name={<>{PANE_NAME[tab]}{(links ?? feedback ?? records) && <span className="rs-name-n">{(links ?? feedback ?? records)!.count}</span>}</>} />
-      {tab === 'links' ? feedback ? <ChatFeedback chat={chat} links={feedback} /> : links && <ChatLinksBody chat={chat} links={links} /> : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <VerdictLog /> : tab === 'debate' ? <DebatePanel chat={chat} />
+      {tab === 'links' ? feedback ? <ChatFeedback chat={chat} links={feedback} /> : links && <ChatLinksBody chat={chat} links={links} /> : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <><RoomManage chat={chat} /><VerdictLog /></> : tab === 'debate' ? <DebatePanel chat={chat} />
         : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
             {hasEdits && !chat.machine && <Changes key={chat.id} chat={chat} onSaved={onSaved} />}
@@ -322,10 +322,10 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
             {canReview && <section data-ui="변경사항 검토"><h3>{t('검토', 'Review')}</h3><ReviewPane chat={chat} onError={onSaved} /></section>}
           </>)
           : <>
-      {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 참가와 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트.
-          참가와 권한은 대화 종류마다: 중앙은 방 사람과 권한 · 초대. 토론의 참가와 설정은 「토론」 칸에 있다 (12/29 사용자 결정) */}
+      {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 이 대화의 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트.
+          확장의 참가와 권한은 확장 칸에 있다: 토론은 「토론」 (12/29 사용자 결정), 중앙은 「단체방 · 토론」 (12/31 사용자 결정) */}
       <ChatBasic chat={chat} />
-      {central ? <RoomManage chat={chat} /> : !debate && cloudLine(chat) === null && <>
+      {!central && !debate && cloudLine(chat) === null && <>
       {/* 권한은 이름 한 줄만, 토글은 「상세 보기」로 펼쳐서 (10/28 21:19 수정 요청) */}
       <section data-ui="이 대화의 허락">
         <h3>{t('이 대화의 권한', 'Permissions here')}</h3>

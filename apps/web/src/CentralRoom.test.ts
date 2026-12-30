@@ -3,7 +3,7 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import type { ChatItem } from '@rw/core/contract/agentChats'
-import { answerModel, answerPerm, MemberItem, RoomItem, RoomManage, roomOf, RoomStrip, useComposerDebate, useComposerRoom } from './CentralRoom'
+import { answerModel, answerPerm, MemberItem, RoomItem, RoomManage, roomOf, useComposerDebate, useComposerRoom } from './CentralRoom'
 import { DebateMember, DebatePanel, seatModel } from './Debate'
 import { qk } from './queries'
 
@@ -21,18 +21,14 @@ const draw = <P extends object>(view: FunctionComponent<P>, props: P) => {
 /** 그 data-ui 단추들의 여는 태그 */
 const tags = (html: string, ui: string) => html.match(new RegExp(`<button[^>]*data-ui="${ui}"[^>]*>`, 'g')) ?? []
 
-test('the room strip and the members list use the same permission names, each with what it can and cannot do', () => {
-  const strip = draw(RoomStrip, {})
-  expect(strip).toMatch(new RegExp(`title="[^"]*${TALK}">답변 · 제안<`))
-  expect(strip).toMatch(new RegExp(`title="[^"]*${READ}">요약<`))
-
+test('the members list names each permission with what it can and cannot do', () => {
   const manage = draw(RoomManage, { chat: { id: 'c', agent: 'claude-code', model: 'opus', effort: 'medium' } as never })
   const [host, codex, gemini] = tags(manage, '방 사람 권한')
   expect(host).toContain('하위 대화 · 파일 · PR을 맡습니다')
   expect(codex).toMatch(new RegExp(`data-tip="권한: 답변 · 제안\\. [^"]*${TALK}"`))
   expect(gemini).toMatch(new RegExp(`data-tip="권한: 요약\\. [^"]*${READ}"`))
   expect(tags(manage, '방 기본 권한')[0]).toMatch(new RegExp(`data-tip="새로 들어올 때 권한: 요약\\. [^"]*${READ}"`))
-  for (const html of [strip, manage]) expect(html).not.toMatch(/>(읽기|답변)</)
+  expect(manage).not.toMatch(/>(읽기|답변)</)
 })
 
 test('room news and the @ menu use the same permission names', () => {
