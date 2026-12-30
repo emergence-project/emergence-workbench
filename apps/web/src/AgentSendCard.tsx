@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { agentChatsApi, api, type Chat, type ChatItem } from './api'
+import { agentChatsApi, api, type ChatItem } from './api'
 import { t } from './i18n'
 import { MemoText } from './memo'
 import { qk } from './queries'
@@ -16,12 +16,14 @@ import { href } from './router'
 import { errorOf, useChatList } from './AgentChatParts'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { AskBox, AskHead, AskWhy } from './AgentAskParts'
+import { kindName, PROJECT_KIND_LABEL } from './projectProfile'
 import { ProjectMain } from './ProjectRowMain'
 import { CardActions, CardLabel } from './parts/Card'
 import { Button, TextButton } from './parts/Button'
 import { Dialog } from './parts/Dialog'
 import { ListArea } from './parts/ListArea'
 import { Select } from './parts/Select'
+import type { RowChat } from './rowChat'
 
 export type SendCardItem = Extract<ChatItem, { kind: 'send' }>
 
@@ -53,7 +55,7 @@ function Preview({ rid, title, text, to, onTo }: { rid: string; title: string; t
   return (
     <AskBox label={t('받을 곳', 'To')} ui="보낼 곳과 글">
       {/* 받을 대화 고르기는 프로젝트 줄 오른쪽 (12/15 사용자 그림 코멘트) */}
-      <div className="ac-send-head"><div className="hp-row ac-proj-row"><ProjectMain id={rid} title={r?.title ?? title} path={r?.path} kind={r?.kind ?? 'research'} /></div>
+      <div className="ac-send-head"><div className="hp-row ac-proj-row"><ProjectMain id={rid} title={r?.title ?? title} path={r?.path} kind={r ? kindName(r) : PROJECT_KIND_LABEL.research} /></div>
       <label className="ac-send-to"><span className="muted">{t('받을 대화', 'Conversation')}</span>
         <Select value={to} data-ui="받을 대화" onChange={(e) => onTo(e.target.value)}>
           <option value="">{t('새 대화', 'New conversation')}</option>
@@ -95,7 +97,7 @@ export function SendToProjectDialog({ rid: first, text: firstText, onClose, send
     </Dialog>, document.body)
 }
 
-export function SendCard({ chat, it, onError, dock, pager }: { chat: Chat; it: SendCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
+export function SendCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: SendCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)

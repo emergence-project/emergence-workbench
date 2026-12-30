@@ -83,7 +83,7 @@ describe('소개 .md 절', () => {
   const root = path.resolve(__dirname, '../../..')
   const files = (dir: string): string[] => fs.readdirSync(path.join(root, dir), { withFileTypes: true })
     .flatMap((e) => e.name === 'node_modules' || e.name.startsWith('.') ? [] : e.isDirectory() ? files(`${dir}/${e.name}`) : [`${dir}/${e.name}`])
-  const all = ['apps/web/src', 'apps/server/src', 'packages/core/src', 'docs/about'].flatMap(files)
+  const all = ['apps/web/src', 'apps/server/src', 'apps/server/keeper', 'packages/core/src', 'docs/about'].flatMap(files)
   it('요약이 있고, 기능 절은 구현 파일이 있고, glob마다 맞는 파일이 있다', () => {
     expect(ABOUT_MD.size).toBeGreaterThan(0)
     for (const [key, m] of ABOUT_MD) {

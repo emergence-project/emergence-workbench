@@ -67,6 +67,13 @@ export async function ensurePersonalClone(dir: string, remote: string): Promise<
 }
 
 /**
+ * 앱을 열기 전에 받아야 하나 (명세 141). 사본이 없거나(첫 실행), 옛 피드백을 옮길 것이 있거나(받은 것과 겹치는지 견준다),
+ * 피드백을 다른 폴더에 두어 연 뒤에 받을 길이 없을 때만 기다린다. 그 밖에는 있는 사본으로 앱을 먼저 연다
+ */
+export const pullsBeforeOpening = (dir: string, o: { waiting: readonly string[]; elsewhere: boolean }): boolean =>
+  o.elsewhere || !fs.existsSync(path.join(dir, '.git')) || o.waiting.some((f) => fs.existsSync(f))
+
+/**
  * GitHub의 새 내용(에이전트가 적은 처리 기록 feedback/status.yaml 등)을 사본에 받는다.
  * 앞으로 감기만 되면 감고, 아니면 합친다. 합치다 부딪히면 그만두고(사본은 그대로) 오류를 돌려준다.
  */

@@ -12,10 +12,10 @@ import { menuPlace } from './menuPlace'
 import { chatIsolated, familyName, familyOf, modelFamilies, pickFamily, readyAgent } from './AgentPick'
 
 describe('열지 않은 주 대화의 상태 이름', () => {
-  it('쉴 때만 「열면 기본 점검 시작」, 중앙의 말로 일하거나 물을 때는 그 상태를 보인다 (12/28 피드백)', () => {
+  it('쉴 때만 「열면 시작」, 중앙의 말로 일하거나 물을 때는 그 상태를 보인다 (12/28 피드백)', () => {
     const c = { state: 'idle' as const, unopened: true }
     const rest = stateName(c)
-    expect(rest).toContain('기본 점검')
+    expect(rest).toContain('열면 시작')
     expect(stateName({ ...c, state: 'running' })).toBe(stateName({ state: 'running' }))
     expect(stateName({ ...c, state: 'error' })).toBe(stateName({ state: 'error' }))
     expect(stateName({ ...c, state: 'waiting' })).toBe(stateName({ state: 'waiting' }))

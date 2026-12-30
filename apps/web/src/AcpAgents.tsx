@@ -7,7 +7,7 @@ import type { ChatAgents } from '@rw/core/contract/agentChats'
 import { agentChatsApi } from './api'
 import { useAgentKinds } from './AgentPick'
 import { AgentLogo } from './agentLogos'
-import { HintBox } from './parts/SetupRow'
+import { SetRow } from './parts/SetRow'
 import { t, HERE } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
@@ -41,7 +41,7 @@ function Login({ a, checking, onCheck }: { a: Row; checking: boolean; onCheck():
   return <span>
     <span className={`g ${state === 'ok' ? 'solved' : state ? 'blocked' : 'none'}`} aria-hidden /> {label}
     {a.custom && c && <span className="muted"> · {when(c.at)}</span>}
-    {a.custom && state === 'login' && <span className="ag-cell-sub">{t(`터미널에서 ${a.command?.split(' ')[0] ?? a.name}을 한 번 열어 로그인하세요`, `Open ${a.command?.split(' ')[0] ?? a.name} once in a terminal and sign in`)}</span>}
+    {a.custom && state === 'login' && <span className="ag-cell-sub">{t(`터미널에서 ${a.command?.split(' ')[0] ?? a.name} 명령을 한 번 열어 로그인하세요`, `Open ${a.command?.split(' ')[0] ?? a.name} once in a terminal and sign in`)}</span>}
     {a.custom && state === 'error' && c?.error && <span className="ag-cell-sub">{c.error}</span>}
     {a.custom && a.installed && <span className="ag-cell-sub"><Button sm data-ui="에이전트 연결 확인" disabled={checking} onClick={onCheck}>{checking ? t('확인하는 중…', 'Checking…') : t('연결 확인', 'Check connection')}</Button></span>}
   </span>
@@ -60,11 +60,11 @@ export function AcpAgents({ onSaved }: { onSaved(message: string): void }) {
     catch (e) { setErr(String(e instanceof Error ? e.message : e)) } finally { setChecking(null) }
   }
   const remove = async (a: Row) => {
-    try { await agentChatsApi.acpRemove(a.id); await refresh(); onSaved(t(`${a.name}을 삭제했습니다. 다시 더하면 그 대화도 이어 갑니다`, `Removed ${a.name}. Add it again to continue its conversations`)) } catch (e) { setErr(String(e instanceof Error ? e.message : e)) }
+    try { await agentChatsApi.acpRemove(a.id); await refresh(); onSaved(t(`${a.name} 에이전트를 삭제했습니다. 다시 더하면 그 대화도 이어 갑니다`, `Removed ${a.name}. Add it again to continue its conversations`)) } catch (e) { setErr(String(e instanceof Error ? e.message : e)) }
   }
   return (<>
     <h3 className="set-h3">{t('맡길 에이전트', 'Agents to hand work to')}</h3>
-    <p className="set-desc">{t(`대화 · 단체방에서 부를 수 있는 에이전트입니다. Claude 말고는 ${HERE.ko}에 깐 CLI를 공통 규약(ACP)으로 띄웁니다. 설치와 연결은 ${HERE.ko} 기준입니다.`, `Agents you can call in conversations and the group room. Except Claude, the app starts a CLI installed on ${HERE.en} over the common protocol (ACP). Install and connection are for ${HERE.en}.`)}</p>
+    <p className="set-desc">{t(`대화 · 단체방에서 부를 수 있는 에이전트입니다. 설치와 연결은 ${HERE.ko} 기준입니다.`, `Agents you can call in conversations and the group room. Install and connection are for ${HERE.en}.`)}</p>
     <div className="ag-table-box" data-ui="맡길 에이전트">
       <table className="ag-table">
         <thead><tr><th>{t('에이전트', 'Agent')}</th><th>{t('설치', 'Install')}</th><th>{t('연결', 'Connection')}</th><th className="ag-manage">{t('관리', 'Manage')}</th></tr></thead>
@@ -76,24 +76,28 @@ export function AcpAgents({ onSaved }: { onSaved(message: string): void }) {
                 {a.custom && <span className="ag-cell-sub"><code>{a.command}</code> · @{a.name}</span>}
               </td>
               <td><Install a={a} onSaved={onSaved} /></td>
-              <td><Login a={a} checking={checking === a.id} onCheck={() => void check(a.id)} /></td>
+              <td className={a.installed || a.checked ? undefined : 'ag-nothing'}><Login a={a} checking={checking === a.id} onCheck={() => void check(a.id)} /></td>
               <td className="ag-manage">{a.custom && <IconButton data-ui="맡길 에이전트 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} onClick={() => void remove(a)}>{Icon.trash}</IconButton>}</td>
             </tr>
           ))}
         </tbody>
         <tfoot><tr><td colSpan={4}>
-          <span className="ag-foot">
-            <Button data-ui="에이전트 추가" onClick={() => setAdding(true)}>{t('＋ 에이전트 추가', '＋ Add agent')}</Button>
-            <span className="muted">{t(`앱이 아는 ACP CLI를 ${HERE.ko}에서 찾아 더합니다 (예: OpenCode)`, `Adds an ACP CLI the app knows from ${HERE.en} (e.g. OpenCode)`)}</span>
-          </span>
+          <Button data-ui="에이전트 추가" onClick={() => setAdding(true)}>{t('＋ 에이전트 추가', '＋ Add agent')}</Button>
           {err && <span className="error-text"> {err}</span>}
         </td></tr></tfoot>
       </table>
     </div>
     {adding && <AddAcpDialog onClose={() => setAdding(false)} onAdded={async (id, name) => {
-      setAdding(false); await refresh(); onSaved(t(`${name}을 더했습니다. 연결을 확인합니다`, `Added ${name}. Checking the connection`)); void check(id)
+      setAdding(false); await refresh(); onSaved(t(`${name} 에이전트를 더했습니다. 연결을 확인합니다`, `Added ${name}. Checking the connection`)); void check(id)
     }} />}
   </>)
+}
+
+/** 추가 창의 한 줄 설명 (에이전트 이름마다) */
+const ABOUT: Record<string, () => string> = {
+  Antigravity: () => t('Google의 에이전트. Google 계정으로 씁니다', "Google's agent. Uses a Google account"),
+  OpenCode: () => t('DeepSeek 등 여러 회사의 모델을 골라 쓰는 오픈소스 에이전트', 'Open source agent for models of many companies, such as DeepSeek'),
+  Grok: () => t('xAI의 에이전트 Grok Build', "Grok Build, xAI's agent"),
 }
 
 /** 앱이 아는 ACP CLI 가운데 이 컴퓨터에 깔린 것만 보이고, 누르면 더한다. 이름 · 명령 · 인자를 넣는 칸은 없다 (12/17 사용자) */
@@ -103,17 +107,15 @@ function AddAcpDialog({ onClose, onAdded }: { onClose(): void; onAdded(id: strin
   const add = useMutation({ mutationFn: (name: string) => agentChatsApi.acpAdd({ name }), onSuccess: (_r, name) => onAdded(`x-${name}`, name) })
   return (
     <Dialog title={t('에이전트 추가', 'Add agent')} onClose={onClose} footer={<Button onClick={onClose}>{t('닫기', 'Close')}</Button>}>
-      <p className="set-desc">{t(`앱이 아는 ACP CLI 가운데 ${HERE.ko}에 깔린 것입니다. 누르면 더하고 연결을 확인합니다.`, `ACP CLIs the app knows that are installed on ${HERE.en}. Click one to add it and check the connection.`)}</p>
+      <p className="set-desc">{t(`${HERE.ko}에 깔린 에이전트입니다. 로그인은 터미널에서 미리 해 둡니다. 앱은 키나 토큰을 받지 않습니다.`, `Agents installed on ${HERE.en}. Sign in to them in a terminal beforehand. The app never receives keys or tokens.`)}</p>
       {q.isLoading ? <p className="muted">{t('찾는 중…', 'Looking…')}</p>
-        : found.length === 0 ? <p className="muted" data-ui="찾은 에이전트 없음">{t(`${HERE.ko}에서 더할 에이전트를 찾지 못했습니다. 지금 앱이 아는 것은 Antigravity(agy) · OpenCode(opencode) · Grok(grok, 맥 · 리눅스)입니다.`, `No agent to add was found on ${HERE.en}. The app currently knows Antigravity (agy), OpenCode (opencode) and Grok (grok, on Mac and Linux).`)}</p>
-        : found.map((f) => (
-          <p key={f.name} className="notes ag-hint ag-found" data-ui="이 컴퓨터에서 찾음" data-ui-item={f.name}>
-            <AgentLogo agent={`x-${f.name}`} /><b>{f.name}</b><code>{[f.command, ...f.args].join(' ')}</code>
-            <Button sm primary data-ui="찾은 에이전트 추가" disabled={add.isPending} onClick={() => add.mutate(f.name)}>{add.isPending && add.variables === f.name ? t('더하는 중…', 'Adding…') : t('추가', 'Add')}</Button>
-          </p>
-        ))}
+        : found.length === 0 ? <p className="muted" data-ui="찾은 에이전트 없음">{t('더할 에이전트를 찾지 못했습니다. Antigravity · OpenCode · Grok(맥 · 리눅스) 가운데 쓸 것을 먼저 까세요.', 'No agent to add was found. Install Antigravity, OpenCode or Grok (Mac and Linux) first.')}</p>
+        : <div className="set-rows">{found.map((f) => (
+          <SetRow key={f.name} ui="이 컴퓨터에서 찾음" item={f.name} name={<span className="ag-name"><AgentLogo agent={`x-${f.name}`} />{f.name}</span>} desc={ABOUT[f.name]?.()}>
+            <Button sm data-ui="찾은 에이전트 추가" aria-label={t(`${f.name} 추가`, `Add ${f.name}`)} disabled={add.isPending} onClick={() => add.mutate(f.name)}>{add.isPending && add.variables === f.name ? t('더하는 중…', 'Adding…') : t('추가', 'Add')}</Button>
+          </SetRow>
+        ))}</div>}
       {add.error && <p className="error-text">{add.error.message}</p>}
-      <HintBox>{t('로그인은 그 CLI에서 미리 해 둡니다. 앱은 키나 토큰을 받지 않습니다. 더한 에이전트는 새 대화의 에이전트 메뉴 · 단체방 초대 · @부르기에 나옵니다.', 'Sign in with that CLI beforehand. The app never receives keys or tokens. An added agent shows in the agent menu of new conversations, room invites and @mentions.')}</HintBox>
     </Dialog>
   )
 }

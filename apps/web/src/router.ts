@@ -22,7 +22,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/docs[/<탭>[/<묶음>]]  앱 문서의 첫 화면 · 탭 · 묶음 (명세 133)
  *   #/docs/doc/<경로>[?from=<초안의 자리>][&at=<조건 번호>]  앱 문서의 글이나 파일 하나 (at = 보일 확인할 것)
  *   #/docs/area/<영역>[?tab=<탭>]  영역 하나의 목표와 명세
- *   #/settings[/<부분>[/<PR>]] 설정 (update/<PR>: 업데이트 이력의 그 줄, features/<id>: 그 기능의 상세) (왼쪽 사이드바로 부분을 고른다. latex = LaTeX 서식, 예전 #/latex도 여기로)
+ *   #/settings[/<부분>[/<PR>]] 설정 (update/<PR>: 업데이트 이력의 그 줄, features/<id>: 그 기능의 상세) (왼쪽 사이드바로 부분을 고른다. latex = PDF 서식, 예전 #/latex도 여기로)
  *   #/settings/agents/<하위> 설정 › 에이전트의 하위 쪽 (12/1 시안 「에이전트 설정 탭 넷」: accounts 에이전트 계정 · conversation 대화 기본 설정 · permissions 권한과 자동화 범위 · tools 도구와 연결).
  *   옛 주소 #/settings/agents는 계정으로, 옛 하위 connect는 도구로, auto는 권한으로
  *   #/network             네트워킹 (저자와 소속, 더한 사람)

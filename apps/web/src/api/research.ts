@@ -51,7 +51,7 @@ export type WorkbenchEvent =
 export const researchListCalls = {
   researches: () => req('/api/researches').then((r) => json<ResearchList>(r)),
 
-  /** 성격 · 분야 · 진행 상태 중 보낸 것만 바꾼다 */
+  /** 유형 · 분야 · 진행 상태 중 보낸 것만 바꾼다 */
   setProfile: (rid: string, patch: Omit<ProfileBody, 'tags'>) => req(`/api/researches/${enc(rid)}`, send('PATCH', patch)).then((r) => json<ResearchListItem>(r)),
   /** 목록에서 제거 (폴더는 그대로) · 방금 제거한 것 되돌리기 */
   removeProject: (rid: string) => req(`/api/researches/${enc(rid)}`, { method: 'DELETE' }).then((r) => json<Ok>(r)),

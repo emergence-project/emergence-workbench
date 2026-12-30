@@ -1,4 +1,4 @@
-// ---------- LaTeX 서식 모음 · 저자와 소속 (서버 routes/latexSetup.ts) ----------
+// ---------- PDF 서식 모음 · 저자와 소속 (서버 routes/latexSetup.ts) ----------
 import type { LatexMacrosView, LatexSetupView, LatexTemplateAdded, SaveAuthorsBody, SaveTemplateBody } from '@rw/core/contract/latex'
 import { enc, json, req, send } from './http'
 

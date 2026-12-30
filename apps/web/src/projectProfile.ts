@@ -1,32 +1,43 @@
-// 프로젝트 성격 · 분야 · 진행 상태 · 순서 (10/5 시안 "홈", "프로젝트 성격 · 분야"). 화면 이름은 이 파일에서만 정한다
+// 프로젝트 유형 · 분야 · 진행 상태 · 순서 (10/5 시안 "홈", 유형 목록은 명세 171). 화면 이름은 이 파일에서만 정한다
 import type { JournalEntry } from '@rw/core'
+import type { ProjectKindRow } from '@rw/core/contract/research'
 import type { ProjectKind, ProjectState, RepoSync, ResearchListItem } from './api'
 import { t, plural } from './i18n'
 
 export const PROJECT_KIND_LABEL: Record<ProjectKind, string> = { research: t('연구', 'Research'), work: t('업무', 'Work') }
-export const PROJECT_KINDS: ProjectKind[] = ['research', 'work']
-/** 흐름의 긴 이름 (11/11 사용자): 짧은 이름은 어디서나 "흐름"이고, 화면 제목 · 툴팁처럼 풀어 쓰는 곳만 프로젝트 성격을 따른다 */
+/** 처음부터 있는 유형인가. 아니면 사용자가 더한 유형이고 id가 곧 이름이다 (명세 171) */
+export const builtInKind = (id: string): id is ProjectKind => id === 'research' || id === 'work'
+/** 유형 목록 한 줄의 이름 */
+export const kindRowName = (k: Pick<ProjectKindRow, 'id' | 'name'>): string => k.name ?? (builtInKind(k.id) ? PROJECT_KIND_LABEL[k.id] : k.id)
+/** 프로젝트에 보이는 유형 이름: 더했거나 이름을 고친 유형이면 그 이름 */
+export const kindName = (r: Pick<ResearchListItem, 'kind' | 'kindName'>): string => r.kindName ?? PROJECT_KIND_LABEL[r.kind]
+/** 그 프로젝트의 유형 id. 처음 둘의 이름만 고친 것이면 처음 둘이다 */
+export const kindId = (r: Pick<ResearchListItem, 'kind' | 'kindName'>, kinds: ProjectKindRow[] | undefined): string => (r.kindName && !kinds?.some((k) => k.id === r.kind && k.name === r.kindName) ? r.kindName : r.kind)
+/** 흐름의 긴 이름 (11/11 사용자): 짧은 이름은 어디서나 "흐름"이고, 화면 제목 · 툴팁처럼 풀어 쓰는 곳만 프로젝트 유형을 따른다 */
 export const flowName = (kind: ProjectKind = 'research') => (kind === 'work' ? t('업무 흐름', 'Workflow') : t('연구 흐름', 'Research flow'))
 export const PROJECT_STATE_LABEL: Record<ProjectState, string> = { active: t('진행', 'In progress'), paused: t('멈춤', 'Paused'), done: t('완료', 'Done') }
 export const PROJECT_STATES: ProjectState[] = ['active', 'paused', 'done']
 /** 진행 상태의 색 점: 노트 상태와 같은 색(진행 파랑 · 멈춤 주황 · 완료 청록) */
 export const PROJECT_STATE_DOT: Record<ProjectState, 'in-progress' | 'blocked' | 'solved'> = { active: 'in-progress', paused: 'blocked', done: 'solved' }
 
-/** 홈 거르기: 성격(전체 · 연구 · 업무) */
-export type KindFilter = 'all' | ProjectKind
-export const KIND_FILTERS: KindFilter[] = ['all', 'research', 'work']
-export const kindFilterLabel = (k: KindFilter) => (k === 'all' ? t('전체', 'All') : PROJECT_KIND_LABEL[k])
+/** 홈 거르기: 보이는 유형 이름, 또는 전체 */
+export const ALL_KINDS = 'all'
+type Kinded = Pick<ResearchListItem, 'kind' | 'kindName'>
+const inKind = (r: Kinded, kind: string) => kind === ALL_KINDS || kindName(r) === kind
+/** 홈에서 고를 수 있는 유형: 처음 둘과, 프로젝트가 쓰는 유형 (kinds = 유형 목록, 읽기 전에는 처음 둘) */
+export const kindFilters = (kinds: ProjectKindRow[] | undefined): string[] => [ALL_KINDS, ...(kinds ? kinds.filter((k) => builtInKind(k.id) || k.used > 0).map(kindRowName) : Object.values(PROJECT_KIND_LABEL))]
+export const kindFilterLabel = (k: string) => (k === ALL_KINDS ? t('전체', 'All') : k)
 
-/** 성격으로 거른 뒤 진행 상태마다 몇 개인지 (오른쪽 거르기의 수) */
-export function stateCounts(list: Pick<ResearchListItem, 'kind' | 'state'>[], kind: KindFilter): Record<ProjectState, number> {
+/** 유형으로 거른 뒤 진행 상태마다 몇 개인지 (오른쪽 거르기의 수) */
+export function stateCounts(list: Pick<ResearchListItem, 'kind' | 'kindName' | 'state'>[], kind: string): Record<ProjectState, number> {
   const out: Record<ProjectState, number> = { active: 0, paused: 0, done: 0 }
-  for (const r of list) if (kind === 'all' || r.kind === kind) out[r.state]++
+  for (const r of list) if (inKind(r, kind)) out[r.state]++
   return out
 }
 
-/** 홈에 보일 프로젝트: 성격과 진행 상태로 거른다. 순서는 목록(설정) 순서 그대로 */
-export function filterProjects<T extends Pick<ResearchListItem, 'kind' | 'state'>>(list: T[], kind: KindFilter, state: ProjectState): T[] {
-  return list.filter((r) => (kind === 'all' || r.kind === kind) && r.state === state)
+/** 홈에 보일 프로젝트: 유형과 진행 상태로 거른다. 순서는 목록(설정) 순서 그대로 */
+export function filterProjects<T extends Pick<ResearchListItem, 'kind' | 'kindName' | 'state'>>(list: T[], kind: string, state: ProjectState): T[] {
+  return list.filter((r) => inKind(r, kind) && r.state === state)
 }
 
 /**

@@ -49,7 +49,7 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
     } catch (e) { onSaved(t(`저장하지 못했습니다 — ${(e as Error).message}`, `Could not save: ${(e as Error).message}`)); return null }
   }
 
-  if (!view) return <main className="stage full" data-ui="LaTeX 서식"><p className="muted" style={{ padding: 'var(--sp-5)' }}>{error || t('불러오는 중…', 'Loading…')}</p></main>
+  if (!view) return <main className="stage full" data-ui="PDF 서식 모음"><p className="muted" style={{ padding: 'var(--sp-5)' }}>{error || t('불러오는 중…', 'Loading…')}</p></main>
   const { templates, defaultTemplate, packages, previews } = view
   const cur = templates.find((x) => x.id === sel) ?? null
   const tags = [...new Set(templates.flatMap((x) => x.tags ?? []))]
@@ -69,7 +69,7 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
   }
 
   return (
-    <main className="stage full" data-ui="LaTeX 서식">
+    <main className="stage full" data-ui="PDF 서식 모음">
       <section className="pane">
         <div className="scroll">
           <div className="page-body">

@@ -6,7 +6,7 @@
  * - 앱 MCP: 대화마다 앱 서버의 HTTP 입구(agentMcpHttp.ts)를 열어 붙인다. 그 입구가 도구 부르기마다 같은 판단을 거치므로
  *   에이전트가 MCP 도구를 묻지 않고 불러도 노트 고치기는 수정 검토 · 범위를 지난다.
  * - 이어 하기: 에이전트가 session/load를 받으면 같은 세션을 다시 연다(앞 기록을 다시 보내는 알림은 버린다).
- * - 멈추기: session/cancel. 끄기(abort)는 프로세스를 닫는다.
+ * - 멈추기: session/cancel. 끄기(abort)는 프로세스를 닫는다. 도는 차례에 끼어들기는 acpSteer.ts.
  * - Claude만 되는 것: 되돌리기 · 탐색 하위 에이전트 · 계획 · 뒤에서 도는 명령 (대화 줄의 mark를 보내지 않으므로 되돌릴 자리가 생기지 않는다).
  */
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -17,13 +17,17 @@ import type { ModelChoice } from '@rw/core/contract/agentChats'
 import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type ToolDecision, type Turn } from './agentChats.js'
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { AGY_ID, agyArgs, agyRepoOk, agyToolDoc } from './agyGuard.js'
-import { acpGuard, grokMcp, inDir, mergeCall, OPENCODE_ID, OPENCODE_RUNS, type AcpGuard } from './acpGuard.js'
+import { AcpConnection, AcpQuiet, QUIET_MS } from './acpConnection.js'
+import { acpGuard, grokMcp, inDir, keptGuard, mergeCall, OPENCODE_ID, OPENCODE_RUNS, type AcpGuard } from './acpGuard.js'
+import { AcpKept, type AcpKeep, type AcpTurn } from './acpKeeper.js'
+import { blocksOf, steerFor, steerWay, type Steer } from './acpSteer.js'
+import { acpShape, type LineEnd, numbered } from './agentKeep.js'
+import { attachKeeper, type Keeper, openKeeper } from './agentKeeper.js'
 import { agentGitEnv } from './git.js'
 import { noteUnboxed } from './appHistory.js'
 import { codexAcpJs, ensureCodexAcp } from './codexAcp.js'
 import { ownChild, stopChildSurely } from './childStop.js'
 import { yieldCpu } from './threadShare.js'
-import { eachLine } from '../codexbox/lines.mjs'
 import { codexAppGuideConfig, codexBin } from './codexCli.js'
 import type { Unboxed } from '@rw/core/contract/agentChats'
 import { codexBoxFor, unboxedWhy, type CodexBox } from './codexBox.js'
@@ -35,91 +39,6 @@ const isRec = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.
 const rec = (v: unknown): Json => (isRec(v) ? v : {})
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
-
-// ---------- JSON-RPC 한 줄씩 ----------
-
-/** 세션을 여는 요청(initialize · session/new …)에 답이 없는 채 에이전트가 이만큼 아무 말도 없으면 멈춘 것으로 본다. 오래 도는 session/prompt에는 두지 않는다 */
-const QUIET_MS = 120_000
-export class AcpQuiet extends Error {}
-
-export class AcpConnection {
-  private seq = 1
-  /** 마지막으로 에이전트의 말을 받은 때 */
-  private heard = 0
-  private readonly waiting = new Map<number, { ok(v: unknown): void; fail(e: Error): void }>()
-  private err = ''
-  private gone?: Error
-
-  constructor(
-    private readonly proc: ChildProcess,
-    private readonly onNotify: (method: string, params: Json) => void,
-    private readonly onRequest: (method: string, params: Json) => Promise<unknown>,
-  ) {
-    eachLine(proc.stdout!, (line) => this.line(line))
-    proc.stderr?.on('data', (d: Buffer) => { this.err = (this.err + d.toString()).slice(-2000) })
-    proc.on('error', (e) => this.end(e))
-    // 끄는 중인 에이전트에게 답을 쓰면 EPIPE가 난다: 듣는 곳이 없으면 서버가 죽는다. 끝난 까닭은 exit가 알린다
-    proc.stdin?.on('error', () => undefined)
-    // 비정상 종료 알림(agentCrash.ts)에 코드와 stderr 마지막 줄을 함께 싣는다
-    proc.on('exit', (code, signal) => { const err = this.err.trim().split('\n').slice(-5).join('\n'); this.end(new Error(`${t(`에이전트가 끝났습니다 (${code ?? signal})`, `The agent exited (${code ?? signal})`)}${err ? `. stderr: ${err}` : ''}`)) })
-  }
-
-  private end(e: Error): void {
-    this.gone ??= e
-    for (const w of this.waiting.values()) w.fail(this.gone)
-    this.waiting.clear()
-  }
-
-  private write(m: Json): void {
-    if (!this.gone && this.proc.stdin?.writable) this.proc.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`)
-  }
-
-  private line(line: string): void {
-    let m: unknown
-    try { m = JSON.parse(line) } catch { return }
-    if (!isRec(m)) return
-    const id = m.id
-    const method = str(m.method)
-    if (method || id !== undefined) this.heard = Date.now() // 프로토콜의 말만 센다 (기록 줄은 답이 아니다)
-    if (method && (typeof id === 'number' || typeof id === 'string')) {
-      this.onRequest(method, rec(m.params)).then(
-        (result) => this.write({ id, result: result ?? null }),
-        (e: Error) => this.write({ id, error: { code: -32603, message: e.message } }),
-      )
-      return
-    }
-    if (method) { this.onNotify(method, rec(m.params)); return }
-    if (typeof id !== 'number') return
-    const w = this.waiting.get(id)
-    if (!w) return
-    this.waiting.delete(id)
-    if (m.error !== undefined) w.fail(new Error(str(rec(m.error).message) || 'ACP error', { cause: m.error }))
-    else w.ok(m.result)
-  }
-
-  /** quietMs = 이만큼 아무 말도 없으면 AcpQuiet로 실패한다 (없으면 끝까지 기다린다) */
-  request(method: string, params: Json, quietMs?: number): Promise<unknown> {
-    if (this.gone) return Promise.reject(this.gone)
-    const id = this.seq++
-    let timer: NodeJS.Timeout | undefined
-    return new Promise((ok, fail) => {
-      const from = Date.now()
-      const watch = (ms: number, limit: number) => {
-        timer = setTimeout(() => {
-          const left = limit - (Date.now() - Math.max(from, this.heard))
-          if (left > 0) { watch(left, limit); return }
-          this.waiting.delete(id)
-          fail(new AcpQuiet(t(`${Math.round(limit / 1000)}초 안에 답하지 않았습니다`, `No answer within ${Math.round(limit / 1000)} s`)))
-        }, ms)
-      }
-      if (quietMs) watch(quietMs, quietMs)
-      this.waiting.set(id, { ok, fail })
-      this.write({ id, method, params })
-    }).finally(() => clearTimeout(timer))
-  }
-
-  notify(method: string, params: Json): void { this.write({ method, params }) }
-}
 
 // ---------- ACP 도구 → 앱의 도구 이름 ----------
 
@@ -227,17 +146,14 @@ const acpError = (e: unknown): string => (e instanceof Error ? JSON.stringify([e
 /** 격리되었던 대화를 격리 없이 이을 때의 안내 */
 const UNBOXED_NOW = '[From the app, not the user] This conversation is no longer isolated: what was said about the OS sandbox does not hold now. The app checks commands and edits again and may ask the user. file_commit is not available; commit with git.'
 
-/** 지시 하나를 ACP 내용 조각으로 */
-function blocksOf(text: string, x: Turn, images: boolean): Json[] {
-  return [{ type: 'text', text }, ...(images ? (x.images ?? []).map((i) => ({ type: 'image', mimeType: i.type, data: i.data })) : [])]
-}
-
 // ---------- 실행기 ----------
 
 /** 대화마다 여는 앱 MCP 입구 (HTTP). 앱 서버가 듣는 중이 아니면(시험) 없음 */
-export type ChatMcp = (o: { appChat?: string; central?: boolean; chat?: string; gate: RunInput['canUseTool'] }) => { url: string; close(): void } | undefined
+export type ChatMcp = (o: { appChat?: string; central?: boolean; chat?: string; gate: RunInput['canUseTool']; key?: string }) => { url: string; close(): void; /** 다시 붙을 때 쓰는 열쇠 · 견줄 주소와 도구 */ key: string; origin: string; tools(): string[] } | undefined
 
-function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, configDir?: string, appChat = false, box?: CodexBox, onGuard?: (g: AcpGuard | undefined) => void): ChildProcess {
+interface Launch { file: string; args: string[]; env: NodeJS.ProcessEnv; shell: boolean; guard: AcpGuard | undefined }
+/** 띄울 명령. at = 백그라운드 실행기의 폴더 */
+function toLaunch(spec: AcpSpec, cwd: string, env?: Record<string, string>, configDir?: string, appChat = false, box?: CodexBox, at?: string): Launch {
   const cmd = acpCommand(spec, configDir)
   if (!cmd) {
     if (spec.id === 'codex' && configDir && codexBin(configDir)) throw new Error(t('Codex 연결부를 받지 못했습니다. 인터넷 연결을 확인하고 다시 보내 주세요', 'Could not download the Codex connector. Check the internet connection and send again'))
@@ -247,10 +163,14 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   }
   // 앱을 고치는 Codex는 앱 밖과 같이 작업 폴더의 AGENTS.md · .agents/를 스스로 읽는다. 앱 저장소에서 도는 다른 대화(중앙 등)는 개발 지침을 읽지 않는다 (명세 133, codexCli.ts)
   const guide = spec.id === 'codex' && !appChat ? codexAppGuideConfig(cwd) : undefined
-  const guard = acpGuard(spec.id, cmd.args, cwd)
-  onGuard?.(guard)
+  const guard = acpGuard(spec.id, cmd.args, cwd, at)
   const args = spec.id === AGY_ID ? [...cmd.args, ...agyArgs()] : guard?.args ?? cmd.args
-  const proc = ownChild(spawn(cmd.file, args, { cwd, env: acpEnv({ ...agentGitEnv('parameters'), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env, ...guard?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
+  return { file: cmd.file, args, shell: cmd.shell, guard, env: acpEnv({ ...agentGitEnv('parameters'), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env, ...guard?.env }) }
+}
+
+function launch(o: Launch, cwd: string, appChat = false): ChildProcess {
+  const { guard } = o
+  const proc = ownChild(spawn(o.file, o.args, { cwd, env: o.env, stdio: ['pipe', 'pipe', 'pipe'], shell: o.shell, windowsHide: true }))
   if (guard?.done) { proc.once('exit', guard.done); proc.once('error', guard.done) }
   if (appChat) yieldCpu(proc.pid)
   return proc
@@ -325,7 +245,7 @@ function modelLister(spec: AcpSpec, configDir?: string): () => Promise<ModelChoi
     const cwd = os.homedir()
     const p = (async () => {
       await ready(spec, configDir)
-      const proc = launch(spec, cwd, undefined, configDir)
+      const proc = launch(toLaunch(spec, cwd, undefined, configDir), cwd)
       const timer = setTimeout(() => stopChildSurely(proc), 20_000)
       try {
         const conn = new AcpConnection(proc, () => undefined, async () => { throw new Error('not supported') })
@@ -349,7 +269,7 @@ export async function acpProbe(spec: AcpSpec, configDir?: string, timeoutMs = 20
   let timer: NodeJS.Timeout | undefined
   try {
     await ready(spec, configDir)
-    proc = launch(spec, cwd, undefined, configDir)
+    proc = launch(toLaunch(spec, cwd, undefined, configDir), cwd)
     const p = proc
     const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(t(`${Math.round(timeoutMs / 1000)}초 안에 답하지 않았습니다`, `No answer within ${Math.round(timeoutMs / 1000)} s`))), timeoutMs) })
     const conn = new AcpConnection(p, () => undefined, async () => { throw new Error('not supported') })
@@ -367,13 +287,13 @@ export async function acpProbe(spec: AcpSpec, configDir?: string, timeoutMs = 20
 /** configDir: 설치 파일로 깐 앱의 Codex가 앱이 받은 codex를 찾는 곳 (agentKinds.ts의 acpCommand) */
 export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, limits: { quietMs?: number; killMs?: number } = {}): AgentRunner {
   const quietMs = limits.quietMs ?? QUIET_MS
-  return Object.assign(async function* run(input: RunInput): AsyncIterable<RunEvent> {
+  return Object.assign(numbered(async function* run(input: RunInput): AsyncIterable<RunEvent | LineEnd> {
+    const again = input.keeper?.attach
+    if (again) { yield* rejoin(input, again); return }
     await ready(spec, configDir)
     if (spec.id === AGY_ID) await agyRepoOk(input, configDir)
     if (spec.id === OPENCODE_ID) await agyRepoOk(input, configDir, { name: spec.name, spots: OPENCODE_RUNS, trust: 'opencode-trust.json' })
-    // Codex: 환경의 범위로 격리한다 (명세 138, codexBox.ts). 앱이 고정한 연결부일 때만. 확인하지 못하면 전의 길로 열고 격리되었다고 알리지 않는다
-    const cmd = spec.id === 'codex' && configDir ? acpCommand(spec, configDir) : undefined
-    const got = cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? await codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...agentGitEnv('parameters'), ...input.env })) : undefined
+    const got = await boxFor(input)
     const box = got?.box
     let why = got?.why
     if (box) {
@@ -386,20 +306,54 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       input.onSandbox?.(false, false)
     }
     yield* open(input, undefined, why)
-  }, { models: modelLister(spec, configDir) })
+  }), { models: modelLister(spec, configDir) })
 
-  async function* open(input: RunInput, box?: CodexBox, why?: Unboxed): AsyncIterable<RunEvent> {
-    const out = new Inbox<RunEvent>()
-    let guard: AcpGuard | undefined
-    const proc = launch(spec, input.cwd, input.env, configDir, !!input.appChat, box, (g) => { guard = g })
+  /** Codex: 환경의 범위로 격리한다 (명세 138, codexBox.ts). 앱이 고정한 연결부일 때만. 확인하지 못하면 전의 길로 열고 격리되었다고 알리지 않는다 */
+  async function boxFor(input: RunInput) {
+    const cmd = spec.id === 'codex' && configDir ? acpCommand(spec, configDir) : undefined
+    return cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...agentGitEnv('parameters'), ...input.env })) : undefined
+  }
+
+  /** 백그라운드 실행기 아래에서 도는 에이전트에 다시 붙는다 (명세 162). 새로 열면 걸 격리는 견주기만 한다: 다르면 대화 쪽이 닫고 새로 연다 */
+  async function* rejoin(input: RunInput, again: NonNullable<NonNullable<RunInput['keeper']>['attach']>): AsyncIterable<RunEvent | LineEnd> {
+    const was = again.state?.acp
+    const keeper = await attachKeeper(input.keeper!.root, again.id, was?.turn ? was.from : again.from) // 붙지 못하면 던진다: 앱이 같은 세션을 새로 연다
+    if (!was) { keeper.close(); throw new Error('nothing to rejoin') }
+    let next: CodexBox | undefined
+    try { next = (await boxFor(input))?.box } catch (e) { keeper.close(); throw e }
+    const box = was.boxed ? next : undefined
+    if (box) input.onSandbox?.(true, true, box.wall)
+    yield* open(input, box, undefined, { keeper, was, next })
+  }
+
+  async function* open(input: RunInput, box?: CodexBox, why?: Unboxed, held?: { keeper: Keeper; was: AcpKeep; next: CodexBox | undefined }): AsyncIterable<RunEvent | LineEnd> {
+    const queue = new Inbox<RunEvent | LineEnd>()
+    let guard = held && keptGuard(spec.id)
+    const command = (at?: string) => { const c = toLaunch(spec, input.cwd, input.env, configDir, !!input.appChat, box, at); guard = c.guard; return c }
+    const use = input.keeper, was = held?.was
+    const keeper = held?.keeper ?? (use && await openKeeper(use.root, (at) => { const c = command(at); return { command: c.file, args: c.args, cwd: input.cwd, env: c.env } }))
+    if (keeper && input.signal.aborted) { keeper.close(); return }
+    const proc = keeper ? undefined : launch(command(), input.cwd, !!input.appChat)
+    if (keeper && !held && input.appChat) yieldCpu(keeper.hello.pid)
+    const kept: AcpKept | undefined = keeper && use && new AcpKept(keeper, use, {
+      push: (e) => queue.push(e),
+      base: () => ({ session: sessionId, images, steering, ...(held ? was?.boxed && { boxed: true as const } : box && { boxed: true as const }), ...(applied && { applied }), ...(changed && { changed }), seq: conn.seq, unread: steer?.unread() ?? [], waiting: input.inbox?.peek() ?? [] }),
+      refused: (r) => { if (r.ends) blocked = r.why; mute = r.why; later.clear() },
+      steer: (s) => steer?.again(s),
+      caught: () => { if (text) kept!.push({ type: 'delta', text }) }, // 쓰던 글을 다시 보인다
+    })
+    const out = { push: (e: RunEvent) => { if (kept) kept.push(e); else queue.push(e) } }
     /** OpenCode · Grok: 호출마다 모은 알림(mergeCall)과, 아직 보이지 않은 호출 */
     const merged = new Map<string, Json>()
     const unseen = new Set<string>()
     const cwd = (() => { try { return fs.realpathSync(input.cwd) } catch { return input.cwd } })()
-    const kill = () => stopChildSurely(proc, limits.killMs)
+    const kill = () => { if (kept) kept.close(); else if (proc) stopChildSurely(proc, limits.killMs) }
     input.signal.addEventListener('abort', kill, { once: true })
     // 종류 표시가 없는 물음(토론방의 자리 · 검토자)은 글로만 답한다: 앱 도구를 붙이지 않는다 (12/5)
-    const server = !input.appChat && !input.central && !input.chat ? undefined : mcp({ ...(input.appChat && { appChat: input.appChat }), ...(input.central && { central: true }), ...(input.chat && { chat: input.chat }), gate: input.canUseTool })
+    // 다시 붙었는데 열쇠를 잃었으면 붙이지 않는다: 그 에이전트가 부를 주소가 없다. 앱 도구가 달라진 것이 되어 차례를 마치고 새로 연다
+    const key = held?.keeper.got('mcp') || undefined
+    const server = (!input.appChat && !input.central && !input.chat) || (held && !key) ? undefined : mcp({ ...(input.appChat && { appChat: input.appChat }), ...(input.central && { central: true }), ...(input.chat && { chat: input.chat }), gate: input.canUseTool, ...(key && { key }) })
+    if (keeper && !held && server) keeper.put('mcp', server.key)
     let text = ''
     let thought = ''
     let loading = false
@@ -411,9 +365,11 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       text = ''
     }
     /** 고른 모델을 정하기 전에 온 알림: 어느 모델로 답하는지 안 뒤에 보인다. 정한 뒤에는 undefined */
-    let early: Json[] | undefined = []
+    let early: Json[] | undefined = held ? undefined : []
     /** 에이전트가 받아들인 고른 모델 (기본 모델이거나 실패했으면 없음) */
-    let applied: string | undefined
+    let applied: string | undefined = was?.applied
+    /** 세션을 열며 정해지는 것. changed = 다음 지시 앞에 붙일 안내 */
+    let sessionId = was?.session ?? '', images = !!was?.images, steering = !!was?.steering, changed = was?.changed
     const notice = (u: Json) => {
       if (early) { early.push(u); return }
       const said = [str(u.title), str(u.description)].map((x) => x.trim()).filter(Boolean).join('\n')
@@ -423,7 +379,9 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     }
     /** 보류한 알림을 내보낸다 (한 번만): 모델을 정한 뒤, 또는 여는 과정이 실패해 오류로 끝나기 앞에 */
     const release = () => { const held = early; early = undefined; held?.forEach(notice) }
+    let steer: Steer | undefined
     const onNotify = (method: string, params: Json) => {
+      steer?.note(method, params)
       const u = rec(params.update)
       const kind = str(u.sessionUpdate)
       if (method === 'session/update' && kind === 'notice') { notice(u); return }
@@ -435,7 +393,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       if (kind === 'agent_message_chunk' && chunk) {
         if (thought) { out.push({ type: 'think', text: thought }); thought = '' }
         text += chunk
-        out.push({ type: 'delta', text: chunk })
+        if (!kept?.replay) out.push({ type: 'delta', text: chunk })
       } else if (kind === 'agent_thought_chunk' && chunk) thought += chunk
       else if (kind === 'tool_call' && guard && str(u.toolCallId)) {
         flush()
@@ -494,6 +452,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       }
       const picked = optionFor(params.options, ok.allow)
       if (!ok.allow && endsTurn(picked)) blocked = ok.message
+      if (!ok.allow) kept?.refuse(ok.message, endsTurn(picked))
       if (!ok.allow) { mute = ok.message; later.clear() } // 여럿을 함께 청하면 하나만 거절해도 모두 멈춘다: 뒤의 허락이 지우지 않는다
       return picked
     }
@@ -501,16 +460,21 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       if (method === 'session/request_permission') return permission(params)
       throw new Error(`Method not supported: ${method}`)
     }
-    const conn = new AcpConnection(proc, onNotify, onRequest)
+    const conn = new AcpConnection(kept?.wire ?? proc!, onNotify, onRequest)
+    // 앞의 앱이 이미 답한 허락 물음: 다시 묻지 않고, 그때 채운 호출의 정보만 되살린다
+    conn.onAnswered = (method, params) => {
+      const call = str(rec(params.toolCall).toolCallId)
+      if (method === 'session/request_permission' && guard && call) { merged.set(call, mergeCall(merged.get(call), rec(params.toolCall), cwd, true)); show(call) }
+    }
     /** 실패해도 이어 가는 요청: 거절은 넘기고, 답이 없으면 멈춘다 (읽기 전용으로 바꾸는 요청을 건너뛴 채 지시를 보내지 않게) */
     const optional = (e: unknown) => { if (e instanceof AcpQuiet) throw e }
     let failure: Error | undefined
-    const work = (async () => {
+    const begin = async () => {
       const init = rec(await conn.request('initialize', spec.id === 'codex' ? INIT_NOTICES : INIT, quietMs))
       const caps = rec(init.agentCapabilities)
-      const images = rec(caps.promptCapabilities).image === true
+      images = rec(caps.promptCapabilities).image === true
+      steering = rec(rec(init._meta).steering).supported === true
       const mcpServers = server && rec(caps.mcpCapabilities).http === true ? [{ type: 'http', name: MCP_NAME, url: server.url, headers: [] }] : []
-      let sessionId = ''
       let opened: unknown
       if (input.sessionId && caps.loadSession === true) {
         loading = true
@@ -524,7 +488,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       }
       out.push({ type: 'session', id: sessionId, ...(box && { box: box.brief }), ...(why && { unboxed: why }) })
       // 이은 대화의 격리가 앞과 달라졌으면 다음 지시 앞에 알린다. / 명령 앞에는 붙이지 않고 그다음 지시로 미룬다
-      let changed = fresh || (box?.brief ?? '') === (input.lastBox ?? '') ? undefined : box ? `[From the app, not the user] ${box.brief}` : UNBOXED_NOW
+      changed = fresh || (box?.brief ?? '') === (input.lastBox ?? '') ? undefined : box ? `[From the app, not the user] ${box.brief}` : UNBOXED_NOW
       /** 마지막으로 받은 세션 설정: 칸 하나를 바꾸면 에이전트가 모든 칸을 다시 준다 */
       let state = opened
       const setOption = async (o: ConfigSelect, value: string) => {
@@ -561,25 +525,44 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         }
       }
       release()
+      return fresh
+    }
+    /** 새 버전으로 같은 대화를 열면 무엇이 다른지 견줄 모양 */
+    const shape = () => {
+      const cmd = acpCommand(spec, configDir), b = held ? held.next : box
+      return acpShape({ ...(b && { box: b.env }), soon: [use?.guide, cmd && [cmd.file, cmd.args, cmd.env], server?.origin, server?.tools()] })
+    }
+    const work = (async () => {
+      const fresh = held ? false : (kept?.start(), await begin())
       let stopping = false
-      input.control?.({ interrupt: async () => { stopping = true; conn.notify('session/cancel', { sessionId }); return true } })
+      steer = steerFor(input.inbox, steerWay(spec.id, { _meta: { steering: { supported: steering } } }, (method, params, id) => conn.request(method, params, quietMs, id), sessionId, images), conn.gone, kept)
+      input.control?.({ interrupt: async () => { stopping = true; steer?.halt(); conn.notify('session/cancel', { sessionId }); return !steer?.unread().length }, unread: () => steer?.unread() ?? [], later: (x) => !stopping && !steer?.fits(x) })
       // 새 세션이면 첫 지시 앞에 안내를 붙인다 (Claude는 시스템 프롬프트에 붙이는 것)
-      const turn = async (x: Turn, first: boolean) => {
-        const started = Date.now()
+      const turn = async (x: Turn, first: boolean, old?: AcpTurn) => {
+        const started = old?.started ?? Date.now()
         stopping = false
         context = undefined
-        const prompt = first && fresh ? `${input.brief}${box ? `\n${box.brief}` : ''}\n\n---\n\n${x.prompt}` : changed && !x.prompt.startsWith('/') ? `${changed}\n\n---\n\n${x.prompt}` : x.prompt
-        if (prompt !== x.prompt) changed = undefined
+        const prompt = old ? old.prompt : first && fresh ? `${input.brief}${box ? `\n${box.brief}` : ''}\n\n---\n\n${x.prompt}` : changed && !x.prompt.startsWith('/') ? `${changed}\n\n---\n\n${x.prompt}` : x.prompt
+        if (!old && prompt !== x.prompt) changed = undefined
+        if (first) await kept?.ready()
+        if (!old) kept?.begin({ x, prompt, id: conn.seq, started })
+        if (first) kept?.tell(shape())
         blocked = mute = undefined
+        steer?.start()
         let r = rec(await conn.request('session/prompt', { sessionId, prompt: blocksOf(prompt, x, images) }))
         // 앱이 명령 하나를 막았는데 에이전트가 차례를 통째로 취소했으면, 까닭을 알리고 그 명령 없이 이어 가게 한다 (두 번까지)
         const stuck = () => (str(r.stopReason) === 'cancelled' ? blocked ?? (guard ? mute : undefined) : str(r.stopReason) === 'end_turn' ? mute : undefined)
         for (let again = 0; again < 2 && !stopping && stuck() !== undefined; again++) {
           const why = stuck()
           blocked = mute = undefined
+          if (kept) flush()
+          await steer?.end(str(r.stopReason) === 'end_turn', () => stopping)
           flush()
+          steer?.start()
           r = rec(await conn.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: `The app did not run that command: ${why}\nContinue the task without it.` }] }))
         }
+        if (kept) flush()
+        await steer?.end(str(r.stopReason) === 'end_turn', () => stopping)
         flush()
         if (!stopping && str(r.stopReason) === 'end_turn' && mute !== undefined) out.push({ type: 'notice', warn: true, text: t('앱이 요청을 허락하지 않자 에이전트가 답 없이 끝냈습니다. 이어서 지시할 수 있습니다', 'The agent ended without an answer after the app refused its request. You can send another message') })
         const used = usedModel(r)
@@ -590,15 +573,27 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         const ok = reason === 'end_turn' || reason === 'max_tokens' || reason === 'max_turn_requests'
         const error = ok ? undefined : stopping || reason === 'cancelled' ? 'cancelled' : reason === 'refusal' ? t('에이전트가 이 지시를 거절했습니다', 'The agent refused this request') : reason || 'failed'
         out.push({ type: 'result', ok, seconds: Math.round((Date.now() - started) / 1000), ...(tokens && { tokens }), ...(context ? { context } : {}), ...(error !== undefined && { error }) })
+        await kept?.end()
       }
-      await turn(input, true)
-      if (input.inbox) for await (const x of input.inbox) await turn(x, false)
-    })().catch((e: Error) => { if (!input.signal.aborted) { failure = e; release() } }).finally(() => out.close())
+      if (was) {
+        conn.took = new Set(held!.keeper.hello.took)
+        conn.seq = was.turn?.id ?? was.seq
+        if (was.waiting.length) input.inbox?.unshift(was.waiting)
+        kept!.tell(shape())
+        const rest = was.turn && turn(was.turn.x, false, was.turn)
+        kept!.start()
+        await rest
+      } else await turn(input, true)
+      // 멈췄는데 읽지 않은 말이 남았으면 앱이 이 에이전트를 닫고 그 말을 되돌린다: 뒤의 말을 가져가지 않는다
+      const left = () => stopping && !!steer?.unread().length
+      if (input.inbox && !left()) for await (const x of input.inbox) { await turn(x, false); if (left()) break }
+    })().catch((e: Error) => { if (!input.signal.aborted) { failure = e; release() } }).finally(() => queue.close())
     try {
-      for await (const e of out) yield e
+      for await (const e of queue) { yield e; kept?.took() }
       await work
       if (failure) throw failure
     } finally {
+      steer?.close()
       server?.close()
       kill()
     }

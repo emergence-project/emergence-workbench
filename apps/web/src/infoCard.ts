@@ -7,7 +7,7 @@ import type { ProfilePatch } from './ProjectProfileFields'
 import { t } from './i18n'
 
 export const INFO_LABEL: Record<InfoField, string> = {
-  title: t('이름', 'Name'), question: t('설명', 'Description'), kind: t('성격', 'Kind'), fields: t('분야', 'Fields'),
+  title: t('이름', 'Name'), question: t('설명', 'Description'), summary: t('짧은 설명', 'Short description'), kind: t('유형', 'Type'), fields: t('분야', 'Fields'),
   state: t('진행 상태', 'Status'), image: t('카드 그림', 'Card image'), color: t('색', 'Color'),
   folders: t('고유 폴더', 'Own folders'),
 }
@@ -38,8 +38,8 @@ export async function applyInfo(it: Pick<InfoCard, 'now' | 'next'>, s: InfoStore
   const moved = infoMoved(it, cur)
   if (moved.length) return moved
   const left: InfoPatch = infoLeft(it.next, cur)
-  const { title, question, image, folders, ...profile } = left
-  const info = { ...(title !== undefined && { title }), ...(question !== undefined && { question }), ...(image !== undefined && { image }), ...(folders !== undefined && { folders }) }
+  const { title, question, summary, image, folders, ...profile } = left
+  const info = { ...(title !== undefined && { title }), ...(question !== undefined && { question }), ...(summary !== undefined && { summary }), ...(image !== undefined && { image }), ...(folders !== undefined && { folders }) }
   if (Object.keys(info).length) await s.rapi.setInfo(info, hash)
   if (Object.keys(profile).length) await s.setProfile(profile)
   return []

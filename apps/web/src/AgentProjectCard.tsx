@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { folderNameOf } from '@rw/core'
-import { agentChatsApi, api, newProject, type Chat, type ChatItem } from './api'
+import { agentChatsApi, api, newProject, type ChatItem } from './api'
 import { t } from './i18n'
 import { qk } from './queries'
 import { href } from './router'
@@ -18,8 +18,10 @@ import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { CardActions, CardLabel } from './parts/Card'
 import { TextButton } from './parts/Button'
 import { AskBox, AskHead, FolderLine } from './AgentAskParts'
+import { PROJECT_KIND_LABEL } from './projectProfile'
 import { ProjectMain } from './ProjectRowMain'
 import { RegisterDialog } from './RegisterDialog'
+import type { RowChat } from './rowChat'
 
 export type ProjectCardItem = Extract<ChatItem, { kind: 'project' }>
 type Draft = ProjectCardItem['proj']
@@ -45,13 +47,13 @@ function Preview({ p }: { p: Draft }) {
   const folder = `${p.parent.replace(/\/+$/, '')}/${folderNameOf(p.title)}`
   return (
     <AskBox label={t('홈 › 프로젝트', 'Home › Projects')} ui="만들 프로젝트">
-      <div className="hp-row ac-proj-row"><ProjectMain id={p.title} title={p.title} kind="research" question={p.goal} /></div>
+      <div className="hp-row ac-proj-row"><ProjectMain id={p.title} title={p.title} kind={PROJECT_KIND_LABEL.research} question={p.goal} /></div>
       <FolderLine path={folder} tag={t('새 폴더', 'New folder')} />
     </AskBox>
   )
 }
 
-export function ProjectCard({ chat, it, onError, dock, pager }: { chat: Chat; it: ProjectCardItem; onError(m: string): void; dock?: boolean; pager?: React.ReactNode }) {
+export function ProjectCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: ProjectCardItem; onError(m: string): void; dock?: boolean; pager?: React.ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -104,7 +106,7 @@ export function ProjectCard({ chat, it, onError, dock, pager }: { chat: Chat; it
         ]} />
       {/* 카드는 떠 있는 상자 안이라 창은 body에 (위치가 카드에 묶이지 않게) */}
       {editing && createPortal(
-        <RegisterDialog sandbox={list.data?.sandbox} all={list.data?.researches ?? []} draft={{ title: it.proj.title, parent: it.proj.parent, ...(it.proj.goal && { goal: it.proj.goal }) }}
+        <RegisterDialog sandbox={list.data?.sandbox} single draft={{ title: it.proj.title, parent: it.proj.parent, ...(it.proj.goal && { goal: it.proj.goal }) }}
           onClose={() => setEditing(false)} onRegistered={(rid) => { setEditing(false); void registered(rid) }} />, document.body)}
     </AskFrame>
   )

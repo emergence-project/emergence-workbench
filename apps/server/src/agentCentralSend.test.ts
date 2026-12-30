@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AUTO_SEND_MAX, CENTRAL_BRIEF, CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { FeedbackCardChats } from './agentFeedbackCardChats.js'
-import { MAIN_TASK } from './agentMainChat.js'
+import { mainTask } from './agentMainChat.js'
 import { RELAY_HEAD } from './agentRelay.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { mergeGuard, type MergeRisk } from './highRisk.js'
@@ -120,7 +120,7 @@ describe('중앙이 어느 대화에나 보내기', () => {
     chats.openMain(id)
     await vi.waitFor(() => expect(kids()).toHaveLength(4))
     await idle(chats, id)
-    expect(kids().filter((p) => p.includes(MAIN_TASK))).toHaveLength(1)
+    expect(kids().filter((p) => p.includes(mainTask('ko')))).toHaveLength(1)
     expect(chats.get(id).unopened).toBeUndefined()
   })
 
