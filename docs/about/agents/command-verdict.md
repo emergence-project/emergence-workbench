@@ -27,6 +27,7 @@ code:
   - packages/core/src/chat-evaluates.ts
   - packages/core/src/chat-gh.ts
   - packages/core/src/chat-known.ts
+  - packages/core/src/chat-less.ts
   - packages/core/src/chat-loopback.ts
   - packages/core/src/chat-once.ts
   - packages/core/src/chat-place.ts
@@ -45,6 +46,7 @@ code:
 ---
 <!-- ko -->
 - **하는 일로 나누기**(10/28): 앱은 명령을 **읽기**(ls · cat · grep · git log, 프로젝트와 등록한 폴더 안) · **편집**(sed -i · mv, 읽는 프로그램의 쓰는 옵션 `less -o` · `file -C`도) · **삭제**(rm · 고친 것 버리기) · **실행**(python · julia · pnpm test, 모르는 명령도) · **웹 보기**(웹 검색 · 페이지 읽기, 그리고 `gh`로 읽기만 하는 명령) · **외부**(폴더 밖 · git push · `gh`로 쓰기 · 설치 · 내려받기)로 나눕니다.
+  - `less` · `more`는 아는 옵션만 읽기로 둡니다(12/30). 그 밖의 인자는 셸 명령을 돌릴 수 있다고 보아 실행으로 나누고, 읽지 못한 명령으로 묻습니다. 시작할 때 돌릴 명령(`+!…`)과 열쇠 설정(`--lesskey-src` · `-k`)이 그렇습니다. 흔한 옵션과 `+F` · `+G` · `+/글` · `+10`은 전처럼 읽기입니다. 값을 모르는 낱말(`less $x` · `xargs less`)은 아직 묻지 않습니다.
 - **gh 읽기**(11/26): `gh pr view` · `gh pr checks` · `gh pr list` 같은 보기 · 목록 · GET은 전에는 모두 「외부」라 그때마다 물었습니다. 이제는 글자 그대로 적은 읽기 명령이고, 출력이 화면이나 읽기만 하는 프로그램(`tail` · `grep` · `jq` …)으로만 갈 때 「웹 보기」로 봅니다. 변수 · 치환이 든 것, `| sh`처럼 받아 온 글을 돌리는 것, 파일에 쓰는 것, 다른 주소로 보내는 것은 전처럼 「외부」입니다.
 - **값을 모르는 변수**(11/26): 값을 알 수 없는 변수가 `find` · `fd` · `git` · `sed`의 인자 맨 앞에 오면(`find . $x` · `git log $branch`) 무엇이 될지 몰라 「외부」로 한 번 묻습니다. 값이 `-delete`면 지우고 `-i`면 파일을 고치기 때문입니다. 그 줄에 글자 그대로 적은 값(`x=a`), 글자로 시작하는 낱말만 도는 반복 변수(`for f in src/*.ts`), 낱말 가운데의 변수(`src/$f`), `find -name "$pat"`처럼 값 자리의 변수는 묻지 않습니다.
   - `xargs`가 붙이는 낱말도 값을 모르는 낱말입니다(12/28). 붙는 낱말에 따라 파일을 쓸 수 있는 프로그램은 읽기로 보지 않고 묻습니다. 붙는 낱말이 `awk`의 코드가 되는 줄(`echo x | xargs awk`)도 묻습니다(12/29). 붙는 낱말이 하는 일을 바꾸지 못하는 줄(`ls | xargs wc -l`)은 묻지 않습니다. `xargs` 뒤의 명령에서도 작은따옴표 안의 `$`는 변수로 보지 않습니다(`ls | xargs awk '{print $1}'`, 12/30).
@@ -124,6 +126,7 @@ code:
 
 <!-- en -->
 - **Sorted by what they do** (10/28): the app sorts commands into **read** (ls, cat, grep, git log, inside the project and registered folders), **edit** (sed -i, mv, and writing options of reading programs such as `less -o` and `file -C`), **delete** (rm, discarding changes), **run** (python, julia, pnpm test, unknown commands too), **web view** (web search, reading pages, and read-only `gh` commands) and **outside** (outside the folders, git push, writing with `gh`, installing, downloading).
+  - `less` and `more` count as reads only with options the app knows (12/30). Any other argument is taken as one that can run a shell command: the line counts as run and asks as a command not read. Examples are commands to run at the start (`+!…`) and key settings (`--lesskey-src`, `-k`). Common options, `+F`, `+G`, `+/text` and `+10` stay reads. Words of unknown value (`less $x`, `xargs less`) do not ask yet.
 - **Reading with gh** (11/26): views, lists and GETs such as `gh pr view`, `gh pr checks` and `gh pr list` used to count as "outside" and asked every time. Now a read command written out literally, whose output goes only to the screen or to read-only programs (`tail`, `grep`, `jq` …), counts as "web view". Ones with variables or substitutions, ones that run fetched text like `| sh`, ones that write files and ones that send to another address stay "outside".
 - **Variables of unknown value** (11/26): when a variable of unknown value comes first in the arguments of `find`, `fd`, `git` or `sed` (`find . $x`, `git log $branch`), the app cannot tell what it becomes and asks once as "outside": as `-delete` it deletes, as `-i` it edits files. A value written literally on that line (`x=a`), a loop variable over words that start with letters (`for f in src/*.ts`), a variable inside a word (`src/$f`) and a variable in a value position such as `find -name "$pat"` do not ask.
   - Words that `xargs` adds are words of unknown value too (12/28). A program that can write a file depending on the added words does not count as a read and asks. A line where the added words become the code of `awk` (`echo x | xargs awk`) asks too (12/29). A line where the added words cannot change what the program does (`ls | xargs wc -l`) does not ask. In the command after `xargs` too, a `$` inside single quotes is not read as a variable (`ls | xargs awk '{print $1}'`, 12/30).
