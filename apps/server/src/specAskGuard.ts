@@ -33,8 +33,8 @@ export async function refuseRawAsks(dir: string, branch: string): Promise<void> 
     if (ids.length) found.push(`${rel} ${ids.join(' · ')}${at}`)
   }
   const isDoc = (rel: string) => rel.endsWith('.md') && !rel.endsWith('/README.md') && DIRS.includes(path.posix.dirname(rel))
-  // 아직 올리지 않은 커밋도 함께 올라가 이력에 남는다: 뒤의 커밋에서 지운 원문도 본다
-  for (const sha of (await git(dir, ['rev-list', 'HEAD', ...refs.map((r) => `^${r}`), '--', ...DIRS])).split('\n').filter(Boolean)) {
+  // 아직 올리지 않은 커밋도 함께 올라가 이력에 남는다: 뒤의 커밋에서 지운 원문도 본다. git 폴더가 아니면 올릴 커밋이 없다
+  if (fs.existsSync(path.join(dir, '.git'))) for (const sha of (await git(dir, ['rev-list', 'HEAD', ...refs.map((r) => `^${r}`), '--', ...DIRS])).split('\n').filter(Boolean)) {
     const files = (await git(dir, ['-c', 'core.quotePath=false', 'diff-tree', '--root', '--no-commit-id', '--name-only', '-r', '-m', sha, '--', ...DIRS])).split('\n')
     for (const rel of new Set(files.filter(isDoc))) await check(await shown(sha, rel), rel, t(` (커밋 ${sha.slice(0, 7)}. 올리지 않은 커밋에서도 빼야 합니다)`, ` (commit ${sha.slice(0, 7)}: take it out of the commits that are not pushed yet too)`))
   }
