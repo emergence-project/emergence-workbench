@@ -6,7 +6,7 @@ import type { AppOptions } from '../app.js'
 import type { AppPassword } from '../appPassword.js'
 import type { ConceptIndex } from '../conceptIndex.js'
 import type { DeviceHub } from '../deviceServer.js'
-import type { AppDocRetried } from '@rw/core/contract/appDocs'
+import type { AppDocRetried, SpecAskBody, SpecAsked } from '@rw/core/contract/appDocs'
 import type { DeviceHelper, Devices } from '@rw/core/contract/devices'
 import type { EntrustGoal } from '@rw/core/contract/entrust'
 import type { GithubAccount } from '../githubAccount.js'
@@ -62,6 +62,8 @@ export interface RouteContext {
   goalCheck?: (path: string, run: string, live: () => boolean) => Promise<EntrustGoal | null>
   /** 막힌 앱 문서 PR을 번호로 다시 시도한다 (registerAppDocs가 채우고 대화의 docRetry만 부른다) */
   docRetry?: (number: number) => Promise<AppDocRetried>
+  /** 명세의 물음을 개인 저장소에 적는다 (registerAppDocs가 채우고 대화의 specAsk만 부른다) */
+  specAsk?: (b: SpecAskBody) => SpecAsked
   /** 서버 쪽 기기 알림 (deviceServer.ts). 기기 관리(routes/devices.ts)와 피드백 돕기의 맡기기(routes/agentChats.ts)가 함께 쓴다: hubOf로 */
   deviceHub?: DeviceHub
   /** 기기 관리가 보이는 서버와 기기 목록 (routes/devices.ts가 채운다. 읽기만 하는 routes/settingsNow.ts가 함께 쓴다) */

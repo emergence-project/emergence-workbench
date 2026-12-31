@@ -12,6 +12,7 @@ import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { groupRoomNow, installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { registerReviewTools } from './mcpReview.js'
 import { registerPrClose } from './mcpPrClose.js'
+import { registerSpecAsk } from './mcpSpecAsk.js'
 import { mockupAnswerText } from './agentMockupText.js'
 import { allChats, CHAT_FIND, registerCentralReadTools, registerGhRead, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
 import { registerRequestClose, registerTalkTools, registerWakeTool } from './mcpTalk.js'
@@ -90,6 +91,7 @@ export function registerChatTools(server: McpServer, o: {
     })
     if (get) registerGhRead(server, get, 'app')
     registerPrClose(server, post, opts.appChat)
+    registerSpecAsk(server, post, opts.appChat)
     // 시안 카드 (11/30 사용자 결정 「시안 승인은 사용자만」, agentMockupAsk.ts): 카드를 열고 사용자가 답할 때까지 짧게 거듭 묻는다
     server.registerTool('mockup_ask', {
       title: 'Ask the user to choose a mockup',

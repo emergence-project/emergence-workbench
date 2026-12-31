@@ -106,8 +106,17 @@ export function mergeDoc(base: string, mine: string, theirs: string): { text: st
   return { text: out.join('\n'), missed }
 }
 
+/** 직접 쓴 답을 공개 명세에 옮기기 전의 말 (spec-talk.ts): 맡은 대화가 공개해도 되는 한 문장으로 바꾼다 */
+export const TALK_SET = '정함'
+const SET_LINE = new RegExp(`^- (Q\\d+)\\. ${TALK_SET} \\(\\d{4}-\\d{2}-\\d{2}\\)$`), RESULT_LINE = /^[-*][ \t]+(?:\*\*)?(Q\d+)\..*\(\d{4}-\d{2}-\d{2}\)$/
+/** 앱이 새로 적은 「정함」 줄을 맡은 대화가 결과의 문장으로 바꾼 것은 그 줄을 넣은 것이다: 그 물음의 줄을 앱이 적은 줄로 읽는다 */
+function resultsAsSet(base: string, mine: string, now: string): string {
+  const had = new Set(base.split('\n').map((l) => l.trim())), set = new Map(mine.split('\n').flatMap((l) => { const id = SET_LINE.exec(l.trim())?.[1]; return id && !had.has(l.trim()) ? [[id, l] as const] : [] }))
+  return set.size ? now.split('\n').map((l) => set.get(RESULT_LINE.exec(l.trimEnd())?.[1] ?? '') ?? l).join('\n') : now
+}
 /** base → mine으로 바꾼 것이 now에 들어 있는가: 더한 줄이 있고 뺀 줄이 없다. 다른 줄이 함께 바뀌었어도 된다 */
-export function hasChange(base: string, mine: string, now: string): boolean {
+export function hasChange(base: string, mine: string, theirs: string): boolean {
+  const now = resultsAsSet(base, mine, theirs)
   const count = (t: string) => { const m = new Map<string, number>(); for (const l of t.split('\n')) { const k = l.trim(); if (k) m.set(k, (m.get(k) ?? 0) + 1) } return m }
   const a = count(base), b = count(mine), c = count(now), of = (m: Map<string, number>, l: string) => m.get(l) ?? 0
   const lines = [...new Set([...a.keys(), ...b.keys()])].filter((l) => of(a, l) !== of(b, l))

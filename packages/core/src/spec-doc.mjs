@@ -339,19 +339,27 @@ function readBrief(body) {
 }
 
 const NONE = /^없음(?:[.\s(]|$)/
+/** 토의를 개인 저장소에 둔 물음이 답을 받기 전의 말 (spec-talk.ts) */
+export const TALK_WAIT = '답 기다림'
 
 /**
  * 물음의 줄들: 번호 줄(`- Q1. …`)과 그 아래의 `배경:` · `고르기: 여럿`(함께 고를 수 있는 물음) · `추천: 이름 · 이름`(여럿을 고르는 물음의 추천) · `선택: 이름 — 설명`(하나를 고르는 물음은 첫째가 추천) · `답:` 줄.
  * `장점:` · `단점:` · `영향:` 줄은 바로 위 선택의 것이다. 적히지 않은 것은 넣지 않는다. 번호가 없는 줄은 설명이라 물음으로 세지 않는다.
- * 명세 · 목표의 「정할 것」과 할 일 파일(dev-status.mjs)이 같은 꼴을 쓴다
+ * 명세 · 목표의 「정할 것」과 할 일 파일(dev-status.mjs)이 같은 꼴을 쓴다.
+ * 토의를 개인 저장소에 둔 물음(spec-talk.ts)은 한 줄뿐이다: `- Q1. 답 기다림`, 답한 뒤에는 `- Q1. 정한 결과 (날짜)`. 아래에 물음의 줄이 있으면 원문으로 적은 물음이다
  */
 export function questionLines(text) {
   const out = []
   for (const l of text.split('\n')) {
     const item = /^[-*][ \t]+(?:\*\*)?(Q\d+)\.(?:\*\*)?[ \t]*(.*)$/.exec(l)
-    if (item) { out.push({ id: item[1], text: plain(item[2]), answer: null, background: null, options: [] }); continue }
+    if (item) {
+      const said = plain(item[2]), set = /^(\S.*?)[ \t]*\((\d{4}-\d{2}-\d{2})\)$/.exec(said)
+      out.push({ id: item[1], text: set ? set[1] : said, answer: set ? `${set[2]} · ${set[1]}` : null, background: null, options: [], ...((set || said === TALK_WAIT) && { talk: true }) })
+      continue
+    }
     const sub = /^\s+(?:[-*][ \t]+)?(배경|고르기|추천|선택|장점|단점|영향|답):[ \t]*(.*)$/.exec(l), q = out.at(-1), v = sub?.[2].trim()
     if (!q || !v) continue
+    if (q.talk) { if (q.answer) { q.text = `${q.text} (${q.answer.slice(0, 10)})`; q.answer = null } delete q.talk }
     if (sub[1] === '답') q.answer = v
     else if (sub[1] === '배경') q.background = v
     else if (sub[1] === '고르기') { if (/^여럿/.test(v)) q.multi = true }

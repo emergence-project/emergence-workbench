@@ -10,8 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { addTodo, approveIdea, cancelDoc, changedAfterApproval, doneTodo, hasChange,
-  mergeDoc, newPrivate, PROTECTED_LIST_FILE, readTodo, sameSpec, TODO_FILE, withBody, type Reviewed, type Tried,
-} from '@rw/core'
+  mergeDoc, newPrivate, PROTECTED_LIST_FILE, readTodo, sameSpec, TODO_FILE, withBody, type Reviewed, type Tried } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocRetried, AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
@@ -24,6 +23,7 @@ import { approvedOn, approveStep, bundleKey, bundleMoved, bundleStep, recordTold
 import { appBranch, type AppWork } from './appWorktree.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
+import { keepWords, refuseRawChange, type SpecTalks } from './specTalks.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 
 export type { DocChat, DocChats } from './appDocsJob.js'
@@ -32,6 +32,7 @@ export interface WriteDeps {
   docs: Pick<AppDocsReader, 'now' | 'prsOn' | 'prOpen' | 'list' | 'texts'>
   work: AppWork
   configDir: string
+  /** 명세의 물음과 답의 원문을 두는 곳 (specTalks.ts) */ talks?: Pick<SpecTalks, 'answer'>
   chats?: () => DocChats | undefined
   /** GitHub에 닿는가. 닿지 않으면 두었다가 다음에 보낸다 */
   online?: () => Promise<boolean>
@@ -252,8 +253,8 @@ export function appDocsWriter(d: WriteDeps) {
     }
     const cur = await need(b.path, b.from), spec = specOf(cur)
     if (b.op === 'answer' || b.op === 'answers') {
-      const { text, step } = answerStep(cur, b.op === 'answers' ? b : { path: b.path, todo: b.todo, answers: [{ id: b.id, words: b.words }] }, day)
-      return put(cur, text, step)
+      const { text, step, keep } = answerStep(cur, b.op === 'answers' ? b : { path: b.path, todo: b.todo, answers: [{ id: b.id, words: b.words }] }, day)
+      return keepWords(d.talks, b.path, keep, day, () => put(cur, text, step))
     }
     if (b.op === 'idea') {
       const text = cur.tab === 'goals' && !cur.source ? approveIdea(cur.text, b.title, b.line, day) : null
@@ -571,6 +572,7 @@ export function appDocsWriter(d: WriteDeps) {
       if (sha256(cur.text) !== seen) throw new ConflictError(t('제안한 뒤 글이 바뀌어 넣지 않았습니다', 'Not written: the doc changed after the proposal'), sha256(cur.text))
       const f = approvedFile({ path: cur.path, before: cur.text, after: withBody(cur.text, body) }, cur, today(), '에이전트가 제안한 글을 사용자가 앱에서 승인함'), secret = newPrivate(f.before, f.after)
       if (secret) throw notPublic(secret)
+      if (d.talks && specOf(cur)) refuseRawChange(f)
       if (how === 'approve') await put(cur, f.after, { did: 'words', line: `${today()} 에이전트가 제안한 글을 승인함`, permit: `${today()} 에이전트가 제안한 글을 사용자가 대화의 카드에서 보고 「승인」 단추를 누름`, ...(f.sections.length && { saved: [f.path] }) })
     }),
     /** 목표와 명세들을 묶어 승인한다 (appDocsCheck.ts approveBundle이 다른 에이전트가 본 것인지 먼저 본다). key = 사용자가 본 것의 해시 */

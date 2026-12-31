@@ -1,0 +1,129 @@
+/**
+ * 명세의 물음 · 배경 · 선택 · 답의 원문을 개인 저장소에 둔다 (2026-12-31 사용자 결정): 공개 명세에는 정한 결과만 남는다 (core spec-talk.ts).
+ * - 개인 저장소의 `spec-talks/status.yaml` 한 파일이고, 키는 「<명세 파일 이름>#Q1」이다. 개인 저장소가 없으면 이 컴퓨터의 설정 폴더에 둔다.
+ * - 파일 이름이 status.yaml인 것은 두 컴퓨터의 고침을 맨 위 키마다 합치는 규칙(feedbackMerge.ts)을 그대로 쓰기 위해서다. 답은 목록에 더하기만 해, 같은 물음에 두 컴퓨터가 답해도 둘 다 남는다.
+ * - 답했는지는 공개 명세가 정한다. 여기에는 원문만 있어, 이 파일을 고쳐도 승인이나 합치기의 판정은 달라지지 않는다.
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import YAML from 'yaml'
+import { z } from 'zod'
+import { oneLineWords, openAsks, waitLine, withTalk, type SpecQuestion, type TalkEntry } from '@rw/core'
+import type { SpecAskBody, SpecAsked } from '@rw/core/contract/appDocs'
+import { feedbackMergeFor } from './feedbackMerge.js'
+import { t } from './i18n.js'
+import { publishPaths } from './pathsync.js'
+import { assertPrivateRemote } from './personalRepo.js'
+import { rawAskError } from './specAskGuard.js'
+import { WorkbenchError } from './workbench.js'
+
+const DIR = 'spec-talks', FILE = `${DIR}/status.yaml`
+const Option = z.object({ name: z.string(), text: z.string().nullable(), pros: z.string().optional(), cons: z.string().optional(), effect: z.string().optional() })
+const Entry = z.object({
+  text: z.string(), background: z.string().optional(), multi: z.boolean().optional(), recommended: z.array(z.string()).optional(), options: z.array(Option),
+  answers: z.array(z.object({ at: z.string(), day: z.string(), words: z.string() })),
+})
+type Entries = Record<string, TalkEntry>
+
+export interface SpecTalks {
+  /** 공개 글에서 읽은 물음들에 원문을 채운다 */
+  fill<T extends SpecQuestion>(file: string, questions: readonly T[]): SpecQuestion[]
+  entry(file: string, id: string): TalkEntry | undefined
+  ask(b: SpecAskBody): SpecAsked
+  /** 답의 원문을 더한다. 돌려준 함수는 그 답을 뺀다: 공개 명세에 적지 못했을 때 */
+  answer(file: string, id: string, words: string, day: string): () => void
+  /** 아직 올리지 못한 것을 올린다 */
+  push(): Promise<void>
+}
+
+/** 앱이 main에 넣을 글 하나 (에이전트의 제안): 원문으로 새로 적은 물음이 있으면 던진다 */
+export function refuseRawChange(f: { path: string; before: string; after: string }): void {
+  const ids = openAsks(f.after, [f.before])
+  if (ids.length) throw rawAskError(`${f.path} ${ids.join(' · ')}`)
+}
+
+/** 답의 원문을 먼저 적고 run(공개 글에 적기)을 한다. 공개 글에 적지 못하면 원문을 도로 뺀다 */
+export async function keepWords<T>(talks: Pick<SpecTalks, 'answer'> | undefined, file: string, keep: readonly { id: string; words: string }[], day: string, run: () => Promise<T>): Promise<T> {
+  const undo: (() => void)[] = []
+  try {
+    for (const k of keep) {
+      if (!talks) throw new WorkbenchError(409, t('이 앱에는 명세의 토의를 둘 곳이 없습니다', 'This app has no place to keep spec discussions'))
+      undo.push(talks.answer(file, k.id, k.words, day))
+    }
+    return await run()
+  } catch (e) { for (const f of undo) f(); throw e }
+}
+
+/** personal = 개인 저장소의 사본. publish는 시험이 바꾼다 */
+export function specTalks(o: { configDir: string; personal?: string | undefined; publish?: ((root: string) => Promise<unknown>) | undefined; now?: () => Date; warn?: (m: string) => void }): SpecTalks {
+  const root = o.personal ?? o.configDir, file = path.join(root, FILE), now = o.now ?? (() => new Date())
+  const publish = o.publish ?? (async (dir: string) => { await assertPrivateRemote(dir); await publishPaths(dir, [DIR], { message: 'Update spec discussions', merge: true, mergeText: feedbackMergeFor }) })
+  const warn = o.warn ?? ((m: string) => console.warn(m))
+  // 앱이 꺼진 사이 올리지 못한 것이 있을 수 있어 처음에는 올릴 것이 있다고 본다
+  let unsent = !!o.personal, busy: Promise<void> | undefined, had: { stamp: string; all: Entries } | undefined
+  const keyOf = (p: string, id: string) => `${path.posix.basename(p, '.md')}#${id}`
+
+  /** 읽지 못하면 던진다: 읽지 못한 파일에 덮어쓰지 않는다 */
+  function read(): Entries {
+    let st: fs.Stats
+    try { st = fs.statSync(file) } catch { return {} }
+    const stamp = `${st.mtimeMs}:${st.size}:${st.ino}`
+    if (had?.stamp !== stamp) had = { stamp, all: z.record(z.string(), Entry).parse(YAML.parse(fs.readFileSync(file, 'utf8')) ?? {}) }
+    return had.all
+  }
+  let told = false
+  const shown = (): Entries => {
+    try { const all = read(); told = false; return all } catch (e) {
+      if (!told) warn(`명세의 토의를 읽지 못했습니다: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`)
+      told = true
+      return {}
+    }
+  }
+  function write(key: string, make: (was: TalkEntry | undefined) => TalkEntry): void {
+    let all: Entries
+    try { all = read() } catch { throw new WorkbenchError(409, t('명세의 토의를 둔 파일을 읽지 못해 적지 않았습니다. 개인 저장소의 spec-talks/status.yaml을 확인해 주세요', 'Nothing was written, because the file with the spec discussions cannot be read. Check spec-talks/status.yaml in your personal repository')) }
+    const next = { ...all, [key]: make(all[key]) }
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(`${file}.tmp`, YAML.stringify(next, { lineWidth: 0 }), { mode: 0o600 })
+    fs.renameSync(`${file}.tmp`, file)
+    had = undefined
+    if (o.personal) { unsent = true; void push() }
+  }
+  function push(): Promise<void> {
+    if (busy) return busy
+    if (!unsent || !o.personal || !fs.existsSync(file)) return Promise.resolve()
+    unsent = false
+    busy = Promise.resolve(publish(o.personal)).then(() => undefined, (e: unknown) => { unsent = true; warn(`명세의 토의를 개인 저장소에 올리지 못했습니다. 다시 해 봅니다: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`) }).finally(() => { busy = undefined })
+    return busy
+  }
+
+  return {
+    push,
+    entry: (p, id) => { const all = shown(), key = keyOf(p, id); return Object.hasOwn(all, key) ? all[key] : undefined },
+    fill: (p, questions) => {
+      if (!questions.some((q) => q.talk)) return [...questions]
+      const all = shown()
+      return questions.map((q) => {
+        const key = keyOf(p, q.id ?? ''), talk = q.talk && Object.hasOwn(all, key) ? all[key] : undefined
+        return q.talk && !talk && !q.answer ? { ...q, background: t('이 물음의 글이 이 컴퓨터에 없습니다. 개인 저장소를 받은 뒤에 보입니다.', 'The text of this question is not on this computer. It appears after the personal repository is pulled.') } : withTalk(q, talk)
+      })
+    },
+    ask(b) {
+      const line = (s: string | undefined) => (s === undefined ? undefined : oneLineWords(s))
+      write(keyOf(b.path, b.id), (was) => {
+        if (was?.answers.length) throw new WorkbenchError(409, t(`이미 답한 물음입니다: ${b.id}. 새 번호로 물으세요`, `${b.id} is already answered. Ask with a new number`))
+        return {
+          text: oneLineWords(b.question), ...(b.background && { background: b.background.trim() }), ...(b.multi && { multi: true }), ...(b.recommended?.length && { recommended: b.recommended.map(oneLineWords) }),
+          options: (b.options ?? []).map((x) => { const pros = line(x.pros), cons = line(x.cons), effect = line(x.effect); return { name: oneLineWords(x.name), text: line(x.text) ?? null, ...(pros && { pros }), ...(cons && { cons }), ...(effect && { effect }) } }),
+          answers: [],
+        }
+      })
+      return { line: waitLine(b.id), shared: !!o.personal }
+    },
+    answer(p, id, words, day) {
+      const key = keyOf(p, id), at = now().toISOString(), mine = { at, day, words }
+      write(key, (was) => { if (!was) throw new WorkbenchError(409, t('이 물음의 글이 이 컴퓨터에 없어 답을 적지 않았습니다', 'The text of this question is not on this computer, so the answer was not written')); return { ...was, answers: [...was.answers, mine] } })
+      return () => write(key, (was) => ({ ...was!, answers: was!.answers.filter((a) => a.at !== at || a.words !== words) }))
+    },
+  }
+}

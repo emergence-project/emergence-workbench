@@ -1,0 +1,66 @@
+// 토의를 개인 저장소에 떼어 둔 물음 (2026-12-31 사용자 결정): 공개 글에는 번호와 정한 결과만 있다
+import { describe, expect, it } from 'vitest'
+import { hasChange, openAsks, publicResult, readSpecDoc, settleTalk, TALK_SET, waitLine, withTalk, type TalkEntry } from './index.js'
+
+const FILE = '.agents/specs/200-x.md'
+const spec = (asks: string) => `---\narea: 가\n---\n# 200 보기\n\n## 1. 목표\n\n글.\n\n## 4. 정할 것\n\n${asks}\n\n## 5. 계획\n\n글\n`
+const asks = (text: string) => readSpecDoc(text, { file: FILE }).questions
+const talk: TalkEntry = { text: '무엇으로 할까요?', background: '배경', options: [{ name: '가', text: '하나' }, { name: '나', text: null }], answers: [] }
+
+describe('공개 글의 한 줄', () => {
+  it('「답 기다림」은 답하지 않은 물음이고, 결과와 날짜가 적히면 답한 물음이다', () => {
+    expect(asks(spec(waitLine('Q1')))).toMatchObject([{ id: 'Q1', talk: true, answer: null }])
+    const done = settleTalk(spec(waitLine('Q1')), 'Q1', '가', '2026-12-31')!
+    expect(done).toContain('\n- Q1. 가 (2026-12-31)\n')
+    expect(asks(done)).toMatchObject([{ id: 'Q1', talk: true, answer: '2026-12-31 · 가' }])
+  })
+  it('옛 물음은 지금처럼 읽는다: 아래에 줄이 딸린 것도, 날짜로 끝나는 것도', () => {
+    expect(asks(spec('- Q1. 하나?\n  - 선택: 가\n  - 답: 2026-12-25 · 가'))).toMatchObject([{ text: '하나?', answer: '2026-12-25 · 가' }])
+    const dated = asks(spec('- Q1. 이 날까지인가요 (2026-12-25)\n  - 선택: 네'))[0]!
+    expect([dated.talk, dated.answer, dated.options.length]).toEqual([undefined, null, 1])
+    expect(settleTalk(spec('- Q1. 하나?'), 'Q1', '가', '2026-12-31')).toBeNull()
+  })
+  it('없는 번호와 겹친 번호에는 적지 않는다', () => {
+    expect(settleTalk(spec(waitLine('Q1')), 'Q2', '가', '2026-12-31')).toBeNull()
+    expect(settleTalk(spec(`${waitLine('Q1')}\n${waitLine('Q1')}`), 'Q1', '가', '2026-12-31')).toBeNull()
+  })
+})
+
+describe('공개해도 되는 결과', () => {
+  it('고른 선택지의 이름만 적고, 직접 쓴 말은 「정함」이다', () => {
+    expect(publicResult(talk, '가')).toBe('가')
+    for (const said of ['가로 하되 천천히', '가 · 나', '']) expect(publicResult(talk, said)).toBe(TALK_SET)
+    expect(publicResult({ ...talk, multi: true }, '가 · 나')).toBe('가 · 나')
+    expect(publicResult({ ...talk, multi: true }, '가 · 다른 말')).toBe(TALK_SET)
+  })
+  it('원문은 개인 저장소의 글로 채우고, 답했는지는 공개 글을 따른다', () => {
+    const said = { ...talk, answers: [{ at: '2026-12-31T01:00:00Z', day: '2026-12-31', words: '가로 하되 천천히' }] }
+    const open = asks(spec(waitLine('Q1')))[0]!, done = asks(spec('- Q1. 정함 (2026-12-31)'))[0]!
+    expect(withTalk(open, said)).toMatchObject({ text: talk.text, background: '배경', answer: null })
+    expect(withTalk(done, said).answer).toBe('2026-12-31 · 가로 하되 천천히')
+    expect(withTalk(done, undefined)).toBe(done)
+    const two = { ...said, answers: [{ at: '2026-12-31T00:00:00Z', day: '2026-12-31', words: '가' }, { at: '2026-12-31T02:00:00Z', day: '2026-12-31', words: '나' }] }
+    expect(withTalk(asks(spec('- Q1. 가 (2026-12-31)'))[0]!, two).answer).toBe('2026-12-31 · 가') // 바꾼 답을 버렸다
+  })
+})
+
+describe('새로 적은 원문 찾기', () => {
+  it('이미 공개된 글에 없던 번호의 원문만 찾는다', () => {
+    const was = spec('- Q1. 하나?')
+    expect(openAsks(spec(`- Q1. 하나?\n${waitLine('Q2')}\n- Q3. 셋?\n  - 선택: 가`), [was])).toEqual(['Q3'])
+    expect(openAsks(was, [was])).toEqual([])
+    expect(openAsks(was, ['', was])).toEqual([])
+  })
+})
+
+describe('맡은 대화가 「정함」을 결과의 문장으로 바꾼 것', () => {
+  const base = spec(waitLine('Q1')), mine = settleTalk(base, 'Q1', TALK_SET, '2026-12-31')!
+  it('앱의 답이 들어간 것으로 본다', () => {
+    expect(hasChange(base, mine, mine)).toBe(true)
+    expect(hasChange(base, mine, spec('- Q1. 천천히 바꾼다. (2026-12-31)'))).toBe(true)
+  })
+  it('아직 답 기다림이거나 다른 번호의 줄이면 들어가지 않은 것이다', () => {
+    expect(hasChange(base, mine, base)).toBe(false)
+    expect(hasChange(base, mine, spec(`${waitLine('Q1')}\n- Q2. 다른 결과 (2026-12-31)`))).toBe(false)
+  })
+})

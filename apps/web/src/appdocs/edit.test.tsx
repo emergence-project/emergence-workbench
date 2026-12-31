@@ -474,6 +474,9 @@ describe('답 · 할 일 (C15 · C43 · C49)', () => {
     expect(button(html, '결정 저장')).toContain('disabled')
     expect(html).not.toContain('공개 저장소')
     expect(board([{ ...three, options: [] }])).toContain('공개 저장소의 글에 적힙니다')
+    // 토의를 개인 저장소에 둔 물음 (12/31): 쓴 말이 공개되지 않는다고 알린다
+    const kept = board([{ ...three, options: [], talk: true }])
+    expect(kept).toContain('이 글은 공개되지 않습니다'); expect(kept).not.toContain('공개 저장소의 글에 적힙니다')
   })
   const lots = (n: number): BoardAsk => ({ ...ask, multi: true, recommended: ['항목12'], options: Array.from({ length: n }, (_, i) => ({ name: `항목${i + 1}`, text: i === 2 ? '표에 쓴다' : null })) })
   it('선택지는 여섯부터 한 줄에 적고, 열둘까지 모두 보이고, 열셋부터 찾기와 여덟만 보인다. 추천과 고른 것은 접지 않는다 (명세 177)', () => {

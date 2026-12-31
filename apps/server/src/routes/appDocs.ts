@@ -23,6 +23,7 @@ import { withRepoLock } from '../repoLock.js'
 import { openWithSystem } from '../materials.js'
 import { realGh, type RepoGh } from '../repoStatus.js'
 import { repeat } from '../scheduler.js'
+import { specTalks } from '../specTalks.js'
 import { WorkbenchError } from '../workbench.js'
 import { readProtectedList } from '../protectedList.js'
 import { fromScreen } from './claudeAccounts.js'
@@ -37,9 +38,10 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   const repo = opts.appRepo ?? opts.aboutRepo
   const root = repo?.root ?? appFile(''), admin = !!repo && !outsideApp(opts), writes = admin && !opts.sandbox && !!work
   const pending: PendingDocs = { text: (p, text, from) => writer?.pending.text(p, text, from) ?? text, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
-  const docs = appDocsReader({ root, admin, ...(writes && { pending }), running: () => readProtectedList(), work: () => registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees'), gh })
+  const talks = writes ? specTalks({ configDir: opts.configDir, personal: opts.personalDir }) : undefined
+  const docs = appDocsReader({ root, admin, ...(writes && { pending }), talks, running: () => readProtectedList(), work: () => registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees'), gh })
   const writer = writes && work ? appDocsWriter({
-    docs, work, configDir: opts.configDir, chats: () => ctx.agentChats,
+    docs, work, configDir: opts.configDir, ...(talks && { talks }), chats: () => ctx.agentChats,
     online: () => git(root, ['ls-remote', '--exit-code', 'origin', 'refs/heads/main'], { timeout: 20_000 }).then(() => true, () => false),
     refresh: () => withRepoLock(root, () => git(root, ['fetch', 'origin', 'main'])),
     ...(gh && { commentPr: prCommenter((args) => gh(root, args)) }),
@@ -49,7 +51,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   const { feedbackDir, feedbackSync } = opts
   const claims = feedbackDir && opts.feedbackPublish && feedbackSync ? oneComputer({ dir: feedbackDir, machine: machineName(), pull: feedbackSync }) : undefined
   const checker = writer && appDocsChecker({ docs, writer, configDir: opts.configDir, chats: () => ctx.agentChats, accounts: () => ctx.agentChats?.doneCheck, ...(claims && { claims }) })
-  if (writer && checker) repeat(app, { name: '앱 문서', first: 20_000, every: 60_000, run: () => docsRound(writer, checker, (m) => console.warn(m)), onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
+  if (writer && checker) repeat(app, { name: '앱 문서', first: 20_000, every: 60_000, run: async () => { void talks?.push(); await docsRound(writer, checker, (m) => console.warn(m)) }, onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
   // 앱 고치기 대화의 제안 카드 (agentGuideCard.ts): 에이전트는 카드를 열 뿐이고, write는 사용자가 카드에서 「승인」을 누른 뒤에만 불린다
   if (writer) ctx.appDocDoor = {
     read: async (_, p) => {
@@ -63,6 +65,8 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   // 에이전트의 「다시 시도」 (doc_pr_retry): 부르는 대화는 대화 쪽이 확인한다 (agentChatsAppPr.ts docRetry). 이 파일의 길은 열지 않는다
   if (checker) ctx.goalCheck = checker.goal
   if (writer) ctx.docRetry = (number) => writer.retryPr(number)
+  // 에이전트의 물음 (spec_ask): 원문을 개인 저장소에 적을 뿐이고 공개 명세는 그 대화가 고친다. 부르는 대화는 agentChatsAppPr.ts specAsk가 확인한다
+  if (talks) ctx.specAsk = (b) => talks.ask(b)
   /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
   const user = (req: FastifyRequest) => {
     if (!fromScreen(req)) throw new WorkbenchError(403, t('앱 문서는 사용자가 화면에서만 고치고 승인합니다', 'Only you can edit and approve the app documents, on the screen'))
