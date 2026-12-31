@@ -156,7 +156,7 @@ export class CentralChats extends TalkChats {
     if (tour) {
       const prompt = withActions(tourPrompt(tour, tail()), this.deps.settings?.().nextActions !== false, true)
       if (c) return this.send(c.id, m, prompt)
-      return this.get(this.openCentral(m, start, prompt, this.deps.settings?.().agent).id)
+      return this.get(this.openCentral(m, start, prompt).id)
     }
     const typed = { ...m, typed: true as const }
     if (c) return this.send(c.id, typed)
@@ -171,7 +171,9 @@ export class CentralChats extends TalkChats {
   }
 
   /** 중앙을 연다 (talk · 중앙이 없을 때의 help). 12/1 전에 보관한 옛 중앙에 남은 하위 대화 · 기다리는 앱 고치기는 첫 요약에 싣고 새 중앙으로 옮긴다 */
-  private openCentral(m: ChatMessageBody, start: CentralMessageBody['start'], tail: string, agent?: AgentKind): Stored {
+  private openCentral(m: ChatMessageBody, start: CentralMessageBody['start'], tail: string): Stored {
+    // 화면이 보인 에이전트, 없으면 새 대화의 기본 에이전트 (명세 85)
+    const agent = start?.agent ?? this.deps.settings?.().agent
     const olds = this.orphans()
     const digest = `${digestOf(olds.flatMap((o) => this.kidsOf(o.id)), olds.reduce((n, o) => n + (o.held?.length ?? 0), 0))}${this.feedbackLine()}${this.reviewLine()}`
     const made = this.create({ rid: CENTRAL_RID, ...m, ...(agent && { agent }), title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(start?.model && { model: start.model }), ...(start?.effort && { effort: start.effort }), ...(start?.account && { account: start.account }) }, {}, `${centralBrief(sandboxReady().ready, this.groupRoom())}${memoBlock(this.memoText())}\n\n${digest}\n\n${tail}`)

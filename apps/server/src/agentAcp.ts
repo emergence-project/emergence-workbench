@@ -19,7 +19,7 @@ import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type T
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { AGY_ID, agyArgs, agyRepoOk, agyToolDoc } from './agyGuard.js'
 import { AcpConnection, AcpQuiet, QUIET_MS } from './acpConnection.js'
-import { acpGuard, grokMcp, inDir, keptGuard, mergeCall, OPENCODE_ID, OPENCODE_RUNS, type AcpGuard } from './acpGuard.js'
+import { acpGuard, diffCalls, grokMcp, inDir, keptGuard, mergeCall, OPENCODE_ID, OPENCODE_RUNS, type AcpGuard } from './acpGuard.js'
 import { AcpKept, type AcpKeep, type AcpTurn } from './acpKeeper.js'
 import { blocksOf, steerFor, steerWay, type Steer } from './acpSteer.js'
 import { acpShape, type LineEnd, numbered } from './agentKeep.js'
@@ -110,8 +110,9 @@ export function callsOf(tc: Json): AcpCall[] {
   if (kind === 'delete') return (paths.length ? paths : [p]).map((f) => ({ tool: 'Bash', input: { command: `rm ${JSON.stringify(f)}` } }))
   if (kind === 'edit' || kind === 'move') {
     const files = paths.length ? paths : [p]
+    const diffs = diffCalls(raw, tc.content, p); if (diffs) return diffs
     if (typeof raw.content === 'string' && !('old_string' in raw)) return files.map((f) => ({ tool: 'Write', input: { file_path: f, content: raw.content } }))
-    return files.map((f) => ({ tool: 'Edit', input: { file_path: f, old_string: str(raw.old_string) || str(raw.oldString), new_string: str(raw.new_string) || str(raw.newString) || str(raw.patchText) } }))
+    return files.map((f) => ({ tool: 'Edit', input: { file_path: f, old_string: str(raw.old_string) || str(raw.oldString), new_string: str(raw.new_string) || str(raw.newString) || str(raw.patchText) || str(raw.diff) } }))
   }
   if (kind === 'read' || kind === 'search') return [{ tool: kind === 'search' ? 'Grep' : 'Read', input: { file_path: p, ...(kind === 'search' && { pattern: str(raw.pattern) || str(tc.title) }) } }]
   if (kind === 'fetch') return [{ tool: str(raw.query) ? 'WebSearch' : 'WebFetch', input: { url: str(raw.url) || str(raw.prompt) || str(tc.title), query: str(raw.query) } }]
@@ -255,7 +256,8 @@ function modelLister(spec: AcpSpec, configDir?: string): () => Promise<ModelChoi
       } finally { clearTimeout(timer); stopChildSurely(proc) }
     })()
     got = { at: Date.now(), list: p }
-    p.catch(() => { got = undefined })
+    // 빈 목록은 기억하지 않는다: 로그인하거나 이은 뒤에도 30분 동안 모델이 보이지 않았다
+    p.catch(() => []).then((l) => { if (!l.length && got?.list === p) got = undefined })
     return p
   }
 }
@@ -399,10 +401,10 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         if (!kept?.replay) out.push({ type: 'delta', text: chunk })
       } else if (kind === 'agent_thought_chunk' && chunk) thought += chunk
       else if (kind === 'tool_call' && guard && str(u.toolCallId)) {
-        flush()
-        merged.set(str(u.toolCallId), mergeCall(undefined, u, cwd))
-        unseen.add(str(u.toolCallId))
-        if (DONE.has(str(u.status))) { show(str(u.toolCallId)); out.push({ type: 'toolDone', id: str(u.toolCallId) }) }
+        const id = str(u.toolCallId), done = DONE.has(str(u.status))
+        flush(); merged.set(id, mergeCall(undefined, u, cwd)); unseen.add(id)
+        if (done || (spec.id === 'gemini' && u.status === 'in_progress')) show(id) // Gemini는 묻지 않는 도구를 끝날 때까지 더 알리지 않는다
+        if (done) out.push({ type: 'toolDone', id })
       } else if (kind === 'tool_call') {
         flush()
         const c = callsOf(u)[0]!

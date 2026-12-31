@@ -48,8 +48,11 @@ export abstract class AgentChatsSide extends AgentChatsView {
 
   /** 계정마다 사용량 묻기 (설정 › 에이전트 › 에이전트 계정과 기기관리의 목록이 비었거나 오래된 한도를 채울 때, routes/claudeAccounts.ts) */
   usageReader(): AgentRunner['usage'] { return this.deps.runner.usage }
-  /** 새 대화에서 고른 계정이 이 컴퓨터에 있나 */
-  hasAccount(agent: string, id: string | undefined): boolean { return knownAccount(this.deps.accounts, agent, id) }
+  /** 고른 에이전트와 계정으로 새 대화를 열 수 있나. 조용히 바꾸지 않고 까닭을 알린다 (12/1). 새 대화를 여는 길은 모두 여는 앞에 부른다: 만들고 맡기기 · 재실행 · 노트 댓글이 키 없는 Gemini를 막지 않던 것 (12/31) */
+  startable(b: { agent?: string | undefined; account?: string | undefined; cloud?: unknown }): void {
+    this.deps.keyed?.(b)
+    if (!knownAccount(this.deps.accounts, b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
+  }
   /** 대화의 계정으로 지정한 것이 쓴 만큼 돈을 낼 수 있는 계정이면 그 이유 (사용자만 고른다, routes/claudeAccounts.ts pickOk). 대화 = 있는 대화의 id나 새 대화의 갈래 */
   costlyPick(c: string | (KindChat & { agent?: string | undefined }), id: string | undefined): string | undefined {
     if (!id) return undefined

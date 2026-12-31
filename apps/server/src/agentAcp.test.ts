@@ -95,7 +95,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
   log({ method: m.method, params: m.params, ...(m.method === 'initialize' && { codexPath: process.env.CODEX_PATH ?? null, node: process.argv[0], geminiKey: process.env.GEMINI_API_KEY ?? null, geminiSettings: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH ?? null }) })
   const reply = (result) => send({ id: m.id, result })
   if (m.method === 'initialize') return reply({ protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, mcpCapabilities: { http: true } } })
-  if (m.method === 'session/new') return reply({ sessionId: 's-new', modes: { currentModeId: 'auto', availableModes: [{ id: 'read-only' }, { id: 'auto' }] }, models: { currentModelId: 'm1', availableModels: [{ modelId: 'm1', name: 'M one' }] } })
+  if (m.method === 'session/new') return reply({ sessionId: 's-new', modes: { currentModeId: 'auto', availableModes: [{ id: 'read-only' }, { id: 'auto' }, { id: 'default' }] }, models: { currentModelId: 'm1', availableModels: [{ modelId: 'm1', name: 'M one' }] } })
   // 새 규약: 모드 · 모델 · 깊이를 설정 칸으로 정하는 세션 (s-opt). set_model · set_mode는 없다
   if (m.params?.sessionId === 's-opt' && (m.method === 'session/load' || m.method === 'session/set_config_option')) {
     if (m.params.configId) opt[m.params.configId] = m.params.value

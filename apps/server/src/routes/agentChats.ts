@@ -235,6 +235,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     opened: { ...(appWork && { app: appWork }), ...(apps && { apps }) },
     ...(ctx.opts.feedbackDir && { feedback: { dir: ctx.opts.feedbackDir, written: () => ctx.feedbackWritten?.(), ...(claims && { claims }), elsewhere: () => !!remoteServer(ctx.opts), helpers: { free: () => hubOf(ctx).free(), assign: (name, keys) => hubOf(ctx).assign(name, keys), unstarted: () => hubOf(ctx).unstarted() } } }),
     settings: () => registry.agents,
+    keyed: (b) => { keyForNew(b, registry.configDir, !!runner) },
     chatStart: (rid) => {
       const own = registry.chatStart(rid)
       // 고른 뒤에 목록에서 뺀 에이전트: 열 수 없으니 권한만 따른다
@@ -391,9 +392,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
   uploads.sweep()
   app.post('/api/agent-chats', { bodyLimit: C.CHAT_BODY_MAX, ...replies(C.ChatOne) }, async (req): Promise<C.ChatOne> => {
-    const b = keyForNew(parseBody(C.NewChatBody, req.body), registry.configDir, !!runner)
-    // 고른 계정이 이 컴퓨터(대화가 도는 곳)에 없으면 조용히 바꾸지 않고 알린다 (12/1)
-    if (!chats.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
+    const b = parseBody(C.NewChatBody, req.body)
+    chats.startable(b)
     pickOk(req, chats.costlyPick({ rid: b.rid, agent: b.agent }, b.account), device)
     cloudOk(req, b.cloud, device)
     // 화면의 누름이 아니면(스크립트 · 다른 도구) 누가 열었는지 적지 않는다
