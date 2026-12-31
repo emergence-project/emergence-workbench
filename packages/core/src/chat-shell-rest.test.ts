@@ -174,6 +174,27 @@ describe('섞이고 겹친 글', () => {
       // 셸이 받는 본문과, 주석이라 히어독이 아닌 것은 센다
       for (const c of [`sh <<'EOF'\n${body}\nEOF`, `cat <<'EOF' | sh\n${body}\nEOF`, `cat <<'EOF' |\n${body}\nEOF\nsh`, `ls # <<'EOF'\n${body}\nEOF`, `eval "$(cat <<'EOF'\n${body}\nEOF\n)"`, `echo "<<'EOF'\n"\n${body}\nEOF`]) expect(readings(c, 0).unread, c.slice(0, 40)).toBe(true)
     })
+    // 12/31 피드백: 시안 파일을 쓰고 sed 를 돌리는 줄이 코드의 items.push( 때문에 「강제 푸시」로 막혔다
+    it('다 읽지 못한 줄도, 셸로 돌 길이 없는 파일에 적는 본문의 낱말만으로는 막지 않는다', () => {
+      const odd = `> ${N}${words(90, 'w')}${E} b\nit's`
+      const after = "sed 's/a/b/' x.mjs > y.mjs\nnode m/a.mjs\ngit status --short"
+      const line = (body: string, rest = after, head = "mkdir -p m\ncat > m/a.mjs <<'EOF'") => `${head}\n${odd}\n${body}\nEOF\n${rest}`
+      for (const word of ['items.push(card)', 'const branch = 1', 'form.reset()', "const p = 'workbench/a'"]) {
+        expect(readings(line(word), 0).unread, word).toBe(true)
+        for (const run of [neverBypass, neverBypassBoxed]) {
+          expect(run(line(word)), word).toBeUndefined()
+          expect(run(line(word, after, "tee m/a.md <<'EOF' > /dev/null")), word).toBeUndefined()
+        }
+      }
+      // 본문 밖의 rm 은 전과 같다: 격리가 걸린 대화만 지나간다
+      expect(neverBypassBoxed(line('items.push(1)', `${after}\nrm -f y.mjs`))).toBeUndefined()
+      expect(neverBypass(line('items.push(1)', `${after}\nrm -f y.mjs`))).toBe('rm-outside-temp')
+      // 나머지 줄에 막는 일이 있으면 그대로 막는다
+      for (const rest of ['git push --force origin x', 'git pu""sh --for""ce origin x', 'f=--force; git push origin x $f', 'echo $(git push -f)', "sh -c 'git push -f'"]) expect(neverBypass(line('items.push(1)', `sed p x\n${rest}`)), rest).toBe('force-push')
+      // 적은 파일이 셸로 돌 수 있거나, 본문을 셸이 읽거나, 구분자에 따옴표가 없으면 빼지 않는다
+      for (const rest of ['sh m/a.mjs', 'ba"s"h m/a.mjs', '. m/a.mjs', 'source m/a.mjs', '$S m/a.mjs', 'X=1 $S m/a.mjs', 'env $S m/a.mjs', '`echo $S` m/a.mjs', './m/a.mjs', 'chmod +x m/a.mjs', 'cp m/a.mjs .git/hooks/pre-commit', 'git -c core.hooksPath=m status']) expect(neverBypass(line('items.push(1)', `sed p x\n${rest}`)), rest).toBe('force-push')
+      for (const head of ["cat > m/a.sh <<'EOF'", "cat > m/a <<'EOF'", 'cat > m/a.mjs <<EOF', "bash <<'EOF'", "cat <<'EOF' | sh", "cat() { sh; }\ncat > m/a.mjs <<'EOF'"]) expect(neverBypass(line('items.push(1)', 'sed p x', head)), head).toBe('force-push')
+    })
   })
   it.each([['neverBypass', neverBypass], ['writesFiles', writesFiles], ['commandKind', (c: string) => commandKind(c, o)], ['treeGits', treeGits]] as [string, (c: string) => unknown][])('끝을 모르는 이름이 겹쳐도 오래 걸리지 않는다: %s', (_, run) => {
     let c = 'ls'

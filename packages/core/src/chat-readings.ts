@@ -381,16 +381,18 @@ function bodySubstitutions(body: string): string[] {
  * 새 읽기(quoteReadings)에 넣을 글과, 따로 떼어 읽을 히어독 본문 (명세 128). 따옴표 친 구분자의 본문은 글자 그대로라 그 안의 따옴표가 뒤의 줄과 짝을 이루지 않는다.
  * 커밋 · PR 글, 셸 스크립트가 아닌 파일, 파이썬 · node 로 가는 본문은 셸로 돌지 않으니 읽지 않는다. 원래 읽기는 전처럼 본문을 모두 본다. 끝을 모르는 묶음이 나오면 거기서 멈춘다
  */
-function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
+function apartBodies(cmd0: string, filesOnly = false): { cmd: string; bodies: string[] } {
   if (!/<<-?[ \t]*['"\w]/.test(cmd0)) return { cmd: cmd0, bodies: [] }
   let cmd = cmd0
   const bodies: string[] = []
   let tried = 0
   // 지금 명령의 처음
   let start = 0
+  // filesOnly 에서 빼지 않는 히어독을 만났다: 그 본문의 따옴표가 뒤의 짝을 바꾸니 거기서 멈춘다
+  let stop = false
   const drop = (at: number) => {
-    const x = ++tried > BODIES_MAX ? null : withoutBody(cmd, at, true)
-    if (x === null) return
+    const x = ++tried > BODIES_MAX ? null : withoutBody(cmd, at, !filesOnly)
+    if (x === null) { stop = filesOnly; return }
     const open = /^<<-?[ \t]*\w/.test(cmd.slice(at, at + 80))
     const nl = cmd.indexOf('\n', at)
     const body = cmd.slice(nl + 1, nl + 1 + cmd.length - x.length)
@@ -398,6 +400,7 @@ function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
     // 본문을 받는 명령 하나: 뒤의 이음표까지. 뒤가 | 면 본문이 다른 프로그램으로 간다
     const after = /^[^;&|]*(\|(?!\|)|)/.exec(cmd.slice(at, nl))!
     const line = after[1] || RENAMED.test(cmd.slice(0, at)) ? '|' : (head + after[0]).replace(/<<-?[ \t]*(['"]?)\w+\1/, '')
+    if (filesOnly && !FILE_LINE.test(line)) { stop = true; return }
     // (cat 은 자기만 봐서는 출력이 어디로 가는지 모르니, 맨 바깥 줄을 따른다: withoutBodies)
     const quiet = bodiesAreText && /^[ \t]*cat[ \t]*$/.test(line)
     if (!quiet && !(TEXT_HEAD.test(head) && !RENAMED.test(cmd.slice(0, at))) && !FILE_LINE.test(line) && !CODE_LINE.test(line)) {
@@ -414,7 +417,8 @@ function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
     if (cmd[i] === '#' && word) { const nl = cmd.indexOf('\n', i); if (nl < 0) break; i = nl; continue }
     const cat = /["$]/.test(cmd[i]!) ? /^(?:"[^"\\$`]*)?\$\(cat[ \t]+(?=<<)/.exec(cmd.slice(i, i + TAIL_LENGTH)) : null
     if (cat) drop(i + cat[0].length)
-    if (cmd.startsWith('<<', i)) { if (cmd[i + 2] !== '<') drop(i); i += cmd[i + 2] === '<' ? 3 : 2; continue }
+    if (!stop && cmd.startsWith('<<', i)) { if (cmd[i + 2] !== '<') drop(i); i += cmd[i + 2] === '<' ? 3 : 2; continue }
+    if (stop) break
     word = /[\s;|&()]/.test(cmd[i]!)
     // (>| · >& · &> 의 | 와 & 는 명령을 나누지 않는다)
     const op = /^(?:&>>?|[<>]+[&|!]*)/.exec(cmd.slice(i, i + 8))
@@ -425,6 +429,19 @@ function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
     i = Math.max(end, i + 1)
   }
   return { cmd, bodies }
+}
+/**
+ * 적은 파일이 셸로 돌 수 있는 줄 (따옴표와 \\ 를 뗀 글에서 찾는다): 셸 · 실행 권한 · git 훅과 설정 · 프로그램 이름 바꾸기, 그리고 경로나 펼침으로 시작하는 명령.
+ * 넓게 잡는다: 걸리면 본문을 빼지 않을 뿐이다
+ */
+const MAY_RUN = /\b(?:[bdkz]?a?sh|t?csh|fish|busybox|SHELL|eval|source|exec|chmod|install|hooks\w*|config|alias|PATH)\b|(?:^|[\s;&|({])\.[ \t]|(?:^|[\n;&|({]|\b(?:do|then|else|time|env|sudo|nohup|nice|command|builtin|xargs)[ \t])[ \t]*(?:\w+=\S*[ \t]+)*(?:[$`~/]|\.{1,2}\/)/i
+/**
+ * 셸 스크립트가 아닌 파일에 적기만 하는 히어독(cat > x.mjs <<'EOF')의 본문을 뺀 글. 「낱말만으로 막기」(neverUnread)가 쓴다: 코드의 items.push( 는 푸시가 아니다.
+ * 구분자에 따옴표가 있고, 나머지 줄에 그 파일을 셸로 돌릴 길이 없을 때만 뺀다. 아니면 받은 글 그대로
+ */
+export function withoutFileBodies(cmd0: string): string {
+  const { cmd } = apartBodies(cmd0, true)
+  return cmd === cmd0 || MAY_RUN.test(cmd.replace(/["'\\]/g, '')) ? cmd0 : cmd
 }
 
 /** 빈칸마다 따로 볼 자리의 한도와, 한 자리에서 보는 길이 */
@@ -500,7 +517,7 @@ export function readings(cmd: string, depth: number): Readings {
       return [...all.zsh, ...all.bash, ...all.ksh]
     },
     quotes: (zsh = false) => {
-      const apart = base.map(apartBodies)
+      const apart = base.map((x) => apartBodies(x))
       const gaps = gapsOf([cmd])
       const q = quoteReadings(apart.map((x) => x.cmd), zsh ? ZSH_WAYS : ALL_WAYS, depth)
       const same = !q.tails.length && !q.unread && q.texts.every((x) => base.includes(x))

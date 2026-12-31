@@ -7,7 +7,7 @@
  */
 import { FD_EXEC, GIT_VALUE, GROUP_BUDGET, GROUP_TRIES, VARIANTS_MAX, leading, noteGroupVars, noteVars, wrapped } from './chat-auto.js'
 import { alternatives, evalFlags, expandBraces, expandWords, hasBraces, longOpt, own, prepare, reallyTemp, redirects, segments, splitGroups, substitutions, words } from './chat-shell.js'
-import { readings, reclosed, variants } from './chat-readings.js'
+import { readings, reclosed, variants, withoutFileBodies } from './chat-readings.js'
 import { noteAgain, noteCd, noteGh, noteGit, noteLost, treeWatching, watchTree, type TreeSeen } from './chat-tree.js'
 
 export type NeverBypass = 'force-push' | 'reset-hard' | 'delete-main' | 'rm-outside-temp' | 'workbench-write'
@@ -313,8 +313,10 @@ function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
     return undefined
   })
   if (hit) return hit
+  // 낱말만으로 막을 때는 셸로 돌 길이 없는 파일의 본문을 뺀다: 코드의 items.push( 를 강제 푸시로 보지 않게. 본문도 위에서 명령으로는 읽었다
+  const byWords = () => neverUnread(depth ? cmd : withoutFileBodies(cmd))
   // (다 읽지 못한 줄은 막는 일의 낱말만으로 막는다: 남은 글을 하나씩 판정하기 전에 본다)
-  const lost = q?.unread && !treeWatching() ? neverUnread(cmd) : undefined
+  const lost = q?.unread && !treeWatching() ? byWords() : undefined
   if (lost) return lost
   if (q) for (const alt of q.texts) {
     const other = neverCore(alt, depth)
@@ -324,10 +326,11 @@ function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
     const other = neverBypass(part, depth + 1)
     if (other) return other
   }
-  if (unread || q?.unread) { if (treeWatching()) noteLost(); return neverUnread(cmd) }
+  if (unread || q?.unread) { if (treeWatching()) noteLost(); return byWords() }
   // 셸마다 다르게 읽을 수 있는 자리 뒤: 빈칸마다 명령으로도 본다. 막는 일의 낱말이 없는 글은 볼 것이 없다
   const maybe = q?.gaps.length ? neverUnread(cmd) : undefined
-  if (maybe && q!.gapsLeft) return maybe
+  const left = maybe && q!.gapsLeft ? byWords() : undefined
+  if (left) return left
   if (maybe) for (const gap of q!.gaps) {
     const other = plainly(true, () => neverCore(gap, depth))
     if (other) return other
