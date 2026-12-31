@@ -94,8 +94,8 @@ export function VoiceSuggestions({ target, items, choose, clear }: {
           </TextButton>
           <span aria-hidden>→</span>
         </span>
-        {edit?.index === i ? <>
-          <input autoFocus aria-label={t('직접 작성', 'Custom value')} value={edit.value}
+        {edit?.index === i ? <div className="voice-options voice-custom">
+          <input autoFocus autoComplete="off" spellCheck={false} placeholder={t('직접 작성', 'Custom value')} aria-label={t('직접 작성', 'Custom value')} value={edit.value}
             onFocus={e => e.target.select()} onChange={e => setEdit({ index:i, value:e.target.value })}
             onKeyDown={e => {
               e.stopPropagation()
@@ -103,17 +103,15 @@ export function VoiceSuggestions({ target, items, choose, clear }: {
               if (e.key === 'Enter') { e.preventDefault(); apply(i, edit.value) }
               if (e.key === 'Escape') { e.preventDefault(); setEdit(null) }
             }}/>
-          <IconButton type="button" aria-label={t('적용', 'Apply')} disabled={!edit.value.trim()} onClick={() => apply(i, edit.value)}>{Icon.check}</IconButton>
-          <TextButton sm type="button" onClick={() => setEdit(null)}>{t('취소', 'Cancel')}</TextButton>
-        </> : <>
-          <div className="voice-options" role="group" aria-label={label + ' ' + item.from}>
-            {options.map(word => <PickChip key={word} on={word === item.word}
-              onClick={() => apply(i, word)}>{word}</PickChip>)}
-          </div>
-          <TextButton sm type="button" onClick={() => setEdit({ index:i, value:item.word })}>
+          <PickChip disabled={!edit.value.trim()} onClick={() => apply(i, edit.value)}>{t('적용', 'Apply')}</PickChip>
+          <PickChip onClick={() => setEdit(null)}>{t('취소', 'Cancel')}</PickChip>
+        </div> : <div className="voice-options" role="group" aria-label={label + ' ' + item.from}>
+          {options.map(word => <PickChip key={word} on={word === item.word}
+            onClick={() => apply(i, word)}>{word}</PickChip>)}
+          <PickChip on={custom} onClick={() => setEdit({ index:i, value:item.word })}>
             {custom ? item.word : t('직접 작성', 'Write my own')}
-          </TextButton>
-        </>}
+          </PickChip>
+        </div>}
       </div>
     })}
     <IconButton muted type="button" aria-label={t('후보 닫기', 'Dismiss suggestions')} onClick={clear}>{Icon.x}</IconButton>
