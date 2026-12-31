@@ -33,7 +33,7 @@ async function feedbackBox(page) {
 }
 
 /** open이 연 칸(처음은 피드백 창)에서 시작한다. said = 정지하면 돌려줄 말 */
-async function caseOf(name, { on = true, said = '', open = feedbackBox }, run) {
+async function caseOf(name, { on = true, continuous = true, said = '', open = feedbackBox }, run) {
   if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
   const context = await browser.newContext({
     viewport: { width: 1200, height: 760 }, reducedMotion: 'reduce', serviceWorkers: 'block',
@@ -41,7 +41,7 @@ async function caseOf(name, { on = true, said = '', open = feedbackBox }, run) {
   })
   const page = await context.newPage()
   page.setDefaultTimeout(10000)
-  const seen = { posts: 0, closed: 0 }
+  const seen = { posts: 0, closed: 0, stops: 0, starts: 0 }
   try {
     await page.addInitScript((voice) => {
       localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' }))
@@ -61,12 +61,16 @@ async function caseOf(name, { on = true, said = '', open = feedbackBox }, run) {
       if (!ws.url().startsWith('ws://127.0.0.1:51749')) { void ws.close(); return }
       let recording = false
       ws.onMessage((m) => {
-        if (m === 'start') { recording = true; ws.send(JSON.stringify({ phase: 'recording', level: 0.6, text: '듣는 중인 말' })) }
-        if (m === 'stop') ws.send(JSON.stringify({ phase: 'review', text: said }))
+        if (typeof m === 'string' && m.startsWith('{')) {
+          const msg = JSON.parse(m)
+          assert.equal(msg.continuous, true)
+          assert.equal(msg.action, 'start')
+          seen.starts++; recording = true; ws.send(JSON.stringify({ phase: 'recording', level: 0.6, text: '듣는 중인 말' })) }
+        if (m === 'stop') { seen.stops++; ws.send(JSON.stringify({ phase: 'review', text: said })) }
       })
       // 여기서 닫으면 onClose가 한 번 더 불린다: 녹음 하나를 한 번만 센다
       ws.onClose(() => { if (recording) { recording = false; seen.closed++ } void ws.close() })
-      ws.send(JSON.stringify({ phase: 'ready', authorized: true }))
+      ws.send(JSON.stringify({ phase: 'ready', authorized: true, continuous, paired: true, challenge: 'a'.repeat(64) }))
     })
     const pop = await open(page)
     await pop.waitFor()
@@ -90,6 +94,8 @@ await caseOf('feedback-voice-inserts-at-cursor', { said: '접어서 ' }, async (
   const area = pop.locator('textarea')
   await area.fill('완료된 항목은 보여 줘')
   await area.evaluate((el) => el.setSelectionRange(8, 8))
+  await mic(pop).hover()
+  await eventually(async () => await mic(pop).getAttribute('data-tip') === '받아쓰기', 'Microphone tooltip did not update')
   await pop.screenshot({ path: `${out}/ready.png` })
   await mic(pop).click()
   await stop(pop).waitFor()
@@ -120,6 +126,33 @@ await caseOf('feedback-voice-escape-cancels-only-dictation', { said: '버릴 말
   await eventually(() => seen.closed === 1, 'The recording connection stayed open')
   await page.keyboard.press('Escape')
   await pop.waitFor({ state: 'detached' })
+})
+
+await caseOf('feedback-voice-long', { said: '가운데' }, async (page, pop, seen) => {
+  const area = pop.locator('textarea')
+  await area.fill('앞뒤')
+  await area.evaluate(el => el.setSelectionRange(1, 1))
+  await page.clock.install()
+  await mic(pop).click()
+  await stop(pop).waitFor()
+  await page.clock.fastForward(370000)
+  assert.equal(await stop(pop).isVisible(), true)
+  assert.equal(seen.stops, 0)
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await eventually(async () => (await area.inputValue()) === '앞가운데뒤', 'Lost result on hide')
+  assert.equal(seen.stops, 1)
+  assert.equal(seen.posts, 0)
+})
+
+await caseOf('feedback-voice-old', { continuous: false }, async (page, pop, seen) => {
+  await mic(pop).click()
+  await pop.getByText('Workbench Dictation을 업데이트해 주세요.').waitFor()
+  await pop.screenshot({ path: `${out}/update.png` })
+  assert.equal(seen.starts, 0)
 })
 
 await caseOf('feedback-voice-suggestion', { said: '간격은 육점호 mm' }, async (page, pop) => {
