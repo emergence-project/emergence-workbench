@@ -197,6 +197,12 @@ describe('섞이고 겹친 글', () => {
       expect(neverBypass(line('items.push(1)', 'cat x', "cat ( ) { xargs git; }\ncat > m/a.mjs <<'EOF'"))).toBe('force-push')
       expect(neverBypass(line('items.push(1)', 'sed p x', "cat > package.json <<'EOF'"))).toBe('force-push')
       for (const rest of ['sh m/a.mjs', 'ba"s"h m/a.mjs', '. m/a.mjs', 'source m/a.mjs', '$S m/a.mjs', 'X=1 $S m/a.mjs', 'env $S m/a.mjs', '`echo $S` m/a.mjs', './m/a.mjs', 'chmod +x m/a.mjs', 'cp m/a.mjs .git/hooks/pre-commit', 'git -c core.hooksPath=m status']) expect(neverBypass(line('items.push(1)', `sed p x\n${rest}`)), rest).toBe('force-push')
+      // 본문을 다른 곳으로 옮기는 줄: 쓰는 곳이 모두 셸이 돌리지 않는 파일일 때만 뺀다
+      const outs = ['m/a.sh', 'm/a', '.husky/pre-push', '~/.zshrc', '~/.gitconfig', '~/.config/git/config', '$x', '"m/a b"', 'm/a.mjs.sh', 'm/{a.sh,b.mjs}']
+      const moves = outs.flatMap((to) => [`cp m/a.mjs ${to}`, `mv m/a.mjs ${to}`, `cat m/a.mjs > ${to}`, `cat m/a.mjs >> ${to}`, `cat m/a.mjs >| ${to}`, `cat m/a.mjs &> ${to}`, `cat m/a.mjs >& ${to}`, `cat m/a.mjs 1<> ${to}`, `> ${to} cat m/a.mjs`, `> ${to} < m/a.mjs`, `cat m/a.mjs | tee ${to}`, `cat m/a.mjs | tee -a b.md ${to}`, `sed p m/a.mjs > ${to}`, `sed -i '' p ${to}`, `echo "$(cat m/a.mjs)" > ${to}`, `echo "$(cat m/a.mjs > ${to})"`, `git diff --no-index --output=${to} x m/a.mjs`, `git diff --outp ${to}`])
+      for (const move of moves) for (const run of [neverBypass, neverBypassBoxed]) expect(run(line('items.push(1)', `sed p x\n${move}\ngit status`)), move).toBe('force-push')
+      for (const env of ['GIT_CONFIG_GLOBAL=m/a.txt git status', 'export GIT_CONFIG_GLOBAL=m/a.txt; git status', 'git -c include.path=m/a.txt status', 'git config include.path m/a.txt']) expect(neverBypass(line('items.push(1)', `sed p x\n${env}`)), env).toBe('force-push')
+      for (const rest of ["sed 's/a/b/' x.mjs > m/y.mjs 2>&1", "sed -i '' 's/a/b/' m/a.mjs", 'sed p x | tee -a m/b.md > /dev/null', 'sed -n 1,5p m/a.mjs', 'sed p x 2>/dev/null; git log --oneline']) expect(neverBypass(line('items.push(1)', rest)), rest).toBeUndefined()
       // 나머지 줄이 길어도 오래 걸리지 않는다
       const from = process.cpuUsage()
       for (const part of ['do a=', ';a=', 'sed s/a', "'x' "]) neverBypass(line('items.push(1)', part.repeat(5000)))
