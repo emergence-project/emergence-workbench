@@ -23,7 +23,7 @@ import { ReviewButton, ReviewCard } from './AgentReview'
 import { MovedNote } from './AgentMoved'
 import { ScreenCard } from './AgentScreenCard'
 import { CentralBoardButton } from './CentralChat'
-import { HostWho, hostWhoAt, MemberItem, RoomItem, RoomManage, useRoom, VerdictLog } from './CentralRoom'
+import { HostWho, hostWhoAt, MemberItem, RoomItem, RoomManage, SaidInRoom, useRoom, VerdictLog } from './CentralRoom'
 import { useNarrow } from './phoneLayout'
 import { Dialog } from './parts/Dialog'
 import { useCloudLift } from './CloudChat'
@@ -173,7 +173,7 @@ export function ItemView({ chat, it, who, lastReview = false, docked, onError, o
       </li>
     ) : (() => {
       const said = <>
-        <MemoText text={it.text} />
+        {chat.rid === CENTRAL_RID ? <SaidInRoom text={it.text} /> : <MemoText text={it.text} />}
         <AttachChips chat={chat.id} attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
         {it.point && onRewind && !isLive(chat.state) && (
           <IconButton sm muted className="ac-rewind" data-ui="여기로 되돌리기" data-tip={t('여기로 되돌리기', 'Rewind to here')} aria-label={t('여기로 되돌리기', 'Rewind to here')} onClick={() => onRewind(it.point!)}>{Icon.revert}</IconButton>

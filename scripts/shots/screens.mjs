@@ -452,6 +452,8 @@ export const DEFAULT_SCREENS = [
   ['agent-central-info', '#/agent/{central}', '에이전트 관리', '단체방 칸 버튼'],
   // 같은 화면에서 Codex의 권한 알약에 마우스를 올린 모습 (12/26, shots.mjs)
   ['agent-central-info-tip', '#/agent/{central}', '에이전트 관리', '단체방 칸 버튼'],
+  // 입력란에서 @로 Codex를 고른 직후 (12/31 피드백, shots.mjs): 이름이 칩이 되고 모델 · 노력 메뉴가 열린다
+  ['agent-central-info-call', '#/agent/{central}', '에이전트 관리', '단체방 칸 버튼'],
   // 중앙 새로 시작 (11/30): 「이 대화」 › 모델 · 컨텍스트의 「새로 시작」을 눌러 연 넘길 요약 창 (찍은 뒤 Esc로 닫는다, shots.mjs)
   ['agent-central-fresh', '#/agent/{central}', '[data-ui="넘길 요약"]:not([disabled])', ['이 대화 칸 버튼', '중앙 새로 시작']],
   // 중앙이 길어졌다는 띠 (11/30): 요약 2번 · 142k / 167k인 것처럼 중앙 응답을 바꾸고(shots.mjs), 띠의 「컨텍스트 보기 ›」로 「이 대화」의 모델 · 컨텍스트를 연 모습
