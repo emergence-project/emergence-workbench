@@ -235,6 +235,27 @@ await caseOf('voice-area-quick-memo', { said: '떠오른 생각', open: quickMem
   assert.equal(await memo.getByRole('button', { name: '메모 저장' }).isEnabled(), true)
 })
 
+// 대화 입력란: 녹음 중에는 보내기 단추가 없고, 정지하면 글만 들어가고 보내지 않는다 (1/1)
+const chatInput = async (page) => {
+  await page.goto(`${LOCAL}/#/agent`)
+  return page.locator('[data-ui="에이전트 입력란"]').first()
+}
+await caseOf('voice-chat-has-no-send-while-recording', { said: '이어서 확인해 줘', open: chatInput }, async (page, box) => {
+  const area = box.locator('textarea'), sendButton = box.locator('.ac-send')
+  await area.fill('앞의 일을 ')
+  await mic(box).click()
+  await stop(box).waitFor()
+  await box.screenshot({ path: `${out}/chat-recording.png` })
+  assert.equal(await sendButton.filter({ visible: true }).count(), 0, 'A send button shows while recording')
+  const sent = []
+  page.on('request', (req) => { if (req.method() === 'POST' && req.url().includes('/api/agent-chats')) sent.push(req.url()) })
+  await stop(box).click()
+  await eventually(async () => (await area.inputValue()) === '앞의 일을 이어서 확인해 줘', 'The words did not go into the chat')
+  await sendButton.filter({ visible: true }).waitFor()
+  await box.screenshot({ path: `${out}/chat-after.png` })
+  assert.deepEqual(sent, [], 'Stopping the dictation sent the message')
+})
+
 await caseOf('voice-area-off-has-no-microphone', { on: false, open: taskBox }, async (_page, dialog) => {
   await dialog.locator('textarea').first().waitFor()
   assert.equal(await mic(dialog).count(), 0)

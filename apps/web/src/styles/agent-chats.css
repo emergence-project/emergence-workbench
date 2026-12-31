@@ -334,7 +334,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-send { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-pill); background: var(--primary); color: var(--on-primary); cursor: pointer; }
 /* Match the standard 28px control height. Compact replies keep their 26px send control. */
 @media (pointer: fine) {
-  .ac-compose-row > .ac-send, .voice-line > .ac-send { width:var(--input-h); height:var(--input-h); }
+  .ac-compose-row > .ac-send { width:var(--input-h); height:var(--input-h); }
   .ac-compose-row .ac-pop-btn { height:var(--input-h); font-size:var(--fs-sm); }
   .ac-compose-row .ac-pop-btn .ac-pop-ico svg { width:18px; height:18px; }
   .ac-compose-row .ac-pop-btn .ag-logo { width:16px; height:16px; }

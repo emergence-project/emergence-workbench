@@ -269,9 +269,6 @@ const CalledName = ({ call }: { call: Call }) => <span className="record-called"
 /** 입력란 맨 앞의 부른 이름 칩 (12/31 사용자 결정 「@codex 자체가 칩으로」). 하나면 글 첫 줄 앞에(폭을 알려 글을 들여 쓴다), 여럿이면 글 위 한 줄에 둔다. hide = 글이 굴러 첫 줄이 보이지 않는다 */
 export function CallChips({ calls, open, setOpen, hide, onWidth, onPicked, onFail }: { calls: Call[]; open: Call | null; setOpen(c: Call | null): void; hide: boolean; onWidth(w: number): void; onPicked(): void; onFail(m: string): void }) {
   const box = useRef<HTMLSpanElement>(null), host = useRoom()?.host, many = calls.length > 1
-  // 칩을 놓은 뒤에 메뉴를 연다: 함께 그리면 메뉴가 기준 자리를 몰라 잠깐 보이지 않는다 (화면에 그리기 전에 끝난다)
-  const [placed, setPlaced] = useState<Call[]>([])
-  useLayoutEffect(() => setPlaced(calls), [calls])
   useLayoutEffect(() => {
     const el = box.current
     if (!el || many) { onWidth(0); return }
@@ -283,7 +280,7 @@ export function CallChips({ calls, open, setOpen, hide, onWidth, onPicked, onFai
   }, [many]) // eslint-disable-line react-hooks/exhaustive-deps -- onWidth는 그릴 때마다 새것
   return <span ref={box} className={`record-agent-pill room-calls${many ? ' many' : ''}`} data-ui="부른 이름" style={hide && !many ? { visibility: 'hidden' } : undefined}>
     {calls.map((c) => c === 'all' || c === host ? <CalledName key={c} call={c} />
-      : <CalledModel key={c} agent={c} name={callName(c)} held={{ open: open === c && placed.includes(c), set: (v) => setOpen(v ? c : null) }} onPicked={onPicked} onFail={onFail} />)}
+      : <CalledModel key={c} agent={c} name={callName(c)} held={{ open: open === c, set: (v) => setOpen(v ? c : null) }} onPicked={onPicked} onFail={onFail} />)}
   </span>
 }
 
@@ -296,7 +293,7 @@ export function SaidInRoom({ text }: { text: string }) {
 }
 
 /** 입력란: @ 메뉴 맨 위의 방 사람과 「모두」, 아래 「받는 이」 */
-export type ComposerRoom = { people: { label: string; meta: string; aka?: string; /** 고르면 글자 대신 칩으로 */ call?: Call }[]; /** 부른 이름을 칩으로 보이는 입력란(중앙)에서 부를 수 있는 에이전트와, 고르면 모델 메뉴를 열지 않는 방장 */ chips?: { known: AgentKind[]; host: AgentKind }; /** 이 글일 때만 @ 메뉴에 people을 보인다 (없으면 늘) */ when?(text: string): boolean; /** calls = 이미 칩으로 보이는 이름 */ hint(text: string, calls: Call[], onFail: (m: string) => void): ReactNode; /** 설정(권한 · 모델 · 생각) 없이 (토론) */ plain?: boolean; /** / 메뉴 맨 위에 더할 명령 */ commands?: { cmd: string; label: string; text: string; send?: boolean }[] }
+export type ComposerRoom = { people: { label: string; meta: string; aka?: string; /** 고르면 글자 대신 칩으로 */ call?: Call }[]; /** 부른 이름을 칩으로 보이는 입력란(중앙)에서 부를 수 있는 에이전트 */ chips?: { known: AgentKind[] }; /** 이 글일 때만 @ 메뉴에 people을 보인다 (없으면 늘) */ when?(text: string): boolean; /** calls = 이미 칩으로 보이는 이름 */ hint(text: string, calls: Call[], onFail: (m: string) => void): ReactNode; /** 설정(권한 · 모델 · 생각) 없이 (토론) */ plain?: boolean; /** / 메뉴 맨 위에 더할 명령 */ commands?: { cmd: string; label: string; text: string; send?: boolean }[] }
 const DEBATE_COMMAND = { cmd: t('/토론', '/debate'), label: t('사회자가 여럿에게 물어 답 찾기 · 따로 연 대화에서 (/토론 물음 @Codex @Gemini)', 'A moderator questions several agents to find an answer, in a separate conversation (/debate question @Codex @Gemini)'), text: t('/토론 ', '/debate ') }
 /** 서버 agentDebate.ts의 OPEN과 같은 꼴 */
 const isDebate = (text: string) => /^\s*\/(토론|debate)(?=\s|$)/i.test(text)
@@ -324,7 +321,7 @@ export function useComposerRoom(on: boolean): ComposerRoom | undefined {
   if (!on || !room) return undefined
   const others = room.members.filter((m) => m.agent !== room.host)
   return {
-    chips: { known: room.members.map((m) => m.agent), host: room.host },
+    chips: { known: room.members.map((m) => m.agent) },
     people: [...room.members.map((m) => ({ label: roomName(m.agent), call: m.agent, meta: `${m.agent === room.host ? `${t('방장', 'Host')} · ` : ''}${PERM_NAME[m.perm]}` })), ...(others.length ? [{ label: t('모두', 'all'), call: 'all' as const, aka: t('all', '모두'), meta: t('방 전체 · 방장이 마지막에 정리 · @all도 같음', 'Everyone · host sums up last') }] : [])],
     commands: [DEBATE_COMMAND],
     hint: (text, calls, onFail) => {
