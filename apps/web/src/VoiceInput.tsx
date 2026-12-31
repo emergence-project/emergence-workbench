@@ -295,8 +295,6 @@ function VoiceInput({ target, note, finish }: { target: Capture; note: boolean; 
       <IconButton type="button" aria-label={t('받아쓰기 취소','Cancel dictation')} onClick={() => finish()}>{Icon.x}</IconButton>
       {recording && <Wave level={levels}/>}
       {recording && <IconButton type="button" aria-label={t('정지하고 인식','Stop and transcribe')} disabled={stopping} onClick={stop}><span className="ac-stop-sq"/></IconButton>}
-      {!note && <button type="button" className="ac-send" disabled={!recording || stopping}
-        aria-label={t('정지 후 수정','Stop to edit')} onClick={stop}>{Icon.up}</button>}
     </div>
   </div>
 }

@@ -314,13 +314,13 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
     }
     const has = (s: string) => s.toLowerCase().includes(q)
     const out: MenuPick[] = []
-    // 방 사람과 「모두」는 맨 위 (시안 §7-6): 고르면 칩이 되고 방장이 아니면 모델 메뉴가 열린다 (12/31). 명령(/토론) 뒤에서는 @이름을 글에 넣는다.
+    // 방 사람과 「모두」는 맨 위 (시안 §7-6): 고르면 지난번 모델 · 노력 그대로 칩이 된다. 모델 메뉴는 칩을 눌러야 열린다 (12/31). 명령(/토론) 뒤에서는 @이름을 글에 넣는다.
     // @al처럼 다른 이름(@all)으로 찾으면 그 이름을 넣는다
     for (const p of (room?.when?.(text) ?? true) ? room?.people ?? [] : []) {
       const name = has(p.label) ? p.label : p.aka && has(p.aka) ? p.aka : undefined, call = isCommand(text) ? undefined : p.call
       if (name) out.push({ key: `p:${p.label}`, label: `@${name}`, meta: p.meta, run: () => {
         if (!call) return replaceToken(`@${name} `)
-        replaceToken(''); addCall(call); setCallOpen(call === 'all' || call === room?.chips?.host ? null : call)
+        replaceToken(''); addCall(call)
       } })
     }
     // 커넥터는 몇 개뿐이라 앞에 둔다 (노트가 많아도 묻히지 않게)
