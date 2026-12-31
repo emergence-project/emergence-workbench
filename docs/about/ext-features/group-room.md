@@ -27,6 +27,7 @@ was: [agents/group-room]
 - **앱 개선 제안**(12/26): 「답변 · 제안」 참가자가 답에 앱 개선을 제안하면 중앙 대화에 피드백 카드가 뜨고, 카드에 제안한 이가 보입니다. 사용자가 「올리기」를 눌러야 피드백으로 올라갑니다([대화가 남긴 피드백](#/about/feedback/from-chat)). 참가자에게 앱 도구를 주지 않고, 앱이 답에 정한 꼴로 적힌 제안을 읽습니다. 한 답에 둘까지이고, 카드로 열지 못한 제안은 답 글에 남습니다.
 - **받는 이**: 그냥 말하면 방장만, `@Codex`처럼 부르면 그 사람만(방장은 답하지 않음), `@모두`(`@all`도 같음)면 모두가 받고 방장이 마지막에 정리합니다. `@Codex가` · `(@Codex)` · `@Codex,@Gemini`처럼 조사나 괄호, 쉼표가 붙어도 부른 것입니다(12/29). 입력란에서 @를 누르면 방 사람과 「모두」가 먼저 나오고, 지금 누가 받는지가 입력란 아래에 보입니다.
 - **각자 답**: 여럿을 부르면 각자 그 말까지의 같은 대화만 보고 서로의 답을 보지 않은 채 동시에 답하고, 방장만 다 나온 뒤 모두의 답을 봅니다. 다음 차례부터는 앞 답들도 방 대화로 함께 봅니다. 서로 비판하게 하려면 [토론](#/about/ext-features/debate)을 엽니다. 방장이 아직 못 본 다른 사람의 답은 다음에 방장에게 말할 때 함께 갑니다.
+- **답의 길이**(12/31): 「답변 · 제안」 참가자의 답에는 줄 수 제한이 없습니다. 기본은 간결하게 답하고, 물음이 복잡하거나 사용자가 자세히 물으면 근거 · 반론 · 대안을 충분히 적습니다. 판정을 물으면 첫 줄은 「판정: …」입니다. 답은 8,000자까지 남고, 방장에게도 같은 길이로 갑니다.
 - **붙인 것**(12/29): 부른 사람도 붙인 글과 올린 파일의 내용을 받습니다. 그림과 글을 뽑을 수 없는 파일은 볼 수 없다고 알려 줍니다.
 - **멈추기와 한도**(12/29): 답하는 중인 참가자마다 「멈추기」가 있습니다. 답은 6분까지 기다립니다. 멈추거나 한도를 넘은 답, 빈 답, 쓰다가 거절로 끝난 답은 오류로 남고, 방장은 그 사람이 답하지 못했다고 듣습니다.
 - **방장이 묻고 초대하기**: 방장도 다른 사람에게 물을 수 있고(한 번에 방 규칙의 수까지, 처음 2), 방 규칙이 허락하면 요약이나 답변 · 제안으로 초대합니다. 그때 방에 「Claude가 Gemini를 「요약」으로 초대 · 이유: …」 한 줄이 남고, 사용자는 바로 내보낼 수 있습니다.
@@ -76,12 +77,17 @@ was: [agents/group-room]
   - 까닭: 같은 확장의 기능이 머리 아래 줄 · 「이 대화」 패널 · 토론 기록 패널에 나뉘어 있었습니다.
   - 다시 볼 때: 지금 방에 누가 있는지 몰라 잘못 부르는 일이 생길 때.
   - 출처: 사용자 피드백 12/31 00:19
+- **「답변 · 제안」 참가자의 검토 답에서 세 줄 제한을 없앤다. 기본은 간결하게, 물음과 요청에 따라 근거 · 반론 · 대안을 충분히 적는다.** (2026-12-31)
+  - 까닭: 세 줄로는 검토의 근거와 반론이 빠져, 판정이 맞는지 따질 수 없었습니다.
+  - 다시 볼 때: 간단한 물음에도 답이 길어져 읽기 어려울 때.
+  - 출처: 사용자 피드백 12/31 11:33
 
 <!-- en -->
 - **Central is a room** (11/20): the agents in the room and their permissions show in the Group room and debate panel, at the extensions' place at the bottom of the right rail (12/31). The **host** is the one with **edit** (sub-conversations, files, pull requests), now Claude. Others have **answer · suggest** (answer in the room when called and suggest app improvements) or **summary** (a folded summary of up to five lines when called) (renamed 12/26). Both run read-only and cannot change files or records. A new room has Claude (edit) and Codex (answer · suggest).
 - **Suggesting app improvements** (12/26): when a member with answer · suggest suggests an app improvement in its answer, a feedback card appears in the central conversation and shows who suggested it. Only the user's "File it" files it ([Feedback left by a conversation](#/about/feedback/from-chat)). Members get no app tools; the app reads suggestions written in a set form in the answer. An answer can hold up to two, and a suggestion that cannot open as a card stays in the answer text.
 - **Recipients**: a plain message goes to the host only, `@Codex` goes only to Codex (the host does not answer), and `@모두` (or `@all`) goes to everyone, with the host answering last to sum up. A name still counts as called with brackets, a comma or a Korean particle attached, as in `(@Codex)` or `@Codex,@Gemini` (12/29). Typing @ in the input lists room members and "all" first, and who will receive the message shows under the input box.
 - **Answer alone**: when several are called, each sees the same conversation up to the user's message and answers at the same time without seeing the others; only the host sees them all, once they are in. From the next turn on those answers are part of the room conversation. For critique, open a [debate](#/about/ext-features/debate). Answers the host has not seen go along the next time the user talks to the host.
+- **Answer length** (12/31): answers of members with Answer · suggest have no line limit. They are concise by default, and give the grounds, counterarguments and alternatives in full when the question is complex or the user asks for detail. When asked for a judgment, the first line is "Verdict: …". An answer is kept up to 8,000 characters and goes to the host at the same length.
 - **Attachments** (12/29): called members also get attached text and the contents of uploaded files. They are told about images and files whose text cannot be read.
 - **Stopping and the time limit** (12/29): each member that is answering has a Stop button. An answer is waited for up to 6 minutes. A stopped, late or empty answer, or one that ends in a refusal halfway, stays as an error, and the host is told that the member could not answer.
 - **The host asks and invites**: the host can also ask members (as many at once as the room rule allows, 2 at first) and, if the rules let it, invite with summary or answer · suggest. The room then shows "Claude invited Gemini (Summary) · Reason: …", and the user can remove it at once.
@@ -131,3 +137,7 @@ was: [agents/group-room]
   - Why: features of one extension were split over the row under the head, the This conversation panel and the debate log panel.
   - Revisit when: the user calls the wrong agent because who is in the room is not visible.
   - Source: the user's feedback 12/31 00:19
+- **Review answers of members with Answer · suggest lose the three-line limit. They are concise by default, and give grounds, counterarguments and alternatives in full as the question and the request need.** (2026-12-31)
+  - Why: three lines left out the grounds and counterarguments of a review, so the verdict could not be checked.
+  - Revisit when: answers to simple questions grow too long to read.
+  - Source: the user's feedback 12/31 11:33
