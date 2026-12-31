@@ -18,10 +18,17 @@ vi.mock('./appMemory.js', async (original) => ({ ...await original<typeof import
 // 바쁜 컴퓨터(에이전트 여럿이 함께 시험할 때)에서 기본 1초에 걸려 실패하지 않게 넉넉히 기다린다
 const until = <T>(check: () => T | Promise<T>, o: { timeout?: number; interval?: number } = {}): Promise<T> => vi.waitFor(check, { timeout: 10_000, ...o })
 
+/** 앱 터미널에서 명령이 도는 셸의 수 */
+const shells = vi.hoisted(() => ({ busy: 0 }))
+vi.mock('./routes/terminal.js', async (original) => {
+  const real = await original<typeof import('./routes/terminal.js')>()
+  return { ...real, registerTerminal: (...[app, ctx]: Parameters<typeof real.registerTerminal>) => { real.registerTerminal(app, ctx); ctx.terminalsBusy = () => shells.busy } }
+})
+
 let tmp = ''
 // 임시 폴더는 여기서 지우지 않는다: 앱을 닫으면 돌던 차례가 끊기며 대화 파일을 한 번 더 쓰는데(늦게 끝나는 차례도 있다) 그 전에 지우면 쓰기가 실패한다.
 // 테스트 실행의 전용 임시 폴더가 끝날 때 통째로 지워진다 (scripts/ci/test-tmp.mjs)
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+afterEach(() => { shells.busy = 0; vi.useRealTimers(); vi.restoreAllMocks() })
 
 /** 새 버전(서버 코드가 바뀜)을 받아 빌드까지 해 둔 앱 저장소: 다시 시작만 남았다 */
 function preparedRepo(): { root: string; running: string; more: () => void } {
@@ -507,6 +514,41 @@ describe('일하는 대화가 있을 때 저절로 다시 켜기의 최소 간�
       expect(calls).toEqual(['restart'])
     } finally { release(); await app.close() }
   }, 30_000)
+
+  it('앱 터미널에서 명령이 도는 동안은 저절로 다시 시작하지 않는다. 사용자가 누르면 기다리지 않는다', async () => {
+    const repo = preparedRepo(), calls: string[] = []
+    shells.busy = 1
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 200, idleMs: 0 } })
+    try {
+      await app.ready()
+      const r = await app.inject({ method: 'POST', url: '/api/app/restart', payload: { idle: true } })
+      expect(r.statusCode).toBe(409)
+      expect(r.json().error).toContain('앱 터미널에서 도는 명령 1개')
+      await new Promise((ok) => setTimeout(ok, 1500))
+      expect(calls).toEqual([])
+      await until(async () => expect((await app.inject({ method: 'POST', url: '/api/app/restart', payload: { force: true } })).statusCode).toBe(200))
+      expect(calls).toEqual(['restart'])
+    } finally { await app.close() }
+  }, 30_000)
+
+  it('간격 안에 일하는 대화가 있을 때 사용자가 「업데이트」를 누르면, 기다림이 취소되지 않고 대화가 끝난 뒤 다시 시작한다', async () => {
+    const repo = preparedRepo(), calls: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 60 * 60_000, idleMs: 60 * 60_000, busyGapMs: 60 * 60_000 }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf([], gate) })
+    const waitingNow = async () => (await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents
+    try {
+      const long = await newChat(app, '오래 걸리는 일')
+      await until(async () => expect((await chatOf(app, long)).state).toBe('running'))
+      const r = await app.inject({ method: 'POST', url: '/api/app/update' })
+      expect(r.statusCode, r.body).toBe(200)
+      expect(await waitingNow()).toBe(1)
+      await new Promise((ok) => setTimeout(ok, 12_000))
+      expect(await waitingNow()).toBe(1)
+      release()
+      await until(() => expect(calls).toEqual(['restart']), { timeout: 30_000, interval: 200 })
+    } finally { release(); await app.close() }
+  }, 60_000)
 
   it('간격 안이라도 사용자가 누르면 바로 다시 시작하고, 일하는 대화가 없으면 쉴 때 다시 시작도 지금처럼 바로 한다', async () => {
     const repo = preparedRepo()

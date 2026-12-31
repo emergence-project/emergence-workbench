@@ -66,6 +66,8 @@ export interface RouteContext {
   deviceHub?: DeviceHub
   /** 기기 관리가 보이는 서버와 기기 목록 (routes/devices.ts가 채운다. 읽기만 하는 routes/settingsNow.ts가 함께 쓴다) */
   devicesNow?: () => Promise<Devices>
+  /** 앱 터미널에서 명령이 도는 셸의 수 (routes/terminal.ts가 채운다). 저절로 하는 다시 시작이 기다린다 */
+  terminalsBusy?: () => number
   /** 다시 시작이 에이전트 대화를 기다리는 상태 (restartHold.ts, 11/29 0½단계). 기기 관리의 「기다리는 중」과 버전 알림이 읽는다 */
   restartHold?: RestartHold
   /** 서버 컴퓨터의 계약 번호 (기기 알림의 답에서, routes/devices.ts). 이 컴퓨터와 다르면 서버의 상태를 읽기만 한다 */
