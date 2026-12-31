@@ -3,8 +3,9 @@
 // - 새것이 맨 위, 앞 것은 아래로 밀린다. 한 장씩 약 5초 뒤 저절로 사라진다(가리키면 멈춤). 개수 제한은 없다.
 // - 같은 대화 · 같은 피드백 항목에서 잇달아 온 것만 한 장으로 겹쳐 「n개 더」.
 // - 앱 창을 보고 있을 때만 화면 배너. 아니면 지금처럼 맥 알림(feedbackNotify.ts · AgentChatParts.tsx)이라 같은 소식이 두 번 뜨지 않는다.
-// 이 파일은 순수 계산과 창 판정만 둔다(테스트에서 부른다). 그리는 것은 NoticeBanners.tsx.
+// 이 파일은 순수 계산 · 창 판정 · 본 것의 기억만 둔다(테스트에서 부른다). 그리는 것은 NoticeBanners.tsx.
 import type { Notice } from './NoticeBell'
+import { store, type Parse } from './store'
 
 /** 한 장이 떠 있는 시간 */
 export const BANNER_LIFE = 5000
@@ -31,13 +32,26 @@ export interface Banner {
 export interface BannerState {
   /** 본 답할 것: 열쇠 → 수 (수가 없는 것은 1). null이면 아직 첫 자료를 받지 않았다 */
   known: Map<string, number> | null
+  /** 지난번 화면이 남긴 본 것 가운데 이 화면에서 아직 받지 못한 것. 없어진 것인지 늦는 것인지 모르므로 수를 0으로 되돌리지 않는다 */
+  saved: ReadonlyMap<string, number>
   /** 이때까지는 새로 보여도 있던 것으로 본다 */
   warmUntil: number
   /** 새것이 앞 */
   banners: Banner[]
 }
 
-export const emptyBanners = (): BannerState => ({ known: null, warmUntil: 0, banners: [] })
+export const emptyBanners = (saved: ReadonlyMap<string, number> = new Map()): BannerState => ({ known: null, saved, warmUntil: 0, banners: [] })
+
+/**
+ * 본 답할 것을 이 브라우저에 남긴다 (12/31 피드백 「새로 켜질 때마다 모든 알람이 떠서」).
+ * 앱이 새 버전으로 다시 켜지면 화면을 새로 읽는데, 메모리에만 두면 데우는 시간보다 늦게 온 자료가 모두 새것이 된다.
+ */
+const KNOWN_KEY = 'rw-notice-banner-known'
+/** 남기는 수: 오래 보지 못한 것부터 버린다 */
+export const KNOWN_MAX = 2000
+const entries: Parse<[string, number][]> = (v) => (Array.isArray(v) ? v.filter((x): x is [string, number] => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'number') : undefined)
+export const readKnown = (): Map<string, number> => new Map(store.get<[string, number][]>(KNOWN_KEY, [], entries))
+export const saveKnown = (known: ReadonlyMap<string, number>) => store.set(KNOWN_KEY, [...known].filter(([, n]) => n > 0).slice(-KNOWN_MAX))
 
 /** 앱 창을 보고 있는가: 보이고(다른 탭 · 최소화가 아님) 초점이 있음(다른 앱이 앞이 아님). 맥 알림은 이것이 거짓일 때만 띄운다 */
 export const appInView = (): boolean => typeof document !== 'undefined' && document.visibilityState === 'visible' && document.hasFocus()
@@ -61,12 +75,16 @@ export function nextBanners(state: BannerState, notices: Notice[], { ready, inVi
   if (!ready) return state
   const need = notices.filter((n) => n.need)
   const first = state.known === null
-  const known = new Map(state.known ?? [])
+  const known = new Map(state.known ?? state.saved)
   const warmUntil = first ? now + BANNER_WARMUP : state.warmUntil
   const fresh = first || now < warmUntil || !inView ? [] : need.filter((n) => isNew(known, n) && !onScreen(n))
   // 본 것 적기: 수로 아는 것은 지금 수(사라졌으면 0, 다시 생기면 또 알린다). 열쇠로 아는 것은 지우지 않는다(잠깐 빠졌다 돌아와도 다시 띄우지 않게)
-  for (const [k] of known) if (k.startsWith('#')) known.set(k, 0)
-  for (const n of need) known.set(slot(n), n.n ?? 1)
+  // 지난번에 본 수는 이 화면이 한 번 받을 때까지 그대로 둔다 (서버가 막 켜져 늦게 오는 수)
+  const here = new Set(need.map(slot))
+  const saved = new Map([...state.saved].filter(([k]) => !here.has(k)))
+  for (const [k] of known) if (k.startsWith('#') && !saved.has(k)) known.set(k, 0)
+  // 지금 있는 것을 뒤로 옮겨 적는다: 넘치면 앞의 오래된 것부터 버린다 (saveKnown)
+  for (const n of need) { known.delete(slot(n)); known.set(slot(n), n.n ?? 1) }
   let banners = state.banners
   // 오래된 것부터 넣어 새것이 맨 위에 온다
   const ordered = [...fresh].sort((a, b) => (Date.parse(a.at ?? '') || 0) - (Date.parse(b.at ?? '') || 0))
@@ -81,7 +99,7 @@ export function nextBanners(state: BannerState, notices: Notice[], { ready, inVi
   // 답했거나 사라진 알림의 배너는 거둔다 (가 봐야 할 것이 없다). 같은 대화의 다음 알림으로 겹친 것은 위에서 새 알림을 받았다
   const live = new Set(need.map((n) => n.key))
   banners = banners.map((b) => (b.gone === undefined && !live.has(b.notice.key) ? { ...b, gone: now } : b))
-  return { known, warmUntil, banners }
+  return { known, saved, warmUntil, banners }
 }
 
 /** 때가 된 배너를 사라지게 하고, 움직임이 끝난 것을 뺀다. exit: 사라지는 움직임의 길이(움직임을 줄이면 0) */
