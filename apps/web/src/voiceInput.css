@@ -7,9 +7,13 @@
 .voice-wave { flex:1; min-width:0; width:0; height:30px; color:var(--text-2); }
 .voice-warning { display:flex; align-items:center; flex-wrap:wrap; gap:var(--sp-2); color:var(--text); font-size:var(--fs-xs); border-left:2px solid var(--s-blocked); padding-left:var(--sp-2); }
 .icon-btn.voice-mic:not(.muted) { color:var(--text); }
-.voice-choices { display:flex; align-items:center; gap:var(--sp-1); flex-wrap:wrap; padding:var(--sp-1) 0; }
+.icon-btn.voice-mic svg { width:20px; height:20px; }
+.voice-mirror { position:absolute; pointer-events:none; user-select:none; box-sizing:border-box; overflow:hidden; color:transparent; }
+.voice-mark { background:var(--paint-yellow); border-radius:3px; }
+.voice-choices { display:flex; align-items:center; flex:none; gap:var(--sp-2); flex-wrap:wrap; padding:var(--sp-2) 0 0; margin-top:var(--sp-2); border-top:1px solid var(--line); }
 .voice-choices > .icon-btn { margin-left:auto; }
-.voice-choice { display:flex; align-items:center; gap:var(--sp-2); flex-wrap:wrap; font-size:var(--fs-xs); color:var(--text-3); }
-.voice-choice .segmented.small button { gap:var(--sp-1); padding:var(--sp-1) var(--sp-2); font-variant-numeric:tabular-nums; }
-.voice-choice button span { display:flex; visibility:hidden; }
-.voice-choice button.on span { visibility:visible; }
+.voice-choice { display:flex; align-items:center; gap:var(--sp-2); flex-wrap:wrap; font-size:var(--fs-xs); color:var(--text-2); min-width:0; }
+.voice-choice > span { padding:0 var(--sp-1); }
+.voice-choice .segmented.small button { padding:var(--sp-1) var(--sp-2); font-variant-numeric:tabular-nums; }
+.voice-choice > button { overflow-wrap:anywhere; max-width:100%; }
+.voice-choice input { min-width:0; width:9em; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line-strong); border-radius:var(--r-sm); padding:var(--sp-1); }

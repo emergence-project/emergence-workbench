@@ -219,8 +219,9 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
   return <>
     {props.voiceNote && !props.readOnly && <>
       {voice.panel}
-      {voice.mic && <div className="cn-picture-tools">{voice.mic}{voice.result}</div>}
+      {voice.mic && <div className="cn-picture-tools">{voice.mic}</div>}
     </>}
     <div className="editor-host" data-ui="LaTeX 편집기" ref={host} />
+    {props.voiceNote && !props.readOnly && voice.result}
   </>
 })

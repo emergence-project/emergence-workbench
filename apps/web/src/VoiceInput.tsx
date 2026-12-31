@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } fro
 import { type DraftTarget, reviewedEdit, voiceChoices, type VoiceChoice, useDictationEnabled } from './dictation'
 import { Icon } from './icons'
 import { t } from './i18n'
-import { Segmented } from './parts/Segmented'
+import { VoiceSuggestions } from './VoiceSuggestions'
 import { IconButton } from './parts/Button'
 import { applyEdit } from './listInput'
 import { bulletsToMarkdown } from '@rw/core'
@@ -74,7 +74,7 @@ const idle = () => () => {}
 const denied = () => false
 function Microphone({ start, disabled }: { start: () => void; disabled: boolean }) {
   const authorized = useSyncExternalStore(disabled ? idle : subscribe, () => allowed, denied)
-  return <IconButton sm className="voice-mic" muted={!authorized} type="button" disabled={disabled}
+  return <IconButton className="voice-mic" muted={!authorized} type="button" disabled={disabled}
     data-tip={authorized ? t('받아쓰기 · 최대 30초','Dictate · 30 seconds') : t('받아쓰기 · 마이크 권한 필요 또는 보조 앱 꺼짐','Dictate · Check permission or companion')}
     aria-label={t('받아쓰기','Dictate')} onMouseDown={event => event.preventDefault()} onClick={start}>{Icon.mic}</IconButton>
 }
@@ -127,14 +127,14 @@ function useVoiceEditor(read: () => Cursor | null, { keep, disabled = false, not
   }
   const choose = (index: number, word: string) => {
     const item = offer?.items[index]
-    if (!offer || !item || word === item.word) return
+    if (!offer || !item) return
     const { target, items } = offer
     const start = target.at + item.start
     const end = start + item.word.length
-    if (!current(target)?.replace(start, end, word)) { setOffer(null); return }
+    if (word !== item.word && !current(target)?.replace(start, end, word)) { setOffer(null); return }
     const delta = word.length - item.word.length
     setOffer({
-      items: items.map((entry, i) => i === index ? { ...entry, word } : i < index ? entry : { ...entry, start: entry.start + delta }),
+      items: items.map((entry, i) => i === index ? { ...entry, word, resolved: true } : i < index ? entry : { ...entry, start: entry.start + delta }),
       target: { ...target, initial: target.initial.slice(0, start) + word + target.initial.slice(end) },
     })
   }
@@ -144,21 +144,7 @@ function useVoiceEditor(read: () => Cursor | null, { keep, disabled = false, not
     mic: enabled && !capture ? <Microphone start={() => start()} disabled={disabled}/> : null,
     panel: capture && enabled && !disabled ? <VoiceInput target={capture} note={note} finish={finish}/> : null,
     result: !enabled || disabled ? null : notice ? <div className="voice-warning" role="status">{notice}</div> :
-      offer && offer.target.keep === keep ? <div className="voice-choices">
-        {offer.items.map((item, i) => {
-          const label = item.kind === 'number' ? t('숫자', 'Number') : t('시간 단위', 'Time unit')
-          return <div className="voice-choice" key={i}>
-            <span>{label}</span>
-            <Segmented small role="group" aria-label={label}>
-              {[item.from, item.to].map(word => <button type="button" key={word} className={word === item.word ? 'on' : ''}
-                aria-pressed={word === item.word} onClick={() => choose(i, word)}>
-                <span aria-hidden>{Icon.check}</span>{word}
-              </button>)}
-            </Segmented>
-          </div>
-        })}
-        <IconButton sm muted type="button" aria-label={t('후보 닫기', 'Dismiss suggestions')} onClick={clear}>{Icon.x}</IconButton>
-      </div> : null,
+      offer && offer.target.keep === keep ? <VoiceSuggestions {...offer} choose={choose} clear={clear}/> : null,
   }
 }
 
@@ -292,7 +278,7 @@ function VoiceInput({ target, note, finish }: { target: Capture; note: boolean; 
   return <div className="voice-panel" onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape' && !e.nativeEvent.isComposing) finish() }}>
     <div className="voice-caption" ref={caption} role="status">{before}<span>{frame.text || (recording ? t('듣고 있습니다…', 'Listening…') : frame.phase === 'final' ? t('전체 문장을 인식하고 있습니다…', 'Transcribing…') : t('로컬 모델 준비 중 · Mac에서 녹음 시작을 확인하세요', 'Preparing · Confirm recording on your Mac'))}</span>{after}</div>
     <div className="voice-line">
-      <IconButton sm type="button" aria-label={t('받아쓰기 취소','Cancel dictation')} onClick={() => finish()}>{Icon.x}</IconButton>
+      <IconButton type="button" aria-label={t('받아쓰기 취소','Cancel dictation')} onClick={() => finish()}>{Icon.x}</IconButton>
       {recording && <Wave level={levels}/>}
       {recording && <IconButton type="button" aria-label={t('정지하고 인식','Stop and transcribe')} disabled={stopping} onClick={stop}><span className="ac-stop-sq"/></IconButton>}
       {!note && <button type="button" className="ac-send" disabled={!recording || stopping}

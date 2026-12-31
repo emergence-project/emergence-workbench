@@ -76,8 +76,8 @@ export function ComposeBox({ value, onChange, placeholder, error, waiting, lead,
           </div>
           {!start && end}
         </div>
-        {voice.result}
         {start && !voice.active && <div className="fbp-compose-row" data-ui="승인·반려">{start}<span className="sp" />{end}</div>}
+        {voice.result}
       </div>
       {!voice.active && (children || error) && (
         <div className="fbp-compose-row" data-ui="승인·반려">

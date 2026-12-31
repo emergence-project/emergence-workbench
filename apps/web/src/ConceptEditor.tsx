@@ -264,7 +264,6 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   return (
     <div className={`cn-edit ${mode === 'live' ? 'cn-edit-live' : mode === 'split' ? 'cn-edit-split' : 'cn-edit-source'}${notePreview ? ' md-note-preview' : ''}`} data-ui="개념노트 편집기">
       {voice.panel}
-      {voice.result}
       {(scope || voice.mic) && <div className="cn-picture-tools">
         {voice.mic}
         {scope && <>
@@ -280,6 +279,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
         <div className="cn-edit-src" ref={host} />
         {mode === 'split' && <div ref={preview} className="cn-edit-preview page-body cn-body" onMouseUp={selectPreview} onKeyUp={(event) => { if (event.key === 'Shift' || event.shiftKey) selectPreview() }}><RecordContext.Provider value={previewRecords}>{notePreview ? <NoteMarkdown text={shown} options={options} asset={asset} title={noteTitle} /> : <ObsidianMarkdown text={shown} options={options} />}</RecordContext.Provider></div>}
       </div>
+      {voice.result}
     </div>
   )
 }
