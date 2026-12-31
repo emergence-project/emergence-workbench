@@ -57,6 +57,26 @@ describe('개인 저장소', () => {
     expect(() => t.ask({ ...ASK, id: 'Q2' })).toThrow('읽지 못해')
     expect(fs.readFileSync(file, 'utf8')).toBe('a: [\n')
   })
+  it('답하기 전의 물음은 물은 대화만 고친다. 다른 대화는 새 번호로 묻는다', () => {
+    const t = specTalks({ configDir: tmp, warn: () => undefined })
+    t.ask(ASK, 'chat-a'); t.ask({ ...ASK, question: '고친 물음?' }, 'chat-a')
+    expect(() => t.ask({ ...ASK, question: '남의 물음?' }, 'chat-b')).toThrow('새 번호')
+    expect(t.entry(SPEC, 'Q1')!.text).toBe('고친 물음?')
+    t.ask({ ...ASK, id: 'Q2' }, 'chat-b'); expect(t.entry(SPEC, 'Q2')!.by).toBe('chat-b')
+  })
+  it('개인 저장소를 연결한 뒤에도 그 전의 원문을 읽고, 개인 저장소의 것과 설정 폴더의 원본은 그대로 둔다', () => {
+    const personal = path.join(tmp, 'personal'), old = specTalks({ configDir: tmp }), file = path.join(tmp, 'spec-talks/status.yaml')
+    old.ask(ASK); old.ask({ ...ASK, id: 'Q2', question: '설정 폴더의 물음?' })
+    const kept = fs.readFileSync(file, 'utf8'), open = () => specTalks({ configDir: tmp, personal, publish: async () => undefined })
+    fs.mkdirSync(path.join(personal, 'spec-talks'), { recursive: true })
+    fs.writeFileSync(path.join(personal, 'spec-talks/status.yaml'), YAML.stringify({ 'specs/5-main#Q2': { text: '개인 저장소의 물음?', options: [], answers: [] } }))
+    const t = open()
+    expect([t.entry(SPEC, 'Q1')!.text, t.entry(SPEC, 'Q2')!.text]).toEqual(['무엇으로 할까요?', '개인 저장소의 물음?'])
+    t.answer(SPEC, 'Q1', '가', DAY)
+    expect(open().entry(SPEC, 'Q1')!.answers.map((x) => x.words)).toEqual(['가'])
+    expect(Object.keys(saved(personal)).sort()).toEqual(['specs/5-main#Q1', 'specs/5-main#Q2'])
+    expect(fs.readFileSync(file, 'utf8')).toBe(kept)
+  })
 })
 
 describe('앱 문서에서 답하기', () => {
@@ -131,6 +151,9 @@ describe('앱 문서에서 답하기', () => {
     fs.writeFileSync(file, as('지어낸 결과')); await expect(guard()).rejects.toThrow('앱에 있는 답과 달라')
     await expect(a.writer.proposed(SPEC, await f.hash(a.docs, SPEC), as('지어낸 결과').replace(/^---[\s\S]*?\n---\n/, ''), 'try')).rejects.toThrow('앱에 있는 답과 달라')
     a.talks.answer(SPEC, 'Q1', '비밀로 천천히', TODAY); fs.writeFileSync(file, as('천천히 한다.')); await guard()
+    // main에 들어간 문장은 바꾸지 못한다. 그대로 두거나 다른 곳을 고친 것은 지나간다
+    f.mainChanged(SPEC, as('천천히 한다.')); f.g(f.root, 'fetch', '-q', 'origin'); await guard()
+    fs.writeFileSync(file, as('빨리 한다.')); await expect(guard()).rejects.toThrow('앱에 있는 답과 달라')
   })
   it('이름을 바꾼 명세는 앞의 이름의 원문과 답을 잇고, 앞의 이름에서도 읽힌다', () => {
     const to = '.agents/specs/6-moved.md', open = { id: 'Q1', text: '답 기다림', answer: null, background: null, options: [], talk: true as const }

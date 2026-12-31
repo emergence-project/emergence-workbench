@@ -122,7 +122,7 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     if (c.write === 'read') throw new WorkbenchError(403, t('읽기만 하는 대화라 물음을 적지 않습니다', 'This conversation is read-only, so it cannot write a question'))
     if (c.mode === 'plan' && !c.planOk) throw new WorkbenchError(403, t('계획을 승인하기 전이라 물음을 적지 않습니다', 'Not written before the plan is approved'))
     if (!this.specTalks) throw new WorkbenchError(404, t('이 앱은 명세를 고치지 않습니다', 'This app does not change specs'))
-    return this.specTalks.ask(b)
+    return this.specTalks.ask(b, id)
   }
   protected async retryDoc(c: Stored, number: number): Promise<AppDocRetried> {
     if (c.mode === 'plan' && !c.planOk) throw new WorkbenchError(403, t('계획을 승인하기 전이라 다시 시도하지 않습니다', 'Not retried before the plan is approved'))

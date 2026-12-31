@@ -8,8 +8,8 @@ import { questionLines, specFrontMatter, specSection, TALK_SET, TALK_WAIT, unfen
 
 export const waitLine = (id: string) => `- ${id}. ${TALK_WAIT}`
 
-/** 개인 저장소에 둔 물음 하나. answers의 at이 가장 늦은 것이 지금의 답이다 */
-export interface TalkEntry { text: string; background?: string | undefined; multi?: boolean | undefined; recommended?: string[] | undefined; options: AskOption[]; answers: { at: string; day: string; words: string }[] }
+/** 개인 저장소에 둔 물음 하나. answers의 at이 가장 늦은 것이 지금의 답이다. by = 물은 대화 */
+export interface TalkEntry { text: string; by?: string | undefined; background?: string | undefined; multi?: boolean | undefined; recommended?: string[] | undefined; options: AskOption[]; answers: { at: string; day: string; words: string }[] }
 
 /** 공개 글에서 읽은 물음에 원문을 채운다. 토의를 떼어 둔 물음이 아니면 그대로다 */
 export function withTalk(q: SpecQuestion, talk: TalkEntry | undefined): SpecQuestion {

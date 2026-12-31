@@ -135,8 +135,7 @@ const SOLID = [...REPORT_PARTS.slice(0, BRIEF_COUNT), '하지 않을 것', '건�
 const later = (n, l) => (n === '정할 것' ? /^\s+(?:[-*][ \t]+)?답:/.test(l) : MARK.test(l) && !SOLID.includes(n))
 /**
  * 토의를 떼어 둔 물음의 줄(questionLines의 talk)은 결과와 상관없이 「답 기다림」으로 견준다: 답한 것은 `답:` 줄처럼 승인한 글을 바꾼 것이 아니다.
- * 적힌 결과를 다른 결과로 바꾼 것은 해시로 알 수 없다. 승인한 글이 있으면 changedAfterApproval이, 에이전트가 올리는 글이면 서버의 specAskGuard.ts가 본다
- * 아래에 들여 쓴 줄이 있으면 떼어 둔 물음이 아니다
+ * 적힌 결과를 다른 결과로 바꾼 것은 해시로 알 수 없다. 승인한 글이 있으면 changedAfterApproval이, 에이전트가 올리는 글이면 서버의 specAskGuard.ts가 본다. 아래에 들여 쓴 줄이 있으면 떼어 둔 물음이 아니다
  */
 function asWaiting(lines, i) {
   const l = lines[i], head = /^[-*][ \t]+(?:\*\*)?Q\d+\./.exec(l)?.[0], next = lines.slice(i + 1).find((x) => x.trim())
@@ -151,8 +150,8 @@ function comparedPart(text) {
     const raw = body.split(/\r?\n/)
     return raw.flatMap((l, i) => (l.trim() && (at < 0 || i < at || i >= end) && !later(of(i), seen[i]) ? [of(i) === '정할 것' && seen[i] ? asWaiting(raw, i).trim() : of(i) ? l.trim() : word(l)] : [])).join('\n')
   }
-  const cut = body.search(new RegExp(head.source, 'm'))
-  return (cut < 0 ? body : body.slice(0, cut)).split('\n').filter((l) => l.trim() && !MARK.test(l)).map(word).join('\n')
+  const cut = body.search(new RegExp(head.source, 'm')), asks = (specSection(body, '정할 것') ?? '').split('\n').map((l) => l.trimEnd())
+  return (cut < 0 ? body : body.slice(0, cut)).split('\n').flatMap((l, i, all) => (l.trim() && !MARK.test(l) ? [word(asks.includes(l.trimEnd()) ? asWaiting(all, i) : l)] : [])).join('\n')
 }
 export const sameCompared = (a, b) => comparedPart(a) === comparedPart(b)
 /** 견준 글의 해시 (cyrb53). 글이 바뀌었는지만 본다: 이 파일은 아무것도 import하지 않아 암호 해시를 쓰지 않는다 */

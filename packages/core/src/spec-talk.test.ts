@@ -97,6 +97,13 @@ describe('승인한 뒤의 답', () => {
     for (const now of [set, said]) { expect(changedAfterApproval(wait, now)).toEqual([]); expect(comparedSum(now)).toBe(comparedSum(wait)) }
     expect(changedAfterApproval(set, said)).toEqual([])
   })
+  it('옛 양식의 명세도 떼어 둔 물음에 답하는 것으로는 견줌이 풀리지 않고, 다른 줄을 고치면 풀린다', () => {
+    const old = (ask: string, way = '글.') => `# 200 보기\n\n**방법.** ${way}\n\n**정할 것.**\n${ask}\n\n**승인.** 승인 전.\n`, sum = comparedSum(old(waitLine('Q1')))
+    expect(comparedSum(old('- Q1. 가 (2026-12-31)'))).toBe(sum)
+    for (const now of [old('- Q1. 무엇?'), old(`${waitLine('Q1')}\n  글`), old(waitLine('Q1'), '다른 글.')]) expect(comparedSum(now), now).not.toBe(sum)
+    // 다른 칸에 같은 꼴로 적은 줄은 그대로 견준다
+    expect(comparedSum(old('없음.', '\n- Q1. 가 (2026-12-31)'))).not.toBe(comparedSum(old('없음.', '\n- Q1. 나 (2026-12-31)')))
+  })
   it('승인한 글에 이미 적힌 결과를 다르게 바꾸거나 되돌리면 풀린다', () => {
     for (const now of [report('- Q1. 빨리 지운다. (2026-12-31)'), report('- Q1. 천천히 바꾼다. (2027-01-01)'), set, wait]) expect(changedAfterApproval(said, now), now).toEqual(['승인할 내용'])
     expect(changedAfterApproval(said, said)).toEqual([])

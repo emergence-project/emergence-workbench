@@ -34,7 +34,8 @@ export async function refuseRawAsks(dir: string, branch: string, talks: Pick<Spe
   }
   const check = async (text: string, rel: string, at = '') => {
     const entry = (id: string) => talks.entry(rel, id)
-    if (!openAsks(text, []).length && !unknownResults(text, [], entry).length) return
+    // 볼 물음이 없는 글만 여기서 돌아간다: 떼어 둔 물음은 앱의 답과 맞아도 main의 문장과 견주어야 한다
+    if (!openAsks(text, []).length && !unknownResults(text, [], () => undefined).length) return
     // 보관함으로 옮기거나 되돌린 글은 앞의 자리의 글과 견준다
     const other = DIRS.filter((d) => ROOTS.some((r) => d.startsWith(r) && rel.startsWith(`${r}/`))).map((d) => `${d}/${path.posix.basename(rel)}`)
     const from = (list: string[]) => Promise.all(list.flatMap((ref) => other.map((p) => shown(ref, p))))

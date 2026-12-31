@@ -18,7 +18,7 @@ import { WorkbenchError } from './workbench.js'
 const DIR = 'spec-talks', FILE = `${DIR}/status.yaml`
 const Option = z.object({ name: z.string(), text: z.string().nullable(), pros: z.string().optional(), cons: z.string().optional(), effect: z.string().optional() })
 const Entry = z.object({
-  text: z.string(), background: z.string().optional(), multi: z.boolean().optional(), recommended: z.array(z.string()).optional(), options: z.array(Option),
+  text: z.string(), by: z.string().optional(), background: z.string().optional(), multi: z.boolean().optional(), recommended: z.array(z.string()).optional(), options: z.array(Option),
   answers: z.array(z.object({ at: z.string(), day: z.string(), words: z.string() })),
 })
 type Entries = Record<string, TalkEntry>
@@ -27,7 +27,8 @@ export interface SpecTalks {
   /** 공개 글에서 읽은 물음들에 원문을 채운다 */
   fill<T extends SpecQuestion>(file: string, questions: readonly T[]): SpecQuestion[]
   entry(file: string, id: string): TalkEntry | undefined
-  ask(b: SpecAskBody): SpecAsked
+  /** by = 묻는 대화. 답하기 전의 물음은 물은 대화만 고친다 */
+  ask(b: SpecAskBody, by?: string): SpecAsked
   /** 답의 원문을 더한다. 돌려준 함수는 그 답을 뺀다: 공개 명세에 적지 못했을 때 */
   answer(file: string, id: string, words: string, day: string): () => void
   /** 아직 올리지 못한 것을 올린다 */
@@ -67,12 +68,17 @@ export function specTalks(o: { configDir: string; personal?: string | undefined;
   // 보관함(archive/)으로 옮겨도 같은 열쇠다. 명세와 목표는 이름이 같아도 갈린다
   const keyOf = (p: string, id: string) => `${p.startsWith('.agents/goals/') ? 'goals' : 'specs'}/${path.posix.basename(p, '.md')}#${id}`
 
+  const parse = (at: string): Entries => z.record(z.string(), Entry).parse(YAML.parse(fs.readFileSync(at, 'utf8')) ?? {})
+  // 개인 저장소를 연결하기 전에 이 컴퓨터의 설정 폴더에 둔 원문: 개인 저장소에 없는 열쇠만 보인다. 다음에 적을 때 개인 저장소에도 들어가고, 이 파일은 고치지 않는다
+  let local: Entries = {}
+  const localFile = path.join(o.configDir, FILE)
+  if (localFile !== file && fs.existsSync(localFile)) try { local = parse(localFile) } catch (e) { warn(`개인 저장소를 연결하기 전의 토의를 읽지 못했습니다: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`) }
   /** 읽지 못하면 던진다: 읽지 못한 파일에 덮어쓰지 않는다 */
   function read(): Entries {
     let st: fs.Stats
-    try { st = fs.statSync(file) } catch { return {} }
+    try { st = fs.statSync(file) } catch { return local }
     const stamp = `${st.mtimeMs}:${st.size}:${st.ino}`
-    if (had?.stamp !== stamp) had = { stamp, all: z.record(z.string(), Entry).parse(YAML.parse(fs.readFileSync(file, 'utf8')) ?? {}) }
+    if (had?.stamp !== stamp) had = { stamp, all: { ...local, ...parse(file) } }
     return had.all
   }
   let told = false
@@ -112,7 +118,7 @@ export function specTalks(o: { configDir: string; personal?: string | undefined;
         return q.talk && !talk && !q.answer ? { ...q, background: t('이 물음의 글이 이 컴퓨터에 없습니다. 개인 저장소를 받은 뒤에 보입니다. 명세의 이름을 바꿨으면 맡은 대화에 「앞의 이름에서 물음을 이어 달라」고 말해 주세요.', 'The text of this question is not on this computer. It appears after the personal repository is pulled. If the spec was renamed, ask the conversation that holds it to carry the question over from the old name.') } : withTalk(q, talk)
       })
     },
-    ask(b) {
+    ask(b, by) {
       const line = (s: string | undefined) => (s === undefined ? undefined : oneLineWords(s)), question = b.question
       if (b.moved_from) {
         const old = shown()[keyOf(b.moved_from, b.id)]
@@ -128,8 +134,9 @@ export function specTalks(o: { configDir: string; personal?: string | undefined;
       if (!question) throw new WorkbenchError(400, t('question을 적으세요', 'Send question'))
       write(keyOf(b.path, b.id), (was) => {
         if (was?.answers.length) throw new WorkbenchError(409, t(`이미 답한 물음입니다: ${b.id}. 새 번호로 물으세요`, `${b.id} is already answered. Ask with a new number`))
+        if (was && was.by !== by) throw new WorkbenchError(409, t(`다른 대화가 이미 쓴 번호입니다: ${b.id}. 새 번호로 물으세요`, `Another conversation already uses ${b.id}. Ask with a new number`))
         return {
-          text: oneLineWords(question), ...(b.background && { background: b.background.trim() }), ...(b.multi && { multi: true }), ...(b.recommended?.length && { recommended: b.recommended.map(oneLineWords) }),
+          text: oneLineWords(question), ...(by && { by }),...(b.background && { background: b.background.trim() }), ...(b.multi && { multi: true }), ...(b.recommended?.length && { recommended: b.recommended.map(oneLineWords) }),
           options: (b.options ?? []).map((x) => { const pros = line(x.pros), cons = line(x.cons), effect = line(x.effect); return { name: oneLineWords(x.name), text: line(x.text) ?? null, ...(pros && { pros }), ...(cons && { cons }), ...(effect && { effect }) } }),
           answers: [],
         }

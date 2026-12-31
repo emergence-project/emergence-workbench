@@ -272,6 +272,12 @@ describe('맡은 브랜치에만 있는 것', () => {
     const open = doc({ ask: '- Q1. 물음' })
     expect(branchOnly(open.replace('- Q1. 물음', '- Q1. 물음\n  - 답: 가'), open, open).changed).toEqual([])
   })
+  it('토의를 떼어 둔 물음에 답한 브랜치는 「정할 것」을 바꾼 것이 아니고, 물음이나 적힌 결과를 바꾼 것은 바꾼 것이다', () => {
+    const wait = doc({ ask: '- Q1. 답 기다림' }), said = doc({ ask: '- Q1. 가 (2026-12-31)' }), changed = (branch: string, base = wait) => branchOnly(branch, base, base)
+    expect(changed(said)).toEqual({ questions: [], judgments: [], changed: [] })
+    for (const ask of ['- Q1. 무엇으로?', '- Q1. 답 기다림\n  - 배경: 글', '없음.']) expect(changed(doc({ ask })).changed, ask).toEqual(['정할 것'])
+    expect(changed(doc({ ask: '- Q1. 나 (2026-12-31)' }), said).changed).toEqual(['정할 것'])
+  })
   it('갈라진 때의 글을 모르면 바뀐 칸을 견주지 못한 것이다: main이 바꾼 것을 브랜치가 바꾼 것으로 보이지 않는다', () => {
     const main = doc({ ask: '- Q1. 물음', judge: JUDGE })
     expect(branchOnly(doc({ judge: JUDGE }), null, main)).toEqual({ questions: [], judgments: [], changed: null })
