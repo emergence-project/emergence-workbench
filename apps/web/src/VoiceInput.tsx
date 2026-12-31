@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
-import { type DraftTarget, reviewedEdit, unitChoice } from './dictation'
+import type { EditorView } from '@codemirror/view'
+import { flushSync } from 'react-dom'
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { type DraftTarget, reviewedEdit, unitChoice, useDictationEnabled } from './dictation'
 import { Icon } from './icons'
 import { t } from './i18n'
-import { Button, IconButton, TextButton } from './parts/Button'
-import { ListArea } from './parts/ListArea'
+import { Button, IconButton } from './parts/Button'
+import { applyEdit } from './listInput'
+import { bulletsToMarkdown } from '@rw/core'
 import './voiceInput.css'
 
 type Frame = {
   phase: 'ready' | 'loading' | 'recording' | 'final' | 'review' | 'error' | 'cancel'
   text?: string
   level?: number
-  warnings?: string[]
-  raw?: string
   fix?: string
 }
 
@@ -22,45 +23,153 @@ const endpoint = 'ws://127.0.0.1:51749'
 const protocol = 'workbench-dictation-v1'
 
 // Read only the native helper's status. Never send a recording command here.
-export function useMicrophonePermission(enabled: boolean) {
-  const [allowed, setAllowed] = useState(false)
-  useEffect(() => {
-    if (!enabled) return
+let allowed = false
+const listeners = new Set<() => void>()
+let closeProbe: (() => void) | undefined
+function subscribe(notify: () => void) {
+  listeners.add(notify)
+  if (listeners.size === 1) {
     let probe: WebSocket | undefined
     const refresh = () => {
       if (document.hidden || probe) return
       const ws = new WebSocket(endpoint, protocol)
       probe = ws
+      let granted = false
       const timeout = window.setTimeout(() => ws.close(), 2500)
-      let received = false
       ws.onmessage = event => {
-        if (ws !== probe) return
         try {
           const state = JSON.parse(event.data)
-          received = true
-          setAllowed(state.phase === 'ready' && state.authorized === true)
-        } finally { ws.close() }
+          granted = state.phase === 'ready' && state.authorized === true
+        } catch { granted = false }
+        ws.close()
       }
       ws.onclose = () => {
         clearTimeout(timeout)
         if (ws !== probe) return
-        if (!received) setAllowed(false)
         probe = undefined
+        allowed = granted
+        listeners.forEach(listener => listener())
       }
     }
     refresh()
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
     const timer = window.setInterval(refresh, 15000)
-    return () => {
+    closeProbe = () => {
       clearInterval(timer)
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', refresh)
       probe?.close()
       probe = undefined
+      allowed = false
     }
-  }, [enabled])
-  return enabled && allowed
+  }
+  return () => {
+    listeners.delete(notify)
+    if (!listeners.size) closeProbe?.()
+  }
+}
+const idle = () => () => {}
+const denied = () => false
+function Microphone({ start, disabled }: { start: () => void; disabled: boolean }) {
+  const authorized = useSyncExternalStore(disabled ? idle : subscribe, () => allowed, denied)
+  return <IconButton sm className="voice-mic" muted={!authorized} type="button" disabled={disabled}
+    data-tip={authorized ? t('받아쓰기 · 최대 30초','Dictate · 30 seconds') : t('받아쓰기 · 마이크 권한 필요 또는 보조 앱 꺼짐','Dictate · Check permission or companion')}
+    aria-label={t('받아쓰기','Dictate')} onMouseDown={event => event.preventDefault()} onClick={start}>{Icon.mic}</IconButton>
+}
+
+type Cursor = {
+  node: HTMLElement
+  initial: string
+  at: number
+  replace: (from: number, to: number, insert: string) => boolean
+}
+type Capture = DraftTarget & { node: HTMLElement; example: boolean }
+type Options = { keep?: string; disabled?: boolean; note?: boolean }
+function useVoiceEditor(read: () => Cursor | null, { keep, disabled = false, note = false }: Options) {
+  const enabled = useDictationEnabled() && onLocalMac()
+  const [capture, setCapture] = useState<Capture | null>(null)
+  const [notice, setNotice] = useState('')
+  const [offer, setOffer] = useState<{ target: Capture; from: string; to: string; word: string } | null>(null)
+  useEffect(() => {
+    const reset = () => { setCapture(null); setOffer(null); setNotice('') }
+    reset()
+    window.addEventListener('hashchange', reset)
+    return () => window.removeEventListener('hashchange', reset)
+  }, [keep, enabled, disabled])
+  const start = (example = false) => {
+    if (!enabled || disabled || capture) return
+    const cursor = read()
+    if (!cursor) return
+    const { initial, at, node } = cursor
+    setNotice('')
+    setOffer(null)
+    setCapture({ example, initial, at, node, keep, route: location.hash })
+  }
+  const current = (target: Capture) => {
+    const cursor = read()
+    return enabled && !disabled && cursor && cursor.node === target.node && cursor.node.isConnected &&
+      target.route === location.hash && target.keep === keep && target.initial === cursor.initial ? cursor : null
+  }
+  const finish = (frame?: Frame) => {
+    flushSync(() => setCapture(null))
+    if (!capture || !frame) return
+    const cursor = current(capture)
+    const addition = frame.text || ''
+    const edit = cursor && reviewedEdit(capture, { keep, route: location.hash, initial: cursor.initial }, addition)
+    if (!cursor || !edit || !cursor.replace(capture.at, capture.at, addition)) {
+      setNotice(t('입력란이 바뀌었거나 글자 수 한도를 넘어 받아쓰기를 적용하지 않았습니다.', 'Draft changed or too long. Dictation was not inserted.'))
+      return
+    }
+    const choice = unitChoice(addition, frame.fix)
+    if (choice) setOffer({ ...choice, word: choice.from, target: { ...capture, initial: edit.value, at: capture.at + choice.start } })
+  }
+  const choose = (word: string) => {
+    if (!offer || word === offer.word) return
+    const { target, word: previous } = offer
+    const end = target.at + previous.length
+    if (!current(target)?.replace(target.at, end, word)) { setOffer(null); return }
+    setOffer({ ...offer, word, target: { ...target, initial: target.initial.slice(0, target.at) + word + target.initial.slice(end) } })
+  }
+  const clear = () => { setOffer(null); setNotice('') }
+  return {
+    active: !!capture && enabled && !disabled, start, clear,
+    mic: enabled && !capture ? <Microphone start={() => start()} disabled={disabled}/> : null,
+    panel: capture && enabled && !disabled ? <VoiceInput target={capture} note={note} finish={finish}/> : null,
+    result: !enabled || disabled ? null : notice ? <div className="voice-warning" role="status">{notice}</div> :
+      offer && offer.target.keep === keep ? <div className="voice-choice" role="group" aria-label={t('단위 후보', 'Unit options')}>
+        {[offer.from, offer.to].map(word => <Button sm type="button" key={word} aria-pressed={word === offer.word}
+          onClick={() => choose(word)}>{word}</Button>)}
+      </div> : null,
+  }
+}
+
+export function useVoiceArea(ref: RefObject<HTMLTextAreaElement | null>, set: (value: string) => void, options: Options & { markdown?: boolean }) {
+  return useVoiceEditor(() => {
+    const el = ref.current
+    if (!el || el.readOnly || el.disabled) return null
+    return { node: el, initial: el.value, at: el.selectionDirection === 'backward' ? el.selectionStart : el.selectionEnd,
+      replace(from, to, insert) {
+        const value = el.value.slice(0, from) + insert + el.value.slice(to)
+        if (el.maxLength >= 0 && value.length > el.maxLength) return false
+        const end = from + insert.length
+        applyEdit(el, { value, start: end, end }, v => set(options.markdown ? bulletsToMarkdown(v) : v))
+        return true
+      } }
+  }, options)
+}
+
+export function useNoteVoice(view: RefObject<EditorView | null>, keep: string, disabled = false) {
+  return useVoiceEditor(() => {
+    const v = view.current
+    if (!v || v.state.readOnly) return null
+    return { node: v.contentDOM, initial: v.state.doc.toString(), at: v.state.selection.main.head,
+      replace(from, to, insert) {
+        v.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: 'input.dictation' })
+        v.focus()
+        return true
+      } }
+  }, { keep, note: true, disabled })
 }
 
 function Wave({ level }: { level: number[] }) {
@@ -89,12 +198,10 @@ function Wave({ level }: { level: number[] }) {
   return <canvas className="voice-wave" ref={canvas} aria-label={t('실시간 음량', 'Live audio level')}/>
 }
 
-export function VoiceInput({ target, blocked, example, finish }: { target: DraftTarget; blocked: boolean; example: boolean; finish: (text?: string, at?: number, send?: boolean) => void }) {
-  const field = useRef<HTMLTextAreaElement>(null)
-  const [canSend, setCanSend] = useState(false)
+function VoiceInput({ target, note, finish }: { target: Capture; note: boolean; finish: (frame?: Frame) => void }) {
+  const { example } = target
   const [frame, setFrame] = useState<Frame>({ phase: 'loading' })
   const [levels, setLevels] = useState<number[]>([])
-  const [value, setValue] = useState('')
   const [stopping, setStopping] = useState(false)
   const socket = useRef<WebSocket | null>(null)
   const latest = useRef(finish)
@@ -113,7 +220,7 @@ export function VoiceInput({ target, blocked, example, finish }: { target: Draft
     let done = false
     let recording = false
     const cancel = () => { done = true; ws.close(); latest.current() }
-    const hidden = () => { if (document.hidden && recording) cancel() }
+    const hidden = () => { if (document.hidden) cancel() }
     const fail = () => {
       if (done) return
       done = true
@@ -137,9 +244,9 @@ export function VoiceInput({ target, blocked, example, finish }: { target: Draft
         done = true
         ws.close()
         if (f.phase === 'review') {
-          const edit = reviewedEdit(target, target, f.text || '')
-          if (!edit) { setFrame({ phase: 'error', text: t('인식된 말이 없습니다.', 'No speech recognized.') }); return }
-          setValue(edit.value)
+          if (!f.text?.trim()) { setFrame({ phase: 'error', text: t('인식된 말이 없습니다.', 'No speech recognized.') }); return }
+          latest.current(f)
+          return
         }
       }
       setFrame(f)
@@ -156,59 +263,22 @@ export function VoiceInput({ target, blocked, example, finish }: { target: Draft
       ws.close()
     }
   }, [example, target])
-  const change = setValue
-  const review = frame.phase === 'review'
   const recording = frame.phase === 'recording'
-  const combined = (text: string) => reviewedEdit(target, target, text)?.value || target.initial
-  const choice = unitChoice(frame.text || '', frame.fix)
-  const original = combined(frame.text || '')
-  const corrected = frame.fix ? combined(frame.fix) : ''
-  const ready = !!value.trim()
-  const choose = (word: string) => {
-    if (!choice || (value !== original && value !== corrected)) return
-    const at = target.at + choice.start
-    setValue(original.slice(0, at) + word + original.slice(at + choice.from.length))
-    requestAnimationFrame(() => {
-      field.current?.focus()
-      field.current?.setSelectionRange(at + word.length, at + word.length)
-    })
-  }
-  useEffect(() => {
-    if (!review) return
-    const at = target.at + (frame.text?.length ?? 0)
-    field.current?.focus()
-    field.current?.setSelectionRange(at, at)
-    const timer = window.setTimeout(() => setCanSend(true), 500)
-    return () => clearTimeout(timer)
-  }, [review, target, frame.text])
   const stop = () => {
     if (stopping || !recording) return
     setStopping(true)
     socket.current?.send('stop')
   }
-  const accept = (send: boolean) => {
-    if (ready && (!send || (canSend && !blocked))) finish(value, field.current?.selectionEnd ?? value.length, send)
-  }
+  const before = note ? '' : target.initial.slice(0, target.at)
+  const after = note ? '' : target.initial.slice(target.at)
   return <div className="voice-panel" onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape' && !e.nativeEvent.isComposing) finish() }}>
-    {review ? <>
-      <ListArea ref={field} grow localOnly aria-label={t('받아쓴 글', 'Transcript')} rows={1} value={value} onText={change}/>
-      {frame.raw && frame.raw !== frame.text && <details><summary>{t('인식 원문', 'Original transcript')}</summary><div>{frame.raw}</div></details>}
-      {choice && (value === original || value === corrected)
-        ? <div className="voice-choice" role="group" aria-label={t('단위 후보', 'Unit options')}>
-          {[choice.from, choice.to].map(word => <Button sm type="button" key={word}
-            aria-pressed={word === (value === original ? choice.from : choice.to)}
-            onClick={() => choose(word)}>{word}</Button>)}
-        </div>
-        : frame.warnings?.length && value === original ? <div className="voice-warning">{frame.warnings.join(' · ')}</div> : null}
-    </> : <div className="voice-caption" ref={caption} role="status">{target.initial.slice(0, target.at)}<span>{frame.text || (recording ? t('듣고 있습니다…', 'Listening…') : frame.phase === 'final' ? t('전체 문장을 인식하고 있습니다…', 'Transcribing…') : t('로컬 모델 준비 중 · Mac에서 녹음 시작을 확인하세요', 'Preparing · Confirm recording on your Mac'))}</span>{target.initial.slice(target.at)}</div>}
+    <div className="voice-caption" ref={caption} role="status">{before}<span>{frame.text || (recording ? t('듣고 있습니다…', 'Listening…') : frame.phase === 'final' ? t('전체 문장을 인식하고 있습니다…', 'Transcribing…') : t('로컬 모델 준비 중 · Mac에서 녹음 시작을 확인하세요', 'Preparing · Confirm recording on your Mac'))}</span>{after}</div>
     <div className="voice-line">
-      <IconButton sm type="button" aria-label={review ? t('받아쓰기 되돌리기','Undo dictation') : t('받아쓰기 취소','Cancel dictation')} data-tip={t('취소하고 폐기','Discard')} onClick={() => finish()}>{Icon.x}</IconButton>
-      {recording ? <Wave level={levels}/> : <span style={{ flex: 1 }}/>}
+      <IconButton sm type="button" aria-label={t('받아쓰기 취소','Cancel dictation')} onClick={() => finish()}>{Icon.x}</IconButton>
+      {recording && <Wave level={levels}/>}
       {recording && <IconButton type="button" aria-label={t('정지하고 인식','Stop and transcribe')} disabled={stopping} onClick={stop}><span className="ac-stop-sq"/></IconButton>}
-      {review && <TextButton sm type="button" disabled={!ready} onClick={() => accept(false)}>{t('초안 유지','Keep draft')}</TextButton>}
-      <button type="button" className="ac-send" disabled={review ? !ready || blocked || !canSend : !recording || stopping}
-        aria-label={review ? t('보내기','Send') : t('정지 후 검토','Stop to review')}
-        onClick={review ? () => accept(true) : stop}>{Icon.up}</button>
+      {!note && <button type="button" className="ac-send" disabled={!recording || stopping}
+        aria-label={t('정지 후 수정','Stop to edit')} onClick={stop}>{Icon.up}</button>}
     </div>
   </div>
 }

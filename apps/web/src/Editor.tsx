@@ -1,3 +1,4 @@
+import { useNoteVoice } from './VoiceInput'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { codeFolding, foldedRanges, foldEffect, HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
 import { stex } from '@codemirror/legacy-modes/mode/stex'
@@ -23,6 +24,7 @@ interface Props {
   initial: string
   /** 읽기만: 글을 고치지 못한다 (폰, 12/22) */
   readOnly?: boolean
+  voiceNote?: string
   errorLines: number[]
   /** 머리말을 고치는 화면 위치 안내 (별도 고치기 칸이 있을 때만) */
   headerHint?: string
@@ -128,6 +130,7 @@ const locking = (on?: boolean) => [EditorState.readOnly.of(!!on), EditorView.edi
 export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  const voice = useNoteVoice(view, props.voiceNote ?? '', !props.voiceNote || !!props.readOnly)
   const cb = useRef(props)
   cb.current = props
   const programmatic = useRef(false)
@@ -157,7 +160,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
           errorField,
           theme,
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) cb.current.onChange(keepLineBreaks(u.state.doc.toString(), cb.current.initial))
+            if (u.docChanged) { voice.clear(); cb.current.onChange(keepLineBreaks(u.state.doc.toString(), cb.current.initial)) }
             if (u.selectionSet && !programmatic.current && (u.docChanged || u.transactions.some((t) => t.isUserEvent('select')))) {
               cb.current.onCursorLine(u.state.doc.lineAt(u.state.selection.main.head).number)
             }
@@ -213,5 +216,11 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     },
   }), [])
 
-  return <div className="editor-host" data-ui="LaTeX 편집기" ref={host} />
+  return <>
+    {props.voiceNote && !props.readOnly && <>
+      {voice.panel}
+      {voice.mic && <div className="cn-picture-tools">{voice.mic}{voice.result}</div>}
+    </>}
+    <div className="editor-host" data-ui="LaTeX 편집기" ref={host} />
+  </>
 })

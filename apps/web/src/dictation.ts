@@ -28,12 +28,6 @@ export function reviewedEdit(target: DraftTarget, current: Pick<DraftTarget, 'ke
   return { value: initial.slice(0, at) + addition + initial.slice(at), start: end, end }
 }
 
-/** The review field includes both sides of the cursor. Commit its entire value once. */
-export function inlineEdit(target: DraftTarget, current: Pick<DraftTarget, 'keep' | 'route' | 'initial'>, value: string, caret: number) {
-  if (!reviewedEdit(target, current, value) || !Number.isInteger(caret) || caret < 0 || caret > value.length) return null
-  return { value, start: caret, end: caret }
-}
-
 /** Accept the local engine's time-unit suggestion only if it leaves every other character intact. */
 export function unitChoice(source: string, fix?: string) {
   if (!fix) return null

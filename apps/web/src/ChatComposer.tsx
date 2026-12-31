@@ -1,6 +1,5 @@
-import { flushSync } from 'react-dom'
-import { VoiceInput, onLocalMac, useMicrophonePermission } from './VoiceInput'
-import { type DraftTarget, inlineEdit, useDictationEnabled, setDictationEnabled } from './dictation'
+import { onLocalMac, useVoiceArea } from './VoiceInput'
+import { useDictationEnabled, setDictationEnabled } from './dictation'
 import { useContext, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type Chat, type ChatEffort, type ChatMessageBody, type ChatModel, type ImageIn } from './api'
@@ -35,7 +34,7 @@ import { imageType, useFileDrop } from './chatDrop'
 import { linksIn, pastedText } from './chatPaste'
 import { ROUTE_NAME } from './AppLinkText'
 import { CaretMenu, menuAt, useCaretMenu, type MenuPick } from './parts/CaretMenu'
-import { IconButton, TextButton } from './parts/Button'
+import { TextButton } from './parts/Button'
 import { PopButton } from './parts/PopButton'
 import type { Trust } from './chatTrust'
 import { APP_HINT, CENTRAL_HINT, TRUST_HINT, TRUST_NAME, TrustMenu } from './TrustMenu'
@@ -217,28 +216,8 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
   const box = useRef<HTMLTextAreaElement>(null)
   const mac = onLocalMac()
   const voiceOn = useDictationEnabled()
-  const [capture, setCapture] = useState<(DraftTarget & { example: boolean }) | null>(null)
-  const authorized = useMicrophonePermission(mac && voiceOn && !capture)
-  const startVoice = (example: boolean) => {
-    const field = box.current
-    if (field && voiceOn && mac && !capture && !busy && !sendLater && !shooting) setCapture({ example, keep, route: location.hash, initial: field.value, at: field.selectionEnd })
-  }
-  useEffect(() => { setCapture(null) }, [keep, voiceOn])
-  const finishVoice = (value?: string, at = 0, send = false) => {
-    flushSync(() => setCapture(null))
-    const field = box.current
-    if (!value || !field || !capture) return
-    const edit = inlineEdit(capture, { initial: field.value, route: location.hash, keep: kept.current }, value, at)
-    if (!edit) {
-      window.alert(t('입력란이 바뀌어 받아쓴 글을 넣지 않았습니다.', 'Draft changed. Dictation discarded.'))
-      return
-    }
-    applyEdit(field, edit, setText)
-    setCaret(edit.end)
-    focusAt(edit.end)
-    setClosed(null)
-    if (send) void submit(edit.value, undefined, true)
-  }
+  const voice = useVoiceArea(box, setText, { keep, disabled: busy || sendLater || !!shooting })
+  const capture = voice.active
   const file = useRef<HTMLInputElement>(null)
   useInbox(rid, (got) => {
     setAttach((a) => [...a, ...got.map((g) => g.a)])
@@ -354,8 +333,8 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
 
   const all = [...(auto && !autoOff ? [auto] : []), ...attach]
   /** rest = 바로 보내는 / 명령일 때만: 보낸 뒤 입력란에 남길 글 (명령 뒤에 적어 둔 글). 명령은 첨부를 읽지 않으므로 첨부도 보내지 않고 그 글과 함께 남긴다 */
-  const submit = async (value = text, rest?: string, confirmedVoice = false) => {
-    if (capture && !confirmedVoice) return
+  const submit = async (value = text, rest?: string) => {
+    if (capture) return
     const kit = rest === undefined
     if (kit && shooting) return setSendLater(true)
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
@@ -370,7 +349,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
       if (ok) {
         const left = rest ?? ''
         if (keep) { if (left) unsent.set(keep, left); else unsent.delete(keep); if (kit) unsentKit.delete(keep) }
-        setText(left); setCaret(left.length); setOpenChip(null)
+        voice.clear(); setText(left); setCaret(left.length); setOpenChip(null)
         if (kit) { setAttach([]); setImages([]) }
       }
     } catch (e) { setFail((e as Error).message) } finally { setBusy(false) }
@@ -443,14 +422,15 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
           {peek()}
         </div>
       )}
-      {capture && voiceOn && <VoiceInput target={capture} blocked={!!hold || busy || !!shooting} example={capture.example} finish={finishVoice}/>}
+      {voice.panel}
       <div className="ac-input" hidden={!!capture}>
         <textarea ref={box} rows={2} value={text} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus}
-          onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setClosed(null) }}
+          onChange={(e) => { voice.clear(); setText(e.target.value); setCaret(e.target.selectionStart); setClosed(null) }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd} onPaste={onPaste} onCopy={onListCopy} onCut={onListCopy} />
         {menu && <CaretMenu box={box} picks={picks} hi={caretMenu.hi} setHi={caretMenu.setHi} command={menu.kind === '/'} ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}
           none={menu.kind === '@' ? (menu.query ? t('맞는 것이 없습니다', 'Nothing matches') : claude ? t('노트 · 주제 · 커넥터 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note, topic or connector name (files from two letters)') : t('노트 · 주제 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note or topic name (files from two letters)')) : t('맞는 명령이 없습니다', 'No matching command')} />}
       </div>
+      {voice.result}
       {hold && <span className="error-text ac-hint" data-ui="보내지 못하는 까닭">{hold.text}{hold.to && <> <TextButton sm href={href(hold.to)}>{t('API 키 넣기', 'Add an API key')}</TextButton></>}</span>}{shownFail && <span className="error-text ac-hint">{shownFail}</span>}{room?.hint(text)}
       {picking && <ElementPicker title={t('화면 고르기', 'Pick on screen')} hint={t('화면 한 곳을 누르면 보낼 곳을 고릅니다 · Esc 취소', 'Click a part of the screen, then choose where it goes · Esc to cancel')}
         skip=".ac-composer" onPick={(p) => { setPicking(false); setSendAt(p) }} onCancel={() => setPicking(false)} />}
@@ -472,7 +452,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
             )
             return <>
               {mac && item(Icon.mic, voiceOn ? t('받아쓰기 끄기','Disable dictation') : t('받아쓰기 켜기','Enable dictation'), () => { if (!setDictationEnabled(!voiceOn)) window.alert(t('이 기기에 설정을 저장할 수 없습니다.', 'Cannot save this setting.')) })}
-              {mac && voiceOn && item(Icon.settings,t('받아쓰기 예시 · 마이크 꺼짐','Dictation example · Mic off'),() => startVoice(true))}
+              {mac && voiceOn && item(Icon.settings,t('받아쓰기 예시 · 마이크 꺼짐','Dictation example · Mic off'),() => voice.start(true))}
               {item(Icon.clip, t('파일 · 그림 올리기', 'Upload files or images'), () => file.current?.click())}
               {(research || filesRid || claude) && item(Icon.pdf, research ? t('노트 · 프로젝트 파일 추가', 'Add notes or project files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
               {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: readableHash(), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }), undefined, true)}
@@ -495,7 +475,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
         {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} here={!!upTo?.here} onSettings={onSettings} />}
         </>}
         <span className="sp" />
-        {mac && voiceOn && !stopping && <IconButton sm className="voice-mic" muted={!authorized} type="button" data-tip={authorized ? t('받아쓰기 · 최대 30초','Dictate · 30 seconds') : t('받아쓰기 · 마이크 권한 필요 또는 보조 앱 꺼짐','Dictate · Check permission or companion')} aria-label={t('받아쓰기','Dictate')} onClick={() => startVoice(false)}>{Icon.mic}</IconButton>}
+        {!stopping && voice.mic}
         {stopping
           ? <button className="ac-send stop" data-ui="대화 멈추기" data-tip={t('멈추기 (Esc)', 'Stop (Esc)')} aria-label={t('멈추기', 'Stop')} onClick={onStop}><span className="ac-stop-sq" aria-hidden /></button>
           : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || !!hold || (!text.trim() && !attach.length && !images.length && !shooting)} onClick={() => void submit()}>{Icon.up}</button>}
