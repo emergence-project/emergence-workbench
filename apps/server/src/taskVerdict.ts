@@ -86,7 +86,7 @@ export function saveSection(wb: Workbench, id: string, body: z.output<typeof C.S
   return edit(wb, t, () => undefined, { n: body.n, text: body.text })
 }
 
-/** 주장의 문장을 고친다 (C14). 판정한 주장이면 판정이 이력으로 내려가고 판정 대기가 된다. edited-at은 에이전트가 읽고 다시 보고할 때까지 남는다 */
+/** 주장의 문장을 고친다 (C14). 판정한 주장이면 판정이 이력으로 내려가고 판정 대기가 된다. 아직 대화에 넣지 않은 의견은 이력으로 내리지 않는다: 내리면 보낼 의견에서 빠져 말없이 사라진다. 고친 문장과 함께 간다 (taskOpinions.ts). edited-at은 에이전트가 읽고 다시 보고할 때까지 남는다 */
 export function saveStatement(wb: Workbench, id: string, cid: string, body: z.output<typeof C.StatementBody>, now = new Date()): Task {
   const t = mine(wb, id), claim = claimOf(t, cid), text = body.text.trim()
   if (t.v2.closed) throw closed()
@@ -95,7 +95,7 @@ export function saveStatement(wb: Workbench, id: string, cid: string, body: z.ou
   if (text === claim.statement) return t
   const at = stamp(now)
   return edit(wb, t, (doc) => editClaim(doc, cid, (c) => {
-    if (c.verdict) { lowerVerdict(c, 'rejudge', at); const last: unknown = Array.isArray(c.history) ? c.history.at(-1) : undefined; if (isRec(last)) last.edited = true }
+    if (c.verdict && !(c.verdict === 'send-back' && !c['sent-at'])) { lowerVerdict(c, 'rejudge', at); const last: unknown = Array.isArray(c.history) ? c.history.at(-1) : undefined; if (isRec(last)) last.edited = true }
     c.statement = text
     c['edited-at'] = at
     // 이 뒤로 에이전트의 보고는 이 문장을 바꾸지 못한다 (taskReport2.ts)

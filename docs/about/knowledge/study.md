@@ -46,7 +46,7 @@ was: [ext-features/study, ext/study]
 - 주제를 열면 맨 위에 한 줄 설명과 진도, 끝낼 날까지 남은 날이 있습니다. 그 아래 「다음에 할 것」 · 「읽을 것」 · 「할 일」은 「접기」로 한 줄이 됩니다. 접은 상태는 기기마다 기억합니다.
 - 「이어서 하기」는 지금 공부하는 장에서 아직 정리하지 않은 첫 노트로 갑니다.
 - 왼쪽에는 「주제 설명」, 「참고 자료」, 목차가 있고, 오른쪽에 고른 것의 내용이 보입니다. 장을 과목으로 묶을 수 있고, 과목이 둘 이상이면 지금 공부하는 장의 과목만 펼칩니다. 폰에서는 목차를 먼저 보이고, 장을 누르면 내용이 열립니다.
-- 「에이전트와 목차 조율」은 바꿀 곳을 대화로 말하는 화면입니다. 에이전트의 제안은 목차에 「제안」 · 「수정 제안」 · 「이동 제안」 · 「제거 제안」으로 표시하고, 「적용」을 눌러야 저장합니다. 있던 장의 상태 · 공부한 날 · 노트는 그대로입니다.
+- 「에이전트와 목차 조율」은 바꿀 곳을 대화로 말하는 화면입니다. 에이전트의 제안은 목차에 「제안」 · 「수정 제안」 · 「이동 제안」 · 「제거 제안」으로 표시하고, 「적용」을 눌러야 저장합니다. 제안이 나온 뒤 사용자가 고친 이름 · 설명 · 목차는 덮지 않고 다시 제안받게 합니다. 이 대화에서 새 주제를 부탁하면 있던 주제는 그대로 두고 새 주제의 초안을 냅니다. 있던 장의 상태 · 공부한 날 · 노트는 그대로입니다.
 - 장에는 상태(아직 · 읽는 중 · 끝), 학습 목표, 노트가 있습니다. 노트는 앞부분만 보이고, 누르면 노트 전체가 열립니다. 아직 없는 노트는 「노트 쓰기」로 그 이름의 개념노트를 만듭니다.
 - 장의 「작업물」에는 그 장을 공부하며 만든 그림 · 계산 결과 · 보고서를 둡니다. 「작업물 추가」에서 프로젝트를 고르고 작업물을 고르면 카드로 보이고, 누르면 앱 안에서 열립니다. 작업물은 프로젝트에 그대로 있고 장은 가리키기만 합니다. 장에서 제거해도 작업물은 남고, 삭제한 작업물은 이름과 「작업물을 찾지 못했습니다」로 보입니다.
 - 주제 설명은 목표 · 범위 · 제외 범위 · 계기 · 현재 수준 · 공부 방법 · 에이전트 지침의 칸입니다. 이 주제 옆에서 새로 여는 대화의 에이전트가 이 글을 먼저 받습니다.
@@ -112,7 +112,7 @@ was: [ext-features/study, ext/study]
 - A topic opens with its one-line description, progress and the days left until it should be finished. Below, Up next, Reading and To do fold into one line with Collapse. Each device remembers that.
 - Continue goes to the first note not done yet in the chapter being studied.
 - On the left are About this topic, References and the outline, and on the right is what the user picked. Chapters can be grouped into parts; with two or more parts, only the part being studied is unfolded. On a phone the outline comes first, and a chapter opens its content.
-- "Adjust the outline with an agent" is where the user says what to change. The agent's proposal is marked in the outline as Proposed, Edit proposed, Move proposed or Removal proposed, and is saved only with Apply. Existing chapters keep their state, days studied and notes.
+- "Adjust the outline with an agent" is where the user says what to change. The agent's proposal is marked in the outline as Proposed, Edit proposed, Move proposed or Removal proposed, and is saved only with Apply. If the user changed the name, description or outline after the proposal, it is not applied and the user asks for a new one. Asking for a new topic in this conversation leaves the existing topic as it is and brings a draft of the new one. Existing chapters keep their state, days studied and notes.
 - A chapter has a state (not started, reading, done), learning goals and notes. Only the beginning of a note shows, and clicking it opens the whole note. "Write the note" creates a concept note under the planned name.
 - Outputs of a chapter hold the figures, results and reports made while studying it. "Add an output" picks a project and one of its outputs, which then shows as a card and opens inside the app. The output stays in its project and the chapter only points to it. Removing it from the chapter keeps the output, and a deleted output shows its name with "Output not found".
 - The description has these fields: goal, scope, out of scope, why it started, current level, how to study, and agent instructions. An agent in a new conversation opened beside the topic gets this text first.

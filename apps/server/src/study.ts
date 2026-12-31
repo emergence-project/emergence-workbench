@@ -3,7 +3,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import type { ConceptRow } from '@rw/core/contract/concepts'
 import { StudyDue as DueSchema, StudyKind as KindSchema, StudyState as StateSchema, type NewStudyBookBody, type SaveStudyBookBody, type StudyAbout, type StudyBook, type StudyBookRow, type StudyCheckBody, type StudyDue, type StudyKind, type StudyRead, type StudyRef, type StudyState, type StudyStateBody } from '@rw/core/contract/study'
-import type { StudyBase, StudyDraft, StudyDraftRef } from '@rw/core/contract/studyCard'
+import type { StudyBase, StudyDraft, StudyDraftRef, StudySaid } from '@rw/core/contract/studyCard'
 import { conceptBaseName, isConceptId, localDate, STUDY_ABOUT, STUDY_MAIN_REF } from '@rw/core'
 import { EMPTY_NOTE } from './conceptNotes.js'
 import { parseBib, type BibEntry } from './materials.js'
@@ -277,6 +277,12 @@ const openStudy = (lib: string | undefined, id: string) => {
   return { file, text, b: parseStudy(text, id) }
 }
 
+/** 읽지 못한 날짜는 모르는 칸(extra)으로 남아 있다. 새 날짜를 적으면 그것을 버려야 새 값이 보인다 */
+function setDue(b: RawBook, due: StudyDue | undefined): void {
+  b.due = due
+  if (b.extra && 'due' in b.extra) b.extra = rest(b.extra, ['due'])
+}
+
 /** 보낸 칸만 고친다 (명세 181 C3). 나머지 칸과 앱이 모르는 칸은 그대로다 */
 export function saveStudy(lib: string | undefined, id: string, input: SaveStudyBookBody): void {
   const { file, text, b } = openStudy(lib, id)
@@ -285,7 +291,7 @@ export function saveStudy(lib: string | undefined, id: string, input: SaveStudyB
   if (input.title !== undefined) b.title = cleanTitle(input.title)
   if (input.kind) b.kind = input.kind
   if (input.summary !== undefined) b.summary = input.summary.trim().slice(0, 300) || undefined
-  if (input.due !== undefined) b.due = input.due ? dueOf(input.due) : undefined
+  if (input.due !== undefined) setDue(b, input.due ? dueOf(input.due) : undefined)
   if (input.about) b.about = cleanAbout(input.about)
   if (input.refs) {
     for (const r of input.refs) if (r.key !== undefined && !BIB_KEY.test(r.key.trim())) throw badKey(r.key)
@@ -323,17 +329,21 @@ export function setStudyState(lib: string | undefined, id: string, input: StudyS
 }
 
 /** 에이전트의 안이 기준으로 삼는 지금 목차 (명세 181 PR 2) */
-export function studyBase(lib: string | undefined, id: string): { title: string; base: StudyBase[] } {
+export function studyBase(lib: string | undefined, id: string): { title: string; base: StudyBase[]; said: StudySaid } {
   const { b } = openStudy(lib, id)
-  return { title: b.title, base: b.chapters.map(({ title, group }) => ({ title, ...(group && { group }) })) }
+  return { title: b.title, said: { title: b.title, ...(b.summary && { summary: b.summary }), ...(b.due && { due: b.due }), about: b.about }, base: b.chapters.map(({ title, group }) => ({ title, ...(group && { group }) })) }
 }
 
 /**
  * 「적용」: 에이전트의 안을 있는 주제에 넣는다. 있던 장은 파일의 장을 그대로 옮기고 제목 · 과목 · 목표만 바꾼다: 상태 · 공부한 날 · 노트 · 체크 · 모르는 칸이 남는다 (C10).
  * 안을 낸 뒤 목차가 바뀌었으면 번호가 다른 장을 가리킬 수 있어 409
  */
-export function applyStudy(lib: string | undefined, id: string, d: StudyDraft, base: readonly StudyBase[]): void {
+export function applyStudy(lib: string | undefined, id: string, d: StudyDraft, base: readonly StudyBase[], said?: StudySaid): void {
   const { file, text, b } = openStudy(lib, id)
+  // 안을 낸 뒤 사용자가 고친 칸은 덮지 않는다
+  const moved = said && ((d.title !== undefined && b.title !== said.title) || (d.summary !== undefined && (b.summary ?? '') !== (said.summary ?? '')) || (d.due !== undefined && JSON.stringify(b.due) !== JSON.stringify(said.due))
+    || STUDY_ABOUT.some((k) => d.about?.[k] !== undefined && JSON.stringify(b.about[k] ?? []) !== JSON.stringify(said.about?.[k] ?? [])))
+  if (moved) throw new ConflictError(t('그새 주제의 이름이나 설명이 바뀌어 적용하지 않았습니다. 대화에서 다시 제안해 달라고 해 주세요', 'The name or description changed meanwhile, so nothing was applied. Ask for a new proposal in the conversation'), hashOf(text))
   if (d.chapters) {
     const same = base.length === b.chapters.length && base.every((x, i) => x.title === b.chapters[i]!.title && x.group === b.chapters[i]!.group)
     if (!same) throw new ConflictError(t('그새 목차가 바뀌어 적용하지 않았습니다. 대화에서 다시 제안해 달라고 해 주세요', 'The outline changed meanwhile, so nothing was applied. Ask for a new proposal in the conversation'), hashOf(text))
@@ -349,7 +359,7 @@ export function applyStudy(lib: string | undefined, id: string, d: StudyDraft, b
   }
   if (d.title) b.title = cleanTitle(d.title)
   if (d.summary !== undefined) b.summary = d.summary || undefined
-  if (d.due) b.due = d.due
+  if (d.due) setDue(b, d.due)
   if (d.about) b.about = cleanAbout({ ...b.about, ...d.about })
   const have = new Set([b.source, ...b.refs.map(itemName)])
   b.refs.push(...some((d.refs ?? []).map(refOf)).filter((r) => !have.has(itemName(r))))

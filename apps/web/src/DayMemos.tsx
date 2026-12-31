@@ -3,7 +3,7 @@ import type { Memo } from './api'
 import { monthDay } from './format'
 import { t } from './i18n'
 import { Icon } from './icons'
-import { memoByAgent } from './memoParts'
+import { memoByAgent, MemoMoved, memoSave } from './memoParts'
 import { ListArea } from './parts/ListArea'
 import { MoreMenu } from './parts/MoreMenu'
 import { go } from './router'
@@ -11,7 +11,7 @@ import { Empty } from './parts/Empty'
 import { Button, IconButton } from './parts/Button'
 import { WidgetBox } from './parts/WidgetBox'
 import { MoreToggle, useClip } from './parts/WidgetGrid'
-import { keepMemoDraft, memoDrafts, NEW_MEMO, useMemos } from './useMemos'
+import { keepMemoDraft, memoDrafts, memoMoved, NEW_MEMO, useMemos } from './useMemos'
 
 /**
  * 홈 「한 일 달력」 아래의 메모 (12/1 사용자 결정 「어디에도 속하지 않는 메모 한 목록」). 프로젝트에 속한 메모는 그 프로젝트의 기록에 있으니,
@@ -22,9 +22,10 @@ import { keepMemoDraft, memoDrafts, NEW_MEMO, useMemos } from './useMemos'
 export function DayMemos() {
   const { data, busy, add, edit, items } = useMemos()
   const [writing, setWriting] = useState(() => memoDrafts.has(NEW_MEMO))
-  const [text, setText] = useState(() => memoDrafts.get(NEW_MEMO) ?? '')
+  const [text, setText] = useState(() => memoDrafts.get(NEW_MEMO)?.text ?? '')
   const [editing, setEditing] = useState<string | null>(null)
   const [editText, setEditText] = useState('')
+  const [editFrom, setEditFrom] = useState<string>()
   // 칸보다 길면 들어가는 메모만, 나머지는 머리줄 「메모 n개 더 보기」로 편다 (12/6 「더 보기로 통일」). 끝낸 메모 줄은 숨기기만.
   // 접힌 「끝냄 n」 안의 줄은 칸 밖에 자리가 잡혀도 세지 않는다: 숨긴 메모가 없는데 「1개 더 보기」가 떴다 (12/26)
   const fit = useClip('.memo-rows:not(.memo-done > ul) > li, .memo-done[open] > .memo-rows > li', '.memo-done > summary')
@@ -37,8 +38,8 @@ export function DayMemos() {
     if (await add(text)) close()
   }
 
-  const startEdit = (m: Memo) => { setEditing(m.id); setEditText(memoDrafts.get(m.id) ?? m.text) }
-  const writeEdit = (id: string, v: string) => { setEditText(v); keepMemoDraft(id, v) }
+  const startEdit = (m: Memo) => { const kept = memoDrafts.get(m.id); setEditing(m.id); setEditText(kept?.text ?? m.text); setEditFrom(kept ? kept.from : m.text) }
+  const writeEdit = (m: Memo, v: string) => { setEditText(v); keepMemoDraft(m.id, v, editFrom) }
   const stopEdit = (id: string) => { setEditing(null); memoDrafts.delete(id) }
   const saveEdit = async (m: Memo) => {
     if (!editText.trim() || busy) return
@@ -48,10 +49,11 @@ export function DayMemos() {
   const row = (m: Memo) => editing === m.id
     ? <li key={m.id} className="memo-edit">
       <ListArea rows={3} aria-label={t('메모 수정', 'Edit memo')} value={editText} disabled={busy} autoFocus
-        onText={(v) => writeEdit(m.id, v)} onSend={() => void saveEdit(m)} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); stopEdit(m.id) } }} />
+        onText={(v) => writeEdit(m, v)} onSend={() => { if (!memoMoved(m, editText, editFrom)) void saveEdit(m) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); stopEdit(m.id) } }} />
+      {memoMoved(m, editText, editFrom) && <MemoMoved now={m.text} />}
       <div className="memo-actions"><span className="sp" />
         <Button sm disabled={busy} onClick={() => stopEdit(m.id)}>{t('취소', 'Cancel')}</Button>
-        <Button primary sm disabled={busy || !editText.trim()} onClick={() => void saveEdit(m)}>{t('저장', 'Save')}</Button>
+        <Button primary sm disabled={busy || !editText.trim()} onClick={() => void saveEdit(m)}>{memoSave(memoMoved(m, editText, editFrom))}</Button>
       </div>
     </li>
     : <li key={m.id} className={`memo-row${m.done ? ' done' : ''}`} data-ui="메모 줄">

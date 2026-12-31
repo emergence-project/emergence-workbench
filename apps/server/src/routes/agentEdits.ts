@@ -13,6 +13,7 @@ import { collectWrites, type FileWrite } from '../writeLog.js'
 import { addTalk, CLAIM_MIN, dropTalk, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
 import { lastSaid, OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
 import { keepTaken } from '../taskOwn.js'
+import { readTask } from '../tasks.js'
 import { landedOf, onLanded } from '../agentSuggestLanded.js'
 import { ReviseState, type Revising } from '../agentSuggestRevise.js'
 import { lineKeyOf } from '../agentChatsWithdraw.js'
@@ -434,6 +435,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const s = store()
     const found = (s.read(true).suggestions ?? []).find((x) => x.id === b.id)
     const top = b.take && found && opts.agentCommits !== false ? await repoTopOf(targetFileOrNull(found.target), baseOf(found.target)) : null
+    if (b.take && found?.target.kind === 'task' && readTask(wbOf(found.target.rid), found.target.id).v2?.closed) throw new WorkbenchError(409, t('닫은 작업이라 승인하지 않았습니다. 작업을 다시 연 뒤에 승인해 주세요', 'Not approved: this task is closed. Reopen the task, then approve'))
     const { result: r, writes } = collectWrites(() => decideSuggestion(io(), s, b.id, b.take, b.text === undefined ? undefined : { text: b.text, seen: b.seen }))
     if (r.hash && (b.text === undefined || b.text.trim() === r.suggestion.after.trim())) keepTaken(s, r.suggestion)
     reviseFailed.delete(b.id)

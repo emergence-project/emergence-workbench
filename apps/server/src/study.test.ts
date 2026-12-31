@@ -156,6 +156,15 @@ describe('study books (공부, library study/<id>.yaml)', () => {
     expect((await post('state', { chapter: 0, title: 'A', state: '읽는 중' })).json().chapters[0]).toMatchObject({ state: '읽는 중', days: ['2026-01-02', localDate()] })
     expect((await post('state', { chapter: 1, title: 'B', state: '끝' })).statusCode).toBe(409)
   })
+  it('replaces a hand-written date it cannot read', async () => {
+    fs.mkdirSync(path.join(lib, 'study'), { recursive: true })
+    fs.writeFileSync(path.join(lib, 'study/exam.yaml'), 'title: Exam\ndue: 내년 봄\nchapters: [One]\n')
+    const due = { date: '2027-05-16', name: '시험일' }, { hash } = await get('/api/library/study/exam')
+    const r = await app.inject({ method: 'PUT', url: '/api/library/study/exam', payload: { due, baseHash: hash } })
+    expect(r.statusCode, r.body).toBe(200)
+    expect((await get('/api/library/study/exam')).due).toMatchObject(due)
+    expect(YAML.parse(fs.readFileSync(path.join(lib, 'study/exam.yaml'), 'utf8')).due).toEqual(due)
+  })
   it('takes a reference off the topic but not out of the library (spec 181 C12)', async () => {
     rich()
     const bib = '@book{main2020,\n  title = {Main},\n  author = {Doe, Jane},\n  year = {2020}\n}\n'

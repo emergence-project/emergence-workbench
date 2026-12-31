@@ -26,8 +26,8 @@ export type StudyDraft = z.infer<typeof StudyDraft>
 export type StudyDraftChapter = z.infer<typeof StudyDraftChapter>
 export type StudyDraftRef = z.infer<typeof StudyDraftRef>
 
-/** POST /api/agent-chats/:id/study (study_propose). topic = 있는 주제의 id. 없으면 새 주제 */
-export const StudyAskBody = z.object({ topic: z.string().trim().min(1).max(100).optional(), draft: StudyDraft, why: text(300).min(1) }).strict()
+/** POST /api/agent-chats/:id/study (study_propose). topic = 있는 주제의 id. 없으면 그 대화가 조율하는 주제, 그것도 없으면 새 주제. fresh = 조율하는 대화에서 따로 만드는 새 주제 */
+export const StudyAskBody = z.object({ topic: z.string().trim().min(1).max(100).optional(), fresh: z.boolean().optional(), draft: StudyDraft, why: text(300).min(1) }).strict()
 export type StudyAskBody = z.infer<typeof StudyAskBody>
 /** replaced = 답하지 않은 옛 안을 거둠 */
 export const StudyAsked = z.object({ card: z.string(), title: z.string(), made: z.boolean(), replaced: z.boolean() }).strict()
@@ -37,13 +37,17 @@ export type StudyAsked = z.infer<typeof StudyAsked>
 export const StudyBase = z.object({ title: z.string(), group: z.string().optional() }).strict()
 export type StudyBase = z.infer<typeof StudyBase>
 
+/** 안을 낼 때의 칸들: 안이 바꾸는 칸을 그사이 사용자가 고쳤는지 안다. 옛 카드에는 없다 */
+export const StudySaid = StudyDraft.pick({ title: true, summary: true, due: true, about: true })
+export type StudySaid = z.infer<typeof StudySaid>
+
 /**
  * 카드. book이 없으면 새 주제의 초안이다. from = 시작한 프로젝트. base = 있는 주제의 안을 낼 때의 목차.
  * answer: created 만듦(made = 주제 id) · changed 적용함 · dropped 버림 · withdrawn 새 안이나 그만두기로 닫음. 없으면 기다리는 중이고 아무것도 쓰지 않았다. told = 답을 대화에 전함
  */
 export const StudyCard = z.object({
   kind: z.literal('study'), at: z.string(), id: z.string(), book: z.string().optional(), title: z.string(), from: z.string().optional(),
-  draft: StudyDraft, base: z.array(StudyBase).optional(), why: z.string(),
+  draft: StudyDraft, base: z.array(StudyBase).optional(), said: StudySaid.optional(), why: z.string(),
   answer: z.enum(['created', 'changed', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), made: z.string().optional(), told: z.literal(true).optional(),
 }).strict()
 export type StudyCard = z.infer<typeof StudyCard>

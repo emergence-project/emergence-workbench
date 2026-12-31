@@ -7,8 +7,8 @@ import { t as tl } from './i18n.js'
 import { ConflictError } from './workbench.js'
 
 /** 아직 담당 대화에 넣지 않은 의견들. 닫은 작업의 의견은 보내지 않는다 */
-export const unsentOpinions = (t: Task): { id: string; statement: string; reason: string; judgedAt: string | undefined }[] =>
-  (t.v2 && !t.v2.closed ? t.v2.claims.flatMap((c) => (c.verdict === 'send-back' && !c.sentAt ? [{ id: c.id, statement: c.statement, reason: c.reason ?? '', judgedAt: c.judgedAt }] : [])) : [])
+export const unsentOpinions = (t: Task): { id: string; statement: string; reason: string; judgedAt: string | undefined; /** 의견을 쓴 뒤 사용자가 문장을 고쳤다 */ edited?: true }[] =>
+  (t.v2 && !t.v2.closed ? t.v2.claims.flatMap((c) => (c.verdict === 'send-back' && !c.sentAt ? [{ id: c.id, statement: c.statement, reason: c.reason ?? '', judgedAt: c.judgedAt, ...(c.editedAt && { edited: true as const }) }] : [])) : [])
 
 const verdictPart = (hash: string | undefined) => hash?.split('.')[3]
 /** 이 baseHash를 가진 에이전트가 지금의 판정과 의견을 읽었는가 */

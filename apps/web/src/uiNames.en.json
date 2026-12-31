@@ -3125,5 +3125,8 @@
   "답변 확인": "Review answers",
   "답변 다음": "Next answer",
   "답변 한 번에 보내기": "Send answers together",
-  "맡길 에이전트 줄": "Agent to use"
+  "맡길 에이전트 줄": "Agent to use",
+  "요약이 낡음": "Summary is out of date",
+  "새 요약으로 바꾸기": "Use the new summary",
+  "지금 메모": "Current memo"
 }

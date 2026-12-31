@@ -1,6 +1,7 @@
 // 작업의 글에서 사용자가 쓴 문단을 지킨다 (명세 156 PR 5, C13): 에이전트의 보고가 그 문단을 바꾸거나 빼면 그 문단만 제안으로 남긴다.
 // 누가 썼는지는 노트와 같게 git 기록으로 본다(agentSuggest.ts humanBlocks). 작업 파일에는 사용자의 판정도 적히므로 에이전트의 보고가 커밋되지 않거나
-// 사용자의 이름으로 함께 커밋될 수 있다. 그래서 보고가 쓴 문단을 앱 설정 폴더에 적어 두고 그것은 에이전트의 글로 본다
+// 사용자의 이름으로 함께 커밋될 수 있다. 그래서 보고가 쓴 문단을 앱 설정 폴더에 적어 두고 그것은 에이전트의 글로 본다.
+// 거꾸로 사용자가 앱에서 쓴 문단을 에이전트가 자기 이름으로 커밋할 수도 있다. 그 문단도 적어 두고 git 기록이 무엇이라 하든 사용자의 글로 본다
 import path from 'node:path'
 import type { EditTarget } from '@rw/core/contract/agentEdits'
 import type { Task } from '@rw/core/contract/tasks'
@@ -24,9 +25,10 @@ export const taskTarget = (rid: string, wb: Workbench, id: string): Extract<Edit
 export async function guardOf(store: AgentEditStore, wb: Workbench, rid: string, task: Task, sandbox: boolean): Promise<OwnGuard> {
   const owned = await humanBlocks(taskPath(wb, task.id), task.body, wb.root)
   if (owned === null && sandbox) return { hash: task.hash }
-  const agent = new Set(store.read(true).tasks?.[targetKey(taskTarget(rid, wb, task.id))] ?? [])
+  const kept = store.read(true), key = targetKey(taskTarget(rid, wb, task.id)), agent = new Set(kept.tasks?.[key] ?? []), own = new Set(kept.ownTasks?.[key] ?? [])
   // 주인을 모르면(git 밖) 노트처럼 모두 사용자의 글로 본다
   const mine = new Set((owned ? [...owned].map((b) => noHead(b.replace(/\r\n/g, '\n'))) : blocksOf(task.body)).filter((b) => b && !agent.has(b)))
+  for (const b of blocksOf(task.body)) if (own.has(b)) mine.add(b)
   return { hash: task.hash, hold: (head, now, next) => holdSection(head, now, next, mine) }
 }
 
@@ -53,7 +55,23 @@ export function keepReport(store: AgentEditStore, target: Extract<EditTarget, { 
   })
 }
 
+/** 사용자가 앱에서 작업의 글을 저장한 뒤: 이번에 새로 쓴 문단을 사용자의 글로 적는다. 글에 없는 문단은 지운다 */
+export function keepMine(store: AgentEditStore, target: Extract<EditTarget, { kind: 'task' }>, was: string, now: Task): void {
+  const key = targetKey(target), before = new Set(blocksOf(was)), wrote = blocksOf(now.body).filter((b) => !before.has(b))
+  if (!wrote.length) return
+  store.update((d) => {
+    const had = new Set(d.ownTasks?.[key] ?? []), fresh = new Set(wrote)
+    d.ownTasks = { ...d.ownTasks, [key]: [...new Set(blocksOf(now.body).filter((b) => had.has(b) || fresh.has(b)))] }
+    if (d.tasks?.[key]) d.tasks = { ...d.tasks, [key]: d.tasks[key].filter((b) => !fresh.has(b)) }
+  })
+}
+
 /** 그대로 승인한 제안의 글은 에이전트의 글이다 */
 export function keepTaken(store: AgentEditStore, s: Suggestion): void {
-  if (s.target.kind === 'task') store.update((d) => { d.tasks = { ...d.tasks, [s.key]: [...new Set([...(d.tasks?.[s.key] ?? []), ...blocksOf(s.after)])] } })
+  if (s.target.kind !== 'task') return
+  const took = blocksOf(s.after)
+  store.update((d) => {
+    d.tasks = { ...d.tasks, [s.key]: [...new Set([...(d.tasks?.[s.key] ?? []), ...took])] }
+    if (d.ownTasks?.[s.key]) d.ownTasks = { ...d.ownTasks, [s.key]: d.ownTasks[s.key]!.filter((b) => !took.includes(b)) }
+  })
 }
