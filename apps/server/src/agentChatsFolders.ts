@@ -128,6 +128,9 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
   }
   /** 지침에 적을 이 대화의 폴더. 앱 설정 폴더 안의 피드백 자리는 Claude Code의 거절 규칙이 막아 알리지 않는다 (readRules) */
   protected wallText(c: Stored, f: ChatFolders): string {
-    return wallBrief(!!this.workOf(c), c.write === 'read', f, this.feedbackPlaces(c).filter((d) => !within(realAt(d), realAt(defaultConfigDir()))))
+    // 첨부 파일의 임시 사본은 대화별로 달라진다. 접근 권한은 유지하고 환경 안내에서만 뺀다.
+    const uploads = this.uploadsOf(c).map(realAt)
+    const shown = { ...f, read: f.read.filter((dir) => !uploads.includes(dir)) }
+    return wallBrief(!!this.workOf(c), c.write === 'read', shown, this.feedbackPlaces(c).filter((d) => !within(realAt(d), realAt(defaultConfigDir()))))
   }
 }
