@@ -494,7 +494,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
         {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} here={!!upTo?.here} onSettings={onSettings} />}
         </>}
         <span className="sp" />
-        {mac && voiceOn && !stopping && <IconButton sm muted={!authorized} type="button" data-tip={authorized ? t('받아쓰기 · 최대 30초','Dictate · 30 seconds') : t('받아쓰기 · 마이크 권한 필요 또는 보조 앱 꺼짐','Dictate · Check permission or companion')} aria-label={t('받아쓰기','Dictate')} onClick={() => startVoice(false)}>{Icon.mic}</IconButton>}
+        {mac && voiceOn && !stopping && <IconButton sm className="voice-mic" muted={!authorized} type="button" data-tip={authorized ? t('받아쓰기 · 최대 30초','Dictate · 30 seconds') : t('받아쓰기 · 마이크 권한 필요 또는 보조 앱 꺼짐','Dictate · Check permission or companion')} aria-label={t('받아쓰기','Dictate')} onClick={() => startVoice(false)}>{Icon.mic}</IconButton>}
         {stopping
           ? <button className="ac-send stop" data-ui="대화 멈추기" data-tip={t('멈추기 (Esc)', 'Stop (Esc)')} aria-label={t('멈추기', 'Stop')} onClick={onStop}><span className="ac-stop-sq" aria-hidden /></button>
           : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || !!hold || (!text.trim() && !attach.length && !images.length && !shooting)} onClick={() => void submit()}>{Icon.up}</button>}
