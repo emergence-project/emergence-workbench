@@ -48,7 +48,11 @@ const menu = async (page) => {
 
 await caseOf('library-places-pick', async (page) => {
   const list = await menu(page)
-  assert.deepEqual(await list.getByRole('menuitemradio').allInnerTexts().then((x) => x.map((s) => s.replace(/\s+/g, ' ').trim())), ['iCloud Drive', 'Google Drive lab@example.com', 'Google Drive me@example.com', '이 컴퓨터'])
+  const names = () => list.getByRole('menuitemradio').allInnerTexts().then((x) => x.map((s) => s.replace(/\s+/g, ' ').trim()))
+  let shown = await names()
+  // 읽기 전에 화면이 밀려 메뉴가 닫혔으면 다시 연다 (아래 new-cloud와 같다, 12/31)
+  if (!shown.length && !await list.count()) { await menu(page); shown = await names() }
+  assert.deepEqual(shown, ['iCloud Drive', 'Google Drive lab@example.com', 'Google Drive me@example.com', '이 컴퓨터'])
   await list.getByRole('menuitemradio', { name: /lab@example\.com/ }).click()
   await ui(page, '논문 PDF 저장 위치 고르기').filter({ hasText: 'lab@example.com' }).waitFor()
   const now = await places()
