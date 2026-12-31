@@ -151,8 +151,10 @@ describe('앱 문서에서 답하기', () => {
     fs.writeFileSync(file, as('지어낸 결과')); await expect(guard()).rejects.toThrow('앱에 있는 답과 달라')
     await expect(a.writer.proposed(SPEC, await f.hash(a.docs, SPEC), as('지어낸 결과').replace(/^---[\s\S]*?\n---\n/, ''), 'try')).rejects.toThrow('앱에 있는 답과 달라')
     a.talks.answer(SPEC, 'Q1', '비밀로 천천히', TODAY); fs.writeFileSync(file, as('천천히 한다.')); await guard()
-    // main에 들어간 문장은 바꾸지 못한다. 그대로 두거나 다른 곳을 고친 것은 지나간다
+    // main보다 뒤처진 브랜치: 「정함」일 때 갈라졌고 그 명세를 고치지 않았으면, main에 문장이 들어간 뒤에도 지나간다
+    fs.writeFileSync(file, text); f.mainChanged(SPEC, as('정함')); f.g(f.root, 'fetch', '-q', 'origin'); f.g(f.root, 'merge', '-q', '--no-edit', 'origin/main')
     f.mainChanged(SPEC, as('천천히 한다.')); f.g(f.root, 'fetch', '-q', 'origin'); await guard()
+    // main에 들어간 문장은 바꾸지 못한다
     fs.writeFileSync(file, as('빨리 한다.')); await expect(guard()).rejects.toThrow('앱에 있는 답과 달라')
   })
   it('이름을 바꾼 명세는 앞의 이름의 원문과 답을 잇고, 앞의 이름에서도 읽힌다', () => {

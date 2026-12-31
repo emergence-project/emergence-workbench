@@ -25,6 +25,9 @@ export async function refuseRawAsks(dir: string, branch: string, talks: Pick<Spe
   const raw: string[] = [], odd: string[] = [], shown = (ref: string, rel: string) => git(dir, ['show', `${ref}:${rel}`]).catch(() => '')
   const refs: string[] = []
   for (const ref of ['origin/main', `origin/${branch}`]) if (await git(dir, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).catch(() => '')) refs.push(ref)
+  // main에서 갈라진 때의 글도 이미 공개된 글이다: 그 뒤 main에서만 바뀐 명세는 이 대화가 고친 것이 아니다
+  const base = refs.includes('origin/main') ? (await git(dir, ['merge-base', 'HEAD', 'origin/main']).catch(() => '')).trim() : ''
+  if (base) refs.push(base)
   // 이름을 바꾸거나 보관함으로 옮긴 옛 물음: 물음 줄과 그 아래의 줄이 통째로 공개된 이력에 있어야 새로 적은 원문이 아니다
   const wasPublic = async (text: string, id: string) => {
     const blocks = askBlocks(text, id)
