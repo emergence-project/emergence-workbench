@@ -73,7 +73,7 @@ export function studyTopicText(b: StudyBook): string {
   ].join('\n\n')
 }
 
-const planLine = (p: StudyBookRow) => `- ${p.id}: ${p.title} (${p.done}/${p.chapters} chapters done)`
+const planLine = (p: StudyBookRow) => `- ${p.id}: ${p.title} (${p.done}/${p.chapters} chapters done${p.archived ? ', archived by the user' : ''})`
 const chapterLine = (b: StudyBook, i: number) => `${i + 1}. ${b.chapters[i]?.group ? `${b.chapters[i]?.group} / ` : ''}${b.chapters[i]?.title} (${b.chapters[i]?.state})`
 const box = (done: boolean) => (done ? '- [x]' : '- [ ]')
 const doneOf = (l: { done: boolean }[]) => `${l.filter((x) => x.done).length}/${l.length} done`

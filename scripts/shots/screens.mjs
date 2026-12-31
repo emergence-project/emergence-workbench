@@ -157,6 +157,8 @@ export const DEFAULT_SCREENS = [
   // 본문이 약 680px일 때의 「모든 주제」 (12/31 피드백): 「최근 7일」의 네모가 옆 칸을 넘지 않는다
   ['study-home-narrow', '#/library/study', '최근 7일'],
   // 주제 목록과 주제 하나 (명세 181): 위의 칸, 왼쪽 목차, 오른쪽은 장 · 설명 · 자료 · 읽을 것과 할 일
+  // 주제 카드의 ⋯: 수정 · 보관 · 삭제 (12/31)
+  ['study-menu', '#/library/study', '공부 주제 보관', '[data-ui="공부 주제 카드"] [data-ui="공부 주제 메뉴"]'],
   ['study-list', '#/library/study/list', '공부 주제 블럭'],
   ['study-recent', '#/library/study', '공부 최근 주제 줄', '공부 목록 줄'],
   ['study', '#/library/study/graph-theory/3', '장 노트'],
