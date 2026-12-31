@@ -1,3 +1,4 @@
+import { useVoiceArea } from './VoiceInput'
 // 기록 입력란: 오른쪽 기록 칸 · 넓은 기록 화면의 아래 칸과, 고른 글 아래에 뜨는 칸(PickBox.tsx)이 같은 부품을 쓴다 (12/26 사용자 결정)
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AgentLogo } from './agentLogos'
@@ -133,7 +134,8 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
     requestAnimationFrame(() => area.current?.focus())
   }, [key, defaultColor])
   const cancelPointing = useCallback(() => setPointing(false), [])
-  const ready = hasSaid(draft) && !busy
+  const voice = useVoiceArea(area, body => say(writeBody(draft, body), false), { keep: key, markdown: true, disabled: busy })
+  const ready = hasSaid(draft) && !busy && !voice.active
   const sendKey = useCmdEnter(() => { if (ready) void save() })
   // 에이전트를 부른 글은 보내는 것이라 「보내기」, 그 밖은 「저장」 (10/28 피드백 22:18)
   const sends = !!said.agent
@@ -151,18 +153,20 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
       {!pick && <IconButton sm aria-label={t('고른 글 제거', 'Remove selection')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: {} })}>×</IconButton>}</div>}
     {/* 댓글 입력란(ComposeBox)과 같은 상자와 ↑ (12/26). 종류 줄과 에이전트 알약이 있어 따로 그린다 */}
     <div className="ac-composer ac-composer-sm fbp-compose">
-      <div className="ac-input">
+      {voice.panel}
+      <div className="ac-input" hidden={voice.active}>
         {said.agent && <AgentPill agent={said.agent} onWidth={setIndent} onPick={(agent) => say(chooseAgent(draft, agent))} />}
-        <ListArea ref={area} grow rows={small || pick ? 1 : 2} agents={said.kind !== '할 일'} aria-label={t('기록 입력란', 'Record input')} placeholder={placeholder} value={said.body} disabled={busy}
+        <ListArea localOnly={voice.active} ref={area} grow rows={small || pick ? 1 : 2} agents={said.kind !== '할 일'} aria-label={t('기록 입력란', 'Record input')} placeholder={placeholder} value={said.body} disabled={busy}
           style={indent ? { textIndent: indent } : undefined}
-          onText={(body) => { const next = writeBody(draft, body); say(next, false) }}
+          onText={(body) => { voice.clear(); const next = writeBody(draft, body); say(next, false) }}
           onKeyDown={(e) => {
             // 글 맨 앞에서 지우면 알약이 빠진다: 질문으로 남되 에이전트에게 가지 않는다
             const el = e.currentTarget
             if (e.key === 'Backspace' && said.agent && !e.nativeEvent.isComposing && el.selectionStart === 0 && el.selectionEnd === 0) { e.preventDefault(); say(chooseAgent(draft, null)) }
           }} />
       </div>
-      <div className="fbp-compose-row record-composer-actions" hidden={small}>
+      {voice.result}
+      <div className="fbp-compose-row record-composer-actions" hidden={small || voice.active}>
         {/* 아랫줄 왼쪽: 가리키기 · 종류 · 남길 곳, 오른쪽: 저장 */}
         {!pick && <IconButton on={pointing} data-ui="가리키기" data-tip={t('가리키기: 이 기록이 화면 어디에 대한 것인지 고릅니다', 'Point: choose the part of the screen this record is about')} aria-label={t('가리키기', 'Point')} aria-pressed={pointing} disabled={busy} onClick={() => setPointing((v) => !v)}>{Icon.point}</IconButton>}
         {/* 종류는 알약 하나에 지금 것만 (12/28 안 A): 좁아도 겹치지 않고 「남길 곳」이 읽힌다 */}
@@ -171,7 +175,7 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
             <span className="ac-pop-check" aria-hidden>{said.kind === k ? Icon.check : null}</span><span className="record-kind-ico" aria-hidden>{RECORD_KIND_ICON[k]}</span><span>{kindLabel(k)}</span></button>)}
         </PopButton>
         {!pick && <span className="record-where" data-ui="남길 곳" title={target.source}>{t('남길 곳', 'Saved to')} <b>{where}</b></span>}
-        <span className="sp" /><button type="button" className="ac-send tip-end" data-ui="기록 보내기" data-tip={busy ? (sends ? t('보내는 중…', 'Sending…') : t('저장 중…', 'Saving…')) : sends ? t('보내기 (⌘↵)', 'Send (⌘↵)') : t('저장 (⌘↵)', 'Save (⌘↵)')} aria-label={sends ? t('보내기', 'Send') : t('저장', 'Save')} disabled={!ready} onClick={() => void save()}>{Icon.up}</button></div>
+        <span className="sp" />{voice.mic}<button type="button" className="ac-send tip-end" data-ui="기록 보내기" data-tip={busy ? (sends ? t('보내는 중…', 'Sending…') : t('저장 중…', 'Saving…')) : sends ? t('보내기 (⌘↵)', 'Send (⌘↵)') : t('저장 (⌘↵)', 'Save (⌘↵)')} aria-label={sends ? t('보내기', 'Send') : t('저장', 'Save')} disabled={!ready} onClick={() => void save()}>{Icon.up}</button></div>
     </div>
     {error && <Banner danger>{error}</Banner>}
   </div>

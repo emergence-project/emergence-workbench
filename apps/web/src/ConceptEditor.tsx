@@ -1,3 +1,4 @@
+import { useNoteVoice } from './VoiceInput'
 import { startCompletion } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
@@ -76,6 +77,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   const host = useRef<HTMLDivElement>(null)
   const preview = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  const voice = useNoteVoice(view, JSON.stringify([rid, doc, label]))
   const parts = useRef({ mode: new Compartment(), macros: new Compartment(), note: new Compartment(), records: new Compartment() })
   const records = useRecordContext()
   const recordsRef = useRef(records)
@@ -180,7 +182,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
           }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) for (const point of pending.current) point.at = u.changes.mapPos(point.at, -1)
-            if (u.docChanged) { const t = keepLineBreaks(u.state.doc.toString(), cb.current.initial); setText(t); cb.current.onChange?.(t) }
+            if (u.docChanged) { voice.clear(); const t = keepLineBreaks(u.state.doc.toString(), cb.current.initial); setText(t); cb.current.onChange?.(t) }
             if (u.selectionSet) selected(u.view)
           }),
         ],
@@ -261,18 +263,23 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   }
   return (
     <div className={`cn-edit ${mode === 'live' ? 'cn-edit-live' : mode === 'split' ? 'cn-edit-split' : 'cn-edit-source'}${notePreview ? ' md-note-preview' : ''}`} data-ui="개념노트 편집기">
-      {scope && <div className="cn-picture-tools">
+      {voice.panel}
+      {(scope || voice.mic) && <div className="cn-picture-tools">
+        {voice.mic}
+        {scope && <>
         <Button type="button" sm data-ui="노트 그림 삽입" onClick={() => input.current?.click()}>{t('그림 삽입', 'Insert image')}</Button>
         <input ref={input} type="file" multiple hidden accept={pictureTypes} onChange={e => {
           if (view.current && e.target.files?.length) { view.current.focus(); add(view.current, [...e.target.files]) }
           e.target.value = ''
         }} />
         <span className="muted" role="status">{uploading ? t('그림 저장 중…', 'Saving images…') : t('파일을 본문에 놓거나 복사한 그림을 붙여넣으세요.', 'Drop files into the text or paste a copied image.')}</span>
+        </>}
       </div>}
       <div className="cn-edit-panes">
         <div className="cn-edit-src" ref={host} />
         {mode === 'split' && <div ref={preview} className="cn-edit-preview page-body cn-body" onMouseUp={selectPreview} onKeyUp={(event) => { if (event.key === 'Shift' || event.shiftKey) selectPreview() }}><RecordContext.Provider value={previewRecords}>{notePreview ? <NoteMarkdown text={shown} options={options} asset={asset} title={noteTitle} /> : <ObsidianMarkdown text={shown} options={options} />}</RecordContext.Provider></div>}
       </div>
+      {voice.result}
     </div>
   )
 }
