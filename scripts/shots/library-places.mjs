@@ -38,7 +38,13 @@ async function caseOf(name, run, options = {}) {
   finally { await reset().catch(() => {}); await context.close().catch(() => {}) }
 }
 const ui = (page, name) => page.locator(`[data-ui="${name}"]`)
-const menu = async (page) => { await ui(page, '논문 PDF 저장 위치 고르기').click(); return ui(page, '논문 PDF 저장 위치 목록') }
+// 항목이 그려진 뒤에 돌려준다: allInnerTexts()는 기다리지 않아 느린 CI에서 빈 목록을 읽었다 (12/31)
+const menu = async (page) => {
+  await ui(page, '논문 PDF 저장 위치 고르기').click()
+  const list = ui(page, '논문 PDF 저장 위치 목록')
+  await list.getByRole('menuitemradio').first().waitFor()
+  return list
+}
 
 await caseOf('library-places-pick', async (page) => {
   const list = await menu(page)
