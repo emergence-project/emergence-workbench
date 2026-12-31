@@ -439,6 +439,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
         if (d === 'chat') void pickElement(p)
         else window.dispatchEvent(new CustomEvent<PickToFeedback>(PICK_TO_FEEDBACK, { detail: { path: p.path, snippet: p.snippet, x: p.x, y: p.y, route: location.hash || '#/' } }))
       }} />}
+      {voice.result}
       <div className="ac-compose-row" style={capture ? {display:"none"} : undefined}>
         {/* ＋ 메뉴 (12/2 사용자 「Claude 데스크톱처럼 단순하게」): 아이콘 · 이름 · 있는 단축키만. 화면 고르기는 바로 옆 핀 단추 하나로.
           * 세 묶음 사이에 얇은 줄 (12/26 사용자가 고른 시안 A): 파일과 앱 안의 것 · 지금 화면 · 명령. 고른 글은 그 글 옆의 「대화에 붙이기」로 붙인다 */}
@@ -479,7 +480,6 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
           ? <button className="ac-send stop" data-ui="대화 멈추기" data-tip={t('멈추기 (Esc)', 'Stop (Esc)')} aria-label={t('멈추기', 'Stop')} onClick={onStop}><span className="ac-stop-sq" aria-hidden /></button>
           : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || !!hold || (!text.trim() && !attach.length && !images.length && !shooting)} onClick={() => void submit()}>{Icon.up}</button>}
       </div>
-      {voice.result}
     </div>
   </>)
 }

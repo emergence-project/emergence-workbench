@@ -84,10 +84,16 @@ export function VoiceSuggestions({ target, items, choose, clear }: {
   }
   return <div className="voice-choices">
     {items.map((item, i) => {
-      const label = item.kind === 'number' ? t('숫자', 'Number') : t('시간 단위', 'Time unit')
-      const custom = item.word !== item.from && item.word !== item.to
+      const label = t('교정 후보', 'Suggestions')
+      const options = item.kind === 'number' ? [item.to, '육점오'] : [item.to]
+      const custom = item.word !== item.from && !options.includes(item.word)
       return <div className="voice-choice" key={i}>
-        <span className={item.resolved ? '' : 'voice-mark'}>{label}</span>
+        <span className="voice-source">{label} :
+          <TextButton inherit type="button" data-tip={t('원문 유지', 'Keep original')} onClick={() => apply(i, item.from)}>
+            <span className={item.resolved ? '' : 'voice-mark'}>{item.from}</span>
+          </TextButton>
+          <span aria-hidden>→</span>
+        </span>
         {edit?.index === i ? <>
           <input autoFocus aria-label={t('직접 작성', 'Custom value')} value={edit.value}
             onFocus={e => e.target.select()} onChange={e => setEdit({ index:i, value:e.target.value })}
@@ -100,8 +106,8 @@ export function VoiceSuggestions({ target, items, choose, clear }: {
           <IconButton type="button" aria-label={t('적용', 'Apply')} disabled={!edit.value.trim()} onClick={() => apply(i, edit.value)}>{Icon.check}</IconButton>
           <TextButton sm type="button" onClick={() => setEdit(null)}>{t('취소', 'Cancel')}</TextButton>
         </> : <>
-          <Segmented small role="group" aria-label={label}>
-            {[item.from, item.to].map(word => <button type="button" key={word} className={word === item.word ? 'on' : ''}
+          <Segmented small role="group" aria-label={label + ' ' + item.from}>
+            {options.map(word => <button type="button" key={word} className={word === item.word ? 'on' : ''}
               aria-pressed={word === item.word} onClick={() => apply(i, word)}>{word}</button>)}
           </Segmented>
           <TextButton sm type="button" onClick={() => setEdit({ index:i, value:item.word })}>

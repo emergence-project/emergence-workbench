@@ -165,6 +165,7 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
             if (e.key === 'Backspace' && said.agent && !e.nativeEvent.isComposing && el.selectionStart === 0 && el.selectionEnd === 0) { e.preventDefault(); say(chooseAgent(draft, null)) }
           }} />
       </div>
+      {voice.result}
       <div className="fbp-compose-row record-composer-actions" hidden={small || voice.active}>
         {/* 아랫줄 왼쪽: 가리키기 · 종류 · 남길 곳, 오른쪽: 저장 */}
         {!pick && <IconButton on={pointing} data-ui="가리키기" data-tip={t('가리키기: 이 기록이 화면 어디에 대한 것인지 고릅니다', 'Point: choose the part of the screen this record is about')} aria-label={t('가리키기', 'Point')} aria-pressed={pointing} disabled={busy} onClick={() => setPointing((v) => !v)}>{Icon.point}</IconButton>}
@@ -175,7 +176,6 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
         </PopButton>
         {!pick && <span className="record-where" data-ui="남길 곳" title={target.source}>{t('남길 곳', 'Saved to')} <b>{where}</b></span>}
         <span className="sp" />{voice.mic}<button type="button" className="ac-send tip-end" data-ui="기록 보내기" data-tip={busy ? (sends ? t('보내는 중…', 'Sending…') : t('저장 중…', 'Saving…')) : sends ? t('보내기 (⌘↵)', 'Send (⌘↵)') : t('저장 (⌘↵)', 'Save (⌘↵)')} aria-label={sends ? t('보내기', 'Send') : t('저장', 'Save')} disabled={!ready} onClick={() => void save()}>{Icon.up}</button></div>
-      {voice.result}
     </div>
     {error && <Banner danger>{error}</Banner>}
   </div>
