@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Decoration, EditorView } from '@codemirror/view'
 import { StateEffect, StateField } from '@codemirror/state'
 import type { VoiceChoice } from './dictation'
@@ -63,6 +63,7 @@ export function VoiceSuggestions({ target, items, choose, clear }: {
   choose: (index: number, word: string) => void
   clear: () => void
 }) {
+  const restoreFocus = useRef<number | null>(null)
   const [edit, setEdit] = useState<{ index: number; value: string } | null>(null)
   useLayoutEffect(() => {
     const { node, initial, at } = target
@@ -77,6 +78,10 @@ export function VoiceSuggestions({ target, items, choose, clear }: {
     view.dispatch({ effects: markWords.of(ranges) })
     return () => { if (node.isConnected) view.dispatch({ effects: markWords.of([]) }) }
   }, [target, items])
+  const cancelEdit = () => {
+    restoreFocus.current = edit?.index ?? null
+    setEdit(null)
+  }
   const apply = (i: number, word: string) => {
     if (!word.trim()) return
     setEdit(null)
@@ -101,14 +106,19 @@ export function VoiceSuggestions({ target, items, choose, clear }: {
               e.stopPropagation()
               if (e.nativeEvent.isComposing) return
               if (e.key === 'Enter') { e.preventDefault(); apply(i, edit.value) }
-              if (e.key === 'Escape') { e.preventDefault(); setEdit(null) }
+              if (e.key === 'Escape') { e.preventDefault(); cancelEdit() }
             }}/>
           <PickChip disabled={!edit.value.trim()} onClick={() => apply(i, edit.value)}>{t('적용', 'Apply')}</PickChip>
-          <PickChip onClick={() => setEdit(null)}>{t('취소', 'Cancel')}</PickChip>
+          <PickChip onClick={cancelEdit}>{t('취소', 'Cancel')}</PickChip>
         </div> : <div className="voice-options" role="group" aria-label={label + ' ' + item.from}>
           {options.map(word => <PickChip key={word} on={word === item.word}
             onClick={() => apply(i, word)}>{word}</PickChip>)}
-          <PickChip on={custom} onClick={() => setEdit({ index:i, value:item.word })}>
+          <PickChip on={custom} ref={button => {
+            if (button && restoreFocus.current === i) {
+              restoreFocus.current = null
+              button.focus()
+            }
+          }} onClick={() => setEdit({ index:i, value:item.word })}>
             {custom ? item.word : t('직접 작성', 'Write my own')}
           </PickChip>
         </div>}

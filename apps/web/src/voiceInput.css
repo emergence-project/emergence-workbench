@@ -24,10 +24,10 @@
 .voice-source button span { color:var(--text); padding:0 var(--sp-1); }
 .voice-options { display:flex; flex-wrap:wrap; gap:var(--sp-1); min-width:0; font-variant-numeric:tabular-nums; }
 .voice-custom { width:21em; max-width:100%; align-items:center; }
+.voice-options > .pop-chip, .voice-custom input { height:var(--input-h); }
 .voice-custom input {
-  flex:1; min-width:5em; box-sizing:border-box; height:26px; padding:0 var(--sp-3);
-  background:var(--bg); color:var(--text); border:1px solid var(--line-strong); border-radius:var(--r-pill);
+  flex:1; min-width:5em; box-sizing:border-box; padding:0 var(--sp-3);
+  background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:var(--r-pill);
   font:inherit; font-size:var(--fs-sm); font-variant-numeric:tabular-nums;
 }
-.voice-custom input:focus { outline:none; border-color:var(--s-blocked); box-shadow:0 0 0 2px color-mix(in srgb, var(--s-blocked) 15%, transparent); }
 .voice-custom button:disabled { opacity:.5; cursor:default; }
