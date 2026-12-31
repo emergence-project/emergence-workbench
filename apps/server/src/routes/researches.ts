@@ -128,15 +128,17 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
     return { ...ins, home: os.homedir(), ...(project && { title: project.title, project: withProfile(project, await remoteOf(ins.path)) }) }
   })
 
-  app.post('/api/researches', replies(C.ResearchListItem), async (req): Promise<C.ResearchListItem> => {
+  app.post('/api/researches', replies(C.RegisteredResearch), async (req): Promise<C.RegisteredResearch> => {
     const b = parseBody(RegisterBody, req.body)
     // 원래 있던 프로젝트는 그 내용 그대로 연다. 새로 만드는 폴더에만 정한 것을 쓴다
     const fresh = !registry.inspect(b.path).hasWorkbench
     if (fresh) checkSetup(registry, b)
     const made = registry.register(b.path, b)
-    const item = fresh ? applySetup(registry, made, b) : made
+    // 이미 등록했으니 하나를 넣지 못해도 멈추지 않는다: 전에는 오류만 보이고 프로젝트는 반쯤 된 채 남아, 다시 누르면 나머지 설정을 잃었다
+    const unset: string[] = []
+    const item = fresh ? applySetup(registry, made, b, (name, e) => unset.push(`${name} (${e instanceof Error ? e.message : String(e)})`)) : made
     ensureWatch(item.id)
-    return item
+    return { ...item, ...(unset.length && { unset }) }
   })
 
   /** 저장소 없이 새로 시작 (10/30 "누구나 쓰는 공개 앱"): 폴더를 만들고 git 저장소로 시작한 뒤 workbench/를 만들어 등록한다 */

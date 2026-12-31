@@ -120,6 +120,8 @@ export const ResearchListItem = z.object({
   problem: z.string().optional(),
 }).strict()
 export const Engine = z.enum(['xelatex', 'lualatex', 'pdflatex'])
+/** POST /researches: 등록한 프로젝트. unset = 등록은 했지만 넣지 못한 것의 이름과 까닭 */
+export const RegisteredResearch = ResearchListItem.extend({ unset: z.array(z.string()).optional() }).strict()
 /** GET /researches */
 /** admin: 피드백을 직접 받는 관리자 앱(바깥 앱이 아닌 앱, adminApp.ts, 11/13 "관리자가 아니면 비활성화") */
 export const ResearchList = z.object({ engine: Engine, sandbox: z.boolean(), admin: z.boolean(), researches: z.array(ResearchListItem) }).strict()
@@ -520,6 +522,7 @@ export type ProjectKindBody = z.infer<typeof ProjectKindBody>
 export type ProjectChatStart = z.infer<typeof ProjectChatStart>
 export type ProjectColor = (typeof PROJECT_COLORS)[number]
 export type ResearchListItem = z.infer<typeof ResearchListItem>
+export type RegisteredResearch = z.infer<typeof RegisteredResearch>
 export type ResearchList = z.infer<typeof ResearchList>
 export type ResearchOrder = z.infer<typeof ResearchOrder>
 export type RemovedProject = z.infer<typeof RemovedProject>

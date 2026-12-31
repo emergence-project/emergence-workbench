@@ -10,7 +10,7 @@
 .room-list { display: flex; flex-direction: column; }
 /* 참가자 줄 (12/26 안 C): 이름 · 권한 알약 · 모델 알약 · 내보내기. 줄마다 같은 자리에서 시작하게 앞 두 칸은 폭을 정해 둔다. 이름이 나란하게 왕관은 이름 뒤 */
 .room-list, .room-rules { --perm-w: 80px; }
-.room-row { display: grid; grid-template-columns: 82px var(--perm-w) minmax(0, 1fr) 24px; grid-template-rows: 30px; align-items: center; column-gap: var(--sp-1); font-size: var(--fs-sm); }
+.room-row { display: grid; grid-template-columns: 82px var(--perm-w) minmax(0, 1fr) 24px; grid-template-rows: minmax(30px, auto); align-items: center; column-gap: var(--sp-1); font-size: var(--fs-sm); }
 .room-row .room-crown { order: 1; }
 :is(.room-row, .room-rule) .ac-pop { display: flex; }
 :is(.room-row, .room-rule) .ac-pop-btn.pill { width: 100%; max-width: none; height: var(--input-h-sm); justify-content: space-between; }
@@ -76,3 +76,5 @@
 .debate-seat > .muted { grid-column: 1 / -1; grid-row: 2; font-size: var(--fs-xs); padding-left: 18px; }
 .debate-seat .room-who { overflow: hidden; }
 .debate-add { display: flex; gap: var(--sp-2); padding: var(--sp-1) 0; font-size: var(--fs-xs); }
+/* 창(좁은 화면 · 폰)에서는 누르는 칸이 더 높다: 줄끼리 닿지 않게 띄운다 */
+[role="dialog"] :is(.room-list, .room-rules) { gap: var(--sp-1); }

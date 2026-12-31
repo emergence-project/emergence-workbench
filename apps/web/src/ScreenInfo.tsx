@@ -20,7 +20,7 @@ export const SCREENS: Record<Route['page'], [summary: string, about: string]> = 
   manage: [t('설정과 앱 수정으로 갑니다.', 'Go to settings and app fixes.'), 'settings/phone'],
   shelves: [t('지식 · 논문 · 작업물로 갑니다.', 'Go to knowledge, papers and outputs.'), 'settings/phone'],
   memos: [t('한 달의 일정 · 한 일과 프로젝트에 속하지 않는 메모를 봅니다.', 'See a month of events and activity, and the memos that belong to no project.'), 'home/calendar-memos'],
-  start: [t('로그인 · 폴더 · 첫 질문까지 처음 준비를 합니다.', 'Get ready: sign in, folders and the first question.'), 'home/start-cards'],
+  start: [t('에이전트에 로그인하고 대화하며 앱을 둘러봅니다.', 'Sign in to an agent and tour the app in conversation.'), 'home/start-cards'],
   repos: [t('프로젝트의 저장소와 그 상태를 봅니다.', 'See the repositories of the projects and their state.'), 'project/sync'],
   projects: [t('프로젝트를 골라 주제와 기록을 봅니다.', 'Pick a project to see its topics and records.'), 'settings/phone'],
   review: [t('에이전트가 고친 개념노트를 검토합니다.', 'Review the concept notes that agents edited.'), 'knowledge/suggestions'],

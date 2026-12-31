@@ -71,7 +71,7 @@
 .ad-holders { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
 .ad-take-error { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--danger); }
 /* 글의 머리 오른쪽 끝: 그 글에 하는 일 */
-.ad-acts { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 60%; margin-left: auto; }
+.ad-acts { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
 
 /* 문서 홈과 개발 현황 (명세 133 PR 2b) */
 .ad-home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6); align-items: start; }

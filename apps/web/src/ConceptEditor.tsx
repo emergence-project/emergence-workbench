@@ -24,7 +24,7 @@ import { t } from './i18n'
 import { LIBRARY_RID } from '@rw/core'
 import { LIBRARY_SCOPE } from './api'
 import { Button } from './parts/Button'
-import { addPictures, pictureTypes, type PendingPicture } from './notePictures'
+import { pastesText, addPictures, pictureTypes, type PendingPicture } from './notePictures'
 
 /**
  * 개념노트 본문 고치기 (3단계 편집기).
@@ -136,7 +136,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
               return true
             },
             paste(e, editor) {
-              if (!e.clipboardData?.files.length) return false
+              if (!e.clipboardData?.files.length || pastesText(e.clipboardData)) return false
               e.preventDefault()
               add(editor, [...e.clipboardData.files])
               return true

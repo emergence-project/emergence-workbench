@@ -54,6 +54,7 @@ code:
   - apps/web/src/styles/output-tab.css
   - apps/web/src/api/outputs.ts
   - apps/server/src/outputs.ts
+  - apps/server/src/outputFile.ts
   - apps/server/src/outputUses.ts
   - packages/core/src/output-uses.ts
   - packages/core/src/output-mention.ts

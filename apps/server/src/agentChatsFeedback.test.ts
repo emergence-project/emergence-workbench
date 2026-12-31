@@ -377,7 +377,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     }
     const again = async () => { await new Promise((r) => setTimeout(r, 5)); await chats.appSubmit(id, { title: '카드', body: '' }) }
     conflicted = true
-    // 나중에 연 PR이 있다: 번호를 알리고 묻게 한다. 다시 올려도, 목록을 읽지 못해도 되풀이하지 않는다
+    // 나중에 연 PR이 있다: 번호를 알리고 묻게 한다. 같은 올림에는 되풀이하지 않는다
     prs = [open(pr, 'PR 1'), open(pr + 5, 'PR 1')]
     const [ask, ...rest] = await tick()
     expect(rest).toEqual([])
@@ -385,7 +385,12 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(ask).toContain('아직 충돌을 풀지 마세요')
     expect(ask).toContain('사용자에게 물어')
     expect(await tick()).toEqual([])
+    // 물은 뒤 다시 올린 것이 또 부딪히면 남기기로 정한 때의 길도 알린다. 목록을 읽지 못하면 되풀이하지 않는다
     await again()
+    const [more, ...none] = await tick()
+    expect(none).toEqual([])
+    expect(more).toContain(`#${pr + 5}`)
+    expect(more).toContain('남기기로 했으면 `app_sync`')
     expect(await tick()).toEqual([])
     prs = undefined
     expect(await tick()).toEqual([])

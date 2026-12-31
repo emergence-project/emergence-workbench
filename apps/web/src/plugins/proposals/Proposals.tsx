@@ -203,7 +203,7 @@ function ScreenState({ r }: { r: Report }) {
 
 function Restore({ r }: { r: Report }) {
   const a = useAnswer(r)
-  return <TextButton type="button" data-ui="복원" disabled={a.isPending} title={t('거른 것을 올림으로 되살립니다. 검수자가 다음부터 참고합니다', 'Raise it again. The screening takes it into account next time')} onClick={(e) => { e.stopPropagation(); a.mutate({ answer: '되살림' }) }}>{t('복원', 'Restore')}</TextButton>
+  return <TextButton type="button" className="fbp-restore" data-ui="복원" disabled={a.isPending} title={t('거른 것을 올림으로 되살립니다. 검수자가 다음부터 참고합니다', 'Raise it again. The screening takes it into account next time')} onClick={(e) => { e.stopPropagation(); a.mutate({ answer: '되살림' }) }}>{t('복원', 'Restore')}</TextButton>
 }
 
 const Row = ({ name, ui, children }: { name: string; ui?: string; children: ReactNode }) => <div className="fbp-rep-row" data-ui={ui}><dt>{name}</dt><dd className="fbp-rep-cell">{children}</dd></div>

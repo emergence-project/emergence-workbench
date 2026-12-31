@@ -23,7 +23,9 @@ import { ReviewButton, ReviewCard } from './AgentReview'
 import { MovedNote } from './AgentMoved'
 import { ScreenCard } from './AgentScreenCard'
 import { CentralBoardButton } from './CentralChat'
-import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
+import { HostWho, hostWhoAt, MemberItem, RoomItem, RoomManage, useRoom, VerdictLog } from './CentralRoom'
+import { useNarrow } from './phoneLayout'
+import { Dialog } from './parts/Dialog'
 import { useCloudLift } from './CloudChat'
 import { DebateBrought, DebateEnd, DebateLine, DebateMember } from './Debate'
 import { TRUST_NAME, type Fill } from './ChatComposer'
@@ -339,12 +341,15 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
  */
 function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, onRemove, onRecord, onError }: { chat: Chat; live: boolean; onRename(): void; onArchive(v: boolean): void; onArchiveLater(on: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void; onError(m: string): void }) {
   const lift = useCloudLift(chat, onError)
+  // 좁은 화면과 폰에는 오른쪽 칸이 없다: 방의 사람 · 권한 · 초대를 창으로 연다
+  const room = useRoom(), narrow = useNarrow(), [manage, setManage] = useState(false)
   const archived = !!chat.archived, main = !!chat.main, central = chat.rid === CENTRAL_RID || main || !!chat.oldMain, blocked = freshBlocked(chat)
-  return <MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
+  return <><MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
     { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
     { label: t('링크 복사', 'Copy link'), ui: '대화 링크 복사', onClick: () => void copyChatLink(chat) },
     ...onRecord ? [{ label: t('기록으로 남기기', 'Keep as a record'), ui: '기록으로 남기기', onClick: onRecord }] : [],
     ...lift,
+    ...narrow && room && !archived && chat.rid === CENTRAL_RID ? [{ label: t('단체방 · 토론', 'Group room and debate'), ui: '단체방 창 열기', onClick: () => setManage(true) }] : [],
     ...central
       ? archived ? [] : [{ label: t('새로 시작', 'Start fresh'), ui: main ? '주 대화 새로 시작 메뉴' : '중앙 새로 시작 메뉴', disabled: !!blocked, tip: blocked ?? freshTip(chat), onClick: onFresh }]
       // 일하는 중이면 끝난 뒤에 보관하게 표시한다 (할 일 101)
@@ -352,6 +357,7 @@ function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, on
       : [{ label: archived ? t('보관함에서 복원', 'Restore') : t('보관함에 넣기', 'Archive'), onClick: () => onArchive(!archived) }],
     { label: t('삭제', 'Delete'), ui: '대화 지우기', danger: true, disabled: live || !archived, tip: !archived ? t('보관함에 넣은 대화만 지웁니다', 'Only archived conversations can be deleted') : undefined, onClick: onRemove },
   ]} />
+  {manage && <Dialog ui="단체방" title={t('단체방 · 토론', 'Group room and debate')} onClose={() => setManage(false)} footer={<Button onClick={() => setManage(false)}>{t('닫기', 'Close')}</Button>}><RoomManage chat={chat} /><VerdictLog /></Dialog>}</>
 }
 
 /** 입력란 위: 도는 동안 보낸 말 (다음 차례에 읽는다). 연필은 빼서 입력란으로, ×는 빼기 */
