@@ -413,3 +413,58 @@ describe('「다르게 정하기」 (C50)', () => {
     await a.writer.idle()
   })
 })
+
+describe('「다르게 정하기」의 말은 개인 저장소에 (2026-12-31)', () => {
+  const LINE = `  - 바꿈: ${DAY} · 다르게 정함`
+  const begin = () => {
+    f = fixture({ [SPEC]: text({ judge: JUDGE }) })
+    const a = f.start()
+    return {
+      ...a, merged: async () => { for (let i = 0; i < 4; i++) await settle(a.writer) }, first: async () => (await course(a.docs)).judgments[0]!,
+      judge: async (words: string) => a.writer.do({ op: 'judge', path: SPEC, hash: (await a.docs.file(SPEC))!.hash!, id: 'J1', words }),
+      undo: async () => a.writer.do({ op: 'undo', id: (await a.docs.list()).writes.at(-1)!.id }),
+    }
+  }
+  it('공개되는 곳에는 다르게 정했다는 것만 있고, 화면과 맡은 대화는 사용자의 말을 본다', async () => {
+    const a = begin(); f.claims.push(f.claim({ id: 'holder', pr: 41 }))
+    await a.judge('비밀로 새 모양을\n쓴다'); await a.merged()
+    expect(f.onMain(SPEC)).toBe(text({ judge: `${JUDGE}\n${LINE}` }))
+    expect(`${JSON.stringify(f.st.calls)}${JSON.stringify(f.st.prs)}${f.g(f.origin, 'log', '--all', '-p', '--format=%B')}`).not.toContain('비밀로')
+    expect(await a.first()).toMatchObject({ changed: [{ on: DAY, words: '비밀로 새 모양을 쓴다' }], mine: true })
+    expect(f.sent).toMatchObject([{ id: 'holder', text: expect.stringMatching(/비밀로 새 모양을 쓴다[\s\S]*옮기지 마세요[\s\S]*결과: /) }]); expect(f.made).toEqual([])
+    expect((await a.docs.list()).docs.find((d) => d.path === SPEC)!.spec).toMatchObject({ approved: true, changedSections: [] })
+    // 맡은 대화가 결과를 적어도 사용자의 말이고, 원문이 없는 컴퓨터는 그 결과를 보인다
+    f.mainChanged(SPEC, text({ judge: `${JUDGE}\n${LINE}\n  - 결과: 새 모양을 쓴다.` })); f.g(f.root, 'fetch', '-q', 'origin')
+    expect(await a.first()).toMatchObject({ changed: [{ words: '비밀로 새 모양을 쓴다', result: '새 모양을 쓴다.' }], mine: true })
+    const bare = appDocsReader({ root: f.root, admin: true, now: () => 0, talks: { fill: (_p, q) => [...q], entry: () => undefined } })
+    expect((await course(bare)).judgments[0]).toMatchObject({ changed: [{ words: '새 모양을 쓴다.' }], mine: true })
+  })
+  it('맡은 대화가 없으면 하나를 열어 전한다', async () => {
+    const a = begin(); await a.judge('비밀로 한다'); await a.merged()
+    expect(f.made).toMatchObject([{ source: { spec: SPEC }, text: expect.stringContaining('비밀로 한다') }])
+  })
+  it('같은 날 다시 정하고 되돌려도 줄마다 그 줄의 말이 보이고, 사용자의 것으로 남는다', async () => {
+    const a = begin()
+    await a.judge('첫째'); await a.merged(); await a.judge('둘째'); await a.merged()
+    expect(f.onMain(SPEC)).toContain(`${LINE}\n${LINE}`)
+    expect(await a.first()).toMatchObject({ changed: [{ words: '첫째' }, { words: '둘째' }], mine: true })
+    await a.undo(); await a.merged()
+    expect(await a.first()).toMatchObject({ changed: [{ words: '첫째' }], mine: true })
+    await a.judge('셋째'); await a.merged()
+    expect(await a.first()).toMatchObject({ changed: [{ words: '첫째' }, { words: '셋째' }], mine: true })
+    expect((await course(a.docs)).lost).toEqual([])
+  })
+  it('글이 바뀌었거나 그 번호가 없으면 공개 글에도 개인 저장소에도 적지 않는다', async () => {
+    const a = begin(), hash = (await a.docs.file(SPEC))!.hash!
+    await expect(a.writer.do({ op: 'judge', path: SPEC, hash, id: 'J9', words: '말' })).rejects.toThrow('그새 바뀌어')
+    f.mainChanged(SPEC, text({ judge: JUDGE.replace('옛', '큰') })); f.g(f.root, 'fetch', '-q', 'origin')
+    expect((await a.writer.do({ op: 'judge', path: SPEC, hash, id: 'J1', words: '말' })).changed).not.toBeNull()
+    expect([a.talks.entry(SPEC, 'J1'), a.talks.entry(SPEC, 'J9')]).toEqual([undefined, undefined])
+  })
+  it('잠기지 않은 글을 말로 맡겨 승인하면 그 말을 PR에 적지 않는다', async () => {
+    const a = begin(), before = await f.text(a.docs, SPEC)
+    await a.writer.approveWords('비밀로 정리해 줘', [{ path: SPEC, before, after: before.replace('첫 조각', '새 조각') }]); await a.merged()
+    expect(f.st.prs[0]!.body).toContain(`허락: ${DAY} 말로 맡겨 고친 글을`)
+    expect(JSON.stringify([f.st.prs, f.st.calls])).not.toContain('비밀로')
+  })
+})

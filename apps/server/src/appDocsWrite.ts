@@ -15,7 +15,7 @@ import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocRetried, AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
 import { alreadyMerged, answerStep, approvedFile, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, RERUN_WAIT, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Answered, type Did, type DocChats, type Note } from './appDocsJob.js'
-import { isMark, marksOn, markStep, reviewedStep, type Said } from './appDocsMarks.js'
+import { isMark, judgeStep, marksOn, markStep, reviewedStep, type Said } from './appDocsMarks.js'
 import { comparedStep, isIn, mustWait, rewrite, told } from './appDocsCheck.js'
 import { chatId } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
@@ -23,7 +23,7 @@ import { approvedOn, approveStep, bundleKey, bundleMoved, bundleStep, recordTold
 import { appBranch, type AppWork } from './appWorktree.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
-import { keepWords, refuseRawChange, type SpecTalks } from './specTalks.js'
+import { keepWords, refuseRawChange, type Kept, type SpecTalks } from './specTalks.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 
 export type { DocChat, DocChats } from './appDocsJob.js'
@@ -227,11 +227,8 @@ export function appDocsWriter(d: WriteDeps) {
       return had && (await d.docs.list()).prs.error ? had : null
     } catch { return had }
   }
-  /** 사용자가 직접 고친 글 (편집기 · 속성) */
-  function direct(cur: DocNow, next: string, did: 'save' | 'front'): Promise<AppDocWritten> {
-    const { text, step } = directStep(cur, next, did, today())
-    return put(cur, text, step)
-  }
+  /** 적을 글과 그 일. 사용자의 말(keep)이 있으면 원문을 개인 저장소에 먼저 적는다 */
+  const putKept = (cur: DocNow, s: { text: string; step: Step; keep?: readonly Kept[] }) => keepWords(d.talks, cur.path, s.keep ?? [], today(), () => put(cur, s.text, s.step))
 
   async function act(b: Exclude<AppDocWriteBody, { op: 'words' | 'bundle' }>): Promise<AppDocWritten> {
     const day = today()
@@ -247,15 +244,12 @@ export function appDocsWriter(d: WriteDeps) {
       return put(cur, text, { did: b.op, line: `${day} ${b.op === 'done' ? '했음' : '할 일을 더함'}: ${quoted(title)}`, permit: `${day} 사용자가 앱에서 누름` })
     }
     if (isMark(b)) {
-      const cur = await need(b.path), { text, again, step } = markStep(b, cur, day, b.op === 'reject' ? words(b.words) : ''), j = jobOn(cur.path)
-      const retry = text === cur.text && j?.state === 'blocked' && (b.op !== 'confirm' || j.pressed[b.id]) // 막힌 확인을 다시 누름
-      return retry ? choose({ id: j.id, act: 'retry' }) : put(cur, again ?? text, step)
+      const cur = await need(b.path), s = markStep(b, cur, day), j = jobOn(cur.path)
+      const retry = s.text === cur.text && j?.state === 'blocked' && (b.op !== 'confirm' || j.pressed[b.id]) // 막힌 확인을 다시 누름
+      return retry ? choose({ id: j.id, act: 'retry' }) : putKept(cur, { ...s, text: s.again ?? s.text })
     }
     const cur = await need(b.path, b.from), spec = specOf(cur)
-    if (b.op === 'answer' || b.op === 'answers') {
-      const { text, step, keep } = answerStep(cur, b.op === 'answers' ? b : { path: b.path, todo: b.todo, answers: [{ id: b.id, words: b.words }] }, day)
-      return keepWords(d.talks, b.path, keep, day, () => put(cur, text, step))
-    }
+    if (b.op === 'answer' || b.op === 'answers') return putKept(cur, answerStep(cur, b.op === 'answers' ? b : { path: b.path, todo: b.todo, answers: [{ id: b.id, words: b.words }] }, day))
     if (b.op === 'idea') {
       const text = cur.tab === 'goals' && !cur.source ? approveIdea(cur.text, b.title, b.line, day) : null
       if (text === null) throw missing()
@@ -263,9 +257,9 @@ export function appDocsWriter(d: WriteDeps) {
     }
     // 화면에 보인 글과 파일이 같을 때만 듣는다
     if (sha256(cur.text) !== b.hash) return stale(cur)
-    if (b.op === 'save' || b.op === 'front') {
+    if (b.op === 'save' || b.op === 'front' || b.op === 'judge') {
       editable(cur)
-      return direct(cur, b.op === 'save' ? withBody(cur.text, b.body) : front(cur.text, b.fields), b.op)
+      return putKept(cur, b.op === 'judge' ? judgeStep(cur, b, day) : directStep(cur, b.op === 'save' ? withBody(cur.text, b.body) : front(cur.text, b.fields), b.op, day))
     }
     if (!spec) throw new WorkbenchError(400, t('승인하는 글이 아닙니다', 'This doc is not one to approve'))
     if (b.op === 'approve') {
@@ -562,8 +556,9 @@ export function appDocsWriter(d: WriteDeps) {
       const curs = await Promise.all(files.map((f) => need(f.path)))
       for (const [i, cur] of curs.entries()) { editable(cur); if (cur.text !== files[i]!.before) return stale(cur) }
       const done = files.map((f, i) => approvedFile(f, curs[i]!, today()))
-      // 허락한 말과 날짜를 PR에 적는다. 함께 고친 글이 잠긴 글일 수도 있어 늘 적는다
-      return put(curs[0]!, done[0]!.after, { did: 'words', line: `${today()} 말로 맡겨 고친 글을 승인함`, permit: `사용자의 말 「${quoted(words(said))}」 · ${today()} 앱에서 「승인」 단추를 누름`, also: done.slice(1), saved: done.flatMap((x) => (x.sections.length ? [x.path] : [])) })
+      // 잠긴 글이 있으면 허락한 말을 PR에 적는다 (CI protected가 본다). 없으면 날짜만 적는다: PR은 공개된다
+      const permit = done.some((x) => x.locked) ? `사용자의 말 「${quoted(words(said))}」 · ${today()} 앱에서 「승인」 단추를 누름` : `${today()} 말로 맡겨 고친 글을 사용자가 앱에서 보고 「승인」 단추를 누름`
+      return put(curs[0]!, done[0]!.after, { did: 'words', line: `${today()} 말로 맡겨 고친 글을 승인함`, permit, also: done.slice(1), saved: done.flatMap((x) => (x.sections.length ? [x.path] : [])) })
     }),
     /** 에이전트가 대화의 카드로 제안한 본문 (agentGuideCard.ts). seen = 제안할 때의 글의 해시. try = 넣을 수 있는 글인지만 보고 적지 않는다, approve = 사용자가 카드에서 「승인」을 눌렀다 */
     proposed: (p: string, seen: string, body: string, how: 'try' | 'approve') => queue(async () => {

@@ -23,7 +23,7 @@ export type SpecAskBody = z.infer<typeof SpecAskBody>
 export const SpecAsked = z.object({ line: z.string(), /** 개인 저장소에 두는가. 없으면 이 컴퓨터에만 있다 */ shared: z.boolean() }).strict()
 export type SpecAsked = z.infer<typeof SpecAsked>
 const Judgment: z.ZodType<SpecJudgment> = z.object({
-  id: z.string(), text: z.string(), decided: nullable, grounds: z.array(z.object({ name: z.string(), to: z.string() }).strict()), changed: z.array(z.object({ on: z.string(), words: z.string() }).strict()), mine: z.boolean(),
+  id: z.string(), text: z.string(), decided: nullable, grounds: z.array(z.object({ name: z.string(), to: z.string() }).strict()), changed: z.array(z.object({ on: z.string(), words: z.string(), result: z.string().optional() }).strict()), mine: z.boolean(),
 }).strict()
 
 /** 명세 · 목표 한 장에서 읽은 것 (core spec-doc.mjs의 SpecDoc) */
@@ -97,6 +97,8 @@ export const AppDocWriteBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('answer'), ...At, id: z.string().regex(/^Q\d*$/), todo: z.string().min(1).max(500).optional(), words: Said }).strict(),
   /** 한 글의 물음 여럿에 한 번에 답한다: 모두 적거나 하나도 적지 않고, 맡은 대화에 한 번만 전한다. was = 바꿀 답 (승인하기 전의 명세만): 지금 적힌 답과 같을 때만 바꾼다 */
   z.object({ op: z.literal('answers'), ...At, todo: z.string().min(1).max(500).optional(), answers: z.array(z.object({ id: z.string().regex(/^Q\d*$/), words: Said, was: z.string().min(1).max(8000).optional() }).strict()).min(1).max(50) }).strict(),
+  /** 에이전트의 판단을 다르게 정한다. words는 개인 저장소에만 둔다 */
+  z.object({ op: z.literal('judge'), ...At, hash: Sha, id: z.string().regex(/^J\d+$/), words: Said }).strict(),
   z.object({ op: z.literal('done'), todo: z.string().min(1).max(500) }).strict(),
   z.object({ op: z.literal('add'), words: Said }).strict(),
   /** 말로 맡겨 에이전트가 낸 글의 승인. id = AppDocCheck.id */

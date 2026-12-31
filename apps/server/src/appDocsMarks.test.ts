@@ -142,10 +142,11 @@ describe('막힌 PR과 맡긴 PR의 「확인함」', () => {
 })
 
 describe('「아님」과 「다시 고르기」', () => {
-  it('이유를 그 줄에 적고 맡은 대화에 전한다. 맡은 대화가 없으면 하나를 연다', async () => {
+  it('이유는 화면과 맡은 대화에만 보이고 공개되는 곳에는 「다름」만 있다. 맡은 대화가 없으면 하나를 연다', async () => {
     f.st.checks = 'PENDING'; await reject('C2'); await settle()
-    expect(await spec()).toMatchObject({ state: '진행 중', checks: [{ id: 'C3' }] })
-    expect(f.g(f.origin, 'show', `${f.st.prs[0]!.branch}:${SPEC}`)).toContain(`- C2. 둘 (사용자 확인)\n  - 아님: ${DAY} · 색이 다르다`)
+    expect(await spec()).toMatchObject({ state: '진행 중', checks: [{ id: 'C3' }], conditions: { list: [{}, { rejected: `${DAY} · 색이 다르다` }, {}] } })
+    expect(f.g(f.origin, 'show', `${f.st.prs[0]!.branch}:${SPEC}`)).toContain(`- C2. 둘 (사용자 확인)\n  - 아님: ${DAY} · 다름\n`)
+    expect(`${JSON.stringify(f.st.calls)}${JSON.stringify(f.st.prs)}${f.g(f.origin, 'log', '--all', '-p', '--format=%B')}`).not.toContain('색이 다르다')
     expect(f.made).toMatchObject([{ rid: '_app', source: { spec: SPEC }, text: expect.stringContaining('색이 다르다') }])
     await reject('C3', '크다'); await settle()
     expect(f.made).toHaveLength(1); expect(f.sent).toMatchObject([{ id: 'made-1', text: expect.stringContaining('크다') }])
@@ -157,9 +158,14 @@ describe('「아님」과 「다시 고르기」', () => {
     f.claims[0] = f.claim({ pr: 50 }); await reject('C3'); await settle()
     expect(f.sent).toHaveLength(1); expect(f.made).toEqual([])
   })
-  it('공개하지 않을 말은 적지 않는다', async () => {
-    await expect(reject('C2', '/Users/someone/x가 다르다')).rejects.toThrow('공개 저장소')
-    expect((await a.docs.list()).writes).toEqual([])
+  it('공개 글에 적지 못하면 이유도 남지 않는다. 전에 공개 글에 적은 이유는 그대로 읽힌다', async () => {
+    const old = await pick('C2')
+    main(ready().replace('C2. 둘 (사용자 확인)', 'C2. 다른 둘 (사용자 확인)\n  - 아님: 2026-12-24 · 다름'))
+    await expect(a.writer.do({ op: 'reject', ...old, words: '색이 다르다' })).rejects.toThrow('이 조건이 바뀌어')
+    expect(a.talks.entry(SPEC, 'C2')).toBeUndefined()
+    expect((await spec())!.conditions.list[1]).toMatchObject({ rejected: '2026-12-24 · 다름' })
+    main(ready().replace('C2. 둘 (사용자 확인)', 'C2. 둘 (사용자 확인)\n  - 아님: 2026-12-24 · 전에 적은 이유'))
+    expect((await spec())!.conditions.list[1]).toMatchObject({ rejected: '2026-12-24 · 전에 적은 이유' })
   })
   it('다시 고르면 고르기 전으로 돌아가고, 합친 확인도 거둔다', async () => {
     await press('confirm', 'C2'); await settle(); expect(await ids()).toEqual(['C3'])
