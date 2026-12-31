@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom'
 import { VoiceInput, onLocalMac, useMicrophonePermission } from './VoiceInput'
-import { type DraftTarget, reviewedEdit, useDictationEnabled, setDictationEnabled } from './dictation'
+import { type DraftTarget, inlineEdit, useDictationEnabled, setDictationEnabled } from './dictation'
 import { useContext, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type Chat, type ChatEffort, type ChatMessageBody, type ChatModel, type ImageIn } from './api'
@@ -221,14 +221,14 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
   const authorized = useMicrophonePermission(mac && voiceOn && !capture)
   const startVoice = (example: boolean) => {
     const field = box.current
-    if (field && voiceOn && mac && !capture) setCapture({ example, keep, route: location.hash, initial: field.value, at: field.selectionEnd })
+    if (field && voiceOn && mac && !capture && !busy && !sendLater && !shooting) setCapture({ example, keep, route: location.hash, initial: field.value, at: field.selectionEnd })
   }
   useEffect(() => { setCapture(null) }, [keep, voiceOn])
-  const finishVoice = (addition?: string) => {
+  const finishVoice = (value?: string, at = 0, send = false) => {
     flushSync(() => setCapture(null))
     const field = box.current
-    if (!addition || !field || !capture) return
-    const edit = reviewedEdit(capture, { initial: field.value, route: location.hash, keep: kept.current }, addition)
+    if (!value || !field || !capture) return
+    const edit = inlineEdit(capture, { initial: field.value, route: location.hash, keep: kept.current }, value, at)
     if (!edit) {
       window.alert(t('입력란이 바뀌어 받아쓴 글을 넣지 않았습니다.', 'Draft changed. Dictation discarded.'))
       return
@@ -237,6 +237,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
     setCaret(edit.end)
     focusAt(edit.end)
     setClosed(null)
+    if (send) void submit(edit.value, undefined, true)
   }
   const file = useRef<HTMLInputElement>(null)
   useInbox(rid, (got) => {
@@ -353,8 +354,8 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
 
   const all = [...(auto && !autoOff ? [auto] : []), ...attach]
   /** rest = 바로 보내는 / 명령일 때만: 보낸 뒤 입력란에 남길 글 (명령 뒤에 적어 둔 글). 명령은 첨부를 읽지 않으므로 첨부도 보내지 않고 그 글과 함께 남긴다 */
-  const submit = async (value = text, rest?: string) => {
-    if (capture) return
+  const submit = async (value = text, rest?: string, confirmedVoice = false) => {
+    if (capture && !confirmedVoice) return
     const kit = rest === undefined
     if (kit && shooting) return setSendLater(true)
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
@@ -442,7 +443,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
           {peek()}
         </div>
       )}
-      {capture && voiceOn && <VoiceInput example={capture.example} finish={finishVoice}/>}
+      {capture && voiceOn && <VoiceInput target={capture} blocked={!!hold || busy || !!shooting} example={capture.example} finish={finishVoice}/>}
       <div className="ac-input" hidden={!!capture}>
         <textarea ref={box} rows={2} value={text} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus}
           onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setClosed(null) }}

@@ -31,7 +31,7 @@ code:
   - apps/web/src/screenView.ts
 ---
 <!-- ko -->
-- 맥의 로컬 앱에서 Workbench Dictation을 실행하고 ＋에서 받아쓰기를 켭니다. 권한을 확인한 뒤 녹음하고 30초 안에 정지합니다. 검토한 글만 초안에 넣고 전송은 따로 합니다.
+- 맥의 로컬 앱에서 Workbench Dictation을 실행하고 ＋에서 받아쓰기를 켭니다. 권한을 확인한 뒤 녹음하고 30초 안에 정지합니다. 말하는 동안 커서 자리에 자막이 보입니다. 네모나 화살표로 정지한 뒤 같은 자리에서 고칩니다. 화살표를 다시 눌러 보내거나 초안만 유지합니다. ×는 원래 글로 돌아갑니다. 단위 후보가 보이면 원하는 표기를 고르거나 그대로 둡니다.
 - 입력란 하나에서 다 합니다. 지금 연 노트는 저절로 붙고 빼도 됩니다. 저절로 붙은 문서는 이름과 경로만 가고, 에이전트에게 지금 보는 문서이니 필요할 때만 읽으라고 알립니다. 직접 붙인 것은 먼저 읽으라고 알립니다(12/25). `@`는 노트 · 주제 · 파일을 붙입니다. `/`는 자주 하는 일(계산 · 검토 · 교정 · 기록 · 문헌 · 흐름 · 요약)과 Claude Code 명령(`/곁` 곁 질문 · `/compact` 앞 내용 압축 · `/context` 컨텍스트 보기 · `/usage` 계정별 사용량)입니다. `/usage`는 앱이 카드로 답하고, `/compact` · `/context` · `/usage`는 고르면 바로 보내지며 일하는 중이면 다음 차례로 줄 섭니다(11/20).
 - **스킬과 커넥터**: 맥의 Claude Code에 둔 스킬(`~/.claude/skills`)은 `/` 메뉴에, 커넥터(사용자 범위로 등록한 MCP 서버)는 `@` 메뉴에 함께 보입니다. 스킬을 고르면 그 스킬로 하라는 말로 시작하고, 커넥터를 붙이면 에이전트가 그 커넥터의 도구를 씁니다. 커넥터 도구는 쓸 때마다 허락 카드로 묻습니다. Claude Code의 훅과 허락 규칙은 가져오지 않습니다(허락은 앱이 정합니다). claude.ai에서 붙인 커넥터는 맥의 설정 파일에 없어 보이지 않습니다.
   - 그 대화가 받는 저장소 스킬(그 프로젝트 저장소의 `.claude/skills`)도 `/` 메뉴에 「저장소 스킬」로 보입니다. 이름이 같으면 에이전트가 받는 것과 같이 맥의 스킬만 보입니다. 중앙 · 토론 대화는 저장소 스킬을 받지 않아 보이지 않습니다.
@@ -108,7 +108,7 @@ code:
   - 출처: 피드백 12/22 17:57
 
 <!-- en -->
-- On a local Mac, open Workbench Dictation and enable dictation under +. Confirm recording and stop within 30 seconds. Insert reviewed text into the draft and send separately.
+- On a local Mac, open Workbench Dictation and enable dictation under +. Confirm recording and stop within 30 seconds. Captions appear at the cursor. Stop with the square or arrow and edit in place. Press the arrow again to send, keep the draft, or cancel to restore the original. Optional unit choices leave the original selection intact until you choose another.
 - One input box does everything. The open note is attached by itself, and the user can remove it. Only the name and path of a document attached this way are sent, and the agent is told that it is on the user's screen and to read it only when needed. The agent is told to read what the user attached first (12/25). `@` attaches notes, topics and files. `/` offers common tasks (calculate, review, proofread, record, literature, flow, summary) and Claude Code commands (`/곁` side question, `/compact` compacts earlier turns, `/context` shows the context, `/usage` usage per account). The app answers `/usage` with a card, and `/compact`, `/context` and `/usage` are sent as soon as the user picks them; while the agent works they queue for the next turn (11/20).
 - **Skills and connectors**: skills kept in Claude Code on the Mac (`~/.claude/skills`) show in the `/` menu, and connectors (MCP servers registered at user scope) in the `@` menu. Picking a skill starts with a request to use it; attaching a connector lets the agent use its tools. Each use of a connector tool asks with a permission card. Claude Code's hooks and permission rules are not imported (the app decides permissions). Connectors added in claude.ai are not in the Mac's settings file, so they do not show.
   - The repository skills the conversation receives (`.claude/skills` in that project's repository) also show in the `/` menu as "Repository skill". When names clash, only the Mac's skill shows, as the agent receives it. Central and debate conversations receive no repository skills, so none show.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { type DraftTarget, reviewedEdit, unitChoice } from './dictation'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -10,10 +11,8 @@ type Frame = {
   text?: string
   level?: number
   warnings?: string[]
-  values?: string[]
   raw?: string
   fix?: string
-  label?: string
 }
 
 export const onLocalMac = () => typeof window !== 'undefined' && location.origin === 'http://127.0.0.1:5174'
@@ -90,19 +89,23 @@ function Wave({ level }: { level: number[] }) {
   return <canvas className="voice-wave" ref={canvas} aria-label={t('실시간 음량', 'Live audio level')}/>
 }
 
-export function VoiceInput({ example, finish }: { example: boolean; finish: (text?: string) => void }) {
+export function VoiceInput({ target, blocked, example, finish }: { target: DraftTarget; blocked: boolean; example: boolean; finish: (text?: string, at?: number, send?: boolean) => void }) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  const [canSend, setCanSend] = useState(false)
   const [frame, setFrame] = useState<Frame>({ phase: 'loading' })
   const [levels, setLevels] = useState<number[]>([])
   const [value, setValue] = useState('')
   const [stopping, setStopping] = useState(false)
-  const [checked, setChecked] = useState(false)
   const socket = useRef<WebSocket | null>(null)
   const latest = useRef(finish)
   const caption = useRef<HTMLDivElement>(null)
   useEffect(() => { latest.current = finish })
   useEffect(() => {
     const el = caption.current
-    if (el) el.scrollTop = el.scrollHeight
+    if (el) {
+      const live = el.querySelector('span')
+      if (live) el.scrollTop = live.offsetTop + live.offsetHeight - el.clientHeight
+    }
   }, [frame.text])
   useEffect(() => {
     const ws = new WebSocket(endpoint, protocol)
@@ -133,7 +136,11 @@ export function VoiceInput({ example, finish }: { example: boolean; finish: (tex
       if (f.phase === 'review' || f.phase === 'error') {
         done = true
         ws.close()
-        setValue(f.text || '')
+        if (f.phase === 'review') {
+          const edit = reviewedEdit(target, target, f.text || '')
+          if (!edit) { setFrame({ phase: 'error', text: t('인식된 말이 없습니다.', 'No speech recognized.') }); return }
+          setValue(edit.value)
+        }
       }
       setFrame(f)
     }
@@ -148,27 +155,60 @@ export function VoiceInput({ example, finish }: { example: boolean; finish: (tex
       document.removeEventListener('visibilitychange', hidden)
       ws.close()
     }
-  }, [example])
-  const change = (v: string) => { setValue(v); setChecked(false) }
+  }, [example, target])
+  const change = setValue
   const review = frame.phase === 'review'
   const recording = frame.phase === 'recording'
-  const needsCheck = Boolean(frame.values?.length || frame.warnings?.length)
-  const edited = value !== frame.text
+  const combined = (text: string) => reviewedEdit(target, target, text)?.value || target.initial
+  const choice = unitChoice(frame.text || '', frame.fix)
+  const original = combined(frame.text || '')
+  const corrected = frame.fix ? combined(frame.fix) : ''
+  const ready = !!value.trim()
+  const choose = (word: string) => {
+    if (!choice || (value !== original && value !== corrected)) return
+    const at = target.at + choice.start
+    setValue(original.slice(0, at) + word + original.slice(at + choice.from.length))
+    requestAnimationFrame(() => {
+      field.current?.focus()
+      field.current?.setSelectionRange(at + word.length, at + word.length)
+    })
+  }
+  useEffect(() => {
+    if (!review) return
+    const at = target.at + (frame.text?.length ?? 0)
+    field.current?.focus()
+    field.current?.setSelectionRange(at, at)
+    const timer = window.setTimeout(() => setCanSend(true), 500)
+    return () => clearTimeout(timer)
+  }, [review, target, frame.text])
+  const stop = () => {
+    if (stopping || !recording) return
+    setStopping(true)
+    socket.current?.send('stop')
+  }
+  const accept = (send: boolean) => {
+    if (ready && (!send || (canSend && !blocked))) finish(value, field.current?.selectionEnd ?? value.length, send)
+  }
   return <div className="voice-panel" onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape' && !e.nativeEvent.isComposing) finish() }}>
     {review ? <>
-      <ListArea grow localOnly aria-label={t('받아쓴 글', 'Transcript')} rows={1} value={value} onText={change}/>
-      {frame.raw && frame.raw !== value && <details><summary>{t('인식 원문', 'Original transcript')}</summary><div>{frame.raw}</div></details>}
-      {frame.warnings?.length && !edited ? <div className="voice-warning" role="alert">{frame.warnings.join(' · ')}
-        {frame.fix && <Button sm type="button" onClick={() => change(frame.fix!)}>{frame.label}</Button>}</div> : null}
-    </> : <div className="voice-caption" ref={caption} role="status">{frame.text || (recording ? t('듣고 있습니다…', 'Listening…') : frame.phase === 'final' ? t('전체 문장을 인식하고 있습니다…', 'Transcribing…') : t('로컬 모델 준비 중 · Mac에서 녹음 시작을 확인하세요', 'Preparing · Confirm recording on your Mac'))}</div>}
+      <ListArea ref={field} grow localOnly aria-label={t('받아쓴 글', 'Transcript')} rows={1} value={value} onText={change}/>
+      {frame.raw && frame.raw !== frame.text && <details><summary>{t('인식 원문', 'Original transcript')}</summary><div>{frame.raw}</div></details>}
+      {choice && (value === original || value === corrected)
+        ? <div className="voice-choice" role="group" aria-label={t('단위 후보', 'Unit options')}>
+          {[choice.from, choice.to].map(word => <Button sm type="button" key={word}
+            aria-pressed={word === (value === original ? choice.from : choice.to)}
+            onClick={() => choose(word)}>{word}</Button>)}
+        </div>
+        : frame.warnings?.length && value === original ? <div className="voice-warning">{frame.warnings.join(' · ')}</div> : null}
+    </> : <div className="voice-caption" ref={caption} role="status">{target.initial.slice(0, target.at)}<span>{frame.text || (recording ? t('듣고 있습니다…', 'Listening…') : frame.phase === 'final' ? t('전체 문장을 인식하고 있습니다…', 'Transcribing…') : t('로컬 모델 준비 중 · Mac에서 녹음 시작을 확인하세요', 'Preparing · Confirm recording on your Mac'))}</span>{target.initial.slice(target.at)}</div>}
     <div className="voice-line">
-      <IconButton sm type="button" aria-label={t('받아쓰기 취소','Cancel dictation')} data-tip={t('취소하고 폐기','Discard')} onClick={() => finish()}>{Icon.x}</IconButton>
-      {review && edited && <TextButton sm type="button" onClick={() => change(frame.text || '')}>{t('복원','Restore')}</TextButton>}
-      {review && needsCheck && <label><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)}/> {t('수치와 단위를 확인했습니다', 'I checked the values and units')}</label>}
+      <IconButton sm type="button" aria-label={review ? t('받아쓰기 되돌리기','Undo dictation') : t('받아쓰기 취소','Cancel dictation')} data-tip={t('취소하고 폐기','Discard')} onClick={() => finish()}>{Icon.x}</IconButton>
       {recording ? <Wave level={levels}/> : <span style={{ flex: 1 }}/>}
-      {recording && <IconButton type="button" data-tip={t('정지하고 인식 · 최대 30초','Stop and transcribe · 30s limit')} aria-label={t('정지하고 인식','Stop and transcribe')} disabled={stopping} onClick={() => { setStopping(true); socket.current?.send('stop') }}><span className="ac-stop-sq"/></IconButton>}
-      {review ? <Button sm primary type="button" disabled={!value.trim() || needsCheck && !checked} onClick={() => finish(value)}>{t('초안에 넣기','Insert draft')}</Button>
-        : <button type="button" className="ac-send" disabled aria-label={t('검토 후 보내기','Review before sending')}>{Icon.up}</button>}
+      {recording && <IconButton type="button" aria-label={t('정지하고 인식','Stop and transcribe')} disabled={stopping} onClick={stop}><span className="ac-stop-sq"/></IconButton>}
+      {review && <TextButton sm type="button" disabled={!ready} onClick={() => accept(false)}>{t('초안 유지','Keep draft')}</TextButton>}
+      <button type="button" className="ac-send" disabled={review ? !ready || blocked || !canSend : !recording || stopping}
+        aria-label={review ? t('보내기','Send') : t('정지 후 검토','Stop to review')}
+        onClick={review ? () => accept(true) : stop}>{Icon.up}</button>
     </div>
   </div>
 }
