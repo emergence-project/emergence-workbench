@@ -62,13 +62,14 @@ export function ScreenQuizPart({ chat, card, at, quiz: given, from }: { chat: st
     {fail && <p className="error-text" role="alert" data-ui="문제 알림">{fail}</p>}
     {done && <div className="scr-quiz-foot">
       {from && <div className="scr-from-row"><span className="muted">{t('근거', 'Sources')}</span><RefChips list={from} rid={card.rid} /></div>}
-      <span className="sp" />
-      {!q.choices && <span className="scr-mark" role="group" aria-label={t('모범 답과 견주기', 'Compare with the model answer')}>
-        <Button data-ui="문제 맞음" aria-pressed={q.ok === true} disabled={busy} onClick={() => void save({ ok: true })}>{q.ok === true && <span className="ico" aria-hidden>{Icon.check}</span>}{t('맞음', 'Right')}</Button>
-        <Button data-ui="문제 틀림" aria-pressed={q.ok === false} disabled={busy} onClick={() => void save({ ok: false })}>{q.ok === false && <span className="ico" aria-hidden>{Icon.check}</span>}{t('틀림', 'Wrong')}</Button>
-      </span>}
-      <Button data-ui="문제를 대화에 첨부" data-tip={t('문제와 내 답을 입력란에 붙입니다. 보내지는 않습니다', 'Puts the question and your answer in the input box. Nothing is sent yet')}
-        onClick={() => sendToChat(chat, { kind: 'selection', ref: `${t('문제', 'Question')} · ${card.title}`.slice(0, 400), label: q.q.replace(/\s+/g, ' ').slice(0, 40), text: quizText(q).slice(0, 4000) })}>{t('대화에 첨부', 'Attach to chat')}</Button>
+      <span className="scr-quiz-acts">
+        {!q.choices && <span className="scr-mark" role="group" aria-label={t('모범 답과 견주기', 'Compare with the model answer')}>
+          <Button data-ui="문제 맞음" aria-pressed={q.ok === true} disabled={busy} onClick={() => void save({ ok: true })}>{q.ok === true && <span className="ico" aria-hidden>{Icon.check}</span>}{t('맞음', 'Right')}</Button>
+          <Button data-ui="문제 틀림" aria-pressed={q.ok === false} disabled={busy} onClick={() => void save({ ok: false })}>{q.ok === false && <span className="ico" aria-hidden>{Icon.check}</span>}{t('틀림', 'Wrong')}</Button>
+        </span>}
+        <Button data-ui="문제를 대화에 첨부" data-tip={t('문제와 내 답을 입력란에 붙입니다. 보내지는 않습니다', 'Puts the question and your answer in the input box. Nothing is sent yet')}
+          onClick={() => sendToChat(chat, { kind: 'selection', ref: `${t('문제', 'Question')} · ${card.title}`.slice(0, 400), label: `${card.title.slice(0, 40)} · ${t(`${at + 1}번`, `question ${at + 1}`)}`, text: quizText(q).slice(0, 4000) })}>{t('대화에 첨부', 'Attach to chat')}</Button>
+      </span>
     </div>}
   </div>
 }

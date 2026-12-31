@@ -86,7 +86,7 @@ async function caseOf(name, viewport, colorScheme) {
     // 첨부는 입력란에 붙이기만 한다
     sent.length = 0
     await card.locator('[data-ui="문제를 대화에 첨부"]').click()
-    await page.locator('[data-ui="첨부 칩"]', { hasText: '차수 5인 꼭짓점' }).waitFor()
+    await page.locator('[data-ui="첨부 칩"]', { hasText: '문제 · 켐페 사슬 · 1번' }).waitFor()
     await shot('attach')
     assert.deepEqual(sent, [])
     console.log(`PASS ${name}`)

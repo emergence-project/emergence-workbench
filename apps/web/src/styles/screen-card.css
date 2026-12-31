@@ -30,5 +30,6 @@
 .scr-said { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
 .scr-said > .memo-text { flex: 1; min-width: 0; }
 .scr-quiz-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
-.scr-quiz-foot > .sp { flex: 1; }
+/* 단추는 함께 오른쪽 끝에 둔다: 근거가 길면 단추 셋이 한꺼번에 다음 줄로 간다 */
+.scr-quiz-acts { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); margin-left: auto; }
 .scr-mark { display: inline-flex; gap: var(--sp-1); }
