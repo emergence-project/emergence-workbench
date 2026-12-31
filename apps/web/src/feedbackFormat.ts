@@ -12,6 +12,12 @@ export function feedbackWhen(date: string, time: string, year = new Date().getFu
   return `${date.startsWith(`${year}-`) ? '' : `${date.slice(0, 4)}/`}${shortStamp(`${date} ${time}`)}`.trim()
 }
 
+/** 피드백 표 둘의 「시각」 칸 (td에 펼쳐 넣는다). 연도가 붙은 긴 시각에는 fbp-when-year를 달아 칸 폭을 맞춘다 (styles/feedback.css) */
+export function whenCell(date: string, time: string, year?: number): { className: string; children: string } {
+  const children = feedbackWhen(date, time, year)
+  return { className: `mono fbp-when${/^\d{4}\//.test(children) ? ' fbp-when-year' : ''}`, children }
+}
+
 /** 처리 기록 · 답의 시각(reviews.yaml의 at: 2026-10-04T14:00)과 대화의 시각(ISO)을 같은 꼴로 */
 export function whenOf(at: string): string {
   const stamp = /Z$|[+-]\d\d:\d\d$/.test(at) ? localStamp(Date.parse(at)) : at

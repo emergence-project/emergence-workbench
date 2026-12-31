@@ -4,7 +4,7 @@ import { api, FEEDBACK_EVENT, records, type FeedbackItem } from './api'
 import { uiShown } from './uiNames'
 import { Icon } from './icons'
 import { FeedbackFocus, FocusMissing, showFeedbackAt, useFeedbackFocus, useFeedbackMoves, useFocusOpen } from './feedbackFocus'
-import { feedbackSummary, feedbackWhen } from './feedbackFormat'
+import { feedbackSummary, feedbackWhen, whenCell } from './feedbackFormat'
 import { FeedbackMore, InstantToggle, IssueButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
 import { filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, shownPicks, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
@@ -184,7 +184,7 @@ function FeedbackTable({ list, above, open, setOpen, empty }: { list: FeedbackIt
     const isOpen = open === k
     return [
       <tr key={k} className={`fbp-row${isOpen ? ' on' : ''}${r.mine ? '' : ' fbp-row-quiet'}`} data-ui="피드백 줄" data-ui-item={`${e.date} ${e.time} ${e.target}`} data-fb-key={e.key} onClick={() => { if (!window.getSelection()?.toString()) setOpen(isOpen ? null : k) /* 글을 끌어 고르는 동안에는 펼치지 않는다 */ }}>
-        <td className="mono fbp-when">{feedbackWhen(e.date, e.time)}</td>
+        <td {...whenCell(e.date, e.time)} />
         <td className="fbp-cell fbp-who fbp-fold-narrow">{whoOf(e)}</td>
         <td className="fbp-cell-state"><StateCell row={r} /></td>
         <td className="fbp-cell fbp-fold-narrow">{kindName(kindOf(e))}</td>
