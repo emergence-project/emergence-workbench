@@ -19,6 +19,7 @@ code:
   - apps/web/src/StudyViews.tsx
   - apps/web/src/StudyDialogs.tsx
   - apps/web/src/StudyParts.tsx
+  - apps/web/src/StudyActions.tsx
   - apps/web/src/StudyOutputs.tsx
   - apps/web/src/StudyTalk.tsx
   - apps/web/src/StudyTalkLine.tsx
@@ -41,6 +42,7 @@ was: [ext-features/study, ext/study]
 - 왼쪽 탭은 「공부」와 「목록」입니다. 「목록」을 누르면 주제 목록이 열리고 최근에 공부한 주제 다섯이 아래에 펼쳐집니다. 목록에서 다시 누르면 접힙니다.
 - 「공부」는 공부 현황입니다. 마지막으로 공부한 주제 셋은 큰 카드이고, 나머지는 「다른 주제」의 작은 카드입니다. 여섯을 넘으면 「n개 더 보기」가 목록을 엽니다. 맨 아래에는 최근 7일에 공부한 날, 남은 할 일, 아직 쓰지 않은 개념노트가 있습니다.
 - 주제 목록은 주제마다 긴 블럭 하나입니다. 이름과 설명으로 찾고, 상태(공부 중 · 시작 전 · 멈춤 · 끝냄)로 거르고, 최근 공부 · 이름 · 진도로 정렬합니다. 상태는 앱이 정합니다. 두 주 넘게 쉰 주제는 「멈춤」입니다.
+- 카드와 블럭의 ⋯에는 「수정」 · 「보관」 · 「삭제」가 있습니다. 보관 · 삭제는 주제 화면의 머리에도 있습니다. 보관한 주제는 공부 현황과 왼쪽 탭에서 빠지고 목록의 「보관」에 진도 그대로 있으며, 언제든 꺼냅니다. 삭제한 주제는 목록의 「지운 주제」에 15일 있고 그동안 되살립니다. 개념노트와 참고 자료와 작업물은 지우지 않습니다.
 - 「주제 추가」에서 이름을 적고 「에이전트와 정하기」나 「직접 적기」를 고릅니다. 에이전트는 몇 가지를 묻고 설명과 목차의 초안을 화면에 보입니다. 물음은 건너뛸 수 있고, 「이대로 만들기」를 누르기 전에는 저장하지 않습니다. 정하는 중인 주제는 왼쪽 탭에 「초안」으로 보입니다.
 - 개념노트의 「더 보기」에서 「공부 주제로 만들기」를 누르면 그 개념이 주제의 이름이 되고, 주제가 그 노트를 가리킵니다. 대화하다가 막힌 개념도 에이전트에게 주제로 만들어 달라고 할 수 있습니다.
 - 주제를 열면 맨 위에 한 줄 설명과 진도, 끝낼 날까지 남은 날이 있습니다. 그 아래 「다음에 할 것」 · 「읽을 것」 · 「할 일」은 「접기」로 한 줄이 됩니다. 접은 상태는 기기마다 기억합니다.
@@ -107,6 +109,7 @@ was: [ext-features/study, ext/study]
 - The left tabs are Study and List. List opens the list of topics and unfolds the five topics studied last. Clicking it again on the list folds them.
 - Study is the overview. The three topics studied last are large cards, and the rest are small cards under Other topics; past six, "n more" opens the list. The bottom shows the days studied in the last 7 days, the to-dos left, and the concept notes not written yet.
 - The list has one long block per topic. Search by name and description, filter by state (studying, not started, paused, finished), and sort by last studied, name or progress. The app sets the state. A topic left for two weeks or more is Paused.
+- The ⋯ of a card or block has Edit, Archive and Delete. Archive and Delete are also in the header of the topic screen. An archived topic leaves the overview and the left tabs, stays under Archived in the list with its progress, and can be taken out at any time. A deleted topic stays under Deleted topics in the list for 15 days and can be restored until then. Concept notes, references and outputs are not deleted.
 - In "Add topic", type a name and pick "Set it up with an agent" or "Write it myself". The agent asks a few questions and shows a draft of the description and outline on the screen. Any question can be skipped, and nothing is saved until "Make it". A topic being set up shows as Draft in the left tabs.
 - "Make it a study topic" in the More menu of a concept note names the topic after the concept, and the topic points to that note. The user can also ask an agent in any conversation to make a topic of a concept they got stuck on.
 - A topic opens with its one-line description, progress and the days left until it should be finished. Below, Up next, Reading and To do fold into one line with Collapse. Each device remembers that.
