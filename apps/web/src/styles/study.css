@@ -298,6 +298,8 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-ask-b { padding-top: var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 1.7; }
 .st-ask-f { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); font-size: var(--fs-xs); }
 .st-ask-f .sp { flex: 1; }
+/* 결과와 「다음」은 함께 움직인다: 근거가 길면 둘 다 다음 줄로 간다 */
+.st-ask-go { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .st-ask-f .btn small { margin-left: var(--sp-1); }
 /* 긴 노트를 내려도 「모름 · 기억남」은 늘 보인다 */
 .st-ask-f.stick { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--sp-4)) calc(-1 * var(--sp-4)); padding: var(--sp-2) var(--sp-4); border-top: 1px solid var(--line); border-radius: 0 0 var(--card-r) var(--card-r); background: var(--card-bg); }

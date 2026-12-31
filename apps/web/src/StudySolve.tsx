@@ -113,8 +113,8 @@ function ProblemAsk({ p, scope, where, last, menu, onRate, onNext }: { p: StudyP
         {done && p.why && <MemoText text={p.why} />}</div>
       {done && <div className="st-ask-f">
         {p.sources.length > 0 && <div className="scr-from-row"><span className="muted">{t('근거', 'Sources')}</span><RefChips list={p.sources} rid={LIBRARY_RID} /></div>}<span className="sp" />
-        {told ? <><span className="muted">{told.right ? t(`맞혔습니다. ${back} 다시 나옵니다.`, `Right. It comes back ${back}.`) : t(`틀렸습니다. ${back} 다시 나옵니다.`, `Wrong. It comes back ${back}.`)}</span>
-          <Button primary data-ui="다음 문제" onClick={onNext}>{last ? t('마치기', 'Finish') : t('다음', 'Next')}</Button></>
+        {told ? <span className="st-ask-go"><span className="muted">{told.right ? t(`맞혔습니다. ${back} 다시 나옵니다.`, `Right. It comes back ${back}.`) : t(`틀렸습니다. ${back} 다시 나옵니다.`, `Wrong. It comes back ${back}.`)}</span>
+          <Button primary data-ui="다음 문제" onClick={onNext}>{last ? t('마치기', 'Finish') : t('다음', 'Next')}</Button></span>
           : <><Button data-ui="문제 틀림" disabled={busy} onClick={() => void rate(false)}>{t('틀림', 'Wrong')}</Button><Button data-ui="문제 맞음" disabled={busy} onClick={() => void rate(true)}>{t('맞음', 'Right')}</Button></>}
       </div>}
     </Card>)
