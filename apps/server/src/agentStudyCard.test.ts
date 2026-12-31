@@ -184,4 +184,29 @@ describe('있는 주제의 목차 조율', () => {
     expect((await s.answer(chat, card!.id, 'apply')).statusCode).toBe(200)
     expect(s.yaml('fruit').chapters[1]).toMatchObject({ state: '읽는 중', days: ['2026-12-30'] })
   })
+
+  it('안을 낸 뒤 사용자가 고친 이름 · 설명은 덮지 않는다. 안이 다루지 않는 칸이면 적용한다', async () => {
+    const s = await setup(), { chat } = await s.start({ book: 'fruit' }), file = path.join(s.lib, 'study/fruit.yaml')
+    await s.ask(chat, { about: { goal: ['고른다'] } })
+    const [card] = await s.cards(chat)
+    fs.writeFileSync(file, FRUIT.replace('이름을 안다', '내가 고친 목표'))
+    expect((await s.answer(chat, card!.id, 'apply')).statusCode).toBe(409)
+    expect(s.yaml('fruit').about.goal).toEqual(['내가 고친 목표'])
+    fs.writeFileSync(file, FRUIT.replace('title: Fruit course', 'title: 내 과일'))
+    expect((await s.answer(chat, card!.id, 'apply')).statusCode).toBe(200)
+    expect(s.yaml('fruit')).toMatchObject({ title: '내 과일', about: { goal: ['고른다'] } })
+  })
+
+  it('조율하던 대화에서 새 주제를 부탁하면 있던 주제를 바꾸지 않는다. 어느 쪽인지 모르면 되묻는다', async () => {
+    const s = await setup(), { chat } = await s.start({ book: 'fruit' }), was = s.yaml('fruit')
+    const draft = { title: '채소', chapters: [{ title: '뿌리' }, { title: '잎' }] }
+    const unsure = await s.ask(chat, draft)
+    expect(unsure.statusCode).toBe(400)
+    expect(unsure.body).toContain('new_topic')
+    expect((await s.ask(chat, draft, { fresh: true, topic: 'fruit' })).statusCode).toBe(400)
+    expect((await s.ask(chat, draft, { fresh: true })).json()).toMatchObject({ title: '채소', made: false })
+    await s.answer(chat, (await s.cards(chat))[0]!.id, 'apply')
+    expect(s.yaml('fruit')).toEqual(was)
+    expect(s.files()).toHaveLength(2)
+  })
 })

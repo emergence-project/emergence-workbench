@@ -42,7 +42,7 @@ const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
  * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다.
  * 카드의 길(…-card)은 이름으로 모두 막는다. 그런 라우트를 더하고 여기에 빠뜨리면 chatPlace.test.ts가 알린다 (12/26 피드백 14:05: 폴더 요청 카드 등 여덟 길이 빠져 있었다)
  */
-const SCREEN_ONLY = /^\/api\/(?:agent-chats\/(?:main|[^/]+\/(?:[a-z]+-card|answer|moved-undo|turns|work-order|open-main|main-fresh))|agent-work\/specs\/take|feedback\/wait\/request)$/
+const SCREEN_ONLY = /^\/api\/(?:agent-central\/(?:messages|project-draft)|agent-chats\/(?:main|[^/]+\/(?:[a-z]+-card|answer|moved-undo|turns|work-order|open-main|main-fresh))|agent-work\/specs\/take|feedback\/wait\/request)$/
 /** 읽기지만 사용자의 화면에만 주는 길 (지난 대화의 글, routes/agentChatPast.ts). 맞은 라우트의 이름으로 본다 */
 const SCREEN_READ = ['/api/agent-chats/find', '/api/agent-chats/:id/older']
 
@@ -72,10 +72,10 @@ const acpAtServer = (url: string): boolean => /^\/api\/acp-agents(?:\/|\?|$)/.te
 /** 카드를 여는 길 가운데 대화 id를 주소가 아니라 몸(chat)에 싣는 것 (feedback_add · guide_propose): 이 컴퓨터의 대화면 넘기지 않는다 */
 const CARD_ADDS = ['/api/agent-central/feedback/add', '/api/agent-central/guide/add']
 /**
- * 중앙이 대화 하나를 다루는 길 (chat_send · chat_answer · chat_close · chat_move): 대화 id를 몸(id)에 싣는다. 이 컴퓨터의 대화면 넘기지 않는다.
+ * 중앙이 대화 하나를 다루는 길 (chat_send · chat_answer · chat_close · chat_move · chat_archive · chat_unarchive · chat_review · pr_hold): 대화 id를 몸(id)에 싣는다. 이 컴퓨터의 대화면 넘기지 않는다.
  * 중앙이 이 컴퓨터에서 돌던 중에 서버를 다른 컴퓨터로 정하면, 하위 대화는 여기 있는데 말은 서버로 가 「대화가 없음」(404)이 됐다 (12/30 피드백)
  */
-const KID_ACTS = ['send', 'answer', 'close', 'move'].map((x) => `/api/agent-central/${x}`)
+const KID_ACTS = ['send', 'answer', 'close', 'move', 'archive', 'unarchive', 'review', 'hold'].map((x) => `/api/agent-central/${x}`)
 /** 요청 몸의 chat(central_help · CARD_ADDS) · id(KID_ACTS)가 이 컴퓨터의 대화인가 */
 const localChatIn = (body: unknown, local: LocalChats | undefined, key: 'chat' | 'id' = 'chat'): boolean => {
   const id: unknown = body && typeof body === 'object' ? Object.entries(body).find(([k]) => k === key)?.[1] : undefined

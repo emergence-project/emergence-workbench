@@ -7,13 +7,13 @@ import { TIKZ_LIBS } from './figures.js'
 import { pathKeyOf } from './manuscript.js'
 import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 
-const fake = vi.hoisted(() => ({ calls: [] as { args: string[]; cwd: string; env: NodeJS.ProcessEnv }[] }))
+const fake = vi.hoisted(() => ({ calls: [] as { command: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv }[] }))
 vi.mock('node:child_process', async () => ({
   ...await vi.importActual<typeof import('node:child_process')>('node:child_process'),
-  spawn: vi.fn((_command: string, args: string[], options: { cwd: string; env: NodeJS.ProcessEnv }) => {
+  spawn: vi.fn((command: string, args: string[], options: { cwd: string; env: NodeJS.ProcessEnv }) => {
     const child = new EventEmitter() as EventEmitter & { kill(): void }
     child.kill = () => { child.emit('close', -1) }
-    fake.calls.push({ args, ...options })
+    fake.calls.push({ command, args, ...options })
     queueMicrotask(() => {
       const out = args.find((a) => a.startsWith('-outdir='))?.slice(8) ?? options.cwd
       const base = args.find((a) => a.startsWith('-jobname='))?.slice(9) ?? 'main'
@@ -102,7 +102,11 @@ describe('Markdown 그림 라이브러리 컴파일 준비', () => {
     expect(fake.calls.at(-1)?.cwd).toBe(path.dirname(f.note))
     expect(fake.calls.at(-1)?.env.TEXINPUTS).toBe(`${f.out}:${path.dirname(f.note)}:`)
     // 원고 폴더(받은 저장소)의 latexmkrc는 읽지 않는다
-    expect(fake.calls.at(-1)?.args[0]).toBe('-norc')
+    const { command, args } = fake.calls.at(-1)!
+    const boxed = command === '/usr/bin/sandbox-exec'
+    if (boxed) expect(args[0]).toBe('-p')
+    expect(path.basename(boxed ? args[2]! : command)).toBe('latexmk')
+    expect(args[boxed ? 3 : 0]).toBe('-norc')
   })
 
   it('확장자를 생략한 노트 첨부 파일도 라이브러리보다 먼저 쓴다', async () => {

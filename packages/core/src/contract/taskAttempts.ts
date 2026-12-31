@@ -6,7 +6,8 @@ import { z } from 'zod'
 
 /** 시도의 끝: 예상을 지지함 · 반대됨 · 판정하지 못함 · 도중에 멈춤 */
 export const ATTEMPT_OUTCOMES = ['support', 'against', 'unclear', 'stopped'] as const
-export const ATTEMPT_ID = /^A[1-9]\d*$/
+/** 두 기기가 같은 번호로 시작했으면 뒤의 것은 글자를 붙인다 (A2 · A2b). 그 글자는 읽을 때 정하고, 시작 줄에는 적지 않는다 */
+export const ATTEMPT_ID = /^A[1-9]\d*[b-z]?$/
 const attemptId = z.string().regex(ATTEMPT_ID)
 const attemptText = z.string().trim().min(1)
 const attemptLine = { format: z.literal(1), at: z.string(), agent: z.string().optional(), chat: z.string().optional(), requestId: z.string().optional() }
@@ -40,7 +41,7 @@ export const Attempt = z.object({
   id: attemptId, title: z.string(), method: z.string(), change: z.string().optional(), uses: z.array(attemptId),
   start: AttemptStart, end: AttemptEnd.optional(), fixes: z.array(AttemptFix),
 }).strict()
-/** 한 작업의 시도 (시작한 차례). duplicates = 두 기기가 같은 id로 시작한 것, skipped = 읽지 못했거나 모르는 줄 · 시작이 없는 끝과 고침의 수 */
+/** 한 작업의 시도 (시작한 차례). duplicates = 두 기기가 같은 id로 시작해 뒤의 것에 글자를 붙인 것 (A2 · A2b), skipped = 읽지 못했거나 모르는 줄 · 시작이 없는 끝과 고침의 수 */
 export const TaskAttempts = z.object({ attempts: z.array(Attempt), duplicates: z.array(z.string()), skipped: z.number() }).strict()
 
 // ---------- 요청 ----------

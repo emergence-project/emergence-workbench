@@ -535,6 +535,16 @@ describe('C7 · 의견 전달', () => {
     expect(prompts.at(-1)).toContain('첫 의견'); expect(prompts.at(-1)).toContain('둘째 의견')
     expect((await marks(id)).delivery).toBe('none')
   })
+  it('보내기 전에 사용자가 그 문장을 고쳐도 의견은 고친 문장과 함께 간다', async () => {
+    const chat = await openChat('길게 생각해 주세요')
+    await vi.waitFor(() => expect(holds.has(chat)).toBe(true))
+    const id = await two(chat); await both(id)
+    const was = (await read(id)).v2!.claims[0]!.statement, n = prompts.length
+    expect((await send('PUT', `/tasks/${id}/claims/C-01/statement`, { text: '고친 문장', was })).statusCode).toBe(200)
+    expect((await read(id)).v2!.claims[0]).toMatchObject({ statement: '고친 문장', verdict: 'send-back', reason: '첫 의견' })
+    holds.get(chat)!()
+    await vi.waitFor(() => expect(prompts.slice(n).some((p) => p.includes('고친 문장') && p.includes('첫 의견') && p.includes('rewritten this statement'))).toBe(true), { timeout: 5000 })
+  })
   it('대화가 일하는 중이면 차례가 끝난 뒤에 보낸다', async () => {
     const chat = await openChat('길게 생각해 주세요')
     await vi.waitFor(() => expect(holds.has(chat)).toBe(true))

@@ -89,7 +89,7 @@
 .ag-steps-desc { max-width: none; margin-bottom: var(--sp-2); }
 .ag-steps-note { max-width: none; margin-top: var(--sp-2); }
 .ag-always { white-space: nowrap; flex: none; }
-.ag-review-ctl { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.ag-review-ctl { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--sp-3); min-width: 0; }
 @container (max-width: 560px) {
   .ag-steps td[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font-size: var(--fs-xs); }
 }

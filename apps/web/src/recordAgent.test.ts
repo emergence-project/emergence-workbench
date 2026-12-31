@@ -62,3 +62,9 @@ describe('the first line as a title', () => {
     for (const s of ['- 하나\n- 둘', '1. 하나\n2. 둘', '# 큰 제목\n글', '| a | b |\n|---|---|', '```\ncode\n```', `${'긴 글 '.repeat(20)}\n둘째`]) expect(firstLineTitle(s)).toBeNull()
   })
 })
+
+it.each(['codex', 'gemini', 'x-Antigravity'] as const)('the first question keeps the selected agent %s', agent => {
+  const question = chooseKind(memo('Example'), '질문', agent)
+  expect(readSaid(question).agent).toBe(agent)
+  expect(question.text).toBe(agent === 'x-Antigravity' ? '@x-Antigravity Example' : '@' + agent + ' Example')
+})

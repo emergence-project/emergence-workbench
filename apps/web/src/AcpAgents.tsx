@@ -105,7 +105,7 @@ const ABOUT: Record<string, () => string> = {
 /** 앱이 아는 ACP CLI 가운데 이 컴퓨터에 깔린 것만 보이고, 누르면 더한다. 이름 · 명령 · 인자를 넣는 칸은 없다 (12/17 사용자) */
 function AddAcpDialog({ d, onClose, onAdded }: { d: Device; onClose(): void; onAdded(id: string, name: string): void }) {
   const q = useQuery({ queryKey: ['acp-found', d.at], queryFn: () => agentChatsApi.acpFound(d.at === 'server'), staleTime: 0 })
-  const found = q.data ?? []
+  const found = q.data?.found ?? []
   const add = useMutation({ mutationFn: (name: string) => agentChatsApi.acpAdd({ name }, d.at === 'server'), onSuccess: (_r, name) => onAdded(`x-${name}`, name) })
   return (
     <Dialog title={t('에이전트 추가', 'Add agent')} onClose={onClose} footer={<Button onClick={onClose}>{t('닫기', 'Close')}</Button>}>

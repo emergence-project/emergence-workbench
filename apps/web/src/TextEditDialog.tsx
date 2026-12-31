@@ -14,7 +14,7 @@ import { Dialog } from './parts/Dialog'
 import { Button } from './parts/Button'
 import { changedPart, keepLineBreaks } from './lineBreaks'
 import { flash } from './flash'
-import { copyText } from './CodeBlock'
+import { copyText } from './clipboard'
 import { t } from './i18n'
 
 export interface TextBase { text: string; hash: string }

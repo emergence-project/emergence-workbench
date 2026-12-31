@@ -13,7 +13,8 @@ import { MemoText } from './memo'
 import { agentFace, AgentTag, UserTag } from './parts/NameTag'
 import { workedFor } from './recordChat'
 import { answerWhen, USER_ANSWER_BY } from './recordsPanelHelpers'
-import { draftMap } from './unsent'
+import { str } from './store'
+import { keptDrafts } from './unsent'
 import { IconButton, TextButton } from './parts/Button'
 
 type Answer = CommentEntry['answers'][number]
@@ -118,7 +119,7 @@ export function AnswerBody({ answer }: { answer: Answer }) {
 }
 
 /** 적던 답: 다른 화면을 보고 와도 남는다 (보내면 지움, 앱을 다시 열면 없음). 키는 `<프로젝트>:<기록 id>` */
-export const unsentReplies = draftMap<string>()
+export const unsentReplies = keptDrafts('reply', str)
 
 /** 답하기 입력란의 안내 글 */
 const replyLabel = (asked: boolean) => asked ? t('에이전트에게 답하기', 'Answer the agent') : t('이어서 묻거나 덧붙이기', 'Ask more or add to it')

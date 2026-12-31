@@ -9,6 +9,7 @@ import { GAP_PROGRAM, readings, reclosed, variants } from './chat-readings.js'
 import { ghReadRemoved } from './chat-gh.js'
 import { askInside, once, perLine, xargsLift } from './chat-once.js'
 import { fileCompiles, uniqNames } from './chat-readonly.js'
+import { lessRuns } from './chat-less.js'
 import { sedScripts, sedWrites } from './chat-sed.js'
 import { GIT_VALUE, hashesOnly, markQuotedSubst, VAR_PROGS, VarWatch, XARGS_WORD } from './chat-vars.js'
 import { codeSpawns, codeTouchesOutside } from './chat-pycode.js'
@@ -477,17 +478,25 @@ function kindOf(prog: string, args: string[], W = WEIGHT): ChatKind {
   if ((prog === 'fd' || prog === 'fdfind') && args.some((a) => FD_EXEC.test(a))) return 'run'
   // rg --pre는 파일마다 그 명령을 돌린다
   if (prog === 'rg' && args.some((a) => /^--(pre|hostname-bin)(=|$)/.test(a))) return 'run'
-  if (prog === 'sort' && args.some((a) => /^--compress-program/.test(a))) return 'run'
-  if (prog === 'sort' && (shortHas('o') || args.some((a) => /^--output(=|$)/.test(a)))) return 'edit'
+  // ag --pager 는 그 명령을 셸로 돌린다. getopt_long 은 줄여 써도 받는다 (--pag=…)
+  if (prog === 'ag' && args.some(longOpt('--pager'))) return 'run'
+  // GNU sort 도 줄여 써도 받는다 (--outp=파일 · --compress-prog=…)
+  // 쓰는 것을 먼저 본다: 둘이 함께 있을 때 실행으로 보면 읽기 전용 대화가 막던 편집이 묻기로 풀린다 (묻는 것은 chat-known.ts 가 맡는다)
+  if (prog === 'sort' && (shortHas('o') || args.some(longOpt('--output')))) return 'edit'
+  if (prog === 'sort' && args.some(longOpt('--compress-program'))) return 'run'
   if (prog === 'tree' && args.some((a) => /^-[a-zA-Z]*[oR]/.test(a))) return 'edit'
   // less -o · -O · --log-file 은 받은 글을 파일에 쓴다 (맥의 more 도 less 다). 묶음의 글자는 세지 않고 o 가 있으면 엄한 쪽으로 (grepOpens 처럼)
   if (/^(less|more)$/.test(prog) && args.some((a) => /^-(?!-).*[oO]/s.test(a) || /^--log?(-|=|$)/i.test(a))) return 'edit'
+  // 셸 명령을 돌릴 수 있는 인자(+! · --lesskey-content …)는 실행이다. 쓰는 옵션도 있으면 편집으로 둔다: 막던 편집이 묻기로 풀리지 않고, 묻는 것은 chat-known.ts 가 맡는다
+  if (/^(less|more)$/.test(prog) && lessRuns(prog, args)) return 'run'
   if (prog === 'file' && fileCompiles(args)) return 'edit'
   // uniq [입력 [출력]]: 둘째 이름은 쓸 파일이다. 입력을 뜻하는 - 와 -- 뒤의 낱말도 이름으로 센다 (uniq - out · uniq -- -a out, 11/26 검토)
   if (prog === 'uniq' && uniqNames(args) > 1) return 'edit'
   // 둘째 이름은 쓸 파일이다
   if (prog === 'xxd' && (shortHas('r') || args.filter((a, n) => !a.startsWith('-') && !/^-[lscgon]$/.test(args[n - 1] ?? '')).length > 1)) return 'edit'
-  if (prog === 'yq' && (shortHas('i') || args.some((a) => /^--inplace/.test(a)))) return 'edit'
+  // Go 판은 --inplace, 파이썬 판은 --in-place 다. Go 판의 --split-exp(-s)는 결과마다 파일을 만든다. 파이썬 판의 -s 는 읽기라 어느 쪽인지 몰라 실행으로 묻는다
+  if (prog === 'yq' && (shortHas('i') || args.some(longOpt('--inplace', '--in-place', '--split-exp', '--split-exp-file')))) return 'edit'
+  if (prog === 'yq' && shortHas('s')) return 'run'
   if (prog === 'pdftotext' && positional.length > 0 && positional[positional.length - 1] !== '-' && !args.includes('-')) return 'edit'
   if (prog === 'xargs') {
     let worst: ChatKind = 'read'

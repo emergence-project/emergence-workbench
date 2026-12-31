@@ -1,6 +1,6 @@
 /**
  * 시작하기의 계약 (12/2 공개 배포 준비 PR C, 서버 routes/tutorial.ts · 화면 api/tutorial.ts).
- * 세 단계: ① Claude 로그인(화면이 이 컴퓨터의 Claude Code 로그인으로 판정) ② 폴더 고르기(등록한 프로젝트) ③ 질문 남기기(그 프로젝트 노트의 @claude 질문과 답).
+ * 로그인과 둘러보기 후 첫 프로젝트에서 선택한 질문 연습을 이어 간다.
  * 진행은 이 컴퓨터의 config.yaml `tutorial:`에 적는다 (TutorialSaved).
  */
 import { z } from 'zod'

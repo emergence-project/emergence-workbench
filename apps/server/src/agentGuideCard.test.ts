@@ -3,15 +3,20 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { formsForChat, LIBRARY_RID, MY_GUIDE_IDS } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type Chat, type ChatItem } from '@rw/core/contract/agentChats'
 import type { MyGuideView } from '@rw/core/contract/settings'
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { checkWorkbench } from './agentCheck.js'
-import { applyGuideEdits, guideScope } from './agentGuideCard.js'
+import type { Stored } from './agentChatsBase.js'
+import { applyGuideEdits, guideScope, openGuideCard } from './agentGuideCard.js'
 import { commonRulesPath } from './agentRules.js'
 import { buildApp } from './app.js'
+import { injectFetch } from './injectFetch.js'
+import { createMcpServer } from './mcp.js'
 import { isResearchWrite } from './mcpToolKinds.js'
 import { SCREEN } from './testPassword.js'
 import { Workbench } from './workbench.js'
@@ -290,5 +295,57 @@ describe('지침 제안 카드', () => {
     expect(applyGuideEdits('A\n', [{ old: '', new: 'X' }], undefined, 'app:forms').body).toBe('A\nX\n')
   })
 
-  it('도구는 연구 쓰기가 아니라서 묻지 않고 카드를 연다', () => expect(isResearchWrite('guide_propose')).toBe(false))
+  it('같은 글의 새 제안은 답하지 않은 옛 카드를 대신하고, 다른 글과 다른 대화의 카드는 그대로 둔다 (피드백 12/29 17:35)', async () => {
+    const s = await setup(), add = (new_: string, file = 'AGENTS.md') => s.propose({ chat: s.chat, file, edits: [{ old: '', new: new_ }] })
+    const second = (await s.app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: s.rid, text: '둘째', scope: { kind: 'project' } } })).json().chat.id as string
+    await s.propose({ chat: second, file: 'AGENTS.md', edits: [{ old: '', new: '- 다른 대화.' }] })
+    const one = (await add('- 하나.')).json(), rule = (await add('- 규칙.', 'workbench/rules/notation.md')).json()
+    expect(one).not.toHaveProperty('replaced'); expect(rule).not.toHaveProperty('replaced')
+    // 열 수 없는 제안은 옛 카드를 닫지 않고, 똑같은 제안은 그 카드를 그대로 쓴다
+    expect((await s.propose({ chat: s.chat, file: 'AGENTS.md', edits: [{ old: '없는 글', new: 'x' }] })).statusCode).toBe(400)
+    expect((await add('- 하나.')).json()).toEqual(one)
+    const two = (await add('- 둘.')).json()
+    expect(two.replaced).toBe(true)
+    expect((await s.cards(s.chat)).map((c) => [c.id, c.answer])).toEqual([[one.card, 'withdrawn'], [rule.card, undefined], [two.card, undefined]])
+    expect((await s.cards(second)).map((c) => c.answer)).toEqual([undefined])
+    expect((await s.answer(s.chat, one.card, 'approve')).statusCode).toBe(409)
+    expect(fs.readFileSync(s.agents, 'utf8')).not.toContain('하나')
+    // 사용자가 답한 카드는 새 제안이 바꾸지 않는다
+    await s.answer(s.chat, two.card, 'reject')
+    expect((await add('- 셋.')).json()).not.toHaveProperty('replaced')
+    expect((await s.cards(s.chat)).map((c) => c.answer)).toEqual(['withdrawn', undefined, 'rejected', undefined])
+    // 에이전트는 도구의 답으로 이미 알아, 다음 말에 다시 알리지 않는다
+    s.prompts.length = 0
+    await s.say(s.chat, '이어서')
+    expect(s.prompts[0]).toContain(two.card); expect(s.prompts[0]).not.toContain(one.card)
+  })
+
+  it('넣는 중인 카드는 닫지 않고, 기다리는 카드가 많아도 같은 글이면 바꾼다. 막히면 옛 카드가 남는다', () => {
+    const c = { items: [] } as unknown as Stored, doc = { body: 'A\n', hash: 'h', locked: false }
+    const open = (file: string, text: string, busy?: Set<string>) => openGuideCard(c, { file, edits: [{ old: '', new: text }] }, doc, undefined, [], busy)
+    const cards = ['a', 'b', 'c', 'd', 'e'].map((f) => open(f, '1').card)
+    expect(() => open('f', '1')).toThrow()
+    expect(open('a', '2').replaced).toBe(true)
+    expect(cards.map((x) => x.answer)).toEqual(['withdrawn', undefined, undefined, undefined, undefined])
+    expect(() => open('b', '2', new Set([cards[1]!.id]))).toThrow()
+    expect(cards[1]!.answer).toBeUndefined()
+    cards[4]!.answer = 'rejected'
+    expect(open('b', '2', new Set([cards[1]!.id])).replaced).toBe(false)
+    expect(cards[1]!.answer).toBeUndefined()
+  })
+
+  it('에이전트는 새 카드가 옛 카드를 대신했다는 답을 그때만 받고, 고칠 곳을 새 카드에 모두 담으라는 안내를 받는다', async () => {
+    const s = await setup(), [a, b] = InMemoryTransport.createLinkedPair(), client = new Client({ name: 'test', version: '0' })
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: injectFetch(s.app), chat: s.chat }).connect(a); await client.connect(b)
+    const say = async (text: string) => JSON.stringify((await client.callTool({ name: 'guide_propose', arguments: { file: 'AGENTS.md', edits: [{ old: '', new: text }] } })).content)
+    const OLD = 'It replaced your unanswered card for this file: changes that were only on that card are no longer proposed'
+    const first = await say('- 하나.'), second = await say('- 둘.'), cards = await s.cards(s.chat)
+    expect(first).toContain(`Card ${cards[0]!.id} is open`); expect(first).not.toContain(OLD)
+    expect(second).toContain(`Card ${cards[1]!.id} is open`); expect(second).toContain(OLD)
+    expect(await say('- 둘.')).not.toContain(OLD)
+    expect((await client.listTools()).tools.find((x) => x.name === 'guide_propose')?.description).toContain('put every change that should still go in into the new one')
+    await client.close()
+  })
+
+  it('도구는 연구 쓰기가 아니라서 묻지 않고 카드를 연다',() => expect(isResearchWrite('guide_propose')).toBe(false))
 })

@@ -4,7 +4,7 @@ title: { ko: 등록과 제거, en: Registering and removing }
 summary:
   ko: 「＋ 프로젝트 등록」은 제목만 꼭 적으면 새 폴더 · 있는 폴더 · GitHub 저장소로 프로젝트를 만들고, 「목록에서 제거」는 이 컴퓨터의 목록에서만 빼고 폴더와 저장소는 둡니다.
   en: Register project needs only a title and makes a project from a new folder, a folder already here or a GitHub repository; Remove from list only takes a project off this computer's list and keeps the folder and repository.
-code: [apps/web/src/RegisterDialog.tsx, apps/web/src/newProject.ts, apps/web/src/RepoPick.tsx, apps/web/src/NewProjectStart.tsx, apps/web/src/NewProjectAdvanced.tsx, apps/web/src/KindPick.tsx, apps/web/src/ProjectFields.tsx, apps/server/src/projectSetup.ts, apps/web/src/projectRemove.tsx, apps/server/src/githubRepos.ts, apps/server/src/registry.ts, apps/server/src/registrySettings.ts, apps/web/src/api/register.ts, apps/server/src/clone.ts]
+code: [apps/web/src/ProjectHandoff.tsx, apps/server/src/projectHandoff.ts, apps/server/src/agentCentralBase.ts, apps/server/src/routes/agentCentral.ts, packages/core/src/contract/agentChats.ts, apps/web/src/RegisterDialog.tsx, apps/web/src/newProject.ts, apps/web/src/RepoPick.tsx, apps/web/src/NewProjectStart.tsx, apps/web/src/NewProjectAdvanced.tsx, apps/web/src/KindPick.tsx, apps/web/src/ProjectFields.tsx, apps/server/src/projectSetup.ts, apps/web/src/projectRemove.tsx, apps/server/src/githubRepos.ts, apps/server/src/registry.ts, apps/server/src/registrySettings.ts, apps/web/src/api/register.ts, apps/server/src/clone.ts]
 was: [home/register-and-remove]
 ---
 <!-- ko -->
@@ -16,7 +16,8 @@ was: [home/register-and-remove]
   - 고른 폴더나 저장소에 **이미 프로젝트가 있으면** 새로 만들지 않습니다. 그 제목과 설명을 읽기만으로 보이고 **프로젝트 열기**로 그대로 엽니다. 다른 폴더로 바꾸면 적던 것이 돌아옵니다. GitHub에 미리 묻지 못했으면 받은 뒤에 다시 봅니다.
   - **시작 준비**: 프로젝트에 대한 설명(1,000자)과 참고 자료입니다. 자료는 내 라이브러리와 인터넷에서 찾거나(제목 · 저자 · arXiv 번호 · DOI) 파일로 붙입니다. 둘 다 비워도 됩니다.
   - **고급 설정**: 에이전트가 지킬 것(`workbench/rules/project.md`), 이 프로젝트의 새 대화가 시작하는 에이전트 · 모델 · 노력과 권한, 결과물 파일 형식, PDF 서식입니다. 비워 두면 앱 설정을 따릅니다. 라이브러리의 공용 서식은 모두 이어 둡니다.
-  - **에이전트와 만들기**는 프로젝트를 만들고 주 대화를 열어 [인터뷰](#/about/agents/conversation-list)를 시작합니다. **바로 만들기**는 만들고 첫 화면을 엽니다. 에이전트는 돌지 않습니다.
+  - 중앙 대화가 있고 설명이 비어 있으면 **시작 준비**에서 중앙 에이전트에 한 번 더 요청해 초안을 만듭니다. 제목과 짧은 설명, 중앙에서 직접 나눈 최근 대화 최대 12쌍의 일부를 사용합니다. 첨부와 도구 결과는 넣지 않습니다. 초안을 고친 뒤 **이 내용 확인**을 누르거나 **가져오지 않기**로 제외합니다. 관련 내용이 없거나 요청에 실패해도 직접 작성할 수 있습니다.
+  - **에이전트와 만들기**는 프로젝트를 만들고 주 대화를 열어 [인터뷰](#/about/agents/conversation-list)를 시작합니다. **바로 만들기**는 만들고 첫 화면을 엽니다. 주 대화 인터뷰는 시작하지 않습니다.
   - 창을 닫았다 다시 열면 적던 것이 남습니다(앱을 새로 열면 없어집니다). 앱이 만든 프로젝트는 [`STATUS.md`](#/about/project/status)를 처음부터 씁니다.
   - 시작하기의 ② 폴더 고르기(12/2)와 중앙의 프로젝트 제안 카드가 여는 창은 버튼이 「만들기」 하나입니다. 시작하기의 창은 「기본 정보」 한 화면입니다. 이미 등록한 폴더를 고르면 「프로젝트 열기」로 그 프로젝트를 씁니다(소개 › 홈 › 시작하기).
 - GitHub 목록은 계정에서 앱으로 로그인한 GitHub 계정(열쇠는 이 컴퓨터의 보안 저장소에만), 아니면 이 컴퓨터에 이미 있는 gh · 키체인 로그인으로 읽습니다. 목록이 안 보이면 안내 줄의 「계정」에서 「GitHub로 로그인」을 하거나 GitHub 주소를 붙여 넣습니다. 구글 계정은 저장소가 아니라 캘린더 · 드라이브에만 씁니다.
@@ -30,7 +31,8 @@ was: [home/register-and-remove]
   - If the chosen folder or repository **already holds a project**, nothing new is made. Its title and description are shown read-only and **Open project** opens it as it is. Choosing another folder brings back what was typed. If GitHub could not be asked beforehand, the app checks again after cloning.
   - **Getting ready**: a description of the project (1,000 characters) and references. References are found in the library and on the internet (title, author, arXiv number, DOI) or attached as files. Both may stay empty.
   - **Advanced**: what the agent must keep to (`workbench/rules/project.md`), the agent, model, effort and permission that new conversations of this project start with, output file formats and the PDF template. Left alone, they follow the app settings. All shared templates of the library are linked.
-  - **Create with the agent** creates the project, opens its main conversation and starts the [interview](#/about/agents/conversation-list). **Create** creates it and opens its home screen. No agent runs.
+  - If Central exists and the description is empty, Getting ready asks the Central agent once for a draft using the title, short description and excerpts from up to 12 recent exchanges. Attachments and tool results are excluded. Edit and select **Confirm this text** or **Skip import**. Manual entry remains available when nothing matches or the request fails.
+  - **Create with the agent** creates the project, opens its main conversation and starts the [interview](#/about/agents/conversation-list). **Create** creates it and opens its home screen. The main interview does not start.
   - Closing and reopening the dialog keeps what was typed (until the app is opened anew). Projects made by the app write [`STATUS.md`](#/about/project/status) from the start.
   - The dialog opened by Choose a folder in First steps (12/2) and by the central conversation's project card has a single "Create" button. In First steps the dialog has the Basics screen only, and picking an already added folder uses that project with "Open project" (About › Home › First steps).
 - The GitHub list is read with the GitHub account signed in in the app on the Account page (the key stays only in this computer's secure store), or else with a gh or keychain login already on this computer. If the list does not show, follow "Account" in the hint line and press "Sign in with GitHub", or paste the GitHub address. The Google account is used only for Calendar and Drive, not for repositories.

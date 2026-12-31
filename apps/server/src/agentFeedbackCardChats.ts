@@ -148,9 +148,9 @@ export class FeedbackCardChats extends CentralChats {
     const { body } = guideEdits(doc.body, b)
     await door.check?.(c.rid, b.file, body, doc.hash)
     if (b.replaces && doc.fresh !== 'decision') throw new WorkbenchError(400, t('replaces는 새 결정을 낼 때만 씁니다', 'replaces is only for a new decision'))
-    const { card, opened } = openGuideCard(c, b, doc, b.replaces ? await door.replaced?.(c.rid, b.replaces) : undefined, door.safety?.(b.file, body))
+    const { card, opened, replaced } = openGuideCard(c, b, doc, b.replaces ? await door.replaced?.(c.rid, b.replaces) : undefined, door.safety?.(b.file, body), this.guidesBusy)
     if (opened) this.touch(c)
-    return { card: card.id, chat: c.id }
+    return { card: card.id, chat: c.id, ...(replaced && { replaced }) }
   }
 
   /**
@@ -210,7 +210,7 @@ export class FeedbackCardChats extends CentralChats {
   setMain(id: string, main: boolean): Chat { return setMain(this.mainHost, id, main) }
   ensureMain(rid: string): Chat | undefined { return ensureMain(this.mainHost, rid) }
   /** 사용자가 인터뷰로 시작하기를 고름 (「에이전트와 만들기」, 명세 171) */
-  interviewMain(rid: string): Chat { return interviewMain(this.mainHost, rid) }
+  interviewMain(rid: string, context?: string): Chat { return interviewMain(this.mainHost, rid, context) }
   /** 시작하기를 마친 사용자를 중앙이 이어서 안내한다 (명세 171, centralStart.ts). 주 대화는 만들어만 두고 열지 않는다. library = 라이브러리 폴더가 있다 */
   startCentral(rid: string | undefined, library: boolean): Chat {
     const place = (at: string): StartPlace | undefined => {

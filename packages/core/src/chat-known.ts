@@ -7,6 +7,7 @@
  */
 import { DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped, xargsInner } from './chat-auto.js'
 import { evalFlags, grepOpens, qualifierRuns, qualifiers, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
+import { lessRuns } from './chat-less.js'
 import { hashesOnly, knownValue, markQuotedSubst, unknownVarArg, XARGS_WORD } from './chat-vars.js'
 import { xargsWrites } from './chat-xargs.js'
 
@@ -41,7 +42,7 @@ const SET_READ = /^set(?: [-+](?:[eux]+|[eux]*o pipefail))*$/
 /** 옵션 하나로 하는 일이 바뀌는 프로그램 (설계 5.2 다): 인자 맨 앞에 값을 모르는 변수가 오면 묻는다 */
 // grep은 넣지 않는다: 어느 옵션도 프로그램을 돌리거나 파일을 쓰지 않는다 (11/26 실제 기록 비교: f=$(…); grep x $f 가 묻는 줄의 대부분이었다)
 // tree(-o) · yq(-i) 는 옵션으로, uniq · xxd 는 변수가 낱말 둘로 쪼개지면 둘째 이름으로 파일을 쓴다 (12/29)
-const OPTION_PROGS = /^(g?find|fd|fdfind|git|g?sed|sort|tree|yq|uniq|xxd|xargs|g?awk|rg|tar|rsync|cp|mv|ln|tee|chmod|touch|mkdir|curl|wget)$/
+const OPTION_PROGS = /^(g?find|fd|fdfind|git|g?sed|sort|tree|yq|uniq|xxd|xargs|g?awk|rg|ag|tar|rsync|cp|mv|ln|tee|chmod|touch|mkdir|curl|wget)$/
 /** 쓰는 프로그램: 인자 어디든 값을 모르는 변수 · 치환이 있으면 어디를 쓸지 모른다 */
 const WRITE_PROGS = /^(mv|cp|tee|ln|touch|mkdir|chmod|patch|install|rsync)$/
 /** 값을 아는 환경 변수 (경로로 시작한다) */
@@ -156,9 +157,11 @@ function progOptionWhy(prog: string, args: string[]): string | undefined {
   // GNU 긴 옵션은 줄여 써도 받는다: 줄인 꼴도 위험한 옵션의 앞부분이면 묻는다
   const abbrev = (danger: string[]) => longs.some((l) => l.length >= 3 && danger.some((d) => d.startsWith(l)))
   if (prog === 'rg' && (abbrev(['--pre', '--pre-glob', '--search-zip']) || args.some((a) => /^-[a-zA-Z]*z/.test(a)))) return 'rg --pre'
+  if (prog === 'ag' && abbrev(['--pager'])) return 'ag --pager'
   if (/^g?sort$/.test(prog) && abbrev(['--compress-program'])) return 'sort --compress-program'
   if (/^g?tar$/.test(prog) && (abbrev(['--to-command', '--checkpoint-action', '--use-compress-program', '--info-script', '--new-volume-script', '--rsh-command']) || args.some((a) => /^-[a-zA-Z]*[IF]/.test(a)))) return 'tar'
   if (prog === 'rsync' && (abbrev(['--rsh', '--rsync-path']) || args.some((a) => /^-[a-zA-Z]*e/.test(a)))) return 'rsync -e'
+  if (/^(less|more)$/.test(prog) && lessRuns(prog, args)) return `${prog} 옵션`
   if (prog === 'env') return envWhy(args)
   return undefined
 }
@@ -386,7 +389,7 @@ function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string)
   // sh -c 의 명령 글은 -c 뒤 첫 낱말이다 (그 뒤는 $0 · $1 값: find -exec sh -c '…' _ {} 의 _ 는 명령이 아니다)
   // xargs 는 표준 입력의 낱말이 붙는 자리를 값을 모르는 낱말로 채워 본다 (명세 57, xargsInner)
   // 긴 옵션의 값을 따로 받는 읽기(GNU)로도 본다 (다섯째 검토)
-  const xins = prog === 'xargs' ? [xargsInner(args), xargsInner(args, true)].filter((x) => x.length) : []
+  const xins = prog === 'xargs' ? [xargsInner(args, false, w.slice(1)), xargsInner(args, true, w.slice(1))].filter((x) => x.length) : []
   const inner = /^(sh|bash|zsh|dash|ksh|fish)$/.test(prog) ? wrapped(prog, args).slice(0, 1) : prog === 'xargs' ? xins : wrapped(prog, args)
   for (const x of inner) {
     const r = typeof x === 'string' ? unreadWhy(x, o, depth + 1) : wordsWhy(x, o, depth, known, wrap + 1, hashes)

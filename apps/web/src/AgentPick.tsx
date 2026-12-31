@@ -62,7 +62,7 @@ export function useAgentPlace(here = false): { here: boolean; server?: string } 
 /** 고를 수 있는 모델: 그 에이전트가 아는 것 (Claude는 버전까지, 예: Opus 5.5 · Opus 5) */
 export function useModels(agent?: string, onHere = false): ModelChoice[] {
   const a = agentOf(agent), { here } = useAgentPlace(onHere)
-  const got = useQuery({ queryKey: qk.agentModels(a, here), queryFn: () => agentChatsApi.models(a, here), staleTime: 30 * 60_000 }).data
+  const got = useQuery({ queryKey: qk.agentModels(a, here), queryFn: () => agentChatsApi.models(a, here), staleTime: (q) => (q.state.data?.length ? 30 * 60_000 : 30_000) }).data
   return got?.length ? got : a === 'claude-code' ? FALLBACK_MODELS : FALLBACK_OTHER
 }
 /** 설정 › 에이전트 (에이전트마다 시작 권한 · 자동 허용 · 하는 일, 저절로 검토, 11/9) */
@@ -270,6 +270,22 @@ export function useNewChatAccount(agent: string, role: AccountRole, change: (s: 
   const account = picked ?? (book ? kindAccountOf(book, role, role === 'app' ? APP_RID : '') : undefined)
   const onSettings = (s: Partial<Settings>) => { const { account: a, ...rest } = s; if (a) setAcct(a === KIND_ACCOUNT ? undefined : { agent, id: a }); if (Object.keys(rest).length) change(rest) }
   return { picked, shown: { ...(account && { account }), accountBy: picked ? 'pick' as const : 'kind' as const, accountRole: role }, onSettings }
+}
+
+/**
+ * 중앙을 처음 열 때의 에이전트 · 모델 · 노력 · 계정 (중앙 시작 · 사이드바 입력란). 에이전트는 고르지 않고 새 대화의 기본 에이전트(명세 85)를 따른다:
+ * 전에는 늘 Claude로 보이고 열려, Codex만 연결한 사람은 첫 중앙 대화를 쓸 수 없었다. body = 보낼 것: 바꾼 칸과, Claude가 아닐 때만 에이전트
+ */
+export function useCentralStart(): { settings: Settings; onSettings(s: Partial<Settings>): void; body: { agent?: AgentKind; model?: string; effort?: ChatEffort; account?: string } } {
+  const [start, setStart] = useState<{ model?: string; effort?: ChatEffort }>({})
+  const kinds = useStartKinds(), here = useAgentKinds(), agent = agentOf(useAgentPrefs()?.agent ?? readyAgent('claude-code', here) ?? 'claude-code')
+  const shown = kinds ? kindStart(kinds, 'central', agent) : undefined
+  const acc = useNewChatAccount(agent, 'central', (s) => setStart((o) => ({ ...o, ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }) })))
+  return {
+    settings: { trust: 'read', agent, model: start.model ?? shown?.model ?? (isClaude(agent) ? CLAUDE_START_MODEL : 'default'), effort: start.effort ?? shown?.effort ?? 'medium', ...acc.shown },
+    onSettings: acc.onSettings,
+    body: { ...(!isClaude(agent) && { agent }), ...start, ...(acc.picked && { account: acc.picked }) },
+  }
 }
 
 /**

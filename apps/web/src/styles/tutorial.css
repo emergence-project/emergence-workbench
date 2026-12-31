@@ -13,3 +13,20 @@
 .tut-foot { margin: 0; font-size: var(--fs-sm); }
 /* 설정 › 앱 기본정보의 「시작하기 · 다시 보기」 줄 */
 .tut-replay .btn { margin-left: auto; }
+
+.tut-agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: var(--sp-2); margin: var(--sp-3) 0; }
+.tut-agents .btn { justify-content: flex-start; text-align: left; padding: var(--sp-2) var(--sp-3); }
+.tut-agents small { display: block; font-weight: normal; font-size: var(--fs-xs); color: var(--text-3); }
+.tut-agents .ag-logo { width: 18px; height: 18px; flex: none; }
+.tut-row .setup-main:last-child { grid-column: 2 / -1; }
+
+.tour-side[hidden] { display: none; }
+.agent-tour .tour-log { padding: var(--sp-4); line-height: 1.65; overflow-wrap: anywhere; }
+.agent-tour .tour-task { border-left: 3px solid var(--focus-line); padding-left: var(--sp-3); font-weight: var(--fw-strong); }
+.tour-project { display: flex; flex-direction: column; gap: var(--sp-4); }
+.tour-project p { margin: var(--sp-3) var(--sp-4); line-height: 1.65; }
+.tour-project .wg-box > .btn { margin: var(--sp-3) var(--sp-4); align-self: flex-start; }
+.agent-tour .rs-name { gap: var(--sp-2); }
+.agent-tour .rs-name-t { flex: 1; }
+.agent-tour > .tut-acts { padding: var(--sp-2) var(--sp-3); }
+.agent-tour > .tour-task { margin: var(--sp-2) var(--sp-3); }

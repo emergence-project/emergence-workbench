@@ -9,7 +9,7 @@ import * as C from '@rw/core/contract/taskAttempts'
 import type { Attempt, TaskAttempts } from '@rw/core/contract/taskAttempts'
 import { writeAtomic } from './fsutil.js'
 import { t as tl } from './i18n.js'
-import { outputsRoot, OUTPUT_YAML } from './outputs.js'
+import { outputsRoot, OUTPUT_YAML } from './outputFile.js'
 import { closedError, draftFormat2, taskOfChat } from './taskReport2.js'
 import { appendJsonl, plainFile, readRuns } from './taskRuns.js'
 import { readTask, stamp, taskPath, TASKS_DIR } from './tasks.js'
@@ -21,6 +21,20 @@ export const attemptsPath = (wb: Workbench, taskId: string) => path.join(wb.root
 export function readAttempts(wb: Workbench, taskId: string): TaskAttempts {
   const { attempts, duplicates, skipped } = scan(wb, taskId)
   return { attempts, duplicates, skipped }
+}
+
+/** 시도의 끝에 적힌 작업물 id (작업물의 쓰임, outputUses.ts). 읽지 못하는 파일이면 빈 목록 */
+export function attemptOuts(wb: Workbench, taskId: string): string[] {
+  try { return scan(wb, taskId).attempts.flatMap((a) => a.end?.outputs ?? []) } catch { return [] }
+}
+
+/**
+ * 적힌 번호가 가리키는 시도. 두 기기가 같은 번호로 시작했으면(A2 · A2b) 같은 대화가 시작한 것을 고른다:
+ * 전에는 뒤에 적힌 시도가 목록에서 빠지고, 그 끝이 앞 시도의 결과를 덮었다
+ */
+function pointed(attempts: Iterable<Attempt>, id: string, chat: string | undefined): Attempt | undefined {
+  const same = [...attempts].filter((a) => a.id === id || a.start.id === id)
+  return (/[b-z]$/.test(id) ? undefined : same.find((a) => chat && a.start.chat === chat)) ?? same.find((a) => a.id === id)
 }
 
 type Written = C.AttemptStart | C.AttemptEnd
@@ -37,19 +51,22 @@ function scan(wb: Workbench, taskId: string): TaskAttempts & { lastId: number; s
     if (!line.trim()) continue
     let raw: unknown
     try { raw = JSON.parse(line) } catch { skipped++; continue }
-    if (raw && typeof raw === 'object') for (const x of ['id' in raw && raw.id, 'of' in raw && raw.of]) lastId = Math.max(lastId, Number(/^A(\d{1,9})$/.exec(String(x))?.[1] ?? 0))
+    if (raw && typeof raw === 'object') for (const x of ['id' in raw && raw.id, 'of' in raw && raw.of]) lastId = Math.max(lastId, Number(/^A(\d{1,9})[b-z]?$/.exec(String(x))?.[1] ?? 0))
     const v = C.AttemptLine.safeParse(raw)
     if (!v.success) { skipped++; continue }
     if (v.data.kind !== 'fix' && v.data.requestId && !sent.has(v.data.requestId)) sent.set(v.data.requestId, v.data)
     if (v.data.kind !== 'start') { later.push(v.data); continue }
-    const { id, title, method, change, uses } = v.data
-    // 두 기기가 같은 id로 시작했으면 먼저 적힌 것을 쓰고 알린다
-    if (byId.has(id)) { duplicates.add(id); continue }
+    const { title, method, change } = v.data
+    // 두 기기가 같은 id로 시작했으면 뒤의 것에 글자를 붙여 둘 다 보인다. 글자는 파일의 차례로 정해져 어느 기기에서 읽어도 같다
+    let id = v.data.id
+    if (byId.has(id)) { duplicates.add(id); for (const x of 'bcdefghijklmnopqrstuvwxyz') if (!byId.has(v.data.id + x)) { id = v.data.id + x; break } }
+    if (byId.has(id)) { skipped++; continue }
+    const uses = v.data.uses.map((u) => pointed(byId.values(), u, v.data.chat)?.id ?? u)
     byId.set(id, { id, title, method, ...(change ? { change } : {}), uses, start: v.data, fixes: [] })
   }
   // 두 기기의 줄이 합쳐지면 끝이 시작보다 앞에 올 수 있다: 시작을 모두 읽은 뒤에 잇는다
   for (const v of later) {
-    const a = byId.get(v.of)
+    const a = pointed(byId.values(), v.of, v.chat)
     if (!a) { skipped++; continue }
     if (v.kind === 'end') { a.end = v; continue }
     const { title, method, change, uses } = v.set
@@ -84,7 +101,9 @@ export function recordAttempt(wb: Workbench, body: z.output<typeof C.AttemptBody
   const had = existing ? scan(wb, existing.id) : { attempts: [], lastId: 0, sent: new Map<string, Written>() }
   const head = { format: 1, at: stamp(now), agent: by?.trim() || 'agent', ...(body.chat ? { chat: body.chat } : {}), requestId: body.requestId }
   // 쓰기 전에 읽는 쪽 계약으로 본다: 읽지 못할 줄을 덧붙이지 않는다
-  const { taskId: _task, chat: _chat, requestId: _key, ...said } = body
+  const { taskId: _task, chat: _chat, requestId: _key, ...sent } = body
+  const own = (id: string) => pointed(had.attempts, id, body.chat)?.id ?? id
+  const said = sent.kind === 'start' ? { ...sent, ...(sent.uses && { uses: sent.uses.map(own) }) } : { ...sent, of: own(sent.of) }
   const line: Written = said.kind === 'start' ? C.AttemptStart.parse({ ...head, id: `A${had.lastId + 1}`, ...said }) : C.AttemptEnd.parse({ ...head, ...said })
   const idOf = (l: Written) => (l.kind === 'start' ? l.id : l.of)
 

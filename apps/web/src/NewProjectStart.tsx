@@ -101,13 +101,14 @@ function Materials({ value, disabled, onChange }: { value: Material[]; disabled:
 }
 
 /** 새 프로젝트 창의 둘째 화면 「시작 준비」: 설명과 참고 자료. 모두 비워 두어도 된다. 자료가 많아도 설명 칸의 높이는 그대로이고 목록만 구른다 */
-export function NewProjectStart({ about, materials, disabled, onAbout, onMaterials }: { about: string; materials: Material[]; disabled: boolean; onAbout(v: string): void; onMaterials(v: Material[]): void }) {
+export function NewProjectStart({ about, materials, disabled, onAbout, onMaterials, review, draft }: { review?: ReactNode; draft?: boolean; about: string; materials: Material[]; disabled: boolean; onAbout(v: string): void; onMaterials(v: Material[]): void }) {
   const n = descriptionCount(about)
   return <>
     <label className="td-f np-about">
-      <span className="td-lab"><span>{t('프로젝트에 대한 설명 (선택)', 'About the project (optional)')}</span><span className={cx('td-n', n > PROJECT_DESCRIPTION_MAX && 'over')}>{n.toLocaleString('en')} / {PROJECT_DESCRIPTION_MAX.toLocaleString('en')}</span></span>
+      <span className="td-lab"><span>{draft ? t('중앙이 정리한 프로젝트 설명 · 초안', 'Project description · Draft from Central') : t('프로젝트에 대한 설명 (선택)', 'About the project (optional)')}</span><span className={cx('td-n', n > PROJECT_DESCRIPTION_MAX && 'over')}>{n.toLocaleString('en')} / {PROJECT_DESCRIPTION_MAX.toLocaleString('en')}</span></span>
       <ListArea className="td-in td-ta" rows={4} value={about} data-ui="새 프로젝트 설명" placeholder={t('배경, 하려는 일, 범위를 자유롭게. 비워 두어도 됩니다', 'Background, what you want to do, scope. You can leave it empty')} onText={onAbout} />
     </label>
+    {review}
     <Materials value={materials} disabled={disabled} onChange={onMaterials} />
   </>
 }

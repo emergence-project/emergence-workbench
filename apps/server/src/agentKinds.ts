@@ -43,7 +43,7 @@ export interface AcpSpec {
   /**
    * 대화를 열 때 고를 에이전트 쪽 모드 id 후보 (앞에서부터 있는 것 하나로 바꾼다). Codex: 연구 대화는 읽기 전용 샌드박스(쓰기 · 네트워크는
    * 허락을 묻고, 노트는 앱 MCP 도구로 고친다), 앱 고치기 대화는 작업 폴더 안 쓰기(새 연결부 workspace-write, 옛 연결부 auto).
-   * Gemini는 기본(고치기 · 명령 · 웹을 묻는다) 그대로
+   * Gemini는 여기서 정하지 않는다: 늘 묻는 기본 모드로 연다 (acpGuard.ts)
    */
   modeFor(o: { app: boolean; write: 'read' | 'notes' }): string[]
 }
@@ -175,7 +175,8 @@ function versionOf(cmd: { file: string; args?: string[]; shell: boolean }): stri
  */
 export function agentsHere(home = os.homedir(), configDir?: string): ChatAgents['agents'] {
   const claude = claudeExecutable()
-  const out: ChatAgents['agents'] = [{ id: 'claude-code', name: AGENT_NAME['claude-code'], installed: claudeInstalled(), ...(claude && { version: versionOf(spawnTarget(claude)) }), ...claudeAccount(home) }]
+  const { email, plan } = claudeAccount(home)
+  const out: ChatAgents['agents'] = [{ id: 'claude-code', name: AGENT_NAME['claude-code'], installed: claudeInstalled(), ...(claude && { version: versionOf(spawnTarget(claude)) }), ...(email && { email }), ...(plan && { plan }) }]
   for (const spec of Object.values(ACP_AGENTS)) {
     const cmd = acpCommand(spec, configDir)
     const own = spec.id === 'codex' && !!spec.envBin && !process.env[spec.envBin] && !!configDir

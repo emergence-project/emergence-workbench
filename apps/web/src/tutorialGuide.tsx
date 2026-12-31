@@ -3,18 +3,19 @@
 // 단계를 마치면 시작하기 쪽으로 돌아가 그 줄이 「됨」이 된다. 화면 파일은 고치지 않고 data-ui 이름으로만 누를 곳을 찾는다.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { agentChatsApi, api, tutorialApi, type TutorialView } from './api'
+import { type AgentKind, agentChatsApi, tutorialApi, type TutorialView } from './api'
 import { openRecordsSidebar } from './commentStore'
 import { flash } from './flash'
 import { t } from './i18n'
 import { qk, queryClient } from './queries'
 import { recordOpenKey, setRecordOpen } from './recordFold'
-import { RegisterDialog } from './RegisterDialog'
+import { ANYWHERE, openChatInSidebar } from './agentPanelOpen'
+
 import { go, useRoute, type Route } from './router'
 import { Button, TextButton } from './parts/Button'
 
-export type TutorialStep = 'login' | 'folder' | 'ask'
-const STEPS: TutorialStep[] = ['login', 'folder', 'ask']
+export type TutorialStep = 'login' | 'tour' | 'ask'
+const STEPS: TutorialStep[] = ['login', 'tour', 'ask']
 /** ③의 기다림: 이 맥에서 잰 값(12/2, 같은 질문 다섯 번: git 폴더 12–14초, git이 아닌 폴더 16초)을 넉넉히 */
 export const ANSWER_WITHIN_S = 20
 
@@ -36,32 +37,61 @@ export function useTutorial(poll = false) {
   return useQuery({ queryKey: qk.tutorial, queryFn: tutorialApi.get, refetchInterval: poll ? 2000 : false })
 }
 
-/** 이 컴퓨터에서 로그인한 Claude 또는 Codex (설정 › 에이전트 계정의 「기기 기본 로그인」 줄과 같은 값). ① 동안은 3초마다 */
-export function useTutorialLogin(poll = false) {
-  const kinds = useQuery({ queryKey: qk.agentKindsHere, queryFn: () => agentChatsApi.agents(true), staleTime: poll ? 0 : 5 * 60_000, refetchInterval: poll ? 3000 : false }).data
-  return kinds?.find((k) => k.id === 'codex' && k.installed && k.login === true)
-    ?? kinds?.find((k) => k.id === 'claude-code' && k.installed && k.login === true)
+const tourTurnKey = 'rw-tour-turn'
+const visitedKey = 'rw-tour-visited'
+export function visitedScreens(): string[] {
+  try { return sessionStorage.getItem(visitedKey)?.split(' ') ?? [] } catch { return [] }
+}
+export function clearTour(reset = true) {
+  if (reset) try { sessionStorage.removeItem(visitedKey) } catch { /* storage disabled */ }
+  try { sessionStorage.removeItem(tourTurnKey); localStorage.removeItem('rw-tour-v2') } catch { /* storage disabled */ }
+}
+export function pendingTurn() {
+  try { return sessionStorage.getItem(tourTurnKey) } catch { return null }
 }
 
-/** ① 로그인 화면으로: 설정 › 에이전트 › 계정 (Claude 로그인이 있는 곳) */
+export function saveTourProgress(visited: string[]) {
+  try { sessionStorage.setItem(visitedKey, visited.join(' ')) } catch { /* storage disabled */ }
+}
+export function saveTourTurn(turn: string) {
+  try { sessionStorage.setItem(tourTurnKey, turn) } catch { /* current window only */ }
+}
+
+export function useTutorialAgents(poll = false) {
+  const kinds = useQuery({ queryKey: qk.agentKindsHere, queryFn: () => agentChatsApi.agents(true), staleTime: 0, refetchInterval: poll ? 3000 : false }).data
+  return kinds
+}
+
+let loginTarget: AgentKind = 'claude-code'
+export function openAgentLogin(id: AgentKind) {
+  loginTarget = id
+  setStep('login')
+  go(LOGIN_ROUTE)
+}
 export const LOGIN_ROUTE: Route = { page: 'settings', part: 'agents', sub: 'accounts' }
 
-/** 단계 버튼: 실제 화면으로 가서 안내 카드를 띄운다 */
-export async function startTutorialStep(step: TutorialStep, view: TutorialView | undefined): Promise<void> {
-  if (step === 'ask') {
-    if (!view?.folder || !view.note) return
-    const next = await tutorialApi.ask()
-    queryClient.setQueryData(qk.tutorial, next)
-    setStep('ask')
-    go({ page: 'part', rid: next.folder?.rid ?? view.folder.rid, file: next.note?.file ?? view.note.file })
-    return
-  }
-  setStep(step)
-  if (step === 'login') go(LOGIN_ROUTE)
+export function startTour() {
+  setStep('tour')
+  go({ page: 'home' })
+}
+
+export async function finishTour(create: boolean, id?: string) {
+  try {
+    queryClient.setQueryData(qk.tutorial, await tutorialApi.state('done'))
+    clearTour()
+    setStep(null)
+    if (create) go({ page: 'home', register: {} })
+    else {
+      // 마친 화면으로: 「중앙과 이어서 정하기」와 「홈으로」가 거기에만 있다. 홈으로 보내면 그 단추에 갈 길이 없었다
+      go({ page: 'start' })
+      if (id) openChatInSidebar(ANYWHERE, id)
+    }
+  } catch (e) { flash(String(e)) }
 }
 
 /** 건너뛰기: 시작하기를 끝내고(설정 › 앱 기본정보에서 다시 본다) 지금 화면에 머문다 */
 export async function skipTutorial(): Promise<TutorialView> {
+  clearTour()
   setStep(null)
   const v = await tutorialApi.state('skipped')
   queryClient.setQueryData(qk.tutorial, v)
@@ -79,11 +109,6 @@ export async function replayTutorial(): Promise<TutorialView> {
 }
 
 // ---------- 안내 카드와 「여기」 표시 (디자인 문서 3절) ----------
-
-/** 단계 점 셋: 마친 단계는 청록, 지금 단계는 주황, 남은 단계는 회색. finished면 지금 단계도 마침 */
-export function StepDots({ at, finished }: { at: number; finished?: boolean }) {
-  return <span className="guide-dots" aria-hidden>{STEPS.map((_, i) => <span key={i} className={`g ${i < at || (finished && i === at) ? 'solved' : i === at ? 'blocked' : 'none'}`} />)}</span>
-}
 
 /** 보이는 첫 요소 (선택자를 차례로) */
 function findShown(selectors: string[]): Element | null {
@@ -153,7 +178,7 @@ export function GuideCard({ at, finished, title, children, actions, onSkip, lead
   const ref = useRef<HTMLDivElement>(null)
   const place = useCardPlace(ref.current?.offsetHeight ?? 160)
   return <div ref={ref} className="guide-card" role="dialog" aria-label={t('시작하기 안내', 'First steps guide')} data-ui="안내 카드" data-feedback-ui style={place}>
-    <div className="guide-head"><span>{t(`시작하기 ${at + 1} / 3`, `First steps ${at + 1} / 3`)}</span><StepDots at={at} finished={finished} /><span className="sp" />
+    <div className="guide-head"><span>{at === 0 ? t('시작하기', 'First steps') : t('첫 프로젝트', 'First project')}</span>{finished && <span className="g solved" />}<span className="sp" />
       {onSkip && <TextButton type="button" data-ui="시작하기 건너뛰기" onClick={onSkip}>{t('건너뛰기', 'Skip')}</TextButton>}</div>
     <div className="guide-title">{lead}{title}</div>
     <p className="guide-text">{children}</p>
@@ -175,13 +200,13 @@ export function TutorialHost() {
   useEffect(() => {
     if (!tut || opened.current) return
     opened.current = true
-    if (tut.auto && route.page === 'home') go({ page: 'start' })
-  }, [tut, route.page])
+    if (tut.auto && !step && route.page === 'home' && !route.register) go({ page: 'start' })
+  }, [tut, route, step])
   // 끝냈거나 건너뛴 뒤 다른 창에서 남은 단계는 거둔다
-  useEffect(() => { if (tut && tut.state !== 'open' && step) setStep(null) }, [tut, step])
-  if (!step || (tut && tut.state !== 'open')) return null
+  useEffect(() => { if (tut && tut.state !== 'open' && step && step !== 'ask') setStep(null) }, [tut, step])
+  if (!step || (step !== 'ask' && tut && tut.state !== 'open')) return null
   if (step === 'login') return <LoginGuide route={route} />
-  if (step === 'folder') return <FolderGuide />
+  if (step === 'tour') return null
   return tut ? <AskGuide route={route} tut={tut} /> : null
 }
 
@@ -189,37 +214,39 @@ const skip = () => void skipTutorial().catch((e: Error) => flash(e.message))
 /** 단계를 마치고 시작하기 쪽으로 */
 const back = () => { setStep(null); go({ page: 'start' }) }
 
-/** ① 설정 › 에이전트 › 계정: 「터미널에서 로그인」(이 맥의 Claude Code 기본 로그인). 로그인되면 저절로 돌아간다 */
+/** ① Return from account settings when the requested agent signs in. */
 function LoginGuide({ route }: { route: Route }) {
-  const connected = useTutorialLogin(true)
+  const connected = useTutorialAgents(true)?.some(a => a.id === loginTarget && a.installed && a.login)
+  const gemini = loginTarget === 'gemini'
   useEffect(() => { if (connected) back() }, [connected])
   if (!(route.page === 'settings' && route.part === 'agents')) return null
   return <>
-    <GuideMark selectors={['[data-ui="ChatGPT로 연결"] button', '[data-ui="터미널에서 로그인"]', '[data-ui="기기별 계정"]']} tip={t('여기를 누르세요', 'Press here')} />
-    <GuideCard at={0} title={t('ChatGPT 또는 Claude 로그인', 'Sign in to ChatGPT or Claude')} onSkip={skip} actions={<Button onClick={back}>{t('시작하기로', 'Back to First steps')}</Button>}>
-      {t('ChatGPT는 이 컴퓨터의 Codex 줄에서 「ChatGPT로 연결」을 누르세요. 앱 비밀번호를 입력하고 브라우저에서 로그인합니다. 첫 연결에는 「계정 추가」나 API 키가 필요 없습니다. Claude는 「터미널에서 로그인」을 누르고 Enter를 누르세요.', 'For ChatGPT, select Connect ChatGPT in the Codex row on this computer. Enter your app password and sign in in the browser. No extra account or API key is needed. For Claude, select Sign in in terminal and press Enter.')}
+    <GuideMark selectors={gemini ? ['[data-ui="맡길 에이전트 줄"][data-ui-item="Gemini"]'] : ['[data-ui="터미널에서 로그인"]', '[data-ui="기기별 계정"]']} tip={t('여기를 누르세요', 'Press here')} />
+    <GuideCard at={0} title={gemini ? t('Gemini 로그인', 'Sign in to Gemini') : t('Claude 로그인', 'Sign in to Claude')} onSkip={skip} actions={<Button onClick={back}>{t('시작하기로', 'Back to First steps')}</Button>}>
+      {gemini ? t('Gemini CLI를 설치하고 터미널에서 gemini를 실행해 Google 계정으로 로그인하세요.', 'Install Gemini CLI, run gemini in a terminal and sign in with Google.') : t('Claude Code를 설치한 뒤 「터미널에서 로그인」을 누르고 Enter를 누르세요.', 'Install Claude Code, select Sign in in terminal and press Enter.')}
     </GuideCard>
   </>
 }
 
-/** ② 새 프로젝트 창을 연다. 만들면 노트를 고르고(없으면 예제 노트) 돌아간다 */
-function FolderGuide() {
-  const client = useQueryClient()
-  const list = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data
-  const registered = async (rid: string) => {
+export function FirstQuestion({ rid, close }: { rid: string; close(): void }) {
+  const [busy, setBusy] = useState(false)
+  const begin = async () => {
+    setBusy(true)
     try {
-      client.setQueryData(qk.tutorial, await tutorialApi.folder(rid))
-      void client.invalidateQueries({ queryKey: qk.researches })
-      back()
-    } catch (e) { flash(e instanceof Error ? e.message : String(e)) }
+      await tutorialApi.folder(rid)
+      const next = await tutorialApi.ask()
+      queryClient.setQueryData(qk.tutorial, next)
+      void queryClient.invalidateQueries({ queryKey: qk.researches })
+      if (!next.note) throw Error(t('노트를 찾지 못했습니다.', 'No note found.'))
+      close()
+      setStep('ask')
+      go({ page: 'part', rid, file: next.note.file })
+    } catch (e) { flash(String(e)); setBusy(false) }
   }
-  return <>
-    <RegisterDialog sandbox={list?.sandbox} tutorial onClose={() => setStep(null)} onRegistered={(id) => void registered(id)} />
-    <GuideMark selectors={['[data-ui^="연구 등록"] .dialog-foot .btn.primary:not(:disabled)', '[data-ui^="연구 등록"] [data-ui="폴더 더 보기"]']} />
-    <GuideCard at={1} title={t('폴더 고르기', 'Choose a folder')} onSkip={skip}>
-      {t('폴더 줄의 ⋯에서 연구 파일이 있는 폴더 하나를 고르고 「만들기」를 누르세요. 파일은 옮기지 않고 그 안에 workbench/ 폴더 하나만 더합니다. 노트가 없는 폴더면 예제 노트 하나를 만들어 둡니다.', 'Choose a folder with your research files in ⋯ of the folder row and press Create. Nothing is moved; only a workbench/ folder is added inside. If the folder has no notes, a sample note is made.')}
-    </GuideCard>
-  </>
+  return <GuideCard at={1} title={t('노트에서 첫 질문을 해 볼까요?', 'Ask your first question in a note?')}
+    actions={<><Button disabled={busy} onClick={close}>{t('나중에', 'Later')}</Button><Button primary disabled={busy} onClick={() => void begin()}>{t('연습하기', 'Practice')}</Button></>}>
+    {t('이 프로젝트의 노트를 엽니다. 노트가 없으면 예제 노트 한 개를 만듭니다.', 'Open a project note. If there are none, create one example note.')}
+  </GuideCard>
 }
 
 /** ③ 실제 노트 화면: 글 고르기 → 질문 → 보내기 → 에이전트가 받음 → 답 (답은 펼쳐 보인다) */
@@ -240,7 +267,7 @@ function AskGuide({ route, tut }: { route: Route; tut: TutorialView }) {
   useEffect(() => { if (rid && ask?.id) openRecordsSidebar() }, [rid, ask?.id])
   if (!rid || !('rid' in route) || route.rid !== rid) return null
   const finish = async () => {
-    try { client.setQueryData(qk.tutorial, await tutorialApi.state('done')); back() } catch (e) { flash(e instanceof Error ? e.message : String(e)) }
+    try { client.setQueryData(qk.tutorial, await tutorialApi.state('done')); setStep(null) } catch (e) { flash(e instanceof Error ? e.message : String(e)) }
   }
   const card = `[data-ui="기록 줄"][data-ui-item="${ask?.id ?? ''}"]`
   if (ask?.answer) return <>
@@ -253,14 +280,14 @@ function AskGuide({ route, tut }: { route: Route; tut: TutorialView }) {
     const waited = since ? Math.max(0, Math.round((now - since) / 1000)) : 0
     return <>
       <GuideMark selectors={[card]} />
-      <GuideCard at={2} lead={<span className="g in-progress" aria-hidden />} title={t('에이전트가 받았습니다', 'The agent has it')} onSkip={skip}>
+      <GuideCard at={2} lead={<span className="g in-progress" aria-hidden />} title={t('에이전트가 받았습니다', 'The agent has it')} onSkip={() => setStep(null)}>
         {t(`노트를 읽고 답을 쓰는 중입니다. 보통 ${ANSWER_WITHIN_S}초 안에 이 질문 아래에 답이 붙습니다. (${waited}초째)`, `It is reading the note and writing an answer. It usually appears under this question within ${ANSWER_WITHIN_S} seconds. (${waited}s so far)`)}
       </GuideCard>
     </>
   }
   return <>
     <GuideMark selectors={called ? ['[data-ui="고른 글 기록 칸"] .record-composer-actions .ac-send'] : boxed ? ['[data-ui="기록 종류 고르기 항목"] button:last-child', '[data-ui="고른 글 기록 칸"] [data-ui="기록 종류 고르기"]'] : ['[data-ui="기록 남기기"]']} tip={called ? t('눌러 보내기', 'Press to send') : undefined} />
-    <GuideCard at={2} title={t('질문 남기기', 'Leave a question')} onSkip={skip}>
+    <GuideCard at={2} title={t('질문 남기기', 'Leave a question')} onSkip={() => setStep(null)}>
       {called
         ? t('에이전트가 붙었습니다. 물을 것을 적고 보내기를 누르세요. 에이전트가 받아 답합니다.', 'The agent is attached. Write your question and press Send. The agent takes it and answers.')
         : boxed ? t('「메모」를 눌러 「질문」으로 바꾸세요. 부를 에이전트가 글 앞에 붙습니다.', 'Press Memo and change it to Question. The agent to call is attached in front of your text.')

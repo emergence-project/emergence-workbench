@@ -7,6 +7,7 @@ import { conceptsApi, papersApi, studyApi, STUDY_STATES, type StudyBook, type St
 import { Icon } from './icons'
 import { shown, t } from './i18n'
 import { forgetKept, useKept } from './keptEdit'
+import { mergeFields, mergeRows } from './mergeEdit'
 import { Button, IconButton } from './parts/Button'
 import { Dialog } from './parts/Dialog'
 import { LinkChip } from './parts/LinkChip'
@@ -18,6 +19,8 @@ import { conceptId, parseOutline, shortNames } from './studyModel'
 /** 공부의 창 (명세 181): 주제 추가 · 이름과 날짜 수정, 목차 적기 · 수정, 참고 자료 추가. Esc · 취소로 닫아도 고치던 칸이 남는다 (keptEdit.ts) */
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e))
+/** 창이 열린 동안 다른 곳에서도 고친 칸: 한 번 더 저장을 눌러야 내 것으로 바꾼다 */
+const clashSays = (what: string[]) => t(`그사이 다른 곳에서도 고쳤습니다: ${what.join(' · ')}. 다시 저장하면 그 부분은 내가 적은 것으로 바뀝니다.`, `Also changed elsewhere meanwhile: ${what.join(' · ')}. Save again to replace that part with yours.`)
 
 /** 목차를 글로: 한 줄에 장 하나, #으로 시작하면 과목 */
 const OutlineArea = ({ value, onChange }: { value: string; onChange(v: string): void }) => (
@@ -51,13 +54,19 @@ export function NewTopicDialog({ concept, onClose, onDone }: { concept?: { id: s
   )
 }
 
+const topicFields = (b?: StudyBook) => ({ title: b?.title ?? '', summary: b?.summary ?? '', date: b?.due?.date ?? '', dueName: b?.due?.name ?? '' })
+const FIELD_NAME = { title: t('이름', 'Name'), summary: t('한 줄 설명', 'Description'), date: t('끝낼 날', 'Finish by'), dueName: t('끝낼 날', 'Finish by') }
+
 /** 새 주제(직접 적기)와 있는 주제의 이름 · 한 줄 설명 · 끝낼 날 */
 export function TopicDialog({ book, fresh, onClose, onDone }: { book?: StudyBook; /** 새 주제: 앞 창에서 적은 이름을 잇는다 */ fresh?: { scope: string; title: string }; onClose(): void; onDone(id: string, saved?: StudyBook): void }) {
   const scope = fresh?.scope ?? `study-topic:${book?.id ?? ''}`
-  const [title, setTitle] = useKept(scope, 'title', book?.title ?? fresh?.title ?? '')
-  const [summary, setSummary] = useKept(scope, 'summary', book?.summary ?? '')
-  const [date, setDate] = useKept(scope, 'date', book?.due?.date ?? '')
-  const [dueName, setDueName] = useKept(scope, 'dueName', book?.due?.name ?? '')
+  // 창이 연 때의 값: 저장할 때 그사이 바뀐 것과 견준다
+  const [opened] = useState(() => topicFields(book))
+  const [title, setTitle] = useKept(scope, 'title', book ? opened.title : fresh?.title ?? '')
+  const [summary, setSummary] = useKept(scope, 'summary', opened.summary)
+  const [date, setDate] = useKept(scope, 'date', opened.date)
+  const [dueName, setDueName] = useKept(scope, 'dueName', opened.dueName)
+  const [warned, setWarned] = useState('')
   const [outline, setOutline] = useKept(scope, 'outline', '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -65,7 +74,15 @@ export function TopicDialog({ book, fresh, onClose, onDone }: { book?: StudyBook
     setBusy(true); setError(null)
     const due = date ? { date, ...(dueName.trim() && { name: dueName.trim() }) } : null
     try {
-      const saved = book && await studyApi.save(book.id, { title, summary, due, baseHash: book.hash })
+      let saved: StudyBook | undefined
+      if (book) {
+        const now = await studyApi.get(book.id)
+        const { value: v, changed, clash } = mergeFields(opened, { title: title.trim(), summary: summary.trim(), date, dueName: date ? dueName.trim() : '' }, topicFields(now))
+        const says = clash.length ? clashSays([...new Set(clash.map((k) => FIELD_NAME[k]))]) : ''
+        if (says && says !== warned) { setWarned(says); setError(says); setBusy(false); return }
+        const dueToo = changed.date !== undefined || changed.dueName !== undefined
+        saved = await studyApi.save(book.id, { ...(changed.title !== undefined && { title: v.title }), ...(changed.summary !== undefined && { summary: v.summary }), ...(dueToo && { due: v.date ? { date: v.date, ...(v.dueName && { name: v.dueName }) } : null }), baseHash: now.hash })
+      }
       const id = book?.id ?? (await studyApi.create({ title, ...(summary.trim() && { summary }), ...(due && { due }), chapters: parseOutline(outline) })).id
       forgetKept(scope)
       onDone(id, saved)
@@ -99,8 +116,12 @@ const draftsOf = (book: StudyBook): Draft[] => book.chapters.map((c, was) => ({
   read: c.read.map((r) => ({ ...(r.key && { key: r.key, label: r.label }), ...(r.at && { at: r.at }), ...(r.text && { text: r.text }), ...(r.url && { url: r.url }), done: r.done })),
   concepts: c.concepts.map((n) => ({ id: n.id, done: n.done })), todo: c.do.map((d) => ({ text: d.text, done: d.done })), open: false,
 }))
+type PlanRow = Omit<Draft, 'was' | 'open'>
+/** 합칠 칸만: 차례와 펼침은 뺀다 */
+const planRow = (r: Partial<Draft> & { title: string }): PlanRow => ({ title: r.title, group: r.group ?? '', state: r.state ?? '아직', goals: r.goals ?? [], read: r.read ?? [], concepts: r.concepts ?? [], todo: r.todo ?? [] })
 const bodyOf = (rows: Draft[]): ChaptersIn => rows.map((r) => ({ ...(r.was !== undefined && { was: r.was }), title: r.title, ...(r.group.trim() && { group: r.group.trim() }), state: r.state, goals: r.goals.map((g) => g.trim()).filter(Boolean),
-  read: r.read.filter((x) => x.key || x.text?.trim()).map(({ label: _, ...x }) => ({ ...x, ...(x.at !== undefined && { at: x.at.trim() }), ...(x.text !== undefined && { text: x.text.trim() }), ...(x.url !== undefined && { url: x.url.trim() }) })),
+  // 이름 없이 주소만 적은 것은 주소를 이름으로 쓴다
+  read: r.read.filter((x) => x.key || x.text?.trim() || x.url?.trim()).map(({ label: _, ...x }) => ({ ...x, ...(x.at !== undefined && { at: x.at.trim() }), ...(!x.key && { text: x.text?.trim() || x.url?.trim() }), ...(x.url !== undefined && { url: x.url.trim() }) })),
   concepts: r.concepts, do: r.todo.filter((d) => d.text.trim()).map((d) => ({ text: d.text.trim(), done: d.done })) }))
 
 /** 한 줄에 하나인 목록(학습 목표 · 할 일): 줄마다 밑줄 입력란과 ×, 끝에 「＋」 한 줄. Enter는 다음 줄을 연다 */
@@ -124,9 +145,12 @@ function Lines({ items, label, placeholder, onChange }: { items: string[]; label
 
 /** 목차 고치기. 장이 없으면 글로 한꺼번에 적고, 있으면 장마다 고친다. 있던 장의 진도와 공부한 날은 그대로다 */
 export function OutlineDialog({ book, onClose, onDone }: { book: StudyBook; onClose(): void; onDone(saved: StudyBook): void }) {
-  const scope = `study-outline:${book.id}`, fresh = book.chapters.length === 0
+  // 창이 연 때의 목차: 저장할 때 그사이 바뀐 것과 합친다
+  const [opened] = useState(() => draftsOf(book))
+  const scope = `study-outline:${book.id}`, fresh = opened.length === 0
   const [text, setText] = useKept(scope, 'text', '')
-  const [rows, setRows] = useKept<Draft[]>(scope, 'rows', draftsOf(book))
+  const [rows, setRows] = useKept<Draft[]>(scope, 'rows', opened)
+  const [warned, setWarned] = useState('')
   const [ids, setIds] = useState<{ id: string; title: string }[]>([])
   const [papers, setPapers] = useState<{ key: string; label: string }[]>([])
   const [busy, setBusy] = useState(false)
@@ -144,7 +168,12 @@ export function OutlineDialog({ book, onClose, onDone }: { book: StudyBook; onCl
   const save = async () => {
     setBusy(true); setError(null)
     try {
-      const saved = await studyApi.save(book.id, { baseHash: book.hash, chapters: fresh ? parseOutline(text).map((c) => ({ ...c, state: '아직', concepts: [] })) : bodyOf(rows) })
+      const now = await studyApi.get(book.id)
+      const mine = fresh ? parseOutline(text).map((c) => ({ row: planRow({ ...c, group: c.group ?? '' }) })) : rows.map((r) => ({ ...(r.was !== undefined && { was: r.was }), row: planRow(r) }))
+      const m = mergeRows(opened.map(planRow), mine, draftsOf(now).map(planRow), (r) => r.title)
+      const says = m.clash.length ? clashSays(m.clash.map((x) => `「${x}」`)) : ''
+      if (says && says !== warned) { setWarned(says); setError(says); setBusy(false); return }
+      const saved = await studyApi.save(book.id, { baseHash: now.hash, chapters: bodyOf(m.rows.map(({ row, at }) => ({ ...row, open: false, ...(at !== undefined && { was: at }) }))) })
       forgetKept(scope)
       onDone(saved)
     } catch (e) { setError(said(e)); setBusy(false) }

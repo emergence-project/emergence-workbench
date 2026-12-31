@@ -109,6 +109,22 @@ describe('2–4절에서 사용자가 쓴 문단 (C13)', () => {
     expect((await again(id, { summary: 'First, once more.\n\nMy second finding.\n\nThird, new.' })).suggested).toBeUndefined()
     expect((await read(id)).s.summary).toBe('First, once more.\n\nMy second finding.\n\nThird, new.')
   })
+  it('사용자의 문단을 에이전트가 자기 이름으로 커밋해도 사용자의 글이다', async () => {
+    const id = await ready()
+    g(repo, 'add', '.'); g(repo, '-c', 'user.name=Claude', '-c', 'user.email=noreply@anthropic.com', 'commit', '-qm', 'agent commits all\n\nCo-Authored-By: Claude <noreply@anthropic.com>')
+    expect((await again(id, { summary: 'First finding.\n\nAgent text.\n\nThird finding.' })).suggested).toBe(1)
+    expect((await read(id)).s.summary).toBe(PARTS.join('\n\n').replace('Second finding.', 'My second finding.'))
+  })
+  it('닫은 작업의 제안은 승인하지 않는다. 거절은 된다', async () => {
+    const id = await ready()
+    await again(id, { summary: 'First finding.' })
+    const [s] = await suggestions(), before = (await read(id)).s.summary
+    await call('POST', `${R}/tasks/${id}/close`, { kind: 'pause' })
+    await call('POST', '/api/agent-edits/suggestions', { id: s!.id, take: true }, {}, 409)
+    expect((await read(id)).s.summary).toBe(before)
+    await decide(s!.id, false)
+    expect(await suggestions()).toEqual([])
+  })
   it('옛 글을 보고 쓴 보고는 거절한다. 보는 사이 그 절이 바뀌었으면 사용자의 저장도 거절한다. 에이전트는 이 길로 쓰지 못한다', async () => {
     const id = await ready(), old = (await read(id)).v2.reportHash
     await put(id, 'section', { n: 3, text: 'How I see it.', was: 'How.' })

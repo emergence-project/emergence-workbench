@@ -22,6 +22,14 @@ export const strings: Parse<string[]> = (v) => (Array.isArray(v) ? v.filter((x):
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 export const obj: Parse<Record<string, unknown>> = (v) => (isObj(v) ? v : undefined)
 
+/** 본보기와 칸의 꼴이 같은 객체만 받는다. 본보기의 배열은 문자열 배열이다. 본보기에 없는 칸은 보지 않는다 */
+export const like = <T extends object>(sample: T): Parse<T> => {
+  const same = (v: unknown, s: unknown): boolean => Array.isArray(s) ? Array.isArray(v) && v.every((x) => typeof x === 'string')
+    : isObj(s) ? isObj(v) && Object.keys(s).every((k) => same(v[k], s[k])) : typeof v === typeof s
+  const fits = (v: unknown): v is T => same(v, sample)
+  return (v) => (fits(v) ? v : undefined)
+}
+
 /** JSON이 아닌 맨 문자열(옛 형식)은 그대로 넘긴다. 쓰기는 늘 JSON이다. */
 function decode(raw: string): unknown {
   try { return JSON.parse(raw) } catch { return raw }

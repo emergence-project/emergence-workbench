@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
 import { ProjectChatStart } from '@rw/core/contract/research'
 import { withProjectStart } from './agentStartTrust.js'
@@ -149,4 +149,19 @@ it('STATUS.md는 기본으로 쓰되, 옛 저장소에 올리지 않은 파일�
   const r = new Registry(path.join(tmp, 'config-old')), { id } = r.register(dir)
   expect((await writeStatusFor(r, id))?.written).toBe(true)
   expect(execFileSync('git', ['-C', dir, 'status', '--porcelain'], { encoding: 'utf8' })).toBe('A  workbench/research.yaml\n')
+})
+
+describe('만들다 하나를 쓰지 못했을 때', () => {
+  it('있는 폴더를 등록한 뒤 하나를 쓰지 못해도 나머지는 쓰고, 쓰지 못한 것을 알린다', async () => {
+    const dir = path.join(tmp, 'half')
+    fs.mkdirSync(dir)
+    const full = vi.spyOn(app.registry, 'setProfile').mockImplementation(() => { throw new Error('disk full') })
+    const { code, body } = await post('/api/researches', { path: dir, title: '반쪽', createWorkbench: true, summary: '짧게', rules: '단위를 적는다', color: 'pink' })
+    full.mockRestore()
+    expect(code, JSON.stringify(body)).toBe(200)
+    expect(body.title).toBe('반쪽')
+    expect(body.unset).toEqual([expect.stringContaining('disk full')])
+    expect(new Workbench(path.join(dir, 'workbench')).readResearch().summary).toBe('짧게')
+    expect(fs.existsSync(path.join(dir, 'workbench/rules/project.md'))).toBe(true)
+  })
 })

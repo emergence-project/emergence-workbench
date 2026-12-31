@@ -23,6 +23,7 @@ code:
 was: [project/record-input]
 ---
 <!-- ko -->
+- 시작하기에서 고른 에이전트가 첫 질문에 붙습니다. 추가한 에이전트의 이름은 기록에 `@x-Antigravity`처럼 남습니다.
 - 프로젝트의 것은 기록과 흐름 둘입니다. 기록은 메모 · 할 일 · 질문 · 지시이고, 흐름은 질문 › 주장 › 시도입니다.
 - 종류는 누가 움직이는지로 나눕니다. 메모는 아무도 하지 않고, 할 일은 사용자가 하고, 질문은 에이전트가 답하고, 지시는 에이전트가 하고 나서 답합니다(수정 · 검산 · 찾기 · 그리기처럼 답 하나로 끝나는 부탁).
 - 입력란 아랫줄의 알약이 지금 종류를 보입니다. 누르면 할 일 · 메모 · 질문에서 고릅니다(12/28). 처음은 메모입니다.
@@ -81,6 +82,7 @@ was: [project/record-input]
   - 출처: 피드백 12/28 08:54
 
 <!-- en -->
+- The first question uses the agent selected in First steps. An added agent is recorded as, for example, `@x-Antigravity`.
 - A project holds two kinds of things: records and flows. Records are memos, to-dos, questions and instructions. A flow is question › claims › attempts.
 - Kinds differ by who acts. Nobody acts on a memo, the user does a to-do, an agent answers a question, and an agent does an instruction and then answers (a request closed by one answer, such as fixing, checking, finding or drawing).
 - The pill in the row below the input shows the kind. Press it to choose to-do, memo or question (12/28). It starts as a memo.

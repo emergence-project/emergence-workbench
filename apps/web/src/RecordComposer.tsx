@@ -1,7 +1,9 @@
+import { useVoiceArea } from './VoiceInput'
 // 기록 입력란: 오른쪽 기록 칸 · 넓은 기록 화면의 아래 칸과, 고른 글 아래에 뜨는 칸(PickBox.tsx)이 같은 부품을 쓴다 (12/26 사용자 결정)
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AgentLogo } from './agentLogos'
-import { AGENT_KINDS, AGENT_NAME } from './AgentPick'
+import { isCustomAgent } from './agentKind'
+import { AGENT_KINDS, agentName, useAgentPrefs } from './AgentPick'
 import type { AgentKind } from './api'
 import { useCmdEnter } from './cmdEnter'
 import { keyOf, patch, type CommentTarget } from './commentStore'
@@ -23,9 +25,10 @@ import { useHighlightColor } from './ui'
 import { uiShown } from './uiNames'
 import { recordWrites } from './useRecordActions'
 
+export const rememberRecordAgent = (agent: AgentKind) => store.set(LAST_AGENT, agent)
 const LAST_AGENT = 'rw-record-agent'
 /** 마지막에 부른 에이전트: 「질문」을 누르면 이 에이전트의 알약이 붙는다 */
-const lastAgent = (): AgentKind => store.get<AgentKind>(LAST_AGENT, 'claude-code', (v) => AGENT_KINDS.find((a) => a === v))
+const lastAgent = (fallback: AgentKind = 'claude-code'): AgentKind => store.get<AgentKind>(LAST_AGENT, fallback, (v) => typeof v === 'string' && isCustomAgent(v) ? v : AGENT_KINDS.find((a) => a === v))
 
 /** 종류마다 무엇을 하는지 (버튼의 설명) */
 const KIND_TIP: Record<(typeof RECORD_KINDS)[number], string> = {
@@ -47,10 +50,10 @@ function AgentPill({ agent, onPick, onWidth }: { agent: AgentKind; onPick(a: Age
     return () => { watch.disconnect(); onWidth(0) }
   }, [agent]) // eslint-disable-line react-hooks/exhaustive-deps -- onWidth는 그릴 때마다 새것
   return <span ref={box} className="record-agent-pill">
-    <PopButton ui="부를 에이전트" tip={t('부를 에이전트 바꾸기', 'Change the agent')} pill down start label={<><AgentLogo agent={agent} /><span className="ac-pick-name">{AGENT_NAME[agent]}</span></>}>
+    <PopButton ui="부를 에이전트" tip={t('부를 에이전트 바꾸기', 'Change the agent')} pill down start label={<><AgentLogo agent={agent} /><span className="ac-pick-name">{agentName(agent)}</span></>}>
       {(close) => <>
         {AGENT_KINDS.map((a) => <button key={a} type="button" role="menuitemradio" aria-checked={a === agent} className={`ac-pop-item${a === agent ? ' on' : ''}`} onClick={() => { close(); onPick(a) }}>
-          <span className="ac-pop-check" aria-hidden>{a === agent ? Icon.check : null}</span><AgentLogo agent={a} /><span>{AGENT_NAME[a]}</span></button>)}
+          <span className="ac-pop-check" aria-hidden>{a === agent ? Icon.check : null}</span><AgentLogo agent={a} /><span>{agentName(a)}</span></button>)}
         <button type="button" role="menuitemradio" aria-checked={false} className="ac-pop-item" onClick={() => { close(); onPick(null) }}><span className="ac-pop-check" aria-hidden /><span>{t('부르지 않기', 'Do not call an agent')}</span></button>
       </>}
     </PopButton>
@@ -66,6 +69,7 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
   pick?: RecordDraft; origin?: string; onSaved?(id: string): void
 }) {
   const slot = keyOf(rid, target.target), key = pick ? `${slot}#pick` : slot
+  const preferred = useAgentPrefs()?.agent
   const defaultColor = useHighlightColor()
   const request = useRecordComposerRequest()
   const state = useSyncExternalStore((listener) => recordDrafts.subscribe(key, listener), () => recordDrafts.read(key, defaultColor))
@@ -80,7 +84,7 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
   const say = (next: Said & { at?: number }, focus = true) => {
     setDraft({ ...draft, text: next.text, kind: next.kind })
     const { agent } = readSaid(next)
-    if (agent) store.set(LAST_AGENT, agent)
+    if (agent) rememberRecordAgent(agent)
     caret.current = next.at ?? null
     if (focus) requestAnimationFrame(() => area.current?.focus())
   }
@@ -101,7 +105,7 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
     const next = attachRecordDraft(draft, request.draft, defaultColor)
     const fill = request.fill, text = fill?.text || next.text
     // 어느 종류의 ＋든 종류 버튼과 같은 길로: 앞서 누른 「질문 ＋」의 부르기가 메모 · 할 일에 남지 않게
-    setDraft(fill ? { ...next, ...chooseKind({ text, kind: '메모' }, fill.kind, lastAgent()) } : next)
+    setDraft(fill ? { ...next, ...chooseKind({ text, kind: '메모' }, fill.kind, lastAgent(preferred)) } : next)
     clearRecordComposerRequest(request.nonce)
     area.current?.focus()
   }, [request, rid, target.target, busy]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -130,7 +134,8 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
     requestAnimationFrame(() => area.current?.focus())
   }, [key, defaultColor])
   const cancelPointing = useCallback(() => setPointing(false), [])
-  const ready = hasSaid(draft) && !busy
+  const voice = useVoiceArea(area, body => say(writeBody(draft, body), false), { keep: key, markdown: true, disabled: busy })
+  const ready = hasSaid(draft) && !busy && !voice.active
   const sendKey = useCmdEnter(() => { if (ready) void save() })
   // 에이전트를 부른 글은 보내는 것이라 「보내기」, 그 밖은 「저장」 (10/28 피드백 22:18)
   const sends = !!said.agent
@@ -148,27 +153,29 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
       {!pick && <IconButton sm aria-label={t('고른 글 제거', 'Remove selection')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: {} })}>×</IconButton>}</div>}
     {/* 댓글 입력란(ComposeBox)과 같은 상자와 ↑ (12/26). 종류 줄과 에이전트 알약이 있어 따로 그린다 */}
     <div className="ac-composer ac-composer-sm fbp-compose">
-      <div className="ac-input">
+      {voice.panel}
+      <div className="ac-input" hidden={voice.active}>
         {said.agent && <AgentPill agent={said.agent} onWidth={setIndent} onPick={(agent) => say(chooseAgent(draft, agent))} />}
-        <ListArea ref={area} grow rows={small || pick ? 1 : 2} agents={said.kind !== '할 일'} aria-label={t('기록 입력란', 'Record input')} placeholder={placeholder} value={said.body} disabled={busy}
+        <ListArea localOnly={voice.active} ref={area} grow rows={small || pick ? 1 : 2} agents={said.kind !== '할 일'} aria-label={t('기록 입력란', 'Record input')} placeholder={placeholder} value={said.body} disabled={busy}
           style={indent ? { textIndent: indent } : undefined}
-          onText={(body) => { const next = writeBody(draft, body); say(next, false) }}
+          onText={(body) => { voice.clear(); const next = writeBody(draft, body); say(next, false) }}
           onKeyDown={(e) => {
             // 글 맨 앞에서 지우면 알약이 빠진다: 질문으로 남되 에이전트에게 가지 않는다
             const el = e.currentTarget
             if (e.key === 'Backspace' && said.agent && !e.nativeEvent.isComposing && el.selectionStart === 0 && el.selectionEnd === 0) { e.preventDefault(); say(chooseAgent(draft, null)) }
           }} />
       </div>
-      <div className="fbp-compose-row record-composer-actions" hidden={small}>
+      {voice.result}
+      <div className="fbp-compose-row record-composer-actions" hidden={small || voice.active}>
         {/* 아랫줄 왼쪽: 가리키기 · 종류 · 남길 곳, 오른쪽: 저장 */}
         {!pick && <IconButton on={pointing} data-ui="가리키기" data-tip={t('가리키기: 이 기록이 화면 어디에 대한 것인지 고릅니다', 'Point: choose the part of the screen this record is about')} aria-label={t('가리키기', 'Point')} aria-pressed={pointing} disabled={busy} onClick={() => setPointing((v) => !v)}>{Icon.point}</IconButton>}
         {/* 종류는 알약 하나에 지금 것만 (12/28 안 A): 좁아도 겹치지 않고 「남길 곳」이 읽힌다 */}
         <PopButton ui="기록 종류 고르기" tip={KIND_TIP[said.kind]} pill start label={<><span className="record-kind-ico" aria-hidden>{RECORD_KIND_ICON[said.kind]}</span><span>{kindLabel(said.kind)}</span><span className="record-kind-ico" aria-hidden>{Icon.caret}</span></>}>
-          {(close) => RECORD_KINDS.map((k) => <button key={k} type="button" role="menuitemradio" aria-checked={said.kind === k} className={`ac-pop-item${said.kind === k ? ' on' : ''}`} title={KIND_TIP[k]} disabled={busy} onClick={() => { close(); say(chooseKind(draft, k, lastAgent())) }}>
+          {(close) => RECORD_KINDS.map((k) => <button key={k} type="button" role="menuitemradio" aria-checked={said.kind === k} className={`ac-pop-item${said.kind === k ? ' on' : ''}`} title={KIND_TIP[k]} disabled={busy} onClick={() => { close(); say(chooseKind(draft, k, lastAgent(preferred))) }}>
             <span className="ac-pop-check" aria-hidden>{said.kind === k ? Icon.check : null}</span><span className="record-kind-ico" aria-hidden>{RECORD_KIND_ICON[k]}</span><span>{kindLabel(k)}</span></button>)}
         </PopButton>
         {!pick && <span className="record-where" data-ui="남길 곳" title={target.source}>{t('남길 곳', 'Saved to')} <b>{where}</b></span>}
-        <span className="sp" /><button type="button" className="ac-send tip-end" data-ui="기록 보내기" data-tip={busy ? (sends ? t('보내는 중…', 'Sending…') : t('저장 중…', 'Saving…')) : sends ? t('보내기 (⌘↵)', 'Send (⌘↵)') : t('저장 (⌘↵)', 'Save (⌘↵)')} aria-label={sends ? t('보내기', 'Send') : t('저장', 'Save')} disabled={!ready} onClick={() => void save()}>{Icon.up}</button></div>
+        <span className="sp" />{voice.mic}<button type="button" className="ac-send tip-end" data-ui="기록 보내기" data-tip={busy ? (sends ? t('보내는 중…', 'Sending…') : t('저장 중…', 'Saving…')) : sends ? t('보내기 (⌘↵)', 'Send (⌘↵)') : t('저장 (⌘↵)', 'Save (⌘↵)')} aria-label={sends ? t('보내기', 'Send') : t('저장', 'Save')} disabled={!ready} onClick={() => void save()}>{Icon.up}</button></div>
     </div>
     {error && <Banner danger>{error}</Banner>}
   </div>

@@ -68,13 +68,14 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 .st-mark svg { display: block; width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2.2; }
 
 /* 공부 현황 (12/29 사용자 결정): 큰 주제 카드 셋 · 다른 주제 · 모든 주제에 걸친 것 */
-.st-over { min-width: 0; }
+.st-over { min-width: 0; container-type: inline-size; }
 .st-over > .st-h { margin-bottom: var(--sp-3); }
 .st-over em { flex: none; margin-left: auto; padding-left: var(--sp-2); font-style: normal; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .st-over-h { margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); }
 .st-over-h span { color: var(--text-3); font-weight: var(--fw-normal); }
-.st-cards, .st-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(min(240px, 100%), (100% - 2 * var(--sp-4)) / 3), 1fr)); gap: var(--sp-4); } /* 넓어도 셋까지 */
-.st-minis { row-gap: var(--sp-3); }
+.st-cards, .st-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(min(var(--st-card-min), 100%), (100% - 2 * var(--sp-4)) / 3), 1fr)); gap: var(--sp-4); } /* 넓어도 셋까지 */
+.st-cards { --st-card-min: 200px; } /* 양쪽 패널을 열어도 셋이 한 줄 (12/31 사용자 결정) */
+.st-minis { --st-card-min: 240px; row-gap: var(--sp-3); }
 /* 나란한 카드의 칸 넷(머리 · 지금 · 다음 · 공부한 것)은 높이가 같다 */
 .st-topic, .st-topic > .kcard-body { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; min-width: 0; }
 .st-topic { padding: 0; }
@@ -107,12 +108,14 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 .st-over-row { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; padding: 3px 0; text-align: left; font-size: var(--fs-sm); color: var(--text); }
 .st-over .st-over-row em { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .st-over-row:hover .st-title { text-decoration: underline; }
-.st-week { display: flex; gap: var(--sp-3); padding-top: var(--sp-2); }
-.st-week span { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }
-.st-week i { box-sizing: border-box; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-sunken); }
+/* 칸이 좁으면 사이부터 줄이고, 더 좁으면 네모도 줄인다 (넓을 때의 사이는 --sp-3) */
+.st-week { display: flex; justify-content: space-between; max-width: calc(7 * 22px + 6 * var(--sp-3)); padding-top: var(--sp-2); }
+.st-week span { display: flex; flex: 0 1 22px; min-width: 0; flex-direction: column; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }
+.st-week i { box-sizing: border-box; width: 100%; aspect-ratio: 1; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-sunken); }
 .st-week .on i { border-color: transparent; background: var(--text-2); }
 
-@media (max-width: 760px) {
+/* 창이 아니라 본문 폭으로 접는다: 양옆 패널을 열면 창이 넓어도 본문은 좁다 */
+@container (max-width: 640px) {
   .st-across { grid-template-columns: minmax(0, 1fr); }
   .st-across > div + div { border-left: 0; border-top: 1px solid var(--line); }
 }
@@ -242,7 +245,7 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-note-body > :first-child { margin-top: 0; }
 .st-turn { display: flex; justify-content: space-between; gap: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 .st-turn > * { display: flex; gap: var(--sp-1); min-width: 0; max-width: 48%; }
-.st-turn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-turn > * > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-hit { animation: st-hit 1.6s ease-out; border-radius: var(--r-lg); outline: 2px solid transparent; outline-offset: 4px; }
 @keyframes st-hit { 0%, 60% { outline-color: var(--text-3); } 100% { outline-color: transparent; } }
 

@@ -15,7 +15,7 @@ import { readRuns, recordReview, recordRun } from '../taskRuns.js'
 import { convertInChat, convertsMany, startConvert } from '../taskConvert.js'
 import { startReview, withOld } from '../proofReview.js'
 import { AgentEditStore } from '../agentEditsStore.js'
-import { guardOf, keepReport, taskTarget, type Held, type OwnGuard } from '../taskOwn.js'
+import { guardOf, keepMine, keepReport, taskTarget, type Held, type OwnGuard } from '../taskOwn.js'
 import { TaskOpinions } from '../taskOpinions.js'
 import { holderOf, mainOf } from '../taskHolder.js'
 import { keepClaim, startTask } from '../taskStart.js'
@@ -241,17 +241,23 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const task = readTask(wbOf(rid), id)
     return { task, delivery: opinions.state(rid, task) }
   })
+  /** 사용자의 저장: 새로 쓴 문단을 사용자의 글로 적어 둔다 (taskOwn.ts) */
+  const byUser = (rid: string, id: string, save: (wb: ReturnType<typeof wbOf>) => C.Task): C.Task => {
+    const wb = wbOf(rid), was = readTask(wb, id).body, task = save(wb)
+    keepMine(editsOf(), taskTarget(rid, wb, id), was, task)
+    return task
+  }
   /** 1절 저장 · 「계획 승인」(text 없음) · 「승인하고 시작」(start: 승인한 뒤 대화에 시작하라고 보낸다) */
   app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/plan', replies(C.PlanReply), async (req): Promise<C.PlanReply> => {
     userOnly(req)
     const { rid, id } = req.params, body = parseBody(C.PlanBody, req.body)
-    const save = () => savePlan(wbOf(rid), id, body)
+    const save = () => byUser(rid, id, (wb) => savePlan(wb, id, body))
     return body.start ? opinions.startPlan(rid, id, save) : { task: save() }
   })
   /** 2–4절 저장 (명세 156 PR 5) */
   app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/section', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
     userOnly(req)
-    return { task: saveSection(wbOf(req.params.rid), req.params.id, parseBody(C.SectionBody, req.body)) }
+    return { task: byUser(req.params.rid, req.params.id, (wb) => saveSection(wb, req.params.id, parseBody(C.SectionBody, req.body))) }
   })
   /** 주장의 문장 고치기 */
   app.put<{ Params: P & { cid: string } }>('/api/researches/:rid/tasks/:id/claims/:cid/statement', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
@@ -261,7 +267,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   /** 5절 저장 */
   app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/opinion', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
     userOnly(req)
-    return { task: saveOpinion(wbOf(req.params.rid), req.params.id, parseBody(C.OpinionBody, req.body)) }
+    return { task: byUser(req.params.rid, req.params.id, (wb) => saveOpinion(wb, req.params.id, parseBody(C.OpinionBody, req.body))) }
   })
   /** 완료 조건 확인 (주장 없는 작업) */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/end-confirm', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {

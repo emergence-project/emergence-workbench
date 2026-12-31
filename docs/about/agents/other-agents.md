@@ -13,6 +13,7 @@ summary:
   ko: 새 대화를 맡을 에이전트로 Claude · Codex · Antigravity를 고르고, Gemini API 키가 있으면 Gemini CLI도 고릅니다. 이 컴퓨터에 깐 CLI를 공통 규약(ACP)으로 띄워 그 로그인을 쓰고, ACP를 지원하는 다른 CLI(OpenCode · Grok)도 사용자가 더해 같이 씁니다. 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다.
   en: The user picks Claude, Codex or Antigravity to handle a new conversation, or Gemini CLI when there is a Gemini API key. The app runs the CLI installed on this computer through the common protocol (ACP) with its sign-in, and the user can add other CLIs that speak ACP (OpenCode, Grok) to use the same way. Permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
 code:
+  - apps/server/src/acpCompaction.ts
   - apps/server/src/agentAcp.ts
   - apps/server/src/acpSteer.ts
   - apps/server/src/agyGuard.ts
@@ -28,6 +29,7 @@ code:
   - apps/web/src/AcpAgents.tsx
 ---
 <!-- ko -->
+- Codex 연결부가 자동 압축 완료를 알리면 [이 대화](#/about/agents/this-conversation)에 한 번 셉니다. 이전 대화를 다시 열 때 읽는 내역과 실패하거나 취소한 압축은 세지 않습니다.
 - 대화를 맡을 에이전트는 새 대화의 모델 메뉴에서 Claude · Codex · Antigravity 중 하나를 고릅니다(10/30, Antigravity는 12/30부터 기본 제공). Gemini CLI와 사용자가 더한 에이전트도 쓸 수 있으면 함께 나옵니다. 대화에는 그 에이전트의 로고와 이름이 붙고(11/9), 시작한 대화는 그 에이전트로 고정됩니다(세션이 에이전트마다 따로라서, 다른 에이전트는 새 대화에서).
 - Codex와 Gemini는 이 컴퓨터에 깐 CLI를 에디터 공통 규약(ACP)으로 띄워 그 로그인을 그대로 씁니다: Gemini는 `gemini --acp`, Codex는 공개 연결부 `codex-acp`입니다.
 - **Google은 Antigravity가 기본이고 Gemini CLI는 선택입니다**(12/30). Antigravity는 더하지 않아도 목록에 있고, 깔려 있으면 앱이 찾습니다. 전에 더한 Antigravity는 같은 줄로 이어져 대화와 확인 결과가 그대로입니다.
@@ -55,7 +57,8 @@ code:
   - 저장소에 Antigravity가 스스로 실행하는 훅 · MCP 서버 · 플러그인이 있으면 대화를 열기 전에 허락을 묻습니다. 허락한 내용이 그대로면 다시 묻지 않고, 거절하면 열지 않습니다.
   - Antigravity가 앱 도구를 부르기 전에 읽는 그 도구의 설명 파일은 묻지 않습니다(12/29). 묻지 않는 곳은 Antigravity가 앱 도구의 설명을 적어 두는 폴더 하나이고, 읽기만 됩니다.
   - 앱이 요청을 거절한 뒤 Antigravity가 답 없이 끝내면, 앱이 까닭을 알려 이어 가게 합니다. 여러 요청 가운데 하나만 거절했을 때도 같습니다.
-- OpenCode와 Grok 대화도 사용자의 터미널용 허용 설정(모두 허용 · 자동 승인)을 따르지 않고, 도구마다 앱에 묻습니다(12/30). 앱은 사용자의 설정 파일을 고치지 않고, 띄울 때만 쓰는 설정을 넘깁니다. 그 설정이 켜진 것을 확인하지 못하면 지시를 보내지 않고 오류로 알립니다.
+- OpenCode · Grok · Gemini CLI 대화도 사용자의 터미널용 허용 설정(모두 허용 · 자동 승인)을 따르지 않고, 도구마다 앱에 묻습니다(12/30). 앱은 사용자의 설정 파일을 고치지 않고, 띄울 때만 쓰는 설정을 넘깁니다. 그 설정이 켜진 것을 확인하지 못하면 지시를 보내지 않고 오류로 알립니다.
+  - Gemini CLI: 고치기 · 명령 · 웹 읽기 · 다른 MCP 서버의 도구를 묻는 규칙을 관리자 규칙 자리에 넣고 기본 모드로 엽니다. 회사가 정한 Gemini 규칙이 이 컴퓨터에 있으면 앱의 규칙이 듣지 않아 대화를 열지 않습니다. 사용자가 Gemini 설정에서 막아 둔 도구도 앱에서는 거절이 아니라 묻는 것이 됩니다(12/31).
   - OpenCode: 저장소의 OpenCode 설정은 끄고, 규칙(AGENTS.md)과 `.agents/skills`만 앱이 알려 줍니다. 저장소에 OpenCode 설정 · 플러그인 · 도구가 있으면 대화를 열기 전에 허락을 묻습니다. OpenCode의 하위 에이전트는 쓰지 않습니다. OpenCode 2.x에서는 터미널에서 저장한 「항상 허용」을 쓰지 않고, 다른 세션을 열거나 시키는 것과 예약도 막습니다.
   - Grok: 하위 에이전트의 도구도 저마다 묻습니다. 저장소의 규칙 · 스킬 · 훅 · MCP 서버는 사용자가 Grok에서 믿는다고 한 폴더에서만 읽습니다. 윈도우에서는 추가 창에 나오지 않습니다(묻게 하는 훅이 맥 · 리눅스의 셸로 돕니다).
   - DeepSeek 같은 다른 회사의 모델은 OpenCode에 그 회사의 키를 넣어 씁니다. 키는 OpenCode가 갖습니다.
@@ -109,6 +112,7 @@ code:
   - 출처: 사용자 결정(12/30)
 
 <!-- en -->
+- When the Codex connector reports a completed automatic compaction, [This conversation](#/about/agents/this-conversation) counts it once. Replayed history, failures and cancellations do not count.
 - In a new conversation, pick the agent from Claude, Codex and Antigravity in the model menu (10/30; Antigravity is built in since 12/30). Gemini CLI and agents the user added also show there when they can be used. The conversation carries that agent's logo and name (11/9), and once started it stays with that agent (each agent has its own session; use a new conversation for another agent).
 - Codex and Gemini run the CLI installed on this computer through the editors' common protocol (ACP) and use its sign-in as it is: Gemini with `gemini --acp`, Codex with the public adapter `codex-acp`.
 - **For Google, Antigravity is the default and Gemini CLI is optional** (12/30). Antigravity is in the list without being added, and the app finds it when it is installed. An Antigravity added earlier continues as the same row, with its conversations and last check kept.
@@ -136,7 +140,8 @@ code:
   - If the repository has hooks, MCP servers or plugins that Antigravity runs on its own, the app asks before opening the conversation. It does not ask again while the allowed content is unchanged, and it does not open the conversation when refused.
   - The app does not ask when Antigravity reads the description file of an app tool before calling it (12/29). This covers only the one folder where Antigravity writes the app tools' descriptions, and only reading.
   - When Antigravity ends without an answer after the app refused a request, the app tells it why and lets it go on. The same holds when only one of several requests was refused.
-- OpenCode and Grok conversations do not follow the user's allow settings for the terminal (allow all, auto-approve) either; they ask the app for every tool (12/30). The app leaves the user's settings files as they are and passes settings used only for that launch. When it cannot confirm that those settings are on, it sends no instruction and reports an error.
+- OpenCode, Grok and Gemini CLI conversations do not follow the user's allow settings for the terminal (allow all, auto-approve) either; they ask the app for every tool (12/30). The app leaves the user's settings files as they are and passes settings used only for that launch. When it cannot confirm that those settings are on, it sends no instruction and reports an error.
+  - Gemini CLI: the app adds rules at the admin level that ask before edits, commands, web reads and tools of other MCP servers, and opens it in the default mode. If this computer has Gemini policies set by an organization, the app's rules would not apply, so the conversation is not opened. A tool the user blocked in Gemini's settings becomes one that asks in the app (12/31).
   - OpenCode: the repository's OpenCode settings are turned off, and the app passes only the rules (AGENTS.md) and `.agents/skills`. If the repository has OpenCode settings, plugins or tools, the app asks before opening the conversation. OpenCode's sub-agents are not used. With OpenCode 2.x, "Always allow" answers saved in the terminal are not used, and opening or prompting other sessions and automations are blocked.
   - Grok: each tool of a sub-agent asks too. Grok reads the repository's rules, skills, hooks and MCP servers only in folders the user trusted in Grok. It does not show in the add dialog on Windows (the hook that makes it ask runs in a Mac or Linux shell).
   - Models of other companies, such as DeepSeek, are used by giving OpenCode that company's key. OpenCode keeps the key.

@@ -69,8 +69,20 @@ describe('시도 기록', () => {
     log({ format: 1, kind: 'end', at: '2026-12-30 11:00', of: 'A1', outcome: 'support', result: '됨' }, start('A1'), start('A1', { title: '다른 기기' }), '{깨짐', { ...start('A2'), format: 2 },
       { format: 1, kind: 'end', at: '2026-12-30 11:00', of: 'A9', outcome: 'support', result: '됨' })
     const got = (await get(`/tasks/${ID}/attempts`)).json()
-    expect(got).toMatchObject({ duplicates: ['A1'], skipped: 3, attempts: [{ id: 'A1', title: '시도 A1', end: { outcome: 'support' } }] })
-    expect(got.attempts).toHaveLength(1)
+    expect(got).toMatchObject({ duplicates: ['A1'], skipped: 3 })
+    expect(got.attempts[0]).toMatchObject({ id: 'A1', title: '시도 A1', end: { outcome: 'support' } })
+    expect(got.attempts[1]).toMatchObject({ id: 'A1b', title: '다른 기기' })
+    expect(got.attempts[1].end).toBeUndefined()
+  })
+
+  it('두 기기가 같은 번호로 시작하면 둘 다 보이고, 끝과 근거는 그 대화가 시작한 것에 붙는다', async () => {
+    write('')
+    const end = (chat: string, result: string) => ({ format: 1, kind: 'end', at: '2026-12-30 11:00', chat, of: 'A2', outcome: 'support', result })
+    log(start('A1'), start('A2', { chat: 'c1' }), start('A2', { chat: 'c2', title: '다른 기기' }), end('c2', '둘째 결과'), end('c1', '첫째 결과'), start('A3', { chat: 'c2', uses: ['A2'] }))
+    const got = (await get(`/tasks/${ID}/attempts`)).json()
+    expect(got.attempts.map((a: { id: string; end?: { result: string } }) => [a.id, a.end?.result])).toEqual([['A1', undefined], ['A2', '첫째 결과'], ['A2b', '둘째 결과'], ['A3', undefined]])
+    expect(got.attempts[3].uses).toEqual(['A2b'])
+    expect(got).toMatchObject({ duplicates: ['A2'], skipped: 0 })
   })
 
   it('링크인 파일은 읽지 않고, 없는 작업은 404다', async () => {

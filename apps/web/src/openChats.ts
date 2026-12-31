@@ -19,5 +19,13 @@ export function chatTarget(routeRid: string | undefined, open: readonly { rid: s
   return undefined
 }
 
+const isShown = (el: Element | null) => !!el && el.getClientRects().length > 0
+
 /** 적힌 입력란들과 지금 화면에 보이는지 (붙은 차례) */
-export const openChats = () => opened.map((o) => { const el = o.el(); return { rid: o.rid, shown: !!el && el.getClientRects().length > 0 } })
+export const openChats = () => opened.map((o) => ({ rid: o.rid, shown: isShown(o.el()) }))
+
+/** rid로 보낸 것을 이 입력란(el)이 받는지: 같은 rid의 입력란이 여럿이면 보이는 것 중 가장 늦게 열린 하나만 받는다. 보이는 것이 없으면 가장 늦게 열린 것 (12/31 피드백) */
+export function receives(rid: string, el: Element | null): boolean {
+  const els = opened.filter((o) => o.rid === rid).map((o) => o.el())
+  return (els.filter(isShown).at(-1) ?? els.at(-1)) === el
+}

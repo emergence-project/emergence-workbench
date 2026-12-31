@@ -107,6 +107,7 @@ export interface AgentSettings {
    * 처음 켤 때 한 번 적고(registryConfig.ts markFirstRun), 사용자가 시작 권한을 저장하면 지운다. 저장된 kinds · per는 「묻기」라, 이 칸을 모르는 앞 버전은 좁은 쪽으로 읽는다. 서버 값
    */
   start?: 'isolation'
+  nextActions?: boolean
   /** 하나로 합친 설정의 안내(명세 138 「옛 설정을 옮긴다」 4)를 사용자가 보았다. 이 컴퓨터의 값 (서버로 보내지 않는다) */
   mergeSeen?: true
   /** 앱이 정하는 값 (12/2, 결정 8 C): 동시 실행 수 · 자동 압축 기준. 없으면 앱이 정함. 서버 값 (서버와 맞춘 맥은 서버에 적힘) */
@@ -114,7 +115,7 @@ export interface AgentSettings {
   /** 이 맥의 값 (서버로 보내지 않는다) */
   sync?: ServerSync
   /** 새 대화의 기본 에이전트 (12/12, 명세 85). 입력란이 이 브라우저에서 고른 에이전트가 없을 때 이것으로 시작한다. 이 컴퓨터의 값 (서버로 보내지 않는다) */
-  agent?: DefaultAgentKind
+  agent?: ReviewAgent
   /** 개발 기간 보고 규칙을 끈 때만 'off' (12/12, 설정 › 관리자 · 개발자). 이 컴퓨터의 값 (서버로 보내지 않는다) */
   devReport?: 'off'
   /** 터미널 출력 읽기를 끈 환경 (명세 138). 없으면 모두 켬. 이 컴퓨터의 값 */
@@ -229,10 +230,11 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     kinds: normalizeKinds(src.kinds, current?.kinds ?? defaultKinds(normalizePrefs(src.per, DEFAULT_AGENT_PREFS)['claude-code'].trust)),
     ...((v) => v.length > 0 && { free: v })(normalizeFree(src.free, current?.free)),
     ...(startMark(src, base) && { start: 'isolation' as const }),
+    ...((typeof src.nextActions === 'boolean' ? src.nextActions : base.nextActions) === false && { nextActions: false }),
     ...((typeof src.mergeSeen === 'boolean' ? src.mergeSeen : base.mergeSeen) && { mergeSeen: true as const }),
     ...((v) => v && { limits: v })(normalizeLimits(src.limits, base.limits)),
     ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
-    ...((v) => v && { agent: v })(isDefaultAgent(src.agent) ? src.agent : base.agent),
+    ...((v) => v && { agent: v })(isReviewAgent(src.agent) ? src.agent : base.agent),
     ...((v) => v === 'off' && { devReport: v })(has(DEV_REPORTS, src.devReport) ? src.devReport : base.devReport),
     ...((v) => v.length > 0 && { terminalOff: v, terminalRead: 'off' as const })(normalizeTerminal(src, current)),
   }

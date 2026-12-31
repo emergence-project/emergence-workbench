@@ -9,10 +9,11 @@ import { MemoLine, MemoText } from './memo'
 import { memoTags, memoTitle, splitMemo } from './memoTitle'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { ListArea } from './parts/ListArea'
+import { Card } from './parts/Card'
 import { MoreMenu } from './parts/MoreMenu'
 import { PaneHead } from './parts/PageHead'
 import { Tag } from './parts/Tag'
-import { keepMemoDraft, memoDrafts, NEW_MEMO, type useMemos } from './useMemos'
+import { keepMemoDraft, memoDrafts, memoMoved, NEW_MEMO, type useMemos } from './useMemos'
 
 /** 달력 · 메모 페이지의 메모 부품: 목록의 줄, 메모 하나를 읽고 고치는 자리, 새 메모 (MemoPage.tsx). 달력 옆의 좁은 칸과 메모 탭의 넓은 칸이 같은 것을 쓴다 */
 
@@ -43,15 +44,17 @@ type Shared = { memos: ReturnType<typeof useMemos>; back: ReactNode }
 /** 메모 하나. onWiden = 「넓게 보기」 (달력 옆의 칸에서만) */
 export function OneMemo({ m, memos, back, onGone, onWiden }: Shared & { m: Memo; onGone(): void; onWiden?: (() => void) | undefined }) {
   // 적던 글이 있으면 고치는 채로 연다 (다른 화면에 다녀와도 남는다)
-  const [text, setText] = useState<string | null>(() => memoDrafts.get(m.id) ?? null)
+  const [text, setText] = useState<string | null>(() => memoDrafts.get(m.id)?.text ?? null)
+  const [from, setFrom] = useState(() => memoDrafts.get(m.id)?.from)
   const [old, setOld] = useState(false)
   const stop = () => { setText(null); memoDrafts.delete(m.id) }
   const save = async () => { if (text?.trim() && !memos.busy && await memos.edit(m, text)) stop() }
   const when = `${m.date} ${m.time}`
   const widen = onWiden && <IconButton sm data-ui="메모 넓게 보기" aria-label={t('넓게 보기', 'Open wide')} title={t('넓게 보기', 'Open wide')} onClick={onWiden}>{Icon.widen}</IconButton>
-  if (text !== null) return <Editor head={<>{back}<span>{when}</span></>} tools={widen} label={t('메모 수정', 'Edit memo')} text={text} busy={memos.busy}
-    onText={(v) => { setText(v); keepMemoDraft(m.id, v) }} onSave={() => void save()} onCancel={stop} />
-  const edit = () => setText(m.text)
+  const moved = text !== null && memoMoved(m, text, from)
+  if (text !== null) return <Editor head={<>{back}<span>{when}</span></>} tools={widen} label={t('메모 수정', 'Edit memo')} text={text} busy={memos.busy} moved={moved ? m.text : undefined}
+    onText={(v) => { setText(v); keepMemoDraft(m.id, v, from) }} onSave={() => void save()} onCancel={stop} />
+  const edit = () => { setText(m.text); setFrom(m.text) }
   const before = m.agent?.before
   return <>
     <PaneHead>{back}<span>{when}</span>{m.done && <Tag>{t('끝냄', 'Done')}</Tag>}<span className="sp" />
@@ -107,8 +110,15 @@ function ChangedMemo({ before, after }: { before: string; after: string }) {
   </>
 }
 
+/** 고치는 사이 메모가 바뀌었을 때: 지금 글을 보이고, 덮어쓸지는 사용자가 고른다 (작업의 글 고치기와 같다, TaskZone.tsx) */
+export const MemoMoved = ({ now }: { now: string }) => <Card data-ui="지금 메모">
+  <p className="error-text" role="alert">{t('고치는 사이 이 메모가 바뀌었습니다. 저장하면 아래의 지금 글이 내가 적은 글로 바뀝니다.', 'This memo changed while you were editing. Saving replaces the current text below with yours.')}</p>
+  <MemoText text={now} />
+</Card>
+export const memoSave = (moved: boolean) => moved ? t('내 글로 덮어쓰기', 'Overwrite with mine') : t('저장', 'Save')
+
 export function NewMemo({ memos, back, onClose, onMade }: Shared & { onClose(): void; onMade(id?: string): void }) {
-  const [text, setText] = useState(() => memoDrafts.get(NEW_MEMO) ?? '')
+  const [text, setText] = useState(() => memoDrafts.get(NEW_MEMO)?.text ?? '')
   const save = async () => {
     if (!text.trim() || memos.busy) return
     const before = new Set(memos.data?.memos.map((m) => m.id))
@@ -122,17 +132,19 @@ export function NewMemo({ memos, back, onClose, onMade }: Shared & { onClose(): 
     onText={(v) => { setText(v); keepMemoDraft(NEW_MEMO, v) }} onSave={() => void save()} onCancel={() => { memoDrafts.delete(NEW_MEMO); onClose() }} />
 }
 
-function Editor({ head, tools, label, text, busy, placeholder, onText, onSave, onCancel }: {
-  head: ReactNode; tools?: ReactNode; label: string; text: string; busy: boolean; placeholder?: string
+function Editor({ head, tools, label, text, busy, moved, placeholder, onText, onSave, onCancel }: {
+  head: ReactNode; tools?: ReactNode; label: string; text: string; busy: boolean; /** 그사이 바뀐 지금 글 */ moved?: string | undefined; placeholder?: string
   onText(v: string): void; onSave(): void; onCancel(): void
 }) {
   return <>
     <PaneHead>{head}<span className="sp" />{tools}
       <Button sm disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</Button>
-      <Button primary sm className="tip-end" data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={busy || !text.trim()} onClick={onSave}>{t('저장', 'Save')}</Button>
+      <Button primary sm className="tip-end" data-tip={moved === undefined ? t('저장 (⌘↵)', 'Save (⌘↵)') : undefined} disabled={busy || !text.trim()} onClick={onSave}>{memoSave(moved !== undefined)}</Button>
     </PaneHead>
     <div className="scroll"><div className="page-body"><div className="memo-edit memo-page-edit">
-      <ListArea grow autoFocus aria-label={label} placeholder={placeholder} value={text} disabled={busy} onText={onText} onSend={onSave} />
+      {/* 바뀐 메모는 단추로만 덮어쓴다 */}
+      <ListArea grow autoFocus aria-label={label} placeholder={placeholder} value={text} disabled={busy} onText={onText} onSend={() => { if (moved === undefined) onSave() }} />
+      {moved !== undefined && <MemoMoved now={moved} />}
     </div></div></div>
   </>
 }

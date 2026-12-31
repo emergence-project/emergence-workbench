@@ -100,14 +100,45 @@ describe('중앙과 하위 대화', () => {
     yield { type: 'text', text: `받음: ${input.prompt.split('\n').at(-1)}` }
     yield { type: 'result', ok: true }
   }
-  const make = () => {
+  const make = (settings = () => DEFAULT_AGENT_SETTINGS) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-central-'))
     dirs.push(dir)
-    const chats = new CentralChats({ dir, runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')), settings: () => DEFAULT_AGENT_SETTINGS })
+    const chats = new CentralChats({ dir, runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')), settings })
     chats.memory = async () => ({ free: 0.9, total: 32 * GB })
     return chats
   }
   afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0 })
+
+  it('reads the live preference before asking the agent for questions in Central and the tour', async () => {
+    let enabled = true
+    const chats = make(() => ({ ...DEFAULT_AGENT_SETTINGS, nextActions: enabled }))
+    const tour = { current: 'home', hasProject: false, available: false, practiced: false }
+    for (const on of [true, false, true]) {
+      enabled = on
+      for (const body of [{ text: 'question', tour }, { text: 'question' }]) {
+        const c = chats.talk(body)
+        await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+        expect(seen.at(-1)!.prompt.includes('<!--rw-next:')).toBe(on)
+      }
+    }
+    expect(seen).toHaveLength(6)
+    chats.stopAll()
+  })
+
+  it('새 대화를 여는 길은 키 없는 에이전트를 막는다', () => {
+    const chats = make()
+    chats['deps'].keyed = (b) => { if (b.agent === 'gemini') throw new Error('NO KEY') }
+    expect(() => chats.startable({ agent: 'gemini' })).toThrow('NO KEY')
+    expect(() => chats.startable({})).not.toThrow()
+  })
+
+  it('중앙도 정한 기본 에이전트로 열고, 화면에서 고른 에이전트가 있으면 그것으로 연다', () => {
+    const codex = () => ({ ...DEFAULT_AGENT_SETTINGS, agent: 'codex' as const })
+    const a = make(codex), b = make(codex)
+    expect(a.talk({ text: '안녕' }).agent).toBe('codex')
+    expect(b.talk({ text: '안녕', start: { agent: 'claude-code' } }).agent).toBe('claude-code')
+    a.stopAll(); b.stopAll()
+  })
 
   it('처음 말하면 중앙을 Opus · 읽기만으로 열고 안내를 붙인다. 하위 대화를 열면 다음 말 앞에 그 요약이 붙는다', async () => {
     const chats = make()

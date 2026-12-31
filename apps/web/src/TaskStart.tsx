@@ -21,7 +21,8 @@ import { RefsField } from './RefsField'
 import { refsOf, type RefsValue } from './refText'
 import { go } from './router'
 import { nextGoal, taskTitleOf } from './taskStartText'
-import { draftMap } from './unsent'
+import { like } from './store'
+import { keptDrafts } from './unsent'
 
 /**
  * 사용자가 작업을 만들어 새 대화에 맡기는 창과 단추 (명세 108 PR 2, 형식 2를 켠 저장소만).
@@ -43,7 +44,7 @@ export const failText = (e: unknown) => e instanceof ConflictError ? `${e.messag
 
 export type StartFrom = { task: Task; index: number; next: TaskNext } | { record: { target: string; id: string }; text: string }
 /** 창을 Esc · 바깥 누르기로 닫아도 적던 것이 남게: 만드는 곳마다 하나, 만들면 지운다 */
-const kept = draftMap<Required<Pick<NewTask, 'title' | 'task'>> & { topic: string; end: string; refs: RefsValue }>()
+const kept = keptDrafts<Required<Pick<NewTask, 'title' | 'task'>> & { topic: string; end: string; refs: RefsValue }>('task-start', like({ title: '', task: '', topic: '', end: '', refs: { list: [], typed: '' } }), { words: (d) => [d.title, d.task, d.end, ...d.refs.list, d.refs.typed].filter(Boolean).join('\n') })
 const NO_REFS: RefsValue = { list: [], typed: '' }
 
 export function TaskStartDialog({ rid, from, onClose }: { rid: string; from?: StartFrom; onClose(): void }) {

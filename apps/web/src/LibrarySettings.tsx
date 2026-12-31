@@ -50,7 +50,8 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
     return () => { active = false }
   }, [showRepo, epoch])
   useEffect(() => {
-    if (loaded) document.getElementById(SECTION_OF[section ?? ''] ?? 'library-places')?.scrollIntoView({ block: 'start' })
+    // 고른 절이 있을 때만 옮긴다: 늘 옮기면 다 읽은 순간 화면이 움직여, 그새 연 저장 위치 메뉴가 닫혔다
+    if (loaded && section) document.getElementById(SECTION_OF[section] ?? 'library-places')?.scrollIntoView({ block: 'start' })
   }, [section, loaded])
 
   return (

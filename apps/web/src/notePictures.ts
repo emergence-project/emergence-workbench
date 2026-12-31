@@ -15,6 +15,12 @@ export function pictureName(file: Pick<File, 'name' | 'type'>, suffix: string): 
   return (stem || 'image') + '-' + suffix + '.' + format
 }
 
+/**
+ * 붙여넣은 것이 글인가. Excel · Word는 표와 글을 복사할 때 그 모양의 그림도 함께 준다: 글(text/plain)과 서식(text/html)이 모두 있으면 글로 붙인다.
+ * 그림만 복사하면 글이 없고, 파일을 복사하면 이름만 있고 서식이 없다
+ */
+export const pastesText = (d: Pick<DataTransfer, 'getData'>): boolean => !!d.getData('text/plain').trim() && !!d.getData('text/html').trim()
+
 export function pictureBlock(doc: string, at: number, files: string[]) {
   const before = doc.slice(0, at), after = doc.slice(at)
   const pad = (s: string) => !s || s.endsWith('\n\n') ? '' : s.endsWith('\n') ? '\n' : '\n\n'

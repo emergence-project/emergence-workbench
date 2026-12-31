@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { acpGuard, GROK_ID, mergeCall, OPENCODE_ID, openCodeEnv } from './acpGuard.js'
+import { acpGuard, GEMINI_ID, GROK_ID, mergeCall, OPENCODE_ID, openCodeEnv } from './acpGuard.js'
 import { acpAgentRunner, callsOf } from './agentAcp.js'
 import type { RunEvent, RunInput } from './agentChats.js'
 import { customSpec } from './agentKinds.js'
@@ -148,6 +148,31 @@ describe('OpenCode · Grok 대화가 앱의 허락을 지난다 (12/30)', () => 
     await g.ready!(100)
     g.done!()
     expect(fs.existsSync(root)).toBe(false)
+  })
+
+  it('Gemini CLI: 쓰는 도구를 모두 묻는 규칙을 관리자 자리에 넣고 기본 모드로 연다. 회사 규칙이 있으면 열지 않는다', () => {
+    const saved = process.env.RW_GEMINI_POLICIES
+    process.env.RW_GEMINI_POLICIES = path.join(dir, 'policies')
+    try {
+      const g = acpGuard(GEMINI_ID, ['--acp'], repo)!, rules = g.args.at(-1)!
+      expect(g.args.slice(0, -1)).toEqual(['--acp', '--approval-mode', 'default', '--admin-policy'])
+      expect(g.mode).toBe('default')
+      const text = fs.readFileSync(rules, 'utf8')
+      expect(text).toContain('decision = "ask_user"')
+      for (const tool of ['write_file', 'replace', 'run_shell_command', 'mcp_*']) expect(text).toContain(`"${tool}"`)
+      g.done!()
+      expect(fs.existsSync(rules)).toBe(false)
+      fs.mkdirSync(path.join(dir, 'policies')); fs.writeFileSync(path.join(dir, 'policies/a.toml'), '')
+      expect(() => acpGuard(GEMINI_ID, ['--acp'], repo)).toThrow(/Gemini/)
+    } finally { if (saved === undefined) delete process.env.RW_GEMINI_POLICIES; else process.env.RW_GEMINI_POLICIES = saved }
+  })
+
+  it('고칠 글이 diff로 오면 카드에 바뀐 줄을 싣고, 새 파일이면 전체를 싣는다', () => {
+    const lines = (x: string) => ['1', '2', '3', '4', x, '6', '7', '8', '9'].join('\n')
+    const edit = (more: object) => callsOf({ kind: 'edit', locations: [{ path: '/repo/a' }], rawInput: {}, ...more })
+    expect(edit({ content: [{ type: 'diff', path: '/repo/a', oldText: lines('5'), newText: lines('다섯') }] })).toEqual([{ tool: 'Edit', input: { file_path: '/repo/a', old_string: '2\n3\n4\n5\n6\n7\n8', new_string: '2\n3\n4\n다섯\n6\n7\n8' } }])
+    expect(edit({ content: [{ type: 'diff', path: '/repo/b', oldText: null, newText: 'new' }] })).toEqual([{ tool: 'Write', input: { file_path: '/repo/b', content: 'new' } }])
+    expect(edit({ rawInput: { diff: '-a\n+b' } })[0]!.input.new_string).toBe('-a\n+b')
   })
 
   it('MCP · 다른 폴더의 명령 · 고치기의 이름', () => {

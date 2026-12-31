@@ -15,7 +15,8 @@ import { CLAIM_STATE, claimMine, claimState, EVIDENCE_NAME, evidenceGroups, mark
 import { useZone } from './taskDocData'
 import { shortStamp } from './taskView'
 import { ZoneEditor } from './TaskZone'
-import { draftMap } from './unsent'
+import { str } from './store'
+import { keptDrafts } from './unsent'
 import { TaskMoreMenu } from './WorkTasks'
 
 /**
@@ -25,7 +26,7 @@ import { TaskMoreMenu } from './WorkTasks'
  */
 
 /** 보내지 않은 의견 글 (주장마다) */
-const opinions = draftMap<string>()
+const opinions = keptDrafts('claim', str)
 
 const VERDICT_NAME: Record<ClaimVerdict, string> = { reject: t('기각', 'Rejected'), approve: t('승인', 'Approved'), 'send-back': t('의견 보내기', 'Comment sent'), pause: t('멈춤으로 두기', 'Paused'), discard: t('폐기', 'Dropped') }
 const ENDED_BY = { rereport: t('다시 보고함', 'reported again'), replaced: t('새 주장으로 바꿈', 'replaced by a new claim'), rejudge: t('판정을 바꿈', 'verdict changed') }

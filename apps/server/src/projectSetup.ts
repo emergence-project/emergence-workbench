@@ -30,19 +30,21 @@ export function checkSetup(registry: Registry, b: Setup): void {
 /** 「에이전트가 지킬 것」을 규칙 파일의 글로: 제목이 없으면 붙인다. 사용자가 적은 글은 바꾸지 않는다 */
 const rulesBody = (text: string): string => (/^#\s+\S/m.test(text) ? text : `# ${t('이 프로젝트에서 지킬 것', 'Rules for this project')}\n\n${text}`).trimEnd() + '\n'
 
-export function applySetup(registry: Registry, item: ResearchListItem, b: Setup): ResearchListItem {
+/** failed를 주면 하나를 쓰지 못해도 나머지를 마저 쓰고, 쓰지 못한 것의 이름과 까닭을 알린다. 없으면 던진다 */
+export function applySetup(registry: Registry, item: ResearchListItem, b: Setup, failed?: (name: string, e: unknown) => void): ResearchListItem {
+  const step = (name: string, run: () => void) => { if (!failed) return run(); try { run() } catch (e) { failed(name, e) } }
   const wb = registry.get(item.id)
-  if (b.image) cardFigureRef(registry, item.id, b.image)
-  const info = { ...(b.summary?.trim() && { summary: b.summary }), ...(b.image && { image: b.image }), ...(b.outputFormats && Object.keys(b.outputFormats).length && { outputFormats: b.outputFormats }) }
-  if (Object.keys(info).length) setResearchInfo(wb, info, researchHash(wb))
+  const info = (patch: Parameters<typeof setResearchInfo>[1]) => setResearchInfo(wb, patch, researchHash(wb))
+  if (b.summary?.trim()) step(t('짧은 설명', 'Short description'), () => { info({ summary: b.summary }) })
+  if (b.image) step(t('카드 그림', 'Card image'), () => { cardFigureRef(registry, item.id, b.image!); info({ image: b.image }) })
+  if (b.outputFormats && Object.keys(b.outputFormats).length) step(t('결과물 형식', 'Output formats'), () => { info({ outputFormats: b.outputFormats }) })
   const { latexTemplate, concepts } = b
-  if (latexTemplate || concepts?.length) editResearchYaml(wb, (doc) => {
-    if (latexTemplate) doc.set('latex-template', latexTemplate)
-    if (concepts?.length) doc.set('concepts', doc.createNode([...new Set(concepts)], { flow: true }))
-  })
-  if (b.rules?.trim()) createGuide(wb, 'workbench/rules/project.md', rulesBody(b.rules.trim()))
-  if (b.chat && Object.keys(b.chat).length) registry.setProfile(item.id, { chat: b.chat })
-  return b.color || b.kindName ? registry.setProfile(item.id, { ...(b.color && { color: b.color }), ...(b.kindName && { kindName: b.kindName }) }) : registry.list().find((r) => r.id === item.id) ?? item
+  if (latexTemplate) step(t('PDF 서식', 'PDF template'), () => { editResearchYaml(wb, (doc) => { doc.set('latex-template', latexTemplate) }) })
+  if (concepts?.length) step(t('개념노트', 'Concept notes'), () => { editResearchYaml(wb, (doc) => { doc.set('concepts', doc.createNode([...new Set(concepts)], { flow: true })) }) })
+  if (b.rules?.trim()) step(t('에이전트가 지킬 것', 'Rules for agents'), () => { createGuide(wb, 'workbench/rules/project.md', rulesBody(b.rules!.trim())) })
+  const profile = { ...(b.chat && Object.keys(b.chat).length && { chat: b.chat }), ...(b.color && { color: b.color }), ...(b.kindName && { kindName: b.kindName }) }
+  if (Object.keys(profile).length) step(t('유형 · 색 · 새 대화의 시작 값', 'Type, color and conversation defaults'), () => { registry.setProfile(item.id, profile) })
+  return registry.list().find((r) => r.id === item.id) ?? item
 }
 
 /** 이미 있는 프로젝트의 원래 내용 (등록 창이 고칠 수 없게 보인다) */

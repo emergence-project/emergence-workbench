@@ -3,7 +3,8 @@
 // ②③의 진행과 마침 · 건너뜀은 이 컴퓨터의 config.yaml `tutorial:`에 적는다(Registry.tutorial).
 // 저절로 여는 것은 새 설치(firstRun 표식, markFirstRun)이고 아직 마치지도 건너뛰지도 않았을 때만: 표식 없는 옛 설치는 설정 › 앱 기본정보의 「다시 보기」로만 연다.
 import path from 'node:path'
-import { calledAgent, noteRecordTarget, stamp } from '@rw/core'
+import { calledRecordAgent } from './acpCustom.js'
+import { noteRecordTarget, stamp } from '@rw/core'
 import { USER_ANSWER_BY } from '@rw/core/contract/comments'
 import type { Chat } from '@rw/core/contract/agentChats'
 import type { TutorialView } from '@rw/core/contract/tutorial'
@@ -49,19 +50,19 @@ export function tutorialView(d: TutorialDeps): TutorialView {
   const target = row && noteRecordTarget(row)
   if (row && target) view.note = { file: row.file, title: row.title, target }
   if (saved.since) {
-    const ask = askSince(d.recordsRoot(rid), saved.since)
+    const ask = askSince(d.recordsRoot(rid), saved.since, d.registry.configDir)
     if (ask) view.ask = ask
   }
   return view
 }
 
 /** since(YYYYMMDD-HHMM) 뒤 그 프로젝트의 기록에 남긴 @ 질문 가운데 마지막 것과 에이전트의 첫 답 */
-function askSince(root: string, since: string): TutorialView['ask'] {
+function askSince(root: string, since: string, configDir: string): TutorialView['ask'] {
   let best: NonNullable<TutorialView['ask']> | undefined
   for (const f of listComments(root)) {
     for (const c of f.comments) {
       // 기록 id는 c-YYYYMMDD-HHMM[-n]: 같은 꼴이라 글자 차례가 시간 차례다
-      if (c.by || c.kind !== '질문' || c.id.slice(2) < since || !calledAgent(c.body)) continue
+      if (c.by || c.kind !== '질문' || c.id.slice(2) < since || !calledRecordAgent(configDir, c.body)) continue
       if (best && best.id >= c.id) continue
       const a = c.answers.find((x) => x.by !== USER_ANSWER_BY && x.by !== APP_BY)
       best = { target: f.target, id: c.id, title: f.title, body: c.body, ...(a && { answer: { by: a.by, at: a.at, body: a.body } }) }

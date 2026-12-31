@@ -45,7 +45,7 @@ export interface PendingEdit {
 }
 
 /** suggestions: 내 문단에 대한 에이전트 고침 (11/16 시안 2절 ②, agentSuggest.ts) */
-export interface StoreData { pending: PendingEdit[]; attempts: EditAttempt[]; suggestions?: Suggestion[]; /** 작업마다 에이전트가 쓴 문단 (key → trim한 글, taskOwn.ts). 커밋하지 못했거나 사용자의 이름으로 커밋된 에이전트의 글을 가려낸다 */ tasks?: Record<string, string[]> }
+export interface StoreData { pending: PendingEdit[]; attempts: EditAttempt[]; suggestions?: Suggestion[]; /** 작업마다 에이전트가 쓴 문단 (key → trim한 글, taskOwn.ts). 커밋하지 못했거나 사용자의 이름으로 커밋된 에이전트의 글을 가려낸다 */ tasks?: Record<string, string[]>; /** 작업마다 사용자가 앱에서 쓴 문단. 에이전트가 자기 이름으로 커밋해도 사용자의 글로 본다 (taskOwn.ts) */ ownTasks?: Record<string, string[]> }
 
 /** 설정 폴더의 agent-edits.json 하나 (라이브러리 경로마다 따로 두지 않는다: 개념노트 key는 id만) */
 export class AgentEditStore {
@@ -60,7 +60,7 @@ export class AgentEditStore {
     try { raw = fs.readFileSync(this.file, 'utf8') } catch { return { pending: [], attempts: [] } }
     try {
       const v = JSON.parse(raw) as Partial<StoreData>
-      return { pending: Array.isArray(v.pending) ? v.pending : [], attempts: Array.isArray(v.attempts) ? v.attempts : [], ...(Array.isArray(v.suggestions) && { suggestions: v.suggestions }), ...(v.tasks && typeof v.tasks === 'object' && { tasks: v.tasks }) }
+      return { pending: Array.isArray(v.pending) ? v.pending : [], attempts: Array.isArray(v.attempts) ? v.attempts : [], ...(Array.isArray(v.suggestions) && { suggestions: v.suggestions }), ...(v.tasks && typeof v.tasks === 'object' && { tasks: v.tasks }), ...(v.ownTasks && typeof v.ownTasks === 'object' && { ownTasks: v.ownTasks }) }
     } catch {
       // 깨진 기록을 빈 것으로 덮어쓰면 검토 기준판을 모두 잃는다(되돌리기 불가). 옆에 보관하고 새로 시작한다
       if (readOnly) return { pending: [], attempts: [] }

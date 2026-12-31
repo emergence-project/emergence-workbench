@@ -1,6 +1,6 @@
 // ---------- 프로젝트 등록 창 (서버 routes/researches.ts의 GitHub 목록) ----------
 import type { Cloned, GitHubProject, GitHubRepoList, Inspection, NewProjectBody, PickedFolder, PickFolderBody, RegisterBody } from '@rw/core/contract/register'
-import type { ProjectKindBody, ProjectKindList, ResearchListItem } from '@rw/core/contract/research'
+import type { ProjectKindBody, ProjectKindList, RegisteredResearch, ResearchListItem } from '@rw/core/contract/research'
 import { json, req, send } from './http'
 
 export type { FoundProject, GitHubRepoItem, GitHubRepoList, Inspection } from '@rw/core/contract/register'
@@ -20,7 +20,7 @@ export const cloneRepo = async (url: string, parent: string): Promise<Cloned> =>
   return json(res)
 }
 export const inspectFolder = async (path: string): Promise<Inspection> => json(await req('/api/researches/inspect', send('POST', { path })))
-export const registerProject = async (body: RegisterBody): Promise<ResearchListItem> => json(await req('/api/researches', send('POST', body)))
+export const registerProject = async (body: RegisterBody): Promise<RegisteredResearch> => json(await req('/api/researches', send('POST', body)))
 /** 유형 목록: 모든 프로젝트가 함께 쓴다 (이 컴퓨터의 설정) */
 export const projectKinds = async (): Promise<ProjectKindList> => json(await req('/api/project-kinds'))
 export const editProjectKinds = async (body: ProjectKindBody): Promise<ProjectKindList> => json(await req('/api/project-kinds', send('POST', body)))

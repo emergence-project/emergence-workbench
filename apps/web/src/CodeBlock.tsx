@@ -1,6 +1,7 @@
 // 대화 답 · 메모의 ``` 코드 블록 (memo.tsx의 MemoText). 「복사」는 블록 전체를, 셸 명령 블록의 「터미널에서 실행」은
 // 이 화면을 보는 컴퓨터의 터미널(오른쪽 사이드바 › 터미널)에 넣기만 한다: Enter는 사용자가 누른다 (11/19 "대화중에 터미널 실행 · 복사가 쉽게")
 import { useState } from 'react'
+import { copyText } from './clipboard'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { putInTerminal, useTerminalAvailable } from './TerminalPane'
@@ -14,18 +15,6 @@ export function shellCommand(lang: string, text: string): string | null {
   if (lang !== 'console') return text
   const cmds = text.split('\n').flatMap((l) => { const m = /^\s*[$%] (.*)$/.exec(l); return m ? [m[1]!] : [] })
   return cmds.length ? cmds.join('\n') : text
-}
-
-/** 클립보드에 쓴다. 안전하지 않은 주소(http로 연 원격 화면)에서는 navigator.clipboard가 없어 고른 글 복사로 */
-export async function copyText(text: string): Promise<boolean> {
-  if (navigator.clipboard) return navigator.clipboard.writeText(text).then(() => true, () => false)
-  const ta = document.createElement('textarea')
-  ta.value = text
-  ta.style.position = 'fixed'
-  ta.style.opacity = '0'
-  document.body.appendChild(ta)
-  ta.select()
-  try { return document.execCommand('copy') } finally { ta.remove() }
 }
 
 export function CodeBlock({ lang, text }: { lang: string; text: string }) {

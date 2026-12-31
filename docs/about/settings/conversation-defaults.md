@@ -12,9 +12,10 @@ goal:
 summary:
   ko: 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 프로젝트 › 기본) · 계정 · 모델 · 노력의 기본값 하나 · 앱 개발 대화의 격리 · 중앙이 쓸 계정 · 이어서 할 계정 · 중앙 메모입니다. 서버로 정한 컴퓨터가 따로 있으면 이 컴퓨터 값이 서버와 다를 때 맞추자고 묻습니다.
   en: Permission of new conversations, which value wins (picked in that conversation › project › default), one default for account, model and effort, isolation for app development, the account for Central, accounts to continue on, and the Central memo. When another computer is the server, this computer asks to match when its values differ.
-code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.tsx, apps/web/src/AgentDefaults.tsx, apps/web/src/AgentMergeNotice.tsx, apps/web/src/AppBoxRow.tsx, apps/web/src/NextAccounts.tsx, apps/server/src/nextAccounts.ts, apps/web/src/AgentServerSync.tsx, apps/web/src/CentralMemoSettings.tsx, apps/web/src/AgentPrefs.tsx, apps/server/src/agentKinds.ts, apps/server/src/agentStartTrust.ts, apps/server/src/agentSandbox.ts, apps/server/src/routes/settings.ts, apps/server/src/routes/appBox.ts]
+code: [apps/server/src/nextActions.ts, apps/server/src/agentChatsRun.ts, packages/core/src/contract/agentChatsItems.ts, apps/web/src/NextActions.tsx, apps/web/src/next-actions.css, apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.tsx, apps/web/src/AgentDefaults.tsx, apps/web/src/AgentMergeNotice.tsx, apps/web/src/AppBoxRow.tsx, apps/web/src/NextAccounts.tsx, apps/server/src/nextAccounts.ts, apps/web/src/AgentServerSync.tsx, apps/web/src/CentralMemoSettings.tsx, apps/web/src/AgentPrefs.tsx, apps/server/src/agentKinds.ts, apps/server/src/agentStartTrust.ts, apps/server/src/agentSandbox.ts, apps/server/src/routes/settings.ts, apps/server/src/routes/appBox.ts]
 ---
 <!-- ko -->
+- **다음 행동 제안**을 끄면 일반 대화에서 입력란 위의 **다음 행동**이 사라집니다. 켜면 답변 뒤에 접힌 채 나타납니다. 에이전트가 답변을 작성할 때 유용한 후속 질문을 최대 세 개 함께 제안합니다. 제안이 없으면 단추도 보이지 않습니다. 별도 호출은 없지만 지시와 질문에 토큰을 씁니다. 끄면 다음 요청부터 추천 지시를 보내지 않습니다. 질문을 누르면 바로 보냅니다. 둘러보기 길잡이와 프로젝트 설정 질문은 이 설정을 꺼도 표시합니다.
 - 새 프로젝트의 주 대화는 프로젝트에서 따로 고른 에이전트가 없으면 새 대화의 기본 에이전트를 씁니다. 이미 열린 대화는 그대로입니다.
 - 이 쪽은 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 프로젝트 › 기본) · 계정 · 모델 · 노력 · 앱 개발 대화의 격리 · 중앙입니다. 종류마다 고르던 표는 12/26에 기본값 하나로 합쳤습니다.
 - **새 대화의 권한**(12/25, 명세 138): 새 대화는 「자동」으로 시작합니다. 새 설치에서는 다릅니다(아래). 대화의 입력란에서 「계획 먼저」 · 「읽기만」으로 바꿉니다. 격리가 없는 대화에서는 「묻기」도 고릅니다. 중앙 대화는 늘 읽기만 합니다. 종류마다 고르던 시작 권한은 없앴습니다.
@@ -24,7 +25,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - 「서버와 맞춤」을 켠 맥의 서버가 옛 버전이면 「묻지 않게 바꾸기」가 저장되지 않습니다. 이때 화면이 서버의 앱을 업데이트하라고 알립니다.
   - 옛 값은 지우지 않습니다. 누른 환경만 따로 적어, 앞 버전의 앱으로 돌아가면 옛 값 그대로 읽힙니다. 에이전트는 이 단추를 누르지 못합니다.
   - 눌러도 그대로인 것: 중앙 · 피드백 검수 · 기록의 질문은 읽기만 하고, Codex · Gemini는 「격리가 없는 대화의 권한」을 넘지 않습니다.
-- 맨 위 **새 대화의 기본 에이전트**(12/12)에서 Claude · Codex · Gemini 가운데 깔리고 로그인한 것 하나를 고릅니다. 고른 에이전트의 로고가 목록 앞에 붙습니다. 이 컴퓨터의 값입니다.
+- 맨 위 **새 대화의 기본 에이전트**(12/12)에서 Claude · Codex · Gemini와 직접 추가한 에이전트 가운데 설치하고 연결한 것 하나를 고릅니다. 고른 에이전트의 로고가 목록 앞에 붙습니다. 이 컴퓨터의 값입니다.
   - 새 대화 입력란은 이 브라우저에서 고른 에이전트가 없으면 이것으로 시작합니다. 여기서 고르면 이 브라우저의 입력란도 그것으로 바뀌고, 입력란에서 고른 것은 이 브라우저가 기억합니다.
   - 고른 에이전트가 깔리지 않았거나 로그인하지 않았으면, 입력란은 로그인한 것이 확실한 다른 에이전트로 시작합니다(그 전에는 깔리지 않았을 때만). 앱에 딸려 오는 Claude에 로그인하지 않고 Gemini 키만 넣은 컴퓨터가 그 예입니다.
   - 중앙 대화 · 피드백 검수 · 계획 모드는 Claude로만 돕니다. 사용자가 고르지 않고 도구로 여는 대화는 전처럼 Claude입니다.
@@ -106,6 +107,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - 출처: 명세 134, 사용자 결정
 
 <!-- en -->
+- **Suggest next steps** controls the collapsed **Next steps** button above the input after replies in regular chats. The agent may include up to three questions in the same reply. This uses extra tokens without a separate call. No questions means no button. Turning this off omits the instruction from subsequent requests. Picking one sends it immediately. Tour navigation and project setup questions remain available when this is off.
 - A new project’s main chat uses the default agent for new chats unless the project specifies one. Existing chats keep their agent.
 - This page has Permission of new conversations, Which value wins (picked in that conversation › project › default), Account, model and effort, Isolation for app development, and Central. The table per conversation kind became one default on 12/26.
 - **Permission of new conversations** (12/25, spec 138): a new conversation starts at Auto, except on a new install (below). The user changes it to Plan first or Read only in the conversation's input box. A conversation that is not isolated also offers Ask. The central conversation always reads only. The starting permission per conversation kind is gone.
@@ -115,7 +117,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - When the server of a Mac with Match the server on runs an earlier version, "Stop asking" is not saved. The page then tells the user to update the app on the server.
   - Earlier values are not erased. Only the environments the user pressed are recorded separately, so an earlier version of the app reads the earlier values as they were. An agent cannot press this button.
   - What stays the same after pressing: Central, Feedback screening and record questions read only, and Codex and Gemini never go past "Permission without isolation".
-- **Default agent for new conversations** at the top (12/12) picks one of Claude, Codex and Gemini that is installed and signed in. The picked agent's logo sits before the list. It is this computer's value.
+- **Default agent for new conversations** at the top (12/12) selects a connected agent, including one added on this computer. The picked agent's logo sits before the list. It is this computer's value.
   - The new-conversation input box starts on it when this browser has no picked agent. Picking here also switches this browser's input box, and an agent picked in the input box is remembered by this browser.
   - If the picked agent is not installed or not signed in, the input box starts on another agent that is surely signed in (before, only when it was not installed). An example is a computer where Claude, which comes with the app, is not signed in and only a Gemini key was added.
   - The central conversation, feedback checks and Plan mode run on Claude only. Conversations opened by tools without a picked agent stay on Claude as before.

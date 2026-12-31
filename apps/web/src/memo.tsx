@@ -10,7 +10,8 @@ import { splitLine } from './fileIcons'
 import { ChipHold, looksLikeRepoPath, splitOpening, textPaths, TextPathsContext } from './repoPaths'
 import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink, WebLink } from './AppLinkText'
-import { draftMap } from './unsent'
+import { str } from './store'
+import { keptDrafts } from './unsent'
 import { TextButton } from './parts/Button'
 import { PickChip } from './parts/PickChip'
 import { Tag } from './parts/Tag'
@@ -104,7 +105,7 @@ export function MemoLine({ text }: { text: string }) {
 
 /** 메모 입력칸. 빠른 메모 창과 메모 탭이 함께 쓴다 */
 /** 빠른 메모를 Esc · 바깥 누르기로 닫아도 적던 글이 남게: 붙는 곳마다 하나, 저장하면 지운다 (화면을 새로 열면 없어진다) */
-const quickDrafts = draftMap<string>()
+const quickDrafts = keptDrafts('quick', str)
 
 export function MemoComposer({ target, targetLabel, autoFocus, compact, keepDraft, onSave, onEscape }: {
   target: string

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { charCount } from '@rw/core'
 import { PROJECT_SUMMARY_MAX } from '@rw/core/contract/research'
 import { api, FolderTaken, githubRepos, inspectFolder, LIMITS, pickFolder, type ProjectColor, type ResearchListItem } from './api'
+import { useProjectHandoff } from './ProjectHandoff'
 import { CardImageField, CardImagePicker } from './CardImagePicker'
 import { homeShort } from './EnvNetwork'
 import { FolderIcon } from './fileIcons'
@@ -50,7 +51,7 @@ function Near({ n, max }: { n: number; max: number }) {
 export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, single = tutorial, draft }: {
   sandbox?: boolean; onClose(): void
   /** 만들었거나 열었거나 되돌렸다. how = 'agent'면 주 대화를 연다 */
-  onRegistered(id: string, how?: 'agent'): void
+  onRegistered(id: string, how?: 'agent', context?: string): void
   /** 시작하기 ②에서 연 창: 첫 화면에서 바로 만든다 */
   tutorial?: boolean
   /** 만드는 버튼을 「만들기」 하나로: 다음 일이 이미 정해진 곳(시작하기, 중앙의 프로젝트 제안 카드) */
@@ -95,16 +96,18 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
   const colors = found ? [color ?? auto] : projectColorChoices(all, d.color)
   const pc = color ? PROJECT_COLOR_HEX[color] : PROJECT_COLOR_HEX[auto]
   const busy = run === 'wait' || run === 'make'
-  const can = !busy && !choosing && (found ? !errors.length : draftValid(d))
+  const handoff = useProjectHandoff(!found && !single && d.step === 2 && !d.about, d.title.trim(), d.summary.trim(), about => set({ about }))
+  const can = !handoff.pending && !busy && !choosing && (found ? !errors.length : draftValid(d))
 
   /** 폴더를 바꾼다. 비어 있거나 앞서 폴더 이름으로 채운 제목만 새 이름으로 채운다 */
   const move = (source: Source, name = '') => {
     setRun(undefined); setError(''); setTyped(undefined); setOver(undefined)
     setD((cur) => { const mine = !!cur.title.trim() && cur.title !== cur.filled; return { ...cur, source, ...(!mine && { title: name || first.title, filled: name || undefined }) } })
   }
-  const pick = async (path: string) => {
+  /** 새 프로젝트로 이어 갈 수 있는 폴더면 true. 이미 프로젝트가 있거나 등록할 수 없으면 그 내용을 보이고 멈춘다 */
+  const pick = async (path: string): Promise<boolean> => {
     setError('')
-    try { const ins = await inspectFolder(path); move({ kind: 'folder', ins }, foundIn({ kind: 'folder', ins }) ? '' : ins.suggestedTitle) } catch (e) { setError(messageOf(e)) }
+    try { const ins = await inspectFolder(path), source: Source = { kind: 'folder', ins }, there = !!foundIn(source); move(source, there ? '' : ins.suggestedTitle); return !there && !folderErrors(source).length } catch (e) { setError(messageOf(e)); return false }
   }
   const settle = (what: 'pick' | 'parent', path: string) => { if (what === 'pick') return void pick(path); setTyped(undefined); set({ parent: path }) }
   const finder = async (what: 'pick' | 'parent') => {
@@ -120,7 +123,7 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
     made.current = true; newDrafts.delete(key)
     if (d.imageFile) URL.revokeObjectURL(d.image)
     void client.invalidateQueries({ queryKey: qk.projectKinds })
-    onRegistered(rid, how)
+    onRegistered(rid, how, how === 'agent' ? d.about.trim().slice(0, 2000) : undefined)
   }
   const make = async (how?: 'agent') => {
     if (!can) return
@@ -147,8 +150,8 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
     try {
       const ins = now.source.kind === 'folder' ? now.source.ins : undefined
       if (ins && foundIn(now.source)) return finish(await openFound(ins))
-      const rid = await createProject(now, now.color ?? auto)
-      const failed = await fillProject(rid, now)
+      const { rid, failed: unset } = await createProject(now, now.color ?? auto)
+      const failed = [...unset, ...await fillProject(rid, now)]
       if (failed.length) flash(failedText(failed))
       finish(rid, how)
     } catch (e) { setError(messageOf(e)); setRun(undefined) }
@@ -186,13 +189,21 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
   )
 
   // ---------- 화면 ----------
-  const next = () => (tutorial || found ? void make() : set({ step: 2 }))
+  const next = async () => {
+    // 적고 「확인」을 누르지 않은 폴더 경로도 쓴다. 전에는 말없이 버리고 새 폴더를 만들었다
+    const path = typed?.text.trim()
+    if (typed && path) {
+      if (typed.what === 'pick') { setChoosing(true); const ok = await pick(path); setChoosing(false); if (!ok) return } else settle('parent', path)
+      if (tutorial) return // 바뀐 폴더 줄을 보고 「만들기」를 누른다
+    }
+    if (tutorial || found) void make(); else { setTyped(undefined); set({ step: 2 }) }
+  }
   const preview: ResearchListItem = { id: 'new', path: '', tags: [], available: true, state: 'active', rail: false, title: shown.title.trim() || t('제목', 'Title'), kind: shown.kind, ...(shown.kindName && { kindName: shown.kindName }), fields: shown.fields }
   const basics = (
     <div className={cx('np-basic', !!found && 'fixed')}>
       <dl className="np-form">
         <dt>{t('제목', 'Title')}</dt>
-        <dd className="np-count"><input autoFocus className="td-in" value={shown.title} disabled={!!found} data-ui="새 프로젝트 제목" aria-label={t('제목', 'Title')} placeholder={t('예: 조선 후기 대외 무역', 'For example: Trade in the late Joseon period')} onChange={(e) => set({ title: e.target.value })} onKeyDown={(e) => enter(e, can, next)} />
+        <dd className="np-count"><input autoFocus className="td-in" value={shown.title} disabled={!!found} data-ui="새 프로젝트 제목" aria-label={t('제목', 'Title')} placeholder={t('예: 조선 후기 대외 무역', 'For example: Trade in the late Joseon period')} onChange={(e) => set({ title: e.target.value })} onKeyDown={(e) => enter(e, can, () => void next())} />
           {!found && <Near n={charCount(d.title)} max={LIMITS.title} />}</dd>
         <dt>{t('짧은 설명', 'Short description')}</dt>
         <dd className="np-count np-line"><ListArea className="td-in" value={shown.summary} disabled={!!found} data-ui="새 프로젝트 짧은 설명" aria-label={t('짧은 설명', 'Short description')} placeholder={t('선택 · 카드에 보입니다', 'Optional · shown on the card')} onText={(v) => set({ summary: v.replace(/\s*\n\s*/g, ' ') })} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault() }} />
@@ -232,9 +243,9 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
   const footer = found ? <>{cancel}<Button primary data-ui="프로젝트 열기" disabled={!can} onClick={() => void make()}>{wait ?? t('프로젝트 열기', 'Open project')}</Button></>
     : step === 1 ? <>{cancel}{tutorial
       ? <Button primary data-ui="만들기" disabled={!can} onClick={() => void make()}>{wait ?? t('만들기', 'Create')}</Button>
-      : <Button primary data-ui="다음" disabled={!can} onClick={next}>{t('다음', 'Next')}</Button>}</>
+      : <Button primary data-ui="다음" disabled={!can} onClick={() => void next()}>{t('다음', 'Next')}</Button>}</>
     : <>
-      {step === 2 && <Button className="np-left" data-ui="고급 설정" disabled={busy} onClick={() => set({ step: 3 })}>{t('고급 설정', 'Advanced')}</Button>}
+      {step === 2 && <Button className="np-left" data-ui="고급 설정" disabled={busy || handoff.pending} onClick={() => set({ step: 3 })}>{t('고급 설정', 'Advanced')}</Button>}
       <Button data-ui="뒤로" disabled={busy} onClick={() => set({ step: step === 3 ? 2 : 1 })}>{t('뒤로', 'Back')}</Button>
       {single
         ? <Button primary data-ui="만들기" disabled={!can} onClick={() => void make()}>{wait ?? t('만들기', 'Create')}</Button>
@@ -254,7 +265,7 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
           {basics}
           {folder}
           {(errors.length > 0 || warnings.length > 0) && <div className={`notes ${errors.length ? 'err' : 'warn'}`}><ul>{(errors.length ? errors : warnings).map((e) => <li key={e}>{e}</li>)}</ul></div>}
-        </> : step === 2 ? <NewProjectStart about={d.about} materials={d.materials} disabled={busy} onAbout={(about) => set({ about })} onMaterials={(materials) => set({ materials })} />
+        </> : step === 2 ? <NewProjectStart review={handoff.notice} draft={handoff.value !== undefined} about={handoff.value ?? d.about} materials={d.materials} disabled={busy} onAbout={handoff.onChange} onMaterials={(materials) => set({ materials })} />
           : <NewProjectAdvanced d={d} disabled={busy} set={set} />}
       </fieldset>
       {error && !typed && run !== 'fail' && <p className="error-text reg-hint" role="alert">{error}</p>}

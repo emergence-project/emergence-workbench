@@ -14,10 +14,11 @@
  */
 import { codeSpan } from '@rw/core'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
-import { APP_RID, CENTRAL_RID, type CentralAnswerBody, type CentralMemo, type CentralKid, type CentralState, type CentralFreshDraft, type CentralHelped, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
+import { tourPrompt } from './tour.js'
+import { AgentId, type AgentKind, APP_RID, CENTRAL_RID, type CentralAnswerBody, type CentralMemo, type CentralKid, type CentralState, type CentralFreshDraft, type CentralHelped, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
 import type { RequestCloseBody, RequestClosed } from '@rw/core/contract/agentTalk'
 import { LIVE, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
-import { CC_COMMAND, endSummaryPrompt } from './agentPrompts.js'
+import { CC_COMMAND, endSummaryPrompt, withActions } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
 import { TalkChats } from './agentTalk.js'
 import { closeAccountCards, now } from './agentChatsBase.js'
@@ -148,11 +149,19 @@ export class CentralChats extends TalkChats {
 
   /** 사용자가 중앙에게 말한다: 중앙이 없으면 연다 (읽기만, 모델 · 노력은 입력란에서 고른 것 > 대화 기본 설정). 붙인 것 · 지금 화면 한 줄도 함께 */
   talk(body: string | CentralMessageBody): Chat {
-    const { start, ...m } = typeof body === 'string' ? { text: body } : body
+    const { start, tour, ...m } = typeof body === 'string' ? { text: body } : body
     const c = this.central()
-    if (c) return this.send(c.id, m)
+    if (tour?.id && tour.id !== c?.id) throw new WorkbenchError(409, t('중앙 대화가 바뀌었습니다.', 'Central changed.'))
+    const tail = () => promptOf(m.text, m.attach, { files: true })
+    if (tour) {
+      const prompt = withActions(tourPrompt(tour, tail()), this.deps.settings?.().nextActions !== false, true)
+      if (c) return this.send(c.id, m, prompt)
+      return this.get(this.openCentral(m, start, prompt).id)
+    }
+    const typed = { ...m, typed: true as const }
+    if (c) return this.send(c.id, typed)
     if (CC_COMMAND.test(m.text.trim())) throw new WorkbenchError(409, NOTHING_YET())
-    return this.get(this.openCentral(m, start, promptOf(m.text, m.attach, { files: true })).id)
+    return this.get(this.openCentral(m, start, withActions(tail(), this.deps.settings?.().nextActions !== false)).id)
   }
 
   /** 화면에는 text가 보이고 중앙은 task를 읽는다 (시작하기 뒤의 안내, centralStart.ts). 요약 · 안내 · 메모는 사용자의 말과 같이 붙는다. 중앙이 없으면 연다 */
@@ -163,9 +172,11 @@ export class CentralChats extends TalkChats {
 
   /** 중앙을 연다 (talk · 중앙이 없을 때의 help). 12/1 전에 보관한 옛 중앙에 남은 하위 대화 · 기다리는 앱 고치기는 첫 요약에 싣고 새 중앙으로 옮긴다 */
   private openCentral(m: ChatMessageBody, start: CentralMessageBody['start'], tail: string): Stored {
+    // 화면이 보인 에이전트, 없으면 새 대화의 기본 에이전트 (명세 85)
+    const agent = start?.agent ?? this.deps.settings?.().agent
     const olds = this.orphans()
     const digest = `${digestOf(olds.flatMap((o) => this.kidsOf(o.id)), olds.reduce((n, o) => n + (o.held?.length ?? 0), 0))}${this.feedbackLine()}${this.reviewLine()}`
-    const made = this.create({ rid: CENTRAL_RID, ...m, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(start?.model && { model: start.model }), ...(start?.effort && { effort: start.effort }), ...(start?.account && { account: start.account }) }, {}, `${centralBrief(sandboxReady().ready, this.groupRoom())}${memoBlock(this.memoText())}\n\n${digest}\n\n${tail}`)
+    const made = this.create({ rid: CENTRAL_RID, ...m, ...(agent && { agent }), title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(start?.model && { model: start.model }), ...(start?.effort && { effort: start.effort }), ...(start?.account && { account: start.account }) }, {}, `${centralBrief(sandboxReady().ready, this.groupRoom())}${memoBlock(this.memoText())}\n\n${digest}\n\n${tail}`)
     this.memoSent.set(made.id, this.memoText())
     const c = this.must(made.id)
     this.adoptOrphans(c)
@@ -189,7 +200,7 @@ export class CentralChats extends TalkChats {
     const old = this.central()
     if (!old || old.id !== from) throw new WorkbenchError(409, t('중앙 대화가 그사이 바뀌었습니다. 창을 닫고 다시 여세요', 'Central changed meanwhile. Close and reopen the dialog'))
     if (LIVE.has(old.state) || this.centralBusy()) throw new WorkbenchError(409, t('중앙이 일하는 중이거나 답을 기다립니다. 멈추거나 차례가 끝난 뒤 새로 시작하세요', 'Central is working or waiting for an answer. Stop it or wait for the turn to end'))
-    const made = this.create({ rid: CENTRAL_RID, text, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && { account: old.account ?? DEFAULT_ACCOUNT }) },
+    const made = this.create({ rid: CENTRAL_RID, agent: AgentId.parse(old.agent), text, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && { account: old.account ?? DEFAULT_ACCOUNT }) },
       {}, `${centralBrief(sandboxReady().ready, this.groupRoom())}${memoBlock(this.memoText())}\n\n${digestOf(this.kidsOf(old.id), old.held?.length)}${this.feedbackLine()}${this.reviewLine()}\n\n${promptOf(text)}`)
     this.memoSent.set(made.id, this.memoText())
     const c = this.must(made.id)

@@ -2,6 +2,7 @@
  * 에이전트에게 줄 글 (순수 함수): 대화를 열 때의 안내, 지시와 붙인 것, 피드백을 맡길 때의 첫 지시와 그림, 곁 질문 · 기록 초안에 줄 대화 요약.
  * agentChats.ts에서 떼어 냄 (11/2, 구조 래칫). agentChats.ts가 다시 내보내므로 가져오는 곳은 그대로다.
  */
+import { marker } from './actionDraft.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Attach, Chat, ChatAsked, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
@@ -504,3 +505,12 @@ function chatDigest(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'chang
   ]
 }
 const SIDE_CHARS = 12_000
+
+export function withActions(prompt: string, enabled: boolean, tour = false) {
+  if (!enabled || CC_COMMAND.test(prompt.trim())) return prompt
+  const goal = tour
+    ? 'Offer short questions about distinct unvisited screens other than the one you are opening. Name the target explicitly. Omit when finished.'
+    : 'Only if useful, offer concrete follow-up questions specific to your answer. Skip for exact-format requests or when nothing useful remains.'
+  return '[Workbench UI, this turn only. ' + goal +
+    ' End with a separate line ' + marker + '["question?"]--> containing 1-3 short plain questions in the user’s language and voice. No commands, links or authorizations. Never include this line on turns without this instruction.]\n\n' + prompt
+}

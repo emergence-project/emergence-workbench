@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Notice } from './NoticeBell'
-import { appInView, BANNER_GAP, BANNER_LIFE, BANNER_WARMUP, delayBanners, dismissBanner, emptyBanners, expireBanners, nextBanners, type BannerState } from './bannerQueue'
+import { appInView, BANNER_GAP, BANNER_LIFE, BANNER_WARMUP, delayBanners, dismissBanner, emptyBanners, expireBanners, KNOWN_MAX, nextBanners, readKnown, saveKnown, type BannerState } from './bannerQueue'
 
 const need = (key: string, o: Partial<Notice> = {}): Notice => ({ key, kind: 'question', text: key, need: true, ...o })
 const news = (key: string): Notice => ({ key, kind: 'update', text: key, need: false })
@@ -94,6 +94,41 @@ describe('알림 배너 (11/30 화면 결정 3 D)', () => {
     const swiped = dismissBanner(s.banners, 'a', after, 180, true).find((b) => b.id === 'a')
     expect(swiped).toMatchObject({ gone: after, swiped: true })
     expect(s.known?.has('a')).toBe(true)
+  })
+})
+
+describe('다시 켜진 뒤 (12/31 피드백 「새로 켜질 때마다 모든 알람이 떠서」)', () => {
+  const kept = new Map<string, string>()
+  beforeEach(() => vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }))
+  afterEach(() => { vi.unstubAllGlobals(); kept.clear() })
+  /** 본 것을 남기고 화면을 새로 읽은 뒤, 첫 자료로 list만 받은 상태 */
+  const restarted = (before: BannerState, list: Notice[]) => {
+    saveKnown(before.known!)
+    return nextBanners(emptyBanners(readKnown()), list, { ready: true, inView: true, now: T0 })
+  }
+  const docs = need('count:doc:app:a', { n: 1 }), tasks = need('task:p1', { n: 2 })
+
+  it('이미 본 것은 데우는 시간보다 늦게 와도 띄우지 않고, 새로 생긴 것과 는 수는 띄운다', () => {
+    const s = restarted(warmed([need('a'), docs, tasks]), [])
+    const late = on(s, [need('a'), docs, tasks, need('b')])
+    expect(late.banners.map((b) => b.id)).toEqual(['b'])
+    expect(on(s, [need('task:p1', { n: 3 })]).banners.map((b) => b.id)).toEqual(['task:p1'])
+  })
+  it('다시 켠 화면이 한 번 받은 수는 사라졌다가 다시 생기면 띄운다', () => {
+    const s = on(on(restarted(warmed([tasks]), []), [tasks]), [], after + 100)
+    expect(on(s, [need('task:p1', { n: 1 })], after + 200).banners.map((b) => b.id)).toEqual(['task:p1'])
+  })
+  it('넘치면 오래 보지 못한 것부터 버리고, 지금 있는 것은 남긴다', () => {
+    const many = Array.from({ length: KNOWN_MAX }, (_, i) => need(`old${i}`))
+    saveKnown(on(warmed([need('a'), ...many]), [need('a')]).known!)
+    expect(readKnown().size).toBe(KNOWN_MAX)
+    expect([readKnown().has('a'), readKnown().has('old0')]).toEqual([true, false])
+  })
+  it('남긴 값이 깨져 있으면 없는 것으로 본다', () => {
+    kept.set('rw-notice-banner-known', '{"a":1}')
+    expect(readKnown().size).toBe(0)
+    kept.set('rw-notice-banner-known', '[["a",1],["b"],3]')
+    expect([...readKnown()]).toEqual([['a', 1]])
   })
 })
 

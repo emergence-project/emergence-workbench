@@ -73,7 +73,7 @@ const libraryPreambles = (): Promise<string[]> => req('/api/library').then((r) =
 export const openFound = async (ins: Inspection): Promise<string> => ins.alreadyRegistered ?? (await registerProject({ path: ins.path })).id
 
 /** 프로젝트를 만든다. color = 창에 보인 색 (자동이면 그때 고른 색을 적어, 만든 뒤에도 본 것과 같다) */
-export async function createProject(d: Draft, color: ProjectColor | undefined): Promise<string> {
+export async function createProject(d: Draft, color: ProjectColor | undefined): Promise<{ rid: string; failed: string[] }> {
   const concepts = d.materials.flatMap((m) => (m.kind === 'concept' ? [m.id] : []))
   const setup = {
     title: d.title.trim(), ...(d.about.trim() && { question: d.about.trim() }), ...(d.summary.trim() && { summary: d.summary.trim() }),
@@ -82,9 +82,10 @@ export async function createProject(d: Draft, color: ProjectColor | undefined): 
     ...(d.picking && Object.keys(d.formats).length && { outputFormats: d.formats }), ...(d.rules.trim() && { rules: d.rules.trim() }),
     ...(concepts.length && { concepts }), ...(Object.keys(d.chat).length && { chat: d.chat }),
   }
-  if (d.source.kind !== 'folder') return (await newProject({ ...setup, ...(d.parent && { parent: d.parent }) })).id
+  if (d.source.kind !== 'folder') return { rid: (await newProject({ ...setup, ...(d.parent && { parent: d.parent }) })).id, failed: [] }
   const { ins } = d.source
-  return (await registerProject({ ...setup, path: ins.path, createWorkbench: true, libraryPreambles: await libraryPreambles(), repoPreambles: ins.repoPreambles })).id
+  const made = await registerProject({ ...setup, path: ins.path, createWorkbench: true, libraryPreambles: await libraryPreambles(), repoPreambles: ins.repoPreambles })
+  return { rid: made.id, failed: made.unset ?? [] }
 }
 
 /** 만든 프로젝트에 그림과 참고 자료를 넣는다. 하나가 실패해도 나머지는 넣고, 넣지 못한 것의 이름과 까닭을 돌려준다 */

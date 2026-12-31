@@ -14,11 +14,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import { currentCode } from '@rw/core'
 import type { ModelChoice } from '@rw/core/contract/agentChats'
+import { AcpCompaction } from './acpCompaction.js'
 import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type ToolDecision, type Turn } from './agentChats.js'
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { AGY_ID, agyArgs, agyRepoOk, agyToolDoc } from './agyGuard.js'
 import { AcpConnection, AcpQuiet, QUIET_MS } from './acpConnection.js'
-import { acpGuard, grokMcp, inDir, keptGuard, mergeCall, OPENCODE_ID, OPENCODE_RUNS, type AcpGuard } from './acpGuard.js'
+import { acpGuard, diffCalls, grokMcp, inDir, keptGuard, mergeCall, OPENCODE_ID, OPENCODE_RUNS, type AcpGuard } from './acpGuard.js'
 import { AcpKept, type AcpKeep, type AcpTurn } from './acpKeeper.js'
 import { blocksOf, steerFor, steerWay, type Steer } from './acpSteer.js'
 import { acpShape, type LineEnd, numbered } from './agentKeep.js'
@@ -109,8 +110,9 @@ export function callsOf(tc: Json): AcpCall[] {
   if (kind === 'delete') return (paths.length ? paths : [p]).map((f) => ({ tool: 'Bash', input: { command: `rm ${JSON.stringify(f)}` } }))
   if (kind === 'edit' || kind === 'move') {
     const files = paths.length ? paths : [p]
+    const diffs = diffCalls(raw, tc.content, p); if (diffs) return diffs
     if (typeof raw.content === 'string' && !('old_string' in raw)) return files.map((f) => ({ tool: 'Write', input: { file_path: f, content: raw.content } }))
-    return files.map((f) => ({ tool: 'Edit', input: { file_path: f, old_string: str(raw.old_string) || str(raw.oldString), new_string: str(raw.new_string) || str(raw.newString) || str(raw.patchText) } }))
+    return files.map((f) => ({ tool: 'Edit', input: { file_path: f, old_string: str(raw.old_string) || str(raw.oldString), new_string: str(raw.new_string) || str(raw.newString) || str(raw.patchText) || str(raw.diff) } }))
   }
   if (kind === 'read' || kind === 'search') return [{ tool: kind === 'search' ? 'Grep' : 'Read', input: { file_path: p, ...(kind === 'search' && { pattern: str(raw.pattern) || str(tc.title) }) } }]
   if (kind === 'fetch') return [{ tool: str(raw.query) ? 'WebSearch' : 'WebFetch', input: { url: str(raw.url) || str(raw.prompt) || str(tc.title), query: str(raw.query) } }]
@@ -185,7 +187,7 @@ async function ready(spec: AcpSpec, configDir?: string): Promise<void> {
 
 const INIT = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'emergence-workbench', version: '1' } }
 /** 대화를 여는 Codex에게만: 알림(session/update의 notice)을 받을 수 있다고 알린다. 알리지 않으면 연결부가 경고를 답변 글(agent_message_chunk)로 보낸다 (12/28 피드백) */
-const INIT_NOTICES = { ...INIT, clientCapabilities: { ...INIT.clientCapabilities, session: { notices: {} } } }
+const CODEX_INIT = { ...INIT, clientCapabilities: { ...INIT.clientCapabilities, session: { notices: {}, compaction: {} } } }
 /** 세션을 다시 열 때 Codex가 내는 「X로 기록한 세션을 Y로 이어 간다」. Y는 그 컴퓨터의 Codex 기본 모델이고, 앱이 고른 모델은 그 뒤에 정한다 */
 const RESUME_MODEL = /\bresuming with\b/i
 
@@ -254,7 +256,8 @@ function modelLister(spec: AcpSpec, configDir?: string): () => Promise<ModelChoi
       } finally { clearTimeout(timer); stopChildSurely(proc) }
     })()
     got = { at: Date.now(), list: p }
-    p.catch(() => { got = undefined })
+    // 빈 목록은 기억하지 않는다: 로그인하거나 이은 뒤에도 30분 동안 모델이 보이지 않았다
+    p.catch(() => []).then((l) => { if (!l.length && got?.list === p) got = undefined })
     return p
   }
 }
@@ -380,12 +383,14 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     /** 보류한 알림을 내보낸다 (한 번만): 모델을 정한 뒤, 또는 여는 과정이 실패해 오류로 끝나기 앞에 */
     const release = () => { const held = early; early = undefined; held?.forEach(notice) }
     let steer: Steer | undefined
+    const compactions = new AcpCompaction(out.push, flush)
     const onNotify = (method: string, params: Json) => {
       steer?.note(method, params)
       const u = rec(params.update)
       const kind = str(u.sessionUpdate)
       if (method === 'session/update' && kind === 'notice') { notice(u); return }
       if (method !== 'session/update' || loading) return
+      if (kind === 'compaction_update' && spec.id === 'codex' && sessionId && params.sessionId === sessionId) return compactions.update(str(u.compactionId), u.status)
       const chunk = str(rec(u.content).text)
       // 글을 쓰거나, 거절 뒤에 부른 도구를 해냈으면 스스로 이어 간 것이다. 함께 청한 다른 도구의 사건은 늦게 와도 이어 간 것이 아니다
       if ((kind === 'agent_message_chunk' && chunk) || (str(u.status) === 'completed' && (kind === 'tool_call' || later.has(str(u.toolCallId))))) mute = undefined
@@ -396,10 +401,10 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         if (!kept?.replay) out.push({ type: 'delta', text: chunk })
       } else if (kind === 'agent_thought_chunk' && chunk) thought += chunk
       else if (kind === 'tool_call' && guard && str(u.toolCallId)) {
-        flush()
-        merged.set(str(u.toolCallId), mergeCall(undefined, u, cwd))
-        unseen.add(str(u.toolCallId))
-        if (DONE.has(str(u.status))) { show(str(u.toolCallId)); out.push({ type: 'toolDone', id: str(u.toolCallId) }) }
+        const id = str(u.toolCallId), done = DONE.has(str(u.status))
+        flush(); merged.set(id, mergeCall(undefined, u, cwd)); unseen.add(id)
+        if (done || (spec.id === 'gemini' && u.status === 'in_progress')) show(id) // Gemini는 묻지 않는 도구를 끝날 때까지 더 알리지 않는다
+        if (done) out.push({ type: 'toolDone', id })
       } else if (kind === 'tool_call') {
         flush()
         const c = callsOf(u)[0]!
@@ -470,7 +475,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     const optional = (e: unknown) => { if (e instanceof AcpQuiet) throw e }
     let failure: Error | undefined
     const begin = async () => {
-      const init = rec(await conn.request('initialize', spec.id === 'codex' ? INIT_NOTICES : INIT, quietMs))
+      const init = rec(await conn.request('initialize', spec.id === 'codex' ? CODEX_INIT : INIT, quietMs))
       const caps = rec(init.agentCapabilities)
       images = rec(caps.promptCapabilities).image === true
       steering = rec(rec(init._meta).steering).supported === true
@@ -565,6 +570,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         await steer?.end(str(r.stopReason) === 'end_turn', () => stopping)
         flush()
         if (!stopping && str(r.stopReason) === 'end_turn' && mute !== undefined) out.push({ type: 'notice', warn: true, text: t('앱이 요청을 허락하지 않자 에이전트가 답 없이 끝냈습니다. 이어서 지시할 수 있습니다', 'The agent ended without an answer after the app refused its request. You can send another message') })
+        compactions.end()
         const used = usedModel(r)
         if (used) input.onModel?.({ model: used })
         const reason = str(r.stopReason)

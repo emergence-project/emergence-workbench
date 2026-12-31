@@ -95,7 +95,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
   log({ method: m.method, params: m.params, ...(m.method === 'initialize' && { codexPath: process.env.CODEX_PATH ?? null, node: process.argv[0], geminiKey: process.env.GEMINI_API_KEY ?? null, geminiSettings: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH ?? null }) })
   const reply = (result) => send({ id: m.id, result })
   if (m.method === 'initialize') return reply({ protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, mcpCapabilities: { http: true } } })
-  if (m.method === 'session/new') return reply({ sessionId: 's-new', modes: { currentModeId: 'auto', availableModes: [{ id: 'read-only' }, { id: 'auto' }] }, models: { currentModelId: 'm1', availableModels: [{ modelId: 'm1', name: 'M one' }] } })
+  if (m.method === 'session/new') return reply({ sessionId: 's-new', modes: { currentModeId: 'auto', availableModes: [{ id: 'read-only' }, { id: 'auto' }, { id: 'default' }] }, models: { currentModelId: 'm1', availableModels: [{ modelId: 'm1', name: 'M one' }] } })
   // 새 규약: 모드 · 모델 · 깊이를 설정 칸으로 정하는 세션 (s-opt). set_model · set_mode는 없다
   if (m.params?.sessionId === 's-opt' && (m.method === 'session/load' || m.method === 'session/set_config_option')) {
     if (m.params.configId) opt[m.params.configId] = m.params.value
@@ -103,13 +103,29 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
     const pick = (id, category, values) => ({ id, category, type: 'select', currentValue: opt[id], options: values.map((value) => ({ value, name: value })) })
     return reply({ configOptions: [pick('model', 'model', ['small', 'big']), pick('effort', 'thought_level', opt.model === 'big' ? ['medium', 'high'] : ['low']), { ...pick('mode', 'mode', []), options: [{ group: 'g', name: 'G', options: [{ value: 'read-only', name: 'R' }] }] }] })
   }
-  if (m.method === 'session/load') { update(m.params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OLD' } }); if (m.params.sessionId === 's-warn') update('s-warn', { sessionUpdate: 'notice', severity: 'warning', title: 'This session was recorded with model m1 but is resuming with m0.' }); return reply({}) }
+  if (m.method === 'session/load') {
+    update(m.params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OLD' } })
+    if (m.params.sessionId === 's-compact') update('s-compact', { sessionUpdate: 'compaction_update', compactionId: 'old', status: 'completed' })
+    if (m.params.sessionId === 's-warn') update('s-warn', { sessionUpdate: 'notice', severity: 'warning', title: 'This session was recorded with model m1 but is resuming with m0.' })
+    return reply({})
+  }
   if (m.method === 'session/cancel') return
   if (m.method === 'session/set_model' && m.params.modelId === 'gone') return send({ id: m.id, error: { code: -32603, message: 'Internal error', data: { details: 'Unknown model gone' } } })
   if (m.method !== 'session/prompt') return reply({})
   const sid = m.params.sessionId
   const text = m.params.prompt[0].text
   if (text.includes('did not run')) { update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'went on: ' + text.split('\n')[0] } }); return reply({ stopReason: 'end_turn' }) }
+  if (text.includes('COMPACT_TEST')) {
+    const compact = (compactionId, status) => update(sid, { sessionUpdate: 'compaction_update', compactionId, status })
+    update('other', { sessionUpdate: 'compaction_update', compactionId: 'foreign', status: 'completed' })
+    for (const end of ['failed', 'cancelled']) { compact(end, 'in_progress'); compact(end, end) }
+    compact('one', 'in_progress')
+    compact('one', 'completed')
+    compact('one', 'completed')
+    compact('two', 'completed')
+    compact('missing', 'in_progress')
+    return reply({ stopReason: 'end_turn' })
+  }
   if (text.includes('RESUMED')) update(sid, { sessionUpdate: 'notice', severity: 'warning', title: 'This session was recorded with model m1 but is resuming with m0.' })
   if (text.includes('PUSH')) {
     const r = await ask({ sessionId: sid, toolCall: { toolCallId: 't3', kind: 'execute', title: 'git push', rawInput: { command: ['bash', '-lc', 'git push'] } }, options: [{ optionId: 'allow_once', kind: 'allow_once' }, { optionId: 'cancel', kind: 'reject_once' }] })
@@ -187,6 +203,31 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     expect(log.find((m) => m.method === 'session/set_mode')!.params).toEqual({ sessionId: 's-new', modeId: 'read-only' })
     expect(JSON.stringify(log.find((m) => m.method === 'session/prompt')!.params.prompt)).toContain('BRIEF')
     expect(closed).toBe(true)
+  })
+
+  it('counts only distinct completed Codex compactions from this live session', async () => {
+    const run = acpAgentRunner(ACP_AGENTS.codex, () => undefined)
+    const events = await collect(run(input({ sessionId: 's-compact', prompt: 'COMPACT_TEST' })))
+    expect(logged().find(m => m.method === 'initialize')!.params.clientCapabilities).toMatchObject({ session: { notices: {}, compaction: {} } })
+    const busy = { type: 'status', compacting: true }
+    const idle = { type: 'status', compacting: false }
+    const done = { type: 'compact', auto: true, before: 0 }
+    expect(events.filter(e => e.type === 'status' || e.type === 'compact')).toEqual([busy, idle, busy, idle, busy, done, done, busy, idle])
+  })
+
+  it('stores the two distinct Codex completions and clears the busy state', async () => {
+    const { AgentChats } = await import('./agentChats.js')
+    const { vi } = await import('vitest')
+    const repo = fs.mkdtempSync(path.join(dir, 'compact-'))
+    const codex = acpAgentRunner(ACP_AGENTS.codex, () => undefined)
+    const deps = { dir: repo, runner: codex, others: { codex }, limit: 2, project: () => ({ repo, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} }
+    const chats = new AgentChats(deps)
+    try {
+      const { id } = chats.create({ rid: 'p', text: 'COMPACT_TEST', agent: 'codex' })
+      await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'), { timeout: 5000 })
+      expect(chats.get(id).compacting).toBeFalsy()
+      expect(chats.get(id).items.filter(i => i.kind === 'compact')).toHaveLength(2)
+    } finally { chats.stopAll() }
   })
 
   it('쓴 모델은 답에 적혀 있을 때만 알린다 (12/26): 세션의 지금 모델(설정)로 대신하지 않는다', async () => {
