@@ -416,8 +416,8 @@ describe('「다르게 정하기」 (C50)', () => {
 
 describe('「다르게 정하기」의 말은 개인 저장소에 (2026-12-31)', () => {
   const LINE = `  - 바꿈: ${DAY} · 다르게 정함`
-  const begin = () => {
-    f = fixture({ [SPEC]: text({ judge: JUDGE }) })
+  const begin = (how = '시험') => {
+    f = fixture({ [SPEC]: text({ judge: JUDGE }).replace('하나 (시험)', `하나 (${how})`) })
     const a = f.start()
     return {
       ...a, merged: async () => { for (let i = 0; i < 4; i++) await settle(a.writer) }, first: async () => (await course(a.docs)).judgments[0]!,
@@ -459,6 +459,20 @@ describe('「다르게 정하기」의 말은 개인 저장소에 (2026-12-31)',
     await a.judge('셋째'); await a.merged()
     expect(await a.first()).toMatchObject({ changed: [{ words: '첫째' }, { words: '셋째' }], mine: true })
     expect((await course(a.docs)).lost).toEqual([])
+  })
+  it('누르는 사이 날짜가 바뀌어도 공개 글과 개인 저장소의 원문이 같은 날이라, 「아님」의 이유와 정한 말이 보인다', async () => {
+    const a = begin('사용자 확인'), cond = async () => (await a.docs.list()).docs.find((d) => d.path === SPEC)!.spec!.conditions.list[0]!, { sum } = await cond(), hash = (await a.docs.file(SPEC))!.hash!
+    /** 처음 잴 때만 그날이고, 그 뒤로는 다음 날이다 */
+    const midnight = async (run: () => Promise<unknown>): Promise<void> => {
+      let n = 0
+      Object.defineProperty(f.st, 'later', { configurable: true, enumerable: true, get: () => (n++ ? 86_400_000 : 0) })
+      try { await run() } finally { Object.defineProperty(f.st, 'later', { configurable: true, enumerable: true, writable: true, value: 0 }) }
+    }
+    await midnight(() => a.writer.do({ op: 'judge', path: SPEC, hash, id: 'J1', words: '비밀로 정한 말' }))
+    await midnight(() => a.writer.do({ op: 'reject', path: SPEC, id: 'C1', sum, words: '비밀로 쓴 이유' }))
+    expect(await f.text(a.docs, SPEC)).toMatch(new RegExp(`아님: ${DAY} · 다름[\\s\\S]*바꿈: ${DAY} · 다르게 정함`))
+    expect(await a.first()).toMatchObject({ changed: [{ on: DAY, words: '비밀로 정한 말' }], mine: true })
+    expect((await cond()).rejected).toBe(`${DAY} · 비밀로 쓴 이유`)
   })
   it('글이 바뀌었거나 그 번호가 없으면 공개 글에도 개인 저장소에도 적지 않는다', async () => {
     const a = begin(), hash = (await a.docs.file(SPEC))!.hash!

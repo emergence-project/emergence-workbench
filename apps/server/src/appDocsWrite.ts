@@ -227,8 +227,8 @@ export function appDocsWriter(d: WriteDeps) {
       return had && (await d.docs.list()).prs.error ? had : null
     } catch { return had }
   }
-  /** 적을 글과 그 일. 사용자의 말(keep)이 있으면 원문을 개인 저장소에 먼저 적는다 */
-  const putKept = (cur: DocNow, s: { text: string; step: Step; keep?: readonly Kept[] }) => keepWords(d.talks, cur.path, s.keep ?? [], today(), () => put(cur, s.text, s.step))
+  /** 적을 글과 그 일. 사용자의 말(keep)이 있으면 원문을 개인 저장소에 먼저 적는다. day = 공개 글에 적은 날: 원문은 그 날짜로 찾으므로 여기서 다시 재지 않는다 */
+  const putKept = (cur: DocNow, s: { text: string; step: Step; keep?: readonly Kept[] }, day: string) => keepWords(d.talks, cur.path, s.keep ?? [], day, () => put(cur, s.text, s.step))
 
   async function act(b: Exclude<AppDocWriteBody, { op: 'words' | 'bundle' }>): Promise<AppDocWritten> {
     const day = today()
@@ -246,10 +246,10 @@ export function appDocsWriter(d: WriteDeps) {
     if (isMark(b)) {
       const cur = await need(b.path), s = markStep(b, cur, day), j = jobOn(cur.path)
       const retry = s.text === cur.text && j?.state === 'blocked' && (b.op !== 'confirm' || j.pressed[b.id]) // 막힌 확인을 다시 누름
-      return retry ? choose({ id: j.id, act: 'retry' }) : putKept(cur, { ...s, text: s.again ?? s.text })
+      return retry ? choose({ id: j.id, act: 'retry' }) : putKept(cur, { ...s, text: s.again ?? s.text }, day)
     }
     const cur = await need(b.path, b.from), spec = specOf(cur)
-    if (b.op === 'answer' || b.op === 'answers') return putKept(cur, answerStep(cur, b.op === 'answers' ? b : { path: b.path, todo: b.todo, answers: [{ id: b.id, words: b.words }] }, day))
+    if (b.op === 'answer' || b.op === 'answers') return putKept(cur, answerStep(cur, b.op === 'answers' ? b : { path: b.path, todo: b.todo, answers: [{ id: b.id, words: b.words }] }, day), day)
     if (b.op === 'idea') {
       const text = cur.tab === 'goals' && !cur.source ? approveIdea(cur.text, b.title, b.line, day) : null
       if (text === null) throw missing()
@@ -259,7 +259,7 @@ export function appDocsWriter(d: WriteDeps) {
     if (sha256(cur.text) !== b.hash) return stale(cur)
     if (b.op === 'save' || b.op === 'front' || b.op === 'judge') {
       editable(cur)
-      return putKept(cur, b.op === 'judge' ? judgeStep(cur, b, day) : directStep(cur, b.op === 'save' ? withBody(cur.text, b.body) : front(cur.text, b.fields), b.op, day))
+      return putKept(cur, b.op === 'judge' ? judgeStep(cur, b, day) : directStep(cur, b.op === 'save' ? withBody(cur.text, b.body) : front(cur.text, b.fields), b.op, day), day)
     }
     if (!spec) throw new WorkbenchError(400, t('승인하는 글이 아닙니다', 'This doc is not one to approve'))
     if (b.op === 'approve') {
