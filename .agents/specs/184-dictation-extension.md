@@ -1,0 +1,208 @@
+---
+status: 승인 기다림
+area: [대화]
+goal: 없음
+summary: "받아쓰기가 30초에서 말을 버리지 않게 먼저 고치고, 앱 안에서 인식하는 방식과 비교한 뒤 확장 기능으로 옮길지 정합니다."
+---
+# 184 받아쓰기가 말을 버리지 않게 하고, 앱의 확장 기능으로 옮긴다
+
+## 1. 목표
+
+사용자는 말하던 것을 잃지 않고 글로 받는다. 받아쓰기는 따로 띄우는 보조 프로그램 없이 앱의 확장 기능으로 켜고 쓴다.
+
+## 2. 배경
+
+지금 받아쓰기는 Mac의 보조 프로그램 Workbench Dictation이 녹음하고 인식한다. 이 프로그램은 30초가 지나면 녹음을 폐기하므로, 길게 말하면 말한 것이 모두 사라진다. 앱은 그 전에 알리거나 정지하지 않는다.
+
+## 3. 변경
+
+- **먼저 지금 방식을 고친다(PR 1).** 30초가 되기 직전에 앱이 저절로 정지하고, 그때까지 말한 것을 커서 자리에 넣는다. 말하는 중에 화면이 가려져도 버리지 않고 정지해서 넣는다. 말하는 중에는 앱이 새 버전을 받으려고 화면을 다시 읽지 않는다.
+- **앱 안 방식을 시험한다(PR 2).** 이 컴퓨터에서 도는 공개 모델(whisper.cpp)과 지금 방식을 정확도 · 속도 · 메모리 · 말하는 동안 글이 보이는지로 비교한다. 결과를 보고 사용자가 옮길지 정한다.
+- **옮기기로 하면 선택 확장으로 만든다(PR 3 · PR 4).** 설정 › 확장 기능에서 켠다. 브라우저가 녹음하고 앱 서버가 인식하며, 한 번에 5분까지 말한다. 화면은 시안을 먼저 보인다.
+- **보조 프로그램의 연결은 마지막에 없앤다(PR 5).** 새 방식을 써 본 뒤 사용자가 정한다.
+- 소리는 외부 서비스로 보내지 않고, 인식한 뒤 지우고, 로그에 남기지 않는다.
+- 이번 승인은 PR 1과 PR 2까지다. PR 3부터는 비교 결과로 이 명세를 고쳐 다시 승인받는다.
+
+## 4. 정할 것
+
+- Q1. 답 기다림
+
+## 5. 위험
+
+- 저절로 정지하는 때가 보조 프로그램의 30초보다 늦으면 말이 여전히 사라진다. 실제 Mac에서 확인한다.
+- 앱 안 방식은 지금보다 덜 정확하거나, 말하는 동안 글이 보이지 않을 수 있다. 그래서 옮기기 전에 비교한다.
+- 고위험 파일과 잠긴 글은 고치지 않는다.
+
+## 6. 확인할 것
+
+- 30초 넘게 말해도 글이 들어오는지(C3).
+- 비교 결과를 읽고, 옮길지 정한다(C7).
+
+## 7. 작업 계획
+
+- PR 1: 30초 전에 저절로 정지
+- PR 2: 인식 방식 비교
+- PR 3: 확장과 서버의 인식
+- PR 4: 앱 안 녹음 화면
+- PR 5: 보조 프로그램의 연결 없애기
+
+차례대로 한다. PR 1과 PR 2는 서로 기다리지 않아도 된다. PR 3은 사용자가 옮기기로 정하고 이 명세를 다시 승인한 뒤, PR 5는 사용자가 없애기로 정한 뒤에만 시작한다.
+
+**PR 1. 30초 전에 저절로 정지.** 앱만 고친다. 보이는 모양은 바꾸지 않으므로 시안이 필요 없다. 고칠 곳은 `apps/web/src/VoiceInput.tsx`의 부품 `VoiceInput`이다.
+- 첫 `recording` 신호를 받은 때부터 27초가 지나면 지금의 `stop()`을 부른다. 손으로 정지했을 때와 같은 길로 `review` 신호의 글이 들어간다. 27초는 여유 3초를 둔 첫값이다. C3에서 모자라면 줄인다.
+- 앱의 제한 시간 65초는 지금 연결할 때부터 센다. 모델 준비나 Mac의 확인 창이 오래 걸리면 말하는 도중에 끝나고, 말한 것이 사라진다. 녹음이 시작될 때 다시 세고, 정지할 때 다시 센다.
+- 녹음 중에 화면이 가려지면(`visibilitychange`) 버리지 않고 `stop()`을 부른다. 인식한 글은 화면이 가려진 채로도 넣는다. 녹음이 시작되기 전에 가려지면 지금처럼 그만둔다. 가려진 채로 녹음을 이어 가지는 않는다.
+- 주소가 바뀌거나(`hashchange`) 쪽이 닫히면(`pagehide`) 지금처럼 버린다. 넣을 입력란이 사라지기 때문이다.
+- 녹음하거나 인식하는 동안 저절로 다시 읽기를 미룬다. `apps/web/src/unsent.ts`의 `draftSource`에 「받아쓰는 중」을 한 번 등록하면 `AppUpdate.tsx`의 `holdsWork()`가 그대로 센다. `AppUpdate.tsx`는 고치지 않는다.
+- 소개의 대화 입력란 절에서 「30초 안에 네모로 정지하면」을 새 동작으로 고친다(한국어와 영어).
+
+**PR 2. 인식 방식 비교.** 앱의 동작은 바꾸지 않는다. 시험 문장과 스크립트와 결과 글만 올린다.
+- 비교하는 것은 지금의 보조 프로그램과, whisper.cpp의 `whisper-cli` + 모델 `large-v3-turbo-q5_0`이다. 까닭은 「참고 › 비교한 방식」에 있다.
+- 프로그램과 모델(547 MiB)은 사용자에게 먼저 묻고 받는다. `brew install whisper.cpp`로 설치한다. 모델은 저장소 밖의 임시 폴더에 둔다.
+- 시험 문장은 스무 개다. 보통 한국어 · 물리 용어(영어가 섞인 말 포함) · 숫자와 단위를 고루 넣는다. 새로 지어 쓰고, 실제 연구의 글을 쓰지 않는다. 5초 · 15초 · 25초쯤 걸리는 길이를 섞는다.
+- 사용자가 같은 문장을 두 번 읽는다. 한 번은 보조 프로그램으로, 한 번은 소리 파일로 녹음한다. 보조 프로그램은 제 마이크로만 듣기 때문에 같은 소리를 넣을 수 없다. 이 차이를 결과에 적는다.
+- 소리 파일은 macOS의 `afconvert`로 16 kHz · 한 채널 · 16비트 WAV로 바꾼다.
+- 재는 것: 띄어쓰기를 뺀 글자 오류율(CER), 용어와 단위를 맞힌 수, 정지부터 글이 나올 때까지의 시간(처음과 다음), 가장 많이 쓴 메모리(`/usr/bin/time -l`), 말하는 동안 글이 보이는지. 숫자를 한글로 적은 것은 따로 센다.
+- 용어를 앞글(prompt)로 주었을 때와 주지 않았을 때를 함께 잰다.
+- 옮기기를 권하는 기준: 글자 오류율과 용어 · 단위가 지금 방식보다 나쁘지 않고, 20초를 말한 뒤 3초 안에 글이 나온다. 이 수는 제안이고, 정하는 것은 사용자다.
+- 정확도가 모자라면 Qwen3-ASR을, 말하는 동안의 글이 꼭 필요하면 Apple의 SpeechAnalyzer를 다음 후보로 같은 문장에 재고 결과에 더한다.
+- 소리 파일과 인식 결과의 원문은 올리지 않는다. 수와 시험 문장만 올리고, 소리 파일은 끝나면 지운다.
+- 끝나면 사용자에게 셋을 묻는다: 옮길지, 어느 모델로 할지, 말하는 동안 글이 보이지 않아도 되는지. 답으로 이 명세를 고친다.
+
+**PR 3. 확장과 서버의 인식(초안).** 화면은 설정 › 확장 기능의 줄과 상세뿐이다. 상세(모델 없음 · 받는 중 · 받음 · 프로그램 없음)는 시안을 먼저 보인다.
+- 확장의 이름은 「받아쓰기」, id는 `dictation`, 단계는 「실험」이고 처음에는 꺼져 있다(`installedByDefault: false`). 등록하는 꼴은 기계 검증과 에이전트 제안을 따른다.
+- 인식은 녹음 하나마다 `whisper-cli`를 한 번 돌린다. 끝나면 프로세스가 사라지므로 모델이 메모리에 남지 않고, 포트도 열지 않는다. 모델을 여는 시간 때문에 PR 2의 기준을 넘을 때만 `whisper-server`를 띄워 두고, 5분 쉬면 끈다.
+- 한 번에 하나만 인식한다. 제한 시간을 두고, 요청이 끊기거나 앱이 꺼지면 프로세스도 끝낸다. 앱이 띄운 프로세스를 거두는 길은 `apps/server/src/childStop.ts`의 `ownChild`에 있다.
+- 받기 · 지우기 · 인식은 사용자의 화면에서 온 요청만 받는다. 에이전트의 요청은 기계 검증의 `userOnly`처럼 거절한다.
+- `whisper-cli`는 사용자가 Homebrew로 설치한다. 앱은 정해진 자리(`/opt/homebrew/bin` 등)에서 찾고, 없으면 설치 명령을 보인다. 앱이 스스로 설치하지 않는다.
+- 모델은 사용자가 확장의 상세에서 「모델 받기」를 누를 때만 받는다. 받기 전에 크기와 받는 곳을 보인다. 주소의 판을 고정하고 해시를 확인한 뒤 제자리로 옮긴다. 본보기는 `apps/server/src/codexCli.ts`의 `installCodex`다. 앱의 설정 폴더 안에 두고, 연구 저장소와 동기화 폴더에는 두지 않는다. 지우기도 사용자가 누를 때만 하고, 받은 모델 파일만 지운다.
+- 소리는 `application/octet-stream`으로 받는다. 이 요청에만 5분 분량(16 kHz · 16비트 · 한 채널로 약 9.6 MB)에 맞춘 크기 한도를 둔다. 앱의 기본 한도는 5 MB다.
+- 소리를 파일로 적어야 하면 사용자만 읽는 임시 파일(0600)에 적고, 성공 · 실패 · 취소 모두에서 지운다. 앱이 켜질 때 남은 임시 파일도 지운다. 소리와 인식한 글은 로그와 오류 기록에 남기지 않는다.
+- Q1이 「서버 Mac만 먼저」면 서버가 `apps/server/src/hostGuard.ts`의 `sameComputer()`로 다른 기기의 요청을 거절한다.
+
+**PR 4. 앱 안 녹음 화면(초안).** 시안을 먼저 보이고, 사용자가 고른 뒤 만든다.
+- 시안에 담을 것: 녹음 중(지난 시간과 남은 시간), 인식 중, 인식 실패와 「다시 인식」, 마이크 권한 없음, 모델 없음.
+- 녹음은 `getUserMedia`와 `AudioWorklet`으로 16 kHz · 한 채널 PCM을 모아 WAV로 만든다. 서버에서 소리 형식을 바꾸는 프로그램(ffmpeg)이 필요 없다.
+- 5분이 되면 PR 1처럼 저절로 정지하고 넣는다. 소리는 인식이 끝날 때까지 그 창의 메모리에 두어, 실패하면 다시 인식한다.
+- 녹음을 맡는 부분만 바꾼다. 커서 · 넣기 · 교정 후보(`useVoiceEditor`, `reviewedEdit`, `voiceChoices`)는 그대로 쓴다.
+- 본체는 확장의 폴더를 직접 부르지 않는다. 화면의 등록부(`apps/web/src/plugins/index.tsx`)에 「입력란의 마이크」 자리를 하나 열고, 확장이 그 자리에 녹음 부분을 낸다. 새 자리도 시안과 함께 승인받고 디자인 기준의 「확장의 자리」에 적는다.
+- 확장을 켜면 앱 안 방식을, 끄면 지금 방식을 쓴다. PR 5 전까지 돌아갈 길을 남긴다.
+- 브라우저로 여는 앱을 먼저 맞춘다. 설치 파일로 까는 앱(Tauri 창)은 `desktop/src-tauri/Info.plist`에 마이크 사용 설명(`NSMicrophoneUsageDescription`)이 없어 마이크가 열리지 않을 수 있다(추정). 함께 맞출지는 다시 승인받을 때 정한다.
+- Q1에서 다른 기기까지 정했으면 이 PR에서 그 기기의 마이크도 연다. 소리는 Tailscale 안에서만 오간다. 폰까지면 폰의 시안을 따로 보이고, PR을 나눌지 다시 승인받을 때 정한다.
+
+**PR 5. 보조 프로그램의 연결 없애기(초안).** `apps/web/src/voicePair.ts`와 ws 연결 코드, ＋ 메뉴의 켜기 · 끄기와 예시를 없앤다. 켜기는 설정 › 확장 기능 한 곳에만 남는다. 보조 프로그램 자체를 Mac에서 지우는 방법은 사용자에게 알리고, 앱이 지우지 않는다.
+
+## 8. 완료 조건
+
+PR 1
+- C1. 정지를 누르지 않아도 녹음을 시작하고 27초 뒤에 정지 신호가 한 번만 가고, 돌아온 글이 커서 자리에 들어간다. (시험)
+- C2. 확인이 40초 걸린 뒤 27초를 말해도 앱의 제한 시간으로 끝나지 않는다. 녹음 중에 화면이 가려지면 정지하고 글이 들어간다. 녹음 · 인식 중에는 입력란이 비어 있어도 앱이 화면을 저절로 다시 읽지 않는다. (시험)
+- C3. 실제 Mac에서 40초 동안 이어 말하면 저절로 정지하고, 그때까지의 글이 들어온다. (사용자 확인)
+  - 해 보기: 대화 입력란의 마이크를 누르고 40초 동안 말한다 · 화면 #/agent
+- C4. 지금의 동작이 그대로다: 커서 자리에 넣기, 정지해도 보내지 않기, 교정 후보와 원래 표기로 되돌리기, × · Esc로 취소하면 원래 글 그대로, 그사이 글이나 주소가 바뀌었으면 넣지 않기. (시험)
+
+PR 2
+- C5. 결과 글에 두 방식의 글자 오류율, 용어 · 단위를 맞힌 수, 시간, 메모리, 말하는 동안 글이 보이는지와 재는 방법이 있고, 다른 사람이 다시 잴 수 있다. (시험: 스크립트를 다시 돌림)
+- C6. 올린 파일에 소리, 인식 결과의 원문, 실제 연구의 이름이 없다. (시험: 바뀐 파일 목록)
+- C7. 사용자가 결과를 보고 옮길지 정했고, 이 명세가 그 결과로 고쳐졌다. (사용자 확인)
+
+PR 3부터 (다시 승인받을 때 확정한다)
+- C8. 새 설치에서 확장은 꺼져 있다. 켜고 「모델 받기」를 누르기 전에는 아무것도 내려받지 않는다. 해시가 다르면 쓰지 않는다. (시험)
+- C9. 인식이 끝나거나 실패하거나 취소되면 소리 파일과 프로세스가 남지 않는다. 로그와 오류 기록에 소리와 글이 없다. (시험)
+- C10. 확장을 끄면 API가 404이고 마이크는 지금 방식으로 돌아간다. 받은 모델은 남는다. (시험)
+- C11. Q1에서 정한 기기에서만 인식 요청을 받는다. (시험)
+- C12. C4의 동작이 앱 안 방식에서도 그대로다. (시험)
+- C13. 5분까지 말할 수 있고, 다 되면 저절로 정지해 넣는다. 인식이 실패해도 다시 말하지 않고 다시 인식한다. (시험)
+- C14. 화면이 승인받은 시안과 같다. 밝은 화면과 어두운 화면, 좁은 화면에서 넘치지 않는다. (그림)
+- C15. 사용자가 보조 프로그램을 끄고 확장만으로 받아쓴다. (사용자 확인)
+  - 해 보기: 확장을 켜고 대화 입력란에서 1분 넘게 말한다 · 화면 #/settings/features/dictation
+- C16. 보조 프로그램에 연결하는 코드와 켜는 메뉴가 없고, 소개도 새 방식만 적는다. (시험)
+
+## 9. 하지 않을 것
+
+- 보조 프로그램의 코드를 고치거나 30초를 늘리는 일. 소스를 찾지 못했다.
+- 소리를 외부 인식 서비스로 보내는 일. 브라우저의 기본 음성 인식도 쓰지 않는다.
+- 인식한 글을 저절로 보내거나 저절로 교정하는 일.
+- 정지한 뒤 녹음을 저절로 다시 시작하는 일.
+- 소리를 보관하거나, 여러 사람의 말을 가르거나, 녹음 파일을 올려 글로 바꾸는 일.
+- 이름 · 찾기 같은 한 줄 칸과 코드 · 설정 칸에 마이크를 더하는 일.
+- 새 npm 패키지를 더하는 일. 꼭 필요하면 사용자에게 먼저 묻는다.
+
+## 10. 건드릴 영역
+
+- PR 1: `apps/web/src/VoiceInput.tsx`, `scripts/shots/feedback-voice.mjs`, `docs/about/agents/chat-input.md`. 시험하기 쉽게 시간 계산을 나누면 `apps/web/src/dictation.ts`와 `apps/web/src/dictation.test.ts`
+- PR 2: `scripts/dictation-trial.mjs`(새 파일), `.agents/notes/dictation-trial.md`(새 파일), `.agents/specs/184-dictation-extension.md`
+- PR 3의 형식: `packages/core/src/plugins/dictation/index.ts`(새 파일), `packages/core/src/contract/dictation.ts`(새 파일)
+- PR 3의 서버: `apps/server/src/plugins/dictation/index.ts`, `apps/server/src/plugins/dictation/transcribe.ts`, `apps/server/src/plugins/dictation/model.ts`, `apps/server/src/plugins/dictation/dictation.test.ts`(모두 새 파일), `apps/server/src/plugins/index.ts`, `apps/server/src/plugins.test.ts`(확장의 목록을 확인하는 시험)
+- PR 3의 화면: `apps/web/src/plugins/dictation/index.tsx`, `apps/web/src/plugins/dictation/DictationSettings.tsx`(새 파일), `apps/web/src/plugins/index.tsx`, `apps/web/src/FeatureSettings.tsx`, `apps/web/src/uiNames.en.json`
+- PR 3의 소개: `docs/about/ext/dictation.md`(새 파일), `docs/about/ext/core-and-extensions.md`, `docs/about/settings/plugins.md`, `docs/about/index.yaml`
+- PR 4: `apps/web/src/plugins/dictation/Recorder.tsx`(새 파일), `apps/web/src/VoiceInput.tsx`, `apps/web/src/voiceInput.css`, `apps/web/src/plugins/index.tsx`, `packages/core/src/plugins/manifest.ts`, `.agents/design/design-system.md`, `docs/about/agents/chat-input.md`, `docs/about/feedback/leaving-feedback.md`, `docs/about/design/parts.md`, `scripts/shots/feedback-voice.mjs`
+- PR 5: `apps/web/src/VoiceInput.tsx`, `apps/web/src/voicePair.ts`, `apps/web/src/voicePair.test.ts`, `apps/web/src/dictation.ts`, `apps/web/src/ChatComposer.tsx`, `apps/web/src/composerMic.test.tsx`, `docs/about/agents/chat-input.md`
+- PR마다 고친 소개 절의 조각 `apps/web/src/about/prs/`
+- 고위험: 없음
+
+저장 정리(`storageUnits.ts` 등), 앱 열쇠(`appKey.ts`), 격리, CI와 검사 스크립트는 고위험이라 건드리지 않는다. 모델의 크기는 저장 정리 화면이 아니라 확장의 상세에 보인다. 고위험 파일을 고쳐야만 되면 멈추고 묻는다.
+
+## 11. 참고
+
+### 앱 밖 에이전트가 지킬 것
+
+- 시작할 때 `AGENTS.md`, `.agents/rules/`, 이 명세를 읽고 `pnpm agent:dev-status 184`로 겹치는 일을 본다. 「승인」 칸에 승인한 날짜가 없으면 시작하지 않는다.
+- 최신 `origin/main`에서 `codex/184-…` 새 브랜치를 만들고, 빈 커밋으로 초안 PR을 먼저 연다. PR 하나에 단위 하나만 담는다. 설명에 `명세: .agents/specs/184-dictation-extension.md · PR 1`처럼 한 줄을 적고, 칸은 `.agents/forms/pull-request.md`를 따른다.
+- 파일을 고치기 전에 `pnpm agent:about <파일>`로 소개 절을 읽는다. 동작이 바뀌면 소개를 같은 PR에서 고친다.
+- 화면이 바뀌면 만들기 전에 시안을 사용자에게 보이고 답을 기다린다. 화면의 말과 부품은 스킬 `rw-guide-consistency`와 `.agents/design/design-system.md`를 따른다.
+- 올리기 전에 `pnpm type-check`와 `pnpm test`를 돌린다. 화면을 바꿨으면 `pnpm shots`도 돌리고 그림을 본다. 받아쓰기의 브라우저 시험은 `scripts/shots/feedback-voice.mjs`다. 이 시험은 보조 프로그램의 연결을 흉내 내므로 실제 마이크가 필요 없다.
+- **스스로 합치지 않는다.** 자동 합치기도 켜지 않는다. CI가 통과하면 초안을 풀고 사용자에게 알린다. 승인과 「확인함」은 사용자만 적는다.
+- 저장소는 공개다. 실제 연구 이름, 사람 이름, 이메일, 이 컴퓨터의 경로, 사용자의 말 원문을 코드 · 커밋 · PR에 적지 않는다. 사용자에게 물은 것은 자기 대화에서 묻고, 명세에는 정한 결과만 적는다.
+- 사용자가 쓰고 있는 앱을 멈추거나 다시 켜지 않는다. 확인은 예제 모드(`pnpm dev`)에서 한다. 마이크는 지금 `http://127.0.0.1:5174`에서만 보이므로, 실제 녹음은 합친 뒤 사용자가 확인한다.
+
+### 지금 코드에서 확인한 것 (main `09c235fa`)
+
+- `apps/web/src/VoiceInput.tsx`는 `ws://127.0.0.1:51749`에 프로토콜 `workbench-dictation-v1`로 연결한다. 받는 신호는 `ready` · `loading` · `recording` · `final` · `review` · `error` · `cancel`이고, 앱이 보내는 것은 시작 · 짝짓기 · `example` · `stop`이다.
+- `cancel` 신호를 받으면 앱은 아무 말 없이 받아쓰기를 닫는다. 연결이 먼저 끊기면 보조 프로그램을 열라는 오류를 보인다. 30초에 어느 쪽이 오는지는 확인하지 못했다.
+- 녹음은 ×, Esc, `visibilitychange`(가려짐), `hashchange`, `pagehide`, 연결 끊김, 연결부터 65초에서 버려진다.
+- `AppUpdate.tsx`의 `holdsWork()`는 저장하지 않은 고침(`anyPending`)과 보내지 않은 글(`anyUnsent`)만 본다. 녹음은 세지 않는다. 그래서 입력란이 비어 있으면 녹음 중에도 화면을 다시 읽을 수 있다. 서버가 새 버전으로 다시 켜진 것을 알게 된 때는 바로, 화면만 바뀐 새 버전은 마지막 입력에서 1분이 지난 때다. 코드를 읽어 확인했고, 실제로 일으켜 보지는 않았다.
+- 켜기는 브라우저 저장소의 `rw-local-voice`(`apps/web/src/dictation.ts`)와 대화 입력란의 ＋ 메뉴에 있다. 설정 › 확장 기능에는 없다.
+- 짝짓기(`voicePair.ts`)는 안전한 주소에서만 되는 `crypto.subtle`을 `http://127.0.0.1:5174`에서 이미 쓴다. 같은 조건인 `getUserMedia`도 이 주소에서 될 것으로 본다(추정, PR 4에서 확인).
+- 폰은 `tailscale serve`의 https 주소로 연다. 안전한 주소라 마이크를 쓸 조건은 맞는다. 실제로는 확인하지 않았다.
+- 서버의 기본 로그는 꺼져 있다(`apps/server/src/app.ts`의 `logger: false`). 500 오류만 주소와 오류 글을 적으므로, 인식한 글을 주소나 오류 글에 넣지 않는다.
+- 앱의 쪽에는 마이크를 막는 머리(`Permissions-Policy`, CSP)가 없다.
+
+### 비교한 방식
+
+| 방식 | 한국어 · 용어 | 라이선스 | 크기 · 메모리 | 판단 |
+|---|---|---|---|---|
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) + [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | 한국어 됨. 용어를 앞글(prompt)로 줄 수 있음 | 둘 다 MIT | `q5_0` [547 MiB](https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md). `q5_0`의 메모리는 미확인 | **권함.** 파이썬 없이 명령 하나로 돌고 Apple Silicon의 GPU를 쓴다 |
+| [Qwen3-ASR](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) 0.6B · 1.7B | 한국어 됨. 용어를 주는 공식 방법은 모델 쪽에 없음 | Apache-2.0 | 0.6B · 1.7B. 1.7B는 한 Mac 시험에서 최대 2.43 GiB | 다음 후보. 공식 실행은 파이썬과 CUDA의 예이고, Mac에서는 다른 사람이 옮긴 [MLX 판](https://github.com/moona3k/mlx-qwen3-asr/)을 써야 한다 |
+| Apple [SpeechAnalyzer](https://developer.apple.com/documentation/speech/speechanalyzer) | [소개 글](https://blog.addpipe.com/apple-speechanalyzer-api/)은 한국어가 된다고 적음. [DictationTranscriber](https://developer.apple.com/documentation/speech/dictationtranscriber)는 용어 목록을 받음 | macOS에 든 기능 | 모델을 macOS가 맡음. 메모리 미확인 | 다음 후보. macOS 26부터이고, 브라우저에서 부를 수 없어 Swift 프로그램을 따로 만들고 배포해야 한다 |
+| [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) | 한국어 됨 | 코드는 MIT, 모델은 따로 정한 라이선스 | 양자화 약 241 MB | 고르지 않음. 가볍지만 아래 시험에서 한국어 오류가 가장 많다 |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | 고르는 모델에 따름 | Apache-2.0 | 모델에 따름 | 고르지 않음. Node.js에서 되지만 새 패키지가 필요하다 |
+| 브라우저의 [SpeechRecognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) | 브라우저에 따름 | 해당 없음 | 없음 | 쓰지 않음. 기본으로 소리를 웹 서비스에 보낸다 |
+
+- 한국어 글자 오류율(낮을수록 좋다). 모두 다른 사람이 FLEURS의 읽는 글로 잰 작은 시험이고, 물리 용어와 단위의 결과는 찾지 못했다.
+  - [Mac 시험](https://whispernotes.app/blog/qwen3-asr-vs-whisper)(약 150문장, 2026-08): turbo 4.25%, Qwen3-ASR 1.7B 3.54%, SenseVoice Small 7.85%. 앞의 둘은 오차 범위 안이라고 적었다. 최대 메모리는 turbo 1.87 GiB(양자화 여부는 확인하지 못함), Qwen3-ASR 1.7B 2.43 GiB다.
+  - [CPU 시험](https://github.com/zkaelxz/U00/pull/740)(60문장, 2026-10): turbo 4.60%, large-v3 4.08%, Qwen3-ASR 1.7B 3.34%. turbo의 글자 오류 124개 가운데 약 105개가 숫자나 영어가 든 문장에서 나왔다. 숫자와 단위를 PR 2에서 따로 세는 까닭이다.
+- 모델의 표에 적힌 `large-v3-turbo-q5_0`의 SHA-1은 `e050f7970618a659205450ad97eb95a18d69c9ee`다. 받을 때 이 값과 맞춘다.
+- [Homebrew의 whisper.cpp](https://formulae.brew.sh/formula/whisper.cpp)는 1.9.6이고 MIT다. `whisper-cli`가 들어 있다. `whisper-server`는 쪽의 글과 설치 스크립트가 서로 달라, 들어 있는지 확인하지 못했다.
+
+### 고르지 않은 안
+
+- 30초마다 정지하고 저절로 다시 녹음하기. 이어지는 자리에서 말이 잘리고, 사용자가 모르는 사이에 녹음이 이어질 수 있다.
+- 인식 서버를 늘 띄워 두기. 빠르지만 쉬는 동안에도 메모리를 쓰고, 열쇠 없는 포트가 이 컴퓨터에 하나 더 열린다.
+- 앱에 인식 프로그램과 모델을 함께 넣기. 쓰지 않는 사람의 앱도 커진다.
+
+### 확인하지 못한 것
+
+- 보조 프로그램의 소스와, 앱에서 나눈 까닭은 미상이다. 이 저장소와 문서, #2305의 설명에서 찾지 못했다. 30초에 폐기한다는 것은 그 프로그램의 확인 창 글에서 알았다.
+- 보조 프로그램이 30초를 세기 시작하는 때와, 쓰는 인식 모델.
+- `whisper-cli`가 소리를 파일 없이 받을 수 있는지, 앞글을 주는 옵션의 이름. PR 2에서 `whisper-cli --help`로 본다.
+- `large-v3-turbo-q5_0`의 메모리와 모델을 여는 시간. PR 2에서 잰다.
+- Whisper가 조용한 녹음에서 없는 말을 적는지. PR 2에서 조용한 녹음 하나를 더해 본다.
+
+다시 볼 때: PR 2의 결과가 나왔을 때.
+
+## 12. 승인
+
+승인 전.
+
+견줌: 2026-12-31 · 389bf1fd2fa928f3de2e361ac6379746e527a413 · 글 `170006189d2e87` · 빠짐 — PR 2에서 사용자가 whisper.cpp와 547 MiB 모델을 받고 시험 문장 스무 개를 두 번 녹음해야 한다는 것과, 비교 대상이 Qwen3-ASR · SpeechAnalyzer까지 늘 수 있다는 것이 「승인할 내용」에 없음

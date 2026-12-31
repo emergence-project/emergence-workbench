@@ -12,6 +12,8 @@ import { TitleText } from './parts/cardParts'
 import { Banner } from './parts/Banner'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { cx } from './parts/cx'
+import { MoreMenu } from './parts/MoreMenu'
+import { Tag } from './parts/Tag'
 import { usePhone } from './phoneLayout'
 import { useScreenBar } from './phone/screen'
 import { go, type StudyView } from './router'
@@ -19,6 +21,7 @@ import { ScreenInfo } from './ScreenInfo'
 import { store } from './store'
 import { AddLine, Bar, Mark, percent } from './StudyParts'
 import { startTalk, studyChanged, useStudyChanged, useStudyTalks } from './studyData'
+import { topicItems } from './StudyActions'
 import { OutlineDialog, TopicDialog } from './StudyDialogs'
 import { AdjustView, TalkPanel } from './StudyTalk'
 import { AboutView, ChapterView, ItemRow, PlanView, RefsView, type TopicActs } from './StudyViews'
@@ -26,6 +29,8 @@ import { chapterBody, chapterName, dayName, dueLeft, dueName, groupsOf, itemsOf,
 
 const FOLD_KEY = 'rw-study-top-folded'
 const VIEW_NAME: Record<StudyView, string> = { about: t('주제 설명', 'About this topic'), refs: t('참고 자료', 'References'), plan: t('읽을 것과 할 일', 'Reading and to-dos'), outline: t('목차 조율', 'Adjust the outline') }
+/** 이 주제를 지운 뒤 가는 곳 */
+const leave = () => go({ page: 'study', list: true })
 /** 위의 칸에 보이는 남은 것의 수 */
 const TOP = 2
 
@@ -58,7 +63,7 @@ export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: stri
   const openChapter = (i: number) => go({ page: 'study', book: id, chapter: i + 1 })
   const openView = (v: StudyView) => go({ page: 'study', book: id, view: v })
   const title = !book ? '' : !detail ? book.title : typeof sel === 'number' ? book.chapters[sel]!.title : VIEW_NAME[sel]
-  useScreenBar(phone && book ? { title, items: detail ? [] : [{ label: t('이름 · 날짜 수정', 'Edit name and date'), ui: '공부 주제 고치기', onClick: () => setDialog('edit') }] } : null)
+  useScreenBar(phone && book ? { title, items: detail ? [] : [{ label: t('이름 · 날짜 수정', 'Edit name and date'), ui: '공부 주제 고치기', onClick: () => setDialog('edit') }, ...topicItems(book, leave)] } : null)
 
   if (error && !book) return <div className="st-main"><Banner danger>{t(`읽지 못했습니다: ${error}`, `Could not read: ${error}`)}</Banner></div>
   if (!book) return <div className="st-main"><div className="cn-loading">{t('읽는 중…', 'Reading…')}</div></div>
@@ -128,8 +133,9 @@ function Head({ book, phone, folded, onFold, onEdit }: { book: StudyBook; phone:
   return (
     <header className="st-head" data-ui="공부 주제 머리">
       {/* 폰은 상단바가 제목이고, 고치기는 상단바의 ⋯에 있다 */}
-      {!phone && <h2 className="st-h st-book-h"><span className="st-h-name">{book.title}</span><span className="sp" />
-        <IconButton data-ui="공부 주제 고치기" data-tip={t('이름 · 날짜 수정', 'Edit name and date')} aria-label={t('이름 · 날짜 수정', 'Edit name and date')} onClick={onEdit}>{Icon.pencil}</IconButton></h2>}
+      {!phone && <h2 className="st-h st-book-h"><span className="st-h-name">{book.title}</span>{book.archived && <Tag>{t('보관', 'Archived')}</Tag>}<span className="sp" />
+        <IconButton data-ui="공부 주제 고치기" data-tip={t('이름 · 날짜 수정', 'Edit name and date')} aria-label={t('이름 · 날짜 수정', 'Edit name and date')} onClick={onEdit}>{Icon.pencil}</IconButton>
+        <MoreMenu ui="공부 주제 메뉴" tip={t('보관 · 삭제', 'Archive, delete')} items={topicItems(book, leave)} /></h2>}
       {book.summary ? <p className="st-sum">{book.summary}</p> : <TextButton sm muted className="st-sum-add" onClick={onEdit}>＋ {t('설명 적기', 'Describe this topic')}</TextButton>}
       {n > 0 && <div className="st-meta">
         <span className="st-prog"><Bar value={percent(done, n)} />{t(`${done}/${n}장`, `${done}/${n} ch.`)}</span>

@@ -8,11 +8,14 @@ import { VoiceSuggestions } from './VoiceSuggestions'
 import { IconButton } from './parts/Button'
 import { applyEdit } from './listInput'
 import { bulletsToMarkdown } from '@rw/core'
+import { voiceCommand } from './voicePair'
 import './voiceInput.css'
 
 type Frame = {
   phase: 'ready' | 'loading' | 'recording' | 'final' | 'review' | 'error' | 'cancel'
   text?: string
+  challenge?: string
+  paired?: boolean
   level?: number
   fix?: string
 }
@@ -76,7 +79,7 @@ function Microphone({ start, disabled }: { start: () => void; disabled: boolean 
   const authorized = useSyncExternalStore(disabled ? idle : subscribe, () => allowed, denied)
   return <IconButton className="voice-mic" muted={!authorized} type="button" disabled={disabled}
     data-tip={authorized ? t('받아쓰기 · 최대 30초','Dictate · 30 seconds') : t('받아쓰기 · 마이크 권한 필요 또는 보조 앱 꺼짐','Dictate · Check permission or companion')}
-    aria-label={t('받아쓰기','Dictate')} onMouseDown={event => event.preventDefault()} onClick={start}>{Icon.mic}</IconButton>
+    aria-label={t('받아쓰기','Dictate')} onMouseDown={event => event.preventDefault()} onClick={event => { if (event.isTrusted) start() }}>{Icon.mic}</IconButton>
 }
 
 type Cursor = {
@@ -225,6 +228,7 @@ function VoiceInput({ target, note, finish }: { target: Capture; note: boolean; 
     socket.current = ws
     let done = false
     let recording = false
+    let requested = false
     const cancel = () => { done = true; ws.close(); latest.current() }
     const hidden = () => { if (document.hidden) cancel() }
     const fail = () => {
@@ -239,7 +243,15 @@ function VoiceInput({ target, note, finish }: { target: Capture; note: boolean; 
       if (done) return
       let f: Frame
       try { f = JSON.parse(event.data) } catch { fail(); return }
-      if (f.phase === 'ready') { ws.send(example ? 'example' : 'start'); return }
+      if (f.phase === 'ready') {
+        if (requested || document.hidden || !onLocalMac()) { cancel(); return }
+        requested = true
+        if (example) { ws.send('example'); return }
+        void voiceCommand(f).then(command => {
+          if (!done && !document.hidden && ws.readyState === WebSocket.OPEN) ws.send(command)
+        }).catch(fail)
+        return
+      }
       if (f.phase === 'cancel') { cancel(); return }
       recording = f.phase === 'recording'
       if (recording) {

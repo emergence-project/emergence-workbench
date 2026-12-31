@@ -165,6 +165,42 @@ describe('study books (공부, library study/<id>.yaml)', () => {
     expect((await get('/api/library/study/exam')).due).toMatchObject(due)
     expect(YAML.parse(fs.readFileSync(path.join(lib, 'study/exam.yaml'), 'utf8')).due).toEqual(due)
   })
+  it('archives a topic without touching its other fields, and takes it out again', async () => {
+    rich()
+    const before = file(), post = (archived: boolean) => app.inject({ method: 'POST', url: '/api/library/study/exam/archive', payload: { archived } })
+    expect((await post(true)).json().archived).toBe(true)
+    expect(file()).toEqual({ ...before, archived: true })
+    expect((await get('/api/library/study')).books[0].archived).toBe(true)
+    // 다른 칸을 고쳐도 보관은 그대로
+    expect((await put({ summary: 'S' })).json().archived).toBe(true)
+    expect('archived' in (await post(false)).json()).toBe(false)
+    expect(file()).toEqual({ ...before, summary: 'S' })
+    expect((await get('/api/library/study')).books[0].archived).toBeUndefined()
+  })
+  it('moves a deleted topic to the trash and restores it, beside a new topic with the same id', async () => {
+    rich()
+    const del = (id: string) => app.inject({ method: 'DELETE', url: `/api/library/study/${id}` })
+    const gone = await del('exam')
+    expect(gone.statusCode, gone.body).toBe(200)
+    expect(gone.json()).toMatchObject({ name: 'Exam', from: 'study/exam.yaml' })
+    expect((await get('/api/library/study')).books).toEqual([])
+    expect((await del('exam')).statusCode).toBe(404)
+    // 개념노트의 휴지통과 폴더가 같다: 주제만 보이고, 주제가 아닌 것은 이 길로 되살리지 않는다
+    const note = await app.inject({ method: 'DELETE', url: '/api/researches/_library/docs?doc=magnon' })
+    expect(note.statusCode, note.body).toBe(200)
+    expect((await get('/api/library/study-trash')).map((x: { id: string }) => x.id)).toEqual([gone.json().id])
+    const restore = (id: string) => app.inject({ method: 'POST', url: `/api/library/study-trash/${id}/restore`, payload: {} })
+    expect((await restore(note.json().id)).statusCode).toBe(404)
+
+    fs.writeFileSync(path.join(lib, 'study', 'exam.yaml'), 'title: New\nchapters: []\n')
+    expect((await restore(gone.json().id)).json()).toEqual({ id: 'exam-2' })
+    expect(fs.readFileSync(path.join(lib, 'study', 'exam-2.yaml'), 'utf8')).toBe(RICH)
+    expect(file().title).toBe('New')
+    expect(await get('/api/library/study-trash')).toEqual([])
+    // 형식이 깨져 고칠 수 없는 파일도 지울 수 있다
+    fs.writeFileSync(path.join(lib, 'study', 'exam.yaml'), 'title: "open\nchapters: [')
+    expect((await del('exam')).statusCode).toBe(200)
+  })
   it('takes a reference off the topic but not out of the library (spec 181 C12)', async () => {
     rich()
     const bib = '@book{main2020,\n  title = {Main},\n  author = {Doe, Jane},\n  year = {2020}\n}\n'
