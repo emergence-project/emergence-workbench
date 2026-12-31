@@ -202,7 +202,7 @@ function registerScreenTool(server: McpServer, post: (url: string, payload: unkn
   const p = ScreenPageAsk.shape, quiz = ScreenQuizAsk.shape
   server.registerTool('screen_show', {
     title: 'Show as a screen',
-    description: 'Show one card in your answer that the user pages through: an explanation in steps, existing outputs, pictures and slides one after another, or questions to answer. Use it when the user asks to see, present or go through something. You choose only the content; the app does the layout. It makes no file. Make questions only when the user asks for them. Do not repeat the card\'s content in your answer, and never write a question\'s answer anywhere but quiz: the app shows answer, why and from only after the user has answered. For a file to present elsewhere, or a layout these parts cannot make, write HTML and use output_add instead.',
+    description: 'Show one card in your answer that the user pages through: an explanation in steps, existing outputs, pictures and slides one after another, or questions to answer. Use it when the user asks to see, present or go through something, and whenever they ask for a quiz, practice questions or a test of what they learned. You choose only the content; the app does the layout. It makes no file. Make questions only when the user asks for them. Do not repeat the card\'s content in your answer, and never write a question\'s answer anywhere but quiz: the app shows answer, why and from only after the user has answered. For a file to present elsewhere, or a layout these parts cannot make, write HTML and use output_add instead.',
     inputSchema: {
       title: ScreenAskBody.shape.title.describe('Title of the card, in the language of the conversation'),
       pages: z.array(z.object({
@@ -223,7 +223,7 @@ function registerScreenTool(server: McpServer, post: (url: string, payload: unkn
     const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/screen`, a)
     if (!r.ok) return r.error
     const b = ScreenShown.parse(r.body)
-    return text(`The card "${b.title}" (${b.pages} page${b.pages === 1 ? '' : 's'}) is in the conversation. Finish with one or two sentences.`)
+    return text(`The card "${b.title}" (${b.pages} page${b.pages === 1 ? '' : 's'}) is in the conversation. Finish with one or two sentences.${a.pages.some((x) => x.quiz) ? ' You do not see what the user answers: if they ask about their answer, tell them to press 「대화에 첨부」 (Attach to chat) on that question.' : ''}`)
   })
 }
 

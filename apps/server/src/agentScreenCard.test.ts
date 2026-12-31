@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import type { ScreenCard } from '@rw/core/contract/screenCard'
 import type { AgentRunner, RunEvent } from './agentChats.js'
+import { briefFor } from './agentPrompts.js'
 import { shareItems } from './agentShare.js'
 import { buildApp } from './app.js'
 
@@ -115,5 +116,11 @@ describe('부품으로 조립한 카드', () => {
     const chat = await s.chatOf()
     expect(chat.state).toBe('idle')
     expect(chat.items.filter((x) => x.kind === 'user')).toHaveLength(1)
+  })
+
+  it('프로젝트 대화의 안내가 문제를 카드로 내게 하고, 다른 대화가 물은 대화에는 넣지 않는다 (C5)', () => {
+    const brief = (asked?: 'review') => briefFor({ rid: 'p', title: '', scope: { kind: 'project' }, write: 'notes', others: [], ...(asked && { asked }) })
+    expect(brief()).toContain('Put quiz questions (문제 내 줘) in a screen_show card')
+    expect(brief('review')).not.toContain('screen_show')
   })
 })
