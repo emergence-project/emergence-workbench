@@ -167,7 +167,7 @@ function ChatsPane({ rid }: { rid?: string }) {
   return (
       <section className="pane">
         <PageHead find={!picked && <FindBox value={find} placeholder={t('대화 찾기', 'Find a conversation')} aria-label={t('대화 찾기', 'Find a conversation')} data-ui="대화 찾기" onChange={(e) => setFind(e.target.value)} />} ui="대화 목록 머리줄" titleClass="acp-title" title={picked ? t(`${picked.length}개 선택`, `${picked.length} selected`)
-          : <>{finding ? t('찾은 대화', 'Found') : archive ? t('보관함', 'Archive') : t('에이전트 대화', 'Agent conversations')} <span className="acp-n">{finding ? shown.length : archive ? archivedN : liveN}</span></>}>
+          : <>{finding ? t('찾은 대화', 'Found') : archive ? t('보관함', 'Archive') : t('에이전트 대화', 'Agent conversations')} {!(archive && listed?.partial) && <span className="acp-n">{finding ? shown.length : archive ? archivedN : liveN}</span>}</>}>
           {picked ? <>
             {archive ? <>
               <IconButton sm data-ui="선택 복원" data-tip={t('복원', 'Restore')} aria-label={t('복원', 'Restore')} disabled={!picked.length || bulk.busy} onClick={() => void bulk.restore(picked).then(stopPicking)}>{Icon.revert}</IconButton>
@@ -190,7 +190,7 @@ function ChatsPane({ rid }: { rid?: string }) {
           {listQuery.error && !listed ? <div className="acp-list"><EmptyBox>{t(`대화 목록을 불러오지 못했습니다: ${listQuery.error.message}`, `Could not load conversations: ${listQuery.error.message}`)}</EmptyBox></div>
             : !listed ? null
               : groups.length ? <div className="acp-list">{groups.map((g) => <Fragment key={g[0]}>{group(g)}</Fragment>)}</div>
-                : <div className="acp-list"><EmptyBox>{finding ? said.busy ? t('찾는 중…', 'Searching…') : t('맞는 대화가 없습니다', 'No matching conversations') : archive ? t('보관한 대화가 없습니다', 'Nothing archived') : at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${targetName(at, projects)}의 대화가 없습니다`, `No conversations in ${targetName(at, projects)}`)}</EmptyBox></div>}
+                : <div className="acp-list"><EmptyBox>{finding ? said.busy ? t('찾는 중…', 'Searching…') : t('맞는 대화가 없습니다', 'No matching conversations') : archive ? listed.partial ? t('읽는 중…', 'Loading…') : t('보관한 대화가 없습니다', 'Nothing archived') : at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${targetName(at, projects)}의 대화가 없습니다`, `No conversations in ${targetName(at, projects)}`)}</EmptyBox></div>}
         </div>
       </section>
   )

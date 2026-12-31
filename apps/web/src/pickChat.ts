@@ -35,11 +35,11 @@ export function chatChoices(rows: readonly ChatRow[], rid: string, open: string 
 /** here: 고른 글이 든 대화 (에이전트의 답을 골랐을 때) */
 export function usePickChat(rid: string, { here }: { here?: string } = {}) {
   const route = parseRoute(location.hash), place = chatPlace(route, rid)
-  const rows = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list() }).data?.chats
+  const listed = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list() }).data, rows = listed?.chats
   // 작업 문서의 칸은 맡은 대화(없으면 주 대화)부터 연다 (taskSide.tsx)
   const task = useTaskScan(place.rid, route.page === 'task').data?.tasks.find((x) => route.page === 'task' && x.id === route.task)
   const held = task?.v2?.chat
-  const first = task?.v2 ? (holderGone(held, rows?.find((c) => c.id === held)) ? taskMain(rows, place.rid)?.id ?? held ?? null : held ?? null) : undefined
+  const first = task?.v2 ? (!(held && listed?.partial) && holderGone(held, rows?.find((c) => c.id === held)) ? taskMain(rows, place.rid)?.id ?? held ?? null : held ?? null) : undefined
   const open = here ?? (place.panel === null ? (route.page === 'agent' ? route.id ?? null : null) : chatInPanel(place.panel, first))
   const choices = chatChoices(rows ?? [], place.rid, open)
   // 새 대화 입력란이 없는 곳: 중앙 · 토론, 그리고 칸 밖에서 여는 지식의 대화
