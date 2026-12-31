@@ -254,7 +254,7 @@ describe('읽는 프로그램이 파일을 쓰거나 코드를 받는 남은 꼴
     }
   })
   it('xargs 안에서도 작은따옴표 안의 $ 는 변수가 아니다 (12/30)', () => {
-    for (const c of ["ls | xargs awk '{print $1}'", "ls | xargs -n1 awk -F, '{print $1}'", "ls | xargs -I{} awk '{print $1}' {}", "ls | xargs awk '$1>2'", "ls | xargs awk '{print substr($1,1,3)}'", "ls | xargs rg '$x'"]) {
+    for (const c of ["ls | xargs awk '{print $1}'", "ls | xargs -n1 awk -F, '{print $1}'", "ls | xargs -I{} awk '{print $1}' {}", "ls | xargs awk '$1>2'", "ls | xargs awk '{print substr($1,1,3)}'", "ls | xargs grep '$x'"]) {
       expect(k(c), c).toBe('read')
       expect(unread(c), c).toBeUndefined()
     }
@@ -288,6 +288,27 @@ describe('xargs 가 붙이는 낱말로 파일을 쓰는 읽는 프로그램', (
       expect(unread(c), c).toBeDefined()
     }
     for (const c of ['ls | xargs -J % cat %', 'ls | xargs -J % grep a%', 'ls | xargs -I % cat %']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+  })
+  it('옵션 하나로 다른 명령을 돌리는 것(rg --pre · ag --pager)도 읽기로 두지 않는다', () => {
+    for (const c of ['echo --pre=rm a.md | xargs rg x', 'echo --pre=rm | xargs -I{} rg {} x', 'echo --pager=rm | xargs ag x', 'ls | xargs rg -e --', 'ls | xargs env rg x', 'ls | xargs rg foo --', 'ls | xargs rg foo # -- x', 'ls | xargs -rI{} rg {} foo --', 'ls | xargs -0I{} rg {} foo --', 'ls | xargs --repl=X rg X foo --', 'ls | xargs ag foo --']) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toEqual({ why: 'var' })
+    }
+    for (const c of ['ls | xargs -I{} rg foo dir/{}', 'ls | xargs grep foo']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+  })
+  it('sort 의 쓰는 옵션과 압축 프로그램이 함께 있으면 막던 편집 그대로다', () => {
+    for (const c of ['sort --co=gzip -o n.md a.md', 'sort -o n.md --compress-prog=gzip a.md', 'sort --compress-program=gzip --outp=n.md a.md', 'ls | xargs sort --co=gzip -o n.md']) {
+      expect(k(c), c).toBe('edit')
+      expect(commandKind(c, { cwd: '/w', inside: () => true, keepEdit: true }), c).toBe('edit')
+      expect(unread(c), c).toBeDefined()
+    }
+  })
+  it('sort · yq · ag 의 줄여 쓰거나 다른 판의 긴 옵션도 같은 일이다', () => {
+    for (const c of ['sort --outp=n.md a.md', 'sort --o n.md a.md', "yq --in-place '.a=1' f.yml", "yq --in-pl '.a=1' f.yml", "yq --split-exp '.a' f.yml"]) expect(k(c), c).toBe('edit')
+    for (const c of ['sort --compress-prog=./x a.md', 'ag --pager ./x foo', 'ag --pag=./x foo', "yq -s '.name' f.yml"]) expect(k(c), c).toBe('run')
+    expect(unread('ag --pag=./x foo')?.why).toBe('syntax')
+    expect(unread('ag $x foo')).toEqual({ why: 'var' })
+    for (const c of ['sort --reverse a.md', "yq --indent 2 '.a' f.yml", 'ag --nocolor foo', 'ag foo']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
   })
   it('바로 적은 쓰기는 전처럼 편집이다', () => {
     for (const c of ['sort -o n.md a.md', 'ls | xargs sort -o n.md', 'echo hi > f && ls | xargs sort']) expect(k(c), c).toBe('edit')
