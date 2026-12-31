@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commandKind } from './chat-auto.js'
 import { neverBypass, neverBypassBoxed, treeGits, writesFiles } from './chat-bypass.js'
-import { readings } from './chat-readings.js'
+import { readings, withoutFileBodies } from './chat-readings.js'
 import { stateOnlyCommand } from './chat-readonly.js'
 
 // 명세 127: 명세 126 뒤에 남은 셸 읽기 구멍. 여기의 명령은 글로만 판정하고 돌리지 않는다.
@@ -175,10 +175,10 @@ describe('섞이고 겹친 글', () => {
       for (const c of [`sh <<'EOF'\n${body}\nEOF`, `cat <<'EOF' | sh\n${body}\nEOF`, `cat <<'EOF' |\n${body}\nEOF\nsh`, `ls # <<'EOF'\n${body}\nEOF`, `eval "$(cat <<'EOF'\n${body}\nEOF\n)"`, `echo "<<'EOF'\n"\n${body}\nEOF`]) expect(readings(c, 0).unread, c.slice(0, 40)).toBe(true)
     })
     // 12/31 피드백: 시안 파일을 쓰고 sed 를 돌리는 줄이 코드의 items.push( 때문에 「강제 푸시」로 막혔다
+    const odd = `> ${N}${words(90, 'w')}${E} b\nit's`
+    const after = "sed 's/a/b/' x.mjs > y.mjs\nnode m/a.mjs\ngit status --short"
+    const line = (body: string, rest = after, head = "mkdir -p m\ncat > m/a.mjs <<'EOF'") => `${head}\n${odd}\n${body}\nEOF\n${rest}`
     it('다 읽지 못한 줄도, 셸로 돌 길이 없는 파일에 적는 본문의 낱말만으로는 막지 않는다', () => {
-      const odd = `> ${N}${words(90, 'w')}${E} b\nit's`
-      const after = "sed 's/a/b/' x.mjs > y.mjs\nnode m/a.mjs\ngit status --short"
-      const line = (body: string, rest = after, head = "mkdir -p m\ncat > m/a.mjs <<'EOF'") => `${head}\n${odd}\n${body}\nEOF\n${rest}`
       for (const word of ['items.push(card)', 'const branch = 1', 'form.reset()', "const p = 'workbench/a'"]) {
         expect(readings(line(word), 0).unread, word).toBe(true)
         for (const run of [neverBypass, neverBypassBoxed]) {
@@ -191,24 +191,31 @@ describe('섞이고 겹친 글', () => {
       expect(neverBypass(line('items.push(1)', `${after}\nrm -f y.mjs`))).toBe('rm-outside-temp')
       // 나머지 줄에 막는 일이 있으면 그대로 막는다
       for (const rest of ['git push --force origin x', 'git pu""sh --for""ce origin x', 'f=--force; git push origin x $f', 'echo $(git push -f)', "sh -c 'git push -f'"]) expect(neverBypass(line('items.push(1)', `sed p x\n${rest}`)), rest).toBe('force-push')
-      // 적은 파일이 셸로 돌 수 있거나, 본문을 셸이 읽거나, 구분자에 따옴표가 없으면 빼지 않는다
+    })
+    it('적은 파일이 셸로 돌 수 있거나, 본문을 셸이 읽거나, 구분자에 따옴표가 없으면 빼지 않는다', () => {
       for (const rest of ["ls *(e:'sh m/a.mjs':)", 'ls *(+run)', 'cat <(sh m/a.mjs)', 'cat =(sh m/a.mjs)', '(sh m/a.mjs)', 'echo "$(sh m/a.mjs)"','if $(cat m/a.mjs); then :; fi', '! $(cat m/a.mjs)', '2>&1 $(cat m/a.mjs)', 'case x in x) $(cat m/a.mjs);; esac', "trap '$(cat m/a.mjs)' EXIT", 'nice -n 5 $(cat m/a.mjs)', 'xargs git < m/a.mjs', 'cat m/a.mjs | xargs git', 'mksh m/a.mjs', 'perl m/a.mjs', 'make -f m/a.mjs', 'm/a.mjs', 'x=$(cat m/a.mjs); $x', 'PATH=m cat x', "sed '1e sh m/a.mjs' x", 'sed s/a/b/e m/a.mjs', "sed 's/a/b/;e sh m/a.mjs' x", 'sed -f m/a.mjs x', 'sed p -e e m/a.mjs', 'pnpm test', 'echo "${x:-\'"; sh m/a.mjs; echo \'}"'])
         expect(neverBypass(line('items.push(1)', `sed p x\n${rest}`)), rest).toBe('force-push')
       expect(neverBypass(line('items.push(1)', 'cat x', "cat ( ) { xargs git; }\ncat > m/a.mjs <<'EOF'"))).toBe('force-push')
       expect(neverBypass(line('items.push(1)', 'sed p x', "cat > package.json <<'EOF'"))).toBe('force-push')
       for (const rest of ['sh m/a.mjs', 'ba"s"h m/a.mjs', '. m/a.mjs', 'source m/a.mjs', '$S m/a.mjs', 'X=1 $S m/a.mjs', 'env $S m/a.mjs', '`echo $S` m/a.mjs', './m/a.mjs', 'chmod +x m/a.mjs', 'cp m/a.mjs .git/hooks/pre-commit', 'git -c core.hooksPath=m status']) expect(neverBypass(line('items.push(1)', `sed p x\n${rest}`)), rest).toBe('force-push')
-      // 본문을 다른 곳으로 옮기는 줄: 쓰는 곳이 모두 셸이 돌리지 않는 파일일 때만 뺀다
+      for (const head of ["cat > m/a.sh <<'EOF'", "cat > m/a <<'EOF'", 'cat > m/a.mjs <<EOF', "bash <<'EOF'", "cat <<'EOF' | sh", "cat() { sh; }\ncat > m/a.mjs <<'EOF'"]) expect(neverBypass(line('items.push(1)', 'sed p x', head)), head).toBe('force-push')
+    })
+    it('본문을 다른 곳으로 옮기는 줄은, 쓰는 곳이 모두 셸이 돌리지 않는 파일일 때만 뺀다', () => {
       const outs = ['m/a.sh', 'm/a', '.husky/pre-push', '~/.zshrc', '~/.gitconfig', '~/.config/git/config', '$x', '"m/a b"', 'm/a.mjs.sh', 'm/{a.sh,b.mjs}']
       const moves = outs.flatMap((to) => [`cp m/a.mjs ${to}`, `mv m/a.mjs ${to}`, `cat m/a.mjs > ${to}`, `cat m/a.mjs >> ${to}`, `cat m/a.mjs >| ${to}`, `cat m/a.mjs &> ${to}`, `cat m/a.mjs >& ${to}`, `cat m/a.mjs 1<> ${to}`, `> ${to} cat m/a.mjs`, `> ${to} < m/a.mjs`, `cat m/a.mjs | tee ${to}`, `cat m/a.mjs | tee -a b.md ${to}`, `sed p m/a.mjs > ${to}`, `sed -i '' p ${to}`, `echo "$(cat m/a.mjs)" > ${to}`, `echo "$(cat m/a.mjs > ${to})"`, `git diff --no-index --output=${to} x m/a.mjs`, `git diff --outp ${to}`])
-      for (const move of moves) for (const run of [neverBypass, neverBypassBoxed]) expect(run(line('items.push(1)', `sed p x\n${move}\ngit status`)), move).toBe('force-push')
+      // (판정은 한 줄에 수십 ms 라, 모든 꼴은 본문을 빼는지로 보고 판정은 두 곳만 본다)
+      const moved = (move: string) => line('items.push(1)', `sed p x\n${move}\ngit status`)
+      for (const move of moves) expect(withoutFileBodies(moved(move)), move).toBe(moved(move))
+      expect(withoutFileBodies(moved('sed p x'))).not.toContain('items.push')
+      for (const move of moves.filter((x) => /m\/a\.sh|~\/\.gitconfig/.test(x))) expect(neverBypassBoxed(moved(move)), move).toBe('force-push')
       for (const env of ['GIT_CONFIG_GLOBAL=m/a.txt git status', 'export GIT_CONFIG_GLOBAL=m/a.txt; git status', 'git -c include.path=m/a.txt status', 'git config include.path m/a.txt']) expect(neverBypass(line('items.push(1)', `sed p x\n${env}`)), env).toBe('force-push')
       for (const rest of ["sed 's/a/b/' x.mjs > m/y.mjs 2>&1", "sed -i '' 's/a/b/' m/a.mjs", 'sed p x | tee -a m/b.md > /dev/null', 'sed -n 1,5p m/a.mjs', 'sed p x 2>/dev/null; git log --oneline']) expect(neverBypass(line('items.push(1)', rest)), rest).toBeUndefined()
-      // 나머지 줄이 길어도 오래 걸리지 않는다
+    })
+    it('파일에 적는 히어독 뒤의 줄이 길어도 오래 걸리지 않는다', () => {
       const from = process.cpuUsage()
       for (const part of ['do a=', ';a=', 'sed s/a', "'x' "]) neverBypass(line('items.push(1)', part.repeat(5000)))
       expect(process.cpuUsage(from).user / 1e6).toBeLessThan(4)
-      for (const head of ["cat > m/a.sh <<'EOF'", "cat > m/a <<'EOF'", 'cat > m/a.mjs <<EOF', "bash <<'EOF'", "cat <<'EOF' | sh", "cat() { sh; }\ncat > m/a.mjs <<'EOF'"]) expect(neverBypass(line('items.push(1)', 'sed p x', head)), head).toBe('force-push')
-    })
+    }, 15_000)
   })
   it.each([['neverBypass', neverBypass], ['writesFiles', writesFiles], ['commandKind', (c: string) => commandKind(c, o)], ['treeGits', treeGits]] as [string, (c: string) => unknown][])('끝을 모르는 이름이 겹쳐도 오래 걸리지 않는다: %s', (_, run) => {
     let c = 'ls'
