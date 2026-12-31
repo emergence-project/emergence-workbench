@@ -686,6 +686,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-fbcard-field > textarea { resize: vertical; }
 .ac-fbcard .ac-card-row { margin-top: var(--sp-2); }
 /* 프로젝트 제안 카드 (AgentProjectCard.tsx): 피드백 카드의 칸을 쓰고, 이름이 길어 이름 칸만 넓힌다 */
+/* 오른쪽 에이전트 칸 (SideChatList.tsx): 찾기 칸과 그 아래 목록(중앙 줄부터) 사이 (12/31 피드백) */
+.pf-box + .set-side { margin-top: var(--sp-2); }
 /* 에이전트 칸 목록 아래 「보관한 대화」 접은 묶음 (명세 59) */
 .ac-archived { margin-top: var(--sp-2); }
 .ac-archived > .set-side { margin-top: var(--sp-1); }
