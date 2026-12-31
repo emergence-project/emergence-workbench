@@ -223,7 +223,7 @@ function registerScreenTool(server: McpServer, post: (url: string, payload: unkn
     const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/screen`, a)
     if (!r.ok) return r.error
     const b = ScreenShown.parse(r.body)
-    return text(`The card "${b.title}" (${b.pages} page${b.pages === 1 ? '' : 's'}) is in the conversation. Finish with one or two sentences.${a.pages.some((x) => x.quiz) ? ' You do not see what the user answers, or whether they have. If they ask for help with a question, explain the terms and give a hint, without its right answer. The button 「대화에 첨부」 (Attach to chat) appears on a question only after they answer it: mention it for talking over an answer they gave, and explain the right answer only once that arrives.' : ''}`)
+    return text(`The card "${b.title}" (${b.pages} page${b.pages === 1 ? '' : 's'}) is in the conversation. Finish with one or two sentences.${a.pages.some((x) => x.quiz) ? ' You do not see what the user answers, or whether they have. Never write a question\'s right answer in chat, even if they ask you to explain the question, until they attach it with their answer. Until then help with the terms and a hint, and stop there. The button 「대화에 첨부」 (Attach to chat) appears on a question only after they answer it: mention it when they want to talk over an answer they gave.' : ''}`)
   })
 }
 
