@@ -231,6 +231,23 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === callChip) {
     await send(3)
     assert.deepEqual((await sent()).filter((x) => x.kind === 'member' && x.by === 'codex' && x.text).map((x) => x.set?.model), ['gpt-6.3-astra[medium]', 'gpt-6.3-sol[medium]', 'gpt-6.3-sol[medium]'], 'The answers do not follow the picked models')
 
+    // 칩이 되는 바로 그 프레임 안에 이어 친 글자도 차례대로 들어간다: 커서를 다음 프레임에 옮기면 「하나 더」가 「더하나」가 된다 (12/31, CI에서만 가끔 났다)
+    const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const burst = (/** @type {string[]} */ keys) => input.evaluate((el, keys) => { for (const k of keys) { if (k === 'Enter') el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); else document.execCommand('insertText', false, k) } }, keys)
+    for (const { how, first } of [{ how: 'typed', first: [...'@codex 하나'] }, { how: 'picked', first: ['Enter', ...'하나'] }]) {
+      await input.click()
+      if (how === 'picked') { await page.keyboard.type('@Cod'); await page.locator('[data-ui="붙이기 메뉴"]').waitFor() }
+      await burst(first)
+      await frame()
+      await page.keyboard.type(' 더')
+      assert.equal(await input.inputValue(), '하나 더', `Letters typed right after a ${how} name are out of order`)
+      assert.equal(await chip.count(), 1, `A ${how} name does not become a chip`)
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press('Backspace')
+      await eventually(async () => await chip.count() === 0, 'The chip was not removed')
+    }
+
     // 지우기: 글 맨 앞에서 칩이 빠지고 방장에게 간다
     await page.keyboard.type('@codex 음')
     await page.keyboard.press('Home')
