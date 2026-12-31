@@ -9,11 +9,17 @@ import { IconButton } from './parts/Button'
 import { applyEdit } from './listInput'
 import { bulletsToMarkdown } from '@rw/core'
 import { voiceCommand } from './voicePair'
+import { draftSource } from './unsent'
 import './voiceInput.css'
+
+let activeSessions = 0
+draftSource(() => activeSessions > 0)
 
 type Frame = {
   phase: 'ready' | 'loading' | 'recording' | 'final' | 'review' | 'error' | 'cancel'
   text?: string
+  incomplete?: boolean
+  continuous?: boolean
   challenge?: string
   paired?: boolean
   level?: number
@@ -78,7 +84,7 @@ const denied = () => false
 function Microphone({ start, disabled }: { start: () => void; disabled: boolean }) {
   const authorized = useSyncExternalStore(disabled ? idle : subscribe, () => allowed, denied)
   return <IconButton className="voice-mic" muted={!authorized} type="button" disabled={disabled}
-    data-tip={authorized ? t('받아쓰기 · 최대 30초','Dictate · 30 seconds') : t('받아쓰기 · 마이크 권한 필요 또는 보조 앱 꺼짐','Dictate · Check permission or companion')}
+    data-tip={authorized ? t('받아쓰기','Dictate') : t('받아쓰기 · 마이크 권한 필요 또는 보조 앱 꺼짐','Dictate · Check permission or companion')}
     aria-label={t('받아쓰기','Dictate')} onMouseDown={event => event.preventDefault()} onClick={event => { if (event.isTrusted) start() }}>{Icon.mic}</IconButton>
 }
 
@@ -125,6 +131,7 @@ function useVoiceEditor(read: () => Cursor | null, { keep, disabled = false, not
       setNotice(t('입력란이 바뀌었거나 글자 수 한도를 넘어 받아쓰기를 적용하지 않았습니다.', 'Draft changed or too long. Dictation was not inserted.'))
       return
     }
+    if (frame.incomplete) setNotice(t('일부 구간을 인식하지 못했습니다.', 'Some speech could not be transcribed.'))
     const items = voiceChoices(addition, frame.fix).map(item => ({ ...item, word: item.from }))
     if (items.length) setOffer({ items, target: { ...capture, initial: edit.value } })
   }
@@ -212,7 +219,7 @@ function VoiceInput({ target, note, finish }: { target: Capture; note: boolean; 
   const [frame, setFrame] = useState<Frame>({ phase: 'loading' })
   const [levels, setLevels] = useState<number[]>([])
   const [stopping, setStopping] = useState(false)
-  const socket = useRef<WebSocket | null>(null)
+  const stopAction = useRef<() => void>(() => {})
   const latest = useRef(finish)
   const caption = useRef<HTMLDivElement>(null)
   useEffect(() => { latest.current = finish })
@@ -225,19 +232,51 @@ function VoiceInput({ target, note, finish }: { target: Capture; note: boolean; 
   }, [frame.text])
   useEffect(() => {
     const ws = new WebSocket(endpoint, protocol)
-    socket.current = ws
+    activeSessions++
     let done = false
     let recording = false
     let requested = false
-    const cancel = () => { done = true; ws.close(); latest.current() }
-    const hidden = () => { if (document.hidden) cancel() }
-    const fail = () => {
+    let captionText = ''
+    let finalizing = false
+    const release = () => {
       if (done) return
       done = true
+      activeSessions--
+      window.clearTimeout(timeout)
       ws.close()
-      setFrame({ phase: 'error', text: t('Mac의 응용 프로그램에서 Workbench Dictation을 열고 다시 시도하세요.', 'Open Workbench Dictation in Applications and retry.') })
     }
-    const timeout = window.setTimeout(fail, 65000)
+    const cancel = () => {
+      if (done) return
+      release()
+      latest.current()
+    }
+
+    const fail = () => {
+      if (done) return
+      release()
+      const message = t('Mac의 응용 프로그램에서 Workbench Dictation을 열고 다시 시도하세요.', 'Open Workbench Dictation in Applications and retry.')
+      setFrame({ phase: 'error', text: [message, captionText].filter(Boolean).join('\n') })
+    }
+    let timeout = window.setTimeout(fail, 65000)
+    const finishAudio = () => {
+      if (done || finalizing) return
+      finalizing = true
+      window.clearTimeout(timeout)
+      timeout = window.setTimeout(fail, 65000)
+      setStopping(true)
+    }
+    const stop = () => {
+      if (done || finalizing || !recording) return
+      finishAudio()
+      if (ws.readyState === WebSocket.OPEN) ws.send('stop')
+      else fail()
+    }
+    stopAction.current = stop
+    const hidden = () => {
+      if (!document.hidden || finalizing) return
+      if (recording) stop()
+      else cancel()
+    }
     ws.onclose = fail
     ws.onmessage = event => {
       if (done) return
@@ -247,46 +286,50 @@ function VoiceInput({ target, note, finish }: { target: Capture; note: boolean; 
         if (requested || document.hidden || !onLocalMac()) { cancel(); return }
         requested = true
         if (example) { ws.send('example'); return }
+        if (f.continuous !== true || !f.challenge) {
+          release()
+          setFrame({ phase: 'error', text: t('Workbench Dictation을 업데이트해 주세요.', 'Please update Workbench Dictation.') })
+          return
+        }
         void voiceCommand(f).then(command => {
-          if (!done && !document.hidden && ws.readyState === WebSocket.OPEN) ws.send(command)
+          if (!done && !document.hidden && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ ...JSON.parse(command), continuous: true }))
+          }
         }).catch(fail)
         return
       }
       if (f.phase === 'cancel') { cancel(); return }
       recording = f.phase === 'recording'
+      if (f.phase === 'final') finishAudio()
       if (recording) {
-        if (document.hidden) { cancel(); return }
+        if (finalizing) return
+        window.clearTimeout(timeout)
+        if (document.hidden) { stop(); return }
+        if (f.text !== undefined) captionText = f.text
         setLevels(a => [...a.slice(-149), Math.max(0, Math.min(1, f.level || 0))])
       }
       if (f.phase === 'review' || f.phase === 'error') {
-        done = true
-        ws.close()
+        release()
         if (f.phase === 'review') {
           if (!f.text?.trim()) { setFrame({ phase: 'error', text: t('인식된 말이 없습니다.', 'No speech recognized.') }); return }
           latest.current(f)
           return
         }
       }
-      setFrame(f)
+      setFrame(recording ? { ...f, text: captionText } : f)
     }
     window.addEventListener('hashchange', cancel)
     window.addEventListener('pagehide', cancel)
     document.addEventListener('visibilitychange', hidden)
     return () => {
-      done = true
-      clearTimeout(timeout)
+      release()
       window.removeEventListener('hashchange', cancel)
       window.removeEventListener('pagehide', cancel)
       document.removeEventListener('visibilitychange', hidden)
-      ws.close()
     }
   }, [example, target])
   const recording = frame.phase === 'recording'
-  const stop = () => {
-    if (stopping || !recording) return
-    setStopping(true)
-    socket.current?.send('stop')
-  }
+  const stop = () => stopAction.current()
   const before = note ? '' : target.initial.slice(0, target.at)
   const after = note ? '' : target.initial.slice(target.at)
   return <div className="voice-panel" onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape' && !e.nativeEvent.isComposing) finish() }}>
