@@ -184,7 +184,7 @@ async function finishTutorial(page, name) {
   await next.click()
   await page.keyboard.press('Escape')
   assert.equal(await next.getAttribute('aria-expanded'), 'false')
-  await row(page, '중앙 프로젝트 만들기').click()
+  await row(page, '프로젝트 등록').click()
   assert.ok(before)
   assert.equal((await (await api.get('/api/agent-central')).json()).id, before)
   // ② 새 프로젝트 창에서 노트가 없는 폴더를 고르면 예제 노트가 생긴다

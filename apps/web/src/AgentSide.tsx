@@ -23,7 +23,7 @@ import { go, parseRoute } from './router'
 import { store, str } from './store'
 import { SideResize } from './sideWidth'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
-import { Button, IconButton } from './parts/Button'
+import { IconButton } from './parts/Button'
 export { useTerminalAvailable } from './TerminalPane'
 
 const KEY = agentPanelKey(ANYWHERE)
@@ -44,7 +44,7 @@ export function GlobalAgentPanel({ except, seen, onSaved }: { except?: string; s
   )
   if (current) return (
     <div className="rs ac-panel" data-ui="에이전트 패널">
-      <PanelChat key={current} id={current} onBack={() => setOpen(null)} onDeleted={() => setOpen(null)} onSaved={onSaved} tools={<>{current === central?.id && <Button data-ui="중앙 프로젝트 만들기" onClick={() => go({ page: 'home', register: {} })}>{t('프로젝트 만들기', 'Create project')}</Button>}{wide(current)}</>} />
+      <PanelChat key={current} id={current} onBack={() => setOpen(null)} onDeleted={() => setOpen(null)} onSaved={onSaved} tools={wide(current)} />
     </div>
   )
   return (
