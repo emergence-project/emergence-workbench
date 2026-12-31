@@ -169,6 +169,11 @@ export const DEFAULT_SCREENS = [
   ['study-refs', '#/library/study/graph-theory/refs', '참고 자료 줄'],
   // 1440 화면에서 양쪽 패널을 열어도 공부 현황의 큰 카드 셋이 한 줄이다 (12/31, shots.mjs가 창을 넓힌다)
   ['study-home-panels', '#/library/study', '공부 현황', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  // 문제와 복습 (명세 181 PR 4): 목록 · 문제 하나 · 노트 하나 · 문제 추가
+  ['study-quiz', '#/library/study/graph-theory/quiz', '문제 묶음 줄'],
+  ['study-solve', '#/library/study/graph-theory/quiz', '공부 문제', '문제 풀기 시작'],
+  ['study-review', '#/library/study/graph-theory/quiz', '복습 노트', '복습 시작'],
+  ['study-problem-add', '#/library/study/graph-theory/quiz', '문제 고치는 창', '문제 더하기'],
   ['study-plan', '#/library/study/graph-theory/plan', '주제 할 일'],
   ['study-folded', '#/library/study/graph-theory/3', '접은 위 칸', '위 칸 접기'],
   ['study-edit', '#/library/study/graph-theory', '장 고치기 줄', '목차 고치기'],
@@ -1054,6 +1059,8 @@ export const PHONE_SCREENS = [
   ['phone-study-list', '#/library/study/list', '공부 주제 블럭'],
   ['phone-study-topic', '#/library/study/graph-theory', '공부 목차'],
   ['phone-study-chapter', '#/library/study/graph-theory/3', '장 노트'],
+  ['phone-study-quiz', '#/library/study/graph-theory/quiz', '문제 묶음 줄'],
+  ['phone-study-review', '#/library/study/graph-theory/quiz', '복습 노트', '복습 시작'],
   ['phone-study-draft', '#/library/study/_new/{done}', '이대로 만들기'],
   ['phone-settings', '#/settings', '폰 설정 목록'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],

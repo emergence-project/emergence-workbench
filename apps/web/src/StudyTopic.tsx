@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { LIBRARY_RID, studyBrief } from '@rw/core'
 import type { SaveStudyBookBody, StudyCheckBody } from '@rw/core/contract/study'
+import type { StudyProblem, StudyProblems } from '@rw/core/contract/studyProblems'
 import { AgentPanel } from './AgentChats'
 import { useProjects } from './AgentChatParts'
 import { InfoOrAgent } from './AgentSide'
@@ -24,18 +25,21 @@ import { startTalk, studyChanged, useStudyChanged, useStudyTalks } from './study
 import { topicItems } from './StudyActions'
 import { OutlineDialog, TopicDialog } from './StudyDialogs'
 import { AdjustView, TalkPanel } from './StudyTalk'
-import { AboutView, ChapterView, ItemRow, PlanView, RefsView, type TopicActs } from './StudyViews'
-import { chapterBody, chapterName, dayName, dueLeft, dueName, groupsOf, itemsOf, lastOf, nowIndex, whyOf, type ChapterBody, type Group } from './studyModel'
+import { AboutView, askAgent, ChapterView, ItemRow, PlanView, RefsView, type TopicActs } from './StudyViews'
+import { ProblemDialog, ProblemsView, problemMenu, type ProblemActs } from './StudyProblems'
+import { reviewRun, SolveView, type Run } from './StudySolve'
+import { chapterBody, chapterName, dayName, dueLeft, dueName, groupsOf, itemsOf, lastOf, laterOf, nowIndex, whyOf, type ChapterBody, type Group } from './studyModel'
 
 const FOLD_KEY = 'rw-study-top-folded'
-const VIEW_NAME: Record<StudyView, string> = { about: t('주제 설명', 'About this topic'), refs: t('참고 자료', 'References'), plan: t('읽을 것과 할 일', 'Reading and to-dos'), outline: t('목차 조율', 'Adjust the outline') }
+const VIEW_NAME: Record<StudyView, string> = { about: t('주제 설명', 'About this topic'), refs: t('참고 자료', 'References'), plan: t('읽을 것과 할 일', 'Reading and to-dos'), quiz: t('문제와 복습', 'Problems and review'), solve: t('문제 풀기', 'Solve problems'), outline: t('목차 조율', 'Adjust the outline') }
+const REVIEW = t('복습', 'Review')
 /** 이 주제를 지운 뒤 가는 곳 */
 const leave = () => go({ page: 'study', list: true })
 /** 위의 칸에 보이는 남은 것의 수 */
 const TOP = 2
 
 /**
- * 주제 하나 (명세 181). 위는 제목 · 진도와 「다음에 할 것 · 읽을 것 · 할 일」, 아래 왼쪽은 주제 설명 · 참고 자료 · 목차, 오른쪽은 고른 것의 내용이다.
+ * 주제 하나 (명세 181). 위는 제목 · 진도와 「다음에 할 것 · 읽을 것 · 할 일 · 복습」, 아래 왼쪽은 주제 설명 · 참고 자료 · 문제와 복습 · 목차, 오른쪽은 고른 것의 내용이다.
  * 자리는 고정이고 위젯이 없다 (12/30 사용자 결정). 폰은 위와 목차를 먼저 보이고, 고르면 내용만 보인다
  */
 export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: string; chapter?: number; view?: StudyView; rightOpen: boolean; onSaved(msg: string): void }) {
@@ -48,7 +52,13 @@ export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: stri
   const setFolded = (v: boolean) => { setFoldedState(v); store.set(FOLD_KEY, v) }
   /** 「이어서 하기」를 누른 횟수: 오른쪽이 그 장에서 아직 하지 않은 첫 항목까지 내린다 */
   const [goOn, setGoOn] = useState(0)
-  const load = useCallback(() => { studyApi.get(id).then((b) => { setBook(b); setError(null) }).catch((e: Error) => setError(e.message)) }, [id])
+  const [quiz, setQuiz] = useState<StudyProblems | null>(null), [quizError, setQuizError] = useState<string | null>(null)
+  const [solving, setSolving] = useState<Run | null>(null)
+  const [asking, setAsking] = useState<{ problem?: StudyProblem; chapter?: number } | null>(null)
+  const load = useCallback(() => {
+    studyApi.get(id).then((b) => { setBook(b); setError(null) }).catch((e: Error) => setError(e.message))
+    studyApi.problems(id).then((d) => { setQuiz(d); setQuizError(null) }).catch((e: Error) => { setQuiz(null); setQuizError(e.message) })
+  }, [id])
   useEffect(load, [load])
   useStudyChanged(load)
 
@@ -56,13 +66,13 @@ export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: stri
   const talk = useStudyTalks()?.find((x) => x.book === id)
   const at = book ? nowIndex(book.chapters) : -1
   // 오른쪽에 연 것: 주소가 정하고, 없으면 지금 공부하는 장 (모두 마쳤으면 첫 장)
-  const sel: Exclude<StudyView, 'outline'> | number | null = view === 'outline' ? null : view ?? (chapter && book?.chapters[chapter - 1] ? chapter - 1 : book?.chapters.length && !phone ? Math.max(0, at) : null)
+  const sel: Exclude<StudyView, 'outline'> | number | null = view === 'outline' ? null : view === 'solve' && !(solving && quiz) ? 'quiz' : view ?? (chapter && book?.chapters[chapter - 1] ? chapter - 1 : book?.chapters.length && !phone ? Math.max(0, at) : null)
   const detail = phone && sel !== null
   const pane = useRef<HTMLDivElement>(null)
   useEffect(() => { pane.current?.scrollTo?.({ top: 0 }) }, [sel])
   const openChapter = (i: number) => go({ page: 'study', book: id, chapter: i + 1 })
   const openView = (v: StudyView) => go({ page: 'study', book: id, view: v })
-  const title = !book ? '' : !detail ? book.title : typeof sel === 'number' ? book.chapters[sel]!.title : VIEW_NAME[sel]
+  const title = !book ? '' : !detail ? book.title : typeof sel === 'number' ? book.chapters[sel]!.title : sel === 'solve' && solving?.rev ? REVIEW : VIEW_NAME[sel]
   useScreenBar(phone && book ? { title, items: detail ? [] : [{ label: t('이름 · 날짜 수정', 'Edit name and date'), ui: '공부 주제 고치기', onClick: () => setDialog('edit') }, ...topicItems(book, leave)] } : null)
 
   if (error && !book) return <div className="st-main"><Banner danger>{t(`읽지 못했습니다: ${error}`, `Could not read: ${error}`)}</Banner></div>
@@ -82,6 +92,17 @@ export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: stri
     open: openChapter, openView,
     tune: () => { setBusy(true); startTalk(client, { book: id }).catch((e: Error) => onSaved(e.message)).finally(() => setBusy(false)) },
   }
+  const askProblems = (chapter?: number) => { const c = chapter === undefined ? undefined : book.chapters[chapter]!.title
+    askAgent(c ? t(`공부 주제 「${book.title}」의 「${c}」 장을 공부한 뒤 확인할 문제를 다섯 개 내 주세요. 장의 학습 목표와 노트를 바탕으로 내고 「문제와 복습」에 넣어 주세요.`, `Make five problems to check what I learned in the chapter "${c}" of the study topic "${book.title}". Base them on its goals and notes, and add them to Problems and review.`)
+      : t(`공부 주제 「${book.title}」에서 끝냈거나 공부 중인 장의 문제를 다섯 개 내 주세요. 틀렸던 문제가 있으면 그 부분을 더 물어보고, 「문제와 복습」에 넣어 주세요.`, `Make five problems from the chapters I finished or am studying in "${book.title}". Ask more about what I got wrong, and add them to Problems and review.`)) }
+  const quizActs: ProblemActs = {
+    data: quiz, error: quizError, busy, ask: askProblems,
+    start: (run) => { setSolving(run); openView('solve') },
+    add: (chapter) => { if (quiz) setAsking({ ...(chapter !== undefined && { chapter }) }); else onSaved(quizError ?? t('읽는 중입니다', 'Still reading')) },
+    edit: (problem) => setAsking({ problem }),
+    change: async (f) => { setBusy(true); try { setQuiz(await f()); return true } catch (e) { onSaved(e instanceof Error ? e.message : String(e)); load(); return false } finally { setBusy(false) } },
+  }
+  const problemDialog = asking && quiz && <ProblemDialog book={book} data={quiz} {...asking} onClose={() => setAsking(null)} onSaved={setQuiz} />
   if (view === 'outline') return (
     <div className={cx('kh-layout st-layout', !rightOpen && 'no-right')}>
       <div className="st-talk" data-ui="공부 주제">
@@ -97,18 +118,21 @@ export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: stri
   const main = (
     <div className={cx('scroll st-topic-page', detail && 'detail')} data-ui="공부 주제">
       {!detail && <>
-        <Head book={book} phone={phone} folded={folded} onFold={setFolded} onEdit={() => setDialog('edit')} />
-        <Top book={book} at={at} groups={groups} folded={folded && book.chapters.length > 0} sel={sel} acts={acts} onResume={resume} />
+        <Head book={book} reviewed={lastTry(quiz)} phone={phone} folded={folded} onFold={setFolded} onEdit={() => setDialog('edit')} />
+        <Top book={book} at={at} groups={groups} folded={folded && book.chapters.length > 0} sel={sel} acts={acts} quiz={quizActs} onResume={resume} />
       </>}
       <div className="st-split">
-        {!detail && <Outline book={book} groups={groups} at={at} sel={sel} acts={acts} tuning={talk ? (talk.card ? 'card' : 'open') : undefined} onEdit={() => setDialog('outline')} />}
+        {!detail && <Outline book={book} groups={groups} at={at} sel={sel} acts={acts} due={quiz?.review.length ?? 0} tuning={talk ? (talk.card ? 'card' : 'open') : undefined} onEdit={() => setDialog('outline')} />}
         {(!phone || detail || !book.chapters.length) && <div ref={pane} className="st-pane" data-ui="주제 내용">
           {sel === 'about' ? <AboutView book={book} acts={acts} name={phone ? '' : VIEW_NAME.about} />
             : sel === 'refs' ? <RefsView book={book} acts={acts} name={phone ? '' : VIEW_NAME.refs} />
               : sel === 'plan' ? <PlanView book={book} acts={acts} name={phone ? '' : VIEW_NAME.plan} />
+                : sel === 'quiz' ? <ProblemsView book={book} acts={quizActs} name={phone ? '' : VIEW_NAME.quiz} />
+                : sel === 'solve' ? <SolveView book={book} data={quiz!} run={solving!} name={phone ? '' : solving!.rev ? REVIEW : VIEW_NAME.solve} onRun={setSolving} onOpen={() => openView('quiz')} problemMenu={problemMenu(book, quizActs)}
+                  onTry={async (b) => { try { const r = await studyApi.tried(id, b); setQuiz(r.problems); studyChanged(); return r.next } catch (e) { onSaved(e instanceof Error ? e.message : String(e)); return null } }} />
                 : sel === null ? <div className="st-detail st-hollow" data-ui="목차 없음"><b>{t('목차부터 정합니다', 'Start with the outline')}</b><p>{t('공부할 범위와 단위를 장으로 나눕니다. 책으로 공부하면 책의 차례에서 시작해도 됩니다.', 'Split what you will study into chapters. If you study from a book, its table of contents is a good start.')}</p>
                   <span className="st-hollow-acts"><Button data-ui="목차 적기" onClick={() => setDialog('outline')}>{t('직접 적기', 'Write it')}</Button><Button primary data-ui="목차 조율" disabled={busy} onClick={acts.tune}>{t('에이전트와 정하기', 'Set it with an agent')}</Button></span></div>
-                  : <ChapterView key={sel} book={book} groups={groups} at={sel} phone={phone} goOn={goOn} acts={acts} />}
+                  : <ChapterView key={sel} book={book} groups={groups} at={sel} phone={phone} goOn={goOn} acts={acts} problems={quizActs} />}
         </div>}
       </div>
     </div>
@@ -121,14 +145,18 @@ export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: stri
         <ScreenInfo page="study" name={book.title} />
       </InfoOrAgent>}
       {dialog === 'edit' && <TopicDialog book={book} onClose={() => setDialog(null)} onDone={(_, b) => { setDialog(null); if (b) setBook(b); studyChanged(); onSaved(t('저장했습니다', 'Saved')) }} />}
+      {problemDialog}
       {dialog === 'outline' && <OutlineDialog book={book} onClose={() => setDialog(null)} onDone={(b) => { setDialog(null); setBook(b); studyChanged(); onSaved(t('저장했습니다', 'Saved')) }} />}
     </div>
   )
 }
 
+/** 마지막으로 문제를 푼 날. 노트의 복습은 다시 읽을 때 목록에서 센다 */
+const lastTry = (d: StudyProblems | null) => d?.problems.flatMap((p) => p.on ?? []).sort().at(-1)
+
 /** onFold가 없으면 접을 칸이 없는 화면이다 (목차 조율) */
-function Head({ book, phone, folded, onFold, onEdit }: { book: StudyBook; phone: boolean; folded?: boolean; onFold?(v: boolean): void; onEdit(): void }) {
-  const n = book.chapters.length, done = book.chapters.filter((c) => c.state === '끝').length, last = lastOf(book.chapters)
+function Head({ book, reviewed, phone, folded, onFold, onEdit }: { book: StudyBook; reviewed?: string; phone: boolean; folded?: boolean; onFold?(v: boolean): void; onEdit(): void }) {
+  const n = book.chapters.length, done = book.chapters.filter((c) => c.state === '끝').length, last = laterOf(lastOf(book.chapters), reviewed)
   const from = useProjects()?.find((p) => p.id === book.from)
   return (
     <header className="st-head" data-ui="공부 주제 머리">
@@ -148,8 +176,9 @@ function Head({ book, phone, folded, onFold, onEdit }: { book: StudyBook; phone:
   )
 }
 
-/** 다음에 할 것 · 읽을 것 · 할 일. 접으면 다음에 할 장과 수만 한 줄로 */
-function Top({ book, at, groups, folded, sel, acts, onResume }: { book: StudyBook; at: number; groups: Group[]; folded: boolean; sel: StudyView | number | null; acts: TopicActs; onResume(): void }) {
+/** 다음에 할 것 · 읽을 것 · 할 일 · 복습. 접으면 다음에 할 장과 수만 한 줄로 */
+function Top({ book, at, groups, folded, sel, acts, quiz, onResume }: { book: StudyBook; at: number; groups: Group[]; folded: boolean; sel: StudyView | number | null; acts: TopicActs; quiz: ProblemActs; onResume(): void }) {
+  const due = quiz.data?.review ?? [], onQuiz = sel === 'quiz' || sel === 'solve'
   const now = book.chapters[at], nameAt = (i: number) => { const x = groups.flatMap((g) => g.chapters).find((y) => y.at === i)!; return chapterName(x.c.title, x.no) }
   const next = book.chapters.findIndex((c, i) => i > at && c.state !== '끝')
   const lists = [['read', '위의 읽을 것', t('읽을 것', 'Reading'), t('모두 읽었습니다.', 'All read.')], ['do', '위의 할 일', t('할 일', 'To do'), t('모두 마쳤습니다.', 'All done.')]] as const
@@ -157,13 +186,13 @@ function Top({ book, at, groups, folded, sel, acts, onResume }: { book: StudyBoo
   const all = t('모든 장을 마쳤습니다', 'All chapters are finished')
   if (folded) return (
     <div className="st-slim" data-ui="접은 위 칸"><span className="muted">{t('다음에 할 것', 'Up next')}</span><b title={now?.title}>{now ? <TitleText text={nameAt(at)} /> : all}</b><span className="sp" />
-      {lists.map(([k, , name]) => <TextButton key={k} on={sel === 'plan'} onClick={() => acts.openView('plan')}>{name} <span className="muted">{itemsOf(book, k).filter((x) => !x.x.done).length}</span></TextButton>)}{button}</div>)
+      {lists.map(([k, , name]) => <TextButton key={k} on={sel === 'plan'} onClick={() => acts.openView('plan')}>{name} <span className="muted">{itemsOf(book, k).filter((x) => !x.x.done).length}</span></TextButton>)}<TextButton on={onQuiz} data-ui="접은 복습" onClick={() => acts.openView('quiz')}>{REVIEW} <span className="muted">{due.length}</span></TextButton>{button}</div>)
   return (
     <div className="st-top" data-ui="위 칸">
       <section className="st-tile next" data-ui="다음에 할 것"><span className="st-tile-h"><b>{t('다음에 할 것', 'Up next')}</b></span>
         {now ? <><b className="st-next" title={now.title}><TitleText text={nameAt(at)} /></b><p>{whyOf(now)}</p>
           <span className="st-next-foot">{next >= 0 ? <small title={book.chapters[next]!.title}>{t('그다음', 'Then')} <TitleText text={nameAt(next)} /></small> : <span className="sp" />}{button}</span></>
-          : book.chapters.length ? <><b className="st-next">{all}</b><p>{t('남은 읽을 것과 할 일을 정리합니다.', 'Wrap up what is left to read and do.')}</p></>
+          : book.chapters.length ? <><b className="st-next">{all}</b><p>{t('틀린 문제를 다시 풀고 복습을 이어 갑니다.', 'Retry what you got wrong and keep reviewing.')}</p></>
             : <><b className="st-next">{t('목차 정하기', 'Set the outline')}</b><p>{t('공부할 범위를 정하면 다음에 할 것을 안내합니다.', 'Once the scope is set, the next step shows here.')}</p></>}
       </section>
       {lists.map(([k, ui, name, none]) => { const items = itemsOf(book, k), left = items.filter((x) => !x.x.done)
@@ -171,11 +200,15 @@ function Top({ book, at, groups, folded, sel, acts, onResume }: { book: StudyBoo
           <button type="button" className="st-tile-h" onClick={() => acts.openView('plan')}><b>{name}</b>{left.length > 0 && <span>{left.length}</span>}<i aria-hidden>›</i></button>
           {left.length ? left.slice(0, TOP).map((x) => <ItemRow key={`${x.chapter}/${x.index}`} item={x} list={k} acts={acts} short />) : <p className="st-none">{items.length ? none : t('없음', 'None')}</p>}
         </section> })}
+      <section className={cx('st-tile', onQuiz && 'on', !due.length && 'no-items')} data-ui="위의 복습">
+        <button type="button" className="st-tile-h" onClick={() => acts.openView('quiz')}><b>{REVIEW}</b>{due.length > 0 && <span>{due.length}</span>}<i aria-hidden>›</i></button>
+        {due.length ? <>{due.slice(0, TOP).map((x) => <p key={`${x.kind}/${x.id}`} className="st-due" title={x.title}><TitleText text={x.title} /></p>)}<Button sm className="st-due-go" data-ui="위의 복습 시작" onClick={() => quiz.start(reviewRun(quiz.data!))}>{t('복습 시작', 'Start review')}</Button></> : <p className="st-none">{t('오늘은 없음', 'None today')}</p>}
+      </section>
     </div>
   )
 }
 
-function Outline({ book, groups, at, sel, acts, tuning, onEdit }: { book: StudyBook; groups: Group[]; at: number; sel: StudyView | number | null; acts: TopicActs; /** 조율하는 중이면: card = 답할 제안이 있다 */ tuning?: 'open' | 'card'; onEdit(): void }) {
+function Outline({ book, groups, at, sel, acts, due, tuning, onEdit }: { book: StudyBook; groups: Group[]; at: number; sel: StudyView | number | null; acts: TopicActs; /** 오늘 복습할 것의 수 */ due: number; /** 조율하는 중이면: card = 답할 제안이 있다 */ tuning?: 'open' | 'card'; onEdit(): void }) {
   const many = groups.length > 1
   // 과목이 둘 이상이면 지금 공부하는 장과 연 장이 든 과목만 펼친다. 누르면 그 뒤로는 누른 대로
   const [open, setOpen] = useState<Record<string, boolean>>({})
@@ -183,10 +216,10 @@ function Outline({ book, groups, at, sel, acts, tuning, onEdit }: { book: StudyB
   const last = groups.at(-1)?.name
   const holds = (g: Group, i: number) => g.chapters.some((x) => x.at === i)
   const isOpen = (g: Group) => open[g.name ?? ''] ?? (holds(g, Math.max(0, at)) || (typeof sel === 'number' && holds(g, sel)))
-  const nav = (v: StudyView, n?: number) => <button type="button" className={cx('st-row', sel === v && 'on')} aria-current={sel === v ? 'page' : undefined} data-ui="공부 주제 줄" data-ui-item={VIEW_NAME[v]} onClick={() => acts.openView(v)}><span className="st-title">{VIEW_NAME[v]}</span>{!!n && <span className="st-n">{n}</span>}</button>
+  const nav = (v: StudyView, n?: string | number) => <button type="button" className={cx('st-row', (sel === v || (v === 'quiz' && sel === 'solve')) && 'on')} aria-current={sel === v ? 'page' : undefined} data-ui="공부 주제 줄" data-ui-item={VIEW_NAME[v]} onClick={() => acts.openView(v)}><span className="st-title">{VIEW_NAME[v]}</span>{!!n && <span className="st-n">{n}</span>}</button>
   return (
     <nav className="st-outline" aria-label={t('주제와 목차', 'Topic and outline')} data-ui="공부 목차">
-      <div className="st-views">{nav('about')}{nav('refs', book.refs.length)}</div>
+      <div className="st-views">{nav('about')}{nav('refs', book.refs.length)}{nav('quiz', due > 0 ? t(`오늘 ${due}`, `${due} today`) : '')}</div>
       <header className="st-outline-h"><b>{t('목차', 'Outline')}</b>{book.chapters.length > 0 && <span className="muted">{t(`${book.chapters.length}장`, `${book.chapters.length} ch.`)}</span>}<span className="sp" />
         {book.chapters.length > 0 && <IconButton sm on={adding} aria-expanded={adding} data-ui="장 더하기" data-tip={t('장 추가', 'Add a chapter')} aria-label={t('장 추가', 'Add a chapter')} onClick={() => setAdding(!adding)}>{Icon.plus}</IconButton>}
         {book.chapters.length > 0 && <IconButton sm data-ui="목차 고치기" data-tip={t('목차 수정', 'Edit the outline')} aria-label={t('목차 수정', 'Edit the outline')} onClick={onEdit}>{Icon.pencil}</IconButton>}</header>

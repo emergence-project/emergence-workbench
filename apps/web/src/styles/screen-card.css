@@ -24,7 +24,7 @@
 .scr-page.big > .memo-text, .scr-page.big > .scr-title { zoom: 1.2; }
 /* 문제 (AgentScreenQuiz.tsx): 답한 뒤의 선택지는 누를 수 없는 줄이다 */
 .scr-quiz { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
-.scr-quiz .ac-choice.scr-told { display: flex; cursor: default; }
+.scr-quiz .ac-choice.scr-told { display: flex; gap: var(--sp-2); cursor: default; }
 .kcard-opts > .scr-told:not(.on):hover { background: none; }
 .scr-quiz .scr-told > .tag, .scr-said > .tag { flex: none; }
 .scr-said { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }

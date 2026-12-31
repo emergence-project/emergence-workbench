@@ -56,6 +56,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/library/study/list   공부 주제 목록 (명세 181)
  *   #/library/study/<id>[/<장 번호>]  주제 하나. 번호가 있으면 그 장을 연다
  *   #/library/study/<id>/about · refs · plan  그 주제의 설명 · 참고 자료 · 읽을 것과 할 일
+ *   #/library/study/<id>/quiz · solve  문제와 복습, 문제 풀기 · 복습 (명세 181 PR 4)
  *   #/library/study/<id>/outline  에이전트와 목차 조율 (명세 181 PR 2)
  *   #/library/study/_new/<대화>   에이전트와 정하는 새 주제. 주제의 id는 _로 시작하지 않는다
  *   #/library/learn        옛 "공부할 것" 주소 → 지식 첫 화면 (10/6: 만들기 메뉴와 점검 "초안 검토"로 합침)
@@ -63,7 +64,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/r/<연구>/p/<id>      문헌노트 (라이브러리)를 이 프로젝트의 작업 화면에서
  */
 /** 공부 주제의 오른쪽에 여는 것 (장이 아닌 것) */
-const STUDY_VIEWS = ['about', 'refs', 'plan', 'outline'] as const
+const STUDY_VIEWS = ['about', 'refs', 'plan', 'quiz', 'solve', 'outline'] as const
 export type StudyView = (typeof STUDY_VIEWS)[number]
 
 export type Route =

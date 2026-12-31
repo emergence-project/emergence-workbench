@@ -15,10 +15,8 @@ import { Icon } from './icons'
 import { useKept } from './keptEdit'
 import { MemoText } from './memo'
 import { Button } from './parts/Button'
-import { ComposeBox } from './parts/Conversation'
-import { cx } from './parts/cx'
-import { Tag } from './parts/Tag'
 import { qk } from './queries'
+import { QuizAsk } from './QuizAsk'
 import { RefChips } from './RefsField'
 
 /** 입력란에 붙일 글: 문제와 내 답, 정답 */
@@ -41,23 +39,8 @@ export function ScreenQuizPart({ chat, card, at, quiz: given, from }: { chat: st
     setBusy(true); setFail('')
     try { client.setQueryData(qk.agentChat(chat), await agentChatsApi.screenCard(chat, { card: card.id, page: at, ...b } satisfies ScreenAnswerBody)); if ('mine' in b) setOwn('') /* 보낸 답을 초안으로 남기지 않는다: 남으면 앱이 스스로 새로 고치지 못한다 */ } catch (e) { setFail(errorOf(e)) } finally { setBusy(false) }
   }
-  const mine = <Tag plain>{t('내 답', 'My answer')}</Tag>
   return <div className="scr-quiz" data-ui="문제">
-    <h4 className="scr-title"><MemoText text={q.q} /></h4>
-    {q.choices ? <div className="ac-q"><div className="kcard-opts ac-choices" role="group" data-ui="문제 선택지 상자">
-      {q.choices.map((x, i) => {
-        const n = String(i + 1), on = q.mine === n
-        const body = <><b className="mono">{n}</b><span className="ac-q-opt-text"><MemoText text={x} /></span></>
-        return done
-          ? <div key={n} className={cx('ac-choice ac-q-opt scr-told', on && 'on')} data-ui="문제 선택지">{body}{on && mine}{q.answer === n && <Tag strong>{t('정답', 'Right answer')}</Tag>}</div>
-          : <button key={n} type="button" className="ac-choice ac-q-opt" data-ui="문제 선택지" disabled={busy} onClick={() => void save({ mine: n })}>{body}</button>
-      })}
-    </div></div>
-      : done ? <>
-        <div className="scr-said">{mine}<MemoText text={q.mine ?? ''} /></div>
-        <div className="scr-said"><Tag strong>{t('모범 답', 'Model answer')}</Tag><MemoText text={q.answer} /></div>
-      </> : <ComposeBox ui="문제의 답" value={own} placeholder={t('답을 적어 주세요', 'Write your answer')} onChange={setOwn}
-        send={{ onSend: () => { if (own.trim()) void save({ mine: own.trim() }) }, disabled: busy || !own.trim(), tip: t('답하기', 'Answer') }} />}
+    <QuizAsk q={q.q} choices={q.choices} answer={q.answer} mine={q.mine} busy={busy} own={own} setOwn={setOwn} onAnswer={(mine) => void save({ mine })} />
     {done && q.why && <MemoText text={q.why} />}
     {fail && <p className="error-text" role="alert" data-ui="문제 알림">{fail}</p>}
     {done && <div className="scr-quiz-foot">

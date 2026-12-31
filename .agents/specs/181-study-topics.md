@@ -124,6 +124,12 @@ notes:                                    # 노트의 복습
 **PR 4.** 만들기 전에 노트 복습의 화면을 시안으로 먼저 보인다.
 - 문제 카드는 명세 176의 퀴즈 카드(#2234)의 모양과 답하기를 다시 쓴다. #2234를 먼저 사용자와 검토한다. 저장 · 다시 풀기 · 결과 기록 · 복습 날짜는 새로 만든다.
 - 에이전트에게는 사용자가 부탁할 때만 문제를 받는다. 명세 170의 공부할 주제와 순서 제안은 만들지 않는다.
+- 에이전트는 도구 `study_problems_add`로 문제를 더하기만 한다. 바로 저장하고 묶음에 「에이전트가 냄」을 적는다. 있던 문제와 푼 기록은 고치지 못한다. 권한 단계는 노트 쓰기와 같다.
+- 3절 예시의 `sources`는 실제로는 노트 본문과 같은 모양(`"[[노트]]"`, `"[@키]"`)으로 적는다. 파일의 모양은 `docs/repo-format.md` §10.6에 있다.
+- 처음 푼 문제는 맞혀도 다음 날 나온다. 다시 나올 날보다 먼저 맞힌 것은 날짜를 바꾸지 않는다.
+- 마친 장의 노트는 파일에 옮겨 적지 않고 장의 상태에서 찾는다. 마지막으로 공부한 다음 날 나오고, 처음 「기억남」이면 3일 뒤에 다시 나온다. 빈 노트는 나오지 않는다.
+- 선택지가 없는 문제는 짧은 답이다. 모범 답을 보고 사용자가 「맞음」이나 「틀림」을 고른다.
+- 문제나 노트만 복습한 날도 목록의 「최근 공부」에 센다.
 
 ## 8. 완료 조건
 
@@ -144,6 +150,7 @@ notes:                                    # 노트의 복습
 - C11. 이 주제에서 연 대화의 에이전트가 주제 설명을 받는다. (시험)
 - C12. 참고 자료에 이은 것은 라이브러리의 자료를 가리키고, 주제에서 빼도 라이브러리에 남는다. (시험)
 - C13. 답하기 전에는 정답과 풀이가 보이지 않고, 답한 결과와 다음 복습 날짜가 앱을 다시 켜도 남는다. (시험)
+  - 근거: `scripts/shots/study-quiz.mjs`, `apps/server/src/studyProblems.test.ts`, `packages/core/src/studyReview.test.ts`
 - C14. 위의 네 칸을 접으면 한 줄이 되고, 다른 주제를 열거나 앱을 다시 켜도 그대로다. (시험)
 - C15. 앱이 모르는 칸이 든 주제 파일을 고치거나 체크해도 그 칸이 남는다. (시험)
 
@@ -162,7 +169,8 @@ notes:                                    # 노트의 복습
 - 형식과 소개: `packages/core/src/study.ts`, `packages/core/src/contract/study.ts`, `docs/repo-format.md`, `docs/about/knowledge/study.md`
 - 인터뷰와 목차 조율(PR 2): `packages/core/src/contract/studyCard.ts`, `apps/server/src/agentStudyCard.ts`, `apps/server/src/routes/agentStudyCard.ts`, `apps/server/src/mcpTalk.ts`, `apps/web/src/StudyTalk.tsx`, `apps/web/src/StudyTalkLine.tsx`, `apps/web/src/AgentChatItems.tsx`, `apps/web/src/ConceptNotes.tsx`
 - 장의 작업물(PR 3): `apps/web/src/StudyOutputs.tsx`, `packages/core/src/study.ts`, `apps/server/src/mcpLibraryReads.ts`
-- 시험: `scripts/shots/study-topic.mjs`, `scripts/shots/study-talk.mjs`, `scripts/shots/screens.mjs`
+- 문제와 복습(PR 4): `packages/core/src/studyReview.ts`, `packages/core/src/contract/studyProblems.ts`, `apps/server/src/studyProblems.ts`, `apps/server/src/mcpStudyProblems.ts`, `apps/server/src/mcp.ts`, `packages/core/src/tool-names.ts`, `apps/web/src/StudyProblems.tsx`, `apps/web/src/StudySolve.tsx`, `apps/web/src/QuizAsk.tsx`, `apps/web/src/AgentScreenQuiz.tsx`
+- 시험: `scripts/shots/study-quiz.mjs`, `scripts/shots/study-topic.mjs`, `scripts/shots/study-talk.mjs`, `scripts/shots/screens.mjs`
 - 고위험: 없음
 
 ## 11. 참고

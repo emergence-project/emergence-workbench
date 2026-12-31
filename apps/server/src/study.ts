@@ -348,7 +348,7 @@ export function archiveStudy(lib: string | undefined, id: string, archived: bool
 export function trashStudy(lib: string | undefined, records: string, id: string): TrashedNote {
   const file = fileOf(needLib(lib), id)
   if (!fs.existsSync(file)) throw noTopic()
-  return trashFiles(needLib(lib), records, [`study/${id}.yaml`], parseStudy(fs.readFileSync(file, 'utf8'), id).title)
+  return trashFiles(needLib(lib), records, [`study/${id}.yaml`, `study/${id}.problems.yaml`], parseStudy(fs.readFileSync(file, 'utf8'), id).title)
 }
 const isTopic = (x: TrashedNote) => /^study\/[^/]+\.yaml$/.test(x.from)
 /** 휴지통에는 개념노트도 있다: 공부 주제만 고른다 */
