@@ -1,6 +1,7 @@
 import { onLocalMac, useVoiceArea } from './VoiceInput'
 import { useDictationEnabled, setDictationEnabled } from './dictation'
 import { useContext, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type Chat, type ChatEffort, type ChatMessageBody, type ChatModel, type ImageIn } from './api'
 import { NextActions } from './NextActions'
@@ -284,7 +285,8 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
     } finally { setShooting((n) => n - 1) }
   }
 
-  const focusAt = (at: number) => requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(at, at) })
+  /** 바꾼 글을 바로 그리고 커서를 옮긴다. 다음 프레임까지 미루면 그사이 친 글자가 엉뚱한 자리에 들어간다 (12/31: 「@codex 하나 더」가 「더하나」, listInput.ts applyEdit과 같게) */
+  const focusAt = (at: number) => { flushSync(() => {}); box.current?.focus(); box.current?.setSelectionRange(at, at) }
   const replaceToken = (insert: string) => {
     if (!menu) return
     const v = text.slice(0, menu.start) + insert + text.slice(caret)
