@@ -61,7 +61,9 @@ await caseOf('library-places-pick', async (page) => {
 })
 
 await caseOf('library-places-new-cloud', async (page) => {
-  await (await menu(page)).locator('[data-ui="클라우드 추가"]').click()
+  // 메뉴는 화면이 밀리면 닫힌다: 느린 CI에서 누르는 사이 닫히면 다시 연다 (12/31)
+  const add = async (timeout) => (await menu(page)).locator('[data-ui="클라우드 추가"]').click({ timeout })
+  await add(3000).catch(async (e) => { if (await ui(page, '논문 PDF 저장 위치 목록').count()) throw e; await add() })
   const row = (name) => ui(page, '클라우드 추가 창').locator(`[data-ui-item="${name}"]`)
   assert.match(await row('iCloud Drive').innerText(), /연결됨/)
   assert.match(await row('Google Drive').innerText(), /계정 추가/)
