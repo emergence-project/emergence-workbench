@@ -52,12 +52,20 @@ const LINK_HREF = /^(#\/\S*|https?:\/\/\S+|[^:\s]+)$/
 export const LINK_ADDR = String.raw`(?:[^()\s]|\([^()\s]*\))+`
 /** A whole [name](address) link, as regex source. No capture groups */
 export const MD_LINK = String.raw`\[[^\]\n]+\]\(${LINK_ADDR}\)`
+/**
+ * What opens and closes $math$, as regex source: no space just inside either $, and no digit right after the closing one.
+ * So the text between two prices or shell variables ($5 and $6, $x, $1) is not math.
+ * The one copy: parseInline, bold and memoTableCells all build on it.
+ */
+const MATH_OPEN = String.raw`\$(?!\s)`
+const MATH_CLOSE = String.raw`(?<!\s)\$(?!\d)`
+const MATH = String.raw`${MATH_OPEN}[^$\n]+${MATH_CLOSE}`
 /** Code or math inside bold: a * in it does not end the bold (`*.ts`, $T^*$). Math stops at **, so the $ of **$5** and **$6** do not pair up */
-const BOLD_SPAN = /`[^`\n]+`|\$(?:(?!\*\*)[^$\n])+\$|\\\((?:(?!\\\)|\*\*)[^\n])+\\\)/.source
+const BOLD_SPAN = /`[^`\n]+`/.source + String.raw`|${MATH_OPEN}(?:(?!\*\*)[^$\n])+${MATH_CLOSE}` + /|\\\((?:(?!\\\)|\*\*)[^\n])+\\\)/.source
 // The two choices never match at the same place (the lookahead), so an unclosed ** cannot make the regex blow up
 const BOLD = String.raw`\*\*(?:${BOLD_SPAN}|(?!${BOLD_SPAN})[^*\n])+\*\*`
 const INLINE = new RegExp(
-  /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)/.source + `|(${BOLD})|(${MD_LINK})`,
+  /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))/.source + `|(${MATH})|` + /(``[^\n]+?``|`[^`\n]+`)/.source + `|(${BOLD})|(${MD_LINK})`,
   'g',
 )
 
@@ -111,11 +119,13 @@ export function memoTableCells(line: string): string[] {
     const c = s[i]!
     if (c === '\\' && s[i + 1] === '|') { cell += '|'; i++; continue }
     if (c === '|') { cells.push(cell.trim()); cell = ''; continue }
-    // 코드와 수식은 닫는 짝까지 한 덩어리로 (수식은 $ 바로 안쪽이 공백이 아니고 닫는 $ 뒤가 숫자가 아닐 때만)
+    // 코드와 수식은 닫는 짝까지 한 덩어리로 (수식의 규칙은 칸 안을 그리는 parseInline과 같은 MATH)
     let end = -1
     if (c === '`') end = s.indexOf('`', i + 1)
-    else if (c === '$' && /\S/.test(s[i + 1] ?? ' ')) {
-      for (let j = i + 2; j < s.length; j++) if (s[j] === '$' && s[j - 1] !== ' ' && !/\d/.test(s[j + 1] ?? '')) { end = j; break }
+    else if (c === '$') {
+      const math = new RegExp(MATH, 'y')
+      math.lastIndex = i
+      if (math.test(s)) end = math.lastIndex - 1
     }
     if (end > i) { cell += s.slice(i, end + 1); i = end; continue }
     cell += c
