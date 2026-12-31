@@ -39,3 +39,18 @@ export function unitChoice(source: string, fix?: string) {
   }
   return null
 }
+
+export type VoiceChoice = { start: number; from: string; to: string; kind: 'number' | 'time' }
+
+/** Suggest only. Keep ambiguous Korean homophones out of automatic normalization. */
+export function voiceChoices(source: string, fix?: string): VoiceChoice[] {
+  const unit = unitChoice(source, fix)
+  const choices: VoiceChoice[] = unit ? [{ ...unit, kind: 'time' }] : []
+  for (const m of source.matchAll(/(^|[^가-힣\d]|[은는이가을를])([육6]\s*점\s*호)(?=\s*(?:마이크로미터|[μµ]m|나노미터|밀리미터|메가헤르츠|마이크로초|나노초|퍼센트|%|MHz|nm|mm|ns|[μµ]s)|\s|[.,!?)]|$)/gu)) {
+    choices.push({ start: m.index + m[1]!.length, from: m[2]!, to: '6.5', kind: 'number' })
+  }
+  for (const m of source.matchAll(/[μµ]\s*초(?=$|[^가-힣a-zA-Z0-9]|입니다|이다|이고|이며|에서|까지|로|를|가|는|에|만|씩|간|동안)/gu)) {
+    choices.push({ start: m.index, from: m[0], to: 'μs', kind: 'time' })
+  }
+  return choices.sort((a,b) => a.start - b.start)
+}

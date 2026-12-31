@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { reviewedEdit, unitChoice } from './dictation'
+import { reviewedEdit, unitChoice, voiceChoices } from './dictation'
 
 const target = { keep: 'draft', route: '#/agent/1', initial: '앞뒤', at: 1 }
 it('한글 사이의 확정문만 넣고 다음 커서를 계산한다', () => {
@@ -25,4 +25,12 @@ it('단위 제안은 같은 숫자의 해당 위치만 바꾼다', () => {
   expect(unitChoice('80nm초', '81 ns')).toBeNull()
   expect(unitChoice('80nm초과', '80 ns과')).toBeNull()
   expect(unitChoice('80nm초')).toBeNull()
+})
+
+it('실제 발화에서 틀린 두 표기는 원문을 유지하고 선택지만 제공한다', () => {
+  const source = '반경은 육점호 마이크로미터이고 대기시간은 3.2μ초입니다.'
+  const choices = voiceChoices(source)
+  expect(choices.map(c => [source.slice(c.start, c.start + c.from.length), c.to])).toEqual([['육점호','6.5'],['μ초','μs']])
+  expect(voiceChoices('육 점 호, 3.2 µ 초로')).toHaveLength(2)
+  expect(voiceChoices('육점호선 3.2μ초과 6.5 μm 12 MHz 3.2 μs')).toEqual([])
 })

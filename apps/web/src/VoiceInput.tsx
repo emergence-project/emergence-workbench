@@ -1,10 +1,11 @@
 import type { EditorView } from '@codemirror/view'
 import { flushSync } from 'react-dom'
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
-import { type DraftTarget, reviewedEdit, unitChoice, useDictationEnabled } from './dictation'
+import { type DraftTarget, reviewedEdit, voiceChoices, type VoiceChoice, useDictationEnabled } from './dictation'
 import { Icon } from './icons'
 import { t } from './i18n'
-import { Button, IconButton } from './parts/Button'
+import { Segmented } from './parts/Segmented'
+import { IconButton } from './parts/Button'
 import { applyEdit } from './listInput'
 import { bulletsToMarkdown } from '@rw/core'
 import './voiceInput.css'
@@ -90,7 +91,7 @@ function useVoiceEditor(read: () => Cursor | null, { keep, disabled = false, not
   const enabled = useDictationEnabled() && onLocalMac()
   const [capture, setCapture] = useState<Capture | null>(null)
   const [notice, setNotice] = useState('')
-  const [offer, setOffer] = useState<{ target: Capture; from: string; to: string; word: string } | null>(null)
+  const [offer, setOffer] = useState<{ target: Capture; items: (VoiceChoice & { word: string })[] } | null>(null)
   useEffect(() => {
     const reset = () => { setCapture(null); setOffer(null); setNotice('') }
     reset()
@@ -121,15 +122,21 @@ function useVoiceEditor(read: () => Cursor | null, { keep, disabled = false, not
       setNotice(t('입력란이 바뀌었거나 글자 수 한도를 넘어 받아쓰기를 적용하지 않았습니다.', 'Draft changed or too long. Dictation was not inserted.'))
       return
     }
-    const choice = unitChoice(addition, frame.fix)
-    if (choice) setOffer({ ...choice, word: choice.from, target: { ...capture, initial: edit.value, at: capture.at + choice.start } })
+    const items = voiceChoices(addition, frame.fix).map(item => ({ ...item, word: item.from }))
+    if (items.length) setOffer({ items, target: { ...capture, initial: edit.value } })
   }
-  const choose = (word: string) => {
-    if (!offer || word === offer.word) return
-    const { target, word: previous } = offer
-    const end = target.at + previous.length
-    if (!current(target)?.replace(target.at, end, word)) { setOffer(null); return }
-    setOffer({ ...offer, word, target: { ...target, initial: target.initial.slice(0, target.at) + word + target.initial.slice(end) } })
+  const choose = (index: number, word: string) => {
+    const item = offer?.items[index]
+    if (!offer || !item || word === item.word) return
+    const { target, items } = offer
+    const start = target.at + item.start
+    const end = start + item.word.length
+    if (!current(target)?.replace(start, end, word)) { setOffer(null); return }
+    const delta = word.length - item.word.length
+    setOffer({
+      items: items.map((entry, i) => i === index ? { ...entry, word } : i < index ? entry : { ...entry, start: entry.start + delta }),
+      target: { ...target, initial: target.initial.slice(0, start) + word + target.initial.slice(end) },
+    })
   }
   const clear = () => { setOffer(null); setNotice('') }
   return {
@@ -137,9 +144,20 @@ function useVoiceEditor(read: () => Cursor | null, { keep, disabled = false, not
     mic: enabled && !capture ? <Microphone start={() => start()} disabled={disabled}/> : null,
     panel: capture && enabled && !disabled ? <VoiceInput target={capture} note={note} finish={finish}/> : null,
     result: !enabled || disabled ? null : notice ? <div className="voice-warning" role="status">{notice}</div> :
-      offer && offer.target.keep === keep ? <div className="voice-choice" role="group" aria-label={t('단위 후보', 'Unit options')}>
-        {[offer.from, offer.to].map(word => <Button sm type="button" key={word} aria-pressed={word === offer.word}
-          onClick={() => choose(word)}>{word}</Button>)}
+      offer && offer.target.keep === keep ? <div className="voice-choices">
+        {offer.items.map((item, i) => {
+          const label = item.kind === 'number' ? t('숫자', 'Number') : t('시간 단위', 'Time unit')
+          return <div className="voice-choice" key={i}>
+            <span>{label}</span>
+            <Segmented small role="group" aria-label={label}>
+              {[item.from, item.to].map(word => <button type="button" key={word} className={word === item.word ? 'on' : ''}
+                aria-pressed={word === item.word} onClick={() => choose(i, word)}>
+                <span aria-hidden>{Icon.check}</span>{word}
+              </button>)}
+            </Segmented>
+          </div>
+        })}
+        <IconButton sm muted type="button" aria-label={t('후보 닫기', 'Dismiss suggestions')} onClick={clear}>{Icon.x}</IconButton>
       </div> : null,
   }
 }
