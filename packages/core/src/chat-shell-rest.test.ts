@@ -192,7 +192,15 @@ describe('섞이고 겹친 글', () => {
       // 나머지 줄에 막는 일이 있으면 그대로 막는다
       for (const rest of ['git push --force origin x', 'git pu""sh --for""ce origin x', 'f=--force; git push origin x $f', 'echo $(git push -f)', "sh -c 'git push -f'"]) expect(neverBypass(line('items.push(1)', `sed p x\n${rest}`)), rest).toBe('force-push')
       // 적은 파일이 셸로 돌 수 있거나, 본문을 셸이 읽거나, 구분자에 따옴표가 없으면 빼지 않는다
+      for (const rest of ["ls *(e:'sh m/a.mjs':)", 'ls *(+run)', 'cat <(sh m/a.mjs)', 'cat =(sh m/a.mjs)', '(sh m/a.mjs)', 'echo "$(sh m/a.mjs)"','if $(cat m/a.mjs); then :; fi', '! $(cat m/a.mjs)', '2>&1 $(cat m/a.mjs)', 'case x in x) $(cat m/a.mjs);; esac', "trap '$(cat m/a.mjs)' EXIT", 'nice -n 5 $(cat m/a.mjs)', 'xargs git < m/a.mjs', 'cat m/a.mjs | xargs git', 'mksh m/a.mjs', 'perl m/a.mjs', 'make -f m/a.mjs', 'm/a.mjs', 'x=$(cat m/a.mjs); $x', 'PATH=m cat x', "sed '1e sh m/a.mjs' x", 'sed s/a/b/e m/a.mjs', "sed 's/a/b/;e sh m/a.mjs' x", 'sed -f m/a.mjs x', 'sed p -e e m/a.mjs', 'pnpm test', 'echo "${x:-\'"; sh m/a.mjs; echo \'}"'])
+        expect(neverBypass(line('items.push(1)', `sed p x\n${rest}`)), rest).toBe('force-push')
+      expect(neverBypass(line('items.push(1)', 'cat x', "cat ( ) { xargs git; }\ncat > m/a.mjs <<'EOF'"))).toBe('force-push')
+      expect(neverBypass(line('items.push(1)', 'sed p x', "cat > package.json <<'EOF'"))).toBe('force-push')
       for (const rest of ['sh m/a.mjs', 'ba"s"h m/a.mjs', '. m/a.mjs', 'source m/a.mjs', '$S m/a.mjs', 'X=1 $S m/a.mjs', 'env $S m/a.mjs', '`echo $S` m/a.mjs', './m/a.mjs', 'chmod +x m/a.mjs', 'cp m/a.mjs .git/hooks/pre-commit', 'git -c core.hooksPath=m status']) expect(neverBypass(line('items.push(1)', `sed p x\n${rest}`)), rest).toBe('force-push')
+      // 나머지 줄이 길어도 오래 걸리지 않는다
+      const from = process.cpuUsage()
+      for (const part of ['do a=', ';a=', 'sed s/a', "'x' "]) neverBypass(line('items.push(1)', part.repeat(5000)))
+      expect(process.cpuUsage(from).user / 1e6).toBeLessThan(4)
       for (const head of ["cat > m/a.sh <<'EOF'", "cat > m/a <<'EOF'", 'cat > m/a.mjs <<EOF', "bash <<'EOF'", "cat <<'EOF' | sh", "cat() { sh; }\ncat > m/a.mjs <<'EOF'"]) expect(neverBypass(line('items.push(1)', 'sed p x', head)), head).toBe('force-push')
     })
   })

@@ -431,17 +431,32 @@ function apartBodies(cmd0: string, filesOnly = false): { cmd: string; bodies: st
   return { cmd, bodies }
 }
 /**
- * 적은 파일이 셸로 돌 수 있는 줄 (따옴표와 \\ 를 뗀 글에서 찾는다): 셸 · 실행 권한 · git 훅과 설정 · 프로그램 이름 바꾸기, 그리고 경로나 펼침으로 시작하는 명령.
- * 넓게 잡는다: 걸리면 본문을 빼지 않을 뿐이다
+ * 받은 파일을 셸로 돌리지 않는 것을 아는 명령의 처음. BODY_SAFE 보다 좁다: 본문의 낱말을 아예 보지 않게 하는 데 쓴다.
+ * 실행 권한 · 훅을 돌리는 git · 스크립트를 돌리는 pnpm · 앞에 붙인 변수(PATH=…)는 그래서 없다. 여기 없는 명령이 하나라도 있으면 본문을 빼지 않는다
  */
-const MAY_RUN = /\b(?:[bdkz]?a?sh|t?csh|fish|busybox|SHELL|eval|source|exec|chmod|install|hooks\w*|config|alias|PATH)\b|(?:^|[\s;&|({])\.[ \t]|(?:^|[\n;&|({]|\b(?:do|then|else|time|env|sudo|nohup|nice|command|builtin|xargs)[ \t])[ \t]*(?:\w+=\S*[ \t]+)*(?:[$`~/]|\.{1,2}\/)/i
+const FILE_SAFE = /^(?:(?:cat|tee|mkdir|cd|ls|echo|printf|wc|head|tail|grep|touch|rm|cp|mv|pwd|true)(?: |$)|git (?:status|diff|log|show)(?: |$)|(?:python3?|node) [\w./])/
+/** 바꾸기 하나나 줄 고르기 하나뿐인 sed 스크립트. e 명령과 s///e 는 셸을 돌리니 다른 꼴은 받지 않는다 */
+const SED_PLAIN = /^(?:s([/|#,])(?:(?!\1)[^;\n\\]|\\.)*\1(?:(?!\1)[^;\n\\]|\\.)*\1[gpI\d]*|[\d,$]*[pd])$/
+function sedSafe(args: string[]): boolean {
+  let i = 0
+  while (/^-(?:[nEr]+|i)$|^$/.test(args[i] ?? '-')) i++
+  return SED_PLAIN.test(args[i] ?? '') && !/\$[\w{(]|`/.test(args[i]!) && !args.slice(i + 1).some((x) => x.startsWith('-'))
+}
+/** (치환이 아닌 괄호는 받지 않는다: 묶음 · 함수 · 프로세스 치환, 그리고 zsh의 무늬 꼬리표 *(e:'…':) 는 안의 글을 돌린다) */
+const filesSafe = (cmd: string): boolean => !/(?<!\$)\(/.test(bare(cmd)) && substitutions(cmd).inner.every(filesSafe) && segments(cmd).every((seg) => {
+  const w = words(redirects(seg).rest)
+  return !w.length || (w[0] === 'sed' ? sedSafe(w.slice(1)) : FILE_SAFE.test(w.slice(0, 2).join(' ')))
+})
 /**
  * 셸 스크립트가 아닌 파일에 적기만 하는 히어독(cat > x.mjs <<'EOF')의 본문을 뺀 글. 「낱말만으로 막기」(neverUnread)가 쓴다: 코드의 items.push( 는 푸시가 아니다.
- * 구분자에 따옴표가 있고, 나머지 줄에 그 파일을 셸로 돌릴 길이 없을 때만 뺀다. 아니면 받은 글 그대로
+ * 구분자에 따옴표가 있고, 나머지 줄을 어느 셸이나 같게 읽고(sureEnd), 그 명령이 모두 파일을 셸로 돌리지 않는 것일 때만 뺀다. 아니면 받은 글 그대로.
+ * git 의 폴더와 package.json 에 적은 것은 git · pnpm 이 나중에 셸로 돌린다
  */
 export function withoutFileBodies(cmd0: string): string {
   const { cmd } = apartBodies(cmd0, true)
-  return cmd === cmd0 || MAY_RUN.test(cmd.replace(/["'\\]/g, '')) ? cmd0 : cmd
+  if (cmd === cmd0) return cmd0
+  const rest = cmd.replace(/<<-?[ \t]*(['"])\w+\1/g, '</dev/null')
+  return !/\.git\b|hooks|package\.json/i.test(rest.replace(/["'\\]/g, '')) && sureEnd(rest) >= rest.length && filesSafe(rest) ? cmd : cmd0
 }
 
 /** 빈칸마다 따로 볼 자리의 한도와, 한 자리에서 보는 길이 */
