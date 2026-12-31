@@ -3,7 +3,7 @@ import { Decoration, EditorView } from '@codemirror/view'
 import { StateEffect, StateField } from '@codemirror/state'
 import type { VoiceChoice } from './dictation'
 import { IconButton, TextButton } from './parts/Button'
-import { Segmented } from './parts/Segmented'
+import { PickChip } from './parts/PickChip'
 import { Icon } from './icons'
 import { t } from './i18n'
 
@@ -106,10 +106,10 @@ export function VoiceSuggestions({ target, items, choose, clear }: {
           <IconButton type="button" aria-label={t('적용', 'Apply')} disabled={!edit.value.trim()} onClick={() => apply(i, edit.value)}>{Icon.check}</IconButton>
           <TextButton sm type="button" onClick={() => setEdit(null)}>{t('취소', 'Cancel')}</TextButton>
         </> : <>
-          <Segmented small role="group" aria-label={label + ' ' + item.from}>
-            {options.map(word => <button type="button" key={word} className={word === item.word ? 'on' : ''}
-              aria-pressed={word === item.word} onClick={() => apply(i, word)}>{word}</button>)}
-          </Segmented>
+          <div className="voice-options" role="group" aria-label={label + ' ' + item.from}>
+            {options.map(word => <PickChip key={word} on={word === item.word}
+              onClick={() => apply(i, word)}>{word}</PickChip>)}
+          </div>
           <TextButton sm type="button" onClick={() => setEdit({ index:i, value:item.word })}>
             {custom ? item.word : t('직접 작성', 'Write my own')}
           </TextButton>

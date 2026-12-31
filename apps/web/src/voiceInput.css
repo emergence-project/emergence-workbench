@@ -13,7 +13,7 @@
 .voice-choices {
   display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; flex:none;
   gap:var(--sp-1) var(--sp-2); padding:var(--sp-1) var(--sp-2);
-  align-self:flex-start; width:fit-content; max-width:100%; box-sizing:border-box;
+  align-self:stretch; width:100%; min-width:0; box-sizing:border-box;
   margin-block:var(--sp-1); border-radius:var(--r-md); box-shadow:var(--shadow-sm);
   background:color-mix(in srgb, var(--s-blocked) 7%, var(--bg));
   border:1px solid color-mix(in srgb, var(--s-blocked) 20%, transparent);
@@ -22,7 +22,6 @@
 .voice-choice { grid-column:1; display:flex; align-items:center; gap:var(--sp-2); flex-wrap:wrap; font-size:var(--fs-xs); color:var(--text-2); min-width:0; }
 .voice-source { display:inline-flex; align-items:center; gap:var(--sp-2); }
 .voice-source button span { color:var(--text); padding:0 var(--sp-1); }
-.voice-choice .segmented.small button { padding:var(--sp-1) var(--sp-2); font-variant-numeric:tabular-nums; }
 .voice-choice > button { overflow-wrap:anywhere; max-width:100%; }
 .voice-choice input { min-width:0; width:9em; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line-strong); border-radius:var(--r-sm); padding:var(--sp-1); }
-.voice-choice .segmented.small { background:var(--bg); box-shadow:0 0 0 1px var(--line); }
+.voice-options { display:flex; flex-wrap:wrap; gap:var(--sp-1); min-width:0; font-variant-numeric:tabular-nums; }
