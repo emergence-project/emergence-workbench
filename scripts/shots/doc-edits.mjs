@@ -6,7 +6,7 @@ import { appDocsReply } from './app-docs.mjs'
 import { chromiumLaunch } from './boxed.mjs'
 
 // 앱 문서에서 고치고 적는 칸 (명세 133 C24 · C27 · C43): 편집기의 보기 셋이 모두 듣고, 나갔다 와도 쓰던 글이 남고, 저장하면 「고치다 만 글」이 사라진다.
-// 저장소에 적히는 말을 쓰는 칸마다 공개된다는 말이 있다. 글은 지어낸 예제이고(app-docs.mjs), 저장은 요청만 본다.
+// 말을 쓰는 칸마다 그 말이 공개되는지 아닌지가 적혀 있다. 글은 지어낸 예제이고(app-docs.mjs), 저장은 요청만 본다.
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/doc-edits.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/doc-edits.mjs <loopback-sandbox-url> [output-directory]')
 const base = new URL(process.argv[2])
@@ -90,18 +90,21 @@ await caseOf('doc-edit-kept-until-saved', async (page, sent) => {
 })
 
 await caseOf('doc-fields-say-public', async (page, sent) => {
+  // 「아님」의 이유와 다르게 정한 말은 개인 저장소에만 남는다: 그 칸은 공개되지 않는다고 말한다
+  const PUBLIC = '공개 저장소에 올라갑니다', PRIVATE = '이 글은 공개되지 않습니다'
   const fields = [
-    { name: '아님 이유', at: doc('.agents/specs/11-empty-states.md'), press: ['아님'] },
-    { name: '다르게 정할 말', at: doc('.agents/specs/12-split-list.md'), press: ['에이전트의 판단', '다르게 정하기'] },
-    { name: '새 할 일 글', at: '#/docs/todo', press: ['할 일 더하기'] },
+    { name: '아님 이유', at: doc('.agents/specs/11-empty-states.md'), press: ['아님'], notice: PRIVATE },
+    { name: '다르게 정할 말', at: doc('.agents/specs/12-split-list.md'), press: ['에이전트의 판단', '다르게 정하기'], notice: PRIVATE },
+    { name: '새 할 일 글', at: '#/docs/todo', press: ['할 일 더하기'], notice: PUBLIC },
   ]
-  for (const { name, at, press } of fields) {
+  for (const { name, at, press, notice } of fields) {
     await open(page, at)
     for (const x of press) await page.locator(x === '에이전트의 판단' ? `${ui(x)} summary` : ui(x)).first().click()
     const field = page.locator(ui(name))
     await field.waitFor()
-    const says = page.locator(ui('공개되는 글')).filter({ hasText: '공개 저장소에 올라갑니다' })
+    const says = page.locator(ui('공개되는 글')).filter({ hasText: notice })
     await says.waitFor()
+    if (notice === PRIVATE) assert(!(await says.innerText()).includes(PUBLIC), `The notice says both public and private: ${name}`)
     // 그 칸의 바로 아래에 보인다
     const a = await field.boundingBox(), b = await says.boundingBox()
     assert(a && b && b.y >= a.y && b.y - (a.y + a.height) < 80, `The notice is not next to the field: ${name}`)
