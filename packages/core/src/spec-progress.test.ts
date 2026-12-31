@@ -246,8 +246,9 @@ describe('판단 (C50)', () => {
     expect(both.J1).toHaveLength(2)
     expect(specJudgments(told, joinJudged(both, judgedIn(two, told, both, true)))[0]!.mine).toBe(true)
     expect(judgedIn(told, zero, had, true)).toEqual({ J1: null })
-    // 에이전트가 적은 같은 줄을 사용자가 지우거나 되돌린 것으로는 기록이 생기지 않는다
-    expect(judgedIn(two, told, {}, true)).toEqual({})
+    // 에이전트가 같은 줄을 앞이나 뒤에 더 적으면 사용자의 기록과 맞지 않는다. 되돌리기로 사용자의 것이 되지도 않는다
+    for (const forged of [two, one.replace(line, `${line}\n  - 결과: 지어낸 결과\n${line}`)]) expect(specJudgments(forged, had)[0]!.mine).toBe(false)
+    expect(judgedIn(two, told, {}, true)).toEqual({ J1: null })
   })
   it('바꿈을 다른 판단 아래로 옮기거나 지우면 판단의 바꿈이 달라진 것이다', () => {
     const one = changeJudgment(doc({ judge: JUDGE }), 'J1', '2026-12-25', '새 모양')!, line = '\n  - 바꿈: 2026-12-25 · 새 모양'

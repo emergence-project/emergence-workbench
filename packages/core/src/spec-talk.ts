@@ -25,11 +25,11 @@ export function withReason<C extends Pick<SpecCondition, 'id' | 'rejected'>>(c: 
 }
 /** 그 날 그 판단을 다르게 정한 줄의 수 (JUDGE_SET으로 적은 것만) */
 export const judgedOnDay = (j: Pick<SpecJudgment, 'changed'>, day: string): number => j.changed.filter((c) => c.on === day && c.words === JUDGE_SET).length
-/** 공개 글에서 읽은 판단에 다르게 정한 말을 채운다. 되돌린 뒤 다시 정해도 줄과 말이 어긋나지 않게 같은 날의 몇째 줄인지로 찾는다. 원문이 없으면 맡은 대화가 적은 결과가 보인다 */
+/** 공개 글에서 읽은 판단에 다르게 정한 말을 채운다. 되돌린 뒤 다시 정해도 줄과 말이 어긋나지 않게 같은 날의 몇째 줄인지로 찾는다. 결과는 에이전트가 적은 말이라 사용자의 말 자리에 넣지 않는다 */
 export function withJudged<J extends SpecJudgment>(j: J, entry: (id: string) => TalkEntry | undefined): J {
   if (!j.changed.some((c) => c.words === JUDGE_SET)) return j
   const talk = entry(j.id)
-  return { ...j, changed: j.changed.map((c, i, all) => (c.words === JUDGE_SET ? { ...c, words: wordsOn(talk, c.on, judgedOnDay({ changed: all.slice(0, i + 1) }, c.on)) ?? c.result ?? c.words } : c)) }
+  return { ...j, changed: j.changed.map((c, i, all) => (c.words === JUDGE_SET ? { ...c, words: wordsOn(talk, c.on, judgedOnDay({ changed: all.slice(0, i + 1) }, c.on)) ?? c.words } : c)) }
 }
 
 /** 공개 글에서 읽은 물음에 원문을 채운다. 토의를 떼어 둔 물음이 아니면 그대로다 */

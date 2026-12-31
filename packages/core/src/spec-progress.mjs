@@ -167,8 +167,11 @@ export function specJudgments(text, judged = {}) {
   return out
 }
 const same = (a, b) => a?.sum === b?.sum && a?.date === b?.date
-/** 바꿈 한 줄(없으면 마지막 것)의 날짜와, 판단과 그 말의 해시 */
-const judgedOf = (j, line = j.changed.at(-1)) => (line ? { sum: sumOf([j.id, j.text, j.decided ?? '', line.words].join('\n')), date: line.on } : null)
+/** 바꿈 한 줄(없으면 마지막 것)의 날짜와, 판단과 그 말의 해시. 「다르게 정함」 줄은 글자가 모두 같아 그날의 몇째 줄인지도 넣는다: 에이전트가 같은 줄을 더 적어도 사용자의 기록과 맞지 않는다 */
+const judgedOf = (j, line = j.changed.at(-1)) => {
+  const n = line?.words === JUDGE_SET ? [j.changed.slice(0, j.changed.indexOf(line) + 1).filter((c) => c.on === line.on && c.words === JUDGE_SET).length] : []
+  return line ? { sum: sumOf([j.id, j.text, j.decided ?? '', line.words, ...n].join('\n')), date: line.on } : null
+}
 /**
  * before → after에서 적을 기록 (판단의 번호 → 해시와 날짜, null = 거둠). 앱이 사용자의 저장(undone = 되돌리기)에서만 부른다. judged = 그때까지의 기록.
  * - 새로 적은 바꿈은 적는다. 되돌리기에는 새로 적은 것이 없다.
@@ -179,11 +182,9 @@ export function judgedIn(before, after, judged = {}, undone = false) {
   const had = specJudgments(before), now = specJudgments(after)
   return Object.fromEntries([...new Set([...had, ...now].map((j) => j.id))].flatMap((id) => {
     const a = had.filter((j) => j.id === id).at(-1), b = now.filter((j) => j.id === id).at(-1), was = a ? judgedOf(a) : null, is = b ? judgedOf(b) : null, list = judged[id] ?? [], last = b?.changed.at(-1)
-    const line = (c) => !!last && c?.on === last.on && c.words === last.words, times = (j) => j?.changed.filter(line).length ?? 0, more = times(b) - times(a)
-    // 같은 날 두 번 다르게 정한 줄은 글자가 같다: 하나를 더해도 새로 적은 것이고, 하나를 되돌려도 남은 줄은 사용자의 것이다
-    const twin = last?.words === JUDGE_SET && more !== 0
-    if (last && !undone && more > 0 && (twin || !same(was, is))) return [[id, is]]
-    if (same(was, is)) return twin && same(list.at(-1), was) ? [[id, is]] : []
+    if (same(was, is)) return []
+    const line = (c) => c?.on === last.on && c.words === last.words, times = (j) => j?.changed.filter(line).length ?? 0
+    if (last && !undone && times(b) > times(a)) return [[id, is]]
     if (last && !undone && line(a.changed.at(-1))) return same(list.at(-1), was) ? [[id, is]] : []
     return [[id, is && beforeThat(list, was, is) ? is : null]]
   }))

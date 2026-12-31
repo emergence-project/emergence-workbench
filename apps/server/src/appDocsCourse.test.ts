@@ -433,11 +433,17 @@ describe('「다르게 정하기」의 말은 개인 저장소에 (2026-12-31)',
     expect(await a.first()).toMatchObject({ changed: [{ on: DAY, words: '비밀로 새 모양을 쓴다' }], mine: true })
     expect(f.sent).toMatchObject([{ id: 'holder', text: expect.stringMatching(/비밀로 새 모양을 쓴다[\s\S]*옮기지 마세요[\s\S]*결과: /) }]); expect(f.made).toEqual([])
     expect((await a.docs.list()).docs.find((d) => d.path === SPEC)!.spec).toMatchObject({ approved: true, changedSections: [] })
-    // 맡은 대화가 결과를 적어도 사용자의 말이고, 원문이 없는 컴퓨터는 그 결과를 보인다
+    // 맡은 대화가 결과를 적어도 사용자의 말이고, 원문이 없는 컴퓨터도 그 결과를 사용자의 말로 보이지 않는다
     f.mainChanged(SPEC, text({ judge: `${JUDGE}\n${LINE}\n  - 결과: 새 모양을 쓴다.` })); f.g(f.root, 'fetch', '-q', 'origin')
     expect(await a.first()).toMatchObject({ changed: [{ words: '비밀로 새 모양을 쓴다', result: '새 모양을 쓴다.' }], mine: true })
     const bare = appDocsReader({ root: f.root, admin: true, now: () => 0, talks: { fill: (_p, q) => [...q], entry: () => undefined } })
-    expect((await course(bare)).judgments[0]).toMatchObject({ changed: [{ words: '새 모양을 쓴다.' }], mine: true })
+    expect((await course(bare)).judgments[0]).toMatchObject({ changed: [{ words: '다르게 정함', result: '새 모양을 쓴다.' }], mine: true })
+    // 에이전트가 같은 줄을 앞이나 뒤에 더 적으면 사용자가 정한 것으로 보이지 않고, 사용자의 말도 그 줄에 붙지 않는다
+    for (const judge of [`${JUDGE}\n${LINE}\n${LINE}\n  - 결과: 지어낸 결과`, `${JUDGE}\n${LINE}\n  - 결과: 지어낸 결과\n${LINE}`]) {
+      f.mainChanged(SPEC, text({ judge })); f.g(f.root, 'fetch', '-q', 'origin')
+      const j = await a.first()
+      expect([j.mine, j.changed.at(-1)!.words]).toEqual([false, '다르게 정함'])
+    }
   })
   it('맡은 대화가 없으면 하나를 열어 전한다', async () => {
     const a = begin(); await a.judge('비밀로 한다'); await a.merged()

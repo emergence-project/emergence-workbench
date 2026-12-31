@@ -166,6 +166,7 @@ function Judged({ model, path, j, source, file, to, onCompare }: { model: DocsMo
       {last && (j.mine
         ? <span className="ad-mine" data-ui="내가 바꾼 판단">{t('내가 다르게 정함', 'You decided differently')} ({monthDay(last.on)}): {last.words}</span>
         : <span className="ad-line-sub" data-ui="기록 없는 바꿈">{t('글에 「바꿈」이 적혀 있지만 이 앱에서 정한 기록이 없음', 'The doc says "바꿈", but there is no record that you decided this in the app')} ({monthDay(last.on)}): {last.words}</span>)}
+      {last?.result && <span className="ad-line-sub" data-ui="공개한 결과">{t('에이전트가 공개 명세에 적은 결과', 'Result an agent wrote in the public spec')}: {last.result}</span>}
       {source && <span className="ad-line-sub">{t('아직 합치지 않은 판단', 'Not merged yet')}</span>}
     </span></summary>
     <div className="ad-judged-more">
