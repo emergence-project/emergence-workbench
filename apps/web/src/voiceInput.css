@@ -1,0 +1,12 @@
+.voice-panel { font-size:var(--fs-sm); display:grid; grid-template-columns:minmax(0,1fr); gap:6px; min-width:0; }
+.voice-caption,.voice-panel textarea { box-sizing:border-box; padding:2px; min-height:2em; line-height:1.5; max-height:22vh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text-2); width:100%; }
+.voice-caption::after { content:''; border-right:1px solid currentColor; margin-left:2px; }
+.voice-panel textarea { background:transparent; color:var(--text); border:0; font:inherit; line-height:1.55; resize:none; }
+.voice-panel details { overflow-wrap:anywhere; font-size:var(--fs-xs); color:var(--text-2); padding:0 2px; }
+.voice-panel summary { cursor:pointer; width:fit-content; }
+.voice-panel details div { margin-top:4px; max-height:12vh; overflow:auto; white-space:pre-wrap; }
+.voice-line { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.voice-line label { display:flex; align-items:center; gap:5px; color:var(--text-2); font-size:var(--fs-xs); cursor:pointer; }
+.voice-line input { margin:0; }
+.voice-wave { flex:1; min-width:0; width:0; height:30px; color:var(--text-2); }
+.voice-warning { display:flex; align-items:center; flex-wrap:wrap; gap:8px; color:var(--text); font-size:var(--fs-xs); border-left:2px solid #bd752c; padding-left:8px; }
