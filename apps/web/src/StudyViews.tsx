@@ -11,6 +11,7 @@ import { docPreviewHtml } from './docPreviewHtml'
 import { Icon } from './icons'
 import { shown, t } from './i18n'
 import { forgetKept, useKept } from './keptEdit'
+import { mergeFields } from './mergeEdit'
 import { TitleText } from './parts/cardParts'
 import { Button, TextButton } from './parts/Button'
 import { Card } from './parts/Card'
@@ -229,18 +230,26 @@ export function AboutView({ book, acts, name }: ViewProps) {
   )
 }
 
+const aboutText = (b: StudyBook): Record<string, string> => Object.fromEntries(STUDY_ABOUT.map((k) => [k, (b.about[k] ?? []).join('\n')]))
+
 function AboutEdit({ book, acts, name, onClose }: ViewProps & { onClose(): void }) {
   const scope = `study-about:${book.id}`
-  const [text, setText] = useKept<Record<string, string>>(scope, 'about', Object.fromEntries(STUDY_ABOUT.map((k) => [k, (book.about[k] ?? []).join('\n')])))
+  // 연 때의 글: 저장할 때 그사이 바뀐 칸과 합친다
+  const [opened] = useState(() => aboutText(book))
+  const [text, setText] = useKept<Record<string, string>>(scope, 'about', opened)
+  const [warned, setWarned] = useState('')
   const save = async () => {
-    const about = Object.fromEntries(STUDY_ABOUT.map((k) => [k, (text[k] ?? '').split('\n').map((x) => x.replace(/^\s*[-•]\s+/, '').trim()).filter(Boolean)]))
-    if (await acts.save({ about })) { forgetKept(scope); onClose() }
+    const mine = Object.fromEntries(STUDY_ABOUT.map((k) => [k, (text[k] ?? '').split('\n').map((x) => x.replace(/^\s*[-•]\s+/, '').trim()).filter(Boolean).join('\n')]))
+    const m = mergeFields(opened, mine, aboutText(book))
+    const says = m.clash.length ? t(`그사이 다른 곳에서도 고쳤습니다: ${STUDY_ABOUT.filter((k) => m.clash.includes(k)).map((k) => ABOUT[k][0]).join(' · ')}. 다시 저장하면 그 칸은 내가 적은 것으로 바뀝니다.`, `Also changed elsewhere meanwhile: ${STUDY_ABOUT.filter((k) => m.clash.includes(k)).map((k) => ABOUT[k][0]).join(' · ')}. Save again to replace those fields with yours.`) : ''
+    if (says && says !== warned) { setWarned(says); return }
+    if (await acts.save({ about: Object.fromEntries(STUDY_ABOUT.map((k) => [k, (m.value[k] ?? '').split('\n').filter(Boolean)])) })) { forgetKept(scope); onClose() }
   }
   return (
     <div className="st-detail" data-ui="설명 고치는 칸">
       <ViewHead name={name} say={t('한 줄에 하나씩 적습니다. 비운 칸은 저장하지 않습니다.', 'One item per line. Empty fields are not saved.')} />
       <div className="st-about">{STUDY_ABOUT.map((k) => <label key={k} className="field"><span>{ABOUT[k][0]}</span><ListArea grow rows={2} value={text[k] ?? ''} placeholder={ABOUT[k][1]} rid={LIBRARY_RID} onText={(v) => setText((x) => ({ ...x, [k]: v }))} /></label>)}</div>
-      <div className="st-foot"><Button onClick={() => { forgetKept(scope); onClose() }}>{t('취소', 'Cancel')}</Button><Button primary disabled={acts.busy} onClick={() => void save()}>{t('저장', 'Save')}</Button></div>
+      <div className="st-foot">{warned && <span className="st-err">{warned}</span>}<Button onClick={() => { forgetKept(scope); onClose() }}>{t('취소', 'Cancel')}</Button><Button primary disabled={acts.busy} onClick={() => void save()}>{t('저장', 'Save')}</Button></div>
     </div>
   )
 }

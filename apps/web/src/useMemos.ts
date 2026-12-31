@@ -7,13 +7,23 @@ import { t } from './i18n'
 import type { MoreItem } from './parts/MoreMenu'
 import { qk } from './queries'
 import { go } from './router'
-import { str } from './store'
+import { obj } from './store'
 import { keptDrafts } from './unsent'
 
 /** 적던 글 (새 메모는 NEW_MEMO, 고치는 중인 메모는 그 id): 화면을 떠났다 와도 남고, 있는 동안 저절로 새로 고침을 미룬다 (unsent.ts). 홈 위젯과 메모 페이지가 함께 쓴다 */
-export const memoDrafts = keptDrafts('memo', str)
+interface MemoDraft { text: string; /** 고치기 시작한 때의 메모 글. 새 메모와 옛 초안에는 없다 */ from?: string }
+export const memoDrafts = keptDrafts<MemoDraft>('memo', (v) => {
+  if (typeof v === 'string') return { text: v }
+  const o = obj(v)
+  return typeof o?.text === 'string' ? { text: o.text, ...(typeof o.from === 'string' && { from: o.from }) } : undefined
+})
 export const NEW_MEMO = 'new'
-export const keepMemoDraft = (key: string, text: string) => { if (text.trim()) memoDrafts.set(key, text); else memoDrafts.delete(key) }
+/** from = 고치기 시작한 때의 글: 그사이 메모가 바뀐 것을 안다 */
+export const keepMemoDraft = (key: string, text: string, from?: string) => {
+  if (text.trim()) memoDrafts.set(key, { text, ...(from !== undefined && { from }) }); else memoDrafts.delete(key)
+}
+/** 고치는 사이 다른 곳(에이전트 · 다른 컴퓨터)에서 메모가 바뀌었나: 저장하면 그 글을 덮는다. 시작한 때를 모르는 옛 초안은 보지 않는다 */
+export const memoMoved = (m: Pick<Memo, 'text'>, text: string, from: string | undefined): boolean => from !== undefined && from !== m.text && text !== m.text
 
 /** 어디에도 속하지 않는 메모의 목록과 고치는 일. 홈 위젯(DayMemos)과 메모 페이지(MemoPage)가 같은 것을 쓴다 */
 export function useMemos() {

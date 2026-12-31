@@ -38,7 +38,7 @@ export function opinionsMessage(t: Task, opinions: ReturnType<typeof unsentOpini
   const prompt = [
     `The user read ${toMain ? 'the' : 'your'} report on task ${t.id} and sent back ${opinions.length === 1 ? 'one claim' : `${opinions.length} claims`} with comments.`,
     ...(toMain ? [mainNote(t.id, 'the comments')] : []),
-    ...opinions.map((o) => `${o.id}: ${o.statement}\nThe user's comment:\n${o.reason}`),
+    ...opinions.map((o) => `${o.id}: ${o.statement}\n${o.edited ? '(The user has also rewritten this statement. The comment may be about the earlier wording.)\n' : ''}The user's comment:\n${o.reason}`),
     'Read the task again with task_read (keep reportHash), do what the comments ask, and report with task_report: revise each claim with claims.update, or answer it with a new claim (claims.add with replaces). Only the user judges claims.',
   ].join('\n\n')
   return { shown, prompt }

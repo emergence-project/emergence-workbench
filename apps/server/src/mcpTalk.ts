@@ -229,6 +229,7 @@ function registerStudyTool(server: McpServer, post: (url: string, payload: unkno
     description: 'Propose a new study topic (one exam, one course, or one concept the user wants to learn), or a change to an existing one, as a draft on the study page. It saves nothing until the user accepts it there. Use it when the user asks to make something a study topic or to change its description or outline. If you have study_chapter, read it first: without arguments it lists the topics, with plan the numbered chapters. A new call replaces the unanswered draft, so send the whole draft. End your turn after the call.',
     inputSchema: {
       topic: StudyAskBody.shape.topic.describe('Id of an existing topic to change. Leave it out for a new topic'),
+      new_topic: StudyAskBody.shape.fresh.describe('true to propose a separate new topic from a conversation that adjusts an existing one. The existing topic stays as it is'),
       title: f.title.describe('Name of the topic. Required for a new topic'),
       summary: f.summary.describe('One line: what it covers'),
       due: f.due.describe('The day to finish (YYYY-MM-DD) and its name, such as the exam day. Only when the user gave one'),
@@ -243,8 +244,8 @@ function registerStudyTool(server: McpServer, post: (url: string, payload: unkno
       why: StudyAskBody.shape.why.describe('One sentence the user reads next to the link to the draft: what it does. In the language of the conversation'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ topic, why, ...draft }) => {
-    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/study`, { draft, why, ...(topic && { topic }) })
+  }, async ({ topic, new_topic: fresh, why, ...draft }) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/study`, { draft, why, ...(topic && { topic }), ...(fresh && { fresh }) })
     if (!r.ok) return r.error
     const b = StudyAsked.parse(r.body)
     return text(`The draft for "${b.title}" is on the study page${b.replaced ? ', replacing the earlier one' : ''}. Nothing is saved yet. Tell the user in one or two lines and end your turn.`)

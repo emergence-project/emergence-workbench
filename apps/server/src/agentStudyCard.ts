@@ -75,7 +75,7 @@ export const studyInterviewTask = (lang: Lang, title: string, concept?: string):
 /** 있는 주제를 조율하는 대화: 사용자의 첫말 앞에 한 번 붙는다 */
 export const studyAdjustTask = (lang: Lang, book: string, title: string): string => [
   `The user opened this conversation to adjust the study topic "${title}" (id ${book}) with you, in ${langName(lang)}. Read it now with study_chapter (plan: ${book}): it lists the chapters with their numbers.`,
-  `Turn what the user says into a proposal with study_propose and topic: "${book}". chapters is the whole new outline in order: { was: N } alone keeps existing chapter N as it is, was with title, group or goals changes only those, and an entry without was is a new chapter. A chapter you leave out is removed together with its progress, so leave one out only when the user asks. Send only the fields that change. If the user's words can mean two different outlines, ask one short question first.`,
+  `Turn what the user says into a proposal with study_propose and topic: "${book}". chapters is the whole new outline in order: { was: N } alone keeps existing chapter N as it is, was with title, group or goals changes only those, and an entry without was is a new chapter. A chapter you leave out is removed together with its progress, so leave one out only when the user asks. Send only the fields that change. If the user's words can mean two different outlines, ask one short question first. When the user asks for a separate new topic, send new_topic: true with its title and chapters instead of topic: this topic then stays as it is.`,
   ...RULES,
 ].join('\n')
 
@@ -100,15 +100,20 @@ export abstract class StudyCardChats extends ScreenChats {
     const c = this.must(id).rid === LIBRARY_RID ? this.must(id) : this.mustProject(id, refusal)
     if (c.asked || c.machine) throw new WorkbenchError(403, refusal)
     if (!door.lib()) throw new WorkbenchError(409, t('지식 라이브러리가 없습니다', 'There is no knowledge library'))
-    const book = b.topic ?? c.study?.book, at = book ? studyBase(door.lib(), book) : undefined
+    if (b.fresh && b.topic) throw bad('새 주제에는 topic을 적지 않습니다', 'Send either topic or new_topic, not both')
+    // 조율하는 대화에서 새 주제를 부탁받은 안이 있던 목차를 모두 갈아치우지 않게: 어느 쪽인지 적지 않았고 있던 장을 하나도 잇지 않으면 되묻는다
+    if (!b.topic && !b.fresh && c.study?.book && b.draft.title && b.draft.chapters?.length && b.draft.chapters.every((x) => x.was === undefined)) {
+      throw bad(`어느 쪽인지 적어 주세요. 따로 만드는 새 주제면 new_topic: true, 「${c.study.title}」의 목차를 모두 바꾸는 것이면 topic: "${c.study.book}"`, `Say which one this is: new_topic: true for a separate new topic, or topic: "${c.study.book}" to replace the whole outline of "${c.study.title}"`)
+    }
+    const book = b.fresh ? undefined : b.topic ?? c.study?.book, at = book ? studyBase(door.lib(), book) : undefined
     const draft = tidyStudy(b.draft, at?.base, (k) => door.paper(k))
     if (at && !changes(draft, at.base)) throw bad('지금 주제와 다른 것이 없습니다', 'Nothing to change: this is what the topic already says')
-    const title = draft.title ?? at?.title ?? c.study?.title
+    const title = draft.title ?? at?.title ?? (b.fresh ? undefined : c.study?.title)
     if (!title) throw bad('새 주제에는 이름이 필요합니다', 'A new topic needs a title')
     const replaced = closeOpen(c)
-    const card: StudyCard = { kind: 'study', at: now(), id: crypto.randomBytes(6).toString('hex'), ...(book && { book }), title, ...(!book && c.rid !== LIBRARY_RID && { from: c.rid }), draft, ...(at && { base: at.base }), why: b.why }
+    const card: StudyCard = { kind: 'study', at: now(), id: crypto.randomBytes(6).toString('hex'), ...(book && { book }), title, ...(!book && c.rid !== LIBRARY_RID && { from: c.rid }), draft, ...(at && { base: at.base, said: at.said }), why: b.why }
     // 연구하던 대화가 낸 안도 공부 화면에서 보고 답한다
-    c.study = { ...(book && { book }), title, ...(!book && c.study?.concept && { concept: c.study.concept }) }
+    c.study = { ...(book && { book }), title, ...(!book && !b.fresh && c.study?.concept && { concept: c.study.concept }) }
     c.items.push(card)
     this.touch(c)
     return { card: card.id, title, made: !!book, replaced }
@@ -119,7 +124,7 @@ export abstract class StudyCardChats extends ScreenChats {
     const c = this.must(id), it = cardsOf(c).find((x) => x.id === b.card)
     if (!it || it.answer || c.machine) throw new WorkbenchError(409, t('이미 답했거나 없는 제안입니다', 'This proposal was already answered or does not exist'))
     if (b.answer === 'drop') it.answer = 'dropped'
-    else if (it.book) { applyStudy(door.lib(), it.book, it.draft, it.base ?? []); it.answer = 'changed' } else {
+    else if (it.book) { applyStudy(door.lib(), it.book, it.draft, it.base ?? [], it.said); it.answer = 'changed' } else {
       const { summary, due, about, refs, chapters = [] } = it.draft
       it.made = createStudy(door.lib(), { title: it.title, ...(summary && { summary }), ...(due && { due }), chapters: chapters.map((x) => ({ title: x.title ?? '', ...(x.group && { group: x.group }) })) },
         { ...(about && { about }), ...(refs && { refs }), ...(it.from && { from: it.from }), goals: chapters.map((x) => x.goals ?? []) }).id
