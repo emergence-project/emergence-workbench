@@ -172,7 +172,9 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === callChip) {
   for (const agent of ['codex', 'gemini']) if (!(await members()).some((m) => m.agent === agent)) assert((await api.post('/api/agent-room/invite', { data: { agent } })).ok(), `${agent} was not invited`)
   await api.post('/api/agent-room/model', { data: { agent: 'codex', model: 'gpt-6.3-astra[medium]' } })
   const codex = async () => (await members()).find((m) => m.agent === 'codex').model
-  const sent = async () => (await (await api.get(`/api/agent-chats/${encodeURIComponent(chat)}`)).json()).chat.items
+  const items = async () => (await (await api.get(`/api/agent-chats/${encodeURIComponent(chat)}`)).json()).chat.items
+  // 앞 사례의 답이 같은 중앙 대화에 남아 있다: 여기서 새로 온 것만 센다
+  const before = (await items()).length, sent = async () => (await items()).slice(before)
   const browser = await chromium.launch(chromiumLaunch([]))
   const page = await (await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' })).newPage()
   try {
