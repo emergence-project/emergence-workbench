@@ -4,7 +4,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { openAsks } from '@rw/core'
+import { openAsks, questionLines } from '@rw/core'
 import { git } from './git.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -20,9 +20,16 @@ export async function refuseRawAsks(dir: string, branch: string): Promise<void> 
   const found: string[] = [], shown = (ref: string, rel: string) => git(dir, ['show', `${ref}:${rel}`]).catch(() => '')
   const refs: string[] = []
   for (const ref of ['origin/main', `origin/${branch}`]) if (await git(dir, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).catch(() => '')) refs.push(ref)
+  // 이름을 바꾸거나 보관함으로 옮긴 명세의 옛 물음: 그 물음의 줄이 공개된 이력에 있으면 새로 적은 원문이 아니다. 한 줄로 떼어 둔 물음(답 기다림 · 결과)은 아래에 적은 글이 새 원문이라 이 길로 지나가지 않는다
+  const wasPublic = async (text: string, id: string) => {
+    const line = text.split(/\r?\n/).find((l) => new RegExp(`^[-*][ \\t]+(?:\\*\\*)?${id}\\.`).test(l))
+    if (!line || !refs.length || questionLines(line)[0]?.talk) return false
+    return !!(await git(dir, ['log', '-1', '--format=%H', `-S${line}`, ...refs, '--', ...DIRS])).trim()
+  }
   const check = async (text: string, rel: string, at = '') => {
     if (!openAsks(text, []).length) return
-    const ids = openAsks(text, await Promise.all(refs.map((ref) => shown(ref, rel))))
+    const ids: string[] = []
+    for (const id of openAsks(text, await Promise.all(refs.map((ref) => shown(ref, rel))))) if (!await wasPublic(text, id)) ids.push(id)
     if (ids.length) found.push(`${rel} ${ids.join(' · ')}${at}`)
   }
   const isDoc = (rel: string) => rel.endsWith('.md') && !rel.endsWith('/README.md') && DIRS.includes(path.posix.dirname(rel))

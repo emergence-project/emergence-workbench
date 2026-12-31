@@ -104,5 +104,12 @@ describe('앱 문서에서 답하기', () => {
     await expect(a.writer.proposed(SPEC, await f.hash(a.docs, SPEC), body, 'try')).rejects.toThrow('spec_ask')
     f.mainChanged(SPEC, raw); f.g(f.root, 'fetch', '-q', 'origin'); fs.writeFileSync(file, raw)
     await refuseRawAsks(dir, 'claude/none')
+    // 이름을 바꿔도 이미 공개된 물음이다. 커밋한 뒤에도, main을 병합한 뒤에도 같다
+    const moved = path.join(dir, '.agents/specs/6-moved.md')
+    f.g(dir, 'checkout', '-q', '--', '.'); f.g(dir, 'merge', '-q', '--no-edit', 'origin/main'); await refuseRawAsks(dir, 'claude/none')
+    fs.renameSync(file, moved); await refuseRawAsks(dir, 'claude/none')
+    f.g(dir, 'add', '-A'); f.g(dir, 'commit', '-qm', '이름'); await refuseRawAsks(dir, 'claude/none')
+    fs.writeFileSync(moved, raw.replace('- Q2.', '- Q3. 새 원문?\n- Q2.')); await expect(refuseRawAsks(dir, 'claude/none')).rejects.toThrow('Q3')
+    fs.writeFileSync(moved, raw.replace('- Q1. 답 기다림', '- Q1. 답 기다림\n  숨길 글')); await expect(refuseRawAsks(dir, 'claude/none')).rejects.toThrow('Q1')
   })
 })
