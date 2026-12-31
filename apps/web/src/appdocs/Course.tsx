@@ -4,6 +4,7 @@ import { APPROVED_SECTIONS, asksWhole, branchAsks, changeJudgment, progressNow, 
 import { NewChat } from '../AgentChats'
 import { APP_RID, appDocsApi, type AppDocCourse, type AppDocSource, type SpecClaim } from '../api'
 import { openChatInSidebar } from '../agentPanelOpen'
+import { CENTRAL_PAGE, CENTRAL_START, useCentralId } from '../CentralChat'
 import { docAttach, sendToChat, type AutoDoc } from '../ChatChips'
 import { usePhone } from '../phoneLayout'
 import { Sheet } from '../phone/Sheet'
@@ -117,6 +118,13 @@ function Unit({ r, repo, held, doc, side }: { r: ProgressNow; repo: string | und
   const about: AutoDoc = { ...doc, title: `${doc.title} · ${r.pr === null ? name : `PR #${r.pr}`}`, text: [name, r.title, r.pr !== null && repo && `${repo}/pull/${r.pr}`, ...did.map((x) => `- ${x}`)].filter(Boolean).join('\n') }
   // 글 옆의 에이전트 칸에서 새 대화를 연다 (12/27 피드백). 아래에서 올라오는 시트는 그 칸이 없는 폰에서만
   const askNew = () => { if (!side) { setAsk(true); return } sendToChat(`new:${APP_RID}`, docAttach(about)); openChatInSidebar(APP_RID, null) }
+  // 같은 것을 붙여 중앙에 묻는다 (12/31 피드백). 글 옆의 칸이 없거나 중앙이 아직 없으면 중앙의 화면에서
+  const central = useCentralId()
+  const askCentral = () => {
+    sendToChat(central ?? CENTRAL_START, docAttach(about))
+    if (side && central) openChatInSidebar(APP_RID, central)
+    else go({ page: 'agent', id: central ?? CENTRAL_PAGE })
+  }
   return <li className="info-row ad-unit" data-ui="진행 줄" data-ui-item={r.state}>
     <span className={`g ${s.dot}`} aria-hidden />
     <span className="now-text">
@@ -125,8 +133,11 @@ function Unit({ r, repo, held, doc, side }: { r: ProgressNow; repo: string | und
         {did.length === 0 && r.name && r.title && <span className="ad-line-sub">{r.title}</span>}
         {did.length > 0 ? <ul className={did.length > 1 ? 'ad-unit-did' : 'ad-unit-did one'} data-ui="진행 줄의 한 일" aria-label={DID[r.state]()}>{did.map((x, i) => <li key={i}>{x}</li>)}</ul>
           : <span className="muted">{r.pr === null ? t('명세에 이 작업의 설명이 더 없습니다.', 'The spec says nothing more about this work.') : read.isLoading ? t('PR 설명을 읽는 중…', 'Reading the pull request…') : read.isError ? t('PR 설명을 읽지 못했습니다. 다시 펼치면 다시 읽습니다.', 'Could not read the pull request. Open the row again to retry.') : t('이 PR은 바꾼 것을 따로 적지 않았습니다.', 'This pull request does not list what it changed.')}</span>}
-        {made ? <TextButton sm muted data-ui="만든 대화 열기" onClick={() => go({ page: 'agent', id: made })}>{t('만든 대화에서 묻기 ›', 'Ask in the chat that made it ›')}</TextButton>
-          : <TextButton sm muted data-ui="앱 개발 대화로 묻기" onClick={askNew}>{t('앱 개발 대화로 묻기 ›', 'Ask in an app chat ›')}</TextButton>}
+        <span className="ad-unit-ask">
+          {made ? <TextButton sm muted data-ui="만든 대화 열기" onClick={() => go({ page: 'agent', id: made })}>{t('만든 대화에서 묻기 ›', 'Ask in the chat that made it ›')}</TextButton>
+            : <TextButton sm muted data-ui="앱 개발 대화로 묻기" onClick={askNew}>{t('앱 개발 대화로 묻기 ›', 'Ask in an app chat ›')}</TextButton>}
+          <TextButton sm muted data-ui="중앙에 묻기" onClick={askCentral}>{t('중앙에 묻기 ›', 'Ask Central ›')}</TextButton>
+        </span>
       </span>}
     </span>
     <span className="muted info-row-meta">{s.name}{r.pr !== null && <> · {repo ? <TextButton href={`${repo}/pull/${r.pr}`} target="_blank" rel="noreferrer">#{r.pr}</TextButton> : `#${r.pr}`}</>}</span>
