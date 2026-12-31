@@ -39,7 +39,7 @@ export function ScreenQuizPart({ chat, card, at, quiz: given, from }: { chat: st
   const save = async (b: { mine: string } | { ok: boolean }) => {
     if (busy) return
     setBusy(true); setFail('')
-    try { client.setQueryData(qk.agentChat(chat), await agentChatsApi.screenCard(chat, { card: card.id, page: at, ...b } satisfies ScreenAnswerBody)) } catch (e) { setFail(errorOf(e)) } finally { setBusy(false) }
+    try { client.setQueryData(qk.agentChat(chat), await agentChatsApi.screenCard(chat, { card: card.id, page: at, ...b } satisfies ScreenAnswerBody)); if ('mine' in b) setOwn('') /* 보낸 답을 초안으로 남기지 않는다: 남으면 앱이 스스로 새로 고치지 못한다 */ } catch (e) { setFail(errorOf(e)) } finally { setBusy(false) }
   }
   const mine = <Tag plain>{t('내 답', 'My answer')}</Tag>
   return <div className="scr-quiz" data-ui="문제">

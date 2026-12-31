@@ -79,6 +79,8 @@ async function caseOf(name, viewport, colorScheme) {
     await card.locator('[data-ui="문제 맞음"]').click()
     await card.locator('[data-ui="문제 맞음"][aria-pressed="true"]').waitFor()
     await shot('short')
+    // 보낸 답은 초안으로 남지 않는다: 남으면 앱이 스스로 새로 고치기를 미룬다
+    await page.waitForFunction(() => !Object.entries(localStorage).some(([k, v]) => k.startsWith('rw-unsent-') && v.includes('색을 하나 비운다')), undefined, { timeout: 4000 }).catch(() => { throw new Error('the sent answer is still kept as a draft') })
     // 다른 화면을 보고 와도, 앱을 다시 읽어도 답이 있다
     await page.evaluate(() => { location.hash = '#/agent/chats' }); await card.waitFor({ state: 'detached' })
     await page.goBack(); await card.getByText(MODEL).waitFor()
