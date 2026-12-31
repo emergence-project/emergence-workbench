@@ -35,13 +35,13 @@ type Kept = { id: string; rid?: string; /** ssh로 들어간 다른 기기의 �
 
 /** 에이전트가 읽을 출력과 사용자가 그 터미널을 마지막에 쓴(열거나 친) 때 */
 type Seen = { log: TermLog; used: number }
-/** 끝에서 n줄을 가려서 */
-function read(s: Seen, n: number): { lines: string[]; masked: number; idle: number } {
+/** 끝에서 n줄을 가려서. at = 쉰 시간(idle)을 재는 때 */
+function read(s: Seen, n: number, at = Date.now()): { lines: string[]; masked: number; idle: number } {
   const raw = s.log.tail(n), lines = raw.map(maskSecrets)
-  return { lines, masked: lines.filter((l, i) => l !== raw[i]).length, idle: Math.max(0, Date.now() - s.used) }
+  return { lines, masked: lines.filter((l, i) => l !== raw[i]).length, idle: Math.max(0, at - s.used) }
 }
 
-/** 명령이 도는 셸의 수.ssh로 들어간 셸은 그 기기에서 명령이 도는지 알 수 없어 세지 않는다 */
+/** 명령이 도는 셸의 수. ssh로 들어간 셸은 그 기기에서 명령이 도는지 알 수 없어 세지 않는다 */
 export const busyShells = (shells: Iterable<{ device?: string; heard: number; shell: string; proc: { process: string } }>, now = Date.now()): number =>
   [...shells].filter((s) => !s.device && now - s.heard < QUIET_COMMAND_MS && foreground(s.proc.process, s.shell).busy).length
 
@@ -105,9 +105,11 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
     const rid = chats.get(req.params.id).rid
     if (!readsTerminal(ctx.registry.agents, envOf(rid))) return no(t('사용자가 설정 › 에이전트 › 환경에서 이 환경의 터미널 출력 읽기를 껐습니다. 출력이 필요하면 사용자에게 붙여 달라고 하세요', 'The user turned off reading the terminal for this environment in Settings › Agents › Environments. Ask the user to paste the output if you need it'))
     const lines = Math.min(C.TERMINAL_LINES_MAX, Math.max(1, Math.floor(Number(req.query.lines)) || 80))
+    // 다른 컴퓨터는 물음을 받은 때에 쉰 시간을 잰다: 여기도 묻는 때로 재어, 답을 기다린 시간을 이 컴퓨터의 터미널이 쉰 시간으로 세지 않는다
+    const askedAt = Date.now()
     const { asked, got } = await far.ask(rid, lines, (m) => ctx.askDevices?.(m) ?? 0)
     const here = logs.get(rid)
-    const all = [...(here ? [{ ...read(here, lines), from: undefined }] : []), ...got.flatMap((s) => (s.lines ? [{ lines: s.lines, masked: s.masked, idle: s.idle, from: s.machine }] : []))]
+    const all = [...(here ? [{ ...read(here, lines, askedAt), from: undefined }] : []), ...got.flatMap((s) => (s.lines ? [{ lines: s.lines, masked: s.masked, idle: s.idle, from: s.machine }] : []))]
     const last = all.sort((a, b) => a.idle - b.idle)[0]
     if (!last) {
       const off = got.filter((s) => s.off).map((s) => s.machine).join(', ')

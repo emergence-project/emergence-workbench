@@ -93,7 +93,8 @@ function ShellRefresh() {
   return null
 }
 
-type State = { k: 'connecting' } | { k: 'open'; cwd: string; id: string; device?: string | undefined } | { k: 'exit'; code: number } | { k: 'error'; message: string } | { k: 'closed' }
+/** open의 rid: 셸을 연 프로젝트. 지금 보는 프로젝트와 다를 수 있고, 없으면 에이전트가 읽지 못한다 (서버 routes/terminal.ts의 logs) */
+type State = { k: 'connecting' } | { k: 'open'; cwd: string; id: string; rid?: string | undefined; device?: string | undefined } | { k: 'exit'; code: number } | { k: 'error'; message: string } | { k: 'closed' }
 
 /** 폴더 이름 (경로의 끝) */
 const folderName = (cwd: string) => cwd.split(/[\\/]/).filter(Boolean).pop() ?? cwd
@@ -166,7 +167,7 @@ export function TerminalPane({ rid, attach: canAttach = false, tools }: { rid?: 
       else if (m.t === 'start') {
         ready = true; far = !!m.device; where = m.device ?? folderName(m.cwd); openedFor = m.rid; lastId.current = m.id
         if (m.back) { replaying = true; term.write(m.back, () => { replaying = false }) }
-        later(300); setState({ k: 'open', cwd: m.cwd, id: m.id, device: m.device }); relist(); term.focus()
+        later(300); setState({ k: 'open', cwd: m.cwd, id: m.id, rid: m.rid, device: m.device }); relist(); term.focus()
       }
       else if (m.t === 'exit') { setState({ k: 'exit', code: m.code }); relist() }
       else setState({ k: 'error', message: m.message })
@@ -199,6 +200,8 @@ export function TerminalPane({ rid, attach: canAttach = false, tools }: { rid?: 
           label={state.k === 'open' ? state.device ? `${state.device} · ssh` : `${t(HERE.ko, HERE.en)} · ${folderName(state.cwd)}` : state.k === 'connecting' ? t('여는 중…', 'Starting…') : t('열린 터미널', 'Open terminals')} />
         {agentsOn && <span className="term-note" data-ui="터미널 다른 컴퓨터 안내" title={state.k === 'open' && state.device
           ? t(`대화의 에이전트는 서버(${agentsOn})에서 돌고, ssh로 들어간 터미널의 출력은 읽지 못합니다. 필요한 출력은 골라 「대화에 붙이기」로 보냅니다`, `The conversation's agent runs on the server (${agentsOn}) and cannot read a terminal over ssh. Select output and use Attach to conversation`)
+          : state.k !== 'open' ? t(`대화의 에이전트는 서버(${agentsOn})에서 돕니다`, `The conversation's agent runs on the server (${agentsOn})`)
+          : !state.rid ? t(`대화의 에이전트는 서버(${agentsOn})에서 돌고, 프로젝트 없이 연 이 터미널의 출력은 읽지 못합니다`, `The conversation's agent runs on the server (${agentsOn}) and cannot read this terminal, which was opened without a project`)
           : t(`대화의 에이전트는 서버(${agentsOn})에서 돌고, 이 터미널의 최근 출력을 읽을 수 있습니다. 설정 › 에이전트 › 환경에서 끕니다`, `The conversation's agent runs on the server (${agentsOn}) and can read this terminal's latest output. Turn it off in Settings › Agents › Environments`)}>{t(`에이전트: ${agentsOn}`, `Agents: ${agentsOn}`)}</span>}
         {note && <span className="term-note">{note}</span>}
         <span className="sp" />

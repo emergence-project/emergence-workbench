@@ -24,6 +24,8 @@ const portOf = (a: typeof plain): number => { const x = a.server.address(); retu
 
 describe('다른 맥에서 연 터미널', () => {
   let server: typeof plain, laptop: typeof plain, chat = '', secret = ''
+  /** 맥북의 답이 서버에 닿기까지 늦추는 시간 (ms) */
+  let answerDelay = 0
   const sockets: WebSocket[] = []
   const read = async (a = server) => (await a.inject({ url: `/api/agent-chats/${chat}/terminal-read`, headers: HOST })).json()
   const open = async (a: typeof plain, out: string) => {
@@ -49,7 +51,7 @@ describe('다른 맥에서 연 터미널', () => {
     const near = (url: string) => url.replace(/^(http|ws)s:\/\/studio\.test/, `$1://127.0.0.1:${portOf(server)}`)
     laptop = buildApp({
       configDir: at('laptop-config'), appPassword: passedPassword(at('laptop-config')), backup: { dir: at('laptop-backup'), remote: null }, agentRunner: quietRunner,
-      chatPlace: { firstConnect: 0, fetch: (u, i) => fetch(near(String(u)), i), socket: (u, headers) => new WebSocket(near(u), { headers }) },
+      chatPlace: { firstConnect: 0, fetch: async (u, i) => { if (String(u).endsWith('/api/devices/terminal')) await new Promise((r) => { setTimeout(r, answerDelay) }); return fetch(near(String(u)), i) }, socket: (u, headers) => new WebSocket(near(u), { headers }) },
     })
     await laptop.listen({ host: '127.0.0.1', port: 0 })
     await vi.waitFor(async () => expect((await laptop.inject({ url: '/api/chat-place' })).json().live).toBe(true), { timeout: 10_000 })
@@ -81,12 +83,18 @@ describe('다른 맥에서 연 터미널', () => {
     await set(true)
 
     // 서버에서도 열었으면 마지막에 연 것, 맥북에서 다시 치면 맥북의 것
-    await open(server, 'server shell\r\n')
+    const near = await open(server, 'server shell\r\n')
     expect(await read()).toMatchObject({ ok: true, text: 'server shell' })
     expect((await read()).from).toBeUndefined()
     await new Promise((r) => { setTimeout(r, 20) })
     far.send(JSON.stringify({ t: 'in', d: 'x' }))
     await expect.poll(async () => (await read()).from, { timeout: 5_000 }).toBe(machineName())
+
+    // 그 뒤 서버에서 다시 쳤으면, 맥북의 답이 늦게 와도 서버의 것이다: 기다린 시간을 서버 터미널이 쉰 시간으로 세지 않는다
+    await new Promise((r) => { setTimeout(r, 50) })
+    near.send(JSON.stringify({ t: 'in', d: 'x' }))
+    answerDelay = 500
+    try { expect(await read()).toMatchObject({ ok: true, text: 'server shell' }) } finally { answerDelay = 0 }
   })
 
   it('기기 열쇠가 없거나 틀린 답은 받지 않고, 묻지 않은 답은 버린다', async () => {
