@@ -3,7 +3,7 @@ import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CodeBlock } from './CodeBlock'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { SendBox } from './parts/SendArea'
 import { t } from './i18n'
 import { splitLine } from './fileIcons'
@@ -145,19 +145,19 @@ export function MemoComposer({ target, targetLabel, autoFocus, compact, keepDraf
       // ⌘↵ · Esc는 칸 전체에서: 할 일로 단추로 옮겨 간 뒤에도 (11/19 피드백 09:04)
       if (e.key === 'Escape' && !e.nativeEvent.isComposing) onEscape?.()
     }}>
-      <ListArea ref={ta} rows={compact ? 1 : 3} value={text} aria-label={t('메모', 'Memo')}
+      <VoiceArea ref={ta} keep={target} disabled={busy} rows={compact ? 1 : 3} value={text} aria-label={t('메모', 'Memo')}
         placeholder={compact ? t(`${targetLabel}에 메모 — 생각, 의문, 다음 할 일 (- 목록, $수식$)`, `Memo on ${targetLabel}: thoughts, doubts, next steps (- list, $math$)`) : t('떠오른 생각을 적고 ⌘↵ — Esc로 닫기. - 로 목록, $…$로 수식', 'Write a thought and press ⌘↵. Esc closes. - for a list, $…$ for math')}
-        onText={setText} />
-      <div className="memo-bar">
+        onText={setText} row={(mic) => <div className="memo-bar">
         <Tag label line className="memo-at" data-ui="붙는 곳" title={t('이 메모가 붙는 곳', 'Where this memo is attached')}>↳ {targetLabel}</Tag>
         <PickChip data-ui="할 일로 버튼" on={todo} onClick={() => setTodo((v) => !v)}>{t('할 일로', 'As to-do')}</PickChip>
         {error && <span className="error-text">{error}</span>}
         <span className="sp" />
         <span className="memo-hint">{t('오늘 일지에 저장 · ⌘↵', "Saves to today's journal · ⌘↵")}</span>
+        {mic}
         <button className="ac-send memo-send" data-ui="저장 버튼" aria-label={t('메모 저장', 'Save memo')} disabled={!has || busy} onClick={() => void save()}>
           <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
         </button>
-      </div>
+      </div>} />
     </SendBox>
   )
 }

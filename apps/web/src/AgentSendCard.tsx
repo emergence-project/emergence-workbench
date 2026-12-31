@@ -21,7 +21,7 @@ import { ProjectMain } from './ProjectRowMain'
 import { CardActions, CardLabel } from './parts/Card'
 import { Button, TextButton } from './parts/Button'
 import { Dialog } from './parts/Dialog'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { Select } from './parts/Select'
 import type { RowChat } from './rowChat'
 
@@ -93,7 +93,7 @@ export function SendToProjectDialog({ rid: first, text: firstText, onClose, send
           {projects?.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
         </Select></label>
       <label className="field"><span>{t('보낼 글', 'Text')}</span>
-        <ListArea rows={6} autoFocus value={text} maxLength={4000} data-ui="보낼 글 칸" onText={setText} /></label>
+        <VoiceArea rows={6} autoFocus aria-label={t('보낼 글', 'Text')} value={text} maxLength={4000} data-ui="보낼 글 칸" onText={setText} /></label>
     </Dialog>, document.body)
 }
 

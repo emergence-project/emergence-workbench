@@ -14,7 +14,7 @@ import { roomName } from '@rw/core'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { useCmdEnter } from './cmdEnter'
 import { shown, t } from './i18n'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { qk } from './queries'
 import { href } from './router'
 import { like } from './store'
@@ -113,7 +113,7 @@ export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: RowChat
             <input value={draft.target} maxLength={200} data-ui="피드백 카드 위치" onChange={(e) => setDraft({ ...draft, target: e.target.value })} />
           </label>
           <label className="ac-fbcard-field"><span>{t('본문', 'Text')}</span>
-            <ListArea rows={4} autoFocus value={draft.text} maxLength={4000} data-ui="피드백 카드 본문" onText={(v) => setDraft({ ...draft, text: v })} />
+            <VoiceArea rows={4} autoFocus aria-label={t('본문', 'Text')} value={draft.text} maxLength={4000} data-ui="피드백 카드 본문" onText={(v) => setDraft({ ...draft, text: v })} />
           </label>
         </div>
         <div className="ac-card-row ac-answers"><span className="sp" />
