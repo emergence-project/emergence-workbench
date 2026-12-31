@@ -20,7 +20,7 @@ export const centralStartText = (s: CentralStart): string => s.project
 
 /** 중앙이 읽는 지시 */
 export const centralStartTask = (lang: Lang, s: CentralStart): string => [
-  `The user just finished the app's First steps and pressed a button to go on with you. Guide them briefly in ${langName(lang)}. Do not explain sign-in, choosing a folder or asking in a note again: they did those.`,
+  `The user just finished the app's First steps and pressed a button to go on with you. Guide them briefly in ${langName(lang)}. They signed in and took the guided tour, so do not explain those again.`,
   `1. Ask one question with the question card (AskUserQuestion): what to do first. Choices: ${[
     ...(s.project ? [`the description and guidance of the project "${s.project.title}"`] : []),
     ...(s.library ? ['arranging the library for the user\'s own topics'] : []),

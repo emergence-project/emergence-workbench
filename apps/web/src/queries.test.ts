@@ -114,6 +114,22 @@ describe('알림 모으기', () => {
     for (const stop of stops) stop()
     client.clear()
   })
+
+  it('받는 중에 화면을 떠나도 그새 온 변경을 잃지 않는다: 돌아오면 다시 받는다', async () => {
+    const client = new QueryClient(), answers: ((v: string) => void)[] = []
+    const slow = vi.fn(() => new Promise<string>((resolve) => { answers.push(resolve) }))
+    const open = () => new QueryObserver(client, { queryKey: qk.agentChatList(), queryFn: slow, staleTime: Infinity }).subscribe(() => undefined)
+    const leave = open(), batch = batchInvalidation(client, 400)
+    batch.add([qk.agentChatLists])
+    leave()
+    await vi.advanceTimersByTimeAsync(1000)
+    answers[0]!('옛 목록')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(slow).toHaveBeenCalledTimes(1)
+    const again = open()
+    expect(slow).toHaveBeenCalledTimes(2)
+    batch.cancel(); again(); client.clear()
+  })
 })
 
 describe('대화 알림은 파일 변경이 아니다', () => {

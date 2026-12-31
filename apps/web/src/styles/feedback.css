@@ -82,6 +82,7 @@ body.feedback-on .toast { bottom: 76px; }
 .fbp-cell { font-size: var(--fs-xs); color: var(--text-2); }
 .fbp-cell-text { color: var(--text); }
 .fbp-cell-open { text-align: center; }
+.fbp-restore { white-space: nowrap; }
 /* 줄을 펼치는 › (키보드 · 에이전트용): 펼치면 아래로 돈다 */
 .fbp-open svg { transition: transform .1s; }
 .fbp-open[aria-expanded="true"] svg { transform: rotate(90deg); }

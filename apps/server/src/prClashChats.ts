@@ -32,7 +32,8 @@ export abstract class PrClashChats extends SharedChats {
   /**
    * 그 사이 main이 앞서가 PR이 부딪히게 됐으면 그 대화가 맞추게 한다: 올린 것마다 한 번, PR마다 CLASH_MAX번까지 (풀지 못한 채 다시 올리는 일이 되풀이되지 않게).
    * 보관 · 보류 · 사용자가 멈춘 대화와, 카드나 한도를 기다리는 대화는 깨우지 않는다. GitHub에 묻는 사이 바뀌었을 수 있어 물은 뒤에 다시 본다.
-   * 같은 명세 단위를 나중에 맡은 PR이 열려 있으면 풀라고 하지 않고, 어느 PR을 남길지 사용자에게 물으라고 한 번 알린다 (12/31 피드백). 그 PR이 닫히면 풀라고 알린다
+   * 같은 명세 단위를 나중에 맡은 PR이 열려 있으면 풀라고 하지 않고, 어느 PR을 남길지 사용자에게 물으라고 한 번 알린다 (12/31 피드백). 그 PR이 닫히면 풀라고 알린다.
+   * 물은 뒤 다시 올린 것이 또 부딪히면 다시 알린다: 전에는 한 번 물은 뒤로 아무것도 알리지 않아, 남기기로 한 PR이 부딪힌 채 멈췄다
    */
   protected async clashCheck(c: Stored, w: Pick<AppWork, 'conflicted'>): Promise<void> {
     const pr = c.pr?.number, since = c.ciSince
@@ -47,7 +48,13 @@ export abstract class PrClashChats extends SharedChats {
     if (!free() || (asked && !twins)) return
     const nums = (twins ?? []).map((x) => `#${x}`).join(', ')
     if (twins?.some((x) => x > pr)) {
-      if (asked) return
+      if (asked && c.clashTold?.since === since) return
+      // 물은 뒤 다시 올렸다: 이 PR을 남기기로 정했을 수 있으니 푸는 길도 알리고, 풀라고 한 것처럼 횟수에 센다
+      if (asked) {
+        c.clashTold = { pr, n: n + 1, twin: true, ...(since && { since }) }
+        this.send(c.id, { text: t(`main이 바뀌어 PR #${pr}이 main과 부딪힙니다. 다시 올린 것도 부딪혔고, 같은 명세의 같은 단위를 맡은 다른 PR도 아직 열려 있습니다: ${nums}. 사용자가 이 PR을 남기기로 했으면 \`app_sync\`로 main을 병합해 충돌을 풀고 커밋한 뒤, 확인하고 다시 올려 주세요. 아직 정하지 않았으면 풀지 말고 어느 쪽을 남길지 사용자에게 물어 주세요.`, `Main has changed and PR #${pr} now conflicts with it. What you submitted again conflicts too, and another open PR still has the same unit of the same spec: ${nums}. If the user chose to keep this PR, call \`app_sync\` to merge main, resolve and commit the conflicts, check and submit again. If that is not decided yet, do not resolve them and ask the user which one to keep.`), app: true })
+        return
+      }
       // 풀라고 한 것이 아니므로 횟수에 세지 않는다
       c.clashTold = { pr, n, twin: true, ...(since && { since }) }
       this.send(c.id, { text: t(`main이 바뀌어 PR #${pr}이 main과 부딪힙니다. 같은 명세의 같은 단위를 맡은 다른 PR이 열려 있습니다: ${nums}. 아직 충돌을 풀지 마세요. 두 PR을 견주어 어느 쪽을 남길지 사용자에게 물어 주세요. 이 PR을 남기기로 정하면 그때 \`app_sync\`로 충돌을 풀고 다시 올려 주세요.`, `Main has changed and PR #${pr} now conflicts with it. Another open PR has the same unit of the same spec: ${nums}. Do not resolve the conflicts yet. Compare the PRs and ask the user which one to keep. If the user keeps this PR, call \`app_sync\` then, resolve the conflicts and submit again.`), app: true })

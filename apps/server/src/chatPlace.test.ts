@@ -244,7 +244,7 @@ describe('대화를 서버에서', () => {
     expect(await ids(agent)).toEqual(['here1', 's1'])
     // 화면은 서버의 중앙 그대로
     expect(await ids({})).toEqual(['s1'])
-    for (const [act, rest] of [['send', { text: '멈춰' }], ['answer', { ask: 'a1', answer: 'deny' }], ['close', { summary: '끝' }], ['move', {}]] as const) {
+    for (const [act, rest] of [['send', { text: '멈춰' }], ['answer', { ask: 'a1', answer: 'deny' }], ['close', { summary: '끝' }], ['move', {}], ['archive', { reason: '끝남' }], ['unarchive', { reason: '다시 봄' }], ['review', {}], ['hold', { on: true }]] as const) {
       const n = calls.length, post = (id: string) => app.inject({ method: 'POST', url: `/api/agent-central/${act}`, payload: { id, ...rest }, headers: agent })
       await post('here1')
       expect(calls, act).toHaveLength(n)

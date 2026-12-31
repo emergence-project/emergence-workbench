@@ -81,10 +81,11 @@ export async function finishTour(create: boolean, id?: string) {
     clearTour()
     setStep(null)
     if (create) go({ page: 'home', register: {} })
-    else if (id) {
-      go({ page: 'home' })
-      openChatInSidebar(ANYWHERE, id)
-    } else if (location.hash === '#/start') go({ page: 'home' })
+    else {
+      // 마친 화면으로: 「중앙과 이어서 정하기」와 「홈으로」가 거기에만 있다. 홈으로 보내면 그 단추에 갈 길이 없었다
+      go({ page: 'start' })
+      if (id) openChatInSidebar(ANYWHERE, id)
+    }
   } catch (e) { flash(String(e)) }
 }
 

@@ -317,13 +317,13 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
  */
 export function batchInvalidation(client: QueryClient, wait = 400) {
   let pending: QueryKey[] = []
-  /** 알림이 왔을 때 이미 받고 있던 자료 (자료 하나씩, 끝나면 다시 받는다) */
+  /** 알림이 왔을 때 이미 받고 있던 자료 (자료 하나씩, 끝나면 다시 받는다). 그새 떠난 화면의 것도 세어, 끝난 뒤 낡았다고 적어 돌아올 때 다시 받는다 */
   let held = new Map<string, QueryKey>()
   let timer: ReturnType<typeof setTimeout> | undefined
   const run = (keys: QueryKey[]) => {
     const filters = [...new Map(keys.map((k) => [JSON.stringify(k), { queryKey: k, exact: false }])).values(), ...[...held.values()].map((k) => ({ queryKey: k, exact: true }))]
     // 이번에 새로 시작하는 요청을 받는 중으로 세지 않게, 다시 받기 전에 먼저 모두 살핀다
-    held = new Map(filters.flatMap((f) => client.getQueryCache().findAll({ ...f, type: 'active', fetchStatus: 'fetching' })).map((q) => [q.queryHash, q.queryKey]))
+    held = new Map(filters.flatMap((f) => client.getQueryCache().findAll({ ...f, fetchStatus: 'fetching' })).map((q) => [q.queryHash, q.queryKey]))
     for (const f of filters) void client.invalidateQueries(f, { cancelRefetch: false })
   }
   const close = () => {

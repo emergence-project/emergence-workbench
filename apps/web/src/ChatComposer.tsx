@@ -22,6 +22,7 @@ import { placeOf, readableHash, screenLine } from './screenView'
 import { fileAttaches, splitFiles, uploadFiles } from './chatFiles'
 import type { UploadTo } from './api/agentChats'
 import type { ComposerRoom } from './CentralRoom'
+import { pastesText } from './notePictures'
 import { AgentLogo } from './agentLogos'
 import { ModelPick } from './ModelPick'
 import { agentOf, isClaude } from './agentKind'
@@ -317,7 +318,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
   }
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = [...e.clipboardData.files]
-    if (files.length) { e.preventDefault(); void addFiles(files); return }
+    if (files.length && !pastesText(e.clipboardData)) { e.preventDefault(); void addFiles(files); return }
     // 복사한 앱 안 링크는 이름만이 아니라 [이름](#/…)로 (12/23, chatPaste.ts), 「- 」 목록은 친 글처럼 「• 」로 (12/26)
     onListPaste(e, pastedText(e.clipboardData.getData('text/plain'), linksIn(e.clipboardData.getData('text/html')), (r) => ROUTE_NAME[r.page]))
   }
