@@ -19,6 +19,7 @@ import { registerChatTools } from './mcpChats.js'
 import { registerGuideFor } from './mcpGuide.js'
 import { registerWorkFor } from './mcpWork.js'
 import { registerMemoTools } from './mcpMemos.js'
+import { registerStudyProblems } from './mcpStudyProblems.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
 import { EDIT_SUMMARY, NOTE_EDITS, registerConceptEdit, writtenText, type EditArgs } from './mcpConceptEdit.js'
 import { OPERATIONS_PLACE, registerNoteMove } from './mcpNoteMove.js'
@@ -516,6 +517,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   })
 
   registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, w, agentOf, chat: opts.chat ?? opts.appChat })
+
+  registerStudyProblems(server, { post: (u, p) => post(base, f, u, p), w })
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
   // 작업 설명 work_note (12/24 명세 127 PR 2) · 폴더 청하기 env_request (명세 138) · 돈이 드는 계정 제안 account_propose (명세 140) · 검토나 토론의 제안 review_propose (명세 168) · 지침 제안 guide_propose (명세 126): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다

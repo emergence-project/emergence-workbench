@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { ConceptBrief } from '@rw/core/contract/concepts'
 import { studyBrief, studyOutput } from '@rw/core'
 import { StudyBook, StudyBooks, type StudyBookRow, type StudyConcept, type StudyRead } from '@rw/core/contract/study'
+import { StudyProblems, type StudyProblem } from '@rw/core/contract/studyProblems'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -87,7 +88,10 @@ function readLine(r: StudyRead): string {
   return `${box(r.done)} ${r.label}${at}${r.url ? ` ${r.url}` : ''}`
 }
 
-export function studyChapterText(b: StudyBook, i: number): string {
+/** 문제의 글과 결과만. 정답은 싣지 않는다: 대화에 옮겨 적지 않게 (명세 181 PR 4) */
+const problemLine = (p: StudyProblem) => `- ${p.q.replace(/\s+/g, ' ').slice(0, 200)} (${p.right === undefined ? 'not tried' : `last time ${p.right ? 'right' : 'wrong'}${p.wrong ? `, wrong ${p.wrong} time(s)` : ''}`})`
+
+export function studyChapterText(b: StudyBook, i: number, problems: readonly StudyProblem[] = []): string {
   const c = b.chapters[i]
   if (!c) return UNEXPECTED
   const read = c.read.filter((r) => !studyOutput(r.url)), made = c.read.flatMap((r) => { const o = studyOutput(r.url); return o ? [`- ${r.label} (project ${o.rid}, output ${o.id})`] : [] })
@@ -103,6 +107,7 @@ export function studyChapterText(b: StudyBook, i: number): string {
     ...part(`Outputs made for this chapter (${made.length})`, made),
     ...part(`Concept notes (${c.concepts.length}: missing ${n('missing')} · empty ${n('empty')} · draft ${n('draft')} · checked ${n('checked')})`,
       c.concepts.map((x, j) => `${box(x.done)} ${x.id}: ${states[j]}${states[j] === 'draft' && x.checked === 'changed' ? ' (changed after the user checked it)' : ''}`)),
+    ...part(`Problems for this chapter (${problems.length})`, problems.map(problemLine)),
   ].join('\n')
 }
 
@@ -122,7 +127,7 @@ export function registerLibraryReads(server: McpServer, o: { get: (url: string) 
 
   server.registerTool('study_chapter', {
     title: 'Read study chapter',
-    description: 'One chapter of a study topic (an exam, a course, a book or one concept in the library, study/<id>.yaml): its goals, what to read, what to do, and the state of each concept note it points to: missing (no such note), empty (only a title or template), draft (not checked by the user, or changed since), checked. [x] is what the user ticked in the plan. Without chapter: the topic description the user wrote (goal, scope, level, how to help), its references, its own readings and to-dos, and its chapters. Without plan: the topics.',
+    description: 'One chapter of a study topic (an exam, a course, a book or one concept in the library, study/<id>.yaml): its goals, what to read, what to do, and the state of each concept note it points to: missing (no such note), empty (only a title or template), draft (not checked by the user, or changed since), checked, and the problems with how the user did. [x] is what the user ticked in the plan. Without chapter: the topic description the user wrote (goal, scope, level, how to help), its references, its own readings and to-dos, and its chapters. Without plan: the topics.',
     inputSchema: {
       plan: z.string().optional().describe('Topic id or its title'),
       chapter: z.union([z.number().int(), z.string()]).optional().describe('Position in the plan from 1, or words of the chapter title'),
@@ -155,6 +160,7 @@ export function registerLibraryReads(server: McpServer, o: { get: (url: string) 
     const [first] = found
     if (first === undefined) return fail(`No chapter "${chapter}". ${head}\n${chapters(every)}`)
     if (found.length > 1) return fail(`${found.length} chapters of ${b.id} match "${chapter}". Pass one number:\n${chapters(found)}`)
-    return text(studyChapterText(b, first))
+    const q = await get(`/api/library/study/${encodeURIComponent(hit.id)}/problems`), solved = q.ok ? StudyProblems.safeParse(q.body) : undefined
+    return text(studyChapterText(b, first, solved?.data?.problems.filter((x) => x.chapter === first)))
   })
 }

@@ -9,6 +9,7 @@ import { EMPTY_NOTE } from './conceptNotes.js'
 import { parseBib, type BibEntry } from './materials.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { listTrashIn, restoreFiles, trashFiles, type TrashedNote } from './noteTrash.js'
+import { followChapters, lastTry, problemsFile } from './studyProblems.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 import { t } from './i18n.js'
 
@@ -129,6 +130,7 @@ export function bibLabel(e: Pick<BibEntry, 'author' | 'editor' | 'year' | 'title
   return [who, e.year].filter(Boolean).join(' ')
 }
 
+const reviewed = (lib: string, id: string) => { const last = lastTry(lib, id); return last ? { reviewed: last } : {} }
 export function listStudy(lib: string | undefined, rows?: (ids: string[]) => ConceptRow[]): { enabled: boolean; books: StudyBookRow[] } {
   if (!lib) return { enabled: false, books: [] }
   const d = dir(lib)
@@ -139,7 +141,7 @@ export function listStudy(lib: string | undefined, rows?: (ids: string[]) => Con
   const books = raw.map(({ id, b }): StudyBookRow => ({ id, title: b.title, kind: b.kind, ...(b.summary && { summary: b.summary }), ...(b.due && { due: b.due }),
     chapters: b.chapters.length, done: b.chapters.filter((c) => c.state === '끝').length,
     parts: b.chapters.map((c) => ({ title: c.title, state: c.state, days: c.days, ...(c.goals[0] && { goal: c.goals[0] }), notes: c.concepts.length,
-      todo: c.do.filter((x) => !x.done).map((x) => x.text), missing: have ? c.concepts.filter((x) => !have.has(x.id)).map((x) => ({ id: x.id, title: planTitle(x.id) })) : [] })), todo: b.do.filter((x) => !x.done).map((x) => x.text), ...(b.archived && { archived: b.archived }) }))
+      todo: c.do.filter((x) => !x.done).map((x) => x.text), missing: have ? c.concepts.filter((x) => !have.has(x.id)).map((x) => ({ id: x.id, title: planTitle(x.id) })) : [] })), todo: b.do.filter((x) => !x.done).map((x) => x.text), ...(b.archived && { archived: b.archived }), ...reviewed(lib, id) }))
   return { enabled: true, books: books.sort((a, b) => a.title.localeCompare(b.title)) }
 }
 
@@ -233,7 +235,9 @@ export function createStudy(lib: string | undefined, input: NewStudyBookBody, mo
     chapters: cleanChapters(input.chapters.map((c, i) => ({ ...(typeof c === 'string' ? { title: c } : c), state: '아직', concepts: [], goals: more.goals?.[i] ?? [] }))).map((x) => x.c).filter((c) => c.title) }
   // 'list'는 목록 화면의 주소라 주제의 id로 쓰지 않는다
   const taken = new Set(['list', ...listStudy(root).books.map((b) => b.id)])
-  const id = studySlug(book.title, taken)
+  let id = studySlug(book.title, taken)
+  // 주제 파일만 지우고 남은 문제 파일을 새 주제가 이어받지 않게
+  while (fs.existsSync(problemsFile(root, id))) id = studySlug(book.title, taken.add(id))
   fs.mkdirSync(dir(root), { recursive: true })
   writeAtomic(fileOf(root, id), dump(book))
   return { id }
@@ -301,8 +305,10 @@ export function saveStudy(lib: string | undefined, id: string, input: SaveStudyB
   }
   if (input.read) b.read = keepExtra(b.read, cleanReads(input.read), itemName)
   if (input.do) b.do = keepExtra(b.do, cleanTodos(input.do), itemName)
-  if (input.chapters) b.chapters = carryOver(b.chapters, cleanChapters(input.chapters))
+  const before = b.chapters, sent = input.chapters && cleanChapters(input.chapters)
+  if (sent) b.chapters = carryOver(before, sent)
   writeAtomic(file, dump(b))
+  if (sent) followChapters(needLib(lib), id, before, b.chapters, sent.map((x) => x.was))
 }
 
 /** 체크 하나: 파일을 새로 읽어 그 칸만 바꾼다(다른 칸은 그대로라 baseHash 없이). 그새 그 줄이 바뀌었으면 409 */
@@ -390,4 +396,5 @@ export function applyStudy(lib: string | undefined, id: string, d: StudyDraft, b
   const have = new Set([b.source, ...b.refs.map(itemName)])
   b.refs.push(...some((d.refs ?? []).map(refOf)).filter((r) => !have.has(itemName(r))))
   writeAtomic(file, dump(b))
+  if (d.chapters) followChapters(needLib(lib), id, base, b.chapters, d.chapters.map((c) => (c.was === undefined ? undefined : c.was - 1)))
 }

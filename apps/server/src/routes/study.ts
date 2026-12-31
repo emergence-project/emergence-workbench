@@ -2,8 +2,12 @@ import type { FastifyInstance } from 'fastify'
 import { LIBRARY_RID } from '@rw/core'
 import { TrashedNote, TrashList } from '@rw/core/contract/research'
 import * as C from '@rw/core/contract/study'
+import * as P from '@rw/core/contract/studyProblems'
 import { parseBody, replies } from '../contract.js'
 import { archiveStudy, checkStudy, createStudy, listStudy, listStudyTrash, readStudy, restoreStudy, saveStudy, setStudyState, trashStudy } from '../study.js'
+import { addProblems, addTry, readProblems, removeProblem, removeSet, renameSet, saveProblem } from '../studyProblems.js'
+import { t } from '../i18n.js'
+import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 
 /** 공부 주제(라이브러리 study/<id>.yaml). 옛 Obsidian Study 읽기(/api/study, /api/study/note)와 겹치지 않게 /api/library/study */
@@ -45,4 +49,31 @@ export function registerStudy(app: FastifyInstance, ctx: RouteContext): void {
   app.delete<{ Params: { id: string } }>('/api/library/study/:id', replies(TrashedNote), async (req): Promise<TrashedNote> => trashStudy(lib(), records(), req.params.id))
   app.get('/api/library/study-trash', replies(TrashList), async (): Promise<TrashList> => (lib() ? listStudyTrash(records()) : []))
   app.post<{ Params: { id: string } }>('/api/library/study-trash/:id/restore', replies(C.StudyCreated), async (req): Promise<C.StudyCreated> => restoreStudy(lib(), records(), req.params.id))
+
+  // 문제와 복습 (명세 181 PR 4, ../studyProblems.ts)
+  const at = async (id: string): Promise<{ root: string; book: C.StudyBook }> => {
+    const ix = ctx.conceptIndex(), root = lib()
+    await ix?.ready()
+    if (!root) throw new WorkbenchError(409, t('지식 라이브러리가 없습니다', 'There is no knowledge library'))
+    return { root, book: readStudy(root, id, (ids) => ix?.rows(ids) ?? []) }
+  }
+  type Topic = { Params: { id: string } }
+  const URL = '/api/library/study/:id'
+  app.get<Topic>(`${URL}/problems`, replies(P.StudyProblems), async (req): Promise<P.StudyProblems> => { const { root, book } = await at(req.params.id); return readProblems(root, book) })
+  app.post<Topic>(`${URL}/problems`, replies(P.StudyProblemsAdded), async (req) => {
+    const { root, book } = await at(req.params.id)
+    const added = addProblems(root, book, parseBody(P.AddStudyProblemsBody, req.body), req.headers['x-rw-agent'] === undefined ? '사용자' : '에이전트')
+    return { ...added, problems: readProblems(root, book) }
+  })
+  app.post<Topic>(`${URL}/try`, replies(P.StudyTried), async (req) => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('문제의 결과는 사용자가 풀 때만 적습니다', 'Only the user answers problems'))
+    const { root, book } = await at(req.params.id)
+    return { next: addTry(root, book, parseBody(P.StudyTryBody, req.body)), problems: readProblems(root, book) }
+  })
+  const change = async (id: string, f: (root: string, book: C.StudyBook) => void): Promise<P.StudyProblems> => { const { root, book } = await at(id); f(root, book); return readProblems(root, book) }
+  type One = { Params: { id: string; one: string } }
+  app.put<One>(`${URL}/problems/:one`, replies(P.StudyProblems), async (req) => change(req.params.id, (root, book) => saveProblem(root, book, req.params.one, parseBody(P.SaveStudyProblemBody, req.body))))
+  app.delete<One>(`${URL}/problems/:one`, replies(P.StudyProblems), async (req) => change(req.params.id, (root, book) => removeProblem(root, book, req.params.one)))
+  app.put<One>(`${URL}/sets/:one`, replies(P.StudyProblems), async (req) => change(req.params.id, (root, book) => renameSet(root, book, req.params.one, parseBody(P.SaveStudySetBody, req.body).title)))
+  app.delete<One>(`${URL}/sets/:one`, replies(P.StudyProblems), async (req) => change(req.params.id, (root, book) => removeSet(root, book, req.params.one)))
 }
