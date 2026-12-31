@@ -141,6 +141,8 @@ function useVoiceEditor(read: () => Cursor | null, { keep, disabled = false, not
   const clear = () => { setOffer(null); setNotice('') }
   return {
     active: !!capture && enabled && !disabled, start, clear,
+    /** 말하는 중에 그만둔다. 녹음 연결은 패널이 사라지며 닫힌다 */
+    cancel: () => setCapture(null),
     mic: enabled && !capture ? <Microphone start={() => start()} disabled={disabled}/> : null,
     panel: capture && enabled && !disabled ? <VoiceInput target={capture} note={note} finish={finish}/> : null,
     result: !enabled || disabled ? null : notice ? <div className="voice-warning" role="status">{notice}</div> :
