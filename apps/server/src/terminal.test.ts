@@ -1,4 +1,5 @@
 // 터미널: 이 컴퓨터의 화면에서만 셸을 열고, 폰 · 다른 기기 · 프록시를 거친 요청은 막는다
+import { busyShells } from './routes/terminal.js'
 import os from 'node:os'
 import { describe, expect, it } from 'vitest'
 import { sameComputer } from './hostGuard.js'
@@ -119,4 +120,11 @@ describe('터미널 API', () => {
     await expect.poll(async () => (await app.inject({ url: `/api/agent-chats/${chat}` })).json().chat.state, { timeout: 10_000 }).not.toMatch(/running|queued/)
     ws.close()
   })
+})
+
+it('저절로 하는 다시 시작이 기다릴 셸: 명령이 도는 것만. 12시간 조용한 명령과 다른 기기의 셸은 세지 않는다', () => {
+  const now = Date.now(), one = (process: string, more = {}) => ({ shell: '/bin/zsh', heard: now, proc: { process }, ...more })
+  expect(busyShells([one('-zsh')], now)).toBe(0)
+  expect(busyShells([one('python3'), one('zsh')], now)).toBe(1)
+  expect(busyShells([one('vim', { heard: now - 13 * 60 * 60_000 }), one('ssh', { device: 'mini' })], now)).toBe(0)
 })
