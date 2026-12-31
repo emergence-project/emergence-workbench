@@ -1774,14 +1774,22 @@ try {
       for (const [table, nth] of /** @type {[string, number][]} */ ([['에이전트 제안 표', 2], ['피드백 표', 1]])) {
         await page.locator(`[data-ui="피드백 갈래"] [role="radio"]:nth-child(${nth})`).click()
         await page.locator(`[data-ui="${table}"] .fbp-row`).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${table}에 줄이 없음`))
-        for (const width of [1060, 900]) {
+        for (const width of [options.viewport.width, 1060, 900]) {
           await page.setViewportSize({ width, height: options.viewport.height })
           await page.waitForTimeout(200)
           const bad = await page.locator(`[data-ui="${table}"]`).evaluate((el) => {
             const seen = (/** @type {Element} */ c) => getComputedStyle(c).visibility !== 'hidden'
             const text = [...el.querySelectorAll('.fbp-cell-text')].filter((c) => !seen(c) || c.getBoundingClientRect().width < 100).length
             const thin = [...el.querySelectorAll('thead th, .fbp-row > td')].filter((c) => seen(c) && c.getBoundingClientRect().width < 20).map((c) => c.textContent)
-            return [...(text ? [`글 칸 ${text}개가 숨거나 좁음`] : []), ...(thin.length ? [`접히지 않은 좁은 칸: ${thin.slice(0, 4).join(' · ')}`] : [])]
+            // 다른 해의 시각은 연도가 붙어 길다 (1/1 피드백: 다음 칸과 겹침). 올해 줄만 있어도 보게 그 줄들의 글을 가장 긴 꼴로 바꿔 잰다
+            const over = [...el.querySelectorAll('.fbp-row > .fbp-when')].filter((c) => {
+              c.classList.add('fbp-when-year')
+              c.textContent = '2020/12/29 13:44'
+              const r = document.createRange()
+              r.selectNodeContents(c)
+              return r.getBoundingClientRect().right > c.getBoundingClientRect().right
+            }).length
+            return [...(text ? [`글 칸 ${text}개가 숨거나 좁음`] : []), ...(thin.length ? [`접히지 않은 좁은 칸: ${thin.slice(0, 4).join(' · ')}`] : []), ...(over ? [`시각 ${over}개가 다음 칸과 겹침`] : [])]
           })
           for (const b of bad) problems.push(`${name}: ${table} (창 ${width}px) — ${b}`)
         }

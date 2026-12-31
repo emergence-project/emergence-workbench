@@ -105,6 +105,10 @@ button.fbp-spot:hover, a.fbp-spot:hover { color: var(--text); text-decoration-co
 @container (max-width: 760px) { .fbp-table.fbp-table col.fbp-fold-mid { width: 0; } }
 @container (max-width: 600px) { .fbp-table.fbp-table col.fbp-fold-narrow { width: 0; } .fbp-table col.c-state { width: 100px; } }
 @container (max-width: 420px) { .fbp-table col.c-when { width: 84px; } .fbp-table col.c-state { width: 92px; } .fbp-table col.c-open { width: 32px; } .fbp-st-x { display: none; } }
+/* 다른 해의 시각 「2026/12/29 13:44」 (1/1 피드백: 해가 바뀌자 다음 칸과 겹침): 그런 줄이 있을 때만 시각 열을 넓히고, 좁은 표에서는 날짜와 시각을 두 줄로 */
+@container (min-width: 601px) { .fbp-table:has(.fbp-when-year) col.c-when { width: calc(136px * var(--ui-scale)); } }
+@container (max-width: 600px) { .fbp-when.fbp-when-year { white-space: normal; } }
+@container (max-width: 420px) { .fbp-table:has(.fbp-when-year) col.c-when { width: calc(92px * var(--ui-scale)); } }
 /* 접은 열의 칸: 글이 폭 0 칸에서 세로로 쌓여 줄 높이를 늘리지 않게 내용을 숨긴다 */
 @container (max-width: 760px) { .fbp-table :is(th, td).fbp-fold-mid { padding: 0; border-bottom-width: 0; font-size: 0; visibility: hidden; } .fbp-table :is(th, td).fbp-fold-mid > * { display: none; } }
 @container (max-width: 600px) { .fbp-table :is(th, td).fbp-fold-narrow { padding: 0; border-bottom-width: 0; font-size: 0; visibility: hidden; } .fbp-table :is(th, td).fbp-fold-narrow > * { display: none; } }
