@@ -224,7 +224,9 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
   }
   // 예제의 「맞음」은 모두 앱이 연 확인 대화가 적은 것이다
   const okOn = (p) => Object.fromEntries(readSpecDoc(files[p], { file: p }).conditions.list.flatMap((c) => (c.review?.claimed ? [[okKey(c.id), { sum: c.sum, date: c.review.text.slice(0, 10) }]] : [])))
-  const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? readSpecDoc(files[p], { file: p, comparedText: files[p], prs, updated: updatedOf(p), pressed: okOn(p) }) : null)
+  // 명세 14의 Q1은 원문을 개인 저장소에 둔 물음이다 (12/31, 서버 specTalks.ts)
+  const kept = (p, d) => (p.endsWith('/14-list-export.md') ? { ...d, questions: d.questions.map((q) => (q.id === 'Q1' ? { ...q, talk: true } : q)) } : d)
+  const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? kept(p, readSpecDoc(files[p], { file: p, comparedText: files[p], prs, updated: updatedOf(p), pressed: okOn(p) })) : null)
   const courseOf = (/** @type {string} */ p, /** @type {ReturnType<typeof specOf>} */ s) => (s?.kind === 'spec' && s.approved ? { units: specProgress(files[p], { file: p, prs, approvedOn: s.approvedOn, left: s.state !== '완료' && s.state !== '확인 기다림' }), judgments: specJudgments(files[p], joinJudged(judgedIn('', files[p]))), lost: p.includes('/12-') ? ['J3'] : [], branches: p.includes('/12-') ? branches : [] } : null)
   const laterOf = (/** @type {string} */ p) => revisitOf(files[p], { file: p, today: AT.slice(0, 10), merged: new Set() })
   const fm = (p, k) => new RegExp(`^${k}: (.+)$`, 'm').exec(files[p])?.[1]

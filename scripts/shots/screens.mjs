@@ -542,6 +542,8 @@ export const DEFAULT_SCREENS = [
   // 고르기는 표시만 한다 (피드백 2026-12-27 14:08): 셋 이상은 고른 것만 자세히, 여럿 고르기는 체크 칸, 질문은 누르면 나오는 입력란
   ['docs-ask-open', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q2', '선택지 고르기', '[data-ui="선택지 고르기"]:nth-of-type(1):not(.on)'],
   ['docs-ask-multi', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q3', '선택지 고르기', ['[data-ui="선택지 고르기"]:nth-of-type(1):not(.on)', '[data-ui="선택지 고르기"]:nth-of-type(2):not(.on)']],
+  // 직접 쓴 답은 공개되지 않는다는 줄 (12/31)
+  ['docs-ask-own', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '직접 쓰기', '[data-ui="직접 쓰기"]'],
   ['docs-ask-talk', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '질문 쓰기', '[data-ui="에이전트에게 질문"]'],
   ['docs-specs', '#/docs/specs', '명세 상자'],
   ['docs-specs-agent', '#/docs/specs', '맡은 에이전트 묶음', '[data-ui="정렬"]=agent'],

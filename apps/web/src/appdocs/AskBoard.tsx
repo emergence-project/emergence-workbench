@@ -24,7 +24,7 @@ import { useSend } from './write'
  * 카드 아래의 「저장」이 그때까지 고른 것을 한 번에 저장한다: 맡은 대화는 결정을 모두 담은 말을 한 번 받는다. 저장한 물음은 답 한 줄로 접힌다.
  * 물음 한 장(StatusPages)과 명세의 「정할 것」이 함께 쓴다
  */
-export type BoardAsk = Pick<StatusAsk, 'id' | 'title' | 'background' | 'options' | 'multi' | 'recommended' | 'from' | 'to'> & { /** 글에 적힌 답: 카드 대신 답 한 줄로 보인다. 「바꾸기」로 다시 고르면 이 답을 바꾼다 */ was?: string }
+export type BoardAsk = Pick<StatusAsk, 'id' | 'title' | 'background' | 'options' | 'multi' | 'recommended' | 'talk' | 'from' | 'to'> & { /** 글에 적힌 답: 카드 대신 답 한 줄로 보인다. 「바꾸기」로 다시 고르면 이 답을 바꾼다 */ was?: string }
 
 /** 물음의 번호와 그 물음이 든 글: 「<글>#Q1」이거나 「<할 일>#Q1」. 물음은 늘 답을 적을 글이 있다 (dev-status.d.mts AskTo): 대화 · 피드백의 물음은 여기 오지 않고 그 대화 · 피드백으로 간다 */
 export function answerPlace(q: Pick<StatusAsk, 'id' | 'to' | 'from'>): { path: string; from?: string; id: string; todo?: string } {
@@ -186,7 +186,7 @@ export function AskBoard({ model, file, title, asks, opened, opts, onSaved }: { 
         {q.background && <div className="ask-why"><ObsidianMarkdown text={q.background} options={opts} /></div>}
         {q.options.length > 0 && <Options q={q} p={p} can={can} set={(x) => set(q, x)} />}
         {can && (p.ownOn || !q.options.length) && <div className="ask-own"><ComposeBox fieldUi="답 쓰기" focus={p.ownOn} value={p.own} onChange={(own) => set(q, { ...p, own })} placeholder={t('답 쓰기', 'Write an answer')} />
-          <p className="muted ad-public">{t('공개 저장소의 글에 적힙니다. 개인적인 내용은 적지 않습니다.', 'This is written to a public repository. Do not write anything private.')}</p></div>}
+          <p className="muted ad-public">{q.talk ? t('이 글은 공개되지 않습니다. 공개 명세에는 정한 결과만 적힙니다.', 'These words are not made public. The public spec shows only what was decided.') : t('공개 저장소의 글에 적힙니다. 개인적인 내용은 적지 않습니다.', 'This is written to a public repository. Do not write anything private.')}</p></div>}
         {can && talks && !inDoc(q) && saying && <div className="ask-own"><ComposeBox fieldUi="질문 쓰기" focus value={word(q)} onChange={(x) => setWord(q, x)} placeholder={t('에이전트에게 할 말', 'What to tell the agent')} onCancel={() => { setAsking(null); setWord(q, '') }} send={{ onSend: () => void ask(q), disabled: busy || !word(q).trim(), ui: '질문 보내기', tip: t('보내기 (⌘↵)', 'Send (⌘↵)') }} />
           <p className="muted ad-public">{talk.held ? t('이 글을 맡은 대화로 보냅니다. 결정으로 저장되지 않습니다.', 'Sent to the conversation that has this doc. It is not saved as a decision.') : t('새 대화의 입력란에 적어 둡니다. 결정으로 저장되지 않습니다.', 'Put into the box of a new conversation. It is not saved as a decision.')}</p></div>}
         {can && <div className="ask-foot" data-ui="결정 저장 줄">
@@ -212,7 +212,7 @@ export function AskBoard({ model, file, title, asks, opened, opts, onSaved }: { 
 
 /** 명세 안의 「정할 것」. 물음마다 from이 있으면 맡은 브랜치의 것이고, 없으면 이 글(from)의 것이다 */
 export function SpecAsks({ model, path, from, asks, opts }: { model: DocsModel; path: string; from?: string | undefined; asks: readonly { id: string; q: SpecQuestion; from?: string; /** 답한 물음을 답 한 줄로 보이고 바꿀 수 있게 한다 */ was?: string }[]; opts: RenderOptions }) {
-  const list = asks.map(({ id, q, was, from: own = from }): BoardAsk => ({ id, title: q.text, background: q.background, options: q.options, multi: q.multi, recommended: q.recommended, to: { kind: 'doc', path }, ...(was && { was }), ...(own && { from: own }) }))
+  const list = asks.map(({ id, q, was, from: own = from }): BoardAsk => ({ id, title: q.text, background: q.background, options: q.options, multi: q.multi, recommended: q.recommended, talk: q.talk, to: { kind: 'doc', path }, ...(was && { was }), ...(own && { from: own }) }))
   return <AskBoard model={model} file={path} title={model.card(path)?.title ?? path} asks={list} opts={opts} />
 }
 

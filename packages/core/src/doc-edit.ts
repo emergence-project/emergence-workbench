@@ -2,7 +2,7 @@
  * 앱 문서에서 사용자가 고치고 승인하고 답할 때 글을 바꾸는 함수 (명세 133 PR 5). 글을 받아 글을 돌려준다: 파일 · git · 네트워크를 쓰지 않는다.
  * 건드리지 않은 줄은 바이트까지 그대로다. 줄 끝(CRLF)도 그 글의 것을 따른다. 서버(appDocsWrite.ts)와 화면이 함께 쓴다.
  */
-import { approvalLine, APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, specSection, unfenced, type SpecDoc } from './spec-doc.mjs'
+import { approvalLine, APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, specSection, TALK_SET, unfenced, type SpecDoc } from './spec-doc.mjs'
 import { readTodo, TODO_FILE } from './dev-status.mjs'
 import { foldPath, protectedPaths } from './chat-protected.js'
 import { askRulesFor, denyWritePaths, FIXED_PROTECTED, okProtectedPath, protectedGroups } from './protected-edit.js'
@@ -106,8 +106,16 @@ export function mergeDoc(base: string, mine: string, theirs: string): { text: st
   return { text: out.join('\n'), missed }
 }
 
+const SET_LINE = new RegExp(`^- (Q\\d+)\\. ${TALK_SET} \\(\\d{4}-\\d{2}-\\d{2}\\)$`), RESULT_LINE = /^[-*][ \t]+(?:\*\*)?(Q\d+)\..*\(\d{4}-\d{2}-\d{2}\)$/
+/** 앱이 새로 적은 「정함」 줄을 맡은 대화가 결과의 문장으로 바꾼 것은 그 줄을 넣은 것이다: 그 물음의 줄을 앱이 적은 줄로 읽는다 */
+function resultsAsSet(base: string, mine: string, now: string): string {
+  const had = new Set(base.split('\n').map((l) => l.trim())), set = new Map(mine.split('\n').flatMap((l) => { const id = SET_LINE.exec(l.trim())?.[1]; return id && !had.has(l.trim()) ? [[id, l] as const] : [] }))
+  // 고치기 전부터 있던 결과의 줄은 새로 옮긴 것이 아니다 (답을 바꾼 때)
+  return set.size ? now.split('\n').map((l) => (had.has(l.trim()) ? l : set.get(RESULT_LINE.exec(l.trimEnd())?.[1] ?? '') ?? l)).join('\n') : now
+}
 /** base → mine으로 바꾼 것이 now에 들어 있는가: 더한 줄이 있고 뺀 줄이 없다. 다른 줄이 함께 바뀌었어도 된다 */
-export function hasChange(base: string, mine: string, now: string): boolean {
+export function hasChange(base: string, mine: string, theirs: string): boolean {
+  const now = resultsAsSet(base, mine, theirs)
   const count = (t: string) => { const m = new Map<string, number>(); for (const l of t.split('\n')) { const k = l.trim(); if (k) m.set(k, (m.get(k) ?? 0) + 1) } return m }
   const a = count(base), b = count(mine), c = count(now), of = (m: Map<string, number>, l: string) => m.get(l) ?? 0
   const lines = [...new Set([...a.keys(), ...b.keys()])].filter((l) => of(a, l) !== of(b, l))
