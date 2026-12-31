@@ -134,10 +134,11 @@ export abstract class StudyCardChats extends ScreenChats {
   /** 「에이전트와 정하기」는 바로 묻기 시작하고, 「에이전트와 목차 조율」은 사용자의 말을 기다린다. 같은 것을 정하는 중이면 그 대화를 잇는다 */
   studyTalk(b: StudyTalkBody, door: StudyDoor): StudyTalk {
     if (!door.lib()) throw new WorkbenchError(409, t('지식 라이브러리가 없습니다', 'There is no knowledge library'))
-    const lang = this.deps.lang?.() ?? 'ko', agent = b.agent && { agent: b.agent }
+    const lang = this.deps.lang?.() ?? 'ko', kind = b.agent ?? this.deps.settings?.().agent, agent = kind && { agent: kind }
     if ('book' in b) {
       const { title } = studyBase(door.lib(), b.book), open = this.studyChats().find((c) => c.study.book === b.book)
       if (open) return this.studyRow(open)
+      this.startable(agent ?? {})
       const made = this.create({ rid: LIBRARY_RID, title: t(`목차 조율 · ${title}`, `Outline · ${title}`).slice(0, 60), text: '', ...agent }, { hold: true, openedBy: { kind: 'user' } })
       return this.studyMark(made.id, { book: b.book, title, task: true })
     }
@@ -145,6 +146,7 @@ export abstract class StudyCardChats extends ScreenChats {
     if (b.concept !== undefined && concept === undefined) throw new WorkbenchError(404, t('없는 개념노트입니다', 'No such concept note'))
     const open = this.studyChats().find((c) => !c.study.book && c.study.title === b.title && c.study.concept === b.concept)
     if (open) return this.studyRow(open)
+    this.startable(agent ?? {})
     const made = this.create({ rid: LIBRARY_RID, title: t(`주제 정하기 · ${b.title}`, `New topic · ${b.title}`).slice(0, 60), text: t(`「${b.title}」 공부 주제를 정하려고 합니다. 몇 가지 물어보고 설명과 목차의 초안을 보여 주세요.`, `I want to set up the study topic "${b.title}". Ask me a few questions, then show me a draft of its description and outline.`), ...agent },
       { openedBy: { kind: 'user' } }, studyInterviewTask(lang, b.title, concept))
     return this.studyMark(made.id, { title: b.title, ...(b.concept !== undefined && { concept: b.concept }) })

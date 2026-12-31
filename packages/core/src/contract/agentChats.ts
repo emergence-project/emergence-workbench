@@ -406,8 +406,8 @@ export const CentralMessageBody = z.object({
     current: z.string().max(40), hasProject: z.boolean(), available: z.boolean(), practiced: z.boolean(),
     id: z.string().max(150).optional(),
   }).strict().optional(),
-  /** 중앙을 처음 열 때만: 모델 · 생각 깊이 · 계정 (11/20 시안 5절). 열린 뒤에는 입력란 메뉴로 바꾼다 */
-  start: z.object({ model: ChatModel, effort: z.enum(CHAT_EFFORTS), account: z.string().min(1).max(40) }).partial().strict().optional(),
+  /** 중앙을 처음 열 때만: 에이전트 · 모델 · 생각 깊이 · 계정 (11/20 시안 5절). 열린 뒤에는 입력란 메뉴로 바꾼다 */
+  start: z.object({ agent: AgentId, model: ChatModel, effort: z.enum(CHAT_EFFORTS), account: z.string().min(1).max(40) }).partial().strict().optional(),
 }).strict().refine(hasContent, EMPTY)
 /** POST /agent-central/open: 중앙이 하위 대화를 연다. project = 프로젝트 작성, feedback = 피드백 키, task = 맡길 일 (사용자 원문을 그대로 붙인다) */
 export const CentralOpenBody = z.object({

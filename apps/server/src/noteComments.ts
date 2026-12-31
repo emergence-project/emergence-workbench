@@ -60,11 +60,11 @@ export class NoteChatStore {
 }
 
 /** 대화들: 아직 열지 않은 주 대화를 여는 것까지 (FeedbackCardChats) */
-export type ChatDoor = Pick<AgentChats, 'list' | 'send' | 'create' | 'hasAccount'> & { openMain(id: string): Chat }
+export type ChatDoor = Pick<AgentChats, 'list' | 'send' | 'create' | 'startable'> & { openMain(id: string): Chat }
 /** 받을 대화를 찾는다: 있는 대화면 그 줄, 새 대화면 null. 받을 수 없으면 던진다. 기록을 남기기 전에 부른다 */
 export function receiverOf(chats: ChatDoor, to: CommentTo): ChatRow | null {
   if ('new' in to) {
-    if (!chats.hasAccount(to.new.agent ?? 'claude-code', to.new.account)) throw new WorkbenchError(404, t('고른 계정이 이 컴퓨터에 없습니다. 계정을 다시 고르세요.', 'The picked account is not on this computer. Pick one again.'))
+    chats.startable(to.new)
     return null
   }
   const c = chats.list().find((x) => x.id === to.chat)
