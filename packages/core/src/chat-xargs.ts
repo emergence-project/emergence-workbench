@@ -26,8 +26,11 @@ export function xargsCommands(args: string[]): string[][] {
 const WRITE_OPTS = /^(sort|tree|yq)$/
 /** 둘째 이름이 쓸 파일인 것: uniq · xxd · pdftotext. xargs 가 낱말을 여럿 붙일 때만 모른다 (-I 의 자리는 한 낱말이라 이름의 수가 적힌 대로다: xargs -I{} pdftotext {} -) */
 const WRITE_NAMES = /^(uniq|xxd|pdftotext)$/
-/** xargs 가 붙이는 낱말로 파일을 쓸 수 있는 읽는 프로그램인가 (chat-known.ts 도 쓴다) */
-export const xargsWrites = (prog: string): boolean => WRITE_OPTS.test(prog) || WRITE_NAMES.test(prog)
+/** 읽는 프로그램이지만 옵션 하나로 다른 명령을 돌리는 것: rg --pre · ag --pager (echo --pre=rm a.md | xargs rg x). less · file 은 아직 읽기로 둔다 (소개 「명령 검사」).
+ * 앞에 -- 가 있어도 풀지 않는다: 주석 속의 -- 나, 우리가 모르는 -rI{} 꼴이 -- 앞에 넣는 낱말을 놓친다 (12/31 독립 검토) */
+const RUN_OPTS = /^(rg|ag)$/
+/** xargs 가 붙이는 낱말로 파일을 쓰거나 명령을 돌릴 수 있는 읽는 프로그램인가 (chat-known.ts 도 쓴다) */
+export const xargsWrites = (prog: string): boolean => WRITE_OPTS.test(prog) || WRITE_NAMES.test(prog) || RUN_OPTS.test(prog)
 
 /**
  * awk 에서 붙는 낱말이 코드가 되는가 (12/29): 프로그램 글의 자리나 그 앞의 옵션 자리에 올 때다 (echo x | xargs awk).
@@ -86,7 +89,8 @@ export function xargsInner(args: string[], long = false, live = args): string[] 
   // 안쪽이 다시 xargs 면 붙는 낱말이 그 xargs 가 돌릴 명령이 될 수 있다 (xargs xargs · xargs -I{} xargs {}, 명세 57 검토): 프로그램 자리를 모른다
   if (prog === 'xargs') return [XARGS_WORD]
   // BSD 의 -J 는 그 자리에 낱말을 모두 넣는다: 한 낱말이 아니다
-  const writes = WRITE_OPTS.test(prog) ? rest.some((x) => x.includes(XARGS_WORD) && (x.startsWith('-') || x.startsWith(XARGS_WORD))) : WRITE_NAMES.test(prog) && (!repl || bsd || undone)
+  const asOption = () => rest.some((x) => x.includes(XARGS_WORD) && (x.startsWith('-') || x.startsWith(XARGS_WORD)))
+  const writes = WRITE_OPTS.test(prog) || RUN_OPTS.test(prog) ? asOption() : WRITE_NAMES.test(prog) && (!repl || bsd || undone)
   // 자리 글자가 프로그램 이름의 일부여도 프로그램을 모른다 (GNU 는 이름 속도 바꾸고 BSD 는 이름을 두고 인자만 바꾼다)
   return rest[0]?.includes(XARGS_WORD) || VAR_PROGS.test(prog) || writes || (/^g?awk$/.test(prog) && awkCode(rest.slice(1), bsd)) ? filled.map(keep) : inner.map(keep)
 }
