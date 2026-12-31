@@ -112,7 +112,8 @@ const SET_LINE = new RegExp(`^- (Q\\d+)\\. ${TALK_SET} \\(\\d{4}-\\d{2}-\\d{2}\\
 /** 앱이 새로 적은 「정함」 줄을 맡은 대화가 결과의 문장으로 바꾼 것은 그 줄을 넣은 것이다: 그 물음의 줄을 앱이 적은 줄로 읽는다 */
 function resultsAsSet(base: string, mine: string, now: string): string {
   const had = new Set(base.split('\n').map((l) => l.trim())), set = new Map(mine.split('\n').flatMap((l) => { const id = SET_LINE.exec(l.trim())?.[1]; return id && !had.has(l.trim()) ? [[id, l] as const] : [] }))
-  return set.size ? now.split('\n').map((l) => set.get(RESULT_LINE.exec(l.trimEnd())?.[1] ?? '') ?? l).join('\n') : now
+  // 고치기 전부터 있던 결과의 줄은 새로 옮긴 것이 아니다 (답을 바꾼 때)
+  return set.size ? now.split('\n').map((l) => (had.has(l.trim()) ? l : set.get(RESULT_LINE.exec(l.trimEnd())?.[1] ?? '') ?? l)).join('\n') : now
 }
 /** base → mine으로 바꾼 것이 now에 들어 있는가: 더한 줄이 있고 뺀 줄이 없다. 다른 줄이 함께 바뀌었어도 된다 */
 export function hasChange(base: string, mine: string, theirs: string): boolean {

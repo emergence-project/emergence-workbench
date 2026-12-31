@@ -40,8 +40,14 @@ export const settleTalk = (text: string, id: string, result: string, day: string
 })
 
 const asksIn = (text: string) => questionLines(specSection(specFrontMatter(text).body, '정할 것') ?? '')
-/** 공개 명세에 원문으로 새로 적은 물음의 번호들. before = 이미 공개된 글들: 거기에 있던 번호는 뺀다 */
+/** 원문으로 적은 물음의 번호들. 「답 기다림」이나 결과의 줄 아래에 들여 쓴 글이 있는 것도 원문이다 */
+function rawIn(text: string): string[] {
+  const lines = (specSection(specFrontMatter(text).body, '정할 것') ?? '').split('\n').filter((l) => l.trim())
+  const under = lines.flatMap((l, i) => { const id = /^[-*][ \t]+(?:\*\*)?(Q\d+)\./.exec(l)?.[1]; return id && /^\s/.test(lines[i + 1] ?? '') ? [id] : [] })
+  return asksIn(text).flatMap((q) => (q.id && (!q.talk || under.includes(q.id)) ? [q.id] : []))
+}
+/** 공개 명세에 원문으로 새로 적은 물음의 번호들. before = 이미 공개된 글들: 거기에 원문으로 있던 번호는 뺀다. 한 줄만 공개된 번호는 빼지 않는다 */
 export function openAsks(after: string, before: readonly string[]): string[] {
-  const had = new Set(before.flatMap((t) => asksIn(t).map((q) => q.id)))
-  return [...new Set(asksIn(after).flatMap((q) => (q.id && !q.talk && !had.has(q.id) ? [q.id] : [])))]
+  const had = new Set(before.flatMap(rawIn))
+  return [...new Set(rawIn(after).filter((id) => !had.has(id)))]
 }

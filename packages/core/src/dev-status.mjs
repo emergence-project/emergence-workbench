@@ -49,7 +49,7 @@ export function readTodo(text) {
     }
     const head = /^\*\*(.+?)\*\*[ \t]*([\s\S]*)$/.exec(item.first), title = bare(head ? head[1] : item.first).replace(/\.$/, '').replace(/^(\d+)\.(?=\s)/, '$1')
     const number = /^(\d+)\s/.exec(title)?.[1]
-    out[item.part].push({ id: number ?? title, number: number ? Number(number) : null, title, body: [head?.[2] ?? '', ...rest].join('\n').trim(), waits, questions: questionLines(asked.join('\n')) })
+    out[item.part].push({ id: number ?? title, number: number ? Number(number) : null, title, body: [head?.[2] ?? '', ...rest].join('\n').trim(), waits, questions: questionLines(asked.join('\n'), false) })
     item = null
   }
   for (const l of specFrontMatter(text).body.split(/\r?\n/)) {

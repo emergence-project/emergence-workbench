@@ -12,6 +12,7 @@ import { checkPrompt, CloudChats, cloudName } from './agentCloud.js'
 import { privateIn, type CloudPr } from './cloudLink.js'
 import { NEWS_HEAD, newsOf } from './cloudNews.js'
 import { t } from './i18n.js'
+import { refuseRawAsks } from './specAskGuard.js'
 import { WorkbenchError } from './workbench.js'
 
 /** step = 올리기 전의 어디인가, home = 떼어 둔 작업 폴더, cancel = 올리는 사이에 「이 컴퓨터에서 하기」를 눌렀다, from = 올린 끝 커밋, back = 클라우드의 결과를 받지 않고 돌아왔다: 다음 말에 한 번 알린다 */
@@ -109,6 +110,7 @@ export class LiftChats extends CloudChats {
     if (!this.lifting(c)) return
     if (c.cloudRun?.lift?.cancel) { this.stayed(c); return }
     const worktree = c.worktree!, branch = c.branch!, kind = c.cloud!.kind, names = this.privateNames()
+    if (this.askSpec) await refuseRawAsks(worktree, branch)
     const pr = await this.deps.app!.lift!(worktree, branch, { title: c.title, body, found: (x) => privateIn(x, names) })
     if (this.chats.get(c.id) !== c) return
     c.pr = { number: pr.number, url: pr.url }

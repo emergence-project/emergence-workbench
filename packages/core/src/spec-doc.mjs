@@ -133,13 +133,22 @@ export function specCompare(text) {
 const SOLID = [...REPORT_PARTS.slice(0, BRIEF_COUNT), '하지 않을 것', '건드릴 영역']
 /** 새 양식의 그 칸에서 뒤에 적히는 줄인가 */
 const later = (n, l) => (n === '정할 것' ? /^\s+(?:[-*][ \t]+)?답:/.test(l) : MARK.test(l) && !SOLID.includes(n))
+/**
+ * 토의를 떼어 둔 물음의 줄(questionLines의 talk)은 결과와 상관없이 「답 기다림」으로 견준다: 답한 것은 `답:` 줄처럼 승인한 글을 바꾼 것이 아니다.
+ * 아래에 들여 쓴 줄이 있으면 떼어 둔 물음이 아니다
+ */
+function asWaiting(lines, i) {
+  const l = lines[i], head = /^[-*][ \t]+(?:\*\*)?Q\d+\./.exec(l)?.[0], next = lines.slice(i + 1).find((x) => x.trim())
+  return head && !/^\s/.test(next ?? '') && questionLines(l)[0]?.answer ? `${head} ${TALK_WAIT}` : l
+}
 /** 견준 글: 「승인」 칸 · 답 · 근거처럼 뒤에 적히는 줄은 뺀다. 새 양식은 「승인」 칸 아래에 적은 다른 칸도 넣는다: 승인하는 글이 모두 견준 글이어야 한다 */
 function comparedPart(text) {
   const body = specFrontMatter(text).body, seen = seenLines(body), head = approvalHead(seen), word = (l) => l.replace(/\[[ xX]\][ \t]*/, '').trim()
   if (isReport(seen)) {
     const at = seen.findIndex((l) => head.test(l)), next = seen.findIndex((l, i) => i > at && /^##[ \t]+\S/.test(l)), end = next < 0 ? seen.length : next
     const solid = SOLID.flatMap((n) => reportRanges(seen, n).map(([a, b]) => ({ n, a, b }))), of = (i) => solid.find(({ a, b }) => i > a && i < b)?.n
-    return body.split(/\r?\n/).flatMap((l, i) => (l.trim() && (at < 0 || i < at || i >= end) && !later(of(i), seen[i]) ? [of(i) ? l.trim() : word(l)] : [])).join('\n')
+    const raw = body.split(/\r?\n/)
+    return raw.flatMap((l, i) => (l.trim() && (at < 0 || i < at || i >= end) && !later(of(i), seen[i]) ? [of(i) === '정할 것' && seen[i] ? asWaiting(raw, i).trim() : of(i) ? l.trim() : word(l)] : [])).join('\n')
   }
   const cut = body.search(new RegExp(head.source, 'm'))
   return (cut < 0 ? body : body.slice(0, cut)).split('\n').filter((l) => l.trim() && !MARK.test(l)).map(word).join('\n')
@@ -346,15 +355,16 @@ export const TALK_WAIT = '답 기다림'
  * 물음의 줄들: 번호 줄(`- Q1. …`)과 그 아래의 `배경:` · `고르기: 여럿`(함께 고를 수 있는 물음) · `추천: 이름 · 이름`(여럿을 고르는 물음의 추천) · `선택: 이름 — 설명`(하나를 고르는 물음은 첫째가 추천) · `답:` 줄.
  * `장점:` · `단점:` · `영향:` 줄은 바로 위 선택의 것이다. 적히지 않은 것은 넣지 않는다. 번호가 없는 줄은 설명이라 물음으로 세지 않는다.
  * 명세 · 목표의 「정할 것」과 할 일 파일(dev-status.mjs)이 같은 꼴을 쓴다.
- * 토의를 개인 저장소에 둔 물음(spec-talk.ts)은 한 줄뿐이다: `- Q1. 답 기다림`, 답한 뒤에는 `- Q1. 정한 결과 (날짜)`. 아래에 물음의 줄이 있으면 원문으로 적은 물음이다
+ * 토의를 개인 저장소에 둔 물음(spec-talk.ts)은 한 줄뿐이다: `- Q1. 답 기다림`, 답한 뒤에는 `- Q1. 정한 결과 (날짜)`. 아래에 물음의 줄이 있거나 물음표로 끝나면 원문으로 적은 물음이다.
+ * talks = false: 떼어 둔 물음이 없는 글(할 일 파일)
  */
-export function questionLines(text) {
+export function questionLines(text, talks = true) {
   const out = []
   for (const l of text.split('\n')) {
     const item = /^[-*][ \t]+(?:\*\*)?(Q\d+)\.(?:\*\*)?[ \t]*(.*)$/.exec(l)
     if (item) {
-      const said = plain(item[2]), set = /^(\S.*?)[ \t]*\((\d{4}-\d{2}-\d{2})\)$/.exec(said)
-      out.push({ id: item[1], text: set ? set[1] : said, answer: set ? `${set[2]} · ${set[1]}` : null, background: null, options: [], ...((set || said === TALK_WAIT) && { talk: true }) })
+      const said = plain(item[2]), set = talks && /^(\S.*?)[ \t]*\((\d{4}-\d{2}-\d{2})\)$/.exec(said.replace(/[?？][ \t]*\([\d-]+\)$/, ''))
+      out.push({ id: item[1], text: set ? set[1] : said, answer: set ? `${set[2]} · ${set[1]}` : null, background: null, options: [], ...(talks && (set || said === TALK_WAIT) && { talk: true }) })
       continue
     }
     const sub = /^\s+(?:[-*][ \t]+)?(배경|고르기|추천|선택|장점|단점|영향|답):[ \t]*(.*)$/.exec(l), q = out.at(-1), v = sub?.[2].trim()
@@ -489,7 +499,7 @@ function approvedLines(body, n) {
       const l = raw[i]
       if (!l.trim() || later(n, seen[i]) || /^고침:/.test(seen[i])) continue
       if (!seen[i] || HISTORY.test(l) || MARK.test(l)) also.push(l)
-      else own.push(n === '완료 조건' ? unticked(l) : l)
+      else own.push(n === '완료 조건' ? unticked(l) : n === '정할 것' ? asWaiting(raw, i) : l)
     }
   }
   return [...own, ...also.filter(Boolean).map((l) => `보임 ${l}`)].map((l) => l.trim())

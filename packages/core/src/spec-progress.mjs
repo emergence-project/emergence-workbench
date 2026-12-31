@@ -2,7 +2,7 @@
  * 승인한 명세가 구현까지 가는 동안의 것을 읽는 함수 (명세 133 PR 7): 「진행」의 줄, 「판단」 칸, 맡은 브랜치에만 있는 물음과 판단.
  * spec-doc.mjs와 같이 글과 PR 목록만 받는다. 수는 여기서 세고 글에 적지 않는다. 글의 꼴은 .agents/specs/README.md에 있다. 타입은 spec-progress.d.mts.
  */
-import { changedAfterApproval, DOC_PR, questionLines, sameSpec, specFrontMatter, specLinkOf, specPrs, specSection, sumOf, unfenced, withoutAsks } from './spec-doc.mjs'
+import { changedAfterApproval, DOC_PR, questionLines, sameSpec, specFrontMatter, specLinkOf, specPrs, specSection, sumOf, unfenced } from './spec-doc.mjs'
 
 // ---------- PR과 단위를 명세에 잇기 ----------
 /**
@@ -240,13 +240,12 @@ export function branchOnly(branchText, baseText, mainText) {
   const fresh = (read) => { const old = read(baseText ?? mainText), now = read(mainText); return read(branchText).filter((x) => !old.some((o) => o.id === x.id) && !now.some((o) => o.id === x.id && o.text === x.text)) }
   const differs = (read, same) => { const main = read(mainText), now = read(branchText); return read(baseText).some((o) => { const at = (l) => l.find((x) => x.id === o.id); return !same(o, at(now)) && !same(at(main), at(now)) }) }
   const json = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  const main = changedAfterApproval(mainText, branchText)
   // 토의를 떼어 둔 물음에 답하면 그 줄의 글이 결과로 바뀐다 (spec-talk.ts): 물음을 바꾼 것이 아니라 답한 것이다
-  const now = asks(branchText), set = asks(baseText ?? '').filter((q) => q.talk && !q.answer && now.some((x) => x.id === q.id && x.talk && x.answer)).map((q) => q.id)
-  const since = (t) => changedAfterApproval(withoutAsks(t, set), withoutAsks(branchText, set)), main = since(mainText)
   const answered = (a, b) => ({ ...b, answer: null, ...(a.talk && b.talk && { text: a.text }) })
   return {
     questions: fresh(asks), judgments: fresh(specJudgments),
-    changed: baseText === null ? null : [...since(baseText).filter((n) => main.includes(n)),
+    changed: baseText === null ? null : [...changedAfterApproval(baseText, branchText).filter((n) => main.includes(n)),
       ...(differs(asks, (a, b) => json(a, a && b && !a.answer ? answered(a, b) : b)) ? ['정할 것'] : []), ...(differs(specJudgments, json) ? ['판단'] : [])],
   }
 }

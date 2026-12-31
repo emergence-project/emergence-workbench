@@ -33,8 +33,8 @@ describe('개인 저장소', () => {
     a.answer(SPEC, 'Q1', '첫 답', DAY); await a.push(); await a.push()
     b.answer(SPEC, 'Q2', '둘째 답', DAY); await b.push(); await b.push()
     const all = saved(dirs[1]!)
-    expect(all['5-main#Q1']!.answers.map((x) => x.words)).toEqual(['첫 답'])
-    expect(all['5-main#Q2']!.answers.map((x) => x.words)).toEqual(['둘째 답'])
+    expect(all['specs/5-main#Q1']!.answers.map((x) => x.words)).toEqual(['첫 답'])
+    expect(all['specs/5-main#Q2']!.answers.map((x) => x.words)).toEqual(['둘째 답'])
     expect(g(origin, 'show', 'main:spec-talks/status.yaml')).toContain('첫 답')
   })
   it('올리지 못하면 남겨 두고 다음에 다시 올린다', async () => {
@@ -92,6 +92,13 @@ describe('앱 문서에서 답하기', () => {
     const raw = text.replace('- Q1. 답 기다림', '- Q1. 답 기다림\n- Q2. 원문으로 적은 물음?')
     fs.writeFileSync(file, raw)
     await expect(refuseRawAsks(dir, 'claude/none')).rejects.toThrow('spec_ask')
+    // 커밋한 뒤 지워도, 올리지 않은 커밋에 원문이 남아 있으면 거절한다
+    const head = f.g(dir, 'rev-parse', 'HEAD').trim()
+    f.g(dir, 'commit', '-qam', '원문'); fs.writeFileSync(file, text); f.g(dir, 'commit', '-qam', '지움')
+    await expect(refuseRawAsks(dir, 'claude/none')).rejects.toThrow('올리지 않은 커밋')
+    f.g(dir, 'reset', '-q', '--hard', head); await refuseRawAsks(dir, 'claude/none')
+    // 한 줄만 공개된 번호를 원문으로 바꿔 적어도 거절한다
+    fs.writeFileSync(file, text.replace('- Q1. 답 기다림', '- Q1. 원문으로 바꾼 물음?\n  - 선택: 가')); await expect(refuseRawAsks(dir, 'claude/none')).rejects.toThrow('Q1')
     fs.writeFileSync(file, text)
     const body = raw.replace(/^---[\s\S]*?\n---\n/, '')
     await expect(a.writer.proposed(SPEC, await f.hash(a.docs, SPEC), body, 'try')).rejects.toThrow('spec_ask')

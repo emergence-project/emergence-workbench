@@ -17,18 +17,26 @@ export const rawAskError = (at: string) => new WorkbenchError(409, t(
 
 /** 대화의 작업 폴더: 원문으로 새로 적은 물음이 있으면 던진다 */
 export async function refuseRawAsks(dir: string, branch: string): Promise<void> {
-  const found: string[] = []
+  const found: string[] = [], shown = (ref: string, rel: string) => git(dir, ['show', `${ref}:${rel}`]).catch(() => '')
+  const refs: string[] = []
+  for (const ref of ['origin/main', `origin/${branch}`]) if (await git(dir, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).catch(() => '')) refs.push(ref)
+  const check = async (text: string, rel: string, at = '') => {
+    if (!openAsks(text, []).length) return
+    const ids = openAsks(text, await Promise.all(refs.map((ref) => shown(ref, rel))))
+    if (ids.length) found.push(`${rel} ${ids.join(' · ')}${at}`)
+  }
+  const isDoc = (rel: string) => rel.endsWith('.md') && !rel.endsWith('/README.md') && DIRS.includes(path.posix.dirname(rel))
+  // 아직 올리지 않은 커밋도 함께 올라가 이력에 남는다: 뒤의 커밋에서 지운 원문도 본다
+  for (const sha of (await git(dir, ['rev-list', 'HEAD', ...refs.map((r) => `^${r}`), '--', ...DIRS])).split('\n').filter(Boolean)) {
+    const files = (await git(dir, ['-c', 'core.quotePath=false', 'diff-tree', '--root', '--no-commit-id', '--name-only', '-r', '-m', sha, '--', ...DIRS])).split('\n')
+    for (const rel of new Set(files.filter(isDoc))) await check(await shown(sha, rel), rel, t(` (커밋 ${sha.slice(0, 7)}. 올리지 않은 커밋에서도 빼야 합니다)`, ` (commit ${sha.slice(0, 7)}: take it out of the commits that are not pushed yet too)`))
+  }
   for (const sub of DIRS) {
     const at = path.join(dir, sub)
     if (!fs.existsSync(at)) continue
     for (const name of fs.readdirSync(at)) {
       const file = path.join(at, name), rel = `${sub}/${name}`
-      if (!name.endsWith('.md') || name === 'README.md' || !fs.lstatSync(file).isFile()) continue
-      const text = fs.readFileSync(file, 'utf8')
-      if (!openAsks(text, []).length) continue
-      const before = await Promise.all(['origin/main', `origin/${branch}`].map((ref) => git(dir, ['show', `${ref}:${rel}`]).catch(() => '')))
-      const ids = openAsks(text, before)
-      if (ids.length) found.push(`${rel} ${ids.join(' · ')}`)
+      if (isDoc(rel) && fs.lstatSync(file).isFile()) await check(fs.readFileSync(file, 'utf8'), rel)
     }
   }
   if (found.length) throw rawAskError(found.join(', '))

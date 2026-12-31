@@ -1,6 +1,6 @@
 /**
  * 명세의 물음 · 배경 · 선택 · 답의 원문을 개인 저장소에 둔다 (2026-12-31 사용자 결정): 공개 명세에는 정한 결과만 남는다 (core spec-talk.ts).
- * - 개인 저장소의 `spec-talks/status.yaml` 한 파일이고, 키는 「<명세 파일 이름>#Q1」이다. 개인 저장소가 없으면 이 컴퓨터의 설정 폴더에 둔다.
+ * - 개인 저장소의 `spec-talks/status.yaml` 한 파일이고, 키는 「specs/<명세 파일 이름>#Q1」(목표는 goals/)이다. 개인 저장소가 없으면 이 컴퓨터의 설정 폴더에 둔다.
  * - 파일 이름이 status.yaml인 것은 두 컴퓨터의 고침을 맨 위 키마다 합치는 규칙(feedbackMerge.ts)을 그대로 쓰기 위해서다. 답은 목록에 더하기만 해, 같은 물음에 두 컴퓨터가 답해도 둘 다 남는다.
  * - 답했는지는 공개 명세가 정한다. 여기에는 원문만 있어, 이 파일을 고쳐도 승인이나 합치기의 판정은 달라지지 않는다.
  */
@@ -10,10 +10,8 @@ import YAML from 'yaml'
 import { z } from 'zod'
 import { oneLineWords, openAsks, waitLine, withTalk, type SpecQuestion, type TalkEntry } from '@rw/core'
 import type { SpecAskBody, SpecAsked } from '@rw/core/contract/appDocs'
-import { feedbackMergeFor } from './feedbackMerge.js'
 import { t } from './i18n.js'
-import { publishPaths } from './pathsync.js'
-import { assertPrivateRemote } from './personalRepo.js'
+import { publishPersonal } from './personalRepo.js'
 import { rawAskError } from './specAskGuard.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -51,17 +49,22 @@ export async function keepWords<T>(talks: Pick<SpecTalks, 'answer'> | undefined,
       undo.push(talks.answer(file, k.id, k.words, day))
     }
     return await run()
-  } catch (e) { for (const f of undo) f(); throw e }
+  } catch (e) {
+    // 도로 빼지 못해도 처음의 까닭을 알린다. 남은 원문은 공개 글에 답이 없어 보이지 않는다
+    for (const f of undo) try { f() } catch (x) { console.warn(`명세의 토의에서 답을 도로 빼지 못했습니다: ${x instanceof Error ? x.message : String(x)}`) }
+    throw e
+  }
 }
 
 /** personal = 개인 저장소의 사본. publish는 시험이 바꾼다 */
 export function specTalks(o: { configDir: string; personal?: string | undefined; publish?: ((root: string) => Promise<unknown>) | undefined; now?: () => Date; warn?: (m: string) => void }): SpecTalks {
   const root = o.personal ?? o.configDir, file = path.join(root, FILE), now = o.now ?? (() => new Date())
-  const publish = o.publish ?? (async (dir: string) => { await assertPrivateRemote(dir); await publishPaths(dir, [DIR], { message: 'Update spec discussions', merge: true, mergeText: feedbackMergeFor }) })
+  const publish = o.publish ?? ((dir: string) => publishPersonal(dir, DIR, 'Update spec discussions'))
   const warn = o.warn ?? ((m: string) => console.warn(m))
   // 앱이 꺼진 사이 올리지 못한 것이 있을 수 있어 처음에는 올릴 것이 있다고 본다
   let unsent = !!o.personal, busy: Promise<void> | undefined, had: { stamp: string; all: Entries } | undefined
-  const keyOf = (p: string, id: string) => `${path.posix.basename(p, '.md')}#${id}`
+  // 보관함(archive/)으로 옮겨도 같은 열쇠다. 명세와 목표는 이름이 같아도 갈린다
+  const keyOf = (p: string, id: string) => `${p.startsWith('.agents/goals/') ? 'goals' : 'specs'}/${path.posix.basename(p, '.md')}#${id}`
 
   /** 읽지 못하면 던진다: 읽지 못한 파일에 덮어쓰지 않는다 */
   function read(): Entries {

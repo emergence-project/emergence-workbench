@@ -135,7 +135,7 @@ export function lineKinds(body: string): ('text' | 'code' | 'fence' | 'comment' 
 /** 칸 · 조건 · 승인을 찾는 줄들: 새 양식에서는 코드 상자와 주석의 줄이 빈 줄이다 */
 export function seenLines(body: string): string[]
 export function firstHeading(body: string): string | null
-export function questionLines(text: string): SpecQuestion[]
+export function questionLines(text: string, talks?: boolean): SpecQuestion[]
 /** 새 양식의 「승인할 내용」의 줄 수 한도 */
 export const REPORT_LINES: number
 /** 새 양식의 「승인할 내용」에서 화면에 보이는 글: 빈 칸의 이름들과 줄 수. 옛 양식이면 null */
