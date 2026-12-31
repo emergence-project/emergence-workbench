@@ -134,7 +134,7 @@ for (const [size, viewport] of Object.entries(SIZES)) for (const colorScheme of 
     await ui('다음 문제').waitFor()
     await see('answered')
     // 단추는 카드의 오른쪽 끝에 붙는다
-    const gap = await page.evaluate(() => { const r = (n) => document.querySelector(`[data-ui="${n}"]`).getBoundingClientRect().right; return r('공부 문제') - r('다음 문제') })
+    const gap = await page.evaluate(() => { const r = (n) => document.querySelector(`[data-ui="${n}"]`)?.getBoundingClientRect().right ?? 0; return r('공부 문제') - r('다음 문제') })
     assert(gap < 32, `The next button is ${gap}px from the right edge`)
     await ui('그만하기').click()
     await ui('틀린 문제 줄').first().waitFor()

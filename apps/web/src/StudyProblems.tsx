@@ -10,6 +10,7 @@ import { TitleText } from './parts/cardParts'
 import { Button, TextButton } from './parts/Button'
 import { Dialog } from './parts/Dialog'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
+import { ListArea } from './parts/ListArea'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { RefsField } from './RefsField'
@@ -146,14 +147,14 @@ export function ProblemDialog({ book, data, problem, chapter, onClose, onSaved }
           <label className="field st-src"><span>{t('장 (선택)', 'Chapter (optional)')}</span><Select value={d.chapter} onChange={(e) => put({ chapter: e.target.value })}><option value="">{t('장 없이', 'No chapter')}</option>
             {groups.flatMap((g) => g.chapters.map((x) => <option key={x.at} value={x.at}>{chapterTag(groups, x.at)} · {x.c.title}</option>))}</Select></label>
         </div>
-        <label className="field"><span>{t('문제', 'Question')}</span><textarea rows={3} maxLength={1000} value={d.q} onChange={(e) => put({ q: e.target.value })} /></label>
+        <label className="field"><span>{t('문제', 'Question')}</span><ListArea rows={3} maxLength={1000} rid={LIBRARY_RID} value={d.q} onText={(q) => put({ q })} /></label>
         <Segmented small role="group" aria-label={t('답하는 방식', 'How to answer')}>{[true, false].map((v) => <button key={String(v)} type="button" className={d.pick === v ? 'on' : ''} aria-pressed={d.pick === v} onClick={() => put({ pick: v })}>{v ? t('선택지', 'Choices') : t('짧은 답', 'Short answer')}</button>)}</Segmented>
         {d.pick ? <div className="field" role="radiogroup" aria-label={t('선택지', 'Choices')}><span>{t('정답인 선택지를 왼쪽에서 고릅니다.', 'Mark the right one on the left.')}</span>
           {d.choices.map((x, i) => <div key={i} className="st-choice"><input type="radio" name="st-right" checked={d.right === i} aria-label={t(`${i + 1}번이 정답`, `Choice ${i + 1} is right`)} onChange={() => put({ right: i })} />
             <input value={x} maxLength={400} aria-label={t(`${i + 1}번 선택지`, `Choice ${i + 1}`)} placeholder={String(i + 1)} onChange={(e) => put({ choices: d.choices.map((y, k) => (k === i ? e.target.value : y)) })} /></div>)}
           {d.choices.length < SCREEN_CHOICES_MAX && <TextButton sm muted onClick={() => put({ choices: [...d.choices, ''] })}>＋ {t('선택지 추가', 'Add a choice')}</TextButton>}</div>
-          : <label className="field"><span>{t('모범 답', 'Model answer')}</span><textarea rows={3} maxLength={2000} value={d.answer} onChange={(e) => put({ answer: e.target.value })} /></label>}
-        <label className="field"><span>{t('풀이 (선택)', 'Explanation (optional)')}</span><textarea rows={2} maxLength={3000} value={d.why} onChange={(e) => put({ why: e.target.value })} /></label>
+          : <label className="field"><span>{t('모범 답', 'Model answer')}</span><ListArea rows={3} maxLength={2000} rid={LIBRARY_RID} value={d.answer} onText={(answer) => put({ answer })} /></label>}
+        <label className="field"><span>{t('풀이 (선택)', 'Explanation (optional)')}</span><ListArea rows={2} maxLength={3000} rid={LIBRARY_RID} value={d.why} onText={(why) => put({ why })} /></label>
         <div className="field"><span>{t('근거 (선택)', 'Sources (optional)')}</span><RefsField value={d.refs} onChange={(refs) => put({ refs })} rid={LIBRARY_RID} label={t('근거', 'Sources')} /></div>
       </div>
     </Dialog>)

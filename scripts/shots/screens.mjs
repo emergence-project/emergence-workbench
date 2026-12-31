@@ -1060,7 +1060,7 @@ export const PHONE_SCREENS = [
   ['phone-study-topic', '#/library/study/graph-theory', '공부 목차'],
   ['phone-study-chapter', '#/library/study/graph-theory/3', '장 노트'],
   ['phone-study-quiz', '#/library/study/graph-theory/quiz', '문제 묶음 줄'],
-  ['phone-study-review', '#/library/study/graph-theory/quiz', '복습 노트', '복습 시작'],
+  ['phone-study-review', '#/library/study/graph-theory/quiz', '복습 노트', '[data-ui="복습 시작"]'],
   ['phone-study-draft', '#/library/study/_new/{done}', '이대로 만들기'],
   ['phone-settings', '#/settings', '폰 설정 목록'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
