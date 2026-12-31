@@ -2,7 +2,7 @@
  * 앱 문서에서 사용자가 고치고 승인하고 답할 때 글을 바꾸는 함수 (명세 133 PR 5). 글을 받아 글을 돌려준다: 파일 · git · 네트워크를 쓰지 않는다.
  * 건드리지 않은 줄은 바이트까지 그대로다. 줄 끝(CRLF)도 그 글의 것을 따른다. 서버(appDocsWrite.ts)와 화면이 함께 쓴다.
  */
-import { approvalLine, APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, specSection, unfenced, type SpecDoc } from './spec-doc.mjs'
+import { approvalLine, APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, specSection, TALK_SET, unfenced, type SpecDoc } from './spec-doc.mjs'
 import { readTodo, TODO_FILE } from './dev-status.mjs'
 import { foldPath, protectedPaths } from './chat-protected.js'
 import { askRulesFor, denyWritePaths, FIXED_PROTECTED, okProtectedPath, protectedGroups } from './protected-edit.js'
@@ -106,8 +106,6 @@ export function mergeDoc(base: string, mine: string, theirs: string): { text: st
   return { text: out.join('\n'), missed }
 }
 
-/** 직접 쓴 답을 공개 명세에 옮기기 전의 말 (spec-talk.ts): 맡은 대화가 공개해도 되는 한 문장으로 바꾼다 */
-export const TALK_SET = '정함'
 const SET_LINE = new RegExp(`^- (Q\\d+)\\. ${TALK_SET} \\(\\d{4}-\\d{2}-\\d{2}\\)$`), RESULT_LINE = /^[-*][ \t]+(?:\*\*)?(Q\d+)\..*\(\d{4}-\d{2}-\d{2}\)$/
 /** 앱이 새로 적은 「정함」 줄을 맡은 대화가 결과의 문장으로 바꾼 것은 그 줄을 넣은 것이다: 그 물음의 줄을 앱이 적은 줄로 읽는다 */
 function resultsAsSet(base: string, mine: string, now: string): string {

@@ -110,7 +110,7 @@ export class LiftChats extends CloudChats {
     if (!this.lifting(c)) return
     if (c.cloudRun?.lift?.cancel) { this.stayed(c); return }
     const worktree = c.worktree!, branch = c.branch!, kind = c.cloud!.kind, names = this.privateNames()
-    if (this.askSpec) await refuseRawAsks(worktree, branch)
+    if (this.specTalks) await refuseRawAsks(worktree, branch, this.specTalks)
     const pr = await this.deps.app!.lift!(worktree, branch, { title: c.title, body, found: (x) => privateIn(x, names) })
     if (this.chats.get(c.id) !== c) return
     c.pr = { number: pr.number, url: pr.url }

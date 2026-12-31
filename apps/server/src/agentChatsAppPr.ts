@@ -12,6 +12,7 @@ import { NO_CHECKS_MS, NO_PR_MS, RECHECK_MS, setCi, startCi } from './agentCi.js
 import { AgentChatsSide } from './agentChatsSide.js'
 import { closeNow } from './prClose.js'
 import { refuseRawAsks } from './specAskGuard.js'
+import type { SpecTalks } from './specTalks.js'
 
 /** PR의 명세 줄을 앱이 채운다 (명세 133 PR 4): 에이전트가 적었으면 그대로, 없으면 이 대화가 맡은 명세로. 맡은 명세가 하나로 정해지지 않으면 적지 않는다 */
 function specBody(c: Stored, body: string): string {
@@ -27,7 +28,7 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
   async appSubmit(id: string, b: AppSubmitBody): Promise<AppSubmitted> {
     const { c, w } = this.appOf(id)
     const sent = new Set(c.claims)
-    if (this.askSpec && !c.scope.app) await refuseRawAsks(c.worktree!, c.branch!)
+    if (this.specTalks && !c.scope.app) await refuseRawAsks(c.worktree!, c.branch!, this.specTalks)
     const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: specBody(c, b.body), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
     this.beforePr(c, pr.number)
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
@@ -112,7 +113,7 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     return this.retryDoc(c, number)
   }
   /** 명세의 물음을 개인 저장소에 적는 길 (routes/appDocs.ts가 채운다. PR을 열지 않는 앱에는 없다) */
-  askSpec?: ((b: SpecAskBody) => SpecAsked) | undefined
+  specTalks?: Pick<SpecTalks, 'ask' | 'entry'> | undefined
   /** 에이전트의 spec_ask: 이 앱을 고치는 대화만, 읽기만이거나 계획을 승인하기 전이면 거절한다 */
   specAsk(id: string, b: SpecAskBody): SpecAsked {
     const c = this.must(id)
@@ -120,8 +121,8 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     if (c.archived) throw new WorkbenchError(409, t('보관한 대화입니다', 'This conversation is archived'))
     if (c.write === 'read') throw new WorkbenchError(403, t('읽기만 하는 대화라 물음을 적지 않습니다', 'This conversation is read-only, so it cannot write a question'))
     if (c.mode === 'plan' && !c.planOk) throw new WorkbenchError(403, t('계획을 승인하기 전이라 물음을 적지 않습니다', 'Not written before the plan is approved'))
-    if (!this.askSpec) throw new WorkbenchError(404, t('이 앱은 명세를 고치지 않습니다', 'This app does not change specs'))
-    return this.askSpec(b)
+    if (!this.specTalks) throw new WorkbenchError(404, t('이 앱은 명세를 고치지 않습니다', 'This app does not change specs'))
+    return this.specTalks.ask(b)
   }
   protected async retryDoc(c: Stored, number: number): Promise<AppDocRetried> {
     if (c.mode === 'plan' && !c.planOk) throw new WorkbenchError(403, t('계획을 승인하기 전이라 다시 시도하지 않습니다', 'Not retried before the plan is approved'))

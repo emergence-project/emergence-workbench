@@ -3,8 +3,8 @@
  * 물음 · 배경 · 선택 · 답의 원문은 개인 저장소에 있다 (서버 specTalks.ts). 글을 받아 글을 돌려준다: 파일을 쓰지 않는다.
  * 답했는지는 언제나 공개 글이 정한다: 개인 저장소는 원문만 채우므로, 승인과 합치기의 판정은 이 파일과 상관없다.
  */
-import { editLines, oneLineWords, privateIn, sectionRanges, TALK_SET } from './doc-edit.js'
-import { questionLines, specFrontMatter, specSection, TALK_WAIT, type AskOption, type SpecQuestion } from './spec-doc.mjs'
+import { editLines, oneLineWords, privateIn, sectionRanges } from './doc-edit.js'
+import { questionLines, specFrontMatter, specSection, TALK_SET, TALK_WAIT, unfenced, type AskOption, type SpecQuestion } from './spec-doc.mjs'
 
 export const waitLine = (id: string) => `- ${id}. ${TALK_WAIT}`
 
@@ -50,4 +50,29 @@ function rawIn(text: string): string[] {
 export function openAsks(after: string, before: readonly string[]): string[] {
   const had = new Set(before.flatMap(rawIn))
   return [...new Set(rawIn(after).filter((id) => !had.has(id)))]
+}
+/** 그 번호의 물음의 묶음들: 물음 줄과 그 아래에 들여 쓴 줄 (끝의 빈 줄은 뺀다) */
+export function askBlocks(text: string, id: string): string[] {
+  const raw = text.split('\n'), seen = unfenced(text)
+  return sectionRanges(seen, '정할 것').flatMap(([a, b]) => raw.slice(a, b).flatMap((l, i, all) => {
+    if (/^[-*][ \t]+(?:\*\*)?(Q\d+)\./.exec(l)?.[1] !== id) return []
+    const end = all.findIndex((x, k) => k > i && /^\S/.test(x))
+    return [all.slice(i, end < 0 ? all.length : end).join('\n').trimEnd()]
+  }))
+}
+/**
+ * 떼어 둔 물음의 줄 가운데 앱이 모르는 것의 번호들: 공개된 글(before)과 다르게 새로 적었는데, 원문이 없거나 그 날짜의 답이 없거나, main에 이미 문장으로 적힌 결과를 다르게 바꾼 것.
+ * 고른 선택지면 그 이름이어야 하고, 직접 쓴 답이면 「정함」이나 맡은 대화가 옮긴 문장이다. 문장은 main에 들어가기 전까지 다듬을 수 있다
+ */
+export function unknownResults(after: string, before: readonly string[], entry: (id: string) => TalkEntry | undefined, main = before): string[] {
+  const talks = (texts: readonly string[]) => texts.flatMap(asksIn).filter((q) => q.talk), was = talks(before), landed = talks(main)
+  return [...new Set(asksIn(after).flatMap((q) => {
+    if (!q.talk || !q.id || was.some((x) => x.id === q.id && x.answer === q.answer)) return []
+    const talk = entry(q.id)
+    if (!talk) return [q.id]
+    if (!q.answer) return []
+    const day = q.answer.slice(0, 10), results = talk.answers.filter((a) => a.day === day).map((a) => publicResult(talk, a.words))
+    const moved = landed.some((x) => x.id === q.id && x.answer?.startsWith(day) && x.text !== TALK_SET && !results.includes(x.text))
+    return (q.text !== TALK_SET && results.includes(q.text)) || (results.includes(TALK_SET) && !moved) ? [] : [q.id]
+  }))]
 }

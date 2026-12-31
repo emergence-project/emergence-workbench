@@ -1,6 +1,6 @@
 // 토의를 개인 저장소에 떼어 둔 물음 (2026-12-31 사용자 결정): 공개 글에는 번호와 정한 결과만 있다
 import { describe, expect, it } from 'vitest'
-import { changedAfterApproval, comparedSum, hasChange, openAsks, publicResult, readSpecDoc, settleTalk, TALK_SET, waitLine, withTalk, type TalkEntry } from './index.js'
+import { askBlocks, changedAfterApproval, comparedSum, hasChange, openAsks, publicResult, readSpecDoc, settleTalk, TALK_SET, unknownResults, waitLine, withTalk, type TalkEntry } from './index.js'
 
 const FILE = '.agents/specs/200-x.md'
 const spec = (asks: string) => `---\narea: 가\n---\n# 200 보기\n\n## 1. 목표\n\n글.\n\n## 4. 정할 것\n\n${asks}\n\n## 5. 계획\n\n글\n`
@@ -19,6 +19,10 @@ describe('공개 글의 한 줄', () => {
     const dated = asks(spec('- Q1. 이 날까지인가요 (2026-12-25)\n  - 선택: 네'))[0]!
     expect([dated.talk, dated.answer, dated.options.length]).toEqual([undefined, null, 1])
     expect(settleTalk(spec('- Q1. 하나?'), 'Q1', '가', '2026-12-31')).toBeNull()
+    // 토의를 떼어 두기 전의 날짜로 끝나는 한 줄: 물음표가 없어도 답하지 않은 옛 물음이고, 새로 적으면 원문이다
+    const old = spec('- Q1. 이 이름으로 정한다 (2026-12-20)'), one = asks(old)[0]!
+    expect([one.talk, one.answer, one.text]).toEqual([undefined, null, '이 이름으로 정한다 (2026-12-20)'])
+    expect(openAsks(old, [])).toEqual(['Q1'])
   })
   it('없는 번호와 겹친 번호에는 적지 않는다', () => {
     expect(settleTalk(spec(waitLine('Q1')), 'Q2', '가', '2026-12-31')).toBeNull()
@@ -60,12 +64,43 @@ describe('새로 적은 원문 찾기', () => {
   })
 })
 
+describe('앱에 있는 답과 다른 결과 찾기', () => {
+  const at = '2026-12-31T01:00:00Z', day = '2026-12-31', line = (s: string) => spec(`- Q1. ${s} (${day})`), wait = spec(waitLine('Q1'))
+  const odd = (now: string, before: string[], words: string | null, main?: string[]) => unknownResults(now, before, () => (words === null ? undefined : { ...talk, answers: words ? [{ at, day, words }] : [] }), main)
+  it('고른 선택지의 이름이나, 직접 쓴 답을 옮긴 문장이면 지나간다', () => {
+    expect(odd(line('가'), [wait], '가')).toEqual([])
+    for (const s of ['정함', '천천히 한다.']) expect(odd(line(s), [wait], '가로 하되 천천히')).toEqual([])
+    expect(odd(line('천천히 한다.'), [line('정함')], '가로 하되 천천히')).toEqual([])
+    expect(odd(line('더 다듬은 문장.'), [line('정함'), line('천천히 한다.')], '가로 하되 천천히', [line('정함')])).toEqual([]) // 아직 main에 없는 문장
+    expect(odd(wait, [], '')).toEqual([])
+  })
+  it('답이 없거나, 고른 것과 다르거나, main에 있는 문장을 바꾸면 찾는다', () => {
+    expect(odd(line('가'), [wait], '')).toEqual(['Q1'])
+    for (const s of ['나', '나로 한다.', '정함']) expect(odd(line(s), [line('가')], '가')).toEqual(['Q1'])
+    for (const s of ['다른 문장.', '정함']) expect(odd(line(s), [line('천천히 한다.')], '가로 하되 천천히')).toEqual(['Q1'])
+    expect(odd(spec('- Q1. 가 (2027-01-01)'), [wait], '가')).toEqual(['Q1'])
+  })
+  it('원문이 없는 번호는 찾되, 공개된 줄 그대로면 지나간다', () => {
+    expect(odd(wait, [], null)).toEqual(['Q1'])
+    expect(odd(line('가'), [line('가')], null)).toEqual([])
+  })
+  it('물음의 묶음은 물음 줄과 그 아래에 들여 쓴 줄이다', () => {
+    expect(askBlocks(spec('- Q1. 하나?\n  - 선택: 가\n\n  글\n- Q2. 둘?'), 'Q1')).toEqual(['- Q1. 하나?\n  - 선택: 가\n\n  글'])
+    expect(askBlocks(spec('- Q1. 하나?\n- Q2. 둘?'), 'Q2')).toEqual(['- Q2. 둘?'])
+  })
+})
+
 describe('승인한 뒤의 답', () => {
   const report = (asks: string) => `---\narea: 가\n---\n# 200 보기\n\n## 승인할 내용\n\n## 1. 목표\n\n글.\n\n## 4. 정할 것\n\n${asks}\n\n## 8. 완료 조건\n\n- C1. 하나 (시험)\n\n## 12. 승인\n\n승인: 2026-12-31\n`
   const wait = report(waitLine('Q1')), set = report('- Q1. 정함 (2026-12-31)'), said = report('- Q1. 천천히 바꾼다. (2026-12-31)')
   it('떼어 둔 물음에 답하거나 결과를 문장으로 바꿔도 승인과 견줌이 풀리지 않는다', () => {
     for (const now of [set, said]) { expect(changedAfterApproval(wait, now)).toEqual([]); expect(comparedSum(now)).toBe(comparedSum(wait)) }
     expect(changedAfterApproval(set, said)).toEqual([])
+  })
+  it('승인한 글에 이미 적힌 결과를 다르게 바꾸거나 되돌리면 풀린다', () => {
+    for (const now of [report('- Q1. 빨리 지운다. (2026-12-31)'), report('- Q1. 천천히 바꾼다. (2027-01-01)'), set, wait]) expect(changedAfterApproval(said, now), now).toEqual(['승인할 내용'])
+    expect(changedAfterApproval(said, said)).toEqual([])
+    expect(changedAfterApproval(said, report(`- Q1. 천천히 바꾼다. (2026-12-31)\n${waitLine('Q2')}`))).toEqual([])
   })
   it('물음을 빼거나 원문으로 바꾸거나 다른 줄을 고치면 풀린다', () => {
     for (const now of [report('없음'), report('- Q1. 무엇?'), report(`${waitLine('Q1')}\n  글`), report(`${waitLine('Q1')}\n- 다른 줄`)]) expect(changedAfterApproval(wait, now), now).not.toEqual([])
@@ -83,8 +118,8 @@ describe('맡은 대화가 「정함」을 결과의 문장으로 바꾼 것', (
   })
   it('아직 답 기다림이거나 다른 번호의 줄이면 들어가지 않은 것이다', () => {
     expect(hasChange(base, mine, base)).toBe(false)
-    const was = spec('- Q1. 가 (2026-12-30)') // 답을 바꿨는데 앞의 결과가 그대로 있다
-    expect(hasChange(was, settleTalk(was, 'Q1', TALK_SET, '2026-12-31')!, was)).toBe(false)
+    const was = spec('- Q1. 가 (2026-12-31)') // 답을 바꿨는데 앞의 결과가 그대로 있다
+    expect(hasChange(was, settleTalk(was, 'Q1', TALK_SET, '2027-01-01')!, was)).toBe(false)
     expect(hasChange(base, mine, spec(`${waitLine('Q1')}\n- Q2. 다른 결과 (2026-12-31)`))).toBe(false)
   })
 })

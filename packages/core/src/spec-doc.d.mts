@@ -58,6 +58,8 @@ export interface SpecCondition {
 export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: AskOption[]; /** 여럿을 함께 고르는 물음 */ multi?: boolean | undefined; /** 여럿을 고르는 물음의 추천: 선택지의 이름들 */ recommended?: string[] | undefined; /** 원문을 개인 저장소에 둔 물음 (spec-talk.ts) */ talk?: true | undefined }
 /** 토의를 개인 저장소에 둔 물음이 답을 받기 전의 말 */
 export const TALK_WAIT: string
+export const TALK_SET: string
+export const TALK_FROM: string
 /** 선택지 하나. 장점 · 단점 · 영향은 글에 적힌 것만 있다 */
 export interface AskOption { name: string; text: string | null; pros?: string | undefined; cons?: string | undefined; effect?: string | undefined }
 export interface SpecAgent { pr: number; branch: string; where: 'app' | 'outside'; /** 앱 고치기 대화 id의 뒤 8자 */ chat: string | null; name: string | null }

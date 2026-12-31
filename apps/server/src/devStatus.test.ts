@@ -8,7 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { ChatRow } from '@rw/core/contract/agentChats'
 import { APP_RID } from '@rw/core/contract/agentChats'
-import { comparedSum, okKey, pressedLine, readSpecDoc, SPEC_STATES, type DevStatus } from '@rw/core'
+import { comparedSum, okKey, pressedLine, readSpecDoc, SPEC_STATES, type DevStatus, type SpecQuestion } from '@rw/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { appDocsReader } from './appDocs.js'
 import { sectionsSum } from './appDocsApproval.js'
@@ -46,7 +46,7 @@ beforeAll(() => {
   write(root, '.agents/rules/development.md', '# Rules\n\n- **Never changed without permission.** x\n  - `.agents/goals/`\n')
   write(root, '.agents/todo.md', TODO)
   write(root, 'docs/about/home/a.md', '---\ntitle: { ko: 첫 글, en: First page }\nsummary:\n  ko: 설명\n---\n본문에만 있는 고래\n')
-  write(root, S(1), spec(1)); write(root, S(2), spec(2, { approval: '승인 전.', paths: '`apps/b.ts`', ask: '- Q1. 무엇으로?' }))
+  write(root, S(1), spec(1)); write(root, S(2), spec(2, { approval: '승인 전.', paths: '`apps/b.ts`', ask: '- Q1. 답 기다림' }))
   write(root, S(3), spec(3, { conds: BUILT })); write(root, S(4), spec(4, { conds: `${BUILT}- C2. 써 본다 (사용자 확인)\n- C3. 또 (사용자 확인)` }))
   write(root, S(5), spec(5)); write(root, S(6), spec(6, { approval: '승인 전.', front: 'status: 승인 기다림\n' })); write(root, S(8), spec(8, { conds: `${BUILT}- C2. 둘 (시험)` }))
   g(root, 'add', '-A'); g(root, 'commit', '-qm', '처음 (#1)')
@@ -84,6 +84,10 @@ describe('개발 현황', () => {
     expect(body(await outside(root))).toBe(app)
     expect(body(await outside(side))).toBe(app)
     expect(body(await outside(side, '쓰는 명세'))).toBe(body((await ask({}, '쓰는 명세'))!.text))
+  })
+  it('토의를 떼어 둔 물음은 개인 저장소의 원문으로 보인다', async () => {
+    const talks = { fill: <T extends SpecQuestion>(_f: string, qs: readonly T[]) => qs.map((q) => ({ ...q, text: '채운 원문' })) }
+    expect(JSON.stringify(await devStatus(appDocsReader({ root, admin: true, chats, gh, talks }), { chats: null, feedback: null, at: now }))).toContain('채운 원문')
   })
   it('C31 명세 수는 명세 목록의 상태별 수와 같다', async () => {
     const list = await reader().list(), s = (await ask())!.status

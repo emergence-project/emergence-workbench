@@ -8,11 +8,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
-import { oneLineWords, openAsks, waitLine, withTalk, type SpecQuestion, type TalkEntry } from '@rw/core'
+import { oneLineWords, openAsks, publicResult, unknownResults, waitLine, withTalk, type SpecQuestion, type TalkEntry } from '@rw/core'
 import type { SpecAskBody, SpecAsked } from '@rw/core/contract/appDocs'
 import { t } from './i18n.js'
 import { publishPersonal } from './personalRepo.js'
-import { rawAskError } from './specAskGuard.js'
+import { rawAskError, unknownError } from './specAskGuard.js'
 import { WorkbenchError } from './workbench.js'
 
 const DIR = 'spec-talks', FILE = `${DIR}/status.yaml`
@@ -34,10 +34,11 @@ export interface SpecTalks {
   push(): Promise<void>
 }
 
-/** 앱이 main에 넣을 글 하나 (에이전트의 제안): 원문으로 새로 적은 물음이 있으면 던진다 */
-export function refuseRawChange(f: { path: string; before: string; after: string }): void {
-  const ids = openAsks(f.after, [f.before])
+/** 앱이 main에 넣을 글 하나 (에이전트의 제안): 원문으로 새로 적은 물음이나 앱이 모르는 결과가 있으면 던진다 */
+export function refuseRawChange(f: { path: string; before: string; after: string }, talks: Pick<SpecTalks, 'entry'>): void {
+  const ids = openAsks(f.after, [f.before]), odd = unknownResults(f.after, [f.before], (id) => talks.entry(f.path, id))
   if (ids.length) throw rawAskError(`${f.path} ${ids.join(' · ')}`)
+  if (odd.length) throw unknownError(`${f.path} ${odd.join(' · ')}`)
 }
 
 /** 답의 원문을 먼저 적고 run(공개 글에 적기)을 한다. 공개 글에 적지 못하면 원문을 도로 뺀다 */
@@ -108,15 +109,27 @@ export function specTalks(o: { configDir: string; personal?: string | undefined;
       const all = shown()
       return questions.map((q) => {
         const key = keyOf(p, q.id ?? ''), talk = q.talk && Object.hasOwn(all, key) ? all[key] : undefined
-        return q.talk && !talk && !q.answer ? { ...q, background: t('이 물음의 글이 이 컴퓨터에 없습니다. 개인 저장소를 받은 뒤에 보입니다.', 'The text of this question is not on this computer. It appears after the personal repository is pulled.') } : withTalk(q, talk)
+        return q.talk && !talk && !q.answer ? { ...q, background: t('이 물음의 글이 이 컴퓨터에 없습니다. 개인 저장소를 받은 뒤에 보입니다. 명세의 이름을 바꿨으면 맡은 대화에 「앞의 이름에서 물음을 이어 달라」고 말해 주세요.', 'The text of this question is not on this computer. It appears after the personal repository is pulled. If the spec was renamed, ask the conversation that holds it to carry the question over from the old name.') } : withTalk(q, talk)
       })
     },
     ask(b) {
-      const line = (s: string | undefined) => (s === undefined ? undefined : oneLineWords(s))
+      const line = (s: string | undefined) => (s === undefined ? undefined : oneLineWords(s)), question = b.question
+      if (b.moved_from) {
+        const old = shown()[keyOf(b.moved_from, b.id)]
+        if (question || !old) throw new WorkbenchError(400, question ? t('moved_from을 적으면 question은 적지 않습니다', 'Leave out question when you send moved_from') : t(`앞의 이름에 ${b.id}의 원문이 없습니다: ${b.moved_from}`, `${b.moved_from} has no text for ${b.id}`))
+        // 앞의 이름의 것도 둔다: 합치기 전의 main과 다른 브랜치가 아직 그 이름으로 읽는다. 다시 부르면 그사이의 답을 더한다
+        write(keyOf(b.path, b.id), (was) => {
+          if (was && was.text !== old.text) throw new WorkbenchError(409, t(`새 이름의 ${b.id}은 다른 물음입니다`, `${b.id} of the new name is another question`))
+          return { ...old, answers: [...old.answers, ...(was?.answers ?? []).filter((a) => !old.answers.some((x) => x.at === a.at && x.words === a.words))] }
+        })
+        const last = [...old.answers].sort((x, y) => (x.at < y.at ? -1 : 1)).at(-1)
+        return { line: last ? `- ${b.id}. ${publicResult(old, last.words)} (${last.day})` : waitLine(b.id), shared: !!o.personal }
+      }
+      if (!question) throw new WorkbenchError(400, t('question을 적으세요', 'Send question'))
       write(keyOf(b.path, b.id), (was) => {
         if (was?.answers.length) throw new WorkbenchError(409, t(`이미 답한 물음입니다: ${b.id}. 새 번호로 물으세요`, `${b.id} is already answered. Ask with a new number`))
         return {
-          text: oneLineWords(b.question), ...(b.background && { background: b.background.trim() }), ...(b.multi && { multi: true }), ...(b.recommended?.length && { recommended: b.recommended.map(oneLineWords) }),
+          text: oneLineWords(question), ...(b.background && { background: b.background.trim() }), ...(b.multi && { multi: true }), ...(b.recommended?.length && { recommended: b.recommended.map(oneLineWords) }),
           options: (b.options ?? []).map((x) => { const pros = line(x.pros), cons = line(x.cons), effect = line(x.effect); return { name: oneLineWords(x.name), text: line(x.text) ?? null, ...(pros && { pros }), ...(cons && { cons }), ...(effect && { effect }) } }),
           answers: [],
         }

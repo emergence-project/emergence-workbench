@@ -15,7 +15,7 @@ const Question = z.object({ id: nullable, text: z.string(), answer: nullable, ba
 /** 앱 고치기 대화가 명세의 물음을 적는다 (spec_ask, 서버 specTalks.ts): 원문은 개인 저장소에 두고, 공개 명세에 넣을 한 줄을 돌려준다 */
 const said = (max: number) => z.string().trim().min(1).max(max)
 export const SpecAskBody = z.object({
-  path: z.string().regex(/^\.agents\/(?:specs|goals)\/[^/\\]+\.md$/), id: z.string().regex(/^Q\d{1,3}$/), question: said(400), background: said(1200).optional(),
+  path: z.string().regex(/^\.agents\/(?:specs|goals)\/[^/\\]+\.md$/), id: z.string().regex(/^Q\d{1,3}$/), /** 앞의 이름: 명세의 이름을 바꿨으면 그 원문과 답을 새 이름으로 잇는다. 이때 question은 적지 않는다 */ moved_from: z.string().regex(/^\.agents\/(?:specs|goals)\/(?:archive\/)?[^/\\]+\.md$/).optional(), question: said(400).optional(), background: said(1200).optional(),
   multi: z.boolean().optional(), recommended: z.array(said(200)).max(20).optional(),
   options: z.array(z.object({ name: said(200), text: said(600).optional(), pros: said(400).optional(), cons: said(400).optional(), effect: said(400).optional() }).strict()).max(40).optional(),
 }).strict()

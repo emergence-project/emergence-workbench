@@ -315,7 +315,7 @@ describe('대화에서', () => {
     const refused: [string, Partial<Chat>][] = [['연구 대화', { rid: 'p', scope: { kind: 'all' } }], ['다른 앱', { scope: { kind: 'app', app: 'other' } }], ['읽기만', { write: 'read' }], ['계획 모드', { mode: 'plan' }], ['보관', { archived: true }]]
     // spec_ask도 부르는 대화를 같은 조건으로 본다 (12/31)
     const asked: string[] = [], ask = { path: '.agents/specs/200-x.md', id: 'Q1', question: '무엇?' }
-    chats.askSpec = (b) => { asked.push(b.id); return { line: `- ${b.id}. 답 기다림`, shared: true } }
+    chats.specTalks = { ask: (b) => { asked.push(b.id); return { line: `- ${b.id}. 답 기다림`, shared: true } }, entry: () => undefined }
     for (const [name, o] of refused) {
       change(kid.id, { ...ok, ...o }); await expect(chats.docRetry(kid.id, 3), name).rejects.toThrow(WorkbenchError)
       expect(() => chats.specAsk(kid.id, ask), name).toThrow(WorkbenchError)

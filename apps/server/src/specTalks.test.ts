@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
+import { TALK_FROM } from '@rw/core'
 import { COMPARED, DAY, fixture, SPEC, specText, type Fixture } from './appDocsWrite.fixture.js'
 import { feedbackMergeFor } from './feedbackMerge.js'
 import { publishPaths } from './pathsync.js'
@@ -12,6 +13,8 @@ import { refuseRawAsks } from './specAskGuard.js'
 import { specTalks } from './specTalks.js'
 
 vi.setConfig({ testTimeout: 30_000 })
+/** 토의를 떼어 둔 첫날 (core TALK_FROM). 예제의 시계(DAY)는 그 앞이라 여기까지 옮긴다 */
+const TODAY = TALK_FROM
 const ASK = { path: SPEC, id: 'Q1', question: '무엇으로 할까요?', background: '숨길 배경', options: [{ name: '가', text: '숨길 설명' }, { name: '나' }] }
 const g = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
 
@@ -60,6 +63,7 @@ describe('앱 문서에서 답하기', () => {
   let f: Fixture, a: ReturnType<Fixture['start']>
   beforeEach(() => {
     f = fixture({ [SPEC]: specText('승인 전.', { compare: COMPARED }).replace('- Q1. 무엇으로 할까요?\n  - 선택: 가 — 하나', '- Q1. 답 기다림') })
+    f.st.later = Date.parse(TODAY) - Date.parse(DAY)
     a = f.start(); a.talks.ask(ASK)
   })
   afterEach(async () => { await a.writer.idle(); f.clean() })
@@ -71,15 +75,15 @@ describe('앱 문서에서 답하기', () => {
   it('화면은 원문을 보이고, 직접 쓴 답은 공개되는 곳 어디에도 없다. 맡은 대화는 원문을 받는다', async () => {
     expect(await asks()).toMatchObject([{ text: '무엇으로 할까요?', background: '숨길 배경', answer: null }])
     await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '비밀로 천천히' }); await settle(); await settle()
-    expect(f.onMain(SPEC)).toContain(`\n- Q1. 정함 (${DAY})\n`)
+    expect(f.onMain(SPEC)).toContain(`\n- Q1. 정함 (${TODAY})\n`)
     for (const s of ['비밀로 천천히', '무엇으로 할까요', '숨길']) expect(shown()).not.toContain(s)
-    expect((await asks())[0]!.answer).toBe(`${DAY} · 비밀로 천천히`)
+    expect((await asks())[0]!.answer).toBe(`${TODAY} · 비밀로 천천히`)
     expect(f.made[0]!.text).toContain('비밀로 천천히')
     expect(f.made[0]!.text).toContain('공개해도 되는 한 문장')
   })
   it('선택지를 고르면 그 이름이 결과로 적힌다', async () => {
     await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await settle(); await settle()
-    expect(f.onMain(SPEC)).toContain(`\n- Q1. 가 (${DAY})\n`)
+    expect(f.onMain(SPEC)).toContain(`\n- Q1. 가 (${TODAY})\n`)
     expect(shown()).not.toContain('숨길')
   })
   it('공개 글에 적지 못하면 개인 저장소의 답도 남지 않는다', async () => {
@@ -87,29 +91,56 @@ describe('앱 문서에서 답하기', () => {
     expect(a.talks.entry(SPEC, 'Q1')!.answers).toEqual([])
   })
   it('원문을 새로 적은 명세는 올리지도 제안하지도 못하고, 이미 공개된 물음은 지나간다', async () => {
-    const dir = f.root, file = path.join(dir, SPEC), text = fs.readFileSync(file, 'utf8')
-    await refuseRawAsks(dir, 'claude/none')
+    const dir = f.root, file = path.join(dir, SPEC), text = fs.readFileSync(file, 'utf8'), guard = () => refuseRawAsks(dir, 'claude/none', a.talks)
+    await guard()
     const raw = text.replace('- Q1. 답 기다림', '- Q1. 답 기다림\n- Q2. 원문으로 적은 물음?')
     fs.writeFileSync(file, raw)
-    await expect(refuseRawAsks(dir, 'claude/none')).rejects.toThrow('spec_ask')
+    await expect(guard()).rejects.toThrow('spec_ask')
     // 커밋한 뒤 지워도, 올리지 않은 커밋에 원문이 남아 있으면 거절한다
     const head = f.g(dir, 'rev-parse', 'HEAD').trim()
     f.g(dir, 'commit', '-qam', '원문'); fs.writeFileSync(file, text); f.g(dir, 'commit', '-qam', '지움')
-    await expect(refuseRawAsks(dir, 'claude/none')).rejects.toThrow('올리지 않은 커밋')
-    f.g(dir, 'reset', '-q', '--hard', head); await refuseRawAsks(dir, 'claude/none')
+    await expect(guard()).rejects.toThrow('올리지 않은 커밋')
+    f.g(dir, 'reset', '-q', '--hard', head); await guard()
     // 한 줄만 공개된 번호를 원문으로 바꿔 적어도 거절한다
-    fs.writeFileSync(file, text.replace('- Q1. 답 기다림', '- Q1. 원문으로 바꾼 물음?\n  - 선택: 가')); await expect(refuseRawAsks(dir, 'claude/none')).rejects.toThrow('Q1')
+    fs.writeFileSync(file, text.replace('- Q1. 답 기다림', '- Q1. 원문으로 바꾼 물음?\n  - 선택: 가')); await expect(guard()).rejects.toThrow('Q1')
     fs.writeFileSync(file, text)
     const body = raw.replace(/^---[\s\S]*?\n---\n/, '')
     await expect(a.writer.proposed(SPEC, await f.hash(a.docs, SPEC), body, 'try')).rejects.toThrow('spec_ask')
     f.mainChanged(SPEC, raw); f.g(f.root, 'fetch', '-q', 'origin'); fs.writeFileSync(file, raw)
-    await refuseRawAsks(dir, 'claude/none')
+    await guard()
     // 이름을 바꿔도 이미 공개된 물음이다. 커밋한 뒤에도, main을 병합한 뒤에도 같다
     const moved = path.join(dir, '.agents/specs/6-moved.md')
-    f.g(dir, 'checkout', '-q', '--', '.'); f.g(dir, 'merge', '-q', '--no-edit', 'origin/main'); await refuseRawAsks(dir, 'claude/none')
-    fs.renameSync(file, moved); await refuseRawAsks(dir, 'claude/none')
-    f.g(dir, 'add', '-A'); f.g(dir, 'commit', '-qm', '이름'); await refuseRawAsks(dir, 'claude/none')
-    fs.writeFileSync(moved, raw.replace('- Q2.', '- Q3. 새 원문?\n- Q2.')); await expect(refuseRawAsks(dir, 'claude/none')).rejects.toThrow('Q3')
-    fs.writeFileSync(moved, raw.replace('- Q1. 답 기다림', '- Q1. 답 기다림\n  숨길 글')); await expect(refuseRawAsks(dir, 'claude/none')).rejects.toThrow('Q1')
+    f.g(dir, 'checkout', '-q', '--', '.'); f.g(dir, 'merge', '-q', '--no-edit', 'origin/main'); await guard()
+    // 보관함으로 옮긴 것도 지나가고, 보관함의 글에 새로 적은 원문은 막는다
+    const kept = path.join(dir, '.agents/specs/archive', path.basename(file)); fs.mkdirSync(path.dirname(kept), { recursive: true })
+    fs.renameSync(file, kept); await guard()
+    fs.writeFileSync(kept, raw.replace('- Q2.', '- Q3. 새 원문?\n- Q2.')); await expect(guard()).rejects.toThrow('archive/5-main.md Q3')
+    fs.writeFileSync(kept, raw)
+    // 이름을 바꾸면 떼어 둔 물음은 앞의 이름에서 이어야 올라간다
+    fs.renameSync(kept, moved); await expect(guard()).rejects.toThrow('moved_from')
+    a.talks.ask({ path: '.agents/specs/6-moved.md', id: 'Q1', moved_from: SPEC }); await guard()
+    f.g(dir, 'add', '-A'); f.g(dir, 'commit', '-qm', '이름'); await guard()
+    fs.writeFileSync(moved, raw.replace('- Q2.', '- Q3. 새 원문?\n- Q2.')); await expect(guard()).rejects.toThrow('Q3')
+    fs.writeFileSync(moved, raw.replace('- Q1. 답 기다림', '- Q1. 답 기다림\n  숨길 글')); await expect(guard()).rejects.toThrow('Q1')
+    // 물음 줄이 공개된 것과 같아도, 아래에 새로 적은 줄이 있거나 줄의 일부만 같으면 새 원문이다
+    fs.writeFileSync(moved, raw.replace('- Q2. 원문으로 적은 물음?', '- Q2. 원문으로 적은 물음?\n  - 배경: 새 글')); await expect(guard()).rejects.toThrow('Q2')
+    fs.writeFileSync(moved, raw.replace('- Q2. 원문으로 적은 물음?', '- Q2. 원문으로')); await expect(guard()).rejects.toThrow('Q2')
+  })
+  it('사용자가 하지 않은 답을 결과로 적은 명세는 올리지도 제안하지도 못한다', async () => {
+    const file = path.join(f.root, SPEC), text = fs.readFileSync(file, 'utf8'), guard = () => refuseRawAsks(f.root, 'claude/none', a.talks), as = (s: string) => text.replace('- Q1. 답 기다림', `- Q1. ${s} (${TODAY})`)
+    fs.writeFileSync(file, as('지어낸 결과')); await expect(guard()).rejects.toThrow('앱에 있는 답과 달라')
+    await expect(a.writer.proposed(SPEC, await f.hash(a.docs, SPEC), as('지어낸 결과').replace(/^---[\s\S]*?\n---\n/, ''), 'try')).rejects.toThrow('앱에 있는 답과 달라')
+    a.talks.answer(SPEC, 'Q1', '비밀로 천천히', TODAY); fs.writeFileSync(file, as('천천히 한다.')); await guard()
+  })
+  it('이름을 바꾼 명세는 앞의 이름의 원문과 답을 잇고, 앞의 이름에서도 읽힌다', () => {
+    const to = '.agents/specs/6-moved.md', open = { id: 'Q1', text: '답 기다림', answer: null, background: null, options: [], talk: true as const }
+    expect(a.talks.fill(to, [open])[0]!.background).toContain('이어 달라')
+    a.talks.answer(SPEC, 'Q1', '가', TODAY)
+    expect(a.talks.ask({ path: to, id: 'Q1', moved_from: SPEC }).line).toBe(`- Q1. 가 (${TODAY})`)
+    a.talks.answer(SPEC, 'Q1', '나', TODAY); a.talks.ask({ path: to, id: 'Q1', moved_from: SPEC })
+    expect(a.talks.entry(to, 'Q1')).toEqual(a.talks.entry(SPEC, 'Q1'))
+    expect(a.talks.entry(to, 'Q1')!.answers.map((x) => x.words)).toEqual(['가', '나'])
+    expect(() => a.talks.ask({ path: to, id: 'Q9', moved_from: SPEC })).toThrow('원문이 없습니다')
+    expect(() => a.talks.ask({ path: to, id: 'Q2' })).toThrow('question')
   })
 })

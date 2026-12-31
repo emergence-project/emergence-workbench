@@ -276,7 +276,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   chats.waitPrs = ctx.opts.sandbox ? sampleWaitPrs : ctx.opts.appRepo && ghWaitPrs(ctx.opts.appRepo.root)
   chats.closePrs = ctx.opts.sandbox || !ctx.opts.appRepo ? undefined : ghClosePrs(ctx.opts.appRepo.root) // pr_close. 예제 모드는 닫지 않는다
   chats.retryDocPr = ctx.docRetry // doc_pr_retry (routes/appDocs.ts)
-  chats.askSpec = ctx.specAsk // spec_ask (routes/appDocs.ts)
+  chats.specTalks = ctx.specTalks // spec_ask와 올리기 전의 검사 (routes/appDocs.ts)
   // 오래된 대화 정리 (11/16 시안 §6): 끝나고 7일 지난 대화를 보관하고 요약 · 압축한다. 1시간마다 (예제 · 시험은 돌리지 않는다)
   if (!runner) repeat(app, { name: '오래된 대화 정리', first: 5 * 60_000, every: 60 * 60_000, run: () => { chats.followState(); return chats.tidy() } })
   const care = (name: string, first: number, every: number, run: () => Promise<unknown>) => { if (appWork) repeat(app, { name, first, every, run: async () => { if (!locked()) await run() } }) }

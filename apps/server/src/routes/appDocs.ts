@@ -66,7 +66,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   if (checker) ctx.goalCheck = checker.goal
   if (writer) ctx.docRetry = (number) => writer.retryPr(number)
   // 에이전트의 물음 (spec_ask): 원문을 개인 저장소에 적을 뿐이고 공개 명세는 그 대화가 고친다. 부르는 대화는 agentChatsAppPr.ts specAsk가 확인한다
-  if (talks) ctx.specAsk = (b) => talks.ask(b)
+  if (talks) ctx.specTalks = talks
   /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
   const user = (req: FastifyRequest) => {
     if (!fromScreen(req)) throw new WorkbenchError(403, t('앱 문서는 사용자가 화면에서만 고치고 승인합니다', 'Only you can edit and approve the app documents, on the screen'))

@@ -135,6 +135,7 @@ const SOLID = [...REPORT_PARTS.slice(0, BRIEF_COUNT), '하지 않을 것', '건�
 const later = (n, l) => (n === '정할 것' ? /^\s+(?:[-*][ \t]+)?답:/.test(l) : MARK.test(l) && !SOLID.includes(n))
 /**
  * 토의를 떼어 둔 물음의 줄(questionLines의 talk)은 결과와 상관없이 「답 기다림」으로 견준다: 답한 것은 `답:` 줄처럼 승인한 글을 바꾼 것이 아니다.
+ * 적힌 결과를 다른 결과로 바꾼 것은 해시로 알 수 없다. 승인한 글이 있으면 changedAfterApproval이, 에이전트가 올리는 글이면 서버의 specAskGuard.ts가 본다
  * 아래에 들여 쓴 줄이 있으면 떼어 둔 물음이 아니다
  */
 function asWaiting(lines, i) {
@@ -348,14 +349,14 @@ function readBrief(body) {
 }
 
 const NONE = /^없음(?:[.\s(]|$)/
-/** 토의를 개인 저장소에 둔 물음이 답을 받기 전의 말 (spec-talk.ts) */
-export const TALK_WAIT = '답 기다림'
+/** 토의를 개인 저장소에 둔 물음 (spec-talk.ts): 답을 받기 전의 말, 직접 쓴 답을 한 문장으로 옮기기 전의 말, 토의를 떼어 둔 첫날(앞의 날짜로 끝나는 한 줄은 결과가 아니라 옛 물음이다) */
+export const TALK_WAIT = '답 기다림', TALK_SET = '정함', TALK_FROM = '2026-12-31'
 
 /**
  * 물음의 줄들: 번호 줄(`- Q1. …`)과 그 아래의 `배경:` · `고르기: 여럿`(함께 고를 수 있는 물음) · `추천: 이름 · 이름`(여럿을 고르는 물음의 추천) · `선택: 이름 — 설명`(하나를 고르는 물음은 첫째가 추천) · `답:` 줄.
  * `장점:` · `단점:` · `영향:` 줄은 바로 위 선택의 것이다. 적히지 않은 것은 넣지 않는다. 번호가 없는 줄은 설명이라 물음으로 세지 않는다.
  * 명세 · 목표의 「정할 것」과 할 일 파일(dev-status.mjs)이 같은 꼴을 쓴다.
- * 토의를 개인 저장소에 둔 물음(spec-talk.ts)은 한 줄뿐이다: `- Q1. 답 기다림`, 답한 뒤에는 `- Q1. 정한 결과 (날짜)`. 아래에 물음의 줄이 있거나 물음표로 끝나면 원문으로 적은 물음이다.
+ * 토의를 개인 저장소에 둔 물음(spec-talk.ts)은 한 줄뿐이다: `- Q1. 답 기다림`, 답한 뒤에는 `- Q1. 정한 결과 (날짜)`. 아래에 물음의 줄이 있거나, 물음표로 끝나거나, 날짜가 TALK_FROM 앞이면 원문으로 적은 물음이다.
  * talks = false: 떼어 둔 물음이 없는 글(할 일 파일)
  */
 export function questionLines(text, talks = true) {
@@ -363,7 +364,7 @@ export function questionLines(text, talks = true) {
   for (const l of text.split('\n')) {
     const item = /^[-*][ \t]+(?:\*\*)?(Q\d+)\.(?:\*\*)?[ \t]*(.*)$/.exec(l)
     if (item) {
-      const said = plain(item[2]), set = talks && /^(\S.*?)[ \t]*\((\d{4}-\d{2}-\d{2})\)$/.exec(said.replace(/[?？][ \t]*\([\d-]+\)$/, ''))
+      const said = plain(item[2]), dated = talks && /^(\S.*?)[ \t]*\((\d{4}-\d{2}-\d{2})\)$/.exec(said), set = dated && dated[2] >= TALK_FROM && !/[?？]$/.test(dated[1]) ? dated : null
       out.push({ id: item[1], text: set ? set[1] : said, answer: set ? `${set[2]} · ${set[1]}` : null, background: null, options: [], ...(talks && (set || said === TALK_WAIT) && { talk: true }) })
       continue
     }
@@ -481,10 +482,13 @@ export function specPrs(file, prs, approvedOn = null) {
   })
 }
 
-/** 승인한 뒤 바뀐 칸 이름들. 조건 줄의 [x]와 근거 · 확인 줄은 조건을 바꾼 것이 아니다. 승인한 글에 없던 번호의 물음도 뺀다: 일하다 새로 묻는 것은 승인한 글을 바꾼 것이 아니다 */
+/** 승인한 뒤 바뀐 칸 이름들. 조건 줄의 [x]와 근거 · 확인 줄은 조건을 바꾼 것이 아니다. 승인한 글에 없던 번호의 물음도 뺀다: 일하다 새로 묻는 것은 승인한 글을 바꾼 것이 아니다.
+ * 승인한 글에 이미 적혀 있던 결과는 그대로여야 한다. 「답 기다림」이 결과가 되는 것과 「정함」이 문장이 되는 것은 바꾼 것이 아니다 */
 export function changedAfterApproval(approvedText, text) {
   const had = askIds(approvedText), a = approvedParts(approvedText), b = approvedParts(withoutAsks(text, askIds(text).filter((id) => !had.includes(id))))
-  return APPROVED_SECTIONS.filter((_, i) => a[i] !== b[i])
+  const results = (t) => questionLines(specSection(specFrontMatter(t).body, '정할 것') ?? '').filter((q) => q.talk && q.answer && had.includes(q.id)), now = results(text)
+  const turned = results(approvedText).some((q) => q.text !== TALK_SET && now.find((x) => x.id === q.id)?.answer !== q.answer)
+  return APPROVED_SECTIONS.filter((_, i) => a[i] !== b[i] || (!i && turned))
 }
 const unticked = (l) => l.replace(/^([-*][ \t]+)\[[ xX]\][ \t]*/, '$1')
 /**
