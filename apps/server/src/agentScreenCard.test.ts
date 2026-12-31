@@ -39,9 +39,10 @@ async function setup() {
   const chatOf = async (): Promise<Chat> => (await app.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat
   await vi.waitFor(async () => expect((await chatOf()).state).toBe('idle'))
   const show = (pages: unknown, title = '세 단계') => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/screen`, payload: { title, pages }, headers: { 'x-rw-agent': 'claude-code' } })
+  const answer = (payload: object, headers: Record<string, string>) => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/screen-card`, payload, headers })
   const cards = async (): Promise<ScreenCard[]> => (await chatOf()).items.filter((x: ChatItem): x is ScreenCard => x.kind === 'screen')
   const files = () => fs.readdirSync(path.join(repo, 'workbench'), { recursive: true, encoding: 'utf8' }).filter((f) => !f.includes('STATUS')).sort()
-  return { csv, deck, chatOf, show, cards, files }
+  return { csv, deck, chatOf, show, answer, cards, files }
 }
 
 describe('부품으로 조립한 카드', () => {
@@ -69,7 +70,7 @@ describe('부품으로 조립한 카드', () => {
     const r = await s.show([{ show: 'fig/none.png' }, { show: 'code/run.py' }, { show: `${s.csv.id}#2` }, { title: '빈 장' }, { text: '글', from: ['없는 근거', 'no/file.md'] }, { show: '../../etc/a.png' }])
     expect(r.statusCode).toBe(400)
     const why = r.json().error as string
-    for (const x of ['page 1: fig/none.png: no such file', 'page 2: code/run.py: only an output', 'page 3:', 'only HTML slides and PDFs', 'page 4: needs show or text', 'page 5: these sources do not exist: 없는 근거, no/file.md', 'page 6: ../../etc/a.png: no such file']) expect(why).toContain(x)
+    for (const x of ['page 1: fig/none.png: no such file', 'page 2: code/run.py: only an output', 'page 3:', 'only HTML slides and PDFs', 'page 4: needs show, text or quiz', 'page 5: these sources do not exist: 없는 근거, no/file.md', 'page 6: ../../etc/a.png: no such file']) expect(why).toContain(x)
     // 모르는 부품
     const unknown = await s.show([{ text: '글', chart: [1, 2] }])
     expect(unknown.statusCode).toBe(400)
@@ -81,5 +82,38 @@ describe('부품으로 조립한 카드', () => {
     const s = await setup()
     expect((await s.show([{ text: '글' }])).statusCode).toBe(200)
     expect(shareItems((await s.chatOf()).items).map((x) => x.kind)).toEqual(['user', 'text'])
+  })
+
+  it('문제는 근거와 맞는 번호가 있어야 하고, 까닭에 정답을 적지 않는다', async () => {
+    const s = await setup(), from = ['code/run.py']
+    const r = await s.show([
+      { quiz: { q: '왜?', choices: ['가', '나'], answer: '1' } }, { quiz: { q: '왜?', choices: ['가', '나'], answer: '비밀 답' }, from }, { quiz: { q: '왜?', choices: ['가', '나'], answer: '3' }, from }, { quiz: { q: '왜?', choices: ['가', '가'], answer: '1' }, from },
+    ])
+    expect(r.statusCode).toBe(400)
+    const why = r.json().error as string
+    for (const x of ['page 1: a question needs its source', 'page 2: with choices, answer is the number', 'page 3: with choices', 'page 4: two choices are the same']) expect(why).toContain(x)
+    expect(why).not.toContain('비밀 답')
+    expect(await s.cards()).toEqual([])
+  })
+
+  it('사용자의 답은 카드에 남고, 고르기는 앱이 짧은 답은 사용자가 맞음 · 틀림을 정하며, 에이전트를 깨우지 않는다', async () => {
+    const s = await setup(), from = ['code/run.py']
+    expect((await s.show([{ quiz: { q: '고르기', choices: ['가', '나'], answer: '2', why: '까닭' }, from }, { quiz: { q: '짧은 답', answer: '모범' }, from }, { text: '글' }])).statusCode).toBe(200)
+    const card = (await s.cards())[0]!.id
+    const answer = async (b: object, headers = {}) => (await s.answer({ card, ...b }, headers)).statusCode
+    expect(await answer({ page: 0, mine: '1' }, { 'x-rw-agent': 'claude-code' })).toBe(403)
+    expect(await answer({ page: 0, mine: '3' })).toBe(400)
+    expect(await answer({ page: 1, ok: true })).toBe(409)
+    expect(await answer({ page: 2, mine: '1' })).toBe(404)
+    expect(await answer({ page: 0, mine: '1' })).toBe(200)
+    expect(await answer({ page: 0, mine: '2' })).toBe(409)
+    expect(await answer({ page: 0, ok: true })).toBe(409)
+    expect(await answer({ page: 1, mine: '내 글' })).toBe(200)
+    expect((await s.cards())[0]!.pages.map((p) => p.quiz && [p.quiz.mine, p.quiz.ok])).toEqual([['1', false], ['내 글', undefined], undefined])
+    expect(await answer({ page: 1, ok: true })).toBe(200)
+    expect((await s.cards())[0]!.pages[1]!.quiz!.ok).toBe(true)
+    const chat = await s.chatOf()
+    expect(chat.state).toBe('idle')
+    expect(chat.items.filter((x) => x.kind === 'user')).toHaveLength(1)
   })
 })
