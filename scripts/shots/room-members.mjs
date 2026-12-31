@@ -163,7 +163,7 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === longAsk) {
   }
 }
 
-// 입력란에서 부른 이름의 칩 (피드백 12/31): @로 고르면 칩이 되고 모델 메뉴가 열리는지, 이어 쓰면 닫히고 글자가 빠지지 않는지, 고른 모델을 다음 부름에도 쓰고 도중에 바꿀 수 있는지(Astra → Sol → Sol),
+// 입력란에서 부른 이름의 칩 (피드백 12/31): @로 고르면 지난번 모델로 칩이 되고 모델 메뉴는 열리지 않는지, 바로 이어 쓴 글자가 빠지지 않는지, 칩을 누르면 메뉴가 열리고 이어 쓰면 닫히는지, 고른 모델을 다음 부름에도 쓰고 도중에 바꿀 수 있는지(Astra → Sol → Sol),
 // 지우기 · 쓰다 만 글 · 여럿 · 모두 · 조사 붙은 이름, 보낸 말의 칩, 좁은 창에서 넘치지 않는지
 const callChip = 'room-call-chip'
 if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === callChip) {
@@ -191,20 +191,26 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === callChip) {
       await eventually(async () => (await sent()).filter((x) => x.kind === 'member' && x.by === 'codex' && x.text).length === n, 'Codex did not answer')
       await eventually(async () => await input.inputValue() === '' && await chip.count() === 0, 'The input was not cleared')
     }
-    // 메뉴가 처음 그려질 때부터 제자리에 보이는지: 칩과 함께 그리면 잠깐 투명했다
-    await page.evaluate(() => { new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.dataset.ui === '부른 사람 모델 항목' && n.style.opacity === '0') document.body.dataset.hiddenMenu = '1' }).observe(document.body, { childList: true }) })
-    const call = async () => { await input.click(); await page.keyboard.type('@Cod'); await page.locator('[data-ui="붙이기 메뉴"]').waitFor(); await page.keyboard.press('Enter'); await menu.waitFor() }
+    // 모델 메뉴가 잠깐이라도 떴는지 센다
+    await page.evaluate(() => { new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.dataset.ui === '부른 사람 모델 항목') document.body.dataset.menuShown = '1' }).observe(document.body, { childList: true, subtree: true }) })
+    const call = async () => { await input.click(); await page.keyboard.type('@Cod'); await page.locator('[data-ui="붙이기 메뉴"]').waitFor(); await page.keyboard.press('Enter'); await chip.waitFor() }
 
-    // 고르면 칩과 메뉴, 이어 쓰면 닫힌다
+    // 고르면 지난번 모델 그대로 칩만 생기고 모델 메뉴는 열리지 않는다 (12/31 피드백)
     await call()
     assert.equal(await input.inputValue(), '', 'The name stays as text')
-    assert.equal(await page.evaluate(() => document.body.dataset.hiddenMenu), undefined, 'The menu opens before it knows its place')
     await eventually(async () => (await chip.innerText()).includes('Codex · GPT-6.3 Astra · 보통'), 'The chip does not show the model and the effort')
     assert.equal(await to.count(), 0, 'The recipient is shown twice')
+    await page.keyboard.type('이 주장을 ')
+    assert.equal(await input.inputValue(), '이 주장을 ', 'Typing after the pick loses letters')
+    assert.equal(await page.evaluate(() => document.body.dataset.menuShown), undefined, 'Picking a name opens the model menu')
+    // 칩을 누르면 메뉴가 열리고, 이어 쓰면 닫힌다
+    await chip.click()
+    await menu.waitFor()
     await page.screenshot({ path: path.join(out, 'call-chip-menu.png') })
-    await page.keyboard.type('이 주장을 검토해 줘')
+    await input.focus()
+    await page.keyboard.type('검토해 줘')
     await menu.waitFor({ state: 'detached' })
-    assert.equal(await input.inputValue(), '이 주장을 검토해 줘', 'Typing after the pick loses letters')
+    assert.equal(await input.inputValue(), '이 주장을 검토해 줘', 'Typing with the menu open loses letters')
     const gap = await box.evaluate((el) => { const c = el.querySelector('[data-ui="부른 이름"]'), a = el.querySelector('textarea'); return c && a ? parseFloat(getComputedStyle(a).textIndent) - c.getBoundingClientRect().width : NaN })
     assert(Math.abs(gap) < 1.5, 'The text does not start after the chip')
     await page.screenshot({ path: path.join(out, 'call-chip.png') })
@@ -219,6 +225,7 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === callChip) {
 
     // 도중에 바꾸면 그때부터, 바꾸지 않으면 그대로 (Astra → Sol → Sol)
     await call()
+    await chip.click()
     await menu.getByRole('group', { name: '모델', exact: true }).getByRole('menuitemradio', { name: 'GPT-6.3 Sol' }).click()
     await eventually(async () => await codex() === 'gpt-6.3-sol[medium]' && (await chip.innerText()).includes('Sol'), 'The model did not change')
     await page.keyboard.type('다시 봐 줘')
