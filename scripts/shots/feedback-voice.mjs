@@ -24,8 +24,16 @@ async function eventually(fn, message) {
   throw new Error(message)
 }
 
-/** 피드백 모드의 「부위 없이 적기」 창을 연 채로 시작한다. said = 정지하면 돌려줄 말 */
-async function caseOf(name, { on = true, said = '' }, run) {
+/** 피드백 모드의 「부위 없이 적기」 창을 열고 그 창을 돌려준다 */
+async function feedbackBox(page) {
+  await page.goto(`${LOCAL}/#/feedback`)
+  await page.locator('[data-feedback-ui].fb-toggle').click()
+  await page.locator('[data-ui="부위 없이 적기"]').click()
+  return page.locator('[data-feedback-ui].fb-pop')
+}
+
+/** open이 연 칸(처음은 피드백 창)에서 시작한다. said = 정지하면 돌려줄 말 */
+async function caseOf(name, { on = true, said = '', open = feedbackBox }, run) {
   if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
   const context = await browser.newContext({
     viewport: { width: 1200, height: 760 }, reducedMotion: 'reduce', serviceWorkers: 'block',
@@ -60,10 +68,7 @@ async function caseOf(name, { on = true, said = '' }, run) {
       ws.onClose(() => { if (recording) { recording = false; seen.closed++ } void ws.close() })
       ws.send(JSON.stringify({ phase: 'ready', authorized: true }))
     })
-    await page.goto(`${LOCAL}/#/feedback`)
-    await page.locator('[data-feedback-ui].fb-toggle').click()
-    await page.locator('[data-ui="부위 없이 적기"]').click()
-    const pop = page.locator('[data-feedback-ui].fb-pop')
+    const pop = await open(page)
     await pop.waitFor()
     await run(page, pop, seen)
     console.log(`PASS ${name}`)
@@ -136,6 +141,70 @@ await caseOf('feedback-voice-suggestion', { said: '간격은 육점호 mm' }, as
 await caseOf('feedback-voice-off-has-no-microphone', { on: false }, async (_page, pop) => {
   await pop.getByRole('button', { name: '의견 등록' }).waitFor()
   assert.equal(await mic(pop).count(), 0)
+})
+
+// 아래는 공용 부품 VoiceArea를 쓰는 칸 (12/31): 글 칸 안의 마이크(작업 창)와 저장 줄의 마이크(빠른 메모)
+const rid = (await (await api.get('/api/researches')).json()).researches[0].id
+const taskBox = async (page) => {
+  await page.goto(`${LOCAL}/#/r/${encodeURIComponent(rid)}/tasks`)
+  await page.locator('[data-ui="작업 추가"]').first().click()
+  return page.getByRole('dialog')
+}
+const quickMemo = async (page) => {
+  await page.goto(`${LOCAL}/#/r/${encodeURIComponent(rid)}`)
+  await page.locator('[data-ui="프로젝트"], main').first().waitFor()
+  const memo = page.locator('[data-ui="빠른 메모"]')
+  await eventually(async () => { await page.keyboard.press('m'); return memo.isVisible() }, 'The quick memo did not open')
+  // 화면이 늦게 떠 m을 여러 번 눌렀으면 글자로 들어간다
+  await memo.locator('textarea').fill('')
+  return memo
+}
+
+await caseOf('voice-area-in-dialog', { said: '격자 크기를 ' , open: taskBox }, async (page, dialog, seen) => {
+  const field = dialog.locator('.field').filter({ has: page.locator('textarea') }).first(), area = field.locator('textarea')
+  await area.fill('두 배로 한다')
+  await area.evaluate((el) => el.setSelectionRange(0, 0))
+  await dialog.screenshot({ path: `${out}/task.png` })
+  // 마이크가 글 칸 안에 있다
+  const at = await mic(field).boundingBox(), box = await area.boundingBox()
+  assert(at && box && at.x > box.x && at.x + at.width <= box.x + box.width && at.y >= box.y && at.y + at.height <= box.y + box.height, 'The microphone is outside its text box')
+  // 말하는 중의 Esc는 창을 닫지 않고, 초점은 글 칸으로 돌아온다
+  await mic(field).click()
+  await stop(field).waitFor()
+  assert.equal(await area.isVisible(), false, 'The text box still shows while speaking')
+  // label 안이라, 듣는 말을 눌러도 취소되지 않아야 한다
+  await field.locator('.voice-caption').click()
+  assert.equal(await stop(field).isVisible(), true, 'A press on the caption stopped the dictation')
+  await dialog.screenshot({ path: `${out}/task-recording.png` })
+  await page.keyboard.press('Escape')
+  await area.waitFor()
+  assert.equal(await dialog.count(), 1, 'Escape closed the dialog')
+  assert.equal(await area.inputValue(), '두 배로 한다')
+  await eventually(() => seen.closed === 1, 'The recording connection stayed open')
+  await area.evaluate((el) => { el.focus(); el.setSelectionRange(0, 0) })
+  await mic(field).click()
+  await stop(field).click()
+  await eventually(async () => (await area.inputValue()) === '격자 크기를 두 배로 한다', 'The words did not go in at the cursor')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+})
+
+await caseOf('voice-area-quick-memo', { said: '떠오른 생각', open: quickMemo }, async (page, memo) => {
+  await memo.screenshot({ path: `${out}/memo.png` })
+  await mic(memo).click()
+  await stop(memo).waitFor()
+  assert.equal(await memo.getByRole('button', { name: '메모 저장' }).count(), 0, 'Save shows while speaking')
+  await page.keyboard.press('Escape')
+  await memo.locator('textarea').waitFor()
+  await mic(memo).click()
+  await stop(memo).click()
+  await eventually(async () => (await memo.locator('textarea').inputValue()) === '떠오른 생각', 'The words did not go into the memo')
+  assert.equal(await memo.getByRole('button', { name: '메모 저장' }).isEnabled(), true)
+})
+
+await caseOf('voice-area-off-has-no-microphone', { on: false, open: taskBox }, async (_page, dialog) => {
+  await dialog.locator('textarea').first().waitFor()
+  assert.equal(await mic(dialog).count(), 0)
 })
 
 await browser.close()

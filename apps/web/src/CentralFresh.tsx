@@ -9,7 +9,7 @@ import { agentChatsApi, CENTRAL_RID, type Chat } from './api'
 import { askConfirm } from './askText'
 import { useCmdEnter } from './cmdEnter'
 import { Dialog } from './parts/Dialog'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { errorOf, useChatList } from './AgentChatParts'
 import { compactsOf, showLongBand } from './centralLong'
 import { t } from './i18n'
@@ -97,7 +97,7 @@ export function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) 
     </>}>
       <p className="muted ask-hint">{chat.main ? t('아래 요약이 새 주 대화의 첫 말이 됩니다. 이 대화는 지우지 않고 보관함에 두고 읽기만 합니다. 남길 것은 프로젝트 기록 · 할 일에 있는지 먼저 보세요.', 'The summary below becomes the first message of the new main conversation. This conversation is archived, not deleted, and becomes read-only. Make sure what should last is in the project records and to-dos.') : t('아래 요약이 새 중앙 대화의 첫 말이 됩니다. 하위 대화와 작업 현황은 새 중앙으로 옮기고, 이 대화는 지우지 않고 보관함에 둡니다.', 'The summary below becomes the first message of the new central conversation. Sub-conversations and work status move to it; this conversation is archived, not deleted.')}</p>
       <label className="field"><span>{t('넘길 요약', 'Summary to carry over')}</span>
-        <ListArea className="ac-fresh-text" data-ui="넘길 요약" rows={16} value={draft ? text : t('요약을 모으는 중…', 'Gathering the summary…')} disabled={!draft || sending}
+        <VoiceArea className="ac-fresh-text" aria-label={t('넘길 요약', 'Summary to carry over')} data-ui="넘길 요약" rows={16} value={draft ? text : t('요약을 모으는 중…', 'Gathering the summary…')} disabled={!draft || sending}
           onText={(v) => { setText(v); if (draft) { if (v === draft.text) { edits.delete(draft.id); setFrom(draft.text) } else edits.set(draft.id, { text: v, ...(from !== undefined && { from }) }) } }} onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd} /></label>
       {draft && from !== draft.text && text !== draft.text && <p className="muted ask-hint" data-ui="요약이 낡음">{t('전에 고치던 요약입니다. 그 뒤에 대화가 더 진행되어 새 일이 빠졌을 수 있습니다.', 'This is the summary you were editing earlier. The conversation has moved on since, so newer work may be missing.')} <TextButton data-ui="새 요약으로 바꾸기" onClick={() => { setText(draft.text); setFrom(draft.text); edits.delete(draft.id) }}>{t('새 요약으로 바꾸기', 'Use the new summary')}</TextButton></p>}
       {fail && <p className="ac-fresh-fail" role="alert">{fail}</p>}

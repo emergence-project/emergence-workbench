@@ -8,7 +8,7 @@ import { Icon } from './icons'
 import { MemoLine, MemoText } from './memo'
 import { memoTags, memoTitle, splitMemo } from './memoTitle'
 import { Button, IconButton, TextButton } from './parts/Button'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { Card } from './parts/Card'
 import { MoreMenu } from './parts/MoreMenu'
 import { PaneHead } from './parts/PageHead'
@@ -143,7 +143,7 @@ function Editor({ head, tools, label, text, busy, moved, placeholder, onText, on
     </PaneHead>
     <div className="scroll"><div className="page-body"><div className="memo-edit memo-page-edit">
       {/* 바뀐 메모는 단추로만 덮어쓴다 */}
-      <ListArea grow autoFocus aria-label={label} placeholder={placeholder} value={text} disabled={busy} onText={onText} onSend={() => { if (moved === undefined) onSave() }} />
+      <VoiceArea grow autoFocus aria-label={label} placeholder={placeholder} value={text} disabled={busy} onText={onText} onSend={() => { if (moved === undefined) onSave() }} />
       {moved !== undefined && <MemoMoved now={moved} />}
     </div></div></div>
   </>

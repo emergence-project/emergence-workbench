@@ -6,8 +6,8 @@ import { t } from '../../i18n'
 import { Banner } from '../../parts/Banner'
 import { Button } from '../../parts/Button'
 import { Dialog } from '../../parts/Dialog'
-import { ListArea } from '../../parts/ListArea'
 import { SendBox } from '../../parts/SendArea'
+import { VoiceArea } from '../../parts/VoiceArea'
 import { useTaskScan } from '../../projectQueries'
 import { qk } from '../../queries'
 import { failText, useStart } from '../../TaskStart'
@@ -57,7 +57,7 @@ function HandOverBlockDialog({ rid, b, onClose }: { rid: string; b: Verification
         <div className="muted">{b.kind === 'definition'
           ? t('작업 하나를 만들고, 새 대화가 답을 아는 예에서 이 정의를 확인합니다.', 'Creates a task, and a new conversation checks this definition on examples with known answers.')
           : t('작업 하나를 만들고, 새 대화가 반례부터 찾은 뒤 근거를 보고합니다.', 'Creates a task, and a new conversation looks for a counterexample first, then reports evidence.')}</div>
-        <label className="field"><span>{t('덧붙일 말', 'Note to add')} <em>{t('선택', 'Optional')}</em></span><ListArea autoFocus rows={3} value={note} onText={setNote} /></label>
+        <label className="field"><span>{t('덧붙일 말', 'Note to add')} <em>{t('선택', 'Optional')}</em></span><VoiceArea autoFocus rows={3} aria-label={t('덧붙일 말', 'Note to add')} value={note} onText={setNote} /></label>
       </SendBox>
     </Dialog>
   )

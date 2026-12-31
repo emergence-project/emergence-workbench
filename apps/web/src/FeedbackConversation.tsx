@@ -3,7 +3,7 @@ import { centralConfirmation } from '@rw/core'
 import { api, type FeedbackItem } from './api'
 import { Icon } from './icons'
 import { LinkText, MemoText } from './memo'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { CardThread } from './parts/Card'
 import { FeedbackMockups } from './FeedbackViewer'
 import { feedbackConversation, latestReply, lockedBefore, type ThreadStep } from './feedbackThread'
@@ -165,12 +165,13 @@ function Say({ e, b, locked, undo }: { e: FeedbackItem; b: Bubble; locked: boole
       {editing
         ? (
           <div className="fbp-text fbt-edit">
-            <ListArea className="fbp-input" grow autoFocus value={draft} onText={setDraft} onSend={save}
-              onKeyDown={(ev) => { if (ev.key === 'Escape') setEditing(false) }} />
-            <span className="fbp-edit on">
-              <Button onClick={() => setEditing(false)}>{t('취소', 'Cancel')}</Button>
-              <Button primary className="tip-end" disabled={!draft.trim()} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</Button>
-            </span>
+            <VoiceArea className="fbp-input" grow autoFocus value={draft} onText={setDraft} onSend={save}
+              onKeyDown={(ev) => { if (ev.key === 'Escape') setEditing(false) }}
+              row={(mic) => <span className="fbp-edit on">
+                {mic}
+                <Button onClick={() => setEditing(false)}>{t('취소', 'Cancel')}</Button>
+                <Button primary className="tip-end" disabled={!draft.trim()} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</Button>
+              </span>} />
           </div>
         )
         : (b.text || b.tag || b.extra) && (

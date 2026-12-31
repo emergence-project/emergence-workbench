@@ -4,7 +4,7 @@ import { monthDay } from './format'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { memoByAgent, MemoMoved, memoSave } from './memoParts'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { MoreMenu } from './parts/MoreMenu'
 import { go } from './router'
 import { Empty } from './parts/Empty'
@@ -48,13 +48,15 @@ export function DayMemos() {
 
   const row = (m: Memo) => editing === m.id
     ? <li key={m.id} className="memo-edit">
-      <ListArea rows={3} aria-label={t('메모 수정', 'Edit memo')} value={editText} disabled={busy} autoFocus
-        onText={(v) => writeEdit(m, v)} onSend={() => { if (!memoMoved(m, editText, editFrom)) void saveEdit(m) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); stopEdit(m.id) } }} />
-      {memoMoved(m, editText, editFrom) && <MemoMoved now={m.text} />}
-      <div className="memo-actions"><span className="sp" />
-        <Button sm disabled={busy} onClick={() => stopEdit(m.id)}>{t('취소', 'Cancel')}</Button>
-        <Button primary sm disabled={busy || !editText.trim()} onClick={() => void saveEdit(m)}>{memoSave(memoMoved(m, editText, editFrom))}</Button>
-      </div>
+      <VoiceArea rows={3} aria-label={t('메모 수정', 'Edit memo')} value={editText} disabled={busy} autoFocus
+        onText={(v) => writeEdit(m, v)} onSend={() => { if (!memoMoved(m, editText, editFrom)) void saveEdit(m) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); stopEdit(m.id) } }}
+        row={(mic) => <>
+          {memoMoved(m, editText, editFrom) && <MemoMoved now={m.text} />}
+          <div className="memo-actions"><span className="sp" />{mic}
+            <Button sm disabled={busy} onClick={() => stopEdit(m.id)}>{t('취소', 'Cancel')}</Button>
+            <Button primary sm disabled={busy || !editText.trim()} onClick={() => void saveEdit(m)}>{memoSave(memoMoved(m, editText, editFrom))}</Button>
+          </div>
+        </>} />
     </li>
     : <li key={m.id} className={`memo-row${m.done ? ' done' : ''}`} data-ui="메모 줄">
       <button className="memo-open" data-ui="메모 열기" title={m.text} onClick={() => go({ page: 'memos', id: m.id })}><span className="day-memo-text">{m.text}</span>{m.agent && <span className="memo-by" data-ui="에이전트가 고친 메모">{memoByAgent(m)}</span>}</button>
@@ -73,13 +75,13 @@ export function DayMemos() {
       <div ref={fit.ref} className={`day-memos-body ${fit.cls}`}>
       {writing && <div className="memo-edit memo-new">
         {/* 안내는 입력란 안 한 곳에만 (12/12 22:43 피드백: 아래 줄 안내가 끊긴 말이고, 좁은 위젯에서 저장 단추를 다음 줄로 밀었다) */}
-        <ListArea rows={3} aria-label={t('메모 입력란', 'Memo input')} placeholder={t('프로젝트에 속하지 않는 메모를 적습니다. 프로젝트 메모는 그 프로젝트의 기록에 남깁니다.', "Write a memo that belongs to no project. Leave project memos in that project's records.")} value={text} disabled={busy} autoFocus
-          onText={write} onSend={() => void save()} onKeyDown={(e) => { if (e.key === 'Escape' && !text.trim()) { e.preventDefault(); close() } }} />
-        <div className="memo-actions">
-          <span className="sp" />
-          <Button sm disabled={busy} onClick={close}>{t('취소', 'Cancel')}</Button>
-          <Button primary sm className="tip-end" data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void save()}>{t('저장', 'Save')}</Button>
-        </div>
+        <VoiceArea rows={3} aria-label={t('메모 입력란', 'Memo input')} placeholder={t('프로젝트에 속하지 않는 메모를 적습니다. 프로젝트 메모는 그 프로젝트의 기록에 남깁니다.', "Write a memo that belongs to no project. Leave project memos in that project's records.")} value={text} disabled={busy} autoFocus
+          onText={write} onSend={() => void save()} onKeyDown={(e) => { if (e.key === 'Escape' && !text.trim()) { e.preventDefault(); close() } }}
+          row={(mic) => <div className="memo-actions">
+            <span className="sp" />{mic}
+            <Button sm disabled={busy} onClick={close}>{t('취소', 'Cancel')}</Button>
+            <Button primary sm className="tip-end" data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void save()}>{t('저장', 'Save')}</Button>
+          </div>} />
       </div>}
       {open.length === 0 && !writing && <Empty>{t('메모가 없습니다.', 'No memos.')}</Empty>}
       {open.length > 0 && <ul className="day-rows memo-rows">{open.map(row)}</ul>}
