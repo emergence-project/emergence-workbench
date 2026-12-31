@@ -22,7 +22,13 @@ describe.skipIf(process.platform === 'win32')('앱 고치기 대화의 CPU 순�
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'priority-'))
     const bin = path.join(dir, 'fake-agent')
     // 뜬 뒤 순위를 바꿀 틈을 주고, 제 순위와 제가 띄운 명령의 순위를 적고 끝난다
-    fs.writeFileSync(bin, '#!/bin/sh\nsleep 0.3\necho "$(nice) $(sh -c nice)" > "$PRIORITY_OUT"\nexit 1\n', { mode: 0o755 })
+    // macOS nice requires a command. Measure the running agent and its child directly.
+    const probe = `const { getPriority } = require("node:os"); console.log(getPriority(process.ppid), getPriority())`
+    fs.writeFileSync(bin, `#!/bin/sh
+sleep 0.3
+"$PROBE_NODE" -e '${probe}' > "$PRIORITY_OUT"
+exit 1
+`, { mode: 0o755 })
     vi.stubEnv('RW_CLAUDE_BIN', bin)
     vi.stubEnv('RW_CODEX_ACP_BIN', bin)
   })
@@ -32,7 +38,7 @@ describe.skipIf(process.platform === 'win32')('앱 고치기 대화의 CPU 순�
     const out = path.join(dir, 'out')
     fs.rmSync(out, { force: true })
     try {
-      for await (const _ of run({ prompt: 'hi', mode: 'edit', model: 'default', effort: 'medium', cwd: dir, extraDirs: [], brief: '', write: 'notes', canUseTool: async () => ({ allow: true }), signal: new AbortController().signal, env: { PRIORITY_OUT: out }, ...(appChat && { appChat }) })) { /* 가짜는 말하지 않는다 */ }
+      for await (const _ of run({ prompt: 'hi', mode: 'edit', model: 'default', effort: 'medium', cwd: dir, extraDirs: [], brief: '', write: 'notes', canUseTool: async () => ({ allow: true }), signal: new AbortController().signal, env: { PRIORITY_OUT: out, PROBE_NODE: process.execPath }, ...(appChat && { appChat }) })) { /* 가짜는 말하지 않는다 */ }
     } catch { /* 가짜 에이전트는 오류로 끝난다 */ }
     return fs.readFileSync(out, 'utf8').trim().split(' ').map(Number)
   }
