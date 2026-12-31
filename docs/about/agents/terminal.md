@@ -17,6 +17,8 @@ code:
   - apps/web/src/TerminalPane.tsx
   - apps/web/src/api/terminal.ts
   - apps/server/src/routes/terminal.ts
+  - apps/server/src/terminalFar.ts
+  - apps/server/src/mcpTerminal.ts
 ---
 <!-- ko -->
 - **터미널**은 이 컴퓨터의 셸입니다(11/19). 에이전트 대화 창 안에서 엽니다(11/23: 상단바의 터미널 아이콘을 뺌). 대화를 연 에이전트 화면에서는 오른쪽 레일의 터미널 단추로 여닫습니다(12/27). 대화의 코드 블록 「터미널에서 실행」과 프로젝트 안 에이전트의 터미널 단추도 터미널을 엽니다.
@@ -27,7 +29,7 @@ code:
 - **다른 기기의 터미널**(12/27): 앱을 쓰는 다른 컴퓨터가 있으면 같은 목록의 「새 터미널을 열 기기」에서 켜져 있는 기기를 고릅니다. 이 컴퓨터의 터미널에서 ssh로 그 기기에 들어갑니다. 주소는 Tailscale이 아는 같은 계정의 기기에서 찾고, 없으면 기기 이름으로 짐작합니다. 그 맥의 「원격 로그인」이 켜져 있어야 하고, 로그인은 ssh가 터미널에서 묻습니다. 머리줄에 「기기 이름 · ssh」가 보입니다. 이 출력은 에이전트가 읽지 못합니다.
 - 사용자가 직접 치는 창이라 중앙 · 에이전트의 권한은 그대로입니다.
 - **대화에 붙이기**: 출력을 고르고 「대화에 붙이기」를 누르면 그 프로젝트의 에이전트 입력란에 붙습니다.
-- **에이전트가 읽기**(12/14): 앱 안 대화의 에이전트는 그 프로젝트 터미널의 최근 출력(500줄까지 담아 둔 것 가운데 고른 줄 수)을 묻지 않고 읽습니다(MCP `terminal_read`). 열쇠 · 토큰 · 이메일 꼴은 가려서 받고, 대화 과정에 「터미널 출력 n줄 읽음 · 가린 줄 m」이 남습니다. 중앙 대화도 중앙 화면에서 연 터미널을 같은 방식으로 읽습니다(12/25). 이 컴퓨터에서 연 터미널만 읽고, 다른 컴퓨터에서 연 터미널은 읽지 못한다고 답합니다. 설정 › 에이전트 › 환경의 「도구」에서 환경마다 끕니다.
+- **에이전트가 읽기**(12/14): 앱 안 대화의 에이전트는 그 프로젝트 터미널의 최근 출력(500줄까지 담아 둔 것 가운데 고른 줄 수)을 묻지 않고 읽습니다(MCP `terminal_read`). 열쇠 · 토큰 · 이메일 꼴은 가려서 받고, 대화 과정에 「터미널 출력 n줄 읽음 · 가린 줄 m」이 남습니다. 중앙 대화도 중앙 화면에서 연 터미널을 같은 방식으로 읽습니다(12/25). 대화가 서버 맥에서 돌고 터미널은 다른 맥에서 열었어도 읽습니다(12/31). 서버는 에이전트가 읽을 때만 이어진 맥에 묻고, 그 맥이 출력을 가려서 보냅니다. 서버는 받은 출력을 따로 저장하지 않습니다. 여러 컴퓨터에 그 프로젝트의 터미널이 있으면 사용자가 마지막에 쓴 것을 읽고, 대화 과정에 그 컴퓨터의 이름을 남깁니다. 설정 › 에이전트 › 환경의 「도구」에서 환경마다 끕니다. 서버와 터미널을 연 맥 가운데 한쪽에서 끄면 그 맥의 출력을 읽지 않습니다.
 - 폰 등 다른 기기에서 연 화면에는 터미널이 없고, 서버도 그 기기에서 오는 셸 요청을 막습니다.
 - **터미널에서 실행**: 대화 답의 코드 블록에는 「복사」가 붙고, 셸 명령 블록(sh · bash · zsh · console · 언어 표시 없음)에는 「터미널에서 실행」도 붙습니다. 명령을 터미널에 넣기만 하므로, 확인하고 Enter를 눌러야 실행됩니다. 여러 줄은 셸이 붙여 넣기 모드를 켰을 때만 넣고, 아니면 복사만 합니다.
 - **클라우드에 맡긴 대화의 명령**(12/28)도 같은 식으로 넣기만 합니다. 명령은 시작과 끝에 화면에 보이지 않는 표시를 찍습니다. 앱은 셸의 출력에서 두 표시 사이에 나온 클라우드 대화의 주소만 찾아 [그 대화](#/about/agents/agent-conversations)에 잇습니다. 사용자가 터미널에서 직접 연 클라우드 대화는 잇지 않습니다.
@@ -64,6 +66,10 @@ code:
   - 까닭: 셸이 화면에 묶여 있어, 화면을 떠나면 돌리던 명령과 출력이 사라졌다. 앱 서버가 다른 기기의 셸 요청을 받으면 그 기기를 앱의 열쇠만으로 조종할 수 있게 된다.
   - 다시 볼 때: 앱이 다시 켜져도 셸을 이어야 할 때, 또는 ssh를 켤 수 없는 기기에서 터미널이 필요할 때.
   - 출처: 피드백 12/27 16:53
+- **서버에서 도는 에이전트도 사용자가 다른 맥에서 연 터미널을 바로 읽는다.** (2026-12-31)
+  - 까닭: 대화는 서버 맥에서 돌고 사용자는 맥북에서 터미널을 쓰므로, 출력을 골라 붙여야만 에이전트가 볼 수 있었다.
+  - 다시 볼 때: ssh로 다른 기기에 들어간 터미널도 에이전트가 읽어야 할 때.
+  - 출처: 피드백 12/31 22:11
 
 <!-- en -->
 - The **terminal** is this computer's shell (11/19). It opens inside the agent conversation window (11/23: the terminal icon left the top bar). On the agent screen with a conversation open, the terminal button of the right rail opens and closes it (12/27). "Run in terminal" on a code block in a conversation and the terminal button of a project's agent pane open it too.
@@ -74,7 +80,7 @@ code:
 - **A terminal on another device** (12/27): when other computers use the app, the same list has "Open a new terminal on", where the user picks a device that is on. The terminal on this computer enters that device over ssh. The address comes from Tailscale devices of the same account, or is guessed from the device name when none is found. Remote Login must be on on that Mac, and ssh asks for the login in the terminal. The header shows "device name · ssh". Agents cannot read this output.
 - The terminal is a window the user types in themselves, so Central's and the agents' permissions do not change.
 - **Attach to chat**: select output and press "Attach to chat" to attach it to that project's agent input box.
-- **Agents read it** (12/14): an agent in an in-app conversation reads the latest output of that project's terminal (a chosen number of lines from the last 500 kept) without asking (MCP `terminal_read`). Keys, tokens and emails come masked, and the conversation's process shows "Read n terminal lines · m masked". The central conversation reads the terminal opened on the central screen the same way (12/25). Only a terminal opened on this computer can be read; for one opened on another computer the agent is told it cannot read it. Turn it off per environment under Tools in Settings › Agents › Environments.
+- **Agents read it** (12/14): an agent in an in-app conversation reads the latest output of that project's terminal (a chosen number of lines from the last 500 kept) without asking (MCP `terminal_read`). Keys, tokens and emails come masked, and the conversation's process shows "Read n terminal lines · m masked". The central conversation reads the terminal opened on the central screen the same way (12/25). It also works when the conversation runs on the server Mac and the terminal is open on another Mac (12/31). The server asks the connected Macs only when an agent reads, and that Mac masks the output before sending it. The server does not store the output it receives separately. When several computers have a terminal for the project, the agent reads the one the user used last, and the conversation's process names that computer. Turn it off per environment under Tools in Settings › Agents › Environments. Turning it off on either the server or the Mac with the terminal stops that Mac's output from being read.
 - Pages opened on a phone or another device have no terminal, and the server blocks shell requests from that device.
 - **Run in terminal**: code blocks in answers get Copy, and shell blocks (sh, bash, zsh, console or no language) also get "Run in terminal". It only puts the command in the terminal; it runs only after the user checks it and presses Enter. Several lines are put in only when the shell has paste mode on; otherwise they are only copied.
 - **The command of a conversation handed to a cloud** (12/28) is put in the same way and never run by the app. The command prints a mark that the screen does not show at its start and at its end. In the shell output, the app looks only for the address of a cloud conversation between the two marks and links it to [that conversation](#/about/agents/agent-conversations). It does not link a cloud conversation that the user opens in the terminal themselves.
@@ -111,3 +117,7 @@ code:
   - Why: the shell was tied to the screen, so leaving the screen lost the running command and its output. If the app server took shell requests from other devices, the app's key alone would be enough to control that computer.
   - Revisit when: shells must survive an app restart, or a terminal is needed on a device where ssh cannot be turned on.
   - Source: feedback 12/27 16:53
+- **An agent that runs on the server also reads the terminal the user opened on another Mac right away.** (2026-12-31)
+  - Why: conversations run on the server Mac while the user works in the terminal on a MacBook, so the agent saw output only when the user selected and attached it.
+  - Revisit when: agents need to read a terminal that entered another device over ssh too.
+  - Source: feedback 12/31 22:11
