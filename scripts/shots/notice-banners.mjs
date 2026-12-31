@@ -61,6 +61,8 @@ async function turnsPage(page) {
   })
   await page.goto(`${base.href}#/`)
   await page.locator('[data-ui="알림 종"]').waitFor()
+  // 데우는 시간은 첫 자료를 다 받은 때부터다: 그때 본 것을 처음 남긴다. 종이 보인 때부터 세면 컴퓨터가 바쁠 때 모자란다
+  await page.waitForFunction(() => localStorage.getItem('rw-notice-banner-known') !== null)
   await delay(WARMUP_MS)
   return {
     /** 에이전트가 새로 물었다: 맡긴 일 알림이 오면 화면이 답할 기록을 다시 받는다 */
@@ -104,6 +106,33 @@ await caseOf('banner-stack-hover-close-open', async (page) => {
   await page.locator('[data-ui="알림 배너"]', { hasText: '둘째 배너' }).getByText('둘째 배너').click()
   await page.waitForURL((u) => u.hash.startsWith(`#/r/${encodeURIComponent(rid)}/records`))
   assert.equal(await page.locator('[data-ui="알림 배너"]').count(), 0, 'The opened banner stayed')
+})
+
+// 앱이 새 버전으로 다시 켜지면 화면을 새로 읽는다. 이미 본 답할 것은 자료가 늦게 와도, 처음에 실패했다가 와도 다시 띄우지 않는다 (12/31 피드백)
+await caseOf('banner-quiet-after-restart', async (page) => {
+  let slow = 0
+  await page.route(`${base.origin}/api/library/repo`, async (route) => {
+    await delay(slow)
+    await route.fulfill({ json: { repo: { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead: 2, behind: 0, fetchedAt: Date.now() }, unpushed: true } })
+  })
+  const { ask } = await turnsPage(page)
+  await ask('c-20261231-1128-banner4', '다시 켜기 전에 본 질문')
+  await page.locator('[data-ui="알림 배너"]', { hasText: '다시 켜기 전에 본 질문' }).waitFor()
+  // 다시 켜진 서버가 아직 바쁘다: 기록은 처음에 실패하고, 라이브러리 상태는 데우는 시간보다 늦게 온다
+  slow = WARMUP_MS + 3000
+  const busy = (route) => route.fulfill({ status: 503, json: { error: '켜지는 중' } })
+  await page.route(`${base.origin}/api/record-turns`, busy)
+  await page.reload()
+  await page.locator('[data-ui="알림 종"]').waitFor()
+  const shown = new Set()
+  const look = async (ms) => { for (const end = Date.now() + ms; Date.now() < end; await delay(200)) for (const x of await page.locator('[data-ui="알림 배너"] .tb-bell-text').allInnerTexts()) shown.add(x) }
+  await look(WARMUP_MS)
+  await page.unroute(`${base.origin}/api/record-turns`, busy)
+  await ask('c-20261231-1129-banner5', '다시 켠 뒤 새로 온 질문')
+  await look(6000)
+  await page.locator('[data-ui="알림 종"]').click()
+  await page.locator('[data-ui="알림 목록"]').getByText('라이브러리에 GitHub에 올리지 않은 커밋이 있음').waitFor()
+  assert.deepEqual([...shown], ['다시 켠 뒤 새로 온 질문'], 'Notices seen before the restart showed again as banners')
 })
 
 // 종의 수가 「99+」처럼 길어도 옆 피드백 단추(z-index가 있어 위에 그려진다)에 덮이지 않는다 (12/7 피드백 「알림이 아이콘에 가려지는 버그」)

@@ -9,6 +9,7 @@ figure: PartsFigure
 code: [apps/web/src/partsFigure.tsx, apps/web/src/partsStates.tsx, apps/web/src/parts/**, apps/web/src/icons.tsx, apps/web/src/askText.tsx, apps/web/src/useDismiss.ts, apps/web/src/menuPlace.ts, apps/web/src/tipPlace.ts, apps/web/src/dialogVisibility.ts, apps/web/src/dragHeight.ts, apps/web/src/keptEdit.ts, apps/web/src/tableColumns.ts, apps/web/src/SideSection.tsx, apps/web/src/linkMark.tsx, apps/web/src/textLinks.ts, apps/web/src/memo.tsx, packages/core/src/memo-markdown.ts, apps/web/src/flash.ts, apps/web/src/parts/SendArea.tsx, apps/web/src/cmdEnter.ts, apps/web/src/listInput.ts, packages/core/src/list-edit.ts]
 ---
 <!-- ko -->
+- 임시 글이 참조 검색으로 나가면 안 되는 검토창은 `ListArea localOnly`를 씁니다. 목록 편집과 높이 맞춤은 유지하며 기본 입력란의 참조 검색은 그대로입니다. 이 옵션은 호출자의 저장 동작을 막지 않습니다.
 - **새 화면은 이 컴포넌트로 만듭니다.** 맞는 것이 없으면 `apps/web/src/parts/`에 컴포넌트를 더하고 견본에 줄을 더합니다.
 - **화면마다 다른 것은 자리뿐입니다.** 여백과 폭은 `className`으로 주고, 색 · 글자 크기 · 높이는 컴포넌트가 정합니다.
 - **모양 변형은 속성으로 고릅니다 (12/5).** 글자 버튼은 `sm` · `muted` · `strong` · `inherit`, 버튼은 `sm` · `lg` · `on` · `primary` · `ghost` · `danger`, 아이콘 버튼은 `sm` · `muted` · `on`, 고르기 상자는 `mini` · `quiet` · `lg`, 세그먼트는 `small` · `full`, 태그는 `label` · `line` · `dim` · `strong` · `mid` · `plain` · `danger` · `caution`(주의: 사용자 차례가 아닌 조심할 것), 빈 상태는 `center`입니다. 화면 CSS가 부품의 모양을 다시 적으면 `parts.test.ts`가 실패하고, 꼭 필요한 곳은 그 규칙에 `부품 예외: 이유`를 적습니다.
@@ -28,6 +29,7 @@ code: [apps/web/src/partsFigure.tsx, apps/web/src/partsStates.tsx, apps/web/src/
 - **글 전체의 결정 단추는 하단 띠 `DecideBar`에 둡니다 (12/29, 명세 177).** 왼쪽은 남은 것과 누르면 일어날 일 두 줄, 오른쪽은 단추 둘까지입니다. 항목 하나의 판단은 띠가 아니라 그 항목의 바로 아래에 둡니다. 결정할 것이 없으면 띠를 그리지 않습니다.
 
 <!-- en -->
+- Use `ListArea localOnly` to suppress reference lookups in a private review field. List editing and sizing still work. The caller controls persistence.
 - **New screens are built from these components.** When none fits, add a component to `apps/web/src/parts/` and a row to the samples.
 - **Only placement differs per screen.** Margins and widths go through `className`; color, text size and height are set by the component.
 - **Look variants are props (12/5).** The text button has `sm` · `muted` · `strong` · `inherit`; the button has `sm` · `lg` · `on` · `primary` · `ghost` · `danger`; the icon button has `sm` · `muted` · `on`; the select has `mini` · `quiet` · `lg`; the segmented control has `small` · `full`; the tag has `label` · `line` · `dim` · `strong` · `mid` · `plain` · `danger` · `caution` (something to be careful about that is not your turn); the empty state has `center`. When screen CSS restates a component's look, `parts.test.ts` fails; where it must, the rule carries `부품 예외: <reason>`.

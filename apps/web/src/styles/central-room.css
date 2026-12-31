@@ -34,6 +34,17 @@
 .room-note .icon-btn { margin-left: auto; }
 .room-to { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); padding: 0 var(--sp-1); }
 .room-to .room-who b { font-weight: var(--fw-medium); color: var(--text-2); }
+.room-to-one { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.room-to-one .ac-pop-btn.pill { height: var(--input-h-sm); }
+/* 부른 이름의 칩 (12/31): 하나면 기록 입력란의 알약과 같은 자리(글 첫 줄 앞), 여럿이면 글 위 한 줄. 좁은 창에서는 칩이 입력란을 넘지 않게 줄어든다 */
+.room-calls { max-width: 100%; }
+.room-calls .ac-pop, .room-calls .ac-pop-btn.pill { min-width: 0; max-width: 100%; }
+.room-calls .ac-pop-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-calls .record-called { margin-right: 0; }
+.room-calls.many { position: static; flex-wrap: wrap; gap: var(--sp-1); padding: 2px 0; }
+.room-said { gap: var(--sp-1); }
+.room-said > .record-called { margin-right: 0; }
+.room-said > :last-child:not(.record-called) { min-width: 0; }
 /* 2단계 판정 (11/20, 시안 R88teWLKuf7DgokaYQA61n): 판정 태그 · 입장 바꿈 · 판정 기록. 태그의 모양은 parts/tag.css, 여기는 자리만 (12/27 칩 규칙) */
 .verdict-tag { margin-left: auto; margin-right: 0; flex: none; }
 .verdict-stance { margin-left: auto; font-size: var(--fs-xs); color: var(--s-caution); white-space: nowrap; }

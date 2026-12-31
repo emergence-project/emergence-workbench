@@ -157,6 +157,36 @@ await caseOf('pick-attach-on-global-page', async (page) => {
   assert.equal(await (await pick()).isDisabled(), true, 'Attach to the open chat is not faded without a chat input')
 })
 
+await caseOf('pick-attach-last-opened', async (page) => {
+  // 같은 프로젝트의 입력란이 피드백 보고서 아래와 오른쪽 사이드바에 함께 있으면, 화면 차례가 앞선 보고서 아래가 아니라 마지막에 연 사이드바에 붙는다 (12/31 피드백)
+  const ITEM = '2026-10-04 14:30', title = '마지막에 연 대화'
+  const made = await api.post('/api/agent-chats', { data: { rid: '_app', text: '카드 지우기 시안을 만들어 줘', mode: 'edit' } })
+  assert(made.ok(), 'The sandbox conversation was not made')
+  const { id } = (await made.json()).chat
+  const patch = (url, change) => page.route(url, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const res = await route.fetch()
+    return route.fulfill({ response: res, json: change(await res.json()) })
+  })
+  await patch(/\/api\/settings\/agents$/, (b) => ({ ...b, feedback: 'instant' }))
+  await patch(/\/api\/agent-chats(\?|$)/, (b) => ({ ...b, chats: b.chats.map((c) => (c.id === id ? { ...c, title, feedback: `${ITEM} 홈 › 프로젝트 카드` } : c)) }))
+  await page.route(/\/api\/feedback\/links\?/, (route) => route.fulfill({ json: { links: [{ chat: id, title, role: 'owner' }] } }))
+  await page.goto(new URL('#/feedback', base).href)
+  await page.locator(`[data-ui="피드백 줄"][data-ui-item^="${ITEM}"]`).first().click()
+  const below = page.locator('.fbp-own'), side = page.locator('[data-ui="에이전트 사이드바"]')
+  await below.locator('textarea').waitFor()
+  await page.locator('[data-ui="관련 대화 링크"]').click()
+  await side.locator('[data-ui="에이전트 대화"] textarea').waitFor()
+  await page.getByRole('button', { name: /^피드백 모드/ }).click()
+  await page.locator(`[data-ui="피드백 줄"][data-ui-item^="${ITEM}"]`).first().click()
+  await page.getByRole('menuitem', { name: '열린 대화에 붙이기' }).click()
+  await page.locator('[data-ui="첨부 칩"]').first().waitFor()
+  await page.screenshot({ path: `${out}/pick-attach-last-opened.png` })
+  assert.equal(await below.locator('[data-ui="첨부 칩"]').count(), 0, 'The part went to the input under the report, not the last opened one')
+  assert.equal(await side.locator('[data-ui="첨부 칩"]').count(), 1, 'The part is not once in the sidebar input')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 await browser.close()
 await fs.rm(tmp, { recursive: true, force: true })
 process.exit(failed ? 1 : 0)

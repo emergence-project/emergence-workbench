@@ -1,3 +1,4 @@
+import { useVoiceArea } from '../VoiceInput'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { Icon } from '../icons'
@@ -46,6 +47,7 @@ export function ComposeBox({ value, onChange, placeholder, error, waiting, lead,
   ui?: string; fieldUi?: string; maxLength?: number; disabled?: boolean
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
+  const voice = useVoiceArea(ref, onChange, { keep: fieldUi ?? ui, markdown: true, disabled: !!disabled || !!waiting })
   // focus: 처음 그릴 때 글 칸에 커서를 둔다 (피드백 「의견 남기기」로 연 입력란). 적어 둔 글이 있으면 그 끝에 (12/28)
   useEffect(() => {
     const el = ref.current
@@ -57,6 +59,7 @@ export function ComposeBox({ value, onChange, placeholder, error, waiting, lead,
   // 버튼으로 옮겨 간 뒤의 ⌘↵는 버튼이 받는다. 글 칸의 키는 바깥 카드(접기 · 목록 단축키)로 올리지 않는다
   const end = <>
     {onCancel && <IconButton sm muted className="tip-end" data-ui="입력란 닫기" data-tip={t('취소 (Esc)', 'Cancel (Esc)')} aria-label={t('취소', 'Cancel')} onClick={onCancel}>{Icon.x}</IconButton>}
+    {voice.mic}
     {send && <button type="button" className="ac-send tip-end" data-ui={send.ui} disabled={send.disabled} data-tip={send.tip ?? t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={send.tip?.replace(/ \(.*\)$/, '') ?? t('보내기', 'Send')} onClick={send.onSend}>{send.icon ?? Icon.up}</button>}
   </>
   return (
@@ -64,17 +67,19 @@ export function ComposeBox({ value, onChange, placeholder, error, waiting, lead,
       {lead}
       <div className="ac-composer ac-composer-sm fbp-compose" data-ui={ui}>
         {chips}
-        <div className="fbp-compose-line">
+        {voice.panel}
+        <div className="fbp-compose-line" style={voice.active ? {display:"none"} : undefined}>
           <div className="ac-input">
-            <ListArea ref={ref} grow rows={1} data-ui={fieldUi} value={value} placeholder={placeholder} aria-label={placeholder} maxLength={maxLength} disabled={disabled} onText={onChange}
+            <ListArea localOnly={voice.active} ref={ref} grow rows={1} data-ui={fieldUi} value={value} placeholder={placeholder} aria-label={placeholder} maxLength={maxLength} disabled={disabled} onText={text => { voice.clear(); onChange(text) }}
               onSend={send ? () => { if (!send.disabled) send.onSend() } : undefined}
               onKeyDown={onCancel && ((e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onCancel() } })} />
           </div>
           {!start && end}
         </div>
-        {start && <div className="fbp-compose-row" data-ui="승인·반려">{start}<span className="sp" />{end}</div>}
+        {start && !voice.active && <div className="fbp-compose-row" data-ui="승인·반려">{start}<span className="sp" />{end}</div>}
+        {voice.result}
       </div>
-      {(children || error) && (
+      {!voice.active && (children || error) && (
         <div className="fbp-compose-row" data-ui="승인·반려">
           {error && <span className="error-text">{error}</span>}
           <span className="sp" />

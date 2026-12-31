@@ -296,6 +296,8 @@ try {
     }
     // 받아 둔 글의 목록이 앞 화면의 것(관리자 앱)으로 남지 않게 새로 연다
     if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged|unsure)|entrust-.*|status-text|ask-talk|specs|goal(-.*)?)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
+    // 셋의 주소가 같다: 앞 화면이 펼친 줄을 다시 눌러 접거나, 옆 칸에 연 중앙 대화가 남지 않게 새로 연다
+    if (name === 'docs-spec-unit-central' || name === 'docs-spec-chat') await page.goto('about:blank')
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
     if (name === 'concept-figure-missing') {
@@ -1657,6 +1659,13 @@ try {
       await page.locator('[data-ui="방 관리 사람"][data-ui-item="Codex"] [data-ui="방 사람 권한"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 권한 알약에 마우스를 올리지 못함`))
       await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
     }
+    // @로 부른 이름의 칩과 모델 메뉴 (12/31)
+    if (name === 'agent-central-info-call') {
+      await page.locator('[data-ui="에이전트 입력란"] textarea').first().click()
+      await page.keyboard.type('@Codex')
+      await page.keyboard.press('Enter')
+      await page.locator('[data-ui="부른 사람 모델 항목"]').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 고른 뒤 모델 메뉴가 열리지 않음`))
+    }
     // 넣기 전 논문의 옅은 도구에 마우스를 올린 모습 (12/28): 쓸 수 없는 까닭이 툴팁으로 보인다
     if (name === 'paper-read') {
       await page.locator('[data-ui="PDF 도구 막대"] [data-ui="코멘트 단추"][aria-disabled="true"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 옅은 「기록」에 마우스를 올리지 못함`))
@@ -1836,6 +1845,8 @@ try {
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-task-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    // 부른 이름이 뒤 화면의 중앙 입력란에 쓰다 만 글로 남지 않게 지운다
+    if (name === 'agent-central-info-call') { await page.keyboard.press('Escape'); await page.locator('[data-ui="에이전트 입력란"] textarea').first().press('Backspace') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-moved' || name.startsWith('agent-library-') || name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

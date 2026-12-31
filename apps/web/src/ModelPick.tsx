@@ -62,11 +62,16 @@ export function ModelPick({ settings, rid, fixed, here = false, onSettings }: { 
 }
 
 /** 방 참가자 한 명의 모델 · 노력 알약 (12/26, CentralRoom.tsx 「참가와 권한」): 에이전트는 그 줄이 정하므로 로고 · 계정 없이 모델 · 노력만 보이고 고른다 */
-export function MemberModelPick({ settings, onSettings }: { settings: Settings; onSettings: Pick }) {
+export function MemberModelPick({ settings, onSettings, called, held }: { settings: Settings; onSettings: Pick; /** 입력란에서 부른 칩 (12/31, CallChips): 로고와 이름도 보이고 위로 연다 */ called?: string; held?: { open: boolean; set(open: boolean): void } }) {
   const { models, fam, now } = useEfforts(settings)
   const model = familyName(settings.model, models)
   // 목록을 아직 모르는 모델이면 노력을 지어내지 않는다 (이름에 깊이가 붙어 보인다)
   const what = now && fam.family ? `${model} · ${now}` : model
+  if (called) return (
+    <PopButton pill ui="부른 사람 모델" held={held} tip={t(`${called}의 모델 · 노력: ${what}`, `Model · effort of ${called}: ${what}`)} label={<><AgentLogo agent={agentOf(settings.agent)} /><span className="ac-pop-text">{called} · {what}</span><span aria-hidden>▾</span></>}>
+      {(close) => <ModelMenu settings={settings} account={undefined} noAgent onSettings={onSettings} close={close} />}
+    </PopButton>
+  )
   return (
     <PopButton pill down ui="방 사람 모델" tip={t(`모델 · 노력: ${what}`, `Model · effort: ${what}`)} label={<><span className="ac-pop-text">{what}</span><span aria-hidden>▾</span></>}>
       {(close) => <ModelMenu settings={settings} account={undefined} noAgent onSettings={onSettings} close={close} />}

@@ -18,9 +18,11 @@ import { SideRow } from './parts/SideRow'
 
 /** 중앙 대화가 아직 없을 때 여는 화면의 주소 id (#/agent/central) */
 export const CENTRAL_PAGE = 'central'
+/** 그 화면의 입력란 이름: 첨부를 보낼 때(sendToChat)도 쓴다 */
+export const CENTRAL_START = 'new:central'
 
 /** 지금 여는 중앙 대화의 id */
-const useCentralId = () => useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)?.id
+export const useCentralId = () => useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)?.id
 
 /**
  * 대화 목록 맨 위의 「중앙」 줄 (11/21 피드백, 시안 central-line-right 안 C):
@@ -64,7 +66,7 @@ export function CentralStart() {
     <div className="scroll"><div className="page-body ac-start" data-ui="중앙 시작">
       <h1 className="ac-h">{t('중앙', 'Central')}</h1>
       <div className="ac-new">
-        <Composer rid={CENTRAL_RID} keep="new:central" agentFixed noTrust autoFocus
+        <Composer rid={CENTRAL_RID} keep={CENTRAL_START} agentFixed noTrust autoFocus
           settings={start.settings} onSettings={start.onSettings}
           onSubmit={submit} placeholder={t('무엇이든 먼저 말하세요. 질문에는 바로 답하고, 앱 고치기 · 프로젝트 작성 · 피드백 처리는 하위 대화에 맡깁니다', 'Say anything first. Questions get answered here; app fixes, project writing and feedback go to sub-conversations')} />
       </div>
