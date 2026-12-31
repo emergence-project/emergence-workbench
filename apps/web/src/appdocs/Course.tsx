@@ -14,6 +14,7 @@ import { eulReul, josa, t } from '../i18n'
 import { Button, TextButton } from '../parts/Button'
 import type { RenderOptions } from '../ObsidianMarkdown'
 import { ComposeBox } from '../parts/Conversation'
+import { MoreMenu } from '../parts/MoreMenu'
 import { Tag } from '../parts/Tag'
 import { qk } from '../queries'
 import { go, href } from '../router'
@@ -133,11 +134,12 @@ function Unit({ r, repo, held, doc, side }: { r: ProgressNow; repo: string | und
         {did.length === 0 && r.name && r.title && <span className="ad-line-sub">{r.title}</span>}
         {did.length > 0 ? <ul className={did.length > 1 ? 'ad-unit-did' : 'ad-unit-did one'} data-ui="진행 줄의 한 일" aria-label={DID[r.state]()}>{did.map((x, i) => <li key={i}>{x}</li>)}</ul>
           : <span className="muted">{r.pr === null ? t('명세에 이 작업의 설명이 더 없습니다.', 'The spec says nothing more about this work.') : read.isLoading ? t('PR 설명을 읽는 중…', 'Reading the pull request…') : read.isError ? t('PR 설명을 읽지 못했습니다. 다시 펼치면 다시 읽습니다.', 'Could not read the pull request. Open the row again to retry.') : t('이 PR은 바꾼 것을 따로 적지 않았습니다.', 'This pull request does not list what it changed.')}</span>}
-        <span className="ad-unit-ask">
-          {made ? <TextButton sm muted data-ui="만든 대화 열기" onClick={() => go({ page: 'agent', id: made })}>{t('만든 대화에서 묻기 ›', 'Ask in the chat that made it ›')}</TextButton>
-            : <TextButton sm muted data-ui="앱 개발 대화로 묻기" onClick={askNew}>{t('앱 개발 대화로 묻기 ›', 'Ask in an app chat ›')}</TextButton>}
-          <TextButton sm muted data-ui="중앙에 묻기" onClick={askCentral}>{t('중앙에 묻기 ›', 'Ask Central ›')}</TextButton>
-        </span>
+        {/* 묻는 단추는 하나, 받을 대화는 메뉴에서 (12/31 사용자 결정) */}
+        <MoreMenu pop align="start" ui="에이전트에게 묻기" menuUi="물을 대화" chip={{ label: t('에이전트에게 묻기', 'Ask an agent') }} tip={t('에이전트에게 묻기: 물을 대화를 고릅니다. 보내지는 않습니다', 'Ask an agent: choose the conversation. Nothing is sent yet')} items={[
+          made ? { label: t('이 PR을 만든 대화', 'The chat that made this pull request'), ui: '만든 대화 열기', onClick: () => go({ page: 'agent', id: made }) }
+            : { label: t('새 앱 개발 대화', 'New app chat'), ui: '앱 개발 대화로 묻기', onClick: askNew },
+          { label: t('중앙', 'Central'), ui: '중앙에 묻기', onClick: askCentral },
+        ]} />
       </span>}
     </span>
     <span className="muted info-row-meta">{s.name}{r.pr !== null && <> · {repo ? <TextButton href={`${repo}/pull/${r.pr}`} target="_blank" rel="noreferrer">#{r.pr}</TextButton> : `#${r.pr}`}</>}</span>

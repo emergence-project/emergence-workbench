@@ -254,6 +254,21 @@ describe('중앙 방', () => {
     expect(() => chats.flip('없음', true)).toThrow(/없습니다/)
   })
 
+  it('「답변 · 제안」 참가자의 답에는 줄 수 제한이 없고, 긴 검토 답도 판정을 읽어 방장에게 자르지 않고 넘긴다 (12/31)', async () => {
+    const { chats, review } = make()
+    const long = `판정: 틀림 — 경계 조건이 빠짐\n${'근거 '.repeat(2000)}\n대안: 끝까지`
+    review.mockImplementation(async (o: { prompt: string }) => { asked.push(o.prompt); return long })
+    const c = chats.talk('시작')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    chats.send(c.id, { text: '@모두 이 증명이 맞는지 자세히 검토해 줘' })
+    await vi.waitFor(() => expect(turns).toHaveLength(2))
+    expect(asked[0]).not.toMatch(/at most \w+ (short )?lines/)
+    expect(asked[0]).toContain('Be concise by default')
+    expect(asked[0]).toContain('grounds, counterarguments and alternatives')
+    expect(chats.get(c.id).items.find((x) => x.kind === 'member')).toMatchObject({ verdict: 'no', text: long })
+    expect(turns[1]).toContain(long)
+  })
+
   it('@모두에서 답하지 못한 사람은 방장에게 "답했다"고 하지 않고 못 했다고 알린다', async () => {
     const { chats, review } = make()
     review.mockRejectedValue(new Error('연결 안 됨'))
