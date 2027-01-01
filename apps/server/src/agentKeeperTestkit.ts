@@ -12,6 +12,7 @@ const CALLS: Record<string, Block | Block[]> = {
     { type: 'tool_use', name: 'Bash', input: { command: 'echo x >> second.txt; echo second-done', description: 'x' } },
   ],
   PLAN: { type: 'tool_use', name: 'ExitPlanMode', input: {} },
+  FIND: { type: 'tool_use', name: 'ToolSearch', input: { query: 'select:mcp__workbench__confirm_ask', max_results: 5 } },
   APPTOOL: { type: 'tool_use', name: 'mcp__app__merge', input: {} },
   CALC: { type: 'tool_use', name: 'Bash', input: { command: 'sleep 6; echo x >> calc.txt; echo calc-done', description: 'x', run_in_background: true } },
 }
