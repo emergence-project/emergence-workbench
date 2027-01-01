@@ -170,7 +170,9 @@ export const DEFAULT_SCREENS = [
   ['study-markdown', '#/library/study/graph-theory/1', '주제 학습 목표'],
   // 장의 작업물 (명세 181 PR 3)과 더하는 창
   ['study-outputs', '#/library/study/graph-theory/3', '장 작업물 제거', '[data-ui="주제 작업물"] [data-ui="작업물 메뉴"]'],
-  ['study-output-add', '#/library/study/graph-theory/3', '추가할 작업물 줄', '[data-ui="주제 작업물"] .st-sec-h button'],
+  ['study-output-add', '#/library/study/graph-theory/3', '추가할 작업물 줄', ['[data-ui="공부 노트와 작업물"] .st-sec-h button', '작업물 고르기']],
+  ['study-read-add', '#/library/study/graph-theory/plan', '추가할 노트 줄', ['[data-ui="주제 읽을 것"] .st-sec-h button', '[data-ui="읽을 것 추가 창"] .segmented button:last-child']],
+  ['study-add-to', '#/r/{rid}/outputs/2026-12-01-color-swaps', '공부에 추가 창', ['[data-ui="작업물 탭"] [data-ui="막대 메뉴"]', '공부에 추가']],
   // 고른 글의 「받을 대화」가 관련도 순서 (2027-01-01 피드백, study-asks.mjs가 대화를 넣고 글을 고른다)
   ['study-select-chats', '#/library/study/graph-theory', '공부 목차', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   ['study-about','#/library/study/graph-theory/about', '설명 고치기'],

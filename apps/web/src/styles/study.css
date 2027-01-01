@@ -243,6 +243,8 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-add .rs-select { flex: 0 1 auto; min-width: 0; max-width: 200px; }
 
 .st-outs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 176px)); gap: var(--sp-3); }
+.st-notes + .st-outs { margin-top: var(--sp-2); }
+.st-read .doc-chip { max-width: 100%; }
 .st-out-gone { align-content: start; }
 .st-notes { display: flex; flex-direction: column; gap: var(--sp-2); }
 .st-note.missing { border-style: dashed; }

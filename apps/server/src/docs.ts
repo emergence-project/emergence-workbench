@@ -9,6 +9,7 @@ import { MEMO_SUFFIX, conceptTitleOf, isRecord, noteFile, patchFrontmatter, read
 import { hashOf, writeAtomic } from './fsutil.js'
 import { changesOf, undoOfWrites } from './fileChanges.js'
 import { listNotes, lockedTitleLinks, noteBodies, noteBody, noteLinks, notesLinkingName, writeNoteHead } from './noteList.js'
+import { followNote } from './studyLinks.js'
 import { collectWrites } from './writeLog.js'
 import { listTrash, listTrashIn, restoreFiles, restoreNote, trashFiles, trashNote } from './noteTrash.js'
 import type { Registry } from './registry.js'
@@ -106,6 +107,7 @@ export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: D
     // 이름 바꾸기는 개념노트 제목 바꾸기와 같다 (명세 58): 옛 제목을 별칭으로 남겨 옛 [[링크]]가 끊기지 않고, 잠긴 노트는 423
     const title = patch.title === undefined ? undefined : conceptTitleOf(patch.title.replace(/\s+/g, ' '))
     if (title !== undefined && title.length > 120) throw new WorkbenchError(400, t('이름은 120자까지', 'Names are up to 120 characters'))
+    const was = title === undefined ? '' : readConceptMd(place.lib, doc).meta.title
     patchFrontmatter(place.lib, doc, baseHash, (d, body) => {
       // 본문 첫 줄 「# 옛 제목」도 함께 바꾼다 (명세 83, 개념노트 제목 바꾸기와 같은 길)
       const nextBody = title !== undefined ? retitleConcept(d, doc, title, body) : undefined
@@ -114,6 +116,7 @@ export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: D
       if (patch.review !== undefined) setReview(d, patch.review, nextBody ?? body)
       return nextBody
     })
+    if (title !== undefined) { const at = { kind: 'concept' as const, id: doc }; followNote(place.lib, { from: at, to: at, was, title }) }
     return readDoc(place, rid, doc)
   }
   const wb = place.wbOf(rid)
@@ -124,6 +127,7 @@ export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: D
     ...(patch.locked !== undefined && { locked: patch.locked }),
     ...(patch.review !== undefined && { review: patch.review }),
   }, baseHash)
+  if (patch.title !== undefined) followNote(place.lib, { from: { kind: 'note', rid, file: row.file }, to: { kind: 'note', rid, file: next.file }, was: row.title, title: next.title })
   return readDoc(place, rid, next.file)
 }
 

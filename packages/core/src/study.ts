@@ -1,5 +1,7 @@
-/** 공부 주제의 종류와 장 상태 (11/10, 라이브러리 study/<id>.yaml). 화면이 zod 없이 쓰게 계약 밖에 둔다 */
-export const STUDY_KINDS = ['책', '강의'] as const
+import { appLinkTarget, type NoteLinkTarget } from './note-links.js'
+
+/** 공부 주제의 종류와 장 상태 (11/10, 라이브러리 study/<id>.yaml). 모음은 책이나 강의 없이 노트와 작업물로 하는 공부다 (명세 175). 화면이 zod 없이 쓰게 계약 밖에 둔다 */
+export const STUDY_KINDS = ['책', '강의', '모음'] as const
 export const STUDY_STATES = ['아직', '읽는 중', '끝'] as const
 
 /** 주제 설명의 칸 (명세 181). 화면에 보이는 차례 그대로이고, why(계기)는 적은 주제에서만 보인다 */
@@ -39,4 +41,11 @@ export function studyOutput(url: string | undefined): { rid: string; id: string 
   const m = /^#\/r\/([^/?#]+)\/outputs\/([^/?#]+)$/.exec(url ?? '')
   if (!m) return null
   try { return { rid: decodeURIComponent(m[1]!), id: decodeURIComponent(m[2]!) } } catch { return null }
+}
+
+/** 장의 「읽을 것」에 더한 노트 (명세 175 PR 3): 이름과 앱 주소(`{text, url}`)로 적는다. 라이브러리의 개념노트와 프로젝트의 노트만 */
+export type StudyNoteTarget = Extract<NoteLinkTarget, { kind: 'concept' | 'note' }>
+export function studyNote(url: string | undefined): StudyNoteTarget | null {
+  const to = url?.startsWith('#') ? appLinkTarget(url) : undefined
+  return to?.kind === 'concept' || to?.kind === 'note' ? to : null
 }
