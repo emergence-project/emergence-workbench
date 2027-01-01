@@ -111,7 +111,7 @@ export function studyChapterText(b: StudyBook, i: number, problems: readonly Stu
     ...part(`Do (${doneOf(c.do)})`, c.do.map((d) => `${box(d.done)} ${studyItemText(d.text)}`)),
     ...part(`Outputs made for this chapter (${made.length})`, made),
     ...part(`Notes (${c.concepts.length}: missing ${n('missing')} · study note ${n('study note')} · empty ${n('empty')} · draft ${n('draft')} · checked ${n('checked')})`,
-      c.concepts.map((x, j) => `${box(x.done)} ${x.id}: ${states[j]}${states[j] === 'draft' && x.checked === 'changed' ? ' (changed after the user checked it)' : ''}`)),
+      c.concepts.map((x, j) => `${box(x.done)} ${x.id}: ${states[j]}${states[j] === 'draft' && x.checked === 'changed' ? ' (changed after the user checked it)' : ''}${x.copy ? `, being revised in the study note ${x.copy}` : ''}`)),
     ...part(`Problems for this chapter (${problems.length})`, problems.map(problemLine)),
   ].join('\n')
 }
