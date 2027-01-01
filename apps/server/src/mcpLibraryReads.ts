@@ -3,7 +3,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { ConceptBrief } from '@rw/core/contract/concepts'
-import { studyBrief, studyItemText, studyNote, studyOutput } from '@rw/core'
+import { studyBrief, studyItemText, studyNote, studyOfPlace, studyOutput } from '@rw/core'
 import { StudyBook, StudyBooks, type StudyBookRow, type StudyConcept, type StudyRead } from '@rw/core/contract/study'
 import { StudyProblems, type StudyProblem } from '@rw/core/contract/studyProblems'
 import type { Text } from './mcp.js'
@@ -99,7 +99,7 @@ const problemLine = (p: StudyProblem) => `- ${p.q.replace(/\s+/g, ' ').slice(0, 
 export function studyChapterText(b: StudyBook, i: number, problems: readonly StudyProblem[] = []): string {
   const c = b.chapters[i]
   if (!c) return UNEXPECTED
-  const read = c.read.filter((r) => !studyOutput(r.url)), made = c.read.flatMap((r) => { const o = studyOutput(r.url); return o ? [`- ${r.label} (project ${o.rid}, output ${o.id})`] : [] })
+  const read = c.read.filter((r) => !studyOutput(r.url)), made = c.read.flatMap((r) => { const o = studyOutput(r.url); const own = o && studyOfPlace(o.rid); return o ? [`- ${r.label} (${own ? `owned by study topic ${own}: study/${own}/outputs/${o.id}/ in the library, project ${o.rid} in output_list` : `project ${o.rid}`}, output ${o.id})`] : [] })
   const states = c.concepts.map(noteState)
   const n = (s: string) => states.filter((x) => x === s).length
   const part = (head: string, l: string[]) => (l.length ? ['', `## ${head}`, ...l] : [])

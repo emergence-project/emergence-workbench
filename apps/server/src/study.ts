@@ -263,8 +263,8 @@ export function createStudy(lib: string | undefined, input: NewStudyBookBody, mo
   // 'list'는 목록 화면의 주소라 주제의 id로 쓰지 않는다
   const taken = new Set(['list', ...listStudy(root).books.map((b) => b.id)])
   let id = studySlug(book.title, taken)
-  // 주제 파일만 지우고 남은 문제 파일을 새 주제가 이어받지 않게
-  while (fs.existsSync(problemsFile(root, id))) id = studySlug(book.title, taken.add(id))
+  // 주제 파일만 지우고 남은 문제 파일이나 작업물 폴더를 새 주제가 이어받지 않게
+  while (fs.existsSync(problemsFile(root, id)) || fs.existsSync(path.join(dir(root), id))) id = studySlug(book.title, taken.add(id))
   fs.mkdirSync(dir(root), { recursive: true })
   writeAtomic(studyFile(root, id), dump(book))
   return { id }
@@ -360,6 +360,24 @@ export function setStudyState(lib: string | undefined, id: string, input: StudyS
   if (ch.state === input.state) return
   ch.state = input.state
   if (input.state !== '아직') studiedToday(ch)
+  writeAtomic(file, dump(b))
+}
+
+/** 작업물을 둘 장 (0부터). title은 화면에 보이던 장의 제목으로, 그새 장이 바뀌었으면 409 */
+export interface StudySpot { chapter: number; title?: string }
+function spotOf(lib: string | undefined, id: string, at: StudySpot) {
+  const opened = openStudy(lib, id), ch = opened.b.chapters[at.chapter]
+  if (!ch || (at.title !== undefined && ch.title !== at.title)) throw new ConflictError(t('그새 목차가 바뀌었습니다. 다시 읽고 골라 주세요', 'The outline changed meanwhile. Read it again and pick'), hashOf(opened.text))
+  return { ...opened, ch }
+}
+/** 파일을 쓰기 전에: 그 장이 있는지 */
+export const checkSpot = (lib: string | undefined, id: string, at: StudySpot): void => { spotOf(lib, id, at) }
+/** 장에 작업물의 이름과 주소를 더한다 (2027-01-01). 이미 있으면 그대로다. 만든 것이라 체크한 것으로 적는다: 읽을 것에 남은 수로 세지 않는다 */
+export function linkOutput(lib: string | undefined, id: string, at: StudySpot, o: { text: string; url: string }): void {
+  const { file, b, ch } = spotOf(lib, id, at)
+  if (ch.read.some((r) => r.url === o.url)) return
+  ch.read.push({ ...o, done: true })
+  studiedToday(ch)
   writeAtomic(file, dump(b))
 }
 

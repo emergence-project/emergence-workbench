@@ -10,6 +10,7 @@ import { savedState } from '../fileHistory.js'
 import { listNotes } from '../noteList.js'
 import { archiveStudy, checkStudy, createStudy, listStudy, listStudyTrash, readStudy, restoreStudy, saveStudy, setStudyState, studyFile, trashStudy } from '../study.js'
 import { createStudyNote } from '../studyNotes.js'
+import { uploadToStudy } from '../studyOutputs.js'
 import { addProblems, addTry, readProblems, removeProblem, removeSet, renameSet, saveProblem } from '../studyProblems.js'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
@@ -33,6 +34,15 @@ export function registerStudy(app: FastifyInstance, ctx: RouteContext): void {
     const made = createStudyNote(lib(), ix, req.params.id, parseBody(C.NewStudyNoteBody, req.body).concept)
     ix?.invalidate()
     return made
+  })
+  /** 장에 파일 올리기 (사용자만, 2027-01-01): 파일 내용 그대로(application/octet-stream), ?name=파일 이름 &chapter=장의 차례(0부터) &title=그 장의 제목 */
+  app.put<{ Params: { id: string }; Querystring: { name?: string; chapter?: string; title?: string }; Body: Buffer }>('/api/library/study/:id/files', { bodyLimit: 200 * 1024 * 1024, ...replies(C.StudyBook) }, async (req): Promise<C.StudyBook> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('파일은 사용자가 화면에서 올립니다. 에이전트는 output_add로 건넵니다', 'The user uploads files on the screen. An agent hands them over with output_add'))
+    const chapter = Number(req.query.chapter || NaN)
+    if (!Number.isInteger(chapter) || chapter < 0) throw new WorkbenchError(400, t('파일을 둘 장을 골라 주세요', 'Pick a chapter for the file'))
+    uploadToStudy(lib(), req.params.id, { chapter, ...(req.query.title !== undefined && { title: req.query.title }) }, req.query.name ?? '', Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0))
+    await ctx.conceptIndex()?.ready()
+    return read(req.params.id)
   })
   app.get<{ Params: { id: string } }>('/api/library/study/:id', replies(C.StudyBook), async (req): Promise<C.StudyBook> => {
     await ctx.conceptIndex()?.ready()

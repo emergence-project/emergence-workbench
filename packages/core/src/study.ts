@@ -35,12 +35,23 @@ export function chapterPlace(chapters: readonly { group?: string }[], at: number
 export const STUDY_MAIN_REF = '주교재'
 export const STUDY_REF_USES = [STUDY_MAIN_REF, '목차의 근거', '문제', '보충'] as const
 
-/** 장에 이은 작업물 (명세 181 PR 3): 「읽을 것」의 주소가 앱의 작업물 주소(#/r/<프로젝트>/outputs/<작업물>)인 항목. 새 칸을 두지 않아 옛 앱에서도 이름과 주소로 남는다 */
-export const studyOutputUrl = (rid: string, id: string) => `#/r/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(id)}`
+/** 공부 주제가 직접 가진 작업물(라이브러리 study/<주제>/outputs/)의 곳: 작업물 API의 rid 자리에 프로젝트 id 대신 넣는다 (2027-01-01) */
+export const studyPlaceOf = (topic: string) => `_study:${topic}`
+/** 그 곳이 공부 주제면 주제의 id */
+export const studyOfPlace = (rid: string): string | undefined => /^_study:([a-z0-9][a-z0-9-]{0,80})$/.exec(rid)?.[1]
+
+/**
+ * 장에 이은 작업물 (명세 181 PR 3): 「읽을 것」의 주소가 앱의 작업물 주소인 항목. 새 칸을 두지 않아 옛 앱에서도 이름과 주소로 남는다.
+ * 프로젝트의 것은 #/r/<프로젝트>/outputs/<작업물>, 공부 주제의 것은 #/library/study/<주제>/file/<작업물>이다 (옛 앱은 뒤의 주소로 그 주제를 연다)
+ */
+export function studyOutputUrl(rid: string, id: string): string {
+  const topic = studyOfPlace(rid)
+  return topic ? `#/library/study/${topic}/file/${encodeURIComponent(id)}` : `#/r/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(id)}`
+}
 export function studyOutput(url: string | undefined): { rid: string; id: string } | null {
-  const m = /^#\/r\/([^/?#]+)\/outputs\/([^/?#]+)$/.exec(url ?? '')
+  const own = /^#\/library\/study\/([a-z0-9][a-z0-9-]{0,80})\/file\/([^/?#]+)$/.exec(url ?? ''), m = own ?? /^#\/r\/([^/?#]+)\/outputs\/([^/?#]+)$/.exec(url ?? '')
   if (!m) return null
-  try { return { rid: decodeURIComponent(m[1]!), id: decodeURIComponent(m[2]!) } } catch { return null }
+  try { return { rid: own ? studyPlaceOf(m[1]!) : decodeURIComponent(m[1]!), id: decodeURIComponent(m[2]!) } } catch { return null }
 }
 
 /** 장의 「읽을 것」에 더한 노트 (명세 175 PR 3): 이름과 앱 주소(`{text, url}`)로 적는다. 라이브러리의 개념노트와 프로젝트의 노트만 */
