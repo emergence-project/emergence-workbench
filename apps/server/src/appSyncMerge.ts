@@ -171,7 +171,7 @@ async function fetchTheirs(root: string, dir: string, branch: string, ref: strin
  * clone의 origin/main은 부르는 쪽(syncClone)이 앱 저장소의 것으로 맞춰 둔다. 앱 저장소의 잠금 안에서 부른다.
  * landed = main에 합쳐진 앞 PR의 끝 커밋. 브랜치가 아직 그 커밋이면 병합 커밋을 만들지 않고 main에서 새로 시작한다 (squash로 합치면 커밋이 main의 조상이 아니다)
  * branch = 이 대화의 브랜치. GitHub의 그 브랜치에 다른 곳에서 올린 커밋이 있으면 main에 이어 병합한다 (1/2 피드백 「app_submit」).
- * main이 먼저다: 그쪽이 품은 옛 main이 지금 main의 조상이 되어, 보호하는 파일이 지금 main의 글로 합쳐진다. main과 부딪히면 그 병합만 열고 그 커밋은 다음에 받는다.
+ * main이 먼저다: 그쪽이 품은 옛 main이 지금 main의 조상이 되어, 보호하는 파일이 지금 main의 글로 합쳐진다. main과도 그 커밋과도 부딪히면 main의 병합만 열고 그 커밋은 다음에 받는다.
  * 두 병합을 모두 계산한 뒤 한 번에 쓴다: 보호하는 파일에 지금 main의 글이 아닌 것을 잠깐도 쓰지 않는다 (1/2 독립 검토)
  */
 export async function mergeMain(root: string, dir: string, landed?: string, branch?: string): Promise<Merged> {
@@ -190,6 +190,12 @@ export async function mergeMain(root: string, dir: string, landed?: string, bran
     if (side === 'theirs') {
       const name = `origin/${branch}`, one = await join(root, head, main, 'origin/main'), same = { at: head, main, made, merging: !!merging }
       const done = (r: Merged, state: NonNullable<Merged['theirs']>['state']): Merged => ({ ...r, ...guard, theirs: { state, commits } })
+      if (one.conflicts.length) {
+        // 그쪽이 main과의 충돌을 이미 풀어 올렸을 수 있다: 그 커밋이 깨끗이 합쳐지면 그 위에 main을 병합해, 푼 충돌을 다시 열지 않는다
+        const two = await join(root, head, tip, name)
+        const r = two.conflicts.length ? undefined : await mergeInto(root, dir, { ...same, head: two.to, from: main, name: 'origin/main' })
+        if (r && r.state !== 'guarded') return done(r, ['merged', 'already', 'conflict'].includes(r.state) ? 'merged' : 'stopped')
+      }
       const r = one.conflicts.length
         ? await mergeInto(root, dir, { ...same, head, from: main, name: 'origin/main' })
         : await mergeInto(root, dir, { ...same, head: one.to, from: tip, name })

@@ -42,10 +42,12 @@ export async function remoteSide(dir: string, branch: string, tip: string): Prom
   if (known.includes(tip)) return 'own'
   // 한때 이 폴더에 있었지만 지금 브랜치에도 main에도 없는 커밋
   const only = async (...from: string[]) => (await git(dir, ['rev-list', ...from, '--not', 'HEAD', 'refs/remotes/origin/main'])).split('\n').filter(Boolean)
-  const gone = new Set(await only(...known.filter(Boolean), `--glob=${REWOUND}/*`))
+  const gone = new Set(await only(...known.filter(Boolean), `--glob=${REWOUND}/*`, `--glob=${UNMERGED}/*`))
   return gone.size && (await only(tip)).some((c) => gone.has(c)) ? 'undone' : 'theirs'
 }
 
+/** 사용자가 되돌린, 열려 있던 병합의 커밋 */
+const UNMERGED = 'refs/unmerged'
 const COMMITS = 10
 /** from에 없고 tip에만 있는 커밋을 「이름 지은이: 제목」으로 (새것부터). main에서 온 커밋은 뺀다 */
 export async function newCommits(at: string, from: string, tip: string): Promise<string[]> {
@@ -119,10 +121,12 @@ export async function worktreeRestore(dir: string, snap: Snap): Promise<number> 
   // 폴더 속 git 저장소는 내용을 남겨 둘 수 없다: 반쯤 지우다 멈추지 않게 먼저 거절한다
   if (added.some((f) => fs.lstatSync(path.join(dir, f), { throwIfNoEntry: false })?.isDirectory())) throw new WorkbenchError(409, t('작업 폴더 안에 새로 생긴 다른 git 저장소가 있어 파일을 되돌릴 수 없습니다', 'Files cannot be restored: another git repository was created inside the work folder'))
   const who = { GIT_AUTHOR_NAME: 'Emergence Workbench', GIT_AUTHOR_EMAIL: 'workbench@localhost', GIT_COMMITTER_NAME: 'Emergence Workbench', GIT_COMMITTER_EMAIL: 'workbench@localhost' }
-  // 열린 병합을 되돌리면 그 병합하던 커밋도 되돌린 것이다: app_sync가 다시 들이지 않게 함께 남긴다 (remoteSide)
-  const merging = await git(dir, ['rev-parse', '--verify', '-q', 'MERGE_HEAD'], { timeout: GIT_TIMEOUT.read }).catch(() => '')
-  const kept = await git(dir, ['commit-tree', now.tree, '-p', now.head, ...(merging ? ['-p', merging] : []), '-m', 'Before rewind'], { env: who })
-  await git(dir, ['update-ref', `${REWOUND}/${new Date().toISOString().replace(/[:.]/g, '-')}-${kept.slice(0, 8)}`, kept])
+  const kept = await git(dir, ['commit-tree', now.tree, '-p', now.head, '-m', 'Before rewind'], { env: who })
+  const name = `${new Date().toISOString().replace(/[:.]/g, '-')}-${kept.slice(0, 8)}`
+  await git(dir, ['update-ref', `${REWOUND}/${name}`, kept])
+  // 열린 병합을 되돌리면 그 병합하던 커밋도 되돌린 것이다: app_sync가 다시 들이지 않게 적어 둔다 (remoteSide). 덮어 올려도 되는지 보는 refs/rewound에는 섞지 않는다
+  const merging = await git(dir, ['rev-parse', '--verify', '-q', 'MERGE_HEAD^{commit}'], { timeout: GIT_TIMEOUT.read }).catch(() => '')
+  if (merging) await git(dir, ['update-ref', `${UNMERGED}/${name}`, merging])
   // 그 뒤에 생긴 파일은 지우고, 나머지는 그때 내용으로 쓴다
   const write = (tree: string) => withIndex(dir, async (env) => {
     await git(dir, ['read-tree', tree], { env })
