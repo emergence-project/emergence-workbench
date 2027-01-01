@@ -40,9 +40,16 @@
 /* 까닭이 긴 노트는 이름 아래에 적는다 */
 .mv-block > p { margin: 0; padding-left: calc(var(--sp-4) + var(--sp-2)); font-size: var(--fs-xs); }
 .mv-undo { margin-right: auto; align-self: center; font-size: var(--fs-sm); }
+/* 사본을 반영할 때 바뀌는 글 (MoveText.tsx) */
+.mv-text { min-width: 0; overflow-wrap: anywhere; }
+.mv-text > :first-child { margin-top: 0; }
+.mv-text > .mv-same { margin: var(--sp-1) 0; font-size: var(--fs-xs); }
+.mv-text .katex-display, .mv-text table { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+.mv-seen { align-self: flex-start; flex: none; }
 /* 좁은 화면(폰): 받는 곳 위 · 바뀌는 것 아래 */
 @media (max-width: 720px) {
   .mv-two { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); height: min(560px, 60vh); }
+  .mv-two:has(.mv-text) { grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); }
   .mv-left { border-right: 0; border-bottom: 1px solid var(--line); }
   .mv-right { padding: var(--sp-3); }
   .mv-place { grid-template-columns: minmax(0, 1fr); }

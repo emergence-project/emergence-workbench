@@ -18,6 +18,7 @@ code:
   - apps/web/src/MoveNotes.tsx
   - apps/server/src/canon.ts
   - apps/web/src/MoveNote.tsx
+  - apps/web/src/MoveText.tsx
   - apps/web/src/MoveTopic.tsx
   - apps/server/src/topicMove.ts
   - apps/server/src/noteMove.ts
@@ -41,6 +42,7 @@ code:
   - 「운영 문서」의 폴더를 고르면 노트가 그 프로젝트의 [운영 문서](#/about/project/rules)가 됩니다(12/29, 명세 158). 창은 없어지는 확인(✓)과 「나온 작업」, 끊기는 링크, 휴지통에 남는 그림을 먼저 보입니다. 이 노트로 가던 링크는 고치지 않습니다. 닫지 않은 기록이 있으면 옮기지 않습니다. 남은 노트 폴더는 휴지통에 15일 둡니다. 이 일은 사용자만 합니다.
 - 정본이 아닌 프로젝트 Markdown 노트를 이 프로젝트의 주제로 옮길 때는 버튼이 둘입니다(명세 156). 「옮기기」는 자리만 바꾸고, 「옮기고 확인함」은 「확인함」을 함께 적어 정본으로 만듭니다. 지금 있는 주제를 고르면 자리는 그대로이고 「확인함으로 표시」만 됩니다.
 - 작업의 「읽을 글」에서 「정본으로 옮기기」를 누르면 같은 창이 이 프로젝트의 주제만 보이고, 버튼은 「옮기고 확인함」 하나입니다. 노트를 여럿 고를 때는 오른쪽 칸에서 옮길 노트를 고릅니다.
+- 개념노트의 사본인 [공부 노트](#/about/knowledge/study)를 옮길 때는 원래 개념노트가 맨 위에 골라져 있습니다. 오른쪽에 바뀌는 글이 보이고, 버튼은 「반영하고 확인함」 하나입니다. 반영하면 없어지는 블록을 쓰는 노트는 「끊기는 링크」에 보입니다. 다른 곳으로는 옮기지 않습니다.
 - 창의 오른쪽은 옮기기 전에 바뀌는 것을 보입니다: 링크를 고칠 노트, 함께 옮기는 그림과 기록, 끊기는 링크와 그 까닭.
 - 개념노트를 프로젝트로 옮기면 연구노트가 되고, 프로젝트 노트를 라이브러리로 옮기면 개념노트가 됩니다.
 - 링크의 보이는 글은 그대로이고 가리키는 곳만 바뀝니다. 같은 프로젝트의 노트끼리는 `[[이름]]`으로, 다른 프로젝트나 라이브러리에서 프로젝트 노트로는 앱 주소로 잇습니다.
@@ -122,6 +124,7 @@ code:
   - Picking a folder under "Operating documents" turns the note into an [operating document](#/about/project/rules) of that project (12/29, spec 158). The dialog first shows what is lost (the review ✓ and "From task"), the links that break, and the figures left in the trash. Links to this note are not changed. A note with open records does not move. The rest of the note folder stays in the trash for 15 days. Only the user can do this.
 - When a project Markdown note that is not canonical goes to a topic of this project, the dialog has two buttons (spec 156). "Move" changes only the place. "Move and mark reviewed" also marks the note as reviewed, which makes it canonical. Pick the topic the note is already in, and the note stays there and is only marked as reviewed.
 - "Move to canon" in the "Reading" of a task opens the same dialog with only the topics of this project and only the button "Move and mark reviewed". To move several notes, pick them on the right side.
+- For a [study note](#/about/knowledge/study) that is a copy of a concept note, that concept note is picked at the top. The right side shows the text that changes, and the only button is "Apply and mark reviewed". Notes that use a block the new text no longer has show under "Links that break". The copy does not move anywhere else.
 - The right side shows what changes before the move: the notes whose links change, the figures and records that move with the note, and the links that break, with the reason.
 - A concept note moved to a project becomes a research note. A project note moved to the library becomes a concept note.
 - The shown text of a link stays; only its target changes. Notes of the same project link by `[[name]]`; from another project or the library, a link to a project note uses the app address.
