@@ -4,6 +4,7 @@ import { LIBRARY_RID } from '@rw/core'
 import { api, type LibraryInfo, type ResearchApi } from './api'
 import { reread, useAutosave } from './autosave'
 import { DraftOffer } from './DraftOffer'
+import { useSaverMerge } from './textMerge'
 import { ConceptEditor } from './ConceptEditor'
 import { STATUS_NAME } from './KnowledgeMap'
 import { useNoteSections } from './MarkdownNote'
@@ -19,6 +20,7 @@ import { t } from './i18n'
 import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { ConflictBanner } from './parts/ConflictBanner'
 import { PaneHead } from './parts/PageHead'
 
 /** 머리말(--- … ---)과 본문을 나눈다. 머리말은 이 화면에서 고치지 않고 그대로 붙여 저장한다 */
@@ -60,6 +62,9 @@ export function PaperNoteMd({ id, info, rid, rapi, tocOwner = null, onChanged, o
     onSaved: () => onChanged(),
     onError: (e) => setError(e.message),
   })
+  // 편집기는 열 때의 글을 쥐고 있어, 닫고 병합한 글을 보인다
+  const merge = useSaverMerge(saver, state, { rid: LIBRARY_RID, path: paperNoteFile(id), title: note?.title ?? id, chip: { kind: 'paper' },
+    read: () => api.readLibraryNote('paper', id).then((d) => ({ text: d.content, hash: d.hash })), show: (text) => { setLoaded(splitPaperNote(text)); setEditing(false) } })
   const read = useCallback((discard = false) => reread(saver, () => api.readLibraryNote('paper', id), (d) => {
     saver.load(d.content, d.hash); setLoaded(splitPaperNote(d.content)); setError(null)
     if (discard) setEditing(false) // 편집기는 열 때의 글을 쥐고 있어, 닫아야 다시 읽은 글로 연다
@@ -93,10 +98,7 @@ export function PaperNoteMd({ id, info, rid, rapi, tocOwner = null, onChanged, o
             ? <IconButton on data-ui="다 고침" data-tip={t('보기로', 'View')} aria-label={t('보기로', 'View')} onClick={() => void done()}>{Icon.eye}</IconButton>
             : <IconButton data-ui="고치기" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} disabled={!loaded} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>}
         </PaneHead>
-        {state === 'conflict' && (
-          <Banner danger>{t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
-            <span className="sp" /><Button onClick={() => void read(true)}>{t('파일 다시 읽기', 'Reload file')}</Button></Banner>
-        )}
+        {state === 'conflict' && <ConflictBanner c={{ merge, text: () => saver.text, reload: () => void read(true) }} />}
         <DraftOffer saver={saver} hidden={editing} onRestore={(d) => { saver.restore(d); setLoaded(splitPaperNote(d.text)); setEditing(true) }} />
         {error && <Banner danger>{error}</Banner>}
         {/* 버전 기록에서 커밋을 고르면 본문 대신 그 버전과 바뀐 곳 (연구노트 · 개념노트와 같은 부품) */}
