@@ -153,6 +153,6 @@ export function fixture(files: Record<string, string> = {}) {
   const stopped: number[] = []
   const text = async (docs: { file(p: string): Promise<{ text: string | null } | null> }, p: string) => (await docs.file(p))!.text!
   const hash = async (docs: { file(p: string): Promise<{ text: string | null } | null> }, p: string) => sha256(await text(docs, p))
-  return { tmp, root, origin, base, config, st, work, claims, claim, sent, made, links, rows, say, answer, start, computer, stopped, mainChanged, recorded, onMain, text, hash, g, put, clean: () => fs.rmSync(tmp, { recursive: true, force: true }) }
+  return { tmp, root, origin, base, config, st, work, claims, claim, sent, made, links, rows, say, answer, start, computer, stopped, mainChanged, recorded, onMain, text, hash, g, put, /** 뒤에서 도는 git이 아직 쓰는 중이면 ENOTEMPTY가 난다: 잠깐 뒤 다시 지운다 */ clean: () => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) }
 }
 export type Fixture = ReturnType<typeof fixture>
