@@ -2,6 +2,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 const FILE = 'workbench/notes/kempe-recoloring/note.md'
+/** 확인된 노트(해결). 이름으로 고른다: 목록은 수정 시각의 차례인데, 예제는 노트를 한꺼번에 복사해 그 차례가 컴퓨터마다 다르다 (1/1) */
+const SOLVED = 'workbench/topics/kempe/degree-five/main.tex'
 
 async function call(base, url, init) {
   const res = await fetch(base + url, init)
@@ -10,7 +12,7 @@ async function call(base, url, init) {
 const post = (base, url, payload) => call(base, url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
 
 /**
- * 본문 문단 하나에 한 문장을 덧붙이고, 그 뒤에 새 문단 하나를 넣고, 다른 절 문단에 낱말 하나를 더한다. 확인된 노트(해결)가 있으면 쓰기 시도 하나.
+ * 본문 문단 하나에 한 문장을 덧붙이고, 그 뒤에 새 문단 하나를 넣고, 다른 절 문단에 낱말 하나를 더한다. 확인된 노트(해결)에는 제안 하나. 하나라도 넣지 못하면 까닭을 돌려준다.
  * chat을 주면 그 대화의 차례로 쓰고, 이어서 대화 밖의 고침 하나를 더 넣는다 (묶음 둘, 12/23)
  */
 export async function seedAgentEdits(base, rid, lang, chat, { heading: withHeading = false } = {}) {
@@ -38,15 +40,15 @@ export async function seedAgentEdits(base, rid, lang, chat, { heading: withHeadi
     if (w2.status !== 200) return `둘째 고침을 쓰지 못함 ${w2.status}`
   }
   const notes = await call(base, `api/researches/${encodeURIComponent(rid)}/notes`)
-  const solved = (notes.body?.notes ?? []).find((n) => n.status === 'solved' && n.file !== FILE)
-  if (solved) {
-    const r = await call(base, `api/researches/${encodeURIComponent(rid)}/manuscript/part?file=${encodeURIComponent(solved.file)}`)
-    const text = r.body?.content ?? ''
-    const old = text.split('\n').find((l) => l.trim().length > 8 && !/^[%#-]/.test(l.trim()))
-    const w3 = old && await post(base, 'api/agent-edits/write', { target: { kind: 'note', rid, file: solved.file }, baseHash: r.body.hash, edits: [{ old, new: `${old} ` }], agent: 'claude-code', summary: lang === 'en' ? 'Fix a typo in the proof' : '증명의 오타 고치기' })
-    if (w3 && w3.status !== 200) return `확인된 노트의 고침을 쓰지 못함 ${w3.status}`
-  }
-  return null
+  const solved = (notes.body?.notes ?? []).find((n) => n.file === SOLVED)
+  if (solved?.status !== 'solved') return `확인된 노트가 없음: ${SOLVED} (${solved?.status ?? `목록 ${notes.status}에 없음`})`
+  const r = await call(base, `api/researches/${encodeURIComponent(rid)}/manuscript/part?file=${encodeURIComponent(SOLVED)}`)
+  if (r.status !== 200) return `확인된 노트를 읽지 못함 ${r.status}`
+  const old = r.body.content.split('\n').find((l) => l.trim().length > 8 && !/^[%#-]/.test(l.trim()))
+  if (!old) return '확인된 노트에 고칠 줄 없음'
+  const w3 = await post(base, 'api/agent-edits/write', { target: { kind: 'note', rid, file: SOLVED }, baseHash: r.body.hash, edits: [{ old, new: `${old} ` }], agent: 'claude-code', summary: lang === 'en' ? 'Fix a typo in the proof' : '증명의 오타 고치기' })
+  if (w3.status !== 200) return `확인된 노트의 고침을 쓰지 못함 ${w3.status}`
+  return w3.body.suggested === 1 ? null : `확인된 노트의 고침이 제안 하나가 되지 않음: ${JSON.stringify(w3.body)}`
 }
 
 /** 긴 문단 하나를 통째로 다시 쓴다 (12/28 피드백): 「수정 검토」 칸에서 이전 글과 새 글이 끝까지 보이는지 본다. 새 글은 LONG_END로 끝난다 */
