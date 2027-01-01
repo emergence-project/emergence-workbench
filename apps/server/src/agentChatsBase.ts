@@ -186,6 +186,8 @@ export abstract class AgentChatsBase {
   protected specMerge(_c: Stored, _risk: MergeRisk): Promise<Cleared | undefined> { return Promise.resolve(undefined) }
   /** 앱 저장소의 PR을 읽고 닫는 곳 (prClose.ts, 길이 정한다). 없으면 pr_close는 닫지 않는다 */
   closePrs?: import('./prClose.js').ClosePrs
+  /** 앱 저장소의 PR에 댓글을 다는 곳 (prComment.ts). 없으면 pr_comment는 올리지 않는다 */
+  commentPrs?: import('./prComment.js').CommentPrs
 
   /** 그 대화의 실행기 */
   protected runnerFor(c: Stored): AgentRunner { return this.otherRunner(c.agent) ?? this.deps.runner }

@@ -370,6 +370,8 @@ export const DEFAULT_SCREENS = [
   ['agent-ask-heavy', '#/agent/{done}', '답할 카드'],
   // 보호 경로 카드 (12/27 시안 protected-once): 한 번 허락 옆에 PR을 합칠 때까지 그 파일을 묻지 않는 단추 (shots.mjs)
   ['agent-ask-protected', '#/agent/{done}', '답할 카드'],
+  // PR 댓글 카드 (2027-01-02 시안 pr-comment-a-press): 받는 PR과 글 전문, 「댓글 올리기」 한 번 (shots.mjs)
+  ['agent-ask-comment', '#/agent/{done}', '답할 카드'],
   // 확정 카드 (12/23 명세 95): 비공개 저장소(설명 없는 커밋 하나) · 브랜치만 올리기(12/31, 열린 PR 있음) · 공개 저장소(문장을 쳐야 켜짐) · 답한 뒤의 줄 (shots.mjs)
   ['agent-confirm-card', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-push', '#/agent/{done}', '확정할 것'],

@@ -408,14 +408,31 @@ describe('github_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 
   const run = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' }).toString().trim()
   const repoAt = (name: string, url: string) => { const d = fs.mkdtempSync(path.join(tmp, `${name}-`)); execFileSync('git', ['init', '-q', '-b', 'main', d]); run(d, 'remote', 'add', 'origin', url); return d }
 
-  it('허락 목록: 하위 명령은 일곱 가지 읽기뿐이고 인자는 서버가 짠다. 바꾸는 gh · 옵션 · 다른 낱말은 계약이 받지 않는다', () => {
+  it('pr-comments: 댓글 · 검토 · 코드 줄의 의견을 쓴 차례대로, 쓴 사람과 함께 보인다. 길면 새 글을 남긴다 (1/2)', async () => {
+    const dir = repoAt('gh-said', 'https://github.com/example/app.git'), targets: RepoTarget[] = [{ kind: 'app', dir }]
+    const row = (o: object) => JSON.stringify({ as: 'OWNER', by: 'me', ...o })
+    const calls: string[][] = []
+    const gh = (first: string): RepoGh => async (_dir, args) => {
+      calls.push(args)
+      const at = args[2]!
+      return at.includes('/issues/') ? `${row({ at: '2027-01-02T03:00:00Z', body: first })}\n` : at.includes('/reviews') ? `${row({ at: '2027-01-02T01:00:00Z', on: 'review APPROVED', body: '' })}\n${row({ at: '2027-01-02T01:30:00Z', on: 'review COMMENTED', body: '' })}\n`
+        : `${row({ at: '2027-01-02T02:00:00Z', by: null, as: 'NONE', on: 'a.ts:7', body: '여기' })}\n`
+    }
+    expect((await centralGh(targets, { what: 'pr-comments', number: 3 }, gh('끝'))).text).toBe('--- 2027-01-02T01:00:00Z · me (OWNER) · review APPROVED\n\n--- 2027-01-02T02:00:00Z · (deleted account) (NONE) · a.ts:7\n여기\n--- 2027-01-02T03:00:00Z · me (OWNER)\n끝')
+    expect(calls.every((a) => a[0] === 'api' && !a.includes('-X') && !a.includes('-f'))).toBe(true)
+    expect((await centralGh(targets, { what: 'pr-comments', number: 3 }, gh(`${'가'.repeat(20_000)}끝`))).text.endsWith('끝')).toBe(true)
+    expect(await centralGh(targets, { what: 'pr-comments', number: 3 }, async () => '')).toMatchObject({ ok: true, text: 'No comments.' })
+    expect(await centralGh(targets, { what: 'pr-comments', branch: 'x' }, async () => '')).toMatchObject({ ok: false })
+  })
+
+  it('허락 목록: 하위 명령은 여덟 가지 읽기뿐이고 인자는 서버가 짠다. 바꾸는 gh · 옵션 · 다른 낱말은 계약이 받지 않는다', () => {
     const seen = new Set<string>()
     for (const what of GH_READS) {
       const a = ghArgs({ what, number: 7, branch: 'claude/x' })
       expect(Array.isArray(a), what).toBe(true)
       if (Array.isArray(a)) seen.add(a.slice(0, 2).join(' '))
     }
-    expect([...seen].sort()).toEqual(['pr checks', 'pr list', 'pr view', 'repo view', 'run list', 'run view'])
+    expect([...seen].sort()).toEqual(['api --paginate', 'pr checks', 'pr list', 'pr view', 'repo view', 'run list', 'run view'])
     expect(ghArgs({ what: 'pr-view', number: 7 })).toEqual(['pr', 'view', '7'])
     expect(ghArgs({ what: 'pr-checks', branch: 'claude/x' })).toEqual(['pr', 'checks', 'claude/x'])
     expect(ghArgs({ what: 'pr-list', branch: 'claude/x' })).toEqual(['pr', 'list', '--state', 'open', '--limit', '30', '--head', 'claude/x'])

@@ -179,6 +179,11 @@ export const PrCloseBody = z.object({ number: z.number().int().positive(), why: 
 export const PrClosed = z.object({ number: z.number(), title: z.string(), url: z.string() }).strict()
 export type PrCloseBody = z.infer<typeof PrCloseBody>
 export type PrClosed = z.infer<typeof PrClosed>
+/** 앱 저장소의 PR에 댓글 달기 (pr_comment, 서버 prComment.ts): body = 카드에 그대로 보이고 그대로 올라가는 글 */
+export const PrCommentBody = z.object({ number: z.number().int().positive(), body: z.string().trim().min(1).max(10_000) }).strict()
+export const PrCommented = z.object({ number: z.number(), url: z.string() }).strict()
+export type PrCommentBody = z.infer<typeof PrCommentBody>
+export type PrCommented = z.infer<typeof PrCommented>
 
 // ---------- 피드백 맡기기: 피드백 하나를 앱 고치기 대화에 넘기고, 그 대화가 처리 기록을 앱을 거쳐 적는다 ----------
 

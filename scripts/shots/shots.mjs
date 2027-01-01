@@ -773,12 +773,16 @@ try {
     if (name === 'agent-handed' && done) await showHanded(page, done)
     if (name === 'agent-terminal-result' && done) await showTerminalResult(page, done, options.lang === 'en')
     if (name === 'agent-origin-feedback' && appchat) await showFromFeedback(page, appchat)
-    if ((name === 'agent-ask-dock' || name === 'agent-ask-protected') && done) {
-      // 입력란 위 답할 카드 (11/30 시안 2절 안 A): 끝난 대화에 답할 허락 카드 3개(긴 명령 하나)가 있는 것처럼 대화 응답만 바꾼다. protected는 보호 경로 카드 하나 (12/27)
+    if ((name === 'agent-ask-dock' || name === 'agent-ask-protected' || name === 'agent-ask-comment') && done) {
+      // 입력란 위 답할 카드 (11/30 시안 2절 안 A): 끝난 대화에 답할 허락 카드 3개(긴 명령 하나)가 있는 것처럼 대화 응답만 바꾼다. protected는 보호 경로 카드 하나 (12/27), comment는 PR 댓글 카드 하나 (1/2)
       await page.goto('about:blank') // 바로 앞 agent-background와 같은 주소라 새 문서로 열어야 대화를 다시 받는다
       const at = new Date().toISOString()
       const heredoc = ["python3 -I - <<'EOF'", 'import json, urllib.request', 'text = open("notes/kempe.md").read()', 'rows = [l for l in text.splitlines() if l.startswith("|")]', 'print(json.dumps(rows[:5], ensure_ascii=False))', 'EOF'].join('\n')
-      const asks = name === 'agent-ask-protected' ? [
+      const asks = name === 'agent-ask-comment' ? [
+        { kind: 'ask', at, id: 'shot-ask-comment', tool: 'pr_comment', once: true, critical: 'outside', summary: options.lang === 'en'
+          ? '#7 Draft: keep old notes readable (open)\n\nI read the draft. Two comments:\n\n1. The new format is the same as the old one, so nothing has to move.\n2. Condition 3 cannot be checked by a test. A picture of the screen would do.'
+          : '#7 초안: 옛 노트를 그대로 읽기 (열림)\n\n초안을 읽었습니다. 의견은 둘입니다.\n\n1. 새 저장 형식이 지금 것과 같아 옮길 것이 없습니다.\n2. 완료 조건 3은 시험으로 확인할 수 없습니다. 화면 그림으로 바꾸면 좋겠습니다.' },
+      ] : name === 'agent-ask-protected' ? [
         { kind: 'ask', at, id: 'shot-ask-protected', tool: 'Edit', summary: options.lang === 'en' ? 'Change a protected path: scripts/ci/check-ratchet.mjs' : '보호 경로 고치기: scripts/ci/check-ratchet.mjs', does: 'edit', once: true, untilMerge: true, critical: 'delete' },
       ] : [
         // 에이전트의 설명(told)이 있는 카드: 설명 · 묻는 까닭 아래 명령이 접힌다 (12/23 시안 permit-one-press)
@@ -1949,7 +1953,7 @@ try {
       await page.goto('about:blank')
     }
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name.startsWith('agent-guide-doc') || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-task-') || name.startsWith('agent-setting-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-comment' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name.startsWith('agent-guide-doc') || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-task-') || name.startsWith('agent-setting-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'study-select-chats') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.evaluate(() => localStorage.removeItem('rw-agent-panel-_library')); await page.goto('about:blank') }
     // 부른 이름이 뒤 화면의 중앙 입력란에 쓰다 만 글로 남지 않게 지운다

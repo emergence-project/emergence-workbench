@@ -40,7 +40,7 @@ export const CentralRepos = z.object({ repos: z.array(RepoState), at: z.string()
  * what = 허락 목록의 하나, repo = repo_status 가 보이는 저장소(app · work · 프로젝트 id, 없으면 작업 폴더 · 앱 폴더),
  * number = PR 번호(pr-*) · 실행 id(run-*, 주소의 글이라 숫자로 바꿔 읽는다), branch = 브랜치 이름(-로 시작하지 않는 글자 · 숫자 · . _ / -)
  */
-export const GH_READS = ['pr-list', 'pr-view', 'pr-checks', 'run-list', 'run-view', 'run-log', 'repo-view'] as const
+export const GH_READS = ['pr-list', 'pr-view', 'pr-checks', 'pr-comments','run-list', 'run-view', 'run-log', 'repo-view'] as const
 export const CentralGhQuery = z.object({
   what: z.enum(GH_READS),
   repo: z.string().min(1).max(100).optional(),
