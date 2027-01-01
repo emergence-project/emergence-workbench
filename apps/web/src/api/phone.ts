@@ -1,5 +1,5 @@
 // ---------- 폰에서 보기 (Tailscale로 이 맥의 앱을 내 기기에서 열기, 서버 phone.ts) ----------
-import type { AppTicket, PasskeyOptions, PhoneLinks, PhoneStatus } from '@rw/core/contract/phone'
+import type { AppTicket, PhoneLinks, PhoneStatus } from '@rw/core/contract/phone'
 import { sendSecured } from './appPassword'
 import { json, req, send } from './http'
 
@@ -13,7 +13,8 @@ export const phoneApi = {
   links: () => req('/api/phone/links').then((r) => json<PhoneLinks>(r)),
   cut: (id: string) => req(`/api/phone/links/${encodeURIComponent(id)}`, send('DELETE', {})).then((r) => json<PhoneLinks>(r)),
   removePasskey: (id: string) => req(`/api/phone/passkeys/${encodeURIComponent(id)}`, send('DELETE', {})).then((r) => json<PhoneLinks>(r)),
-  passkeyOptions: (password: string) => req('/api/phone/passkeys/options', sendSecured('POST', {}, password)).then((r) => json<PasskeyOptions>(r)),
+  /** 내용은 지문 등록의 표준 형식이다. 브라우저의 parseCreationOptionsFromJSON이 읽으며 확인한다 */
+  passkeyOptions: (password: string) => req('/api/phone/passkeys/options', sendSecured('POST', {}, password)).then((r) => json<{ options: PublicKeyCredentialCreationOptionsJSON }>(r)),
   addPasskey: (answer: object) => req('/api/phone/passkeys', send('POST', { answer })).then((r) => json<PhoneLinks>(r)),
   off: () => req('/api/phone/off', { method: 'POST' }).then((r) => json<PhoneStatus>(r)),
 }

@@ -115,7 +115,7 @@ function FingerForm({ onClose }: { onClose(): void }) {
     setBusy(true)
     try {
       const { options } = await phoneApi.passkeyOptions(input.value)
-      const made = await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options as unknown as PublicKeyCredentialCreationOptionsJSON) })
+      const made = await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })
       if (!(made instanceof PublicKeyCredential)) throw new Error(t('지문을 등록하지 못했습니다. 다시 해 보세요.', 'Could not register the fingerprint. Try again.'))
       client.setQueryData(qk.phoneLinks, await phoneApi.addPasskey(made.toJSON()))
       flash(t('지문을 등록했습니다', 'Fingerprint registered'))
