@@ -215,6 +215,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // first: 토론을 사회자가 조율하게 되어, 토론의 차례를 말한 한 문장을 바꿈 (12/29 사용자 결정, 명세 168)
   // first: 명세 139가 중앙의 안내에 setting_propose 한 줄을, 고위험 목록에 설정 제안 카드의 파일을 더함 (12/29)
   // mcpDebate: 브랜치만 올릴 때는 confirm_ask를 only "push"로 부른다는 한 문장을 더함 (12/31 피드백)
+  // first: 명세 187이 고위험 목록에 폰의 열쇠와 지문을 다루는 파일을 더함 (1/1)
   // central · app: 사용자가 돌릴 명령은 bash 블록에 적고, 끝나면 앱이 출력을 보낸다는 한 줄(TERMINAL_BRIEF)을 더함 (2027-01-01 피드백)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
@@ -227,7 +228,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '41cb4e054d814201', debate: '97864cd83c76fd52', app: 'd612c65efe397a3a', first: '081da31590178ad1',
+      central: '41cb4e054d814201', debate: '97864cd83c76fd52', app: 'd612c65efe397a3a', first: '9a05a39e8c514233',
       mcpCentral: '7af7b3131ae3366d', mcpApp: 'c578f815c1cada80', mcpDebate: '116cfbe02e713b79', safety: '50c139ba83e0f622',
     })
   })

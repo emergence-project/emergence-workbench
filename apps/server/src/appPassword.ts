@@ -35,6 +35,11 @@ const Stored = z.object({
   failed: z.number().int().min(0), until: z.number().optional(),
 }).strict()
 type Stored = z.infer<typeof Stored>
+/** 틀린 횟수와 기다림의 끝 */
+const Tries = z.object({ failed: z.number().int().min(0), until: z.number().optional() }).strict()
+type Tries = z.infer<typeof Tries>
+/** 횟수를 두는 곳. 설정의 창은 해시와 같은 파일에, 폰의 잠김 화면은 제 파일에 둔다 */
+interface Counter { of(s: Stored): Tries; put(s: Stored, t: Tries): void }
 
 /** 비밀번호 때문에 하지 않은 것. 화면이 까닭(why)으로 창을 고른다 */
 export class PasswordRefused extends WorkbenchError {
@@ -52,6 +57,8 @@ const digest = (password: string, salt: Buffer, n: number): Promise<Buffer> => n
 export class AppPassword {
   private readonly file: string
   private readonly mark: string
+  /** 폰의 잠김 화면에서 틀린 횟수 (명세 187) */
+  private readonly lockFile: string
   private readonly cost: number
   private readonly now: () => number
   /** 확인 · 정하기 · 지우기는 하나씩: 여러 요청이 한꺼번에 와도 틀린 횟수를 건너뛰지 못한다 */
@@ -64,6 +71,7 @@ export class AppPassword {
   constructor(configDir: string, o: { cost?: number; now?: () => number } = {}) {
     this.file = path.join(configDir, 'secrets', 'app-password.json')
     this.mark = path.join(configDir, 'app-password-set')
+    this.lockFile = path.join(configDir, 'secrets', 'app-password-lock.json')
     this.cost = o.cost ?? COST
     this.now = o.now ?? Date.now
   }
@@ -95,6 +103,12 @@ export class AppPassword {
 
   /** 맞으면 돌아오고, 아니면 PasswordRefused를 던진다 */
   check(password: string | undefined): Promise<void> { return this.serial(() => this.verify(password)) }
+
+  /**
+   * 폰의 잠김 화면에서 넣은 비밀번호 (명세 187). 열쇠 없는 누구나 부를 수 있는 곳이라 틀린 횟수를 설정의 창과 따로 센다:
+   * 격리 안의 명령이 계속 틀려도 설정의 창은 기다리지 않는다
+   */
+  unlock(password: string): Promise<void> { return this.serial(() => this.verify(password, this.onLock)) }
 
   /** 잊었을 때 지울 것을 등록한다 */
   keeps(kind: SavedLogin['kind'], store: SavedStore): void { this.stores.set(kind, store) }
@@ -142,11 +156,27 @@ export class AppPassword {
     writeAtomic(this.file, JSON.stringify(s) + '\n', { mode: 0o600 })
   }
 
+  private readonly inHash: Counter = {
+    of: (s) => s,
+    put: (s, { failed, until }) => this.write({ v: 1, n: s.n, salt: s.salt, hash: s.hash, failed, ...(until && { until }) }),
+  }
+  private readonly onLock: Counter = {
+    // 없으면 처음, 읽을 수 없으면 이미 여러 번 틀린 것으로 본다
+    of: () => {
+      try { return Tries.parse(JSON.parse(fs.readFileSync(this.lockFile, 'utf8'))) } catch (e) {
+        return { failed: e instanceof Error && 'code' in e && e.code === 'ENOENT' ? 0 : FREE_TRIES }
+      }
+    },
+    put: (_s, t) => writeAtomic(this.lockFile, JSON.stringify(t) + '\n', { mode: 0o600 }),
+  }
+
   private async save(password: string): Promise<void> {
     fits(password)
     const salt = randomBytes(16)
     const hash = await digest(password, salt, this.cost)
     this.write({ v: 1, n: this.cost, salt: salt.toString('base64'), hash: hash.toString('base64'), failed: 0 })
+    // 새 비밀번호는 잠김 화면에서도 처음부터 센다
+    fs.rmSync(this.lockFile, { force: true })
     this.remember()
   }
 
@@ -155,28 +185,28 @@ export class AppPassword {
   }
 
   /** 기다려야 하면 그 끝. 시계가 뒤로 가도 10분을 넘지 않는다 */
-  private waiting(s: Stored): number | undefined {
+  private waiting(s: Tries): number | undefined {
     const now = this.now()
     return s.until && s.until > now ? Math.min(s.until, now + MAX_WAIT_MS) : undefined
   }
 
-  private async verify(password: string | undefined): Promise<void> {
+  private async verify(password: string | undefined, counter: Counter = this.inHash): Promise<void> {
     const s = this.read()
     if (s === 'none') throw new PasswordRefused({ why: 'unset' }, t('앱 비밀번호를 먼저 정해야 바꿀 수 있습니다. 앱이 도는 컴퓨터의 설정 › 에이전트 › 계정에서 정합니다', 'Set the app password first, in Settings › Agents › Accounts on the computer the app runs on'))
     if (s === 'lost') throw new PasswordRefused({ why: 'lost' }, t('정해 둔 앱 비밀번호를 확인할 수 없습니다. 앱이 도는 컴퓨터의 설정 › 에이전트 › 계정에서 새로 정하세요', 'The saved app password cannot be checked. Set a new one in Settings › Agents › Accounts on the computer the app runs on'))
-    const until = this.waiting(s)
+    const tries = counter.of(s), until = this.waiting(tries)
     if (until) {
-      if (until !== s.until) this.write({ ...s, until })
+      if (until !== tries.until) counter.put(s, { failed: tries.failed, until })
       throw this.wait(until)
     }
     if (!password) throw new PasswordRefused({ why: 'missing' }, t('앱 비밀번호를 넣어 주세요', 'Enter the app password'))
     // 견주기 전에 한 번 틀린 것으로 적는다: 견주는 사이에 앱이 꺼져도 횟수가 남는다
-    const failed = s.failed + 1, ms = waitFor(failed), end = this.now() + ms
-    this.write({ v: 1, n: s.n, salt: s.salt, hash: s.hash, failed, ...(ms > 0 && { until: end }) })
+    const failed = tries.failed + 1, ms = waitFor(failed), end = this.now() + ms
+    counter.put(s, { failed, ...(ms > 0 && { until: end }) })
     if (!timingSafeEqual(await digest(password, Buffer.from(s.salt, 'base64'), s.n), Buffer.from(s.hash, 'base64'))) {
       throw ms > 0 ? this.wait(end) : new PasswordRefused({ why: 'wrong' }, t('비밀번호가 틀립니다', 'Wrong password'))
     }
-    this.write({ v: 1, n: s.n, salt: s.salt, hash: s.hash, failed: 0 })
+    counter.put(s, { failed: 0 })
     this.remember()
   }
 

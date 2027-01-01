@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { LIBRARY_RID, STUDY_ABOUT, STUDY_REF_USES, studyNote, studyOutput, type StudyAboutKey } from '@rw/core'
+import { LIBRARY_RID, STUDY_ABOUT, STUDY_REF_USES, studyNote, studyOutput } from '@rw/core'
 import type { SaveStudyBookBody, StudyCheckBody } from '@rw/core/contract/study'
 import { openChatInSidebar } from './agentPanelOpen'
 import { conceptsApi, papersApi, studyApi, STUDY_STATES, type StudyBook, type StudyConcept, type StudyRead, type StudyRef, type StudyState, type StudyTodo } from './api'
@@ -10,9 +10,11 @@ import { useConceptRender } from './conceptRender'
 import { docPreviewHtml } from './docPreviewHtml'
 import { Icon } from './icons'
 import { shown, t } from './i18n'
-import { forgetKept, useKept } from './keptEdit'
+import { forgetKept, useHeld } from './keptEdit'
 import { MemoText } from './memo'
 import { mergeFields } from './mergeEdit'
+import { aboutText } from './studyDraft'
+import { useStudyMerge } from './useStudyMerge'
 import { TitleText } from './parts/cardParts'
 import { Button, TextButton } from './parts/Button'
 import { Card } from './parts/Card'
@@ -31,7 +33,7 @@ import { OutputPick, outputsOf, OutputCards } from './StudyOutputs'
 import { ReadDialog } from './StudyReadAdd'
 import { ChapterProblems, type ProblemActs } from './StudyProblems'
 import { AddLine, ChapterPick, LinePreview, Sec } from './StudyParts'
-import { chapterName, chapterTag, conceptId, groupsOf, itemsOf, joinItems, nowIndex, readBody, readName, splitItems, withOwn, type ChapterBody, type Group, type Item } from './studyModel'
+import { ABOUT, chapterName, chapterTag, conceptId, groupsOf, itemsOf, joinItems, nowIndex, readBody, readName, splitItems, withOwn, type ChapterBody, type Group, type Item } from './studyModel'
 import { studyChanged } from './studyData'
 import { noteRoute } from './studyNote'
 
@@ -213,16 +215,6 @@ function NoteAdd({ book, c, onAdd, onClose, output }: { book: StudyBook; c: Stud
 
 // ---------- 주제 설명 ----------
 
-export const ABOUT: Record<StudyAboutKey, [name: string, hint: string]> = {
-  goal: [t('목표', 'Goal'), t('이 주제를 마치면 할 수 있는 것', 'What you can do once this is finished')],
-  scope: [t('범위', 'Scope'), t('공부할 범위', 'What to study')],
-  out: [t('제외 범위', 'Out of scope'), t('빼 둘 범위', 'What to leave out')],
-  why: [t('계기', 'Why it started'), t('이 주제를 시작한 까닭', 'What made you start')],
-  level: [t('현재 수준', 'Current level'), t('이미 아는 것과 약한 것', 'What you know and where you are weak')],
-  how: [t('공부 방법', 'How to study'), t('읽는 순서, 하루의 양, 쓰는 자료', 'Reading order, daily amount, materials')],
-  agent: [t('에이전트 지침', 'Agent instructions'), t('도와줄 방법과 하지 말 것', 'How to help, and what not to do')],
-}
-
 export function AboutView({ book, acts, name }: ViewProps) {
   const [editing, setEditing] = useState(false)
   if (editing) return <AboutEdit book={book} acts={acts} name={name} onClose={() => setEditing(false)} />
@@ -237,26 +229,25 @@ export function AboutView({ book, acts, name }: ViewProps) {
   )
 }
 
-const aboutText = (b: StudyBook): Record<string, string> => Object.fromEntries(STUDY_ABOUT.map((k) => [k, joinItems(b.about[k] ?? [])]))
-
 function AboutEdit({ book, acts, name, onClose }: ViewProps & { onClose(): void }) {
   const scope = `study-about:${book.id}`
   // 연 때의 글: 저장할 때 그사이 바뀐 칸과 합친다
-  const [opened] = useState(() => aboutText(book))
-  const [text, setText] = useKept<Record<string, string>>(scope, 'about', opened)
-  const [warned, setWarned] = useState('')
+  const [first] = useState(() => aboutText(book))
+  const [text, setText, opened] = useHeld<Record<string, string>>(scope, 'about', first)
+  const merge = useStudyMerge(book, () => { onClose(); acts.onSaved(t('저장했습니다', 'Saved')) })
+  const [busy, setBusy] = useState(false)
   const save = async () => {
-    const mine = Object.fromEntries(STUDY_ABOUT.map((k) => [k, text[k] === opened[k] ? opened[k]! : joinItems(splitItems(text[k] ?? ''))]))
+    const mine = Object.fromEntries(STUDY_ABOUT.map((k) => [k, text[k] === opened[k] ? opened[k] ?? '' : joinItems(splitItems(text[k] ?? ''))]))
     const now = aboutText(book), m = mergeFields(opened, mine, now)
-    const says = m.clash.length ? t(`그사이 다른 곳에서도 고쳤습니다: ${STUDY_ABOUT.filter((k) => m.clash.includes(k)).map((k) => ABOUT[k][0]).join(' · ')}. 다시 저장하면 그 칸은 내가 적은 것으로 바뀝니다.`, `Also changed elsewhere meanwhile: ${STUDY_ABOUT.filter((k) => m.clash.includes(k)).map((k) => ABOUT[k][0]).join(' · ')}. Save again to replace those fields with yours.`) : ''
-    if (says && says !== warned) { setWarned(says); return }
+    if (m.clash.length) { setBusy(true); await merge.open().catch((e: Error) => acts.onSaved(e.message)); setBusy(false); return }
     if (await acts.save({ about: Object.fromEntries(STUDY_ABOUT.map((k) => [k, m.value[k] === now[k] ? book.about[k] ?? [] : splitItems(m.value[k] ?? '')])) })) { forgetKept(scope); onClose() }
   }
   return (
     <div className="st-detail" data-ui="설명 고치는 칸">
       <ViewHead name={name} say={t('한 줄에 하나씩 적습니다. 코드 블록 · 표 · $$ 수식은 윗줄에 이어집니다. 비운 칸은 저장하지 않습니다.', 'One item per line. A code block, table or $$ math joins the line above. Empty fields are not saved.')} />
       <div className="st-about">{STUDY_ABOUT.map((k) => <label key={k} className="field"><span>{ABOUT[k][0]}</span><ListArea grow rows={2} value={text[k] ?? ''} placeholder={ABOUT[k][1]} rid={LIBRARY_RID} onText={(v) => setText((x) => ({ ...x, [k]: v }))} /></label>)}</div>
-      <div className="st-foot">{warned && <span className="st-err">{warned}</span>}<Button onClick={() => { forgetKept(scope); onClose() }}>{t('취소', 'Cancel')}</Button><Button primary disabled={acts.busy} onClick={() => void save()}>{t('저장', 'Save')}</Button></div>
+      <div className="st-foot"><Button onClick={() => { forgetKept(scope); onClose() }}>{t('취소', 'Cancel')}</Button><Button primary disabled={acts.busy || busy} onClick={() => void save()}>{t('저장', 'Save')}</Button></div>
+      {merge.view}
     </div>
   )
 }

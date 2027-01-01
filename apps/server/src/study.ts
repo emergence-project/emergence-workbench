@@ -23,7 +23,8 @@ import { t } from './i18n.js'
 
 const BIB_KEY = /^[A-Za-z0-9][A-Za-z0-9_:.+-]{0,120}$/
 
-const fileOf = (lib: string, id: string) => {
+/** 주제의 파일 (없을 수도 있다) */
+export const studyFile = (lib: string, id: string) => {
   if (!ID.test(id)) throw new WorkbenchError(400, t('공부 id는 영문 소문자 · 숫자 · 하이픈입니다', 'Study IDs use lowercase letters, digits and hyphens'))
   return path.join(dir(lib), `${id}.yaml`)
 }
@@ -149,7 +150,7 @@ export function listStudy(lib: string | undefined, rows?: (ids: string[]) => Con
 export interface StudyPlan { id: string; title: string; archived: boolean; chapters: { group?: string; concepts: string[] }[] }
 export function studyPlans(lib: string): StudyPlan[] {
   return [...studyIds(lib)].map((id): StudyPlan => {
-    const b = parseStudy(fs.readFileSync(fileOf(lib, id), 'utf8'), id)
+    const b = parseStudy(fs.readFileSync(studyFile(lib, id), 'utf8'), id)
     return { id, title: b.title, archived: !!b.archived, chapters: b.chapters.map((c) => ({ ...(c.group && { group: c.group }), concepts: c.concepts.map((x) => x.id) })) }
   }).sort((a, b) => a.title.localeCompare(b.title))
 }
@@ -167,7 +168,7 @@ export function tickStudyConcept(lib: string | undefined, id: string, concept: s
 }
 /** hasNote = 「읽을 것」에 더한 프로젝트의 노트가 있는지. 읽지 못한 프로젝트의 것은 없는 것으로 본다 */
 export function readStudy(lib: string | undefined, id: string, rows: (ids: string[]) => ConceptRow[], polishing: (id: string) => ConceptRow[] = () => [], hasNote: (rid: string, file: string) => boolean = () => true): StudyBook {
-  const file = fileOf(needLib(lib), id)
+  const file = studyFile(needLib(lib), id)
   if (!fs.existsSync(file)) throw noTopic()
   const text = fs.readFileSync(file, 'utf8')
   const b = parseStudy(text, id)
@@ -265,7 +266,7 @@ export function createStudy(lib: string | undefined, input: NewStudyBookBody, mo
   // 주제 파일만 지우고 남은 문제 파일을 새 주제가 이어받지 않게
   while (fs.existsSync(problemsFile(root, id))) id = studySlug(book.title, taken.add(id))
   fs.mkdirSync(dir(root), { recursive: true })
-  writeAtomic(fileOf(root, id), dump(book))
+  writeAtomic(studyFile(root, id), dump(book))
   return { id }
 }
 
@@ -301,7 +302,7 @@ function carryOver(before: RawChapter[], after: { c: RawChapter; was?: number }[
 
 /** 고치려고 연다: 없는 주제와 형식이 깨진 파일은 거절한다 */
 export const openStudy = (lib: string | undefined, id: string) => {
-  const root = needLib(lib), file = fileOf(root, id)
+  const root = needLib(lib), file = studyFile(root, id)
   if (!fs.existsSync(file)) throw noTopic()
   const text = fs.readFileSync(file, 'utf8')
   // 읽지 못한 파일을 빈 주제로 덮어쓰지 않는다
@@ -373,7 +374,7 @@ export function archiveStudy(lib: string | undefined, id: string, archived: bool
 
 /** 삭제: 노트와 같은 휴지통(<라이브러리>/workbench/.trash)에 15일 둔다 (12/31). 형식이 깨진 파일도 지울 수 있다. 개념노트는 건드리지 않는다 */
 export function trashStudy(lib: string | undefined, records: string, id: string): TrashedNote {
-  const file = fileOf(needLib(lib), id)
+  const file = studyFile(needLib(lib), id)
   if (!fs.existsSync(file)) throw noTopic()
   return trashFiles(needLib(lib), records, [`study/${id}.yaml`, `study/${id}.problems.yaml`], parseStudy(fs.readFileSync(file, 'utf8'), id).title)
 }
