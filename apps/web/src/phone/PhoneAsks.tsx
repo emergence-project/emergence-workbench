@@ -10,7 +10,7 @@ import { PhoneGroup, PhoneLine } from './lines'
 
 /**
  * 허락 카드가 열린 대화, 새것부터 (2027-01-02 사용자 승인 시안 phone-v2): 그 대화는 답할 때까지 멈춰 있다.
- * 앱 고치기 대화(합치기 등)도 든다: 「앱의 일은 홈의 ⚙ 관리에만」(12/26)의 예외는 이 묶음 하나뿐이고, 홈 탭의 수는 그대로 연구의 것만 센다.
+ * 앱 고치기 대화(합치기 등)도 든다: 「앱의 일은 홈의 ⚙ 관리에만」(12/26)의 예외는 이 묶음 하나뿐이고, 홈 탭의 수는 연구의 것만 센다.
  */
 export const openAsks = (chats: readonly ChatRow[]): ChatRow[] =>
   chats.filter((c) => !c.archived && c.waiting?.kind === 'ask' && toAnswer(c)).sort((a, b) => b.updated.localeCompare(a.updated))

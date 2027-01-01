@@ -176,6 +176,9 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-line-text { flex: 1; min-width: 0; display: grid; }
 .ph-line-text > b { font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ph-line-text > small { font-size: var(--fs-xs); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-line-time { flex: none; font-size: var(--fs-xs); color: var(--text-2); }
+.ph-run-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--s-progress); vertical-align: middle; }
+.ph-line-text > b > :is(.turn-dot, .ph-run-dot) { margin-right: var(--sp-2); }
 .ph-line-end { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--s-blocked-text, var(--s-blocked)); }
 .ph-line-end.pale { color: var(--text-2); }
 .ph-line-end svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import { CHATS_PAGE, OUTPUTS_PAGE } from '../agentChatGroups'
+import { CHATS_PAGE, OUTPUTS_PAGE, REPO_PAGE } from '../agentChatGroups'
 import type { MoreItem } from '../parts/MoreMenu'
 import { go, type Route } from '../router'
 
@@ -24,7 +24,7 @@ export function tabOf(r: Route): TabKey {
 export const TAB_ROOT: Record<TabKey, Route> = { home: { page: 'home' }, projects: { page: 'projects' }, agent: { page: 'agent' }, library: { page: 'shelves' }, study: { page: 'study' } }
 
 /** 대화 하나를 보는 화면인가 (2027-01-02 사용자 승인): 아래 탭을 두지 않고, 대화의 머리줄을 폰 머리줄 한 줄에 합친다 */
-export const isTalk = (r: Route): boolean => r.page === 'agent' && !!r.id && r.id !== CHATS_PAGE && r.id !== OUTPUTS_PAGE
+export const isTalk = (r: Route): boolean => r.page === 'agent' && !!r.id && r.id !== CHATS_PAGE && r.id !== OUTPUTS_PAGE && r.id !== REPO_PAGE
 
 /** 탭의 첫 화면인가 (큰 이름의 머리줄) */
 export const isRoot = (r: Route): boolean =>
