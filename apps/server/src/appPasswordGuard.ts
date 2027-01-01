@@ -64,6 +64,8 @@ export const PASSWORD_ROUTES: Readonly<Record<string, Guarded>> = {
   'POST /api/devices/server': {},
   'POST /api/devices/:name/logout': {},
   'DELETE /api/devices/:name/accounts/:kind/:id': {},
+  // 폰의 지문 등록 (명세 187): 등록한 지문은 앱을 연다. 열쇠를 가진 것만으로는 더하지 못한다
+  'POST /api/phone/passkeys/options': {},
   'POST /api/devices/:name/account-jobs': { when: (b) => b.op !== 'code' },
 }
 
@@ -121,6 +123,9 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'PUT /api/multi-device': '여러 기기로 쓰기의 화면을 켜고 끈다',
   'POST /api/phone/on': '이 컴퓨터의 Tailscale 주소를 켠다. 로그인은 Tailscale의 것',
   'POST /api/phone/off': '이 컴퓨터의 Tailscale 주소를 끈다',
+  'POST /api/phone/passkeys': '비밀번호를 넣고 시작한 지문 등록의 마지막 걸음',
+  'DELETE /api/phone/links/:id': '폰 하나의 연결을 끊는다. 사용자의 화면에서만',
+  'DELETE /api/phone/passkeys/:id': '등록한 지문을 제거한다. 사용자의 화면에서만',
   'POST /api/chat-place/go': '이미 연결한 서버의 화면을 연다',
   'PUT /api/chat-place/open': '서버 화면을 저절로 열지 고른다',
   'PUT /api/setup/personal': '개인 저장소의 주소를 적는다. 로그인은 따로 묻는다',

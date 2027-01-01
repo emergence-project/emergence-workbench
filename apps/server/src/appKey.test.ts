@@ -103,12 +103,12 @@ describe('저장소에서 돌리는 서버의 열쇠 (명세 58)', () => {
     let now = 0
     const t = makeTickets(() => now)
     const a = t.issue()
-    expect(t.use('모르는 번호')).toBe(false)
-    expect(t.use(a)).toBe(true)
-    expect(t.use(a)).toBe(false)
+    expect(t.use('모르는 번호')).toBeNull()
+    expect(t.use(a)).toBe('key')
+    expect(t.use(a)).toBeNull()
     const b = t.issue()
     now = TICKET_MS
-    expect(t.use(b)).toBe(false)
+    expect(t.use(b)).toBeNull()
   })
 
   it('나눠 주는 동안: 열쇠 없는 요청도 받고, 화면을 연 브라우저에 쿠키를 준다. 번호는 열쇠가 있어야 만든다', async () => {

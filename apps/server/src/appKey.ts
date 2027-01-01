@@ -3,10 +3,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { AppPageKey, AppTicket, UNLINKED_HEADER } from '@rw/core/contract/phone'
+import { AppPageKey, AppTicket, UNLINKED_HEADER, type PhoneHow } from '@rw/core/contract/phone'
 import { browserLang, PAGE_CSP, unlinkedPage, type PageWhy } from './appKeyPage.js'
 import { replies } from './contract.js'
 import { asLang, currentLang } from './i18n.js'
+import { LOCK_CSP, lockPage, type LockWays } from './phoneLockPage.js'
 import { WorkbenchError } from './workbench.js'
 
 /**
@@ -23,7 +24,8 @@ import { WorkbenchError } from './workbench.js'
  * - 이 컴퓨터의 브라우저: 쿠키에는 열쇠가 아니라 보기 값(viewValue)만 준다. 쿠키는 포트를 가리지 않아, 격리 안의 명령이 다른 포트에 띄운 서버를
  *   브라우저가 부르면(그림 주소 하나로도) 그쪽에도 실린다. 보기 값으로는 화면 파일과 VIEW_PATHS(그림 · PDF · 받기)만 읽는다.
  *   열쇠는 포트마다 따로인 브라우저 저장소(localStorage)에 두고, 화면이 머리 x-rw-key로 보낸다(apps/web/src/api/http.ts).
- * - 폰 · 다른 기기(ts.net): 쿠키에 열쇠를 주되 Secure로 묶는다. 이 이름의 인증서가 없는 서버에는 브라우저가 보내지 않는다.
+ * - 폰 · 다른 기기(ts.net): 쿠키에 열쇠 대신 그 기기만의 값을 주고(phoneKeys.ts, 명세 187) Secure로 묶는다. 이 이름의 인증서가 없는 서버에는 브라우저가 보내지 않는다.
+ *   값이 없는 폰에는 지문이나 앱 비밀번호로 여는 잠김 화면을 준다(phoneLockPage.ts · phoneUnlock.ts).
  * - QR과 여는 명령의 주소에는 열쇠 대신 한 번만 쓰는 번호(ticket)를 넣는다: 방문 기록에 열쇠가 남지 않게.
  * 예제 모드는 열쇠가 없다.
  */
@@ -37,10 +39,12 @@ export const TICKET_PATH = '/api/app-key/ticket'
 export const PAGE_PATH = '/api/app-key/page'
 /** 화면이 웹소켓에 열쇠를 싣는 꼴 (브라우저의 웹소켓은 머리를 붙이지 못한다) */
 export const WS_PREFIX = 'rw-key.'
+/** 폰의 잠김 화면이 부르는 경로 (phoneUnlock.ts). 열쇠 없이 부르므로 여기 말고 더하지 않는다 */
+export const UNLOCK_PATHS = ['/__unlock/options', '/__unlock/passkey', '/__unlock/password']
 /** 번호를 쓸 수 있는 동안 */
 export const TICKET_MS = 10 * 60_000
 /** 브라우저가 쿠키를 가장 오래 두는 동안(400일). 화면을 열 때마다 다시 센다 */
-const KEEP_SECONDS = 400 * 86_400
+export const KEEP_SECONDS = 400 * 86_400
 export const keyCookie = (port: number): string => `rw_k_${port}`
 
 /** 쿠키에 넣는 보기 값. 열쇠에서 뽑지만 거꾸로 열쇠를 알 수는 없다 */
@@ -61,7 +65,7 @@ function same(a: string, b: string): boolean {
   return x.length === y.length && crypto.timingSafeEqual(x, y)
 }
 
-function cookieValue(header: string | undefined, name: string): string | undefined {
+export function cookieValue(header: string | undefined, name: string): string | undefined {
   for (const part of (header ?? '').split(';')) {
     const i = part.indexOf('=')
     if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim()
@@ -93,20 +97,22 @@ export function ensureServerKey(configDir: string): string {
   return key
 }
 
+/** 번호를 만든 쪽: 이 컴퓨터의 화면(QR · 여는 명령), 다른 컴퓨터의 앱, 폰마다의 값을 가진 기기 */
+export type TicketFrom = 'key' | 'computer' | 'phone'
 /** 한 번만 쓰는 번호들. 메모리에만 있다: 서버가 다시 켜지면 모두 못 쓴다 */
-export function makeTickets(now: () => number = Date.now, ms = TICKET_MS): { issue(): string; use(code: string): boolean } {
-  const live = new Map<string, number>()
-  const sweep = () => { for (const [c, until] of live) if (until <= now()) live.delete(c) }
+export function makeTickets(now: () => number = Date.now, ms = TICKET_MS): { issue(from?: TicketFrom): string; use(code: string): TicketFrom | null } {
+  const live = new Map<string, { until: number; from: TicketFrom }>()
+  const sweep = () => { for (const [c, t] of live) if (t.until <= now()) live.delete(c) }
   return {
-    issue() {
+    issue(from = 'key') {
       sweep()
       // 화면을 오래 열어 두어도 쌓이지 않게 오래된 것부터 버린다
       while (live.size >= 100) { const oldest = live.keys().next().value; if (oldest === undefined) break; live.delete(oldest) }
       const code = crypto.randomBytes(24).toString('base64url')
-      live.set(code, now() + ms)
+      live.set(code, { until: now() + ms, from })
       return code
     },
-    use(code) { sweep(); return live.delete(code) },
+    use(code) { sweep(); const t = live.get(code); live.delete(code); return t?.from ?? null },
   }
 }
 
@@ -127,37 +133,61 @@ const linkPage = (key: string, to: string, byWindow: boolean): string => `<!doct
 /** required: 열쇠 없는 요청을 막는가. keep: 다시 켜도 같은 열쇠라 쿠키를 오래 두는가 (저장소에서 돌리는 서버) */
 export interface KeyMode { required: boolean; keep: boolean }
 
+/** 폰마다의 열쇠 (phoneUnlock.ts). 저장소에서 돌리는 서버에만 있다 */
+export interface PhoneDoor {
+  /** 이 요청을 보낸 이어진 기기의 번호와 그 값. ts.net으로 온 요청의 쿠키만 본다 */
+  of(headers: FastifyRequest['headers']): { id: string; token: string } | undefined
+  /** 새 기기의 값을 만든다 */
+  link(how: PhoneHow, agent: string | undefined): string
+  saw(id: string): void
+  cookie(token: string): string
+  /** 잠김 화면에서 쓸 수 있는 길 */
+  ways(host: string | undefined): LockWays
+}
+
 /**
  * 열쇠 검사와 `/__open`. 다른 훅보다 먼저 건다. 열쇠 없는 요청에는 다시 잇는 법만 답한다: 화면은 화면의 말(x-rw-lang)로, 새로 연 쪽은 브라우저의 말로 한 가지만 적는다
  * 쿠키는 SameSite=Lax: 창의 여는 중 쪽(tauri://)에서 넘어오는 첫 이동에도 실려야 한다. 다른 사이트의 요청은 hostGuard가 막는다
  */
-export function registerKeyGate(app: FastifyInstance, key: string, port: number, deviceOk: (headers: Record<string, string | string[] | undefined>) => boolean = () => false, mode: KeyMode = { required: true, keep: false }): void {
+export function registerKeyGate(app: FastifyInstance, key: string, port: number, deviceOk: (headers: Record<string, string | string[] | undefined>) => boolean = () => false, mode: KeyMode = { required: true, keep: false }, phones?: PhoneDoor): void {
   const tickets = makeTickets()
   const base = 'Path=/; HttpOnly; SameSite=Lax'
   const view = viewValue(key)
   /** 줄 쿠키. 설치판(keep 아님)은 켤 때마다 바뀌는 열쇠 그대로다 */
-  const cookieFor = (host: string | undefined, full: boolean) => (!mode.keep ? `${keyCookie(port)}=${key}; ${base}`
-    : full && viaTailnet(host) ? `${keyCookie(port)}=${key}; ${base}; Secure; Max-Age=${KEEP_SECONDS}`
-    : `${keyCookie(port)}=${view}; ${base}; Max-Age=${KEEP_SECONDS}`)
+  const ownCookie = () => (!mode.keep ? `${keyCookie(port)}=${key}; ${base}` : `${keyCookie(port)}=${view}; ${base}; Max-Age=${KEEP_SECONDS}`)
+  /** 폰 · 다른 기기에 줄 쿠키. 이미 이은 기기에는 그 값의 기한만 늘려 준다 */
+  const phoneCookie = (req: FastifyRequest, door: PhoneDoor, how: PhoneHow) => {
+    const known = door.of(req.headers)
+    return door.cookie(known?.token ?? door.link(how, req.headers['user-agent']))
+  }
+  /** 이 이름으로 온 요청이면 폰마다의 열쇠를 다루는 곳 */
+  const doorOf = (req: FastifyRequest) => (mode.keep && viaTailnet(req.headers.host) ? phones : undefined)
   const langOf = (req: FastifyRequest) => asLang(req.headers['x-rw-lang']) ?? browserLang(req.headers['accept-language']) ?? currentLang()
   /** 다시 잇는 법만 적은 쪽 (appKeyPage.ts). 이어진 뒤에 옛 쪽이 다시 보이지 않게 담아 두지 않는다 */
-  const page = (req: FastifyRequest, reply: FastifyReply, why: PageWhy) => reply.status(401).header('cache-control', 'no-store').header('content-security-policy', PAGE_CSP)
-    .type('text/html; charset=utf-8').send(unlinkedPage(langOf(req), mode.keep, why))
+  const page = (req: FastifyRequest, reply: FastifyReply, why: PageWhy) => {
+    const door = doorOf(req)
+    return reply.status(401).header('cache-control', 'no-store').header('content-security-policy', door ? LOCK_CSP : PAGE_CSP)
+      .type('text/html; charset=utf-8').send(door ? lockPage(langOf(req), door.ways(req.headers.host), why) : unlinkedPage(langOf(req), mode.keep, why))
+  }
   const hasView = (headers: Record<string, string | string[] | undefined>) => mode.keep && hasKey({ cookie: headers.cookie }, view, port)
   app.addHook('onRequest', async (req, reply) => {
     const pathOnly = req.url.split('?')[0] ?? ''
     // Codex · Gemini 대화의 MCP 입구는 주소에 대화마다 만든 긴 열쇠가 들어 있다 (agentMcpHttp.ts)
     // 설정 › 서버: 다른 컴퓨터가 알리는 곳은 개인 저장소의 기기 열쇠를 라우트가 본다 (routes/devices.ts)
+    // 폰의 잠김 화면이 부르는 곳(phoneUnlock.ts): 지문이나 비밀번호는 그 라우트가 본다
+    if (doorOf(req) && UNLOCK_PATHS.includes(pathOnly)) return
+    const phone = doorOf(req)?.of(req.headers)
+    if (phone) { phones?.saw(phone.id); return }
     if (pathOnly === OPEN_PATH || pathOnly.startsWith('/api/agent-mcp/') || DEVICE_PATHS.includes(pathOnly) || hasKey(req.headers, key, port)) return
     // 대화를 서버에서 (3단계): 다른 컴퓨터가 넘긴 대화 요청 · 실시간 알림은 기기 열쇠로 받는다 (routes/chatPlace.ts)
     if (pathOnly.startsWith('/api/') && deviceOk(req.headers)) return
     if ((req.method === 'GET' || req.method === 'HEAD') && viewable(pathOnly) && hasView(req.headers)) return
     if (!mode.required) return
-    if (pathOnly !== '/api' && !pathOnly.startsWith('/api/')) return page(req, reply, 'none')
+    if (pathOnly !== '/api' && !pathOnly.startsWith('/api/') && !UNLOCK_PATHS.includes(pathOnly)) return page(req, reply, 'none')
     const en = langOf(req) === 'en'
     const error = mode.keep
-      ? (en ? 'This window is not connected to the app. On this computer, reconnect with the app icon or pnpm app:open. On a phone, scan the QR code in Settings › Use on several devices › On your phone on the computer the app runs on.'
-        : '이 창은 앱과 연결되지 않았습니다. 이 컴퓨터에서는 앱 아이콘이나 pnpm app:open으로, 폰에서는 앱이 도는 컴퓨터의 설정 › 여러 기기로 쓰기의 「폰에서 보기」에 있는 QR로 다시 연결하세요.')
+      ? (en ? 'This window is not connected to the app. On this computer, reconnect with the app icon or pnpm app:open. On a phone, reload this screen and open it with your fingerprint or the app password, or scan the QR code in Settings › Use on several devices › On your phone on the computer the app runs on.'
+        : '이 창은 앱과 연결되지 않았습니다. 이 컴퓨터에서는 앱 아이콘이나 pnpm app:open으로, 폰에서는 이 화면을 새로 고쳐 지문이나 앱 비밀번호로, 또는 앱이 도는 컴퓨터의 설정 › 여러 기기로 쓰기의 「폰에서 보기」에 있는 QR로 다시 연결하세요.')
       : (en ? 'This window is not connected to the app. Quit the app and open it again.' : '이 창은 앱과 연결되지 않았습니다. 앱을 종료했다가 다시 여세요.')
     // 화면은 이 머리로 다른 401(바깥 서비스의 로그인 등)과 가른다 (화면의 api/http.ts)
     return reply.status(401).header(UNLINKED_HEADER, '1').send({ error })
@@ -168,14 +198,17 @@ export function registerKeyGate(app: FastifyInstance, key: string, port: number,
     const html = String(reply.getHeader('content-type') ?? '').includes('text/html')
     if (req.method !== 'GET' || reply.statusCode !== 200 || !html || req.url.startsWith('/api/') || req.url.split('?')[0] === OPEN_PATH) return payload
     // 보기 값만 가진 요청에는 보기 값만 다시 준다: 이름을 ts.net으로 꾸며도 열쇠가 나가지 않는다
-    const full = !mode.required || hasKey(req.headers, key, port)
-    if (full || hasView(req.headers)) reply.header('set-cookie', cookieFor(req.headers.host, full))
+    const door = doorOf(req), full = !mode.required || hasKey(req.headers, key, port)
+    // 기기마다 열쇠를 주기 전에 이은 폰은 앱의 열쇠를 갖고 있다: 여기서 그 기기의 값으로 바꾼다
+    if (door && (full || door.of(req.headers))) reply.header('set-cookie', phoneCookie(req, door, 'before'))
+    else if (full || hasView(req.headers)) reply.header('set-cookie', ownCookie())
     return payload
   })
   app.post(TICKET_PATH, replies(AppTicket), async (req, reply): Promise<AppTicket> => {
-    if (!hasKey(req.headers, key, port) && !deviceOk(req.headers)) throw new WorkbenchError(401, '앱의 열쇠가 필요합니다 · The app key is needed')
+    const from: TicketFrom | null = hasKey(req.headers, key, port) ? 'key' : doorOf(req)?.of(req.headers) ? 'phone' : deviceOk(req.headers) ? 'computer' : null
+    if (!from) throw new WorkbenchError(401, '앱의 열쇠가 필요합니다 · The app key is needed')
     reply.header('cache-control', 'no-store')
-    return { open: `${OPEN_PATH}?t=${tickets.issue()}` }
+    return { open: `${OPEN_PATH}?t=${tickets.issue(from)}` }
   })
   app.post(PAGE_PATH, replies(AppPageKey), async (req, reply): Promise<AppPageKey> => {
     reply.header('cache-control', 'no-store')
@@ -185,13 +218,16 @@ export function registerKeyGate(app: FastifyInstance, key: string, port: number,
   })
   app.get<{ Querystring: { k?: string; t?: string; to?: string } }>(OPEN_PATH, async (req, reply) => {
     const q = req.query
-    const ok = typeof q.k === 'string' ? hasKey({ [KEY_HEADER]: q.k }, key, port) : typeof q.t === 'string' && tickets.use(q.t)
+    const door = doorOf(req)
+    const from = typeof q.k === 'string' ? (hasKey({ [KEY_HEADER]: q.k }, key, port) ? 'key' : null) : typeof q.t === 'string' ? tickets.use(q.t) : null
+    // 폰마다의 값으로 만든 번호는 이 컴퓨터의 브라우저를 열지 못한다: 거기서는 앱의 열쇠를 내주기 때문이다
+    const ok = from !== null && (from !== 'phone' || !!door)
     // 이미 이어진 브라우저가 쓴 번호를 다시 열면(뒤로 가기 · 새로 고침) 그대로 화면으로 보낸다
-    const linked = typeof q.t === 'string' && (hasKey(req.headers, key, port) || hasView(req.headers))
+    const linked = typeof q.t === 'string' && (hasKey(req.headers, key, port) || hasView(req.headers) || !!door?.of(req.headers))
     if (!ok && !linked) return page(req, reply, typeof q.t === 'string' ? 'used' : 'wrong')
     reply.header('cache-control', 'no-store')
     if (!ok) return reply.redirect(openTarget(q.to), 303)
-    reply.header('set-cookie', cookieFor(req.headers.host, true))
+    reply.header('set-cookie', door ? phoneCookie(req, door, from === 'computer' ? 'computer' : 'link') : ownCookie())
     if (!mode.keep || viaTailnet(req.headers.host)) return reply.redirect(openTarget(q.to), 303)
     return reply.header('content-security-policy', "default-src 'none'; script-src 'unsafe-inline'; frame-ancestors 'none'").type('text/html; charset=utf-8').send(linkPage(key, openTarget(q.to), typeof q.k === 'string'))
   })

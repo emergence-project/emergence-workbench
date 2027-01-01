@@ -42,6 +42,7 @@
 //   - paper-cards.mjs: 논문 카드의 「묶지 않음」이 다시 열어도 남고, 「＋ 분류」로 붙인 논문이 그 분야로 옮겨 가고, 폰 폭에서 카드와 칩이 넘치지 않는지 (명세 153, 12/28). 분류가 있는 예제로 서버를 따로 켠다
 //   - phone-link.mjs: 폰에서 연 앱이 컴퓨터에 닿지 않을 때 다시 잇는 쪽을 보이고 저절로 돌아오는지, 죽은 실시간 연결을 새로 잇는지, 눕힌 폰 · 노치 · 자판에서 단추가 가리지 않는지 (12/29)
 //   - phone-keyboard.mjs: 화면을 줄이지 않고 덮는 자판(iOS 27.3 전의 사파리)에서 메모 시트의 저장 단추와, 대화가 딸린 그림 창의 닫기 · 입력란이 자판 위에 보이는지 (1/1)
+//   - phone-unlock.mjs: 폰을 앱 비밀번호와 지문(크롬의 가상 인증기)으로 열고, 지문을 등록하고, 설정에서 그 폰만 끊는지 (명세 187). 서버는 스스로 켠다
 //   실패한 사례는 그 순간의 그림을 shots/<검사 이름>/<사례>.png에 남긴다. 사례 하나만: RW_TEST_CASE=<사례 이름>.
 //   pnpm shots와 같게: 화면을 먼저 빌드하고(SHOTS_SKIP_BUILD=1이면 건너뜀), 브라우저는 CHROMIUM_PATH, 실제 저장소 · ~/.config는 쓰지 않는다.
 import { spawn } from 'node:child_process'
@@ -102,5 +103,5 @@ const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts'
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 // 폰의 이름으로 들어온 요청을 받는 예제
-const phone = await check('browser-phone', { RW_SUBJECTS_FIXTURE: '', RW_ALLOWED_HOSTS: 'phone.test' }, ['phone-link'])
+const phone = await check('browser-phone', { RW_SUBJECTS_FIXTURE: '', RW_ALLOWED_HOSTS: 'phone.test' }, ['phone-link', 'phone-unlock'])
 process.exit(main && subjects && phone ? 0 : 1)
