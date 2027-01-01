@@ -193,6 +193,44 @@ await caseOf('study-outputs', {}, async ({ page, ui, open }) => {
   await ui('작업물 탭').waitFor()
 })
 
+// 여러 줄로 적은 학습 목표가 그려지고, 설명 수정과 목차 수정을 거쳐도 줄이 그대로인지 (2027-01-01 피드백)
+await caseOf('study-markdown', {}, async ({ page, ui, open }) => {
+  const read = async () => (await api.get(`/api/library/study/${id}`)).json()
+  const code = 'Write **code**\n```python\na = 1\nb = 2\n```'
+  await open(`/${id}/9`)
+  const sec = ui('주제 학습 목표')
+  await sec.getByRole('button', { name: '학습 목표 추가' }).click()
+  const box = sec.getByRole('textbox')
+  await box.pressSequentially('Write **code**')
+  await page.keyboard.press('Shift+Enter')
+  await box.pressSequentially('```python')
+  for (const line of ['a = 1', 'b = 2', '```']) { await page.keyboard.press('Enter'); await box.pressSequentially(line) }
+  await page.screenshot({ path: `${out}/goal-add.png` })
+  await page.keyboard.press('Enter')
+  await sec.locator('.memo-pre').waitFor()
+  await sec.locator('strong', { hasText: 'code' }).waitFor()
+  assert.deepEqual((await read()).chapters[8].goals, [code])
+  // 설명: 코드 블록은 윗줄의 항목에 이어진다
+  await open(`/${id}/about`)
+  await ui('설명 고치기').click()
+  const goal = ui('설명 고치는 칸').getByRole('textbox').first()
+  await goal.fill(`Recall the marker phrase\n${code}\nLast`)
+  await page.screenshot({ path: `${out}/about-edit.png` })
+  await ui('설명 고치는 칸').getByRole('button', { name: '저장' }).click()
+  await ui('설명 고치기').waitFor()
+  assert.deepEqual((await read()).about.goal, ['Recall the marker phrase', code, 'Last'])
+  // 목차 수정: 다른 목표를 더해도 있던 여러 줄은 그대로다
+  await ui('목차 고치기').click()
+  const row = ui('장 고치기 줄').nth(8)
+  await row.getByRole('button', { name: '펼치기' }).click()
+  await row.getByRole('button', { name: '＋ 학습 목표' }).click()
+  await row.getByRole('textbox', { name: '학습 목표' }).last().fill('Second')
+  await page.screenshot({ path: `${out}/outline-edit.png` })
+  await page.getByRole('dialog').getByRole('button', { name: '저장' }).click()
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  assert.deepEqual((await read()).chapters[8].goals, [code, 'Second'])
+})
+
 // 양쪽 패널을 연 1440 화면에서도 큰 카드 셋이 한 줄이고, 카드가 200px보다 좁아질 폭에서는 둘, 폰에서는 하나다 (12/31 사용자 결정)
 await caseOf('study-cards-row', { viewport: { width: 1440, height: 900 } }, async ({ page, ui, open }) => {
   await open('')
