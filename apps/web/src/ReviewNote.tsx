@@ -80,7 +80,7 @@ function OpenNote({ text = '', options, ...p }: NoteProps & { text?: string; opt
   useEffect(() => { if (!seen && !loading && items.length) setSeen(new Set(items.map(seenKey))) }, [seen, loading, items])
   const ready = shown.filter((x) => seen?.has(seenKey(x)) && !x.s?.revising), fresh = shown.length - ready.length
   const approveAll = () => void list.settle(ready.map((x) => x.id), async () => fresh + await acts.acceptSeen(ready), leftLine)
-  const chats = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: chatsOf.length > 0 }).data?.chats
+  const listed = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: chatsOf.length > 0 }).data, chats = listed?.chats
   const before = target.kind === 'note' && reviews.some((rv) => rv.bundles.some((b) => b.kind === 'before'))
   // 차례를 적기 전의 고침은 묶음으로 대화를 알 수 없다: 이 노트를 고친 대화들을 ⋯에 둔다
   const from = before && target.kind === 'note' ? chats?.filter((c) => c.rid === target.rid && c.changed.some((f) => f === target.file || folder(f) === folder(target.file))) ?? [] : []
@@ -88,7 +88,7 @@ function OpenNote({ text = '', options, ...p }: NoteProps & { text?: string; opt
     ...(md ? [{ label: t('원문', 'Source'), ui: '원문 보기', checked: raw, onClick: () => setRaw(!raw) }] : []),
     // 대화마다: 대화 보기 · 기록 보기 · 모두 거절
     ...chatsOf.flatMap((g, k) => {
-      const m = groupMenu(g, chats?.find((c) => c.id === g.chat), () => void list.decideAll(g, false))
+      const m = groupMenu(g, chats?.find((c) => c.id === g.chat), () => void list.decideAll(g, false), listed?.partial)
       return m.menu.map((it, i): MoreItem => ({ ...it, id: `${g.id}|${i}`, disabled: list.busy, ...(!i && { heading: m.about, divider: md || k > 0 }) }))
     }),
     ...from.map((c, i) => ({ id: c.id, label: c.title, lead: <span className="ico">{Icon.bot}</span>, ui: '대화 보기', ...(!i && { heading: t('이 노트를 고친 대화', 'Conversations that changed this note'), divider: true }), onClick: () => openChatInSidebar(c.rid, c.id) })),

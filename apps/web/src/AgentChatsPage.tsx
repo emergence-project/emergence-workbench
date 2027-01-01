@@ -7,6 +7,7 @@ import { CENTRAL_RID, type ChatRow } from './api'
 import { ChatLine, useBulkChats, useChatList, useProjects } from './AgentChats'
 import { GroupPick } from './AgentGroupPick'
 import { ALL, ARCHIVE_KEY, CHATS_PAGE, STATE_GROUP, STATES, stateOf, targetName, useChatTarget } from './agentChatGroups'
+import { archiveErrorText } from './CentralChat'
 import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
@@ -98,6 +99,8 @@ function ChatsPane({ rid }: { rid?: string }) {
   const shown = finding ? [...list, ...(at === ALL ? oldCentrals : [])].filter((c) => inTarget(c) && found(c))
     : [...list.filter((c) => c.archived === archive && inTarget(c)), ...(archive && at === ALL ? oldCentrals : [])]
   const liveN = list.filter((c) => !c.archived && inTarget(c)).length
+  // 보관한 대화를 받지 못했으면 그것이 보일 자리(보관함 · 찾기)에서 까닭을 말한다
+  const archiveError = (archive || finding) && listed?.failed !== undefined ? archiveErrorText(listed.failed) : undefined
   const archivedN = list.filter((c) => c.archived && inTarget(c)).length + (at === ALL ? oldCentrals.length : 0)
 
   /** 고를 수 없는 까닭 (없으면 고를 수 있음) */
@@ -186,11 +189,12 @@ function ChatsPane({ rid }: { rid?: string }) {
             {t(`정리해도 될 것 ${stale.length}개 — 마지막 활동이 30일 넘음`, `${stale.length} could be cleaned up: idle for over 30 days`)}
             <TextButton sm data-ui="오래된 대화 고르기" onClick={() => setPicked(stale)}>{t('고르기', 'Select them')}</TextButton>
           </div>}
+          {archiveError && groups.length > 0 && <p className="acp-list error-text" role="alert">{archiveError}</p>}
           {finding && said.error && <p className="acp-list error-text" role="alert">{t(`제목에서만 찾았습니다. 대화 내용은 찾지 못했습니다: ${said.error.message}`, `Searched titles only. Could not search the text: ${said.error.message}`)}</p>}
           {listQuery.error && !listed ? <div className="acp-list"><EmptyBox>{t(`대화 목록을 불러오지 못했습니다: ${listQuery.error.message}`, `Could not load conversations: ${listQuery.error.message}`)}</EmptyBox></div>
             : !listed ? null
               : groups.length ? <div className="acp-list">{groups.map((g) => <Fragment key={g[0]}>{group(g)}</Fragment>)}</div>
-                : <div className="acp-list"><EmptyBox>{finding ? said.busy ? t('찾는 중…', 'Searching…') : t('맞는 대화가 없습니다', 'No matching conversations') : archive ? listed.partial ? t('읽는 중…', 'Loading…') : t('보관한 대화가 없습니다', 'Nothing archived') : at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${targetName(at, projects)}의 대화가 없습니다`, `No conversations in ${targetName(at, projects)}`)}</EmptyBox></div>}
+                : <div className="acp-list"><EmptyBox>{archiveError ?? (finding ? said.busy || listed.partial ? t('찾는 중…', 'Searching…') : t('맞는 대화가 없습니다', 'No matching conversations') : archive ? listed.partial ? t('읽는 중…', 'Loading…') : t('보관한 대화가 없습니다', 'Nothing archived') : at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${targetName(at, projects)}의 대화가 없습니다`, `No conversations in ${targetName(at, projects)}`))}</EmptyBox></div>}
         </div>
       </section>
   )
