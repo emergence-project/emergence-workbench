@@ -434,10 +434,11 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       // 번호를 안 뒤: 고친 소개 절을 그 번호의 조각 파일에 적어 한 번 더 올린다 (CI는 앞 실행을 멈추고 새로 돈다)
       const files = (await git(dir, ['diff', '--name-only', 'origin/main...HEAD'])).split('\n').filter(Boolean)
       const place = path.join(dir, fragmentFile(pr.number))
-      const frag = profile.about ? aboutFragment(files, parseLog(await git(dir, ['log', '--format=%x01%B%x01', '--name-only', 'origin/main..HEAD'])), pr.number, fragmentKeys(place)) : undefined
-      // 링크를 따라 작업 폴더 밖에 쓰지 않게
-      if (frag?.text && !writePlace(dir, [place])) throw new WorkbenchError(400, t(`소개 이력을 적을 자리가 작업 폴더 밖을 가리킵니다: ${frag.file}`, `The place for the About history points outside the work folder: ${frag.file}`))
-      if (frag?.left.length) notes.push(t(`소개 이력에 적지 않은 절: ${frag.left.join(', ')}. 이 절을 고친 커밋마다 「소개: 그대로」 줄이 있습니다. 글을 옮기기만 한 것이 아니면 ${frag.file}에 이 절을 더하세요`, `About sections left out of the history: ${frag.left.join(', ')}. Every commit that changed them has a "소개: 그대로" (About: unchanged) line. If the text was not only moved, add them to ${frag.file}`))
+      // 링크를 따라 작업 폴더 밖을 읽거나 쓰지 않게
+      const inside = !!writePlace(dir, [place])
+      const frag = profile.about ? aboutFragment(files, parseLog(await git(dir, ['log', '--format=%x01%B%x01', '--name-only', 'origin/main..HEAD'])), pr.number, inside ? fragmentKeys(place) : []) : undefined
+      if (frag?.text && !inside) throw new WorkbenchError(400, t(`소개 이력을 적을 자리가 작업 폴더 밖을 가리킵니다: ${frag.file}`, `The place for the About history points outside the work folder: ${frag.file}`))
+      if (frag?.left.length) notes.push(t(`소개 이력에 적지 않은 절: ${frag.left.join(', ')}. 「소개: 그대로」 줄이 있는 커밋이 고친 절이라 뺐습니다. 이 PR이 글을 옮기기만 한 것이 아니면(이름을 바꾸기 전이나 병합하며 고친 것도) ${frag.file}에 이 절을 더하세요`, `About sections left out of the history: ${frag.left.join(', ')}. A commit with a "소개: 그대로" (About: unchanged) line changed them. If this pull request did more than move their text (also before a rename, or while resolving a merge), add them to ${frag.file}`))
       if (frag?.text && (!fs.existsSync(place) || fs.readFileSync(place, 'utf8') !== frag.text)) {
         await writeIn(dir, frag.file, frag.text)
         await git(dir, ['add', frag.file])
