@@ -52,6 +52,7 @@ export function PhoneChats() {
   const ask = waits.filter((c) => !cards.includes(c))
   // 일하는 앱 고치기 대화는 한 줄로 묶는다 (2027-01-02 사용자 승인): 앱의 일이 앞자리를 차지하지 않게. 하나면 그 대화를 바로 연다
   const fixes = (query.data?.chats ?? []).filter((c) => !c.archived && c.rid === APP_RID && isWorking(c))
+  const fixName = t(`앱 고치기 대화 ${fixes.length}개`, plural(fixes.length, 'app-fix conversation'))
   const counts = useBoard(central).counts
   const line = (c: ChatRow) => {
     const answer = toAnswer(c), working = isWorking(c)
@@ -74,7 +75,7 @@ export function PhoneChats() {
       {ask.length > 0 && <PhoneGroup title={t('답을 기다림', 'Waiting for you')} ui="답을 기다리는 대화">{ask.map(line)}</PhoneGroup>}
       {live.length + fixes.length > 0 && <PhoneGroup title={t('일하는 중', 'Working')} ui="일하는 대화">
         {live.map(line)}
-        {fixes.length > 0 && <PhoneLine ui="일하는 앱 고치기 대화" dot={{ kind: 'run', name: t('작업 중', 'Working') }} title={<span className="muted">{t(`앱 고치기 대화 ${fixes.length}개`, plural(fixes.length, 'app-fix conversation'))}</span>} sub={fixes.length === 1 ? fixes[0]!.title : t('앱 개발', 'App fixes')}
+        {fixes.length > 0 && <PhoneLine ui="일하는 앱 고치기 대화" dot={{ kind: 'run', name: t('작업 중', 'Working') }} title={<span className="muted">{fixName}</span>} sub={fixes.length === 1 ? fixes[0]!.title : t('앱 개발', 'App fixes')}
           onClick={() => go({ page: 'agent', id: fixes.length === 1 ? fixes[0]!.id : CHATS_PAGE })} />}
       </PhoneGroup>}
       {recent.length > 0 && <PhoneGroup title={t('최근', 'Recent')} ui="최근 대화" act={{ label: t('모두', 'All'), onClick: () => go({ page: 'agent', id: CHATS_PAGE }) }}>{recent.slice(0, RECENT).map(line)}</PhoneGroup>}
