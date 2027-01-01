@@ -20,7 +20,7 @@ const TALK=[
  {n2:'「무엇을 만들지」와 「어떻게 만들지」 가운데 어느 쪽을 먼저 알아야 할까요?',re:'그러면 사용하다가 찾은 오류를 고치는 일은 어느 단계인가요?',ok:'유지보수입니다. 시험은 내놓기 전에 확인하는 단계입니다.',u:['고객에게 물어봐요','무엇을 만들지요','유지보수요']},
  {n2:'한 모듈만 고치고 끝낼 수 있으려면 다른 모듈과 어떤 사이여야 할까요?',re:'그러면 두 모듈이 전역 변수 하나를 함께 쓰면 결합도는 어떻게 될까요?',ok:'높아집니다. 그 변수를 고치면 두 모듈을 모두 살펴야 합니다.',u:['음, 안 들어 있어요','서로 덜 기대는 사이요','높아져요']}]
 // ---------- 상태 ----------
-let i=0,mine,draft,done,right,shown,res,log,tries,told,retest,open=false,scene='ask',look='ds'
+let i=0,mine,draft,done,right,shown,res,log,tries,told,retest,open=false,scene='ask',look='ds',out=false
 const reset=()=>{mine=null;draft=P[i]?.k=='order'?[]:'';done=false;right=null;shown=true;tries=0;told=retest=false}
 const start=k=>{i=k;res=P.map((_,n)=>n<k?n!=1:undefined);log=[];reset()}
 const same=(a,b)=>String(a).replace(/\s+/g,' ').trim().toUpperCase()==String(b).toUpperCase()
@@ -74,12 +74,16 @@ const dsFoot=p=>{const b=(t,a,pri,dis)=>`<button class="btn${pri?' primary':''}"
  if(right==null)return band('모범 답과 견주어 보세요','',b('틀림','bad')+b('맞음','good'))
  if(!right&&!shown)return band(dot(false)+'틀렸습니다','대화에서 까닭을 먼저 찾아보세요.',(p.k=='blank'?b('맞은 것으로','good'):'')+b('풀이 보기','show'))
  return band(dot(right)+(right?'맞혔습니다':'틀렸습니다'),'내일 다시 나옵니다.',b(i+1==P.length?'마치기':'다음','next',true))}
-const dsHead=end=>`<div class="ds-h"><button class="a sm muted">‹ 정보처리기사 필기 · 문제와 복습</button><div class="st-steps-row"><span class="st-steps">${P.map((_,n)=>`<i class="${res[n]!=null&&n!=i?'done':n==i?'cur':''}"></i>`).join('')}</span><span>${Math.min(i+1,P.length)}/${P.length}</span></div>${end?'':'<button class="a sm muted ds-stop" data-scene="end">그만하기</button>'}</div>`
+// 머리줄은 앱의 PaneHead: 뒤로 단추와 이름, 오른쪽에 진도. 폰은 위의 폰 머리줄이 뒤로를 맡는다
+const BACK='<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg>'
+const dsHead=()=>{const bar=`<div class="st-steps-row"><span class="st-steps">${P.map((_,n)=>`<i class="${res[n]!=null&&n!=i?'done':n==i?'cur':''}"></i>`).join('')}</span><span>${Math.min(i+1,P.length)}/${P.length}</span></div>`
+ return ph?`<div class="ds-h">${bar}</div>`:`<div class="pane-head ds-h"><button class="icon-btn" data-list aria-label="문제와 복습으로" title="문제와 복습으로">${BACK}</button><button class="a inherit crumb" data-list>정보처리기사 필기 · <b>문제와 복습</b></button><span class="sp"></span>${bar}</div>`}
+const dsList=()=>`<div class="ds ds-page">${ph?'':'<div class="pane-head ds-h"><span class="crumb">정보처리기사 필기 · <b>문제와 복습</b></span></div>'}<div class="ds-scroll"><div class="ds-in"><div class="st-view-h"><div><h2 class="ds-q">생명주기와 설계 확인 문제</h2><p>${P.length}개 가운데 ${res.filter(x=>x!=null).length}개를 풀었습니다. 푼 것은 저장되었습니다.</p></div><span><button class="btn primary" data-resume>이어서 풀기</button></span></div><div>${P.map((p,n)=>res[n]==null?`<div class="st-q-row"><span class="st-ref-name"><span>${h(p.q)}</span><small>${KIND[p.k]} · ${p.w}</small></span><span class="ds-res">안 풂</span></div>`:dsRow(p,res[n])).join('')}</div></div></div></div>`
 const dsRow=(p,ok)=>`<div class="st-q-row"><span class="st-ref-name"><span>${h(p.q)}</span><small>${KIND[p.k]} · ${p.w}</small></span><span class="ds-res">${dot(ok)}${ok?'맞음':'틀림'} · 내일</span></div>`
-const dsStage=()=>{const p=P[i];if(!p){const bad=P.filter((_,n)=>!res[n]),good=P.filter((_,n)=>res[n])
- return `<div class="ds ds-page"><div class="ds-scroll"><div class="ds-in">${dsHead(true)}<h3 class="ds-q">${P.length}개 가운데 ${good.length}개를 맞혔습니다</h3>${bad.length?`<div><span class="t-group">다시 볼 것 ${bad.length}</span>${bad.map(x=>dsRow(x,false)).join('')}</div>`:''}<div><span class="t-group">맞힌 것 ${good.length}</span>${good.map(x=>dsRow(x,true)).join('')}</div></div></div>${band('내일 복습에 나옵니다','틀린 것과 처음 푼 것입니다.',`<button class="btn" data-scene="ask">문제와 복습으로</button>${bad.length?'<button class="btn primary" data-go="again">틀린 것 다시 풀기</button>':''}`)}</div>`}
+const dsStage=()=>{if(out)return dsList();const p=P[i];if(!p){const bad=P.filter((_,n)=>!res[n]),good=P.filter((_,n)=>res[n])
+ return `<div class="ds ds-page">${dsHead()}<div class="ds-scroll"><div class="ds-in"><h3 class="ds-q">${P.length}개 가운데 ${good.length}개를 맞혔습니다</h3>${bad.length?`<div><span class="t-group">다시 볼 것 ${bad.length}</span>${bad.map(x=>dsRow(x,false)).join('')}</div>`:''}<div><span class="t-group">맞힌 것 ${good.length}</span>${good.map(x=>dsRow(x,true)).join('')}</div></div></div>${band('내일 복습에 나옵니다','틀린 것과 처음 푼 것입니다.',`<button class="btn" data-list>문제와 복습으로</button>${bad.length?'<button class="btn primary" data-go="again">틀린 것 다시 풀기</button>':''}`)}</div>`}
  const why=done&&shown&&right!=null&&p.y?`<div class="ds-why"><p>${h(p.y)}</p>${chip(p.n)}</div>`:''
- return `<div class="ds ds-page"><div class="ds-scroll"><div class="ds-in">${dsHead()}<article class="kcard"><div class="kcard-top">${tag(KIND[p.k])}<span class="t-meta">${p.w}</span></div><div class="kcard-body"><h3 class="ds-q">${h(p.q)}</h3>${p.fig?`<figure class="ds-fig">${p.fig}</figure>`:''}${{pick:dsOpts,ox:dsOpts,blank:dsBlank,order:dsOrder,own:dsOwn}[p.k](p)}${why}</div></article></div></div>${dsFoot(p)}</div>`}
+ return `<div class="ds ds-page">${dsHead()}<div class="ds-scroll"><div class="ds-in"><article class="kcard"><div class="kcard-top">${tag(KIND[p.k])}<span class="t-meta">${p.w}</span></div><div class="kcard-body"><h3 class="ds-q">${h(p.q)}</h3>${p.fig?`<figure class="ds-fig">${p.fig}</figure>`:''}${{pick:dsOpts,ox:dsOpts,blank:dsBlank,order:dsOrder,own:dsOwn}[p.k](p)}${why}</div></article></div></div>${dsFoot(p)}</div>`}
 const view=()=>look=='ds'?dsStage():stage()
 const talk=()=>log.length?log.map(m=>m.who=='ev'?`<li class="mk-ev"><span>${h(m.t)}</span></li>`:m.who=='me'?`<li class="ac-me">${mt(m.t)}</li>`:`<li class="ac-answer"><div class="ac-bubble">${mt(m.t)}</div></li>`).join(''):'<li class="mk-idle">막히면 물어보세요.<br>답하기 전에는 정답을 말하지 않습니다.</li>'
 const quick=()=>!P[i]?['노트에 적기']:!done?['힌트','개념 다시 보기']:asking()?['더 쉽게','그냥 알려줘']:['더 쉬운 문제','더 어려운 문제']
@@ -93,10 +97,10 @@ const draw=()=>{$('.sandbox-bar',root).innerHTML=bar()
  if(ph){const last=log.at(-1);$('.mk-ph',root).innerHTML=(open?'':view())+`<section class="mk-dock${open?' open':''}" ${open?'style="flex:1;height:auto"':''} aria-label="옆의 대화"><button class="mk-last" data-open aria-expanded="${open}"><span>${open?'<b>대화</b>':h(last?.t??'막히면 물어보세요.')}</span><b aria-hidden="true">${open?'⌄':'⌃'}</b></button>${open?`<ol class="ac-items">${talk()}</ol>${qs()}<form class="mk-say"><input id="say" aria-label="대화에 쓰기" placeholder="이어서 쓰기"><button class="ac-send" aria-label="보내기">↑</button></form>`:''}</section>`}
  else{const s=$('.st-topic-page',root);s.style.cssText='padding:0;display:block;height:100%';s.innerHTML=view();$('[data-ui="대화 줄들"]',root).innerHTML=talk();$('#qs').innerHTML=qs();const n=$('.ac-tile-name',root),t=n?.closest('.ac-tile');if(n){t.parentElement.style.display=P[i]?'':'none';n.textContent=P[i]?`${i+1}. ${P[i].q}`:''}}
  const o=$('[data-ui="대화 줄들"]',root)??$('.mk-dock .ac-items',root);if(o)o.scrollTop=o.scrollHeight}
-const show=s=>{scene=s;open=false;if(s=='end'){start(0);res=[true,false,true,true,false];log=[{who:'ev',t:'5문제를 마쳤습니다'},{who:'a',t:'틀린 두 문제가 모두 결합도를 묻습니다. 「결합도와 응집도」 노트에 오늘 헷갈린 차이를 적어 둘까요?'}];i=P.length;return}
+const show=s=>{scene=s;open=out=false;if(s=='end'){start(0);res=[true,false,true,true,false];log=[{who:'ev',t:'5문제를 마쳤습니다'},{who:'a',t:'틀린 두 문제가 모두 결합도를 묻습니다. 「결합도와 응집도」 노트에 오늘 헷갈린 차이를 적어 둘까요?'}];i=P.length;return}
  start(i<P.length?i:0);const p=P[i];if(s=='good'){answer(p.k=='own'?p.a:p.a);if(p.k=='own')rate(true)}if(s=='bad'||s=='talk'){answer(p.wrong);if(p.k=='own')rate(false)}if(s=='talk'){TALK[i].u.forEach(user);open=true}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,p=P[i]
- if(d.look)look=d.look;else if(d.tpl){i=+d.tpl;show(scene=='end'?'ask':scene)}else if(d.scene)show(d.scene)
+ if(d.look){look=d.look;out=false}else if('list' in d||d.ui=='뒤로'&&ph)out=true;else if('resume' in d){out=false;if(!P[i]||res[i]!=null){const n=res.findIndex(x=>x==null);if(n<0)show('end');else{i=n;reset()}}}else if(d.tpl){i=+d.tpl;show(scene=='end'?'ask':scene)}else if(d.scene)show(d.scene)
  else if(d.a!=null)answer(+d.a);else if(d.o!=null){const n=+d.o,at=draft.indexOf(n);at<0?draft.push(n):draft.splice(at,1)}
  else if(d.say)user(d.say);else if('open' in d)open=!open
  else if(d.go=='check')answer(p.k=='order'?[...draft]:draft.trim());else if(d.go=='good'){if(p.k=='own')rate(true);else{right=true;shown=true;res[i]=true}}else if(d.go=='bad')rate(false)

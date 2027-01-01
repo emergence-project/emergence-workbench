@@ -50,7 +50,7 @@ button.pq-opt{cursor:pointer}button.pq-opt:hover{border-color:var(--text-3);back
 /* ---------- 규칙에 맞춘 모양 (.ds): 앱의 카드 · 태그 · 번호 줄 · 하단 띠 · 진도 막대를 쓰고, 여기에는 자리와 크기만 둔다 ---------- */
 .ds-page{display:flex;flex-direction:column;height:100%;min-height:0}.ds-scroll{flex:1;min-height:0;overflow:auto}
 .ds-in{display:flex;flex-direction:column;gap:var(--sp-3);max-width:760px;margin:0 auto;box-sizing:border-box;padding:var(--sp-5)}
-.ds-h{display:flex;align-items:center;gap:var(--sp-3);min-width:0}.ds-h>.ds-stop{flex:none}.ds-h>.a:not(.ds-stop){flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-h>.st-steps-row{flex:1;min-width:80px}.ds-h .cur{background:var(--text-3)}
+.ds-h>.st-steps-row{flex:0 1 260px;min-width:120px}.ds-h>.icon-btn{margin-left:calc(-1*var(--sp-1));margin-right:calc(-1*var(--sp-1))}.ds-h .cur{background:var(--text-3)}
 .ds .kcard{padding:var(--sp-4)}.ds .kcard-body{display:flex;flex-direction:column;gap:var(--sp-4);font-size:var(--fs-md)}
 .ds .kcard-top{margin-bottom:var(--sp-2)}.ds-q{margin:0;font-size:var(--fs-xl);font-weight:var(--fw-title);line-height:1.4;word-break:keep-all;text-wrap:balance}
 .ds-fig{margin:0;padding:var(--sp-4);border-radius:var(--card-code-r);background:var(--card-code-bg);overflow:auto}.ds-fig svg{display:block;width:100%;max-width:440px;height:auto;margin:auto}.ds-fig pre{margin:0;font:var(--fs-md)/2.1 var(--mono,ui-monospace,monospace);white-space:pre-wrap}
@@ -65,4 +65,4 @@ button.pq-opt{cursor:pointer}button.pq-opt:hover{border-color:var(--text-3);back
 .ds-said{display:flex;align-items:baseline;gap:var(--sp-2);line-height:1.6}.ds-said .tag{flex:none}
 .ds .decide-say b{display:flex;align-items:center;gap:var(--sp-2)}.ds-res{display:inline-flex;align-items:center;gap:var(--sp-1);font-size:var(--fs-xs);color:var(--text-2);white-space:nowrap}
 .ds .st-ref-name{flex:1;min-width:0}.ds .st-ref-name>span{white-space:normal}
-@media(max-width:600px){.ds-in{padding:var(--sp-3) var(--sp-4)}.ds-h>.a:not(.ds-stop){display:none}.ds-stop{min-height:44px}.ds .kcard{padding:var(--sp-3)}.ds-q{font-size:var(--fs-lg)}.ds .kcard-body{gap:var(--sp-3)}.ds-fig{padding:var(--sp-2)}.ds-blank{font-size:16px;height:36px}.ds-own{font-size:16px}}
+@media(max-width:600px){.ds-in{padding:var(--sp-3) var(--sp-4)}.ds-h{padding:var(--sp-3) var(--sp-4) 0}.ds-h>.st-steps-row{flex:1}.ds .kcard{padding:var(--sp-3)}.ds-q{font-size:var(--fs-lg)}.ds .kcard-body{gap:var(--sp-3)}.ds-fig{padding:var(--sp-2)}.ds-blank{font-size:16px;height:36px}.ds-own{font-size:16px}}
