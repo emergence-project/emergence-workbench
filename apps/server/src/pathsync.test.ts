@@ -518,25 +518,60 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(up()).toBe(old.trim())
   })
 
-  // 합치기 표시는 커밋 글의 맨 끝에 붙어, 본문이 있으면 제목에 없다 (2027-01-01)
-  const byMessage = (message: string) => (mac: string, file: string, text: string) => { write(mac, file, text); return publishPaths(mac, PATHS, { message, adopt: true, merge: true }) }
-  it.each([
-    ['plain', '본문이 없는 글', byMessage('Add comments'), 'Add comments (merged with GitHub)'],
-    ['body', '본문이 있는 글', byMessage('Add comments\n\nWhy\nRestores: abc'), 'Add comments\n\nWhy\nRestores: abc (merged with GitHub)'],
-    ['agent', '에이전트의 작은 고침', (mac: string, file: string, text: string) => commitAgentWrite(mac, collectWrites(() => writeAtomic(path.join(mac, file), text)).writes, 'claude', 'fix', ['typo']), 'Claude: fix\n\nSmall-Fix: typo (merged with GitHub)'],
-  ])('합치기 커밋을 글의 꼴과 상관없이 알아보아, 합치기 전 글이 다시 저장되면 알리고 이어 고친 글은 올린다 (%s: %s)', async (name, _what, send, saved) => {
-    const { remote, mac, cloud } = setup(`note-${name}`)
-    g(mac, 'config', 'grep.patternType', 'perl') // 사용자의 git 설정이 표시의 괄호를 다르게 읽지 않게
-    const a = 'workbench/comments/a.md', body = '1\n2\n3\n4\n5\n6\n', old = `맨 위\n${body}`
+  // 합치기 표시는 제목 끝에 붙는다. 2027-01-01 전의 커밋은 글의 맨 끝에 붙어, 본문이 있으면 마지막 줄에 있다 (old-)
+  const NOTE = ' (merged with GitHub)'
+  const byAgent = (mac: string, file: string, text: string) => commitAgentWrite(mac, collectWrites(() => writeAtomic(path.join(mac, file), text)).writes, 'claude', 'fix', ['typo'])
+  /** 클라우드가 고친 a.md를 이 컴퓨터의 글과 합쳐 올린 상태. 브랜치는 옮기지 못한다(경로 밖의 커밋) */
+  const a = 'workbench/comments/a.md', body = '1\n2\n3\n4\n5\n6\n', old = `맨 위\n${body}`
+  const mergedOnce = async (name: string, send: (mac: string, file: string, text: string) => Promise<unknown>) => {
+    const { remote, mac, cloud } = setup(name)
     write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
     write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
     fs.appendFileSync(path.join(cloud, a), '클라우드\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
     expect(await send(mac, a, old)).toMatchObject({ pushed: true, merged: [a], adopted: false })
+    return { remote, mac, up: () => g(remote, 'show', `main:${a}`) }
+  }
+  /** 마지막 커밋(합치기)의 글을 바꾸고, 올린 기록이 새 커밋을 가리키게 한다 */
+  const reword = (mac: string, message: string) => {
+    const log = path.join(mac, '.git/rw-pushed'), was = g(mac, 'rev-parse', 'HEAD')
+    g(mac, 'commit', '-q', '--amend', '-m', message)
+    fs.writeFileSync(log, fs.readFileSync(log, 'utf8').replaceAll(was, g(mac, 'rev-parse', 'HEAD')))
+  }
+  const byMessage = (message: string) => (mac: string, file: string, text: string) => { write(mac, file, text); return publishPaths(mac, PATHS, { message, adopt: true, merge: true }) }
+  it.each([
+    ['plain', byMessage('Add comments'), `Add comments${NOTE}`, ''],
+    ['body', byMessage('Add comments\n\nWhy\nRestores: abc'), `Add comments${NOTE}\n\nWhy\nRestores: abc`, ''],
+    ['agent', byAgent, `Claude: fix${NOTE}\n\nSmall-Fix: typo`, ''],
+    ['old-body', byMessage('Add comments\n\nWhy\nRestores: abc'), `Add comments${NOTE}\n\nWhy\nRestores: abc`, `Add comments\n\nWhy\nRestores: abc${NOTE}`],
+    ['old-agent', byAgent, `Claude: fix${NOTE}\n\nSmall-Fix: typo`, `Claude: fix\n\nSmall-Fix: typo${NOTE}`],
+  ])('합치기 표시를 제목 끝에 붙여 본문의 끝줄을 바꾸지 않고, 옛 꼴의 커밋도 알아보아 합치기 전 글을 올리지 않는다 (%s)', async (name, send, saved, legacy) => {
+    const { mac, up } = await mergedOnce(`note-${name}`, send)
+    g(mac, 'config', 'grep.patternType', 'perl') // 사용자의 git 설정이 표시의 괄호를 다르게 읽지 않게
     expect(g(mac, 'log', '-1', '--format=%B')).toBe(saved)
+    if (legacy) reword(mac, legacy)
     expect(await send(mac, a, `${old}클라우드\n끝\n`)).toMatchObject({ pushed: true })
     await expect(send(mac, a, old)).rejects.toThrow(/다른 곳의 고침을 지울 수 있어.*a\.md/)
-    expect(g(remote, 'show', `main:${a}`)).toBe(`${old}클라우드\n끝`)
+    expect(up()).toBe(`${old}클라우드\n끝`)
     expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(old)
+  })
+
+  it.each([['new', ''], ['old', `Add comments\n\nRestores: abc${NOTE}`]])('올린 기록이 없어도 본문이 있는 합치기 커밋이 이 컴퓨터가 올린 것임을 제목으로 안다 (%s)', async (name, legacy) => {
+    const send = byMessage('Add comments\n\nRestores: abc')
+    const { mac, up } = await mergedOnce(`own-${name}`, send)
+    if (legacy) reword(mac, legacy)
+    fs.rmSync(path.join(mac, '.git/rw-pushed'))
+    // 이 컴퓨터가 쓴 줄을 뺀다: 올린 판을 모르면 합칠 조상을 가릴 수 없어 멈춘다
+    expect(await send(mac, a, `${body}클라우드\n`)).toMatchObject({ pushed: true })
+    expect(up()).toBe(`${body}클라우드`)
+  })
+
+  it('본문 가운데 줄이 합치기 표시로 끝나는 보통 커밋은 합치기 커밋으로 보지 않는다', async () => {
+    const { mac, up } = await mergedOnce('note-middle', byMessage('Add comments'))
+    const send = byMessage(`Edit\n\nAfter the last one${NOTE}\nmore`)
+    expect(await send(mac, a, `${old.replace('3\n', '3\n새 줄\n')}클라우드\n`)).toMatchObject({ pushed: true })
+    // 그 커밋이 더한 줄을 빼는 것은 이 컴퓨터가 제 글을 고친 것이다
+    expect(await send(mac, a, `${old}클라우드\n`)).toMatchObject({ pushed: true })
+    expect(up()).toBe(`${old}클라우드`)
   })
 
   it('합쳐 올린 글을 이어서 고치거나, 합쳐진 다른 곳의 줄을 고친 것은 멈추지 않고 올린다', async () => {
