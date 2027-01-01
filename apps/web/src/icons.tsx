@@ -179,6 +179,8 @@ export const Icon = {
   /** 대화 입력란 ＋ 메뉴 (12/2): 명령 · 스킬 고르기(네모 안 /) · 지금 화면 추가(창). 따옴표는 고른 글 첨부 */
   command: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M14 8l-4 8" /></svg>,
   screen: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 9h17M6.5 7h.01M8.5 7h.01" /></svg>,
+  /** 화면 녹화 (2027-01-01): 화면 안의 꽉 찬 점 */
+  record: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg>,
   quote: <svg viewBox="0 0 24 24"><path d="M10 7.5c-2.5.8-4 2.8-4 5.5v3.5h4V13H7.5M18 7.5c-2.5.8-4 2.8-4 5.5v3.5h4V13h-2.5" /></svg>,
   /** 잠긴 글 (명세 133): 사용자가 승인해야 바뀌는 글과 폴더 */
   lock: <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="1.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>,
