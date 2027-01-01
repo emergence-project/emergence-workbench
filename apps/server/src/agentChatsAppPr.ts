@@ -1,5 +1,5 @@
 /** 앱 고치기 대화의 PR 올리기와 CI 보기 (agentChats.ts에서 나눔). 에이전트의 app_submit · app_checks가 부른다. 합치기(app_merge)는 agentCentralReview.ts에 있다 */
-import { APP_RID, type AppChecks, type AppSubmitBody, type AppSubmitted, type AppSynced, type PrCloseBody, type PrClosed } from '@rw/core/contract/agentChats'
+import { APP_RID, type AppChecks, type AppSubmitBody, type AppSubmitted, type AppSynced, type PrCloseBody, type PrClosed, type PrCommentBody, type PrCommented } from '@rw/core/contract/agentChats'
 import type { AppDocRetried, SpecAskBody, SpecAsked } from '@rw/core/contract/appDocs'
 import { SPEC_PATH, specLinkOf, withSpecLine } from '@rw/core/contract/agentWork'
 import { specHeld } from './agentWork.js'
@@ -11,6 +11,7 @@ import { CHECK_EVERY_MS, now, rowOf, type Stored } from './agentChatsBase.js'
 import { NO_CHECKS_MS, NO_PR_MS, RECHECK_MS, setCi, startCi } from './agentCi.js'
 import { AgentChatsSide } from './agentChatsSide.js'
 import { closeNow } from './prClose.js'
+import { commentNow } from './prComment.js'
 import { refuseRawAsks } from './specAskGuard.js'
 import type { SpecTalks } from './specTalks.js'
 
@@ -100,6 +101,11 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
   async prClose(id: string, b: PrCloseBody): Promise<PrClosed> {
     const c = this.must(id)
     try { return await closeNow(c, this.closePrs, b) } finally { this.touch(c) }
+  }
+  /** 앱 저장소의 PR에 댓글을 단다 (에이전트의 pr_comment, prComment.ts): 사용자가 이 대화의 카드에서 보고 허락한 글만, 한 번 */
+  async prComment(id: string, b: PrCommentBody): Promise<PrCommented> {
+    const c = this.must(id)
+    try { return await commentNow(c, this.commentPrs, b) } finally { this.touch(c) }
   }
 
   /** 막힌 앱 문서 PR의 다시 시도 (길이 정한다). 앱 저장소에 PR을 열지 않는 앱에는 없다 */

@@ -16,6 +16,7 @@ function unreadReason(cmd: string): string {
 
 /** 삭제 카드는 묻는 말과 칠 문장이 이미 까닭을 말하므로 없다 */
 export function askReason(it: Ask): string | undefined {
+  if (it.tool === 'pr_comment') return t('사용자의 GitHub 계정 이름으로 올라가고, 공개 저장소면 누구나 읽습니다', 'It is posted under your GitHub account, and anyone can read it when the repository is public')
   if (it.tool !== 'Bash' || it.does === 'delete') return undefined
   if (unreadAsk(it)) return unreadReason(it.summary)
   // 까닭 칸(critical)은 누가 답하는지를 가르는 거친 값이다: 서버(agentOutside.ts)는 따옴표 안 · 브랜치 이름 · PR 제목의 낱말로도 이 값을 정한다.
