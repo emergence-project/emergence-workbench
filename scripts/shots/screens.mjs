@@ -255,8 +255,9 @@ export const DEFAULT_SCREENS = [
   ['agent-origin-feedback', '#/agent/{appchat}', '연 곳 열기', '이 대화 칸 버튼'],
   // 노트를 고치고 끝난 대화와 바뀐 곳 패널 (#232). 오른쪽 사이드바 머리줄의 변경사항 단추를 눌러 연다 (11/23, 11/29 머리줄)
   ['agent-changes', '#/agent/{done}', '바뀐 곳', '변경사항 칸 버튼'],
-  // 마지막 검토자까지 푼 검토 칸 (12/31): 「검토하기」가 잠긴다 (Codex가 깔린 것으로 바꾼다, shots.mjs)
-  ['agent-review-none', '#/agent/{done}', '[data-ui="검토하기"]:disabled', ['변경사항 칸 버튼', '[data-ui="검토자 고르기"] input:checked']],
+  // 레일의 검토 칸 (2027-01-01 사용자 결정, 그 전에는 변경사항 맨 아래)과, 마지막 검토자까지 풀어 「검토하기」가 잠긴 모습 (12/31). Codex가 깔린 것으로 바꾼다 (shots.mjs)
+  ['agent-review-pane', '#/agent/{done}', '[data-ui="검토 칸"] [data-ui="검토하기"]', '검토 칸 버튼'],
+  ['agent-review-none', '#/agent/{done}', '[data-ui="검토하기"]:disabled', ['검토 칸 버튼','[data-ui="검토자 고르기"] input:checked']],
   // 덮어쓴 파일 (12/26): 앱이 남긴 사본 둘(write-copies.mjs)과 하나를 복원한 뒤(되돌리기 알림 · 「복원 전」 줄)
   ['agent-overwritten', '#/agent/{done}', '덮어쓴 파일', '변경사항 칸 버튼'],
   ['agent-overwritten-restored', '#/agent/{done}', '덮어쓴 파일', ['변경사항 칸 버튼', '[data-ui="덮어쓴 파일 줄"]:nth-of-type(2) [data-ui="덮어쓴 파일 복원"]']],

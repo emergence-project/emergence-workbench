@@ -33,6 +33,7 @@ import { AgentChip, effortsOf, familyName, familyOf, useModels } from './AgentPi
 import { envName, guideRoute } from './agentGuideNames'
 import { isClaude } from './agentKind'
 import { isExtTab, paneTabIn, paneTabsFor } from './agentPaneTab'
+import { useCanReview } from './AgentReview'
 import { useRoom } from './CentralRoom'
 import { EFFORT_NAME, effortLabel } from './ModelPick'
 import { SpendBar } from './ConsoleSpend'
@@ -154,7 +155,8 @@ export function ChatUsage({ chat }: { chat: Chat }) {
 export function usePaneTab(chat: Chat | undefined, want: PaneTab | null) {
   // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 서버가 중앙 상태에 방을 보내지 않는다: 토론 · 토론 기록 칸도 없다
   const room = !!useRoom()
-  const tabs = paneTabsFor({ central: chat?.rid === CENTRAL_RID, debate: !!chat?.debate, room, links: hasLinks(chat?.rid), records: hasRecords(chat?.rid) })
+  const review = useCanReview(chat)
+  const tabs = paneTabsFor({ central: chat?.rid === CENTRAL_RID, debate: !!chat?.debate, room, review,links: hasLinks(chat?.rid), records: hasRecords(chat?.rid) })
   return { tabs, tab: chat ? paneTabIn(want, tabs) : want }
 }
 
@@ -166,8 +168,8 @@ function useWorkTurns(chat: Chat | undefined): number {
 }
 
 /** 오른쪽 레일의 단추 (12/27 사용자 승인 시안 chat-rail-v2. 그 전에는 사이드바 머리줄): 모든 대화가 같다
- *  구분선 위는 다른 화면과 같은 에이전트와 이 대화(ⓘ, 정보 자리), 아래는 링크 · 기록(12/28, 노트의 레일과 같은 기호. 기록의 주황 수는 이 대화의 기록 가운데 내 차례) · 작업 현황(클립보드, 주황 수는 패널의 「내 차례」) · 변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁. 토론에는 없다) · 터미널, 그 아래 구분선 밑은 확장 「단체방 · 토론」(토론 대화의 토론, 중앙의 단체방 · 토론. 12/29 · 12/31 사용자 결정).
- *  켜진 단추를 다시 누르면 사이드바가 닫힌다. 칸 안의 내용만 대화 종류(보통 · 중앙 · 토론)에 맞게 채운다. 검토(Codex · Gemini)는 변경사항 칸 안.
+ *  구분선 위는 다른 화면과 같은 에이전트와 이 대화(ⓘ, 정보 자리), 아래는 링크 · 기록(12/28, 노트의 레일과 같은 기호. 기록의 주황 수는 이 대화의 기록 가운데 내 차례) · 작업 현황(클립보드, 주황 수는 패널의 「내 차례」) · 변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁. 토론에는 없다) · 검토(돋보기 안 체크, 2027-01-01에 변경사항에서 나눔. 중앙과 토론, 검토자가 없는 대화에는 없다) · 터미널, 그 아래 구분선 밑은 확장 「단체방 · 토론」(토론 대화의 토론, 중앙의 단체방 · 토론. 12/29 · 12/31 사용자 결정).
+ *  켜진 단추를 다시 누르면 사이드바가 닫힌다. 칸 안의 내용만 대화 종류(보통 · 중앙 · 토론)에 맞게 채운다.
  *  대화를 받는 동안에도 단추는 그대로 두어 대화를 옮길 때 깜박이지 않는다 */
 export function ChatViewRail({ chat, col }: { chat: Chat | undefined; col: ReturnType<typeof useSideColumn> }) {
   const { tabs, tab: at } = usePaneTab(chat, col.tab)
@@ -189,7 +191,8 @@ export function ChatViewRail({ chat, col }: { chat: Chat | undefined; col: Retur
       count: workTurns, countLabel: t(`내 차례 ${workTurns}`, `Your turn: ${workTurns}`) },
     changes: tab('changes', '변경사항 칸 버튼', <>{Icon.diff}{(added > 0 || removed > 0) && <i className="ac-side-dot" />}</>,
       central ? t('변경사항 (하위 대화가 바꾼 것)', 'Changes (what sub-conversations changed)')
-        : added || removed ? t(`변경사항 +${added} −${removed} · 검토`, `Changes +${added} −${removed} · review`) : t('변경사항 (아직 없음) · 검토', 'Changes (none yet) · review')),
+        : added || removed ? t(`변경사항 +${added} −${removed}`, `Changes +${added} −${removed}`) : t('변경사항 (아직 없음)', 'Changes (none yet)')),
+    review: tab('review', '검토 칸 버튼', Icon.inspect, t('검토 (다른 에이전트가 읽기만 하며 검토 · 지난 검토)', 'Review (other agents review read-only; past reviews)')),
     debate: tab('debate', '토론 칸 버튼', Icon.debate, t('토론 (참가자 · 사회자 · 묻는 차례)', 'Debate (participants, moderator, turns)')),
     log: tab('log', '단체방 칸 버튼', Icon.debate, t('단체방 · 토론 (참가와 권한 · 방 규칙 · 토론 기록)', 'Group room and debate (members and permissions, room rules, debate log)')),
   }

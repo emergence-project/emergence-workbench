@@ -35,6 +35,12 @@ export function useReviewers(worker?: string, here = false): Reviewer[] {
   return (kinds ?? []).filter((k) => k.installed && k.login !== false && !k.existingOnly && (!worker || k.id !== agentOf(worker))).map((k) => k.id)
 }
 
+/** 오른쪽 레일에 「검토」를 둘 대화인가: 다른 컴퓨터의 대화가 아니고 맡길 검토자가 있다. 대화나 에이전트 목록을 받는 동안에는 둔다 (대화를 옮길 때 단추가 깜박이지 않게) */
+export function useCanReview(chat: Pick<Chat, 'agent' | 'local' | 'machine'> | undefined): boolean {
+  const loading = !useAgentKinds(!!chat?.local), some = useReviewers(chat?.agent, !!chat?.local).length > 0
+  return !chat?.machine && (loading || some)
+}
+
 /** 체크된 검토자. 사용자가 모두 풀었으면(saved가 빔) 없음(12/31), 기억한 검토자를 이 대화에서 쓸 수 없으면 쓸 수 있는 첫 검토자 */
 export function pickedReviewers(saved: readonly Reviewer[], avail: readonly Reviewer[]): Reviewer[] {
   const on = saved.filter((a) => avail.includes(a))

@@ -632,8 +632,8 @@ try {
       }, { rid, done })
       await page.goto('about:blank')
     }
-    if (name === 'agent-review-none') await page.goto('about:blank') // 받아 둔 에이전트 목록을 쓰지 않게 새 문서로
-    if (name === 'agent-panel-review' || name === 'agent-review-none') {
+    if (name === 'agent-review-pane' || name === 'agent-review-none') await page.goto('about:blank') // 받아 둔 에이전트 목록을 쓰지 않게 새 문서로
+    if (name === 'agent-panel-review' || name === 'agent-review-pane' || name === 'agent-review-none') {
       // 검토 메뉴는 Codex가 깔리고 로그인한 맥에서만 보인다: CI 맥에는 Codex가 없어 에이전트 목록의 Codex만 깔린 것으로 바꾼다
       await page.route(/\/api\/agent-chats\/agents$/, async (route) => {
         const res = await route.fetch()
@@ -1853,7 +1853,7 @@ try {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
-    if (name === 'agent-review-none') {
+    if (name === 'agent-review-pane' || name === 'agent-review-none') {
       // 모두 푼 고름과 바꾼 에이전트 목록이 뒤 화면에 남지 않게
       await page.unrouteAll({ behavior: 'ignoreErrors' })
       await page.evaluate(() => localStorage.removeItem('rw-review-by'))

@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 대화 옆에서 그 대화가 진행 중인 것과 고친 곳을 보고, 고친 문단에 코멘트를 달아 에이전트에게 돌려보낸다.
   en: The user sees, next to a conversation, what it is working on and what it changed, and sends comments on changed paragraphs back to the agent.
 summary:
-  ko: 모든 대화의 오른쪽 사이드바는 같은 패널(이 대화 · 작업 현황 · 변경사항)을 쓰고, 연구 프로젝트의 대화에는 링크와 기록이 더 있습니다. 변경사항은 파일마다 접혀 있고, 펼친 파일의 고친 문단에 코멘트를 달아 한꺼번에 에이전트에게 보냅니다.
-  en: Every conversation's right sidebar has the same panels (This conversation, Work status, Changes), and conversations of a research project also have Links and Records. Changes are folded per file, and the user comments on changed paragraphs of an opened file and send the comments to the agent at once.
+  ko: 모든 대화의 오른쪽 사이드바는 같은 패널(이 대화 · 작업 현황 · 변경사항)을 쓰고, 연구 프로젝트의 대화에는 링크와 기록이, 다른 에이전트가 검토할 수 있는 대화에는 검토가 더 있습니다. 변경사항은 파일마다 접혀 있고, 펼친 파일의 고친 문단에 코멘트를 달아 한꺼번에 에이전트에게 보냅니다.
+  en: Every conversation's right sidebar has the same panels (This conversation, Work status, Changes), conversations of a research project also have Links and Records, and conversations another agent can review also have Review. Changes are folded per file, and the user comments on changed paragraphs of an opened file and send the comments to the agent at once.
 code:
   - apps/web/src/AgentChanges.tsx
   - apps/web/src/AgentOverwritten.tsx
@@ -69,7 +69,8 @@ code:
     - 작업 목록은 대화 파일의 글 목록 밖에 있어 글이 400개를 넘어 잘려도 남습니다. 한 작업에 잇는 사용자 말은 마지막 30개만 두고, 뺀 말은 정리된 것으로 남깁니다. 다른 버전의 앱이 적어 읽지 못하는 목록은 덮어쓰지 않습니다.
     - 다른 컴퓨터에도 함께 갑니다. 원래 컴퓨터가 올릴 때 계산한 줄과 걸린 수를 그대로 보이고, 받는 컴퓨터는 다시 세지 않습니다. 다른 컴퓨터의 대화는 읽기만 합니다: 차례를 바꾸지 못하고 물어보기도 없습니다. 맡겨서 아직 끝나지 않은 작업은 올리지 않습니다: 맡은 대화의 상태를 그쪽에서는 알 수 없습니다(12/27).
     - 앱이 일 하나만 시킨 대화(검산 · 검수 등) · 시안 대화 · 토론방에는 없습니다.
-  - 변경사항은 보통 대화가 고친 파일과 그 아래 다른 에이전트의 검토, 중앙이 하위 대화가 바꾼 것(PR · +n −n, 누르면 그 대화)이고, 토론에는 없습니다.
+  - 변경사항은 보통 대화가 고친 파일, 중앙이 하위 대화가 바꾼 것(PR · +n −n, 누르면 그 대화)이고, 토론에는 없습니다.
+  - **검토**(2027-01-01)는 레일에서 변경사항 바로 아래에 있고, [다른 에이전트의 검토](#/about/agents/cross-review)를 맡기고 지난 검토를 봅니다. 중앙과 토론, 다른 컴퓨터의 대화, 검토자가 없는 대화에는 없습니다.
   - 중앙은 패널을 따로 기억하고, 처음에는 작업 현황입니다. 「이 대화」 패널은 [그 절](#/about/agents/this-conversation)에 적었습니다.
 - **파일마다 접기**(11/24): 변경사항은 처음에 파일마다 한 줄(파일 · +n −n)로 접혀 있고, 누르면 그 파일만 펼쳐집니다. 파일이 하나여도 같고, 「모두 펼치기」로 한꺼번에 엽니다. 펼친 파일은 그 대화에서 기억하고, 대화 줄의 「변경사항 보기」는 그 파일을 펼쳐 둡니다. 코멘트를 단 파일은 접히지 않습니다.
 - 펼친 파일은 고친 문단마다 − · +를 보이고, 문단을 눌러 코멘트를 달아 「에이전트에게 보내기」로 한꺼번에 보냅니다. 적던 코멘트는 다른 패널이나 대화를 보고 와도 남습니다(12/26). 승인 · 되돌리기는 그 파일의 「수정 검토 ›」에서 합니다.
@@ -88,7 +89,7 @@ code:
 ### 중단 조건
 - 사용자가 대화 종류마다 다른 패널이 낫다고 판단할 때.
 ### 지킬 것
-- 모든 대화는 이 대화 · 작업 현황 · 변경사항을 같은 이름과 차례로 씁니다. 노트의 레일에도 있는 링크 · 기록만 그것이 있는 대화에 더합니다(12/28). 그 밖에는 대화 종류마다 패널을 더하지 않고, 패널 안의 내용만 바꿉니다.
+- 모든 대화는 이 대화 · 작업 현황 · 변경사항을 같은 이름과 차례로 씁니다. 노트의 레일에도 있는 링크 · 기록(12/28)과 검토(2027-01-01)만 그것이 있는 대화에 더합니다. 그 밖에는 대화 종류마다 패널을 더하지 않고, 패널 안의 내용만 바꿉니다.
 - 승인 · 되돌리기는 수정 검토 한 곳에서 합니다. 변경사항 패널은 보고 코멘트를 보내는 곳입니다.
 - 코멘트를 단 파일은 접지 않습니다.
 ### 결정
@@ -99,8 +100,8 @@ code:
 - **변경사항은 파일마다 접어 두고 눌러서 펼친다.** (2026-11-24)
   - 까닭: 11/23 제안 「기본은 파일별로 접어 두자 · 일관되게」.
   - 출처: #673
-- **모든 대화의 오른쪽 사이드바를 같은 패널(이 대화 · 작업 현황 · 변경사항)로 한다. 연구 프로젝트의 대화에는 노트의 레일처럼 링크 · 기록을 더한다(2026-12-28에 바꿈).** (2026-11-30)
-  - 까닭: 대화가 남기고 맡은 기록을 볼 자리가 없었다. 「이 대화」 안에 두면 기록이 쌓일 때 기본정보가 밀린다.
+- **모든 대화의 오른쪽 사이드바를 같은 패널(이 대화 · 작업 현황 · 변경사항)로 한다. 연구 프로젝트의 대화에는 노트의 레일처럼 링크 · 기록을 더하고(2026-12-28에 바꿈), 변경사항 안에 넣었던 검토를 꺼내 따로 단추로 둔다(2027-01-01에 바꿈).** (2026-11-30)
+  - 까닭: 대화가 남기고 맡은 기록을 볼 자리가 없었다. 「이 대화」 안에 두면 기록이 쌓일 때 기본정보가 밀린다. 검토는 고친 곳 말고 요청과 마지막 답도 읽는데, 고친 파일이 많으면 목록 아래로 밀렸고 「변경사항」이라는 이름에 드러나지 않았다. 고친 파일과 검토를 한 패널에서 함께 보지 못하는 것은 받아들인다.
   - 다시 볼 때: 레일의 단추가 많아 고르기 어려울 때
   - 출처: #854, 사용자 결정
 - **작업 현황을 내 차례와 관리하는 대화로 나누고, 관리하는 대화마다 요청 · 단계 · 지금을 보인다. 맡은 대화가 없는 피드백 질문은 피드백 화면에, 중앙이 맡기지 않은 대화의 비정상 종료는 대화 목록에만 둔다.** (2026-12-23)
@@ -173,7 +174,8 @@ code:
     - The list is kept in the conversation file outside the item list, so it survives the cut at 400 items. A work item keeps the last 30 messages linked to it; an older one is dropped and stays sorted. A list that another version of the app wrote and this one cannot read is not overwritten.
     - It goes to the other computer. The rows and the count are the ones the original computer worked out when it uploaded; the receiving computer does not count again. A conversation from another computer is read-only: its order cannot be changed and it has no Ask. Work handed over and not finished is not uploaded, because the other computer cannot know the state of its conversations (12/27).
     - Conversations the app opened for one job (checks, screening and the like), mockup conversations and debate rooms do not have it.
-  - Changes holds, for an ordinary conversation, the edited files with reviews by other agents below; for Central, what its sub-conversations changed (PR · +n −n, click to open that conversation); a debate has none.
+  - Changes holds, for an ordinary conversation, the edited files; for Central, what its sub-conversations changed (PR · +n −n, click to open that conversation); a debate has none.
+  - **Review** (2027-01-01) is right below Changes on the rail. There the user asks for a [review by another agent](#/about/agents/cross-review) and sees past reviews. Central, debates, conversations from another computer and conversations with no reviewer do not have it.
   - Central remembers its panel separately and starts on Work status. The This conversation panel is described in [its section](#/about/agents/this-conversation).
 - **Folded per file** (11/24): Changes start folded to one line per file (file · +n −n), and clicking one opens only that file. The same holds with one file, and "Expand all" opens them together. Opened files are remembered per conversation, and "See changes" on a conversation line opens that file. A file with comments stays open.
 - An opened file shows − and + per changed paragraph; click a paragraph to comment, and "Send to agent" sends all comments at once. Comments not sent yet stay when the user looks at another panel or conversation and comes back (12/26). Approve and revert happen in "Edit review ›" for that file.
@@ -192,7 +194,7 @@ code:
 ### Stop when
 - The user decides that different panels for each kind of conversation are better.
 ### Keep
-- Every conversation uses This conversation, Work status and Changes with the same names and order. Only Links and Records, which the rail of a note also has, are added where a conversation has them (12/28). Otherwise kinds of conversation do not add panels; they change only the contents.
+- Every conversation uses This conversation, Work status and Changes with the same names and order. Only Links and Records, which the rail of a note also has (12/28), and Review (2027-01-01) are added where a conversation has them. Otherwise kinds of conversation do not add panels; they change only the contents.
 - Approve and revert happen in one place, edit review. The Changes panel is for seeing and sending comments.
 - A file with comments is never folded.
 ### Decisions
@@ -203,8 +205,8 @@ code:
 - **Changes are folded per file and open on click.** (2026-11-24)
   - Why: the 11/23 proposal "fold per file by default, consistently".
   - Source: #673
-- **Every conversation's right sidebar has the same panels (This conversation, Work status, Changes). Conversations of a research project add Links and Records, as on the rail of a note (changed 2026-12-28).** (2026-11-30)
-  - Why: there was no place to see the records a conversation wrote or handles. Inside This conversation, records that pile up would push the basics down.
+- **Every conversation's right sidebar has the same panels (This conversation, Work status, Changes). Conversations of a research project add Links and Records, as on the rail of a note (changed 2026-12-28), and Review, which had been put inside Changes, has its own button (changed 2027-01-01).** (2026-11-30)
+  - Why: there was no place to see the records a conversation wrote or handles. Inside This conversation, records that pile up would push the basics down. A review reads the requests and the last answer, not only the edits; with many edited files it was pushed below the list, and the name "Changes" did not say that it held reviews. It is accepted that the edited files and the review no longer show in one panel.
   - Revisit when: the rail has too many buttons to pick from
   - Source: #854, user decision
 - **Work status splits into Your turn and Managed conversations, and each managed conversation shows its request, stage and what it does now. Feedback questions without a conversation stay on the Feedback screen, and crashes of conversations Central did not hand off stay in the conversation list.** (2026-12-23)

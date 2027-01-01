@@ -44,7 +44,7 @@ import { queuedHint } from './queuedHint'
 import { accountRoleOf, chatIsolated, useAgentKinds, useAgentPlace, useAgentPrefs, useChatSettings, useNewChatAccount } from './AgentPick'
 import { agentOf, isClaude } from './agentKind'
 import { holdNew } from './agentTrouble'
-import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
+import { isReviewCommand, ReviewPane } from './AgentReview'
 import { CENTRAL_PAGE, CentralStart } from './CentralChat'
 import { SideChatList } from './SideChatList'
 import type { Seen } from './sideChats'
@@ -304,8 +304,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const setPerm = (v: boolean) => { setPermOpen(v); store.set(PERM_OPEN_KEY, v) }
   const chat = useChat(id).data
   const links = useChatLinks(chat, tab === 'links'), feedback = useChatFeedback(chat, tab === 'links'), records = useChatRecords(tab === 'records' ? chat : undefined)
-  const reviewers = useReviewers(chat?.agent, !!chat?.local)
-  const work = useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
+  const work =useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
   if (!chat) return null
   const others = (work?.chats ?? []).filter((c) => c.id !== chat.id && c.rid === chat.rid && c.claims.length)
   const agents = chat.items.filter((i): i is Step => i.kind === 'step' && isAgentStep(i))
@@ -314,17 +313,15 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const hasEdits = chat.items.some((i) => i.kind === 'edit')
   // 모든 대화가 같은 세 칸 (11/30 「구조 통일」, agentPaneTab.ts): 칸 안의 내용만 대화 종류에 맞게
   const central = chat.rid === CENTRAL_RID, debate = !!chat.debate
-  const canReview = !chat.machine && reviewers.length > 0
   return (
     <WorkAside>
       <SideName name={<>{PANE_NAME[tab]}{(links ?? feedback ?? records) && <span className="rs-name-n">{(links ?? feedback ?? records)!.count}</span>}</>} />
       {tab === 'links' ? feedback ? <ChatFeedback chat={chat} links={feedback} /> : links && <ChatLinksBody chat={chat} links={links} /> : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <><RoomManage chat={chat} /><VerdictLog /></> : tab === 'debate' ? <DebatePanel chat={chat} />
         : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
+          : tab === 'review' ? <ReviewPane chat={chat} onError={onSaved} />
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
             {hasEdits && !chat.machine && <Changes key={chat.id} chat={chat} onSaved={onSaved} />}
             <Overwritten key={`copies-${chat.id}`} chat={chat} none={hasEdits && !chat.machine ? undefined : <span className="muted ac-hint">{t('아직 변경사항이 없습니다', 'Nothing has changed yet')}</span>} />
-            {/* 검토는 고친 것을 읽는 일이라 변경사항 칸 안 (11/30, 예전 「검토」 칸) */}
-            {canReview && <section data-ui="변경사항 검토"><h3>{t('검토', 'Review')}</h3><ReviewPane chat={chat} onError={onSaved} /></section>}
           </>)
           : <>
       {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 이 대화의 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트.
