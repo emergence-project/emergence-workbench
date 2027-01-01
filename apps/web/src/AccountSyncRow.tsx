@@ -36,7 +36,7 @@ function AccountSyncRow({ sync, onSaved }: { sync: AccountSyncView; onSaved(m: s
       {sync.error && <span className="error-text">{sync.error}. </span>}
       {sync.skipped.length > 0 && t(`95MB가 넘어 이 컴퓨터에만 둔 파일: ${sync.skipped.join(', ')}. `, `Over 95 MB, kept on this computer only: ${sync.skipped.join(', ')}. `)}
       {t('내 GitHub 계정의 비공개 저장소(프로젝트마다 하나, 라이브러리 · 논문 · 설정에 하나씩)에 2분마다 올리고, 같은 계정으로 로그인한 다른 컴퓨터가 받습니다.', 'Every 2 minutes, pushes to private repositories in your GitHub account (one per project, plus one each for the library, papers and settings); other computers signed in to the same account download them.')}
-      {t(' 에이전트 대화의 글은 10분마다 설정 저장소에 올리고, 다른 컴퓨터의 보관함에서 읽습니다.', ' The text of agent conversations goes to the settings repository every 10 minutes, and you can read it in the archive on your other computers.')}
+      {t(' 에이전트 대화의 글과 붙인 그림 · 파일(10MB 이하)은 10분마다 설정 저장소에 올리고, 다른 컴퓨터의 보관함에서 읽습니다.', ' The text of agent conversations and their attached pictures and files (10 MB or less) go to the settings repository every 10 minutes, and you can read them in the archive on your other computers.')}
       {sync.home && <> {t('설정: ', 'Settings: ')}<code>{repo(sync.home)}</code>.</>}
     </Row>
   )

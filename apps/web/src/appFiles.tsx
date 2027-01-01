@@ -5,7 +5,7 @@
  */
 import { Fragment, useContext, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { agentChatsApi, mockupUrl, type Attach } from './api'
+import { agentChatsApi, cropUrl, mockupUrl, type Attach } from './api'
 import { feedbackPictureUrl, isFeedbackPicture } from './api/feedback'
 import { isAskedFrom } from './askedFrom'
 import { cropSrc } from './attachCrop'
@@ -89,17 +89,31 @@ export function AppFileText({ rid, text, label, none }: { rid: string; text: str
 
 /** 보낸 지시의 첨부: 칩, 댓글로 고른 영역이면 그 위에 영역의 그림 (12/28 시안). 그림이 이 컴퓨터에 없으면 칩만 */
 export function SentAttach({ a, chat }: { a: Attach; chat: string }) {
+  const src = cropSrc(a, chat), chip = <AttachChip a={a} />
+  if (!src) return chip
+  return <SentPicture ui="댓글의 영역" hint={t(`고른 영역 ${a.label} 크게 보기`, `View the picked area ${a.label} large`)} chip={chip}
+    p={{ src, label: `${t('고른 영역', 'Picked area')} · ${a.label}`, alt: a.label, crop: true }} />
+}
+
+/** 보낸 지시에 붙인 그림 하나 (명세 186 PR 5, 2027-01-01 승인 시안): 그림과 그 아래 이름 칩. 파일을 남기지 않던 때의 그림은 칩만 */
+export function SentImage({ pic, name, n, chat }: { pic?: string; name?: string; n: number; chat: string }) {
+  const label = name || String(n), chip = <Tag title={label}>{t('그림', 'Image')} · {label}</Tag>
+  if (!pic) return chip
+  return <SentPicture ui="붙인 그림" hint={t(`붙인 그림 ${label} 크게 보기`, `View the attached image ${label} large`)} chip={chip}
+    p={{ src: cropUrl(pic, chat), label: `${t('붙인 그림', 'Attached image')} · ${label}`, alt: label }} />
+}
+
+/** 누르면 크게 열리는 그림과 그 아래 칩. 그림을 받지 못하면 칩만 */
+function SentPicture({ p, chip, ui, hint }: { p: GalleryPicture; chip: ReactNode; ui: string; hint: string }) {
   const open = useOpenFromChat()
   const [gone, setGone] = useState(false)
-  const src = cropSrc(a, chat)
-  if (!src || gone) return <AttachChip a={a} />
+  if (gone) return chip
   return (
     <div className="ac-crop">
-      <button type="button" className="ac-mockup-pic" data-ui="댓글의 영역" aria-label={t(`고른 영역 ${a.label} 크게 보기`, `View the picked area ${a.label} large`)}
-        onClick={(e) => open?.({ src, label: `${t('고른 영역', 'Picked area')} · ${a.label}`, alt: a.label, crop: true }, e.currentTarget)}>
-        <img src={src} alt={a.label} onError={() => setGone(true)} />
+      <button type="button" className="ac-mockup-pic" data-ui={ui} aria-label={hint} onClick={(e) => open?.(p, e.currentTarget)}>
+        <img src={p.src} alt={p.alt} onError={() => setGone(true)} />
       </button>
-      <AttachChip a={a} />
+      {chip}
     </div>
   )
 }

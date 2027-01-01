@@ -12,10 +12,10 @@ const show = (on: boolean) => {
 }
 
 describe('계정 동기화 줄', () => {
-  it('로그인하기 전에도 뒤에도, 대화의 글이 어디에 얼마마다 올라가는지 보인다', () => {
+  it('로그인하기 전에도 뒤에도, 대화의 글과 붙인 것이 어디에 얼마마다 올라가는지 보인다', () => {
     for (const on of [false, true]) {
       expect(show(on)).toContain('프로젝트 · 라이브러리 · 논문 · 대화')
-      expect(show(on)).toContain('에이전트 대화의 글은 10분마다 설정 저장소에 올리고')
+      expect(show(on)).toContain('에이전트 대화의 글과 붙인 그림 · 파일(10MB 이하)은 10분마다 설정 저장소에 올리고')
     }
   })
 })

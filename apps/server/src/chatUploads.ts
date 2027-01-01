@@ -9,7 +9,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { CHAT_FILE_MAX, type Attach, type ChatFileUp } from '@rw/core/contract/agentChats'
+import { CHAT_FILE_MAX, type Attach, type ChatFileUp, type ImageIn } from '@rw/core/contract/agentChats'
 import { ownTemp, ownTempPath } from './envFolders.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -18,8 +18,22 @@ import { WorkbenchError } from './workbench.js'
 const NEW = 'new'
 /** 첨부의 ref: 보내기 전에는 upload:<번호>/<이름>, 보낸 뒤에는 에이전트가 읽는 절대 경로 (끝의 두 마디는 같다) */
 const REF = /(?:^upload:|\/)([0-9a-f]{16})\/([^/.][^/]*)$/
-/** 댓글로 고른 영역의 그림의 파일 이름: 올린 다른 파일을 그림으로 내주지 않게 이 이름만 연다 */
+/** 댓글로 고른 영역의 그림의 파일 이름 */
 export const CROP = 'crop.jpg'
+/** 화면에 그림으로 내주는 이름: 올린 다른 파일을 그림으로 내주지 않게 영역 그림과 붙인 그림(pictures)만 연다 */
+const SHOWN = /^upload:[0-9a-f]{16}\/(?:crop\.jpg|picture\.(?:png|jpeg|gif|webp))$/
+export const isShown = (ref: string): boolean => SHOWN.test(ref)
+/** 백업에 올리는 파일 하나의 한도 (명세 186 Q2) */
+export const BACKUP_FILE_MAX = 10 * 1024 * 1024
+/** 백업에 올릴 파일 하나: 올린 번호 · 이름 · 원본의 자리 */
+export interface StoredFile { id: string; name: string; from: string }
+const hashId = (bytes: Buffer): string => crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 16)
+/** 내용의 해시 폴더에 한 번만 쓴다 */
+function put(dir: string, name: string, bytes: Buffer): void {
+  if (fs.existsSync(path.join(dir, name))) return
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  fs.writeFileSync(path.join(dir, name), bytes, { mode: 0o600 })
+}
 const CHAT_ID =/^[\w-]+$/
 /** 보내지 않은 파일을 두는 동안. 지우기 전 한 시간부터는 다시 쓰지 않는다: 있다고 답한 파일이 보내는 사이에 지워지지 않게 */
 export const UNSENT_KEEP_MS = 24 * 60 * 60_000
@@ -92,10 +106,35 @@ export class ChatUploads {
     fs.renameSync(f.from, path.join(own, f.id))
   }
 
-  /** 댓글로 고른 영역의 그림 (12/28, 웹의 attachCrop.ts): 사용자가 대화에서 볼 파일. 없으면 undefined */
+  /** 사용자가 대화에서 볼 그림: 댓글로 고른 영역 (12/28, 웹의 attachCrop.ts)과 입력란에 붙인 그림 (명세 186 PR 5). 없으면 undefined */
   crop(ref: string, chat?: string): string | undefined {
-    const f = ref.startsWith('upload:') && ref.endsWith(`/${CROP}`) ? this.find(ref, chat) : undefined
+    const f = isShown(ref) ? this.find(ref, chat) : undefined
     return f && path.join(f.from, f.name)
+  }
+
+  /** 입력란에 붙인 그림을 그 대화에 남긴다 (명세 186 PR 5). 폴더 이름은 내용의 해시라 같은 그림은 한 벌이다. 보기 위한 것이라, 쓰지 못하면 막지 않고 이름만 남는다 */
+  private pictures(chat: string, images: readonly ImageIn[]): string[] | undefined {
+    try {
+      return images.map((im) => {
+        const bytes = Buffer.from(im.data, 'base64'), id = hashId(bytes), name = `picture.${im.type.slice('image/'.length)}`
+        put(path.join(this.of(chat), id), name, bytes)
+        return `upload:${id}/${name}`
+      })
+    } catch (e) { console.warn(`[agent-uploads] ${chat}: 붙인 그림을 남기지 못함`, e); return undefined }
+  }
+
+  /** 다른 컴퓨터의 대화를 이어 올 때: 백업에 있던 그 대화의 파일(from)을 새 대화의 것으로. 없거나 읽지 못하면 이름만 보인다 */
+  bring(chat: string, from: string): void {
+    try { if (fs.lstatSync(from, { throwIfNoEntry: false })?.isDirectory()) fs.cpSync(from, this.of(chat), { recursive: true, filter: (f) => !fs.lstatSync(f).isSymbolicLink() }) } catch (e) { console.warn(`[agent-uploads] ${chat}: 백업의 파일을 가져오지 못함`, e) }
+  }
+
+  /** 백업에 올릴 파일 (명세 186 PR 5): 이 대화의 것 가운데 BACKUP_FILE_MAX 이하. 없거나 더 크거나 읽지 못하면 undefined (그 파일만 빠지고 백업은 이어진다) */
+  toBackup(ref: string, chat: string): StoredFile | undefined {
+    const [, id = '', name = ''] = REF.exec(ref) ?? [], from = path.join(this.of(chat), id, name)
+    try {
+      const st = id ? fs.lstatSync(from, { throwIfNoEntry: false }) : undefined
+      return st?.isFile() && st.size <= BACKUP_FILE_MAX ? { id, name, from } : undefined
+    } catch (e) { console.warn(`[agent-uploads] ${chat}: 백업할 파일을 읽지 못함`, e); return undefined }
   }
 
   /** 영역 그림도 그 대화의 것으로. 보기 위한 것이라, 없으면 막지 않고 그림만 빼고 보낸다 */
@@ -109,7 +148,9 @@ export class ChatUploads {
   }
 
   /** 보내는 말에 붙은 파일을 그 대화의 것으로 옮기고, 첨부와 이미 지은 글(prompt)의 ref를 에이전트가 읽을 경로로 바꾼다. 파일이 없으면 보내지 않는다 */
-  take<T extends { attach?: Attach[] }>(chat: string, m: T, prompt?: string): { m: T; prompt?: string } {
+  take<T extends { attach?: Attach[]; images?: ImageIn[]; pics?: string[] }>(chat: string, m: T, prompt?: string): { m: T; prompt?: string } {
+    const pics = m.images?.length ? this.pictures(chat, m.images) : undefined
+    if (pics) m = { ...m, pics }
     if (m.attach?.some((a) => a.crop)) m = { ...m, attach: m.attach.map((a) => this.takeCrop(chat, a)) }
     if (!m.attach?.some((a) => a.kind === 'upload')) return { m, ...(prompt !== undefined && { prompt }) }
     const own = this.of(chat)
@@ -134,11 +175,8 @@ export class ChatUploads {
 
   /** 앱이 가진 파일 하나(피드백 그림, feedbackPictureCopies.ts)를 이 대화의 것으로 복사하고 에이전트가 읽을 경로를 답한다. 폴더 이름은 내용의 해시라, 같은 그림을 다시 보내도 한 벌이다 */
   keep(chat: string, name: string, file: string): string {
-    const bytes = fs.readFileSync(file), id = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 16), own = path.join(this.of(chat), id)
-    if (!fs.existsSync(path.join(own, name))) {
-      fs.mkdirSync(own, { recursive: true, mode: 0o700 })
-      fs.writeFileSync(path.join(own, name), bytes, { mode: 0o600 })
-    }
+    const bytes = fs.readFileSync(file), id = hashId(bytes)
+    put(path.join(this.of(chat), id), name, bytes)
     return path.join(this.folder(chat), id, name)
   }
 

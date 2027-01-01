@@ -21,7 +21,7 @@ code: [apps/web/src/AccountSyncRow.tsx, apps/server/src/accountSync.ts, apps/ser
 - 설치판의 앱 기본정보에는 이 컴퓨터에 설치 줄이 없고, 앱 기본정보의 업데이트는 릴리스 쪽에서 새 설치 파일을 받으라고 안내합니다.
 - 설치판에는 개인 저장소 줄 대신 **계정 동기화** 줄이 있습니다.
   - GitHub로 로그인하면 바로, 그다음은 2분마다 이 컴퓨터의 프로젝트(각 `workbench/`) · 공용 라이브러리 · 논문 PDF를 사용자 계정의 비공개 저장소에 올립니다. 저장소는 프로젝트마다 폴더 이름으로 하나, `emergence-workbench-library` · `-papers`, 설정과 프로젝트 목록을 두는 `-home`입니다.
-  - 에이전트 대화의 글은 10분마다 `-home`에 올립니다. 같은 계정으로 로그인한 새 컴퓨터는 보관함에서 그 대화를 읽고 이어 갑니다(무엇이 드는지는 [다른 컴퓨터의 대화](#/about/agents/other-computers)).
+  - 에이전트 대화의 글과 붙인 그림 · 파일(10MB 이하)은 10분마다 `-home`에 올립니다. 같은 계정으로 로그인한 새 컴퓨터는 보관함에서 그 대화를 읽고 이어 갑니다(무엇이 드는지는 [다른 컴퓨터의 대화](#/about/agents/other-computers)).
   - 같은 계정으로 로그인한 다른 컴퓨터는 처음 한 번 그 프로젝트를 모두 받아 등록하고, 라이브러리 · 논문 폴더는 그 자리에서 계정의 것으로 맞춥니다. 이 컴퓨터에서 고친 파일이 다르면 `이름.this-computer-날짜`로 옆에 남깁니다. 받는 사이에 저장한 글도 같습니다. 처음 받기나 올리기가 도중에 끊기면 다음에 처음부터 다시 합니다. 그 뒤 고친 것은 자동으로 받습니다.
   - 95MB가 넘는 파일은 GitHub가 받지 않아 이 컴퓨터에만 두고, 줄에 이름을 보입니다.
   - 논문 PDF를 두는 폴더가 클라우드(iCloud Drive, Google Drive 등)이면 논문은 빼고 맞춥니다. 그 폴더에 git 저장소를 만들지 않고, 다른 컴퓨터는 클라우드에서 받습니다(명세 172). GitHub에 이미 올라간 논문 저장소는 지우지 않습니다.
@@ -63,7 +63,7 @@ code: [apps/web/src/AccountSyncRow.tsx, apps/server/src/accountSync.ts, apps/ser
 - On the installed app About the app has no Install on this computer row, and its Update tells the user to download a new installer from the releases page.
 - Instead of the personal repository row, the installed app has an **Account sync** row, in Settings › Sync.
   - Right after GitHub sign-in, and every 2 minutes after that, it pushes this computer's projects (each `workbench/`), the shared library and the paper PDFs to private repositories in the user's account: one per project named after its folder, `emergence-workbench-library`, `-papers`, and `-home` for the settings and the project list.
-  - The text of agent conversations goes to `-home` every 10 minutes. A new computer signed in to the same account reads those conversations in the archive and continues them (what goes up: [Conversations from your other computers](#/about/agents/other-computers)).
+  - The text of agent conversations, with attached pictures and files of 10 MB or less, goes to `-home` every 10 minutes. A new computer signed in to the same account reads those conversations in the archive and continues them (what goes up: [Conversations from your other computers](#/about/agents/other-computers)).
   - Another computer signed in to the same account downloads and registers all those projects once, and sets its library and paper folders to the account's copies in place. A file edited differently on this computer is kept beside it as `name.this-computer-date`. The same goes for text saved while it is being received. A first download or upload that was cut off starts over the next time. After that, changes are pulled automatically.
   - Files over 95 MB are not accepted by GitHub, so they stay on this computer and the row shows their names.
   - When the folder for paper PDFs is in a cloud (iCloud Drive, Google Drive and so on), papers are left out of the sync. No git repository is made in that folder, and other computers get the PDFs from the cloud (spec 172). A paper repository that is already on GitHub is not deleted.

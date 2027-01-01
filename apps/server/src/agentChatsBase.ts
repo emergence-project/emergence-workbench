@@ -586,7 +586,7 @@ export abstract class AgentChatsBase {
 /** app = 앱이 쓴 글 (이어 하기 버튼 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검): 작업 설명이 내 말로 세지 않는다 (agentWorkChats.ts). 서버 코드만 붙인다 */
 /** ask = 이 대화가 쓴 기록에 사용자가 단 글 (agentOriginAsks.ts): 홀로 한 차례를 갖고, 그 차례의 답이 그 기록에 달린다 */
 /** comment = 「수정 검토」의 댓글로 온 말 (12/28, noteComments.ts): 일하는 중이면 그 차례에 섞지 않고 다음 차례에 읽힌다 */
-export type SendBody = ChatMessageBody & { relayed?: true; typed?: true; app?: true; ask?: Omit<OriginAsk, 'prompt'>; comment?: CommentMark; /** 기록 카드에서 쓴 말 (12/28): 답이 그 기록에도 달린다. ask는 스스로 이 표시를 갖는다 */ record?: true }
+export type SendBody = ChatMessageBody & { /** 붙인 그림을 남긴 파일 (chatUploads.ts take) */ pics?: string[];relayed?: true; typed?: true; app?: true; ask?: Omit<OriginAsk, 'prompt'>; comment?: CommentMark; /** 기록 카드에서 쓴 말 (12/28): 답이 그 기록에도 달린다. ask는 스스로 이 표시를 갖는다 */ record?: true }
 /** 「다음에 보냄」 표시를 뒤의 n개만 남긴다: 앞의 것은 이번 차례에 넘겼다. 빼기(unqueue)가 줄 선 지시를 이 표시의 순번으로 찾는다 */
 export function showQueued(c: Stored, n: number): void {
   const waits = c.items.flatMap((it) => (it.kind === 'user' && it.queued ? [it] : []))
@@ -595,7 +595,7 @@ export function showQueued(c: Stored, n: number): void {
 export const userItem = (m: SendBody, queued?: boolean, point?: string, mid?: boolean): ChatItem => ({
   kind: 'user', at: now(), text: m.text, ...(point && { point }), ...(m.relayed && { relayed: true }),
   ...(m.attach?.length && { attach: m.attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }),
-  ...(m.images?.length && { images: m.images.length, ...(m.images.some((i) => i.name) && { imageNames: m.images.map((i) => i.name ?? '') }) }),
+  ...(m.images?.length && { images: m.images.length, ...(m.images.some((i) => i.name) && { imageNames: m.images.map((i) => i.name ?? '') }), ...(m.pics && { pics: m.pics }) }),
   ...(queued && { queued: true }),
   ...(mid && { mid: true }),
   ...(m.comment && { comment: m.comment }), ...((m.record || m.ask) && { record: true }),
