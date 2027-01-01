@@ -81,7 +81,7 @@ export type Route =
   | { page: 'account'; part?: 'calendar' }
   /** 에이전트 대화 (10/21). id가 없으면 새 대화. project는 id 'repo'(저장소 쪽, 12/23)가 보일 프로젝트 */
   | { page: 'agent'; id?: string; project?: string }
-  | { page: 'turns'; /** 이 곳의 것만 (프로젝트 id · _app · _library …) */ place?: string }
+  | { page: 'turns'; /** 이 곳의 것만 (프로젝트 id · _app · _library …) */ place?: string; /** 일주일 넘은 것만 (폰의 홈, 2027-01-02) */ old?: true }
   /** 폰의 관리 (홈의 ⚙, 12/26)와 라이브러리 첫 화면 */
   | { page: 'manage' }
   | { page: 'shelves' }
@@ -231,7 +231,7 @@ export function parseRoute(hash: string): Route {
   // 피드백 키는 「날짜 시각 대상」이라 proposals로 시작하지 않는다
   if (parts[0] === 'feedback' && parts[1] === 'proposals') return { page: 'feedback', proposals: true, ...(parts[2] && { report: parts[2] }) }
   if (parts[0] === 'feedback') return parts[1] ? { page: 'feedback', key: parts.slice(1).join('/') } : { page: 'feedback' }
-  if (parts[0] === 'turns') { const place = new URLSearchParams(query).get('place'); return { page: 'turns', ...(place && { place }) } }
+  if (parts[0] === 'turns') { const q = new URLSearchParams(query), place = q.get('place'); return { page: 'turns', ...(place && { place }), ...(q.has('old') && { old: true as const }) } }
   if (parts[0] === 'manage') return { page: 'manage' }
   if (parts[0] === 'shelves') return { page: 'shelves' }
   if (parts[0] === 'memos' && parts[1] === 'calendar') return { page: 'memos', calendar: true, ...(parts[2] && { id: parts[2] }) }
@@ -315,7 +315,7 @@ export function href(r: Route): string {
     case 'network': return `#/network${r.person ? `/${e(r.person)}` : ''}`
     case 'feedback': return r.proposals ? `#/feedback/proposals${r.report ? '/' + e(r.report) : ''}` : `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
-    case 'turns': return `#/turns${r.place ? `?place=${e(r.place)}` : ''}`
+    case 'turns': return `#/turns${r.place ? `?place=${e(r.place)}` : r.old ? '?old=1' : ''}`
     case 'manage': return '#/manage'
     case 'shelves': return '#/shelves'
     case 'memos': return `#/memos${r.calendar ? '/calendar' : ''}${r.id ? `/${e(r.id)}` : ''}`

@@ -18,7 +18,9 @@ export async function phoneAsks(phone, { base, central, rid, en }) {
     const res = await route.fetch(), body = await res.json().catch(() => null)
     return route.fulfill({ response: res, json: body && change(body) })
   })
-  await edit(LIST, (b) => ({ ...b, chats: [...kids.map((k) => ({ ...b.chats.find((c) => c.id === central), ...row(k) })), ...b.chats] }))
+  // 일하는 대화 둘: 프로젝트의 것은 제 줄로, 앱 고치기는 한 줄로 묶인다
+  const busy = (b, id, rid, title) => ({ ...b.chats.find((c) => c.id === central), id, rid, title, state: 'running', wait: undefined, waiting: undefined, asks: false, archived: false, updated: at })
+  await edit(LIST, (b) => ({ ...b, chats: [busy(b, 'shot-busy-calc', rid, en ? 'Compute up to degree 7' : '차수 7까지 계산'), busy(b, 'shot-busy-app', '_app', en ? 'Widen the figure dialog' : '그림 창 넓히기'), ...kids.map((k) => ({ ...b.chats.find((c) => c.id === central), ...row(k) })), ...b.chats] }))
   await edit(BOARD, (b) => ({ ...b, kids: [...kids.map((k) => ({ ...row(k), opened: 'central', turn: true, ask: { id: `${k.id}-card`, critical: k.ask.critical } })), ...(b.kids ?? [])] }))
   await phone.route(KIDS, (route) => {
     const k = kids.find((x) => new URL(route.request().url()).pathname.endsWith(`/${x.id}`))

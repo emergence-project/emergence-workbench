@@ -15,8 +15,8 @@ import { PhoneAsks, useOpenAsks } from './PhoneAsks'
 import { PhoneTurns } from './PhoneTurns'
 import { isAppNotice } from './turns'
 
-/** 홈에 바로 보일 답할 것 카드의 수. 나머지는 「모두 n ›」 */
-const CARDS = 2
+/** 홈에 바로 보일 답할 것 줄의 수. 나머지는 「모두 n ›」 */
+const TURNS = 6
 const MEMOS = 3
 const NEWS = 5
 
@@ -30,7 +30,7 @@ export function PhoneHome({ onSaved }: { onSaved(m: string): void }) {
   return (
     <main className="stage full ph-turns ph-home" data-ui="폰 홈">
       <PhoneAsks asks={asks} />
-      <PhoneTurns scope="research" max={CARDS} above={asks.map((c) => c.id)} onSaved={onSaved} />
+      <PhoneTurns scope="research" max={TURNS} above={asks.map((c) => c.id)} onSaved={onSaved} />
       <Today />
       <Memos />
       <News />

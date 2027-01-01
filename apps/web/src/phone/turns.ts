@@ -63,6 +63,23 @@ export const inOrder = (items: TurnItem[]): TurnItem[] => {
   const decide = items.filter((x) => !isConfirm(x))
   return [...decide.filter(isChat), ...TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g && !isChat(x)))]
 }
+/** 생긴 때. 기록의 id(c-20270102-0930)와 작업의 「2027-01-02 10:00」은 이 컴퓨터의 시각이다. 수로만 아는 것은 없다 */
+export function turnTime(x: TurnItem): number | undefined {
+  const r = /^c-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(x.at)
+  const ms = Date.parse(r ? `${r[1]}-${r[2]}-${r[3]}T${r[4]}:${r[5]}` : x.at.replace(/^(\d{4}-\d\d-\d\d) /, '$1T'))
+  return Number.isNaN(ms) ? undefined : ms
+}
+/** 나를 기다리며 멈춘 대화 (2027-01-02 사용자 승인): 홈 탭의 수는 이것만 센다 */
+export const stoppedChats = (items: TurnItem[]): TurnItem[] => items.filter((x) => isChat(x) && !isConfirm(x))
+const WEEK = 7 * 86_400_000
+/** 일주일 넘게 기다린 것. 멈춘 대화와 때를 모르는 것은 들지 않는다 */
+export const isOldTurn = (x: TurnItem, now = Date.now()): boolean => { const at = turnTime(x); return !isChat(x) && !isConfirm(x) && at !== undefined && now - at > WEEK }
+/** 홈의 차례 (2027-01-02 사용자 승인): 멈춘 대화 먼저, 나머지는 새것부터. 오래된 것은 지우지 않고 한 줄(old)로 접는다 */
+export function homeTurns(items: TurnItem[], now = Date.now()): { shown: TurnItem[]; old: TurnItem[] } {
+  const decide = items.filter((x) => !isConfirm(x)), old = decide.filter((x) => isOldTurn(x, now))
+  const newest = (xs: TurnItem[]) => [...xs].sort((a, b) => (turnTime(b) ?? 0) - (turnTime(a) ?? 0))
+  return { shown: [...newest(stoppedChats(decide)), ...newest(decide.filter((x) => !isChat(x) && !old.includes(x)))], old }
+}
 /** 허락 카드가 열린 대화를 앞으로 (폰, 2027-01-02): 그 대화는 답할 때까지 멈춰 있다. 나머지 차례는 그대로 */
 export const asksFirst = (items: TurnItem[]): TurnItem[] => {
   const ask = (x: TurnItem) => x.kind === 'notice' && x.notice.wait?.waiting?.kind === 'ask'
