@@ -55,7 +55,7 @@ was: [agents/how-agents-fix-the-app]
 ### 지킬 것
 - 앱 고치기 대화는 origin/main에서 연 따로 둔 작업 폴더에서만 고칩니다. 실사용 앱이 도는 폴더와 사람이 고치던 파일은 건드리지 않습니다.
 - 앱 저장소와 앱 고치기 작업 폴더(다른 앱의 것도)에서 앱과 대화가 하는 커밋에는 사용자의 이메일을 쓰지 않습니다. GitHub noreply 주소를 쓰고, 계정을 찾지 못하면 `workbench@localhost`를 씁니다. 계정에 적은 커밋 이메일보다 앞섭니다. 대화를 어디에서 열었는지가 아니라 커밋하는 저장소로 정합니다. 저장소가 공개이고, 합칠 때 GitHub이 커밋의 이메일을 합친 글에 옮겨 적기 때문입니다(12/28).
-- 합친 커밋의 글은 늘 앱이 넘깁니다. 브랜치 커밋의 글을 잇고, 공동 작성자는 noreply 주소만 남기고, 커밋한 이의 이메일은 지웁니다. 앞서 실제 이메일로 만든 커밋이 든 PR도 이렇게 합칩니다(12/29).
+- 합친 커밋의 글은 늘 앱이 넘깁니다. 본문은 합치는 순간의 PR 설명입니다. 그래서 설명에서 뺀 글은 main에 남지 않습니다(2027-01-02). 설명이 빈 PR만 브랜치 커밋의 글을 잇습니다. 커밋 글의 「소개: 그대로」 줄은 설명에 없으면 붙이고, 공동 작성자는 noreply 주소만 남기고, 커밋한 이의 이메일은 지웁니다. 앞서 실제 이메일로 만든 커밋이 든 PR도 이렇게 합칩니다(12/29).
 - 에이전트의 `git push` · `gh pr` · `gh api` · 서비스 명령 · `git worktree`는 막고, 올리기 · CI 기다리기 · 합치기는 앱 도구(`app_submit` · `app_checks` · `app_merge`)가 합니다.
 - 합치기는 마지막 커밋의 CI가 모두 끝나 초록이고 main과 부딪히지 않을 때만 squash로 합니다. 고위험 영역을 고친 PR은 사용자가 그 커밋의 합치기를 허락한 뒤에만 합칩니다.
 - 아직 합치지 않은 다른 앱 PR이 고친 파일은 고치지 못합니다. 예외는 셋입니다. 이 앱의 `uiNames.en.json` · `screens.mjs`는 화면 PR마다 고치고, 대부분 git이 합칩니다. git이 무시하는 파일은 PR에 들지 않습니다. 격리가 실제로 걸린 대화는 고치게 두고 알리기만 합니다.
@@ -150,7 +150,7 @@ was: [agents/how-agents-fix-the-app]
 ### Keep
 - An app-fix conversation edits only in its own work folder opened from origin/main. It never touches the folder the live app runs from or files a person was editing.
 - Commits the app and its conversations make in the app repository and in app-fix work folders (those of other apps too) never carry the user's email. They use the GitHub noreply address, or `workbench@localhost` when the account cannot be found, ahead of the commit email written on the Account page. The repository that receives the commit decides, not the folder the conversation was opened in. The repository is public, and on merge GitHub copies the commit email into the merged message (12/28).
-- The app always passes the message of the merged commit. It joins the messages of the branch commits, keeps only co-authors with a noreply address and removes the committers' emails. A PR that still has commits made with the real email merges this way too (12/29).
+- The app always passes the message of the merged commit. The body is the pull request description at the moment of merging, so text taken out of the description does not stay on main (2027-01-02). Only a pull request with an empty description gets the joined messages of the branch commits. The app adds the 「소개: 그대로」 (About: unchanged) line of a commit message when the description has none, keeps only co-authors with a noreply address and removes the committers' emails. A PR that still has commits made with the real email merges this way too (12/29).
 - The agent's `git push`, `gh pr`, `gh api`, service commands and `git worktree` are blocked; the app tools (`app_submit`, `app_checks`, `app_merge`) push, wait for CI and merge.
 - A merge happens only with squash, when every CI check on the last commit has finished green and there is no conflict with main. A PR that touches a high-risk area merges only after the user allows the merge of that commit.
 - Files changed by another app PR that is not merged yet cannot be edited. There are three exemptions. Screen PRs keep changing this app's `uiNames.en.json` and `screens.mjs`, and git merges most of those changes. Files git ignores never enter a PR. A conversation that really runs inside the isolation may edit and is only told.
