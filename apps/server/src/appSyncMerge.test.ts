@@ -235,17 +235,17 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'merged', files: [] })
     })
 
-    it('남의 커밋과 부딪히면 그 병합을 열어 두고 main은 병합하지 않는다. 풀고 다시 부르면 main을 병합한다', async () => {
+    it('남의 커밋과 부딪히면 main은 병합해 두고 그 커밋의 병합만 열어 둔다', async () => {
       commit(dir, { 'mine.txt': 'm\n' }); await submit()
       const at = elsewhere(); commit(at, { 'mine.txt': 'theirs\n' }); push(at)
       commit(dir, { 'mine.txt': 'ours\n' }); main({ 'a.txt': 'main\n' })
       const r = await mergeMain(root, dir, undefined, B)
       expect(r).toMatchObject({ state: 'conflict', files: ['mine.txt'], theirs: { state: 'stopped' } })
       expect(mergedText(r)).toContain('The branch on GitHub conflicts with your branch in: mine.txt')
-      expect([read('mine.txt').includes('<<<<<<<'), read('a.txt')]).toEqual([true, '1\n2\n3\n'])
+      expect([read('mine.txt').includes('<<<<<<<'), read('a.txt')]).toEqual([true, 'main\n'])
       expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'open', files: ['mine.txt'], theirs: { state: 'stopped' } })
       commit(dir, { 'mine.txt': 'both\n' })
-      expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'merged', files: [] })
+      expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'already', files: [] })
       expect([read('mine.txt'), read('a.txt'), g(dir, 'status', '--porcelain')]).toEqual(['both\n', 'main\n', ''])
       await submit()
     })
@@ -310,15 +310,42 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       expect(g(root, 'for-each-ref', '--format=%(refname)', `refs/remotes/origin/${B}`)).toBe('')
     })
 
-    it('남의 커밋은 들어오고 main과만 부딪히면, main의 병합만 열어 둔다', async () => {
+    it('main과 부딪히면 main의 병합만 열고, 풀고 다시 부르면 남의 커밋을 받는다', async () => {
       commit(dir, { 'a.txt': 'ours\n' }); await submit()
       const at = elsewhere(); commit(at, { 'else.txt': 'e\n' }); push(at)
       main({ 'a.txt': 'main\n' })
       const r = await mergeMain(root, dir, undefined, B)
-      expect(r).toMatchObject({ state: 'conflict', files: ['a.txt'], theirs: { state: 'merged' } })
-      expect([read('else.txt'), g(dir, 'rev-parse', 'HEAD'), g(dir, 'rev-parse', 'MERGE_HEAD')]).toEqual(['e\n', g(at, 'rev-parse', 'HEAD'), g(root, 'rev-parse', 'HEAD')])
+      expect(r).toMatchObject({ state: 'conflict', files: ['a.txt'], theirs: { state: 'later' } })
+      expect(mergedText(r)).toMatch(/main comes first[\s\S]*main conflicts with your branch in: a\.txt/)
+      expect(g(dir, 'rev-parse', 'MERGE_HEAD')).toBe(g(root, 'rev-parse', 'HEAD'))
       commit(dir, { 'a.txt': 'both\n' })
-      expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'already', files: [] })
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'already', theirs: { state: 'merged' } })
+      expect([read('else.txt'), read('a.txt'), g(dir, 'status', '--porcelain')]).toEqual(['e\n', 'both\n', ''])
+      await submit()
+    })
+
+    it('남이 옛 main의 보호 파일을 품고 부딪혀도, 보호 파일은 지금 main의 글로 두고 그 충돌을 연다. 되돌리면 다시 열지 않는다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' }); await submit()
+      const at = elsewhere()
+      main({ [SKILL]: 'two\n' }); g(at, 'fetch', '-q'); g(at, 'merge', '-q', '--no-ff', '-m', 'old main', 'origin/main'); commit(at, { 'mine.txt': 'theirs\n' }); push(at)
+      main({ [SKILL]: 'three\n' }); commit(dir, { 'mine.txt': 'ours\n' })
+      const snap = await worktreeSnapshot(dir)
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'conflict', files: ['mine.txt'], theirs: { state: 'stopped' } })
+      expect(read(SKILL)).toBe('three\n')
+      await worktreeRestore(dir, snap)
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'merged', theirs: { state: 'undone' } })
+      expect([read(SKILL), read('mine.txt')]).toEqual(['three\n', 'ours\n'])
+    })
+
+    it('main이 보호 파일에 걸려도 남의 커밋은 받아 다시 올릴 수 있다', async () => {
+      const long = Array.from({ length: 12 }, (_, i) => `line ${i}\n`), edit = (i: number) => long.map((l, n) => (n === i ? 'x\n' : l)).join('')
+      main({ [SKILL]: long.join('') }); await mergeMain(root, dir); commit(dir, { [SKILL]: edit(0) }); await submit()
+      const at = elsewhere(); commit(at, { 'else.txt': 'e\n' }); push(at)
+      main({ [SKILL]: edit(11) })
+      const r = await mergeMain(root, dir, undefined, B)
+      expect(r).toMatchObject({ state: 'guarded', files: [SKILL], theirs: { state: 'merged' } })
+      expect(mergedText(r)).toMatch(/now merged into your branch[\s\S]*main was NOT merged/)
+      expect([read('else.txt'), read(SKILL)]).toEqual(['e\n', edit(0)])
       await submit()
     })
 

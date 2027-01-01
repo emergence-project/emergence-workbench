@@ -22,9 +22,9 @@ import { newCommits, remoteSide } from './appWorktreeRewind.js'
  * - dirty: 커밋하지 않은 고침이 있거나(edited: 그 이름. 비어 있으면 그사이 커밋이 바뀌었다), 병합이 커밋에 없는 것(files: 무시된 파일 · 시안)을 덮거나 지우게 되어 병합하지 않았다 · manual: 옛 worktree라 병합하지 않는다
  * - guarded: 보호하는 파일이 main과 다르게 합쳐지거나(files) 링크 · 하위 저장소라(links) 병합하지 않았다
  * fresh = 앞 PR이 합쳐져 병합 커밋 없이 main에서 새로 시작했다 · restored = 병합하기 전에 main의 글로 맞춘 보호 파일 · kept = 커밋하지 않은 고침으로 보고 둔 보호 파일 (restoreOld) · missing = kept 가운데 폴더에 없는 것 (checkout이 만들지 못했을 수도, 지웠을 수도 있다)
- * theirs = GitHub의 제 브랜치에 다른 곳에서 올린 커밋. merged: 병합했고 state는 그 뒤 main의 결과다 · stopped: 그 커밋을 병합하다 멈췄고 state는 그 까닭이다 · undone: 없앤 커밋이 되살아나게 되어 병합하지 않았다 (remoteSide)
+ * theirs = GitHub의 제 브랜치에 다른 곳에서 올린 커밋. merged: 병합했고 state는 main의 결과다 · stopped: 그 커밋을 병합하다 멈췄고 state는 그 까닭이다 · later: main과 부딪혀 아직 받지 않았고 state는 main의 결과다 · undone: 없앤 커밋이 되살아나게 되어 병합하지 않았다 (remoteSide)
  */
-export interface Merged { theirs?: { state: 'merged' | 'stopped' | 'undone'; commits: string[] };state: 'merged' | 'already' | 'conflict' | 'open' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[]; edited?: string[]; fresh?: boolean; restored?: string[]; kept?: string[]; missing?: string[] }
+export interface Merged { theirs?: { state: 'merged' | 'stopped' | 'later' | 'undone'; commits: string[] };state: 'merged' | 'already' | 'conflict' | 'open' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[]; edited?: string[]; fresh?: boolean; restored?: string[]; kept?: string[]; missing?: string[] }
 
 /** 격리 안의 셸이 쓰지 못하는 자리 (agentSandbox.ts와 Claude Code가 스스로 막는 곳). 넓게 잡아도 main의 글은 그대로 들어온다. 맥의 파일 이름은 대소문자를 가리지 않는다 */
 const GUARDED = /^(?:\.claude|\.agents\/skills|\.codex|\.gemini|\.vscode|\.idea)(?:\/|$)|(?:^|\/)(?:\.mcp\.json|\.gitmodules|\.gitconfig|\.ripgreprc|\.(?:bash|zsh)rc|\.(?:bash_|z)?profile)$/iu
@@ -170,8 +170,9 @@ async function fetchTheirs(root: string, dir: string, branch: string, ref: strin
 /**
  * clone의 origin/main은 부르는 쪽(syncClone)이 앱 저장소의 것으로 맞춰 둔다. 앱 저장소의 잠금 안에서 부른다.
  * landed = main에 합쳐진 앞 PR의 끝 커밋. 브랜치가 아직 그 커밋이면 병합 커밋을 만들지 않고 main에서 새로 시작한다 (squash로 합치면 커밋이 main의 조상이 아니다)
- * branch = 이 대화의 브랜치. GitHub의 그 브랜치에 다른 곳에서 올린 커밋이 있으면 main보다 먼저 병합한다 (1/2 피드백 「app_submit」). 거기서 부딪히면 main은 병합하지 않는다.
- * 부딪히지 않으면 두 병합을 모두 계산한 뒤 한 번에 쓴다: 보호하는 파일에 지금 main의 글이 아닌 것을 잠깐도 쓰지 않는다 (1/2 독립 검토)
+ * branch = 이 대화의 브랜치. GitHub의 그 브랜치에 다른 곳에서 올린 커밋이 있으면 main에 이어 병합한다 (1/2 피드백 「app_submit」).
+ * main이 먼저다: 그쪽이 품은 옛 main이 지금 main의 조상이 되어, 보호하는 파일이 지금 main의 글로 합쳐진다. main과 부딪히면 그 병합만 열고 그 커밋은 다음에 받는다.
+ * 두 병합을 모두 계산한 뒤 한 번에 쓴다: 보호하는 파일에 지금 main의 글이 아닌 것을 잠깐도 쓰지 않는다 (1/2 독립 검토)
  */
 export async function mergeMain(root: string, dir: string, landed?: string, branch?: string): Promise<Merged> {
   if (!isClone(dir)) return { state: 'manual', files: [] }
@@ -187,13 +188,19 @@ export async function mergeMain(root: string, dir: string, landed?: string, bran
     const side = branch && tip && tip !== landed ? await remoteSide(dir, branch, tip) : 'none'
     const commits = side === 'theirs' || side === 'undone' ? await newCommits(root, head, tip) : []
     if (side === 'theirs') {
-      const name = `origin/${branch}`, one = await join(root, head, tip, name)
+      const name = `origin/${branch}`, one = await join(root, head, main, 'origin/main'), same = { at: head, main, made, merging: !!merging }
+      const done = (r: Merged, state: NonNullable<Merged['theirs']>['state']): Merged => ({ ...r, ...guard, theirs: { state, commits } })
       const r = one.conflicts.length
-        ? await mergeInto(root, dir, { at: head, head, from: tip, main, name, made, merging: !!merging })
-        : await mergeInto(root, dir, { at: head, head: one.to, from: main, main, name: 'origin/main', made, merging: !!merging })
-      // 쓰지 않았거나(열린 병합 · 커밋하지 않은 고침 · 보호하는 파일) 그 커밋과 부딪혔으면 그 커밋은 아직 들어오지 않았다
-      const inside = !one.conflicts.length && ['merged', 'already', 'conflict'].includes(r.state)
-      return { ...r, ...guard, theirs: { state: inside ? 'merged' : 'stopped', commits } }
+        ? await mergeInto(root, dir, { ...same, head, from: main, name: 'origin/main' })
+        : await mergeInto(root, dir, { ...same, head: one.to, from: tip, name })
+      if (r.state === 'guarded') {
+        // main이 보호하는 파일에 걸려도 그 커밋만은 받는다: 받지 못하면 올리기가 계속 거절된다
+        const only = await mergeInto(root, dir, { ...same, head, from: tip, name })
+        if (only.state === 'merged') return done(r, 'merged')
+        if (only.state === 'conflict') return done(only, 'stopped')
+      }
+      if (r.state === 'merged') return done({ ...r, state: one.to === head ? 'already' : 'merged' }, 'merged')
+      return done(r, one.conflicts.length ? 'later' : 'stopped')
     }
     const r = await mergeInto(root, dir, { at: head, head, from: main, main, name: 'origin/main', made, merging: !!merging, fresh: landed === head })
     return { ...r, ...guard, ...(side === 'undone' && { theirs: { state: 'undone' as const, commits } }) }
@@ -214,7 +221,7 @@ async function join(root: string, head: string, from: string, name: string, fres
   return { to, stages, conflicts: [...new Set(stages.map((s) => s.slice(s.indexOf('\t') + 1)))] }
 }
 
-/** at = 작업 폴더의 지금 커밋, head = 그 위에서 병합할 커밋 (제 브랜치의 남의 커밋을 먼저 병합했으면 at과 다르다), from = 병합할 커밋, name = 병합 커밋의 글에 적을 이름 */
+/** at = 작업 폴더의 지금 커밋, head = 그 위에서 병합할 커밋 (남의 커밋 앞에 main을 먼저 병합했으면 at과 다르다), from = 병합할 커밋, name = 병합 커밋의 글에 적을 이름 */
 async function mergeInto(root: string, dir: string, { at, head, from, main, name, made, merging, fresh }: { at: string; head: string; from: string; main: string; name: string; made: string; merging: boolean; fresh?: boolean }): Promise<Merged> {
   const { to, stages, conflicts } = await join(root, head, from, name, fresh)
   if (to === at) return { state: 'already', files: [] }

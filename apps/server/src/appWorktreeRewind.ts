@@ -67,7 +67,7 @@ async function movedOn(dir: string, branch: string): Promise<WorkbenchError | nu
       : [side === 'own'
         ? t('GitHub의 이 브랜치에 전부터 있던 커밋이 지금 브랜치에는 없어(amend · reset · rebase · 다시 만든 폴더), 올리기가 거절됐습니다.', 'The push was refused, because your branch does not have commits that were already on it on GitHub (amend, reset, rebase, or a recreated folder).')
         : t('지금 브랜치에서 없앤 커밋이 GitHub에는 남아 있고 다른 곳의 커밋도 있어, 올리기가 거절됐습니다.', 'The push was refused, because GitHub still has commits your branch no longer has, along with commits from elsewhere.'),
-      t(`app_sync는 이것을 병합하지 않습니다. 없앤 커밋이 되살아나기 때문입니다. 사용자에게 알리고 어떻게 할지 물으세요. 사용자가 되살리라고 하면 git merge origin/${branch}를 합니다.`, `app_sync does not merge these, because that would bring the removed commits back. Tell the user and ask what to do. If the user wants them back, run git merge origin/${branch}.`)]
+      t(`app_sync는 이것을 병합하지 않습니다. 없앤 커밋이 되살아나기 때문입니다. 사용자에게 알리고 어떻게 할지 물으세요. 사용자가 되살리라고 하면 app_sync로 main을 먼저 병합한 뒤 git merge origin/${branch}를 합니다.`, `app_sync does not merge these, because that would bring the removed commits back. Tell the user and ask what to do. If the user wants them back, call app_sync first to merge main, then run git merge origin/${branch}.`)]
     return new WorkbenchError(409, `${why} ${t('GitHub에만 있는 커밋', 'Commits only on GitHub')}:\n${list}\n${todo} ${t('작업 폴더의 커밋은 그대로 있습니다.', 'The commits in the work folder are kept.')}`)
   } catch { return null }
 }
@@ -119,7 +119,9 @@ export async function worktreeRestore(dir: string, snap: Snap): Promise<number> 
   // 폴더 속 git 저장소는 내용을 남겨 둘 수 없다: 반쯤 지우다 멈추지 않게 먼저 거절한다
   if (added.some((f) => fs.lstatSync(path.join(dir, f), { throwIfNoEntry: false })?.isDirectory())) throw new WorkbenchError(409, t('작업 폴더 안에 새로 생긴 다른 git 저장소가 있어 파일을 되돌릴 수 없습니다', 'Files cannot be restored: another git repository was created inside the work folder'))
   const who = { GIT_AUTHOR_NAME: 'Emergence Workbench', GIT_AUTHOR_EMAIL: 'workbench@localhost', GIT_COMMITTER_NAME: 'Emergence Workbench', GIT_COMMITTER_EMAIL: 'workbench@localhost' }
-  const kept = await git(dir, ['commit-tree', now.tree, '-p', now.head, '-m', 'Before rewind'], { env: who })
+  // 열린 병합을 되돌리면 그 병합하던 커밋도 되돌린 것이다: app_sync가 다시 들이지 않게 함께 남긴다 (remoteSide)
+  const merging = await git(dir, ['rev-parse', '--verify', '-q', 'MERGE_HEAD'], { timeout: GIT_TIMEOUT.read }).catch(() => '')
+  const kept = await git(dir, ['commit-tree', now.tree, '-p', now.head, ...(merging ? ['-p', merging] : []), '-m', 'Before rewind'], { env: who })
   await git(dir, ['update-ref', `${REWOUND}/${new Date().toISOString().replace(/[:.]/g, '-')}-${kept.slice(0, 8)}`, kept])
   // 그 뒤에 생긴 파일은 지우고, 나머지는 그때 내용으로 쓴다
   const write = (tree: string) => withIndex(dir, async (env) => {
