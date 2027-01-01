@@ -1339,7 +1339,8 @@ try {
       })
     }
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
-    if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
+    // 앱이 도는 페이지에서 적으면, 켜지며 지금 값(열림)을 적는 앱(useStoredFlag)이 덮어쓸 때가 있다 (1/1 CI): 같은 주소의 앱이 아닌 페이지에서 적는다
+    if (name === 'agent-recent') { await page.goto(`${base}api/researches`); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
     if (name.startsWith('chat-older') && done) await showOlder(page, done, options.lang === 'en')
     if (name === 'agent-app-stopped' && appchat) await showStopped(page, appchat, options.lang === 'en')
