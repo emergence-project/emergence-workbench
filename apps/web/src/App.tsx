@@ -7,6 +7,7 @@ import { AGENT_OPEN, useAgentNotify } from './AgentChats'
 import { AppUpdateRail, appUpdateEvent, catchUpApp } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
+import { RecordBar } from './RecordBar'
 import { AppPasswordHost } from './appPassword'
 import { MergeHost } from './MergeHost'
 import { PhoneFingerOffer } from './PhoneLinks'
@@ -431,6 +432,7 @@ export function App() {
       })()}
       {feedback && <FeedbackMode onClose={closeFeedback} onSaved={flash} initial={feedbackAt} />}
       {search && <SearchOverlay rid={rid} onClose={closeSearch} />}
+      <RecordBar />
       <AskTextHost />
       <AppPasswordHost />
       <MergeHost />
