@@ -263,9 +263,10 @@ try {
     if (name.startsWith('note-blocks') || wasBlocks) await page.goto('about:blank')
     wasBlocks = name.startsWith('note-blocks')
     // 같은 명세를 다른 상태로 보인다 (명세 146): 앞뒤로 새로 연다
-    if (name.includes('-approve-again') || wasAgain) await page.goto('about:blank')
+    const again = name.includes('-approve-again') || name.includes('-approved-changes')
+    if (again || wasAgain) await page.goto('about:blank')
     // 초안으로 연 명세: 앞에서 받아 둔 옛 목록으로도 열려야 하므로 뒤에만 새로 연다
-    wasAgain = name.includes('-approve-again') || name.includes('-draft-link')
+    wasAgain = again || name.includes('-draft-link')
     if (name.startsWith('canon-')) {
       if (name.startsWith('canon-card') && taskDocs?.chat) try { await openCanonCard(base, rid, taskDocs) } catch (e) { problems.push(`${name}: 정본 후보 카드를 열지 못함 (${e.message})`) }
       await page.goto('about:blank')
@@ -621,7 +622,7 @@ try {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem('rw-agent-panel-all') }, rid)
       await page.goto('about:blank')
     }
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name === 'agent-panel-suggestion') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name === 'agent-panel-suggestion' || name.startsWith('agent-panel-tool')) {
       // 나란히: 새 문서로 열어 패널을 닫힌 채 시작하고, 끝난 대화를 연 채로
       await page.goto('about:blank')
       await page.goto(base)
@@ -675,7 +676,8 @@ try {
       const en = options.lang === 'en', id = 'shot-other-central', at = '2026-12-26T09:00:00.000Z'
       const items = [{ kind: 'user', at, text: en ? 'What is left today?' : '오늘 남은 일이 뭐야?' }, { kind: 'text', at, text: en ? 'One note is left to read again.' : '다시 읽을 노트가 하나 남았습니다.' }]
       const row = { id, rid: '_central',title: en ? 'Central' : '중앙', agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'idle', mode: 'edit', model: 'default', effort: 'medium', claims: [], changed: [], added: 0, removed: 0, archived: true, machine: en ? 'MacBook' : '맥북', created: at, updated: at }
-      await page.route(/\/api\/agent-chats\/shot-other-central$/, (route) => route.fulfill({ json: { chat: { ...row, items, always: [], todos: [] } } }))    }
+      await page.route(/\/api\/agent-chats\/shot-other-central\/prs$/, (route) => route.fulfill({ json: { prs: [] } }))
+      await page.route(/\/api\/agent-chats\/shot-other-central$/,(route) => route.fulfill({ json: { chat: { ...row, items, always: [], todos: [] } } }))    }
     if (name === 'agent-background' && done) {
       // 끝난 대화에 백그라운드 명령 2개가 도는 것처럼: 목록과 대화 응답의 tasks만 바꾼다
       const withTasks = (c) => (c.id === done ? { ...c, tasks: 2 } : c)
@@ -876,6 +878,34 @@ try {
         next: { question: `${was}\n${en ? '- Check every map with $n \\le 12$ regions by computer' : '- 나라가 $n \\le 12$개인 지도를 모두 컴퓨터로 확인'}`, fields: [...listed.fields, en ? 'Graph theory' : '그래프 이론'], state: listed.state === 'paused' ? 'active' : 'paused', folders: [...(summary.research.folders ?? []), en ? 'map-space — maps checked by computer' : 'map-space — 컴퓨터로 확인한 지도'] },
       }
       const cards = name !== 'agent-info-done' ? [card] : [{ ...card, id: 'shot-info-a', answer: 'changed', edited: true }, { ...card, id: 'shot-info-b', answer: 'dropped' }]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
+    if (name.startsWith('agent-setting-') && done) {
+      // 설정 제안 카드 (명세 139): 위와 같이 대화 응답만 바꾸고, 계정 목록도 예시로 바꾼다. 저장하는 요청은 막는다
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en', same = (s) => ({ ko: s, en: s })
+      const acct = (id, title, five, week, more = {}) => ({ id, name: title, login: true, ...(five !== undefined && { limits: { at, five: { used: five }, week: { used: week } } }), ...more })
+      const names = en ? ['Lab subscription', 'My subscription', 'Console account', 'Spare subscription'] : ['연구실 구독', '개인 구독', '콘솔 계정', '예비 구독']
+      const cost = en ? 'a Console account is billed for what you use' : '콘솔 계정은 쓴 만큼 요금을 냅니다'
+      const accounts = [acct('default', names[0], 62, 91), acct('a1', names[1], 8, 23), acct('a2', names[2], undefined, undefined, { type: 'console', billing: 'console', cost, spend: { month: at.slice(0, 7), usd: 12, limit: 50 } }), acct('a3', names[3], 40, 55)]
+      // 바뀐 카드는 서버를 쓰는 맥의 꼴로: 추가 설명에 서버의 이름이 보인다
+      const list = { kind: 'claude', accounts, base: name === 'agent-setting-moved' ? 'a3' : 'default', roles: { central: 'default' }, unset: ['central'], cli: true, ...(name === 'agent-setting-moved' && { place: { server: 'Studio' } }) }
+      const now = { value: 'default', label: same(names[0]) }
+      const card = {
+        kind: 'setting', at, id: 'shot-setting-1', setting: 'claude-default-account', name: { ko: 'Claude 기본 계정', en: 'Claude default account' }, now, next: { value: 'a1', label: same(names[1]) }, warns: [],
+        why: en ? 'The weekly limit of the account in use is at 91%, so today\'s work may stop before it ends.' : '지금 계정의 이번 주 한도가 91%라, 오늘 맡긴 일이 끝나기 전에 멈출 수 있습니다.',
+      }
+      const costly = { ...card, next: { value: 'a2', label: same(names[2]) }, warns: [{ ko: `돈이 들 수 있습니다: ${cost}`, en: `This may cost money: ${cost}` }], screen: true, why: en ? 'Both subscription accounts reached their limits.' : '구독 계정 둘이 모두 한도에 걸렸습니다.' }
+      const screenOnly = { kind: 'setting', at, id: 'shot-setting-1', setting: 'agent-sign-in', name: { ko: '에이전트 계정 추가 · 로그인 · 제거', en: 'Adding, signing in and removing agent accounts' }, warns: [], screen: true, why: en ? 'The lab subscription is signed out, so conversations cannot run on it.' : '연구실 구독의 로그인이 풀려 대화를 열지 못합니다.' }
+      const cards = name === 'agent-setting-done' ? [{ ...card, id: 'shot-setting-a', answer: 'changed' }, { ...card, id: 'shot-setting-b', answer: 'dropped' }, { ...screenOnly, id: 'shot-setting-c', answer: 'opened' }]
+        : [name === 'agent-setting-cost' ? costly : name === 'agent-setting-screen' ? screenOnly : card]
+      await page.route(/\/api\/claude-accounts/, (route) => route.request().method() === 'GET' ? route.fulfill({ json: list }) : route.abort())
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
@@ -1307,6 +1337,17 @@ try {
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
     if (name.startsWith('chat-older') && done) await showOlder(page, done, options.lang === 'en')
     if (name === 'agent-app-stopped' && appchat) await showStopped(page, appchat, options.lang === 'en')
+    if (name === 'agent-pr-links' && appchat) {
+      // 예제 서버는 GitHub에 묻지 않는다: 상태 셋과 명세, 제목을 모르는 번호를 끼운다
+      const en = options.lang === 'en', url = (n) => `https://github.com/emergence-project/emergence-workbench/pull/${n}`
+      await page.route(new RegExp(`/api/agent-chats/${appchat}/prs$`), (route) => route.fulfill({ json: { prs: [
+        { number: 234, url: url(234), made: true, state: 'open', title: en ? 'Keep the note export menu inside the screen' : '노트 머리줄 내보내기 메뉴가 화면 오른쪽에서 잘리지 않게', spec: { path: '.agents/specs/12-split-list.md', unit: 'PR 2' } },
+        { number: 228, url: url(228), made: false, state: 'merged', title: en ? 'Menus that open near an edge turn to the other side' : '가장자리에서 여는 메뉴는 반대쪽으로 펼침' },
+        { number: 221, url: url(221), made: false, state: 'closed', title: en ? 'Move the export menu to the sidebar' : '내보내기 메뉴를 사이드바로 옮김' },
+        { number: 198, url: url(198), made: false },
+      ] } }))
+      await page.goto('about:blank')
+    }
     if (name.startsWith('agent-cloud-')) { if (hash.includes('{appchat}')) await showCloud(page, name, appchat, options.lang === 'en'); else await page.goto('about:blank') }
     const at = name.startsWith('app-link-') ? await seedAppLink(page, name, { base, lang: options.lang, root }) : name === 'settings-app-box-confirm-mac' ? macWindow(base) : base
     if (name === 'agent-overwritten' || name === 'agent-overwritten-restored') {
@@ -1838,7 +1879,7 @@ try {
     // 피드백 모드를 켠 채 다음 화면으로 가면 누르기가 모두 피드백 창을 연다: 창을 닫고 모드를 끈다
     if (name === 'feedback-mode-pane') { await page.keyboard.press('Escape'); await page.keyboard.press('Escape') }
     // 패널 자리와 나란히 연 탭을 되돌려 뒤 화면이 같게
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-tool')) {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
@@ -1859,7 +1900,7 @@ try {
       await page.goto('about:blank')
     }
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-task-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-task-') || name.startsWith('agent-setting-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'study-select-chats') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.evaluate(() => localStorage.removeItem('rw-agent-panel-_library')); await page.goto('about:blank') }
     // 부른 이름이 뒤 화면의 중앙 입력란에 쓰다 만 글로 남지 않게 지운다
@@ -1904,7 +1945,7 @@ try {
     // 주소의 # 뒤만 바꿔 가면 새 요청이 없을 때 networkidle이 오지 않아 다음 화면(agent-mockup-select)에서 멈춘다: 새 문서로 (12/27)
     // 영역 그림(agent-mockup-crop)은 앞 화면과 주소가 같고, 지어낸 말과 모은 댓글을 남긴다: 앞뒤로 새 문서
     if (name === 'feedback-mockup-pinned') await page.evaluate(() => localStorage.removeItem('rw-gallery-list-pinned'))
-    if (['feedback-mockup-decide', 'feedback-mockup-list', 'feedback-mockup-pinned', 'agent-mockup-say', 'agent-mockup-crop'].includes(name)) await page.goto('about:blank')
+    if (['feedback-mockup-decide', 'feedback-mockup-list', 'feedback-mockup-pinned', 'agent-mockup-say', 'agent-mockup-tools', 'agent-mockup-crop'].includes(name)) await page.goto('about:blank')
     if (name === 'agent-side' || name === 'agent-side-central') { await page.evaluate(() => { localStorage.removeItem('rw-right-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }

@@ -52,6 +52,7 @@ export function feedbackCardWaiting(items: readonly ChatItem[], rid?: string): C
     if (it.kind === 'confirm' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.only ? '브랜치만 올릴까요?' : '확정할까요?'} · ${it.repo.name} · ${it.branch}`)) }
     if (it.kind === 'info' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트 정보를 바꿀까요? · ${it.project} · ${it.why}`)) }
     if (it.kind === 'topic' && !it.answer) return { kind: 'question', text: cut(oneLine(`주제를 바꿀까요? · ${it.project} › ${it.now.title} · ${it.why}`)) }
+    if (it.kind === 'setting' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.screen ? '설정 화면을 열까요?' : '설정을 변경할까요?'} · ${it.name.ko} · ${it.why}`)) }
     if (it.kind === 'canon' && !it.answer) return { kind: 'question', text: cut(oneLine(`정본으로 옮길까요? · ${it.project} › ${it.title}`)) }
     if (it.kind === 'newtask' && !it.answer) return { kind: 'question', text: cut(oneLine(`작업을 만들까요? · ${it.project} › ${it.draft.title}`)) }
     if (it.kind === 'study' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.book ? '목차에 적용할까요?' : '이대로 만들까요?'} · 공부 › ${it.title} · ${it.why}`)) }

@@ -229,9 +229,9 @@ export const loadCapture = () => import('html-to-image')
 let fontCss: Promise<string> | null = null
 
 /** 맥 앱과 Safari의 엔진. 크롬도 이름에 AppleWebKit이 있다 */
-const WEBKIT = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent)
+export const WEBKIT = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent)
 /** SVG 안의 그림이 풀리기를 기다리는 시간(ms) */
-const WEBKIT_WAIT = 300
+export const WEBKIT_WAIT = 300
 
 /** onStart: 화면을 복사하기 바로 앞에 부른다 (고른 부위의 자리를 그때 다시 잰다) */
 export async function captureScreen(onStart?: () => void): Promise<string | null> {

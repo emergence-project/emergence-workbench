@@ -1,6 +1,7 @@
 import { agentChatsApi, cropUrl, type Attach } from './api'
 import type { UploadTo } from './api/agentChats'
 import type { Area } from './markPage'
+import { WEBKIT, WEBKIT_WAIT } from './screenCapture'
 
 /**
  * 댓글로 고른 영역의 그림 (12/28 피드백): 댓글을 단 때의 그림에서 잘라 대화의 말풍선 · 입력란에 보인다. 볼 때 다시 자르면
@@ -57,7 +58,20 @@ export async function cropStill(src: string, m: Area, page: { w: number; h: numb
   } catch { return undefined } finally { URL.revokeObjectURL(url) }
 }
 
-const blobOf = (src: string): Blob => new Blob([Uint8Array.from(atob(src.split(',')[1] ?? ''), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })
+/** 시안 html의 쪽이 넘긴 지금 모습(svg 글, 서버 mockupPlace.ts)에서 자른다. m은 보이는 창 안의 자리. 그림으로 열어 스크립트는 돌지 않는다 */
+export async function cropDrawn(svg: string, m: Area): Promise<string | undefined> {
+  if (!m.w || !m.h) return undefined
+  const img = new Image()
+  // blob 주소로 열면 크롬이 canvas를 읽지 못하게 막는다
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+  try {
+    await img.decode()
+    if (WEBKIT && /<image|<img|url\(/.test(svg)) await new Promise((r) => setTimeout(r, WEBKIT_WAIT))
+    return cropPicture(img, m)
+  } catch { return undefined }
+}
+
+const blobOf =(src: string): Blob => new Blob([Uint8Array.from(atob(src.split(',')[1] ?? ''), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })
 
 /** 보내기 직전: 들고 있는 영역 그림을 올려 첨부에 적는다. 올리지 못하면(이 길이 없는 앞 버전의 서버 등) 그림 없이 보낸다 */
 export async function uploadCrop(a: Attach, to: UploadTo): Promise<Attach> {

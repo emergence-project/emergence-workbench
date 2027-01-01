@@ -14,7 +14,7 @@ import { needCount, noticesOf } from '../NoticeBell'
 import { useNoticeCounts } from '../noticeCounts'
 import { noticeTurns, turnSum } from '../phone/turns'
 import { qk, queryClient } from '../queries'
-import { AgentLine, claimsOn, claimsOutside, DocAgentPanel, freeUnits, TakeButton, takeOf } from './claims'
+import { AgentLine, claimsOn, claimsOutside, DocAgentPanel, freeUnits, outsideShown, TakeButton, takeOf } from './claims'
 import { docsRailRoute, DocsRailCount } from './DocsRail'
 import { DocsSide } from './DocsSide'
 import { CALM, COMPARED, okOn, OWN, PLAIN } from './sample.fixture'
@@ -192,6 +192,17 @@ describe('글 옆의 「에이전트 대화」 (C30)', () => {
     expect(html).toContain('명세 하나')
     expect(html).toContain('data-ui="앱 밖이 맡음"')
     expect(panel(claims(), [])).not.toContain('앱 밖이 맡음')
+  })
+  it('앱 밖이 맡았다는 알림은 목록 위가 아니라 입력란 위에 있다', () => {
+    const html = panel(claims(claim()), [chat()])
+    expect(html).toMatch(/ac-new-dock"><div class="notice-banner notice-line"[^>]*data-ui="앱 밖이 맡음"/)
+    expect(html).toContain('href="https://github.com/a/b/pull/7"')
+  })
+  it('닫은 PR은 다시 알리지 않고, 다른 PR이 맡으면 다시 알린다', () => {
+    expect(outsideShown([claim()], [])?.pr).toBe(7)
+    expect(outsideShown([claim()], ['7'])).toBeUndefined()
+    expect(outsideShown([claim(), claim({ pr: 9 })], ['7'])?.pr).toBe(9)
+    expect(outsideShown([held], [])).toBeUndefined()
   })
   it('누가 맡았는지 알기 전에는 어느 쪽도 보이지 않는다', () => expect(panel(undefined, [])).not.toContain('새 대화'))
 })

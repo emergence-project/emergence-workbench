@@ -57,7 +57,7 @@ describe('앱 비밀번호는 표 밖에', () => {
 
   it('표 밖의 모든 라우트는 비밀번호를 묻지 않고 지나간다 (C7)', async () => {
     // 꺼 둔 실험 기능의 라우트도 본다
-    fs.writeFileSync(path.join(dir, 'config.yaml'), 'researches: []\nplugins:\n  verification:\n    installed: true\n    at: 2026-12-01T00:00:00.000Z\n  dictation:\n    installed: true\n    at: 2026-12-01T00:00:00.000Z\n')
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'researches: []\nplugins:\n  verification:\n    installed: true\n    at: 2026-12-01T00:00:00.000Z\n  dictation:\n    installed: true\n    at: 2026-12-01T00:00:00.000Z\n  app-view:\n    installed: true\n    at: 2026-12-01T00:00:00.000Z\n')
     const app = build()
     // 비밀번호의 문 뒤에 선 문: 여기까지 온 요청은 일을 하지 않고 돌려보낸다 (실제로 켜고 끄고 지우는 라우트도 있다)
     app.addHook('preHandler', async (req, reply) => { if (req.headers['x-stop-here']) return reply.code(418).send({ error: 'stopped' }) })

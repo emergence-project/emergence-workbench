@@ -16,6 +16,10 @@ code:
   - apps/web/src/AgentChatInfo.tsx
   - apps/web/src/AgentChatCi.tsx
   - apps/web/src/RelatedLinks.tsx
+  - apps/web/src/ChatLinkKinds.tsx
+  - apps/web/src/chatPrs.ts
+  - apps/server/src/chatPrs.ts
+  - apps/server/src/routes/chatPrs.ts
   - apps/web/src/ChatRecords.tsx
   - apps/web/src/ChatOrigin.tsx
   - apps/server/src/agentCi.ts
@@ -35,8 +39,10 @@ code:
 ---
 <!-- ko -->
 - Codex 대화에서는 첫 압축 완료 알림부터 모델 · 컨텍스트에 횟수와 마지막 압축 시각을 표시합니다. 이전 버전에서 받지 못한 알림은 소급해서 세지 않습니다.
-- 중요한 것부터 **기본정보**(담당 영역 · 종류 · 연 곳 · 상태 · 맡은 명세 · PR · CI · 받는 지침 · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크) · 이 대화의 권한(중앙과 토론은 확장 패널의 참가와 권한, 12/31) · 사용 중인 파일 · 하위 에이전트 · **모델 · 컨텍스트**(아래) 차례입니다(11/30). 좁은 패널에서는 대화 머리의 ⓘ가 기본정보를 펼칩니다.
+- 중요한 것부터 **기본정보**(담당 영역 · 종류 · 연 곳 · 상태 · 맡은 명세 · PR · CI · 받는 지침 · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크) · 이 대화의 권한(중앙과 토론은 확장 패널의 참가와 권한, 12/31) · 사용 중인 파일 · 하위 에이전트 · **모델 · 컨텍스트**(아래) 차례입니다(11/30). 대화가 오른쪽 사이드바에 있으면 머리줄의 [도구 단추](#/about/agents/changes-pane)로 이 패널을 엽니다(2027-01-01).
 - **링크 패널**(12/28): 연구 프로젝트의 대화에서는 레일에 사슬 단추가 있습니다. 누르면 맡은 작업 · 고친 노트 · 건넨 작업물이 링크로 모입니다. 줄의 오른쪽 끝은 고치거나 건넨 때, 작업은 상태입니다. 누르면 그것이 가운데에 열리고 이 대화는 오른쪽 사이드바에 남습니다. 묶음마다 다섯 개까지 보입니다. 읽기만 한 노트와 개념노트는 고친 파일로 적히지 않아 보이지 않습니다. 지식 · 중앙 · 토론 대화에는 이 패널이 없습니다.
+  - 머리줄 오른쪽의 단추로 종류를 고릅니다(2027-01-01). 연구 프로젝트의 대화는 「작업」과 「노트와 작업물」, 앱을 고치는 대화는 「피드백」과 「PR」입니다. 머리줄에는 고른 종류와 그 수가 보입니다. 고르기 전에는 든 것이 있는 첫 종류가 열립니다.
+  - **PR**(2027-01-01): 앱을 고치는 대화가 낸 PR(「만듦」)이 먼저, 글에 번호로 나온 PR(「언급」)이 다음입니다. PR 하나가 카드 하나이고, 번호 · 상태(열림 · 합침 · 닫힘) · 제목 전문이 보입니다. 번호를 누르면 GitHub에서 열립니다. PR이 맡은 명세는 「ㄴ 명세 139 · PR 1」로 붙고, 누르면 앱 문서에서 열립니다. 제목을 읽지 못한 PR은 번호만 보입니다.
   - 앱을 고치는 대화의 링크 패널에는 **관련 피드백**이 모입니다(12/29). 이 대화가 맡은 피드백에는 「맡음」, 이 대화가 PR로 고쳤거나 일을 맡아 만드는 피드백에는 「만듦」이 붙습니다. 줄의 오른쪽 끝은 피드백의 상태입니다. 누르면 피드백 화면에서 그 항목이 열립니다. 피드백 쪽에서는 보고서의 「관련 대화」가 이 대화를 엽니다([처리와 반영](#/about/feedback/handling-and-shipping)).
 - **기록 패널**(12/28): 연구 프로젝트와 지식의 대화에서는 레일에 말풍선 단추가 있습니다. 이 대화의 기록을 [노트와 같은 카드](#/about/common/record-cards)로 보입니다.
   - 위부터 **남긴 기록**(이 대화의 에이전트가 쓴 것. 내 차례가 먼저, 다섯 개까지 보이고 나머지는 「n개 더 보기」), **맡은 기록**(기록의 질문 · 지시에서 시작한 대화면 그 기록), 접힌 「완료한 기록」입니다.
@@ -110,10 +116,10 @@ code:
   - 까닭: 대화가 CI를 기다리는지 멈췄는지 알 수 없었습니다. CI는 에이전트가 기다리기를 멈춰도 돕니다. 작업 현황은 따로 다시 짜는 중입니다.
   - 다시 볼 때: 다시 짠 작업 현황이 들어온 뒤에도 사용자가 CI가 도는지 되물을 때.
   - 출처: 12/23 피드백의 사용자 진행
-- **대화의 레일에 링크(사슬)와 기록(말풍선) 단추를 둔다. 링크에는 맡은 작업 · 고친 노트 · 건넨 작업물, 기록에는 남긴 기록과 맡은 기록을 모은다.** (2026-12-28)
-  - 까닭: 대화에서 고친 노트를 찾아 열 길이 없었고, 대화 맨 위의 「맡은 기록」 상자는 무엇인지 알기 어려웠다. 같은 날 「이 대화」 머리줄에 두었던 사슬을 노트처럼 레일로 옮겼다. 기록을 링크나 기본정보 안에 두는 안은 기록이 쌓이면 다른 것이 밀려 고르지 않았다.
-  - 다시 볼 때: 읽기만 한 노트도 찾고 싶어 하면(새 기록이 필요하다). 레일의 단추가 많아 고르기 어려우면
-  - 출처: 사용자 결정(시안 카드)
+- **대화의 레일에 링크(사슬)와 기록(말풍선) 단추를 둔다. 링크에는 맡은 작업 · 고친 노트 · 건넨 작업물, 기록에는 남긴 기록과 맡은 기록을 모은다. 링크는 머리줄 단추로 종류를 나누고, 앱을 고치는 대화의 PR은 제목이 있는 카드로 모은다. 답의 글에는 PR 제목을 붙이지 않고 번호에 마우스를 올리면 보인다(2027-01-01).** (2026-12-28)
+  - 까닭: 대화에서 고친 노트를 찾아 열 길이 없었고, 대화 맨 위의 「맡은 기록」 상자는 무엇인지 알기 어려웠다. 같은 날 「이 대화」 머리줄에 두었던 사슬을 노트처럼 레일로 옮겼다. 기록을 링크나 기본정보 안에 두는 안은 기록이 쌓이면 다른 것이 밀려 고르지 않았다. PR은 번호만으로 무엇인지 알 수 없었고, 답의 번호 뒤나 아래에 제목을 다는 안은 글이 지저분해져 고르지 않았다.
+  - 다시 볼 때: 읽기만 한 노트도 찾고 싶어 하면(새 기록이 필요하다). 레일의 단추가 많아 고르기 어려우면. 답을 읽다 PR 제목을 보려고 링크 패널을 자주 열면
+  - 출처: 사용자 결정(시안 카드), 2027-01-01 피드백의 사용자 진행(시안 안 F)
 - **대화 링크 복사는 기본정보의 「링크」 줄과 머리줄 ⋯ 메뉴에 두고, 머리줄에 늘 보이는 단추는 더하지 않는다.** (2026-12-28)
   - 까닭: 한 번에 복사하는 단추가 기본정보에 있고, 좁은 패널의 머리줄에는 단추가 이미 여럿이다. 머리줄의 복사 단추는 대화 내용을 복사하는 것으로 읽힐 수 있다.
   - 다시 볼 때: 사용자가 머리줄에서 링크를 자주 복사해 메뉴를 여는 것이 번거롭다고 할 때.
@@ -125,8 +131,10 @@ code:
 
 <!-- en -->
 - For Codex, Model and context shows the count and time of the last compaction starting with the first completion received. Events missed by older versions are not backfilled.
-- From the most important: **Basics** (works in · kind · opened from · state · its spec · PR · CI · guidance it receives · computer · account · started and last · work folder · link) · permissions of this conversation (Central and debates have members and permissions in the extension panel, 12/31) · claimed files · subagents · **Model · context** (below) (11/30). In a narrow panel the ⓘ in the conversation header opens the basics.
+- From the most important: **Basics** (works in · kind · opened from · state · its spec · PR · CI · guidance it receives · computer · account · started and last · work folder · link) · permissions of this conversation (Central and debates have members and permissions in the extension panel, 12/31) · claimed files · subagents · **Model · context** (below) (11/30). When the conversation is in the right sidebar, the [tools button](#/about/agents/changes-pane) in its header opens this panel (2027-01-01).
 - **Links panel** (12/28): in a conversation of a research project the rail has a chain button. It gathers, as links, the tasks this conversation works on, the notes it changed and the outputs it handed over. The right end of a row is when it was changed or handed over, or the state of a task. Clicking one opens it in the center and keeps this conversation in the right sidebar. Each group shows up to five. Notes it only read and concept notes are not recorded as changed files, so they do not show. Knowledge, Central and debate conversations do not have this panel.
+  - Buttons at the right of the panel header pick a kind (2027-01-01): "Tasks" and "Notes and outputs" in a research project's conversation, "Feedback" and "PR" in an app-fixing one. The header shows the chosen kind and its count. Before the user picks, the first kind that has something is open.
+  - **PR** (2027-01-01): pull requests this app-fixing conversation opened ("Opened") come first, then those named by number in its text ("Mentioned"). Each is one card with the number, the state (open, merged, closed) and the full title. The number opens it on GitHub. The spec it belongs to is attached as "Spec 139 · PR 1" and opens in App docs. A pull request whose title could not be read shows only its number.
   - In an app-fixing conversation the links panel gathers **Related feedback** (12/29). Feedback this conversation handles is marked “Handles”; feedback it fixed with a pull request, or was given the work for, is marked “Built”. The right end of a row is the state of the feedback. Clicking one opens that item on the feedback screen. From the other side, “Related conversations” in the report opens this conversation ([Handling and shipping](#/about/feedback/handling-and-shipping)).
 - **Records panel** (12/28): in conversations of a research project and of knowledge the rail has a speech bubble button. It shows the records of this conversation on [the same cards as in a note](#/about/common/record-cards).
   - From the top: **Records it wrote** (by the agent of this conversation; your turn first, up to five and then "Show n more"), **Record it handles** (the record, when the conversation started from a record's question or instruction) and the folded "Done records".
@@ -200,10 +208,10 @@ code:
   - Why: the user could not tell a conversation waiting for CI from a stopped one. CI keeps running when the agent stops waiting. Work status is being redesigned separately.
   - Revisit when: the user still asks whether CI is running after the redesigned work status is in.
   - Source: the user's go-ahead on 12/23 feedback
-- **The rail of a conversation has Links (chain) and Records (speech bubble). Links gathers its tasks, changed notes and outputs; Records gathers the records it wrote and the one it handles.** (2026-12-28)
-  - Why: There was no way to find and open the notes a conversation had changed, and the "record it handles" box at the top of a conversation was hard to understand. The chain, first placed in the header of This conversation the same day, moved to the rail as in notes. Records inside Links or the basics would push the rest down as they pile up.
-  - Revisit when: the user also wants to find notes it only read (that needs a new record), or the rail has too many buttons to pick from
-  - Source: user decision (mockup card)
+- **The rail of a conversation has Links (chain) and Records (speech bubble). Links gathers its tasks, changed notes and outputs; Records gathers the records it wrote and the one it handles. Header buttons split Links into kinds, and the pull requests of an app-fixing conversation are cards with titles. Answers do not get pull request titles in their text; hovering a number shows the title (2027-01-01).** (2026-12-28)
+  - Why: There was no way to find and open the notes a conversation had changed, and the "record it handles" box at the top of a conversation was hard to understand. The chain, first placed in the header of This conversation the same day, moved to the rail as in notes. Records inside Links or the basics would push the rest down as they pile up. A number alone did not say which pull request it was, and a title after or below every number in an answer would clutter the text.
+  - Revisit when: the user also wants to find notes it only read (that needs a new record), the rail has too many buttons to pick from, or the user often opens the links panel only to see a pull request title
+  - Source: user decision (mockup card), the user's go-ahead on 2027-01-01 feedback (mockup option F)
 - **Copying a conversation link sits in the "Link" row of the basics and in the header's ⋯ menu; the header gets no always-visible button.** (2026-12-28)
   - Why: the basics already have a one-click button, and the header of a narrow panel already holds several buttons. A copy button in the header could be read as copying the conversation's text.
   - Revisit when: the user copies links from the header often and finds opening the menu a bother.

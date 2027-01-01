@@ -26,10 +26,10 @@ export function InfoViewName({ view, history }: { view: InfoView; history: boole
   return view === 'links' ? <>{t('링크', 'Links')}{links !== null && <span className="rs-name-n">{links}</span>}</> : <>{t('인용한 논문', 'Cited papers')}<span className="rs-name-n">{cites}</span></>
 }
 
-/** 머리줄 오른쪽의 보기 단추. 「이 대화」 칸(RelatedLinks.tsx)과 폰의 노트 정보 칸이 쓴다 */
-export function ViewTabs<V extends string>({ views, on, onChoose }: { views: InfoViewTab<V>[]; on: V; onChoose(v: V): void }) {
+/** 머리줄 오른쪽의 보기 단추. 대화의 링크 칸(ChatLinkKinds.tsx)과 폰의 노트 정보 칸이 쓴다 */
+export function ViewTabs<V extends string>({ views, on, onChoose, label = t('정보 칸 보기', 'Info view') }: { views: InfoViewTab<V>[]; on: V; onChoose(v: V): void; label?: string }) {
   return (
-    <div className="side-head-views" role="tablist" aria-label={t('정보 칸 보기', 'Info view')}>
+    <div className="side-head-views" role="tablist" aria-label={label}>
       {views.map((x) => <IconButton key={x.v} role="tab" aria-selected={on === x.v} on={on === x.v} className="tip-end" data-ui={x.ui} data-tip={x.label()} aria-label={x.label()} onClick={() => onChoose(x.v)}>{x.icon}</IconButton>)}
     </div>
   )

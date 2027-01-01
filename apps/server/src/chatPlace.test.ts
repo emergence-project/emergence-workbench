@@ -151,8 +151,8 @@ describe('대화를 서버에서', () => {
     expect(calls).toHaveLength(q)
     await card(screen)
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/account-card')
-    // 클라우드 카드의 답과 클라우드를 고른 새 대화 (명세 154)도 같다
-    const cloud: [string, object][] = [['/api/agent-chats/s1/cloud-card', { answer: 'check' }], ['/api/agent-chats', { rid: 'p', text: '고쳐 줘', cloud: 'claude' }]]
+    // 클라우드 카드의 답과 클라우드를 고른 새 대화 (명세 154), 설정 제안 카드의 답 (명세 139)도 같다
+    const cloud: [string, object][] = [['/api/agent-chats/s1/setting-card', { card: 'c1', answer: 'changed' }], ['/api/agent-chats/s1/cloud-card', { answer: 'check' }], ['/api/agent-chats', { rid: 'p', text: '고쳐 줘', cloud: 'claude' }]]
     for (const [url, payload] of cloud) {
       const before = calls.length, post = (headers: Record<string, string>) => app.inject({ method: 'POST', url, payload, headers })
       for (const h of [{}, { 'x-rw-agent': 'claude-code' }, { ...screen, 'x-rw-agent': 'claude-code' }] as Record<string, string>[]) expect((await post(h)).statusCode, url).toBe(403)

@@ -93,6 +93,10 @@ code: [apps/server/src/nextActions.ts, apps/server/src/agentChatsRun.ts, package
   - 까닭: 격리된 대화는 환경의 폴더 밖을 고치지 못해 묻지 않아도 된다. 격리가 없으면 허락 카드가 막는 일을 맡는다.
   - 다시 볼 때: 처음 쓰는 사람이 묻기 카드가 너무 많거나 적다고 할 때.
   - 출처: 사용자 결정(12/26)
+- **중앙은 설정 변경을 카드로 제안만 하고, 사용자가 카드에서 누르면 바뀐다. 돈이 들 수 있는 계정은 카드가 위험을 보이고 설정 화면만 연다.** (2026-12-26)
+  - 까닭: 설정 화면을 찾아가지 않고 대화에서 읽고 한 번 눌러 바꾼다. 돈이 드는 선택의 앱 비밀번호(명세 140)는 그대로 둔다.
+  - 다시 볼 때: 카드로 바꾼 설정을 사용자가 되돌리는 일이 잦을 때.
+  - 출처: 명세 139, 사용자 결정
 - **서버와 이 컴퓨터의 값이 다르면 맞추자고 묻고 맞춤을 권한다(사용자 결정 「다르면 맞추자고 묻고, 통일을 권함」).** (2026-12-01)
 - **새 대화 입력란은 바꾼 칸만 직접 고른 것으로 보낸다.** (2026-12-01)
   - 까닭: 늘 보내면 직접 고른 것과 가를 수 없었다.
@@ -185,6 +189,10 @@ code: [apps/server/src/nextActions.ts, apps/server/src/agentChatsRun.ts, package
   - Why: an isolated conversation cannot edit outside its environment's folders, so it need not ask. Without isolation, the permission cards do that work.
   - Revisit when: first-time users say there are too many or too few cards.
   - Source: the user's decision (12/26)
+- **Central only proposes a settings change on a card, and it changes when the user presses the card. For an account that may cost money, the card shows the risk and only opens the settings screen.** (2026-12-26)
+  - Why: the user reads and changes a setting in the conversation without looking for the screen. The app password for a choice that costs money (spec 140) stays.
+  - Revisit when: the user often changes back a setting changed on a card.
+  - Source: spec 139, user decision
 - **When the server and this computer differ, the app asks to match and recommends matching (user decision "ask to match when they differ, and recommend matching").** (2026-12-01)
 - **The new-conversation input box sends only the fields the user changed as picks.** (2026-12-01)
   - Why: when it always sent them, a pick could not be told apart.
