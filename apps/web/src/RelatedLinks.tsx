@@ -91,7 +91,7 @@ export const inProject = (rid: string | undefined): rid is string => !!rid && ![
 /** 링크 보기가 있는 대화: 연구 프로젝트의 대화와 앱을 고치는 대화(관련 피드백, 명세 155 FeedbackLinks.tsx) */
 export const hasLinks = (rid: string | undefined): rid is string => inProject(rid) || rid === APP_RID
 
-export interface ChatLinks { notes: { rid: string; note: NoteRow; at?: string }[]; tasks: Task[]; outputs: OutputRow[]; count: number }
+export interface ChatLinks { notes: { rid: string; note: NoteRow; at?: string }[]; tasks: Task[]; outputs: OutputRow[] }
 /** 링크 칸을 볼 때(shown)만 이 대화와 이어진 것을 받는다 */
 export function useChatLinks(chat: Chat | undefined, shown: boolean): ChatLinks | undefined {
   const on = shown && inProject(chat?.rid)
@@ -105,19 +105,28 @@ export function useChatLinks(chat: Chat | undefined, shown: boolean): ChatLinks 
     tasks: (tasks ?? []).filter((x) => x.v2?.chat === chat.id),
     outputs: (outputs ?? []).filter((o) => o.chat === chat.id || o.versions.some((v) => v.by === chat.id)).sort((a, b) => b.updated.localeCompare(a.updated)),
   }
-  return { ...found, count: found.notes.length + found.tasks.length + found.outputs.length }
+  return found
 }
 
-/** 이 대화의 링크 보기. 누르면 그것을 가운데에 열고 이 대화를 오른쪽 사이드바에 둔다 */
-export function ChatLinksBody({ chat, links }: { chat: Chat; links: ChatLinks }) {
-  const none = t('없음', 'None')
-  if (!links.count) return <span className="muted ac-hint" data-ui="이 대화 링크 없음">{t('이 대화가 고친 노트나 이 대화의 작업 · 작업물이 아직 없습니다', 'This conversation has not changed a note and has no task or output yet')}</span>
+const none = t('없음', 'None')
+const NoneYet = ({ children }: { children: ReactNode }) => <span className="muted ac-hint" data-ui="이 대화 링크 없음">{children}</span>
+
+
+/** 이 대화의 링크 보기: 작업.누르면 그것을 가운데에 열고 이 대화를 오른쪽 사이드바에 둔다 (종류 고르기는 ChatLinkKinds.tsx) */
+export function ChatTasks({ chat, links }: { chat: Chat; links: ChatLinks }) {
+  if (!links.tasks.length) return <NoneYet>{t('이 대화가 맡은 작업이 아직 없습니다', 'This conversation has no task yet')}</NoneYet>
+  // 이름과 수는 머리줄에 있다
+  return <section data-ui="관련 작업">
+    <MoreList items={links.tasks} empty={none} render={(x) => <RelatedRow
+      chip={<LinkChip kind="task" title={x.title} data-ui="관련 작업 링크" onClick={() => openBeside(chat.rid, chat.id, { page: 'task', rid: chat.rid, task: x.id })}>{x.title}</LinkChip>}
+      meta={<StatusDot s={TASK_DOT[x.state]} name={TASK_STATE_LABEL[x.state]} label />} />} />
+  </section>
+}
+
+/** 이 대화의 링크 보기: 고친 노트와 건넨 작업물 */
+export function ChatNotes({ chat, links }: { chat: Chat; links: ChatLinks }) {
+  if (!links.notes.length && !links.outputs.length) return <NoneYet>{t('이 대화가 고친 노트나 건넨 작업물이 아직 없습니다', 'This conversation has not changed a note or handed over an output yet')}</NoneYet>
   return <>
-    <LinkGroup label={t('맡은 작업', 'Tasks')} count={links.tasks.length} hint={t('이 대화가 맡은 작업', 'Tasks this conversation works on')} ui="관련 작업">
-      <MoreList items={links.tasks} empty={none} render={(x) => <RelatedRow
-        chip={<LinkChip kind="task" title={x.title} data-ui="관련 작업 링크" onClick={() => openBeside(chat.rid, chat.id, { page: 'task', rid: chat.rid, task: x.id })}>{x.title}</LinkChip>}
-        meta={<StatusDot s={TASK_DOT[x.state]} name={TASK_STATE_LABEL[x.state]} label />} />} />
-    </LinkGroup>
     <LinkGroup label={t('고친 노트', 'Changed notes')} count={links.notes.length} hint={t('이 대화가 고친 노트', 'Notes this conversation changed')} ui="관련 노트">
       <MoreList items={links.notes} empty={none} render={({ rid, note, at }) => <RelatedRow
         chip={<LinkChip title={note.title} data-ui="관련 노트 링크" onClick={() => openBeside(rid, chat.id, { page: 'part', rid, file: note.file })}>{note.title}</LinkChip>}
