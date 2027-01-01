@@ -107,6 +107,7 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'POST /api/settings/codex/install': '프로그램을 받기만 한다. 로그인은 따로 묻는다',
   'POST /api/account/sync': '이미 로그인한 계정과 맞추기만 한다',
   'PATCH /api/google/calendars/:id': '화면에 보이는 이름만 바꾼다. 주소는 그대로',
+  'POST /api/google/calendars/sync': '이미 연결한 구글과 달력 주소를 맞추기만 한다. 넣고 빼는 것은 따로 묻는다',
   'POST /api/google/sync/push': '이미 연결한 구글에 설정을 올리기만 한다',
   'POST /api/google/sync/restore': '이미 연결한 구글에서 설정을 받기만 한다. 로그인과 키는 들어 있지 않다',
   'POST /api/devices/:name/update': '그 기기의 앱을 업데이트만 한다',

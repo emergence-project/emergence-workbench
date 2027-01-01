@@ -4,7 +4,7 @@ import YAML from 'yaml'
 import type { ConceptRow } from '@rw/core/contract/concepts'
 import { StudyDue as DueSchema, StudyKind as KindSchema, StudyState as StateSchema, type NewStudyBookBody, type SaveStudyBookBody, type StudyAbout, type StudyBook, type StudyBookRow, type StudyCheckBody, type StudyDue, type StudyKind, type StudyRead, type StudyRef, type StudyState, type StudyStateBody } from '@rw/core/contract/study'
 import type { StudyBase, StudyDraft, StudyDraftRef, StudySaid } from '@rw/core/contract/studyCard'
-import { conceptBaseName, isConceptId, localDate, STUDY_ABOUT, STUDY_MAIN_REF, STUDY_TEXT_MAX } from '@rw/core'
+import { conceptBaseName, isConceptId, localDate, STUDY_ABOUT, STUDY_MAIN_REF, STUDY_TEXT_MAX, studyNote } from '@rw/core'
 import { EMPTY_NOTE } from './conceptNotes.js'
 import { parseBib, type BibEntry } from './materials.js'
 import { hashOf, writeAtomic } from './fsutil.js'
@@ -164,13 +164,17 @@ export function tickStudyConcept(lib: string | undefined, id: string, concept: s
   const { file, b } = openStudy(lib, id)
   for (const c of b.chapters) for (const x of c.concepts) if (x.id === concept && !x.done) { x.done = true; studiedToday(c) }
   writeAtomic(file, dump(b))
-}export function readStudy(lib: string | undefined, id: string, rows: (ids: string[]) => ConceptRow[], polishing: (id: string) => ConceptRow[] = () => []): StudyBook {
+}
+/** hasNote = 「읽을 것」에 더한 프로젝트의 노트가 있는지. 읽지 못한 프로젝트의 것은 없는 것으로 본다 */
+export function readStudy(lib: string | undefined, id: string, rows: (ids: string[]) => ConceptRow[], polishing: (id: string) => ConceptRow[] = () => [], hasNote: (rid: string, file: string) => boolean = () => true): StudyBook {
   const file = fileOf(needLib(lib), id)
   if (!fs.existsSync(file)) throw noTopic()
   const text = fs.readFileSync(file, 'utf8')
   const b = parseStudy(text, id)
   const all = [...new Set(b.chapters.flatMap((c) => c.concepts.map((x) => x.id)))]
-  const found = new Map(rows(all).map((r) => [r.id, r]))
+  const linked = [...b.read, ...b.chapters.flatMap((c) => c.read)].flatMap((r) => { const at = studyNote(r.url); return at?.kind === 'concept' ? [at.id] : [] })
+  const found = new Map(rows([...new Set([...all, ...linked])]).map((r) => [r.id, r]))
+  const gone = (url: string | undefined) => { const at = studyNote(url); return !!at && (at.kind === 'concept' ? !found.has(at.id) : !hasNote(at.rid, at.file)) }
   // 장의 목록에서 뺀 공부 노트: 지식에도 없으므로 여기서 보이지 않으면 찾을 길이 없다
   const loose = polishing(id).filter((r) => !all.includes(r.id)).map((r) => ({ id: r.id, title: r.title }))
   const bibFile = path.join(needLib(lib), 'references.bib')
@@ -181,7 +185,7 @@ export function tickStudyConcept(lib: string | undefined, id: string, concept: s
     const e = r.key ? bib.get(r.key) : undefined
     return { label: e ? bibLabel(e) : r.key ?? r.text ?? r.url ?? '', ...(e?.title && { title: e.title }), missing: !!r.key && !e }
   }
-  const readRow = ({ extra: _, ...r }: RawRead): StudyRead => ({ ...r, ...named(r) })
+  const readRow = ({ extra: _, ...r }: RawRead): StudyRead => { const n = named(r); return { ...r, ...n, missing: n.missing || gone(r.url) } }
   const refRow = ({ extra: _, ...r }: RawRef): StudyRef => ({ ...r, ...named(r) })
   const todoRow = ({ text: words, done }: RawTodo) => ({ text: words, done })
   return {

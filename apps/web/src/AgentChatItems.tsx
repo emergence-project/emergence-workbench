@@ -56,6 +56,7 @@ import { CanonCard, CanonCardSpot, canonCardPending } from './AgentCanonCard'
 import { TopicCard, TopicCardSpot, topicCardPending } from './AgentTopicCard'
 import { Tag } from './parts/Tag'
 import { WorkLink } from './specLink'
+import { isWrongLine } from './studyModel'
 import { QuestionCard } from './AgentQuestionCard'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { type Ask, askPending, ASK_FOCUS } from './AgentAskFrame'
@@ -165,7 +166,7 @@ export function ItemView({ chat, it, who, lastReview = false, docked, onError, o
   const when = new Date(it.at).toLocaleString()
   switch (it.kind) {
     // 중앙을 저절로 깨운 알림은 옅은 한 줄 (11/19: 진행은 작업 현황에서 보고, 대화에는 짧게)
-    case 'user': return it.auto ? <li className="ac-note muted ac-auto" data-ui="자동 알림" title={`${when}\n${it.text}`}><span className="ac-auto-text">{it.text}</span></li> : it.relayed ? (
+    case 'user': return isWrongLine(it) ? <li className="ac-solved-line" data-ui="틀린 답" title={when}><span>{it.text}</span></li> : it.auto ? <li className="ac-note muted ac-auto" data-ui="자동 알림" title={`${when}\n${it.text}`}><span className="ac-auto-text">{it.text}</span></li> : it.relayed ? (
       // 중앙이 전한 말 (11/30 사용자 결정 시안 C-B-B 1절): 내 말풍선과 같은 부품을 왼쪽에, 머리 「중앙이 전함 · 시각」. 되돌리기는 없다
       <li className="ac-relayed" data-ui={it.from ? '다른 대화가 전함' : '중앙이 전함'} title={when}>
         <div className="ac-relay-head">{it.from ? <TalkHead from={it.from} at={it.at} /> : <>{t('중앙이 전함', 'Relayed by Central')} · {hm(it.at)}</>}</div>

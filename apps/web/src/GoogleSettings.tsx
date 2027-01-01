@@ -17,7 +17,7 @@ import { href } from './router'
  * 구글 캘린더 일정은 계정 연결이 아니라 iCal 비공개 주소로 받는다(CalendarFeedSettings, 11/30): 연결하지 않아도 넣을 수 있다.
  * 설치판에 공용 클라이언트가 들었으면(st.builtIn, 11/30 「안 A」) 클라이언트 ID 줄은 없고 「구글에 연결」 하나다.
  * 직접 만든 클라이언트는 접힌 「고급 설정 · 직접 만든 클라이언트」 안에서 넣고 바꾸고 제거한다.
- * 연구 파일 내용은 구글로 가지 않는다. 화면 설정과 프로젝트 목록(GitHub 주소·태그)만 간다.
+ * 연구 파일 내용은 구글로 가지 않는다. 화면 설정과 프로젝트 목록(GitHub 주소·태그), 사용자가 넣은 달력 주소만 간다.
  */
 function useGoogle(withSync: boolean) {
   const client = useQueryClient()
@@ -40,6 +40,12 @@ function useGoogle(withSync: boolean) {
   }
   return { st, sync, err, setErr, busy, run, load }
 }
+
+/** 앱 비밀번호를 넣고 구글의 로그인 화면으로 간다. 로그인 절의 구글 줄과 「캘린더와 메모」의 구글 캘린더 줄이 함께 쓴다 */
+export const askGoogleConnect = () => askPassword({
+  title: t('구글에 연결할까요?', 'Connect to Google?'), ok: t('연결', 'Connect'), kept: t('연결하지 않았습니다.', 'It was not connected.'),
+  hint: t('구글의 로그인 화면으로 이동합니다.', 'You go to the Google sign-in page.'), run: (password) => googleApi.connect(password),
+})
 
 /** 계정 › 로그인의 줄 카드: 앞 줄(GitHub) · 구글 · 뒤 줄(에이전트 계정)과, 그 아래 클라이언트를 만드는 법 */
 export function GoogleLogin({ before, after }: { before?: ReactNode; after?: ReactNode }) {
@@ -77,10 +83,7 @@ export function GoogleLogin({ before, after }: { before?: ReactNode; after?: Rea
   }
   const connect = () => {
     setErr(null)
-    askPassword({
-      title: t('구글에 연결할까요?', 'Connect to Google?'), ok: t('연결', 'Connect'), kept: t('연결하지 않았습니다.', 'It was not connected.'),
-      hint: t('구글의 로그인 화면으로 이동합니다.', 'You go to the Google sign-in page.'), run: (password) => googleApi.connect(password),
-    }).catch((e: Error) => setErr(e.message))
+    askGoogleConnect().catch((e: Error) => setErr(e.message))
   }
   const clientForm = editClient || (!st.mock && !st.configured)
   const removeClient = () => run(async () => {
@@ -144,7 +147,7 @@ export function GoogleLogin({ before, after }: { before?: ReactNode; after?: Rea
             {st.expired ? t('로그인이 만료됨: ', 'Sign-in expired: ') : t('연결됨: ', 'Connected: ')}<b>{st.email ?? t('구글 계정', 'Google account')}</b>{st.mock && <span className="muted">{t(' (예제 모드의 가짜 구글)', ' (fake Google in sample mode)')}</span>}
             {st.filled && <span data-ui="구글에서 채운 것">{t(` · 구글 계정에서 채움: ${st.filled.items.map(filledName).join(' · ')} (${new Date(st.filled.at).toLocaleDateString(locale())})`, ` · Filled from Google: ${st.filled.items.map(filledName).join(', ')} (${new Date(st.filled.at).toLocaleDateString(locale())})`)}</span>}
             {!st.expired && !st.name && t('. 이름 · 사진을 채우려면 연결을 끊고 다시 연결해 이름 · 사진 권한을 허용해 주세요.', '. To fill your name and photo, disconnect and connect again to allow name and photo access.')}
-          </> : t('연결 안 됨. 연결하면 설정과 프로젝트 목록을 구글 드라이브에 보관하고, 내 이름 · 이메일 · 사진의 빈 칸을 채웁니다.', 'Not connected. Connecting keeps settings and the project list on Google Drive, and fills empty fields of your name, email and photo.')}
+          </> : t('연결 안 됨. 연결하면 설정 · 프로젝트 목록 · 캘린더 주소를 구글 드라이브에 보관하고, 내 이름 · 이메일 · 사진의 빈 칸을 채웁니다.', 'Not connected. Connecting keeps settings, the project list and calendar addresses on Google Drive, and fills empty fields of your name, email and photo.')}
         </Row>
         {!st.builtIn && clientRows}
         {after}

@@ -40,9 +40,9 @@ export function plannedStudyNote(lib: string, title: string): { study: string; c
   return null
 }
 
-/** 공부 노트 파일을 만든다. 새 노트의 id는 제목에서 나오므로, 옛 영문 id(kempe-chain)로 적힌 장은 새 노트를 가리키게 고친다 */
+/** 공부 노트 파일을 만든다. 개념 · 장 · 작업물 가운데 무엇을 정리할지 사용자가 정하므로 개념노트의 틀 없이 빈 노트로 시작한다 (2027-01-01 사용자 결정). 새 노트의 id는 제목에서 나오므로, 옛 영문 id(kempe-chain)로 적힌 장은 새 노트를 가리키게 고친다 */
 export function startStudyNote(lib: string, at: { study: string; concept: string }, id: string, title: string): { id: string } {
-  const made = createConceptMd(lib, id, { title, fm: { study_note: at.study } })
+  const made = createConceptMd(lib, id, { title, fm: { study_note: at.study }, body: '' })
   if (made.id !== at.concept) renameStudyConcept(lib, at.study, at.concept, made.id)
   return made
 }

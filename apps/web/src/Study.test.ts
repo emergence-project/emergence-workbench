@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest'
 import type { StudyBook, StudyBookRow, StudyChapter, StudyState } from './api'
 import { problemIn } from './StudyProblems'
 import { href, parseRoute } from './router'
-import { solveRun, withAdded } from './StudySolve'
+import { cutBlank } from './StudyAnswer'
+import { isPart, isPaused, resumeRun, solveRun, withAdded } from './StudySolve'
 import { problemText, saysOf } from './StudySolveTalk'
-import { chapterBody, chapterName, chapterTag, comeBack, conceptId, dueLeft, groupsOf, itemsOf, nowIndex, parseOutline, pickTopics, planOf, planSays, scoreOf, stateOf, studiedAgo, topicsOf, whyOf } from './studyModel'
+import { chapterBody, chapterName, chapterTag, comeBack, conceptId, dueLeft, groupsOf, isWrongLine, itemsOf, nowIndex, parseOutline, pickTopics, planOf, planSays, scoreOf, stateOf, studiedAgo, topicsOf, whyOf, wrongLine } from './studyModel'
 
 const part = (title: string, state: StudyState, ...days: string[]) => ({ title, state, days, notes: 0, todo: [], missing: [] })
 const row = (id: string, parts: ReturnType<typeof part>[], summary?: string): StudyBookRow =>
@@ -102,14 +103,25 @@ describe('에이전트의 안을 넣은 목차 (명세 181 PR 2)', () => {
 })
 
 describe('문제와 복습 (명세 181 PR 4)', () => {
-  const d = { set: 's1', newSet: '', chapter: '', q: ' Q ', pick: true, choices: ['A', '', 'B', ''], right: 2, answer: '', why: '', refs: { list: [], typed: '' } }
+  const d = { set: 's1', newSet: '', chapter: '', q: ' Q ', kind: 'pick' as const, material: '', ox: '', choices: ['A', '', 'B', ''], right: [2], answer: '', why: '', refs: { list: [], typed: '' } }
   it('빈 선택지를 빼도 정답은 고른 선택지를 가리킨다', () => {
     expect(problemIn(d)).toEqual({ q: 'Q', choices: ['A', 'B'], answer: '2' })
     expect(problemIn({ ...d, chapter: '0', why: ' W ' })).toMatchObject({ chapter: 0, why: 'W' })
   })
   it('덜 적은 문제는 까닭을 말하고 저장하지 않는다', () => {
-    expect([{ q: '' }, { choices: ['A'] }, { right: 1 }, { right: -1 }, { pick: false }].map((x) => typeof problemIn({ ...d, ...x }))).toEqual(Array(5).fill('string'))
-    expect(problemIn({ ...d, pick: false, answer: ' x ' })).toEqual({ q: 'Q', answer: 'x' })
+    expect([{ q: '' }, { choices: ['A'] }, { right: [1] }, { right: [] }, { kind: 'own' as const }, { kind: 'many' as const }, { kind: 'ox' as const }, { kind: 'blank' as const, answer: 'x' }, { kind: 'order' as const }].map((x) => typeof problemIn({ ...d, ...x }))).toEqual(Array(9).fill('string'))
+    expect(problemIn({ ...d, kind: 'own', answer: ' x ' })).toEqual({ q: 'Q', answer: 'x' })
+  })
+  it('템플릿마다 제 칸만 저장한다', () => {
+    expect(problemIn({ ...d, kind: 'many', right: [2, 0] })).toEqual({ q: 'Q', choices: ['A', 'B'], answer: '1,2' })
+    expect(problemIn({ ...d, kind: 'ox', ox: 'X' })).toEqual({ kind: 'ox', q: 'Q', answer: 'X' })
+    expect(problemIn({ ...d, kind: 'blank', material: 'a ___ b', answer: 'x' })).toEqual({ kind: 'blank', q: 'Q', material: 'a ___ b', answer: 'x' })
+    expect(problemIn({ ...d, kind: 'order', choices: ['A', 'B', '', 'C'] })).toEqual({ kind: 'order', q: 'Q', choices: ['A', 'B', 'C'] })
+  })
+  it('빈칸이 든 코드 블록이나 문단만 가르고, 앞뒤의 글은 그대로 둔다', () => {
+    expect(cutBlank('Table\n\n```sql\nSELECT ___ FROM t\n```\n\nEnd')).toEqual({ head: 'Table', pre: 'SELECT ', post: ' FROM t', tail: 'End', code: true })
+    expect(cutBlank('First.\n\nA ____ is flat.')).toEqual({ head: 'First.', pre: 'A ', post: ' is flat.', tail: '', code: false })
+    expect(cutBlank('No blank')).toBeNull()
   })
   it('다시 나올 날과 마지막으로 공부한 날, 결과를 짧게 적는다', () => {
     expect([0, 1, 7].map(comeBack)).toEqual(['오늘', '내일', '7일 뒤'])
@@ -136,8 +148,30 @@ describe('문제 화면과 옆의 대화 (명세 181 PR 4)', () => {
   it('바로 보낼 말은 답하기 전 · 되물은 뒤 · 풀이를 본 뒤에 다르다', () => {
     const run = solveRun(data('p1'), 'Check', [one], 's1'), says = (now: typeof run.now) => saysOf({ ...run, now }, one).map((x) => x.label)
     expect(says({ shown: false })).toEqual(['힌트', '개념 다시 보기'])
-    expect(says({ shown: false, mine: '1', right: false })).toEqual(['잘 모르겠어요'])
-    expect(says({ shown: true, mine: '1', right: false })).toEqual(['왜 틀렸나요?', '풀이를 더 쉽게', '비슷한 문제 추가'])
+    expect(says({ shown: false, mine: '1', right: false })).toEqual(['더 쉽게', '그냥 알려줘'])
+    expect(says({ shown: true, mine: '1', right: false })).toEqual(['왜 틀렸나요?', '더 쉬운 문제', '더 어려운 문제'])
+    expect(says({ shown: true, mine: '2', right: true })).toEqual(['더 쉬운 문제', '더 어려운 문제'])
+  })
+  it('되물음은 물음 하나, 더 좁은 물음 하나, 설명의 차례로 부탁한다', () => {
+    const asked = { at: '1', text: 'x' }, text = (now: object) => problemText(book, one, { shown: false, mine: '1', right: false, ...now })
+    expect(text({})).toContain('짧은 물음을 하나만')
+    expect(text({ asked })).toContain('더 좁은 물음')
+    expect(text({ asked, tries: 1 })).toContain('정답은 study/graphs.problems.yaml#p1에 있습니다')
+  })
+  it('순서 문제는 섞어 보이는 차례로 대화에 붙고, 맞는 차례는 답한 뒤에만 나온다', () => {
+    const order = { ...p('p9'), kind: 'order', choices: ['one', 'two', 'three'], answer: '1,2,3' } as unknown as typeof one
+    expect(problemText(book, order, { shown: false })).not.toContain('- one\n- two\n- three')
+    expect(problemText(book, order, { shown: true, mine: '2,1,3', right: false })).toContain('내 답: two → one → three (틀림)\n정답: one → two → three')
+  })
+  it('틀린 결과는 짧은 한 줄이고, 문제를 붙여 보낸 것만 그렇게 그린다', () => {
+    const text = wrongLine('나선형\n모형'), attach = [{ ref: 'study/graphs.problems.yaml#p1' }]
+    expect(text).toBe('「나선형 모형」 · 틀림')
+    expect([isWrongLine({ text, attach }), isWrongLine({ text }), isWrongLine({ text: '왜 틀림?', attach })]).toEqual([true, false, false])
+  })
+  it('몇 개만 푼 묶음은 풀지 않은 첫 문제에서 이어진다', () => {
+    const l = [one, { ...p('p2'), right: false, next: '2027-01-02' }, p('p3')] as unknown as (typeof one)[], run = resumeRun(data('p1', 'p2', 'p3'), 'Check', l, 's1')
+    expect([run.at, run.items.map((x) => x.kind === 'problem' && x.id), run.said.map((x) => x.right)]).toEqual([1, ['p2', 'p1', 'p3'], [false]])
+    expect([isPart(l), isPart([one]), isPaused(run), isPaused({ ...run, said: [] })]).toEqual([true, false, true, false])
   })
   it('푸는 동안 더한 문제는 맨 뒤에 한 번만 잇고, 다 푼 뒤에는 잇지 않는다', () => {
     const run = solveRun(data('p1'), 'Check', [one], 's1'), more = withAdded(run, data('p1', 'p2'))
