@@ -7,7 +7,8 @@ import { docAbsPath, docBacklinks, listDocTrash, patchDocHead, readDoc, renamePr
 import { undoChanges } from '../fileChanges.js'
 import { moveNote, movePlaces, previewMove } from '../noteMove.js'
 import { revealInFinder } from '../materials.js'
-import { labelBlock, labelUsers, projectBlocks } from '../noteBlocks.js'
+import { labelBlock, labelUsers, placedBlocks, projectBlocks } from '../noteBlocks.js'
+import { withBase } from '../studyCopy.js'
 import { assertStudyMoveByUser } from '../studyNotes.js'
 import { WorkbenchError } from '../workbench.js'
 import { assertConceptTitleFree } from '../conceptNotes.js'
@@ -51,7 +52,7 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
   app.get<RidDoc>('/api/researches/:rid/docs/move', replies(D.DocMovePlaces), async (req): Promise<D.DocMovePlaces> => movePlaces(await move(), req.params.rid, docOf(req.query)))
   app.post<Rid>('/api/researches/:rid/docs/move/preview', replies(D.DocMovePlan), async (req): Promise<D.DocMovePlan> => {
     const { doc, to } = parseBody(D.DocMovePreviewBody, req.body)
-    return previewMove(await move(), req.params.rid, doc, to)
+    return withBase(registry.libraryPath, doc, previewMove(await move(), req.params.rid, doc, to))
   })
   app.post<Rid>('/api/researches/:rid/docs/move', replies(D.DocMoved), async (req): Promise<D.DocMoved> => {
     const { doc, to, plan, body } = parseBody(D.DocMoveBody, req.body)
@@ -69,7 +70,7 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
   app.get<Rid>('/api/researches/:rid/docs/blocks/users', replies(D.DocBlockUsers), async (req): Promise<D.DocBlockUsers> => {
     const { rid } = req.params, q = parseBody(D.DocBlockUsersQuery, req.query), wb = wbOf(rid)
     // 다른 노트로 옮긴 블록은 그대로 찾으므로 알리지 않는다
-    const kept = new Set([wb, wb.more.shared?.()].flatMap((w) => (w ? projectBlocks(w) : [])).flatMap((b) => (b.label && b.doc !== q.not ? [b.label] : [])))
+    const kept = new Set([wb, wb.more.shared?.()].flatMap((w) => (w ? placedBlocks(w) : [])).flatMap(({ block: b }) => (b.label && b.doc !== q.not ? [b.label] : [])))
     const labels = new Set(q.labels.split(',').filter((l) => !kept.has(l)))
     const users: D.DocBlockUsers['users'] = labelUsers(wb, labels, q.not).map((u) => ({ ...u, rid }))
     // 라이브러리의 블록은 모든 프로젝트가 쓴다. 읽지 못한 프로젝트는 건너뛴다

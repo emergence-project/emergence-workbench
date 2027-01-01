@@ -21,5 +21,5 @@ export const appViewPlugin: ServerPlugin = {
       return eyes.look(parseBody(AppLookQuery, req.query))
     })
   },
-  mcp: { perChat: true, instructions: 'app_look shows you a picture of a screen of the running app. Before you tell the user where something is in the app, look at that screen instead of guessing from names.', register: registerAppLook },
+  mcp: { perChat: true, instructions: 'app_look shows you a picture of a screen of the running app. Before you tell the user where something is in the app, look at that screen instead of guessing from names. Its steps open a menu or tab and scroll first.', register: registerAppLook },
 }

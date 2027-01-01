@@ -57,6 +57,7 @@ export function metaOf(fm: Record<string, unknown>, id: string): ConceptMeta {
     subjects: Array.isArray(fm.subjects) ? fm.subjects as string[] : [],
     study: str(fm.study),
     ...(str(fm.study_note) && { studyNote: str(fm.study_note) }),
+    ...(isRecord(fm.study_of) && str(fm.study_of.id) && { studyOf: { id: str(fm.study_of.id)!, hash: str(fm.study_of.hash) ?? '' } }),
     checked: c && typeof c === 'object' && str(c.hash) ? { at: at ?? '', hash: str(c.hash)! } : undefined,
     locked: fm.locked === true,
     ...(fm.review === 'todo' && { review: 'todo' as const }),
@@ -161,6 +162,16 @@ export function readConceptMd(lib: string | undefined, id: string): ConceptMd {
   return { ...parse(lib!, id, fs.readFileSync(file, 'utf8'), libraryRel(lib!, file)), mtime: fs.statSync(file).mtimeMs }
 }
 
+/** 사본이 가리키는 개념노트 (명세 175, studyCopy.ts). 사본이 아니거나 그 개념노트가 없으면 null: 없으면 보통의 공부 노트로 다룬다 */
+export function originalOf(lib: string | undefined, { meta: { studyOf } }: Pick<ConceptMd, 'meta'>): ConceptMd | null {
+  return studyOf && conceptMdExists(lib, studyOf.id) ? readConceptMd(lib, studyOf.id) : null
+}
+export const onlyBack = () => new WorkbenchError(409, t('개념노트의 사본이라 원래 개념노트에만 반영합니다', 'This is a copy of a concept note. It can only go back into that note'))
+/** 사본의 이름 · 확인함 · 자리는 원래 개념노트의 것이다: 따로 바꾸면 같은 개념노트가 둘이 된다 */
+export function assertNotCopy(lib: string | undefined, id: string): void {
+  if (conceptMdExists(lib, id) && originalOf(lib, readConceptMd(lib, id))) throw onlyBack()
+}
+
 /**
  * 본문만 고친다 (앱의 "고치기"). 머리말 글자는 그대로 둔다.
  * 잠긴 노트는 고치지 않고, baseHash가 지금 파일과 다르면 덮지 않는다.
@@ -242,7 +253,7 @@ export type ReviewChoice = 'none' | 'todo' | 'ok'
 /** 확인 상태를 머리말 문서에 적는다: 개념노트 머리말과 프로젝트 노트의 note.yaml이 같은 칸(checked · review)을 쓴다 (명세 70) */
 export function setReview(doc: YAML.Document, choice: ReviewChoice, body: string): void {
   // 확인한 노트는 공부 노트가 아니다 (명세 175)
-  if (choice === 'ok') { doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) })); doc.delete('study_note') }
+  if (choice === 'ok') { doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) })); doc.delete('study_note'); doc.delete('study_of') }
   else doc.delete('checked')
   if (choice === 'todo') doc.set('review', 'todo')
   else doc.delete('review')
@@ -298,14 +309,19 @@ export function assertConceptTitleFree(hit: { id: string; title: string } | null
 /** 제목 바꾸기 (명세 58). 다른 노트와 이름이 겹치는지는 부르는 쪽(색인)이 본다. aliases를 주면(이름 바꾸기 되돌리기) 별칭을 그것으로 둔다 */
 export function setConceptTitle(lib: string | undefined, id: string, title: string, baseHash: string, exact?: string[]): ConceptMd {
   const next = conceptTitleOf(title)
+  assertNotCopy(lib, id)
   return patchFrontmatter(lib, id, baseHash, (doc, body) => retitleConcept(doc, id, next, body, exact))
 }
 
 /** 본문 맨 앞의 "# 옛 제목" 줄을 "# 새 제목"으로. 그 줄이 없거나 다른 글이면 본문은 그대로(undefined) */
-function retitleBody(doc: YAML.Document, meta: ConceptMd['meta'], body: string, old: string, next: string): string | undefined {
+export function swapTitleLine(body: string, old: string, next: string): string | undefined {
   const head = /^(\s*#[ \t]+)(.+?)([ \t]*)(\r?\n|$)/.exec(body)
   if (!head || topicKey(head[2]!) !== topicKey(old)) return undefined
-  const out = `${head[1]}${next}${head[3]}${head[4]}${body.slice(head[0].length)}`
+  return `${head[1]}${next}${head[3]}${head[4]}${body.slice(head[0].length)}`
+}
+function retitleBody(doc: YAML.Document, meta: ConceptMd['meta'], body: string, old: string, next: string): string | undefined {
+  const out = swapTitleLine(body, old, next)
+  if (out === undefined) return undefined
   // 확인함이 바꾸기 전 본문 그대로였으면 제목 줄만 바뀐 새 본문도 확인함으로 둔다
   if (meta.checked?.hash === bodyHash(body)) doc.set('checked', doc.createNode({ at: meta.checked.at, hash: bodyHash(out) }))
   return out
