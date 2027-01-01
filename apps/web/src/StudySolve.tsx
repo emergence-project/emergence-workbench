@@ -68,8 +68,8 @@ export function SolveView({ book, data, run, phone, talk, onRun, onTry, onOpen, 
   const at = run.at, say = (r: Run, title: string, kind: RunItem['kind'], right: boolean, next: string): Run => ({ ...r, said: [...r.said.filter((_, i) => i < at), { title, kind, right, next }] })
   const step = (r: Run): Run => ({ ...r, at: at + 1, now: FRESH })
   const stop = item && <Button sm data-ui="그만하기" onClick={onOpen}>{t('그만하기', 'Stop')}</Button>
-  const steps = n > STEPS ? <p className="st-steps-n" data-ui="문제 차례">{Math.min(at + 1, n)}/{n}</p>
-    : <ol className="st-steps" aria-label={t('문제 차례', 'Order')} data-ui="문제 차례">{run.items.map((x, i) => { const s = run.said[i]
+  const steps = n > STEPS ? <p className="st-solve-steps-n" data-ui="문제 차례">{Math.min(at + 1, n)}/{n}</p>
+    : <ol className="st-solve-steps" aria-label={t('문제 차례', 'Order')} data-ui="문제 차례">{run.items.map((x, i) => { const s = run.said[i]
       return <li key={x.kind === 'note' ? `n${x.due.id}` : x.id} className={cx(i === at && 'on', s && 'done', i >= run.count && 'added')} aria-current={i === at ? 'step' : undefined}>{i + 1}{s && ` ${resultName(s.kind, s.right)}`}</li> })}</ol>
   const head = phone ? <div className="st-solve-top">{steps}{stop}</div> : <>
     <TextButton sm muted className="st-crumb" data-ui="문제 화면에서 돌아가기" onClick={onOpen}>‹ {book.title} · {t('문제와 복습', 'Problems and review')}</TextButton>
