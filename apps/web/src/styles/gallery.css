@@ -10,7 +10,30 @@
 .gallery-head > :not(:first-child) { flex-shrink: 0; }
 .gallery-label { display: flex; gap: var(--sp-1); min-width: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); white-space: nowrap; }
 .gallery-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* 위 줄 아래의 그림 칸. --gallery-in = 위 줄 아래에 남는 높이 */
+/* 시안 고르기 (GalleryPicker.tsx, 1/1 피드백): 위 줄은 제목 하나, 목록은 펼치거나 그림 왼쪽에 고정한다 */
+.gallery-pick { display: flex; min-width: 0; }
+.gallery-head > .gallery-pick { flex: 0 1 auto; }
+.gallery-pick .pop-chip { min-width: 0; max-width: min(420px, 100%); }
+.gallery-pick .pop-chip-t { color: var(--text); font-weight: var(--fw-strong); }
+.gallery-pick .muted { flex: none; font-weight: var(--fw-normal); font-variant-numeric: tabular-nums; }
+.gp-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gp-list.pinned { flex: none; box-sizing: border-box; width: 216px; max-height: var(--gallery-in); overflow-y: auto; }
+.gallery-view.with-list { flex-direction: row; align-items: stretch; gap: var(--sp-3); }
+.gallery-view.with-list > .gallery-body { min-width: 0; }
+.gp-head { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--sp-1) 0 var(--sp-2); font-size: var(--fs-xs); }
+.gp-head .icon-btn { flex: none; }
+.gp-list > :is(.gp-row, .gp-old) { display: flex; align-items: center; gap: var(--sp-2); flex: none; box-sizing: border-box; width: 100%; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); text-align: left; font-size: var(--fs-sm); color: var(--text); }
+.gp-list > :is(.gp-row, .gp-old):hover { background: var(--bg-hover); }
+.gp-list > .gp-row.on { background: var(--bg-sunken); font-weight: var(--fw-normal); }
+.gp-row.on .gp-title { font-weight: var(--fw-strong); }
+.gp-row img { flex: none; width: 64px; height: 40px; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: var(--r-xs); background: var(--bg-side); }
+.gp-text { display: flex; flex-direction: column; min-width: 0; }
+.gp-title, .gp-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-sub { font-size: var(--fs-xs); }
+.gp-list > .gp-old { min-height: var(--input-h); color: var(--text-2); }
+.gp-old svg { width: 12px; height: 12px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.gp-old.open svg { transform: rotate(180deg); }
+/* 위 줄 아래의 그림 칸.--gallery-in = 위 줄 아래에 남는 높이 */
 .gallery-view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .gallery-scroll { display: flex; min-width: 0; max-width: 100%; max-height: 100%; }
 .gallery-scroll:has(> .wide) { width: 100%; }
