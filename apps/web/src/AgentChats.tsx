@@ -17,8 +17,7 @@ import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useUpdateHolding } from './AppUpdate'
 import { openRight, toggleRight } from './rightSide'
 import { useTerminalAvailable } from './TerminalPane'
-import { ChatFeedback, useChatFeedback } from './FeedbackLinks'
-import { ChatLinksBody, useChatLinks } from './RelatedLinks'
+import { useLinkKinds } from './ChatLinkKinds'
 import { ChatRecords, useChatRecords } from './ChatRecords'
 import { ChatBasic, ChatUsage, ChatViewRail, usePaneTab } from './AgentChatInfo'
 import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
@@ -209,7 +208,7 @@ export function ChatView({ id, guideSend, auto, quick, head = true, fold, pane, 
   const working = chat.state === 'running' && <ChatWorking key={chat.id} chat={chat} />
   act.current = { rewind: (p) => void rewind(p), changes: openChanges }
   return (
-    <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={files}><ChatViewContext.Provider value={ChatView}><ChatOpenHost chat={chat.id}><div className="ac-chat" data-ui="에이전트 대화">
+    <AppLinkProvider chat={chat} feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={files}><ChatViewContext.Provider value={ChatView}><ChatOpenHost chat={chat.id}><div className="ac-chat" data-ui="에이전트 대화">
       {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && <DebateStrip chat={chat} />}
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
         {!(fold && !unfolded && view?.older) && <PastHead chat={chat} open={past} error={pastError} onToggle={togglePast} />}
@@ -303,7 +302,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const [permOpen, setPermOpen] = useState(() => store.get<boolean>(PERM_OPEN_KEY, false))
   const setPerm = (v: boolean) => { setPermOpen(v); store.set(PERM_OPEN_KEY, v) }
   const chat = useChat(id).data
-  const links = useChatLinks(chat, tab === 'links'), feedback = useChatFeedback(chat, tab === 'links'), records = useChatRecords(tab === 'records' ? chat : undefined)
+  const links = useLinkKinds(chat, tab === 'links'), records = useChatRecords(tab === 'records' ? chat : undefined)
   const reviewers = useReviewers(chat?.agent, !!chat?.local)
   const work = useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
   if (!chat) return null
@@ -317,8 +316,8 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const canReview = !chat.machine && reviewers.length > 0
   return (
     <WorkAside>
-      <SideName name={<>{PANE_NAME[tab]}{(links ?? feedback ?? records) && <span className="rs-name-n">{(links ?? feedback ?? records)!.count}</span>}</>} />
-      {tab === 'links' ? feedback ? <ChatFeedback chat={chat} links={feedback} /> : links && <ChatLinksBody chat={chat} links={links} /> : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <><RoomManage chat={chat} /><VerdictLog /></> : tab === 'debate' ? <DebatePanel chat={chat} />
+      <SideName name={<>{PANE_NAME[tab]}{links?.name}{records && <span className="rs-name-n">{records.count}</span>}</>}>{links?.tabs}</SideName>
+      {tab === 'links' ? links?.body : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <><RoomManage chat={chat} /><VerdictLog /></> : tab === 'debate' ? <DebatePanel chat={chat} />
         : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
             {hasEdits && !chat.machine && <Changes key={chat.id} chat={chat} onSaved={onSaved} />}

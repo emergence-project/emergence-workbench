@@ -676,7 +676,8 @@ try {
       const en = options.lang === 'en', id = 'shot-other-central', at = '2026-12-26T09:00:00.000Z'
       const items = [{ kind: 'user', at, text: en ? 'What is left today?' : '오늘 남은 일이 뭐야?' }, { kind: 'text', at, text: en ? 'One note is left to read again.' : '다시 읽을 노트가 하나 남았습니다.' }]
       const row = { id, rid: '_central',title: en ? 'Central' : '중앙', agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'idle', mode: 'edit', model: 'default', effort: 'medium', claims: [], changed: [], added: 0, removed: 0, archived: true, machine: en ? 'MacBook' : '맥북', created: at, updated: at }
-      await page.route(/\/api\/agent-chats\/shot-other-central$/, (route) => route.fulfill({ json: { chat: { ...row, items, always: [], todos: [] } } }))    }
+      await page.route(/\/api\/agent-chats\/shot-other-central\/prs$/, (route) => route.fulfill({ json: { prs: [] } }))
+      await page.route(/\/api\/agent-chats\/shot-other-central$/,(route) => route.fulfill({ json: { chat: { ...row, items, always: [], todos: [] } } }))    }
     if (name === 'agent-background' && done) {
       // 끝난 대화에 백그라운드 명령 2개가 도는 것처럼: 목록과 대화 응답의 tasks만 바꾼다
       const withTasks = (c) => (c.id === done ? { ...c, tasks: 2 } : c)
@@ -1338,6 +1339,17 @@ try {
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
     if (name.startsWith('chat-older') && done) await showOlder(page, done, options.lang === 'en')
     if (name === 'agent-app-stopped' && appchat) await showStopped(page, appchat, options.lang === 'en')
+    if (name === 'agent-pr-links' && appchat) {
+      // 예제 서버는 GitHub에 묻지 않는다: 상태 셋과 명세, 제목을 모르는 번호를 끼운다
+      const en = options.lang === 'en', url = (n) => `https://github.com/emergence-project/emergence-workbench/pull/${n}`
+      await page.route(new RegExp(`/api/agent-chats/${appchat}/prs$`), (route) => route.fulfill({ json: { prs: [
+        { number: 234, url: url(234), made: true, state: 'open', title: en ? 'Keep the note export menu inside the screen' : '노트 머리줄 내보내기 메뉴가 화면 오른쪽에서 잘리지 않게', spec: { path: '.agents/specs/12-split-list.md', unit: 'PR 2' } },
+        { number: 228, url: url(228), made: false, state: 'merged', title: en ? 'Menus that open near an edge turn to the other side' : '가장자리에서 여는 메뉴는 반대쪽으로 펼침' },
+        { number: 221, url: url(221), made: false, state: 'closed', title: en ? 'Move the export menu to the sidebar' : '내보내기 메뉴를 사이드바로 옮김' },
+        { number: 198, url: url(198), made: false },
+      ] } }))
+      await page.goto('about:blank')
+    }
     if (name.startsWith('agent-cloud-')) { if (hash.includes('{appchat}')) await showCloud(page, name, appchat, options.lang === 'en'); else await page.goto('about:blank') }
     const at = name.startsWith('app-link-') ? await seedAppLink(page, name, { base, lang: options.lang, root }) : name === 'settings-app-box-confirm-mac' ? macWindow(base) : base
     if (name === 'agent-overwritten' || name === 'agent-overwritten-restored') {

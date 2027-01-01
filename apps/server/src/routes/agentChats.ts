@@ -26,6 +26,7 @@ import { registerAgentCards } from './agentCards.js'
 import { registerCanon } from './canon.js'
 import { registerAppSpecs } from './appSpecs.js'
 import { registerChatOutside } from './agentChatOutside.js'
+import { registerChatPrs } from './chatPrs.js'
 import { byUser, pickOk, registerClaudeAccounts } from './claudeAccounts.js'
 import { keepAccounts } from './appPassword.js'
 import { registerNextAccounts } from './nextAccounts.js'
@@ -561,6 +562,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   registerCanon(app, chats, ctx)
   registerAppSpecs(app, chats, device)
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })
+  registerChatPrs(app, chats, ctx.opts)
   registerAgentRoom(app, chats)
   // 계정 목록의 한도: 비었거나 오래된 계정만 뒤에서 채우고, 채우면 화면이 목록을 다시 받는다 (11/30)
   const fitted = (kind: 'claude' | 'codex') => ({ picked: () => chats.pickedAccounts(kind), sync: () => chats.syncAccounts() })

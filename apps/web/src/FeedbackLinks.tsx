@@ -13,7 +13,7 @@ import { feedbackSummary } from './feedbackFormat'
 import { rowState } from './feedbackRowState'
 import { StateCell, useChatNow } from './FeedbackState'
 import { t } from './i18n'
-import { LinkGroup, MoreList } from './InfoViews'
+import { MoreList } from './InfoViews'
 import { LinkChip } from './parts/LinkChip'
 import { qk } from './queries'
 import { RelatedRow } from './RelatedLinks'
@@ -54,12 +54,13 @@ export function useChatFeedback(chat: Chat | undefined, shown: boolean): ChatFee
 export function ChatFeedback({ chat, links }: { chat: Chat; links: ChatFeedbackLinks }) {
   const chatNow = useChatNow()
   if (!links.count) return <span className="muted ac-hint" data-ui="이 대화 링크 없음">{t('이 대화가 맡거나 만든 피드백이 없습니다', 'This conversation has not handled or built any feedback')}</span>
-  return <LinkGroup label={t('관련 피드백', 'Related feedback')} count={links.count} hint={t('이 대화가 맡거나 만든 피드백', 'Feedback this conversation handles or built')} ui="관련 피드백">
+  // 이름과 수는 머리줄에 있다 (ChatLinkKinds.tsx)
+  return <section data-ui="관련 피드백">
     <MoreList items={links.rows} empty={t('없음', 'None')} render={({ item, role }) => {
       const name = feedbackSummary(item.status?.clean ?? item.text)
       return <RelatedRow
         chip={<><LinkChip kind="feedback" title={name} data-ui="관련 피드백 링크" onClick={() => openBeside(ANYWHERE, chat.id, { page: 'feedback', key: item.key })}>{name}</LinkChip><Role role={role} /></>}
         meta={<StateCell row={rowState(item, chatNow(item))} />} />
     }} />
-  </LinkGroup>
+  </section>
 }
