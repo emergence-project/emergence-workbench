@@ -45,6 +45,8 @@ code: [apps/web/src/MultiDeviceSettings.tsx, apps/web/src/ElsewhereProjects.tsx,
   - 출처: #526
 - **새 설치는 맥 한 대 혼자 쓰기로 시작하고, 여러 기기 항목은 설정 › 고급 › 여러 기기로 쓰기에 모은다.** (2026-12-02)
   - 출처: #979, 사용자 결정 「기본은 맥 한 대 혼자 쓰기」
+- **다른 컴퓨터의 프로젝트 절은 여러 기기로 쓰기가 켜져 있을 때만 보인다.** (2026-12-02)
+  - 출처: #979
 
 <!-- en -->
 - **Use on several devices** is a page in the Storage and devices group of Settings with one switch at the top (formerly Devices; before spec 161, the first page of Settings › Advanced). It is kept in `multiDevice` in this computer's `config.yaml`.
@@ -77,3 +79,5 @@ code: [apps/web/src/MultiDeviceSettings.tsx, apps/web/src/ElsewhereProjects.tsx,
   - Source: #526
 - **A new install starts as one computer on its own, and the several-device items gather in Settings › Advanced › Use on several devices.** (2026-12-02)
   - Source: #979, user decision "by default one computer on its own"
+- **The Projects on your other computers section shows only while Use on several devices is on.** (2026-12-02)
+  - Source: #979

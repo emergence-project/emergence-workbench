@@ -728,9 +728,12 @@ export const DEFAULT_SCREENS = [
   ['settings-accounts-solo', '#/account', '내 정보'],
   // 시작하기 (12/2): 처음 켰을 때의 세 단계 줄 카드 (지금 단계 주황 점). 단계마다의 안내 카드와 끝 화면은 pnpm test:browser의 first-run이 shots/first-run/에 찍는다
   ['start', '#/start', '시작하기 단계'],
-  // 계정 (명세 161): 내 정보 · 로그인 · 캘린더. 시작 준비는 꼭 할 것이 남았을 때만 맨 위에 (-first: shots.mjs가 프로젝트 수를 0으로 바꾼다). 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
+  // 계정 (명세 161): 내 정보 · 로그인 · 캘린더와 메모. 시작 준비는 꼭 할 것이 남았을 때만 맨 위에 (-first: shots.mjs가 프로젝트 수를 0으로 바꾼다). 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
   ['settings-accounts', '#/account', '내 정보'],
   ['settings-accounts-first', '#/account', '첫 프로젝트'],
+  // 계정 › 캘린더와 메모 (2027-01-01): 내 컴퓨터끼리 맞춘 모양과 맞추지 못한 모양 (account-sync.mjs가 답을 지어낸다)
+  ['settings-account-sync', '#/account', '메모 동기화'],
+  ['settings-account-sync-problem', '#/account', '메모 동기화하기'],
   // 계정 › 로그인 맨 아래 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크
   ['settings-account-agents', '#/account', '에이전트 계정 줄'],
   // 설정 › 저장 공간 (12/26): 전체 크기와 세 묶음, 그리고 파일이 많은 묶음을 아직 세는 때 (shots.mjs가 /api/storage를 가로챔)
@@ -1102,6 +1105,7 @@ export const PHONE_SCREENS = [
   ['phone-study-note', '#/library/study/graph-theory/note/kempe-swap', '공부 노트 표시'],
   ['phone-study-note-move', '#/library/study/graph-theory/note/kempe-swap', '노트 옮기기 확인', ['[data-ui="폰 더 보기"]', '[data-ui="노트 옮기기"]', '[data-ui="옮길 곳"][data-ui-item^="s:"]']],
   ['phone-settings', '#/settings', '폰 설정 목록'],
+  ['phone-account-sync-problem', '#/account', '메모 동기화하기'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
   ['phone-turns', '#/turns', '내 차례'],
   ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"][data-kind="ask"] .kcard-body'],
