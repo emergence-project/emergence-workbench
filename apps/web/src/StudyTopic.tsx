@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { LIBRARY_RID, studyBrief } from '@rw/core'
 import type { SaveStudyBookBody, StudyCheckBody } from '@rw/core/contract/study'
@@ -21,7 +22,7 @@ import { usePhone } from './phoneLayout'
 import { useScreenBar } from './phone/screen'
 import { go, type StudyView } from './router'
 import { ScreenInfo } from './ScreenInfo'
-import { openRight, useRightMode } from './noteScreen'
+import { openRight, useOwnTocSlot, useRightMode } from './noteScreen'
 import { store } from './store'
 import { AddLine, Bar, Mark, percent } from './StudyParts'
 import { startTalk, studyChanged, takeBrought, useStudyChanged, useStudyTalks } from './studyData'
@@ -44,7 +45,8 @@ const leave = () => go({ page: 'study', list: true })
 const TOP = 2
 
 /**
- * 주제 하나 (명세 181). 위는 제목 · 진도와 「다음에 할 것 · 읽을 것 · 할 일 · 복습」, 아래 왼쪽은 주제 설명 · 참고 자료 · 문제와 복습 · 목차, 오른쪽은 고른 것의 내용이다.
+ * 주제 하나 (명세 181). 위는 제목 · 진도와 「다음에 할 것 · 읽을 것 · 할 일 · 복습」, 아래는 고른 것의 내용이다.
+ * 주제 설명 · 참고 자료 · 문제와 복습 · 목차는 왼쪽 사이드바의 「목차」 보기에 그린다 (2027-01-01 사용자 결정, 그 전에는 내용의 왼쪽 칸).
  * 자리는 고정이고 위젯이 없다 (12/30 사용자 결정). 폰은 위와 목차를 먼저 보이고, 고르면 내용만 보인다
  */
 export function StudyTopic({ id, chapter, view, set, rightOpen, onSaved }: { id: string; chapter?: number; view?: StudyView; /** 푸는 묶음 */ set?: string; rightOpen: boolean; onSaved(msg: string): void }) {
@@ -70,6 +72,8 @@ export function StudyTopic({ id, chapter, view, set, rightOpen, onSaved }: { id:
   const solve = view === 'solve' && !!solving && !!quiz
   const putRun = useCallback((run: string, f: (r: Run) => Run) => setSolving((r) => (r?.id === run ? f(r) : r)), [])
   const solveTalk = useSolveTalk({ book, data: quiz, run: solve ? solving : null, put: putRun, onSaved })
+  // 왼쪽 사이드바의 「목차」 보기. 목차를 조율하거나 문제를 푸는 동안은 목차를 치운다
+  const tocSlot = useOwnTocSlot(phone || view === 'outline' || solve || (error && !book) ? null : id)
   const mode = useRightMode(), beside = phone || (mode === 'agent' && rightOpen)
   const begin = useCallback((run: Run) => { setSolving(run); if (!phone) openRight('agent') }, [phone])
   useEffect(() => {
@@ -148,6 +152,7 @@ export function StudyTopic({ id, chapter, view, set, rightOpen, onSaved }: { id:
         {problemDialog}
       </div>)
   }
+  const outline = <Outline book={book} groups={groups} at={at} sel={sel} acts={acts} due={quiz?.review.length ?? 0} tuning={talk ? (talk.card ? 'card' : 'open') : undefined} onEdit={() => setDialog('outline')} />
   const main = (
     <div className={cx('scroll st-topic-page', detail && 'detail')} data-ui="공부 주제">
       {!detail && <>
@@ -155,7 +160,7 @@ export function StudyTopic({ id, chapter, view, set, rightOpen, onSaved }: { id:
         <Top book={book} at={at} groups={groups} folded={folded && book.chapters.length > 0} sel={sel} acts={acts} quiz={quizActs} onResume={resume} />
       </>}
       <div className="st-split">
-        {!detail && <Outline book={book} groups={groups} at={at} sel={sel} acts={acts} due={quiz?.review.length ?? 0} tuning={talk ? (talk.card ? 'card' : 'open') : undefined} onEdit={() => setDialog('outline')} />}
+        {phone ? !detail && outline : tocSlot && createPortal(outline, tocSlot)}
         {(!phone || detail || !book.chapters.length) && <div ref={pane} className="st-pane" data-ui="주제 내용">
           {sel === 'about' ? <AboutView book={book} acts={acts} name={phone ? '' : VIEW_NAME.about} />
             : sel === 'refs' ? <RefsView book={book} acts={acts} name={phone ? '' : VIEW_NAME.refs} />

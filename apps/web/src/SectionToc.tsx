@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
-import { SHOW_SIDE_TOC, sideMounted, useNoteToc, useRepoOpen } from './noteScreen'
+import { setOwnTocSlot, SHOW_SIDE_TOC, sideMounted, useNoteToc, useOwnToc, useRepoOpen } from './noteScreen'
 import { store } from './store'
 import { IconButton } from './parts/Button'
 
@@ -18,6 +18,7 @@ const TAB_KEY = 'rw-side-tab'
  * 목록이 없는 화면(계정: 한 장, 12/1)은 list={false}: 목록 단추가 흐리고 늘 목차를 보인다(고른 탭 기억은 건드리지 않는다).
  * 고른 탭은 기억해 다른 노트를 열어도 그대로이고, 목차가 없는 화면에서 목차를 골라 두었으면 이동 목록을 보인다.
  * 저장소 쪽을 열면 「파일」 보기를 보인다(그 쪽에 있는 동안 고른 탭은 기억하지 않는다).
+ * 화면이 목차를 직접 그리면(useOwnTocSlot: 공부 주제, 2027-01-01) 열 때마다 목차부터 보이고, 그동안 고른 보기는 기억하지 않는다.
  * 다른 탭을 보는 동안 가려진 내 차례 수는 이동 탭 이름 옆 주황 알약으로 (turn).
  * 단추는 「주 행동 하나 · 목록 · 목차」까지 늘 보이고, 그 밖의 행동과 「파일」 보기는 맨 끝 ⋯ 메뉴(아이콘 + 이름) 안에 둔다
  * (11/30 피드백 08:51 「버튼이 늘어나면 가운데 점 세 개 버튼으로 줄이기」, 시안 2절 안 B. 그 전에는 에이전트 머리줄에 단추 다섯).
@@ -51,16 +52,20 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, toc: tocView =
   children?: ReactNode
 }) {
   const toc = useNoteToc()
-  const hasToc = tocView && show && !!toc && toc.sections.length >= tocMin
+  const own = useOwnToc()
+  const hasToc = own !== null || (tocView && show && !!toc && toc.sections.length >= tocMin)
+  // 화면이 그리는 목차에서 고른 보기. 다른 것을 열면(주인이 바뀌면) 다시 목차부터
+  const [ownPick, setOwnPick] = useState<{ own: string; tab: SideTab } | null>(null)
+  useEffect(() => setOwnPick(null), [own])
   const [want, setWant] = useState<SideTab>(() => store.get<SideTab>(tabKey, 'nav'))
   useEffect(() => store.set(tabKey, want), [tabKey, want])
   useEffect(() => sideMounted(), [])
   const repo = useRepoOpen() && !!files
   const [repoPick, setRepoPick] = useState<SideTab | null>(null)
   useEffect(() => { if (repo) setRepoPick(null) }, [repo])
-  const wanted = repo ? repoPick ?? 'files' : want
+  const wanted = own !== null ? (ownPick?.own === own ? ownPick.tab : 'toc') : repo ? repoPick ?? 'files' : want
   const tab: SideTab = !list ? 'toc' : wanted === 'files' && !files ? 'nav' : wanted === 'toc' && !hasToc ? 'nav' : wanted
-  const pick = (to: SideTab) => (repo ? setRepoPick(to) : setWant(to))
+  const pick = (to: SideTab) => (own !== null ? setOwnPick({ own, tab: to }) : repo ? setRepoPick(to) : setWant(to))
   // 「파일」은 보기지만 늘 쓰는 것이 아니라 ⋯ 안에 (고르면 ⋯에 불, 다시 고르면 이동 목록으로)
   const menu: MoreItem[] = [
     ...(files && !filesView ? [{ label: t('파일', 'Files'), lead: Icon.repo, checked: tab === 'files', radio: { group: 'view' }, ui: '사이드바 파일 보기', onClick: () => pick(tab === 'files' ? 'nav' : 'files') }] : []),
@@ -92,6 +97,7 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, toc: tocView =
         {menu.length > 0 && <MoreMenu small items={menu} on={moreOn || (tab === 'files' && !filesView)} ui="머리줄 더 보기" />}
       </div>}
       {tab === 'files' ? <div className="side-toc-full side-files">{files}</div>
+        : tab === 'toc' && own !== null ? <div ref={setOwnTocSlot} className="side-own-toc" />
         : tab === 'toc' && toc && (list || hasToc) ? <TocList sections={toc.sections} current={toc.current} jump={toc.jump} /> : children}
     </>
   )
