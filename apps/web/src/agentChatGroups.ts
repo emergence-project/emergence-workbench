@@ -16,11 +16,12 @@ export const STATE_GROUP: Record<ListState, string> = { mine: t('내 차례', 'Y
  */
 export const stateOf = (c: ChatRow): ListState => (toAnswer(c) ? 'mine' : c.state === 'running' || inBackground(c) || inCloud(c) ? 'live' : c.state === 'queued' ? 'queued' : c.pr && !c.merged && !c.handedTo ? 'merge' : 'done')
 
-/** 에이전트 화면에서 대화 id 자리에 두는 쪽 주소: #/agent/chats (대화 목록 쪽, 12/16). 작업물 받은편지함('outputs')도 여기서 함께 내보낸다 */
+/** 에이전트 화면에서 대화 id 자리에 두는 쪽 주소: #/agent/chats (대화 목록 쪽, 12/16). 화면 파일을 부르지 않게 글자만 둔다 (알림 종 → 저장소 수 → 이 파일이 대화 화면까지 끌어와 고리가 됐다, 2027-01-01) */
 export const CHATS_PAGE = 'chats'
 /** 프로젝트 하나의 저장소 쪽: #/agent/repo/<프로젝트> (12/23, ReposPage.tsx) */
 export const REPO_PAGE = 'repo'
-export { OUTPUTS_PAGE } from './OutputsInbox'
+/** 작업물 받은편지함: #/agent/outputs (OutputsInbox.tsx) */
+export const OUTPUTS_PAGE = 'outputs'
 
 export const ALL = 'all'
 const TARGET_KEY = 'rw-agent-target'
