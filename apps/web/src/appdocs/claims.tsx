@@ -11,12 +11,14 @@ import { fillDraft } from '../ChatComposer'
 import { relativeTime } from '../format'
 import { t } from '../i18n'
 import { Icon } from '../icons'
-import { Button, TextButton } from '../parts/Button'
+import { exitMs } from '../NoticeBanners'
+import { Button, IconButton, TextButton } from '../parts/Button'
 import { Select } from '../parts/Select'
 import { Sheet } from '../phone/Sheet'
 import { qk } from '../queries'
 import { go } from '../router'
 import { LineBody, SpecLink, specName, specRoute } from '../specLink'
+import { store, strings } from '../store'
 import type { SpecRow } from './model'
 import { SideRow } from '../parts/SideRow'
 
@@ -112,10 +114,24 @@ const heldChat = (mine: SpecClaim[], chats: ChatRow[] | undefined) => mine.flatM
 export const heldUnread = (mine: SpecClaim[], list: ChatListed | undefined): boolean => !!list?.partial && mine.some((c) => c.holder.kind === 'chat') && !heldChat(mine, list.chats)
 /** 맡은 대화를 찾는 동안의 한 줄. 보관한 대화를 받지 못했으면 그 까닭 */
 const HeldWait = ({ failed }: { failed?: string }) => failed !== undefined ? <p className="ac-place error-text" role="alert">{archiveErrorText(failed)}</p> : <p className="muted ac-place">{t('읽는 중…', 'Reading…')}</p>
-/** 앱 밖이 맡았으면 목록 위에 그렇다고 적는다 */
-function outsideNote(mine: SpecClaim[]): ReactNode {
-  const c = mine.find((x) => x.holder.kind === 'outside')
-  return c && <p className="muted ac-place" data-ui="앱 밖이 맡음">{t('이 글은 앱 밖의 에이전트가 맡고 있습니다. 그 대화는 여기서 볼 수 없습니다', 'An agent outside the app holds this doc. Its conversation cannot be shown here')}: <TextButton sm href={c.url} target="_blank" rel="noreferrer">PR #{c.pr} ›</TextButton></p>
+const HIDDEN_KEY = 'rw-outside-held-hidden'
+/** 알릴 앱 밖의 맡음: 닫은 PR(이 브라우저가 기억)은 빼고 첫째. 다른 PR이 맡으면 다시 알린다 */
+export const outsideShown = (mine: SpecClaim[], hidden: readonly string[]) => mine.find((c) => c.holder.kind === 'outside' && !hidden.includes(String(c.pr)))
+/** 앱 밖이 맡았다는 알림: 새 대화의 입력란 위에 뜨는 상자 (2027-01-01 피드백). 모양은 알림 배너와 같고(styles/parts/banner.css), 저절로 사라지지 않고 ×로 닫는다 */
+function OutsideNotice({ mine }: { mine: SpecClaim[] }) {
+  const [hidden, setHidden] = useState(() => store.get<string[]>(HIDDEN_KEY, [], strings)), [gone, setGone] = useState<number | null>(null)
+  const c = outsideShown(mine, hidden)
+  if (!c) return null
+  const close = () => {
+    const next = [...hidden, String(c.pr)].slice(-50)
+    store.set(HIDDEN_KEY, next); setGone(c.pr)
+    window.setTimeout(() => setHidden(next), exitMs())
+  }
+  return <div key={c.pr} className={`notice-banner notice-line${gone === c.pr ? ' gone' : ''}`} role="status" data-ui="앱 밖이 맡음">
+    <span className="notice-line-text" title={t('그 대화는 여기서 볼 수 없습니다', 'Its conversation cannot be shown here')}>{t('앱 밖의 에이전트가 맡고 있습니다', 'Held by an agent outside the app')}</span>
+    <TextButton sm href={c.url} target="_blank" rel="noreferrer">PR #{c.pr} ›</TextButton>
+    <IconButton sm className="notice-banner-x" data-tip={t('닫기', 'Close')} aria-label={t('알림 닫기', 'Close notification')} onClick={close}>{Icon.x}</IconButton>
+  </div>
 }
 
 /** 앱 고치기 대화를 열 수 있는 앱인가 (관리자 앱 + 대화가 도는 곳에 앱 저장소가 있음) */
@@ -126,7 +142,7 @@ export function DocAgentPanel({ doc, claims, list, opened, onSaved }: { doc: Aut
   const mine = claimsOn(claims, doc.file)
   // 누가 맡았는지 알기 전에 목록을 보였다가 대화로 바뀌지 않게 기다린다. 맡은 대화가 보관함에 있을 수 있으면 보관한 대화까지
   if (!claims || !list || (!opened && heldUnread(mine, list))) return <div className="rs ac-panel" data-ui="에이전트 패널"><HeldWait failed={list?.failed} /></div>
-  return <AgentPanel rid={APP_RID} note={doc} start={{ chat: opened ?? heldChat(mine, list.chats) ?? null, note: outsideNote(mine) }} onSaved={onSaved} />
+  return <AgentPanel rid={APP_RID} note={doc} start={{ chat: opened ?? heldChat(mine, list.chats) ?? null, over: <OutsideNotice mine={mine} /> }} onSaved={onSaved} />
 }
 
 /** 글이 열린 화면의 에이전트 칸 (InfoOrAgent의 agent). 앱 고치기 대화를 열 수 없는 앱이면 undefined라 모든 곳의 대화가 보인다 */
@@ -149,7 +165,7 @@ export function useDocTalk(doc: AutoDoc, claims: SpecClaims | undefined, chats: 
   return { held, start: (text) => { if (unread) set({ wait: true, ...(text && { text }) }); else start(text) },
     sheet: on && <Sheet head={on.wait ? t('이 글의 대화', 'Conversation about this doc') : t('이 글로 새 대화', 'New conversation about this doc')} ui="글의 새 대화" onClose={close}>
       {on.wait ? <HeldWait failed={list?.failed} /> : <>
-        {outsideNote(mine)}
+        <OutsideNotice mine={mine} />
         <NewChat rid={APP_RID} note={doc} onCreated={(c) => go({ page: 'agent', id: c.id })} />
       </>}
     </Sheet> }

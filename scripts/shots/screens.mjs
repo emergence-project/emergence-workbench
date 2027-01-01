@@ -1154,6 +1154,7 @@ export const PHONE_SCREENS = [
   ['phone-docs-specs', '#/docs/specs', '명세 상자'],
   ['phone-docs-forms', '#/docs/guides/forms', '지침 묶음'],
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
+  ['phone-docs-outside', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '앱 밖이 맡음', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
   ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지'],
   ['phone-docs-approve-again', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '앱에서 승인'],
