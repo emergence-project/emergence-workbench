@@ -11,6 +11,7 @@ import { Icon } from './icons'
 import { stuckSinceLine, stuckUpdate, type StuckUpdate } from './updateStuck'
 import { Button, TextButton } from './parts/Button'
 import { SetRow } from './parts/SetRow'
+import { UpdateSettings } from './SyncSettings'
 
 /** 피드백 처리 상태의 화면 이름 (값은 status.yaml 그대로) */
 const STATE_TEXT: Record<string, string> = { 반영: t('반영', 'Applied'), 답변: t('답변', 'Answered'), 보류: t('보류', 'On hold'), 승인: t('승인', 'Approved'), 거절: t('거절', 'Declined'), '확인 필요': t('질의', 'Asked'), 동의: t('동의', 'Agreed'), 나중에: t('추후', 'Later') }
@@ -143,7 +144,7 @@ async function waitForRestart(old: AppStatus): Promise<boolean> {
 }
 
 /**
- * 저절로 다시 시작을 청한다. 쓰는 중(idle = false)이면 서버가 설정 › 동기화의 간격이 지났을 때만 받는다 (명세 162).
+ * 저절로 다시 시작을 청한다. 쓰는 중(idle = false)이면 서버가 설정 › 앱 기본정보의 간격이 지났을 때만 받는다 (명세 162).
  * 서버가 처리 중인 일이 있거나 빌드해 둔 새 버전이 없으면 거절하고, 그때는 다음에 다시 본다
  */
 async function askRestart(idle: boolean): Promise<void> {
@@ -389,12 +390,22 @@ export const waitingLine = (n: number, until?: string, now = Date.now()) => {
 }
 
 export function AppUpdate() {
-  const { enabled, status, phase, message, error, failed, bundled, release } = useAppUpdateState()
+  const { enabled } = useAppUpdateState()
   useEffect(() => { void checkAppUpdate() }, [])
+  return enabled === false ? <><NoUpdate /><UpdateSettings card /></> : <UpdateCard />
+}
 
-  if (enabled === false && bundled && release) return <p className="set-desc" data-ui="앱 업데이트 안내"><b>{t(`새 버전 v${release.version}${josa(release.version, '이')} 있습니다. `, `Version v${release.version} is available. `)}</b><TextButton href={release.download ?? release.url} target="_blank" rel="noreferrer">{t('설치 파일 받기', 'Download the installer')}</TextButton>{t(' → 받은 파일을 실행하면 바뀝니다(설정과 프로젝트는 그대로).', ' → run it to update (settings and projects stay).')}</p>
-  if (enabled === false && bundled) return <p className="set-desc" data-ui="앱 업데이트 안내">{t('새 버전이 나오면 레일에 알림이 뜹니다. ', 'A notice appears in the left rail when a new version is out. ')}{t('설치 파일로 깐 앱은 스스로 업데이트하지 않습니다. 새 버전은 ', 'An app installed from an installer does not update itself. Download the new version from ')}<TextButton href={RELEASES} target="_blank" rel="noreferrer">{t('릴리스 쪽', 'the releases page')}</TextButton>{t('에서 설치 파일을 받아 다시 설치합니다(설정과 프로젝트는 그대로).', ' and install it again (settings and projects stay).')}</p>
-  if (enabled === false) return <p className="set-desc" data-ui="앱 업데이트 안내">{t('개발용 예제 모드에서는 앱 업데이트를 쓰지 않습니다.', 'App updates are off in sample mode for development.')}</p>
+/** 스스로 받지 않는 앱의 안내: 설치 파일로 깐 앱 · 예제 모드 */
+function NoUpdate() {
+  const { bundled, release } = useAppUpdateState()
+  if (bundled && release) return <p className="set-desc" data-ui="앱 업데이트 안내"><b>{t(`새 버전 v${release.version}${josa(release.version, '이')} 있습니다. `, `Version v${release.version} is available. `)}</b><TextButton href={release.download ?? release.url} target="_blank" rel="noreferrer">{t('설치 파일 받기', 'Download the installer')}</TextButton>{t(' → 받은 파일을 실행하면 바뀝니다(설정과 프로젝트는 그대로).', ' → run it to update (settings and projects stay).')}</p>
+  if (bundled) return <p className="set-desc" data-ui="앱 업데이트 안내">{t('새 버전이 나오면 레일에 알림이 뜹니다. ', 'A notice appears in the left rail when a new version is out. ')}{t('설치 파일로 깐 앱은 스스로 업데이트하지 않습니다. 새 버전은 ', 'An app installed from an installer does not update itself. Download the new version from ')}<TextButton href={RELEASES} target="_blank" rel="noreferrer">{t('릴리스 쪽', 'the releases page')}</TextButton>{t('에서 설치 파일을 받아 다시 설치합니다(설정과 프로젝트는 그대로).', ' and install it again (settings and projects stay).')}</p>
+  return <p className="set-desc" data-ui="앱 업데이트 안내">{t('개발용 예제 모드에서는 앱 업데이트를 쓰지 않습니다.', 'App updates are off in sample mode for development.')}</p>
+}
+
+/** 지금 버전과 받기, 그 아래에 업데이트의 설정 줄 */
+function UpdateCard() {
+  const { status, phase, message, error, failed } = useAppUpdateState()
   const pending = status && notApplied(status)
   const busy = phase !== 'idle'
   const since = status?.blocked ? stuckSinceLine(status) : null
@@ -465,6 +476,7 @@ export function AppUpdate() {
           </ul>
         </div>
       )}
+      <UpdateSettings />
     </div>
   )
 }

@@ -904,8 +904,10 @@ try {
       }
       const costly = { ...card, next: { value: 'a2', label: same(names[2]) }, warns: [{ ko: `돈이 들 수 있습니다: ${cost}`, en: `This may cost money: ${cost}` }], screen: true, why: en ? 'Both subscription accounts reached their limits.' : '구독 계정 둘이 모두 한도에 걸렸습니다.' }
       const screenOnly = { kind: 'setting', at, id: 'shot-setting-1', setting: 'agent-sign-in', name: { ko: '에이전트 계정 추가 · 로그인 · 제거', en: 'Adding, signing in and removing agent accounts' }, warns: [], screen: true, why: en ? 'The lab subscription is signed out, so conversations cannot run on it.' : '연구실 구독의 로그인이 풀려 대화를 열지 못합니다.' }
+      // 확장의 설명과 위험은 예제 서버의 GET /api/plugins에서 온다
+      const extension = { kind: 'setting', at, id: 'shot-setting-1', setting: 'extension:app-view', name: { ko: '앱 화면 보기', en: 'App view' }, now: { value: 'off', label: { ko: '꺼짐', en: 'Off' } }, next: { value: 'on', label: { ko: '켜짐', en: 'On' } }, warns: [], why: en ? 'I would see where a button really is before I guide you.' : '단추의 자리를 직접 보고 안내할 수 있습니다.' }
       const cards = name === 'agent-setting-done' ? [{ ...card, id: 'shot-setting-a', answer: 'changed' }, { ...card, id: 'shot-setting-b', answer: 'dropped' }, { ...screenOnly, id: 'shot-setting-c', answer: 'opened' }]
-        : [name === 'agent-setting-cost' ? costly : name === 'agent-setting-screen' ? screenOnly : card]
+        : [name === 'agent-setting-cost' ? costly : name === 'agent-setting-screen' ? screenOnly : name === 'agent-setting-extension' ? extension : card]
       await page.route(/\/api\/claude-accounts/, (route) => route.request().method() === 'GET' ? route.fulfill({ json: list }) : route.abort())
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
@@ -1522,6 +1524,7 @@ try {
     if (ACCOUNT_SYNC.has(name)) await showAccountSync(page).catch(() => problems.push(`${name}: 메모 줄까지 내리지 못함`))
     // 기기의 에이전트 (12/14): 위 계정 표가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
     if (name === 'settings-acp-agents') await page.locator('[data-ui="에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="기기의 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 기기의 에이전트까지 내리지 못함`))
+    if (name === 'settings-update-blocked') await page.locator('[data-ui="앱 업데이트"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 업데이트 카드까지 내리지 못함`))
     if (name === 'feedback-wait') await page.locator('[data-ui="합치기 요청"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 합치기 요청 단추까지 내리지 못함`))
     if (name === 'feedback-partly-done') await page.locator('[data-ui="통과한 조건 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 통과한 조건 승인까지 내리지 못함`))
     if (name === 'feedback-user-check') await page.locator('.fbp-foot [data-ui="처리 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 확인 · 닫기까지 내리지 못함`))

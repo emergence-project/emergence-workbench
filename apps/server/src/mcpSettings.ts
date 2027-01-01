@@ -19,7 +19,7 @@ export function settingLines(b: SettingRows): string {
 export function registerSettingPropose(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>): void {
   server.registerTool('setting_propose', {
     title: 'Propose a settings change',
-    description: 'Propose one app settings change on a card in this conversation. It changes nothing: only the user\'s press on the card changes the setting, and you cannot answer the card or change the setting another way. Read settings_read first for the key and the values. For a sign-in, a key, or an account that may cost money, the card only opens the settings screen. Propose one setting per call; a new call for the same setting replaces its unanswered card. End your turn after the call: the answer comes with the user\'s next message.',
+    description: 'Propose one app settings change on a card in this conversation. It changes nothing: only the user\'s press on the card changes the setting, and you cannot answer the card or change the setting another way. Read settings_read first for the key and the values. For a sign-in, a key, an account that may cost money, or an extension that must be installed first, the card only opens the settings screen. Propose one setting per call; a new call for the same setting replaces its unanswered card. End your turn after the call: the answer comes with the user\'s next message.',
     inputSchema: {
       setting: z.string().max(100).describe('Key from settings_read'),
       value: z.string().max(500).optional().describe('The new value: a value from settings_read, not its label. Leave out for a setting without values'),

@@ -9,7 +9,7 @@ const base: SettingNow = { value: 'default', choices: [
   { value: 'default', label: word('이 컴퓨터'), warns: [] },
   { value: 'a1', label: word('둘째'), warns: [] },
   { value: 'a2', label: word('셋째'), warns: [] },
-  { value: 'paid', label: word('콘솔'), warns: [word('돈')], screen: true },
+  { value: 'paid', label: word('콘솔'), warns: [word('돈')], screen: 'password' },
 ] }
 const claude = settingOf('claude-default-account') as CardSetting
 function setup(now: Partial<SettingNow> = {}) {

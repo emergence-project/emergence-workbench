@@ -76,8 +76,22 @@ box_here() {
   say "설정 폴더가 등록된 서비스의 것과 다릅니다. RW_CONFIG_DIR 없이 다시 하세요" "The settings folder is not the one the registered service uses. Try again without RW_CONFIG_DIR"
   return 1
 }
-# 앱이 다시 켜져도 에이전트를 살려 두는 백그라운드 실행기의 스위치와 폴더 (명세 162, apps/server/src/agentKeeper.ts). 앱은 대화를 열 때마다 스위치를 읽는다
+# 앱이 다시 켜져도 에이전트를 살려 두는 백그라운드 실행기의 스위치와 폴더 (명세 162, apps/server/src/agentKeeper.ts). 앱은 대화를 열 때마다 스위치를 읽는다.
+# off = 끔을 골랐다, 그 밖의 글과 빈 파일 = 켬을 골랐다, 파일이 없음 = 고른 적 없음(처음 값 KEEPER_FIRST, agentKeeper.ts KEEPER_DEFAULT와 같게)
 KEEPER="${BOX:h}/agent-keeper"
+KEEPER_FIRST=off
+# 고른 것을 적는다. 끌 때도 파일을 지우지 않는다: 처음 값이 켬으로 바뀌어도 고른 끔이 남게
+keeper_pick() {
+  (umask 077; print -r -- "$1" > "$KEEPER") 2>/dev/null && return 0
+  say "스위치를 적지 못했습니다: $KEEPER" "Could not write the switch: $KEEPER"
+  return 1
+}
+keeper_now() {
+  local v
+  [ -e "$KEEPER" ] || { print -r -- "$KEEPER_FIRST"; return 0; }
+  v="$(cat "$KEEPER" 2>/dev/null)" || v=off
+  [ "${v//[[:space:]]/}" = off ] && print off || print on
+}
 # 백그라운드 실행기를 모두 끈다: 백그라운드 실행기가 제 에이전트와 그 아래의 프로세스를 끄고 끝난다. 번호가 다른 프로그램에 다시 쓰였으면 건드리지 않는다
 end_keepers() {
   local f p
@@ -185,9 +199,9 @@ PLIST
   keeper)
     case "${2:-status}" in on|off) box_here || exit 1 ;; esac
     case "${2:-status}" in
-      on) (umask 077; : > "$KEEPER"); say "에이전트 백그라운드 실행기를 켰습니다. 앞으로 여는 에이전트 대화는 앱이 다시 켜져도 끊기지 않습니다. 되돌리기: pnpm app:keeper off" "The agent background runner is on. Agent conversations opened from now on keep running when the app restarts. To undo: pnpm app:keeper off" ;;
-      off) rm -f "$KEEPER"; say "에이전트 백그라운드 실행기를 껐습니다. 이미 도는 대화는 앱이 다음에 켜질 때부터 하던 차례를 마친 뒤 지금 방식으로 돌아갑니다" "The agent background runner is off. After the app next starts, conversations already running go back to the usual way once their turn ends" ;;
-      status) if [ -e "$KEEPER" ]; then say "켜짐" "On"; else say "꺼짐" "Off"; fi ;;
+      on) keeper_pick on || exit 1; say "에이전트 백그라운드 실행기를 켰습니다. 앞으로 여는 에이전트 대화는 앱이 다시 켜져도 끊기지 않습니다. 되돌리기: pnpm app:keeper off" "The agent background runner is on. Agent conversations opened from now on keep running when the app restarts. To undo: pnpm app:keeper off" ;;
+      off) keeper_pick off || exit 1; say "에이전트 백그라운드 실행기를 껐습니다. 이미 도는 대화는 하던 차례와 뒤에서 도는 계산을 마친 뒤 실행기 없이 다시 엽니다" "The agent background runner is off. Conversations already running reopen without it once their turn and background runs finish" ;;
+      status) if [ "$(keeper_now)" = on ]; then say "켜짐" "On"; else say "꺼짐" "Off"; fi ;;
       *) say "사용법: service.sh keeper on|off|status" "Usage: service.sh keeper on|off|status"; exit 1 ;;
     esac ;;
   where)

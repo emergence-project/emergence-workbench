@@ -257,8 +257,8 @@ const exploreAgent = {
 
 export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, chat?: string) => McpServer): AgentRunner {
   return Object.assign(numbered(async function* run(input: RunInput): AsyncIterable<RunEvent | LineEnd> {
-    // 백그라운드 실행기 아래에서 도는 에이전트에 다시 붙는다 (명세 162). 붙지 못하면 여기서 던진다: 앱이 같은 세션을 새로 연다
-    const again = input.keeper?.attach, held = again && await attachKeeper(input.keeper!.root, again.id, again.from)
+    // 백그라운드 실행기 아래에서 도는 에이전트에 다시 붙는다 (명세 162). 실행기가 꺼졌으면 여기서 던진다: 앱이 같은 세션을 새로 연다
+    const again = input.keeper?.attach, held = again && await attachKeeper(input.keeper!.root, again.id, again.from, { signal: input.signal, onWait: input.keeper!.waiting })
     const { query } = await import('@anthropic-ai/claude-agent-sdk')
     let done!: () => void
     const finished = new Promise<void>((r) => { done = r })
@@ -312,7 +312,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     const use = input.keeper
     const link = use && claudeLink({
       root: use.root, ...(held && again && { attach: { keeper: held, from: again.from } }), ...(input.appChat && { onSpawned: yieldCpu }),
-      onOpen: (k) => use.opened(held ? { id: k.id, ack: (n) => k.ack(n), restBase: () => k.restBase(), detach: (quit) => k.detach(quit), caught: link!.caught } : k, shapeOf({ sandbox, disallowed: disallowedTools, soon: [use.guide, toolsOf(mcp), claudeExecutable() ?? bundledClaudeVersion()] }), (): KeepState => ({ ...unread.kept, notes: [...allowed], ...(resumed && { resumed }) })),
+      onOpen: (k) => use.opened(held ? { id: k.id, old: k.old, ack: (n) => k.ack(n), restBase: () => k.restBase(), detach: (quit) => k.detach(quit), caught: link!.caught } : k, shapeOf({ sandbox, disallowed: disallowedTools, soon: [use.guide, toolsOf(mcp), claudeExecutable() ?? bundledClaudeVersion()] }), (): KeepState => ({ ...unread.kept, notes: [...allowed], ...(resumed && { resumed }) })),
     })
     if (link) input.signal.addEventListener('abort', () => { if (input.signal.reason === RENEW) link.cut() }, { once: true })
     const q = query({
