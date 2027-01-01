@@ -88,7 +88,7 @@ export class AppEyes {
       // 확인 창은 「취소」로 닫는다. 떠날 때 묻는 창만 그대로 떠난다. 예시 앱에서는 「확인」을 누른다
       if (method === 'Page.javascriptDialogOpening') {
         const leaving = params.type === 'beforeunload'
-        if (!leaving) asked = `a browser dialog, answered with ${example ? 'OK' : 'Cancel'}: "${String(params.message).slice(0, 200)}"`
+        if (!leaving) asked = `"${String(params.message).slice(0, 200)}"`
         void tab.send('Page.handleJavaScriptDialog', { accept: leaving || example }).catch(() => { /* 탭이 닫혔다 */ })
         return
       }
@@ -147,7 +147,7 @@ export class AppEyes {
         await wait(STEP_LEAST_MS)
         quiet = await settle(STEP_MS, STEP_SLOW_MS, from)
         await here()
-        steps.push({ name: did.name, refused: [...this.hidden].filter((x) => !x.startsWith('GET ')), ...(sent.length && { sent: [...new Set(sent)].slice(0, 10) }), kept: [...await keptHere(evaluate), ...(asked ? [asked] : [])] })
+        steps.push({ name: did.name, refused: [...this.hidden].filter((x) => !x.startsWith('GET ')), ...(sent.length && { sent: [...new Set(sent)].slice(0, 10) }), ...(asked && example && { answered: asked }), kept: [...await keptHere(evaluate), ...(asked && !example ? [`a browser dialog, answered with Cancel: ${asked}`] : [])] })
         this.hidden = new Set([...before, ...[...this.hidden].filter((x) => x.startsWith('GET '))])
       }
       await Promise.race([evaluate('document.fonts.ready.then(() => 1)'), wait(1000)])

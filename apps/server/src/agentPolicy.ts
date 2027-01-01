@@ -153,7 +153,7 @@ export function describeStep(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo'>, cal
     // 피드백 기록은 어느 항목인지(key)를 함께 적는다: 묶음 대화를 항목별로 나눠 보이는 데 쓴다 (FeedbackChat)
     if (name === FEEDBACK_ANSWER) return { tool: name, summary: [str(input.key), str(input.state)].filter(Boolean).join(' · ') }
     if (name === PR_CLOSE) return { tool: name, summary: typeof input.number === 'number' ? `#${input.number}` : '' }
-    if (name === 'app_look') return { tool: name, summary: clip(appLookLine(input)) }
+    if (name === 'app_look') return { tool: name, summary: clip(appLookLine(input, t('예시 앱', 'Example app'))) }
     const what = [project && project !== ctx.rid ? project : '', file || str(input.id) || str(input.target) || str(input.query) || str(input.section) || str(input.title) || str(input.state)].filter(Boolean).join(' · ')
     return { tool: name, summary: clip(what), ...(outside && { outside }) }
   }

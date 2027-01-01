@@ -18,7 +18,7 @@ code:
 - 찍기 전에 할 걸음(`steps`)을 열 개까지 줄 수 있습니다: 이름으로 누르기, 자리로 누르기, 스크롤. 메뉴를 펼치고 아래쪽을 볼 때 씁니다. 부를 때마다 화면을 처음부터 다시 엽니다. 진짜 앱에서는 글을 입력하지 못합니다.
 - **예시 앱**(2027-01-01): 저장 · 승인 · 삭제까지 눌러 볼 일은 예시 자료만 든 임시 앱에서 합니다(`example`). 도는 앱과 같은 버전을 따로 하나 더 띄우고, 거기서는 글도 입력합니다. 저장한 것은 다음에 열 때도 남습니다. 5분 동안 쓰지 않으면 앱과 자료가 함께 사라집니다. 여러 대화가 예시 앱 하나를 함께 씁니다.
   - 맥에서만, 저장소로 깐 앱에서만 됩니다. 내려받은 앱에는 예시 자료가 들어 있지 않습니다.
-- 대화의 과정에는 연 주소와 누른 것이 한 줄로 남습니다(예: `#/settings › 「문서」 › ↓600`). 예시 앱이면 맨 앞에 「예시 앱」이라고 적습니다.
+- 대화의 과정에는 연 주소와 누른 것이 한 줄로 남습니다(예: `#/settings › 「문서」 › ↓600`). 예시 앱이면 맨 앞에 「예시 앱」이라고 적습니다. 이 이름은 화면 언어를 따릅니다(영어 화면에서는 "Example app").
 - 앱이 도는 컴퓨터에 크롬(또는 Chromium · Edge)이 깔려 있어야 합니다. 앱이 받아 오지는 않습니다. 맥북이나 폰으로 앱을 볼 때도 앱이 도는 컴퓨터가 찍습니다.
 - 크롬은 처음 볼 때 뜨고, 2분 동안 쓰지 않으면 닫힙니다.
 ### 목적
@@ -29,7 +29,7 @@ code:
 ### 지킬 것
 - 크롬에 앱의 열쇠를 주지 않습니다. 크롬은 보기 전용 입구로만 들어오고, 입구가 앱 안에서 대신 부릅니다.
 - 입구는 읽는 요청(GET · HEAD)만 지나가게 합니다. 화면의 단추를 숨기는 것으로 대신하지 않습니다. 에이전트가 저장 · 승인 · 삭제 · 보내기를 눌러도 입구가 거절하고, 거절한 주소를 에이전트에게 알립니다.
-- 누르기가 입구를 거치지 않고 창 밖에 닿지 않게 합니다(`press.ts`): 클립보드, 다른 프로그램을 여는 링크, 새 창, 인쇄, 내려받기, 파일 고르기, 마이크와 화면 찍기. 브라우저의 확인 창은 「취소」로 닫습니다. 작업물 · 시안의 웹 쪽(틀) 안은 누르지 않습니다.
+- 누르기가 입구를 거치지 않고 창 밖에 닿지 않게 합니다(`press.ts`): 클립보드, 다른 프로그램을 여는 링크, 새 창, 인쇄, 내려받기, 파일 고르기, 마이크와 화면 찍기. 브라우저의 확인 창은 「취소」로 닫습니다. 예시 앱에서는 「확인」으로 받아 진행하고, 무엇에 답했는지 에이전트에게 알립니다. 작업물 · 시안의 웹 쪽(틀) 안은 누르지 않습니다.
 - 크롬의 모든 연결은 입구의 포트로만 갑니다. 인터넷과 이 컴퓨터의 다른 포트에 닿지 못합니다.
 - 읽는 요청이라도 무언가를 적거나 비밀을 주는 주소는 막습니다(`hidden.ts`). 읽는 주소를 새로 만들 때 읽으면서 무언가를 바꾸면 여기에 더합니다. 이름이 비밀 · 계정 · 설정처럼 보이는 주소는 시험이 어느 쪽인지 정하게 합니다. 에이전트의 도구가 비밀을 빼고 전하는 주소도 막습니다. 이 입구는 그 도구를 거치지 않습니다.
 - 누가 열든 앱이 스스로 하는 정돈은 일어날 수 있습니다: 밖에서 고친 작업물을 새 판으로 담기, 개인 저장소 받기, 그림의 미리보기 만들기.
@@ -58,7 +58,7 @@ code:
 - It takes up to ten `steps` before the picture: press by name, press at a point, or scroll. Use them to open a menu or see further down. Every call opens the screen from the start. It cannot type text in the real app.
 - **The example app** (2027-01-01) is where agents try saving, approving and deleting (`example`). It is a second copy of the running version with example data only, and it takes typed text. What was saved is still there the next time it is opened. After five minutes without use the app and its data are gone. All conversations share one example app.
   - It works only on a Mac and only in an app installed from the repository. The downloaded app has no example data.
-- The conversation's process keeps one line with the address and what was pressed (for example `#/settings › 「Documents」 › ↓600`). For the example app the line starts with "example".
+- The conversation's process keeps one line with the address and what was pressed (for example `#/settings › 「Documents」 › ↓600`). For the example app the line starts with "Example app". The name follows the screen language.
 - Chrome (or Chromium or Edge) must be installed on the computer the app runs on. The app does not download it. When you use the app from a laptop or a phone, the computer the app runs on still takes the picture.
 - Chrome starts at the first look and closes after two minutes without use.
 ### Purpose
@@ -69,7 +69,7 @@ code:
 ### Keep
 - Chrome never gets the app key. It enters only through a view-only entrance, which calls the app on its behalf.
 - The entrance lets only read requests (GET, HEAD) through. Hiding buttons on the screen does not replace this. When an agent presses save, approve, delete or send, the entrance refuses it and the agent is told which address was refused.
-- A press must not reach outside the window without passing the entrance (`press.ts`): the clipboard, links that open another program, new windows, printing, downloads, choosing a file, the microphone and screen capture. Browser dialogs are answered with Cancel. Web pages inside a frame (outputs, mockups) are not pressed.
+- A press must not reach outside the window without passing the entrance (`press.ts`): the clipboard, links that open another program, new windows, printing, downloads, choosing a file, the microphone and screen capture. Browser dialogs are answered with Cancel. In the example app they are answered with OK, the step goes on, and the agent is told which question was answered. Web pages inside a frame (outputs, mockups) are not pressed.
 - Every connection of Chrome goes to the port of the entrance. It reaches neither the internet nor other ports of this computer.
 - Read addresses that write something or return secrets are blocked too (`hidden.ts`). When a new read address changes something as it is read, add it there. For names that look like secrets, accounts or settings, a test asks which side they belong to. Addresses whose secrets are removed only by an agent tool are blocked too, because this entrance does not go through that tool.
 - Upkeep the app does by itself whoever opens a screen can still happen: keeping a new version of an output edited elsewhere, pulling the personal repository, and making a preview of a figure.

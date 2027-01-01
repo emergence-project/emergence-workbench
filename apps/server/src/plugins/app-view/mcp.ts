@@ -27,6 +27,7 @@ export function registerAppLook(server: McpServer, deps: McpDeps): void {
       `${example ? 'Example app, made-up data · ' : ''}${p.title} · ${p.at}`,
       ...p.steps.map((s, i) => [
         `${i + 1}. ${appLookLine({ steps: [steps?.[i]] })}${s.name && s.name !== steps?.[i]?.click ? ` = ${s.name}` : ''}`,
+        ...(s.answered ? [`a browser dialog was answered with OK and the step went on: ${s.answered}`] : []),
         ...(s.sent?.length ? [`sent to the example app: ${s.sent.join(', ')}`] : []),
         ...(s.refused.length ? [`refused, nothing was saved or sent (view-only): ${s.refused.join(', ')}. The screen can still look as if it worked`] : []),
         ...(s.kept.length ? [`not done in this window: ${s.kept.join(', ')}`] : []),
