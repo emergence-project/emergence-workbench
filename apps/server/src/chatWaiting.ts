@@ -49,7 +49,7 @@ export function feedbackCardWaiting(items: readonly ChatItem[], rid?: string): C
     const it = items[i]!
     if (it.kind === 'project' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트를 만들까요? · ${it.proj.title}`)) }
     if (it.kind === 'turns' && !it.answer) return { kind: 'question', text: '대화끼리 더 주고받게 할까요?' }
-    if (it.kind === 'confirm' && !it.answer) return { kind: 'question', text: cut(oneLine(`확정할까요? · ${it.repo.name} · ${it.branch}`)) }
+    if (it.kind === 'confirm' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.only ? '브랜치만 올릴까요?' : '확정할까요?'} · ${it.repo.name} · ${it.branch}`)) }
     if (it.kind === 'info' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트 정보를 바꿀까요? · ${it.project} · ${it.why}`)) }
     if (it.kind === 'topic' && !it.answer) return { kind: 'question', text: cut(oneLine(`주제를 바꿀까요? · ${it.project} › ${it.now.title} · ${it.why}`)) }
     if (it.kind === 'setting' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.screen ? '설정 화면을 열까요?' : '설정을 변경할까요?'} · ${it.name.ko} · ${it.why}`)) }

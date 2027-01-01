@@ -89,7 +89,7 @@ function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | u
       return `${i.what} to ${i.to.id}${i.state ? ` (${i.state})` : ''}: ${flat(i.text, 300)}`
     case 'turns': return `turns card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.blocked.length} not sent`
     case 'guide': return `guidance card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.guide.file}${i.guide.why ? ` · ${flat(i.guide.why, 200)}` : ''}`
-    case 'confirm': return `confirm card ${i.id} (user only) ${i.answer ?? 'WAITING'}${i.state ? ` ${i.state}` : ''}: ${i.repo.slug} ${i.branch} → ${i.base}${i.pr ? ` · PR #${i.pr.number}` : ''}${i.why ? ` · ${flat(i.why, 200)}` : ''}`
+    case 'confirm': return `${i.only ? 'push-only card (no pull request, no merge)' : 'confirm card'} ${i.id} (user only) ${i.answer ?? 'WAITING'}${i.state ? ` ${i.state}` : ''}: ${i.repo.slug} ${i.branch}${i.only ? '' : ` → ${i.base}`}${i.pr ? ` · PR #${i.pr.number}` : ''}${i.why ? ` · ${flat(i.why, 200)}` : ''}`
     case 'info': return `project info card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'topic': return `topic card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.now.title, 80)} (${i.topic}) · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'canon': return `canon card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.title, 80)} (${i.file})${i.to ? ` → ${flat(i.to, 80)}` : ''}`
