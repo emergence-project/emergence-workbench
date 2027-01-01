@@ -29,7 +29,7 @@ describe('명세를 모두 한 뒤', () => {
     open: async ({ spec }) => { const id = `c${chats.size + 1}`; chats.set(id, { spec, state: 'live' }); return { chat: id, opened: true } },
     mine: () => undefined, paid: () => undefined, refresh: () => {}, release: () => {}, quietAll: () => {}, say: () => {}, risk: async () => 'no', review: async () => {}, reviewed: () => undefined,
     look: async (id) => { const { spec: _s, ...l } = chats.get(id) ?? { spec: '' }; return { chat: id, state: 'live', ...l } },
-    quiet: (id) => { quiet.push(id) }, account: () => ({ id: 'a' }), usage: () => [],
+    quiet: (id) => { quiet.push(id) }, over: () => {}, account: () => ({ id: 'a' }), usage: () => [],
   }
   const MET = { list: [{ id: 'C1', built: true, reviewed: true, user: false, review: { ok: true, text: '' } }], countable: true }
   const facts = async () => ({ writes: [], checks: checking ? [{ kind: 'goal', state: 'running', path: G, chat: 'k' }] : [], overlaps: () => ({ mine: [], rows: [] }), docs: [

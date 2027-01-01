@@ -131,7 +131,7 @@ export function Decide({ e, name, marks }: { e: FeedbackItem; name: string; mark
     if (v === '논의' && !text.trim() && !marked) return
     setBusy(true)
     const said = v === '진행' ? goWith(name) : `${t('시안', 'Mockup')} ${name}: ${text.trim()}`
-    api.reviewFeedback(e.key, v, `${said}${v === '진행' && text.trim() ? ` — ${text.trim()}` : ''}${marksSuffix(marks?.marks ?? [])}`)
+    api.reviewFeedback(e.key, v, `${said}${v === '진행' && text.trim() ? ` — ${text.trim()}` : ''}${marksSuffix(marks?.marks ?? [])}`, e.status?.handled_at)
       .then(() => { setSent(v); setError(null); marks?.clear() }, (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
   if (sent) return <div className="fbp-mockup-decide muted" role="status">{t(`시안 ${name}에 「${REPLY[sent]}」${eulReul(REPLY[sent] ?? '')} 보냈습니다`, `Sent "${REPLY[sent]}" on mockup ${name}`)}</div>

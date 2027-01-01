@@ -37,12 +37,12 @@ export const guideCardPending = (it: ChatItem): it is GuideCardItem => it.kind =
 const COMMON = 'common'
 /** 라이브러리 대화가 제안한 라이브러리의 글 */
 const libraryOf = (rid: string, file: string) => (rid === LIBRARY_RID ? libraryGuideOf(file) : undefined)
-const nameOf = (rid: string, file: string) => {
+export const nameOf =(rid: string, file: string) => {
   const id = myGuideOfFile(file), lib = libraryOf(rid, file)
   return lib ? t(lib.ko, lib.en) : id ? t(MY_GUIDE_NAMES[id].ko, MY_GUIDE_NAMES[id].en) : file === COMMON ? t('공통 규칙', 'Common rules') : file
 }
 /** 그 글을 여는 화면 */
-const linkOf = (rid: string, file: string) => libraryOf(rid, file) ? (file === SUBJECTS_FILE ? href({ page: 'library' }) : file === 'README.md' ? href({ page: 'docs', view: 'library', id: file }) : undefined)
+export const linkOf =(rid: string, file: string) => libraryOf(rid, file) ? (file === SUBJECTS_FILE ? href({ page: 'library' }) : file === 'README.md' ? href({ page: 'docs', view: 'library', id: file }) : undefined)
   : myGuideOfFile(file) ? href({ page: 'docs', view: 'guides', id: rid === CENTRAL_RID ? 'central' : rid === LIBRARY_RID ? 'library' : 'project' }) : file === COMMON ? href({ page: 'settings', part: 'agents', sub: 'rules' })
   : rid === APP_RID ? href({ page: 'docs', view: 'doc', id: file }) : href({ page: 'file', rid, path: file })
 /** 앱 고치기 대화의 카드는 앱 문서를 바꾼다 (12/27) */
@@ -115,7 +115,7 @@ function Changes({ guide, texts, onTexts, focus }: { guide: Guide; texts: string
   )
 }
 
-const doneLabel = (rid: string, it: GuideCardItem) => {
+export const doneLabel =(rid: string, it: GuideCardItem) => {
   const g = it.guide, wait = it.unpushed ? t(' · GitHub에는 아직', ' · not on GitHub yet') : ''
   switch (it.answer) {
     case 'applied':

@@ -13,6 +13,7 @@ interface Look extends Partial<Omit<UnitLook, 'chat'>> { spec: string; unit: str
 
 let dir: string, at: number, specs: Record<number, Spec>, chats: Map<string, Look>, said: [string, string][], quiet: [string, string | undefined][], reviews: Map<string, { running: boolean; found: string[]; error?: string; unseen?: string[]; doubt?: string }>
 let bad: { approved?: boolean; changedSections?: string[]; state?: string }, github: boolean, main: 'ok' | 'fail' | 'unknown', account: ReturnType<EntrustChats['account']>, risk: 'yes' | 'no' | 'unread', openFails: number, runner: Entrust, used: number, marks: Map<string, string>, paid: Map<string | undefined, { why: string; asking?: true }>, sayFails: number, refreshed: unknown[], released: string[], all: number, reads: number
+const overs: string[] = []
 const opened = () => [...chats.values()].map((c) => `${c.spec.match(/\d+/)![0]} ${c.unit}`)
 const port: EntrustChats = {
   open: async ({ spec, unit }, _text, _account, run) => {
@@ -34,6 +35,7 @@ const port: EntrustChats = {
   review: async (id) => { reviews.set(id, { running: true, found: [] }) },
   reviewed: (id) => reviews.get(id),
   quiet: (id, stop) => { quiet.push([id, stop]) },
+  over: (run) => { overs.push(run) },
   account: () => account,
   usage: () => [{ id: 'default', name: '계정', used }],
 }
@@ -578,8 +580,10 @@ describe('사용자를 기다림 (12/25 「지정한 것을 완수하면 끝」)
 describe('모두 멈추기와 보고', () => {
   it('집기와 이번에 연 대화를 함께 끄고, 앱이 다시 켜져도 꺼진 채다 (C8)', async () => {
     await begin(1, 2)
+    overs.length = 0
     await runner.stop()
     expect(quiet).toContainEqual(['c1', 'user'])
+    expect(overs).toEqual([marks.get('c1')]) // 이번 실행이 연 쉬는 대화까지
     await minutes(3)
     runner = make(); await minutes(3)
     expect(opened()).toEqual(['1 PR 1'])

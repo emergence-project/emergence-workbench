@@ -15,16 +15,17 @@ let opened = 0
  * 시트를 열 때 같은 주소의 자리를 이력에 하나 더하고, 다른 길(× · 바깥 · 저장)로 닫으면 그 자리를 거둔다.
  * 시트 안의 링크로 다른 화면에 가면 이력이 이미 옮겨 갔으니 거두지 않는다.
  */
-function useSheetBack(onClose: () => void) {
-  const close = useRef(onClose)
+function useSheetBack(onClose: () => void, held?: () => boolean) {
+  const close = useRef(onClose), hold = useRef(held)
   close.current = onClose
+  hold.current = held
   useEffect(() => {
     const id = `sheet-${++opened}`
     // 한 박자 뒤에: 개발 모드(StrictMode)가 곧바로 떼었다 다시 붙일 때 이력을 건드리지 않게
     let pushed = false
     const timer = window.setTimeout(() => { pushed = true; history.pushState({ ...history.state, sheet: id }, '') })
     const back = () => { if (pushed && marked() !== id) close.current() }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) close.current() }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented && !hold.current?.()) close.current() }
     window.addEventListener('popstate', back)
     window.addEventListener('keydown', key)
     return () => {
@@ -37,11 +38,11 @@ function useSheetBack(onClose: () => void) {
 }
 
 /** 폰의 아래에서 올라오는 시트. 바깥(어두운 곳) · × · 뒤로 가기 · Esc로 닫힌다 (내 차례 답 · 새 대화 · ＋ 메모) */
-export function Sheet({ head, ui = '답 시트', onClose, children }: { head: ReactNode; ui?: string; onClose(): void; children: ReactNode }) {
-  useSheetBack(onClose)
+export function Sheet({ head, ui = '답 시트', onClose, held, children }: { head: ReactNode; ui?: string; onClose(): void; /** 참이면 바깥을 눌러도 · Esc에도 닫지 않는다: 적던 글이 사라지지 않게. ×와 뒤로 가기는 늘 닫는다 */ held?(): boolean; children: ReactNode }) {
+  useSheetBack(onClose, held)
   return (
     <div className="ph-sheet-wrap" data-ui={ui}>
-      <div className="ph-scrim" onClick={onClose} />
+      <div className="ph-scrim" onClick={() => { if (!held?.()) onClose() }} />
       <div className="ph-sheet" role="dialog" aria-modal="true" aria-label={typeof head === 'string' ? head : undefined}>
         <div className="ph-sheet-head"><b>{head}</b><IconButton aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton></div>
         <div className="ph-sheet-body">{children}</div>

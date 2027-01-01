@@ -72,6 +72,20 @@
 
   /* 대화 화면: 제목은 폰 머리줄에 있다. 자리는 남겨 단추가 오른쪽에 있게 */
   [data-ui="에이전트"] > .pane .ac-head .ac-title { visibility: hidden; }
+
+  /* 대화 입력란이 쉬는 동안 (2027-01-02 사용자 승인 시안 phone-v2): ＋ · 글 · 보내기 한 줄. 아래 줄을 풀어(contents) 글 칸이 둘 사이에 선다 */
+  .ac-page > .ac-chat { padding-bottom: var(--safe-b); }
+  .ac-compose > .ac-composer.resting { flex-direction: row; align-items: center; gap: 0; padding: var(--sp-1); border-radius: var(--r-pill); }
+  .ac-compose > .resting > :not(.ac-input, .ac-compose-row) { display: none; }
+  .ac-compose > .resting > .ac-compose-row { display: contents; }
+  .ac-compose > .resting > .ac-compose-row > * { display: none; }
+  .ac-compose > .resting > .ac-compose-row > .ac-pop:first-child { display: inline-flex; order: -1; }
+  .ac-compose > .resting > .ac-compose-row > .ac-send { display: inline-grid; order: 1; }
+  .ac-compose > .resting > .ac-input { flex: 1; min-width: 0; }
+  .ac-compose > .resting > .ac-input textarea { display: block; height: 1.5em; min-height: 0; padding: 0 2px; overflow: hidden; }
+  .ac-compose > .resting > .ac-input textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 손가락으로 끌 일이 없는 크기 손잡이 */
+  .ac-input textarea { resize: none; }
   /* 카드 아래 줄이 두 줄이 되면 「·」가 줄 앞에 남는다: 폰은 간격으로만 가른다 */
   .ph-turns .kcard-bot { column-gap: var(--sp-2); }
   .ph-turns .kcard-bot > * + *::before { content: none; }
@@ -122,8 +136,8 @@
 .ph-tab-icon { position: relative; display: grid; place-items: center; width: 52px; height: 28px; border-radius: var(--r-lg); }
 .ph-tab.on .ph-tab-icon { background: var(--bg-hover); }
 .ph-tab-icon svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-/* 홈 탭의 답할 것 수: 모양은 .rail-count, 여기에는 자리만 */
-.ph-n { position: absolute; top: calc(-1 * var(--sp-1)); left: 29px; }
+/* 홈 탭의 답할 것 수: 모양은 .rail-count, 여기에는 자리만. 왼쪽 끝을 아이콘 오른쪽 끝에 두어 「99+」도 집 그림을 가리지 않는다 (2027-01-02) */
+.ph-n { position: absolute; top: calc(-1 * var(--sp-1)); left: 36px; }
 
 /* 머리줄 (phone/PhoneBar.tsx): 탭의 첫 화면은 큰 이름 · 검색 · ＋, 안쪽 화면은 뒤로 · 이름 · ⋯ */
 .titlebar.ph-bar { position: relative; height: var(--head-h); gap: 0; padding: 0 var(--sp-1); }
@@ -131,6 +145,19 @@
 .titlebar.ph-bar.is-root { height: 56px; padding-left: var(--sp-4); border-bottom-color: transparent; }
 .ph-bar.is-root > .ph-bar-name { text-align: start; font-size: var(--fs-xl); font-weight: var(--fw-title); }
 
+/* 대화 화면 (2027-01-02 사용자 승인 시안 phone-v2): 이름은 왼쪽, 그 오른쪽에 상태 점 · 작업 현황 */
+.ph-bar:has(> .ph-bar-slot) > .ph-bar-name { text-align: start; }
+.ph-bar-slot { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); margin-left: var(--sp-2); }
+/* 눌리는 높이는 머리줄만큼 */
+.ph-bar-work { position: relative; gap: var(--sp-2); }
+.ph-bar-work::after { content: ''; position: absolute; inset: -6px 0; }
+/* 작업 현황 시트의 묶음: 이름 아래 상자 하나, 줄 사이는 선 */
+.cb-sheet { display: block; }
+.cb-group { display: grid; gap: var(--sp-2); min-width: 0; }
+.cb-group > h4 { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); }
+.cb-group-box { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.cb-group-box > .cb-item { padding: var(--sp-3) 14px; }
+.cb-group-box > .cb-item + .cb-item { border-top: 1px solid var(--line); }
 /* 묶음과 줄 (phone/lines.tsx): 홈 · 관리 · 라이브러리 · 에이전트 · 시트 */
 .ph-lines { display: grid; gap: var(--sp-2); }
 .ph-lines-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
@@ -149,6 +176,9 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-line-text { flex: 1; min-width: 0; display: grid; }
 .ph-line-text > b { font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ph-line-text > small { font-size: var(--fs-xs); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-line-time { flex: none; font-size: var(--fs-xs); color: var(--text-2); }
+.ph-run-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--s-progress); vertical-align: middle; }
+.ph-line-text > b > :is(.turn-dot, .ph-run-dot) { margin-right: var(--sp-2); }
 .ph-line-end { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--s-blocked-text, var(--s-blocked)); }
 .ph-line-end.pale { color: var(--text-2); }
 .ph-line-end svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; }

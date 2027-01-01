@@ -14,8 +14,15 @@ const JUDGE = '- J1. 결정 D1과 부딪힘\n  - 판단: 옛 모양을 쓴다.\n
 const text = (o: { ask?: string; judge?: string } = {}) => `---\narea: [가 영역]\ngoal: 없음\n---\n# 5 보기 명세\n\n**목표.** 첫 문장이다.\n\n**완료 조건.**\n- C1. 하나 (시험)\n\n**방법.**\n- PR 1: 첫 조각\n- PR 2: 둘째 조각\n- PR 3: 셋째 조각\n\n**정할 것.**\n${o.ask ?? '없음.'}\n\n**판단.**\n${o.judge ?? '없음.'}\n\n**승인.** 2026-12-20 사용자: 「승인」\n`
 const Q1 = '- Q1. 옛 물음', Q2 = '- Q2. 어느 모양으로 할까요?\n  - 선택: 가 — 하나'
 
+// 쓰기는 답한 뒤에도 뒤에서 폴더를 복제하고 PR을 연다: 임시 폴더를 지우기 전에 기다린다 (기다리지 않으면 가끔 ENOTEMPTY)
+const writers: AppDocsWriter[] = []
+vi.mock('./appDocsWrite.js', async (orig) => {
+  const real = await orig<typeof import('./appDocsWrite.js')>()
+  return { ...real, appDocsWriter: (d: Parameters<typeof real.appDocsWriter>[0]) => { const w = real.appDocsWriter(d); writers.push(w); return w } }
+})
 let f: Fixture
-afterEach(() => { vi.unstubAllEnvs(); f.clean() })
+const clean = async () => { for (const w of writers.splice(0)) await w.idle(); f.clean() }
+afterEach(async () => { vi.unstubAllEnvs(); await clean() })
 const other = () => path.join(f.tmp, 'other')
 const settle = async (w: AppDocsWriter) => { await w.pump(); await w.idle() }
 
@@ -211,7 +218,7 @@ describe('앱 밖 에이전트의 초안에 한 답 (명세 133 「잇는 규칙
     expect((await h.writes()).map((w) => w.state)).toEqual(['told']); expect(await h.asks()).toEqual([])
     expect(h.said).toHaveLength(1)
     // 아직 달지 못한 댓글도 같다: 읽지 못하는 동안 두었다가 한 번 단다
-    f.clean()
+    await clean()
     const g = outside()
     g.st.up = false; await answer(g); await settle(g.writer)
     g.st.gh = false; g.restart(); await g.later(HOUR)
@@ -245,7 +252,7 @@ describe('앱 밖 에이전트의 초안에 한 답 (명세 133 「잇는 규칙
     expect(await h.writes()).toMatchObject([{ state: 'changed', error: 'PR #31이 닫혀 답을 댓글로 달지 못했습니다' }])
     expect(h.said).toEqual([])
     // 댓글을 단 뒤에 닫혔으면 말이 다르다
-    f.clean()
+    await clean()
     const g = outside()
     await answer(g); await settle(g.writer); expect(g.said).toHaveLength(1)
     g.st.open = false; await g.later(HOUR)
@@ -261,7 +268,7 @@ describe('앱 밖 에이전트의 초안에 한 답 (명세 133 「잇는 규칙
     expect(h.said.map((x) => x.body.match(/- 답: (.*)/)![1])).toEqual(['가로 합니다', '나로 합니다'])
     expect(await h.asks()).toEqual([])
     // 답한 줄을 그 에이전트가 고쳐 앞의 답이 얹히지 않아도 다음 물음에 답한다
-    f.clean()
+    await clean()
     const g = outside({ ask: two })
     await answer(g); await settle(g.writer)
     g.push(text({ ask: `${Q2.replace('어느 모양으로', '어떤 모양으로')}\n- Q3. 둘째 물음은요?` }))
@@ -292,7 +299,7 @@ describe('앱 밖 에이전트의 초안에 한 답 (명세 133 「잇는 규칙
     const { changed } = await h.writer.do({ op: 'approve', path: SPEC, from: 'pr:31', hash: 'x' })
     await expect(h.writer.do({ op: 'save', path: SPEC, from: 'pr:31', hash: changed!.hash, body: '다른 글' })).rejects.toThrow('초안')
     expect(h.said).toEqual([])
-    f.clean()
+    await clean()
     await expect(answer(outside({ comment: false }))).rejects.toThrow('앱 밖의 에이전트')
   })
 })

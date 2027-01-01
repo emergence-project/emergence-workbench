@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { isFeedbackPicture } from './api'
-import { SentAttach } from './appFiles'
+import { SentAttach, SentImage } from './appFiles'
 import { backTo } from './PictureChat'
 import { RepoPathContext } from './repoPaths'
 
@@ -20,6 +20,15 @@ describe('보낸 지시의 첨부', () => {
   })
   it('고른 영역의 그림이 있으면 그 그림도 누른다', () => {
     expect(show('_app:c1', 'upload:0123456789abcdef/crop.jpg').match(/<button/g)).toHaveLength(2)
+  })
+  it('붙인 그림은 파일이 남아 있으면 누르는 그림과 이름으로, 없으면 이름만 보인다 (명세 186 PR 5)', () => {
+    const html = (pic?: string, name?: string) => renderToStaticMarkup(<SentImage chat="c1" pic={pic} name={name} n={2} />)
+    const kept = html('upload:0123456789abcdef/picture.png', '격자.png')
+    expect(kept).toContain('src="/api/agent-chats/files/crop?ref=upload%3A0123456789abcdef%2Fpicture.png&amp;chat=c1"')
+    expect(kept).toContain('data-ui="붙인 그림"')
+    expect(kept).toContain('그림 · 격자.png')
+    expect(html(undefined, '격자.png')).not.toContain('<button')
+    expect(html()).toContain('그림 · 2')
   })
   it('날짜와 시각으로 시작하는 그림만 피드백의 그림이다', () => {
     expect(isFeedbackPicture(ref)).toBe(true)

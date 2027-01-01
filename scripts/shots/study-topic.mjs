@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
 import { caseBrowser } from './boxed.mjs'
+import { spilled } from './spilled.mjs'
 
 // 공부의 주제 목록과 주제 화면 (명세 181): 왼쪽 탭의 최근 주제, 목차와 내용의 스크롤, 접은 위 칸, 에이전트가 받는 설명, 주제와 장이 많을 때 넘치지 않는지.
 // 새 주제 하나를 만들어 그것으로 본다. 예제의 주제는 바꾸지 않는다.
@@ -41,18 +42,6 @@ async function caseOf(name, options, body) {
   catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
   finally { await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {}); await context.close().catch(() => {}) }
 }
-
-/** 옆으로 넘친 칸의 이름. 글을 말줄임으로 자르는 칸은 넘친 것이 아니다 */
-const spilled = (page) => page.evaluate(() => {
-  const main = document.querySelector('[data-ui="공부"]:is(main)')
-  if (!main) return ['no study screen']
-  const right = main.getBoundingClientRect().right
-  return [document.documentElement, ...main.querySelectorAll('*')].filter((el) => {
-    if (el === document.documentElement) return el.scrollWidth > window.innerWidth
-    const box = el.getBoundingClientRect()
-    return box.width > 0 && box.right > right + 1 && !el.closest('.st-name, .st-title, small, b')
-  }).map((el) => el.className || el.tagName).slice(0, 5)
-})
 
 await caseOf('study-recent', {}, async ({ page, ui, open }) => {
   await open('')
@@ -188,6 +177,31 @@ await caseOf('study-brief', {}, async ({ page, ui, open }) => {
   assert(sent.includes('Recall the marker phrase'), 'The new conversation did not carry the description')
 })
 
+// 올리거나 끌어 놓은 파일은 주제가 가지고, 장의 카드를 누르면 공부 안에서 열린다 (2027-01-01)
+await caseOf('study-files', {}, async ({ page, ui, open }) => {
+  await open(`/${id}/6`)
+  const sec = ui('공부 노트와 작업물')
+  await sec.getByRole('button', { name: '공부 노트나 작업물 추가' }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await ui('파일 올리기').click()
+  await (await chooser).setFiles([{ name: 'first.md', mimeType: 'text/markdown', buffer: Buffer.from('# First upload') }])
+  await sec.getByText('first.md').first().waitFor()
+  await sec.getByText('이 공부 주제').first().waitFor()
+  const drag = await page.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(['dropped'], 'second.txt', { type: 'text/plain' })); return d })
+  await sec.dispatchEvent('dragenter', { dataTransfer: drag })
+  await sec.locator('[data-ui="파일 놓을 곳"]').waitFor()
+  await page.screenshot({ path: `${out}/file-drop.png` })
+  await sec.dispatchEvent('drop', { dataTransfer: drag })
+  await sec.getByText('second.txt').first().waitFor()
+  await sec.locator('[data-ui="파일 놓을 곳"]').waitFor({ state: 'detached' })
+  await sec.locator('[data-ui="작업물 카드"][data-ui-item="first.md"]').click()
+  await ui('공부 파일').getByText('First upload').waitFor()
+  assert(decodeURIComponent(new URL(page.url()).hash).startsWith(`#/library/study/${id}/file/`))
+  assert.deepEqual(await spilled(page), [])
+  await ui('주제로 돌아가기').click()
+  await ui('공부 주제').waitFor()
+})
+
 // 장에 이은 작업물은 그 장에 카드로 보이고 앱 안에서 열린다. 읽을 것에는 섞이지 않고, 지운 작업물은 이름이 남는다 (C7)
 await caseOf('study-outputs', {}, async ({ page, ui, open }) => {
   await open(`/${id}/5`)
@@ -195,9 +209,9 @@ await caseOf('study-outputs', {}, async ({ page, ui, open }) => {
   await sec.getByText('이 장에서 정리한 노트와 만든 작업물이 여기에 쌓입니다.').waitFor()
   await sec.getByRole('button', { name: '공부 노트나 작업물 추가' }).click()
   await ui('작업물 고르기').click()
-  await dialog.locator('select').selectOption({ value: rid })
+  await dialog.locator(`[data-ui="작업물이 있는 곳"][data-ui-item="${projects.find((p) => p.id === rid).title}"]`).click()
   await dialog.getByRole('searchbox').fill(output.name)
-  await ui('추가할 작업물 줄').first().click()
+  await ui('추가할 작업물').locator('[data-ui="작업물 카드"]').first().click()
   await page.screenshot({ path: `${out}/output-dialog.png` })
   await dialog.getByRole('button', { name: '추가', exact: true }).click()
   await dialog.waitFor({ state: 'detached' })

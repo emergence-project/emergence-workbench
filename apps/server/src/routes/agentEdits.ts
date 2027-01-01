@@ -2,11 +2,10 @@
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentEdits'
 import { parseBody, replies } from '../contract.js'
-import fs from 'node:fs'
 import path from 'node:path'
 import { conceptFileNameOf, conceptFileOf, conceptIdOfFile, LIBRARY_RID, parseNoteFixes } from '@rw/core'
 import { changedFields, isInfo, parseInfo, plainInfo, readPlainInfo } from '@rw/core/contract/conceptInfo'
-import { agentWrite, AgentEditStore, decide, decideBundle, keepCreatedConcept, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type RecordPlace, type TargetIo } from '../agentEdits.js'
+import { agentWrite, AgentEditStore, decide, decideBundle, keepCreatedConcept, listEdits, nowAt, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type RecordPlace, type TargetIo } from '../agentEdits.js'
 import { commitAgentWrite, commitTakenSuggestion, repoTopOf, wasCommitted } from '../agentCommit.js'
 import { reviewFixes, writeSmall, type SmallFix } from '../agentSmallFix.js'
 import { collectWrites, type FileWrite } from '../writeLog.js'
@@ -53,7 +52,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   const { revising, failed: reviseFailed } = revise
   const shown = (s: Suggestion): C.EditSuggestion => {
     const r = revising.get(s.id), f = reviseFailed.get(s.id), chat = r ? r.chat : f?.chat
-    return { ...s, ...(r && { revising: true }), ...(f && { reviseError: f.why }), ...(chat && { reviseChat: chat }),
+    return { ...s, target: nowAt(io(), s.target), ...(r && { revising: true }), ...(f && { reviseError: f.why }), ...(chat && { reviseChat: chat }),
       ...(r?.chat && !r.taken && r.until && { reviseUntil: r.until }), ...(r?.picked && !r.taken && { reviseWaiting: true }), ...(r?.released && { reviseReleased: true }) }
   }
   const io = (): TargetIo => ({ lib: registry.libraryPath, wbOf })
@@ -388,10 +387,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   })
   /** 옛 경로로 부른 노트의 지금 경로 (주제를 바꿔 폴더가 옮겨 감). 부른 자리에 그대로 있으면 없음 */
   const movedNote = (tg: Extract<EditTarget, { kind: 'note' }>): string | undefined => {
-    const { repo } = wbOf(tg.rid)
-    if (fs.existsSync(path.join(repo, tg.file))) return undefined
-    const now = targetFileOrNull(tg)
-    return now ? path.relative(repo, now).split(path.sep).join('/') : undefined
+    const { file } = nowAt(io(), tg)
+    return file === tg.file ? undefined : file
   }
 
   /**

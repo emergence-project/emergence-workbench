@@ -22,6 +22,9 @@ export const devicesApi = {
   update: (name: string) => req(`/api/devices/${enc(name)}/update`, send('POST', {})).then((r) => json<Devices>(r)),
   /** 걸어 둔 로그아웃 취소 */
   cancelLogout: (name: string) => req(`/api/devices/${enc(name)}/logout`, { method: 'DELETE' }).then((r) => json<Devices>(r)),
+  /** 꺼진 기기를 목록에서 제거 · 되돌리기 (2027-01-01): 줄만 숨기고 그 기기의 로그인은 그대로다 */
+  remove: (name: string) => req(`/api/devices/${enc(name)}`, { method: 'DELETE' }).then((r) => json<Devices>(r)),
+  restore: (name: string) => req(`/api/devices/${enc(name)}/restore`, send('POST', {})).then((r) => json<Devices>(r)),
   /** 다른 기기의 계정 하나 빼기 (12/2): 그 컴퓨터가 다음에 서버에 알릴 때 받아 뺀다. 서버 컴퓨터면 바로 */
   /** 다른 기기에 계정 일 (12/2): 더하고 로그인 시작 · 다시 로그인 · 브라우저가 준 코드. 그 컴퓨터가 다음에 서버에 알릴 때 받는다 */
   accountJob: (name: string, job: DeviceAccountJob, password?: string) => req(`/api/devices/${enc(name)}/account-jobs`, password === undefined ? send('POST', job) : sendSecured('POST', job, password)).then((r) => json<Devices>(r)),

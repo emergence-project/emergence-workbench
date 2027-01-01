@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { DocMovePlaces, DocMovePlan, NoteRow } from './api'
 import { crumbsOf } from './appCrumbs'
 import { MovePlanView, MoveRoute, opsRows, OpsPlanView, taskRows } from './MoveNote'
@@ -11,10 +11,6 @@ import { qk } from './queries'
 import { readingOf, TaskReading } from './TaskNotes'
 import { hasEndCondition, splitPlan, withEndHeading } from './taskPlan'
 import { notesOfTopic } from './topicNotes'
-
-// 지도(sigma)는 불러올 때 WebGL을 찾는다: 여기서는 그리지 않는다
-vi.mock('sigma', () => ({ default: class {} }))
-vi.mock('@sigma/node-image', () => ({ createNodeImageProgram: () => class {} }))
 
 const note = (id: string, more: Partial<NoteRow> = {}): NoteRow => ({ id, type: 'note', file: `workbench/notes/${id}/note.md`, title: id, topics: [], status: 'in-progress', star: false, mtime: 1, hash: 'h', kind: null, format: 'md', ...more }) as NoteRow
 const draw = (node: ReactNode, fill?: (q: QueryClient) => void) => { const q = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } }); fill?.(q); return renderToStaticMarkup(<QueryClientProvider client={q}>{node}</QueryClientProvider>) }

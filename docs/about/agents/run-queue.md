@@ -22,7 +22,7 @@ code:
 <!-- ko -->
 - 새 대화는 이 컴퓨터에 여유가 있을 때 시작합니다(11/19 메모리, 12/26 CPU). 여유는 남은 메모리가 전체의 25% · 6GB 이상이고 최근 1분의 CPU 사용이 80% 이하인 것입니다. 3개까지는 여유와 상관없이 늘 돕니다. 도는 대화는 멈추지 않습니다.
 - 막 시작한 대화는 아직 덜 쓰므로, 3분 동안 하나마다 메모리 3GB와 코어 2개를 미리 뺍니다. 그래서 한꺼번에 몰리지 않습니다(쉬는 18코어 맥에서 3분에 8개, 12코어 5개, 8코어 3개).
-- 이 컴퓨터의 상한은 코어 하나 · 메모리 3GB마다 대화 하나입니다(16GB · 8코어 5, 32GB · 12코어 10, 64GB · 18코어 18, 가장 커도 32). 대화가 코어보다 많으면 저마다 스레드 하나만 써도 서로 기다리기 때문입니다.
+- 이 컴퓨터의 상한은 메모리가 32GB 이상이면 메모리 2GB마다 대화 하나이고, 코어 수의 1.5배를 넘지 않습니다(32GB · 12코어 16, 64GB · 18코어 27, 가장 커도 32)(1/1). 32GB보다 작으면 메모리 3GB · 코어 하나마다 대화 하나입니다(16GB · 8코어 5, 24GB · 12코어 8). 이 몫은 상한을 셀 때만 쓰고, 막 시작한 대화에 미리 빼는 몫과는 다릅니다.
 - 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값의 「동시 실행 수」는 처음 값이 「자동 (최대 N)」입니다. 수를 고르면 CPU를 보지 않고 그 수까지 돕니다(12/2). 메모리가 모자랄 때는 고른 수에 못 미쳐도 줄을 세웁니다.
 - 넘치는 대화는 「대기」로 순서대로 기다리다, 여유가 돌아오거나 하나가 끝나면 저절로 시작합니다(15초마다 확인). 입력란과 작업 현황이 기다리는 까닭(메모리 · CPU · 고른 수 · 이 컴퓨터의 상한)을 적습니다(12/26). 사용자가 직접 연 앱 수정 대화는 기다리지 않고 [클라우드에서 하기](#/about/agents/conversations)로 옮길 수 있습니다(12/27). 이미 도는 앱 수정 대화도 사용자가 골라 클라우드로 올릴 수 있습니다(12/29).
 - 「대기」인 대화에 더 보낸 말은 「다음에 보냄」으로 기다리다, 대화가 시작될 때 첫 말과 함께 한 번에 읽힙니다(12/28, 그 전에는 첫 차례가 끝난 뒤에 읽혔습니다). 명령(`/compact` · `/context`), 기록에 단 글, 「수정 검토」의 댓글은 따로 답하도록 섞지 않고 다음 차례에 읽힙니다. 그림이 모두 4장을 넘으면 넘치는 말부터 다음 차례에 읽힙니다.
@@ -68,11 +68,15 @@ code:
   - 까닭: 앱 고치기 대화가 10개쯤 되면 컴퓨터가 느려졌다. 앱 고치기의 기본은 이 컴퓨터이고, 클라우드는 사용자가 원할 때만 쓴다.
   - 다시 볼 때: CPU가 바쁠 때 시간 제한이 있는 시험이 자주 떨어지거나, 이 컴퓨터에서 통과한 형식 검사가 CI에서 떨어질 때.
   - 출처: 사용자 결정 12/29
+- **이 컴퓨터의 상한을 32GB 이상에서 메모리 2GB에 하나 · 코어의 1.5배로 늘린다. 여유의 기준은 그대로 둔다(사용자 「메모리와 cpu가 많이 남는데 상한을 늘리자.」).** (2027-01-01)
+  - 까닭: 32GB · 12코어에서 대화 11개가 돌 때 메모리 77%가 남고 1분 평균 부하가 2.35였는데(한 번 잼), 상한 10 때문에 앱 고치기 셋이 줄을 섰다. 버린 안: 막 시작한 대화의 몫(3GB)까지 줄이기. 한꺼번에 몰리는 것을 막는 선이 약해진다. 작은 컴퓨터도 같은 식으로 세기. 16GB · 8코어가 5에서 8이 되는데, macOS와 앱이 쓰는 몫이 크고 잰 값이 없다.
+  - 다시 볼 때: 10개 넘게 돌 때 컴퓨터가 느려지거나 메모리가 모자랄 때, 여유가 있는데도 상한 때문에 다시 줄을 설 때, 작은 컴퓨터에서 여럿이 돌 때의 값을 쟀을 때.
+  - 출처: 사용자 결정 1/1
 
 <!-- en -->
 - A new conversation starts while this computer has room (memory 11/19, CPU 12/26). Room means that at least 25% and 6 GB of memory are free and the CPU was at most 80% busy over the last minute. Up to 3 always run, whatever the room. Running conversations are never stopped.
 - A conversation that just started does not use its full share yet, so for 3 minutes the app sets aside 3 GB of memory and 2 cores for each one. This keeps many from starting in a burst (in 3 minutes, 8 on an idle 18-core Mac, 5 on 12 cores, 3 on 8 cores).
-- This computer's maximum is one conversation per core and per 3 GB of memory (5 for 16 GB and 8 cores, 10 for 32 GB and 12 cores, 18 for 64 GB and 18 cores, never more than 32). With more conversations than cores, they wait for each other even with one thread each.
+- With 32 GB of memory or more, this computer's maximum is one conversation per 2 GB of memory, and at most 1.5 times the number of cores (16 for 32 GB and 12 cores, 27 for 64 GB and 18 cores, never more than 32) (1/1). Below 32 GB it is one per 3 GB of memory and per core (5 for 16 GB and 8 cores, 8 for 24 GB and 12 cores). These shares only count the maximum. They are not the share set aside for a conversation that just started.
 - "Conversations at once" in Settings › Agents › Permissions and automation › Values the app sets starts at "Automatic (up to N)". If the user picks a number, that many run whatever the CPU load (12/2). When memory is short, conversations queue even below the picked number.
 - The rest wait in order as "Queued" and start by themselves when there is room or one ends (checked every 15 seconds). The input box and Work status say what they wait for: memory, CPU, the picked number or this computer's maximum (12/26). An app fix the user opened directly can move to [the cloud](#/about/agents/conversations) instead of waiting (12/27). The user can also move an app fix that is already running (12/29).
 - Messages added to a "Queued" conversation wait as "Sends next" and are read together with the first message when the conversation starts (12/28; before, they were read only after the first turn ended). Commands (`/compact`, `/context`), text added to a record and comments from the edit review get an answer of their own, so they are read in a later turn. When the pictures come to more than 4, the message that goes over and those after it are read in the next turn.
@@ -118,3 +122,7 @@ code:
   - Why: the computer got slow with about 10 app-fix conversations. App fixes run on this computer by default, and the cloud is used only when the user wants it.
   - Revisit when: tests with a time limit often fail while the CPU is busy, or a type check that passed here fails in CI.
   - Source: user decision 12/29
+- **With 32 GB or more, this computer's maximum rises to one conversation per 2 GB of memory and 1.5 times the cores. The rule for room stays (user "a lot of memory and CPU is left, so let's raise the limit").** (2027-01-01)
+  - Why: with 11 conversations running on 32 GB and 12 cores, 77% of memory was free and the 1-minute load average was 2.35 (measured once), yet three app fixes queued because of the maximum of 10. Rejected: lowering the share of a conversation that just started (3 GB) as well, because it weakens the guard against bursts; counting small computers the same way, because 16 GB and 8 cores would go from 5 to 8 while macOS and the app take a large part of the memory and nothing was measured there.
+  - Revisit when: the computer gets slow or short of memory with more than 10 running, conversations queue again because of the maximum although there is room, or a small computer with several running has been measured.
+  - Source: user decision 1/1

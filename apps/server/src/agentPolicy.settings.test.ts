@@ -8,9 +8,8 @@ import { criticalCard } from './critical.js'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 import { showsSettings } from './agentSettingsPlace.js'
 
-// cd ../..를 포함하는 아래 허용 사례는 일반 명령 판정도 /tmp 안에서 검사한다.
-// macOS에서 os.tmpdir()는 /private/tmp 또는 /var/folders 아래라 그 전제가 달라진다.
-const home = fs.mkdtempSync(path.join(process.platform === 'darwin' ? '/tmp' : os.tmpdir(), 'settings-place-'))
+// 격리된 대화는 /tmp 바로 아래에 쓰지 못한다: 어디서나 쓸 수 있는 임시 폴더를 쓴다
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'settings-place-'))
 const config = path.join(home, '.config/research-workspace')
 const own = path.join(config, 'agent-worktrees/c1')
 const before = { HOME: process.env.HOME, RW_CONFIG_DIR: process.env.RW_CONFIG_DIR }
@@ -94,10 +93,15 @@ describe('앱 설정 폴더가 보이는 명령', () => {
       'pnpm test', `python3 -c "print(1)"`, `node -e "require('${own}/apps/x.js')"`, `cd ${own} && python3 -c "print(1)"`, `cd ~/.config/research-workspace/agent-worktrees/c1/apps && pnpm test`,
       `python3 - <<'EOF'\np='apps/a.ts'\ns=open(p).read().replace("from '../x.js'", "from '../../core/x.js'")\nopen(p,'w').write(s)\nEOF`,
       `cat > apps/a.test.ts <<'EOF'\n// ~/.config/research-workspace/personal\nEOF`,
-      'git commit -m "fix research-workspace name"', 'git add vite.config.ts && git commit -m "research-workspace rename"', 'cd apps/server || exit 1; pnpm test; cd ../..; pnpm test', 'cd apps/server && npx tsc --noEmit && cd ../.. && pnpm test', "sed -i '' 's/research-workspace/rw/' docs/x.md", 'npx vitest run a.test.ts -t "research-workspace"',
-      `node -e "import('../personal.js')"`, `node -e "require('path').join('a','..')"`, 'cd apps/server && node ../../scripts/x.mjs',
+      'git commit -m "fix research-workspace name"', 'git add vite.config.ts && git commit -m "research-workspace rename"', "sed -i '' 's/research-workspace/rw/' docs/x.md", 'npx vitest run a.test.ts -t "research-workspace"',
+      `node -e "import('../personal.js')"`, `node -e "require('path').join('a','..')"`,
     ]
     for (const cmd of quiet) for (const m of ['edit', 'auto'] as const) expect(bash(app(m), cmd).kind, `${m} ${cmd}`).toBe('allow')
+  })
+  it('하위 폴더에 들어간 뒤 작업 폴더까지만 올라가는 ../.. 는 설정 폴더로 세지 않는다', () => {
+    // judge 로 보지 않는다: 일반 명령 판정은 작업 폴더가 글자 그대로 /tmp/… 일 때만 이 줄들을 묻지 않아, 시험 폴더의 자리에 따라 답이 다르다
+    for (const cmd of ['cd apps/server || exit 1; pnpm test; cd ../..; pnpm test', 'cd apps/server && npx tsc --noEmit && cd ../.. && pnpm test', 'cd apps/server && node ../../scripts/x.mjs']) expect(showsSettings(own, cmd), cmd).toBe(false)
+    expect(showsSettings(own, 'cd apps && pnpm test && cd ../.. && pnpm test')).toBe(true)
   })
   it('읽기만 하는 줄과 격리가 걸린 대화는 전과 같다', () => {
     expect(bash(app('auto'), 'grep -rn research-workspace apps').kind).toBe('allow')

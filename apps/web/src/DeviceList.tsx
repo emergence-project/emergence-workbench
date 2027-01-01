@@ -8,6 +8,8 @@ import { relativeTime } from './format'
 import { plural, t } from './i18n'
 import { PhoneDeviceRows, usePhoneHere } from './PhoneLinks'
 import { qk } from './queries'
+import { flash } from './flash'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Switch } from './parts/SetRow'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
@@ -35,6 +37,8 @@ export function DeviceList() {
     ok: t('로그아웃', 'Sign out'), danger: true, kept: t('그 컴퓨터의 로그인은 그대로입니다.', 'The sign-ins on that computer are unchanged.'),
     run: (password) => secured(devicesApi.logout(x.name, password)),
   }).catch(() => undefined)
+  /** 목록에서 제거 (2027-01-01): 줄만 숨기므로 묻지 않고, 알림에서 되돌린다 (프로젝트의 「목록에서 제거」와 같은 방식) */
+  const remove = (x: Device) => run.mutate(() => devicesApi.remove(x.name), { onSuccess: () => flash(t(`「${x.label ?? x.name}」을(를) 목록에서 제거했습니다`, `Removed "${x.label ?? x.name}" from the list`), { label: t('되돌리기', 'Undo'), run: () => run.mutate(() => devicesApi.restore(x.name)) }) })
   const makeServer = () => void askPassword({
     title: t('이 기기를 서버로 정할까요?', 'Make this device the server?'), ok: t('서버로', 'Make server'), kept: t('서버는 그대로입니다.', 'The server is unchanged.'),
     hint: t('다른 컴퓨터가 이 기기에 알리는 데 쓸 새 열쇠를 만듭니다.', 'This makes a new key that other computers use to report to this device.'),
@@ -59,7 +63,7 @@ export function DeviceList() {
     <div className="setup set-rows dev-list" data-ui="기기 목록">
       {/* 칸 셋짜리 줄(setup-row)에 두면 글이 첫 칸(점 자리, 12px)에 들어가 한 글자씩 세로로 끊겼다 (11/27) */}
       {!d ? <p className={`setup-msg ${q.error ? 'error-text' : 'muted'}`}>{q.error ? t(`기기 목록을 읽지 못했습니다: ${q.error.message}`, `Could not read the device list: ${q.error.message}`) : t('읽는 중…', 'Reading…')}</p>
-        : d.devices.map((x) => <DeviceRow key={x.name} d={x} phoneHere={phoneHere} differs={versionDiffers(x, me)} onUpdate={d.server && canUpdateNow(x, me) ? () => run.mutate(() => devicesApi.update(x.name)) : undefined} onLogout={d.server && !x.this && !x.logout ? () => logout(x) : undefined} onCancel={d.server && !x.this && x.logout ? () => run.mutate(() => devicesApi.cancelLogout(x.name)) : undefined} busy={run.isPending} />)}
+        : d.devices.map((x) => <DeviceRow key={x.name} d={x} phoneHere={phoneHere} differs={versionDiffers(x, me)} onUpdate={d.server && canUpdateNow(x, me) ? () => run.mutate(() => devicesApi.update(x.name)) : undefined} onLogout={d.server && !x.this && !x.logout ? () => logout(x) : undefined} onCancel={d.server && !x.this && x.logout ? () => run.mutate(() => devicesApi.cancelLogout(x.name)) : undefined} onRemove={canRemove(x) ? () => remove(x) : undefined} busy={run.isPending} />)}
       <PhoneDeviceRows me={me?.label ?? me?.name ?? t('이 컴퓨터', 'This computer')} />
     </div>
     {d && !d.shared && <p className="muted set-desc">{t('개인 저장소와 맞추지 않아 이 컴퓨터만 보입니다.', 'Only this computer: no personal repository is synced.')}</p>}
@@ -139,6 +143,8 @@ export function canUpdateNow(d: Pick<Device, 'this' | 'online' | 'contract' | 'u
   const newer = !!d.build && d.build.ahead > 0 && d.build.behind === 0
   return !!d.waiting || (versionDiffers(d, me) && !newer)
 }
+/** 목록에서 제거할 수 있는 줄: 꺼진 다른 기기, 서버 빼고 (서버 removedDevices.ts의 removable과 같다) */
+export const canRemove = (d: Pick<Device, 'this' | 'server' | 'online'>): boolean => !d.this && !d.server && !d.online
 /** 기기 줄의 「대화 n개를 기다리는 중 · 언제부터」. 기다리는 대화가 0이면(막 끝남) 곧 다시 시작한다 (AppUpdate.tsx의 대기 줄과 같은 꼴) */
 export function waitingText(w: NonNullable<Device['waiting']>): string {
   return w.chats > 0
@@ -169,9 +175,16 @@ export function serverSkew(devices: Device[] | undefined): { name: string; serve
   return me?.version && sv?.version && versionDiffers(sv, me) ? { name: sv.label ?? sv.name, server: versionName(sv), here: versionName(me), gap: versionGap(sv) } : null
 }
 
-function DeviceRow({ d, phoneHere, differs, onUpdate, onLogout, onCancel, busy }: { d: Device; /** 폰에서 보고 있다 */ phoneHere?: boolean; differs?: boolean; onUpdate?: (() => void) | undefined; onLogout?: (() => void) | undefined; onCancel?: (() => void) | undefined; busy?: boolean }) {
+function DeviceRow({ d, phoneHere, differs, onUpdate, onLogout, onCancel, onRemove, busy }: { d: Device; /** 폰에서 보고 있다 */ phoneHere?: boolean; differs?: boolean; onUpdate?: (() => void) | undefined; onLogout?: (() => void) | undefined; onCancel?: (() => void) | undefined; onRemove?: (() => void) | undefined; busy?: boolean }) {
   const state = d.this ? t('켜짐 · 지금', 'On · now') : d.online ? t(`켜짐 · ${relativeTime(Date.parse(d.seen))}`, `On · ${relativeTime(Date.parse(d.seen))}`) : t(`꺼짐 · ${relativeTime(Date.parse(d.seen))}`, `Off · ${relativeTime(Date.parse(d.seen))}`)
   const name = d.online ? t('켜짐', 'On') : t('꺼짐', 'Off')
+  // 언제든 하는 관리는 ⋯ 안에 (디자인 기준 「카드 틀」, 2027-01-01 피드백). 지금 할 일인 「지금 업데이트」만 줄에 버튼으로 남는다
+  const menu: MoreItem[] = [
+    ...(onLogout ? [{ label: t('로그아웃', 'Sign out'), ui: '기기 로그아웃', onClick: onLogout }] : []),
+    // 걸어 둔 로그아웃은 서버를 다시 켜도 남으므로 잘못 건 것을 거둘 수 있게 (11/26). 로그아웃과 같은 자리
+    ...(onCancel ? [{ label: t('로그아웃 취소', 'Cancel sign-out'), ui: '기기 로그아웃 취소', disabled: busy, tip: t('그 컴퓨터가 아직 받지 않았으면 로그아웃하지 않습니다', 'If that computer has not received it yet, it will not sign out'), onClick: onCancel }] : []),
+    ...(onRemove ? [{ label: t('목록에서 제거', 'Remove from list'), ui: '기기 목록에서 제거', danger: true, divider: !!(onLogout || onCancel), disabled: busy, tip: t('그 컴퓨터의 로그인은 그대로입니다. 그 컴퓨터에서 앱을 다시 켜면 줄이 다시 나타납니다', 'The sign-ins on that computer stay. Its row comes back when the app runs there again'), onClick: onRemove }] : []),
+  ]
   return (
     <div className={`setup-row dev-row${d.online ? '' : ' off'}`} data-ui="기기 줄">
       <span className={`g ${d.online ? 'solved' : 'stopped'}`} role="img" aria-label={name} title={name} />
@@ -190,12 +203,10 @@ function DeviceRow({ d, phoneHere, differs, onUpdate, onLogout, onCancel, busy }
         {d.this && !d.server && <HelperPick />}
         {d.accounts.length > 0 && <div className="dev-accts" data-ui="기기 계정">{d.accounts.map((a, i) => <Tag key={i}>{accountName(a)}</Tag>)}</div>}
       </div>
-      {(onUpdate || onLogout || onCancel) && <div className="dev-acts">
+      {(onUpdate || menu.length > 0) && <div className="dev-acts">
         {/* 다른 기기에 보내는 「지금 업데이트」 (11/29): 그 기기의 「지금 다시 시작」과 같은 길이라 묻지 않고, 무엇이 끊기는지는 title에 (updateNowTitle. 긴 글이라 한 줄 툴팁은 화면 밖으로 잘린다) */}
         {onUpdate && <Button data-ui="기기 지금 업데이트" disabled={busy} onClick={onUpdate} title={updateNowTitle(!!d.server)}>{t('지금 업데이트', 'Update now')}</Button>}
-        {onLogout && <Button data-ui="기기 로그아웃" onClick={onLogout}>{t('로그아웃', 'Sign out')}</Button>}
-        {/* 걸어 둔 로그아웃은 서버를 다시 켜도 남으므로 잘못 건 것을 거둘 수 있게 (11/26). 로그아웃 버튼과 같은 자리 */}
-        {onCancel && <Button data-ui="기기 로그아웃 취소" disabled={busy} onClick={onCancel} data-tip={t('그 컴퓨터가 아직 받지 않았으면 로그아웃하지 않습니다', 'If that computer has not received it yet, it will not sign out')}>{t('로그아웃 취소', 'Cancel sign-out')}</Button>}
+        {menu.length > 0 && <MoreMenu ui="기기 메뉴" items={menu} />}
       </div>}
     </div>
   )

@@ -241,7 +241,8 @@ describe('중앙과 하위 대화', () => {
     // 메모리가 넉넉하면 여섯을 넘어도 열고, CPU가 바쁘면 하나까지만 (12/26)
     const studio = { free: 0.88, total: 64 * GB, cpus: 18, busy: 0.5 }
     expect(appRoom(6, 0, studio)).toEqual({ ok: true })
-    expect(appRoom(18, 0, studio)).toEqual({ ok: false, why: 'cap' })
+    expect(appRoom(26, 0, studio)).toEqual({ ok: true })
+    expect(appRoom(27, 0, studio)).toEqual({ ok: false, why: 'cap' })
     expect(appRoom(1, 0, { ...studio, busy: 0.95 })).toEqual({ ok: false, why: 'cpu' })
     expect(appRoom(0, 0, { ...studio, busy: 1 })).toEqual({ ok: true })
     expect(memLine(2, { free: 0.18, total: 32 * GB })).toBe('앱 고치기 2개 일함 · 남은 메모리 18%(5.8GB)')

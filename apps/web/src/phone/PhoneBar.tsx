@@ -19,7 +19,7 @@ import { ServerLink } from '../ServerLink'
 import type { Crumb } from '../TopBar'
 import { PhoneLine } from './lines'
 import { MakeSheet } from './MakeSheet'
-import { goBack, isRoot, routeProject, tabOf, useScreenBarNow, type TabKey } from './screen'
+import { goBack, isRoot, isTalk, routeProject, setBarSlot, tabOf, useScreenBarNow, type TabKey } from './screen'
 import { afterSheet, Sheet } from './Sheet'
 import { isAppNotice } from './turns'
 
@@ -32,6 +32,7 @@ export const homeDate = (now = new Date()): string =>
 /**
  * 폰의 머리줄 (12/26 사용자 승인). 두 가지뿐이다.
  * 탭의 첫 화면: 큰 이름 · 검색 · ＋ (홈만 ⚙). 안쪽 화면: 뒤로 · 이름 · ⋯. 관리의 오른쪽은 검색, 피드백의 오른쪽은 ＋(새 피드백)이다.
+ * 대화 화면은 이름과 ⋯ 사이에 대화의 단추(중앙의 「작업 현황」)가 더 있다: 대화의 머리줄을 이 한 줄에 합쳤다 (2027-01-02 사용자 승인).
  * 그 화면만의 일은 모두 ⋯ 시트에 있다: 화면이 주는 줄(screen.ts useScreenBar) · 목록 · 자세한 내용 · 메모 남기기.
  */
 export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight, onSearch, newFeedback }: {
@@ -67,6 +68,7 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
       {!root && <IconButton data-ui="뒤로" aria-label={t('뒤로', 'Back')} onClick={() => goBack(route)}>{Icon.back}</IconButton>}
       <b className="ph-bar-name" data-ui="위치 표시" title={name} {...heads}>{shown}</b>
       <ServerLink />
+      {isTalk(route) && <span className="ph-bar-slot" ref={setBarSlot} />}
       {root && <PhoneNewScreen />}
       {root ? <>
         {search}
@@ -81,7 +83,7 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
       {open === 'feedback' && newFeedback(() => setOpen(null))}
       {open === 'more' && <Sheet head={name} ui="더 보기 시트" onClose={() => setOpen(null)}>
         <div className="ph-menu">
-          {more.map((x, i) => <PhoneLine key={x.id ?? `${i}-${x.label}`} plain ui={x.ui ?? '더 보기 줄'} icon={x.lead} title={x.label} sub={x.desc} danger={x.danger} disabled={x.disabled}
+          {more.map((x, i) => <PhoneLine key={x.id ?? `${i}-${x.label}`} plain ui={x.ui ?? '더 보기 줄'} icon={x.lead} title={x.label} sub={x.desc ?? (x.disabled ? x.tip : undefined)} danger={x.danger} disabled={x.disabled}
             end={x.checked ? Icon.check : undefined} onClick={() => { setOpen(null); afterSheet(x.onClick) }} />)}
           <PhoneLine plain ui="메모 남기기" icon={Icon.memo} title={t('메모 남기기', 'Write a memo')} onClick={() => { setOpen(null); afterSheet(() => setOpen('memo')) }} />
         </div>

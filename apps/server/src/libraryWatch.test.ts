@@ -24,6 +24,8 @@ describe('라이브러리 파일 갈래', () => {
   it('공부 주제의 파일은 study (명세 181)', () => {
     expect(libraryPart(lib, path.join(lib, 'study/graph-theory.yaml'))).toBe('study')
     expect(libraryPart(lib, path.join(lib, 'study/notes.md'))).toBeNull()
+    expect(libraryPart(lib, path.join(lib, 'study/graph-theory/outputs/2026-12-20-slides/output.yaml'))).toBe('study')
+    expect(libraryPart(lib, path.join(lib, 'study/graph-theory/else.md'))).toBeNull()
   })
   it('기록은 점 폴더 .workbench/comments와 옛 자리 workbench/comments (명세 86)', () => {
     expect(libraryPart(lib, path.join(lib, '.workbench/comments/concept-a.md'))).toBe('records')

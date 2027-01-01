@@ -69,6 +69,10 @@ export function closeAsk(f: CloseFacts): { kind: 'ask'; summary: string; key: st
   }
 }
 
+/** pr_close의 판정 (agentPolicy.ts judgePr): 닫을 PR을 읽지 못했으면 막는다 (카드에 보일 것이 없다) */
+export const closeVerdict = (f: CloseFacts | undefined): ReturnType<typeof closeAsk> | { kind: 'deny'; reason: string; message: string } =>
+  f ? closeAsk(f) : { kind: 'deny', reason: t('이 대화에서는 PR을 닫지 않습니다', 'This conversation does not close pull requests'), message: 'Pull requests cannot be closed from this conversation. Tell the user which one should be closed and why.' }
+
 /** 사용자가 허락한 PR을 적는다 (by = 카드에 보인 대신한 PR: GitHub에 적는 번호도 카드에 보인 것만) */
 export const allowClose = (c: CloseMarks, f: CloseFacts): void => { c.closeOk = [...(c.closeOk ?? []).filter((x) => x.number !== f.pr.number), { number: f.pr.number, head: f.pr.head, ...(f.by && { by: f.by.number }) }] }
 

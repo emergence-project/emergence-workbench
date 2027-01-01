@@ -41,6 +41,11 @@ describe('제안 목록', () => {
     const name = new Map(items.map((x) => [x.id, x.after || '지움']))
     expect(sourceFlow('# 제목\n\n가 고침\n\n그대로\n\n끝 문단\n', items).map((p) => ('text' in p ? p.text : `[${name.get(p.id)}]`))).toEqual(['# 제목', '[가 고침]', '[지움]', '그대로', '[a 후]'])
   })
+  it('똑같은 문단이 여럿이면 제안이 적은 차례의 문단에 놓는다 (1/2)', () => {
+    const flow = (nth: number) => sourceFlow('가\n\n그림\n\n나\n\n그림\n', itemsOf([{ ...held('a', undefined, ''), before: '그림', after: '', twin: { nth, of: 2 } }], [])).map((p) => ('text' in p ? p.text : '[a]'))
+    expect(flow(0)).toEqual(['가', '[a]', '나\n\n그림'])
+    expect(flow(1)).toEqual(['가\n\n그림\n\n나', '[a]'])
+  })
   it('한 대화의 같은 차례에 낸 제안은 노트에 들어갔든 아니든 한 묶음이다', () => {
     const items = itemsOf([held('a', 'c1', '2026-12-27T08:30:00.000Z'), held('b', 'c2', '2026-12-27T08:30:00.000Z'), held('c', 'c2', '2026-12-27T08:31:00.000Z'), held('d', undefined, '')], [rv])
     expect(groupsOf(items).map((g) => g.items.map((x) => x.after))).toEqual([['a 후', '가 고침', '새 문단'], ['b 후', 'c 후'], ['d 후'], ['나 고침']])

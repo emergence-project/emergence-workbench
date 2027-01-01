@@ -35,7 +35,8 @@ export function libraryPart(lib: string, file: string): LibraryPart | null {
   if (top === 'figures') return 'figures'
   if (top === 'papers' || top === 'comments') return 'papers'
   // 공부 주제: 에이전트나 다른 창이 고치면 열린 공부 화면이 다시 읽는다 (명세 181)
-  if (top === 'study') return rel.length === 2 && file.endsWith('.yaml') ? 'study' : null
+  // 주제가 가진 작업물(study/<주제>/outputs/)도 그 화면이 보인다 (2027-01-01)
+  if (top === 'study') return (rel.length === 2 && file.endsWith('.yaml')) || (rel.length > 3 && rel[2] === 'outputs') ? 'study' : null
   if (UNWATCHED_TOP.has(top)) return null
   return file.endsWith('.md') ? 'concepts' : null
 }

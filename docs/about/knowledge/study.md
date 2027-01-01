@@ -24,6 +24,8 @@ code:
   - apps/web/src/useStudyMerge.tsx
   - apps/web/src/StudyActions.tsx
   - apps/web/src/StudyOutputs.tsx
+  - apps/web/src/StudyFile.tsx
+  - apps/server/src/studyOutputs.ts
   - apps/web/src/StudyReadAdd.tsx
   - apps/web/src/StudyAddTo.tsx
   - apps/web/src/StudyProblems.tsx
@@ -75,8 +77,10 @@ was: [ext-features/study, ext/study]
 - 공부 노트는 공부 안에서 열리고, 지식의 목록 · 지도 · 점검에는 나오지 않습니다. 에이전트가 자기가 쓴 문단을 고치거나 새 글을 더하면 바로 반영되고, 사용자의 문단은 제안으로 고칩니다. 다듬는 중인 수는 목차의 장 줄 오른쪽에 보입니다. 장에서 제거한 공부 노트는 목차 아래의 「장에 없는 공부 노트」에 남습니다.
 - 안정된 공부 노트는 ⋯ 「옮기기…」로 지식 라이브러리에 옮깁니다. 그러면 확인한 개념노트가 되고 장의 체크가 켜집니다. 알림에서 되돌릴 수 있습니다. 확인하지 않은 개념노트가 장에 있으면 같은 창에서 공부 노트로 돌릴 수 있습니다.
 - 지식에 있는 개념노트를 공부하며 고칠 때는 장의 노트 ⋯ 「공부 노트에서 수정」을 누릅니다. 같은 글의 사본이 공부 노트로 열리고, 반영하기 전까지 지식의 개념노트는 그대로입니다. 장에는 카드 하나가 「수정 중 · 지식에는 아직 반영 안 함」으로 보입니다. 사본의 ⋯ 「옮기기…」에서 바뀌는 글을 보고 「반영하고 확인함」을 누르면 개념노트가 새 글로 바뀌고, 사본은 휴지통으로 갑니다. 알림에서 되돌릴 수 있습니다. 사본을 만든 뒤 개념노트가 바뀌었으면 반영하지 않고 바뀐 글을 보입니다. 필요한 글을 사본에 옮기고 「바뀐 글을 확인했음」을 누르면 반영할 수 있습니다. 원래 개념노트를 지웠으면 사본은 「장에 없는 공부 노트」에 보이고, 장에서 「노트 쓰기」를 누르면 그 사본이 장에 이어집니다.
+- 「공부 노트와 작업물」의 노트 아래에는 그 장을 공부하며 만들거나 올린 파일을 카드로 둡니다. 누르면 앱 안에서 열립니다.
+- 공부하며 쓰는 파일은 공부 주제가 직접 가집니다. 이 칸에 파일을 끌어다 놓거나, ＋ 다음 「파일 올리기…」로 이 컴퓨터의 파일을 고릅니다. 파일 하나는 200MB까지입니다. 카드에 「이 공부 주제」라고 적히고, 누르면 공부 안에서 열려 프로젝트의 작업물처럼 보고 고칩니다. 이름이 같은 파일을 또 올려도 앞의 것을 덮지 않습니다.
+- ＋ 다음 「작업물 고르기…」는 이미 있는 것을 고르는 창입니다. 왼쪽에서 이 공부 주제나 프로젝트를 고르고 오른쪽의 카드를 훑습니다. 프로젝트의 작업물은 프로젝트에 그대로 있고 장은 가리키기만 합니다. 장에서 제거해도 파일은 남아 이 창에서 다시 고를 수 있습니다. 삭제한 작업물은 이름과 「작업물을 찾지 못했습니다」로 보입니다.
 - 공부한 개념을 지식에 넣고 싶으면 대화로 말합니다. 에이전트가 공부 노트에서 그 개념만 골라 새 공부 노트로 쓰고, 정리하던 노트는 그대로 둡니다. 지식에 이미 있는 개념이면 그 사본에 씁니다. 대화의 「지식에 넣을 노트」 줄이나 장의 노트를 누르면 노트가 가운데에, 그 대화가 오른쪽에 열립니다. 읽으면서 직접 고치거나 대화로 고쳐 달라고 하고, 노트 아래의 「지식에 넣기…」로 「노트 옮기기」 창을 엽니다. 거기서 「옮기고 확인함」을 눌러야 들어갑니다. 「넣지 않기」를 누르면 지식은 그대로이고 노트는 공부에 남습니다. 넣은 뒤 알림에서 「되돌리기」를 누르면 노트가 공부로 돌아오고, 대화의 줄도 다시 기다립니다.
-- 「공부 노트와 작업물」의 노트 아래에는 그 장을 공부하며 만든 그림 · 계산 결과 · 보고서를 둡니다. ＋ 다음 「작업물 고르기…」에서 프로젝트와 작업물을 고르면 카드로 보이고, 누르면 앱 안에서 열립니다. 작업물은 프로젝트에 그대로 있고 장은 가리키기만 합니다. 장에서 제거해도 작업물은 남고, 삭제한 작업물은 이름과 「작업물을 찾지 못했습니다」로 보입니다.
 - 「문제와 복습」에는 오늘 복습할 것, 문제 묶음, 틀린 문제가 있습니다. 「문제 추가」로 기출이나 과제를 적거나, 「에이전트에게 부탁」으로 문제를 받습니다. 에이전트가 낸 묶음에는 「에이전트가 냄」이 붙고, 부탁하지 않으면 내지 않습니다.
 - 문제는 하나씩 풉니다. 모양은 앱의 템플릿 다섯입니다: 고르기(맞는 것이 여럿이면 「여러 개 고르기」), O/X, 빈칸, 순서, 짧은 답. 어느 템플릿에나 그림 · 코드 · 식 · 표를 보이는 자료 칸을 답 위에 둘 수 있습니다. 에이전트는 템플릿을 고르고 내용만 채웁니다.
 - 답하기 전에는 정답과 풀이가 보이지 않습니다. 앱이 채점하고, 빈칸은 띄어쓰기와 대소문자를 가리지 않으며 틀림으로 나와도 「맞은 것으로」로 바로잡습니다. 짧은 답은 모범 답과 견주어 사용자가 「맞음」이나 「틀림」을 고릅니다.
@@ -94,8 +98,8 @@ was: [ext-features/study, ext/study]
 - 학습 목표와 할 일을 적을 때 Shift+Enter는 줄을 바꾸고 Enter는 다음으로 넘어갑니다. 닫지 않은 코드 블록과 `$$` 수식 안에서는 Enter도 줄을 바꿉니다. 주제 설명은 한 줄이 항목 하나이고, 코드 블록 · 표 · `$$` 수식은 윗줄의 항목에 이어집니다.
 - 공부한 날은 앱이 적습니다. 장의 상태를 읽는 중 · 끝으로 바꾸거나 장의 항목을 체크한 날입니다.
 - 이름 · 설명 · 목차를 고치는 사이 다른 곳에서 같은 주제를 저장했으면, 겹치지 않은 고침은 합쳐 저장합니다. 겹치면 병합 편집기를 열어 저장본과 내 초안을 견주고, 곳마다 고른 뒤 「저장」을 눌러야 저장합니다. 두 글을 언제 · 누가 고쳤는지는 이름 옆에 보이며, 커밋하지 않은 저장본은 누가 고쳤는지 알 수 없어 시각만 보입니다. 어느 쪽이 맞는지는 창 오른쪽의 대화에서 물을 수 있습니다. 충돌이 남은 다른 주제의 초안도 같은 창에서 ‹ ›로 넘기고, 제목을 누르면 이름과 남은 충돌 수를 봅니다. 고치던 글과 고른 것은 창을 닫거나 새로 고쳐도 남습니다. 다른 곳에서 삭제한 장은 저절로 되살리지 않습니다.
-- 주제 하나는 라이브러리의 `study/<id>.yaml` 한 파일입니다. 문제와 푼 기록은 그 옆의 `study/<id>.problems.yaml`에 있습니다. 전에 만든 책과 강의도 저마다 주제 하나로 열립니다. 앱이 모르는 칸은 지우지 않습니다.
-- 에이전트는 MCP 도구 `study_chapter`로 주제의 설명 · 자료 · 할 것과, 한 장의 학습 목표 · 읽을 것 · 할 일, 그 장의 노트마다 상태(없음 · 공부 노트 · 빈 틀 · 초안 · 확인함)를 읽습니다. 확인한 뒤 바뀐 노트는 초안으로 세고 그렇다고 적습니다. 읽을 것에 더한 노트는 이름과 주소를 함께 읽습니다. 읽기만 합니다. 주제의 초안과 고칠 안은 `study_propose`로 내고, 사용자가 화면에서 답합니다. 사용자가 부탁한 문제는 `study_problems_add`로 더합니다. 더하기만 할 수 있고, 있던 문제나 푼 기록은 고치지 못합니다. 라이브러리의 대화는 사용자가 지식에 넣자고 한 개념의 노트를 `study_note_ready`로 마련합니다. 공부 안에만 쓰고, 지식에 넣지는 못합니다.
+- 주제 하나는 라이브러리의 `study/<id>.yaml` 한 파일입니다. 문제와 푼 기록은 그 옆의 `study/<id>.problems.yaml`에, 주제가 가진 파일은 `study/<id>/outputs/`에 있습니다. 주제를 삭제해도 그 파일은 남고, 주제를 되살리면 다시 보입니다. 전에 만든 책과 강의도 저마다 주제 하나로 열립니다. 앱이 모르는 칸은 지우지 않습니다.
+- 에이전트는 MCP 도구 `study_chapter`로 주제의 설명 · 자료 · 할 것과, 한 장의 학습 목표 · 읽을 것 · 할 일, 그 장의 노트마다 상태(없음 · 공부 노트 · 빈 틀 · 초안 · 확인함)를 읽습니다. 확인한 뒤 바뀐 노트는 초안으로 세고 그렇다고 적습니다. 읽을 것에 더한 노트는 이름과 주소를 함께 읽습니다. 읽기만 합니다. 주제의 초안과 고칠 안은 `study_propose`로 내고, 사용자가 화면에서 답합니다. 사용자가 부탁한 문제는 `study_problems_add`로 더합니다. 더하기만 할 수 있고, 있던 문제나 푼 기록은 고치지 못합니다. 공부하며 만든 파일은 `output_add`에 공부 주제와 장을 적어 건네고, 그러면 그 장의 카드로 보입니다. 라이브러리의 대화는 사용자가 지식에 넣자고 한 개념의 노트를 `study_note_ready`로 마련합니다. 공부 안에만 쓰고, 지식에 넣지는 못합니다.
 ### 목적
 - 배우는 것을 주제마다 계획하고, 다음에 할 것과 진도를 잃지 않습니다.
 ### 의도
@@ -113,8 +117,6 @@ was: [ext-features/study, ext/study]
 - 공부 노트를 개념노트로 옮기는 것은 사용자만 합니다. 에이전트는 사용자가 말한 개념의 노트를 공부 안에 마련하기만 하고, 사용자가 그 노트를 읽고 넣습니다.
 - 학습 목표는 체크하지 않습니다. 장을 끝낼 때의 기준입니다.
 ### 결정
-- **공부를 회차마다 계획한다: 학습 목표와 읽을 것 · 개념노트 · 할 일 체크리스트. 사용자 결정 「회차별 계획」, 「공부의 출처도 등록」.** (2026-11-11)
-  - 출처: #423
 - **공부는 확장이 아니라 기본 기능이고, 레일의 라이브러리 아래에 네트워킹과 한 묶음으로 둔다(사용자 결정).** (2026-12-29)
   - 까닭: 공부는 라이브러리의 주목적이 아니면서 지식과 논문을 함께 쓴다.
   - 다시 볼 때: 공부를 거의 열지 않아 레일의 단추가 자리만 차지할 때.
@@ -150,6 +152,10 @@ was: [ext-features/study, ext/study]
   - 까닭: 문제마다 간격을 계산하는 방식(FSRS)보다 단순하고, 푼 기록을 남기므로 나중에 바꿀 수 있다.
   - 다시 볼 때: 오늘 복습할 것이 많이 쌓여 미루게 될 때.
   - 출처: 명세 181
+- **공부하며 만들거나 올린 파일은 공부 주제가 직접 가진다. 프로젝트의 작업물은 전처럼 가리키기만 한다. 파일은 장에 끌어 놓거나 「파일 올리기…」로 올리고, 있는 작업물은 프로젝트와 라이브러리를 훑으며 고른다(사용자 결정).** (2027-01-01)
+  - 까닭: 강의 슬라이드처럼 어느 프로젝트의 것도 아닌 파일은 장에 둘 수 없었다. 이름으로 찾는 창은 무엇이 있는지 모르면 고르기 어렵다.
+  - 다시 볼 때: 한 파일을 여러 주제나 프로젝트에서 함께 써야 할 때. 올린 파일이 커서 라이브러리 저장소가 무거워질 때.
+  - 출처: 2027-01-01 피드백과 시안의 사용자 결정
 - **문제는 대화의 카드가 아니라 따로 둔 문제 화면에서 풀고, 모양은 앱의 템플릿 다섯으로 정한다. 에이전트는 내용만 채운다. 옆의 대화는 막혔을 때 돕고, 틀렸을 때만 먼저 되묻는다(사용자 결정).** (2027-01-01)
   - 까닭: 문제와 푼 결과는 주제에 남고, 대화가 먼저 말하지 않아야 스스로 떠올릴 수 있다. 틀린 직후의 되묻기는 까닭을 스스로 찾게 한다. 모양이 정해져 있으면 문제마다 화면이 달라지지 않는다.
   - 다시 볼 때: 되묻기를 거의 늘 건너뛰거나, 대화를 닫고 풀 때.
@@ -171,8 +177,10 @@ was: [ext-features/study, ext/study]
 - Study notes open inside Study and do not show in the Knowledge list, map or checks. An agent's edits to its own paragraphs and its new text apply at once; the user's paragraphs change through suggestions. The number being polished shows at the right of the chapter row in the outline. A study note removed from its chapter stays under "Study notes in no chapter" below the outline.
 - Move a settled study note to the knowledge library with ⋯ "Move…". It becomes a reviewed concept note and its chapter is ticked. The notice can undo it. An unreviewed concept note in a chapter can go back to a study note in the same window.
 - To change a concept note of Knowledge while studying, use ⋯ "Edit in a study note" on the note in its chapter. A copy of the same text opens as a study note, and the concept note in Knowledge stays as it is until the copy is applied. The chapter keeps one card, marked "Editing · not in Knowledge yet". ⋯ "Move…" on the copy shows the text that changes; "Apply and mark reviewed" puts the new text into the concept note, and the copy goes to the trash. The notice can undo it. If the concept note changed after the copy was made, the copy is not applied and the changed text shows. Bring what you need into the copy and press "I have read the changes"; then it can be applied. If the concept note was deleted, the copy shows under "Study notes in no chapter", and "Write the note" in the chapter links that copy to the chapter.
+- Below the notes, "Study notes and outputs" holds the files made or uploaded while studying the chapter, as cards that open inside the app.
+- The study topic itself owns the files used for study. Drop a file on this section, or use ＋ and then "Upload a file…" to pick one on this computer, up to 200 MB each. Its card says "This study topic" and opens inside Study, where it is read and edited like a project's output. Uploading another file with the same name does not overwrite the first one.
+- ＋ and then "Pick an output…" picks something that is already there: choose this topic or a project on the left and look through the cards on the right. A project's output stays in its project and the chapter only points to it. Removing a file from the chapter keeps it, and it can be picked again in this window. A deleted output shows its name with "Output not found".
 - To put a concept you studied into Knowledge, say so in the conversation. The agent takes that one concept from your study notes and writes it as a new study note; the notes you wrote stay as they are. If Knowledge already has the concept, it writes in a copy. The line "Note for Knowledge" in the conversation, or the note in its chapter, opens the note in the middle with that conversation on the right. Read it, edit it yourself or ask for changes, then open the "Move note" window with "Put in Knowledge…" under the note. It goes in only when you press "Move and mark reviewed" there. "Do not put in" leaves Knowledge as it is, and the note stays in Study. "Undo" in the notice after a move brings the note back to Study, and the line in the conversation waits again.
-- Below the notes, "Study notes and outputs" holds the figures, results and reports made while studying the chapter. ＋ and then "Pick an output…" picks a project and one of its outputs, which then shows as a card and opens inside the app. The output stays in its project and the chapter only points to it. Removing it from the chapter keeps the output, and a deleted output shows its name with "Output not found".
 - Problems and review holds today's review, the problem sets and the wrong answers. "Add problem" takes past exam or homework problems, and "Ask an agent" gets new ones. Sets made by an agent say "By an agent", and an agent makes none unless asked.
 - Problems come one at a time, in one of the app's five templates: pick one (or several, when more than one is right), O/X, fill in the blank, put in order, and short answer. Any template can show a picture, code, a formula or a table above the answer. An agent picks the template and fills in only the content.
 - The right answer and explanation do not show before the user answers. The app grades. A blank ignores spaces and upper or lower case, and an answer marked wrong can be corrected to right. For a short answer, the user compares it with the model answer and picks Right or Wrong.
@@ -190,8 +198,8 @@ was: [ext-features/study, ext/study]
 - When writing a goal or a to-do, Shift+Enter breaks the line and Enter goes on to the next one. Inside an unclosed code block or `$$` math, Enter breaks the line too. In About this topic one line is one item, and a code block, table or `$$` math joins the item above.
 - The app records the days studied: a day when a chapter was set to reading or done, or an item of a chapter was ticked.
 - If the same topic was saved elsewhere while the name, description or outline was being edited, changes that do not overlap are saved together. If they overlap, the merge editor opens with the saved version and the draft, and nothing is saved until the user has picked for each place and pressed Save. Beside each name is when and by whom it was changed. A saved version that is not committed yet shows only the time. You can ask which side is right in the conversation on the right. Drafts of other topics that still conflict turn as files in the same window. The draft and the choices stay after closing the window or reloading. A chapter deleted elsewhere does not come back by itself.
-- One topic is one file `study/<id>.yaml` in the library. Problems and results are beside it in `study/<id>.problems.yaml`. Books and lectures made earlier each open as a topic. Fields the app does not know are kept.
-- With the MCP tool `study_chapter`, an agent reads a topic's description, references and lists, and one chapter's goals, readings and to-dos with the state of each note (missing, study note, empty, draft, checked). A note changed since the check counts as a draft and says so. Notes in the reading list come with their name and address. The tool only reads. It proposes drafts and changes with `study_propose`, and the user answers on the screen. Problems the user asked for go in with `study_problems_add`, which only adds and cannot change existing problems or results. In a library conversation it gets the note for a concept the user wants in Knowledge ready with `study_note_ready`. That writes inside Study only and cannot put anything in Knowledge.
+- One topic is one file `study/<id>.yaml` in the library. Problems and results are beside it in `study/<id>.problems.yaml`, and the files the topic owns are in `study/<id>/outputs/`. Deleting a topic keeps those files, and restoring it shows them again. Books and lectures made earlier each open as a topic. Fields the app does not know are kept.
+- With the MCP tool `study_chapter`, an agent reads a topic's description, references and lists, and one chapter's goals, readings and to-dos with the state of each note (missing, study note, empty, draft, checked). A note changed since the check counts as a draft and says so. Notes in the reading list come with their name and address. The tool only reads. It proposes drafts and changes with `study_propose`, and the user answers on the screen. Problems the user asked for go in with `study_problems_add`, which only adds and cannot change existing problems or results. An agent hands over a file made while studying with `output_add`, naming the topic and the chapter, and it shows as a card in that chapter. In a library conversation it gets the note for a concept the user wants in Knowledge ready with `study_note_ready`. That writes inside Study only and cannot put anything in Knowledge.
 ### Purpose
 - Plan what the user learns topic by topic, and never lose track of the next step and progress.
 ### Intent
@@ -209,8 +217,6 @@ was: [ext-features/study, ext/study]
 - Only the user moves a study note to concept notes. An agent only gets the note of a concept the user named ready inside Study, and the user reads it and puts it in.
 - Learning goals are not ticked. They are the standard for finishing a chapter.
 ### Decisions
-- **Plan study per session: learning goals and checklists of readings, concept notes and to-dos. The user's decisions "plan each session" and "register study sources".** (2026-11-11)
-  - Source: #423
 - **Study is a built-in feature, not an extension, and sits in the rail below the library, grouped with Networking (the user's decision).** (2026-12-29)
   - Why: Study is not the main purpose of the library, and it uses both knowledge and papers.
   - Revisit when: Study is hardly opened and its rail button only takes up space.
@@ -246,6 +252,10 @@ was: [ext-features/study, ext/study]
   - Why: It is simpler than computing an interval per problem (FSRS), and since results are kept it can change later.
   - Revisit when: So much piles up for today that reviews are put off.
   - Source: spec 181
+- **The study topic itself owns the files made or uploaded while studying. A project's outputs are still only pointed to. Files go in by dropping them on the chapter or with "Upload a file…", and existing outputs are picked by looking through the projects and the library (the user's decision).** (2027-01-01)
+  - Why: A file that belongs to no project, such as lecture slides, could not be put in a chapter. A window that searches by name is hard to use when the user does not know what is there.
+  - Revisit when: One file has to be shared by several topics or projects, or uploads make the library repository heavy.
+  - Source: the user's decision on app feedback and mockups on 2027-01-01
 - **Problems are solved on their own screen, not on a card in the conversation, in one of the app's five templates. An agent fills in only the content. The conversation beside it helps when the user is stuck, and speaks first only after a wrong answer (the user's decision).** (2027-01-01)
   - Why: The problems and results stay with the topic, and the user can recall alone when the conversation does not speak first. Asking back right after a mistake lets the user find the reason. With fixed templates the screen stays the same from problem to problem.
   - Revisit when: The question is skipped almost always, or the user solves with the conversation closed.

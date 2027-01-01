@@ -46,10 +46,11 @@ import { answerQuestions } from './agentChatsRun.js'
 import { refreshBranchFiles } from './branchFiles.js'
 import type { Wrote } from './recordOrigin.js'
 import { AgentChatsResume } from './agentChatsResume.js'
+import { seenWhole } from './prComment.js'
 
 /** 앱이 직접 받는 명령: 뒤에 아무 말도 없는 /usage */
 const USAGE_COMMAND = /^\/usage$/
-type AnswerMore = { note?: string; mode?: ChatMode; typed?: string | undefined; pressed?: true } // typed: 무거운 카드에 친 문장, pressed: 화면에서 누름
+type AnswerMore = { note?: string; mode?: ChatMode; typed?: string | undefined; seen?: string | undefined; pressed?: true } // typed: 무거운 카드에 친 문장, seen: 댓글 카드가 보인 글 (prComment.ts), pressed: 화면에서 누름
 /** 여는 길이 따로 적지 않았을 때, 길의 표시로 아는 연 쪽 (12/28). 댓글 · 검산 · 검토 · 옮기기는 사용자만 연다. 모르면 적지 않는다 */
 const openerOf = (l: { typed?: boolean; screen?: boolean; screenBy?: 'user'; comment?: unknown; asked?: unknown; converts?: unknown }): OpenedBy | undefined =>
   l.typed || l.screenBy || l.comment || l.asked || l.converts ? { kind: 'user' } : l.screen ? { kind: 'app' } : undefined
@@ -223,6 +224,7 @@ export class AgentChats extends AgentChatsResume {
     const it = c.items.find((x): x is Extract<ChatItem, { kind: 'ask' }> => x.kind === 'ask' && x.id === ask)
     if (it?.mockup) return answerMockup(c, it, a0, more, this.mockupOps())
     if (it?.questions) { answerQuestions(it, a0, more, this.asks); return wireOf(c) }
+    if (it && !it.answer && a0 !== 'deny') seenWhole(it, more.seen)
     // 무거운 카드 (12/9 할 일 31): 허락은 카드의 문장을 친 때만, 「늘」 없이 한 번. 친 문장은 카드의 허락 줄에 남긴다
     // 앱이 지울 것을 다 읽어 「삭제」 상자로 보인 카드(targets, 서버가 정함)는 「n개 삭제」 버튼 한 번으로 허락한다 (12/25 사용자 결정). 이때도 「늘」은 없다
     const typed = it?.heavy && !it.answer && a0 !== 'deny' ? heavyTyped(it.heavy, more.typed) : undefined

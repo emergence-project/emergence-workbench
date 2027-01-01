@@ -101,6 +101,21 @@ describe('앱 문서에서 답하기', () => {
     expect(f.made[0]!.text).toContain('비밀로 천천히')
     expect(f.made[0]!.text).toContain('공개해도 되는 한 문장')
   })
+  it('답을 전하는 말에 번호와 앱이 적는 줄이 있고, 그 줄을 그대로 넣으면 앱의 PR이 합쳐지기 전에도 올라간다', async () => {
+    const two = specText('승인 전.', { compare: COMPARED }).replace('- Q1. 무엇으로 할까요?\n  - 선택: 가 — 하나', '- Q1. 답 기다림\n- Q2. 답 기다림')
+    f.mainChanged(SPEC, two); f.g(f.root, 'fetch', '-q', 'origin'); f.g(f.root, 'merge', '-q', '--ff-only', 'origin/main')
+    a.talks.ask({ ...ASK, id: 'Q2', question: '언제 할까요?' })
+    await a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '가' }, { id: 'Q2', words: '비밀로 천천히' }] }); await settle(); await settle()
+    const told = f.made[0]!.text, lines = [`- Q1. 가 (${TODAY})`, `- Q2. 정함 (${TODAY})`]
+    for (const s of ['물음 Q1: 무엇으로 할까요?\n답: 가', '물음 Q2: 언제 할까요?\n답: 비밀로 천천히', ...lines.map((x) => `+ ${x}`), '앱이 따로 여는 PR', 'app_sync']) expect(told).toContain(s)
+    expect(told).not.toContain('그 글에 적었습니다')
+    // 이 폴더는 아직 앱의 PR을 받지 않았다
+    const file = path.join(f.root, SPEC), text = fs.readFileSync(file, 'utf8'), guard = () => refuseRawAsks(f.root, 'claude/none', a.talks)
+    expect(text).toContain('- Q1. 답 기다림\n- Q2. 답 기다림')
+    await guard()
+    fs.writeFileSync(file, text.replace('- Q1. 답 기다림\n- Q2. 답 기다림', lines.join('\n'))); await guard()
+    fs.writeFileSync(file, text.replace('- Q1. 답 기다림', `- Q1. 짐작한 문장 (${TODAY})`)); await expect(guard()).rejects.toThrow('Q1')
+  })
   it('선택지를 고르면 그 이름이 결과로 적힌다', async () => {
     await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await settle(); await settle()
     expect(f.onMain(SPEC)).toContain(`\n- Q1. 가 (${TODAY})\n`)

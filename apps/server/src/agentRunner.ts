@@ -46,6 +46,7 @@ import { attachKeeper } from './agentKeeper.js'
 import { claudeLink } from './agentKeeperClaude.js'
 import { type KeepState, type LineEnd, numbered, RENEW, shapeOf, toolsOf } from './agentKeep.js'
 import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
+import { renewedToolsHook, toolDefs } from './agentToolsRenewed.js'
 import type { ContextBreakdown } from '@rw/core/contract/agentChats'
 
 /** 묶은 앱이면 이 컴퓨터의 claude를 쓴다 (ask.ts의 claudeExecutable) */
@@ -73,6 +74,11 @@ type Sdk = {
   event?: { type?: string; delta?: { type?: string; text?: string } }
   rate_limit_info?: unknown; status?: string | null; compact_metadata?: { trigger?: string; pre_tokens?: number; post_tokens?: number }; tasks?: { ambient?: boolean }[]
   num_turns?: number; origin?: { kind?: string }
+  /**
+   * content에서 도구 사이에 쓴 글인 thinking 블록의 번호 (2027-01-02 피드백). Opus 5.5부터 도구 사이의 한두 문장보다 긴 글은 text가 아니라 thinking 블록으로 오고,
+   * 그 글은 원문이 아니라 서버가 줄인 요약이다. SDK의 타입에는 없다(@internal, 0.3.358). Claude Code가 적지 않으면 전처럼 생각으로 남는다
+   */
+  narration_block_indexes?: number[]
 }
 
 /**
@@ -103,8 +109,9 @@ export function eventsOf(m: Sdk, context?: number, compactWindow = AUTO_COMPACT_
     const sub = m.parent_tool_use_id ? { sub: true, by: { call: m.parent_tool_use_id, ...(m.message?.model && !m.message.model.startsWith('<') && { model: m.message.model }) } } : undefined
     const blocks = Array.isArray(m.message?.content) ? (m.message!.content as Block[]) : []
     const out: RunEvent[] = []
-    for (const b of blocks) {
+    for (const [i, b] of blocks.entries()) {
       if (b.type === 'text' && b.text) out.push({ type: 'text', text: b.text, ...sub })
+      else if (b.type === 'thinking' && b.thinking?.trim() && m.narration_block_indexes?.includes(i)) out.push({ type: 'text', text: b.thinking, ...sub })
       else if (b.type === 'thinking' && b.thinking?.trim() && !sub) out.push({ type: 'think', text: b.thinking })
       else if (b.type === 'tool_use' && b.name) out.push({ type: 'tool', tool: b.name, input: (b.input && typeof b.input === 'object' ? b.input : {}) as Record<string, unknown>, ...sub, ...(b.id && { id: b.id }) })
     }
@@ -307,12 +314,13 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     // 파일 쓰기 도구: 앱 고치기 대화와, 격리가 실제로 걸린 쓰는 프로젝트 대화에만 준다 (명세 136). 고칠 자리는 앱의 판정이 정한다 (agentResearchWrite.ts)
     const disallowedTools = [...(input.appChat || (input.fileWrites && !input.central && input.write !== 'read' && sandbox?.failIfUnavailable) ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined, undefined, { cwd: input.cwd, session, account: input.env?.CLAUDE_CONFIG_DIR }), ...(wall?.rules ?? [])]
     const mcp = mcpFor(input.appChat, input.central, input.chat)
+    const tools = await toolDefs(mcp)
     // 이어 연 세션: 첫 결과의 비용만 그 세션의 앞 값에서 잇는다. 그 뒤에 줄면 /clear다 (agentSpend.ts)
     let resumed = again ? again.state?.resumed : input.sessionId
     const use = input.keeper
     const link = use && claudeLink({
       root: use.root, ...(held && again && { attach: { keeper: held, from: again.from } }), ...(input.appChat && { onSpawned: yieldCpu }),
-      onOpen: (k) => use.opened(held ? { id: k.id, old: k.old, ack: (n) => k.ack(n), restBase: () => k.restBase(), detach: (quit) => k.detach(quit), caught: link!.caught } : k, shapeOf({ sandbox, disallowed: disallowedTools, soon: [use.guide, toolsOf(mcp), claudeExecutable() ?? bundledClaudeVersion()] }), (): KeepState => ({ ...unread.kept, notes: [...allowed], ...(resumed && { resumed }) })),
+      onOpen: (k) => use.opened(held ? { id: k.id, old: k.old, ack: (n) => k.ack(n), restBase: () => k.restBase(), detach: (quit) => k.detach(quit), caught: link!.caught } : k, shapeOf({ sandbox, disallowed: disallowedTools, soon: [use.guide, toolsOf(mcp), tools.map((x) => x.schema), claudeExecutable() ?? bundledClaudeVersion()] }), (): KeepState => ({ ...unread.kept, notes: [...allowed], ...(resumed && { resumed }) })),
     })
     if (link) input.signal.addEventListener('abort', () => { if (input.signal.reason === RENEW) link.cut() }, { once: true })
     const q = query({
@@ -353,6 +361,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
             { matcher: input.appChat ? [...FILE_WRITE_TOOLS, PLAN_TOOL].join('|') : PLAN_TOOL, hooks: [allowedHook(allowed)] },
           ],
           ...(notice && { PreToolUse: [notice.before], PostToolUseFailure: [notice.after] }),
+          // 이어 연 세션은 앱 도구의 옛 설명을 그대로 쓴다: 그 뒤 바뀐 것을 알린다 (1/2, agentToolsRenewed.ts)
+          ...(input.sessionId && { UserPromptSubmit: [{ hooks: [renewedToolsHook(MCP_NAME, tools, { sessionId: input.sessionId, resumeAt: input.resumeAt })] }] }),
           ...(input.anchor && { SessionStart: [{ matcher: 'compact', hooks: [anchorHook(input.anchor)] }] }),
         },
         // 하위 에이전트 안에서 물은 허락은 그 백그라운드 일에 잇는다 (agentJobs.ts)
@@ -403,7 +413,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         const zeroed = msg.type === 'result' && msg.total_cost_usd === 0 && (msg.is_error || msg.subtype !== 'success')
         const spent = zeroed ? 0 : msg.type === 'result' ? noteClaudeSpend(input.env?.CLAUDE_CONFIG_DIR, msg.session_id, msg.total_cost_usd, new Date(), resumed) : undefined
         if (spent !== undefined && !zeroed) resumed = undefined
-        if (msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
+        // 일하는 중에 넘긴 지시는 답이 아니라 잘 끝난 차례의 결과만 읽었다고 알린다 (agentInbox.ts Unread)
+        if (msg.type === 'result' ? msg.subtype === 'success' && !msg.is_error : msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.message?.usage) context = inputOf(msg.message.usage) + (msg.message.usage.output_tokens ?? 0)
         // 일 목록 읽기에서 오류가 나도 차례는 이어 간다 (보여 주기만을 위한 것)
         let seen: ReturnType<typeof jobs.see> = []

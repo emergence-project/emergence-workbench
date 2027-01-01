@@ -249,6 +249,32 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-notes + .st-outs { margin-top: var(--sp-2); }
 .st-read .doc-chip { max-width: 100%; }
 .st-out-gone { align-content: start; }
+/* 파일을 끌고 들어온 절: 내용을 가리지 않고 테두리와 한 줄만 (2027-01-01 시안) */
+.st-sec:has(> .st-drop) { position: relative; }
+.st-drop { position: absolute; inset: calc(-1 * var(--sp-2)); z-index: var(--z-menu); display: flex; align-items: center; justify-content: center; border: 2px dashed var(--primary); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 35%, transparent); pointer-events: none; }
+.st-drop > span { padding: var(--sp-2) var(--sp-4); border-radius: var(--r-md); background: var(--primary); color: var(--on-primary); }
+/* 작업물 추가 창: 왼쪽은 곳, 오른쪽은 훑는 카드 */
+.dialog.wide.st-browse { width: min(920px, 94vw); }
+.st-browse-in { display: grid; grid-template-columns: 210px minmax(0, 1fr); height: min(450px, 60vh); border-top: 1px solid var(--line); }
+.st-browse-places { min-height: 0; overflow: auto; padding: var(--sp-2) var(--sp-3) 0 0; border-right: 1px solid var(--line); }
+.st-browse-places > .st-cap { display: block; padding: var(--sp-2) var(--sp-2) var(--sp-1); }
+.st-browse-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-browse-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.st-browse-h { flex: none; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0 var(--sp-2) var(--sp-4); font-size: var(--fs-sm); }
+.st-browse-h > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-browse-h > input { flex: 0 1 180px; min-width: 0; height: var(--input-h); box-sizing: border-box; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); font: inherit; color: var(--text); }
+.st-browse-grid { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--sp-3); align-content: start; padding: var(--sp-1) var(--sp-2) var(--sp-3) var(--sp-4); }
+.st-browse-grid > .kcard.on { outline: 2px solid var(--text); outline-offset: -1px; }
+.st-browse-grid > .st-none { grid-column: 1 / -1; }
+@media (max-width: 640px) {
+  .st-browse-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 62vh; }
+  .st-browse-places { max-height: 132px; padding-right: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  .st-browse-h, .st-browse-grid { padding-left: 0; }
+}
+/* 주제가 가진 파일을 연 화면 (StudyFile.tsx) */
+.st-file-page { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.st-file-page > .output-tab { flex: 1; min-height: 0; }
+.st-file-back { flex: none; padding: var(--sp-2) var(--sp-4) 0; }
 .st-notes { display: flex; flex-direction: column; gap: var(--sp-2); }
 .st-note.missing { border-style: dashed; }
 .st-note-h { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }

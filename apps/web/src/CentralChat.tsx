@@ -12,6 +12,8 @@ import { qk } from './queries'
 import { go } from './router'
 import { useDismiss } from './useDismiss'
 import { needCount, useNotices } from './NoticeBell'
+import { usePhone } from './phoneLayout'
+import { Sheet } from './phone/Sheet'
 import { Button, TextButton } from './parts/Button'
 import { BoardError, boardShown, dockCards, hasTurn, RelatedSection, turnCount, useBoard } from './WorkBoard'
 import { WorkSection } from './WorkNote'
@@ -88,8 +90,9 @@ export const archiveErrorText = (why: string) => t(`보관한 대화를 불러�
  * 중앙의 작업 현황 (11/19 피드백 "뭐가 남아있고, 뭐가 정체되어 있는지", 12/23 명세 127): 작업 목록(WorkNote.tsx): 답할 것이 맨 위이고 맡긴 일도 여기에 있다.
  * 줄은 서버가 대화를 바꿀 때마다(차례 끝 · 허락 · CI · 합침 · 사용자 고름) 바로 바뀐다.
  * titled=false: 오른쪽 사이드바 머리줄이 이미 「작업 현황」이라 제목을 뺀다 (11/29)
+ * grouped: 폰의 시트에서는 세로선 대신 묶음 이름과 상자로 나눈다 (2027-01-02)
  */
-export function CentralBoard({ onPick, titled = true }: { onPick?(): void; titled?: boolean }) {
+export function CentralBoard({ onPick, titled = true, grouped }: { onPick?(): void; titled?: boolean; grouped?: boolean }) {
   const id = useCentralId(), chat = useChat(id ?? '', !!id).data
   const { rows, board, now, error } = useBoard(id)
   // 「앱 전체 n ›」 (2027-01-01 시안 A): 배지는 중앙이 맡긴 일만 세므로, 그 밖까지 모은 「내 차례」 화면으로 가는 길. 수는 알림 종과 같다
@@ -97,7 +100,7 @@ export function CentralBoard({ onPick, titled = true }: { onPick?(): void; title
   if (!chat) return null
   return <div className="cb-board" data-ui="작업 현황">
     {titled && <h3 className="cb-head">{t('작업 현황', 'Work status')}</h3>}
-    <WorkSection chat={chat.id} board={board} who="central" cards={dockCards(chat.items)} need={turnCount(chat, rows)} app={app} now={now} onPick={onPick} />
+    <WorkSection chat={chat.id} board={board} who="central" cards={dockCards(chat.items)} need={turnCount(chat, rows)} app={app} now={now} onPick={onPick} grouped={grouped} />
     <RelatedSection board={board} now={now} onPick={onPick} />
     {error ? <BoardError error={error} />
       : !hasTurn(chat) && !boardShown(board, now) && <span className="muted ac-hint">{t('아직 작업이 없습니다. 중앙에게 말하면 작업이 여기에 한 줄씩 보입니다', 'No work yet. Ask Central and each piece of work shows here as a row')}</span>}
@@ -111,7 +114,15 @@ export function CentralBoardButton({ narrowOnly }: { narrowOnly: boolean }) {
   const box = useRef<HTMLSpanElement>(null)
   // 줄 아래 허락 카드의 「아니요」 할 말을 적는 중이면 바깥을 눌러도 · Esc에도 닫지 않는다 (12/1 검토: 닫히면 적던 글이 사라졌다). 버튼을 다시 누르면 닫힌다
   const typing = () => [...(box.current?.querySelectorAll('.cb-ask textarea') ?? [])].some((el) => el instanceof HTMLTextAreaElement && el.value.trim() !== '')
-  useDismiss(open, box, () => { if (!typing()) setOpen(false) })
+  const phone = usePhone()
+  useDismiss(open && !phone, box, () => { if (!typing()) setOpen(false) })
+  // 폰은 아래에서 올라오는 시트로 (2027-01-02 사용자 승인 시안 phone-v2): 좁은 팝오버는 왼쪽이 화면 밖으로 나갔다. 버튼은 머리줄에 있고, 수는 내 차례만
+  if (phone) return <>
+    <Button className="ph-bar-work" on={open} data-ui="작업 현황 버튼" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+      {t('작업 현황', 'Work status')}{counts.turn > 0 && <span className="rail-count" aria-label={t(`내 차례 ${counts.turn}`, `Your turn: ${counts.turn}`)}>{counts.turn}</span>}
+    </Button>
+    {open && <Sheet ui="작업 현황 시트" head={t('작업 현황', 'Work status')} held={typing} onClose={() => setOpen(false)}><span className="cb-sheet" ref={box}><CentralBoard titled={false} grouped onPick={() => setOpen(false)} /></span></Sheet>}
+  </>
   return (
     <span className={`cb-pop-wrap${narrowOnly ? ' narrow-only' : ''}`} ref={box}>
       <Button sm on={open} data-ui="작업 현황 버튼" aria-expanded={open} onClick={() => setOpen(!open)}>

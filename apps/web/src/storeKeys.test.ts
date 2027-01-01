@@ -2,9 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-// 화면 파일을 읽어 오면 지식 그래프(sigma)도 딸려 온다: WebGL이 없는 테스트에서는 빈 것으로
-vi.mock('sigma', () => ({ default: class {} }))
-vi.mock('@sigma/node-image', () => ({ createNodeImageProgram: () => class {} }))
 import { tabOn } from './AboutPage'
 import { readOpened } from './conceptRecent'
 import { readHidden } from './elsewhereNews'

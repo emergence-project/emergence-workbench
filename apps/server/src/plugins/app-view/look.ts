@@ -63,16 +63,19 @@ export class AppEyes {
     if (this.closed) throw new WorkbenchError(503, t('앱이 닫히는 중입니다', 'The app is closing'))
     clearTimeout(this.timer)
     let late: NodeJS.Timeout | undefined
+    const ms = TOTAL_MS + q.steps.length * STEP_TOTAL_MS
+    const timeout = () => new Error(`timeout after ${ms / 1000}s, no answer from Chrome to: ${this.open?.chrome.pending.join(', ') || 'nothing asked'}`)
     try {
       // 예시 앱이 켜지는 시간은 찍는 시간에 넣지 않는다 (example.ts가 따로 잰다)
       if (this.example) await this.ready()
       const shown = this.shoot(q)
       shown.catch(() => { /* 시간이 다 된 뒤에 난 오류 */ })
-      return await Promise.race([shown, new Promise<never>((_ok, no) => { late = setTimeout(() => no(new Error('timeout')), TOTAL_MS + q.steps.length * STEP_TOTAL_MS) })])
+      return await Promise.race([shown, new Promise<never>((_ok, no) => { late = setTimeout(() => no(timeout()), ms) })])
     } catch (e) {
       if (e instanceof WorkbenchError) throw e
       await this.close()
-      throw new WorkbenchError(503, t('화면을 찍지 못했습니다. 한 번 더 해 보세요', 'The screen could not be captured. Try once more'))
+      // 화면의 글은 그대로 두고 까닭은 cause에 남긴다: CI 기록에서 시간 초과인지 크롬이 꺼진 것인지 가른다
+      throw Object.assign(new WorkbenchError(503, t('화면을 찍지 못했습니다. 한 번 더 해 보세요', 'The screen could not be captured. Try once more')), { cause: e })
     } finally {
       clearTimeout(late)
       if (this.open) { this.timer = setTimeout(() => void this.close(), this.idleMs); this.timer.unref() }

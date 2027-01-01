@@ -316,5 +316,7 @@ export function deviceKeyOk(headers: Record<string, string | string[] | undefine
   const k = headers[DEVICE_KEY_HEADER]
   if (typeof k !== 'string' || !k) return false
   const cfg = readServerConfig(dirs)
-  return !!cfg && cfg.machine === me && k.length === cfg.secret.length && timingSafeEqual(Buffer.from(k), Buffer.from(cfg.secret))
+  if (!cfg || cfg.machine !== me) return false
+  const got = Buffer.from(k), want = Buffer.from(cfg.secret)
+  return got.length === want.length && timingSafeEqual(got, want) // 글자 수가 아니라 바이트 길이로 견준다: 다르면 timingSafeEqual이 던진다
 }
