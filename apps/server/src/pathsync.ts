@@ -214,7 +214,7 @@ interface Card { sha: string; at: number; who: string; subject: string }
 const cardsOf = async (root: string, ...args: string[]): Promise<Card[]> =>
   lines(await git(root, ['log', '--format=%H%x00%at%x00%an <%ae>%x00%s', ...args])).map((l) => { const [sha = '', at, who = '', subject = ''] = l.split('\0'); return { sha, at: Number(at), who, subject } })
 
-/** 합친 글의 커밋 제목 끝에 붙는 말 */
+/** 합친 글의 커밋 글 맨 끝에 붙는 말. 본문이 있으면 제목이 아니라 본문 끝이다 (그때 제목은 올린 커밋과 같아 looksOwn은 그대로 맞는다) */
 const MERGED_NOTE = ' (merged with GitHub)'
 
 /**
@@ -226,8 +226,8 @@ const MERGED_NOTE = ' (merged with GitHub)'
 export async function lostMerge(root: string, base: string, up: string, f: string): Promise<boolean> {
   const now = await blobOf(root, 'HEAD', f)
   if (!now) return false
-  for (const c of await cardsOf(root, `${base}..HEAD`, '--', f)) {
-    if (!c.subject.endsWith(MERGED_NOTE)) continue
+  // 표시는 제목 끝이나 본문 끝에 있다: 커밋 글의 어느 줄이든 그 줄 끝에서 찾는다 (basic: 괄호를 글자로 읽는다)
+  for (const c of await cardsOf(root, '--basic-regexp', `--grep=${MERGED_NOTE}$`, `${base}..HEAD`, '--', f)) {
     const before = await blobOf(root, `${c.sha}^`, f), merged = await blobOf(root, c.sha, f), there = await blobOf(root, up, f)
     if (!before || !merged || (there && await undoes(root, before, merged, there))) continue
     const older = [await blobOf(root, base, f), ...await versionsOf(root, base, `${c.sha}^`, f)].includes(now)

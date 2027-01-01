@@ -4,9 +4,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PathSyncError, pendingPaths, publishPaths } from './pathsync.js'
+import { commitAgentWrite } from './agentCommit.js'
 import { buildApp } from './app.js'
+import { writeAtomic } from './fsutil.js'
 import { autoPull, mergeDiverged, syncNow } from './gitsync.js'
 import { withRepoLock } from './repoLock.js'
+import { collectWrites } from './writeLog.js'
 
 let tmp: string
 beforeAll(() => { tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-pathsync-')) })
@@ -513,6 +516,27 @@ describe('정한 경로만 GitHub에 올리기', () => {
     write(mac, a, old)
     expect(await send()).toMatchObject({ pushed: true })
     expect(up()).toBe(old.trim())
+  })
+
+  // 합치기 표시는 커밋 글의 맨 끝에 붙어, 본문이 있으면 제목에 없다 (2027-01-01)
+  const byMessage = (message: string) => (mac: string, file: string, text: string) => { write(mac, file, text); return publishPaths(mac, PATHS, { message, adopt: true, merge: true }) }
+  it.each([
+    ['plain', '본문이 없는 글', byMessage('Add comments'), 'Add comments (merged with GitHub)'],
+    ['body', '본문이 있는 글', byMessage('Add comments\n\nWhy\nRestores: abc'), 'Add comments\n\nWhy\nRestores: abc (merged with GitHub)'],
+    ['agent', '에이전트의 작은 고침', (mac: string, file: string, text: string) => commitAgentWrite(mac, collectWrites(() => writeAtomic(path.join(mac, file), text)).writes, 'claude', 'fix', ['typo']), 'Claude: fix\n\nSmall-Fix: typo (merged with GitHub)'],
+  ])('합치기 커밋을 글의 꼴과 상관없이 알아보아, 합치기 전 글이 다시 저장되면 알리고 이어 고친 글은 올린다 (%s: %s)', async (name, _what, send, saved) => {
+    const { remote, mac, cloud } = setup(`note-${name}`)
+    g(mac, 'config', 'grep.patternType', 'perl') // 사용자의 git 설정이 표시의 괄호를 다르게 읽지 않게
+    const a = 'workbench/comments/a.md', body = '1\n2\n3\n4\n5\n6\n', old = `맨 위\n${body}`
+    write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    fs.appendFileSync(path.join(cloud, a), '클라우드\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    expect(await send(mac, a, old)).toMatchObject({ pushed: true, merged: [a], adopted: false })
+    expect(g(mac, 'log', '-1', '--format=%B')).toBe(saved)
+    expect(await send(mac, a, `${old}클라우드\n끝\n`)).toMatchObject({ pushed: true })
+    await expect(send(mac, a, old)).rejects.toThrow(/다른 곳의 고침을 지울 수 있어.*a\.md/)
+    expect(g(remote, 'show', `main:${a}`)).toBe(`${old}클라우드\n끝`)
+    expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(old)
   })
 
   it('합쳐 올린 글을 이어서 고치거나, 합쳐진 다른 곳의 줄을 고친 것은 멈추지 않고 올린다', async () => {
