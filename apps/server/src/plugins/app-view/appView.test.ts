@@ -25,7 +25,8 @@ const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-appview-t
 process.env.TMPDIR = tmp
 const ends: (() => Promise<unknown>)[] = []
 afterEach(async () => { for (const end of ends.splice(0).reverse()) await end() })
-afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
+// 끝나는 크롬이 아직 프로필에 쓰고 있을 수 있다: 비워질 때까지 다시 지운다
+afterAll(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
 /** fetch는 cookie · host를 마음대로 적지 못해 http로 부른다 */
 const call = (door: Door, method: string, url: string, headers: Record<string, string> = { cookie: `${VIEW_COOKIE}=${door.token}` }) => new Promise<{ status: number; body: string; headers: http.IncomingHttpHeaders }>((ok, no) => {
