@@ -15,7 +15,7 @@ import { maskSecrets } from '../mcpCentralRead.js'
 import { tailnetHost } from '../phone.js'
 import { fromDevice } from '../serverRelay.js'
 import { FarTerminals } from '../terminalFar.js'
-import { folderFor, foreground, loadPty, messageOf, openShell, openSsh, sshHost, startDir, TermBack, TermLog } from '../terminal.js'
+import { folderFor, foreground, loadPty, messageOf, openShell, openSsh, sshHost, startDir, TermBack, TermLog, type SshTarget } from '../terminal.js'
 import { RunWatch, shellWaits, type RunFor } from '../terminalRun.js'
 import { WorkbenchError } from '../workbench.js'
 import { startRoot } from '../workFolder.js'
@@ -62,8 +62,8 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
   const list = (): C.TerminalShells => ({
     shells: [...shells.values()].sort((a, b) => a.started.localeCompare(b.started)).map((s) => ({ id: s.id, ...(s.rid && { rid: s.rid }), cwd: s.cwd, started: s.started, ...(s.device && { device: s.device }), ...foreground(s.proc.process, s.shell) })),
   })
-  /** 고른 기기의 ssh 주소. 갈 수 없으면 그 까닭 */
-  const sshTo = async (name: string): Promise<{ host: string; label: string; failed: string } | string> => {
+  /** 고른 기기의 ssh 주소와 계정 이름. 갈 수 없으면 그 까닭 */
+  const sshTo = async (name: string): Promise<SshTarget & { label: string } | string> => {
     if (process.platform === 'win32') return t('이 컴퓨터에서는 다른 기기의 터미널을 열 수 없습니다', 'Terminals on other devices do not open from this computer')
     const d = (await ctx.devicesNow?.())?.devices.find((x) => x.name === name && !x.this)
     // 예제 모드의 지어낸 기기는 실제 Tailscale에서 찾지 않는다
@@ -71,7 +71,11 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
     const host = d && sshHost(d.name, readServerConfig([ctx.opts.backup?.dir, ctx.opts.personalDir]), found)
     if (!host) return t('그 기기를 찾지 못했습니다. 설정 › 서버의 기기 목록을 확인하세요', 'That device was not found. Check the device list in Settings › Server')
     const label = d.label ?? d.name
-    return { host, label, failed: t(`${label}에 접속하지 못했거나 연결이 끊겼습니다. 그 맥의 시스템 설정 › 일반 › 공유에서 「원격 로그인」이 켜져 있는지 보세요. Enter를 누르면 닫습니다.`, `Could not connect to ${label}, or the connection was lost. Check that Remote Login is on in System Settings › General › Sharing on that Mac. Press Enter to close.`) }
+    const own = t(`위의 ssh 줄에서 @ 앞이 ${label}의 계정 이름인지`, `Check that the name before @ in the ssh line above is an account on ${label}`)
+    // 그 기기의 앱이 옛 버전이면 계정 이름을 모른다
+    const old = d.login ? '' : t(` ${label}의 앱을 업데이트하면 계정 이름을 저절로 맞춥니다.`, ` Updating the app on ${label} sets the account name for you.`)
+    const denied = t(`${label}에 닿았지만 로그인이 거절됐습니다. ${own}, 이 컴퓨터의 ssh 공개 열쇠가 그 계정의 ~/.ssh/authorized_keys에 있는지 보세요.${old} Enter를 누르면 닫습니다.`, `${label} answered but refused the login. ${own}, and that this computer's ssh public key is in ~/.ssh/authorized_keys of that account.${old} Press Enter to close.`)
+    return { host, label, ...(d.login && { login: d.login }), denied, failed: t(`${label}에 접속하지 못했거나 연결이 끊겼습니다. 그 맥의 시스템 설정 › 일반 › 공유에서 「원격 로그인」이 켜져 있는지 보세요. Enter를 누르면 닫습니다.`, `Could not connect to ${label}, or the connection was lost. Check that Remote Login is on in System Settings › General › Sharing on that Mac. Press Enter to close.`) }
   }
   const onlyHere = (req: FastifyRequest) => { if (!fromHere(req)) throw new WorkbenchError(403, remoteReason()) }
 
@@ -191,7 +195,7 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
       else {
         const cwd = startDir(folderFor(rid, { appRoot: startRoot(ctx.opts.appRepo?.root, ctx.registry.workFolder), repoPath: ctx.repoPath }))
         try {
-          s = { id: randomUUID(), ...(rid && { rid }), ...(far && { device: far.label }), cwd: far ? os.homedir() : cwd, ...(far ? openSsh(pty, far.host, far.failed, size) : openShell(pty, cwd, size)), started: new Date().toISOString(), heard: Date.now(), log: new TermLog(), back: new TermBack(), ...(!far && { cloud: new CloudWatch() }), screens: new Set() }
+          s = { id: randomUUID(), ...(rid && { rid }), ...(far && { device: far.label }), cwd: far ? os.homedir() : cwd, ...(far ? openSsh(pty, far, size) : openShell(pty, cwd, size)), started: new Date().toISOString(), heard: Date.now(), log: new TermLog(), back: new TermBack(), ...(!far && { cloud: new CloudWatch() }), screens: new Set() }
         } catch (e) {
           return fail(t(`셸을 열지 못했습니다: ${messageOf(e)}`, `Could not start the shell: ${messageOf(e)}`))
         }

@@ -39,6 +39,9 @@ export class Inbox<T> implements AsyncIterable<T> {
  * SDK는 일하는 중에 넘긴 지시를 inbox에서 곧바로 가져가 제 줄에 둔다. 그래서 그 차례를 멈추거나 실패해 닫으면
  * inbox에는 남은 것이 없는데 지시는 읽히지 않고 사라졌다. 넘길 때 uuid를 붙이고, 주 에이전트의 답이 그 uuid를
  * 읽었다고 알리면(user_message_uuids) 지운다. 닫힐 때 남은 것을 앱이 「다음에 보냄」으로 되돌린다.
+ * 사용자의 말로 연 차례는 첫 답에만 uuid를 붙인다. 그 차례가 일하는 중에 읽은 지시는 차례 끝의 결과에만 적혀 온다(sdk.d.ts의 user_message_uuids).
+ * 그래서 잘 끝난 결과도 읽는다: 답만 보던 때에는 이미 답한 말이 남아, 에이전트를 닫을 때 새 차례로 한 번 더 갔다 (1/2 피드백).
+ * 실패하거나 멈춘 차례의 결과는 읽지 않는다: 답하지 못한 말일 수 있어 「다음에 보냄」으로 되돌린다.
  * 답에 uuid를 붙이지 않는 옛 Claude Code면(한 번도 본 적 없으면) 아무것도 되돌리지 않는다 (같은 지시를 두 번 보내지 않게).
  */
 export class Unread<T, U extends string = string> {

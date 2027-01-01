@@ -48,12 +48,14 @@ describe('기기의 Tailscale 주소', () => {
 })
 
 describe.skipIf(process.platform === 'win32' || !pty)('ssh로 들어가는 터미널', () => {
-  const start = async (ssh: string) => {
-    program('ssh', ssh)
+  /** user = ssh -G가 알리는 계정 이름 (~/.ssh/config에 정한 것이 없으면 이 컴퓨터의 이름) */
+  const start = async (ssh: string, login?: string, user = os.userInfo().username) => {
+    program('ssh', `[ "$1" = -G ] && { echo "user ${user}"; exit 0; }\n${ssh}`)
     vi.stubEnv('PATH', `${dir}:${process.env.PATH ?? ''}`)
+    vi.stubEnv('TMPDIR', fs.mkdtempSync(path.join(dir, 'tmp-')))
     const mod = await loadPty()
     if (typeof mod === 'string') throw new Error(mod)
-    const { proc } = openSsh(mod, 'laptop.example', 'COULD NOT CONNECT', { cols: 80, rows: 24 })
+    const { proc } = openSsh(mod, { host: 'laptop.example', ...(login && { login }), failed: 'COULD NOT CONNECT', denied: 'LOGIN REFUSED' }, { cols: 80, rows: 24 })
     const seen = { out: '', code: null as number | null }
     proc.onData((d) => { seen.out += d })
     proc.onExit((e) => { seen.code = e.exitCode })
@@ -74,5 +76,36 @@ describe.skipIf(process.platform === 'win32' || !pty)('ssh로 들어가는 터�
     expect(seen.code).toBeNull()
     proc.write('\r')
     await expect.poll(() => seen.code, { timeout: 10_000 }).toBe(255)
+    await expect.poll(() => fs.readdirSync(os.tmpdir())).toEqual([]) // 오류 글을 적던 임시 폴더
+  })
+  const args = 'echo "args:$*"; exit 0'
+  it('그 기기가 알린 계정 이름으로 들어간다', async () => {
+    const { seen } = await start(args, 'far-user')
+    await expect.poll(() => seen.code, { timeout: 10_000 }).toBe(0)
+    expect(seen.out).toContain('ssh far-user@laptop.example')
+    expect(seen.out).toContain('-l far-user -- laptop.example')
+  })
+  it('~/.ssh/config에 그 기기의 계정을 정해 두었으면 그것을 쓴다', async () => {
+    const { seen } = await start(args, 'far-user', 'from-config')
+    await expect.poll(() => seen.code, { timeout: 10_000 }).toBe(0)
+    expect(seen.out).toContain('-l from-config -- laptop.example')
+  })
+  it('계정 이름을 모르거나 이름으로 쓸 수 없는 글이면 이 컴퓨터의 이름으로 들어간다', async () => {
+    for (const login of [undefined, '-oProxyCommand=x', 'a b']) {
+      const { seen } = await start(args, login)
+      await expect.poll(() => seen.code, { timeout: 10_000 }).toBe(0)
+      expect(seen.out).toContain(`-l ${os.userInfo().username} -- laptop.example`)
+    }
+  })
+  it('로그인이 거절되면 닿지 못한 것과 다르게 알리고, ssh의 글도 그대로 보인다', async () => {
+    const { seen } = await start('echo "far-user@laptop.example: Permission denied (publickey)." >&2; exit 255', 'far-user')
+    await expect.poll(() => seen.out, { timeout: 10_000 }).toContain('LOGIN REFUSED')
+    expect(seen.out).toContain('Permission denied (publickey)')
+    expect(seen.out).not.toContain('COULD NOT CONNECT')
+  })
+  it('암호를 한 번 틀린 뒤 들어갔다가 끊긴 것은 거절이 아니다', async () => {
+    const { seen } = await start('echo "Permission denied, please try again." >&2; echo "client_loop: send disconnect: Broken pipe" >&2; exit 255')
+    await expect.poll(() => seen.out, { timeout: 10_000 }).toContain('COULD NOT CONNECT')
+    expect(seen.out).not.toContain('LOGIN REFUSED')
   })
 })

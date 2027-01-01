@@ -26,8 +26,8 @@ import { AgentEditStore, type PendingEdit, type StoreData } from './agentEditsSt
 export { AgentEditStore, type PendingEdit } from './agentEditsStore.js'
 
 // 대상 노트를 읽고 쓰는 것은 agentEditTarget.ts에 있다
-import { noteRow, readTarget, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
-export { keepChecked, readTarget, targetFile, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
+import { noteRow, nowAt, readTarget, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
+export { keepChecked, nowAt, readTarget, targetFile, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
 
 /** 노트는 주제 폴더 사이를 옮겨도 같은 key (notes/<노트>/의 경로) */
 export const targetKey = (t: EditTarget): string => (t.kind === 'concept' ? `concept:${t.id}` : t.kind === 'task' ? `task:${t.rid}:${t.id}` : `note:${t.rid}:${canonicalNoteFile(t.file)}`)
@@ -176,8 +176,8 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   const from = body.trim() ? st.text : head
   const hold = settled || forced === null ? holdHumanEdits(st.text, next, null)
     : mine?.size || forced.size ? holdHumanEdits(from, next, new Set([...(mine ?? []), ...forced])) : null
+  if (hold) next = hold.applied
   if (hold?.held.length) {
-    next = hold.applied
     // 카드의 이유: 바꾸기 전 글과 바꾼 글이 모두 맞는 고침, 없으면(앞 고침이 만든 글을 다시 고침) 바꾼 글만 맞는 고침. 빈 글(지움)은 어느 글에나 들어 있으므로 바꾼 글만으로는 견주지 않는다
     const near = (a: string, b: string) => a.includes(b.trim()) || b.includes(a)
     const reasonOf = (h: { before: string; after: string }) => {
@@ -379,7 +379,7 @@ export function reviewOf(io: TargetIo, store: AgentEditStore, key: string): Revi
   const hunks = diffBlocks(baseBlocks, curBlocks)
   if (!hunks.length) { store.update((d) => { d.pending = d.pending.filter((x) => x.key !== key) }); return null }
   const record = recordOf(io, p.target, st.title)
-  return { key, target: p.target, title: st.title, hash: st.hash, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hunks: withReasons(withContext(withSections(hunks, baseBlocks, curBlocks), curBlocks), p.reasons), bundles: bundlesOf(p, hunks), ...(record && { record }) }
+  return { key, target: nowAt(io, p.target), title: st.title, hash: st.hash, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hunks: withReasons(withContext(withSections(hunks, baseBlocks, curBlocks), curBlocks), p.reasons), bundles: bundlesOf(p, hunks), ...(record && { record }) }
 }
 
 /** 바뀐 곳마다 그 글을 쓸 때 남긴 이유 (바꾼 글이 그 바뀐 곳에 들었거나, 여러 문단을 바꾼 글에 그 바뀐 곳이 든 것 가운데 가장 최근) */
@@ -508,7 +508,7 @@ export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, r
         const q = withInfoOf(p, st.text)
         const base = carryUserEdits(q, st.text)?.base ?? q.base
         const hunks = diffBlocks(splitBlocks(base), splitBlocks(st.text))
-        if (hunks.length) v = { key: p.key, target: p.target, title: st.title, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hash: st.hash, hunks, bundles: bundlesOf(followed(q, st.text), hunks) }
+        if (hunks.length) v = { key: p.key, target: nowAt(io, p.target), title: st.title, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hash: st.hash, hunks, bundles: bundlesOf(followed(q, st.text), hunks) }
       } else v = reviewOf(io, store, p.key)
     } catch { continue }
     if (!v) continue
@@ -522,5 +522,6 @@ export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, r
   for (const x of new Map(suggestions.filter((s) => s.add).map((s) => [s.key, s])).values()) {
     try { suggestions = relocate(suggestions, x.key, readTarget(io, x.target, false, true).text) } catch { /* 지워진 노트의 제안은 그대로 */ }
   }
-  return { reviews: reviews.sort((a, b) => a.since.localeCompare(b.since)), attempts: d.attempts.filter((a) => inScope(a.target)).sort((a, b) => a.at.localeCompare(b.at)), suggestions: inWrittenOrder(suggestions) }
+  const placed = <T extends { target: EditTarget }>(x: T): T => ({ ...x, target: nowAt(io, x.target) })
+  return { reviews: reviews.sort((a, b) => a.since.localeCompare(b.since)), attempts: d.attempts.filter((a) => inScope(a.target)).sort((a, b) => a.at.localeCompare(b.at)).map(placed), suggestions: inWrittenOrder(suggestions).map(placed) }
 }
