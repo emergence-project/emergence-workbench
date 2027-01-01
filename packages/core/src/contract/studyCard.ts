@@ -49,7 +49,7 @@ export type StudyKeepNote = z.infer<typeof StudyKeepNote>
 /**
  * 카드. book이 없으면 새 주제의 초안이다. from = 시작한 프로젝트. base = 있는 주제의 안을 낼 때의 목차.
  * note가 있으면 주제의 안이 아니라 지식에 넣을 노트다 (명세 175 PR 4): book의 공부 노트이고 draft는 비어 있다. 답은 그 노트 화면의 하단 띠에서 한다.
- * answer: created 만듦(made = 주제 id) · changed 적용함 · moved 지식에 넣음 · dropped 버림(노트면 넣지 않음) · withdrawn 새 안이나 그만두기로 닫음. 없으면 기다리는 중이고 아무것도 쓰지 않았다. told = 답을 대화에 전함
+ * answer: created 만듦(made = 주제 id) · changed 적용함 · moved 지식에 넣음 · dropped 버림(노트면 넣지 않음) · withdrawn 새 안이나 그만두기로 닫음(노트면 확인 없이 공부를 떠남). 없으면 기다리는 중이고 아무것도 쓰지 않았다. told = 답을 대화에 전함
  */
 export const StudyCard = z.object({
   kind: z.literal('study'), at: z.string(), id: z.string(), book: z.string().optional(), title: z.string(), from: z.string().optional(),

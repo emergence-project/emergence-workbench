@@ -140,6 +140,52 @@ it('있는 공부 노트는 그것을 쓰고, 다른 대화가 다시 마련하�
   expect(talks).toMatchObject([{ card: { title: 'New again' } }])
 })
 
+it('「확인함」이 있을 때만 넣은 것으로 본다. 주제를 지워 공부 노트가 아니게 된 노트는 그냥 닫힌다', async () => {
+  const s = await setup(), chat = await s.open(), answers = async () => (await s.cards(chat)).map((x) => x.answer)
+  const a = await s.ready(chat, { title: 'Dual graph', chapter: 1 })
+  await s.ready(chat, { title: 'Face', chapter: 1 })
+  s.fill(a.id, 'Swap faces and vertices.\n')
+  await s.move(a.id, KNOW)
+  // 넣은 뒤 다른 곳에서 글을 고쳐도 넣은 것이다
+  s.fill(a.id, 'Edited later.\n')
+  expect(await s.keeps()).toHaveLength(1)
+  expect(await answers()).toEqual(['moved', undefined])
+  fs.rmSync(path.join(s.lib, 'study/graph.yaml'))
+  expect(await s.keeps()).toEqual([])
+  expect(await answers()).toEqual(['moved', 'withdrawn'])
+})
+
+it('읽지 못한 노트의 줄은 기다리는 그대로 두고, 나머지 줄은 보인다. 다시 읽히면 이어진다', async () => {
+  const s = await setup(), chat = await s.open(), file = (id: string) => path.join(s.lib, `${id}.md`)
+  const a = await s.ready(chat, { title: 'Dual graph', chapter: 1 }), b = await s.ready(chat, { title: 'Planar graph', chapter: 1 })
+  await s.ready(chat, { title: 'Face', chapter: 1 })
+  const was = fs.readFileSync(file(a.id), 'utf8'), all = ['Dual graph', 'Planar graph', 'Face'], titles = async () => (await s.keeps()).map((x) => x.card.title)
+  for (const broken of ['---\ntitle: [a\nstudy_note: graph\n---\nx\n', '---\n- a\n---\nx\n', '---\ntitle: Dual graph\nstudy_note: graph\nx\n', '']) {
+    fs.writeFileSync(file(a.id), broken)
+    expect(await titles(), broken).toEqual(all)
+  }
+  // 파일을 읽는 것이 실패한다 (그 자리에 폴더)
+  fs.rmSync(file(a.id))
+  fs.mkdirSync(file(a.id))
+  expect(await titles()).toEqual(all)
+  fs.rmdirSync(file(a.id))
+  // 사본이 없어지고 원래 개념노트를 읽지 못한다
+  const copy = fs.readFileSync(file(b.id), 'utf8')
+  fs.rmSync(file(b.id))
+  fs.writeFileSync(file('concepts/Planar graph'), '---\ntitle: [a\n---\nx\n')
+  fs.writeFileSync(file(a.id), was)
+  expect(await titles()).toEqual(all)
+  fs.writeFileSync(file(b.id), copy)
+  // 라이브러리 폴더가 잠시 없다
+  fs.renameSync(s.lib, `${s.lib}-away`)
+  expect(await titles()).toEqual(all)
+  fs.renameSync(`${s.lib}-away`, s.lib)
+  s.fill(a.id, 'Swap faces and vertices.\n')
+  await s.move(a.id, KNOW)
+  expect(await titles()).toEqual(['Planar graph', 'Face'])
+  expect((await s.cards(chat)).map((x) => x.answer)).toEqual(['moved', undefined, undefined])
+})
+
 it('마련할 수 없으면 까닭을 알리고 아무것도 쓰지 않는다', async () => {
   const s = await setup(), chat = await s.open(), before = s.files()
   s.put('concepts/Planar graph.md', '---\ntitle: Planar graph\nlocked: true\n---\nNo edges cross.\n')
