@@ -17,6 +17,8 @@ export const ConceptMeta = z.object({
   /** 분류 id (subjects.yaml). 없으면 빈 목록 */
   subjects: z.array(z.string()),
   study: z.string().optional(),
+  /** 공부 노트 (명세 175): 이 노트를 다듬는 공부의 id (study/<id>.yaml). 있으면 지식의 목록 · 지도 · 점검에 나오지 않는다 */
+  studyNote: z.string().optional(),
   checked: z.object({ at: z.string(), hash: z.string() }).strict().optional(),
   locked: z.boolean(),
   /** 사람이 "검토 예정"으로 골라 둔 노트 */
@@ -72,6 +74,8 @@ export const ConceptRow = z.object({
   locked: z.boolean(),
   /** 한 줄 요약: 본문 첫 문단의 첫 문장 (없으면 칸이 없다, 11/30 없는 개념노트 화면의 「비슷한 노트」) */
   summary: z.string().optional(),
+  /** 공부 노트 (명세 175): 다듬는 공부의 id */
+  studyNote: z.string().optional(),
   /** [[링크]]에 쓸 이름: 파일 이름, 같은 파일 이름이 또 있으면 경로 (명세 86 PR 3, 목록에만) */
   link: z.string().optional(),
 }).strict()
@@ -129,7 +133,7 @@ export const ConceptRelinkUndoBody = z.object({ undo: z.string().min(1) }).stric
 export const ConceptRelinkUndone = z.object({ restored: z.array(z.string()), skipped: z.array(z.string()), failed: z.array(z.object({ id: z.string(), error: z.string() }).strict()) }).strict()
 /** GET /concepts/search (에이전트 입구 library_search): 낱말이 든 노트와 그 줄 */
 export const ConceptSearch = z.object({
-  items: z.array(z.object({ id: z.string(), title: z.string(), hits: z.array(z.object({ line: z.number(), heading: z.string(), text: z.string() }).strict()) }).strict()),
+  items: z.array(z.object({ id: z.string(), title: z.string(), studyNote: z.string().optional(), hits: z.array(z.object({ line: z.number(), heading: z.string(), text: z.string() }).strict()) }).strict()),
 }).strict()
 /** 규칙 파일 하나 (서버 agentRules.ts) */
 export const RuleFile = z.object({ file: z.string(), text: z.string(), truncated: z.literal(true).optional() }).strict()

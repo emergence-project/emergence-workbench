@@ -33,6 +33,8 @@ export const LibraryNote = z.object({
   unfinished: z.array(z.string()).optional(),
   checked: CheckState.optional(),
   locked: z.boolean().optional(),
+  /** 공부 노트 (명세 175): 다듬는 공부의 id. 노트를 고르는 목록과 지도에는 나오지 않는다 */
+  studyNote: z.string().optional(),
 }).strict()
 /** 라이브러리 서식 (preamble/*.tex) */
 export const LibraryPreamble = z.object({

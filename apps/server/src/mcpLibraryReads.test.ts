@@ -231,18 +231,19 @@ describe('study_chapter', () => {
     note('banana', { title: 'Banana' }, `# Banana\n\n${LONG}\n`)
     note('cherry', { title: 'Cherry', checked: { at: '2026-01-02', hash: bodyHash('old') } }, `# Cherry\n\n${LONG}\n`)
     note('date', { title: 'Date' }, '# Date\n\n## Definition\n')
+    note('fig', { title: 'Fig', study_note: 'fruit' }, `# Fig\n\n${LONG}\n`)
     fs.writeFileSync(path.join(lib, 'references.bib'), '@book{fruitBook2001,\n  title = {A Book of Fruit},\n  author = {Doe, Jane},\n  year = {2001}\n}\n')
     fs.mkdirSync(path.join(lib, 'study'))
     fs.writeFileSync(path.join(lib, 'study', 'fruit.yaml'), YAML.stringify({ title: 'Fruit course', kind: '강의', chapters: [
       { title: 'Introduction' },
       { title: 'Common fruit', state: '읽는 중', goals: ['Name five fruits'],
         read: [{ key: 'fruitBook2001', at: '§2', done: true }, { text: 'Week 2 video', url: 'https://example.org/2' }, 'noSuchKey2020'],
-        concepts: [{ id: 'apple', done: true }, 'banana', 'cherry', 'date', 'elder-berry'], do: ['Draw an apple', { text: 'Buy a banana', done: true }] },
+        concepts: [{ id: 'apple', done: true }, 'banana', 'cherry', 'date', 'elder-berry', 'fig'], do: ['Draw an apple', { text: 'Buy a banana', done: true }] },
       { title: 'Common errors' },
     ] }))
   })
 
-  it('reads one chapter: goals, readings, to-dos and the state of each concept note', async () => {
+  it('reads one chapter: goals, readings, to-dos and the state of each note', async () => {
     const before = snapshot()
     const { text, error } = await call('study_chapter', { plan: 'fruit', chapter: 2 })
     expect(error).toBe(false)
@@ -255,8 +256,8 @@ describe('study_chapter', () => {
       '- [ ] Week 2 video https://example.org/2',
       '- [ ] noSuchKey2020 (not in references.bib)',
       '', '## Do (1/2 done)', '- [ ] Draw an apple', '- [x] Buy a banana',
-      '', '## Concept notes (5: missing 1 · empty 1 · draft 2 · checked 1)',
-      '- [x] apple: checked', '- [ ] banana: draft', '- [ ] cherry: draft (changed after the user checked it)', '- [ ] date: empty', '- [ ] elder-berry: missing',
+      '', '## Notes (6: missing 1 · study note 1 · empty 1 · draft 2 · checked 1)',
+      '- [x] apple: checked', '- [ ] banana: draft', '- [ ] cherry: draft (changed after the user checked it)', '- [ ] date: empty', '- [ ] elder-berry: missing', '- [ ] fig: study note',
     ].join('\n'))
     expect(snapshot()).toEqual(before)
     expect(new Set(methods)).toEqual(new Set(['GET']))

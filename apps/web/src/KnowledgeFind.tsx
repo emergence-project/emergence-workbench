@@ -14,7 +14,7 @@ import { shortSubject } from './knowledgeRecent'
  */
 const EACH = 5
 const WAIT = 250
-type Hit = { id: string; title: string; hits: { line: number; heading: string; text: string }[] }
+type Hit = { id: string; title: string; studyNote?: string; hits: { line: number; heading: string; text: string }[] }
 
 export function KnowledgeFind() {
   const [value, setValue] = useState('')
@@ -44,7 +44,8 @@ export function KnowledgeFind() {
   }, [open])
 
   const now = found?.q === q ? found : null
-  const inText = (now?.body ?? []).filter((b) => b.hits.length > 0)
+  // 공부 노트는 지식에 나오지 않는다 (명세 175)
+  const inText = (now?.body ?? []).filter((b) => b.hits.length > 0 && !b.studyNote)
   // 목록은 본문에서만 맞은 노트도 준다: 그런 노트는 본문 묶음에 맞은 줄과 함께 보인다. 이름이 맞은 노트가 먼저 오므로, 섞여 있으면 이름이 맞은 노트는 이것이 전부다
   const names = (now?.names ?? []).filter((n) => namedBy(n, q) || !inText.some((b) => b.id === n.id))
   const named = new Set(names.map((n) => n.id))

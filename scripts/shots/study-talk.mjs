@@ -47,7 +47,7 @@ async function caseOf(name, options, body) {
 }
 const hashOf = (page) => new URL(page.url()).hash
 /** 화면 밖으로 넘친 것이 없다 */
-const noSpill = async (page) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'the page scrolls sideways')
+const noSpill = async (page) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'the page scrolls sideways')
 const books = async () => (await (await api.get('/api/library/study')).json()).books
 /** 그 대화가 질문 카드에서 기다리는 것처럼 */
 const asking = async (page, chat) => {
