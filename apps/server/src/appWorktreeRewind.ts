@@ -26,7 +26,47 @@ export function workflowRefused(e: unknown, appLogin: boolean): WorkbenchError |
 /** 작업 폴더의 커밋을 그 대화의 브랜치로 올린다 */
 export const pushWork = async (dir: string, branch: string): Promise<string> =>
   git(dir, ['push', ...await rewoundLease(dir, branch), 'origin', `HEAD:refs/heads/${branch}`])
-    .catch((e: unknown) => { throw workflowRefused(e, !!appGithubToken()) ?? e })
+    .catch(async (e: unknown) => { throw workflowRefused(e, !!appGithubToken()) ?? await movedOn(dir, branch) ?? e })
+
+/**
+ * GitHub에 있는 이 브랜치의 끝 커밋(tip)과 작업 폴더의 사이 (1/2 피드백 「app_submit」):
+ * - none: 작업 폴더가 이미 품고 있다 · theirs: 다른 곳에서 더 올렸다 (app_sync가 병합한다)
+ * - own: 이 폴더가 마지막으로 올린 그대로인데 지금 브랜치에는 없다 (되돌리기 · amend)
+ * - undone: 없앤 커밋 위에 다른 곳에서 더 올렸다. 병합하면 없앤 것이 되살아나므로 저절로 하지 않는다
+ */
+export async function remoteSide(dir: string, branch: string, tip: string): Promise<'none' | 'theirs' | 'own' | 'undone'> {
+  const has = (c: string) => git(dir, ['merge-base', '--is-ancestor', c, 'HEAD'], { timeout: GIT_TIMEOUT.read }).then(() => true, () => false)
+  if (await has(tip)) return 'none'
+  const mine = await git(dir, ['rev-parse', '--verify', '-q', `${PUSHED}/${branch}`], { timeout: GIT_TIMEOUT.read }).catch(() => '')
+  if (mine === tip) return 'own'
+  return mine && !(await has(mine)) ? 'undone' : 'theirs'
+}
+
+const COMMITS = 10
+/** from에 없고 tip에만 있는 커밋을 「이름 지은이: 제목」으로 (새것부터). main에서 온 커밋은 뺀다 */
+export async function newCommits(at: string, from: string, tip: string): Promise<string[]> {
+  const out = (await git(at, ['log', '--first-parent', `-n${COMMITS + 1}`, '--format=%h %an: %s', tip, '--not', from, 'refs/remotes/origin/main'], { timeout: GIT_TIMEOUT.read })).split('\n').filter(Boolean)
+  return out.length > COMMITS ? [...out.slice(0, COMMITS), '…'] : out
+}
+
+/** 올리기가 거절된 까닭이 GitHub의 이 브랜치에만 있는 커밋이면, 누구의 어떤 커밋이고 무엇을 할지 적은 오류. 다른 까닭이면 null. git의 오류 글은 언어마다 달라 커밋으로 본다 */
+async function movedOn(dir: string, branch: string): Promise<WorkbenchError | null> {
+  const ref = `refs/remotes/origin/${branch}`
+  try {
+    await git(dir, ['fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${branch}:${ref}`])
+    const tip = await git(dir, ['rev-parse', ref], { timeout: GIT_TIMEOUT.read }), side = await remoteSide(dir, branch, tip)
+    if (side === 'none') return null
+    const list = (await newCommits(dir, 'HEAD', tip)).join('\n')
+    const [why, todo] = side === 'theirs'
+      ? [t('다른 곳에서 이 브랜치에 커밋을 더 올려, 올리기가 거절됐습니다.', 'The push was refused, because someone else pushed commits to this branch.'),
+        t('app_sync를 부르면 그 커밋을 병합합니다. 확인한 뒤 app_submit을 다시 부르세요.', 'Call app_sync to merge them, check your work, then call app_submit again.')]
+      : [side === 'own'
+        ? t('이 폴더에서 전에 올린 커밋이 지금 브랜치에는 없어(amend · reset · rebase), 올리기가 거절됐습니다.', 'The push was refused, because your branch no longer has commits this folder pushed earlier (amend, reset or rebase).')
+        : t('지금 브랜치에서 없앤 커밋 위에 다른 곳에서 커밋을 더 올려, 올리기가 거절됐습니다.', 'The push was refused, because someone else pushed commits on top of commits your branch no longer has.'),
+      t('app_sync는 이것을 병합하지 않습니다. 없앤 커밋이 되살아나기 때문입니다. 사용자에게 알리고 어떻게 할지 물으세요.', 'app_sync does not merge these, because that would bring the removed commits back. Tell the user and ask what to do.')]
+    return new WorkbenchError(409, `${why} ${t('GitHub에만 있는 커밋', 'Commits only on GitHub')}:\n${list}\n${todo} ${t('작업 폴더의 커밋은 그대로 있습니다.', 'The commits in the work folder are kept.')}`)
+  } catch { return null }
+}
 
 /** 따로 둔 색인 파일로 git을 부른다 (작업 폴더의 색인은 건드리지 않는다) */
 async function withIndex<T>(dir: string, f: (env: Record<string, string>) => Promise<T>): Promise<T> {

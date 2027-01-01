@@ -31,10 +31,10 @@ export interface Synced {
   merge: Merged
 }
 
-/** clone의 origin/main을 앱 저장소의 것으로 맞춰 브랜치에 병합하고(12/26), 브랜치가 갈라진 main 커밋의 꾸러미를 깐다. 앱 저장소의 main은 부르는 쪽이 받아 둔다. landed = 합쳐진 앞 PR의 끝 커밋 (mergeMain) */
-export async function syncClone(root: string, dir: string, install: Install = pnpmInstall, landed?: string): Promise<Synced> {
+/** clone의 origin/main을 앱 저장소의 것으로 맞춰 브랜치에 병합하고(12/26), 브랜치가 갈라진 main 커밋의 꾸러미를 깐다. 앱 저장소의 main은 부르는 쪽이 받아 둔다. landed = 합쳐진 앞 PR의 끝 커밋, branch = GitHub에서도 받을 이 대화의 브랜치 (mergeMain) */
+export async function syncClone(root: string, dir: string, install: Install = pnpmInstall, landed?: string, branch?: string): Promise<Synced> {
   await git(dir, ['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', root, '+refs/remotes/origin/main:refs/remotes/origin/main'], { timeout: GIT_TIMEOUT.clone })
-  const merge = await mergeMain(root, dir, landed)
+  const merge = await mergeMain(root, dir, landed, branch)
   // 충돌로 병합이 열려 있으면 HEAD는 옛것이지만 폴더에는 main이 들어와 있다: 병합하는 커밋까지 품은 것으로 보고 견준다
   const open = (await git(dir, ['rev-parse', '--verify', '--quiet', 'MERGE_HEAD']).catch(() => '')).trim()
   const base = (await git(dir, ['merge-base', 'refs/remotes/origin/main', 'HEAD', ...(open ? [open] : [])])).trim()
