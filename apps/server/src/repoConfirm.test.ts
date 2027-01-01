@@ -151,6 +151,71 @@ describe('올리기 · PR · 합치기', () => {
     expect(farHas('feature/x')).toBe(one)
     expect(h.writes()).toEqual(['create'])
   })
+  // 12/31 피드백: 브랜치만 올리기
+  const ONLY: Partial<ConfirmCard> = { only: 'push', answer: 'push' }
+  it('브랜치만 올리기는 카드의 커밋만 올리고 PR을 열거나 합치지 않는다. 다시 해도 같다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), before = g(far, 'rev-parse', 'main'), it1 = await run(h.io, await card(h.io, [one], ONLY))
+    expect(it1.state).toBe('pushed'); expect(it1.pr).toBeUndefined()
+    expect((await run(h.io, { ...it1, state: 'pushing' })).state).toBe('pushed') // 올린 뒤 적기 전에 앱이 꺼짐
+    expect(farHas('feature/x')).toBe(one)
+    expect(g(far, 'rev-parse', 'main')).toBe(before)
+    expect(h.writes()).toEqual([])
+  })
+  it('브랜치만 올리기도 강제로 올리지 않고, 새 커밋 · 권한 없음 · 공개로 바뀜에 멈춘다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), it1 = await card(h.io, [one], ONLY)
+    h.o.push = false
+    expect(await run(h.io, { ...it1 })).toMatchObject({ state: 'stopped', why: expect.stringContaining('권한') })
+    h.o.push = true; h.o.priv = false
+    expect(await run(h.io, { ...it1 })).toMatchObject({ state: 'stopped', why: expect.stringContaining('공개로') })
+    h.o.priv = true
+    expect(farHas('feature/x')).toBe('')
+    const other = g(far, 'commit-tree', 'main^{tree}', '-p', 'main', '-m', 'other')
+    g(far, 'update-ref', 'refs/heads/feature/x', other)
+    expect(await run(h.io, { ...it1 })).toMatchObject({ state: 'stopped', why: expect.stringContaining('다른 커밋') })
+    commit('c.md', 'c')
+    expect(await run(h.io, { ...it1 })).toMatchObject({ state: 'stopped', why: expect.stringContaining('새 커밋') })
+    expect(farHas('feature/x')).toBe(other)
+  })
+  it('merge commit을 막은 저장소에도 브랜치만은 올린다', async () => {
+    const h = hub({ mergeCommit: false }), one = commit('b.md', 'b')
+    expect((await run(h.io, await card(h.io, [one], ONLY))).state).toBe('pushed')
+  })
+  it('브랜치만 올리는 카드는 받는 브랜치를 가리지 않고 열린 PR을 알린다', async () => {
+    const h = hub(), one = commit('b.md', 'b')
+    await run(h.io, await card(h.io, [one], { answer: 'pr' }))
+    h.calls.length = 0
+    const got = await inspectBranch(h.io, repo, tmp, { branch: 'feature/x', title: 't', items: [{ text: 'x', commits: [one] }], only: 'push' })
+    expect(got).toMatchObject({ only: 'push', opens: [12] })
+    expect(h.calls.find((c) => c[1] === 'list')).not.toContain('--base')
+    // 카드가 보인 PR이면 올린다. 번호 하나만 적힌 처음 꼴의 카드(open)도 그대로 읽는다
+    expect(await run(h.io, await card(h.io, [one], { ...ONLY, open: 12 }))).toMatchObject({ state: 'pushed', opens: [12] })
+  })
+  it('열린 PR이 둘이면 카드에 모두 보이고, 카드를 연 뒤 하나라도 생기면 멈추며, 닫힌 것만으로는 멈추지 않는다', async () => {
+    const h = hub(), one = commit('b.md', 'b')
+    let open = [12, 15]
+    const io: ConfirmIO = { ...h.io, gh: async (a) => a[1] === 'list' ? JSON.stringify([...open.map((number) => ({ number, url: `https://github.com/sample/tools/pull/${number}`, isCrossRepository: false })), { number: 99, url: 'https://github.com/sample/tools/pull/99', isCrossRepository: true }]) : h.io.gh(a) }
+    const seen = await inspectBranch(io, repo, tmp, { branch: 'feature/x', title: 't', items: [{ text: 'x', commits: [one] }], only: 'push' })
+    expect(seen.opens).toEqual([12, 15])
+    const it1: ConfirmCard = { kind: 'confirm', at: '', id: 'c1', machine: 'mac', ...seen, answer: 'push', state: 'pushing' }
+    // 앞의 것이 그대로 있어도 새로 생긴 것이 있으면 멈춘다
+    open = [12, 15, 18]
+    expect(await run(io, { ...it1 })).toMatchObject({ state: 'stopped', why: expect.stringContaining('PR #18에') })
+    open = [12, 15]
+    expect(await run(io, { ...it1, opens: undefined, open: 12 })).toMatchObject({ state: 'stopped', why: expect.stringContaining('PR #15에') })
+    expect(farHas('feature/x')).toBe('')
+    open = [15]
+    expect(await run(io, { ...it1 })).toMatchObject({ state: 'pushed', opens: [15] })
+    expect(farHas('feature/x')).toBe(one)
+    expect(h.writes()).toEqual([])
+  })
+  it('카드에 없던 열린 PR이 있거나 PR 목록을 읽지 못하면 브랜치만 올리기를 멈춘다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), it1 = await card(h.io, [one], ONLY)
+    const list = (out: () => string): ConfirmIO => ({ ...h.io, gh: async (a) => a[1] === 'list' ? out() : h.io.gh(a) })
+    const got = await run(list(() => JSON.stringify([{ number: 31, url: 'https://github.com/sample/tools/pull/31', isCrossRepository: false }])), { ...it1 })
+    expect(got).toMatchObject({ state: 'stopped', why: expect.stringContaining('#31') })
+    expect((await run(list(() => { throw new Error('offline') }), { ...it1 })).state).toBe('stopped')
+    expect(farHas('feature/x')).toBe('')
+  })
   it('C8 저장소에 심은 pre-push 훅이 돌지 않는다', async () => {
     const h = hub(), one = commit('b.md', 'b'), mark = path.join(root, 'ran')
     fs.writeFileSync(path.join(repo, '.git', 'hooks', 'pre-push'), `#!/bin/sh\ntouch '${mark}'\n`, { mode: 0o755 })

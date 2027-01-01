@@ -55,7 +55,7 @@ async function setup(o: { priv?: boolean } = {}) {
   }
   const chats = start(), id = chats.create({ rid: 'alpha', text: '일', title: '일' }).id
   await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
-  const ask = (on = chats, chat = id) => on.confirmAsk(chat, { branch: 'work', title: '고침', items: [{ text: '하나', commits: [sha] }] })
+  const ask = (on = chats, chat = id, only?: 'push') => on.confirmAsk(chat, { branch: 'work', title: '고침', items: [{ text: '하나', commits: [sha] }], ...(only && { only }) })
   const cards = (on = chats) => on.get(id).items.filter((x): x is ConfirmCard => x.kind === 'confirm')
   const answer = (card: string, a: ConfirmAnswerBody['answer'], more: Partial<ConfirmAnswerBody> = {}) => chats.confirmAnswer(id, { card, answer: a, ...more })
   const pushed = () => { try { return git(far, 'rev-parse', '--verify', '--quiet', 'refs/heads/work') } catch { return '' } }
@@ -121,6 +121,45 @@ describe('확정 카드', () => {
     c.items.push({ kind: 'text', at: '2026-12-23T00:00:00', text: '끝' })
     s.chats.settings(s.id, { write: 'edit' } as never)
     expect(s.cards()).toEqual([])
+  })
+  // 12/31 피드백: 브랜치만 올리기
+  it('브랜치만 올리는 카드: 확정 · PR까지만을 거절하고, 올리기는 브랜치만 올려 결과를 한 번 전한다', async () => {
+    const s = await setup(), { card } = await s.ask(s.chats, s.id, 'push')
+    expect(s.chats.list('alpha').find((c) => c.id === s.id)).toMatchObject({ waiting: { text: '브랜치만 올릴까요? · tools · work' } })
+    for (const a of ['confirm', 'pr'] as const) expect(() => s.answer(card, a)).toThrow('없는 답')
+    expect(s.cards()[0]!.answer).toBeUndefined(); expect(s.pushed()).toBe('')
+    s.answer(card, 'push')
+    await vi.waitFor(() => expect(s.wakes()).toHaveLength(1))
+    expect(s.cards()[0]).toMatchObject({ only: 'push', answer: 'push', state: 'pushed', told: true })
+    expect(s.wakes()[0]!.prompt).toContain('opened no pull request and merged nothing')
+    expect(s.pushed()).toBe(s.sha); expect(s.wrote).toEqual([])
+  })
+  it('확정 카드는 브랜치만 올리기를 받지 않고, 브랜치만 올리는 카드의 하지 않기는 아무것도 올리지 않는다', async () => {
+    const s = await setup(), first = await s.ask()
+    expect(() => s.answer(first.card, 'push')).toThrow('없는 답')
+    const { card } = await s.ask(s.chats, s.id, 'push')
+    s.answer(card, 'drop')
+    expect(s.cards().map((c) => c.answer)).toEqual(['withdrawn', 'drop'])
+    expect(s.pushed()).toBe(''); expect(s.wrote).toEqual([])
+  })
+  it('공개 저장소에서는 브랜치만 올리기도 문장이 맞을 때만 시작한다', async () => {
+    const s = await setup({ priv: false }), { card } = await s.ask(s.chats, s.id, 'push')
+    expect(() => s.answer(card, 'push', { typed: '네' })).toThrow('문장')
+    expect(s.pushed()).toBe('')
+    s.answer(card, 'push', { typed: heavySentence(confirmTarget('sample/tools'), 'ko') })
+    await vi.waitFor(() => expect(s.cards()[0]!.state).toBe('pushed'))
+    expect(s.wrote).toEqual([])
+  })
+  it('올리는 중에 앱이 다시 켜져도 브랜치만 올리고 끝난다', async () => {
+    const s = await setup(), { card } = await s.ask(s.chats, s.id, 'push')
+    let go = () => {}
+    s.hub.hold = new Promise<void>((r) => { go = r })
+    s.answer(card, 'push')
+    s.chats.stopAll(); go(); s.hub.hold = undefined
+    const next = s.start()
+    next.resumeRestarted()
+    await vi.waitFor(() => expect(s.cards(next)[0]!.state).toBe('pushed'))
+    expect(s.pushed()).toBe(s.sha); expect(s.wrote).toEqual([])
   })
   it('할 말은 사용자의 말로 대화에 간다', async () => {
     const s = await setup(), { card } = await s.ask()
