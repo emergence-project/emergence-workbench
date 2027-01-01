@@ -1,5 +1,7 @@
 // 기록마다 에이전트 대화 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ): 기록의 질문 · 지시가 그 기록의 대화를 열고, 기록에는 마지막 답과 고친 곳만 적는다
+import fs from 'node:fs'
 import path from 'node:path'
+import { saveAiKey } from './aiKey.js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
@@ -196,6 +198,33 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
     await vi.waitFor(async () => expect((await record(alone)).answers).toHaveLength(2))
     expect((await chats()).filter((x) => 'main' in x)).toHaveLength(1)
     expect((await chats()).filter((x) => x.record?.id === alone)).toEqual([])
+  })
+
+  it('API 키로 답하는 컴퓨터에서는 쓴 대화가 없는 질문의 답을 어느 대화에도 넘기지 않고 기록에만 남긴다', async () => {
+    const configDir = path.join(tmp, 'config-record-chats')
+    saveAiKey(configDir, 'claude', 'sk-ant-test-0000')
+    try {
+      const alone = await left(undefined, '질문', '이 정의가 맞나요?'), before = await chats(), runs = seen.length
+      expect((await a.inject({ method: 'POST', url: `${R}/${alone}/reply`, headers: SCREEN, payload: { text: '맞아요' } })).statusCode).toBe(200)
+      await new Promise((r) => setTimeout(r, 50))
+      expect((await chats()).map((x) => x.id)).toEqual(before.map((x) => x.id))
+      expect(seen).toHaveLength(runs)
+      expect(await record(alone)).toMatchObject({ state: '답함', answers: [{ body: '맞아요' }] })
+    } finally { fs.rmSync(path.join(configDir, 'ai-key.json')) }
+  })
+
+  it('주 대화를 둘 수 없는 프로젝트(완료)면 새 대화가 답을 받는다. 그 대화의 이름과 보이는 글은 사용자의 답이다', async () => {
+    const alone = await left(undefined, '질문', '이 정의가 맞나요?')
+    const state = (s: string) => a.inject({ method: 'PATCH', url: `/api/researches/${rid}`, payload: { state: s } })
+    expect((await state('done')).statusCode).toBe(200)
+    try {
+      await reply(alone, '네, 정의 2를 씁니다')
+      await vi.waitFor(async () => expect((await record(alone)).answers).toHaveLength(2))
+      const mine = (await chats()).filter((x) => x.record?.id === alone)
+      expect(mine).toMatchObject([{ title: '네, 정의 2를 씁니다' }])
+      expect((await a.inject({ method: 'GET', url: `/api/agent-chats/${mine[0]!.id}` })).json().chat.items[0]).toMatchObject({ kind: 'user', text: '네, 정의 2를 씁니다' })
+      expect(seen.at(-1)!.prompt).toContain('이 정의가 맞나요?')
+    } finally { await state('active') }
   })
 })
 

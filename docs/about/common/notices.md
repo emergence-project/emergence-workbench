@@ -37,7 +37,7 @@ code:
   - 앱 업데이트, 끝났거나 오류로 멈췄는데 열어 보지 않은 대화, 오류, 새로 추천된 사람, 답이 온 논문 질문.
   - 앱 문서에서 고쳐 합친 잠긴 글(누르면 그 글, [앱 문서](#/about/settings/app-docs), 12/24).
   - 다른 컴퓨터에 새로 생겨 이 컴퓨터로 받을 수 있는 프로젝트(누르면 설정 › 여러 기기로 쓰기 › 다른 컴퓨터의 프로젝트, [시작 카드](#/about/home/start-cards)).
-  - 완료 기록이 200개 넘게 쌓여 보관으로 옮길 것이 있는 프로젝트, 다시 볼 날이 된 실험 · 규칙(누르면 소개 › 실험 · 에이전트 규칙의 그 줄).
+  - 완료 기록이 200개 넘게 쌓여 보관으로 옮길 것이 있는 프로젝트, 다시 볼 날이 된 실험 · 규칙(누르면 소개 › 실험 · 에이전트 규칙의 그 줄. 2026-12-01 결정, #894).
   - 반영을 기다리는 새 버전. 합친 PR이 서버를 바꿔 새 버전을 받아 빌드해 두었지만 앱이 아직 다시 켜지지 않은 동안 한 줄로 있습니다. 일하는 에이전트 대화를 기다리는 중이면 그 수와 늦어도 다시 켜는 시각을 함께 보입니다. 이 줄은 읽어도 · 7일이 지나도 남고, 다시 켜지면 사라집니다. 화면만 바뀐 새 버전은 다시 켜지 않고 바꿔 끼우므로 이 줄이 없습니다.
 - 반영을 기다리는 새 버전 줄의 「지금 다시 켜기」는 설정 › 업데이트의 「지금 다시 시작」과 같은 길입니다. 일하는 대화는 다시 켜진 뒤 이어 갑니다. 저장하지 않은 고침이나 보내지 않은 글이 있으면 다시 켜지 않고 알립니다.
 - 목록은 답할 것이 먼저, 새 소식이 그 아래 새것부터입니다. 소식은 「n개 더 보기」로 그 자리에서 펴고, 답할 것이 많아도 소식이 가려지지 않습니다. 소식이 없으면 소식 구역은 없습니다.
@@ -133,7 +133,7 @@ code:
   - App updates, conversations that finished or stopped on an error and are not opened yet, errors, newly suggested people, and answered paper questions.
   - A locked document edited and merged in App docs (a click opens it, [App docs](#/about/settings/app-docs), 12/24).
   - A new project on another computer that can be downloaded here (a click opens Settings › Use on several devices › Projects on your other computers, [Start card](#/about/home/start-cards)).
-  - A project with more than 200 done records and some ready for the archive, and experiments or rules whose review date has come (a click goes to that row in About › Experiments or Agent rules).
+  - A project with more than 200 done records and some ready for the archive, and experiments or rules whose review date has come (a click goes to that row in About › Experiments or Agent rules; decided 2026-12-01, #894).
   - A new version that waits to be applied. While a merged PR that changes the server has been pulled and built but the app has not restarted yet, it is one line. While it waits for working agent conversations, the line also shows how many and the latest restart time. This line stays even when read or older than 7 days, and goes away when the app restarts. A new version that changes only screens is swapped in without a restart, so it has no such line.
 - "Restart now" on the waiting-version line is the same path as "Restart now" in Settings › Update. Working conversations resume after the restart. With unsaved edits or unsent text, the app does not restart and tells the user so.
 - The list shows To answer first, then the news below it, newest first. News opens in place with "Show n more", and it is never hidden behind a long list to answer. With no news there is no news section.

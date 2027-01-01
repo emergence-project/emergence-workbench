@@ -7,7 +7,7 @@ import { Fragment, useContext, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, mockupUrl, type Attach } from './api'
 import { feedbackPictureUrl, isFeedbackPicture } from './api/feedback'
-import { ASKED_FROM } from './askedFrom'
+import { isAskedFrom } from './askedFrom'
 import { cropSrc } from './attachCrop'
 import { ATTACH_NAME } from './ChatChips'
 import { filePicture, useOpenFromChat } from './chatOpen'
@@ -108,7 +108,7 @@ export function SentAttach({ a, chat }: { a: Attach; chat: string }) {
 export function AttachChip({ a }: { a: Attach }) {
   const rid = useAppFiles()
   const chip = a.kind === 'file' ? <LinkChip path={a.ref} title={a.text ?? a.ref}>{a.label}</LinkChip>
-    : <Tag title={a.text ?? a.ref}>{a.ref !== ASKED_FROM() && `${ATTACH_NAME[a.kind]} · `}{a.label}</Tag>
+    : <Tag title={a.text ?? a.ref}>{!isAskedFrom(a.ref) &&`${ATTACH_NAME[a.kind]} · `}{a.label}</Tag>
   // 고른 글에 적은 말 (12/26): 보낸 말의 하나라 이름만 두지 않고 글로 보인다
   if (a.note) return <div className="ac-attach-note" data-ui="첨부에 적은 말">{chip}<div>{a.note}</div></div>
   if (!rid || a.kind !== 'file') return chip
