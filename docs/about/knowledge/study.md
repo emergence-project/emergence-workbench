@@ -110,7 +110,7 @@ was: [ext-features/study, ext/study]
   - 까닭: 공부할 것과 공부한 것을 주제마다 한눈에 본다. 같은 카드를 좌우로 넘기는 안은 오래 멈춘 주제가 처음에 보이지 않아 고르지 않았다.
   - 다시 볼 때: 주제가 많아 「다른 주제」가 한 화면을 넘을 때.
   - 출처: 2026-12-29 대화의 사용자 결정
-- **공부의 정리는 공부 노트에서 다듬고, 안정된 것만 「노트 옮기기」 창으로 개념노트에 옮긴다. 노트를 쓰는 단위(개념 · 장 · 작업물)는 앱이 정하지 않는다. 장의 노트와 작업물은 「공부 노트와 작업물」 한 칸에 두고, 새 공부 노트는 빈 노트로 시작한다(사용자 결정).** (2026-12-29, 2027-01-01 고침)
+- **공부의 정리는 공부 노트에서 다듬고, 안정된 것만 「노트 옮기기」 창으로 개념노트에 옮긴다. 노트를 쓰는 단위(개념 · 장 · 작업물)는 앱이 정하지 않는다. 장의 노트와 작업물은 「공부 노트와 작업물」 한 칸에 두고, 새 공부 노트는 빈 노트로 시작한다(사용자 결정).** (2027-01-01)
   - 까닭: 아직 틀릴 수 있는 글이 지식에 섞이고, 에이전트와 함께 고칠 때마다 제안이 쌓였다. 무엇마다 노트를 쓸지는 사용자의 취향과 주제에 따라 다르고, 개념노트의 절(Definition · Examples)은 장이나 작업물을 정리하는 노트에 맞지 않는다.
   - 다시 볼 때: 옮기지 않은 공부 노트가 쌓이기만 할 때. 옮긴 노트의 절을 다시 나누는 일이 잦을 때.
   - 출처: 명세 175
@@ -197,7 +197,7 @@ was: [ext-features/study, ext/study]
   - Why: The user sees what to study and what was studied per topic at a glance. Paging the same cards sideways was not chosen because topics paused for long would not show at first.
   - Revisit when: There are so many topics that Other topics fills more than one screen.
   - Source: the user's decision in a conversation on 2026-12-29
-- **Notes from study are polished as study notes, and only settled ones move to concept notes in the "Move note" window. The app does not decide what a note covers (a concept, a chapter or an output). The notes and outputs of a chapter share one section, "Study notes and outputs", and a new study note starts empty (the user's decision).** (2026-12-29, changed 2027-01-01)
+- **Notes from study are polished as study notes, and only settled ones move to concept notes in the "Move note" window. The app does not decide what a note covers (a concept, a chapter or an output). The notes and outputs of a chapter share one section, "Study notes and outputs", and a new study note starts empty (the user's decision).** (2027-01-01)
   - Why: writing that could still be wrong mixed into Knowledge, and every shared edit became a suggestion. What to write a note about depends on the user's taste and the topic, and the sections of a concept note (Definition, Examples) do not fit a note on a chapter or an output.
   - Revisit when: study notes only pile up without being moved, or moved notes often have to be split into sections again.
   - Source: spec 175
