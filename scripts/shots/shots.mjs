@@ -705,6 +705,19 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { chat: { ...body.chat, rid: 'not-here', state: 'idle', archived: true, machine: options.lang === 'en' ? 'MacBook' : '맥북' } } : body })
       })
     }
+    if (name === 'agent-work-loose') {
+      // 「정리 전」 줄 둘 (2027-01-01): 시작한 작업만 두어 「ㄴ」자 선이 보이게 한다. 작업 현황의 응답만 바꾼다
+      await page.goto('about:blank')
+      const en = options.lang === 'en', at = (min) => new Date(Date.now() - min * 60_000).toISOString()
+      const loose = [
+        { at: at(3), text: en ? 'Let a study topic hold its own files. Save the slides I make or upload while studying in the topic and open them from the chapter.' : '공부 주제가 파일을 직접 가질 수 있게 해 줘. 공부하며 만들거나 올린 슬라이드를 주제에 저장하고 장에서 바로 열게 해 줘.' },
+        { at: at(1), text: en ? 'What is the state of this now?' : '이건 지금 어떤 상태야?' },
+      ]
+      await page.route(/\/api\/agent-chats\/[^/]+\/board$/, async (route) => {
+        const res = await route.fetch(), body = await res.json()
+        return route.fulfill({ response: res, json: { ...body, work: { ...body.work, rows: body.work.rows.filter((r) => r.stage === 'doing'), loose } } })
+      })
+    }
     if (name === 'agent-jobs' && done) {
       // 백그라운드 일 셋 (11/30 안 A): 허락을 기다리는 하위 에이전트와 그 카드 · 뒤에서 도는 명령 · 끝난 하위 에이전트. 대화 응답만 바꾼다
       const en = options.lang === 'en'
@@ -1921,7 +1934,7 @@ try {
     // 부른 이름이 뒤 화면의 중앙 입력란에 쓰다 만 글로 남지 않게 지운다
     if (name === 'agent-central-info-call') await page.locator('[data-ui="에이전트 입력란"] textarea').first().press('Backspace')
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-moved' || name.startsWith('agent-library-') || name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-moved' || name.startsWith('agent-library-') || name === 'agent-jobs' || name === 'agent-work-loose' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

@@ -65,6 +65,7 @@ code:
     - 머리줄은 최신 검사 다섯의 결과입니다. 하나라도 걸리면 「반영 전 n ›」(누르면 까닭), 없으면 「최신 · n분 전 확인」입니다. 앱은 화면을 읽을 때 검사합니다.
       1. 어느 작업에도 들지 않은 사용자 말. 원문 그대로 「정리 전」 줄로도 보입니다. 「응」 같은 말은 에이전트가 「작업 아님」으로 적습니다.
          - 「정리 전」 줄은 가장 새 말 셋만 보이고 나머지는 「정리 전 n개 더 ›」에 접습니다. 긴 말은 세 줄까지 보이고 누르면 다 펼칩니다.
+         - 「정리 전」 줄은 작업 아래에 한 칸 들여 「ㄴ」자 선으로 잇습니다(2027-01-01). 작업이 없으면 들이지 않습니다.
          - 지금 도는 차례의 말은 「정리 전」으로 보이지만, 그 차례가 끝날 때까지 「반영 전」으로 세지 않습니다. 에이전트가 아직 읽지 않은 줄 선 말은 에이전트가 「아직 정리하지 않은 말 모두」로 가져가지 못합니다.
          - 앱이 쓴 글은 사용자 말로 세지 않습니다: 자동 알림 · 보고 부탁 · 이어 가기 · 「이어서 해 주세요」 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검 · CI 실패 알림 · main 충돌 알림 · 피드백 다시 처리 글.
       2. 에이전트가 확인한 뒤에 명세나 작업 노트가 바뀐 작업.
@@ -183,6 +184,7 @@ code:
     - The header shows the result of five freshness checks: "n not reflected ›" when any of them finds something (click for the reasons), otherwise "Up to date · checked n min ago". The app checks when the screen is read.
       1. A message of the user that is in no work item. It also shows as a "Not sorted" row in the user's own words. The agent marks a message such as "yes" as not work.
          - Only the three newest "Not sorted" rows show; the rest fold under "n more not sorted ›". A long message shows three lines and opens in full when clicked.
+         - "Not sorted" rows are indented on a branch line below the work items (2027-01-01). With no work item above, they are not indented.
          - A message of the turn that is running now shows as "Not sorted" but is not counted as "not reflected" until that turn ends. A queued message, which the agent has not read yet, is not taken when the agent links "every message not placed yet".
          - Text the app wrote is not counted as the user's message: automatic notices, report requests, resumes, "Please continue.", a card answer after a restart, the first check of a main conversation, the CI failure notice, the conflict-with-main notice, and the handle-this-feedback-again text.
       2. A work item whose spec or task note changed after the agent confirmed it.
