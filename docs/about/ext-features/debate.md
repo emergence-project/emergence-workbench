@@ -55,7 +55,7 @@ was: [agents/debate]
 - 근거 없이 바꾼 판정에는 「근거 없음」을 붙입니다.
 - 토론을 끝내도 대화는 지우지 않고 보관함에 넣습니다.
 ### 결정
-- **중앙에서 /토론으로 토론 대화를 연다: 각자 답 · 서로 비판 · 고친 답 · 정리.** (2026-11-20)
+- **중앙에서 /토론으로 토론 대화를 연다: 각자 답 · 서로 비판 · 고친 답 · 정리. 12/29에 바뀌었다: 어느 대화에서나 열고, 네 단계 대신 사회자가 조율한다(아래 두 결정).** (2026-11-20)
   - 출처: #549
 - **토론을 어느 대화에서나 연다. 여는 것은 사용자이고, 결론을 그 대화의 에이전트에게 넘기는 것도 사용자다.** (2026-12-29)
   - 까닭: 판정이 필요한 맥락이 프로젝트의 대화에 있어, 중앙에서만 열면 내용을 옮겨 적어야 한다.
@@ -106,7 +106,7 @@ was: [agents/debate]
 - A verdict changed without a reason is marked "no reason".
 - Ending a debate archives the conversation; it is never deleted.
 ### Decisions
-- **A debate conversation opens with /debate in Central: answer alone, critique, revise, sum up.** (2026-11-20)
+- **A debate conversation opens with /debate in Central: answer alone, critique, revise, sum up. Changed on 12/29: it opens from any conversation, and a moderator runs it instead of the four steps (the two decisions below).** (2026-11-20)
   - Source: #549
 - **Debates open from any conversation. The user opens them, and the user passes the conclusion to that conversation's agent.** (2026-12-29)
   - Why: the context of a verdict is in the project's conversations, so opening debates only in Central means copying it over.
