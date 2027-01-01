@@ -20,8 +20,7 @@ import { highRiskFiles } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
-export const Note = z.object({ text: z.string(), /** 물음에 답한 명세의 앞뒤 글: 전할 때 받는 대화의 폴더에도 적는다 (appDocsFolder.ts) */ put: z.object({ before: z.string(), after: z.string() }).optional(), /** 맡은 대화가 없으면 새 대화를 연다 (답) */ open: z.boolean(), /** 답한 할 일: 그 할 일을 맡은 대화에 보낸다 */ todo: z.object({ id: z.string(), title: z.string() }).optional(), /** main에 합친 뒤에만 전한다 (승인): 합치지 못하면 전하지 않는다 */ merged: z.boolean().optional(), /** 앱 밖 에이전트의 초안에 한 답: 대화가 아니라 그 PR의 댓글로 남긴다. mark = 같은 댓글을 두 번 달지 않게 댓글에 넣는 표시 */ pr: z.object({ number: z.number(), mark: z.string(), /** 달지 못한 횟수와 마지막으로 해 본 때: 다시 보내는 사이를 벌린다 */ tried: z.number().optional(), at: z.string().optional() }).optional() })
-const Gave = z.array(z.object({ chat: z.string(), before: z.string(), after: z.string() }))
+export const Note = z.object({ text: z.string(), /** 맡은 대화가 없으면 새 대화를 연다 (답) */ open: z.boolean(), /** 답한 할 일: 그 할 일을 맡은 대화에 보낸다 */ todo: z.object({ id: z.string(), title: z.string() }).optional(), /** main에 합친 뒤에만 전한다 (승인): 합치지 못하면 전하지 않는다 */ merged: z.boolean().optional(), /** 앱 밖 에이전트의 초안에 한 답: 대화가 아니라 그 PR의 댓글로 남긴다. mark = 같은 댓글을 두 번 달지 않게 댓글에 넣는 표시 */ pr: z.object({ number: z.number(), mark: z.string(), /** 달지 못한 횟수와 마지막으로 해 본 때: 다시 보내는 사이를 벌린다 */ tried: z.number().optional(), at: z.string().optional() }).optional() })
 export const Job = z.object({
   id: z.string(), path: z.string(), from: z.string().nullable(), title: z.string(), locked: z.boolean(),
   files: z.record(z.string(), z.object({ before: z.string(), after: z.string() })),
@@ -51,13 +50,9 @@ export const Job = z.object({
   since: z.string().default(''), looked: z.string().default(''), stopped: z.boolean().default(false),
   /** 「다시 시도」: ask = 떨어진 검사가 있으면 다시 돌린다, 시각 = 그때 다시 돌렸다, no = 다시 돌리지 못했다 */
   rerun: z.string().default(''),
-  /** 답을 전한 대화들과 그때 바꾼 글: main에 가지 못하면 도로 뺀다 (appDocsFolder.ts takeBack) */
-  gave: Gave.default([]),
 })
 export type Job = z.infer<typeof Job>
-export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()), /** 명세 → main에서 마지막으로 본 승인 줄. 대화에서 말로 한 승인을 한 번만 알리는 데 쓴다 (appDocsWrite.ts spoken). 없으면 아직 본 적이 없다 */ approved: z.record(z.string(), z.string()).optional(), /** 대화의 초안에 한 승인: 글 → 누른 때 다섯 칸의 해시. 그 글이 main에 들어오면 앱이 기록을 적고 지운다 (appDocsWrite.ts recordTold) */ told: z.record(z.string(), z.string()).optional(),
-  /** main에 가지 못한 답: 새 main에서 정말 없는지 본 뒤에야 전한 대화의 폴더에서 뺀다. 보지 못하면 남겨 두고 다시 본다. 일이 지워져도 남는다 (appDocsFolder.ts takeBack) */
-  backs: z.array(z.object({ path: z.string(), gave: Gave, since: z.string(), looked: z.string() })).optional() })
+export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()), /** 명세 → main에서 마지막으로 본 승인 줄. 대화에서 말로 한 승인을 한 번만 알리는 데 쓴다 (appDocsWrite.ts spoken). 없으면 아직 본 적이 없다 */ approved: z.record(z.string(), z.string()).optional(), /** 대화의 초안에 한 승인: 글 → 누른 때 다섯 칸의 해시. 그 글이 main에 들어오면 앱이 기록을 적고 지운다 (appDocsWrite.ts recordTold) */ told: z.record(z.string(), z.string()).optional() })
 export type Did = Job['did'][number]
 /** 앱 문서가 보는 대화의 칸 */
 export type DocChat = Pick<Chat, 'id' | 'state' | 'items' | 'merged'>
@@ -72,7 +67,7 @@ export interface DocChats {
 export const jobTitle = (cur: DocNow): string => (cur.doc ? (typeof cur.doc.title === 'string' ? cur.doc.title : cur.doc.title.ko) : cur.path)
 /** 새로 한 일 하나. cur = 이름을 가져올 글 */
 export const newJob = (at: Pick<Job, 'id' | 'dir' | 'branch' | 'at'>, p: string, cur: DocNow | null, o: { locked: boolean; chat: string | null }): Job => ({
-  ...at, path: p, from: cur?.source?.id ?? null, title: cur ? jobTitle(cur) : p, locked: o.locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], pushed: null, pr: null, error: null, chat: o.chat, landed: false, saved: [], approved: {}, pressed: {}, judged: {}, opened: null, lock: null, since: '', looked: '', stopped: false, rerun: '', gave: [],
+  ...at, path: p, from: cur?.source?.id ?? null, title: cur ? jobTitle(cur) : p, locked: o.locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], pushed: null, pr: null, error: null, chat: o.chat, landed: false, saved: [], approved: {}, pressed: {}, judged: {}, opened: null, lock: null, since: '', looked: '', stopped: false, rerun: '',
 })
 
 /** 앱이 견준 결과나 확인한 결과를 적는 일: 사용자가 한 것이 아니라 잃을 말이 없다 */
@@ -145,7 +140,7 @@ export const wireOf = (j: Job, jobs: Job[]): AppDocWrite => ({
 export const diffOf = (a: string, b: string) => docHunks(a, b).map((h) => [...h.del.map((l) => `- ${l}`), ...h.add.map((l) => `+ ${l}`)].join('\n')).join('\n…\n')
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR
 /** PR을 다시 보기까지: 처음 30분은 부를 때마다, 하루까지는 10분, 그 뒤는 한 시간에 한 번. 이레가 지나면 그만 본다 */
-export const gapOf = (age: number) => (age < 30 * MIN ? 0 : age < DAY ? 10 * MIN : HOUR)
+const gapOf = (age: number) => (age < 30 * MIN ? 0 : age < DAY ? 10 * MIN : HOUR)
 export const STOP = 7 * DAY
 /** 화면을 열 때마다 GitHub에 묻지 않게 하는 사이 */
 export const LOOK_GAP = 15_000
@@ -189,8 +184,8 @@ export const editedText = (p: string, diff: string) => `${t(`사용자가 맡고
 /** id = 물음의 번호 (Q1). 번호 없이 적은 옛 물음에는 없다 */
 export interface Answered { q: string; said: string; id?: string | undefined }
 const askedRows = (list: readonly Answered[]) => list.map((x) => `${t('물음', 'Question')}${x.id ? ` ${x.id}` : ''}: ${x.q}\n${t('답', 'Answer')}: ${x.said}`).join('\n')
-/** left = 같은 글에 아직 답하지 않은 물음의 수: 에이전트가 남은 답을 기다릴지 안다. diff = 앱이 그 글에 적는 공개 줄: 에이전트가 번호나 문장을 짐작하지 않는다. 어디에 적었는지는 전할 때 붙인다 (appDocsFolder.ts placedText) */
-export const answerText = (p: string, todo: string | undefined, list: readonly Answered[], left: number, diff: string) => `${list.length > 1 ? t(`사용자가 물음 ${list.length}개에 답했습니다. 이 답으로 이어서 해 주세요.`, `The user answered ${list.length} questions. Please go on with the answers.`) : t('사용자가 물음에 답했습니다. 이 답으로 이어서 해 주세요.', 'The user answered a question. Please go on with the answer.')}\n${t('글', 'Doc')}: ${p}${todo ? ` · ${todo}` : ''}\n${askedRows(list)}\n${left > 0 ? `${t(`아직 답하지 않은 물음: ${left}`, `Questions not answered yet: ${left}`)}\n` : ''}${t('앱이 그 글에 적는 줄', 'The lines the app writes in that doc')}:\n\n\`\`\`diff\n${diff}\n\`\`\`\n`
+/** left = 같은 글에 아직 답하지 않은 물음의 수: 에이전트가 남은 답을 기다릴지 안다. diff = 앱의 PR이 그 글에 적는 공개 줄: 에이전트가 번호나 문장을 짐작해 적으면 app_submit이 거절하거나 main과 부딪힌다. 전할 때는 아직 main에도 그 대화의 폴더에도 없다 */
+export const answerText = (p: string, todo: string | undefined, list: readonly Answered[], left: number, diff: string) => `${list.length > 1 ? t(`사용자가 물음 ${list.length}개에 답했습니다.`, `The user answered ${list.length} questions.`) : t('사용자가 물음에 답했습니다.', 'The user answered a question.')}\n${t('글', 'Doc')}: ${p}${todo ? ` · ${todo}` : ''}\n${askedRows(list)}\n${left > 0 ? `${t(`아직 답하지 않은 물음: ${left}`, `Questions not answered yet: ${left}`)}\n` : ''}${t('이 답으로 이어서 해 주세요. 그 글에는 앱이 따로 여는 PR이 아래 줄을 적어 main에 올립니다. 이 줄을 먼저 적지 말고, 그 PR이 합쳐진 뒤 app_sync로 받으세요. 그 전에 올릴 때 app_submit이 이 물음의 줄이 답과 다르다고 거절하면, 아래의 더한 줄을 글자 그대로 넣으세요.', 'Please go on with the answer. A separate pull request of the app puts the lines below in that doc on main. Do not write them first: get them with app_sync after that pull request is merged. If you submit before that and app_submit refuses because the line of this question differs from the answer, put in the added lines below exactly as they are.')}\n\n\`\`\`diff\n${diff}\n\`\`\``
 export const approvedText = (p: string) => t(`사용자가 앱에서 「승인」을 눌렀습니다: ${p}. 승인은 앱이 그 글에 적었습니다. 이어서 해 주세요.`, `The user pressed "Approve" in the app: ${p}. The app wrote the approval in that doc. Please go on.`)
 export const cancelText = (p: string) => t(`사용자가 승인을 취소했습니다: ${p}. 다시 승인할 때까지 이 명세의 일을 멈추세요. 이 명세의 PR은 합쳐지지 않습니다.`, `The user withdrew the approval: ${p}. Stop work on this spec until it is approved again. Its pull requests will not be merged.`)
 /** 앞에 한 일 때문에 지금 적지 못하는 까닭 */
@@ -531,7 +526,7 @@ export function answerStep(cur: DocNow, b: { path: string; todo?: string | undef
     comment: { id: b.answers.map((x) => x.id).join('+'), list: out },
     // 맡은 대화에 줄을 전할 때도 원문을 함께 전한다: 공개되는 줄에는 결과만 있다
     ...(keep.length && { tell: `${talkText(list.filter((x) => x.out.q !== x.q))}${after}` }),
-    notes: [{ open: true, ...(todo ? { todo: { id: todo.id, title: todo.title } } : { put: { before: cur.text, after: text } }), text: `${answerText(b.path, todo?.title, list, left, diffOf(cur.text, text))}${after && `${after} ${t('앱의 PR이 main에 합쳐진 뒤 이 폴더에 main을 받고 나서(app_sync) 바꿉니다. 먼저 바꾸면 main과 부딪힙니다.', 'Do it after the pull request of the app is merged and you merged main into this folder (app_sync): an earlier change conflicts with main.')}`}` }],
+    notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: `${answerText(b.path, todo?.title, list, left, diffOf(cur.text, text))}${after && `${after} ${t('앱의 PR이 합쳐지고 app_sync로 받은 뒤에 바꿉니다. 먼저 바꾸면 main과 부딪힙니다.', 'Do it after the pull request of the app is merged and you have it through app_sync: an earlier change conflicts with main.')}`}` }],
   } }
 }
 /** 공개 명세에 옮기지 않는 답의 원문 */
