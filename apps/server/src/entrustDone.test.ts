@@ -18,7 +18,7 @@ const port: EntrustChats = {
   mine: () => undefined, paid: (id) => paid.get(id ?? ''), refresh: () => {}, release: () => {}, quietAll: () => {},
   look: async (id) => { const c = chats.get(id); if (!c) return { chat: id, state: id === 'k' ? 'live' : 'gone' }; const { spec: _s, unit: _u, first: _f, ...l } = c; return { chat: id, state: 'idle', ...l } },
   say: () => {}, risk: async () => risk, review: async () => {}, reviewed: () => ({ running: false, found: [] }),
-  quiet: (id, stop) => { quiet.push([id, stop]) }, account: () => ({ id: 'default' }), usage: () => [],
+  quiet: (id, stop) => { quiet.push([id, stop]) }, over: () => {}, account: () => ({ id: 'default' }), usage: () => [],
 }
 const facts = async () => {
   const one = (p: string, course: unknown[]) => ({ path: p, title: { ko: p === SPEC ? '1 명세' : '2 명세' }, risk: [], spec: { ...readSpecDoc(text, { file: p, pressed }), paths: [`${p}/`], questions: [] }, course: { units: course, judgments: [], lost: [], branches: [] } } as unknown as AppDoc)

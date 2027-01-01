@@ -248,6 +248,7 @@ describe('서버 (2단계)', () => {
     const secret = readServerConfig([backup])!.secret
     const beat = (key: string) => app.inject({ method: 'POST', url: '/api/devices/beat', headers: { 'x-rw-device-key': key }, payload: rec('laptop', '2026-11-20T10:00:00Z') })
     expect((await beat('틀린 열쇠')).statusCode).toBe(401)
+    expect((await beat('é'.repeat(secret.length))).statusCode).toBe(401) // 글자 수는 같고 바이트 길이는 다르다
     expect((await beat(secret)).json()).toMatchObject({ logout: false })
     const list = (await app.inject({ method: 'GET', url: '/api/devices' })).json()
     expect(list.devices.find((d: { name: string }) => d.name === 'laptop')).toMatchObject({ online: true, live: true })

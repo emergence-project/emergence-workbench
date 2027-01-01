@@ -136,7 +136,9 @@ export abstract class AgentChatsTurns extends AgentChatsFolders {
     // 검토자가 없거나 이 컴퓨터에서 쓸 수 없으면 건너뛰고, 끝난 차례는 여느 때처럼 사용자 차례로 남는다 (12/1 사용자 결정 「다른 에이전트가 없으면 나에게 묻는다」)
     const settings = this.deps.settings?.()
     const by = settings ? reviewersOf(settings).filter((a) => a !== 'gemini' || this.deps.geminiForNew?.() !== false) : []
-    if (state === 'idle' && settings?.review === 'edits' && by.length && c.items.slice(c.items.map((x) => x.kind).lastIndexOf('user')).some((x) => x.kind === 'edit')) try { this.review(c.id, true, by) } catch { /* 검토 중이거나 쓸 수 있는 검토자가 없으면 건너뜀 */ }
+    // 마지막 말과 마지막 저절로 한 검토 가운데 뒤의 것부터 본다: 뒤에서 돌던 명령이 끝나 새 말 없이 다시 쉬어도, 이미 검토한 고침을 또 검토하지 않는다
+    const from = c.items.map((x) => x.kind === 'user' || (x.kind === 'review' && !!x.auto)).lastIndexOf(true)
+    if (state === 'idle' && settings?.review === 'edits' && by.length && c.items.slice(from + 1).some((x) => x.kind === 'edit')) try { this.review(c.id, true, by) } catch { /* 검토 중이거나 쓸 수 있는 검토자가 없으면 건너뜀 */ }
     // 차례가 끝나 쉬게 된 대화: 도는 동안 좁아진 설정을 이제 맞춘다 (다음 차례는 새 값으로, send가 에이전트를 다시 연다)
     // 읽지 않은 지시(inbox에 남음 · SDK가 가져갔지만 아직 읽지 않음)가 있으면 같은 세션에서 이어 돌므로 낮추지 않고 대기로 둔다
     if (state === 'idle' && this.settled(c) && !s.inbox.size && !s.unread?.().length) this.fitTrust(c)

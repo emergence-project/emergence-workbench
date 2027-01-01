@@ -1,5 +1,5 @@
 /** 명세 · 목표가 아직 승인한 그대로인가 (명세 133 PR 5). 앱을 끈 때도 같은 상태가 나오게 approvedText.mjs 하나를 `pnpm agent:dev-status`와 함께 쓴다 */
-import { approvalCommit, approvalLine, approvalWords, approveDoc, approvableAgain, changedAfterApproval, type SpecDoc } from '@rw/core'
+import { approvalCommit, approvalLine, approvalWords, approveDoc, approvableAgain, changedAfterApproval, writtenUnits, type SpecDoc } from '@rw/core'
 import type { DocNow } from './appDocs.js'
 import { approvedAsIs, approvedText, approveTell, specOf, type Did, type Job } from './appDocsJob.js'
 import { sectionsSum, sha256 } from './approvedText.mjs'
@@ -23,8 +23,8 @@ export function approveStep(cur: DocNow, spec: SpecDoc, day: string, anew = fals
     ...(again && { pressed: {} }),
   } }
 }
-/** 묶어서 승인하는 글들의 해시 (명세 143): 목표와 명세마다의 승인할 칸과, 화면이 보이는 머리말(어느 조건을 채우나 · 영역). 뒤에 적는 [x] · 근거 · 승인 줄은 들지 않는다 */
-export const bundleKey = (goal: DocNow, specs: readonly DocNow[]): string => sha256(JSON.stringify([goal, ...specs].map((x) => { const s = specOf(x); return [x.path, sectionsSum(x.text), s?.goal, s?.meets, s?.area] })))
+/** 묶어서 승인하는 글들의 해시 (명세 143): 목표와 명세마다의 승인할 칸과, 화면이 보이는 머리말(어느 조건을 채우나 · 영역), PR마다의 이름과 할 일. 뒤에 적는 [x] · 근거 · 승인 줄 · PR 번호는 들지 않는다 */
+export const bundleKey = (goal: DocNow, specs: readonly DocNow[]): string => sha256(JSON.stringify([goal, ...specs].map((x) => { const s = specOf(x); return [x.path, sectionsSum(x.text), s?.goal, s?.meets, s?.area, writtenUnits(x.text).map((u) => [u.id, ...[u.name, u.plan].map((v) => (v ?? '').replace(/#\d+/g, '').trim())])] })))
 /** 묶을 때 다시 승인하지 않아도 되나. 목표는 앱에서 승인해 커밋이 적힌 것만이다: 앱이 견주지 않는 옛 승인(대화의 말)을 그대로 두면, 뒤에 조건이 바뀌어도 멈추지 않는다 */
 export const settled = (cur: DocNow, spec: SpecDoc): boolean => spec.approved && !spec.changedSections.length && (spec.kind !== 'goal' || !!approvalCommit(cur.text))
 /** 묶어서 승인하는 화면을 연 뒤 글이 바뀌었다 */

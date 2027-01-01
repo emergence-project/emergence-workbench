@@ -56,6 +56,18 @@ describe('조각의 대화', () => {
     expect((await chats.entrust.look('20260101-00000000')).state).toBe('gone')
   })
 
+  it('모두 멈춘 실행의 쉬는 대화에 표시를 남기고, 사용자가 그 대화에 말하면 지운다', async () => {
+    const id = await open(), mark = () => chats['chats'].get(id)!.entrust!.over
+    await state(id, 'idle')
+    chats.entrust.over('r2'); expect(mark()).toBeUndefined()
+    chats.entrust.over('r1'); expect(mark()).toBe(true)
+    chats.entrust.say(id, '이어서', 'PROMPT'); await state(id, 'idle')
+    expect(mark()).toBe(true) // 앱의 말은 풀지 않는다
+    const said = { text: '계속해 줘', typed: true }
+    chats.send(id, said); await state(id, 'idle')
+    expect(mark()).toBeUndefined()
+  })
+
   it('모두 멈추면 도는 차례를 사용자가 멈춘 것으로 끝낸다. 보관한 대화도 사용자의 것이다', async () => {
     let free = () => {}
     hold = new Promise((r) => { free = r })

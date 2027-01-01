@@ -278,6 +278,11 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(merged).toEqual([])
     const mine = mineOf(id)
     ci = { done: true, ok: false, log: 'test failed: a.test.ts', link: 'r1' }
+    // 사용자가 멈춘 대화는 깨우지 않고, 다시 이어진 뒤에 보낸다
+    const held = vi.spyOn(chats as unknown as { stoppedByUser: (id: string) => boolean }, 'stoppedByUser').mockReturnValue(true), quiet = prompts.length
+    await chats.tickFeedback()
+    held.mockRestore()
+    expect(prompts.length).toBe(quiet)
     await chats.tickFeedback()
     await idle(id)
     expect(prompts.at(-1)).toContain('test failed: a.test.ts')
@@ -444,6 +449,27 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     await chats.tickFeedback()
     held.mockRestore()
     expect(told()).toBe(before)
+    conflicted = false
+    chats.remove(id)
+  })
+
+  it('「모두 멈추기」로 끝난 실행의 대화와 클라우드로 올리려고 정리하는 대화는 부딪혀도 깨우지 않고, 풀리면 한 번 알린다', async () => {
+    const before = prompts.length, told = () => prompts.slice(before).filter((p) => p.includes('main과 부딪힙니다')).length
+    const { id } = chats.create({ rid: '_app', text: '색인을 고쳐 줘', scope: { kind: 'app' } })
+    await idle(id)
+    await chats.appSubmit(id, { title: '색인', body: '' })
+    const c = chats['chats'].get(id)!, tick = async () => { chats['ghAsked'].clear(); await chats.tickFeedback(); await idle(id) }
+    conflicted = true
+    c.entrust = { spec: 's', unit: 'PR 1', run: 'r', over: true }
+    await tick()
+    expect([told(), c.clashTold]).toEqual([0, undefined])
+    delete c.entrust
+    c.cloud = { kind: 'claude', state: 'tidy', since: '2027-01-01T00:00:00Z' }
+    await tick()
+    expect([told(), c.clashTold]).toEqual([0, undefined])
+    delete c.cloud
+    await tick(); await tick()
+    expect(told()).toBe(1)
     conflicted = false
     chats.remove(id)
   })

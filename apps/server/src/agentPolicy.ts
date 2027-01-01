@@ -19,7 +19,7 @@ import { lockedWrite } from './agentLockedWrite.js'
 import { isPlaceTool, judgeNoteMove } from './agentNoteMove.js'
 import { onlyMentions } from './agentOnlyMentions.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
-import { commandCritical, lineCritical } from './critical.js'
+import { commandCritical, isRepoHooks, lineCritical } from './critical.js'
 import { siteClosed, type NetCtx } from './envNet.js'
 import { boxedBash, LOCAL_HOST, nearHost, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
 import { settingsAsk } from './agentSettingsPlace.js'
@@ -304,8 +304,13 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     return { kind: 'deny', reason: t('앱 고치기 대화는 연구 프로젝트를 고치지 않습니다', 'App conversations do not change research projects'), message: 'This conversation fixes the app itself; it does not change research notes, records, tasks or flows. Tell the user what should change there instead.' }
   }
   if (tool === 'WebFetch' || tool === 'WebSearch') return judgeWeb(ctx, tool, describeStep(ctx, tool, input).summary, str(input.url))
-  return { kind: 'ask', summary: `${tool} · ${describeStep(ctx, tool, input).summary}`, key: tool, label: tool }
+  return otherAsk(tool, describeStep(ctx, tool, input).summary)
 }
+
+/** 앱이 무엇인지 모르는 호출에 이음쇠가 붙인 이름 (agentAcp.ts): 서로 다른 일이 한 이름으로 온다 */
+const UNNAMED = /^(?:tool|Unnamed command|Unknown file \(\w+\))$/
+/** 앞의 규칙에 없는 도구: 이름마다 묻는다. 이름이 한 가지 일을 뜻하지 않으면 「늘」 없이 한 번씩 묻는다 */
+const otherAsk = (tool: string, summary: string): Verdict => ({ kind: 'ask', summary: `${tool} · ${summary}`, key: tool, label: tool, ...((isRepoHooks(tool) || UNNAMED.test(tool)) && { once: true }) })
 
 /** 지금 자동 허용 값 (하나씩 바꾼 것 또는 권한 이름의 기본값) */
 const autoNow = (ctx: PolicyCtx) => ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode })
@@ -431,7 +436,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
   const step = describeStep(ctx, tool, input)
   if (tool === 'Bash') return judgeCommand(ctx, str(input.command), step.summary)
   if (tool === 'WebFetch' || tool === 'WebSearch') return judgeWeb(ctx, tool, step.summary, str(input.url))
-  return { kind: 'ask', summary: `${tool} · ${step.summary}`, key: tool, label: tool }
+  return otherAsk(tool, step.summary)
 }
 
 /**

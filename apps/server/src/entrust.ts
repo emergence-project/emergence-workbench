@@ -100,6 +100,8 @@ export interface EntrustChats {
   quietAll(): void
   /** 저절로 이어 가기와 확인 예약을 지운다. turn = 도는 차례도 멈춘다, user = 사용자가 멈춘 것으로 (앱이 다시 켜져도 잇지 않는다) */
   quiet(chat: string, stop?: 'turn' | 'user'): void
+  /** 「모두 멈추기」: 이 실행이 연 대화를 쉬는 것까지 PR의 알림으로 깨우지 않는다. 사용자가 그 대화에 말하면 풀린다 */
+  over(run: string): void
   /** 새 조각을 열 계정. 쓸 수 있는 것이 없으면 이유. asking = 새로 읽으면 풀릴 수 있다 */
   account(): { id: string } | { why: string; asking?: true }
   usage(): { id: string; name: string; used: number }[]
@@ -570,6 +572,7 @@ export class Entrust {
     if (!run) return
     delete this.s.run // 먼저 끈다: 아래에서 던지거나 기다리는 사이에 다시 돌지 않게
     const d = run.doing
+    if (all) chats?.over(run.from)
     if (d) {
       chats?.quiet(d.chat, 'user')
       this.leave(run, d, 'user', why)
