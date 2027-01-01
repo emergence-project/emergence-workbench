@@ -25,6 +25,7 @@ code:
   - 긴 대화는 맨 위의 「이전 n개」를 눌러 앞부분까지 읽고, 대화의 글에서 찾기도 앞부분을 봅니다(2027-01-01).
   - 새 컴퓨터의 이름이 옛 컴퓨터와 같아도 옛 컴퓨터의 대화가 그 이름으로 묶여 보입니다(2027-01-01). 사용자가 지운 대화는 보이지 않습니다.
 - **이 컴퓨터에서 이어 하기**: 같은 프로젝트 · 범위 · 설정으로 이 컴퓨터에 새 대화가 열리고 앞 줄이 옮겨집니다. 에이전트의 세션은 컴퓨터마다라 옮기지 않고, 첫 지시에 앞 대화를 붙여 넘깁니다. 그래서 에이전트는 앞에서 읽은 파일 내용은 기억하지 못하고 필요하면 다시 읽습니다. 그 프로젝트가 이 컴퓨터에 없으면 프로젝트를 받은 뒤에 이어 갑니다.
+  - 작업 목록도 가져옵니다(2027-01-01). 제목 · 단계 · 차례 · 순위가 그대로이고, 중앙도 같습니다. 그 컴퓨터에서 맡았던 대화는 여기서 돌지 않으므로 잇지 않고, 어느 대화였는지 에이전트에게 알립니다.
 - 다른 컴퓨터의 중앙 대화는 이 컴퓨터에 중앙이 이미 있으면 이어 오지 않습니다(중앙은 컴퓨터에 하나, 11/26). 그때는 이어 하기 대신 까닭과 「지금 중앙으로」가 보입니다(12/27).
 - **서버를 쓰는 맥**: 서버로 정한 컴퓨터가 있으면 목록은 서버의 대화이고, 이 컴퓨터에서 돈 대화는 「이 컴퓨터」 태그로 함께 보입니다. 새 대화가 도는 곳은 새 대화에서 고릅니다(설정 › 여러 기기로 쓰기). 서버로 넘기는 요청과 기기 알림은 보낼 때마다 새 연결을 열어, 노트북이 잠든 동안 끊긴 연결에 걸리지 않습니다(12/28).
   - 서버는 대화 목록을 압축해 보내고, 보관한 대화는 처음에 한 번 뒤에서 따로 보냅니다. 그 뒤에는 보관함이 바뀌었을 때만 다시 보냅니다(12/31).
@@ -69,6 +70,7 @@ code:
   - In a long conversation, the "n earlier" line at the top opens its earlier part, and searching the text of conversations looks there too (2027-01-01).
   - When a new computer has the same name as the old one, the old computer's conversations still show, grouped under that name (2027-01-01). Conversations the user deleted do not show.
 - **Continue on this computer** opens a new conversation here with the same project, scope and settings and copies the earlier lines. The agent's session stays on its computer and is not moved; the earlier conversation is attached to the first message instead. So the agent does not remember file contents it read before and reads them again when needed. If the project is not on this computer, it continues after the project is downloaded.
+  - The work list comes along too (2027-01-01), with the same titles, stages, order and ranks, also for Central. The conversations that held the work on that computer do not run here, so they are not linked; the agent is told which ones they were.
 - Another computer's central conversation is not carried over when this computer already has a Central (one Central per computer, 11/26). The reason and "Go to Central" then show instead of Continue (12/27).
 - **A Mac that uses a server**: with a computer set as the server, the list shows the server's conversations, and conversations that ran on this computer show too with a "This computer" tag. Where a new conversation runs is picked in the new conversation (Settings › Use on several devices). Each request passed to the server and each device check-in opens a new connection, so it does not hang on one that broke while a laptop slept (12/28).
   - The server sends the conversation list compressed. Archived conversations are sent separately in the background once, and again only when the archive changes (12/31).

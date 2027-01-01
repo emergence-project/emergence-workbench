@@ -34,12 +34,12 @@ import { answerText, goneChats, masked, type ChatUpload } from './chatBackup.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import type { WorkBoard } from '@rw/core/contract/agentWork'
-import { boardWork, toldAsks } from './agentWork.js'
+import { boardWork, carriedNote, noteOf, toldAsks, workCarry } from './agentWork.js'
 
 /** 개인 저장소 안 대화 폴더 */
 export const SHARE_ROOT = '_chats'
 /** 다른 컴퓨터의 대화 하나 */
-export interface ForeignChat { machine: string; row: ChatRow; items: ChatItem[]; /** 그 컴퓨터에서 보관했는가 (row.archived는 여기서 늘 true) */ archived: boolean; /** 그 대화의 작업 설명: 그 컴퓨터가 올릴 때 계산한 화면의 모양 (명세 127 PR 2, contract/agentWork.ts WorkBoard. 읽는 곳이 모양을 본다) */ workBoard?: unknown }
+export interface ForeignChat { machine: string; row: ChatRow; items: ChatItem[]; /** 그 컴퓨터에서 보관했는가 (row.archived는 여기서 늘 true) */ archived: boolean; /** 그 대화의 작업 설명: 그 컴퓨터가 올릴 때 계산한 화면의 모양 (명세 127 PR 2, contract/agentWork.ts WorkBoard. 읽는 곳이 모양을 본다) */ workBoard?: unknown; /** 그 대화의 작업 목록 원본 (WorkNote): 이어 갈 때 가져온다 */ work?: unknown }
 /** 다른 컴퓨터에 보내는 보관 요청 (중앙의 chat_archive). machine = 그 대화가 있는 컴퓨터, undo = 보관함에서 꺼내기 (chat_unarchive) */
 export interface ArchiveAsk { machine: string; id: string; title: string; reason: string; at: string; undo?: boolean }
 /** _chats/<컴퓨터>/ 안 보관 요청 파일 이름 (대화 파일과 섞이지 않게 _로 시작) */
@@ -154,7 +154,7 @@ function readForeign(file: string, machine: string): ForeignChat | null {
   const items = Array.isArray(raw.items) ? raw.items.flatMap((x) => { const r = ChatItem.safeParse(x); return r.success ? [relayedFromShare(r.data)] : [] }) : []
   // 이 컴퓨터에서는 돌지 않는다: 보관함에서 읽기만 (상태는 끝남으로, 잡은 파일 · 차례 표시 · 수정 검토로 가는 고친 파일 목록은 뺀다)
   const { live: _l, tasks: _t, compacting: _c, draft: _d, queue: _q, queueWhy: _qw, since: _s, wait: _w, waiting: _wt, fix: _f, byText: _bt, archiveLater: _al, ...rest } = row.data
-  return { machine, row: { ...rest, state: 'idle', claims: [], changed: [], archived: true, machine }, items, archived: row.data.archived, ...('workBoard' in raw && raw.workBoard !== undefined && { workBoard: raw.workBoard }) }
+  return { machine, row: { ...rest, state: 'idle', claims: [], changed: [], archived: true, machine }, items, archived: row.data.archived, ...('workBoard' in raw && raw.workBoard !== undefined && { workBoard: raw.workBoard }), ...('work' in raw && { work: raw.work }) }
 }
 
 /** 앞 대화를 이어 받는 첫 지시 머리 (줄이 길면 앞을 자른다) */
@@ -166,6 +166,7 @@ export function carryText(f: ForeignChat): string {
   return [
     `[This conversation continues one that ran on another computer (${f.machine}). You do not have its session; here is what was said. Files it read are not in your context: read them again if you need them.]`,
     body,
+    ...workCarry(f.work, f.machine),
     '[End of the earlier conversation. The new message follows.]',
   ].join('\n\n')
 }
@@ -202,8 +203,9 @@ export class SharedChats extends MockupChats {
       // 기다리는 카드(wait · waiting)는 올리지 않는다: 읽는 쪽이 버리는 칸이고, 새 값(시안 mockup)이 옛 버전에서 줄 전체를 못 읽게 한다 (11/30)
       const { wait: _w, waiting: _wt, isolated: _i, unboxed: _u, asked: _a, handedTo: _h, fix: _f, byText: _bt, archiveLater: _l, cloud: _c, comment: _m, originAsks: _o, openedBy: _by, ...row } = rowOf(c)
       // 작업 설명은 row · items 곁의 새 칸(workBoard)으로 올린다: 옛 버전은 row와 items만 읽어 이 칸을 그냥 지나친다 (명세 127 PR 2)
-      const workBoard = this.sharedWork(c)
-      out[c.id] = JSON.stringify(masked({ row: { ...row, state: LIVE.has(row.state) ? 'idle' : row.state }, items: shareItems(items), ...(workBoard && { workBoard }) }))
+      // 목록의 원본(work)도 곁에 올린다: workBoard에는 맡긴 작업과 사용자가 정한 차례가 없어, 이어 가는 대화가 목록을 되살리지 못한다 (명세 186 PR 3)
+      const workBoard = this.sharedWork(c), work = workBoard && noteOf(c)
+      out[c.id] = JSON.stringify(masked({ row: { ...row, state: LIVE.has(row.state) ? 'idle' : row.state }, items: shareItems(items), ...(workBoard && { workBoard }), ...(work && { work }) }))
     }
     const asks = this.pendingAsks()
     if (asks.length) out[ARCHIVE_ASKS] = JSON.stringify(masked(asks))
@@ -391,13 +393,13 @@ export class SharedChats extends MockupChats {
     if (r.scope.kind !== 'app') {
       try { this.deps.project(r.rid) } catch { throw new WorkbenchError(404, t('이 컴퓨터에 그 프로젝트가 없습니다. 프로젝트를 받은 뒤 이어 가세요', 'That project is not on this computer. Get the project first, then continue')) }
     }
-    const at = new Date().toISOString()
+    const at = new Date().toISOString(), work = carriedNote(f.work, at)
     const c: Stored & { from: { machine: string; id: string }; carry: string } = {
       id: this.newChatId(new Date(at)),
       rid: r.rid, title: r.title, agent: r.agent, scope: r.scope, write: r.write, state: 'idle', mode: r.mode, model: r.model, effort: r.effort,
       claims: [], changed: [], todos: [], created: at, updated: at,
       items: [...f.items, { kind: 'user', at, auto: true, text: t(`${f.machine}에서 이어 왔습니다 · 다음 지시에 앞 대화를 붙여 넘깁니다`, `Continued from ${f.machine} · the earlier conversation goes with your next message`) }],
-      ...(r.record && { record: { ...r.record } }),
+      ...(r.record && { record: { ...r.record } }), ...(work && { work }),
       from: { machine: f.machine, id }, carry: carryText(f),
     }
     this.chats.set(c.id, c)
