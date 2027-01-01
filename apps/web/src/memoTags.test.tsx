@@ -21,9 +21,9 @@ describe('메모를 태그로 골라 보기 (1/1)', () => {
   })
   it('고르기에는 적은 태그와 수만 있고, 태그가 하나도 없으면 그리지 않는다', () => {
     const draw = (list: Memo[], tag?: string) => renderToStaticMarkup(<MemoTagPick memos={list} tag={tag} onPick={() => {}} />)
-    const chips = (html: string) => [...html.matchAll(/aria-pressed="(\w+)"[^>]*><span class="pop-chip-t">([^<]*)/g)].map((x) => `${x[2]}${x[1] === 'true' ? ' ●' : ''}`)
-    expect(chips(draw(memos))).toEqual(['모두 ●', '물음 2', '참고 1', '태그 없음 1'])
-    expect(chips(draw(memos, NO_TAG))).toEqual(['모두', '물음 2', '참고 1', '태그 없음 1 ●'])
+    const chips = (html: string) => [...html.matchAll(/aria-pressed="(\w+)"[^>]*><span class="pop-chip-t">([^<]*)/g)].map((x) => `${x[2]}${x[1] === 'true' ? ' (켜짐)' : ''}`)
+    expect(chips(draw(memos))).toEqual(['모두 (켜짐)', '물음 2', '참고 1', '태그 없음 1'])
+    expect(chips(draw(memos, NO_TAG))).toEqual(['모두', '물음 2', '참고 1', '태그 없음 1 (켜짐)'])
     expect(draw([memos[2]!])).toBe('')
   })
   it('태그 띠는 한 줄에 드는 만큼만 보이고, 들지 않은 것을 고르면 「모두」 바로 뒤로 당긴다', () => {

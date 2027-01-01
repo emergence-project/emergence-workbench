@@ -74,7 +74,7 @@ export function MemoTagPick({ memos, tag, onPick }: { memos: Memo[]; tag: string
     const ro = new ResizeObserver(fit)
     for (const x of [el, ...chips]) ro.observe(x) // 글꼴이 늦게 오면 알약의 폭이 바뀐다
     return () => ro.disconnect()
-  }, [key, tag])
+  }, [key, tag]) // eslint-disable-line react-hooks/exhaustive-deps -- key가 near와 수를 글로 담는다: 그릴 때마다 새 배열이라 그대로 넣으면 늘 다시 잰다
 
   if (!tags.length) return null
   const seen = shown ? shown.flatMap((x) => near.filter((c) => c.tag === x)) : near
