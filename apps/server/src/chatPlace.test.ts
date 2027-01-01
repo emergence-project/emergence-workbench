@@ -40,6 +40,27 @@ describe('대화를 서버에서', () => {
     const merged = mergeLists({ chats: [row('s1', '2026-11-20T10:00:00Z'), row('l1', '2026-11-19T10:00:00Z', { machine: 'laptop', archived: true }), row('m1', '2026-11-18T10:00:00Z', { machine: 'mini', archived: true })], limit: 8, app: true, handOff: true } as never, [row('l1', '2026-11-20T11:00:00Z')], 'laptop')
     expect(merged.chats.map((c) => [c.id, !!c.local, c.machine ?? null])).toEqual([['l1', true, null], ['s1', false, null], ['m1', false, 'mini']])
     expect(merged.limit).toBe(8)
+    // 이 컴퓨터에 없는 것(이름이 같은 옛 컴퓨터의 대화, 명세 186 PR 2)은 둔다
+    const server = { chats: [row('l1', '2026-11-19T10:00:00Z', { machine: 'laptop' }), row('l2', '2026-11-18T10:00:00Z', { machine: 'laptop' })] } as never
+    expect(mergeLists(server, [], 'laptop', new Set(['l1'])).chats.map((c) => c.id)).toEqual(['l1'])
+  })
+
+  it('서버를 쓰는 새 컴퓨터의 목록에, 이름이 같은 옛 컴퓨터의 대화는 보이고 이 컴퓨터에서 지운 대화는 보이지 않는다 (명세 186 PR 2)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup'), me = machineName(), at = '2026-11-20T10:00:00Z'
+    writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
+    fs.mkdirSync(path.join(backup, '_chats', me), { recursive: true })
+    for (const id of ['old1', 'gone1']) fs.writeFileSync(path.join(backup, '_chats', me, `${id}.json`), JSON.stringify({ row: full(id, id, at), items: [] }))
+    fs.mkdirSync(path.join(dir, 'config', 'agent-chats'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'config', 'agent-chats', 'deleted-chats.txt'), 'gone1\n')
+    const chats = ['old1', 'gone1'].map((id) => ({ ...full(id, id, at), machine: me, archived: true }))
+    const fake: typeof fetch = async () => new Response(JSON.stringify({ chats, limit: 8, app: false, handOff: false, archive: 's1' }), { status: 200, headers: { 'content-type': 'application/json' } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    // 나눠 묻는 목록(mergePart)과 한 번에 묻는 목록(mergeLists) 둘 다
+    for (const q of ['?part=archive', '']) {
+      const r = await app.inject({ method: 'GET', url: `/api/agent-chats${q}` })
+      expect(r.json().chats.map((c: { id: string; machine?: string }) => [c.id, c.machine])).toEqual([['old1', me]])
+    }
+    await app.close()
   })
 
   it('서버가 다른 컴퓨터면 대화 요청을 열쇠와 함께 넘기고, 이 컴퓨터의 대화 · 「이 맥」 새 대화는 넘기지 않는다', async () => {
