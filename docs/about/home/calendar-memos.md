@@ -26,7 +26,8 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
 - 에이전트가 고친 메모에는 「Claude가 고침」이 보입니다. 열면 더한 말은 바탕색으로, 지운 말은 줄을 그어 보이고, 고치기 전 글을 보거나 되돌릴 수 있습니다. 사용자가 글을 고치면 표시가 사라집니다. 에이전트가 새로 적은 메모는 「Claude가 적음」으로 보입니다.
 - 프로젝트에 속한 메모는 그 프로젝트의 기록에 있으니, 여기에는 잡다한 앱 메모만 둡니다.
 - 위젯의 제목을 누르면 달력 · 메모 페이지의 메모 탭이 열립니다. 머리줄의 ＋(메모 적기)를 눌러야 입력란이 열립니다(⌘↵ 저장, 내용 없이 Esc는 닫기). 적던 글은 홈을 떠났다 와도 남습니다.
-- 메모 목록 위의 「태그」에서 태그를 고르면 그 태그의 메모만 보입니다. 「태그 없음」도 고를 수 있습니다. 메모에 적은 태그만 나오고, 태그가 하나도 없으면 이 줄은 없습니다.
+- 달력과 메모 목록 사이의 태그 띠에서 태그를 누르면 그 태그의 메모만 보입니다. 다시 누르거나 「모두」를 누르면 풀립니다. 「태그 없음」도 고를 수 있습니다. 메모에 적은 태그만 나오고, 태그가 하나도 없으면 띠가 없습니다.
+  - 띠는 늘 한 줄입니다. 많이 쓴 태그부터 드는 만큼 보이고, 나머지는 「+n」에서 찾아 고릅니다. 나머지에서 고른 태그는 「모두」 바로 뒤에 보입니다.
 - 연 메모의 「+ 태그」에서 전에 쓴 태그를 고르거나 새로 적으면 메모 첫 줄에 `#말`로 들어갑니다. 첫 줄이 코드 · 수식 · 표면 그 위에 새 줄로 둡니다. 고른 표시를 끄면 그 태그가 글에서 모두 빠지고, 알림에서 되돌립니다.
 - 메모마다 ⋯에 수정 · 옮기기… · 끝냄 · 삭제가 있습니다. 메모 페이지의 목록에서는 줄을 가리키면 ⋯이 나오고, 마우스가 없으면 늘 보입니다. 끝낸 메모는 「끝냄 n」에 모이고 거기서 다시 열 수 있습니다. 삭제는 되돌릴 수 없어 한 번 묻습니다. 그 메모만 지우고, 지우기 전 글은 개인 저장소의 git 이력에만 남습니다.
 - 「옮기기…」는 옮길 곳을 고르는 창을 엽니다. 옮긴 메모는 목록에서 빠지고, 옮긴 곳으로 가는 링크가 잠깐 뜹니다. 저장하지 않은 글이 있는 메모는 먼저 저장하거나 취소해야 옮깁니다.
@@ -73,6 +74,10 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
   - 까닭: 태그는 글 속의 `#말`이라 따로 저장하거나 관리할 것이 없다. 전에는 피드백 제안으로만 옮길 수 있어, 프로젝트의 메모가 된 것은 다시 적어야 했다. 할 일의 정본은 그대로 피드백이다.
   - 다시 볼 때: 같은 뜻의 태그가 여럿으로 갈라지거나, 다른 곳으로도 옮기고 싶을 때.
   - 출처: 사용자 결정 (1/1)
+- **태그는 달력과 목록 사이의 띠에 한 줄로 늘어놓고, 들지 않는 것은 「+n」에 넣는다.** (2027-01-01)
+  - 까닭: 띠가 달력과 목록을 나누고, 자주 쓰는 태그를 한 번에 고른다. 태그가 아주 많아져도 목록을 밀어내지 않는다.
+  - 다시 볼 때: 「+n」에서 고르는 일이 띠에서 고르는 일보다 잦을 때.
+  - 출처: 사용자 결정 (1/1)
 
 <!-- en -->
 - The one list of memos that belong nowhere is the Home widget "Memos". The default layout puts it to the right of the activity calendar, and Edit layout can move or remove it.
@@ -86,7 +91,8 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
 - A memo an agent edited shows "Edited by Claude". When opened, added words have a background and removed words are struck through, and the user can see the text before the edit or undo it. The mark goes away when the user edits the text. A memo an agent wrote shows "Written by Claude".
 - A project's memos already live in that project's records, so this list holds only loose app memos.
 - Clicking the widget's title opens the Memos tab of the calendar and memos page. The input opens only when the user presses ＋ (Write a memo) in the header (⌘↵ saves; Esc closes it when empty). What the user was writing stays even if they leave Home.
-- "Tag" above the memo list shows only the memos with the picked tag. "No tag" is a choice too. Only tags written in memos appear, and without any tag this row is not there.
+- Clicking a tag in the tag row between the calendar and the memo list shows only the memos with that tag. Clicking it again or "All" clears it. "No tag" is a choice too. Only tags written in memos appear, and without any tag the row is not there.
+  - The row is always one line. It shows as many tags as fit, the most used first, and the rest are found and picked in "+n". A tag picked there shows right after "All".
 - "+ Tag" in an open memo picks a tag used before or takes a new one, and writes it as `#word` on the memo's first line. When the first line is code, math or a table, the tag goes on a new line above it. Unchecking a tag removes it everywhere in the text, and the notice offers Undo.
 - The ⋯ of each memo has Edit · Move… · Mark done · Delete. In the list of the memos page ⋯ appears when the pointer is on a row, and always without a mouse. Done memos gather in "Done n", where the user can reopen them. Delete cannot be undone, so it asks once. Only that memo goes; its text stays only in the git history of the user's personal repository.
 - "Move…" opens a dialog to pick a place. A moved memo leaves the list, and a link to its new place shows for a moment. A memo with unsaved text must be saved or cancelled first.
@@ -132,4 +138,8 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
 - **Memos are sorted with free tags, and "Move…" takes them to a project's records or a feedback suggestion.** (2027-01-01)
   - Why: a tag is a `#word` in the text, so there is nothing extra to save or manage. Before, a memo could only move to feedback, and one that belonged to a project had to be written again. Feedback stays the source of truth for to-dos.
   - Revisit when: tags with the same meaning split, or the user wants to move memos elsewhere.
+  - Source: user decision (1/1)
+- **Tags sit in one line in the row between the calendar and the list, and those that do not fit go in "+n".** (2027-01-01)
+  - Why: the row separates the calendar from the list, and a tag used often takes one click. Even with very many tags it does not push the list down.
+  - Revisit when: tags are picked from "+n" more often than from the row.
   - Source: user decision (1/1)
