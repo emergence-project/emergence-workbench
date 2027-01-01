@@ -83,7 +83,7 @@ export function TopicEditDialog({ rid, topic, hash, pc, project, draft, onClose,
   )
 
   return (<>
-    <CardEditDialog title={t('주제 수정', 'Edit topic')} location={`${project} › ${topic.title}`} pc={pc} ui="주제 고치기 창"
+    <CardEditDialog title={t('주제 수정', 'Edit topic')} location={`${project} › ${topic.title}`} pc={pc} ui="주제 고치기 창" className="tc-dialog"
       canSave={canSave} onClose={onClose} onSave={() => void save()} preview={
         <TopicCardView ui="주제 카드 미리보기" pc={pc} data={{
           title: title.trim(), description, star: topic.star, kinds: topic.kinds, byStatus: topic.byStatus, updated: topic.updated,
@@ -120,7 +120,7 @@ export function TopicEditDialog({ rid, topic, hash, pc, project, draft, onClose,
       </label>
       <label className="td-f grow">
         <span className="td-lab"><span>{t('설명', 'Description')}</span><span className={`td-n${n.description > LIMITS.cardDescription ? ' over' : ''}`}>{n.description.toLocaleString('en')} / {LIMITS.cardDescription.toLocaleString('en')}</span></span>
-        <ListArea className="td-in td-ta" rows={4} value={description} placeholder={t('예: 두 상태를 합치는 보조정리\n- 줄 앞에 "- "를 쓰면 글머리표 목록\n카드에는 앞 세 줄이 보입니다', 'Example: A lemma that merges two states\n- Start a line with "- " for a bulleted list\nThe card shows the first three lines')}
+        <ListArea className="td-in td-ta" rows={4} value={description} placeholder={t('예: 두 상태를 합치는 보조정리\n- 줄 앞에 "- "를 쓰면 글머리표 목록\n카드에는 앞 두 줄이 보입니다', 'Example: A lemma that merges two states\n- Start a line with "- " for a bulleted list\nThe card shows the first two lines')}
           onText={setDescription} data-ui="주제 설명" />
       </label>
       {draft?.note && <p className="td-err" role="status" data-ui="제안과 달라진 칸">{draft.note}</p>}
