@@ -5,6 +5,7 @@ import path from 'node:path'
 import { docHunks, specApproval, specFrontMatter } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
+import { putInFolder } from './appDocsFolder.js'
 import { docsRound, guardDocs, safeFile, tellSpoken } from './appDocsJob.js'
 import { sectionsSum } from './appDocsApproval.js'
 import { COMPARED, DAY, fixture, GOAL, RULES, SPEC, specText, TODO, type Fixture } from './appDocsWrite.fixture.js'
@@ -333,7 +334,7 @@ describe('답과 할 일', () => {
     expect(f.onMain(SPEC)).toMatch(/장점: 빠르다\n {2}- 답: 2026-12-25 · 가\n- Q2\. 둘\?\n[\s\S]*- 답: 2026-12-25 · 나 · 다\n- Q3/)
     expect(f.made).toHaveLength(1)
     const text = f.made[0]!.text
-    for (const s of ['물음 2개에 답했습니다', '물음: 하나?\n답: 가', '물음: 둘?\n답: 나 · 다', '아직 답하지 않은 물음: 1']) expect(text).toContain(s)
+    for (const s of ['물음 2개에 답했습니다', '물음 Q1: 하나?\n답: 가', '물음 Q2: 둘?\n답: 나 · 다', '아직 답하지 않은 물음: 1']) expect(text).toContain(s)
   })
   it('승인하기 전에는 적힌 답을 바꾼다. 읽은 답이 그새 달라졌으면 적지 않는다 (명세 177)', async () => {
     await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await settle(); await settle()
@@ -386,6 +387,82 @@ describe('답과 할 일', () => {
     f.mainChanged(SPEC, await f.text(a.docs, SPEC)); f.g(f.root, 'fetch', '-q', 'origin'); await settle()
     expect((await a.docs.list()).writes).toEqual([])
   })
+  describe('맡은 대화의 PR이 그 글을 고치지 않으면 답은 앱의 PR로 가고, 알림에 번호와 공개 줄이 있다 (2027-01-02 피드백)', () => {
+    const ask = (rows: string) => `---\narea: 가\n---\n# 200 보기\n\n## 1. 목표\n\n글.\n\n## 4. 정할 것\n\n${rows}\n`
+    const WAIT = ask('- Q1. 답 기다림\n- Q2. 답 기다림\n- Q3. 답 기다림'), DONE = ask(`- Q1. 답 기다림\n- Q2. 가 (${DAY})\n- Q3. 정함 (${DAY})`)
+    /** 맡은 대화 holder의 폴더에 이 글이 있다. null이면 폴더가 없다 */
+    const answered = async (folder: string | null) => {
+      const dir = path.join(f.base, 'holder')
+      f.mainChanged(SPEC, WAIT); f.g(f.root, 'fetch', '-q', 'origin')
+      for (const id of ['Q1', 'Q2', 'Q3']) a.talks.ask({ path: SPEC, id, question: `${id}의 원문?`, options: [{ name: '가' }, { name: '나' }] })
+      if (folder !== null) { f.g(f.tmp, 'clone', '-q', f.origin, dir); f.put(dir, SPEC, folder) }
+      f.claims.push(f.claim({ id: 'holder', pr: 7 }))
+      await a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q2', words: '가' }, { id: 'Q3', words: '내가 쓴 말' }] }); await settle(); await settle()
+      expect(f.onMain(SPEC)).toBe(DONE)
+      expect(f.sent.map((x) => x.id)).toEqual(['holder'])
+      const text = f.sent[0]!.text
+      for (const s of ['물음 Q2: Q2의 원문?\n답: 가', '물음 Q3: Q3의 원문?\n답: 내가 쓴 말', `+ - Q2. 가 (${DAY})`, `+ - Q3. 정함 (${DAY})`, '먼저 바꾸면 main과 부딪힙니다']) expect(text).toContain(s)
+      return { text, now: folder === null ? null : fs.readFileSync(path.join(dir, SPEC), 'utf8') }
+    }
+    it('받는 대화의 폴더에도 같은 줄을 적고, 그 대화가 고친 다른 곳은 그대로 둔다', async () => {
+      const r = await answered(WAIT.replace('글.', '대화가 고친 글.'))
+      expect(r.now).toBe(DONE.replace('글.', '대화가 고친 글.'))
+      expect(r.text).toContain('이 줄이 들어 있습니다')
+    })
+    it('그 대화가 같은 줄을 고쳤으면 덮어쓰지 않고, 적지 않았다고 알린다', async () => {
+      const mine = WAIT.replace('- Q2. 답 기다림', '- Q2. 대화가 적은 줄')
+      const r = await answered(mine)
+      expect(r.now).toBe(mine)
+      expect(r.text).toContain('이 대화의 폴더에는 적지 않았습니다')
+    })
+    it('합쳐지기 전에 버리거나 main이 먼저 바뀌면 그 폴더에서 도로 빼고 알린다', async () => {
+      const dir = path.join(f.base, 'holder'), doc = path.join(dir, SPEC), read = () => fs.readFileSync(doc, 'utf8')
+      f.mainChanged(SPEC, WAIT); f.g(f.root, 'fetch', '-q', 'origin'); f.g(f.tmp, 'clone', '-q', f.origin, dir)
+      a.talks.ask({ path: SPEC, id: 'Q2', question: '둘?', options: [{ name: '가' }] })
+      f.claims.push(f.claim({ id: 'holder', pr: 7 })); f.st.checks = 'PENDING'
+      const r = await a.writer.do({ op: 'answer', path: SPEC, id: 'Q2', words: '가' }); await settle()
+      expect(read()).toContain(`- Q2. 가 (${DAY})`)
+      f.put(dir, SPEC, read().replace('글.', '대화가 고친 글.'))
+      await a.writer.choose({ id: r.write!.id, act: 'drop' })
+      expect(read()).toBe(WAIT.replace('글.', '대화가 고친 글.'))
+      expect(f.sent).toHaveLength(2)
+      expect(f.sent[1]!.text).toContain('main에 들어가지 않습니다')
+      // 화면을 연 뒤 GitHub의 main이 같은 줄을 바꿨다: PR을 열지 못한다
+      f.mainChanged(SPEC, WAIT.replace('- Q2. 답 기다림', '- Q2. 다른 줄'))
+      await a.writer.do({ op: 'answer', path: SPEC, id: 'Q2', words: '가' }); await settle(); await settle(); await settle()
+      expect((await a.docs.list()).writes.map((w) => w.state)).toEqual(['changed'])
+      expect(read()).toBe(WAIT.replace('글.', '대화가 고친 글.'))
+      expect(f.sent).toHaveLength(4)
+      expect(fs.readdirSync(path.dirname(doc)).filter((x) => x.endsWith('.tmp'))).toEqual([])
+    })
+    it('그 대화의 PR로 답이 먼저 main에 들어갔으면, 앱의 PR을 버려도 그 줄을 빼라고 하지 않는다', async () => {
+      const dir = path.join(f.base, 'holder'), doc = path.join(dir, SPEC)
+      f.mainChanged(SPEC, WAIT); f.g(f.root, 'fetch', '-q', 'origin'); f.g(f.tmp, 'clone', '-q', f.origin, dir)
+      a.talks.ask({ path: SPEC, id: 'Q2', question: '둘?', options: [{ name: '가' }] })
+      f.claims.push(f.claim({ id: 'holder', pr: 7 })); f.st.checks = 'PENDING'
+      const r = await a.writer.do({ op: 'answer', path: SPEC, id: 'Q2', words: '가' }); await settle()
+      const put = fs.readFileSync(doc, 'utf8')
+      f.mainChanged(SPEC, put)
+      await a.writer.choose({ id: r.write!.id, act: 'drop' })
+      expect(fs.readFileSync(doc, 'utf8')).toBe(put)
+      expect(f.sent).toHaveLength(1)
+    })
+    it('대화가 짐작한 결과를 적어 두었으면 이 줄이 있다고 하지 않는다', async () => {
+      const mine = WAIT.replace('- Q3. 답 기다림', '- Q3. 짐작한 문장 (2026-12-20)')
+      const r = await answered(mine)
+      expect(r.now).toBe(mine)
+      expect(r.text).toContain('이 대화의 폴더에는 적지 않았습니다')
+    })
+    it('폴더가 없으면 적지 않았다고 알린다', async () => {
+      expect((await answered(null)).text).toContain('이 대화의 폴더에는 적지 않았습니다')
+    })
+    it('그 글이 바로 가기면 따라가 쓰지 않는다', async () => {
+      const dir = path.join(f.tmp, 'linked'), out = path.join(f.tmp, 'out.md')
+      fs.writeFileSync(out, WAIT); fs.mkdirSync(path.dirname(path.join(dir, SPEC)), { recursive: true }); fs.symlinkSync(out, path.join(dir, SPEC))
+      expect(await putInFolder(dir, SPEC, { before: WAIT, after: DONE })).toBe(false)
+      expect(fs.readFileSync(out, 'utf8')).toBe(WAIT)
+    })
+  })
   it('할 일 하나의 물음 여럿에 한 번에 답하면 그 할 일에만 모두 적히고 한 번만 전해진다', async () => {
     f.mainChanged(TODO, '# 할 일\n\n## 다음\n\n- **2 표를 고친다.** 글\n  - Q1. 어느 표인가요?\n  - Q2. 언제 할까요?\n  - Q3. 누가 하나요?\n- **3 이름을 바꾼다.**\n  - Q1. 무슨 이름인가요?\n'); f.g(f.root, 'fetch', '-q', 'origin')
     const todo = (await a.docs.list()).todo.asks[0]!.id.split('#')[0]!
@@ -396,7 +473,7 @@ describe('답과 할 일', () => {
     expect(f.onMain(TODO)).toMatch(/Q1\. 어느 표인가요\?\n +- 답: 2026-12-25 · 첫 표\n +- Q2\. 언제 할까요\?\n +- 답: 2026-12-25 · 내일\n +- Q3\. 누가 하나요\?\n- \*\*3 /)
     expect(f.onMain(TODO).match(/- 답: /g)).toHaveLength(2)
     expect(opened()).toBe(1); expect(f.made).toHaveLength(1)
-    for (const s of ['물음 2개에 답했습니다', '물음: 어느 표인가요?\n답: 첫 표', '물음: 언제 할까요?\n답: 내일', '아직 답하지 않은 물음: 1']) expect(f.made[0]!.text).toContain(s)
+    for (const s of ['물음 2개에 답했습니다', '물음 Q1: 어느 표인가요?\n답: 첫 표', '물음 Q2: 언제 할까요?\n답: 내일', '아직 답하지 않은 물음: 1']) expect(f.made[0]!.text).toContain(s)
   })
   it('할 일을 더하는 같은 요청이 두 번 와도 한 줄이다', async () => {
     await Promise.all([a.writer.do({ op: 'add', words: '새 일.' }), a.writer.do({ op: 'add', words: '새 일.' })]); await settle(); await settle()

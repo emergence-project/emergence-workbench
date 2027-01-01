@@ -20,7 +20,7 @@ import { highRiskFiles } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
-export const Note = z.object({ text: z.string(), /** 맡은 대화가 없으면 새 대화를 연다 (답) */ open: z.boolean(), /** 답한 할 일: 그 할 일을 맡은 대화에 보낸다 */ todo: z.object({ id: z.string(), title: z.string() }).optional(), /** main에 합친 뒤에만 전한다 (승인): 합치지 못하면 전하지 않는다 */ merged: z.boolean().optional(), /** 앱 밖 에이전트의 초안에 한 답: 대화가 아니라 그 PR의 댓글로 남긴다. mark = 같은 댓글을 두 번 달지 않게 댓글에 넣는 표시 */ pr: z.object({ number: z.number(), mark: z.string(), /** 달지 못한 횟수와 마지막으로 해 본 때: 다시 보내는 사이를 벌린다 */ tried: z.number().optional(), at: z.string().optional() }).optional() })
+export const Note = z.object({ text: z.string(), /** 물음에 답한 명세의 앞뒤 글: 전할 때 받는 대화의 폴더에도 적는다 (appDocsFolder.ts) */ put: z.object({ before: z.string(), after: z.string() }).optional(), /** 맡은 대화가 없으면 새 대화를 연다 (답) */ open: z.boolean(), /** 답한 할 일: 그 할 일을 맡은 대화에 보낸다 */ todo: z.object({ id: z.string(), title: z.string() }).optional(), /** main에 합친 뒤에만 전한다 (승인): 합치지 못하면 전하지 않는다 */ merged: z.boolean().optional(), /** 앱 밖 에이전트의 초안에 한 답: 대화가 아니라 그 PR의 댓글로 남긴다. mark = 같은 댓글을 두 번 달지 않게 댓글에 넣는 표시 */ pr: z.object({ number: z.number(), mark: z.string(), /** 달지 못한 횟수와 마지막으로 해 본 때: 다시 보내는 사이를 벌린다 */ tried: z.number().optional(), at: z.string().optional() }).optional() })
 export const Job = z.object({
   id: z.string(), path: z.string(), from: z.string().nullable(), title: z.string(), locked: z.boolean(),
   files: z.record(z.string(), z.object({ before: z.string(), after: z.string() })),
@@ -50,6 +50,8 @@ export const Job = z.object({
   since: z.string().default(''), looked: z.string().default(''), stopped: z.boolean().default(false),
   /** 「다시 시도」: ask = 떨어진 검사가 있으면 다시 돌린다, 시각 = 그때 다시 돌렸다, no = 다시 돌리지 못했다 */
   rerun: z.string().default(''),
+  /** 답을 전한 대화들과 그때 바꾼 글: main에 가지 못하면 도로 뺀다 (appDocsFolder.ts takeBack) */
+  gave: z.array(z.object({ chat: z.string(), before: z.string(), after: z.string() })).default([]),
 })
 export type Job = z.infer<typeof Job>
 export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()), /** 명세 → main에서 마지막으로 본 승인 줄. 대화에서 말로 한 승인을 한 번만 알리는 데 쓴다 (appDocsWrite.ts spoken). 없으면 아직 본 적이 없다 */ approved: z.record(z.string(), z.string()).optional(), /** 대화의 초안에 한 승인: 글 → 누른 때 다섯 칸의 해시. 그 글이 main에 들어오면 앱이 기록을 적고 지운다 (appDocsWrite.ts recordTold) */ told: z.record(z.string(), z.string()).optional() })
@@ -67,7 +69,7 @@ export interface DocChats {
 export const jobTitle = (cur: DocNow): string => (cur.doc ? (typeof cur.doc.title === 'string' ? cur.doc.title : cur.doc.title.ko) : cur.path)
 /** 새로 한 일 하나. cur = 이름을 가져올 글 */
 export const newJob = (at: Pick<Job, 'id' | 'dir' | 'branch' | 'at'>, p: string, cur: DocNow | null, o: { locked: boolean; chat: string | null }): Job => ({
-  ...at, path: p, from: cur?.source?.id ?? null, title: cur ? jobTitle(cur) : p, locked: o.locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], pushed: null, pr: null, error: null, chat: o.chat, landed: false, saved: [], approved: {}, pressed: {}, judged: {}, opened: null, lock: null, since: '', looked: '', stopped: false, rerun: '',
+  ...at, path: p, from: cur?.source?.id ?? null, title: cur ? jobTitle(cur) : p, locked: o.locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], pushed: null, pr: null, error: null, chat: o.chat, landed: false, saved: [], approved: {}, pressed: {}, judged: {}, opened: null, lock: null, since: '', looked: '', stopped: false, rerun: '', gave: [],
 })
 
 /** 앱이 견준 결과나 확인한 결과를 적는 일: 사용자가 한 것이 아니라 잃을 말이 없다 */
@@ -181,9 +183,11 @@ export const approveTell = (commit: string) => t(`이 줄은 이 대화의 PR이
 export const dropText = (j: Job) => t(`사용자가 앞서 앱 문서에서 전한 줄을 버렸습니다: ${j.lines.at(-1)}. 아직 ${Object.keys(j.files).join(', ')}에 넣지 않았으면 넣지 마세요.`, `The user discarded the lines sent from App docs: ${j.lines.at(-1)}. If you have not put them into ${Object.keys(j.files).join(', ')} yet, do not.`)
 /** 맡은 대화에 알리는 말: 직접 고침 · 답 · 승인 · 승인 취소 */
 export const editedText = (p: string, diff: string) => `${t(`사용자가 맡고 있는 명세를 직접 고쳤습니다: ${p}. 합친 뒤 새 글을 읽고 이어 가세요.`, `The user edited the spec you have: ${p}. Read the new text after it is merged, then go on.`)}\n\n\`\`\`diff\n${diff}\n\`\`\``
-export interface Answered { q: string; said: string }
-/** left = 같은 글에 아직 답하지 않은 물음의 수: 에이전트가 남은 답을 기다릴지 안다 */
-export const answerText = (p: string, todo: string | undefined, list: readonly Answered[], left: number) => `${list.length > 1 ? t(`사용자가 물음 ${list.length}개에 답했습니다.`, `The user answered ${list.length} questions.`) : t('사용자가 물음에 답했습니다.', 'The user answered a question.')}\n${t('글', 'Doc')}: ${p}${todo ? ` · ${todo}` : ''}\n${list.map((x) => `${t('물음', 'Question')}: ${x.q}\n${t('답', 'Answer')}: ${x.said}`).join('\n')}\n${left > 0 ? `${t(`아직 답하지 않은 물음: ${left}`, `Questions not answered yet: ${left}`)}\n` : ''}${t('답은 앱이 그 글에 적었습니다. 이 답으로 이어서 해 주세요.', 'The app wrote the answer in that doc. Please go on with it.')}`
+/** id = 물음의 번호 (Q1). 번호 없이 적은 옛 물음에는 없다 */
+export interface Answered { q: string; said: string; id?: string | undefined }
+const askedRows = (list: readonly Answered[]) => list.map((x) => `${t('물음', 'Question')}${x.id ? ` ${x.id}` : ''}: ${x.q}\n${t('답', 'Answer')}: ${x.said}`).join('\n')
+/** left = 같은 글에 아직 답하지 않은 물음의 수: 에이전트가 남은 답을 기다릴지 안다. diff = 앱이 그 글에 적는 공개 줄: 에이전트가 번호나 문장을 짐작하지 않는다. 어디에 적었는지는 전할 때 붙인다 (appDocsFolder.ts placedText) */
+export const answerText = (p: string, todo: string | undefined, list: readonly Answered[], left: number, diff: string) => `${list.length > 1 ? t(`사용자가 물음 ${list.length}개에 답했습니다. 이 답으로 이어서 해 주세요.`, `The user answered ${list.length} questions. Please go on with the answers.`) : t('사용자가 물음에 답했습니다. 이 답으로 이어서 해 주세요.', 'The user answered a question. Please go on with the answer.')}\n${t('글', 'Doc')}: ${p}${todo ? ` · ${todo}` : ''}\n${askedRows(list)}\n${left > 0 ? `${t(`아직 답하지 않은 물음: ${left}`, `Questions not answered yet: ${left}`)}\n` : ''}${t('앱이 그 글에 적는 줄', 'The lines the app writes in that doc')}:\n\n\`\`\`diff\n${diff}\n\`\`\`\n`
 export const approvedText = (p: string) => t(`사용자가 앱에서 「승인」을 눌렀습니다: ${p}. 승인은 앱이 그 글에 적었습니다. 이어서 해 주세요.`, `The user pressed "Approve" in the app: ${p}. The app wrote the approval in that doc. Please go on.`)
 export const cancelText = (p: string) => t(`사용자가 승인을 취소했습니다: ${p}. 다시 승인할 때까지 이 명세의 일을 멈추세요. 이 명세의 PR은 합쳐지지 않습니다.`, `The user withdrew the approval: ${p}. Stop work on this spec until it is approved again. Its pull requests will not be merged.`)
 /** 앞에 한 일 때문에 지금 적지 못하는 까닭 */
@@ -509,14 +513,14 @@ export function answerStep(cur: DocNow, b: { path: string; todo?: string | undef
       if (next === null) throw missing()
       text = next; keep.push({ id, words: own })
       if (result !== own) open.push(id)
-      return { q: q.text, said: own, out: { q: id, said: result } }
+      return { id, q: q.text, said: own, out: { q: id, said: result } }
     }
     const said = words(raw), next = b.path === TODO_FILE ? b.todo === undefined ? null : answerTodo(text, b.todo, id, day, said) : spec && !spec.archived ? answerSpec(text, id, day, said, was) : null
     if (next === null && b.path !== TODO_FILE && spec && !spec.archived && asked.filter((x) => x.id === id).length > 1) throw new WorkbenchError(409, t(`같은 번호의 물음이 둘이라 답을 적지 않았습니다: ${id}. 맡은 대화에 번호를 나눠 달라고 말해 주세요`, `Two questions share the number ${id}, so the answer was not written. Ask the conversation to number them apart`))
     if (next === null) throw missing()
     text = next
-    const row = { q: asked.find((x) => (x.id ?? 'Q') === id)?.text ?? id, said }
-    return { ...row, out: row }
+    const had = asked.find((x) => (x.id ?? 'Q') === id), row = { q: had?.text ?? id, said }
+    return { ...row, id: had?.id ?? undefined, out: row }
   })
   const left = asked.filter((x) => !x.answer).length - b.answers.filter((x) => x.was === undefined).length, out = list.map((x) => x.out), after = open.length ? `\n${resultText(open)}` : ''
   return { text, keep, step: {
@@ -524,9 +528,9 @@ export function answerStep(cur: DocNow, b: { path: string; todo?: string | undef
     comment: { id: b.answers.map((x) => x.id).join('+'), list: out },
     // 맡은 대화에 줄을 전할 때도 원문을 함께 전한다: 공개되는 줄에는 결과만 있다
     ...(keep.length && { tell: `${talkText(list.filter((x) => x.out.q !== x.q))}${after}` }),
-    notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: `${answerText(b.path, todo?.title, list, left)}${after}` }],
+    notes: [{ open: true, ...(todo ? { todo: { id: todo.id, title: todo.title } } : { put: { before: cur.text, after: text } }), text: `${answerText(b.path, todo?.title, list, left, diffOf(cur.text, text))}${after && `${after} ${t('앱의 PR이 main에 합쳐진 뒤 이 폴더에 main을 받고 나서(app_sync) 바꿉니다. 먼저 바꾸면 main과 부딪힙니다.', 'Do it after the pull request of the app is merged and you merged main into this folder (app_sync): an earlier change conflicts with main.')}`}` }],
   } }
 }
 /** 공개 명세에 옮기지 않는 답의 원문 */
-const talkText = (list: readonly Answered[]) => `${t('물음과 답의 원문입니다. 공개되는 글(명세 · PR · 커밋)에 옮기지 마세요.', 'The question and the answer in full. Do not copy them into public text (spec, pull request, commit).')}\n${list.map((x) => `${t('물음', 'Question')}: ${x.q}\n${t('답', 'Answer')}: ${x.said}`).join('\n')}`
+const talkText = (list: readonly Answered[]) => `${t('물음과 답의 원문입니다. 공개되는 글(명세 · PR · 커밋)에 옮기지 마세요.', 'The question and the answer in full. Do not copy them into public text (spec, pull request, commit).')}\n${askedRows(list)}`
 const resultText = (ids: readonly string[]) => t(`${ids.join(' · ')}의 답은 사용자가 직접 쓴 말이라 공개 명세에는 「${TALK_SET}」이라고만 적었습니다. 그 말을 공개해도 되는 한 문장의 결과로 바꿔 주세요. 뒤의 날짜는 그대로 둡니다. 사용자의 말을 그대로 옮기지 않습니다.`, `The user answered ${ids.join(' · ')} in their own words, so the public spec only says 「${TALK_SET}」. Replace that word with one sentence that states what was decided and may be public. Keep the date after it. Do not copy the user's words.`)

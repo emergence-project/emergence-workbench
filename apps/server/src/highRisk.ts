@@ -58,7 +58,7 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
       // 사용자가 허락한 PR만 닫는 코드 (12/27): 허락한 번호와 커밋을 견주는 곳이 느슨해지면 묻지 않은 PR이 닫힌다
       'apps/server/src/prClose.ts', 'apps/server/src/prClose.test.ts',
       // 앱 문서에서 고치고 승인한 글을 PR로 만들어 저절로 합치고 되돌리는 코드 (명세 133 PR 5): 넣지 않으면 그것을 고친 PR이 저절로 합쳐진다
-      'apps/server/src/appDocsWrite.ts', 'apps/server/src/appDocsJob.ts', 'apps/server/src/appDocsWrite.test.ts', 'apps/server/src/appDocsWrite.stuck.test.ts', 'apps/server/src/appDocsWrite.fixture.ts', 'apps/server/src/appDocsApproval.ts', 'apps/server/src/approvedText.mjs', 'apps/server/src/approvedText.d.mts', 'apps/server/src/appDocsApproval.test.ts', 'apps/server/src/appDocsCheck.ts', 'apps/server/src/appDocsCheck.test.ts', 'apps/server/src/routes/appDocs.ts', 'packages/core/src/doc-edit.ts',
+      'apps/server/src/appDocsWrite.ts', 'apps/server/src/appDocsJob.ts', 'apps/server/src/appDocsFolder.ts','apps/server/src/appDocsWrite.test.ts', 'apps/server/src/appDocsWrite.stuck.test.ts', 'apps/server/src/appDocsWrite.fixture.ts', 'apps/server/src/appDocsApproval.ts', 'apps/server/src/approvedText.mjs', 'apps/server/src/approvedText.d.mts', 'apps/server/src/appDocsApproval.test.ts', 'apps/server/src/appDocsCheck.ts', 'apps/server/src/appDocsCheck.test.ts', 'apps/server/src/routes/appDocs.ts', 'packages/core/src/doc-edit.ts',
       // 사용자의 「확인함」을 적고 명세를 완료로 만드는 코드 (명세 133 PR 2c)
       'apps/server/src/appDocsMarks.ts', 'apps/server/src/appDocsMarks.test.ts', 'apps/server/src/appDocsDone.ts', 'apps/server/src/appDocsDone.test.ts', 'packages/core/src/doc-check.ts',
       // 승인 · 누른 확인 · 완료를 판정하는 곳: 느슨해지면 사용자가 누르지 않은 승인이나 완료를 세게 된다
