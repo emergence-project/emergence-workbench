@@ -433,7 +433,7 @@ export function ConceptNoteView({ id, study, info, rid, project, side = 'inline'
   const doc: DocState = { note, onSubjects: setSubjects, onShared: (on) => void setShared(on), busy: busy || editing || tools.busy, onReview: (c) => void tools.setReview(c), onLock: (on: boolean) => void tools.setLocked(on),
     summary: tools.doc?.summary, onSummary: tools.setSummary }
   // 머리줄 상태 칸: 확인 표시와 잠김 (프로젝트 노트와 같은 부품, 명세 70 ④)
-  const status = <>{m.studyNote ? <StudyNoteMark id={id} study={m.studyNote} /> : <ReviewMark review={note.checked} />}{tools.lockTag}</>
+  const status = <>{m.studyNote ? <StudyNoteMark id={id} study={m.studyNote} of={m.studyOf?.id} title={m.title} /> : <ReviewMark review={note.checked} />}{tools.lockTag}</>
   const shownBody = dropNoteTitle(note.body, m.title)
   return (
     <NoteScreen ui="개념노트" className={`cn-doc${side === 'inline' && rightOpen ? ' cn-with-side' : ''}`} notice={notice} onCloseNotice={() => setNotice(null)}

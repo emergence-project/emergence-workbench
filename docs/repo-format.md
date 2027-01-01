@@ -659,9 +659,10 @@ checked:
 ```
 
 - id: §10의 「노트로 읽는 범위」. 앱이 새로 만드는 노트는 `concepts/<제목>.md`다(12/12, 명세 86 PR 3). 제목에서 파일 이름에 못 쓰는 글자 `/ \ : * ? " < > |`와 링크에 못 쓰는 `# ^ [ ]`만 `-`로 바꾼다. 같은 이름(대소문자만 다른 것 포함)이 있으면 `<제목> 2`, `<제목> 3` …이다. 옛 LaTeX 개념노트(`.tex`)는 예전처럼 영문 · 숫자 id다.
-- 키: `title`, `aliases`, `subjects`(분류 나무가 있을 때) 또는 옛 `subject`("A › B"), `sources`(bib 키), `related`, `sources_unsorted`, `study`, `checked: {at, hash}`, `locked: true`, `review: todo`, `scope: shared`(프로젝트 공통지식. 없으면 일반지식이다, 명세 165), `study_note: <공부 id>`(그 공부에서 다듬는 공부 노트, 명세 175). 앱이 쓰기만 하는 키: `drafted_by`, `drafted`.
+- 키: `title`, `aliases`, `subjects`(분류 나무가 있을 때) 또는 옛 `subject`("A › B"), `sources`(bib 키), `related`, `sources_unsorted`, `study`, `checked: {at, hash}`, `locked: true`, `review: todo`, `scope: shared`(프로젝트 공통지식. 없으면 일반지식이다, 명세 165), `study_note: <공부 id>`(그 공부에서 다듬는 공부 노트, 명세 175), `study_of: {id, hash}`(개념노트의 사본인 공부 노트. `id`는 원래 개념노트, `hash`는 바탕이 된 그 본문의 hash). 앱이 쓰기만 하는 키: `drafted_by`, `drafted`.
 - `status` 키는 없다. "확인함"은 `checked.hash`가 지금 본문(CRLF→LF, 앞뒤 공백 제거)의 hash와 같을 때다. 머리말만 바꾸면 확인이 풀리지 않는다.
 - `study_note`가 있는 노트는 공부 노트다(§10.6). 지식의 목록 · 지도 · 점검 · 수에서 빠지고 공부에서 열린다. 옮기면 이 키만 빠지고 파일의 자리와 id는 그대로라 링크가 이어진다. 이 키를 모르는 옛 앱은 확인 전 개념노트로 보인다. `study`는 옛 Study 노트의 출처이고 이 키와 다르다.
+- `study_of`가 있는 공부 노트는 개념노트의 사본이다. 파일은 `concepts/<제목> (study copy).md`이고 `title`은 원래와 같다. 이름 · 별칭 · 블록으로 찾는 링크는 늘 원래 개념노트로 간다. 반영하면 원래 파일의 본문이 사본의 글로 바뀌고 `checked`가 새로 적히며, 사본은 휴지통으로 간다. 원래 본문의 hash가 `study_of.hash`와 다르면 반영하지 않는다. 사용자가 바뀐 글을 확인하면 앱이 `hash`만 지금 것으로 바꾼다. 원래 노트가 없으면 보통 공부 노트로 다룬다.
 - `locked: true`인 노트는 앱이 본문을 고치지 않는다(423).
 - "틀뿐"(`제목·틀뿐`), "빈 절", "TODO" 같은 미완성 표시는 본문에서 계산하며 저장하지 않는다.
 - 인용은 본문에 `[@키]`, `[@키, 위치]`, `[@a; @b, 위치]`. 위치는 **괄호 안 마지막 키에만** 붙는다.

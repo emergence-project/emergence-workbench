@@ -5,7 +5,7 @@ import type { DocHeadSaved, DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc }
 import { bodyHits } from './bodyHits.js'
 import type { ConceptIndex } from './conceptIndex.js'
 import { libraryRel } from './conceptFiles.js'
-import { MEMO_SUFFIX, conceptTitleOf, isRecord, noteFile, patchFrontmatter, readConceptMd, retitleConcept, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
+import { MEMO_SUFFIX, assertNotCopy, conceptTitleOf, isRecord, noteFile, patchFrontmatter, readConceptMd, retitleConcept, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { changesOf, undoOfWrites } from './fileChanges.js'
 import { listNotes, lockedTitleLinks, noteBodies, noteBody, noteLinks, notesLinkingName, writeNoteHead } from './noteList.js'
@@ -104,6 +104,8 @@ export interface DocHeadPatch { title?: string; summary?: string | null; locked?
 /** 머리말 고치기: 보낸 칸만. baseHash는 NoteDoc.headHash */
 export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch, baseHash: string): NoteDoc {
   if (isLibrary(rid)) {
+    // 사본의 이름과 「확인함」은 원래 개념노트의 것이다 (명세 175)
+    if (patch.title !== undefined || patch.review === 'ok') assertNotCopy(place.lib, doc)
     // 이름 바꾸기는 개념노트 제목 바꾸기와 같다 (명세 58): 옛 제목을 별칭으로 남겨 옛 [[링크]]가 끊기지 않고, 잠긴 노트는 423
     const title = patch.title === undefined ? undefined : conceptTitleOf(patch.title.replace(/\s+/g, ' '))
     if (title !== undefined && title.length > 120) throw new WorkbenchError(400, t('이름은 120자까지', 'Names are up to 120 characters'))

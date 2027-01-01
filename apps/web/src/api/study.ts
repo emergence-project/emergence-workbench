@@ -1,7 +1,8 @@
 import { enc, json, req, send } from './http'
 import type { ConceptCreated } from '@rw/core/contract/library'
 import type { TrashedNote, TrashList } from '@rw/core/contract/research'
-import type { NewStudyBookBody, NewStudyNoteBody, SaveStudyBookBody, StudyBook, StudyBooks, StudyCheckBody, StudyCreated, StudyStateBody } from '@rw/core/contract/study'
+import type { NewStudyBookBody, NewStudyNoteBody, SaveStudyBookBody, StudyBook, StudyBooks, StudyCheckBody, StudyCopySeenBody, StudyCreated, StudyStateBody } from '@rw/core/contract/study'
+import type { DocOk } from '@rw/core/contract/docs'
 import type { AddStudyProblemsBody, SaveStudyProblemBody, StudyProblems, StudySet, StudyTryBody } from '@rw/core/contract/studyProblems'
 import type { StudyTalk, StudyTalkBody, StudyTalks } from '@rw/core/contract/studyCard'
 export type { StudyAbout, StudyRef, StudyBook, StudyBookRow, StudyChapter, StudyConcept, StudyKind, StudyRead, StudyState, StudyTodo } from '@rw/core/contract/study'
@@ -13,6 +14,9 @@ export const studyApi = {
   create: (body: NewStudyBookBody) => req('/api/library/study', send('POST', body)).then((r) => json<StudyCreated>(r)),
   /** 장에 적어 둔 노트를 공부 노트로 만든다 (명세 175) */
   makeNote: (id: string, concept: string) => req(`/api/library/study/${enc(id)}/note`, send('POST', { concept } satisfies NewStudyNoteBody)).then((r) => json<ConceptCreated>(r)),
+  /** 장에 적힌 개념노트를 고칠 사본 (명세 175). 이미 있으면 그것을 준다 */
+  copyNote: (id: string, concept: string) => req(`/api/library/study/${enc(id)}/copy`, send('POST', { concept } satisfies NewStudyNoteBody)).then((r) => json<ConceptCreated>(r)),
+  copySeen: (body: StudyCopySeenBody) => req('/api/library/study-copy/seen', send('POST', body)).then((r) => json<DocOk>(r)),
   save: (id: string, body: SaveStudyBookBody) => req(`/api/library/study/${enc(id)}`, send('PUT', body)).then((r) => json<StudyBook>(r)),
   check: (id: string, body: StudyCheckBody) => req(`/api/library/study/${enc(id)}/check`, send('POST', body)).then((r) => json<StudyBook>(r)),
   state: (id: string, body: StudyStateBody) => req(`/api/library/study/${enc(id)}/state`, send('POST', body)).then((r) => json<StudyBook>(r)),

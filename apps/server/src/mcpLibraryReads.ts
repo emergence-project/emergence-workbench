@@ -83,7 +83,7 @@ const doneOf = (l: { done: boolean }[]) => `${l.filter((x) => x.done).length}/${
 export const STUDY_NOTE_STATE = 'study note, not reviewed'
 
 /** 노트 상태: 공부 노트(공부에서 다듬는 중, 명세 175)가 아니면 넷: 없음 → 빈 틀 → 확인함 → 그 밖은 초안 (확인 뒤 바뀐 것도 초안이고 그렇다고 적는다) */
-const noteState = (c: StudyConcept) => (c.missing ? 'missing' : c.studying ? 'study note' : c.empty ? 'empty' : c.checked === 'ok' ? 'checked' : 'draft')
+const noteState = (c: StudyConcept) => (c.copy ? `being revised in the study note ${c.copy}` : c.missing ? 'missing' : c.studying ? 'study note' : c.empty ? 'empty' : c.checked === 'ok' ? 'checked' : 'draft')
 
 function readLine(r: StudyRead): string {
   const at = r.at ? `, ${r.at}` : ''

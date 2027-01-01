@@ -114,6 +114,8 @@ export const DocMoveTo = z.object({
   task: z.string().min(1).optional(),
   /** 공부 노트의 자리 (명세 175): 다듬는 공부의 id. rid는 라이브러리이고 group은 null이다 */
   study: z.string().min(1).optional(),
+  /** 사본을 반영할 원래 개념노트의 id (명세 175). rid는 라이브러리이고 group은 null이다 */
+  onto: z.string().min(1).optional(),
 }).strict()
 const MoveGroup = z.object({ id: z.string(), title: z.string(), /** 위 분류 (주제에는 없다) */ parent: z.string().optional(), notes: z.number() }).strict()
 /** GET /researches/:rid/docs/move?doc=: 고를 수 있는 곳과 지금 자리 */
@@ -128,6 +130,8 @@ export const DocMovePlaces = z.object({
   study: z.array(z.object({ id: z.string(), title: z.string(), /** 과목 안에서 몇째 장인지 (1부터). 0이면 어느 장에도 적히지 않았다 */ no: z.number(), /** 과목이 둘 이상이면 몇째 과목인지 */ part: z.number().optional() }).strict()).optional(),
   /** 공부 노트면 지금 본문의 해시와 적어 둔 분류. 해시는 옮길 때 그대로 돌려보낸다: 읽지 않은 글에 확인함이 붙지 않게 */
   polishing: z.object({ body: z.string(), subject: z.string().nullable() }).strict().optional(),
+  /** 사본이면 원래 개념노트와 그 첫 분류 (명세 175): 그곳에만 반영한다 */
+  original: z.object({ doc: z.string(), title: z.string(), group: z.string().nullable() }).strict().optional(),
 }).strict()
 const MoveNote = z.object({ rid: z.string(), doc: z.string(), title: z.string() }).strict()
 /**
@@ -146,6 +150,10 @@ export const DocMovePlan = z.object({
   breaks: z.array(MoveNote.extend({ why: DocMoveBreak }).strict()),
   /** 지금 읽지 못해(폴더가 없음 등) 그 안의 링크를 확인하지 못한 프로젝트의 이름 */
   unread: z.array(z.string()).optional(),
+  /** 사본을 반영할 때 (명세 175): 지금 개념노트의 본문과 반영한 뒤의 본문 */
+  text: z.object({ before: z.string(), after: z.string() }).strict().optional(),
+  /** 사본을 만든 뒤 개념노트가 바뀌었다: 지금 본문(now)과 그 해시, 사본의 본문(mine). was = 사본을 만들 때의 본문. git 기록에서 찾지 못하면 없다 */
+  changed: z.object({ hash: z.string(), was: z.string().optional(), now: z.string(), mine: z.string() }).strict().optional(),
 }).strict()
 export const DocMovePreviewBody = z.object({ doc: z.string().min(1), to: DocMoveTo }).strict()
 /** POST /researches/:rid/docs/move */

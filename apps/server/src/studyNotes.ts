@@ -4,13 +4,14 @@ import { chapterPlace, conceptBaseName, LIBRARY_RID, topicKey } from '@rw/core'
 import type { DocMovePlaces, DocMoveTo } from '@rw/core/contract/docs'
 import type { ConceptIndex } from './conceptIndex.js'
 import { nameOwner } from './conceptNames.js'
-import { bodyHash, conceptMdExists, createConceptMd, patchFrontmatter, readConceptMd, setReview, type ConceptMd } from './conceptNotes.js'
+import { bodyHash, conceptMdExists, createConceptMd, originalOf, patchFrontmatter, readConceptMd, setReview, type ConceptMd } from './conceptNotes.js'
 import { assertUnlocked } from './docs.js'
 import { changedMeanwhile } from './fileChanges.js'
 import { hashOf } from './fsutil.js'
 import { t } from './i18n.js'
 import { newConceptMdId } from './libraryNotes.js'
 import { openStudy, planTitle, renameStudyConcept, studyPlans, tickStudyConcept } from './study.js'
+import { originalPlace } from './studyCopy.js'
 import { readSubjects, validateSubjects } from './subjects.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 
@@ -64,8 +65,10 @@ export function createStudyNote(lib: string | undefined, index: ConceptIndex | n
 
 /** 옮기는 창에 더할 것: 지금 다듬는 공부, 돌아갈 수 있는 공부, 창을 연 때의 본문 */
 export function studyPlaces(lib: string, id: string, note: ConceptMd): Partial<DocMovePlaces> & { here?: DocMoveTo } {
-  const at = note.meta.studyNote
-  if (!at && (note.checked !== 'none' || note.meta.locked)) return {}
+  const at = note.meta.studyNote, own = originalOf(lib, note)
+  // 사본의 장은 원래 개념노트를 적은 장이다 (명세 175)
+  if (own) return { ...(at && { here: { rid: LIBRARY_RID, group: null, study: at }, study: studiesWith(lib, own.id, at).filter((s) => s.id === at) }), polishing: { body: bodyHash(note.body), subject: null }, original: originalPlace(own) }
+  if (!at &&(note.checked !== 'none' || note.meta.locked)) return {}
   const study = studiesWith(lib, id, at)
   if (!at) return study.length ? { study } : {}
   if (!study.some((s) => s.id === at)) study.unshift({ id: at, title: studyPlans(lib).find((b) => b.id === at)?.title ?? at, no: 0 })
@@ -104,7 +107,8 @@ export function studyPlan(lib: string, id: string, note: ConceptMd, to: DocMoveT
 
 /** 공부 노트를 옮기는 것과 공부 노트로 돌리는 것은 사용자만 한다: 옮기면 「확인함」이 붙는다 */
 export function assertStudyMoveByUser(lib: string | undefined, rid: string, doc: string, to: DocMoveTo): void {
-  if (to.study || (rid === LIBRARY_RID && conceptMdExists(lib, doc) && readConceptMd(lib, doc).meta.studyNote)) {
+  const meta = rid === LIBRARY_RID && conceptMdExists(lib, doc) ? readConceptMd(lib, doc).meta : undefined
+  if (to.study || to.onto || meta?.studyNote || meta?.studyOf) {
     throw new WorkbenchError(403, t('공부 노트는 사용자만 「옮기기…」에서 옮깁니다. 에이전트 도구로는 하지 못합니다', 'Only the user moves a study note, with "Move…". An agent tool cannot'))
   }
 }

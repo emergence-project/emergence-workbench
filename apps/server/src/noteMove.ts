@@ -7,7 +7,7 @@ import { targetKey } from './agentEdits.js'
 import { diffBlocks, splitBlocks } from './agentEditsDiff.js'
 import { AgentEditStore } from './agentEditsStore.js'
 import type { ConceptIndex } from './conceptIndex.js'
-import { bodyHash, conceptTitleOf, isRecord, MEMO_SUFFIX, readConceptMd, setConceptSubjects, splitFrontmatter } from './conceptNotes.js'
+import { assertNotCopy, bodyHash, conceptTitleOf, isRecord, MEMO_SUFFIX, noteFile, originalOf, readConceptMd, setConceptSubjects, splitFrontmatter } from './conceptNotes.js'
 import { assertUnlocked, type DocPlace } from './docs.js'
 import { applyChanges, bytesOf, changedMeanwhile, changesOf, keepUndo, undoOfWrites } from './fileChanges.js'
 import { newConceptMdId } from './libraryNotes.js'
@@ -17,6 +17,7 @@ import { ChangeSet, dropFromList, dropFromStudy, hasRecords, moveRecords, record
 import { PictureMove, planPictures, type MovedPictures } from './noteMovePictures.js'
 import { allNotes, hrefTarget, linkView, readWorld, sameNote, targetOfNote, type World, type WorldNote } from './noteWorld.js'
 import type { Registry } from './registry.js'
+import { copyPlan, type CopyPlan } from './studyCopy.js'
 import { followNote, relinkStudy, studyFiles } from './studyLinks.js'
 import { studyPlaces, studyPlan } from './studyNotes.js'
 import { readSubjects, validateSubjects } from './subjects.js'
@@ -93,9 +94,13 @@ export function whyNotMovable({ registry, place }: MoveCtx, note: WorldNote, wor
       : refuse('이 프로젝트의 메인 노트입니다. 메인 노트를 바꾼 뒤 옮겨 주세요', 'This is the main note of the project. Change the main note first') }
   }
   const key = targetKey(note.rid === LIBRARY_RID ? { kind: 'concept', id: note.id } : { kind: 'note', rid: note.rid, file: note.doc })
+  return openEdits({ registry, place }, key) ? { why: 'edits', error: unreviewed() } : null
+}
+const unreviewed = () => refuse('검토하지 않은 에이전트 고침이 있습니다. 먼저 검토해 주세요', 'This note has agent edits to review. Review them first')
+/** 이 노트에 검토하지 않은 에이전트 고침이 있는가 */
+function openEdits({ registry, place }: Pick<MoveCtx, 'registry' | 'place'>, key: string): boolean {
   const edits = new AgentEditStore(AgentEditStore.fileFor(registry.configDir, place.lib)).read(true)
-  const open = edits.pending.some((p) => p.key === key && (p.after === undefined || diffBlocks(splitBlocks(p.base), splitBlocks(p.after)).length > 0)) || edits.suggestions?.some((s) => s.key === key)
-  return open ? { why: 'edits', error: refuse('검토하지 않은 에이전트 고침이 있습니다. 먼저 검토해 주세요', 'This note has agent edits to review. Review them first') } : null
+  return edits.pending.some((p) => p.key === key && (p.after === undefined || diffBlocks(splitBlocks(p.base), splitBlocks(p.after)).length > 0)) || !!edits.suggestions?.some((s) => s.key === key)
 }
 
 /** 프로젝트에서 쓸 폴더 이름: 노트 폴더 · 남은 기록 · 다른 노트의 이름과 겹치지 않게. taken = 함께 옮기는 노트가 이미 고른 이름 */
@@ -118,10 +123,10 @@ export function landing(ctx: MoveCtx, world: World, note: WorldNote, to: DocMove
   const { lib } = ctx.place
   const { fm, body } = splitFrontmatter(note.raw)
   const yamlFile = path.join(path.dirname(note.file), 'note.yaml')
-  const { title: _t, name: _n, summary, description, locked: _l, topics: _to, task: _task, scope: _scope, study_note: _study, ...kept } = note.rid === LIBRARY_RID ? fm : { ...fm, ...(fs.existsSync(yamlFile) ? yamlOf(fs.readFileSync(yamlFile, 'utf8')) : {}) }
+  const { title: _t, name: _n, summary, description, locked: _l, topics: _to, task: _task, scope: _scope, study_note: _study, study_of: _of, ...kept } = note.rid === LIBRARY_RID ? fm : { ...fm, ...(fs.existsSync(yamlFile) ? yamlOf(fs.readFileSync(yamlFile, 'utf8')) : {}) }
   const about = description ?? summary
   // 지식 종류(scope)는 라이브러리의 말이라 가져가지 않는다 (명세 165)
-  // study_note(다듬는 공부)도 라이브러리의 말이다 (명세 175)
+  // study_note(다듬는 공부)와 study_of(사본의 원래 개념노트)도 라이브러리의 말이다 (명세 175)
   // task(나온 작업)는 떠나는 프로젝트의 작업을 가리키므로 가져가지 않는다 (명세 156)
   // 첫 줄의 「# 제목」은 개념노트에만 둔다: 프로젝트 노트는 머리에 제목이 따로 있다
   const lines = body.split('\n'), at = lines.findIndex((l) => l.trim()), titled = at >= 0 && isTitleLine(lines[at], note.title)
@@ -169,6 +174,7 @@ const FOLDER_MAX = 100 * 1024 * 1024
 export function planMove(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo, fresh = false): Planned {
   if (to.study) throw new WorkbenchError(400, t('공부에는 라이브러리의 노트만 둡니다', 'A study holds only notes of the library'))
   if (to.task) throw new WorkbenchError(400, t('노트는 같은 프로젝트의 작업에만 딸립니다', 'A note can belong only to a task of its own project'))
+  if (to.onto || rid === LIBRARY_RID) assertNotCopy(ctx.place.lib, doc)
   const world = readWorld(ctx.registry, ctx.index, fresh)
   const note = allNotes(world).find((n) => sameNote(n, { rid, doc }))
   if (!note) throw new WorkbenchError(404, t(`노트가 아님: ${doc}`, `Not a note: ${doc}`))
@@ -316,12 +322,18 @@ function brokenBlocks(world: World, moving: ReadonlySet<WorldNote>, to: string):
   return [...out]
 }
 
-/** 같은 곳 안에서 주제 · 분류만 바꾸는 옮기기의 지문 */
-function groupPlan({ place }: MoveCtx, rid: string, doc: string, to: DocMoveTo): { plan: string; run(seen?: string): { doc: string; title: string } } {
+/** 같은 곳 안에서 주제 · 분류만 바꾸는 옮기기의 지문. shown = 창에 함께 보일 것 (사본의 반영) */
+function groupPlan({ registry, place }: MoveCtx, rid: string, doc: string, to: DocMoveTo): { plan: string; shown?: CopyPlan['shown']; run(seen?: string): { doc: string; title: string } } {
   const { group } = to
   if (to.task && (group !== null || rid === LIBRARY_RID)) throw new WorkbenchError(400, t('작업과 주제를 함께 고를 수 없습니다', 'Pick a task or a topic, not both'))
   if (rid === LIBRARY_RID) {
-    const c = readConceptMd(place.lib, doc)
+    const c = readConceptMd(place.lib, doc), own = originalOf(place.lib, c)
+    if (place.lib && own) {
+      // 검토하지 않은 고침은 사본과 함께 휴지통으로 가므로 먼저 검토하게 한다
+      if (openEdits({ registry, place }, targetKey({ kind: 'concept', id: doc }))) throw unreviewed()
+      return copyPlan(place.lib, place.recordsRoot(rid), c, own, to)
+    }
+    if (to.onto) throw refuse('원래 개념노트가 없습니다. 분류를 골라 새 개념노트로 옮겨 주세요', 'The original concept note is gone. Pick a subject to make this a new concept note')
     if (place.lib && (to.study || c.meta.studyNote)) return studyPlan(place.lib, doc, c, to)
     const old = c.meta.subjects.filter((x): x is string => typeof x === 'string')
     if ((old[0] ?? null) === group) throw refuse('이미 이 자리에 있습니다', 'The note is already here')
@@ -341,7 +353,7 @@ function groupPlan({ place }: MoveCtx, rid: string, doc: string, to: DocMoveTo):
 export function previewMove(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo): DocMovePlan {
   const none = { links: [], pictures: [], records: 0, breaks: [] }
   try {
-    if (to.rid === rid) return { plan: groupPlan(ctx, rid, doc, to).plan, ...none }
+    if (to.rid === rid) { const g = groupPlan(ctx, rid, doc, to); return { plan: g.plan, ...none, ...g.shown } }
     const p = planMove(ctx, rid, doc, to)
     return { plan: planId(p, to), links: p.links.map(({ rid, doc, title }) => ({ rid, doc, title })), pictures: p.pictures, records: p.records, breaks: p.breaks, ...(p.world.unread.length && { unread: p.world.unread }) }
   } catch (e) {
@@ -358,6 +370,11 @@ export function moveNote(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo, 
     if (g.plan !== plan) throw changedMeanwhile()
     const { result, writes } = collectWrites(() => g.run(seen)), changes = changesOf(writes) ?? []
     ctx.index?.invalidate()
+    if (to.onto) {
+      // 사본을 반영했다: 그 뒤에 개념노트를 고쳤으면 되돌리지 않고, 되돌리면 사본이 제자리로 온다
+      const file = noteFile(ctx.place.lib, to.onto), folders = changes.filter((c) => c.before === null).map((c) => path.dirname(c.file))
+      return { rid, ...result, links: 0, undo: keepUndo({ changes, folders: [...new Set(folders)], main: file, back: { rid, doc }, names: new Map(changes.map((c) => [c.file, result.title])) }) }
+    }
     return { rid, ...result, links: 0, undo: undoOfWrites(changes, { rid, doc }, result.title) }
   }
   const p = planMove(ctx, rid, doc, to, true)
