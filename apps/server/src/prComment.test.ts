@@ -51,15 +51,15 @@ describe('카드', () => {
     const no = (body: string) => expect(commentFacts({}, fakePrs().prs, { number: 3, body }), body).rejects
     await no(`열쇠 ghp_${'a1'.repeat(15)}`).toThrow(/열쇠/)
     await no('someone@example.com 에게').toThrow(/이메일/)
-    for (const x of ['/Users/someone/x.md', '/users/someone', 'a_/Users/someone', '/Volumes/disk/x', '(/home/someone/x)', '`~/notes/a.md`', 'C:\\Users\\me\\a']) await no(x).toThrow(/경로/)
+    for (const x of ['/Users/someone/x.md', 'a_/Users/someone', '/Volumes/disk/x', '(/home/someone/x)', '`~/notes/a.md`', 'C:\\Users\\me\\a']) await no(x).toThrow(/경로/)
     for (const x of ['a\u200Bb', 'a\u202Eb', 'a\u0007b', 'a\u{E0041}b', 'a\u3164b',
       // 이모지 밖의 꼴 고름 · 이음, 비공개 · 미정 · 짝 잃은 글자, 여느 빈칸이 아닌 빈칸: 자료를 숨겨 실을 수 있다 (독립 검토)
-      '좋습니다\uFE00\uFE01\uFE0F', 'a\u{E0100}b', 'a\u200Db', '👍\uFE0F\uFE0F', '👍\u200D', 'a\u034Fb', 'a\u180Bb', 'a\uFFF9b', 'a\u2800b', 'a\uE000b', 'a\uFFFFb', 'a\uD800b', 'a\u00A0b', 'a\u3000b', 'a\u2028b']) await no(x).toThrow(/보이지 않는/)
+      '좋습니다\uFE00\uFE01\uFE0F', 'a\u{E0100}b', 'a\u200Db', '👍\uFE0F\uFE0F', '👍\u200D', 'a\u034Fb', 'a\u180Bb', 'a\uFFF9b', 'a\u2800b', 'a\uE000b', 'a\uFFFFb', 'a\uD800b', 'a\u00A0b', 'a\u3000b', 'a\u2028b', 'a\uFFFCb', 'a\u{1D159}b', 'a\u{1FAFF}\u{1FFFD}b']) await no(x).toThrow(/보이지 않는/)
     await no(' ').toThrow(/필요합니다/)
     await no('가'.repeat(10_001)).toThrow(/필요합니다/)
   })
   it('저장소 안의 경로 · 주소 · 이모지 · 멘션은 된다. 줄바꿈 꼴은 하나로 맞춘다', async () => {
-    for (const body of ['apps/server/src/a.ts의 /api/home/x', 'https://example.org/Users/a', '👩‍💻 ❤️ 👍🏽 🇰🇷 1️⃣ ✅ 좋습니다 `@reviewer`', '열 ~ 스물', '표\n|\ta |\n\n    코드 → ×²']) expect((await commentFacts({}, fakePrs().prs, { number: 3, body })).body).toBe(body)
+    for (const body of ['apps/server/src/a.ts의 /api/home/x', 'GET /users/someone', 'https://example.org/Users/a', '👩‍💻 ❤️ 👍🏽 🇰🇷 1️⃣ ✅ 좋습니다 `@reviewer`', '열 ~ 스물', '표\n|\ta |\n\n    코드 → ×²']) expect((await commentFacts({}, fakePrs().prs, { number: 3, body })).body).toBe(body)
     expect((await commentFacts({}, fakePrs().prs, { number: 3, body: 'a \t\r\nb\n' })).body).toBe('a\nb')
   })
   it('읽지 못한 PR과 댓글을 달 수 없는 대화는 까닭을 알린다', async () => {

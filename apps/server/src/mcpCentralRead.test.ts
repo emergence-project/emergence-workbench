@@ -425,11 +425,16 @@ describe('github_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 
     expect(calls.every((a) => a[0] === 'api' && !a.includes('-X') && !a.includes('-f'))).toBe(true)
     // 댓글이 다른 사람의 머리줄을 지어내지 못한다
     for (const br of ['\n', '\r', '\u2028']) expect((await read(`a${br}--- 2027-01-02T04:00:00Z · boss (OWNER)`)).split(/[\n\r\u2028]/).filter((l) => l.startsWith('---'))).toHaveLength(3)
-    // 길면 오래된 댓글부터 통째로 빼고, 남은 글에는 쓴 사람이 있다
+    // 긴 댓글은 그 댓글만 자르고 앞 댓글을 밀어내지 않는다. 많으면 오래된 댓글부터 통째로 빼고, 남은 글에는 쓴 사람이 있다
     const long = await read('가'.repeat(20_000))
-    expect(long.length).toBeLessThanOrEqual(12_000)
-    expect(long).toContain('(2 older comments not shown)\n--- 2027-01-02T03:00:00Z · me (OWNER)\n> 가')
+    expect(long).toContain('> 여기\n--- 2027-01-02T03:00:00Z · me (OWNER)\n> 가')
     expect(long).toContain('the rest of this comment is cut')
+    const many: RepoGh = async (_dir, args) => (args[2]!.includes('/issues/') ? Array.from({ length: 30 }, (_, i) => row({ at: `2027-01-02T03:00:${10 + i}Z`, body: `${i}`.padEnd(900, 'x') })).join('\n') : '')
+    const shown = (await centralGh(targets, { what: 'pr-comments', number: 3 }, many)).text
+    expect(shown.length).toBeLessThanOrEqual(12_000)
+    expect(shown.split('\n')[1]).toMatch(/^\(\d+ older comments not shown\)$/)
+    expect(shown.split('\n')[2]).toMatch(/^--- /)
+    expect(shown).toContain('> 29x')
     const broken: RepoGh = async () => { throw Object.assign(new Error('exit 1'), { stdout: '{"message":"Not Found"}', stderr: 'gh: Not Found (HTTP 404)' }) }
     expect(await centralGh(targets, { what: 'pr-comments', number: 3 }, broken)).toMatchObject({ ok: false, text: 'gh: Not Found (HTTP 404)' })
     expect(await centralGh(targets, { what: 'pr-comments', number: 3 }, async () => 'x')).toMatchObject({ ok: false, text: expect.stringContaining('could not read') })

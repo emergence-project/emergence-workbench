@@ -50,17 +50,22 @@ const clean = (s: string): string => s.replace(/\r\n?/g, '\n').replace(/[ \t]+$/
 const hashOf = (body: string): string => createHash('sha256').update(body).digest('hex')
 
 /** 보이지 않는 글자를 안에 품는 이모지: 이음(U+200D)과 꼴 고름(U+FE0F)은 이 안에서만 둔다 */
-const EMOJI = /\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*|[0-9#*]\uFE0F?\u20E3/gu
+const EMOJI = /(?!\p{Cn})\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D(?!\p{Cn})\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*|[0-9#*]\uFE0F?\u20E3/gu
 /**
- * 카드에 보이지 않거나 글의 방향을 바꾸는 글자. 글자를 하나씩 적지 않고 유니코드의 갈래로 막는다: 제어 · 서식 · 비공개 · 미정 글자(C), 그리지 않아도 되는 글자(DI), 여느 빈칸이 아닌 빈칸(Z), 빈 점자.
+ * 카드에 보이지 않거나 글의 방향을 바꾸는 글자. 글자를 하나씩 적지 않고 유니코드의 갈래로 막는다: 제어 · 서식 · 비공개 · 미정 글자(C), 그리지 않아도 되는 글자(DI), 여느 빈칸이 아닌 빈칸(Z). 갈래 밖에서 비어 보일 수 있는 넷(빈 점자 등)을 더한다.
  * 에이전트가 읽은 바깥 글의 지시에 따라 댓글에 자료를 숨겨 내보내도 카드에는 보이지 않기 때문이다
  */
-const HIDDEN = /[\p{C}\p{Default_Ignorable_Code_Point}\p{Z}\u2800]/u
-const hides = (body: string): boolean => HIDDEN.test(body.replace(EMOJI, '').replace(/[\n\t ]/g, ''))
-const LOCAL = /(?:^|[^A-Za-z0-9.])(?:\/(?:Users|home|root|Volumes|private|var\/folders)\/[^\s/]|~\/|[A-Z]:\\Users\\)/i
+const HIDDEN = /[\p{C}\p{Default_Ignorable_Code_Point}\p{Z}\u2800\uFFFC\u2D7F\u{16FE4}\u{1D159}]/u
+/** 숨는 글자의 번호 (U+200B). 없으면 undefined */
+const hides = (body: string): string | undefined => {
+  const c = HIDDEN.exec(body.replace(EMOJI, '').replace(/[\n\t ]/g, ''))?.[0].codePointAt(0)
+  return c === undefined ? undefined : `U+${c.toString(16).toUpperCase().padStart(4, '0')}`
+}
+const LOCAL = /(?:^|[^A-Za-z0-9.])(?:\/(?:Users|home|root|Volumes|private|var\/folders)\/[^\s/]|~\/|[A-Za-z]:\\Users\\)/
 /** 올리면 안 되는 글의 까닭. 없으면 undefined */
 function unfit(body: string): string | undefined {
-  if (hides(body)) return t('카드에 보이지 않는 글자가 들어 있습니다. 그 글자를 빼고 다시 부르세요', 'The text has characters that the card cannot show. Remove them and call again')
+  const hidden = hides(body)
+  if (hidden) return t(`카드에 보이지 않는 글자가 들어 있습니다 (${hidden}). 빼거나 여느 빈칸으로 바꾸고 다시 부르세요`, `The text has a character that the card cannot show (${hidden}). Remove it or use an ordinary space, then call again`)
   if (maskSecrets(body) !== body) return t('열쇠나 토큰, 이메일로 보이는 글이 들어 있습니다. 빼고 다시 부르세요', 'The text has something that looks like a key, token or email address. Remove it and call again')
   if (LOCAL.test(body)) return t('이 컴퓨터의 경로가 들어 있습니다. 저장소 안의 경로로 바꾸고 다시 부르세요', 'The text has a path of this computer. Use a path inside the repository and call again')
   return undefined

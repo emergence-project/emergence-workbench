@@ -14,6 +14,8 @@ import { onGithub, type RepoGh, type RepoTarget } from './repoStatus.js'
 
 /** 답의 길이 한도 (글자). run-log 는 실패한 줄과 끝을(ciLog.ts), pr-comments 는 새 댓글을(commentsText), 나머지는 처음을 남긴다 */
 const MAX = 12_000
+/** 댓글 하나의 한도: 긴 댓글 하나가 앞 댓글을 모두 밀어내지 않게 */
+const ONE_MAX = 4000
 const REPO_FIELDS = 'nameWithOwner,description,visibility,isPrivate,defaultBranchRef,url,pushedAt'
 
 const Said = z.object({ at: z.string(), by: z.string().nullish(), as: z.string().nullish(), on: z.string().nullish(), body: z.string().nullish() })
@@ -37,8 +39,9 @@ async function commentsText(gh: RepoGh, dir: string, n: number): Promise<string>
   for (const c of all.reverse()) {
     const head = `--- ${c.at} · ${c.by ?? '(deleted account)'} (${c.as ?? '?'})${c.on ? ` · ${c.on.replace(/\s+/g, ' ')}` : ''}`
     const body = (c.body?.trim() ?? '').split(/\r\n?|[\n\u2028\u2029]/).map((l) => `> ${l}`).join('\n')
-    const one = c.body?.trim() ? `${head}\n${body}` : head
-    if (used + one.length > room) { if (!kept.length) kept.push(`${one.slice(0, room)}\n(the rest of this comment is cut)`); break }
+    const whole = c.body?.trim() ? `${head}\n${body}` : head
+    const one = whole.length > ONE_MAX ? `${whole.slice(0, ONE_MAX)}\n(the rest of this comment is cut)` : whole
+    if (used + one.length > room) break
     kept.push(one); used += one.length + 1
   }
   const older = all.length - kept.length
