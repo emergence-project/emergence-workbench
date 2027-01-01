@@ -22,7 +22,7 @@ vi.mock('./terminal.js', async (load) => {
       write: (d: string) => { f.typed.push(d) }, resize: () => {}, kill: () => { f.killed = true; exit({ exitCode: 0 }) },
     } }
   }
-  return { ...await load<typeof import('./terminal.js')>(), loadPty: async () => ({}), openShell: fake, openSsh: (_: unknown, host: string) => { hosts.push(host); return fake() } }
+  return { ...await load<typeof import('./terminal.js')>(), loadPty: async () => ({}), openShell: fake, openSsh: (_: unknown, to: { host: string; login?: string }) => { hosts.push(`${to.login}@${to.host}`); return fake() } }
 })
 useSampleApp()
 
@@ -133,7 +133,7 @@ describe('다른 기기의 터미널 (ssh)', () => {
     await listen()
     const far = await open('rid=sample-research&open=new&device=laptop')
     expect(far.first).toMatchObject({ t: 'start', device: 'MacBook Pro' })
-    expect(hosts).toEqual(['laptop.local'])
+    expect(hosts).toEqual(['researcher@laptop.local'])
     made[0]!.out('far output\r\n')
     expect(await shells()).toMatchObject([{ device: 'MacBook Pro' }])
     expect((await open('open=new&device=-oProxyCommand=x')).first).toMatchObject({ t: 'error' })

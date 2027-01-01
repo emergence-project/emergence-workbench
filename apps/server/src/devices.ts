@@ -1,5 +1,5 @@
 // 서버 › 기기 (11/20 사용자 "클로드 기기관리처럼", 시안 1단계): 컴퓨터마다 개인 저장소에 올리는 기기 정보 (_settings/<컴퓨터>/device.yaml)
-// 맞추기(backup.ts)가 올리고, 다른 컴퓨터의 맞추기가 받아 온 것을 서버 › 기기 화면이 읽는다. 이름 · 시각 · 앱 버전 · 계정 이름만 (열쇠 · 이메일은 올리지 않는다)
+// 맞추기(backup.ts)가 올리고, 다른 컴퓨터의 맞추기가 받아 온 것을 서버 › 기기 화면이 읽는다. 이름 · 시각 · 앱 버전 · 로그인한 서비스와 그 컴퓨터의 계정 이름만 (열쇠 · 이메일은 올리지 않는다)
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -81,10 +81,15 @@ function labelOf(): string | undefined {
   return label ?? undefined
 }
 
+/** 이 컴퓨터의 사용자 계정 이름. 읽지 못하거나 계약보다 길면 undefined */
+function loginOf(): string | undefined {
+  try { const u = os.userInfo().username; return u && u.length <= 100 ? u : undefined } catch { return undefined }
+}
+
 /** 지금 이 컴퓨터의 기기 정보 */
 export function thisDevice(name: string, version: string | undefined, now = new Date()): DeviceRecord {
-  const l = labelOf()
-  return { name, ...(l && { label: l }), seen: now.toISOString(), ...(version && { version }), os: osOf(), accounts: deviceAccounts() }
+  const l = labelOf(), login = loginOf()
+  return { name, ...(l && { label: l }), seen: now.toISOString(), ...(version && { version }), os: osOf(), ...(login && { login }), accounts: deviceAccounts() }
 }
 
 export const devicePath = (machine: string) => `_settings/${machine}/device.yaml`
@@ -123,9 +128,9 @@ function parseDevice(file: string, name?: string): DeviceRecord | null {
     const n = str(x.name), p = str(x.plan), id = str(x.id)
     return [{ kind, ...(n && { name: n }), ...(id && id.length <= 100 && { id }), ...(p && { plan: p }), ...(x.off === true && { off: true as const }) }]
   })
-  const l = str(o.label), ver = str(o.version), s = str(o.os)
+  const l = str(o.label), ver = str(o.version), s = str(o.os), login = str(o.login)
   const removed = goneList(o.removed)
-  return { name: nm, ...(l && { label: l }), seen, ...(ver && { version: ver }), ...(s && { os: s }), accounts, ...(removed.length && { removed }) }
+  return { name: nm, ...(l && { label: l }), seen, ...(ver && { version: ver }), ...(s && { os: s }), ...(login && login.length <= 100 && { login }), accounts, ...(removed.length && { removed }) }
 }
 
 /** 최근에 맞춘 것으로 보는 시간: 맞추기 간격(1시간)에 여유를 둔다 */
