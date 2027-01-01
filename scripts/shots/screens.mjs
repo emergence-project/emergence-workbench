@@ -249,6 +249,8 @@ export const DEFAULT_SCREENS = [
   ['agent-work-note', '#/agent/{chat}', '작업 설명 자세히', ['작업 현황 칸 버튼', '작업 설명 줄 펼치기']],
   // 같은 화면을 창 폭 1100px에서 (오른쪽 칸이 300px쯤으로 좁아진다, 명세 127 C8). 접힌 「내 말」도 펼친다 (12/26)
   ['agent-work-note-narrow', '#/agent/{chat}', '작업 설명 자세히', ['작업 현황 칸 버튼', '작업 설명 줄 펼치기', '작업 설명 내 말 보기']],
+  // 작업 아래에 「ㄴ」자로 들인 「정리 전」 줄 (2027-01-01 피드백). 응답에 아직 정리하지 않은 말 둘을 넣는다 (shots.mjs)
+  ['agent-work-loose', '#/agent/{chat}', '작업 설명 정리 전', '작업 현황 칸 버튼'],
   // 작업 현황 「백그라운드 n」 (11/30 안 A): 허락을 기다리는 하위 에이전트(답하기) · 도는 명령(×) · 끝난 하위 에이전트(결과 한 줄). 끝난 대화의 응답에 일 셋과 카드를 넣는다 (shots.mjs)
   ['agent-jobs', '#/agent/{done}', '작업 현황 백그라운드', '작업 현황 칸 버튼'],
   // 이 컴퓨터에 없는 프로젝트의 다른 컴퓨터 대화 (12/27 피드백): 이어 하기 단추 대신 까닭. 끝난 대화의 응답만 바꾼다 (shots.mjs)
@@ -545,6 +547,8 @@ export const DEFAULT_SCREENS = [
   // 종의 「모두 보기 ›」가 여는 「내 차례」 (2027-01-01 시안 A): 같은 곳 · 같은 종류가 4개부터 한 줄. 둘째는 앱 문서 한 갈래를 편 모습
   ['turns', '#/turns', '내 차례 접힌 줄'],
   ['turns-open', '#/turns', '내 차례 펼친 줄', '[data-ui="내 차례 접힌 줄"][data-ui-item^="doc:"] .ph-fold-row'],
+  // 카드 안에서 답하기 (2027-01-01): 글로 묻는 대화 카드의 「ㄴ 답하기」를 편 모습 (물음이 첨부로 붙는다)
+  ['turns-reply', '#/turns', '첨부 칩', '[data-ui="내 차례 카드"]:has(.ph-chat-name) [data-ui="내 차례 답하기"]'],
   // 막힌 자동 업데이트 (12/1 막힘 알림): 답할 것 맨 위 한 줄, 누르면 가는 설정 › 앱 기본정보의 까닭 · 파일 목록 (shots.mjs가 /api/app/status를 가로챔)
   ['notice-update-blocked', '#/agent', '알림 목록', '알림 종'],
   // 다시 볼 날이 된 실험 (12/1 「둘 다 해도 돼」): 새 소식의 한 줄(종류 「실험」), 그 줄로 간 소개 › 실험의 펼친 줄(그대로 두기 · 나중에 다시). shots.mjs가 /api/rules를 가로채 토론 대화 줄만 날이 된 것으로
@@ -1125,7 +1129,7 @@ export const PHONE_SCREENS = [
   ['phone-account-sync-problem', '#/account', '메모 동기화하기'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
   ['phone-turns', '#/turns', '내 차례'],
-  ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"][data-kind="ask"] .kcard-body'],
+  ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"][data-kind="ask"]:not(:has(.ph-chat-name)) .kcard-text'],
   ['phone-projects', '#/projects', '폰 프로젝트 카드'],
   ['phone-topics', '#/projects/{rid}', '폰 주제'],
   ['phone-topic-notes', '#/projects/{rid}/t/kempe', '폰 노트'],

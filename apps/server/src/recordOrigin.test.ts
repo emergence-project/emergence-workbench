@@ -307,6 +307,62 @@ describe('쓴 대화의 차례와 기록의 답', () => {
     await vi.waitFor(async () => expect(await agentSaid(q)).toEqual(['답 #again']))
     expect(await counts()).toBe(before)
   })
+
+  // 쓴 대화가 없는 질문의 답 (2027-01-01 사용자 결정): 주 대화가 받아 답하거나, 그 차례에 새 대화로 넘긴다
+  type Any = Row & { main?: true; record?: { id: string } }
+  const all = async () => (await a.inject({ method: 'GET', url: `/api/agent-chats?rid=${rid}` })).json().chats as Any[]
+  const items = async (id: string) => JSON.stringify((await a.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat.items)
+  const kids = (id: string, record: { target: string; id: string }) => a.inject({ method: 'POST', url: `/api/agent-chats/${id}/kids`, payload: { title: '긴 일', task: '#kid', record } })
+  /** 질문을 쓰고 그 대화를 지운다 */
+  const orphan = async () => {
+    const chat = await open(), q = await recordAdd(chat, rid, { kind: '질문', text: '이 부호가 맞나요?' })
+    expect((await a.inject({ method: 'DELETE', url: `/api/agent-chats/${chat}` })).statusCode).toBeLessThan(300)
+    return q
+  }
+
+  it('쓴 대화가 있는 질문의 답은 그 대화만 받는다. 주 대화를 만들지 않는다', async () => {
+    const chat = await open(), q = await recordAdd(chat, rid, { kind: '질문', text: '이 부호가 맞나요?' })
+    await reply(q, '#mine')
+    await vi.waitFor(async () => expect(await agentSaid(q)).toEqual(['답 #mine']))
+    expect((await all()).filter((c) => c.main || c.record?.id === q)).toEqual([])
+  })
+
+  it('쓴 대화가 없는 질문의 답은 주 대화가 받아 답한다. 주 대화가 없으면 만들고, 있으면 그 대화에 이어 간다', async () => {
+    const first = await orphan()
+    await reply(first, '#toMain')
+    await vi.waitFor(async () => expect(await agentSaid(first)).toEqual(['답 #toMain']))
+    const main = (await all()).filter((c) => c.main)
+    expect(main).toHaveLength(1)
+    expect(await items(main[0]!.id)).toContain('#toMain')
+    expect((await all()).filter((c) => c.record?.id === first)).toEqual([])
+    const second = await orphan()
+    await reply(second, '#again2')
+    await vi.waitFor(async () => expect(await agentSaid(second)).toEqual(['답 #again2']))
+    expect((await all()).filter((c) => c.main).map((c) => c.id)).toEqual([main[0]!.id])
+  })
+
+  it('주 대화가 그 차례에 새 대화로 넘기면 새 대화가 기록에 답하고, 그 뒤의 글도 새 대화로 바로 간다', async () => {
+    const q = await orphan()
+    await reply(q, '붙잡아 #long')
+    const main = await vi.waitFor(async () => { const c = (await all()).find((x) => x.main && x.state === 'running'); expect(c?.originAsks).toMatchObject([{ id: q }]); return c! })
+    // 이 차례에 답을 받지 않은 기록은 넘기지 못한다
+    expect((await kids(main.id, { target: 'project', id: 'c-none' })).statusCode).toBe(409)
+    const made = await kids(main.id, { target: 'project', id: q })
+    expect(made.statusCode, made.body).toBe(200)
+    const kid = made.json().id as string
+    expect((await kids(main.id, { target: 'project', id: q })).statusCode).toBe(409)
+    expect((await all()).find((c) => c.id === kid)).toMatchObject({ record: { target: 'project', id: q } })
+    release()
+    await settle(main.id); await settle(kid)
+    await vi.waitFor(async () => expect(await agentSaid(q)).toHaveLength(1))
+    expect((await agentSaid(q))[0]).toContain('#kid')
+    expect(await appSaid(q)).toEqual([])
+    await reply(q, '#more')
+    await vi.waitFor(async () => expect(await agentSaid(q)).toHaveLength(2))
+    expect(await items(kid)).toContain('#more')
+    expect(await items(main.id)).not.toContain('#more')
+    expect(await appSaid(q)).toEqual([])
+  })
 })
 
 describe('앱이 꺼져 답을 적지 못한 기록 글', () => {

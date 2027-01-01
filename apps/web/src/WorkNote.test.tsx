@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { WorkBoard, WorkRow } from './api'
 import { Detail, Said, StaleWhy, WorkSection } from './WorkNote'
 import { workLines } from './workLines'
-import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, restLabel, staleFoot, staleLines, steppedOrder, workAttach, workFold, workSteps, workGroups, workShown } from './workNoteRows'
+import { dropAt, freshness, LOOSE_SHOWN, looseAttach, looseSteps, movedOrder, restLabel, staleFoot, staleLines, steppedOrder, workAttach, workFold, workSteps, workGroups, workShown } from './workNoteRows'
 
 const at = '2026-12-24T00:00:00.000Z', now = Date.parse(at) + 3 * 60_000
 const row = (id: string, more: Partial<WorkRow> = {}): WorkRow => ({ id, title: `작업 ${id}`, stage: 'todo', said: [], ...more })
@@ -88,6 +88,25 @@ describe('작업 목록 절', () => {
     expect(workSteps(at('on', 'todo', 'on'), false)).toEqual(['down', 'under turn pass', ''])
     expect(workSteps(at('on', 'todo', 'on'), true)).toEqual(['down', 'under turn down pass', ''])
     expect(workSteps(at('todo', 'on', 'on'), false)).toEqual(['down', 'down', ''])
+  })
+
+  it('「정리 전」 줄은 작업 아래에 「ㄴ」자로 들이고, 정리 전끼리는 곧게 잇는다 (2027-01-01 피드백)', () => {
+    const at2 = (...x: ('on' | 'todo')[]) => x.map((group) => ({ group }))
+    // 마지막 작업의 선이 정리 전까지 내려오고, 첫 줄만 「ㄴ」자다
+    expect(workSteps(at2('on', 'on'), false, true)).toEqual(['down', 'down'])
+    expect(workSteps(at2('todo', 'on'), false, true)).toEqual(['down', 'down'])
+    expect(workSteps(at2('todo'), false, true)).toEqual(['down'])
+    expect(looseSteps(at2('on', 'on'), 3, false)).toEqual(['under turn down', 'under down', 'under'])
+    expect(looseSteps(at2('todo'), 1, false)).toEqual(['under turn'])
+    expect(looseSteps(at2('on'), 1, true)).toEqual(['under turn down'])
+    // 이미 들여 쓴 시작 전 작업으로 끝나면 「ㄴ」을 또 그리지 않고 그 점에서 곧게 잇는다
+    expect(workSteps(at2('on', 'todo'), false, true)).toEqual(['down', 'under turn down'])
+    expect(looseSteps(at2('on', 'todo'), 2, false)).toEqual(['under down', 'under'])
+    // 위에 작업이 없으면 들이지 않는다
+    expect(looseSteps([], 2, false)).toEqual(['down', ''])
+    const loose = [{ at, text: '이것도 해 줘' }]
+    expect(html(board({ rows: [row('w1', { stage: 'doing' })], loose }))).toContain('class="cb-item under turn" data-ui="작업 설명 정리 전"')
+    expect(html(board({ loose }))).toContain('class="cb-item" data-ui="작업 설명 정리 전"')
   })
 
   it('작업이 둘 이상이면 줄을 끌어 차례를 정한다. 다른 컴퓨터의 대화는 읽기만 한다', () => {

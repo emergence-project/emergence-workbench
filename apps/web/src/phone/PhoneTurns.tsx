@@ -26,6 +26,7 @@ import { MakeSheet } from './MakeSheet'
 import { opens } from './opens'
 import { useScreenBar } from './screen'
 import { Sheet } from './Sheet'
+import { ChatTurnCard, RecordTurnReply, whereLabel, WhereTo } from './TurnReply'
 import { FoldLine, goTurn, Project } from './TurnFold'
 import { emptyTurns, failedIn, feedbackTurns, foldTurns, inOrder, isConfirm, researchTurns, turnPlace, turnPlaces, turnSum, useTurns, type TurnFold, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
@@ -135,7 +136,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
   const client = useQueryClient()
   // 지시의 의견 보내기: 카드 안 한 줄 입력란 (시트의 지시 카드와 같은 부품 · 같은 판단 보내기)
   const [sendBack, setSendBack] = useState(false)
-  let label: ReactNode, state: ReactNode = null, body: ReactNode, bottom: ReactNode, kind: CardKind | undefined, buttons: ReactNode = null
+  let label: ReactNode, state: ReactNode = null, body: ReactNode, bottom: ReactNode, kind: CardKind | undefined, buttons: ReactNode = null, reply: ReactNode = null
   if (x.kind === 'feedback') {
     const e = x.item
     const part = partlyDone(e), passed = approvableLines(e).length
@@ -161,6 +162,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     if (file.target !== 'project') state = <span className="kcard-m">{recordTitleLabel(file.title)}</span>
     body = <div className={`kcard-text${k === '질문' ? ' is-asked' : ''}`}>{recordLine(entry) || t('(빈 기록)', '(empty)')}</div>
     bottom = <>{entry.by && <span className="record-by"><AgentTag by={entry.by} /></span>}<Project rid={x.rid} name={x.project} /></>
+    reply = <RecordTurnReply rid={x.rid} rec={x.rec} onSaved={onSaved} />
   } else if (x.kind === 'task') {
     kind = 'task'
     label = <CardLabel icon={Icon.send}>{t('작업', 'Task')}</CardLabel>
@@ -180,31 +182,32 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     label = <CardLabel icon={Icon.branch}>{t('흐름', 'Flow')}</CardLabel>
     body = <><div className="kcard-title">{t(`결정을 기다리는 흐름 ${x.n}개`, `${plural(x.n, 'flow')} awaiting your decision`)}</div>
       <div className="ph-body">{t('방향 보고를 보고 계속 · 좁히기 · 종료를 정합니다.', 'Read the direction report and decide to continue, narrow or close.')}</div></>
-    bottom = <Project rid={x.rid} name={x.project} />
+    bottom = <><Project rid={x.rid} name={x.project} /><WhereTo label={t('흐름에서 보기', 'See in Flow')} onOpen={() => goTurn(x)} /></>
   } else {
     label = <CardLabel icon={Icon.review}>{t('수정 검토', 'Edit review')}</CardLabel>
     body = <><div className="kcard-title">{t(`에이전트가 고친 노트 ${x.n}개`, `${plural(x.n, 'note')} edited by agents`)}</div>
       <div className="ph-body">{t('컴퓨터에서 변경사항을 보고 받거나 되돌립니다.', 'Review the changes and keep or undo them.')}</div></>
-    bottom = <Project rid={x.rid} name={x.project} />
+    bottom = <><Project rid={x.rid} name={x.project} /><WhereTo label={t('수정 검토에서 보기', 'See in Edit review')} onOpen={() => goTurn(x)} /></>
   }
   const open = x.kind === 'edits' || x.kind === 'flow' ? () => goTurn(x) : () => onOpen()
   // 판단 단추 줄이 하단줄 아래에 하나 더 있어 Card 대신 틀의 클래스(cardClass)로 그린다: 자리 · 값은 같다
   return (
     <article className={cardClass({ link: true, className: 'ph-card' })} data-kind={kind} data-ui="내 차례 카드" {...opens(open)}>
       <div className="kcard-top"><CardTurn />{label}{state}</div>
-      <div className="kcard-body">{body}</div>
+      <div className="kcard-body">{body}{reply}</div>
       <div className="kcard-bot">{bottom}</div>
       {buttons && <div className={`ph-btns${sendBack ? ' is-form' : ''}`}>{buttons}</div>}
     </article>
   )
 }
 
-/** 폰에 카드가 따로 없는 답할 것 (12/22): 알림 종의 줄을 같은 카드 틀로. 누르면 처리하는 화면으로 간다 */
-function NoticeCard({ notice, projects }: { notice: Notice; projects?: { id: string; title: string }[] }) {
+/** 폰에 카드가 따로 없는 답할 것 (12/22): 알림 종의 줄을 같은 카드 틀로. 누르면 처리하는 화면으로 간다. 대화면 「ㄴ」이 있고, 대화가 없으면 처리하는 화면의 이름이 있다 (2027-01-01) */
+export function NoticeCard({ notice, projects }: { notice: Notice; projects?: { id: string; title: string }[] }) {
+  if (notice.chat && notice.wait) return <ChatTurnCard notice={notice} chat={notice.chat} wait={notice.wait} projects={projects} />
   return (
     <Card link className="ph-card" data-ui="내 차례 카드" {...opens(() => notice.open?.())}
       top={<><CardTurn /><CardLabel>{noticeKindName(notice)}</CardLabel></>}
-      bottom={notice.place && <NoticePlace id={notice.place} projects={projects} />}>
+      bottom={<>{notice.place && <NoticePlace id={notice.place} projects={projects} />}<WhereTo label={whereLabel(notice, placeNameOf(notice.place ?? '', projects))} onOpen={() => notice.open?.()} /></>}>
       <div className="kcard-title">{notice.text}</div>
     </Card>
   )

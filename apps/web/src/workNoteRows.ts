@@ -94,11 +94,23 @@ export function looseAttach(s: WorkSaid): Attach {
  * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「진행 중인 것은 직선으로 잇고, 진행 예정인 것은 들여쓰기로 "ㄴ"자로」 · 「"ㄴ"자는 한번만 쓰고, 예정 작업끼리는 다시 선으로」).
  * down = 다음 점으로 내려가는 직선, under = 들여 쓴 시작 전 작업, turn = 위의 시작한 작업에서 「ㄴ」자로 들어오는 첫 시작 전 작업,
  * pass = 들여 쓴 줄의 왼쪽으로 지나가는 선: 아래에 일하는 작업이 더 있다 (2027-01-01).
- * 위에 시작한 작업이 없으면 들이지 않고 점만 잇는다. more = 시작 전 작업 뒤에 접힌 나머지가 있다
+ * 위에 시작한 작업이 없으면 들이지 않고 점만 잇는다. more = 시작 전 작업 뒤에 접힌 나머지가 있다, loose = 작업 아래에 「정리 전」 줄이 있다
  */
-export function workSteps(shown: readonly Pick<WorkLine, 'group'>[], more: boolean): string[] {
+export function workSteps(shown: readonly Pick<WorkLine, 'group'>[], more: boolean, loose = false): string[] {
   const under = shown[0]?.group === 'on', last = shown.map((r) => r.group).lastIndexOf('todo'), below = last < shown.length - 1
   return shown.map((r, i) => r.group !== 'todo'
-    ? (i < shown.length - 1 ? 'down' : '')
-    : [under && 'under', shown[i - 1]?.group === 'on' && 'turn', (i < last || more || (below && !under)) && 'down', under && below && 'pass'].filter(Boolean).join(' '))
+    ? (i < shown.length - 1 || loose ? 'down' : '')
+    : [under && 'under', shown[i - 1]?.group === 'on' && 'turn', (i < last || more || (below ? !under : loose)) && 'down', under && below && 'pass'].filter(Boolean).join(' '))
+}
+
+/** 들여 쓴 시작 전 작업이 작업의 끝인가: 「정리 전」 줄이 새 「ㄴ」 없이 그 점에 곧게 이어진다 (「ㄴ」자는 한 번만) */
+export const endsUnder = (shown: readonly Pick<WorkLine, 'group'>[]) => shown[0]?.group === 'on' && shown[shown.length - 1]?.group === 'todo'
+
+/**
+ * 「정리 전」 줄의 선 (2027-01-01 피드백 「정리 전이면 "ㄴ"으로 안쪽으로」): 작업 아래에 한 칸 들이고, 첫 줄만 「ㄴ」자로 들어오며, 정리 전끼리는 곧게 잇는다.
+ * 위에 작업이 없으면 들이지 않는다. more = 뒤에 접힌 「정리 전 n개 더」가 있다
+ */
+export function looseSteps(shown: readonly Pick<WorkLine, 'group'>[], count: number, more: boolean): string[] {
+  const under = shown.length > 0, turn = under && !endsUnder(shown)
+  return Array.from({ length: count }, (_, i) => [under && 'under', turn && i === 0 && 'turn', (i < count - 1 || more) && 'down'].filter(Boolean).join(' '))
 }
