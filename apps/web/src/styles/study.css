@@ -282,6 +282,8 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-note-h .doc-chip { min-width: 0; }
 .st-note-h .doc-chip-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-note-h em { flex: none; font-style: normal; font-size: var(--fs-xs); color: var(--text-3); }
+.st-note-h em > .turn-dot { display: inline-block; margin: 0 2px 0 0; vertical-align: 1px; }
+.st-keep { flex: none; }
 @container (max-width: 520px) { .st-note-h em { flex: 0 1 auto; max-width: 9em; text-align: right; word-break: keep-all; } } /* 긴 상태는 두 줄로 접어 노트 이름을 남긴다 */
 .st-note-body { max-height: 5.1em; margin-top: var(--sp-2); overflow: hidden; font-size: var(--fs-sm); line-height: 1.7; color: var(--text-2); pointer-events: none; }
 .st-note-body > :first-child { margin-top: 0; }

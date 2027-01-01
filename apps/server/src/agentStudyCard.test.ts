@@ -131,7 +131,7 @@ describe('새 주제를 에이전트와 정하기', () => {
     await s.ask(two.chat, DRAFT)
     expect((await s.call('POST', '/api/library/study-talks', { title: 'x' }, true)).statusCode).toBe(403)
     expect((await s.call('DELETE', `/api/library/study-talks/${two.chat}`, undefined, true)).statusCode).toBe(403)
-    expect((await s.call('DELETE', `/api/library/study-talks/${two.chat}`)).json()).toEqual({ talks: [] })
+    expect((await s.call('DELETE', `/api/library/study-talks/${two.chat}`)).json()).toEqual({ talks: [], keeps: [] })
     expect((await s.cards(two.chat)).map((c) => c.answer)).toEqual(['withdrawn'])
     expect(s.files()).toEqual(['fruit.yaml'])
   })

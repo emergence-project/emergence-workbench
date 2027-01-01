@@ -35,7 +35,7 @@ import { ReadDialog } from './StudyReadAdd'
 import { ChapterProblems, type ProblemActs } from './StudyProblems'
 import { AddLine, ChapterPick, LinePreview, Sec } from './StudyParts'
 import { ABOUT, chapterName, chapterTag, conceptId, groupsOf, itemsOf, joinItems, nowIndex, readBody, readName, splitItems, withOwn, type ChapterBody, type Group, type Item } from './studyModel'
-import { studyChanged } from './studyData'
+import { studyChanged, useStudyKeeps } from './studyData'
 import { noteRoute } from './studyNote'
 
 /** 주제 화면의 오른쪽 (명세 181): 장 하나 · 주제 설명 · 참고 자료 · 읽을 것과 할 일 */
@@ -182,7 +182,7 @@ export function ChapterView({ book, groups, at, phone, goOn, acts, problems }: {
   )
 }
 
-const noteWord = (n: StudyConcept) => (n.copy ? t('수정 중 · 지식에는 아직 반영 안 함', 'Editing · not in Knowledge yet') : n.missing ? t('아직 없음', 'Not written') : n.studying ? t('다듬는 중', 'Polishing') : n.empty ? t('비어 있음', 'Empty') : reviewLabel(n.checked))
+const noteWord = (n: StudyConcept, asked: boolean) => (asked ? <><span className="turn-dot" aria-hidden /> {n.copy ? t('지식에 반영하기 전 확인', 'Read before applying') : t('지식에 넣기 전 확인', 'Read before Knowledge')}</> : n.copy ? t('수정 중 · 지식에는 아직 반영 안 함', 'Editing · not in Knowledge yet') : n.missing ? t('아직 없음', 'Not written') : n.studying ? t('다듬는 중', 'Polishing') : n.empty ? t('비어 있음', 'Empty') : reviewLabel(n.checked))
 /** 노트의 앞부분. 맨 앞의 절 이름은 빼고, 글 뒤의 다음 절 · 큰 수식 · 표 · 그림 앞에서 끊는다: 몇 줄만 보여 반쯤 잘린다 */
 const opening = (md: string) => {
   const text = md.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^(?:\s*#{1,6}[ \t].*\n)+/, '').trim()
@@ -194,6 +194,7 @@ const opening = (md: string) => {
  *  개념노트를 고치는 중이면 카드 하나가 그 사본을 보이고 연다. 개념노트는 ⋯에서 연다 (2027-01-01 사용자가 고른 시안 A) */
 function NoteCard({ n, book, busy, onMake, onRevise, onCheck, onRemove }: { n: StudyConcept; book: string; busy: boolean; onMake(): void; onRevise(): void; onCheck(done: boolean): void; onRemove(): void }) {
   const options = useConceptRender(), shown = n.copy ?? n.id, polishing = n.studying || !!n.copy
+  const asked = useStudyKeeps().some((x) => x.card.note?.id === shown)
   const body = useQuery({ queryKey: [...qk.library, 'study-note', shown], queryFn: () => conceptsApi.read(shown).then((d) => d.body), enabled: !n.missing && (!n.empty || !!n.copy) })
   const html = body.data ? docPreviewHtml(opening(body.data), { title: n.title, options }) : ''
   const openNote = () => { pushRecent(n.id); go(noteRoute(n.id, undefined)) }
@@ -205,7 +206,7 @@ function NoteCard({ n, book, busy, onMake, onRevise, onCheck, onRemove }: { n: S
     <Card className={cx('st-note', n.missing && 'missing')} link={!n.missing} data-ui="장 노트" data-ui-item={n.title} data-left={n.done ? undefined : ''} onClick={n.missing ? undefined : open}>
       <div className="st-note-h">
         <input type="checkbox" checked={n.done} disabled={busy} aria-label={t(`${n.title} 정리함`, `${n.title} done`)} title={t('이 장에서 정리함', 'Done in this chapter')} onClick={(e) => e.stopPropagation()} onChange={(e) => onCheck(e.target.checked)} />
-        <LinkChip kind={polishing ?'draft' : 'concept'} missing={n.missing} title={n.title} onClick={(e) => { e.stopPropagation(); open() }}>{n.title}</LinkChip><span className="sp" /><em>{noteWord(n)}</em>
+        <LinkChip kind={polishing ?'draft' : 'concept'} missing={n.missing} title={n.title} onClick={(e) => { e.stopPropagation(); open() }}>{n.title}</LinkChip><span className="sp" /><em>{noteWord(n, asked)}</em>
         <span onClick={(e) => e.stopPropagation()}><MoreMenu ui="장 노트 메뉴" items={menu} /></span>
       </div>
       {n.missing ? <TextButton sm muted onClick={onMake}>{t('노트 쓰기', 'Write the note')}</TextButton>

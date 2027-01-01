@@ -68,7 +68,7 @@ async function askOnce(url: string, init: RequestInit, doFetch: typeof fetch): P
 }
 
 /** 서버가 받아서 오류로 답했다 (409는 ServerRefused) */
-class ServerAnswered extends Error {
+export class ServerAnswered extends Error {
   constructor(message: string, readonly status: number) { super(message) }
 }
 

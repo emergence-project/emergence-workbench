@@ -448,7 +448,7 @@ workbench/notes/
 | `title` | 필수, 비지 않은 글자 |
 | `topic`, `agent`, `created`, `chat`, `checkpoint`, `checkpoint-at`, `plan-confirmed-at`, `result-at`, `end-confirmed-at` | 글자 또는 비움. `chat` = 담당 대화 id |
 | `priority`, `references`, `outputs` | 옛 형식과 같다 |
-| `plan-by` | `none` · `agent` · `user` (1절을 누가 채웠나). 칸이 없으면 `user`로 읽는다 |
+| `plan-by` | `none` · `agent` · `user` (1절을 누가 채웠나). 칸이 없으면 `user`로 읽는다. `none`은 완료 조건을 비운 작업이다: 승인을 기다리지 않고, 보고한 뒤에도 「진행 중」이다(2026-12-29~) |
 | `plan-from` | 1절에서 에이전트의 제안이 시작하는 줄(첫 글줄이 0, 2026-12-28~). 다시 제안할 때 그 위의 글을 남긴다. 사용자가 1절을 확인하면 지운다. 없거나 그 줄이 소제목이 아니면 앱이 적은 「완료 조건 / 계획」 꼴의 마지막 자리를 쓰고, 그것도 없으면 있는 글을 모두 남긴다 |
 | `closed` | `{kind: pause|drop|done, at, note?}` (사용자가 닫음) |
 | `next` | 글자 또는 `{task, end-condition?, started?, dropped?, near?, gap?, rests?: [주장 id], first?}`. 뒤의 넷은 주제 탐색 후보의 칸 |
@@ -759,7 +759,7 @@ chapters:
 - `days`(12/29)는 장의 상태를 읽는 중 · 끝으로 바꾸거나 항목을 체크한 날(그 컴퓨터의 날짜)이고, 장마다 최근 60일치를 남긴다. 목차를 고칠 때 화면은 장마다 고치기 전의 차례(`was`)를 보내 그 장의 날을 이어받는다. `was`가 없으면 같은 제목의 장에서, 다음으로 같은 차례의 장에서 이어받는다.
 - 없는 노트 id는 지우지 않고 「아직 없음」(점선)으로 보인다. 새로 적는 id는 그 이름으로 만들 노트의 id(`concepts/<제목>`)다. 「노트 쓰기」(`POST /api/library/study/<id>/note`)는 그 이름의 공부 노트를 절 없이 빈 노트로 만든다. 옛 영문 id(`kempe-chain`)는 하이픈을 띄어 쓴 제목으로 만들고, 앱이 장의 id를 새 노트의 id로 고친다. 같은 이름의 노트가 이미 있으면 새로 만들지 않고 장에 그 노트를 적는다.
 - **주제가 가진 작업물**(2027-01-01): 공부하며 만들거나 올린 파일은 `study/<id>/outputs/<날짜>-<이름>/`에 둔다. 폴더의 모양은 §17과 같다. 작업물 API는 프로젝트 id 자리에 `_study:<id>`를 받는다. 장은 `read`에 이름과 주소 `#/library/study/<id>/file/<작업물>`을 적는다(`done: true`). 이 주소를 모르는 옛 앱은 읽을 것의 링크로 보이고, 누르면 그 주제가 열린다. 올리기는 `PUT /api/library/study/<id>/files?name=&chapter=&title=`(파일 내용 그대로, 200MB까지, 사용자만)이고, 늘 새 작업물을 만든다. 에이전트는 `output_add`에 `_study:<id>`와 `chapter`(1부터)를 적는다. 주제를 지워도 이 폴더는 그대로 두고, 새 주제는 폴더가 남은 id를 쓰지 않는다.
-- 공부 노트를 라이브러리의 분류로 옮기면 그 노트가 적힌 장의 `done`이 켜지고(새로 켠 장에는 공부한 날도) 노트에 `checked`가 적힌다. 옮기기는 사용자만 한다.
+- 공부 노트를 라이브러리의 분류로 옮기면 그 노트가 적힌 장의 `done`이 켜지고(새로 켠 장에는 공부한 날도) 노트에 `checked`가 적힌다. 옮기기는 사용자만 한다. 에이전트가 지식에 넣을 노트를 마련하면(`POST /api/agent-chats/<대화>/study-note`) 공부 노트나 사본(`study_of`)을 만들고 장의 `concepts` 끝에 적을 뿐이다. 그 노트를 기다린다는 표시는 대화에만 있고 파일에는 적지 않는다.
 
 문제와 복습은 주제마다 `study/<id>.problems.yaml` 하나에 적는다(12/31, 명세 181 PR 4). 문제도 복습 기록도 없으면 파일이 없다.
 

@@ -39,6 +39,8 @@ export const CLOSED_FACE: Record<NonNullable<TaskV2['closed']>['kind'], { dot: D
   pause: { dot: 'blocked', name: t('멈춤', 'Paused') }, drop: { dot: 'stopped', name: t('폐기', 'Dropped') }, done: { dot: 'solved', name: t('해결', 'Solved') },
 }
 
+/** 완료 조건을 비운 작업이 보고한 뒤 (명세 156 PR 6): 사용자가 끝낼 때까지 */
+export const IN_PROGRESS = t('진행 중', 'In progress')
 /** 맡은 대화도 첫 보고도 없는 작업 (12/26): 만들기만 했다. 에이전트가 일하는 것처럼 보이지 않게 한다 */
 export const NOT_STARTED = t('시작 전', 'Not started')
 export const notStarted = (s: TaskStatus, chat: string | undefined): boolean => s.top === 'agent' && s.note === 'first-report' && !chat
@@ -52,7 +54,7 @@ export function statusFace(s: TaskStatus, delivery: OpinionDelivery | undefined,
     case 'judge': return { dot: 'blocked', name: CLAIM_STATE.judge.name }
     case 'undelivered': return { dot: delivery === 'waiting' ? 'in-progress' : 'blocked', name: CLAIM_STATE[delivery === 'waiting' ? 'sending' : 'undelivered'].name }
     case 'confirm': return { dot: 'blocked', name: s.reasons.some((r) => r.kind === 'plan-confirm') ? t('계획 승인 대기', 'Awaiting plan approval') : t('완료 조건 확인 대기', 'Awaiting done-condition check') }
-    case 'agent': return { dot: 'in-progress', name: s.note === 'rereport' ? t('에이전트 차례 · 재보고 대기', 'Agent\'s turn · awaiting new report') : t('에이전트 차례 · 첫 보고 대기', 'Agent\'s turn · awaiting first report') }
+    case 'agent': return { dot: 'in-progress', name: s.note === 'rereport' ? t('에이전트 차례 · 재보고 대기', 'Agent\'s turn · awaiting new report') : s.note ? t('에이전트 차례 · 첫 보고 대기', 'Agent\'s turn · awaiting first report') : IN_PROGRESS }
     case 'held': return { dot: 'stopped', name: s.note === 'all-discarded' ? t('모두 폐기됨', 'All dropped') : t('멈춘 주장 있음', 'Has paused claims') }
     case 'done': return { dot: 'solved', name: t('해결', 'Solved') }
   }

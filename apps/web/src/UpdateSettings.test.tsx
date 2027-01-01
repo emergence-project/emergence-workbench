@@ -10,11 +10,11 @@ const view = (more: Partial<SyncSettingsView> = {}): SyncSettingsView => ({
 })
 const draw = (s: SyncSettingsView, admin = false) => renderToStaticMarkup(<UpdateRows s={s} admin={admin} onSave={() => {}} />)
 /** 그 부위의 스위치 태그 */
-const keeper = (html: string) => /<button[^>]*data-ui="에이전트 이어 가기 스위치"[^>]*>/.exec(html)![0]
+const keeper = (html: string) => /<button[^>]*data-ui="업데이트 중 작업 유지 스위치"[^>]*>/.exec(html)![0]
 
 it('고른 값을 세 줄에 보인다', () => {
   const html = draw(view())
-  for (const x of ['앱 업데이트 확인', '일하는 중에 새 버전으로 바꾸기', '앱이 다시 켜져도 에이전트 이어 가기']) expect(html).toContain(x)
+  for (const x of ['앱 업데이트 확인', '일하는 중에 새 버전으로 바꾸기', '업데이트 중 작업 유지']) expect(html).toContain(x)
   expect(html).toContain('앱 업데이트 확인: 1시간마다')
   expect(html).toContain('일하는 중에 새 버전으로 바꾸기: 30분마다')
   expect(draw(view({ update: { mode: 'auto', every: 1200 } }))).toMatch(/value="20"[\s\S]*앱 업데이트 확인: 직접/)

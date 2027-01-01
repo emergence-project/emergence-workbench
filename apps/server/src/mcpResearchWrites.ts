@@ -7,7 +7,7 @@ import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { currentCode } from '@rw/core'
 
 /** 노트를 쓰는 도구와 개념노트를 쓰는 도구: 어느 대화에서 빼는지는 agentNoteTools.ts */
-const CONCEPT_WRITES = ['concept_edit', 'concept_new']
+const CONCEPT_WRITES = ['concept_edit', 'concept_new', 'study_note_ready']
 const NOTE_WRITES = ['note_edit', 'note_new', 'note_move', 'note_rename', ...CONCEPT_WRITES]
 /** 이름으로 도구를 목록에서 뺀다 */
 function hideTools(server: McpServer, names: readonly string[]): void {
@@ -97,5 +97,5 @@ function hideResearchWrites(server: McpServer): void {
 export function hideForChat(server: McpServer, o: { research: boolean; notes: boolean; concepts: boolean; study: boolean }): void {
   if (o.research) hideResearchWrites(server)
   if (o.notes || o.concepts) hideTools(server, o.notes ? NOTE_WRITES : CONCEPT_WRITES)
-  if (o.study) hideTools(server, ['study_chapter', 'study_problems_add'])
+  if (o.study) hideTools(server, ['study_chapter', 'study_problems_add', 'study_note_ready'])
 }

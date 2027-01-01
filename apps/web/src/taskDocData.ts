@@ -51,7 +51,8 @@ export function useZone(key: string, saved: string, base: string, save: (text: s
   useUnsent(busy)
   return {
     text: draft?.text ?? saved, dirty: draft !== undefined && draft.text !== saved, open: draft !== undefined, busy, fail,
-    start: () => keep(draft ?? { text: saved, base }),
+    /** first: 처음에 넣어 둘 글 (완료 조건의 제목) */
+    start: (first?: string) => keep(draft ?? { text: first ?? saved, base }),
     write: (text: string) => keep({ text, base: draft?.base ?? base }),
     cancel: () => { keep(undefined); setFail(null) },
     /** over: 그사이 바뀐 글을 본 뒤에 사용자가 덮어쓰기를 골랐다. approve: 저장하고 승인 (1절) */

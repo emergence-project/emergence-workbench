@@ -9,7 +9,9 @@ import { parseBody, replies } from '../contract.js'
 import { assertNewGuide, createGuide, decisionToReplace, guideOrNew, writeGuide } from '../guideFiles.js'
 import { t } from '../i18n.js'
 import { assertLibraryGuide, readLibraryGuide, shapeLibraryEdits, writeLibraryGuide } from '../libraryGuides.js'
+import { fromDevice } from '../serverRelay.js'
 import { WorkbenchError } from '../workbench.js'
+import { byUser } from './claudeAccounts.js'
 import { commonRulesStore } from './commonRules.js'
 import { myGuideStore } from './myGuides.js'
 import type { RouteContext } from './context.js'
@@ -24,7 +26,8 @@ export function registerAgentGuideCard(app: FastifyInstance, chats: FeedbackCard
   const door: GuideDoor = {
     safety: (file, body) => { const id = myGuideOfFile(file); return id ? mine.safety(id, body) : [] },
     check: async (rid, file, body, baseHash) => {
-      if (myGuideOfFile(file)) return
+      const id = myGuideOfFile(file)
+      if (id) return mine.check(id)
       if (rid === LIBRARY_RID) assertLibraryGuide(file, body)
       else if (rid === APP_RID) await docs().check?.(rid, file, body, baseHash)
       else if (rid !== CENTRAL_RID && guideOrNew(ctx.wbOf(rid), file).fresh) assertNewGuide(body)
@@ -57,7 +60,8 @@ export function registerAgentGuideCard(app: FastifyInstance, chats: FeedbackCard
   }
   app.post('/api/agent-central/guide/add', replies(FeedbackCardAsked), async (req): Promise<FeedbackCardAsked> => chats.guideCardAsk(parseBody(GuideCardAskBody, req.body), door))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/guide-card', replies(ChatOne), async (req): Promise<ChatOne> => {
-    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('지침 제안 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a guidance card, on the card in that conversation'))
+    // 이 컴퓨터의 화면이거나, 다른 컴퓨터의 앱이 거기서 화면인지 보고(chatPlace.ts) 기기 열쇠로 넘긴 것
+    if (!byUser(req, { device: fromDevice(ctx.opts) })) throw new WorkbenchError(403, t('지침 제안 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a guidance card, on the card in that conversation'))
     return { chat: await chats.guideCardAnswer(req.params.id, parseBody(GuideCardAnswerBody, req.body), door) }
   })
 }

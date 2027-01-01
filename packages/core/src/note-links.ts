@@ -101,6 +101,15 @@ export function rewriteNoteLinks(body: string, to: LinkRewrite): string {
   return out + part(body.slice(at))
 }
 
+/** 노트에 적힌 링크를 나온 순서로. 그림 주소와 코드 · 숨긴 메모 안의 것은 뺀다 */
+export function linksInOrder(body: string): ({ name: string } | { href: string })[] {
+  const seen = body.replace(SKIP, (m) => ' '.repeat(m.length))
+  return [
+    ...[...seen.matchAll(WIKI)].map((m) => ({ at: m.index, link: { name: linkName(m[2] ?? '') } })),
+    ...[...seen.matchAll(LINK)].filter((m) => !m[1]).map((m) => ({ at: m.index, link: { href: m[2] ?? m[3] ?? '' } })),
+  ].sort((a, b) => a.at - b.at).map((x) => x.link)
+}
+
 /** Markdown 글의 [이름](주소) 주소들, 나온 순서. 그림과 코드 · 숨긴 메모 안의 것은 뺀다 */
 export function markdownHrefs(text: string): string[] {
   const seen = text.replace(/^( {0,3})(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\2[`~]*[ \t]*$|(?![\s\S]))/gm, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(`+)(?!`)[^\n]*?[^`\n]\1(?!`)/g, '')

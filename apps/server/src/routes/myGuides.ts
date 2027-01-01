@@ -19,17 +19,24 @@ type Ctx = Pick<RouteContext, 'registry' | 'opts'>
 const words = () => ({ message: 'Update my app guides', saved: t('내 글을 저장했습니다', 'Saved your text'), pushed: t('내 글을 저장하고 GitHub에 올렸습니다', 'Saved your text and pushed it to GitHub') })
 
 /** 제안 카드가 읽고 쓰는 길 (PR 3). 카드의 hash는 내 글의 파일과 앱의 글을 함께 본다: 어느 쪽이 바뀌어도 넣지 않는다. 저장은 아래 화면의 저장과 같다 */
-export function myGuideStore({ registry, opts }: Ctx): { now(id: MyGuideId): GuideNow; save(id: MyGuideId, body: string, hash: string): Promise<C.MyGuideSaved['published']>; safety(id: MyGuideId, body: string): string[] } {
+export function myGuideStore({ registry, opts }: Ctx): { now(id: MyGuideId): GuideNow; /** 카드로 바꿀 수 없으면 까닭을 던진다 */ check(id: MyGuideId): void; save(id: MyGuideId, body: string, hash: string): Promise<C.MyGuideSaved['published']>; safety(id: MyGuideId, body: string): string[] } {
   const read = (id: MyGuideId) => {
     const w = ruleFileAt(myGuidePath(registry.configDir, id), opts.personalDir), file = hashOf(readRuleFile(w)), app = appGuideText(id), mine = readMyGuide(registry.configDir, id)
-    return { w, file, app, over: mine?.use === 'app' && !!mine.body, hash: hashOf(`${file}\n${guideHash(app)}`) }
+    return { w, file, app, over: mine?.use === 'app' && !!mine.body, using: pickGuide(registry.configDir, id, app).state?.using, hash: hashOf(`${file}\n${guideHash(app)}`) }
+  }
+  /** 읽지 못한 내 글이 있으면 카드는 앱의 글 위에 쓴 것이다: 저장하면 사용자의 글이 사라진다 */
+  const check = (id: MyGuideId) => {
+    if (readMyGuide(registry.configDir, id)?.readable === false) throw new WorkbenchError(409, t('저장해 둔 내 글을 읽지 못해 바꾸지 않았습니다. 앱 문서의 에이전트 지침에서 내 글을 다시 저장하거나 기본 설정으로 되돌린 뒤 승인하세요', 'Nothing was changed: your saved text for this guide could not be read. Save it again or restore the default in App docs › Agent guidance, then approve'))
   }
   return {
+    check,
     now: (id) => { const r = read(id); return { body: pickGuide(registry.configDir, id, r.app).text, hash: r.hash, locked: false, ...(r.over && { over: true }) } },
     save: async (id, body, hash) => {
       const r = read(id)
       if (r.hash !== hash) throw new ConflictError(t('그새 지침이 바뀌었습니다', 'The guide changed in the meantime'), r.hash)
-      return saveRuleFile(r.w, r.file, (before) => composeMyGuide(before, { use: 'mine', body, app: guideHash(r.app), updated: localDate() }), words())
+      check(id)
+      // 내 글을 고친 카드는 앱의 글을 보이지 않는다: 본 것으로 적지 않아야 기본 설정이 바뀌었다는 알림이 남는다
+      return saveRuleFile(r.w, r.file, (before) => composeMyGuide(before, { use: 'mine', body, ...(r.using !== 'mine' && { app: guideHash(r.app) }), updated: localDate() }), words())
     },
     safety: (id, body) => missingSafety(id, appGuideText(id), body),
   }
