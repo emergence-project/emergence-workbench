@@ -19,3 +19,9 @@
 @media (prefers-reduced-motion: reduce) { .notice-banner, .notice-banner.gone, .notice-banner.swiped { animation: none; } }
 /* 폰: 종 목록 메뉴처럼 상단바 폭에 맞춰 편다 (notice-bell.css가 .tb-bell을 static으로 둔다) */
 @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .notice-banners { left: 0; right: 0; width: auto; max-width: none; padding-left: var(--sp-3); padding-right: var(--sp-3); } }
+/* 그 자리의 한 줄 알림 (2027-01-01 피드백, appdocs/claims.tsx의 「앱 밖이 맡음」): 같은 상자에 글 · 링크 · ×. 저절로 사라지지 않는다 */
+.notice-line { align-items: center; padding-left: var(--sp-3); font-size: var(--fs-sm); }
+.notice-line-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 새 대화의 입력란 위에서는 대화 목록 위에 뜬다: 입력란은 밀리지 않고, 목록은 끝줄이 가리지 않게 그만큼 더 내려간다 */
+.ac-compose > .notice-line { position: absolute; z-index: 2; bottom: 100%; left: var(--sp-2); right: var(--sp-2); margin-bottom: var(--sp-2); }
+.ac-panel-list:has(+ .ac-compose > .notice-line) { padding-bottom: calc(var(--input-h) + 2 * var(--sp-2)); }
