@@ -37,6 +37,7 @@ import { turnFromOf } from './agentKidTurn.js'
 import { changedAfterRewind } from './agentItems.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { olderFile } from './agentChatOlder.js'
+import { noteGone } from './chatBackup.js'
 import { packFile } from './agentTidy.js'
 export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, rowOf, type AgentChatsDeps, type Stored } from './agentChatsBase.js'
 export { inList } from './agentChatsList.js'
@@ -411,6 +412,7 @@ export class AgentChats extends AgentChatsResume {
     cancelMockupDelivery(c)
     delete c.pending; this.settleOrigin(c, undefined, 'lost') // 읽지 못한 기록 글
     this.chats.delete(id)
+    noteGone(this.deps.dir, id)
     for (const f of [this.fileOf(id), packFile(this.deps.dir, id), olderFile(this.deps.dir, id)]) fs.rmSync(f, { force: true })
     this.deps.uploads?.remove(id)
     const w = this.workOf(c)

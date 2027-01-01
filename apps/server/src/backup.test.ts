@@ -7,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as C from '@rw/core/contract/backup'
 import { buildApp } from './app.js'
 import { backupWorkbenches, machineName, otherMachineProjects } from './backup.js'
+import { useGithubFetch, useGithubToken } from './personalRepo.js'
+import type { ChatUpload } from './chatBackup.js'
 import { readServerConfig, writeServerConfig } from './deviceServer.js'
 
 let tmp: string
@@ -145,22 +147,58 @@ describe('workbench 백업', () => {
     expect(git(remote, 'show', 'main:_settings/config.yaml')).toBe('legacy: true')
   })
 
-  it('에이전트 대화는 컴퓨터마다 _chats/<컴퓨터>/로 통째로 바꿔 올린다: 지운 대화는 빠지고 다른 컴퓨터 것은 그대로 (11/20)', async () => {
+  it('에이전트 대화는 컴퓨터마다 _chats/<컴퓨터>/로 올린다: 목록에 없다는 것만으로 지우지 않고, 사용자가 지운 것만 _deleted/로 옮긴다 (명세 186)', async () => {
     const remote = path.join(tmp, 'chats.git')
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote])
-    const run = (machine: string, chats: Record<string, string>) => backupWorkbenches({ dir: path.join(tmp, `chats-${machine}`), remote, targets: [], machine, chats })
-    expect(await run('book', { 'c-1': '{"a":1}', 'c-2': '{"b":2}', '../x': 'no' })).toMatchObject({ pushed: true })
-    expect(await run('mini', { 'm-1': '{}' })).toMatchObject({ pushed: true })
-    expect(await run('book', { 'c-2': '{"b":3}' })).toMatchObject({ pushed: true })
-    expect(git(remote, 'ls-tree', '-r', '--name-only', 'main').split('\n')).toEqual(['_chats/book/c-2.json', '_chats/mini/m-1.json'])
+    const run = (machine: string, chats: ChatUpload) => backupWorkbenches({ dir: path.join(tmp, `chats-${machine}`), remote, targets: [], machine, chats })
+    const files = () => git(remote, 'ls-tree', '-r', '--name-only', 'main').split('\n')
+    const first = await run('book', { files: { 'c-1': '{"a":1}', 'c-2': '{"b":2}', '../x': 'no', _archive: '[]' }, older: { 'c-1': '{"n":0}\n' } })
+    expect(first).toMatchObject({ pushed: true, chats: { count: 2, bytes: 7 + 7 + 8, skipped: [] } })
+    expect(C.BackupResult.parse(first).chats!.repoBytes).toBeGreaterThan(0)
+    expect(await run('mini', { files: { 'm-1': '{}' } })).toMatchObject({ pushed: true })
+    // 새 컴퓨터가 옛 컴퓨터와 이름이 같고 대화가 하나도 없다: 아무것도 빠지지 않는다 (끝난 쪽지만 빠진다)
+    await backupWorkbenches({ dir: path.join(tmp, 'chats-new-book'), remote, targets: [], machine: 'book', chats: { files: {} } })
+    expect(files()).toEqual(['_chats/book/c-1.json', '_chats/book/c-1.older.jsonl', '_chats/book/c-2.json', '_chats/mini/m-1.json'])
+    // 지운 대화는 옮기고, 지웠다고 적혔어도 지금 있는 대화는 둔다
+    expect(await run('book', { files: { 'c-2': '{"b":3}' }, gone: ['c-1', 'c-2', 'nope'] })).toMatchObject({ pushed: true, chats: { count: 1 } })
+    expect(files()).toEqual(['_chats/book/_deleted/c-1.json', '_chats/book/_deleted/c-1.older.jsonl', '_chats/book/c-2.json', '_chats/mini/m-1.json'])
     expect(git(remote, 'show', 'main:_chats/book/c-2.json')).toBe('{"b":3}')
+    // 다른 컴퓨터의 목록에는 지운 대화가 나오지 않는다
+    expect(fs.readdirSync(path.join(tmp, 'chats-book', '_chats/book')).sort()).toEqual(['_deleted', 'c-2.json'])
+    // 바뀐 것이 없어도 수와 크기는 답에 있다
+    expect(await run('book', { files: { 'c-2': '{"b":3}' } })).toMatchObject({ commit: null, chats: { count: 1, bytes: 7 } })
+  })
+
+  it('공개된 저장소이거나 비공개인지 확인하지 못하면 대화를 올리지 않고, 올린 수를 적지 않는다 (명세 186)', async () => {
+    // 주소는 GitHub 그대로 두고 ssh만 이 시험의 저장소로 돌린다 (url.insteadOf를 쓰면 앱이 보는 주소도 이 컴퓨터의 폴더가 되어 묻지 않는다)
+    const remote = path.join(tmp, 'open-chats.git'), url = 'git@github.com:someone/open-chats.git', ssh = path.join(tmp, 'ssh.sh'), was = process.env.GIT_SSH_COMMAND
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote])
+    fs.writeFileSync(ssh, `for last; do :; done\nexec "\${last%% *}" '${remote}'\n`)
+    process.env.GIT_SSH_COMMAND = `sh '${ssh}'`
+    const run = (name: string) => backupWorkbenches({ dir: path.join(tmp, `open-${name}`), remote: url, targets: [], machine: 'book', chats: { files: { 'c-1': '{"a":1}' } } })
+    const refs = () => git(remote, 'for-each-ref')
+    try {
+      for (const [name, answer] of [['public', async () => Response.json({ private: false })], ['offline', async () => { throw new Error('offline') }]] as const) {
+        useGithubToken(async () => null); useGithubFetch(answer) // 열쇠를 정하면 기억한 답도 지운다
+        const r = await run(name)
+        expect(r, name).toMatchObject({ pushed: false, error: expect.any(String) })
+        expect(r.chats).toBeUndefined()
+        expect(refs()).toBe('')
+      }
+      useGithubFetch(async () => Response.json({ private: true }))
+      expect(await run('private')).toMatchObject({ pushed: true, chats: { count: 1 } })
+      expect(refs()).not.toBe('')
+    } finally {
+      if (was === undefined) delete process.env.GIT_SSH_COMMAND; else process.env.GIT_SSH_COMMAND = was
+      useGithubToken(null); useGithubFetch(async () => new Response('', { status: 404 }))
+    }
   })
 
   it('서버로 정한 컴퓨터가 쓴 _settings/server.yaml도 함께 올려 다른 컴퓨터가 받는다 (11/20)', async () => {
     const remote = path.join(tmp, 'server.git')
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote])
     const dir = (m: string) => path.join(tmp, `server-${m}`)
-    const run = (machine: string) => backupWorkbenches({ dir: dir(machine), remote, targets: [], machine, chats: { [`${machine}-1`]: '{}' } })
+    const run = (machine: string) => backupWorkbenches({ dir: dir(machine), remote, targets: [], machine, chats: { files: { [`${machine}-1`]: '{}' } } })
     expect(await run('studio')).toMatchObject({ pushed: true })
     writeServerConfig(dir('studio'), { machine: 'studio', url: 'https://studio.tail0000.ts.net' })
     expect(await run('studio')).toMatchObject({ pushed: true })

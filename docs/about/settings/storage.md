@@ -17,6 +17,7 @@ code: [apps/server/src/storageUse.ts, apps/server/src/folderSizes.ts, apps/serve
 <!-- ko -->
 - 화면을 열 때 서버가 폴더를 훑어 셉니다. 세는 동안 아무 파일도 고치거나 지우지 않습니다.
 - 맨 위에 **전체 크기**가 있습니다. 크기는 파일 크기의 합입니다. 작업 폴더의 꾸러미는 디스크에서 함께 쓰는 것이 많아, 실제로 차지하는 크기는 이보다 훨씬 작을 수 있습니다. 화면에도 그렇게 적습니다.
+- **GitHub에 백업한 것**: 비공개 개인 저장소에 올린 에이전트 대화의 수와 크기, 백업 저장소 전체의 크기입니다([백업](#/about/settings/backup)). 이 컴퓨터의 전체 크기에는 넣지 않습니다. 너무 커서 올리지 않은 대화의 이름, 저장소가 1GB를 넘은 것, 올리지 못한 까닭도 여기에 보입니다. 백업을 쓰지 않으면 보이지 않습니다.
 - **앱이 다시 만들 수 있는 것**: 노트 컴파일 결과(`workbench/.build/`), tikz 그림, 라이브러리 노트 컴파일 결과, 서식 미리보기, 쓰지 않는 개념노트 색인, 에이전트가 받은 꾸러미(Lean · 파이썬), 기계 검증의 작업 폴더. 지금 라이브러리의 색인과 검사 결과 기록은 세지 않습니다.
 - **다시 만들지 못하는 것**: 앱 수정 대화의 작업 폴더, 에이전트 대화, 보관하며 압축한 대화(둘 다 긴 대화에서 잘려 따로 저장한 앞부분까지), 대화에 올린 파일, 남겨 둔 시안 그림, 서버 기록 파일, git에 올리지 않는 작업물의 이전 판, 노트 휴지통, 옮기고 남은 옛 기록 파일, 읽지 못한 수정 기록, 앱 휴지통. 지금 판의 작업물은 세지 않습니다.
 - **로그인 정보가 있어 지우지 않는 것**: 더한 계정의 폴더(계정별 대화 원문). 계정을 더하지 않았으면 보이지 않습니다.
@@ -58,10 +59,14 @@ code: [apps/server/src/storageUse.ts, apps/server/src/folderSizes.ts, apps/serve
   - 까닭: 사용자가 「앱 휴지통 15일」을 골랐습니다. 잘못 고른 것을 되살릴 수 있습니다.
   - 다시 볼 때: 15일이 짧거나 길다고 할 때.
   - 출처: 명세 93
+- **백업한 대화의 수와 크기는 백업이 아니라 저장 공간에서 본다.** (2027-01-01)
+  - 까닭: 사용자가 「백업에서는 설정만 관리하고, 저장공간에서 보는게 어때?」라고 했습니다.
+  - 출처: 명세 186
 
 <!-- en -->
 - When the screen opens, the server walks the folders and counts. Counting changes and deletes no files.
 - The **total size** is at the top. Sizes are the sum of file sizes. Packages in work folders mostly share space on the disk, so the space really used can be much smaller. The screen says so.
+- **Backed up to GitHub**: the number and size of the agent conversations in the private personal repository, and the size of the whole backup repository ([Backup](#/about/settings/backup)). It is not part of the total size of this computer. The names of conversations too large to upload, a repository over 1 GB and the reason an upload failed show here too. Hidden when there is no backup.
 - **The app can make again**: compiled notes (`workbench/.build/`), tikz pictures, compiled library notes, template previews, unused concept note indexes, packages agents downloaded (Lean, Python) and the work folder of machine verification. The index of the current library and the check results are not counted.
 - **Cannot be made again**: work folders of app-fixing conversations, agent conversations and archived conversations kept compressed (both with the saved earlier part of long ones), files attached to conversations, kept mockup pictures, the server log, earlier versions of outputs that are not in git, the note trash, old record files left after a move, unreadable edit records, and the app trash. The current version of an output is not counted.
 - **Holds sign-in details, never deleted**: the folders of added accounts (conversation files of each account). Hidden when no account was added.
@@ -103,3 +108,6 @@ code: [apps/server/src/storageUse.ts, apps/server/src/folderSizes.ts, apps/serve
   - Why: The user chose 「15 days in the app trash」. A wrong pick can be restored.
   - Revisit when: 15 days turns out too short or too long.
   - Source: spec 93
+- **The number and size of backed-up conversations show in Storage, not in Backup.** (2027-01-01)
+  - Why: the user asked to manage only settings in Backup and to look at this in Storage.
+  - Source: spec 186

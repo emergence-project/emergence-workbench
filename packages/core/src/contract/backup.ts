@@ -16,6 +16,8 @@ export const BackupResult = z.object({
   conflicts: z.array(z.string()),
   /** 앱 설정(config.yaml)을 GitHub에서 받아 바꿨으면 true */
   settingsPulled: z.boolean(),
+  /** 올라가 있는 이 컴퓨터의 대화 (명세 186): 수 · 크기 · 너무 커서 올리지 않은 대화의 제목 · 저장소 전체의 크기. 올리지 못했으면 없다 */
+  chats: z.object({ count: z.number(), bytes: z.number(), skipped: z.array(z.string()), repoBytes: z.number() }).strict().optional(),
   message: z.string(),
   error: z.string().optional(),
 }).strict()

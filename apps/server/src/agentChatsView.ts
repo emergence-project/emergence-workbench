@@ -7,6 +7,7 @@ import { accountEnv } from './claudeAccounts.js'
 import { inList } from './agentChatsList.js'
 import { olderFile } from './agentChatOlder.js'
 import { packFile } from './agentTidy.js'
+import { noteGone } from './chatBackup.js'
 import { interruptedCommands } from './agentInterrupted.js'
 import { readJsonKeepingCorrupt } from './fsutil.js'
 import { LIVE, rowOf, wireOf, type Stored } from './agentChatsBase.js'
@@ -75,6 +76,7 @@ export abstract class AgentChatsView extends AgentChatsRun {
     const c = this.chats.get(id)
     if (!c || !canShelve(c, this.heldOf(c))) return undefined
     this.chats.delete(id)
+    noteGone(this.deps.dir, id) // 다시 넣으면 대화가 있으니 백업에서도 그대로 둔다 (agentShare.ts upload)
     return () => { if (!this.chats.has(id)) this.chats.set(id, c) }
   }
   /** 되살린 파일의 대화를 목록에 다시 넣는다. 보관하며 압축한 대화의 파일만 받는다 */

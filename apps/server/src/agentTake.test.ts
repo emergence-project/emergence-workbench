@@ -100,7 +100,7 @@ describe('명세 맡기', () => {
   it('다른 컴퓨터의 대화가 맡은 브랜치는 멈춘 뒤에만 이어받는다', async () => {
     const r = await chats.takeSpec({ spec: SPEC, unit: 'PR 4' })
     await idle(r.chat.id)
-    const share = path.join(dir, 'share'), file = chats.sharedFiles()[r.chat.id]!
+    const share = path.join(dir, 'share'), file = (await chats.sharedFiles())[r.chat.id]!
     chats.remove(r.chat.id)
     fs.mkdirSync(path.join(share, SHARE_ROOT, 'other-mac'), { recursive: true }); fs.writeFileSync(path.join(share, SHARE_ROOT, 'other-mac', `${r.chat.id}.json`), file)
     chats.shareDir = share

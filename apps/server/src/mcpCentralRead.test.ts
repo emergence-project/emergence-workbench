@@ -9,7 +9,7 @@ import { ChatRow, Unboxed, type Chat } from '@rw/core/contract/agentChats'
 import { CENTRAL_BRIEF, CENTRAL_READS } from './centralBrief.js'
 import { GH_TOOL } from './centralGuide.js'
 import { createMcpServer } from './mcp.js'
-import { chatDigest, chatItemFull, countsOnly, maskSecrets, reposText } from './mcpCentralRead.js'
+import { chatDigest, chatItemFull, countsOnly, maskKeys, maskSecrets,reposText } from './mcpCentralRead.js'
 import { isResearchWrite, mcpToolKinds } from './mcpToolKinds.js'
 import { ciOf, parseWorktrees, repoState, type RepoGh, type RepoTarget } from './repoStatus.js'
 import { centralGh, ghArgs, ghTarget } from './centralGh.js'
@@ -256,9 +256,21 @@ describe('chat_read', () => {
     expect(maskSecrets('token=abcdefghijkey = realsecret1234')).toBe('token=abcdefghijkey = <secret>')
   })
 
+  it('달력 주소와 주소에 든 로그인을 가린다. 대화 백업(maskKeys)은 이메일을 두고, 여느 주소는 그대로', () => {
+    const ics = 'https://calendar.google.com/calendar/ical/me%40example.com/private-0123456789abcdef0123456789abcdef/basic.ics'
+    for (const url of [ics, ics.replace('%40', '@'), 'webcal://example.com/u/secret-feed.ics?x=1']) {
+      expect(maskKeys(`달력 ${url} 추가`)).toBe('달력 <calendar address> 추가')
+      expect(maskSecrets(`달력 ${url} 추가`)).toBe('달력 <calendar address> 추가')
+    }
+    expect(maskKeys('https://me:hunter2pass@example.com/a.git')).toBe('https://<secret>@example.com/a.git')
+    const plain = 'me@example.com · https://github.com/a/b/pull/12?x=1#r2 · https://example.com/icsx'
+    expect(maskKeys(plain)).toBe(plain)
+    expect(maskKeys('token=ghp_abcdefghijklmnopqrstuvwxyz0123')).not.toContain('ghp_')
+  })
+
   it('비밀 가림의 시간은 띄어쓰기 없는 긴 글에서도 길이에 비례한다', () => {
     // 길이의 제곱이면 토막마다 1초를 크게 넘는다(고치기 전 8천 자에 0.3초)
-    for (const part of ['a', 'a-', 'a.', 'a+', 'a@', 'eyJ-', 'eyJaaaaaaaa.', 'key=', 'token-', 'key:"', 'sk-', '-----BEGIN ', 'Bearer ']) {
+    for (const part of ['https://', 'https://a:', 'http://a:b', '.ics', '/private-0','a', 'a-', 'a.', 'a+', 'a@', 'eyJ-', 'eyJaaaaaaaa.', 'key=', 'token-', 'key:"', 'sk-', '-----BEGIN ', 'Bearer ']) {
       const long = part.repeat(Math.ceil(200_000 / part.length))
       const t = performance.now()
       maskSecrets(long)
