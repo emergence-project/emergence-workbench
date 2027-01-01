@@ -128,9 +128,49 @@ await caseOf('plus-menu-groups', async (page) => {
   await box.locator('[data-ui="붙이기 버튼"]').click()
   const items = page.locator('.ac-add-item')
   await items.first().waitFor()
-  assert.deepEqual(await items.locator('.ac-add-name').allInnerTexts(), ['파일 · 그림 올리기', '노트 · 프로젝트 파일 추가', '지금 화면 추가', '명령 · 스킬 고르기'])
-  assert.deepEqual(await items.evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopWidth !== '0px')), [false, false, true, true])
+  assert.deepEqual(await items.locator('.ac-add-name').allInnerTexts(), ['파일 · 그림 올리기', '노트 · 프로젝트 파일 추가', '지금 화면 추가', '화면 녹화 (10초)', '명령 · 스킬 고르기'])
+  assert.deepEqual(await items.evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopWidth !== '0px')), [false, false, true, false, true])
   assert.equal(await box.locator('[data-ui="화면 고르기"]').count(), 1)
+})
+
+await caseOf('record-screen', async (page) => {
+  // 화면 녹화 (2027-01-01, screenRecord.ts): 누른 뒤에만 찍고, 다른 화면으로 옮겨 가도 막대가 남고, 멈추면 찍기가 끝나고, 그림이 처음 입력란에 붙는다.
+  // 시험의 브라우저는 화면을 찍지 못하므로 그 스트림만 바꿔 넣는다: 0.8–1.1초에 글이 사라졌다 돌아오는 그림판
+  await page.addInitScript(() => {
+    MediaDevices.prototype.getDisplayMedia = async () => {
+      const c = document.createElement('canvas'), x = c.getContext('2d'), from = performance.now()
+      c.width = 1440; c.height = 900
+      const draw = () => {
+        const s = (performance.now() - from) / 1000
+        x.fillStyle = '#fff'; x.fillRect(0, 0, 1440, 900); x.fillStyle = '#123'
+        if (s < 0.8 || s > 1.1) x.fillRect(200, 200, 600, 400)
+        requestAnimationFrame(draw)
+      }
+      draw()
+      window.__recorded = c.captureStream(30)
+      return window.__recorded
+    }
+  })
+  await page.goto(new URL('#/agent', base).href)
+  const box = composer(page), bar = page.locator('[data-ui="녹화 막대"]')
+  await box.locator('[data-ui="붙이기 버튼"]').click()
+  assert.equal(await page.evaluate(() => window.__recorded === undefined), true, 'Recording started before the user chose it')
+  await page.getByRole('menuitem', { name: '화면 녹화 (10초)' }).click()
+  await bar.waitFor()
+  await page.evaluate(() => { location.hash = '#/settings' })
+  await box.waitFor({ state: 'detached' })
+  await page.waitForTimeout(1800)
+  assert.match(await bar.innerText(), /녹화 중 \d초/)
+  await bar.getByRole('button', { name: '멈추기' }).click()
+  await bar.waitFor({ state: 'detached' })
+  assert.equal(await page.evaluate(() => window.__recorded.getTracks()[0].readyState), 'ended', 'The screen was still captured after Stop')
+  await page.getByRole('button', { name: '입력란으로 가기' }).click()
+  const card = box.locator('[data-ui="첨부 칩"] img')
+  await card.waitFor()
+  assert.equal(await card.count(), 1)
+  // 장면 셋(있음 · 사라짐 · 돌아옴)은 두 칸 두 줄이다
+  const size = await card.evaluate((el) => [el.naturalWidth, el.naturalHeight])
+  assert(size[0] > 1500 && size[1] > 1000, `The scenes were not picked: ${size}`)
 })
 
 await caseOf('pick-attach-on-global-page', async (page) => {
