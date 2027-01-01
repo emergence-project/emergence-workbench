@@ -8,7 +8,7 @@ vi.mock('./api', async (real) => ({ ...(await real<object>()), studyApi: {
 } }))
 vi.mock('./studyData', () => ({ studyChanged: () => {} }))
 import { forgetKept, keep } from './keptEdit'
-import { forgetMerge, keepMerge, openMerge, partAtOf } from './mergeFile'
+import { forgetMerge, keepMerge, mergeNote, openMerge, partAtOf } from './mergeFile'
 import { compose, isOpen, type Pick } from './mergeText'
 import { draftsOf } from './studyDraft'
 import { chaptersWas, parseTopic, studyMergeFile } from './studyMerge'
@@ -92,6 +92,13 @@ describe('충돌', () => {
     expect(again.chunks.some((c, k) => isOpen(c, again.marks[k]!.pick))).toBe(false)
     expect(again.lines.slice(0, 3)).toEqual(['# 내 이름', '종류: 책', '한 줄 설명: 내 설명'])
     expect(again.lines).toContain('할 일: [x] 복습')
+  })
+  it('옆 대화에 붙일 글에는 지금 보는 변경의 두 글과, 파일을 고치지 말라는 말이 있다', async () => {
+    keep(scope.topic, 'summary', '고윳값까지', '내 설명')
+    server.book = book({ hash: 'h2', summary: '저장본 설명' })
+    const m = (await openMerge(file))!, note = mergeNote(file, m, m.chunks.findIndex((c) => c.kind === 'clash'), 1, 2)
+    expect(note).toMatchObject({ kind: 'selection', ref: file.path, label: expect.stringMatching(/^변경 1\/2 · ./) })
+    expect(note.text).toMatch(/파일은 고치지 말고[\s\S]*처음 글:\n한 줄 설명: 고윳값까지[\s\S]*저장본:\n한 줄 설명: 저장본 설명[\s\S]*내 초안:\n한 줄 설명: 내 설명/)
   })
   it('고르던 것은 다시 열어도 남고, 초안을 고치면 새로 견준다', async () => {
     keep(scope.topic, 'summary', '고윳값까지', '내 설명')

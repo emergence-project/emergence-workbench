@@ -3,7 +3,7 @@
  * 한 줄에 칸 하나(「상태: 끝」)라 칸마다 따로 합쳐진다. 창이 여럿이어도(이름과 날짜 · 목차 · 설명) 주제 하나는 파일 하나다.
  * 내가 고친 칸은 연 때의 값을 기준으로 견주고, 고치지 않은 칸은 저장본을 그대로 따른다
  */
-import { STUDY_ABOUT, STUDY_KINDS, STUDY_STATES } from '@rw/core'
+import { LIBRARY_RID, STUDY_ABOUT, STUDY_KINDS, STUDY_STATES } from '@rw/core'
 import type { SaveStudyBookBody } from '@rw/core/contract/study'
 import { studyApi, type StudyBook } from './api'
 import { ConflictError } from './api/http'
@@ -159,7 +159,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export function studyMergeFile(id: string, title: string): MergeFile {
   let last: StudyBook | null = null
   return {
-    key: `study:${id}`, title, chip: { kind: 'study' },
+    key: `study:${id}`, title, chip: { kind: 'study' }, path: `study/${id}.yaml`, talk: { rid: LIBRARY_RID },
     rule: { sameField: (a, b) => !!a.trim() && fieldOf(a) === fieldOf(b) },
     // 한 번만 적는 칸(상태 · 이름 …)은 둘 중 하나다. 목록의 줄과 통째로 더한 장은 둘 다 넣을 수 있다
     both: (c) => [...c.now, ...c.mine].every((x) => LISTS.some((n) => x.startsWith(`${n}:`)) || aboutNames.some(([, n]) => x.startsWith(`${n}:`))) || (!c.base.length && [c.now, c.mine].every((x) => x[0]?.startsWith('## '))),

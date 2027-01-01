@@ -3,6 +3,8 @@
  * 문서마다 다른 것(읽기 · 저장 · 장 나누기)은 MergeFile이 주고, 견주기와 화면은 모든 문서가 함께 쓴다 (공부 주제 studyMerge.ts, 작업물 outputMerge.ts).
  * 비교를 열거나 파일을 넘기는 것만으로는 저장하지 않는다: 고른 것과 직접 고친 것은 이 브라우저에만 남는다
  */
+import type { Attach, OutputRow } from './api'
+import { t } from './i18n'
 import type { LinkMarkKind } from './linkMark'
 import { chunksOf, compose, isOpen, linesOf, rebase, sectionsOf, type Chunk, type Mark, type Part, type Pick, type Section, type Sides, type SplitRule } from './mergeText'
 import { like } from './store'
@@ -19,11 +21,18 @@ export interface MergeRead {
 export type PartAt = (line: number) => number | undefined
 export interface MergeCheck { /** 저장할 수 없는 줄 (0부터) */ bad?: { line: number; say: string }; /** 저장하면 일어날 일 가운데 꼭 알릴 것 */ note?: string }
 
+/** 작업물을 만든 대화를 아는 칸 */
+interface Maker { chat?: OutputRow['chat']; versions: OutputRow['versions'] }
+
 export interface MergeFile {
   /** 앱에서 하나뿐인 이름: 고르던 것을 이 이름으로 남긴다 */
   key: string
   title: string
   chip: { kind: LinkMarkKind } | { path: string }
+  /** 옆 대화에 붙일 때의 경로 (프로젝트 폴더에서) */
+  path: string
+  /** 옆에 둘 대화가 있는 곳. output이면 그것을 만든 대화가 먼저다 (MergeGallery.tsx) */
+  talk: { rid: string; output?: Maker }
   rule?: SplitRule
   /** 둘 다 넣을 수 있는 토막인가. 없으면 늘 그렇다 */
   both?(c: Chunk): boolean
@@ -91,6 +100,16 @@ export function chunkAt(marks: Mark[], line: number): number {
   return lo
 }
 export const partAtOf = (m: Merging, marks: Mark[]): PartAt => (line) => (marks.length ? m.sections[m.chunks[chunkAt(marks, line)]!.part]?.nowAt : undefined)
+
+/** 지금 보는 변경을 옆 대화의 입력란에 붙일 글. 어느 쪽을 반영할지는 사용자가 이 창에서 고르므로, 에이전트에게는 파일을 고치지 말라고 적는다 */
+export function mergeNote(file: { path: string; title: string }, m: Merging, i: number, no: number, all: number): Attach {
+  const c = m.chunks[i]!, name = m.names[c.part]
+  const side = (label: string, lines: string[]) => `${label}:\n${lines.length ? lines.join('\n').slice(0, 1100) : t('(없음)', '(nothing)')}`
+  return { kind: 'selection', ref: file.path, label: [t(`변경 ${no}/${all}`, `Change ${no}/${all}`), name || file.title].join(' · ').slice(0, 200), text: [
+    t(`「${file.title}」의 저장이 충돌해 두 글을 견주는 중입니다. 어느 쪽을 반영할지는 제가 고르니, 파일은 고치지 말고 설명만 해 주세요.`, `Saving "${file.title}" conflicted and I am comparing two versions. I choose which side to keep, so explain only and do not edit the file.`),
+    side(t('처음 글', 'Original'), c.base), side(t('저장본', 'Saved version'), c.now), side(t('내 초안', 'My draft'), c.mine),
+  ].join('\n\n') }
+}
 
 /** 장이 없는 글: 전체가 한 부분이다 */
 export const wholeText = (text: string, was?: number): Part[] => [{ name: '', lines: linesOf(text), ...(was !== undefined && { was }) }]

@@ -1,15 +1,15 @@
 // 병합 편집기: 위는 저장본 | 내 초안 전체를 줄 맞춰 나란히, 아래는 고칠 수 있는 병합 결과 전체 (VS Code의 Merge Editor와 같은 배치와 고르는 법).
-// 창은 따로 만들지 않는다: 크게 보기(PictureGallery) 안의 본문이다. 여러 파일이면 창의 머리줄이 「파일 ‹ 1 / 3 ›」으로 넘기고, 파일 안의 변경은 비교 칸 머리줄의 ↑ ↓로 옮긴다.
+// 창은 따로 만들지 않는다: 크게 보기(PictureGallery) 안의 본문이다. 그 창과 옆의 대화는 MergeGallery.tsx. 여러 파일은 창의 머리줄(제목 · 1/3 · 목록)이 넘기고, 파일 안의 변경은 비교 칸 머리줄의 ↑ ↓로 옮긴다.
 // 견주는 셈은 mergeText.ts, 결과 칸은 mergeResult.ts, 고르던 것의 보존은 mergeFile.ts
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
+import { memo, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import { EditorView } from '@codemirror/view'
 import { changedFlags } from '@rw/core'
 import { rangesOf, wordsOf, worthPainting } from './diffPaint'
 import { useDragHeight } from './dragHeight'
 import { t } from './i18n'
 import { Icon } from './icons'
-import { chunkAt, forgetMerge, keepMerge, openMerge, partAtOf, unsettled, type MergeFile, type Merging } from './mergeFile'
+import { chunkAt, forgetMerge, keepMerge, mergeNote, openMerge, partAtOf, type MergeFile, type Merging } from './mergeFile'
 import { posOf, resultView, type ResultView } from './mergeResult'
 import { hasSide, isChange, isOpen, toggle, type Chunk, type Mark, type Pick } from './mergeText'
 import { Banner } from './parts/Banner'
@@ -18,10 +18,9 @@ import { cx } from './parts/cx'
 import { DecideBar } from './parts/DecideBar'
 import { Empty } from './parts/Empty'
 import { HeadBar } from './parts/HeadBar'
-import { LinkChip } from './parts/LinkChip'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
-import { PictureGallery } from './PictureGallery'
+import { GalleryActContext, GalleryHoldContext } from './PictureGallery'
 import { pillZoom } from './viewZoom'
 
 type Side = 'now' | 'mine'
@@ -166,7 +165,10 @@ function MergePane({ file, m, zoom, onSave, onCount, busy, error }: { /** 남은
   // 열면 첫 충돌부터
   useEffect(() => { const id = requestAnimationFrame(() => { if (at >= 0) show(at) }); return () => cancelAnimationFrame(id) }, []) // eslint-disable-line react-hooks/exhaustive-deps -- 열 때 한 번
   const pick = useRef((i: number, next: Pick, from: Side) => { lead.current = null; setAt(i); setSide(from); result.current?.pick(i, next) }).current
-  const k = changes.indexOf(at), step = (d: number) => { const i = changes[k + d]; if (i !== undefined) show(i) }
+  const k = changes.indexOf(at), act = useContext(GalleryActContext), hold = useContext(GalleryHoldContext)
+  useEffect(() => { if (k >= 0) hold?.(mergeNote(file, m, at, k + 1, changes.length)) }, [hold, at, m]) // eslint-disable-line react-hooks/exhaustive-deps -- 보는 변경이 바뀔 때만
+  useEffect(() => () => hold?.(undefined), [hold])
+  const step = (d: number) => { const i = changes[k + d]; if (i !== undefined) show(i) }
 
   const check = useMemo(() => file.check?.(now.lines, partAtOf(m, now.marks)) ?? {}, [now, m, file])
   const count = (f: (c: Chunk, p: Pick) => boolean) => changes.filter((i) => f(m.chunks[i]!, now.marks[i]!.pick)).length
@@ -183,6 +185,15 @@ function MergePane({ file, m, zoom, onSave, onCount, busy, error }: { /** 남은
   const ready = !open.length && !check.bad
   save.current = () => { if (ready && !busy) onSave(now.lines, now.marks); else if (next !== undefined) show(next); else if (check.bad) toLine(check.bad.line) }
   const leads = (who: 'top' | 'bottom') => { const on = () => { lead.current = who }; return { onPointerEnter: on, onPointerDown: on, onWheel: on, onTouchStart: on, onKeyDown: on } }
+
+  // 결정 단추는 크게 보기의 다른 창처럼 대화 입력란 아래에 둔다. 대화를 접으면 결과 바로 아래
+  const bar = (
+    <DecideBar title={error ?? (open.length ? t(`고르지 않은 충돌 ${open.length}곳`, `${open.length} unresolved conflict${open.length > 1 ? 's' : ''}`) : check.bad ? t(`${check.bad.line + 1}번째 줄: ${check.bad.say}`, `Line ${check.bad.line + 1}: ${check.bad.say}`) : t('충돌을 모두 해결했습니다', 'All conflicts are resolved'))} note={note}>
+      {next !== undefined ? <Button primary data-ui="다음 충돌로" onClick={() => show(next)}>{t('다음 충돌로', 'Next conflict')}</Button>
+        : check.bad ? <Button primary data-ui="저장할 수 없는 줄로" onClick={() => toLine(check.bad!.line)}>{t('그 줄로', 'Go to that line')}</Button>
+          : <Button primary data-ui="병합 저장" disabled={busy} onClick={() => save.current()}>{busy ? t('저장 중…', 'Saving…') : t('저장', 'Save')}</Button>}
+    </DecideBar>
+  )
 
   return <>
     <div className="mg-heads" data-ui="병합 비교 머리줄">
@@ -208,11 +219,7 @@ function MergePane({ file, m, zoom, onSave, onCount, busy, error }: { /** 남은
       <div ref={host} className="mg-result" data-ui="병합 결과" {...leads('bottom')} onScrollCapture={() => follow('bottom')}
         onClick={() => { const r = result.current; if (!r) return; const i = chunkAt(r.marks(), r.view.state.doc.lineAt(r.view.state.selection.main.head).number - 1); if (isChange(m.chunks[i]!)) { setAt(i); r.focusChunk(i) } }} />
     </div>
-    <DecideBar title={error ?? (open.length ? t(`고르지 않은 충돌 ${open.length}곳`, `${open.length} unresolved conflict${open.length > 1 ? 's' : ''}`) : check.bad ? t(`${check.bad.line + 1}번째 줄: ${check.bad.say}`, `Line ${check.bad.line + 1}: ${check.bad.say}`) : t('충돌을 모두 해결했습니다', 'All conflicts are resolved'))} note={note}>
-      {next !== undefined ? <Button primary data-ui="다음 충돌로" onClick={() => show(next)}>{t('다음 충돌로', 'Next conflict')}</Button>
-        : check.bad ? <Button primary data-ui="저장할 수 없는 줄로" onClick={() => toLine(check.bad!.line)}>{t('그 줄로', 'Go to that line')}</Button>
-          : <Button primary data-ui="병합 저장" disabled={busy} onClick={() => save.current()}>{busy ? t('저장 중…', 'Saving…') : t('저장', 'Save')}</Button>}
-    </DecideBar>
+    {act ? createPortal(bar, act) : bar}
   </>
 }
 
@@ -264,22 +271,4 @@ export function MergeView({ file, onSaved, onGone, onCount }: { file: MergeFile;
     {m ? <MergePane key={round} file={file} m={m} zoom={zoom} busy={busy} error={error} onCount={onCount} onSave={(l, k) => void save(l, k)} />
       : error ? <Banner danger>{error}</Banner> : <Empty center>{t('읽는 중…', 'Reading…')}</Empty>}
   </div>
-}
-
-/** 병합 편집기를 연 크게 보기 창. 저장한 파일은 목록에서 빠지고 다음 파일이 온다. 닫아도 초안과 고른 것은 남는다 */
-export function MergeGallery({ files, onClose, onSaved }: { files: MergeFile[]; onClose(): void; /** rest = 남은 파일 수 */ onSaved(file: MergeFile, rest: number): void }) {
-  const [done, setDone] = useState<string[]>([])
-  const left = files.filter((f) => !done.includes(f.key))
-  const drop = (f: MergeFile) => setDone((xs) => [...xs, f.key])
-  // 파일 목록에 적을 남은 충돌 수: 연 파일은 그 화면이 알리고, 아직 열지 않은 파일은 한 번 견주어 센다
-  const [counts, setCounts] = useState<Record<string, number>>({})
-  useEffect(() => {
-    let live = true
-    for (const f of files.slice(1)) void openMerge(f).then((m) => { if (live && m) setCounts((c) => ({ [f.key]: unsettled(m), ...c })) }, () => {})
-    return () => { live = false }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- 창을 열 때 한 번
-  const noteOf = (n: number | undefined) => (n === undefined ? undefined : n ? t(`미해결 ${n}`, `${n} unresolved`) : t('해결', 'Resolved'))
-  return <PictureGallery start={0} onClose={onClose} pager={t('파일', 'File')}
-    pictures={left.map((f) => ({ src: f.key, label: f.title, alt: t(`${f.title} 병합`, `Merge ${f.title}`), chip: <LinkChip {...f.chip}>{f.title}</LinkChip>, note: noteOf(counts[f.key]) }))}
-    own={(p) => { const f = left.find((x) => x.key === p.src); return f && <MergeView key={f.key} file={f} onCount={(n) => setCounts((c) => ({ ...c, [f.key]: n }))} onGone={() => drop(f)} onSaved={() => { drop(f); onSaved(f, left.length - 1) }} /> }} />
 }

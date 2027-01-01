@@ -44,7 +44,7 @@ async function clash(page, id, other = theirs) {
   await saveDialog(page)
   await page.locator('[data-ui="병합 비교"]').waitFor()
 }
-const fileName = async (page) => (await page.locator('.gallery-head .link-chip').innerText()).replace(/[\u2060\n]/g, '')
+const fileName = async (page) => (await page.locator('.gallery-head').first().locator('.link-chip, .pop-chip-t').first().innerText()).replace(/[\u2060\n]/g, '')
 // 결과 칸은 보이는 줄만 그린다. 끝까지 내리며 모은다
 const result = (page) => page.evaluate(async () => {
   const el = document.querySelector('[data-ui="병합 결과"] .cm-scroller'), lines = []
@@ -74,7 +74,7 @@ await caseOf('merge-one-file', {}, async ({ page, ui }) => {
   await clash(page, id)
   const untouched = (await bookOf(api, id)).hash
   assert.equal(await page.locator('[role="dialog"]').count(), 1, 'The merge editor must not open a second window over the dialog')
-  assert.equal(await ui('크게 보기 넘기기').count(), 0, 'One file needs no file pager')
+  assert.equal(await ui('다음 파일').count() + await ui('크게 보기 고르기').count(), 0, 'One file needs no file pager')
   assert.equal(await fileName(page), 'Calculus midterm')
   const now = await side(page, 'now'), mine = await side(page, 'mine')
   for (const c of chapters) if (c.title !== 'Curve sketching' && c.title !== 'Integration by parts') assert(now.some((x) => x.startsWith(`## ${c.title}`)), `The saved side leaves out ${c.title}`)
@@ -115,10 +115,9 @@ await caseOf('merge-many-files', {}, async ({ page, ui }) => {
   await openTopic(page, b); await draftOutline(page); await page.keyboard.press('Escape'); await theirs(api, b)
   await clash(page, a)
   const before = [(await bookOf(api, a)).hash, (await bookOf(api, b)).hash]
-  await ui('크게 보기 넘기기').waitFor()
-  assert.match((await ui('크게 보기 넘기기').innerText()).replace(/\s+/g, ' '), /파일 ?‹ ?1 \/ 2 ?›/)
-  // 「1 / 2」를 누르면 이름과 남은 충돌 수가 펼쳐진다. 아직 열지 않은 파일도 센다
-  const list = async () => { await ui('넘기기 목록').click(); return (await ui('넘기기 목록 항목').getByRole('menuitemradio').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()) }
+  assert.equal(await page.locator('.gallery-pick .muted').first().innerText(), '1/2')
+  // 제목을 누르면 이름과 남은 충돌 수가 펼쳐진다. 아직 열지 않은 파일도 센다
+  const list = async () => { await ui('크게 보기 고르기').click(); return (await ui('시안 목록').locator('.gp-row').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()) }
   await until(async () => { const got = await list(); await page.keyboard.press('Escape'); return got.join() === 'First topic 미해결 3,Second topic 미해결 3' }, 'The file list does not show names with what is left')
   assert.equal(await ui('병합 편집기').count(), 1, 'Escape must close only the list')
   assert.equal(await page.locator('.gallery-nav').count(), 0)
@@ -133,13 +132,13 @@ await caseOf('merge-many-files', {}, async ({ page, ui }) => {
   await page.getByRole('button', { name: '다음 파일' }).click()
   await until(async () => (await result(page)).includes('## Curve sketching by hand'), 'The second file lost its choice')
   assert.deepEqual(await list(), ['First topic 미해결 2', 'Second topic 미해결 2'])
-  await page.getByRole('menuitemradio', { name: /First topic/ }).click()
+  await ui('시안 목록').getByRole('button', { name: /First topic/ }).click()
   await until(async () => (await fileName(page)) === 'First topic' && (await result(page)).includes('## Curve sketching and asymptotes'), 'The file list does not open the file with its choices')
   await page.getByRole('button', { name: '다음 파일' }).click()
   assert.deepEqual([(await bookOf(api, a)).hash, (await bookOf(api, b)).hash], before, 'Moving between files must not save')
   await settle(page, '내 초안 반영'); await ui('병합 저장').click()
   await until(async () => (await fileName(page)) === 'First topic', 'Saving does not move on to the file that is left')
-  assert.equal(await ui('크게 보기 넘기기').count(), 0)
+  assert.equal(await ui('다음 파일').count(), 0)
   await settle(page, '저장본 반영'); await ui('병합 저장').click()
   await ui('병합 편집기').waitFor({ state: 'detached' })
   assert.deepEqual([(await bookOf(api, a)).chapters[5].title, (await bookOf(api, b)).chapters[5].title], ['Curve sketching and asymptotes', 'Curve sketching by hand'])
@@ -245,6 +244,38 @@ await caseOf('merge-output', {}, async ({ page, ui }) => {
   assert.match((await code.innerText()).slice(0, 7), /^THEIRS/, 'The editor still shows the old text')
 })
 
+await caseOf('merge-talk', {}, async ({ page, ui }) => {
+  const id = await makeTopic(api)
+  await clash(page, id)
+  const hash = (await bookOf(api, id)).hash, side = page.locator('.gallery-foot'), box = side.locator('textarea'), wide = () => side.evaluate((el) => el.clientWidth)
+  // 결정 단추는 입력란 아래, 접으면 결과 아래
+  await side.locator('[data-ui="다음 충돌로"]').waitFor()
+  // 물으면 지금 보는 변경의 두 글이 함께 간다. 옮기면 붙는 것도 바뀐다
+  await ui('다음 변경').click()
+  await side.getByText(/변경 2\/6/).waitFor()
+  await ui('이전 변경').click(); await side.getByText(/변경 1\/6 · Limits/).waitFor()
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && /\/api\/agent-chats$/.test(r.url()))
+  await box.fill('어느 쪽이 맞아?'); await side.locator('[data-ui="지시 보내기"]').click()
+  const [note] = JSON.parse((await sent).postData() ?? '{}').attach
+  assert.equal(note.ref, `study/${id}.yaml`)
+  assert.match(note.text, /파일은 고치지 말고[\s\S]*저장본:\n상태: 끝[\s\S]*내 초안:\n상태: 읽는 중/)
+  await side.locator('.ac-me').waitFor()
+  await choose(change(page, 'Curve sketching'), '저장본 반영')
+  // 경계를 끌면 넓어지고 기억한다
+  const was = await wide(), at = /** @type {NonNullable<Awaited<ReturnType<import('playwright-core').Locator['boundingBox']>>>} */ (await ui('크게 보기 대화 폭 조절').boundingBox())
+  await page.mouse.move(at.x + 3, at.y + 200); await page.mouse.down(); await page.mouse.move(at.x - 97, at.y + 200, { steps: 4 }); await page.mouse.up()
+  assert.deepEqual([was, await wide()], [399, 499])
+  await ui('크게 보기 대화 접기').click()
+  assert.equal(await page.locator('.merge [data-ui="다음 충돌로"]').count(), 1)
+  await ui('접은 대화').click(); await side.locator('.ac-me').waitFor()
+  assert.equal(await wide(), 499)
+  await ui('크게 보기 대화 폭 조절').dblclick(); assert.equal(await wide(), 399)
+  assert((await result(page)).includes('## Curve sketching and asymptotes'), 'Talking lost a choice')
+  assert.equal((await bookOf(api, id)).hash, hash, 'Talking must not save')
+  // 닫으면 그 대화가 오른쪽 사이드바에 이어진다
+  await page.keyboard.press('Escape'); await ui('병합 편집기').waitFor({ state: 'detached' })
+})
+
 for (const [width, height] of [[390, 844], [320, 640]]) await caseOf(`merge-phone-${width}`, { viewport: { width, height }, isMobile: true, hasTouch: true }, async ({ page, ui }) => {
   const id = await makeTopic(api)
   await clash(page, id)
@@ -254,6 +285,11 @@ for (const [width, height] of [[390, 844], [320, 640]]) await caseOf(`merge-phon
     return { box: [box.left, box.top, box.width, box.height], small, over, wide: document.documentElement.scrollWidth }
   })
   assert.deepEqual(shape, { box: [0, 0, width, height], small: [], over: [], wide: width })
+  // 대화는 접은 채로 열리고, 펼치면 병합을 덮었다가 접으면 보던 자리다
+  const kept = await ui('병합 비교').evaluate((el) => el.scrollTop)
+  await ui('접은 대화').tap(); await page.locator('.gallery-foot textarea').waitFor()
+  await ui('크게 보기 대화 접기').tap()
+  assert.equal(await ui('병합 비교').evaluate((el) => el.scrollTop), kept)
   await ui('다음 변경').tap()
   await page.locator('.show-now').waitFor()
   await settle(page, '저장본 반영'); await ui('병합 저장').tap()

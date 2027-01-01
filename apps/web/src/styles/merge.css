@@ -32,7 +32,7 @@
 /* 변경 하나. 왼쪽 막대의 모양으로도 상태를 안다: 미해결 = 굵은 막대, 반영 = 가는 막대, 제외 = 점선 */
 .mg-chunk { border-block: 1px solid var(--line); }
 .mg-chunk + .mg-chunk { border-top: 0; }
-.mg-chunk.at { outline: 1px solid var(--text-3); outline-offset: -1px; }
+.mg-chunk.at { outline: 1px solid var(--line-strong); outline-offset: -1px; }
 .mg-cell:is(.in, .out, .open) { --bar: inset 2px 0 var(--s-solved); box-shadow: var(--bar); }
 .mg-cell.in { background: color-mix(in srgb, var(--diff-add-bg) 45%, transparent); }
 .mg-cell.open { --bar: inset 4px 0 var(--s-caution-dot); background: color-mix(in srgb, var(--s-caution-bg) 60%, transparent); }
@@ -73,22 +73,22 @@
 .mg-say.at { color: var(--text); }
 .merge > .decide-bar { padding: var(--sp-2) var(--sp-3); }
 .merge > .decide-bar .decide-in { max-width: none; margin: 0; }
-.merge .decide-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); }
-/* 크게 보기 머리줄의 파일 넘기기 */
-.gallery-pager { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
-.gallery-pager .kcard-pager { margin: 0; font-size: var(--fs-sm); color: var(--text); }
-/* 옆의 배율 · 「변경 1/6」과 같은 글자로 기준선을 맞춘다 */
-.gallery-pager .mono { font-family: inherit; font-size: inherit; font-variant-numeric: tabular-nums; }
+:is(.merge, .gallery-act) .decide-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); }
+/* 고정한 파일 목록: 본문처럼 창 끝까지 닿고 선으로 나뉜다 */
+.gallery-view.with-list:has(.merge) { gap: 0; }
+.gallery-view:has(.merge) > .gp-list { max-height: none; padding: var(--sp-2); border-right: 1px solid var(--line); }
 /* 낮은 창: 결과가 비교 칸보다 커지지 않게 */
 @media (max-height: 800px) { .mg-bottom { max-height: 45%; } }
 /* 폰 · 좁은 창: 창이 화면을 채우고, 위 칸은 저장본과 내 초안 가운데 하나를 본다 */
 @media (max-width: 720px) {
   .overlay.gallery:has(.merge) { --gallery-h: 100dvh; padding: 0; }
   .gallery-box:has(.merge) { width: 100vw; border: 0; border-radius: 0; }
-  .gallery-own:has(.merge) { height: auto; }
+  .gallery-view:has(.merge), .gallery-own:has(.merge) { height: 100%; }
   .merge { --mg-num: 36px; }
-  /* 좁은 머리줄은 파일 이름에 자리를 준다. 「파일」은 단추의 이름이 읽어 준다 */
-  .gallery-pager-name { display: none; }
+  /* 대화를 펼치면 병합을 덮는다: 세 칸과 대화가 함께 설 높이가 없다. 병합은 그 밑에 그대로 있어 접으면 보던 자리다 */
+  .gallery-box.with-foot:has(.merge):has(.gallery-fold) { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .gallery-box:has(.merge):has(.gallery-fold) > :is(.gallery-view, .gallery-foot) { grid-row: 2; }
+  .gallery-box:has(.merge):has(.gallery-fold) > .gallery-foot { z-index: 1; border-top: 0; background: var(--bg); }
   .merge > .mg-heads { display: flex; justify-content: space-between; height: auto; min-height: var(--input-h-xl); padding: 0 var(--sp-2); }
   .merge > .mg-heads > .mg-title { display: none; }
   .mg-side { display: flex; }

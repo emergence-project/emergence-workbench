@@ -2,7 +2,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { studyApi, type StudyBook } from './api'
 import type { MergeFile } from './mergeFile'
-import { MergeGallery } from './MergeView'
+import { MergeGallery } from './MergeGallery'
 import { studyMergeFiles } from './studyMerge'
 
 /** view가 있으면 창 대신 그린다. 닫으면 창으로 돌아오고 초안은 그대로다. 이 주제를 저장했으면 창을 닫을 때 onDone */

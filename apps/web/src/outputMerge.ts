@@ -9,11 +9,11 @@ import { canEditText, editsInPlace, forgetOutputDraft, outputDraft, outputDrafts
 
 export const canMergeText = (o: OutputRow) => canEditText(o) && !editsInPlace(o)
 
-export function outputMergeFile(rid: string, o: Pick<OutputRow, 'id' | 'name' | 'folder'>): MergeFile {
+export function outputMergeFile(rid: string, o: Pick<OutputRow, 'id' | 'name' | 'folder' | 'chat' | 'versions'>): MergeFile {
   const api = outputsApi(rid)
   let now = ''
   return {
-    key: `output:${rid}/${o.id}`, title: o.name, chip: { path: `${o.folder}${o.name}` },
+    key: `output:${rid}/${o.id}`, title: o.name, chip: { path: `${o.folder}${o.name}` }, path: `${o.folder}${o.name}`, talk: { rid, output: o },
     async read() {
       const d = outputDraft(rid, o.id)
       if (!d) return null

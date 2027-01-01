@@ -2,7 +2,6 @@ import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from 'react
 import { t } from '../i18n'
 import { IconButton, TextButton } from './Button'
 import { cx } from './cx'
-import { MoreMenu } from './MoreMenu'
 
 /**
  * 카드 틀 (12/1 사용자 결정 「카드 통일」): 자리 넷 — 미리보기 칸(여는 카드만) · 상단줄 · 본문줄 · 하단줄. 빈 줄은 그리지 않는다.
@@ -74,13 +73,11 @@ export function CardActions({ children, ...rest }: HTMLAttributes<HTMLDivElement
  * 넘기기 「‹ 1 / 3 ›」 (11/30 답할 카드 묶음에서 시작, 12/13 질문 카드도 같은 것을 쓴다): 여러 장을 한 자리에서 하나씩 보일 때.
  * 이름(prev · next)은 무엇을 넘기는지 쓴다 (앞 카드 · 앞 질문)
  */
-export function CardPager({ at, count, onMove, prev, next, list, ...rest }: Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & { /** 있으면 「1 / 3」을 눌러 이름과 상태의 목록에서 고른다 (1/1, 병합 편집기의 파일) */ list?: { tip: string; items: { id: string; label: string; note?: string }[] }; at: number; count: number; onMove(i: number): void; prev: string; next: string }) {
+export function CardPager({ at, count, onMove, prev, next, ...rest }: Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & { at: number; count: number; onMove(i: number): void; prev: string; next: string }) {
   return (
     <span className="kcard-pager" {...rest}>
       <IconButton sm aria-label={prev} disabled={at === 0} onClick={() => onMove(at - 1)}>‹</IconButton>
-      {list ? <MoreMenu pop ui="넘기기 목록" menuUi="넘기기 목록 항목" tip={`${list.tip} ${at + 1} / ${count}`} chip={{ label: <span className="mono">{at + 1} / {count}</span>, className: 'small' }}
-        items={list.items.map((x, i) => ({ id: x.id, label: x.label, note: x.note, radio: { group: list.tip }, checked: i === at, onClick: () => onMove(i) }))} />
-        : <span className="mono">{at + 1} / {count}</span>}
+      <span className="mono">{at + 1} / {count}</span>
       <IconButton sm aria-label={next} disabled={at === count - 1} onClick={() => onMove(at + 1)}>›</IconButton>
     </span>
   )

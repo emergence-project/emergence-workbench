@@ -3247,8 +3247,8 @@
   "다음 변경": "Next change",
   "다음 충돌로": "Next conflict",
   "저장할 수 없는 줄로": "Go to the line that cannot be saved",
-  "크게 보기 넘기기": "Viewer pager",
   "작업물 병합": "Merge output",
-  "넘기기 목록": "Pager list",
-  "넘기기 목록 항목": "Pager list items"
+  "앞 파일": "Previous file",
+  "다음 파일": "Next file",
+  "크게 보기 대화 폭 조절": "Resize enlarged view conversation"
 }
