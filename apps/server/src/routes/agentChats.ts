@@ -136,8 +136,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
       pull,
     }
   })() : fbDir ? {
-    // 개인 저장소가 없어도 앱 밖 에이전트(MCP feedback_read take · pnpm agent:feedback --me)가 이 폴더의 handoff.yaml에 적은 맡음은 본다 (12/1 검토).
-    // 이 컴퓨터의 맡기는 전처럼 적지 않는다 (올릴 곳이 없다)
+    // 개인 저장소가 없어도 앱 밖 에이전트(MCP feedback_read take · pnpm agent:feedback --me)가 이 폴더의 handoff.yaml에 적은 맡음은 본다 (12/1 검토). 이 컴퓨터의 맡기는 적지 않는다 (올릴 곳이 없다)
     local: true as const,
     taken: (key: string, since: number, machine?: string) => claimedElsewhere(fbDir, key, machine ?? machineName(), since) !== null,
     claim: async (key: string, since: number, machine?: string) => claimedElsewhere(fbDir, key, machine ?? machineName(), since) === null,
@@ -577,6 +576,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   registerAgentMcp(app, mcpStore, (envs) => chats.toolsChanged(envs), relay)
   // 켤 때 한 번: 12/1 전에 만든 대화와 꺼진 사이 바뀐 설정을 계정 규칙에 맞춘다 (시작 권한은 설정을 저장할 때만 좁힌다, agentTrustNarrow.ts)
   chats.syncAccounts()
+
   /** 지금 도는 대화와 잡은 파일: 화면 · 앱 밖 에이전트가 같은 것을 보고 피한다 */
   app.get('/api/agent-work', replies(C.WorkState), async (): Promise<C.WorkState> => chats.work())
 

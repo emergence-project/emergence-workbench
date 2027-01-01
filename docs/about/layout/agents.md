@@ -19,7 +19,7 @@ summary:
 - **중앙 대화** — 맥에 하나인, 프로젝트를 가리지 않는 대화. 하위 대화를 열어 일을 나누고 겹침을 중재합니다. 에이전트 목록 맨 위에서 봅니다.
 - **작업물 받은편지함** — 모든 프로젝트에서 대화가 건네고 아직 보지 않은 작업물. 에이전트 목록의 중앙 바로 아래 「작업물」 줄에서 봅니다([작업물](#/about/project/outputs)).
 - **권한** — 대화마다 에이전트가 묻지 않고 할 일과 허락 카드. 입력란의 권한 고르기와 「이 대화」 패널의 「이 대화의 권한」에서 봅니다.
-- **터미널** — 이 컴퓨터의 셸. 에이전트 대화 창 안에서 엽니다.
+- **터미널** — 이 컴퓨터의 셸. 오른쪽 레일의 맨 끝 단추로 엽니다.
 - **백그라운드 일** — 하위 에이전트와 뒤에서 도는 명령 · 모니터. 대화의 「작업 현황」 패널에서 봅니다.
 - **대화가 도는 계정** — 대화를 돌리는 Claude · Codex 계정과 그 한도. 설정 › 에이전트에서 봅니다.
 - **앱 밖의 연결** — 앱 밖의 에이전트가 앱을 읽고 고치는 길(MCP · 지침 · 상태 알리기). 화면 밖에 있고, 설정 › 에이전트 › 에이전트 도구와 연결에서 봅니다.
@@ -50,7 +50,7 @@ summary:
 - **Central conversation** — one conversation per Mac, across projects. It opens sub-conversations to share out work and mediates overlaps. Seen at the top of the agent list.
 - **Outputs inbox** — outputs that conversations in any project handed over and the user has not looked at yet. Seen in the "Outputs" row right under Central in the agent list ([Outputs](#/about/project/outputs)).
 - **Permissions** — what an agent may do without asking in each conversation, and the permission cards. Seen in the permission picker of the input box and in "This conversation's permissions" in the This conversation panel.
-- **Terminal** — this computer's shell. Opened inside the agent conversation window.
+- **Terminal** — this computer's shell. Opened with the last button of the right rail.
 - **Background work** — sub-agents and commands or monitors that run in the background. Seen in the Work status panel of a conversation.
 - **Conversation accounts** — the Claude and Codex accounts that run conversations, and their limits. Seen in Settings › Agents.
 - **Outside connections** — the ways agents outside the app read and edit through it (MCP, guides, status reports). Not on a screen; seen in Settings › Agents › Agent tools and connections.

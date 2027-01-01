@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 에이전트 대화 옆에서 그 프로젝트 폴더의 셸을 열어, 대화의 명령을 확인하고 돌리고 출력을 대화에 붙인다.
   en: The user opens a shell in the project folder next to the agent conversation, checks and runs the conversation's commands, and attaches output to the conversation.
 summary:
-  ko: 에이전트 대화 창 안에서 이 컴퓨터의 셸을 엽니다. 보고 있는 프로젝트의 폴더에서 열리고, 대화 답의 셸 명령 블록은 「터미널에서 실행」으로 넣기만 해 사용자가 확인하고 Enter를 누릅니다. 고른 출력은 대화에 붙입니다.
-  en: The user opens this computer's shell inside the agent conversation window. It opens in the folder of the project the user is looking at; "Run in terminal" on a shell block in an answer only puts the command in, and the user checks it and press Enter. Selected output can be attached to the conversation.
+  ko: 오른쪽 레일에서 이 컴퓨터의 셸을 엽니다. 보고 있는 프로젝트의 폴더에서 열리고, 대화 답의 셸 명령 블록은 「터미널에서 실행」으로 넣기만 해 사용자가 확인하고 Enter를 누릅니다. 고른 출력은 대화에 붙입니다.
+  en: The user opens this computer's shell from the right rail. It opens in the folder of the project the user is looking at; "Run in terminal" on a shell block in an answer only puts the command in, and the user checks it and press Enter. Selected output can be attached to the conversation.
 code:
   - apps/server/src/terminal.ts
   - apps/web/src/TerminalPane.tsx
@@ -21,7 +21,7 @@ code:
   - apps/server/src/mcpTerminal.ts
 ---
 <!-- ko -->
-- **터미널**은 이 컴퓨터의 셸입니다(11/19). 에이전트 대화 창 안에서 엽니다(11/23: 상단바의 터미널 아이콘을 뺌). 대화를 연 에이전트 화면에서는 오른쪽 레일의 터미널 단추로 여닫습니다(12/27). 대화의 코드 블록 「터미널에서 실행」과 프로젝트 안 에이전트의 터미널 단추도 터미널을 엽니다.
+- **터미널**은 이 컴퓨터의 셸입니다(11/19). 에이전트 화면(12/27)과 프로젝트 화면(2027-01-01)에서 [오른쪽 레일](#/about/common/panes)의 터미널 단추로 여닫습니다. 대화의 코드 블록 「터미널에서 실행」도 터미널을 엽니다. 셸은 대화가 아니라 프로젝트의 것이어서, 다른 대화를 열어도 같은 셸입니다. 그래서 대화의 머리줄과 도구에는 터미널이 없습니다. 레일에 단추가 없는 화면(홈 · 라이브러리 등)에서는 「터미널에서 실행」으로만 엽니다.
 - **열리는 폴더**: 보고 있는 프로젝트의 저장소 폴더에서 열립니다. 중앙과 프로젝트 밖 화면은 앱 저장소(설정 › 앱 기본정보에 작업 폴더를 적어 둔 맥에서는 그 작업 폴더, 12/1. 그 폴더가 없어졌거나 git 저장소가 아니면 앱 저장소), 에이전트 화면은 연 대화의 프로젝트 폴더이고, 폴더를 못 찾으면(내려받은 앱의 중앙 등) 홈 폴더입니다.
 - **머리줄**(12/13): 터미널 머리줄에 「이 컴퓨터 · 폴더 이름」을 적어, 이 셸이 어느 컴퓨터의 어느 폴더에서 도는지 보입니다. 에이전트 대화가 다른 컴퓨터(서버 맥)에서 돌게 맞춰 두었으면 「에이전트: 그 컴퓨터」도 함께 적어, 대화와 터미널이 다른 곳에서 돈다는 것을 알립니다.
 - **셸은 화면을 떠나도 살아 있습니다**(12/27): 터미널을 가리거나, 다른 화면으로 가거나, 앱 화면을 새로 고쳐도 셸과 그 안의 명령은 계속 돕니다. 다시 열면 그 프로젝트에서 마지막에 본 셸에 지난 출력과 함께 이어집니다. 셸은 `exit`, 「이 터미널 끝내기」, 앱이 다시 켜질 때 끝납니다. 명령이 도는 셸이 있으면 앱은 저절로 다시 켜지지 않고 명령이 끝나기를 기다립니다. 사용자가 「업데이트」를 누르면 기다리지 않습니다. 12시간 동안 출력이 없는 명령과 다른 기기에 들어간 셸은 기다리지 않습니다.
@@ -58,8 +58,11 @@ code:
   - 출처: #453
 - **터미널은 홈 대신 보고 있는 프로젝트 폴더, 중앙이면 앱 저장소에서 연다.** (2026-11-19)
   - 출처: #459
-- **상단바의 터미널 아이콘을 빼고, 터미널은 에이전트 대화 창 안에서 연다.** (2026-11-23)
-  - 출처: #658
+- **터미널은 오른쪽 레일 맨 아래의 단추로 연다. 대화의 머리줄과 도구에는 두지 않는다.** (2027-01-01)
+  - 까닭: 셸은 프로젝트 폴더의 것이라 대화를 바꿔도 그대로다. 대화의 도구 안에 두면 그 대화만의 터미널로 읽힌다. 대화와는 「터미널에서 실행」 · 「대화에 붙이기」 · 에이전트의 읽기로 잇는다.
+  - 다시 볼 때: 대화와 터미널을 나란히 보고 싶을 때, 또는 레일의 단추가 많아 고르기 어려울 때.
+  - 출처: 2027-01-01 사용자 결정(시안 head-rail)
+  - 바꾼 것: 2026-11-23 「상단바의 터미널 아이콘을 빼고, 터미널은 에이전트 대화 창 안에서 연다」(#658). 상단바에 두지 않는 것은 그대로입니다.
 - **실사용 앱 폴더와 작업 폴더를 나눌 수 있고, 중앙의 터미널은 작업 폴더에서 연다.** (2026-12-01)
   - 출처: #887
 - **셸은 화면을 떠나도 살려 두고, 머리줄의 목록에서 다시 찾는다. 다른 기기는 앱 서버가 셸 요청을 받게 여는 대신 이 컴퓨터에서 ssh로 들어간다.** (2026-12-27)
@@ -72,7 +75,7 @@ code:
   - 출처: 피드백 12/31 22:11
 
 <!-- en -->
-- The **terminal** is this computer's shell (11/19). It opens inside the agent conversation window (11/23: the terminal icon left the top bar). On the agent screen with a conversation open, the terminal button of the right rail opens and closes it (12/27). "Run in terminal" on a code block in a conversation and the terminal button of a project's agent pane open it too.
+- The **terminal** is this computer's shell (11/19). On the agent screen (12/27) and on project screens (2027-01-01), the terminal button of the [right rail](#/about/common/panes) opens and closes it. "Run in terminal" on a code block in a conversation opens it too. The shell belongs to the project, not to a conversation, so another conversation shows the same shell. That is why the header and the tools of a conversation have no terminal. Screens without the button on the rail (Home, the library and so on) open it only with "Run in terminal".
 - **Where it opens**: in the repository folder of the project the user is looking at. Central and pages outside projects use the app repository (on a Mac with a work folder set in Settings › About this app, that work folder, 12/1; if that folder is gone or not a git repository, the app repository), the agent page uses the open conversation's project folder, and when no folder is found (Central in the downloaded app, for example) the home folder.
 - **Header** (12/13): the terminal header shows "this computer · folder name", so the user sees which computer and folder the shell runs in. When agent conversations are set to run on another computer (the server Mac), it also shows "Agents: that computer", so the user knows the conversation and the terminal run in different places.
 - **The shell stays alive when the user leaves the screen** (12/27): hiding the terminal, moving to another screen or reloading the app page keeps the shell and its commands running. Opening the terminal again returns to the shell last viewed in that project, with its earlier output. A shell ends with `exit`, with "End this terminal", or when the app restarts. While a command is running in a shell, the app does not restart by itself and waits for it to finish. It does not wait when the user presses "Update", for a command with no output for 12 hours, or for a shell on another device.
@@ -109,8 +112,11 @@ code:
   - Source: #453
 - **The terminal opens in the project the user is looking at instead of home, and in the app repository for Central.** (2026-11-19)
   - Source: #459
-- **The terminal icon leaves the top bar; the terminal opens inside the agent conversation window.** (2026-11-23)
-  - Source: #658
+- **The terminal opens with the last button of the right rail. The header and the tools of a conversation do not have it.** (2027-01-01)
+  - Why: the shell belongs to the project folder and stays the same when the user changes conversations. Among the tools of a conversation it reads as the terminal of that conversation only. "Run in terminal", "Attach to chat" and the agent's reading connect it to the conversation.
+  - Revisit when: the user wants to see the conversation and the terminal side by side, or the rail has too many buttons to choose from.
+  - Source: user decision 2027-01-01 (mockup head-rail)
+  - Replaces: the 2026-11-23 decision "The terminal icon leaves the top bar; the terminal opens inside the agent conversation window" (#658). It still has no button in the top bar.
 - **The live app folder and the work folder can be separate, and Central's terminal opens in the work folder.** (2026-12-01)
   - Source: #887
 - **The shell stays alive when the user leaves the screen and is found again in the header's list. Another device is entered over ssh from this computer, instead of opening the app server to shell requests.** (2026-12-27)

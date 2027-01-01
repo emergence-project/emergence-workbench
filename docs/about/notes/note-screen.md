@@ -61,7 +61,7 @@ figure: NoteToolbarFigure
 - 앱은 노트를 늘 왼쪽 패널에 엽니다. 그 노트의 PDF가 있으면 오른쪽 패널에 PDF를 함께 열고, 없으면 노트가 패널 하나를 다 씁니다. 앱은 탭과 배치를 기억하지만, 예전의 노트와 PDF를 다시 열지는 않습니다.
 - 오른쪽 사이드바는 정보, 기록, 수정 검토, 에이전트를 보입니다. 정보는 지금 상태와 지난 이력, 기록은 대화, 수정 검토는 사용자가 정할 변경사항입니다.
   - 앱은 마지막에 본 패널로 사이드바를 엽니다. 정보가 없는 화면에서는 정보 패널이 없습니다. 본문을 고치는 동안에도 사이드바는 열려 있습니다.
-  - 터미널은 에이전트 대화 창 안에서 엽니다(11/23).
+  - [터미널](#/about/agents/terminal)은 오른쪽 레일의 맨 끝 단추로 엽니다(2027-01-01).
 ### 목적
 - 노트의 종류와 형식(Markdown · LaTeX)이 달라도 같은 손놀림으로 읽고 고치고 싶습니다.
 ### 의도
@@ -84,8 +84,11 @@ figure: NoteToolbarFigure
   - 출처: #365
 - **노트 이름에 쓴 수식을 제목 · 카드 · 사이드바에서 그린다.** (2026-11-21)
   - 출처: #580
-- **터미널을 오른쪽 사이드바에서 빼고 에이전트 대화 창 안에 둔다.** (2026-11-23)
-  - 출처: #658
+- **터미널을 오른쪽 레일의 맨 끝에 둔다.** (2027-01-01)
+  - 까닭: 셸은 대화가 아니라 프로젝트의 것이다([터미널](#/about/agents/terminal)).
+  - 다시 볼 때: 레일의 단추가 많아 고르기 어려울 때.
+  - 출처: 2027-01-01 사용자 결정(시안 head-rail)
+  - 바꾼 것: 2026-11-23 「터미널을 오른쪽 사이드바에서 빼고 에이전트 대화 창 안에 둔다」(#658)
 - **머리줄에서 시계와 코멘트를 뺀다. 이력은 정보 패널의 시계가, 기록은 오른쪽 레일이 연다.** (2026-11-28)
 - **노트 본문의 파일 경로는 이름만 적힌 흰 칩으로, 커밋은 GitHub 링크로 보인다. 색은 종류 기호에만 둔다.** (2026-12-23)
   - 까닭: 노트에 적은 근거를 저장소를 따로 열지 않고 따라간다. 코드와 문서를 색으로 가르되, VS Code처럼 이름은 글자 색으로 두어 읽기를 방해하지 않는다. 「상세한 상위 경로보다 파일 이름 정도만 있어도 충분하지 않을까?」
@@ -122,7 +125,7 @@ figure: NoteToolbarFigure
 - The app always opens a note in the left panel. If the note has a PDF, the app also opens the PDF in the right panel; if not, the note uses the full panel. The app remembers the tabs and the layout, but it does not open old notes and PDFs again.
 - The right sidebar shows the info, the records, the edit review and the agent. The info is the current state and the past history, the records are conversations, and the edit review is the changes that the user decides on.
   - The app opens the sidebar with the panel the user saw last. On a screen without info, there is no Info panel. The sidebar stays open while the user edits the body.
-  - The terminal opens inside the agent conversation window (11/23).
+  - The [terminal](#/about/agents/terminal) opens with the last button of the right rail (2027-01-01).
 ### Purpose
 - The user wants to read and edit notes with the same hands, whatever their kind and format (Markdown, LaTeX).
 ### Intent
@@ -145,8 +148,11 @@ figure: NoteToolbarFigure
   - Source: #365
 - **Draw math written in a note name in the title, on cards and in the sidebar.** (2026-11-21)
   - Source: #580
-- **Move the terminal from the right sidebar into the agent conversation window.** (2026-11-23)
-  - Source: #658
+- **Put the terminal at the end of the right rail.** (2027-01-01)
+  - Why: the shell belongs to the project, not to a conversation ([Terminal](#/about/agents/terminal)).
+  - Revisit when: the rail has too many buttons to choose from.
+  - Source: user decision 2027-01-01 (mockup head-rail)
+  - Replaces: the 2026-11-23 decision "Move the terminal from the right sidebar into the agent conversation window" (#658)
 - **Remove the clock and Comment from the header row. The clock in the Info panel opens the history, and the right rail opens the records.** (2026-11-28)
 - **A file path in a note body shows as a white chip with only the file name, and a commit as a GitHub link. Only the file type mark has color.** (2026-12-23)
   - Why: the user follows the evidence written in a note without opening the repository separately. Color tells code from documents, but the name stays in the text color, as in VS Code, so that it does not disturb reading. "Wouldn't the file name be enough, rather than the detailed parent path?"
