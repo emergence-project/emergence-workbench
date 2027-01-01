@@ -385,7 +385,7 @@ describe('다른 컴퓨터에서 서버의 폰을 보고 끊기', () => {
     expect((await seen()).server).toEqual({ name: '서버 맥', error: expect.stringContaining('닿지 않습니다') })
     expect((await far.inject({ method: 'DELETE', url: '/api/phone/server/links/x', headers: SCREEN, payload: {} })).statusCode).toBe(502)
     net.down = false
-    expect((await far.inject({ method: 'DELETE', url: '/api/phone/server/links/%2E%2E', headers: SCREEN, payload: {} })).statusCode).toBe(400)
+    expect((await far.inject({ method: 'DELETE', url: '/api/phone/server/links/a%2Fb', headers: SCREEN, payload: {} })).statusCode).toBe(400)
   })
 
   it('서버를 정하지 않았거나 이 컴퓨터가 서버면 물을 곳이 없다', async () => {
