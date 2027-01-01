@@ -54,6 +54,10 @@ export class Chrome {
 
   static start(file: string, more: readonly string[] = []): Chrome {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-app-view-'))
+    try { return Chrome.open(file, more, profile) } catch (e) { fs.rmSync(profile, { recursive: true, force: true }); throw e }
+  }
+
+  private static open(file: string, more: readonly string[], profile: string): Chrome {
     const proc = ownChild(spawn(file, [...ARGS, `--user-data-dir=${profile}`, ...more, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, LANG: process.env.LANG } }))
     const input = proc.stdio[3], output = proc.stdio[4]
     if (!(input instanceof Writable) || !(output instanceof Readable)) { proc.kill(); throw new Error('no pipe to Chrome') }

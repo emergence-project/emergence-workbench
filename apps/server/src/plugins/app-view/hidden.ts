@@ -8,6 +8,8 @@ const HIDDEN: readonly RegExp[] = [
   /^\/__open(\/|$)/,
   /^\/api\/(app-view|app-key|app-password|account|claude-accounts|codex-accounts|next-accounts|terminal|phone|devices|multi-device|google|mcp-servers|backup|events|dictation|app-box|setup|latex-setup)(\/|$)/,
   /^\/api\/settings\/(agents|ai-key|codex)(\/|$)/,
+  // 화면은 부르지 않고 에이전트의 도구만 부르는 것. settings/now의 주소와 열쇠는 그 도구가 빼므로, 이 입구로는 그대로 보인다
+  /^\/api\/(settings\/(now|made-note)|app\/server)(\/|$)/,
   /^\/api\/agent-chats\/(agents|[^/]+\/(terminal-read|cloud-send))(\/|$)/,
   // 읽으면 바뀐다: 시안 답을 전한 것으로 적기, 검토 치우기, 끝난 검사로 앱 문서를 올리기, 오래된 휴지통 비우기
   /^\/api\/agent-chats\/[^/]+\/mockup\//,
@@ -24,13 +26,13 @@ const SECRET_FILE = /(^|\/)(\.env|\.netrc|\.npmrc|\.pypirc|\.git\/|id_(rsa|ed255
 /** 이름이 비밀 · 계정 · 설정처럼 보이는 주소(:칸은 빼고 본다). 막지 않은 것은 READ_OK에 있어야 한다 (appView.test.ts) */
 export const SENSITIVE = /key|secret|token|password|account|login|auth|terminal|phone|device|google|settings|setup|server|personal|backup|trash/i
 
-/** SENSITIVE에 걸리지만 보아도 되는 주소: 읽기만 하고 비밀을 주지 않는 것을 코드에서 확인했다 */
+/** SENSITIVE에 걸리지만 보아도 되는 주소: 화면이 부르고, 답 자체에 비밀이 없고, 읽기만 하는 것을 코드에서 확인했다. 「도구가 거른다」는 까닭이 되지 않는다 */
 export const READ_OK: readonly string[] = [
-  '/api/app/server', // 켜진 때와 프로세스 번호
   '/api/feedback/personal', // 개인 저장소의 이름과 받은 때
   '/api/settings', // 화면 설정 (ui)
-  '/api/settings/common-rules', '/api/settings/env-folders', '/api/settings/made-note', '/api/settings/sync',
-  '/api/settings/now', // 중앙이 이미 도구 settings_read로 읽는다. 주소와 열쇠는 그 길이 뺀다
+  '/api/settings/common-rules', // 공통 규칙의 글
+  '/api/settings/env-folders', // 환경마다 읽고 쓰는 폴더
+  '/api/settings/sync', // 동기화 간격
 ]
 
 /** 설정 › 에이전트에서 볼 수 있는 하위 쪽. 나머지(처음 쪽과 모르는 이름)는 계정 쪽이 열린다 (화면의 router.ts) */

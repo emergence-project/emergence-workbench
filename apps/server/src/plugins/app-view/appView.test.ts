@@ -1,14 +1,15 @@
 // 앱 화면 보기: 보기 전용 입구가 쓰기 · 비밀 · 표식 없는 요청을 막는가, 크롬이 그 입구로 찍는가
 import fs from 'node:fs'
 import http from 'node:http'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { buildApp } from '../../app.js'
-import { createMcpServer } from '../../mcp.js'
-import { SERVER_PLUGINS } from '../index.js'
+import { createMcpServer, instructionsFor } from '../../mcp.js'
+import { installedPlugins, SERVER_PLUGINS } from '../index.js'
 import { findChrome } from './chrome.js'
 import { openDoor, VIEW_COOKIE, type Door } from './door.js'
 import { agentSeen } from '../../agentSeen.js'
@@ -71,7 +72,7 @@ describe('보기 전용 입구', () => {
 
   it('비밀을 주거나 무언가를 적는 읽기, 웹소켓, 다르게 적은 주소는 막는다', async () => {
     const { door, reached } = await realDoor('hidden')
-    for (const u of ['/api/terminal', '/api/terminal/ws', '/api/settings/ai-key', '/api/settings/agents', '/api/phone', '/api/account', '/api/app-view/picture?to=%23/', '/api/app-password/saved', '/API/terminal', '/api/terminal/', '/api//terminal', '/api/agent-chats/c1/terminal-read', '/__open?t=x'])
+    for (const u of ['/api/terminal', '/api/terminal/ws', '/api/settings/ai-key', '/api/settings/agents', '/api/settings/now', '/api/settings/made-note', '/api/app/server', '/api/phone', '/api/account', '/api/app-view/picture?to=%23/', '/api/app-password/saved', '/API/terminal', '/api/terminal/', '/api//terminal', '/api/agent-chats/c1/terminal-read', '/__open?t=x'])
       expect((await call(door, 'GET', u)).status, u).toBe(403)
     expect((await call(door, 'GET', '/%61pi/terminal')).status).toBe(403)
     expect((await call(door, 'GET', '/api/events', { cookie: `${VIEW_COOKIE}=${door.token}`, connection: 'Upgrade', upgrade: 'websocket' })).status).toBe(403)
@@ -124,7 +125,27 @@ describe('도구 app_look', () => {
   it('앱 안의 대화와 중앙만 받는다', async () => {
     const has = async (opts: Parameters<typeof createMcpServer>[0]) => (await (await connect(opts)).listTools()).tools.some((x) => x.name === 'app_look')
     for (const o of [{ central: true }, { chat: 'c' }, { appChat: 'c', chat: 'c' }]) expect(await has(o), JSON.stringify(o)).toBe(true)
-    for (const o of [{}, { outside: true }, { appChat: 'c', screen: true }, { chat: 'c', asked: 'review' as const }, { central: true, plugins: [] }]) expect(await has(o), JSON.stringify(o)).toBe(false)
+    for (const o of [{}, { outside: true }, { appChat: 'c', screen: true }, { chat: 'c', asked: 'review' as const }, { chat: 'c', asked: 'run-check' as const }, { chat: 'c', asked: 'meaning' as const }, { central: true, plugins: [] }]) expect(await has(o), JSON.stringify(o)).toBe(false)
+  })
+
+  it('쓰던 설치에서도 처음에는 꺼져 있다: 도구가 보이지 않고 입구도 크롬도 뜨지 않는다. 켜면 도구가 보인다', async () => {
+    const profiles = () => fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('rw-app-view-'))
+    const before = profiles()
+    const dir = path.join(tmp, 'old-install')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'researches: []\n')
+    const app = buildApp({ configDir: dir })
+    ends.push(() => app.close())
+    const seen = async () => Promise.all([{ central: true }, { chat: 'c' }, { appChat: 'c', chat: 'c' }].map(async (o) => (await (await connect({ ...o, plugins: installedPlugins() })).listTools()).tools.some((x) => x.name === 'app_look')))
+    expect(await seen()).toEqual([false, false, false])
+    expect(instructionsFor(installedPlugins(), { chat: true })).not.toContain('app_look')
+    const listen = vi.spyOn(net.Server.prototype, 'listen')
+    ends.push(async () => listen.mockRestore())
+    expect((await app.inject({ method: 'GET', url: '/api/app-view/picture?to=%23%2F' })).statusCode).toBe(404)
+    expect(listen).not.toHaveBeenCalled()
+    expect(profiles().filter((f) => !before.includes(f))).toEqual([])
+    await app.inject({ method: 'PUT', url: '/api/plugins/app-view', payload: { installed: true } })
+    expect(await seen()).toEqual([true, true, true])
   })
 
   it('그림과 함께 연 주소와 보이지 않은 것을 알린다', async () => {
@@ -141,6 +162,18 @@ it('깔린 크롬을 찾고, 없으면 까닭을 말한다', async () => {
   expect(findChrome('darwin', {}, (p) => p === '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')).toContain('Google Chrome')
   expect(findChrome('linux', {}, () => false)).toBeUndefined()
   await expect(new AppEyes({ inject: (() => { throw new Error('no') }) as never }, {}, () => undefined).look({ to: '#/', width: 800, height: 600 })).rejects.toMatchObject({ status: 503 })
+})
+
+it('크롬이 뜨지 못하면 연 입구를 닫고 임시 프로필을 지운다', async () => {
+  const profiles = () => fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('rw-app-view-'))
+  const before = profiles()
+  const listen = vi.spyOn(net.Server.prototype, 'listen')
+  ends.push(async () => listen.mockRestore())
+  // 이름에 \0이 있으면 spawn이 그 자리에서 던진다
+  const eyes = new AppEyes({ inject: (() => { throw new Error('no') }) as never }, {}, () => ({ file: 'chrome\0' }))
+  await expect(eyes.look({ to: '#/', width: 800, height: 600 })).rejects.toMatchObject({ status: 503 })
+  expect(listen.mock.contexts.map((s) => s instanceof net.Server && s.listening)).toEqual([false])
+  expect(profiles().filter((f) => !before.includes(f))).toEqual([])
 })
 
 /** 이 시험이 쓸 크롬. 격리 안에서는 헤드리스 셸만 한 프로세스로 뜬다 (scripts/shots/boxed.mjs와 같다) */

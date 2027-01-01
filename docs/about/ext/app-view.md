@@ -21,11 +21,11 @@ code:
 - 에이전트가 메뉴와 단추의 자리를 직접 보고 맞게 안내하고, 사용자가 말하는 화면의 문제를 이해하게 합니다.
 ### 끄면 달라지는 것
 - 설정 › 확장 기능의 「앱 화면 보기」 스위치로 이 컴퓨터에서 켜고 끕니다. 끄면 도구와 대화 안내의 한 줄이 빠집니다.
-- 쓰던 컴퓨터에서는 켜져 있고, 새 설치에서는 꺼져 있습니다.
+- 쓰던 컴퓨터와 새 설치 모두 처음에는 꺼져 있습니다. 사용자가 켜야 에이전트에게 도구가 보이고, 크롬도 그 뒤에 뜹니다.
 ### 지킬 것
 - 크롬에 앱의 열쇠를 주지 않습니다. 크롬은 보기 전용 입구로만 들어오고, 입구가 앱 안에서 대신 부릅니다.
 - 입구는 읽는 요청(GET · HEAD)만 지나가게 합니다. 화면의 단추를 숨기는 것으로 대신하지 않습니다.
-- 읽는 요청이라도 무언가를 적거나 비밀을 주는 주소는 막습니다(`hidden.ts`). 읽는 주소를 새로 만들 때 읽으면서 무언가를 바꾸면 여기에 더합니다. 이름이 비밀 · 계정 · 설정처럼 보이는 주소는 시험이 어느 쪽인지 정하게 합니다.
+- 읽는 요청이라도 무언가를 적거나 비밀을 주는 주소는 막습니다(`hidden.ts`). 읽는 주소를 새로 만들 때 읽으면서 무언가를 바꾸면 여기에 더합니다. 이름이 비밀 · 계정 · 설정처럼 보이는 주소는 시험이 어느 쪽인지 정하게 합니다. 에이전트의 도구가 비밀을 빼고 전하는 주소도 막습니다. 이 입구는 그 도구를 거치지 않습니다.
 - 누가 열든 앱이 스스로 하는 정돈은 일어날 수 있습니다: 밖에서 고친 작업물을 새 판으로 담기, 개인 저장소 받기, 그림의 미리보기 만들기.
 - 계정과 기기 · 폰 연결 화면은 찍지 않습니다.
 - 에이전트에게 크롬이나 입구의 주소를 주지 않습니다. 크롬은 포트를 열지 않고 파이프로만 움직입니다. 격리된 대화가 도는 앱에 직접 닿지 못하게 한 결정은 그대로입니다.
@@ -37,6 +37,10 @@ code:
   - 까닭: 에이전트가 화면 이름만 알고 모습을 몰라 메뉴 자리를 잘못 안내했다. 사용자의 브라우저가 찍어 보내는 방법은 찍을 때마다 화면이 멈추고, 앱 창이 열려 있어야 하며, 에이전트가 화면을 옮겨 볼 수 없어 고르지 않았다.
   - 다시 볼 때: 진짜 앱에서 저장까지 해 보아야 하는 일이 생길 때.
   - 출처: 2027-01-01 시안 카드에서 사용자가 고름
+- **처음에는 어디서나 꺼 두고, 사용자가 켠다.** (2027-01-01)
+  - 까닭: 그림에 실제 연구 화면이 담겨 AI 회사로 간다. 업데이트만으로 켜지지 않게 한다.
+  - 다시 볼 때: 실험을 마치고 기본 기능으로 올릴 때.
+  - 출처: 2027-01-01 사용자의 말 「지금 설정 카드로 키는 것을 제안해줘.」를 이렇게 읽음
 
 <!-- en -->
 - There is one tool, `app_look`. It takes the address of a screen and a window size and returns a picture. It is not `screen_show`, which puts a card in the conversation.
@@ -46,11 +50,11 @@ code:
 - Agents see where a menu or button really is before they guide you, and understand a problem you describe on a screen.
 ### When off
 - Turn it on or off on this computer with the "App view" switch in Settings › Extensions. When it is off, the tool and its line in the conversation instructions go away.
-- It is on for a computer already in use and off on a new install.
+- It starts off everywhere, on a computer already in use and on a new install. Agents see the tool, and Chrome can start, only after the user turns it on.
 ### Keep
 - Chrome never gets the app key. It enters only through a view-only entrance, which calls the app on its behalf.
 - The entrance lets only read requests (GET, HEAD) through. Hiding buttons on the screen does not replace this.
-- Read addresses that write something or return secrets are blocked too (`hidden.ts`). When a new read address changes something as it is read, add it there. For names that look like secrets, accounts or settings, a test asks which side they belong to.
+- Read addresses that write something or return secrets are blocked too (`hidden.ts`). When a new read address changes something as it is read, add it there. For names that look like secrets, accounts or settings, a test asks which side they belong to. Addresses whose secrets are removed only by an agent tool are blocked too, because this entrance does not go through that tool.
 - Upkeep the app does by itself whoever opens a screen can still happen: keeping a new version of an output edited elsewhere, pulling the personal repository, and making a preview of a figure.
 - Account, device and phone link screens are not captured.
 - Agents get neither Chrome nor the address of the entrance. Chrome opens no port and is driven only through a pipe. The decision that isolated conversations cannot reach the running app directly stays.
@@ -62,3 +66,7 @@ code:
   - Why: agents knew only the names of screens, not their look, and pointed the user to the wrong place. Having the user's browser take the picture was not chosen: it freezes the window each time, needs an open app window, and the agent cannot move around.
   - Revisit when: a task needs to save in the real app to be checked.
   - Source: chosen by the user on the mockup card, 2027-01-01
+- **It starts off everywhere, and the user turns it on.** (2027-01-01)
+  - Why: the pictures show real research screens and go to an AI company. An update alone must not turn it on.
+  - Revisit when: the experiment ends and it becomes a regular feature.
+  - Source: our reading of the user's words on 2027-01-01, asking for a settings card that proposes turning it on

@@ -47,9 +47,11 @@ export class AppEyes {
     const found = this.find()
     if (!found) throw new WorkbenchError(503, t('앱이 도는 컴퓨터에 크롬이 없어 화면을 볼 수 없습니다', 'The app needs Chrome on the computer it runs on to show its screens'))
     const door = await openDoor(this.app, this.at, (method, path) => { const what = `${method} ${path}`; if (!ALWAYS.has(what)) this.hidden.add(what) })
-    const chrome = Chrome.start(found.file, found.args)
-    this.open = { chrome, door }
-    return this.open
+    try {
+      if (this.closed) throw new Error('closing')
+      this.open = { chrome: Chrome.start(found.file, found.args), door }
+      return this.open
+    } catch (e) { await door.close(); throw e } // 크롬이 뜨지 못했다: 연 입구를 남기지 않는다
   }
 
   private async take(q: AppLookQuery): Promise<AppPicture> {
