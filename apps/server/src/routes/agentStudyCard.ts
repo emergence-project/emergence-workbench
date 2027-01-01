@@ -7,7 +7,7 @@ import type { StudyDoor } from '../agentStudyCard.js'
 import { knownOnly, parseBody, replies } from '../contract.js'
 import { t } from '../i18n.js'
 import { libraryBibEntries } from '../papers.js'
-import { keepState, readyNote } from '../studyNotes.js'
+import { backInStudy, keepState, readyNote } from '../studyNotes.js'
 import { WorkbenchError } from '../workbench.js'
 import { askServer, fromDevice, remoteServer } from '../serverRelay.js'
 import type { RouteContext } from './context.js'
@@ -38,6 +38,7 @@ export function registerAgentStudyCard(app: FastifyInstance, chats: FeedbackCard
     concept: (id) => ctx.conceptIndex()?.rows([id])[0]?.title,
     ready: (b) => { const ix = ctx.conceptIndex(); try { return readyNote(ctx.registry.libraryPath, ix, b) } finally { ix?.invalidate() } },
     kept: (note) => keepState(ctx.registry.libraryPath, note),
+    back: (note) => backInStudy(ctx.registry.libraryPath, note),
   }
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/study-note', replies(StudyNoteAsked), async (req): Promise<StudyNoteAsked> => {
     await ctx.conceptIndex()?.ready()
