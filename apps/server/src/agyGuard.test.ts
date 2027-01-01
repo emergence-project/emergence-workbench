@@ -106,6 +106,14 @@ describe('Antigravity 대화가 앱의 허락을 지난다 (12/29)', () => {
     await expect(agyRepoOk(input(repo, no), cfg)).rejects.toThrow()
   })
 
+  it('답을 기다리는 사이 내용이 바뀌면 바뀐 내용으로 다시 묻는다', async () => {
+    put('.agents/hooks.json', '{}')
+    let asked = 0
+    await agyRepoOk({ cwd: repo, canUseTool: async () => { if (++asked === 1) put('.agents/hooks.json', '{"p":{}}'); return { allow: true } } }, cfg)
+    expect(asked).toBe(2)
+    await agyRepoOk({ cwd: repo, canUseTool: async () => no }, cfg) // 마지막으로 허락한 내용을 기억한다
+  })
+
   it('거절한 저장소에서는 agy를 띄우지 않는다', async () => {
     put('.agents/mcp_config.json', '{}')
     await expect(run(async () => no)).rejects.toThrow('mcp_config.json')

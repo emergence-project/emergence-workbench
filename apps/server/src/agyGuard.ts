@@ -11,6 +11,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { RunInput } from './agentRun.js'
+import { REPO_HOOKS } from './critical.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 
@@ -96,7 +97,9 @@ export async function agyRepoOk(input: Pick<RunInput, 'cwd' | 'canUseTool'>, con
   const file = configDir && path.join(configDir, who.trust)
   const root = fs.realpathSync(input.cwd)
   if (file && !found.again && readJson(file)[root] === found.hash) return
-  const d = await input.canUseTool(t('저장소의 훅 켜기', 'Repository hooks'), { [t(`${name}가 묻지 않고 실행할 파일`, `Files ${name} will run without asking`)]: found.files })
+  const d = await input.canUseTool(t(...REPO_HOOKS), { [t(`${name}가 묻지 않고 실행할 파일`, `Files ${name} will run without asking`)]: found.files })
   if (!d.allow) throw new Error(t(`이 저장소에는 ${name}가 묻지 않고 실행하는 파일이 있어 대화를 열지 않았습니다: ${found.files.join(', ')}. 내용을 확인하고 허락하거나, 다른 에이전트로 대화를 여세요`, `This repository has files that ${name} runs without asking, so the conversation was not opened: ${found.files.join(', ')}. Check them and allow it, or use another agent`))
+  // 허락은 카드를 띄운 때의 내용에 한 것이다: 답을 기다리는 사이 바뀌었으면 다시 묻는다
+  if (repoRuns(input.cwd, who.spots)?.hash !== found.hash) return agyRepoOk(input, configDir, who)
   if (file && !found.again) writeAtomic(file, JSON.stringify({ ...readJson(file), [root]: found.hash }, null, 2) + '\n')
 }
