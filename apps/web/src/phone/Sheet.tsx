@@ -9,6 +9,10 @@ const marked = (): unknown => {
   return state?.sheet
 }
 let opened = 0
+/** 지금 떠 있는 시트들 */
+const live = new Set<unknown>()
+// 시트 안의 링크로 다른 화면에 갔다가 뒤로 오면 닫힌 시트의 자리에 먼저 닿는다. 주소가 같아 「뒤로」가 한 번 헛돌았다 (2027-01-02): 그 자리는 지나간다
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => { const at = marked(); if (at !== undefined && !live.has(at)) history.back() })
 
 /**
  * 뒤로 가기(폰의 밀기 · 버튼)와 Esc로 시트만 닫는다 (12/22). 전에는 뒤로 가기가 시트 아래 화면을 앞 화면으로 바꿨다.
@@ -23,13 +27,14 @@ function useSheetBack(onClose: () => void, held?: () => boolean) {
     const id = `sheet-${++opened}`
     // 한 박자 뒤에: 개발 모드(StrictMode)가 곧바로 떼었다 다시 붙일 때 이력을 건드리지 않게
     let pushed = false
-    const timer = window.setTimeout(() => { pushed = true; history.pushState({ ...history.state, sheet: id }, '') })
+    const timer = window.setTimeout(() => { pushed = true; live.add(id); history.pushState({ ...history.state, sheet: id }, '') })
     const back = () => { if (pushed && marked() !== id) close.current() }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented && !hold.current?.()) close.current() }
     window.addEventListener('popstate', back)
     window.addEventListener('keydown', key)
     return () => {
       window.clearTimeout(timer)
+      live.delete(id)
       window.removeEventListener('popstate', back)
       window.removeEventListener('keydown', key)
       if (pushed && marked() === id) history.back()

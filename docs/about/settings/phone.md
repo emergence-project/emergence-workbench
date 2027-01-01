@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 이 컴퓨터의 앱을 폰 · 아이패드 브라우저로 엽니다. Tailscale(내 기기끼리만 이어 주는 사설망)을 쓰므로 바깥 인터넷에는 열리지 않고, 집 밖에서도 됩니다. 폰에서는 읽기, 피드백 답, 기록 메모, 에이전트 대화를 하고, 첫 화면은 답할 것 · 오늘 · 메모 · 소식을 모은 홈입니다.
   en: Opens this computer's app in the browser of the user's phone or iPad. It uses Tailscale (a private network that joins only the user's own devices), so it is not open to the outside internet, and it works away from home too. On the phone the user reads, answers feedback, writes record memos and talks with agents, and the first screen is a home with what to answer, today, memos and news.
-code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/src/phone.ts, apps/server/src/phoneUnlock.ts, apps/server/src/phoneKeys.ts, apps/server/src/phoneLockPage.ts, apps/server/src/routes/phone.ts, apps/server/src/routes/phoneServer.ts, apps/server/src/hostGuard.ts, apps/web/src/phone/PhoneTabs.tsx, apps/web/src/phone/PhoneTurns.tsx, apps/web/src/phone/TurnFold.tsx, apps/web/src/phone/TurnReply.tsx, apps/web/src/phone/opens.ts, apps/web/src/phone/PhoneProjects.tsx, apps/web/src/phone/PhoneChats.tsx, apps/web/src/phone/PhoneHome.tsx, apps/web/src/phone/PhoneAsks.tsx, apps/web/src/phone/tabsAway.ts, apps/web/src/phone/PhoneBar.tsx, apps/web/src/phone/PhoneManage.tsx, apps/web/src/FeedbackPhone.tsx, apps/web/src/phone/PhoneShelves.tsx, apps/web/src/phone/MakeSheet.tsx, apps/web/src/phone/screen.ts, apps/web/src/phone/lines.tsx, apps/web/src/api/phone.ts, apps/web/src/phone/Sheet.tsx, apps/web/src/phone/turns.ts, apps/web/src/phoneLayout.ts, apps/web/src/phoneStart.ts, apps/web/src/phoneKeyboard.ts, apps/web/src/api/events.ts]
+code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/src/phone.ts, apps/server/src/phoneUnlock.ts, apps/server/src/phoneKeys.ts, apps/server/src/phoneLockPage.ts, apps/server/src/routes/phone.ts, apps/server/src/routes/phoneServer.ts, apps/server/src/hostGuard.ts, apps/web/src/phone/PhoneTabs.tsx, apps/web/src/phone/PhoneTurns.tsx, apps/web/src/phone/TurnFold.tsx, apps/web/src/phone/TurnReply.tsx, apps/web/src/phone/opens.ts, apps/web/src/phone/PhoneProjects.tsx, apps/web/src/phone/PhoneChats.tsx, apps/web/src/phone/PhoneHome.tsx, apps/web/src/phone/PhoneAsks.tsx, apps/web/src/phone/tabsAway.ts, apps/web/src/phone/PhoneBar.tsx, apps/web/src/phone/BarAct.tsx, apps/web/src/phone/PhoneManage.tsx, apps/web/src/FeedbackPhone.tsx, apps/web/src/phone/PhoneShelves.tsx, apps/web/src/phone/MakeSheet.tsx, apps/web/src/phone/screen.ts, apps/web/src/phone/lines.tsx, apps/web/src/api/phone.ts, apps/web/src/phone/Sheet.tsx, apps/web/src/phone/turns.ts, apps/web/src/phoneLayout.ts, apps/web/src/phoneStart.ts, apps/web/src/phoneKeyboard.ts, apps/web/src/api/events.ts]
 ---
 <!-- ko -->
 - 폰에서 보기는 설정 › 여러 기기로 쓰기의 한 절이고, 여러 기기로 쓰기가 켜져 있을 때만 보입니다.
@@ -33,6 +33,10 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - 앱으로 돌아왔을 때 컴퓨터의 앱이 새 버전이면 새 화면을 바로 읽습니다. 적던 글이 있거나 이미 쓰는 중이면 읽지 않고, 탭의 첫 화면 머리줄에 「새로 고침」을 보입니다(12/29).
 - 자판이 올라오면 화면이 그만큼 줄고 아래 탭이 접혀, 입력란과 저장 단추가 자판 위에 있습니다. 화면을 줄일 줄 모르는 브라우저(iOS 27.3 전의 사파리)에서는 앱이 자판의 높이를 재어 시트 · 창 · 입력란을 그 위로 올리고, 창은 남은 높이에 맞춰 줄입니다.
 - 머리줄은 두 가지입니다. 탭의 첫 화면은 큰 이름 · 검색 · ＋이고, 안쪽 화면은 뒤로 · 이름 · ⋯입니다. **＋**는 메모 · 할 일 · 질문 · 대화를 만들고, **⋯**에는 그 화면의 일(노트 내보내기, 글에 대해 대화하기, 목록, 자세한 내용, 메모 남기기 등)이 있습니다.
+  - 안쪽 화면의 머리줄은 한 줄이고 이름은 왼쪽입니다. 이름과 ⋯ 사이에는 그 화면에서 가장 자주 쓰는 일 하나만 둡니다(중앙의 「작업 현황」, 명세의 「맡기기」. 2027-01-02).
+  - 글의 상태는 그 아래 옅은 한 줄입니다(「쓰임 · 3/5」, 「진행 중 · 완료 조건 2/4」). 머리줄의 이름은 본문에서 되풀이하지 않습니다. 잘린 이름은 ⋯를 누르면 시트의 머리에 다 보입니다.
+  - 탭 줄은 없습니다. 열어 둔 탭은 ⋯의 「열린 탭 n」에서 고르고 닫습니다.
+  - 작업 보고서의 의견 보내기 · 승인은 아래에 고정된 단추입니다.
 - **대화 화면**의 머리줄은 한 줄입니다: 뒤로 · 이름 · 「작업 현황」(중앙 대화, 주황 수는 내 차례) · ⋯. 나머지 일과 대화의 도구는 ⋯에 있습니다(2027-01-02).
   - 대화 안에는 아래 탭이 없고, 뒤로 가기로 나옵니다. 다른 화면의 아래 탭은 내려 읽는 동안 숨고, 조금 올리면 다시 보입니다.
   - 입력란은 쉬는 동안 한 줄(＋ · 글 · 보내기)입니다. 글 칸을 누르면 커지며 모델 등의 단추가 보이고, 비운 채 바깥을 누르면 한 줄로 돌아갑니다.
@@ -77,8 +81,6 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - **「내 차례」에 지식 라이브러리의 에이전트 질문 · 지시를 맨 아래에 둔다.** (2026-11-27)
   - 출처: #759
 - **「내 차례」를 묶음 머리 없는 한 목록으로 두고, 결정이 필요한 카드를 종류 차례로 놓는다. 「확인만 모두 승인」을 수 줄 오른쪽에 둔다.** (2026-11-30)
-- **폰 「내 차례」 · 프로젝트 카드를 카드 틀로 맞춘다.** (2026-12-01)
-  - 출처: #937, 「카드 통일」
 - **폰에서 보기는 여러 기기로 쓰기가 켜져 있을 때만 보인다.** (2026-12-02)
   - 출처: #979
 - **폰 폭에서는 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부)을 두고, 「차례」와 알림 종을 홈으로 합친다. 앱 자체의 일은 홈의 ⚙ 관리에 둔다. 만들기는 ＋, 그 화면의 일은 ⋯ 하나로 모으고 떠 있는 버튼은 두지 않는다.** (2026-12-26)
@@ -101,6 +103,11 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - 다시 볼 때: 일주일 넘은 것을 열지 않아 중요한 답을 놓칠 때, 홈에서 바로 답하던 때보다 답하는 데 오래 걸릴 때.
   - 출처: 사용자가 승인한 시안 「모두 진행」
   - 바꾼 것: 홈에서만, 수가 결정 필요를 모두 세던 것(2026-11-23 · 2026-12-26), 종류 차례(2026-11-30), 카드 안에서 답하기(2027-01-01). 「모두」는 그대로다. 에이전트 탭에서 「중앙」이 맨 아래이던 것(2026-12-26)
+- **안쪽 화면의 머리줄은 한 줄이다: 왼쪽에 뒤로와 이름, 오른쪽에 가장 자주 쓰는 일 하나와 ⋯ 하나. 단추는 44px이고 테두리가 없다. 상태는 아래 옅은 한 줄에, 열린 탭은 ⋯에 둔다.** (2027-01-02)
+  - 까닭: 작업물은 위의 네 줄이 단추였고, ⋯가 둘인 화면이 있었다. 단추의 자리와 크기가 화면마다 달라 누르기 어려웠다.
+  - 다시 볼 때: 자주 쓰는 일이 ⋯ 안에 있어 두 번 눌러야 하는 것이 불편할 때, 열어 둔 탭을 잊을 때.
+  - 출처: 사용자가 승인한 시안 「모두 진행」. 애플은 머리줄에 중요한 일만 두고 나머지를 더 보기로 모으라고 한다(Human Interface Guidelines 「Toolbars」)
+  - 바꾼 것: 안쪽 화면의 「뒤로 · 이름 · ⋯」(2026-12-26)에 일 하나를 더하고 이름을 가운데에서 왼쪽으로, 폰에서만 탭 줄(2026-11-29)을 ⋯로
 
 <!-- en -->
 - On your phone is a section of Settings › Use on several devices and shows only while Use on several devices is on.
@@ -121,6 +128,10 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - When the user comes back to the app and the computer's app is a new version, the phone loads the new screen at once. If there is unsent text or the user is already using the app, it does not reload and shows "Reload" in the header of each tab's first screen (12/29).
 - When the keyboard opens, the screen shrinks by its height and the bottom tabs fold, so the input and the save button stay above it. In browsers that cannot shrink the screen (Safari before iOS 27.3), the app measures the keyboard and lifts sheets, dialogs and inputs above it, and shrinks dialogs to the height that is left.
 - There are two kinds of top bar. A tab's first screen has a large name, search and ＋; an inner screen has back, its name and ⋯. **＋** makes a memo, to-do, question or conversation, and **⋯** holds what that screen can do (export a note, talk about a doc, the list, details, write a memo and so on).
+  - An inner screen has one top bar, with its name at the left. Between the name and ⋯ there is only the one action used most on that screen ("Work status" in Central, "Give" on a spec. 2027-01-02).
+  - The state of a doc is one faint line below it ("Used · 3/5", "In progress · Conditions 2/4"). The name in the top bar is not repeated in the body. A name that is cut off shows in full at the top of the ⋯ sheet.
+  - There is no tab strip. Open tabs are picked and closed in "Open tabs n" in ⋯.
+  - Send comment and Approve on a task report are buttons fixed at the bottom.
 - **A conversation** has one top bar: back, its name, "Work status" (in the Central conversation; the orange count is your turn) and ⋯. Everything else, with the conversation's tools, is in ⋯ (2027-01-02).
   - There are no bottom tabs inside a conversation; going back leaves it. On other screens the tabs hide while the user reads down and come back when they scroll up a little.
   - The input is one line at rest (＋ · text · send). Tapping the text makes it larger and shows the model and other buttons; tapping outside while it is empty makes it one line again.
@@ -165,8 +176,6 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - **Agent questions and instructions from the knowledge library go at the bottom of Your turn.** (2026-11-27)
   - Source: #759
 - **Your turn is one list without group headings, with cards that need a decision in order of kind. "Approve all review-only" sits at the right of the count row.** (2026-11-30)
-- **The phone's Your turn and project cards use the card frame.** (2026-12-01)
-  - Source: #937, "one card design"
 - **On your phone shows only while Use on several devices is on.** (2026-12-02)
   - Source: #979
 - **At phone width there are five tabs (Home · Projects · Agents · Library · Study), and the Turn tab and the notice bell merge into Home. The app's own work goes to Manage behind ⚙ on Home. Making things is one ＋, a screen's own actions are one ⋯, and no button floats.** (2026-12-26)
@@ -188,3 +197,8 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - Revisit when: the user misses an important answer because they do not open what is over a week old, or answering takes longer than answering straight on Home did.
   - Source: mockup the user approved ("go ahead with all")
   - Replaces: on Home only, counting everything that needs a decision (2026-11-23, 2026-12-26), the order by kind (2026-11-30) and answering inside the card (2027-01-01); "All" stays as it was. On the Agents tab, Central at the bottom (2026-12-26)
+- **An inner screen has one top bar: back and the name at the left, the one action used most and one ⋯ at the right. Buttons are 44px without a border. The state goes in a faint line below, and open tabs go in ⋯.** (2027-01-02)
+  - Why: on an output the top four rows were buttons, and some screens had two ⋯. Buttons differed in place and size from screen to screen and were hard to press.
+  - Revisit when: an action used often takes two taps because it is in ⋯, or the user forgets open tabs.
+  - Source: mockup the user approved ("go ahead with all"). Apple says to keep only the most important items in the toolbar and to gather the rest in a More menu (Human Interface Guidelines, "Toolbars")
+  - Replaces: one action joins "back, name, ⋯" of inner screens (2026-12-26) and the name moves from the centre to the left; on the phone only, the tab strip (2026-11-29) moves into ⋯
