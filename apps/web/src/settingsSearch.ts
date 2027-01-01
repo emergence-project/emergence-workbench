@@ -8,7 +8,7 @@ import { SETTINGS_PARTS } from './SettingsPage'
  * 이름은 사이드바와 같은 곳에서 읽고, 그 쪽에서 무엇을 정하는지만 여기 적는다(이 글로도 찾는다).
  */
 const HOLDS: Record<string, string> = {
-  update: t('버전 · 업데이트 · 시작하기 · 설치', 'Version, updates, first steps and installation'),
+  update: t('버전 · 업데이트와 그 주기 · 에이전트 이어 가기 · 시작하기 · 설치', 'Version, updates and their intervals, keeping agents running, first steps and installation'),
   backup: t('개인 저장소 · 구글 드라이브 · 지금 맞추기', 'Personal repository, Google Drive and Sync now'),
   sync: t('올리기 · 받기 주기 · 프로젝트와 앱의 저장소', 'Push and pull intervals, and repositories of projects and the app'),
   storage: t('캐시 · 컴파일 결과 · 오래된 대화의 크기', 'Size of caches, compiled files and old conversations'),

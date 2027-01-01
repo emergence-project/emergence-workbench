@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify'
-import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_RID, sameNoteFile } from '@rw/core'
 import { TrashedNote, TrashList } from '@rw/core/contract/research'
 import * as C from '@rw/core/contract/study'
 import { ConceptCreated } from '@rw/core/contract/library'
 import * as P from '@rw/core/contract/studyProblems'
 import { parseBody, replies } from '../contract.js'
+import { listNotes } from '../noteList.js'
 import { archiveStudy, checkStudy, createStudy, listStudy, listStudyTrash, readStudy, restoreStudy, saveStudy, setStudyState, trashStudy } from '../study.js'
 import { createStudyNote } from '../studyNotes.js'
 import { addProblems, addTry, readProblems, removeProblem, removeSet, renameSet, saveProblem } from '../studyProblems.js'
@@ -15,7 +16,8 @@ import type { RouteContext } from './context.js'
 /** 공부 주제(라이브러리 study/<id>.yaml). 옛 Obsidian Study 읽기(/api/study, /api/study/note)와 겹치지 않게 /api/library/study */
 export function registerStudy(app: FastifyInstance, ctx: RouteContext): void {
   const lib = () => ctx.registry.libraryPath
-  const read = (id: string): C.StudyBook => { const ix = ctx.conceptIndex(); return readStudy(lib(), id, (ids) => ix?.rows(ids) ?? [], (study) => ix?.studyNotes(study) ?? []) }
+  const read = (id: string): C.StudyBook => { const ix = ctx.conceptIndex(); return readStudy(lib(), id, (ids) => ix?.rows(ids) ?? [], (study) => ix?.studyNotes(study) ?? [], hasNote) }
+  const hasNote = (rid: string, file: string): boolean => { try { return listNotes(ctx.wbOf(rid)).some((n) => sameNoteFile(n.file, file)) } catch { return false } }
   app.get('/api/library/study', replies(C.StudyBooks), async (): Promise<C.StudyBooks> => {
     const ix = ctx.conceptIndex()
     await ix?.ready()

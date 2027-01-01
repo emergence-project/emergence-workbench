@@ -64,7 +64,15 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
   if (m.method === 'session/new' || m.method === 'session/load') { log({ open: m.method }); cwd = m.params.cwd; mcp = m.params.mcpServers[0]?.url; if (plugin > 0) setTimeout(() => fs.writeFileSync(path.join(process.argv[plugin + 1], 'on'), ''), 100); return reply({ sessionId: 's', ...(kind === 'gemini' && { modes: { currentModeId: 'default', availableModes: [{ id: 'default' }, { id: 'yolo' }] } }) }) }
   if (m.method === 'session/cancel') return turn && over(turn, 'cancelled')
   if (m.method === '_session/steering' || m.method === '_x.ai/interject') {
-    if (!turn) return reply(kind === 'grok' ? { result: { status: 'queued' } } : { outcome: 'promptRequired' })
+    if (!turn && kind === 'grok') { // 차례가 막 끝난 뒤에 받은 말: Grok은 스스로 차례를 하나 연다 (acpSteer.ts)
+      const own = 'interject-fallback-' + ++seq
+      reply({ result: { status: 'queued' } })
+      send({ method: '_x.ai/queue/changed', params: { sessionId: 's', runningPromptId: own } })
+      log({ prompt: m.params.text })
+      up({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OWN' } })
+      return xai({ sessionUpdate: 'turn_completed', prompt_id: own })
+    }
+    if (!turn) return reply({ outcome: 'promptRequired' })
     turn.steers.push(m.params.text ?? m.params.prompt[0].text); return reply(kind === 'grok' ? { result: { status: 'queued' } } : { outcome: 'injected' })
   }
   if (m.method !== 'session/prompt') return reply({})

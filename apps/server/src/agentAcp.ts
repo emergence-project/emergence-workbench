@@ -320,7 +320,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
   /** 백그라운드 실행기 아래에서 도는 에이전트에 다시 붙는다 (명세 162). 새로 열면 걸 격리는 견주기만 한다: 다르면 대화 쪽이 닫고 새로 연다 */
   async function* rejoin(input: RunInput, again: NonNullable<NonNullable<RunInput['keeper']>['attach']>): AsyncIterable<RunEvent | LineEnd> {
     const was = again.state?.acp
-    const keeper = await attachKeeper(input.keeper!.root, again.id, was?.turn ? was.from : again.from) // 붙지 못하면 던진다: 앱이 같은 세션을 새로 연다
+    const keeper = await attachKeeper(input.keeper!.root, again.id, was?.turn ? was.from : again.from, { signal: input.signal, onWait: input.keeper!.waiting })
     if (!was) { keeper.close(); throw new Error('nothing to rejoin') }
     let next: CodexBox | undefined
     try { next = (await boxFor(input))?.box } catch (e) { keeper.close(); throw e }

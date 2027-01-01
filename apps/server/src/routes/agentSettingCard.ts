@@ -4,6 +4,7 @@ import type { SettingSource } from '@rw/core'
 import * as C from '@rw/core/contract/agentChats'
 import * as S from '@rw/core/contract/agentSettingCard'
 import { ClaudeAccounts } from '@rw/core/contract/claudeAccounts'
+import { PluginsView } from '@rw/core/contract/plugins'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import { centralOnly, type ReadSource } from '../agentSettingCard.js'
 import { parseBody, replies } from '../contract.js'
@@ -13,12 +14,14 @@ import { innerCall } from './appVersion.js'
 import { byUser, type AccountsRelay } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 
+export { centralMark } from '../agentSettingCard.js'
+
 export function registerSettingCard(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'opts'>, relay: Pick<AccountsRelay, 'device'>): void {
   /** 설정 화면이 읽는 응답을 그대로 읽는다 */
   const read: ReadSource = async (source: SettingSource) => {
     const r = await innerCall(app, ctx, 'GET', `/api/${source}`)
     if (r.statusCode !== 200) throw new WorkbenchError(503, t('설정을 읽지 못했습니다', 'Could not read the setting'))
-    return { [source]: ClaudeAccounts.parse(r.json()) }
+    return source === 'plugins' ? { plugins: PluginsView.parse(r.json()) } : { [source]: ClaudeAccounts.parse(r.json()) }
   }
   /** 목록과 제안은 중앙 대화의 도구만 부른다. 다른 대화 · 바깥 에이전트 · 부른 쪽을 알 수 없는 요청은 403이고 카드도 남지 않는다 */
   app.get('/api/agent-central/settings', replies(S.SettingRows), async (req): Promise<S.SettingRows> => { centralOnly(req.headers, relay.device); return chats.settingList(read) })

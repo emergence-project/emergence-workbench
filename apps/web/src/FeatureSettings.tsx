@@ -152,7 +152,7 @@ function FeatureDetail({ p, lockedBy, toggle, held }: { p: PluginRow; lockedBy: 
         <span className="feat-onoff">{p.installed ? t('켜짐', 'On') : t('꺼짐', 'Off')}</span>
         {toggle}
       </div>
-      <p className="feat-desc">{pick(p.summary)}</p>
+      <p className="feat-desc">{[p.summary, ...p.risks ?? []].map(pick).join(' ')}</p>
       {p.id === 'dictation' && <DictationSetupInfo />}
       {p.about && <p className="feat-more"><TextButton className="solo" href={href({ page: 'about', part: p.about.part, ...(p.about.anchor && { anchor: p.about.anchor }) })}>{t('소개에서 자세히 보기', 'Read more in About')}</TextButton></p>}
       {lockedBy.length > 0 && <p className="feat-more">{locked(lockedBy)}</p>}

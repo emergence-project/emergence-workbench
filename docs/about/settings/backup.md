@@ -56,9 +56,9 @@ code: [apps/server/src/backup.ts, apps/server/src/chatBackup.ts, apps/server/src
   - 까닭: 앱 저장소가 공개라 정하는 동안의 토의가 그대로 보였다. 명세의 목표 · 변경 · 계획은 일을 맡고 승인을 견주는 데 필요해 공개로 둔다. 옛 물음을 빼면 승인한 명세 14개의 승인이 풀리고, 그 글은 git 이력에 남아 숨겨지지 않는다.
   - 다시 볼 때: 앱 밖 에이전트가 물음의 원문을 공개 글이나 PR에 되풀이해 적을 때.
   - 출처: 피드백 2026-12-31 10:17(안 A)
-- **대화의 글은 지금 쓰는 개인 저장소에 올리고, 붙인 파일은 올리지 않는다. 지운 대화는 백업에 남기고 목록에서만 숨긴다.** (2027-01-01)
+- **대화의 글을 빠짐없이 개인 저장소에 올린다. 붙인 파일은 10MB 이하만 올린다(아직 만들지 않음). 지운 대화는 백업에 남기고 목록에서만 숨긴다.** (2027-01-01)
   - 까닭: 맥이 망가져도 지난 대화를 읽으려고. 전에는 지운 대화가 백업에서도 빠졌고, 대화가 없는 새 컴퓨터가 같은 이름을 쓰면 백업이 비었다.
-  - 다시 볼 때: 백업 저장소가 1GB를 넘거나, 붙인 그림이 없어 지난 대화를 이해하지 못할 때.
+  - 다시 볼 때: 백업 저장소가 1GB를 넘을 때.
   - 출처: 명세 186
 
 <!-- en -->
@@ -103,7 +103,7 @@ code: [apps/server/src/backup.ts, apps/server/src/chatBackup.ts, apps/server/src
   - Why: the app repository is public, so the discussion behind a decision was open to everyone. The goal, change and plan of a spec stay public, because taking on the work and comparing the approval need them. Taking the old questions out would undo the approval of 14 approved specs, and their text would still be in the git history.
   - Revisit when: agents outside the app keep writing full questions in public documents or pull requests.
   - Source: feedback 2026-12-31 10:17 (option A)
-- **The text of conversations goes to the personal repository already in use, without attached files. A deleted conversation stays in the backup and is hidden only from lists.** (2027-01-01)
+- **The whole text of conversations goes to the personal repository. Attached files go up only when they are 10 MB or less (not built yet). A deleted conversation stays in the backup and is hidden only from lists.** (2027-01-01)
   - Why: to read earlier conversations even when the Mac breaks. Before, a deleted conversation also left the backup, and a new computer with the same name and no conversations emptied it.
-  - Revisit when: the backup repository passes 1 GB, or earlier conversations cannot be understood without the attached pictures.
+  - Revisit when: the backup repository passes 1 GB.
   - Source: spec 186

@@ -201,6 +201,8 @@ export const qk = {
   researchIssues: ['research-issues'] as const,
   /** 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태 (plugins/index.tsx) */
   plugins: ['plugins'] as const,
+  /** 서버로 정한 컴퓨터의 것 (설정 제안 카드, 명세 139) */
+  pluginsAtServer: ['plugins', 'server'] as const,
   /** 앱이 쌓은 것의 크기 (설정 › 저장 공간) */
   storage: ['storage'] as const,
   /** 마지막 백업의 결과 (설정 › 저장 공간의 「GitHub에 백업한 것」) */

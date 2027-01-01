@@ -11,6 +11,9 @@ export const PluginRow = z.object({
   id: z.string(),
   name: Text,
   summary: Text,
+  /** 켜기 전에 알아야 할 위험 · 켜기 전에 설치할 것이 있음 (이름표의 선언) */
+  risks: z.array(Text).optional(),
+  setup: z.literal(true).optional(),
   stage: z.enum(PLUGIN_STAGES),
   /** 규칙 목록(소개 › 실험)의 그 줄 id */
   rule: z.string().optional(),
