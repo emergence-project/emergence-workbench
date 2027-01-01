@@ -6,7 +6,7 @@ import { LIBRARY_RID } from '@rw/core'
 import { useChatList } from './AgentChatParts'
 import { APP_RID, appDocsApi, CENTRAL_RID } from './api'
 import { AttachBox, PickActions } from './PickBox'
-import { appDocOpen, usePickChat } from './pickChat'
+import { appDocOpen, studyOpen, usePickChat } from './pickChat'
 import { pickEditNow, pickSayNow } from './pickEdit'
 import { placeOfPick, type Place } from './pickedRange'
 import { qk } from './queries'
@@ -40,8 +40,8 @@ export function readPagePick(): PagePicked | null {
   return { x: left, y: bottom, text: text.slice(0, 4000), owner, start, from: screenLine() }
 }
 
-/** 대화를 찾을 곳: 프로젝트 화면은 그 프로젝트, 지식 · 지도 · 논문은 지식, 앱 문서의 글 한 장은 앱 고치기(열 수 있는 앱이면), 그 밖은 중앙 */
-export const pagePickRid = (route: Route, appChats: boolean): string => ('rid' in route && route.rid) || (['library', 'kmap', 'shelf'].includes(route.page) ? LIBRARY_RID : appChats && appDocOpen(route) ? APP_RID : CENTRAL_RID)
+/** 대화를 찾을 곳: 프로젝트 화면은 그 프로젝트, 지식 · 지도 · 논문 · 공부 주제는 지식, 앱 문서의 글 한 장은 앱 고치기(열 수 있는 앱이면), 그 밖은 중앙 */
+export const pagePickRid = (route: Route, appChats: boolean): string => ('rid' in route && route.rid) || (['library', 'kmap', 'shelf'].includes(route.page) || studyOpen(route) ? LIBRARY_RID : appChats && appDocOpen(route) ? APP_RID : CENTRAL_RID)
 
 /** 앱에 하나 (main.tsx). 누르기 전에는 아무것도 붙이지 않는다 */
 export function PagePick() {
