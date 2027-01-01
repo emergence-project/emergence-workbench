@@ -2,6 +2,8 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID, taskTurn } from '@rw/core'
 import { api, APP_RID, commentsApi, type FeedbackItem, type ResearchListItem, type Task } from '../api'
 import { userTurn } from '../feedbackBuckets'
+import { feedbackSummary } from '../feedbackFormat'
+import { feedbackKindName } from '../feedbackTags'
 import { t } from '../i18n'
 import { needCount, useNotices, type Notice } from '../NoticeBell'
 import { APP_SELF } from '../noticeCounts'
@@ -74,6 +76,9 @@ export function foldTurns(items: TurnItem[], from = FOLD_FROM): (TurnItem | Turn
     return !many ? [x] : group[0] === x ? [{ kind: 'fold', key, items: group, n }] : []
   })
 }
+
+/** 펼친 줄에 적는 피드백의 글과 종류. 피드백의 부품은 정해 둔 이음매(registry.json feedback-fence)에서만 불러, 접힌 줄이 아니라 여기에 둔다 */
+export const feedbackTurnText = (item: FeedbackItem) => ({ title: feedbackSummary(item.status?.clean ?? item.text), sub: item.kind && feedbackKindName(item.kind) })
 
 /** 앱의 일인가:피드백 · 앱 문서 · 앱 고치기 대화 · 새 버전. 폰의 앞자리(홈 · 하단바의 수)에는 두지 않고 관리에 둔다 (12/26 「앱을 위한 앱이 되면 안 됨」) */
 export const isAppNotice = (n: Notice): boolean => n.kind === 'feedback' || n.place === APP_RID || n.place === APP_SELF

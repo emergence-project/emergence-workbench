@@ -3,8 +3,6 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
-import { feedbackSummary } from '../feedbackFormat'
-import { feedbackKindName } from '../feedbackTags'
 import { projectColor } from '../format'
 import { t } from '../i18n'
 import { Icon } from '../icons'
@@ -24,7 +22,7 @@ import { taskListRow } from '../taskList'
 import { editNotes, editNoteSub } from '../turnCounts'
 import { recordLine } from '../workRecords'
 import { opens } from './opens'
-import { turnPlace, type TurnFold, type TurnItem } from './turns'
+import { feedbackTurnText, turnPlace, type TurnFold, type TurnItem } from './turns'
 
 /** 펼친 목록이 처음 보이는 줄 수 */
 const FIRST = 4
@@ -52,7 +50,7 @@ export function goTurn(x: TurnItem) {
 
 type Line = { key: string; title: string; sub?: string; open(): void }
 function lineOf(x: TurnItem, open: () => void): Line {
-  if (x.kind === 'feedback') return { key: x.key, title: feedbackSummary(x.item.status?.clean ?? x.item.text), sub: x.item.kind && feedbackKindName(x.item.kind), open }
+  if (x.kind === 'feedback') return { key: x.key, ...feedbackTurnText(x.item), open }
   if (x.kind === 'record' || x.kind === 'library') return { key: x.key, title: recordLine(x.rec.entry) || t('(빈 기록)', '(empty)'), sub: x.rec.file.target === 'project' ? undefined : recordTitleLabel(x.rec.file.title), open }
   if (x.kind === 'task') return { key: x.key, title: x.task.title, sub: taskListRow(x.task).text, open }
   if (x.kind === 'notice') return { key: x.key, title: x.notice.part?.title ?? x.notice.text, sub: (x.notice.n ?? 1) > 1 ? String(x.notice.n) : undefined, open }
