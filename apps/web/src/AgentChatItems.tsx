@@ -1,5 +1,5 @@
 /** 에이전트 대화의 항목들: 줄 하나하나 · 할 일 · 바뀐 파일 줄 · 대화 머리 (AgentChats.tsx에서 나눔). 허락 · 계획 · 시안 카드는 AgentAskCards.tsx */
-import { MoreMenu } from './parts/MoreMenu'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, APP_RID, CENTRAL_RID, type Attach, type Chat, type ChatItem, type Todo } from './api'
@@ -32,7 +32,6 @@ import { TRUST_NAME, type Fill } from './ChatComposer'
 import { SentAttach } from './appFiles'
 import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
-import { ChatBasic } from './AgentChatInfo'
 import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
 import { CommentSaidHead } from './CommentSaid'
 import { commentKey } from './commentSpot'
@@ -250,14 +249,25 @@ export function ItemView({ chat, it, who, lastReview = false, docked, onError, o
 
 // ---------- 대화 하나 ----------
 
+/** 머리줄 맨 왼쪽의 ‹: 대화 목록으로 (12/26 피드백) */
+export const BackToList = ({ tip = t('대화 목록', 'Conversations'), onClick }: { tip?: string | undefined; onClick(): void }) => (
+  <IconButton sm data-ui="대화 목록으로" data-tip={tip} aria-label={t('대화 목록으로', 'Back to conversations')} onClick={onClick}>{Icon.back}</IconButton>
+)
+
 /**
  * 대화의 머리: 한 줄 머리줄(36px, 옆 칸 머리줄과 아래 선이 한 줄) ‹ · 상태 점 · 이름, 오른쪽 +n −n 바뀐 곳 · 검토 · ⋯(보관 · 지우기).
  * 예전 둘째 줄(프로젝트 · 범위 · PR · 컴퓨터 · 계정 · 컨텍스트)은 오른쪽 사이드바 「이 대화」의 기본정보로 옮겼다(11/30 시안 chat-screen 1절 안 C).
- * 오른쪽 사이드바 패널(compact)은 그 칸이 없어 ⓘ 로 같은 기본정보를 머리 아래에 펼친다
+ * 오른쪽 사이드바 패널(compact)은 레일이 없어 도구 단추(ChatTools.tsx, tools로 받음)로 같은 칸을 연다 (2027-01-01, 전에는 ⓘ로 기본정보만)
  */
-export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onError, compact = false, tools, onRecord }: {
+export function ChatHead({ chat, onBack, back, mark: place, onWide, more, pane, onPane, onDeleted, onSaved, onError, compact = false, tools, onRecord }: {
   chat: Chat
   onBack?(): void
+  /** ‹의 툴팁 */
+  back?: string
+  /** 오른쪽 사이드바 (2027-01-01 「머리줄 하나」): 제목 앞에 대화가 열린 곳, 제목을 누르면 넓게 보기, ⋯에 더하는 일 */
+  mark?: ReactNode
+  onWide?(): void
+  more?: MoreItem[]
   /** 오른쪽 사이드바 패널 (10/28 안 A): ‹ 목록으로 · 제목 한 줄 · 아래 줄은 묶음 · 상태 · 시각 */
   compact?: boolean
   /** 머리 오른쪽에 더 놓을 버튼 (패널의 자리 · 넓게 보기) */
@@ -275,7 +285,6 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
   const live = isLive(chat.state)
   const actions = useChatActions(chat.id)
   const [renaming, setRenaming] = useState(false)
-  const [info, setInfo] = useState(false)
   const [fresh, setFresh] = useState(false)
   const remove = async () => { if (await actions.remove()) onDeleted() }
   const archiveLater = async (on: boolean) => {
@@ -304,16 +313,16 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
     : shown === 'running' || shown === 'waiting' || shown === 'error' ? <ChatStateMark state={shown} name={!compact && inBackground(chat) ? STATE_NAME.running : tip} /> : null
   return (<>
     <div className="ac-head" data-ui="대화 헤더">
-      {onBack && <IconButton sm data-ui="대화 목록으로" data-tip={t('대화 목록', 'Conversations')} aria-label={t('대화 목록으로', 'Back to conversations')} onClick={onBack}>{Icon.back}</IconButton>}
+      {onBack && <BackToList tip={back} onClick={onBack} />}
       <div className="ac-head-what">
         <div className="ac-title-row">
           {mark && <span className="ac-line-dot" data-ui="대화 상태 점">{mark}</span>}
-          {/* 넓은 에이전트 화면에서도 이 대화가 어느 영역 것인지 제목 앞에 보인다 (12/8 사용자, #938). 좁은 패널은 머리줄이 좁아 넣지 않는다 */}
-          {!compact && <ChatMark rid={chat.rid} projects={projects} />}
+          {/* 이 대화가 어느 영역 것인지 제목 앞에 보인다 (12/8 사용자, #938. 오른쪽 사이드바는 머리줄이 하나가 된 2027-01-01부터 mark로) */}
+          {compact ? place : <ChatMark rid={chat.rid} projects={projects} />}
           {renaming ? <TitleInput value={chat.title} onDone={(v) => { setRenaming(false); if (v !== null) void actions.rename(v) }} />
-            : <div className="ac-title" title={chat.title}>{chat.title}</div>}
+            : <div className="ac-title" title={chat.title}>{onWide ? <TextButton inherit data-ui="패널 제목 넓게 보기" onClick={onWide}>{chat.title}</TextButton> : chat.title}</div>}
           {chat.comment && !renaming && <CommentTag />}
-          {/* 맡은 명세, 없으면 PR (명세 133). 좁은 패널에서는 ⓘ의 기본정보에 */}
+          {/* 맡은 명세, 없으면 PR (명세 133). 좁은 패널에서는 도구 › 이 대화의 기본정보에 */}
           {!compact && !renaming && <WorkLink c={chat} className="ac-title-link" />}
         </div>
       </div>
@@ -329,24 +338,22 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       )}
       {chat.rid === CENTRAL_RID && !compact && <CentralBoardButton narrowOnly={!!pane} />}{!compact && !chat.machine && <DebateEnd chat={chat} onError={onError} />}
       {!chat.machine && !onPane && <ReviewButton chat={chat} onError={onError} />}{tools}
-      {compact && <IconButton sm on={info} data-ui="대화 기본정보 단추" data-tip={t('이 대화의 기본정보', 'Basic info of this conversation')} aria-label={t('기본정보', 'Basic info')} aria-pressed={info} onClick={() => setInfo(!info)}>{Icon.info}</IconButton>}
-      {!chat.machine && <HeadMore chat={chat} live={live} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onArchiveLater={(on) => void archiveLater(on)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} onError={onError} />}
+      {chat.machine ? more && <MoreMenu small ui="대화 더 보기" items={more} /> : <HeadMore chat={chat} live={live} more={more} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onArchiveLater={(on) => void archiveLater(on)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} onError={onError} />}
     </div>
-    {fresh && <FreshDialog chat={chat} onClose={() => setFresh(false)} />}
-    {compact && info && <div className="ac-head-info" data-ui="대화 기본정보 펼침"><ChatBasic chat={chat} /></div>}
-  </>)
+    {fresh && <FreshDialog chat={chat} onClose={() => setFresh(false)} />}  </>)
 }
 
 /**
  * 대화 머리줄 ⋯. 중앙(central)은 보관 대신 「새로 시작」(12/1 사용자 결정 「중앙은 보관을 빼고 새로 시작 하나만」), 보관함의 옛 중앙은 꺼내지 않고 읽기 · 지우기만.
  * 프로젝트의 주 대화와 물러난 옛 주 대화도 같다 (12/15 사용자 「중앙 대화와 동일하게」)
  */
-function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, onRemove, onRecord, onError }: { chat: Chat; live: boolean; onRename(): void; onArchive(v: boolean): void; onArchiveLater(on: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void; onError(m: string): void }) {
+function HeadMore({ chat, live, more = [], onRename, onArchive, onArchiveLater, onFresh, onRemove, onRecord, onError }: { chat: Chat; live: boolean; more?: MoreItem[] | undefined;onRename(): void; onArchive(v: boolean): void; onArchiveLater(on: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void; onError(m: string): void }) {
   const lift = useCloudLift(chat, onError)
   // 좁은 화면과 폰에는 오른쪽 칸이 없다: 방의 사람 · 권한 · 초대를 창으로 연다
   const room = useRoom(), narrow = useNarrow(), [manage, setManage] = useState(false)
   const archived = !!chat.archived, main = !!chat.main, central = chat.rid === CENTRAL_RID || main || !!chat.oldMain, blocked = freshBlocked(chat)
   return <><MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
+    ...more,
     { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
     { label: t('링크 복사', 'Copy link'), ui: '대화 링크 복사', onClick: () => void copyChatLink(chat) },
     ...onRecord ? [{ label: t('기록으로 남기기', 'Keep as a record'), ui: '기록으로 남기기', onClick: onRecord }] : [],

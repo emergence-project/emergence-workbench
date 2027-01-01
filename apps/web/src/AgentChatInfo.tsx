@@ -165,34 +165,41 @@ function useWorkTurns(chat: Chat | undefined): number {
   return id && shown ? turnCount(shown, rows) : 0
 }
 
+type PaneItem = Omit<RailItem, 'key' | 'on' | 'onClick'>
+/** 칸마다의 이름 · 기호 · 설명 · 내 차례 수. 오른쪽 레일(ChatViewRail)과 대화의 도구(ChatTools.tsx)가 같은 것을 쓴다 */
+export function usePaneItems(chat: Chat | undefined): { tabs: PaneTab[]; items: Record<PaneTab, PaneItem> } {
+  const { tabs } = usePaneTab(chat, null)
+  const [added, removed] = (chat?.items ?? []).reduce(([a, r], i) => (i.kind === 'edit' ? [a + i.added, r + i.removed] : [a, r]), [0, 0])
+  const central = chat?.rid === CENTRAL_RID
+  const turns = useChatRecords(chat)?.turns ?? 0, workTurns = useWorkTurns(chat)
+  const item = (key: PaneTab, ui: string | undefined, icon: ReactNode, tip: string): PaneItem => ({ ui, icon, label: PANE_NAME[key], tip })
+  return { tabs, items: {
+    agent: item('agent', undefined, Icon.spark, t('에이전트 대화 (중앙 · 최근 대화)', 'Agent chat (Central, recent conversations)')),
+    info: item('info', '이 대화 칸 버튼', Icon.info, central || chat?.debate ? t('이 대화 (기본정보 · 모델 · 컨텍스트)', 'This conversation (basics, model, context)')
+      : t('이 대화 (기본정보 · 권한 · 사용 중인 파일 · 모델 · 컨텍스트)', 'This conversation (basics, permissions, claimed files, model, context)')),
+    links: item('links', '링크 칸 버튼', Icon.link, chat?.rid === APP_RID ? t('링크 (관련 피드백 · PR)', 'Links (related feedback, pull requests)') : t('링크 (맡은 작업 · 고친 노트 · 건넨 작업물)', 'Links (tasks, changed notes, outputs)')),
+    records: { ...item('records', '기록 칸 버튼', Icon.comment, t('기록 (이 대화가 남긴 기록 · 맡은 기록)', 'Records (written or handled by this conversation)')), count: turns, countLabel: t(`내 차례 ${turns}`, `Your turn: ${turns}`) },
+    work: { ...item('work', '작업 현황 칸 버튼', Icon.task, central ? t('작업 현황 (맡긴 하위 대화 · 피드백의 단계)', 'Work status (stages of handed-off conversations and feedback)')
+      : chat?.debate ? t('작업 현황 (토론의 답과 판정)', 'Work status (debate answers and verdicts)') : t('작업 현황 (계획 · 할 일 단계 · 뒤에서 도는 명령)', 'Work status (plan, to-do steps, background commands)')),
+      count: workTurns, countLabel: t(`내 차례 ${workTurns}`, `Your turn: ${workTurns}`) },
+    changes: item('changes', '변경사항 칸 버튼', <>{Icon.diff}{(added > 0 || removed > 0) && <i className="ac-side-dot" />}</>,
+      central ? t('변경사항 (하위 대화가 바꾼 것)', 'Changes (what sub-conversations changed)')
+        : added || removed ? t(`변경사항 +${added} −${removed} · 검토`, `Changes +${added} −${removed} · review`) : t('변경사항 (아직 없음) · 검토', 'Changes (none yet) · review')),
+    debate: item('debate', '토론 칸 버튼', Icon.debate, t('토론 (참가자 · 사회자 · 묻는 차례)', 'Debate (participants, moderator, turns)')),
+    log: item('log', '단체방 칸 버튼', Icon.debate, t('단체방 · 토론 (참가와 권한 · 방 규칙 · 토론 기록)', 'Group room and debate (members and permissions, room rules, debate log)')),
+  } }
+}
+
 /** 오른쪽 레일의 단추 (12/27 사용자 승인 시안 chat-rail-v2. 그 전에는 사이드바 머리줄): 모든 대화가 같다
  *  구분선 위는 다른 화면과 같은 에이전트와 이 대화(ⓘ, 정보 자리), 아래는 링크 · 기록(12/28, 노트의 레일과 같은 기호. 기록의 주황 수는 이 대화의 기록 가운데 내 차례) · 작업 현황(클립보드, 주황 수는 패널의 「내 차례」) · 변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁. 토론에는 없다) · 터미널, 그 아래 구분선 밑은 확장 「단체방 · 토론」(토론 대화의 토론, 중앙의 단체방 · 토론. 12/29 · 12/31 사용자 결정).
  *  켜진 단추를 다시 누르면 사이드바가 닫힌다. 칸 안의 내용만 대화 종류(보통 · 중앙 · 토론)에 맞게 채운다. 검토(Codex · Gemini)는 변경사항 칸 안.
  *  대화를 받는 동안에도 단추는 그대로 두어 대화를 옮길 때 깜박이지 않는다 */
 export function ChatViewRail({ chat, col }: { chat: Chat | undefined; col: ReturnType<typeof useSideColumn> }) {
-  const { tabs, tab: at } = usePaneTab(chat, col.tab)
-  const [added, removed] = (chat?.items ?? []).reduce(([a, r], i) => (i.kind === 'edit' ? [a + i.added, r + i.removed] : [a, r]), [0, 0])
-  const central = chat?.rid === CENTRAL_RID
-  const turns = useChatRecords(chat)?.turns ?? 0, workTurns = useWorkTurns(chat)
-  const tab =(key: PaneTab, ui: string | undefined, icon: ReactNode, tip: string): RailItem => {
+  const { tab: at } = usePaneTab(chat, col.tab), { tabs, items } = usePaneItems(chat)
+  const tab = (key: PaneTab): RailItem => {
     const on = col.work && at === key
-    return { key, ui, icon, label: PANE_NAME[key], tip, on, onClick: on ? toggleRight : () => col.show(key) }
+    return { ...items[key], key, on, onClick: on ? toggleRight : () => col.show(key) }
   }
-  const all: Record<PaneTab, RailItem> = {
-    agent: tab('agent', undefined, Icon.spark, t('에이전트 대화 (중앙 · 최근 대화)', 'Agent chat (Central, recent conversations)')),
-    info: tab('info', '이 대화 칸 버튼', Icon.info, central || chat?.debate ? t('이 대화 (기본정보 · 모델 · 컨텍스트)', 'This conversation (basics, model, context)')
-      : t('이 대화 (기본정보 · 권한 · 사용 중인 파일 · 모델 · 컨텍스트)', 'This conversation (basics, permissions, claimed files, model, context)')),
-    links: tab('links', '링크 칸 버튼', Icon.link, chat?.rid === APP_RID ? t('링크 (관련 피드백)', 'Links (related feedback)') : t('링크 (맡은 작업 · 고친 노트 · 건넨 작업물)', 'Links (tasks, changed notes, outputs)')),
-    records: { ...tab('records', '기록 칸 버튼', Icon.comment, t('기록 (이 대화가 남긴 기록 · 맡은 기록)', 'Records (written or handled by this conversation)')), count: turns, countLabel: t(`내 차례 ${turns}`, `Your turn: ${turns}`) },
-    work: { ...tab('work', '작업 현황 칸 버튼', Icon.task, central ? t('작업 현황 (맡긴 하위 대화 · 피드백의 단계)', 'Work status (stages of handed-off conversations and feedback)')
-      : chat?.debate ? t('작업 현황 (토론의 답과 판정)', 'Work status (debate answers and verdicts)') : t('작업 현황 (계획 · 할 일 단계 · 뒤에서 도는 명령)', 'Work status (plan, to-do steps, background commands)')),
-      count: workTurns, countLabel: t(`내 차례 ${workTurns}`, `Your turn: ${workTurns}`) },
-    changes: tab('changes', '변경사항 칸 버튼', <>{Icon.diff}{(added > 0 || removed > 0) && <i className="ac-side-dot" />}</>,
-      central ? t('변경사항 (하위 대화가 바꾼 것)', 'Changes (what sub-conversations changed)')
-        : added || removed ? t(`변경사항 +${added} −${removed} · 검토`, `Changes +${added} −${removed} · review`) : t('변경사항 (아직 없음) · 검토', 'Changes (none yet) · review')),
-    debate: tab('debate', '토론 칸 버튼', Icon.debate, t('토론 (참가자 · 사회자 · 묻는 차례)', 'Debate (participants, moderator, turns)')),
-    log: tab('log', '단체방 칸 버튼', Icon.debate, t('단체방 · 토론 (참가와 권한 · 방 규칙 · 토론 기록)', 'Group room and debate (members and permissions, room rules, debate log)')),
-  }
-  return <ChatRail common={[all.agent, all.info]} own={[...tabs.filter((k) => k !== 'info' && !isExtTab(k)).map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]}
-    exts={tabs.filter(isExtTab).map((k) => all[k])} />
+  return <ChatRail common={[tab('agent'), tab('info')]} own={[...tabs.filter((k) => k !== 'info' && !isExtTab(k)).map(tab), ...(col.termTab ? [col.termTab] : [])]}
+    exts={tabs.filter(isExtTab).map(tab)} />
 }
