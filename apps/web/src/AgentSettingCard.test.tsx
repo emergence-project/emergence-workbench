@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { SettingCard, type SettingCardItem } from './AgentSettingCard'
+import { DEFAULT_AGENT_SETTINGS, DEFAULT_UI } from '@rw/core'
 import { APP_VIEW_MANIFEST } from '@rw/core/plugins/app-view'
 import type { Chat, ClaudeAccounts, PluginRow, PluginsView } from './api'
 import { ACCOUNT_KEY } from './ClaudeAccountsSettings'
@@ -37,6 +38,63 @@ describe('어느 컴퓨터의 값인가', () => {
   it('값이 없는 설정(설정 화면만 여는 카드)에는 적지 않는다', () => {
     const { now: _now, next: _next, ...rest } = card
     expect(draw({ server: 'Studio' }, { ...rest, setting: 'agent-sign-in', screen: true })).not.toContain('의 값입니다.')
+  })
+})
+
+describe('나머지 설정', () => {
+  const place = (remote: boolean) => ({ server: { machine: 'studio', label: 'Studio', this: !remote }, remote, live: true, checked: true, open: false })
+  const ui = (theme: 'light' | 'dark') => ({ ui: { ...DEFAULT_UI, theme, makeTable: theme === 'dark' ? 'csv' : 'tsv' } })
+  /** here · server = 이 컴퓨터와 서버의 화면 설정 */
+  function drawUi(it: SettingCardItem, { remote = true, local = false } = {}) {
+    const client = new QueryClient()
+    client.setQueryData(qk.chatPlace, place(remote))
+    client.setQueryData(qk.settingSource('settings', ''), ui('light'))
+    client.setQueryData(qk.settingSource('settings', '?at=server'), ui('dark'))
+    client.setQueryData(qk.settingSource('browser', ''), { chats: false, feedback: true, sound: false })
+    return renderToStaticMarkup(<QueryClientProvider client={client}><SettingCard chat={{ id: 'central', ...(local && { local }) } as Chat} it={it} onError={() => undefined} /></QueryClientProvider>)
+  }
+  const { now: _now, ...noNow } = card
+  const before = (html: string) => /설정 변경 전"><span>([^<]*)/.exec(html)?.[1]
+
+  it('화면 모양은 서버에서 도는 중앙의 카드여도 이 컴퓨터의 값이고, 카드에 없던 「변경 전」을 이 화면의 값으로 보인다', () => {
+    const html = drawUi({ ...noNow, setting: 'theme', name: same('테마'), next: { value: 'system', label: same('시스템 따름') } })
+    expect(before(html)).toBe('라이트')
+    expect(html).toContain('이 컴퓨터의 값입니다.')
+    expect(html).toContain('설정 승인 버튼')
+  })
+
+  it('만드는 형식은 중앙이 도는 서버의 값이다. 이 컴퓨터에서 도는 대화면 이 컴퓨터의 값이다', () => {
+    const it_: SettingCardItem = { ...noNow, setting: 'makeTable', name: same('표 형식'), next: { value: 'auto', label: same('자동') } }
+    const far = drawUi(it_)
+    expect(before(far)).toBe('csv')
+    expect(far).toContain('서버(Studio)의 값입니다.')
+    expect(before(drawUi(it_, { local: true }))).toBe('tsv')
+    expect(before(drawUi(it_, { remote: false }))).toBe('tsv')
+  })
+
+  it('알림은 이 브라우저의 값이라고 적는다', () => {
+    const html = drawUi({ ...noNow, setting: 'alert-chats', name: same('대화 알림'), next: { value: 'on', label: same('켜짐') } })
+    expect(before(html)).toBe('꺼짐')
+    expect(html).toContain('이 브라우저의 값입니다.')
+  })
+
+  it('권한을 넓히는 값은 위험을 경고로 밝히고, 돈이 드는 AI는 승인 대신 설정 열기만 있다', () => {
+    const client = new QueryClient()
+    client.setQueryData(qk.chatPlace, place(false))
+    client.setQueryData(qk.settingSource('settings/agents', ''), DEFAULT_AGENT_SETTINGS)
+    client.setQueryData(qk.settingSource('settings/ai-key', ''), { key: null, saved: { gemini: '9999' } })
+    client.setQueryData(qk.settingSource('settings/codex', ''), { installed: false })
+    const show = (it: SettingCardItem) => renderToStaticMarkup(<QueryClientProvider client={client}><SettingCard chat={{ id: 'central' } as Chat} it={it} onError={() => undefined} /></QueryClientProvider>)
+    const wide = show({ ...card, setting: 'outside-permission', name: same('권한'), now: { value: 'ask', label: same('묻기') }, next: { value: 'auto', label: same('자동') } })
+    expect(wide).toContain('권한이 넓어집니다')
+    expect(wide).toContain('설정 카드 경고')
+    expect(wide).toContain('설정 승인 버튼')
+    const paid = show({ ...card, setting: 'answer-ai', name: same('AI'), now: { value: 'computer', label: same('이 컴퓨터의 Claude') }, next: { value: 'gemini', label: same('Gemini API') } })
+    expect(paid).toContain('돈을 냅니다')
+    expect(paid).toContain('앱 비밀번호')
+    expect(paid).not.toContain('설정 승인 버튼')
+    // 키의 끝 네 자는 카드에 나오지 않는다
+    expect(paid).not.toContain('9999')
   })
 })
 

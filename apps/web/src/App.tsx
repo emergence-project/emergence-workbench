@@ -55,7 +55,7 @@ import { useNarrow, usePhone, usePhoneCloses, useLeftSide } from './phoneLayout'
 import { studyChanged } from './studyData'
 import { isChatRoute, setRightOpen, toggleRight, useRightOpen } from './rightSide'
 import { ScreenInfoPane } from './ScreenInfo'
-import { applyUi, cachedUi } from './ui'
+import { applyUi, cachedUi, UI_SAVED } from './ui'
 import { useScreenLayout } from './useScreenLayout'
 import { useFlashToast } from './useFlashToast'
 import { usePageH1 } from './usePageH1'
@@ -238,7 +238,12 @@ export function App() {
   }, () => onReconnect.current()), [bus])
 
   // 화면 설정: 정본은 서버의 config.yaml. 바꾸면 바로 입히고 서버에 저장한다
-  useEffect(() => { api.settings().then((u) => { setUi(u); applyUi(u) }).catch(() => undefined) }, [])
+  useEffect(() => {
+    const load = () => { api.settings().then((u) => { setUi(u); applyUi(u) }).catch(() => undefined) }
+    load()
+    window.addEventListener(UI_SAVED, load)
+    return () => window.removeEventListener(UI_SAVED, load)
+  }, [])
   const changeUi = useCallback((patch: Partial<UiSettings>) => {
     setUi((prev) => { const next = { ...prev, ...patch }; applyUi(next); return next })
     api.saveSettings(patch).catch((e: Error) => flash(t(`설정을 저장하지 못했습니다 — ${e.message}`, `Could not save settings: ${e.message}`)))

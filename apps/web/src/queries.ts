@@ -203,6 +203,8 @@ export const qk = {
   plugins: ['plugins'] as const,
   /** 서버로 정한 컴퓨터의 것 (설정 제안 카드, 명세 139) */
   pluginsAtServer: ['plugins', 'server'] as const,
+  /** 설정 제안 카드가 읽는 그 밖의 설정 (AgentSettingCard.tsx). at = 어느 컴퓨터의 것인지 적은 주소의 꼬리 */
+  settingSource: (source: string, at: string) => ['setting-source', source, at] as const,
   /** 앱이 쌓은 것의 크기 (설정 › 저장 공간) */
   storage: ['storage'] as const,
   /** 시작하기의 진행 (Tutorial.tsx · tutorialGuide.tsx) */

@@ -6,12 +6,13 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_UI, SETTING_SAVES, settingOf, type CardSetting } from '@rw/core'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import type { SettingCard, SettingRows } from '@rw/core/contract/agentSettingCard'
 import { APP_VIEW_MANIFEST } from '@rw/core/plugins/app-view'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { MAX_ITEMS } from './agentChatsStored.js'
-import { centralMark, centralRelayed } from './agentSettingCard.js'
+import { centralMark, centralRelayed, draftSettingCard, settingRows, type SettingReader } from './agentSettingCard.js'
 import { buildApp, type AppOptions } from './app.js'
 import { machineName } from './backup.js'
 import { DEVICE_KEY_HEADER, readServerConfig, writeServerConfig } from './deviceServer.js'
@@ -49,12 +50,13 @@ const KEY = 'claude-default-account'
 /** 중앙 대화의 도구가 보내는 머리 */
 const central = () => ({ ...AGENT, ...centralMark() })
 
-async function setup(opened = true, more: Pick<AppOptions, 'backup' | 'chatPlace'> = {}) {
+async function setup(opened = true, more: Pick<AppOptions, 'backup' | 'chatPlace' | 'researchAutoPullMs' | 'recordsAutoPublishMs'> = {}) {
   const configDir = path.join(fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'settingcard-')), 'config')
   tmp.push(path.dirname(configDir))
   fs.mkdirSync(configDir)
   // 둘째 · 셋째는 로그인하지 않은 구독, 콘솔은 돈이 들 수 있는 계정
   fs.writeFileSync(path.join(configDir, 'claude-accounts.json'), JSON.stringify({ accounts: [{ id: 'a111111', name: '둘째' }, { id: 'a222222', name: '셋째' }, { id: 'a333333', name: '콘솔', type: 'console' }], roles: {} }))
+  fs.writeFileSync(path.join(configDir, 'codex-accounts.json'), JSON.stringify({ accounts: [{ id: 'a444444', name: '넷째' }], roles: {} }))
   const app = buildApp({ configDir, agentRunner: runner, appPassword: fastPassword(configDir), ...more })
   apps.push(app)
   const make = own.make!
@@ -235,6 +237,99 @@ describe('설정 제안 카드', () => {
     expect((await s.cards(next)).map((x) => [x.id, x.answer])).toEqual([[open, undefined]])
     expect((await s.cards()).map((x) => [x.id, x.answer])).toEqual([[done, 'dropped']])
     expect((await s.answer({ card: open, answer: 'drop' }, SCREEN, next)).statusCode).toBe(200)
+  })
+})
+
+describe('목록의 설정 모두 (명세 139 C3 · C5)', () => {
+  const rows = async (s: Awaited<ReturnType<typeof setup>>) => ((await s.call('GET', '/api/agent-central/settings', undefined, central())).json() as SettingRows).settings
+  /** 값이 있는 곳에 설정 화면과 같은 요청으로 저장한다 */
+  const store = (s: Awaited<ReturnType<typeof setup>>, key: string, value: string) => {
+    const save = (settingOf(key) as CardSetting).save(value)
+    return s.app.inject({ method: save.method, url: save.url, headers: SCREEN, payload: save.body })
+  }
+
+  it('제안만으로는 그대로이고, 거절하면 그대로이고, 화면이 저장한 뒤에만 변경함이 된다', async () => {
+    const s = await setup(true, { researchAutoPullMs: 600_000, recordsAutoPublishMs: 30_000 }), skipped: string[] = []
+    // 시작 권한을 좁혀 두었던 컴퓨터로: 「묻지 않게 바꾸기」에 고를 것이 있다
+    expect((await s.app.inject({ method: 'PUT', url: '/api/settings/agents', headers: SCREEN, payload: { kinds: { project: { trust: 'ask' }, app: { trust: 'ask' } } } })).statusCode).toBe(200)
+    // 혼자 쓰는 컴퓨터로: 화면마다 다른 값도 이 컴퓨터의 값 하나다
+    expect((await store(s, 'multi-device', 'off')).statusCode).toBe(200)
+    const list = (await rows(s)).filter((x) => x.choices).sort((a, b) => Number(a.key === 'multi-device') - Number(b.key === 'multi-device'))
+    for (const { key, now: was, choices } of list) {
+      const setting = settingOf(key) as CardSetting, next = choices!.find((x) => x.value !== was && !x.screen)
+      // 지금 값이 없으면 사용자의 브라우저에만 있는 값이다. 저장은 화면의 시험이 본다
+      if (!next || was === undefined) { skipped.push(key); continue }
+      const nowOf = async () => setting.read(Object.assign({}, ...await Promise.all(setting.sources.map(async (x) => ({ [x]: (await s.call('GET', `/api/${x}`)).json() })))))?.value
+      const first = await s.ask(key, next.value)
+      expect(first.statusCode, `${key} ${first.body}`).toBe(200)
+      expect((await s.cards()).at(-1), key).toMatchObject({ setting: key, now: { value: was }, next: { value: next.value } })
+      expect((await s.answer({ card: first.json().card, answer: 'changed' })).statusCode, key).toBe(409)
+      expect((await s.answer({ card: first.json().card, answer: 'drop' })).statusCode, key).toBe(200)
+      expect(await nowOf(), key).toBe(was)
+      const card = (await s.ask(key, next.value)).json().card as string
+      const saved = await store(s, key, next.value)
+      expect(saved.statusCode, `${key} ${saved.body}`).toBe(200)
+      expect(await nowOf(), key).toBe(next.value)
+      expect((await s.answer({ card, answer: 'changed' })).statusCode, key).toBe(200)
+    }
+    // 시험의 앱에서는 고를 값이 하나뿐인 것: 모델 목록 · 업데이트를 받지 않거나 이어 가기를 쓰지 않는 앱 · 서버가 아닌 컴퓨터 · 먼저 설치하는 확장. 저장하는 요청은 setting-list.test.ts가 본다
+    expect(skipped).toEqual(['default-model', 'stay-awake', 'alert-chats', 'alert-feedback', 'alert-sound', 'app-update', 'app-restart', 'agent-keeper', 'extension:dictation'])
+  })
+
+  it('저장하는 길은 모두 사용자의 화면만 쓴다: 표시 없는 요청, 에이전트, 화면을 흉내 낸 에이전트, 중앙은 403이고 값은 그대로다', async () => {
+    const s = await setup(), before = await rows(s)
+    for (const x of SETTING_SAVES) {
+      const [method, route] = x.split(' ') as ['POST' | 'PUT', string], url = route.replace(':id', 'flow')
+      const go = async (headers: Record<string, string>) => (await s.app.inject({ method, url, headers, payload: { provider: null, role: 'base', id: 'default' } })).statusCode
+      for (const h of [...NOT_USER, central()]) expect(await go(h), `${x} ${JSON.stringify(h)}`).toBe(403)
+      // 견줌: 화면의 요청은 이 문을 지나 그 길의 값 검사까지 간다
+      expect(await go(SCREEN), x).not.toBe(403)
+    }
+    expect(await rows(s)).toEqual(before)
+  })
+
+  it('여러 기기로 쓰면 화면마다 다른 값은 지금 값을 말하지 않고, 카드의 「변경 전」은 답한 화면이 적는다', async () => {
+    const s = await setup()
+    for (const [v, now] of [['off', 'system'], ['on', undefined]] as const) {
+      expect((await store(s, 'multi-device', v)).statusCode).toBe(200)
+      expect((await rows(s)).find((x) => x.key === 'theme')!.now).toBe(now)
+    }
+    const theme = (await rows(s)).find((x) => x.key === 'theme')!
+    expect(theme).not.toHaveProperty('now')
+    expect(theme.choices!.map((x) => x.value)).toEqual(['system', 'light', 'dark'])
+    // 만드는 형식은 대화가 도는 이 컴퓨터의 값이라 안다
+    expect((await rows(s)).find((x) => x.key === 'makeTable')!.now).toBe('auto')
+    const card = (await s.ask('theme', 'dark')).json().card as string
+    expect((await s.cards())[0]).not.toHaveProperty('now')
+    const before = { value: 'light', label: { ko: '라이트', en: 'Light' } }
+    expect((await s.answer({ card, answer: 'changed', before })).statusCode).toBe(200)
+    expect((await s.cards())[0]).toMatchObject({ answer: 'changed', now: before, next: { value: 'dark' } })
+  })
+
+  it('settings_read는 찾는 말이 없으면 열쇠와 지금 값만 짧게, 있으면 그 설정의 고를 값과 위험을 보인다', async () => {
+    const s = await setup(false), all = await s.tool('settings_read', {})
+    expect(all).toContain('makeTable · 표 형식 = auto')
+    expect(all).toContain('theme · 테마 (set on each screen)')
+    expect(all).toContain('backup · 백업 (opens the settings screen)')
+    expect(all).not.toMatch(/undefined|\[object|values:/)
+    expect(all.length).toBeLessThan(6_000)
+    const found = await s.tool('settings_read', { find: 'outside-permission' })
+    expect(found).toContain('now ask')
+    expect(found).toContain('auto = 자동 [권한이 넓어집니다')
+    expect(found).not.toContain('makeTable')
+    expect(await s.tool('settings_read', { find: '작업물' })).toContain('makeSlides')
+    expect(await s.tool('settings_read', { find: 'no-such' })).toContain('No setting matches')
+  })
+
+  it('하나를 읽지 못하면 그 줄만 읽지 못했다고 하고 나머지는 보인다', async () => {
+    const read: SettingReader['read'] = async (x) => { if (x === 'settings') return { settings: { ui: DEFAULT_UI } }; throw new Error(x) }
+    const from = { admin: false, away: async () => false }
+    const { settings } = await settingRows({ ...from, read })
+    expect(settings.find((x) => x.key === 'theme')).toMatchObject({ now: 'system' })
+    expect(settings.find((x) => x.key === 'questions')).toMatchObject({ unread: true })
+    // 관리자의 설정은 관리자 앱이 아니면 없는 것이다
+    expect(settings.map((x) => x.key)).not.toContain('feedback-merge')
+    await expect(draftSettingCard({ setting: 'feedback-merge', value: 'never', why: 'x' }, { ...from, read })).rejects.toThrow('목록에 없는 설정')
   })
 })
 

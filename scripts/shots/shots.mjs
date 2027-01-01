@@ -226,7 +226,7 @@ try {
     current = name
     const solo = name.endsWith('-solo')
     if (solo !== soloNow) {
-      const r = await fetch(`${base}api/multi-device`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: !solo }) })
+      const r = await fetch(`${base}api/multi-device`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ on: !solo }) })
       if (!r.ok) problems.push(`${name}: 여러 기기로 쓰기를 바꾸지 못함 (${r.status})`)
       soloNow = solo
       await page.goto('about:blank')
@@ -906,8 +906,15 @@ try {
       const screenOnly = { kind: 'setting', at, id: 'shot-setting-1', setting: 'agent-sign-in', name: { ko: '에이전트 계정 추가 · 로그인 · 제거', en: 'Adding, signing in and removing agent accounts' }, warns: [], screen: true, why: en ? 'The lab subscription is signed out, so conversations cannot run on it.' : '연구실 구독의 로그인이 풀려 대화를 열지 못합니다.' }
       // 확장의 설명과 위험은 예제 서버의 GET /api/plugins에서 온다
       const extension = { kind: 'setting', at, id: 'shot-setting-1', setting: 'extension:app-view', name: { ko: '앱 화면 보기', en: 'App view' }, now: { value: 'off', label: { ko: '꺼짐', en: 'Off' } }, next: { value: 'on', label: { ko: '켜짐', en: 'On' } }, warns: [], why: en ? 'I would see where a button really is before I guide you.' : '단추의 자리를 직접 보고 안내할 수 있습니다.' }
+      // 지금 값은 예제 서버에서 온다. 화면 모양은 카드에 지금 값이 없고, 화면이 이 컴퓨터의 값을 채운다
+      const more = (key, title, next, why, rest = {}) => ({ kind: 'setting', at, id: 'shot-setting-1', setting: key, name: title, next, warns: [], why, ...rest })
+      const byName = {
+        'agent-setting-cost': costly, 'agent-setting-screen': screenOnly, 'agent-setting-extension': extension,
+        'agent-setting-auto': more('questions', { ko: '질문 처리', en: 'Questions' }, { value: 'instant', label: { ko: '바로', en: 'Right away' } }, en ? 'Questions in records wait until you ask for an answer.' : '기록의 질문이 답을 청할 때까지 기다립니다.', { now: { value: 'manual', label: { ko: '수동', en: 'Manual' } } }),
+        'agent-setting-look': more('theme', { ko: '테마', en: 'Theme' }, { value: 'dark', label: { ko: '다크', en: 'Dark' } }, en ? 'You asked for a darker screen at night.' : '밤에 화면이 밝다고 하셨습니다.'),
+      }
       const cards = name === 'agent-setting-done' ? [{ ...card, id: 'shot-setting-a', answer: 'changed' }, { ...card, id: 'shot-setting-b', answer: 'dropped' }, { ...screenOnly, id: 'shot-setting-c', answer: 'opened' }]
-        : [name === 'agent-setting-cost' ? costly : name === 'agent-setting-screen' ? screenOnly : name === 'agent-setting-extension' ? extension : card]
+        : [byName[name] ?? card]
       await page.route(/\/api\/claude-accounts/, (route) => route.request().method() === 'GET' ? route.fulfill({ json: list }) : route.abort())
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
