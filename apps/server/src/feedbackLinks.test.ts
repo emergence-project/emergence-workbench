@@ -105,7 +105,7 @@ describe('연결을 묻는 길', () => {
   it('다른 컴퓨터의 대화는 올린 줄에 있는 맡은 피드백과 지금 PR로 잇는다', async () => {
     const id = chats.handOff(KEY).id
     await idle(id)
-    const file = JSON.stringify(JSON.parse(chats.sharedFiles()[id]!))
+    const file = JSON.stringify(JSON.parse((await chats.sharedFiles())[id]!))
     chats.remove(id)
     chats.shareDir = tmp
     const at = path.join(tmp, SHARE_ROOT, 'other-mac')

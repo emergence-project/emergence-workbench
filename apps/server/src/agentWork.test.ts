@@ -5,7 +5,7 @@ import path from 'node:path'
 import type { ChatItem } from '@rw/core/contract/agentChats'
 import { WORK_ITEMS_MAX, WorkNoteBody, type WorkNote } from '@rw/core/contract/agentWork'
 import { afterEach, describe, expect, it } from 'vitest'
-import { applyWorkNote, boardWork, newNote, noteOf, refOf, tracksWork, workTell, type WorkHost } from './agentWork.js'
+import { applyWorkNote, boardWork, newNote, noteOf, refOf, setRank, tracksWork, workTell, type WorkHost } from './agentWork.js'
 import { WORK_BRIEF, WORK_TELL_HEAD, WORK_TOOL } from './agentWorkText.js'
 import { WORK_INPUT } from './mcpWork.js'
 import { z } from 'zod'
@@ -115,6 +115,39 @@ describe('작업 설명', () => {
     // 도구는 차례를 받지 않는다
     expect(WorkNoteBody.safeParse({ order: ['w1'] }).success).toBe(false)
     expect(Object.keys(WORK_INPUT)).toEqual(['items', 'skip', 'unchanged', 'asks'])
+  })
+
+  it('순위대로 놓고, 같은 순위 안에서는 사용자가 정한 차례다. 사용자가 바꾼 순위는 에이전트가 덮지 못한다', () => {
+    const c = host([user(1, '넷을 해 줘')])
+    note(c, { items: [{ title: '가', stage: 'todo', from: ['new'], rank: 'later' }, { title: '나', stage: 'todo' }, { title: '다', stage: 'todo', rank: 'urgent' }, { title: '라', stage: 'todo', rank: 'normal' }] }, 2)
+    expect(board(c).rows.map((r) => [r.id, r.rank])).toEqual([['w3', 'urgent'], ['w2', undefined], ['w4', undefined], ['w1', 'later']])
+    c.work.order = ['w1', 'w4', 'w2', 'w3']
+    expect(board(c).rows.map((r) => r.id)).toEqual(['w3', 'w4', 'w2', 'w1'])
+    // 사용자가 정하지 않은 순위는 에이전트가 바꾼다
+    note(c, { items: [{ id: 'w1', rank: 'normal' }] }, 3)
+    expect(board(c).rows.map((r) => r.id)).toEqual(['w3', 'w1', 'w4', 'w2'])
+    Object.assign(c.work.items.find((x) => x.id === 'w2')!, { rank: 'urgent', rankSet: true })
+    const reply = note(c, { items: [{ id: 'w2', rank: 'later', now: '읽는 중' }] }, 4)
+    expect(reply).toContain('w2: the user set its rank (urgent), so it stays')
+    expect(reply).toContain('나 (urgent, set by the user)')
+    expect(board(c).rows[0]).toMatchObject({ id: 'w2', rank: 'urgent', now: '읽는 중' })
+    // 사용자가 「보통」으로 되돌린 것도 지킨다
+    const w3 = c.work.items.find((x) => x.id === 'w3')!
+    setRank(w3, 'normal'); w3.rankSet = true
+    note(c, { items: [{ id: 'w3', rank: 'urgent' }] }, 5)
+    expect(w3.rank).toBeUndefined()
+    // 다른 컴퓨터에 올릴 때는 순위대로 놓되 칸은 뺀다 (옛 버전이 절 전체를 못 읽지 않게)
+    const shared = boardWork(c, { share: true })!.rows
+    expect(shared[0]!.id).toBe('w2')
+    expect(shared.some((r) => 'rank' in r)).toBe(false)
+  })
+
+  it('순위가 없는 옛 목록은 그대로 읽히고, 모르는 순위는 보통으로 읽는다', () => {
+    const c = host([user(1, '해 줘')])
+    note(c, { items: [{ title: '가', stage: 'todo', from: ['new'] }, { title: '나', stage: 'doing' }] }, 2)
+    expect(board(c).rows.map((r) => r.id)).toEqual(['w1', 'w2'])
+    const raw = { ...c.work, items: c.work.items.map((x) => ({ ...x, rank: 'someday' })) }
+    expect(noteOf({ work: raw })!.items.map((x) => x.rank)).toEqual([undefined, undefined])
   })
 
   it('원본은 하나: 명세 · 작업 노트 · 피드백 · PR이 있으면 요약과 링크만 둔다', () => {

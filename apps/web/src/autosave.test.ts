@@ -109,6 +109,20 @@ describe('자동 저장', () => {
     expect(s.file.text).toBe('ab')
   })
 
+  it('병합한 글은 파일이 그대로일 때만 쓴다. 그사이 또 바뀌었으면 초안과 처음 글을 그대로 둔다', async () => {
+    const s = server()
+    const { a } = make(s)
+    a.edit('mine')
+    s.outsideEdit('theirs')
+    await a.flush()
+    const seen = s.file.hash
+    s.outsideEdit('theirs 2')
+    await expect(a.writeMerged('merged', seen)).rejects.toBeInstanceOf(ConflictError)
+    expect([s.file.text, a.text, a.base, a.state]).toEqual(['theirs 2', 'mine', 'a', 'conflict'])
+    await a.writeMerged('merged', s.file.hash)
+    expect([s.file.text, a.text, a.base, a.state]).toEqual(['merged', 'merged', 'merged', 'saved'])
+  })
+
   it('저장 실패(409 말고)는 오류로 두고, 다시 저장하면 이어진다', async () => {
     const s = server()
     const { a, errors } = make(s)

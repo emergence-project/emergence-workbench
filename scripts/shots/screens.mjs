@@ -486,8 +486,8 @@ export const DEFAULT_SCREENS = [
   ['agent-outputs-info', '#/agent/outputs', '작업물 판', ['[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"] [data-ui="작업물 메뉴"]', '작업물 정보 보기']],
   ['agent-central-start', '#/agent/central', '중앙 시작'],
   ['agent-central', '#/agent/{central}', '작업 현황', '작업 현황 칸 버튼'],
-  // 작업 목록의 「나머지 2개 ›」를 펼친 모습 (12/26 피드백): 시작 전 작업이 모두 보이고 단추는 「접기 ⌄」. 맡은 대화가 둘인 첫 작업의 상자도 편다 (12/27)
-  ['agent-central-work-rest', '#/agent/{central}', '[data-ui="작업 목록 나머지"][aria-expanded="true"]', ['작업 현황 칸 버튼', '작업 목록 나머지', '작업 목록 맡은 대화 펼치기']],
+  // 작업 목록의 「나머지 2개 ›」를 펼친 모습 (12/26 피드백): 시작 전 작업이 모두 보이고 단추는 「접기 ⌄」. 맡은 대화가 둘인 작업의 상자도 편다 (12/27). 급한 첫 작업은 줄도 펼쳐 「순위」를 보인다 (2027-01-01)
+  ['agent-central-work-rest', '#/agent/{central}', '[data-ui="작업 목록 나머지"][aria-expanded="true"]', ['작업 현황 칸 버튼', '작업 목록 나머지', '작업 목록 맡은 대화 펼치기', '작업 설명 줄 펼치기']],
   // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1 안 A): 내 차례 줄 아래에 그 대화의 허락 카드(명령 · 네 · 늘 · 아니요). 꼭 매번 묻는 것(푸시)에는 「늘」이 없다.
   // 하위 대화 둘이 허락을 기다리는 것처럼 중앙 상태와 그 대화의 응답만 바꾼다 (shots.mjs)
   ['agent-central-ask', '#/agent/{central}', '작업 현황 허락 답하기', '+작업 현황 칸 버튼'],
@@ -829,6 +829,8 @@ export const DEFAULT_SCREENS = [
   ['settings-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', ['네트워크 줄']],
   ['settings-env-tools', '#/settings/agents/environments/project', '도구 창', ['도구 줄']],
   ['settings-env-nowalls', '#/settings/agents/environments/app', '격리 없는 환경'],
+  // 새 모델 확인 (1/1 피드백): 모델 단에서 누른 뒤의 결과 한 줄. agent-account와 주소가 같아 붙여 두면 열린 메뉴가 남아 닫힌다: 사이에 다른 주소를 둔다
+  ['agent-new-models', '#/agent/{done}', '모델 고르기 항목', ['모델 고르기', '새 모델 확인']],
   // 프로젝트에서 연 개념노트 옆의 에이전트 칸은 그 프로젝트의 대화 (12/26)
   ['concept-agent', '#/r/{rid}/c/planar-graph', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정

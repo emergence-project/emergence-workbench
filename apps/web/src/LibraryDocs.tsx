@@ -1,6 +1,7 @@
 // 라이브러리 맨 위의 지침 문서: 설정 › 라이브러리 관리의 절과, 앱 문서와 함께 쓰는 고치기 창
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { LIBRARY_RID } from '@rw/core'
 import { api } from './api'
 import { flash } from './flash'
 import { t } from './i18n'
@@ -23,7 +24,7 @@ export const useLibraryDocs =() => useQuery({ queryKey: qk.libraryDocs, queryFn:
 /** 지침 문서 하나를 고치는 창. 저장하면 라이브러리의 그 파일이 바뀐다 */
 export function LibraryDocEdit({ file, onSaved, onClose }: { file: string; onSaved(m: string): void; onClose(): void }) {
   const queries = useQueryClient()
-  return <TextEditDialog title={t(`라이브러리 지침: ${file}`, `Library guidance: ${file}`)} ui="운영 문서 고치기" ext="md" name={file} saveLabel={t('저장', 'Save')}
+  return <TextEditDialog title={t(`라이브러리 지침: ${file}`, `Library guidance: ${file}`)} ui="운영 문서 고치기" ext="md" name={file} at={{ rid: LIBRARY_RID, path: file }} saveLabel={t('저장', 'Save')}
     hint={t('저장하면 라이브러리의 이 파일이 바뀝니다.', 'Saving changes this file in the library.')}
     load={() => api.readLibraryDoc(file)} onClose={onClose}
     save={async (base, text) => {

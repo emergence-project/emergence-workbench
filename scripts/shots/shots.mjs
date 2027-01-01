@@ -102,11 +102,11 @@ const envLongShot = (en) => {
   return view
 }
 
-/** 작업 현황의 「작업 목록」 예제 (명세 127 PR 2): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 여럿 (첫 하나만 보이고 나머지는 「나머지 n개 ›」에 접힌다, 12/25). central = 중앙이 맡긴 대화의 id: 하나를 맡은 작업(「대화 열기 ›」)과 둘을 맡은 작업(접힌 상자, 12/27) */
+/** 작업 현황의 「작업 목록」 예제 (명세 127 PR 2. 중앙의 것에는 급함 하나 · 나중 하나, 2027-01-01): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 여럿 (첫 하나만 보이고 나머지는 「나머지 n개 ›」에 접힌다, 12/25). central = 중앙이 맡긴 대화의 id: 하나를 맡은 작업(「대화 열기 ›」)과 둘을 맡은 작업(접힌 상자, 12/27) */
 const sampleWork = (en, central) => ({ items: central ? [
   { title: en ? 'Fix the pictures in feedback' : '피드백 그림 고치기', stage: 'doing', brief: en ? 'Pictures do not show in feedback' : '피드백에서 그림이 안 보인다', from: ['new'], chats: [central.app] },
-  { title: en ? 'Tidy section 2 of the Kempe note' : '켐페 노트 2절 다듬기', stage: 'doing', brief: en ? 'Tidy the wording and check equation (3)' : '문장을 다듬고 식 (3)이 맞는지 확인한다', chats: [central.plan, central.debate].filter(Boolean) },
-  { title: en ? 'Report when both finish' : '둘 다 끝나면 알리기', stage: 'todo', brief: en ? 'Three lines on what changed and where' : '무엇을 어디에 바꿨는지 세 줄로 알린다' },
+  { title: en ? 'Tidy section 2 of the Kempe note' : '켐페 노트 2절 다듬기', stage: 'doing', rank: 'urgent', brief: en ? 'Tidy the wording and check equation (3)' : '문장을 다듬고 식 (3)이 맞는지 확인한다', chats: [central.plan, central.debate].filter(Boolean) },
+  { title: en ? 'Report when both finish' : '둘 다 끝나면 알리기', stage: 'todo', rank: 'later', brief: en ? 'Three lines on what changed and where' : '무엇을 어디에 바꿨는지 세 줄로 알린다' },
   { title: en ? 'Check the debate verdict' : '토론 판정 확인하기', stage: 'todo' },
   { title: en ? 'Close the finished conversations' : '끝난 대화 정리하기', stage: 'todo' },
 ] : [
@@ -1274,6 +1274,9 @@ try {
         .map(([kind, group, files, mb]) => (late.includes(kind) ? { kind, group, counted: false, files: 0, bytes: 0 } : { kind, group, counted: true, files, bytes: Math.round(mb * MB) }))
       await page.goto('about:blank')
       await page.route(`${base}api/storage`, (route) => route.fulfill({ json: { rows } }))
+      // GitHub에 백업한 것 (명세 186): 예제 모드는 백업하지 않아 답을 지어낸다. -counting은 너무 큰 대화가 있고 저장소가 1GB를 넘은 때
+      const over = late.length > 0, chats = { count: over ? 213 : 214, bytes: 38 * MB, repoBytes: (over ? 1230 : 120) * MB, skipped: over ? [options.lang === 'en' ? 'Long computation log' : '긴 계산 기록'] : [] }
+      await page.route(`${base}api/backup`, (route) => route.fulfill({ json: { enabled: true, remote: 'https://github.com/me/private-notes.git', running: false, minutes: 60, last: { at: '2027-01-01T05:20:00.000Z', projects: [], commit: null, pushed: true, message: '', pulled: [], conflicts: [], settingsPulled: false, chats } } }))
     }
     if (name === 'notice-update-blocked' || name === 'settings-update-blocked') {
       // 막힌 자동 업데이트 (12/1 막힘 알림): 받을 것이 있는데 고친 파일이 이틀 넘게 막고 있는 상태를 가로채 보인다

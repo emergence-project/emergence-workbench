@@ -38,7 +38,7 @@ describe('다른 컴퓨터의 대화', () => {
     const mini = make(tmp())
     const c = mini.create({ rid: 'p', text: '첫 질문' }, { typed: true })
     await vi.waitFor(() => expect(mini.get(c.id).state).toBe('idle'))
-    const files = mini.sharedFiles()
+    const files = await mini.sharedFiles()
     expect(Object.keys(files)).toEqual([c.id])
     // 처음 연 것은 이 컴퓨터에만 남는다 (12/28): 이 칸을 모르는 옛 버전도 읽는 줄에 새 칸을 올리지 않는다
     expect(c.openedBy).toEqual({ kind: 'user' }); expect(files[c.id]).not.toContain('openedBy')
@@ -46,7 +46,7 @@ describe('다른 컴퓨터의 대화', () => {
     const other = make(tmp()), w = other.create({ rid: 'p', text: '질문' })
     await vi.waitFor(() => expect(other.get(w.id).state).toBe('idle'))
     expect(other.send(w.id, { text: '기록 글', ask: { rid: 'p', target: 'project', id: 'm-1', seen: 0 } }).originAsks).toHaveLength(1)
-    expect(other.sharedFiles()[w.id]).not.toContain('originAsks')
+    expect((await other.sharedFiles())[w.id]).not.toContain('originAsks')
     await vi.waitFor(() => expect(other.get(w.id).state).toBe('idle'))
 
     // 맥북: 개인 저장소 사본에 그 파일이 받아져 있다
@@ -102,7 +102,7 @@ describe('다른 컴퓨터의 대화', () => {
     const mini = make(tmp(), ['p', CENTRAL_RID])
     const theirs = mini.create({ rid: CENTRAL_RID, text: '맥미니의 중앙' })
     await vi.waitFor(() => expect(mini.get(theirs.id).state).toBe('idle'))
-    fs.writeFileSync(path.join(personal, SHARE_ROOT, 'Macmini', `${theirs.id}.json`), mini.sharedFiles()[theirs.id]!)
+    fs.writeFileSync(path.join(personal, SHARE_ROOT, 'Macmini', `${theirs.id}.json`), (await mini.upload()).files[theirs.id]!)
     const book = make(tmp(), ['p', CENTRAL_RID])
     book.shareDir = personal
     const mine = book.create({ rid: CENTRAL_RID, text: '이 컴퓨터의 중앙' })
@@ -158,7 +158,7 @@ describe('다른 컴퓨터의 대화', () => {
       fs.mkdirSync(path.join(personal, SHARE_ROOT, m), { recursive: true })
       for (const [k, v] of Object.entries(files)) fs.writeFileSync(path.join(personal, SHARE_ROOT, m, `${k}.json`), v)
     }
-    put('Macmini', mini.sharedFiles())
+    put('Macmini', await mini.sharedFiles())
     const bookDir = tmp()
     const book = make(bookDir)
     book.shareDir = personal
@@ -167,7 +167,7 @@ describe('다른 컴퓨터의 대화', () => {
     expect(() => book.archiveOrAsk(a.id, '또')).toThrow('이미')
     // 대화 폴더에 .json으로 두지 않아 다시 켜도 대화로 읽히지 않는다
     expect(make(bookDir).list()).toEqual([])
-    const up = book.sharedFiles()
+    const up = await book.sharedFiles()
     expect(JSON.parse(up[ARCHIVE_ASKS]!)).toHaveLength(2)
     put('MacBook', up)
     expect(otherMachineChats(personal, 'Macmini')).toEqual([]) // 요청 파일은 대화로 읽지 않는다
@@ -184,19 +184,19 @@ describe('다른 컴퓨터의 대화', () => {
     expect(mini.applyArchiveAsks('Macmini')).toEqual([])
 
     // 맥미니가 다시 올리면 맥북은 끝난 요청(보관됨 · 다시 쓰임)을 버린다
-    put('Macmini', mini.sharedFiles())
-    expect(book.sharedFiles()[ARCHIVE_ASKS]).toBeUndefined()
+    put('Macmini', await mini.sharedFiles())
+    expect((await await book.sharedFiles())[ARCHIVE_ASKS]).toBeUndefined()
 
     // 보관한 a를 맥북의 중앙이 다시 꺼내 달라고 청하면, 맥미니가 맞추기 뒤 꺼낸다
     await new Promise((r) => setTimeout(r, 5))
     expect(book.archiveOrAsk(a.id, '다시 필요함', true).machine).toBe('Macmini')
     expect(() => book.archiveOrAsk(a.id, '또', true)).toThrow('이미')
-    put('MacBook', book.sharedFiles())
+    put('MacBook', await book.sharedFiles())
     expect(mini.applyArchiveAsks('Macmini')).toEqual([a.id])
     expect(mini.get(a.id).archived).toBe(false)
     expect(mini.get(a.id).items.at(-1)).toMatchObject({ kind: 'text', text: '자동: MacBook의 중앙이 보관함에서 꺼냈습니다 · 다시 필요함' })
-    put('Macmini', mini.sharedFiles())
-    expect(book.sharedFiles()[ARCHIVE_ASKS]).toBeUndefined()
+    put('Macmini', await mini.sharedFiles())
+    expect((await await book.sharedFiles())[ARCHIVE_ASKS]).toBeUndefined()
     mini.stopAll(); book.stopAll()
   })
 })

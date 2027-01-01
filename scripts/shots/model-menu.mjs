@@ -16,7 +16,7 @@ const api = await request.newContext({ baseURL: base.href })
 const registry = await (await api.get('/api/researches')).json()
 assert.equal(registry.sandbox, true, 'Requires a sandbox server')
 const rid = registry.researches[0].id
-const NEWEST = ['Opus 5.5', 'Fable 5.1', 'Sonnet 5.5', 'Haiku 4.5']
+const NEWEST = ['Opus 5.6', 'Fable 5.2', 'Sonnet 5.6', 'Haiku 5.5']
 
 async function eventually(fn, message) {
   for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 50)) }

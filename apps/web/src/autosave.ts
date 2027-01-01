@@ -8,6 +8,7 @@ import type { WorkbenchEvent } from './api/research'
 import { DraftSlot, draftsInMemory, type Draft } from './autosaveDraft'
 import { flash } from './flash'
 import { t } from './i18n'
+import type { DraftTimes } from './unsent'
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'conflict' | 'error'
 export const AUTOSAVE_MS = 800
@@ -98,6 +99,10 @@ export class Autosaver {
   hash = ''
   state: SaveState = 'saved'
   private saved = ''
+  /** 지금 고침이 시작한 파일의 글 (hash의 글). 모르면 undefined */
+  base: string | undefined = ''
+  /** 저장하지 않은 고침을 적은 때 (병합 편집기) */
+  times: DraftTimes | undefined
   private timer: ReturnType<typeof setTimeout> | undefined
   private chain: Promise<unknown> = Promise.resolve()
   private stopped = false
@@ -114,8 +119,9 @@ export class Autosaver {
   /** 파일을 (다시) 읽었다: 고침은 버린다 */
   load(text: string, hash: string): void {
     this.clear()
-    this.text = this.saved = text
+    this.text = this.saved = this.base = text
     this.hash = hash
+    this.times = undefined
     this.keepDraft()
     this.set('saved')
   }
@@ -125,7 +131,8 @@ export class Autosaver {
     this.clear()
     this.o.draft?.take(draft.id)
     this.text = draft.text
-    if (draft.hash !== this.hash) { this.hash = draft.hash; this.conflict(); return }
+    this.times = { at: draft.at }
+    if (draft.hash !== this.hash) { this.hash = draft.hash; this.base = draft.base; this.conflict(); return }
     this.keepDraft()
     this.set('dirty')
     this.schedule()
@@ -133,7 +140,7 @@ export class Autosaver {
 
   /** 저장하지 않은 글을 초안에 적는다. 저장된 상태면 초안을 지운다 */
   keepDraft(): void {
-    if (this.text !== this.saved && this.hash) this.o.draft?.put(this.text, this.hash)
+    if (this.text !== this.saved && this.hash) this.o.draft?.put(this.text, this.hash, this.base)
     else this.o.draft?.drop()
   }
 
@@ -142,8 +149,9 @@ export class Autosaver {
 
   /** 앱이 서버에서 파일을 고쳐 받은 새 내용 (머리말 고치기 등). 그 전 고침은 먼저 flush해 두어야 한다 */
   adopt(text: string, hash: string): void {
-    this.text = this.saved = text
+    this.text = this.saved = this.base = text
     this.hash = hash
+    this.times = undefined
     this.keepDraft()
     if (this.state !== 'saving') this.set('saved')
   }
@@ -151,6 +159,8 @@ export class Autosaver {
   /** 편집기에서 고쳤다 */
   edit(text: string): void {
     if (this.stopped || text === this.text) return
+    const at = Date.now()
+    this.times = this.text === this.saved ? { at, since: at } : { ...this.times, at }
     this.text = text
     if (this.state === 'conflict') { this.keepDraft(); return }
     this.set('dirty')
@@ -172,6 +182,13 @@ export class Autosaver {
     if (this.state === 'saved') return 'reload'
     if (this.state === 'dirty' || this.state === 'error') { this.conflict(); return 'stop' }
     return 'stop'
+  }
+
+  /** 충돌을 병합한 글을 쓴다: 파일이 아직 hash일 때만(아니면 ConflictError, 초안은 그대로). 쓰고 나면 이 편집기의 글도 그 글이다 */
+  async writeMerged(text: string, hash: string): Promise<void> {
+    const next = await this.o.write(text, hash)
+    this.load(text, next)
+    if (!this.detached) this.o.onSaved?.(text)
   }
 
   /** 하던 저장이 모두 끝나면 */
@@ -247,7 +264,7 @@ export class Autosaver {
     this.set('saving')
     try {
       this.hash = await this.o.write(text, this.hash)
-      this.saved = text
+      this.saved = this.base = text
       if (this.stopped) return true
       this.keepDraft()
       if (this.text === text) {

@@ -15,6 +15,9 @@ import { publishPaths } from './pathsync.js'
  * 피드백은 설정 폴더의 `personal/` 사본에 쌓고, 그 사본에서 feedback/만 올린다(pathsync.ts).
  */
 
+/** GitHub가 받는 파일 한도(100MB)보다 조금 작게. 넘는 파일은 올리지 않고 알린다 */
+export const BIG_FILE = 95 * 1024 * 1024
+
 const git = (cwd: string, args: string[]) => gitAt(cwd, args, { timeout: GIT_TIMEOUT.backup })
 async function originOf(dir: string): Promise<string | null> {
   try { return (await git(dir, ['remote', 'get-url', 'origin'])) || null } catch { return null }
