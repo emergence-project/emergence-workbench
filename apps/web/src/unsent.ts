@@ -61,7 +61,10 @@ const WRITE_MAX_MS = 2000
 const MAX_CHARS = 1_000_000
 
 /** 브라우저에 남은 초안 하나. from = 이 글이 이어 쓴 다른 창의 초안 (그 창이 뒤에 더 적지 않았으면 이 글이 대신한다) */
-interface Slot<V> { win: string; at: number; v: V; raw: string; from?: { win: string; at: number } }
+interface Slot<V> { win: string; at: number; /** 적기 시작한 때 (2027-01-01부터 적는다) */ since?: number; v: V; raw: string; from?: { win: string; at: number } }
+
+/** 초안을 마지막으로 적은 때(at)와 적기 시작한 때(since), ms */
+export interface DraftTimes { at: number; since?: number }
 
 interface KeptOptions<V> {
   /** 되살린 초안을 다른 창에서 고치거나 지웠을 때 */
@@ -88,6 +91,7 @@ export class KeptDrafts<V> extends Map<string, V> {
   private split = new Set<string>()
   /** 사용자가 복사해 간 다른 창의 자리 */
   private copied = new Set<string>()
+  private times = new Map<string, DraftTimes>()
   private waiting = new Set<string>()
   private waitingSince = 0
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -100,7 +104,7 @@ export class KeptDrafts<V> extends Map<string, V> {
     for (const key of new Set(store.keys(this.prefix).map((at) => this.keyOf(at)))) {
       const [latest, ...others] = this.slots(key)
       if (!latest) continue
-      super.set(key, latest.v); this.adopted.set(key, latest); this.fresh.add(key)
+      super.set(key, latest.v); this.adopt(key, latest); this.fresh.add(key)
       if (others.length) this.split.add(key)
     }
     sources.add(() => this.changed)
@@ -116,6 +120,9 @@ export class KeptDrafts<V> extends Map<string, V> {
   /** 앱을 다시 연 뒤 되살린 초안인지. 한 번만 참이다 (되살렸다고 한 번 알리는 데 쓴다) */
   takeRestored(key: string): boolean { return this.fresh.delete(key) }
 
+  /** 이 초안을 적은 때. 앱이 시각을 적기 전에 남긴 초안이면 since가 없다 */
+  timesOf(key: string): DraftTimes | undefined { return this.times.get(key) }
+
   /** 화면이 이 초안을 열 때 읽는다. 다른 창의 글도 남아 있으면 한 번 알린다 (그리는 중일 수 있어 그 뒤에) */
   override get(key: string): V | undefined {
     if (this.split.delete(key)) setTimeout(() => this.offer(key))
@@ -123,6 +130,10 @@ export class KeptDrafts<V> extends Map<string, V> {
   }
 
   override set(key: string, value: V): this {
+    // 창을 다시 열며 같은 글을 넣는 것은 적은 것이 아니다
+    const before = super.get(key), now = Date.now()
+    if (before === undefined) this.times.set(key, { at: now, since: now })
+    else if (JSON.stringify(before) !== JSON.stringify(value)) this.times.set(key, { ...this.times.get(key), at: now })
     super.set(key, value)
     // 되살린 글을 화면이 그대로 다시 넣은 것은 고친 것이 아니다. 이 비교는 처음 고칠 때까지만 한다
     if (!this.touched.has(key) && this.adopted.get(key)?.raw === JSON.stringify(value)) return this
@@ -136,7 +147,7 @@ export class KeptDrafts<V> extends Map<string, V> {
 
   override delete(key: string): boolean {
     const mine = super.get(key), from = this.adopted.get(key)
-    this.touched.delete(key); this.fresh.delete(key); this.split.delete(key); this.waiting.delete(key); this.adopted.delete(key)
+    this.touched.delete(key); this.fresh.delete(key); this.split.delete(key); this.waiting.delete(key); this.adopted.delete(key); this.times.delete(key)
     if (mine !== undefined) {
       store.remove(this.at(this.win, key))
       const said = this.words(mine)
@@ -153,11 +164,15 @@ export class KeptDrafts<V> extends Map<string, V> {
     clearTimeout(this.timer)
     for (const key of this.waiting) {
       const v = super.get(key), from = this.adopted.get(key)
-      if (JSON.stringify(v).length <= MAX_CHARS) store.trySet(this.at(this.win, key), { v, at: Date.now(), ...(from && { from: { win: from.win, at: from.at } }) })
+      if (JSON.stringify(v).length <= MAX_CHARS) store.trySet(this.at(this.win, key), { v, at: this.times.get(key)?.at ?? Date.now(), ...(this.times.get(key)?.since !== undefined && { since: this.times.get(key)?.since }), ...(from && { from: { win: from.win, at: from.at } }) })
     }
     this.waiting.clear()
   }
 
+  private adopt(key: string, slot: Slot<V>): void {
+    this.adopted.set(key, slot)
+    this.times.set(key, { at: slot.at, ...(slot.since !== undefined && { since: slot.since }) })
+  }
   private at(win: string, key: string): string { return `${this.prefix}${win}:${key}` }
   private keyOf(at: string): string { return at.slice(at.indexOf(':', this.prefix.length) + 1) }
   private words(v: V): string { return (this.opts.words ?? plainWords)(v).trim() }
@@ -170,7 +185,7 @@ export class KeptDrafts<V> extends Map<string, V> {
       const kept = store.get(at, null, obj), v = kept && typeof kept.at === 'number' && Date.now() - kept.at < KEEP_MS ? this.parse(kept.v) : undefined
       if (!kept || typeof kept.at !== 'number' || v === undefined) { store.remove(at); continue }
       const from = obj(kept.from)
-      found.push({ win: at.slice(this.prefix.length, at.length - key.length - 1), at: kept.at, v, raw: JSON.stringify(v), ...(typeof from?.win === 'string' && typeof from.at === 'number' && { from: { win: from.win, at: from.at } }) })
+      found.push({ win: at.slice(this.prefix.length, at.length - key.length - 1), at: kept.at, ...(typeof kept.since === 'number' && { since: kept.since }), v, raw: JSON.stringify(v), ...(typeof from?.win === 'string' && typeof from.at === 'number' && { from: { win: from.win, at: from.at } }) })
     }
     found.sort((a, b) => b.at - a.at)
     return found.filter((x, i) => {
@@ -195,9 +210,9 @@ export class KeptDrafts<V> extends Map<string, V> {
   private other(key: string): void {
     if (!this.has(key) || this.touched.has(key)) return
     const [latest] = this.slots(key)
-    if (latest?.raw === this.adopted.get(key)?.raw && latest) { this.adopted.set(key, latest); return }
+    if (latest?.raw === this.adopted.get(key)?.raw && latest) { this.adopt(key, latest); return }
     this.fresh.delete(key)
-    if (latest) { super.set(key, latest.v); this.adopted.set(key, latest) } else { super.delete(key); this.adopted.delete(key) }
+    if (latest) { super.set(key, latest.v); this.adopt(key, latest) } else { super.delete(key); this.adopted.delete(key); this.times.delete(key) }
     this.opts.onOther?.(key)
   }
 }

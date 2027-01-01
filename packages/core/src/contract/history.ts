@@ -74,6 +74,14 @@ export const FileLastChange = z.object({
   writers: FileCommit.shape.authors.optional(),
 }).strict()
 
+/** 저장본이 언제, 누가, 어느 커밋 · 브랜치의 것인지 (병합 편집기, 2027-01-01). git은 이 파일이 git에 든 것일 때만 있다 */
+export const FileSaved = z.object({
+  /** 이 컴퓨터의 파일을 마지막으로 쓴 때 (ISO) */
+  mtime: z.string(),
+  git: z.object({ branch: z.string(), short: z.string(), last: FileLastChange }).strict().optional(),
+}).strict()
+
+export type FileSaved = z.infer<typeof FileSaved>
 export type FileChange = z.infer<typeof FileChange>
 export type FileChangePlace = z.infer<typeof FileChangePlace>
 export type FileCommit = z.infer<typeof FileCommit>
