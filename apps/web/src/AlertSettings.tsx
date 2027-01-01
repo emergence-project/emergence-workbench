@@ -8,6 +8,7 @@ import { feedbackNotifyOn, setFeedbackNotifyOn } from './feedbackNotify'
 import { playChime, setSoundOn, soundOn } from './chatSound'
 import { onWindows, t } from './i18n'
 import { useAdmin } from './admin'
+import { phoneNow } from './phoneLayout'
 import { SetRow, Switch } from './parts/SetRow'
 
 /**
@@ -49,7 +50,9 @@ export function AlertSettings() {
   const pickSound = (v: boolean) => { setSound(v); setSoundOn(v); if (v) void playChime().then((ok) => setMuted(!ok)) }
   return (
     <div className="set-rows" data-ui="알림">
-      <SetRow ui="대화 알림" name={t('대화 알림', 'Conversation alerts')} desc={t('에이전트가 답을 마치거나 나를 기다리면 맥 알림을 띄웁니다.', 'A Mac notification when an agent finishes or waits for you.')}
+      <SetRow ui="대화 알림" name={t('대화 알림', 'Conversation alerts')} desc={phoneNow()
+        ? t('에이전트가 답을 마치거나 나를 기다리면 이 폰에 알림을 띄웁니다. 앱을 닫으면 알림이 오지 않습니다.', 'A notification on this phone when an agent finishes or waits for you. None arrive while the app is closed.')
+        : t('에이전트가 답을 마치거나 나를 기다리면 맥 알림을 띄웁니다.', 'A Mac notification when an agent finishes or waits for you.')}
         note={<>
           {(on || admin && fb) && desktop && perm === 'none' && <div className="muted">{onOtherServer() ? REMOTE_NOTE : OLD_APP_NOTE}</div>}
           {(on || admin && fb) && desktop && !onWindows && (perm === 'granted' || perm === 'denied') && <div className="muted">{MAC_SETTINGS_NOTE}</div>}

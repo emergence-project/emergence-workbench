@@ -267,7 +267,7 @@ export function useAgentNotify(): void {
     if (sound.chime) void soundForUser()
     for (const { c, why } of news) {
       const silent = !(sound.loud.has(c.id) && claimSound())
-      const show = (body: string) => { showOsNotice({ title: c.title, body, tag: `agent-${c.id}`, silent, onClick: () => go({ page: 'agent', id: c.id }) }) }
+      const show = (body: string) => { showOsNotice({ title: c.title, body, tag: `agent-${c.id}`, silent, to: { page: 'agent', id: c.id } }) }
       // 답을 마쳤으면 마지막 글 앞부분을 함께
       if (c.state !== 'idle' || inCloud(c)) { show(why); continue }
       agentChatsApi.get(c.id).then((chat) => {
