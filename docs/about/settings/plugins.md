@@ -22,6 +22,7 @@ code:
   - apps/web/src/api/plugins.ts
 ---
 <!-- ko -->
+- Mac에서 받아쓰기를 고르고 「설치하고 켜기」를 누르면 인식 엔진과 모델을 준비합니다. 스위치를 끄면 마이크가 사라지고 다시 켜면 설치한 파일을 그대로 씁니다.
 - 앱에 함께 들어 있는 기능 가운데 끌 수 있는 것(흐름 · 에이전트 제안)을 이 컴퓨터에서 켜고 끕니다. 화면은 목록과 상세 둘입니다.
   - 목록은 기능마다 한 줄입니다: 이름과 단계 태그(「실험」 · 「베타」, 안정이면 태그 없음), 켜짐 · 꺼짐을 알리는 작은 글씨 한 줄, 스위치. 설명 글은 목록에 없습니다.
   - 상세는 줄을 누르면 열립니다(`#/settings/features/<기능>`): 설명과 소개로 가는 길, 상태 · 나타나는 곳 · 설정 · 에이전트 도구(읽기 · 쓰기) · 꺼도 남는 파일 · 버전.
@@ -67,6 +68,7 @@ code:
   - 출처: #979
 
 <!-- en -->
+- On Mac, select Dictation and choose “Install and enable” to prepare the engine and model. The switch hides the microphone when off and reuses the installed files when turned back on.
 - Features that ship with the app and can be turned off (Flow, Agent proposals) are turned on or off on this computer. There are two screens, a list and a detail.
   - The list has one row per feature: its name with a stage tag (Experiment or Beta; a stable feature has no tag), one small line saying on or off, and a switch. The list carries no description.
   - The detail opens when a row is clicked (`#/settings/features/<feature>`): the description and a way to About, then status, where it appears, settings, agent tools (read or write), files kept when off, and the version.
