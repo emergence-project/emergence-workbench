@@ -244,7 +244,7 @@ describe('대화를 서버에서', () => {
     expect(await ids(agent)).toEqual(['here1', 's1'])
     // 화면은 서버의 중앙 그대로
     expect(await ids({})).toEqual(['s1'])
-    for (const [act, rest] of [['send', { text: '멈춰' }], ['answer', { ask: 'a1', answer: 'deny' }], ['close', { summary: '끝' }], ['move', {}]] as const) {
+    for (const [act, rest] of [['send', { text: '멈춰' }], ['answer', { ask: 'a1', answer: 'deny' }], ['close', { summary: '끝' }], ['move', {}], ['archive', { reason: '끝남' }], ['unarchive', { reason: '다시 봄' }], ['review', {}], ['hold', { on: true }]] as const) {
       const n = calls.length, post = (id: string) => app.inject({ method: 'POST', url: `/api/agent-central/${act}`, payload: { id, ...rest }, headers: agent })
       await post('here1')
       expect(calls, act).toHaveLength(n)
@@ -464,6 +464,28 @@ describe('대화를 서버에서', () => {
       expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json().error).toBeUndefined()
       const bad = await app.inject({ method: 'GET', url: '/api/agent-mockups/%E0%A4%A/x' })
       expect(bad.statusCode).toBeLessThan(500)
+    } finally { await app.close() }
+  })
+
+  it('공부: 서버의 대화가 낸 주제 안도 이 컴퓨터의 공부 화면에 보이고, 그만두기는 그 대화가 도는 서버로 간다. 서버에 닿지 않으면 이 컴퓨터의 것만', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
+    const talk = { chat: 's1', rid: '_library', title: '채소', busy: false, asks: false }
+    const calls: string[] = []
+    let up = true
+    const fake: typeof fetch = async (input, init) => {
+      calls.push(`${init?.method ?? 'GET'} ${new URL(String(input)).pathname}`)
+      if (!up) throw new Error('down')
+      return new Response(JSON.stringify({ talks: [talk] }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    try {
+      const url = '/api/library/study-talks'
+      expect((await app.inject({ method: 'GET', url })).json()).toEqual({ talks: [talk] })
+      expect((await app.inject({ method: 'DELETE', url: `${url}/s1` })).statusCode).toBe(200)
+      expect(calls).toContain(`DELETE ${url}/s1`)
+      up = false
+      expect((await app.inject({ method: 'GET', url })).json()).toEqual({ talks: [] })
     } finally { await app.close() }
   })
 

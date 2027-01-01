@@ -8,7 +8,9 @@ import { criticalCard } from './critical.js'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 import { showsSettings } from './agentSettingsPlace.js'
 
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'settings-place-'))
+// cd ../..를 포함하는 아래 허용 사례는 일반 명령 판정도 /tmp 안에서 검사한다.
+// macOS에서 os.tmpdir()는 /private/tmp 또는 /var/folders 아래라 그 전제가 달라진다.
+const home = fs.mkdtempSync(path.join(process.platform === 'darwin' ? '/tmp' : os.tmpdir(), 'settings-place-'))
 const config = path.join(home, '.config/research-workspace')
 const own = path.join(config, 'agent-worktrees/c1')
 const before = { HOME: process.env.HOME, RW_CONFIG_DIR: process.env.RW_CONFIG_DIR }

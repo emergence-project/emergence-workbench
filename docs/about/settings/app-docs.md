@@ -39,6 +39,10 @@ code:
   - packages/core/src/spec-revisit.mjs
   - packages/core/src/spec-words.mjs
   - packages/core/src/doc-edit.ts
+  - packages/core/src/spec-talk.ts
+  - apps/server/src/specTalks.ts
+  - apps/server/src/specAskGuard.ts
+  - apps/server/src/mcpSpecAsk.ts
   - packages/core/src/dev-status.mjs
   - packages/core/src/contract/devStatus.ts
   - apps/server/src/devStatus.ts
@@ -59,6 +63,11 @@ code:
 - **문서 홈**은 사용자의 차례를 「승인할 글」 · 「막힌 PR」 · 「정할 것」 · 「확인할 것」 · 「다시 볼 명세」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 관리 › 「앱 문서」 줄은 같은 목록(`docTurns`)에서 셉니다. 레일의 수는 문서 홈의 수와 같습니다. 내 차례가 없으면 레일에는 수가 없습니다. 결정을 기다리는 규칙과 실험은 왼쪽 「앱 소개」 줄과 알림 종에서 셉니다.
   - 「정할 것」은 물음마다 한 줄이고, 누르면 그 글의 물음을 모두 한 화면에 보이며 누른 물음을 펼칩니다. 물음마다 카드 하나이고, 한 번에 하나만 펼칩니다. 선택지는 한 줄씩 놓이고, 고른 것만 장점 · 단점 · 영향을 폅니다. 여럿을 고르는 물음은 네모로 고르고, 고른 수와 이름이 「저장」 옆에 보입니다. 선택지가 여섯부터는 이름과 설명을 한 줄에 적습니다. 열셋부터는 찾기를 두고 여덟만 먼저 보이며, 추천과 고른 것은 접지 않습니다.
   - 선택지를 누르면 골라지기만 하고 저장되지 않습니다. 「직접 쓰기」로 다르게 답할 수도 있습니다. 카드 아래의 「저장」이 그때까지 고른 답을 한 번에 물음 아래에 적고, 그 일을 맡은 대화에 한 번 전합니다. 저장한 물음은 답 한 줄로 접히고, 승인하기 전의 명세에서는 「바꾸기」로 다시 고릅니다. 일부만 골라 저장할 수 있습니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 새 대화를 열지 않습니다.
+  - 명세와 목표의 새 물음은 원문(물음 · 배경 · 선택 · 답)을 개인 저장소의 `spec-talks/status.yaml`에 둡니다(2026-12-31). 공개 글에는 `- Q1. 답 기다림`이나 `- Q1. 정한 결과 (날짜)` 한 줄만 있고, 화면이 둘을 합쳐 보입니다. 개인 저장소가 없으면 원문은 그 컴퓨터에만 남고, 나중에 개인 저장소를 연결해도 그 컴퓨터에서 읽힙니다. 답하기 전의 물음은 물은 대화만 고칠 수 있습니다.
+    - 앱 고치기 대화는 도구 `spec_ask`로 물음을 적습니다. 공개 글(보관함도)에 원문으로 새로 적은 물음이 있거나, 결과가 앱에 있는 답과 다르면 `app_submit`과 글의 제안이 거절합니다. 승인한 글에 적힌 결과가 바뀌면 다시 승인할 글이 됩니다.
+    - 원문은 명세의 파일 이름으로 찾습니다. 이름이나 번호를 바꾸면 맡은 대화가 `spec_ask`의 `moved_from`으로 앞의 이름의 원문과 답을 잇습니다. 잇지 않은 글은 올라가지 않고, 원문을 찾지 못한 물음에는 까닭과 할 일이 보입니다.
+    - 선택지를 고르면 그 이름이 결과로 적힙니다. 직접 쓴 답은 「정함」으로 적히고, 맡은 대화가 공개해도 되는 한 문장으로 바꿉니다. 원문은 맡은 대화에만 전합니다.
+    - 답했는지는 공개 글이 정합니다. 개인 저장소의 글은 승인과 합치기의 판정에 쓰지 않습니다. 그 전에 적은 물음과 할 일 파일의 물음은 전처럼 공개 글에 있습니다.
   - 물음의 「의견 · 질문」은 글 안에서는 그 물음 아래에 의견으로 남고, 하단 띠에서 함께 보냅니다. 물음만 모은 화면과 맡은 브랜치의 물음에서는 그 글을 맡은 대화에 바로 보냅니다. 맡은 대화가 없으면 새 대화의 입력란에 적어 두고, 보내는 것은 사용자입니다. 질문은 답으로 적히지 않습니다. 앱 고치기 대화를 열 수 없는 앱에는 이 단추가 없습니다.
   - 앱 밖 에이전트가 연 PR의 초안에 있는 물음에 답하면, 답은 그 PR의 댓글로 한 번 남습니다. 이 컴퓨터의 계정이 이 저장소의 브랜치에서 연 PR만 그렇습니다. GitHub에 닿지 않으면 두었다가 한 번 보냅니다. 달지 못하면 글 위의 알림에 그렇다고 보이고, 다시 보내는 사이를 1분에서 한 시간까지 벌립니다. 같은 물음에 같은 답은 다시 해도 댓글이 한 번만 달립니다. 댓글에는 이 컴퓨터의 경로와 대화의 링크를 넣지 않습니다. 그 에이전트가 글에 답을 적으면 앱의 기록도 없어집니다. PR이 답을 넣지 않고 닫히면 답한 글을 글 위의 알림으로 돌려줍니다. 열린 PR 목록을 읽지 못한 동안에는 닫힌 것으로 보지 않고 둡니다. 그 에이전트가 PR의 글을 고친 뒤에도 다른 물음에 이어서 답할 수 있습니다.
   - 앱 고치기 대화가 묻고 기다리는 물음도 「정할 것」의 맨 위에 한 줄로 보이고, 누르면 그 대화가 열립니다. 알림 종은 그 물음을 대화의 것으로 한 번만 셉니다.
@@ -119,7 +128,7 @@ code:
   - 「완료 조건」은 조건마다 한 줄이고, 오른쪽에 확인하는 방법과 근거의 수를 보입니다. `[x]`는 있지만 앱이 읽을 근거가 없으면 「체크만 있음」, 둘 다 없으면 「아직 근거 없음」입니다. 앱이 줄로 보인 두 칸(7 · 8)은 「명세에 적은 글 보기」로 원문과 근거의 링크를 폅니다.
   - 「작업 계획」(다시 승인할 명세에서는 「진행」)은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 줄에 `PR 1/6 합침`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
   - 「진행」의 줄을 누르면 그 PR이 한 일을 세 줄까지 보입니다. 앱이 PR 설명의 「변경」에서 읽고, 요약을 새로 만들지 않습니다. 아직 PR이 없는 줄은 명세가 그 단위에 적은 할 일을 보이고, 적은 것이 없으면 그렇다고 말합니다.
-  - 펼친 줄에서 물을 수 있습니다. 그 PR을 만든 대화가 있으면 그 대화를 열고, 없으면 PR의 주소와 한 일을 붙인 앱 개발 대화를 오른쪽 사이드바에서 새로 엽니다. 폰에서는 아래에서 올라오는 시트로 엽니다. 보내기 전까지 아무것도 보내지 않습니다.
+  - 펼친 줄의 「에이전트에게 묻기」 하나로 묻고, 누르면 물을 대화를 고릅니다(12/31). 첫째는 그 PR을 만든 대화이고, 없으면 「새 앱 개발 대화」입니다. 새 대화는 PR의 주소와 한 일을 붙여 오른쪽 사이드바에서 엽니다. 폰에서는 아래에서 올라오는 시트로 엽니다. 둘째인 「중앙」은 같은 것을 중앙 대화의 입력란에 붙이고 그 대화를 오른쪽 사이드바에서 엽니다. 폰이거나 중앙이 아직 없으면 중앙의 화면으로 갑니다(12/31). 보내기 전까지 아무것도 보내지 않습니다.
   - 맡은 브랜치가 승인받은 칸을 바꾸면, 합치기 전에도 「진행」 옆에 「PR #41이 완료 조건을 바꿈」처럼 보입니다. 새 물음이나 판단만 더한 것은 보이지 않습니다. 새 양식에서 이미 있던 물음을 바꾸면 「승인할 내용」을 바꾼 것으로 보입니다. 브랜치가 갈라진 때의 글을 읽지 못하면 「PR #41이 바꾼 칸을 확인하지 못함」으로 보입니다.
   - 합친 PR은 제목이 그 명세를 말하거나, 그 명세 파일을 고쳤거나, 명세의 단위 줄에 번호가 적혀 있을 때 셉니다. 커밋의 본문만으로는 세지 않고, 제목과 본문이 다른 명세를 말하면 제목을 따릅니다. 그 명세를 말하지 않고 다른 명세를 새로 더한 합친 PR도 세지 않습니다.
   - 열린 PR이나 합친 PR이 단위를 적지 않았거나 명세에 없는 단위를 적었으면 어느 단위인지 짐작하지 않고 그렇다고 알립니다.
@@ -211,6 +220,7 @@ code:
 - 저장 · 승인 · 답 · 확인 · 다시 열기 · 되돌리기는 화면의 사용자만 합니다. 에이전트의 요청은 거절합니다.
 - PR 하나는 고친 글만 바꿉니다. 고치지 않은 줄과 머리말은 그대로 둡니다.
 - 저장소에 대화의 링크와 이 컴퓨터의 경로를 적지 않습니다.
+- 명세의 새 물음과 답의 원문은 공개 저장소에 적지 않습니다. 결정과 까닭은 [백업](#/about/settings/backup)에 있습니다.
 ### 결정
 - **항목 하나의 판단은 그 항목의 바로 아래에, 글 전체의 결정은 늘 보이는 하단 띠에 둔다. 「정할 것」은 한 화면에 모으고, 고르기와 저장을 나누고, 카드 아래의 「저장」이 고른 답을 한 번에 보낸다.** (2026-12-29)
   - 까닭: 결정 단추의 자리가 글마다 달랐다. 다 읽은 뒤 단추를 찾으러 올라가지 않는다. 선택지를 누른 것이 바로 답으로 저장되면 자세히 보려고 누를 수 없고, 물음마다 저장하면 맡은 대화가 답을 나눠 받는다(12/27).
@@ -262,6 +272,11 @@ code:
 - **Docs home** gathers what waits for the user in six groups: To approve, Stuck pull requests, To decide, To check, Specs to look at again and My to-dos. The rail, the left list, the notice bell and the App docs row in Manage on the phone count from the same list (`docTurns`). The number on the rail equals the number on Docs home. With nothing waiting, the rail shows no number. Rules and experiments that wait for a decision are counted on the About row on the left and in the notice bell.
   - To decide has one row per question. A click shows all questions of that document on one page, with the clicked one open. Each question is a card and only one is open at a time. Options sit one per row, and only the picked ones show their pros, cons and effect. A question that takes several answers uses square boxes, and the number and names picked show beside Save. From six options on, the name and description share a line. From thirteen on, there is a search box and only eight show at first; recommended and picked options are never folded.
   - Pressing an option only marks it; nothing is saved. "Write my own" takes another answer. Save at the foot of a card writes all answers chosen so far under their questions at once and sends them once to the conversation that holds the work. A saved question folds into one line with its answer, and in a spec that is not approved yet Change opens it again. The user can save only some of them. With no such conversation, a new one opens. When an agent outside the app holds the work, no new conversation opens.
+  - A new question of a spec or a goal keeps its full text (question, background, options and answer) in `spec-talks/status.yaml` of the personal repository (2026-12-31). The public document has one line only, `- Q1. 답 기다림` (waiting) or `- Q1. result (date)`, and the screen joins the two. Without a personal repository the full text stays on that computer, and that computer still reads it after a personal repository is connected. Before it is answered, only the conversation that asked a question can change it.
+    - An app repair conversation writes the question with the tool `spec_ask`. `app_submit` and a proposed text are refused when a public document (the archive too) has a new question in full, or a result that differs from the answer in the app. When a result in an approved text changes, the text needs approval again.
+    - The full text is found by the file name of the spec. After a new name or number, the conversation that holds the work carries the text and answers over from the old name with `moved_from` of `spec_ask`. A document that was not carried over is not submitted, and a question whose text is not found says why and what to do.
+    - A chosen option is written as the result by its name. An answer in the user's own words is written as 「정함」 (decided), and the conversation that holds the work replaces it with one sentence that can be public. Only that conversation gets the full words.
+    - The public document says whether a question is answered. The personal repository is never used to judge an approval or a merge. Earlier questions, and questions in the to-do file, stay in the public document as before.
   - Inside a document, "Comment or question" on a question keeps your words under that question, and the bar at the bottom sends them with your other comments. On the screen that gathers questions, and for a question on a branch, it goes straight to the conversation that holds the document. With none, the question is put into the box of a new conversation and the user sends it. A question is never saved as an answer. An app that cannot open app repair chats does not have this button.
   - When the user answers a question in the draft of a pull request opened by an agent outside the app, the answer is left once as a comment on that pull request. This applies only to pull requests that this computer's account opened from a branch of this repository. When GitHub cannot be reached, the answer is kept and sent once later. If the comment cannot be posted, the notice above the doc says so, and the app waits longer between tries, from one minute up to one hour. The same answer to the same question is posted only once, even if it is given again. The comment has no path of this computer and no link to a conversation. When that agent writes the answer into the doc, the app's record goes away. If the pull request closes without the answer, the answered text comes back in the notice above the doc. While the list of open pull requests cannot be read, the app does not treat the pull request as closed and keeps the record. After that agent edits the text of the pull request, the user can still answer the other questions.
   - A question that an app repair chat asked and waits on also shows as one row at the top of To decide, and a click opens that chat. The notice bell counts that question once, as the chat's.
@@ -322,7 +337,7 @@ code:
   - Done when shows one line per condition, with how it is checked and the number of evidence items on the right. A condition with `[x]` but no evidence the app can read says Only ticked, and one with neither says No evidence yet. For the two parts the app shows as lines (7 and 8), Show the written text opens the original text and the evidence links.
   - Work plan (Progress, on a spec to approve again) shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count on the heading line, such as `1/6 PRs merged`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
   - Clicking a Progress row shows up to three lines of what that pull request did. The app reads them from the "변경" part of the pull request text and does not write a new summary. A row with no pull request yet shows the work the spec lists for that unit, or says that the spec has nothing more.
-  - The user can ask from an opened row. If a conversation made the pull request, the app opens it. If not, the app opens a new app development conversation with the address of the pull request and what it did attached. Nothing is sent until the user sends it.
+  - An opened row has one button, "Ask an agent", and pressing it lets the user choose the conversation to ask (12/31). The first choice is the conversation that made the pull request, or "New app chat" when there is none. The new conversation opens with the address of the pull request and what it did attached. The second choice, Central, attaches the same to the input of the Central conversation and opens it in the right sidebar. On the phone, or when there is no Central yet, it goes to the Central screen (12/31). Nothing is sent until the user sends it.
   - When the branch working on the spec changes an approved section, Progress says so before it is merged, such as "PR #41 changes 완료 조건". A new question or a decision alone is not shown. In the new form, a change to a question that was already there is shown as a change to "What you approve". When the text the branch started from cannot be read, it says that the change could not be checked.
   - A merged pull request counts when its title names the spec, it changed the spec file, or a unit line in the spec has its number. The commit body alone does not count, and when the title and the body name different specs the title decides. A merged pull request that adds another spec without naming this one does not count either.
   - When an open or merged pull request names no unit, or a unit that is not in the spec, the app does not guess and says so.
@@ -412,6 +427,7 @@ code:
 - Only the user on the screen saves, approves, answers, checks, opens again and undoes. Requests from agents are refused.
 - One pull request changes only the edited document. Other lines and the front matter stay as they are.
 - Conversation links and paths of this computer are not written to the repository.
+- The full text of a new question of a spec, and of its answer, is not written to the public repository. The decision and its reason are in [Backup](#/about/settings/backup).
 ### Decisions
 - **The judgment on one item sits right under that item, and the decision on the whole document sits in a bar that always shows at the bottom. The questions under To decide are on one page, choosing and saving are separate, and Save at the foot of a card sends all chosen answers at once.** (2026-12-29)
   - Why: the decision buttons were in a different place in each document. After reading to the end, the user does not have to go up to find the button. If a press saved the answer, the user could not press an option to read more, and saving each question alone would send the answers one by one (12/27).

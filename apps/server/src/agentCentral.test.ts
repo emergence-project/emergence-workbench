@@ -125,6 +125,21 @@ describe('중앙과 하위 대화', () => {
     chats.stopAll()
   })
 
+  it('새 대화를 여는 길은 키 없는 에이전트를 막는다', () => {
+    const chats = make()
+    chats['deps'].keyed = (b) => { if (b.agent === 'gemini') throw new Error('NO KEY') }
+    expect(() => chats.startable({ agent: 'gemini' })).toThrow('NO KEY')
+    expect(() => chats.startable({})).not.toThrow()
+  })
+
+  it('중앙도 정한 기본 에이전트로 열고, 화면에서 고른 에이전트가 있으면 그것으로 연다', () => {
+    const codex = () => ({ ...DEFAULT_AGENT_SETTINGS, agent: 'codex' as const })
+    const a = make(codex), b = make(codex)
+    expect(a.talk({ text: '안녕' }).agent).toBe('codex')
+    expect(b.talk({ text: '안녕', start: { agent: 'claude-code' } }).agent).toBe('claude-code')
+    a.stopAll(); b.stopAll()
+  })
+
   it('처음 말하면 중앙을 Opus · 읽기만으로 열고 안내를 붙인다. 하위 대화를 열면 다음 말 앞에 그 요약이 붙는다', async () => {
     const chats = make()
     expect(chats.centralState()).toEqual({ kids: [], app: true })

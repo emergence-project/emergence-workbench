@@ -19,6 +19,7 @@ code:
   - apps/web/src/StudyViews.tsx
   - apps/web/src/StudyDialogs.tsx
   - apps/web/src/StudyParts.tsx
+  - apps/web/src/StudyActions.tsx
   - apps/web/src/StudyOutputs.tsx
   - apps/web/src/StudyTalk.tsx
   - apps/web/src/StudyTalkLine.tsx
@@ -41,12 +42,13 @@ was: [ext-features/study, ext/study]
 - 왼쪽 탭은 「공부」와 「목록」입니다. 「목록」을 누르면 주제 목록이 열리고 최근에 공부한 주제 다섯이 아래에 펼쳐집니다. 목록에서 다시 누르면 접힙니다.
 - 「공부」는 공부 현황입니다. 마지막으로 공부한 주제 셋은 큰 카드이고, 나머지는 「다른 주제」의 작은 카드입니다. 여섯을 넘으면 「n개 더 보기」가 목록을 엽니다. 맨 아래에는 최근 7일에 공부한 날, 남은 할 일, 아직 쓰지 않은 개념노트가 있습니다.
 - 주제 목록은 주제마다 긴 블럭 하나입니다. 이름과 설명으로 찾고, 상태(공부 중 · 시작 전 · 멈춤 · 끝냄)로 거르고, 최근 공부 · 이름 · 진도로 정렬합니다. 상태는 앱이 정합니다. 두 주 넘게 쉰 주제는 「멈춤」입니다.
+- 카드와 블럭의 ⋯에는 「수정」 · 「보관」 · 「삭제」가 있습니다. 보관 · 삭제는 주제 화면의 머리에도 있습니다. 보관한 주제는 공부 현황과 왼쪽 탭에서 빠지고 목록의 「보관」에 진도 그대로 있으며, 언제든 꺼냅니다. 삭제한 주제는 목록의 「지운 주제」에 15일 있고 그동안 되살립니다. 개념노트와 참고 자료와 작업물은 지우지 않습니다.
 - 「주제 추가」에서 이름을 적고 「에이전트와 정하기」나 「직접 적기」를 고릅니다. 에이전트는 몇 가지를 묻고 설명과 목차의 초안을 화면에 보입니다. 물음은 건너뛸 수 있고, 「이대로 만들기」를 누르기 전에는 저장하지 않습니다. 정하는 중인 주제는 왼쪽 탭에 「초안」으로 보입니다.
 - 개념노트의 「더 보기」에서 「공부 주제로 만들기」를 누르면 그 개념이 주제의 이름이 되고, 주제가 그 노트를 가리킵니다. 대화하다가 막힌 개념도 에이전트에게 주제로 만들어 달라고 할 수 있습니다.
 - 주제를 열면 맨 위에 한 줄 설명과 진도, 끝낼 날까지 남은 날이 있습니다. 그 아래 「다음에 할 것」 · 「읽을 것」 · 「할 일」은 「접기」로 한 줄이 됩니다. 접은 상태는 기기마다 기억합니다.
 - 「이어서 하기」는 지금 공부하는 장에서 아직 정리하지 않은 첫 노트로 갑니다.
 - 왼쪽에는 「주제 설명」, 「참고 자료」, 목차가 있고, 오른쪽에 고른 것의 내용이 보입니다. 장을 과목으로 묶을 수 있고, 과목이 둘 이상이면 지금 공부하는 장의 과목만 펼칩니다. 폰에서는 목차를 먼저 보이고, 장을 누르면 내용이 열립니다.
-- 「에이전트와 목차 조율」은 바꿀 곳을 대화로 말하는 화면입니다. 에이전트의 제안은 목차에 「제안」 · 「수정 제안」 · 「이동 제안」 · 「제거 제안」으로 표시하고, 「적용」을 눌러야 저장합니다. 있던 장의 상태 · 공부한 날 · 노트는 그대로입니다.
+- 「에이전트와 목차 조율」은 바꿀 곳을 대화로 말하는 화면입니다. 에이전트의 제안은 목차에 「제안」 · 「수정 제안」 · 「이동 제안」 · 「제거 제안」으로 표시하고, 「적용」을 눌러야 저장합니다. 제안이 나온 뒤 사용자가 고친 이름 · 설명 · 목차는 덮지 않고 다시 제안받게 합니다. 이 대화에서 새 주제를 부탁하면 있던 주제는 그대로 두고 새 주제의 초안을 냅니다. 있던 장의 상태 · 공부한 날 · 노트는 그대로입니다.
 - 장에는 상태(아직 · 읽는 중 · 끝), 학습 목표, 노트가 있습니다. 노트는 앞부분만 보이고, 누르면 노트 전체가 열립니다. 아직 없는 노트는 「노트 쓰기」로 그 이름의 개념노트를 만듭니다.
 - 장의 「작업물」에는 그 장을 공부하며 만든 그림 · 계산 결과 · 보고서를 둡니다. 「작업물 추가」에서 프로젝트를 고르고 작업물을 고르면 카드로 보이고, 누르면 앱 안에서 열립니다. 작업물은 프로젝트에 그대로 있고 장은 가리키기만 합니다. 장에서 제거해도 작업물은 남고, 삭제한 작업물은 이름과 「작업물을 찾지 못했습니다」로 보입니다.
 - 주제 설명은 목표 · 범위 · 제외 범위 · 계기 · 현재 수준 · 공부 방법 · 에이전트 지침의 칸입니다. 이 주제 옆에서 새로 여는 대화의 에이전트가 이 글을 먼저 받습니다.
@@ -97,18 +99,23 @@ was: [ext-features/study, ext/study]
   - 까닭: 시험의 범위나 강좌의 목차를 처음부터 손으로 적지 않아도 되고, 정하는 것은 사용자다.
   - 다시 볼 때: 초안을 거의 고치지 않거나, 거의 늘 버릴 때.
   - 출처: 명세 181
+- **공부 현황의 큰 카드 셋은 본문이 좁아도 한 줄에 둔다. 카드가 200px보다 좁아질 때만 둘로, 폰에서는 하나로 놓는다(사용자 결정).** (2026-12-31)
+  - 까닭: 둘씩 놓으면 셋째 카드 옆이 비고 「다른 주제」가 화면 아래로 밀린다. 대신 긴 장 이름은 끝이 잘린다.
+  - 다시 볼 때: 잘린 이름 때문에 다음에 공부할 것을 알아보기 어려울 때.
+  - 출처: 2026-12-31 피드백의 사용자 결정
 
 <!-- en -->
 - Open it from Study in the left rail, below the library. One topic is the whole scope of an exam, one course, one book, or one concept the user got stuck on in research.
 - The left tabs are Study and List. List opens the list of topics and unfolds the five topics studied last. Clicking it again on the list folds them.
 - Study is the overview. The three topics studied last are large cards, and the rest are small cards under Other topics; past six, "n more" opens the list. The bottom shows the days studied in the last 7 days, the to-dos left, and the concept notes not written yet.
 - The list has one long block per topic. Search by name and description, filter by state (studying, not started, paused, finished), and sort by last studied, name or progress. The app sets the state. A topic left for two weeks or more is Paused.
+- The ⋯ of a card or block has Edit, Archive and Delete. Archive and Delete are also in the header of the topic screen. An archived topic leaves the overview and the left tabs, stays under Archived in the list with its progress, and can be taken out at any time. A deleted topic stays under Deleted topics in the list for 15 days and can be restored until then. Concept notes, references and outputs are not deleted.
 - In "Add topic", type a name and pick "Set it up with an agent" or "Write it myself". The agent asks a few questions and shows a draft of the description and outline on the screen. Any question can be skipped, and nothing is saved until "Make it". A topic being set up shows as Draft in the left tabs.
 - "Make it a study topic" in the More menu of a concept note names the topic after the concept, and the topic points to that note. The user can also ask an agent in any conversation to make a topic of a concept they got stuck on.
 - A topic opens with its one-line description, progress and the days left until it should be finished. Below, Up next, Reading and To do fold into one line with Collapse. Each device remembers that.
 - Continue goes to the first note not done yet in the chapter being studied.
 - On the left are About this topic, References and the outline, and on the right is what the user picked. Chapters can be grouped into parts; with two or more parts, only the part being studied is unfolded. On a phone the outline comes first, and a chapter opens its content.
-- "Adjust the outline with an agent" is where the user says what to change. The agent's proposal is marked in the outline as Proposed, Edit proposed, Move proposed or Removal proposed, and is saved only with Apply. Existing chapters keep their state, days studied and notes.
+- "Adjust the outline with an agent" is where the user says what to change. The agent's proposal is marked in the outline as Proposed, Edit proposed, Move proposed or Removal proposed, and is saved only with Apply. If the user changed the name, description or outline after the proposal, it is not applied and the user asks for a new one. Asking for a new topic in this conversation leaves the existing topic as it is and brings a draft of the new one. Existing chapters keep their state, days studied and notes.
 - A chapter has a state (not started, reading, done), learning goals and notes. Only the beginning of a note shows, and clicking it opens the whole note. "Write the note" creates a concept note under the planned name.
 - Outputs of a chapter hold the figures, results and reports made while studying it. "Add an output" picks a project and one of its outputs, which then shows as a card and opens inside the app. The output stays in its project and the chapter only points to it. Removing it from the chapter keeps the output, and a deleted output shows its name with "Output not found".
 - The description has these fields: goal, scope, out of scope, why it started, current level, how to study, and agent instructions. An agent in a new conversation opened beside the topic gets this text first.
@@ -159,3 +166,7 @@ was: [ext-features/study, ext/study]
   - Why: The user does not have to type the scope of an exam or the outline of a course, and still decides it.
   - Revisit when: Drafts are hardly ever changed, or almost always discarded.
   - Source: spec 181
+- **The three large cards of the Study overview stay in one row even when the content is narrow. Only when a card would get narrower than 200px do they go two in a row, and on a phone one (the user's decision).** (2026-12-31)
+  - Why: Two in a row leaves an empty space beside the third card and pushes Other topics off the screen. In return, long chapter names are cut at the end.
+  - Revisit when: The cut names make it hard to tell what to study next.
+  - Source: the user's decision on app feedback on 2026-12-31

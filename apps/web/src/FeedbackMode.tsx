@@ -1,3 +1,4 @@
+import { useVoiceArea } from './VoiceInput'
 import { Icon } from './icons'
 import { feedbackNote } from './feedbackNote'
 import { useEffect, useRef, useState } from 'react'
@@ -51,6 +52,11 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
     setDrafts(saveFeedbackDraft(d))
   }, [pending, text, kind])
   pendingRef.current = pending
+  // 말로 적기 (12/31 피드백 16:05): 대화 입력란과 같은 받아쓰기. 다른 부위의 창으로 바뀌면(keep) 듣던 말은 버린다
+  const area = useRef<HTMLTextAreaElement>(null)
+  const voice = useVoiceArea(area, setText, { keep: draftId.current, markdown: true, disabled: !pending || busy })
+  const voiceRef = useRef(voice)
+  voiceRef.current = voice
 
   // 그림 찍는 모듈은 모드를 켤 때 미리 받아 둔다 (등록할 때 기다리지 않게)
   useEffect(() => { void loadCapture().catch(() => undefined) }, [])
@@ -85,9 +91,10 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
   listsOpen.current = showList || showDrafts
   // 앱 자체의 동작(버튼 누르기, 편집기 커서 이동 등)은 막고 코멘트 창만 연다. 창을 연 동안 다른 부위를 누르면 그 부위로 다시 연다
   const { hover, clear, mark } = usePickElement({
-    skip: '[data-feedback-ui]', bodyClass: 'feedback-on', ownEscape: '[data-feedback-ui] .fbp-input', hold: () => !!pendingRef.current || !!sendAtRef.current,
+    skip: '[data-feedback-ui]', bodyClass: 'feedback-on', ownEscape: '[data-feedback-ui] .fbp-input, [data-feedback-ui] .voice-custom input', hold: () => !!pendingRef.current || !!sendAtRef.current,
     onPick: (p) => { if (pendingRef.current) openAt(p); else setSendAt(p) },
-    onEscape: () => { if (sendAtRef.current) setSendAt(null); else if (pendingRef.current) setPending(null); else if (listsOpen.current) { setShowList(false); setShowDrafts(false) } else onClose() },
+    // 말하는 중의 Esc는 받아쓰기만 그만둔다 (창과 적던 글은 그대로)
+    onEscape: () => { if (voiceRef.current.active) voiceRef.current.cancel(); else if (sendAtRef.current) setSendAt(null); else if (pendingRef.current) setPending(null); else if (listsOpen.current) { setShowList(false); setShowDrafts(false) } else onClose() },
   })
 
   useEffect(() => { if (initial) { openAt(initial); mark(initial) } }, [initial, mark])
@@ -183,16 +190,19 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
       {pending && pop && (
         <SendBox className="fb-pop" data-feedback-ui style={{ ...pop, maxHeight: `calc(100dvh - ${pop.top}px - var(--sp-3))` }} role="dialog" aria-label={t('피드백 남기기', 'Leave feedback')}
           // ⌘↵는 창 전체에서: Tab으로 유형 단추에 간 뒤에도 등록 (11/19 피드백 09:04)
-          onSend={() => { if (kind && text.trim() && !busy) void save(kind) }}>
+          onSend={() => { if (kind && text.trim() && !busy && !voice.active) void save(kind) }}>
           <div className="fb-pop-head"><div className="fb-target">{targetName(pending.path)}</div><IconButton data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setPending(null)}>{Icon.x}</IconButton></div>
           {pending.snippet && <div className="fb-snippet">“{pending.snippet}”</div>}
-          <ListArea autoFocus value={text} onText={setText} placeholder={t('무엇이 어떤지, 어떻게 되면 좋겠는지 (- 로 목록, Tab 들여쓰기 · ⌘↵ 저장)', 'What is wrong and how it should be (- for a list, Tab to indent · ⌘↵ to save)')}
+          {voice.panel}
+          <ListArea ref={area} hidden={voice.active} localOnly={voice.active} autoFocus value={text} onText={(v) => { voice.clear(); setText(v) }} placeholder={t('무엇이 어떤지, 어떻게 되면 좋겠는지 (- 로 목록, Tab 들여쓰기 · ⌘↵ 저장)', 'What is wrong and how it should be (- for a list, Tab to indent · ⌘↵ to save)')}
             />
+          {voice.result}
           {error && <div className="error-text">{error}</div>}
-          <div className="fb-actions">
+          <div className="fb-actions" hidden={voice.active}>
             <Segmented small className="fb-kind" role="radiogroup" aria-label={t('코멘트 유형', 'Comment type')}>
               {(['수정', '질문', '제안'] as const).map((k) => <button key={k} type="button" role="radio" className={kind === k ? 'on' : ''} aria-checked={kind === k} onClick={() => setKind(k)}>{shown(k)}</button>)}
             </Segmented>
+            {voice.mic}
             <Button primary disabled={!text.trim() || !kind || busy} data-tip={kind ? '⌘↵' : t('유형을 고르면 등록됩니다', 'Choose a type to post')} onClick={() => kind && void save(kind)}>{busy ? t('등록 중…', 'Submitting…') : t('의견 등록', 'Submit')}</Button>
           </div>
         </SendBox>

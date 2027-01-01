@@ -38,6 +38,8 @@ const LOG = z.array(VerdictEntrySchema)
 const NEWS = z.array(z.string())
 /** 판정 기록에 남기는 수 (오래된 것부터 버림) */
 const LOG_MAX = 500
+/** 참가자의 답 하나를 남기고 방장에게 넘기는 길이 (글자). 둘이 다르면 방장이 잘린 답으로 정리한다 */
+const ANSWER_MAX = 8000
 
 export const ROOM_DEFAULT: Saved = {
   host: 'claude-code',
@@ -65,9 +67,9 @@ export function memberPrompt(c: Pick<Stored, 'items'>, me: RoomMember, host: Age
   return [
     `You are ${nameOf(me.agent)}, a member of a group conversation in Emergence Workbench, the user's research workbench app. ${nameOf(host)} is the host: it holds the edit permission and does the work (sub-conversations, files, pull requests).`,
     `Your permission is "${PERM_EN[me.perm]}". You run read-only: do not edit files, write records or run commands that change anything; answer in the room.`,
-    me.perm === 'read' ? 'Answer as a short summary of at most five lines.' : 'Answer briefly and to the point: a second view, a check, or what you would do differently.',
+    me.perm === 'read' ? 'Answer as a short summary of at most five lines.' : 'Give a second view, a check, or what you would do differently. Be concise by default. When the question is complex or the user asks for detail, explain the grounds, counterarguments and alternatives as fully as it needs.',
     'Reply in the language the user writes (usually Korean).',
-    'If you are asked for a judgment or a check (is it right, does it hold, is it safe to merge), start with exactly one line `판정: 맞음 | 틀림 | 모름 — <one-line reason>` (in English: `Verdict: right | wrong | unsure — <reason>`), then at most two short lines. Say 모름 rather than guess. Otherwise answer normally without that line.',
+    'If you are asked for a judgment or a check (is it right, does it hold, is it safe to merge), start with exactly one line `판정: 맞음 | 틀림 | 모름 — <one-line reason>` (in English: `Verdict: right | wrong | unsure — <reason>`), then the rest of your answer. Say 모름 rather than guess. Otherwise answer normally without that line.',
     ...(suggest ? [SUGGEST_GUIDE] : []),
     ...(recent.length ? ['', 'Recent conversation in the room:', ...recent] : []),
     '', from === 'host' ? `${nameOf(host)} (host) asks you:` : 'The user asks you:', q,
@@ -220,7 +222,7 @@ export class RoomChats extends FeedbackCardChats {
       // 답하는 사이 사용자가 권한을 낮췄으면 카드를 열지 않는다: 지금 권한으로 다시 본다
       const text = this.maySuggest(m) ? this.suggest(c, m.agent, answer) : answer
       if (!text) throw new Error(EMPTY())
-      it.text = clip(text, 8000)
+      it.text = clip(text, ANSWER_MAX)
       const v = verdictOf(it.text)
       if (v) it.verdict = v
     } catch (e) {
@@ -296,7 +298,7 @@ export class RoomChats extends FeedbackCardChats {
     this.fed.set(c.id, cut + c.items.length)
     const lines: string[] = []
     for (const it of c.items.slice(from)) {
-      if (it.kind === 'member' && it.text && it.from !== 'host') lines.push(`[${nameOf(it.by)} answered in the room:]\n${clip(it.text, 3000)}`)
+      if (it.kind === 'member' && it.text && it.from !== 'host') lines.push(`[${nameOf(it.by)} answered in the room:]\n${clip(it.text, ANSWER_MAX)}`)
       if (it.kind === 'room') lines.push(`[Room: ${it.by === 'host' ? 'you' : 'the user'} ${it.act === 'rules' ? 'changed the room rules' : `${it.act === 'invite' ? 'invited' : it.act === 'remove' ? 'removed' : 'changed the permission of'} ${it.agent ? nameOf(it.agent) : ''}${it.perm ? ` (${PERM_EN[it.perm]})` : ''}`}]`)
     }
     const r = this.saved

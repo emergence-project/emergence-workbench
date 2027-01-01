@@ -9,6 +9,7 @@ import { NoticeBanners } from '../NoticeBanners'
 import { NoticeText, useNotices } from '../NoticeBell'
 import { LOOSE_NOTES_LABEL } from '../noteKinds'
 import { IconButton } from '../parts/Button'
+import { TitleText } from '../parts/cardParts'
 import type { MoreItem } from '../parts/MoreMenu'
 import { qk } from '../queries'
 import { go, type Route } from '../router'
@@ -47,6 +48,8 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
   const root = isRoot(route), tab = tabOf(route)
   const inner = useInnerName(route)
   const name = !root ? title ?? inner ?? crumbs.at(-1)?.label ?? '' : tab === 'home' ? homeDate() : ROOT_NAME[tab]
+  // 공부 장의 이름에는 수식이 있을 수 있다 (컴퓨터의 장 제목과 같게)
+  const shown = route.page === 'study' ? <TitleText text={name} /> : name
   // 다른 화면으로 가면 시트를 닫는다
   const at = JSON.stringify(route)
   useEffect(() => setOpen(null), [at])
@@ -60,7 +63,7 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
   return (
     <header className={`titlebar ph-bar${root ? ' is-root' : ''}`} data-ui="제목줄">
       {!root && <IconButton data-ui="뒤로" aria-label={t('뒤로', 'Back')} onClick={() => goBack(route)}>{Icon.back}</IconButton>}
-      <b className="ph-bar-name" data-ui="위치 표시" title={name} {...heads}>{name}</b>
+      <b className="ph-bar-name" data-ui="위치 표시" title={name} {...heads}>{shown}</b>
       <ServerLink />
       {root && <PhoneNewScreen />}
       {root ? <>

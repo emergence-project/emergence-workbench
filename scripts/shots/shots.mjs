@@ -296,6 +296,8 @@ try {
     }
     // 받아 둔 글의 목록이 앞 화면의 것(관리자 앱)으로 남지 않게 새로 연다
     if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged|unsure)|entrust-.*|status-text|ask-talk|specs|goal(-.*)?)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
+    // 셋의 주소가 같다: 앞 화면이 펼친 줄을 다시 눌러 접거나, 옆 칸에 연 중앙 대화가 남지 않게 새로 연다
+    if (name === 'docs-spec-unit-central' || name === 'docs-spec-chat') await page.goto('about:blank')
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
     if (name === 'concept-figure-missing') {
@@ -329,7 +331,17 @@ try {
     if (name.startsWith('note-select')) await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
     if (name === 'project-layout' || name === 'project-layout-drag') await page.goto('about:blank')
+    // 사용자 화면처럼 오른쪽 정보 칸을 연다. 앞 화면이 남긴 상태는 찍은 뒤 되돌린다
+    if (name === 'study-home-narrow') {
+      await page.goto(base)
+      await page.evaluate(() => {
+        sessionStorage.setItem('shots-right-side', localStorage.getItem('rw-right-side') ?? '{}')
+        localStorage.setItem('rw-right-side', JSON.stringify({ library: { open: true, mode: 'info' } }))
+      })
+      await page.goto('about:blank')
+    }
     if (name === 'project-fold2') { await page.setViewportSize({ width: 1000, height: options.viewport.height }); await page.goto('about:blank') }
+    if (name === 'study-home-panels') { await page.setViewportSize({ width: 1440, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'project-cards-row') { await page.setViewportSize({ width: 1090, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'agent-work-note-narrow') { await page.setViewportSize({ width: 1100, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'feedback-proposals-narrow') { await page.setViewportSize({ width: 1060, height: options.viewport.height }); await page.goto('about:blank') }
@@ -618,7 +630,8 @@ try {
       }, { rid, done })
       await page.goto('about:blank')
     }
-    if (name === 'agent-panel-review') {
+    if (name === 'agent-review-none') await page.goto('about:blank') // 받아 둔 에이전트 목록을 쓰지 않게 새 문서로
+    if (name === 'agent-panel-review' || name === 'agent-review-none') {
       // 검토 메뉴는 Codex가 깔리고 로그인한 맥에서만 보인다: CI 맥에는 Codex가 없어 에이전트 목록의 Codex만 깔린 것으로 바꾼다
       await page.route(/\/api\/agent-chats\/agents$/, async (route) => {
         const res = await route.fetch()
@@ -1648,6 +1661,14 @@ try {
       await page.locator('[data-ui="방 관리 사람"][data-ui-item="Codex"] [data-ui="방 사람 권한"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 권한 알약에 마우스를 올리지 못함`))
       await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
     }
+    // @로 부른 이름의 칩 (12/31): 모델 메뉴는 저절로 열리지 않는다
+    if (name === 'agent-central-info-call') {
+      await page.locator('[data-ui="에이전트 입력란"] textarea').first().click()
+      await page.keyboard.type('@Codex')
+      await page.keyboard.press('Enter')
+      await page.locator('[data-ui="부른 사람 모델"]').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 고른 이름이 칩이 되지 않음`))
+      if (await page.locator('[data-ui="부른 사람 모델 항목"]').count()) problems.push(`${name}: 고르자마자 모델 메뉴가 열림`)
+    }
     // 넣기 전 논문의 옅은 도구에 마우스를 올린 모습 (12/28): 쓸 수 없는 까닭이 툴팁으로 보인다
     if (name === 'paper-read') {
       await page.locator('[data-ui="PDF 도구 막대"] [data-ui="코멘트 단추"][aria-disabled="true"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 옅은 「기록」에 마우스를 올리지 못함`))
@@ -1656,7 +1677,22 @@ try {
     if (name === 'subjects-papers-cards-phone' && await page.evaluate(() => [...document.querySelectorAll('.pl-cards, .pl-cards *')].some((el) => el.getBoundingClientRect().right > window.innerWidth + 1))) problems.push(`${name}: 카드나 칩이 옆으로 넘친다`)
     for (const at of await bareIcons(page)) problems.push(`${name}: 아이콘이 선 없이 검게 채워짐 (${at}의 svg에 fill · stroke가 없음)`)
     if (name === 'project-cards-row') await page.locator('[data-widget="topics"]').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    if (name === 'study-home-narrow') {
+      // 어느 창 폭에서도 「모든 주제」의 칸 안의 것이 칸을 넘지 않는다 (12/31 피드백). 마지막 폭(1440)으로 찍는다
+      for (const width of [1600, 1300, 1200, 1060, 960, 900, 780, 700, 1440]) {
+        await page.setViewportSize({ width, height: options.viewport.height })
+        await page.waitForTimeout(200)
+        const over = await page.locator('.st-across').evaluate((el) => [...el.children].filter((c) => c.scrollWidth > c.clientWidth).map((c) => c.getAttribute('data-ui')))
+        if (over.length) problems.push(`${name}: 창 ${width}에서 칸을 넘음 (${over.join(', ')})`)
+      }
+      await page.locator('.st-across').evaluate((el) => el.scrollIntoView({ block: 'end' }))
+    }
     await page.screenshot({ path: path.join(out, `${name}.png`) })
+    if (name === 'study-home-narrow') {
+      await page.evaluate(() => localStorage.setItem('rw-right-side', sessionStorage.getItem('shots-right-side') ?? '{}'))
+      await page.setViewportSize(options.viewport)
+      await page.goto('about:blank')
+    }
     // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
     // 찍은 뒤에 본다(펴면 화면이 내려가 그림이 바뀐다). 첫 「더 보기」를 눌러 펴면 그 위젯만 칸 안에서 내리고(끝에서 페이지로 넘기지 않음) 머리줄은 내리는 상자 밖이다. 다시 눌러 접는다
     if (['home', 'home-cards', 'home-memos', 'home-layout-custom', 'project', 'project-fold2', 'project-cards-row', 'project-wide', 'knowledge', 'papers', 'figures'].includes(name)) {
@@ -1741,14 +1777,22 @@ try {
       for (const [table, nth] of /** @type {[string, number][]} */ ([['에이전트 제안 표', 2], ['피드백 표', 1]])) {
         await page.locator(`[data-ui="피드백 갈래"] [role="radio"]:nth-child(${nth})`).click()
         await page.locator(`[data-ui="${table}"] .fbp-row`).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${table}에 줄이 없음`))
-        for (const width of [1060, 900]) {
+        for (const width of [options.viewport.width, 1060, 900]) {
           await page.setViewportSize({ width, height: options.viewport.height })
           await page.waitForTimeout(200)
           const bad = await page.locator(`[data-ui="${table}"]`).evaluate((el) => {
             const seen = (/** @type {Element} */ c) => getComputedStyle(c).visibility !== 'hidden'
             const text = [...el.querySelectorAll('.fbp-cell-text')].filter((c) => !seen(c) || c.getBoundingClientRect().width < 100).length
             const thin = [...el.querySelectorAll('thead th, .fbp-row > td')].filter((c) => seen(c) && c.getBoundingClientRect().width < 20).map((c) => c.textContent)
-            return [...(text ? [`글 칸 ${text}개가 숨거나 좁음`] : []), ...(thin.length ? [`접히지 않은 좁은 칸: ${thin.slice(0, 4).join(' · ')}`] : [])]
+            // 다른 해의 시각은 연도가 붙어 길다 (1/1 피드백: 다음 칸과 겹침). 올해 줄만 있어도 보게 그 줄들의 글을 가장 긴 꼴로 바꿔 잰다
+            const over = [...el.querySelectorAll('.fbp-row > .fbp-when')].filter((c) => {
+              c.classList.add('fbp-when-year')
+              c.textContent = '2020/12/29 13:44'
+              const r = document.createRange()
+              r.selectNodeContents(c)
+              return r.getBoundingClientRect().right > c.getBoundingClientRect().right
+            }).length
+            return [...(text ? [`글 칸 ${text}개가 숨거나 좁음`] : []), ...(thin.length ? [`접히지 않은 좁은 칸: ${thin.slice(0, 4).join(' · ')}`] : []), ...(over ? [`시각 ${over}개가 다음 칸과 겹침`] : [])]
           })
           for (const b of bad) problems.push(`${name}: ${table} (창 ${width}px) — ${b}`)
         }
@@ -1763,6 +1807,8 @@ try {
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
     if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2' || name === 'home-recommend') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name === 'project-fold2' || name === 'project-cards-row' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow' || name === 'subjects-papers-cards-phone') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    // 연 정보 칸과 넓힌 창이 다음 화면에 남지 않게
+    if (name === 'study-home-panels') { await page.setViewportSize(options.viewport); await page.evaluate(() => localStorage.removeItem('rw-right-side')); await page.goto('about:blank') }
     if (name === 'agent-terminal-ended') await page.goto('about:blank') // 다음 화면(agent-terminal)은 새 셸로 시작한다
     if (name === 'agent-central-work-rest') await page.goto('about:blank') // 펼친 목록이 다음 화면에 남지 않게
     if (name === 'project-notes-trash') {
@@ -1801,9 +1847,17 @@ try {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
+    if (name === 'agent-review-none') {
+      // 모두 푼 고름과 바꾼 에이전트 목록이 뒤 화면에 남지 않게
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await page.evaluate(() => localStorage.removeItem('rw-review-by'))
+      await page.goto('about:blank')
+    }
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-task-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    // 부른 이름이 뒤 화면의 중앙 입력란에 쓰다 만 글로 남지 않게 지운다
+    if (name === 'agent-central-info-call') await page.locator('[data-ui="에이전트 입력란"] textarea').first().press('Backspace')
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-moved' || name.startsWith('agent-library-') || name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
@@ -1844,7 +1898,7 @@ try {
     // 주소의 # 뒤만 바꿔 가면 새 요청이 없을 때 networkidle이 오지 않아 다음 화면(agent-mockup-select)에서 멈춘다: 새 문서로 (12/27)
     // 영역 그림(agent-mockup-crop)은 앞 화면과 주소가 같고, 지어낸 말과 모은 댓글을 남긴다: 앞뒤로 새 문서
     if (['feedback-mockup-decide', 'agent-mockup-say', 'agent-mockup-crop'].includes(name)) await page.goto('about:blank')
-    if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-right-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
+    if (name === 'agent-side' || name === 'agent-side-central') { await page.evaluate(() => { localStorage.removeItem('rw-right-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }
   // 폰 (10/30, styles/phone.css): 폭 390의 따로 연 창에서 찍는다. 폰은 사이드바를 닫아 기억하므로 위 화면들과 저장소를 나누지 않는다

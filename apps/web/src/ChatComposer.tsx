@@ -1,4 +1,7 @@
+import { onLocalMac, useVoiceArea } from './VoiceInput'
+import { useDictationEnabled, setDictationEnabled } from './dictation'
 import { useContext, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type Chat, type ChatEffort, type ChatMessageBody, type ChatModel, type ImageIn } from './api'
 import { NextActions } from './NextActions'
@@ -21,7 +24,9 @@ import { useAgentPlace } from './AgentPick'
 import { placeOf, readableHash, screenLine } from './screenView'
 import { fileAttaches, splitFiles, uploadFiles } from './chatFiles'
 import type { UploadTo } from './api/agentChats'
-import type { ComposerRoom } from './CentralRoom'
+import { CallChips, type ComposerRoom } from './CentralRoom'
+import { isCommand, joinCalls, splitCalls, typedCall, type Call } from './roomCalls'
+import { pastesText } from './notePictures'
 import { AgentLogo } from './agentLogos'
 import { ModelPick } from './ModelPick'
 import { agentOf, isClaude } from './agentKind'
@@ -162,23 +167,37 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
   cloud?: boolean
 }) {
   const noTrust = !!hideTrust || !!cloud
-  const [text, setText] = useState(() => (keep && unsent.get(keep)) || '')
+  // 중앙에서 맨 앞에 부른 이름은 칩으로 따로 갖고(12/31), 남기고 보내는 글(full)에는 `@Codex …`로 넣는다 (roomCalls.ts)
+  const read = (v: string) => room?.chips ? splitCalls(v, room.chips.known) : { calls: [], body: v }
+  const [first] = useState(() => read((keep && unsent.get(keep)) || ''))
+  const [text, setText] = useState(first.body)
+  const [calls, setCalls] = useState<Call[]>(first.calls)
+  const full = joinCalls(calls, text)
+  const [callOpen, setCallOpen] = useState<Call | null>(null)
+  const [indent, setIndent] = useState(0)
+  const [scrolled, setScrolled] = useState(false)
+  const addCall = (c: Call) => setCalls((xs) => xs.includes(c) ? xs : [...xs, c])
   const [caret, setCaret] = useState(text.length)
   const [attach, setAttach] = useState<Attach[]>(() => (keep && unsentKit.get(keep)?.attach) || [])
   const [images, setImages] = useState<Picture[]>(() => (keep && unsentKit.get(keep)?.images) || [])
   const kept = useRef(keep)
   /** 두었던 글과 첨부를 이 입력란에 놓는다 */
   const load = () => {
-    const v = (keep && unsent.get(keep)) || '', kit = keep ? unsentKit.get(keep) : undefined
-    setText(v); setCaret(v.length); setAttach(kit?.attach ?? []); setImages(kit?.images ?? []); setOpenChip(null)
+    const v = read((keep && unsent.get(keep)) || ''), kit = keep ? unsentKit.get(keep) : undefined
+    setText(v.body); setCalls(v.calls); setCallOpen(null); setCaret(v.body.length); setAttach(kit?.attach ?? []); setImages(kit?.images ?? []); setOpenChip(null)
   }
   useEffect(() => {
     // 같은 입력란이 다른 대화로 바뀌면 그 대화의 글과 첨부로 바꾼다 (앞 대화의 것은 이미 두었다)
     if (kept.current !== keep) { kept.current = keep; load(); return }
     if (!keep) return
-    if (text.trim()) unsent.set(keep, text); else unsent.delete(keep)
+    if (full.trim()) unsent.set(keep, full); else unsent.delete(keep)
     if (attach.length || images.length) unsentKit.set(keep, { attach, images }); else unsentKit.delete(keep)
-  }, [keep, text, attach, images]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [keep, full, attach, images]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // 방을 받기 전에 그린 입력란: 두었던 글의 이름을 방을 받은 뒤 칩으로 바꾼다
+    const v = read(text)
+    if (!calls.length && v.calls.length) { setText(v.body); setCalls(v.calls); setCaret(v.body.length) }
+  }, [!!room?.chips]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // 없으면 빈 글: 다른 입력란에서 보내 지운 글 (syncDraft)
     const take = (e: Event) => { if (keep && e instanceof CustomEvent && e.detail === keep) load() }
@@ -211,6 +230,10 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
   const [sendAt, setSendAt] = useState<Picked | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
+  const mac = onLocalMac()
+  const voiceOn = useDictationEnabled()
+  const voice = useVoiceArea(box, setText, { keep, disabled: busy || sendLater || !!shooting })
+  const capture = voice.active
   const file = useRef<HTMLInputElement>(null)
   useInbox(rid, (got) => {
     setAttach((a) => [...a, ...got.map((g) => g.a)])
@@ -226,7 +249,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
     if (!fill) return
     // 빼 온 글의 「- 」 목록도 친 글처럼 「• 」로 (12/1, ListArea와 같게)
     // 적던 글이 있으면 지우지 않고 그 뒤에 붙인다 (fillDraft와 같게, 12/22)
-    if (fill.text !== undefined) { const had = text.trim(), next = `${had ? `${had}\n\n` : ''}${markdownToBullets(fill.text)}`; setText(next); setCaret(next.length) }
+    if (fill.text !== undefined) { const had = full.trim(), next = read(`${had ? `${had}\n\n` : ''}${markdownToBullets(fill.text)}`); setText(next.body); setCalls(next.calls); setCaret(next.body.length) }
     // 기다리던 지시를 고칠 때 붙인 것 · 그림도 함께 돌아온다
     if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => attachKey(y) === attachKey(x)))])
     if (fill.images?.length) addPictures(fill.images.map((im, i) => ({ ...im, name: im.name || t(`그림 ${i + 1}`, `Image ${i + 1}`) })))
@@ -262,7 +285,8 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
     } finally { setShooting((n) => n - 1) }
   }
 
-  const focusAt = (at: number) => requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(at, at) })
+  /** 바꾼 글을 바로 그리고 커서를 옮긴다. 다음 프레임까지 미루면 그사이 친 글자가 엉뚱한 자리에 들어간다 (12/31: 「@codex 하나 더」가 「더하나」, listInput.ts applyEdit과 같게) */
+  const focusAt = (at: number) => { flushSync(() => {}); box.current?.focus(); box.current?.setSelectionRange(at, at) }
   const replaceToken = (insert: string) => {
     if (!menu) return
     const v = text.slice(0, menu.start) + insert + text.slice(caret)
@@ -290,10 +314,14 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
     }
     const has = (s: string) => s.toLowerCase().includes(q)
     const out: MenuPick[] = []
-    // 방 사람과 「모두」는 맨 위 (시안 §7-6): 고르면 @이름을 글에 넣는다. @al처럼 다른 이름(@all)으로 찾으면 그 이름을 넣는다
+    // 방 사람과 「모두」는 맨 위 (시안 §7-6): 고르면 지난번 모델 · 노력 그대로 칩이 된다. 모델 메뉴는 칩을 눌러야 열린다 (12/31). 명령(/토론) 뒤에서는 @이름을 글에 넣는다.
+    // @al처럼 다른 이름(@all)으로 찾으면 그 이름을 넣는다
     for (const p of (room?.when?.(text) ?? true) ? room?.people ?? [] : []) {
-      const name = has(p.label) ? p.label : p.aka && has(p.aka) ? p.aka : undefined
-      if (name) out.push({ key: `p:${p.label}`, label: `@${name}`, meta: p.meta, run: () => replaceToken(`@${name} `) })
+      const name = has(p.label) ? p.label : p.aka && has(p.aka) ? p.aka : undefined, call = isCommand(text) ? undefined : p.call
+      if (name) out.push({ key: `p:${p.label}`, label: `@${name}`, meta: p.meta, run: () => {
+        if (!call) return replaceToken(`@${name} `)
+        replaceToken(''); addCall(call)
+      } })
     }
     // 커넥터는 몇 개뿐이라 앞에 둔다 (노트가 많아도 묻히지 않게)
     for (const c of extras?.connectors ?? []) if (has(c.name)) out.push({ key: `c:${c.name}`, label: c.name, meta: ATTACH_NAME.connector, run: () => addAttach({ kind: 'connector', ref: c.name, label: c.name }) })
@@ -317,7 +345,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
   }
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = [...e.clipboardData.files]
-    if (files.length) { e.preventDefault(); void addFiles(files); return }
+    if (files.length && !pastesText(e.clipboardData)) { e.preventDefault(); void addFiles(files); return }
     // 복사한 앱 안 링크는 이름만이 아니라 [이름](#/…)로 (12/23, chatPaste.ts), 「- 」 목록은 친 글처럼 「• 」로 (12/26)
     onListPaste(e, pastedText(e.clipboardData.getData('text/plain'), linksIn(e.clipboardData.getData('text/html')), (r) => ROUTE_NAME[r.page]))
   }
@@ -326,7 +354,8 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
 
   const all = [...(auto && !autoOff ? [auto] : []), ...attach]
   /** rest = 바로 보내는 / 명령일 때만: 보낸 뒤 입력란에 남길 글 (명령 뒤에 적어 둔 글). 명령은 첨부를 읽지 않으므로 첨부도 보내지 않고 그 글과 함께 남긴다 */
-  const submit = async (value = text, rest?: string) => {
+  const submit = async (value = full, rest?: string) => {
+    if (capture) return
     const kit = rest === undefined
     if (kit && shooting) return setSendLater(true)
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
@@ -339,10 +368,11 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
       const ok = await onSubmit({ text: v, view: screenLine(), ...(kit && all.length && { attach: await uploadFiles(all, upTo) }), ...(kit && images.length && { images: images.map(({ type, data, name }) => ({ type, data, name: name.slice(0, 200) })) }) })
       // 새 대화는 보내자마자 그 대화 화면으로 옮겨 가 이 입력란이 먼저 사라진다(setText가 닿지 않는다): 적던 글을 여기서 지운다
       if (ok) {
-        const left = rest ?? ''
-        if (keep) { if (left) unsent.set(keep, left); else unsent.delete(keep); if (kit) unsentKit.delete(keep) }
-        setText(left); setCaret(left.length); setOpenChip(null)
-        if (kit) { setAttach([]); setImages([]) }
+        // 바로 보낸 명령이면 부른 이름도 남은 글과 함께 남긴다
+        const left = rest ?? '', all = joinCalls(kit ? [] : calls, left)
+        if (keep) { if (all) unsent.set(keep, all); else unsent.delete(keep); if (kit) unsentKit.delete(keep) }
+        voice.clear(); setText(left); setCaret(left.length); setOpenChip(null); setCallOpen(null)
+        if (kit) { setAttach([]); setImages([]); setCalls([]) }
       }
     } catch (e) { setFail((e as Error).message) } finally { setBusy(false) }
   }
@@ -356,7 +386,9 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
     if (onMarkKey(e, setText)) { setCaret(e.currentTarget.selectionStart); return }
     if (onListKey(e, setText, { bullets: true })) { setCaret(e.currentTarget.selectionStart); return }
     if (e.key === 'Tab' && e.shiftKey && !noTrust && !room?.plain) { e.preventDefault(); onSettings({ trust: nextTrust(settings.trust, trusts) }); return }
-    if (e.key === 'Escape' && onStop && !text) { e.preventDefault(); onStop(); return }
+    // 글 맨 앞에서 지우면 마지막 칩이 빠진다 (기록 입력란과 같게)
+    if (e.key === 'Backspace' && calls.length && e.currentTarget.selectionStart === 0 && e.currentTarget.selectionEnd === 0) { e.preventDefault(); setCallOpen(null); setCalls(calls.slice(0, -1)); return }
+    if (e.key === 'Escape' && onStop && !full) { e.preventDefault(); onStop(); return }
     sendKey.onKeyDown(e)
   }
   // 입력란 밖(모델 · 권한 고르기 등)으로 옮겨 간 뒤에도 ⌘↵로 보낸다 (11/19 피드백 09:04). 입력란 안은 onKey가 받는다
@@ -370,7 +402,13 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
     setCaret(at + insert.length)
     focusAt(at + insert.length)
   }
-  const stopping = !!onStop && !text.trim() && !attach.length && !images.length
+  /** 글 칸에 적었다. 이름을 끝까지 치고 빈칸을 넣으면 칩으로 바꾼다 (한글 조합 중에는 건드리지 않는다) */
+  const onType = (el: HTMLTextAreaElement, composing: boolean) => {
+    const got = room?.chips && !composing ? typedCall(el.value, el.selectionStart, room.chips.known) : null
+    voice.clear(); setText(got?.body ?? el.value); setCaret(got?.at ?? el.selectionStart); setClosed(null); setCallOpen(null)
+    if (got) { addCall(got.call); focusAt(got.at) }
+  }
+  const stopping = !!onStop && !full.trim() && !attach.length && !images.length
   const shownFail = fail ?? outerFail
 
   const trustName = settings.custom ? CUSTOM_NAME : TRUST_NAME[settings.trust]
@@ -402,7 +440,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
       onRemove={() => { if (own) removeAttach(i); else { setOpenChip(null); setAutoOff(true) } }} />
   }
   return (<>
-    <NextActions chat={actionChat} blocked={!!(text || busy || onStop || shooting || attach.length || images.length)}
+    <NextActions chat={actionChat} blocked={!!(full || busy || onStop || shooting || attach.length || images.length)}
       send={message => void submit(message)} />
     <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>
       {dropping && <div className="ac-drop-hint" data-ui="파일 놓을 곳" aria-hidden><span className="ac-drop-ico">{Icon.clip}</span>{t('놓으면 파일을 붙입니다', 'Drop to attach files')}</div>}
@@ -414,14 +452,16 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
           {peek()}
         </div>
       )}
-      <div className="ac-input">
-        <textarea ref={box} rows={2} value={text} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus}
-          onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setClosed(null) }}
+      {voice.panel}
+      <div className="ac-input" hidden={!!capture}>
+        {calls.length > 0 && <CallChips calls={calls} open={callOpen} setOpen={setCallOpen} hide={scrolled} onWidth={setIndent} onPicked={() => box.current?.focus()} onFail={setFail} />}
+        <textarea ref={box} rows={2} value={text} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus} style={indent ? { textIndent: indent } : undefined}
+          onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)} onChange={(e) => onType(e.target, 'isComposing' in e.nativeEvent && e.nativeEvent.isComposing === true)}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd} onPaste={onPaste} onCopy={onListCopy} onCut={onListCopy} />
         {menu && <CaretMenu box={box} picks={picks} hi={caretMenu.hi} setHi={caretMenu.setHi} command={menu.kind === '/'} ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}
           none={menu.kind === '@' ? (menu.query ? t('맞는 것이 없습니다', 'Nothing matches') : claude ? t('노트 · 주제 · 커넥터 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note, topic or connector name (files from two letters)') : t('노트 · 주제 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note or topic name (files from two letters)')) : t('맞는 명령이 없습니다', 'No matching command')} />}
       </div>
-      {hold && <span className="error-text ac-hint" data-ui="보내지 못하는 까닭">{hold.text}{hold.to && <> <TextButton sm href={href(hold.to)}>{t('API 키 넣기', 'Add an API key')}</TextButton></>}</span>}{shownFail && <span className="error-text ac-hint">{shownFail}</span>}{room?.hint(text)}
+      {hold && <span className="error-text ac-hint" data-ui="보내지 못하는 까닭">{hold.text}{hold.to && <> <TextButton sm href={href(hold.to)}>{t('API 키 넣기', 'Add an API key')}</TextButton></>}</span>}{shownFail && <span className="error-text ac-hint">{shownFail}</span>}{room?.hint(full, calls, setFail)}
       {picking && <ElementPicker title={t('화면 고르기', 'Pick on screen')} hint={t('화면 한 곳을 누르면 보낼 곳을 고릅니다 · Esc 취소', 'Click a part of the screen, then choose where it goes · Esc to cancel')}
         skip=".ac-composer" onPick={(p) => { setPicking(false); setSendAt(p) }} onCancel={() => setPicking(false)} />}
       {sendAt && <PickSendMenu at={sendAt} first="chat" chat onCancel={() => setSendAt(null)} onChoose={(d) => {
@@ -430,7 +470,8 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
         if (d === 'chat') void pickElement(p)
         else window.dispatchEvent(new CustomEvent<PickToFeedback>(PICK_TO_FEEDBACK, { detail: { path: p.path, snippet: p.snippet, x: p.x, y: p.y, route: location.hash || '#/' } }))
       }} />}
-      <div className="ac-compose-row">
+      {voice.result}
+      <div className="ac-compose-row" style={capture ? {display:"none"} : undefined}>
         {/* ＋ 메뉴 (12/2 사용자 「Claude 데스크톱처럼 단순하게」): 아이콘 · 이름 · 있는 단축키만. 화면 고르기는 바로 옆 핀 단추 하나로.
           * 세 묶음 사이에 얇은 줄 (12/26 사용자가 고른 시안 A): 파일과 앱 안의 것 · 지금 화면 · 명령. 고른 글은 그 글 옆의 「대화에 붙이기」로 붙인다 */}
         <PopButton ui="붙이기 버튼" tip={t('추가 — 파일 · 노트 · 명령', 'Add files, notes, commands')} label={<span className="ac-pop-ico">{Icon.plus}</span>}>
@@ -441,6 +482,8 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
               </button>
             )
             return <>
+              {mac && item(Icon.mic, voiceOn ? t('받아쓰기 끄기','Disable dictation') : t('받아쓰기 켜기','Enable dictation'), () => { if (!setDictationEnabled(!voiceOn)) window.alert(t('이 기기에 설정을 저장할 수 없습니다.', 'Cannot save this setting.')) })}
+              {mac && voiceOn && item(Icon.settings,t('받아쓰기 예시 · 마이크 꺼짐','Dictation example · Mic off'),() => voice.start(true))}
               {item(Icon.clip, t('파일 · 그림 올리기', 'Upload files or images'), () => file.current?.click())}
               {(research || filesRid || claude) && item(Icon.pdf, research ? t('노트 · 프로젝트 파일 추가', 'Add notes or project files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
               {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: readableHash(), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }), undefined, true)}
@@ -463,9 +506,10 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
         {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} here={!!upTo?.here} onSettings={onSettings} />}
         </>}
         <span className="sp" />
+        {voice.mic}
         {stopping
           ? <button className="ac-send stop" data-ui="대화 멈추기" data-tip={t('멈추기 (Esc)', 'Stop (Esc)')} aria-label={t('멈추기', 'Stop')} onClick={onStop}><span className="ac-stop-sq" aria-hidden /></button>
-          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || !!hold || (!text.trim() && !attach.length && !images.length && !shooting)} onClick={() => void submit()}>{Icon.up}</button>}
+          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || !!hold || (!full.trim() && !attach.length && !images.length && !shooting)} onClick={() => void submit()}>{Icon.up}</button>}
       </div>
     </div>
   </>)

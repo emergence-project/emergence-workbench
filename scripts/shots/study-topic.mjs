@@ -94,6 +94,51 @@ await caseOf('study-fold', {}, async ({ page, ui, open }) => {
   await ui('위 칸').waitFor()
 })
 
+// 카드의 ⋯: 눌러도 주제가 열리지 않고, 보관하면 현황에서 빠져 목록의 「보관」에 있고, 지운 주제는 되돌리거나 되살린다 (12/31)
+await caseOf('study-shelf', {}, async ({ page, ui, open }) => {
+  const title = 'Shelf sample', made = await api.post('/api/library/study', { data: { title, chapters: ['One'] } })
+  assert(made.ok(), await made.text())
+  const block = page.locator(`[data-ui="공부 주제 블럭"][data-ui-item="${title}"]`), menu = block.locator('[data-ui="공부 주제 메뉴"]')
+  const books = async () => (await (await api.get('/api/library/study')).json()).books.filter((b) => b.title === title)
+  await open('/list')
+  await menu.click()
+  assert.equal(new URL(page.url()).hash, '#/library/study/list')
+  await ui('공부 주제 고치기').click()
+  await ui('공부 주제 고치기 창').getByRole('button', { name: '취소' }).click()
+  await ui('공부 주제 고치기 창').waitFor({ state: 'detached' })
+  assert.equal(new URL(page.url()).hash, '#/library/study/list')
+  await menu.click()
+  await ui('공부 주제 보관').click()
+  await block.waitFor({ state: 'detached' })
+  assert.equal((await books())[0].archived, true)
+  await open('')
+  await ui('공부 현황').getByText('모든 주제', { exact: true }).waitFor()
+  assert.equal(await ui('공부 현황').getByText(title).count(), 0)
+  await open('/list')
+  await ui('공부 보관 칸').click()
+  await page.screenshot({ path: `${out}/shelf.png` })
+  await menu.click()
+  await ui('공부 주제 꺼내기').click()
+  await ui('공부 보관 칸').waitFor({ state: 'detached' })
+  await block.waitFor()
+  // 알림의 되돌리기
+  await menu.click()
+  await ui('공부 주제 지우기').click()
+  await block.waitFor({ state: 'detached' })
+  assert.equal((await books()).length, 0)
+  await page.getByRole('button', { name: '되돌리기' }).last().click()
+  await block.waitFor()
+  // 주제 화면에서 지우면 목록으로 가고, 「지운 주제」에서 되살린다
+  await block.click()
+  await ui('공부 주제 머리').locator('[data-ui="공부 주제 메뉴"]').click()
+  await ui('공부 주제 지우기').click()
+  await ui('지운 주제').getByRole('button').first().click()
+  await page.screenshot({ path: `${out}/trash.png` })
+  await ui('공부 주제 되살리기').first().click()
+  await block.waitFor()
+  assert.equal((await books()).length, 1)
+})
+
 // 이 주제에서 새로 여는 대화는 주제 설명을 함께 보낸다. 보내기 요청은 서버에 가지 않게 막는다
 await caseOf('study-brief', {}, async ({ page, ui, open }) => {
   await open(`/${id}/refs`)
@@ -146,6 +191,20 @@ await caseOf('study-outputs', {}, async ({ page, ui, open }) => {
   await sec.getByText(output.name).first().click()
   await page.waitForURL((u) => u.hash === `#/r/${rid}/outputs/${output.id}`)
   await ui('작업물 탭').waitFor()
+})
+
+// 양쪽 패널을 연 1440 화면에서도 큰 카드 셋이 한 줄이고, 카드가 200px보다 좁아질 폭에서는 둘, 폰에서는 하나다 (12/31 사용자 결정)
+await caseOf('study-cards-row', { viewport: { width: 1440, height: 900 } }, async ({ page, ui, open }) => {
+  await open('')
+  await ui('공부 주제 카드').nth(2).waitFor()
+  await ui('오른쪽 레일').locator('button[data-mode="info"]').click()
+  await page.waitForFunction(() => (document.querySelector('.st-cards')?.clientWidth ?? 752) < 752)
+  // 처음은 패널을 연 그대로 보고, 다음은 카드 자리의 폭을 정해 놓고 본다. 632는 셋이 놓이는 가장 좁은 폭이다
+  for (const [width, row] of [[0, 3], [680, 3], [632, 3], [620, 2], [500, 2], [340, 1]]) {
+    if (width) await ui('공부 현황').evaluate((el, w) => { el.style.width = `${w}px` }, width)
+    const tops = await ui('공부 주제 카드').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    assert.equal(tops.filter((y) => y === tops[0]).length, row, `cards in a row at ${width || 'open panels'}`)
+  }
 })
 
 const SIZES = { wide: { width: 1440, height: 900 }, small: { width: 1200, height: 735 }, narrow: { width: 900, height: 735 }, phone: { width: 390, height: 844 } }

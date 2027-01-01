@@ -154,7 +154,11 @@ export const DEFAULT_SCREENS = [
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
   // 공부 현황 (12/29): 최근 주제 셋 · 다른 주제 · 모든 주제. 예제에 적힌 날은 찍는 날에 맞춰 옮겨 보인다 (study-days.mjs)
   ['study-home', '#/library/study', '공부 현황'],
+  // 본문이 약 680px일 때의 「모든 주제」 (12/31 피드백): 「최근 7일」의 네모가 옆 칸을 넘지 않는다
+  ['study-home-narrow', '#/library/study', '최근 7일'],
   // 주제 목록과 주제 하나 (명세 181): 위의 칸, 왼쪽 목차, 오른쪽은 장 · 설명 · 자료 · 읽을 것과 할 일
+  // 주제 카드의 ⋯: 수정 · 보관 · 삭제 (12/31)
+  ['study-menu', '#/library/study', '공부 주제 보관', '[data-ui="공부 주제 카드"] [data-ui="공부 주제 메뉴"]'],
   ['study-list', '#/library/study/list', '공부 주제 블럭'],
   ['study-recent', '#/library/study', '공부 최근 주제 줄', '공부 목록 줄'],
   ['study', '#/library/study/graph-theory/3', '장 노트'],
@@ -163,6 +167,8 @@ export const DEFAULT_SCREENS = [
   ['study-output-add', '#/library/study/graph-theory/3', '추가할 작업물 줄', '[data-ui="주제 작업물"] .st-sec-h button'],
   ['study-about', '#/library/study/graph-theory/about', '설명 고치기'],
   ['study-refs', '#/library/study/graph-theory/refs', '참고 자료 줄'],
+  // 1440 화면에서 양쪽 패널을 열어도 공부 현황의 큰 카드 셋이 한 줄이다 (12/31, shots.mjs가 창을 넓힌다)
+  ['study-home-panels', '#/library/study', '공부 현황', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['study-plan', '#/library/study/graph-theory/plan', '주제 할 일'],
   ['study-folded', '#/library/study/graph-theory/3', '접은 위 칸', '위 칸 접기'],
   ['study-edit', '#/library/study/graph-theory', '장 고치기 줄', '목차 고치기'],
@@ -235,6 +241,8 @@ export const DEFAULT_SCREENS = [
   ['agent-origin-feedback', '#/agent/{appchat}', '연 곳 열기', '이 대화 칸 버튼'],
   // 노트를 고치고 끝난 대화와 바뀐 곳 패널 (#232). 오른쪽 사이드바 머리줄의 변경사항 단추를 눌러 연다 (11/23, 11/29 머리줄)
   ['agent-changes', '#/agent/{done}', '바뀐 곳', '변경사항 칸 버튼'],
+  // 마지막 검토자까지 푼 검토 칸 (12/31): 「검토하기」가 잠긴다 (Codex가 깔린 것으로 바꾼다, shots.mjs)
+  ['agent-review-none', '#/agent/{done}', '[data-ui="검토하기"]:disabled', ['변경사항 칸 버튼', '[data-ui="검토자 고르기"] input:checked']],
   // 덮어쓴 파일 (12/26): 앱이 남긴 사본 둘(write-copies.mjs)과 하나를 복원한 뒤(되돌리기 알림 · 「복원 전」 줄)
   ['agent-overwritten', '#/agent/{done}', '덮어쓴 파일', '변경사항 칸 버튼'],
   ['agent-overwritten-restored', '#/agent/{done}', '덮어쓴 파일', ['변경사항 칸 버튼', '[data-ui="덮어쓴 파일 줄"]:nth-of-type(2) [data-ui="덮어쓴 파일 복원"]']],
@@ -447,6 +455,8 @@ export const DEFAULT_SCREENS = [
   ['agent-central-info', '#/agent/{central}', '에이전트 관리', '단체방 칸 버튼'],
   // 같은 화면에서 Codex의 권한 알약에 마우스를 올린 모습 (12/26, shots.mjs)
   ['agent-central-info-tip', '#/agent/{central}', '에이전트 관리', '단체방 칸 버튼'],
+  // 입력란에서 @로 Codex를 고른 직후 (12/31 피드백, shots.mjs): 이름이 지난번 모델 · 노력 그대로 칩이 되고, 메뉴는 열리지 않는다
+  ['agent-central-info-call', '#/agent/{central}', '에이전트 관리', '단체방 칸 버튼'],
   // 중앙 새로 시작 (11/30): 「이 대화」 › 모델 · 컨텍스트의 「새로 시작」을 눌러 연 넘길 요약 창 (찍은 뒤 Esc로 닫는다, shots.mjs)
   ['agent-central-fresh', '#/agent/{central}', '[data-ui="넘길 요약"]:not([disabled])', ['이 대화 칸 버튼', '중앙 새로 시작']],
   // 중앙이 길어졌다는 띠 (11/30): 요약 2번 · 142k / 167k인 것처럼 중앙 응답을 바꾸고(shots.mjs), 띠의 「컨텍스트 보기 ›」로 「이 대화」의 모델 · 컨텍스트를 연 모습
@@ -498,6 +508,8 @@ export const DEFAULT_SCREENS = [
   // 어느 화면에서나 오른쪽 사이드바의 에이전트 (11/16): 설정 화면에서 사이드바를 열면 맨 위 「중앙」, 최근 대화, 중앙에게 말하는 입력란.
   // 소개는 11/24부터 자기 오른쪽 사이드바(이력 · 수정 | 에이전트)라 설정에서 찍는다
   ['agent-side', '#/settings', '에이전트 사이드바', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  // 사이드바에서 연 중앙 대화의 머리줄 (12/31 피드백: 「프로젝트 만들기」 단추를 뺌). 중앙이 생긴 뒤에 찍는다
+  ['agent-side-central', '#/settings', '[data-ui="에이전트 패널"] [data-ui="대화 줄들"]', ['[data-ui="오른쪽 레일"] button[data-mode="agent"]', '중앙 대화 줄']],
   // 오른쪽 사이드바 입력란의 보낼 곳 칩 메뉴 (11/30 시안 3절 안 A: 중앙에게 · 이 화면에서 새 대화)
   ['agent-side-dest', '#/settings', '보낼 곳 항목', ['[data-ui="오른쪽 레일"] button[data-mode="agent"]', '보낼 곳']],
   // 모든 화면의 같은 레일 (12/27): 고른 것이 없는 화면의 정보(그 화면의 설명)와 대화를 연 화면의 에이전트 칸
@@ -535,6 +547,8 @@ export const DEFAULT_SCREENS = [
   // 고르기는 표시만 한다 (피드백 2026-12-27 14:08): 셋 이상은 고른 것만 자세히, 여럿 고르기는 체크 칸, 질문은 누르면 나오는 입력란
   ['docs-ask-open', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q2', '선택지 고르기', '[data-ui="선택지 고르기"]:nth-of-type(1):not(.on)'],
   ['docs-ask-multi', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q3', '선택지 고르기', ['[data-ui="선택지 고르기"]:nth-of-type(1):not(.on)', '[data-ui="선택지 고르기"]:nth-of-type(2):not(.on)']],
+  // 직접 쓴 답은 공개되지 않는다는 줄 (12/31)
+  ['docs-ask-own', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '직접 쓰기', '[data-ui="직접 쓰기"]'],
   ['docs-ask-talk', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '질문 쓰기', '[data-ui="에이전트에게 질문"]'],
   ['docs-specs', '#/docs/specs', '명세 상자'],
   ['docs-specs-agent', '#/docs/specs', '맡은 에이전트 묶음', '[data-ui="정렬"]=agent'],
@@ -562,7 +576,7 @@ export const DEFAULT_SCREENS = [
   ['docs-ask-change', '#/docs/doc/.agents%2Fspecs%2F18-row-height.md', '바꾸지 않기', '[data-ui="답 바꾸기"]'],
   ['docs-spec-answer', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '답 쓰기', '[data-ui="직접 쓰기"]'],
   ['docs-approve-again','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용'],
-  ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
+  ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '물을 대화', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="에이전트에게 묻기"]']],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
   ['docs-spec-no', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
@@ -570,8 +584,10 @@ export const DEFAULT_SCREENS = [
   ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', ['[data-ui="오른쪽 레일"] button[data-mode="info"]', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]']],
   // 승인한 명세의 진행과 판단 (명세 133 PR 7): 정할 것 · 진행 · 에이전트가 정한 것, 다르게 정하기
   ['docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
-  // 진행 줄의 「앱 개발 대화로 묻기」는 오른쪽 에이전트 칸에서 열린다 (12/27 피드백). 하단 시트에는 「에이전트 패널」이 없다
-  ['docs-spec-unit-ask', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', ['[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]', '[data-ui="앱 개발 대화로 묻기"]']],
+  // 진행 줄의 「에이전트에게 묻기」 › 「새 앱 개발 대화」는 오른쪽 에이전트 칸에서 열린다 (12/27 피드백). 하단 시트에는 「에이전트 패널」이 없다
+  ['docs-spec-unit-ask', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', ['[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]', '에이전트에게 묻기', '앱 개발 대화로 묻기']],
+  // 같은 메뉴의 「중앙」: 고른 줄이 붙은 중앙의 입력란 (12/31 피드백)
+  ['docs-spec-unit-central', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '첨부 칩', ['[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]', '에이전트에게 묻기', '중앙에 묻기']],
   // 글 옆의 「에이전트 대화」 (명세 133 PR 4): 맡은 앱 안 대화, 맡은 이가 없으면 이 글을 붙인 새 대화, 앱 밖이 맡은 멈춘 명세
   ['docs-spec-chat', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   ['docs-spec-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '새 대화', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],

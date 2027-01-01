@@ -75,6 +75,19 @@ describe('하던 대화를 클라우드로 올리기', () => {
     expect(text).not.toContain('한 일과 남은 일을 정리합니다')
   })
 
+  it('공개 명세에 물음의 원문이 있으면 app_submit도 클라우드로 올리기도 하지 않는다 (specAskGuard.ts)', async () => {
+    const chats = make(), id = await open(chats), submit = vi.spyOn(chats['deps'].app!, 'submit')
+    chats.specTalks = { ask: () => ({ line: '', shared: true }), entry: () => undefined }
+    const file = path.join(chats['chats'].get(id)!.worktree!, '.agents/specs/200-x.md')
+    fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, '# 200 보기\n\n**정할 것.**\n- Q1. 무엇으로 할까요?\n')
+    await expect(chats.appSubmit(id, { title: '보기', body: '' })).rejects.toThrow('spec_ask')
+    await chats.cloudCard(id, START)
+    await vi.waitFor(() => expect(errors(chats.get(id).items).join()).toContain('spec_ask'))
+    expect([submit.mock.calls.length, lifts.length]).toEqual([0, 0])
+    fs.rmSync(file); await chats.appSubmit(id, { title: '보기', body: '' })
+    expect(submit).toHaveBeenCalledTimes(1)
+  })
+
   it('자리가 다 찼어도 정리하는 차례는 줄 서지 않는다. 돈 적이 있고 지금 줄 선 대화도 올린다', async () => {
     const chats = make(1), a = await open(chats, '[hold] 첫째'), b = chats.create({ rid: APP_RID, text: '[hold] 둘째' }, { typed: true }).id
     await chats.cloudCard(a, START)

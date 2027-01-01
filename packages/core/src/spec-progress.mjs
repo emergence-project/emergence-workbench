@@ -241,10 +241,12 @@ export function branchOnly(branchText, baseText, mainText) {
   const differs = (read, same) => { const main = read(mainText), now = read(branchText); return read(baseText).some((o) => { const at = (l) => l.find((x) => x.id === o.id); return !same(o, at(now)) && !same(at(main), at(now)) }) }
   const json = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const main = changedAfterApproval(mainText, branchText)
+  // 토의를 떼어 둔 물음에 답하면 그 줄의 글이 결과로 바뀐다 (spec-talk.ts): 물음을 바꾼 것이 아니라 답한 것이다
+  const answered = (a, b) => ({ ...b, answer: null, ...(a.talk && b.talk && { text: a.text }) })
   return {
     questions: fresh(asks), judgments: fresh(specJudgments),
     changed: baseText === null ? null : [...changedAfterApproval(baseText, branchText).filter((n) => main.includes(n)),
-      ...(differs(asks, (a, b) => json(a, a && b && !a.answer ? { ...b, answer: null } : b)) ? ['정할 것'] : []), ...(differs(specJudgments, json) ? ['판단'] : [])],
+      ...(differs(asks, (a, b) => json(a, a && b && !a.answer ? answered(a, b) : b)) ? ['정할 것'] : []), ...(differs(specJudgments, json) ? ['판단'] : [])],
   }
 }
 /** 브랜치에만 있는 물음의 id: 두 브랜치가 같은 번호를 써도 갈린다. 번호는 마지막 # 뒤다 */

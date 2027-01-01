@@ -8,9 +8,12 @@ import { InfoOrAgent } from './AgentSide'
 import { studyApi, type StudyBook, type StudyState } from './api'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { TitleText } from './parts/cardParts'
 import { Banner } from './parts/Banner'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { cx } from './parts/cx'
+import { MoreMenu } from './parts/MoreMenu'
+import { Tag } from './parts/Tag'
 import { usePhone } from './phoneLayout'
 import { useScreenBar } from './phone/screen'
 import { go, type StudyView } from './router'
@@ -18,6 +21,7 @@ import { ScreenInfo } from './ScreenInfo'
 import { store } from './store'
 import { AddLine, Bar, Mark, percent } from './StudyParts'
 import { startTalk, studyChanged, useStudyChanged, useStudyTalks } from './studyData'
+import { topicItems } from './StudyActions'
 import { OutlineDialog, TopicDialog } from './StudyDialogs'
 import { AdjustView, TalkPanel } from './StudyTalk'
 import { AboutView, ChapterView, ItemRow, PlanView, RefsView, type TopicActs } from './StudyViews'
@@ -25,6 +29,8 @@ import { chapterBody, chapterName, dayName, dueLeft, dueName, groupsOf, itemsOf,
 
 const FOLD_KEY = 'rw-study-top-folded'
 const VIEW_NAME: Record<StudyView, string> = { about: t('주제 설명', 'About this topic'), refs: t('참고 자료', 'References'), plan: t('읽을 것과 할 일', 'Reading and to-dos'), outline: t('목차 조율', 'Adjust the outline') }
+/** 이 주제를 지운 뒤 가는 곳 */
+const leave = () => go({ page: 'study', list: true })
 /** 위의 칸에 보이는 남은 것의 수 */
 const TOP = 2
 
@@ -57,7 +63,7 @@ export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: stri
   const openChapter = (i: number) => go({ page: 'study', book: id, chapter: i + 1 })
   const openView = (v: StudyView) => go({ page: 'study', book: id, view: v })
   const title = !book ? '' : !detail ? book.title : typeof sel === 'number' ? book.chapters[sel]!.title : VIEW_NAME[sel]
-  useScreenBar(phone && book ? { title, items: detail ? [] : [{ label: t('이름 · 날짜 수정', 'Edit name and date'), ui: '공부 주제 고치기', onClick: () => setDialog('edit') }] } : null)
+  useScreenBar(phone && book ? { title, items: detail ? [] : [{ label: t('이름 · 날짜 수정', 'Edit name and date'), ui: '공부 주제 고치기', onClick: () => setDialog('edit') }, ...topicItems(book, leave)] } : null)
 
   if (error && !book) return <div className="st-main"><Banner danger>{t(`읽지 못했습니다: ${error}`, `Could not read: ${error}`)}</Banner></div>
   if (!book) return <div className="st-main"><div className="cn-loading">{t('읽는 중…', 'Reading…')}</div></div>
@@ -127,8 +133,9 @@ function Head({ book, phone, folded, onFold, onEdit }: { book: StudyBook; phone:
   return (
     <header className="st-head" data-ui="공부 주제 머리">
       {/* 폰은 상단바가 제목이고, 고치기는 상단바의 ⋯에 있다 */}
-      {!phone && <h2 className="st-h st-book-h"><span className="st-h-name">{book.title}</span><span className="sp" />
-        <IconButton data-ui="공부 주제 고치기" data-tip={t('이름 · 날짜 수정', 'Edit name and date')} aria-label={t('이름 · 날짜 수정', 'Edit name and date')} onClick={onEdit}>{Icon.pencil}</IconButton></h2>}
+      {!phone && <h2 className="st-h st-book-h"><span className="st-h-name">{book.title}</span>{book.archived && <Tag>{t('보관', 'Archived')}</Tag>}<span className="sp" />
+        <IconButton data-ui="공부 주제 고치기" data-tip={t('이름 · 날짜 수정', 'Edit name and date')} aria-label={t('이름 · 날짜 수정', 'Edit name and date')} onClick={onEdit}>{Icon.pencil}</IconButton>
+        <MoreMenu ui="공부 주제 메뉴" tip={t('보관 · 삭제', 'Archive, delete')} items={topicItems(book, leave)} /></h2>}
       {book.summary ? <p className="st-sum">{book.summary}</p> : <TextButton sm muted className="st-sum-add" onClick={onEdit}>＋ {t('설명 적기', 'Describe this topic')}</TextButton>}
       {n > 0 && <div className="st-meta">
         <span className="st-prog"><Bar value={percent(done, n)} />{t(`${done}/${n}장`, `${done}/${n} ch.`)}</span>
@@ -149,13 +156,13 @@ function Top({ book, at, groups, folded, sel, acts, onResume }: { book: StudyBoo
   const button = now && <Button primary sm={folded} className="st-resume" data-ui="다음 장 열기" onClick={onResume}>{Icon.play}{now.state === '읽는 중' ? t('이어서 하기', 'Continue') : t('시작하기', 'Start')}</Button>
   const all = t('모든 장을 마쳤습니다', 'All chapters are finished')
   if (folded) return (
-    <div className="st-slim" data-ui="접은 위 칸"><span className="muted">{t('다음에 할 것', 'Up next')}</span><b title={now?.title}>{now ? nameAt(at) : all}</b><span className="sp" />
+    <div className="st-slim" data-ui="접은 위 칸"><span className="muted">{t('다음에 할 것', 'Up next')}</span><b title={now?.title}>{now ? <TitleText text={nameAt(at)} /> : all}</b><span className="sp" />
       {lists.map(([k, , name]) => <TextButton key={k} on={sel === 'plan'} onClick={() => acts.openView('plan')}>{name} <span className="muted">{itemsOf(book, k).filter((x) => !x.x.done).length}</span></TextButton>)}{button}</div>)
   return (
     <div className="st-top" data-ui="위 칸">
       <section className="st-tile next" data-ui="다음에 할 것"><span className="st-tile-h"><b>{t('다음에 할 것', 'Up next')}</b></span>
-        {now ? <><b className="st-next" title={now.title}>{nameAt(at)}</b><p>{whyOf(now)}</p>
-          <span className="st-next-foot">{next >= 0 ? <small title={book.chapters[next]!.title}>{t('그다음', 'Then')} {nameAt(next)}</small> : <span className="sp" />}{button}</span></>
+        {now ? <><b className="st-next" title={now.title}><TitleText text={nameAt(at)} /></b><p>{whyOf(now)}</p>
+          <span className="st-next-foot">{next >= 0 ? <small title={book.chapters[next]!.title}>{t('그다음', 'Then')} <TitleText text={nameAt(next)} /></small> : <span className="sp" />}{button}</span></>
           : book.chapters.length ? <><b className="st-next">{all}</b><p>{t('남은 읽을 것과 할 일을 정리합니다.', 'Wrap up what is left to read and do.')}</p></>
             : <><b className="st-next">{t('목차 정하기', 'Set the outline')}</b><p>{t('공부할 범위를 정하면 다음에 할 것을 안내합니다.', 'Once the scope is set, the next step shows here.')}</p></>}
       </section>
@@ -193,7 +200,7 @@ function Outline({ book, groups, at, sel, acts, tuning, onEdit }: { book: StudyB
               <b title={g.name}>{g.name ? `${gi + 1}. ${g.name}` : t('과목 없음', 'No part')}</b><span className="st-n">{g.chapters.filter((x) => x.c.state === '끝').length}/{g.chapters.length}</span></button>}
             {shown && g.chapters.map(({ c, at: i, no }) => (
               <button key={i} type="button" className={cx('st-row', many && 'in', sel === i && 'on')} aria-current={sel === i ? 'page' : undefined} title={c.title} data-ui="장 줄" data-ui-item={c.title} onClick={() => acts.open(i)}>
-                <Mark state={c.state} /><span className="st-title">{chapterName(c.title, no)}</span>{c.state === '끝' && lastOf([c]) && <span className="st-n">{dayName(lastOf([c])!)}</span>}</button>))}
+                <Mark state={c.state} /><span className="st-title"><TitleText text={chapterName(c.title, no)} /></span>{c.state === '끝' && lastOf([c]) && <span className="st-n">{dayName(lastOf([c])!)}</span>}</button>))}
           </div> })}
       </div>
       {book.chapters.length > 0 && <footer className="st-outline-f">{tuning === 'card' && <span className="turn-dot" aria-hidden />}<Button sm data-ui="목차 조율" disabled={acts.busy} onClick={acts.tune}>{tuning === 'card' ? t('목차 제안 보기', 'See the proposal') : tuning ? t('목차 조율 이어서 하기', 'Continue adjusting') : t('에이전트와 목차 조율', 'Adjust with an agent')}</Button></footer>}

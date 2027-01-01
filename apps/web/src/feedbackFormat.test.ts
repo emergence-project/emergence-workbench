@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { feedbackSummary, feedbackWhen, hideSecrets, ISSUE_URL_MAX, issueDraft, issueDraftUrl, issueUrl, shortRoute, whenOf, type Hidden } from './feedbackFormat'
+import { feedbackSummary, feedbackWhen, hideSecrets, ISSUE_URL_MAX, issueDraft, issueDraftUrl, issueUrl, shortRoute, whenCell, whenOf, type Hidden } from './feedbackFormat'
 
 describe('feedbackSummary', () => {
   it('separates every list item, including nested and numbered items', () => {
@@ -18,6 +18,11 @@ describe('feedbackWhen', () => {
     expect(feedbackWhen('2026-10-04', '09:30', 2026)).toBe('10/4 09:30')
     expect(feedbackWhen('2025-10-04', '09:30', 2026)).toBe('2025/10/4 09:30')
     expect(feedbackWhen('2027-01-01', '00:00', 2026)).toBe('2027/1/1 00:00')
+  })
+
+  it('marks a table cell whose time carries the year, so the column makes room for it', () => {
+    expect(whenCell('2026-12-29', '13:44', 2027)).toEqual({ className: 'mono fbp-when fbp-when-year', children: '2026/12/29 13:44' })
+    expect(whenCell('2027-01-01', '01:29', 2027)).toEqual({ className: 'mono fbp-when', children: '1/1 01:29' })
   })
 
   it('shows a stored stamp and a conversation time (ISO) in the same form', () => {

@@ -20,7 +20,7 @@ const run = (t, command) => new Promise((ok) => {
 async function tool(t, command, free) {
   const id = 'c' + ++seq, base = { toolCallId: id, kind: 'execute', title: command, rawInput: { command } }
   if (free) { // 격리에 든 Codex처럼 묻지 않고 돌린다
-    up({ sessionUpdate: 'tool_call', ...base })
+    up({ sessionUpdate: 'tool_call', ...base, ...(kind === 'gemini' && { status: 'in_progress' }) })
     if (kind === 'grok') up({ sessionUpdate: 'tool_call_update', toolCallId: id, status: 'in_progress', rawInput: { command } })
     const out = await run(t, command)
     if (!t.over) up({ sessionUpdate: 'tool_call_update', toolCallId: id, status: 'completed' })
@@ -61,7 +61,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
   const m = JSON.parse(l), reply = (result) => send({ id: m.id, result })
   if (!m.method) { asks.get(m.id)?.(m.result); asks.delete(m.id); return }
   if (m.method === 'initialize') return reply({ protocolVersion: 1, agentCapabilities: { loadSession: true, mcpCapabilities: { http: true }, promptCapabilities: { image: true } }, _meta: { steering: { supported: kind === 'codex' } } })
-  if (m.method === 'session/new' || m.method === 'session/load') { log({ open: m.method }); cwd = m.params.cwd; mcp = m.params.mcpServers[0]?.url; if (plugin > 0) setTimeout(() => fs.writeFileSync(path.join(process.argv[plugin + 1], 'on'), ''), 100); return reply({ sessionId: 's' }) }
+  if (m.method === 'session/new' || m.method === 'session/load') { log({ open: m.method }); cwd = m.params.cwd; mcp = m.params.mcpServers[0]?.url; if (plugin > 0) setTimeout(() => fs.writeFileSync(path.join(process.argv[plugin + 1], 'on'), ''), 100); return reply({ sessionId: 's', ...(kind === 'gemini' && { modes: { currentModeId: 'default', availableModes: [{ id: 'default' }, { id: 'yolo' }] } }) }) }
   if (m.method === 'session/cancel') return turn && over(turn, 'cancelled')
   if (m.method === '_session/steering' || m.method === '_x.ai/interject') {
     if (!turn) return reply(kind === 'grok' ? { result: { status: 'queued' } } : { outcome: 'promptRequired' })

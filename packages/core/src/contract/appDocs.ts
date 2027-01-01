@@ -11,7 +11,17 @@ import { AskOption } from './devStatus.js'
 const nullable = z.string().nullable()
 const Words = z.object({ ko: z.string(), en: z.string().optional() }).strict()
 
-const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(AskOption), multi: z.boolean().optional(), recommended: z.array(z.string()).optional() }).strict()
+const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(AskOption), multi: z.boolean().optional(), recommended: z.array(z.string()).optional(), talk: z.literal(true).optional() }).strict()
+/** 앱 고치기 대화가 명세의 물음을 적는다 (spec_ask, 서버 specTalks.ts): 원문은 개인 저장소에 두고, 공개 명세에 넣을 한 줄을 돌려준다 */
+const said = (max: number) => z.string().trim().min(1).max(max)
+export const SpecAskBody = z.object({
+  path: z.string().regex(/^\.agents\/(?:specs|goals)\/[^/\\]+\.md$/), id: z.string().regex(/^Q\d{1,3}$/), /** 앞의 이름: 명세의 이름을 바꿨으면 그 원문과 답을 새 이름으로 잇는다. 이때 question은 적지 않는다 */ moved_from: z.string().regex(/^\.agents\/(?:specs|goals)\/(?:archive\/)?[^/\\]+\.md$/).optional(), question: said(400).optional(), background: said(1200).optional(),
+  multi: z.boolean().optional(), recommended: z.array(said(200)).max(20).optional(),
+  options: z.array(z.object({ name: said(200), text: said(600).optional(), pros: said(400).optional(), cons: said(400).optional(), effect: said(400).optional() }).strict()).max(40).optional(),
+}).strict()
+export type SpecAskBody = z.infer<typeof SpecAskBody>
+export const SpecAsked = z.object({ line: z.string(), /** 개인 저장소에 두는가. 없으면 이 컴퓨터에만 있다 */ shared: z.boolean() }).strict()
+export type SpecAsked = z.infer<typeof SpecAsked>
 const Judgment: z.ZodType<SpecJudgment> = z.object({
   id: z.string(), text: z.string(), decided: nullable, grounds: z.array(z.object({ name: z.string(), to: z.string() }).strict()), changed: z.array(z.object({ on: z.string(), words: z.string() }).strict()), mine: z.boolean(),
 }).strict()

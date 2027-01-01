@@ -4,6 +4,7 @@ import type { StudyBookRow } from './api'
 import { isoDay } from './format'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { TitleText } from './parts/cardParts'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Card } from './parts/Card'
 import { Empty } from './parts/Empty'
@@ -13,7 +14,8 @@ import { usePhone } from './phoneLayout'
 import { go, type StudyView } from './router'
 import { SideTabs } from './SectionToc'
 import { store } from './store'
-import { countOf, GoOn, Mark, Mono, monoColors, Steps } from './StudyParts'
+import { TopicActions } from './StudyActions'
+import { countOf, Mark, Mono, monoColors, Steps } from './StudyParts'
 import { studyChanged, useStudyBooks, useStudyTalks } from './studyData'
 import { NewTopicDialog } from './StudyDialogs'
 import { StudyList } from './StudyList'
@@ -33,10 +35,11 @@ const RECENT = 5
 
 /** 공부의 왼쪽 사이드바 (명세 181): 「목록」을 누르면 목록이 열리고 최근 주제가 펼쳐진다. 목록에서 다시 누르면 접힌다 */
 export function StudySide({ book, list, draft }: { book?: string; list?: boolean; draft?: string }) {
-  const topics = topicsOf(useStudyBooks().books ?? [])
+  const all = topicsOf(useStudyBooks().books ?? []), topics = all.filter((x) => !x.b.archived)
   const [open, setOpenState] = useState(() => store.get('rw-study-recent', false))
   const setOpen = (v: boolean) => { setOpenState(v); store.set('rw-study-recent', v) }
-  const recent = topics.filter((x, i) => (i < RECENT && x.last) || x.b.id === book)
+  // 보관한 주제는 열어 둔 동안만 보인다
+  const recent = all.filter((x) => x.b.id === book || (x.last && topics.indexOf(x) >= 0 && topics.indexOf(x) < RECENT))
   // 에이전트와 정하는 중인 새 주제. 만들기 전이라 수에는 세지 않는다
   const drafts = (useStudyTalks() ?? []).filter((x) => !x.book), shown = open || !!draft
   return (
@@ -85,13 +88,15 @@ function Overview({ onAdd }: { onAdd(): void }) {
   const { books, enabled } = useStudyBooks(), phone = usePhone()
   if (!enabled) return <Empty>{t('지식 라이브러리를 정하면 쓸 수 있습니다.', 'Available once a knowledge library is set.')}</Empty>
   if (!books) return <div className="cn-loading">{t('읽는 중…', 'Reading…')}</div>
-  const topics = topicsOf(books), colors = monoColors(books), rest = topics.slice(BIG)
+  // 보관한 주제는 현황에서 뺀다: 카드와 「모든 주제」의 셈 모두 (12/31)
+  const topics = topicsOf(books.filter((b) => !b.archived)), colors = monoColors(books), rest = topics.slice(BIG)
   return (
     <section className="st-over" data-ui="공부 현황">
       <h2 className="st-h">{!phone && t('공부 현황', 'Study overview')}<span className="sp" />
         {/* 폰의 머리줄에는 새로 만들기 ＋가 이미 있어, 여기는 이름을 적는다 */}
         {phone ? <Button data-ui="공부 주제 더하기" onClick={onAdd}>＋ {t('주제', 'Topic')}</Button> : <IconButton data-ui="공부 주제 더하기" data-tip={t('주제 추가', 'Add a topic')} aria-label={t('주제 추가', 'Add a topic')} onClick={onAdd}>{Icon.plus}</IconButton>}</h2>
-      {topics.length === 0 ? <Empty>{t('아직 공부할 것이 없습니다. 위의 ＋로 더합니다.', 'Nothing to study yet. Add something with ＋ above.')}</Empty> : <>
+      {topics.length === 0 && books.length > 0 ? <Empty>{t('모든 주제를 보관했습니다.', 'Every topic is archived.')} <TextButton data-ui="공부 주제 목록 열기" onClick={() => go({ page: 'study', list: true })}>{t('목록 보기', 'Open the list')}</TextButton></Empty>
+        : topics.length === 0 ? <Empty>{t('아직 공부할 것이 없습니다. 위의 ＋로 더합니다.', 'Nothing to study yet. Add something with ＋ above.')}</Empty> : <>
         <div className="st-cards">{topics.slice(0, BIG).map((x) => <TopicCard key={x.b.id} x={x} colors={colors} />)}</div>
         {rest.length > 0 && <>
           <h3 className="st-over-h">{t('다른 주제', 'Other topics')} <span>{rest.length}</span></h3>
@@ -119,14 +124,14 @@ function TopicCard({ x: { b, last }, colors }: CardProps) {
     <Card className="st-topic" link data-ui="공부 주제 카드" data-ui-item={b.title} onClick={() => openTopic(b)}>
       <div className="st-cell">
         <div className="st-topic-h"><Mono b={b} colors={colors} /><span className="st-two"><TopicName b={b} />
-          <span className="st-sub">{rest >= STALE_DAYS ? <Tag>{t(`${Math.floor(rest / 7)}주째 멈춤`, `Paused ${Math.floor(rest / 7)} weeks`)}</Tag> : [last && dayName(last), b.due && dueName(b.due)].filter(Boolean).join(' · ')}</span></span><GoOn b={b} /></div>
+          <span className="st-sub">{rest >= STALE_DAYS ? <Tag>{t(`${Math.floor(rest / 7)}주째 멈춤`, `Paused ${Math.floor(rest / 7)} weeks`)}</Tag> : [last && dayName(last), b.due && dueName(b.due)].filter(Boolean).join(' · ')}</span></span><TopicActions b={b} /></div>
         <span className="st-steps-row"><Steps parts={b.parts} max={STEPS} /><span>{countOf(b)}</span></span>
       </div>
-      <div className="st-cell"><span className="st-cap">{t('지금', 'Now')}</span>{now ? <b className="st-now" title={now.title}>{now.title}</b> : none(b.parts.length ? t('모두 공부했습니다.', 'All studied.') : t('장이 없습니다.', 'No chapters.'))}</div>
+      <div className="st-cell"><span className="st-cap">{t('지금', 'Now')}</span>{now ? <b className="st-now" title={now.title}><TitleText text={now.title} /></b> : none(b.parts.length ? t('모두 공부했습니다.', 'All studied.') : t('장이 없습니다.', 'No chapters.'))}</div>
       <div className="st-cell"><span className="st-cap">{t('다음에 공부할 것', 'Up next')}</span>
-        {next.length === 0 ? none(t('없음', 'None')) : next.slice(0, 2).map((p, i) => <span key={i} className="st-item"><Mark state="아직" /><span className="st-title" title={p.title}>{p.title}</span></span>)}</div>
+        {next.length === 0 ? none(t('없음', 'None')) : next.slice(0, 2).map((p, i) => <span key={i} className="st-item"><Mark state="아직" /><span className="st-title" title={p.title}><TitleText text={p.title} /></span></span>)}</div>
       <div className="st-cell"><span className="st-cap">{t('공부한 것', 'Studied')}</span>
-        {done.length === 0 ? none(t('없음', 'None')) : done.slice(0, 2).map((p, i) => <span key={i} className="st-item done"><Mark state="끝" /><span className="st-title" title={p.title}>{p.title}</span>{lastDay(p) && <em>{dayName(lastDay(p)!)}</em>}</span>)}</div>
+        {done.length === 0 ? none(t('없음', 'None')) : done.slice(0, 2).map((p, i) => <span key={i} className="st-item done"><Mark state="끝" /><span className="st-title" title={p.title}><TitleText text={p.title} /></span>{lastDay(p) && <em>{dayName(lastDay(p)!)}</em>}</span>)}</div>
     </Card>
   )
 }
@@ -135,7 +140,7 @@ function TopicMini({ x: { b, last }, colors }: CardProps) {
   return (
     <Card className="st-mini" link data-ui="공부 작은 주제 카드" data-ui-item={b.title} onClick={() => openTopic(b)}>
       <div className="st-topic-h"><Mono b={b} colors={colors} /><span className="st-two"><TopicName b={b} />
-        <span className="st-sub">{b.parts.length > 0 && <Steps parts={b.parts} max={MINI_STEPS} />}{b.parts.length === 0 ? t('장이 없습니다.', 'No chapters.') : [countOf(b), last ? dayName(last) : b.parts.every((p) => p.state === '아직') ? t('시작 전', 'Not started') : ''].filter(Boolean).join(' · ')}</span></span><GoOn b={b} /></div>
+        <span className="st-sub">{b.parts.length > 0 && <Steps parts={b.parts} max={MINI_STEPS} />}{b.parts.length === 0 ? t('장이 없습니다.', 'No chapters.') : [countOf(b), last ? dayName(last) : b.parts.every((p) => p.state === '아직') ? t('시작 전', 'Not started') : ''].filter(Boolean).join(' · ')}</span></span><TopicActions b={b} /></div>
     </Card>
   )
 }
@@ -167,7 +172,7 @@ function Rows({ ui, name, rows }: { ui: string; name: string; rows: Left[] }) {
     <div data-ui={ui}><span className="st-cap">{name} {rows.length}</span>
       {rows.length === 0 && <span className="st-none">{t('없음', 'None')}</span>}
       {(all ? rows : rows.slice(0, ACROSS)).map(({ b, no, text }, i) => (
-        <button key={i} type="button" className="st-over-row" title={text} onClick={() => go({ page: 'study', book: b.id, ...(no ? { chapter: no } : { view: 'plan' }) })}><span className="st-title">{text}</span><em>{b.title}</em></button>))}
+        <button key={i} type="button" className="st-over-row" title={text} onClick={() => go({ page: 'study', book: b.id, ...(no ? { chapter: no } : { view: 'plan' }) })}><span className="st-title"><TitleText text={text} /></span><em>{b.title}</em></button>))}
       {rows.length > ACROSS && <TextButton sm muted className="st-board-more" onClick={() => setAll(!all)}>{all ? t('접기', 'Show less') : t(`${rows.length - ACROSS}개 더 보기`, `${rows.length - ACROSS} more`)}</TextButton>}
     </div>
   )

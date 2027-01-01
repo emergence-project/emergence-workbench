@@ -2,7 +2,7 @@
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
-import { AppDocRetried, AppDocRetry } from '@rw/core/contract/appDocs'
+import { AppDocRetried, AppDocRetry, SpecAskBody, SpecAsked } from '@rw/core/contract/appDocs'
 import { installedPlugins } from '../plugins/index.js'
 import { groupRoomOn, LIBRARY_RID } from '@rw/core'
 import { appActivity } from '../appActivity.js'
@@ -235,6 +235,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     opened: { ...(appWork && { app: appWork }), ...(apps && { apps }) },
     ...(ctx.opts.feedbackDir && { feedback: { dir: ctx.opts.feedbackDir, written: () => ctx.feedbackWritten?.(), ...(claims && { claims }), elsewhere: () => !!remoteServer(ctx.opts), helpers: { free: () => hubOf(ctx).free(), assign: (name, keys) => hubOf(ctx).assign(name, keys), unstarted: () => hubOf(ctx).unstarted() } } }),
     settings: () => registry.agents,
+    keyed: (b) => { keyForNew(b, registry.configDir, !!runner) },
     chatStart: (rid) => {
       const own = registry.chatStart(rid)
       // 고른 뒤에 목록에서 뺀 에이전트: 열 수 없으니 권한만 따른다
@@ -275,6 +276,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   chats.waitPrs = ctx.opts.sandbox ? sampleWaitPrs : ctx.opts.appRepo && ghWaitPrs(ctx.opts.appRepo.root)
   chats.closePrs = ctx.opts.sandbox || !ctx.opts.appRepo ? undefined : ghClosePrs(ctx.opts.appRepo.root) // pr_close. 예제 모드는 닫지 않는다
   chats.retryDocPr = ctx.docRetry // doc_pr_retry (routes/appDocs.ts)
+  chats.specTalks = ctx.specTalks // spec_ask와 올리기 전의 검사 (routes/appDocs.ts)
   // 오래된 대화 정리 (11/16 시안 §6): 끝나고 7일 지난 대화를 보관하고 요약 · 압축한다. 1시간마다 (예제 · 시험은 돌리지 않는다)
   if (!runner) repeat(app, { name: '오래된 대화 정리', first: 5 * 60_000, every: 60 * 60_000, run: () => { chats.followState(); return chats.tidy() } })
   const care = (name: string, first: number, every: number, run: () => Promise<unknown>) => { if (appWork) repeat(app, { name, first, every, run: async () => { if (!locked()) await run() } }) }
@@ -391,9 +393,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
   uploads.sweep()
   app.post('/api/agent-chats', { bodyLimit: C.CHAT_BODY_MAX, ...replies(C.ChatOne) }, async (req): Promise<C.ChatOne> => {
-    const b = keyForNew(parseBody(C.NewChatBody, req.body), registry.configDir, !!runner)
-    // 고른 계정이 이 컴퓨터(대화가 도는 곳)에 없으면 조용히 바꾸지 않고 알린다 (12/1)
-    if (!chats.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
+    const b = parseBody(C.NewChatBody, req.body)
+    chats.startable(b)
     pickOk(req, chats.costlyPick({ rid: b.rid, agent: b.agent }, b.account), device)
     cloudOk(req, b.cloud, device)
     // 화면의 누름이 아니면(스크립트 · 다른 도구) 누가 열었는지 적지 않는다
@@ -501,6 +502,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/sync', replies(C.AppSynced), async (req): Promise<C.AppSynced> => chats.appSync(req.params.id))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/pr-close', replies(C.PrClosed), async (req): Promise<C.PrClosed> => chats.prClose(req.params.id, parseBody(C.PrCloseBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/doc-pr-retry', replies(AppDocRetried), async (req): Promise<AppDocRetried> => chats.docRetry(req.params.id, parseBody(AppDocRetry, req.body).number))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/spec-ask', replies(SpecAsked), async (req): Promise<SpecAsked> => chats.specAsk(req.params.id, parseBody(SpecAskBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/merge',replies(C.AppMerged), async (req): Promise<C.AppMerged> => {
     const m = await chats.appMerge(req.params.id)
     // 이 앱을 고친 대화면: 합친 커밋이 도는 앱에 들어 있는지와 도는 앱의 버전 한 줄을 함께 답한다 (11/29: 합쳤어도 다시 시작하기 전에는 옛 버전이 돈다).

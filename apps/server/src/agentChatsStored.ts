@@ -266,6 +266,7 @@ export interface AgentChatsDeps extends OtherRunners {
   /** 다른 에이전트의 검토 (11/9): 읽기만 하는 Codex에게 묻는다 (codexCli.ts의 codexAsk). 없으면 검토를 쓸 수 없다 */
   review?: (o: OneShot) => Promise<string>
   /** 백그라운드 실행기를 두는 폴더와 스위치 (명세 162). 없으면(예제 · 시험 · 윈도우) 앱이 에이전트를 직접 띄운다. quits = 앱을 끝내는 것인가 (다시 켜는 것이 아니라) */ keeper?: { root: string; on: () => boolean; quits?: () => boolean }
+  /** 이 에이전트로 새 대화를 열 키가 없으면 던진다 (agentKinds.ts keyForNew) */ keyed?: (b: { agent?: string | undefined; cloud?: unknown }) => void
   /** 이어서 할 계정 (명세 137, nextAccounts.ts). 없으면 한도가 풀릴 때 같은 계정으로만 잇는다 */ next?: import('./nextAccounts.js').NextAccounts
   /** Claude · Codex 계정 여럿 (claudeAccounts.ts): 대화 종류마다 · 대화마다 계정 폴더 */ accounts?: AccountBook
   /** 이 대화들을 돌리는 앱 서버 (하위 대화의 첫 안내에 싣는다, agentPrompts.ts placeBrief). 아직 듣기 전이면 undefined */

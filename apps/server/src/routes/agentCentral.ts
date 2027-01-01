@@ -179,7 +179,7 @@ export function registerAgentCentral(app: FastifyInstance, chats: ProposeCardCha
   app.post('/api/agent-central/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     const b = parseBody(C.CentralMessageBody, req.body)
     if (b.tour) screenOnly(req, { ...(device && { device }) })
-    pickOk(req, chats.costlyPick({ rid: CENTRAL_RID }, b.start?.account), device)
+    pickOk(req, chats.costlyPick({ rid: CENTRAL_RID, ...(b.start?.agent && { agent: b.start.agent }) }, b.start?.account), device)
     return { chat: chats.talk(b) }
   })
 

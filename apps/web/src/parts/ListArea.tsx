@@ -63,12 +63,14 @@ export function useFitHeight(ref: RefObject<HTMLTextAreaElement | null>, value: 
  * @ · [[를 치면 노트 · 개념노트 · 문헌 · 파일을 찾는 목록이 뜨고, 고른 것은 글 속 링크로 들어간다 (12/23 사용자 결정 「기본 설정으로」).
  * grow: 높이를 글에 맞춘다 (12/2 피드백 「편집할 때 itemize/enumerate가 깨진다」: 저장된 글을 고치기로 열면 세 줄 상자에 갇혀 번호 · 글머리 목록이 보이지 않았다)
  */
-export function ListArea({ value, onText, onKeyDown, onSelect, onBlur, onPaste, onSend, grow, rid, agents, ref, ...rest }: AreaProps & {
+export function ListArea({ value, onText, onKeyDown, onSelect, onBlur, onPaste, onSend, grow, rid, agents, localOnly = false, ref, ...rest }: AreaProps & {
   value: string; onText(v: string): void; onSend?(): void; grow?: boolean
   /** 참조를 찾을 프로젝트. 없으면 지금 화면의 프로젝트 */
   rid?: string
   /** 여기 적은 @claude가 에이전트를 부르는가: @ 목록의 맨 위에 에이전트를 둔다 */
   agents?: boolean
+  /** Do not send unconfirmed text to reference search. */
+  localOnly?: boolean
 }) {
   const list = useListText(value, onText)
   const own = useRef<HTMLTextAreaElement | null>(null)
@@ -85,13 +87,14 @@ export function ListArea({ value, onText, onKeyDown, onSelect, onBlur, onPaste, 
     const end = at.start + link.length
     applyEdit(el, { value: el.value.slice(0, at.start) + link + el.value.slice(at.end), start: end, end }, list.set)
   }, rid, agents)
+  const sync = localOnly ? refs.close : refs.sync
   const area = {
     ...rest, ref: setRef, value: list.value, onCopy: list.onCopy, onCut: list.onCut,
-    onChange: (e: ChangeEvent<HTMLTextAreaElement>) => { list.onChange(e); refs.sync() },
-    onSelect: (e: SyntheticEvent<HTMLTextAreaElement>) => { onSelect?.(e); refs.sync() },
+    onChange: (e: ChangeEvent<HTMLTextAreaElement>) => { list.onChange(e); sync() },
+    onSelect: (e: SyntheticEvent<HTMLTextAreaElement>) => { onSelect?.(e); sync() },
     onBlur: (e: FocusEvent<HTMLTextAreaElement>) => { refs.close(); onBlur?.(e) },
     onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => { onPaste?.(e); list.onPaste(e) },
-    onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => { if (refs.key(e)) return; onKeyDown?.(e); if (!e.defaultPrevented && !onMarkKey(e, list.set)) list.onKeyDown(e) },
+    onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => { if (!localOnly && refs.key(e)) return; onKeyDown?.(e); if (!e.defaultPrevented && !onMarkKey(e, list.set)) list.onKeyDown(e) },
   }
-  return <>{onSend ? <SendArea {...area} onSend={onSend} /> : <textarea {...area} />}{refs.menu}</>
+  return <>{onSend ? <SendArea {...area} onSend={onSend} /> : <textarea {...area} />}{!localOnly && refs.menu}</>
 }

@@ -20,8 +20,6 @@ const KNOWN: string[][] = [
   // 노트 목록이 원고 정보를 읽고, 원고 컴파일이 노트의 블록 · 그림을 읽는다: manuscript.ts를 「원고 정보」와 「컴파일」로 나누면 풀린다
   ['docs.ts', 'figureEmbeds.ts', 'figures.ts', 'manuscript.ts', 'noteBlocks.ts', 'noteList.ts', 'noteTrash.ts'],
   ['feedback.ts', 'feedbackMockups.ts'],
-  // 작업물의 사용처가 작업의 실행 기록을 읽고, 실행 기록이 작업물 파일을 읽는다: outputs.ts의 outputsRoot · OUTPUT_YAML · parseOutput을 잎 파일로 옮기면 풀린다
-  ['outputUses.ts', 'outputs.ts', 'taskRuns.ts'],
   // 작업 파일 읽기 · 쓰기(taskPath · readTask · parseTask · saveTask …)를 tasks.ts에서 잎 파일로 옮기면 풀린다
   ['taskNew2.ts', 'taskReport2.ts', 'tasks.ts'],
 ]

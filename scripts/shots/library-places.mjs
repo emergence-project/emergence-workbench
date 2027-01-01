@@ -38,11 +38,21 @@ async function caseOf(name, run, options = {}) {
   finally { await reset().catch(() => {}); await context.close().catch(() => {}) }
 }
 const ui = (page, name) => page.locator(`[data-ui="${name}"]`)
-const menu = async (page) => { await ui(page, '논문 PDF 저장 위치 고르기').click(); return ui(page, '논문 PDF 저장 위치 목록') }
+// 항목이 그려진 뒤에 돌려준다: allInnerTexts()는 기다리지 않아 느린 CI에서 빈 목록을 읽었다 (12/31)
+const menu = async (page) => {
+  await ui(page, '논문 PDF 저장 위치 고르기').click()
+  const list = ui(page, '논문 PDF 저장 위치 목록')
+  await list.getByRole('menuitemradio').first().waitFor()
+  return list
+}
 
 await caseOf('library-places-pick', async (page) => {
   const list = await menu(page)
-  assert.deepEqual(await list.getByRole('menuitemradio').allInnerTexts().then((x) => x.map((s) => s.replace(/\s+/g, ' ').trim())), ['iCloud Drive', 'Google Drive lab@example.com', 'Google Drive me@example.com', '이 컴퓨터'])
+  const names = () => list.getByRole('menuitemradio').allInnerTexts().then((x) => x.map((s) => s.replace(/\s+/g, ' ').trim()))
+  let shown = await names()
+  // 읽기 전에 화면이 밀려 메뉴가 닫혔으면 다시 연다 (아래 new-cloud와 같다, 12/31)
+  if (!shown.length && !await list.count()) { await menu(page); shown = await names() }
+  assert.deepEqual(shown, ['iCloud Drive', 'Google Drive lab@example.com', 'Google Drive me@example.com', '이 컴퓨터'])
   await list.getByRole('menuitemradio', { name: /lab@example\.com/ }).click()
   await ui(page, '논문 PDF 저장 위치 고르기').filter({ hasText: 'lab@example.com' }).waitFor()
   const now = await places()
@@ -55,7 +65,9 @@ await caseOf('library-places-pick', async (page) => {
 })
 
 await caseOf('library-places-new-cloud', async (page) => {
-  await (await menu(page)).locator('[data-ui="클라우드 추가"]').click()
+  // 메뉴는 화면이 밀리면 닫힌다: 느린 CI에서 누르는 사이 닫히면 다시 연다 (12/31)
+  const add = async (timeout) => (await menu(page)).locator('[data-ui="클라우드 추가"]').click({ timeout })
+  await add(3000).catch(async (e) => { if (await ui(page, '논문 PDF 저장 위치 목록').count()) throw e; await add() })
   const row = (name) => ui(page, '클라우드 추가 창').locator(`[data-ui-item="${name}"]`)
   assert.match(await row('iCloud Drive').innerText(), /연결됨/)
   assert.match(await row('Google Drive').innerText(), /계정 추가/)

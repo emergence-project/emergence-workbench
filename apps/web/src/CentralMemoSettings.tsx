@@ -7,7 +7,7 @@ import { agentChatsApi } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { href } from './router'
 import { SetRow } from './parts/SetRow'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -41,12 +41,13 @@ export function CentralMemoSettings({ onSaved }: { onSaved(m: string): void }) {
             <IconButton data-tip={t('메모 수정', 'Edit memo')} aria-label={t('메모 수정', 'Edit memo')} onClick={() => setText(m.text)}>{Icon.pencil}</IconButton>
           </div>
           : <div className="ac-memo-edit">
-            <ListArea className="input ac-memo-input" autoFocus rows={Math.min(14, Math.max(4, text.split('\n').length + 1))} maxLength={MEMO_MAX} value={text} aria-label={t('중앙 메모', 'Central memo')} placeholder={t('예: 그림 설명은 「전」 「후」로 쓴다', 'e.g. Captions use Before and After')} onText={setText} />
-            <div className="setup-acts">
-              {save.error && <span className="error-text">{save.error.message}</span>}
-              <Button onClick={() => setText(null)}>{t('취소', 'Cancel')}</Button>
-              <Button primary disabled={save.isPending || text === m.text} onClick={() => save.mutate(text)}>{t('저장', 'Save')}</Button>
-            </div>
+            <VoiceArea className="input ac-memo-input" autoFocus rows={Math.min(14, Math.max(4, text.split('\n').length + 1))} maxLength={MEMO_MAX} value={text} aria-label={t('중앙 메모', 'Central memo')} placeholder={t('예: 그림 설명은 「전」 「후」로 쓴다', 'e.g. Captions use Before and After')} onText={setText}
+              row={(mic) => <div className="setup-acts">
+                {save.error && <span className="error-text">{save.error.message}</span>}
+                {mic}
+                <Button onClick={() => setText(null)}>{t('취소', 'Cancel')}</Button>
+                <Button primary disabled={save.isPending || text === m.text} onClick={() => save.mutate(text)}>{t('저장', 'Save')}</Button>
+              </div>} />
           </div>}
       <SetRow ui="중앙 규칙 링크" name={t('중앙이 하는 것과 남기는 것', 'What Central does and leaves to you')} desc={t('중앙이 스스로 답하는 것과 나에게 남기는 것을 소개에서 봅니다.', 'See in About what Central answers itself and what it leaves to you.')}>
         <TextButton className="solo nowrap" href={href({ page: 'about', part: 'agents', anchor: 'central-rules' })}>{t('보기 ›', 'View ›')}</TextButton>

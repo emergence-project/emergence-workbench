@@ -38,3 +38,12 @@ it('keeps one batch of questions separate from optional suggestions, even when d
   expect(splitActions('Ready.\n<!--rw-questions:bad-->', true)).toEqual({ text: 'Ready.' })
   expect(splitActions('Ready.\n<!--rw-questions:{"questions":[]}-->', true).questions).toBeUndefined()
 })
+
+it('keeps the words of questions it cannot draw as a card', () => {
+  const many = (n: number) => '<!--rw-questions:' + JSON.stringify({ questions: Array.from({ length: n }, (_, i) => ({ question: `Q${i + 1}?`, options: [{ label: 'Yes' }, { label: 'No' }] })) }) + '-->'
+  const four = splitActions('Ready.\n' + many(4), true)
+  expect(four.questions).toBeUndefined()
+  expect(four.text).toBe(['Ready.', '', ...[1, 2, 3, 4].flatMap((i) => [...(i > 1 ? [''] : []), `Q${i}?`, '- Yes', '- No'])].join('\n'))
+  // 끝이 잘렸거나 JSON이 깨진 것도
+  expect(splitActions('Ready.\n' + many(1).slice(0, -8), true).text).toContain('Q1?')
+})

@@ -4,28 +4,24 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import YAML from 'yaml'
 import { archiveLock, deleteLock, isUsed, localDate, stamp } from '@rw/core'
 import { OUTPUT_KINDS, OUTPUT_TEXT_EDIT, type OutputAddBody, type OutputTextBody, type OutputInbox, type OutputGroup, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
 import { cloneFile, hashOf, isInside, writeAtomic } from './fsutil.js'
 import { tracked } from './writeLog.js'
 import { startSlides } from './slideStart.js'
+import { dumpOutput, isRecord, ME, OUTPUT_YAML, OUTPUTS_DIR, outputsRoot, parseOutput, type RawOutput } from './outputFile.js'
 import { outputUses, type OutputLibrary } from './outputUses.js'
 import { t } from './i18n.js'
 import type { Registry } from './registry.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 
-export const OUTPUTS_DIR = 'outputs'
-export const OUTPUT_YAML = 'output.yaml'
+export * from './outputFile.js'
 /** 판 사본 폴더 (점으로 시작해 파일 감시 · 폴더 목록에 걸리지 않는다) */
 export const VERSIONS_DIR = '.versions'
-export const OUTPUT_FORMAT = 1
 /** 이보다 큰 파일은 git에 올리지 않고(폴더의 .gitignore 한 줄), 지금 판의 사본을 두지 않으며, 사용자 고침을 판으로 받지 않는다 */
 export const BIG = 10 * 1024 * 1024
 /** 「정리해도 될 것」: 보관한 지 이 날수가 넘고 근거로 쓰이지 않는 것 (알림만) */
 export const TIDY_DAYS = 30
-/** 사용자의 판 */
-export const ME = 'me'
 
 const ID_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]{0,60}$/
 /** 파일 이름: 경로 구분자 · 제어 글자 · 앞의 점이 없고 120자까지. 폴더의 자기 파일 이름은 쓰지 못한다 */
@@ -46,57 +42,6 @@ const extOf = (name: string) => path.extname(name).slice(1).toLowerCase()
 export const kindOfName = (name: string): OutputKind => KIND_BY_EXT[extOf(name)] ?? 'other'
 /** 갈래: 데이터 확장자면 데이터, 나머지는 파일 (12/9) */
 export const groupOfExt = (ext: string): OutputGroup => (KIND_BY_EXT[ext] === 'data' ? 'data' : 'file')
-
-/** output.yaml의 판 한 줄 */
-export interface RawVersion { n: number; at: string; by: string; title?: string; agent?: string; note?: string; size: number; sha?: string }
-/** output.yaml (모르는 칸은 extra로 남겨 쓸 때 그대로 둔다) */
-export interface RawOutput {
-  name: string; description?: string; kind?: OutputKind; chat?: string; state: OutputStored; archived?: string; created: string
-  /** 아직 보지 않은 새 판이 올 때 이 작업물을 쓰던 노트의 본문 파일 (명세 114 「새 판 알림」) */
-  changed?: string[]
-  versions: RawVersion[]; extra: Record<string, unknown>
-}
-const KNOWN = new Set(['format', 'name', 'description', 'kind', 'chat', 'state', 'archived', 'changed', 'created', 'versions'])
-
-const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : undefined)
-
-const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
-
-export function parseOutput(text: string): RawOutput | null {
-  let o: unknown
-  try { o = YAML.parse(text) } catch { return null }
-  if (!isRecord(o)) return null
-  const name = str(o.name)
-  if (!name) return null
-  const state = (['waiting', 'checked', 'archived'] as const).find((s) => s === o.state) ?? 'waiting'
-  const kind = OUTPUT_KINDS.find((k) => k === o.kind)
-  const versions: RawVersion[] = []
-  if (Array.isArray(o.versions)) for (const v of o.versions) {
-    if (!isRecord(v)) continue
-    const r = v
-    const n = Number(r.n), size = Number(r.size)
-    if (!Number.isInteger(n) || n < 1) continue
-    versions.push({ n, at: str(r.at) ?? '', by: str(r.by) ?? ME, size: Number.isFinite(size) ? size : 0,
-      ...(str(r.title) && { title: str(r.title) }), ...(str(r.agent) && { agent: str(r.agent) }), ...(str(r.note) && { note: str(r.note) }), ...(str(r.sha) && { sha: str(r.sha) }) })
-  }
-  versions.sort((a, b) => a.n - b.n)
-  const changed = Array.isArray(o.changed) ? o.changed.filter((x): x is string => typeof x === 'string') : []
-  const extra = Object.fromEntries(Object.entries(o).filter(([k]) => !KNOWN.has(k)))
-  return { name, state, created: str(o.created) ?? versions[0]?.at ?? '', versions, extra,
-    ...(str(o.description) && { description: str(o.description) }), ...(kind && { kind }), ...(str(o.chat) && { chat: str(o.chat) }), ...(str(o.archived) && { archived: str(o.archived) }), ...(changed.length && { changed }) }
-}
-
-export function dumpOutput(o: RawOutput): string {
-  const value = {
-    format: OUTPUT_FORMAT, name: o.name, ...(o.description && { description: o.description }), ...(o.kind && { kind: o.kind }), ...(o.chat && { chat: o.chat }),
-    state: o.state, ...(o.archived && { archived: o.archived }), ...(o.changed?.length && { changed: o.changed }), created: o.created,
-    versions: o.versions.map((v) => ({ n: v.n, at: v.at, by: v.by, ...(v.title && { title: v.title }), ...(v.agent && { agent: v.agent }), ...(v.note && { note: v.note }), size: v.size, ...(v.sha && { sha: v.sha }) })),
-    ...o.extra,
-  }
-  return YAML.stringify(value, { lineWidth: 0 })
-}
-
-export const outputsRoot = (wb: Workbench) => path.join(wb.root, OUTPUTS_DIR)
 
 /** 작업물 폴더 (있고, 링크가 아닌 진짜 폴더일 때만) */
 function folderOf(wb: Workbench, id: string): string {

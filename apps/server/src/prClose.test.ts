@@ -170,6 +170,28 @@ describe('doc_pr_retry: 앱 문서의 막힌 PR 다시 시도 (12/28)', () => {
   })
 })
 
+describe('spec_ask: 명세의 물음을 개인 저장소에 적기 (12/31)', () => {
+  it('앱 고치기 대화에만 있고, 명세에 넣을 한 줄을 돌려준다', async () => {
+    const use = async (o: Parameters<typeof createMcpServer>[0]) => {
+      const sent: string[] = []
+      const f: typeof fetch = async (input) => { sent.push(new URL(String(input)).pathname); return new Response(JSON.stringify({ line: '- Q1. 답 기다림', shared: true }), { status: 200, headers: { 'content-type': 'application/json' } }) }
+      const [a, b] = InMemoryTransport.createLinkedPair()
+      await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f, ...o }).connect(a)
+      const c = new Client({ name: 'test', version: '0' })
+      await c.connect(b)
+      if (!(await c.listTools()).tools.some((x) => x.name === 'spec_ask')) return null
+      return { sent, out: JSON.stringify(await c.callTool({ name: 'spec_ask', arguments: { path: '.agents/specs/200-x.md', id: 'Q1', question: '무엇?' } })) }
+    }
+    const r = await use({ appChat: 'c-1' })
+    expect(r?.sent).toEqual(['/api/agent-chats/c-1/spec-ask']); expect(r?.out).toContain('- Q1. 답 기다림')
+    for (const o of [{ central: true }, { chat: 'c-1' }, { outside: true }]) expect(await use(o)).toBeNull()
+  })
+  it('자동 권한에서 묻지 않고 부른다', () => {
+    const app: PolicyCtx = { rid: '_app', write: 'notes', mode: 'auto', planOk: false, scope: { kind: 'app' }, repo: '/w/app', readable: [], claimedBy: () => undefined }
+    expect(judge(app, 'mcp__workbench__spec_ask', {}).kind).toBe('allow')
+  })
+})
+
 describe('대화에서', () => {
   const dirs: string[] = []
   const seen: RunInput[] = []
@@ -291,7 +313,15 @@ describe('대화에서', () => {
     expect(tried.splice(0)).toEqual([3, 4])
     const ok: Partial<Chat> = { rid: '_app', scope: { kind: 'app' }, write: 'notes', mode: 'edit', archived: false }
     const refused: [string, Partial<Chat>][] = [['연구 대화', { rid: 'p', scope: { kind: 'all' } }], ['다른 앱', { scope: { kind: 'app', app: 'other' } }], ['읽기만', { write: 'read' }], ['계획 모드', { mode: 'plan' }], ['보관', { archived: true }]]
-    for (const [name, o] of refused) { change(kid.id, { ...ok, ...o }); await expect(chats.docRetry(kid.id, 3), name).rejects.toThrow(WorkbenchError) }
+    // spec_ask도 부르는 대화를 같은 조건으로 본다 (12/31)
+    const asked: string[] = [], ask = { path: '.agents/specs/200-x.md', id: 'Q1', question: '무엇?' }
+    chats.specTalks = { ask: (b) => { asked.push(b.id); return { line: `- ${b.id}. 답 기다림`, shared: true } }, entry: () => undefined }
+    for (const [name, o] of refused) {
+      change(kid.id, { ...ok, ...o }); await expect(chats.docRetry(kid.id, 3), name).rejects.toThrow(WorkbenchError)
+      expect(() => chats.specAsk(kid.id, ask), name).toThrow(WorkbenchError)
+    }
+    expect(asked).toEqual([]); change(kid.id, ok); expect(chats.specAsk(kid.id, ask).line).toBe('- Q1. 답 기다림')
+    expect(() => chats.specAsk(central.id, ask)).toThrow(WorkbenchError)
     await expect(chats.docRetry('none', 3)).rejects.toThrow(WorkbenchError)
     await expect(chats.docRetry(central.id, 3)).rejects.toThrow(WorkbenchError) // 중앙은 자기 길로만
     change(central.id, { mode: 'plan' }); await expect(chats.docRetryCentral(3)).rejects.toThrow('계획을 승인하기 전')

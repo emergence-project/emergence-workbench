@@ -13,6 +13,7 @@ import { noteBodies } from './noteList.js'
 import { t } from './i18n.js'
 import { statStamp } from './readCache.js'
 import type { Registry } from './registry.js'
+import { attemptOuts } from './taskAttempts.js'
 import { runOuts } from './taskRuns.js'
 import { scanTasks, TASKS_DIR } from './tasks.js'
 import type { Workbench } from './workbench.js'
@@ -107,15 +108,15 @@ function taskStateOf(x: Task): OutputTaskState {
   return x.v2 ? (x.v2.status.top === 'done' ? 'done' : 'open') : x.state === 'done' ? 'done' : x.state === 'stopped' ? 'closed' : 'open'
 }
 
-/** 작업 하나가 가리키는 것: 작업의 outputs와 실행 기록의 out (작업물 id 또는 경로, 적힌 그대로) */
+/** 작업 하나가 가리키는 것: 작업의 outputs, 실행 기록의 out, 시도의 끝에 적은 outputs (작업물 id 또는 경로, 적힌 그대로) */
 interface TaskRefs { id: string; title: string; state: OutputTaskState; refs: string[] }
 
-/** 작업 폴더의 도장: 작업 파일과 실행 기록의 이름 · 고친 때 · 크기. 내용은 읽지 않는다 */
+/** 작업 폴더의 도장: 작업 파일과 실행 기록, 시도 기록의 이름 · 고친 때 · 크기. 내용은 읽지 않는다 */
 function tasksStamp(wb: Workbench): string {
   const dir = path.join(wb.root, TASKS_DIR)
   let names: string[]
   try { names = fs.readdirSync(dir) } catch { return 'missing' }
-  return names.filter((n) => n.endsWith('.md') || n.endsWith('.runs.jsonl')).sort().map((n) => {
+  return names.filter((n) => n.endsWith('.md') || n.endsWith('.runs.jsonl') || n.endsWith('.attempts.jsonl')).sort().map((n) => {
     try { return `${n}:${statStamp(fs.lstatSync(path.join(dir, n)))}` } catch { return `${n}:missing` }
   }).join('\n')
 }
@@ -131,13 +132,13 @@ function taskRefs(wb: Workbench, fresh: boolean): TaskRefs[] {
   const hit = taskCache.get(wb)
   if (!fresh && hit?.stamp === stamp) return hit.tasks
   const tasks = [...scanTasks(wb).tasks].sort((a, b) => b.mtime - a.mtime || a.id.localeCompare(b.id))
-    .map((x): TaskRefs => ({ id: x.id, title: x.title, state: taskStateOf(x), refs: [...x.outputs, ...runOuts(wb, x.id)] }))
+    .map((x): TaskRefs => ({ id: x.id, title: x.title, state: taskStateOf(x), refs: [...x.outputs, ...runOuts(wb, x.id), ...attemptOuts(wb, x.id)] }))
   taskCache.set(wb, { stamp, tasks })
   return tasks
 }
 
 /**
- * 작업의 outputs와 실행 기록의 out이 가리키는 작업물 (명세 114 결정 5). 최근에 고친 작업부터:
+ * 작업의 outputs와 실행 기록의 out, 시도의 outputs가 가리키는 작업물 (명세 114 결정 5, 명세 180). 시도에만 적힌 것이 빠져 쓰지 않는 것으로 보였다. 최근에 고친 작업부터:
  * 최근 목록의 한 줄이 첫 작업을 적는다 (outputGroups.ts의 taskUseOf). 묶음은 여럿이 쓰면 공통에 둔다 (groupByTask)
  */
 function fromTasks(wb: Workbench, ids: Set<string>, map: Map<string, OutputUse[]>, fresh: boolean) {

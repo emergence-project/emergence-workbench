@@ -131,4 +131,13 @@ describe('작업물 쓰임의 캐시', () => {
     expect(await reads([taskFile(t)], async () => { next = await hand('cache-once.csv') })).toEqual([1])
     expect(next).toMatchObject({ id: o.id, uses: [{ kind: 'task', ref: t }] })
   })
+
+  it('시도의 끝에만 적은 작업물도 쓰는 것으로 센다', async () => {
+    const o = await hand(), id = await task('Attempt', [])
+    expect(await usesOf(o.id)).toEqual([])
+    const say = async (payload: object) => { const r = await app.inject({ method: 'POST', url: `${R}/task-attempts`, headers: AGENT, payload }); expect(r.statusCode, r.body).toBe(200) }
+    await say({ taskId: id, kind: 'start', requestId: 'a1', title: '재 본다', method: '격자', why: '기준' })
+    await say({ taskId: id, kind: 'end', requestId: 'a2', of: 'A1', outcome: 'support', result: '맞는다', outputs: [o.id] })
+    expect((await usesOf(o.id)).map((u) => u.ref)).toEqual([id])
+  })
 })

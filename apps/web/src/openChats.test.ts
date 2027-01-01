@@ -1,5 +1,19 @@
 import { expect, test } from 'vitest'
-import { addOpenChat, chatTarget, openChats } from './openChats'
+import { addOpenChat, chatTarget, openChats, receives } from './openChats'
+
+test('of several inputs of one project, only the last opened one that is shown receives', () => {
+  const input = (shown: boolean) => ({ getClientRects: () => (shown ? [{}] : []) }) as unknown as Element
+  const first = input(true), last = input(true), hidden = input(false), other = input(true)
+  const offs = [['_app', first], ['_app', last], ['_app', hidden], ['_central', other]].map(([rid, el]) => addOpenChat(rid as string, () => el as Element))
+  expect([first, last, hidden].map((el) => receives('_app', el))).toEqual([false, true, false])
+  expect(receives('_central', other)).toBe(true)
+  // 마지막 것을 닫으면 앞의 것이, 보이는 것이 없으면 가장 늦게 열린 것이 받는다
+  offs[1]!()
+  expect(receives('_app', first)).toBe(true)
+  offs[0]!()
+  expect(receives('_app', hidden)).toBe(true)
+  offs.forEach((off) => off())
+})
 
 test('a project screen attaches to its project; other screens to the last open chat input that is shown', () => {
   // 프로젝트 화면은 지금처럼 그 프로젝트 입력란으로 (입력란이 아직 없어도 패널을 열면 생긴다)

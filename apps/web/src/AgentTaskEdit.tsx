@@ -11,7 +11,7 @@ import { useKept } from './keptEdit'
 import { Banner } from './parts/Banner'
 import { Button } from './parts/Button'
 import { Dialog } from './parts/Dialog'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { SendBox } from './parts/SendArea'
 import { RefsField } from './RefsField'
 import { carryEdit, draftOf, editOf, editReady, openField, TASK_FIELDS, type TaskField } from './taskCardFields'
@@ -55,7 +55,7 @@ export function AgentTaskEdit({ it, scope, focus, busy, fail, onCreate, onClose 
             if (key === 'refs') return <div key={key} className="field" data-field={key}>{top}<RefsField rid={it.rid} label={f.name} value={edit.refs} onChange={(refs) => setEdit((e) => ({ ...e, refs }))} /></div>
             const set = (v: string) => setEdit((e) => ({ ...e, [key]: v }))
             return <label key={key} className="field" data-field={key}>{top}
-              {key === 'title' ? <input value={edit.title} maxLength={80} onChange={(e) => set(e.target.value)} /> : <ListArea rows={ROWS[key] ?? 2} grow rid={it.rid} value={edit[key]} onText={set} />}
+              {key === 'title' ? <input value={edit.title} maxLength={80} onChange={(e) => set(e.target.value)} /> : <VoiceArea rows={ROWS[key] ?? 2} grow aria-label={f.name} rid={it.rid} value={edit[key]} onText={set} />}
             </label>
           })}
         </div>

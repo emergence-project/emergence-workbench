@@ -10,7 +10,7 @@
 .room-list { display: flex; flex-direction: column; }
 /* 참가자 줄 (12/26 안 C): 이름 · 권한 알약 · 모델 알약 · 내보내기. 줄마다 같은 자리에서 시작하게 앞 두 칸은 폭을 정해 둔다. 이름이 나란하게 왕관은 이름 뒤 */
 .room-list, .room-rules { --perm-w: 80px; }
-.room-row { display: grid; grid-template-columns: 82px var(--perm-w) minmax(0, 1fr) 24px; grid-template-rows: 30px; align-items: center; column-gap: var(--sp-1); font-size: var(--fs-sm); }
+.room-row { display: grid; grid-template-columns: 82px var(--perm-w) minmax(0, 1fr) 24px; grid-template-rows: minmax(30px, auto); align-items: center; column-gap: var(--sp-1); font-size: var(--fs-sm); }
 .room-row .room-crown { order: 1; }
 :is(.room-row, .room-rule) .ac-pop { display: flex; }
 :is(.room-row, .room-rule) .ac-pop-btn.pill { width: 100%; max-width: none; height: var(--input-h-sm); justify-content: space-between; }
@@ -34,6 +34,17 @@
 .room-note .icon-btn { margin-left: auto; }
 .room-to { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); padding: 0 var(--sp-1); }
 .room-to .room-who b { font-weight: var(--fw-medium); color: var(--text-2); }
+.room-to-one { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.room-to-one .ac-pop-btn.pill { height: var(--input-h-sm); }
+/* 부른 이름의 칩 (12/31): 하나면 기록 입력란의 알약과 같은 자리(글 첫 줄 앞), 여럿이면 글 위 한 줄. 좁은 창에서는 칩이 입력란을 넘지 않게 줄어든다 */
+.room-calls { max-width: 100%; }
+.room-calls .ac-pop, .room-calls .ac-pop-btn.pill { min-width: 0; max-width: 100%; }
+.room-calls .ac-pop-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-calls .record-called { margin-right: 0; }
+.room-calls.many { position: static; flex-wrap: wrap; gap: var(--sp-1); padding: 2px 0; }
+.room-said { gap: var(--sp-1); }
+.room-said > .record-called { margin-right: 0; }
+.room-said > :last-child:not(.record-called) { min-width: 0; }
 /* 2단계 판정 (11/20, 시안 R88teWLKuf7DgokaYQA61n): 판정 태그 · 입장 바꿈 · 판정 기록. 태그의 모양은 parts/tag.css, 여기는 자리만 (12/27 칩 규칙) */
 .verdict-tag { margin-left: auto; margin-right: 0; flex: none; }
 .verdict-stance { margin-left: auto; font-size: var(--fs-xs); color: var(--s-caution); white-space: nowrap; }
@@ -76,3 +87,5 @@
 .debate-seat > .muted { grid-column: 1 / -1; grid-row: 2; font-size: var(--fs-xs); padding-left: 18px; }
 .debate-seat .room-who { overflow: hidden; }
 .debate-add { display: flex; gap: var(--sp-2); padding: var(--sp-1) 0; font-size: var(--fs-xs); }
+/* 창(좁은 화면 · 폰)에서는 누르는 칸이 더 높다: 줄끼리 닿지 않게 띄운다 */
+[role="dialog"] :is(.room-list, .room-rules) { gap: var(--sp-1); }

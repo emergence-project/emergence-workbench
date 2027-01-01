@@ -43,7 +43,7 @@ try {
   await page.screenshot({ path: `${out}/wide.png` })
   assert.equal(await rows.count(), 4, 'four suggestions')
   // 확인된 노트의 제안 하나(agent-edits.mjs)가 둘째 노트다: 접혀 있어 제목과 수만 보인다
-  assert.equal(await page.locator('[data-ui="고침 검토"] .ae-sum').innerText(), '노트 2개 · 제안 5개')
+  await page.locator('[data-ui="고침 검토"] .ae-sum').getByText('노트 2개 · 제안 5개', { exact: true }).waitFor()
   assert.equal(await notes.count(), 2)
   assert.equal(await notes.nth(1).locator('[data-ui="제안"], [data-ui="승인 버튼"]').count(), 0, 'only the first note is open')
   assert.equal(await wideHead.count(), 0, 'no group heads inside the note')

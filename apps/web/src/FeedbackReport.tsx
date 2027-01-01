@@ -22,7 +22,7 @@ import { jumpToFeedbackTarget } from './feedbackJump'
 import { feedbackKindName as kindName } from './feedbackTags'
 import { plural, shown, t } from './i18n'
 import { Icon } from './icons'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { MemoText } from './memo'
 import { uiShown } from './uiNames'
 import { Tag } from './parts/Tag'
@@ -337,15 +337,15 @@ export function FeedbackText({ e, locked, bubble, onChanged }: { e: Pick<Feedbac
   }
   return (
     <div className="fbp-text">
-      <ListArea className="fbp-input" grow autoFocus value={draft} onText={setDraft} onSend={() => { if (draft.trim()) save(draft) }}
-        onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); cancel() } }} />
-      <span className="fbp-edit on">
+      <VoiceArea className="fbp-input" grow autoFocus value={draft} onText={setDraft} onSend={() => { if (draft.trim()) save(draft) }}
+        onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); cancel() } }} row={(mic) => <span className="fbp-edit on">
         <SegmentedInline small className="fbp-kind" role="radiogroup" aria-label={t('유형', 'Type')} data-ui="피드백 유형 고르기">
           {PICKABLE.map((k) => <button key={k} type="button" role="radio" className={kind === k ? 'on' : ''} aria-checked={kind === k} onClick={() => setKind(k)}>{kindName(k)}</button>)}
         </SegmentedInline>
+        {mic}
         <Button onClick={cancel}>{t('취소', 'Cancel')}</Button>
         <Button primary className="tip-end" disabled={!draft.trim()} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={() => save(draft)}>{t('저장', 'Save')}</Button>
-      </span>
+      </span>} />
       {error && <div className="error-text">{error}</div>}
     </div>
   )

@@ -162,4 +162,139 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === longAsk) {
     await browser.close()
   }
 }
+
+// 입력란에서 부른 이름의 칩 (피드백 12/31): @로 고르면 지난번 모델로 칩이 되고 모델 메뉴는 열리지 않는지, 바로 이어 쓴 글자가 빠지지 않는지, 칩을 누르면 메뉴가 열리고 이어 쓰면 닫히는지, 고른 모델을 다음 부름에도 쓰고 도중에 바꿀 수 있는지(Astra → Sol → Sol),
+// 지우기 · 쓰다 만 글 · 여럿 · 모두 · 조사 붙은 이름, 보낸 말의 칩, 좁은 창에서 넘치지 않는지
+const callChip = 'room-call-chip'
+if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === callChip) {
+  const chat = (await (await api.post('/api/agent-central/messages', { data: { text: '안녕' } })).json()).chat.id
+  const members = async () => (await (await api.get('/api/agent-room')).json()).members
+  for (const agent of ['codex', 'gemini']) if (!(await members()).some((m) => m.agent === agent)) assert((await api.post('/api/agent-room/invite', { data: { agent } })).ok(), `${agent} was not invited`)
+  await api.post('/api/agent-room/model', { data: { agent: 'codex', model: 'gpt-6.3-astra[medium]' } })
+  const codex = async () => (await members()).find((m) => m.agent === 'codex').model
+  const items = async () => (await (await api.get(`/api/agent-chats/${encodeURIComponent(chat)}`)).json()).chat.items
+  // 앞 사례의 답이 같은 중앙 대화에 남아 있다: 여기서 새로 온 것만 센다
+  const before = (await items()).length, sent = async () => (await items()).slice(before)
+  const browser = await chromium.launch(chromiumLaunch([]))
+  const page = await (await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' })).newPage()
+  try {
+    page.setDefaultTimeout(10000)
+    await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+    const model = (id, name) => ['low', 'medium', 'high'].map((d) => ({ value: `${id}[${d}]`, name: `${name} (${d})`, desc: '' }))
+    await page.route(/\/api\/agent-chats\/models\?agent=codex/, (route) => route.fulfill({ json: { models: [{ value: 'default', name: '기본 모델', desc: '', resolved: 'gpt-6.3-astra[medium]' }, ...model('gpt-6.3-astra', 'GPT-6.3 Astra'), ...model('gpt-6.3-sol', 'GPT-6.3 Sol')] } }))
+    await page.goto(new URL(`#/agent/${encodeURIComponent(chat)}`, base).href)
+    const box = page.locator('[data-ui="에이전트 입력란"]').first(), input = box.locator('textarea')
+    const chip = box.locator('[data-ui="부른 사람 모델"]'), menu = page.locator('[data-ui="부른 사람 모델 항목"]'), to = box.locator('[data-ui="받는 이"]')
+    await to.waitFor()
+    const send = async (n) => {
+      await page.keyboard.press('ControlOrMeta+Enter')
+      await eventually(async () => (await sent()).filter((x) => x.kind === 'member' && x.by === 'codex' && x.text).length === n, 'Codex did not answer')
+      await eventually(async () => await input.inputValue() === '' && await chip.count() === 0, 'The input was not cleared')
+    }
+    // 모델 메뉴가 잠깐이라도 떴는지 센다
+    await page.evaluate(() => { new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.dataset.ui === '부른 사람 모델 항목') document.body.dataset.menuShown = '1' }).observe(document.body, { childList: true, subtree: true }) })
+    const call = async () => { await input.click(); await page.keyboard.type('@Cod'); await page.locator('[data-ui="붙이기 메뉴"]').waitFor(); await page.keyboard.press('Enter'); await chip.waitFor() }
+
+    // 고르면 지난번 모델 그대로 칩만 생기고 모델 메뉴는 열리지 않는다 (12/31 피드백)
+    await call()
+    assert.equal(await input.inputValue(), '', 'The name stays as text')
+    await eventually(async () => (await chip.innerText()).includes('Codex · GPT-6.3 Astra · 보통'), 'The chip does not show the model and the effort')
+    assert.equal(await to.count(), 0, 'The recipient is shown twice')
+    await page.keyboard.type('이 주장을 ')
+    assert.equal(await input.inputValue(), '이 주장을 ', 'Typing after the pick loses letters')
+    assert.equal(await page.evaluate(() => document.body.dataset.menuShown), undefined, 'Picking a name opens the model menu')
+    // 칩을 누르면 메뉴가 열리고, 이어 쓰면 닫힌다
+    await chip.click()
+    await menu.waitFor()
+    await page.screenshot({ path: path.join(out, 'call-chip-menu.png') })
+    await input.focus()
+    await page.keyboard.type('검토해 줘')
+    await menu.waitFor({ state: 'detached' })
+    assert.equal(await input.inputValue(), '이 주장을 검토해 줘', 'Typing with the menu open loses letters')
+    const gap = await box.evaluate((el) => { const c = el.querySelector('[data-ui="부른 이름"]'), a = el.querySelector('textarea'); return c && a ? parseFloat(getComputedStyle(a).textIndent) - c.getBoundingClientRect().width : NaN })
+    assert(Math.abs(gap) < 1.5, 'The text does not start after the chip')
+    await page.screenshot({ path: path.join(out, 'call-chip.png') })
+    // 쓰다 만 글은 칩과 함께 남는다
+    await page.reload()
+    await eventually(async () => await chip.count() === 1 && await input.inputValue() === '이 주장을 검토해 줘', 'The draft lost its chip')
+    await input.click()
+    await send(1)
+    const said = page.locator('[data-ui="내 지시"]').last()
+    assert.equal(await said.locator('[data-ui="부른 에이전트"]').innerText(), 'Codex')
+    assert.equal((await sent()).filter((x) => x.kind === 'user').at(-1).text, '@Codex 이 주장을 검토해 줘', 'The sent text changed its form')
+
+    // 도중에 바꾸면 그때부터, 바꾸지 않으면 그대로 (Astra → Sol → Sol)
+    await call()
+    await chip.click()
+    await menu.getByRole('group', { name: '모델', exact: true }).getByRole('menuitemradio', { name: 'GPT-6.3 Sol' }).click()
+    await eventually(async () => await codex() === 'gpt-6.3-sol[medium]' && (await chip.innerText()).includes('Sol'), 'The model did not change')
+    await page.keyboard.type('다시 봐 줘')
+    assert.equal(await input.inputValue(), '다시 봐 줘', 'Typing after picking a model does not reach the input')
+    await send(2)
+    await input.click()
+    await page.keyboard.type('@codex 하나 더')
+    assert.equal(await input.inputValue(), '하나 더', 'A typed name does not become a chip')
+    assert.equal(await menu.count(), 0, 'A typed name opens the menu')
+    await send(3)
+    assert.deepEqual((await sent()).filter((x) => x.kind === 'member' && x.by === 'codex' && x.text).map((x) => x.set?.model), ['gpt-6.3-astra[medium]', 'gpt-6.3-sol[medium]', 'gpt-6.3-sol[medium]'], 'The answers do not follow the picked models')
+
+    // 칩이 되는 바로 그 프레임 안에 이어 친 글자도 차례대로 들어간다: 커서를 다음 프레임에 옮기면 「하나 더」가 「더하나」가 된다 (12/31, CI에서만 가끔 났다)
+    const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const burst = (/** @type {string[]} */ keys) => input.evaluate((el, keys) => { for (const k of keys) { if (k === 'Enter') el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); else document.execCommand('insertText', false, k) } }, keys)
+    for (const { how, first } of [{ how: 'typed', first: [...'@codex 하나'] }, { how: 'picked', first: ['Enter', ...'하나'] }]) {
+      await input.click()
+      if (how === 'picked') { await page.keyboard.type('@Cod'); await page.locator('[data-ui="붙이기 메뉴"]').waitFor() }
+      await burst(first)
+      await frame()
+      await page.keyboard.type(' 더')
+      assert.equal(await input.inputValue(), '하나 더', `Letters typed right after a ${how} name are out of order`)
+      assert.equal(await chip.count(), 1, `A ${how} name does not become a chip`)
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press('Backspace')
+      await eventually(async () => await chip.count() === 0, 'The chip was not removed')
+    }
+
+    // 지우기: 글 맨 앞에서 칩이 빠지고 방장에게 간다
+    await page.keyboard.type('@codex 음')
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Backspace')
+    await eventually(async () => await chip.count() === 0 && await input.inputValue() === '음' && (await to.innerText()).includes('Claude'), 'The chip was not removed')
+    assert.equal(await box.locator('[data-ui="방 사람 모델"]').count(), 0, 'The host has a model pill among the recipients')
+    // 조사가 붙은 이름은 글자이고, 받는 이 줄에 알약이 있다
+    await input.fill('@Codex가 말한 것')
+    await eventually(async () => await chip.count() === 0 && await to.locator('[data-ui="방 사람 모델"]').count() === 1, 'A name with a particle is not shown among the recipients')
+    // 모두: 모델 없는 칩, 사람마다 알약
+    await input.fill('')
+    await page.keyboard.type('@모두 ')
+    await eventually(async () => await box.locator('[data-ui="부른 에이전트"]').innerText() === '모두' && await to.locator('[data-ui="방 사람 모델"]').count() === 2, 'Everyone is not shown with their models')
+    await page.keyboard.press('Backspace')
+    // 여럿: 칩이 나란하고, 좁은 창에서도 입력란과 창을 넘지 않는다
+    for (const text of ['@codex ', '@codex @gemini ']) {
+      await page.setViewportSize({ width: 1200, height: 800 })
+      while (await chip.count()) await page.keyboard.press('Backspace')
+      await page.keyboard.type(`${text}둘을 견줘 줘`)
+      for (const width of [1200, 375]) {
+        await page.setViewportSize({ width, height: 800 })
+        await eventually(() => box.evaluate((el) => {
+          const edge = el.getBoundingClientRect(), rs = [...el.querySelectorAll('[data-ui="부른 사람 모델"]')].map((x) => x.getBoundingClientRect())
+          return rs.length > 0 && rs.every((r) => r.width > 0 && r.left >= edge.left && r.right <= edge.right) && edge.right <= innerWidth
+        }), `A chip leaves the input at ${width}px`)
+        await page.screenshot({ path: path.join(out, `call-chip-${text.trim().split(' ').length}-${width}.png`) })
+      }
+      await page.setViewportSize({ width: 1200, height: 800 })
+      await input.click()
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.press('Backspace')
+    }
+    console.log(`PASS ${callChip}`)
+  } catch (e) {
+    process.exitCode = 1
+    await page.screenshot({ path: path.join(out, `${callChip}.png`) }).catch(() => {})
+    console.error(`FAIL ${callChip}: ${e.stack ?? e}`)
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await browser.close()
+  }
+}
 await api.dispose()

@@ -429,7 +429,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
                 .catch((e: Error) => onSaved(e.message))
             }}>{t('본문만 남기기', 'Keep body only')}</Button></Banner>
         )}</>}>
-        {loaded !== null && <Editor key={file} ref={editor} initial={loaded} readOnly={phone} errorLines={problems.map((p) => p.line)} onChange={onChange} onCursorLine={onCursorLine} onSave={() => void save()} onCompile={() => void compile()} />}
+        {loaded !== null && <Editor key={file} voiceNote={row ? JSON.stringify([rid, file]) : undefined} ref={editor} initial={loaded} readOnly={phone} errorLines={problems.map((p) => p.line)} onChange={onChange} onCursorLine={onCursorLine} onSave={() => void save()} onCompile={() => void compile()} />}
         {problems.length > 0 && (
           <div className="problems"><div className="problems-head">{t(`이 장의 오류 ${problems.length}`, `Errors in this chapter ${problems.length}`)}</div>
             {problems.map((p, i) => <button key={i} className="problem" onClick={() => editor.current?.revealLines(p.line, p.line)}><span className="where">{t(`${p.line}줄`, `line ${p.line}`)}</span><span>{p.message}</span></button>)}

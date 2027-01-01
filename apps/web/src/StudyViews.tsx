@@ -11,6 +11,8 @@ import { docPreviewHtml } from './docPreviewHtml'
 import { Icon } from './icons'
 import { shown, t } from './i18n'
 import { forgetKept, useKept } from './keptEdit'
+import { mergeFields } from './mergeEdit'
+import { TitleText } from './parts/cardParts'
 import { Button, TextButton } from './parts/Button'
 import { Card } from './parts/Card'
 import { cx } from './parts/cx'
@@ -147,10 +149,10 @@ export function ChapterView({ book, groups, at, phone, goOn, acts }: { book: Stu
     // 계획에 적어 둔 이름으로 개념노트를 만든다. 옛 영문 id(kempe-chain)로 적힌 노트는 생기는 id가 달라, 목차가 새 노트를 가리키게 고친다
     try { const made = await libraryCalls.createConcept({ title: n.title }); if (made.id !== n.id) await acts.chapter(at, (x) => ({ concepts: x.concepts.map((y) => (y.id === n.id ? { ...y, id: made.id } : y)) })); pushRecent(made.id); go({ page: 'library', topic: made.id }) } catch (e) { acts.onSaved(e instanceof Error ? e.message : String(e)) }
   }
-  const turn = (x: (typeof order)[number] | undefined, back: boolean) => (x ? <TextButton title={x.c.title} onClick={() => acts.open(x.at)}>{back && '‹ '}<span>{chapterName(x.c.title, x.no)}</span>{!back && ' ›'}</TextButton> : <span />)
+  const turn = (x: (typeof order)[number] | undefined, back: boolean) => (x ? <TextButton title={x.c.title} onClick={() => acts.open(x.at)}>{back && '‹ '}<span><TitleText text={chapterName(x.c.title, x.no)} /></span>{!back && ' ›'}</TextButton> : <span />)
   return (
     <div className="st-detail" data-ui="장 내용" data-ui-item={c.title} ref={box}>
-      <div className="st-detail-h"><div>{groups.length > 1 && g.name && <span className="st-cap">{g.name}</span>}{!phone && <h2>{chapterName(c.title, no)}</h2>}</div>
+      <div className="st-detail-h"><div>{groups.length > 1 && g.name && <span className="st-cap">{g.name}</span>}{!phone && <h2><TitleText text={chapterName(c.title, no)} /></h2>}</div>
         <Segmented small role="group" aria-label={t('상태', 'State')} data-ui="장 상태">{STUDY_STATES.map((s) => <button key={s} className={c.state === s ? 'on' : ''} aria-pressed={c.state === s} disabled={acts.busy} onClick={() => void acts.state(at, s)}>{shown(s)}</button>)}</Segmented></div>
       <Sec ui="주제 학습 목표" name={t('학습 목표', 'Learning goals')} add={t('학습 목표 추가', 'Add a goal')} adding={(close) => <AddLine label={t('학습 목표', 'Learning goals')} placeholder={t('이 장을 마치면 할 수 있어야 하는 것', 'What you should be able to do after this chapter')} onClose={close} onAdd={(text) => acts.chapter(at, (x) => ({ goals: [...x.goals, text] }))} />}>
         {c.goals.length ? <ul className="st-goal-list">{c.goals.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="st-none">{t('이 장을 마치면 할 수 있어야 하는 것을 적습니다.', 'Write what you should be able to do after this chapter.')}</p>}</Sec>
@@ -228,18 +230,26 @@ export function AboutView({ book, acts, name }: ViewProps) {
   )
 }
 
+const aboutText = (b: StudyBook): Record<string, string> => Object.fromEntries(STUDY_ABOUT.map((k) => [k, (b.about[k] ?? []).join('\n')]))
+
 function AboutEdit({ book, acts, name, onClose }: ViewProps & { onClose(): void }) {
   const scope = `study-about:${book.id}`
-  const [text, setText] = useKept<Record<string, string>>(scope, 'about', Object.fromEntries(STUDY_ABOUT.map((k) => [k, (book.about[k] ?? []).join('\n')])))
+  // 연 때의 글: 저장할 때 그사이 바뀐 칸과 합친다
+  const [opened] = useState(() => aboutText(book))
+  const [text, setText] = useKept<Record<string, string>>(scope, 'about', opened)
+  const [warned, setWarned] = useState('')
   const save = async () => {
-    const about = Object.fromEntries(STUDY_ABOUT.map((k) => [k, (text[k] ?? '').split('\n').map((x) => x.replace(/^\s*[-•]\s+/, '').trim()).filter(Boolean)]))
-    if (await acts.save({ about })) { forgetKept(scope); onClose() }
+    const mine = Object.fromEntries(STUDY_ABOUT.map((k) => [k, (text[k] ?? '').split('\n').map((x) => x.replace(/^\s*[-•]\s+/, '').trim()).filter(Boolean).join('\n')]))
+    const m = mergeFields(opened, mine, aboutText(book))
+    const says = m.clash.length ? t(`그사이 다른 곳에서도 고쳤습니다: ${STUDY_ABOUT.filter((k) => m.clash.includes(k)).map((k) => ABOUT[k][0]).join(' · ')}. 다시 저장하면 그 칸은 내가 적은 것으로 바뀝니다.`, `Also changed elsewhere meanwhile: ${STUDY_ABOUT.filter((k) => m.clash.includes(k)).map((k) => ABOUT[k][0]).join(' · ')}. Save again to replace those fields with yours.`) : ''
+    if (says && says !== warned) { setWarned(says); return }
+    if (await acts.save({ about: Object.fromEntries(STUDY_ABOUT.map((k) => [k, (m.value[k] ?? '').split('\n').filter(Boolean)])) })) { forgetKept(scope); onClose() }
   }
   return (
     <div className="st-detail" data-ui="설명 고치는 칸">
       <ViewHead name={name} say={t('한 줄에 하나씩 적습니다. 비운 칸은 저장하지 않습니다.', 'One item per line. Empty fields are not saved.')} />
       <div className="st-about">{STUDY_ABOUT.map((k) => <label key={k} className="field"><span>{ABOUT[k][0]}</span><ListArea grow rows={2} value={text[k] ?? ''} placeholder={ABOUT[k][1]} rid={LIBRARY_RID} onText={(v) => setText((x) => ({ ...x, [k]: v }))} /></label>)}</div>
-      <div className="st-foot"><Button onClick={() => { forgetKept(scope); onClose() }}>{t('취소', 'Cancel')}</Button><Button primary disabled={acts.busy} onClick={() => void save()}>{t('저장', 'Save')}</Button></div>
+      <div className="st-foot">{warned && <span className="st-err">{warned}</span>}<Button onClick={() => { forgetKept(scope); onClose() }}>{t('취소', 'Cancel')}</Button><Button primary disabled={acts.busy} onClick={() => void save()}>{t('저장', 'Save')}</Button></div>
     </div>
   )
 }

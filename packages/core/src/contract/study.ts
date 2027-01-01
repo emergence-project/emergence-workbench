@@ -44,6 +44,8 @@ export const StudyBookRow = z.object({
   parts: z.array(StudyPart),
   /** 딸린 장이 없는 할 일 가운데 체크하지 않은 것 */
   todo: z.array(z.string()),
+  /** 보관한 주제 (12/31). 아니면 칸이 없다 */
+  archived: z.literal(true).optional(),
 }).strict()
 export const StudyBooks = z.object({ enabled: z.boolean(), books: z.array(StudyBookRow) }).strict()
 
@@ -83,6 +85,7 @@ export const StudyBook = z.object({
   read: z.array(StudyRead),
   do: z.array(StudyTodo),
   chapters: z.array(StudyChapter),
+  archived: z.literal(true).optional(),
   hash: z.string(),
 }).strict()
 
@@ -109,7 +112,10 @@ export const StudyCreated = z.object({ id: z.string() }).strict()
 export const StudyCheckBody = z.object({ chapter: z.number().int().min(0).nullable(), list: z.enum(STUDY_LISTS), index: z.number().int().min(0), item: z.string(), done: z.boolean() }).strict()
 /** POST /study/:id/state: 장 하나의 상태만 바꾼다. title은 화면에 보이던 장의 제목으로, 그새 장이 바뀌었으면 409 */
 export const StudyStateBody = z.object({ chapter: z.number().int().min(0), title: z.string(), state: StudyState }).strict()
+/** POST /study/:id/archive: 보관하거나 꺼낸다 (12/31). 다른 칸은 그대로 */
+export const StudyArchiveBody = z.object({ archived: z.boolean() }).strict()
 
+export type StudyArchiveBody = z.infer<typeof StudyArchiveBody>
 export type StudyDue = z.infer<typeof StudyDue>
 export type StudyAbout = z.infer<typeof StudyAbout>
 export type StudyRef = z.infer<typeof StudyRef>
