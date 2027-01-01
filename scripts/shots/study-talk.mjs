@@ -193,9 +193,11 @@ await caseOf('study-talk-phone', { viewport: { width: 390, height: 844 }, hasTou
 // 지식에 넣고 싶다고 말한 개념의 노트를 에이전트가 마련하면, 노트를 가운데에 두고 옆의 대화와 읽은 뒤 넣는다 (명세 175 PR 4, C6 · C10)
 await caseOf('study-note-keep', {}, async ({ page, ui, open, shot }) => {
   const docs = '/api/researches/_library/docs', read = async (doc) => (await api.get(`${docs}/body?doc=${encodeURIComponent(doc)}`)).json()
+  // 제 주제에서 한다: 노트를 지식에 넣으면 그 장의 공부한 날이 바뀌어, 예제 주제의 복습을 보는 study-quiz가 흔들린다
+  const topic = (await (await api.post('/api/library/study', { data: { title: 'Planar graphs sample', chapters: ['Counting faces'] } })).json()).id
   const chat = (await (await api.post('/api/agent-chats', { data: { rid: '_library', text: '이 장에서 배운 것을 지식에 넣고 싶어' } })).json()).chat.id
   const ready = async (title) => {
-    const r = await agent.post(`/api/agent-chats/${chat}/study-note`, { data: { topic: 'graph-theory', chapter: 1, title, why: '장의 노트에서 이 개념만 골라 썼습니다.' } })
+    const r = await agent.post(`/api/agent-chats/${chat}/study-note`, { data: { topic, chapter: 1, title, why: '장의 노트에서 이 개념만 골라 썼습니다.' } })
     assert(r.ok(), await r.text())
     return r.json()
   }
@@ -221,7 +223,7 @@ await caseOf('study-note-keep', {}, async ({ page, ui, open, shot }) => {
   await write(other.id, 'A face is a region bounded by edges.\n')
   assert(!(await known()).includes(TITLE))
   // 장의 카드 → 노트와 그 대화
-  await open('#/library/study/graph-theory/1')
+  await open(`#/library/study/${topic}/1`)
   await card(TITLE).getByText('지식에 넣기 전 확인').waitFor()
   await card(TITLE).scrollIntoViewIfNeeded()
   await noSpill(page)
@@ -243,7 +245,7 @@ await caseOf('study-note-keep', {}, async ({ page, ui, open, shot }) => {
   assert(!(await known()).includes('Face'))
   // 폰: 띠에서 대화를 열고 돌아온다
   await page.setViewportSize({ width: 390, height: 844 })
-  await open('#/library/study/graph-theory/1')
+  await open(`#/library/study/${topic}/1`)
   await card(TITLE).scrollIntoViewIfNeeded()
   await noSpill(page)
   await shot('keep-chapter-phone')

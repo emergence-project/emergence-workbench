@@ -527,11 +527,11 @@ describe('대화를 서버에서', () => {
     const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
     try {
       const url = '/api/library/study-talks'
-      expect((await app.inject({ method: 'GET', url })).json()).toEqual({ talks: [talk] })
+      expect((await app.inject({ method: 'GET', url })).json()).toEqual({ talks: [talk], keeps: [] })
       expect((await app.inject({ method: 'DELETE', url: `${url}/s1` })).statusCode).toBe(200)
       expect(calls).toContain(`DELETE ${url}/s1`)
       up = false
-      expect((await app.inject({ method: 'GET', url })).json()).toEqual({ talks: [] })
+      expect((await app.inject({ method: 'GET', url })).json()).toEqual({ talks: [], keeps: [] })
     } finally { await app.close() }
   })
 
