@@ -294,12 +294,12 @@ export const DEFAULT_SCREENS = [
   ['agent-mockup-select', '#/agent/{appchat}', '고른 글 메뉴', ['[data-ui="시안"] .ac-mockup-pic']],
   // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾸고, 머리줄의 「열린 터미널」 목록을 편 모습 (11/19 B1, 12/27부터 레일 · 목록)
   // 셸이 끝난 빈 터미널 (12/28): 새 창에서 터미널을 열고 shots.mjs가 exit를 친다. 가운데 「>_」가 선으로 보여야 한다. 셸을 끝내므로 agent-terminal보다 앞에 둔다
-  // 대화가 넣은 명령이 끝나 결과를 읽은 모습: 대화의 「결과」를 펼치고, 터미널 머리줄에 「결과 보냄」 (1/1, terminal-result.mjs)
-  ['agent-terminal-result', '#/agent/{done}', '터미널 결과 보내기', ['터미널 버튼', '터미널 결과 펼치기']],
   ['agent-terminal-ended','#/agent/{done}', '터미널 칸', '터미널 버튼'],
   ['agent-terminal', '#/agent/{done}', '터미널 칸', ['터미널 버튼', '열린 터미널']],
+  // 대화가 넣은 명령이 끝나 결과를 읽은 모습: 대화의 「결과」를 펼치고, 터미널 머리줄에 「결과 보냄」 (1/1, terminal-result.mjs). 셸을 지어내므로 진짜 셸을 찍는 두 화면 뒤에 둔다
+  ['agent-terminal-result', '#/agent/{done}', '터미널 결과 보내기', ['터미널 버튼', '터미널 결과 펼치기']],
   // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
-  // 앞 화면(agent-terminal)과 주소가 같아 터미널 칸이 남으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
+  // 앞의 터미널 화면들과 주소가 같아 터미널 칸이 남을 수 있으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
   ['agent-review', '#/agent/{done}', '검토 카드', '이 대화 칸 버튼'],
   // 답한 계획 · 허락 카드 (12/1 「카드 통일」 가-2a): 카드 틀의 접힌 한 줄(.is-line). 끝난 대화 위쪽의 답한 카드가 보이게 내린다 (shots.mjs)
   ['agent-ask-done', '#/agent/{done}', '.ac-card.done'],
