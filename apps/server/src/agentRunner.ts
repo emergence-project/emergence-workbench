@@ -46,6 +46,7 @@ import { attachKeeper } from './agentKeeper.js'
 import { claudeLink } from './agentKeeperClaude.js'
 import { type KeepState, type LineEnd, numbered, RENEW, shapeOf, toolsOf } from './agentKeep.js'
 import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
+import { renewedToolsHook, toolDefs } from './agentToolsRenewed.js'
 import type { ContextBreakdown } from '@rw/core/contract/agentChats'
 
 /** 묶은 앱이면 이 컴퓨터의 claude를 쓴다 (ask.ts의 claudeExecutable) */
@@ -313,12 +314,13 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     // 파일 쓰기 도구: 앱 고치기 대화와, 격리가 실제로 걸린 쓰는 프로젝트 대화에만 준다 (명세 136). 고칠 자리는 앱의 판정이 정한다 (agentResearchWrite.ts)
     const disallowedTools = [...(input.appChat || (input.fileWrites && !input.central && input.write !== 'read' && sandbox?.failIfUnavailable) ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined, undefined, { cwd: input.cwd, session, account: input.env?.CLAUDE_CONFIG_DIR }), ...(wall?.rules ?? [])]
     const mcp = mcpFor(input.appChat, input.central, input.chat)
+    const tools = await toolDefs(mcp)
     // 이어 연 세션: 첫 결과의 비용만 그 세션의 앞 값에서 잇는다. 그 뒤에 줄면 /clear다 (agentSpend.ts)
     let resumed = again ? again.state?.resumed : input.sessionId
     const use = input.keeper
     const link = use && claudeLink({
       root: use.root, ...(held && again && { attach: { keeper: held, from: again.from } }), ...(input.appChat && { onSpawned: yieldCpu }),
-      onOpen: (k) => use.opened(held ? { id: k.id, old: k.old, ack: (n) => k.ack(n), restBase: () => k.restBase(), detach: (quit) => k.detach(quit), caught: link!.caught } : k, shapeOf({ sandbox, disallowed: disallowedTools, soon: [use.guide, toolsOf(mcp), claudeExecutable() ?? bundledClaudeVersion()] }), (): KeepState => ({ ...unread.kept, notes: [...allowed], ...(resumed && { resumed }) })),
+      onOpen: (k) => use.opened(held ? { id: k.id, old: k.old, ack: (n) => k.ack(n), restBase: () => k.restBase(), detach: (quit) => k.detach(quit), caught: link!.caught } : k, shapeOf({ sandbox, disallowed: disallowedTools, soon: [use.guide, toolsOf(mcp), tools.map((x) => x.schema), claudeExecutable() ?? bundledClaudeVersion()] }), (): KeepState => ({ ...unread.kept, notes: [...allowed], ...(resumed && { resumed }) })),
     })
     if (link) input.signal.addEventListener('abort', () => { if (input.signal.reason === RENEW) link.cut() }, { once: true })
     const q = query({
@@ -359,6 +361,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
             { matcher: input.appChat ? [...FILE_WRITE_TOOLS, PLAN_TOOL].join('|') : PLAN_TOOL, hooks: [allowedHook(allowed)] },
           ],
           ...(notice && { PreToolUse: [notice.before], PostToolUseFailure: [notice.after] }),
+          // 이어 연 세션은 앱 도구의 옛 설명을 그대로 쓴다: 그 뒤 바뀐 것을 알린다 (1/2, agentToolsRenewed.ts)
+          ...(input.sessionId && { UserPromptSubmit: [{ hooks: [renewedToolsHook(MCP_NAME, tools, { sessionId: input.sessionId, resumeAt: input.resumeAt })] }] }),
           ...(input.anchor && { SessionStart: [{ matcher: 'compact', hooks: [anchorHook(input.anchor)] }] }),
         },
         // 하위 에이전트 안에서 물은 허락은 그 백그라운드 일에 잇는다 (agentJobs.ts)

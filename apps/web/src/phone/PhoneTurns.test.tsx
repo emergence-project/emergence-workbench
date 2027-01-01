@@ -8,7 +8,7 @@ import type { FeedbackItem } from '../api'
 import type { Button as ButtonPart } from '../parts/Button'
 import type { TurnItem } from './turns'
 
-const seen = vi.hoisted(() => ({ items: [] as TurnItem[], clicks: {} as Record<string, () => unknown>, review: vi.fn(async (_key: string, _verdict: string) => ({})) }))
+const seen = vi.hoisted(() => ({ items: [] as TurnItem[], clicks: {} as Record<string, () => unknown>, review: vi.fn(async (_key: string, _verdict: string, _note?: string, _base?: string) => ({})) }))
 vi.mock('./turns', async (orig) => ({ ...(await orig<typeof import('./turns')>()), useTurns: () => ({ items: seen.items, count: 0, loading: false, projects: [], failed: { research: [], feedback: [] } }) satisfies ReturnType<typeof import('./turns')['useTurns']> }))
 vi.mock('../api', async (orig) => {
   const real = await orig<typeof import('../api')>()
@@ -37,7 +37,7 @@ describe('폰 「답할 것」의 「내가 확인」', () => {
     seen.clicks['확인만 모두 승인']!()
     await vi.waitFor(() => expect(seen.review).toHaveBeenCalled())
     await new Promise((r) => setTimeout(r))
-    expect(seen.review.mock.calls).toEqual([['목록 고침', '승인']])
+    expect(seen.review.mock.calls).toEqual([['목록 고침', '승인', undefined, '2026-12-28T10:00']])
   })
 
   it('「내가 확인」이 남은 것뿐이면 줄은 보이고 「확인만 모두 승인」은 없다', () => {
