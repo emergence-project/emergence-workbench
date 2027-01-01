@@ -17,7 +17,7 @@ const REST = { ...SCREENING, chatCap: expect.any(Number), per: DEFAULT_AGENT_PRE
 async function setup(name: string, mode: 'manual' | 'instant' | 'daily', ask: AskRunner) {
   const a = buildApp({ configDir: path.join(tmp, `config-instr-${name}`), ask })
   const rid = (await a.inject({ method: 'POST', url: '/api/researches', payload: { path: makeRepo(`instr-${name}`) } })).json().id as string
-  expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: mode, questions: mode } })).json().instructions).toBe(mode)
+  expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { instructions: mode, questions: mode } })).json().instructions).toBe(mode)
   const R = `/api/researches/${rid}/comments/project`
   const queue = (a as unknown as { instructionQueue: ClaudeQueue }).instructionQueue
   const add = async (text: string, kind = '지시') => (await a.inject({ method: 'POST', url: R, payload: { kind, title: '프로젝트', text } })).json().entry.id as string
@@ -30,11 +30,11 @@ describe('설정 › 에이전트: 지시 처리', () => {
     const dir = path.join(tmp, 'config-instr-settings')
     const a = buildApp({ configDir: dir })
     expect((await a.inject({ method: 'GET', url: '/api/settings/agents' })).json()).toEqual({ instructions: 'manual', questions: 'manual', at: '09:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, ...REST })
-    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'daily', at: '21:00' } })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, ...REST })
-    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'always', at: '21:30' } })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, ...REST })
-    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { per: { codex: { role: 'review' } }, review: 'edits' } })).json()).toMatchObject({ per: { codex: { trust: 'ask', role: 'review' } }, review: 'edits' })
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { instructions: 'daily', at: '21:00' } })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, ...REST })
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { instructions: 'always', at: '21:30' } })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, ...REST })
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { per: { codex: { role: 'review' } }, review: 'edits' } })).json()).toMatchObject({ per: { codex: { trust: 'ask', role: 'review' } }, review: 'edits' })
     // 제안 검수의 반복주기와 수면시간 (12/28): 0(끔)도 값이고, 고를 수 없는 값은 무시한다
-    const put = async (payload: object) => (await a.inject({ method: 'PUT', url: '/api/settings/agents', payload })).json()
+    const put = async (payload: object) => (await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload })).json()
     const every = async (n: unknown) => (await put({ screenEvery: n })).screenEvery
     expect([await every(0), await every(5), await every(12), await every('3'), await every(6)]).toEqual([0, 0, 12, 12, 6])
     expect(await put({ sleepFrom: '02:00', sleepTo: '10:30' })).toMatchObject({ sleepFrom: '02:00', sleepTo: '11:00' })
@@ -56,10 +56,11 @@ describe('설정 › 에이전트: 지시 처리', () => {
       expect(r.statusCode).toBe(403)
     }
     expect((await a.inject({ method: 'GET', url: '/api/settings/agents' })).json().kinds.project).toEqual({})
-    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: agent, payload: { review: 'edits' } })).statusCode).toBe(200)
-    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { project: { trust: 'ask' } } } })).json().kinds.project).toEqual({ trust: 'ask' })
+    // 권한이 아닌 칸도 카드로 제안만 한다 (명세 139)
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: agent, payload: { review: 'edits' } })).statusCode).toBe(403)
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { kinds: { project: { trust: 'ask' } } } })).json().kinds.project).toEqual({ trust: 'ask' })
     // 사용자가 누른 「묻지 않게 바꾸기」: 그 환경이 적히고 옛 값(kinds)은 그대로 남는다
-    const freed = (await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { free: { project: true } } })).json()
+    const freed = (await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { free: { project: true } } })).json()
     expect(freed.free).toEqual(['project'])
     expect(freed.kinds.project).toEqual({ trust: 'ask' })
     await a.close()
@@ -72,18 +73,18 @@ describe('설정 › 에이전트: 지시 처리', () => {
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-agent': 'claude-code' }, payload: { devReport: 'off' } })).statusCode).toBe(403)
     // 누가 검토할지도 사용자가 정한다 (명세 168)
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-agent': 'claude-code' }, payload: { reviewBy: [] } })).statusCode).toBe(403)
-    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { devReport: 'off' } })).json().devReport).toBe('off')
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { devReport: 'off' } })).json().devReport).toBe('off')
     await a.close()
     const b = buildApp({ configDir: dir })
     expect((await b.inject({ method: 'GET', url: '/api/settings/agents' })).json().devReport).toBe('off')
-    expect((await b.inject({ method: 'PUT', url: '/api/settings/agents', payload: { devReport: 'on' } })).json().devReport).toBeUndefined()
+    expect((await b.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { devReport: 'on' } })).json().devReport).toBeUndefined()
     await b.close()
   })
 
   it('질문과 지시는 따로 고르고, 질문 값이 없던 설정은 지시 값을 이어받는다', async () => {
     const ask = vi.fn<AskRunner>().mockResolvedValue('답입니다.')
     const { a, queue, add, record } = await setup('split', 'manual', ask)
-    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { questions: 'instant' } })).json()).toMatchObject({ instructions: 'manual', questions: 'instant' })
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { questions: 'instant' } })).json()).toMatchObject({ instructions: 'manual', questions: 'instant' })
     const id = await add('그림을 다시 그려 줘')
     const q = await add('이 정의가 맞나?', '질문')
     await queue.idle()

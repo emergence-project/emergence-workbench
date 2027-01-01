@@ -16,7 +16,7 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 const dir = (name: string) => { const d = path.join(tmp, name); fs.mkdirSync(d, { recursive: true }); return d }
 const config = (d: string) => fs.readFileSync(path.join(d, 'config.yaml'), 'utf8')
 const get = async (app: ReturnType<typeof buildApp>) => (await app.inject({ method: 'GET', url: '/api/multi-device' })).json()
-const put = (app: ReturnType<typeof buildApp>, on: boolean) => app.inject({ method: 'PUT', url: '/api/multi-device', payload: { on } })
+const put = (app: ReturnType<typeof buildApp>, on: boolean) => app.inject({ method: 'PUT', url: '/api/multi-device', headers: { 'x-rw-screen': '1' }, payload: { on } })
 /** 폰에서 보기가 켜진 맥 (Tailscale serve) */
 const phoneOn: Phone = { status: async () => ({ installed: true, running: true, on: true, host: 'mac.tail0.ts.net', login: 'me@example.com', url: 'https://mac.tail0.ts.net' }), on: async () => { throw new Error('no') }, off: async () => { throw new Error('no') } }
 
@@ -96,7 +96,7 @@ describe('전원에 연결되어 있으면 잠자지 않기 (12/29)', () => {
   it('처음에는 켜져 있다. 끄면 config.yaml에 적고 다시 켠 앱에도 남으며, 켜면 지운다', async () => {
     const d = dir('awake')
     fs.writeFileSync(path.join(d, 'config.yaml'), 'researches: []\n')
-    const awake = (app: ReturnType<typeof buildApp>, v: boolean) => app.inject({ method: 'PUT', url: '/api/multi-device', payload: { awake: v } })
+    const awake = (app: ReturnType<typeof buildApp>, v: boolean) => app.inject({ method: 'PUT', url: '/api/multi-device', headers: { 'x-rw-screen': '1' }, payload: { awake: v } })
     const app = buildApp({ configDir: d, sandbox: true })
     expect(await get(app)).toEqual({ on: true, awake: true })
     expect((await awake(app, false)).json()).toEqual({ on: true, awake: false })
@@ -118,7 +118,7 @@ describe('설정 › 기능: 공개판의 「추후 배포 예정」 (12/2 Q3)',
     const app = buildApp({ configDir: d, outside: true })
     const view = (await app.inject({ method: 'GET', url: '/api/plugins' })).json()
     expect(view).toMatchObject({ later: true, groupRoom: false })
-    const on = await app.inject({ method: 'PUT', url: '/api/plugins/flow', payload: { installed: true } })
+    const on = await app.inject({ method: 'PUT', url: '/api/plugins/flow', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })
     expect(on.statusCode).toBe(403)
     expect(config(d)).not.toMatch(/plugins:/)
     await app.close()
@@ -127,7 +127,7 @@ describe('설정 › 기능: 공개판의 「추후 배포 예정」 (12/2 Q3)',
     fs.writeFileSync(path.join(old, 'config.yaml'), 'researches: []\n')
     const app2 = buildApp({ configDir: old, outside: true })
     expect((await app2.inject({ method: 'GET', url: '/api/plugins' })).json()).toMatchObject({ later: true, groupRoom: true })
-    expect((await app2.inject({ method: 'PUT', url: '/api/plugins/flow', payload: { installed: false } })).statusCode).toBe(200)
+    expect((await app2.inject({ method: 'PUT', url: '/api/plugins/flow', headers: { 'x-rw-screen': '1' }, payload: { installed: false } })).statusCode).toBe(200)
     await app2.close()
   })
 
@@ -136,7 +136,7 @@ describe('설정 › 기능: 공개판의 「추후 배포 예정」 (12/2 Q3)',
     markFirstRun(d)
     const app = buildApp({ configDir: d })
     expect((await app.inject({ method: 'GET', url: '/api/plugins' })).json()).toMatchObject({ later: false })
-    expect((await app.inject({ method: 'PUT', url: '/api/plugins/flow', payload: { installed: true } })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'PUT', url: '/api/plugins/flow', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })).statusCode).toBe(200)
     await app.close()
   })
 })

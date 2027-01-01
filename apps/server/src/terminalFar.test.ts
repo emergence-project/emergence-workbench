@@ -79,7 +79,7 @@ describe('다른 맥에서 연 터미널', () => {
     expect(items.some((i) => i.summary?.includes(`· ${machineName()} · 가린 줄 1`))).toBe(true)
 
     // 터미널을 연 맥의 설정이 끔이면 그 맥이 보내지 않는다
-    const set = (on: boolean) => laptop.inject({ method: 'PUT', url: '/api/settings/agents', payload: { terminalOff: { project: !on } } })
+    const set = (on: boolean) => laptop.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { terminalOff: { project: !on } } })
     expect((await set(false)).statusCode).toBe(200)
     expect(await read()).toMatchObject({ ok: false, text: '', reason: expect.stringContaining('꺼져') })
     await set(true)

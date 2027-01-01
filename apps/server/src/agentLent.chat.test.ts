@@ -24,7 +24,7 @@ describe.skipIf(process.platform === 'win32')('앱 고치기 대화의 수정 �
     const app = buildApp({ configDir: path.join(tmp, 'config'), agentRunner: runner, agentApp: sampleAppWork(path.join(tmp, 'wt')) })
     try {
       const rid = (await app.inject({ method: 'POST', url: '/api/researches', payload: { path: repo } })).json().id as string
-      expect((await app.inject({ method: 'PUT', url: '/api/plugins/verification', payload: { installed: true } })).statusCode).toBe(200)
+      expect((await app.inject({ method: 'PUT', url: '/api/plugins/verification', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })).statusCode).toBe(200)
       const check = `/api/researches/${rid}/verification/check`
       const turn = async (text: string) => {
         const id = (await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: '_app', text } })).json().chat.id as string

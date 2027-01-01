@@ -1,7 +1,8 @@
 // 설정 › 알림 (12/25 피드백 12/18 23:22의 코멘트 「알림과 소리는 에이전트가 아니라 설정 다른 페이지에」): 대화 알림 · 피드백 알림 · 소리.
 // 전에는 설정 › 에이전트 › 권한과 자동화 범위 안에 있었다. 값은 그대로 이 브라우저에만 저장. 맥이 막았으면 어디서 풀지 알린다
 import { useEffect, useState } from 'react'
-import { notifyOn, setNotifyOn } from './AgentChats'
+import type { BrowserAlerts } from '@rw/core'
+import { notifyOn, setNotifyOn } from './AgentChatParts'
 import { askNotifyPermission, inDesktopWindow, notifyPermission, onOtherServer, refreshNotifyPermission } from './osNotify'
 import { feedbackNotifyOn, setFeedbackNotifyOn } from './feedbackNotify'
 import { playChime, setSoundOn, soundOn } from './chatSound'
@@ -18,6 +19,19 @@ import { SetRow, Switch } from './parts/SetRow'
 export const OLD_APP_NOTE = t('지금 쓰는 맥 앱은 맥 알림을 띄우지 못하는 예전 버전입니다. 맥 앱을 새 버전으로 다시 설치하면 맥 알림이 뜹니다. 그때까지 알림은 상단바의 알림 종과 레일의 수로 보이고, 아래 소리를 켜면 소리로도 알립니다.', 'This Mac app is an older build that cannot show Mac notifications. Install the new build of the Mac app to get them. Until then, alerts show in the bell on the top bar and the counts on the rail, and with a sound if you turn on Sound below.')
 export const REMOTE_NOTE = t('다른 컴퓨터의 서버 화면에서는 맥 알림이 뜨지 않습니다. 알림은 상단바의 알림 종과 레일의 수로 보이고, 아래 소리를 켜면 소리로도 알립니다.', 'Mac notifications do not show on a screen from another computer\'s server. Alerts show in the bell on the top bar and the counts on the rail, and with a sound if you turn on Sound below.')
 export const MAC_SETTINGS_NOTE = t('맥 알림이 뜨지 않으면 맥의 시스템 설정 › 알림에서 Emergence Workbench의 알림을 허락하세요.', 'If Mac notifications do not show, allow notifications for Emergence Workbench in System Settings › Notifications on the Mac.')
+
+/** 설정 제안 카드(settingSource.ts)가 읽는 이 브라우저의 알림 셋 */
+export const browserAlerts = (): BrowserAlerts => ({ chats: notifyOn(), feedback: feedbackNotifyOn(), sound: soundOn() })
+/** 카드에서 승인한 알림. 아래 화면에서 누른 것과 같다: 켜면 맥 알림의 허락을 묻고, 소리는 한 번 들려준다 */
+export function saveAlert(body: Record<string, unknown>): void {
+  const set = { chats: setNotifyOn, feedback: setFeedbackNotifyOn, sound: setSoundOn }
+  for (const k of ['chats', 'feedback', 'sound'] as const) {
+    const on = body[k]
+    if (typeof on !== 'boolean') continue
+    set[k](on)
+    if (on) void (k === 'sound' ? playChime() : askNotifyPermission())
+  }
+}
 
 export function AlertSettings() {
   const desktop = inDesktopWindow()

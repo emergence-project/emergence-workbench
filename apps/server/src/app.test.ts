@@ -431,7 +431,7 @@ describe('화면 설정', () => {
     const configDir = path.join(tmp, 'config-ui')
     const a = buildApp({ configDir })
     expect((await a.inject({ method: 'GET', url: '/api/settings' })).json().ui).toMatchObject({ theme: 'system', fontSize: 'normal', editorSize: 12.5 })
-    const put = await a.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { theme: 'dark', editorSize: 14, accent: 'neon', density: 'compact', makeTable: 'csv', makeReport: 'docx' } } })
+    const put = await a.inject({ method: 'PUT', url: '/api/settings', headers: { 'x-rw-screen': '1' }, payload: { ui: { theme: 'dark', editorSize: 14, accent: 'neon', density: 'compact', makeTable: 'csv', makeReport: 'docx' } } })
     expect(put.json().ui).toMatchObject({ theme: 'dark', editorSize: 14, accent: 'mono', density: 'compact', fontSize: 'normal' })
     await a.close()
 
@@ -447,10 +447,10 @@ describe('화면 설정', () => {
     const home = [{ id: 'projects', x: 0, y: 0, w: 4, h: 3 }]
     const project = [{ id: 'intro', x: 0, y: 0, w: 2, h: 2 }]
     // 한 창이 홈 배치를 저장하고, 설정을 읽기 전의 다른 창이 프로젝트 배치만 보낸다
-    await a.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { layoutPatch: { home } } } })
-    const put = await a.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { layoutPatch: { project } } } })
+    await a.inject({ method: 'PUT', url: '/api/settings', headers: { 'x-rw-screen': '1' }, payload: { ui: { layoutPatch: { home } } } })
+    const put = await a.inject({ method: 'PUT', url: '/api/settings', headers: { 'x-rw-screen': '1' }, payload: { ui: { layoutPatch: { project } } } })
     expect(put.json().ui.layouts).toEqual({ home, project })
-    const reset = await a.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { layoutPatch: { project: null } } } })
+    const reset = await a.inject({ method: 'PUT', url: '/api/settings', headers: { 'x-rw-screen': '1' }, payload: { ui: { layoutPatch: { project: null } } } })
     expect(reset.json().ui.layouts).toEqual({ home })
     await a.close()
   })
