@@ -58,6 +58,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/library/study/<id>/about · refs · plan  그 주제의 설명 · 참고 자료 · 읽을 것과 할 일
  *   #/library/study/<id>/outline  에이전트와 목차 조율 (명세 181 PR 2)
  *   #/library/study/_new/<대화>   에이전트와 정하는 새 주제. 주제의 id는 _로 시작하지 않는다
+ *   #/library/study/<id>/note/<노트 id>[#절]  그 주제에서 다듬는 공부 노트 (명세 175)
  *   #/library/learn        옛 "공부할 것" 주소 → 지식 첫 화면 (10/6: 만들기 메뉴와 점검 "초안 검토"로 합침)
  *   #/r/<연구>/c/<id>[#절] 개념노트 (라이브러리)를 이 프로젝트의 작업 화면에서
  *   #/r/<연구>/p/<id>      문헌노트 (라이브러리)를 이 프로젝트의 작업 화면에서
@@ -99,7 +100,7 @@ export type Route =
   | { page: 'library'; topic?: string; section?: string; view?: 'map'; list?: true; subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; showEmpty?: boolean; /** 「프로젝트」 탭: 프로젝트 공통지식만 (명세 165) */ scope?: 'shared' }
   /** 지식 지도 (10/6: 지식 화면의 보기에서 왼쪽 띠의 페이지로, 주소는 그대로) */
   | { page: 'kmap'; topic?: string }
-  | { page: 'study'; list?: true; /** 에이전트와 정하는 중인 새 주제의 대화 */ draft?: string; book?: string; chapter?: number; view?: StudyView }
+  | { page: 'study'; list?: true; /** 에이전트와 정하는 중인 새 주제의 대화 */ draft?: string; book?: string; chapter?: number; view?: StudyView; /** 그 주제의 공부 노트 (명세 175) */ note?: string; section?: string }
   | { page: 'concept'; rid: string; id: string; section?: string }
   | { page: 'paper'; rid: string; id: string }
   | { page: 'overview'; rid: string; anchor?: string }
@@ -268,6 +269,7 @@ export function parseRoute(hash: string): Route {
     if (parts[1] === 'study') {
       if (parts[2] === 'list') return { page: 'study', list: true }
       if (parts[2] === '_new') return { page: 'study', ...(parts[3] ? { draft: parts[3] } : { list: true }) }
+      if (parts[2] && parts[3] === 'note' && raw[4]) { const [note, section] = withSection(raw[4]); return { page: 'study', book: parts[2], note, ...(section && { section }) } }
       const view = STUDY_VIEWS.find((v) => v === parts[3])
       return { page: 'study', ...(parts[2] && { book: parts[2] }), ...(view ? { view } : Number(parts[3]) > 0 && { chapter: Number(parts[3]) }) }
     }
@@ -339,7 +341,7 @@ export function href(r: Route): string {
       return r.view === 'map' ? href({ page: 'kmap', ...(r.topic && { topic: r.topic }) }) : `#/library${r.topic ? `/t/${e(r.topic)}${r.section ? `#${e(r.section)}` : ''}` : ''}`
     }
     case 'kmap': return `#/library/map${r.topic ? `/${e(r.topic)}` : ''}`
-    case 'study': return `#/library/study${r.list ? '/list' : r.draft ? `/_new/${e(r.draft)}` : r.book ? `/${e(r.book)}${r.view ? `/${r.view}` : r.chapter ? `/${r.chapter}` : ''}` : ''}`
+    case 'study': return `#/library/study${r.list ? '/list' : r.draft ? `/_new/${e(r.draft)}` : r.book ? `/${e(r.book)}${r.note ? `/note/${e(r.note)}${r.section ? `#${e(r.section)}` : ''}` : r.view ? `/${r.view}` : r.chapter ? `/${r.chapter}` : ''}` : ''}`
     case 'concept': return `#/r/${e(r.rid)}/c/${e(r.id)}${r.section ? `#${e(r.section)}` : ''}`
     case 'paper': return `#/r/${e(r.rid)}/p/${e(r.id)}`
     case 'overview': return `#/r/${e(r.rid)}${r.anchor ? `?at=${e(r.anchor)}` : ''}`

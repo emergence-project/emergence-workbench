@@ -10,6 +10,7 @@ import { SHARED_CONTRACT, contractGap } from '@rw/core/contract/sharedVersion'
 import { TerminalAsk } from '@rw/core/contract/terminal'
 import { TICKET_PATH } from '../appKey.js'
 import { parseBody, replies } from '../contract.js'
+import { archiveStamp, inList, listAsk, type ListAsk } from '../agentChatsList.js'
 import { machineName } from '../backup.js'
 import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from '../deviceServer.js'
 import { freshFetch } from '../freshFetch.js'
@@ -99,6 +100,14 @@ export function mergeLists(server: ChatList, local: ChatRow[], me: string): Chat
   const mine = new Set(local.map((c) => c.id))
   const rows = [...server.chats.filter((c) => !mine.has(c.id) && c.machine !== me), ...local.filter((c) => !c.machine).map((c) => ({ ...c, local: true }))]
   return { ...server, chats: rows.sort((a, b) => b.updated.localeCompare(a.updated)) }
+}
+
+/** 나눠 물은 목록(part)에 이 컴퓨터의 대화를 더한다. local = 이 컴퓨터의 모든 대화. 앞 버전의 서버는 나누지 않고 모두 보내니(지문이 없다) 그때는 우리도 나누지 않는다 */
+export function mergePart(server: ChatList, local: ChatRow[], me: string, { rid, also, part }: ListAsk): ChatList {
+  const whole = part === 'live' && server.archive === undefined, merged = mergeLists(server, local, me)
+  if (part === 'archive') return { ...merged, chats: merged.chats.filter((c) => c.archived) }
+  const chats = merged.chats.filter((c) => (!c.local || inList(c, rid, also)) && (whole || !c.archived))
+  return whole ? { ...merged, chats } : { ...merged, chats, archive: archiveStamp(local, server.archive) }
 }
 
 export interface ChatPlaceDeps {
@@ -208,13 +217,12 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       error = undefined
       // 목록이면 이 컴퓨터의 대화를 함께
       if (req.method === 'GET' && pathOnly === '/api/agent-chats' && r.ok && local) {
-        const q = new URL(req.url, 'http://x').searchParams
-        const rid = q.get('rid') || undefined
+        const ask = listAsk(Object.fromEntries(new URL(req.url, 'http://x').searchParams))
         // 서버 앞의 프록시가 JSON이 아닌 글(로그인 쪽 등)을 돌려주면 받은 그대로 넘긴다: 서버에 닿지 않은 것이 아니다
         let got: unknown
         try { got = JSON.parse(buf.toString('utf8')) } catch { got = undefined }
         const parsed = ChatListShape.safeParse(got)
-        if (parsed.success) buf = Buffer.from(JSON.stringify(mergeLists(parsed.data, local.list(rid, q.get('also') === '1'), machineName())))
+        if (parsed.success) buf = Buffer.from(JSON.stringify(ask.part ? mergePart(parsed.data, local.list(), machineName(), ask) : mergeLists(parsed.data, local.list(ask.rid, ask.also), machineName())))
       }
       // 이 컴퓨터에서 도는 중앙의 chat_list: 이 컴퓨터에 있는 하위 대화를 더한다 (12/30 피드백). 화면은 서버의 중앙을 보이므로 에이전트의 요청에만
       const kids = req.method === 'GET' && pathOnly === '/api/agent-central' && req.headers['x-rw-agent'] !== undefined && r.ok ? local?.kids?.() ?? [] : []

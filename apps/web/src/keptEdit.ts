@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
 import { like } from './store'
 import { keptDrafts } from './unsent'
 
@@ -9,7 +9,7 @@ import { keptDrafts } from './unsent'
  * 앱을 새로 열어도 남는다 (unsent.ts: 이 창에서 고친 동안은 저절로 하는 새로 고침을 미룬다).
  */
 // 값은 JSON 글로 쥔다 (칸 값은 글 · 숫자 · 단순한 객체뿐이고, 되살릴 때 타입 단언 없이 읽게)
-const kept = keptDrafts('edit', like({ base: '', value: '' }), { words: (d) => { const v: unknown = JSON.parse(d.value); return typeof v === 'string' ? v : d.value } })
+const kept = keptDrafts('edit', like({ base: '', value: '' }), { words: (d) => { const v: unknown = JSON.parse(d.value); return typeof v === 'string' ? v : d.value }, onOther: () => tellReaders() })
 const keyOf = (scope: string, field: string) => `${scope}\u0000${field}`
 
 /**
@@ -39,6 +39,21 @@ export function useKept<T>(scope: string, field: string, initial: T, carry?: (fr
     // eslint-disable-next-line react-hooks/exhaustive-deps -- base는 열 때의 값으로 충분하다
   }, [key, value])
   return [value, setValue]
+}
+
+const readers = new Set<() => void>()
+const tellReaders = () => { for (const f of readers) f() }
+const follow = (f: () => void) => { readers.add(f); return () => { readers.delete(f) } }
+const NO_TEXT = JSON.stringify('')
+/** 빈 칸에서 쓰기 시작하는 글. useKept와 달리 같은 칸이 두 곳에 함께 보여도(대화 안의 카드와 「크게 보기」) 한 글이다 */
+export function useKeptText(scope: string, field: string): [string, (value: string) => void] {
+  const key = keyOf(scope, field), now = () => kept.get(key)?.value ?? NO_TEXT
+  const value: unknown = JSON.parse(useSyncExternalStore(follow, now, now))
+  return [typeof value === 'string' ? value : '', (next) => {
+    if (next) kept.set(key, { base: NO_TEXT, value: JSON.stringify(next) })
+    else kept.delete(key)
+    tellReaders()
+  }]
 }
 
 /** 그 대상에 저장하지 않은 고침이 남아 있나 */

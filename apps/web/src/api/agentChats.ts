@@ -1,5 +1,6 @@
 // ---------- 에이전트 대화 (10/21): 서버 routes/agentChats.ts. 대화는 앱 설정 폴더에 있다 ----------
 import { enc, json, req, send } from './http'
+import { chatLists } from '../chatArchive'
 import type { AcceptAnswerBody } from '@rw/core/contract/acceptCard'
 import type { ConfirmAnswerBody } from '@rw/core/contract/agentConfirm'
 import type { MovedUndoBody } from '@rw/core/contract/agentMove'
@@ -38,11 +39,13 @@ export const cropUrl = (ref: string, chat?: string) => `${base}/files/crop?ref=$
 
 /** 서버로 정한 컴퓨터의 목록을 고칠 때 (routes/chatPlace.ts가 넘긴다) */
 const atServer = (server: boolean) => (server ? '?at=server' : '')
+/** 보관한 대화는 따로 받아 둔다 (chatArchive.ts) */
+export const chatListStore = chatLists(({ rid, also, part }) => req(`${base}?part=${part}${rid ? `&rid=${enc(rid)}${also ? '&also=1' : ''}` : ''}`).then((r) => json<ChatList>(r)))
 export const agentChatsApi = {
   /** 앱 고치기 대화 작업 폴더의 mockups/ 파일 이름 (11/19 시안을 화면에서 바로). dir은 작업 폴더 이름(대화 id) */
   mockups: (dir: string) => req(`/api/agent-mockups/${enc(dir)}`).then((r) => json<MockupFiles>(r)),
   /** rid가 없으면 모든 프로젝트의 대화. also면 그 프로젝트를 함께 보는 대화(scope.also)도 (에이전트 칸, 명세 59) */
-  list: (rid?: string, also = false) => req(`${base}${rid ? `?rid=${enc(rid)}${also ? '&also=1' : ''}` : ''}`).then((r) => json<ChatList>(r)),
+  list: (rid?: string, also = false) => chatListStore.list(rid, also),
   get: (id: string) => req(`${base}/${enc(id)}`).then(one),
   /** 긴 대화에서 잘린 앞줄 */
   older: (id: string) => req(`${base}/${enc(id)}/older`).then((r) => json<ChatOlder>(r)).then((x) => x.items),

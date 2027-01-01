@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import type { ScreenCard } from '@rw/core/contract/screenCard'
 import type { AgentRunner, RunEvent } from './agentChats.js'
+import { MAX_ITEMS } from './agentChatsStored.js'
 import { briefFor } from './agentPrompts.js'
 import { shareItems } from './agentShare.js'
 import { buildApp } from './app.js'
@@ -15,8 +16,11 @@ afterEach(async () => {
   for (const a of apps.splice(0)) await a.close()
   for (const d of tmp.splice(0)) fs.rmSync(d, { recursive: true, force: true })
 })
-const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> {
+/** 이 말에는 앞부분을 덜어 낼 만큼 긴 답이 온다 */
+const LONG = '길게 답해 줘'
+const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
   yield { type: 'session', id: 's1' }
+  if (input.prompt.includes(LONG)) for (let i = 0; i < MAX_ITEMS + 50; i++) yield { type: 'text', text: `줄 ${i}` }
   yield { type: 'text', text: 'ok' }
   yield { type: 'result', ok: true }
 }
@@ -43,7 +47,13 @@ async function setup() {
   const answer = (payload: object, headers: Record<string, string>) => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/screen-card`, payload, headers })
   const cards = async (): Promise<ScreenCard[]> => (await chatOf()).items.filter((x: ChatItem): x is ScreenCard => x.kind === 'screen')
   const files = () => fs.readdirSync(path.join(repo, 'workbench'), { recursive: true, encoding: 'utf8' }).filter((f) => !f.includes('STATUS')).sort()
-  return { csv, deck, chatOf, show, answer, cards, files }
+  const say = async (text: string) => {
+    const turns = (x: Chat) => (x.trimmed ?? 0) + x.items.length, before = turns(await chatOf())
+    const r = await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/messages`, payload: { text } })
+    expect(r.statusCode, r.body).toBe(200)
+    await vi.waitFor(async () => { const now = await chatOf(); expect(now.state).toBe('idle'); expect(turns(now)).toBeGreaterThan(before + 1) }, { timeout: 10_000 })
+  }
+  return { csv, deck, chatOf, show, answer, cards, files, say }
 }
 
 describe('부품으로 조립한 카드', () => {
@@ -116,6 +126,24 @@ describe('부품으로 조립한 카드', () => {
     const chat = await s.chatOf()
     expect(chat.state).toBe('idle')
     expect(chat.items.filter((x) => x.kind === 'user')).toHaveLength(1)
+  })
+
+  it('대화가 길어 앞줄이 잘려도 답하지 않은 문제와 맞음 · 틀림을 정하지 않은 짧은 답은 남아 답할 수 있다', async () => {
+    const s = await setup(), from = ['code/run.py']
+    const open = async (title: string, page: object) => { expect((await s.show([page], title)).statusCode).toBe(200); return (await s.cards()).find((c) => c.title === title)!.id }
+    const answer = async (card: string, b: object) => (await s.answer({ card, page: 0, ...b }, {})).statusCode
+    const choice = { quiz: { q: '고르기', choices: ['가', '나'], answer: '2' }, from }, short = { quiz: { q: '짧은 답', answer: '모범' }, from }
+    await open('글', { text: '글' })
+    const fresh = await open('새 문제', choice), unmarked = await open('짧은 답', short), done = await open('끝난 문제', choice)
+    expect(await answer(unmarked, { mine: '내 글' })).toBe(200)
+    expect(await answer(done, { mine: '2' })).toBe(200)
+    await s.say(LONG)
+    expect((await s.cards()).map((c) => c.title)).toEqual(['새 문제', '짧은 답'])
+    expect(await answer(fresh, { mine: '2' })).toBe(200)
+    expect(await answer(unmarked, { ok: true })).toBe(200)
+    // 다 끝난 문제는 다른 줄처럼 잘린다
+    await s.say(LONG)
+    expect(await s.cards()).toEqual([])
   })
 
   it('프로젝트 대화의 안내가 문제를 카드로 내게 하고, 다른 대화가 물은 대화에는 넣지 않는다 (C5)', () => {

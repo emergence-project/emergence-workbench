@@ -26,7 +26,7 @@ export function TaskAgentPanel(p: PanelProps) {
   const list = useChatList(p.rid), chat = p.task.v2.chat
   // 목록을 받기 전에는 맡은 대화가 일할 수 있는지, 주 대화가 있는지 모른다
   if (list.isPending) return <div className="rs ac-panel" data-ui="에이전트 패널" />
-  const row = list.data?.chats.find((c) => c.id === chat), gone = list.isSuccess ? holderGone(chat, row) : !chat
+  const row = list.data?.chats.find((c) => c.id === chat), gone = list.isSuccess && (!!row || !list.data.partial) ? holderGone(chat, row) : !chat
   const main = gone ? taskMain(list.data?.chats, p.rid) : undefined
   const line = gone && !row && <div className="td-line">
     <span className="muted">{chat ? t('이 작업을 맡은 대화가 이 컴퓨터에 없습니다.', 'The conversation that holds this task is not on this computer.') : t('이 작업을 맡은 대화가 없습니다.', 'No conversation holds this task.')}</span>

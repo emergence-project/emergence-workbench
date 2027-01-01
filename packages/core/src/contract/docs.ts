@@ -112,6 +112,8 @@ export const DocMoveTo = z.object({
   rid: z.string().min(1), group: z.string().min(1).nullable(),
   /** 받는 곳이 이 프로젝트의 작업일 때 그 id (명세 156): 노트가 그 작업에 딸리고 주제에서 빠진다. group은 null이다 */
   task: z.string().min(1).optional(),
+  /** 공부 노트의 자리 (명세 175): 다듬는 공부의 id. rid는 라이브러리이고 group은 null이다 */
+  study: z.string().min(1).optional(),
 }).strict()
 const MoveGroup = z.object({ id: z.string(), title: z.string(), /** 위 분류 (주제에는 없다) */ parent: z.string().optional(), notes: z.number() }).strict()
 /** GET /researches/:rid/docs/move?doc=: 고를 수 있는 곳과 지금 자리 */
@@ -122,6 +124,10 @@ export const DocMovePlaces = z.object({
   tasks: z.array(z.object({ id: z.string(), title: z.string(), notes: z.number(), closed: z.literal(true).optional() }).strict()),
   /** 라이브러리가 없으면 null. enabled = 분류 나무가 있음 */
   library: z.object({ enabled: z.boolean(), notes: z.number(), loose: z.number(), subjects: z.array(MoveGroup) }).strict().nullable(),
+  /** 이 개념노트를 장에 적은 공부 (명세 175). 공부 노트이거나, 확인하지 않아 공부 노트로 돌릴 수 있을 때만 */
+  study: z.array(z.object({ id: z.string(), title: z.string(), /** 과목 안에서 몇째 장인지 (1부터). 0이면 어느 장에도 적히지 않았다 */ no: z.number(), /** 과목이 둘 이상이면 몇째 과목인지 */ part: z.number().optional() }).strict()).optional(),
+  /** 공부 노트면 지금 본문의 해시와 적어 둔 분류. 해시는 옮길 때 그대로 돌려보낸다: 읽지 않은 글에 확인함이 붙지 않게 */
+  polishing: z.object({ body: z.string(), subject: z.string().nullable() }).strict().optional(),
 }).strict()
 const MoveNote = z.object({ rid: z.string(), doc: z.string(), title: z.string() }).strict()
 /**
@@ -143,7 +149,7 @@ export const DocMovePlan = z.object({
 }).strict()
 export const DocMovePreviewBody = z.object({ doc: z.string().min(1), to: DocMoveTo }).strict()
 /** POST /researches/:rid/docs/move */
-export const DocMoveBody = DocMovePreviewBody.extend({ plan: z.string().min(1) }).strict()
+export const DocMoveBody = DocMovePreviewBody.extend({ plan: z.string().min(1), /** 공부 노트를 개념노트로 옮길 때: 창을 연 때 본문의 해시 */ body: z.string().optional() }).strict()
 export const DocMoved = z.object({ rid: z.string(), doc: z.string(), title: z.string(), links: z.number(), undo: z.string() }).strict()
 /** POST /docs/undo: 옮기기 · 제목 바꾸기를 되돌린다. skipped = 그사이 또 바뀌어 그대로 둔 노트나 파일의 이름 */
 export const DocUndoBody = z.object({ undo: z.string().min(1) }).strict()

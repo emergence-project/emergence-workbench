@@ -15,6 +15,15 @@ export function studyBrief(b: { title: string; summary?: string; due?: { date: s
   return [`Study topic: ${b.title}`, ...(b.summary ? [b.summary] : []), ...(b.due ? [`Finish by: ${b.due.date}${b.due.name ? ` (${b.due.name})` : ''}`] : []), ...parts].join('\n')
 }
 
+/** 장의 자리: 과목 안에서 몇째 장인지와, 과목이 둘 이상이면 몇째 과목인지 (1부터). 과목은 처음 나온 차례다 */
+export interface ChapterPlace { no: number; part?: number }
+export function chapterPlace(chapters: readonly { group?: string }[], at: number): ChapterPlace | null {
+  const c = chapters[at]
+  if (!c) return null
+  const key = (x: { group?: string }) => x.group ?? '', names = [...new Set(chapters.map(key))]
+  return { no: chapters.slice(0, at + 1).filter((x) => key(x) === key(c)).length, ...(names.length > 1 && { part: names.indexOf(key(c)) + 1 }) }
+}
+
 /** 참고 자료의 쓰임 (파일에 적는 값). 사람이 적은 다른 말도 그대로 둔다 */
 export const STUDY_MAIN_REF = '주교재'
 export const STUDY_REF_USES = [STUDY_MAIN_REF, '목차의 근거', '문제', '보충'] as const

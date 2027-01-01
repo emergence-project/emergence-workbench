@@ -4,7 +4,7 @@
 import type { ConceptBrief } from '@rw/core/contract/concepts'
 import { z } from 'zod'
 import { conceptRules } from './agentRules.js'
-import type { ConceptIndex } from './conceptIndex.js'
+import { KNOWN, type ConceptIndex } from './conceptIndex.js'
 
 const ENGLISH = '영어|영문|English'
 const OTHER = '한국어|한글|국문|우리말|일본어|중국어|독일어|프랑스어|스페인어|러시아어|Korean|Japanese|Chinese|German|French|Spanish|Russian|(?:원문|원어|다른|아무|어느|any|other|original)\\s*(?:언어|language)|원어'
@@ -36,6 +36,6 @@ const TitleRow = z.object({ id: z.string(), title: z.string() })
 export function nonEnglishTitles(index: ConceptIndex, lib: string): ConceptBrief['check']['nonEnglishTitles'] {
   if (!titlesInEnglish(conceptRules(lib)?.text ?? '')) return null
   index.refresh()
-  const ids = z.array(TitleRow).parse(index.db.prepare('SELECT id, title FROM notes ORDER BY title COLLATE NOCASE, id').all()).filter((n) => notEnglish(n.title)).map((n) => n.id)
+  const ids = z.array(TitleRow).parse(index.db.prepare(`SELECT id, title FROM notes n WHERE ${KNOWN} ORDER BY title COLLATE NOCASE, id`).all()).filter((n) => notEnglish(n.title)).map((n) => n.id)
   return { count: ids.length, ids }
 }

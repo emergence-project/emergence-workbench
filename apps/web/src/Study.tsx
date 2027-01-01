@@ -21,12 +21,12 @@ import { NewTopicDialog } from './StudyDialogs'
 import { StudyList } from './StudyList'
 import { DraftPage } from './StudyTalk'
 import { StudyTopic } from './StudyTopic'
-import { dayName, daysAgo, dueName, lastDay, nowIndex, STALE_DAYS, topicsOf, type Topic } from './studyModel'
+import { dayName, daysAgo, dueName, lastDay, nowIndex, polishSay, STALE_DAYS, topicsOf, type Topic } from './studyModel'
 
 /**
  * 공부 (11/10 사용자 결정 "공부는 지식 라이브러리에", 명세 181).
  * 주제 하나(시험 범위 · 강좌 · 책 · 개념)가 라이브러리 study/<id>.yaml 하나이고, 장마다 상태 · 학습 목표 · 읽을 것 · 노트 · 할 일을 둔다.
- * 정리는 개념노트에 쌓이고(11/4 "지식이 흩어지지 않게"), 여기는 차례와 진도만 본다.
+ * 정리는 공부 노트에서 다듬고 안정된 것만 개념노트로 옮긴다(명세 175). 11/4에는 처음부터 개념노트에 쌓았다.
  * 왼쪽: 「공부」와 「목록」 두 줄(StudySide). 본문: 공부 현황(Overview) · 주제 목록(StudyList.tsx) · 주제 하나(StudyTopic.tsx).
  */
 
@@ -125,7 +125,7 @@ function TopicCard({ x: { b, last }, colors }: CardProps) {
       <div className="st-cell">
         <div className="st-topic-h"><Mono b={b} colors={colors} /><span className="st-two"><TopicName b={b} />
           <span className="st-sub">{rest >= STALE_DAYS ? <Tag>{t(`${Math.floor(rest / 7)}주째 멈춤`, `Paused ${Math.floor(rest / 7)} weeks`)}</Tag> : [last && dayName(last), b.due && dueName(b.due)].filter(Boolean).join(' · ')}</span></span><TopicActions b={b} /></div>
-        <span className="st-steps-row"><Steps parts={b.parts} max={STEPS} /><span>{countOf(b)}</span></span>
+        <span className="st-steps-row"><Steps parts={b.parts} max={STEPS} /><span>{[countOf(b), polishSay(b.polishing)].filter(Boolean).join(' · ')}</span></span>
       </div>
       <div className="st-cell"><span className="st-cap">{t('지금', 'Now')}</span>{now ? <b className="st-now" title={now.title}><TitleText text={now.title} /></b> : none(b.parts.length ? t('모두 공부했습니다.', 'All studied.') : t('장이 없습니다.', 'No chapters.'))}</div>
       <div className="st-cell"><span className="st-cap">{t('다음에 공부할 것', 'Up next')}</span>
@@ -140,13 +140,13 @@ function TopicMini({ x: { b, last }, colors }: CardProps) {
   return (
     <Card className="st-mini" link data-ui="공부 작은 주제 카드" data-ui-item={b.title} onClick={() => openTopic(b)}>
       <div className="st-topic-h"><Mono b={b} colors={colors} /><span className="st-two"><TopicName b={b} />
-        <span className="st-sub">{b.parts.length > 0 && <Steps parts={b.parts} max={MINI_STEPS} />}{b.parts.length === 0 ? t('장이 없습니다.', 'No chapters.') : [countOf(b), last ? dayName(last) : b.parts.every((p) => p.state === '아직') ? t('시작 전', 'Not started') : ''].filter(Boolean).join(' · ')}</span></span><TopicActions b={b} /></div>
+        <span className="st-sub">{b.parts.length > 0 && <Steps parts={b.parts} max={MINI_STEPS} />}{b.parts.length === 0 ? t('장이 없습니다.', 'No chapters.') : [countOf(b), last ? dayName(last) : b.parts.every((p) => p.state === '아직') ? t('시작 전', 'Not started') : '', polishSay(b.polishing)].filter(Boolean).join(' · ')}</span></span><TopicActions b={b} /></div>
     </Card>
   )
 }
 
 interface Left { b: StudyBookRow; /** 장 번호. 없으면 딸린 장이 없는 것 */ no?: number; text: string }
-/** 모든 주제에 걸친 것: 최근 7일 · 남은 할 일 · 아직 쓰지 않은 개념노트 (끝낸 장의 것은 세지 않는다) */
+/** 모든 주제에 걸친 것: 최근 7일 · 남은 할 일 · 아직 쓰지 않은 노트 (끝낸 장의 것은 세지 않는다) */
 function Across({ topics }: { topics: Topic[] }) {
   const live = topics.flatMap(({ b }) => b.parts.flatMap((p: StudyPart, i) => (p.state === '끝' ? [] : [{ b, p, no: i + 1 }])))
   const todo: Left[] = [...live.flatMap(({ b, p, no }) => p.todo.map((text) => ({ b, no, text }))), ...topics.flatMap(({ b }) => b.todo.map((text) => ({ b, text })))]
@@ -160,7 +160,7 @@ function Across({ topics }: { topics: Topic[] }) {
         <div className="st-week">{week.map((d) => { const day = isoDay(d), on = studied.has(day)
           return <span key={day} className={on ? 'on' : ''} role="img" aria-label={`${dayName(day)}: ${on ? t('공부함', 'studied') : t('공부하지 않음', 'not studied')}`}><i />{t('일월화수목금토', 'SMTWTFS')[d.getDay()]}</span> })}</div></div>
       <Rows ui="남은 할 일" name={t('남은 할 일', 'To-dos left')} rows={todo} />
-      <Rows ui="쓸 개념노트" name={t('아직 쓰지 않은 개념노트', 'Concept notes to write')} rows={notes} />
+      <Rows ui="쓸 노트" name={t('아직 쓰지 않은 노트', 'Notes to write')} rows={notes} />
     </div>
   )
 }

@@ -1,9 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { branchAgent, sameSpec } from '@rw/core'
 import { AgentPanel, NewChat } from '../AgentChats'
 import { ChatLineDot, useChatList } from '../AgentChatParts'
 import { APP_RID, appDocsApi, appSpecsApi, type AppDocCourse, type AppDocWrite, type ChatRow, type SpecClaim, type SpecClaims } from '../api'
+import { archiveErrorText } from '../CentralChat'
+import type { ChatListed } from '../chatArchive'
 import type { AutoDoc } from '../ChatChips'
 import { fillDraft } from '../ChatComposer'
 import { relativeTime } from '../format'
@@ -106,6 +108,10 @@ export function TakeButton({ row, claims, units, onTaken }: { row: SpecRow | und
 
 /** 맡은 앱 안 대화 (이 화면의 목록에 있는 것만 열 수 있다) */
 const heldChat = (mine: SpecClaim[], chats: ChatRow[] | undefined) => mine.flatMap((c) => (c.holder.kind === 'chat' ? [c.holder.id] : [])).find((id) => chats?.some((c) => c.id === id))
+/** 맡은 대화가 아직 받지 못한 보관함에 있을 수 있나 (chatArchive.ts): 그동안은 맡은 대화가 없다고 보고 새 대화를 열지 않는다 */
+export const heldUnread = (mine: SpecClaim[], list: ChatListed | undefined): boolean => !!list?.partial && mine.some((c) => c.holder.kind === 'chat') && !heldChat(mine, list.chats)
+/** 맡은 대화를 찾는 동안의 한 줄. 보관한 대화를 받지 못했으면 그 까닭 */
+const HeldWait = ({ failed }: { failed?: string }) => failed !== undefined ? <p className="ac-place error-text" role="alert">{archiveErrorText(failed)}</p> : <p className="muted ac-place">{t('읽는 중…', 'Reading…')}</p>
 /** 앱 밖이 맡았으면 목록 위에 그렇다고 적는다 */
 function outsideNote(mine: SpecClaim[]): ReactNode {
   const c = mine.find((x) => x.holder.kind === 'outside')
@@ -116,26 +122,36 @@ function outsideNote(mine: SpecClaim[]): ReactNode {
 export const useAppChats = (admin: boolean) => { const list = useChatList().data; return admin && !!list?.app }
 
 /** 글 옆의 「에이전트 대화」 (명세 133 C30): 맡은 앱 안 대화가 있으면 그 대화, 없으면 대화 목록과 이 글을 붙인 새 대화의 입력란 */
-export function DocAgentPanel({ doc, claims, chats, opened, onSaved }: { doc: AutoDoc; claims: SpecClaims | undefined; chats: ChatRow[] | undefined; /** 방금 맡긴 대화 */ opened?: string; onSaved(m: string): void }) {
-  // 누가 맡았는지 알기 전에 목록을 보였다가 대화로 바뀌지 않게 기다린다
-  if (!claims || !chats) return <div className="rs ac-panel" data-ui="에이전트 패널"><p className="muted ac-place">{t('읽는 중…', 'Reading…')}</p></div>
+export function DocAgentPanel({ doc, claims, list, opened, onSaved }: { doc: AutoDoc; claims: SpecClaims | undefined; list: ChatListed | undefined; /** 방금 맡긴 대화 */ opened?: string; onSaved(m: string): void }) {
   const mine = claimsOn(claims, doc.file)
-  return <AgentPanel rid={APP_RID} note={doc} start={{ chat: opened ?? heldChat(mine, chats) ?? null, note: outsideNote(mine) }} onSaved={onSaved} />
+  // 누가 맡았는지 알기 전에 목록을 보였다가 대화로 바뀌지 않게 기다린다. 맡은 대화가 보관함에 있을 수 있으면 보관한 대화까지
+  if (!claims || !list || (!opened && heldUnread(mine, list))) return <div className="rs ac-panel" data-ui="에이전트 패널"><HeldWait failed={list?.failed} /></div>
+  return <AgentPanel rid={APP_RID} note={doc} start={{ chat: opened ?? heldChat(mine, list.chats) ?? null, note: outsideNote(mine) }} onSaved={onSaved} />
 }
 
 /** 글이 열린 화면의 에이전트 칸 (InfoOrAgent의 agent). 앱 고치기 대화를 열 수 없는 앱이면 undefined라 모든 곳의 대화가 보인다 */
 export function useDocAgent(admin: boolean, doc: AutoDoc | undefined, onSaved: (m: string) => void, opened?: string): ReactNode {
-  const on = useAppChats(admin), claims = useSpecClaims(), chats = useChatList().data?.chats
-  return on && doc ? <DocAgentPanel key={doc.file} doc={doc} claims={claims} chats={chats} opened={opened} onSaved={onSaved} /> : undefined
+  const on = useAppChats(admin), claims = useSpecClaims(), list = useChatList().data
+  return on && doc ? <DocAgentPanel key={doc.file} doc={doc} claims={claims} list={list} opened={opened} onSaved={onSaved} /> : undefined
 }
 
 /** 글에 대한 대화 시작: 맡은 대화가 있으면 그 대화로, 없으면 새 대화 시트. 폰의 글 화면은 머리줄의 ⋯에서 부른다. text를 주면 그 대화의 입력란에 적어 두고, 보내는 것은 사용자다 */
 export function useDocTalk(doc: AutoDoc, claims: SpecClaims | undefined, chats: ChatRow[] | undefined): { /** 맡은 앱 안 대화 */ held: string | undefined; start(text?: string): void; sheet: ReactNode } {
-  const [on, set] = useState(false), mine = claimsOn(claims, doc.file), held = heldChat(mine, chats)
-  return { held, start: (text) => { if (text) fillDraft(held ?? `new:${APP_RID}`, text); if (held) go({ page: 'agent', id: held }); else set(true) },
-    sheet: on && <Sheet head={t('이 글로 새 대화', 'New conversation about this doc')} ui="글의 새 대화" onClose={() => set(false)}>
-      {outsideNote(mine)}
-      <NewChat rid={APP_RID} note={doc} onCreated={(c) => go({ page: 'agent', id: c.id })} />
+  const list = useChatList().data, mine = claimsOn(claims, doc.file), held = heldChat(mine, chats), unread = heldUnread(mine, list)
+  // wait = 맡은 대화를 아직 몰라 기다리는 시작. 그동안 쓴 말은 text에 둔다
+  const [on, set] = useState<{ wait: boolean; text?: string } | null>(null)
+  const start = (text?: string) => { if (text) fillDraft(held ?? `new:${APP_RID}`, text); if (held) { set(null); go({ page: 'agent', id: held }) } else set({ wait: false }) }
+  const ready = !!on?.wait && !unread, goOn = useRef(() => {})
+  goOn.current = () => start(on?.text)
+  useEffect(() => { if (ready) goOn.current() }, [ready])
+  // 기다리다 닫으면 쓴 말은 새 대화의 입력란에 남긴다
+  const close = () => { if (on?.wait && on.text) fillDraft(`new:${APP_RID}`, on.text); set(null) }
+  return { held, start: (text) => { if (unread) set({ wait: true, ...(text && { text }) }); else start(text) },
+    sheet: on && <Sheet head={on.wait ? t('이 글의 대화', 'Conversation about this doc') : t('이 글로 새 대화', 'New conversation about this doc')} ui="글의 새 대화" onClose={close}>
+      {on.wait ? <HeldWait failed={list?.failed} /> : <>
+        {outsideNote(mine)}
+        <NewChat rid={APP_RID} note={doc} onCreated={(c) => go({ page: 'agent', id: c.id })} />
+      </>}
     </Sheet> }
 }
 

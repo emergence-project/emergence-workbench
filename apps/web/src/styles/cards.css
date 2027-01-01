@@ -2,10 +2,17 @@
    폭은 184px로 고정하고 칸 높이를 고정해 카드끼리 줄을 맞춘다. 태그는 늘 한 줄 */
 .kc-grid { display: grid; grid-template-columns: repeat(auto-fill, var(--kc-card-width)); gap: var(--kc-card-gap); }
 .kc { width: var(--kc-card-width); }
-/* 주제 카드 (12/1 카드 틀 .kcard): 세로 3:4 그대로. 미리보기 칸은 카드 폭의 반, 본문줄이 남는 높이를 채우고 성격 태그는 그 맨 아래 */
-.kcard.kc.topic { aspect-ratio: 3 / 4; grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; }
-.kc.topic > .kcard-pv { height: calc(var(--kc-card-width) / 2); }
-.kc.topic > .kcard-body { display: flex; flex-direction: column; gap: var(--card-gap); min-height: 0; overflow: hidden; }
+/* 주제 카드 (2027-01-01 사용자 결정): 프로젝트 카드(.pcard, home.css)와 같은 가로 카드. 왼쪽 색 칸 60px, 간격도 .hp-cards와 같다.
+   설명 자리는 늘 두 줄이라 카드 높이가 모두 같다 (OverviewPage가 그 높이로 줄 수를 센다). 성격 태그는 하단줄의 남는 폭에 */
+.kc-grid.topics { gap: 10px; }
+.kc.topic { width: 100%; }
+.kc.topic > .kcard-pv { width: 60px; }
+.kc.topic .kc-pv { padding: var(--sp-1); }
+.kc.topic .kc-pv-text { font-size: var(--fs-xs); }
+.kc.topic .kc-pv:not(.both) .kc-pv-text .katex { font-size: 1em; }
+.kc.topic .kc-desc { min-height: calc(2 * 1.45em); }
+.kc.topic > .kcard-bot > .kc-tags { flex: 1 1 0; margin: 0 0 0 var(--sp-1); }
+.kc.topic > .kcard-bot > .kc-tags::before { content: none; }
 /* 노트 카드는 문서 카드(.doc-card, parts/doc-card.css): 이 격자에서는 만들기 카드와 같은 정사각형, 미리보기 칸이 남는 높이를 채운다 */
 .kc-grid > .doc-card { width: var(--kc-card-width); aspect-ratio: 1 / 1; grid-template-rows: minmax(0, 1fr); }
 .kc-grid > .doc-card > .kcard-pv { min-height: 0; }
@@ -41,7 +48,7 @@
 .kcard-bot .kc-counts { gap: var(--sp-1); }
 .kcard-bot .kc-count { gap: 2px; }
 
-/* 주제 카드: 위쪽 미리보기 (글 · 수식 · 그림, 비우면 프로젝트 색) + 아래 글 */
+/* 주제 카드: 왼쪽 미리보기 (글 · 수식 · 그림, 비우면 프로젝트 색) + 오른쪽 글 */
 .kc-pv { height: 100%; flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px var(--sp-3); overflow: hidden; color: var(--text); background: color-mix(in srgb, var(--pc) var(--tc-mix), var(--bg)); }
 .kc-pv.c-violet { background: var(--tc-violet); }
 .kc-pv.c-blue { background: var(--tc-blue); }
@@ -61,7 +68,7 @@
 /* 카드 줄 맨 앞의 점선 빈 카드 (＋ 노트 만들기 · ＋ 주제 만들기) */
 .kc-new { width: var(--kc-card-width); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-md); }
 .kc-new.note { aspect-ratio: 1 / 1; }
-.kc-new.topic { aspect-ratio: 3 / 4; }
+.kc-new.topic { min-height: calc(var(--sp-5) * 4); }
 .kc-new-plus { font-size: var(--fs-xl); line-height: 1; font-weight: var(--fw-normal); }
 /* 주제 화면: 한 칸을 둘로. 테두리는 .add-card, 가리킨 반쪽만 바탕을 칠한다 (위 ＋ 노트 만들기 · 아래 노트 지정하기, 10/12 14:38) */
 .kc-new-split { width: var(--kc-card-width); box-sizing: border-box; aspect-ratio: 1 / 1; display: flex; flex-direction: column; border-radius: var(--r-md); overflow: hidden; cursor: default; }

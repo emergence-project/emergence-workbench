@@ -56,7 +56,7 @@ export function listLibraryNotes(lib: string | undefined, indexed?: LibraryNote[
   const md: LibraryNote[] = indexed ?? listConceptMd(lib, skipDirs).map((n) => ({
     kind: 'concept', id: n.id, title: n.meta.title, status: n.checked === 'ok' ? 'reviewed' : 'draft',
     empty: n.unfinished.includes(EMPTY_NOTE), study: n.meta.study, mtime: n.mtime, hash: n.hash,
-    format: 'md', unfinished: n.unfinished, checked: n.checked, locked: n.meta.locked,
+    format: 'md', unfinished: n.unfinished, checked: n.checked, locked: n.meta.locked, ...(n.meta.studyNote && { studyNote: n.meta.studyNote }),
   }))
   const mdIds = new Set(md.map((n) => n.id))
   return [...md, ...(['concept', 'paper'] as const).flatMap((kind) => {

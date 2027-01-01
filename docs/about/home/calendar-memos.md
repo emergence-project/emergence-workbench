@@ -16,7 +16,7 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
 ---
 <!-- ko -->
 - 어디에도 속하지 않는 메모의 한 목록은 홈의 위젯 「달력 메모」입니다. 기본 배치에서 한 일 달력 오른쪽에 있고, 배치 고치기로 옮기거나 뺄 수 있습니다.
-- 위젯이나 한 일 달력의 그날 목록에서 메모를 누르면 달력 · 메모 페이지의 메모 탭(`#/memos/<메모>`)이 열립니다. 「수정」을 누르면 글이 있던 자리가 넓은 입력란이 됩니다.
+- 위젯이나 한 일 달력의 그날 목록에서 메모를 누르면 달력 · 메모 페이지의 메모 탭(`#/memos/<메모>`)이 열립니다. 연필을 누르면 글이 있던 자리가 넓은 입력란이 됩니다.
 - 달력 · 메모 페이지의 「달력 | 메모」 탭은 무엇을 넓게 볼지만 고릅니다. 넓은 창에서는 달력과 메모가 늘 함께 보입니다(12/28).
   - **달력** — 한 달 달력이 넓고, 오른쪽에 고른 날의 목록과 메모 목록이 있습니다. 메모를 누르면 오른쪽에서 읽고 고칩니다. 「넓게 보기」를 누르면 메모 탭으로 갑니다. 달력에 보이는 것은 [한 일 달력](#/about/home/work-calendar)이 설명합니다.
   - **메모** — 메모 글이 넓고, 왼쪽에 작은 달력과 메모 목록이 있습니다. 점이 있는 날을 누르면 그날 메모만 보이고, 다시 누르거나 「모두 보기」를 누르면 모두 보입니다.
@@ -68,7 +68,7 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
 
 <!-- en -->
 - The one list of memos that belong nowhere is the Home widget "Memos". The default layout puts it to the right of the activity calendar, and Edit layout can move or remove it.
-- Clicking a memo in the widget or in a day's list of the activity calendar opens the Memos tab of the calendar and memos page (`#/memos/<memo>`). "Edit" turns the place of the text into a wide input.
+- Clicking a memo in the widget or in a day's list of the activity calendar opens the Memos tab of the calendar and memos page (`#/memos/<memo>`). The pencil turns the place of the text into a wide input.
 - The "Calendar | Memos" tabs of that page only choose what is wide. In a wide window the calendar and the memos always show together (12/28).
   - **Calendar** — the month calendar is wide, with the picked day's list and the memo list on the right. Clicking a memo opens it on the right to read and edit. "Open wide" goes to the Memos tab. [Activity calendar](#/about/home/work-calendar) describes what the calendar shows.
   - **Memos** — the memo text is wide, with a small calendar and the memo list on the left. Clicking a day with a dot shows only that day's memos; clicking it again or "Show all" shows every memo.

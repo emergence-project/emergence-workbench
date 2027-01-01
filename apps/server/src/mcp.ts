@@ -19,6 +19,7 @@ import { registerChatTools } from './mcpChats.js'
 import { registerGuideFor } from './mcpGuide.js'
 import { registerWorkFor } from './mcpWork.js'
 import { registerMemoTools } from './mcpMemos.js'
+import { STUDY_NOTE_STATE } from './mcpLibraryReads.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
 import { EDIT_SUMMARY, NOTE_EDITS, registerConceptEdit, writtenText, type EditArgs } from './mcpConceptEdit.js'
 import { OPERATIONS_PLACE, registerNoteMove } from './mcpNoteMove.js'
@@ -433,7 +434,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('library_search', {
     title: 'Search library',
-    description: 'Find concept notes and papers (references.bib and literature notes) in the shared library by name, alias, bib key, author, year, arXiv id or DOI. Concept notes come first. [] means nothing matches; a list that cannot be read is an error. Concept notes are also found by their text: those come with hits (body line number, the heading it falls under, the line), so you can read just that part of concept_read.',
+    description: 'Find concept notes and papers (references.bib and literature notes) in the shared library by name, alias, bib key, author, year, arXiv id or DOI. Concept notes come first. [] means nothing matches; a list that cannot be read is an error. Concept notes are also found by their text: those come with hits (body line number, the heading it falls under, the line), so you can read just that part of concept_read. A note with state "study note, not reviewed" is a draft the user is still polishing while studying: do not cite it as knowledge.',
     inputSchema: {
       query: z.string().min(1).describe('Words to find; every word must match'),
       kind: z.enum(['concept', 'paper']).optional().describe('Only concept notes or only papers'),
@@ -446,15 +447,15 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     const words = fold(query).split(/\s+/).filter(Boolean)
     const found = (r.body as { items: SearchItem[] }).items
       .filter((i) => { const hay = fold(`${i.id} ${i.title} ${i.also ?? ''}`); return words.every((w) => hay.includes(w)) })
-    const of = (k: string): (Partial<SearchItem> & { hits?: Hit[] })[] => (kind && kind !== k ? [] : found.filter((i) => i.kind === k).map((i) => pick(i, ['kind', 'id', 'title', 'also'])))
+    const of = (k: string): (Partial<SearchItem> & { state?: string; hits?: Hit[] })[] => (kind && kind !== k ? [] : found.filter((i) => i.kind === k).map((i) => pick(i, ['kind', 'id', 'title', 'also'])))
     const concepts = of('concept')
     // 개념노트는 본문으로도 찾는다. 이름으로 찾은 노트에는 맞은 줄을 붙이고, 본문으로만 찾은 노트는 뒤에 더한다
     if (kind !== 'paper') {
       const body = await get(base, f, `/api/concepts/search?q=${enc(query)}&limit=30`)
       if (!body.ok) return body.error
-      for (const b of (body.body as { items: { id: string; title: string; hits: Hit[] }[] }).items ?? []) {
+      for (const b of (body.body as { items: { id: string; title: string; studyNote?: string; hits: Hit[] }[] }).items ?? []) {
         const have = concepts.find((i) => i.id === b.id)
-        if (have) { if (b.hits?.length) have.hits = b.hits } else concepts.push({ kind: 'concept', id: b.id, title: b.title, ...(b.hits?.length ? { hits: b.hits } : {}) })
+        if (have) { if (b.hits?.length) have.hits = b.hits } else concepts.push({ kind: 'concept', id: b.id, title: b.title, ...(b.studyNote && { state: STUDY_NOTE_STATE }), ...(b.hits?.length ? { hits: b.hits } : {}) })
       }
     }
     const items = [...concepts, ...of('paper')] // 개념노트 먼저: 논문이 많아도 50개에서 밀려나지 않게

@@ -127,7 +127,7 @@ for (const size of ['wide', 'phone']) for (const colorScheme of ['light', 'dark'
   const shot = (name) => page.screenshot({ path: path.join(out, `${size}-${colorScheme}-${name}.png`) })
   /** 줄 · 창 · 메뉴가 화면 밖으로 나가거나, 단추의 글이 잘리지 않는다 */
   const fits = async (where, root) => {
-    const bad = await root.evaluate((el) => [el, ...el.querySelectorAll('.set-row, button, a.btn, input')].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1) }).map((x) => x.textContent.slice(0, 40)))
+    const bad = await root.evaluate((el) => [el, ...el.querySelectorAll('.set-row, button, a.btn, input')].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > document.documentElement.clientWidth + 1) }).map((x) => x.textContent.slice(0, 40)))
     assert.deepEqual(bad, [], `${size} ${where}: 화면 밖으로 나감`)
   }
   await fits('page', ui(page, '라이브러리 관리 묶음')); await shot('page')

@@ -97,11 +97,24 @@ describe('부품으로 조립한 카드의 자리 (명세 176)', () => {
     expect(kinds([user, step, card('a')], true)).toEqual(['user', 'proc', 'screen'])
     expect(kinds([user, step, card('a'), end, user, said, end])).toEqual(['user', 'proc', 'screen', 'result', 'user', 'answer:'])
   })
-  it('답하지 않은 문제가 있는 차례의 생각은 답한 뒤에 보인다', () => {
-    const think = (): ChatItem => ({ kind: 'think', at, text: '정답은 2번' })
+  describe('답하지 않은 문제가 나온 차례부터의 생각은 답한 뒤에 보인다', () => {
+    const think = (when = at): ChatItem => ({ kind: 'think', at: when, text: '정답은 2번' })
     const quiz = (mine?: string): ChatItem => ({ kind: 'screen', at, id: 'q', rid: 'r', title: 'q', pages: [{ quiz: { q: '왜?', choices: ['가', '나'], answer: '2', ...(mine && { mine }) }, from: ['a.md'] }] })
     const held = (items: ChatItem[]) => chatLog(items).log.flatMap((e) => (e.kind === 'think' ? [!!e.held] : []))
-    expect(held([user, think(), said, end, user, think(), step, quiz(), think(), said, end, user, think(), said, end])).toEqual([false, true, true, false])
-    expect(held([user, think(), step, quiz('1'), said, end])).toEqual([false])
+    it('답하지 않고 힌트를 물은 다음 차례의 생각도 감추고, 답하면 모두 보인다', () => {
+      const talk = (mine?: string) => [user, think(), said, end, user, think(), step, quiz(mine), think(), said, end, user, think(), said, end]
+      expect(held(talk())).toEqual([false, true, true, true])
+      expect(held(talk('1'))).toEqual([false, false, false, false])
+    })
+    it('답한 문제 뒤에 답하지 않은 문제가 있으면 뒤의 문제가 나온 차례부터 감춘다', () => {
+      expect(held([user, think(), quiz('1'), said, end, user, think(), quiz(), said, end, user, think()])).toEqual([false, true, true])
+    })
+    it('줄 섰다 읽힌 말이 차례 가운데 있어도 그 앞의 생각까지 감춘다', () => {
+      expect(held([user, think(), { kind: 'user', at, text: '짧게' }, step, quiz(), said, end])).toEqual([true])
+    })
+    it('긴 대화에서 카드만 뒤로 밀려 남아도 그 차례의 생각을 감춘다', () => {
+      const late = '2026-12-29T11:00:00Z', lateEnd: ChatItem = { kind: 'result', at: late, ok: true }
+      expect(held([user, think(), said, end, user, think(), said, lateEnd, user, think(late), said, lateEnd, quiz(), user, think(late)])).toEqual([false, true, true, true])
+    })
   })
 })
