@@ -43,7 +43,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - **프로젝트** 탭은 프로젝트 목록(답할 것 수와 노트 상태 수) → 프로젝트 안(주제 · 기록 · 작업 · 대화) → 주제의 노트 목록이고, 노트를 누르면 읽기 화면으로 열립니다. 기록은 맥의 오른쪽 기록 칸과 같은 카드 목록이고, 폰에서는 그 위에 판단할 작업과 검토할 문서의 제목도 보입니다. 「고쳐서 승인」은 그 자리에서 창을 엽니다. 대화는 주 대화가 맨 위입니다. 폰의 노트 화면에는 수정 · 컴파일이 없고(본문도 눌러서 고쳐지지 않습니다), 코멘트는 남깁니다.
 - 폰 폭에서는 단추가 44px, 주된 단추가 48px, 보조 단추가 36px이고, 본문 글자는 16px, 가장 작은 글자는 12px입니다. 글의 「승인」 같은 결정 단추는 아래 탭 바로 위에 고정됩니다.
 - 아래에서 올라온 시트는 바깥 · × · 뒤로 가기 · Esc로 닫힙니다. 카드의 「질문」으로 열면 의견 종류가 질문으로 골라져 있습니다. 자동 처리를 켰으면 종류 없이 대화에 바로 묻습니다(12/23).
-- **에이전트** 탭은 답을 기다림 · 일하는 중 · 최근으로 묶은 대화 목록이고, 줄을 누르면 맥과 같은 대화가 이어집니다. 새 대화는 ＋로 시작합니다. 앱 고치기 대화의 답할 것은 관리 › 피드백에 있습니다.
+- **에이전트** 탭은 답을 기다림 · 일하는 중 · 최근으로 묶은 대화 목록이고, 줄을 누르면 맥과 같은 대화가 이어집니다. 맨 아래의 「중앙」도 하던 중앙 대화를 엽니다. 새 대화는 ＋로 시작합니다. 앱 고치기 대화의 답할 것은 관리 › 피드백에 있습니다.
 - **라이브러리** 탭은 지식 · 논문 · 작업물과 이어 보기, **공부** 탭은 공부 현황과 주제 목록입니다.
 - **＋ 메모**는 프로젝트 기록(메모 · 할 일 · 질문)을 남기고, 지금 보는 프로젝트가 먼저 골라져 있습니다(끝난 프로젝트여도). 탭의 첫 화면에서는 ＋로, 안쪽 화면에서는 ⋯의 「메모 남기기」로 엽니다. 프로젝트 화면의 ⋯에는 새 대화 · 할 일 더하기 · 질문하기도 있습니다. 저장하지 않고 닫은 메모는 다시 열면 적던 프로젝트 그대로 남아 있습니다.
 ### 목적
@@ -119,7 +119,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - The **Projects** tab goes project list (counts to answer and note status counts) → inside a project (topics · records · tasks · conversations) → a topic's note list, and a note opens in the reading view. Records are the same list of cards as the Mac's right records panel. On the phone, the titles of tasks to decide and documents to review are above the cards. In that list, “Edit and approve” opens its dialog in place. In conversations the main conversation comes first. The phone's note screen has no edit or compile (tapping the text does not edit it either); comments still work.
 - At phone width buttons are 44px, main buttons 48px and secondary buttons 36px; body text is 16px and the smallest text 12px. Decision buttons such as Approve on a doc stay fixed right above the tabs.
 - A sheet from the bottom closes by tapping outside, ×, going back or Esc. Opened with a card's Question button, the kind of answer starts on Question. With auto handling on, the user asks right in the conversation without a kind (12/23).
-- The **Agents** tab lists conversations as Waiting for you · Working · Recent; a row continues the same conversation as on the Mac, and ＋ starts a new one. What to answer in app-fix conversations is in Manage › Feedback.
+- The **Agents** tab lists conversations as Waiting for you · Working · Recent; a row continues the same conversation as on the Mac, and ＋ starts a new one. Central at the bottom also opens the current Central conversation. What to answer in app-fix conversations is in Manage › Feedback.
 - The **Library** tab has knowledge, papers and outputs with Continue, and the **Study** tab has the study overview and the list of topics.
 - **＋ Memo** leaves a project record (memo · to-do · question), with the project the user is looking at chosen first (even a finished one). It opens from ＋ on a tab's first screen and from "Write a memo" in ⋯ on an inner screen. ⋯ on a project screen also has New conversation, Add a to-do and Ask a question. A memo closed without saving is still there, with its project, when the sheet opens again.
 ### Purpose
