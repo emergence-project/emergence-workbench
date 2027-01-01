@@ -52,9 +52,8 @@ export function claimsByNote(rows: readonly Pick<ClaimNotes['notes'][number], 'f
 
 /** 이 작업을 맡은 대화의 줄. 이 컴퓨터에 없는 대화는 번호만 보이고 열 수 없다 */
 function Holder({ rid, id }: { rid: string; id: string }) {
-  const chats = useChatList(rid).data?.chats
-  const chat = chats?.find((c) => c.id === id)
-  if (!chat) return <RelatedRow chip={<span className="muted">{id}</span>} meta={chats && tr('이 컴퓨터에 없음', 'Not on this computer')} />
+  const list = useChatList(rid).data, chat = list?.chats.find((c) => c.id === id)
+  if (!chat) return <RelatedRow chip={<span className="muted">{id}</span>} meta={list && !list.partial && tr('이 컴퓨터에 없음', 'Not on this computer')} />
   const state = shownState(chat)
   return <RelatedRow
     chip={<LinkChip kind="agent" title={chat.title} data-ui="관련 대화 링크" onClick={() => openRelatedChat(rid, chat)}>{chat.title}</LinkChip>}

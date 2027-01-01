@@ -59,7 +59,7 @@ export function OneMemo({ m, memos, back, onGone, onWiden }: Shared & { m: Memo;
   return <>
     <PaneHead>{back}<span>{when}</span>{m.done && <Tag>{t('끝냄', 'Done')}</Tag>}<span className="sp" />
       {widen}
-      <Button sm data-ui="메모 수정" onClick={edit}>{t('수정', 'Edit')}</Button>
+      <IconButton sm data-ui="메모 수정" className="tip-end" data-tip={t('수정', 'Edit')} aria-label={t('메모 수정', 'Edit memo')} onClick={edit}>{Icon.pencil}</IconButton>
       <MoreMenu small items={memos.items(m, edit, onGone)} tip={t('메모 메뉴', 'Memo menu')} ui="메모 메뉴" disabled={memos.busy} />
     </PaneHead>
     {m.agent && <div className="memo-agent" data-ui="에이전트가 고친 줄">

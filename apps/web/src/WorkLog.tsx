@@ -19,7 +19,7 @@ export type ResultItem = Extract<ChatItem, { kind: 'result' }>
  * 로그 한 줄: 이어진 도구 묶음 하나(until = 다음 줄의 시각, 얼마나 일했는지), 생각 하나, 또는 앞 줄이 없는 중간 보고 하나. n은 1부터.
  * notes = 그 줄 뒤에 온 중간 보고 (끝난 차례에서 마지막 도구 앞의 에이전트 글, 12/2 시안 E 「말풍선 하나」)
  */
-export type LogEntry = { n: number; at: string; notes?: TextItem[] } & ({ kind: 'steps'; items: Step[]; until?: string } | { kind: 'think'; item: Think; /** 아직 답하지 않은 문제가 있는 차례의 생각: 정답이 들어 있을 수 있어 답한 뒤에 보인다 (명세 176) */ held?: true } | { kind: 'note' })
+export type LogEntry = { n: number; at: string; notes?: TextItem[] } & ({ kind: 'steps'; items: Step[]; until?: string } | { kind: 'think'; item: Think; /** 아직 답하지 않은 문제가 나온 차례부터의 생각: 정답이 들어 있을 수 있어 답한 뒤에 보인다 (명세 176) */ held?: true } | { kind: 'note' })
 /** 부품으로 조립한 카드 (명세 176): 끝난 차례에서는 그 차례의 답 말풍선 안에 든다 */
 export type ScreenItem = Extract<ChatItem, { kind: 'screen' }>
 export type EditItem = Extract<ChatItem, { kind: 'edit' }>
@@ -117,17 +117,19 @@ function stoppedTurns(items: ChatItem[], live: boolean): Map<number, Notice[]> {
   return stops
 }
 
-/** 답하지 않은 문제가 든 차례의 생각들 */
+/**
+ * 답하지 않은 문제가 나온 차례부터 그 뒤의 생각 모두 (명세 176 C4): 다음 차례에 힌트를 물어도 그 생각에 정답이 적힐 수 있다.
+ * 차례의 처음은 카드보다 먼저 끝난 마지막 차례의 끝 줄 뒤다. 사용자 말로는 나누지 않는다: 줄 섰다 읽힌 말은 차례 가운데에 표시 없이 남는다.
+ * 긴 대화에서 앞줄이 잘리면 카드만 뒤로 밀려 남으므로(agentChatsBase.ts write), 카드보다 늦은 끝 줄은 시각으로 건너뛴다
+ */
 function heldThoughts(items: ChatItem[]): Set<ChatItem> {
-  const out = new Set<ChatItem>()
-  let turn: ChatItem[] = []
-  const end = () => {
-    if (turn.some((x) => x.kind === 'screen' && x.pages.some((p) => p.quiz && p.quiz.mine === undefined))) for (const x of turn) if (x.kind === 'think') out.add(x)
-    turn = []
+  let from = items.length
+  for (const [i, x] of items.entries()) {
+    if (x.kind !== 'screen' || !x.pages.some((p) => p.quiz && p.quiz.mine === undefined)) continue
+    const before = items.slice(0, i).map((y) => y.kind === 'result' && y.at <= x.at)
+    from = Math.min(from, before.lastIndexOf(true) + 1)
   }
-  for (const x of items) { if (x.kind === 'user' && !x.queued && !x.mid) end(); turn.push(x) }
-  end()
-  return out
+  return new Set(items.slice(from).filter((x) => x.kind === 'think'))
 }
 
 /**

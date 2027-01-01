@@ -1,5 +1,4 @@
-import { onLocalMac, useVoiceArea } from './VoiceInput'
-import { useDictationEnabled, setDictationEnabled } from './dictation'
+import { useVoiceArea } from './VoiceInput'
 import { useContext, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -230,8 +229,6 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
   const [sendAt, setSendAt] = useState<Picked | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
-  const mac = onLocalMac()
-  const voiceOn = useDictationEnabled()
   const voice = useVoiceArea(box, setText, { keep, disabled: busy || sendLater || !!shooting })
   const capture = voice.active
   const file = useRef<HTMLInputElement>(null)
@@ -482,8 +479,6 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
               </button>
             )
             return <>
-              {mac && item(Icon.mic, voiceOn ? t('받아쓰기 끄기','Disable dictation') : t('받아쓰기 켜기','Enable dictation'), () => { if (!setDictationEnabled(!voiceOn)) window.alert(t('이 기기에 설정을 저장할 수 없습니다.', 'Cannot save this setting.')) })}
-              {mac && voiceOn && item(Icon.settings,t('받아쓰기 예시 · 마이크 꺼짐','Dictation example · Mic off'),() => voice.start(true))}
               {item(Icon.clip, t('파일 · 그림 올리기', 'Upload files or images'), () => file.current?.click())}
               {(research || filesRid || claude) && item(Icon.pdf, research ? t('노트 · 프로젝트 파일 추가', 'Add notes or project files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
               {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: readableHash(), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }), undefined, true)}

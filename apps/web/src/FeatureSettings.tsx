@@ -1,3 +1,4 @@
+import { DictationToggle, DictationSetupInfo } from './plugins'
 import { LATER_IN_PUBLIC } from '@rw/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { pluginsCalls, type PluginRow } from './api'
@@ -60,12 +61,15 @@ export function FeatureSettings({ item }: { item?: string }) {
   if (f.q.isError) return <p className="set-desc">{t('기능 목록을 읽지 못했습니다.', 'Could not read the feature list.')}</p>
   const open = item ? f.rows.find((p) => p.id === item) : undefined
   const later = f.q.data?.later
-  const sw = (p: PluginRow) => heldBack(later, p) ? null : (
+  const standard = (p: PluginRow) => heldBack(later, p) ? null : (
     // 줄 전체가 열기 단추라, 스위치를 누른 것이 줄로 번지지 않게 감싼다
     <span className="feat-switch" onClick={(e) => e.stopPropagation()}>
       <Switch ui="기능 스위치" on={p.installed} label={t(`${pick(p.name)} 켜기 · 끄기`, `Turn ${pick(p.name)} on or off`)} disabled={f.change.isPending || f.lockedBy(p).length > 0} onChange={(installed) => f.change.mutate({ id: p.id, installed })} />
     </span>
   )
+  const sw = (p: PluginRow) => p.id === 'dictation'
+    ? <DictationToggle toggle={standard(p)} detail={!!item} on={p.installed} enable={() => f.change.mutate({ id: p.id, installed: true })} />
+    : standard(p)
   if (item && f.q.data) {
     // 목록으로 돌아가는 길은 사이드바의 「기능」 줄과 상단바의 뒤로 (11/28 사용자 결정: 본문에 돌아가기 링크를 두지 않는다)
     return (
@@ -149,6 +153,7 @@ function FeatureDetail({ p, lockedBy, toggle, held }: { p: PluginRow; lockedBy: 
         {toggle}
       </div>
       <p className="feat-desc">{pick(p.summary)}</p>
+      {p.id === 'dictation' && <DictationSetupInfo />}
       {p.about && <p className="feat-more"><TextButton className="solo" href={href({ page: 'about', part: p.about.part, ...(p.about.anchor && { anchor: p.about.anchor }) })}>{t('소개에서 자세히 보기', 'Read more in About')}</TextButton></p>}
       {lockedBy.length > 0 && <p className="feat-more">{locked(lockedBy)}</p>}
       <dl className="feat-facts">
@@ -168,7 +173,7 @@ function FeatureDetail({ p, lockedBy, toggle, held }: { p: PluginRow; lockedBy: 
           <ul className="feat-list">
             <li>{t('읽기: ', 'Reads: ')}{reads.length ? reads.join(', ') : t('없음', 'nothing')}</li>
             <li>{t('쓰기: ', 'Writes: ')}{writes.length ? writes.join(', ') : t('쓰지 않음', 'nothing')}</li>
-            <li>{t('꺼도 남는 파일: ', 'Kept when turned off: ')}{p.keeps.length ? <code>{p.keeps.join(', ')}</code> : t('없음', 'none')}</li>
+            <li>{t('꺼도 남는 파일: ', 'Kept when turned off: ')}{p.id === 'dictation' ? t('설치한 엔진과 모델', 'Installed engine and model') : p.keeps.length ? <code>{p.keeps.join(', ')}</code> : t('없음', 'none')}</li>
           </ul>
         </Fact>
         <Fact name={t('버전', 'Version')}>

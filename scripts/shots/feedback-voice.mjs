@@ -33,7 +33,7 @@ async function feedbackBox(page) {
 }
 
 /** open이 연 칸(처음은 피드백 창)에서 시작한다. said = 정지하면 돌려줄 말 */
-async function caseOf(name, { on = true, continuous = true, said = '', open = feedbackBox }, run) {
+async function caseOf(name, { on = true, allowed = true, said = '', open = feedbackBox }, run) {
   if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
   const context = await browser.newContext({
     viewport: { width: 1200, height: 760 }, reducedMotion: 'reduce', serviceWorkers: 'block',
@@ -43,13 +43,36 @@ async function caseOf(name, { on = true, continuous = true, said = '', open = fe
   page.setDefaultTimeout(10000)
   const seen = { posts: 0, closed: 0, stops: 0, starts: 0 }
   try {
-    await page.addInitScript((voice) => {
+    await page.exposeFunction('captureStopped', () => { seen.stops++; seen.closed++ })
+    await page.exposeFunction('captureStarted', () => { seen.starts++ })
+    await page.addInitScript((permit) => {
       localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' }))
-      localStorage.setItem('rw-local-voice', JSON.stringify(voice))
-    }, on ? 'on' : 'off')
+      const events = /** @type {Window & {captureStarted: () => void, captureStopped: () => void}} */ (/** @type {unknown} */ (window))
+      Object.defineProperty(navigator.permissions, 'query', {value: async () => Object.assign(new EventTarget(), {state: permit ? 'granted' : 'denied'})})
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+        if (!permit) throw new DOMException('denied','NotAllowedError')
+        events.captureStarted()
+        const source = new AudioContext()
+        const dest = source.createMediaStreamDestination()
+        const track = dest.stream.getAudioTracks()[0]
+        if (!track) throw Error('missing test track')
+        const stop = track.stop.bind(track)
+        track.stop = () => { stop(); void source.close(); events.captureStopped() }
+        return dest.stream
+      } })
+    }, allowed)
     await page.route('**/*', async (route) => {
       const req = route.request(), url = new URL(req.url())
       if (url.origin !== LOCAL || url.pathname.includes('/events') || req.resourceType() === 'eventsource') return route.abort()
+      if (url.pathname === '/api/plugins') {
+        const data = await (await api.get(url.pathname)).json()
+        for (const plugin of data.plugins) if (plugin.id === 'dictation') plugin.installed = on
+        return route.fulfill({ json: data })
+      }
+      if (url.pathname === '/api/dictation/transcribe') {
+        assert.equal(req.headers()['content-type'], 'application/octet-stream')
+        return route.fulfill({ json: { text: said || '듣는 중인 말', fix: '' } })
+      }
       if (!['GET', 'HEAD'].includes(req.method())) {
         if (url.pathname === '/api/feedback') seen.posts++
         return route.fulfill({ status: 405, json: { error: 'Unexpected mutation blocked by read-only browser test' } })
@@ -57,21 +80,7 @@ async function caseOf(name, { on = true, continuous = true, said = '', open = fe
       const res = await api.get(url.pathname + url.search)
       return route.fulfill({ response: res })
     })
-    await page.routeWebSocket(/.*/, (ws) => {
-      if (!ws.url().startsWith('ws://127.0.0.1:51749')) { void ws.close(); return }
-      let recording = false
-      ws.onMessage((m) => {
-        if (typeof m === 'string' && m.startsWith('{')) {
-          const msg = JSON.parse(m)
-          assert.equal(msg.continuous, true)
-          assert.equal(msg.action, 'start')
-          seen.starts++; recording = true; ws.send(JSON.stringify({ phase: 'recording', level: 0.6, text: '듣는 중인 말' })) }
-        if (m === 'stop') { seen.stops++; ws.send(JSON.stringify({ phase: 'review', text: said })) }
-      })
-      // 여기서 닫으면 onClose가 한 번 더 불린다: 녹음 하나를 한 번만 센다
-      ws.onClose(() => { if (recording) { recording = false; seen.closed++ } void ws.close() })
-      ws.send(JSON.stringify({ phase: 'ready', authorized: true, continuous, paired: true, challenge: 'a'.repeat(64) }))
-    })
+    await page.routeWebSocket(/.*/, ws => { void ws.close() })
     const pop = await open(page)
     await pop.waitFor()
     await run(page, pop, seen)
@@ -144,14 +153,14 @@ await caseOf('feedback-voice-long', { said: '가운데' }, async (page, pop, see
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await eventually(async () => (await area.inputValue()) === '앞가운데뒤', 'Lost result on hide')
-  assert.equal(seen.stops, 1)
+  await eventually(() => seen.stops === 1, 'Expected one microphone stop')
   assert.equal(seen.posts, 0)
 })
 
-await caseOf('feedback-voice-old', { continuous: false }, async (page, pop, seen) => {
+await caseOf('feedback-voice-denied', { allowed: false }, async (page, pop, seen) => {
   await mic(pop).click()
-  await pop.getByText('Workbench Dictation을 업데이트해 주세요.').waitFor()
-  await pop.screenshot({ path: `${out}/update.png` })
+  await pop.getByText('마이크 권한과 입력 장치를 확인하세요.').waitFor()
+  await pop.screenshot({ path: `${out}/permission.png` })
   assert.equal(seen.starts, 0)
 })
 
