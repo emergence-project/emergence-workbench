@@ -71,6 +71,26 @@ try {
   await side.locator('[data-ui="제안"]', { hasText: 'Every graph satisfies' }).locator('[data-ui="제안 받기"]').click()
   await until(true, async () => (await body()).includes(PARTS.join('\n\n')))
   assert.deepEqual((await body()).match(/^## .*$/gm), ['## Definition', '## Properties', '## Examples', '## Applications'], 'the added section is between Definition and Examples')
+
+  // 4. 같은 절에 똑같은 문단이 둘이면, 지우자고 한 둘째 것에만 취소선이 있고 승인하면 그것이 지워진다 (1/2)
+  const twin = await post('api/agent-edits/new-concept', { title: 'Twin paragraphs', agent: 'claude-code' })
+  const url = `api/concepts/${encodeURIComponent(twin.id)}`, TWIN = '# Twin paragraphs\n\nFirst definition.\n\nThe same figure.\n\nSecond definition.\n\nThe same figure.\n\nLast remark.\n'
+  const send = async (method, to, data) => { const r = await fetch(new URL(to, base), { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }); assert.equal(r.status, 200, `${to} ${await r.clone().text()}`); return r.json() }
+  await send('PUT', url, { body: TWIN, baseHash: (await get(url)).hash })
+  const doc = (await get(url)).hash
+  await send('PATCH', 'api/researches/_library/docs/head', { doc: twin.id, patch: { review: 'ok' }, baseHash: doc })
+  const twinBody = async () => (await get(url)).body.trim()
+  const asked = await post('api/agent-edits/write', { target: { kind: 'concept', id: twin.id }, baseHash: (await get(url)).hash, agent: 'claude-code', chat: 'sample-twin', edits: [{ old: 'Second definition.\n\nThe same figure.\n\n', new: 'Second definition.\n\n', reason: '겹친 문단을 지움' }] })
+  assert.equal(asked.suggested, 1)
+  assert.equal(await twinBody(), TWIN.trim(), 'a checked note does not change before approval')
+  await page.goto(new URL(`#/library/t/${encodeURIComponent(twin.id)}`, base).href)
+  await page.locator('p', { hasText: 'Last remark.' }).first().waitFor()
+  if (!await side.isVisible()) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="review"]').click()
+  const same = page.locator('.ob-md p', { hasText: 'The same figure.' }).filter({ visible: true })
+  await until([false, true], () => same.evaluateAll((l) => l.filter((p) => !p.closest('[data-ui="제안 검토 칸"]')).map((p) => p.matches('.rv-del, .rv-del-block') || !!p.querySelector('.rv-del'))))
+  await page.screenshot({ path: path.join(out, 'twin.png') })
+  await side.locator('[data-ui="제안"]', { hasText: '겹친 문단을 지움' }).locator('[data-ui="제안 받기"]').click()
+  await until(TWIN.replace('Second definition.\n\nThe same figure.\n', 'Second definition.\n').trim(), twinBody)
   console.log('concept-parts: 통과')
 } catch (e) {
   failed = true

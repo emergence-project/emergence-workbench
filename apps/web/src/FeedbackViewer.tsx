@@ -7,7 +7,7 @@ import { goHold, useFeedbackAuto, useFeedbackChat } from './FeedbackAgentLine'
 import { primaryOf, type RowState } from './feedbackRowState'
 import { TextButton } from './parts/Button'
 import type { MarkKit } from './MarkChips'
-import { Decide, MockupThread, MockupThumbs, goWith, groupMockups, mockupPicks, mockupUrl, threadCount } from './FeedbackMockups'
+import { Decide, MockupThread, MockupThumbs, groupMockups, mockupPicks, mockupUrl, threadCount } from './FeedbackMockups'
 import { Compose, JudgeButton, answerable, askOpinion, moveUnsent } from './FeedbackAnswer'
 import { feedbackBucket } from './feedbackBuckets'
 import { fixPictures } from './feedbackPictures'
@@ -65,7 +65,7 @@ export function Viewer({ e, shown, start, live, judge, onClose }: { e: FeedbackI
     send: async (m) => {
       const said = `${prefixOf(p)} ${m.text}${marksSuffix(m.attach ?? [])}`
       const as = talks ? '코멘트' : commentAs(e, kindOf(p))
-      await (as === '코멘트' ? api.commentFeedback(e.key, said) : api.reviewFeedback(e.key, as, said))
+      await (as === '코멘트' ? api.commentFeedback(e.key, said) : api.reviewFeedback(e.key, as, said, e.status?.handled_at))
     },
   })
   // 에이전트의 답을 기다리는 동안에는 입력란도 댓글도 없다
@@ -80,11 +80,11 @@ export function Viewer({ e, shown, start, live, judge, onClose }: { e: FeedbackI
       </div>
     )
   }
-  // 자동 처리를 켰으면 (12/23) 판단은 그림 쪽 위 줄에서, 말은 옆 대화에서 한다. 시안을 보며 누른 진행에는 그 시안의 이름을 적는다
+  // 자동 처리를 켰으면 (12/23) 판단은 그림 쪽 위 줄에서, 말은 옆 대화에서 한다. 시안을 보며 누르는 진행은 버튼에도 그 시안의 이름이 있다 (1/2)
   const tools = talks && judge ? (p: GalleryPicture) => <>
     <span className="muted gallery-note">{t(`보고서 ${judge.n}판`, `Report v${judge.n}`)}</span>
     {judge.stale && <TextButton type="button" onClick={() => { judge.onNew(); onClose() }}>{t('새 판 보기', 'Show new version')}</TextButton>}
-    <JudgeButton key={p.src} e={e} verdict={primaryOf(judge.row, true)} stale={judge.stale} hold={hold} note={kindOf(p) === 'mockup' && primaryOf(judge.row, true) === '진행' ? goWith(p.alt) : undefined} />
+    <JudgeButton key={p.src} e={e} verdict={primaryOf(judge.row, true)} stale={judge.stale} hold={hold} mockup={kindOf(p) === 'mockup' ? p.alt : undefined} />
   </> : undefined
   // 맡은 대화가 있으면 보고서 아래와 같은 대화를 그대로 옆에 둔다
   if (chat) {

@@ -54,6 +54,8 @@ export const SuggestionSay = z.object({ me: z.literal(true).optional(), by: z.st
  * reviseReleased: 그 대화가 시간 안에 맡지 않아 한 번짜리 실행이 고치는 중 (revising과 함께)
  */
 export const EditSuggestion = z.object({ talk: z.array(SuggestionSay).optional(), id: z.string(), key: z.string(), target: EditTarget, title: z.string(), before: z.string(), after: z.string(), section: z.string().optional(), reason: z.string().optional(), by: z.string().optional(), at: z.string(), chat: z.string().optional(), revising: z.boolean().optional(), reviseError: z.string().optional(), reviseChat: z.object({ id: z.string(), rid: z.string() }).strict().optional(), reviseUntil: z.string().optional(), reviseReleased: z.boolean().optional(), /** 사용자가 고른 대화가 일하는 중이라 의견을 아직 읽지 않았다 (12/28): 그 차례가 끝나면 답한다 */ reviseWaiting: z.boolean().optional(),
+  /** 같은 절에 before와 똑같은 문단이 여럿일 때 몇째인가 (1/2). nth는 0부터, of = 모두 몇 */
+  twin: z.object({ nth: z.number(), of: z.number() }).strict().optional(),
   /** 개념노트의 새 글 한 단위 (12/28): 성질 하나처럼. side = before 문단의 어느 쪽에 넣나 (blank = 빈 본문), seq = 에이전트가 쓴 차례, in = 들어갈 절 */
   add: z.object({ seq: z.number(), side: z.enum(['after', 'before', 'blank']), in: z.string().optional() }).strict().optional() }).strict()
 /** GET /agent-edits */

@@ -82,8 +82,14 @@ describe('맡기기 API', () => {
     expect((await list()).filter((c) => c.feedback)).toHaveLength(2)
     // 한 대화가 한 항목만 맡으므로 처리 기록에 key가 없어도 된다
     await vi.waitFor(async () => expect((await list()).find((c) => c.id === chat.id)!.state).toBe('idle'))
+    // 적는 순간 화면에 알린다 (1/2): 대화가 마칠 때까지 기다리면 그동안 화면에 앞 판이 남는다
+    const ws = await app.injectWS('/api/events', { headers: { host: '127.0.0.1:5174' } })
+    const events: unknown[] = []
+    ws.on('message', (d: Buffer) => events.push(JSON.parse(d.toString())))
     const r = await app.inject({ method: 'POST', url: `/api/agent-chats/${chat.id}/feedback/answer`, payload: { state: '답변', note: '답변: 있음\n그렇습니다.' } })
     expect(r.statusCode, r.body).toBe(200)
+    await vi.waitFor(() => expect(events).toContainEqual({ type: 'feedback', research: null }))
+    ws.terminate()
     expect(listAllFeedback(fb).find((e) => e.key === keys[0])!.status!.state).toBe('답변')
   })
 })

@@ -47,8 +47,10 @@ function headingOf(root: Element, el: Element): string {
   return found
 }
 
-/** 이어진 덩어리들의 글이 똑같은 자리. 여럿이면 다른 제안이 차지하지 않은 것, 같은 절의 것을 먼저 */
-function findRun(root: Element, want: readonly Element[], section: string | undefined, taken: ReadonlySet<Element>): Element[] | null {
+type Twin = NonNullable<ReviewItem['s']>['twin']
+
+/** 이어진 덩어리들의 글이 똑같은 자리. 여럿이면 제안이 적은 차례(twin)의 것, 없으면 다른 제안이 차지하지 않은 것, 같은 절의 것을 먼저 */
+function findRun(root: Element, want: readonly Element[], section: string | undefined, taken: ReadonlySet<Element>, twin?: Twin): Element[] | null {
   const text = want.map(squash), hits: Element[][] = []
   if (!text.length || !text.some(Boolean)) return null
   for (const box of [root, ...root.querySelectorAll('section.nb, ul, ol, details, blockquote')]) {
@@ -58,16 +60,23 @@ function findRun(root: Element, want: readonly Element[], section: string | unde
   }
   const free = hits.filter((h) => !taken.has(h[0]!)), pool = free.length ? free : hits
   const name = section?.split(' › ').pop()?.replace(/\s+/g, '')
+  if (twin) {
+    const under = hits.map((hit) => ({ hit, head: headingOf(root, hit[0]!) })), named = under.filter((h) => name && h.head.includes(name))
+    // 노트의 제목은 본문에 그려지지 않을 수 있다: 그 이름의 제목이 없으면 첫 제목 앞의 것
+    const here = (named.length ? named : under.filter((h) => !h.head)).map((h) => h.hit)
+    here.sort((a, b) => (a[0]!.compareDocumentPosition(b[0]!) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    if (here.length === twin.of) return here[twin.nth]!
+  }
   return (pool.length > 1 && name ? pool.find((h) => headingOf(root, h[0]!).includes(name)) : undefined) ?? pool[0] ?? null
 }
 
 /** 한 덩어리 틀(목록 · 접은 증명) 하나만이면 그 안의 것으로: 본문에서는 이웃 항목과 한 목록이다 */
 const inside = (els: Element[]) => (els.length === 1 && ['UL', 'OL', 'DETAILS'].includes(els[0]!.tagName) ? partsOf(els[0]!) : null)
 
-function find(root: Element, md: string, draw: Draw, section: string | undefined, taken: ReadonlySet<Element>): { own: Element[]; into: boolean } | null {
-  const piece = partsOf(draw(md)), hit = findRun(root, piece, section, taken)
+function find(root: Element, md: string, draw: Draw, section: string | undefined, taken: ReadonlySet<Element>, twin?: Twin): { own: Element[]; into: boolean } | null {
+  const piece = partsOf(draw(md)), hit = findRun(root, piece, section, taken, twin)
   if (hit) return { own: hit, into: false }
-  const kids = inside(piece), deep = kids && findRun(root, kids, section, taken)
+  const kids = inside(piece), deep = kids && findRun(root, kids, section, taken, twin)
   if (deep) return { own: deep, into: true }
   // 그리는 값이 달라 글이 조금 다르게 보이는 문단: 앞머리로 찾는다
   const key = piece.length === 1 ? placeKey(md) : ''
@@ -79,7 +88,7 @@ export function placeOf(root: Element, x: ReviewItem, draw: Draw, taken: Readonl
   if (!inBodyKind(x)) return null
   const side: Side = x.edit ? 'new' : 'old', own = x.edit ? x.after : x.before, other = partsOf(draw(x.edit ? x.before : x.after))
   if (own.trim()) {
-    const hit = find(root, own, draw, x.section, taken)
+    const hit = find(root, own, draw, x.section, taken, x.s?.twin)
     if (!hit) return null
     return { own: hit.own, other: hit.into ? inside(other) ?? other : other, side }
   }
@@ -173,7 +182,8 @@ export function sourceFlow(text: string, items: readonly ReviewItem[]): ({ text:
     if (isInfo(x.before) || isInfo(x.after)) continue
     const own = (x.edit ? x.after : x.before).trim()
     if (own) {
-      let from = text.indexOf(own)
+      const twin = x.s?.twin, parts = twin ? text.split(own) : []
+      let from = twin && parts.length === twin.of + 1 ? parts.slice(0, twin.nth + 1).join(own).length : text.indexOf(own)
       while (from >= 0 && at.some((y) => y.from < from + own.length && from < y.to)) from = text.indexOf(own, from + 1)
       if (from < 0) from = text.indexOf(own)
       if (from >= 0) at.push({ id: x.id, from, to: from + own.length })
