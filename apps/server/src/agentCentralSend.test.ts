@@ -14,6 +14,7 @@ import { mainTask } from './agentMainChat.js'
 import { RELAY_HEAD } from './agentRelay.js'
 import { SHARE_ROOT } from './agentShare.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
+import { machineName } from './backup.js'
 import { mergeGuard, type MergeRisk } from './highRisk.js'
 import { createMcpServer } from './mcp.js'
 
@@ -166,6 +167,13 @@ describe('중앙이 어느 대화에나 보내기', () => {
       expect(act).toThrow(expect.objectContaining({ status: 409, message: expect.stringContaining('다른 컴퓨터(Studio)') }))
     }
     expect(() => chats.sendKid('2026-12-26-00000000', '없음')).toThrow(/대화가 없음/)
+    // 이름이 같은 옛 컴퓨터의 대화(명세 186 PR 2): 말할 「그 컴퓨터」가 없으니 이어 하기를 알린다
+    const old = '2026-12-25-bbbb2222', mine = path.join(share, SHARE_ROOT, machineName())
+    fs.mkdirSync(mine, { recursive: true })
+    fs.writeFileSync(path.join(mine, `${old}.json`), JSON.stringify({ row: { ...row, id: old }, items: [{ kind: 'user', at, text: 'x' }] }))
+    for (const act of [() => chats.sendKid(old, '멈춰'), () => chats.answerKid({ id: old, ask: 'a1', answer: 'deny' }), () => chats.closeKid(old, '끝')]) {
+      expect(act).toThrow(expect.objectContaining({ status: 409, message: expect.stringContaining('이 컴퓨터에서 이어 하기') }))
+    }
   })
 
   it('조건 2: 「중앙이 전함」으로 보이고, 에이전트에게는 사용자의 승인이 아니라는 줄이 붙는다', async () => {

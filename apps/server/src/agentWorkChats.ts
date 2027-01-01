@@ -13,7 +13,6 @@ import { WORK_SKIPPED_MAX, WorkBoard, type WorkNote, type WorkNoteBody, type Wor
 import { LIVE, now, rowOf, type SendBody, type Stored } from './agentChatsBase.js'
 import { boardSelf, ownerOf } from './agentBoard.js'
 import { CentralOpenChats } from './agentCentralOpen.js'
-import { otherMachineChats } from './agentShare.js'
 import { applyWorkNote, boardWork, linkChat, newNote, noteOf, tracksWork, userPlaced, workTell, type WorkEnv } from './agentWork.js'
 import { WORK_BRIEF, WORK_TELL_HEAD } from './agentWorkText.js'
 import { t } from './i18n.js'
@@ -119,7 +118,7 @@ export abstract class WorkChats extends CentralOpenChats {
     const b = super.board(id), c = this.chats.get(id)
     if (c) { const work = boardWork(c, this.workEnv(c)); return work ? { ...b, work, self: boardSelf(c, this.chats.values(), this.boardMore()) } : b }
     // 다른 컴퓨터의 대화: 그 컴퓨터가 올릴 때 계산한 것을 읽기만 한다 (여기서 다시 세지 않는다). 모양이 다르면(다른 버전) 절을 보이지 않는다
-    const f = otherMachineChats(this.shareDir).find((x) => x.row.id === id)
+    const f = this.foreign(id)
     const work = f?.workBoard === undefined ? undefined : WorkBoard.safeParse(f.workBoard)
     return work?.success ? { ...b, work: { ...work.data, readonly: true as const } } : b
   }
