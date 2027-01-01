@@ -219,6 +219,9 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
   return { blocks, log }
 }
 
+/** 그 줄이 시작한 때. 고친 파일 줄은 제 시각이 없다 */
+export const blockAt = (b: Block, log: LogEntry[]): string | undefined => (b.kind === 'proc' ? log[b.from - 1]?.at : b.kind === 'stopped' ? b.notices[0]?.at : b.kind === 'edits' ? undefined : b.item.at)
+
 /**
  * 줄마다 바뀌지 않는 이름(React key). 순서 번호를 쓰면 앞줄이 잘리거나 묶일 때 요소가 다른 줄의 글로 바뀌어, 보던 줄을 지키지 못한다 (12/28, chatPlace.ts)
  */
@@ -226,7 +229,7 @@ export function blockKeys(blocks: Block[], log: LogEntry[]): string[] {
   const used = new Map<string, number>()
   let last = ''
   return blocks.map((b) => {
-    const at = b.kind === 'proc' ? log[b.from - 1]?.at : b.kind === 'stopped' ? b.notices[0]?.at : b.kind === 'edits' ? last : b.item.at
+    const at = b.kind === 'edits' ? last : blockAt(b, log)
     const name = `${b.kind === 'one' ? b.item.kind : b.kind} ${at ?? ''}`
     const n = used.get(name) ?? 0
     used.set(name, n + 1)

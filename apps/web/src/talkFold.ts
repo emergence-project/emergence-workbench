@@ -15,7 +15,7 @@ export const isMergeNotice = (text: string): boolean => MERGED.test(text.trim())
 
 /** 접기에서 세는 「글」: 지시 · 답 · 에이전트 글 · 오류. 과정 줄 · 고친 파일 줄 · 차례 끝 줄 · 합침 알림 같은 나머지는 글 사이에 붙어 함께 접힌다 */
 type FoldBlock = { kind: string; item?: { kind: string; auto?: boolean; text?: string } }
-const isSay = (b: FoldBlock): boolean => b.kind === 'answer' || b.kind === 'stopped' || (b.kind === 'one' && !!b.item && ((b.item.kind === 'text' && !isMergeNotice(b.item.text ?? '')) || b.item.kind === 'error' || (b.item.kind === 'user' && !b.item.auto)))
+export const isSay =(b: FoldBlock): boolean => b.kind === 'answer' || b.kind === 'stopped' || (b.kind === 'one' && !!b.item && ((b.item.kind === 'text' && !isMergeNotice(b.item.text ?? '')) || b.item.kind === 'error' || (b.item.kind === 'user' && !b.item.auto)))
 
 /**
  * 자동 처리를 켠 항목의 맡은 대화(12/23 15:55 피드백, 12/25): 주고받은 기록처럼 마지막 두 글을 보인다(talkStart).
