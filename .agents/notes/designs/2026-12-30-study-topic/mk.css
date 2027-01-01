@@ -123,3 +123,7 @@ button.mk-book-h{width:100%;border-radius:var(--r-sm);text-align:left}button.mk-
 .mk-qf .btn.primary{margin-left:auto}
 @media(max-width:600px){.mk-decide{padding-inline:var(--sp-4)}}
 @media(max-width:600px){.mk-slim .mk-sc{order:2}}
+
+/* 노트 복습 (PR 4): 이름과 단서만 보이고, 펼친 뒤 스스로 매긴다 */
+.mk-qz>small{color:var(--text-3);font-size:var(--fs-xs)}.mk-nc{gap:var(--sp-3)}.mk-nct{font-size:var(--fs-xl,20px);font-weight:var(--fw-strong);line-height:1.4;overflow-wrap:anywhere}.mk-cue{margin:0;color:var(--text-2);font-size:var(--fs-sm)}.mk-nb{padding-top:var(--sp-3);border-top:1px solid var(--line);font-size:var(--fs-sm);line-height:1.7}.mk-nb p{margin:0 0 var(--sp-2)}.mk-nb ul{margin:0;padding-left:var(--sp-5)}.mk-rate .btn small{margin-left:var(--sp-1);color:var(--text-3);font-weight:var(--fw-normal)}.mk-fin{display:flex;flex-direction:column;gap:var(--sp-3);max-width:640px}.mk-fin>p{margin:0;color:var(--text-2);font-size:var(--fs-sm)}
+.mk-rate{position:sticky;bottom:0;margin:0 calc(-1*var(--sp-1)) calc(-1*var(--sp-2));padding:var(--sp-2) var(--sp-1);background:var(--card-bg);border-top:1px solid var(--line)}.st-ok svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}

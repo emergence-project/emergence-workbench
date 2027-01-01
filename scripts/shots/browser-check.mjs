@@ -11,6 +11,7 @@
 //   - feedback-voice.mjs: 피드백 남기기 창에서 받아쓴 글이 커서 자리에 들어가고 등록되지 않는지, 말하는 중의 Esc가 받아쓰기만 그만두는지. 작업 창 · 빠른 메모의 마이크도 (VoiceArea, 12/31)
 //   - question-card.mjs:질문 카드의 긴 묻는 말이 카드 안에서 줄을 바꾸고, 긴 선택지의 번호가 이름과 같은 줄에 남고, 선택지 사이에 선이 있는지 (12/22). 보내기 · 건너뛰기가 다음 질문으로 넘기고 답한 것만 보내는지, 머리줄의 ×가 닫는지 (12/23)
 //   - screen-card.mjs: 에이전트가 부품으로 조립한 카드가 답 안에 보이고, 단추와 ← → 키로 넘어가고, 크게 보이고, 넘치지 않는지 (명세 176)
+//   - screen-quiz.mjs: 그 카드의 문제가 답하기 전에는 정답을 어디에도 보이지 않고, 답은 다시 읽어도 남는지 (명세 176)
 //   - guide-card.mjs: 지침 제안 카드에서 수정해도 글의 자리가 그대로이고, 고치던 글과 의견이 다른 화면을 보고 와도 남고, 답에 함께 가는지 (12/28)
 //   - ask-board.mjs: 앱 문서의 「정할 것」에서 고르기만 하면 저장되지 않고, 질문은 맡은 대화로만 가고, 결정 저장은 고른 답을 한 요청에 모으는지 (12/27)
 //   - model-menu.mjs: 모델 메뉴가 갈래마다 최신 하나만 보이고, 계정 팝업이 단추 위에 떠 그것만 닫히는지 (12/23)
@@ -94,7 +95,7 @@ async function check(sample, env, names) {
 }
 
 // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
-const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'task-doc-check', 'library-places', 'verification-check'])
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'screen-quiz', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'task-doc-check', 'library-places', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 // 폰의 이름으로 들어온 요청을 받는 예제
