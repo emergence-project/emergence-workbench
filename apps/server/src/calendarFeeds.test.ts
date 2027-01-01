@@ -11,6 +11,8 @@ import { SCREEN, passedPassword } from './testPassword.js'
 // 달력 주소 (11/30): 주소는 보안 저장소에만, 화면 · 파일 · 오류 글에는 이름 · 호스트만. 주소는 모두 지어낸 시험 값
 const GOOD = 'https://calendar.google.com/calendar/ical/test%40example.com/private-secret-token-1234/basic.ics'
 const ICS = ['BEGIN:VCALENDAR', 'X-WR-CALNAME:연구 일정', 'BEGIN:VEVENT', 'UID:a', 'SUMMARY:세미나', 'DTSTART:20261201T100000', 'DTEND:20261201T110000', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+/** 구글에 연결하지 않은 컴퓨터의 맞추기 상태 (맞추는 시험은 calendarSync.test.ts) */
+const OFF = { connected: false, at: null, error: null, running: expect.any(Boolean) }
 
 let tmp: string
 let app: ReturnType<typeof buildApp>
@@ -42,7 +44,7 @@ describe('달력 주소', () => {
 
   it('넣기 전에는 일정이 없고 「연결」 안내만', async () => {
     expect((await app.inject({ url: '/api/google/events?from=2026-11-29&to=2026-12-05' })).json()).toEqual({ feeds: 0, events: [] })
-    expect((await app.inject({ url: '/api/google/calendars' })).json()).toEqual({ calendars: [] })
+    expect((await app.inject({ url: '/api/google/calendars' })).json()).toEqual({ calendars: [], sync: OFF })
   })
 
   it('달력이 아니거나 열리지 않는 주소는 넣지 않고, 오류 글에 주소를 넣지 않는다', async () => {
@@ -57,7 +59,7 @@ describe('달력 주소', () => {
     const offline = await add(GOOD)
     expect(offline.statusCode).toBe(502)
     for (const r of [html, missing, offline]) expect(r.body).not.toContain('private-secret-token')
-    expect((await app.inject({ url: '/api/google/calendars' })).json()).toEqual({ calendars: [] })
+    expect((await app.inject({ url: '/api/google/calendars' })).json()).toEqual({ calendars: [], sync: OFF })
     answer = () => new Response(ICS, { status: 200 })
   })
 
@@ -129,7 +131,7 @@ describe('달력 주소', () => {
   it('제거하면 보안 저장소의 주소도 지운다', async () => {
     const [c] = (await app.inject({ url: '/api/google/calendars' })).json().calendars
     const res = await app.inject({ method: 'DELETE', url: `/api/google/calendars/${c.id}`, headers: SCREEN })
-    expect(res.json()).toEqual({ calendars: [] })
+    expect(res.json().calendars).toEqual([])
     expect(await secrets.get(`calendar-feed-${c.id}`)).toBeNull()
     expect((await app.inject({ method: 'DELETE', url: `/api/google/calendars/${c.id}`, headers: SCREEN })).statusCode).toBe(404)
   })

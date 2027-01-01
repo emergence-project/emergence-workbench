@@ -17,7 +17,7 @@ import { t as tx } from './i18n.js'
  * - 받은 토큰은 google-token.json (이 컴퓨터에만, 600).
  * - 권한: 드라이브의 앱 전용 폴더(appDataFolder, 사용자의 다른 파일은 못 봄), 이메일 · 이름 · 사진. 모두 구글이 「민감하지 않은」 범위로 보는 것이라
  *   공용 클라이언트를 확인 절차 · 100명 상한 없이 게시한다 (11/30 사용자 결정: 민감한 calendar.readonly를 뺌)
- * - 연구 파일 내용은 구글로 보내지 않는다. 동기화하는 것은 앱 설정과 프로젝트 목록(GitHub 주소·태그)뿐이다.
+ * - 연구 파일 내용은 구글로 보내지 않는다. 드라이브에 두는 것은 앱 설정, 프로젝트 목록(GitHub 주소·태그), 사용자가 넣은 달력 주소(calendarSync.ts)뿐이다.
  *
  * mock: 개발용 예제 모드와 테스트. 구글 대신 같은 모양의 답을 주는 가짜 fetch를 쓰고, 로그인 화면을 건너뛴다.
  */
@@ -34,12 +34,17 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
 /** 구글이 로그인을 거두었다고 답하기를 기다리는 시간 */
 const REVOKE_MS = 10_000
+/** 앱 전용 폴더의 파일 하나를 읽고 쓰는 데 기다리는 시간 */
+const DRIVE_MS = 30_000
 const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo'
 const DRIVE = 'https://www.googleapis.com/drive/v3'
 const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3'
 export const SYNC_FILE = 'research-workspace.json'
 
 export interface ClientConfig { clientId: string; clientSecret: string }
+
+/** 드라이브 앱 전용 폴더의 파일 */
+export interface DriveFile { id: string; name: string; modifiedTime?: string }
 
 /** 구글 OAuth 클라이언트 ID 모양 */
 export const isGoogleClientId = (id: string): boolean => /^[\w.-]+\.apps\.googleusercontent\.com$/.test(id)
@@ -287,7 +292,7 @@ export class Google {
   }
 
   private async tokenRequest(body: Record<string, string>): Promise<{ access_token: string; expires_in?: number; refresh_token?: string }> {
-    const res = await this.fetchImpl(TOKEN_URL, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() })
+    const res = await this.fetchImpl(TOKEN_URL, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString(), signal: AbortSignal.timeout(DRIVE_MS) })
     const data = await res.json().catch(() => ({})) as { access_token?: string; expires_in?: number; refresh_token?: string; error?: string; error_description?: string }
     if (!res.ok || !data.access_token) throw new WorkbenchError(502, tx(`구글 로그인에 실패했습니다: ${data.error_description ?? data.error ?? res.status}`, `Google sign-in failed: ${data.error_description ?? data.error ?? res.status}`))
     return data as { access_token: string; expires_in?: number; refresh_token?: string }
@@ -350,17 +355,46 @@ export class Google {
   async writeSettings(s: SyncedSettings): Promise<void> {
     const id = await this.syncFileId()
     const body = JSON.stringify(s, null, 2)
-    if (id) {
-      await this.raw(`${DRIVE_UPLOAD}/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body })
-    } else {
-      const boundary = `rw${randomBytes(8).toString('hex')}`
-      const multipart = [
-        `--${boundary}`, 'content-type: application/json; charset=UTF-8', '', JSON.stringify({ name: SYNC_FILE, parents: ['appDataFolder'] }),
-        `--${boundary}`, 'content-type: application/json', '', body, `--${boundary}--`, '',
-      ].join('\r\n')
-      await this.raw(`${DRIVE_UPLOAD}/files?uploadType=multipart`, { method: 'POST', headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body: multipart })
-    }
+    if (id) await this.updateAppFile(id, body)
+    else await this.createAppFile(SYNC_FILE, body)
     this.markSynced()
+  }
+
+  // ---------- 앱 전용 폴더의 파일 (달력 주소 calendarSync.ts, 위의 설정) ----------
+
+  /** 이름이 prefix로 시작하는 파일 모두 */
+  async appFiles(prefix: string): Promise<DriveFile[]> {
+    const out: DriveFile[] = []
+    let page: string | undefined
+    do {
+      const q = new URLSearchParams({ spaces: 'appDataFolder', q: `name contains '${prefix}'`, fields: 'nextPageToken,files(id,name,modifiedTime)', pageSize: '1000', ...(page && { pageToken: page }) })
+      const data = await this.api<{ files?: DriveFile[]; nextPageToken?: string }>(`${DRIVE}/files?${q}`, { signal: AbortSignal.timeout(DRIVE_MS) })
+      out.push(...(data.files ?? []).filter((f) => f.name?.startsWith(prefix)))
+      page = data.nextPageToken
+    } while (page)
+    return out
+  }
+
+  async readAppFile(id: string): Promise<string> {
+    return (await this.raw(`${DRIVE}/files/${id}?alt=media`, { signal: AbortSignal.timeout(DRIVE_MS) })).text()
+  }
+
+  async createAppFile(name: string, body: string): Promise<void> {
+    const boundary = `rw${randomBytes(8).toString('hex')}`
+    const multipart = [
+      `--${boundary}`, 'content-type: application/json; charset=UTF-8', '', JSON.stringify({ name, parents: ['appDataFolder'] }),
+      `--${boundary}`, 'content-type: application/json', '', body, `--${boundary}--`, '',
+    ].join('\r\n')
+    await this.raw(`${DRIVE_UPLOAD}/files?uploadType=multipart`, { method: 'POST', headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body: multipart, signal: AbortSignal.timeout(DRIVE_MS) })
+  }
+
+  async updateAppFile(id: string, body: string): Promise<void> {
+    await this.raw(`${DRIVE_UPLOAD}/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(DRIVE_MS) })
+  }
+
+  /** 휴지통을 거치지 않고 지운다 (앱 전용 폴더의 파일은 휴지통에 들지 않는다) */
+  async deleteAppFile(id: string): Promise<void> {
+    await this.raw(`${DRIVE}/files/${id}`, { method: 'DELETE', signal: AbortSignal.timeout(DRIVE_MS) })
   }
 }
 
@@ -372,6 +406,11 @@ const MOCK_CLIENT: ClientConfig = { clientId: 'mock-client.apps.googleuserconten
  */
 export function mockGoogleFetch(): typeof fetch & { files: Map<string, string> } {
   const files = new Map<string, string>()
+  /** 파일 번호 → 이름 (시험이 번호로만 넣은 것은 설정 파일로 본다), 고친 차례 */
+  const names = new Map<string, string>()
+  const edits = new Map<string, number>()
+  let n = 0
+  const write = (id: string, text: string) => { files.set(id, text); edits.set(id, ++n) }
   const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
   const f = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
@@ -380,7 +419,15 @@ export function mockGoogleFetch(): typeof fetch & { files: Map<string, string> }
     if (url.href.startsWith(USERINFO_URL)) return ok({ email: 'researcher@example.com', name: 'Ada Researcher', picture: 'https://lh3.googleusercontent.com/a/mock-photo=s96-c' })
     // 1×1 PNG
     if (url.hostname === 'lh3.googleusercontent.com') return new Response(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'), { status: 200, headers: { 'content-type': 'image/png' } })
-    if (url.pathname === '/drive/v3/files' && method === 'GET') return ok({ files: [...files.keys()].map((id) => ({ id })) })
+    if (url.pathname === '/drive/v3/files' && method === 'GET') {
+      const [, how, want] = /^name\s*(=|contains)\s*'(.*)'$/.exec(url.searchParams.get('q') ?? '') ?? []
+      const all = [...files.keys()].map((id) => ({ id, name: names.get(id) ?? SYNC_FILE, modifiedTime: new Date(edits.get(id) ?? 0).toISOString() }))
+      return ok({ files: all.filter((f) => !want || (how === '=' ? f.name === want : f.name.startsWith(want))) })
+    }
+    if (url.pathname.startsWith('/drive/v3/files/') && method === 'DELETE') {
+      const id = url.pathname.split('/').pop()!
+      return files.delete(id) ? new Response(null, { status: 204 }) : new Response('{}', { status: 404 })
+    }
     if (url.pathname.startsWith('/drive/v3/files/') && method === 'GET') {
       const id = url.pathname.split('/').pop()!
       return files.has(id) ? new Response(files.get(id), { status: 200 }) : ok({})
@@ -388,11 +435,16 @@ export function mockGoogleFetch(): typeof fetch & { files: Map<string, string> }
     if (url.pathname === '/upload/drive/v3/files' && method === 'POST') {
       const text = String(init?.body ?? '')
       const parts = text.split(/--rw[0-9a-f]+/).map((p) => p.split('\r\n\r\n').slice(1).join('\r\n\r\n').trim()).filter(Boolean)
-      files.set('mock-file', parts[1] ?? '')
-      return ok({ id: 'mock-file' })
+      const id = `mock-file-${n + 1}`
+      const meta: { name?: string } = JSON.parse(parts[0] ?? '{}')
+      names.set(id, meta.name ?? '')
+      write(id, parts[1] ?? '')
+      return ok({ id })
     }
     if (url.pathname.startsWith('/upload/drive/v3/files/') && method === 'PATCH') {
-      files.set(url.pathname.split('/').pop()!, String(init?.body ?? ''))
+      const id = url.pathname.split('/').pop()!
+      if (!files.has(id)) return new Response('{}', { status: 404 })
+      write(id, String(init?.body ?? ''))
       return ok({})
     }
     if (url.href.startsWith(REVOKE_URL)) return ok({})

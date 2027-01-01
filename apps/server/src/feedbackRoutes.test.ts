@@ -602,9 +602,11 @@ describe('개인 저장소에서 받은 피드백 기록 (11/4)', () => {
     await new Promise((r) => setTimeout(r, 20))
     const seen = (await fb.inject({ method: 'GET', url: '/api/feedback/personal' })).json()
     expect(seen.lastPull.error).toBe('fatal: could not read Username')
+    expect(seen.lastOk).toBeNull()
     fail = false
     const synced = (await fb.inject({ method: 'POST', url: '/api/feedback/personal/sync' })).json()
     expect(synced.lastPull.error).toBeNull()
+    expect(synced.lastOk).toBe(synced.lastPull.at)
     expect(pulls).toBe(2)
     await fb.close()
   })
