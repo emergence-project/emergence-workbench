@@ -23,6 +23,8 @@
 
 .banner { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); background: var(--bg-sunken); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); flex: none; }
 .banner.danger { background: var(--danger-bg); }
+/* 단추가 셋이라 좁은 칸과 폰에서는 글 아래로 내린다 (parts/ConflictBanner.tsx) */
+.banner.conflict { flex-wrap: wrap; }
 .banner .sp { flex: 1; }
 
 .pdf-area { flex: 1; min-height: 0; overflow: auto; background: var(--bg-sunken); padding: var(--sp-5); display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); }

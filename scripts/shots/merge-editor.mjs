@@ -301,6 +301,21 @@ for (const T of docs) await caseOf(`merge-doc-${T.name}`, {}, async ({ page, ui 
   } finally { if ((await readDoc(T)).text !== before) await writeDoc(T, before) }
 })
 
+await caseOf('merge-doc-phone', { viewport: { width: 390, height: 844 } }, async ({ page, ui }) => {
+  const T = docs.find((d) => d.name === 'file'), before = (await readDoc(T)).text
+  try {
+    await editDoc(page, T, 'MINE')
+    await writeDoc(T, elsewhere(before))
+    await page.getByRole('button', { name: '저장', exact: true }).filter({ visible: true }).first().click()
+    await mergeButton(page).waitFor()
+    // 단추가 글을 한 글자 폭으로 밀지 않는다
+    const text = await page.locator('.banner.conflict > span').filter({ visible: true }).first().boundingBox()
+    assert(text.width > 300 && text.height < 90, `The notice is squeezed: ${JSON.stringify(text)}`)
+    await mergeButton(page).click(); await both(page); await ui('병합 저장').click()
+    await until(async () => (await readDoc(T)).text.trimEnd() === `${elsewhere(before)}\nMINE`, 'The merge is not saved')
+  } finally { if ((await readDoc(T)).text !== before) await writeDoc(T, before) }
+})
+
 await caseOf('merge-doc-draft', {}, async ({ page, ui }) => {
   const before = (await readDoc(noteDoc)).text
   await sourceView(page)
