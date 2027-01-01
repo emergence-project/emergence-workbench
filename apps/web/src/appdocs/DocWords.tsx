@@ -46,7 +46,7 @@ export function DocWords({ model, path, title, locked, check, phone, onDirect, o
         : <>{locked && `${t('잠긴 글입니다.', 'This doc is locked.')} `}{t('바꿀 것을 말로 적으면 에이전트가 고친 글을 만들어 보이고, 승인해야 들어갑니다.', 'Say what to change. An agent drafts the new text, and it goes in only after you approve it.')}</>}</span></div>
       <div className="scroll"><article className="page-body about">
         {done ? <>
-          <Sec ui="내 말" name={t('내 말', 'My words')}><blockquote className="ad-said">{done.words}</blockquote></Sec>
+          <Sec ui="내 말" name={t('사용자 말', 'Your words')}><blockquote className="ad-said">{done.words}</blockquote></Sec>
           {done.files.map((f, i) => <Changes key={f.path} from={f.before} to={f.after} ui={i ? '함께 고친 글' : '바뀌는 곳'} name={i ? <>{t('함께 고친 글', 'Also changed')}: {model.card(f.path)?.title ?? f.path}</> : t('바뀌는 곳', 'Changes')} />)}
           <Sec ui="여파" name={told ? t('답', 'Answer') : t('여파', 'Impact')}><p className="ad-impact">{done.impact}</p>{done.chat && <TextButton sm onClick={() => go({ page: 'agent', id: done.chat! })}>{t('대화 보기 ›', 'Open the conversation ›')}</TextButton>}</Sec>
         </> : <>

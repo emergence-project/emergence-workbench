@@ -111,7 +111,7 @@ code:
   - 승인하기 전에는 「승인할 내용」을 펼쳐 보입니다: 1 목표 · 2 배경 · 3 변경 · 4 정할 것 · 5 위험 · 6 확인할 것. 적지 않은 칸은 「적혀 있지 않음」이라고 보입니다.
   - 「자세한 내용」은 칸마다 한 줄이고 누르면 펼칩니다: 7 작업 계획 · 8 완료 조건 · 9 하지 않을 것 · 10 건드릴 영역 · 11 참고 · 12 승인. 없는 칸은 보이지 않습니다.
   - 옛 이름으로 쓴 명세도 파일을 고치지 않고 같은 칸으로 보입니다. 「내가 읽을 것」의 네 칸은 3–6번이고, 자세한 「변경」과 「바꿀 것」은 7번입니다. 정한 이름이 아닌 칸은 11번에 제목 그대로 모입니다.
-- **글 한 장**도 같은 틀에서 봅니다. 비전 글에서는 사용자의 말 원문을 접어 두고 「내 말 원문 보기」로 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
+- **글 한 장**도 같은 틀에서 봅니다. 비전 글에서는 사용자의 말 원문을 접어 두고 「사용자 말 원문 보기」로 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
   - 글 머리줄은 왼쪽에 위치와 제목, 오른쪽에 연필을 둡니다. 글 전체의 결정은 늘 보이는 하단 띠에 있습니다. 띠의 왼쪽은 남은 것과 누르면 일어날 일이고, 오른쪽은 「의견」과 결정 단추입니다. 적은 의견이 있으면 「의견」 대신 「의견 n개 보내기」입니다. 답하지 않은 「정할 것」이 있으면 승인 대신 「정할 것 보기」가 그 자리로 갑니다. 결정할 것이 없는 글에는 띠가 없고, 적은 의견이 있을 때만 나옵니다. 명세의 단추는 「진행 승인」이고, 툴팁이 「이대로 만들어도 됨」과 만든 뒤에 누를 「확인함」을 알립니다. 목표의 단추는 「승인」입니다. 따로 「묻기」 단추를 두지 않고, 글에 묻는 일은 오른쪽 레일의 에이전트 칸이 합니다(연 글이 붙습니다).
   - 상태가 있는 글(명세 · 목표)은 머리줄 바로 아래 한 줄 띠에 왼쪽에 지금 상태, 오른쪽에 완료 조건이 있으면 「완료 조건 n/m」을 보입니다. 단위(PR)의 진행 수와 설명 글은 띠에 두지 않고, 닫지 않습니다. 상태가 없는 글에는 띠가 없습니다.
 - **목표 한 장**은 왜 정했는지와 무엇이 되면 이룬 것인지를 보입니다.
@@ -321,7 +321,7 @@ code:
   - Before approval, "What you approve" is open: 1 goal, 2 background, 3 change, 4 to decide, 5 risk, 6 to check. A part that was not written says so.
   - "Details" shows one line per part, and a click opens it: 7 work plan, 8 done when, 9 not doing, 10 areas touched, 11 notes, 12 approval. Missing parts are left out.
   - Specs written with the old names show the same parts, and their files do not change. Parts with other names gather in 11 under their own titles.
-- **Any document.** In the vision document the user's own words are folded, and Show my words opens them. The info panel shows status, areas, goal, agent, file and last change.
+- **Any document.** In the vision document the user's own words are folded, and Show your words opens them. The info panel shows status, areas, goal, agent, file and last change.
   - The document header holds the place and title on the left and the pencil on the right. The decision on the whole document is in a bar that always shows at the bottom. Its left side says what is left and what pressing does, and its right side has Comment and the decision button. With comments written, Comment becomes Send n comments. While a question under To decide has no answer, the bar shows "Show what to decide" instead of approval. A document with nothing to decide has no bar, unless you have written comments. On a spec the button is Approve to build; its tooltip says that it means "OK to build as written" and that Checked comes after it is built. On a goal the button is Approve. There is no separate Ask button: asking about the document is done in the agent pane on the right rail, which attaches the open document.
   - A document with a status (specs and goals) shows a one-line band right under the header: the current status on the left and, when it has conditions, "Conditions n/m" on the right. The band holds no progress count of the parts (pull requests) and no explanation, and it cannot be closed. A document without a status has no band.
 - **A goal** shows why it was set and what must be true for it to be reached.

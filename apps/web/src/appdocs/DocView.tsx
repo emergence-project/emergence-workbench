@@ -226,7 +226,7 @@ function Body({ say, model, path, from, at, title, body, row, risk, held, chats,
 }
 
 /** 접어 둔 사용자의 말 (비전 글과 목표 탭의 맨 위) */
-export const QuoteFold = ({ on, set }: { on: boolean; set(v: boolean): void }) => <TextButton sm className="muted" aria-expanded={on} data-ui="내 말 원문" onClick={() => set(!on)}>{on ? t('내 말 원문 접기 ▴', 'Hide my words ▴') : t('내 말 원문 보기 ▾', 'Show my words ▾')}</TextButton>
+export const QuoteFold = ({ on, set }: { on: boolean; set(v: boolean): void }) => <TextButton sm className="muted" aria-expanded={on} data-ui="내 말 원문" onClick={() => set(!on)}>{on ? t('사용자 말 원문 접기 ▴', 'Hide your words ▴') : t('사용자 말 원문 보기 ▾', 'Show your words ▾')}</TextButton>
 
 /** 앱이 적는 것: 건드리는 고위험 · 잠긴 파일과, 쓰지 않은 에이전트가 자세한 글과 견준 결과 */
 /** 견줌이 끝나지 못했거나 「누락 있음」이면 사용자가 다시 시킨다. 처음의 견줌은 앱이 스스로 연다 */

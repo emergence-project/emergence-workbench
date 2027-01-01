@@ -43,7 +43,7 @@ chapters:
     state: 읽는 중
     days: [2026-12-26, 2026-12-28]
     goals:
-      - Prove the five color theorem with Kempe chains
+      - Prove the five color theorem $\chi(G) \le 5$ with Kempe chains
       - Say why the same argument fails for four colors
     read:
       - key: doeStructurePlanar2004

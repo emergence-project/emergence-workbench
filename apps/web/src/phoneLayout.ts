@@ -20,6 +20,8 @@ export const phoneNow = (): boolean => matches()
 export const usePhone = (): boolean => useMedia(PHONE_QUERY)
 /** 대화 옆에 세부 패널을 둘 자리가 없다: 작업 현황은 시트로 연다 (명세 133) */
 export const useNarrow = (): boolean => useMedia(NARROW_QUERY)
+/** 크게 본 창에서 대화가 그림 아래로 가는 폭 (styles/gallery.css와 같은 값): 그림 왼쪽에 시안 목록을 둘 자리가 없다 */
+export const useStackedGallery = (): boolean => useMedia('(max-width: 720px)')
 
 function useMedia(query: string): boolean {
   const [phone, setPhone] = useState(() => matches(query))

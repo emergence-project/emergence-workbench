@@ -12,6 +12,7 @@ import { LIBRARY_RID, conceptBaseName, conceptFileOf, conceptRecordTarget, noteR
 import { recordRows } from './recordRows.js'
 import { fold } from './recordSearch.js'
 import { askMadeNote } from './madeNote.js'
+import { registerProjectProposals } from './mcpProjectProposals.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { ACTIVITY_KINDS } from '@rw/core/contract/appHistory'
@@ -413,8 +414,9 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   })
 
   const writeOnce = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
-  registerTaskTools(server, { project, call, write: (url, payload) => post(base, f, url, payload), ro, writeOnce, chat: opts.chat ?? opts.appChat, made: opts.made, taskChat: opts.chat, asked: opts.asked, converts: opts.converts, read: (url) => get(base, f, url) })
   const deps = { project, read: (url: string) => get(base, f, url), write: (url: string, payload: unknown, method?: 'POST' | 'PATCH') => post(base, f, url, payload, method), ro, writeOnce, conn: connOf(opts, () => agentOf(server.server.getClientVersion()?.name)) }
+  registerTaskTools(server, { ...deps, call, chat: opts.chat ?? opts.appChat, made: opts.made, taskChat: opts.chat, asked: opts.asked, converts: opts.converts })
+  registerProjectProposals(server, deps, opts)
   for (const p of plugins) p.mcp?.register(server, deps)
 
   server.registerTool('journal_add', {
@@ -496,8 +498,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     annotations: w,
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))
 
-  const { topics, setNoteTopics } = registerTopicTools(server, { project, read: (url) => get(base, f, url), write: (url, payload, method) => post(base, f, url, payload, method), w })
-  registerNoteMove(server, { project, w, write: (url, payload) => post(base, f, url, payload), agent: () => agentOf(server.server.getClientVersion()?.name), chat: moves })
+  const { topics, setNoteTopics } = registerTopicTools(server, { project, read: deps.read, write: deps.write, w })
+  registerNoteMove(server, { project, w, write: deps.write, agent: () => agentOf(server.server.getClientVersion()?.name), chat: moves })
   // 노트 만들기 (11/8 "친구도 에이전트에게 노트 제작을"): 빈 Markdown 노트를 만들고, 내용은 note_edit로 채워 수정 검토를 거친다
   server.registerTool('note_new', {
     title: 'Create note', annotations: w,

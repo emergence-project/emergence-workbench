@@ -76,6 +76,7 @@ was: [ext-features/study, ext/study]
 - 주제 설명은 목표 · 범위 · 제외 범위 · 계기 · 현재 수준 · 공부 방법 · 에이전트 지침의 칸입니다. 이 주제 옆에서 새로 여는 대화의 에이전트가 이 글을 먼저 받습니다.
 - 참고 자료의 정본은 라이브러리에 한 번만 있고, 주제는 쓰는 자료를 잇기만 합니다. 라이브러리에서 고르거나, PDF 파일을 넣거나, 주소를 적습니다. 파일이 없어 에이전트가 읽지 못하는 자료에는 「파일 없음」이 붙습니다.
 - 읽을 것과 할 일은 주제 전체의 목록입니다. 장에 딸린 것에는 장이 적히고, 장이 없는 것도 둘 수 있습니다. 체크하면 바로 저장됩니다.
+- 장 제목 · 한 줄 설명 · 주제 설명 · 학습 목표 · 할 일에 `$…$`로 적은 수식은 수식으로 보입니다. 에이전트가 낸 초안과 제안에서도 같습니다.
 - 공부한 날은 앱이 적습니다. 장의 상태를 읽는 중 · 끝으로 바꾸거나 장의 항목을 체크한 날입니다.
 - 이름 · 설명 · 목차를 고치는 사이 다른 곳에서 같은 주제를 저장했으면, 겹치지 않은 고침은 합쳐 저장합니다. 겹치면 병합 편집기를 열어 저장본과 내 초안을 견주고, 곳마다 고른 뒤 「저장」을 눌러야 저장합니다. 충돌이 남은 다른 주제의 초안도 같은 창에서 「파일」로 넘기고, 「1 / 3」을 누르면 이름과 남은 충돌 수를 봅니다. 고치던 글과 고른 것은 창을 닫거나 새로 고쳐도 남습니다. 다른 곳에서 삭제한 장은 저절로 되살리지 않습니다.
 - 주제 하나는 라이브러리의 `study/<id>.yaml` 한 파일입니다. 문제와 푼 기록은 그 옆의 `study/<id>.problems.yaml`에 있습니다. 전에 만든 책과 강의도 저마다 주제 하나로 열립니다. 앱이 모르는 칸은 지우지 않습니다.
@@ -163,6 +164,7 @@ was: [ext-features/study, ext/study]
 - The description has these fields: goal, scope, out of scope, why it started, current level, how to study, and agent instructions. An agent in a new conversation opened beside the topic gets this text first.
 - References live once in the library, and a topic only links the ones it uses. Pick from the library, add a PDF file, or write a URL. References agents cannot read because no file is attached are marked "No file".
 - Reading and to-dos are lists of the whole topic. Items of a chapter name that chapter, and items without a chapter are fine too. Ticking a box saves at once.
+- Math written as `$…$` in chapter titles, the one-line description, About this topic, learning goals and to-dos shows as math. The same goes for an agent's drafts and proposals.
 - The app records the days studied: a day when a chapter was set to reading or done, or an item of a chapter was ticked.
 - If the same topic was saved elsewhere while the name, description or outline was being edited, changes that do not overlap are saved together. If they overlap, the merge editor opens with the saved version and the draft, and nothing is saved until the user has picked for each place and pressed Save. Drafts of other topics that still conflict turn as files in the same window. The draft and the choices stay after closing the window or reloading. A chapter deleted elsewhere does not come back by itself.
 - One topic is one file `study/<id>.yaml` in the library. Problems and results are beside it in `study/<id>.problems.yaml`. Books and lectures made earlier each open as a topic. Fields the app does not know are kept.

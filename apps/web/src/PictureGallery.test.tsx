@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { AutosaveGroup } from './autosave'
 import { leaveEdits, PictureGallery } from './PictureGallery'
+import { ringOf } from './GalleryPicker'
 import type { PillComment } from './parts/PillBar'
 
 const pic = (name: string) => ({ src: `/p/${name}.png`, label: name, alt: `${name} 그림` })
@@ -44,6 +45,18 @@ describe('그림 크게 보기', () => {
     expect(talk).toContain('gallery-fold')
     expect(html.match(/aria-label="닫기"/g)).toHaveLength(1)
     expect(renderToStaticMarkup(<PictureGallery pictures={[pic('가')]} start={0} onClose={() => {}} />)).not.toContain('gallery-head-side')
+  })
+  it('시안이 있으면 탭 대신 제목과 몇 번째인지. 앞 판은 세지 않고, 넘길 때도 건너뛴다 (1/1)', () => {
+    const mock = (name: string, old?: true) => ({ ...pic(name), pick: { title: `안 ${name}`, file: name, ...(old && { old }) } })
+    const pictures = [{ ...pic('후'), tab: '후' }, mock('가'), mock('가옛', true), mock('나')]
+    const html = renderToStaticMarkup(<PictureGallery pictures={pictures} start={1} onClose={() => {}} />)
+    expect(html).toContain('안 가')
+    expect(html).toContain('2/3')
+    expect(html).not.toContain('gallery-tabs')
+    expect(ringOf(pictures, 1)).toEqual([0, 1, 3])
+    expect(ringOf(pictures, 2)).toEqual([2])
+    // 전 · 후만이면 버튼 묶음 그대로
+    expect(renderToStaticMarkup(<PictureGallery pictures={[{ ...pic('전'), tab: '전' }, { ...pic('후'), tab: '후' }]} start={0} onClose={() => {}} />)).toContain('gallery-tabs')
   })
   it('막대: 확대/축소는 늘, 댓글은 받는 곳이 있을 때만 (노트 그림 · 앱 문제 보고 · 지난 처리에는 없다)', () => {
     const show = (comment?: PillComment) => renderToStaticMarkup(<PictureGallery pictures={[pic('가')]} start={0} onClose={() => {}} comment={comment} />)
