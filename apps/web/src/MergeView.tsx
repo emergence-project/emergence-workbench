@@ -9,7 +9,7 @@ import { rangesOf, wordsOf, worthPainting } from './diffPaint'
 import { useDragHeight } from './dragHeight'
 import { t } from './i18n'
 import { Icon } from './icons'
-import { chunkAt, forgetMerge, keepMerge, openMerge, partAtOf, type MergeFile, type Merging } from './mergeFile'
+import { chunkAt, forgetMerge, keepMerge, openMerge, partAtOf, unsettled, type MergeFile, type Merging } from './mergeFile'
 import { posOf, resultView, type ResultView } from './mergeResult'
 import { hasSide, isChange, isOpen, toggle, type Chunk, type Mark, type Pick } from './mergeText'
 import { Banner } from './parts/Banner'
@@ -38,6 +38,9 @@ const LOOK_MS = 15_000
 function stateOf(c: Chunk, pick: Pick): string {
   if (pick === 'edited') return t('직접 수정', 'Edited by hand')
   if (c.kind === 'both') return t('둘 다 같게 수정 · 반영', 'Same change on both sides · included')
+  // 지운 것은 결과에 줄이 없으므로 글로 밝힌다
+  const gone = (pick === 'now' || pick === 'mine') && !c[pick].length
+  if (gone) return c.kind === 'clash' ? t(`충돌 · ${SIDE[pick]}대로 삭제`, `Conflict · deleted as in ${SIDE[pick].toLowerCase()}`) : t(`${SIDE[pick]}대로 자동 삭제`, `Deleted automatically as in ${SIDE[pick].toLowerCase()}`)
   if (c.kind === 'now' || c.kind === 'mine') return pick === 'none' ? t(`${SIDE[c.kind]} 수정 제외`, `${SIDE[c.kind]} change left out`) : t(`${SIDE[c.kind]} 자동 반영`, `${SIDE[c.kind]} change included`)
   if (pick === 'none') return t('충돌 · 미해결', 'Conflict · unresolved')
   if (pick === 'base') return t('충돌 · 처음 글 유지', 'Conflict · original text kept')
@@ -58,7 +61,7 @@ function inkOf(base: string[], lines: string[]): [number, number][][] {
   })
 }
 function inked(line: string, ranges: [number, number][]): ReactNode {
-  if (!ranges.length) return line || ' '
+  if (!ranges.length) return line || '\u200b' // 빈 줄: 취소선이 그어지지 않게 폭 없는 글자로 높이만 잡는다
   const out: ReactNode[] = []
   let at = 0
   for (const [s, e] of ranges) { out.push(line.slice(at, s), <mark key={s}>{line.slice(s, e)}</mark>); at = e }
@@ -66,12 +69,12 @@ function inked(line: string, ranges: [number, number][]): ReactNode {
 }
 
 /** 한쪽 토막의 상태. 색과 함께 글로도 적는다 */
-const lookOf = (c: Chunk, pick: Pick, side: Side) => c.kind === 'same' ? '' : c.kind === 'both' ? 'in' : c.kind !== 'clash' && c.kind !== side ? 'idle'
+const lookOf = (c: Chunk, pick: Pick, side: Side) => c.kind === 'same' ? '' : c.kind === 'both' ? 'in' : c.kind !== 'clash' && c.kind !== side ? (pick === c.kind && !c[c.kind].length ? 'out' : 'idle')
   : isOpen(c, pick) ? 'open' : pick === 'edited' ? 'idle' : hasSide(pick, side) ? 'in' : 'out'
 
 function Choose({ c, pick, side, both, onPick }: { c: Chunk; pick: Pick; side: Side; both: boolean; onPick(next: Pick): void }) {
   if (c.kind === 'both') return side === 'now' ? <span>{t('둘 다 같게 수정', 'Same change on both sides')}</span> : null
-  if ((c.kind === 'now' || c.kind === 'mine') && c.kind !== side) return <span>{t(`${SIDE[c.kind]}만 수정`, `Only the ${SIDE[c.kind].toLowerCase()} changed`)}</span>
+  if ((c.kind === 'now' || c.kind === 'mine') && c.kind !== side) return <span>{!c[c.kind].length ? t(`${SIDE[c.kind]}에서 삭제`, `Deleted in the ${SIDE[c.kind].toLowerCase()}`) : t(`${SIDE[c.kind]}만 수정`, `Only the ${SIDE[c.kind].toLowerCase()} changed`)}</span>
   const on = hasSide(pick, side), gone = !c[side].length
   const order = on && pick.includes('+') ? ` ${pick.split('+').indexOf(side) + 1}` : ''
   const name = c.kind === 'clash' ? (gone ? t(`${SIDE[side]}대로 삭제`, `Delete as in ${SIDE[side].toLowerCase()}`) : t(`${SIDE[side]} 반영`, `Include ${SIDE[side].toLowerCase()}`))
@@ -93,19 +96,20 @@ const ChunkRows = memo(function ChunkRows({ c, i, no, pick, at, both, from, head
   if (c.kind === 'same') return <div data-chunk={i}>{Array.from({ length: Math.ceil(n / ROWS) }, (_, b) => <div key={b} className="mg-far" style={varsOf({ '--n': Math.min(ROWS, n - b * ROWS) })}>{rows.slice(b * ROWS, (b + 1) * ROWS)}</div>)}</div>
   return <section data-chunk={i} className={cx('mg-chunk', open && 'open', at && 'at')} data-ui="병합 변경" aria-label={`${t('변경', 'Change')} ${no}: ${stateOf(c, pick)}`}>
     <div className="mg-row mg-head">{SIDES.map((side) => <div key={side} className={cx('mg-cell', `side-${side}`, lookOf(c, pick, side))}>
-      <span className="mg-no">{no}</span><Choose c={c} pick={pick} side={side} both={both} onPick={(p) => onPick(i, p, side)} />
+      <span className="mg-no" /><Choose c={c} pick={pick} side={side} both={both} onPick={(p) => onPick(i, p, side)} />
       {open && <Tag caution>{t('미해결', 'Unresolved')}</Tag>}</div>)}</div>
     {rows}
   </section>
 })
 
 /** 세 칸의 본문. 저장본이 바뀌면 통째로 새로 연다 (key) */
-function MergePane({ file, m, zoom, onSave, busy, error }: { file: MergeFile; m: Merging; zoom: number; busy: boolean; error: string | null; onSave(lines: string[], marks: Mark[]): void }) {
+function MergePane({ file, m, zoom, onSave, onCount, busy, error }: { /** 남은 충돌 수가 바뀌었다 */ onCount?(open: number): void; file: MergeFile; m: Merging; zoom: number; busy: boolean; error: string | null; onSave(lines: string[], marks: Mark[]): void }) {
   const [now, setNow] = useState({ lines: m.lines, marks: m.marks })
   const changes = useMemo(() => m.chunks.flatMap((c, i) => (isChange(c) ? [i] : [])), [m])
   const froms = useMemo(() => { const at = { now: 0, mine: 0 }; return m.chunks.map((c) => { const from = { ...at }; at.now += c.now.length; at.mine += c.mine.length; return from }) }, [m])
   const spots = useMemo(() => { const size = m.chunks.map((c) => Math.max(c.now.length, c.mine.length) + (isChange(c) ? 1 : 0)), all = size.reduce((a, b) => a + b, 0) || 1; let sum = 0; return size.map((n) => { const p = (sum / all) * 100; sum += n; return p }) }, [m])
   const open = changes.filter((i) => isOpen(m.chunks[i]!, now.marks[i]!.pick))
+  useEffect(() => onCount?.(open.length), [open.length]) // eslint-disable-line react-hooks/exhaustive-deps -- 수가 바뀔 때만
   const [at, setAt] = useState(() => open[0] ?? changes[0] ?? -1)
   const [side, setSide] = useState<Side>('mine')
   const [height, drag] = useDragHeight('rw-merge-result', 300, 140, 1200)
@@ -117,7 +121,7 @@ function MergePane({ file, m, zoom, onSave, busy, error }: { file: MergeFile; m:
   useEffect(() => {
     const r = resultView(host.current!, {
       chunks: m.chunks, lines: m.lines, marks: m.marks, head: file.head,
-      words: { say: (i, pick) => `${changes.indexOf(i) + 1}  ${stateOf(m.chunks[i]!, pick)}`, keepBase: t('처음 글 유지', 'Keep original'), label: t('병합 결과', 'Merge result') },
+      words: { say: (i, pick) => stateOf(m.chunks[i]!, pick), keepBase: t('처음 글 유지', 'Keep original'), label: t('병합 결과', 'Merge result') },
       onChange: (lines, marks) => { keepMerge(file.key, m, lines, marks); setNow({ lines, marks }) },
       onSave: () => save.current(),
     })
@@ -152,9 +156,9 @@ function MergePane({ file, m, zoom, onSave, busy, error }: { file: MergeFile; m:
     const r = result.current, box = top.current, el = box?.querySelector<HTMLElement>(`[data-chunk="${i}"]`)
     if (!r || !box || !el) return
     lead.current = null
-    const { kind } = m.chunks[i]!
-    // 좁은 창은 한쪽만 보이므로 고친 쪽을 보인다. 그 높이로 자리를 재야 해서 바로 그린다
-    flushSync(() => { setAt(i); if (kind === 'now' || kind === 'mine') setSide(kind) })
+    const c = m.chunks[i]!, { kind } = c
+    // 좁은 창은 한쪽만 보이므로 고친 쪽을, 지운 것이면 지운 글이 있는 쪽을 보인다. 그 높이로 자리를 재야 해서 바로 그린다
+    flushSync(() => { setAt(i); if (kind === 'now' || kind === 'mine') setSide(c[kind].length ? kind : kind === 'now' ? 'mine' : 'now') })
     r.focusChunk(i)
     box.scrollTop = el.offsetTop - Math.max(0, Math.min(box.clientHeight / 3, (box.clientHeight - el.offsetHeight) / 2))
     r.view.dispatch({ effects: EditorView.scrollIntoView(posOf(r.view.state.doc, r.marks()[i]!.at), { y: 'center' }) })
@@ -212,8 +216,8 @@ function MergePane({ file, m, zoom, onSave, busy, error }: { file: MergeFile; m:
   </>
 }
 
-/** 파일 하나의 병합. 창의 본문 자리에 그린다. onSaved = 저장했다, onGone = 비교할 초안이 없다 */
-export function MergeView({ file, onSaved, onGone }: { file: MergeFile; onSaved(): void; onGone(): void }) {
+/** 파일 하나의 병합. 창의 본문 자리에 그린다. onSaved = 저장했다, onCount = 남은 충돌 수, onGone = 비교할 초안이 없다 */
+export function MergeView({ file, onSaved, onGone, onCount }: { file: MergeFile; onCount?(open: number): void; onSaved(): void; onGone(): void }) {
   const [m, setM] = useState<Merging | null>(null)
   const [round, setRound] = useState(0)
   const [zoom, setZoom] = useState(1)
@@ -254,10 +258,10 @@ export function MergeView({ file, onSaved, onGone }: { file: MergeFile; onSaved(
   }
   return <div className="merge" data-ui="병합 편집기" style={varsOf({ '--mg-z': zoom })}>
     <HeadBar zoom={pillZoom(zoom, setZoom)} />
-    {stale ? <Banner data-ui="병합 저장본 바뀜"><span>{t('비교하는 사이 저장본이 바뀌었습니다. 다시 비교해도 고른 것과 직접 수정한 글은 남습니다.', 'The saved version changed while you were comparing. Comparing again keeps your choices and edits.')}</span><Button sm onClick={() => void open()}>{t('다시 비교', 'Compare again')}</Button></Banner>
-      : told && <Banner data-ui="병합 다시 비교함" onClose={() => setTold(false)}><span>{t('그사이 저장본이 바뀌어 다시 비교했습니다. 오른쪽은 내 초안에 지금까지 고른 것을 더한 글입니다.', 'The saved version changed, so this was compared again. The right side is your draft with the choices you had made.')}</span></Banner>}
+    {stale ? <Banner data-ui="병합 저장본 바뀜"><span>{t('저장본이 또 바뀌었습니다. 다시 비교해도 고른 것과 수정한 글은 남습니다.', 'The saved version changed while you were comparing. Comparing again keeps your choices and edits.')}</span><Button sm onClick={() => void open()}>{t('다시 비교', 'Compare again')}</Button></Banner>
+      : told && <Banner data-ui="병합 다시 비교함" onClose={() => setTold(false)}><span>{t('바뀐 저장본과 다시 비교했습니다. 내 초안에 지금까지 고른 것을 담았습니다.', 'The saved version changed, so this was compared again. My draft now includes the choices you had made.')}</span></Banner>}
     {m?.moved && <p className="mg-moved">{t('장 순서가 서로 달라 한쪽 순서에 맞춰 나란히 놓았습니다.', 'The chapters are in a different order, so both sides are lined up in one order.')}</p>}
-    {m ? <MergePane key={round} file={file} m={m} zoom={zoom} busy={busy} error={error} onSave={(l, k) => void save(l, k)} />
+    {m ? <MergePane key={round} file={file} m={m} zoom={zoom} busy={busy} error={error} onCount={onCount} onSave={(l, k) => void save(l, k)} />
       : error ? <Banner danger>{error}</Banner> : <Empty center>{t('읽는 중…', 'Reading…')}</Empty>}
   </div>
 }
@@ -267,7 +271,15 @@ export function MergeGallery({ files, onClose, onSaved }: { files: MergeFile[]; 
   const [done, setDone] = useState<string[]>([])
   const left = files.filter((f) => !done.includes(f.key))
   const drop = (f: MergeFile) => setDone((xs) => [...xs, f.key])
+  // 파일 목록에 적을 남은 충돌 수: 연 파일은 그 화면이 알리고, 아직 열지 않은 파일은 한 번 견주어 센다
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  useEffect(() => {
+    let live = true
+    for (const f of files.slice(1)) void openMerge(f).then((m) => { if (live && m) setCounts((c) => ({ [f.key]: unsettled(m), ...c })) }, () => {})
+    return () => { live = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- 창을 열 때 한 번
+  const noteOf = (n: number | undefined) => (n === undefined ? undefined : n ? t(`미해결 ${n}`, `${n} unresolved`) : t('해결', 'Resolved'))
   return <PictureGallery start={0} onClose={onClose} pager={t('파일', 'File')}
-    pictures={left.map((f) => ({ src: f.key, label: f.title, alt: t(`${f.title} 병합`, `Merge ${f.title}`), chip: <LinkChip {...f.chip}>{f.title}</LinkChip> }))}
-    own={(p) => { const f = left.find((x) => x.key === p.src); return f && <MergeView key={f.key} file={f} onGone={() => drop(f)} onSaved={() => { drop(f); onSaved(f, left.length - 1) }} /> }} />
+    pictures={left.map((f) => ({ src: f.key, label: f.title, alt: t(`${f.title} 병합`, `Merge ${f.title}`), chip: <LinkChip {...f.chip}>{f.title}</LinkChip>, note: noteOf(counts[f.key]) }))}
+    own={(p) => { const f = left.find((x) => x.key === p.src); return f && <MergeView key={f.key} file={f} onCount={(n) => setCounts((c) => ({ ...c, [f.key]: n }))} onGone={() => drop(f)} onSaved={() => { drop(f); onSaved(f, left.length - 1) }} /> }} />
 }

@@ -3,8 +3,8 @@
  * 고름도 되돌리기(⌘Z)에 든다: 글이 바뀔 때마다 그 앞의 자리와 고름을 되돌리기에 얹어 둔다
  */
 import { defaultKeymap, history, historyKeymap, invertedEffects, isolateHistory } from '@codemirror/commands'
-import { EditorState, RangeSetBuilder, StateEffect, StateField, type ChangeSet, type Text, type TransactionSpec } from '@codemirror/state'
-import { Decoration, EditorView, keymap, lineNumbers, WidgetType, type DecorationSet } from '@codemirror/view'
+import { EditorState, RangeSetBuilder, type RangeSet, StateEffect, StateField, type ChangeSet, type Text, type TransactionSpec } from '@codemirror/state'
+import { Decoration, EditorView, gutterLineClass, GutterMarker, gutterWidgetClass, keymap, lineNumbers, WidgetType, type DecorationSet } from '@codemirror/view'
 import { changedPart } from './lineBreaks'
 import { chunkAt } from './mergeFile'
 import { isOpen, pickLines, type Chunk, type Mark, type Pick } from './mergeText'
@@ -57,7 +57,13 @@ class Say extends WidgetType {
   override ignoreEvent() { return true }
 }
 
-export interface ResultWords { /** 토막 위의 한 줄: 번호와 지금 상태 */ say(i: number, pick: Pick): string; /** 아직 고르지 않은 충돌에 둘 단추 */ keepBase: string; /** 읽어 주는 이름 */ label: string }
+/** 줄 번호 칸에도 같은 상태를 칠한다: 막대가 위 칸처럼 맨 왼쪽에 선다 */
+class Edge extends GutterMarker {
+  constructor(override readonly elementClass: string) { super() }
+  override eq(o: Edge) { return o.elementClass === this.elementClass }
+}
+
+export interface ResultWords { /** 토막 위의 한 줄: 지금 상태 */ say(i: number, pick: Pick): string; /** 아직 고르지 않은 충돌에 둘 단추 */ keepBase: string; /** 읽어 주는 이름 */ label: string }
 interface ResultSpec { chunks: Chunk[]; lines: string[]; marks: Mark[]; words: ResultWords; head?(line: string): boolean; onChange(lines: string[], marks: Mark[]): void; onSave(): void }
 const now = StateField.define<number>({ create: () => -1, update: (v, tr) => tr.effects.reduce((x, e) => (e.is(setCurrent) ? e.value : x), v) })
 
@@ -72,8 +78,8 @@ export function resultState(o: ResultSpec, keepBase: (i: number) => void = () =>
       return next ?? mapMarks(marks, chunks, tr.startState.doc, tr.newDoc, tr.changes)
     },
   })
-  const paint = (state: EditorState): DecorationSet => {
-    const marks = state.field(field), at = state.field(now), b = new RangeSetBuilder<Decoration>(), { doc } = state
+  const paint = (state: EditorState): { text: DecorationSet; edge: RangeSet<GutterMarker> } => {
+    const marks = state.field(field), at = state.field(now), b = new RangeSetBuilder<Decoration>(), edge = new RangeSetBuilder<GutterMarker>(), { doc } = state
     marks.forEach((m, i) => {
       const c = chunks[i]!, end = marks[i + 1]?.at ?? doc.lines, open = isOpen(c, m.pick)
       const cls = c.kind === 'same' ? '' : `mg-hit ${open ? 'open' : m.pick === 'none' || m.pick === 'base' ? 'out' : 'in'}${i === at ? ' at' : ''}`
@@ -81,14 +87,15 @@ export function resultState(o: ResultSpec, keepBase: (i: number) => void = () =>
       for (let n = m.at; n < end && n < doc.lines; n++) {
         const line = doc.line(n + 1), full = [cls, o.head?.(line.text) ? 'mg-h' : ''].filter(Boolean).join(' ')
         if (full) b.add(line.from, line.from, Decoration.line({ class: full }))
+        if (cls) edge.add(line.from, line.from, new Edge(cls))
       }
     })
-    return b.finish()
+    return { text: b.finish(), edge: edge.finish() }
   }
   const state = EditorState.create({
     doc: o.lines.join('\n'),
     extensions: [
-      field, now, EditorView.decorations.compute([field, now, 'doc'], paint), lineNumbers(), history(), EditorView.lineWrapping, editorTheme, EditorView.contentAttributes.of({ 'aria-label': o.words.label }),
+      field, now, EditorView.decorations.compute([field, now, 'doc'], (s) => paint(s).text), gutterLineClass.compute([field, now, 'doc'], (s) => paint(s).edge), gutterWidgetClass.of((_, w) => (w instanceof Say ? new Edge(`mg-say-no ${w.cls}`) : null)), lineNumbers(), history(), EditorView.lineWrapping, editorTheme, EditorView.contentAttributes.of({ 'aria-label': o.words.label }),
       invertedEffects.of((tr) => (tr.docChanged || tr.effects.some((e) => e.is(setMarks)) ? [setMarks.of(tr.startState.field(field))] : [])),
       keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => { o.onSave(); return true } }, ...defaultKeymap, ...historyKeymap]),
       EditorView.updateListener.of((u) => { if (u.state.field(field) !== u.startState.field(field) || u.docChanged) o.onChange(u.state.doc.toString().split('\n'), u.state.field(field)) }),

@@ -1,7 +1,7 @@
 /* 병합 편집기 (MergeView.tsx): 크게 보기 창의 본문. 위 저장본 | 내 초안, 아래 병합 결과. 글이 가장 넓은 자리를 쓰고 머리줄은 얇게 둔다 */
 .merge { --mg-size: calc(var(--editor-size) * var(--mg-z, 1)); --mg-lh: 1.6; --mg-num: 44px; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--code-bg); }
 .gallery-box > .gallery-view.gallery-view:has(.merge) { padding: 0; }
-.merge > .banner { margin: 0; border-radius: 0; }
+.merge > .banner { margin: 0; padding-inline: var(--sp-3); border-radius: 0; }
 .mg-moved { margin: 0; padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--line); background: var(--bg-side); color: var(--text-2); font-size: var(--fs-xs); }
 /* 칸 이름의 줄: 위 두 칸은 아래 글의 열과 같은 폭 */
 .mg-heads { position: relative; flex: none; display: grid; grid-template-columns: 1fr 1fr; align-items: center; height: 30px; border-bottom: 1px solid var(--line); background: var(--bg-side); font-size: var(--fs-xs); }
@@ -26,6 +26,7 @@
 .mg-no { flex: none; width: var(--mg-num); padding-right: var(--sp-2); color: var(--text-3); text-align: right; user-select: none; font-variant-numeric: tabular-nums; }
 .mg-text { flex: 1; min-width: 0; padding: 0 var(--sp-2) 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .merge .mg-h { font-weight: var(--fw-strong); }
+.mg-h > .mg-no { font-weight: var(--fw-normal); }
 /* 상대 쪽에만 있는 줄의 빈자리: 빗금 */
 .mg-cell.gap { background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px); opacity: .6; }
 /* 변경 하나. 왼쪽 막대의 모양으로도 상태를 안다: 미해결 = 굵은 막대, 반영 = 가는 막대, 제외 = 점선 */
@@ -40,11 +41,12 @@
 .mg-text mark { border-radius: 2px; background: var(--diff-add-bg); color: inherit; }
 .mg-cell.open mark { background: color-mix(in srgb, var(--s-caution-dot) 38%, transparent); }
 .mg-cell.out mark { background: none; }
+/* 직접 고친 곳: 두 쪽 글은 결과에 그대로 들지 않는다 */
+.mg-cell.idle mark { background: var(--bg-hover); }
 .mg-head { font-size: var(--fs-xs); line-height: 1; }
-.mg-head > .mg-cell { align-items: center; gap: var(--sp-2); min-height: 26px; padding-right: var(--sp-2); color: var(--text-3); }
-.mg-head .mg-no { font-weight: var(--fw-strong); }
-.mg-check { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; margin-left: -2px; padding: 0 var(--sp-1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
-.mg-check:hover { background: var(--bg-hover); }
+.mg-head > .mg-cell { align-items: center; gap: 6px; min-height: 26px; padding-right: var(--sp-2); color: var(--text-3); }
+.mg-check { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; margin-left: calc(-1 * var(--sp-1)); padding: 0 var(--sp-1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
+@media (hover: hover) { .mg-check:hover { background: var(--bg-hover); } }
 .mg-check:focus-visible { outline: 2px solid var(--focus-line); }
 .mg-box { display: grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--text-3); border-radius: 3px; background: var(--bg); }
 .mg-check[aria-checked="true"] .mg-box { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
@@ -59,11 +61,15 @@
 .merge .mg-result .cm-lineNumbers { flex: 1; }
 .merge .mg-result .cm-lineNumbers .cm-gutterElement { padding: 0 var(--sp-2) 0 0; font-variant-numeric: tabular-nums; }
 .merge .mg-result .cm-line { padding: 0 var(--sp-2) 0 6px; }
-.cm-line.mg-hit.in { background: color-mix(in srgb, var(--diff-add-bg) 45%, transparent); box-shadow: inset 2px 0 var(--s-solved); }
-.cm-line.mg-hit.open { background: color-mix(in srgb, var(--s-caution-bg) 60%, transparent); box-shadow: inset 4px 0 var(--s-caution-dot); }
-.cm-line.mg-hit.out { background: linear-gradient(to bottom, var(--text-3) 50%, transparent 0) left / 2px 6px repeat-y; }
+/* 상태의 막대는 위 칸처럼 줄 번호의 왼쪽 끝에 선다 */
+:is(.cm-line, .cm-gutterElement).mg-hit.in, .mg-say.in { background: color-mix(in srgb, var(--diff-add-bg) 45%, transparent); }
+:is(.cm-line, .cm-gutterElement).mg-hit.open, .mg-say.open { background: color-mix(in srgb, var(--s-caution-bg) 60%, transparent); }
+.cm-gutterElement.mg-hit.in { box-shadow: inset 2px 0 var(--s-solved); }
+.cm-gutterElement.mg-hit.open { box-shadow: inset 4px 0 var(--s-caution-dot); }
+.cm-gutterElement.mg-say-no { border-top: 1px solid var(--line); }
+.cm-gutterElement.mg-hit.out { background: linear-gradient(to bottom, var(--text-3) 50%, transparent 0) left / 2px 6px repeat-y; }
 .mg-say { display: flex; align-items: center; gap: var(--sp-3); min-height: 22px; padding: 0 var(--sp-2) 0 6px; border-top: 1px solid var(--line); color: var(--text-3); font-size: var(--fs-xs); line-height: 1.4; }
-.mg-say.open { color: var(--s-caution); font-weight: var(--fw-strong); box-shadow: inset 4px 0 var(--s-caution-dot); }
+.mg-say.open { color: var(--s-caution); font-weight: var(--fw-strong); }
 .mg-say.at { color: var(--text); }
 .merge > .decide-bar { padding: var(--sp-2) var(--sp-3); }
 .merge > .decide-bar .decide-in { max-width: none; margin: 0; }
@@ -71,12 +77,18 @@
 /* 크게 보기 머리줄의 파일 넘기기 */
 .gallery-pager { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
 .gallery-pager .kcard-pager { margin: 0; font-size: var(--fs-sm); color: var(--text); }
+/* 옆의 배율 · 「변경 1/6」과 같은 글자로 기준선을 맞춘다 */
+.gallery-pager .mono { font-family: inherit; font-size: inherit; font-variant-numeric: tabular-nums; }
+/* 낮은 창: 결과가 비교 칸보다 커지지 않게 */
+@media (max-height: 800px) { .mg-bottom { max-height: 45%; } }
 /* 폰 · 좁은 창: 창이 화면을 채우고, 위 칸은 저장본과 내 초안 가운데 하나를 본다 */
 @media (max-width: 720px) {
   .overlay.gallery:has(.merge) { --gallery-h: 100dvh; padding: 0; }
   .gallery-box:has(.merge) { width: 100vw; border: 0; border-radius: 0; }
   .gallery-own:has(.merge) { height: auto; }
-  .merge { --mg-num: 32px; }
+  .merge { --mg-num: 36px; }
+  /* 좁은 머리줄은 파일 이름에 자리를 준다. 「파일」은 단추의 이름이 읽어 준다 */
+  .gallery-pager-name { display: none; }
   .merge > .mg-heads { display: flex; justify-content: space-between; height: auto; min-height: var(--input-h-xl); padding: 0 var(--sp-2); }
   .merge > .mg-heads > .mg-title { display: none; }
   .mg-side { display: flex; }
@@ -89,8 +101,9 @@
   .mg-row:not(.mg-head) > .mg-cell.gap, .show-now .mg-row:not(.mg-head) > .side-mine, .show-mine .mg-row:not(.mg-head) > .side-now { display: none; }
   .mg-head > .side-mine > .mg-no, .mg-head .tag { display: none; }
   .mg-cell.side-mine { border-left: 0; }
+  .mg-head > .side-mine { padding-left: var(--sp-3); }
   .mg-head > .mg-cell { min-height: var(--input-h-xl); }
-  .mg-check { min-height: var(--input-h-xl); padding: 0 var(--sp-2); font-size: var(--fs-sm); }
+  .mg-check { min-height: var(--input-h-xl); margin-left: calc(-1 * var(--sp-2)); padding: 0 var(--sp-2); font-size: var(--fs-sm); }
   .mg-box { width: 18px; height: 18px; }
   .mg-bottom { height: 42% !important; max-height: none; }
   .mg-bottom > .row-resizer { display: none; }

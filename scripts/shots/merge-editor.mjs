@@ -117,6 +117,10 @@ await caseOf('merge-many-files', {}, async ({ page, ui }) => {
   const before = [(await bookOf(api, a)).hash, (await bookOf(api, b)).hash]
   await ui('크게 보기 넘기기').waitFor()
   assert.match((await ui('크게 보기 넘기기').innerText()).replace(/\s+/g, ' '), /파일 ?‹ ?1 \/ 2 ?›/)
+  // 「1 / 2」를 누르면 이름과 남은 충돌 수가 펼쳐진다. 아직 열지 않은 파일도 센다
+  const list = async () => { await ui('넘기기 목록').click(); return (await ui('넘기기 목록 항목').getByRole('menuitemradio').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()) }
+  await until(async () => { const got = await list(); await page.keyboard.press('Escape'); return got.join() === 'First topic 미해결 3,Second topic 미해결 3' }, 'The file list does not show names with what is left')
+  assert.equal(await ui('병합 편집기').count(), 1, 'Escape must close only the list')
   assert.equal(await page.locator('.gallery-nav').count(), 0)
   await choose(change(page, 'Curve sketching'), '저장본 반영')
   await page.getByRole('button', { name: '다음 파일' }).click()
@@ -128,6 +132,10 @@ await caseOf('merge-many-files', {}, async ({ page, ui }) => {
   await until(async () => (await result(page)).includes('## Curve sketching and asymptotes'), 'The first file lost its choice')
   await page.getByRole('button', { name: '다음 파일' }).click()
   await until(async () => (await result(page)).includes('## Curve sketching by hand'), 'The second file lost its choice')
+  assert.deepEqual(await list(), ['First topic 미해결 2', 'Second topic 미해결 2'])
+  await page.getByRole('menuitemradio', { name: /First topic/ }).click()
+  await until(async () => (await fileName(page)) === 'First topic' && (await result(page)).includes('## Curve sketching and asymptotes'), 'The file list does not open the file with its choices')
+  await page.getByRole('button', { name: '다음 파일' }).click()
   assert.deepEqual([(await bookOf(api, a)).hash, (await bookOf(api, b)).hash], before, 'Moving between files must not save')
   await settle(page, '내 초안 반영'); await ui('병합 저장').click()
   await until(async () => (await fileName(page)) === 'First topic', 'Saving does not move on to the file that is left')

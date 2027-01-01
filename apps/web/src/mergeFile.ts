@@ -4,7 +4,7 @@
  * 비교를 열거나 파일을 넘기는 것만으로는 저장하지 않는다: 고른 것과 직접 고친 것은 이 브라우저에만 남는다
  */
 import type { LinkMarkKind } from './linkMark'
-import { chunksOf, compose, linesOf, rebase, sectionsOf, type Chunk, type Mark, type Part, type Pick, type Section, type Sides, type SplitRule } from './mergeText'
+import { chunksOf, compose, isOpen, linesOf, rebase, sectionsOf, type Chunk, type Mark, type Part, type Pick, type Section, type Sides, type SplitRule } from './mergeText'
 import { like } from './store'
 import { keptDrafts } from './unsent'
 
@@ -66,6 +66,9 @@ export async function openMerge(file: MergeFile): Promise<Merging | null> {
   if (was.hash === r.hash) return was
   return start({ hash: r.hash, draft: r.draft, sides: rebase(was.chunks, was.marks, was.lines, was.sections, was.names, r.sides.now) }, file.rule, true)
 }
+
+/** 아직 고르지 않은 충돌 수 */
+export const unsettled = (m: Merging): number => m.chunks.filter((c, i) => isOpen(c, m.marks[i]!.pick)).length
 
 function restore(file: MergeFile, draft: string): Merging | null {
   const k = kept.get(file.key)

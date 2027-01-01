@@ -3173,5 +3173,7 @@
   "다음 충돌로": "Next conflict",
   "저장할 수 없는 줄로": "Go to the line that cannot be saved",
   "크게 보기 넘기기": "Viewer pager",
-  "작업물 병합": "Merge output"
+  "작업물 병합": "Merge output",
+  "넘기기 목록": "Pager list",
+  "넘기기 목록 항목": "Pager list items"
 }
