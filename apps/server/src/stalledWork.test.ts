@@ -124,7 +124,7 @@ describe('멈춘 일 찾기', () => {
   })
 
   it('다른 컴퓨터에 열린 대화의 PR은 대화와 PR이 모두 하루 넘게 그대로일 때 한 번 알린다', async () => {
-    const c = await owner(1), file = JSON.parse(chats.sharedFiles()[c.id]!)
+    const c = await owner(1), file = JSON.parse((await chats.sharedFiles())[c.id]!)
     const share = path.join(dir, 'share'), at = path.join(share, SHARE_ROOT, 'other-mac', `${c.id}.json`)
     fs.mkdirSync(path.dirname(at), { recursive: true })
     const away = (updated: string, n: number) => { fs.writeFileSync(at, JSON.stringify({ ...file, row: { ...file.row, updated } })); fs.utimesSync(at, n, n) }

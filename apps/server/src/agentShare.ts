@@ -3,7 +3,8 @@
  *
  * 대화 기록은 컴퓨터마다 앱 설정 폴더(agent-chats/)에 있어, 맥미니에서 돌린 대화가 맥북 보관함에 보이지 않았다.
  * - 올리기: 맞추기(routes/backup.ts)가 이 컴퓨터의 대화를 개인 저장소 _chats/<컴퓨터>/<id>.json으로 올린다. 줄은 내 지시 · 에이전트 글 ·
- *   고친 파일(+n −n) · 오류만 담는다(도구 줄 · 생각 · 허락 카드 · 고친 내용은 빼서 작게). 중앙 대화도 올린다(11/20: 서버로 중앙을 하나로 모으면서 맥마다 돌던 예전 중앙도 다른 맥에서 읽기만 보이게).
+ *   물음 · 계획 · 시안 카드에 한 답 · 고친 파일(+n −n) · 오류만 담는다(도구 줄 · 생각 · 명령의 허락 카드 · 고친 내용은 빼서 작게). 열쇠 · 토큰 · 달력 주소는 가린다.
+ *   긴 대화에서 잘린 앞줄은 그 곁의 <id>.older.jsonl로 올린다 (명세 186, chatBackup.ts). 중앙 대화도 올린다(11/20: 서버로 중앙을 하나로 모으면서 맥마다 돌던 예전 중앙도 다른 맥에서 읽기만 보이게).
  *   작업 설명(명세 127 PR 2)은 이 컴퓨터가 계산한 화면의 모양(workBoard: 줄 · 정리 전인 말 · 걸린 수)으로 올려 다른 컴퓨터의 작업 현황에서 읽기만 보인다.
  *   올리는 글에는 표시(이어 가기 · 섞여 읽힘 · 줄 섬)와 도는 상태가 없어, 받는 쪽이 다시 세면 결과가 달라진다.
  * - 보기: 다른 컴퓨터의 대화는 목록에 그 컴퓨터 이름(machine)을 달고 보관함에 읽기 전용으로 보인다(꺼내기 · 지우기 · 보내기 없음).
@@ -28,6 +29,7 @@ import { MockupChats } from './agentMockupChats.js'
 import { packFile } from './agentTidy.js'
 import { RELAY_HEAD, readTalkHead, talkHead, speaker } from './agentRelay.js'
 import { machineName } from './backup.js'
+import { answerText, goneChats, masked, type ChatUpload } from './chatBackup.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import type { WorkBoard } from '@rw/core/contract/agentWork'
@@ -46,7 +48,7 @@ const ASKS_FILE = 'archive-asks.jsonl'
 /** 이어 올 때 첫 지시에 붙이는 앞 대화의 길이 (글자) */
 export const CARRY_MAX = 12_000
 
-/** 올릴 줄: 내 지시 · 에이전트 글(하위 에이전트 빼고) · 고친 파일(내용 빼고) · 오류 */
+/** 올릴 줄: 내 지시 · 에이전트 글(하위 에이전트 빼고) · 물음 · 계획 · 시안 카드에 한 답 · 고친 파일(내용 빼고) · 오류 */
 export function shareItems(items: ChatItem[]): ChatItem[] {
   const out: ChatItem[] = []
   for (const it of items) {
@@ -57,6 +59,7 @@ export function shareItems(items: ChatItem[]): ChatItem[] {
     else if (it.kind === 'text' && !it.sub) out.push({ kind: 'text', at: it.at, text: it.text })
     else if (it.kind === 'edit') out.push({ kind: 'edit', at: it.at, file: it.file, parts: [], added: it.added, removed: it.removed, ...(it.via && { via: it.via }) })
     else if (it.kind === 'error') out.push({ kind: 'error', at: it.at, text: it.text })
+    else if (it.kind === 'ask') { const text = answerText(it); if (text) out.push({ kind: 'text', at: it.answeredAt ?? it.at, text }) }
   }
   return out
 }
@@ -82,13 +85,23 @@ export function relayedFromShare(it: ChatItem): ChatItem {
   return { ...it, text: it.text.slice(RELAY_HEAD.length + 1), relayed: true }
 }
 
-/** 보관하며 압축해 둔 줄까지 (대화를 메모리에 다시 풀지 않고 읽는다) */
-function itemsOf(dir: string, c: Stored): ChatItem[] {
+/** 대화가 많아도 서버를 멈추지 않게, 10ms 넘게 일했으면 다른 요청에 차례를 넘긴다 */
+function breather(): () => Promise<void> {
+  let since = performance.now()
+  return async () => {
+    if (performance.now() - since < 10) return
+    await new Promise<void>((r) => { setImmediate(r) })
+    since = performance.now()
+  }
+}
+
+/** 보관하며 압축해 둔 줄까지 (대화를 메모리에 다시 풀지 않고 읽는다). 읽지 못하면 없음 */
+function itemsOf(dir: string, c: Stored): ChatItem[] | undefined {
   if (!c.packed) return c.items
   try {
     const items: unknown = JSON.parse(zlib.gunzipSync(fs.readFileSync(packFile(dir, c.id))).toString('utf8'))
-    return Array.isArray(items) ? items.flatMap((x) => { const r = ChatItem.safeParse(x); return r.success ? [r.data] : [] }) : []
-  } catch { return [] }
+    return Array.isArray(items) ? items.flatMap((x) => { const r = ChatItem.safeParse(x); return r.success ? [r.data] : [] }) : undefined
+  } catch { return undefined }
 }
 
 /** 다른 컴퓨터가 올린 대화. 파일이 바뀌지 않았으면 읽어 둔 것을 쓴다 */
@@ -160,18 +173,39 @@ export class SharedChats extends MockupChats {
   shareDir?: string
 
   /** 개인 저장소에 올릴 파일: 대화 id → 내용 (예전 중앙과 다른 컴퓨터에서 이어 온 앞 줄도 함께, 이 컴퓨터 것으로) */
-  sharedFiles(): Record<string, string> {
+  async sharedFiles(): Promise<Record<string, string>> {
     const out: Record<string, string> = {}
-    for (const c of this.chats.values()) {
+    const rest = breather()
+    for (const c of [...this.chats.values()]) {
+      await rest()
+      const items = itemsOf(this.deps.dir, c)
+      if (!items) continue // 압축해 둔 줄을 읽지 못했다: 빈 대화로 백업을 덮지 않는다
       // 기다리는 카드(wait · waiting)는 올리지 않는다: 읽는 쪽이 버리는 칸이고, 새 값(시안 mockup)이 옛 버전에서 줄 전체를 못 읽게 한다 (11/30)
       const { wait: _w, waiting: _wt, isolated: _i, unboxed: _u, asked: _a, handedTo: _h, fix: _f, byText: _bt, archiveLater: _l, cloud: _c, comment: _m, originAsks: _o, openedBy: _by, ...row } = rowOf(c)
       // 작업 설명은 row · items 곁의 새 칸(workBoard)으로 올린다: 옛 버전은 row와 items만 읽어 이 칸을 그냥 지나친다 (명세 127 PR 2)
       const workBoard = this.sharedWork(c)
-      out[c.id] = JSON.stringify({ row: { ...row, state: LIVE.has(row.state) ? 'idle' : row.state }, items: shareItems(itemsOf(this.deps.dir, c)), ...(workBoard && { workBoard }) })
+      out[c.id] = JSON.stringify(masked({ row: { ...row, state: LIVE.has(row.state) ? 'idle' : row.state }, items: shareItems(items), ...(workBoard && { workBoard }) }))
     }
     const asks = this.pendingAsks()
-    if (asks.length) out[ARCHIVE_ASKS] = JSON.stringify(asks)
+    if (asks.length) out[ARCHIVE_ASKS] = JSON.stringify(masked(asks))
     return out
+  }
+
+  /** 올릴 것 모두 (명세 186, chatBackup.ts): 줄인 대화, 긴 대화에서 잘린 앞줄(같은 규칙으로 줄이고 가린다), 사용자가 지운 대화 */
+  async upload(): Promise<ChatUpload> {
+    // 대화를 먼저 읽는다: 그사이 앞줄이 잘려 나가면 한 번 겹칠 뿐 빠지지 않는다
+    const files = await this.sharedFiles()
+    const older: Record<string, string> = {}
+    const rest = breather()
+    for (const c of [...this.chats.values()]) {
+      if (c.olderFrom === undefined) continue
+      let lines: ChatItem[]
+      try { lines = await readOlder(olderFile(this.deps.dir, c.id)) } catch { continue } // 읽지 못하면 전에 올린 것을 둔다
+      const body: string[] = []
+      for (const it of shareItems(lines)) { await rest(); body.push(JSON.stringify({ n: body.length, it: masked(it) })) }
+      if (body.length) older[c.id] = `${body.join('\n')}\n`
+    }
+    return { files, older, gone: goneChats(this.deps.dir).filter((id) => !this.chats.has(id)) }
   }
 
   /** 올릴 작업 설명: 이 컴퓨터의 글 · 상태 · 파일로 지금 계산한 것. 맡긴 작업은 맡은 대화의 상태를 함께 올리지 않으므로 끝난 것만 */

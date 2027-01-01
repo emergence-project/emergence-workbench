@@ -14,15 +14,28 @@ const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const SHAPE = 'The app server answered in a shape this entrance does not know (the entrance and the running app are different versions).'
 
 /**
- * 답에서 가리는 것: 이메일, 흔한 열쇠 꼴(Anthropic · OpenAI · GitHub · Slack · Google · AWS), JWT, 개인 열쇠 묶음, Bearer 머리글, 「…key/token/secret/password = 값」의 값.
- * 커밋 해시처럼 이름 없는 16진 글은 둔다 (가려도 얻는 것이 없고 읽기만 나빠진다)
+ * 답에서 가리는 것: 이메일과 maskKeys가 가리는 것.
  *
  * 걸리는 시간은 글 길이에 비례해야 한다: 띄어쓰기 없는 긴 글(base64 · 한 줄로 압축한 글)에서 서버가 멈추지 않게, 이어진 토막을 시작 자리마다 다시 훑지 않는다.
- * 그래서 이메일과 JWT는 토막을 통째로 먹고 뒤가 맞을 때만 가린다
+ * 그래서 이메일과 JWT와 주소는 토막을 통째로 먹고 뒤가 맞을 때만 가린다
  */
 export function maskSecrets(s: string): string {
+  // 주소를 먼저: 달력 주소 가운데의 이메일을 먼저 가리면 주소가 끊겨 뒤의 비밀 부분이 남는다
+  return maskRuns(maskUrls(s).replace(/[\w.+-]+(@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,})?/gi, (run: string, domain?: string) => (domain ? '<email>' : run)))
+}
+
+/**
+ * 이메일은 두고 비밀만 가린다 (비공개 저장소에 두는 대화 백업, chatBackup.ts): 달력 주소, 주소에 든 로그인, 흔한 열쇠 꼴(Anthropic · OpenAI · GitHub · Slack · Google · AWS),
+ * JWT, 개인 열쇠 묶음, Bearer 머리글, 「…key/token/secret/password = 값」의 값.
+ * 커밋 해시처럼 이름 없는 16진 글은 둔다 (가려도 얻는 것이 없고 읽기만 나빠진다)
+ */
+export const maskKeys = (s: string): string => maskRuns(maskUrls(s))
+
+/** 달력(.ics) 주소는 그것만 알면 누구나 일정을 읽는다. 로그인이 든 주소는 그 로그인만 가린다 */
+const maskUrls = (s: string): string => s.replace(/(?:https?|webcal):\/\/[^\s"'<>]+/gi, (url) => (/\.ics(?!\w)|\/private-[0-9a-f]{16,}/i.test(url) ? '<calendar address>' : url.replace(/\/\/[^/@\s:]*:[^/@\s]+@/g, '//<secret>@')))
+
+function maskRuns(s: string): string {
   return maskNamed(s
-    .replace(/[\w.+-]+(@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,})?/gi, (run: string, domain?: string) => (domain ? '<email>' : run))
     .replace(/\b(?:sk-(?:ant-)?[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abposr]-[\w-]{10,}|AIza[\w-]{30,}|ya29\.[\w-]{20,})/g, '<secret>')
     .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '<secret>')
     .replace(/\beyJ[\w-]{8,}(\.eyJ[\w-]{8,}\.[\w-]*)?/g, (run: string, rest?: string) => (rest ? '<secret>' : run))

@@ -11,7 +11,8 @@ import { HERE, t } from './i18n.js'
 import type { ProjectProfile } from './registry.js'
 import { writeDevice, type DeviceRecord } from './devices.js'
 import { lostTooMany } from './backupPause.js'
-import { moveBase, resetCopy, SYNCED } from './backupCopy.js'
+import { moveBase, repoBytes, resetCopy, SYNCED } from './backupCopy.js'
+import { writeChats, type ChatsStored, type ChatUpload } from './chatBackup.js'
 import { SERVER_FILE } from './deviceServer.js'
 import { withRepoLock } from './repoLock.js'
 
@@ -157,8 +158,8 @@ export interface BackupOptions {
   machine?: string
   /** 이 컴퓨터의 프로젝트 목록: 주면 _settings/<컴퓨터>/projects.yaml로 올린다 (다른 컴퓨터가 받는다) */
   projects?: SharedProject[]
-  /** 이 컴퓨터의 에이전트 대화 (대화 id → 내용): 주면 _chats/<컴퓨터>/로 통째로 바꿔 올린다 (다른 컴퓨터가 읽기만, agentShare.ts) */
-  chats?: Record<string, string>
+  /** 이 컴퓨터의 에이전트 대화: 주면 _chats/<컴퓨터>/에 올린다. 여기 없는 대화도 백업에서 지우지 않는다 (chatBackup.ts, 다른 컴퓨터가 읽기만, agentShare.ts) */
+  chats?: ChatUpload
   /** 이 컴퓨터의 기기 정보: 바뀌었거나 오래됐으면 _settings/<컴퓨터>/device.yaml로 올린다 (서버 › 기기, devices.ts) */
   device?: DeviceRecord
   /** 테스트용: GitHub 것을 맥에 쓰기 바로 전에 부른다 (그 사이 다른 쪽이 고친 경우를 흉내 낸다) */
@@ -283,14 +284,14 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
     fs.writeFileSync(file, YAML.stringify(opts.projects))
     if (!paths.includes(path.dirname(SETTINGS))) paths.push(path.dirname(SETTINGS))
   }
+  let stored: ChatsStored | undefined
   if (opts.chats) {
-    const rel = `_chats/${opts.machine ?? machineName()}`
-    const to = path.join(opts.dir, rel)
-    fs.rmSync(to, { recursive: true, force: true })
-    fs.mkdirSync(to, { recursive: true })
-    for (const [id, body] of Object.entries(opts.chats)) if (/^[\w-]+$/.test(id)) fs.writeFileSync(path.join(to, `${id}.json`), body)
-    paths.push(rel)
+    const machine = opts.machine ?? machineName()
+    try { stored = writeChats(opts.dir, machine, opts.chats) } catch (e) { return fail(t(`에이전트 대화: ${firstLine(e)}`, `Agent conversations: ${firstLine(e)}`)) }
+    paths.push(`_chats/${machine}`)
   }
+  /** 올라가 있는 대화의 수와 크기, 저장소 사본의 크기. 올렸거나 바뀐 것이 없을 때만 적는다 */
+  const chats = async () => (stored ? { chats: { ...stored, repoBytes: await repoBytes(opts.dir) } } : {})
   if (opts.device && writeDevice(opts.dir, opts.device, now) && !paths.includes(path.dirname(SETTINGS))) paths.push(path.dirname(SETTINGS))
   // 서버로 정한 컴퓨터(설정 › 기기 관리)는 이 사본에 _settings/server.yaml을 쓴다. 함께 올려야 다른 컴퓨터가 받아 서버에 알린다 (11/20 맥북에서 안 보임)
   if (fs.existsSync(path.join(opts.dir, SERVER_FILE))) paths.push(SERVER_FILE)
@@ -305,7 +306,7 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
     const changed = paths.length > 0 && (await git(opts.dir, ['status', '--porcelain', '--', ...paths])).length > 0
     if (!changed) {
       await moveBase(opts.dir, baseRef, compared).catch(() => undefined)
-      return { at, projects, commit: null, pushed: false, ...extra, ...said(what ? t(`맞췄습니다: ${what}`, `Synced: ${what}`) : t(`바뀐 것이 없습니다 (${[...projects, ...(opts.settings ? ['앱 설정'] : [])].join(', ')})`, `Nothing changed (${[...projects, ...(opts.settings ? ['app settings'] : [])].join(', ')})`)) }
+      return { at, projects, commit: null, pushed: false, ...extra, ...await chats(), ...said(what ? t(`맞췄습니다: ${what}`, `Synced: ${what}`) : t(`바뀐 것이 없습니다 (${[...projects, ...(opts.settings ? ['앱 설정'] : [])].join(', ')})`, `Nothing changed (${[...projects, ...(opts.settings ? ['app settings'] : [])].join(', ')})`)) }
     }
     await git(opts.dir, ['-c', 'user.name=research-workspace', '-c', 'user.email=research-workspace@localhost', 'commit', '--quiet', '-m', `Sync workbench: ${paths.join(', ')}`])
     const commit = await git(opts.dir, ['rev-parse', '--short', 'HEAD'])
@@ -317,7 +318,7 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
       return { at, projects, commit, pushed: false, ...extra, message: t(`${HERE.ko}에는 커밋했지만 GitHub에 올리지 못했습니다 — ${firstLine(e)}`, `Committed on ${HERE.en} but could not push to GitHub: ${firstLine(e)}`), error: firstLine(e) }
     }
     await moveBase(opts.dir, baseRef, compared)
-    return { at, projects, commit, pushed: true, ...extra, ...said(t(`맞췄습니다: ${[...projects, ...(paths.includes(path.dirname(SETTINGS)) ? ['앱 설정'] : [])].join(', ')}${what ? ` (${what})` : ''}`, `Synced: ${[...projects, ...(paths.includes(path.dirname(SETTINGS)) ? ['app settings'] : [])].join(', ')}${what ? ` (${what})` : ''}`)) }
+    return { at, projects, commit, pushed: true, ...extra, ...await chats(), ...said(t(`맞췄습니다: ${[...projects, ...(paths.includes(path.dirname(SETTINGS)) ? ['앱 설정'] : [])].join(', ')}${what ? ` (${what})` : ''}`, `Synced: ${[...projects, ...(paths.includes(path.dirname(SETTINGS)) ? ['app settings'] : [])].join(', ')}${what ? ` (${what})` : ''}`)) }
   } catch (e) {
     return fail(firstLine(e))
   }

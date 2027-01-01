@@ -172,6 +172,8 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
     reread: async () => { if (await discardable()) await open() },
     merged: async () => {
       names.current.clear()
+      // 이미 저장했다: 새 글을 읽는 동안 「저장하지 않았습니다」가 남지 않게 먼저 내린다
+      setStale(false)
       await open()
       await Promise.all([client.invalidateQueries({ queryKey: qk.outputs(rid) }), client.invalidateQueries({ queryKey: qk.outputsInbox })])
     },

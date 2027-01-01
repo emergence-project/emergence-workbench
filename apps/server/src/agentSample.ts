@@ -154,13 +154,13 @@ function sampleMockup(cwd: string) {
   fs.writeFileSync(path.join(cwd, 'mockups', 'export-menu-c.svg'), b.replace('x="216" y="38"', 'x="16" y="48"').replace(/x="(232|292|390)" y="60"/g, (_, x: string) => `x="${Number(x) - 200}" y="70"`).replace(t('B: 메뉴를 한 줄로', 'B: the menu in one row'), t('C: 메뉴를 아래 왼쪽에', 'C: the menu below, on the left')))
 }
 
-/** 예제의 모델 목록 (맥의 Claude Code가 돌려주는 모양, 2026-10-22) */
+/** 예제의 모델 목록 (맥의 Claude Code가 돌려주는 모양, 2027-01-01) */
 const SAMPLE_MODELS: ModelChoice[] = [
-  { value: 'default', name: 'Default (recommended)', desc: 'Opus 5.5 · Best for everyday, complex tasks', resolved: 'claude-opus-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
-  { value: 'opus', name: 'Opus 5.5', desc: 'For complex work and everyday tasks', resolved: 'claude-opus-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
-  { value: 'fable', name: 'Fable 5.1', desc: 'For your toughest challenges', resolved: 'claude-fable-5-1', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
-  { value: 'sonnet', name: 'Sonnet 5.5', desc: 'Most efficient for simpler tasks', resolved: 'claude-sonnet-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
-  { value: 'haiku', name: 'Haiku 4.5', desc: 'Fastest for quick answers', resolved: 'claude-haiku-4-5-20251001' },
+  { value: 'default', name: 'Default (recommended)', desc: 'Opus 5.6 · Best for everyday, complex tasks', resolved: 'claude-opus-5-6', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { value: 'opus', name: 'Opus 5.6', desc: 'For complex work and everyday tasks', resolved: 'claude-opus-5-6', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { value: 'fable', name: 'Fable 5.2', desc: 'For your toughest challenges', resolved: 'claude-fable-5-2', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { value: 'sonnet', name: 'Sonnet 5.6', desc: 'Most efficient for simpler tasks', resolved: 'claude-sonnet-5-6', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { value: 'haiku', name: 'Haiku 5.5', desc: 'Fastest for quick answers', resolved: 'claude-haiku-5-5' },
   { value: 'claude-sonnet-5', name: 'Sonnet 5', desc: 'Efficient for routine tasks', resolved: 'claude-sonnet-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
   { value: 'claude-opus-5', name: 'Opus 5', desc: 'Best for everyday, complex tasks', resolved: 'claude-opus-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
 ]

@@ -1,7 +1,7 @@
 /** 작업 설명 도구 work_note (12/23 명세 127 PR 2, 서버 agentWork.ts · agentWorkChats.ts): 앱 안 대화가 제 작업 목록을 적는다. 대화 기록만 고친다 */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { WORK_CHATS_MAX, WORK_STAGES, WorkLinks, WorkNoted } from '@rw/core/contract/agentWork'
+import { WORK_CHATS_MAX, WORK_RANKS, WORK_STAGES, WorkLinks, WorkNoted } from '@rw/core/contract/agentWork'
 import { WORK_TOOL as T } from './agentWorkText.js'
 import type { Text } from './mcp.js'
 
@@ -19,6 +19,7 @@ export const WORK_INPUT = {
     change: z.string().max(600).optional().describe(T.change),
     done: z.string().max(600).optional().describe(T.done),
     areas: z.string().max(300).optional().describe(T.areas),
+    rank: z.enum(WORK_RANKS).optional().describe(T.rank),
     place: z.string().max(200).optional().describe(T.place),
     from: z.array(z.string()).max(20).optional().describe(T.from),
     links: WorkLinks.optional().describe(T.links),

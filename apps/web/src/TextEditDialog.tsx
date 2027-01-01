@@ -14,7 +14,9 @@ import { Dialog } from './parts/Dialog'
 import { Button } from './parts/Button'
 import { changedPart, keepLineBreaks } from './lineBreaks'
 import { flash } from './flash'
-import { copyText } from './clipboard'
+import { useMergeWindow } from './mergeOpen'
+import { copyDraft } from './parts/ConflictBanner'
+import { textMergeFile, type TextDoc } from './textMerge'
 import { t } from './i18n'
 
 export interface TextBase { text: string; hash: string }
@@ -66,12 +68,14 @@ export function TextArea({ ui, ext, initial, value, history: undoer, onChange, o
   return <div className="text-edit-code" data-ui={`${ui} 글`} ref={host} />
 }
 
-export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hint, top, side, onClose }: {
+export function TextEditDialog({ title, ui, ext, name, at, load, save, saveLabel, hint, top, side, onClose }: {
   title: string
   /** data-ui 이름. 글 칸 · 미리 보기 · 다시 읽기는 「<ui> 글」처럼 붙는다 */
   ui: string
   ext: string
   name: string
+  /** 이 글이 있는 파일: 저장이 충돌하면 병합 창이 쓴다 */
+  at: Pick<TextDoc, 'rid' | 'path'>
   load(): Promise<TextBase>
   /** 저장하고 창을 닫는다. 다른 곳에서 바뀌었으면 ConflictError */
   save(base: TextBase, text: string): Promise<void>
@@ -110,11 +114,19 @@ export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hi
       else setErr((e as Error).message)
     } finally { setBusy(false) }
   }
-  const svg = ext === 'svg'
+  const svg = ext === 'svg', merged = useRef(false)
+  const [merging, setMerging] = useState(false)
+  const merge = useMergeWindow(stale && base ? textMergeFile({
+    ...at, key: `dialog:${at.rid}/${at.path}`, title: name, draft: () => ({ base: base.text, text }), read: load,
+    write: async (next, hash) => { await save({ text: base.text, hash }, next); merged.current = true },
+  }) : undefined)
+  // 병합 창이 이 창을 대신한다. 닫으면 적던 글로 돌아온다
+  if (merging) return null
   return (
     <Dialog wide title={title} ui={ui} onClose={() => void close()} footer={<>
       {stale && <span className="text-edit-stale">{t('다른 곳에서 바뀌었습니다. 다시 읽으면 고친 글이 새 글로 바뀝니다.', 'It changed elsewhere. Reading again replaces your edits.')}
-        <Button sm onClick={() => void copyText(text).then((ok) => (ok ? flash(t('고친 글을 복사했습니다', 'Copied your text')) : flash(t('복사하지 못했습니다', 'Could not copy'), undefined, { error: true })))}>{t('고친 글 복사', 'Copy my text')}</Button>
+        {merge && <Button sm data-ui="비교해서 병합" onClick={() => { setMerging(true); merge(() => { setMerging(false); if (merged.current) onClose() }) }}>{t('비교해서 병합', 'Compare and merge')}</Button>}
+        <Button sm onClick={() => copyDraft(text)}>{t('고친 글 복사', 'Copy my text')}</Button>
         <Button sm data-ui={`${ui} 다시 읽기`} onClick={() => void read()}>{t('다시 읽기', 'Read again')}</Button></span>}
       {err && <span className="err">{err}</span>}
       <Button onClick={() => void close()}>{t('닫기', 'Close')}</Button>
