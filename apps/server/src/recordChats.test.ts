@@ -187,12 +187,15 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
     }
   })
 
-  it('에이전트가 물은 것에 답하면 물은 대화로 가고, 그 대화가 답하면 끝낸다. 쓴 대화가 없으면 예전처럼 기록에만 남는다', async () => {
+  it('에이전트가 물은 것에 답하면 물은 대화로 가고, 그 대화가 답하면 끝낸다. 쓴 대화가 없으면 주 대화가 받는다', async () => {
     const chat = await origin(), asked = await left(chat, '질문', '이 부호가 맞나요?'), alone = await left(undefined, '질문', '이 정의가 맞나요?')
     await reply(asked, '맞아요'); await reply(alone, '맞아요')
     await vi.waitFor(async () => expect((await record(asked)).answers).toHaveLength(2))
     expect((await record(asked)).state).toBe('끝냄')
-    expect((await record(alone)).answers).toHaveLength(1)
+    // 2027-01-01 사용자 결정: 기록에만 남기지 않고 프로젝트의 주 대화가 받아 답한다
+    await vi.waitFor(async () => expect((await record(alone)).answers).toHaveLength(2))
+    expect((await chats()).filter((x) => 'main' in x)).toHaveLength(1)
+    expect((await chats()).filter((x) => x.record?.id === alone)).toEqual([])
   })
 })
 

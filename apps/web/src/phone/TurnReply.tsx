@@ -79,7 +79,7 @@ export function ChatTurnCard({ notice, chat, wait, projects }: { notice: Notice;
       client.setQueryData(qk.agentChat(chat), sent)
       void client.invalidateQueries({ queryKey: qk.agentChatLists })
       flash(t('답을 보냈습니다', 'Answer sent'))
-    } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   return (
     <Card link className="ph-card" data-kind="ask" data-ui="내 차례 카드" {...opens(() => notice.open?.())}
