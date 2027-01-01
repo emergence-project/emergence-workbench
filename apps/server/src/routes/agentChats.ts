@@ -67,7 +67,7 @@ import { createMcpServer } from '../mcp.js'
 import { madeNote } from '../madeNote.js'
 import { commitChecker, mainPrChecker, prChecker, prReader } from '../commitsInApp.js'
 import { ghWaitPrs, sampleWaitPrs } from '../feedbackWaits.js'
-import { ghClosePrs } from '../prClose.js'
+import { registerPrActions } from './prActions.js'
 import { errorLog, repeat } from '../scheduler.js'
 import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
 import { threadEnv, withThreadShare } from '../threadShare.js'
@@ -279,7 +279,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   chats.shareDir = ctx.opts.backup?.dir
   // 피드백이 기다리는 PR (명세 145). 예제 모드는 정해 둔 PR
   chats.waitPrs = ctx.opts.sandbox ? sampleWaitPrs : ctx.opts.appRepo && ghWaitPrs(ctx.opts.appRepo.root)
-  chats.closePrs = ctx.opts.sandbox || !ctx.opts.appRepo ? undefined : ghClosePrs(ctx.opts.appRepo.root) // pr_close. 예제 모드는 닫지 않는다
+  registerPrActions(app, chats, ctx.opts) // pr_close · pr_comment
   chats.retryDocPr = ctx.docRetry // doc_pr_retry (routes/appDocs.ts)
   chats.specTalks = ctx.specTalks // spec_ask와 올리기 전의 검사 (routes/appDocs.ts)
   // 오래된 대화 정리 (11/16 시안 §6): 끝나고 7일 지난 대화를 보관하고 요약 · 압축한다. 1시간마다 (예제 · 시험은 돌리지 않는다)
@@ -437,7 +437,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const b = parseBody(C.AskAnswerBody, req.body)
     // 화면에서 누른 답 (다시 켠 뒤 남은 카드의 이어 가는 차례가 업데이트 기다림에 줄 서지 않는다, agentChats.ts answer). MCP가 붙이는 x-rw-agent가 있으면 화면이 아니다
     const pressed = !req.headers['x-rw-agent']
-    return { chat: chats.answer(req.params.id, b.ask, b.answer, { note: b.note, mode: b.mode, choice: b.choice, typed: b.typed, ...(b.answers && { answers: b.answers }), ...(pressed && { pressed: true as const }) }) }
+    return { chat: chats.answer(req.params.id, b.ask, b.answer, { note: b.note, mode: b.mode, choice: b.choice, typed: b.typed, seen: b.seen, ...(b.answers && { answers: b.answers }), ...(pressed && { pressed: true as const }) }) }
   })
   // 시안 카드 (mockup_ask, 11/30 「시안 승인은 사용자만」): 앱 고치기 대화가 열고, 에이전트의 도구가 답을 짧게 거듭 묻는다 (agentMockupAsk.ts)
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/mockup', replies(C.MockupAsked), async (req): Promise<C.MockupAsked> => chats.mockupAsk(req.params.id, parseBody(C.MockupAskBody, req.body)))
@@ -506,7 +506,6 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   /** 앱 고치기 대화: 커밋해 PR 열기 · CI 결과 (에이전트가 앱 MCP app_submit · app_checks로 부른다) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/submit', replies(C.AppSubmitted), async (req): Promise<C.AppSubmitted> => chats.appSubmit(req.params.id, parseBody(C.AppSubmitBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/sync', replies(C.AppSynced), async (req): Promise<C.AppSynced> => chats.appSync(req.params.id))
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/pr-close', replies(C.PrClosed), async (req): Promise<C.PrClosed> => chats.prClose(req.params.id, parseBody(C.PrCloseBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/doc-pr-retry', replies(AppDocRetried), async (req): Promise<AppDocRetried> => chats.docRetry(req.params.id, parseBody(AppDocRetry, req.body).number))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/spec-ask', replies(SpecAsked), async (req): Promise<SpecAsked> => chats.specAsk(req.params.id, parseBody(SpecAskBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/merge',replies(C.AppMerged), async (req): Promise<C.AppMerged> => {

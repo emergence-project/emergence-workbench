@@ -46,7 +46,7 @@ code:
   - apps/web/src/centralBoard.ts
   - apps/web/src/WorkBoard.tsx
   - apps/server/src/agentBoard.ts
-mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, pr_close, settings_read, setting_propose]
+mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, pr_close, pr_comment, settings_read, setting_propose]
 ---
 <!-- ko -->
 - **중앙**(11/16): 에이전트 목록 맨 위의 「중앙」은 맥에 하나인 대화입니다. 중앙 줄에는 맡긴 일 가운데 내 차례인 것이 「결정 n · 멈춤 n」으로 보입니다(결정 = 허락 · 계획 · 시안처럼 사용자의 답을 기다림, 멈춤 = 오류 · 멈춤 · 차례 끝남 · 정체, 0인 쪽은 숨김, 11/24).
@@ -69,7 +69,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - 격리가 없는 컴퓨터에서 git · gh 쓰기(커밋 · 브랜치 · 푸시 · PR 열기 · 합치기)는 어느 저장소에서든 허락 카드로 묻고(12/1 「중앙은 읽고 나누고 전하기만」), 합쳐진 작업 사본 치우기와 main 받기는 앱이 확인하고 대신 하는 정리 도구로 합니다([중앙이 하는 것과 남기는 것](#/about/agents/central-rules)).
   - 읽기 명령은 for 반복문 안 · find -exec 안에서도, JSON을 읽는 `python3 -I -c`(읽기 모드로만 열고 파일 이름은 인자로)도 묻지 않습니다(11/20). 중앙의 명령 판정은 맡기는 정도와 상관없이 같습니다.
   - 강제 푸시 · reset --hard · main 지우기와, 앱 폴더의 작업 트리 · 브랜치를 바꾸는 git(checkout · merge · pull · stash · reset 등, 12/1)은 허락 카드로도 풀지 않고 막습니다. 임시 폴더 밖에 파일을 쓰는 명령(돌려보내기 · heredoc · cp · tee · sed -i 등)도 허락 카드로도 풀지 않고 막아, 중앙이 코드를 직접 쓰지 않고 하위 대화에 맡기게 합니다(11/24). 다시 시작은 앱이 저절로 합니다.
-  - 앱 저장소의 겹친 PR은 중앙이 `pr_close`로 닫습니다. 부를 때마다 중앙 대화에 허락 카드가 뜨고 사용자만 답합니다(12/27, [에이전트가 앱을 고치는 길](#/about/settings/app-fix)).
+  - 앱 저장소의 겹친 PR은 중앙이 `pr_close`로 닫습니다. 부를 때마다 중앙 대화에 허락 카드가 뜨고 사용자만 답합니다(12/27, [에이전트가 앱을 고치는 길](#/about/settings/app-fix)). PR에 댓글로 답하거나 논의할 때는 `pr_comment`를 쓰고, 카드가 글 전문을 먼저 보입니다(1/2).
 - **작업 현황**(11/19): 중앙 대화의 「작업 현황」 패널은 **작업 목록** 하나입니다. 따로 있던 「관리하는 대화」(12/27)와 「내 차례」(2027-01-01)를 여기에 합쳤습니다. 프로젝트의 주 대화와 보통 대화도 같은 목록을 씁니다([작업 현황과 변경사항 패널](#/about/agents/changes-pane)).
   - 사용자를 기다리는 것이 목록의 맨 위에 셋까지 보입니다: 허락(그 줄에서 바로 답함), 계획 · 시안 카드와 에이전트의 물음(「시안 고르기 ›」처럼 그 대화로 감), 중앙 자신의 답할 카드. 주황 수는 사용자를 기다리는 대화의 수입니다. 그 아래 줄 오른쪽의 「앱 전체 n ›」은 중앙이 맡기지 않은 것까지 모은 [내 차례 화면](#/about/f-common/notices)을 엽니다(2027-01-01). 기다리는 것이 없으면 그 줄도 없습니다.
   - 작업 목록은 중앙이 직접 하는 일과 하위 대화에 맡긴 일입니다. 맡긴 작업에는 맡은 대화로 가는 링크와 그 대화의 지금 상태가 보입니다(12/27). 상태와 접는 규칙은 [작업 현황과 변경사항 패널](#/about/agents/changes-pane)에 있습니다.
@@ -183,7 +183,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - On a computer without isolation, git and gh writes (commit, branch, push, open a pull request, merge) ask with a permission card in any repository (12/1 "Central reads, hands out and passes on"), and removing merged work copies and pulling main go through tidy tools that the app checks and runs ([What Central does and leaves](#/about/agents/central-rules)).
   - Read commands also run without asking inside for loops and find -exec, and so does `python3 -I -c` that reads JSON (opening files read-only, file names as arguments, 11/20). Central judges commands the same whatever permission is chosen.
   - Force push, reset --hard, deleting main and git that changes the app folder's work tree or branch (checkout, merge, pull, stash, reset and the like, 12/1) are blocked even with a permission card. Commands that write files outside temp folders (redirects, heredocs, cp, tee, sed -i and the like) are blocked even with a permission card too, so Central hands code to a sub-conversation instead of writing it (11/24). The app restarts by itself.
-  - Central closes a duplicate pull request of the app repository with `pr_close`. Every call opens a permission card in the central conversation, and only the user answers it (12/27, [How agents fix the app](#/about/settings/app-fix)).
+  - Central closes a duplicate pull request of the app repository with `pr_close`. Every call opens a permission card in the central conversation, and only the user answers it (12/27, [How agents fix the app](#/about/settings/app-fix)). To answer or discuss on a pull request it uses `pr_comment`, and a card shows the whole text first (1/2).
 - **Work status** (11/19): the central conversation's Work status panel is one **Work list**. Managed conversations (12/27) and Your turn (2027-01-01), which used to be sections of their own, are merged into it. A project's main conversation and an ordinary conversation use the same list ([Work status and Changes panels](#/about/agents/changes-pane)).
   - What waits for the user is on top of the list, up to three rows: a permission (answered in its row), a plan or mockup card or an agent's question ("Choose mockup ›" and so on opens that conversation), and Central's own cards to answer. The orange count is the number of conversations that wait for the user. "Whole app n ›" at the right of the line below them opens [the Your turn screen](#/about/f-common/notices), which also holds what Central did not hand over (2027-01-01). When nothing waits, that line is not there.
   - Work list holds what Central does itself and what it handed to sub-conversations. Work handed over has a link to its conversation and shows that conversation's present state (12/27). The states and what folds are in [Work status and Changes panels](#/about/agents/changes-pane).

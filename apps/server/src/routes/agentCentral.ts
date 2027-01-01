@@ -203,6 +203,8 @@ export function registerAgentCentral(app: FastifyInstance, chats: ProposeCardCha
 
   /** 앱 저장소의 PR 닫기 (pr_close, 12/27): 중앙 대화의 카드에서 사용자가 허락한 PR만 (prClose.ts) */
   app.post('/api/agent-central/pr-close', replies(C.PrClosed), async (req): Promise<C.PrClosed> => chats.prCloseCentral(parseBody(C.PrCloseBody, req.body)))
+  /** 앱 저장소의 PR에 댓글 (pr_comment, 1/2): 중앙 대화의 카드에서 사용자가 허락한 글만 (prComment.ts) */
+  app.post('/api/agent-central/pr-comment', replies(C.PrCommented), async (req): Promise<C.PrCommented> => chats.prCommentCentral(parseBody(C.PrCommentBody, req.body)))
   /** 막힌 앱 문서 PR 다시 시도 (doc_pr_retry, 12/28) */
   app.post('/api/agent-central/doc-pr-retry', replies(AppDocRetried), async (req): Promise<AppDocRetried> => chats.docRetryCentral(parseBody(AppDocRetry, req.body).number))
 

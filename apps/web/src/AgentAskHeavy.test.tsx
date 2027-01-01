@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { prCommentText } from '@rw/core'
 import type { Chat, ChatItem } from './api'
 import { AskCard } from './AgentAskCards'
 import { heavyEnter, heavyReady } from './AgentAskHeavy'
@@ -41,6 +42,17 @@ describe('무거운 허락 카드', () => {
   it('가벼운 카드는 그대로 한 번 누른다', () => {
     const html = draw({ ...heavy, heavy: undefined } as Ask)
     expect(html).toContain('data-ui="허락 버튼"')
+    expect(html).not.toContain('허락 문장 칸')
+  })
+  it('PR 댓글: 받는 PR과 글 전문을 접지 않고 보이고, 문장 없이 「댓글 올리기」 한 번이다. 번호 키와 「늘」은 없다 (1/2 사용자 결정)', () => {
+    const body = Array.from({ length: 30 }, (_, i) => `줄 ${i}`).join('\n')
+    const html = draw({ kind: 'ask', at, id: 'p', tool: 'pr_comment', summary: prCommentText('#3 초안 (열림)', body), once: true, critical: 'outside' })
+    expect(html).toContain('PR에 댓글을 올려도 될까요?')
+    expect(html).toContain('#3 초안 (열림)')
+    expect(html).toContain(body)
+    expect(html).not.toContain('전문 보기')
+    expect(html).toMatch(/<button(?![^>]*data-tip)[^>]*data-ui="허락 버튼"[^>]*>댓글 올리기</)
+    expect(html).not.toContain('data-ui="늘 허락 버튼"')
     expect(html).not.toContain('허락 문장 칸')
   })
 })

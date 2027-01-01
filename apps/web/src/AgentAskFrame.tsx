@@ -11,7 +11,7 @@ import { cardClass } from './parts/Card'
 import { Button } from './parts/Button'
 import type { RowChat } from './rowChat'
 
-interface Choice { label: string; ui: string; run(): void; /** 왼쪽 자리: 고치는 쪽(수정 · 이유 쓰기) */ left?: boolean; /** 아직 못 누름 (무거운 허락의 문장이 맞기 전) */ disabled?: boolean; /** 지우기 모양(빨강), 번호 키로는 눌리지 않는다: 버튼 한 번으로 허락하는 무거운 카드 (12/25) */ danger?: boolean }
+interface Choice { label: string; ui: string; run(): void; /** 왼쪽 자리: 고치는 쪽(수정 · 이유 쓰기) */ left?: boolean; /** 아직 못 누름 (무거운 허락의 문장이 맞기 전) */ disabled?: boolean; /** 지우기 모양(빨강), 번호 키로는 눌리지 않는다: 버튼 한 번으로 허락하는 무거운 카드 (12/25) */ danger?: boolean; /** 번호 키로는 눌리지 않는다: 되돌릴 수 없는 공개 글 (PR 댓글, 1/2) */ noKey?: boolean }
 
 /**
  * 답 단추 줄 (12/15 사용자 결정 「대화 카드 모음」 새 틀): 카드 맨 아래 한 줄, 앱 기본 단추(28px).
@@ -32,11 +32,11 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (saying || e.metaKey || e.ctrlKey || e.altKey) return
     const n = Number(e.key)
-    if (n >= 1 && n <= all.length && !all[n - 1]!.disabled && !all[n - 1]!.danger) { e.preventDefault(); all[n - 1]!.run() }
+    if (n >= 1 && n <= all.length && !all[n - 1]!.disabled && !all[n - 1]!.danger && !all[n - 1]!.noKey) { e.preventDefault(); all[n - 1]!.run() }
   }
   const primary = all.findIndex((c) => !c.left)
   const btn = (c: Choice, i: number) => (
-    <Button key={`${c.ui}${i}`} primary={i === primary && !c.danger} danger={c.danger} on={saying && c.ui === '다르게 말하기'} data-ui={c.ui} {...(!c.danger && { 'data-tip': String(i + 1) })} disabled={busy || c.disabled} onClick={c.run}>{c.label}</Button>
+    <Button key={`${c.ui}${i}`} primary={i === primary && !c.danger} danger={c.danger} on={saying && c.ui === '다르게 말하기'} data-ui={c.ui} {...(!c.danger && !c.noKey && { 'data-tip': String(i + 1) })} disabled={busy || c.disabled} onClick={c.run}>{c.label}</Button>
   )
   return (
     <div ref={group} tabIndex={-1} className="ac-answers" role="group" onKeyDown={onKey}>
@@ -62,7 +62,7 @@ export const askScope = (chat: string, ask: string) => `ask:${chat}:${ask}`
 export function useAnswer(chat: RowChat, id: string, onError: (m: string) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
-  const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode; choice?: number; typed?: string; answers?: Record<string, string> }) => {
+  const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode; choice?: number; typed?: string; seen?: string; answers?: Record<string, string> }) => {
     setBusy(true)
     try { client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.answer(chat.id, id, a, more)); forgetKept(askScope(chat.id, id)) } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
   }

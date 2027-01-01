@@ -82,7 +82,7 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
   it('셸: 길은 하나만 알린다. 앱 도구가 맡는 일은 그 도구, 읽기만 열린 폴더는 수정 청하기, 작업 폴더 안은 멈추기, 사이트는 사이트 청하기', async () => {
     const say = (kind: 'app' | 'central' | 'project', command: string, error: string, o: string[][] = []) => call(wallHooks(cwd, [lib], { kind, onBlocked: (...x) => o.push(x) }).after, { ...base, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command }, error })
     const far = 'cat: /far/a.md: Operation not permitted'
-    for (const [kind, command, tool] of [['app', 'git push origin x', 'app_submit'], ['app', 'cd /w && gh pr merge 1', 'app_merge'], ['app', 'gh pr close 1', 'pr_close'], ['central', 'gh pr close 1', 'pr_close'], ['central', 'gh pr list', 'github_read'], ['project', 'git push', 'confirm_ask']] as const) {
+    for (const [kind, command, tool] of [['app', 'git push origin x', 'app_submit'], ['app', 'cd /w && gh pr merge 1', 'app_merge'], ['app', 'gh pr close 1', 'pr_close'], ['central', 'gh pr close 1', 'pr_close'], ['app', 'gh pr comment 1 -b x', 'pr_comment'], ['central', 'gh pr comment 1 -b x', 'pr_comment'], ['central', 'gh pr list', 'github_read'], ['project', 'git push', 'confirm_ask']] as const) {
       const r = await say(kind, command, far); expect(r, command).toContain(tool); expect(r, command).toContain('does not have that tool, tell the user'); expect(r, command).not.toContain('env_request')
     }
     // 로그인 파일이 가려져 실패한 push도 앱 도구로 잇는다. 그 밖의 로그인 실패에는 붙이지 않는다
