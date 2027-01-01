@@ -73,7 +73,7 @@ export function ItemRow({ item: { x, chapter, index }, list, acts, short, where,
     <div className={cx('st-item-row', x.done && 'on', short && 'short')} data-ui={read ? '공부 읽을 것 줄' : '공부 할 일 줄'} data-ui-item={label}>
       <div className={cx('st-check', x.done && 'on')}>
         <input type="checkbox" checked={x.done} disabled={acts.busy} aria-label={label} onChange={(e) => void acts.check({ chapter, list, index, item: read ? readName(x) : x.text, done: e.target.checked })} />
-        {read ? <span className="st-read"><ReadLink r={x} />{x.at && <span className="st-at">{x.at}</span>}</span> : <span title={short ? x.text : undefined}>{x.text}</span>}
+        {read ? <span className="st-read"><ReadLink r={x} />{x.at && <span className="st-at">{x.at}</span>}</span> : <span title={short ? x.text : undefined}><TitleText text={x.text} /></span>}
       </div>
       {where && <em>{where}</em>}
       {onRemove && <MoreMenu ui="항목 메뉴" items={[{ label: t('제거', 'Remove'), onClick: onRemove }]} />}
@@ -158,7 +158,7 @@ export function ChapterView({ book, groups, at, phone, goOn, acts, problems }: {
       <div className="st-detail-h"><div>{groups.length > 1 && g.name && <span className="st-cap">{g.name}</span>}{!phone && <h2><TitleText text={chapterName(c.title, no)} /></h2>}</div>
         <Segmented small role="group" aria-label={t('상태', 'State')} data-ui="장 상태">{STUDY_STATES.map((s) => <button key={s} className={c.state === s ? 'on' : ''} aria-pressed={c.state === s} disabled={acts.busy} onClick={() => void acts.state(at, s)}>{shown(s)}</button>)}</Segmented></div>
       <Sec ui="주제 학습 목표" name={t('학습 목표', 'Learning goals')} add={t('학습 목표 추가', 'Add a goal')} adding={(close) => <AddLine label={t('학습 목표', 'Learning goals')} placeholder={t('이 장을 마치면 할 수 있어야 하는 것', 'What you should be able to do after this chapter')} onClose={close} onAdd={(text) => acts.chapter(at, (x) => ({ goals: [...x.goals, text] }))} />}>
-        {c.goals.length ? <ul className="st-goal-list">{c.goals.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="st-none">{t('이 장을 마치면 할 수 있어야 하는 것을 적습니다.', 'Write what you should be able to do after this chapter.')}</p>}</Sec>
+        {c.goals.length ? <ul className="st-goal-list">{c.goals.map((x, i) => <li key={i}><TitleText text={x} /></li>)}</ul> : <p className="st-none">{t('이 장을 마치면 할 수 있어야 하는 것을 적습니다.', 'Write what you should be able to do after this chapter.')}</p>}</Sec>
       <Sec ui="주제 노트" name={t('노트', 'Notes')} n={c.concepts.length || ''} add={t('노트 추가', 'Add a note')} adding={(close) => <NoteAdd book={book} c={c.concepts} onClose={close} onAdd={(id) => acts.chapter(at, (x) => ({ concepts: [...x.concepts, { id, done: false }] }))} />}>
         {c.concepts.length ? <div className="st-notes">{c.concepts.map((n, i) => <NoteCard key={n.id} n={n} book={book.id} busy={acts.busy} onMake={() => void make(n)}
           onCheck={(done) => void acts.check({ chapter: at, list: 'concepts', index: i, item: n.id, done })} onRemove={() => void acts.chapter(at, (x) => ({ concepts: x.concepts.filter((y) => y.id !== n.id) }))} />)}</div>
@@ -229,7 +229,7 @@ export function AboutView({ book, acts, name }: ViewProps) {
         <Button sm data-ui="설명 조율" onClick={acts.tune}>{t('에이전트와 조율', 'Work on it with an agent')}</Button>
         <Button sm data-ui="설명 고치기" onClick={() => setEditing(true)}>{t('수정', 'Edit')}</Button></ViewHead>
       <div className="st-about">{STUDY_ABOUT.filter((k) => k !== 'why' || book.about.why).map((k) => { const l = book.about[k]
-        return <section key={k}><h3>{ABOUT[k][0]}</h3>{!l ? <p className="st-none">{ABOUT[k][1]}</p> : l.length > 1 ? <ul>{l.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p>{l[0]}</p>}</section> })}</div>
+        return <section key={k}><h3>{ABOUT[k][0]}</h3>{!l ? <p className="st-none">{ABOUT[k][1]}</p> : l.length > 1 ? <ul>{l.map((x, i) => <li key={i}><TitleText text={x} /></li>)}</ul> : <p><TitleText text={l[0] ?? ''} /></p>}</section> })}</div>
     </div>
   )
 }
