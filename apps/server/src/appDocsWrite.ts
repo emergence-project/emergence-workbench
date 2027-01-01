@@ -16,7 +16,7 @@ import type { AppDocRetried, AppDocWriteAct, AppDocWriteBody, AppDocWritten } fr
 import type { z } from 'zod'
 import { alreadyMerged, answerStep, approvedFile, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, RERUN_WAIT, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Answered, type Did, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, judgeStep, marksOn, markStep, reviewedStep, type Said } from './appDocsMarks.js'
-import { holds, placedText, takeBack } from './appDocsFolder.js'
+import { holds, placedText, takeBack, toTakeBack } from './appDocsFolder.js'
 import { comparedStep, isIn, mustWait, rewrite, told } from './appDocsCheck.js'
 import { chatId } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
@@ -417,7 +417,7 @@ export function appDocsWriter(d: WriteDeps) {
   async function step(j: Job, up: boolean): Promise<void> {
     if (!busy(j)) return // 차례를 기다리는 사이 버리기 시작했을 수 있다
     if (j.state === 'changed') {
-      if (j.gave.length) return takeBack(j, folders, d).finally(save)
+      if (j.gave.length) { toTakeBack(store, j, now()); return save() }
       if (!up) return
       j.looked = now().toISOString(); save()
       return void queue(() => redo(j)).catch((e: unknown) => console.warn(`앱 문서: ${messageOf(e)}`))
@@ -451,10 +451,9 @@ export function appDocsWriter(d: WriteDeps) {
     running = (async () => {
       do {
         again = false
-        const todo = store.jobs.filter(busy)
-        if (!todo.length) break
-        const up = todo.some((j) => j.state !== 'told') && await online()
+        const todo = store.jobs.filter(busy), up = todo.some((j) => j.state !== 'told') && await online()
         for (const j of todo) await step(j, up).catch((e: unknown) => console.warn(`앱 문서: ${messageOf(e)}`))
+        await takeBack(store, folders, d, now, save).catch((e: unknown) => console.warn(`앱 문서: ${messageOf(e)}`))
       } while (again)
     })().finally(() => { running = undefined })
     return running
@@ -468,7 +467,7 @@ export function appDocsWriter(d: WriteDeps) {
       if ((await d.work.checks(j.dir, j.branch)).pr !== undefined) await closePr(j)
       else if (await d.work.prMerged?.(j.dir, j.branch, j.pr?.number)) { await finish(j); throw alreadyMerged() }
     }
-    store.jobs = store.jobs.filter((x) => x !== j)
+    store.jobs = store.jobs.filter((x) => x !== j); toTakeBack(store, j, now())
     save()
     if (!j.chat) await d.work.dispose(j.dir, j.branch).catch(() => undefined)
   }
@@ -480,8 +479,7 @@ export function appDocsWriter(d: WriteDeps) {
       // 이미 전한 줄은 그 대화가 나중에 넣을 수 있다: 버린 것을 알린다
       if (j.state === 'told' && j.chat && !j.notes.length) try { d.chats?.()?.send(j.chat, { text: dropText(j) }) } catch (e) { console.warn(`앱 문서: 버린 것을 대화에 알리지 못했습니다: ${messageOf(e)}`) }
       await letGo(j)
-      await takeBack(j, folders, d)
-    } finally { dropping.delete(j.id) }
+    } finally { dropping.delete(j.id); void pump() }
   }
   async function choose(b: AppDocWriteAct): Promise<AppDocWritten & { chat?: string }> {
     const j = store.jobs.find((x) => x.id === b.id && x.state !== 'merged')

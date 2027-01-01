@@ -423,7 +423,7 @@ describe('답과 할 일', () => {
       const r = await a.writer.do({ op: 'answer', path: SPEC, id: 'Q2', words: '가' }); await settle()
       expect(read()).toContain(`- Q2. 가 (${DAY})`)
       f.put(dir, SPEC, read().replace('글.', '대화가 고친 글.'))
-      await a.writer.choose({ id: r.write!.id, act: 'drop' })
+      await a.writer.choose({ id: r.write!.id, act: 'drop' }); await settle()
       expect(read()).toBe(WAIT.replace('글.', '대화가 고친 글.'))
       expect(f.sent).toHaveLength(2)
       expect(f.sent[1]!.text).toContain('main에 들어가지 않습니다')
@@ -443,9 +443,79 @@ describe('답과 할 일', () => {
       const r = await a.writer.do({ op: 'answer', path: SPEC, id: 'Q2', words: '가' }); await settle()
       const put = fs.readFileSync(doc, 'utf8')
       f.mainChanged(SPEC, put)
-      await a.writer.choose({ id: r.write!.id, act: 'drop' })
+      await a.writer.choose({ id: r.write!.id, act: 'drop' }); await settle()
       expect(fs.readFileSync(doc, 'utf8')).toBe(put)
       expect(f.sent).toHaveLength(1)
+    })
+    describe('새 main을 읽지 못하면 아무것도 빼지 않고 다시 본다', () => {
+      const MIN = 60_000, backs = () => (JSON.parse(fs.readFileSync(path.join(f.config, 'app-docs-writes.json'), 'utf8')) as { backs?: unknown[] }).backs ?? []
+      const fetches = () => f.g(f.root, 'rev-parse', 'origin/main').trim()
+      /** 답을 전하고, main을 받지 못하는 채로 버린다 */
+      const dropped = async () => {
+        const dir = path.join(f.base, 'holder'), doc = path.join(dir, SPEC), read = () => fs.readFileSync(doc, 'utf8')
+        f.mainChanged(SPEC, WAIT); f.g(f.root, 'fetch', '-q', 'origin'); f.g(f.tmp, 'clone', '-q', f.origin, dir)
+        a.talks.ask({ path: SPEC, id: 'Q2', question: '둘?', options: [{ name: '가' }, { name: '나' }] })
+        f.claims.push(f.claim({ id: 'holder', pr: 7 })); f.st.checks = 'PENDING'
+        const r = await a.writer.do({ op: 'answer', path: SPEC, id: 'Q2', words: '가' }); await settle()
+        const put = read()
+        expect(put).toContain(`- Q2. 가 (${DAY})`)
+        return { read, put, drop: async () => { await a.writer.choose({ id: r.write!.id, act: 'drop' }); await settle() } }
+      }
+      const kept = (h: { read: () => string; put: string }) => { expect(h.read()).toBe(h.put); expect(f.sent).toHaveLength(1); expect(backs()).toHaveLength(1) }
+
+      it('main을 받지 못하면 남기고, 앱을 다시 켜고 연결된 뒤 답이 이미 main에 있으면 그대로 둔다', async () => {
+        const h = await dropped(); f.st.stale = true
+        f.mainChanged(SPEC, h.put)
+        await h.drop(); kept(h)
+        a = f.start(); f.st.stale = false; f.st.later = 2 * MIN; await settle()
+        expect(h.read()).toBe(h.put); expect(f.sent).toHaveLength(1); expect(backs()).toEqual([])
+      })
+      it('main의 글을 읽지 못해도 남기고, 읽힌 뒤 답이 없으면 빼고 한 번 알린다', async () => {
+        const h = await dropped(), real = a.docs.now.bind(a.docs)
+        const now = vi.spyOn(a.docs, 'now').mockRejectedValue(new Error('unreadable'))
+        // 버린 뒤 화면에 돌려줄 글도 읽지 못한다: 버리기는 이미 끝났다
+        await expect(h.drop()).rejects.toThrow('unreadable'); await settle(); kept(h)
+        now.mockResolvedValue(null); f.st.later = 2 * MIN; await settle(); kept(h)
+        now.mockImplementation(real); f.st.later = 4 * MIN; await settle(); await settle()
+        expect(h.read()).toBe(WAIT); expect(f.sent).toHaveLength(2); expect(backs()).toEqual([])
+      })
+      it('1분 안에는 다시 받지 않고, 이레가 지나면 빼지 않은 채 확인하지 못했다고 알리고 끝낸다', async () => {
+        const h = await dropped(); f.st.stale = true; await h.drop(); kept(h)
+        const was = fetches(); f.st.stale = false; f.mainChanged('src/a.ts', '2\n')
+        f.st.later = MIN / 2; await settle(); await settle()
+        expect(fetches()).toBe(was); kept(h)
+        f.st.stale = true; f.st.later = 8 * 24 * 60 * MIN; await settle()
+        expect(h.read()).toBe(h.put); expect(backs()).toEqual([])
+        expect(f.sent).toHaveLength(2); expect(f.sent[1]!.text).toContain('확인하지 못했고')
+      })
+      it('다시 보기 전에 옆 물음에만 답했으면 버린 답은 그대로 뺀다', async () => {
+        const h = await dropped(); f.st.stale = true; await h.drop(); kept(h)
+        a.talks.ask({ path: SPEC, id: 'Q1', question: '하나?', options: [{ name: '가' }] })
+        await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await settle()
+        f.st.stale = false; f.st.later = 2 * MIN; await settle()
+        expect(h.read()).not.toContain('- Q2. 가'); expect(backs()).toEqual([])
+      })
+      it.each(['가', '나'])('다시 보기 전에 사용자가 그 물음에 다시 답했으면(%s) 빼지 않고 멈추라고도 하지 않는다', async (words) => {
+        const h = await dropped(); f.st.stale = true; await h.drop(); kept(h)
+        await a.writer.do({ op: 'answer', path: SPEC, id: 'Q2', words }); await settle()
+        f.st.stale = false; f.st.later = 2 * MIN; await settle()
+        expect(h.read()).toBe(h.put); expect(backs()).toEqual([])
+        expect(f.sent.filter((x) => x.text.includes('들어가지 않습니다'))).toEqual([])
+      })
+    })
+    it('앞의 답을 전하지 못한 사이 맡은 대화의 PR이 그 글을 고치기 시작해도, 두 답이 모두 앱의 PR로 main에 간다', async () => {
+      f.mainChanged(SPEC, WAIT); f.g(f.root, 'fetch', '-q', 'origin')
+      for (const id of ['Q1', 'Q2']) a.talks.ask({ path: SPEC, id, question: `${id}?`, options: [{ name: '가' }] })
+      f.claims.push(f.claim({ id: 'holder', pr: 7 })); f.say.deaf = true; f.st.checks = 'PENDING'
+      await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await settle()
+      expect(f.sent).toEqual([])
+      vi.spyOn(a.docs, 'prsOn').mockResolvedValue([{ number: 7, branch: 'claude/x', title: '' }])
+      const r = await a.writer.do({ op: 'answer', path: SPEC, id: 'Q2', words: '가' })
+      expect(r.write!.state).not.toBe('told')
+      f.say.deaf = false; f.st.checks = 'SUCCESS'; f.st.later = 60_000; await settle(); await settle(); await settle()
+      expect(f.onMain(SPEC)).toBe(WAIT.replace('- Q1. 답 기다림', `- Q1. 가 (${DAY})`).replace('- Q2. 답 기다림', `- Q2. 가 (${DAY})`))
+      expect(f.sent).toHaveLength(2)
+      for (const x of f.sent) expect(x.text).toContain('따로 PR로 main에')
     })
     it('main이 다른 물음에 같은 답을 먼저 적었으면 답을 말없이 버리지 않고, 내 답이 먼저 들어갔으면 PR을 열지 않고 끝낸다', async () => {
       const two = (q1: string, q2: string) => ask(`- Q1. 하나?${q1}\n- Q2. 둘?${q2}`), said = `\n  - 답: ${DAY} · 가`

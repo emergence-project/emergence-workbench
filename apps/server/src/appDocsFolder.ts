@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { hasChange, mergeDoc } from '@rw/core'
 import type { z } from 'zod'
-import { messageOf, safeFile, type DocChats, type Job, type Note } from './appDocsJob.js'
+import { gapOf, messageOf, safeFile, STOP, type DocChats, type Job, type Note, type Store } from './appDocsJob.js'
 import { moveIn, readIn, removeIn, writeIn } from './gitBox.js'
 import { t } from './i18n.js'
 
@@ -48,26 +48,50 @@ export async function placedText(note: z.infer<typeof Note>, p: string, base: st
   return `${note.text}\n${wherePut(p, !!note.put && !!dir && await putInFolder(dir, p, note.put))}`
 }
 
-interface Deps { chats?: () => DocChats | undefined; refresh?: () => Promise<unknown>; docs: { now(p: string): Promise<{ raw: string } | null> } }
-/**
- * 답을 사용자가 버렸거나 main에 넣지 못했다: 전한 대화의 폴더에서 그 줄을 도로 빼고 대화마다 한 번 알린다. 빼지 못하면 그렇다고 알린다.
- * 그 대화의 PR로 이미 main에 들어간 답은 그대로 둔다. 다른 대화에 맡긴 PR은 아직 합쳐질 수 있어 빼지 않는다
- */
-export async function takeBack(j: Job, base: string, d: Deps): Promise<void> {
-  const gave = j.gave
+type Stored = z.infer<typeof Store>
+type Back = NonNullable<Stored['backs']>[number]
+interface Deps { chats?: () => DocChats | undefined; refresh?: () => Promise<unknown>; docs: { now(p: string): Promise<{ raw: string; text: string } | null> } }
+/** 답이 main에 가지 못하게 된 일: 전한 답을 뺄 것에 적어 둔다 (takeBack). 일을 지우는 저장에 함께 적는다. 다른 대화에 맡긴 PR은 아직 합쳐질 수 있어 적지 않는다 */
+export function toTakeBack(store: Stored, j: Job, now: Date): void {
+  if (j.gave.length && (!j.chat || j.state === 'told')) (store.backs ??= []).push({ path: j.path, gave: j.gave, since: now.toISOString(), looked: '' })
   j.gave = []
-  if (!gave.length || (j.chat && j.state !== 'told')) return
-  await d.refresh?.().catch(() => undefined)
-  const main = (await d.docs.now(j.path).catch(() => null))?.raw, outs = new Map<string, boolean>()
-  for (const g of [...gave].reverse()) {
-    if (main !== undefined && hasChange(g.before, g.after, main)) continue
-    const dir = folderOf(base, g.chat), out = !!dir && await putInFolder(dir, j.path, { before: g.after, after: g.before })
+}
+/** 지금 다시 볼 때인가: 처음에는 바로, 그 뒤는 적어도 1분에 한 번이고 PR을 볼 때처럼 사이를 벌린다 */
+const dueBack = (b: Back, now: number) => !b.looked || now - Date.parse(b.looked) >= Math.max(60_000, gapOf(now - Date.parse(b.since)))
+/**
+ * 사용자가 버렸거나 main에 넣지 못한 답: 전한 대화의 폴더에서 그 줄을 도로 빼고 대화마다 한 번 알린다. 빼지 못하면 그렇다고 알린다.
+ * 새 main을 읽은 뒤에만 한다: 그 대화의 PR로 이미 합친 답을 빼게 하면 합친 답이 지워진다. 읽지 못하면 아무것도 빼지 않고 다음에 다시 본다
+ */
+export async function takeBack(store: Stored, base: string, d: Deps, now: () => Date, save: () => void): Promise<void> {
+  const due = (store.backs ?? []).filter((b) => dueBack(b, now().getTime())), chats = d.chats?.()
+  if (!due.length || !chats) return
+  for (const b of due) b.looked = now().toISOString()
+  save()
+  const fresh = await d.refresh?.().then(() => true, () => false) ?? false
+  for (const b of due) {
+    const cur = fresh ? await d.docs.now(b.path).catch(() => null) : null, old = now().getTime() - Date.parse(b.since) >= STOP
+    if (!cur && !old) continue
+    await tellBack(b, cur, base, chats)
+    store.backs = store.backs?.filter((x) => x !== b); save()
+  }
+}
+/** 답이 바꾼 앞의 줄 (`- Q2. 답 기다림`) */
+const waitingIn = (g: Change): string[] => { const after = new Set(g.after.split('\n')); return g.before.split('\n').filter((l) => !after.has(l)) }
+/** cur = 새 main의 글. null = 이레 동안 읽지 못했다: 빼지 않고 그렇다고만 알린다 */
+async function tellBack(b: Back, cur: { raw: string; text: string } | null, base: string, chats: DocChats): Promise<void> {
+  const outs = new Map<string, boolean>()
+  for (const g of [...b.gave].reverse()) {
+    // 이미 main에 있거나, 사용자가 같은 답을 다시 해 main에 가는 중이다
+    if (cur && [cur.raw, cur.text].some((x) => hasChange(g.before, g.after, x))) continue
+    // 그사이 그 물음에 다른 답을 했다: 새 답의 말이 이미 갔으니 멈추라고 하지 않는다. 옆 줄의 물음에 한 답은 세지 않는다
+    if (cur && waitingIn(g).some((l) => cur.raw.split('\n').includes(l) && !cur.text.split('\n').includes(l))) continue
+    const dir = cur && folderOf(base, g.chat), out = !!dir && await putInFolder(dir, b.path, { before: g.after, after: g.before })
     outs.set(g.chat, out && outs.get(g.chat) !== false)
   }
   for (const [chat, out] of outs) {
-    const text = `${t(`앞서 전한 답이 main에 들어가지 않습니다. 사용자가 버렸거나, 그사이 main의 글이 바뀌었습니다: ${j.path}. 그 답으로 하던 일을 멈추고 사용자의 답을 기다려 주세요.`, `The answer sent earlier does not go to main: the user discarded it, or the doc on main changed meanwhile: ${j.path}. Stop the work that rests on it and wait for the user's answer.`)}\n${out
+    const text = !cur ? t(`앞서 전한 답을 앱이 main에 올리지 않았습니다: ${b.path}. 그 답이 다른 PR로 main에 들어갔는지는 앱이 확인하지 못했고, 이 대화의 폴더는 그대로 두었습니다. main의 글을 보고, 답이 없으면 사용자에게 물어 주세요.`, `The app did not send the earlier answer to main: ${b.path}. It could not check whether another pull request put it there, and it left the folder of this conversation as it is. Look at the doc on main, and ask the user if the answer is not there.`) : `${t(`앞서 전한 답이 main에 들어가지 않습니다. 사용자가 버렸거나, 그사이 main의 글이 바뀌었습니다: ${b.path}. 그 답으로 하던 일을 멈추고 사용자의 답을 기다려 주세요.`, `The answer sent earlier does not go to main: the user discarded it, or the doc on main changed meanwhile: ${b.path}. Stop the work that rests on it and wait for the user's answer.`)}\n${out
       ? t('이 대화의 폴더에 있는 그 글에는 그 답의 줄이 없습니다. 이미 커밋했으면 뺀 것도 커밋해 주세요.', 'The doc in the folder of this conversation does not have the lines of that answer. If you had committed them, commit the removal too.')
       : t('앱이 이 대화의 폴더에서 그 줄을 빼지 못했습니다. 그 글에 답의 줄이 있으면 답하기 전으로 되돌려 주세요.', 'The app could not take the lines out of the folder of this conversation. If the doc has the lines of the answer, put back what was there before it.')}`
-    try { d.chats?.()?.send(chat, { text }) } catch (e) { console.warn(`앱 문서: 답이 main에 가지 못한 것을 대화에 알리지 못했습니다: ${messageOf(e)}`) }
+    try { chats.send(chat, { text }) } catch (e) { console.warn(`앱 문서: 답이 main에 가지 못한 것을 대화에 알리지 못했습니다: ${messageOf(e)}`) }
   }
 }

@@ -21,6 +21,7 @@ import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
 export const Note = z.object({ text: z.string(), /** 물음에 답한 명세의 앞뒤 글: 전할 때 받는 대화의 폴더에도 적는다 (appDocsFolder.ts) */ put: z.object({ before: z.string(), after: z.string() }).optional(), /** 맡은 대화가 없으면 새 대화를 연다 (답) */ open: z.boolean(), /** 답한 할 일: 그 할 일을 맡은 대화에 보낸다 */ todo: z.object({ id: z.string(), title: z.string() }).optional(), /** main에 합친 뒤에만 전한다 (승인): 합치지 못하면 전하지 않는다 */ merged: z.boolean().optional(), /** 앱 밖 에이전트의 초안에 한 답: 대화가 아니라 그 PR의 댓글로 남긴다. mark = 같은 댓글을 두 번 달지 않게 댓글에 넣는 표시 */ pr: z.object({ number: z.number(), mark: z.string(), /** 달지 못한 횟수와 마지막으로 해 본 때: 다시 보내는 사이를 벌린다 */ tried: z.number().optional(), at: z.string().optional() }).optional() })
+const Gave = z.array(z.object({ chat: z.string(), before: z.string(), after: z.string() }))
 export const Job = z.object({
   id: z.string(), path: z.string(), from: z.string().nullable(), title: z.string(), locked: z.boolean(),
   files: z.record(z.string(), z.object({ before: z.string(), after: z.string() })),
@@ -51,10 +52,12 @@ export const Job = z.object({
   /** 「다시 시도」: ask = 떨어진 검사가 있으면 다시 돌린다, 시각 = 그때 다시 돌렸다, no = 다시 돌리지 못했다 */
   rerun: z.string().default(''),
   /** 답을 전한 대화들과 그때 바꾼 글: main에 가지 못하면 도로 뺀다 (appDocsFolder.ts takeBack) */
-  gave: z.array(z.object({ chat: z.string(), before: z.string(), after: z.string() })).default([]),
+  gave: Gave.default([]),
 })
 export type Job = z.infer<typeof Job>
-export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()), /** 명세 → main에서 마지막으로 본 승인 줄. 대화에서 말로 한 승인을 한 번만 알리는 데 쓴다 (appDocsWrite.ts spoken). 없으면 아직 본 적이 없다 */ approved: z.record(z.string(), z.string()).optional(), /** 대화의 초안에 한 승인: 글 → 누른 때 다섯 칸의 해시. 그 글이 main에 들어오면 앱이 기록을 적고 지운다 (appDocsWrite.ts recordTold) */ told: z.record(z.string(), z.string()).optional() })
+export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()), /** 명세 → main에서 마지막으로 본 승인 줄. 대화에서 말로 한 승인을 한 번만 알리는 데 쓴다 (appDocsWrite.ts spoken). 없으면 아직 본 적이 없다 */ approved: z.record(z.string(), z.string()).optional(), /** 대화의 초안에 한 승인: 글 → 누른 때 다섯 칸의 해시. 그 글이 main에 들어오면 앱이 기록을 적고 지운다 (appDocsWrite.ts recordTold) */ told: z.record(z.string(), z.string()).optional(),
+  /** main에 가지 못한 답: 새 main에서 정말 없는지 본 뒤에야 전한 대화의 폴더에서 뺀다. 보지 못하면 남겨 두고 다시 본다. 일이 지워져도 남는다 (appDocsFolder.ts takeBack) */
+  backs: z.array(z.object({ path: z.string(), gave: Gave, since: z.string(), looked: z.string() })).optional() })
 export type Did = Job['did'][number]
 /** 앱 문서가 보는 대화의 칸 */
 export type DocChat = Pick<Chat, 'id' | 'state' | 'items' | 'merged'>
@@ -142,7 +145,7 @@ export const wireOf = (j: Job, jobs: Job[]): AppDocWrite => ({
 export const diffOf = (a: string, b: string) => docHunks(a, b).map((h) => [...h.del.map((l) => `- ${l}`), ...h.add.map((l) => `+ ${l}`)].join('\n')).join('\n…\n')
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR
 /** PR을 다시 보기까지: 처음 30분은 부를 때마다, 하루까지는 10분, 그 뒤는 한 시간에 한 번. 이레가 지나면 그만 본다 */
-const gapOf = (age: number) => (age < 30 * MIN ? 0 : age < DAY ? 10 * MIN : HOUR)
+export const gapOf = (age: number) => (age < 30 * MIN ? 0 : age < DAY ? 10 * MIN : HOUR)
 export const STOP = 7 * DAY
 /** 화면을 열 때마다 GitHub에 묻지 않게 하는 사이 */
 export const LOOK_GAP = 15_000
