@@ -450,12 +450,28 @@ describe('올리기 전 (11/20 토큰 아끼기)', () => {
   })
   it('소개 번호 조각: 고친 절 파일만 "<쪽>/<절>"로, 없거나 "소개: 그대로"면 없음', () => {
     const files = ['apps/web/src/FlowView.tsx', 'apps/web/src/about/project/flow.md', 'apps/web/src/about/agents/app.tsx', 'apps/web/src/about/project.tsx', 'apps/web/src/about/prs/7.json']
-    expect(aboutFragment(files, '흐름 고침', 501)).toEqual({ file: 'apps/web/src/about/prs/501.json', text: '["agents/app","project/flow"]\n' })
-    expect(aboutFragment(files, '정리\n\n소개: 그대로 — 옮김', 501)).toBeUndefined()
+    const file = 'apps/web/src/about/prs/501.json'
+    expect(aboutFragment(files, [{ body: '흐름 고침', files }], 501)).toEqual({ file, text: '["agents/app","project/flow"]\n', left: [] })
+    expect(aboutFragment(files, [{ body: '정리\n\n소개: 그대로 — 옮김', files }], 501)).toEqual({ file, left: ['agents/app', 'project/flow'] })
     // 12/12 명세 26 PR 4: 절 파일은 docs/about/에 있다. 조각은 그대로 apps/web/src/about/prs/
-    expect(aboutFragment(['docs/about/common/edits.md', 'apps/web/src/about/principles/working-principles.md', 'docs/repo-format.md'], '고침', 502))
-      .toEqual({ file: 'apps/web/src/about/prs/502.json', text: '["common/edits","principles/working-principles"]\n' })
-    expect(aboutFragment(['apps/server/src/app.ts'], '', 501)).toBeUndefined()
+    const md = ['docs/about/common/edits.md', 'apps/web/src/about/principles/working-principles.md', 'docs/repo-format.md']
+    expect(aboutFragment(md, [{ body: '고침', files: md }], 502))
+      .toEqual({ file: 'apps/web/src/about/prs/502.json', text: '["common/edits","principles/working-principles"]\n', left: [] })
+    expect(aboutFragment(['apps/server/src/app.ts'], [], 501)).toEqual({ file, left: [] })
+  })
+  it('소개 번호 조각: "소개: 그대로"는 그 커밋이 고친 절에만 통한다 (2027-01-02 피드백)', () => {
+    const A = 'docs/about/notes/a.md', B = 'docs/about/notes/b.md', same = '옛 커밋\n\n소개: 그대로 — 번호만'
+    const of = (files: string[], commits: { body: string; files: string[] }[], had?: string[]) => { const { text, left } = aboutFragment(files, commits, 9, had); return { text, left } }
+    // 이어받은 가지의 옛 커밋에 그 줄이 있어도, 다른 커밋이 고친 절은 적는다
+    expect(of([A], [{ body: '고침', files: [A] }, { body: same, files: ['x.ts'] }])).toEqual({ text: '["notes/a"]\n', left: [] })
+    // 둘 다 고쳤으면 적는다
+    expect(of([A], [{ body: '고침', files: [A] }, { body: same, files: [A] }])).toEqual({ text: '["notes/a"]\n', left: [] })
+    // 글을 옮기기만 한 커밋의 절만 빠지고, 그것을 알린다
+    expect(of([A, B], [{ body: '고침', files: [A] }, { body: same, files: [B] }])).toEqual({ text: '["notes/a"]\n', left: ['notes/b'] })
+    // 손으로 적어 둔 절은 지우지 않는다. 이 PR이 고치지 않은 절은 적지 않는다
+    expect(of([A, B], [{ body: '고침', files: [A] }, { body: same, files: [B] }], ['notes/b', 'notes/gone'])).toEqual({ text: '["notes/a","notes/b"]\n', left: [] })
+    // 병합하며 고쳐 어느 커밋에도 이름이 없는 절
+    expect(of([A], [{ body: same, files: ['x.ts'] }])).toEqual({ text: '["notes/a"]\n', left: [] })
   })
 })
 
