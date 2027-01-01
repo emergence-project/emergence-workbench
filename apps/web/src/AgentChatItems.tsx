@@ -3,7 +3,7 @@ import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, APP_RID, CENTRAL_RID, type Attach, type Chat, type ChatItem, type Todo } from './api'
-import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_RID, sameNoteFile } from '@rw/core'
 import { josa, t } from './i18n'
 import { Icon } from './icons'
 import { MemoText } from './memo'
@@ -134,7 +134,7 @@ function EditLine({ chat, it, onChanges }: { chat: RowChat; it: Extract<ChatItem
 /** 작은 실수의 고침은 버전 기록에서 보므로 줄을 두지 않는다 (명세 136 5). 파일에 쓰지 않고 이 대화의 제안으로 남았을 때만 보인다 */
 function SmallEditLine(p: Parameters<typeof EditLine>[0]) {
   const held = useAgentEdits(p.chat.rid === LIBRARY_RID ? LIBRARY_SCOPE : p.chat.rid).data?.suggestions
-  return held?.some((s) => s.chat === p.chat.id && s.target.kind === 'note' && s.target.file === p.it.file) ? <EditLine {...p} /> : null
+  return held?.some((s) => s.chat === p.chat.id && s.target.kind === 'note' && sameNoteFile(s.target.file, p.it.file)) ? <EditLine {...p} /> : null
 }
 
 function AttachChips({ chat, it: { attach, images, imageNames: names, pics } }: { chat: string; it: Extract<ChatItem, { kind: 'user' }> }) { // 남긴 파일이 있는 그림은 그림으로 (명세 186 PR 5). 그림은 파일 이름으로 (11/20: 「그림 1」이 이름처럼 읽혔다), 이름 없던 지시는 장수로
