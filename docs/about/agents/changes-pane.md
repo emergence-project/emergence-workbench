@@ -150,9 +150,9 @@ code:
 
 - **작업마다 순위(급함 · 보통 · 나중)를 두고 그 순서로 놓는다. 사용자의 답을 기다리는 작업이 맨 위이고, 에이전트가 일하는 중이라 사용자가 할 것이 없는 작업은 시작 전 작업보다도 아래다. 급한 작업은 제목만 굵게 한다. 순위는 에이전트가 정하고, 사용자가 고르는 단추는 두지 않는다.** (2027-01-01)
   - 까닭: 사용자의 말 「작업별로 우선 순위를 두고, 우선 순위대로 배치하고, 내가 답할게 생기면 위로 올리는 거지」와 「우선 순위 배치에서 에이전트가 명세대로 작업중이라 내가할게 없으면 목록에서 순위를 낮춰줘」. 답할 것이 많아 무엇을 먼저 볼지 알기 어려웠다. 버린 안은 넷이다: 순위 없이 차례만 바꾼다(급한 까닭이 보이지 않고, 새 작업이 끼어들면 정한 차례가 밀린다), 「급함」 태그, 상자에 넣은 「!」와 회색 배경(셋 다 과하다). 12/24에 급한 것을 위로 올리지 않은 까닭(「내 차례」 절에 따로 있다)은 그 절을 합치면서 사라졌다.
-  - 같은 날 바꿈: 처음에는 사용자가 펼친 줄에서 순위를 바꾸고 에이전트는 그것을 덮지 못했다. 사용자의 말 「그러면 저 스위치를 지우자. 너가 순서를 조율해」로 없앴다. 순위는 에이전트가 정하므로 사용자가 만질 것이 아니다.
   - 다시 볼 때: 급한 작업이 많아져 순위로 나뉘지 않거나, 굵기만으로는 급한 것을 놓치거나, 10분을 기다려 올라오는 것이 늦다고 하면
   - 출처: 2027-01-01 사용자 결정(시안 카드)
+  - 바꾼 것: 처음에는 사용자가 펼친 줄에서 순위를 바꾸고 에이전트는 그것을 덮지 못했다. 사용자의 말 「그러면 저 스위치를 지우자. 너가 순서를 조율해」로 없앴다. 순위는 에이전트가 정하므로 사용자가 만질 것이 아니다.
 
 <!-- en -->
 - Edits to a note gather in that conversation's Changes panel. While the agent works, each edit shows as one line in the conversation (file · +n −n), and in a conversation inside a project "Review changes ›" on that line opens the changes in place. When the turn ends, those lines gather into one "Notes n" line under the answer, and the review happens in the note (12/28, [Reading agent answers](#/about/agents/chat-replies)).
@@ -274,6 +274,6 @@ code:
 
 - **Every work item has a rank (Urgent, Normal, Later) and the list follows it. Items that wait for the user's answer are on top, and items an agent is working on, with nothing for the user to do, are below even the items not started. An urgent item only gets a bold title. The agent sets the rank, and the user has no control for it.** (2027-01-01)
   - Why: the user's words, "give each work item a priority and place them in that order, and lift it when there is something for me to answer", and "in the ranking, when the agent is working to the spec and there is nothing for me to do, put it lower in the list". With many things to answer, it was hard to see what to look at first. Four options were dropped: change only the order, without ranks (the reason an item is on top does not show, and a new item pushes the user's order down), an "Urgent" tag, a boxed "!" and a grey background (all three too heavy). The 12/24 reason for not lifting urgent work (it has its own section, Your turn) went away when that section was merged.
-  - Changed the same day: at first the user could change the rank in the opened row, and the agent could not replace it. It was removed after the user's words, "then let us remove that switch; you arrange the order". The agent sets the rank, so it is not something for the user to handle.
   - Revisit when: so many items are urgent that the rank no longer separates them, or the user misses an urgent item because it is only bold, or 10 minutes is too long a wait before an item comes up
   - Source: 2027-01-01 user decision (mockup card)
+  - Replaces: at first the user could change the rank in the opened row, and the agent could not replace it. It was removed after the user's words, "then let us remove that switch; you arrange the order". The agent sets the rank, so it is not something for the user to handle.
