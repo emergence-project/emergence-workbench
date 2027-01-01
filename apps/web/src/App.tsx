@@ -8,6 +8,7 @@ import { AppUpdateRail, appUpdateEvent, catchUpApp } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
 import { AppPasswordHost } from './appPassword'
+import { PhoneFingerOffer } from './PhoneLinks'
 import { AskTextHost, useCloseOnNavigate } from './askText'
 import { AgentTour } from './AgentTour'
 import { FirstQuestion, TutorialHost, useTutorialStep, finishTour } from './tutorialGuide'
@@ -436,6 +437,7 @@ export function App() {
       {search && <SearchOverlay rid={rid} onClose={closeSearch} />}
       <AskTextHost />
       <AppPasswordHost />
+      <PhoneFingerOffer />
       <TutorialHost />
       {practice && route.page === 'overview' && route.rid === practice && <FirstQuestion rid={practice} close={() => setPractice(undefined)} />}
       <Toast toast={toast} onClose={closeToast} />

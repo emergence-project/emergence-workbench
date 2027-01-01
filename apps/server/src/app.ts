@@ -121,8 +121,8 @@ import { registerMultiDevice } from './routes/multiDevice.js'
 import { Google } from './google.js'
 import { CalendarFeeds } from './calendarFeeds.js'
 import type { RepoIO } from './githubRepos.js'
-import { AppPageKey, AppTicket } from '@rw/core/contract/phone'
-import { PAGE_PATH, registerKeyGate, TICKET_PATH, type KeyMode } from './appKey.js'
+import { registerKeys } from './phoneUnlock.js'
+import type { KeyMode } from './appKey.js'
 import { machineName } from './backup.js'
 import { deviceKeyOk, readServerConfig } from './deviceServer.js'
 import { holdDevicesUntil } from './firstPull.js'
@@ -297,11 +297,9 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 설치 파일로 깐 앱: 창이 넘긴 열쇠가 없는 요청은 받지 않는다 (appKey.ts). 창은 /__open으로 한 번 들어와 쿠키를 받는다
   setAppPort(opts.port)
   if (opts.feedbackSyncOnOpen && opts.feedbackSync) opts = { ...opts, feedbackSync: holdDevicesUntil(app, opts.feedbackSync) }
-  if (opts.key) registerKeyGate(app, opts.key, opts.port ?? 0, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()), opts.keyMode)
-  else {
-    app.post(PAGE_PATH, replies(AppPageKey), async () => ({}))
-    app.post(TICKET_PATH, replies(AppTicket), async () => ({}))
-  }
+  const password = opts.appPassword ?? new AppPassword(opts.configDir)
+  // 앱 열쇠의 문과 폰마다의 열쇠 (명세 187)
+  const unlock = registerKeys(app, opts, password, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()))
   // 다른 컴퓨터가 보낸 고치는 요청: 계약 번호가 다르면 읽기만 (sharedContract.ts, 11/29 결정 14)
   registerContractGuard(app)
 
@@ -402,7 +400,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   void app.register(async (scope) => {
     scope.get('/api/events', { websocket: true }, (socket, req) => {
       // 다른 컴퓨터의 앱 서버가 붙인 연결은 알림은 받되 「열린 창」으로 세지 않는다 (eventSockets.ts)
-      sockets.add(socket, fromOtherServer(req.headers))
+      sockets.add(socket, fromOtherServer(req.headers), unlock.door.of(req.headers)?.id)
       socket.on('close', () => sockets.delete(socket))
     })
   })
@@ -509,7 +507,6 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다
   const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }), undefined, () => githubScope(opts))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
-  const password = opts.appPassword ?? new AppPassword(opts.configDir)
   const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account, password, askDevices: (m) => sockets.sendRelays(JSON.stringify(m)) }
   registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
   registerAppPassword(app, ctx) // 다른 문(preHandler)보다 먼저: 앱 비밀번호를 확인하고 요청 몸에서 뺀다
@@ -579,6 +576,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAccount(app, ctx, runBackup)
   const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
   registerPhone(app, phone, seePhone)
+  unlock.register(app, () => phoneSeen.host, (id) => sockets.closePhone(id))
   const realMac = !!opts.port && !opts.sandbox && process.platform === 'darwin'
   registerMultiDevice(app, ctx, () => phoneSeen.host !== null, realMac || !!opts.sandbox)
   // serve 설정은 tailscaled가 기억하므로, 시작할 때 읽어 폰에서 오는 요청을 받을 준비를 한다 (Tailscale이 늦게 켜지면 준비될 때까지 다시 읽는다)

@@ -19,6 +19,17 @@ test('links and records come right after This conversation, where the conversati
   expect(paneTabIn('links', library)).toBe('info')
 })
 
+test('review is its own view right below changes, where another agent can review (2027-01-01)', () => {
+  const plain = paneTabsFor({ central: false, debate: false, review: true })
+  expect(plain).toEqual(['info', 'work', 'changes', 'review'])
+  expect(paneTabIn('review', plain)).toBe('review')
+  // 중앙과 토론에는 없고, 검토자가 없는 대화에도 없다: 기억한 칸이면 「이 대화」로
+  for (const o of [{ central: true, debate: false, review: true }, { central: false, debate: true, review: true }, { central: false, debate: false, review: false }]) {
+    expect(paneTabsFor(o)).not.toContain('review')
+    expect(paneTabIn('review', paneTabsFor(o))).toBe('info')
+  }
+})
+
 test('a remembered view this conversation does not have falls back to This conversation', () => {
   const plain = paneTabsFor({ central: false, debate: false })
   expect(paneTabIn('work', plain)).toBe('work')
@@ -26,8 +37,6 @@ test('a remembered view this conversation does not have falls back to This conve
   expect(paneTabIn('log', paneTabsFor({ central: true, debate: false }))).toBe('log')
   expect(paneTabIn('debate', plain)).toBe('info')
   expect(paneTabIn('changes', paneTabsFor({ central: false, debate: true }))).toBe('info')
-  // 옛 「검토」 칸은 변경사항 안으로
-  expect(paneTabIn('review', plain)).toBe('changes')
   // 에이전트 칸은 모든 대화에 있고, 터미널을 연 것(null)은 그대로
   expect(paneTabIn('agent', plain)).toBe('agent')
   expect(paneTabIn(null, plain)).toBe(null)

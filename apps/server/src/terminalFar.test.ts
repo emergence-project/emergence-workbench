@@ -12,10 +12,12 @@ import { app as plain, quietRunner, repo, tmp, useSampleApp } from './testkit.js
 import { passedPassword } from './testPassword.js'
 
 let output = ''
+/** 마지막에 연 셸이 글을 낸다 */
+let say = (_: string) => {}
 vi.mock('./terminal.js', async (load) => ({
   ...await load<typeof import('./terminal.js')>(),
   loadPty: async () => ({}),
-  openShell: () => ({ shell: 'sh', proc: { process: 'sh', onData: (f: (d: string) => void) => { f(output) }, onExit: () => {}, write: () => {}, resize: () => {}, kill: () => {} } }),
+  openShell: () => ({ shell: 'sh', proc: { process: 'sh', onData: (f: (d: string) => void) => { say = f; f(output) }, onExit: () => {}, write: () => {}, resize: () => {}, kill: () => {} } }),
 }))
 useSampleApp()
 
@@ -95,6 +97,27 @@ describe('다른 맥에서 연 터미널', () => {
     near.send(JSON.stringify({ t: 'in', d: 'x' }))
     answerDelay = 500
     try { expect(await read()).toMatchObject({ ok: true, text: 'server shell' }) } finally { answerDelay = 0 }
+  })
+
+  it('맥북의 터미널에서 대화가 넣은 명령이 끝나면 서버의 그 대화가 결과를 받는다. 기기 열쇠 없이는 받지 않는다 (1/1 피드백 13:38)', async () => {
+    const ws = await open(laptop, '% ')
+    const got: { t: string; state?: string; why?: string }[] = []
+    ws.on('message', (d) => got.push(JSON.parse(String(d))))
+    ws.send(JSON.stringify({ t: 'run', chat, rid: 'sample-research' }))
+    ws.send(JSON.stringify({ t: 'in', d: 'push\r' }))
+    await expect.poll(() => got.some((m) => m.state === 'wait')).toBe(true)
+    await new Promise((r) => { setTimeout(r, 50) })
+    say('push\r\nfailed token=abc123def456ghi\r\n% ')
+    await expect.poll(() => got.find((m) => m.state === 'sent' || m.state === 'failed'), { timeout: 10_000 }).toMatchObject({ state: 'sent' })
+    const items = (await server.inject({ url: `/api/agent-chats/${chat}` })).json().chat.items as { kind: string; auto?: boolean; text?: string; attach?: { text: string }[] }[]
+    const told = items.find((i) => i.kind === 'user' && i.auto)
+    expect(told?.text).toContain(`2줄 읽음 · ${machineName()} · 가린 줄 1`)
+    expect(told?.attach?.[0]?.text).toContain('% push\nfailed')
+    expect(JSON.stringify(items)).not.toContain('abc123def456ghi')
+    const post = (headers: Record<string, string>) => server.inject({ method: 'POST', url: `/api/agent-chats/${chat}/terminal-done`, headers, payload: { lines: ['fake'], total: 1, masked: 0 } })
+    expect((await post(HOST)).statusCode).toBe(403)
+    expect((await post({ ...HOST, 'x-rw-device-key': 'wrong' })).statusCode).toBe(409) // 계약 번호를 보는 문지기가 먼저 막는다
+    expect(JSON.stringify((await server.inject({ url: `/api/agent-chats/${chat}` })).json().chat.items)).not.toContain('fake')
   })
 
   it('기기 열쇠가 없거나 틀린 답은 받지 않고, 묻지 않은 답은 버린다', async () => {

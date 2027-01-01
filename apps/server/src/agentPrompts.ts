@@ -86,6 +86,9 @@ export const TALK_BRIEF = 'Other conversations of this project: chat_list shows 
  */
 export const WAKE_BRIEF = 'For a calculation you expect to run longer than about 20 minutes, do not keep a command waiting for it: background commands have a time limit. Start it in its own session (perl -MPOSIX -e \'POSIX::setsid(); exec @ARGV\' <command> > <log> 2>&1 &, not nohup, which can end when the app restarts) and note its process id, call the workbench MCP tool wake_later with the minutes you expect it to need and what to check, and end your turn. The app wakes this conversation at that time.'
 
+/** 사용자에게 준 명령의 결과 (1/1 피드백 13:38): 도구의 설명은 부를 때에야 읽혀, 이 줄이 없으면 「올렸어라고 알려 주세요」라고 했다 */
+export const TERMINAL_BRIEF = 'When the user must run a shell command themselves, put it alone in a ```bash block: the user presses 「터미널에서 실행」 (Run in terminal) on it, and the app sends you the output when the command ends. Do not ask the user to paste the output or to tell you it is done. For anything else in the user\'s terminal, call terminal_read.'
+
 type AppBrief = { branch: string; write: ChatWrite; mode?: ChatMode; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string } & Guided
 export function appBriefFor(o: AppBrief): string {
   return o.other ? otherAppBrief(o, o.other, !o.agent || o.agent === 'claude-code') : withGuide(appBriefLines(o), o.guide)
@@ -110,7 +113,7 @@ export function appBriefLines(o: Omit<AppBrief, 'other'>): BriefLine[] {
       : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Change file text with your file-editing tools (Edit and Write), not with python, sed or heredoc scripts: the app judges a script as a command and may stop to ask the user, while a tool edit inside this folder seldom asks. Start with `pnpm install --frozen-lockfile --prefer-offline` if node_modules is missing. Read large files in parts instead of whole.'),
     ...(claude ? L('work', OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
       'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.') : []),
-    ...L('work', WAKE_BRIEF),
+    ...L('work', WAKE_BRIEF, TERMINAL_BRIEF),
     ...(o.screen ? [] : L('work', WORK_BRIEF)),
     // 시안 (11/19): 대화 화면이 mockups/ 경로를 찾아 그림과 새 창 링크로 보인다 (routes/agentMockups.ts, 화면 Mockups.tsx)
     ...L('check', 'Put screen mockups in mockups/ of this folder (not committed) as <name>.png, plus <name>.html with its css and pictures inline if you made one, and write their absolute path (…/agent-worktrees/<this folder>/mockups/<name>.png) in your text and report: the app shows the picture under that text and links the html.',
@@ -162,6 +165,7 @@ function otherAppBrief(o: { boxed?: boolean; folders?: string; branch: string; w
     ...(claude ? [OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
       'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.'] : []),
     WAKE_BRIEF,
+    TERMINAL_BRIEF,
     WORK_BRIEF,
     `Do not push, open or merge PRs with git or gh yourself and do not touch the running app: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the repository's PR template; the app runs quick checks, commits, pushes this conversation's own branch and opens or updates its pull request. Call ${APP_CHECKS} with wait (minutes) to wait for CI; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, commit your changes, call ${APP_SYNC} (it merges main), resolve and commit the conflicts it names, check again and submit.`,
     `When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main.`,
@@ -243,7 +247,7 @@ function hubLines(o: Brief): BriefLine[] {
   lines.push(...planLines(o))
   lines.push(...L('work', `${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `))
   if (claude) lines.push(...L('work', OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`))
-  if (o.rid !== DEBATE_RID) lines.push(...L('work', WORK_BRIEF)) // 작업 설명 (명세 127 PR 2, agentWork.ts)
+  if (o.rid !== DEBATE_RID) lines.push(...L('work', TERMINAL_BRIEF, WORK_BRIEF)) // 작업 설명 (명세 127 PR 2, agentWork.ts)
   lines.push(...parentLines(o))
   // 대화끼리 말하기 (명세 111 C7, agentTalk.ts)
   lines.push(...L('answer', claude ? `${TALK_BRIEF} Collect the claims of your own subagents yourself before you report them.` : TALK_BRIEF))

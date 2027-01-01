@@ -32,3 +32,26 @@ export const AppPageKey = z.object({ key: z.string().optional() }).strict()
 export type AppPageKey = z.infer<typeof AppPageKey>
 /** 앱 열쇠가 없어 거절한 답(401)에 붙는 머리. 화면은 이것으로 다른 401과 가른다 (서버 appKey.ts, 화면 api/http.ts) */
 export const UNLINKED_HEADER = 'x-rw-unlinked'
+
+// ---------- 폰마다의 열쇠와 지문 (명세 187, 서버 phoneKeys.ts · phoneUnlock.ts) ----------
+
+/** 어떻게 이었는가: link = QR · 한 번 쓰는 링크, passkey = 지문, password = 앱 비밀번호, computer = 다른 컴퓨터의 앱이 엶, before = 기기마다 열쇠를 주기 전부터 */
+export const PhoneHow = z.enum(['link', 'passkey', 'password', 'computer', 'before'])
+export type PhoneHow = z.infer<typeof PhoneHow>
+export const PhoneLink = z.object({ id: z.string(), name: z.string(), how: PhoneHow, made: z.string(), seen: z.string(), /** 이 화면을 연 기기 */ here: z.literal(true).optional() }).strict()
+export type PhoneLink = z.infer<typeof PhoneLink>
+export const PhonePasskey = z.object({ id: z.string(), name: z.string(), made: z.string(), used: z.string().optional() }).strict()
+export type PhonePasskey = z.infer<typeof PhonePasskey>
+/** GET /phone/links. offer = 이 기기에 지문 등록을 권할 수 있는가: 폰의 주소로 열었고, 비밀번호를 정했고, 이 기기가 아직 등록하지 않았다 */
+export const PhoneLinks = z.object({ links: z.array(PhoneLink), passkeys: z.array(PhonePasskey), offer: z.boolean() }).strict()
+export type PhoneLinks = z.infer<typeof PhoneLinks>
+
+/** 브라우저의 지문 창에 그대로 넘기는 값과, 그 답 (WebAuthn의 JSON 꼴). 안은 라이브러리가 본다 */
+export const PasskeyOptions = z.object({ options: z.record(z.string(), z.unknown()) }).strict()
+export type PasskeyOptions = z.infer<typeof PasskeyOptions>
+export const PasskeyAnswer = z.object({ answer: z.record(z.string(), z.unknown()) }).strict()
+export type PasskeyAnswer = z.infer<typeof PasskeyAnswer>
+/** POST /__unlock/password */
+export const UnlockPassword = z.object({ password: z.string().max(1000) }).strict()
+export const Unlocked = z.object({ ok: z.literal(true) }).strict()
+export type Unlocked = z.infer<typeof Unlocked>
