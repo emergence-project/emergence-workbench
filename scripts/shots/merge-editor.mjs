@@ -316,6 +316,27 @@ await caseOf('merge-doc-phone', { viewport: { width: 390, height: 844 } }, async
   } finally { if ((await readDoc(T)).text !== before) await writeDoc(T, before) }
 })
 
+await caseOf('merge-doc-tabs', {}, async ({ page, ui }) => {
+  // 탭 둘이 충돌하면 누른 글이 먼저 열리고, 나머지는 같은 창에서 넘겨 본다
+  const two = docs.slice(0, 2), before = await Promise.all(two.map(async (T) => (await readDoc(T)).text))
+  await sourceView(page)
+  try {
+    const hit = new Set()
+    await page.route((u) => u.pathname === noteDoc.put, async (route) => {
+      const r = route.request(), T = r.method() === 'PUT' && two.find((d) => d.extra.file === r.postDataJSON().file)
+      if (T && !hit.has(T)) { hit.add(T); await writeDoc(T, elsewhere((await readDoc(T)).text)) }
+      await route.continue()
+    })
+    for (const T of two) { await editDoc(page, T, 'MINE'); await mergeButton(page).waitFor() }
+    await mergeButton(page).click()
+    await page.locator('[data-ui="병합 비교"]').waitFor()
+    const name = await fileName(page)
+    assert.match(name, /다섯 색으로 칠하기/, 'The text the user pressed must come first')
+    assert.match(await page.locator('.gallery-head').first().innerText(), /1\/2/)
+    await page.keyboard.press('Escape'); await ui('병합 편집기').waitFor({ state: 'detached' })
+  } finally { for (const [i, T] of two.entries()) if ((await readDoc(T)).text !== before[i]) await writeDoc(T, before[i]) }
+})
+
 await caseOf('merge-doc-draft', {}, async ({ page, ui }) => {
   const before = (await readDoc(noteDoc)).text
   await sourceView(page)

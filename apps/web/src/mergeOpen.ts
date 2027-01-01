@@ -23,6 +23,7 @@ export function useMergeWindow(file: MergeFile | undefined): ((onClose?: () => v
   }, [on])
   return file && ((onClose) => {
     const others = [...waiting.values()].flatMap((get) => get() ?? [])
-    show?.({ files: [...new Map([file, ...others].reverse().map((f) => [f.key, f])).values()].reverse(), ...(onClose && { onClose }) })
+    // 누른 글이 맨 앞이다 (Map은 처음 넣은 자리를 지킨다)
+    show?.({ files: [...new Map([file, ...others].map((f) => [f.key, f])).values()], ...(onClose && { onClose }) })
   })
 }
