@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { isClone, REWOUND } from './appClone.js'
+import { isClone, REWOUND, START } from './appClone.js'
 import { appGithubToken, git, GIT_TIMEOUT } from './git.js'
 import { removeIn } from './gitBox.js'
 import { t } from './i18n.js'
@@ -31,15 +31,19 @@ export const pushWork = async (dir: string, branch: string): Promise<string> =>
 /**
  * GitHub에 있는 이 브랜치의 끝 커밋(tip)과 작업 폴더의 사이 (1/2 피드백 「app_submit」):
  * - none: 작업 폴더가 이미 품고 있다 · theirs: 다른 곳에서 더 올렸다 (app_sync가 병합한다)
- * - own: 이 폴더가 마지막으로 올린 그대로인데 지금 브랜치에는 없다 (되돌리기 · amend)
- * - undone: 없앤 커밋 위에 다른 곳에서 더 올렸다. 병합하면 없앤 것이 되살아나므로 저절로 하지 않는다
+ * - own: 이 폴더가 마지막으로 올렸거나 폴더를 만들 때 이미 있던 그대로인데 지금 브랜치에는 없다 (되돌리기 · amend · 다시 만든 폴더)
+ * - undone: 지금 브랜치에서 없앤 커밋이 거기에 들어 있다 (그 위에 더 올렸거나, 받은 것을 사용자가 되돌렸다). 병합하면 되살아나므로 저절로 하지 않는다
  */
 export async function remoteSide(dir: string, branch: string, tip: string): Promise<'none' | 'theirs' | 'own' | 'undone'> {
-  const has = (c: string) => git(dir, ['merge-base', '--is-ancestor', c, 'HEAD'], { timeout: GIT_TIMEOUT.read }).then(() => true, () => false)
-  if (await has(tip)) return 'none'
-  const mine = await git(dir, ['rev-parse', '--verify', '-q', `${PUSHED}/${branch}`], { timeout: GIT_TIMEOUT.read }).catch(() => '')
-  if (mine === tip) return 'own'
-  return mine && !(await has(mine)) ? 'undone' : 'theirs'
+  const read = { timeout: GIT_TIMEOUT.read }
+  if (await git(dir, ['merge-base', '--is-ancestor', tip, 'HEAD'], read).then(() => true, () => false)) return 'none'
+  const known: string[] = []
+  for (const ref of [PUSHED, START]) known.push(await git(dir, ['rev-parse', '--verify', '-q', `${ref}/${branch}`], read).catch(() => ''))
+  if (known.includes(tip)) return 'own'
+  // 한때 이 폴더에 있었지만 지금 브랜치에도 main에도 없는 커밋
+  const only = async (...from: string[]) => (await git(dir, ['rev-list', ...from, '--not', 'HEAD', 'refs/remotes/origin/main'])).split('\n').filter(Boolean)
+  const gone = new Set(await only(...known.filter(Boolean), `--glob=${REWOUND}/*`))
+  return gone.size && (await only(tip)).some((c) => gone.has(c)) ? 'undone' : 'theirs'
 }
 
 const COMMITS = 10
@@ -61,9 +65,9 @@ async function movedOn(dir: string, branch: string): Promise<WorkbenchError | nu
       ? [t('다른 곳에서 이 브랜치에 커밋을 더 올려, 올리기가 거절됐습니다.', 'The push was refused, because someone else pushed commits to this branch.'),
         t('app_sync를 부르면 그 커밋을 병합합니다. 확인한 뒤 app_submit을 다시 부르세요.', 'Call app_sync to merge them, check your work, then call app_submit again.')]
       : [side === 'own'
-        ? t('이 폴더에서 전에 올린 커밋이 지금 브랜치에는 없어(amend · reset · rebase), 올리기가 거절됐습니다.', 'The push was refused, because your branch no longer has commits this folder pushed earlier (amend, reset or rebase).')
-        : t('지금 브랜치에서 없앤 커밋 위에 다른 곳에서 커밋을 더 올려, 올리기가 거절됐습니다.', 'The push was refused, because someone else pushed commits on top of commits your branch no longer has.'),
-      t('app_sync는 이것을 병합하지 않습니다. 없앤 커밋이 되살아나기 때문입니다. 사용자에게 알리고 어떻게 할지 물으세요.', 'app_sync does not merge these, because that would bring the removed commits back. Tell the user and ask what to do.')]
+        ? t('GitHub의 이 브랜치에 전부터 있던 커밋이 지금 브랜치에는 없어(amend · reset · rebase · 다시 만든 폴더), 올리기가 거절됐습니다.', 'The push was refused, because your branch does not have commits that were already on it on GitHub (amend, reset, rebase, or a recreated folder).')
+        : t('지금 브랜치에서 없앤 커밋이 GitHub에는 남아 있고 다른 곳의 커밋도 있어, 올리기가 거절됐습니다.', 'The push was refused, because GitHub still has commits your branch no longer has, along with commits from elsewhere.'),
+      t(`app_sync는 이것을 병합하지 않습니다. 없앤 커밋이 되살아나기 때문입니다. 사용자에게 알리고 어떻게 할지 물으세요. 사용자가 되살리라고 하면 git merge origin/${branch}를 합니다.`, `app_sync does not merge these, because that would bring the removed commits back. Tell the user and ask what to do. If the user wants them back, run git merge origin/${branch}.`)]
     return new WorkbenchError(409, `${why} ${t('GitHub에만 있는 커밋', 'Commits only on GitHub')}:\n${list}\n${todo} ${t('작업 폴더의 커밋은 그대로 있습니다.', 'The commits in the work folder are kept.')}`)
   } catch { return null }
 }

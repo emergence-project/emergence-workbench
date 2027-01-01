@@ -27,7 +27,7 @@ function theirsText(x: AppSynced['merge']['theirs']): string[] {
   switch (x.state) {
     case 'merged': return [`Someone else had pushed commits to your branch on GitHub, and they are now merged into your branch: ${list}. Look at what they change.`]
     case 'stopped': return [`Someone else pushed commits to your branch on GitHub: ${list}. They are not merged yet, and neither is the latest main: app_sync merges these commits first.`]
-    case 'undone': return [`Someone else pushed commits to your branch on GitHub, on top of commits your branch no longer has (rewind, amend or reset): ${list}. They were NOT merged, because that would bring the removed commits back, and app_submit will be refused. Tell the user and ask what to do.`]
+    case 'undone': return [`Your branch on GitHub has commits that your branch here does not, and some of them were removed here (rewind, amend or reset): ${list}. They were NOT merged, because that would bring the removed commits back, and app_submit will be refused. Tell the user and ask what to do. If the user wants them back, run git merge origin/<your branch>.`]
   }
 }
 

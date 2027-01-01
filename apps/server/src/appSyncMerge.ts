@@ -160,7 +160,8 @@ async function restoreOld(root: string, dir: string, head: string, main: string)
 /** GitHub에 있는 이 브랜치의 끝 커밋을 앱 저장소(ref)와 작업 폴더의 origin/<브랜치>에 받는다. 브랜치가 없으면(올리기 전 · 합친 뒤 지움) 빈 글 */
 async function fetchTheirs(root: string, dir: string, branch: string, ref: string): Promise<string> {
   if (!(await git(root, ['ls-remote', '--heads', 'origin', `refs/heads/${branch}`]))) return ''
-  await git(root, ['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', 'origin', `+refs/heads/${branch}:${ref}`])
+  // --refmap=: 앱 저장소의 origin/<브랜치>는 만들거나 옮기지 않는다
+  await git(root, ['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--refmap=', 'origin', `+refs/heads/${branch}:${ref}`])
   // 다음 올리기가 남의 커밋이 있음을 안다 (appWorktreeRewind.ts rewoundLease · markTheirs)
   await git(dir, ['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', root, `+${ref}:refs/remotes/origin/${branch}`], { timeout: GIT_TIMEOUT.clone })
   return git(root, ['rev-parse', ref])
@@ -169,12 +170,12 @@ async function fetchTheirs(root: string, dir: string, branch: string, ref: strin
 /**
  * clone의 origin/main은 부르는 쪽(syncClone)이 앱 저장소의 것으로 맞춰 둔다. 앱 저장소의 잠금 안에서 부른다.
  * landed = main에 합쳐진 앞 PR의 끝 커밋. 브랜치가 아직 그 커밋이면 병합 커밋을 만들지 않고 main에서 새로 시작한다 (squash로 합치면 커밋이 main의 조상이 아니다)
- * branch = 이 대화의 브랜치. GitHub의 그 브랜치에 다른 곳에서 올린 커밋이 있으면 main보다 먼저 병합한다 (1/2 피드백 「app_submit」). 거기서 멈추면 main은 병합하지 않는다
+ * branch = 이 대화의 브랜치. GitHub의 그 브랜치에 다른 곳에서 올린 커밋이 있으면 main보다 먼저 병합한다 (1/2 피드백 「app_submit」). 거기서 부딪히면 main은 병합하지 않는다.
+ * 부딪히지 않으면 두 병합을 모두 계산한 뒤 한 번에 쓴다: 보호하는 파일에 지금 main의 글이 아닌 것을 잠깐도 쓰지 않는다 (1/2 독립 검토)
  */
 export async function mergeMain(root: string, dir: string, landed?: string, branch?: string): Promise<Merged> {
   if (!isClone(dir)) return { state: 'manual', files: [] }
-  let head = await git(dir, ['rev-parse', 'HEAD'])
-  const main = await git(root, ['rev-parse', MAIN])
+  const head = await git(dir, ['rev-parse', 'HEAD']), main = await git(root, ['rev-parse', MAIN])
   if (!/^[0-9a-f]{40,64}$/.test(head)) throw new Error('no commit in the work folder')
   const id = randomBytes(4).toString('hex'), mine = `${TEMP}/${id}/head`, made = `${TEMP}/${id}/to`, other = `${TEMP}/${id}/theirs`
   try {
@@ -182,32 +183,41 @@ export async function mergeMain(root: string, dir: string, landed?: string, bran
     await git(root, ['-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', ...sendBoxed(dir), dir, `${head}:${mine}`], { timeout: GIT_TIMEOUT.clone })
     const merging = await git(dir, ['rev-parse', '--verify', '--quiet', 'MERGE_HEAD']).catch(() => '')
     const guard = merging ? {} : await restoreOld(root, dir, head, main)
-    let theirs: Merged['theirs']
     const tip = branch ? await fetchTheirs(root, dir, branch, other) : ''
     const side = branch && tip && tip !== landed ? await remoteSide(dir, branch, tip) : 'none'
-    if (side === 'theirs' || side === 'undone') {
-      const commits = await newCommits(root, head, tip)
-      theirs = { state: side === 'undone' ? 'undone' : 'merged', commits }
-      if (side === 'theirs') {
-        // 그쪽이 병합한 main이 지금 main보다 옛것일 수 있다: 보호하는 파일은 그쪽이 품은 main 커밋의 글과 견준다
-        const pure = await git(root, ['merge-base', main, tip])
-        const r = await mergeInto(root, dir, { head, from: tip, pure, name: `origin/${branch}`, made, merging: !!merging, fresh: false })
-        if (r.state !== 'merged') return { ...r, ...guard, theirs: { state: 'stopped', commits } }
-        head = await git(root, ['rev-parse', made])
-      }
+    const commits = side === 'theirs' || side === 'undone' ? await newCommits(root, head, tip) : []
+    if (side === 'theirs') {
+      const name = `origin/${branch}`, one = await join(root, head, tip, name)
+      const r = one.conflicts.length
+        ? await mergeInto(root, dir, { at: head, head, from: tip, main, name, made, merging: !!merging })
+        : await mergeInto(root, dir, { at: head, head: one.to, from: main, main, name: 'origin/main', made, merging: !!merging })
+      // 쓰지 않았거나(열린 병합 · 커밋하지 않은 고침 · 보호하는 파일) 그 커밋과 부딪혔으면 그 커밋은 아직 들어오지 않았다
+      const inside = !one.conflicts.length && ['merged', 'already', 'conflict'].includes(r.state)
+      return { ...r, ...guard, theirs: { state: inside ? 'merged' : 'stopped', commits } }
     }
-    const r = await mergeInto(root, dir, { head, from: main, pure: main, name: 'origin/main', made, merging: !!merging, fresh: landed === head })
-    return { ...r, ...guard, ...(theirs && { theirs }) }
+    const r = await mergeInto(root, dir, { at: head, head, from: main, main, name: 'origin/main', made, merging: !!merging, fresh: landed === head })
+    return { ...r, ...guard, ...(side === 'undone' && { theirs: { state: 'undone' as const, commits } }) }
   } finally {
     for (const r of [mine, made, other]) await git(root, ['update-ref', '-d', r]).catch(() => undefined)
     await git(dir, ['update-ref', '-d', TEMP]).catch(() => undefined)
   }
 }
 
-/** from = 병합할 커밋, pure = 보호하는 파일의 글을 가져올 main의 커밋, name = 병합 커밋의 글에 적을 이름 */
-async function mergeInto(root: string, dir: string, { head, from, pure, name, made, merging, fresh }: { head: string; from: string; pure: string; name: string; made: string; merging: boolean; fresh: boolean }): Promise<Merged> {
+/** head에 from을 병합한 커밋을 앱 저장소의 객체로만 만든다 (ref · 파일은 그대로). 한쪽이 다른 쪽을 품고 있으면 병합 커밋 없이 앞선 쪽이다. 부딪히면 to에는 충돌 표시가 든다 */
+async function join(root: string, head: string, from: string, name: string, fresh?: boolean): Promise<{ to: string; stages: string[]; conflicts: string[] }> {
   const holds = (a: string, b: string) => git(root, ['merge-base', '--is-ancestor', a, b]).then(() => true, () => false)
-  if (await holds(from, head)) return { state: 'already', files: [] }
+  if (await holds(from, head)) return { to: head, stages: [], conflicts: [] }
+  // 갈라진 뒤 커밋이 없거나 그 커밋이 모두 합쳐졌으면 병합할 커밋으로 옮기기만 한다
+  if (fresh || await holds(head, from)) return { to: from, stages: [], conflicts: [] }
+  const { tree, stages } = await mergeTree(root, head, from)
+  const to = await git(root, ['commit-tree', tree, '-p', head, '-p', from, '-m', `Merge ${name}`])
+  return { to, stages, conflicts: [...new Set(stages.map((s) => s.slice(s.indexOf('\t') + 1)))] }
+}
+
+/** at = 작업 폴더의 지금 커밋, head = 그 위에서 병합할 커밋 (제 브랜치의 남의 커밋을 먼저 병합했으면 at과 다르다), from = 병합할 커밋, name = 병합 커밋의 글에 적을 이름 */
+async function mergeInto(root: string, dir: string, { at, head, from, main, name, made, merging, fresh }: { at: string; head: string; from: string; main: string; name: string; made: string; merging: boolean; fresh?: boolean }): Promise<Merged> {
+  const { to, stages, conflicts } = await join(root, head, from, name, fresh)
+  if (to === at) return { state: 'already', files: [] }
   if (merging) {
     const left = (await git(dir, ['ls-files', '--unmerged', '-z'])).split('\0').filter(Boolean)
     return { state: 'open', files: [...new Set(left.map((s) => s.slice(s.indexOf('\t') + 1)))] }
@@ -215,26 +225,21 @@ async function mergeInto(root: string, dir: string, { head, from, pure, name, ma
   const loose = await editedIn(dir)
   if (loose.length) return { state: 'dirty', files: [], edited: loose }
 
-  // 갈라진 뒤 커밋이 없거나 그 커밋이 모두 합쳐졌으면 병합할 커밋으로 옮기기만 한다
-  const moves = fresh || await holds(head, from)
-  const { tree, stages } = moves ? { tree: '', stages: [] } : await mergeTree(root, head, from)
-  const conflicts = [...new Set(stages.map((s) => s.slice(s.indexOf('\t') + 1)))]
-  const to = moves ? from : await git(root, ['commit-tree', tree, '-p', head, '-p', from, '-m', `Merge ${name}`])
   await git(root, ['update-ref', made, to])
-  const changes = await changesOf(root, head, to), guarded = changes.filter((c) => GUARDED.test(c.path))
-  const ours = new Set((await changesOf(root, pure, to)).map((c) => c.path))
+  const changes = await changesOf(root, at, to), guarded = changes.filter((c) => GUARDED.test(c.path))
+  const ours = new Set((await changesOf(root, main, to)).map((c) => c.path))
   const links = guarded.filter((c) => [c.was, c.now].some((m) => m === LINK || m === SUB)).map((c) => c.path)
   const differ = [...new Set([...guarded.map((c) => c.path).filter((f) => ours.has(f)), ...conflicts.filter((f) => GUARDED.test(f))])].filter((f) => !links.includes(f))
   if (differ.length || links.length) return { state: 'guarded', files: differ, ...(links.length && { links }) }
 
   // 글과 함께 모드(실행 파일인가)도 그대로 쓰고, 되돌릴 때도 옛 모드로 둔다
   const texts: { path: string; text: Buffer; mode: '644' | '755' }[] = []
-  for (const c of guarded) if (c.now !== NONE) texts.push({ path: c.path, text: await gitBuffer(root, ['cat-file', 'blob', `${pure}:${c.path}`]), mode: modeOf(c.now) })
+  for (const c of guarded) if (c.now !== NONE) texts.push({ path: c.path, text: await gitBuffer(root, ['cat-file', 'blob', `${main}:${c.path}`]), mode: modeOf(c.now) })
   const before = guarded.map((c) => ({ path: c.path, text: readIn(dir, c.path), mode: modeOf(c.was) }))
   await git(dir, ['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', root, `+${made}:${TEMP}`], { timeout: GIT_TIMEOUT.clone })
   // 계산하는 사이 에이전트가 커밋하거나 고쳤으면 덮지 않는다
   const late = await editedIn(dir)
-  if (await git(dir, ['rev-parse', 'HEAD']) !== head || late.length) return { state: 'dirty', files: [], edited: late }
+  if (await git(dir, ['rev-parse', 'HEAD']) !== at || late.length) return { state: 'dirty', files: [], edited: late }
   const over = await covered(dir, changes)
   if (over.length) return { state: 'dirty', files: over }
   const plain = changes.filter((c) => !GUARDED.test(c.path))
@@ -248,12 +253,13 @@ async function mergeInto(root: string, dir: string, { head, from, pure, name, ma
       await git(dir, ['update-index', '-z', '--index-info'], { input: [...conflicts.map((f) => `0 ${zero}\t${f}`), ...stages].map((l) => `${l}\0`).join('') })
       await writeIn(dir, path.join('.git', 'MERGE_MSG'), `Merge ${name}\n`)
       await writeIn(dir, path.join('.git', 'MERGE_HEAD'), `${from}\n`)
-    } else {
-      await git(dir, ['update-ref', '-m', `app_sync: merge ${name}`, 'HEAD', to, head])
     }
+    // 브랜치는 맨 뒤에 옮긴다: 그 앞에서 실패하면 되돌릴 것은 파일뿐이다
+    const next = conflicts.length ? head : to
+    if (next !== at) await git(dir, ['update-ref', '-m', `app_sync: merge ${name}`, 'HEAD', next, at])
   } catch (e) {
     await removeIn(dir, [path.join('.git', 'MERGE_HEAD'), path.join('.git', 'MERGE_MSG')])
-    await git(dir, ['read-tree', head])
+    await git(dir, ['read-tree', at])
     await removeIn(dir, changes.filter((c) => c.was === NONE && c.now !== SUB).map((c) => c.path))
     await checkout(dir, plain.filter((c) => c.was !== NONE && c.was !== SUB).map((c) => c.path))
     for (const f of before) if (f.text) await writeIn(dir, f.path, f.text, f.mode)
