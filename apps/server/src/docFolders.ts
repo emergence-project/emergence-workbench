@@ -3,13 +3,14 @@
 // AGENTS.md · CLAUDE.md · 결정은 다루지 않는다.
 import fs from 'node:fs'
 import path from 'node:path'
+import YAML from 'yaml'
 import { frontMatter } from '@rw/core'
 import { writeAtomic } from './fsutil.js'
 import { isLocked } from './guideLocks.js'
 import { t } from './i18n.js'
 import { slugOf } from './noteCopy.js'
 import { trashFiles, type TrashedNote } from './noteTrash.js'
-import { OPERATIONS_DIR, readDocs, RULE_FILE, RULES_DIR, subFolders } from './projectFolders.js'
+import { firstHeading, OPERATIONS_DIR, readDocs, RULE_FILE, RULES_DIR, subFolders } from './projectFolders.js'
 import { assertRealInside, WorkbenchError, type Workbench } from './workbench.js'
 import { trackedMove } from './writeLog.js'
 
@@ -98,13 +99,26 @@ export function moveDoc(wb: Workbench, file: string, to: { side: Side; folder: s
   return { file: at.file, title: row.title, folder }
 }
 
+/** 머리말의 title 칸이 차지하는 자리 [start, end). 여러 줄로 적은 값(`>` · `|` · 이어 쓴 줄)도 끝까지다. 머리말을 읽지 못하거나 칸이 없으면 null */
+function titleSpan(yaml: string): { start: number; end: number } | null {
+  const doc = YAML.parseDocument(yaml)
+  const pair = !doc.errors.length && YAML.isMap(doc.contents) ? doc.contents.items.find((x) => YAML.isScalar(x.key) && x.key.value === 'title') : undefined
+  const start = YAML.isScalar(pair?.key) ? pair.key.range?.[0] : undefined
+  if (!pair || start === undefined) return null
+  // 값을 적지 않은 칸은 쌍점까지다
+  const end = Math.max(YAML.isNode(pair.value) ? pair.value.range?.[1] ?? 0 : 0, yaml.indexOf(':', start) + 1)
+  // 여러 줄 값의 끝은 다음 줄의 처음이다: 줄바꿈은 남긴다
+  return { start, end: start + yaml.slice(start, end).trimEnd().length }
+}
+
 /** 화면의 제목을 바꾼다. 파일 이름은 그대로다: 그 파일을 가리키는 링크가 살아 있게 */
 export function renameDoc(wb: Workbench, file: string, raw: string): FolderDoc {
   const row = rowOf(wb, file), title = cleanTitle(raw), f = frontMatter(row.content)
   refuseLocked(row)
   const body = f ? f.body : row.content, head = row.content.slice(0, row.content.length - body.length)
-  const next = /^title\s*:.*$/m.test(f?.yaml ?? '') ? head.replace(/^title\s*:.*$/m, () => `title: ${JSON.stringify(title)}`) + body
-    : head + (/^#\s+.+$/m.test(body) ? body.replace(/^#\s+.+$/m, () => `# ${title}`) : `# ${title}\n\n${body}`)
+  const own = f && titleSpan(f.yaml), h1 = own ? null : firstHeading(body), at = own ? head.indexOf(f!.yaml) : 0
+  const next = own ? `${head.slice(0, at + own.start)}title: ${JSON.stringify(title)}${head.slice(at + own.end)}${body}`
+    : head + (h1 ? `${body.slice(0, h1.start)}# ${title}${body.slice(h1.end)}` : `# ${title}\n\n${body}`)
   if (next !== row.content) writeAtomic(row.abs, next)
   return { file, title, folder: row.folder }
 }

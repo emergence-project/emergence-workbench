@@ -17,6 +17,7 @@ import { commonRulesPath } from './agentRules.js'
 import { buildApp } from './app.js'
 import { injectFetch } from './injectFetch.js'
 import { createMcpServer } from './mcp.js'
+import { myGuidePath } from './myGuides.js'
 import { isResearchWrite } from './mcpToolKinds.js'
 import { SCREEN } from './testPassword.js'
 import { Workbench } from './workbench.js'
@@ -58,7 +59,7 @@ async function setup() {
   const central = (await app.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '안녕' } })).json().chat.id as string
   await idle(chat); await idle(central)
   const propose = (payload: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/agent-central/guide/add', payload })
-  const answer = (id: string, card: string, a: 'approve' | 'reject' | 'say', headers?: Record<string, string>, more: { texts?: string[]; note?: string } = {}) => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/guide-card`, payload: { card, answer: a, ...more }, ...(headers && { headers }) })
+  const answer = (id: string, card: string, a: 'approve' | 'reject' | 'say', headers?: Record<string, string>, more: { texts?: string[]; note?: string } = {}) => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/guide-card`, payload: { card, answer: a, ...more }, headers: headers ?? SCREEN })
   const cards = async (id: string): Promise<Card[]> => (await chatOf(id)).items.filter((it): it is Card => it.kind === 'guide')
   const say = async (id: string, text: string) => { expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/messages`, payload: { text } })).statusCode).toBe(200); await idle(id) }
   return { app, configDir, dir, rid, other, chat, central, agents, rule, propose, answer, cards, chatOf, say, prompts }
@@ -280,6 +281,27 @@ describe('지침 제안 카드', () => {
     // 맞지 않는 옛 글에는 지금 글을 함께 준다
     const bad = await s.propose({ chat: s.chat, file: RESEARCH, edits: [{ old: 'NOT THERE', new: 'x' }] })
     expect(bad.statusCode).toBe(400); expect(bad.json().error).toContain(SAFE)
+  })
+
+  it('앱 지침: 내 글을 고친 카드를 승인해도 기본 설정이 바뀌었다는 표시는 남는다', async () => {
+    const s = await setup(), g = await mine(s, 'research')
+    const old = { body: 'MINE', baseHash: g.hash, appHash: '0123456789abcdef' }
+    expect((await s.app.inject({ method: 'PUT', url: '/api/settings/my-guides/research', headers: SCREEN, payload: old })).statusCode).toBe(200)
+    expect((await mine(s, 'research')).mine).toMatchObject({ using: 'mine', changed: true })
+    const card = (await s.propose({ chat: s.chat, file: RESEARCH, edits: [{ old: '', new: '- NEW' }] })).json().card
+    expect((await s.answer(s.chat, card, 'approve')).statusCode).toBe(200)
+    expect((await mine(s, 'research')).mine).toMatchObject({ body: 'MINE\n- NEW', using: 'mine', changed: true })
+  })
+
+  it('앱 지침: 읽지 못한 내 글이 있으면 제안도 승인도 받지 않고 그 글을 그대로 둔다', async () => {
+    const s = await setup(), edit = { chat: s.chat, file: RESEARCH, edits: [{ old: '', new: '- NEW' }] }, file = myGuidePath(s.configDir, 'research')
+    const card = (await s.propose(edit)).json().card, broken = '---\nuse: [mine\n---\n\nMY OWN WORDS\n'
+    fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, broken)
+    expect((await mine(s, 'research')).mine).toMatchObject({ problem: 'unreadable' })
+    const r = await s.propose(edit)
+    expect(r.statusCode).toBe(409); expect(r.json().error).toContain('읽지 못해')
+    await s.answer(s.chat, card, 'approve')
+    expect(fs.readFileSync(file, 'utf8')).toBe(broken)
   })
 
   it('앱 지침: 양식에 더한 줄은 모든 양식의 규칙에 들어가 대화가 처음부터 받는다 (157 C11)', async () => {
