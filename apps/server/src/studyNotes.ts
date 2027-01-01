@@ -10,7 +10,8 @@ import { changedMeanwhile } from './fileChanges.js'
 import { hashOf } from './fsutil.js'
 import { t } from './i18n.js'
 import { newConceptMdId } from './libraryNotes.js'
-import { openStudy, planTitle, renameStudyConcept, studyPlans, tickStudyConcept } from './study.js'
+import { openStudy, renameStudyConcept, studyPlans, tickStudyConcept } from './study.js'
+import { planTitle, spellingOf } from './studyTitle.js'
 import { readSubjects, validateSubjects } from './subjects.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 
@@ -52,7 +53,7 @@ export function createStudyNote(lib: string | undefined, index: ConceptIndex | n
   const { b, root } = openStudy(lib, study)
   if (!b.chapters.some((c) => c.concepts.some((x) => x.id === concept))) throw new ConflictError(t('그새 파일이 바뀌었습니다. 다시 읽고 만들어 주세요', 'The file changed meanwhile. Read it again and create'), '')
   if (conceptMdExists(root, concept)) return { id: concept, existed: true }
-  const title = planTitle(concept), same = index && nameOwner(index, title)
+  const title = planTitle(concept, spellingOf(b.chapters)), same = index && nameOwner(index, title)
   if (same) {
     renameStudyConcept(root, study, concept, same.id)
     return { id: same.id, existed: true }
