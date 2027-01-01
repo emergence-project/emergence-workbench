@@ -67,9 +67,11 @@ describe('노트 하나를 정본으로 옮긴다', () => {
     expect(await row('report')).toMatchObject({ topics: ['t'], task, kind: 'summary', review: 'ok' })
   })
 
-  it('주제에 있던 확인 전 노트는 받은 주제가 첫째가 되고 다른 주제는 남는다', async () => {
-    await move(put('old', { topics: ['u'] }), 't')
-    expect((await row('old'))?.topics).toEqual(['t', 'u'])
+  it('주제에 있던 확인 전 노트는 「옮기기」와 같이 주 주제만 바뀌고 나머지 주제는 남는다', async () => {
+    fs.mkdirSync(abs('workbench/topics/v'), { recursive: true }); fs.writeFileSync(abs('workbench/topics/v/topic.yaml'), 'title: 색\n')
+    fs.writeFileSync(abs('workbench/research.yaml'), 'title: P\ntask-format: 2\ntopics: [t, u, v]\n')
+    await move(put('old', { topics: ['u', 'v'] }), 't')
+    expect((await row('old'))?.topics).toEqual(['t', 'v'])
   })
 
   it('그새 본문이 바뀌었으면 옮기지 않는다. 본문이 그대로면 노트 정보가 바뀌어도 옮긴다 (C29)', async () => {

@@ -27,6 +27,7 @@ import { nameOwner } from '../conceptNames.js'
 import { projectRules } from '../agentRules.js'
 import { writeStatusFor } from '../agentStatus.js'
 import { t } from '../i18n.js'
+import { plannedStudyNote, startStudyNote } from '../studyNotes.js'
 import { WorkbenchError } from '../workbench.js'
 import { startOk } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
@@ -414,16 +415,19 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const id = newConceptMdId(lib ?? undefined, title)
     if (id !== want) throw new WorkbenchError(409, t(`파일 「concepts/${base}」(.md · 옛 .tex, 대소문자만 다른 이름 포함)이 이미 있어 만들지 않았습니다. library_search로 찾아 그 노트를 고치세요`,
       `Not created: the file "concepts/${base}" (.md or old .tex, or a name differing only in case) already exists. Find it with library_search and change that note`))
-    const { writes } = collectWrites(() => createConceptMd(lib ?? undefined, id, { title }))
+    // 공부의 장에 적어 둔 이름이면 공부 노트로 시작한다 (명세 175)
+    const planned = lib ? plannedStudyNote(lib, title) : null
+    const { writes } = collectWrites(() => (lib && planned ? startStudyNote(lib, planned, id, title) : createConceptMd(lib ?? undefined, id, { title })))
     ctx.conceptIndex()?.invalidate()
-    const changes = keepCreatedConcept(io(), store(), id, { agent: b.agent, chat: b.chat, turn: b.chat ? turnStart(b.chat) : undefined })
+    // 공부 노트의 틀은 작업 노트처럼 검토에 올리지 않는다
+    const changes = planned ? 0 : keepCreatedConcept(io(), store(), id, { agent: b.agent, chat: b.chat, turn: b.chat ? turnStart(b.chat) : undefined })
     const file = noteFile(lib ?? undefined, id)
     const top = opts.agentCommits === false ? null : await repoTopOf(file, lib ?? undefined)
     if (top) void commitAgentWrite(top, writes, b.agent, `new concept ${title}`).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
     const target: EditTarget = { kind: 'concept', id }
     if (b.chat) noteMadeBy(registry, target, b.chat)
     await notify(target)
-    return { ok: true, id, hash: readConceptMd(lib ?? undefined, id).hash, changes, key: targetKey(target) }
+    return { ok: true, id, hash: readConceptMd(lib ?? undefined, id).hash, changes, key: targetKey(target), ...(planned && { study: planned.study }) }
   })
 
   /** 제안 목록 (11/16 시안 2절 ②). scope = 프로젝트 id · library(개념노트) · 노트 key */

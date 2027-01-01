@@ -13,7 +13,8 @@ summary:
   ko: 작업(옛 이름 「맡긴 일」 · 「완료 조건이 있는 지시」)은 파일 하나가 보고서입니다. 에이전트가 앱 밖에서 일하며 「지금」 줄을 덮어쓰고, 사용자는 작업 목록에서 작업을 열어 승인 · 의견 보내기 · 멈춤 · 폐기를 고릅니다.
   en: A task (formerly a "delegated task" or an "instruction with a done condition") is one file, and that file is its report. The agent works outside the app and overwrites the "Now" line, and the user opens it from the list of tasks and chooses approve, send comment, blocked or drop.
 code:
-  - apps/web/src/CanonDialog.tsx
+  - apps/web/src/canon.tsx
+  - apps/web/src/MoveNotes.tsx
   - apps/web/src/AgentCanonCard.tsx
   - apps/server/src/canon.ts
   - apps/server/src/agentCanonCard.ts

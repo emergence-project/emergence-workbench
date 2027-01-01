@@ -13,6 +13,7 @@ import { TitleText } from './parts/cardParts'
 import { Banner } from './parts/Banner'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { cx } from './parts/cx'
+import { LinkChip } from './parts/LinkChip'
 import { MoreMenu } from './parts/MoreMenu'
 import { Tag } from './parts/Tag'
 import { usePhone } from './phoneLayout'
@@ -30,7 +31,8 @@ import { AboutView, askAgent, ChapterView, ItemRow, PlanView, RefsView, type Top
 import { ProblemDialog, ProblemsView, problemMenu, type ProblemActs } from './StudyProblems'
 import { reviewRun, solveRun, SolveView, withAdded, type Run } from './StudySolve'
 import { SolveDock, SolvePanel, useSolveTalk } from './StudySolveTalk'
-import { chapterBody, chapterName, dayName, dueLeft, dueName, groupsOf, itemsOf, lastOf, laterOf, nowIndex, whyOf, type ChapterBody, type Group } from './studyModel'
+import { chapterBody, chapterName, dayName, dueLeft, dueName, groupsOf, itemsOf, lastOf, laterOf, nowIndex, polishSay, whyOf, type ChapterBody, type Group } from './studyModel'
+import { noteRoute } from './studyNote'
 
 const FOLD_KEY = 'rw-study-top-folded'
 const VIEW_NAME: Record<StudyView, string> = { about: t('주제 설명', 'About this topic'), refs: t('참고 자료', 'References'), plan: t('읽을 것과 할 일', 'Reading and to-dos'), quiz: t('문제와 복습', 'Problems and review'), solve: t('문제 풀기', 'Solve problems'), outline: t('목차 조율', 'Adjust the outline') }
@@ -260,8 +262,11 @@ function Outline({ book, groups, at, sel, acts, due, tuning, onEdit }: { book: S
               <b title={g.name}>{g.name ? `${gi + 1}. ${g.name}` : t('과목 없음', 'No part')}</b><span className="st-n">{g.chapters.filter((x) => x.c.state === '끝').length}/{g.chapters.length}</span></button>}
             {shown && g.chapters.map(({ c, at: i, no }) => (
               <button key={i} type="button" className={cx('st-row', many && 'in', sel === i && 'on')} aria-current={sel === i ? 'page' : undefined} title={c.title} data-ui="장 줄" data-ui-item={c.title} onClick={() => acts.open(i)}>
-                <Mark state={c.state} /><span className="st-title"><TitleText text={chapterName(c.title, no)} /></span>{c.state === '끝' && lastOf([c]) && <span className="st-n">{dayName(lastOf([c])!)}</span>}</button>))}
+                <Mark state={c.state} /><span className="st-title"><TitleText text={chapterName(c.title, no)} /></span>{c.concepts.some((n) => n.studying) && <span className="st-n" data-ui="다듬는 중">{polishSay(c.concepts.filter((n) => n.studying).length)}</span>}{c.state === '끝' && lastOf([c]) && <span className="st-n">{dayName(lastOf([c])!)}</span>}</button>))}
           </div> })}
+        {/* 장의 목록에서 뺀 공부 노트: 지식에도 없으므로 여기서만 찾는다 (명세 175) */}
+        {!!book.loose?.length && <div className="st-loose" data-ui="장에 없는 공부 노트"><span className="st-cap">{t('장에 없는 공부 노트', 'Study notes in no chapter')}</span>
+          <div className="st-chips">{book.loose.map((n) => <LinkChip key={n.id} kind="draft" title={n.title} onClick={() => go(noteRoute(n.id, book.id))}>{n.title}</LinkChip>)}</div></div>}
       </div>
       {book.chapters.length > 0 && <footer className="st-outline-f">{tuning === 'card' && <span className="turn-dot" aria-hidden />}<Button sm data-ui="목차 조율" disabled={acts.busy} onClick={acts.tune}>{tuning === 'card' ? t('목차 제안 보기', 'See the proposal') : tuning ? t('목차 조율 이어서 하기', 'Continue adjusting') : t('에이전트와 목차 조율', 'Adjust with an agent')}</Button></footer>}
     </nav>

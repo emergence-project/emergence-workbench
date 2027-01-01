@@ -35,12 +35,13 @@
 //   - figure-source.mjs: 그림 원본과 작업물을 고치는 사이 파일이 바뀌면 덮지 않고 「다시 읽기」를 보이는지, 고친 svg · tikz가 그 그림을 넣은 노트에 보이는지, 「새 tikz 그림」이 틀로 파일을 만들고 수정 창을 여는지 (명세 92, 12/29)
 //   - output-edits.mjs: 작업물 탭의 「보기」에서 파일이 바뀌지 않고, 표의 칸과 svg의 레전드 · 제목을 고치면 그것만 바뀌고, 노트에 넣은 그림이 보이고, 댓글이 위치와 함께 대화로만 가는지 (명세 122, 12/29)
 //   - app-box.mjs: 앱 개발 대화의 격리를 켤 수 없으면 단추 대신 이유가, 켜다 실패하면 껐다는 말과 다시 이을 것이 보이는지 (명세 134, 12/29)
-//   - doc-edits.mjs: 앱 문서의 편집기에서 보기 셋이 모두 듣고, 쓰던 글이 저장할 때까지 남고, 저장소에 적히는 말을 쓰는 칸마다 공개된다는 말이 보이는지 (명세 133, 12/29)
+//   - doc-edits.mjs: 앱 문서의 편집기에서 보기 셋이 모두 듣고, 쓰던 글이 저장할 때까지 남고, 말을 쓰는 칸마다 그 말이 공개되는지 아닌지가 보이는지 (명세 133, 12/29 · 12/31)
 //   - side-chats.mjs: 오른쪽 에이전트 칸의 찾기가 모든 곳의 대화와 보관함을 제목과 글로 찾고, 다른 곳의 대화가 화면을 옮기지 않고 그 칸에서 열리는지 (12/28)
 //   - task-doc-check.mjs: 작업 문서(명세 107)에서 1절 확인 · 판정 · 의견 · 닫기가 저장되고, 부딪히면 적은 글이 남는지. 예제의 형식 2 쓰기를 켜므로 맨 끝에 둔다
 //   - verification-check.mjs: 기계 검증(명세 123)의 세부정보에서 한 판정과 작업에서 한 판정이 서로 보이는지, 노트의 블록 띠에 상태가 보이는지. 확장을 켜므로 맨 끝
 //   - paper-cards.mjs: 논문 카드의 「묶지 않음」이 다시 열어도 남고, 「＋ 분류」로 붙인 논문이 그 분야로 옮겨 가고, 폰 폭에서 카드와 칩이 넘치지 않는지 (명세 153, 12/28). 분류가 있는 예제로 서버를 따로 켠다
 //   - phone-link.mjs: 폰에서 연 앱이 컴퓨터에 닿지 않을 때 다시 잇는 쪽을 보이고 저절로 돌아오는지, 죽은 실시간 연결을 새로 잇는지, 눕힌 폰 · 노치 · 자판에서 단추가 가리지 않는지 (12/29)
+//   - phone-keyboard.mjs: 화면을 줄이지 않고 덮는 자판(iOS 27.3 전의 사파리)에서 메모 시트의 저장 단추와, 대화가 딸린 그림 창의 닫기 · 입력란이 자판 위에 보이는지 (1/1)
 //   실패한 사례는 그 순간의 그림을 shots/<검사 이름>/<사례>.png에 남긴다. 사례 하나만: RW_TEST_CASE=<사례 이름>.
 //   pnpm shots와 같게: 화면을 먼저 빌드하고(SHOTS_SKIP_BUILD=1이면 건너뜀), 브라우저는 CHROMIUM_PATH, 실제 저장소 · ~/.config는 쓰지 않는다.
 import { spawn } from 'node:child_process'
@@ -97,7 +98,7 @@ async function check(sample, env, names) {
 }
 
 // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
-const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'screen-quiz', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'study-quiz', 'study-solve', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'task-doc-check', 'library-places', 'verification-check'])
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'screen-quiz', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'study-quiz', 'study-solve', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'phone-keyboard', 'task-doc-check', 'library-places', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 // 폰의 이름으로 들어온 요청을 받는 예제

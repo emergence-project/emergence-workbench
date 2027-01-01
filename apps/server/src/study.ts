@@ -10,6 +10,7 @@ import { parseBib, type BibEntry } from './materials.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { listTrashIn, restoreFiles, trashFiles, type TrashedNote } from './noteTrash.js'
 import { followChapters, lastTry, problemsFile } from './studyProblems.js'
+import { STUDY_ID as ID, studyDir as dir, studyIds } from './studyIds.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 import { t } from './i18n.js'
 
@@ -20,10 +21,8 @@ import { t } from './i18n.js'
  * 앱이 모르는 칸은 extra에 담아 두었다가 그대로 다시 적는다 (명세 181 C15).
  */
 
-const ID = /^[a-z0-9][a-z0-9-]{0,80}$/
 const BIB_KEY = /^[A-Za-z0-9][A-Za-z0-9_:.+-]{0,120}$/
 
-const dir = (lib: string) => path.join(lib, 'study')
 const fileOf = (lib: string, id: string) => {
   if (!ID.test(id)) throw new WorkbenchError(400, t('공부 id는 영문 소문자 · 숫자 · 하이픈입니다', 'Study IDs use lowercase letters, digits and hyphens'))
   return path.join(dir(lib), `${id}.yaml`)
@@ -137,21 +136,43 @@ export function listStudy(lib: string | undefined, rows?: (ids: string[]) => Con
   const files = fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith('.yaml') && ID.test(f.slice(0, -5))) : []
   const raw = files.map((f) => { const id = f.slice(0, -5); return { id, b: parseStudy(fs.readFileSync(path.join(d, f), 'utf8'), id) } })
   // 색인을 주지 않으면(책 id만 볼 때) 없는 노트를 세지 않는다
-  const have = rows && new Set(rows([...new Set(raw.flatMap(({ b }) => b.chapters.flatMap((c) => c.concepts.map((x) => x.id))))]).map((r) => r.id))
+  const have = rows && new Map(rows([...new Set(raw.flatMap(({ b }) => b.chapters.flatMap((c) => c.concepts.map((x) => x.id))))]).map((r) => [r.id, r]))
+  const polishing = (b: RawBook) => new Set(b.chapters.flatMap((c) => c.concepts.map((x) => x.id)).filter((id) => have?.get(id)?.studyNote)).size
   const books = raw.map(({ id, b }): StudyBookRow => ({ id, title: b.title, kind: b.kind, ...(b.summary && { summary: b.summary }), ...(b.due && { due: b.due }),
     chapters: b.chapters.length, done: b.chapters.filter((c) => c.state === '끝').length,
     parts: b.chapters.map((c) => ({ title: c.title, state: c.state, days: c.days, ...(c.goals[0] && { goal: c.goals[0] }), notes: c.concepts.length,
-      todo: c.do.filter((x) => !x.done).map((x) => x.text), missing: have ? c.concepts.filter((x) => !have.has(x.id)).map((x) => ({ id: x.id, title: planTitle(x.id) })) : [] })), todo: b.do.filter((x) => !x.done).map((x) => x.text), ...(b.archived && { archived: b.archived }), ...reviewed(lib, id) }))
+      todo: c.do.filter((x) => !x.done).map((x) => x.text), missing: have ? c.concepts.filter((x) => !have.has(x.id)).map((x) => ({ id: x.id, title: planTitle(x.id) })) : [] })), todo: b.do.filter((x) => !x.done).map((x) => x.text), ...(polishing(b) && { polishing: polishing(b) }), ...(b.archived && { archived: b.archived }), ...reviewed(lib, id) }))
   return { enabled: true, books: books.sort((a, b) => a.title.localeCompare(b.title)) }
 }
 
-export function readStudy(lib: string | undefined, id: string, rows: (ids: string[]) => ConceptRow[]): StudyBook {
+/** 주제마다 장의 과목과 적힌 노트 (명세 175). 색인 없이 파일만 읽는다 */
+export interface StudyPlan { id: string; title: string; archived: boolean; chapters: { group?: string; concepts: string[] }[] }
+export function studyPlans(lib: string): StudyPlan[] {
+  return [...studyIds(lib)].map((id): StudyPlan => {
+    const b = parseStudy(fs.readFileSync(fileOf(lib, id), 'utf8'), id)
+    return { id, title: b.title, archived: !!b.archived, chapters: b.chapters.map((c) => ({ ...(c.group && { group: c.group }), concepts: c.concepts.map((x) => x.id) })) }
+  }).sort((a, b) => a.title.localeCompare(b.title))
+}
+/** 장에 적힌 노트의 id를 바꾼다: 새 노트의 id가 적어 둔 것과 다르거나, 같은 이름의 노트가 이미 있을 때. 체크와 모르는 칸은 남는다 */
+export function renameStudyConcept(lib: string | undefined, id: string, from: string, to: string): void {
+  const { file, b } = openStudy(lib, id)
+  for (const c of b.chapters) c.concepts = c.concepts.some((x) => x.id === to) ? c.concepts.filter((x) => x.id !== from) : c.concepts.map((x) => (x.id === from ? { ...x, id: to } : x))
+  writeAtomic(file, dump(b))
+}
+/** 이 노트를 적은 장마다 체크를 켠다 (공부 노트를 개념노트로 옮겼을 때). 새로 켠 장에는 공부한 날도 적는다 */
+export function tickStudyConcept(lib: string | undefined, id: string, concept: string): void {
+  const { file, b } = openStudy(lib, id)
+  for (const c of b.chapters) for (const x of c.concepts) if (x.id === concept && !x.done) { x.done = true; studiedToday(c) }
+  writeAtomic(file, dump(b))
+}export function readStudy(lib: string | undefined, id: string, rows: (ids: string[]) => ConceptRow[], polishing: (id: string) => ConceptRow[] = () => []): StudyBook {
   const file = fileOf(needLib(lib), id)
   if (!fs.existsSync(file)) throw noTopic()
   const text = fs.readFileSync(file, 'utf8')
   const b = parseStudy(text, id)
   const all = [...new Set(b.chapters.flatMap((c) => c.concepts.map((x) => x.id)))]
   const found = new Map(rows(all).map((r) => [r.id, r]))
+  // 장의 목록에서 뺀 공부 노트: 지식에도 없으므로 여기서 보이지 않으면 찾을 길이 없다
+  const loose = polishing(id).filter((r) => !all.includes(r.id)).map((r) => ({ id: r.id, title: r.title }))
   const bibFile = path.join(needLib(lib), 'references.bib')
   // 옛 파일의 출처는 맨 앞의 주교재로 보인다. 사람이 참고 자료를 고칠 때 refs로 옮겨 적는다
   const refs = b.source && !b.refs.some((r) => r.key === b.source) ? [{ key: b.source, use: STUDY_MAIN_REF }, ...b.refs] : b.refs
@@ -168,8 +189,9 @@ export function readStudy(lib: string | undefined, id: string, rows: (ids: strin
     refs: refs.map(refRow), read: b.read.map(readRow), do: b.do.map(todoRow), ...(b.archived && { archived: b.archived }), hash: hashOf(text),
     chapters: b.chapters.map(({ extra: _, ...c }) => ({ ...c, read: c.read.map(readRow), do: c.do.map(todoRow), concepts: c.concepts.map(({ id: cid, done }) => {
       const r = found.get(cid)
-      return { id: cid, title: r?.title ?? planTitle(cid), checked: r?.checked ?? 'none', missing: !r, done, ...(r?.unfinished.includes(EMPTY_NOTE) && { empty: true as const }) }
+      return { id: cid, title: r?.title ?? planTitle(cid), checked: r?.checked ?? 'none', missing: !r, done, ...(r?.unfinished.includes(EMPTY_NOTE) && { empty: true as const }), ...(r?.studyNote && { studying: true as const }) }
     }) })),
+    ...(loose.length && { loose }),
   }
 }
 
@@ -273,13 +295,14 @@ function carryOver(before: RawChapter[], after: { c: RawChapter; was?: number }[
   })
 }
 
-const openStudy = (lib: string | undefined, id: string) => {
-  const file = fileOf(needLib(lib), id)
+/** 고치려고 연다: 없는 주제와 형식이 깨진 파일은 거절한다 */
+export const openStudy = (lib: string | undefined, id: string) => {
+  const root = needLib(lib), file = fileOf(root, id)
   if (!fs.existsSync(file)) throw noTopic()
   const text = fs.readFileSync(file, 'utf8')
   // 읽지 못한 파일을 빈 주제로 덮어쓰지 않는다
   if (YAML.parseDocument(text).errors.length) throw new WorkbenchError(409, t('파일의 형식이 잘못되어 고칠 수 없습니다', 'The file has a format error and cannot be edited'))
-  return { file, text, b: parseStudy(text, id) }
+  return { root, file, text, b: parseStudy(text, id) }
 }
 
 /** 읽지 못한 날짜는 모르는 칸(extra)으로 남아 있다. 새 날짜를 적으면 그것을 버려야 새 값이 보인다 */

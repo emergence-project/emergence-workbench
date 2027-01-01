@@ -11,7 +11,7 @@ export type EditArgs = { baseHash: string; edits: unknown; info?: unknown; infoR
 
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const Renamed = z.object({ hash: z.string() })
-const Created = z.object({ id: z.string(), hash: z.string() })
+const Created = z.object({ id: z.string(), hash: z.string(), study: z.string().optional() })
 const Written = z.object({ hash: z.string(), changes: z.number(), suggested: z.number().optional(), replaced: z.number().optional(), fixed: z.number().optional() })
 
 /** note_edit · concept_edit가 함께 쓰는 고침 칸 */
@@ -44,7 +44,7 @@ export function registerConceptEdit(server: McpServer, o: {
   const who = () => ({ agent: agentOf(server.server.getClientVersion()?.name), chat })
   server.registerTool('concept_edit', {
     title: 'Edit concept note',
-    description: 'Change a concept note: its body by exact text replacement (edits), its info in the front matter (info: subjects, aliases, related, sources, scope), or its name (title). Never edit the front matter in the file: such a change skips the user\'s review. Read it first with concept_read and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. New text is never written at once, not even in an unchecked note or an empty one: the app keeps it as suggestions, one card per property (its number or bold name, statement, equations and proof together), definition or example, and the user reads and approves them one by one. So give each property its own number or bold name, end a proof with ∎, and number the properties in the order they should stand; the app keeps that order whatever the user approves first. concept_read shows only what is approved. Sending the same name again replaces that card. Mark a small, certain fix with small: true. In a note the user has checked (checked: ok or changed) and in a locked note nothing is written: every edit is kept as a suggestion.',
+    description: 'Change a concept note: its body by exact text replacement (edits), its info in the front matter (info: subjects, aliases, related, sources, scope), or its name (title). Never edit the front matter in the file: such a change skips the user\'s review. Read it first with concept_read and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. New text is never written at once, not even in an unchecked note or an empty one: the app keeps it as suggestions, one card per property (its number or bold name, statement, equations and proof together), definition or example, and the user reads and approves them one by one. So give each property its own number or bold name, end a proof with ∎, and number the properties in the order they should stand; the app keeps that order whatever the user approves first. concept_read shows only what is approved. Sending the same name again replaces that card. Mark a small, certain fix with small: true. In a note the user has checked (checked: ok or changed) and in a locked note nothing is written: every edit is kept as a suggestion. Exception: in a study note (concept_read shows meta.studyNote) new text and your own paragraphs are written at once; only paragraphs the user wrote become suggestions.',
     inputSchema: { id: z.string().describe('Concept note id'), baseHash: z.string().describe('hash from concept_read'), edits: NOTE_EDITS.optional(), summary: EDIT_SUMMARY,
       info: z.object({
         subjects: z.array(z.string()).max(3).optional().describe('1-3 subject ids from subjects.yaml, the main one first; an id outside the tree is refused'),
@@ -77,6 +77,7 @@ export function registerConceptEdit(server: McpServer, o: {
     const r = await post('/api/agent-edits/new-concept', { title, ...who() })
     if (!r.ok) return r.error
     const made = Created.parse(r.body)
+    if (made.study) return text(`Created study note ${made.id} (hash ${made.hash}): a chapter of the study "${made.study}" lists it. Fill it with concept_edit using this hash as baseHash; new text is written at once. Only the user moves it into the knowledge library.`)
     return text(`Created concept note ${made.id} (hash ${made.hash}). Its template awaits the user's review in the app. Fill it with concept_edit using this hash as baseHash.`)
   })
 }

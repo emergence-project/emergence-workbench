@@ -510,7 +510,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }), undefined, () => githubScope(opts))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
   const password = opts.appPassword ?? new AppPassword(opts.configDir)
-  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account, password }
+  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account, password, askDevices: (m) => sockets.sendRelays(JSON.stringify(m)) }
   registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
   registerAppPassword(app, ctx) // 다른 문(preHandler)보다 먼저: 앱 비밀번호를 확인하고 요청 몸에서 뺀다
   // 대화를 서버에서 (3단계): 대화 라우트보다 먼저 걸어, 서버로 정한 컴퓨터가 있으면 대화 요청을 그리로 넘긴다

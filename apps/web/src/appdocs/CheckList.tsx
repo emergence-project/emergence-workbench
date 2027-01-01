@@ -62,7 +62,7 @@ function Line({ model, path, c, can, here }: { model: DocsModel; path: string; c
     {picked && <div className="ad-line-sub" data-ui="고른 것">{c.confirmed ? `${t('확인함', 'Checked')} · ${c.confirmed}` : `${t('아님', 'Not right')}: ${c.rejected}`}</div>}
     {no && <>
       <ComposeBox focus fieldUi="아님 이유" value={words} onChange={setWords} placeholder={t('무엇이 다른지 한 줄', 'What is different, in one line')} onCancel={() => setNo(false)} send={{ onSend: () => void reject(), disabled: busy || !words.trim(), ui: '아님 보내기' }} />
-      <PublicNote />
+      <PublicNote>{t('이 글은 공개되지 않습니다. 공개 명세에는 날짜와 「다름」만 적힙니다. 앱 안의 맡은 대화만 이 글을 받고, 앱 밖 에이전트에게는 가지 않습니다.', 'These words are not made public. The public spec shows only the date and that it differs. Only the conversation in the app that holds the work gets these words, not an agent outside the app.')}</PublicNote>
     </>}
     <div className="ad-btns">
       {can && sayPath && <><SayButton path={sayPath} at={{ item: c.id, part: t('확인할 것', 'To check'), quote: `${c.id}. ${c.text}`.slice(0, 160) }} /><span className="sp" /></>}

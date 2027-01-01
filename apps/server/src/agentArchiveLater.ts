@@ -1,12 +1,13 @@
 // 일하는 중인 대화를 「끝나면 보관」으로 고르기 (할 일 101, 12/25 사용자 결정): 도는 일이 다 끝나면 앱이 보관함에 넣는다.
 import type { Chat } from '@rw/core/contract/agentChats'
+import { confirmStarts } from '@rw/core/contract/agentConfirm'
 import { pendingAlarm } from './agentAlarm.js'
 import { LIVE, rowOf, wireOf, type Stored } from './agentChatsBase.js'
 import { ConfirmChats } from './agentConfirmCard.js'
 import { pendingWait } from './agentJobs.js'
 
 /** 앱이 확정을 하는 중이거나, 그 결과를 아직 대화에 전하지 않았는가: 보관하면 결과가 대화에 오지 않는다 (agentConfirmCard.ts) */
-const confirming = (c: Stored): boolean => c.items.some((x) => x.kind === 'confirm' && (x.answer === 'confirm' || x.answer === 'pr') && !x.told)
+const confirming = (c: Stored): boolean => c.items.some((x) => x.kind === 'confirm' && confirmStarts(x.answer) && !x.told)
 /** 아직 할 일이 남았는가: 도는 차례 · 백그라운드 명령 · 다음에 보낼 말 · 확인 예약 · 저절로 이어 갈 일(한도 · 계정 옮기기, 보관하면 지워진다) · 도는 확정 */
 const working = (c: Stored): boolean => LIVE.has(c.state) || !!c.tasks || !!c.pending?.length || !!pendingAlarm(c) || !!pendingWait(c) || !!c.wrap || confirming(c)
 

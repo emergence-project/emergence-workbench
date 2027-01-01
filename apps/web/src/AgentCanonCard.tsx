@@ -9,7 +9,7 @@ import { canonApi, ConflictError, type CanonCard as CanonCardItem, type ChatItem
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { AskBox, AskHead } from './AgentAskParts'
 import { errorOf } from './AgentChatParts'
-import { TopicPick, useCanonRefresh } from './CanonDialog'
+import { MOVE_REVIEWED, TopicPick, useCanonRefresh } from './canon'
 import { t } from './i18n'
 import { CardLabel } from './parts/Card'
 import { Facts } from './parts/Facts'
@@ -58,7 +58,7 @@ export function CanonCard({ chat, it, dock, pager, onNote }: { chat: string; it:
     void canonApi.answer(chat, answer === 'move' ? { card: it.id, answer, topic } : { card: it.id, answer }).then((c) => {
       client.setQueryData(qk.agentChat(chat), c); refresh()
     }).catch((e: unknown) => setWarn(e instanceof ConflictError
-      ? t('카드가 열린 뒤 본문이 바뀌어 옮기지 않았습니다. 노트를 다시 읽고, 노트의 ⋯ 「정본으로 옮기기…」로 옮겨 주세요', 'Not moved: the text changed after this card opened. Read the note again, then use "Move to canon…" in its ⋯ menu')
+      ? t('카드가 열린 뒤 본문이 바뀌어 옮기지 않았습니다. 노트를 다시 읽고, 노트의 ⋯ 「옮기기…」에서 「옮기고 확인함」으로 옮겨 주세요', 'Not moved: the text changed after this card opened. Read the note again, then use "Move…" in its ⋯ menu and press "Move and mark reviewed"')
       : errorOf(e))).finally(() => setBusy(false))
   }
   const open = (file: string, title: string) => <TextButton inherit type="button" className="in-text" onClick={() => go({ page: 'part', rid: it.rid, file })}>{title}</TextButton>
@@ -76,7 +76,7 @@ export function CanonCard({ chat, it, dock, pager, onNote }: { chat: string; it:
       </AskBox>
       {warn && <p className="error-text ac-info-warn" role="alert" data-ui="정본 후보 카드 알림">{warn}</p>}
       <Choices busy={busy} choices={[
-        { label: t('옮기고 확인함', 'Move and mark reviewed'), ui: '옮기고 확인함', disabled: !topic, run: () => tell('move') },
+        { label: MOVE_REVIEWED(), ui: '옮기고 확인함', disabled: !topic, run: () => tell('move') },
         ...(it.same ? [{ label: t('있는 정본에 합치기', 'Merge into that note'), ui: '있는 정본에 합치기', run: () => tell('merge') }] : []),
         { label: t('옮기지 않기', 'Do not move'), ui: '정본으로 옮기지 않기', run: () => tell('drop') },
       ]} />

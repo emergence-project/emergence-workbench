@@ -4,12 +4,33 @@
  * 답했는지는 언제나 공개 글이 정한다: 개인 저장소는 원문만 채우므로, 승인과 합치기의 판정은 이 파일과 상관없다.
  */
 import { editLines, oneLineWords, privateIn, sectionRanges } from './doc-edit.js'
-import { questionLines, specFrontMatter, specSection, TALK_SET, TALK_WAIT, unfenced, type AskOption, type SpecQuestion } from './spec-doc.mjs'
+import { questionLines, specFrontMatter, specSection, TALK_SET, TALK_WAIT, unfenced, type AskOption, type SpecCondition, type SpecQuestion } from './spec-doc.mjs'
+import { JUDGE_SET, type SpecJudgment } from './spec-progress.mjs'
 
 export const waitLine = (id: string) => `- ${id}. ${TALK_WAIT}`
 
-/** 개인 저장소에 둔 물음 하나. answers의 at이 가장 늦은 것이 지금의 답이다. by = 물은 대화 */
-export interface TalkEntry { text: string; by?: string | undefined; background?: string | undefined; multi?: boolean | undefined; recommended?: string[] | undefined; options: AskOption[]; answers: { at: string; day: string; words: string }[] }
+/**
+ * 개인 저장소에 둔 물음 하나. answers의 at이 가장 늦은 것이 지금의 답이다. by = 물은 대화.
+ * 「아님」의 이유(#C1)와 다르게 정한 말(#J1)도 같은 꼴이다: text는 그 조건이나 판단의 글이고, 말이 answers에 쌓인다. n = 같은 날 그 판단을 다르게 정한 것이 몇째인가 (없으면 첫째)
+ */
+export interface TalkEntry { text: string; by?: string | undefined; background?: string | undefined; multi?: boolean | undefined; recommended?: string[] | undefined; options: AskOption[]; answers: { at: string; day: string; words: string; n?: number | undefined }[] }
+
+/** 「아님」을 누르면 공개 명세의 `아님: 날짜 · ` 뒤에 적는 말. 이유는 개인 저장소에 있다 */
+export const REJECT_SET = '다름'
+const wordsOn = (talk: TalkEntry | undefined, day: string, n = 1) => talk?.answers.filter((a) => a.day === day && (a.n ?? 1) === n).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).at(-1)?.words
+/** 공개 글에서 읽은 조건에 「아님」의 이유를 채운다. 그 전에 공개 글에 적은 이유는 그대로다 */
+export function withReason<C extends Pick<SpecCondition, 'id' | 'rejected'>>(c: C, entry: (id: string) => TalkEntry | undefined): C {
+  const day = c.rejected?.endsWith(` · ${REJECT_SET}`) ? c.rejected.slice(0, 10) : null, words = day && wordsOn(entry(c.id), day)
+  return words ? { ...c, rejected: `${day} · ${words}` } : c
+}
+/** 그 날 그 판단을 다르게 정한 줄의 수 (JUDGE_SET으로 적은 것만) */
+export const judgedOnDay = (j: Pick<SpecJudgment, 'changed'>, day: string): number => j.changed.filter((c) => c.on === day && c.words === JUDGE_SET).length
+/** 공개 글에서 읽은 판단에 다르게 정한 말을 채운다. 되돌린 뒤 다시 정해도 줄과 말이 어긋나지 않게 같은 날의 몇째 줄인지로 찾는다. 결과는 에이전트가 적은 말이라 사용자의 말 자리에 넣지 않는다 */
+export function withJudged<J extends SpecJudgment>(j: J, entry: (id: string) => TalkEntry | undefined): J {
+  if (!j.changed.some((c) => c.words === JUDGE_SET)) return j
+  const talk = entry(j.id)
+  return { ...j, changed: j.changed.map((c, i, all) => (c.words === JUDGE_SET ? { ...c, words: wordsOn(talk, c.on, judgedOnDay({ changed: all.slice(0, i + 1) }, c.on)) ?? c.words } : c)) }
+}
 
 /** 공개 글에서 읽은 물음에 원문을 채운다. 토의를 떼어 둔 물음이 아니면 그대로다 */
 export function withTalk(q: SpecQuestion, talk: TalkEntry | undefined): SpecQuestion {

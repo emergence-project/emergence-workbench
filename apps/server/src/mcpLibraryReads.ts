@@ -79,8 +79,11 @@ const chapterLine = (b: StudyBook, i: number) => `${i + 1}. ${b.chapters[i]?.gro
 const box = (done: boolean) => (done ? '- [x]' : '- [ ]')
 const doneOf = (l: { done: boolean }[]) => `${l.filter((x) => x.done).length}/${l.length} done`
 
-/** 개념노트 상태 넷: 없음 → 빈 틀 → 확인함 → 그 밖은 초안 (확인 뒤 바뀐 것도 초안이고 그렇다고 적는다) */
-const noteState = (c: StudyConcept) => (c.missing ? 'missing' : c.empty ? 'empty' : c.checked === 'ok' ? 'checked' : 'draft')
+/** 라이브러리 찾기에서 공부 노트에 붙는 말 (명세 175) */
+export const STUDY_NOTE_STATE = 'study note, not reviewed'
+
+/** 노트 상태: 공부 노트(공부에서 다듬는 중, 명세 175)가 아니면 넷: 없음 → 빈 틀 → 확인함 → 그 밖은 초안 (확인 뒤 바뀐 것도 초안이고 그렇다고 적는다) */
+const noteState = (c: StudyConcept) => (c.missing ? 'missing' : c.studying ? 'study note' : c.empty ? 'empty' : c.checked === 'ok' ? 'checked' : 'draft')
 
 function readLine(r: StudyRead): string {
   const at = r.at ? `, ${r.at}` : ''
@@ -105,7 +108,7 @@ export function studyChapterText(b: StudyBook, i: number, problems: readonly Stu
     ...part(`Read (${doneOf(read)})`, read.map(readLine)),
     ...part(`Do (${doneOf(c.do)})`, c.do.map((d) => `${box(d.done)} ${d.text}`)),
     ...part(`Outputs made for this chapter (${made.length})`, made),
-    ...part(`Concept notes (${c.concepts.length}: missing ${n('missing')} · empty ${n('empty')} · draft ${n('draft')} · checked ${n('checked')})`,
+    ...part(`Notes (${c.concepts.length}: missing ${n('missing')} · study note ${n('study note')} · empty ${n('empty')} · draft ${n('draft')} · checked ${n('checked')})`,
       c.concepts.map((x, j) => `${box(x.done)} ${x.id}: ${states[j]}${states[j] === 'draft' && x.checked === 'changed' ? ' (changed after the user checked it)' : ''}`)),
     ...part(`Problems for this chapter (${problems.length})`, problems.map(problemLine)),
   ].join('\n')

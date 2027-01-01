@@ -71,7 +71,9 @@ export const EditBundleDecided = z.object({ review: EditReview.nullable(), kept:
 /** POST /agent-edits/write. suggested = 쓰지 않고 제안으로 둔 곳의 수 (내 문단 11/16, 확인한 노트 · 잠긴 노트 명세 136), replaced = 그 제안이 갈음한 같은 대화의 새 문단 제안의 수 (12/27), fixed = 바로 고친 작은 실수의 수, movedTo = 옛 경로로 불렀을 때 노트의 지금 경로 */
 export const AgentWritten = z.object({ ok: z.literal(true), hash: z.string(), changes: z.number(), suggested: z.number().optional(), replaced: z.number().optional(), fixed: z.number().optional(), key: z.string(), movedTo: z.string().optional() }).strict()
 /** POST /agent-edits/new-concept: 에이전트가 만든 새 개념노트 (concept_new, 12/25). changes = 수정 검토에 올린 틀의 바뀐 곳 수 */
-export const AgentConceptCreated = z.object({ ok: z.literal(true), id: z.string(), hash: z.string(), changes: z.number(), key: z.string() }).strict()
+export const AgentConceptCreated = z.object({ ok: z.literal(true), id: z.string(), hash: z.string(), changes: z.number(), key: z.string(),
+  /** 공부의 장에 적어 둔 이름이라 공부 노트로 만들었다 (명세 175) */
+  study: z.string().optional() }).strict()
 /** POST /agent-edits/discuss: 묻기를 남긴 뒤의 검토와 그 노트의 기록 파일 (답은 나중에 덧붙는다) */
 export const EditDiscussed = z.object({ review: EditReview, file: CommentFile }).strict()
 /** GET /agent-edits/note-chats?key=: 이 노트를 만든 대화와, 댓글로 연 대화 (12/28). 화면이 처음 받을 대화를 정하는 데 쓴다 (commentTo.ts). 기록이 없으면 빈 칸 */

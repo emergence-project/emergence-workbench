@@ -61,10 +61,13 @@ function TurnRow({ r, chat, onPick }: { r: BoardRow; chat: string; onPick?(): vo
   )
 }
 
+/** 「내 차례」의 줄 수: 이 대화 자신의 답할 카드 한 줄 + 맡긴 대화 중 사용자를 기다리는 줄. 패널의 배지와 오른쪽 레일 단추의 수(AgentChatInfo.tsx)가 같이 쓴다 */
+export const turnCount = (chat: Chat, rows: readonly BoardRow[]): number => boardCounts(rows).turn + (hasTurn(chat) ? 1 : 0)
+
 /** 내 차례: 이 대화가 답을 기다리는 카드 한 줄과, 맡긴 대화 중 사용자를 기다리는 줄. 배지는 줄 수 */
 export function TurnSection({ chat, rows, onPick }: { chat: Chat; rows: BoardRow[]; onPick?(): void }) {
   const mine = dockCards(chat.items), turn = rows.filter((r) => r.group === 'turn')
-  const n = turn.length + (mine.length ? 1 : 0)
+  const n = turnCount(chat, rows)
   if (!n) return null
   const own = mine[0]
   return (

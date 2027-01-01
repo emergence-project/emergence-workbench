@@ -20,6 +20,7 @@ import { qk } from './queries'
 import { RefChips } from './RefsField'
 import { go } from './router'
 import type { SolveTalk } from './StudySolveTalk'
+import { noteRoute } from './studyNote'
 import { chapterTag, comeBack, groupsOf, studiedAgo } from './studyModel'
 
 /**
@@ -91,7 +92,7 @@ export function SolveView({ book, data, run, phone, talk, onRun, onTry, onOpen, 
   return (
     <div className="st-detail st-solve" ref={box} tabIndex={-1} data-ui="문제 풀기">
       {head}
-      {item.kind === 'note' ? <NoteAsk key={run.at} due={item.due} where={where} onRate={async (right) => { const next = await onTry({ kind: 'note', id: item.due.id, right }); if (next) onRun((r) => step(say(r, item.due.title, 'note', right, next))) }} />
+      {item.kind === 'note' ? <NoteAsk book={book} key={run.at} due={item.due} where={where} onRate={async (right) => { const next = await onTry({ kind: 'note', id: item.due.id, right }); if (next) onRun((r) => step(say(r, item.due.title, 'note', right, next))) }} />
         : problem && <ProblemAsk key={run.at} scope={`study-solve:${book.id}`} p={problem} where={[run.rev ? kindName('problem') : '', where].filter(Boolean).join(' · ')} last={last} menu={problemMenu(problem)} now={run.now}
           onNow={(now) => onRun((r) => ({ ...r, now: { ...r.now, ...now } }))}
           onRate={async (right, mine) => {
@@ -110,9 +111,10 @@ export const kindName = (k: RunItem['kind']) => (k === 'note' ? t('노트', 'Not
 const resultName = (k: RunItem['kind'], right: boolean) => (k === 'note' ? (right ? t('기억남', 'Remembered') : t('모름', 'Forgot')) : right ? t('맞음', 'Right') : t('틀림', 'Wrong'))
 
 /** 노트 하나: 이름과 학습 목표 → 「노트 펼치기」 → 글과 하단 줄. 고르면 바로 다음으로 간다 */
-function NoteAsk({ due, where, onRate }: { due: StudyDueItem; where: string; onRate(right: boolean): Promise<void> }) {
+function NoteAsk({ book, due, where, onRate }: { book: StudyBook; due: StudyDueItem; where: string; onRate(right: boolean): Promise<void> }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false)
-  const options = useConceptRender()
+  // 다듬는 중인 공부 노트는 공부 안에서 연다 (명세 175)
+  const options = useConceptRender(), studying = book.chapters.some((c) => c.concepts.some((n) => n.id === due.id && n.studying))
   const body = useQuery({ queryKey: [...qk.library, 'study-note', due.id], queryFn: () => conceptsApi.read(due.id).then((d) => d.body), enabled: open })
   const rate = (right: boolean) => { setBusy(true); void onRate(right).finally(() => setBusy(false)) }
   // 맨 앞의 제목은 위에 이미 크게 있다
@@ -124,7 +126,7 @@ function NoteAsk({ due, where, onRate }: { due: StudyDueItem; where: string; onR
       {!open ? <>{due.cue && <p className="st-ask-cue">{t('학습 목표', 'Goal')}: {due.cue}</p>}
         <div className="st-ask-f"><span className="muted">{t('떠올려 본 뒤 펼칩니다.', 'Recall it first, then open.')}</span><span className="sp" /><Button primary data-ui="노트 펼치기" onClick={() => setOpen(true)}>{t('노트 펼치기', 'Open the note')}</Button></div></>
         : <><div className="st-ask-b md">{body.error ? <p className="st-none">{t(`읽지 못했습니다: ${body.error.message}`, `Could not read: ${body.error.message}`)}</p> : body.data === undefined ? <p className="st-none">{t('읽는 중…', 'Reading…')}</p> : <ObsidianMarkdown text={text} options={options} />}</div>
-          <div className="st-ask-f stick"><TextButton sm muted data-ui="복습 노트 열기" onClick={() => { pushRecent(due.id); go({ page: 'library', topic: due.id }) }}>{t('노트 열기', 'Go to the note')}</TextButton><span className="sp" />
+          <div className="st-ask-f stick"><TextButton sm muted data-ui="복습 노트 열기" onClick={() => { if (!studying) pushRecent(due.id); go(noteRoute(due.id, studying ? book.id : undefined)) }}>{t('노트 열기', 'Go to the note')}</TextButton><span className="sp" />
             <Button data-ui="모름" disabled={busy} onClick={() => rate(false)}>{t('모름', 'Forgot')} <small>{comeBack(1)}</small></Button>
             <Button data-ui="기억남" disabled={busy} onClick={() => rate(true)}>{t('기억남', 'Remembered')} <small>{comeBack(due.hit)}</small></Button></div></>}
     </Card>)

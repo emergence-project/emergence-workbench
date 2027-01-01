@@ -93,7 +93,8 @@ function ShellRefresh() {
   return null
 }
 
-type State = { k: 'connecting' } | { k: 'open'; cwd: string; id: string; device?: string | undefined } | { k: 'exit'; code: number } | { k: 'error'; message: string } | { k: 'closed' }
+/** open의 rid: 셸을 연 프로젝트. 지금 보는 프로젝트와 다를 수 있고, 없으면 에이전트가 읽지 못한다 (서버 routes/terminal.ts의 logs) */
+type State = { k: 'connecting' } | { k: 'open'; cwd: string; id: string; rid?: string | undefined; device?: string | undefined } | { k: 'exit'; code: number } | { k: 'error'; message: string } | { k: 'closed' }
 
 /** 폴더 이름 (경로의 끝) */
 const folderName = (cwd: string) => cwd.split(/[\\/]/).filter(Boolean).pop() ?? cwd
@@ -166,7 +167,7 @@ export function TerminalPane({ rid, attach: canAttach = false, tools }: { rid?: 
       else if (m.t === 'start') {
         ready = true; far = !!m.device; where = m.device ?? folderName(m.cwd); openedFor = m.rid; lastId.current = m.id
         if (m.back) { replaying = true; term.write(m.back, () => { replaying = false }) }
-        later(300); setState({ k: 'open', cwd: m.cwd, id: m.id, device: m.device }); relist(); term.focus()
+        later(300); setState({ k: 'open', cwd: m.cwd, id: m.id, rid: m.rid, device: m.device }); relist(); term.focus()
       }
       else if (m.t === 'exit') { setState({ k: 'exit', code: m.code }); relist() }
       else setState({ k: 'error', message: m.message })
@@ -189,7 +190,7 @@ export function TerminalPane({ rid, attach: canAttach = false, tools }: { rid?: 
     sendToAgent(rid, { kind: 'terminal', ref: (state.k === 'open' ? state.device ? `ssh ${state.device}` : state.cwd : '').slice(0, 400), label: first.slice(0, 200), text: shown })
   }
   const ended = state.k === 'exit' || state.k === 'error' || state.k === 'closed'
-  // 어디서 도나 (12/13 피드백 19:34): 셸은 늘 이 컴퓨터에서 돈다. 대화가 서버에서 돌면 에이전트는 이 터미널의 결과를 보지 못하니 한 줄로 알린다
+  // 어디서 도나 (12/13 피드백 19:34): 셸은 늘 이 컴퓨터에서 돈다. 대화가 서버에서 돌면 그 컴퓨터를 한 줄로 알린다. 에이전트는 이 터미널의 출력을 서버를 거쳐 읽는다 (12/31, 서버 terminalFar.ts)
   const settings = useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 }).data
   const agentsOn = settings?.sync === 'on' && settings.place && !settings.place.error ? settings.place.server : null
   return (
@@ -197,7 +198,11 @@ export function TerminalPane({ rid, attach: canAttach = false, tools }: { rid?: 
       <div className="term-bar">
         <ShellPick now={state.k === 'open' ? state.id : undefined} onPick={(pick) => { setNote(null); setSession(pick) }}
           label={state.k === 'open' ? state.device ? `${state.device} · ssh` : `${t(HERE.ko, HERE.en)} · ${folderName(state.cwd)}` : state.k === 'connecting' ? t('여는 중…', 'Starting…') : t('열린 터미널', 'Open terminals')} />
-        {agentsOn && <span className="term-note" data-ui="터미널 다른 컴퓨터 안내" title={t(`대화의 에이전트는 서버(${agentsOn})에서 돌아 이 터미널의 출력을 보지 못합니다. 필요한 출력은 골라 「대화에 붙이기」로 보냅니다`, `The conversation's agent runs on the server (${agentsOn}) and cannot see this terminal. Select output and use Attach to conversation`)}>{t(`에이전트: ${agentsOn}`, `Agents: ${agentsOn}`)}</span>}
+        {agentsOn && <span className="term-note" data-ui="터미널 다른 컴퓨터 안내" title={state.k === 'open' && state.device
+          ? t(`대화의 에이전트는 서버(${agentsOn})에서 돌고, ssh로 들어간 터미널의 출력은 읽지 못합니다. 필요한 출력은 골라 「대화에 붙이기」로 보냅니다`, `The conversation's agent runs on the server (${agentsOn}) and cannot read a terminal over ssh. Select output and use Attach to conversation`)
+          : state.k !== 'open' ? t(`대화의 에이전트는 서버(${agentsOn})에서 돕니다`, `The conversation's agent runs on the server (${agentsOn})`)
+          : !state.rid ? t(`대화의 에이전트는 서버(${agentsOn})에서 돌고, 프로젝트 없이 연 이 터미널의 출력은 읽지 못합니다`, `The conversation's agent runs on the server (${agentsOn}) and cannot read this terminal, which was opened without a project`)
+          : t(`대화의 에이전트는 서버(${agentsOn})에서 돌고, 이 터미널의 최근 출력을 읽을 수 있습니다. 설정 › 에이전트 › 환경에서 끕니다`, `The conversation's agent runs on the server (${agentsOn}) and can read this terminal's latest output. Turn it off in Settings › Agents › Environments`)}>{t(`에이전트: ${agentsOn}`, `Agents: ${agentsOn}`)}</span>}
         {note && <span className="term-note">{note}</span>}
         <span className="sp" />
         {rid && canAttach && <Button sm data-ui="터미널 출력 대화에 붙이기" disabled={!picked} title={t('고른 출력을 이 프로젝트의 에이전트 입력란에 붙입니다', 'Attach the selected output to this project\'s agent input')} onClick={attach}>{t('대화에 붙이기', 'Attach to conversation')}</Button>}

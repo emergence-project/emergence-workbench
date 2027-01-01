@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { CanonCard, NoteCanonCard } from './AgentCanonCard'
 import { ConflictError, type CanonCard as Card, type NoteRow } from './api'
-import { CanonDialog, canMoveToCanon, moveAll } from './CanonDialog'
+import { canMoveToCanon, moveAll } from './canon'
+import { MoveNotesDialog } from './MoveNotes'
 import { qk } from './queries'
 import { readingOf, TaskReading } from './TaskNotes'
 
@@ -37,7 +38,7 @@ describe('읽을 글 (C20)', () => {
 describe('옮기는 창 (C29)', () => {
   const rows = [note('a', { task: 'w' }), note('b', { task: 'w' }), note('tex', { task: 'w', format: 'tex' })]
   it('여럿이면 처음에 고른 노트가 없고, 옮길 수 없는 노트는 고르지 못한다', () => {
-    const h = draw(<CanonDialog rid="r" notes={rows} many onClose={() => {}} />, topics)
+    const h = draw(<MoveNotesDialog rid="r" notes={rows} from="작업" onClose={() => {}} />, topics)
     expect(h.match(/type="checkbox"/g)).toHaveLength(3)
     expect(h).not.toContain('checked')
     expect(h.match(/type="checkbox" disabled/g)).toHaveLength(1)

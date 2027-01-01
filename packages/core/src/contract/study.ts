@@ -23,7 +23,7 @@ export const StudyPart = z.object({
   days: z.array(z.string()),
   /** 첫 학습 목표 */
   goal: z.string().optional(),
-  /** 이은 개념노트 수 */
+  /** 이은 노트 수 */
   notes: z.number(),
   /** 체크하지 않은 할 일 */
   todo: z.array(z.string()),
@@ -44,6 +44,8 @@ export const StudyBookRow = z.object({
   parts: z.array(StudyPart),
   /** 딸린 장이 없는 할 일 가운데 체크하지 않은 것 */
   todo: z.array(z.string()),
+  /** 장에 적힌 노트 가운데 공부 노트로 다듬는 중인 수 (명세 175). 없으면 칸이 없다 */
+  polishing: z.number().optional(),
   /** 보관한 주제 (12/31). 아니면 칸이 없다 */
   archived: z.literal(true).optional(),
   /** 마지막으로 문제를 풀거나 노트를 복습한 날 (명세 181 PR 4) */
@@ -54,7 +56,9 @@ export const StudyBooks = z.object({ enabled: z.boolean(), books: z.array(StudyB
 /** 장에 이은 개념노트 (없는 id면 missing = 아직 만들지 않은 노트). done: 이 장에서 정리함 (11/11 체크리스트) */
 export const StudyConcept = z.object({ id: z.string(), title: z.string(), checked: CheckState, missing: z.boolean(), done: z.boolean(),
   /** 제목 · 틀뿐인 노트 (지식 점검의 「비어 있음」과 같은 판정). 아니면 칸이 없다 */
-  empty: z.literal(true).optional() }).strict()
+  empty: z.literal(true).optional(),
+  /** 공부 노트로 다듬는 중 (명세 175). 개념노트로 옮기면 칸이 없다 */
+  studying: z.literal(true).optional() }).strict()
 /** 읽을 것 하나: 문헌(references.bib 키 + 쪽 · 절) 또는 글과 주소. label은 화면에 보일 짧은 이름(저자 연도), 키가 bib에 없으면 missing */
 export const StudyRead = z.object({
   key: z.string().optional(),
@@ -88,6 +92,8 @@ export const StudyBook = z.object({
   do: z.array(StudyTodo),
   chapters: z.array(StudyChapter),
   archived: z.literal(true).optional(),
+  /** 이 주제의 공부 노트인데 어느 장에도 적히지 않은 것 (명세 175) */
+  loose: z.array(z.object({ id: z.string(), title: z.string() }).strict()).optional(),
   hash: z.string(),
 }).strict()
 
@@ -109,6 +115,8 @@ export const SaveStudyBookBody = z.object({
   refs: z.array(refIn).optional(), read: z.array(readIn).optional(), do: z.array(todoIn).optional(), chapters: z.array(chapterIn).optional(),
   baseHash: z.string().min(1, 'baseHash (the hash received when reading) is required'),
 }).strict()
+/** POST /study/:id/note: 장의 목록에 적어 둔 노트를 공부 노트로 만든다 (명세 175). concept = 목록에 적힌 id */
+export const NewStudyNoteBody = z.object({ concept: z.string().min(1) }).strict()
 export const StudyCreated = z.object({ id: z.string() }).strict()
 /** POST /study/:id/check: 체크 하나만 바꾼다(파일을 새로 읽어 그 칸만). item은 그 칸의 키 · id · 글로, 그새 줄이 바뀌었으면 409. chapter가 null이면 딸린 장이 없는 항목 */
 export const StudyCheckBody = z.object({ chapter: z.number().int().min(0).nullable(), list: z.enum(STUDY_LISTS), index: z.number().int().min(0), item: z.string(), done: z.boolean() }).strict()
@@ -135,4 +143,5 @@ export type StudyCheckBody = z.infer<typeof StudyCheckBody>
 export type StudyBook = z.infer<typeof StudyBook>
 export type NewStudyBookBody = z.infer<typeof NewStudyBookBody>
 export type SaveStudyBookBody = z.infer<typeof SaveStudyBookBody>
+export type NewStudyNoteBody = z.infer<typeof NewStudyNoteBody>
 export type StudyCreated = z.infer<typeof StudyCreated>

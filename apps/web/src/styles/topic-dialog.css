@@ -11,6 +11,9 @@
 /* 부품 예외: 기호가 글자 ×라 크기를 정한다 */
 .td-x { margin-left: auto; font-size: var(--fs-lg); }
 .td-grid { --td-card-pad: 10px; --td-row-gap: var(--sp-2); display: grid; grid-template-columns: minmax(0, 1fr) 204px; gap: 14px var(--sp-5); padding: var(--sp-1) 22px 20px; }
+/* 주제 창: 가로 카드를 실제 크기로 보이게 프로젝트 창과 같은 폭과 칸 (2027-01-01) */
+.dialog.tc-dialog { width: min(var(--project-dialog-width), 96vw); }
+.tc-dialog .td-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--project-preview-width)), 1fr)); }
 .td-fields { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* 설명 칸이 남는 높이를 채운다 */
 .td-f.grow { flex: 1; }
