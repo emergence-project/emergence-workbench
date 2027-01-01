@@ -831,7 +831,7 @@ try {
       })
     }
     if (name.startsWith('agent-confirm-') && done) {
-      // 확정 카드 (12/23 명세 95): 끝난 대화에 확정 카드가 있는 것처럼 대화 응답만 바꾼다 (card = 비공개 · 설명 없는 커밋 하나, public = 공개, done = 답한 뒤의 세 줄)
+      // 확정 카드 (12/23 명세 95): 끝난 대화에 확정 카드가 있는 것처럼 대화 응답만 바꾼다 (card = 비공개 · 설명 없는 커밋 하나, push = 브랜치만 올리기, public = 공개, done = 답한 뒤의 네 줄)
       await page.goto('about:blank')
       const at = new Date().toISOString(), en = options.lang === 'en'
       const card = {
@@ -843,12 +843,14 @@ try {
           { text: en ? 'Wrote the result and its limits in the note.' : '확인한 결과와 한계를 노트에 적었습니다.', commits: ['7be2290f1a'] },
         ],
         ...(name === 'agent-confirm-card' && { loose: { n: 1, shas: ['c09e51d3b8'] } }),
+        ...(name === 'agent-confirm-push' && { only: 'push', opens: [12, 15] }),
       }
       const pr = (number) => ({ number, url: `https://github.com/sample/four-color/pull/${number}`, at })
       const cards = name !== 'agent-confirm-done' ? [card] : [
         { ...card, id: 'shot-confirm-a', answer: 'confirm', state: 'merged', pr: pr(12) },
         { ...card, id: 'shot-confirm-b', branch: 'claude/figures', answer: 'confirm', state: 'checks', pr: pr(13) },
         { ...card, id: 'shot-confirm-c', branch: 'claude/old-draft', answer: 'confirm', state: 'stopped', why: en ? 'not merged because it conflicts with main' : 'main과 부딪혀 합치지 않음', pr: pr(14) },
+        { ...card, id: 'shot-confirm-d', branch: 'claude/backup', only: 'push', answer: 'push', state: 'pushed' },
       ]
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
