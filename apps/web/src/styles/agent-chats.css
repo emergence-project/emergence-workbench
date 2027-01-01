@@ -16,6 +16,7 @@
 /* 상태 점은 제목 앞 (11/30 화면 결정 2a A, 대화 목록 줄의 .ac-line-dot과 같은 자리 · 모양). 제목이 말줄임돼도 점은 줄지 않는다 */
 .ac-title-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-title-row > .ac-title { flex: 0 1 auto; min-width: 0; }
+.ac-title > .a { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .ac-title-row > .ac-title-input { flex: 1; }
 .ac-title-row > .tag { flex: none; }
 .ac-review-menu { display: inline-flex; flex: none; }

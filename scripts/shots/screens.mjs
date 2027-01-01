@@ -467,7 +467,9 @@ export const DEFAULT_SCREENS = [
   ['agent-panel-suggestion', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '제안 의견 칸', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="노트 고침 줄"] [data-ui="바뀐 곳 보기"]', '[data-ui="에이전트 패널"] [data-ui="제안 의견"]']],
   // 사이드바 대화의 검토 (11/30 화면 결정 2b A): 머리의 검토 아이콘을 누른 작은 메뉴(검토자 체크 · 검토하기 · 지난 검토 n)
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
-  ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
+  ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="대화 더 보기"]', '대화 자리']],
+  // 레일 맨 아래의 터미널 (2027-01-01 시안 head-rail): 셸은 대화가 아니라 프로젝트의 것
+  ['project-terminal', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="오른쪽 사이드바"] [data-ui="터미널"]', '[data-ui="오른쪽 레일"] button[data-mode="terminal"]'],
   // 중앙 대화 (11/16 "중앙 에이전트"): 처음 말하는 화면, 그리고 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연 중앙 (shots.mjs, {central})
   // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드를 프로젝트 → 건넨 대화로 묶음, 12/20 시안 A2). 둘째는 카드 ⋯ 「정보 보기」로 오른쪽 정보 칸(곳 · 판)을 연 모습
   ['agent-outputs', '#/agent/outputs', '[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"]'],

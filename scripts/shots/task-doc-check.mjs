@@ -365,7 +365,7 @@ await caseOf('ask-project', mail.task, async (page, ui) => {
   if (!await panel.isVisible()) await ui('오른쪽 레일').locator('button[data-mode="agent"]').click()
   // 맡은 대화가 먼저 열리고, 머리줄의 첫 단추가 뒤로다
   await panel.getByText('의견을 받을 대화').first().waitFor()
-  assert.equal(await panel.locator('[data-ui="오른쪽 사이드바 머리줄"] button').first().getAttribute('data-ui'), '대화 목록으로')
+  assert.equal(await panel.locator('[data-ui="대화 헤더"] button').first().getAttribute('data-ui'), '대화 목록으로')
   await back.click()
   const box = panel.locator('[data-ui="새 대화"]')
   await box.locator('[data-ui="첨부 칩"]', { hasText: '의견을 다시 보낼 작업' }).waitFor()

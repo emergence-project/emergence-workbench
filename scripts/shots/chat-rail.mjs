@@ -152,6 +152,22 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === tools) {
     await pane.locator('[data-ui="대화로 돌아가기"]').click()
     await pane.waitFor({ state: 'detached' })
     assert.equal(await box.inputValue(), '적던 글')
+    // 대화를 열면 머리줄은 하나다: 그 줄의 ‹가 목록으로, ⋯가 넓게 보기를 연다
+    assert.equal(await panel.locator('[data-ui="오른쪽 사이드바 머리줄"]').count(), 0, 'Two header lines over the conversation')
+    await panel.locator('[data-ui="대화 더 보기"]').click()
+    await page.locator('[data-ui="대화 더 보기 항목"] [data-ui="넓게 보기"]').waitFor()
+    await page.keyboard.press('Escape')
+    // 터미널은 프로젝트의 것이라 도구가 아니라 레일에 있다 (이 컴퓨터에서 셸을 열 수 있을 때). 대화로 돌아와도 레일에 남는다
+    if ((await (await api.get('/api/terminal')).json()).available) {
+      const rail = page.locator('[data-ui="오른쪽 레일"]')
+      assert.equal(await rail.locator('button[data-mode]:not([data-mode^="ext:"])').last().getAttribute('data-mode'), 'terminal')
+      await rail.locator('button[data-mode="terminal"]').click()
+      await page.locator('[data-ui="오른쪽 사이드바"] [data-ui="터미널"]').waitFor()
+      await rail.locator('button[data-mode="agent"]').click()
+      await rail.locator('button[data-mode="terminal"]').waitFor()
+    }
+    await panel.locator('[data-ui="대화 목록으로"]').click()
+    await panel.locator('[data-ui="새 대화"]').waitFor()
     console.log(`PASS ${tools}`)
   } catch (e) {
     process.exitCode = 1

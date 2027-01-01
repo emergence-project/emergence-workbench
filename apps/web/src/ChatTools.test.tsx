@@ -3,11 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { ToolsButton, ToolsGrid, type ToolItem } from './ChatTools'
 
-const items: ToolItem[] = [{ key: 'info', icon: null, label: '이 대화' }, { key: 'records', icon: null, label: '기록', count: 2, countLabel: '내 차례 2' }, { key: 'terminal', icon: null, label: '터미널', count: 0 }]
+const items: ToolItem[] = [{ key: 'info', icon: null, label: '이 대화' }, { key: 'records', icon: null, label: '기록', count: 2, countLabel: '내 차례 2' }, { key: 'changes', icon: null, label: '변경사항', count: 0 }]
 
 it('도구는 준 칸만 이름과 함께 그 차례로 보이고, 지금 칸이 켜진다', () => {
   const html = renderToStaticMarkup(<ToolsGrid items={items} now="records" onPick={() => {}} />)
-  expect([...html.matchAll(/data-mode="([^"]+)"/g)].map((m) => m[1])).toEqual(['info', 'records', 'terminal'])
+  expect([...html.matchAll(/data-mode="([^"]+)"/g)].map((m) => m[1])).toEqual(['info', 'records', 'changes'])
   expect(html).toMatch(/data-mode="records"[^>]*aria-pressed="true"/)
   expect(html.match(/rail-count/g)).toHaveLength(1)
   expect(html).toContain('aria-label="내 차례 2">2<')

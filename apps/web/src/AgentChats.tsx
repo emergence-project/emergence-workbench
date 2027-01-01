@@ -12,11 +12,10 @@ import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { store, str, strings } from './store'
-import { showChangesNext, useSideColumn, WorkAside } from './WorkAside'
-import { MoreMenu, type MoreItem } from './parts/MoreMenu'
+import { useSideColumn, WorkAside } from './WorkAside'
+import type { MoreItem } from './parts/MoreMenu'
 import { useUpdateHolding } from './AppUpdate'
-import { openRight, toggleRight } from './rightSide'
-import { useTerminalAvailable } from './TerminalPane'
+import { toggleRight } from './rightSide'
 import { WorkColumn } from './ChatPanes'
 import { ChatToolsSheet, useChatTools } from './ChatTools'
 import { ChatViewRail, usePaneTab } from './AgentChatInfo'
@@ -49,7 +48,7 @@ import { useKeepClaim } from './ChatQuote'
 import { settingsOf, trustOf } from './chatTrust'
 export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName, useChatList, chatTitles, useChat, useProjects, projectName, rank, ChatLine, useBulkChats, notifyOn, setNotifyOn, notifyPermission, inDesktopWindow, askNotify, notifyWhy, useAgentNotify, AgentRailCount } from './AgentChatParts'
 import { isLive, useChatList, useChat, useProjects, ChatLine, askNotify } from './AgentChatParts'
-import { TodoBar, ChatHead, QueuedBar } from './AgentChatItems'
+import { TodoBar, BackToList, ChatHead, QueuedBar } from './AgentChatItems'
 import { appFilesRid } from './appFiles'
 import { RepoPathContext } from './repoPaths'
 import { ChatViewContext } from './PictureChat'
@@ -61,7 +60,7 @@ import { LibraryPushBar } from './LibraryPushBar'
 import { AskDock } from './AgentAskDock'
 import { PlaceMark } from './PlaceMark'
 import { EmptyBox } from './parts/Empty'
-import { Button, IconButton, TextButton } from './parts/Button'
+import { Button, TextButton } from './parts/Button'
 import { cx } from './parts/cx'
 import { flash } from './flash'
 import { createPortal } from 'react-dom'
@@ -318,7 +317,7 @@ export function AgentPage({ id, onSaved, side, agent }: { id?: string; onSaved(m
 // ---------- 오른쪽 사이드바의 에이전트 탭 패널 ----------
 
 /** 지금 프로젝트의 대화. 머리줄(11/28): 대화가 열린 곳의 표시(12/1) · 「에이전트 대화」와 나란히 · 넓게 보기, 대화를 열면 맨 왼쪽에 목록으로 가는 뒤로(12/26). 연 대화는 그 아래 둘째 줄(제목, 묶음과 상태 · 시각)에 보이고 프로젝트마다 기억한다 */
-export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarget, start, seen, quick }: {
+export function AgentPanel({ rid, note, onSaved, onBeside, recordTarget, start, seen, quick }: {
   rid: string
   /** 지금 보는 것: 목록에서 그것과 관련된 대화가 먼저 (sideChats.ts) */
   seen?: Seen
@@ -333,8 +332,6 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   onSaved(m: string): void
   /** 연 대화를 노트 옆 패널의 탭으로 */
   onBeside?(id: string): void
-  /** 이 사이드바에 터미널 칸이 있다 (머리줄의 터미널 버튼) */
-  terminal?: boolean
   /** 오른쪽 사이드바 적기 칸의 대상 (「기록으로 남기기」 초안이 그 칸에 뜬다) */
   recordTarget?: { target: string; title: string; source?: string }
 }) {
@@ -351,41 +348,22 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   const foreign = !mine && !!other && other.rid !== CENTRAL_RID
   usePanelShows(rid, current)
   const auto: Attach | undefined = note && !(start?.knows && current === start.chat) ? docAttach(note) : undefined
-  // 머리줄 (11/28 틀): 왼쪽 이름(누르면 넓게 보기, 12/8), 오른쪽에 변경사항 · 터미널, 나머지(나란히 · 넓게 보기)는 ⋯ 안
-  const opened = useChat(current ?? '', !!current).data
-  const [added, removed] = (opened?.items ?? []).reduce(([x, y], i) => (i.kind === 'edit' ? [x + i.added, y + i.removed] : [x, y]), [0, 0])
-  const canTerm = useTerminalAvailable() && !!terminal, projects = useProjects()
-  const widen = () => go(current ? { page: 'agent', id: current } : { page: 'agent' })
-  const more: MoreItem[] = [
-    ...(onBeside ? [{ label: t('노트 옆 패널에 나란히', 'Side by side with the note'), ui: '대화 자리', disabled: !current, note: current ? undefined : t('대화를 먼저 여세요', 'Open a conversation first'), onClick: () => { if (current) onBeside(current) } }] : []),
-    { label: t('에이전트 화면에서 넓게 보기', 'Open wide in the agent page'), ui: '넓게 보기', onClick: widen },
-  ]
-  const head = (
-    <div className="rs-head rs-name ac-panel-head" data-ui="오른쪽 사이드바 머리줄">
-      {/* 목록으로 돌아가기는 맨 왼쪽의 뒤로 (12/26 피드백): 프로젝트 밖 에이전트 칸(ChatHead의 onBack)과 같은 단추. 목록을 볼 때는 없다 */}
-      {current && <IconButton sm data-ui="대화 목록으로" data-tip={rid === LIBRARY_RID ? t('지식의 대화 목록', 'Knowledge conversations') : rid === APP_RID ? t('앱 수정 대화 목록', 'App repair chats') : t('이 프로젝트의 대화 목록', 'Conversations in this project')}
-        aria-label={t('대화 목록으로', 'Back to conversations')} onClick={() => setOpen(null)}>{Icon.back}</IconButton>}
-      {/* 이름 앞에 대화가 열린 곳 (12/1 피드백): 연 대화의 곳, 목록이면 이 패널의 곳. 중앙처럼 레일에 표시가 없는 곳은 없음 */}
-      <PlaceMark rid={opened?.rid ?? rid} projects={projects} />
-      {/* 제목을 누르면 넓게 보기 (12/8 사용자 결정): 단추를 늘리지 않고 위젯 제목처럼 크게 연다. ⋯ 안의 항목도 그대로 */}
-      <span className="rs-name-t"><TextButton inherit data-ui="패널 제목 넓게 보기" data-tip={t('넓게 보기', 'Open wide')} onClick={widen}>{t('에이전트 대화', 'Agent conversation')}</TextButton></span>
-      <IconButton sm className="ac-panel-changes" data-ui="패널 변경사항" disabled={!current || !opened?.changed.length}
-        data-tip={!current ? t('변경사항 (대화를 먼저 여세요)', 'Changes (open a conversation first)') : opened?.changed.length ? t(`변경사항 +${added} −${removed} · 에이전트 화면에서 보기`, `Changes +${added} −${removed}, view in the agent page`) : t('변경사항 (아직 없음)', 'Changes (none yet)')}
-        aria-label={t('변경사항', 'Changes')} onClick={() => { if (current) { showChangesNext(); go({ page: 'agent', id: current }) } }}>{Icon.diff}{!!opened?.changed.length && <i className="ac-side-dot" />}</IconButton>
-      {canTerm && <IconButton sm data-ui="패널 터미널" data-tip={t('터미널 (이 프로젝트 폴더)', 'Terminal (this project folder)')} aria-label={t('터미널', 'Terminal')} onClick={() => openRight('terminal')}>{Icon.terminal}</IconButton>}
-      <MoreMenu small items={more} />
-    </div>
-  )
-  // 안 A (10/28 23:08 결정): 목록 ↔ 대화. 대화를 열면 둘째 줄이 제목 · 묶음 · 상태 · ⋯ 이다
+  const projects = useProjects(), back = rid === LIBRARY_RID ? t('지식의 대화 목록', 'Knowledge conversations') : rid === APP_RID ? t('앱 수정 대화 목록', 'App repair chats') : t('이 프로젝트의 대화 목록', 'Conversations in this project')
+  // 안 A (10/28 23:08 결정): 목록 ↔ 대화. 대화를 열면 머리줄은 그 대화의 것 한 줄이다 (2027-01-01 사용자 승인 시안 head-rail): 이 패널의 일(나란히)은 그 줄의 ⋯ 안
   if (current) return (
     <div className="rs ac-panel" data-ui="에이전트 패널">
-      {head}
-      <BesideContext.Provider value={rid === LIBRARY_RID ? null : rid}><PanelChat key={current} id={current} auto={foreign ? undefined : auto} quick={quick} onDeleted={() => setOpen(null)} onSaved={onSaved} recordTarget={foreign ? undefined : recordTarget} /></BesideContext.Provider>
+      <BesideContext.Provider value={rid === LIBRARY_RID ? null : rid}><PanelChat key={current} id={current} auto={foreign ? undefined : auto} quick={quick} onBack={() => setOpen(null)} back={back} onDeleted={() => setOpen(null)} onSaved={onSaved} recordTarget={foreign ? undefined : recordTarget}
+        more={onBeside && [{ label: t('노트 옆 패널에 나란히', 'Side by side with the note'), ui: '대화 자리', onClick: () => onBeside(current) }]} /></BesideContext.Provider>
     </div>
   )
   return (
     <div className="rs ac-panel" data-ui="에이전트 패널">
-      {head}
+      <div className="rs-head rs-name ac-panel-head" data-ui="오른쪽 사이드바 머리줄">
+        {/* 이름 앞에 이 패널의 곳 (12/1 피드백) */}
+        <PlaceMark rid={rid} projects={projects} />
+        {/* 제목을 누르면 넓게 보기 (12/8 사용자 결정): 단추를 늘리지 않고 위젯 제목처럼 크게 연다 */}
+        <span className="rs-name-t"><TextButton inherit data-ui="패널 제목 넓게 보기" data-tip={WIDEN} onClick={() => go({ page: 'agent' })}>{t('에이전트 대화', 'Agent conversation')}</TextButton></span>
+      </div>
       {/* 새 대화의 범위 · 입력란은 연 대화의 입력란처럼 패널 아래에 고정하고, 대화 목록은 그 위에서 스크롤 (10/27 17:06 피드백) */}
       <div className="rs-scroll ac-panel-list"><div className="ac-panel-chats">
         {start?.note}
@@ -396,9 +374,13 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   )
 }
 
-/** 패널 안의 대화: 둘째 줄(제목 · 묶음 · 상태 · 도구 · ⋯)과 대화. 도구(ChatTools.tsx)를 고르면 그 칸이 이 자리를 덮는다.목록으로 가기는 머리줄의 대화 목록 버튼이나 onBack(머리줄이 없는 곳). 바뀐 곳은 에이전트 화면에서 */
-export function PanelChat({ id, guideSend, auto, quick, onBack, onDeleted, onSaved, tools, recordTarget }: { quick?: ReactNode; id: string; guideSend?(m: ChatMessageBody): Promise<boolean>; auto?: Attach; onBack?(): void; onDeleted(): void; onSaved(m: string): void; tools?: ReactNode; recordTarget?: { target: string; title: string; source?: string } }) {
-  const chat = useChat(id).data
+const WIDEN = t('넓게 보기', 'Open wide')
+
+/** 패널 안의 대화: 머리줄 한 줄(‹ · 곳 · 제목 · 해결 · 검토 · 도구 · ⋯)과 대화. 도구(ChatTools.tsx)를 고르면 그 칸이 이 자리를 덮는다.
+ *  onBack이 있으면 오른쪽 사이드바의 대화다: ‹가 목록으로 가고, 제목을 누르면 넓게 본다(12/8). more = 이 패널이 ⋯에 더하는 일 */
+export function PanelChat({ id, guideSend, auto, quick, onBack, back, more, onDeleted, onSaved, tools, recordTarget }: { quick?: ReactNode; id: string; guideSend?(m: ChatMessageBody): Promise<boolean>; auto?: Attach; onBack?(): void; /** ‹의 툴팁 */ back?: string; more?: MoreItem[]; onDeleted(): void; onSaved(m: string): void; tools?: ReactNode; recordTarget?: { target: string; title: string; source?: string } }) {
+  const chat = useChat(id).data, projects = useProjects()
+  const widen = () => go({ page: 'agent', id })
   const [fail, setFail] = useState<string | null>(null)
   const [drafting, setDrafting] = useState(false)
   // 기록으로 남기기 (10/28 시안 2절): 에이전트가 대화에서 초안을 쓰고, 초안은 적기 칸에 뜬다. 사용자가 고쳐 「저장」해야 기록이 된다
@@ -413,7 +395,10 @@ export function PanelChat({ id, guideSend, auto, quick, onBack, onDeleted, onSav
   const own = useChatTools(chat, onSaved)
   return (
     <div className={cx('ac-panel-chat ac-tooled', !!own.pane && 'covered')}>
-      {chat && <ChatHead chat={chat} compact onBack={onBack} tools={<>{tools}{own.button}</>} onRecord={keep} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}
+      {chat ? <ChatHead chat={chat} compact onBack={onBack} back={back} tools={<>{tools}{own.button}</>} onRecord={keep} onDeleted={onDeleted} onSaved={onSaved} onError={setFail}
+        {...(onBack && { mark: <PlaceMark rid={chat.rid} projects={projects} />, onWide: widen, more: [...more ?? [], { label: t('에이전트 화면에서 넓게 보기', 'Open wide in the agent page'), ui: '넓게 보기', onClick: widen }] })} />
+        // 대화를 받는 동안에도 목록으로 돌아갈 수 있다
+        : onBack && <div className="rs-head rs-name ac-panel-head" data-ui="오른쪽 사이드바 머리줄"><BackToList tip={back} onClick={onBack} /></div>}
       {own.grid}
       {drafting && <div className="muted ac-hint" role="status">{t('기록 초안을 쓰는 중…', 'Writing a record draft…')}</div>}
       {fail && <div className="error-text ac-hint">{fail}</div>}
