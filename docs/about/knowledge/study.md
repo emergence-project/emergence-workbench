@@ -73,7 +73,8 @@ was: [ext-features/study, ext/study]
 - 주제 설명은 목표 · 범위 · 제외 범위 · 계기 · 현재 수준 · 공부 방법 · 에이전트 지침의 칸입니다. 이 주제 옆에서 새로 여는 대화의 에이전트가 이 글을 먼저 받습니다.
 - 참고 자료의 정본은 라이브러리에 한 번만 있고, 주제는 쓰는 자료를 잇기만 합니다. 라이브러리에서 고르거나, PDF 파일을 넣거나, 주소를 적습니다. 파일이 없어 에이전트가 읽지 못하는 자료에는 「파일 없음」이 붙습니다.
 - 읽을 것과 할 일은 주제 전체의 목록입니다. 장에 딸린 것에는 장이 적히고, 장이 없는 것도 둘 수 있습니다. 체크하면 바로 저장됩니다.
-- 장 제목 · 한 줄 설명 · 주제 설명 · 학습 목표 · 할 일에 `$…$`로 적은 수식은 수식으로 보입니다. 에이전트가 낸 초안과 제안에서도 같습니다.
+- 주제 설명 · 학습 목표 · 할 일은 마크다운으로 보입니다. 수식(`$…$` · `$$…$$`), 굵게, 코드, 링크, 코드 블록, 표를 쓸 수 있습니다. 한 줄 설명은 코드 블록과 표를 뺀 나머지를, 장 제목은 `$…$` 수식만 그립니다. 에이전트가 낸 초안과 제안에서도 같습니다. 위의 좁은 칸과 목록에서는 표시를 뗀 한 줄로 줄입니다.
+- 학습 목표와 할 일을 적을 때 Shift+Enter는 줄을 바꾸고 Enter는 다음으로 넘어갑니다. 닫지 않은 코드 블록과 `$$` 수식 안에서는 Enter도 줄을 바꿉니다. 주제 설명은 한 줄이 항목 하나이고, 코드 블록 · 표 · `$$` 수식은 윗줄의 항목에 이어집니다.
 - 공부한 날은 앱이 적습니다. 장의 상태를 읽는 중 · 끝으로 바꾸거나 장의 항목을 체크한 날입니다.
 - 주제 하나는 라이브러리의 `study/<id>.yaml` 한 파일입니다. 문제와 푼 기록은 그 옆의 `study/<id>.problems.yaml`에 있습니다. 전에 만든 책과 강의도 저마다 주제 하나로 열립니다. 앱이 모르는 칸은 지우지 않습니다.
 - 에이전트는 MCP 도구 `study_chapter`로 주제의 설명 · 자료 · 할 것과, 한 장의 학습 목표 · 읽을 것 · 할 일, 그 장의 노트마다 상태(없음 · 공부 노트 · 빈 틀 · 초안 · 확인함)를 읽습니다. 확인한 뒤 바뀐 노트는 초안으로 세고 그렇다고 적습니다. 읽기만 합니다. 주제의 초안과 고칠 안은 `study_propose`로 내고, 사용자가 화면에서 답합니다. 사용자가 부탁한 문제는 `study_problems_add`로 더합니다. 더하기만 할 수 있고, 있던 문제나 푼 기록은 고치지 못합니다.
@@ -160,7 +161,8 @@ was: [ext-features/study, ext/study]
 - The description has these fields: goal, scope, out of scope, why it started, current level, how to study, and agent instructions. An agent in a new conversation opened beside the topic gets this text first.
 - References live once in the library, and a topic only links the ones it uses. Pick from the library, add a PDF file, or write a URL. References agents cannot read because no file is attached are marked "No file".
 - Reading and to-dos are lists of the whole topic. Items of a chapter name that chapter, and items without a chapter are fine too. Ticking a box saves at once.
-- Math written as `$…$` in chapter titles, the one-line description, About this topic, learning goals and to-dos shows as math. The same goes for an agent's drafts and proposals.
+- About this topic, learning goals and to-dos show as Markdown: math (`$…$`, `$$…$$`), bold, code, links, code blocks and tables. The one-line description shows all of these but code blocks and tables, and chapter titles show only `$…$` math. The same goes for an agent's drafts and proposals. The narrow tiles at the top and the lists shorten the text to one plain line.
+- When writing a goal or a to-do, Shift+Enter breaks the line and Enter goes on to the next one. Inside an unclosed code block or `$$` math, Enter breaks the line too. In About this topic one line is one item, and a code block, table or `$$` math joins the item above.
 - The app records the days studied: a day when a chapter was set to reading or done, or an item of a chapter was ticked.
 - One topic is one file `study/<id>.yaml` in the library. Problems and results are beside it in `study/<id>.problems.yaml`. Books and lectures made earlier each open as a topic. Fields the app does not know are kept.
 - With the MCP tool `study_chapter`, an agent reads a topic's description, references and lists, and one chapter's goals, readings and to-dos with the state of each note (missing, study note, empty, draft, checked). A note changed since the check counts as a draft and says so. The tool only reads. It proposes drafts and changes with `study_propose`, and the user answers on the screen. Problems the user asked for go in with `study_problems_add`, which only adds and cannot change existing problems or results.
