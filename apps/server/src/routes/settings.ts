@@ -62,7 +62,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     const now = syncView()
     const patch = Object.fromEntries(SYNC_KINDS.filter((k) => body[k]).map((k) => [k, { ...now[k], ...body[k] }]))
     ctx.registry.setSync({ ...patch, ...(body.restart !== undefined && { restart: body.restart }) })
-    // 에이전트 이어 가기(명세 162)는 pnpm app:keeper와 같은 파일에: 설정과 터미널이 늘 같은 값을 보인다
+    // 업데이트 중 작업 유지(명세 162)는 pnpm app:keeper와 같은 파일에: 설정과 터미널이 늘 같은 값을 보인다
     if (typeof body.keeper === 'boolean' && !now.keeper.no) pickKeeper(registry.configDir, body.keeper)
     return syncView()
   })

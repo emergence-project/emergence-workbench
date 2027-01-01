@@ -223,6 +223,9 @@ describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
     expect(reportsSince([{ ...kids[0]!, state: 'running' }])).toEqual([])
     // 보고 뒤에 앱이 덧붙인 글이 있어도 보고의 때로 센다
     expect(reportsSince([{ ...kids[0]!, items: [...kids[0]!.items, { kind: 'text', at: '9', text: '합쳐짐' }] }], '4')).toEqual([])
+    // 지난 검토 앞에 쓰였어도 그 차례가 뒤에 끝났으면 그 검토는 보지 못한 보고다: 차례가 끝난 때로 센다
+    const late = (end: string) => reportsSince([{ ...kids[0]!, items: [...kids[0]!.items, { kind: 'result', at: end, ok: true }] }], '4')
+    expect(late('5')).toEqual([{ title: '가', text: '부호를 고침' }]); expect(late('4')).toEqual([])
     const many = reportsSince(Array.from({ length: 20 }, (_, i) => kid(`k${i}`, String(i + 1), '가'.repeat(3000))))
     expect(many).toHaveLength(20)
     expect(many.reduce((n, r) => n + r.text.length, 0)).toBeLessThan(10_100)

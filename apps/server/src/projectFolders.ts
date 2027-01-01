@@ -87,6 +87,20 @@ export function folderMap(wb: Workbench): FolderMap {
 /** 결정·규칙 문서 하나: 제목은 머리말 title, 없으면 첫 # 제목, 그것도 없으면 파일 이름 */
 export interface GovernDoc { file: string; title: string; status: string }
 
+/** 본문의 첫 「# 」 제목 줄 [start, end). 코드 블록 안의 「# 」(셸 · 파이썬의 주석)는 제목이 아니다 */
+export function firstHeading(body: string): { start: number; end: number; text: string } | null {
+  let fence = '', start = 0
+  for (const raw of body.split('\n')) {
+    const line = raw.replace(/\r$/, ''), mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+    if (fence) { if (mark && mark[1]!.startsWith(fence) && !mark[2]!.trim()) fence = '' }
+    // ```로 여는 줄의 뒤에는 `가 올 수 없다: 한 줄 코드다
+    else if (mark && !(mark[1]!.startsWith('`') && mark[2]!.includes('`'))) fence = mark[1]!
+    else { const text = /^#\s+(.+)$/.exec(line)?.[1]; if (text !== undefined) return { start, end: start + line.length, text } }
+    start += raw.length + 1
+  }
+  return null
+}
+
 /** 폴더 맨 위의 .md (이름 모양은 agent:check가 본다) */
 export function readDocs(wb: Workbench, dir: string): GovernDoc[] {
   const abs = path.join(wb.root, dir)
@@ -100,7 +114,7 @@ export function readDocs(wb: Workbench, dir: string): GovernDoc[] {
       const f = frontMatter(text)
       let fm: Record<string, unknown> = {}
       if (f) { try { fm = YAML.parse(f.yaml) ?? {} } catch { fm = {} } }
-      const h1 = /^#\s+(.+)$/m.exec(f ? f.body : text)?.[1]
+      const h1 = firstHeading(f ? f.body : text)?.text
       return [{ file: path.relative(wb.repo, p).split(path.sep).join('/'), title: String(fm.title ?? h1 ?? n.replace(/\.md$/, '')).trim(), status: typeof fm.status === 'string' ? fm.status : '' }]
     } catch { return [] }
   })

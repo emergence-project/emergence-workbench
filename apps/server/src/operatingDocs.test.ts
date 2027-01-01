@@ -120,6 +120,31 @@ describe('폴더와 두 자리 (명세 158, 예전 시안)', () => {
     await call(`${P}/title`, { file: plain, title: '새 $1 이름' }); await call(`${P}/title`, { file: head, title: 'New' })
     expect(text(plain)).toBe('# 새 $1 이름\n\nText.\n'); expect(text(head)).toBe('---\ntitle: "New"\nstatus: accepted\n---\n# Old\n')
   })
+  it('제목을 바꿔도 코드 블록 안의 「# 」 줄은 그대로고, 목록도 그것을 제목으로 읽지 않는다', async () => {
+    const code = '```sh\n# install\nrun\n```\n', late = put(`${OPS}/x.md`, `${code}\n# Real\n\nText.\n`), none = put(`${OPS}/y.md`, `${code}~~~\n\`\`\`\n# no\n~~~\n`)
+    const titles = listOperatingDocs(new Workbench(abs('workbench'))).map((d) => d.title)
+    expect(titles).toEqual(['Real', 'y'])
+    await call(`${P}/title`, { file: late, title: 'New' }); await call(`${P}/title`, { file: none, title: 'Made' })
+    expect(text(late)).toBe(`${code}\n# New\n\nText.\n`); expect(text(none)).toBe(`# Made\n\n${code}~~~\n\`\`\`\n# no\n~~~\n`)
+  })
+  it.each([
+    ['접은 글', 'title: >-\n  A long\n  name\nstatus: accepted', 'title: "New"\nstatus: accepted'],
+    ['이어 쓴 글', 'status: accepted\ntitle: A long\n  name', 'status: accepted\ntitle: "New"'],
+    ['따옴표로 이은 글', 'title: "A long\n  name" # note\nstatus: accepted', 'title: "New" # note\nstatus: accepted'],
+    ['빈 값', 'title:\nstatus: accepted', 'title: "New"\nstatus: accepted'],
+    ['다른 칸 안의 title', 'more:\n  title: inner\ntitle: Y', 'more:\n  title: inner\ntitle: "New"'],
+  ])('여러 줄로 적은 title도 통째로 바꾼다: %s', async (_n, before, after) => {
+    const file = put(`${RULES}/y.md`, `---\n${before}\n---\n# Old\n`)
+    await call(`${P}/title`, { file, title: 'New' })
+    expect(text(file)).toBe(`---\n${after}\n---\n# Old\n`)
+  })
+  it('검토하지 않은 제안이 있는 글과 그 폴더는 지우지 않는다: 옮기기와 같다', async () => {
+    const file = put(`${OPS}/a/x.md`, '# X\n\nMy text.\n'); put(`${OPS}/a/y.md`, '# Y\n'); commitAll()
+    await write(file, [{ old: 'My text.', new: 'Other text.' }])
+    for (const url of [`${P}?file=${encodeURIComponent(file)}`, `${P}/folder?side=operations&name=a`]) expect((await app.inject({ method: 'DELETE', url })).statusCode, url).toBe(409)
+    expect(text(file)).toContain('My text.')
+    expect((await app.inject({ method: 'DELETE', url: `${P}?file=${encodeURIComponent(`${OPS}/a/y.md`)}` })).statusCode).toBe(200)
+  })
   it('폴더를 지우면 글이 모두 휴지통에 가고, 되살릴 때 그새 생긴 글을 덮지 않는다', async () => {
     put(`${OPS}/a/x.md`, '# X\n'); put(`${OPS}/a/y.md`, '# Y\n')
     const r = await app.inject({ method: 'DELETE', url: `${P}/folder?side=operations&name=a` }); expect(r.statusCode, r.body).toBe(200); expect(fs.existsSync(abs(`${OPS}/a`))).toBe(false)

@@ -49,7 +49,7 @@ export function RunCheckMenu({ data, onCheck, onReview }: { data: TaskRuns; onCh
   return <MoreMenu pop chip={{ label: t('독립 검산', 'Independent check') }} tip={t('검산할 실행이나 증명 고르기', 'Pick a run or a proof to check')} title={t('검산할 것', 'What to check')} ui="독립 검산 메뉴"
     items={[
       ...rows.map(({ r, why }, i) => ({ id: `${r.id}#${i}`, label: r.id, desc: resultText(r).slice(0, 60), disabled: !!why, tip: why, onClick: () => onCheck(r.id) })),
-      ...(onReview ? [{ id: 'review', label: t('증명 검토', 'Proof review'), desc: t('3절의 증명에서 반론 찾기', 'Look for objections in section 3'), onClick: onReview }] : []),
+      ...(onReview ? [{ id: 'review', label: t('증명 검토', 'Proof review'), desc: t('과정의 증명에서 반론 찾기', 'Look for objections in Process'), onClick: onReview }] : []),
     ]} />
 }
 
@@ -100,7 +100,7 @@ export function RunCheckDialog({ rid, task, claims, r, onClose }: { rid: string;
             <div className="muted">{[t(`커밋 ${r.commit?.slice(0, 7)}`, `commit ${r.commit?.slice(0, 7)}`), t('환경', 'environment'), r.in?.length && t(`입력 파일 ${r.in.length}개와 해시`, `${r.in.length} input file(s) with hashes`)].filter(Boolean).join(' · ')}</div>
             <div>{t('견줄 값', 'Value to compare')}: {resultText(r)}</div>
           </dd>
-          <dt>{t('넘기지 않는 것', 'Not sent')}</dt><dd className="muted">{t('원래 대화 · 작성자 · 판정 · 앞선 검산 · 3절 과정', 'The original conversation, its author, your verdicts, earlier checks, section 3')}</dd>
+          <dt>{t('넘기지 않는 것', 'Not sent')}</dt><dd className="muted">{t('원래 대화 · 작성자 · 판정 · 앞선 검산 · 과정', 'The original conversation, its author, your verdicts, earlier checks, Process')}</dd>
         </Facts>
         <label className="field"><span>{t('비교 기준', 'Criterion')} <em>{base ? t('원래 실행의 비교 기준을 넣어 두었습니다. 비우면 차이만 보고합니다', "Filled from the original run. Leave empty to get the difference only") : t('비우면 차이만 보고합니다', 'Leave empty to get the difference only')}</em></span>
           <input autoFocus maxLength={500} value={criterion} placeholder={t('예: rtol 1e-2', 'e.g. rtol 1e-2')} onChange={(e) => setCriterion(e.target.value)} /></label>

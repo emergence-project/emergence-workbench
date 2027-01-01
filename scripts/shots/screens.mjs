@@ -249,6 +249,8 @@ export const DEFAULT_SCREENS = [
   ['agent-work-note', '#/agent/{chat}', '작업 설명 자세히', ['작업 현황 칸 버튼', '작업 설명 줄 펼치기']],
   // 같은 화면을 창 폭 1100px에서 (오른쪽 칸이 300px쯤으로 좁아진다, 명세 127 C8). 접힌 「내 말」도 펼친다 (12/26)
   ['agent-work-note-narrow', '#/agent/{chat}', '작업 설명 자세히', ['작업 현황 칸 버튼', '작업 설명 줄 펼치기', '작업 설명 내 말 보기']],
+  // 작업 아래의 「정리 전」 줄: 같은 왼쪽에 놓이고, 그 사이에서 선이 점으로 끊긴다 (2027-01-01 시안). 응답에 아직 정리하지 않은 말 둘을 넣는다 (shots.mjs)
+  ['agent-work-loose', '#/agent/{chat}', '작업 설명 정리 전', '작업 현황 칸 버튼'],
   // 작업 현황 「백그라운드 n」 (11/30 안 A): 허락을 기다리는 하위 에이전트(답하기) · 도는 명령(×) · 끝난 하위 에이전트(결과 한 줄). 끝난 대화의 응답에 일 셋과 카드를 넣는다 (shots.mjs)
   ['agent-jobs', '#/agent/{done}', '작업 현황 백그라운드', '작업 현황 칸 버튼'],
   // 이 컴퓨터에 없는 프로젝트의 다른 컴퓨터 대화 (12/27 피드백): 이어 하기 단추 대신 까닭. 끝난 대화의 응답만 바꾼다 (shots.mjs)
@@ -488,7 +490,7 @@ export const DEFAULT_SCREENS = [
   ['agent-outputs-info', '#/agent/outputs', '작업물 판', ['[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"] [data-ui="작업물 메뉴"]', '작업물 정보 보기']],
   ['agent-central-start', '#/agent/central', '중앙 시작'],
   ['agent-central', '#/agent/{central}', '작업 현황', '작업 현황 칸 버튼'],
-  // 작업 목록의 「나머지 2개 ›」를 펼친 모습 (12/26 피드백): 시작 전 작업이 모두 보이고 단추는 「접기 ⌄」. 맡은 대화가 둘인 작업의 상자도 편다 (12/27). 급한 첫 작업은 줄도 펼쳐 「순위」를 보인다 (2027-01-01)
+  // 작업 목록의 「나머지 2개 ›」를 펼친 모습 (12/26 피드백): 시작 전 작업이 모두 보이고 단추는 「접기 ⌄」. 맡은 대화가 둘인 작업의 상자도 편다 (12/27). 첫 작업은 줄도 펼친다
   ['agent-central-work-rest', '#/agent/{central}', '[data-ui="작업 목록 나머지"][aria-expanded="true"]', ['작업 현황 칸 버튼', '작업 목록 나머지', '작업 목록 맡은 대화 펼치기', '작업 설명 줄 펼치기']],
   // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1 안 A): 내 차례 줄 아래에 그 대화의 허락 카드(명령 · 네 · 늘 · 아니요). 꼭 매번 묻는 것(푸시)에는 「늘」이 없다.
   // 하위 대화 둘이 허락을 기다리는 것처럼 중앙 상태와 그 대화의 응답만 바꾼다 (shots.mjs)
@@ -755,6 +757,10 @@ export const DEFAULT_SCREENS = [
   ['settings-devices', '#/settings/devices', '기기 목록'],
   // 꺼진 기기의 ⋯ 메뉴 (2027-01-01): 로그아웃 · 목록에서 제거
   ['settings-devices-menu', '#/settings/devices', '기기 목록에서 제거', '[data-ui="기기 줄"].off [data-ui="기기 메뉴"]'],
+  // 같은 목록의 폰 (2027-01-01): 서버로 정한 맥에 이어진 폰, 끊기 창, 서버에 닿지 않을 때
+  ['settings-devices-phone', '#/settings/devices', '폰 줄'],
+  ['settings-devices-phone-cut', '#/settings/devices', '폰 연결 끊기 창', ['[data-ui="폰 줄"] [data-ui="연결 끊기"]']],
+  ['settings-devices-phone-far', '#/settings/devices', '서버의 폰'],
   // 알림 종의 「다른 컴퓨터에 새 프로젝트」 소식이 여는 절 (12/23): GitHub에 있는 것은 받기, 없는 것은 어디에 있는지
   // 종에서 누르지 않고 주소로 연다: 전체를 찍을 때는 앞 화면이 남긴 새 소식에 밀려 이 줄이 「더 보기」 뒤에 있을 수 있다
   ['settings-account-elsewhere', '#/settings/elsewhere', '다른 컴퓨터의 프로젝트'],
@@ -1065,6 +1071,9 @@ export const DEFAULT_SCREENS = [
   // 작업의 글 고치기 (명세 156 PR 5): 결론을 그 자리에서, 주장의 문장, 내가 쓴 문단에 온 제안(절 아래 · 수정 검토)
   ['task-doc-section-edit', '#/r/{rid}/k/{doc:held}', '작업 글 편집', '[data-ui="과정"] [data-ui="절 수정"]'],
   ['task-doc-claim-edit', '#/r/{rid}/k/{doc:recheck}', '[data-ui="주장 카드"] [data-ui="작업 글 편집"]', ['[data-ui="주장 카드"] .tk-more button', '[role="menuitem"]:has-text("문장 수정"), [role="menuitem"]:has-text("Edit statement")']],
+  ['task-doc-light', '#/r/{rid}/k/{doc:light}', '완료 조건 정하기'],
+  ['task-doc-set-end', '#/r/{rid}/k/{doc:light}', '작업 글 편집', '완료 조건 정하기'],
+  ['task-doc-reports', '#/r/{rid}/k/{doc:judge}', '읽을 글', '[data-ui="보고에 쓴 노트"] > summary'],
   ['task-doc-held', '#/r/{rid}/k/{doc:held}', '절의 제안'],
   ['task-doc-held-review', '#/r/{rid}/edits', '[data-ui="검토할 노트"] [data-ui="제안"]'],
   ['task-doc-status', '#/r/{rid}/k/{doc:end}', '작업 머리줄', '[data-ui="작업 상태"] button'],

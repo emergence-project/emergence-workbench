@@ -129,6 +129,8 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'POST /api/phone/passkeys': '비밀번호를 넣고 시작한 지문 등록의 마지막 걸음',
   'DELETE /api/phone/links/:id': '폰 하나의 연결을 끊는다. 사용자의 화면에서만',
   'DELETE /api/phone/passkeys/:id': '등록한 지문을 제거한다. 사용자의 화면에서만',
+  'DELETE /api/phone/server/links/:id': '서버에 이어진 폰 하나의 연결을 끊는다. 사용자의 화면에서만',
+  'DELETE /api/phone/server/passkeys/:id': '서버에 등록한 지문을 제거한다. 사용자의 화면에서만',
   'POST /api/chat-place/go': '이미 연결한 서버의 화면을 연다',
   'PUT /api/chat-place/open': '서버 화면을 저절로 열지 고른다',
   'PUT /api/setup/personal': '개인 저장소의 주소를 적는다. 로그인은 따로 묻는다',

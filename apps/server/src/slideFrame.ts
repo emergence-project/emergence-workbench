@@ -27,21 +27,9 @@ addEventListener('message', (e) => {
 /** 「보기」의 틀(outputFrame)에 넣는 줄. 그 틀의 감싼 쪽에는 말을 넘겨 줄 스크립트가 없어 바로 앱(parent.parent)에 보낸다 */
 export const slidePlace = (at: number): string => `<script>(() => {document.currentScript.remove()${at ? `;location.hash = '#${at}'` : ''}${PLACE.replace('parent.postMessage', 'parent.parent.postMessage')}})()</script>`
 
-const EDIT = String.raw`
-const TEXT = '[data-rw-n]', CSS = { color: 'color', size: 'fontSize', bold: 'fontWeight' }
-let el = null, range = null, typed = 0
-const first = new Map(), past = []
-const css = document.createElement('style')
-css.textContent = TEXT + ':hover{outline:2px dashed #a21caf80;outline-offset:6px;cursor:text}.rw-on{outline:3px solid #a21caf!important;outline-offset:6px}.rw-on::selection,.rw-on *::selection{background:#a21caf40}'
-  // 빈 글의 안내는 고칠 때만 보인다 (파일에는 속성으로만 있다)
-  + TEXT + '[data-placeholder]:empty::before{content:attr(data-placeholder);color:#9aa3b0;font-weight:400}'
-  + '#rw-box{all:initial;position:fixed;z-index:2147483646;pointer-events:none;outline:2px solid #a21caf}#rw-box.same{outline:none}#rw-box i{position:absolute;pointer-events:auto;cursor:move}'
-  + '#rw-box i:nth-child(1),#rw-box i:nth-child(2){left:-7px;right:-7px;height:12px}#rw-box i:nth-child(1){top:-7px}#rw-box i:nth-child(2){bottom:-7px}'
-  + '#rw-box i:nth-child(3),#rw-box i:nth-child(4){top:-7px;bottom:-7px;width:12px}#rw-box i:nth-child(3){left:-7px}#rw-box i:nth-child(4){right:-7px}'
-  + '.rw-guide{all:initial;position:fixed;z-index:2147483645;pointer-events:none;background:#a21caf}'
-document.head.append(css)
+/** 글 하나를 앱에 보내는 조각으로: 글, 원본에 있던 태그(번호), 새로 칠한 글, 줄바꿈. 그 밖의 태그는 벗기고 글만 보낸다. 감싼 쪽도 원본의 글을 같은 꼴로 읽는다 (DRAWN) */
+const KIDS = String.raw`
 const styleOf = (e) => { try { return JSON.parse(e.getAttribute('data-rw-s')) || undefined } catch { return undefined } }
-/** 앱에 보내는 조각: 글, 원본에 있던 태그(번호), 새로 칠한 글, 줄바꿈. 그 밖의 태그는 벗기고 글만 보낸다 */
 const kids = (e) => [...e.childNodes].flatMap((n) => {
   if (n.nodeType === 3) return n.data ? [n.data] : []
   if (n.nodeType !== 1) return []
@@ -50,6 +38,25 @@ const kids = (e) => [...e.childNodes].flatMap((n) => {
   if (n.localName === 'br') return n.nextSibling ? [{ br: 1 }] : []
   return s ? [{ s, c: kids(n) }] : kids(n)
 })
+/** 글의 조각을 한 줄로. 이어진 글은 하나로 본다: 글 마디를 나눈 것은 바뀐 것이 아니다 */
+const lineOf = (e) => JSON.stringify(kids(e)).replace(/","/g, '')
+`
+
+const EDIT = String.raw`${KIDS}
+const TEXT = '[data-rw-n]', CSS = { color: 'color', size: 'fontSize', bold: 'fontWeight' }
+let el = null, range = null, typed = 0
+const first = new Map(), past = []
+const css = document.createElement('style')
+css.textContent = TEXT + ':not([data-rw-drawn]):hover{outline:2px dashed #a21caf80;outline-offset:6px;cursor:text}.rw-on{outline:3px solid #a21caf!important;outline-offset:6px}.rw-on::selection,.rw-on *::selection{background:#a21caf40}'
+  // 빈 글의 안내는 고칠 때만 보인다 (파일에는 속성으로만 있다)
+  + TEXT + '[data-placeholder]:empty::before{content:attr(data-placeholder);color:#9aa3b0;font-weight:400}'
+  + '#rw-box{all:initial;position:fixed;z-index:2147483646;pointer-events:none;outline:2px solid #a21caf}#rw-box.same{outline:none}#rw-box i{position:absolute;pointer-events:auto;cursor:move}'
+  + '#rw-box i:nth-child(1),#rw-box i:nth-child(2){left:-7px;right:-7px;height:12px}#rw-box i:nth-child(1){top:-7px}#rw-box i:nth-child(2){bottom:-7px}'
+  + '#rw-box i:nth-child(3),#rw-box i:nth-child(4){top:-7px;bottom:-7px;width:12px}#rw-box i:nth-child(3){left:-7px}#rw-box i:nth-child(4){right:-7px}'
+  + '.rw-guide{all:initial;position:fixed;z-index:2147483645;pointer-events:none;background:#a21caf}'
+document.head.append(css)
+/** 슬라이드의 스크립트가 원본과 다르게 그린 글인가 (수식 · 쪽 번호). 고치면 그려진 글이 원본을 덮으므로 고치지 않는다. 이미 고치던 글은 다시 보지 않는다 */
+const drawn = (e) => { const n = e.getAttribute('data-rw-n'), was = (window.rwWas || {})[n]; return was !== undefined && !first.has(Number(n)) && was !== lineOf(e) }
 const pack = (e) => ({ n: Number(e.getAttribute('data-rw-n')), s: styleOf(e), c: kids(e) })
 const send = (e) => { const m = pack(e); rwPost({ edit: { ...m, same: JSON.stringify(m) === first.get(m.n), name: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30) } }) }
 function tell() {
@@ -227,7 +234,14 @@ function format(k, v) {
   send(el); tell()
 }
 const stop = (e) => e.stopImmediatePropagation()
-const textAt = (e) => (e.target instanceof Element ? e.target.closest(TEXT) : null)
+const textAt = (e) => {
+  const t = e.target instanceof Element ? e.target.closest(TEXT) : null
+  if (!t || t === el) return t
+  // 스크립트가 그린 글은 그림처럼 본다: 고치지 않고 상자만 고른다
+  t.toggleAttribute('data-rw-drawn', drawn(t))
+  return t.hasAttribute('data-rw-drawn') ? null : t
+}
+addEventListener('pointerover', textAt, true)
 let down = false
 addEventListener('pointerdown', (e) => {
   down = false
@@ -298,7 +312,9 @@ addEventListener('message', (e) => {
 `
 
 /** 감싼 쪽의 스크립트: 앱의 말은 안쪽으로, 안쪽의 말은 앱으로 넘긴다 */
-const WRAP = String.raw`
+const WRAP = String.raw`${KIDS}
+/** 스크립트가 돌기 전 원본의 글들. 틀은 이것과 견주어, 스크립트가 그린 글을 가린다 (drawn) */
+const wasOf = (page) => Object.fromEntries([...new DOMParser().parseFromString(page, 'text/html').querySelectorAll('[data-rw-n]')].map((e) => [e.getAttribute('data-rw-n'), lineOf(e)]))
 const f = document.querySelector('iframe')
 addEventListener('message', (e) => {
   if (e.source === f.contentWindow) { if (e.data && e.data.slides === 1) parent.postMessage(e.data, '*'); return }
@@ -306,7 +322,7 @@ addEventListener('message', (e) => {
   if (typeof e.data.page !== 'string') { f.contentWindow.postMessage(e.data, '*'); return }
   const at = Number(e.data.at), doctype = (DOCTYPE.exec(e.data.page) || [''])[0]
   const enter = Number(e.data.enter ?? -1)
-  const go = '\x3cscript>' + (Number.isInteger(at) && at > 0 ? 'location.hash="#' + at + '";' : '') + (Number.isInteger(enter) && enter >= 0 ? 'window.rwEnter=' + enter + ';' : '') + 'document.currentScript.remove()\x3c/script>'
+  const go = '\x3cscript>' + (Number.isInteger(at) && at > 0 ? 'location.hash="#' + at + '";' : '') + (Number.isInteger(enter) && enter >= 0 ? 'window.rwEnter=' + enter + ';' : '') + 'window.rwWas=' + JSON.stringify(wasOf(e.data.page)).replace(/</g, '\\u003c') + ';document.currentScript.remove()\x3c/script>'
   f.onload = enter >= 0 || e.data.held === true ?() => { f.blur(); f.focus() } : null
   f.srcdoc = doctype + HEAD + go + e.data.page.slice(doctype.length)
 })

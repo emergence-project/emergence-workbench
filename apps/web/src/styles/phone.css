@@ -226,6 +226,7 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-finger { display: flex; flex-direction: column; gap: var(--sp-3); }
 .ph-finger p { margin: 0; }
 .ph-finger > .btn { justify-content: center; }
+.ph-cut { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); font-size: var(--fs-sm); }
 .ph-sheet-body .tk { border: 0; background: none; box-shadow: none; }
 .ph-sheet-body .tk-row, .ph-sheet-body .tk-six { display: none; }
 .ph-sheet-body .tk-open { padding: 0; }

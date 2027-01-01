@@ -272,6 +272,20 @@ describe('토론', () => {
     expect(chats.get(line.chat).items.filter((x) => x.kind === 'member' && x.stage === 'sum')).toHaveLength(1)
   })
 
+  it('멈춘 토론을 「이어 하기」로 다시 돌리면 원래 물음으로 묻고, 정리와 기록에도 그 물음이 남는다', async () => {
+    const { chats, asked } = make(() => '판정: 맞음 — 됨', (p) => (isHost(p) ? host(p) : '판정: 맞음 — 그렇다'))
+    const id = chats.openDebate('이 부등식이 맞아?', 'user', ['codex', 'gemini']).id
+    chats.stop(id)
+    expect(chats.get(id).state).toBe('stopped')
+    asked.length = 0
+    chats.resume(id, true)
+    await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
+    expect(asked.length).toBeGreaterThan(0)
+    for (const a of asked) { expect(a.o.prompt).toContain('이 부등식이 맞아?'); expect(a.o.prompt).not.toContain('이어서 해 주세요') }
+    expect(members(chats, id).filter((x) => x.stage === 'sum')).toHaveLength(1)
+    expect(chats.get(id).items.filter((x) => x.kind === 'user').map((x) => x.text)).toEqual(['이 부등식이 맞아?', '이 부등식이 맞아?'])
+  })
+
   describe('물음과 결론의 짝 · 첨부 · 멈추기 · 결론 보존 (12/29)', () => {
     const idle = (chats: DebateChats, id: string) => vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
     const lineOf = (chats: DebateChats, central: string) => chats.get(central).items.find((x) => x.kind === 'debate')

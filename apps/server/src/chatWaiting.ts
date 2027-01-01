@@ -55,6 +55,7 @@ export function feedbackCardWaiting(items: readonly ChatItem[], rid?: string): C
     if (it.kind === 'setting' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.screen ? '설정 화면을 열까요?' : '설정을 변경할까요?'} · ${it.name.ko} · ${it.why}`)) }
     if (it.kind === 'canon' && !it.answer) return { kind: 'question', text: cut(oneLine(`정본으로 옮길까요? · ${it.project} › ${it.title}`)) }
     if (it.kind === 'newtask' && !it.answer) return { kind: 'question', text: cut(oneLine(`작업을 만들까요? · ${it.project} › ${it.draft.title}`)) }
+    if (it.kind === 'study' && it.note && !it.answer) return { kind: 'question', text: cut(oneLine(`지식에 넣을 노트를 읽어 주세요 · 공부 › ${it.title}`)) }
     if (it.kind === 'study' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.book ? '목차에 적용할까요?' : '이대로 만들까요?'} · 공부 › ${it.title} · ${it.why}`)) }
     if (it.kind === 'env' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.want === 'site' ? '이 사이트에 접속해도 될까요?' : it.want === 'read' ? '이 폴더를 읽어도 될까요?' : '이 폴더를 읽고 수정해도 될까요?'} · ${it.place} · ${it.why}`)) }
     if (it.kind === 'account' && !it.answer && !it.later) return { kind: 'question', text: cut(oneLine(`이 대화를 돈 드는 계정으로 바꿀까요? · ${it.to.name} · ${it.why}`)) }

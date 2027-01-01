@@ -166,7 +166,7 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
   .st-b-last { grid-area: 2 / 3 / 3 / 5; }
 }
 
-/* 주제 하나 (명세 181): 위에 머리와 칸 셋, 아래에 목차 | 고른 것의 내용. 화면이 낮으면 전체가, 아니면 두 칸이 따로 내려간다 */
+/* 주제 하나 (명세 181): 위에 머리와 칸 셋, 아래에 고른 것의 내용. 화면이 낮으면 전체가, 아니면 내용만 내려간다. 목차는 왼쪽 사이드바에 있고, 폰에서만 여기에 있다 */
 .st-topic-page { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; container-type: inline-size; }
 .st-head { flex: none; display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-4) var(--sp-5) var(--sp-3); }
 .st-h-name { min-width: 0; overflow-wrap: anywhere; }
@@ -195,8 +195,11 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-slim > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-slim > .sp { flex: 1; }
 
-.st-split { flex: 1 0 0; min-height: 420px; display: grid; grid-template-columns: clamp(190px, 30%, 300px) minmax(0, 1fr); border-top: 1px solid var(--line); }
-.st-outline { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); container-type: inline-size; }
+.st-split { flex: 1 0 0; min-height: 420px; display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--line); }
+.st-outline { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
+.side-own-toc .st-views { padding: 0 var(--sp-2) var(--sp-2); }
+.side-own-toc .st-outline-h { padding: 0 var(--sp-2) 0 calc(var(--sp-2) + var(--sp-3)); }
+.side-own-toc .st-chapters-list { padding-inline: var(--sp-2); }
 .st-views { flex: none; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); }
 .st-views .st-row { padding-left: calc(var(--sp-2) + var(--sp-1)); }
 .st-outline-h { flex: none; display: flex; align-items: center; gap: var(--sp-2); height: 40px; padding: 0 var(--sp-3) 0 var(--sp-5); font-size: var(--fs-sm); }
@@ -253,6 +256,8 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-note-h .doc-chip { min-width: 0; }
 .st-note-h .doc-chip-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-note-h em { flex: none; font-style: normal; font-size: var(--fs-xs); color: var(--text-3); }
+.st-note-h em > .turn-dot { display: inline-block; margin: 0 2px 0 0; vertical-align: 1px; }
+.st-keep { flex: none; }
 @container (max-width: 520px) { .st-note-h em { flex: 0 1 auto; max-width: 9em; text-align: right; word-break: keep-all; } } /* 긴 상태는 두 줄로 접어 노트 이름을 남긴다 */
 .st-note-body { max-height: 5.1em; margin-top: var(--sp-2); overflow: hidden; font-size: var(--fs-sm); line-height: 1.7; color: var(--text-2); pointer-events: none; }
 .st-note-body > :first-child { margin-top: 0; }
@@ -421,7 +426,7 @@ button.st-tile-h:hover b { color: var(--text); }
   .st-slim > .sp { display: none; }
   .st-slim > :not(.st-resume, b, .muted) { order: 2; }
   .st-split { display: block; flex: none; min-height: 0; border: 0; }
-  .st-outline { border: 0; container-type: normal; }
+  .st-outline { container-type: normal; }
   .st-views { padding-inline: var(--sp-2); border-top: 1px solid var(--line); }
   .st-views .st-row { padding-left: var(--sp-2); }
   .st-outline-h { padding: 0 var(--sp-3) 0 var(--sp-4); }

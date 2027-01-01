@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appAddressOf, appLinkTarget, markdownHrefs, pathLinkTarget, rewriteNoteLinks } from './note-links.js'
+import { appAddressOf, appLinkTarget, linksInOrder, markdownHrefs, pathLinkTarget, rewriteNoteLinks } from './note-links.js'
 
 describe('노트 글의 링크 바꾸기 (노트 옮기기 · 제목 바꾸기, 12/28)', () => {
   const swap = (body: string) => rewriteNoteLinks(body, {
@@ -23,6 +23,9 @@ describe('노트 글의 링크가 가리키는 것', () => {
     expect(markdownHrefs('[a](../a/note.md) ![b](b.png) `[c](c.md)` ``x ` [c2](c2.md)`` [d [1]](<d e.md>) [f](f(1).md "제목")\n```md\n[g](g.md)\n```\n~~~\n[g2](g2.md)\n~~~\n<!-- [h](h.md) -->\n[i](#/r/p/k/x)'))
       .toEqual(['../a/note.md', 'd e.md', 'f(1).md', '#/r/p/k/x'])
     expect(markdownHrefs('앞 [a](a.md)\n```\n[b](b.md)')).toEqual(['a.md'])
+  })
+  it('[[이름]]과 [이름](주소)를 나온 순서로 읽고 그림과 코드 안은 뺀다', () => {
+    expect(linksInOrder('[b](b.md) `[[x]]` [[폴더/a.md|가]] ![그림](p.png)\n```\n[[y]]\n```\n![[c]] <!-- [[z]] --> [d](<d 1.md>)')).toEqual([{ href: 'b.md' }, { name: 'a' }, { name: 'c' }, { href: 'd 1.md' }])
   })
   it('앱 주소의 노트 · 작업 · 개념노트', () => {
     expect(appLinkTarget('#/r/p/w/workbench%2Fnotes%2Fa%2Fnote.md?at=x')).toEqual({ kind: 'note', rid: 'p', file: 'workbench/notes/a/note.md' })

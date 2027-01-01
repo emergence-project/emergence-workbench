@@ -190,6 +190,88 @@ await caseOf('study-talk-phone', { viewport: { width: 390, height: 844 }, hasTou
   await shot('phone-topic')
 })
 
+// 지식에 넣고 싶다고 말한 개념의 노트를 에이전트가 마련하면, 노트를 가운데에 두고 옆의 대화와 읽은 뒤 넣는다 (명세 175 PR 4, C6 · C10)
+await caseOf('study-note-keep', {}, async ({ page, ui, open, shot }) => {
+  const docs = '/api/researches/_library/docs', read = async (doc) => (await api.get(`${docs}/body?doc=${encodeURIComponent(doc)}`)).json()
+  // 제 주제에서 한다: 노트를 지식에 넣으면 그 장의 공부한 날이 바뀌어, 예제 주제의 복습을 보는 study-quiz가 흔들린다
+  const topic = (await (await api.post('/api/library/study', { data: { title: 'Planar graphs sample', chapters: ['Counting faces'] } })).json()).id
+  const chat = (await (await api.post('/api/agent-chats', { data: { rid: '_library', text: '이 장에서 배운 것을 지식에 넣고 싶어' } })).json()).chat.id
+  const ready = async (title) => {
+    const r = await agent.post(`/api/agent-chats/${chat}/study-note`, { data: { topic, chapter: 1, title, why: '장의 노트에서 이 개념만 골라 썼습니다.' } })
+    assert(r.ok(), await r.text())
+    return r.json()
+  }
+  const write = async (doc, body) => { const r = await api.put(`${docs}/body`, { data: { doc, body, baseHash: (await read(doc)).hash } }); assert(r.ok(), await r.text()) }
+  const known = async () => (await (await api.get('/api/concepts/list?showEmpty=1')).json()).items.map((x) => x.title)
+  const keeps = async () => (await (await api.get('/api/library/study-talks')).json()).keeps.map((x) => x.card.title)
+  const card = (title) => page.locator(`[data-ui="장 노트"][data-ui-item="${title}"]`), bar = ui('지식에 넣을 노트'), put = ui('지식에 넣기')
+  // 띠는 화면 안에 있고, 본문을 덮지 않고, 단추가 잘리지 않는다
+  const fits = async (name) => {
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await noSpill(page)
+      const size = page.viewportSize(), box = await bar.boundingBox()
+      assert(box && box.x >= 0 && box.x + box.width <= size.width + 1 && box.y + box.height <= size.height + 1, `${name}: ${JSON.stringify(box)}`)
+      for (const b of await bar.locator('button').all()) { const at = await b.boundingBox(); assert(at && at.x >= box.x && at.x + at.width <= box.x + box.width + 1, `${name}: a button is cut off`) }
+      assert.deepEqual(await bar.evaluate((el) => [...el.querySelectorAll('*')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline').map((x) => x.className)), [], name)
+      await shot(`${name}-${colorScheme}`)
+    }
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  }
+  const TITLE = 'Euler characteristic of a planar graph', note = await ready(TITLE), other = await ready('Face')
+  await write(note.id, `A connected planar graph satisfies $V - E + F = 2$.\n\n${Array.from({ length: 30 }, (_, i) => `- Step ${i + 1} removes one edge and one face.`).join('\n')}\n`)
+  await write(other.id, 'A face is a region bounded by edges.\n')
+  assert(!(await known()).includes(TITLE))
+  // 장의 카드 → 노트와 그 대화
+  await open(`#/library/study/${topic}/1`)
+  await card(TITLE).getByText('지식에 넣기 전 확인').waitFor()
+  await card(TITLE).scrollIntoViewIfNeeded()
+  await noSpill(page)
+  await shot('keep-chapter')
+  await card(TITLE).locator('.doc-chip').first().click()
+  await bar.waitFor()
+  const line = (title) => page.locator('[data-ui="지식에 넣을 노트 줄"]', { hasText: title })
+  await line(TITLE).waitFor()
+  // 이름이 길어도 줄이 사이드바 밖으로 나가지 않는다
+  assert.equal(await line(TITLE).evaluate((el) => el.scrollWidth <= el.clientWidth), true, 'the line is cut off')
+  await fits('keep-note')
+  await line('Face').locator('button').click()
+  await page.waitForURL((u) => decodeURIComponent(u.hash).includes(other.id.split('/').at(-1)))
+  // 넣지 않으면 지식은 그대로이고 노트는 공부에 남는다
+  await ui('지식에 넣지 않기').click()
+  await bar.waitFor({ state: 'detached' })
+  assert.deepEqual(await keeps(), [TITLE])
+  assert.match((await read(other.id)).body, /region bounded/)
+  assert(!(await known()).includes('Face'))
+  // 폰: 띠에서 대화를 열고 돌아온다
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(`#/library/study/${topic}/1`)
+  await card(TITLE).scrollIntoViewIfNeeded()
+  await noSpill(page)
+  await shot('keep-chapter-phone')
+  await card(TITLE).locator('.doc-chip').first().click()
+  await bar.waitFor()
+  await fits('keep-note-phone')
+  await bar.locator('[data-ui="대화 보기"]').click()
+  await ui('지식에 넣을 노트 줄').first().waitFor()
+  await noSpill(page)
+  await shot('keep-chat-phone')
+  await ui('지식에 넣을 노트 줄').locator('button', { hasText: TITLE }).click()
+  await bar.waitFor()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // 창에는 지식이 골라져 있고, 넣으면 그 노트만 지식에 보이고 줄이 닫힌다
+  await put.click()
+  await ui('노트 옮기기 확인').getByText('옮기고 확인함').waitFor()
+  await shot('keep-move')
+  await ui('노트 옮기기 확인').click()
+  await page.waitForURL((u) => u.hash.startsWith('#/library/t/'))
+  await bar.waitFor({ state: 'detached' })
+  assert((await known()).includes(TITLE))
+  assert.deepEqual(await keeps(), [])
+  await line(TITLE).getByText('지식에 넣음').waitFor()
+  await shot('keep-done')
+})
+
 // 예제 에이전트는 물음을 띄운 채 기다린다. 두고 가면 동시에 도는 대화의 자리를 차지해 뒤의 검사가 줄을 선다
 for (const c of (await (await api.get('/api/agent-chats')).json()).chats) if (c.state === 'waiting' && c.title.startsWith('주제 정하기')) await api.post(`/api/agent-chats/${c.id}/stop`)
 await browser.close()
