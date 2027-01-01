@@ -35,7 +35,7 @@ import { RecordHeadSlot } from './recordHeadSlot'
  * 오른쪽 사이드바: 정보 · 기록 · 수정 검토 · 링크 · 인용한 논문(노트만, 12/28) · 에이전트 (10/22 안 A, 수정 검토 칸은 12/1). 칸은 오른쪽 레일로 고른다(11/28, RightRail.tsx. 11/24~11/27에는 사이드바 맨 위 아이콘 줄). 칸을 바꿔도 적던 내용은 남긴다.
  * 맨 위는 머리줄(칸 이름, 탭 바와 같은 높이)이다. 에이전트 칸은 대화 머리가 그 자리를 쓴다.
  * 에이전트 탭은 이 프로젝트의 대화(레일 › 에이전트와 같은 목록)이고, 패널 자리를 작업 화면 아래로 옮겼으면 그 자리를 알린다.
- * 터미널 칸(terminalRid가 있고 이 컴퓨터에서 연 화면일 때)은 그 프로젝트 폴더의 셸로, 코드 블록 「터미널에서 실행」만 연다(상단바 아이콘은 11/23에 뺌). 한 번 열면 다른 갈래로 가도 셸을 그대로 둔다
+ * 터미널 칸(terminalRid가 있고 이 컴퓨터에서 연 화면일 때)은 그 프로젝트 폴더의 셸다. 레일 맨 아래의 단추나 코드 블록 「터미널에서 실행」이 연다(2027-01-01 사용자 결정: 셸은 대화가 아니라 프로젝트의 것이다). 한 번 열면 다른 갈래로 가도 셸을 그대로 둔다
  */
 export function RightSidebar({ info, name, views = false, records, agent, terminalRid, ext, ownSlots = true }: {
   /** 열린 것의 정보. null이면 정보 칸이 없다(레일에 버튼도 없다) */
@@ -63,8 +63,7 @@ export function RightSidebar({ info, name, views = false, records, agent, termin
   const mode = bare === 'records' && records === null ? 'agent' : bare
   const [termOpened, setTermOpened] = useState(false)
   useEffect(() => { if (mode === 'terminal') setTermOpened(true) }, [mode])
-  // 터미널은 레일에 두지 않는다(11/23: 터미널은 에이전트 대화 창 안). 코드 블록 「터미널에서 실행」(openRight)만 이 칸을 연다
-  const modes: RightMode[] = [...(info === null ? [] : ['info' as const]), ...own, ...(records === null ? [] : ['records' as const]), ...(review ? ['review' as const] : []), ...(agent ? ['agent' as const] : []), ...exts]
+  const modes: RightMode[] = [...(info === null ? [] : ['info' as const]), ...own, ...(records === null ? [] : ['records' as const]), ...(review ? ['review' as const] : []), ...(agent ? ['agent' as const] : []), ...(terminal ? ['terminal' as const] : []), ...exts]
   useRightSlotsOwner(ownSlots ? modes : null)
   const tools = useInfoTools()
   const history = useNoteHistory()
@@ -80,8 +79,8 @@ export function RightSidebar({ info, name, views = false, records, agent, termin
   const [recordSlot, setRecordSlot] = useState<HTMLElement | null>(null)
   return (
     <div className="rs" data-ui="오른쪽 사이드바">
-      {(inInfo || mode === 'records' || mode === 'review') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{mode === 'review' ? <>{t('수정 검토', 'Edit review')}{waiting > 0 && <span className="rs-name-n">{waiting}</span>}</> : !inInfo ? t('기록', 'Records') : views ? <InfoViewName view={infoViewOf(mode)} history={inHistory} /> : t('정보', 'Info')}
-        {name && <span className="rs-name-doc" data-ui="사이드바 문서 이름" title={name}>· {name}</span>}</span>
+      {(inInfo || mode === 'records' || mode === 'review' || mode === 'terminal') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{mode === 'terminal' ? t('터미널', 'Terminal') : mode === 'review' ? <>{t('수정 검토', 'Edit review')}{waiting > 0 && <span className="rs-name-n">{waiting}</span>}</> : !inInfo ? t('기록', 'Records') : views ? <InfoViewName view={infoViewOf(mode)} history={inHistory} /> : t('정보', 'Info')}
+        {name && mode !== 'terminal' && <span className="rs-name-doc" data-ui="사이드바 문서 이름" title={name}>· {name}</span>}</span>
         {/* 버전 기록은 기본정보의 「고친 때」로 열고 여기서 닫는다 (12/28). 노트 문서의 연필은 기본정보 줄 끝 (InfoViews.tsx) */}
         {inHistory && <IconButton data-ui="버전 기록 닫기" data-tip={t('버전 기록 닫기', 'Close version history')} aria-label={t('버전 기록 닫기', 'Close version history')} onClick={() => setNoteHistory(false)}>{Icon.x}</IconButton>}
         {inInfo && views && phone && !inHistory && <PhoneInfoTabs on={infoViewOf(mode)} cites={views === true} />}
@@ -100,7 +99,7 @@ export function RightSidebar({ info, name, views = false, records, agent, termin
       <div className="rs-col" hidden={mode !== 'records'}><RecordHeadSlot.Provider value={recordSlot}>{records}</RecordHeadSlot.Provider></div>
       {mode === 'agent' && agent && <div className="rs-col">{agent}</div>}
       {ext && isExtMode(mode) && <div className="rs-col"><PluginRailPane mode={mode} {...ext} /></div>}
-      {terminal && (termOpened || mode === 'terminal') && <div className="rs-col" hidden={mode !== 'terminal'}><TerminalPane key={terminalRid} rid={terminalRid} attach tools={<SideTerminalClose />} /></div>}
+      {terminal && (termOpened || mode === 'terminal') && <div className="rs-col" hidden={mode !== 'terminal'}><TerminalPane key={terminalRid} rid={terminalRid} attach tools={/* 폰 폭에는 레일이 없다 */ phone && <SideTerminalClose />} /></div>}
     </div>
   )
 }
