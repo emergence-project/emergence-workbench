@@ -235,13 +235,17 @@ await caseOf('merge-output', {}, async ({ page, ui }) => {
   assert.equal(await page.locator('[role="dialog"]').count(), 1)
   const c = page.locator('[data-ui="병합 변경"].at')
   await choose(c, '저장본 반영'); await choose(c, '내 초안 반영')
+  // 저장한 글을 천천히 읽어도 「저장하지 않았습니다」가 남지 않는다
+  await page.route(`**/outputs/${MD}/file*`, async (r) => { await new Promise((done) => setTimeout(done, 1500)); await r.continue() })
   await ui('병합 저장').click()
   await ui('병합 편집기').waitFor({ state: 'detached' })
+  assert.equal(await ui('작업물 새 판 알림').count(), 0, 'The notice says the saved merge was not saved')
   const head = first.split('\n')[0]
   assert.equal(await text(), `THEIRS ${head}\nMINE ${first}\nAdded at the end`)
   assert.equal((await row()).versions.length, versions + 2)
   assert.equal(await ui('작업물 새 판 알림').count(), 0)
-  assert.match((await code.innerText()).slice(0, 7), /^THEIRS/, 'The editor still shows the old text')
+  await until(async () => /^THEIRS/.test(await code.innerText()), 'The editor still shows the old text')
+  assert.equal(await ui('작업물 새 판 알림').count(), 0, 'The notice came back')
 })
 
 await caseOf('merge-talk', {}, async ({ page, ui }) => {
