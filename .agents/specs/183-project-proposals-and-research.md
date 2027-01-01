@@ -188,6 +188,8 @@ summary: "프로젝트의 목표에 기여하는 제안을 유형별로 검토�
 
 ## 11. 참고
 
+**연결 보완안(작성 중 · 미승인).** 문헌 변화는 원문과 영향받는 질문, 근거 변경은 확인 당시 버전과 영향 경로, 지식 공백은 막힌 개념과 돌아갈 연구 위치를 기존 기록에 연결한다. 같은 근거로 생긴 후보는 묶고 중요 결과 보고와 일반 제안을 구분한다. 공부 후보는 170의 보류 조건을 따른다. 기존 유형·순위·한도·시각·보류 및 거절 기록을 유지하고 별도 목록과 자동 실행을 만들지 않는다.
+
 - [164 프로젝트 제안](164-project-proposals.md) · [180 작업과 동결](180-task-screen-and-freeze.md) · [156 작업과 노트](156-canon-and-task-notes.md)
 - [#2235 제안 저장과 처리](https://github.com/emergence-project/emergence-workbench/pull/2235) · [#2260 연구 루프 178](https://github.com/emergence-project/emergence-workbench/pull/2260) · [#2277 설정 182](https://github.com/emergence-project/emergence-workbench/pull/2277)
 - 대조 기준은 main 526e2a4, #2235 c350f2a, #2260 056a106, #2277 797ec86이다. 작성 중인 문서의 수치 예시는 운영 기본값으로 쓰지 않는다.
