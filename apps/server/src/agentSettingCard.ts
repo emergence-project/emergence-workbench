@@ -28,8 +28,9 @@ export const centralMark = (): Record<string, string> => ({ [CENTRAL_HEADER]: MA
 export const centralRelayed = (): Record<string, string> => ({ [CENTRAL_HEADER]: RELAYED })
 /** device = 다른 컴퓨터의 앱이 맞는 기기 열쇠를 붙여 넘긴 요청인가 */
 export function centralOnly(headers: Headers, device?: (headers: Headers) => boolean): void {
-  const h = headers[CENTRAL_HEADER]
-  if (typeof h === 'string' && h.length === MARK.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(MARK))) return
+  const h = headers[CENTRAL_HEADER], got = Buffer.from(typeof h === 'string' ? h : ''), want = Buffer.from(MARK)
+  // 글자 수가 아니라 바이트 수를 견준다: 다르면 timingSafeEqual이 던져 403이 500이 된다
+  if (got.length === want.length && crypto.timingSafeEqual(got, want)) return
   if (h === RELAYED && headers['x-rw-agent'] === undefined && device?.(headers)) return
   throw new WorkbenchError(403, t('설정 변경은 중앙 대화만 제안합니다', 'Only the central conversation proposes settings changes'))
 }

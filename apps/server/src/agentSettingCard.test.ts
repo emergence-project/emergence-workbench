@@ -230,7 +230,7 @@ describe('설정 변경은 중앙 대화만 제안한다 (2027-01-01 사용자 �
   it('다른 대화 · 바깥 에이전트 · 표시 없는 요청 · 화면 · 중앙인 척 적은 값은 403이고 카드가 남지 않는다', async () => {
     const s = await setup()
     const name = Object.keys(centralMark())[0]!
-    const faked = ['', '1', 'true', 'central', s.id, '0'.repeat(48), ...Object.values(centralRelayed())].map((v) => ({ [name]: v }))
+    const faked = ['', '1', 'true', 'central', s.id, '0'.repeat(48), 'é'.repeat(48), ...Object.values(centralRelayed())].map((v) => ({ [name]: v }))
     // 꾸민 기기 열쇠도 듣지 않는다
     const device = { ...contractHeader(), ...centralRelayed(), [DEVICE_KEY_HEADER]: 'f'.repeat(48) }
     for (const h of [{}, AGENT, { 'x-rw-agent': 'codex' }, { ...AGENT, 'x-rw-chat-tool': '1' }, SCREEN, ...faked, ...faked.map((x) => ({ ...AGENT, ...x })), device]) expect(await tryBoth(s, h), JSON.stringify(h)).toEqual(no)
@@ -271,7 +271,8 @@ describe('설정 변경은 중앙 대화만 제안한다 (2027-01-01 사용자 �
       return new Response(r.body, { status: r.statusCode, headers: { 'content-type': 'application/json' } })
     }) as typeof fetch
     const laptop = await setup(false, { backup: { dir: here, remote: null }, chatPlace: { fetch: far, socket } })
-    for (const h of [{}, AGENT, SCREEN, { ...AGENT, ...centralRelayed() }]) {
+    const odd = Object.fromEntries(Object.keys(centralMark()).map((k) => [k, 'é'.repeat(48)]))
+    for (const h of [{}, AGENT, SCREEN, { ...AGENT, ...centralRelayed() }, odd]) {
       expect((await laptop.call('GET', '/api/agent-central/settings', undefined, h)).statusCode).toBe(403)
       expect((await laptop.call('POST', '/api/agent-central/setting', body, h)).statusCode).toBe(403)
     }
