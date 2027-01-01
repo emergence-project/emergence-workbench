@@ -4,6 +4,8 @@
  *   피드백 키 2026-11-19 12:14 에이전트 › 대화    → #/feedback/<키> (아는 키 전체, 또는 그 시각이 한 항목뿐일 때 "날짜 시각")
  *   PR       #488                                → 앱 저장소의 그 PR (저장소 주소를 알 때만)
  */
+import { PR_RE } from '@rw/core'
+
 export type AppLinkPart =
   | { kind: 'text'; text: string }
   | { kind: 'agent'; id: string; text: string }
@@ -28,7 +30,6 @@ const ID_PIECE = /^(?:\d{4}-\d{2}-\d{2}-)?[0-9a-f]{8}\.*$/
 const pathSpans = (text: string) => [...text.matchAll(PATH_RE)]
   .filter((m) => !m[0].split('/').every((s) => !s || ID_PIECE.test(s)))
   .map((m) => ({ at: m.index, end: m.index + m[0].length }))
-const PR_RE =/(?<![\w&#/])#(\d{1,6})(?!\w)/g
 const WHEN_RE = /(?<!\d)(\d{4}-\d{2}-\d{2} \d{2}:\d{2})(?!\d)/g
 /** 피드백 키 속의 날짜와 시각. 겹친 것도 모두 찾는다 */
 const STAMP_RE = /(?=(\d{4}-\d{2}-\d{2} \d{2}:\d{2}))/g

@@ -146,6 +146,7 @@ const ACTS: Names = {
   room_ask: ['방 참가자에게 묻기', 'Ask room member'],
   room_invite: ['방에 부르기', 'Invite to room'],
   room_remove: ['방에서 내보내기', 'Remove from room'],
+  setting_propose: ['설정 변경 제안하기', 'Propose settings change'],
   canon_propose: ['정본 후보 내기', 'Propose canonical note'],
   topic_propose: ['주제 제안하기', 'Propose topic'],
   task_propose: ['작업 제안하기', 'Propose task'],

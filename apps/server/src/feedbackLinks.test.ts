@@ -92,6 +92,10 @@ describe('연결을 묻는 길', () => {
     expect(roles()).toEqual([[owner, 'owner'], [maker, 'maker']])
     expect(chats.linksOf({ chat: maker }).links.map((l) => [l.key, l.role])).toEqual([[KEY, 'maker']])
     expect(chats.linksOf({ chat: owner }).links.map((l) => [l.key, l.role])).toEqual([[KEY, 'owner']])
+    // 대화의 PR (chatPrs.ts): 낸 PR과, 사용자와 에이전트의 말
+    const source = await chats.prSource(maker)
+    expect(source).toMatchObject({ made: [{ number }], elsewhere: false })
+    expect(source.texts[0]).toBe('기록 파일을 한 번만 읽게')
     chats.archive(maker, true)
     expect(roles()).toEqual([[owner, 'owner'], [maker, 'maker']])
     chats.remove(maker)

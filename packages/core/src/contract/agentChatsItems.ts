@@ -14,6 +14,7 @@ import { StudyCard } from './studyCard.js'
 import { MovedLine } from './agentMove.js'
 import { EnvCard } from './envAsk.js'
 import { AcceptCard } from './acceptCard.js'
+import { SettingCard } from './agentSettingCard.js'
 import { AccountCard } from './accountCard.js'
 import { ChatChecks } from './agentCi.js'
 import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
@@ -255,6 +256,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
     answer: z.enum(['started', 'refused', 'withdrawn']).optional(), answeredAt: z.string().optional(), told: z.literal(true).optional(), spoke: z.literal(true).optional() }).strict(),
   /** 받기 카드 「피드백으로 받을까요?」 (12/27, contract/acceptCard.ts) */
   AcceptCard,
+  /** 설정 제안 카드 「설정을 변경할까요?」 (명세 139, contract/agentSettingCard.ts) */
+  SettingCard,
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**

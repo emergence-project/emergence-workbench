@@ -16,6 +16,8 @@
 .ac-change-text { margin-top: var(--sp-1); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .ac-change-text .memo-text { margin-top: 0; }
 .ac-change-fields { grid-template-columns: max-content minmax(0, 1fr); align-items: start; margin-top: var(--sp-2); }
+/* 설정 제안 카드(AgentSettingCard.tsx)의 추가 설명 안 경고: 한 줄을 다 쓴다 */
+.ac-set-warn { flex-basis: 100%; display: flex; gap: var(--sp-1); color: var(--s-caution); font-weight: var(--fw-medium); }
 /* 작업 제안 카드 (12/26, AgentTaskCard.tsx): 칸 이름과 값 두 열. 물음은 누르면 「수정」 창이 그 칸에서 열린다 */
 .ac-task-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); }
 .ac-task-f { display: contents; }

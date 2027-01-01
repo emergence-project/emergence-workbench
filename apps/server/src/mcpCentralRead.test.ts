@@ -166,6 +166,17 @@ describe('chat_read', () => {
     expect(chatDigest(chat(), 0, NOW)).not.toContain('--- last')
   })
 
+  it('설정 제안 카드는 기다리는지 답했는지와 바꿀 값 · 까닭을 한 줄로 보인다 (명세 139)', () => {
+    const card = { kind: 'setting' as const, at: at(12), id: 'set1', setting: 'claude-default-account', name: { ko: 'Claude 기본 계정', en: 'Claude default account' }, now: { value: 'default', label: { ko: '기본', en: 'Default' } }, next: { value: 'a1', label: { ko: '둘째', en: 'Second' } }, warns: [], why: '한도가 거의 찼습니다' }
+    const line = (over: object) => chatItemFull(chat({ items: [{ ...card, ...over }] }), 1).split('\n')[1]
+    expect(line({})).toBe('settings card set1 (user only) WAITING: claude-default-account → Second · 한도가 거의 찼습니다')
+    expect(line({ answer: 'changed', answeredAt: at(13) })).toBe('settings card set1 (user only) changed: claude-default-account → Second · 한도가 거의 찼습니다')
+    expect(line({ answer: 'dropped', answeredAt: at(13) })).toContain('(user only) dropped: ')
+    // 값 없이 화면만 여는 카드
+    expect(line({ setting: 'agent-sign-in', now: undefined, next: undefined, screen: true })).toBe('settings card set1 (user only) WAITING: agent-sign-in (opens the settings screen) · 한도가 거의 찼습니다')
+    expect(chatDigest(chat({ items: [card] }), 5, NOW)).toContain('settings card set1 (user only) WAITING')
+  })
+
   describe('번호로 전문과 앞 항목 읽기 (12/28 피드백: 앞 대화의 글이 500자에서 잘려 읽지 못했다)', () => {
     const long = `첫 줄\n${'가'.repeat(900)}\n메일 someone@example.com 열쇠 sk-ant-${'a1'.repeat(20)}\n끝 줄`
     const items: Chat['items'] = [

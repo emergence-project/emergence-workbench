@@ -8,7 +8,7 @@ vi.mock('./AgentChatParts', async (orig) => ({ ...(await orig<object>()), useCha
 vi.mock('./agentPanelOpen', async (orig) => ({ ...(await orig<object>()), openChatInSidebar: (...a: unknown[]) => { seen.beside.push(a) } }))
 vi.mock('./router', async (orig) => ({ ...(await orig<object>()), go: (r: unknown) => { seen.went.push(r) } }))
 import type { Chat, ChatRow, NoteRow } from './api'
-import { changedIn, ChatLinksBody, chatsOfNote, hasLinks, notesOfChat, openRelatedChat, RelatedChats, useChatsOfNote, type ChatLinks } from './RelatedLinks'
+import { changedIn, ChatNotes, ChatTasks, chatsOfNote, hasLinks, notesOfChat, openRelatedChat, RelatedChats, useChatsOfNote, type ChatLinks } from './RelatedLinks'
 
 const note = (file: string, title: string) => ({ id: title, file, title }) as unknown as NoteRow
 const edit = (file: string, at: string) => ({ kind: 'edit', file, at, parts: [], added: 1, removed: 0 })
@@ -77,23 +77,26 @@ describe('링크 보기가 있는 대화', () => {
 describe('목록', () => {
   const draw = (n: React.ReactNode) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{n}</QueryClientProvider>)
   const chat = { id: 'c', rid: 'p' } as unknown as Chat
-  const links = (over: Partial<ChatLinks>): ChatLinks => ({ notes: [], tasks: [], outputs: [], count: 0, ...over })
+  const links = (over: Partial<ChatLinks>): ChatLinks => ({ notes: [], tasks: [], outputs: [], ...over })
   it('노트는 누르는 초록 링크 칩이고, 빈 묶음은 숨는다', () => {
-    const html = draw(<ChatLinksBody chat={chat} links={links({ notes: [{ rid: 'p', note: note(A, '하나') }], count: 1 })} />)
+    const html = draw(<ChatNotes chat={chat} links={links({ notes: [{ rid: 'p', note: note(A, '하나') }] })} />)
     expect(html).toMatch(/<button[^>]*data-ui="관련 노트 링크"[^>]*class="doc-chip link-chip lc-research"/)
     expect(html).not.toContain('관련 작업')
   })
-  it('맡은 작업 · 고친 노트 · 건넨 작업물 차례다 (12/28)', () => {
+  it('작업은 따로, 고친 노트와 건넨 작업물은 한 보기에 이 차례로 나온다', () => {
     const tasks = [{ id: 't1', title: '확인', state: '진행' }] as unknown as ChatLinks['tasks']
     const outputs = [{ id: 'o1', name: '표.csv', updated: '2026-12-28T00:00:00Z' }] as unknown as ChatLinks['outputs']
-    const html = draw(<ChatLinksBody chat={chat} links={links({ tasks, outputs, notes: [{ rid: 'p', note: note(A, '하나') }], count: 3 })} />)
-    expect([...html.matchAll(/<section[^>]*data-ui="([^"]+)"/g)].map((m) => m[1])).toEqual(['관련 작업', '관련 노트', '관련 작업물'])
-    for (const name of ['맡은 작업', '고친 노트', '건넨 작업물']) expect(html).toContain(name)
+    const all = links({ tasks, outputs, notes: [{ rid: 'p', note: note(A, '하나') }] })
+    const sections = (html: string) => [...html.matchAll(/<section[^>]*data-ui="([^"]+)"/g)].map((m) => m[1])
+    expect(sections(draw(<ChatTasks chat={chat} links={all} />))).toEqual(['관련 작업'])
+    const html = draw(<ChatNotes chat={chat} links={all} />)
+    expect(sections(html)).toEqual(['관련 노트', '관련 작업물'])
+    for (const name of ['고친 노트', '건넨 작업물']) expect(html).toContain(name)
   })
   it('다섯을 넘으면 접고, 하나도 없으면 까닭을 알린다', () => {
     const notes = Array.from({ length: 7 }, (_, i) => ({ rid: 'p', note: note(`${i}/note.md`, `n${i}`) }))
-    expect(draw(<ChatLinksBody chat={chat} links={links({ notes, count: 7 })} />)).toContain('2개 더 보기')
-    expect(draw(<ChatLinksBody chat={chat} links={links({})} />)).toContain('이 대화 링크 없음')
+    expect(draw(<ChatNotes chat={chat} links={links({ notes })} />)).toContain('2개 더 보기')
+    for (const View of [ChatNotes, ChatTasks]) expect(draw(<View chat={chat} links={links({})} />)).toContain('이 대화 링크 없음')
   })
   it('관련 대화는 도는 중이면 상태, 아니면 때를 보인다', () => {
     const html = draw(<RelatedChats rid="p" chats={[row('run', 'p', [A], new Date().toISOString(), 'running'), row('rest', 'p', [A], new Date().toISOString())]} />)
