@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Memos, MemoMoved } from '@rw/core/contract/memos'
+import type { Memos, MemoMoved, MemoToProject } from '@rw/core/contract/memos'
 import { buildApp } from './app.js'
 import { feedbackMergeFor } from './feedbackMerge.js'
 import { addMemo, deleteMemo, editMemo, listMemos, markMemoMoved, MEMO_DIR } from './looseMemos.js'
@@ -177,6 +177,37 @@ describe('/api/memos', () => {
     try {
       expect((await app.inject({ url: '/api/memos' })).json()).toEqual({ on: false, memos: [] })
       expect((await app.inject({ method: 'POST', url: '/api/memos', payload: { text: '글' } })).statusCode).toBe(404)
+    } finally { await app.close() }
+  })
+
+  it('프로젝트의 기록으로 옮기면 「메모」로 적히고 목록에서 빠진다. 없는 프로젝트나 바뀐 메모면 아무것도 바뀌지 않는다 (1/1)', async () => {
+    const repo = path.join(root, 'repo')
+    fs.cpSync(path.resolve(import.meta.dirname, '../../../fixtures/sample-research'), repo, { recursive: true, filter: (src) => !src.includes('.build') })
+    fs.mkdirSync(path.join(repo, '.git'), { recursive: true })
+    const app = buildApp({ configDir: path.join(root, 'config'), feedbackDir: path.join(root, 'feedback') })
+    try {
+      const rid = ((await app.inject({ method: 'POST', url: '/api/researches', payload: { path: repo } })).json() as { id: string }).id
+      // @로 에이전트를 불러도 메모로만 둔다: 옮기기는 묻는 일이 아니다
+      const text = '격자 크기 견주기 #물음\n## 줄과 @claude'
+      const m = ((await app.inject({ method: 'POST', url: '/api/memos', payload: { text } })).json() as Memos).memos[0]!
+      const move = (to: string, baseHash: string) => app.inject({ method: 'POST', url: `/api/researches/${to}/memos/${m.id}`, payload: { baseHash } })
+      const records = async () => ((await app.inject({ url: `/api/researches/${rid}/comments/project` })).json() as { comments: { id: string; kind: string; body: string }[] }).comments
+      const before = (await records()).length
+      expect((await move('no-such-project', m.hash)).statusCode).toBe(404)
+      expect((await move(rid, 'old')).statusCode).toBe(409)
+      expect(((await app.inject({ url: '/api/memos' })).json() as Memos).memos).toHaveLength(1)
+      expect(await records()).toHaveLength(before)
+
+      const moved = await move(rid, m.hash)
+      expect(moved.statusCode).toBe(200)
+      const { record, list } = moved.json() as MemoToProject
+      expect(list.memos).toEqual([])
+      const made = (await records()).find((c) => c.id === record)
+      expect(made?.kind).toBe('메모')
+      expect(made?.body).toContain('격자 크기 견주기 #물음')
+      expect(file(path.join(root, 'feedback', MEMO_DIR), m.date)).toContain(`- 기록: ${rid}/${record}`)
+      expect((await move(rid, m.hash)).statusCode).toBe(404)
+      expect(await records()).toHaveLength(before + 1)
     } finally { await app.close() }
   })
 
