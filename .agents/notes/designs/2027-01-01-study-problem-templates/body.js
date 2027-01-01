@@ -20,7 +20,7 @@ const TALK=[
  {n2:'「무엇을 만들지」와 「어떻게 만들지」 가운데 어느 쪽을 먼저 알아야 할까요?',re:'그러면 사용하다가 찾은 오류를 고치는 일은 어느 단계인가요?',ok:'유지보수입니다. 시험은 내놓기 전에 확인하는 단계입니다.',u:['고객에게 물어봐요','무엇을 만들지요','유지보수요']},
  {n2:'한 모듈만 고치고 끝낼 수 있으려면 다른 모듈과 어떤 사이여야 할까요?',re:'그러면 두 모듈이 전역 변수 하나를 함께 쓰면 결합도는 어떻게 될까요?',ok:'높아집니다. 그 변수를 고치면 두 모듈을 모두 살펴야 합니다.',u:['음, 안 들어 있어요','서로 덜 기대는 사이요','높아져요']}]
 // ---------- 상태 ----------
-let i=0,mine,draft,done,right,shown,res,log,tries,told,retest,open=false,scene='ask',look='ds',out=false
+let i=0,mine,draft,done,right,shown,res,log,tries,told,retest,open=false,scene='ask',look='ds',out=false,big=false
 const reset=()=>{mine=null;draft=P[i]?.k=='order'?[]:'';done=false;right=null;shown=true;tries=0;told=retest=false}
 const start=k=>{i=k;res=P.map((_,n)=>n<k?n!=1:undefined);log=[];reset()}
 const same=(a,b)=>String(a).replace(/\s+/g,' ').trim().toUpperCase()==String(b).toUpperCase()
@@ -76,7 +76,9 @@ const dsFoot=p=>{const b=(t,a,pri,dis)=>`<button class="btn${pri?' primary':''}"
  return band(dot(right)+(right?'맞혔습니다':'틀렸습니다'),'내일 다시 나옵니다.',b(i+1==P.length?'마치기':'다음','next',true))}
 // 머리줄은 앱의 PaneHead: 뒤로 단추와 이름, 오른쪽에 진도. 폰은 위의 폰 머리줄이 뒤로를 맡는다
 const BACK='<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg>'
-const dsHead=()=>{const bar=`<div class="st-steps-row"><span class="st-steps">${P.map((_,n)=>`<i class="${res[n]!=null&&n!=i?'done':n==i?'cur':''}"></i>`).join('')}</span><span>${Math.min(i+1,P.length)}/${P.length}</span></div>`
+// 문제가 많을 때(20개): 칸을 나누지 않고 이어진 막대로 그린다. 시안에서는 다섯 문제를 12~16번째로 본다
+const at=()=>P[i]?i+12:20
+const dsHead=()=>{const bar=`<div class="st-steps-row">${big?`<span class="st-bar" role="progressbar" aria-valuemin="0" aria-valuemax="20" aria-valuenow="${at()}"><i style="width:${at()*5}%"></i></span>`:`<span class="st-steps">${P.map((_,n)=>`<i class="${res[n]!=null&&n!=i?'done':n==i?'cur':''}"></i>`).join('')}</span>`}<span>${big?at():Math.min(i+1,P.length)}/${big?20:P.length}</span></div>`
  return ph?`<div class="ds-h">${bar}</div>`:`<div class="pane-head ds-h"><button class="icon-btn" data-list aria-label="문제와 복습으로" title="문제와 복습으로">${BACK}</button><button class="a inherit crumb" data-list>정보처리기사 필기 · <b>문제와 복습</b></button><span class="sp"></span>${bar}</div>`}
 const dsList=()=>`<div class="ds ds-page">${ph?'':'<div class="pane-head ds-h"><span class="crumb">정보처리기사 필기 · <b>문제와 복습</b></span></div>'}<div class="ds-scroll"><div class="ds-in"><div class="st-view-h"><div><h2 class="ds-q">생명주기와 설계 확인 문제</h2><p>${P.length}개 가운데 ${res.filter(x=>x!=null).length}개를 풀었습니다. 푼 것은 저장되었습니다.</p></div><span><button class="btn primary" data-resume>이어서 풀기</button></span></div><div>${P.map((p,n)=>res[n]==null?`<div class="st-q-row"><span class="st-ref-name"><span>${h(p.q)}</span><small>${KIND[p.k]} · ${p.w}</small></span><span class="ds-res">안 풂</span></div>`:dsRow(p,res[n])).join('')}</div></div></div></div>`
 const dsRow=(p,ok)=>`<div class="st-q-row"><span class="st-ref-name"><span>${h(p.q)}</span><small>${KIND[p.k]} · ${p.w}</small></span><span class="ds-res">${dot(ok)}${ok?'맞음':'틀림'} · 내일</span></div>`
@@ -89,7 +91,7 @@ const talk=()=>log.length?log.map(m=>m.who=='ev'?`<li class="mk-ev"><span>${h(m.
 const quick=()=>!P[i]?['노트에 적기']:!done?['힌트','개념 다시 보기']:asking()?['더 쉽게','그냥 알려줘']:['더 쉬운 문제','더 어려운 문제']
 const qs=()=>`<div class="mk-quick">${quick().map(t=>`<button class="btn sm" data-say="${t}">${t}</button>`).join('')}</div>`
 const bar=()=>{const g=(t,l,v,a)=>`<span class="mk-g">${t}</span>${l.map(([k,n])=>`<button class="mk-b${v==k?' on':''}" data-${a}="${k}">${n}</button>`).join('')}`
- return g('모양',[['ds','규칙에 맞춘 것'],['old','앞 시안']],look,'look')+g('템플릿',P.map((p,n)=>[n,KIND[p.k]]),i,'tpl')+g('장면',[['ask','풀기 전'],['good','맞힌 뒤'],['bad','틀린 뒤'],['talk','되묻기'],['end','마친 뒤']],scene,'scene')}
+ return g('모양',[['ds','규칙에 맞춘 것'],['old','앞 시안']],look,'look')+g('문제 수',[['5','5개'],['20','20개']],big?'20':'5','num')+g('템플릿',P.map((p,n)=>[n,KIND[p.k]]),i,'tpl')+g('장면',[['ask','풀기 전'],['good','맞힌 뒤'],['bad','틀린 뒤'],['talk','되묻기'],['end','마친 뒤']],scene,'scene')}
 if(!ph){$('.ac-panel .ac-composer',root).insertAdjacentHTML('beforebegin','<div id="qs"></div>');const ti=$('.ac-panel .ac-title',root);if(ti)ti.textContent='문제 풀기';const k=$('.ac-tile-kind',root);if(k)k.textContent='지금 푸는 문제'
  $('.st-topic-page',root).innerHTML=''}
 else{$('.ph-bar-name',root).textContent='문제 풀기';$('main',root).innerHTML='<div class="mk-ph"></div>';root.querySelectorAll('.ph-tab').forEach(t=>t.classList.toggle('on',t.dataset.uiItem=='study'))}
@@ -100,7 +102,7 @@ const draw=()=>{$('.sandbox-bar',root).innerHTML=bar()
 const show=s=>{scene=s;open=out=false;if(s=='end'){start(0);res=[true,false,true,true,false];log=[{who:'ev',t:'5문제를 마쳤습니다'},{who:'a',t:'틀린 두 문제가 모두 결합도를 묻습니다. 「결합도와 응집도」 노트에 오늘 헷갈린 차이를 적어 둘까요?'}];i=P.length;return}
  start(i<P.length?i:0);const p=P[i];if(s=='good'){answer(p.k=='own'?p.a:p.a);if(p.k=='own')rate(true)}if(s=='bad'||s=='talk'){answer(p.wrong);if(p.k=='own')rate(false)}if(s=='talk'){TALK[i].u.forEach(user);open=true}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,p=P[i]
- if(d.look){look=d.look;out=false}else if('list' in d||d.ui=='뒤로'&&ph)out=true;else if('resume' in d){out=false;if(!P[i]||res[i]!=null){const n=res.findIndex(x=>x==null);if(n<0)show('end');else{i=n;reset()}}}else if(d.tpl){i=+d.tpl;show(scene=='end'?'ask':scene)}else if(d.scene)show(d.scene)
+ if(d.look){look=d.look;out=false}else if(d.num){big=d.num=='20';look='ds'}else if('list' in d||d.ui=='뒤로'&&ph)out=true;else if('resume' in d){out=false;if(!P[i]||res[i]!=null){const n=res.findIndex(x=>x==null);if(n<0)show('end');else{i=n;reset()}}}else if(d.tpl){i=+d.tpl;show(scene=='end'?'ask':scene)}else if(d.scene)show(d.scene)
  else if(d.a!=null)answer(+d.a);else if(d.o!=null){const n=+d.o,at=draft.indexOf(n);at<0?draft.push(n):draft.splice(at,1)}
  else if(d.say)user(d.say);else if('open' in d)open=!open
  else if(d.go=='check')answer(p.k=='order'?[...draft]:draft.trim());else if(d.go=='good'){if(p.k=='own')rate(true);else{right=true;shown=true;res[i]=true}}else if(d.go=='bad')rate(false)
