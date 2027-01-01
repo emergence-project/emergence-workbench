@@ -1,0 +1,208 @@
+// 앱 화면 보기: 보기 전용 입구가 쓰기 · 비밀 · 표식 없는 요청을 막는가, 크롬이 그 입구로 찍는가
+import fs from 'node:fs'
+import http from 'node:http'
+import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { buildApp } from '../../app.js'
+import { createMcpServer, instructionsFor } from '../../mcp.js'
+import { installedPlugins, SERVER_PLUGINS } from '../index.js'
+import { findChrome } from './chrome.js'
+import { openDoor, VIEW_COOKIE, type Door } from './door.js'
+import { agentSeen } from '../../agentSeen.js'
+import { hiddenFromView, hiddenScreen, READ_OK, SENSITIVE, viewUrl } from './hidden.js'
+import { AppEyes } from './look.js'
+
+const KEY = 'a'.repeat(48), PORT = 5174
+const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-appview-test-'))
+const ends: (() => Promise<unknown>)[] = []
+afterEach(async () => { for (const end of ends.splice(0).reverse()) await end() })
+afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
+
+/** fetch는 cookie · host를 마음대로 적지 못해 http로 부른다 */
+const call = (door: Door, method: string, url: string, headers: Record<string, string> = { cookie: `${VIEW_COOKIE}=${door.token}` }) => new Promise<{ status: number; body: string; headers: http.IncomingHttpHeaders }>((ok, no) => {
+  const at = new URL(door.url)
+  const req = http.request({ host: at.hostname, port: at.port, method, path: url, headers: { ...headers, ...(method !== 'GET' && method !== 'HEAD' && { 'content-length': '2' }) } }, (res) => { let body = ''; res.setEncoding('utf8'); res.on('data', (d) => { body += d }); res.on('end', () => ok({ status: res.statusCode!, body, headers: res.headers })) })
+  req.on('error', no)
+  req.end(method === 'GET' || method === 'HEAD' ? undefined : '{}')
+})
+
+async function realDoor(name: string) {
+  const app = buildApp({ configDir: path.join(tmp, name), key: KEY, port: PORT, keyMode: { required: true, keep: true } })
+  const refused: string[] = [], reached: { method: string; url: string; headers: http.IncomingHttpHeaders }[] = []
+  app.addHook('onRequest', async (req) => { reached.push({ method: req.method, url: req.url, headers: req.headers }) })
+  const door = await openDoor(app, { key: KEY, port: PORT }, (m, p) => refused.push(`${m} ${p}`))
+  ends.push(() => app.close(), () => door.close())
+  return { app, door, refused, reached }
+}
+
+describe('보기 전용 입구', () => {
+  it('쓰는 요청은 모두 거절하고 앱에 닿지 않는다', async () => {
+    const { app, door, refused, reached } = await realDoor('writes')
+    for (const m of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) expect((await call(door, m, '/api/plugins/flow')).status, m).toBe(405)
+    expect(reached).toEqual([])
+    expect(refused).toContain('PUT /api/plugins/flow')
+    // 같은 요청이 앱에서는 되는 요청인지: 막은 것이 입구임을 확인한다
+    expect((await app.inject({ method: 'PUT', url: '/api/plugins/flow', headers: { host: `127.0.0.1:${PORT}`, 'x-rw-key': KEY }, payload: { installed: false } })).statusCode).toBe(200)
+  })
+
+  it('읽는 요청은 열쇠를 붙여 부르고, 열쇠와 쿠키를 크롬에 돌려주지 않는다', async () => {
+    const { door, reached } = await realDoor('reads')
+    const r = await call(door, 'GET', '/api/plugins', { cookie: `${VIEW_COOKIE}=${door.token}`, 'x-rw-screen': '1', 'x-rw-key': 'made-up', 'x-rw-agent': 'me' })
+    expect(r.status, r.body).toBe(200)
+    expect(reached[0]!.headers).toMatchObject({ 'x-rw-agent': 'app-view', 'x-rw-key': KEY })
+    expect(reached[0]!.headers).not.toHaveProperty('x-rw-screen')
+    expect(reached[0]!.headers).not.toHaveProperty('cookie')
+    expect(JSON.stringify([r.body, r.headers])).not.toContain(KEY)
+    expect(r.headers).not.toHaveProperty('set-cookie')
+  })
+
+  it('표식이 없거나 다르면, 다른 사이트에서 오면 거절한다', async () => {
+    const { door, reached } = await realDoor('token')
+    expect((await call(door, 'GET', '/api/plugins', {})).status).toBe(401)
+    expect((await call(door, 'GET', '/api/plugins', { cookie: `${VIEW_COOKIE}=${'0'.repeat(48)}` })).status).toBe(401)
+    expect((await call(door, 'GET', '/api/plugins', { cookie: `${VIEW_COOKIE}=x` })).status).toBe(401)
+    expect((await call(door, 'GET', '/api/plugins', { cookie: `${VIEW_COOKIE}=${door.token}`, origin: 'https://example.org' })).status).toBe(403)
+    expect((await call(door, 'GET', '/api/plugins', { cookie: `${VIEW_COOKIE}=${door.token}`, host: 'example.org' })).status).toBe(403)
+    expect(reached).toEqual([])
+  })
+
+  it('비밀을 주거나 무언가를 적는 읽기, 웹소켓, 다르게 적은 주소는 막는다', async () => {
+    const { door, reached } = await realDoor('hidden')
+    for (const u of ['/api/terminal', '/api/terminal/ws', '/api/settings/ai-key', '/api/settings/agents', '/api/settings/now', '/api/settings/made-note', '/api/app/server', '/api/phone', '/api/account', '/api/app-view/picture?to=%23/', '/api/app-password/saved', '/API/terminal', '/api/terminal/', '/api//terminal', '/api/agent-chats/c1/terminal-read', '/__open?t=x'])
+      expect((await call(door, 'GET', u)).status, u).toBe(403)
+    expect((await call(door, 'GET', '/%61pi/terminal')).status).toBe(403)
+    expect((await call(door, 'GET', '/api/events', { cookie: `${VIEW_COOKIE}=${door.token}`, connection: 'Upgrade', upgrade: 'websocket' })).status).toBe(403)
+    expect(reached).toEqual([])
+  })
+
+  it('읽으면 바뀌는 주소와 바깥에 묻는 주소, 열쇠가 든 파일을 막고, 보통 읽기는 지나간다', () => {
+    for (const u of ['/api/agent-chats/c1/mockup/a1', '/api/agent-edits/review?key=x', '/api/app-docs', '/api/researches/r/notes/trash', '/api/library/study-trash/', '/api/storage/trash', '/api/agent-chats/agents', '/api/claude-accounts', '/api/codex-accounts', '/api/setup',
+      '/api/app/status?fetch=1', '/api/researches/r/sync?fetch=1', '/api/papers/search?q=x', '/api/network/people/p/new-papers', '/api/researches/r/file?path=.env&body=1', '/api/researches/r/file/raw?path=a%2F.env.local', '/api/researches/r/file/raw?path=a%252F.env', '/api/researches/r/file?path=.git/config', '/api/researches/r/materials/id_ed25519']) expect(hiddenFromView(u), u).toBe(true)
+    for (const u of ['/', '/assets/vendor-a.js', '/api/researches', '/api/agent-chats', '/api/agent-chats/c1', '/api/agent-edits', '/api/app/status', '/api/app-docs/file?path=a.md', '/api/researches/r/file?path=docs/secret-sharing.md', '/api/researches/r/outputs', '/api/papers', '/api/feedback/all']) expect(hiddenFromView(u), u).toBe(false)
+    expect(viewUrl('/api/papers/k%2F1/pdf')).toBe('/api/papers/k%2F1/pdf?peek=1')
+    expect(viewUrl('/api/papers/k/pdf?peek=0&a=b')).toBe('/api/papers/k/pdf?peek=1&a=b')
+    expect(viewUrl('/api/papers/k/text?from=1')).toBe('/api/papers/k/text?from=1')
+  })
+
+  it('보기 전용으로 부른 것은 연결된 에이전트로 적지 않는다', async () => {
+    const { door } = await realDoor('seen')
+    expect((await call(door, 'GET', '/api/plugins')).status).toBe(200)
+    expect(agentSeen(path.join(tmp, 'seen'))).toEqual({})
+  })
+
+  it('예민해 보이는 읽기 주소는 모두 막았거나, 보아도 된다고 적어 두었다', () => {
+    const src = path.resolve(import.meta.dirname, '../..')
+    const urls = (fs.readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+      .flatMap((f) => [...fs.readFileSync(path.join(src, f), 'utf8').matchAll(/\.get(?:<[^(]*>)?\(\s*['`](\/api\/[^'`]+)/g)].map((m) => m[1]!))
+    expect(urls.length).toBeGreaterThan(200)
+    const open = urls.filter((u) => SENSITIVE.test(u.replace(/:\w+/g, '')) && !hiddenFromView(u.replace(/:\w+/g, 'x')))
+    // 새 주소가 여기에 걸리면: 비밀 · 계정 · 쓰기면 hidden.ts의 HIDDEN에, 보아도 되면 READ_OK에 까닭과 함께 적는다
+    expect(open.filter((u) => !READ_OK.includes(u))).toEqual([])
+    expect(READ_OK.filter((u) => !urls.includes(u))).toEqual([])
+  })
+})
+
+it('계정 · 기기 화면은 열기 전에 거절하고, 열고 보니 그 화면이면 찍지 않는다', async () => {
+  for (const u of ['#/account', '#/account/calendar', '#/%61ccount', '#/settings/agents', '#/settings/agents/', '#/settings/agents/accounts', '#/settings/agents/nope', '#/settings/agents?x=1', '#/settings/devices', '#/settings/google', '#/server', '#/%zz']) expect(hiddenScreen(u), u).toBe(true)
+  for (const u of ['#/', '#/settings', '#/settings/features', '#/settings/agents/environments', '#/agent/c-1', '#/r/account/tasks']) expect(hiddenScreen(u), u).toBe(false)
+  const started: string[] = []
+  await expect(new AppEyes({ inject: (() => { throw new Error('no') }) as never }, {}, () => { started.push('x'); return undefined }).look({ to: '#/account', width: 800, height: 600 })).rejects.toMatchObject({ status: 403 })
+  expect(started).toEqual([])
+})
+
+describe('도구 app_look', () => {
+  const connect = async (opts: Parameters<typeof createMcpServer>[0]) => {
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', plugins: SERVER_PLUGINS, ...opts }).connect(a)
+    const c = new Client({ name: 'claude-code', version: '0' })
+    await c.connect(b)
+    return c
+  }
+  it('앱 안의 대화와 중앙만 받는다', async () => {
+    const has = async (opts: Parameters<typeof createMcpServer>[0]) => (await (await connect(opts)).listTools()).tools.some((x) => x.name === 'app_look')
+    for (const o of [{ central: true }, { chat: 'c' }, { appChat: 'c', chat: 'c' }]) expect(await has(o), JSON.stringify(o)).toBe(true)
+    for (const o of [{}, { outside: true }, { appChat: 'c', screen: true }, { chat: 'c', asked: 'review' as const }, { chat: 'c', asked: 'run-check' as const }, { chat: 'c', asked: 'meaning' as const }, { chat: 'c', asked: 'proposals' as const }, { central: true, plugins: [] }]) expect(await has(o), JSON.stringify(o)).toBe(false)
+  })
+
+  it('쓰던 설치에서도 처음에는 꺼져 있다: 도구가 보이지 않고 입구도 크롬도 뜨지 않는다. 켜면 도구가 보인다', async () => {
+    const profiles = () => fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('rw-app-view-'))
+    const before = profiles()
+    const dir = path.join(tmp, 'old-install')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'researches: []\n')
+    const app = buildApp({ configDir: dir })
+    ends.push(() => app.close())
+    const seen = async () => Promise.all([{ central: true }, { chat: 'c' }, { appChat: 'c', chat: 'c' }].map(async (o) => (await (await connect({ ...o, plugins: installedPlugins() })).listTools()).tools.some((x) => x.name === 'app_look')))
+    expect(await seen()).toEqual([false, false, false])
+    expect(instructionsFor(installedPlugins(), { chat: true })).not.toContain('app_look')
+    const listen = vi.spyOn(net.Server.prototype, 'listen')
+    ends.push(async () => listen.mockRestore())
+    expect((await app.inject({ method: 'GET', url: '/api/app-view/picture?to=%23%2F' })).statusCode).toBe(404)
+    expect(listen).not.toHaveBeenCalled()
+    expect(profiles().filter((f) => !before.includes(f))).toEqual([])
+    await app.inject({ method: 'PUT', url: '/api/plugins/app-view', payload: { installed: true } })
+    expect(await seen()).toEqual([true, true, true])
+  })
+
+  it('그림과 함께 연 주소와 보이지 않은 것을 알린다', async () => {
+    const asked: string[] = []
+    const c = await connect({ central: true, fetch: async (u) => { asked.push(String(u)); return new Response(JSON.stringify({ jpeg: '/9j/', title: '설정', at: '#/settings', hidden: ['GET /api/account'], unfinished: false }), { headers: { 'content-type': 'application/json' } }) } })
+    const r = await c.callTool({ name: 'app_look', arguments: { screen: '#/settings', width: 390 } }) as { content: { type: string; data?: string; text?: string }[] }
+    expect(asked[0]).toContain('/api/app-view/picture?to=%23%2Fsettings&width=390')
+    expect(r.content[0]).toMatchObject({ type: 'image', data: '/9j/', mimeType: 'image/jpeg' })
+    expect(r.content[1]!.text).toContain('GET /api/account')
+  })
+})
+
+it('깔린 크롬을 찾고, 없으면 까닭을 말한다', async () => {
+  expect(findChrome('darwin', {}, (p) => p === '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')).toContain('Google Chrome')
+  expect(findChrome('linux', {}, () => false)).toBeUndefined()
+  await expect(new AppEyes({ inject: (() => { throw new Error('no') }) as never }, {}, () => undefined).look({ to: '#/', width: 800, height: 600 })).rejects.toMatchObject({ status: 503 })
+})
+
+it('크롬이 뜨지 못하면 연 입구를 닫고 임시 프로필을 지운다', async () => {
+  const profiles = () => fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('rw-app-view-'))
+  const before = profiles()
+  const listen = vi.spyOn(net.Server.prototype, 'listen')
+  ends.push(async () => listen.mockRestore())
+  // 이름에 \0이 있으면 spawn이 그 자리에서 던진다
+  const eyes = new AppEyes({ inject: (() => { throw new Error('no') }) as never }, {}, () => ({ file: 'chrome\0' }))
+  await expect(eyes.look({ to: '#/', width: 800, height: 600 })).rejects.toMatchObject({ status: 503 })
+  expect(listen.mock.contexts.map((s) => s instanceof net.Server && s.listening)).toEqual([false])
+  expect(profiles().filter((f) => !before.includes(f))).toEqual([])
+})
+
+/** 이 시험이 쓸 크롬. 격리 안에서는 헤드리스 셸만 한 프로세스로 뜬다 (scripts/shots/boxed.mjs와 같다) */
+function testChrome(): { file: string; args?: string[] } | undefined {
+  if (process.env.SANDBOX_RUNTIME !== '1') { const file = process.env.CHROMIUM_PATH ?? findChrome(); return file ? { file } : undefined }
+  const dir = path.join(os.homedir(), 'Library/Caches/ms-playwright')
+  const shell = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((d) => d.startsWith('chromium_headless_shell-')).sort().reverse()
+    .flatMap((d) => fs.readdirSync(path.join(dir, d)).map((s) => path.join(dir, d, s, 'chrome-headless-shell'))).find((f) => fs.existsSync(f))
+  return shell ? { file: shell, args: ['--single-process', '--no-zygote', '--no-sandbox'] } : undefined
+}
+const chrome = testChrome()
+
+it.skipIf(!chrome)('진짜 크롬으로 찍는다: 화면이 보낸 쓰기는 앱에 닿지 않고, 프로필은 지워진다', async () => {
+  const reached: string[] = []
+  // 앱처럼 파일을 다 받고 한참 뒤에야 그린다: 그 전에 찍으면 빈 화면이고 제목도 바뀌지 않았다
+  const page = `<title>여는 중</title><body style="background:#0a0"><div id="root"></div><script>setTimeout(() => fetch('/api/records', { method: 'POST', body: '{}' }).then((r) => { document.getElementById('root').innerHTML = '<p>그림</p>'; document.title = '시험 화면 ' + r.status }), 1500)</script>`
+  const inject = (async (o: { method: string; url: string }) => { reached.push(`${o.method} ${o.url}`); return { statusCode: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, rawPayload: Buffer.from(moved ? `<div id="root"><p>계정</p></div><script>location.hash = '#/account'</script>` : page) } }) as never
+  let moved = false
+  const profiles = () => fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('rw-app-view-'))
+  const before = profiles()
+  const eyes = new AppEyes({ inject }, { key: KEY, port: PORT }, () => chrome)
+  ends.push(() => eyes.end())
+  const p = await eyes.look({ to: '#/settings', width: 640, height: 480 })
+  expect(p).toMatchObject({ title: '시험 화면 405', at: '#/settings', hidden: ['POST /api/records'], unfinished: false })
+  expect(Buffer.from(p.jpeg, 'base64').subarray(0, 2).toString('hex')).toBe('ffd8')
+  moved = true
+  await expect(eyes.look({ to: '#/settings', width: 640, height: 480 })).rejects.toMatchObject({ status: 403 })
+  expect(reached.length).toBeGreaterThan(0)
+  expect(reached.filter((x) => !x.startsWith('GET '))).toEqual([])
+  await eyes.end()
+  await expect.poll(() => profiles().filter((f) => !before.includes(f)), { timeout: 8000 }).toEqual([])
+}, 40_000)
