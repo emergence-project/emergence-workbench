@@ -16,6 +16,8 @@ code:
   - apps/web/src/AgentChanges.tsx
   - apps/web/src/AgentOverwritten.tsx
   - apps/web/src/AgentSidePanes.tsx
+  - apps/web/src/ChatPanes.tsx
+  - apps/web/src/ChatTools.tsx
   - apps/web/src/agentPaneTab.ts
   - apps/server/src/agentChanges.ts
   - apps/web/src/WorkAside.tsx
@@ -31,7 +33,9 @@ code:
 <!-- ko -->
 - 노트를 고치면 그 대화의 「변경사항」 패널에 모입니다. 일하는 동안에는 대화에 한 줄(파일 · +n −n)씩 보이고, 프로젝트 안의 대화에서는 그 줄의 「고친 곳 검토 ›」로 변경사항을 그 자리에 펼칩니다. 차례가 끝나면 그 줄들은 답 아래 「노트 n」 한 줄로 모이고, 검토는 노트에서 합니다(12/28, [에이전트 답 읽기](#/about/agents/chat-replies)).
 - **같은 패널**(11/30): 모든 대화가 「이 대화」 · 「작업 현황」 · 「변경사항」 패널을 갖고(토론에는 변경사항이 없습니다), 패널 안만 대화 종류마다 다릅니다. 연구 프로젝트의 대화에는 [링크 · 기록](#/about/agents/this-conversation)이, 지식의 대화에는 기록이 「이 대화」 다음에 있습니다(12/28). 다른 화면과 같은 에이전트 패널도 레일 맨 위에 있습니다(12/27). 패널은 [오른쪽 레일](#/about/common/panes)에서 고르고, 켜진 단추를 다시 누르면 닫힙니다(12/27).
-  - 작업 현황은 보통 대화가 내 차례(답할 카드) · 작업 목록 · 관련 대화 · 할 일 · 승인한 계획 · [백그라운드 일](#/about/agents/background-work), 중앙이 [내 차례 · 작업 목록](#/about/agents/central-conversation), 토론이 단계와 판정입니다. 없는 절은 숨깁니다. 폰처럼 패널을 둘 자리가 없는 폭에서는 대화 머리의 단추가 작업 현황을 시트로 엽니다(12/24).
+  - 작업 현황은 보통 대화가 내 차례(답할 카드) · 작업 목록 · 관련 대화 · 할 일 · 승인한 계획 · [백그라운드 일](#/about/agents/background-work), 중앙이 [내 차례 · 작업 목록](#/about/agents/central-conversation), 토론이 단계와 판정입니다. 없는 절은 숨깁니다.
+  - **대화의 도구**(2027-01-01): 대화가 오른쪽 사이드바나 크게 보기 옆에 있으면 그 대화의 레일이 없습니다. 머리줄의 도구 단추(점 아홉)를 누르면 그 대화에 있는 패널이 아이콘과 이름으로 펼쳐집니다. 고르면 그 자리가 패널로 바뀝니다. ‹를 누르면 대화로 돌아오고, 보던 자리와 적던 글이 남아 있습니다. 패널의 머리줄에도 도구 단추가 있어 다른 패널로 바로 갑니다. 단추 옆 주황 수는 작업 현황과 기록의 「내 차례」를 더한 것입니다. 폰처럼 좁은 폭에서는 같은 도구가 시트로 열립니다. [터미널](#/about/agents/terminal)은 대화의 것이 아니라 도구에 없고 오른쪽 레일에 있습니다.
+  - **대화의 머리줄**(2027-01-01): 오른쪽 사이드바에서 대화를 열면 머리줄은 한 줄입니다. ‹(대화 목록) · 프로젝트 표시 · 제목 · 해결 · 검토 · 도구 · ⋯의 차례입니다. 제목을 누르면 에이전트 화면에서 넓게 봅니다. 「노트 옆 패널에 나란히」와 「에이전트 화면에서 넓게 보기」는 ⋯ 안에 있습니다.
   - 레일의 작업 현황 단추에는 「내 차례」와 같은 주황 수가 붙습니다(2027-01-01). 패널을 닫거나 다른 패널을 보아도 보이고, 내 차례가 없으면 없습니다. 토론에는 내 차례가 없어 수도 없습니다.
   - **작업 목록**(12/24, 명세 127. 12/25 「작업 설명」에서 이름을 바꿈): 그 대화가 직접 하는 일과 다른 대화에 맡긴 일의 목록입니다(12/27). 에이전트가 도구 `work_note`로 적고, 앱은 요약을 만들려고 모델을 따로 부르지 않습니다.
     - 시작한 작업은 모두 보이고, 시작 전 작업은 사용자가 정한 차례의 첫 하나만 보입니다. 나머지 시작 전 작업은 「나머지 n개 ›」에 접고, 펼치면 끝나지 않은 작업이 모두 차례대로 보이고 단추는 「접기 ⌄」로 바뀝니다(12/26). 「정리 전 n개 더 ›」도 같습니다. 머리줄의 수는 끝나지 않은 작업 모두입니다.
@@ -99,10 +103,10 @@ code:
 - **변경사항은 파일마다 접어 두고 눌러서 펼친다.** (2026-11-24)
   - 까닭: 11/23 제안 「기본은 파일별로 접어 두자 · 일관되게」.
   - 출처: #673
-- **모든 대화의 오른쪽 사이드바를 같은 패널(이 대화 · 작업 현황 · 변경사항)로 한다. 연구 프로젝트의 대화에는 노트의 레일처럼 링크 · 기록을 더한다(2026-12-28에 바꿈).** (2026-11-30)
-  - 까닭: 대화가 남기고 맡은 기록을 볼 자리가 없었다. 「이 대화」 안에 두면 기록이 쌓일 때 기본정보가 밀린다.
-  - 다시 볼 때: 레일의 단추가 많아 고르기 어려울 때
-  - 출처: #854, 사용자 결정
+- **모든 대화의 오른쪽 사이드바를 같은 패널(이 대화 · 작업 현황 · 변경사항)로 한다. 연구 프로젝트의 대화에는 노트의 레일처럼 링크 · 기록을 더한다(2026-12-28에 바꿈). 대화가 오른쪽에 있으면 머리줄의 도구 단추로 같은 패널을 연다(2027-01-01에 더함).** (2026-11-30)
+  - 까닭: 대화가 남기고 맡은 기록을 볼 자리가 없었다. 「이 대화」 안에 두면 기록이 쌓일 때 기본정보가 밀린다. 오른쪽에 있는 대화에서는 기본정보만 볼 수 있었다. 버린 안은 셋이다: 오른쪽 레일에 대화의 단추도 모은다(같은 아이콘이 둘씩 생긴다), 누른 곳에 따라 레일을 바꾼다(기준인 대화가 사라진다), 도구를 대화 아래에 늘 둔다(대화의 높이가 준다).
+  - 다시 볼 때: 레일의 단추가 많아 고르기 어려울 때. 도구를 두 번 누르는 것이 번거롭다고 할 때
+  - 출처: #854, 사용자 결정, 2027-01-01 피드백의 사용자 진행(시안 안 3)
 - **작업 현황을 내 차례와 관리하는 대화로 나누고, 관리하는 대화마다 요청 · 단계 · 지금을 보인다. 맡은 대화가 없는 피드백 질문은 피드백 화면에, 중앙이 맡기지 않은 대화의 비정상 종료는 대화 목록에만 둔다.** (2026-12-23)
   - 까닭: 피드백 「오른쪽 사이드바의 작업 현황이 제대로 작동하지 않는다 · 관리하는 에이전트의 소개와 진행 단계가 늘 최신이어야 한다」. 작업 현황은 그 대화에서 하는 일만 나타낸다.
   - 다시 볼 때: 사용자가 여기서 뺀 것(대화 없는 피드백 질문, 중앙이 맡기지 않은 대화의 비정상 종료)을 놓치면
@@ -135,7 +139,9 @@ code:
 <!-- en -->
 - Edits to a note gather in that conversation's Changes panel. While the agent works, each edit shows as one line in the conversation (file · +n −n), and in a conversation inside a project "Review changes ›" on that line opens the changes in place. When the turn ends, those lines gather into one "Notes n" line under the answer, and the review happens in the note (12/28, [Reading agent answers](#/about/agents/chat-replies)).
 - **The same panels** (11/30): every conversation has This conversation, Work status and Changes (a debate has no Changes); only the contents differ by kind of conversation. After This conversation, conversations of a research project have [Links and Records](#/about/agents/this-conversation), and knowledge conversations have Records (12/28). The same agent panel as on other screens is at the top of the rail (12/27). The user picks a panel on the [right rail](#/about/common/panes) and closes it by picking the lit button again (12/27).
-  - Work status holds, for an ordinary conversation, Your turn (cards to answer), the work list, related conversations, to-dos, the approved plan and [Background work](#/about/agents/background-work); for Central, [Your turn and the work list](#/about/agents/central-conversation); for a debate, the steps and verdicts. A section with nothing in it hides. Where there is no room for the panel, as on a phone, a button in the conversation header opens Work status as a sheet (12/24).
+  - Work status holds, for an ordinary conversation, Your turn (cards to answer), the work list, related conversations, to-dos, the approved plan and [Background work](#/about/agents/background-work); for Central, [Your turn and the work list](#/about/agents/central-conversation); for a debate, the steps and verdicts. A section with nothing in it hides.
+  - **Conversation tools** (2027-01-01): a conversation in the right sidebar or beside a large picture has no rail of its own. The tools button (nine dots) in its header opens the panels this conversation has, as icons with names. Picking one turns that place into the panel. ‹ goes back to the conversation, with the scroll position and the unsent text kept. The panel header has the tools button too, so the user goes straight to another panel. The orange count beside the button adds up Your turn in Work status and in Records. On a narrow width, as on a phone, the same tools open as a sheet. The [terminal](#/about/agents/terminal) does not belong to a conversation, so it is not among the tools but on the right rail.
+  - **The header of a conversation** (2027-01-01): a conversation open in the right sidebar has one header line: ‹ (the conversation list), the project mark, the title, Resolve, Review, the tools and ⋯. Click the title to open the conversation wide on the agent screen. "Side by side with the note" and "Open wide in the agent page" are in ⋯.
   - The Work status button on the rail carries the same orange count as Your turn (2027-01-01). It stays visible when the panel is closed or another panel is open, and is absent when nothing waits for the user. A debate has no Your turn, so it has no count.
   - **Work list** (12/24, spec 127; renamed from Work description on 12/25): the list of what this conversation does itself and what it handed to other conversations (12/27). The agent writes it with the `work_note` tool, and the app calls no model to make a summary.
     - Every started item shows, and of the items not started only the first in the user's order. The other items not started fold under "n more ›"; opening it shows every unfinished item in order, and the button changes to "Hide ⌄" (12/26). "n more not sorted ›" works the same way. The count in the header covers every unfinished item.
@@ -203,10 +209,10 @@ code:
 - **Changes are folded per file and open on click.** (2026-11-24)
   - Why: the 11/23 proposal "fold per file by default, consistently".
   - Source: #673
-- **Every conversation's right sidebar has the same panels (This conversation, Work status, Changes). Conversations of a research project add Links and Records, as on the rail of a note (changed 2026-12-28).** (2026-11-30)
-  - Why: there was no place to see the records a conversation wrote or handles. Inside This conversation, records that pile up would push the basics down.
-  - Revisit when: the rail has too many buttons to pick from
-  - Source: #854, user decision
+- **Every conversation's right sidebar has the same panels (This conversation, Work status, Changes). Conversations of a research project add Links and Records, as on the rail of a note (changed 2026-12-28). A conversation on the right opens the same panels with the tools button in its header (added 2027-01-01).** (2026-11-30)
+  - Why: there was no place to see the records a conversation wrote or handles. Inside This conversation, records that pile up would push the basics down. A conversation on the right could show only its basics. Three options were dropped: put the conversation's buttons on the right rail too (the same icons would appear twice), change the rail with the last place clicked (the conversation it stands for would disappear), and keep the tools below the conversation (it would lose height).
+  - Revisit when: the rail has too many buttons to pick from, or pressing twice for a tool is a burden
+  - Source: #854, user decision, the user's go-ahead on the 2027-01-01 feedback (mockup option 3)
 - **Work status splits into Your turn and Managed conversations, and each managed conversation shows its request, stage and what it does now. Feedback questions without a conversation stay on the Feedback screen, and crashes of conversations Central did not hand off stay in the conversation list.** (2026-12-23)
   - Why: feedback "Work status in the right sidebar does not work properly; the introduction and stage of each managed agent must always be current". Work status shows only the work of that conversation.
   - Revisit when: the user misses what was taken out of it (feedback questions with no conversation, crashes of conversations Central did not hand off)

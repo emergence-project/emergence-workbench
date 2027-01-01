@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type FeedbackItem } from './api'
 import type { GalleryPicture } from './PictureGallery'
 import { ChatViewContext, PictureChat, PictureTalk } from './PictureChat'
-import { ChatView } from './AgentChats'
+import { GalleryChat } from './AgentChats'
 import { goHold, useFeedbackAuto, useFeedbackChat } from './FeedbackAgentLine'
 import { primaryOf, type RowState } from './feedbackRowState'
 import { TextButton } from './parts/Button'
@@ -89,7 +89,7 @@ export function Viewer({ e, shown, start, live, judge, onClose }: { e: FeedbackI
   // 맡은 대화가 있으면 보고서 아래와 같은 대화를 그대로 옆에 둔다
   if (chat) {
     return (
-      <ChatViewContext.Provider value={ChatView}>
+      <ChatViewContext.Provider value={GalleryChat}>
         <PictureChat pictures={shown} start={start} chat={chat} tools={tools} fold onClose={onClose} />
       </ChatViewContext.Provider>
     )
