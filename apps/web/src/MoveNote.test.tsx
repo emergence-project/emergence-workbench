@@ -79,5 +79,8 @@ describe('노트 옮기기 창 (12/28 안 B)', () => {
     const html = renderToStaticMarkup(<MovePlanView places={at} to={to} plan={plan({})} />)
     expect(html).toContain('사본은 휴지통으로 갑니다')
     expect(html).not.toContain('목록에 그대로 남고')
+    // 반영하면 없어지는 블록을 쓰는 노트
+    const lost = renderToStaticMarkup(<MovePlanView places={at} to={to} plan={plan({ breaks: [{ rid: 'p', doc: 'm', title: 'Memo', why: 'block' }] })} />)
+    for (const s of ['끊기는 링크<span class="muted">1</span>', 'Memo', '블록이 보이지 않음']) expect(lost).toContain(s)
   })
 })

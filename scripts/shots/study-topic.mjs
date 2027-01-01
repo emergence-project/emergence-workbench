@@ -243,7 +243,12 @@ await caseOf('study-note-copy', { viewport: { width: 1200, height: 900 } }, asyn
   const docs = '/api/researches/_library/docs', NOTE = 'planar-graph', url = (doc) => `${docs}/body?doc=${encodeURIComponent(doc)}`
   const read = async (doc) => (await api.get(url(doc))).json()
   const save = async (doc, body) => { const r = await api.put(`${docs}/body`, { data: { doc, body, baseHash: (await read(doc)).hash } }); assert(r.ok(), await r.text()) }
-  const first = (await read(NOTE)).body, card = page.locator('[data-ui="장 노트"][data-ui-item="Planar graph"]'), dialog = ui('노트 옮기기 창')
+  // 다른 노트(Discharging method)가 끼워 넣은 블록이 이 노트에 있다
+  const BLOCK = '\n> [!lemma] Faces\n> Every face has a boundary.\n\n<!-- rw-claim: fc3a7 -->\n', OTHER = 'discharging-method'
+  const was = (await read(NOTE)).body, other = (await read(OTHER)).body, first = was + BLOCK
+  await save(NOTE, first)
+  await save(OTHER, `${other}\n![[Planar graph#^fc3a7]]\n`)
+  const card = page.locator('[data-ui="장 노트"][data-ui-item="Planar graph"]'), dialog = ui('노트 옮기기 창')
   const menu = async (name) => { await card.locator('[data-ui="장 노트 메뉴"]').click(); await page.getByRole('menuitem', { name }).click() }
   const openMove = async () => { await page.locator('[data-ui="개념노트"] [data-ui="더 보기 메뉴"]').click(); await ui('노트 옮기기').last().click(); await ui('바뀌는 글').waitFor() }
   const fits = async (name) => {
@@ -297,7 +302,16 @@ await caseOf('study-note-copy', { viewport: { width: 1200, height: 900 } }, asyn
   await page.getByRole('button', { name: '되돌리기' }).click()
   await ui('공부 노트 표시').waitFor()
   assert((await read(NOTE)).body.includes('Written elsewhere'))
-  await save(NOTE, first)
+  // 사본에서 그 블록을 지우면 반영하기 전에 끊기는 링크를 보인다
+  await save(copy, (await read(copy)).body.replace(BLOCK, '\n'))
+  await page.reload()
+  await openMove()
+  await dialog.getByText('끊기는 링크').waitFor()
+  await dialog.locator('.mv-line', { hasText: 'Discharging method' }).getByText('블록이 보이지 않음').waitFor()
+  await fits('copy-breaks')
+  await dialog.getByRole('button', { name: '취소' }).click()
+  await save(NOTE, was)
+  await save(OTHER, other)
   assert((await api.delete(`${docs}?doc=${encodeURIComponent(copy)}`)).ok())
 })
 

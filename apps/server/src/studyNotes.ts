@@ -53,6 +53,12 @@ export function createStudyNote(lib: string | undefined, index: ConceptIndex | n
   const { b, root } = openStudy(lib, study)
   if (!b.chapters.some((c) => c.concepts.some((x) => x.id === concept))) throw new ConflictError(t('그새 파일이 바뀌었습니다. 다시 읽고 만들어 주세요', 'The file changed meanwhile. Read it again and create'), '')
   if (conceptMdExists(root, concept)) return { id: concept, existed: true }
+  // 지워진 개념노트의 사본이 남아 있으면 그것을 장에 잇는다: 고치던 글 옆에 같은 이름의 빈 노트를 만들지 않는다
+  const copy = index?.studyNotes(study).find((r) => conceptMdExists(root, r.id) && readConceptMd(root, r.id).meta.studyOf?.id === concept)
+  if (copy) {
+    renameStudyConcept(root, study, concept, copy.id)
+    return { id: copy.id }
+  }
   const title = planTitle(concept), same = index && nameOwner(index, title)
   if (same) {
     renameStudyConcept(root, study, concept, same.id)
@@ -66,8 +72,8 @@ export function createStudyNote(lib: string | undefined, index: ConceptIndex | n
 /** 옮기는 창에 더할 것: 지금 다듬는 공부, 돌아갈 수 있는 공부, 창을 연 때의 본문 */
 export function studyPlaces(lib: string, id: string, note: ConceptMd): Partial<DocMovePlaces> & { here?: DocMoveTo } {
   const at = note.meta.studyNote, own = originalOf(lib, note)
-  // 사본의 장은 원래 개념노트를 적은 장이다 (명세 175)
-  if (own) return { ...(at && { here: { rid: LIBRARY_RID, group: null, study: at }, study: studiesWith(lib, own.id, at).filter((s) => s.id === at) }), polishing: { body: bodyHash(note.body), subject: null }, original: originalPlace(own) }
+  // 사본의 장은 원래 개념노트를 적은 장이다 (명세 175). 원래 노트를 지웠다 되살린 사이에는 장이 사본을 가리킨다
+  if (own) return { ...(at && { here: { rid: LIBRARY_RID, group: null, study: at }, study: [own.id, id].flatMap((x) => studiesWith(lib, x, at)).filter((s) => s.id === at).slice(0, 1) }), polishing: { body: bodyHash(note.body), subject: null }, original: originalPlace(own) }
   if (!at &&(note.checked !== 'none' || note.meta.locked)) return {}
   const study = studiesWith(lib, id, at)
   if (!at) return study.length ? { study } : {}

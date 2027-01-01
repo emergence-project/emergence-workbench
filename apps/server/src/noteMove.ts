@@ -174,7 +174,7 @@ const FOLDER_MAX = 100 * 1024 * 1024
 export function planMove(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo, fresh = false): Planned {
   if (to.study) throw new WorkbenchError(400, t('공부에는 라이브러리의 노트만 둡니다', 'A study holds only notes of the library'))
   if (to.task) throw new WorkbenchError(400, t('노트는 같은 프로젝트의 작업에만 딸립니다', 'A note can belong only to a task of its own project'))
-  if (to.onto || rid === LIBRARY_RID) assertNotCopy(ctx.place.lib, doc)
+  if (rid === LIBRARY_RID) assertNotCopy(ctx.place.lib, doc)
   const world = readWorld(ctx.registry, ctx.index, fresh)
   const note = allNotes(world).find((n) => sameNote(n, { rid, doc }))
   if (!note) throw new WorkbenchError(404, t(`노트가 아님: ${doc}`, `Not a note: ${doc}`))
@@ -302,9 +302,24 @@ function dropRelated(raw: string, end: number, keys: ReadonlySet<string>): strin
   return next === fmText ? raw : `---\n${next.replace(/\n*$/, '\n')}---\n${raw.slice(end)}`
 }
 
+/** 본문에 있는 블록의 이름표와, 본문이 참조하거나 끼워 넣은 이름표 */
+function blockLabels(body: string): { labels: string[]; refs: string[] } {
+  const blocks = parseNoteBlocks(body)
+  return { labels: blocks.flatMap((b) => b.label ?? []), refs: [...blocks.flatMap((b) => b.refs), ...blockEmbeds(body).map((e) => e.ref)].map((r) => r.slice(-5)) }
+}
+const bodyOf = (n: WorldNote) => n.raw.slice(frontMatterEnd(n.raw))
+
+/** 사본을 반영하면(명세 175) 개념노트에서 없어지는 블록을 쓰는 노트. 반영한 글 자신도 본다. 같은 이름표가 그 노트에서 보이는 다른 노트에 있으면 끊기지 않는다 */
+function lostBlocks(world: World, copy: string, onto: string, { before, after }: { before: string; after: string }): Break[] {
+  const next = blockLabels(after), gone = new Set(blockLabels(before).labels.filter((l) => !next.labels.includes(l)))
+  if (!gone.size) return []
+  const notes = allNotes(world).filter((n) => n.md && !(n.rid === LIBRARY_RID && n.doc === copy)).map((n) => ({ n, ...(n.rid === LIBRARY_RID && n.doc === onto ? next : blockLabels(bodyOf(n))) }))
+  return notes.filter(({ n, refs }) => refs.some((r) => gone.has(r) && !notes.some((x) => (x.n.rid === LIBRARY_RID || x.n.rid === n.rid) && x.labels.includes(r)))).map(({ n }) => ({ rid: n.rid, doc: n.doc, title: n.title, why: 'block' }))
+}
+
 /** 옮긴 뒤 블록을 찾지 못하는 노트: 블록은 그 프로젝트의 노트와 라이브러리의 노트에서만 찾는다 (noteBlocks.ts) */
 function brokenBlocks(world: World, moving: ReadonlySet<WorldNote>, to: string): WorldNote[] {
-  const read = (n: WorldNote) => { const body = n.raw.slice(frontMatterEnd(n.raw)), blocks = parseNoteBlocks(body); return { labels: blocks.flatMap((b) => b.label ?? []), refs: [...blocks.flatMap((b) => b.refs), ...blockEmbeds(body).map((e) => e.ref)].map((r) => r.slice(-5)) } }
+  const read = (n: WorldNote) => blockLabels(bodyOf(n))
   const mine = [...moving].map((note) => ({ note, ...read(note) })), labels = new Set(mine.flatMap((m) => m.labels))
   // 함께 옮기는 노트의 블록은 옮긴 뒤에도 보인다
   const movers = mine.map((m) => ({ note: m.note, labels: new Set(m.labels), wants: new Set(m.refs.filter((r) => !labels.has(r))) })).filter((m) => m.labels.size || m.wants.size)
@@ -350,10 +365,19 @@ function groupPlan({ registry, place }: MoveCtx, rid: string, doc: string, to: D
   return { plan: `${row.hash}:${group ?? ''}:${to.task ?? ''}`, run: () => { const next = writeNoteHead(wb, row.file, { topics, ...(task !== undefined && { task }) }, row.hash); followNote(place.lib, { from: { kind: 'note', rid, file: row.file }, to: { kind: 'note', rid, file: next.file }, was: row.title, title: next.title }); return { doc: next.file, title: next.title } } }
 }
 
+/** onto(원래 개념노트에 반영)는 라이브러리 안의 사본에만 쓴다 (명세 175). 다른 노트의 요청은 아무것도 세우기 전에 거절한다 */
+function assertOnto({ place }: MoveCtx, rid: string, doc: string, to: DocMoveTo): void {
+  if (to.onto && (rid !== LIBRARY_RID || to.rid !== LIBRARY_RID || !readConceptMd(place.lib, doc).meta.studyOf)) throw new WorkbenchError(400, t('개념노트의 사본만 개념노트에 반영합니다', 'Only a copy of a concept note can go back into a concept note'))
+}
+
 export function previewMove(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo): DocMovePlan {
   const none = { links: [], pictures: [], records: 0, breaks: [] }
+  assertOnto(ctx, rid, doc, to)
   try {
-    if (to.rid === rid) { const g = groupPlan(ctx, rid, doc, to); return { plan: g.plan, ...none, ...g.shown } }
+    if (to.rid === rid) {
+      const g = groupPlan(ctx, rid, doc, to), world = to.onto && g.shown?.text ? readWorld(ctx.registry, ctx.index) : null
+      return { plan: g.plan, ...none, ...g.shown, ...(world && to.onto && g.shown?.text && { breaks: lostBlocks(world, doc, to.onto, g.shown.text), ...(world.unread.length && { unread: world.unread }) }) }
+    }
     const p = planMove(ctx, rid, doc, to)
     return { plan: planId(p, to), links: p.links.map(({ rid, doc, title }) => ({ rid, doc, title })), pictures: p.pictures, records: p.records, breaks: p.breaks, ...(p.world.unread.length && { unread: p.world.unread }) }
   } catch (e) {
@@ -365,6 +389,7 @@ export function previewMove(ctx: MoveCtx, rid: string, doc: string, to: DocMoveT
 const planId = (p: Planned, to: DocMoveTo) => p.set.digest(`${to.rid}:${to.group ?? ''}`)
 
 export function moveNote(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo, plan: string, seen?: string): DocMoved {
+  assertOnto(ctx, rid, doc, to)
   if (to.rid === rid) {
     const g = groupPlan(ctx, rid, doc, to)
     if (g.plan !== plan) throw changedMeanwhile()

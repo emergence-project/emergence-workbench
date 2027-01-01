@@ -7,7 +7,9 @@ import type { DocBlocks, DocMoved, DocMovePlaces, DocMovePlan, DocTrashList } fr
 import type { StudyBook, StudyBooks } from '@rw/core/contract/study'
 import { beforeEach, expect, it } from 'vitest'
 import YAML from 'yaml'
+import { AgentEditStore } from './agentEditsStore.js'
 import { localDate } from './fsutil.js'
+import { studyChapterText } from './mcpLibraryReads.js'
 import { makeRepo, app, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -175,6 +177,119 @@ it('원래 개념노트를 지웠으면 사본은 보통의 공부 노트처럼 
   expect(head(COPY_FILE)).toMatchObject({ title: 'Planar graph', subjects: ['graph'] })
   expect(head(COPY_FILE).study_of ?? head(COPY_FILE).study_note).toBeUndefined()
   expect(await call('GET', '/api/concepts/resolve?name=Planar%20graph')).toMatchObject({ note: { id: COPY } })
+})
+
+it('원래 개념노트를 지우면 사본이 「장에 없는 공부 노트」에 보이고, 「노트 쓰기」는 빈 노트를 만들지 않고 그 사본을 장에 잇는다', async () => {
+  await make()
+  write(COPY_FILE, '\nFrom the copy.\n')
+  await call('DELETE', '/api/researches/_library/docs?doc=planar')
+  const gone = await book(), copy = { id: COPY, title: 'Planar graph' }
+  expect(gone.chapters[0]!.concepts).toMatchObject([{ id: 'planar', missing: true }])
+  expect(gone.chapters[0]!.concepts[0]!.copy).toBeUndefined()
+  expect(gone.loose).toEqual([copy])
+  // 이름으로도 찾는다: 에이전트가 같은 이름의 노트를 또 만들지 않는다
+  expect(await call('GET', '/api/concepts/resolve?name=Planar%20graph')).toMatchObject({ note: { id: COPY } })
+  const before = files()
+  expect(await call('POST', '/api/library/study/book/note', { concept: 'planar' })).toEqual({ id: COPY })
+  expect(Object.keys(files())).toEqual(Object.keys(before))
+  const tied = await book()
+  expect(tied.chapters[0]!.concepts).toMatchObject([{ id: COPY, missing: false, studying: true }])
+  expect(tied.loose).toBeUndefined()
+  // 그 뒤에 원래 노트를 되살리면 다시 그 사본이다: 반영하면 장이 개념노트를 가리킨다
+  const trash = (await call<DocTrashList>('GET', '/api/researches/_library/docs/trash')).items[0]!
+  await call('POST', `/api/researches/_library/docs/trash/${encodeURIComponent(trash.id)}/restore`)
+  expect(await call('GET', '/api/concepts/resolve?name=Planar%20graph')).toMatchObject({ note: { id: 'planar' } })
+  expect((await places()).study).toEqual([{ id: 'book', title: 'Colouring book', no: 1 }])
+  await apply()
+  const done = await book()
+  expect(done.chapters[0]!.concepts).toMatchObject([{ id: 'planar', checked: 'ok', done: true }])
+  expect(done.chapters[0]!.concepts).toHaveLength(1)
+  expect(body(FILE)).toContain('From the copy.')
+})
+
+it('같은 개념노트의 사본이 둘이면(다른 컴퓨터에서 만듦) 하나는 카드에, 하나는 「장에 없는 공부 노트」에 보인다', async () => {
+  await make()
+  put('concepts/Planar graph (study copy) 2.md', text(COPY_FILE))
+  const b = await book(), seen = [b.chapters[0]!.concepts[0]!.copy, ...(b.loose ?? []).map((x) => x.id)]
+  expect(seen.sort()).toEqual([COPY, `${COPY} 2`])
+})
+
+it('반영하면 없어지는 블록을 쓰는 노트를 끊기는 링크로 미리 보인다', async () => {
+  const root = makeRepo(`copy-${path.basename(lib)}`, false), at = (f: string) => path.join(root, 'workbench', f)
+  fs.mkdirSync(at('notes/memo'), { recursive: true }); fs.writeFileSync(at('research.yaml'), 'title: Study project\n')
+  fs.writeFileSync(at('notes/memo/note.md'), '![[Planar graph#^ab12c]]\n'); fs.writeFileSync(at('notes/memo/note.yaml'), 'title: Memo\n')
+  const { id: rid } = await call<{ id: string }>('POST', '/api/researches', { path: root })
+  write('concepts/colour.md', '\n![[Planar graph#^ab12c]]\n')
+  await make()
+  const lost = async () => (await preview()).breaks.map((x) => [x.rid, x.title, x.why]).sort()
+  write(COPY_FILE, '\nMore.\n')
+  expect(await lost()).toEqual([])
+  const both = [['_library', 'Colouring', 'block'], [rid, 'memo', 'block']].sort()
+  // 이름표를 바꿔도, 블록을 지워도 끊긴다
+  put(COPY_FILE, text(COPY_FILE).replace('ab12c', 'zz99z'))
+  expect(await lost()).toEqual(both)
+  put(COPY_FILE, text(COPY_FILE).replace(/> \[!theorem\][\s\S]*?-->\n/, ''))
+  expect(await lost()).toEqual(both)
+  // 반영할 글 자신이 쓰는 블록도 본다
+  write(COPY_FILE, '\n![[Planar graph#^ab12c]]\n')
+  expect(await lost()).toEqual([...both, ['_library', 'Planar graph', 'block']].sort())
+})
+
+it('사본이 아닌 노트의 요청에 onto가 있으면 미리 보기도 옮기기도 400이고 아무것도 바꾸지 않는다', async () => {
+  const root = makeRepo(`copy-${path.basename(lib)}`, false), note = 'workbench/notes/memo/note.md'
+  fs.mkdirSync(path.join(root, 'workbench/notes/memo'), { recursive: true }); fs.writeFileSync(path.join(root, 'workbench/research.yaml'), 'title: Study project\ntopics: [t]\n')
+  fs.mkdirSync(path.join(root, 'workbench/topics/t'), { recursive: true }); fs.writeFileSync(path.join(root, 'workbench/topics/t/topic.yaml'), 'title: T\n')
+  fs.writeFileSync(path.join(root, note), 'Text.\n'); fs.writeFileSync(path.join(root, 'workbench/notes/memo/note.yaml'), 'title: Memo\n')
+  const { id: rid } = await call<{ id: string }>('POST', '/api/researches', { path: root })
+  await make()
+  const before = files(), yaml = () => fs.readFileSync(path.join(root, 'workbench/notes/memo/note.yaml'), 'utf8')
+  const tries: [string, string, { rid: string; group: string | null }][] = [
+    [rid, note, { rid, group: 't' }], [rid, note, { rid: '_library', group: null }], ['_library', 'colour', { rid: '_library', group: null }], ['_library', 'colour', { rid, group: null }], ['_library', COPY, { rid, group: null }]]
+  for (const [from, doc, to] of tries) {
+    const url = `/api/researches/${from}/docs/move`
+    await call('POST', `${url}/preview`, { doc, to: { ...to, onto: 'planar' } }, 400)
+    // 바른 계획의 지문을 함께 보내도 거절한다
+    const p = await call<DocMovePlan>('POST', `${url}/preview`, { doc, to })
+    await call('POST', url, { doc, to: { ...to, onto: 'planar' }, plan: p.plan || 'none' }, 400)
+  }
+  expect(files()).toEqual(before)
+  expect([yaml(), fs.existsSync(path.join(root, note))]).toEqual(['title: Memo\n', true])
+})
+
+it('사본에 검토하지 않은 에이전트 고침이 있으면 반영하지 않고, 검토한 뒤에는 반영한다', async () => {
+  await make()
+  const store = new AgentEditStore(AgentEditStore.fileFor(app.registry.configDir, lib)), key = `concept:${COPY}`, now = new Date().toISOString()
+  write(COPY_FILE, '\nBy the agent.\n')
+  const edit = { key, target: { kind: 'concept' as const, id: COPY }, title: 'Planar graph', base: BODY, after: body(COPY_FILE), since: now, updated: now, notes: [] }
+  store.update((d) => { d.pending.push(edit) })
+  const before = files()
+  expect((await preview()).refuse).toContain('검토하지 않은 에이전트 고침')
+  await apply(409)
+  expect(files()).toEqual(before)
+  store.update((d) => { d.pending = [] })
+  await apply()
+  expect(body(FILE)).toContain('By the agent.')
+})
+
+it('반영한 뒤 개념노트를 고쳤으면 되돌리지 않고 고친 글을 그대로 둔다', async () => {
+  await make()
+  write(COPY_FILE, '\nFrom the copy.\n')
+  const { undo } = await apply()
+  write(FILE, '\nLater words.\n')
+  const before = files()
+  await call('POST', '/api/docs/undo', { undo }, 409)
+  expect(files()).toEqual(before)
+})
+
+it('에이전트가 읽는 장에는 사본이 있어도 원래 노트의 상태가 함께 적힌다', async () => {
+  await make()
+  const line = async () => studyChapterText(await book(), 0)
+  expect(await line()).toContain(`planar: checked, being revised in the study note ${COPY}`)
+  expect(await line()).toContain('checked 1)')
+  write(FILE, '\nElsewhere.\n')
+  await make() // 색인을 다시 읽게 한다
+  expect(await line()).toContain(`planar: draft (changed after the user checked it), being revised in the study note ${COPY}`)
+  expect(await line()).toContain('draft 1 · checked 0)')
 })
 
 it('잠긴 개념노트와 장에 없는 노트의 사본은 만들지 않고, 잠근 노트에는 반영하지 않는다', async () => {

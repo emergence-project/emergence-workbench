@@ -181,8 +181,9 @@ export function readStudy(lib: string | undefined, id: string, rows: (ids: strin
   const gone = (url: string | undefined) => { const at = studyNote(url); return !!at && (at.kind === 'concept' ? !found.has(at.id) : !hasNote(at.rid, at.file)) }
   // 장의 목록에서 뺀 공부 노트: 지식에도 없으므로 여기서 보이지 않으면 찾을 길이 없다
   const mine = polishing(id), copies = copiesIn(mine)
-  // 사본은 원래 개념노트의 줄에 보인다. 그 줄도 뺐으면 여기에
-  const loose = mine.filter((r) => !all.includes(r.id) && !all.includes(r.studyOf ?? '')).map((r) => ({ id: r.id, title: r.title }))
+  // 사본은 원래 개념노트의 카드에 보인다. 카드에 보이지 않는 사본은 모두 여기에: 목록에서 뺐거나, 원래 노트가 없거나(카드는 「아직 없음」), 사본이 또 있을 때
+  const onCard = new Set(all.flatMap((x) => (found.has(x) ? copies.get(x) ?? [] : [])))
+  const loose = mine.filter((r) => !all.includes(r.id) && !onCard.has(r.id)).map((r) => ({ id: r.id, title: r.title }))
   const bibFile = path.join(needLib(lib), 'references.bib')
   // 옛 파일의 출처는 맨 앞의 주교재로 보인다. 사람이 참고 자료를 고칠 때 refs로 옮겨 적는다
   const refs = b.source && !b.refs.some((r) => r.key === b.source) ? [{ key: b.source, use: STUDY_MAIN_REF }, ...b.refs] : b.refs

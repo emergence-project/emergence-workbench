@@ -11,7 +11,7 @@ import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
 import { newConceptMdId } from './libraryNotes.js'
 import { trashFiles } from './noteTrash.js'
-import { openStudy, tickStudyConcept } from './study.js'
+import { openStudy, renameStudyConcept, tickStudyConcept } from './study.js'
 import { readSubjects } from './subjects.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 import { trackedMove } from './writeLog.js'
@@ -70,10 +70,12 @@ export function copyPlan(lib: string, records: string, note: ConceptMd, own: Con
       shown: { refuse: t('사본을 만든 뒤 개념노트가 바뀌어 반영하지 않습니다. 필요한 글을 사본에 옮긴 뒤 「바뀐 글을 확인했음」을 누르세요', 'Not applied: the concept note changed after the copy was made. Bring what you need into the copy, then press "I have read the changes"'), changed: { hash: now, now: before, mine: after } } }
   }
   // 장의 체크도 켜야 하므로, 주제의 파일을 고칠 수 없으면 반영하기 전에 거절한다
-  const study = note.meta.studyNote, topic = study ? openStudy(lib, study).text : ''
+  const study = note.meta.studyNote, opened = study ? openStudy(lib, study) : null, topic = opened?.text ?? ''
   return { plan: `${note.hash}:onto:${own.hash}:${topic && hashOf(topic)}`, shown: { text: { before, after } }, run: (seen) => {
     if (seen !== bodyHash(note.body)) throw changedMeanwhile()
     patchFrontmatter(lib, own.id, own.hash, (doc) => { setReview(doc, 'ok', after); return after })
+    // 원래 노트를 지웠다 되살린 사이에 장이 사본을 가리키게 되었으면, 다시 개념노트를 가리키게 한다
+    if (study && opened?.b.chapters.some((c) => c.concepts.some((x) => x.id === note.id))) renameStudyConcept(lib, study, note.id, own.id)
     if (study) tickStudyConcept(lib, study, own.id)
     trashFiles(lib, records, [note.file], note.meta.title, new Date(), (from, dest) => trackedMove(from, dest, () => fs.renameSync(from, dest)))
     return { doc: own.id, title: own.meta.title }
