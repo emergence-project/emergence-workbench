@@ -62,7 +62,7 @@ export const askScope = (chat: string, ask: string) => `ask:${chat}:${ask}`
 export function useAnswer(chat: RowChat, id: string, onError: (m: string) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
-  const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode; choice?: number; typed?: string; answers?: Record<string, string> }) => {
+  const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode; choice?: number; typed?: string; seen?: string; answers?: Record<string, string> }) => {
     setBusy(true)
     try { client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.answer(chat.id, id, a, more)); forgetKept(askScope(chat.id, id)) } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
   }

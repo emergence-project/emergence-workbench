@@ -231,7 +231,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '41cb4e054d814201', debate: '97864cd83c76fd52', app: 'd612c65efe397a3a', first: 'c989cb10e2b75d09',
+      central: '41cb4e054d814201', debate: '97864cd83c76fd52', app: 'd612c65efe397a3a', first: 'fcb771a6fda290ee',
       mcpCentral: '7af7b3131ae3366d', mcpApp: 'c578f815c1cada80', mcpDebate: '116cfbe02e713b79', safety: '50c139ba83e0f622',
     })
   })

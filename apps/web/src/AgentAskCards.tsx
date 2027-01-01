@@ -100,7 +100,7 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
         <Choices busy={busy}
           choices={shown ? [{ label: t(`${it.targets!.length}개 삭제`, `Delete ${it.targets!.length}`), ui: '삭제 허락 버튼', danger: true, run: () => void answer('allow') }]
           : it.heavy ? [{ label: t('허락', 'Allow'), ui: '무거운 허락 버튼', disabled: !heavyOk, run: () => void answer('allow', { typed }) }] : [
-            { label: changed ? t('허락 · 변경사항을 보고 다시 판단', 'Allow, but re-check what changed first') : post ? t('댓글 올리기', 'Post comment') : t('허락', 'Allow'), ui: '허락 버튼', noKey: !!post, run: () => void answer('allow') },
+            { label: changed ? t('허락 · 변경사항을 보고 다시 판단', 'Allow, but re-check what changed first') : post ? t('댓글 올리기', 'Post comment') : t('허락', 'Allow'), ui: '허락 버튼', noKey: !!post, run: () => void answer('allow', post && { seen: post.body }) },
             // 삭제 · 외부는 「늘」 없이 한 번씩 (되돌리기 어려워서). 다시 켠 뒤에는 바뀐 것이 없을 때만
             ...(!always ? [] : [{ label: alwaysName(it), ui: '늘 허락 버튼', run: () => void answer('always') }]),
           ]}
