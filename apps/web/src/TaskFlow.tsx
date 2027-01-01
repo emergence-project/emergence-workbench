@@ -106,7 +106,7 @@ function Details({ data, a, sel, onPick, onRun, outputName, onOutput, links }: F
   return <Facts className="tf-facts">
     {row(t('이유', 'Why'), a.start.why)}
     {row(t('예상', 'Expected'), a.start.expect)}
-    {row(t('바꾼 것', 'Changed'), a.change)}
+    {row(t('변경', 'Changed'), a.change)}
     {row(t('결과', 'Result'), e?.result)}
     {row(t('예상과 비교', 'Compared'), e?.compare)}
     {row(t('배운 것', 'Learned'), e?.learned)}
