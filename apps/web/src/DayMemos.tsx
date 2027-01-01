@@ -4,6 +4,7 @@ import { monthDay } from './format'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { memoByAgent, MemoMoved, memoSave } from './memoParts'
+import { MoveMemo } from './MoveMemo'
 import { VoiceArea } from './parts/VoiceArea'
 import { MoreMenu } from './parts/MoreMenu'
 import { go } from './router'
@@ -16,11 +17,11 @@ import { keepMemoDraft, memoDrafts, memoMoved, NEW_MEMO, useMemos } from './useM
 /**
  * 홈 「한 일 달력」 아래의 메모 (12/1 사용자 결정 「어디에도 속하지 않는 메모 한 목록」). 프로젝트에 속한 메모는 그 프로젝트의 기록에 있으니,
  * 여기는 어디에도 속하지 않는 잡다한 앱 메모만 둔다. 서버는 피드백 폴더 안 memos/에 적어 개인 저장소로 맥 사이에 함께 보인다(looseMemos.ts).
- * 입력란은 평소 닫혀 있고 머리줄 ＋(메모 적기)를 눌러야 열린다. 제목을 누르면 메모 페이지. 메모를 누르면 메모 페이지(MemoPage.tsx, 12/26)에서 크게 읽고 고친다. 줄의 ⋯ 안에 수정 · 피드백 제안으로 옮기기 · 끝냄 · 삭제.
+ * 입력란은 평소 닫혀 있고 머리줄 ＋(메모 적기)를 눌러야 열린다. 제목을 누르면 메모 페이지. 메모를 누르면 메모 페이지(MemoPage.tsx, 12/26)에서 크게 읽고 고친다. 줄의 ⋯ 안에 수정 · 옮기기… · 끝냄 · 삭제.
  * 끝낸 메모는 아래 접힌 「끝냄 n」에 모인다(목록 규칙: 묶음 없이 하나, 완료는 접힘). 피드백 폴더가 없는 앱에서는 보이지 않는다.
  */
 export function DayMemos() {
-  const { data, busy, add, edit, items } = useMemos()
+  const memos = useMemos(), { data, busy, add, edit, items } = memos
   const [writing, setWriting] = useState(() => memoDrafts.has(NEW_MEMO))
   const [text, setText] = useState(() => memoDrafts.get(NEW_MEMO)?.text ?? '')
   const [editing, setEditing] = useState<string | null>(null)
@@ -90,6 +91,7 @@ export function DayMemos() {
         <ul className="day-rows memo-rows">{done.map(row)}</ul>
       </details>}
       </div>
+      <MoveMemo memos={memos} />
     </WidgetBox>
   )
 }

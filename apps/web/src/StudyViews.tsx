@@ -28,6 +28,7 @@ import { qk } from './queries'
 import { go, type StudyView } from './router'
 import { RefDialog } from './StudyDialogs'
 import { ChapterOutputs } from './StudyOutputs'
+import { ChapterProblems, type ProblemActs } from './StudyProblems'
 import { AddLine, Sec } from './StudyParts'
 import { ABOUT, chapterName, chapterTag, conceptId, groupsOf, itemsOf, nowIndex, readBody, readName, withOwn, type ChapterBody, type Group, type Item } from './studyModel'
 import { studyChanged } from './studyData'
@@ -52,7 +53,7 @@ interface ViewProps { book: StudyBook; acts: TopicActs; /** 폰은 상단바가 
 
 const refUse = (use: string | undefined) => (use ? shown(use) : '')
 /** 지식의 새 대화에 부탁할 글을 적어 연다. 보내는 것은 사용자다. 그 대화에는 주제 설명이 함께 붙는다 (StudyTopic.tsx의 note) */
-const askAgent = (text: string) => { fillDraft(`new:${LIBRARY_RID}`, text); openChatInSidebar(LIBRARY_RID, null) }
+export const askAgent = (text: string) => { fillDraft(`new:${LIBRARY_RID}`, text); openChatInSidebar(LIBRARY_RID, null) }
 
 function ViewHead({ name, say, children }: { name: string; say?: string; children?: ReactNode }) {
   return <div className="st-view-h"><div>{name && <h2>{name}</h2>}{say && <p>{say}</p>}</div>{children && <span>{children}</span>}</div>
@@ -137,7 +138,7 @@ export function PlanView({ book, acts, name }: ViewProps) {
 
 // ---------- 장 하나 ----------
 
-export function ChapterView({ book, groups, at, phone, goOn, acts }: { book: StudyBook; groups: Group[]; at: number; phone: boolean; goOn: number; acts: TopicActs }) {
+export function ChapterView({ book, groups, at, phone, goOn, acts, problems }: { book: StudyBook; groups: Group[]; at: number; phone: boolean; goOn: number; acts: TopicActs; problems: ProblemActs }) {
   const order = groups.flatMap((g) => g.chapters.map((x) => ({ ...x, g }))), here = order.findIndex((x) => x.at === at), { c, no, g } = order[here]!
   const box = useRef<HTMLDivElement>(null)
   // 「이어서 하기」: 아직 하지 않은 첫 노트까지 내리고 잠깐 테두리를 보인다. 모두 했으면 첫 절
@@ -164,6 +165,7 @@ export function ChapterView({ book, groups, at, phone, goOn, acts }: { book: Stu
         {c.concepts.length ? <div className="st-notes">{c.concepts.map((n, i) => <NoteCard key={n.id} n={n} book={book.id} busy={acts.busy} onMake={() => void make(n)}
           onCheck={(done) => void acts.check({ chapter: at, list: 'concepts', index: i, item: n.id, done })} onRemove={() => void acts.chapter(at, (x) => ({ concepts: x.concepts.filter((y) => y.id !== n.id) }))} />)}</div>
           : <p className="st-none">{t('이 장에서 정리한 노트가 여기에 쌓입니다.', 'Notes you write for this chapter gather here.')}</p>}</Sec>
+      <ChapterProblems book={book} at={at} acts={problems} />
       <ChapterOutputs book={book} c={c} at={at} acts={acts} />
       <div className="st-turn">{turn(order[here - 1], true)}{turn(order[here + 1], false)}</div>
     </div>

@@ -12,6 +12,7 @@ interface Studied { state: StudyState; days: string[] }
 
 export const lastDay = (p: { days: string[] }) => p.days.at(-1)
 export const lastOf = (parts: { days: string[] }[]) => parts.map(lastDay).filter((d) => d !== undefined).sort().at(-1)
+export const laterOf = (a: string | undefined, b: string | undefined) => (!a || (b && b > a) ? b : a)
 const dayNo = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 export const daysAgo = (day: string, now = new Date()): number => {
   const [y = 0, m = 1, d = 1] = day.split('-').map(Number)
@@ -30,7 +31,7 @@ export const dueLeft = (due: { date: string }, now = new Date()) => {
 
 /** 마지막으로 공부한 주제부터 둔다 (공부한 날이 없는 주제는 뒤에 이름 순서로) */
 export const topicsOf = (books: StudyBookRow[]): Topic[] =>
-  books.map((b): Topic => { const last = lastOf(b.parts); return { b, ...(last && { last }) } })
+  books.map((b): Topic => { const last = laterOf(lastOf(b.parts), b.reviewed); return { b, ...(last && { last }) } })
     .sort((a, b) => (b.last ?? '').localeCompare(a.last ?? '') || a.b.title.localeCompare(b.b.title))
 
 /** 지금 할 장의 차례: 읽는 중인 장 가운데 마지막으로 공부한 것, 없으면 아직 마치지 않은 첫 장. 모두 마쳤으면 -1 */
@@ -90,6 +91,16 @@ export function withOwn(b: StudyBook, listed: NoteName[]): NoteName[] {
   return [...listed, ...new Map(own.map(({ id, title }) => [id, { id, title, studying: true as const }])).values()]
 }
 export const polishSay = (n: number | undefined) => (n ? t(`다듬는 중 ${n}`, `${n} being polished`) : '')
+
+/** 다시 나올 날: 「내일」 「3일 뒤」 */
+export const comeBack = (n: number) => (n <= 0 ? t('오늘', 'today') : n === 1 ? t('내일', 'tomorrow') : t(`${n}일 뒤`, `in ${n} days`))
+/** 마지막으로 공부한 때: 「어제」 「3일 전」 「2주 전」 */
+export function studiedAgo(day: string, now = new Date()): string {
+  const n = daysAgo(day, now)
+  return n < 2 ? dayName(day) : n < 14 ? t(`${n}일 전`, `${n} days ago`) : n < 60 ? t(`${Math.floor(n / 7)}주 전`, `${Math.floor(n / 7)} weeks ago`) : t(`${Math.floor(n / 30)}달 전`, `${Math.floor(n / 30)} months ago`)
+}
+/** 문제들의 결과: 푼 것이 없으면 「풀지 않음」, 아니면 마지막 결과로 「맞음 4/5」 */
+export const scoreOf = (l: { right?: boolean }[]) => (l.some((p) => p.right !== undefined) ? t(`맞음 ${l.filter((p) => p.right).length}/${l.length}`, `${l.filter((p) => p.right).length}/${l.length} right`) : t('풀지 않음', 'Not tried'))
 
 /** 읽을 것 · 할 일 하나와 그것이 적힌 곳. chapter가 null이면 딸린 장이 없는 항목 */
 export interface Item<T> { x: T; chapter: number | null; index: number }

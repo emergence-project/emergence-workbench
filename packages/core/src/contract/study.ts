@@ -48,6 +48,8 @@ export const StudyBookRow = z.object({
   polishing: z.number().optional(),
   /** 보관한 주제 (12/31). 아니면 칸이 없다 */
   archived: z.literal(true).optional(),
+  /** 마지막으로 문제를 풀거나 노트를 복습한 날 (명세 181 PR 4) */
+  reviewed: z.string().optional(),
 }).strict()
 export const StudyBooks = z.object({ enabled: z.boolean(), books: z.array(StudyBookRow) }).strict()
 

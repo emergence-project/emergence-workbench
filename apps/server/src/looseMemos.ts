@@ -14,7 +14,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Memo } from '@rw/core/contract/memos'
+import { MEMO_MAX, type Memo } from '@rw/core/contract/memos'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
@@ -31,7 +31,6 @@ const HEAD_RE = new RegExp(`^## (\\d{4}-\\d{2}-\\d{2}) (\\d{2}:\\d{2}:\\d{2}) ·
 const escape = (text: string) => text.split('\n').map((l) => l.replace(/^(\\*## )/, '\\$1')).join('\n')
 const unescape = (text: string) => text.split('\n').map((l) => l.replace(/^\\(\\*## )/, '$1')).join('\n')
 
-const MAX_TEXT = 4000
 const pad = (n: number) => String(n).padStart(2, '0')
 const stamp = (d: Date) => ({ date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` })
 /** 머리 줄의 덧붙인 글자: 새 글자 여섯, 에이전트가 쓴 것이면 그 앞에 이름(영문 · 숫자만) */
@@ -117,7 +116,7 @@ export function listMemos(dir: string): Memo[] {
   return replayMemos(events)
 }
 
-const clean = (text: string) => text.replace(/\r\n/g, '\n').trim().slice(0, MAX_TEXT)
+const clean = (text: string) => text.replace(/\r\n/g, '\n').trim().slice(0, MEMO_MAX)
 
 function append(file: string, block: string): void {
   fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -159,9 +158,9 @@ export function editMemo(dir: string, id: string, change: { baseHash: string; te
   if (change.done !== undefined && change.done !== memo.done) event(dir, id, change.done ? '끝냄' : '다시 엶', '', now)
 }
 
-/** 피드백으로 옮긴 표시 (옮긴 메모는 목록에서 빠진다). 피드백 항목 키를 적어 둔다 */
-export function markMemoMoved(dir: string, id: string, feedbackKey: string, now = new Date()): void {
-  event(dir, id, '옮김', `- 피드백: ${feedbackKey.replace(/\s+/g, ' ')}`, now)
+/** 옮긴 표시 (옮긴 메모는 목록에서 빠진다). 옮긴 곳을 적어 둔다: 피드백 항목 키, 또는 프로젝트의 기록(1/1, `<프로젝트>/<기록 id>`) */
+export function markMemoMoved(dir: string, id: string, to: string, place: '피드백' | '기록' = '피드백', now = new Date()): void {
+  event(dir, id, '옮김', `- ${place}: ${to.replace(/\s+/g, ' ')}`, now)
 }
 
 /** 지우기: 그 메모의 항목을 파일에서 모두 뺀다. 파일은 비어도 남긴다 (맨 위 설명) */
