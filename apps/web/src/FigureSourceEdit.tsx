@@ -1,4 +1,6 @@
 // 그림 원본을 앱 안에서 고치기와 새 tikz 그림 (명세 92 PR 2). 편집 창은 작업물과 같은 TextEditDialog
+import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_SCOPE } from '@rw/core/contract/figures'
 import { useRef, useState } from 'react'
 import { figuresApi, type FigureRow } from './api'
 import { TextEditDialog } from './TextEditDialog'
@@ -44,12 +46,13 @@ export function tikzFileName(name: string): string {
 
 export function FigureSourceEdit({ fig, onSaved, onClose }: { fig: Pick<FigureRow, 'id' | 'name' | 'file' | 'kind'>; onSaved(m: string): void; onClose(): void }) {
   const ext = fig.kind === 'svg' ? 'svg' : 'tikz'
+  const scope = fig.id.split('/')[0]!, shared = scope === LIBRARY_SCOPE // id는 <scope>/<파일 이름>
   const save = async (base: { hash: string }, text: string) => {
     await figuresApi.saveSource(fig.id, base.hash, text)
     forgetFigures()
     onSaved(t(`그림 「${fig.name}」의 원본을 저장했습니다`, `Saved the source of "${fig.name}"`))
   }
-  return <TextEditDialog title={t(`원본 수정: ${fig.file}`, `Edit source: ${fig.file}`)} ui="그림 원본 고치기" ext={ext} name={fig.name}
+  return <TextEditDialog title={t(`원본 수정: ${fig.file}`, `Edit source: ${fig.file}`)} ui="그림 원본 고치기" ext={ext} name={fig.name} at={shared ? { rid: LIBRARY_RID, path: `figures/${fig.file}` } : { rid: scope, path: `workbench/figures/${fig.file}` }}
     load={() => figuresApi.source(fig.id)} save={save} onClose={onClose} saveLabel={t('저장', 'Save')}
     // 고치면 옆 그림이 바뀐다 (명세 92 PR 4). 저장한 그림은 dvisvgm으로 바꾸므로, 빠진 패키지를 묻는 줄은 그대로 둔다 (12/14 시안 2)
     side={ext === 'tikz' ? (text) => <TikzPreview name={fig.name} text={text} /> : undefined}

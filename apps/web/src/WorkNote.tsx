@@ -3,13 +3,16 @@
  * 에이전트가 work_note로 적고, 상태는 맡은 대화의 지금 상태로 앱이 정한다 (12/27, workLines.ts). 걸린 것(「반영 전 n」)은 서버가 화면을 읽을 때 계산한다.
  * 맡은 대화가 하나면 설명 줄 끝의 「대화 열기 ›」로, 여럿이면 접는 상자(ChatsBox)로 그 대화에 간다.
  * 줄은 내 차례의 줄(WorkBoard.tsx)과 같은 틀(.cb-row)이다. 줄을 누르면 내 말(접은 원문) · 바꿀 것 · 완료 조건 · 건드릴 영역 · 둔 곳 · 링크가 펼쳐진다.
+ * 차례는 내 차례 → 멈춤 → 시작 전 → 일하는 중이다: 에이전트가 일하는 동안 사용자가 할 것이 없는 작업은 맨 아래다 (2027-01-01 사용자 결정, workLines.ts Seat).
  * 시작한 작업과 다음 시작 전 작업 하나만 보이고, 나머지 시작 전 작업은 「나머지 n개 ›」에 접는다 (12/25 사용자 결정, workFold).
- * 차례는 사용자가 시작 전 줄의 ↑ · ↓로, 또는 줄을 제목째 끌어 정하고(12/26 사용자 결정, 키보드는 ⌥↑ · ⌥↓), 에이전트는 그 차례를 바꾸지 못한다.
+ * 줄은 순위(급함 · 보통 · 나중)대로다. 에이전트가 적고 사용자가 펼친 줄에서 바꾼다. 급한 작업은 제목만 굵게, 나중은 옅게 (2027-01-01 사용자 승인 시안 안 A). 자리가 바뀌면 줄이 미끄러진다.
+ * 같은 순위 안의 차례는 사용자가 시작 전 줄의 ↑ · ↓로, 또는 줄을 제목째 끌어 정하고(12/26 사용자 결정, 키보드는 ⌥↑ · ⌥↓), 에이전트는 그 차례를 바꾸지 못한다.
  * 다른 컴퓨터의 대화는 읽기만 한다: 끌지 못하고 물어보기도 없다 (그 대화에는 입력란이 없다).
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { WORK_RANKS } from '@rw/core/contract/agentWork'
 import { useQueryClient } from '@tanstack/react-query'
-import { agentChatsApi, type ChatBoard, type WorkBoard, type WorkSaid } from './api'
+import { agentChatsApi, type ChatBoard, type WorkBoard, type WorkRank, type WorkSaid } from './api'
 import { useChatList } from './AgentChatParts'
 import { boardKey } from './centralBoard'
 import { sendToChat } from './ChatChips'
@@ -18,8 +21,11 @@ import { relativeTime } from './format'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { IconButton, TextButton } from './parts/Button'
+import { cx } from './parts/cx'
+import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { go } from './router'
+import { SLIDE_LONG, useSlide } from './slide'
 import { isSpecPath, SpecLink } from './specLink'
 import { chatsLabel, DOTS_MAX, workLines, type LineChat, type Who, type WorkLine } from './workLines'
 import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, restLabel, saidWords, staleFoot, staleLines, steppedOrder, workAttach, workFold, workGroups, workShown, workSteps } from './workNoteRows'
@@ -28,6 +34,16 @@ type Move = { drag(id: string | null): void; over(id: string): void; drop(to: st
 
 /** 펼친 줄의 칸 하나: 이름과 글 */
 const Fact = ({ name, children }: { name: string; children: React.ReactNode }) => <><dt>{name}</dt><dd>{children}</dd></>
+
+const RANK_NAME: Record<WorkRank, string> = { urgent: t('급함', 'Urgent'), normal: t('보통', 'Normal'), later: t('나중', 'Later') }
+/** 펼친 줄의 순위 고르기. 사용자가 고른 순위는 에이전트가 덮지 못한다 */
+function RankPick({ rank = 'normal', onRank }: { rank?: WorkRank; onRank(r: WorkRank): void }) {
+  return (
+    <Segmented small role="group" aria-label={t('순위', 'Rank')} data-ui="작업 목록 순위">
+      {WORK_RANKS.map((r) => <button key={r} type="button" className={r === rank ? 'on' : undefined} aria-pressed={r === rank} onClick={() => { if (r !== rank) onRank(r) }}>{RANK_NAME[r]}</button>)}
+    </Segmented>
+  )
+}
 
 /** 사용자 말(2027-01-01에 「내 말」에서 이름을 바꿈. data-ui는 옛 이름 그대로): 원문 그대로와 한 때. 요약이 맞는지는 사용자가 이것과 견주어 본다. 처음에는 「n개 보기 ›」 한 줄로 접는다 (12/26 사용자 결정) */
 export function Said({ said, opened = false }: { said: WorkSaid[]; opened?: boolean }) {
@@ -42,12 +58,13 @@ export function Said({ said, opened = false }: { said: WorkSaid[]; opened?: bool
 }
 
 /** 펼친 줄: 원본(명세 · 작업 노트 · 피드백 · PR)이 있으면 변경 · 완료 조건 · 건드릴 영역은 그 원본에 있어 여기 없다 (서버가 뺀다). 맡은 대화가 하나면 그 대화의 PR · 피드백 · 작업 노트 · 명세도 여기에 */
-export function Detail({ l, spec: chatSpec, pick, onPick, onAsk }: { l: WorkLine; /** 맡은 대화의 명세 */ spec?: string; pick(to: () => void): () => void; onPick?(): void; onAsk?(): void }) {
+export function Detail({ l, spec: chatSpec, pick, onPick, onAsk, onRank }: { l: WorkLine; /** 맡은 대화의 명세 */ spec?: string; pick(to: () => void): () => void; onPick?(): void; onAsk?(): void; /** 순위를 바꿀 수 있는 작업에만 */ onRank?(r: WorkRank): void }) {
   const r = l.row, one = l.chats.length === 1 ? l.chats[0]!.row : undefined
   const pr = r?.pr ?? one?.pr, feedback = r?.feedback ?? one?.feedback, task = r?.task ?? one?.task, spec = r?.spec ?? chatSpec
   return (
     <div className="cb-detail" data-ui="작업 설명 자세히">
       {(r || spec) && <dl className="cb-facts">
+        {onRank && <><dt className="mid">{t('순위', 'Rank')}</dt><dd><RankPick rank={l.rank} onRank={onRank} /></dd></>}
         {r && <Said said={r.said} />}
         {r?.change && <Fact name={t('변경', 'Changes')}>{r.change}</Fact>}
         {r?.done && <Fact name={t('완료 조건', 'Done condition')}>{r.done}</Fact>}
@@ -108,7 +125,7 @@ function OpenDetail({ one, ...rest }: Omit<Parameters<typeof Detail>[0], 'spec'>
 }
 
 /** 작업 한 줄: 점 · 제목 · 상태, 아래에 설명 하나와 맡은 대화. 물어보기는 펼친 줄에 (12/26) */
-function WorkItem({ l, chat, onPick, move: moves, readonly, step }: { l: WorkLine; chat: string; onPick?(): void; move?: Move; readonly?: boolean; /** 이 줄의 점에서 이어지는 선 (workNoteRows.ts workSteps) */ step?: string }) {
+function WorkItem({ l, chat, onPick, onRank, move: moves, readonly, step }: { l: WorkLine; chat: string; onPick?(): void; onRank?(id: string, r: WorkRank): void; move?: Move; readonly?: boolean; /** 이 줄의 점에서 이어지는 선 (workNoteRows.ts workSteps) */ step?: string }) {
   const [open, setOpen] = useState(false)
   const pick = (to: () => void) => () => { to(); onPick?.() }
   const id = l.move, move = id ? moves : undefined, one = l.chats.length === 1 ? l.chats[0]! : undefined
@@ -123,7 +140,7 @@ function WorkItem({ l, chat, onPick, move: moves, readonly, step }: { l: WorkLin
   const brief = !!l.brief && (open || !l.now || l.group === 'done'), now = !!l.now && l.group !== 'done'
   const link = one && <span className="cb-open"><TextButton sm muted data-ui="작업 현황 대화 열기" onClick={() => go1(one.id)}>{t('대화 열기 ›', 'Open conversation ›')}</TextButton></span>
   return (
-    <div className={['cb-item', step, id && move?.from === id && 'lifted', id && move?.at?.id === id && `drop-${move.at.side}`].filter(Boolean).join(' ')} data-ui="작업 설명 줄" data-ui-item={l.title}
+    <div className={['cb-item', step, id && move?.from === id && 'lifted', id && move?.at?.id === id && `drop-${move.at.side}`].filter(Boolean).join(' ')} data-ui="작업 설명 줄" data-ui-item={l.title} data-line={l.key}
       {...(drag && {
         draggable: true,
         onDragStart: (e: React.DragEvent) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); move.drag(id) },
@@ -131,8 +148,8 @@ function WorkItem({ l, chat, onPick, move: moves, readonly, step }: { l: WorkLin
       })}
       {...(move && id && { onDragOver: (e: React.DragEvent) => { move.over(id); if (move.at?.id === id) e.preventDefault() }, onDrop: (e: React.DragEvent) => { e.preventDefault(); move.drop(id) } })}>
       <div className="cb-row">
-        <span className={`cb-mark ${l.mark}`} role="img" aria-label={l.stage} title={l.stage} />
-        <button className="cb-title" data-ui="작업 설명 줄 펼치기" title={[l.title, l.brief, move && t('끌어서 순서 바꾸기 (⌥↑ · ⌥↓)', 'Drag to reorder (⌥↑ · ⌥↓)')].filter(Boolean).join('\n')} aria-expanded={open} aria-keyshortcuts={move && 'Alt+ArrowUp Alt+ArrowDown'}
+        <span className={`cb-mark ${l.mark}`} role="img" aria-label={[l.stage, l.rank && RANK_NAME[l.rank]].filter(Boolean).join(' · ')} title={l.stage} />
+        <button className={cx('cb-title', l.rank)} data-ui="작업 설명 줄 펼치기" title={[l.title, l.rank && t(`순위: ${RANK_NAME[l.rank]}`, `Rank: ${RANK_NAME[l.rank]}`), l.brief, move && t('끌어서 순서 바꾸기 (⌥↑ · ⌥↓)', 'Drag to reorder (⌥↑ · ⌥↓)')].filter(Boolean).join('\n')} aria-expanded={open} aria-keyshortcuts={move && 'Alt+ArrowUp Alt+ArrowDown'}
           onKeyDown={move && id ? (e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move.step(id, e.key === 'ArrowUp' ? -1 : 1) } } : undefined} onClick={() => setOpen(!open)}>{l.title}</button>
         <span className={['cb-stage', l.state === 'turn' && 'turn', l.stage === t('반영 전', 'Not reflected') && 'stale'].filter(Boolean).join(' ')} title={l.late}>{words}{l.group === 'todo' && move && id && <MoveButtons id={id} title={l.title} move={move} />}</span>
         {/* 접힌 줄의 설명은 하나만: 시작한 일은 지금 하는 일, 그 밖은 요청 (12/26). 맡은 대화가 하나면 그 오른쪽 끝에 「대화 열기 ›」 */}
@@ -142,7 +159,7 @@ function WorkItem({ l, chat, onPick, move: moves, readonly, step }: { l: WorkLin
         {link && now && link}
         {noReport && <span className="cb-now"><Tag title={t('보고 없이 끝나 앱이 한 번 다시 부탁했지만 이번에도 보고가 없습니다', 'It ended without a report; the app asked once more and still got none')}>{t('보고 없음', 'No report')}</Tag></span>}
         {l.chats.length > 1 && <ChatsBox title={l.title} chats={l.chats} onOpen={go1} />}
-        {open && <OpenDetail l={l} one={one?.id} pick={pick} onPick={onPick} onAsk={readonly ? undefined : ask} />}
+        {open && <OpenDetail l={l} one={one?.id} pick={pick} onPick={onPick} onAsk={readonly ? undefined : ask} onRank={onRank && l.row && l.group !== 'done' ? (r) => onRank(l.key, r) : undefined} />}
       </div>
     </div>
   )
@@ -178,27 +195,34 @@ export function StaleWhy({ work }: { work: WorkBoard }) {
  * chat = 이 작업 현황의 대화 (물어보기가 그 입력란에 붙이고, 차례를 그 대화에 적는다), who = 그 대화의 역할, turn = 그 대화 자신이 사용자의 답을 기다린다
  */
 export function WorkSection({ chat, board, who = 'chat', turn, now, onPick }: { chat: string; board: ChatBoard | undefined; who?: Who; turn?: boolean; now?: number; onPick?(): void }) {
-  const client = useQueryClient()
+  const client = useQueryClient(), box = useRef<HTMLElement>(null)
   const [why, setWhy] = useState(false), [more, setMore] = useState(false), [older, setOlder] = useState(false), [rest, setRest] = useState(false), [from, setFrom] = useState<string | null>(null), [over, setOver] = useState<string | null>(null)
   const lines = board ? workLines(board, { who, turn, now }) : []
+  useSlide(box, lines.map((l) => l.key).join('\n'), 'data-line', SLIDE_LONG)
   if (!lines.length && !workShown(board?.work)) return null
   // 작업 목록을 쓰기 전인 대화도 맡긴 대화가 있으면 앱이 만든 줄이 보인다
   const work: WorkBoard = board?.work ?? { rows: [], loose: [], turns: 0, stale: 0 }
   const { open, done } = workGroups(lines), fresh = freshness(work), fold = workFold(open, rest), steps = workSteps(fold.shown, !rest && fold.rest.length > 0)
   // 정리 전인 말은 가장 새 것 몇 줄만 보이고 나머지는 접는다 (에이전트가 설명을 쓰지 않는 대화에서 이 절이 아래 절을 밀어내지 않게)
   const hidden = older ? 0 : Math.max(0, work.loose.length - LOOSE_SHOWN), ro = work.readonly
-  const save = (order: string[] | undefined) => {
-    if (!order) return
-    agentChatsApi.workOrder(chat, order).then((b) => client.setQueryData(boardKey(chat), b), (e: Error) => flash(t(`차례를 바꾸지 못했습니다: ${e.message}`, `Could not change the order: ${e.message}`), undefined, { error: true }))
+  const order = work.rows.map((r) => r.id)
+  const save = (to: string[] | undefined) => {
+    if (!to) return
+    agentChatsApi.workOrder(chat, to).then((b) => client.setQueryData(boardKey(chat), b), (e: Error) => flash(t(`차례를 바꾸지 못했습니다: ${e.message}`, `Could not change the order: ${e.message}`), undefined, { error: true }))
+  }
+  const rank = ro ? undefined : (id: string, r: WorkRank) => {
+    agentChatsApi.workRank(chat, id, r).then((b) => client.setQueryData(boardKey(chat), b), (e: Error) => flash(t(`순위를 바꾸지 못했습니다: ${e.message}`, `Could not change the rank: ${e.message}`), undefined, { error: true }))
   }
   const move: Move | undefined = work.readonly || open.filter((l) => l.move).length < 2 ? undefined : {
     from, at: from && over ? dropAt(open, from, over) : undefined,
     drag: (id) => { setFrom(id); setOver(null) }, over: setOver,
-    drop: (to) => { if (from && dropAt(open, from, to)) save(movedOrder(lines, from, to)); setFrom(null); setOver(null) },
-    step: (id, by) => save(steppedOrder(lines, id, by)), can: (id, by) => !!steppedOrder(lines, id, by),
+    drop: (to) => { if (from && dropAt(open, from, to)) save(movedOrder(order, from, to)); setFrom(null); setOver(null) },
+    step: (id, by) => save(steppedOrder(lines, order, id, by)), can: (id, by) => !!steppedOrder(lines, order, id, by),
   }
+  // 접힌 나머지는 시작 전 작업 바로 뒤에: 그 아래에 일하는 작업이 온다
+  const lastTodo = fold.shown.map((l) => l.group).lastIndexOf('todo'), restBtn = fold.rest.length > 0 && <TextButton key="rest" sm muted className={cx('cb-more', open[0]?.group === 'on' && 'under', !rest && 'to-here', lastTodo < fold.shown.length - 1 && 'pass')} data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{restLabel(rest, t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`))}</TextButton>
   return (
-    <section className="cb-sec" data-ui="작업 설명">
+    <section className="cb-sec" ref={box} data-ui="작업 설명">
       <h3>
         {t('작업 목록', 'Work list')} <span className="muted">{open.length}</span>
         {fresh && (fresh.stale
@@ -206,8 +230,7 @@ export function WorkSection({ chat, board, who = 'chat', turn, now, onPick }: { 
           : <span className="cb-fresh" data-ui="작업 설명 최신">{fresh.text}</span>)}
       </h3>
       {why && work.stale > 0 && <StaleWhy work={work} />}
-      {fold.shown.map((l, i) => <WorkItem key={l.key} step={steps[i]} l={l} chat={chat} onPick={onPick} move={move} readonly={ro} />)}
-      {fold.rest.length > 0 && <TextButton sm muted className={['cb-more', open[0]?.group === 'on' && 'under', !rest && 'to-here'].filter(Boolean).join(' ')} data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{restLabel(rest, t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`))}</TextButton>}
+      {fold.shown.flatMap((l, i) => [<WorkItem key={l.key} step={steps[i]} l={l} chat={chat} onPick={onPick} onRank={rank} move={move} readonly={ro} />, i === lastTodo && restBtn])}
       {work.loose.slice(hidden).map((s) => <LooseLine key={s.at} s={s} chat={chat} onPick={onPick} readonly={ro} />)}
       {work.loose.length > LOOSE_SHOWN && <TextButton sm muted className="cb-more" data-ui="작업 설명 정리 전 더 보기" aria-expanded={older} onClick={() => setOlder(!older)}>{restLabel(older, t(`정리 전 ${work.loose.length - LOOSE_SHOWN}개 더`, `${work.loose.length - LOOSE_SHOWN} more not sorted`))}</TextButton>}
       {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 설명 완료한 요청" aria-expanded={more} onClick={() => setMore(!more)}>{t(`완료한 요청 ${done.length}`, `Finished requests ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}

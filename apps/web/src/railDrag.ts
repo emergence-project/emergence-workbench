@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type DragEvent, type RefObject } from 'react'
+import type { DragEvent, RefObject } from 'react'
+import { useSlide } from './slide'
 
 /**
  * 레일의 프로젝트 버튼 끌기 (10/7 18:07 피드백).
@@ -21,23 +22,5 @@ export function railDragImage(e: DragEvent<HTMLElement>) {
   setTimeout(() => copy.remove(), 0)
 }
 
-/** 순서가 바뀌면 버튼들이 새 자리로 미끄러진다 (FLIP). order는 지금 보이는 순서 */
-export function useRailSlide(box: RefObject<HTMLElement | null>, order: string) {
-  const tops = useRef(new Map<string, number>())
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    const next = new Map<string, number>()
-    for (const b of el.querySelectorAll<HTMLElement>('[data-rid]')) {
-      const id = b.dataset.rid!
-      const top = b.offsetTop
-      next.set(id, top)
-      const before = tops.current.get(id)
-      if (before === undefined || before === top || matchMedia('(prefers-reduced-motion: reduce)').matches) continue
-      b.style.transition = 'none'
-      b.style.transform = `translateY(${before - top}px)`
-      requestAnimationFrame(() => { b.style.transition = 'transform .15s ease'; b.style.transform = '' })
-    }
-    tops.current = next
-  }, [box, order])
-}
+/** 순서가 바뀌면 버튼들이 새 자리로 미끄러진다. order는 지금 보이는 순서 */
+export const useRailSlide = (box: RefObject<HTMLElement | null>, order: string) => useSlide(box, order, 'data-rid')

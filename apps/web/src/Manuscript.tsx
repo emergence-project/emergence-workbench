@@ -33,6 +33,7 @@ import { NOTE_KIND_LABEL } from './NewNote'
 import { reread, useFileEvents } from './autosave'
 import type { Draft } from './autosaveDraft'
 import { DraftOffer } from './DraftOffer'
+import { useSaverMerge } from './textMerge'
 import { useNoteEdit } from './noteEdit'
 import { NOTE_GONE, noteGone } from './noteGone'
 import { josa, plural, revealLabel, t } from './i18n'
@@ -195,13 +196,14 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const { saver, state: save, editing, view, titleDraft, setTitleDraft, notice, setNotice } = edit
   /** 열린 편집기의 본문을 바깥에서 바뀐 글로 바꾼다 */
   const replace = useRef<((body: string) => void) | null>(null)
+  const show = (full: string) => { flushSync(() => setText(full)); replace.current?.(full.slice(frontMatterEnd(full))) }
+  const merge = useSaverMerge(saver, save, { rid, path: file, title: row?.title ?? info?.name ?? file, chip: { kind: 'manuscript' }, read: () => readPartText(rapi, file), show })
   /** onDiscard를 주면 고침을 버리고 편집기를 닫는다 (「파일 다시 읽기」) */
   const load = useCallback((msg?: string, onDiscard?: () => void) => reread(saver, () => rapi.readPart(file), (d) => {
     saver.load(d.content, d.hash)
     // 고치는 중이면 열린 편집기의 글도 곧바로 바꾼다 (여기 오면 저장하지 않은 고침이 없다). 화면을 먼저 그려, 그사이 적은 글이 옛 글 위에 놓이지 않게 한다
-    flushSync(() => setText(d.content))
-    if (!onDiscard) replace.current?.(d.content.slice(frontMatterEnd(d.content)))
-    else { edit.setEditing(false); setTitleDraft(null); onDiscard() }
+    if (!onDiscard) show(d.content)
+    else { setText(d.content); edit.setEditing(false); setTitleDraft(null); onDiscard() }
     if (msg) setNotice(msg)
   }, { discard: !!onDiscard }).catch((e: Error) => setNotice(e.message)), [rapi, file, saver, setNotice]) // eslint-disable-line react-hooks/exhaustive-deps -- edit의 setEditing은 바뀌지 않는다
   useEffect(() => { void load() }, [load])
@@ -262,7 +264,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const found = useMemo(() => freshReveal(ms.reveal, file), [ms.reveal, file])
   return (
     <NoteScreen ui="원고 장" className={operating ? 'md-note op-doc' : 'md-note'} notice={notice} onCloseNotice={() => setNotice(null)} tocOwner={tocOwner}
-      banner={<DraftOffer saver={saver} hidden={editing} onRestore={restoreDraft} />}
+      conflict={{ merge, text: () => saver.text }} banner={<DraftOffer saver={saver} hidden={editing} onRestore={restoreDraft} />}
       toolbar={{
         title: editing && row ? <NoteTitleInput title={title} draft={titleDraft ?? title} onDraft={setTitleDraft} onDone={() => void finish()} /> : undefined,
         // 진행 상태(프로젝트 노트 고유) 뒤에 개념노트와 같은 확인 표시 · 잠김 (명세 70 ④)
@@ -295,6 +297,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   )
 }
 
+const readPartText = (rapi: ResearchApi, file: string) => rapi.readPart(file).then((d) => ({ text: d.content, hash: d.hash }))
+
 function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibraryChanged, onShowPdf, row, tocOwner, onChanged, bus }: PartProps) {
   const key = msKey(rid, info?.key)
   const { s: ms, markStale } = useMsPdf(key, info)
@@ -317,6 +321,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
     mtime: row?.mtime,
   })
   const { saver, state, titleDraft, setTitleDraft, notice, setNotice } = edit
+  const merge = useSaverMerge(saver, state, { rid, path: file, title: row?.title ?? part?.title ?? info?.name ?? file, chip: { kind: 'manuscript' }, read: () => readPartText(rapi, file), show: (text) => editor.current?.replaceContent(text) })
   /** 편집기의 지금 글 (저장기가 가진다) */
   const content = { get current() { return saver.text } }
 
@@ -410,7 +415,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
       head={titleDraft === null && <NoteHead title={title} editing={false}>
         {!row && info && info.name !== title && <Tag label line className="nk-tag" title={info.name}>{info.name}</Tag>}
       </NoteHead>}
-      banner={<><DraftOffer saver={saver} onRestore={(d) => { saver.restore(d); editor.current?.replaceContent(d.text) }} />{info?.needsBodyOnly && file === info.main && stripped !== info.key && (
+      conflict={{ merge, text: () => saver.text }} banner={<><DraftOffer saver={saver} onRestore={(d) => { saver.restore(d); editor.current?.replaceContent(d.text) }} />{info?.needsBodyOnly && file === info.main && stripped !== info.key && (
           // 10/4 15:41 피드백: 머리와 제목·저자는 노트에 두지 않고 앱이 컴파일·내보내기 때 붙인다
           <Banner data-ui="본문만 남기기 안내">{t('이 노트에 머리(문서 종류·패키지 줄)나 제목·저자 줄이 있습니다. 머리는 PDF 서식이, 제목·저자는 네트워킹의 저자 정보가 붙이니 노트에는 본문만 둡니다.', 'This note has a preamble (document class and package lines) or title and author lines. The LaTeX template adds the preamble and Networking adds title and authors, so keep only the body in the note.')}
             <span className="sp" /><Button data-ui="본문만 남기기" disabled={state !== 'saved'} onClick={() => {

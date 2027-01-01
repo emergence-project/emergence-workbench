@@ -22,6 +22,11 @@
 .cb-item { display: flex; flex-direction: column; min-width: 0; }
 .cb-row { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: var(--sp-2); row-gap: 2px; align-items: center; min-width: 0; font-size: var(--fs-xs); }
 .cb-title { min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: 1.5; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 순위 (2027-01-01 사용자 승인 시안 안 A): 급한 작업은 제목만 굵게, 나중은 옅게. 보통은 그대로. 기호 · 상자 · 배경은 쓰지 않는다 */
+.cb-title.urgent { font-weight: var(--fw-title); }
+.cb-title.later { color: var(--text-3); }
+/* 순서가 바뀌어 미끄러지는 동안 (slide.ts): 가장 멀리 가는 줄이 다른 줄 위로 지나간다 */
+.cb-item[data-slide] { z-index: 2; background: var(--bg); }
 /* 줄 어디를 눌러도 이름을 누른 것과 같다. 다른 버튼은 그 위에 */
 button.cb-title { cursor: pointer; }
 button.cb-title::after { content: ''; position: absolute; inset: 0; }
@@ -60,6 +65,12 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-more.under { margin-left: calc(var(--cb-in) + 18px + var(--sp-2)); }
 .cb-more.to-here { position: relative; }
 .cb-more.to-here::before { content: ''; position: absolute; left: calc(7px - 18px - var(--sp-2)); top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--line-strong); }
+/* 시작 전 작업 아래에 일하는 작업이 더 있으면 선이 끊기지 않고 지나간다 (2027-01-01) */
+.cb-item.pass::after { content: ''; position: absolute; left: 8px; top: calc(var(--cb-at) - 11px); bottom: calc(-1 * var(--sp-4) - var(--cb-at) + 7px); border-left: var(--cb-line); pointer-events: none; }
+.cb-more.pass { position: relative; }
+.cb-more.pass::after { content: ''; position: absolute; left: calc(8px - 18px - var(--sp-2)); top: calc(-1 * var(--sp-4)); bottom: calc(-1 * var(--sp-4) - var(--cb-at) + 7px); border-left: var(--cb-line); pointer-events: none; }
+.cb-more.pass.under::after { left: calc(8px - var(--cb-in) - 18px - var(--sp-2)); }
+.cb-more.pass.to-here:not(.under)::after { top: calc(50% + 5px); }
 /* 「작업 목록」 절 (12/24 명세 127 PR 2, 12/25 이름을 바꿈, WorkNote.tsx): 줄은 위와 같은 틀. 머리줄 오른쪽에 「반영 전 n ›」 또는 「최신 · n분 전 확인」, 펼친 줄은 이름 · 글 두 열 */
 .cb-fresh { margin-left: auto; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); white-space: nowrap; }
 .cb-fresh.stale, .cb-stage.stale { color: var(--text); }
@@ -69,6 +80,7 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-detail > .cb-links { grid-column: auto; margin-top: 0; }
 .cb-facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-2); line-height: 1.55; }
 .cb-facts > dt { color: var(--text-3); white-space: nowrap; }
+.cb-facts > dt.mid { align-self: center; }
 .cb-facts > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 /* 맡은 대화 (12/27 명세 127, 시안 work-list-box): 하나면 설명 줄 오른쪽 끝의 「대화 열기 ›」, 여럿이면 접는 상자. 펴도 머리줄의 자리와 높이는 그대로다 */
 .cb-brief.short, .cb-now.short { grid-column: 2; }

@@ -128,19 +128,22 @@ export function bibLabel(e: Pick<BibEntry, 'author' | 'editor' | 'year' | 'title
   return [who, e.year].filter(Boolean).join(' ')
 }
 
+/** 이 공부의 사본: 원래 개념노트의 id → 사본의 id (명세 175) */
+const copiesIn = (notes: ConceptRow[]) => new Map(notes.flatMap((r) => (r.studyOf ? [[r.studyOf, r.id]] : [])))
 const reviewed = (lib: string, id: string) => { const last = lastTry(lib, id); return last ? { reviewed: last } : {} }
-export function listStudy(lib: string | undefined, rows?: (ids: string[]) => ConceptRow[]): { enabled: boolean; books: StudyBookRow[] } {
+export function listStudy(lib: string | undefined, rows?: (ids: string[]) => ConceptRow[], notesOf: (id: string) => ConceptRow[] = () => []): { enabled: boolean; books: StudyBookRow[] } {
   if (!lib) return { enabled: false, books: [] }
   const d = dir(lib)
   const files = fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith('.yaml') && ID.test(f.slice(0, -5))) : []
   const raw = files.map((f) => { const id = f.slice(0, -5); return { id, b: parseStudy(fs.readFileSync(path.join(d, f), 'utf8'), id) } })
   // 색인을 주지 않으면(책 id만 볼 때) 없는 노트를 세지 않는다
   const have = rows && new Map(rows([...new Set(raw.flatMap(({ b }) => b.chapters.flatMap((c) => c.concepts.map((x) => x.id))))]).map((r) => [r.id, r]))
-  const polishing = (b: RawBook) => new Set(b.chapters.flatMap((c) => c.concepts.map((x) => x.id)).filter((id) => have?.get(id)?.studyNote)).size
+  // 다듬는 중: 공부 노트와, 사본에서 고치는 중인 개념노트
+  const polishing = (id: string, b: RawBook) => { const copied = copiesIn(notesOf(id)); return new Set(b.chapters.flatMap((c) => c.concepts.map((x) => x.id)).filter((x) => have?.get(x)?.studyNote || copied.has(x))).size }
   const books = raw.map(({ id, b }): StudyBookRow => ({ id, title: b.title, kind: b.kind, ...(b.summary && { summary: b.summary }), ...(b.due && { due: b.due }),
     chapters: b.chapters.length, done: b.chapters.filter((c) => c.state === '끝').length,
     parts: b.chapters.map((c) => ({ title: c.title, state: c.state, days: c.days, ...(c.goals[0] && { goal: c.goals[0] }), notes: c.concepts.length,
-      todo: c.do.filter((x) => !x.done).map((x) => x.text), missing: have ? c.concepts.filter((x) => !have.has(x.id)).map((x) => ({ id: x.id, title: planTitle(x.id, spellingOf(b.chapters)) })) : [] })), todo: b.do.filter((x) => !x.done).map((x) => x.text), ...(polishing(b) && { polishing: polishing(b) }), ...(b.archived && { archived: b.archived }), ...reviewed(lib, id) }))
+      todo: c.do.filter((x) => !x.done).map((x) => x.text), missing: have ? c.concepts.filter((x) => !have.has(x.id)).map((x) => ({ id: x.id, title: planTitle(x.id, spellingOf(b.chapters)) })) : [] })), todo: b.do.filter((x) => !x.done).map((x) => x.text), ...(polishing(id, b) && { polishing: polishing(id, b) }), ...(b.archived && { archived: b.archived }), ...reviewed(lib, id) }))
   return { enabled: true, books: books.sort((a, b) => a.title.localeCompare(b.title)) }
 }
 
@@ -175,7 +178,10 @@ export function readStudy(lib: string | undefined, id: string, rows: (ids: strin
   const found = new Map(rows([...new Set([...all, ...linked])]).map((r) => [r.id, r]))
   const gone = (url: string | undefined) => { const at = studyNote(url); return !!at && (at.kind === 'concept' ? !found.has(at.id) : !hasNote(at.rid, at.file)) }
   // 장의 목록에서 뺀 공부 노트: 지식에도 없으므로 여기서 보이지 않으면 찾을 길이 없다
-  const loose = polishing(id).filter((r) => !all.includes(r.id)).map((r) => ({ id: r.id, title: r.title }))
+  const mine = polishing(id), copies = copiesIn(mine)
+  // 사본은 원래 개념노트의 카드에 보인다. 카드에 보이지 않는 사본은 모두 여기에: 목록에서 뺐거나, 원래 노트가 없거나(카드는 「아직 없음」), 사본이 또 있을 때
+  const onCard = new Set(all.flatMap((x) => (found.has(x) ? copies.get(x) ?? [] : [])))
+  const loose = mine.filter((r) => !all.includes(r.id) && !onCard.has(r.id)).map((r) => ({ id: r.id, title: r.title }))
   const bibFile = path.join(needLib(lib), 'references.bib')
   // 옛 파일의 출처는 맨 앞의 주교재로 보인다. 사람이 참고 자료를 고칠 때 refs로 옮겨 적는다
   const refs = b.source && !b.refs.some((r) => r.key === b.source) ? [{ key: b.source, use: STUDY_MAIN_REF }, ...b.refs] : b.refs
@@ -192,8 +198,8 @@ export function readStudy(lib: string | undefined, id: string, rows: (ids: strin
     id, title: b.title, kind: b.kind, ...(b.summary && { summary: b.summary }), ...(b.due && { due: b.due }), ...(b.from && { from: b.from }), about: b.about,
     refs: refs.map(refRow), read: b.read.map(readRow), do: b.do.map(todoRow), ...(b.archived && { archived: b.archived }), hash: hashOf(text),
     chapters: b.chapters.map(({ extra: _, ...c }) => ({ ...c, read: c.read.map(readRow), do: c.do.map(todoRow), concepts: c.concepts.map(({ id: cid, done }) => {
-      const r = found.get(cid)
-      return { id: cid, title: r?.title ?? planTitle(cid, spelling), checked: r?.checked ?? 'none', missing: !r, done, ...(r?.unfinished.includes(EMPTY_NOTE) && { empty: true as const }), ...(r?.studyNote && { studying: true as const }) }
+      const r = found.get(cid), copy = copies.get(cid)
+      return { id: cid, title: r?.title ?? planTitle(cid, spelling), checked: r?.checked ?? 'none', missing: !r, done, ...(r?.unfinished.includes(EMPTY_NOTE) && { empty: true as const }), ...(r?.studyNote && { studying: true as const }), ...(r && copy && { copy }) }
     }) })),
     ...(loose.length && { loose }),
   }

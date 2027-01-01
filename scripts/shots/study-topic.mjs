@@ -238,6 +238,83 @@ await caseOf('study-collection', {}, async ({ page, ui, open }) => {
   assert((await api.delete(`/api/library/study/${made.id}`)).ok())
 })
 
+// 개념노트를 사본에서 고치고 반영한다. 그사이 개념노트가 바뀌었으면 바뀐 글을 보고 나서야 반영된다 (명세 175 PR 2, C5 · C6)
+await caseOf('study-note-copy', { viewport: { width: 1200, height: 900 } }, async ({ page, ui, open }) => {
+  const docs = '/api/researches/_library/docs', NOTE = 'planar-graph', url = (doc) => `${docs}/body?doc=${encodeURIComponent(doc)}`
+  const read = async (doc) => (await api.get(url(doc))).json()
+  const save = async (doc, body) => { const r = await api.put(`${docs}/body`, { data: { doc, body, baseHash: (await read(doc)).hash } }); assert(r.ok(), await r.text()) }
+  // 다른 노트(Discharging method)가 끼워 넣은 블록이 이 노트에 있다
+  const BLOCK = '\n> [!lemma] Faces\n> Every face has a boundary.\n\n<!-- rw-claim: fc3a7 -->\n', OTHER = 'discharging-method'
+  const was = (await read(NOTE)).body, other = (await read(OTHER)).body, first = was + BLOCK
+  await save(NOTE, first)
+  await save(OTHER, `${other}\n![[Planar graph#^fc3a7]]\n`)
+  const card = page.locator('[data-ui="장 노트"][data-ui-item="Planar graph"]'), dialog = ui('노트 옮기기 창')
+  const menu = async (name) => { await card.locator('[data-ui="장 노트 메뉴"]').click(); await page.getByRole('menuitem', { name }).click() }
+  const openMove = async () => { await page.locator('[data-ui="개념노트"] [data-ui="더 보기 메뉴"]').click(); await ui('노트 옮기기').last().click(); await ui('바뀌는 글').waitFor() }
+  const fits = async (name) => {
+    for (const [size, viewport] of Object.entries({ wide: { width: 1200, height: 900 }, phone: { width: 390, height: 844 } })) for (const colorScheme of ['light', 'dark']) {
+      await page.setViewportSize(viewport)
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      const wide = await dialog.evaluate((el) => [el, ...el.querySelectorAll('.mv-two, .mv-right, .mv-left, .mv-text')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.className))
+      assert.deepEqual(wide, [], `${name} ${size}`)
+      await page.screenshot({ path: `${out}/${name}-${size}-${colorScheme}.png` })
+    }
+    await page.setViewportSize({ width: 1200, height: 900 })
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  }
+  await open('/graph-theory/1')
+  await menu('공부 노트에서 수정')
+  await ui('공부 노트 표시').getByText('「Planar graph」의 사본').waitFor()
+  const copy = decodeURIComponent(new URL(page.url()).hash.split('/note/')[1] ?? '')
+  await save(copy, first.replace('without crossing edges', 'so that edges meet only at their ends') + '- Every subgraph of a planar graph is planar.\n')
+  assert.equal((await read(NOTE)).body, first)
+  await open('/graph-theory/1')
+  await card.getByText('지식에는 아직 반영 안 함').waitFor()
+  await card.getByText('edges meet only').waitFor()
+  await card.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${out}/copy-card.png` })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await card.scrollIntoViewIfNeeded()
+  assert.deepEqual(await spilled(page), [])
+  await page.screenshot({ path: `${out}/copy-card-phone.png` })
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await card.locator('.doc-chip').first().click()
+  await openMove()
+  await dialog.locator('.nh-del', { hasText: 'without crossing' }).waitFor()
+  await dialog.locator('.nh-ins', { hasText: 'Every subgraph' }).waitFor()
+  await dialog.locator('.mv-same').first().waitFor()
+  assert.equal(await dialog.locator('[data-ui="옮길 곳"]').first().getAttribute('aria-pressed'), 'true')
+  await fits('copy-move')
+  await dialog.getByRole('button', { name: '취소' }).click()
+  // 그사이 개념노트가 바뀌었다
+  await save(NOTE, `${first}\nWritten elsewhere.\n`)
+  await openMove()
+  await dialog.getByText('바뀌어 반영하지 않습니다').waitFor()
+  assert(await ui('노트 옮기기 확인').isDisabled())
+  await fits('copy-changed')
+  await ui('바뀐 글 확인').click()
+  await dialog.locator('.nh-del', { hasText: 'Written elsewhere' }).waitFor()
+  await ui('노트 옮기기 확인').getByText('반영하고 확인함').click()
+  await page.waitForURL((u) => u.hash.startsWith(`#/library/t/${NOTE}`))
+  const done = await read(NOTE)
+  assert(done.body.includes('Every subgraph') && done.review === 'ok', JSON.stringify(done.review))
+  // 되돌리면 사본이 돌아온다
+  await page.getByRole('button', { name: '되돌리기' }).click()
+  await ui('공부 노트 표시').waitFor()
+  assert((await read(NOTE)).body.includes('Written elsewhere'))
+  // 사본에서 그 블록을 지우면 반영하기 전에 끊기는 링크를 보인다
+  await save(copy, (await read(copy)).body.replace(BLOCK, '\n'))
+  await page.reload()
+  await openMove()
+  await dialog.getByText('끊기는 링크').waitFor()
+  await dialog.locator('.mv-line', { hasText: 'Discharging method' }).getByText('블록이 보이지 않음').waitFor()
+  await fits('copy-breaks')
+  await dialog.getByRole('button', { name: '취소' }).click()
+  await save(NOTE, was)
+  await save(OTHER, other)
+  assert((await api.delete(`${docs}?doc=${encodeURIComponent(copy)}`)).ok())
+})
+
 // 여러 줄로 적은 학습 목표가 그려지고, 설명 수정과 목차 수정을 거쳐도 줄이 그대로인지 (2027-01-01 피드백)
 await caseOf('study-markdown', {}, async ({ page, ui, open }) => {
   const read = async () => (await api.get(`/api/library/study/${id}`)).json()
