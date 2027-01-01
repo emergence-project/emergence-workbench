@@ -19,6 +19,8 @@ export const ConceptMeta = z.object({
   study: z.string().optional(),
   /** 공부 노트 (명세 175): 이 노트를 다듬는 공부의 id (study/<id>.yaml). 있으면 지식의 목록 · 지도 · 점검에 나오지 않는다 */
   studyNote: z.string().optional(),
+  /** 개념노트의 사본인 공부 노트 (명세 175): 원래 개념노트의 id와, 사본의 바탕이 된 본문의 해시 */
+  studyOf: z.object({ id: z.string(), hash: z.string() }).strict().optional(),
   checked: z.object({ at: z.string(), hash: z.string() }).strict().optional(),
   locked: z.boolean(),
   /** 사람이 "검토 예정"으로 골라 둔 노트 */
@@ -76,6 +78,8 @@ export const ConceptRow = z.object({
   summary: z.string().optional(),
   /** 공부 노트 (명세 175): 다듬는 공부의 id */
   studyNote: z.string().optional(),
+  /** 사본이면 원래 개념노트의 id */
+  studyOf: z.string().optional(),
   /** [[링크]]에 쓸 이름: 파일 이름, 같은 파일 이름이 또 있으면 경로 (명세 86 PR 3, 목록에만) */
   link: z.string().optional(),
 }).strict()
