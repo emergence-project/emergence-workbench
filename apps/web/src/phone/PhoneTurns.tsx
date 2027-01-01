@@ -1,9 +1,8 @@
-import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { approvableLines, CENTRAL_ASK_EN, conceptOfRecord, isCentralAsk, partlyDone, userChecks } from '@rw/core'
 import { api, type FeedbackItem } from '../api'
 import { ApproveButton, askOpinion, Compose } from '../FeedbackAnswer'
-import { projectColor } from '../format'
 import { Card, CardActions, CardLabel, cardClass, CardTurn, type CardKind } from '../parts/Card'
 import { eulReul, plural, t } from '../i18n'
 import { kindLabel, recordTitleLabel } from '../recordLabels'
@@ -17,32 +16,38 @@ import { passedLabel, userCheckName } from '../feedbackRowState'
 import { go, type Route } from '../router'
 import { agentName, TASK_STATE_LABEL, taskLine } from '../taskView'
 import { AgentTag } from '../parts/NameTag'
-import { NoticePlace, noticeKindName, type Notice } from '../NoticeBell'
+import { NoticePlace, noticeKindName, placeNameOf, type Notice } from '../NoticeBell'
 import { recordLine } from '../workRecords'
 import { SendBackRow, sendJudgment, TaskCard } from '../WorkTasks'
 import { qk } from '../queries'
 import { ApproveConfirmAll, approveEach } from '../TurnGroup'
 import { usePhone } from '../phoneLayout'
 import { MakeSheet } from './MakeSheet'
+import { opens } from './opens'
 import { useScreenBar } from './screen'
 import { Sheet } from './Sheet'
-import { emptyTurns, failedIn, feedbackTurns, isConfirm, researchTurns, TURN_GROUPS, turnSum, useTurns, type TurnItem } from './turns'
+import { FoldLine, goTurn, Project } from './TurnFold'
+import { emptyTurns, failedIn, feedbackTurns, foldTurns, inOrder, isConfirm, researchTurns, turnPlace, turnPlaces, turnSum, useTurns, type TurnFold, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
+import { Select } from '../parts/Select'
 import { Tag } from '../parts/Tag'
 import { Button, TextButton } from '../parts/Button'
 import { Banner } from '../parts/Banner'
 
 /**
  * 폰의 답할 것 (12/26 사용자 승인): 홈의 맨 위(scope research, max장까지) · 「답할 것 n」 화면(#/turns) · 관리 › 피드백(scope feedback)이 이 목록 하나를 쓴다.
- * 맥 폭의 #/turns는 앱의 일까지 모두 보인다.
- * 모든 프로젝트에서 나를 기다리는 것을 종류마다 묶어 카드로. 결과를 알린 피드백은 카드의 승인 · 진행 · 중단을 바로 누르고,
- * 글이 필요한 답(질문 · 반려)과 기록 · 맡긴 일은 카드를 눌러 아래에서 올라오는 시트에서 한다. 시트 안은 맥 화면과 같은 부품이다.
+ * 맥 폭의 #/turns는 앱의 일까지 모두 보인다. 알림 종의 「모두 보기 ›」와 중앙의 작업 현황 「앱 전체 n ›」이 이 화면을 연다 (2027-01-01 시안 A).
+ * 모든 프로젝트에서 나를 기다리는 것을 카드로. 같은 곳 · 같은 종류가 많으면 한 줄로 접는다(TurnFold.tsx). 결과를 알린 피드백은 카드의 승인 · 진행 · 중단을 바로 누르고,
+ * 글이 필요한 답(질문 · 반려)과 기록 · 맡긴 일은 폰에서는 카드를 눌러 아래에서 올라오는 시트에서 한다. 시트 안은 맥 화면과 같은 부품이다. 맥에서는 카드를 누르면 그 자리로 간다.
  */
-export function PhoneTurns({ scope: given, max, onSaved }: { scope?: 'research' | 'feedback'; /** 홈: 이만큼의 카드만 보이고 나머지는 「모두 n ›」 */ max?: number; onSaved(m: string): void }) {
+export function PhoneTurns({ scope: given, max, place: wanted, onSaved }: { scope?: 'research' | 'feedback'; /** 홈: 이만큼의 카드만 보이고 나머지는 「모두 n ›」 */ max?: number; /** 이 곳의 것만 (맥 폭, 주소의 ?place=) */ place?: string; onSaved(m: string): void }) {
   const phone = usePhone(), { items: all, loading, failed: unread } = useTurns()
   const scope = given ?? (phone ? 'research' : undefined), [memo, setMemo] = useState(false)
   const failed = failedIn(unread, scope)
-  const items = scope === 'research' ? researchTurns(all) : scope === 'feedback' ? feedbackTurns(all) : all
+  const scoped = scope === 'research' ? researchTurns(all) : scope === 'feedback' ? feedbackTurns(all) : all
+  // 고른 곳에 남은 것이 없으면 전체로 돌아간다 (알림 종과 같다)
+  const places = turnPlaces(scoped), place = !phone && places.some((p) => p.id === wanted) ? wanted : undefined
+  const items = place ? scoped.filter((x) => turnPlace(x) === place) : scoped
   const count = turnSum(items)
   useScreenBar(phone && scope === 'research' && !max ? { title: count ? t(`답할 것 ${count}`, `${count} to answer`) : t('답할 것', 'To answer') } : null)
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
@@ -54,7 +59,6 @@ export function PhoneTurns({ scope: given, max, onSaved }: { scope?: 'research' 
   const [busy, setBusy] = useState<string | null>(null)
   const sheet = open ? items.find((x) => x.key === open) : undefined
   // 결정 필요는 카드, 확인만은 그 아래에 옅은 한 줄씩 (11/23 시안 turn-split ④). 11/30부터 묶음 머리 없이 한 목록
-  const decide = items.filter((x) => !isConfirm(x))
   const confirm = items.filter(isConfirm)
   // 「내가 확인」 조건이 남은 피드백은 한꺼번에 승인하지 않는다 (12/28): 보지 않고 확인한 것이 된다
   const bulk = confirm.filter((x) => x.kind !== 'feedback' || !userChecks(x.item).length)
@@ -65,8 +69,11 @@ export function PhoneTurns({ scope: given, max, onSaved }: { scope?: 'research' 
     setError(null); setBusy(key)
     send().catch((e: Error) => setError(e.message)).finally(() => setBusy(null))
   }
-  const cards = TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g))
-  const card = (x: TurnItem) => x.kind === 'notice' ? <NoticeCard key={x.key} notice={x.notice} projects={projects} /> : <TurnCard key={x.key} x={x} onOpen={(ask) => { setAsking(!!ask); setOpen(x.key) }} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />
+  const cards = inOrder(items)
+  // 누르면 폰은 시트, 맥은 그 자리 (2027-01-01). 글이 필요한 답의 단추(ask)는 맥에서도 시트에서 적는다
+  const show = (x: TurnItem, ask = false) => { if (!ask && (!phone || x.kind === 'notice')) return goTurn(x); setAsking(ask); setOpen(x.key) }
+  const card = (x: TurnItem) => x.kind === 'notice' ? <NoticeCard key={x.key} notice={x.notice} projects={projects} /> : <TurnCard key={x.key} x={x} onOpen={(ask) => show(x, ask)} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />
+  const row = (x: TurnItem | TurnFold) => x.kind === 'fold' ? <FoldLine key={x.key} fold={x} onPick={show} /> : card(x)
   const alerts = <>
     {error && <Banner danger>{error}</Banner>}
     {failed.length > 0 && <Banner danger>{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</Banner>}
@@ -87,12 +94,17 @@ export function PhoneTurns({ scope: given, max, onSaved }: { scope?: 'research' 
       <h1 className="sr-only">{t('내 차례', 'Your turn')}</h1>
       {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」. 폰은 수가 머리줄의 이름이나 보기 단추에 있어 확인만 있을 때만 (12/26) */}
       {(!phone || confirm.length > 0) && <div className="ph-head">{items.length > 0 && <span className="muted">{confirm.length ? t(`결정 ${count} · 확인 ${confirm.length}`, `Decide ${count} · Confirm ${confirm.length}`) : t(`${count}개`, `${count}`)}</span>}
+        {!phone && places.length > 1 && <Select mini data-ui="내 차례 곳 고르기" aria-label={t('내 차례를 볼 곳', 'Where to show your turn from')} value={place ?? ''} onChange={(e) => go({ page: 'turns', ...(e.target.value && { place: e.target.value }) })}>
+          <option value="">{t('전체', 'All')}</option>
+          {places.map((p) => <option key={p.id} value={p.id}>{placeNameOf(p.id, projects)}{p.n ? ` (${p.n})` : ''}</option>)}
+        </Select>}
         <span className="sp" /><ApproveConfirmAll count={bulk.length} onApprove={async () => { await approveEach(bulk, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} />{!phone && <Button data-ui="폰 메모 버튼" onClick={() => setMemo(true)}>{t('＋ 메모', '＋ Memo')}</Button>}</div>}
       {alerts}
       {/* 묶음 머리 없이 한 목록 (11/30 사용자 결정, 맥과 같다): 결정 필요 카드가 종류 차례로, 그 아래 확인만 줄 */}
       {items.length > 0 && <section className="ph-group" data-ui="내 차례 묶음">
-        {cards.map(card)}
-        {confirm.map((x) => <ConfirmLine key={x.key} x={x} onOpen={() => { setAsking(false); setOpen(x.key) }} busy={busy === x.key} onApprove={() => act(x.key, () => approve(x))} />)}
+        {/* 관리 › 피드백은 피드백만 모은 화면이라 접지 않는다 */}
+        {(scope === 'feedback' ? cards : foldTurns(cards)).map(row)}
+        {confirm.map((x) => <ConfirmLine key={x.key} x={x} onOpen={() => show(x)} busy={busy === x.key} onApprove={() => act(x.key, () => approve(x))} />)}
       </section>}
       {!items.length && <Empty className="ph-empty">{loading ? t('불러오는 중…', 'Loading…') : emptyTurns(scope)}</Empty>}
       {answering}
@@ -111,23 +123,8 @@ const askText = (e: FeedbackItem) => (isCentralAsk(e.status) ? t(e.status!.ask!,
 /** 에이전트 답의 첫 줄 (답의 첫 줄은 상태: 수정 완료 (#PR) · 확인 필요 …) */
 const feedbackHead = (e: FeedbackItem) => (e.status?.note ?? '').split('\n')[0]!.trim()
 
-/** 프로젝트 이름: 사용자가 지은 이름이라 알약(라벨), 하단줄에 (12/1 카드 통일 「태그」) */
-/** 프로젝트 이름: 사용자가 지은 이름이라 알약(라벨), 하단줄에 (12/1 카드 통일 「태그」). 앞의 색 띠는 레일 머리글자와 같은 프로젝트 색 (12/1 사용자 답) */
-function Project({ rid, name }: { rid: string; name: string }) {
-  const color = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches.find((r) => r.id === rid)?.color
-  const style: Record<string, string> = { '--pc': projectColor(rid, color) }
-  return <span className="ph-project"><Tag label style={style}><span className="ph-pc" aria-hidden />{name}</Tag></span>
-}
-
 /** 기록 종류 → 본문줄 모양 (카드 틀 data-kind) */
 const CARD_KIND: Record<string, CardKind> = { 질문: 'ask', 메모: 'memo', '할 일': 'todo', 지시: 'task' }
-
-/** 카드 전체가 시트 · 화면을 연다. 안의 단추 · 메뉴를 누르면 열지 않는다 */
-const opens = (open: () => void) => ({
-  role: 'button', tabIndex: 0,
-  onClick: (ev: MouseEvent) => { if (!(ev.target instanceof Element && ev.target.closest('button, a, input, textarea, form, [role="menu"]'))) open() },
-  onKeyDown: (ev: KeyboardEvent) => { if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open() } },
-})
 
 /**
  * 결정 필요 카드 (12/1 「카드 통일」 다 판단 카드, 폰 변형): 카드 틀 그대로 상단줄 [차례 점][종류][상태 태그] … ⋯, 본문줄 종류마다(제목 · 글),
@@ -190,7 +187,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
       <div className="ph-body">{t('컴퓨터에서 변경사항을 보고 받거나 되돌립니다.', 'Review the changes and keep or undo them.')}</div></>
     bottom = <Project rid={x.rid} name={x.project} />
   }
-  const open = x.kind === 'edits' ? () => go({ page: 'edits', rid: x.rid }) : x.kind === 'flow' ? () => go({ page: 'problems', rid: x.rid }) : () => onOpen()
+  const open = x.kind === 'edits' || x.kind === 'flow' ? () => goTurn(x) : () => onOpen()
   // 판단 단추 줄이 하단줄 아래에 하나 더 있어 Card 대신 틀의 클래스(cardClass)로 그린다: 자리 · 값은 같다
   return (
     <article className={cardClass({ link: true, className: 'ph-card' })} data-kind={kind} data-ui="내 차례 카드" {...opens(open)}>

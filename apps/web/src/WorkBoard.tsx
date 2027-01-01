@@ -3,7 +3,7 @@
  * 내 차례(사용자를 기다리는 것만, 없으면 숨김)와 관련 대화(12/27: 답이 아직 오가지 않은 부탁과, 맡은 작업이 없는 직접 연 대화만. 없으면 숨김). 중앙 · 프로젝트의 주 대화 · 보통 대화가 같이 쓴다.
  * 맡긴 대화는 「작업 목록」(WorkNote.tsx)에 작업으로 보인다. 줄은 centralBoard.ts · workLines.ts가 정하고, 내용은 서버가 대화에 이미 있는 글에서 고른다(모델을 부르지 않는다).
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, CENTRAL_RID, type Chat, type ChatBoard, type ChatItem } from './api'
 import { dockPending } from './AgentAskDock'
@@ -65,14 +65,14 @@ function TurnRow({ r, chat, onPick }: { r: BoardRow; chat: string; onPick?(): vo
 export const turnCount = (chat: Chat, rows: readonly BoardRow[]): number => boardCounts(rows).turn + (hasTurn(chat) ? 1 : 0)
 
 /** 내 차례: 이 대화가 답을 기다리는 카드 한 줄과, 맡긴 대화 중 사용자를 기다리는 줄. 배지는 줄 수 */
-export function TurnSection({ chat, rows, onPick }: { chat: Chat; rows: BoardRow[]; onPick?(): void }) {
+export function TurnSection({ chat, rows, all, onPick }: { chat: Chat; rows: BoardRow[]; /** 제목 줄 오른쪽: 중앙의 「앱 전체 n ›」 (CentralChat.tsx) */ all?: ReactNode; onPick?(): void }) {
   const mine = dockCards(chat.items), turn = rows.filter((r) => r.group === 'turn')
   const n = turnCount(chat, rows)
   if (!n) return null
   const own = mine[0]
   return (
     <section className="cb-sec" data-ui="작업 현황 내 차례">
-      <h3>{t('내 차례', 'Your turn')} <span className="rail-count">{n}</span></h3>
+      <h3>{t('내 차례', 'Your turn')} <span className="rail-count">{n}</span>{all}</h3>
       {own && (
         <div className="cb-item" data-ui="작업 현황 답할 카드">
           <div className="cb-row">
