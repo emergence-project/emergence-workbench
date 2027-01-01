@@ -6,8 +6,8 @@ import path from 'node:path'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { BLOCK_KINDS, blockHead, blockKindName, matchBlock, parseNoteBlocks, type BlockMark } from '@rw/core'
 import { fixUndone } from './agentEditsDiff.js'
-import { locate } from './pathsync.js'
-import type { FileChange, FileChangePlace, FileCommit, FileHistory, FileLastChange, FileVersions } from '@rw/core/contract/history'
+import { currentBranch, locate, locateFile } from './pathsync.js'
+import type { FileChange, FileChangePlace, FileCommit, FileHistory, FileLastChange, FileSaved, FileVersions } from '@rw/core/contract/history'
 
 const MAX = 200
 /** 에이전트로 보는 이름 · 메일 (agentCommit.ts의 NAMES와 메일 끝) */
@@ -43,6 +43,21 @@ export async function lastChange(root: string, rel: string, block?: EntryLines):
     git(root, ['status', '--porcelain', '--untracked-files=all', '--', rel], { timeout: GIT_TIMEOUT.read }).catch(() => ''),
   ])
   return { commit: lastCommitIn(log), uncommitted: status.trim().length > 0 }
+}
+
+/**
+ * 저장본이 언제 · 누가 · 어느 커밋과 브랜치의 것인지 (병합 편집기). base = 파일을 담은 프로젝트나 라이브러리 폴더.
+ * git 밖이거나 git에 올리지 않는 파일이면 쓴 때만 준다
+ */
+export async function savedState(base: string, abs: string): Promise<FileSaved> {
+  const mtime = fs.statSync(abs).mtime.toISOString(), at = await locateFile(base, abs)
+  if (!at) return { mtime }
+  const [last, short, branch] = await Promise.all([
+    lastChange(at.top, at.rel),
+    git(at.top, ['log', '-1', '--format=%h', '--', at.rel], { timeout: GIT_TIMEOUT.read }).catch(() => ''),
+    currentBranch(at.top),
+  ])
+  return { mtime, ...((last.commit || last.uncommitted) && { git: { branch, short: short.trim(), last } }) }
 }
 
 /** 노트 정보 칸의 「고친 때」와 「쓴 이」 (명세 156): 마지막 커밋에 더해 이 파일을 고친 모두를, 먼저 쓴 이부터. 이름을 바꾸거나 옮긴 이력도 따라간다 */

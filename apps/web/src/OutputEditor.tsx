@@ -2,7 +2,11 @@
 import { useCallback, useRef, useState } from 'react'
 import type { OutputRow } from './api'
 import { flash } from './flash'
+import type { MergeFile } from './mergeFile'
+import type { MergeGallery } from './MergeGallery'
+import { MergeView } from './MergeView'
 import { editsInPlace, type OutputEdit } from './outputEdit'
+import { canMergeText, outputMergeFile, outputMergeFiles } from './outputMerge'
 import { TableSheet, viewOf } from './OutputBody'
 import { setCell } from './outputTable'
 import { SlideEditor, type SlideNow } from './SlideEditor'
@@ -23,10 +27,19 @@ export function OutputEditButtons({ o, e, onStart }: { o: OutputRow; e: OutputEd
   </>
 }
 
-export function OutputEditor({ rid, o, e, zoom, onSlide }: { rid: string; o: OutputRow; e: OutputEdit; zoom: number; /** 슬라이드에서 지금 누른 글 (막대의 도구) */ onSlide(now: SlideNow | null): void }) {
+/** merger: 병합할 창 (MergeGallery). 창 옆의 대화가 다시 작업물을 그려 여기서 불러오면 서로 물리므로 부르는 쪽이 준다.
+ *  없으면 이미 크게 보기 창 안이다: 창을 겹치지 않고 본문 자리에서 병합한다 (이 작업물 하나) */
+export function OutputEditor({ rid, o, e, zoom, merger: Merger, onSlide }: { merger?: typeof MergeGallery; rid: string; o: OutputRow; e: OutputEdit; zoom: number; /** 슬라이드에서 지금 누른 글 (막대의 도구) */ onSlide(now: SlideNow | null): void }) {
+  const [files, setFiles] = useState<MergeFile[] | null>(null)
+  const fail = (x: unknown) => flash(x instanceof Error ? x.message : String(x), undefined, { error: true })
+  const merge = () => { if (!Merger) setFiles([outputMergeFile(rid, o)]); else void outputMergeFiles(rid, o).then(setFiles, fail) }
+  const saved = (f: MergeFile) => { flash(t(`「${f.title}」 병합을 저장했습니다`, `Saved the merge of "${f.title}"`)); if (f === files?.[0]) void e.merged() }
+  if (files && !Merger) return <MergeView file={files[0]!} onGone={() => setFiles(null)} onSaved={() => { setFiles(null); saved(files[0]!) }} />
   return <>
+    {files && Merger && <Merger files={files} onClose={() => setFiles(null)} onSaved={saved} />}
     {e.stale && <Banner danger data-ui="작업물 새 판 알림">
       <span>{t('고치는 사이 새 버전이 생겨 저장하지 않았습니다. 고친 글은 그대로 있습니다.', 'A new version arrived while you were editing, so nothing was saved. Your edits are still here.')}</span>
+      {canMergeText(o) && <Button sm data-ui="작업물 병합" onClick={merge}>{t('비교해서 병합', 'Compare and merge')}</Button>}
       <Button sm onClick={() => void navigator.clipboard.writeText(e.text).then(() => flash(t('고친 글을 복사했습니다', 'Copied your text')), (x: Error) => flash(x.message, undefined, { error: true }))}>{t('고친 글 복사', 'Copy my text')}</Button>
       <Button sm data-ui="작업물 고치기 다시 읽기" onClick={() => void e.reread()}>{t('다시 읽기', 'Read again')}</Button>
     </Banner>}

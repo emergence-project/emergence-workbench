@@ -19,6 +19,9 @@ code:
   - apps/web/src/StudyViews.tsx
   - apps/web/src/StudyDialogs.tsx
   - apps/web/src/StudyParts.tsx
+  - apps/web/src/studyDraft.ts
+  - apps/web/src/studyMerge.ts
+  - apps/web/src/useStudyMerge.tsx
   - apps/web/src/StudyActions.tsx
   - apps/web/src/StudyOutputs.tsx
   - apps/web/src/StudyReadAdd.tsx
@@ -85,6 +88,7 @@ was: [ext-features/study, ext/study]
 - 주제 설명 · 학습 목표 · 할 일은 마크다운으로 보입니다. 수식(`$…$` · `$$…$$`), 굵게, 코드, 링크, 코드 블록, 표를 쓸 수 있습니다. 한 줄 설명은 코드 블록과 표를 뺀 나머지를, 장 제목은 `$…$` 수식만 그립니다. 에이전트가 낸 초안과 제안에서도 같습니다. 위의 좁은 칸과 목록에서는 표시를 뗀 한 줄로 줄입니다.
 - 학습 목표와 할 일을 적을 때 Shift+Enter는 줄을 바꾸고 Enter는 다음으로 넘어갑니다. 닫지 않은 코드 블록과 `$$` 수식 안에서는 Enter도 줄을 바꿉니다. 주제 설명은 한 줄이 항목 하나이고, 코드 블록 · 표 · `$$` 수식은 윗줄의 항목에 이어집니다.
 - 공부한 날은 앱이 적습니다. 장의 상태를 읽는 중 · 끝으로 바꾸거나 장의 항목을 체크한 날입니다.
+- 이름 · 설명 · 목차를 고치는 사이 다른 곳에서 같은 주제를 저장했으면, 겹치지 않은 고침은 합쳐 저장합니다. 겹치면 병합 편집기를 열어 저장본과 내 초안을 견주고, 곳마다 고른 뒤 「저장」을 눌러야 저장합니다. 두 글을 언제 · 누가 고쳤는지는 이름 옆에 보이며, 커밋하지 않은 저장본은 누가 고쳤는지 알 수 없어 시각만 보입니다. 어느 쪽이 맞는지는 창 오른쪽의 대화에서 물을 수 있습니다. 충돌이 남은 다른 주제의 초안도 같은 창에서 ‹ ›로 넘기고, 제목을 누르면 이름과 남은 충돌 수를 봅니다. 고치던 글과 고른 것은 창을 닫거나 새로 고쳐도 남습니다. 다른 곳에서 삭제한 장은 저절로 되살리지 않습니다.
 - 주제 하나는 라이브러리의 `study/<id>.yaml` 한 파일입니다. 문제와 푼 기록은 그 옆의 `study/<id>.problems.yaml`에 있습니다. 전에 만든 책과 강의도 저마다 주제 하나로 열립니다. 앱이 모르는 칸은 지우지 않습니다.
 - 에이전트는 MCP 도구 `study_chapter`로 주제의 설명 · 자료 · 할 것과, 한 장의 학습 목표 · 읽을 것 · 할 일, 그 장의 노트마다 상태(없음 · 공부 노트 · 빈 틀 · 초안 · 확인함)를 읽습니다. 확인한 뒤 바뀐 노트는 초안으로 세고 그렇다고 적습니다. 읽을 것에 더한 노트는 이름과 주소를 함께 읽습니다. 읽기만 합니다. 주제의 초안과 고칠 안은 `study_propose`로 내고, 사용자가 화면에서 답합니다. 사용자가 부탁한 문제는 `study_problems_add`로 더합니다. 더하기만 할 수 있고, 있던 문제나 푼 기록은 고치지 못합니다.
 ### 목적
@@ -177,6 +181,7 @@ was: [ext-features/study, ext/study]
 - About this topic, learning goals and to-dos show as Markdown: math (`$…$`, `$$…$$`), bold, code, links, code blocks and tables. The one-line description shows all of these but code blocks and tables, and chapter titles show only `$…$` math. The same goes for an agent's drafts and proposals. The narrow tiles at the top and the lists shorten the text to one plain line.
 - When writing a goal or a to-do, Shift+Enter breaks the line and Enter goes on to the next one. Inside an unclosed code block or `$$` math, Enter breaks the line too. In About this topic one line is one item, and a code block, table or `$$` math joins the item above.
 - The app records the days studied: a day when a chapter was set to reading or done, or an item of a chapter was ticked.
+- If the same topic was saved elsewhere while the name, description or outline was being edited, changes that do not overlap are saved together. If they overlap, the merge editor opens with the saved version and the draft, and nothing is saved until the user has picked for each place and pressed Save. Beside each name is when and by whom it was changed. A saved version that is not committed yet shows only the time. You can ask which side is right in the conversation on the right. Drafts of other topics that still conflict turn as files in the same window. The draft and the choices stay after closing the window or reloading. A chapter deleted elsewhere does not come back by itself.
 - One topic is one file `study/<id>.yaml` in the library. Problems and results are beside it in `study/<id>.problems.yaml`. Books and lectures made earlier each open as a topic. Fields the app does not know are kept.
 - With the MCP tool `study_chapter`, an agent reads a topic's description, references and lists, and one chapter's goals, readings and to-dos with the state of each note (missing, study note, empty, draft, checked). A note changed since the check counts as a draft and says so. Notes in the reading list come with their name and address. The tool only reads. It proposes drafts and changes with `study_propose`, and the user answers on the screen. Problems the user asked for go in with `study_problems_add`, which only adds and cannot change existing problems or results.
 ### Purpose

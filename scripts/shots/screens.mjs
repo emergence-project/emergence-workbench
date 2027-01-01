@@ -187,6 +187,8 @@ export const DEFAULT_SCREENS = [
   ['study-plan', '#/library/study/graph-theory/plan', '주제 할 일'],
   ['study-folded', '#/library/study/graph-theory/3', '접은 위 칸', '위 칸 접기'],
   ['study-edit', '#/library/study/graph-theory', '장 고치기 줄', '목차 고치기'],
+  // 저장이 충돌한 목차의 병합 편집기 (merge-sample.mjs가 초안과 다른 곳의 수정을 넣는다)
+  ['study-merge', '#/library/study/graph-theory', '병합 비교', ['목차 고치기', '[data-ui="목차 고치기 창"] .btn.primary']],
   ['study-new', '#/library/study', '주제 추가 창', '공부 주제 더하기'],
   // 에이전트와 정하는 새 주제의 초안과 목차 조율 (명세 181 PR 2, study-asks.mjs가 안을 넣는다)
   ['study-draft', '#/library/study/_new/{done}', '이대로 만들기'],
@@ -1099,6 +1101,7 @@ export const PHONE_SCREENS = [
   ['phone-manage', '#/manage', '관리 앱 수정'],
   ['phone-shelves', '#/shelves', '라이브러리 자료'],
   ['phone-study', '#/library/study', '공부 현황'],
+  ['phone-study-merge', '#/library/study/graph-theory', '병합 비교', ['[data-ui="목차 고치기"]', '[data-ui="목차 고치기 창"] .btn.primary']],
   ['phone-study-list', '#/library/study/list', '공부 주제 블럭'],
   ['phone-study-topic', '#/library/study/graph-theory', '공부 목차'],
   ['phone-study-chapter', '#/library/study/graph-theory/3', '장 노트'],

@@ -1,4 +1,4 @@
-import { conceptFileNameOf, conceptIdOfFile, studyOutput, type ChapterPlace } from '@rw/core'
+import { conceptFileNameOf, conceptIdOfFile, studyOutput, type ChapterPlace, type StudyAboutKey } from '@rw/core'
 import type { StudyDraft, StudyDraftChapter } from '@rw/core/contract/studyCard'
 import type { StudyBook, StudyBookRow, StudyChapter, StudyRead, StudyState } from './api'
 import { monthDay } from './format'
@@ -221,6 +221,16 @@ export function planSays(p: Plan, d: StudyDraft): string {
   return t(`목차를 바꾸는 제안입니다: ${parts.map(([k, w]) => `${w} ${k}`).join(' · ')}`, `This proposal changes the outline: ${parts.map(([k, w]) => `${k} ${w}`).join(' · ')}`)
 }
 
+/** 주제 설명의 칸 이름과 안내 */
+export const ABOUT: Record<StudyAboutKey, [name: string, hint: string]> = {
+  goal: [t('목표', 'Goal'), t('이 주제를 마치면 할 수 있는 것', 'What you can do once this is finished')],
+  scope: [t('범위', 'Scope'), t('공부할 범위', 'What to study')],
+  out: [t('제외 범위', 'Out of scope'), t('빼 둘 범위', 'What to leave out')],
+  why: [t('계기', 'Why it started'), t('이 주제를 시작한 까닭', 'What made you start')],
+  level: [t('현재 수준', 'Current level'), t('이미 아는 것과 약한 것', 'What you know and where you are weak')],
+  how: [t('공부 방법', 'How to study'), t('읽는 순서, 하루의 양, 쓰는 자료', 'Reading order, daily amount, materials')],
+  agent: [t('에이전트 지침', 'Agent instructions'), t('도와줄 방법과 하지 말 것', 'How to help, and what not to do')],
+}
 /** 문제를 틀렸을 때 대화에 남는 한 줄 (StudySolveTalk.tsx). 대화는 이 줄을 말풍선 없이 가운데에 그린다 (AgentChatItems.tsx) */
 export const wrongLine = (answer: string): string => { const x = answer.replace(/\s+/g, ' ').trim(), short = x.length > 80 ? `${x.slice(0, 79)}…` : x; return t(`「${short}」 · 틀림`, `"${short}" · Wrong`) }
 /** 앱이 문제 화면에서 보낸 결과 줄인가: 글의 꼴과, 붙은 것이 그 문제인지를 함께 본다 */

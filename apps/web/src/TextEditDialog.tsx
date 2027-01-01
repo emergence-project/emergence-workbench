@@ -25,7 +25,7 @@ const style = HighlightStyle.define([
   { tag: [tags.string, tags.number, tags.atom, tags.attributeName], color: 'var(--code-math)' },
   { tag: tags.bracket, color: 'var(--text-3)' },
 ])
-const theme = EditorView.theme({
+export const editorTheme = EditorView.theme({
   '&': { height: '100%', backgroundColor: 'var(--code-bg)', color: 'var(--text)' },
   '.cm-scroller': { fontFamily: 'var(--editor-font)', fontSize: 'var(--editor-size)', lineHeight: 'var(--editor-lh)' },
   '.cm-gutters': { backgroundColor: 'var(--code-bg)', color: 'var(--text-3)', border: 'none' },
@@ -46,7 +46,7 @@ export function TextArea({ ui, ext, initial, value, history: undoer, onChange, o
       state: EditorState.create({
         doc: initial,
         extensions: [
-          lineNumbers(), history(), EditorView.lineWrapping, theme, ...modeOf(ext),
+          lineNumbers(), history(), EditorView.lineWrapping, editorTheme, ...modeOf(ext),
           keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => { cb.current.onSave(); return true } }, ...defaultKeymap, ...historyKeymap]),
           EditorView.updateListener.of((u) => { if (u.docChanged) cb.current.onChange(keepLineBreaks(u.state.doc.toString(), initial)) }),
         ],

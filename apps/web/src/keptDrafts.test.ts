@@ -38,6 +38,24 @@ describe('브라우저에도 남는 초안', () => {
     expect(win().get('c1')).toBe('적던 글')
   })
 
+  it('적기 시작한 때와 마지막으로 적은 때를 안다. 같은 글을 다시 넣거나 앱을 다시 열어도 그대로다', () => {
+    const a = win(), t0 = Date.now()
+    a.set('c1', '적던'); vi.advanceTimersByTime(5000)
+    a.set('c1', '적던 글'); vi.advanceTimersByTime(5000)
+    a.set('c1', '적던 글'); vi.advanceTimersByTime(5000)
+    expect(a.timesOf('c1')).toEqual({ at: t0 + 5000, since: t0 })
+    expect(win().timesOf('c1')).toEqual({ at: t0 + 5000, since: t0 })
+    a.delete('c1')
+    expect(a.timesOf('c1')).toBeUndefined()
+  })
+
+  it('시각을 적기 전에 남긴 초안은 적기 시작한 때를 모른다', () => {
+    put('c1', '옛 글', Date.now() - 60_000)
+    const d = win()
+    d.set('c1', '옛 글을 고침')
+    expect(d.timesOf('c1')).toEqual({ at: Date.now() })
+  })
+
   it('창을 떠날 때는 기다리지 않고 남긴다', () => {
     win().set('c1', '바로 새로 고침')
     window.dispatchEvent(new Event('pagehide'))
