@@ -301,3 +301,24 @@ select.ph-memo-project { font-size: var(--fs-md); }
   /* 할 일 완료 칸: 줄 높이와 앞뒤 여백을 다 쓴다 */
   .now-done { display: grid; place-items: center; align-self: stretch; width: auto; margin: -6px calc(-1 * var(--sp-2)); }
 }
+
+/* 자판이 화면을 덮는 폰 (12/29, phoneKeyboard.ts): --kb는 자판이 가린 높이. 아래에 붙은 것(시트 · 입력란 · 결정 단추 · 창)을 자판 바로 위에 둔다 */
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+  .shell { padding-bottom: var(--kb, 0px); }
+  .ph-sheet-wrap, .overlay { bottom: var(--kb, 0px); }
+  [data-keyboard] .ph-tabs { display: none; }
+  [data-keyboard] .ph-sheet { max-height: 100%; padding-bottom: 0; }
+  [data-keyboard] .overlay { padding-top: var(--sp-2); }
+  [data-keyboard] .overlay > .dialog { max-height: calc(100% - var(--sp-2)); }
+  .banner.ph-link { justify-content: center; padding-block: var(--sp-1); }
+}
+/* 눕힌 폰은 높이가 400px 안팎이다: 탭의 그림과 이름을 한 줄에, 첫 화면의 머리줄도 안쪽 화면과 같은 높이로.
+   정보 칸은 아래가 아니라 옆에 둔다: 아래에 쌓으면 목록이 한 줄도 남지 않는다 */
+@media (max-height: 500px) and (pointer: coarse) {
+  .ph-tab { display: flex; align-items: center; justify-content: center; gap: var(--sp-1); min-height: 44px; padding: 0; }
+  .ph-tab-icon { width: 40px; }
+  .ph-n { left: 23px; }
+  .titlebar.ph-bar, .titlebar.ph-bar.is-root { height: 44px; }
+  .stage:is(.pl, .fg, .pl.pl-open).with-side, .stage.about-with-side { grid-template-columns: minmax(0, 1fr) min(var(--right-w), 320px); grid-template-rows: minmax(0, 1fr); }
+  .stage:is(.pl, .fg, .pl.pl-open).with-side > :is(.pl-rs, .fg-rs), .stage.about-with-side > .about-rs { max-height: none; border-top: 0; border-left: 1px solid var(--line); }
+}

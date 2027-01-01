@@ -9,6 +9,17 @@ const PING_MS = 30_000
 const ANSWER_MS = 5_000
 /** 붙는 데는 더 기다린다: 느린 길에서 붙기 전에 끊고 다시 붙기를 되풀이하지 않게 */
 const CONNECT_MS = 15_000
+/** 이만큼 이어지지 않으면 끊겼다고 알린다. 앱이 다시 켜지는 짧은 끊김은 알리지 않는다 */
+const DOWN_MS = 4_000
+
+let down = false
+const watchers = new Set<() => void>()
+const setDown = (v: boolean) => { if (down !== v) { down = v; for (const f of watchers) f() } }
+/** 지금 서버와 끊겨 있는가. 폰의 머리줄(phone/PhoneBar.tsx)이 보인다 */
+export const eventLink = {
+  down: (): boolean => down,
+  watch: (f: () => void): (() => void) => { watchers.add(f); return () => { watchers.delete(f) } },
+}
 
 /**
  * 파일 변경 알림을 받는다. 연결이 끊기면 다시 붙는다. 반환값을 부르면 그만 받는다.
@@ -21,6 +32,7 @@ export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnec
   let ws: WebSocket | null = null
   let retry: number | undefined
   let waiting: number | undefined
+  let telling: number | undefined
   // 한 번이라도 끊겼으면(처음 연결부터 실패한 것도: 서버가 다시 시작하는 중에 연 화면) 붙을 때 다시 읽는다
   let lost = false
 
@@ -31,19 +43,21 @@ export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnec
     ws = null
     if (old) { old.onopen = old.onmessage = old.onclose = null; old.close() }
   }
-  const again = () => { lost = true; drop(); connect() }
+  const missed = () => { lost = true; drop(); telling ??= window.setTimeout(() => setDown(true), DOWN_MS) }
+  const found = () => { window.clearTimeout(telling); telling = undefined; setDown(false) }
+  const again = () => { missed(); connect() }
   const expect = (ms: number) => { waiting ??= window.setTimeout(again, ms) }
   const heard = () => { window.clearTimeout(waiting); waiting = undefined }
   const connect = () => {
     const s = openWs('/api/events')
     ws = s
-    s.onopen = () => { heard(); if (lost) onReconnect?.(); lost = false }
+    s.onopen = () => { heard(); found(); if (lost) onReconnect?.(); lost = false }
     s.onmessage = (m) => {
       heard()
       if (m.data === EVENTS_PONG) return
       try { onEvent(JSON.parse(String(m.data))) } catch { /* 무시 */ }
     }
-    s.onclose = () => { lost = true; drop(); retry = window.setTimeout(connect, RETRY_MS) }
+    s.onclose = () => { missed(); retry = window.setTimeout(connect, RETRY_MS) }
   }
   /** 살아 있는지 본다: 붙어 있으면 묻고, 다시 붙기를 기다리는 중이면 바로 붙는다 */
   const check = () => {
@@ -58,6 +72,7 @@ export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnec
   window.addEventListener('online', check)
   return () => {
     drop()
+    found()
     window.clearInterval(timer)
     document.removeEventListener('visibilitychange', check)
     window.removeEventListener('pageshow', check)

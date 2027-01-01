@@ -84,6 +84,23 @@ describe('실시간 알림의 연결', () => {
     stop()
   })
 
+  it('잠깐 끊긴 것은 알리지 않고, 이어지지 않으면 알리고, 붙으면 거둔다', async () => {
+    const { stop } = await start()
+    const { eventLink } = await import('./events')
+    last().open()
+    last().onclose?.()
+    vi.advanceTimersByTime(3_900)
+    expect(eventLink.down()).toBe(false)
+    vi.advanceTimersByTime(200)
+    expect(eventLink.down()).toBe(true)
+    last().open()
+    expect(eventLink.down()).toBe(false)
+    last().onclose?.()
+    stop()
+    vi.advanceTimersByTime(10_000)
+    expect(eventLink.down()).toBe(false)
+  })
+
   it('그만 받으면 더 묻거나 잇지 않는다', async () => {
     const { stop } = await start()
     last().open()
