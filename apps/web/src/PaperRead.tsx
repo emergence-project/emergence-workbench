@@ -5,9 +5,10 @@ import { InfoOrAgent } from './AgentSide'
 import { PaperOutLinks } from './PdfElsewhere'
 import { PdfView } from './PdfView'
 import { carryPdfPlace } from './pdfPlace'
-import { PAPERS_CHANGED } from './PaperInfo'
+import { PAPERS_CHANGED } from './papersChanged'
 import { go } from './router'
 import { Empty } from './parts/Empty'
+import { MemoText } from './memo'
 import { Button, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
 import { PillOff } from './parts/PillBar'
@@ -82,7 +83,7 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
           {err && <Banner danger>{err}</Banner>}
           {!peek && !err && <p className="muted">{t('정보를 받는 중…', 'Getting details…')}</p>}
           {peek?.offline && <p className="muted">{t('인터넷에서 정보를 받지 못했습니다.', 'Could not get details from the internet.')}</p>}
-          {peek?.abstract ? <p className="pr-abstract">{peek.abstract}</p> : peek && !peek.offline && <p className="muted">{t('초록이 없습니다.', 'No abstract.')}</p>}
+          {peek?.abstract ? <div className="pr-abstract"><MemoText text={peek.abstract} /></div> : peek && !peek.offline && <p className="muted">{t('초록이 없습니다.', 'No abstract.')}</p>}
           <p className="muted">{[arxiv && `arXiv:${arxiv}`, peek?.doi && `doi:${peek.doi}`].filter(Boolean).join(' · ')}</p>        </div>
       </InfoOrAgent>}
     </main>

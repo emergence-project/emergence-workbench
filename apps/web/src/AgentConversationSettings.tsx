@@ -7,7 +7,6 @@ import { api } from './api'
 import { agentName, rememberAgent, useAgentKinds, useAgentPrefs } from './AgentPick'
 import { agentOf } from './agentKind'
 import { AgentLogo } from './agentLogos'
-import type { AgentKind } from './api'
 import { AgentDefaults } from './AgentDefaults'
 import { AgentStartPerm } from './AgentStartPerm'
 import { AppBoxRow } from './AppBoxRow'
@@ -17,11 +16,12 @@ import { CentralMemoSettings } from './CentralMemoSettings'
 import { t } from './i18n'
 import { CentralAccount, NextAccounts } from './NextAccounts'
 import { Select } from './parts/Select'
-import { SetRow } from './parts/SetRow'
+import { SetRow, Switch } from './parts/SetRow'
 import { qk } from './queries'
 
 export function AgentConversationPage({ onSaved }: { onSaved(message: string): void }) {
   const prefs = useAgentPrefs()
+  const [savingActions, setSavingActions] = useState(false)
   const client = useQueryClient()
   const [err, setErr] = useState<string | null>(null)
   // 저장된 값을 돌려준다 (실패하면 없음): 「새 대화의 권한」이 보낸 것이 그대로 적혔는지 본다
@@ -31,6 +31,11 @@ export function AgentConversationPage({ onSaved }: { onSaved(message: string): v
   }
   return (<>
     {prefs && <DefaultAgent s={prefs} save={save} />}
+    {prefs && <SetRow ui="다음 행동 제안" name={t('다음 행동 제안', 'Suggest next steps')}
+      desc={t('에이전트가 답변과 함께 다음 질문을 제안합니다. 꺼도 둘러보기 길잡이는 남습니다.', 'Ask the agent for follow-up questions with its reply. Tour navigation stays available when off.')}>
+      <Switch label={t('다음 행동 제안', 'Suggest next steps')} on={prefs.nextActions !== false} disabled={savingActions}
+        onChange={nextActions => { setSavingActions(true); void save({ nextActions }).finally(() => setSavingActions(false)) }} />
+    </SetRow>}
     {prefs && <AgentStartPerm s={prefs} save={save} locked={locked(prefs)} />}
     <h3 className="set-h3">{t('정하는 차례', 'Which value wins')}</h3>
     <p className="set-desc ag-order" data-ui="정하는 차례">
@@ -48,7 +53,7 @@ export function AgentConversationPage({ onSaved }: { onSaved(message: string): v
   </>)
 }
 
-const AGENTS: readonly AgentKind[] = ['claude-code', 'codex', 'gemini']
+
 /**
  * 새 대화의 기본 에이전트 (12/12, 명세 85, 시안 「AI 연결 시작 준비 시안」). 깔리고 로그인한 에이전트만 고른다(로그인을 모르면 고를 수 있음).
  * 이 컴퓨터의 값이고, 고르면 이 브라우저의 입력란도 그것으로 시작한다(입력란에서 고른 것은 이 브라우저가 기억한다)
@@ -56,12 +61,12 @@ const AGENTS: readonly AgentKind[] = ['claude-code', 'codex', 'gemini']
 export function DefaultAgent({ s, save }: { s: AgentSettings; save(p: AgentSettingsBody): void }) {
   const kinds = useAgentKinds()
   const now = agentOf(s.agent)
-  const ready = AGENTS.filter((a) => { const k = kinds?.find((x) => x.id === a); return !!k?.installed && k.login !== false })
+  const ready = (kinds ?? []).filter(k => !k.existingOnly && k.installed && k.login !== false).map(k => k.id)
   const shown = ready.includes(now) ? ready : [now, ...ready]
-  const pick = (v: string) => { const a = agentOf(v); if (a !== 'claude-code' && a !== 'codex' && a !== 'gemini') return; rememberAgent(a); save({ agent: a }) }
+  const pick = (v: string) => { const a = agentOf(v); if (!ready.includes(a)) return; rememberAgent(a); save({ agent: a }) }
   return (
     <SetRow ui="기본 에이전트" name={t('새 대화의 기본 에이전트', 'Default agent for new conversations')}
-      desc={t('입력란에서 다른 에이전트를 고르면 이 브라우저는 그것을 기억합니다. 중앙 대화 · 피드백 검수 · 계획 모드는 Claude로만 돕니다.', 'Picking another agent in the input box is remembered by this browser. The central conversation, feedback checks and Plan mode run on Claude only.')}>
+      desc={t('입력란에서 다른 에이전트를 고르면 이 브라우저는 그것을 기억합니다. 피드백 검수 · 계획 모드는 Claude로만 돕니다.', 'Picking another agent in the input box is remembered by this browser. Feedback checks and Plan mode run on Claude only.')}>
       <span className="ag-name"><AgentLogo agent={now} /><Select className="set-select" data-ui="기본 에이전트 고르기" value={now} aria-label={t('새 대화의 기본 에이전트', 'Default agent for new conversations')} onChange={(e) => pick(e.target.value)}>
         {shown.map((a) => <option key={a} value={a} disabled={!ready.includes(a)}>{agentName(a)}{ready.includes(a) ? '' : t(' (연결 안 됨)', ' (not connected)')}</option>)}
       </Select></span>

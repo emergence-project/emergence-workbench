@@ -7,7 +7,7 @@ import type { TexDefinitions } from './library.js'
 import type { Engine } from './latex.js'
 import type { EnvFolders } from './envFolderParts.js'
 import type { EnvNets } from './envNet.js'
-import type { ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/research'
+import { PROJECT_FIELD_NAME_MAX, PROJECT_FIELDS_MAX, type ProjectChatStart, type ProjectColor, type ProjectKind, type ProjectState } from '@rw/core/contract/research'
 import { TutorialSaved } from '@rw/core/contract/tutorial'
 
 /**
@@ -15,14 +15,14 @@ import { TutorialSaved } from '@rw/core/contract/tutorial'
  * 연구 저장소 경로는 기기마다 다르므로 git 저장소가 아니라 여기에 둔다.
  */
 /** load()가 읽어 AppConfig로 옮기는 키. latex는 예전 서식 하나(latexTemplates로 옮김). 이 밖의 키는 저장할 때 그대로 둔다 */
-export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice', 'keepAwake', 'tutorial', 'librarySync', 'libraryCode', 'envFolders', 'envNets'])
+export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice', 'keepAwake', 'tutorial', 'librarySync', 'libraryCode', 'envFolders', 'envNets', 'projectKinds'])
 
 export interface AppConfig {
   engine: Engine
   /** 공유 라이브러리 폴더. 없으면 라이브러리 서식을 쓰지 않는다 */
   library?: string
   /** 라이브러리를 여러 컴퓨터에서 맞추는 방식 (명세 91). 'folder'면 iCloud Drive 같은 동기화 폴더가 맞추고 앱은 라이브러리를 GitHub로 올리거나 받지 않는다. 없으면 github */
-  librarySync?: 'folder'
+  librarySync?: 'folder' | 'off'
   /** 라이브러리와 짝인 저장소(등록한 프로젝트의 id): 여러 연구가 함께 쓰는 검증 코드를 둔다 (명세 123) */
   libraryCode?: string
   /** Obsidian vault 폴더 (읽기만, 지식 화면). 없으면 보이지 않는다 */
@@ -62,6 +62,8 @@ export interface AppConfig {
   multiDevice?: boolean
   /** 설정 › 여러 기기로 쓰기 「전원에 연결되어 있으면 잠자지 않기」 (12/29, keepAwake.ts). 끈 때만 적는다. 없으면 켬 */
   keepAwake?: false
+  /** 유형 목록 (명세 171): names = 처음 둘의 고친 이름, extra = 더한 유형의 이름. 없으면 처음 둘 그대로 */
+  projectKinds?: ProjectKindsSaved
   /** 설정 › 기기 관리 「닿으면 서버 화면으로 열기」 (1단계, 11/30, 이 컴퓨터의 역할). 없으면 끔 */
   openServer?: true
   /** 설정 › 앱 기본정보 「작업 폴더」 (12/1, 이슈 #880): 이 컴퓨터에서 앱 코드를 고치는 개발용 checkout. 앱 폴더(서버가 도는 clone)와 따로 두면 중앙 대화 · 앱 터미널이 여기서 시작한다 (workFolder.ts). 없으면 앱 폴더 */
@@ -70,7 +72,7 @@ export interface AppConfig {
   envFolders?: EnvFolders
   /** 환경마다 정한 네트워크 (명세 138, envNet.ts). 없으면 「모든 사이트」 */
   envNets?: EnvNets
-  /** LaTeX 서식 모음 (article·PRL·beamer …). 서식마다 문서 종류 줄, 공통 줄, 패키지 */
+  /** PDF 서식 모음 (article·PRL·beamer …). 서식마다 문서 종류 줄, 공통 줄, 패키지 */
   latexTemplates: LatexTemplate[]
   /** 내보낼 때 쓰는 서식의 id */
   latexDefault: string
@@ -108,7 +110,7 @@ export interface Inspection {
 /**
  * 프로젝트 태그 이름 규칙 (예전 tags와 분야가 함께 쓴다). 연구 저장소의 파일이 아니라 이 컴퓨터의 설정에만 둔다.
  */
-export const MAX_TAGS = 8
+export const MAX_TAGS = PROJECT_FIELDS_MAX
 export const MAX_TAG_LENGTH = 20
 export function normalizeTags(raw: unknown, maxLength = MAX_TAG_LENGTH): string[] | null {
   if (!Array.isArray(raw)) return null
@@ -137,12 +139,14 @@ export const PROJECT_STATES: ProjectState[] = ['active', 'paused', 'done']
 /** 예전 태그 하나로 섞어 쓰던 때 성격 업무를 뜻하던 태그 */
 export const LEGACY_WORK_TAG = '업무'
 /** 분야 이름은 개념노트 분류 이름이라 태그보다 길 수 있다 */
-export const MAX_FIELD_LENGTH = 60
+export const MAX_FIELD_LENGTH = PROJECT_FIELD_NAME_MAX
 
 /** profileAt: 성격 · 분야 · 진행 상태 · 띠 · 색을 마지막으로 고친 때(ISO). 컴퓨터 사이에서 더 늦게 고친 쪽을 따른다 (profileSync.ts) */
-export interface RegisteredResearch { id: string; path: string; kind?: unknown; fields?: string[]; state?: ProjectState; rail?: boolean; color?: string; tags?: string[]; profileAt?: string }
+export interface RegisteredResearch { id: string; path: string; kind?: unknown; /** 사용자가 더한 유형의 이름 (명세 171). 옛 앱은 이 칸을 모르고 kind만 읽는다 */ kindName?: string; /** 이 프로젝트의 새 대화가 시작하는 값. 이 컴퓨터만 */ chat?: ProjectChatStart; fields?: string[]; state?: ProjectState; rail?: boolean; color?: string; tags?: string[]; profileAt?: string }
 
-export interface ProjectProfile { kind: ProjectKind; fields: string[]; state: ProjectState; rail: boolean; color?: ProjectColor }
+export interface ProjectKindsSaved { names?: Partial<Record<ProjectKind, string>>; extra?: string[] }
+
+export interface ProjectProfile { kind: ProjectKind; kindName?: string; fields: string[]; state: ProjectState; rail: boolean; color?: ProjectColor }
 
 /** 설정 한 줄에서 성격 · 분야 · 진행 상태를 읽는다 (예전 tags · kind: work 포함) */
 

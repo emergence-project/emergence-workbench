@@ -27,7 +27,8 @@ import { InlineEdits } from './InlineEdits'
 import { Card, CardActions, CardAct, CardLabel, CardThread, CardTurn, type CardKind } from './parts/Card'
 import { AgentTag, UserTag } from './parts/NameTag'
 import { AppNotes, RecordReply, RecordThread, threadOf, unsentReplies } from './RecordThread'
-import { draftMap } from './unsent'
+import { like } from './store'
+import { keptDrafts } from './unsent'
 import { useShowSent } from './useShowSent'
 import { usePhone } from './phoneLayout'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
@@ -136,7 +137,7 @@ const editKinds = (kind: string): readonly CommentKind[] => kind === '지시' ? 
 const CARD_KIND: Record<string, CardKind> = { 질문: 'ask', 지시: 'ask', '할 일': 'todo', 메모: 'memo' }
 
 /** 고치다 저장하지 않은 기록 글 (기록마다). 다른 화면을 보고 와도 남고, 저장하거나 취소하면 지운다 */
-const unsavedEdits = draftMap<{ edit: RecordEdit; kind: CommentKind }>()
+const unsavedEdits = keptDrafts<{ edit: RecordEdit; kind: CommentKind }>('record-edit', like({ edit: { text: '', original: '', hash: '' }, kind: '메모' }), { words: (d) => d.edit.text })
 
 export interface RecordRowProps {
   c: CommentEntry; active: boolean; hash: string; busy: boolean; asking: boolean; onAsk(): void; onGo(): void

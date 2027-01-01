@@ -147,25 +147,31 @@ export function progressNow(rows, { waiting, asks }) {
 
 // ---------- 판단 ----------
 const JUDGE = /^[-*][ \t]+(?:\*\*)?(J\d+)\.(?:\*\*)?[ \t]*(.*)$/
-/** 「판단」 칸: 번호 줄(`- J1. 무엇이 부딪혔나`)과 그 아래의 `판단:` · `근거:` · `바꿈:`. 바꿈은 사용자가 다르게 정한 말이고 마지막 것이 지금의 판단이다.
+/** 다르게 정했을 때 공개 명세의 `바꿈: 날짜 · ` 뒤에 적는 말. 사용자의 말은 개인 저장소에 있다 (spec-talk.ts withJudged) */
+export const JUDGE_SET = '다르게 정함'
+/** 「판단」 칸: 번호 줄(`- J1. 무엇이 부딪혔나`)과 그 아래의 `판단:` · `근거:` · `바꿈:` · `결과:`. 바꿈은 사용자가 다르게 정한 것이고 마지막 것이 지금의 판단이다. 결과는 맡은 대화가 그 바로 위의 바꿈을 공개해도 되는 한 문장으로 옮긴 것이다.
  * judged = 이 글에서 사용자가 앱으로 적은 바꿈의 기록 모두 (readJudged · joinJudged). mine = 마지막 바꿈이 마지막 기록과 맞다: 에이전트도 그 줄을 적을 수 있어, 맞지 않거나 사용자가 거뒀으면(null) 사용자의 말로 보이지 않는다 */
 export function specJudgments(text, judged = {}) {
   const out = []
   for (const l of (specSection(specFrontMatter(text).body, '판단') ?? '').split('\n')) {
     const item = JUDGE.exec(l)
     if (item) { out.push({ id: item[1], text: plain(item[2]), decided: null, grounds: [], changed: [], mine: false }); continue }
-    const sub = /^\s+(?:[-*][ \t]+)?(판단|근거|바꿈):[ \t]*(.*)$/.exec(l), j = out.at(-1), v = sub?.[2].trim()
+    const sub = /^\s+(?:[-*][ \t]+)?(판단|근거|바꿈|결과):[ \t]*(.*)$/.exec(l), j = out.at(-1), v = sub?.[2].trim()
     if (!j || !v) continue
     if (sub[1] === '판단') j.decided = plain(v)
     else if (sub[1] === '근거') j.grounds.push(...[...v.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)].map((m) => ({ name: plain(m[1]), to: m[2] })))
+    else if (sub[1] === '결과') { const c = j.changed.at(-1); if (c) c.result = plain(v) }
     else { const c = /^(\d{4}-\d{2}-\d{2})[ \t]*·[ \t]*(.+)$/.exec(v); if (c) j.changed.push({ on: c[1], words: c[2] }) }
   }
   for (const j of out) { const now = judgedOf(j); j.mine = !!now && same(judged[j.id]?.at(-1), now) }
   return out
 }
 const same = (a, b) => a?.sum === b?.sum && a?.date === b?.date
-/** 바꿈 한 줄(없으면 마지막 것)의 날짜와, 판단과 그 말의 해시 */
-const judgedOf = (j, line = j.changed.at(-1)) => (line ? { sum: sumOf([j.id, j.text, j.decided ?? '', line.words].join('\n')), date: line.on } : null)
+/** 바꿈 한 줄(없으면 마지막 것)의 날짜와, 판단과 그 말의 해시. 「다르게 정함」 줄은 글자가 모두 같아 그날의 몇째 줄인지도 넣는다: 에이전트가 같은 줄을 더 적어도 사용자의 기록과 맞지 않는다 */
+const judgedOf = (j, line = j.changed.at(-1)) => {
+  const n = line?.words === JUDGE_SET ? [j.changed.slice(0, j.changed.indexOf(line) + 1).filter((c) => c.on === line.on && c.words === JUDGE_SET).length] : []
+  return line ? { sum: sumOf([j.id, j.text, j.decided ?? '', line.words, ...n].join('\n')), date: line.on } : null
+}
 /**
  * before → after에서 적을 기록 (판단의 번호 → 해시와 날짜, null = 거둠). 앱이 사용자의 저장(undone = 되돌리기)에서만 부른다. judged = 그때까지의 기록.
  * - 새로 적은 바꿈은 적는다. 되돌리기에는 새로 적은 것이 없다.
@@ -188,8 +194,8 @@ function beforeThat(list, was, is) {
   const live = list.slice(list.lastIndexOf(null) + 1)
   return was ? live.some((p, i) => i > 0 && same(p, was) && same(live[i - 1], is)) : list.at(-1) === null && same(list.at(-2), is)
 }
-/** 두 글의 판단마다의 바꿈이 같은가: 에이전트가 낸 글은 줄을 더하거나 지우거나 다른 판단 아래로 옮길 수 없다 */
-export const sameChanges = (a, b) => { const of = (t) => JSON.stringify(specJudgments(t).flatMap((j) => (j.changed.length ? [[j.id, j.changed]] : []))); return of(a) === of(b) }
+/** 두 글의 판단마다의 바꿈이 같은가: 에이전트가 낸 글은 줄을 더하거나 지우거나 다른 판단 아래로 옮길 수 없다. 결과는 에이전트가 적는 줄이라 보지 않는다 */
+export const sameChanges = (a, b) => { const of = (t) => JSON.stringify(specJudgments(t).flatMap((j) => (j.changed.length ? [[j.id, j.changed.map((c) => [c.on, c.words])]] : []))); return of(a) === of(b) }
 /** 저장마다의 기록(옛것부터)을 판단마다 모두 모은 것 */
 export function joinJudged(...all) {
   const out = {}
@@ -215,11 +221,11 @@ export function readJudged(messages) {
   return (file) => out.get(file.replace('/archive/', '/')) ?? {}
 }
 
-/** 「다르게 정하기」: 그 판단 아래에 사용자의 말을 한 줄 적은 글. 앞의 판단과 앞의 말은 남긴다. 그 번호가 없거나 둘이면 null, 마지막 말과 같으면 받은 글 그대로 */
-export function changeJudgment(text, id, day, words) {
+/** 「다르게 정하기」: 그 판단 아래에 다르게 정했다는 한 줄을 적은 글. 앞의 판단과 앞의 줄은 남긴다. 그 번호가 없거나 둘이면 null. 사용자의 말을 넘기면(2026-12-31 앞의 꼴) 그 말을 적고, 마지막 말과 같으면 받은 글 그대로다 */
+export function changeJudgment(text, id, day, words = JUDGE_SET) {
   const said = words.replace(/\s+/g, ' ').trim(), all = specJudgments(text), found = all.filter((j) => j.id === id)
   if (!said || found.length !== 1) return null
-  if (found[0].changed.at(-1)?.words === said) return text
+  if (said !== JUDGE_SET && found[0].changed.at(-1)?.words === said) return text
   const { body } = specFrontMatter(text), front = text.slice(0, text.length - body.length), eol = /\r\n/.test(body) ? '\r\n' : '\n'
   const raw = body.split(/\r?\n/), seen = unfenced(body)
   const start = seen.findIndex((l) => /^\*\*판단(?:\s*\([^)]*\))?\.?\*\*|^#{2,6}[ \t]+(?:\d+\.[ \t]*)?판단\.?[ \t]*$/.test(l))
@@ -241,10 +247,14 @@ export function branchOnly(branchText, baseText, mainText) {
   const differs = (read, same) => { const main = read(mainText), now = read(branchText); return read(baseText).some((o) => { const at = (l) => l.find((x) => x.id === o.id); return !same(o, at(now)) && !same(at(main), at(now)) }) }
   const json = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const main = changedAfterApproval(mainText, branchText)
+  // 토의를 떼어 둔 물음에 답하면 그 줄의 글이 결과로 바뀐다 (spec-talk.ts): 물음을 바꾼 것이 아니라 답한 것이다
+  const answered = (a, b) => ({ ...b, answer: null, ...(a.talk && b.talk && { text: a.text }) })
+  // 다르게 정한 판단에 맡은 대화가 결과를 적은 것도 판단을 바꾼 것이 아니다
+  const told = (a, b) => ({ ...b, changed: b.changed.map(({ result, ...c }, i) => (a.changed[i]?.result && result ? { ...c, result } : c)) })
   return {
     questions: fresh(asks), judgments: fresh(specJudgments),
     changed: baseText === null ? null : [...changedAfterApproval(baseText, branchText).filter((n) => main.includes(n)),
-      ...(differs(asks, (a, b) => json(a, a && b && !a.answer ? { ...b, answer: null } : b)) ? ['정할 것'] : []), ...(differs(specJudgments, json) ? ['판단'] : [])],
+      ...(differs(asks, (a, b) => json(a, a && b && !a.answer ? answered(a, b) : b)) ? ['정할 것'] : []), ...(differs(specJudgments, (a, b) => json(a, a && b ? told(a, b) : b)) ? ['판단'] : [])],
   }
 }
 /** 브랜치에만 있는 물음의 id: 두 브랜치가 같은 번호를 써도 갈린다. 번호는 마지막 # 뒤다 */

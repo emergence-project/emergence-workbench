@@ -4,12 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, subscribeEvents, type Chat, type RecordFile, type ResearchListItem, type ResearchSummary, type WorkbenchEvent } from './api'
 import { useFeedbackNotify } from './feedbackNotify'
 import { AGENT_OPEN, useAgentNotify } from './AgentChats'
-import { AppUpdateRail, appUpdateEvent } from './AppUpdate'
+import { AppUpdateRail, appUpdateEvent, catchUpApp } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
 import { AppPasswordHost } from './appPassword'
 import { AskTextHost, useCloseOnNavigate } from './askText'
-import { TutorialHost } from './tutorialGuide'
+import { AgentTour } from './AgentTour'
+import { FirstQuestion, TutorialHost, useTutorialStep, finishTour } from './tutorialGuide'
 import { GLOBAL_PAGES, globalPageOf, PhoneTabs } from './globalPages'
 import { RegisterDialog } from './RegisterDialog'
 import { setProjectColors } from './format'
@@ -45,12 +46,13 @@ import { setFeedbackNote } from './feedbackNote'
 import type { ProfilePatch } from './ProjectProfileFields'
 import { go, type Route } from './router'
 import { useProjectData } from './projectData'
-import { useLibraryMain } from './projectMain'
+import { afterMade, useLibraryMain } from './projectMain'
 import { batchInvalidation, fileNotice, invalidationKeys, qk, rareCall, slowInvalidationKeys } from './queries'
 import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
 import { ChatRailPlace } from './chatRail'
 import { useNarrow, usePhone, usePhoneCloses, useLeftSide } from './phoneLayout'
+import { studyChanged } from './studyData'
 import { isChatRoute, setRightOpen, toggleRight, useRightOpen } from './rightSide'
 import { ScreenInfoPane } from './ScreenInfo'
 import { applyUi, cachedUi } from './ui'
@@ -81,6 +83,7 @@ export type { FlashAction } from './flash'
 
 export function App() {
   const route = useGuardedRoute()
+  const [practice, setPractice] = useState<string>()
   const regDraft = route.page === 'home' ? route.register : undefined // #/register?title=… 링크가 채워 여는 등록 창 (12/14 피드백 14:44)
   // 맥 알림 (창을 보고 있지 않을 때): 에이전트가 답을 마치거나 내 차례가 될 때, 피드백이 새로 확인 필요가 될 때
   useAgentNotify(); useFeedbackNotify()
@@ -106,7 +109,12 @@ export function App() {
   const [recordOpenRequest, setRecordOpenRequest] = useState<WorkspaceOpenRequest | null>(null)
   const workspaceDragging = useWorkspaceDragging()
   // 오른쪽 사이드바의 열림과 칸: 화면 종류마다 기억하는 상태 하나 (rightSide.ts, 12/27)
-  const rightOpen = useRightOpen()
+  const touring = useTutorialStep() === 'tour'
+  const [folded, setFolded] = useState(false)
+  useEffect(() => { if (!touring) setFolded(false) }, [touring])
+  const normalRight = useRightOpen()
+  const rightOpen = !touring && normalRight
+  const togglePanel = touring ? () => setFolded(v => !v) : toggleRight
   // 질문을 남기면 답이 붙는 오른쪽 사이드바를 기록 칸으로 연다 (Comments.tsx의 OPEN_CONTEXT). 노트의 고른 글 메뉴 「에이전트에게」(ChatComposer.tsx의 sendToAgent)는 에이전트 칸
   useEffect(() => {
     const ask = () => openRight('records'), agent = () => openRight('agent')
@@ -213,6 +221,7 @@ export function App() {
       // 개념노트 · 논문 기록 파일(.workbench/comments/concept-<id>.md · paper-<키>.md)이 바뀌면 열린 기록 패널 · 본문 · PDF 칠도 다시 읽는다
       const record = e.part === 'records' && libraryRecordOf(e.file)
       if (record) commentsChanged(LIBRARY_RID, record)
+      if (e.part === 'study') { studyChanged(); return }
       bumpHome(); return
     }
     if (e.type === 'comments') commentsChanged(e.research, e.target)
@@ -222,7 +231,7 @@ export function App() {
   }
   // 다시 붙었을 때(서버 재시작·잠자기 뒤): 끊긴 동안 바뀐 것을 한 번 다시 읽는다
   const onReconnect = useRef<() => void>(() => undefined)
-  onReconnect.current = () => { void loadResearches().then(() => setError(null), () => undefined); void client.invalidateQueries(); changedSoon(); bumpHome() }
+  onReconnect.current = () => { void catchUpApp(); void loadResearches().then(() => setError(null), () => undefined); void client.invalidateQueries(); changedSoon(); bumpHome(); studyChanged() }
   useEffect(() => subscribeEvents((e: WorkbenchEvent) => {
     bus.dispatchEvent(new CustomEvent('rw', { detail: e }))
     onWorkbenchEvent.current(e)
@@ -283,7 +292,7 @@ export function App() {
       onClick={() => go(g.railTo?.() ?? ({ page: g.page } as Route))}>{g.icon}{g.badge?.(version)}</button>
   )
 
-  /** 프로젝트 성격 · 분야 · 진행 상태 (이 컴퓨터의 설정에만) */
+  /** 프로젝트 유형 · 분야 · 진행 상태 (이 컴퓨터의 설정에만) */
   const setProfile = (patch: ProfilePatch, message: string): Promise<void> => {
     if (!rid) return Promise.resolve()
     return api.setProfile(rid, patch).then(() => loadResearches()).then(() => flash(message)).catch((e: Error) => { flash(e.message); throw e })
@@ -328,15 +337,15 @@ export function App() {
         </div>
       )}
       {phone ? <PhoneBar route={route} crumbs={openNote ? [...crumbs, { label: openNote.title.replace(/\$([^$]+)\$/g, '$1') }] : crumbs} heading={!pageH1} left={(!!rid && !globalPage) || (!!globalSide && !(route.page === 'settings' && !route.part))} onLeft={() => setSideOpen(true)}
-        right={rightAble} onRight={toggleRight} onSearch={() => setSearch(true)} newFeedback={(close) => <NewFeedbackSheet onClose={close} />} /> : <TopBar crumbs={crumbs} heading={!pageH1} home={route.page === 'home'} leftToggle={(!!rid && !globalPage) || !!globalSide} sideOpen={sideOpen} onSide={() => setSideOpen((v) => !v)}
-        rightToggle={rightAble}
-        rightOpen={rightOpen} onRight={toggleRight} search={search} onSearch={() => setSearch(true)}
+        right={touring || rightAble} onRight={togglePanel} onSearch={() => setSearch(true)} newFeedback={(close) => <NewFeedbackSheet onClose={close} />} /> : <TopBar crumbs={crumbs} heading={!pageH1} home={route.page === 'home'} leftToggle={(!!rid && !globalPage) || !!globalSide} sideOpen={sideOpen} onSide={() => setSideOpen((v) => !v)}
+        rightToggle={touring || rightAble}
+        rightOpen={touring ? !folded : rightOpen} onRight={togglePanel} search={search} onSearch={() => setSearch(true)}
         feedback={feedback} onFeedback={() => { clearFeedbackAt(); setFeedback((v) => !v) }} />}
 
-      <div className={`body${showSide ? '' : ' no-side'}${agentSideShown ? ' with-agent' : ''}${rightAble ? ' with-rrail' : ''}`} style={{ '--side-w': `${sideW}px`, '--right-w': `${rightW}px` } as React.CSSProperties}>
+      <div className={`body${showSide ? '' : ' no-side'}${(touring ? !folded : agentSideShown) ? ' with-agent' : ''}${!touring && rightAble ? ' with-rrail' : ''}`} style={{ '--side-w': `${sideW}px`, '--right-w': `${rightW}px` } as React.CSSProperties}>
         <nav className="rail" aria-label={t('공간', 'Spaces')} data-ui="왼쪽 띠">
           {GLOBAL_PAGES.filter((g) => g.rail === 'home').map(railPage)}<span className="rail-hr" />
-          {researches && <RailProjects box={railBox} ids={railIds} order={railShown} researches={researches} rid={rid} issues={issues} dragging={railDrag.over ? railDrag.from : null}
+          {researches && <RailProjects box={railBox} ids={railIds} order={railShown} researches={researches} rid={rid} issues={issues} dragging={railDrag.from} over={railDrag.over}
             dragProps={railDragProps} dropProps={railDropProps} onOpen={(id) => go({ page: 'overview', rid: id })} onRegister={() => setDialog('register')} />}
           <span className="rail-hr" />
           {GLOBAL_PAGES.filter((g) => g.rail === 'top').map(railPage)}
@@ -393,9 +402,12 @@ export function App() {
               msOfFile, firstPartOfRecord, openRecordPdf, openChatBeside, library, libraryChanged, manuscripts, topics, notes, notesChanged })} />
           </div>
         )}</CrashScreen>
-        {agentSideShown && <aside className="agent-side" data-ui="에이전트 사이드바"><AgentSideBody onSaved={flash} agentPage={route.page === 'agent'} chatId={route.page === 'agent' ? route.id : undefined}
+        {touring ? <aside className="agent-side tour-side" hidden={folded} data-ui="에이전트 사이드바">
+          <AgentTour finish={finishTour} collapse={() => setFolded(true)} phone={phone} hasProject={!!researches?.length} />
+          <SideResize edge="right" />
+        </aside> : agentSideShown && <aside className="agent-side" data-ui="에이전트 사이드바"><AgentSideBody onSaved={flash} agentPage={route.page === 'agent'} chatId={route.page === 'agent' ? route.id : undefined}
           info={<ScreenInfoPane page={route.page} name={globalPageOf(route.page)?.name ?? t('홈', 'Home')} />} /><SideResize edge="right" /></aside>}
-        {chatRail ? <ChatRailPlace /> : rightAble && <RightRail rid={globalPage ? null : rid} fallback={rightFallback} open={rightOpen} />}
+        {touring ? null : chatRail ? <ChatRailPlace /> : rightAble && <RightRail rid={globalPage ? null : rid} fallback={rightFallback} open={rightOpen} />}
       </div>
 
       {quickMemo && rapi && summary && (() => {
@@ -419,11 +431,13 @@ export function App() {
       <AskTextHost />
       <AppPasswordHost />
       <TutorialHost />
+      {practice && route.page === 'overview' && route.rid === practice && <FirstQuestion rid={practice} close={() => setPractice(undefined)} />}
       <Toast toast={toast} onClose={closeToast} />
       {(dialog === 'register' || regDraft) && (
-        <RegisterDialog sandbox={sandbox} all={researches ?? []} draft={regDraft} onClose={() => { setDialog(null); if (regDraft) go({ page: 'home' }) }} onRegistered={(id) => {
+        <RegisterDialog sandbox={sandbox} draft={regDraft} onClose={() => { setDialog(null); if (regDraft) go({ page: 'home' }) }} onRegistered={(id, how, context) => {
           setDialog(null)
-          void loadResearches().then(() => go({ page: 'overview', rid: id }))
+          if (researches?.length === 0) setPractice(id)
+          void loadResearches().then(() => afterMade(id, how, context))
         }} />
       )}
     </div>

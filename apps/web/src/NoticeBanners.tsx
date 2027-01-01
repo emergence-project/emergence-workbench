@@ -2,7 +2,7 @@
 // 계산은 bannerQueue.ts. 누르면 종 목록에서 누른 것과 같은 곳으로 가고, × · 오른쪽으로 밀어 닫는다. 사라져도 종 목록에는 남는다(답할 것은 끝날 때까지 남는다)
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Notice } from './NoticeBell'
-import { appInView, delayBanners, dismissBanner, emptyBanners, expireBanners, nextBanners, type Banner } from './bannerQueue'
+import { appInView, delayBanners, dismissBanner, emptyBanners, expireBanners, nextBanners, readKnown, saveKnown, type Banner } from './bannerQueue'
 import { isOnScreen } from './agentSeen'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -23,8 +23,10 @@ export function NoticeBanners({ notices, ready, hidden, line }: {
   /** 한 줄의 곳 · 종류 · 시각 · 글 (종 목록의 줄과 같은 모양) */
   line(n: Notice): ReactNode
 }) {
-  const [state, setState] = useState(emptyBanners)
+  const [state, setState] = useState(() => emptyBanners(readKnown()))
   const banners = state.banners
+  // 본 것을 남긴다: 앱이 다시 켜져 화면을 새로 읽어도 이미 본 것을 다시 띄우지 않는다 (12/31)
+  useEffect(() => { if (state.known) saveKnown(state.known) }, [state.known])
   // 알림이 바뀌면 새 답할 것을 배너로. 창을 보고 있지 않거나 목록이 열려 있으면 본 것으로만 적는다
   useEffect(() => { setState((s) => nextBanners(s, notices, { ready, inView: appInView() && !hidden, now: Date.now(), onScreen: (n) => !!n.chat && isOnScreen(n.chat) })) }, [notices, ready, hidden])
   // 목록을 열면 떠 있던 배너를 거둔다

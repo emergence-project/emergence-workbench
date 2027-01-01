@@ -72,7 +72,7 @@ export function openSuggestionReview(focus: string) {
 
 export function routeOfTarget(tg: EditTarget): Route {
   if (tg.kind === 'concept') return { page: 'library', topic: tg.id }
-  return { page: 'part', rid: tg.rid, file: tg.file }
+  return tg.kind === 'task' ? { page: 'task', rid: tg.rid, task: tg.id } : { page: 'part', rid: tg.rid, file: tg.file }
 }
 
 /** 칸에서 본문으로 (12/2 할 일 38): 그 문서가 열려 있지 않으면 열고, 본문이 그 문단으로 간다. 본문의 표시는 칸이 보일 때만 있어 칸도 연다 */

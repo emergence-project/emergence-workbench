@@ -6,7 +6,8 @@ import { replies } from '../contract.js'
 import { writeStatusFor } from '../agentStatus.js'
 import { autoPull, fastForward, mergeDiverged, offDefaultBranch, repoInfo, repoSync, switchToDefault, SyncError, syncNow } from '../gitsync.js'
 import { WorkbenchError } from '../workbench.js'
-import { ensureWorkbenchIgnore, PathSyncError, publishPaths } from '../pathsync.js'
+import { PathSyncError, publishPaths } from '../pathsync.js'
+import { ensureWorkbenchIgnore } from '../workbenchIgnore.js'
 import { t } from '../i18n.js'
 import type { RouteContext } from './context.js'
 import { SYNC_RECHECK_MS, syncDelayMs } from '../syncTiming.js'
@@ -95,8 +96,8 @@ export function registerSync(app: FastifyInstance, ctx: RouteContext): void {
           } catch (e) { log.fail(e) }
         }
         // 지식 라이브러리도 같은 간격으로 받는다 (10/18 "지식 라이브러리도 같은 장치로"). 받은 파일은 라이브러리 감시가 화면에 알린다
-        // 동기화 폴더가 맞추는 라이브러리는 받지 않는다 (librarySync: folder, 명세 91)
-        const lib = registry.librarySync === 'folder' ? undefined : registry.libraryPath
+        // 동기화 폴더가 맞추는 라이브러리는 받지 않는다 (librarySync: folder, 명세 91). 이 컴퓨터에만 두기로 한 것(off, 명세 172)도 같다
+        const lib = registry.librarySync !== 'github' ? undefined : registry.libraryPath
         if (lib) {
           const log = logOf('library auto pull')
           try { await autoPull(lib); log.ok() } catch (e) { log.fail(e) }

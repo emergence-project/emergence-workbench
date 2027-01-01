@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { obj, store } from './store'
 
 /** Reuse the app's notification and undo action from nested document views. */
@@ -12,6 +13,9 @@ export interface FlashMessage { message: string; action?: FlashAction; error?: b
 export function flash(message: string, action?: FlashAction, opts?: { error?: boolean }): void {
   window.dispatchEvent(new CustomEvent<FlashMessage>(FLASH_EVENT, { detail: { message, action, ...(opts?.error && { error: true }) } }))
 }
+
+/** 앱을 다시 연 뒤 저장하지 않은 수정을 되살려 열었다 (작업물 · 파일) */
+export const flashRestored = () => flash(t('저장하지 않은 수정을 되살렸습니다', 'Restored your unsaved edits'))
 
 export const NOTICE_ERRORS = 'rw-notice-errors'
 type NoticeError = { at: string; text: string }

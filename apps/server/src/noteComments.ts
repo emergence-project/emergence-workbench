@@ -60,11 +60,11 @@ export class NoteChatStore {
 }
 
 /** 대화들: 아직 열지 않은 주 대화를 여는 것까지 (FeedbackCardChats) */
-export type ChatDoor = Pick<AgentChats, 'list' | 'send' | 'create' | 'hasAccount'> & { openMain(id: string): Chat }
+export type ChatDoor = Pick<AgentChats, 'list' | 'send' | 'create' | 'startable'> & { openMain(id: string): Chat }
 /** 받을 대화를 찾는다: 있는 대화면 그 줄, 새 대화면 null. 받을 수 없으면 던진다. 기록을 남기기 전에 부른다 */
 export function receiverOf(chats: ChatDoor, to: CommentTo): ChatRow | null {
   if ('new' in to) {
-    if (!chats.hasAccount(to.new.agent ?? 'claude-code', to.new.account)) throw new WorkbenchError(404, t('고른 계정이 이 컴퓨터에 없습니다. 계정을 다시 고르세요.', 'The picked account is not on this computer. Pick one again.'))
+    chats.startable(to.new)
     return null
   }
   const c = chats.list().find((x) => x.id === to.chat)
@@ -123,7 +123,7 @@ export function answerTo(items: readonly ChatItem[], line: string, id: string, b
 
 /** 답하는 법: 고칠 수 있으면 도구로 고쳐 수정 검토로, 아니면 답만. 넘기는 글은 도구 안내처럼 영어다 */
 export function howToAnswer(id: string, tg: EditTarget, edits: boolean, fix: string): string {
-  const read = tg.kind === 'concept' ? `concept note ${tg.id} (concept_read)` : `note ${tg.file} in project ${tg.rid} (note_read)`
+  const read = tg.kind === 'concept' ? `concept note ${tg.id} (concept_read)` : tg.kind === 'task' ? `task ${tg.id} in project ${tg.rid} (task_read)` : `note ${tg.file} in project ${tg.rid} (note_read)`
   return [
     `The app puts your last message of this turn under the comment in the edit review, so make that message the answer itself: short, in the user's language. If this turn holds more than one such comment, begin the answer to this one with a line that starts with ${tagOf(id)}. Do not call record_answer for it.`,
     edits ? `If the comment only asks, read what you need and change nothing. If it asks for a change: ${fix}`

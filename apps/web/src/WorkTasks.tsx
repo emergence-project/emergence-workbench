@@ -16,8 +16,9 @@ import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { agentName, agentPrompt, cardAsks, cardConclusion, judgeFace, needsJudgment, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
 import { t } from './i18n'
-import { draftMap } from './unsent'
-import { ListArea } from './parts/ListArea'
+import { like } from './store'
+import { keptDrafts } from './unsent'
+import { VoiceArea } from './parts/VoiceArea'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
@@ -236,8 +237,8 @@ export const proposalDraft = (from: Task): TaskDraft => {
  * 맡기기 창: 제목 · 주제 · 맡을 에이전트 · 작업 내용 · 완료 조건(직접 적기 / 에이전트가 먼저 제안) · 참고 자료 · 하지 말 것.
  * 다음 지시를 고쳐 맡길 때와 완료 조건 제안을 고쳐 승인할 때도 같은 창을 쓴다.
  */
-/** 새로 맡기는 창을 Esc · 바깥 누르기로 닫아도 적던 것이 남게: 프로젝트마다 하나, 맡기면 지운다 (화면을 새로 열면 없어진다) */
-const keptTasks = draftMap<TaskDraft & { endMode?: 'self' | 'agent' }>()
+/** 새로 맡기는 창을 Esc · 바깥 누르기로 닫아도 적던 것이 남게: 프로젝트마다 하나, 맡기면 지운다 */
+const keptTasks = keptDrafts<TaskDraft & { endMode?: 'self' | 'agent' }>('task-new', like({ title: '', topic: '', agent: '', task: '', endCondition: '', references: [], avoid: '' }), { words: (d) => [d.title, d.task, d.endCondition, ...(d.references ?? []), d.avoid].filter(Boolean).join('\n') })
 
 export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload }: {
   rid: string; topics: Topic[]; draft: TaskDraft; onClose(): void; onSaved: Saved; reload(): unknown
@@ -304,7 +305,7 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
         {error && <Banner danger>{error}</Banner>}
         {proposal ? <>
           <p className="muted tk-form-note">{draft.from?.title} · {t('에이전트가 제안한 완료 조건을 고칩니다. 승인하면 이 조건으로 시작합니다.', 'Edit the done condition the agent proposed. Approving starts the task with it.')}</p>
-          <label className="field"><span>{t('완료 조건', 'Done condition')}</span><ListArea autoFocus rows={4} value={end} onText={setEnd} /></label>
+          <label className="field"><span>{t('완료 조건', 'Done condition')}</span><VoiceArea autoFocus rows={4} aria-label={t('완료 조건', 'Done condition')} value={end} onText={setEnd} /></label>
         </> : <>
           <label className="field"><span>{t('제목', 'Title')} <em>{t('보고서 제목과 파일 이름이 됩니다', 'Becomes the report title and file name')}</em></span><input autoFocus value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} /></label>
           <div className="tk-form-2">
@@ -315,13 +316,13 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
                 {(['claude-code', 'codex'] as const).map((a) => <button key={a} type="button" role="radio" aria-checked={agent === a} className={agent === a ? 'on' : ''} onClick={() => setAgent(a)}>{agentName(a)}</button>)}
               </Segmented></div>
           </div>
-          <label className="field"><span>{t('작업 내용', 'Task')}</span><ListArea rows={3} value={task} onText={setTask} /></label>
+          <label className="field"><span>{t('작업 내용', 'Task')}</span><VoiceArea rows={3} aria-label={t('작업 내용', 'Task')} value={task} onText={setTask} /></label>
           <div className="field"><span>{t('완료 조건', 'Done condition')} <em>{t('무엇과 대조해 어떤 기준이면 끝인지', 'What to compare against and when it counts as done')}</em></span>
             <div className="tk-radio" role="radiogroup" aria-label={t('완료 조건', 'Done condition')}>
               <label><input type="radio" name="tk-end" checked={endMode === 'agent'} onChange={() => setEndMode('agent')} /> {t('에이전트가 먼저 제안하고, 내가 승인한 뒤 시작', 'Agent proposes first; start after I approve')}</label>
               <label><input type="radio" name="tk-end" checked={endMode === 'self'} onChange={() => setEndMode('self')} /> {t('직접 적기', 'Write them myself')}</label>
             </div>
-            {endMode === 'self' && <ListArea rows={2} value={end} aria-label={t('완료 조건', 'Done condition')} placeholder={t('예: legacy 결과와 모든 k에서 1e-8 이내로 같다', 'Example: matches the legacy result within 1e-8 at every k')} onText={setEnd} />}
+            {endMode === 'self' && <VoiceArea rows={2} value={end} aria-label={t('완료 조건', 'Done condition')} placeholder={t('예: legacy 결과와 모든 k에서 1e-8 이내로 같다', 'Example: matches the legacy result within 1e-8 at every k')} onText={setEnd} />}
           </div>
           <div className="field"><span>{t('참고 자료', 'References')} <em>{t('선택 · 에이전트가 먼저 읽을 노트 · 논문 · 폴더', 'Optional · notes, papers, or folders the agent reads first')}</em></span><RefsField rid={rid} label={t('참고 자료', 'References')} value={refs} onChange={setRefs} /></div>
           <label className="field"><span>{t('하지 않을 것', "Won't do")} <em>{t('선택', 'Optional')}</em></span><input value={avoid} placeholder={t('예: 공개 함수 이름은 바꾸지 않는다', 'Example: do not rename public functions')} onChange={(e) => setAvoid(e.target.value)} /></label>

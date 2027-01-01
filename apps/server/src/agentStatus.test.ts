@@ -114,9 +114,9 @@ describe('Git freshness in agent STATUS', () => {
     try {
       const id = (await sa.inject({ method: 'POST', url: '/api/researches', payload: { path: mine } })).json().id
       const summary = async () => (await sa.inject({ method: 'GET', url: `/api/researches/${id}/agent-status?view=summary` })).json().markdown as string
-      expect(await summary()).toContain('**목표.** 무엇을 하는가\n\n**기본 소개.** 성격 연구 · 분야 없음 · 진행 상태 진행 · 시작일 2026-09-30\n')
+      expect(await summary()).toContain('**목표.** 무엇을 하는가\n\n**기본 소개.** 유형 연구 · 분야 없음 · 진행 상태 진행 · 시작일 2026-09-30\n')
       expect((await sa.inject({ method: 'PATCH', url: `/api/researches/${id}`, payload: { kind: 'work', fields: ['Magnetism', 'Optics'], state: 'paused' } })).statusCode).toBe(200)
-      expect(await summary()).toContain('**기본 소개.** 성격 업무 · 분야 Magnetism, Optics · 진행 상태 멈춤 · 시작일 2026-09-30')
+      expect(await summary()).toContain('**기본 소개.** 유형 업무 · 분야 Magnetism, Optics · 진행 상태 멈춤 · 시작일 2026-09-30')
       expect((await sa.inject({ method: 'GET', url: `/api/researches/${id}/sync?fetch=1` })).statusCode).toBe(200)
       const file = fs.readFileSync(path.join(mine, 'workbench/STATUS.md'), 'utf8')
       expect(file).toContain('**목표.** 무엇을 하는가')
@@ -125,7 +125,7 @@ describe('Git freshness in agent STATUS', () => {
   })
 
   it('does not write STATUS when agent-status is off, even after a pull', async () => {
-    const { mine, incoming } = syncRepo(tmp, 'status-disabled')
+    const { mine, incoming } = syncRepo(tmp, 'status-disabled', { 'workbench/research.yaml': 'title: Off\nagent-status: false\n' })
     const sa = buildApp({ configDir: path.join(tmp, 'status-config-disabled') })
     try {
       const id = (await sa.inject({ method: 'POST', url: '/api/researches', payload: { path: mine } })).json().id

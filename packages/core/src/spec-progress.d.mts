@@ -23,8 +23,8 @@ export interface SpecJudgment {
   decided: string | null
   /** 근거 글의 링크 (명세 파일에서 본 상대 경로나 주소) */
   grounds: { name: string; to: string }[]
-  /** 다르게 정한 말. 마지막 것이 지금의 판단이다 */
-  changed: { on: string; words: string }[]
+  /** 다르게 정한 말. 마지막 것이 지금의 판단이다. result = 맡은 대화가 공개해도 되는 한 문장으로 옮긴 것 */
+  changed: { on: string; words: string; result?: string | undefined }[]
   /** 마지막 말이 앱에서 사용자가 적은 마지막 기록과 맞다. 아니면 누가 적었는지 모른다 */
   mine: boolean
 }
@@ -47,7 +47,9 @@ export function sameChanges(a: string, b: string): boolean
 export function judgedLines(file: string, judged: PressedOn): string[]
 export const JUDGED_GREP: string
 export function readJudged(messages: readonly string[]): (file: string) => JudgedOn
-export function changeJudgment(text: string, id: string, day: string, words: string): string | null
+/** 다르게 정했을 때 공개 명세에 적는 말. 사용자의 말은 개인 저장소에 있다 (spec-talk.ts) */
+export const JUDGE_SET: string
+export function changeJudgment(text: string, id: string, day: string, words?: string): string | null
 export function branchOnly(branchText: string, baseText: string | null, mainText: string): { questions: SpecQuestion[]; judgments: SpecJudgment[]; /** 그 브랜치가 바꾼 칸의 이름. null = 견주지 못함 */ changed: string[] | null }
 export function branchAskId(file: string, from: string, id: string | null): string
 /** 맡은 브랜치 하나: source.id를 from에 넣어 그 글을 연다 */

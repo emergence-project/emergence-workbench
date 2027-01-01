@@ -1,0 +1,6 @@
+title: Number Theory
+kind: 강의
+chapters:
+  - {title: Congruences, state: 끝, days: [2026-11-07]}
+  - {title: Quadratic residues, state: 끝, days: [2026-11-14]}
+  - Primes in progressions

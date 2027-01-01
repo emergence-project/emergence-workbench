@@ -47,6 +47,10 @@ code: [apps/server/src/backup.ts, apps/server/src/backupCopy.ts, apps/server/src
 - **개인 저장소 백업에서 앱 설정을 컴퓨터마다 따로 둔다.** (2026-10-22)
   - 까닭: 다른 컴퓨터의 프로젝트 목록을 지우지 않으려고.
   - 출처: #234
+- **앱 명세의 물음과 답, 「아님」의 이유, 다르게 정한 말은 개인 저장소에 두고, 공개 명세에는 정한 결과만 적는다. 이미 공개된 것은 옮기지 않는다.** (2026-12-31)
+  - 까닭: 앱 저장소가 공개라 정하는 동안의 토의가 그대로 보였다. 명세의 목표 · 변경 · 계획은 일을 맡고 승인을 견주는 데 필요해 공개로 둔다. 옛 물음을 빼면 승인한 명세 14개의 승인이 풀리고, 그 글은 git 이력에 남아 숨겨지지 않는다.
+  - 다시 볼 때: 앱 밖 에이전트가 물음의 원문을 공개 글이나 PR에 되풀이해 적을 때.
+  - 출처: 피드백 2026-12-31 10:17(안 A)
 
 <!-- en -->
 - Every hour, each project's `workbench/` that exists only on the Mac goes to a private repository. Settings shows only the last result, the repository it syncs with and the interval.
@@ -81,3 +85,7 @@ code: [apps/server/src/backup.ts, apps/server/src/backupCopy.ts, apps/server/src
 - **The personal repository backup keeps app settings per computer.** (2026-10-22)
   - Why: so that the project list of the other computers is not erased.
   - Source: #234
+- **The questions and answers of the app's specs, the reasons of Not right and the words of Decide differently stay in the personal repository, and the public spec has only the result. What is already public is not moved.** (2026-12-31)
+  - Why: the app repository is public, so the discussion behind a decision was open to everyone. The goal, change and plan of a spec stay public, because taking on the work and comparing the approval need them. Taking the old questions out would undo the approval of 14 approved specs, and their text would still be in the git history.
+  - Revisit when: agents outside the app keep writing full questions in public documents or pull requests.
+  - Source: feedback 2026-12-31 10:17 (option A)

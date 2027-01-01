@@ -14,10 +14,11 @@ import { roomName } from '@rw/core'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { useCmdEnter } from './cmdEnter'
 import { shown, t } from './i18n'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { qk } from './queries'
 import { href } from './router'
-import { draftMap } from './unsent'
+import { like } from './store'
+import { keptDrafts } from './unsent'
 import { errorOf } from './AgentChatParts'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { Card, CardLabel } from './parts/Card'
@@ -27,6 +28,7 @@ import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
 import { cardIssueDraft, IssueConfirm, useIssueBase } from './FeedbackSend'
+import type { RowChat } from './rowChat'
 
 export type FeedbackCardItem = Extract<ChatItem, { kind: 'feedback' }>
 type Draft = FeedbackCardItem['fb']
@@ -36,7 +38,7 @@ const KINDS = ['수정', '질문', '제안'] as const
 export const feedbackCardPending = (it: ChatItem): it is FeedbackCardItem => it.kind === 'feedback' && !it.answer
 
 /** 고치던 글 (대화 · 카드마다): 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미룬다 (unsent.ts) */
-const drafts = draftMap<Draft>()
+const drafts = keptDrafts<Draft>('feedback-card', like({ kind: '수정', target: '', text: '' }))
 const keyOf = (chat: string, card: string) => `${chat}|${card}`
 /**
  * 이 대화에서 더는 답할 카드가 아닌 것(다른 창에서 답함 · 새 중앙으로 옮겨짐 · 대화에서 없어짐)의 초안을 지운다 (12/1 검토):
@@ -60,7 +62,7 @@ export function FeedbackCardSpot({ it }: { it: FeedbackCardItem }) {
   )
 }
 
-export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; it: FeedbackCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
+export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: RowChat; it: FeedbackCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const issueBase = useIssueBase()
@@ -111,7 +113,7 @@ export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; i
             <input value={draft.target} maxLength={200} data-ui="피드백 카드 위치" onChange={(e) => setDraft({ ...draft, target: e.target.value })} />
           </label>
           <label className="ac-fbcard-field"><span>{t('본문', 'Text')}</span>
-            <ListArea rows={4} autoFocus value={draft.text} maxLength={4000} data-ui="피드백 카드 본문" onText={(v) => setDraft({ ...draft, text: v })} />
+            <VoiceArea rows={4} autoFocus aria-label={t('본문', 'Text')} value={draft.text} maxLength={4000} data-ui="피드백 카드 본문" onText={(v) => setDraft({ ...draft, text: v })} />
           </label>
         </div>
         <div className="ac-card-row ac-answers"><span className="sp" />

@@ -1,0 +1,19 @@
+.ac-next { display: flex; flex-direction: column-reverse; align-items: flex-start; margin-bottom: var(--sp-1); }
+.ac-next :is(button[aria-expanded], .ac-choices > button) {
+  display: flex; align-items: center; gap: var(--sp-2); min-height: 30px;
+  padding: var(--sp-1) var(--sp-3); border: 0; border-radius: var(--r-md);
+  background: transparent; color: var(--text-2); font: inherit; text-align: left; cursor: pointer;
+}
+.ac-next :is(button[aria-expanded], .ac-choices > button):hover, .ac-next :is(button[aria-expanded], .ac-choices > button):focus-visible { background: var(--bg-hover); color: var(--text); }
+.ac-next > button[aria-expanded] { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.ac-next > button[aria-expanded]::after {
+  content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 1px 1px 0 0;
+  transform: translateY(2px) rotate(-45deg);
+}
+.ac-next > button[aria-expanded=true]::after { transform: translateY(-1px) rotate(135deg); }
+.ac-next .ac-choices { width: 100%; max-height: 22dvh; overflow-y: auto; }
+.ac-next .ac-choices button { width: 100%; min-height: 34px; color: var(--text); }
+@media (prefers-reduced-motion: no-preference) {
+  .ac-next .ac-choices { animation: ac-rise 150ms ease-out; }
+  @keyframes ac-rise { from { opacity: 0; transform: translateY(5px); } }
+}

@@ -5,6 +5,7 @@
 import { z } from 'zod'
 import type { JournalEntry as JournalEntryType } from '../journal.js'
 import type { PdfBox as PdfBoxType } from '../synctex.js'
+import { AgentId } from './agentIds.js'
 import { FileLastChange } from './history.js'
 import { MADE_FORMATS } from '../output-formats.js'
 
@@ -64,14 +65,48 @@ export const Topic = z.object({
 export const PROJECT_KINDS = ['research', 'work'] as const
 /** 프로젝트 진행 상태: 진행 · 멈춤 · 완료 */
 export const PROJECT_STATES = ['active', 'paused', 'done'] as const
+/** 카드에 보이는 짧은 설명의 글자 수 (research.yaml의 summary:, 명세 171) */
+export const PROJECT_SUMMARY_MAX = 80
+/** 새로 더한 유형의 이름 길이와, 더할 수 있는 수 */
+export const PROJECT_KIND_NAME_MAX = 20
+export const PROJECT_KINDS_MAX = 24
+/** 프로젝트 하나의 분야 수와 이름 길이 */
+export const PROJECT_FIELDS_MAX = 30
+export const PROJECT_FIELD_NAME_MAX = 60
+/**
+ * 유형 한 줄 (명세 171). id는 처음부터 있는 둘이면 research · work, 사용자가 더한 것이면 그 이름이다.
+ * name은 더한 것의 이름, 또는 처음 둘의 이름을 고쳤을 때 그 이름. used = 이 유형인 프로젝트 수: 쓰는 유형과 처음 둘은 지우지 않는다
+ */
+export const ProjectKindRow = z.object({ id: z.string(), name: z.string().optional(), used: z.number() }).strict()
+/** GET · POST /project-kinds */
+export const ProjectKindList = z.object({ kinds: z.array(ProjectKindRow) }).strict()
+export const ProjectKindBody = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('add'), name: z.string() }).strict(),
+  z.object({ op: z.literal('rename'), id: z.string(), name: z.string() }).strict(),
+  z.object({ op: z.literal('remove'), id: z.string() }).strict(),
+])
+/**
+ * 이 프로젝트의 새 대화가 시작하는 값 (명세 171 고급 설정). 이 컴퓨터의 설정에만 있다. 없는 칸은 앱의 대화 기본 설정을 따른다.
+ * model · effort는 agent(없으면 Claude)의 것이다
+ */
+export const ProjectChatStart = z.object({
+  agent: AgentId.optional(),
+  model: z.string().max(200).optional(),
+  effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(),
+  trust: z.enum(['auto', 'ask', 'plan', 'read']).optional(),
+}).strict()
 /** 프로젝트 색 (레일 버튼 · 홈 카드 · 고치기 창 띠). 없으면 자동. 값은 화면의 format.ts 표 (주황은 "사용자 차례"와 헷갈려 없다) */
-export const PROJECT_COLORS = ['indigo', 'violet', 'cyan', 'pink', 'teal', 'purple', 'slate'] as const
+export const PROJECT_COLORS = ['indigo', 'violet', 'cyan', 'pink', 'teal', 'purple', 'slate', 'maroon', 'forest', 'olive', 'green', 'navy', 'mauve', 'brown'] as const
 /** 등록한 프로젝트(연구 저장소). 성격 · 분야 · 진행 상태 · 순서는 이 컴퓨터의 설정에만 있다 */
 export const ResearchListItem = z.object({
   id: z.string(),
   path: z.string(),
   title: z.string(),
   kind: z.enum(PROJECT_KINDS),
+  /** 보이는 유형 이름: 사용자가 더한 유형이거나 처음 둘의 이름을 고쳤을 때만 (명세 171) */
+  kindName: z.string().optional(),
+  /** 이 프로젝트의 새 대화가 시작하는 값 */
+  chat: ProjectChatStart.optional(),
   /** 분야 (개념노트 분류에서 고른 이름) */
   fields: z.array(z.string()),
   state: z.enum(PROJECT_STATES),
@@ -85,6 +120,8 @@ export const ResearchListItem = z.object({
   problem: z.string().optional(),
 }).strict()
 export const Engine = z.enum(['xelatex', 'lualatex', 'pdflatex'])
+/** POST /researches: 등록한 프로젝트. unset = 등록은 했지만 넣지 못한 것의 이름과 까닭 */
+export const RegisteredResearch = ResearchListItem.extend({ unset: z.array(z.string()).optional() }).strict()
 /** GET /researches */
 /** admin: 피드백을 직접 받는 관리자 앱(바깥 앱이 아닌 앱, adminApp.ts, 11/13 "관리자가 아니면 비활성화") */
 export const ResearchList = z.object({ engine: Engine, sandbox: z.boolean(), admin: z.boolean(), researches: z.array(ResearchListItem) }).strict()
@@ -150,6 +187,8 @@ export const OutputFormatChoices = z.object(MADE).partial().strict()
 export const ResearchInfo = z.object({
   title: z.string(),
   question: z.string(),
+  /** 카드에 보이는 짧은 설명. 없으면 카드는 설명(question)을 보인다 */
+  summary: z.string().optional(),
   started: z.string(),
   sources: ProjectSources,
   agentStatus: z.boolean(),
@@ -327,7 +366,7 @@ export const ManuscriptInfo = ManuscriptPdfStatus.partial().extend({
 /** GET /manuscript: 메인 노트 하나와 PDF 상태 */
 export const ManuscriptView = ManuscriptInfo.extend(ManuscriptPdfStatus.shape).strict()
 export const ManuscriptList = z.array(ManuscriptInfo)
-/** POST /manuscript/compile. template: 노트를 감싼 LaTeX 서식의 id (자기 머리가 있는 원고면 없음) */
+/** POST /manuscript/compile. template: 노트를 감싼 PDF 서식의 id (자기 머리가 있는 원고면 없음) */
 export const ManuscriptCompileResult = CompileResult.extend(ManuscriptPdfStatus.shape).extend({ template: z.string().optional() }).strict()
 /** GET /manuscript/part. movedTo = 옛 경로(주제를 바꿔 폴더가 옮겨 간 노트)로 불렀을 때 지금 경로 */
 export const PartDoc = z.object({ content: z.string(), hash: z.string(), movedTo: z.string().optional() }).strict()
@@ -355,6 +394,17 @@ export const RenameProjectDocBody = z.object({ file: z.string(), title: DocTitle
 export const MoveDocFolderBody = z.object({ side: DocSide, name: z.string(), to: z.object({ side: DocSide, name: z.string() }).strict() }).strict()
 /** 옮긴 폴더의 글 (새 자리) */
 export const MovedDocFolder = z.object({ docs: z.array(OperatingDoc) }).strict()
+/** POST /project-docs/note/preview. 연구노트를 운영 문서로 (명세 158 PR 3). folder = 운영의 폴더, 맨 위면 null */
+export const NoteToDocPreviewBody = z.object({ note: z.string().min(1), folder: z.string().nullable() }).strict()
+/** 옮기기 전에 보일 것. refuse = 옮기지 못하는 까닭. checked · task = 없어지는 ✓와 「나온 작업」, links = 이 노트를 가리켜 끊기는 링크가 있는 노트, files = 휴지통에 남는 그림과 파일, unread = 읽지 못한 프로젝트 */
+export const NoteToDocPlan = z.object({
+  plan: z.string(), refuse: z.string().optional(), checked: z.boolean(), task: z.string().optional(),
+  links: z.array(z.object({ rid: z.string(), doc: z.string(), title: z.string() }).strict()), files: z.array(z.string()), unread: z.array(z.string()).optional(),
+}).strict()
+/** POST /project-docs/note. plan = 사용자가 본 계획의 지문. 그새 바뀌었으면 옮기지 않는다 */
+export const NoteToDocBody = NoteToDocPreviewBody.extend({ plan: z.string().min(1) }).strict()
+/** undo = 되돌리기 표 (POST /api/docs/undo) */
+export const NoteToDocMoved = OperatingDoc.extend({ undo: z.string() }).strict()
 /** POST /operating-docs. file = 파일 이름(영문 소문자 · 숫자 · 하이픈.md). 없으면 제목으로 짓는다 */
 export const CreateOperatingDocBody = z.object({ title: z.string().trim().min(1).max(120), folder: z.string().nullable().optional(), file: z.string().optional() }).strict()
 /** POST /manuscript/body-only. template: research.yaml에 새로 적은 서식 */
@@ -432,6 +482,10 @@ export const TopicList = z.object({ topics: z.array(Topic), hash: z.string() }).
 /** 성격 · 분야 · 진행 상태 · 띠에 보이기 · 색 중 보낸 것만. tags: 예전 모양 (구글에서 되살리기) */
 export const ProfileBody = z.object({
   kind: z.enum(PROJECT_KINDS).optional(),
+  /** 사용자가 더한 유형의 이름. null이면 kind 그대로. kind만 보내면 null과 같다 */
+  kindName: z.string().nullable().optional(),
+  /** null이면 앱의 대화 기본 설정을 따른다 */
+  chat: ProjectChatStart.nullable().optional(),
   fields: z.array(z.string()).optional(),
   state: z.enum(PROJECT_STATES).optional(),
   rail: z.boolean().optional(),
@@ -445,7 +499,7 @@ export const ContentBody = z.object({ content: z.string(), baseHash: z.string() 
 export const JournalAddBody = z.object({ kind: z.enum(['memo']), text: z.string(), target: z.string().optional() })
 /** 할 일 끝냄(done) 또는 글 고치기(text). was·link: 읽을 때의 글과 연결 (그새 바뀌었으면 409) */
 export const JournalPatchBody = z.object({ was: z.string(), done: z.boolean().optional(), text: z.string().optional(), link: z.string().optional() })
-export const InfoBody = z.object({ title: z.string().optional(), question: z.string().optional(), started: z.string().optional(), image: z.string().optional(), folders: z.array(z.string()).optional(), /** null은 그 칸을 지워 앱 설정을 따름 */ outputFormats: z.object({ report: MADE.report.nullable(), table: MADE.table.nullable(), figure: MADE.figure.nullable(), slides: MADE.slides.nullable() }).partial().strict().optional(), baseHash: z.string().optional() })
+export const InfoBody = z.object({ title: z.string().optional(), question: z.string().optional(), summary: z.string().optional(), started: z.string().optional(), image: z.string().optional(), folders: z.array(z.string()).optional(), /** null은 그 칸을 지워 앱 설정을 따름 */ outputFormats: z.object({ report: MADE.report.nullable(), table: MADE.table.nullable(), figure: MADE.figure.nullable(), slides: MADE.slides.nullable() }).partial().strict().optional(), baseHash: z.string().optional() })
 export const PartSaveBody = z.object({ file: z.string(), content: z.string(), baseHash: z.string() })
 export const MainNoteBody = z.object({ path: z.string(), name: z.string().optional(), baseHash: z.string().optional() })
 /** 연구노트·계산 노트의 note.yaml 정보. baseHash: 노트 목록 줄의 hash */
@@ -462,8 +516,13 @@ export type TopicPreview = z.infer<typeof TopicPreview>
 export type Topic = z.infer<typeof Topic>
 export type ProjectKind = (typeof PROJECT_KINDS)[number]
 export type ProjectState = (typeof PROJECT_STATES)[number]
+export type ProjectKindRow = z.infer<typeof ProjectKindRow>
+export type ProjectKindList = z.infer<typeof ProjectKindList>
+export type ProjectKindBody = z.infer<typeof ProjectKindBody>
+export type ProjectChatStart = z.infer<typeof ProjectChatStart>
 export type ProjectColor = (typeof PROJECT_COLORS)[number]
 export type ResearchListItem = z.infer<typeof ResearchListItem>
+export type RegisteredResearch = z.infer<typeof RegisteredResearch>
 export type ResearchList = z.infer<typeof ResearchList>
 export type ResearchOrder = z.infer<typeof ResearchOrder>
 export type RemovedProject = z.infer<typeof RemovedProject>
@@ -516,6 +575,10 @@ export type OperatingDocList = z.infer<typeof OperatingDocList>
 export type CreateProjectDocBody = z.infer<typeof CreateProjectDocBody>
 export type DocSide = z.infer<typeof DocSide>
 export type MovedDocFolder = z.infer<typeof MovedDocFolder>
+export type NoteToDocPreviewBody = z.input<typeof NoteToDocPreviewBody>
+export type NoteToDocBody = z.input<typeof NoteToDocBody>
+export type NoteToDocPlan = z.infer<typeof NoteToDocPlan>
+export type NoteToDocMoved = z.infer<typeof NoteToDocMoved>
 export type CreatedNote = z.infer<typeof CreatedNote>
 export type BodyOnlyResult = z.infer<typeof BodyOnlyResult>
 export type AllBodyOnlyResult = z.infer<typeof AllBodyOnlyResult>

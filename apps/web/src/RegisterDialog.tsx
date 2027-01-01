@@ -1,284 +1,278 @@
-import { useEffect, useMemo, useState } from 'react'
-import { githubRepos, newProject, pickFolder, req, type GitHubRepoItem, type GitHubRepoList } from './api'
-import { Dialog } from './parts/Dialog'
-import { PreamblePicker, type Inspection, type LibraryPreamble } from './dialogs'
-import { relativeTime } from './format'
-import { ProjectProfileFields } from './ProjectProfileFields'
-import { RecentlyRemoved } from './projectRemove'
-import type { ProjectKind, ResearchListItem } from './api'
-import { locale, pickFolderLabel, t } from './i18n'
-import { go, type RegisterDraft } from './router'
-import { Empty } from './parts/Empty'
-import { Segmented } from './parts/Segmented'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { charCount } from '@rw/core'
+import { PROJECT_SUMMARY_MAX } from '@rw/core/contract/research'
+import { api, FolderTaken, githubRepos, inspectFolder, LIMITS, pickFolder, type ProjectColor, type ResearchListItem } from './api'
+import { useProjectHandoff } from './ProjectHandoff'
+import { CardImageField, CardImagePicker } from './CardImagePicker'
+import { homeShort } from './EnvNetwork'
+import { FolderIcon } from './fileIcons'
+import { flash } from './flash'
+import { projectColorChoices, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL } from './format'
+import { ProjectCard } from './HomeProjectCard'
+import { t } from './i18n'
+import { KindPick, useKinds } from './KindPick'
+import { cloneOnce, cloneTaken, createProject, draftKey, draftValid, failedText, fillProject, folderErrors, foundIn, freshDraft, newDrafts, openFound, touched, type Draft, type Source } from './newProject'
+import { NewProjectAdvanced } from './NewProjectAdvanced'
+import { NewProjectStart } from './NewProjectStart'
+import { AddRow } from './parts/AddRow'
 import { Button, TextButton } from './parts/Button'
+import { cx } from './parts/cx'
+import { Dialog } from './parts/Dialog'
+import { ListArea } from './parts/ListArea'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
+import { PickChip } from './parts/PickChip'
+import { LowSetRow } from './parts/SetRow'
+import { usePhone } from './phoneLayout'
+import { ProjectFields } from './ProjectFields'
+import { builtInKind, kindId, kindName, kindRowName } from './projectProfile'
+import { RecentlyRemoved } from './projectRemove'
+import { qk } from './queries'
+import { RepoPick } from './RepoPick'
+import type { RegisterDraft } from './router'
 
-export type Way = 'new' | 'github' | 'folder'
-
-/** 저장소를 고친 때: 올해면 "어제", "9/21", 해가 다르면 "2025. 12. 1." */
-function updatedLabel(iso: string): string {
-  const ms = Date.parse(iso)
-  if (!Number.isFinite(ms)) return ''
-  const d = new Date(ms)
-  return d.getFullYear() === new Date().getFullYear() ? relativeTime(ms) : t(`${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`, d.toLocaleDateString(locale(), { year: 'numeric', month: 'short', day: 'numeric' }))
-}
-
-/** GitHub 저장소 한 줄: 이름, 주인, 비공개, 설명, 고친 때. 등록한 것은 "등록됨"으로 고를 수 없다 */
-function RepoRow({ r, picked, onPick }: { r: GitHubRepoItem; picked: boolean; onPick(): void }) {
-  const done = !!r.registeredId
-  return (
-    <button type="button" className={`repo-row${picked ? ' on' : ''}`} disabled={done} onClick={onPick}
-      data-ui="저장소 줄" data-ui-item={`${r.owner}/${r.name}`} aria-pressed={picked}>
-      <span className="repo-main">
-        <span className="repo-name"><span className="repo-owner">{r.owner} /</span> {r.name}</span>
-        {r.private && <span className="soon">{t('비공개', 'Private')}</span>}
-        <span className="repo-when">{updatedLabel(r.updatedAt)}</span>
-      </span>
-      {r.description && <span className="repo-desc">{r.description}</span>}
-      {done ? <span className="repo-mark">{t('등록됨', 'Added')}</span> : r.localPath ? <span className="repo-mark">{t('이 컴퓨터에 있음', 'On this computer')}</span> : null}
-    </button>
-  )
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+/** 폴더 이름 (경로의 끝) */
+const nameOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p
+/** 한글 조합을 끝내는 Enter는 보내지 않는다 (조합 중 Enter가 두 번 들어오는 브라우저가 있다) */
+const enter = (e: KeyboardEvent, ok: boolean, run: () => void) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); if (ok) run() } }
+/** 글자 수: 한도에 가까울 때만 보인다 */
+const NEAR = 20
+function Near({ n, max }: { n: number; max: number }) {
+  return n >= max - NEAR ? <span className={cx('td-n', n > max && 'over')}>{n} / {max}</span> : null
 }
 
 /**
- * 프로젝트 등록 (10/4 19:22 피드백 "등록 UI/UX 개선, 계정으로 온라인 등록").
- * 세 길: 새로 만들기(저장소 없이 시작, 10/30 "누구나 쓰는 공개 앱") · GitHub에서(이 컴퓨터의 GitHub 로그인으로 내 저장소 목록 → 받아 와서 등록) · 이 컴퓨터 폴더(경로).
- * GitHub · 폴더는 마지막이 같다: 경로 검사 → (workbench가 없으면 만들지 확인) → 등록. 새로 만들기는 서버가 폴더 · git · workbench/를 한 번에 만든다
+ * 새 프로젝트 (명세 171, 12/30 정한 시안): 기본 정보 → 시작 준비 → 고급 설정(들르지 않아도 된다). 제목만 꼭 적는다.
+ * 「에이전트와 만들기」는 만든 뒤 주 대화를 열고(how = 'agent'), 「바로 만들기」는 첫 화면을 연다.
+ * 폴더는 한 줄이다: 처음에는 제목 이름의 새 폴더이고, ⋯에서 저장 위치 · 이 컴퓨터 폴더 · GitHub 저장소로 바꾼다. 저장소는 만들 때 받는다.
+ * 고른 곳에 프로젝트가 이미 있으면 그 내용을 고칠 수 없게 보이고, 새로 만들지 않고 그대로 연다
  */
-export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'new', tutorial, draft }: {
-  sandbox?: boolean; all: ResearchListItem[]; onClose(): void; onRegistered(id: string): void
-  /** 처음 고른 길 (시작하기 ②는 「이 컴퓨터 폴더」, 12/2) */
-  start?: Way
-  /** 시작하기 ②에서 연 창: workbench/ 만들기를 미리 켜 두고, 이미 등록한 폴더면 그 프로젝트로 이어 간다 */
+export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, single = tutorial, draft }: {
+  sandbox?: boolean; onClose(): void
+  /** 만들었거나 열었거나 되돌렸다. how = 'agent'면 주 대화를 연다 */
+  onRegistered(id: string, how?: 'agent', context?: string): void
+  /** 시작하기 ②에서 연 창: 첫 화면에서 바로 만든다 */
   tutorial?: boolean
-  /** 에이전트 답의 링크가 채운 「새로 만들기」 칸 (12/14 피드백 14:44). 만들기는 사용자가 누른다 */
+  /** 만드는 버튼을 「만들기」 하나로: 다음 일이 이미 정해진 곳(시작하기, 중앙의 프로젝트 제안 카드) */
+  single?: boolean
+  /** 에이전트 답의 링크나 제안이 채운 칸 (12/14 피드백 14:44). 만들기는 사용자가 누른다 */
   draft?: RegisterDraft
 }) {
-  const [way, setWay] = useState<Way>(start)
-  const [path, setPath] = useState('')
-  const [ins, setIns] = useState<Inspection | null>(null)
-  const [create, setCreate] = useState(false)
-  const [title, setTitle] = useState(draft?.title ?? '')
-  const [question, setQuestion] = useState(draft?.goal ?? '')
-  const [kind, setKind] = useState<ProjectKind>('research')
-  const [fields, setFields] = useState<string[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [library, setLibrary] = useState<{ path: string | null; preambles: LibraryPreamble[] }>({ path: null, preambles: [] })
-  const [libPicked, setLibPicked] = useState<string[]>([])
-  const [repoPicked, setRepoPicked] = useState<string[]>([])
-  useEffect(() => {
-    req('/api/library').then((r) => r.json()).then((l) => { setLibrary(l); setLibPicked(l.preambles.map((p: LibraryPreamble) => p.name)) }).catch(() => undefined)
-  }, [])
-  const toggle = (list: string[], set: (v: string[]) => void, item: string) => set(list.includes(item) ? list.filter((x) => x !== item) : [...list, item])
+  const client = useQueryClient(), phone = usePhone()
+  const key = draftKey(draft)
+  const [first] = useState(() => freshDraft(draft))
+  const [d, setD] = useState<Draft>(() => ({ ...(newDrafts.get(key) ?? first), step: 1 }))
+  const set = (patch: Partial<Draft>) => setD((cur) => ({ ...cur, ...patch }))
+  /** wait = 저장소를 받는 중, fail = 받지 못함, make = 만드는 중 */
+  const [run, setRun] = useState<'wait' | 'fail' | 'make'>()
+  const [error, setError] = useState('')
+  /** 받지 못한 까닭의 원문 (안내에 가리키면 보인다) */
+  const [why, setWhy] = useState('')
+  const [choosing, setChoosing] = useState(false)
+  const [over, setOver] = useState<'repo' | 'image' | 'removed'>()
+  /** 경로 적기: 폰이거나 폴더 고르기 창을 띄우지 못하는 컴퓨터에서만 */
+  const [typed, setTyped] = useState<{ what: 'pick' | 'parent'; text: string }>()
+  const live = useRef(true), made = useRef(false)
+  useEffect(() => { live.current = true; return () => { live.current = false } }, [])
+  useEffect(() => { if (made.current) return; if (touched(d, first)) newDrafts.set(key, d); else newDrafts.delete(key) }, [d, first, key])
 
-  // GitHub에서: 내 저장소 목록 (gh 또는 맥의 git 로그인). 못 읽으면 주소 칸과 한 줄 안내
-  const [repos, setRepos] = useState<GitHubRepoList | null>(null)
-  const [query, setQuery] = useState('')
-  const [picked, setPicked] = useState<GitHubRepoItem | null>(null)
-  const [url, setUrl] = useState('')
-  const [parent, setParent] = useState(draft?.parent ?? '')
-  const [cloning, setCloning] = useState(false)
-  useEffect(() => {
-    githubRepos().then((l) => { setRepos(l); setParent((cur) => cur || l.parent) })
-      .catch((e: Error) => setRepos({ ok: false, reason: e.message, parent: '' }))
-  }, [])
-  const shown = useMemo(() => {
-    if (!repos?.ok) return []
-    const q = query.trim().toLowerCase()
-    return q ? repos.repos.filter((r) => `${r.owner}/${r.name} ${r.description}`.toLowerCase().includes(q)) : repos.repos
-  }, [repos, query])
+  const all = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches ?? []
+  const place = useQuery({ queryKey: qk.githubRepos, queryFn: githubRepos }).data
+  const removed = useQuery({ queryKey: qk.removedProjects, queryFn: () => api.removedProjects() }).data?.removed ?? []
+  const kinds = useKinds()
 
-  const inspect = async (target: string) => {
-    setError(null)
-    try {
-      const res = await req('/api/researches/inspect', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: target }) })
-      const body = await res.json()
-      if (!res.ok) return setError(body.error)
-      setIns(body)
-      setTitle(body.suggestedTitle)
-      setCreate(!!tutorial && !body.hasWorkbench)
-      setRepoPicked(body.repoPreambles ?? [])
-    } catch (e) {
-      setError((e as Error).message)
+  const src = d.source, found = foundIn(src), errors = folderErrors(src)
+  const home = (src.kind === 'folder' ? src.ins.home : undefined) ?? place?.home
+  const short = (p: string) => (home ? homeShort(home, p) : p)
+  const parent = d.parent ?? place?.parent
+  // 있는 프로젝트를 고르면 그 내용을 보이고, 다른 폴더로 바꾸면 적던 것이 돌아온다 (적던 것은 d에 그대로 있다)
+  const kindNow = kinds?.find((k) => k.id === d.kind)
+  const shown = found
+    ? { title: found.title, summary: found.summary || found.question, kind: found.kind ?? 'research' as const, kindName: found.kindName, fields: found.fields ?? [], image: '' }
+    : { title: d.title, summary: d.summary, kind: d.kind === 'work' ? 'work' as const : 'research' as const, kindName: kindNow ? kindRowName(kindNow) : builtInKind(d.kind) ? undefined : d.kind, fields: d.fields, image: d.image }
+  const color = found ? found.color : d.color
+  const auto = projectColorChoices(all)[0]!
+  const colors = found ? [color ?? auto] : projectColorChoices(all, d.color)
+  const pc = color ? PROJECT_COLOR_HEX[color] : PROJECT_COLOR_HEX[auto]
+  const busy = run === 'wait' || run === 'make'
+  const handoff = useProjectHandoff(!found && !single && d.step === 2 && !d.about, d.title.trim(), d.summary.trim(), about => set({ about }))
+  const can = !handoff.pending && !busy && !choosing && (found ? !errors.length : draftValid(d))
+
+  /** 폴더를 바꾼다. 비어 있거나 앞서 폴더 이름으로 채운 제목만 새 이름으로 채운다 */
+  const move = (source: Source, name = '') => {
+    setRun(undefined); setError(''); setTyped(undefined); setOver(undefined)
+    setD((cur) => { const mine = !!cur.title.trim() && cur.title !== cur.filled; return { ...cur, source, ...(!mine && { title: name || first.title, filled: name || undefined }) } })
+  }
+  /** 새 프로젝트로 이어 갈 수 있는 폴더면 true. 이미 프로젝트가 있거나 등록할 수 없으면 그 내용을 보이고 멈춘다 */
+  const pick = async (path: string): Promise<boolean> => {
+    setError('')
+    try { const ins = await inspectFolder(path), source: Source = { kind: 'folder', ins }, there = !!foundIn(source); move(source, there ? '' : ins.suggestedTitle); return !there && !folderErrors(source).length } catch (e) { setError(messageOf(e)); return false }
+  }
+  const settle = (what: 'pick' | 'parent', path: string) => { if (what === 'pick') return void pick(path); setTyped(undefined); set({ parent: path }) }
+  const finder = async (what: 'pick' | 'parent') => {
+    const start = what === 'pick' && src.kind === 'folder' ? src.ins.path : parent
+    if (phone) return setTyped({ what, text: start ?? '' })
+    setChoosing(true); setError('')
+    try { const r = await pickFolder(start); if (r.path) settle(what, r.path) } catch (e) { setError(messageOf(e)); setTyped({ what, text: start ?? '' }) } finally { setChoosing(false) }
+  }
+
+  const close = () => { if (run !== 'make') onClose() }
+  /** 끝났다: 적던 것을 지우고 그 프로젝트로 */
+  const finish = (rid: string, how?: 'agent') => {
+    made.current = true; newDrafts.delete(key)
+    if (d.imageFile) URL.revokeObjectURL(d.image)
+    void client.invalidateQueries({ queryKey: qk.projectKinds })
+    onRegistered(rid, how, how === 'agent' ? d.about.trim().slice(0, 2000) : undefined)
+  }
+  const make = async (how?: 'agent') => {
+    if (!can) return
+    let now = d
+    setError('')
+    if (now.source.kind === 'repo') {
+      const { url, repo, parent: into } = now.source
+      setRun('wait')
+      try {
+        const source: Source = { kind: 'folder', ins: await inspectFolder((await cloneOnce(url, into)).path), repo }
+        now = { ...now, source }
+      } catch (e) {
+        if (live.current) { setRun('fail'); setError(e instanceof FolderTaken ? t(`${short(into)}/${nameOf(repo)} 폴더가 이미 있어 받지 않았습니다. 그 폴더를 고르거나 받을 폴더를 바꿔 주세요`, `${short(into)}/${nameOf(repo)} already exists, so nothing was cloned. Pick that folder or change where to clone`) : t(`${repo} 저장소를 받지 못했습니다. 인터넷 연결과 저장소 권한을 확인해 주세요`, `Could not clone ${repo}. Check the internet connection and your access to the repository`)); setWhy(messageOf(e)) }
+        return
+      }
+      // 받는 사이 창을 닫았으면 여기서 멈춘다. 받은 폴더는 적던 것에 이어, 다시 열면 또 받지 않는다
+      if (!live.current) { newDrafts.set(key, now); return }
+      cloneTaken(url, into)
+      set({ source: now.source })
+      // 받기 전에 GitHub에 묻지 못한 저장소: 받아 보니 프로젝트가 있으면 만들지 않고 그 내용을 보인다
+      if (!found && foundIn(now.source)) { set({ step: 1 }); return setRun(undefined) }
     }
-  }
-
-  /** 고른 저장소(또는 붙여 넣은 주소)를 받을 폴더 아래로 받아 온 뒤 그 폴더를 검사한다 */
-  const cloneSource = picked?.url ?? url.trim()
-  const clone = async () => {
-    if (!cloneSource) return
-    setError(null)
-    setCloning(true)
+    setRun('make')
     try {
-      const res = await req('/api/researches/clone', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: cloneSource, parent: parent.trim() }) })
-      const body = await res.json()
-      if (!res.ok) return setError(body.error)
-      setPath(body.path)
-      await inspect(body.path)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setCloning(false)
-    }
+      const ins = now.source.kind === 'folder' ? now.source.ins : undefined
+      if (ins && foundIn(now.source)) return finish(await openFound(ins))
+      const { rid, failed: unset } = await createProject(now, now.color ?? auto)
+      const failed = [...unset, ...await fillProject(rid, now)]
+      if (failed.length) flash(failedText(failed))
+      finish(rid, how)
+    } catch (e) { setError(messageOf(e)); setRun(undefined) }
   }
 
-  const pick = (r: GitHubRepoItem) => {
-    setUrl('')
-    setError(null)
-    // 같은 이름의 폴더가 이미 받을 폴더에 있으면 받지 않고 그 폴더를 등록한다
-    if (r.localPath) { setPicked(r); setPath(r.localPath); void inspect(r.localPath); return }
-    setPicked(picked?.url === r.url ? null : r)
-  }
-
-  const register = async () => {
-    if (!ins) return
-    try {
-      const res = await req('/api/researches', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ path: ins.path, createWorkbench: create, title, question, kind, fields, libraryPreambles: create ? libPicked : [], repoPreambles: create ? repoPicked : [] }),
-      })
-      const body = await res.json()
-      if (!res.ok) return setError(body.error)
-      onRegistered(body.id)
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
-  /** 새로 만들기: 만들 곳(parent 아래 제목 이름의 폴더)과 제목으로 바로 만든다 */
-  const [making, setMaking] = useState(false)
-  const make = async () => {
-    setError(null)
-    setMaking(true)
-    try {
-      const item = await newProject({ title: title.trim(), parent: parent.trim(), question: question.trim() || undefined, kind, fields })
-      onRegistered(item.id)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setMaking(false)
-    }
-  }
-
-  /** 검사 결과를 지우고 고르기로 돌아간다 */
-  /** 맥의 Finder 폴더 고르기 창 (10/15 피드백). 취소하면 그대로 */
-  const [picking, setPicking] = useState(false)
-  const finder = async (start: string, then: (p: string) => void) => {
-    setPicking(true); setError(null)
-    try { const r = await pickFolder(start.trim() || undefined); if (r.path) then(r.path) } catch (e) { setError((e as Error).message) } finally { setPicking(false) }
-  }
-  const finderBtn = (start: string, then: (p: string) => void) => <Button type="button" data-ui="Finder에서 고르기" disabled={picking} onClick={() => void finder(start, then)}>{picking ? t('고르는 중…', 'Choosing…') : pickFolderLabel()}</Button>
-  const back = () => { setIns(null); setError(null); if (way === 'github') { setPicked(null); setPath('') } }
-
-  const canRegister = !!ins && ins.errors.length === 0 && (ins.hasWorkbench || create)
-  // 입력란의 Enter도 단추와 같은 조건으로: 만드는 · 받는 중에 다시 보내지 않는다
-  const canMake = !making && !!title.trim() && !!parent.trim()
-  const canClone = !cloning && !!cloneSource && !!parent.trim()
-  /** 한글 조합을 끝내는 Enter는 보내지 않는다 (조합 중 Enter가 두 번 들어오는 브라우저가 있다) */
-  const enter = (e: React.KeyboardEvent, ok: boolean, run: () => void) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && ok) run() }
-  // 시작하기 ②: 이미 등록한 폴더면 그 프로젝트로 (다시 보기에서 쓰던 폴더를 고를 때)
-  const reuse = tutorial ? ins?.alreadyRegistered : null
-  const primary = reuse
-    ? <Button primary onClick={() => onRegistered(reuse)}>{t('이 프로젝트로 하기', 'Use this project')}</Button>
-    : ins
-    ? <Button primary disabled={!canRegister} onClick={() => void register()}>{t('등록', 'Add')}</Button>
-    : way === 'new'
-      ? <Button primary disabled={!canMake} onClick={() => void make()}>{making ? t('만드는 중…', 'Creating…') : t('만들기', 'Create')}</Button>
-      : way === 'github'
-      ? <Button primary disabled={!canClone} onClick={() => void clone()}>{cloning ? t('받는 중…', 'Cloning…') : t('받아 오기', 'Clone')}</Button>
-      : <Button primary disabled={!path.trim()} onClick={() => void inspect(path.trim())}>{t('확인', 'Check')}</Button>
-
-  return (
-    <Dialog title={t('프로젝트 등록', 'Add project')} ui="연구 등록" wide onClose={onClose} footer={<>
-      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
-      {primary}
-    </>}>
-      {sandbox && <div className="notes err">{t('지금은 ', 'This is ')}<b>{t('개발용 예제 모드', 'sample mode for development')}</b>{t('입니다. 여기서 등록하면 저장소에 workbench/는 실제로 생기지만, 등록 기록은 .sandbox/ 설정에만 남아 실사용 앱에는 나오지 않습니다. 실제 연구는 실사용 모드(주소 :5174)에서 등록하세요.', '. Adding here really creates workbench/ in the repository, but the record stays only in the .sandbox/ settings and does not appear in the real app. Add real projects in the real app (port :5174).')}</div>}
-      {ins ? (
-        <div className="reg-chosen" data-ui="등록할 폴더">
-          <span className="muted">{t('등록할 폴더', 'Folder to add')}</span>
-          <span className="mono reg-path">{ins.path}</span>
-          <TextButton type="button" onClick={back}>{t('다시 고르기', 'Choose again')}</TextButton>
-        </div>
-      ) : <>
-        <Segmented className="reg-way" role="radiogroup" aria-label={t('등록 방법', 'How to add')} data-ui="등록 방법 고르기">
-          <button role="radio" aria-checked={way === 'new'} className={way === 'new' ? 'on' : ''} onClick={() => { setWay('new'); setError(null) }}>{t('새로 만들기', 'Start new')}</button>
-          <button role="radio" aria-checked={way === 'github'} className={way === 'github' ? 'on' : ''} onClick={() => { setWay('github'); setError(null) }}>{t('GitHub에서', 'From GitHub')}</button>
-          <button role="radio" aria-checked={way === 'folder'} className={way === 'folder' ? 'on' : ''} onClick={() => { setWay('folder'); setError(null) }}>{t('이 컴퓨터 폴더', 'Folder on this computer')}</button>
-        </Segmented>
-        {way === 'new' ? <>
-          <label className="field" data-ui="새 프로젝트 제목"><span>{t('프로젝트 제목', 'Project title')}</span>
-            <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('예: 그래프 색칠 문제', 'For example: Graph coloring')}
-              onKeyDown={(e) => enter(e, canMake, () => void make())} />
-          </label>
-          <label className="field"><span>{t('연구 목표 한 문장 (선택)', 'Project goal in one sentence (optional)')}</span><input value={question} onChange={(e) => setQuestion(e.target.value)} /></label>
-          <div className="field" data-ui="태그 고르기"><span>{t('성격과 분야 — 홈에서 성격으로 거릅니다', 'Kind and fields: Home filters by kind')}</span>
-            <ProjectProfileFields kind={kind} fields={fields} all={all}
-              onChange={(p) => { if (p.kind) setKind(p.kind); if (p.fields) setFields(p.fields) }} />
-          </div>
-          <label className="field" data-ui="만들 곳"><span>{t('만들 곳 — 이 안에 제목 이름의 폴더가 생깁니다', 'Location: a folder named after the title is created inside')}</span>
-            <span className="reg-pathrow"><input className="mono" value={parent} onChange={(e) => setParent(e.target.value)} />{finderBtn(parent, setParent)}</span>
-          </label>
-          <p className="muted reg-hint">{t('GitHub 계정이 없어도 됩니다. 노트와 기록은 이 폴더에 평범한 파일로 남습니다. 폴더를 git 저장소로 시작해 두므로 나중에 GitHub에 올릴 수 있습니다.', 'No GitHub account needed. Notes and records stay in this folder as plain files. The folder starts as a git repository, so you can put it on GitHub later.')}</p>
-        </> : way === 'github' ? <>
-          {repos === null && <p className="muted reg-hint">{t('GitHub 저장소 목록을 읽는 중…', 'Loading GitHub repositories…')}</p>}
-          {repos?.ok && <>
-            <label className="reg-search" data-ui="저장소 찾기">
-              <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('저장소 이름으로 찾기', 'Search by repository name')} aria-label={t('저장소 찾기', 'Search repositories')} />
-              <span className="muted">{t(`${shown.length}개`, `${shown.length}`)}</span>
-            </label>
-            <div className="repo-list" data-ui="GitHub 저장소 목록">
-              {shown.length === 0
-                ? <Empty className="reg-empty">{query ? t('찾는 이름의 저장소가 없습니다.', 'No repository with that name.') : t('GitHub 계정에 저장소가 없습니다.', 'The GitHub account has no repositories.')}</Empty>
-                : shown.map((r) => <RepoRow key={r.url} r={r} picked={picked?.url === r.url} onPick={() => pick(r)} />)}
-            </div>
-          </>}
-          {repos && !repos.ok && <p className="muted reg-hint" data-ui="목록 안내">{repos.reason} <TextButton onClick={() => go({ page: 'account' })}>{t('계정', 'Account')}</TextButton>{t('에서 「GitHub로 로그인」을 하면 내 저장소 목록이 보입니다. 지금은 아래에 주소를 붙여 넣으세요.', ': "Sign in with GitHub" shows your repositories here. For now, paste the address below.')}</p>}
-          <label className="field" data-ui="GitHub 주소"><span>{repos?.ok ? t('목록에 없으면 GitHub 주소 붙여 넣기', 'Not in the list? Paste the GitHub address') : t('GitHub 주소', 'GitHub address')}</span>
-            <input className="mono" value={url} placeholder={t('https://github.com/이름/저장소', 'https://github.com/name/repo')} autoFocus={!!repos && !repos.ok}
-              onChange={(e) => { setUrl(e.target.value); setPicked(null) }}
-              onKeyDown={(e) => enter(e, canClone, () => void clone())} />
-          </label>
-          {cloneSource && <>
-            <label className="field" data-ui="받을 폴더"><span>{t('받을 폴더 — 이 안에 저장소 이름의 폴더가 생깁니다', 'Clone into: a folder named after the repository is created inside')}</span>
-              <span className="reg-pathrow"><input className="mono" value={parent} onChange={(e) => setParent(e.target.value)} />{finderBtn(parent, setParent)}</span>
-            </label>
-            <p className="muted reg-hint">{t('이 컴퓨터로 받아 온(git clone) 뒤 그 폴더를 등록합니다. 비공개 저장소도 이 컴퓨터의 GitHub 로그인을 그대로 씁니다.', "Clones to this computer (git clone) and then adds that folder. Private repositories use this computer's GitHub login.")}</p>
-          </>}
-        </> : <>
-          <label className="field"><span>{t('연구 저장소 폴더 (절대 경로)', 'Project repository folder (absolute path)')}</span>
-            <span className="reg-pathrow"><input autoFocus className="mono" value={path} placeholder="/Users/…/GitHub/my-research"
-              onChange={(e) => setPath(e.target.value)}
-              onKeyDown={(e) => enter(e, !!path.trim(), () => void inspect(path.trim()))} />
-              {finderBtn(path, (p) => { setPath(p); void inspect(p) })}</span>
-          </label>
-          <p className="muted reg-hint">{t(`폴더를 고르면 바로 확인합니다. 저장소는 옮기지 않고 경로만 이 컴퓨터의 설정에 기록합니다.`, "Choosing a folder checks it right away. The repository is not moved; only its path is saved in this computer's settings.")}</p>
-        </>}
-      </>}
-      {ins && ins.errors.length > 0 && <div className="notes err"><ul>{ins.errors.map((e) => <li key={e}>{e}</li>)}</ul></div>}
-      {ins && ins.warnings.length > 0 && <div className="notes warn"><ul>{ins.warnings.map((e) => <li key={e}>{e}</li>)}</ul></div>}
-      {ins && ins.errors.length === 0 && (
-        <div className="field" data-ui="태그 고르기"><span>{t('성격과 분야 — 홈에서 성격으로 거릅니다', 'Kind and fields: Home filters by kind')}</span>
-          <ProjectProfileFields kind={kind} fields={fields} all={all}
-            onChange={(p) => { if (p.kind) setKind(p.kind); if (p.fields) setFields(p.fields) }} />
-        </div>
-      )}
-      {ins && ins.errors.length === 0 && !ins.hasWorkbench && <>
-        <label className="check"><input type="checkbox" checked={create} onChange={(e) => setCreate(e.target.checked)} />
-          <span>{t('이 저장소 안에 ', 'Create a ')}<code>workbench/</code>{t(' 폴더를 만듭니다. 저장소의 다른 파일은 건드리지 않습니다.', ' folder in this repository. Other files in the repository are not touched.')}</span></label>
-        {create && <>
-          <label className="field"><span>{t('연구 제목', 'Project title')}</span><input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-          <label className="field"><span>{t('연구 목표 한 문장 (선택)', 'Project goal in one sentence (optional)')}</span><input value={question} onChange={(e) => setQuestion(e.target.value)} /></label>
-          <PreamblePicker
-            library={library.preambles}
-            repo={ins.repoPreambles.map((f) => ({ file: f, ...(ins.repoPreambleDetails[f] ?? { commands: [], environments: [] }) }))}
-            libPicked={libPicked} repoPicked={repoPicked}
-            onToggleLib={(n) => toggle(libPicked, setLibPicked, n)}
-            onToggleRepo={(f) => toggle(repoPicked, setRepoPicked, f)} />
-        </>}
-      </>}
-      {error && <p className="error-text">{error}</p>}
-      {/* 등록 길을 고르는 첫 화면 맨 아래: 다시 등록하기 전에 뺀 것을 설정째 되돌릴 수 있게 (12/2) */}
-      {!ins && <RecentlyRemoved onRestored={onRegistered} />}
-    </Dialog>
+  // ---------- 폴더 줄 ----------
+  const item = {
+    parent: { label: t('저장 위치 바꾸기…', 'Change where it is saved…'), ui: '저장 위치 바꾸기', onClick: () => void finder('parent') },
+    pick: { label: src.kind === 'folder' && !src.repo ? t('다른 폴더 고르기…', 'Choose another folder…') : t('이 컴퓨터 폴더 고르기…', 'Choose a folder on this computer…'), ui: '이 컴퓨터 폴더 고르기', onClick: () => void finder('pick') },
+    repo: { label: src.kind === 'repo' || (src.kind === 'folder' && src.repo) ? t('다른 저장소 고르기…', 'Choose another repository…') : t('GitHub 저장소 고르기…', 'Choose a GitHub repository…'), ui: 'GitHub 저장소 고르기', onClick: () => setOver('repo') },
+    fresh: { label: t('새 폴더로 만들기', 'Make a new folder'), ui: '새 폴더로 만들기', onClick: () => move({ kind: 'new' }) },
+  } satisfies Record<string, MoreItem>
+  const fromRepo = src.kind === 'repo' || (src.kind === 'folder' && !!src.repo)
+  const items: MoreItem[] = src.kind === 'new'
+    ? [item.parent, item.pick, item.repo, ...(removed.length ? [{ label: t('제거한 프로젝트 되돌리기…', 'Restore a removed project…'), ui: '제거한 프로젝트 되돌리기', divider: true, onClick: () => setOver('removed') }] : [])]
+    : fromRepo ? [item.repo, item.pick, item.fresh] : [item.pick, item.repo, item.fresh]
+  const row = src.kind === 'new'
+    ? { name: d.title.trim() || t('제목과 같은 이름', 'Same name as the title'), desc: parent ? t(`만들 때 ${short(parent)}에 새 폴더로 만듭니다`, `A new folder is made in ${short(parent)} when you create the project`) : t('만들 때 새 폴더로 만듭니다', 'A new folder is made when you create the project') }
+    : src.kind === 'repo'
+      ? { name: src.repo, desc: ((at: string) => run === 'wait' ? t(`${at}에 받는 중입니다`, `Cloning into ${at}`) : found ? t(`이미 이 앱의 프로젝트입니다. ${at}에 받아 내용 그대로 엽니다`, `Already a project of this app. It is cloned into ${at} and opened as it is`) : t(`만들 때 ${at}에 받습니다`, `Cloned into ${at} when you create the project`))(`${short(src.parent)}/${nameOf(src.repo)}`) }
+      : { name: src.repo ?? nameOf(src.ins.path), desc: ((at: string) => found ? t(`이미 이 앱의 프로젝트입니다. ${at}에 있는 내용 그대로 엽니다`, `Already a project of this app. ${at} is opened as it is`) : src.repo ? t(`이미 있는 ${at} 폴더를 씁니다`, `Uses the ${at} folder already here`) : t(`${at} · 있던 파일은 그대로 두고 workbench/ 폴더만 더합니다`, `${at} · Existing files stay; only a workbench/ folder is added`))(short(src.ins.path)) }
+  const folder = (
+    <div className="np-fold" data-ui="프로젝트 폴더">
+      <span className="np-label">{t('폴더', 'Folder')}</span>
+      {typed
+        ? <AddRow ui="폴더 경로 적기" label="" error={error || undefined}>
+          <input className="mono" autoFocus value={typed.text} aria-label={typed.what === 'pick' ? t('폴더 경로', 'Folder path') : t('저장 위치', 'Where to save')} placeholder="/Users/…/my-project" onChange={(e) => setTyped({ ...typed, text: e.target.value })} onKeyDown={(e) => enter(e, !!typed.text.trim(), () => settle(typed.what, typed.text.trim()))} />
+          <Button sm disabled={!typed.text.trim()} onClick={() => settle(typed.what, typed.text.trim())}>{t('확인', 'OK')}</Button>
+          <Button sm onClick={() => { setTyped(undefined); setError('') }}>{t('취소', 'Cancel')}</Button>
+        </AddRow>
+        : <div className="set-rows low"><LowSetRow ui="폴더 줄" item={row.name} icon={<FolderIcon open={false} />} name={row.name} desc={row.desc}>
+          <MoreMenu small tip={t('폴더 더 보기', 'More folder options')} ui="폴더 더 보기" disabled={busy || choosing} items={items} />
+        </LowSetRow></div>}
+    </div>
   )
+
+  // ---------- 화면 ----------
+  const next = async () => {
+    // 적고 「확인」을 누르지 않은 폴더 경로도 쓴다. 전에는 말없이 버리고 새 폴더를 만들었다
+    const path = typed?.text.trim()
+    if (typed && path) {
+      if (typed.what === 'pick') { setChoosing(true); const ok = await pick(path); setChoosing(false); if (!ok) return } else settle('parent', path)
+      if (tutorial) return // 바뀐 폴더 줄을 보고 「만들기」를 누른다
+    }
+    if (tutorial || found) void make(); else { setTyped(undefined); set({ step: 2 }) }
+  }
+  const preview: ResearchListItem = { id: 'new', path: '', tags: [], available: true, state: 'active', rail: false, title: shown.title.trim() || t('제목', 'Title'), kind: shown.kind, ...(shown.kindName && { kindName: shown.kindName }), fields: shown.fields }
+  const basics = (
+    <div className={cx('np-basic', !!found && 'fixed')}>
+      <dl className="np-form">
+        <dt>{t('제목', 'Title')}</dt>
+        <dd className="np-count"><input autoFocus className="td-in" value={shown.title} disabled={!!found} data-ui="새 프로젝트 제목" aria-label={t('제목', 'Title')} placeholder={t('예: 조선 후기 대외 무역', 'For example: Trade in the late Joseon period')} onChange={(e) => set({ title: e.target.value })} onKeyDown={(e) => enter(e, can, () => void next())} />
+          {!found && <Near n={charCount(d.title)} max={LIMITS.title} />}</dd>
+        <dt>{t('짧은 설명', 'Short description')}</dt>
+        <dd className="np-count np-line"><ListArea className="td-in" value={shown.summary} disabled={!!found} data-ui="새 프로젝트 짧은 설명" aria-label={t('짧은 설명', 'Short description')} placeholder={t('선택 · 카드에 보입니다', 'Optional · shown on the card')} onText={(v) => set({ summary: v.replace(/\s*\n\s*/g, ' ') })} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault() }} />
+          {!found && <Near n={charCount(d.summary)} max={PROJECT_SUMMARY_MAX} />}</dd>
+        <dt>{t('유형', 'Type')}</dt>
+        <dd><KindPick value={kindId({ kind: shown.kind, kindName: found ? shown.kindName : builtInKind(d.kind) ? undefined : d.kind }, kinds)} name={kindName(shown)} disabled={!!found} onChange={(kind) => set({ kind })} /></dd>
+        <dt>{t('분야', 'Fields')}</dt>
+        <dd><ProjectFields fields={shown.fields} all={all} disabled={!!found} onChange={(fields) => set({ fields })} /></dd>
+      </dl>
+      <div className="np-side">
+        <div className="td-card"><ProjectCard preview pc={pc} r={preview} question={shown.summary} image={shown.image || undefined} last={Date.now()} /></div>
+        <div className="np-look" role="group" aria-label={t('카드 그림과 색', 'Card image and color')}>
+          <span className="np-label">{t('그림 (선택)', 'Image (optional)')}</span>
+          {found ? <span className="muted">{t('프로젝트를 열면 보입니다', 'Shown when the project opens')}</span>
+            : d.image ? <CardImageField value={d.image} name={d.imageFile?.name} ui="새 프로젝트 카드 그림" onOpen={() => setOver('image')} onChange={() => set({ image: '', imageFile: undefined })} />
+            : <PickChip data-ui="새 프로젝트 카드 그림" onClick={() => setOver('image')}>{t('＋ 그림 추가', '＋ Add image')}</PickChip>}
+          <span className="np-label">{t('색', 'Color')}</span>
+          <span className="td-sws" role="radiogroup" aria-label={t('프로젝트 색', 'Project color')} data-ui="프로젝트 색">
+            {colors.map((c) => { const on = PROJECT_COLOR_HEX[c] === pc; return (
+              <button key={c} type="button" role="radio" aria-checked={on} disabled={!!found} className={cx('td-sw solid', on && 'on')} style={{ ['--sw' as string]: PROJECT_COLOR_HEX[c] }} title={on && !color ? t(`${PROJECT_COLOR_LABEL[c]} (자동)`, `${PROJECT_COLOR_LABEL[c]} (auto)`) : PROJECT_COLOR_LABEL[c]}
+                aria-label={`${t('프로젝트 색', 'Project color')}: ${PROJECT_COLOR_LABEL[c]}`} onClick={() => set({ color: c })} />
+            ) })}
+            {!found && d.color && <TextButton sm title={t('다른 프로젝트와 겹치지 않는 색', 'A color no other project uses')} onClick={() => set({ color: null })}>{t('자동', 'Auto')}</TextButton>}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+  const step = found ? 1 : d.step
+  const repoName = src.kind === 'new' ? '' : src.repo ?? ''
+  const notice: ReactNode = run === 'wait'
+    ? <div className="notes np-run" role="status" data-ui="받는 중 안내"><span>{t(`${repoName} 저장소를 받는 중입니다. 다 받으면 프로젝트가 열립니다`, `Cloning ${repoName}. The project opens when it is done`)}</span></div>
+    : run === 'fail' && <div className="notes err np-run" role="alert" data-ui="받지 못함 안내"><span title={why || undefined}>{error}</span>
+      {step !== 1 && <Button sm onClick={() => { setRun(undefined); setError(''); set({ step: 1 }) }}>{t('폴더 바꾸기', 'Change folder')}</Button>}</div>
+  const wait = run === 'wait' ? t('받는 중…', 'Cloning…') : run === 'make' ? (found ? t('여는 중…', 'Opening…') : t('만드는 중…', 'Creating…')) : null
+  const cancel = <Button disabled={run === 'make'} onClick={close}>{t('취소', 'Cancel')}</Button>
+  const footer = found ? <>{cancel}<Button primary data-ui="프로젝트 열기" disabled={!can} onClick={() => void make()}>{wait ?? t('프로젝트 열기', 'Open project')}</Button></>
+    : step === 1 ? <>{cancel}{tutorial
+      ? <Button primary data-ui="만들기" disabled={!can} onClick={() => void make()}>{wait ?? t('만들기', 'Create')}</Button>
+      : <Button primary data-ui="다음" disabled={!can} onClick={() => void next()}>{t('다음', 'Next')}</Button>}</>
+    : <>
+      {step === 2 && <Button className="np-left" data-ui="고급 설정" disabled={busy || handoff.pending} onClick={() => set({ step: 3 })}>{t('고급 설정', 'Advanced')}</Button>}
+      <Button data-ui="뒤로" disabled={busy} onClick={() => set({ step: step === 3 ? 2 : 1 })}>{t('뒤로', 'Back')}</Button>
+      {single
+        ? <Button primary data-ui="만들기" disabled={!can} onClick={() => void make()}>{wait ?? t('만들기', 'Create')}</Button>
+        : <>
+          <Button data-ui="바로 만들기" disabled={!can} onClick={() => void make()}>{t('바로 만들기', 'Create')}</Button>
+          <Button primary data-ui="에이전트와 만들기" disabled={!can} onClick={() => void make('agent')}>{wait ?? t('에이전트와 만들기', 'Create with the agent')}</Button>
+        </>}
+    </>
+  const name = found ? t('이미 있는 프로젝트', 'Existing project') : step === 1 ? t('기본 정보', 'Basics') : step === 2 ? t('시작 준비', 'Getting ready') : t('고급 설정', 'Advanced')
+  const sub = sandbox ? <span title={t('예제 모드에서 만든 프로젝트는 예제 설정에만 남고, 쓰는 앱에는 나오지 않습니다', 'Projects made in sample mode stay in the sample settings and do not appear in the real app')}>{t(`${name} · 예제 모드`, `${name} · Sample mode`)}</span> : name
+  const warnings = src.kind === 'folder' && !found && !errors.length ? src.ins.warnings : []
+  return <>
+    <Dialog title={t('새 프로젝트', 'New project')} ui="연구 등록" className={cx('topic-dialog np-dialog', `np-step-${step}`)} band={{ pc, sub }} onClose={close} footer={footer}>
+      {notice}
+      <fieldset className="np-body" disabled={busy}>
+        {step === 1 ? <>
+          {basics}
+          {folder}
+          {(errors.length > 0 || warnings.length > 0) && <div className={`notes ${errors.length ? 'err' : 'warn'}`}><ul>{(errors.length ? errors : warnings).map((e) => <li key={e}>{e}</li>)}</ul></div>}
+        </> : step === 2 ? <NewProjectStart review={handoff.notice} draft={handoff.value !== undefined} about={handoff.value ?? d.about} materials={d.materials} disabled={busy} onAbout={handoff.onChange} onMaterials={(materials) => set({ materials })} />
+          : <NewProjectAdvanced d={d} disabled={busy} set={set} />}
+      </fieldset>
+      {error && !typed && run !== 'fail' && <p className="error-text reg-hint" role="alert">{error}</p>}
+    </Dialog>
+    {over === 'repo' && <RepoPick pc={pc} parent={src.kind === 'repo' ? src.parent : d.parent} home={home} onClose={() => setOver(undefined)} onPick={(s) => move(s, foundIn(s) || s.kind === 'new' ? '' : nameOf(s.repo ?? ''))} />}
+    {over === 'image' && <CardImagePicker rid="" project={d.title.trim() || t('새 프로젝트', 'New project')} pc={pc} value={d.image} onClose={() => setOver(undefined)} onChange={(image) => set({ image, imageFile: undefined })}
+      onFile={(file) => set({ imageFile: file, image: `${URL.createObjectURL(file)}${/\.pdf$/i.test(file.name) ? '#pdf' : ''}` })} />}
+    {over === 'removed' && <Dialog title={t('제거한 프로젝트 되돌리기', 'Restore a removed project')} ui="제거한 프로젝트" onClose={() => setOver(undefined)} footer={<Button onClick={() => setOver(undefined)}>{t('닫기', 'Close')}</Button>}><RecentlyRemoved onRestored={(id) => onRegistered(id)} /></Dialog>}
+  </>
 }

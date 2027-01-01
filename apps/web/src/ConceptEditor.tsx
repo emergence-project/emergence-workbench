@@ -1,3 +1,4 @@
+import { useNoteVoice } from './VoiceInput'
 import { startCompletion } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
@@ -5,6 +6,7 @@ import { Compartment, EditorState, Prec } from '@codemirror/state'
 import { Decoration, EditorView, highlightActiveLine, keymap, placeholder } from '@codemirror/view'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { conceptCommands, type Command } from './conceptCommands'
+import { summaryHint } from './conceptSummary'
 import { livePreview, macrosFacet, notePreviewFacet, sourceHighlight } from './conceptLive'
 import { replaceSpec } from './editorReplace'
 import { mathZones } from './mathZones'
@@ -12,6 +14,7 @@ import type { Around } from './notePreview'
 import { continueListItem, indentListItem, outdentListItem } from './conceptLists'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
 import { NoteMarkdown } from './NoteMarkdown'
+import { summaryPlace } from '@rw/core'
 import { RecordContext, useRecordContext } from './RecordContext'
 import { findRecordRange, selectionAnchor } from './recordAnchors'
 import { readRecordSelection } from './recordMarks'
@@ -19,6 +22,10 @@ import { recordMarkLook, recordRevealRange } from './recordHelpers'
 import { keepLineBreaks } from './lineBreaks'
 import { openNote, placeInsert } from './noteInsert'
 import { t } from './i18n'
+import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_SCOPE } from './api'
+import { Button } from './parts/Button'
+import { pastesText, addPictures, pictureTypes, type PendingPicture } from './notePictures'
 
 /**
  * 개념노트 본문 고치기 (3단계 편집기).
@@ -29,7 +36,7 @@ import { t } from './i18n'
  */
 type Mode = 'live' | 'split' | 'source'
 
-export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('정의부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with the definition. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, noteTitle, at, replace, around, caret }: {
+export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('한두 문장 요약부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with a one or two sentence summary. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, sharedPictures, noteTitle, at, replace, around, caret, summary = false }: {
   initial: string; options: RenderOptions; onSave(body: string): void; onCancel(dirty: boolean): void
   /**
    * 보기는 노트 머리줄이 가진다 (10/10 노트 화면 틀): 원문(source) · 원문과 미리보기(split) · 미리보기(live, 커서가 있는 줄만 원문).
@@ -56,23 +63,41 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   around?: Around
   /** 처음에 커서를 둘 곳: 화면의 점, 글의 끝, 'none'은 커서를 받지 않는다. 빼면 글의 처음. 화면을 스크롤하지 않는다 */
   caret?: { x: number; y: number } | 'end' | 'none'
+  /** 개념노트 전체를 고칠 때: 빈 요약 자리에 흐린 안내를 보이고 커서를 그 자리에 둔다 */
+  summary?: boolean
   /**
    * 바깥(에이전트나 다른 편집기)에서 바뀐 본문을 편집기에 넣는 함수를 받을 곳. 저장하지 않은 고침이 없을 때만 부른다.
    * 달라진 부분만 바꿔 커서를 지키고, 되돌리기에는 넣지 않는다
    */
   replace?: React.RefObject<((body: string) => void) | null>
   /** 프로젝트 노트: [@ 인용 찾기가 이 프로젝트 bib의 키도 함께 보인다 */
+  sharedPictures?: boolean
   rid?: string
 }) {
   const host = useRef<HTMLDivElement>(null)
   const preview = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  const voice = useNoteVoice(view, JSON.stringify([rid, doc, label]))
   const parts = useRef({ mode: new Compartment(), macros: new Compartment(), note: new Compartment(), records: new Compartment() })
   const records = useRecordContext()
   const recordsRef = useRef(records)
   recordsRef.current = records
   const [text, setText] = useState(initial)
   const [shown, setShown] = useState(initial)
+  const scope = sharedPictures || rid === LIBRARY_RID ? LIBRARY_SCOPE : rid
+  const input = useRef<HTMLInputElement>(null)
+  const pending = useRef(new Set<PendingPicture>())
+  const [uploading, setUploading] = useState(0)
+  const add = (v: EditorView, files: File[], at = v.state.selection.main.head) => {
+    if (!scope || !files.length) return
+    const point = { at }
+    pending.current.add(point)
+    setUploading(pending.current.size)
+    void addPictures(v, scope, files, point, () => view.current === v).finally(() => {
+      pending.current.delete(point)
+      if (view.current === v) setUploading(pending.current.size)
+    })
+  }
   const cb = useRef({ onSave, onCancel, initial, onChange })
   cb.current = { onSave, onCancel, initial, onChange }
 
@@ -96,6 +121,29 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
         doc: initial,
         extensions: [
           highlightActiveLine(),
+          ...(scope ? [Prec.highest(EditorView.domEventHandlers({
+            dragover(e) {
+              if (!e.dataTransfer?.types.includes('Files')) return false
+              e.preventDefault()
+              e.dataTransfer.dropEffect = 'copy'
+              return true
+            },
+            drop(e, editor) {
+              if (!e.dataTransfer?.files.length) return false
+              e.preventDefault()
+              const at = editor.posAtCoords({ x: e.clientX, y: e.clientY }, false)
+              editor.dispatch({ selection: { anchor: at } })
+              editor.focus()
+              add(editor, [...e.dataTransfer.files], at)
+              return true
+            },
+            paste(e, editor) {
+              if (!e.clipboardData?.files.length || pastesText(e.clipboardData)) return false
+              e.preventDefault()
+              add(editor, [...e.clipboardData.files])
+              return true
+            },
+          }))] : []),
           history(),
           // markdown()의 Enter(목록 잇기)보다 앞에 둔다: 목록은 코멘트 입력란과 같은 규칙으로. 자동 완성의 Enter(highest)는 그대로 먼저
           Prec.high(keymap.of([{ key: 'Enter', run: continueListItem }])),
@@ -107,6 +155,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
           parts.current.note.of(notePreviewFacet.of(notePreview ? { options, asset, title: noteTitle, around } : undefined)),
           parts.current.records.of([]),
           placeholder(hint),
+          summary ? summaryHint() : [],
           keymap.of([
             { key: 'Mod-s', preventDefault: true, run: (view) => { cb.current.onSave(keepLineBreaks(view.state.doc.toString(), cb.current.initial)); return true } },
             { key: 'Mod-k', preventDefault: true, run: startCompletion },
@@ -132,7 +181,8 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
             },
           }),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) { const t = keepLineBreaks(u.state.doc.toString(), cb.current.initial); setText(t); cb.current.onChange?.(t) }
+            if (u.docChanged) for (const point of pending.current) point.at = u.changes.mapPos(point.at, -1)
+            if (u.docChanged) { voice.clear(); const t = keepLineBreaks(u.state.doc.toString(), cb.current.initial); setText(t); cb.current.onChange?.(t) }
             if (u.selectionSet) selected(u.view)
           }),
         ],
@@ -145,6 +195,8 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
       v.focus()
     }) : 0
     if (!caret) v.focus()
+    const blank = summary && !at ? summaryPlace(initial) : -1
+    if (blank >= 0) v.dispatch({ selection: { anchor: blank } })
     if (at) { const to = Math.min(at, v.state.doc.length); v.dispatch({ selection: { anchor: to }, effects: EditorView.scrollIntoView(to, { y: 'start', yMargin: 40 }) }) }
     const note = rid && doc ? openNote({
       rid, file: doc, visible: () => v.dom.getClientRects().length > 0,
@@ -211,10 +263,23 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   }
   return (
     <div className={`cn-edit ${mode === 'live' ? 'cn-edit-live' : mode === 'split' ? 'cn-edit-split' : 'cn-edit-source'}${notePreview ? ' md-note-preview' : ''}`} data-ui="개념노트 편집기">
+      {voice.panel}
+      {(scope || voice.mic) && <div className="cn-picture-tools">
+        {voice.mic}
+        {scope && <>
+        <Button type="button" sm data-ui="노트 그림 삽입" onClick={() => input.current?.click()}>{t('그림 삽입', 'Insert image')}</Button>
+        <input ref={input} type="file" multiple hidden accept={pictureTypes} onChange={e => {
+          if (view.current && e.target.files?.length) { view.current.focus(); add(view.current, [...e.target.files]) }
+          e.target.value = ''
+        }} />
+        <span className="muted" role="status">{uploading ? t('그림 저장 중…', 'Saving images…') : t('파일을 본문에 놓거나 복사한 그림을 붙여넣으세요.', 'Drop files into the text or paste a copied image.')}</span>
+        </>}
+      </div>}
       <div className="cn-edit-panes">
         <div className="cn-edit-src" ref={host} />
         {mode === 'split' && <div ref={preview} className="cn-edit-preview page-body cn-body" onMouseUp={selectPreview} onKeyUp={(event) => { if (event.key === 'Shift' || event.shiftKey) selectPreview() }}><RecordContext.Provider value={previewRecords}>{notePreview ? <NoteMarkdown text={shown} options={options} asset={asset} title={noteTitle} /> : <ObsidianMarkdown text={shown} options={options} />}</RecordContext.Provider></div>}
       </div>
+      {voice.result}
     </div>
   )
 }

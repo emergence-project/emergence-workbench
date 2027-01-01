@@ -9,6 +9,7 @@ import { Icon } from './icons'
 import { MemoText } from './memo'
 import { Mockups } from './Mockups'
 import { qk } from './queries'
+import type { RowChat } from './rowChat'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { secondsName } from './WorkLog'
@@ -20,8 +21,11 @@ import { useAgentEdits } from './projectQueries'
 import { LIBRARY_SCOPE } from './SuggestionReview'
 import { ReviewButton, ReviewCard } from './AgentReview'
 import { MovedNote } from './AgentMoved'
+import { ScreenCard } from './AgentScreenCard'
 import { CentralBoardButton } from './CentralChat'
-import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
+import { HostWho, hostWhoAt, MemberItem, RoomItem, RoomManage, SaidInRoom, useRoom, VerdictLog } from './CentralRoom'
+import { useNarrow } from './phoneLayout'
+import { Dialog } from './parts/Dialog'
 import { useCloudLift } from './CloudChat'
 import { DebateBrought, DebateEnd, DebateLine, DebateMember } from './Debate'
 import { TRUST_NAME, type Fill } from './ChatComposer'
@@ -47,6 +51,7 @@ import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProject
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
 import { SettingCard, SettingCardSpot, settingCardPending } from './AgentSettingCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
+import { StudyLine } from './StudyTalkLine'
 import { TaskCard, TaskCardSpot, taskCardPending } from './AgentTaskCard'
 import { CanonCard, CanonCardSpot, canonCardPending } from './AgentCanonCard'
 import { TopicCard, TopicCardSpot, topicCardPending } from './AgentTopicCard'
@@ -109,7 +114,7 @@ export function TodoBar({ todos }: { todos: Todo[] }) {
 }
 
 /** 노트 고침: 대화 안에는 한 줄(무엇을 · +n −n), 바뀐 곳은 오른쪽 칸과 수정 검토에서 */
-function EditLine({ chat, it, onChanges }: { chat: Chat; it: Extract<ChatItem, { kind: 'edit' }>; onChanges?(): void }) {
+function EditLine({ chat, it, onChanges }: { chat: RowChat; it: Extract<ChatItem, { kind: 'edit' }>; onChanges?(): void }) {
   // 오른쪽 사이드바의 대화에서는 고친 곳을 이 줄 아래에 펼쳐 그 자리에서 검토한다 (10/28 사용자 정정: 페이지를 옮기지 않고)
   const [open, setOpen] = useState(false)
   const inline = !onChanges && chat.rid !== APP_RID
@@ -157,7 +162,7 @@ export function CutCommand({ it }: { it: Extract<ChatItem, { kind: 'interrupted'
   return <><ToolName tool={it.tool} /><span>{t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')} · <code>{it.command}</code></span></>
 }
 
-export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, onPass }: { chat: Chat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; docked?: boolean; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
+export function ItemView({ chat, it, who, lastReview = false, docked, onError, onChanges, onRewind, onPass }: { chat: RowChat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; lastReview?: boolean; docked?: boolean; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
   const when = new Date(it.at).toLocaleString()
   switch (it.kind) {
     // 중앙을 저절로 깨운 알림은 옅은 한 줄 (11/19: 진행은 작업 현황에서 보고, 대화에는 짧게)
@@ -169,7 +174,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
       </li>
     ) : (() => {
       const said = <>
-        <MemoText text={it.text} />
+        {chat.rid === CENTRAL_RID ? <SaidInRoom text={it.text} /> : <MemoText text={it.text} />}
         <AttachChips chat={chat.id} attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
         {it.point && onRewind && !isLive(chat.state) && (
           <IconButton sm muted className="ac-rewind" data-ui="여기로 되돌리기" data-tip={t('여기로 되돌리기', 'Rewind to here')} aria-label={t('여기로 되돌리기', 'Rewind to here')} onClick={() => onRewind(it.point!)}>{Icon.revert}</IconButton>
@@ -205,6 +210,8 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'canon': return docked && canonCardPending(it) ? <CanonCardSpot it={it} /> : <CanonCard chat={chat.id} it={it} />
     case 'newtask': return docked && taskCardPending(it) ? <TaskCardSpot it={it} /> : <TaskCard chat={chat} it={it} />
     case 'setting': return docked && settingCardPending(it) ? <SettingCardSpot it={it} /> : <SettingCard chat={chat} it={it} onError={onError} />
+    case 'study': return <StudyLine chat={chat.id} it={it} />
+    case 'screen': return <li className="ac-text" data-ui="조립한 카드 줄" title={when}><ScreenCard chat={chat.id} it={it} /></li>
     case 'moved': return <MovedNote chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return it.small ? <SmallEditLine chat={chat} it={it} onChanges={onChanges} /> : <EditLine chat={chat} it={it} onChanges={onChanges} />
@@ -223,7 +230,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
       </li>
     )
     case 'usage': return <UsageCard it={it} title={when} />
-    case 'review': return <ReviewCard chat={chat} it={it} onPass={onPass} onError={onError} />
+    case 'review': return <ReviewCard chat={chat} it={it} last={lastReview} onPass={onPass} onError={onError} />
     case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} onPass={onPass} />
     // 설정을 좁혀 이 대화의 권한도 좁힘 (12/1, 서버 agentTrustNarrow.ts): 옅은 한 줄
     case 'narrowed': return (
@@ -235,7 +242,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'compact': return (
       <li className="ac-note muted" data-ui="앞 내용 요약" title={when}>
         {it.auto ? t('앞 내용을 압축해 이어 갑니다', 'Compacted earlier messages to keep going') : t('앞 내용을 압축했습니다', 'Compacted earlier messages')}
-        {` · ${t('컨텍스트', 'Context')} ${tokensName(it.before)}${it.after !== undefined ? ` → ${tokensName(it.after)}` : ''}`}
+        {it.before > 0 && ` · ${t('컨텍스트', 'Context')} ${tokensName(it.before)}${it.after !== undefined ? ` → ${tokensName(it.after)}` : ''}`}
       </li>
     )
   }
@@ -336,12 +343,15 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
  */
 function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, onRemove, onRecord, onError }: { chat: Chat; live: boolean; onRename(): void; onArchive(v: boolean): void; onArchiveLater(on: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void; onError(m: string): void }) {
   const lift = useCloudLift(chat, onError)
+  // 좁은 화면과 폰에는 오른쪽 칸이 없다: 방의 사람 · 권한 · 초대를 창으로 연다
+  const room = useRoom(), narrow = useNarrow(), [manage, setManage] = useState(false)
   const archived = !!chat.archived, main = !!chat.main, central = chat.rid === CENTRAL_RID || main || !!chat.oldMain, blocked = freshBlocked(chat)
-  return <MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
+  return <><MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
     { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
     { label: t('링크 복사', 'Copy link'), ui: '대화 링크 복사', onClick: () => void copyChatLink(chat) },
     ...onRecord ? [{ label: t('기록으로 남기기', 'Keep as a record'), ui: '기록으로 남기기', onClick: onRecord }] : [],
     ...lift,
+    ...narrow && room && !archived && chat.rid === CENTRAL_RID ? [{ label: t('단체방 · 토론', 'Group room and debate'), ui: '단체방 창 열기', onClick: () => setManage(true) }] : [],
     ...central
       ? archived ? [] : [{ label: t('새로 시작', 'Start fresh'), ui: main ? '주 대화 새로 시작 메뉴' : '중앙 새로 시작 메뉴', disabled: !!blocked, tip: blocked ?? freshTip(chat), onClick: onFresh }]
       // 일하는 중이면 끝난 뒤에 보관하게 표시한다 (할 일 101)
@@ -349,6 +359,7 @@ function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, on
       : [{ label: archived ? t('보관함에서 복원', 'Restore') : t('보관함에 넣기', 'Archive'), onClick: () => onArchive(!archived) }],
     { label: t('삭제', 'Delete'), ui: '대화 지우기', danger: true, disabled: live || !archived, tip: !archived ? t('보관함에 넣은 대화만 지웁니다', 'Only archived conversations can be deleted') : undefined, onClick: onRemove },
   ]} />
+  {manage && <Dialog ui="단체방" title={t('단체방 · 토론', 'Group room and debate')} onClose={() => setManage(false)} footer={<Button onClick={() => setManage(false)}>{t('닫기', 'Close')}</Button>}><RoomManage chat={chat} /><VerdictLog /></Dialog>}</>
 }
 
 /** 입력란 위: 도는 동안 보낸 말 (다음 차례에 읽는다). 연필은 빼서 입력란으로, ×는 빼기 */

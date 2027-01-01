@@ -171,9 +171,15 @@ export function registerAgentCentral(app: FastifyInstance, chats: ProposeCardCha
   })
 
   /** 사용자가 중앙에게 말하기 (중앙이 없으면 연다) */
+  app.post('/api/agent-central/project-draft', replies(C.RecordDraft), async (req): Promise<C.RecordDraft> => {
+    screenOnly(req, { ...(device && { device }) })
+    return chats.draftProject(parseBody(C.ProjectHandoffBody, req.body))
+  })
+
   app.post('/api/agent-central/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     const b = parseBody(C.CentralMessageBody, req.body)
-    pickOk(req, chats.costlyPick({ rid: CENTRAL_RID }, b.start?.account), device)
+    if (b.tour) screenOnly(req, { ...(device && { device }) })
+    pickOk(req, chats.costlyPick({ rid: CENTRAL_RID, ...(b.start?.agent && { agent: b.start.agent }) }, b.start?.account), device)
     return { chat: chats.talk(b) }
   })
 

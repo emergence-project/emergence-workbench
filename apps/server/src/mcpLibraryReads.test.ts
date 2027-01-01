@@ -263,12 +263,28 @@ describe('study_chapter', () => {
     expect(isResearchWrite('study_chapter')).toBe(false)
   })
 
+  it('lists the outputs of a chapter apart from its readings (spec 181 C7)', async () => {
+    fs.writeFileSync(path.join(lib, 'study', 'veg.yaml'), YAML.stringify({ title: 'Vegetables', chapters: [{ title: 'Roots', read: [{ text: 'roots.csv', url: '#/r/demo/outputs/2026-12-01-roots', done: true }, 'Page 3'] }] }))
+    const { text } = await call('study_chapter', { plan: 'veg', chapter: 1 })
+    expect(text).toContain('## Read (0/1 done)\n- [ ] Page 3\n\n## Outputs made for this chapter (1)\n- roots.csv (project demo, output 2026-12-01-roots)')
+  })
+
   it('finds the plan by title and the chapter by words of its title', async () => {
     expect((await call('study_chapter', { plan: 'fruit course', chapter: 'common FRUIT' })).text).toContain('chapter 2 of 3')
     expect((await call('study_chapter', { plan: 'fruit', chapter: '1' })).text).toContain('chapter 1 of 3: Introduction')
     const two = await call('study_chapter', { plan: 'fruit', chapter: 'common' })
     expect(two.error).toBe(true)
     expect(two.text).toBe('2 chapters of fruit match "common". Pass one number:\n2. Common fruit (읽는 중)\n3. Common errors (아직)')
+  })
+
+  it('without a chapter it gives the topic description, references and own items first (spec 181 C11)', async () => {
+    fs.writeFileSync(path.join(lib, 'study', 'exam.yaml'), YAML.stringify({ title: 'Exam', summary: 'Fruit exam', due: { date: '2027-05-16', name: 'exam day' }, about: { goal: ['Pass'], agent: ['Ask before answering'] },
+      refs: [{ key: 'fruitBook2001', use: '주교재' }], do: ['Register'], chapters: [{ title: 'Peel', group: 'One' }] }))
+    expect((await call('study_chapter', { plan: 'exam' })).text).toBe([
+      'Study topic: Exam', 'Fruit exam', 'Finish by: 2027-05-16 (exam day)', 'Goal:', '- Pass', 'How to help (instructions for you):', '- Ask before answering',
+      '', '## References (1)', '- Doe 2001 (fruitBook2001: A Book of Fruit) · 주교재', '', '## Do (0/1 done)', '- [ ] Register',
+      '', 'Exam (exam): 1 chapters. Pass chapter to read one.', '1. One / Peel (아직)',
+    ].join('\n'))
   })
 
   it('without a chapter or a plan it lists what there is', async () => {

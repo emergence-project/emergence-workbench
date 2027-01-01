@@ -10,8 +10,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AUTO_SEND_MAX, CENTRAL_BRIEF, CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { FeedbackCardChats } from './agentFeedbackCardChats.js'
-import { MAIN_TASK } from './agentMainChat.js'
+import { mainTask } from './agentMainChat.js'
 import { RELAY_HEAD } from './agentRelay.js'
+import { SHARE_ROOT } from './agentShare.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { mergeGuard, type MergeRisk } from './highRisk.js'
 import { createMcpServer } from './mcp.js'
@@ -120,7 +121,7 @@ describe('중앙이 어느 대화에나 보내기', () => {
     chats.openMain(id)
     await vi.waitFor(() => expect(kids()).toHaveLength(4))
     await idle(chats, id)
-    expect(kids().filter((p) => p.includes(MAIN_TASK))).toHaveLength(1)
+    expect(kids().filter((p) => p.includes(mainTask('ko')))).toHaveLength(1)
     expect(chats.get(id).unopened).toBeUndefined()
   })
 
@@ -150,6 +151,21 @@ describe('중앙이 어느 대화에나 보내기', () => {
     }
     expect(() => chats.sendKid(c.id, '나')).toThrow(/중앙 대화 자신|itself/)
     expect(() => chats.sendKid('2026-12-26-00000000', '없음')).toThrow()
+  })
+
+  it('chat_read로 읽히는 다른 컴퓨터의 대화에는 「없음」이 아니라 까닭을 답한다 (12/30 피드백)', async () => {
+    const { chats } = await make()
+    const share = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-send-share-')), at = '2026-12-29T00:00:00.000Z', id = '2026-12-26-aaaa1111'
+    dirs.push(share)
+    fs.mkdirSync(path.join(share, SHARE_ROOT, 'Studio'), { recursive: true })
+    const row = { id, rid: '_app', title: 't', agent: 'claude-code', scope: { kind: 'app' }, write: 'notes', state: 'idle', mode: 'auto', model: 'default', effort: 'medium', claims: [], changed: [], added: 0, removed: 0, archived: false, created: at, updated: at }
+    fs.writeFileSync(path.join(share, SHARE_ROOT, 'Studio', `${id}.json`), JSON.stringify({ row, items: [{ kind: 'user', at, text: 'x' }] }))
+    chats.shareDir = share
+    expect(chats.getAny(id).machine).toBe('Studio')
+    for (const act of [() => chats.sendKid(id, '멈춰'), () => chats.answerKid({ id, ask: 'a1', answer: 'deny' }), () => chats.closeKid(id, '끝')]) {
+      expect(act).toThrow(expect.objectContaining({ status: 409, message: expect.stringContaining('다른 컴퓨터(Studio)') }))
+    }
+    expect(() => chats.sendKid('2026-12-26-00000000', '없음')).toThrow(/대화가 없음/)
   })
 
   it('조건 2: 「중앙이 전함」으로 보이고, 에이전트에게는 사용자의 승인이 아니라는 줄이 붙는다', async () => {

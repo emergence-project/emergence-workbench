@@ -3,6 +3,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { ConceptBrief } from '@rw/core/contract/concepts'
+import { studyBrief, studyOutput } from '@rw/core'
 import { StudyBook, StudyBooks, type StudyBookRow, type StudyConcept, type StudyRead } from '@rw/core/contract/study'
 import type { Text } from './mcp.js'
 
@@ -61,8 +62,19 @@ export function libraryCheckText(b: ConceptBrief, only?: ListName): string {
   ].join('\n')
 }
 
-const planLine = (p: StudyBookRow) => `- ${p.id}: ${p.title} (${p.done}/${p.chapters} chapters done)`
-const chapterLine = (b: StudyBook, i: number) => `${i + 1}. ${b.chapters[i]?.title} (${b.chapters[i]?.state})`
+/** 주제 설명 · 참고 자료 · 딸린 장이 없는 읽을 것과 할 일 (명세 181). 적은 것이 없으면 빈 글 */
+export function studyTopicText(b: StudyBook): string {
+  const part = (head: string, l: string[]) => (l.length ? [[`## ${head}`, ...l].join('\n')] : [])
+  return [
+    ...(studyBrief(b) ? [studyBrief(b)] : []),
+    ...part(`References (${b.refs.length})`, b.refs.map((r) => `- ${r.label}${r.key ? ` (${r.missing ? 'not in references.bib' : `${r.key}${r.title ? `: ${r.title}` : ''}`})` : ''}${r.url && r.url !== r.label ? ` ${r.url}` : ''}${r.use ? ` · ${r.use}` : ''}`)),
+    ...part(`Read (${doneOf(b.read)})`, b.read.map(readLine)),
+    ...part(`Do (${doneOf(b.do)})`, b.do.map((d) => `${box(d.done)} ${d.text}`)),
+  ].join('\n\n')
+}
+
+const planLine = (p: StudyBookRow) => `- ${p.id}: ${p.title} (${p.done}/${p.chapters} chapters done${p.archived ? ', archived by the user' : ''})`
+const chapterLine = (b: StudyBook, i: number) => `${i + 1}. ${b.chapters[i]?.group ? `${b.chapters[i]?.group} / ` : ''}${b.chapters[i]?.title} (${b.chapters[i]?.state})`
 const box = (done: boolean) => (done ? '- [x]' : '- [ ]')
 const doneOf = (l: { done: boolean }[]) => `${l.filter((x) => x.done).length}/${l.length} done`
 
@@ -78,6 +90,7 @@ function readLine(r: StudyRead): string {
 export function studyChapterText(b: StudyBook, i: number): string {
   const c = b.chapters[i]
   if (!c) return UNEXPECTED
+  const read = c.read.filter((r) => !studyOutput(r.url)), made = c.read.flatMap((r) => { const o = studyOutput(r.url); return o ? [`- ${r.label} (project ${o.rid}, output ${o.id})`] : [] })
   const states = c.concepts.map(noteState)
   const n = (s: string) => states.filter((x) => x === s).length
   const part = (head: string, l: string[]) => (l.length ? ['', `## ${head}`, ...l] : [])
@@ -85,8 +98,9 @@ export function studyChapterText(b: StudyBook, i: number): string {
     `# ${b.title} (${b.id}) · chapter ${i + 1} of ${b.chapters.length}: ${c.title}`,
     `state: ${c.state}`,
     ...part(`Goals (${c.goals.length})`, c.goals.map((g) => `- ${g}`)),
-    ...part(`Read (${doneOf(c.read)})`, c.read.map(readLine)),
+    ...part(`Read (${doneOf(read)})`, read.map(readLine)),
     ...part(`Do (${doneOf(c.do)})`, c.do.map((d) => `${box(d.done)} ${d.text}`)),
+    ...part(`Outputs made for this chapter (${made.length})`, made),
     ...part(`Concept notes (${c.concepts.length}: missing ${n('missing')} · empty ${n('empty')} · draft ${n('draft')} · checked ${n('checked')})`,
       c.concepts.map((x, j) => `${box(x.done)} ${x.id}: ${states[j]}${states[j] === 'draft' && x.checked === 'changed' ? ' (changed after the user checked it)' : ''}`)),
   ].join('\n')
@@ -108,9 +122,9 @@ export function registerLibraryReads(server: McpServer, o: { get: (url: string) 
 
   server.registerTool('study_chapter', {
     title: 'Read study chapter',
-    description: 'One chapter of a study plan (a book or lecture in the library, study/<id>.yaml): its goals, what to read, what to do, and the state of each concept note it points to: missing (no such note), empty (only a title or template), draft (not checked by the user, or changed since), checked. [x] is what the user ticked in the plan. Without chapter: the chapters of the plan. Without plan: the plans.',
+    description: 'One chapter of a study topic (an exam, a course, a book or one concept in the library, study/<id>.yaml): its goals, what to read, what to do, and the state of each concept note it points to: missing (no such note), empty (only a title or template), draft (not checked by the user, or changed since), checked. [x] is what the user ticked in the plan. Without chapter: the topic description the user wrote (goal, scope, level, how to help), its references, its own readings and to-dos, and its chapters. Without plan: the topics.',
     inputSchema: {
-      plan: z.string().optional().describe('Plan id or its title'),
+      plan: z.string().optional().describe('Topic id or its title'),
       chapter: z.union([z.number().int(), z.string()]).optional().describe('Position in the plan from 1, or words of the chapter title'),
     },
     annotations: ro,
@@ -136,7 +150,7 @@ export function registerLibraryReads(server: McpServer, o: { get: (url: string) 
     const chapters = (at: number[]) => at.map((i) => chapterLine(b, i)).join('\n')
     const every = b.chapters.map((_, i) => i)
     const want = String(chapter ?? '').trim().toLowerCase()
-    if (!want) return text(`${head} Pass chapter to read one.\n${chapters(every)}`)
+    if (!want) { const about = studyTopicText(b); return text(`${about ? `${about}\n\n` : ''}${head} Pass chapter to read one.\n${chapters(every)}`) }
     const found = /^-?\d+$/.test(want) ? every.filter((i) => i + 1 === Number(want)) : every.filter((i) => b.chapters[i]?.title.toLowerCase().includes(want))
     const [first] = found
     if (first === undefined) return fail(`No chapter "${chapter}". ${head}\n${chapters(every)}`)

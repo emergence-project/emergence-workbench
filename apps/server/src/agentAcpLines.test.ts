@@ -1,7 +1,7 @@
 // ACP 연결의 줄 나눔: 줄은 「\n」으로만 나눈다 (codexbox/lines.mjs). 읽지 못한 줄은 전처럼 넘긴다
 import { spawn } from 'node:child_process'
 import { expect, it } from 'vitest'
-import { AcpConnection } from './agentAcp.js'
+import { AcpConnection } from './acpConnection.js'
 
 const AGENT = String.raw`
 process.stdin.once('data', () => {

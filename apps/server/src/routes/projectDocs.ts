@@ -10,6 +10,7 @@ import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import { collectWrites, type FileWrite } from '../writeLog.js'
 import type { RouteContext } from './context.js'
+import { moveNoteToDoc, previewNoteToDoc } from '../noteToDoc.js'
 import { changed, refuseWaiting } from './operatingDocs.js'
 
 type Rid = { Params: { rid: string } }
@@ -68,6 +69,24 @@ export function registerProjectDocs(app: FastifyInstance, ctx: RouteContext): vo
       await commitMine(rid, writes, `move folder ${to.name}`)
       await changed(app, ctx, rid)
       return { docs: result }
+    })
+
+    /** 연구노트를 운영 문서로 (PR 3): 먼저 없어지는 것을 보이고, 본 것과 같을 때만 옮긴다 */
+    const moveCtx = async () => {
+      const index = ctx.conceptIndex()
+      await index?.ready()
+      return { registry: ctx.registry, place: { lib: ctx.registry.libraryPath, wbOf: ctx.taskWbOf, recordsRoot: ctx.recordsRoot }, index }
+    }
+    part.post<Rid>(`${URL}/note/preview`, replies(C.NoteToDocPlan), async (req): Promise<C.NoteToDocPlan> => {
+      const { note, folder } = parseBody(C.NoteToDocPreviewBody, req.body)
+      return previewNoteToDoc(await moveCtx(), req.params.rid, note, folder)
+    })
+    part.post<Rid>(`${URL}/note`, replies(C.NoteToDocMoved), async (req): Promise<C.NoteToDocMoved> => {
+      const { note, folder, plan } = parseBody(C.NoteToDocBody, req.body), { rid } = req.params
+      const { moved, writes } = moveNoteToDoc(await moveCtx(), rid, note, folder, plan)
+      await commitMine(rid, writes, `move note to operating documents: ${moved.title}`)
+      await changed(app, ctx, rid)
+      return moved
     })
 
     part.delete<Rid & { Querystring: { side?: string; name?: string } }>(`${URL}/folder`, replies(C.TrashedNote), async (req): Promise<C.TrashedNote> => {

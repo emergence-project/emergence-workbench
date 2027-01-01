@@ -10,7 +10,7 @@ export type MarkCompare = 'match' | 'changed' | 'unable'
 
 export interface TaskStatusClaim {
   id: string
-  verdict?: 'approve' | 'send-back' | 'pause' | 'discard' | undefined
+  verdict?: 'approve' | 'send-back' | 'pause' | 'discard' | 'reject' | undefined
   sentAt?: string | undefined
   evidence?: readonly unknown[] | undefined
   /** 이 주장이 가리키는 노트의 블록 (명세 123) */
@@ -77,7 +77,7 @@ export function taskStatus(t: TaskStatusInput, marks: Readonly<Record<string, Ma
   // 7 멈춘 주장 있음 · 모두 폐기됨
   if (t.claims.some((c) => c.verdict === 'pause')) return out('held', 'paused-claims')
   if (t.claims.length > 0 && t.claims.every((c) => c.verdict === 'discard')) return out('held', 'all-discarded')
-  // 8 끝남: 위 어느 것도 아님. 풀면 plan-by: user이고, 주장이 있으면 모두 승인이나 폐기(승인 하나 이상 · 재확인 사유 없음),
+  // 8 끝남: 위 어느 것도 아님. 풀면 plan-by: user이고, 주장이 있으면 모두 승인 · 기각이나 폐기(승인이나 기각 하나 이상 · 재확인 사유 없음),
   // 주장이 없으면 result-at이 있고 end-confirmed-at이 그보다 늦거나 같음
   return out('done')
 }

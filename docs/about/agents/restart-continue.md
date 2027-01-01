@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 앱이 새 버전으로 다시 켜져도 돌던 대화와 답을 기다리던 카드를 잃지 않고, 일하는 중에는 다시 켜짐이 잦지 않다.
   en: The user loses neither running conversations nor cards waiting for their answer when the app restarts into a new version, and restarts do not come often while agents work.
 summary:
-  ko: 앱이 다시 켜지면 돌던 대화는 같은 대화로 저절로 이어 가고, 허락 · 계획 카드는 그대로 남습니다. 새 버전은 일하는 대화를 20분까지 기다리고, 일하는 중에는 마지막으로 켜진 뒤 45분이 지나야 다시 켭니다. 화면만 바뀐 새 버전은 다시 켜지 않습니다.
-  en: When the app restarts, running conversations carry on in the same conversation by themselves, and permission and plan cards stay. A new version waits up to 20 minutes for working conversations, and while agents work it restarts only 45 minutes after the last start. A new version that only changes screens does not restart.
+  ko: 앱이 다시 켜지면 돌던 대화는 같은 대화로 저절로 이어 가고, 허락 · 계획 카드는 그대로 남습니다. 새 버전은 일하는 대화를 20분까지 기다리고, 일하는 중에는 마지막으로 켜진 뒤 고른 간격(처음 값 45분)이 지나야 다시 켭니다. 화면만 바뀐 새 버전은 다시 켜지 않습니다.
+  en: When the app restarts, running conversations carry on in the same conversation by themselves, and permission and plan cards stay. A new version waits up to 20 minutes for working conversations, and while you or agents work it restarts only after the interval you chose since the last start (45 minutes at first). A new version that only changes screens does not restart.
 code:
   - apps/server/src/restartHold.ts
   - apps/server/src/agentChatsBase.ts
@@ -22,6 +22,11 @@ code:
   - apps/server/src/agentChatsView.ts
   - apps/server/src/agentChatsResume.ts
   - apps/server/src/agentOpening.ts
+  - apps/server/src/agentKeep.ts
+  - apps/server/src/agentKeeper.ts
+  - apps/server/src/agentKeeperClaude.ts
+  - apps/server/src/acpKeeper.ts
+  - apps/server/keeper/keeper.mjs
   - apps/server/src/agentCardAnswers.ts
   - apps/server/src/parentLink.ts
   - apps/web/src/AgentAskRestored.tsx
@@ -37,10 +42,15 @@ code:
   - 기다리는 동안 앱이 저절로 여는 차례(중앙이 연 하위 대화 · 피드백 대화 · 중앙이 전한 말 · 보고 부탁)는 「대기」로 줄을 섭니다. 중앙(깨우기 포함)과 사용자가 입력란에서 보낸 말(줄 선 대화에 보내면 줄 선 차례와 함께)은 바로 시작합니다(12/1 피드백). 뒤에서 명령이 도는 대화에 보낸 지시도 그대로 넘깁니다.
   - 줄 선 지시는 파일에 남아 다시 켜진 뒤 시작하고, 새 버전이 없어져 기다림이 풀리면 바로 시작합니다. 줄 선 대화는 「업데이트 기다림이 끝나면 시작합니다」로 그 까닭을 입력란과 작업 현황에 보입니다(11/30, 작업 현황은 12/28).
   - 돌던 차례(바로 시작한 차례 포함)는 기다리기 시작한 때부터 20분까지만 기다린 뒤 다시 켜고 같은 대화로 이어 가니, 다시 시작이 그보다 늦어지지 않습니다. 줄 세우기도 그 20분까지입니다. 다만 20분이 되었을 때 시험 · PR 올리기 같은 명령이 도는 중이면, 그 명령이 끝날 때까지 10분까지 더 기다리고 줄도 그때까지 섭니다(12/22).
-- **일하는 중에는 45분에 한 번**(12/2 사용자 결정 「일할 때는 30–60분에 한 번만」): 일하는 대화가 있으면 위의 기다림은 앱이 마지막으로 켜진 뒤 45분이 지나야 시작합니다. 그 전에는 새 버전을 받아 빌드만 해 두고 줄도 세우지 않습니다. 쉬는 중이면 간격 없이 바로 다시 켜고, 사용자가 누른 「업데이트하고 다시 시작」 · 「지금 다시 시작」에도 간격이 없습니다(`BUSY_RESTART_GAP_MS`).
+- **일하는 중에는 고른 간격에 한 번**(12/2 사용자 결정 「일할 때는 30–60분에 한 번만」, 12/29 「시간 간격은 사용자가 정할 수 있게」): 앱을 쓰는 중이거나 일하는 대화가 있으면, 앱이 마지막으로 켜진 뒤 고른 간격이 지나야 다시 켜거나 위의 기다림을 시작합니다. 준비되면 바로 · 30분 · 45분(처음 값) · 1시간 · 3시간 · 쉴 때만 가운데 고르고, 바꾸면 바로 듣습니다. 그 전에는 새 버전을 받아 빌드만 해 두고 줄도 세우지 않습니다. 쉬는 중(5분 동안 쓰지 않고, 도는 에이전트와 계산이 없음)이면 간격 없이 바로 다시 켜고, 사용자가 누른 「업데이트하고 다시 시작」 · 「지금 다시 시작」에도 간격이 없습니다(`BUSY_RESTART_GAP_MS`).
 - 구독 한도로 멈춰 풀리기를 기다리던 대화는 앱이 다시 켜져도 그 때에 한 번만 이어 갑니다. 다른 에이전트로 일을 넘기는 도중에 꺼졌으면 넘기기 전으로 되돌린 뒤 다시 넘깁니다(12/25, [대화가 도는 계정](#/about/agents/chat-accounts)).
 - 스스로 다시 시작할 수 없는 앱(서비스로 돌지 않는 개발 실행 등)은 기다리지 않아 줄도 세우지 않습니다. 뒤에서 계산이 도는 대화는 차례가 돌든 아니든 계산이 끝날 때까지 기다립니다.
 - 서버와 계약 번호가 달라 읽기만인 기기에서는 서버의 대화에 보내는 지시가 거절되고, 어느 쪽을 업데이트할지 한 줄이 뜨며, 새 대화는 이 컴퓨터에서 돕니다.
+- **끊기지 않고 이어 가기 (시험 중, 처음에는 꺼짐)**(12/29, 명세 162): 맥의 서비스 앱에서 `pnpm app:keeper on`으로 켜면, 그 뒤에 연 대화는 앱이 꺼졌다 켜져도 멈추지 않습니다. 대화마다 작은 프로그램 「에이전트 백그라운드 실행기」가 앱과 따로 떠서 에이전트를 쥐고, 다시 켜진 앱이 같은 에이전트에 다시 붙습니다. 돌던 명령과 뒤의 계산은 한 번만 끝까지 돌고, 답을 기다리던 카드에는 그대로 답합니다. Claude · Codex · Gemini · Grok 등 모든 에이전트가 같습니다(12/30). 멈춤과 일하는 중에 보낸 말도 다시 켜기 전과 같이 됩니다.
+  - 새 버전이 에이전트가 받는 지침 · 앱 도구 · 에이전트 프로그램을 바꿨으면 하던 차례를 마친 뒤 새로 엽니다. 막는 자리를 더했으면 새 허락을 주지 않고, 도는 명령과 계산이 끝난 뒤 같은 대화로 새로 엽니다.
+  - 앱이 꺼진 때에 돌던 앱 도구(PR 올리기 · 합치기 등)는 결과를 모른다고 에이전트에게 알리고, 저절로 다시 부르지 않습니다.
+  - 다시 붙지 못한 대화는 위의 방식으로 이어 갑니다. 다시 붙은 뒤 앱이 두 번 갑자기 꺼진 대화는 멈춤으로 두고, 이어서 지시하면 다시 시작합니다. 앱이 하루 넘게 켜지지 않으면 쉬는 에이전트는 스스로 꺼집니다.
+  - 새 버전은 이 대화들의 차례와 뒤에서 도는 계산을 기다리지 않고, 저절로 여는 차례를 줄 세우지도 않습니다(12/30). 앱 안에서 도는 앱 도구(PR 올리기 · 합치기 등)만 하나에 10분까지, 모두 합쳐 길어야 30분까지 기다립니다. 토론과, 단체방 구성원이나 검토가 답하는 중인 대화는 전처럼 20분까지 기다립니다. 다시 켜는 간격은 똑같이 지킵니다.
 - **다시 켜도 남는 허락 · 계획 카드**(11/28): 허락 · 계획 승인을 기다리던 카드는 앱이 다시 켜져도 닫히지 않고 남습니다. 그 대화는 「내 차례」와 알림 종의 답할 것에 남고, 「이어 하기」 대신 카드에 답해서 잇습니다. 카드에는 물은 시각과 다시 켜진 시각이 붙습니다.
   - 물은 뒤 작업 폴더에서 바뀐 것(커밋하지 않은 파일 · 브랜치의 커밋 · main의 새 커밋 · PR 검사)이 없으면 「이상 없음」, 있으면 「⚠ 변경사항 n」이고, 펼치면 많이 바뀐 파일(+n −n)과 커밋 수가 보입니다. 커밋하지 않은 파일이 2,000개를 넘으면 하나씩 세지 않고 「⚠ 변경사항 많음」이고, 1MB가 넘는 파일은 내용 대신 크기와 수정 시각으로 견줍니다.
   - 답하면 같은 대화를 이어 가고, 에이전트에게는 파일 목록 대신 바뀐 파일 · 커밋 수와 함께 git status · git diff로 직접 보라고 알립니다(11/29). 허락했으면 에이전트가 바뀐 것을 보고 다시 판단해, 글자까지 같은 호출 하나만 묻지 않고 통과하고 다른 호출은 새 카드로 다시 묻습니다. 바뀐 것이 있거나 아직 세는 중이면 「늘」은 숨기고 허락은 「네, 변경사항을 보고 다시 판단하게」가 됩니다.
@@ -49,7 +59,7 @@ code:
 ### 목적
 - 앱을 고치고 새 버전으로 바꾸는 일이 맡긴 일을 끊거나 잃지 않게 합니다.
 ### 의도
-- 다시 켜짐은 일하는 대화를 기다리되 한없이 미루지 않고(20분), 일하는 날에는 묶어서 드물게(45분) 합니다. 다시 켜진 뒤에는 같은 대화가 멈춘 데서 이어 가고, 답을 기다리던 카드는 사용자의 답을 기다립니다.
+- 다시 켜짐은 일하는 대화를 기다리되 한없이 미루지 않고(20분), 일하는 날에는 묶어서 드물게(고른 간격) 합니다. 다시 켜진 뒤에는 같은 대화가 멈춘 데서 이어 가고, 답을 기다리던 카드는 사용자의 답을 기다립니다.
 ### 종결 조건
 - 사용자는 다시 켜진 뒤 이어 가기를 실제 연구에 쓴다.
 - 사용자는 앱이 다시 켜진 뒤 돌던 대화가 손대지 않아도 이어 가는 것을 본다.
@@ -62,7 +72,7 @@ code:
 - 다시 켜기는 일하는 대화를 기다리기 시작한 때부터 20분을 넘겨 미루지 않습니다. 그때 명령이 도는 중이면 그 명령까지만, 길어야 30분입니다.
 - 줄 선 지시는 파일에 남아 다시 켜져도 잃지 않습니다. 끝난 대화는 깨우지 않습니다.
 - 다시 켜진 뒤 허락은 글자까지 같은 호출 하나에만 쓰고, 작업 폴더가 바뀌었으면 「늘」을 주지 않습니다.
-- 사용자가 누른 다시 시작에는 45분 간격을 두지 않습니다.
+- 사용자가 누른 다시 시작에는 간격을 두지 않습니다.
 ### 결정
 - **앱이 다시 켜지면 돌던 에이전트 대화를 같은 대화로 저절로 이어 간다.** (2026-10-30)
   - 출처: #320
@@ -101,10 +111,15 @@ code:
   - While it waits, turns the app opens by itself (sub-conversations opened by Central, feedback conversations, messages passed on by Central, report requests) queue as "Queued". Central (wake-ups included) and what the user sends from an input box (sent to a queued conversation, it goes with the queued turn) start at once (12/1 feedback). A message to a conversation with a background command running also goes through.
   - Queued messages stay in a file and start after the restart, or at once if the new version goes away and the wait ends. A queued conversation shows why, in its input box and in the work status: "Starts once the update wait is over" (11/30, work status 12/28).
   - A running turn (including one that started at once) is waited for only up to 20 minutes from when the wait began, then the app restarts and the same conversation carries on, so the restart is never later than that. Queuing also lasts only those 20 minutes. If a command such as a test run or a pull request submission is running when the 20 minutes end, the app waits up to 10 more minutes for it to finish, and queuing lasts until then (12/22).
-- **Once every 45 minutes while agents work** (12/2 user decision "while I work, only once every 30–60 minutes"): with a working conversation, the wait above starts only 45 minutes after the app last started. Before that, the app downloads and builds the new version and queues nothing. When idle it restarts at once with no gap, and "Update and restart" or "Restart now" pressed by the user has no gap either (`BUSY_RESTART_GAP_MS`).
+- **Once per chosen interval during work** (12/2 user decision "while I work, only once every 30–60 minutes", 12/29 "let the user set the interval"): while the app is in use or a conversation is working, the app restarts, or starts the wait above, only after the chosen interval since it last started. The choices are as soon as ready, 30 minutes, 45 minutes (the first value), 1 hour, 3 hours and only when idle, and a change applies at once. Before that, the app downloads and builds the new version and queues nothing. When idle (not used for 5 minutes, with no running agent or computation) it restarts at once with no gap, and "Update and restart" or "Restart now" pressed by the user has no gap either (`BUSY_RESTART_GAP_MS`).
 - A conversation that waits for a subscription limit to reset still continues at that time, once, after the app restarts. If the app went off while handing work to another agent, it goes back to before the hand-over and hands it over again (12/25, [Which account a conversation runs on](#/about/agents/chat-accounts)).
 - An app that cannot restart itself (a development run not running as a service, and so on) does not wait, so it queues nothing. A conversation with a calculation running in the background is waited for until the calculation ends, whether or not a turn runs.
 - On a device that is read-only because its contract number differs from the server's, messages to the server's conversations are refused, one line says which side to update, and new conversations run on this computer.
+- **Carrying on without a break (being tried, off at first)** (12/29, spec 162): on a Mac running the app as a service, `pnpm app:keeper on` makes conversations opened after that keep running while the app restarts. A small program, the agent background runner, runs apart from the app for each conversation and holds the agent, and the restarted app attaches to the same agent again. Running commands and background computations run once to the end, and a card that was waiting is answered as it is. This is the same for every agent, such as Claude, Codex, Gemini and Grok (12/30). Stopping and messages sent while it works behave as they did before the restart.
+  - If the new version changed the guides, the app tools or the agent program, the agent is reopened after its turn ends. If it added places that are blocked, the old agent gets no new permission and is reopened in the same conversation once its commands and computations end.
+  - An app tool that was running when the app went off (submitting or merging a pull request and so on) is reported to the agent as having an unknown result and is not called again by itself.
+  - A conversation that cannot be attached again carries on in the way above. If the app crashed twice after attaching, the conversation stays stopped until the user gives the next instruction. If the app stays off for more than a day, resting agents end by themselves.
+  - A new version does not wait for the turns or background computations of these conversations, and turns the app opens by itself do not queue (12/30). It waits only for app tools running inside the app (submitting or merging a pull request, for example): up to 10 minutes for each, 30 minutes in all. Debates, and conversations where a room member or a review is still answering, are waited for up to 20 minutes as before. The restart interval applies in the same way.
 - **Permission and plan cards survive a restart** (11/28): a card waiting for permission or plan approval is not closed when the app restarts; it stays. The conversation stays in "Your turn" and in the bell's answers, and the user continues it by answering the card instead of "Continue". The card carries the time it asked and the time of the restart.
   - When nothing changed in the work folder since it asked (uncommitted files, commits on the branch, new commits on main, PR checks), it says "No changes"; otherwise "⚠ n changes", which opens to the most-changed files (+n −n) and the commit count. Over 2,000 uncommitted files are not counted one by one ("⚠ Many changes"), and files over 1 MB are compared by size and modification time instead of content.
   - Answering continues the same conversation, and the agent is told the changed files and commit count and asked to look with git status and git diff itself (11/29). If the user allowed it, the agent looks at the changes and judges again: only the one call with exactly the same text passes without asking, and other calls ask with a new card. While there are changes or counting is not done, "Always" is hidden and the permission reads "Yes, look at the changes and judge again".
@@ -113,7 +128,7 @@ code:
 ### Purpose
 - Keep fixing the app and switching to a new version from cutting off or losing handed-off work.
 ### Intent
-- A restart waits for working conversations without putting it off forever (20 minutes), and on working days it comes rarely and in batches (45 minutes). After a restart the same conversation continues where it stopped, and a card that waited for the user's answer keeps waiting for it.
+- A restart waits for working conversations without putting it off forever (20 minutes), and on working days it comes rarely and in batches (the chosen interval). After a restart the same conversation continues where it stopped, and a card that waited for the user's answer keeps waiting for it.
 ### Done when
 - The user actually uses carrying on after a restart in their research.
 - The user sees running conversations carry on after the app restarts without their help.
@@ -126,7 +141,7 @@ code:
 - A restart is never put off more than 20 minutes from when the wait for working conversations began, or 30 at most when a command is still running then.
 - Queued messages are kept in a file and survive restarts. A finished conversation is not woken.
 - After a restart, a permission covers only the one call with exactly the same text, and "Always" is not offered when the work folder changed.
-- A restart the user presses has no 45-minute gap.
+- A restart the user presses has no gap.
 ### Decisions
 - **When the app restarts, running agent conversations continue in the same conversation by themselves.** (2026-10-30)
   - Source: #320

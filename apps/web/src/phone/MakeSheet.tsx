@@ -12,7 +12,8 @@ import { Segmented } from '../parts/Segmented'
 import { Select } from '../parts/Select'
 import { qk } from '../queries'
 import { go } from '../router'
-import { draftMap } from '../unsent'
+import { like } from '../store'
+import { keptDrafts } from '../unsent'
 import { recordWrites } from '../useRecordActions'
 import { PhoneLine } from './lines'
 import { Sheet } from './Sheet'
@@ -54,7 +55,7 @@ export const memoProject = (projects: { id: string }[], picked?: string): string
   (projects.some((r) => r.id === picked) ? picked : projects[0]?.id)
 
 /** 적던 메모: 시트를 닫아도 남고, 다시 열면 적던 프로젝트 그대로 이어 쓴다. 저장하면 지운다 (12/22) */
-const unsentMemo = draftMap<{ rid?: string; text: string }>()
+const unsentMemo = keptDrafts<{ rid?: string; text: string }>('phone-memo', like({ text: '' }))
 
 /** 기록 쓰기: 쓴 것은 그 프로젝트의 기록 › 이 프로젝트에 붙는다 (맥 기록 화면과 같은 파일) */
 function MemoForm({ start, kind: first, onDone }: { start?: string; kind: Kind; onDone(): void }) {

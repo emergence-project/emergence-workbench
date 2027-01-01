@@ -3,7 +3,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { answerSpec, answerTodo, approvalLine, approvalMarks, docHunks, docWay, hasChange, isRecord, joinJudged, judgedIn, judgedLines, lockOf, lockSettings, mergeDoc, oneLineWords, pressedLine, privateIn, PROTECTED_LIST_FILE, protectedPaths, readSpecDoc, readTodo, replayMarks, sameChanges, sameSpec, savedByUser, setFront, setLocked, TODO_FILE, withoutMarks, type JudgedOn, type SpecDoc } from '@rw/core'
+import { answerSpec, answerTodo, approvalLine, approvalMarks, docHunks, docWay, hasChange, isRecord, joinJudged, judgedIn, judgedLines, lockOf, lockSettings, mergeDoc, oneLineWords, pressedLine, privateIn, PROTECTED_LIST_FILE, protectedPaths, publicResult, readSpecDoc, readTodo, replayMarks, sameChanges, sameSpec, savedByUser, setFront, setLocked, settleTalk, TALK_SET, TODO_FILE, withoutMarks, type JudgedOn, type SpecDoc } from '@rw/core'
 import type { Chat, NewChatBody, OpenedBy } from '@rw/core/contract/agentChats'
 import type { AppDocWrite, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { SpecClaims } from '@rw/core/contract/appSpecs'
@@ -494,21 +494,39 @@ export function directStep(cur: DocNow, next: string, did: 'save' | 'front', day
   } }
 }
 /** 물음들에 답한 글과 그 일에 적을 것. 하나라도 그새 없어졌으면 던진다: 하나도 적지 않는다 */
-export function answerStep(cur: DocNow, b: { path: string; todo?: string | undefined; answers: readonly { id: string; words: string }[] }, day: string) {
+/** was가 있으면 적힌 답을 바꾼다: 승인하기 전의 명세만. 바깥 초안의 답은 PR의 댓글로 전하고 그 에이전트가 적으므로 바꾸지 않는다 */
+export function answerStep(cur: DocNow, b: { path: string; todo?: string | undefined; answers: readonly { id: string; words: string; was?: string | undefined }[] }, day: string) {
   const spec = specOf(cur), todo = b.todo === undefined ? undefined : todosIn(cur.text).find((x) => x.id === b.todo)
   const asked = (b.path === TODO_FILE ? todo?.questions : spec?.questions) ?? []
   let text = cur.text
-  const list = b.answers.map(({ id, words: raw }): Answered => {
-    const said = words(raw), next = b.path === TODO_FILE ? b.todo === undefined ? null : answerTodo(text, b.todo, id, day, said) : spec && !spec.archived ? answerSpec(text, id, day, said) : null
+  if (b.answers.some((x) => x.was !== undefined) && (!spec || spec.approved || cur.source?.kind === 'pr')) throw missing()
+  // 토의를 떼어 둔 물음 (core spec-talk.ts): 원문은 개인 저장소에만 두고(keep), 공개되는 글 · PR · 댓글에는 번호와 정한 결과만 적는다
+  const keep: { id: string; words: string }[] = [], open: string[] = []
+  const list = b.answers.map(({ id, words: raw, was }): Answered & { out: Answered } => {
+    const q = asked.find((x) => x.id === id)
+    if (q?.talk && spec && !spec.archived && b.path !== TODO_FILE) {
+      const own = oneLineWords(raw), result = publicResult(q, own), next = own && (q.answer ?? undefined) === was ? settleTalk(text, id, result, day) : null
+      if (next === null) throw missing()
+      text = next; keep.push({ id, words: own })
+      if (result !== own) open.push(id)
+      return { q: q.text, said: own, out: { q: id, said: result } }
+    }
+    const said = words(raw), next = b.path === TODO_FILE ? b.todo === undefined ? null : answerTodo(text, b.todo, id, day, said) : spec && !spec.archived ? answerSpec(text, id, day, said, was) : null
     if (next === null && b.path !== TODO_FILE && spec && !spec.archived && asked.filter((x) => x.id === id).length > 1) throw new WorkbenchError(409, t(`같은 번호의 물음이 둘이라 답을 적지 않았습니다: ${id}. 맡은 대화에 번호를 나눠 달라고 말해 주세요`, `Two questions share the number ${id}, so the answer was not written. Ask the conversation to number them apart`))
     if (next === null) throw missing()
     text = next
-    return { q: asked.find((x) => (x.id ?? 'Q') === id)?.text ?? id, said }
+    const row = { q: asked.find((x) => (x.id ?? 'Q') === id)?.text ?? id, said }
+    return { ...row, out: row }
   })
-  const left = asked.filter((x) => !x.answer).length - list.length
-  return { text, step: {
-    did: 'answer' as const, line: `${day} 물음에 답함: ${list.map((x) => quoted(x.q)).join(' · ')}`, permit: `${day} 사용자가 앱에서 답함`,
-    comment: { id: b.answers.map((x) => x.id).join('+'), list },
-    notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: answerText(b.path, todo?.title, list, left) }],
+  const left = asked.filter((x) => !x.answer).length - b.answers.filter((x) => x.was === undefined).length, out = list.map((x) => x.out), after = open.length ? `\n${resultText(open)}` : ''
+  return { text, keep, step: {
+    did: 'answer' as const, line: `${day} 물음에 답함: ${out.map((x) => (/^Q\d+$/.test(x.q) ? x.q : quoted(x.q))).join(' · ')}`, permit: `${day} 사용자가 앱에서 답함`,
+    comment: { id: b.answers.map((x) => x.id).join('+'), list: out },
+    // 맡은 대화에 줄을 전할 때도 원문을 함께 전한다: 공개되는 줄에는 결과만 있다
+    ...(keep.length && { tell: `${talkText(list.filter((x) => x.out.q !== x.q))}${after}` }),
+    notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: `${answerText(b.path, todo?.title, list, left)}${after}` }],
   } }
 }
+/** 공개 명세에 옮기지 않는 답의 원문 */
+const talkText = (list: readonly Answered[]) => `${t('물음과 답의 원문입니다. 공개되는 글(명세 · PR · 커밋)에 옮기지 마세요.', 'The question and the answer in full. Do not copy them into public text (spec, pull request, commit).')}\n${list.map((x) => `${t('물음', 'Question')}: ${x.q}\n${t('답', 'Answer')}: ${x.said}`).join('\n')}`
+const resultText = (ids: readonly string[]) => t(`${ids.join(' · ')}의 답은 사용자가 직접 쓴 말이라 공개 명세에는 「${TALK_SET}」이라고만 적었습니다. 그 말을 공개해도 되는 한 문장의 결과로 바꿔 주세요. 뒤의 날짜는 그대로 둡니다. 사용자의 말을 그대로 옮기지 않습니다.`, `The user answered ${ids.join(' · ')} in their own words, so the public spec only says 「${TALK_SET}」. Replace that word with one sentence that states what was decided and may be public. Keep the date after it. Do not copy the user's words.`)

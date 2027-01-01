@@ -25,6 +25,7 @@ import { pruneTaskEdits, TaskCard, taskCardPending, taskCardRoot, type TaskCardI
 import { CanonCard, canonCardPending, type CanonCardItem } from './AgentCanonCard'
 import { TopicCard, topicCardPending, type TopicCardItem } from './AgentTopicCard'
 import { ProposeCard, proposeCardPending, type ProposeCardItem } from './AgentProposeCard'
+import { guideCardsBefore } from './guideCardCarry'
 import { CardPager } from './parts/Card'
 
 export type DockItem = TaskCardItem | TopicCardItem | CanonCardItem | Ask | FeedbackCardItem | ProjectCardItem | SendCardItem | TurnsCardItem | ConfirmCardItem | InfoCardItem | GuideCardItem | EnvCardItem | AccountCardItem | ProposeCardItem | AcceptCardItem | SettingCardItem
@@ -42,12 +43,12 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
   useEffect(() => setAt(null), [chat.id])
   // 더는 답할 카드가 아닌 피드백 · 작업 카드의 고침을 지운다 (다른 창에서 답함 등)
   useEffect(() => { pruneFeedbackDrafts(chat); pruneTaskEdits(chat) }, [chat])
-  // 고른 카드에 답해 목록에서 빠지면 다음(없으면 첫) 카드. 새 카드가 대신한 작업 카드면 그 새 카드
-  const i = Math.max(0, pending.findIndex((x) => x.id === at || x.kind === 'newtask' && taskCardRoot(x) === at))
+  // 고른 카드에 답해 목록에서 빠지면 다음(없으면 첫) 카드. 새 카드가 대신한 작업 카드 · 지침 제안 카드면 그 새 카드
+  const i = Math.max(0, pending.findIndex((x) => x.id === at || x.kind === 'newtask' && taskCardRoot(x) === at || x.kind === 'guide' && guideCardsBefore(chat.items, x).some((old) => old.id === at)))
   const it = pending[i]
-  // 보고 있는 작업 카드의 줄기를 적어 둔다: 새 카드는 목록 끝에 생겨, 적어 두지 않으면 다른 카드로 넘어가 「수정」 창이 사라진다
-  const task = it?.kind === 'newtask' ? taskCardRoot(it) : null
-  useEffect(() => { if (task) setAt(task) }, [task])
+  // 보고 있는 작업 카드의 줄기와 지침 제안 카드를 적어 둔다: 새 카드는 목록 끝에 생겨, 적어 두지 않으면 다른 카드로 넘어가 고치던 글이 사라진 듯 보인다
+  const seen = it?.kind === 'newtask' ? taskCardRoot(it) : it?.kind === 'guide' ? it.id : null
+  useEffect(() => { if (seen) setAt(seen) }, [seen])
   if (!it) return null
   const pager = pending.length > 1 && (
     <CardPager data-ui="답할 카드 넘기기" at={i} count={pending.length} onMove={(n) => setAt(pending[n]!.id)} prev={t('앞 카드', 'Previous card')} next={t('다음 카드', 'Next card')} />
@@ -60,7 +61,7 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
         : it.kind === 'turns' ? <TurnsCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'confirm' ? <ConfirmCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'info' ? <InfoCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
-        : it.kind === 'guide' ? <GuideCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
+        : it.kind === 'guide' ? <GuideCard key={it.id} chat={chat} it={it} before={guideCardsBefore(chat.items, it)} onError={onError} dock pager={pager} />
         : it.kind === 'topic' ? <TopicCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'canon' ? <CanonCard key={it.id} chat={chat.id} it={it} dock pager={pager} />
         : it.kind === 'newtask' ? <TaskCard key={taskCardRoot(it)} chat={chat} it={it} dock pager={pager} />

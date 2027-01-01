@@ -360,6 +360,71 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     chats.remove(id)
   })
 
+  it('같은 명세 단위의 PR이 둘 열려 있으면 먼저 연 쪽에는 풀라고 하지 않고 남길 PR을 물으라고 한다 (12/31 피드백)', async () => {
+    const SPEC = '.agents/specs/139-x.md'
+    const { id } = chats.create({ rid: '_app', text: '카드를 고쳐 줘', scope: { kind: 'app' } })
+    await idle(id)
+    await chats.appSubmit(id, { title: '카드', body: '' })
+    const pr = chats.get(id).pr!.number
+    const open = (number: number, unit?: string, spec = SPEC) => ({ number, title: '', url: '', branch: `b${number}`, draft: false, created: '', updated: '', files: [], link: { spec, ...(unit && { unit }) } })
+    let prs: ReturnType<typeof open>[] | undefined
+    const list = vi.spyOn(chats as unknown as { openPrList: () => Promise<typeof prs> }, 'openPrList').mockImplementation(async () => prs)
+    /** 한 번 돌보고 그 사이 온 알림 */
+    const tick = async () => {
+      const from = prompts.length
+      chats['ghAsked'].clear(); await chats.tickFeedback(); await idle(id)
+      return prompts.slice(from).filter((p) => p.includes('main과 부딪힙니다'))
+    }
+    const again = async () => { await new Promise((r) => setTimeout(r, 5)); await chats.appSubmit(id, { title: '카드', body: '' }) }
+    conflicted = true
+    // 나중에 연 PR이 있다: 번호를 알리고 묻게 한다. 같은 올림에는 되풀이하지 않는다
+    prs = [open(pr, 'PR 1'), open(pr + 5, 'PR 1')]
+    const [ask, ...rest] = await tick()
+    expect(rest).toEqual([])
+    expect(ask).toContain(`#${pr + 5}`)
+    expect(ask).toContain('아직 충돌을 풀지 마세요')
+    expect(ask).toContain('사용자에게 물어')
+    expect(await tick()).toEqual([])
+    // 물은 뒤 다시 올린 것이 또 부딪히면 남기기로 정한 때의 길도 알린다. 목록을 읽지 못하면 되풀이하지 않는다
+    await again()
+    const [more, ...none] = await tick()
+    expect(none).toEqual([])
+    expect(more).toContain(`#${pr + 5}`)
+    expect(more).toContain('남기기로 했으면 `app_sync`')
+    expect(await tick()).toEqual([])
+    prs = undefined
+    expect(await tick()).toEqual([])
+    // 상대가 닫혔는데 아직 부딪힌다: 풀라고 한 번 알린다
+    prs = [open(pr, 'PR 1')]
+    const [solve] = await tick()
+    expect(solve).toContain('`app_sync`로 main을 병합')
+    expect(solve).not.toContain('같은 명세')
+    expect(await tick()).toEqual([])
+    // 나중에 연 쪽: 풀라고 하고 상대 번호를 더한다
+    await again()
+    prs = [open(pr, 'PR 1'), open(pr - 5, 'PR 1')]
+    const [later] = await tick()
+    expect(later).toContain('`app_sync`로 main을 병합')
+    expect(later).toContain(`#${pr - 5}`)
+    chats.remove(id)
+    // 단위 · 명세가 다르거나, 단위가 없거나, 목록을 읽지 못하면 전과 같다
+    for (const [mine, other] of [[open(pr, 'PR 1'), open(pr + 5, 'PR 2')], [open(pr, 'PR 1'), open(pr + 5, 'PR 1', '.agents/specs/140-y.md')], [open(pr), open(pr + 5)], []]) {
+      const c = chats.create({ rid: '_app', text: '표를 고쳐 줘', scope: { kind: 'app' } })
+      await idle(c.id)
+      await chats.appSubmit(c.id, { title: '표', body: '' })
+      prs = mine && other ? [mine, other] : undefined
+      const from = prompts.length
+      chats['ghAsked'].clear(); await chats.tickFeedback(); await idle(c.id)
+      const got = prompts.slice(from).filter((p) => p.includes('main과 부딪힙니다'))
+      expect(got).toHaveLength(1)
+      expect(got[0]).toContain('`app_sync`로 main을 병합')
+      expect(got[0]).not.toContain('같은 명세')
+      chats.remove(c.id)
+    }
+    list.mockRestore()
+    conflicted = false
+  })
+
   it('GitHub에 묻는 사이 사용자가 보관하거나 멈추면 부딪혔다는 알림으로 깨우지 않는다 (명세 135 C7)', async () => {
     const told = () => prompts.filter((p) => p.includes('main과 부딪힙니다')).length
     const before = told()

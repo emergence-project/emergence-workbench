@@ -43,7 +43,11 @@ try {
   await page.screenshot({ path: `${out}/wide.png` })
   assert.equal(await rows.count(), 4, 'four suggestions')
   // 확인된 노트의 제안 하나(agent-edits.mjs)가 둘째 노트다: 접혀 있어 제목과 수만 보인다
-  assert.equal(await page.locator('[data-ui="고침 검토"] .ae-sum').innerText(), '노트 2개 · 제안 5개')
+  await page.locator('[data-ui="고침 검토"] .ae-sum').getByText('노트 2개 · 제안 5개', { exact: true }).waitFor().catch(async (e) => {
+    // 수가 다르면 보인 줄과 서버의 목록을 함께 남긴다: CI의 기록만으로 어느 노트가 빠졌거나 더 있는지 알게 (1/1)
+    const shown = await page.locator('[data-ui="고침 검토"] .ae-sum').allInnerTexts(), list = await get(`api/agent-edits?scope=${encodeURIComponent(rid)}`)
+    throw new Error(`${e.message}\nshown: ${JSON.stringify(shown)}\nreviews: ${JSON.stringify(list.reviews?.map((r) => [r.key, r.changes]))}\nsuggestions: ${JSON.stringify(list.suggestions?.map((s) => s.key))}`)
+  })
   assert.equal(await notes.count(), 2)
   assert.equal(await notes.nth(1).locator('[data-ui="제안"], [data-ui="승인 버튼"]').count(), 0, 'only the first note is open')
   assert.equal(await wideHead.count(), 0, 'no group heads inside the note')

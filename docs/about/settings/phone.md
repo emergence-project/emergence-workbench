@@ -24,6 +24,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - 폰에서는 읽기, 답하기, 기록 메모, 에이전트 대화를 합니다. 폰 폭(600px 아래)에서는 아래에 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부)이 있습니다. 폰을 가로로 눕혀도 같은 폰 화면입니다. 태블릿은 맥과 같은 화면입니다.
 - **컴퓨터에 닿지 않을 때** 앱을 열면 브라우저의 오류 쪽 대신 「컴퓨터에 연결할 수 없습니다」가 보입니다. 5초마다 다시 확인하고, 닿으면 보던 화면으로 저절로 돌아갑니다. 「다시 연결」을 누르면 바로 확인합니다. 이 쪽은 그 폰에서 앱을 한 번 연 뒤부터 보입니다. 앱의 화면과 자료는 폰에 저장하지 않습니다.
 - 폰을 켜거나 다른 네트워크로 옮기면 앱이 연결을 확인합니다. 끊겼으면 새로 잇고, 그 사이 바뀐 것을 다시 읽습니다.
+- 앱으로 돌아왔을 때 컴퓨터의 앱이 새 버전이면 새 화면을 바로 읽습니다. 적던 글이 있거나 이미 쓰는 중이면 읽지 않고, 탭의 첫 화면 머리줄에 「새로 고침」을 보입니다(12/29).
 - 자판이 올라오면 화면이 그만큼 줄고 아래 탭이 접혀, 입력란과 저장 단추가 자판 위에 있습니다. 안드로이드의 크롬과 iOS 27.3부터의 사파리에서 됩니다.
 - 머리줄은 두 가지입니다. 탭의 첫 화면은 큰 이름 · 검색 · ＋이고, 안쪽 화면은 뒤로 · 이름 · ⋯입니다. **＋**는 메모 · 할 일 · 질문 · 대화를 만들고, **⋯**에는 그 화면의 일(노트 내보내기, 글에 대해 대화하기, 목록, 자세한 내용, 메모 남기기 등)이 있습니다.
 - **홈**은 연구 · 지식 · 공부 · 프로젝트의 것만 모읍니다. 위에서부터 답할 것(카드 둘과 「모두 n」), 오늘(오늘 · 내일의 일정과 마감, 지난 마감), 메모, 소식입니다. 소식은 읽으면 빠집니다.
@@ -37,7 +38,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - 폰 폭에서는 단추가 44px, 주된 단추가 48px, 보조 단추가 36px이고, 본문 글자는 16px, 가장 작은 글자는 12px입니다. 글의 「승인」 같은 결정 단추는 아래 탭 바로 위에 고정됩니다.
 - 아래에서 올라온 시트는 바깥 · × · 뒤로 가기 · Esc로 닫힙니다. 카드의 「질문」으로 열면 의견 종류가 질문으로 골라져 있습니다. 자동 처리를 켰으면 종류 없이 대화에 바로 묻습니다(12/23).
 - **에이전트** 탭은 답을 기다림 · 일하는 중 · 최근으로 묶은 대화 목록이고, 줄을 누르면 맥과 같은 대화가 이어집니다. 새 대화는 ＋로 시작합니다. 앱 고치기 대화의 답할 것은 관리 › 피드백에 있습니다.
-- **라이브러리** 탭은 지식 · 논문 · 작업물과 이어 보기, **공부** 탭은 책 · 강의 목록입니다.
+- **라이브러리** 탭은 지식 · 논문 · 작업물과 이어 보기, **공부** 탭은 공부 현황과 주제 목록입니다.
 - **＋ 메모**는 프로젝트 기록(메모 · 할 일 · 질문)을 남기고, 지금 보는 프로젝트가 먼저 골라져 있습니다(끝난 프로젝트여도). 탭의 첫 화면에서는 ＋로, 안쪽 화면에서는 ⋯의 「메모 남기기」로 엽니다. 프로젝트 화면의 ⋯에는 새 대화 · 할 일 더하기 · 질문하기도 있습니다. 저장하지 않고 닫은 메모는 다시 열면 적던 프로젝트 그대로 남아 있습니다.
 ### 목적
 - 연구실 밖에서는 사용자의 판단을 기다리는 일과 에이전트 대화에 닿을 수 없어, 맥 앞에 돌아올 때까지 일이 멈춥니다.
@@ -87,6 +88,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - On the phone the user reads, answers, writes record memos and talks with agents. At phone width (under 600px) there are five tabs at the bottom (Home · Projects · Agents · Library · Study). A phone turned on its side keeps the same phone screen. A tablet has the same screen as the Mac.
 - **When the computer is out of reach**, opening the app shows "Cannot reach your computer" instead of the browser's error page. It checks again every 5 seconds and goes back to the same screen by itself once it connects. "Reconnect" checks at once. The page appears after the app has been opened once on that phone. The app's screens and data are not stored on the phone.
 - When the phone wakes or moves to another network, the app checks its connection. If it was lost, the app connects again and reads what changed in the meantime.
+- When the user comes back to the app and the computer's app is a new version, the phone loads the new screen at once. If there is unsent text or the user is already using the app, it does not reload and shows "Reload" in the header of each tab's first screen (12/29).
 - When the keyboard opens, the screen shrinks by its height and the bottom tabs fold, so the input and the save button stay above it. This works in Chrome on Android and in Safari from iOS 27.3.
 - There are two kinds of top bar. A tab's first screen has a large name, search and ＋; an inner screen has back, its name and ⋯. **＋** makes a memo, to-do, question or conversation, and **⋯** holds what that screen can do (export a note, talk about a doc, the list, details, write a memo and so on).
 - **Home** gathers only research, knowledge, study and projects. From the top: what to answer (two cards and "All n"), today (events and deadlines of today and tomorrow, and overdue ones), memos and news. News leaves the list once read.
@@ -100,7 +102,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - At phone width buttons are 44px, main buttons 48px and secondary buttons 36px; body text is 16px and the smallest text 12px. Decision buttons such as Approve on a doc stay fixed right above the tabs.
 - A sheet from the bottom closes by tapping outside, ×, going back or Esc. Opened with a card's Question button, the kind of answer starts on Question. With auto handling on, the user asks right in the conversation without a kind (12/23).
 - The **Agents** tab lists conversations as Waiting for you · Working · Recent; a row continues the same conversation as on the Mac, and ＋ starts a new one. What to answer in app-fix conversations is in Manage › Feedback.
-- The **Library** tab has knowledge, papers and outputs with Continue, and the **Study** tab lists books and courses.
+- The **Library** tab has knowledge, papers and outputs with Continue, and the **Study** tab has the study overview and the list of topics.
 - **＋ Memo** leaves a project record (memo · to-do · question), with the project the user is looking at chosen first (even a finished one). It opens from ＋ on a tab's first screen and from "Write a memo" in ⋯ on an inner screen. ⋯ on a project screen also has New conversation, Add a to-do and Ask a question. A memo closed without saving is still there, with its project, when the sheet opens again.
 ### Purpose
 - Away from the lab the user cannot reach the work waiting for their decision or their agent conversations, so work stops until they are back at the Mac.

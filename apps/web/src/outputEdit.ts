@@ -8,11 +8,12 @@ import { ConflictError } from './api/http'
 import { outputsApi, type OutputRow } from './api'
 import { askConfirm } from './askText'
 import { AutosaveContext } from './autosave'
-import { flash } from './flash'
+import { flash, flashRestored } from './flash'
 import { josa, t } from './i18n'
 import { openOutputTab } from './outputsView'
 import { qk } from './queries'
-import { draftMap } from './unsent'
+import { like } from './store'
+import { keptDrafts } from './unsent'
 
 /** 원본 글이 아니라 보던 자리에서 고치는 HTML */
 export const editsInPlace = (o: Pick<OutputRow, 'slides' | 'page'>) => !!(o.slides || o.page)
@@ -43,10 +44,10 @@ export const canRename = (o: OutputRow) => o.versions[0]?.by === 'me' && !o.uses
 
 interface Base { text: string; hash: string }
 interface Draft { base: Base; text: string }
-/** 저장하지 않은 편집. 다른 화면에 다녀와 탭이 다시 그려져도 남는다 (앱의 새로 고침도 미룬다) */
-const drafts = draftMap<Draft>()
+/** 저장하지 않은 편집. 다른 화면에 다녀오거나 앱을 다시 열어도 남는다 (이 창에서 고친 동안은 앱의 새로 고침도 미룬다) */
+const drafts = keptDrafts<Draft>('output', like({ base: { text: '', hash: '' }, text: '' }))
 // 창을 닫거나 새로 읽을 때 묻는다. 탭이 그려져 있을 때만 물으면 다른 화면에 가 있는 동안 닫은 편집이 말없이 사라진다 (12/26)
-if (typeof window !== 'undefined') window.addEventListener('beforeunload', (e) => { if (drafts.size > 0) { e.preventDefault(); e.returnValue = '' } })
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', (e) => { if (drafts.changed) { e.preventDefault(); e.returnValue = '' } })
 
 type Api = Pick<ReturnType<typeof outputsApi>, 'list' | 'text' | 'editText'>
 /** 지금 판의 글과 hash. hash를 먼저 읽는다: 그 사이 바뀌면 저장이 409로 막힌다 */
@@ -100,6 +101,7 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
   const [stale, setStale] = useState(false)
   const [round, setRound] = useState(0)
   const now = useRef(d)
+  useEffect(() => { if (drafts.takeRestored(key)) flashRestored() }, [key])
   const names = useRef(new Set<string>())
   const saving = useRef<Promise<void> | null>(null)
   const set = (next: Draft | null) => {

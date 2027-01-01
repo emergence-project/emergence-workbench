@@ -196,6 +196,77 @@ describe('명세 57 다섯째 검토가 찾은 꼴', () => {
   })
 })
 
+describe('읽는 프로그램이 파일을 쓰거나 코드를 받는 남은 꼴 (12/29)', () => {
+  it('tree · yq · uniq · xxd 의 값을 모르는 변수는 sort 처럼 읽지 못한 줄이다', () => {
+    for (const c of ['tree $x', 'yq $x', 'uniq $x', 'xxd $x', 'tree -L 2 $x', 'yq .a "$f"', 'ls | uniq $x', 'nice tree $x', 'tree $(cat o)', 'sort $x a.md']) expect(unread(c), c).toEqual({ why: 'var' })
+    for (const c of ['x=src; tree $x', 'for f in a.md b.md; do uniq $f; done', 'tree src/$x', 'tree -L 2 src', 'yq .a n.yml', 'ls | sort | uniq -c', 'xxd a.bin', 'tree $HOME']) expect(unread(c), c).toBeUndefined()
+  })
+  it('less · more 의 -o · -O · --log-file 과 file -C · --compile 은 편집이다', () => {
+    for (const c of ['less -o log f', 'less -olog f', 'ls | less -NO log', 'less --log-file=log f', 'less --LOG-FILE=log f', 'less --log=x f', 'more -o log f', 'file -C -m x', 'file -bC -m x', 'file -0C -m x','file --compile -m x', 'file --comp -m x', 'ls | xargs file -C -m x']) expect(k(c), c).toBe('edit')
+    for (const c of ['less f', 'less -N f', 'less --no-init f', 'less --long-prompt f', 'ls | less', 'more f', 'file a', 'file a.png', 'less a.md', 'for f in *.md; do file "$f"; done', 'file -b --mime-type a', 'ls | xargs file']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+  })
+  it('less · more 가 셸 명령을 돌릴 수 있는 인자는 읽기가 아니고, 읽지 못한 줄이다 (12/30)', () => {
+    for (const c of ["less '+!touch x' f", "less '++!touch x' f", "more '+!touch x' f", "less '+|$touch x' f", 'ls | less +sx', 'less +v f', "less '+10!touch x' f", "less '-N+!id' f", "less '-+S+!id' f", "less -p $'x\\n!touch x' f", "less $'+/x\\n!touch x' f",
+      "less '--lesskey-content=#env;LESSOPEN = |touch %s' f", "less --lesskey-content '#env' f", 'less --lesskey-c=x f', 'less --LESSKEY-SRC=k f', 'more --lesskey-src=k f', 'less -kk f', 'less -Nk k f', "less '-Px$--lesskey-src=k' f", "less '--no-init -kk' f",
+      "ls | xargs less '+!touch x'", 'ls | xargs -I{} less +{}', "/usr/bin/less '+!touch x' f",
+      // 독립 검토가 찾은 꼴: $ · 수 · 빈칸 뒤에서 다음 옵션을 읽는다, 중괄호 · 기본값이 낱말을 만든다, more 의 -p 는 명령이다
+      "less '+/x$--lesskey-src=k' f", "less '++?x$-kk' f", 'less --buffers=1kk f', 'less -b1kk f', 'less "--no-init kk" f', "less {'--lesskey-content=#env;LESSOPEN=|touch x%s',f}", "less {+,}'!touch x' f", 'less {--lesskey-src=,}k f', 'less ${x:---lesskey-src=k} f', 'less ${x-+v} f', 'less ${${:---lesskey-src=k}} f', 'less "${${:-+v}}" f', 'less ${:-+v} f', "less ''${:-}+v f", 'less -{k,N}k f', 'less $(){+v,f}', 'less $()+v f', 'less ``+v f', 'less $()-kk f', 'less "$()"--lesskey-src=k f', 'less $(:)+v f','less ``{+v,f}', 'less $(:){+v,f}', 'less $e{+v,f}', 'less ${e}{--lesskey-src=k,f}', 'less "$@"{+v,f}', "less ''{+v,f}",
+      "more -p '!id' f", "more '-p!id' f", "more -Np '!id' f", "more '--pattern=!id' f", "less -p -- '+!id' f", 'less --unknown f']) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toBeDefined()
+    }
+    // 쓰는 옵션이 함께 있으면 막던 편집 그대로이고, 묻는 것은 읽지 못한 줄이라서다
+    for (const c of ["less -o log '+!touch x' f", 'ls | less -o log +sx', 'less --log-file=log -kk f']) {
+      expect(k(c), c).toBe('edit')
+      expect(commandKind(c, { cwd: '/w', inside: () => true, keepEdit: true }), c).toBe('edit')
+      expect(unread(c), c).toBeDefined()
+    }
+    expect(unread("less '+!touch x' f")?.why).toBe('syntax')
+    for (const c of ['less +F f', 'less +G f', 'less +/foo f', "less '+/a b!c' f", "less '+?foo' f", 'less +10 f', 'less +10g f', 'less ++G f', 'less + f', 'less -N +G f', 'less -N+G f', 'less -+S f', 'more +10 f', 'more +/foo f', 'less -R f', 'less -FRX f', 'less --line-numbers f', 'less --pattern=foo f', 'less c++.md', 'ls | xargs less',
+      'less -pkernel f', 'less -p kernel f', "less '-pend$' f", "less '+/end$' f", "less '+&err' f", 'less +Gg f', 'less -Pk f', 'less -j5 f', 'less -j 5 f', 'less -x4 f', 'less -10 f', 'less --tabs=4 f', 'less -- -k.md', 'more -s f', 'ls | less -', 'less a{b}.md', 'less src/{a,b}.ts', 'less f{1..3}.txt', 'less -- src/{a,b}.ts', 'less --wordwrap f', 'less --mouse --wheel-lines=3 f']) {
+      expect(k(c), c).toBe('read')
+      expect(unread(c), c).toBeUndefined()
+    }
+  })
+  it('less 옵션에 붙여 쓴 값이 비었으면 다음 낱말이 값이라 읽기로 두지 않는다 (12/30)', () => {
+    for (const c of ['less --pattern= -- f', 'less --prompt= -- f', 'less --PATTERN= x f', "less '--pattern=$' -- f", "less '--prompt=$' f", "less '--pattern= ' -- f", "less '-p$' -- f", "less '-NP$' f", "less '-p ' -- f"]) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toBeDefined()
+    }
+    for (const c of ['less --pattern=foo f', "less '--pattern=a b' f", "less '--pattern=end$' f", 'less --prompt=x f', 'less --pattern=foo -- f', 'less -pbar f', 'less -p foo f', 'less -p foo -- f', 'less -P x f']) {
+      expect(k(c), c).toBe('read')
+      expect(unread(c), c).toBeUndefined()
+    }
+  })
+  it('xargs 가 붙이는 낱말이 awk 의 코드가 되면 읽기로 두지 않는다', () => {
+    for (const c of ['echo x | xargs awk', 'echo x | xargs nice awk', 'echo x | xargs awk -F ,', 'echo x | xargs awk -v a=1', 'echo x | xargs awk --', "echo x | xargs -I{} awk 'NR=={}' f", 'echo x | xargs -I{} awk {} f', 'echo x | xargs -I{} awk -f {} f', 'echo x | xargs -J % awk % f', "echo x | xargs -J % awk -F % '{print}' f", "echo x | xargs -J % awk -v % '{print}' f"]) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toBeDefined()
+    }
+    for (const c of ['echo x | xargs awk -F', 'echo x | xargs awk -v']) { expect(k(c), c).toBe('run'); expect(unread(c), c).toEqual({ why: 'var' }) }
+    // gawk 를 「늘」 허락한 뒤에도 코드 자리는 묻는다
+    const gawk = (c: string) => unreadWhy(c, { known: (p) => p === 'gawk' })
+    for (const c of ['echo x | xargs gawk', 'echo x | xargs gawk -F ,', 'echo x | xargs -I{} gawk {} f']) expect(gawk(c), c).toEqual({ why: 'var' })
+    for (const c of ["ls | xargs gawk '{print}'", "gawk '{print}' f"]) expect(gawk(c), c).toBeUndefined()
+    for (const c of ["ls | xargs awk '{print}'", "ls | xargs awk -F, '{print}'", "ls | xargs awk -F , -v a=1 '{print a}'", "ls | xargs -I{} awk '{print}' {}", "ls | xargs -I{} awk -v n={} '{print n}' f", "ls | awk '{print $1}'"]) {
+      expect(k(c), c).toBe('read')
+      expect(unread(c), c).toBeUndefined()
+    }
+  })
+  it('xargs 안에서도 작은따옴표 안의 $ 는 변수가 아니다 (12/30)', () => {
+    for (const c of ["ls | xargs awk '{print $1}'", "ls | xargs -n1 awk -F, '{print $1}'", "ls | xargs -I{} awk '{print $1}' {}", "ls | xargs awk '$1>2'", "ls | xargs awk '{print substr($1,1,3)}'", "ls | xargs grep '$x'"]) {
+      expect(k(c), c).toBe('read')
+      expect(unread(c), c).toBeUndefined()
+    }
+    // 셸이 펼치는 변수 · 붙는 낱말이 코드나 옵션이 되는 자리 · 자리 글자가 $ 인 줄은 그대로 묻는다
+    for (const c of ['ls | xargs awk "{print $x}"', 'ls | xargs awk $x', "ls | xargs -I% awk '% {print $1}'", "ls | xargs -I% awk '{print $1 %}' f", "ls | xargs -I '$' find . '$'", "ls | xargs -I '$' awk '{print $1}'", "ls | xargs -I '$' find . $", 'ls | xargs git log "$(cat a)"', "ls | xargs sh -c 'awk $x f'",
+      // 따옴표 안의 괄호를 묶음으로 읽어 프로그램을 잘못 고르지 않는다
+      "ls | xargs find ')' -delete", "ls | xargs -I{} find ')' x {} -delete", "ls | xargs sort ')' a", "ls | xargs uniq ')' a", "ls | xargs nice -n 5 find '()' -delete", "ls | xargs env find ')' -delete", "ls | xargs -I 't' sort ')' x",
+      // 자리 글자를 앱의 자리표와 똑같이 적은 줄
+      "ls | xargs -I '$__xargs_input' awk '$__xargs_input' f", "ls | xargs -I '$__xargs_input' find . '$__xargs_input'", "ls | xargs -J '$__xargs_input' find . '$__xargs_input'"]) expect(unread(c), c).toBeDefined()
+  })
+})
+
 describe('xargs 가 붙이는 낱말로 파일을 쓰는 읽는 프로그램', () => {
   it('옵션 하나로 쓰는 것(sort -o · tree -o · yq -i)과 둘째 이름에 쓰는 것(uniq · xxd · pdftotext)은 읽기로 두지 않고, 읽지 못한 줄이다', () => {
     for (const c of ['echo -o n.md a.md | xargs sort', 'echo -o n.md a.md | xargs nice sort', 'echo -on.md | xargs -I{} sort {} a.md', 'echo on.md | xargs -I{} sort -{} a.md',
@@ -217,6 +288,27 @@ describe('xargs 가 붙이는 낱말로 파일을 쓰는 읽는 프로그램', (
       expect(unread(c), c).toBeDefined()
     }
     for (const c of ['ls | xargs -J % cat %', 'ls | xargs -J % grep a%', 'ls | xargs -I % cat %']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+  })
+  it('옵션 하나로 다른 명령을 돌리는 것(rg --pre · ag --pager)도 읽기로 두지 않는다', () => {
+    for (const c of ['echo --pre=rm a.md | xargs rg x', 'echo --pre=rm | xargs -I{} rg {} x', 'echo --pager=rm | xargs ag x', 'ls | xargs rg -e --', 'ls | xargs env rg x', 'ls | xargs rg foo --', 'ls | xargs rg foo # -- x', 'ls | xargs -rI{} rg {} foo --', 'ls | xargs -0I{} rg {} foo --', 'ls | xargs --repl=X rg X foo --', 'ls | xargs ag foo --']) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toEqual({ why: 'var' })
+    }
+    for (const c of ['ls | xargs -I{} rg foo dir/{}', 'ls | xargs grep foo']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+  })
+  it('sort 의 쓰는 옵션과 압축 프로그램이 함께 있으면 막던 편집 그대로다', () => {
+    for (const c of ['sort --co=gzip -o n.md a.md', 'sort -o n.md --compress-prog=gzip a.md', 'sort --compress-program=gzip --outp=n.md a.md', 'ls | xargs sort --co=gzip -o n.md']) {
+      expect(k(c), c).toBe('edit')
+      expect(commandKind(c, { cwd: '/w', inside: () => true, keepEdit: true }), c).toBe('edit')
+      expect(unread(c), c).toBeDefined()
+    }
+  })
+  it('sort · yq · ag 의 줄여 쓰거나 다른 판의 긴 옵션도 같은 일이다', () => {
+    for (const c of ['sort --outp=n.md a.md', 'sort --o n.md a.md', "yq --in-place '.a=1' f.yml", "yq --in-pl '.a=1' f.yml", "yq --split-exp '.a' f.yml"]) expect(k(c), c).toBe('edit')
+    for (const c of ['sort --compress-prog=./x a.md', 'ag --pager ./x foo', 'ag --pag=./x foo', "yq -s '.name' f.yml"]) expect(k(c), c).toBe('run')
+    expect(unread('ag --pag=./x foo')?.why).toBe('syntax')
+    expect(unread('ag $x foo')).toEqual({ why: 'var' })
+    for (const c of ['sort --reverse a.md', "yq --indent 2 '.a' f.yml", 'ag --nocolor foo', 'ag foo']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
   })
   it('바로 적은 쓰기는 전처럼 편집이다', () => {
     for (const c of ['sort -o n.md a.md', 'ls | xargs sort -o n.md', 'echo hi > f && ls | xargs sort']) expect(k(c), c).toBe('edit')

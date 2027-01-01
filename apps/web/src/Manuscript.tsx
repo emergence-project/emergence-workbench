@@ -422,14 +422,14 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
       </NoteHead>}
       banner={<><DraftOffer saver={saver} onRestore={(d) => { saver.restore(d); editor.current?.replaceContent(d.text) }} />{info?.needsBodyOnly && file === info.main && stripped !== info.key && (
           // 10/4 15:41 피드백: 머리와 제목·저자는 노트에 두지 않고 앱이 컴파일·내보내기 때 붙인다
-          <Banner data-ui="본문만 남기기 안내">{t('이 노트에 머리(문서 종류·패키지 줄)나 제목·저자 줄이 있습니다. 머리는 LaTeX 서식이, 제목·저자는 네트워킹의 저자 정보가 붙이니 노트에는 본문만 둡니다.', 'This note has a preamble (document class and package lines) or title and author lines. The LaTeX template adds the preamble and Networking adds title and authors, so keep only the body in the note.')}
+          <Banner data-ui="본문만 남기기 안내">{t('이 노트에 머리(문서 종류·패키지 줄)나 제목·저자 줄이 있습니다. 머리는 PDF 서식이, 제목·저자는 네트워킹의 저자 정보가 붙이니 노트에는 본문만 둡니다.', 'This note has a preamble (document class and package lines) or title and author lines. The LaTeX template adds the preamble and Networking adds title and authors, so keep only the body in the note.')}
             <span className="sp" /><Button data-ui="본문만 남기기" disabled={state !== 'saved'} onClick={() => {
               rapi.makeBodyOnly(info.key).then((r) => { setStripped(info.key); return load(t(`본문만 남겼습니다 (${[r.removedHead && '머리', r.removedFront > 0 && `제목·저자 줄 ${r.removedFront}개`].filter(Boolean).join(', ')}를 뗐고${r.macros ? `, 정의 ${r.macros}개는 프로젝트 기호 파일로 옮겼습니다` : ''}${r.template ? `, 프로젝트 서식을 "${r.template}"${josa(r.template, '로')} 정했습니다` : ''}).`,
                 `Kept only the body (removed ${[r.removedHead && 'the preamble', r.removedFront > 0 && plural(r.removedFront, 'title or author line')].filter(Boolean).join(', ')}${r.macros ? `, moved ${plural(r.macros, 'definition')} to the project macros file` : ''}${r.template ? `, set the project template to "${r.template}"` : ''}).`)) })
                 .catch((e: Error) => onSaved(e.message))
             }}>{t('본문만 남기기', 'Keep body only')}</Button></Banner>
         )}</>}>
-        {loaded !== null && <Editor key={file} ref={editor} initial={loaded} readOnly={phone} errorLines={problems.map((p) => p.line)} onChange={onChange} onCursorLine={onCursorLine} onSave={() => void save()} onCompile={() => void compile()} />}
+        {loaded !== null && <Editor key={file} voiceNote={row ? JSON.stringify([rid, file]) : undefined} ref={editor} initial={loaded} readOnly={phone} errorLines={problems.map((p) => p.line)} onChange={onChange} onCursorLine={onCursorLine} onSave={() => void save()} onCompile={() => void compile()} />}
         {problems.length > 0 && (
           <div className="problems"><div className="problems-head">{t(`이 장의 오류 ${problems.length}`, `Errors in this chapter ${problems.length}`)}</div>
             {problems.map((p, i) => <button key={i} className="problem" onClick={() => editor.current?.revealLines(p.line, p.line)}><span className="where">{t(`${p.line}줄`, `line ${p.line}`)}</span><span>{p.message}</span></button>)}

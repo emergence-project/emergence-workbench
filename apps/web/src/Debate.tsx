@@ -8,8 +8,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { readAsks, roomName } from '@rw/core'
 import type { DebateSeat, DebateStage } from '@rw/core/contract/agentChats'
 import { agentChatsApi, type AgentKind, type Chat, type ChatEffort, type ChatItem, type ModelChoice } from './api'
-import { AGENT_KINDS, effortsOf, familyOf, modelFamilies, pickFamily, useAgentKinds, useModels } from './AgentPick'
-import { isClaude, isCustomAgent } from './agentKind'
+import { agentsForNew, effortsOf, familyOf, modelFamilies, pickFamily, useAgentKinds, useModels } from './AgentPick'
+import { isClaude } from './agentKind'
 import { EFFORT_NAME, effortLabel } from './ModelPick'
 import { Seg, TallyChip, tallyText, V_NAME, Who, type ComposerRoom } from './CentralRoom'
 import { Icon } from './icons'
@@ -21,6 +21,7 @@ import { go } from './router'
 import { Select } from './parts/Select'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
+import type { RowChat } from './rowChat'
 
 /** 띠에 보이는 단계. 계약의 rounds가 남은 토론은 12/29 전에 네 단계로 돈 것이다 (값을 가져오면 화면 번들에 zod가 들어가 여기에 적는다) */
 export const debateSteps = (d: NonNullable<Chat['debate']>): DebateStage[] => (d.rounds === undefined ? ['answer', 'ask', 'sum'] : ['answer', 'critique', 'revise', 'sum'])
@@ -114,7 +115,7 @@ export function broughtParts(text: string): { name: string; body: string; code: 
 }
 
 /** 부른 대화에서 가져온 글: 토론의 첫 물음 아래에 접어 둔다 */
-export function DebateBrought({ chat, it }: { chat: Chat; it: ChatItem }) {
+export function DebateBrought({ chat, it }: { chat: RowChat; it: ChatItem }) {
   const text = chat.debate?.brought
   if (!text || it.at !== chat.created) return null // 첫 물음의 때 = 토론을 연 때. 앞줄이 잘려도 뒤 물음에 붙지 않는다
   return (
@@ -156,7 +157,7 @@ function useDebateChange(id: string, onError: (m: string) => void) {
 }
 
 /** 머리의 「토론 끝내기」: 기록에 한 줄 · 부른 대화에 결론 · 보관함 */
-export function DebateEnd({ chat, onError }: { chat: Chat; onError(m: string): void }) {
+export function DebateEnd({ chat, onError }: { chat: RowChat; onError(m: string): void }) {
   const change = useDebateChange(chat.id, onError)
   if (!chat.debate || chat.debate.ended || chat.state === 'running') return null
   return <Button sm data-ui="토론 끝내기" data-tip={t('토론 기록에 한 줄 남기고, 부른 대화에 결론을 적고, 이 대화를 보관함에 넣습니다', 'Logs one line, writes the conclusion in the conversation that opened it and archives this one')}
@@ -212,8 +213,8 @@ function SeatRow({ seat, role, onPick, onRemove, disabled }: { seat: DebateSeat;
   )
 }
 
-/** 오른쪽 칸의 토론 설정. 고른 값은 다음 토론의 기본이 된다 */
-/** 토론 대화 「이 대화」 칸의 참가와 토론 설정 (11/30 「구조 통일」: 예전에는 토론 대화의 한 칸 전체) */
+/** 토론 대화의 「토론」 칸: 참가와 토론 설정. 고른 값은 다음 토론의 기본이 된다.
+ *  오른쪽 레일에서 다른 확장과 같은 자리의 단추로 연다 (12/29 사용자 결정, 그 전에는 「이 대화」 칸의 한 절) */
 export function DebatePanel({ chat }: { chat: Chat }) {
   const [fail, setFail] = useState<string | null>(null)
   const change = useDebateChange(chat.id, setFail)
@@ -223,9 +224,8 @@ export function DebatePanel({ chat }: { chat: Chat }) {
   if (!d) return null
   const running = chat.state === 'running' ? t('토론이 도는 중에는 참가자를 바꾸지 않습니다', 'Participants do not change while the debate runs') : undefined
   const seats = (s: DebateSeat[]) => void change(() => agentChatsApi.debateSettings(chat.id, { seats: s }))
-  const free = [...AGENT_KINDS, ...(kinds ?? []).map((k) => k.id).filter(isCustomAgent)].filter((a) => !d.seats.some((s) => s.agent === a))
+  const free = agentsForNew(kinds).filter((a) => !d.seats.some((s) => s.agent === a))
   return (
-    // 「이 대화」 칸의 한 절: 다른 절과 같은 제목 모양 (11/30 「구조 통일」)
     <section data-ui="토론 설정">
       <h3>{t('참가와 토론 설정', 'Members and debate settings')} <span className="muted">{t('고른 값은 다음 토론에도', 'Kept for the next debate')}</span></h3>
       <div className="room-rule"><span>{t('사회자가 묻는 차례 (최대)', 'Moderator turns (at most)')}</span><Seg value={d.asks ?? ASKS} name={t('사회자가 묻는 차례 (최대)', 'Moderator turns (at most)')} ui="토론 차례" onPick={(n) => void change(() => agentChatsApi.debateSettings(chat.id, { asks: n }))} options={ASKS_PICK.map((n) => ({ v: n, label: String(n) }))} /></div>

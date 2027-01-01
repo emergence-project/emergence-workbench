@@ -359,8 +359,10 @@ function quoteReadings(cmds: string[], ways: Way[], depth: number): { texts: str
 
 /** 글로만 쓰이는 본문을 받는 명령의 처음부터 << 앞까지: 커밋 · PR 글 */
 const TEXT_HEAD = /^[ \t]*(?:(?:do|then|else|\{)[ \t]+)?(?:git(?: -C [\w./~-]+)? commit|gh (?:pr|issue|release) \w+)(?: [^\n;&|]*)?[ \t](?:(?:-[a-z]*m|-b|-t|-n|--(?:message|body|title|notes))(?:[ \t]+|=)?"?\$\(cat|(?:-F|--(?:file|body-file|notes-file))(?:[ \t]+|=)-)[ \t]*$/
+/** 셸이 돌리지 않는 파일의 이름: 확장자로 안다 */
+const FILE_NAME = String.raw`(?:[\w./~@+-]|\$\w+|\$\{\w+\})+\.(?:[cm]?[tj]sx?|py|md|json|ya?ml|tex|bib|lean|css|html|txt|csv|jl|rs|toml)`
 /** 셸 스크립트가 아닌 파일 하나에 쓰는 명령 (구분자를 뺀 것). tee 는 화면에도 내보내 그 글이 셸로 갈 수 있으니, 화면을 버릴 때만이다 */
-const FILE_LINE = /^[ \t]*(?:cat[ \t]*>>?|tee(?:[ \t]+-a)?[ \t](?=.*>[ \t]*\/dev\/null))[ \t]*(["']?)(?:[\w./~@+-]|\$\w+|\$\{\w+\})+\.(?:[cm]?[tj]sx?|py|md|json|ya?ml|tex|bib|lean|css|html|txt|csv|jl|rs|toml)\1[ \t]*(?:>[ \t]*\/dev\/null[ \t]*)?$/
+const FILE_LINE = new RegExp(String.raw`^[ \t]*(?:cat[ \t]*>>?|tee(?:[ \t]+-a)?[ \t](?=.*>[ \t]*\/dev\/null))[ \t]*(["']?)${FILE_NAME}\1[ \t]*(?:>[ \t]*\/dev\/null[ \t]*)?$`)
 /** 본문을 받는 프로그램의 이름을 다른 명령으로 바꾼 줄 */
 const RENAMED = /\b(?:python3?|node|cat|tee|git|gh)[ \t]*\(\)|\bfunction[ \t]+(?:python3?|node|cat|tee|git|gh)\b|\balias\b[^\n]*\b(?:python3?|node|cat|tee|git|gh)=/
 /** 본문을 셸이 아닌 코드로 받는 줄 (구분자를 뺀 것) */
@@ -381,16 +383,18 @@ function bodySubstitutions(body: string): string[] {
  * 새 읽기(quoteReadings)에 넣을 글과, 따로 떼어 읽을 히어독 본문 (명세 128). 따옴표 친 구분자의 본문은 글자 그대로라 그 안의 따옴표가 뒤의 줄과 짝을 이루지 않는다.
  * 커밋 · PR 글, 셸 스크립트가 아닌 파일, 파이썬 · node 로 가는 본문은 셸로 돌지 않으니 읽지 않는다. 원래 읽기는 전처럼 본문을 모두 본다. 끝을 모르는 묶음이 나오면 거기서 멈춘다
  */
-function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
+function apartBodies(cmd0: string, filesOnly = false): { cmd: string; bodies: string[] } {
   if (!/<<-?[ \t]*['"\w]/.test(cmd0)) return { cmd: cmd0, bodies: [] }
   let cmd = cmd0
   const bodies: string[] = []
   let tried = 0
   // 지금 명령의 처음
   let start = 0
+  // filesOnly 에서 빼지 않는 히어독을 만났다: 그 본문의 따옴표가 뒤의 짝을 바꾸니 거기서 멈춘다
+  let stop = false
   const drop = (at: number) => {
-    const x = ++tried > BODIES_MAX ? null : withoutBody(cmd, at, true)
-    if (x === null) return
+    const x = ++tried > BODIES_MAX ? null : withoutBody(cmd, at, !filesOnly)
+    if (x === null) { stop = filesOnly; return }
     const open = /^<<-?[ \t]*\w/.test(cmd.slice(at, at + 80))
     const nl = cmd.indexOf('\n', at)
     const body = cmd.slice(nl + 1, nl + 1 + cmd.length - x.length)
@@ -398,6 +402,7 @@ function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
     // 본문을 받는 명령 하나: 뒤의 이음표까지. 뒤가 | 면 본문이 다른 프로그램으로 간다
     const after = /^[^;&|]*(\|(?!\|)|)/.exec(cmd.slice(at, nl))!
     const line = after[1] || RENAMED.test(cmd.slice(0, at)) ? '|' : (head + after[0]).replace(/<<-?[ \t]*(['"]?)\w+\1/, '')
+    if (filesOnly && !FILE_LINE.test(line)) { stop = true; return }
     // (cat 은 자기만 봐서는 출력이 어디로 가는지 모르니, 맨 바깥 줄을 따른다: withoutBodies)
     const quiet = bodiesAreText && /^[ \t]*cat[ \t]*$/.test(line)
     if (!quiet && !(TEXT_HEAD.test(head) && !RENAMED.test(cmd.slice(0, at))) && !FILE_LINE.test(line) && !CODE_LINE.test(line)) {
@@ -414,7 +419,8 @@ function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
     if (cmd[i] === '#' && word) { const nl = cmd.indexOf('\n', i); if (nl < 0) break; i = nl; continue }
     const cat = /["$]/.test(cmd[i]!) ? /^(?:"[^"\\$`]*)?\$\(cat[ \t]+(?=<<)/.exec(cmd.slice(i, i + TAIL_LENGTH)) : null
     if (cat) drop(i + cat[0].length)
-    if (cmd.startsWith('<<', i)) { if (cmd[i + 2] !== '<') drop(i); i += cmd[i + 2] === '<' ? 3 : 2; continue }
+    if (!stop && cmd.startsWith('<<', i)) { if (cmd[i + 2] !== '<') drop(i); i += cmd[i + 2] === '<' ? 3 : 2; continue }
+    if (stop) break
     word = /[\s;|&()]/.test(cmd[i]!)
     // (>| · >& · &> 의 | 와 & 는 명령을 나누지 않는다)
     const op = /^(?:&>>?|[<>]+[&|!]*)/.exec(cmd.slice(i, i + 8))
@@ -425,6 +431,46 @@ function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
     i = Math.max(end, i + 1)
   }
   return { cmd, bodies }
+}
+/**
+ * 받은 파일을 셸로 돌리지 않는 것을 아는 명령의 처음. BODY_SAFE 보다 좁다: 본문의 낱말을 아예 보지 않게 하는 데 쓴다.
+ * 실행 권한 · 훅을 돌리는 git · 스크립트를 돌리는 pnpm · 앞에 붙인 변수(PATH=…)는 그래서 없다. 여기 없는 명령이 하나라도 있으면 본문을 빼지 않는다.
+ * 본문을 다른 이름으로 옮기는 cp · mv 도 없고, 파일을 쓰는 것(돌려보내기 · tee · sed -i)은 쓰는 곳이 모두 FILE_OUT 일 때만 받는다
+ */
+const FILE_SAFE = /^(?:(?:cat|mkdir|cd|ls|echo|printf|wc|head|tail|grep|touch|rm|pwd|true)(?: |$)|git (?:status|diff|log|show)(?: |$)|(?:python3?|node) [\w./])/
+/** 본문이 가도 셸 · git 이 돌리지 않는 곳. 이름을 다 모르거나 확장자가 없으면(설정 · 훅 · 셸 시작 파일) 아니다 */
+const FILE_OUT = new RegExp(`^(?:/dev/null|${FILE_NAME})$`)
+const outSafe = (x: string): boolean => FILE_OUT.test(x)
+/** 바꾸기 하나나 줄 고르기 하나뿐인 sed 스크립트. e 명령과 s///e 는 셸을 돌리니 다른 꼴은 받지 않는다 */
+const SED_PLAIN = /^(?:s([/|#,])(?:(?!\1)[^;\n\\]|\\.)*\1(?:(?!\1)[^;\n\\]|\\.)*\1[gpI\d]*|[\d,$]*[pd])$/
+function sedSafe(args: string[]): boolean {
+  let i = 0
+  while (/^-(?:[nEr]+|i)$|^$/.test(args[i] ?? '-')) i++
+  const files = args.slice(i + 1)
+  return SED_PLAIN.test(args[i] ?? '') && !/\$[\w{(]|`/.test(args[i]!) && !files.some((x) => x.startsWith('-')) && (!args.slice(0, i).includes('-i') || files.every(outSafe))
+}
+/** 돌려보내기를 뺀 명령 하나. git 의 --output 은 파일을 쓴다 (줄여 쓴 --ou 도) */
+function commandSafe(w: string[]): boolean {
+  if (w[0] === 'sed') return sedSafe(w.slice(1))
+  if (w[0] === 'tee') return w.slice(w[1] === '-a' ? 2 : 1).every(outSafe)
+  return FILE_SAFE.test(w.slice(0, 2).join(' ')) && !(w[0] === 'git' && w.some((x) => /^--o(?!neline$)/.test(x)))
+}
+/** (치환이 아닌 괄호는 받지 않는다: 묶음 · 함수 · 프로세스 치환, 그리고 zsh의 무늬 꼬리표 *(e:'…':) 는 안의 글을 돌린다) */
+const filesSafe = (cmd: string): boolean => !/(?<!\$)\(/.test(bare(cmd)) && substitutions(cmd).inner.every(filesSafe) && segments(cmd).every((seg) => {
+  const { out, rest } = redirects(seg)
+  const w = words(rest)
+  return out.every(outSafe) && (!w.length || commandSafe(w))
+})
+/**
+ * 셸 스크립트가 아닌 파일에 적기만 하는 히어독(cat > x.mjs <<'EOF')의 본문을 뺀 글. 「낱말만으로 막기」(neverUnread)가 쓴다: 코드의 items.push( 는 푸시가 아니다.
+ * 구분자에 따옴표가 있고, 나머지 줄을 어느 셸이나 같게 읽고(sureEnd), 그 명령이 모두 파일을 셸로 돌리지 않는 것일 때만 뺀다. 아니면 받은 글 그대로.
+ * git 의 폴더와 package.json 에 적은 것은 git · pnpm 이 나중에 셸로 돌린다
+ */
+export function withoutFileBodies(cmd0: string): string {
+  const { cmd } = apartBodies(cmd0, true)
+  if (cmd === cmd0) return cmd0
+  const rest = cmd.replace(/<<-?[ \t]*(['"])\w+\1/g, '</dev/null')
+  return !/\.git\b|hooks|package\.json/i.test(rest.replace(/["'\\]/g, '')) && sureEnd(rest) >= rest.length && filesSafe(rest) ? cmd : cmd0
 }
 
 /** 빈칸마다 따로 볼 자리의 한도와, 한 자리에서 보는 길이 */
@@ -500,7 +546,7 @@ export function readings(cmd: string, depth: number): Readings {
       return [...all.zsh, ...all.bash, ...all.ksh]
     },
     quotes: (zsh = false) => {
-      const apart = base.map(apartBodies)
+      const apart = base.map((x) => apartBodies(x))
       const gaps = gapsOf([cmd])
       const q = quoteReadings(apart.map((x) => x.cmd), zsh ? ZSH_WAYS : ALL_WAYS, depth)
       const same = !q.tails.length && !q.unread && q.texts.every((x) => base.includes(x))

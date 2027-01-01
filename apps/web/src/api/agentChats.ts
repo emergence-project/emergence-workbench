@@ -4,6 +4,8 @@ import type { AcceptAnswerBody } from '@rw/core/contract/acceptCard'
 import type { ConfirmAnswerBody } from '@rw/core/contract/agentConfirm'
 import type { MovedUndoBody } from '@rw/core/contract/agentMove'
 import type { SettingAnswerBody } from '@rw/core/contract/agentSettingCard'
+import type { ScreenAnswerBody } from '@rw/core/contract/screenCard'
+import type { StudyCardAnswerBody } from '@rw/core/contract/studyCard'
 import type { TaskCardAnswerBody } from '@rw/core/contract/taskCard'
 import type { CloudCardBody, CloudChoices, CloudSend } from '@rw/core/contract/agentCloud'
 export type { CloudCardBody, CloudChoice, CloudKind, CloudSend } from '@rw/core/contract/agentCloud'
@@ -34,6 +36,8 @@ export const mockupUrl = (dir: string, file: string) => `/api/agent-mockups/${en
 /** 보낸 댓글의 영역 그림 (attachCrop.ts) */
 export const cropUrl = (ref: string, chat?: string) => `${base}/files/crop?ref=${enc(ref)}${toOf({ chat })}`
 
+/** 서버로 정한 컴퓨터의 목록을 고칠 때 (routes/chatPlace.ts가 넘긴다) */
+const atServer = (server: boolean) => (server ? '?at=server' : '')
 export const agentChatsApi = {
   /** 앱 고치기 대화 작업 폴더의 mockups/ 파일 이름 (11/19 시안을 화면에서 바로). dir은 작업 폴더 이름(대화 id) */
   mockups: (dir: string) => req(`/api/agent-mockups/${enc(dir)}`).then((r) => json<MockupFiles>(r)),
@@ -45,11 +49,11 @@ export const agentChatsApi = {
   /** 글에 그 말이 든 대화와 그 줄 (보관함까지) */
   find: (q: string, signal?: AbortSignal) => req(`${base}/find?q=${enc(q)}`, { signal }).then((r) => json<ChatFound>(r)).then((x) => x.hits),
   /** 고를 수 있는 모델 (맥의 Claude Code가 아는 것, 못 물으면 빈 목록) */
-  extras: (rid: string, agent: string) => req(`${base}/extras?rid=${enc(rid)}&agent=${enc(agent)}`).then((r) => json<ChatExtras>(r)),
-  /** 그 에이전트가 고를 수 있게 하는 모델 (agent가 없으면 Claude) */
-  models: (agent?: string) => req(`${base}/models${agent && agent !== 'claude-code' ? `?agent=${enc(agent)}` : ''}`).then((r) => json<ChatModels>(r)).then((x) => x.models),
-  /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령 */
-  agents: () => req(`${base}/agents`).then((r) => json<ChatAgents>(r)).then((x) => x.agents),
+  extras: (rid: string, agent: string, here = false) => req(`${base}/extras?rid=${enc(rid)}&agent=${enc(agent)}${here ? '&here=1' : ''}`).then((r) => json<ChatExtras>(r)),
+  /** 그 에이전트가 고를 수 있게 하는 모델 (agent가 없으면 Claude). here = 서버가 아니라 이 컴퓨터의 것 */
+  models: (agent = 'claude-code', here = false) => req(`${base}/models${agent !== 'claude-code' ? `?agent=${enc(agent)}${here ? '&here=1' : ''}` : here ? '?here=1' : ''}`).then((r) => json<ChatModels>(r)).then((x) => x.models),
+  /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령. here = 서버가 아니라 이 컴퓨터의 것 */
+  agents: (here = false) => req(`${base}/agents${here ? '?here=1' : ''}`).then((r) => json<ChatAgents>(r)).then((x) => x.agents),
   create: (body: NewChatBody) => req(base, send('POST', body)).then(one),
   /** 고를 수 있는 클라우드 (명세 154). here = 이 컴퓨터에서 도는 대화의 것 */
   clouds: (here: boolean) => req(`${base}/cloud${here ? '?here=1' : ''}`).then((r) => json<CloudChoices>(r)),
@@ -62,11 +66,11 @@ export const agentChatsApi = {
   uploadCrop: (jpeg: Blob, to: UploadTo) => req(`${base}/files/crop?${toOf(to).slice(1)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: jpeg }).then((r) => json<ChatFileUp>(r)),
   /** 전에 올린 파일(ref)이 지금 받을 컴퓨터에 있어 다시 쓸 수 있는가 */
   uploaded: (ref: string, to: UploadTo) => req(`${base}/files?ref=${enc(ref)}${toOf(to)}`).then((r) => json<ChatFileHave>(r)).then((x) => x.have),
-  /** 맡길 에이전트 (12/14): 사람이 더하고 지우고 연결을 확인한다. found = 이 컴퓨터에서 찾은 알려진 ACP CLI */
-  acpFound: () => req('/api/acp-agents/found').then((r) => json<AcpAgentFound>(r)).then((x) => x.found),
-  acpAdd: (body: AcpAgentAddBody) => req('/api/acp-agents', send('POST', body)).then((r) => json<{ ok: true }>(r)),
-  acpRemove: (id: string) => req(`/api/acp-agents/${enc(id)}`, { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
-  acpCheck: (id: string) => req(`/api/acp-agents/${enc(id)}/check`, send('POST', {})).then((r) => json<AcpCheck>(r)),
+  /** 기기의 에이전트 (12/14): 사람이 더하고 지우고 연결을 확인한다. server = 서버의 목록을. found = 그 컴퓨터에서 찾은 알려진 ACP CLI */
+  acpFound: (server = false) => req(`/api/acp-agents/found${atServer(server)}`).then((r) => json<AcpAgentFound>(r)),
+  acpAdd: (body: AcpAgentAddBody, server = false) => req(`/api/acp-agents${atServer(server)}`, send('POST', body)).then((r) => json<{ ok: true }>(r)),
+  acpRemove: (id: string, server = false) => req(`/api/acp-agents/${enc(id)}${atServer(server)}`, { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
+  acpCheck: (id: string, server = false) => req(`/api/acp-agents/${enc(id)}/check${atServer(server)}`, send('POST', {})).then((r) => json<AcpCheck>(r)),
   /** 중앙 대화 id와 하위 대화 (11/16) */
   central: () => req('/api/agent-central').then((r) => json<CentralState>(r)),
   /** 그 대화가 관리하는 대화 (작업 현황, 12/23) */
@@ -74,6 +78,7 @@ export const agentChatsApi = {
   /** 작업 설명의 차례를 사용자가 정한다 (12/24 명세 127): 작업 id를 볼 차례대로. 고친 작업 현황을 돌려준다 */
   workOrder: (id: string, order: string[]) => req(`${base}/${enc(id)}/work-order`, send('POST', { order })).then((r) => json<ChatBoard>(r)),
   /** 중앙 새로 시작 (11/30): 넘길 요약 초안, 그리고 고친 요약으로 새 중앙을 열고 옛 중앙(from)을 보관 */
+  projectDraft: (id: string, title: string, summary: string) => req('/api/agent-central/project-draft', send('POST', { id, title, summary })).then(r => json<RecordDraft>(r)),
   freshDraft: () => req('/api/agent-central/fresh').then((r) => json<CentralFreshDraft>(r)),
   freshStart: (from: string, text: string) => req('/api/agent-central/fresh', send('POST', { from, text })).then(one),
   /** 중앙 메모: 사용자가 정한 오래 갈 사실 (11/16 시안 §6) */
@@ -94,6 +99,7 @@ export const agentChatsApi = {
   debateEnd: (id: string) => req(`/api/agent-debate/${enc(id)}/end`, send('POST', {})).then((r) => json<Chat>(r)),
   roomVerdictFlip: (at: string, flipped: boolean) => req('/api/agent-room/verdict', send('POST', { at, flipped })).then((r) => json<RoomState>(r)),
   /** 중앙에게 말하기 (중앙이 없으면 연다) */
+  guide: (body: CentralMessageBody) => req('/api/agent-central/messages', send('POST', body)).then(one),
   talk: (text: string, view?: string, start?: CentralMessageBody['start'], attach?: CentralMessageBody['attach']) => req('/api/agent-central/messages', send('POST', { text, view, ...(start && { start }), ...(attach?.length && { attach }) })).then(one),
   /** 이어서 지시 (일하는 중이면 다음 차례에 읽는다) */
   send: (id: string, body: ChatMessageBody) => req(`${base}/${enc(id)}/messages`, send('POST', body)).then(one),
@@ -126,9 +132,12 @@ export const agentChatsApi = {
   /** 주제 제안 카드에 답한다 (12/26). 뜻은 infoCard와 같다 */
   topicCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/topic-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
   /** 작업 제안 카드에 답한다 (12/26). create면 서버가 작업을 만든다 (draft = 고친 값) */
+  studyCard: (id: string, body: StudyCardAnswerBody) => req(`${base}/${enc(id)}/study-card`, send('POST', body)).then(one),
   taskCard: (id: string, body: TaskCardAnswerBody) => req(`${base}/${enc(id)}/task-card`, send('POST', body)).then(one),
   /** 설정 제안 카드에 답한다 (명세 139). changed = 화면이 저장을 마친 뒤(before = 바꾸기 바로 전의 값), opened = 설정 화면을 엶 */
   settingCard: (id: string, card: string, answer: SettingAnswerBody['answer'], before?: SettingAnswerBody['before']) => req(`${base}/${enc(id)}/setting-card`, send('POST', { card, answer, ...(before && { before }) })).then(one),
+  /** 조립한 카드의 문제에 답한다 (명세 176) */
+  screenCard: (id: string, body: ScreenAnswerBody) => req(`${base}/${enc(id)}/screen-card`, send('POST', body)).then(one),
   /** 에이전트가 옮긴 노트를 되돌린다 (12/28). skipped = 그사이 바뀌어 그대로 둔 노트 */
   undoMoved: (id: string, line: string) => req(`${base}/${enc(id)}/moved-undo`, send('POST', { line } satisfies MovedUndoBody)).then((r) => json<{ chat: Chat; skipped: string[] }>(r)),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
@@ -144,7 +153,9 @@ export const agentChatsApi = {
   recordDraft: (id: string, place: string) => req(`${base}/${enc(id)}/record-draft`, send('POST', { place })).then((r) => json<RecordDraft>(r)),
   /** 프로젝트를 처음 열 때: 주 대화가 없으면 만든다 (돌리지는 않는다) */
   ensureMain: (rid: string) => req(`${base}/main`, send('POST', { rid })).then((r) => json<MainEnsured>(r)),
-  /** 아직 열어 보지 않은 주 대화를 처음 열 때: 기본 점검을 시작한다 */
+  /** 「에이전트와 만들기」 (명세 171): 주 대화를 열어 인터뷰를 시작한다 */
+  interviewMain: (rid: string, context?: string) => req(`${base}/main`, send('POST', { rid, interview: true, context })).then((r) => json<MainEnsured>(r)),
+  /** 아직 열어 보지 않은 주 대화를 처음 열 때: 인터뷰나 기본 점검을 시작한다 */
   openMain: (id: string) => req(`${base}/${enc(id)}/open-main`, send('POST', {})).then(one),
   /** 주 대화 새로 시작 (중앙과 같은 창): 넘길 요약 초안, 그리고 고친 요약으로 새 주 대화를 열고 이 주 대화는 보관 */
   freshMainDraft: (id: string) => req(`${base}/${enc(id)}/main-fresh`).then((r) => json<CentralFreshDraft>(r)),

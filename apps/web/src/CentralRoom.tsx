@@ -1,13 +1,14 @@
 // 중앙 방 (11/20 사용자 결정 "중앙 = 여럿이 말하는 방", 시안 https://claude.ai/artifact/1e4G2p1cQjgVNSSAZ9RFHr):
-// 중앙 머리 아래 방 사람 줄(왕관 = 방장), 방 사람의 답 · 방 소식 줄, 방장 글의 이름, 오른쪽 칸의 방 관리, 입력란 @ 메뉴와 「받는 이」
+// 방 사람의 답(왕관 = 방장) · 방 소식 줄, 방장 글의 이름, 오른쪽 칸의 방 관리, 입력란 @ 메뉴와 「받는 이」
 import { Popover } from './parts/Popover'
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { callName, splitCalls, type Call } from './roomCalls'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { mentionsOf, roomName, routeOf, tallyOf } from '@rw/core'
 import { ROOM_MAX, type RoomVerdict } from '@rw/core/contract/agentChats'
 import { agentChatsApi, type AgentKind, type Chat, type ChatItem, type ModelChoice, type RoomMember, type RoomPerm, type RoomState } from './api'
 import { AgentLogo } from './agentLogos'
-import { useAgentKinds, useModels } from './AgentPick'
+import { agentsForNew, useAgentKinds, useModels } from './AgentPick'
 import type { Settings } from './ChatComposer'
 import { MemberError } from './MemberError'
 import { MemberModelPick, modelLine } from './ModelPick'
@@ -24,7 +25,6 @@ import { IconButton, TextButton } from './parts/Button'
 import { PickChip } from './parts/PickChip'
 import { Tag } from './parts/Tag'
 
-const AGENTS: AgentKind[] = ['claude-code', 'codex', 'gemini']
 export const PERM_NAME: Record<RoomPerm, string> = { read: t('요약', 'Summary'), talk: t('답변 · 제안', 'Answer · suggest'), edit: t('수정', 'Edit') }
 const PERM_TIP: Record<RoomPerm, string> = {
   read: t('부르면 다섯 줄까지 접어서 답합니다. 앱 개선은 제안하지 못합니다', 'Answers in up to five folded lines when called. Cannot suggest app improvements'),
@@ -72,9 +72,8 @@ function InviteMenu({ room, onError }: { room: RoomState; onError(m: string): vo
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
   const change = useRoomChange(onError)
-  // 기본 제공 셋과 설정 › 에이전트 › 맡길 에이전트에 더한 것 (12/14)
-  const custom = (useAgentKinds() ?? []).map((k) => k.id).filter(isCustomAgent)
-  const left = [...AGENTS, ...custom].filter((a) => !room.members.some((m) => m.agent === a))
+  // 새 대화와 같은 기준: 기본 제공과 더한 것 (12/14), API 키 없는 Gemini CLI는 빼고 (12/30)
+  const left = agentsForNew(useAgentKinds()).filter((a) => !room.members.some((m) => m.agent === a))
   if (!left.length || room.members.length >= ROOM_MAX) return null
   return (
     <span className="ac-pop" ref={box}>
@@ -83,21 +82,6 @@ function InviteMenu({ room, onError }: { room: RoomState; onError(m: string): vo
         {left.map((a) => <button key={a} role="menuitem" onClick={() => { setOpen(false); void change(() => agentChatsApi.roomInvite(a)) }}><Who agent={a} /> <span className="muted" title={PERM_TIP[room.rules.defaultPerm]}>{PERM_NAME[room.rules.defaultPerm]}</span></button>)}
       </Popover>}
     </span>
-  )
-}
-
-/** 중앙 머리 아래 방 사람 줄 */
-export function RoomStrip() {
-  const room = useRoom()
-  const [fail, setFail] = useState<string | null>(null)
-  if (!room) return null
-  return (
-    <div className="room-strip" data-ui="방 사람 줄">
-      <span className="muted">{t('방', 'Room')}</span>
-      {room.members.map((m) => <span key={m.agent} className={`room-chip${room.asking.includes(m.agent) ? ' asking' : ''}`} data-ui="방 사람" data-ui-item={roomName(m.agent)} title={m.reason ?? PERM_TIP[m.perm]}><Who agent={m.agent} host={m.agent === room.host} perm={m.perm} /></span>)}
-      <InviteMenu room={room} onError={setFail} />
-      {fail && <span className="error-text ac-hint">{fail}</span>}
-    </div>
   )
 }
 
@@ -140,7 +124,7 @@ export function RoomManage({ chat }: { chat: Chat }) {
     agentChatsApi.settings(chat.id, pick).then((c) => client.setQueryData(qk.agentChat(chat.id), c)).catch((e: Error) => setFail(e.message))
   }
   return (
-    // 「이 대화」 칸의 한 절: 다른 절(기본정보 · 모델 · 컨텍스트)과 같은 제목 모양, 이름은 다른 대화의 「참가와 권한」과 맞춤 (11/30 「구조 통일」)
+    // 확장 칸 「단체방 · 토론」의 첫 절 (12/31 사용자 결정, 그 전에는 「이 대화」 칸과 머리 아래 방 사람 줄)
     <section data-ui="에이전트 관리">
       <h3>{t('참가와 권한', 'Members and permissions')} <span className="muted">{t(`${room.members.length}명 · 나 빼고 ${ROOM_MAX}명까지`, `${room.members.length} · up to ${ROOM_MAX} besides you`)}</span></h3>
       <div className="room-list">
@@ -244,11 +228,12 @@ export function VerdictLog() {
   const room = useRoom()
   const change = useRoomChange()
   const [all, setAll] = useState(false)
-  if (!room?.log.total) return null
-  const { total, flipped, recent } = room.log
+  if (!room) return null
+  const { total, flipped, recent } = room.log, title = t('토론 기록', 'Debate log')
+  if (!total) return <SideSection title={title} ui="판정 기록"><span className="muted ac-hint">{t('아직 토론 기록이 없습니다', 'No debates logged yet')}</span></SideSection>
   const shown = all ? recent : recent.slice(0, 3)
   return (
-    <SideSection title="" ui="판정 기록" aside={<span className="cb-counts">{t(`${total}번 · 나중에 뒤집힘 ${flipped}`, `${total} · flipped later ${flipped}`)}{total ? ` (${Math.round((flipped / total) * 100)}%)` : ''}</span>}>
+    <SideSection title={title} ui="판정 기록" aside={<span className="cb-counts">{t(`${total}번 · 나중에 뒤집힘 ${flipped}`, `${total} · flipped later ${flipped}`)}{total ? ` (${Math.round((flipped / total) * 100)}%)` : ''}</span>}>
       <div className="verdict-log">
         {shown.map((e) => {
           const tally = tallyText(e.votes.map((x) => x.v))
@@ -269,8 +254,46 @@ export function VerdictLog() {
   )
 }
 
+/** 부른 사람 한 명의 모델 · 노력 알약 (12/31): 「참가와 권한」의 알약과 같은 값이라 고르면 다음 부름에도 쓴다. 방장의 모델은 입력란 아래 줄의 것이라 없다 */
+function CalledModel({ agent, name, held, onPicked, onFail }: { agent: AgentKind; name?: string; held?: { open: boolean; set(open: boolean): void }; onPicked?(): void; onFail(m: string): void }) {
+  const m = useRoom()?.members.find((x) => x.agent === agent)
+  const change = useRoomChange(onFail)
+  if (!m) return null
+  return <MemberModelPick called={name} held={held} settings={{ agent, trust: 'read', model: m.model ?? 'default', effort: m.effort ?? 'medium' }}
+    onSettings={(s) => { void change(() => agentChatsApi.roomModel(agent, { ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }) })); onPicked?.() }} />
+}
+
+/** 부른 이름의 칩 하나 (누르지 않음): 보낸 말, 모델을 여기서 고르지 않는 방장과 「모두」 */
+const CalledName = ({ call }: { call: Call }) => <span className="record-called" data-ui="부른 에이전트">{call !== 'all' && <AgentLogo agent={call} />}{callName(call)}</span>
+
+/** 입력란 맨 앞의 부른 이름 칩 (12/31 사용자 결정 「@codex 자체가 칩으로」). 하나면 글 첫 줄 앞에(폭을 알려 글을 들여 쓴다), 여럿이면 글 위 한 줄에 둔다. hide = 글이 굴러 첫 줄이 보이지 않는다 */
+export function CallChips({ calls, open, setOpen, hide, onWidth, onPicked, onFail }: { calls: Call[]; open: Call | null; setOpen(c: Call | null): void; hide: boolean; onWidth(w: number): void; onPicked(): void; onFail(m: string): void }) {
+  const box = useRef<HTMLSpanElement>(null), host = useRoom()?.host, many = calls.length > 1
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el || many) { onWidth(0); return }
+    const measure = () => onWidth(el.offsetWidth)
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => { watch.disconnect(); onWidth(0) }
+  }, [many]) // eslint-disable-line react-hooks/exhaustive-deps -- onWidth는 그릴 때마다 새것
+  return <span ref={box} className={`record-agent-pill room-calls${many ? ' many' : ''}`} data-ui="부른 이름" style={hide && !many ? { visibility: 'hidden' } : undefined}>
+    {calls.map((c) => c === 'all' || c === host ? <CalledName key={c} call={c} />
+      : <CalledModel key={c} agent={c} name={callName(c)} held={{ open: open === c, set: (v) => setOpen(v ? c : null) }} onPicked={onPicked} onFail={onFail} />)}
+  </span>
+}
+
+/** 중앙에서 보낸 내 말: 맨 앞의 @이름은 입력란과 같은 칩으로. 방이 꺼져 있으면 글 그대로 */
+export function SaidInRoom({ text }: { text: string }) {
+  const room = useRoom()
+  const { calls, body } = room ? splitCalls(text, [...new Set<AgentKind>(['claude-code', 'codex', 'gemini', ...room.members.map((m) => m.agent)])]) : { calls: [], body: text }
+  if (!calls.length) return <MemoText text={text} />
+  return <div className="record-called-row room-said">{calls.map((c) => <CalledName key={c} call={c} />)}{body.trim() && <MemoText text={body} />}</div>
+}
+
 /** 입력란: @ 메뉴 맨 위의 방 사람과 「모두」, 아래 「받는 이」 */
-export type ComposerRoom = { people: { label: string; meta: string; aka?: string }[]; /** 이 글일 때만 @ 메뉴에 people을 보인다 (없으면 늘) */ when?(text: string): boolean; hint(text: string): ReactNode; /** 설정(권한 · 모델 · 생각) 없이 (토론) */ plain?: boolean; /** / 메뉴 맨 위에 더할 명령 */ commands?: { cmd: string; label: string; text: string; send?: boolean }[] }
+export type ComposerRoom = { people: { label: string; meta: string; aka?: string; /** 고르면 글자 대신 칩으로 */ call?: Call }[]; /** 부른 이름을 칩으로 보이는 입력란(중앙)에서 부를 수 있는 에이전트 */ chips?: { known: AgentKind[] }; /** 이 글일 때만 @ 메뉴에 people을 보인다 (없으면 늘) */ when?(text: string): boolean; /** calls = 이미 칩으로 보이는 이름 */ hint(text: string, calls: Call[], onFail: (m: string) => void): ReactNode; /** 설정(권한 · 모델 · 생각) 없이 (토론) */ plain?: boolean; /** / 메뉴 맨 위에 더할 명령 */ commands?: { cmd: string; label: string; text: string; send?: boolean }[] }
 const DEBATE_COMMAND = { cmd: t('/토론', '/debate'), label: t('사회자가 여럿에게 물어 답 찾기 · 따로 연 대화에서 (/토론 물음 @Codex @Gemini)', 'A moderator questions several agents to find an answer, in a separate conversation (/debate question @Codex @Gemini)'), text: t('/토론 ', '/debate ') }
 /** 서버 agentDebate.ts의 OPEN과 같은 꼴 */
 const isDebate = (text: string) => /^\s*\/(토론|debate)(?=\s|$)/i.test(text)
@@ -283,7 +306,7 @@ export function useComposerDebate(on: boolean): ComposerRoom | undefined {
   const others = room.members.map((m) => m.agent).filter((a) => a !== room.host)
   const usual = others.length === 1 ? [...others, room.host] : others
   return {
-    people: [...new Set([...AGENTS, ...known])].map((a) => ({ label: roomName(a), meta: t('토론 참가자', 'Debate participant') })),
+    people: [...new Set([...agentsForNew(kinds), ...room.members.map((m) => m.agent)])].map((a) => ({ label: roomName(a), meta: t('토론 참가자', 'Debate participant') })),
     when: isDebate, commands: [DEBATE_COMMAND],
     hint: (text) => {
       if (!isDebate(text)) return null
@@ -298,11 +321,14 @@ export function useComposerRoom(on: boolean): ComposerRoom | undefined {
   if (!on || !room) return undefined
   const others = room.members.filter((m) => m.agent !== room.host)
   return {
-    people: [...room.members.map((m) => ({ label: roomName(m.agent), meta: `${m.agent === room.host ? `${t('방장', 'Host')} · ` : ''}${PERM_NAME[m.perm]}` })), ...(others.length ? [{ label: t('모두', 'all'), aka: t('all', '모두'), meta: t('방 전체 · 방장이 마지막에 정리 · @all도 같음', 'Everyone · host sums up last') }] : [])],
+    chips: { known: room.members.map((m) => m.agent) },
+    people: [...room.members.map((m) => ({ label: roomName(m.agent), call: m.agent, meta: `${m.agent === room.host ? `${t('방장', 'Host')} · ` : ''}${PERM_NAME[m.perm]}` })), ...(others.length ? [{ label: t('모두', 'all'), call: 'all' as const, aka: t('all', '모두'), meta: t('방 전체 · 방장이 마지막에 정리 · @all도 같음', 'Everyone · host sums up last') }] : [])],
     commands: [DEBATE_COMMAND],
-    hint: (text) => {
-      const r = routeOf(text, room)
-      return <span className="room-to" data-ui="받는 이">{t('받는 이', 'To')}{r.others.map((a) => <Who key={a} agent={a} />)}{r.host && <Who agent={room.host} host />}{r.others.length >= 2 && <span data-tip={t('서로의 답을 보지 않고 동시에 답합니다. 서로의 답을 따지게 하려면 /토론', 'They answer at once without seeing each other. To have them question each other, use /debate')}>· {t('각자 답', 'answer alone')}</span>}</span>
+    hint: (text, calls, onFail) => {
+      const r = routeOf(text, room), to = [...r.others, ...(r.host ? [room.host] : [])]
+      // 한 명이고 그 이름이 칩으로 보이면 같은 말을 두 번 하지 않는다 (12/31)
+      if (to.length === 1 && calls.length === 1 && calls[0] === to[0]) return null
+      return <span className="room-to" data-ui="받는 이">{t('받는 이', 'To')}{r.others.map((a) => <span key={a} className="room-to-one"><Who agent={a} />{!calls.includes(a) && <CalledModel agent={a} onFail={onFail} />}</span>)}{r.host && <Who agent={room.host} host />}{r.others.length >= 2 && <span data-tip={t('서로의 답을 보지 않고 동시에 답합니다. 서로의 답을 따지게 하려면 /토론', 'They answer at once without seeing each other. To have them question each other, use /debate')}>· {t('각자 답', 'answer alone')}</span>}</span>
     },
   }
 }

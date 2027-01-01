@@ -17,9 +17,9 @@ import { releaseChecker } from '../releaseCheck.js'
 import { t } from '../i18n.js'
 import { SYNC_RECHECK_MS, syncDefaultMode, syncDelayMs } from '../syncTiming.js'
 import { errorLog, repeat } from '../scheduler.js'
-import { normalizeAgentSettings, sharedBody, sharedDiff, SYNC_KINDS, type SyncChoice, type SyncKind } from '@rw/core'
+import { normalizeAgentSettings, sharedBody, sharedDiff, SYNC_KINDS, type RestartEvery, type SyncChoice, type SyncKind } from '@rw/core'
 import { DEVICE_KEY_HEADER } from '../deviceServer.js'
-import { RestartHold } from '../restartHold.js'
+import { CHAT_TOOL_HEADER, RestartHold } from '../restartHold.js'
 import { restartLog, type RestartSource } from '../restartLog.js'
 import { isolationFrom, isolationHere } from '../agentIsolation.js'
 import { ServerRefused, askServer, failedHow, pickFeedback, readServerSettings, remoteServer, serverName, splitFeedback, unreachable } from '../serverRelay.js'
@@ -39,11 +39,13 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     pull: opts.researchAutoPullMs,
     update: opts.appAutoUpdate?.everyMs,
   }
+  /** 일하는 중에 다시 켜는 간격 (명세 162). 저장하지 않았으면 처음 값 45분 */
+  const restartEvery = (): RestartEvery => ctx.registry.sync.restart ?? 2700
   const syncView = (): C.SyncSettingsView => {
     const saved = ctx.registry.sync
     const pick = (k: SyncKind): SyncChoice => saved[k] ?? { mode: syncDefaultMode(ctx.registry, k), every: Math.max(1, Math.round((syncBase[k] ?? ({ publish: 30_000, pull: 600_000, update: 600_000 })[k]) / 1000)) }
     return {
-      publish: pick('publish'), pull: pick('pull'), update: pick('update'),
+      publish: pick('publish'), pull: pick('pull'), update: pick('update'), restart: restartEvery(),
       available: {
         publish: !opts.sandbox && ((opts.recordsAutoPublishMs !== undefined) || (!!opts.feedbackPublish && opts.feedbackAutoPublishMs !== undefined)),
         pull: opts.researchAutoPullMs !== undefined,
@@ -57,7 +59,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     // 바꾸는 칸은 지금 보이는 값 위에 합친다 (모드만 바꿔도 간격이 남게)
     const now = syncView()
     const patch = Object.fromEntries(SYNC_KINDS.filter((k) => body[k]).map((k) => [k, { ...now[k], ...body[k] }]))
-    ctx.registry.setSync(patch)
+    ctx.registry.setSync({ ...patch, ...(body.restart !== undefined && { restart: body.restart }) })
     return syncView()
   })
 
@@ -233,7 +235,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       if (r.restarting) rlog.event(`다시 시작 — 사용자가 업데이트를 누름 (${short(r.status.running)} → ${short(r.status.head)})`)
       // 다시 시작할 것이 준비됐을 때만 기다린다 (빌드가 준비되지 않았는데 기다리면 끝나지 않는다)
       if (!busy || !r.status.prepared || !repo.steps.canRestart()) return r
-      restartAfterAgents()
+      restartAfterAgents(true)
       return { ...r, message: t(`새 버전을 받아 두었습니다. 일하는 에이전트 대화(뒤에서 도는 계산 포함) ${busy}개가 끝나면 다시 시작합니다`, `The new version is ready. It restarts when ${busy === 1 ? 'the running agent conversation finishes' : `the ${busy} running agent conversations finish`} (including background runs)`) }
     } catch (e) {
       // 서비스 로그(pnpm service:logs)에 남겨 맥에서 이유를 찾을 수 있게 한다
@@ -255,8 +257,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   const counted = (url: string) => url.startsWith('/api/') && !url.startsWith('/api/app/') && !url.startsWith('/api/events') && url.split('?')[0] !== '/api/devices/beat'
   app.addHook('onRequest', async (req) => {
     if (!counted(req.url)) return
-    inflight++
-    ;(req as { rwCounted?: boolean }).rwCounted = true
+    // 대화의 앱 도구가 부른 것은 그 대화로 센다 (agentChatsView.ts restartHolds): 여기서도 세면 긴 도구 하나가 다시 켜기를 한도 없이 막는다
+    if (req.headers[CHAT_TOOL_HEADER] === undefined && !req.url.startsWith('/api/agent-mcp/')) { inflight++; (req as { rwCounted?: boolean }).rwCounted = true }
     if (req.method !== 'GET') lastWrite = Date.now()
   })
   app.addHook('onResponse', async (req) => {
@@ -276,10 +278,12 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (inflight > 0 && !force) return defer(t('처리 중인 일이 있습니다', 'Work is in progress'))
     const busy = force ? 0 : agentsWorking()
     if (busy) return defer(t(`일하는 에이전트 대화(뒤에서 도는 계산 포함) ${busy}개가 끝나면 다시 시작합니다`, `Restarts when ${busy === 1 ? 'the running agent conversation finishes' : `the ${busy} running agent conversations finish`} (including background runs)`))
+    const terminals = source === 'user' ? 0 : ctx.terminalsBusy?.() ?? 0
+    if (terminals) return defer(terminalWhy(terminals))
     const status = await appStatus(repo.root, repo.running)
     if (!status.prepared) return { restarting: false, reason: notReady(status) }
     const restarting = repo.steps.restart()
-    if (restarting) restartingNow(`${{ auto: '자동 업데이트가 쉬는 때', screen: '화면이 쉬는 때', user: '사용자가 누름' }[source]} (${short(status.running)} → ${short(status.head)})`)
+    if (restarting) restartingNow(`${{ auto: '자동 업데이트가 쉬는 때', screen: '화면이 청함', user: '사용자가 누름' }[source]} (${short(status.running)} → ${short(status.head)})`)
     else rlog.event('다시 시작하지 못함 (서비스로 돌지 않음)')
     return { restarting }
   }
@@ -304,18 +308,25 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   const rlog = restartLog()
   /**
    * 일하는 대화가 있을 때 저절로 다시 켜기를 미루는 끝 시각 (12/2 사용자 결정 A1, restartHold.ts BUSY_RESTART_GAP_MS).
-   * 마지막으로 켜진 때(이 프로세스가 시작한 때)에서 간격이 지나지 않았으면 그 시각, 지났거나 간격이 없으면 null.
+   * 간격은 사용자가 고른 값이고 볼 때마다 다시 읽어, 바꾸면 바로 듣는다 (명세 162).
+   * 마지막으로 켜진 때(이 프로세스가 시작한 때)에서 간격이 지나지 않았으면 그 시각, 「쉴 때만」이면 Infinity, 지났거나 간격이 없으면 null.
    * 저절로 하는 다시 시작(서버의 자동 업데이트 · 화면의 쉴 때 다시 시작)만 이것을 본다. 사용자가 누른 업데이트 · 「지금 다시 시작」은 보지 않는다
    */
   const bootedAt = Date.now()
   function busyGapUntil(now = Date.now()): number | null {
-    const gap = opts.appAutoUpdate?.busyGapMs
+    const base = opts.appAutoUpdate?.busyGapMs, picked = ctx.registry.sync.restart
+    if (picked === 'idle') return Infinity
+    const gap = base === undefined || picked === undefined ? base : picked * 1000
     return gap && now - bootedAt < gap ? bootedAt + gap : null
   }
   function agentsWorking(): number {
-    const h = ctx.agentChats?.restartHolds() ?? { running: 0, background: 0, command: 0 }
-    return hold.active ? hold.holds(h) : h.running + h.background
+    const h = ctx.agentChats?.restartHolds() ?? { running: 0, background: 0, command: 0, tools: 0 }
+    return hold.active ? hold.holds(h) : h.running + h.background + h.tools
   }
+  /** 앱 터미널의 명령은 다시 켜면 함께 끝난다: 저절로 하는 다시 시작만 기다리고, 사용자가 누른 것은 기다리지 않는다 */
+  const terminalWhy = (n: number) => t(`앱 터미널에서 도는 명령 ${n}개가 끝나면 다시 시작합니다`, `Restarts when ${n === 1 ? 'the command running in the app terminal finishes' : `the ${n} commands running in the app terminal finish`}`)
+  const laterWhy = (until: number) => until === Infinity ? t('앱을 쓰지 않고 일하는 에이전트도 없을 때 다시 시작합니다', 'Restarts when the app is not in use and no agent is working')
+    : t(`앱을 쓰는 중이거나 일하는 에이전트 대화가 있어 ${hhmm(until)} 뒤에 다시 시작합니다`, `The app is in use or agent conversations are working; restarts after ${hhmm(until)}`)
   /**
    * 에이전트가 쉬기를 기다렸다가 다시 시작한다 (11/19 사용자 결정 "앱에서 에이전트가 동작하면서 앱이 업데이트": 끊지 않고 쉬는 틈에).
    * 기다리는 동안 창은 「업데이트 대기 중 (일하는 대화 n개 … 늦어도 hh:mm)」을 보이고 「지금 다시 시작」으로 앞당길 수 있다.
@@ -327,7 +338,10 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
    * 다시 준비되면 그때 새로 시작한다. 줄 세우기는 그와 따로 상한까지만 한다 (restartHold.ts queues): 어떤 경우에도 새 차례가 20분 넘게 묶이지 않는다
    */
   let waiting: NodeJS.Timeout | null = null
-  function restartAfterAgents(everyMs = 10_000): void {
+  /** 사용자가 「업데이트」를 눌러 시작한 기다림: 고른 간격을 보지 않는다. 준비가 잠깐 풀려 멈춘 동안에도 남아, 다시 준비되면 저절로 이어진다 */
+  let pressed = false
+  function restartAfterAgents(byUser = false, everyMs = 10_000): void {
+    if (byUser && opts.appRepo?.steps.canRestart()) pressed = true
     // 스스로 다시 시작할 수 없는 앱(서비스로 돌지 않음: pnpm start · 개발 모드)은 기다리지 않는다: 기다려도 다시 시작하지 못하고 새 차례만 줄을 선다 (11/30, #800 검토)
     if (waiting || !opts.appRepo?.steps.canRestart()) return
     const repo = opts.appRepo
@@ -340,12 +354,16 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       if (!waiting) return
       // 새 커밋이 더 와서 풀렸으면 다시 준비됐을 때 같은 20분을 이어 센다 (restartHold.ts pause)
       if (!s?.prepared) { rlog.event('새 버전 준비가 풀려 기다림을 멈춤'); stopWaiting(true); ctx.broadcast({ type: 'app', research: null }); return }
+      // 기다리는 동안 사용자가 간격을 늘리거나 「쉴 때만」으로 바꿨다: 기다림을 끝낸다
+      if (!pressed && busyGapUntil() !== null) { rlog.event('고른 간격이 바뀌어 기다림을 멈춤'); stopWaiting(); ctx.broadcast({ type: 'app', research: null }); return }
       const late = hold.due()
       const busy = agentsWorking()
       quiet = busy || updating || (!late && inflight > 0) ? 0 : quiet + 1
       // 상한이 지나 뒤에서 도는 계산만 기다리는 동안에는 새 차례를 줄 세우지 않는다: 그동안 줄 섰던 차례를 시작한다
       if (late && busy > 0 && !hold.queues()) ctx.agentChats?.drain()
       if (late ? busy > 0 || !!updating : quiet < 2) return
+      const terminals = pressed ? 0 : ctx.terminalsBusy?.() ?? 0
+      if (terminals) { rlog.deferred('auto', terminalWhy(terminals)); stopWaiting(); ctx.broadcast({ type: 'app', research: null }); return }
       if (repo.steps.restart()) restartingNow(`${late ? '기다림 상한이 지남' : '일하던 대화가 끝남'} (${short(s.running)} → ${short(s.head)})`)
       else { rlog.event('다시 시작하지 못함 (서비스로 돌지 않음)'); stopWaiting(); ctx.broadcast({ type: 'app', research: null }) } // 다시 시작하지 못함(서비스로 돌지 않음): 줄 세운 차례가 묶이지 않게 푼다
     }, everyMs)
@@ -357,7 +375,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (waiting) clearInterval(waiting)
     waiting = null
     const held = hold.active
-    if (paused) hold.pause(); else hold.end()
+    if (paused) hold.pause(); else { hold.end(); pressed = false }
     if (held) ctx.agentChats?.drain()
   }
   /**
@@ -377,22 +395,24 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   }
   app.addHook('onClose', async () => { if (waiting) clearInterval(waiting); waiting = null; if (restartCheck) clearTimeout(restartCheck) })
   app.post('/api/app/restart', replies(A.AppRestarted), async (req): Promise<A.AppRestarted> => {
-    const { force } = parseBody(A.AppRestartBody, req.body)
+    const { force, idle } = parseBody(A.AppRestartBody, req.body)
     // 「지금 다시 시작」: 대화를 기다리지 않는다. 돌던 차례는 다시 켜진 뒤 같은 세션으로 이어 간다 (agentChats.ts resumeRestarted)
     // 스스로 다시 시작할 수 없는 앱은 기다리지 않고 바로 해 본다 (restart가 false를 돌려 「다시 시작하지 못했습니다」)
     const canRestart = !!opts.appRepo?.steps.canRestart()
-    if (!force && canRestart && agentsWorking()) {
+    if (!force && canRestart && (idle === false || ctx.agentChats?.workingNow() || agentsWorking())) {
       // 준비된 새 버전이 없으면 기다림을 시작하지 않는다 (시작하면 끝낼 것이 없다)
       const st = opts.appRepo ? await appStatus(opts.appRepo.root, opts.appRepo.running).catch(() => null) : null
       if (!st?.prepared) throw new WorkbenchError(409, st ? notReady(st) : t('다시 시작할 새 버전이 없습니다', 'No new version to restart into'))
-      // 쉴 때 다시 시작(화면이 저절로 부름): 일하는 대화가 있고 켜진 지 얼마 안 됐으면 기다림을 아직 시작하지 않는다 (A1). 이미 기다리는 중이면 그대로 둔다
-      const until = hold.active ? null : busyGapUntil()
+      // 화면이 저절로 부름: 쓰는 중이거나 일하는 대화가 있고 켜진 지 얼마 안 됐으면 기다림을 아직 시작하지 않는다 (A1). 이미 기다리는 중이면 그대로 둔다
+      const until = hold.active || pressed ? null : busyGapUntil()
       if (until !== null) {
-        const why = t(`일하는 에이전트 대화가 있어 ${hhmm(until)} 뒤에 다시 시작합니다`, `Agent conversations are working; restarts after ${hhmm(until)}`)
+        const why = laterWhy(until)
         rlog.deferred('screen', why)
         throw new WorkbenchError(409, why)
       }
-      restartAfterAgents(); throw new WorkbenchError(409, t(`일하는 에이전트 대화(뒤에서 도는 계산 포함) ${agentsWorking()}개가 끝나면 저절로 다시 시작합니다`, `Restarts by itself when ${agentsWorking() === 1 ? 'the running agent conversation finishes' : `the ${agentsWorking()} running agent conversations finish`} (including background runs)`))
+      const terminals = pressed ? 0 : ctx.terminalsBusy?.() ?? 0
+      if (terminals) { rlog.deferred('screen', terminalWhy(terminals)); throw new WorkbenchError(409, terminalWhy(terminals)) }
+      if (agentsWorking()) { restartAfterAgents(); throw new WorkbenchError(409, t(`일하는 에이전트 대화(뒤에서 도는 계산 포함) ${agentsWorking()}개가 끝나면 저절로 다시 시작합니다`, `Restarts by itself when ${agentsWorking() === 1 ? 'the running agent conversation finishes' : `the ${agentsWorking()} running agent conversations finish`} (including background runs)`)) }
     }
     const r = await restartIfReady(force ? 'user' : 'screen', force || !canRestart)
     if (!r.restarting) throw new WorkbenchError(409, r.reason ?? t('다시 시작하지 못했습니다', 'Could not restart'))
@@ -422,14 +442,13 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       if (!s?.prepared) { rlog.clear(); return }
       // 열린 창이 있으면 쉬는지는 화면이 판단한다 (화면이 부른 /api/app/restart가 미룬 까닭을 따로 적는다)
       if (ctx.clients() > 0) { rlog.deferred('auto', '열린 창이 있어 화면이 쉬는 때를 기다림'); return }
-      if (Date.now() - lastWrite < idleMs) { rlog.deferred('auto', '쓰기 요청이 있은 지 얼마 안 되어 쉬기를 기다림'); return }
-      // 열린 창이 없어도 일하는 에이전트 대화는 끊지 않는다: 모두 쉬면 다시 시작한다
-      // 일하는 대화가 있으면 켜진 뒤 간격(45분)이 지나야 기다림을 시작한다 (A1: 합치기마다 다시 켜지 않고 묶는다)
-      if (agentsWorking()) {
-        const until = busyGapUntil()
-        if (until === null) restartAfterAgents()
-        else rlog.deferred('auto', `일하는 에이전트 대화가 있고 켜진 지 얼마 안 되어 ${hhmm(until)}까지 미룸`)
-      } else await restartIfReady('auto')
+      // 쉬지 않으면(쓴 지 얼마 안 됨 · 일하는 대화) 켜진 뒤 고른 간격이 지나야 한다 (A1: 합치기마다 다시 켜지 않고 묶는다, 명세 162)
+      const until = !pressed && (Date.now() - lastWrite < idleMs || ctx.agentChats?.workingNow() || agentsWorking()) ? busyGapUntil() : null
+      if (until !== null) { rlog.deferred('auto', until === Infinity ? '쉴 때만 다시 켜기로 골라 쉬기를 기다림' : `쓰는 중이거나 일하는 에이전트 대화가 있어 ${hhmm(until)}까지 미룸`); return }
+      const terminals = pressed ? 0 : ctx.terminalsBusy?.() ?? 0
+      if (terminals) { rlog.deferred('auto', terminalWhy(terminals)); return }
+      // 열린 창이 없어도 다시 켜면 끊기는 대화는 끝나기를 기다린다
+      if (agentsWorking()) restartAfterAgents(); else await restartIfReady('auto')
     }
     // 간격은 설정 › 동기화의 업데이트 칸 (바꾸면 1분 안에 적용, 10/19). 수동이면 확인하지 않는다.
     // 새 버전이 없으면 updateApp은 확인만 하고 받기 · 빌드 · 다시 켜기를 하지 않는다

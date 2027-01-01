@@ -3,20 +3,20 @@
 // 12/1 사용자 결정: 중앙은 보관하지 않고 대화창 정리는 이 「새로 시작」 하나로 한다(머리줄 ⋯ 메뉴의 보관 자리에도 「새로 시작」).
 // 넘길 요약 초안은 서버가 가진 자료로 모으고(centralFresh.ts), 사용자가 고친 뒤 확인하면 새 중앙을 열고 옛 중앙은 보관한다(지우지 않음)
 import { useEffect, useRef, useState } from 'react'
-import { draftMap } from './unsent'
+import { keptDrafts } from './unsent'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, CENTRAL_RID, type Chat } from './api'
 import { askConfirm } from './askText'
 import { useCmdEnter } from './cmdEnter'
 import { Dialog } from './parts/Dialog'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { errorOf, useChatList } from './AgentChatParts'
 import { compactsOf, showLongBand } from './centralLong'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { go } from './router'
-import { store, strings } from './store'
+import { obj, store, str, strings } from './store'
 import { showPaneSection } from './WorkAside'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -24,7 +24,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
 export const CONTEXT_SECTION = 'context'
 const HIDDEN_KEY = 'rw-central-long-hidden'
 /** 고친 요약 (중앙 id마다): 창이 화면에서 내려가도(칸을 바꾸거나 다른 화면으로) 남고, 남아 있는 동안 저절로 새로 고침을 미룬다 (unsent.ts, 11/30 검토) */
-const edits = draftMap<string>()
+const edits = keptDrafts('fresh', (v): { text: string; from?: string } | undefined => { const o = obj(v), text = str(v) ?? str(o?.text), from = str(o?.from); return text === undefined ? undefined : { text, ...(from !== undefined && { from }) } })
 const LIVE = new Set(['running', 'waiting', 'queued'])
 
 /** 새로 시작을 막는 까닭 (일하는 중 · 답을 기다리는 중 · 아직 열지 않은 주 대화). 없으면 undefined. 머리줄 ⋯ 메뉴도 쓴다 */
@@ -55,11 +55,13 @@ export function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) 
   const [text, setText] = useState('')
   const [fail, setFail] = useState('')
   const [sending, setSending] = useState(false)
+  /** 고친 글이 바탕으로 삼은 초안 */
+  const [from, setFrom] = useState<string>()
   const asked = useRef(false)
   useEffect(() => {
     let live = true
     const load = chat.main ? agentChatsApi.freshMainDraft(chat.id) : agentChatsApi.freshDraft()
-    load.then((d) => { if (live) { setDraft(d); setText(edits.get(d.id) ?? d.text) } }, (e: unknown) => { if (live) setFail(errorOf(e)) })
+    load.then((d) => { if (live) { const kept = edits.get(d.id); setDraft(d); setText(kept?.text ?? d.text); setFrom(kept ? kept.from : d.text) } }, (e: unknown) => { if (live) setFail(errorOf(e)) })
     return () => { live = false }
   }, [chat.main, chat.id])
   const start = async () => {
@@ -95,8 +97,9 @@ export function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) 
     </>}>
       <p className="muted ask-hint">{chat.main ? t('아래 요약이 새 주 대화의 첫 말이 됩니다. 이 대화는 지우지 않고 보관함에 두고 읽기만 합니다. 남길 것은 프로젝트 기록 · 할 일에 있는지 먼저 보세요.', 'The summary below becomes the first message of the new main conversation. This conversation is archived, not deleted, and becomes read-only. Make sure what should last is in the project records and to-dos.') : t('아래 요약이 새 중앙 대화의 첫 말이 됩니다. 하위 대화와 작업 현황은 새 중앙으로 옮기고, 이 대화는 지우지 않고 보관함에 둡니다.', 'The summary below becomes the first message of the new central conversation. Sub-conversations and work status move to it; this conversation is archived, not deleted.')}</p>
       <label className="field"><span>{t('넘길 요약', 'Summary to carry over')}</span>
-        <ListArea className="ac-fresh-text" data-ui="넘길 요약" rows={16} value={draft ? text : t('요약을 모으는 중…', 'Gathering the summary…')} disabled={!draft || sending}
-          onText={(v) => { setText(v); if (draft) { if (v === draft.text) edits.delete(draft.id); else edits.set(draft.id, v) } }} onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd} /></label>
+        <VoiceArea className="ac-fresh-text" aria-label={t('넘길 요약', 'Summary to carry over')} data-ui="넘길 요약" rows={16} value={draft ? text : t('요약을 모으는 중…', 'Gathering the summary…')} disabled={!draft || sending}
+          onText={(v) => { setText(v); if (draft) { if (v === draft.text) { edits.delete(draft.id); setFrom(draft.text) } else edits.set(draft.id, { text: v, ...(from !== undefined && { from }) }) } }} onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd} /></label>
+      {draft && from !== draft.text && text !== draft.text && <p className="muted ask-hint" data-ui="요약이 낡음">{t('전에 고치던 요약입니다. 그 뒤에 대화가 더 진행되어 새 일이 빠졌을 수 있습니다.', 'This is the summary you were editing earlier. The conversation has moved on since, so newer work may be missing.')} <TextButton data-ui="새 요약으로 바꾸기" onClick={() => { setText(draft.text); setFrom(draft.text); edits.delete(draft.id) }}>{t('새 요약으로 바꾸기', 'Use the new summary')}</TextButton></p>}
       {fail && <p className="ac-fresh-fail" role="alert">{fail}</p>}
     </Dialog>
   )

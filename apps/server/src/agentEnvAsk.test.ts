@@ -46,7 +46,12 @@ describe.skipIf(process.platform === 'win32')('폴더 · 사이트를 청하는 
   const post = async (url: string, payload: object, agent = false) => { const r = await app.inject({ method: 'POST', url, payload, headers: agent ? { 'x-rw-agent': 'claude-code' } : {} }); return { code: r.statusCode, body: r.json() } }
   const chatOf = async (id: string): Promise<Chat> => (await app.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat
   const cards = async (id: string) => (await chatOf(id)).items.filter((x: ChatItem): x is EnvCard => x.kind === 'env')
-  const idle = (id: string, runs = 1) => vi.waitFor(async () => { expect(seen.length).toBeGreaterThanOrEqual(runs); expect((await chatOf(id)).state).toBe('idle') })
+  /** 쉬는 대화인가. 아니면 그때의 모습을 오류에 적는다: CI에서 두 번 running에 남았고 이 컴퓨터에서는 재현되지 않았다 (12/29) */
+  const rests = async (id: string) => {
+    const c = await chatOf(id)
+    expect(c.state, JSON.stringify({ tasks: c.tasks, seen: seen.length, heard: heard.length, ended, last: c.items.slice(-4).map((x) => x.kind === 'user' && x.queued ? 'user(queued)' : x.kind) })).toBe('idle')
+  }
+  const idle = (id: string, runs = 1) => vi.waitFor(async () => { expect(seen.length).toBeGreaterThanOrEqual(runs); await rests(id) })
   const project = async (title: string) => (await post('/api/researches/new', { title, parent: tmp, question: 'q' })).body.id as string
   const chat = async (rid: string) => { const n = seen.length, r = await post('/api/agent-chats', { rid, text: '안녕' }); expect(r.code, JSON.stringify(r.body)).toBe(200); await idle(r.body.chat.id, n + 1); return r.body.chat.id as string }
   const ask = async (id: string, want: string, place: string) => { const r = await post(`/api/agent-chats/${id}/env-ask`, { want, place, why: '자료를 읽어야 합니다' }, true); expect(r.code, JSON.stringify(r.body)).toBe(200); return r.body as { card?: string; say: string } }
@@ -123,7 +128,7 @@ describe.skipIf(process.platform === 'win32')('폴더 · 사이트를 청하는 
     await post(`/api/agent-chats/${id}/messages`, { text: 'bg' }); await vi.waitFor(() => expect(mid).toBeTruthy())
     expect((await answer(id, card, 'chat')).code).toBe(200)
     mid!()
-    await vi.waitFor(async () => { expect(heard).toHaveLength(2); expect((await chatOf(id)).state).toBe('idle') })
+    await vi.waitFor(async () => { expect(heard).toHaveLength(2); await rests(id) })
     return id
   }
   it('카드에 답한 뒤 같은 차례가 켠 배경 명령을 끊지 않고, 명령이 끝나면 말 하나로 다시 연다 (M1 · L1)', async () => {

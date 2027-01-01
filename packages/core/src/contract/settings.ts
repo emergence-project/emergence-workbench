@@ -7,7 +7,7 @@ import { UI_OPTIONS, type UiPatch, type UiSettings as UiSettingsType } from '../
 import { GRID_MAX_H, layoutCols, LAYOUT_WIDGETS, WIDGET_AMOUNTS, WIDGET_PERIODS, WIDGET_VIEWS, type LayoutKind } from '../home-layout.js'
 import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_PCTS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SCREEN_EVERY, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
 import { CHAT_ENVS, CONV_KINDS, type ChatEnv } from '../agent-kinds.js'
-import { SYNC_MODES } from '../sync-settings.js'
+import { RESTART_EVERY, SYNC_MODES } from '../sync-settings.js'
 import { AgentId } from './agentChatsItems.js'
 import { MY_GUIDE_IDS } from '../guide.js'
 
@@ -113,6 +113,7 @@ export const AgentSettings = z.object({
   /** 새 설치에서 시작 권한을 정하지 않은 동안: 격리되면 자동, 아니면 묻기 (12/26, kindStart). 서버와 맞춘 맥은 서버의 값 */
   start: z.literal('isolation').optional(),
   /** 하나로 합친 설정의 안내를 보았다 (명세 138). 이 컴퓨터의 값 */
+  nextActions: z.boolean().optional(),
   mergeSeen: z.literal(true).optional(),
   /** 앱이 정하는 값 (12/2): 동시 실행 수 · 자동 압축 기준(모델 창의 %, 중앙 · 그 밖). 없는 칸은 앱이 정함. 서버와 맞춘 맥은 서버의 값 */
   limits: Limits.optional(),
@@ -123,7 +124,7 @@ export const AgentSettings = z.object({
   /** 서버와 맞추나 (12/1): on이면 per · review · kinds도 서버의 값, off면 이 맥 값, 없으면 아직 묻지 않음. 이 맥의 값 */
   sync: z.enum(SERVER_SYNCS).optional(),
   /** 새 대화의 기본 에이전트 (12/12, 명세 85). 이 컴퓨터의 값 */
-  agent: z.enum(AGENT_PREF_KINDS).optional(),
+  agent: AgentId.optional(),
   /** 개발 기간 보고 규칙을 끈 때만 'off' (12/12, 설정 › 관리자 · 개발자). 이 컴퓨터의 값 */
   devReport: z.literal('off').optional(),
   /** 에이전트가 터미널 출력을 읽는 것(terminal_read)을 끈 환경 (명세 138, 설정 › 에이전트 › 환경 › 도구). 이 컴퓨터의 값 */
@@ -153,11 +154,13 @@ export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSetti
 const SyncChoice = z.object({ mode: z.enum(SYNC_MODES), every: z.number().int().positive() }).strict()
 export const SyncSettingsView = z.object({
   publish: SyncChoice, pull: SyncChoice, update: SyncChoice,
+  /** 일하는 중에 새 버전으로 다시 켜는 간격 (초, 0 = 준비되면 바로, idle = 쉴 때만. 명세 162) */
+  restart: z.literal(RESTART_EVERY),
   /** 개발용 예제 모드 · 개인 저장소 없음 · 앱 사본이 아님 등으로 그 일을 하지 않으면 false */
   available: z.object({ publish: z.boolean(), pull: z.boolean(), update: z.boolean() }).strict(),
 }).strict()
 /** 바꿀 칸만 보낸다. 고를 수 없는 값은 서버(normalizeSyncSettings)가 무시한다 */
-export const SyncSettingsBody = z.custom<Partial<Record<'publish' | 'pull' | 'update', { mode?: string; every?: number }>>>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
+export const SyncSettingsBody = z.custom<Partial<Record<'publish' | 'pull' | 'update', { mode?: string; every?: number }>> & { restart?: number | string }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
 export type SyncSettingsView = z.infer<typeof SyncSettingsView>
 export type SyncSettingsBody = z.input<typeof SyncSettingsBody>
 export type AgentSettings = z.infer<typeof AgentSettings>

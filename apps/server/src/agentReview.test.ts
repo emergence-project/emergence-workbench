@@ -7,6 +7,7 @@ import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, type AgentSettings } fr
 import type { ChatItem } from '@rw/core/contract/agentChats'
 import { AgentChats, type AgentRunner, type RunEvent } from './agentChats.js'
 import { claudeAccount, claudeLogin, codexAccount, jwtClaims } from './agentAccounts.js'
+import { reportsSince } from './agentCentralDigest.js'
 import { reviewPrompt } from './agentPrompts.js'
 
 const box = vi.hoisted(() => ({ on: false }))
@@ -188,7 +189,7 @@ describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
     const o = await open('claude-code', { others: { gemini: says('x', seen) }, otherFor: () => says('x', seen) })
     box.on = true
     try {
-      expect(() => o.chats.review(o.id, false, ['gemini', 'x-Antigravity'])).toThrow(/격리에 든 대화는 Gemini · Antigravity가/)
+      expect(() => o.chats.review(o.id, false, ['gemini', 'x-Antigravity'])).toThrow(/격리에 든 작업 폴더는 Gemini · Antigravity가/)
       expect(o.reviews()).toEqual([])
       o.chats.review(o.id, false, ['gemini', 'x-Antigravity', 'codex'])
       await o.done()
@@ -198,9 +199,43 @@ describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
     o.end()
   })
 
+  it('격리된 대화: Gemini와 더한 에이전트는 그 폴더가 아니라 앱의 폴더에서 받은 글만 읽고, 카드에 표시한다 (12/29 사용자 결정)', async () => {
+    const seen: string[] = [], prompts: string[] = []
+    const ask: AgentRunner = async function* (input): AsyncIterable<RunEvent> { seen.push(input.cwd); prompts.push(input.prompt); yield { type: 'text', text: '고칠 것 없음' }; yield { type: 'result', ok: true } }
+    const codex: { cwd?: string } = {}
+    const o = await open('claude-code', { others: { gemini: ask }, otherFor: () => ask, review: async (x) => { codex.cwd = x.cwd; return '고칠 것 없음' } }), here = seen.length
+    const deps = o.chats['deps'], home = deps.project('p').repo
+    deps.project = (rid) => ({ repo: rid === 'p' ? home : '/central', title: rid })
+    o.chats['chats'].get(o.id)!.isolated = true
+    o.chats.review(o.id, false, ['gemini', 'x-Antigravity', 'codex'])
+    await o.done()
+    expect(seen.slice(here)).toEqual(['/central', '/central'])
+    expect(prompts.at(-1)).toContain('You cannot open files')
+    expect(codex.cwd).toBe(home)
+    expect(o.reviews().map((r) => [r.by, r.textOnly])).toEqual([['gemini', true], ['x-Antigravity', true], ['codex', undefined]])
+    o.end()
+  })
+
+  it('C11 하위 대화의 보고: 지난 검토 뒤에 온 마지막 보고만, 최근 것 먼저. 많으면 짧게 잘라 모두 싣고, 일하는 중인 대화는 뺀다', () => {
+    const kid = (title: string, at: string, text: string) => ({ title, state: 'idle' as const, items: [{ kind: 'user', at: '1', text: '일' }, { kind: 'text', at, text }] satisfies ChatItem[] })
+    const kids = [kid('가', '3', '글\n## 보고\n부호를 고침'), kid('나', '5', '경계를 확인함'), kid('다', '2', '옛 보고')]
+    expect(reportsSince(kids, '2')).toEqual([{ title: '나', text: '경계를 확인함' }, { title: '가', text: '부호를 고침' }])
+    expect(reportsSince([{ ...kids[0]!, state: 'running' }])).toEqual([])
+    // 보고 뒤에 앱이 덧붙인 글이 있어도 보고의 때로 센다
+    expect(reportsSince([{ ...kids[0]!, items: [...kids[0]!.items, { kind: 'text', at: '9', text: '합쳐짐' }] }], '4')).toEqual([])
+    const many = reportsSince(Array.from({ length: 20 }, (_, i) => kid(`k${i}`, String(i + 1), '가'.repeat(3000))))
+    expect(many).toHaveLength(20)
+    expect(many.reduce((n, r) => n + r.text.length, 0)).toBeLessThan(10_100)
+    const review: ChatItem = { kind: 'review', at: '2', by: 'codex', edits: 0, text: '고칠 것 없음' }
+    const { prompt, reports } = reviewPrompt({ title: 'T', items: [{ kind: 'user', at: '1', text: '요청' }, review], agent: 'claude-code' }, { by: 'codex', kids: (since) => reportsSince(kids, since) })
+    expect(reports).toBe(2)
+    expect(prompt).toContain('Report of "가":\n부호를 고침')
+    expect(prompt).not.toContain('옛 보고')
+  })
+
   it('자동 검토: 고른 목록(reviewBy)에서 일한 에이전트를 뺀다. 일한 에이전트뿐이면 검토하지 않는다', async () => {
-    const run = async (reviewBy: AgentSettings['reviewBy']) => {
-      const o = await open('codex', { settings: () => ({ ...DEFAULT_AGENT_SETTINGS, review: 'edits', ...(reviewBy && { reviewBy }) }) }, 'fix 부호')
+    const run = async (reviewBy: AgentSettings['reviewBy'], geminiKey = true) => {
+      const o = await open('codex', { geminiForNew: () => geminiKey, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, review: 'edits', ...(reviewBy && { reviewBy }) }) }, 'fix 부호')
       await vi.waitFor(() => expect(o.reviews().every((r) => r.text !== undefined || r.error)).toBe(true))
       const by = o.reviews().map((r) => r.by)
       o.end()
@@ -210,6 +245,9 @@ describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
     expect(await run(['codex'])).toEqual([])
     expect(await run([])).toEqual([])
     expect(await run(undefined)).toEqual(['gemini'])
+    // API 키 없는 Gemini CLI에는 새 검토를 맡기지 않는다 (12/30)
+    expect(await run(['gemini', 'claude-code'], false)).toEqual(['claude-code'])
+    expect(await run(undefined, false)).toEqual([])
   })
 
   it('reviewBy는 아는 꼴만 남기고, null이면 지워 옛 값(role)을 따른다', () => {

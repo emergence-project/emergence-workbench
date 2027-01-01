@@ -1,8 +1,28 @@
 title: Graph Theory
 kind: 강의
+summary: 봄 시험까지 평면 그래프와 색칠을 한 번씩 증명한다
+due: {date: 2027-05-16, name: 시험일}
+from: sample-research
+about:
+  goal:
+    - 다섯 색 정리를 보지 않고 증명한다
+    - 색칠 문제를 보고 쓸 도구를 고른다
+  scope: [평면 그래프, 색칠, 방전법]
+  out: [네 색 정리의 컴퓨터 증명]
+  level: 정의는 안다. 방전법은 처음이다.
+  how: 강의 한 주를 이틀에 나눠 듣고, 둘째 날에 노트를 쓴다.
+  agent: [증명을 바로 주지 않고 막힌 곳만 힌트를 준다, 설명마다 작은 그래프의 예를 하나 든다]
+refs:
+  - {key: doeStructurePlanar2004, use: 주교재}
+  - {key: ipsumListColoringPlanar2015, use: 보충}
+  - {text: Lecture notes, url: https://example.org/graph-theory, use: 목차의 근거}
+do:
+  - 시험 접수일 확인하기
 chapters:
   - title: Graphs and planar embeddings
+    group: 평면 그래프
     state: 끝
+    days: [2026-12-17, 2026-12-18]
     goals:
       - 평면 그래프와 그 임베딩을 정의한다
     read:
@@ -15,9 +35,13 @@ chapters:
       - id: graph-coloring
         done: true
   - title: Euler's formula
+    group: 평면 그래프
     state: 끝
+    days: [2026-12-23, 2026-12-25]
   - title: Kempe chains and the five color theorem
+    group: 색칠
     state: 읽는 중
+    days: [2026-12-26, 2026-12-28]
     goals:
       - Kempe 사슬로 다섯 색 정리를 증명한다
       - 네 색에서 같은 논증이 왜 막히는지 말한다
@@ -27,6 +51,12 @@ chapters:
         done: true
       - text: Lecture notes, week 3
         url: https://example.org/graph-theory/week3
+      - text: 색 바꾸기 횟수 그림.svg
+        url: "#/r/sample-research/outputs/2026-12-01-color-swaps"
+        done: true
+      - text: 평면 그래프 318개.csv
+        url: "#/r/sample-research/outputs/2026-11-28-planar-graphs"
+        done: true
     concepts:
       - id: discharging-method
         done: true
@@ -37,7 +67,9 @@ chapters:
         done: true
       - 바퀴 그래프 W5에서 Kempe 사슬 바꾸기를 손으로 해 보기
   - title: Discharging
+    group: 색칠
     read:
       - key: ipsumListColoringPlanar2015
     concepts: [discharging-method]
   - title: List coloring
+    group: 색칠

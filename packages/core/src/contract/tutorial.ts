@@ -1,6 +1,6 @@
 /**
  * 시작하기의 계약 (12/2 공개 배포 준비 PR C, 서버 routes/tutorial.ts · 화면 api/tutorial.ts).
- * 세 단계: ① Claude 로그인(화면이 이 컴퓨터의 Claude Code 로그인으로 판정) ② 폴더 고르기(등록한 프로젝트) ③ 질문 남기기(그 프로젝트 노트의 @claude 질문과 답).
+ * 로그인과 둘러보기 후 첫 프로젝트에서 선택한 질문 연습을 이어 간다.
  * 진행은 이 컴퓨터의 config.yaml `tutorial:`에 적는다 (TutorialSaved).
  */
 import { z } from 'zod'
@@ -21,6 +21,8 @@ export const TutorialSaved = z.object({
   example: z.literal(true).optional(),
   /** ③을 시작한 때 (기록 id와 같은 꼴 YYYYMMDD-HHMM): 이 때부터 그 프로젝트에 남긴 @ 질문을 시작하기의 질문으로 본다 */
   since: z.string().optional(),
+  /** 마친 뒤 중앙에 첫 안내를 부탁했다 (명세 171): 다시 눌러도 되풀이하지 않는다 */
+  central: z.literal(true).optional(),
 }).strict()
 
 /** GET /tutorial 과 고친 뒤의 응답 */

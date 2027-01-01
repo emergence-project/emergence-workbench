@@ -12,7 +12,7 @@ import { ModelPick } from './ModelPick'
 import { Banner } from './parts/Banner'
 import { Button, TextButton } from './parts/Button'
 import { Dialog } from './parts/Dialog'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { Select } from './parts/Select'
 import { SendBox } from './parts/SendArea'
 import { useTopicList, useTaskScan } from './projectQueries'
@@ -21,7 +21,8 @@ import { RefsField } from './RefsField'
 import { refsOf, type RefsValue } from './refText'
 import { go } from './router'
 import { nextGoal, taskTitleOf } from './taskStartText'
-import { draftMap } from './unsent'
+import { like } from './store'
+import { keptDrafts } from './unsent'
 
 /**
  * 사용자가 작업을 만들어 새 대화에 맡기는 창과 단추 (명세 108 PR 2, 형식 2를 켠 저장소만).
@@ -31,9 +32,9 @@ import { draftMap } from './unsent'
 /** 맡기는 창들이 함께 쓰는 고르기 (블록 맡기기 plugins/verification/HandOver.tsx도). first = 작업 머리말의 agent. 대화는 작업 파일이 있는 이 컴퓨터에서 열리니 이 컴퓨터의 설정을 보인다 */
 export function useStart(rid: string, first?: string): { pick: ReactNode; start: TaskStart } {
   const [settings, change, picked] = useChatSettings('project', true, first ? agentOf(first) : undefined)
-  const acc = useNewChatAccount(settings.agent, 'project', change)
+  const acc = useNewChatAccount(settings.agent, 'project', change, true)
   return {
-    pick: <ModelPick settings={{ ...settings, ...acc.shown }} rid={rid} onSettings={acc.onSettings} />,
+    pick: <ModelPick settings={{ ...settings, ...acc.shown }} rid={rid} here onSettings={acc.onSettings} />,
     // 고른 칸만 보낸다: 나머지는 서버가 대화 기본 설정에서 정한다 (새 대화와 같다)
     start: { agent: agentOf(settings.agent), ...(picked.model && { model: picked.model }), ...(picked.effort && { effort: picked.effort }), ...(acc.picked && { account: acc.picked }) },
   }
@@ -43,7 +44,7 @@ export const failText = (e: unknown) => e instanceof ConflictError ? `${e.messag
 
 export type StartFrom = { task: Task; index: number; next: TaskNext } | { record: { target: string; id: string }; text: string }
 /** 창을 Esc · 바깥 누르기로 닫아도 적던 것이 남게: 만드는 곳마다 하나, 만들면 지운다 */
-const kept = draftMap<Required<Pick<NewTask, 'title' | 'task'>> & { topic: string; end: string; refs: RefsValue }>()
+const kept = keptDrafts<Required<Pick<NewTask, 'title' | 'task'>> & { topic: string; end: string; refs: RefsValue }>('task-start', like({ title: '', task: '', topic: '', end: '', refs: { list: [], typed: '' } }), { words: (d) => [d.title, d.task, d.end, ...d.refs.list, d.refs.typed].filter(Boolean).join('\n') })
 const NO_REFS: RefsValue = { list: [], typed: '' }
 
 export function TaskStartDialog({ rid, from, onClose }: { rid: string; from?: StartFrom; onClose(): void }) {
@@ -92,8 +93,8 @@ export function TaskStartDialog({ rid, from, onClose }: { rid: string; from?: St
         <label className="field"><span>{t('제목', 'Title')} <em>{t('작업 문서와 새 대화의 제목이 됩니다', 'Becomes the title of the task document and the conversation')}</em></span><input autoFocus value={f.title} maxLength={80} onChange={(e) => set({ title: e.target.value })} /></label>
         <label className="field"><span>{t('주제', 'Topic')} <em>{t('선택', 'Optional')}</em></span>
           <Select value={f.topic} onChange={(e) => set({ topic: e.target.value })}><option value="">{t('없음', 'None')}</option>{topics.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</Select></label>
-        <label className="field"><span>{t('목표', 'Goal')}</span><ListArea rows={3} value={f.task} onText={(task) => set({ task })} /></label>
-        <label className="field"><span>{t('완료 조건', 'Done condition')} <em>{t('선택', 'Optional')}</em></span><ListArea rows={2} value={f.end} placeholder={t('비우면 에이전트가 제안하고 내가 확인합니다', 'Leave empty: the agent proposes one and you confirm it')} onText={(end) => set({ end })} /></label>
+        <label className="field"><span>{t('목표', 'Goal')}</span><VoiceArea rows={3} aria-label={t('목표', 'Goal')} value={f.task} onText={(task) => set({ task })} /></label>
+        <label className="field"><span>{t('완료 조건', 'Done condition')} <em>{t('선택', 'Optional')}</em></span><VoiceArea rows={2} aria-label={t('완료 조건', 'Done condition')} value={f.end} placeholder={t('비우면 에이전트가 제안하고 내가 확인합니다', 'Leave empty: the agent proposes one and you confirm it')} onText={(end) => set({ end })} /></label>
         <div className="field"><span>{t('참고 자료', 'References')} <em>{t('선택 · 에이전트가 먼저 읽을 노트 · 논문 · 폴더', 'Optional · notes, papers, or folders the agent reads first')}</em></span><RefsField rid={rid} label={t('참고 자료', 'References')} value={f.refs} onChange={(refs) => set({ refs })} /></div>
       </SendBox>
     </Dialog>

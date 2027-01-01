@@ -11,9 +11,19 @@ import { AskOption } from './devStatus.js'
 const nullable = z.string().nullable()
 const Words = z.object({ ko: z.string(), en: z.string().optional() }).strict()
 
-const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(AskOption), multi: z.boolean().optional() }).strict()
+const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(AskOption), multi: z.boolean().optional(), recommended: z.array(z.string()).optional(), talk: z.literal(true).optional() }).strict()
+/** 앱 고치기 대화가 명세의 물음을 적는다 (spec_ask, 서버 specTalks.ts): 원문은 개인 저장소에 두고, 공개 명세에 넣을 한 줄을 돌려준다 */
+const said = (max: number) => z.string().trim().min(1).max(max)
+export const SpecAskBody = z.object({
+  path: z.string().regex(/^\.agents\/(?:specs|goals)\/[^/\\]+\.md$/), id: z.string().regex(/^Q\d{1,3}$/), /** 앞의 이름: 명세의 이름을 바꿨으면 그 원문과 답을 새 이름으로 잇는다. 이때 question은 적지 않는다 */ moved_from: z.string().regex(/^\.agents\/(?:specs|goals)\/(?:archive\/)?[^/\\]+\.md$/).optional(), question: said(400).optional(), background: said(1200).optional(),
+  multi: z.boolean().optional(), recommended: z.array(said(200)).max(20).optional(),
+  options: z.array(z.object({ name: said(200), text: said(600).optional(), pros: said(400).optional(), cons: said(400).optional(), effect: said(400).optional() }).strict()).max(40).optional(),
+}).strict()
+export type SpecAskBody = z.infer<typeof SpecAskBody>
+export const SpecAsked = z.object({ line: z.string(), /** 개인 저장소에 두는가. 없으면 이 컴퓨터에만 있다 */ shared: z.boolean() }).strict()
+export type SpecAsked = z.infer<typeof SpecAsked>
 const Judgment: z.ZodType<SpecJudgment> = z.object({
-  id: z.string(), text: z.string(), decided: nullable, grounds: z.array(z.object({ name: z.string(), to: z.string() }).strict()), changed: z.array(z.object({ on: z.string(), words: z.string() }).strict()), mine: z.boolean(),
+  id: z.string(), text: z.string(), decided: nullable, grounds: z.array(z.object({ name: z.string(), to: z.string() }).strict()), changed: z.array(z.object({ on: z.string(), words: z.string(), result: z.string().optional() }).strict()), mine: z.boolean(),
 }).strict()
 
 /** 명세 · 목표 한 장에서 읽은 것 (core spec-doc.mjs의 SpecDoc) */
@@ -85,8 +95,10 @@ export const AppDocWriteBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('idea'), ...At, title: z.string().min(1).max(500), line: z.string().min(1).max(8000) }).strict(),
   /** id = 물음(Q1, 번호 없는 물음은 Q). 할 일 파일이면 todo에 그 할 일 */
   z.object({ op: z.literal('answer'), ...At, id: z.string().regex(/^Q\d*$/), todo: z.string().min(1).max(500).optional(), words: Said }).strict(),
-  /** 한 글의 물음 여럿에 한 번에 답한다: 모두 적거나 하나도 적지 않고, 맡은 대화에 한 번만 전한다 */
-  z.object({ op: z.literal('answers'), ...At, todo: z.string().min(1).max(500).optional(), answers: z.array(z.object({ id: z.string().regex(/^Q\d*$/), words: Said }).strict()).min(1).max(50) }).strict(),
+  /** 한 글의 물음 여럿에 한 번에 답한다: 모두 적거나 하나도 적지 않고, 맡은 대화에 한 번만 전한다. was = 바꿀 답 (승인하기 전의 명세만): 지금 적힌 답과 같을 때만 바꾼다 */
+  z.object({ op: z.literal('answers'), ...At, todo: z.string().min(1).max(500).optional(), answers: z.array(z.object({ id: z.string().regex(/^Q\d*$/), words: Said, was: z.string().min(1).max(8000).optional() }).strict()).min(1).max(50) }).strict(),
+  /** 에이전트의 판단을 다르게 정한다. words는 개인 저장소에만 둔다 */
+  z.object({ op: z.literal('judge'), ...At, hash: Sha, id: z.string().regex(/^J\d+$/), words: Said }).strict(),
   z.object({ op: z.literal('done'), todo: z.string().min(1).max(500) }).strict(),
   z.object({ op: z.literal('add'), words: Said }).strict(),
   /** 말로 맡겨 에이전트가 낸 글의 승인. id = AppDocCheck.id */
@@ -142,7 +154,8 @@ export const AppDocCheckBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('done'), path: At.path }).strict(),
   /** 묶어서 승인하기 전에 다른 에이전트가 본다 */
   z.object({ kind: z.literal('bundle'), path: At.path }).strict(),
-  z.object({ kind: z.literal('words'), path: At.path, words: Said }).strict(),
+  /** 글의 자리마다 적은 의견을 자리의 글과 함께 묶어 보내므로 한 줄의 말보다 길다 (명세 177) */
+  z.object({ kind: z.literal('words'), path: At.path, words: z.string().trim().min(1).max(16_000) }).strict(),
   z.object({ kind: z.literal('impact'), path: At.path, hash: Sha, body: z.string().max(1024 * 1024) }).strict(),
 ])
 export type AppDocCheckBody = z.infer<typeof AppDocCheckBody>

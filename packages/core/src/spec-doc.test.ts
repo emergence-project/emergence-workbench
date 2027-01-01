@@ -176,6 +176,11 @@ describe('칸', () => {
       { id: 'Q2', text: '둘?', answer: null, background: null, options: [] },
     ])
   })
+  it('여럿을 고르는 물음의 「추천」 줄은 이름을 가운뎃점으로 나눈다 (명세 177)', () => {
+    const q = readSpecDoc(doc({ extra: '**정할 것.**\n- Q1. 하나?\n  - 고르기: 여럿\n  - 추천: 가 · 다\n  - 선택: 가\n  - 선택: 나\n  - 선택: 다\n' }), { file }).questions[0]!
+    expect(q).toMatchObject({ multi: true, recommended: ['가', '다'] })
+    expect(q.options.map((o) => o.name)).toEqual(['가', '나', '다'])
+  })
   it('「건드릴 영역」은 저장소 기준 전체 경로만 읽는다', () => expect(readSpecDoc(doc(), { file }).paths).toEqual(['apps/server/src/app.ts', 'apps/web/', 'AGENTS.md']))
   it('맡은 에이전트는 열린 PR의 브랜치에서 읽는다', () => {
     expect(readSpecDoc(doc(), { file, prs: [pr()] }).agents).toEqual([{ pr: 7, branch: 'claude/app-1a2b3c4d', where: 'app', chat: '1a2b3c4d', name: null }])

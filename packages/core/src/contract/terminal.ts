@@ -51,7 +51,8 @@ export const TerminalOutput = z.discriminatedUnion('t', [
 export type TerminalOutput = z.infer<typeof TerminalOutput>
 
 /**
- * GET /agent-chats/:id/terminal-read: 그 대화의 프로젝트 폴더로 이 컴퓨터에서 연 터미널의 최근 출력 (12/14 피드백 19:34 2단계 안 A).
+ * GET /agent-chats/:id/terminal-read: 그 대화의 프로젝트에서 사용자가 마지막에 쓴 터미널의 최근 출력 (12/14 피드백 19:34 2단계 안 A).
+ * 이 컴퓨터가 서버면 이어진 다른 컴퓨터에서 연 터미널도 본다 (12/31 피드백 22:11).
  * 에이전트(MCP terminal_read)가 묻지 않고 읽는다. 열쇠 · 토큰 · 이메일 꼴은 가려서 준다. 읽으면 그 대화에 「터미널 출력 n줄 읽음 · 가린 줄 m」 한 줄이 남는다
  */
 export const TerminalRead = z.object({
@@ -60,7 +61,33 @@ export const TerminalRead = z.object({
   lines: z.number().int(),
   masked: z.number().int(),
   text: z.string(),
-  /** 못 읽은 까닭 (이 컴퓨터에 그 터미널이 없음, 설정에서 끔) */
+  /** 다른 컴퓨터에서 연 터미널이면 그 컴퓨터의 이름 */
+  from: z.string().optional(),
+  /** 못 읽은 까닭 (그 터미널이 없음, 설정에서 끔) */
   reason: z.string().optional(),
 }).strict()
 export type TerminalRead = z.infer<typeof TerminalRead>
+
+/** 한 번에 읽는 줄 수와 다른 컴퓨터가 보내는 한 줄의 글자 수 */
+export const TERMINAL_LINES_MAX = 500
+export const TERMINAL_LINE_MAX = 2000
+
+/** 실시간 알림 연결로 서버 → 이어진 다른 컴퓨터의 앱 서버: 이 프로젝트의 터미널 출력을 달라 (에이전트가 읽을 때만 묻는다) */
+export const TerminalAsk = z.object({ type: z.literal('terminal-ask'), ask: z.string().max(100), rid: z.string().max(200), lines: z.number().int().min(1).max(TERMINAL_LINES_MAX) })
+export type TerminalAsk = z.infer<typeof TerminalAsk>
+
+/** POST /devices/terminal: 그 답. 가리는 것은 터미널이 있는 컴퓨터가 보내기 전에 한다 */
+export const TerminalShare = z.object({
+  ask: z.string().max(100),
+  machine: z.string().max(200),
+  /** 가린 줄들. 그 프로젝트의 터미널이 없거나 끔이면 없다 */
+  lines: z.array(z.string().max(TERMINAL_LINE_MAX)).max(TERMINAL_LINES_MAX).optional(),
+  masked: z.number().int().min(0).default(0),
+  /** 사용자가 그 터미널을 마지막에 쓴 뒤 지난 시간 (ms). 컴퓨터마다 시계가 달라 시각을 보내지 않는다 */
+  idle: z.number().min(0).default(0),
+  /** 그 컴퓨터의 설정에서 이 환경의 터미널 읽기를 껐다 */
+  off: z.boolean().optional(),
+})
+export type TerminalShare = z.infer<typeof TerminalShare>
+export const TerminalShared = z.object({ ok: z.literal(true) }).strict()
+export type TerminalShared = z.infer<typeof TerminalShared>

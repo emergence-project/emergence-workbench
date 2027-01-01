@@ -233,6 +233,23 @@ describe('판단 (C50)', () => {
     const two = changeJudgment(agent, 'J1', '2026-12-25', '둘 다')!
     expect(judgedIn(two, changeJudgment(two, 'J1', '2026-12-25', '새 모양')!, {})).toEqual({ J1: { sum: expect.any(String), date: '2026-12-25' } })
   })
+  it('말을 넘기지 않으면 「다르게 정함」만 적고, 맡은 대화가 적은 결과는 그 바로 위의 바꿈에 붙는다. 결과를 적어도 기록은 풀리지 않는다', () => {
+    const zero = doc({ judge: JUDGE }), one = changeJudgment(zero, 'J1', '2026-12-31')!, line = '  - 바꿈: 2026-12-31 · 다르게 정함', had = joinJudged(judgedIn(zero, one))
+    expect(one).toBe(zero.replace('decisions.md)\n', `decisions.md)\n${line}\n`))
+    const told = one.replace(line, `${line}\n  - 결과: 새 모양을 쓴다.`), two = changeJudgment(told, 'J1', '2026-12-31')!
+    expect(specJudgments(told, had)[0]).toMatchObject({ changed: [{ on: '2026-12-31', words: '다르게 정함', result: '새 모양을 쓴다.' }], mine: true })
+    expect([sameChanges(one, told), approvalMarks(one) === approvalMarks(told), branchOnly(told, one, one).changed]).toEqual([true, true, []])
+    expect(branchOnly(told.replace('옛 모양을', '큰 모양을'), one, one).changed).toEqual(['판단'])
+    expect(branchOnly(told.replace('새 모양을 쓴다.', '큰 모양을 쓴다.'), told, told).changed).toEqual(['판단'])
+    // 같은 날의 둘째 줄은 글자가 같아도 새로 적은 것이고, 되돌려도 첫 줄은 사용자의 것이다
+    const both = joinJudged(had, judgedIn(told, two, had))
+    expect(both.J1).toHaveLength(2)
+    expect(specJudgments(told, joinJudged(both, judgedIn(two, told, both, true)))[0]!.mine).toBe(true)
+    expect(judgedIn(told, zero, had, true)).toEqual({ J1: null })
+    // 에이전트가 같은 줄을 앞이나 뒤에 더 적으면 사용자의 기록과 맞지 않는다. 되돌리기로 사용자의 것이 되지도 않는다
+    for (const forged of [two, one.replace(line, `${line}\n  - 결과: 지어낸 결과\n${line}`)]) expect(specJudgments(forged, had)[0]!.mine).toBe(false)
+    expect(judgedIn(two, told, {}, true)).toEqual({ J1: null })
+  })
   it('바꿈을 다른 판단 아래로 옮기거나 지우면 판단의 바꿈이 달라진 것이다', () => {
     const one = changeJudgment(doc({ judge: JUDGE }), 'J1', '2026-12-25', '새 모양')!, line = '\n  - 바꿈: 2026-12-25 · 새 모양'
     expect(sameChanges(one, one.replace(line, '').replace('- J2. 둘째', `- J2. 둘째${line}`))).toBe(false)
@@ -271,6 +288,12 @@ describe('맡은 브랜치에만 있는 것', () => {
     expect(changed(base.replace('- J1.', '- J9. 새 판단\n  - 판단: 가\n- J1.').replace('- Q1.', '- Q9. 새 물음\n- Q1.'))).toEqual([])
     const open = doc({ ask: '- Q1. 물음' })
     expect(branchOnly(open.replace('- Q1. 물음', '- Q1. 물음\n  - 답: 가'), open, open).changed).toEqual([])
+  })
+  it('토의를 떼어 둔 물음에 답한 브랜치는 「정할 것」을 바꾼 것이 아니고, 물음이나 적힌 결과를 바꾼 것은 바꾼 것이다', () => {
+    const wait = doc({ ask: '- Q1. 답 기다림' }), said = doc({ ask: '- Q1. 가 (2026-12-31)' }), changed = (branch: string, base = wait) => branchOnly(branch, base, base)
+    expect(changed(said)).toEqual({ questions: [], judgments: [], changed: [] })
+    for (const ask of ['- Q1. 무엇으로?', '- Q1. 답 기다림\n  - 배경: 글', '없음.']) expect(changed(doc({ ask })).changed, ask).toEqual(['정할 것'])
+    expect(changed(doc({ ask: '- Q1. 나 (2026-12-31)' }), said).changed).toEqual(['정할 것'])
   })
   it('갈라진 때의 글을 모르면 바뀐 칸을 견주지 못한 것이다: main이 바꾼 것을 브랜치가 바꾼 것으로 보이지 않는다', () => {
     const main = doc({ ask: '- Q1. 물음', judge: JUDGE })

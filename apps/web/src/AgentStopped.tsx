@@ -10,11 +10,11 @@ import { Icon } from './icons'
 import { cx } from './parts/cx'
 import { ProcSteps, type Block, type LogEntry } from './WorkLog'
 
-export function StoppedView({ chat, b, log, onChanges }: { chat: Pick<Chat, 'id' | 'rid'>; b: Extract<Block, { kind: 'stopped' }>; log: LogEntry[]; onChanges?(): void }) {
+export function StoppedView({ chat, b, steps, onChanges }: { chat: Pick<Chat, 'id' | 'rid'>; b: Extract<Block, { kind: 'stopped' }>; steps: LogEntry[]; onChanges?(): void }) {
   return (
     <li className="ac-answer" data-ui="끊긴 차례">
       <div className="ac-bubble ac-stopped">
-        {b.proc && <ProcSteps {...b.proc} log={log} />}
+        {b.proc && <ProcSteps {...b.proc} steps={steps} />}
         {b.notices.map((it, i) => it.kind === 'interrupted'
           ? <div key={i} className="ac-note muted" data-ui="끊긴 명령" title={new Date(it.at).toLocaleString()}><CutCommand it={it} /></div>
           // 빨강은 프로세스가 비정상으로 끝난 오류(crash)만. 멈춤 · 재시작 · 시간 한도는 알아 둘 것(노랑)

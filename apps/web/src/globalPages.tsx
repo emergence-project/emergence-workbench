@@ -127,10 +127,11 @@ export const GLOBAL_PAGES: {
     side: (p) => <NetworkSide person={p.route.page === 'network' ? p.route.person : undefined} onSaved={p.onSaved} />,
     render: (p) => <NetworkPage person={p.route.page === 'network' ? p.route.person : undefined} onSaved={p.onSaved} />,
     badge: () => <NetworkRailCount /> },
-  // 공부: 책 · 강의. 12/29 사용자 결정: 확장이 아니라 기본 기능이고, 레일의 라이브러리 아래에 네트워킹과 한 묶음 (그 전에는 지식 사이드바의 줄, 11/10)
-  { page: 'study', label: '공부', name: t('공부', 'Study'), aria: t('공부', 'Study'), tip: t('공부 — 책 · 강의의 장과 개념노트', 'Study: chapters of books and lectures, and their concept notes'), icon: Icon.study, rail: 'more',
-    side: (p) => <StudySide book={p.route.page === 'study' ? p.route.book : undefined} />,
-    render: (p) => <StudyPage book={p.route.page === 'study' ? p.route.book : undefined} onSaved={p.onSaved} /> },
+  // 공부: 책 · 강의. 명세 181: 주제 목록과 주제 화면. 12/29 사용자 결정: 확장이 아니라 기본 기능이고, 레일의 라이브러리 아래에 네트워킹과 한 묶음 (그 전에는 지식 사이드바의 줄, 11/10)
+  { page: 'study', label: '공부', name: t('공부', 'Study'), aria: t('공부', 'Study'), tip: t('공부 — 주제마다 목차와 노트', 'Study: the outline and notes of each topic'), icon: Icon.study, rail: 'more',
+    side: (p) => <StudySide {...(p.route.page === 'study' && { book: p.route.book, list: p.route.list, draft: p.route.draft })} />,
+    right: (r) => r.page === 'study' && (!!r.book || !!r.draft),
+    render: (p) => <StudyPage {...(p.route.page === 'study' && { book: p.route.book, chapter: p.route.chapter, view: p.route.view, list: p.route.list, draft: p.route.draft })} rightOpen={p.rightOpen} onSaved={p.onSaved} /> },
   // 에이전트 대화 (10/21 사용자 결정 "프로젝트 관리 먼저"): 모든 프로젝트의 대화. 프로젝트 안에서는 오른쪽 사이드바의 에이전트 탭이 지금 프로젝트의 대화 (10/22 안 A).
   // 띠에서는 홈 바로 아래 (10/21 피드백 "중요한 거니까 위로" · 사용자 "홈 아래는 어때?")
   { page: 'agent', label: '에이전트', name: t('에이전트', 'Agents'), aria: t('에이전트 대화', 'Agent conversations'), tip: t('에이전트 — 프로젝트마다 맡긴 대화', 'Agents: conversations you handed work to, per project'), icon: Icon.sparkList, rail: 'home',
@@ -167,7 +168,7 @@ export const GLOBAL_PAGES: {
     side: (p) => <ConceptSide info={p.library} route={p.route} />,
     render: (p) => <Lazy><AgentEditsPage selected={p.route.page === 'review' ? p.route.key : undefined} onSaved={p.onSaved} /></Lazy> },
   // 시작하기 (12/2 공개 배포 준비): 띠 버튼 없이 새 설치의 첫 화면 · 설정 › 앱 기본정보의 「다시 보기」에서 연다
-  { page: 'start', label: '시작하기', name: t('시작하기', 'First steps'), aria: t('시작하기', 'First steps'), tip: t('시작하기 — 로그인 · 폴더 · 첫 질문', 'First steps: sign-in, folder and first question'), icon: Icon.play, rail: 'none',
+  { page: 'start', label: '시작하기', name: t('시작하기', 'First steps'), aria: t('시작하기', 'First steps'), tip: t('시작하기 — 로그인 · 둘러보기', 'First steps: sign-in and guided tour'), icon: Icon.play, rail: 'none',
     render: () => <TutorialPage /> },
   // 앱 문서 (명세 133): 앱 개발의 글을 한자리에서 읽는다. 앱 소개는 그 탭 하나이고, 소개의 글 한 장은 예전 주소(#/about/…) 그대로 연다. 왼쪽 목록은 둘이 같다
   { page: 'docs', label: '앱 문서', name: t('앱 문서', 'App docs'), aria: t('앱 문서', 'App docs'), tip: t('앱 문서 — 소개 · 할 일 · 명세 · 지침', 'App docs: about, to-dos, specs and guides'), icon: Icon.manuscript, rail: 'bottom',

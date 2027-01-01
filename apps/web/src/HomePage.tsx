@@ -6,7 +6,8 @@ import { useLoaded } from './calendarData'
 import { deadlines, doneByDay } from './homeData'
 import { ProjectCard, ProjectRow, type ProjectRowData } from './HomeProjectCard'
 import { Icon } from './icons'
-import { filterProjects, KIND_FILTERS, kindFilterLabel, lastWorkMs, moveId, PROJECT_KIND_LABEL, PROJECT_STATE_LABEL, PROJECT_STATES, stateCounts, type KindFilter } from './projectProfile'
+import { ALL_KINDS, builtInKind, filterProjects, kindFilterLabel, kindFilters, lastWorkMs, moveId, PROJECT_KIND_LABEL, PROJECT_STATE_LABEL, PROJECT_STATES, stateCounts } from './projectProfile'
+import { useKinds } from './KindPick'
 import { qk } from './queries'
 import { WeekCalendar } from './WeekCalendar'
 import { josa, t, locale } from './i18n'
@@ -25,7 +26,7 @@ import { PaneHead } from './parts/PageHead'
 /**
  * 홈 (10/5 시안 "홈"): 프로젝트 목록(기본) · 카드 보기 → "한 일 달력"(한 주). 12/6부터 위젯 격자(parts/WidgetGrid.tsx, 배치는 설정 ui.layouts.home, 위젯 목록은 homeLayout.ts).
  * 위젯은 모두 같은 틀과 머리줄을 쓴다(parts/WidgetBox.tsx, 12/28 사용자 결정 「안 B」).
- * 거르기는 머리줄의 상태 알약(진행 · 멈춤 · 완료와 수)과 성격 필터(전체 · 연구 · 업무). 분야는 보이기만.
+ * 거르기는 머리줄의 상태 알약(진행 · 멈춤 · 완료와 수)과 유형 필터(전체 · 연구 · 업무 · 더한 유형). 분야는 보이기만.
  * 주황 수 = 확인 필요(첫 화면의 확인이 필요한 노트 + 판단할 맡긴 일, 왼쪽 띠의 수와 같음), 「받지 못함」 = 앱이 저절로 받지 못하는 새 커밋(projectProfile.ts pullStuck).
  * 순서는 카드 왼쪽 색 영역(목록은 머리 글자 네모)을 잡아 끌어 바꾸고, 왼쪽 띠도 그 순서를 따른다.
  */
@@ -60,10 +61,13 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
 }) {
 
   const [view, setViewState] = useState<View>(() => read(VIEW_KEY, ['list', 'card'] as const, 'list'))
-  const [kind, setKindState] = useState<KindFilter>(() => read(KIND_KEY, KIND_FILTERS, 'all'))
+  const kindList = kindFilters(useKinds())
+  const [kindPick, setKindState] = useState(() => { const v = store.get(KIND_KEY, ALL_KINDS); return builtInKind(v) ? PROJECT_KIND_LABEL[v] : v })
   const [state, setStateState] = useState<ProjectState>(() => read(STATE_KEY, PROJECT_STATES, 'active'))
   const setView = (v: View) => { setViewState(v); remember(VIEW_KEY, v) }
-  const setKind = (v: KindFilter) => { setKindState(v); remember(KIND_KEY, v) }
+  // 이름을 고치거나 지운 유형을 고르고 있었으면 전체를 보인다
+  const kind = kindList.includes(kindPick) ? kindPick : ALL_KINDS
+  const setKind = (v: string) => { setKindState(v); remember(KIND_KEY, v) }
   const setState = (v: ProjectState) => { setStateState(v); remember(STATE_KEY, v) }
 
   // 프로젝트마다 요약 · 일지 · GitHub 상태를 화면 캐시(queries.ts)에서 받는다: 파일 알림은 그 프로젝트의 것만 다시 받고(invalidationKeys),
@@ -120,7 +124,7 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
     const sync = syncs[r.id]
     return {
       r,
-      question: l && !(l instanceof Error) ? l.summary.research.question : '',
+      question: l && !(l instanceof Error) ? l.summary.research.summary || l.summary.research.question : '',
       image: l && !(l instanceof Error) ? l.summary.research.image : undefined,
       last: l && !(l instanceof Error) ? lastWorkMs(l.entries) : undefined,
       error: l instanceof Error ? l.message : r.problem,
@@ -138,18 +142,18 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
     }
   }
 
-  // 프로젝트 위젯 (12/28 안 B): 머리줄에 상태 알약 · 성격 필터 · ＋ 등록 · ⋯ 보기. 칸보다 길면 들어가는 줄만 보이고 머리줄 「n개 더 보기」로
+  // 프로젝트 위젯 (12/28 안 B): 머리줄에 상태 알약 · 유형 필터 · ＋ 등록 · ⋯ 보기. 칸보다 길면 들어가는 줄만 보이고 머리줄 「n개 더 보기」로
   // 펴면 목록만 칸 안에서 내린다(머리줄은 고정, 12/6 사용자 결정 「더 보기로 통일」)
   const REGISTER_TIP = t('GitHub 저장소나 이 컴퓨터 폴더에서', 'From a GitHub repository or a folder on this computer')
-  const empty = shown.length === 0 && all.length > 0 && <Empty className="hp-empty">{t(`${PROJECT_STATE_LABEL[state]} 중인 ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind]} `}프로젝트가 없습니다.`, `No ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind].toLowerCase()} `}projects with status "${PROJECT_STATE_LABEL[state]}".`)}</Empty>
+  const empty = shown.length === 0 && all.length > 0 && <Empty className="hp-empty">{t(`${PROJECT_STATE_LABEL[state]} 중인 ${kind === ALL_KINDS ? '' : `${kind} `}프로젝트가 없습니다.`, `No ${kind === ALL_KINDS ? '' : `${kind.toLowerCase()} `}projects with status "${PROJECT_STATE_LABEL[state]}".`)}</Empty>
   const projectsWidget = (
-    <WidgetBox className="home-projects" folds ui="프로젝트 위젯" title={t('프로젝트', 'Projects')}
+    <WidgetBox className="home-projects" folds ui="프로젝트 위젯" title={t('프로젝트 목록', 'Project list')}
       pick={all.length > 0 && <MoreMenu pop align="start" ui="진행 상태 거르기" tip={t('진행 상태 필터', 'Status filter')} chip={{ label: `${PROJECT_STATE_LABEL[state]} ${counts[state]}` }}
         items={PROJECT_STATES.map((s) => ({ label: PROJECT_STATE_LABEL[s], note: String(counts[s]), checked: state === s, radio: { group: t('진행 상태', 'Status') }, onClick: () => setState(s) }))} />}
       more={<MoreToggle more={fit.more} cut={fit.cut} open={fit.open} ui="프로젝트 더 보기" onToggle={fit.toggle} />}
       actions={all.length > 0 && <>
-        <MoreMenu icon={Icon.filter} on={kind !== 'all'} ui="성격 거르기" tip={kind === 'all' ? t('성격 필터', 'Kind filter') : t(`성격 필터: ${kindFilterLabel(kind)}`, `Kind filter: ${kindFilterLabel(kind)}`)} title={t('성격', 'Kind')}
-          items={KIND_FILTERS.map((k) => ({ label: kindFilterLabel(k), checked: kind === k, radio: { group: t('성격', 'Kind') }, onClick: () => setKind(k) }))} />
+        <MoreMenu icon={Icon.filter} on={kind !== ALL_KINDS} ui="성격 거르기" tip={kind === ALL_KINDS ? t('유형 필터', 'Type filter') : t(`유형 필터: ${kind}`, `Type filter: ${kind}`)} title={t('유형', 'Type')}
+          items={kindList.map((k) => ({ label: kindFilterLabel(k), checked: kind === k, radio: { group: t('유형', 'Type') }, onClick: () => setKind(k) }))} />
         <IconButton className="tip-end" data-ui="연구 등록 카드" data-tip={t('프로젝트 등록', 'Register project')} aria-label={t('프로젝트 등록', 'Register project')} onClick={onRegister}>{Icon.plus}</IconButton>
         <MoreMenu ui="보기 고르기" tip={t('목록 · 카드 보기', 'List or cards')} title={t('보기', 'View')}
           items={(['list', 'card'] as const).map((v) => ({ label: v === 'list' ? t('목록', 'List') : t('카드', 'Cards'), checked: view === v, radio: { group: t('보기', 'View') }, onClick: () => setView(v) }))} />

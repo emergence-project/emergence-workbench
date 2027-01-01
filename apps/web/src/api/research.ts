@@ -1,7 +1,7 @@
 // ---------- 프로젝트 (연구 저장소 하나: 요약·진술·원고·카드·자료·일지) ----------
 import type { RecordTurns } from '@rw/core/contract/comments'
 import type { JournalEntry } from '@rw/core'
-import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, GuideDoc, GuideList,InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, MaterialFile, MaterialList, MaterialUploaded, MovedDocFolder, NoteMetaBody, Ok, OperatingDoc, OperatingDocList, RepoCommits, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RemovedProjects, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredCopy, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList, WriteCopyList } from '@rw/core/contract/research'
+import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, GuideDoc, GuideList,InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, NoteToDocBody, NoteToDocMoved, NoteToDocPlan, NoteToDocPreviewBody, MaterialFile, MaterialList, MaterialUploaded, MovedDocFolder, NoteMetaBody, Ok, OperatingDoc, OperatingDocList, RepoCommits, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RemovedProjects, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredCopy, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList, WriteCopyList } from '@rw/core/contract/research'
 import type { CreateProjectDocBody, DocSide } from '@rw/core/contract/research'
 import type { RecordsPublished } from '@rw/core/contract/feedback'
 import type { UnsummarizedCites } from '@rw/core/contract/papers'
@@ -9,7 +9,7 @@ import { choiceParams, type ExportChoice } from './noteExport'
 import { ConflictError, enc, json, req, send } from './http'
 
 export type {
-  AgentRules, BibEntry, CompileResult, DocSide, GuideDoc, OperatingDocList, OperatingDocRow,LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView,
+  AgentRules, BibEntry, CompileResult, DocSide, GuideDoc, OperatingDocList, OperatingDocRow,LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView, NoteToDocPlan,
   MaterialFile, RepoFile, RepoTree, NoteKind, NoteState, OpenTodo, PdfBox, ProjectColor, ProjectInfo, ProjectIssues, ProjectKind, ProjectState, RemovedProject, RepoInfo, RepoSync, ResearchListItem, ResearchSummary, SourceSpot, Statement,
   Topic, TrashedNote,
 } from '@rw/core/contract/research'
@@ -45,13 +45,13 @@ export type WorkbenchEvent =
   /** research.yaml sources의 파일(작업 목록·검토 문서·참고문헌)이 바뀜 */
   | { type: 'sources'; research: string }
   /** 공용 라이브러리 파일이 바뀜 (어느 프로젝트의 것도 아님). file은 라이브러리 기준 경로 */
-  | { type: 'library'; research: null; part: 'concepts' | 'figures' | 'papers' | 'records'; file: string }
+  | { type: 'library'; research: null; part: 'concepts' | 'figures' | 'papers' | 'records' | 'study'; file: string }
 
 /** 등록한 프로젝트 목록과 태그 */
 export const researchListCalls = {
   researches: () => req('/api/researches').then((r) => json<ResearchList>(r)),
 
-  /** 성격 · 분야 · 진행 상태 중 보낸 것만 바꾼다 */
+  /** 유형 · 분야 · 진행 상태 중 보낸 것만 바꾼다 */
   setProfile: (rid: string, patch: Omit<ProfileBody, 'tags'>) => req(`/api/researches/${enc(rid)}`, send('PATCH', patch)).then((r) => json<ResearchListItem>(r)),
   /** 목록에서 제거 (폴더는 그대로) · 방금 제거한 것 되돌리기 */
   removeProject: (rid: string) => req(`/api/researches/${enc(rid)}`, { method: 'DELETE' }).then((r) => json<Ok>(r)),
@@ -106,6 +106,8 @@ export function researchApi(rid: string) {
     renameProjectDoc: (file: string, title: string) => req(`${base}/project-docs/title`, send('POST', { file, title })).then((r) => json<OperatingDoc>(r)),
     trashProjectDoc: (file: string) => req(`${base}/project-docs?file=${enc(file)}`, { method: 'DELETE' }).then((r) => json<TrashedNote>(r)),
     moveDocFolder: (side: DocSide, name: string, to: { side: DocSide; name: string }) => req(`${base}/project-docs/folder`, send('POST', { side, name, to })).then((r) => json<MovedDocFolder>(r)),
+    noteToDocPreview: (note: string, folder: string | null) => req(`${base}/project-docs/note/preview`, send('POST', { note, folder } satisfies NoteToDocPreviewBody)).then((r) => json<NoteToDocPlan>(r)),
+    noteToDoc: (note: string, folder: string | null, plan: string) => req(`${base}/project-docs/note`, send('POST', { note, folder, plan } satisfies NoteToDocBody)).then((r) => json<NoteToDocMoved>(r)),
     trashDocFolder: (side: DocSide, name: string) => req(`${base}/project-docs/folder?side=${side}&name=${enc(name)}`, { method: 'DELETE' }).then((r) => json<TrashedNote>(r)),
     lockGuide: (file: string, locked: boolean, baseHash: string) => req(`${base}/guides/lock`, send('PUT', { file, locked, baseHash })).then((r) => json<GuideDoc>(r)),
     manuscripts: () => req(`${base}/manuscripts`).then((r) => json<ManuscriptList>(r)),

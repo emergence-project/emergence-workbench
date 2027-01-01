@@ -19,13 +19,14 @@ import { BasicInfo, InfoActs, InfoFacts, lastChangeText, useLastChange } from '.
 import { go } from './router'
 import { figureListFilter, rememberFigureList, showFigure, takeFigureInfo } from './figureView'
 import { cardOrder } from './figureOrder'
-import { obj, store } from './store'
+import { like, obj, store } from './store'
 import { eulReul, plural, revealLabel, t } from './i18n'
 import { askConfirm } from './askText'
 import { useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
 import { NoLibraryActions } from './LibraryLink'
-import { draftMap, markTyped } from './unsent'
+import { mergeFields } from './mergeEdit'
+import { keptDrafts, markTyped } from './unsent'
 import { InfoOrAgent } from './AgentSide'
 import { openRight } from './noteScreen'
 import { Empty } from './parts/Empty'
@@ -401,7 +402,13 @@ export function AddFigure({ look, scope, scopeLabel, onSaved, onAdded, compact =
 /** 그림 보기의 오른쪽 사이드바 정보 칸: 고른 그림의 정보 (그림은 본문에 크게 있으니 여기서는 뺀다).
  *  머리줄은 「정보」와 수정 연필 하나(11/28 틀: 읽기가 기본, 연필이 이름 · 설명 고치기를 켠다). 에이전트 대화와는 오른쪽 레일로 오간다 */
 /** 그림마다 고치던 이름 · 설명 (보내지 않은 글로 센다: 저절로 하는 새로 고침이 기다린다, unsent.ts) */
-const figDrafts = draftMap<{ name: string; desc: string }>()
+interface FigFields { name: string; desc: string }
+/** from = 고치기 시작한 때의 이름 · 설명. 저장할 때 그사이 바뀐 칸과 견준다 (mergeEdit.ts) */
+const figDraft = (v: unknown): (FigFields & { from?: FigFields }) | undefined => {
+  const fields = like<FigFields>({ name: '', desc: '' }), mine = fields(v), from = fields(obj(v)?.from)
+  return mine && { name: mine.name, desc: mine.desc, ...(from && { from: { name: from.name, desc: from.desc } }) }
+}
+const figDrafts = keptDrafts('figure', figDraft, { words: (d) => `${d.name}\n${d.desc}` })
 /** 바깥(Finder · 에이전트)에서 지운 그림의 초안은 버린다 (11/29: 남으면 저절로 하는 새로 고침이 끝없이 미뤄졌다) */
 function pruneFigDrafts(list: FigureList) {
   if (!figDrafts.size) return
@@ -417,18 +424,25 @@ function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: 
   const [editing, setEditing] = useState(!!kept)
   const [name, setName] = useState(kept?.name ?? fig?.name ?? '')
   const [desc, setDesc] = useState(kept?.desc ?? fig?.description ?? '')
+  const [from, setFrom] = useState<FigFields | undefined>(kept ? kept.from : { name: fig?.name ?? '', desc: fig?.description ?? '' })
+  const [warned, setWarned] = useState('')
   const [busy, setBusy] = useState(false)
   const figId = fig?.id, figName = fig?.name ?? '', figDesc = fig?.description ?? ''
-  useEffect(() => { const d = figId ? figDrafts.get(figId) : undefined; setEditing(!!d); setName(d?.name ?? figName); setDesc(d?.desc ?? figDesc) }, [figId, figName, figDesc])
+  useEffect(() => { const d = figId ? figDrafts.get(figId) : undefined; setEditing(!!d); setName(d?.name ?? figName); setDesc(d?.desc ?? figDesc); setFrom(d ? d.from : { name: figName, desc: figDesc }) }, [figId, figName, figDesc])
   const save = async () => {
     if (!fig) return
+    // 그사이 다른 곳에서 고친 칸은 그대로 두고 내가 고친 칸만 보낸다. 같은 칸을 둘 다 고쳤으면 한 번 더 저장을 눌러야 내 것으로 바꾼다
+    const now = { name: fig.name, desc: fig.description ?? '' }, m = mergeFields(from ?? now, { name, desc }, now)
+    const what = m.clash.map((k) => (k === 'name' ? t('이름', 'Name') : t('설명', 'Description'))).join(' · ')
+    if (what && what !== warned) { setWarned(what); onSaved(t(`고치는 사이 다른 곳에서도 고쳤습니다: ${what}. 다시 저장하면 내가 적은 것으로 바뀝니다.`, `Also changed elsewhere meanwhile: ${what}. Save again to replace it with yours.`)); return }
+    setWarned('')
     setBusy(true)
-    try { await figuresApi.setMeta(fig.id, { name, description: desc }); forgetFigures(); setEditing(false) } catch (e) { onSaved(`${t('고치지 못했습니다', 'Could not save')}: ${(e as Error).message}`) } finally { setBusy(false) }
+    try { await figuresApi.setMeta(fig.id, { ...(m.changed.name !== undefined && { name: m.changed.name }), ...(m.changed.desc !== undefined && { description: m.changed.desc }) }); forgetFigures(); setEditing(false) } catch (e) { onSaved(`${t('고치지 못했습니다', 'Could not save')}: ${(e as Error).message}`) } finally { setBusy(false) }
   }
   // 연필을 끄면 고친 이름 · 설명을 저장한다(그대로면 닫기만). 이름이 비면 고치는 채로 둔다. 분류는 고르는 즉시 저장되어 여기서 다루지 않는다
   const changed = !!fig && (name !== fig.name || desc !== (fig.description ?? ''))
   const toggle = () => { if (!editing) setEditing(true); else if (!changed) setEditing(false); else if (name.trim()) void save() }
-  useEffect(() => { if (!figId) return; if (editing && changed) figDrafts.set(figId, { name, desc }); else figDrafts.delete(figId) }, [figId, editing, changed, name, desc])
+  useEffect(() => { if (!figId) return; if (editing && changed) figDrafts.set(figId, { name, desc, ...(from && { from }) }); else figDrafts.delete(figId) }, [figId, editing, changed, name, desc, from])
   // 공용 그림 삭제 (명세 51 A): 확인 창 → 그림 파일과 figures.yaml 항목을 지우고 보던 목록으로. 쓰는 노트가 있으면 막는다 (서버도 거절)
   const client = useQueryClient()
   const outs = useFigureOutputs().data?.outputs

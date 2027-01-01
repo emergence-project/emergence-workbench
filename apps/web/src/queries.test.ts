@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { batchInvalidation, CHAT_BUMP_MS, fileNotice, invalidationKeys, qk, rareCall, slowInvalidationKeys } from './queries'
 
@@ -28,7 +28,7 @@ describe('파일 알림 → 다시 받을 자료', () => {
     expect(invalidationKeys({ type: 'preamble', research: 'p' })).toEqual([qk.status('p'), qk.changes('p')])
     // 기록 올리기 결과가 바뀌면(실패가 생기거나 풀림) 그 결과와 안 올린 기록 (기록 탭 맨 위 줄 · 실패 알림 · 맥락 칸 올리기)
     expect(invalidationKeys({ type: 'records-publish', research: 'p' })).toEqual([qk.recordsPublish('p'), qk.status('p'), qk.changes('p')])
-    expect(invalidationKeys({ type: 'agent-chat', research: 'p', id: 'c1' })).toEqual([qk.agentChatLists, qk.agentChat('c1'), qk.agentWork, qk.canonCards('p')])
+    expect(invalidationKeys({ type: 'agent-chat', research: 'p', id: 'c1' })).toEqual([qk.agentChatLists, qk.agentChat('c1'), qk.agentWork, qk.studyTalks, qk.canonCards('p')])
     // 앱 고치기 대화의 알림은 피드백을 바로 다시 받지 않고 느린 쪽(15초 모음)으로: 대화 열기가 큰 피드백 요청 뒤에 줄 서지 않게
     expect(invalidationKeys({ type: 'agent-chat', research: '_app', id: 'c1' })).toEqual([qk.agentChatLists, qk.agentChat('c1'), qk.agentWork])
     expect(slowInvalidationKeys({ type: 'agent-chat', research: '_app', id: 'c1' })).toEqual([qk.feedback])
@@ -82,6 +82,53 @@ describe('알림 모으기', () => {
     batch.cancel()
     vi.advanceTimersByTime(800)
     expect(spy).toHaveBeenCalledTimes(4)
+  })
+
+  it('받는 중인 자료는 겹쳐 요청하지 않고, 받기가 끝난 뒤 한 번만 다시 받는다', async () => {
+    const client = new QueryClient(), answers: ((v: string) => void)[] = []
+    const slow = vi.fn(() => new Promise<string>((resolve) => { answers.push(resolve) })), quick = vi.fn(() => Promise.resolve('one'))
+    // 느린 목록의 키는 빠른 목록의 키의 앞부분이다: 느린 것을 기다리는 동안 빠른 것까지 거듭 받으면 안 된다
+    const stops = [{ queryKey: qk.agentChatList(), queryFn: slow }, { queryKey: qk.agentChatList(undefined, true), queryFn: quick }]
+      .map((o) => new QueryObserver(client, { ...o, staleTime: Infinity }).subscribe(() => undefined))
+    answers[0]!('first')
+    await vi.advanceTimersByTimeAsync(0)
+    const batch = batchInvalidation(client, 400)
+    for (let i = 0; i < 30; i++) { batch.add([qk.agentChatLists, qk.agentWork]); await vi.advanceTimersByTimeAsync(200) }
+    expect(slow).toHaveBeenCalledTimes(2)
+    // 알림이 멎은 뒤에는, 기다리는 자료가 아닌 것은 더 받지 않는다
+    await vi.advanceTimersByTimeAsync(400)
+    const quickCalls = quick.mock.calls.length
+    expect(quickCalls).toBeGreaterThan(10)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(quick).toHaveBeenCalledTimes(quickCalls)
+    expect(slow).toHaveBeenCalledTimes(2)
+    // 받는 동안 온 변경을 잃지 않는다: 끝나면 한 번 더 받고, 그 뒤에는 조용하다
+    answers[1]!('second')
+    await vi.advanceTimersByTimeAsync(400)
+    expect(slow).toHaveBeenCalledTimes(3)
+    answers[2]!('third')
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(slow).toHaveBeenCalledTimes(3)
+    expect(client.getQueryData(qk.agentChatList())).toBe('third')
+    batch.cancel()
+    for (const stop of stops) stop()
+    client.clear()
+  })
+
+  it('받는 중에 화면을 떠나도 그새 온 변경을 잃지 않는다: 돌아오면 다시 받는다', async () => {
+    const client = new QueryClient(), answers: ((v: string) => void)[] = []
+    const slow = vi.fn(() => new Promise<string>((resolve) => { answers.push(resolve) }))
+    const open = () => new QueryObserver(client, { queryKey: qk.agentChatList(), queryFn: slow, staleTime: Infinity }).subscribe(() => undefined)
+    const leave = open(), batch = batchInvalidation(client, 400)
+    batch.add([qk.agentChatLists])
+    leave()
+    await vi.advanceTimersByTimeAsync(1000)
+    answers[0]!('옛 목록')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(slow).toHaveBeenCalledTimes(1)
+    const again = open()
+    expect(slow).toHaveBeenCalledTimes(2)
+    batch.cancel(); again(); client.clear()
   })
 })
 

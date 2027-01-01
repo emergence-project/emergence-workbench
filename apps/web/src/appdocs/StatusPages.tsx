@@ -5,14 +5,14 @@ import { appDocsApi } from '../api'
 import { lang, t } from '../i18n'
 import { ObsidianMarkdown } from '../ObsidianMarkdown'
 import { Button, TextButton } from '../parts/Button'
-import { ListArea } from '../parts/ListArea'
+import { VoiceArea } from '../parts/VoiceArea'
 import { Empty, EmptyBox } from '../parts/Empty'
 import { PaneHead } from '../parts/PageHead'
 import { Tag } from '../parts/Tag'
 import { qk } from '../queries'
 import { go, href } from '../router'
-import { Fold, Sec } from './docParts'
-import { docLinks, Reading } from './DocView'
+import { Fold, Sec, docLinks } from './docParts'
+import { Reading } from './DocView'
 import { STATUS_TAB, type DocsModel } from './model'
 import { flash } from '../flash'
 import { useAppChats } from './claims'
@@ -132,9 +132,10 @@ function AddTodo({ onClose }: { onClose(): void }) {
   const [words, setWords] = useState(''), { busy, write } = useSend()
   const send = async () => { if (words.trim() && !busy && await write({ op: 'add', words })) { onClose(); flash(t('할 일을 추가했습니다', 'To-do added')) } }
   return <div className="ad-todo" data-ui="할 일 더하기 칸">
-    <ListArea className="cr-edit" data-ui="새 할 일 글" aria-label={t('새 할 일', 'New to-do')} placeholder={t('할 일 한 줄', 'One line')} rows={2} value={words} onText={setWords} onSend={() => void send()} autoFocus />
-    <PublicNote />
-    <div className="ad-btns"><Button sm data-ui="할 일 더하기 취소" onClick={onClose}>{t('취소', 'Cancel')}</Button><Button sm primary data-ui="할 일 보내기" disabled={busy || !words.trim()} onClick={() => void send()}>{t('추가', 'Add')}</Button></div>
+    <VoiceArea className="cr-edit" data-ui="새 할 일 글" aria-label={t('새 할 일', 'New to-do')} placeholder={t('할 일 한 줄', 'One line')} rows={2} value={words} onText={setWords} onSend={() => void send()} autoFocus row={(mic) => <>
+      <PublicNote />
+      <div className="ad-btns">{mic}<Button sm data-ui="할 일 더하기 취소" onClick={onClose}>{t('취소', 'Cancel')}</Button><Button sm primary data-ui="할 일 보내기" disabled={busy || !words.trim()} onClick={() => void send()}>{t('추가', 'Add')}</Button></div>
+    </>} />
   </div>
 }
 /** 연 할 일이 접힌 줄에 가려지지 않게 맨 위로 올린다 */

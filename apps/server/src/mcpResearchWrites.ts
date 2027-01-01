@@ -39,11 +39,14 @@ function hideTools(server: McpServer, names: readonly string[]): void {
  * - canon_propose: 정본 후보 카드를 열 뿐이다 (명세 156, agentCanonCard.ts). 사용자가 카드에서 눌러야 노트가 옮겨진다
  * - task_propose: 작업 제안 카드를 열 뿐이다 (12/26, agentTaskCard.ts). 사용자가 카드에서 만들기를 눌러야 작업 파일이 생긴다
  * - setting_propose: 설정 제안 카드를 열 뿐이다 (명세 139, agentSettingCard.ts). 사용자가 카드에서 승인을 눌러야 저장된다
+ * - study_propose: 공부 주제의 초안이나 목차 조율안을 카드로 열 뿐이다 (명세 181 PR 2, agentStudyCard.ts). 사용자가 눌러야 라이브러리에 적힌다
+ * - screen_show: 대화에 카드 하나를 놓을 뿐이다 (명세 176, agentScreenCard.ts). 있는 자료를 가리키고 파일을 쓰지 않는다
  * - env_request: 폴더 · 사이트를 청하는 카드를 열 뿐이다 (명세 138, agentEnvAsk.ts). 사용자가 답해야 열린다
  * - account_propose: 돈이 드는 계정으로 바꾸자는 카드를 열 뿐이다 (명세 140, agentAccountCard.ts). 사용자가 화면에서 답해야 바뀐다
  * - review_propose: 검토나 토론을 제안하는 카드를 열 뿐이다 (명세 168, agentProposeCard.ts). 사용자가 눌러야 다른 에이전트를 부른다
  * - pr_close: 앱 저장소의 PR을 닫는다 (12/27, prClose.ts). 어느 권한에서나 판정이 카드로 묻는다 (agentPolicy.ts judgeClose)
  * - doc_pr_retry: 앱 문서의 막힌 PR을 다시 시도한다 (12/28, appDocsWrite.ts retryPr). 글은 바꾸지 않는다
+ * - spec_ask: 앱의 명세에서 사용자가 정할 물음을 개인 저장소에 적는다 (12/31, specTalks.ts). 연구 파일을 고치지 않는다
  * - day_memo_add · day_memo_edit: 어느 프로젝트에도 속하지 않는 달력 메모를 적고 고친다 (12/28 사용자 결정, mcpMemos.ts). 연구 파일을 고치지 않고, 고치기 전 글이 남아 사용자가 되돌린다
  * - 나머지: 중앙 대화가 대화를 열고 맡기고 정리하는 도구 (judgeCentral), central_help는 중앙에 묻기
  */
@@ -52,7 +55,7 @@ export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_move', 'chat_review',
   'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'project_propose', 'project_send', 'feedback_revise',
   'repo_tidy', 'repo_pull', 'feedback_report', 'feedback_screen', 'feedback_accept', 'chat_title', 'feedback_release', 'chat_message', 'request_close',
-  'wake_later', 'confirm_ask', 'project_info_propose', 'guide_propose', 'topic_propose', 'canon_propose', 'task_propose', 'setting_propose', 'work_note', 'env_request', 'account_propose', 'review_propose', 'pr_close', 'doc_pr_retry',
+  'wake_later', 'confirm_ask', 'project_info_propose', 'guide_propose', 'topic_propose', 'canon_propose', 'task_propose', 'setting_propose', 'study_propose', 'screen_show', 'work_note', 'env_request', 'account_propose', 'review_propose', 'pr_close', 'doc_pr_retry', 'spec_ask',
   'day_memo_add', 'day_memo_edit',
 ])
 

@@ -235,6 +235,18 @@ describe('메모 마크다운', () => {
     expect(parseMemo('| a | b |\n|---|').map((b) => b.kind)).toEqual(['para'])
     expect(memoTableCells('| $5 | $6 |')).toEqual(['$5', '$6'])
     expect(memoTableCells('a | b')).toEqual(['a', 'b'])
+    expect(memoTableCells('| $5 | $x$ |')).toEqual(['$5', '$x$'])
+  })
+
+  it('수식이 아닌 달러 기호: 안쪽이 공백이거나 닫는 기호 뒤가 숫자면 글 그대로 둔다', () => {
+    for (const s of ["작은따옴표 안의 $에는 변수가 들지 않아 따로 넘겨서, $1을 값으로 읽는다", '$5 와 $6', '$5,$6', '값은 $ x $ 이다', '**$5 와 $6**']) {
+      const [only, ...rest] = parseInline(s)
+      expect(rest, s).toEqual([])
+      expect(only!.kind, s).toBe(s.startsWith('**') ? 'bold' : 'text')
+    }
+    // 돈 뒤에 온 수식은 수식으로 읽는다
+    expect(parseInline('$5 일 때 $x_1$이다')).toEqual([{ kind: 'text', text: '$5 일 때 ' }, { kind: 'math', tex: 'x_1' }, { kind: 'text', text: '이다' }])
+    expect(parseInline('**세기 $T^*$ 값**')).toEqual([{ kind: 'bold', text: '세기 $T^*$ 값' }])
   })
 
   it('제목: # 뒤에 빈칸이 있으면 제목 (닫는 #은 뗀다), 문단을 끊고 안의 코드를 읽는다', () => {

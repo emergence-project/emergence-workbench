@@ -94,8 +94,10 @@ function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | u
     case 'topic': return `topic card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.now.title, 80)} (${i.topic}) · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'canon': return `canon card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.title, 80)} (${i.file})${i.to ? ` → ${flat(i.to, 80)}` : ''}`
     case 'moved': return i.was !== undefined ? `renamed note "${flat(i.was, 80)}" → "${flat(i.title, 80)}", links changed in ${i.links.length}${i.answer ? ' (undone by the user)' : ''}` : `moved note "${flat(i.title, 80)}": ${flat(i.from.place, 80)} → ${flat(i.to.place, 80)}, links changed in ${i.links.length}${i.answer ? ' (undone by the user)' : ''}`
+    case 'screen': return `screen card "${flat(i.title, 80)}": ${i.pages.map((p, n) => `${n + 1}. ${flat([p.title, p.show?.path, p.text, p.quiz && `question: ${p.quiz.q} (${p.quiz.mine === undefined ? 'not answered' : `the user answered ${p.quiz.choices?.[Number(p.quiz.mine) - 1] ?? p.quiz.mine}${p.quiz.ok === undefined ? '' : p.quiz.ok ? ', right' : ', wrong'}`})`].filter(Boolean).join(' · '), 200)}`).join(' / ')}`
     case 'newtask': return `task card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.title ?? i.draft.title, 80)}${i.task ? ` (${i.task})` : ''} · ${flat(i.draft.task, 200)}`
     case 'setting': return `settings card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.setting}${i.next ? ` → ${flat(i.next.label.en, 80)}` : ''}${i.screen ? ' (opens the settings screen)' : ''} · ${flat(i.why, 200)}`
+    case 'study': return `study topic card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.book ? `change ${i.book}` : 'new topic'} "${flat(i.title, 80)}"${i.made ? ` (${i.made})` : ''} · ${i.draft.chapters?.length ?? 0} chapters · ${flat(i.why, 200)}`
     case 'env': return `folder or site request card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.want} ${flat(i.place, 200)} · ${flat(i.why, 200)}`
     case 'account': return `paid account card ${i.id} (user only) ${i.answer ?? (i.later ? 'approved, changes when the turn ends' : 'WAITING')}: ${flat(i.from.name, 80)} → ${flat((i.picked ?? i.later ?? i.to).name, 80)} · ${flat(i.why, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
     case 'propose': return `${i.what} proposal card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.by.join(', ')}${i.q ? ` · ${flat(i.q, 200)}` : ''} · ${flat(i.why, 200)}`
@@ -108,7 +110,7 @@ function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | u
     case 'interrupted': return `interrupted by app restart: ${i.tool} ${flat(i.command, 120)}`
     case 'error': return `error${i.crash ? ' (crash)' : ''}: ${flat(i.text, 400)}`
     case 'notice': return `notice from the agent program${i.warn ? ' (warning)' : ''}: ${flat(i.text, 400)}`
-    case 'compact': return `context compacted${i.auto ? ' (auto)' : ''}: ${i.before}${i.after ? ` → ${i.after}` : ''} tokens`
+    case 'compact': return `context compacted${i.auto ? ' (auto)' : ''}${i.before > 0 ? `: ${i.before}${i.after ? ` → ${i.after}` : ''} tokens` : ''}`
     case 'side': return `side question: ${flat(i.q, 200)}${i.answer ? ` → ${flat(i.answer, 300)}` : ''}`
     case 'review': return `review by ${i.by}: ${i.text ? flat(i.text, 600) : i.error ? `error ${flat(i.error, 200)}` : 'running'}`
     case 'member': return `member ${i.by}${i.verdict ? ` (${i.verdict})` : ''}: ${i.text ? flat(i.text, 500) : 'answering'}`

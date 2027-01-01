@@ -10,12 +10,14 @@ goal:
   ko: 사용자는 새 대화가 쓸 계정 · 모델 · 노력을 한 번만 정하고, 대화에서 직접 고른 것만 예외로 둔다. 새 대화의 권한도 한 곳에서 본다.
   en: The user sets the account, model and effort of new conversations once, and only what is picked in a conversation differs. The permission of new conversations is in the same place.
 summary:
-  ko: 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 기본) · 계정 · 모델 · 노력의 기본값 하나 · 앱 개발 대화의 격리 · 중앙이 쓸 계정 · 이어서 할 계정 · 중앙 메모입니다. 서버로 정한 컴퓨터가 따로 있으면 이 컴퓨터 값이 서버와 다를 때 맞추자고 묻습니다.
-  en: Permission of new conversations, which value wins (picked in that conversation › default), one default for account, model and effort, isolation for app development, the account for Central, accounts to continue on, and the Central memo. When another computer is the server, this computer asks to match when its values differ.
-code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.tsx, apps/web/src/AgentDefaults.tsx, apps/web/src/AgentMergeNotice.tsx, apps/web/src/AppBoxRow.tsx, apps/web/src/NextAccounts.tsx, apps/server/src/nextAccounts.ts, apps/web/src/AgentServerSync.tsx, apps/web/src/CentralMemoSettings.tsx, apps/web/src/AgentPrefs.tsx, apps/server/src/agentKinds.ts, apps/server/src/agentStartTrust.ts, apps/server/src/agentSandbox.ts, apps/server/src/routes/settings.ts, apps/server/src/routes/appBox.ts]
+  ko: 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 프로젝트 › 기본) · 계정 · 모델 · 노력의 기본값 하나 · 앱 개발 대화의 격리 · 중앙이 쓸 계정 · 이어서 할 계정 · 중앙 메모입니다. 서버로 정한 컴퓨터가 따로 있으면 이 컴퓨터 값이 서버와 다를 때 맞추자고 묻습니다.
+  en: Permission of new conversations, which value wins (picked in that conversation › project › default), one default for account, model and effort, isolation for app development, the account for Central, accounts to continue on, and the Central memo. When another computer is the server, this computer asks to match when its values differ.
+code: [apps/server/src/nextActions.ts, apps/server/src/agentChatsRun.ts, packages/core/src/contract/agentChatsItems.ts, apps/web/src/NextActions.tsx, apps/web/src/next-actions.css, apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.tsx, apps/web/src/AgentDefaults.tsx, apps/web/src/AgentMergeNotice.tsx, apps/web/src/AppBoxRow.tsx, apps/web/src/NextAccounts.tsx, apps/server/src/nextAccounts.ts, apps/web/src/AgentServerSync.tsx, apps/web/src/CentralMemoSettings.tsx, apps/web/src/AgentPrefs.tsx, apps/server/src/agentKinds.ts, apps/server/src/agentStartTrust.ts, apps/server/src/agentSandbox.ts, apps/server/src/routes/settings.ts, apps/server/src/routes/appBox.ts]
 ---
 <!-- ko -->
-- 이 쪽은 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 기본) · 계정 · 모델 · 노력 · 앱 개발 대화의 격리 · 중앙입니다. 종류마다 고르던 표는 12/26에 기본값 하나로 합쳤습니다.
+- **다음 행동 제안**을 끄면 일반 대화에서 입력란 위의 **다음 행동**이 사라집니다. 켜면 답변 뒤에 접힌 채 나타납니다. 에이전트가 답변을 작성할 때 유용한 후속 질문을 최대 세 개 함께 제안합니다. 제안이 없으면 단추도 보이지 않습니다. 별도 호출은 없지만 지시와 질문에 토큰을 씁니다. 끄면 다음 요청부터 추천 지시를 보내지 않습니다. 질문을 누르면 바로 보냅니다. 둘러보기 길잡이와 프로젝트 설정 질문은 이 설정을 꺼도 표시합니다.
+- 새 프로젝트의 주 대화는 프로젝트에서 따로 고른 에이전트가 없으면 새 대화의 기본 에이전트를 씁니다. 이미 열린 대화는 그대로입니다.
+- 이 쪽은 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 프로젝트 › 기본) · 계정 · 모델 · 노력 · 앱 개발 대화의 격리 · 중앙입니다. 종류마다 고르던 표는 12/26에 기본값 하나로 합쳤습니다.
 - **새 대화의 권한**(12/25, 명세 138): 새 대화는 「자동」으로 시작합니다. 새 설치에서는 다릅니다(아래). 대화의 입력란에서 「계획 먼저」 · 「읽기만」으로 바꿉니다. 격리가 없는 대화에서는 「묻기」도 고릅니다. 중앙 대화는 늘 읽기만 합니다. 종류마다 고르던 시작 권한은 없앴습니다.
   - **새 설치**(12/26부터 처음 켠 설치): 격리되어 도는 새 대화는 「자동」, 격리가 없거나 격리를 확인하지 못한 새 대화는 「묻기」로 시작합니다. 묻기로 시작하는 환경에는 종류와 단추 「묻지 않게 바꾸기」가 보입니다. 이미 쓰던 설치와 사용자가 저장한 권한은 그대로입니다.
   - 저장된 옛 값이 「자동」보다 좁은 환경은 전처럼 시작합니다. 그 환경의 줄에 어느 종류가 무엇으로 시작하는지와 단추 「묻지 않게 바꾸기」가 보입니다. 누르면 그 환경의 새 대화가 「자동」으로 시작합니다. 누르기 전에는 아무것도 넓어지지 않습니다.
@@ -23,7 +25,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - 「서버와 맞춤」을 켠 맥의 서버가 옛 버전이면 「묻지 않게 바꾸기」가 저장되지 않습니다. 이때 화면이 서버의 앱을 업데이트하라고 알립니다.
   - 옛 값은 지우지 않습니다. 누른 환경만 따로 적어, 앞 버전의 앱으로 돌아가면 옛 값 그대로 읽힙니다. 에이전트는 이 단추를 누르지 못합니다.
   - 눌러도 그대로인 것: 중앙 · 피드백 검수 · 기록의 질문은 읽기만 하고, Codex · Gemini는 「격리가 없는 대화의 권한」을 넘지 않습니다.
-- 맨 위 **새 대화의 기본 에이전트**(12/12)에서 Claude · Codex · Gemini 가운데 깔리고 로그인한 것 하나를 고릅니다. 고른 에이전트의 로고가 목록 앞에 붙습니다. 이 컴퓨터의 값입니다.
+- 맨 위 **새 대화의 기본 에이전트**(12/12)에서 Claude · Codex · Gemini와 직접 추가한 에이전트 가운데 설치하고 연결한 것 하나를 고릅니다. 고른 에이전트의 로고가 목록 앞에 붙습니다. 이 컴퓨터의 값입니다.
   - 새 대화 입력란은 이 브라우저에서 고른 에이전트가 없으면 이것으로 시작합니다. 여기서 고르면 이 브라우저의 입력란도 그것으로 바뀌고, 입력란에서 고른 것은 이 브라우저가 기억합니다.
   - 고른 에이전트가 깔리지 않았거나 로그인하지 않았으면, 입력란은 로그인한 것이 확실한 다른 에이전트로 시작합니다(그 전에는 깔리지 않았을 때만). 앱에 딸려 오는 Claude에 로그인하지 않고 Gemini 키만 넣은 컴퓨터가 그 예입니다.
   - 중앙 대화 · 피드백 검수 · 계획 모드는 Claude로만 돕니다. 사용자가 고르지 않고 도구로 여는 대화는 전처럼 Claude입니다.
@@ -34,6 +36,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - **옛 값 옮기기**: 종류마다 고른 모델 · 노력은 쓰지 않습니다. 쓰지 않게 된 값이 있으면 무엇이었는지 한 번 알리고, 「확인」을 누르면 사라집니다. 옛 값은 설정 파일에 남습니다.
   - **옛 계정 옮기기**: 기본 계정에 돈이 들지 않으면 모든 대화가 기본 계정을 쓰고, 전에 고른 계정을 한 번 알립니다. 기본 계정에 돈이 들 수 있거나 확인하지 못했으면 옮기지 않습니다. 종류마다 전에 고른 계정을 그대로 쓰고 그렇다고 알립니다. 사용자가 기본 계정을 고르거나 「모두 기본 계정으로」를 누르면 그때 합칩니다.
   - 대화의 종류는 한 판별로 정합니다. 겹치면 중앙 › 피드백 처리 › 기록 › 하위 › 앱 고치기 › 프로젝트 차례입니다.
+- **프로젝트의 시작 값**(12/30, 명세 171): 프로젝트마다 새 대화가 시작하는 에이전트 · 모델 · 노력과 권한을 따로 정할 수 있습니다. 새 프로젝트 창의 「고급 설정」이나 프로젝트 수정 창에서 고르고, 「앱 기본으로」를 누르면 이 쪽의 값을 따릅니다. 이 컴퓨터의 설정에 남습니다. Codex · Gemini는 「계획 먼저」가 없고 「격리가 없는 대화의 권한」을 넘지 않습니다.
 - **격리**: 이 컴퓨터에서 격리를 띄울 수 없으면 「새 대화의 권한」에 까닭이 보입니다. 환경마다 격리가 있는지는 [환경](#/about/settings/environments)에서 봅니다.
 - **앱 개발 대화의 격리**(12/25)의 「격리 켜기」는 앱 고치기 · 피드백 대화의 격리를 처음 한 번 켭니다. 앱이 다시 시작하고, 이 컴퓨터의 브라우저는 앱이 열어 잇고, 폰과 다른 기기는 QR로 한 번씩 다시 잇습니다. 누른 브라우저와 다른 브라우저가 열릴 수 있습니다. 앱이 켜지지 않으면 격리를 끄고 다시 켠 뒤 이유를 알립니다. 이때도 기기를 다시 이어야 할 수 있습니다.
   - 일하는 대화나 뒤에서 도는 명령이 있으면 켤 수 없습니다. 다시 시작이 2분을 넘기면 푸는 명령을 보입니다.
@@ -66,7 +69,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
 ### 중단 조건
 - 사용자가 대화마다 값을 고르는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 정하는 차례는 그 대화에서 직접 고름 › 기본입니다.
+- 정하는 차례는 그 대화에서 직접 고름 › 프로젝트 › 기본입니다.
 - 돈이 들 수 있는 계정으로는 앱이 대화나 기본값을 옮기지 않습니다. 확인하지 못한 계정도 그렇게 봅니다. 사용자가 고른 것만 따릅니다. 앱이 합친 뒤 기본 계정에 돈이 들게 되면 전에 고른 계정으로 돌아갑니다.
 - 리눅스는 격리가 실제로 막는지 시험하기 전이라, 새 설치의 새 대화가 「묻기」로 시작합니다.
 - 옛 설정을 읽은 뒤 어느 대화도 전보다 넓게 시작하지 않습니다. 넓어지는 것은 사용자가 「묻지 않게 바꾸기」를 누른 환경뿐입니다.
@@ -108,7 +111,9 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - 출처: 명세 134, 사용자 결정
 
 <!-- en -->
-- This page has Permission of new conversations, Which value wins (picked in that conversation › default), Account, model and effort, Isolation for app development, and Central. The table per conversation kind became one default on 12/26.
+- **Suggest next steps** controls the collapsed **Next steps** button above the input after replies in regular chats. The agent may include up to three questions in the same reply. This uses extra tokens without a separate call. No questions means no button. Turning this off omits the instruction from subsequent requests. Picking one sends it immediately. Tour navigation and project setup questions remain available when this is off.
+- A new project’s main chat uses the default agent for new chats unless the project specifies one. Existing chats keep their agent.
+- This page has Permission of new conversations, Which value wins (picked in that conversation › project › default), Account, model and effort, Isolation for app development, and Central. The table per conversation kind became one default on 12/26.
 - **Permission of new conversations** (12/25, spec 138): a new conversation starts at Auto, except on a new install (below). The user changes it to Plan first or Read only in the conversation's input box. A conversation that is not isolated also offers Ask. The central conversation always reads only. The starting permission per conversation kind is gone.
   - **New install** (first opened on 12/26 or later): a new conversation that runs isolated starts at Auto. One that is not isolated, or whose isolation is not confirmed, starts at Ask. An environment that starts at Ask shows the kinds and a button, "Stop asking". Existing installs and a permission the user saved stay as they are.
   - An environment whose earlier saved value is narrower than Auto starts as before. Its row says which kinds start at what and has a button, "Stop asking". Pressing it makes new conversations of that environment start at Auto. Nothing gets wider before the user presses it.
@@ -116,7 +121,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - When the server of a Mac with Match the server on runs an earlier version, "Stop asking" is not saved. The page then tells the user to update the app on the server.
   - Earlier values are not erased. Only the environments the user pressed are recorded separately, so an earlier version of the app reads the earlier values as they were. An agent cannot press this button.
   - What stays the same after pressing: Central, Feedback screening and record questions read only, and Codex and Gemini never go past "Permission without isolation".
-- **Default agent for new conversations** at the top (12/12) picks one of Claude, Codex and Gemini that is installed and signed in. The picked agent's logo sits before the list. It is this computer's value.
+- **Default agent for new conversations** at the top (12/12) selects a connected agent, including one added on this computer. The picked agent's logo sits before the list. It is this computer's value.
   - The new-conversation input box starts on it when this browser has no picked agent. Picking here also switches this browser's input box, and an agent picked in the input box is remembered by this browser.
   - If the picked agent is not installed or not signed in, the input box starts on another agent that is surely signed in (before, only when it was not installed). An example is a computer where Claude, which comes with the app, is not signed in and only a Gemini key was added.
   - The central conversation, feedback checks and Plan mode run on Claude only. Conversations opened by tools without a picked agent stay on Claude as before.
@@ -127,6 +132,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - **Moving earlier values**: a model or effort chosen per kind is no longer used. If any was dropped, the page says once what it was, until the user presses OK. The earlier values stay in the settings file.
   - **Moving earlier accounts**: when the default account does not cost money, every conversation uses it and the page says once which accounts were chosen before. When the default account may cost money, or that could not be confirmed, nothing moves. Each kind keeps the account chosen before, and the page says so. The accounts are merged when the user picks a default account or presses "Use the default for all".
   - One function decides a conversation's kind. When several fit, the order is Central › Feedback › Records › Sub › App fixes › Project.
+- **A project's own start** (12/30, spec 171): each project can set the agent, model, effort and permission its new conversations start with, under Advanced in the New project dialog or in the Edit project dialog. "Use the app default" follows this page again. The values stay in this computer's settings. Codex and Gemini have no Plan first and never go past "Permission without isolation".
 - **Isolation**: when this computer cannot start isolation, "Permission of new conversations" shows why. Whether each environment is isolated is shown in [Environments](#/about/settings/environments).
 - **Isolation for app development** (12/25) has Turn on isolation, which turns it on once for app-fixing and feedback conversations. The app restarts and opens this computer's browser to link it; phones and other devices are linked once more with the QR code. The browser that opens may differ from the one the user pressed in. If the app does not start, isolation is turned off, the app restarts and the row says why. Devices may need to be linked again then too.
   - It cannot be turned on while a conversation is working or a command runs in the background. If the restart takes over 2 minutes, the row shows the commands that fix it.

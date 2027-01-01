@@ -17,15 +17,19 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 <!-- ko -->
 - 설정 › 앱 기본정보의 **업데이트**는 main에 합친 것을 받습니다. 받을 때 이번에 반영된 피드백을 함께 보여 줍니다.
 - 맥의 서비스는 10분마다 자동으로 받아 빌드해 두고, 쉴 때(입력 없이 5분, 저장할 것과 처리 중인 컴파일 · 질문이 없을 때) 다시 시작합니다. 받는 간격과 자동 · 알림만은 [동기화](#/about/settings/sync)에서 고릅니다.
-- **화면만 바뀐 새 버전**은 서버를 다시 켜지 않고 화면 파일만 바꿔 끼우므로 에이전트 대화가 끊기지 않습니다. 열린 창은 「새 화면 · 새로 고침」으로 새로 고치고, 1분 동안 입력이 없거나 창이 가려져 있으면 저절로 새로 고칩니다.
+- **화면만 바뀐 새 버전**은 서버를 다시 켜지 않고 화면 파일만 바꿔 끼우므로 에이전트 대화가 끊기지 않습니다. 열린 창은 「새 화면 · 새로 고침」으로 새로 고치고, 1분 동안 입력이 없거나 창이 가려져 있으면 저절로 새로 고칩니다. 가려졌던 창으로 돌아온 때에도 새로 고칩니다. 폰은 가려진 동안 멈추기 때문입니다(12/29).
   - 저장할 것이나 보내지 않은 글(입력란에 적던 글, 다른 대화 · 기록에 적어 둔 초안)이 있는 창은 저절로 새로 고치지 않고, 그 글을 보내거나 지운 뒤에 새로 고칩니다. 앱이 새 버전으로 다시 켜졌을 때도 같아서, 그런 창은 「새 화면 · 새로 고침」으로 남습니다.
+  - 입력란에 적던 글과 저장하지 않은 작업물 · 파일의 수정은 적기를 멈추면 곧, 쉬지 않고 적는 동안에도 2초마다 이 브라우저에 초안으로 남습니다(12/30). 손으로 새로 고치거나 앱이 갑자기 꺼져도 다시 열면 있고, 보내거나 저장하거나 지우면 없어집니다. 작업물과 파일은 되살렸다고 알립니다. 30일이 지난 초안은 지웁니다.
+  - 두 창에서 같은 곳에 다른 글을 적으면 둘 다 남습니다. 다시 열면 늦게 적은 글을 되살리고, 「다른 창에서 쓴 글도 남아 있습니다」에서 다른 글을 복사합니다. 한 창에서 보내거나 지워도 다른 창의 글은 남습니다(12/30).
+  - 대화에 붙인 파일 · 그림, 새 프로젝트 만들기 창, 100만 자가 넘는 글은 남지 않습니다. 찾기 입력란처럼 보내거나 저장하는 글이 아닌 것도 남기지 않습니다.
   - 문서(`docs/` · 목표 문서와 작업 명세 `.agents/goals/` · `.agents/specs/` · 결정 기록 `.agents/decisions.md` · 맨 위의 `.md`), 지침(`.agents/rules/` · `.agents/skills/`), 피드백만 바뀐 새 버전도 화면만 바뀐 것과 같이 다시 켜지 않습니다.
   - 주제 · 프로젝트 · 사람 · 책 고치기 창과 맡기기 창은 Esc · 바깥 누르기 · 취소로 닫아도 고치던 입력란이 남아, 다시 열면 이어 씁니다. 그 사이 다른 곳에서 그 칸이 바뀌었으면 새 값으로 엽니다.
 - **서버가 바뀐 새 버전**은 일하는 에이전트 대화(중앙 포함)가 있으면 「업데이트 대기 중 (일하는 대화 n개 끝나면 다시 시작, 늦어도 hh:mm)」으로 기다렸다가, 모두 쉬면 저절로 다시 시작합니다.
   - 차례가 도는 대화는 기다리기 시작한 때부터 20분까지만 기다립니다. 넘으면 「지금 다시 시작」과 같은 길로 다시 켠 뒤 같은 대화로 이어 갑니다. 20분은 새 버전이 준비된 때가 아니라 기다리기 시작한 때(창이 없고 5분 동안 쓰지 않았거나, 창에서 다시 시작을 청한 때)부터 셉니다.
   - 20분이 되었을 때 그 차례에서 명령(시험 · PR 올리기 등)이 도는 중이면 한가운데서 끊지 않습니다. 그 명령이 끝날 때까지 10분까지 더 기다렸다가 다시 켭니다. 이때는 새 차례가 계속 줄을 서고 「늦어도」 시각도 10분 늦춰 보입니다.
   - 기다리는 동안 새로 시작하는 차례는 줄을 섰다가 다시 켜진 뒤 시작합니다. 중앙 · 급한 대화와 사용자가 입력란에서 보낸 말은 줄을 서지 않고 바로 시작합니다.
-  - 에이전트가 일하는 동안에는 앱이 마지막으로 켜진 뒤 45분이 지나야 자동 다시 시작의 기다림을 시작합니다.
+  - 앱을 쓰는 중이거나 에이전트가 일하는 동안에는 앱이 마지막으로 켜진 뒤 고른 간격(처음 값 45분)이 지나야 저절로 다시 시작하거나 기다림을 시작합니다. 「쉴 때만」을 고르면 쉴 때까지 다시 시작하지 않습니다(12/30). 저장하지 않은 고침이 있는 창은 다시 시작을 청하지 않습니다.
+  - [에이전트 백그라운드 실행기](#/about/agents/restart-continue)를 켰으면 그 아래의 대화는 기다리지 않습니다.
   - 차례는 끝났지만 뒤에서 명령(수치 계산 등)이 도는 대화는, 다시 켜면 그 계산이 끝나 버리므로 한도 없이 기다립니다. 20분이 지나 뒤에서 도는 계산만 기다리는 동안에는 새 차례를 줄 세우지 않고(그때 시작한 차례는 다시 시작할 때 끊겼다가 이어 감), 대기 줄은 「뒤에서 도는 계산 n개가 끝나면 다시 시작」이 됩니다.
   - 기다리는 중에 다시 시작할 수 없게 되면(새 커밋이 더 옴 · 받기가 막힘 · 빌드 실패) 기다림을 끝내고 줄을 풀며, 다시 준비되면 다시 기다립니다. 20분 안에 다시 준비됐으면 그 전에 실제로 기다린 시간만 이어 셉니다.
   - 허락 · 계획 카드를 기다리는 대화는 기다리지 않습니다. 카드가 다시 켠 뒤에도 남고, 답하면 이어 갑니다.
@@ -102,15 +106,19 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 <!-- en -->
 - **Update** in Settings › About the app pulls what is merged into main. When it pulls, it also shows the feedback that this update ships.
 - The Mac service pulls and builds automatically every 10 minutes and restarts while idle (5 minutes without input, with nothing to save and no compile or question in progress). How often it pulls, and automatic or notify only, are set in [Sync](#/about/settings/sync).
-- **A new version that changes only the screen** swaps the screen files in without restarting the server, so agent conversations are not cut. Open windows refresh with "New screen · Refresh", and refresh on their own after a minute without input or while hidden.
+- **A new version that changes only the screen** swaps the screen files in without restarting the server, so agent conversations are not cut. Open windows refresh with "New screen · Refresh", and refresh on their own after a minute without input or while hidden. They also refresh when the user comes back to a hidden window, because a phone stops the app while it is hidden (12/29).
   - A window with something to save or unsent text (text in an input, drafts in another conversation or record) does not refresh on its own; it refreshes after the user sends or deletes that text. The same holds when the app restarts with a new version: such windows stay with "New screen · Refresh".
+  - Text typed in an input, and unsaved edits of outputs and files, are kept as drafts in this browser as soon as the user pauses, and every 2 seconds while the user keeps typing (12/30). They are there after a manual reload or a sudden shutdown, and go away once sent, saved or cleared. For outputs and files the app says that it restored them. Drafts older than 30 days are removed.
+  - When the user writes different text in the same place in two windows, both are kept. On reopening, the later text is restored, and "Text written in another window is also kept" copies the other. Sending or clearing the text in one window leaves the other window's text (12/30).
+  - Files and images attached to a conversation, the new-project window and text over a million characters are not kept. Neither is text that is not sent or saved, such as a search box.
   - A new version that changes only documents (`docs/`, goal documents and task specs `.agents/goals/` and `.agents/specs/`, the decision log `.agents/decisions.md`, top-level `.md`), the guidance (`.agents/rules/`, `.agents/skills/`) and feedback also does not restart, like one that changes only the screen.
   - The edit dialogs for topics, projects, people and books, and the delegate dialog, keep what the user was typing when closed with Esc, a click outside or Cancel, so they continue when they reopen them. If the field changed elsewhere in the meantime, it opens with the new value.
 - **A new version that changes the server** waits while agent conversations are working (Central included), showing "Waiting to update (restarts when n working conversations finish, at the latest hh:mm)", and restarts on its own once they are all idle.
   - Conversations with a running turn are waited for only up to 20 minutes from when the wait started. After that the app restarts the same way as "Restart now" and continues the same conversations. The 20 minutes count from when the wait started (no window and 5 minutes unused, or a restart requested from a window), not from when the new version was ready.
   - If a command of that turn (tests, submitting a pull request) is running when the 20 minutes end, the app does not cut it midway. It waits up to 10 more minutes for that command to finish and then restarts. New turns keep queuing meanwhile, and the "at the latest" time shows 10 minutes later.
   - New turns that start during the wait queue and start after the restart. Central and urgent conversations, and what the user sends from the input, do not queue and start right away.
-  - While agents work, the wait for an automatic restart starts only 45 minutes after the app last started.
+  - While the app is in use or agents work, an automatic restart, or the wait for it, starts only after the chosen interval since the app last started (45 minutes at first). With "Only when idle" it does not restart until the app is idle (12/30). A window with unsaved edits does not ask for a restart.
+  - With the [agent background runner](#/about/agents/restart-continue) on, conversations under it are not waited for.
   - A conversation whose turn has ended but whose background command (a numerical computation, for example) still runs is waited for without limit, because a restart would end the computation. After 20 minutes, while only background computations are waited for, new turns are not queued (a turn started then is cut at the restart and continues), and the queue reads "Restarts when n background computations finish".
   - If a restart becomes impossible during the wait (more commits arrive, the pull is blocked, the build fails), the wait ends and the queue is released; when it is ready again, the wait starts again. If it is ready again within 20 minutes, only the time actually waited before counts on.
   - Conversations waiting on a permission or plan card are not waited for. The card stays after the restart, and answering it continues the conversation.

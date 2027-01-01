@@ -21,7 +21,7 @@ import { askEdit, discardDraft, docDraft, docDrafts, doneAsking, dropDraft, edit
 import { docsModel } from './model'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { openAt, SpecEdit } from './SpecEdit'
-import { answerGroups, answerPlace, AskBoard, pickKey, press, questionText, saidOf, saveAnswers, type BoardAsk, type Picked } from './AskBoard'
+import { answerGroups, answerPlace, AskBoard, pickKey, pickedFrom, shownOptions, press, questionText, saidOf, saveAnswers, type BoardAsk, type Picked } from './AskBoard'
 import { AskPage, TodoPage } from './StatusPages'
 import { posOf } from './text'
 import { docTurns, turnCount } from './turns'
@@ -274,6 +274,17 @@ describe('승인 (C33 · C40)', () => {
     const list = listOf(), risky = listOf({ docs: list.docs.map((d) => (d.path === SPEC ? { ...d, risk: ['apps/server/src/highRisk.ts'] } : d)) })
     expect(view(SPEC, risky)).toContain('apps/server/src/highRisk.ts')
   })
+  it('글 전체의 결정은 하단 띠에만 있다. 정할 것이 남으면 수와 「정할 것 보기」, 결정할 것이 없으면 띠가 없다 (명세 177 C1 · C2 · C6)', () => {
+    const bar = (html: string) => /data-ui="하단 띠".*$/s.exec(html)?.[0], head = (html: string) => html.slice(0, html.indexOf('data-ui="하단 띠"'))
+    const ready = page(spec())
+    expect(button(bar(ready)!, '승인')).toBeDefined(); expect(button(head(ready), '승인')).toBeUndefined()
+    const asks = OWN.replace(/- \*\*정할 것\.\*\*.*\n/, '- **정할 것.** 둘.\n') + '**정할 것.**\n- Q1. 하나?\n  - 선택: 가\n  - 선택: 나\n- Q2. 둘?\n- Q3. 셋?\n  - 답: 2026-12-24 · 가\n\n'
+    const left = page(spec({ own: asks }))
+    expect(bar(left)).toContain('정할 것 2개'); expect(button(bar(left)!, '정할 것 보기')).toBeDefined(); expect(button(left, '승인')).toBeUndefined()
+    expect(left.match(/data-ui="물음 카드"/g)).toHaveLength(2); expect(left.match(/data-ui="답한 물음"/g)).toHaveLength(1)
+    expect(bar(page(spec({ approval: '2026-12-24 앱에서 「승인」 단추를 누름 · 글 `abcdef123456`.' })))).toBeUndefined()
+    expect(bar(view(RULE))).toBeUndefined()
+  })
   it('견줌이 끝나지 못했으면 까닭과 「다시 시도」가 있고, 끝났거나 도는 중이면 없다', () => {
     const at = (text: string, checks: AppDocCheck[]) => view(SPEC, listOf({ checks }, { ...TEXT, [SPEC]: text }), { text })
     const one = (o: Partial<AppDocCheck>) => check({ kind: 'compare', path: SPEC, words: null, files: [], ...o }), none = spec({ end: '' })
@@ -452,19 +463,45 @@ describe('답 · 할 일 (C15 · C43 · C49)', () => {
     expect(new Set(keys).size).toBe(4)
     expect(pickKey({ ...ask, to: { ...ask.to, from: 'chat:c' } })).toBe(keys[1])
   })
-  it('물음은 모두 줄로 보이고 하나만 펴지며, 고르기 전에는 저장할 수 없다', () => {
+  it('물음은 모두 카드로 보이고 하나만 펴지며, 고르기 전에는 저장할 수 없다', () => {
     const html = board([ask, three], { opened: three.id })
     expect(html.match(/data-ui="물음 줄"/g)).toHaveLength(2)
     expect(html.match(/data-ui="펼친 물음"/g)).toHaveLength(1)
     expect(html.match(/type="checkbox"/g)).toHaveLength(4)
-    expect(html).toContain('여럿 고르기')
+    expect(html).toContain('여럿 고를 수 있음')
     expect(html).not.toContain('찾기 쉽다')
-    expect(html).toContain('2개 가운데 0개 고름')
+    expect(html).not.toContain('>추천<')
     expect(button(html, '결정 저장')).toContain('disabled')
-    expect(html).toContain('저장하면 공개 저장소의 글에 적힙니다')
+    expect(html).not.toContain('공개 저장소')
+    expect(board([{ ...three, options: [] }])).toContain('공개 저장소의 글에 적힙니다')
+    // 토의를 개인 저장소에 둔 물음 (12/31): 쓴 말이 공개되지 않는다고 알린다
+    const kept = board([{ ...three, options: [], talk: true }])
+    expect(kept).toContain('이 글은 공개되지 않습니다'); expect(kept).not.toContain('공개 저장소의 글에 적힙니다')
+  })
+  const lots = (n: number): BoardAsk => ({ ...ask, multi: true, recommended: ['항목12'], options: Array.from({ length: n }, (_, i) => ({ name: `항목${i + 1}`, text: i === 2 ? '표에 쓴다' : null })) })
+  it('선택지는 여섯부터 한 줄에 적고, 열둘까지 모두 보이고, 열셋부터 찾기와 여덟만 보인다. 추천과 고른 것은 접지 않는다 (명세 177)', () => {
+    const rows = (html: string) => html.match(/data-ui="선택지 고르기"/g)?.length
+    expect(board([lots(5)])).not.toContain('is-line')
+    const twelve = board([lots(12)])
+    expect(twelve).toContain('is-line'); expect(rows(twelve)).toBe(12); expect(twelve).not.toContain('data-ui="선택지 찾기"')
+    const more = board([lots(15)])
+    expect(rows(more)).toBe(8); expect(more).toContain('나머지 7개 보기'); expect(more).toContain('data-ui="선택지 찾기"')
+    expect(shownOptions(lots(15), ['항목15'], '', false).map((o) => o.name)).toEqual(['항목1', '항목2', '항목3', '항목4', '항목5', '항목6', '항목12', '항목15'])
+    expect(shownOptions(lots(15), [], ' 표에 ', false).map((o) => o.name)).toEqual(['항목3'])
+    expect(shownOptions(lots(15), [], '', true)).toHaveLength(15)
+  })
+  it('답한 물음은 답 한 줄로 접히고, 「바꾸기」는 적힌 답에서 고른 것을 되살린다 (명세 177)', () => {
+    const done = { ...three, was: '2026-12-29 · 제목 · 날짜 · 메모' }, html = board([done, ask])
+    expect(html).toContain('제목 · 날짜 · 메모'); expect(html).not.toContain('2026-12-29'); expect(button(html, '답 바꾸기')).toBeDefined()
+    expect(html.match(/data-ui="물음 카드"/g)).toHaveLength(1)
+    expect(button(board([done], { m: { ...model(), editable: false } }), '답 바꾸기')).toBeUndefined()
+    expect(button(board([{ ...done, from: 'pr:7' }]), '답 바꾸기'), '바깥 초안의 답은 그 에이전트가 적는다').toBeUndefined()
+    expect(pickedFrom(done)).toEqual({ names: ['제목', '날짜'], ownOn: true, own: '메모' })
+    expect(pickedFrom({ ...ask, was: '2026-12-29 · 나' })).toEqual({ names: ['나'], ownOn: false, own: '' })
+    expect(answerGroups([done], () => '상태')[0]!.body.answers).toEqual([{ id: 'Q2', words: '상태', was: done.was }])
   })
   it('적힌 장점 · 단점 · 영향만 보이고, 고칠 수 없는 앱에는 고르는 칸과 저장이 없다', () => {
-    const html = board([{ ...ask, options: [{ name: '가', text: null, pros: '빠르다', effect: '바로 된다' }, { name: '나', text: null }] }])
+    const html = board([{ ...ask, options: [{ name: '가', text: null, pros: '빠르다', effect: '바로 된다' }, { name: '나', text: null }] }], { m: { ...model(), editable: false } })
     expect(html).toMatch(/<dt>장점<\/dt><dd>빠르다<\/dd><dt>영향<\/dt><dd>바로 된다<\/dd>/)
     expect(html).not.toContain('<dt>단점')
     const read = board([ask], { m: { ...model(), editable: false } })
@@ -473,7 +510,7 @@ describe('답 · 할 일 (C15 · C43 · C49)', () => {
     expect(button(read, '결정 저장')).toBeUndefined()
   })
   it('질문은 어느 글의 어느 물음인지와 결정이 아님을 적는다', () => {
-    expect(questionText('1 명세', ask, ' 뭐가 달라지나요? ')).toBe('「1 명세」의 정할 것 「무엇으로 할까?」에 대한 질문입니다. 아직 결정한 것이 아닙니다.\n\n뭐가 달라지나요?')
+    expect(questionText('1 명세', ask, ' 뭐가 달라지나요? ')).toBe('「1 명세」의 정할 것 「무엇으로 할까?」에 대한 의견이나 질문입니다. 아직 결정한 것이 아닙니다.\n\n뭐가 달라지나요?')
   })
   it('물음의 주소를 열면 그 글의 정할 것이 보인다', () => {
     put()

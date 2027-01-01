@@ -29,6 +29,7 @@ import { qk } from './queries'
 import { href } from './router'
 import { CopyCommandButton } from './CopyCommandButton'
 import { putInTerminal, useTerminalAvailable } from './TerminalPane'
+import { GoogleRow } from './GoogleConnect'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { PopButton } from './parts/PopButton'
@@ -46,7 +47,6 @@ export function AgentAccountsPage({ onSaved }: { onSaved(message: string): void 
     <AppPasswordRow />
     <AccountTable onSaved={onSaved} />
     <AiKeyAccounts onSaved={onSaved} />
-    <AcpAgents onSaved={onSaved} />
   </>)
 }
 
@@ -154,9 +154,12 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
       }} />
   )
   const a = picked.add
+  // 계정 표와 에이전트 표가 같은 기기를 본다. 에이전트 목록은 이 컴퓨터와 서버의 것만 읽을 수 있다
+  const mine = !multi || picked.key === 'here', name = mine ? HERE.ko : picked.label, nameEn = mine ? HERE.en : picked.label
+  const agentsAt = mine ? 'here' as const : picked.key === 'server' ? 'server' as const : 'other' as const
   return (<>
     <div className="ag-head">
-      <h3 className="set-h3">{multi ? t('기기별 계정', 'Accounts per device') : t(`${HERE.ko}의 계정`, `Accounts on ${HERE.en}`)}</h3>
+      <h3 className="set-h3">{multi ? t('기기', 'Device') : t(`${HERE.ko}의 계정`, `Accounts on ${HERE.en}`)}</h3>
       {/* 기기 고르기: 눌러 펼치는 메뉴 (12/8 사용자 「눌렀을 때 펼치는 칸으로」). 기기 이름이 길어 한 줄 단추는 넘쳤다 */}
       {multi && places.length > 1 && <PopButton ui="계정 기기 고르기" tip={t('기기 고르기', 'Pick a device')} down pill wide label={<span className="ag-pick-now"><Dot p={picked} /><span className="ag-pick-name">{picked.label}</span> ▾</span>}>
         {(close) => places.map((p) => (
@@ -169,13 +172,13 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
         ))}
       </PopButton>}
     </div>
-    <p className={place?.error ? 'error-text' : 'set-desc'}>{place?.error ?? (multi
-      ? t('기기를 고르면 그 기기에 로그인한 계정이 보입니다. 대화는 대화가 도는 기기의 계정으로 돌고, 역할은 대화 기본 설정에서 고릅니다.', 'Pick a device to see the accounts signed in on it. A conversation runs on an account of the device it runs on; roles are chosen in Conversation defaults.')
-      : t(`${HERE.ko}에 로그인한 Claude · Codex 계정입니다. 역할은 대화 기본 설정에서 고릅니다.`, `Claude and Codex accounts signed in on ${HERE.en}. Roles are chosen in Conversation defaults.`))}</p>
+    {place?.error ? <p className="error-text">{place.error}</p> : multi && <p className="set-desc">{t('고른 기기의 계정과 에이전트가 아래에 보입니다. 설치와 로그인은 기기마다 따로 합니다.', 'The accounts and agents of the picked device show below. Each device installs and signs in on its own.')}</p>}
     {multi && <p className="ag-dev-line" data-ui="고른 기기">
       <DeviceName name={picked.label} on={picked.on} server={picked.server} bold />
       <span className="ag-cell-sub">{picked.sub}</span>
     </p>}
+    {multi && <h3 className="set-h3">{t(`${name}의 계정`, `Accounts on ${nameEn}`)}</h3>}
+    <p className="set-desc">{t(`${name}에 로그인한 계정입니다. 에이전트는 이 계정의 구독과 한도로 일합니다.`, `Accounts signed in on ${nameEn}. Agents work on the subscription and limits of these accounts.`)}</p>
     <div className="ag-table-box" data-ui="기기별 계정">
       <table className="ag-table ag-accts" onDragOver={(e) => { if (drag) e.preventDefault() }} onDrop={(e) => { if (!drag) return; e.preventDefault(); if (drag.over) keep(order); setDrag(null) }}>
         <thead><tr><th>{t('계정', 'Account')}</th><th>{t('한도', 'Limit')}</th>{roles && <th>{t('역할', 'Role')}</th>}<th className="ag-manage">{t('관리', 'Manage')}</th></tr></thead>
@@ -185,6 +188,7 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
             ? <ListRows key={r.id} kind={r.list.k} place={r.list.place} only={r.account} link={r.id === linkAt} roles={roles} move={move} onSaved={onSaved} />
             : r.device && <OtherDeviceRows key={r.id} d={r.device} at={r.at ?? 0} relay={relay} move={move} onSaved={onSaved} />
         })}
+        {agentsAt !== 'other' && <GoogleRow key={agentsAt} roles={roles} {...(agentsAt === 'server' && { at: picked.label })} onSaved={onSaved} />}
         {multi && !visible.some((r) => r.account || r.device?.accounts.some(isAgent) || r.device?.jobs) && <tbody><tr><td colSpan={cols} className="muted" data-ui="계정 없음">{t('이 기기에 로그인한 Claude · Codex 계정이 없습니다.', 'No Claude or Codex account is signed in on this device.')}</td></tr></tbody>}
         <tfoot><tr><td colSpan={cols}>
           {!multi ? (cli.claude || cli.codex
@@ -199,6 +203,7 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
         </td></tr></tfoot>
       </table>
     </div>
+    <AcpAgents key={picked.key} at={agentsAt} name={name} nameEn={nameEn} onSaved={onSaved} />
     {adding && <AddAccountDialog cli={cli} busy={add.isPending} {...(multi && a.at && { at: a.at })} onClose={() => setAdding(false)} onAdd={(...a) => add.mutateAsync(sendAdd(...a))} />}
   </>)
 }
@@ -380,7 +385,7 @@ function ExtraRow({ cols, kind, a, base, mismatch, signing, code, setCode, busy,
 }
 
 /** 이 컴퓨터의 그 에이전트 (깔렸는지 · 로그인했는지). Claude는 claude-code */
-const useThisComputer = (kind: AccountKind) => useAgentKinds()?.find((k) => k.id === (kind === 'codex' ? 'codex' : 'claude-code'))
+const useThisComputer = (kind: AccountKind) => useAgentKinds(true)?.find((k) => k.id === (kind === 'codex' ? 'codex' : 'claude-code'))
 
 /** 기기 기본 로그인이 비었을 때의 안내: 깔 명령, Codex는 「ChatGPT로 연결」(받기 → 브라우저 로그인, 11/20). 할 것이 없으면 없음 */
 function BaseHint({ kind, login, onSaved }: { kind: AccountKind; login: boolean; onSaved(m: string): void }) {

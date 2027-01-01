@@ -1,13 +1,16 @@
 /** 에이전트 대화 계약의 바탕: 대화 · 항목 · 범위 · 모델 · 목록 줄의 모양 (agentChats.ts에서 나눔, agentChats.ts가 모두 다시 내보낸다) */
 import { z } from 'zod'
+import { AGENT_KINDS, AgentId, CUSTOM_AGENT_NAME } from './agentIds.js'
 import { TalkFrom, TalkLine, TurnsCard } from './agentTalk.js'
 import { CommentMark } from './commentMark.js'
 import { ConfirmCard } from './agentConfirm.js'
 import { GuideCard } from './agentGuideCard.js'
 import { InfoCard } from './projectInfoCard.js'
+import { ScreenCard } from './screenCard.js'
 import { TaskCard } from './taskCard.js'
 import { CanonCard } from './canon.js'
 import { TopicCard } from './topicCard.js'
+import { StudyCard } from './studyCard.js'
 import { MovedLine } from './agentMove.js'
 import { EnvCard } from './envAsk.js'
 import { AcceptCard } from './acceptCard.js'
@@ -77,19 +80,7 @@ export const ASK_CRITICAL = ['merge', 'restart', 'delete', 'outside', 'notes', '
 export const ChatAuto = z.object({ read: z.boolean().optional(), run: z.boolean().optional(), web: z.boolean().optional() }).strict()
 /** 모델: default = 그 에이전트의 기본값. 별칭(opus · sonnet …) 말고도 맥의 에이전트가 아는 모델 id(claude-opus-5, gpt-5-codex/high 등)를 쓴다 (GET /agent-chats/models) */
 export const ChatModel = z.string().regex(/^[a-z][a-z0-9._:/\-[\]]{0,79}$/i)
-/**
- * 대화를 맡는 에이전트 (10/30 사용자 결정 "둘 다, 공통 규약(ACP)으로"): claude-code = Agent SDK, codex · gemini = Agent Client Protocol.
- * 대화마다 하나로 정하고 바꾸지 않는다 (세션이 에이전트마다 따로라서)
- */
-export const AGENT_KINDS = ['claude-code', 'codex', 'gemini'] as const
-/**
- * 사용자가 설정 › 에이전트 › 맡길 에이전트에 더한 ACP 에이전트 (12/14 사용자 결정 「에이전트 추가 · 삭제」): x- + 화면 이름 (@부르기에 쓰는 글자 · 숫자).
- * 기본 제공 셋과 겹치지 않게 앞에 x-를 붙인다. 이 컴퓨터의 설정 폴더(acp-agents.json)에 둔다 (apps/server/src/acpCustom.ts)
- */
-export const CUSTOM_AGENT_NAME = /^[A-Za-z][A-Za-z0-9]{0,23}$/
-export const CustomAgentId = z.templateLiteral(['x-', z.string().regex(CUSTOM_AGENT_NAME)])
-/** 대화 · 방이 받는 에이전트: 기본 제공 셋 또는 사용자가 더한 것 */
-export const AgentId = z.union([z.enum(AGENT_KINDS), CustomAgentId])
+export { AGENT_KINDS, AgentId, CUSTOM_AGENT_NAME, CustomAgentId } from './agentIds.js'
 /** 생각 깊이 (xhigh · max는 그것을 받는 모델만) */
 export const CHAT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 /** 지시에 붙이는 것: 노트 · 주제 · 파일 · 고른 글 · 문헌 · 기록 · 커넥터 · 화면 요소 (ref는 화면 주소, text는 부위 이름과 글자) · 터미널 출력 · 지금 화면 (ref는 화면 주소, text는 화면 한 줄) · 올린 파일 (ref는 서버 chatUploads.ts가 정하고, text는 종류와 크기) */
@@ -191,7 +182,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * task = 이 말과 함께 맡긴 작업
    */
   z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), task: HandedTask.optional(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional(), /** 「수정 검토」의 댓글로 온 말 (12/28) */ comment: CommentMark.optional(), /** 기록 카드에서 쓴 말 (12/28) */ record: z.boolean().optional() }).strict(),
-  z.object({ kind: z.literal('text'), at: z.string(), text: z.string(), sub: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('text'), at: z.string(), text: z.string(), questions: z.array(AskQuestion).min(1).max(3).optional(), nextActions: z.array(z.string().max(100)).max(3).optional(), sub: z.boolean().optional() }).strict(),
   /**
    * 에이전트가 쓴 도구 한 번. outside = 범위 밖을 읽음, sub = 서브에이전트가 씀.
    * done = 결과가 돌아왔나 (실행기가 호출 id를 줄 때만 적는다: false로 시작해 결과가 오면 true. 없으면 모름, 옛 대화 · 11/30 agentInterrupted.ts),
@@ -247,6 +238,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
   CanonCard,
   /** 작업 제안 카드 「작업을 만들까요?」 (12/26, contract/taskCard.ts) */
   TaskCard,
+  /** 공부 주제의 초안 · 목차 조율 (명세 181 PR 2, contract/studyCard.ts) */
+  StudyCard,
+  /** 에이전트가 부품으로 조립한 카드 (명세 176, contract/screenCard.ts) */
+  ScreenCard,
   /** 에이전트가 옮긴 노트와 「되돌리기」 (12/28, contract/agentMove.ts) */
   MovedLine,
   /** 폴더 · 사이트를 청하는 카드 (명세 138, contract/envAsk.ts) */
@@ -314,9 +309,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('usage'), at: z.string(), agent: z.literal('codex').optional(), rows: z.array(UsageRow).optional(), error: z.string().optional() }).strict(),
   /**
    * 다른 에이전트의 검토 (11/9 "Claude가 쓰고 Codex가 검토", 명세 168부터 일한 에이전트가 아니면 누구나): 읽기만 하는 검토자가 고친 곳 · 요청 · 마지막 답을 읽고 남긴 글.
-   * edits = 본 고친 곳 수, text가 없고 error도 없으면 검토하는 중. auto = 저절로 검토. 넘기기 전에는 대화 에이전트의 맥락에 들지 않는다
+   * edits = 본 고친 곳 수, text가 없고 error도 없으면 검토하는 중. auto = 저절로 검토. 넘기기 전에는 대화 에이전트의 맥락에 들지 않는다.
+   * reports = 주 대화의 검토가 함께 읽은 하위 대화의 보고 수, textOnly = 격리된 대화라 파일을 열지 않고 받은 글만 읽음 (명세 168)
    */
-  z.object({ kind: z.literal('review'), at: z.string(), by: AgentId, edits: z.number(), text: z.string().optional(), error: z.string().optional(), seconds: z.number().optional(), auto: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('review'), at: z.string(), by: AgentId, edits: z.number(), reports: z.number().int().min(1).optional(), textOnly: z.boolean().optional(), text: z.string().optional(), error: z.string().optional(), seconds: z.number().optional(), auto: z.boolean().optional() }).strict(),
   /**
    * 중앙 방 사람의 답 (11/20 사용자 결정 "중앙 = 여럿이 말하는 방"): 사용자가 @이름 · @모두로 부르거나 방장이 room_ask로 물었을 때.
    * q = 방장이 물은 말 (from host), fold = 읽기만 사람의 접힌 요약. text가 없고 error도 없으면 답하는 중
@@ -528,12 +524,14 @@ export const ChatModels = z.object({ models: z.array(ModelChoice) }).strict()
 export const AcpCheck = z.object({ at: z.string(), state: z.enum(['ok', 'login', 'error']), error: z.string().optional() }).strict()
 export const ChatAgents = z.object({
   agents: z.array(z.object({ id: AgentId, name: z.string(), installed: z.boolean(), version: z.string().optional(), login: z.boolean().optional(), install: z.string().optional(), bundled: z.boolean().optional(), key: z.literal(true).optional(), email: z.string().optional(), plan: z.string().optional(),
+    /** 더하지 않아도 있는 ACP 에이전트 · 새 일에는 권하지 않고 이미 있는 대화만 잇는 에이전트 (키 없는 Gemini CLI) */
+    builtin: z.literal(true).optional(), existingOnly: z.literal(true).optional(),
     custom: z.literal(true).optional(), command: z.string().optional(), checked: AcpCheck.optional() }).strict()),
 }).strict()
-/** 설정 › 에이전트 › 맡길 에이전트: 사람이 더하는 ACP 에이전트. 앱이 아는 목록(KNOWN_ACP)의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정한다 (12/17 사용자: 직접 입력 칸 없이) */
+/** 설정 › 에이전트 › 에이전트 계정: 사람이 더하는 ACP 에이전트. 앱이 아는 목록(KNOWN_ACP)의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정한다 (12/17 사용자: 직접 입력 칸 없이) */
 export const AcpAgentAddBody = z.object({ name: z.string().regex(CUSTOM_AGENT_NAME) }).strict()
 /** 이 컴퓨터에서 찾은, 아직 더하지 않은 알려진 ACP CLI (추가 창의 「이 컴퓨터에서 찾음」) */
-export const AcpAgentFound = z.object({ found: z.array(z.object({ name: z.string(), command: z.string(), args: z.array(z.string()) }).strict()) }).strict()
+export const AcpAgentFound = z.object({ supported: z.array(z.string()), found: z.array(z.object({ name: z.string(), command: z.string(), args: z.array(z.string()) }).strict()) }).strict()
 export type AcpCheck = z.infer<typeof AcpCheck>
 export type AcpAgentAddBody = z.infer<typeof AcpAgentAddBody>
 export type AcpAgentFound = z.infer<typeof AcpAgentFound>

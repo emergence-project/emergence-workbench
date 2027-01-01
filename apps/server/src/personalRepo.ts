@@ -7,6 +7,7 @@ import { appGithubToken, git as gitAt, gitRun, GIT_TIMEOUT } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { feedbackMergeFor } from './feedbackMerge.js'
 import { t } from './i18n.js'
+import { publishPaths } from './pathsync.js'
 
 /**
  * 사용자 개인 저장소 (2026-10-08 결정): 앱 저장소는 공개하고, 사용자마다 비공개 개인 저장소에
@@ -65,6 +66,13 @@ export async function ensurePersonalClone(dir: string, remote: string): Promise<
   const missing = (await git(dir, ['ls-files', '--deleted'])).split('\n').filter(Boolean)
   if (missing.length) await git(dir, ['checkout', '--', ...missing])
 }
+
+/**
+ * 앱을 열기 전에 받아야 하나 (명세 141). 사본이 없거나(첫 실행), 옛 피드백을 옮길 것이 있거나(받은 것과 겹치는지 견준다),
+ * 피드백을 다른 폴더에 두어 연 뒤에 받을 길이 없을 때만 기다린다. 그 밖에는 있는 사본으로 앱을 먼저 연다
+ */
+export const pullsBeforeOpening = (dir: string, o: { waiting: readonly string[]; elsewhere: boolean }): boolean =>
+  o.elsewhere || !fs.existsSync(path.join(dir, '.git')) || o.waiting.some((f) => fs.existsSync(f))
 
 /**
  * GitHub의 새 내용(에이전트가 적은 처리 기록 feedback/status.yaml 등)을 사본에 받는다.
@@ -224,7 +232,13 @@ export async function assertPrivateRemote(dir: string): Promise<string | null> {
   return origin ? assertPrivateUrl(origin) : null
 }
 
-/** 알릴 때 쓰는 원격의 자리 (주소면 호스트, 아니면 그대로. 주소의 로그인 정보는 빼고) */
+/** 개인 저장소의 폴더 하나를 올린다. 비공개인지 먼저 보고, GitHub에서도 바뀐 파일은 받을 때(pullPersonal)와 같은 규칙으로 합친다 */
+export async function publishPersonal(dir: string, folder: string, message: string): Promise<void> {
+  await assertPrivateRemote(dir)
+  await publishPaths(dir, [folder], { message, merge: true, mergeText: feedbackMergeFor })
+}
+
+/** 알릴 때 쓰는 원격의 자리(주소면 호스트, 아니면 그대로. 주소의 로그인 정보는 빼고) */
 function hostOf(url: string): string {
   const scp = /^[\w.-]+@([\w.-]+):/.exec(url)
   if (scp) return scp[1]!

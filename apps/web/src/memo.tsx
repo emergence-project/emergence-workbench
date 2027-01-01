@@ -3,19 +3,33 @@ import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CodeBlock } from './CodeBlock'
-import { ListArea } from './parts/ListArea'
+import { VoiceArea } from './parts/VoiceArea'
 import { SendBox } from './parts/SendArea'
 import { t } from './i18n'
 import { splitLine } from './fileIcons'
 import { ChipHold, looksLikeRepoPath, splitOpening, textPaths, TextPathsContext } from './repoPaths'
 import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink, WebLink } from './AppLinkText'
-import { draftMap } from './unsent'
+import { str } from './store'
+import { keptDrafts } from './unsent'
 import { TextButton } from './parts/Button'
 import { PickChip } from './parts/PickChip'
 import { Tag } from './parts/Tag'
 import { TitleText } from './parts/cardParts'
 export { AppLinkProvider } from './AppLinkText'
+
+/** 그린 수식을 기억하는 수. 넘으면 쓴 지 가장 오래된 것부터 버린다 */
+const MATH_KEPT = 500
+const drawnMath = new Map<string, string>()
+/** 같은 수식은 한 번만 그린다: 메모 글의 수식은 매크로 없이 글만으로 정해진다 (명세 141) */
+export function mathHtml(tex: string, display: boolean): string {
+  const key = `${display ? 'd' : 'i'}${tex}`
+  const html = drawnMath.get(key) ?? katex.renderToString(tex, { throwOnError: false, displayMode: display })
+  drawnMath.delete(key)
+  drawnMath.set(key, html)
+  if (drawnMath.size > MATH_KEPT) for (const oldest of drawnMath.keys()) { drawnMath.delete(oldest); break }
+  return html
+}
 
 /** 글 속 주소(https://…)는 새 창으로 여는 링크로(대화의 논문 주소는 앱의 논문 화면으로), 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
 export function LinkText({ text }: { text: string }) {
@@ -36,7 +50,7 @@ function InlineText({ parts, inLink }: { parts: Inline[]; inLink?: boolean }) {
     const held = opening(i - 1)
     if (held) return <ChipHold key={i} opening={held}><InlineText parts={[p]} /></ChipHold>
     switch (p.kind) {
-      case 'math': return <span key={i} className={p.display ? 'memo-math-block' : undefined} dangerouslySetInnerHTML={{ __html: katex.renderToString(p.tex, { throwOnError: false, displayMode: !!p.display }) }} />
+      case 'math': return <span key={i} className={p.display ? 'memo-math-block' : undefined} dangerouslySetInnerHTML={{ __html: mathHtml(p.tex, !!p.display) }} />
       case 'bold': return <strong key={i}><InlineText parts={parseInline(p.text)} inLink={inLink} /></strong>
       case 'code': return inLink ? <code key={i} className="memo-code">{p.text}</code> : <AppLinkCode key={i} text={p.text} />
       // 앱 안 링크 · 저장소 경로 링크의 이름은 코드 글씨로 그리지 않는다 (기호 + 밑줄 글로 코드와 가름, 12/2 피드백 19:13)
@@ -53,7 +67,7 @@ const MANY_COLUMNS = 6
 
 function MemoBlockView({ b }: { b: MemoBlock }) {
   switch (b.kind) {
-    case 'math': return <div className="memo-math-block" dangerouslySetInnerHTML={{ __html: katex.renderToString(b.tex, { throwOnError: false, displayMode: true }) }} />
+    case 'math': return <div className="memo-math-block" dangerouslySetInnerHTML={{ __html: mathHtml(b.tex, true) }} />
     case 'pre': return <CodeBlock lang={b.lang} text={b.text} />
     // 짧은 글 속 제목이라 h1은 쓰지 않고 h3부터 (# · ## → h3, ### → h4, 그 밑은 h5)
     case 'heading': { const H = b.level <= 2 ? 'h3' : b.level === 3 ? 'h4' : 'h5'; return <H className="memo-h"><InlineText parts={b.inline} /></H> }
@@ -91,7 +105,7 @@ export function MemoLine({ text }: { text: string }) {
 
 /** 메모 입력칸. 빠른 메모 창과 메모 탭이 함께 쓴다 */
 /** 빠른 메모를 Esc · 바깥 누르기로 닫아도 적던 글이 남게: 붙는 곳마다 하나, 저장하면 지운다 (화면을 새로 열면 없어진다) */
-const quickDrafts = draftMap<string>()
+const quickDrafts = keptDrafts('quick', str)
 
 export function MemoComposer({ target, targetLabel, autoFocus, compact, keepDraft, onSave, onEscape }: {
   target: string
@@ -131,19 +145,19 @@ export function MemoComposer({ target, targetLabel, autoFocus, compact, keepDraf
       // ⌘↵ · Esc는 칸 전체에서: 할 일로 단추로 옮겨 간 뒤에도 (11/19 피드백 09:04)
       if (e.key === 'Escape' && !e.nativeEvent.isComposing) onEscape?.()
     }}>
-      <ListArea ref={ta} rows={compact ? 1 : 3} value={text} aria-label={t('메모', 'Memo')}
+      <VoiceArea ref={ta} keep={target} disabled={busy} rows={compact ? 1 : 3} value={text} aria-label={t('메모', 'Memo')}
         placeholder={compact ? t(`${targetLabel}에 메모 — 생각, 의문, 다음 할 일 (- 목록, $수식$)`, `Memo on ${targetLabel}: thoughts, doubts, next steps (- list, $math$)`) : t('떠오른 생각을 적고 ⌘↵ — Esc로 닫기. - 로 목록, $…$로 수식', 'Write a thought and press ⌘↵. Esc closes. - for a list, $…$ for math')}
-        onText={setText} />
-      <div className="memo-bar">
+        onText={setText} row={(mic) => <div className="memo-bar">
         <Tag label line className="memo-at" data-ui="붙는 곳" title={t('이 메모가 붙는 곳', 'Where this memo is attached')}>↳ {targetLabel}</Tag>
         <PickChip data-ui="할 일로 버튼" on={todo} onClick={() => setTodo((v) => !v)}>{t('할 일로', 'As to-do')}</PickChip>
         {error && <span className="error-text">{error}</span>}
         <span className="sp" />
         <span className="memo-hint">{t('오늘 일지에 저장 · ⌘↵', "Saves to today's journal · ⌘↵")}</span>
+        {mic}
         <button className="ac-send memo-send" data-ui="저장 버튼" aria-label={t('메모 저장', 'Save memo')} disabled={!has || busy} onClick={() => void save()}>
           <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
         </button>
-      </div>
+      </div>} />
     </SendBox>
   )
 }

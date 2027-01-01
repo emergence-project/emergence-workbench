@@ -1,34 +1,40 @@
 // 저장소의 글 파일을 그 자리에서 고치는 상태. 파일 탭의 연필(RepoFileTab.tsx)과 크게 보기의 「수정」(FileViewer.tsx)이 함께 쓴다.
 // 고칠 수 있는지는 서버가 정한다: 글과 함께 해시를 준 파일만이다 (서버 repoEdit.ts · appChatEdit.ts)
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ConflictError, type RepoFile } from './api'
-import { flash } from './flash'
+import { flash, flashRestored } from './flash'
 import { t } from './i18n'
 import { qk } from './queries'
 import { useRepoFile } from './repoPaths'
-import { draftSource } from './unsent'
+import { like } from './store'
+import { keptDrafts } from './unsent'
 
-/** 저장하지 않은 글: 탭을 닫거나 다른 프로젝트에 다녀와도 남는다 (앱을 새로 고치면 사라진다). was · base = 연 때의 파일 글과 해시 */
+/** 저장하지 않은 글: 탭을 닫거나 다른 프로젝트에 다녀와도 남는다. was · base = 연 때의 파일 글과 해시 */
 interface Draft { text: string; was: string; base: string }
 const drafts = new Map<string, Draft>()
-const anyDirty = () => [...drafts.values()].some((d) => d.text !== d.was)
-draftSource(anyDirty)
-if (typeof window !== 'undefined') window.addEventListener('beforeunload', (e) => { if (anyDirty()) { e.preventDefault(); e.returnValue = '' } })
+/** 그 가운데 고친 것: 이 브라우저에도 남아 앱을 다시 열어도 있다 */
+const edited = keptDrafts<Draft>('file', like({ text: '', was: '', base: '' }))
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', (e) => { if (edited.changed) { e.preventDefault(); e.returnValue = '' } })
 
 export function useFileEdit(rid: string, path: string) {
   const client = useQueryClient()
   const { data, error, refetch } = useRepoFile(rid, path, true)
   const key = `${rid}/${path}`
-  const [draft, setState] = useState(() => drafts.get(key) ?? null)
+  const [draft, setState] = useState(() => drafts.get(key) ?? edited.get(key) ?? null)
   const now = useRef(draft)
+  useEffect(() => { if (edited.takeRestored(key)) flashRestored() }, [key])
   /** 저장하지 못한 까닭. stale = 그새 파일이 바뀜 */
   const [failed, setFailed] = useState<{ why: string; stale?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   /** 파일을 새로 읽어 열 때마다 바뀐다 (편집기의 key) */
   const [round, setRound] = useState(0)
   const saving = useRef<Promise<void> | null>(null)
-  const set = (d: Draft | null) => { now.current = d; if (d) drafts.set(key, d); else drafts.delete(key); setState(d) }
+  const set = (d: Draft | null) => {
+    now.current = d; setState(d)
+    if (d) drafts.set(key, d); else drafts.delete(key)
+    if (d && d.text !== d.was) edited.set(key, d); else edited.delete(key)
+  }
   const isDirty = () => !!now.current && now.current.text !== now.current.was
 
   // 이 파일은 바깥에서 바뀌어도 알림이 없을 수 있어, 고치기 전에 다시 읽는다

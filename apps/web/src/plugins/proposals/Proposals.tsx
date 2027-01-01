@@ -10,7 +10,7 @@ import { ComposeBox } from '../../parts/Conversation'
 import { api } from '../../api'
 import { qk } from '../../queries'
 import { showFeedbackAt, useFeedbackMoves } from '../../feedbackFocus'
-import { feedbackWhen } from '../../feedbackFormat'
+import { feedbackWhen, whenCell } from '../../feedbackFormat'
 import { flash } from '../../flash'
 import { t } from '../../i18n'
 import { Icon } from '../../icons'
@@ -148,7 +148,7 @@ function ReportRow({ r, open, setOpen }: { r: Report; open: boolean; setOpen(id:
   const dropped = r.state === '거름'
   return [
     <tr key={r.id} className={`fbp-row${open ? ' on' : ''}${r.state === '올림' ? '' : ' fbp-row-quiet'}`} data-ui="제안 줄" data-ui-item={r.id} onClick={() => setOpen(open ? null : r.id)}>
-      <td className="mono fbp-when">{when(r.at)}</td>
+      <td {...whenCell(r.at.slice(0, 10), r.at.slice(11, 16))} />
       <td className="fbp-cell fbp-fold-mid">{KIND_NAME[r.kind]}</td>
       <td className="fbp-cell fbp-fold-mid">{TYPE_NAME[type]}</td>
       <td className="fbp-cell fbp-fold-narrow">{importance === '높음' ? <b>{LEVEL_NAME[importance]}</b> : LEVEL_NAME[importance]}</td>
@@ -203,7 +203,7 @@ function ScreenState({ r }: { r: Report }) {
 
 function Restore({ r }: { r: Report }) {
   const a = useAnswer(r)
-  return <TextButton type="button" data-ui="복원" disabled={a.isPending} title={t('거른 것을 올림으로 되살립니다. 검수자가 다음부터 참고합니다', 'Raise it again. The screening takes it into account next time')} onClick={(e) => { e.stopPropagation(); a.mutate({ answer: '되살림' }) }}>{t('복원', 'Restore')}</TextButton>
+  return <TextButton type="button" className="fbp-restore" data-ui="복원" disabled={a.isPending} title={t('거른 것을 올림으로 되살립니다. 검수자가 다음부터 참고합니다', 'Raise it again. The screening takes it into account next time')} onClick={(e) => { e.stopPropagation(); a.mutate({ answer: '되살림' }) }}>{t('복원', 'Restore')}</TextButton>
 }
 
 const Row = ({ name, ui, children }: { name: string; ui?: string; children: ReactNode }) => <div className="fbp-rep-row" data-ui={ui}><dt>{name}</dt><dd className="fbp-rep-cell">{children}</dd></div>

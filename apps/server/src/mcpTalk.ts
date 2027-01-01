@@ -6,9 +6,11 @@ import { ALARM_MAX_MIN, ALARM_MIN_MIN, AlarmSet } from '@rw/core/contract/agentA
 import { ConfirmAsked } from '@rw/core/contract/agentConfirm'
 import { FilesCommitted } from '@rw/core/contract/agentChats'
 import { InfoAsked, InfoPatch } from '@rw/core/contract/projectInfoCard'
+import { SCREEN_PAGES_MAX, ScreenAskBody, ScreenPageAsk, ScreenQuizAsk, ScreenShown } from '@rw/core/contract/screenCard'
 import { TASK_CARD_ASKS_MAX, TaskAsked, TaskCardAsk, TaskDraft } from '@rw/core/contract/taskCard'
 import { CanonAsked, CanonWhy } from '@rw/core/contract/canon'
 import { TopicAsked, TopicChange } from '@rw/core/contract/topicCard'
+import { StudyAskBody, StudyAsked, StudyDraft, StudyDraftChapter } from '@rw/core/contract/studyCard'
 import type { Text } from './mcp.js'
 import { PICK_INPUT } from './openPick.js'
 
@@ -183,7 +185,7 @@ function registerInfoTool(server: McpServer, post: (url: string, payload: unknow
     title: 'Propose project info',
     description: 'Propose a change to this project\'s info, for example when its goal, scope or stage no longer matches the description. It only opens a card in this conversation that shows the changed fields; nothing changes until the user presses Change on the card. The user can also edit your values first, refuse, or send a comment. This is the only way for you to change project info: do not edit workbench/research.yaml for it. The start date and "Show in the rail" cannot be proposed. Read the values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call replaces the unanswered card, so send every field you want changed.',
     inputSchema: {
-      changes: InfoPatch.describe('Only the fields to change, with their whole new value. title: up to 80 characters. question: the description, the basic intro of the project, up to 600 characters; lines that start with "- " are a list, $…$ is math, [note name](path in the repository) links a note. kind: research or work. fields: all fields, not only the new ones. state: active, paused or done (done archives the main conversation). image: figure:<figure id>, or empty to remove it. color: null is automatic. folders: every top-level folder outside the standard ones (folders: of research.yaml), one "folder — description" line each'),
+      changes: InfoPatch.describe('Only the fields to change, with their whole new value. title: up to 80 characters. question: the description, the basic intro of the project, up to 1000 characters; lines that start with "- " are a list, $…$ is math, [note name](path in the repository) links a note. summary: the short description on the project card, one plain line of up to 80 characters. kind: research or work. fields: all fields, not only the new ones. state: active, paused or done (done archives the main conversation). image: figure:<figure id> or the path of a picture file (svg, png, jpg) in this repository, or empty to remove it. color: null is automatic. folders: every top-level folder outside the standard ones (folders: of research.yaml), one "folder — description" line each'),
       why: z.string().max(300).describe('One sentence the user reads on the card: why change it now. In the language of the conversation'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -195,10 +197,73 @@ function registerInfoTool(server: McpServer, post: (url: string, payload: unknow
   })
 }
 
+/** 부품으로 조립한 카드 (명세 176, agentScreenCard.ts): 설명 · 자료 넘겨 보기. 배치는 앱이 한다 */
+function registerScreenTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  const p = ScreenPageAsk.shape, quiz = ScreenQuizAsk.shape
+  server.registerTool('screen_show', {
+    title: 'Show as a screen',
+    description: 'Show one card in your answer that the user pages through: an explanation in steps, existing outputs, pictures and slides one after another, or questions to answer. Use it when the user asks to see, present or go through something, and whenever they ask for a quiz, practice questions or a test of what they learned. You choose only the content; the app does the layout. It makes no file. Make questions only when the user asks for them. Do not repeat the card\'s content in your answer, and never write a question\'s answer anywhere but quiz: the app shows answer, why and from only after the user has answered. The user can page ahead, so no page may give away the answer of another. For a file to present elsewhere, or a layout these parts cannot make, write HTML and use output_add instead.',
+    inputSchema: {
+      title: ScreenAskBody.shape.title.describe('Title of the card, in the language of the conversation'),
+      pages: z.array(z.object({
+        title: p.title.describe('What this page says, one line'),
+        show: p.show.describe('One existing output, picture or PDF, drawn above the text: its path from the top of the repository. Add #3 for the third slide or PDF page'),
+        text: p.text.describe('Markdown with tables and $…$ math. Keep it to what fits on one page'),
+        quiz: z.object({
+          q: quiz.q.describe('The question. Ask for understanding, not for wording'),
+          choices: quiz.choices.describe('Two to five choices. Omit for a short written answer'),
+          answer: quiz.answer.describe('With choices: the number of the right one, such as "2". Without: a model answer'),
+          why: quiz.why.describe('Why it is right, and why the likely wrong answer is wrong'),
+        }).strict().optional().describe('One question on this page. from is required with it'),
+        from: p.from.describe('Sources: file path, [[concept note name]] or [@bib key]'),
+      }).strict()).min(1).max(SCREEN_PAGES_MAX),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/screen`, a)
+    if (!r.ok) return r.error
+    const b = ScreenShown.parse(r.body)
+    return text(`The card "${b.title}" (${b.pages} page${b.pages === 1 ? '' : 's'}) is in the conversation. Finish with one or two sentences.${a.pages.some((x) => x.quiz) ? ' You do not see what the user answers, or whether they have. Never write a question\'s right answer in chat, even if they ask you to explain the question, until they attach it with their answer. Until then help with the terms and a hint, and stop there. The button 「대화에 첨부」 (Attach to chat) appears on a question only after they answer it: mention it when they want to talk over an answer they gave.' : ''}`)
+  })
+}
+
+/** 공부 주제의 초안이나 목차 조율안을 낸다 (명세 181 PR 2, agentStudyCard.ts). 공부 화면에 보일 뿐이고 저장하지 않는다 */
+function registerStudyTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  const f = StudyDraft.shape, c = StudyDraftChapter.shape
+  server.registerTool('study_propose', {
+    title: 'Propose a study topic',
+    description: 'Propose a new study topic (one exam, one course, or one concept the user wants to learn), or a change to an existing one, as a draft on the study page. It saves nothing until the user accepts it there. Use it when the user asks to make something a study topic or to change its description or outline. If you have study_chapter, read it first: without arguments it lists the topics, with plan the numbered chapters. A new call replaces the unanswered draft, so send the whole draft. End your turn after the call.',
+    inputSchema: {
+      topic: StudyAskBody.shape.topic.describe('Id of an existing topic to change. Leave it out for a new topic'),
+      new_topic: StudyAskBody.shape.fresh.describe('true to propose a separate new topic from a conversation that adjusts an existing one. The existing topic stays as it is'),
+      title: f.title.describe('Name of the topic. Required for a new topic'),
+      summary: f.summary.describe('One line: what it covers'),
+      due: f.due.describe('The day to finish (YYYY-MM-DD) and its name, such as the exam day. Only when the user gave one'),
+      about: f.about.describe('Lists of short lines: goal, scope, out (left out on purpose), why (what started it), level (what the user knows), how (how the user studies), agent (how to help). Only what the user said or what follows from it'),
+      refs: f.refs.describe('References to add: key of a library paper, or text and url. use: 주교재 (main textbook), 목차의 근거 (source of the outline), 문제 (problems) or 보충 (extra)'),
+      chapters: z.array(z.object({
+        was: c.was.describe('Number of the existing chapter this is. It keeps its progress and notes, and the fields you leave out'),
+        title: c.title.describe('Required for a new chapter'),
+        group: c.group.describe('Subject or part it belongs to'),
+        goals: c.goals.describe('What the user can do after it, one to three'),
+      }).strict()).optional().describe('The whole outline in order. An existing chapter you leave out is removed with its progress'),
+      why: StudyAskBody.shape.why.describe('One sentence the user reads next to the link to the draft: what it does. In the language of the conversation'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ topic, new_topic: fresh, why, ...draft }) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/study`, { draft, why, ...(topic && { topic }), ...(fresh && { fresh }) })
+    if (!r.ok) return r.error
+    const b = StudyAsked.parse(r.body)
+    return text(`The draft for "${b.title}" is on the study page${b.replaced ? ', replacing the earlier one' : ''}. Nothing is saved yet. Tell the user in one or two lines and end your turn.`)
+  })
+}
+
 export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean, commits = false, library = false): void {
   if (commits) registerCommitTool(server, post, chat)
   // 라이브러리 대화가 부르면 서버가 늘 거절하는 카드 둘 (agentConfirmCard.ts · agentInfoCard.ts)
   if (!library) { registerConfirmTool(server, post, chat); registerInfoTool(server, post, chat) }
+  registerScreenTool(server, post, chat)
+  registerStudyTool(server, post, chat)
   const base = `/api/agent-chats/${encodeURIComponent(chat)}`
   const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   server.registerTool('chat_message', {

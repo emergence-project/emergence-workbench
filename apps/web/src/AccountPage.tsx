@@ -49,7 +49,7 @@ export function AccountSide() {
 function useAgentAccountAlert() {
   const claude = useAgentAccounts('claude').data
   const codex = useAgentAccounts('codex').data
-  const here = useAgentKinds()?.find((k) => k.id === 'claude-code')
+  const here = useAgentKinds(true)?.find((k) => k.id === 'claude-code')
   const broken = [claude, codex].some((k) => k?.accounts.some((a) => a.id !== DEFAULT_ACCOUNT && !a.login && !a.signing)) || (!!here?.installed && here.login === false)
   const spendy = !!claude?.accounts.some(spendHigh)
   return { claude, codex, broken, spendy }

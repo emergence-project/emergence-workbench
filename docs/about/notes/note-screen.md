@@ -13,6 +13,7 @@ summary:
   ko: 모든 노트는 같은 화면을 씁니다. 연필로 고치기를 켜고, Markdown은 자동으로 저장하고, ▶로 컴파일한 PDF를 옆에 엽니다. 저장 상태는 숨기지 않습니다.
   en: All notes use the same screen. The pencil turns on editing, Markdown saves itself, and ▶ opens the compiled PDF beside the note. The save state is never hidden.
 code:
+  - apps/web/src/notePictures.ts
   - apps/web/src/NoteToolbar.tsx
   - apps/web/src/NoteScreenFrame.tsx
   - apps/web/src/MarkdownNote.tsx
@@ -31,6 +32,7 @@ code:
 figure: NoteToolbarFigure
 ---
 <!-- ko -->
+- Markdown 본문을 고칠 때 **그림 삽입**으로 파일을 고르거나, 본문에 끌어놓거나, 복사한 그림을 붙여넣으세요(Windows Ctrl+V). PNG, JPG, SVG를 그림 목록에 저장하고 본문에 링크를 넣습니다. 실행 취소는 링크만 지웁니다.
 - 모든 노트는 같은 화면을 씁니다. 읽기 화면에서 본문은 제목으로 시작하고 인용한 논문으로 끝납니다. 노트 이름의 `$…$`는 제목, 카드, 사이드바에서 수식으로 보입니다(11/21).
 - 사용자가 연필을 누르면 앱이 노트를 수정 상태로 바꿉니다. 사용자는 「원문」, 「원문 | 미리보기」, 「바로 보기」를 고릅니다.
   - Markdown 본문은 편집기가 되고, 앱이 자동으로 저장합니다. 눈(Esc)으로 수정을 마칩니다. 이름 칸에서는 Enter도 수정을 마칩니다.
@@ -91,6 +93,7 @@ figure: NoteToolbarFigure
   - 출처: 사용자 결정(12/23 시안 카드에서 종이 윤곽을 뺀 기호를 고름)
 
 <!-- en -->
+- While editing Markdown, choose **Insert image**, drop a file into the text, or paste a copied picture (Ctrl+V on Windows). The editor saves PNG, JPG and SVG files in Figures and inserts links. Undo removes only the links.
 - All notes use the same screen. In the reading view, the body starts with the title and ends with the cited papers. `$…$` in a note name shows as math in the title, on cards and in the sidebar (11/21).
 - When the user clicks the pencil, the app puts the note in edit mode. The user selects "Source", "Source | Preview" or "Live".
   - A Markdown body becomes an editor, and the app saves it automatically. Click the eye (Esc) to stop editing. In the name field, Enter also stops editing.

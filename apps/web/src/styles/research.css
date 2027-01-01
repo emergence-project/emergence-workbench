@@ -21,8 +21,9 @@
 .rt-btns { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .rt-gone summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-sm); }
 .rt-gone-row { color: var(--text-2); font-size: var(--fs-sm); padding: var(--sp-1) 0 0 var(--sp-3); }
-/* 좁은 폭: 이름 · 판정만 한 줄, 나머지는 펼쳐서 */
-@media (max-width: 720px) {
+/* 좁은 본문: 이름 · 판정만 한 줄, 나머지는 펼쳐서. 창이 아니라 표의 폭으로 본다: 양쪽 사이드바를 열면 넓은 창에서도 이름이 한 글자로 눌렸다 */
+.rt { container-type: inline-size; }
+@container (max-width: 640px) {
   .rt-row { grid-template-columns: minmax(0, 1fr) auto; }
   .rt-row > :nth-child(2), .rt-row > :nth-child(4), .rt-row > :nth-child(5) { display: none; }
 }

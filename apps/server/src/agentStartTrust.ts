@@ -3,9 +3,10 @@
 // 대화 종류는 한 판별(convKindOf: 중앙 > 피드백 처리 > 기록 > 하위 > 앱 고치기 > 프로젝트). Codex · Gemini는 그 에이전트의 상한과 축마다 좁은 쪽(kindStart).
 // 만들 때 정한다. 설정을 넓혀도 열린 대화의 권한은 그대로다(도는 대화의 권한이 저절로 넓어지지 않게). 좁히면 종류를 따르는 열린 대화도 좁아진다(agentTrustNarrow.ts, 12/1).
 // 판정(agentPolicy.ts)은 바꾸지 않는다. 대화에 넣는 처음 값과 그 출처(modeBy · modelBy)만 여기서 정한다.
-import { andAuto, kindStart, presetAuto, type AgentSettings, type ConvKind } from '@rw/core'
+import { AGENT_TRUSTS, andAuto, kindStart, presetAuto, type AgentSettings, type ConvKind } from '@rw/core'
 import { startModel } from '@rw/core/contract/agentChats'
 import type { ChatEffort, NewChatBody } from '@rw/core/contract/agentChats'
+import type { ProjectChatStart } from '@rw/core/contract/research'
 import { startsIsolated } from './agentIsolation.js'
 
 type By = 'pick' | 'kind'
@@ -24,6 +25,29 @@ function readAuto(mode: NonNullable<NewChatBody['mode']>, given?: NewChatBody['a
   return auto.read !== preset.read || auto.run !== preset.run || auto.web !== preset.web ? { auto } : {}
 }
 const BASIC_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
+
+/**
+ * 그 프로젝트에 정해 둔 시작 값 (명세 171 고급 설정)을 요청의 빈 칸에 채운다: 직접 고른 것 > 프로젝트 > 대화 종류 > 기본.
+ * 프로젝트 대화만. 모델 · 노력은 그 에이전트의 것이라 같은 에이전트로 여는 대화에만 넣는다. o.own = 에이전트를 고르지 않은 대화(주 대화)라 프로젝트의 에이전트로 연다
+ */
+export function withProjectStart(b: NewChatBody, kind: ConvKind, start: ProjectChatStart | undefined, o: { own?: boolean; settings?: AgentSettings | undefined } = {}): NewChatBody {
+  if (kind !== 'project') return b
+  // Only app-created project main chats inherit the user's new-chat preference.
+  const agent = b.agent ?? (o.own ? start?.agent ?? o.settings?.agent : undefined) ?? 'claude-code'
+  if (!start) return agent === 'claude-code' || b.agent ? b : { ...b, agent }
+  const mine = agent === (start.agent ?? 'claude-code')
+  const picked = b.mode !== undefined || b.write !== undefined
+  // 계획은 Claude만 된다. Codex · Gemini는 설정의 「격리가 없는 대화의 권한」보다 넓게 시작하지 않는다: 넓으면 그 설정을 따른다
+  const asked = start.trust === 'plan' && agent !== 'claude-code' ? 'ask' : start.trust
+  const cap = asked && agent !== 'claude-code' && o.settings ? kindStart(o.settings, 'project', agent, b.rid).trust : undefined
+  const trust = cap && asked && AGENT_TRUSTS.indexOf(asked) > AGENT_TRUSTS.indexOf(cap) ? undefined : asked
+  return {
+    ...b, ...(agent !== 'claude-code' && { agent }),
+    ...(mine && b.model === undefined && start.model && { model: start.model }),
+    ...(mine && b.effort === undefined && start.effort && { effort: start.effort }),
+    ...(!picked && trust && (trust === 'read' ? { write: 'read' as const } : { write: 'notes' as const, mode: trust })),
+  }
+}
 
 /**
  * 종류에서 온 노력이 그 모델이 받는 것인지 (12/1 검토, 화면 AgentPick.tsx effortsOf · fitEffort와 같은 규칙):

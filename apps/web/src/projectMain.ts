@@ -4,7 +4,9 @@ import { LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, APP_RID, CENTRAL_RID, type Chat } from './api'
 import { errorOf } from './AgentChatParts'
 import { t } from './i18n'
+import { flash } from './flash'
 import { qk } from './queries'
+import { go } from './router'
 
 /** 지금 묻는 중인 프로젝트 (같은 프로젝트를 빠르게 다시 열어도 한 번만) */
 const asking = new Set<string>()
@@ -32,7 +34,20 @@ export function useLibraryMain(page: string, ready: boolean) {
   useProjectMain(ready && LIBRARY_PAGES.has(page) ? LIBRARY_RID : null, true)
 }
 
-/** 아직 열어 보지 않은 주 대화를 처음 열면 기본 점검을 시작한다 (12/15 사용자 결정 「주 대화를 처음 열 때」, 서버 openMain). 한 번만 부른다 */
+/**
+ * 새 프로젝트 창에서 만든 뒤 (명세 171): 「에이전트와 만들기」는 주 대화를 열어 인터뷰를 시작하고, 「바로 만들기」는 첫 화면을 연다(에이전트는 돌지 않는다).
+ * 대화를 열지 못하면 프로젝트는 만들어졌으니 까닭을 알리고 첫 화면으로 간다
+ */
+export async function afterMade(rid: string, how?: 'agent', context?: string): Promise<void> {
+  if (how === 'agent') {
+    try {
+      const { chat } = await agentChatsApi.interviewMain(rid, context)
+      if (chat) return go({ page: 'agent', id: chat.id })
+    } catch (e) { flash(t(`프로젝트는 만들었지만 대화를 열지 못했습니다: ${errorOf(e)}`, `The project was created, but the conversation did not open: ${errorOf(e)}`)) }
+  }
+  go({ page: 'overview', rid })
+}
+/** 아직 열어 보지 않은 주 대화를 처음 열면 인터뷰(빈 프로젝트)나 기본 점검을 시작한다 (12/15 사용자 결정 「주 대화를 처음 열 때」, 서버 openMain). 한 번만 부른다 */
 export function useOpenMain(chat: Chat | undefined) {
   const client = useQueryClient()
   const id = chat?.unopened && !chat.archived ? chat.id : undefined

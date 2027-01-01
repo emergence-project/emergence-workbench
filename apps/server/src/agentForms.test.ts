@@ -140,12 +140,14 @@ describe('피할 칸 이름을 쓰지 않는다 (명세 133 C37)', () => {
     'apps/server/src/agentPolicy.ts 까닭': '고위험 파일이라 6c에서 고치지 않았다 (명령이 묻는 까닭)',
     'apps/server/src/agentSample.ts 범위': '예제 질문 카드의 제목이다 (계산할 차수의 범위)',
     'apps/web/src/AgentReview.tsx 볼 것': '검토 에이전트가 적는 줄의 등급이다 (고칠 것 · 볼 것)',
+    'apps/web/src/AgentScreenQuiz.tsx 문제': '사용자가 푸는 문제다 (명세 176)',
     'apps/web/src/FeedbackMockups.tsx 처리': '글의 종류 태그다',
     'apps/web/src/appdocs/Course.tsx 판단': '명세의 「판단」 칸에 적힌 `판단:` 줄을 그대로 보인다 (명세 133의 7)',
     'apps/web/src/feedbackTags.ts 처리': '글의 종류 태그다',
     'apps/web/src/ResearchTables.tsx 대상': '읽을 사람을 적는 표의 칸이다',
     'apps/web/src/aboutFigures.tsx 대상': '예시 표의 열이다',
     'apps/web/src/aboutFigures.tsx 처리': '흐름 그림의 단계다',
+    'apps/web/src/StudyViews.tsx 범위': '공부 주제의 설명에서 공부할 범위를 적는 칸이다 (명세 181)',
     'apps/web/src/plugins/verification/VerificationPage.tsx 범위': '보일 프로젝트를 고르는 거르개다',
   }
   const avoided = readNames(appFile(''))!.names.filter(isField).flatMap((n) => (n.avoid?.ko ?? []).filter((a) => n.kind === 'field' || a.endsWith('(칸 이름으로)')).map((a) => a.replace('(칸 이름으로)', '')))

@@ -4,10 +4,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Composer } from './ChatComposer'
 import { PopButton } from './parts/PopButton'
-import { useNewChatAccount, useStartKinds } from './AgentPick'
-import { kindStart } from '@rw/core'
+import { useCentralStart } from './AgentPick'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { agentChatsApi, CENTRAL_RID, CLAUDE_START_MODEL, devicesApi, type ChatEffort, type ChatMessageBody } from './api'
+import { agentChatsApi, CENTRAL_RID, devicesApi, type ChatMessageBody } from './api'
 import { readOnlyText, serverSkew } from './DeviceList'
 import { NewChat, PanelChat, useChatList } from './AgentChats'
 import { CENTRAL_PAGE } from './CentralChat'
@@ -157,9 +156,7 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   const pickDest = (d: SideDest) => { setDest(d); store.set(DEST_KEY, d) }
   const central = useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
   // 중앙을 열 때의 모델 · 노력: 입력란에서 바꾼 칸만 보내고(12/1), 나머지는 서버가 대화 기본 설정의 값으로 정한다
-  const [start, setStart] = useState<{ model?: string; effort?: ChatEffort }>({})
-  const kinds = useStartKinds(), shownStart = kinds ? kindStart(kinds, 'central', 'claude-code') : undefined
-  const acc = useNewChatAccount('claude', 'central', (v) => setStart((o) => ({ ...o, ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }) })))
+  const start = useCentralStart()
   const chip = (
     <PopButton ui="보낼 곳" tip={t('보낼 곳', 'Send to')} pill label={<span className="ac-dest-text">{dest === 'central' ? t('중앙', 'Central') : t('새 대화', 'New conversation')} ▾</span>}>
       {(close) => ([['central', t('중앙에게', 'Send to Central'), t('질문 · 앱 수정 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')], ['new', t('이 화면에서 새 대화', 'New conversation from here'), t('중앙을 거치지 않고 고른 프로젝트에서 바로', 'Straight in the chosen project, without Central')]] as const).map(([d, name, hint]) => (
@@ -173,7 +170,7 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   const submit = async (m: ChatMessageBody) => {
     // 중앙이 있으면 그 대화로(그림 · 첨부 그대로), 없으면 열면서 첫 말 (첫 말에는 그림을 붙일 수 없다: 중앙 시작과 같음)
     if (!central && m.images?.length) throw new Error(t('중앙의 첫 말에는 그림을 붙일 수 없습니다. 연 뒤에 붙이세요', 'Images can be attached after Central opens'))
-    const c = central ? await agentChatsApi.send(central.id, { ...m, view: screenLine() }) : await agentChatsApi.talk(m.text, screenLine(), { ...start, ...(acc.picked && { account: acc.picked }) }, m.attach)
+    const c = central ? await agentChatsApi.send(central.id, { ...m, view: screenLine() }) : await agentChatsApi.talk(m.text, screenLine(), start.body, m.attach)
     client.setQueryData(qk.agentChat(c.id), c)
     void client.invalidateQueries({ queryKey: qk.agentChatLists })
     onOpened(c.id)
@@ -182,8 +179,8 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   return (
     <div className="ac-side-talk" data-ui="중앙에게 말하기">
       <Composer rid={CENTRAL_RID} keep="side:central" upTo={{ chat: central?.id }} agentFixed noTrust lead={chip}
-        settings={central ? { trust: 'read', agent: 'claude', model: central.model, effort: central.effort, account: central.account ?? 'default', accountBy: central.accountBy ?? (central.account ? 'pick' : 'kind') } : { trust: 'read', agent: 'claude', model: start.model ?? shownStart?.model ?? CLAUDE_START_MODEL, effort: start.effort ?? shownStart?.effort ?? 'medium', ...acc.shown }}
-        onSettings={(v) => { if (central) void agentChatsApi.settings(central.id, { ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }), ...(v.account && { account: v.account }) }).then((c) => client.setQueryData(qk.agentChat(c.id), c), () => undefined); else acc.onSettings(v) }}
+        settings={central ? { trust: 'read', agent: central.agent, model: central.model, effort: central.effort, account: central.account ?? 'default', accountBy: central.accountBy ?? (central.account ? 'pick' : 'kind') } : start.settings}
+        onSettings={(v) => { if (central) void agentChatsApi.settings(central.id, { ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }), ...(v.account && { account: v.account }) }).then((c) => client.setQueryData(qk.agentChat(c.id), c), () => undefined); else start.onSettings(v) }}
         onSubmit={submit} placeholder={t('중앙에게 말하기 · 붙여넣기 · 그림', 'Talk to Central · paste · images')} />
     </div>
   )

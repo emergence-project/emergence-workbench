@@ -87,7 +87,7 @@ export function runs(items: readonly MoreItem[]): { radio?: MoreItem['radio']; i
  * 메뉴는 창 기준 자리에 띄워 좁은 사이드바 · 스크롤 칸에 잘리지 않고, 그린 뒤 잰 크기로 창 안에 자리를 잡는다(menuPlace.ts, 12/2):
  * 창 끝을 넘으면 안으로 밀고, 아래에 자리가 없으면 위로 열고, 둘 다 모자라면 안에서 굴린다.
  */
-export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'), ui = '더 보기 메뉴', small = false, on = false, disabled = false, align = 'end', pop = false, chip, title, up = false, menuUi = '더 보기 항목' }: {
+export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'), ui = '더 보기 메뉴', small = false, on = false, disabled = false, align = 'end', pop = false, chip, title, up = false, menuUi = '더 보기 항목', foot }: {
   items: MoreItem[]; icon?: ReactNode; tip?: string; ui?: string; small?: boolean
   /** 메뉴가 닫혀 있어도 불을 켠다 (필터가 걸려 있을 때) */
   on?: boolean; disabled?: boolean
@@ -106,6 +106,8 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
   up?: boolean
   /** 열린 메뉴의 부위 이름 (피드백 기록과 이어지니 옛 이름을 그대로 둔다) */
   menuUi?: string
+  /** 메뉴 맨 아래에 나란히 놓는 두 버튼 (목록에 더하기 · 목록의 설정, 명세 172). 항목이 아니라 목록 자체에 하는 일만 */
+  foot?: readonly { label: string; ui: string; icon: ReactNode; onClick(): void }[]
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
@@ -121,6 +123,7 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
       {runs(items).map((run) => run.radio
         ? <div key={`group:${run.radio.group}`} role="group" aria-label={run.radio.group} data-ui={run.radio.ui}>{run.items.map((it) => row(it, close, pop))}</div>
         : run.items.map((it) => row(it, close, pop)))}
+      {foot && <div className="pop-menu-foot">{foot.map((f) => <button key={f.ui} type="button" role="menuitem" data-ui={f.ui} onClick={() => { close(); f.onClick() }}><span className="ico" aria-hidden>{f.icon}</span>{f.label}</button>)}</div>}
     </Popover>}
   </span>
 }

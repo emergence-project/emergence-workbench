@@ -87,13 +87,10 @@
 /* 정보 칸 맨 위의 초록과 「본문 보기」. 줄 높이는 접기(.clamp)가 세는 1.55와 같게 */
 .pl-abs-text { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); line-height: 1.55; overflow-wrap: anywhere; }
 
-/* 설정 › 논문 PDF 폴더 */
-.pl-folders > .set-desc { max-width: none; }
-.pl-folders .set-rows { margin: var(--sp-2) 0; }
-.pl-folder .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
-.pl-folder .tag, .pl-folder .muted, .pl-folder .icon-btn { flex: none; white-space: nowrap; }
-.pl-folder .sp { flex: 1; }
-.pl-folder-add { display: flex; gap: var(--sp-2); }
+/* 설정 › 라이브러리 › 논문 PDF 폴더 (PdfFolderSettings.tsx) */
+.pl-folders { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); }
+.pl-folders .set-rows { align-self: stretch; }
+.pl-folder-add { display: flex; align-self: stretch; gap: var(--sp-2); margin-top: var(--sp-2); }
 .pl-folder-add input { flex: 1; min-width: 0; height: var(--input-h); padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font: inherit; color: var(--text); }
 .pl-folder-add .btn { flex: none; }
 

@@ -5,7 +5,7 @@ import { useCmdEnter } from './cmdEnter'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
-import { addOpenChat } from './openChats'
+import { addOpenChat, receives } from './openChats'
 import { TextButton } from './parts/Button'
 import { ComposeBox } from './parts/Conversation'
 
@@ -123,7 +123,7 @@ function post(to: string, x: Inbound) {
 export const sendToChat = (id: string, a: Attach) => post(chatInbox(id), { a })
 /** 대화 하나의 받는 곳 (프로젝트 id와 섞이지 않게) */
 export const chatInbox = (id: string) => `chat:${id}`
-/** rid의 입력란이 받을 것을 가져간다. el(입력란 전체)을 주면 열린 입력란으로 적어 프로젝트 밖 화면의 「열린 대화에 붙이기」가 찾는다 (openChats.ts, 12/2) */
+/** rid의 입력란이 받을 것을 가져간다. el(입력란 전체)을 주면 열린 입력란으로 적어 프로젝트 밖 화면의 「열린 대화에 붙이기」가 찾고(openChats.ts, 12/2), 같은 rid의 입력란이 여럿이면 보이는 것 중 마지막에 연 것만 가져간다(receives, 12/31) */
 export function useInbox(rid: string, take: (a: Inbound[]) => void, el?: RefObject<Element | null>) {
   const tick = useSyncExternalStore((f) => { inboxListeners.add(f); return () => { inboxListeners.delete(f) } }, () => inboxTick)
   const ref = useRef(take)
@@ -131,13 +131,15 @@ export function useInbox(rid: string, take: (a: Inbound[]) => void, el?: RefObje
   useEffect(() => (el ? addOpenChat(rid, () => el.current) : undefined), [rid, el])
   useEffect(() => {
     const got = inbox.get(rid)
-    if (got?.length) { inbox.delete(rid); ref.current(got) }
-  }, [rid, tick])
+    if (got?.length && (!el || receives(rid, el.current))) { inbox.delete(rid); ref.current(got) }
+  }, [rid, tick, el])
 }
 
 /** 지금 보는 문서: 입력란에 저절로 붙는다. 노트, 또는 작업물의 파일(kind 'file', 12/22). 이름과 경로만 가고, 에이전트는 필요할 때만 읽는다(onScreen, 12/25) */
-export interface AutoDoc { file: string; title: string; kind?: 'file'; /** 글 대신 붙일 말 (PR 하나에 대해 물을 때) */ text?: string }
+export interface AutoDoc { file: string; title: string; kind?: 'file'; /** 글 대신 붙일 말 (PR 하나에 대해 물을 때) */ text?: string; /** 새 대화의 첫 말에만 함께 보낼 글 (공부 주제의 설명, 명세 181). 연 대화에는 이름과 경로만 붙는다 */ brief?: string }
 export const docAttach = (d: AutoDoc): Attach => d.text ? { kind: 'selection', ref: d.file, label: d.title, text: d.text } : ({ kind: d.kind ?? 'note', ref: d.file, label: d.title, onScreen: true })
+/** 새 대화의 입력란에 붙일 것: 먼저 줄 글이 있으면 그 글을 */
+export const newChatAttach = (d: AutoDoc): Attach => docAttach(d.brief ? { ...d, text: d.brief.slice(0, 4000) } : d)
 
 /** 첨부 종류의 기호 (첨부 타일의 머리) */
 export const ATTACH_ICON: Record<AttachKind, ReactNode> = { note: Icon.memo, topic: Icon.card, file: Icon.clip, selection: Icon.quote, paper: Icon.paper, record: Icon.comment, connector: Icon.link, element: Icon.inspect, terminal: Icon.terminal, screen: Icon.screen, upload: Icon.clip }

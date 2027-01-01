@@ -18,10 +18,17 @@ vi.mock('./appMemory.js', async (original) => ({ ...await original<typeof import
 // 바쁜 컴퓨터(에이전트 여럿이 함께 시험할 때)에서 기본 1초에 걸려 실패하지 않게 넉넉히 기다린다
 const until = <T>(check: () => T | Promise<T>, o: { timeout?: number; interval?: number } = {}): Promise<T> => vi.waitFor(check, { timeout: 10_000, ...o })
 
+/** 앱 터미널에서 명령이 도는 셸의 수 */
+const shells = vi.hoisted(() => ({ busy: 0 }))
+vi.mock('./routes/terminal.js', async (original) => {
+  const real = await original<typeof import('./routes/terminal.js')>()
+  return { ...real, registerTerminal: (...[app, ctx]: Parameters<typeof real.registerTerminal>) => { real.registerTerminal(app, ctx); ctx.terminalsBusy = () => shells.busy } }
+})
+
 let tmp = ''
 // 임시 폴더는 여기서 지우지 않는다: 앱을 닫으면 돌던 차례가 끊기며 대화 파일을 한 번 더 쓰는데(늦게 끝나는 차례도 있다) 그 전에 지우면 쓰기가 실패한다.
 // 테스트 실행의 전용 임시 폴더가 끝날 때 통째로 지워진다 (scripts/ci/test-tmp.mjs)
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+afterEach(() => { shells.busy = 0; vi.useRealTimers(); vi.restoreAllMocks() })
 
 /** 새 버전(서버 코드가 바뀜)을 받아 빌드까지 해 둔 앱 저장소: 다시 시작만 남았다 */
 function preparedRepo(): { root: string; running: string; more: () => void } {
@@ -450,26 +457,26 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     } finally { vi.useRealTimers(); await app.close() }
   }, 40_000)
 
-  it('쓰기가 이어지는 서버는 쉬는 것으로 보지 않아 저절로 다시 시작하지 않는다 (지금 동작: 기다림은 「쓰기 없이 idleMs」 뒤에야 시작한다)', async () => {
+  it('쓰기가 이어지는 서버는 쉬는 것으로 보지 않아 고른 간격 안에는 저절로 다시 시작하지 않는다. 쓰기가 멈추면 간격과 상관없이 다시 시작한다', async () => {
     const repo = preparedRepo()
     const calls: string[] = []
     // 미룬 까닭과 다시 켠 때는 서비스 로그에 남는다 (12/5 사용자 결정, restartLog.ts): 같은 까닭은 한 번만
     const logged: string[] = []
     vi.spyOn(console, 'log').mockImplementation((l: unknown) => { if (String(l).includes('app restart:')) logged.push(String(l)) })
-    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 300, idleMs: 500 } })
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 300, idleMs: 500, busyGapMs: 45 * 60_000 } })
     await app.ready()
     const write = () => app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { minutes: 30 } })
     const timer = setInterval(() => void write(), 100)
     try {
       expect((await write()).statusCode).toBe(200)
       // 정한 시간이 아니라 미룬 기록을 기다린다: 바쁜 컴퓨터에서는 2초 안에 확인이 한 번도 돌지 않을 수 있다
-      await until(() => expect(logged.some((l) => l.includes('미룸 (자동 업데이트) — 쓰기 요청'))).toBe(true))
+      await until(() => expect(logged.some((l) => l.includes('미룸 (자동 업데이트) — 쓰는 중'))).toBe(true))
       await new Promise((r) => setTimeout(r, 1_000))
       expect(calls).toEqual([])
       // 쓰기가 멈추면 다시 시작한다
       clearInterval(timer)
       await until(() => expect(calls).toContain('restart'), { timeout: 10_000, interval: 100 })
-      expect(logged.filter((l) => l.includes('미룸 (자동 업데이트) — 쓰기 요청'))).toHaveLength(1)
+      expect(logged.filter((l) => l.includes('미룸 (자동 업데이트) — 쓰는 중'))).toHaveLength(1)
       expect(logged.at(-1)).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d app restart: 다시 시작 — 자동 업데이트가 쉬는 때 \(\w{8} → \w{8}\)$/)
     } finally { clearInterval(timer); await app.close() }
   }, 20_000)
@@ -508,6 +515,41 @@ describe('일하는 대화가 있을 때 저절로 다시 켜기의 최소 간�
     } finally { release(); await app.close() }
   }, 30_000)
 
+  it('앱 터미널에서 명령이 도는 동안은 저절로 다시 시작하지 않는다. 사용자가 누르면 기다리지 않는다', async () => {
+    const repo = preparedRepo(), calls: string[] = []
+    shells.busy = 1
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 200, idleMs: 0 } })
+    try {
+      await app.ready()
+      const r = await app.inject({ method: 'POST', url: '/api/app/restart', payload: { idle: true } })
+      expect(r.statusCode).toBe(409)
+      expect(r.json().error).toContain('앱 터미널에서 도는 명령 1개')
+      await new Promise((ok) => setTimeout(ok, 1500))
+      expect(calls).toEqual([])
+      await until(async () => expect((await app.inject({ method: 'POST', url: '/api/app/restart', payload: { force: true } })).statusCode).toBe(200))
+      expect(calls).toEqual(['restart'])
+    } finally { await app.close() }
+  }, 30_000)
+
+  it('간격 안에 일하는 대화가 있을 때 사용자가 「업데이트」를 누르면, 기다림이 취소되지 않고 대화가 끝난 뒤 다시 시작한다', async () => {
+    const repo = preparedRepo(), calls: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 60 * 60_000, idleMs: 60 * 60_000, busyGapMs: 60 * 60_000 }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf([], gate) })
+    const waitingNow = async () => (await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents
+    try {
+      const long = await newChat(app, '오래 걸리는 일')
+      await until(async () => expect((await chatOf(app, long)).state).toBe('running'))
+      const r = await app.inject({ method: 'POST', url: '/api/app/update' })
+      expect(r.statusCode, r.body).toBe(200)
+      expect(await waitingNow()).toBe(1)
+      await new Promise((ok) => setTimeout(ok, 12_000))
+      expect(await waitingNow()).toBe(1)
+      release()
+      await until(() => expect(calls).toEqual(['restart']), { timeout: 30_000, interval: 200 })
+    } finally { release(); await app.close() }
+  }, 60_000)
+
   it('간격 안이라도 사용자가 누르면 바로 다시 시작하고, 일하는 대화가 없으면 쉴 때 다시 시작도 지금처럼 바로 한다', async () => {
     const repo = preparedRepo()
     const calls: string[] = [], seen: string[] = []
@@ -528,4 +570,61 @@ describe('일하는 대화가 있을 때 저절로 다시 켜기의 최소 간�
       expect(calls2).toEqual(['restart'])
     } finally { await app2.close() }
   }, 30_000)
+})
+
+describe('사용자가 고른 간격 (설정 › 동기화 restart, 명세 162 C18)', () => {
+  const HOUR = 60 * 60_000
+  const open = (repo: ReturnType<typeof preparedRepo>, calls: string[], auto = { everyMs: HOUR, idleMs: HOUR }, gate = new Promise<void>(() => {})) =>
+    buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { ...auto, busyGapMs: 45 * 60_000 }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf([], gate) })
+  const pick = async (a: App, restart: number | string) => expect((await a.inject({ method: 'PUT', url: '/api/settings/sync', payload: { restart } })).json().restart).toBe(restart)
+  const ask = (a: App, idle: boolean) => a.inject({ method: 'POST', url: '/api/app/restart', payload: { idle } })
+
+  it('쓰는 중이면 고른 간격이 지나야 다시 켜고, 바꾼 값은 바로 듣는다. 쉬면 간격과 상관없이 바로 켠다', async () => {
+    const repo = preparedRepo(), calls: string[] = [], app = open(repo, calls), booted = Date.now()
+    try {
+      const clock = vi.spyOn(Date, 'now')
+      expect((await ask(app, false)).statusCode).toBe(409)
+      await pick(app, 1800)
+      clock.mockReturnValue(booted + 29 * 60_000)
+      expect((await ask(app, false)).statusCode).toBe(409)
+      await pick(app, 'idle')
+      clock.mockReturnValue(booted + 24 * HOUR)
+      const no = await ask(app, false)
+      expect(no.statusCode).toBe(409)
+      expect(no.json().error).toContain('쓰지 않고')
+      expect(calls).toEqual([])
+      expect((await ask(app, true)).statusCode).toBe(200)
+      expect(calls).toEqual(['restart'])
+    } finally { await app.close() }
+  }, 30_000)
+
+  it('「준비되면 바로」는 쓰는 중에도 바로 켠다', async () => {
+    const repo = preparedRepo(), calls: string[] = [], app = open(repo, calls)
+    try {
+      await pick(app, 0)
+      expect((await ask(app, false)).statusCode).toBe(200)
+      expect(calls).toEqual(['restart'])
+    } finally { await app.close() }
+  }, 30_000)
+
+  it('창이 없어도 「쉴 때만」이면 일하는 대화가 있는 동안 기다림을 시작하지 않고, 기다리는 중에 고르면 기다림을 끝낸다', async () => {
+    const repo = preparedRepo(), calls: string[] = []
+    let release!: () => void
+    const app = open(repo, calls, { everyMs: 300, idleMs: 0 }, new Promise<void>((r) => { release = r }))
+    const waiting = async () => (await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents
+    try {
+      await pick(app, 'idle')
+      const id = await newChat(app, '오래 걸리는 일')
+      await until(async () => expect((await chatOf(app, id)).state).toBe('running'))
+      await new Promise((r) => setTimeout(r, 1_500))
+      expect(await waiting()).toBeUndefined()
+      await pick(app, 0)
+      await until(async () => expect(await waiting()).toBe(1))
+      await pick(app, 'idle')
+      await until(async () => expect(await waiting()).toBeUndefined(), { timeout: 15_000 })
+      expect(calls).toEqual([])
+      release()
+      await until(() => expect(calls).toEqual(['restart']), { timeout: 15_000 })
+    } finally { release(); await app.close() }
+  }, 60_000)
 })

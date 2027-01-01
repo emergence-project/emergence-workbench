@@ -52,7 +52,9 @@
   .ag-manage .setup-acts { justify-content: flex-start; }
   .ag-accts .ag-manage .setup-acts.ag-acts-base { align-items: flex-start; }
   .ag-table tr.ag-extra { border-top: 0; padding-top: 0; }
-  .ag-next tfoot td { border-top: 0; }
+  /* 카드로 접히면 줄의 선이 이미 있고, 깔리지 않은 에이전트의 연결 「—」는 칸 이름 없이는 뜻이 없다 (12/30) */
+  .ag-table tfoot td { border-top: 0; }
+  .ag-table td.ag-nothing { display: none; }
 }
 
 /* 창 안의 종류 카드: 하나 고르기. 고른 것은 선택 표시(바탕) */
@@ -63,9 +65,6 @@
 .ag-kind:disabled { opacity: .5; cursor: default; }
 .ag-kind-desc { color: var(--text-3); font-size: var(--fs-xs); }
 .notes.ag-hint { margin: 0; background: var(--bg-sunken); color: var(--text-2); }
-/* 에이전트 추가 창의 찾은 줄: 로고 · 이름 · 명령, 「추가」는 오른쪽 끝 */
-.ag-found { display: flex; align-items: center; gap: var(--sp-2); }
-.ag-found > button { margin-left: auto; }
 
 /* 대화 기본 설정 */
 .ag-order { max-width: none; margin-bottom: var(--sp-2); }
@@ -90,7 +89,7 @@
 .ag-steps-desc { max-width: none; margin-bottom: var(--sp-2); }
 .ag-steps-note { max-width: none; margin-top: var(--sp-2); }
 .ag-always { white-space: nowrap; flex: none; }
-.ag-review-ctl { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.ag-review-ctl { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--sp-3); min-width: 0; }
 @container (max-width: 560px) {
   .ag-steps td[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font-size: var(--fs-xs); }
 }

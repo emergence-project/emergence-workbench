@@ -3,15 +3,20 @@ import type { PaneTab } from './WorkAside'
 /**
  * 에이전트 화면 오른쪽 사이드바의 칸 (오른쪽 레일의 단추와 본문이 같은 값을 쓴다).
  * 11/30 사용자 결정(시안 chat-screen 3절 안 C 「구조 통일」): 모든 대화가 같은 세 칸 ⓘ 이 대화 · 작업 현황 · 변경사항.
- * 칸 안의 내용만 대화 종류에 맞게 채운다. 토론 대화는 고치지 않아 변경사항이 없고(12/27: 없는 단추는 흐리게 두지 않고 뺀다), 중앙은 그 아래에 토론 기록이 더 있다.
+ * 칸 안의 내용만 대화 종류에 맞게 채운다. 토론 대화는 고치지 않아 변경사항이 없다(12/27: 없는 단추는 흐리게 두지 않고 뺀다).
+ * 확장 「단체방 · 토론」의 칸은 다른 확장처럼 맨 아래 구분선 밑에 둔다 (12/29 사용자 결정): 토론 대화는 토론(debate), 중앙은 단체방 · 토론(log: 참가와 권한 · 방 규칙 · 토론 기록, 12/31 사용자 결정)
  * 12/28 사용자 결정: 노트의 레일처럼 링크 · 기록이 단추다. 링크는 연구 프로젝트의 대화와 앱을 고치는 대화(명세 155), 기록은 연구 프로젝트와 지식 라이브러리의 대화
  */
 const MAIN_TABS: PaneTab[] = ['info', 'links', 'records', 'work', 'changes']
+/** 확장 「단체방 · 토론」이 낸 칸: 레일에서 앱 단추 아래 구분선 밑 */
+const EXT_TABS: PaneTab[] = ['debate', 'log']
+export const isExtTab = (k: PaneTab): boolean => EXT_TABS.includes(k)
 
-/** 레일에 두는 차례. room = 단체방 · 토론이 켜져 있다 (12/2 새 설치는 꺼짐: 중앙에 토론 기록이 없다) */
+/** 레일에 두는 차례. room = 단체방 · 토론이 켜져 있다 (12/2 새 설치는 꺼짐: 확장의 칸이 없다) */
 export function paneTabsFor(o: { central: boolean; debate: boolean; links?: boolean; records?: boolean; room?: boolean }): PaneTab[] {
   const has = (k: PaneTab) => k === 'changes' ? !o.debate : k === 'links' ? !!o.links : k === 'records' ? !!o.records : true
-  return [...MAIN_TABS.filter(has), ...(o.central && o.room !== false ? ['log' as const] : [])]
+  if (o.room === false) return MAIN_TABS.filter(has)
+  return [...MAIN_TABS.filter(has), ...(o.debate ? ['debate' as const] : []), ...(o.central ? ['log' as const] : [])]
 }
 
 /** 기억한 칸(한 키로 모든 대화가 함께 쓴다)이 이 대화에 없으면 「이 대화」 칸. 옛 「검토」 칸은 변경사항 안으로 옮겼다.

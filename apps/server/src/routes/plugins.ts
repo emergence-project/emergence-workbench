@@ -16,7 +16,7 @@ export function registerPlugins(app: FastifyInstance, ctx: RouteContext): void {
   const list = () => ctx.opts.plugins ?? SERVER_PLUGINS
   const manifests = () => list().map((p) => p.manifest)
   /** 공개판: 바깥 앱 (관리자 앱이 아님, 화면 admin.ts와 같은 판별). 실험(LATER_IN_PUBLIC)을 켜지 못한다 */
-  const later = outsideApp(ctx.opts)
+  const later = () => outsideApp(ctx.opts)
   const view = (): C.PluginsView => {
     const states = ctx.registry.plugins
     return {
@@ -41,14 +41,14 @@ export function registerPlugins(app: FastifyInstance, ctx: RouteContext): void {
           tools: pluginTools(list().find((p) => p.manifest.id === m.id)),
         }
       }),
-      later,
+      later: later(),
       groupRoom: groupRoomOn(states),
     }
   }
   app.get('/api/plugins', replies(C.PluginsView), async (): Promise<C.PluginsView> => view())
   app.put<{ Params: { id: string } }>('/api/plugins/:id', replies(C.PluginsView), async (req): Promise<C.PluginsView> => {
     const { installed } = parseBody(C.PluginBody, req.body)
-    if (installed && later && LATER_IN_PUBLIC.includes(req.params.id)) throw new WorkbenchError(403, t('추후 배포 예정인 기능이라 이 판에서는 켤 수 없습니다', 'This feature comes in a later release and cannot be turned on in this build'))
+    if (installed && later() && LATER_IN_PUBLIC.includes(req.params.id)) throw new WorkbenchError(403, t('추후 배포 예정인 기능이라 이 판에서는 켤 수 없습니다', 'This feature comes in a later release and cannot be turned on in this build'))
     const r = changePlugin(manifests(), ctx.registry.plugins, req.params.id, installed, new Date().toISOString())
     if (!r.ok && r.reason === 'unknown') throw new WorkbenchError(404, t(`없는 기능입니다: ${r.id}`, `No such feature: ${r.id}`))
     if (!r.ok) throw new WorkbenchError(409, t(`켜져 있는 ${r.by.join(', ')}이(가) 이 기능을 씁니다. 그것을 먼저 끄세요`, `${r.by.join(', ')} uses this feature. Turn it off first`))

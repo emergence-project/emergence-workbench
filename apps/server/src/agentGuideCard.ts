@@ -6,7 +6,7 @@
  * 이 파일은 카드의 글만 다룬다. 파일을 읽고 쓰는 것은 부르는 쪽이 GuideDoor로 준다(routes/agentGuideCard.ts).
  */
 import crypto from 'node:crypto'
-import { LIBRARY_RID, MY_GUIDE_ASKS, myGuideFile, myGuideOfFile } from '@rw/core'
+import { formsRulesEnd, LIBRARY_GUIDES, LIBRARY_RID, libraryGuideOf, MY_GUIDE_ASKS, myGuideFile, myGuideOfFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type ChatItem } from '@rw/core/contract/agentChats'
 import { COMMON_GUIDE, type GuideCard, type GuideCardAskBody, type GuideCardText } from '@rw/core/contract/agentGuideCard'
 import { now, type Stored } from './agentChatsBase.js'
@@ -22,6 +22,8 @@ export interface GuideDoor {
   read(rid: string, file: string): Promise<GuideNow>
   /** 카드를 열기 전에: 승인해도 넣을 수 없는 글이면 까닭을 던진다 (에이전트가 바로 안다) */
   check?(rid: string, file: string, body: string, baseHash: string): Promise<void>
+  /** 카드에 담을 꼴로 고친다 (라이브러리의 첫 분류만) */
+  shape?(rid: string, file: string, edits: Edit[]): Edit[]
   /** 그 글에 그대로 없는 안전 규칙의 줄 (앱에 든 지침만) */
   safety?(file: string, body: string): string[]
   /** 새 결정이 대신할 옛 결정. 결정이 아니거나 이미 대체됐으면 던진다 */
@@ -43,6 +45,11 @@ export function guideScope(rid: string, file: string, other = false): void {
     const list = mine.map(myGuideFile).join(', ')
     throw new WorkbenchError(403, mine.length ? t(`이 대화는 자기가 받는 앱 지침만 제안합니다: ${list}`, `This conversation proposes only the app guides it receives: ${list}`)
       : t('이 대화는 앱 지침을 제안하지 않습니다', 'This conversation does not propose the app guides'))
+  }
+  if (rid === LIBRARY_RID) {
+    if (libraryGuideOf(file)) return
+    const list = [...LIBRARY_GUIDES.map((g) => g.file), ...MY_GUIDE_ASKS.library.map(myGuideFile)].join(', ')
+    throw new WorkbenchError(403, t(`라이브러리 대화는 이 글만 제안합니다: ${list}`, `A library conversation proposes only: ${list}`))
   }
   if (rid === APP_RID && !other) {
     if (file === COMMON_GUIDE) throw new WorkbenchError(403, t('앱 고치기 대화는 앱 문서의 글만 제안합니다. 공통 규칙은 중앙 대화가 제안합니다', 'An app conversation proposes only app documents. The central conversation proposes the common rules'))
@@ -72,11 +79,15 @@ function linesOf(body: string, at: number, e: Edit): { part: Edit; put: (text: s
   }
 }
 
+const FORMS = myGuideFile('forms')
+/** 더하는 글의 자리: 파일의 끝. 양식만 모든 양식의 규칙 뒤다. 양식의 끝은 대화가 처음부터 받지 않는 글이라, 거기 더하면 승인해도 답이 바뀌지 않는다 */
+const addAt = (file: string, body: string): number => (file === FORMS ? formsRulesEnd(body) : body.length)
+
 /**
- * 고침들을 차례로 넣은 글과, 화면에 보일 바뀐 줄. old가 비면 끝에 더한다. old는 꼭 한 번만 나와야 한다.
+ * 고침들을 차례로 넣은 글과, 화면에 보일 바뀐 줄. old가 비면 끝에 더한다(양식은 addAt). old는 꼭 한 번만 나와야 한다.
  * texts = 사용자가 카드에서 고친 글 (parts와 같은 차례): 그 줄의 새 글 대신 넣는다. 고치지 않은 줄은 제안 그대로다
  */
-export function applyGuideEdits(raw: string, edits: readonly Edit[], texts?: readonly string[]): { body: string; parts: Edit[] } {
+export function applyGuideEdits(raw: string, edits: readonly Edit[], texts?: readonly string[], file = ''): { body: string; parts: Edit[] } {
   let body = lf(raw)
   const parts: Edit[] = []
   /** 이번 줄(parts의 다음 자리)에 사용자가 고친 글. 제안과 같으면 undefined */
@@ -90,8 +101,8 @@ export function applyGuideEdits(raw: string, edits: readonly Edit[], texts?: rea
       const made = e.new.replace(/^\n+|\s+$/g, '')
       if (!made) throw new WorkbenchError(400, t(`수정 ${i + 1}에 글이 없습니다`, `Edit ${i + 1} is empty`))
       const add = (typed(made) ?? made).replace(/^\n+|\s+$/g, '')
-      const kept = body.replace(/\s+$/, '')
-      if (add) body = `${kept}${kept ? '\n' : ''}${/^\n\n/.test(e.new) ? '\n' : ''}${add}\n`
+      const end = addAt(file, body), kept = body.slice(0, end).replace(/\s+$/, ''), rest = body.slice(end)
+      if (add) body = `${kept}${kept ? '\n' : ''}${/^\n\n/.test(e.new) ? '\n' : ''}${add}\n${rest && `\n${rest}`}`
       parts.push({ old: '', new: made })
       continue
     }
@@ -109,20 +120,26 @@ export function applyGuideEdits(raw: string, edits: readonly Edit[], texts?: rea
   return { body, parts }
 }
 
-/** 카드를 연다 (파일은 그대로다). 같은 제안의 답하지 않은 카드가 있으면 그 카드를 돌려준다. 부르는 쪽이 저장한다 */
-export function openGuideCard(c: Stored, b: Pick<GuideCardAskBody, 'file' | 'edits' | 'why'>, doc: GuideNow, replaces?: GuideCardText['replaces'], safety: string[] = []): { card: GuideCard; opened: boolean } {
-  const { parts } = applyGuideEdits(doc.body, b.edits)
+/**
+ * 카드를 연다 (파일은 그대로다). 같은 제안의 답하지 않은 카드가 있으면 그 카드를 돌려준다. 부르는 쪽이 저장한다.
+ * 같은 글의 다른 제안이 기다리면 새 카드가 대신한다 (피드백 12/29 17:35). busy = 사용자가 승인해 넣는 중인 카드: 그대로 둔다
+ */
+export function openGuideCard(c: Stored, b: Pick<GuideCardAskBody, 'file' | 'edits' | 'why'>, doc: GuideNow, replaces?: GuideCardText['replaces'], safety: string[] = [], busy?: ReadonlySet<string>): { card: GuideCard; opened: boolean; replaced: boolean } {
+  const { parts } = applyGuideEdits(doc.body, b.edits, undefined, b.file)
   const open = openGuideCards(c.items)
   const dup = open.find((x) => x.guide.file === b.file && x.guide.hash === doc.hash && JSON.stringify([x.guide.edits, x.guide.replaces]) === JSON.stringify([b.edits, replaces]))
-  if (dup) return { card: dup, opened: false }
-  if (open.length >= OPEN_CARDS_MAX) throw new WorkbenchError(409, t(`사용자가 아직 답하지 않은 지침 제안 카드가 ${open.length}개 있습니다. 답을 기다리세요`, `${open.length} guidance cards still wait for the user's answer. Wait for the user; do not open more`))
+  if (dup) return { card: dup, opened: false, replaced: false }
+  const old = open.filter((x) => x.guide.file === b.file && !busy?.has(x.id)), left = open.length - old.length
+  if (left >= OPEN_CARDS_MAX) throw new WorkbenchError(409, t(`사용자가 아직 답하지 않은 지침 제안 카드가 ${left}개 있습니다. 답을 기다리세요`, `${left} guidance cards still wait for the user's answer. Wait for the user; do not open more`))
   const why = b.why?.replace(/\s+/g, ' ').trim()
   const card: GuideCard = {
     kind: 'guide', at: now(), id: crypto.randomBytes(6).toString('hex'),
     guide: { file: b.file, hash: doc.hash, edits: b.edits, parts, ...(doc.locked && { locked: true }), ...(why && { why }), ...(doc.fresh && { fresh: doc.fresh }), ...(replaces && { replaces }), ...(safety.length > 0 && { safety }), ...(doc.over && { over: true }) },
   }
+  // 에이전트는 guide_propose의 답으로 바로 안다 (told)
+  for (const x of old) { x.answer = 'withdrawn'; x.answeredAt = now(); x.told = true }
   c.items.push(card)
-  return { card, opened: true }
+  return { card, opened: true, replaced: old.length > 0 }
 }
 
 /** 답할 카드를 찾는다. 이미 답했거나 없으면 409 */
@@ -137,12 +154,14 @@ const RESULT = {
   rejected: 'the user rejected it; the file is unchanged. Do not propose it again unless the user asks',
   stale: 'the user approved it, but the file had changed since the proposal, so nothing was written. Read the file again and propose again if it is still needed',
   said: 'the user did not decide yet and sent a comment instead; the file is unchanged and the card is closed. Answer the comment, and propose again when the text should change',
+  withdrawn: 'your newer card for the same file replaced it; nothing was written',
 } as const
+const MADE_LIBRARY = 'the user approved it; the app created the file in the library'
 const MADE = 'the user approved it; the app created the file with status: accepted'
 
 /** 카드 하나의 답: 결과, 사용자가 고친 글(고친 줄만), 함께 보낸 의견 */
 function resultOf(it: GuideCard, app: boolean): string {
-  const g = it.guide, head = it.answer === 'applied' ? (myGuideOfFile(g.file) ? MINE_APPLIED : app ? APP_APPLIED : g.fresh ? MADE : RESULT.applied) : RESULT[it.answer!]
+  const g = it.guide, head = it.answer === 'applied' ? (myGuideOfFile(g.file) ? MINE_APPLIED : app ? APP_APPLIED : g.fresh === 'library' ? MADE_LIBRARY : g.fresh ? MADE : RESULT.applied) : RESULT[it.answer!]
   const own = it.answer === 'applied' ? it.texts?.flatMap((x, i) => lf(x) === g.parts[i]?.new ? [] : [x.trim() || '(removed)']) ?? [] : []
   return [
     `${head}${it.answer === 'applied' && g.replaces ? `. ${g.replaces.file} is now status: superseded` : ''}`,

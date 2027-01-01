@@ -11,23 +11,23 @@ const GuideEdit = z.object({ old: z.string(), new: z.string() }).strict()
  * file = 저장소 기준 경로 또는 COMMON_GUIDE 또는 앱 지침의 이름(core guide.ts myGuideFile, app:research), hash = 제안할 때의 파일(다르면 넣지 않는다),
  * edits = 넣을 고침, parts = 화면에 보일 바뀐 줄, locked = 잠긴 지침,
  * safety = 승인한 글에 그대로 없는 안전 규칙의 줄, over = 되돌려 둔 내 글이 있어 승인하면 그 글을 바꿈 (둘 다 명세 157의 앱 지침만),
- * fresh = 아직 없는 파일(새 결정 · 새 규칙), replaces = 새 결정이 대신할 옛 결정 (승인하면 그 상태만 superseded로)
+ * fresh = 아직 없는 파일(새 결정 · 새 규칙 · 라이브러리의 글), replaces = 새 결정이 대신할 옛 결정 (승인하면 그 상태만 superseded로)
  */
 export const GuideCardText = z.object({
   file: z.string(), hash: z.string(), edits: z.array(GuideEdit), parts: z.array(GuideEdit), locked: z.literal(true).optional(), why: z.string().optional(),
   safety: z.array(z.string()).optional(), over: z.literal(true).optional(),
-  fresh: z.enum(['decision', 'rule']).optional(), replaces: z.object({ file: z.string(), title: z.string(), hash: z.string() }).strict().optional(),
+  fresh: z.enum(['decision', 'rule', 'library']).optional(), replaces: z.object({ file: z.string(), title: z.string(), hash: z.string() }).strict().optional(),
 }).strict()
 export type GuideCardText = z.infer<typeof GuideCardText>
 
 /**
  * 대화의 카드 한 장. 승인 전에는 파일이 그대로다.
- * applied = 승인해 넣음(unpushed = 저장했지만 GitHub에는 아직), rejected = 반려, stale = 승인했지만 그새 파일이 바뀌어 넣지 않음, said = 의견만 보냄(파일은 그대로). told = 답을 에이전트에게 알림
+ * applied = 승인해 넣음(unpushed = 저장했지만 GitHub에는 아직), rejected = 반려, stale = 승인했지만 그새 파일이 바뀌어 넣지 않음, said = 의견만 보냄(파일은 그대로), withdrawn = 같은 대화가 같은 글에 낸 새 카드가 대신함. told = 답을 에이전트에게 알림
  * texts = 사용자가 카드에서 고쳐 넣은 글 (parts와 같은 차례), note = 답과 함께 보낸 의견
  */
 export const GuideCard = z.object({
   kind: z.literal('guide'), at: z.string(), id: z.string(), guide: GuideCardText,
-  answer: z.enum(['applied', 'rejected', 'stale', 'said']).optional(), answeredAt: z.string().optional(),
+  answer: z.enum(['applied', 'rejected', 'stale', 'said', 'withdrawn']).optional(), answeredAt: z.string().optional(),
   unpushed: z.literal(true).optional(), told: z.boolean().optional(), texts: z.array(z.string()).optional(), note: z.string().optional(),
 }).strict()
 export type GuideCard = z.infer<typeof GuideCard>

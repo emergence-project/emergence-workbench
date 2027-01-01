@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
-import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, historyRow, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, prDid, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, realFrom, repoWeb, revisitOf, sameSpec, specApproval, specHistory, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, type HistoryRow, type JudgedOn, type PressedOn, type RealEvidence, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
+import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, historyRow, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, prDid, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, realFrom, repoWeb, revisitOf, sameSpec, specApproval, specHistory, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, withJudged, withReason, type HistoryRow, type JudgedOn, type PressedOn, type RealEvidence, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
 import type { AppDoc, AppDocCheck, AppDocCourse, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDocWrite, AppDraft } from '@rw/core/contract/appDocs'
 import { seenTexts, sha256 } from './appDocsApproval.js'
 import { didReader } from './appDocsDid.js'
@@ -20,6 +20,7 @@ import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { highRiskFiles } from './highRisk.js'
 import { t } from './i18n.js'
 import { parseWorktrees, type RepoGh } from './repoStatus.js'
+import type { SpecTalks } from './specTalks.js'
 
 const MAIN = 'refs/remotes/origin/main'
 const MAX_TEXT = 1024 * 1024
@@ -159,8 +160,17 @@ export interface AppDocsReader {
 }
 
 /** root = 앱 저장소(내려받은 앱은 앱 폴더), work = 앱이 도는 폴더와 따로 둔 작업 폴더(registry.workFolder), chats = 앱 고치기 대화의 작업 폴더들이 있는 곳, gh = 열린 PR을 읽는 길 (없으면 PR을 읽지 않는다) */
-export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pending, running }: { root: string; admin: boolean; work?: () => string | undefined; chats?: string; gh?: RepoGh; now?: () => number; pending?: PendingDocs; /** 도는 앱의 잠긴 글 목록 (protectedList.ts readProtectedList). 앱 안 에이전트는 이것으로 막는다 */ running?: () => readonly string[] | null }): AppDocsReader {
+export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pending, talks, running }: { root: string; admin: boolean; work?: () => string | undefined; chats?: string; gh?: RepoGh; now?: () => number; pending?: PendingDocs; /** 명세의 물음과 답의 원문 (specTalks.ts). 공개 글에는 정한 결과만 있다 */ talks?: Pick<SpecTalks, 'fill' | 'entry'> | undefined; /** 도는 앱의 잠긴 글 목록 (protectedList.ts readProtectedList). 앱 안 에이전트는 이것으로 막는다 */ running?: () => readonly string[] | null }): AppDocsReader {
   const readDoc = docMemo()
+  /** 떼어 둔 물음 · 「아님」의 이유 · 다르게 정한 말에 원문을 채운다. 상태와 승인은 공개 글에서 이미 읽은 그대로다 */
+  const talked = <T extends { spec: SpecDoc | null; course?: AppDocCourse | null }>(x: T): T => {
+    if (!admin || !talks || !x.spec) return x
+    const { file, questions, conditions } = x.spec, entry = (id: string) => talks.entry(file, id)
+    const list = conditions.list.map((c) => withReason(c, entry)), judged = x.course?.judgments.map((j) => withJudged(j, entry))
+    // 채울 것이 없으면 받은 것 그대로: 글 300장을 부를 때마다 새로 만들지 않는다
+    if (!questions.some((q) => q.talk) && list.every((c, i) => c === conditions.list[i]) && !judged?.some((j, i) => j !== x.course!.judgments[i])) return x
+    return { ...x, spec: { ...x.spec, questions: talks.fill(file, questions), conditions: { ...conditions, list } }, ...(x.course && judged && { course: { ...x.course, judgments: judged } }) }
+  }
   let main: Promise<Main> | undefined, mainAt = '', rereadAt = Infinity
 
   /** 이 폴더가 앱 저장소의 맨 위일 때만 git을 쓴다: 앱을 푼 곳이 우연히 남의 저장소 안이면 그 저장소를 읽지 않는다 */
@@ -369,7 +379,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
   }
   /** 그 사본들에만 있는 물음과 판단, 그 사본이 바꾼 칸. 하나도 없는 사본은 뺀다 */
   const branchesOf = (list: Copy[], main: string): AppDocCourse['branches'] => list.flatMap(({ draft: d, pr, base }) => {
-    const only = branchOnly(shown(d.path, d.text!, d.source.id), base, main)
+    const own = branchOnly(shown(d.path, d.text!, d.source.id), base, main), only = talks ? { ...own, questions: talks.fill(d.path, own.questions) } : own
     return only.questions.length || only.judgments.length || !only.changed || only.changed.length ? [{ source: d.source, pr, ...only }] : []
   })
 
@@ -441,7 +451,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
       const docs = await Promise.all([...m.texts].filter(([p]) => open(p)).map(async ([p, main]) => {
         const text = shown(p, main), seen = text === main || !isSpecOrGoal(p) ? m.seen.get(p) : await seenNow(p, text, m.updated.get(p) ?? null), marks = admin ? pending?.marks(p) : undefined, pressed = m.pressed(p)
         const locked = lockedIn(m, p), lockLater = !!applied && admin && lockedBy(applied.locks, p) !== locked, revisit = revisitOf(text, { file: p, ...when })
-        return { ...readDoc(p, text, { updated: m.updated.get(p) ?? null, locked, prs: linked(p), locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: pressed && { ...pressed, ...marks?.pressed }, opened: marks?.opened ?? null, judged: judgedOf(m, p), real: m.real, ...(seen && { seen }) }), ...(lockLater && { lockLater }), ...(revisit && { revisit }) }
+        return { ...talked(readDoc(p, text, { updated: m.updated.get(p) ?? null, locked, prs: linked(p), locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: pressed && { ...pressed, ...marks?.pressed }, opened: marks?.opened ?? null, judged: judgedOf(m, p), real: m.real, ...(seen && { seen }) })), ...(lockLater && { lockLater }), ...(revisit && { revisit }) }
       }))
       // 같은 초안이 여러 곳에 있으면 한 줄로 모은다: 믿는 PR의 글(다른 컴퓨터에서도 같다)이 먼저다. 남의 PR은 모으지 않는다
       const rows = new Map<string, AppDraft>()
@@ -449,7 +459,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
         const key = d.trusted ? d.path : `${d.source.id}\0${d.path}`, had = rows.get(key)
         if (had) { had.sources.push(d.source); continue }
         const spec = d.text === null ? null : readSpecDoc(shown(d.path, d.text, d.source.id), { file: d.path, prs: linked(d.path), updated: d.updated?.slice(0, 10) ?? null })
-        rows.set(key, { path: d.path, title: spec?.title ?? d.title, trusted: d.trusted, updated: d.updated, spec, risk: riskOf(spec, m.locks), sources: [d.source] })
+        rows.set(key, talked({ path: d.path, title: spec?.title ?? d.title, trusted: d.trusted, updated: d.updated, spec, risk: riskOf(spec, m.locks), sources: [d.source] }))
       }
       const todos = openTodos(readTodo(admin ? shown(TODO_FILE, m.texts.get(TODO_FILE) ?? '') : ''), [...docs, ...rows.values()].flatMap((d) => (d.spec ? [d.spec] : [])))
       const todo = { mine: todos.mine.map(({ id, title }) => ({ id, title })), asks: todoAsks(todos).map(({ id, title, todo: of }) => ({ id, title, todo: of })) }
@@ -493,7 +503,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
         const row = list.docs.find((x) => x.path === rel), copy = row && (await copies(m)).get(rel)?.find((x) => x.draft.source.id === from)?.draft
         const d = copy ?? (await drafts(m)).find((x) => x.source.id === from && x.path === rel && x.trusted)
         if (!d || d.text === null) return null
-        const text = shown(rel, d.text, from), doc = copy && row ? { ...row, spec: readSpecDoc(text, { file: rel, updated: row.updated, pressed: m.pressed(rel) }) } : list.drafts.find((x) => x.path === rel && x.trusted)
+        const text = shown(rel, d.text, from), doc = copy && row ? talked({ ...row, spec: readSpecDoc(text, { file: rel, updated: row.updated, pressed: m.pressed(rel) }) }) : list.drafts.find((x) => x.path === rel && x.trusted)
         return { path: rel, raw: d.text, text, commit: await draftCommit(d), locked: lockedIn(m, rel), tab: docTabOf(m.tabs, rel), doc, source: d.source, judged: judgedOf(m, rel) }
       }
       const raw = m.texts.get(rel), doc = list.docs.find((x) => x.path === rel)

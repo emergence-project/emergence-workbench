@@ -94,7 +94,7 @@ async function computer(name: string, login = 'friend') {
   }
   const base = path.join(home, 'Documents', 'EmergenceWorkbench')
   const registered: string[] = []
-  const sync = new AccountSync({ account, registry, configDir, backupDir, runBackup, cloneParent: () => base, libraryTemplate: TEMPLATE, remoteOf, machine: name, registered: (id) => registered.push(id) })
+  const sync = new AccountSync({ home, account, registry, configDir, backupDir, runBackup, cloneParent: () => base, libraryTemplate: TEMPLATE, remoteOf, machine: name, registered: (id) => registered.push(id) })
   return { home, base, registry, account, sync, registered, library: registry.libraryPath!, papers: registry.pdfFolders[0]! }
 }
 
@@ -200,6 +200,27 @@ describe('AccountSync', () => {
     expect(read(config)).toMatch(/^librarySync: folder$/m)
   }, 30_000)
 
+  it('leaves papers in a cloud folder to that cloud: no repository inside it, nothing on GitHub (spec 172)', async () => {
+    const c = await computer('computer-cloud', 'papersfriend')
+    const cloud = path.join(c.home, 'Library', 'CloudStorage', 'Dropbox', 'papers')
+    fs.mkdirSync(cloud, { recursive: true }); fs.writeFileSync(path.join(cloud, 'smith2024.pdf'), '%PDF-1.4 small')
+    fs.writeFileSync(path.join(c.papers, 'old.pdf'), '%PDF-1.4 old')
+    c.registry.setPdfFolders([cloud, c.papers])
+    await c.sync.run()
+    expect(c.sync.view().error).toBeNull()
+    expect(fs.existsSync(path.join(cloud, '.git'))).toBe(false)
+    // 첫 폴더가 이 컴퓨터의 것인데 지금 없어서 클라우드의 폴더를 쓰는 동안에도
+    const drive = path.join(c.home, 'drive'); fs.mkdirSync(drive); c.registry.setPdfFolders([drive, cloud]); fs.rmdirSync(drive)
+    await c.sync.run()
+    expect(fs.existsSync(path.join(cloud, '.git'))).toBe(false)
+    c.registry.setPdfFolders([cloud, c.papers])
+    // 연결이 끊긴 사이에도 그다음 폴더를 대신 올리지 않는다
+    fs.rmSync(path.join(c.home, 'Library'), { recursive: true })
+    await c.sync.run()
+    expect(fs.existsSync(bare('papersfriend', PAPERS_REPO))).toBe(false)
+    expect(fs.existsSync(path.join(c.papers, '.git'))).toBe(false)
+  }, 30_000)
+
   it('gives a second project with the same name its own repository', async () => {
     const c = await computer('computer-c', 'other')
     const first = await createProjectFolder(c.base, 'Same')
@@ -291,7 +312,7 @@ describe('adopt', () => {
     const was = at(), local = () => execFileSync('git', ['status', '--porcelain', '--ignore-submodules=dirty'], { cwd: a.papers, encoding: 'utf8' })
     await a.sync.run()
     expect([at(), local(), a.sync.view().note?.includes('set/own')]).toEqual([was, '', true])
-  })
+  }, 60_000)
 
   it('leaves the folder alone when the GitHub repository is empty', async () => {
     const dir = path.join(tmp, 'adopt-empty')

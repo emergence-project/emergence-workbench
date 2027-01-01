@@ -30,7 +30,7 @@ import { otherAppName, scopeName } from './AgentProjectPick'
 import { AgentChip, effortsOf, familyName, familyOf, useModels } from './AgentPick'
 import { envName, guideRoute } from './agentGuideNames'
 import { isClaude } from './agentKind'
-import { paneTabIn, paneTabsFor } from './agentPaneTab'
+import { isExtTab, paneTabIn, paneTabsFor } from './agentPaneTab'
 import { useRoom } from './CentralRoom'
 import { EFFORT_NAME, effortLabel } from './ModelPick'
 import { SpendBar } from './ConsoleSpend'
@@ -121,7 +121,7 @@ const when = (iso: string) => { const d = new Date(iso); return `${d.getMonth() 
  * 차례가 끝나기 전에도 보인다. 중앙 입력란 위 띠의 「컨텍스트 보기 ›」가 이 절로 내려온다
  */
 export function ChatUsage({ chat }: { chat: Chat }) {
-  const models = useModels(chat.agent)
+  const models = useModels(chat.agent, !!chat.local)
   const ref = useRef<HTMLElement>(null)
   useTakeSection(CONTEXT_SECTION, () => ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   const billed = !!useChatAccount(chat)?.spend
@@ -150,14 +150,14 @@ export function ChatUsage({ chat }: { chat: Chat }) {
 /** 이 대화의 오른쪽 사이드바 칸과 지금 보일 칸. 레일(ChatViewRail)과 본문(WorkColumn)이 같은 값을 쓴다:
  *  기억한 칸은 모든 대화가 함께 쓰는 한 키라, 이 대화에 없는 칸(토론 대화의 변경사항 등)이면 「이 대화」로 */
 export function usePaneTab(chat: Chat | undefined, want: PaneTab | null) {
-  // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 서버가 중앙 상태에 방을 보내지 않는다: 토론 기록 칸도 없다
+  // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 서버가 중앙 상태에 방을 보내지 않는다: 토론 · 토론 기록 칸도 없다
   const room = !!useRoom()
   const tabs = paneTabsFor({ central: chat?.rid === CENTRAL_RID, debate: !!chat?.debate, room, links: hasLinks(chat?.rid), records: hasRecords(chat?.rid) })
   return { tabs, tab: chat ? paneTabIn(want, tabs) : want }
 }
 
 /** 오른쪽 레일의 단추 (12/27 사용자 승인 시안 chat-rail-v2. 그 전에는 사이드바 머리줄): 모든 대화가 같다
- *  구분선 위는 다른 화면과 같은 에이전트와 이 대화(ⓘ, 정보 자리), 아래는 링크 · 기록(12/28, 노트의 레일과 같은 기호. 기록의 주황 수는 이 대화의 기록 가운데 내 차례) · 작업 현황(클립보드) · 변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁. 토론에는 없다) · 중앙의 토론 기록 · 터미널.
+ *  구분선 위는 다른 화면과 같은 에이전트와 이 대화(ⓘ, 정보 자리), 아래는 링크 · 기록(12/28, 노트의 레일과 같은 기호. 기록의 주황 수는 이 대화의 기록 가운데 내 차례) · 작업 현황(클립보드) · 변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁. 토론에는 없다) · 터미널, 그 아래 구분선 밑은 확장 「단체방 · 토론」(토론 대화의 토론, 중앙의 단체방 · 토론. 12/29 · 12/31 사용자 결정).
  *  켜진 단추를 다시 누르면 사이드바가 닫힌다. 칸 안의 내용만 대화 종류(보통 · 중앙 · 토론)에 맞게 채운다. 검토(Codex · Gemini)는 변경사항 칸 안.
  *  대화를 받는 동안에도 단추는 그대로 두어 대화를 옮길 때 깜박이지 않는다 */
 export function ChatViewRail({ chat, col }: { chat: Chat | undefined; col: ReturnType<typeof useSideColumn> }) {
@@ -171,7 +171,8 @@ export function ChatViewRail({ chat, col }: { chat: Chat | undefined; col: Retur
   }
   const all: Record<PaneTab, RailItem> = {
     agent: tab('agent', undefined, Icon.spark, t('에이전트 대화 (중앙 · 최근 대화)', 'Agent chat (Central, recent conversations)')),
-    info: tab('info', '이 대화 칸 버튼', Icon.info, t('이 대화 (기본정보 · 참가와 권한 · 사용 중인 파일 · 모델 · 컨텍스트)', 'This conversation (basics, members and permissions, claimed files, model, context)')),
+    info: tab('info', '이 대화 칸 버튼', Icon.info, central || chat?.debate ? t('이 대화 (기본정보 · 모델 · 컨텍스트)', 'This conversation (basics, model, context)')
+      : t('이 대화 (기본정보 · 권한 · 사용 중인 파일 · 모델 · 컨텍스트)', 'This conversation (basics, permissions, claimed files, model, context)')),
     links: tab('links', '링크 칸 버튼', Icon.link, chat?.rid === APP_RID ? t('링크 (관련 피드백)', 'Links (related feedback)') : t('링크 (맡은 작업 · 고친 노트 · 건넨 작업물)', 'Links (tasks, changed notes, outputs)')),
     records: { ...tab('records', '기록 칸 버튼', Icon.comment, t('기록 (이 대화가 남긴 기록 · 맡은 기록)', 'Records (written or handled by this conversation)')), count: turns, countLabel: t(`내 차례 ${turns}`, `Your turn: ${turns}`) },
     work: tab('work','작업 현황 칸 버튼', Icon.task, central ? t('작업 현황 (맡긴 하위 대화 · 피드백의 단계)', 'Work status (stages of handed-off conversations and feedback)')
@@ -179,7 +180,9 @@ export function ChatViewRail({ chat, col }: { chat: Chat | undefined; col: Retur
     changes: tab('changes', '변경사항 칸 버튼', <>{Icon.diff}{(added > 0 || removed > 0) && <i className="ac-side-dot" />}</>,
       central ? t('변경사항 (하위 대화가 바꾼 것)', 'Changes (what sub-conversations changed)')
         : added || removed ? t(`변경사항 +${added} −${removed} · 검토`, `Changes +${added} −${removed} · review`) : t('변경사항 (아직 없음) · 검토', 'Changes (none yet) · review')),
-    log: tab('log', '토론 기록 칸 버튼', Icon.history, PANE_NAME.log),
+    debate: tab('debate', '토론 칸 버튼', Icon.debate, t('토론 (참가자 · 사회자 · 묻는 차례)', 'Debate (participants, moderator, turns)')),
+    log: tab('log', '단체방 칸 버튼', Icon.debate, t('단체방 · 토론 (참가와 권한 · 방 규칙 · 토론 기록)', 'Group room and debate (members and permissions, room rules, debate log)')),
   }
-  return <ChatRail common={[all.agent, all.info]} own={[...tabs.filter((k) => k !== 'info').map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]} />
+  return <ChatRail common={[all.agent, all.info]} own={[...tabs.filter((k) => k !== 'info' && !isExtTab(k)).map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]}
+    exts={tabs.filter(isExtTab).map((k) => all[k])} />
 }

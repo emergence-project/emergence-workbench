@@ -13,6 +13,13 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
   yield { type: 'session', id: `sample-${Date.now()}` }
   if (input.appChat) { yield* sampleApp(input); return }
   // 중앙 대화 (11/16): 하위 대화를 살펴보고 나눠 맡겼다고 답한다 (하위 대화는 shots.mjs가 앱 API로 연다)
+  if (input.central && input.prompt.includes('For THIS TURN ONLY, guide a first-time Workbench user')) {
+    const question = input.prompt.split('User message:').pop() ?? ''
+    const answer = /공부|study/i.test(question) ? '[공부](#/library/study) 화면입니다.' : '[예시 프로젝트](#/start)에서 실험 노트를 열어 보세요.'
+    yield { type: 'text', text: input.prompt.includes('<!--rw-next:') ? answer + '\n<!--rw-next:["논문 제목으로 검색할 수 있나요?"]-->' : answer }
+    yield { type: 'result', ok: true }
+    return
+  }
   if (input.central) {
     yield { type: 'tool', tool: 'mcp__workbench__chat_list', input: {} }
     yield { type: 'text', text: t('두 가지로 나눠 맡겼어요. 앱 고치기는 작업 폴더에서 고친 뒤 PR을 올리고, 노트 다듬기는 수정 검토로 보냅니다. 내 차례가 되면 위 줄에 주황으로 보입니다.', 'I split this into two. The app fix works in its own folder and opens a pull request; the note edit goes to edit review. Anything that needs you shows in orange in the rows above.') }

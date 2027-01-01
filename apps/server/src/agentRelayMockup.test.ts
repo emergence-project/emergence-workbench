@@ -115,6 +115,8 @@ describe('중앙이 전한 말과 시안 카드', () => {
     expect(users(kid.id)[2]!.relayed).toBeUndefined()
     // 다른 모델에게 넘기는 글은 중앙이 전한 말을 사용자의 말로 싣지 않는다
     const items = chats.get(kid.id).items
+    // 검토는 어느 주제에나 맡긴다: 물리나 수학만 가리키지 않는다 (명세 171 C8)
+    expect(reviewPrompt({ agent: 'claude-code', title: '2절', items }).prompt).not.toMatch(/physics|math/i)
     expect(reviewPrompt({ agent: 'claude-code', title: '2절', items }).prompt).toContain(`First request: ${RELAY_HEAD} 2절 다듬어`)
     expect(reviewPrompt({ agent: 'claude-code', title: '2절', items }).prompt).toContain('Latest request: 내가 직접 말함')
     // 다른 컴퓨터로 올릴 때는 새 칸 없이 글 머리로 (옛 버전의 strict ChatItem이 줄을 버리지 않게), 새 버전은 읽으며 되돌린다

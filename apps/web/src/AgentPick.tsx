@@ -1,10 +1,11 @@
 // 에이전트 대화의 에이전트 · 모델 고르기 (AgentChats.tsx에서 나눔, 10/30 "Codex · Gemini 연결", 시안 https://claude.ai/artifact/3NBbEmtfj3LYnw4J2ypr4u)
 // 대화를 시작할 때 Claude · Codex · Gemini 중 하나를 고르고, 시작한 대화는 그 에이전트로 고정한다 (세션이 에이전트마다 따로라서)
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { accountKindOf, andAuto, convKindOf, kindIsolated, kindStart, kindVia, permOf, type ConvKind, type KindChat } from '@rw/core'
+import { useState } from 'react'
+import { accountKindOf, AGENT_TRUSTS, andAuto, convKindOf, kindIsolated, kindStart, kindVia, permOf, type AgentTrust, type ConvKind, type KindChat } from '@rw/core'
 import type { AgentSettings } from '@rw/core/contract/settings'
-import { agentChatsApi, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
+import type { ProjectChatStart } from '@rw/core/contract/research'
+import { agentChatsApi, APP_RID, devicesApi, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
 import { agentSettingsQuery } from './agentSettingsQuery'
 import { t } from './i18n'
 import { AgentLogo } from './agentLogos'
@@ -17,8 +18,17 @@ import { agentOf, isClaude } from './agentKind'
 import { knownModel } from './modelLines'
 
 export const AGENT_KINDS: AgentKind[] = ['claude-code', 'codex', 'gemini']
-export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
+export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini CLI' }
 const AGENT_CLASS: Record<string, string> = { 'claude-code': 'cc', codex: 'cx', gemini: 'gm' }
+/** 더하지 않아도 있는 Google의 에이전트 (12/30 사용자 결정). 사용자가 더하던 때의 id 그대로라 그 대화를 잇는다 */
+export const ANTIGRAVITY: AgentKind = 'x-Antigravity'
+/**
+ * 새 일(새 대화 · 방 초대 · 토론 · 검토)에 권할 에이전트 (12/30 사용자 결정): 그 컴퓨터의 목록에서 새 일을 받지 않는 것(API 키 없는 Gemini CLI)만 뺀다.
+ * 목록을 아직 못 받았으면 기본 제공 셋. keep = 이미 고른 것이라 빠지지 않는 것
+ */
+export function agentsForNew(kinds: readonly { id: AgentKind; existingOnly?: boolean }[] | undefined, keep?: AgentKind): AgentKind[] {
+  return kinds?.filter((k) => !k.existingOnly || k.id === keep).map((k) => k.id) ?? [...new Set<AgentKind>(['claude-code', 'codex', ANTIGRAVITY, ...(keep ? [keep] : [])])]
+}
 /** 에이전트 이름: 기본 제공 셋, 사용자가 더한 것은 그 이름 */
 export const agentName = (a: AgentKind): string => AGENT_NAME[a] ?? a.replace(/^x-/, '')
 
@@ -37,33 +47,46 @@ const FALLBACK_MODELS: ModelChoice[] = [
 ]
 const FALLBACK_OTHER: ModelChoice[] = [{ value: 'default', name: t('기본 모델', 'Default model'), desc: '', efforts: [] }]
 
+/**
+ * 에이전트 · 모델 목록을 어느 컴퓨터에 묻는가 (12/30): 설치 · 로그인 · 더한 에이전트는 컴퓨터마다라, 대화가 도는 컴퓨터의 것을 보인다.
+ * here = 「이 컴퓨터」에서 도는 대화나 이 컴퓨터의 설정. 서버를 쓰지 않으면 어느 쪽이든 이 컴퓨터라 한 번만 읽는다.
+ * server = 서버에 묻는 때의 서버 이름.
+ * 어디서 도는지 아직 모르면 이 컴퓨터의 것은 이 컴퓨터에 묻는다: 그냥 물으면 서버가 답해, 이 컴퓨터의 설정에 서버의 목록과 삭제 단추가 잠깐 나왔다 (12/30 검토)
+ */
+export function useAgentPlace(here = false): { here: boolean; server?: string } {
+  const p = useQuery({ queryKey: qk.chatPlace, queryFn: devicesApi.chatPlace, refetchInterval: 60_000 }).data
+  if (!p) return { here }
+  if (!p.remote) return { here: false }
+  return here ? { here: true } : { here: false, server: p.server?.label ?? p.server?.machine ?? t('서버', 'Server') }
+}
 /** 고를 수 있는 모델: 그 에이전트가 아는 것 (Claude는 버전까지, 예: Opus 5.5 · Opus 5) */
-export function useModels(agent?: string): ModelChoice[] {
-  const a = agentOf(agent)
-  const got = useQuery({ queryKey: qk.agentModels(a), queryFn: () => agentChatsApi.models(a), staleTime: 30 * 60_000 }).data
+export function useModels(agent?: string, onHere = false): ModelChoice[] {
+  const a = agentOf(agent), { here } = useAgentPlace(onHere)
+  const got = useQuery({ queryKey: qk.agentModels(a, here), queryFn: () => agentChatsApi.models(a, here), staleTime: (q) => (q.state.data?.length ? 30 * 60_000 : 30_000) }).data
   return got?.length ? got : a === 'claude-code' ? FALLBACK_MODELS : FALLBACK_OTHER
 }
 /** 설정 › 에이전트 (에이전트마다 시작 권한 · 자동 허용 · 하는 일, 저절로 검토, 11/9) */
 export function useAgentPrefs() {
   return useQuery(agentSettingsQuery).data
 }
-/** 이 맥에서 대화를 맡길 수 있는 에이전트 */
-export function useAgentKinds() {
-  return useQuery({ queryKey: qk.agentKinds, queryFn: agentChatsApi.agents, staleTime: 5 * 60_000 }).data
+/** 대화를 맡길 수 있는 에이전트: 새 대화가 도는 컴퓨터(서버)의 것. onHere = 이 컴퓨터의 것 (이 컴퓨터에서 도는 대화 · 이 컴퓨터의 설정) */
+export function useAgentKinds(onHere = false) {
+  const { here } = useAgentPlace(onHere)
+  return useQuery({ queryKey: here ? qk.agentKindsHere : qk.agentKinds, queryFn: () => agentChatsApi.agents(here), staleTime: 5 * 60_000 }).data
 }
 /**
- * 고른 에이전트를 바꿔야 하면 바꿀 에이전트.
+ * 아무도 에이전트를 고르지 않은 새 대화가 처음 값(Claude) 대신 시작할 에이전트. 고른 에이전트에는 쓰지 않는다 (useChatSettings).
  * - 고른 것이 이 컴퓨터에 없으면: 깔리고 로그인한 첫째(로그인을 모르면 깔린 첫째).
  * - 깔렸지만 로그인하지 않았으면(12/12, 명세 85): 로그인한 것이 확실한 다른 에이전트가 있을 때만 그것으로. 예: Claude는 앱에 딸려 오지만 로그인하지 않았고 Gemini 키만 넣은 컴퓨터.
  * 목록을 아직 못 받았거나 바꿀 것이 없으면 undefined
  */
-export function readyAgent(now: string, kinds: { id: AgentKind; installed: boolean; login?: boolean }[] | undefined): AgentKind | undefined {
-  if (!kinds) return undefined
-  const mine = kinds.find((k) => k.id === agentOf(now))
+export function readyAgent(now: string, all: { id: AgentKind; installed: boolean; login?: boolean; existingOnly?: boolean }[] | undefined): AgentKind | undefined {
+  if (!all) return undefined
+  const mine = all.find((k) => k.id === agentOf(now)), kinds = all.filter((k) => !k.existingOnly)
   if (!mine) return undefined
   if (mine.installed && mine.login === false) return kinds.find((k) => k.id !== mine.id && k.installed && k.login === true)?.id
   if (mine.installed) return undefined
-  const pick = kinds.find((k) => k.installed && k.login !== false) ?? kinds.find((k) => k.installed)
+  const pick = kinds.find((k) => k.installed && k.login === true) ?? kinds.find((k) => k.installed && k.login !== false) ?? kinds.find((k) => k.installed)
   return pick && pick.id !== mine.id ? pick.id : undefined
 }
 /** 이 브라우저가 기억하는 입력란의 에이전트 (없으면 undefined: 설정 › 대화 기본 설정의 기본 에이전트를 따른다) */
@@ -155,6 +178,17 @@ export function chatIsolated(chat: KindChat & { agent: string; isolated?: boolea
   if (chat.isolated !== undefined) return chat.isolated || undefined
   return startIsolated(s, convKindOf(chat), chat.agent, true)
 }
+/**
+ * 프로젝트에 정해 둔 시작 값 가운데 이 에이전트로 여는 대화에 쓰는 것 (서버 withProjectStart와 같은 규칙):
+ * 모델 · 노력은 같은 에이전트일 때만. 계획은 Claude만 된다. Codex · Gemini는 앱의 시작 권한(app)보다 넓게 시작하지 않는다
+ */
+export function projectStart(own: ProjectChatStart | undefined, agent: string, app: AgentTrust | undefined): Pick<ProjectChatStart, 'trust' | 'model' | 'effort'> {
+  if (!own) return {}
+  const mine = agentOf(agent) === (own.agent ?? 'claude-code'), claude = isClaude(agent)
+  const trust = own.trust === 'plan' && !claude ? 'ask' : own.trust
+  const wide = !claude && !!trust && !!app && AGENT_TRUSTS.indexOf(trust) > AGENT_TRUSTS.indexOf(app)
+  return { ...(trust && !wide && { trust }), ...(mine && own.model && { model: own.model }), ...(mine && own.effort && { effort: own.effort }) }
+}
 /** 새 대화에서 사용자가 손댄 칸 (12/1): 이것만 보낸다 */
 export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
 /**
@@ -163,39 +197,46 @@ export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
  * 12/1 전에는 설정 값을 입력란에 한 번 심고 늘 보내서 서버가 「직접 고름」을 가를 수 없었고, 모델 · 노력은 이 브라우저의 마지막 값이 셋째 출처였다.
  * 에이전트만 이 브라우저에 기억한다. 기억한 것이 없으면 설정 › 대화 기본 설정의 기본 에이전트(12/12, 명세 85), 그것도 없으면 Claude.
  * first = 기억한 것보다 먼저 볼 에이전트 (작업 머리말의 agent, 명세 108).
- * 고른 에이전트가 이 컴퓨터에 없거나 로그인하지 않았으면 쓸 수 있는 것으로 바꾼다(readyAgent, 11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
+ * own = 그 프로젝트에 정해 둔 시작 값 (명세 171). 직접 고른 것보다 뒤, 앱의 값보다 앞이고, 보내지 않는다: 서버가 같은 값을 채운다(agentStartTrust.ts withProjectStart)
+ * 아무도 고르지 않았고 Claude를 쓸 수 없으면 쓸 수 있는 것으로 시작한다(readyAgent, 11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다).
+ * 고른 에이전트는 대화가 도는 컴퓨터에 없어도 바꾸지 않는다: 모델 단추의 점과 메뉴가 까닭을 보인다 (12/30 사용자 「특정 기기에 없는 에이전트를 다른 에이전트로 임의 변경하지 않는다」)
  */
-export function useChatSettings(kind: ConvKind, here = false, first?: AgentKind): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
-  const [kept, setAgent] = useState<string | undefined>(() => first ?? store.get<string | undefined>(AGENT_PICK_KEY, undefined, (v) => str(obj(v)?.agent)))
+export function useChatSettings(kind: ConvKind, here = false, first?: AgentKind, own?: ProjectChatStart): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
+  const [kept] = useState<string | undefined>(() => store.get<string | undefined>(AGENT_PICK_KEY, undefined, (v) => str(obj(v)?.agent)))
+  const [hand, setAgent] = useState<string>()
   const [picked, setPicked] = useState<Picked>({})
+  // 시작 값이 다른 프로젝트로 바꾸면 손댄 것을 풀고 그 프로젝트의 값으로 다시 시작한다
+  const ownKey = JSON.stringify(own ?? {}), [seen, setSeen] = useState(ownKey)
+  if (seen !== ownKey) { setSeen(ownKey); setAgent(undefined); setPicked({}) }
   // 보이는 값 = 그 대화가 도는 컴퓨터의 값: 서버에서 돌면 서버 값(theirs), 「이 맥」이면 이 맥 값(맞춘 맥은 서버 값과 같게 맞춰 둔다, routes/settings.ts)
   const server = useStartKinds(), mine = useAgentPrefs()
-  const agent = kept ?? mine?.agent ?? 'claude-code'
+  const kinds = useAgentKinds(here)
+  const agent = hand ?? first ?? own?.agent ?? kept ?? mine?.agent ?? readyAgent('claude-code', kinds) ?? 'claude-code'
   const start = here ? mine : server
   const per = start?.per
-  const ready = readyAgent(agent, useAgentKinds())
   const pickAgent = (a: string) => { setAgent(a); setPicked({}); rememberAgent(agentOf(a)) }
-  useEffect(() => { if (ready) { setAgent(ready); setPicked({}) } }, [ready])
   // Codex · Gemini는 「기본 모델」 대신 그 에이전트가 지금 쓰는 모델을 보인다 (11/20). 보내지는 않는다
-  const models = useModels(agent)
+  const models = useModels(agent, here)
   const resolved = models.find((m) => m.value === 'default')?.resolved
   // 새 설치의 처음 권한은 대화가 도는 컴퓨터의 격리로 정한다 (서버를 쓰는 맥의 「이 맥」 대화는 이 맥의 격리)
   const iso = here && mine?.place ? mine.place.here : mine?.isolation
   const ks = start && kindStart(start, kind, agent, kind === 'app' ? APP_RID : undefined, kindIsolated(iso, kind))
   const claude = isClaude(agent)
   const isolated = startIsolated(mine, kind, agent, here)
+  const project = projectStart(own, agent, ks?.trust)
   const shown: Settings = {
     agent, ...(isolated && { isolated }),
-    trust: picked.trust ?? ks?.trust ?? (claude ? 'auto' : 'ask'),
-    model: picked.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
-    effort: picked.effort ?? ks?.effort ?? 'medium',
+    trust: picked.trust ?? project.trust ?? ks?.trust ?? (claude ? 'auto' : 'ask'),
+    model: picked.model ?? project.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
+    effort: picked.effort ?? project.effort ?? ks?.effort ?? 'medium',
   }
-  const own = agentOf(agent)
-  const pref = own === 'claude-code' || own === 'codex' || own === 'gemini' ? per?.[own] : undefined
+  const id = agentOf(agent)
+  const pref = id === 'claude-code' || id === 'codex' || id === 'gemini' ? per?.[id] : undefined
   // 자동 허용: 고른 권한이면 그 에이전트 권한과 같을 때 거기서 고친 값(기본값보다 좁은 칸만, 명세 138), 아니면 종류의 한 벌. 「읽기만」에는 넓히는 자동 허용을 보내지 않는다 (12/1 검토)
   const auto = picked.trust ? (picked.trust !== 'read' && pref?.auto && picked.trust === pref.trust ? andAuto(permOf(pref.trust).auto, pref.auto) : undefined) : ks?.auto
   const change = (s: Partial<Settings>) => {
     if (s.agent && s.agent !== agent) return pickAgent(s.agent)
+    if (s.agent) { setAgent(s.agent); rememberAgent(agentOf(s.agent)) }
     setPicked((p) => ({ ...p, ...(s.trust && { trust: s.trust }), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }) }))
   }
   return [{ ...shown, ...(auto && { auto }) }, change, newChatBody({ picked, shown: { ...shown, ...(auto && { auto }) } })]
@@ -222,8 +263,8 @@ export const kindAccountOf = (book: ClaudeAccounts, role: AccountRole, rid: stri
  * 새 대화의 계정 (11/20 "계정 변경도 할 수 있게"): 고르지 않으면 기본 계정(설정 › 에이전트)을 따르고,
  * 입력란 모델 메뉴의 계정에서 고른 것만 이 새 대화에 보낸다(picked). 「설정을 따름」을 고르면 고른 것을 푼다. 나머지 설정은 change로
  */
-export function useNewChatAccount(agent: string, role: AccountRole, change: (s: Partial<Settings>) => void) {
-  const book = useAgentAccounts(agent === 'codex' ? 'codex' : 'claude').data
+export function useNewChatAccount(agent: string, role: AccountRole, change: (s: Partial<Settings>) => void, onHere = false) {
+  const { here } = useAgentPlace(onHere), book = useAgentAccounts(agent === 'codex' ? 'codex' : 'claude', true, here).data
   const [acct, setAcct] = useState<{ agent: string; id: string }>()
   const picked = acct?.agent === agent ? acct.id : undefined
   const account = picked ?? (book ? kindAccountOf(book, role, role === 'app' ? APP_RID : '') : undefined)
@@ -232,11 +273,27 @@ export function useNewChatAccount(agent: string, role: AccountRole, change: (s: 
 }
 
 /**
+ * 중앙을 처음 열 때의 에이전트 · 모델 · 노력 · 계정 (중앙 시작 · 사이드바 입력란). 에이전트는 고르지 않고 새 대화의 기본 에이전트(명세 85)를 따른다:
+ * 전에는 늘 Claude로 보이고 열려, Codex만 연결한 사람은 첫 중앙 대화를 쓸 수 없었다. body = 보낼 것: 바꾼 칸과, Claude가 아닐 때만 에이전트
+ */
+export function useCentralStart(): { settings: Settings; onSettings(s: Partial<Settings>): void; body: { agent?: AgentKind; model?: string; effort?: ChatEffort; account?: string } } {
+  const [start, setStart] = useState<{ model?: string; effort?: ChatEffort }>({})
+  const kinds = useStartKinds(), here = useAgentKinds(), agent = agentOf(useAgentPrefs()?.agent ?? readyAgent('claude-code', here) ?? 'claude-code')
+  const shown = kinds ? kindStart(kinds, 'central', agent) : undefined
+  const acc = useNewChatAccount(agent, 'central', (s) => setStart((o) => ({ ...o, ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }) })))
+  return {
+    settings: { trust: 'read', agent, model: start.model ?? shown?.model ?? (isClaude(agent) ? CLAUDE_START_MODEL : 'default'), effort: start.effort ?? shown?.effort ?? 'medium', ...acc.shown },
+    onSettings: acc.onSettings,
+    body: { ...(!isClaude(agent) && { agent }), ...start, ...(acc.picked && { account: acc.picked }) },
+  }
+}
+
+/**
  * 입력란의 계정 (12/1 피드백 「지금 어떤 대화가 어떤 계정으로 도는지는 알아야」): 이 대화가 도는 계정의 이름(name, 모델 단추에 늘 보인다)과
  * 그것이 직접 고른 것인지 설정을 따른 것인지. 계정이 하나뿐이거나 계정이 없는 에이전트(Gemini)면 undefined
  */
-export function useComposerAccount(settings: Settings, rid: string) {
-  const claude = useAgentAccounts('claude').data, codex = useAgentAccounts('codex').data
+export function useComposerAccount(settings: Settings, rid: string, onHere = false) {
+  const { here } = useAgentPlace(onHere), claude = useAgentAccounts('claude', true, here).data, codex = useAgentAccounts('codex', true, here).data
   const book = settings.agent === 'codex' ? codex : claude
   if (settings.account === undefined || !(isClaude(settings.agent) || settings.agent === 'codex') || !book || book.accounts.length < 2) return undefined
   const role = settings.accountRole ?? accountRoleOf({ rid })

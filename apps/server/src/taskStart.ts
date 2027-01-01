@@ -63,7 +63,7 @@ type ChatAt = string | { rid: string; also: string[] }
 /** 사용자가 프로젝트에서 여는 보통 새 대화와 같은 길로 연다. 제목은 작업 제목이다 */
 function openChat(chats: AgentChats | undefined, at: ChatAt, start: TaskStart, t: OpenedTask, more?: string): string {
   const live = chatsOr(chats)
-  if (!live.hasAccount(start.agent ?? 'claude-code', start.account)) throw new WorkbenchError(404, tl('고른 계정이 이 컴퓨터에 없습니다. 계정을 다시 고르세요.', 'The picked account is not on this computer. Pick one again.'))
+  live.startable(start)
   const m = firstMessage(t, more)
   const { rid, also } = typeof at === 'string' ? { rid: at, also: undefined } : at
   return live.create({ rid, text: m.shown, title: t.title, ...(also && { scope: { kind: 'project' as const, also } }), ...start }, { openedBy: { kind: 'user' } }, m.prompt).id

@@ -18,7 +18,7 @@ afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-propose-')); dirs.push(d); return d }
 
 /** calls = 부른 다른 에이전트, turns = 대화의 에이전트가 받은 말. 'fix'로 시작하는 말이면 노트를 고친다 */
-async function open(more: { agent?: 'claude-code' | 'codex'; rid?: string; room?: boolean; noReview?: boolean } = {}) {
+async function open(more: { agent?: 'claude-code' | 'codex'; rid?: string; room?: boolean; noReview?: boolean; geminiKey?: boolean } = {}) {
   const dir = tmp(), calls: string[] = [], turns: string[] = []
   const fake = async function* (input: RunInput): AsyncGenerator<RunEvent> {
     turns.push(input.prompt)
@@ -37,6 +37,7 @@ async function open(more: { agent?: 'claude-code' | 'codex'; rid?: string; room?
   const chats = new ProposeCardChats({
     dir: path.join(dir, 'chats'), runner, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {},
     ...(!more.noReview && { review: says('codex') }), others: { gemini: other('gemini'), codex: runner }, groupRoom: () => more.room !== false,
+    ...(more.geminiKey !== undefined && { geminiForNew: () => more.geminiKey! }),
   })
   const c = chats.create({ rid: more.rid ?? 'p1', text: '첫 일', ...(more.agent && { agent: more.agent }) })
   const idle = (id = c.id) => vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
@@ -134,6 +135,20 @@ describe('검토 · 토론 제안 카드', () => {
     o.propose(); o.propose({ why: '둘째' })
     expect(o.cards().map((x) => x.answer)).toEqual(['withdrawn', undefined])
     expect(o.chats.get(o.id).items.filter((x) => x.kind === 'propose' && !x.answer)).toHaveLength(1)
+  })
+
+  it('API 키 없는 Gemini CLI에는 새 검토도 토론도 제안하지 않고, 다른 에이전트로 바꾸지 않는다 (12/30)', async () => {
+    const o = await open({ geminiKey: false })
+    for (const b of [{ by: ['gemini'] }, { what: 'debate', question: '맞나?', by: ['codex', 'gemini'] }] as const) expect(o.propose({ ...b, by: [...b.by] })).toMatchObject({ say: expect.stringContaining('Gemini API key') })
+    expect(o.cards()).toEqual([])
+    const keyed = await open({ geminiKey: true })
+    expect(keyed.propose({ by: ['gemini'] }).card).toBeTruthy()
+  })
+
+  it('토론이 꺼진 앱에서도 제안한 검토는 끝까지 된다 (C12)', async () => {
+    const o = await open({ room: false })
+    o.propose(); o.answer('start')
+    await vi.waitFor(() => expect(o.of('review').map((r) => r.text)).toEqual(['판정: 맞음 — 됨']))
   })
 
   it('토론이 꺼진 앱에서는 토론을 제안하지 못하고 검토는 된다 (C12). 없는 에이전트와 보관한 대화는 까닭을 알린다', async () => {

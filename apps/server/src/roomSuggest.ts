@@ -12,7 +12,7 @@ export const SUGGEST_GUIDE = [
   `You may suggest an improvement to this app (a bug, a missing feature, a confusing screen) when the user asks for one or when it matters to the question. Put each suggestion at the end of your answer in a block of exactly this form, in the user's language:`,
   `\`\`\`${FENCE}`,
   `kind: ${FEEDBACK_CARD_KINDS.join(' | ')}`,
-  'target: <the screen and part, for example 중앙 대화 › 방 사람 줄>',
+  'target: <the screen and part, for example 중앙 대화 › 입력란>',
   'text: <what is wrong or needed; it may take several lines>',
   '```',
   'The app turns the block into a card and only the user can file it, so never say that it was filed. At most two blocks. Do not write a block when you have nothing to suggest.',

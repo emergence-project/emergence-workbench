@@ -2,7 +2,7 @@
  * 앱 문서에서 사용자가 고치고 승인하고 답할 때 글을 바꾸는 함수 (명세 133 PR 5). 글을 받아 글을 돌려준다: 파일 · git · 네트워크를 쓰지 않는다.
  * 건드리지 않은 줄은 바이트까지 그대로다. 줄 끝(CRLF)도 그 글의 것을 따른다. 서버(appDocsWrite.ts)와 화면이 함께 쓴다.
  */
-import { approvalLine, APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, specSection, unfenced, type SpecDoc } from './spec-doc.mjs'
+import { approvalLine, APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, specSection, TALK_SET, unfenced, type SpecDoc } from './spec-doc.mjs'
 import { readTodo, TODO_FILE } from './dev-status.mjs'
 import { foldPath, protectedPaths } from './chat-protected.js'
 import { askRulesFor, denyWritePaths, FIXED_PROTECTED, okProtectedPath, protectedGroups } from './protected-edit.js'
@@ -106,8 +106,16 @@ export function mergeDoc(base: string, mine: string, theirs: string): { text: st
   return { text: out.join('\n'), missed }
 }
 
+const SET_LINE = new RegExp(`^- (Q\\d+)\\. ${TALK_SET} \\(\\d{4}-\\d{2}-\\d{2}\\)$`), RESULT_LINE = /^[-*][ \t]+(?:\*\*)?(Q\d+)\..*\(\d{4}-\d{2}-\d{2}\)$/
+/** 앱이 새로 적은 「정함」 줄을 맡은 대화가 결과의 문장으로 바꾼 것은 그 줄을 넣은 것이다: 그 물음의 줄을 앱이 적은 줄로 읽는다 */
+function resultsAsSet(base: string, mine: string, now: string): string {
+  const had = new Set(base.split('\n').map((l) => l.trim())), set = new Map(mine.split('\n').flatMap((l) => { const id = SET_LINE.exec(l.trim())?.[1]; return id && !had.has(l.trim()) ? [[id, l] as const] : [] }))
+  // 고치기 전부터 있던 결과의 줄은 새로 옮긴 것이 아니다 (답을 바꾼 때)
+  return set.size ? now.split('\n').map((l) => (had.has(l.trim()) ? l : set.get(RESULT_LINE.exec(l.trimEnd())?.[1] ?? '') ?? l)).join('\n') : now
+}
 /** base → mine으로 바꾼 것이 now에 들어 있는가: 더한 줄이 있고 뺀 줄이 없다. 다른 줄이 함께 바뀌었어도 된다 */
-export function hasChange(base: string, mine: string, now: string): boolean {
+export function hasChange(base: string, mine: string, theirs: string): boolean {
+  const now = resultsAsSet(base, mine, theirs)
   const count = (t: string) => { const m = new Map<string, number>(); for (const l of t.split('\n')) { const k = l.trim(); if (k) m.set(k, (m.get(k) ?? 0) + 1) } return m }
   const a = count(base), b = count(mine), c = count(now), of = (m: Map<string, number>, l: string) => m.get(l) ?? 0
   const lines = [...new Set([...a.keys(), ...b.keys()])].filter((l) => of(a, l) !== of(b, l))
@@ -214,8 +222,8 @@ export function compareDoc(text: string, line: string): string {
   })!
 }
 
-/** 물음 하나 아래에 답을 적는다. 이미 답했거나 물음이 없으면 null. id = Q1, 번호 없는 물음(「승인할 내용」의 「정할 것」)은 Q */
-function answerIn(seen: string[], raw: string[], from: number, to: number, id: string, words: string): boolean {
+/** 물음 하나 아래에 답을 적는다. 이미 답했거나 물음이 없으면 null. id = Q1, 번호 없는 물음(「승인할 내용」의 「정할 것」)은 Q. was = 바꿀 답: 지금 적힌 답과 글자까지 같을 때만 그 줄을 바꾼다 */
+function answerIn(seen: string[], raw: string[], from: number, to: number, id: string, words: string, was?: string): boolean {
   const q = id === 'Q' ? /^(\s*)[-*][ \t]+\*\*정할 것\.\*\*/ : new RegExp(`^(\\s*)[-*][ \\t]+(?:\\*\\*)?${id}\\.`)
   const at = seen.findIndex((l, i) => i >= from && i < to && q.test(l))
   if (at < 0) return false
@@ -225,9 +233,15 @@ function answerIn(seen: string[], raw: string[], from: number, to: number, id: s
     const l = seen[end]!
     if (!l.trim()) continue
     if (/^\s*/.exec(l)![0].length <= pad.length) break
-    if (/^\s+[-*][ \t]+답:[ \t]*\S/.test(l)) return false
+    const old = /^\s+[-*][ \t]+답:[ \t]*(\S.*)$/.exec(l)?.[1]
+    if (old !== undefined) {
+      if (was === undefined || old.trim() !== was) return false
+      raw[end] = `${pad}  - 답: ${words}`
+      return true
+    }
     last = end
   }
+  if (was !== undefined) return false
   raw.splice(last + 1, 0, `${pad}  - 답: ${words}`)
   return true
 }
@@ -247,12 +261,12 @@ const rangesOf = (seen: string[], name: string): [number, number][] => {
   return [[at, end < 0 ? seen.length : end]]
 }
 /** 명세 · 목표의 물음에 답을 적는다. 두 칸에 같은 번호의 물음이 있으면 어느 것의 답인지 몰라 null이다 */
-export const answerSpec = (text: string, id: string, day: string, words: string): string | null => edit(text, (seen, raw) => {
+export const answerSpec = (text: string, id: string, day: string, words: string, was?: string): string | null => edit(text, (seen, raw) => {
   if (!/^Q\d*$/.test(id)) return false
   const report = isReport(seen), parts = rangesOf(seen, id === 'Q' && !report ? '내가 읽을 것' : '정할 것'), said = `${day} · ${oneLineWords(words)}`
-  if (report && id === 'Q') return answerPart(seen, raw, parts, said)
+  if (report && id === 'Q') return was === undefined && answerPart(seen, raw, parts, said)
   const own = report ? parts.filter(([a, b]) => seen.slice(a, b).some((l) => new RegExp(`^[-*][ \\t]+(?:\\*\\*)?${id}\\.`).test(l))) : parts
-  return own.length === 1 && answerIn(seen, raw, own[0]![0], own[0]![1], id, said)
+  return own.length === 1 && answerIn(seen, raw, own[0]![0], own[0]![1], id, said, was)
 })
 
 // ---------- 할 일 파일 ----------

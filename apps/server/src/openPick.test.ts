@@ -35,6 +35,11 @@ describe('chat_open에 적은 이름을 확인한다', () => {
     await expect(checkPick({ agent: 'x-none' }, host())).rejects.toThrow(/claude-code, codex/)
     await expect(checkPick({ agent: 'gemini' }, host())).rejects.toThrow(/로그인하지 않아|not signed in/)
   })
+  it('API 키 없는 Gemini CLI로는 로그인했어도 새 대화를 열지 않고, 다른 에이전트로 바꾸지도 않는다 (12/30)', async () => {
+    const keyless = () => agents().map((a) => (a.id === 'gemini' ? { ...a, login: true, existingOnly: true as const } : a))
+    await expect(checkPick({ agent: 'gemini' }, host({ agents: keyless }))).rejects.toThrow(/API (키|key).*claude-code, codex$/)
+    expect(await checkPick({ agent: 'gemini' }, host({ agents: () => agents().map((a) => ({ ...a, login: true })) }))).toEqual({ agent: 'gemini' })
+  })
   it('노력: 모델이 받는 것만. 모델을 비우면 설정이 정한 모델로 본다. Codex에는 따로 없다', async () => {
     await expect(checkPick({ model: 'haiku', effort: 'high' }, host())).rejects.toThrow(/haiku.*low/)
     await expect(checkPick({ effort: 'high' }, host({ startModel: () => 'haiku' }))).rejects.toThrow(/haiku/)

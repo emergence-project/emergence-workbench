@@ -1,3 +1,4 @@
+import { ReplyQuestions } from './ReplyQuestions'
 import { useOpenMain } from './projectMain'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -21,9 +22,10 @@ import { ChatLinksBody, useChatLinks } from './RelatedLinks'
 import { ChatRecords, useChatRecords } from './ChatRecords'
 import { ChatBasic, ChatUsage, ChatViewRail, usePaneTab } from './AgentChatInfo'
 import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
-import { blockKeys, chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
+import { isAgentStep, type Step } from './WorkLog'
 import { ChatWorking } from './ChatWorking'
-import { chatFold } from './talkFold'
+import { useChatRows } from './ChatRows'
+import { rowChat, useSame } from './rowChat'
 import { OlderToggle, PastHead } from './OlderToggle'
 import { useChatPlace } from './chatPlace'
 import { usePastItems } from './usePastItems'
@@ -39,23 +41,21 @@ import { ChatPlaceChip, useChatHere } from './ChatHere'
 import { CloudCard, putWhenShown } from './CloudChat'
 import { cloudLine, cloudName } from './cloudName'
 import { queuedHint } from './queuedHint'
-import { accountRoleOf, chatIsolated, useAgentPrefs, useChatSettings, useNewChatAccount } from './AgentPick'
-import { isClaude } from './agentKind'
+import { accountRoleOf, chatIsolated, useAgentKinds, useAgentPlace, useAgentPrefs, useChatSettings, useNewChatAccount } from './AgentPick'
+import { agentOf, isClaude } from './agentKind'
+import { holdNew } from './agentTrouble'
 import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
 import { CENTRAL_PAGE, CentralStart } from './CentralChat'
 import { SideChatList } from './SideChatList'
 import type { Seen } from './sideChats'
-import { hostWhoAt, RoomManage, RoomStrip, useComposerDebate, useComposerRoom, VerdictLog } from './CentralRoom'
+import { RoomManage, useComposerDebate, useComposerRoom, VerdictLog } from './CentralRoom'
 import { DebatePanel, DebateStrip, debateComposer } from './Debate'
 import { APP_HINT, ChatQuoteMenu, Composer, CUSTOM_NAME, sideQuestion, TRUST_NAME, type Fill, type Settings } from './ChatComposer'
 import { useKeepClaim } from './ChatQuote'
 import { settingsOf, trustOf } from './chatTrust'
 export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName, useChatList, chatTitles, useChat, useProjects, projectName, rank, ChatLine, useBulkChats, notifyOn, setNotifyOn, notifyPermission, inDesktopWindow, askNotify, notifyWhy, useAgentNotify, AgentRailCount } from './AgentChatParts'
 import { isLive, useChatList, useChat, useProjects, ChatLine, askNotify } from './AgentChatParts'
-import { TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
-import { AnswerView } from './AgentAnswer'
-import { StoppedView } from './AgentStopped'
-import { TurnThread } from './AgentTurnEdits'
+import { TodoBar, ChatHead, QueuedBar } from './AgentChatItems'
 import { appFilesRid } from './appFiles'
 import { RepoPathContext } from './repoPaths'
 import { ChatViewContext } from './PictureChat'
@@ -65,7 +65,6 @@ import { ChatOpenHost } from './ChatOpenHost'
 import { LongBand, OldCentralBar } from './CentralFresh'
 import { LibraryPushBar } from './LibraryPushBar'
 import { AskDock } from './AgentAskDock'
-import { HandedCard } from './TaskHandOver'
 import { PlaceMark } from './PlaceMark'
 import { EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
@@ -84,13 +83,16 @@ import { useNarrow } from './phoneLayout'
  */
 
 export { effortsOf, fitEffort, modelName } from './AgentPick'
-import { docAttach, type AutoDoc } from './ChatChips'
+import { docAttach, newChatAttach, type AutoDoc } from './ChatChips'
 export { AGENT_OPEN, sendToAgent } from './ChatChips'
 export { CENTRAL_PAGE } from './CentralChat'
 
 /** 대화 하나: 머리, 주고받은 줄, 입력란 위의 할 일 · 다음에 보냄, 입력란 (auto = 지금 보는 노트) */
-export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at, shown }: {
+export function ChatView({ id, guideSend, auto, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at, shown, attachElsewhere }: {
   id: string
+  /** 이 대화에 보낸 첨부를 받지 않는다: 첨부가 여는 오른쪽 사이드바의 같은 대화가 받는다 (피드백 보고서 아래의 대화) */
+  attachElsewhere?: boolean
+  guideSend?(m: ChatMessageBody): Promise<boolean>
   auto?: Attach
   head?: boolean
   /** 화면에 보이는가 (없으면 보인다): 뒤에 있는 탭의 대화는 false */
@@ -132,23 +134,16 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   useEffect(() => { setOver({}); setUnfolded(false) }, [id])
   useEffect(() => { if (fillIn) setFill(fillIn) }, [fillIn?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   const central = useComposerRoom(chat?.rid === CENTRAL_RID), debate = useComposerDebate(!!chat && chat.rid !== CENTRAL_RID && !chat.debate && !chat.archived), room = central ?? debate
-  // 줄들은 대화 내용이 바뀔 때만 다시 그린다. 쓰는 중인 글(agent-draft)은 몇 번이고 오는데, 그때마다 긴 대화의 모든 줄(마크다운 · 수식)을 다시 그리면 화면이 무거워진다
+  // 줄들은 보이는 것이 바뀐 줄만 다시 그린다 (ChatRows.tsx). 줄에 넘기는 함수는 대화를 보는 동안 같은 것이어야 한다
   const act = useRef<{ rewind(point: string): void; changes?(): void }>({ rewind: () => undefined })
-  const view = useMemo(() => {
-    if (!chat || !items) return null
-    const { blocks, log } = chatLog(items, chat.rid === APP_RID, isLive(chat.state))
-    const onChanges = onPane ? () => act.current.changes?.() : undefined
-    const keys = blockKeys(blocks, log)
-    return { ...chatFold(blocks), lines: blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={keys[i]} from={b.from} to={b.to} log={log} />
-      : b.kind === 'answer' ? <AnswerView key={keys[i]} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} onChanges={onChanges} /> : b.kind === 'edits' ? <li key={keys[i]}><TurnThread chat={chat} work={b} onChanges={onChanges} /></li>
-      : b.kind === 'stopped' ? <StoppedView key={keys[i]} chat={chat} b={b} log={log} onChanges={onChanges} /> : <Fragment key={keys[i]}>
-        <ItemView chat={chat} it={b.item} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} docked={!chat.machine} onError={setFail} onChanges={onChanges} onRewind={(p) => act.current.rewind(p)} onPass={(text) => setFill({ text, n: Date.now() })} />
-        {b.item.kind === 'user' && b.item.task && <HandedCard rid={chat.rid} task={b.item.task} />}
-      </Fragment>) }
-  }, [id, items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
+  const row = useSame(chat && rowChat(chat)), hasPane = !!onPane
+  const acts = useMemo(() => ({ onChanges: hasPane ? () => act.current.changes?.() : undefined, onRewind: (p: string) => act.current.rewind(p), onPass: (text: string) => setFill({ text, n: Date.now() }) }), [hasPane])
+  const view = useChatRows(row, items, { onError: setFail, ...acts })
   // 열면 마지막으로 보던 자리에서 (chatPlace.ts). at이 있으면 그 그림 링크가 있던 줄을, 「수정 검토」의 댓글에서 왔으면 그 댓글 줄을 가운데에
   const said = useCommentSpot(id)
   const { behind, onScroll, toEnd } = useChatPlace(listRef, { id, lines: view, changed, again: said?.n, aim: said ? (el) => commentLine(el, said.comment) : at ? (el) => [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li') : undefined })
+  // 글 속 파일 경로를 찾을 곳. 중앙은 여러 프로젝트를 다뤄 어느 저장소의 경로인지 알 수 없다
+  const files = useSame(!chat || chat.rid === CENTRAL_RID ? null : { rid: chat.rid === APP_RID ? appFilesRid(chat) : chat.rid })
   if (!chat) return <EmptyBox center>{error ? error.message : t('불러오는 중…', 'Loading…')}</EmptyBox>
   const live = isLive(chat.state)
   const settings: Settings = { ...(chatIsolated(chat, prefs) && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
@@ -173,6 +168,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
     setFail(null)
     askNotify()
     // 곁 질문: 에이전트에게 보내지 않고 작은 모델이 따로 답한다
+    if (guideSend) return guideSend(m)
     const side = sideQuestion(m.text)
     client.setQueryData(qk.agentChat(id), await (isReviewCommand(m.text) ? agentChatsApi.review(id) : side ? agentChatsApi.side(id, side) : agentChatsApi.send(id, m)))
     onSent?.()
@@ -210,11 +206,9 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const openChanges = onChanges ?? (onPane ? () => { if (!pane) onPane() } : undefined)
   const working = chat.state === 'running' && <ChatWorking key={chat.id} chat={chat} />
   act.current = { rewind: (p) => void rewind(p), changes: openChanges }
-  // 글 속 파일 경로를 찾을 곳. 중앙은 여러 프로젝트를 다뤄 어느 저장소의 경로인지 알 수 없다
-  const files = chat.rid === CENTRAL_RID ? null : { rid: chat.rid === APP_RID ? appFilesRid(chat) : chat.rid }
   return (
     <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={files}><ChatViewContext.Provider value={ChatView}><ChatOpenHost chat={chat.id}><div className="ac-chat" data-ui="에이전트 대화">
-      {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && chat.rid === CENTRAL_RID && <RoomStrip />}{head && <DebateStrip chat={chat} />}
+      {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && <DebateStrip chat={chat} />}
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
         {!(fold && !unfolded && view?.older) && <PastHead chat={chat} open={past} error={pastError} onToggle={togglePast} />}
         {fold && !!view?.older && <OlderToggle n={view.older} open={unfolded} onToggle={() => setUnfolded((v) => !v)} />}
@@ -232,9 +226,12 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
         {chat.rid === LIBRARY_RID && <LibraryPushBar key={`library-${chat.id}`} chat={chat} />}
         {working}
-        <Composer rid={chat.rid} keep={chat.id} upTo={{ chat: chat.id }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
+        <ReplyQuestions chat={chat} send={send}>
+        <Composer actionChat={prefs && prefs.nextActions !== false && !guideSend && !cloud ? chat : undefined}
+          rid={chat.rid} keep={chat.id} attachElsewhere={attachElsewhere} upTo={{ chat: chat.id, here: !!chat.local }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           cloud={!!cloud} placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && !cloud && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
+        </ReplyQuestions>
       </div>}
     </div></ChatOpenHost></ChatViewContext.Provider></RepoPathContext.Provider></AppLinkProvider>
   )
@@ -265,9 +262,10 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const target = app && apps.some((a) => a.id === appPick) ? appPick : ''
   // 고른 프로젝트만 고치고 다른 프로젝트 · 개념노트는 읽기만 (11/19 사용자 결정, '전체' 범위는 없앰). 함께 고칠 프로젝트는 also
   const [also, setAlso] = useState(() => store.get<string[]>('rw-agent-also', [], strings))
-  const here = useChatHere(), [settings, change, picked] = useChatSettings(app ? 'app' : 'project', here.here), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change)
+  const here = useChatHere(), [settings, change, picked] = useChatSettings(app ? 'app' : 'project', here.here, undefined, app ? undefined : projects?.find((p) => p.id === rid)?.chat), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change, here.here)
   const more = fixed || app ? [] : also.filter((r) => r !== rid && projects?.some((p) => p.id === r)), scope: ChatScope = app ? { kind: 'app', ...(target && { app: target }) } : { kind: 'project', ...(more.length && { also: more }) }
   const cloudOk = app && !target // 클라우드에는 이 앱의 대화만 맡긴다 (명세 154)
+  const kinds = useAgentKinds(here.here), { server } = useAgentPlace(here.here), hold = cloudOk && here.cloud ? undefined : holdNew(kinds, agentOf(settings.agent), server)
   const start = async (m: ChatMessageBody) => {
     if (!rid) return false
     askNotify()
@@ -286,7 +284,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const lead = <>{before}{!fixed && <ProjectPick picked={rid ? [rid, ...more] : []} projects={projects ?? []} appOk={appOk} apps={apps} appTarget={target} onAppTarget={(id) => { setAppPick(id); store.set('rw-agent-app', id) }} onPick={([r = '', ...rest]) => { setPick(r); store.set('rw-agent-project', r); setAlso(rest); store.set('rw-agent-also', rest) }} />}</>
   return (
     <div className="ac-new" data-ui="새 대화">
-      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && docAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} upTo={{ here: here.here }} cloud={cloudOk && !!here.cloud} place={<ChatPlaceChip h={here} cloudOk={cloudOk} />}
+      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && newChatAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} upTo={{ here: here.here }} hold={hold} cloud={cloudOk && !!here.cloud} place={<ChatPlaceChip h={here} cloudOk={cloudOk} />}
         placeholder={app ? t('고칠 것을 쓰세요 · 파일 붙여넣기', 'What should change in the app? · paste files') : t('맡길 일을 쓰세요 · / 명령 · @ 노트 붙이기 · 파일 붙여넣기', 'What should the agent do? · / commands · @ attach · paste files')} />}
       {app && <AppFixHint name={target && (apps.find((a) => a.id === target)?.name ?? target)} />}
     </div>
@@ -303,7 +301,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const setPerm = (v: boolean) => { setPermOpen(v); store.set(PERM_OPEN_KEY, v) }
   const chat = useChat(id).data
   const links = useChatLinks(chat, tab === 'links'), feedback = useChatFeedback(chat, tab === 'links'), records = useChatRecords(tab === 'records' ? chat : undefined)
-  const reviewers = useReviewers(chat?.agent)
+  const reviewers = useReviewers(chat?.agent, !!chat?.local)
   const work = useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
   if (!chat) return null
   const others = (work?.chats ?? []).filter((c) => c.id !== chat.id && c.rid === chat.rid && c.claims.length)
@@ -317,7 +315,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   return (
     <WorkAside>
       <SideName name={<>{PANE_NAME[tab]}{(links ?? feedback ?? records) && <span className="rs-name-n">{(links ?? feedback ?? records)!.count}</span>}</>} />
-      {tab === 'links' ? feedback ? <ChatFeedback chat={chat} links={feedback} /> : links && <ChatLinksBody chat={chat} links={links} /> : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <VerdictLog />
+      {tab === 'links' ? feedback ? <ChatFeedback chat={chat} links={feedback} /> : links && <ChatLinksBody chat={chat} links={links} /> : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <><RoomManage chat={chat} /><VerdictLog /></> : tab === 'debate' ? <DebatePanel chat={chat} />
         : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
             {hasEdits && !chat.machine && <Changes key={chat.id} chat={chat} onSaved={onSaved} />}
@@ -326,10 +324,10 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
             {canReview && <section data-ui="변경사항 검토"><h3>{t('검토', 'Review')}</h3><ReviewPane chat={chat} onError={onSaved} /></section>}
           </>)
           : <>
-      {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 참가와 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트.
-          참가와 권한은 대화 종류마다: 중앙은 방 사람과 권한 · 초대, 토론은 참가 에이전트와 토론 설정 (3절 안 C) */}
+      {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 이 대화의 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트.
+          확장의 참가와 권한은 확장 칸에 있다: 토론은 「토론」 (12/29 사용자 결정), 중앙은 「단체방 · 토론」 (12/31 사용자 결정) */}
       <ChatBasic chat={chat} />
-      {central ? <RoomManage chat={chat} /> : debate ? <DebatePanel chat={chat} /> : cloudLine(chat) === null && <>
+      {!central && !debate && cloudLine(chat) === null && <>
       {/* 권한은 이름 한 줄만, 토글은 「상세 보기」로 펼쳐서 (10/28 21:19 수정 요청) */}
       <section data-ui="이 대화의 허락">
         <h3>{t('이 대화의 권한', 'Permissions here')}</h3>
@@ -469,7 +467,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
 }
 
 /** 패널 안의 대화: 둘째 줄(제목 · 묶음 · 상태 · ⋯)과 대화. 목록으로 가기는 머리줄의 대화 목록 버튼이나 onBack(머리줄이 없는 곳). 바뀐 곳은 에이전트 화면에서 */
-export function PanelChat({ id, auto, onBack, onDeleted, onSaved, tools, recordTarget }: { id: string; auto?: Attach; onBack?(): void; onDeleted(): void; onSaved(m: string): void; tools?: ReactNode; recordTarget?: { target: string; title: string; source?: string } }) {
+export function PanelChat({ id, guideSend, auto, onBack, onDeleted, onSaved, tools, recordTarget }: { id: string; guideSend?(m: ChatMessageBody): Promise<boolean>; auto?: Attach; onBack?(): void; onDeleted(): void; onSaved(m: string): void; tools?: ReactNode; recordTarget?: { target: string; title: string; source?: string } }) {
   const chat = useChat(id).data
   const [fail, setFail] = useState<string | null>(null)
   const [drafting, setDrafting] = useState(false)
@@ -487,7 +485,7 @@ export function PanelChat({ id, auto, onBack, onDeleted, onSaved, tools, recordT
       {chat && <ChatHead chat={chat} compact onBack={onBack} tools={tools} onRecord={keep} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}
       {drafting && <div className="muted ac-hint" role="status">{t('기록 초안을 쓰는 중…', 'Writing a record draft…')}</div>}
       {fail && <div className="error-text ac-hint">{fail}</div>}
-      <ChatView id={id} auto={auto} head={false} onDeleted={onDeleted} onSaved={onSaved} />
+      <ChatView id={id} guideSend={guideSend} auto={auto} head={false} onDeleted={onDeleted} onSaved={onSaved} />
     </div>
   )
 }

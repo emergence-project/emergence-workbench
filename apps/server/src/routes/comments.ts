@@ -7,7 +7,8 @@ import { repeat } from '../scheduler.js'
 import { fixPrompt } from '../recordFix.js'
 import { archivePlan, tidyHint } from '../recordArchive.js'
 import * as C from '@rw/core/contract/comments'
-import { calledAgent, LIBRARY_RID, memoWaits } from '@rw/core'
+import { calledRecordAgent } from '../acpCustom.js'
+import { LIBRARY_RID, memoWaits } from '@rw/core'
 import { agentAnswers, knownOrigin, originChat, originMessage } from '../recordOrigin.js'
 import { parseBody, replies } from '../contract.js'
 import { forgetRecordsOutside } from '../commentsRead.js'
@@ -63,7 +64,7 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   app.post<{ Params: { rid: string; target: string } }>('/api/researches/:rid/comments/:target', replies(C.CommentAdded), async (req): Promise<C.CommentAdded> => {
     const body = parseBody(C.NewCommentBody, req.body)
     // 메모에 @로 에이전트를 부르면 질문이 되고, 설정의 「질문 처리」와 상관없이 바로 넘긴다 (11/21 안 A3). 부르지 않은 메모는 그대로 남는다
-    const called = (body.kind === '자동' || body.kind === '메모') && !body.by && !!calledAgent(body.text)
+    const called = (body.kind === '자동' || body.kind === '메모') && !body.by && !!calledRecordAgent(ctx.registry.configDir, body.text)
     const added = addComment(recordsRoot(req.params.rid), req.params.target, called ? { ...body, kind: '질문' } : body)
     if (called) enqueue(req.params.rid, req.params.target, added.entry.id)
     else if (isAgentKind(added.entry.kind)) instantFor(req.params.rid, req.params.target)
@@ -120,7 +121,7 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
       const source = commentSourceFile(root, f)
       const pdf = libraryPdf(rid, f)
       const last = q.answers.at(-1)
-      const called = calledAgent(q.body ?? '')
+      const called = calledRecordAgent(ctx.registry.configDir, q.body ?? '')
       chats.forRecord(rid, { target, id }, {
         kind: q.kind === '지시' ? '지시' : '질문',
         title: (memo && last?.body || q.body || q.quote || f.title).split('\n')[0]!.slice(0, 60),
@@ -252,7 +253,7 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
     }
     // @로 부른 기록에 이어 쓰면 설정과 상관없이 바로 넘긴다 (11/21 안 A3)
     // 이 기록을 맡은 대화가 이미 있으면 그 대화가 잇는다: 설정은 새 기록을 누가 언제 맡는지만 정한다 (12/28)
-    if (calledAgent(q?.body ?? '') || ctx.agentChats?.recordChat(rid, target, id)) enqueue(rid, target, id)
+    if (calledRecordAgent(ctx.registry.configDir, q?.body ?? '') || ctx.agentChats?.recordChat(rid, target, id)) enqueue(rid, target, id)
     instantFor(rid, target)
     return f
   })

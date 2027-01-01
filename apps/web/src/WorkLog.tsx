@@ -19,7 +19,9 @@ export type ResultItem = Extract<ChatItem, { kind: 'result' }>
  * 로그 한 줄: 이어진 도구 묶음 하나(until = 다음 줄의 시각, 얼마나 일했는지), 생각 하나, 또는 앞 줄이 없는 중간 보고 하나. n은 1부터.
  * notes = 그 줄 뒤에 온 중간 보고 (끝난 차례에서 마지막 도구 앞의 에이전트 글, 12/2 시안 E 「말풍선 하나」)
  */
-export type LogEntry = { n: number; at: string; notes?: TextItem[] } & ({ kind: 'steps'; items: Step[]; until?: string } | { kind: 'think'; item: Think } | { kind: 'note' })
+export type LogEntry = { n: number; at: string; notes?: TextItem[] } & ({ kind: 'steps'; items: Step[]; until?: string } | { kind: 'think'; item: Think; /** 아직 답하지 않은 문제가 있는 차례의 생각: 정답이 들어 있을 수 있어 답한 뒤에 보인다 (명세 176) */ held?: true } | { kind: 'note' })
+/** 부품으로 조립한 카드 (명세 176): 끝난 차례에서는 그 차례의 답 말풍선 안에 든다 */
+export type ScreenItem = Extract<ChatItem, { kind: 'screen' }>
 export type EditItem = Extract<ChatItem, { kind: 'edit' }>
 /** 한 차례에 고친 파일 하나 (여러 번 고쳤으면 합친 것) */
 export type TurnEdit = { file: string; added: number; removed: number }
@@ -29,7 +31,7 @@ export type TurnNote = { kind: 'note'; file: string; rid?: string } | { kind: 'c
 type TurnWork = { edits?: TurnEdit[]; notes?: TurnNote[] }
 /** 대화 본문의 줄: 과정(로그 from..to 번), 끝난 차례의 답 말풍선(마지막 도구 뒤의 글 모두 + 차례 끝 줄 + 고친 것), 답 없이 끝난 차례의 고친 것, 끊긴 차례의 안내 말풍선(stopped: 끊기기 전 과정 + 안내 + 고친 파일), 그 밖의 한 줄 */
 export type Block = { kind: 'proc'; from: number; to: number }
-  | { kind: 'answer'; item: TextItem; texts: TextItem[]; result?: ResultItem } & TurnWork
+  | { kind: 'answer'; item: TextItem; texts: TextItem[]; screens?: ScreenItem[]; result?: ResultItem } & TurnWork
   | { kind: 'edits' } & TurnWork
   | { kind: 'stopped'; notices: Notice[]; proc?: { from: number; to: number }; edits?: TurnEdit[] }
   | { kind: 'one'; item: Exclude<ChatItem, { kind: 'step' | 'think' }> }
@@ -115,6 +117,19 @@ function stoppedTurns(items: ChatItem[], live: boolean): Map<number, Notice[]> {
   return stops
 }
 
+/** 답하지 않은 문제가 든 차례의 생각들 */
+function heldThoughts(items: ChatItem[]): Set<ChatItem> {
+  const out = new Set<ChatItem>()
+  let turn: ChatItem[] = []
+  const end = () => {
+    if (turn.some((x) => x.kind === 'screen' && x.pages.some((p) => p.quiz && p.quiz.mine === undefined))) for (const x of turn) if (x.kind === 'think') out.add(x)
+    turn = []
+  }
+  for (const x of items) { if (x.kind === 'user' && !x.queued && !x.mid) end(); turn.push(x) }
+  end()
+  return out
+}
+
 /**
  * 대화 줄을 본문(blocks)과 작업 로그(log)로 나눈다. 할 일 줄 · 기다리는 지시는 입력란 위에 따로 보이므로 둘 다에서 뺀다.
  * foldEdits(앱 고치기 대화, 12/26 사용자 결정): 끝난 차례의 고친 파일 줄을 본문에서 빼어 그 차례의 답 아래 「ㄴ 변경사항 n」 하나로 모은다.
@@ -131,6 +146,7 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
   const cut = new Set<ChatItem>([...stops.values()].flat())
   const lastEnd = Math.max(items.map((x) => x.kind).lastIndexOf('result'), ...stops.keys())
   const refused = new Set(items.flatMap((x) => (x.kind === 'blocked' && x.call ? [x.call] : [])))
+  const held = heldThoughts(items)
   let edits: EditItem[] = []
   let from = 0
   /** items[from, end)의 차례가 고친 것을 꺼낸다 */
@@ -140,6 +156,8 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
     return files.length ? { edits: files } : notes.length ? { notes } : undefined
   }
   let answer: Extract<Block, { kind: 'answer' }> | null = null
+  // 답 앞에 놓인 카드는 답이 나올 때까지 제자리에 두었다가, 답이 나오면 그 말풍선으로 옮긴다
+  let screens: Extract<Block, { kind: 'one' }>[] = []
   const close = (at: string) => { const last = log[log.length - 1]; if (last?.kind === 'steps' && !last.until) last.until = at }
   const stop = (end: number) => {
     const notices = stops.get(end)
@@ -168,7 +186,7 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
       } else if (it.kind === 'step' && inProc && lastLog?.kind === 'steps' && !lastLog.notes?.length) { lastLog.items.push(it); continue }
       else close(it.at)
       const n = log.length + 1
-      log.push(it.kind === 'step' ? { n, at: it.at, kind: 'steps', items: [it] } : it.kind === 'think' ? { n, at: it.at, kind: 'think', item: it } : it.kind === 'text' ? { n, at: it.at, kind: 'note', notes: [it] } : { n, at: it.at, kind: 'note' })
+      log.push(it.kind === 'step' ? { n, at: it.at, kind: 'steps', items: [it] } : it.kind === 'think' ? { n, at: it.at, kind: 'think', item: it, ...(held.has(it) && { held: true as const }) } : it.kind === 'text' ? { n, at: it.at, kind: 'note', notes: [it] } : { n, at: it.at, kind: 'note' })
       if (inProc) lastBlock.to = n
       else blocks.push({ kind: 'proc', from: n, to: n })
       continue
@@ -176,14 +194,23 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
     close(it.at)
     if (it.kind === 'text' && role === 'answer') {
       if (answer) answer.texts.push(it)
-      else { answer = { kind: 'answer', item: it, texts: [it] }; blocks.push(answer) }
+      else {
+        const inside = screens.flatMap((b) => (b.item.kind === 'screen' ? [b.item] : []))
+        for (const b of screens) blocks.splice(blocks.indexOf(b), 1)
+        screens = []
+        answer = { kind: 'answer', item: it, texts: [it], ...(inside.length && { screens: inside }) }
+        blocks.push(answer)
+      }
       continue
     }
     // 차례 끝 줄은 그 차례의 답 말풍선 아래 한 줄로 합친다 (답이 없는 차례는 지금처럼 따로)
     const work = it.kind === 'result' ? take(i) : undefined
     if (it.kind === 'result' && answer) { answer.result = it; Object.assign(answer, work); answer = null; continue }
-    if (it.kind === 'result' || (it.kind === 'user' && !it.auto)) answer = null
-    blocks.push({ kind: 'one', item: it })
+    if (it.kind === 'result' || (it.kind === 'user' && !it.auto)) { answer = null; screens = [] }
+    if (it.kind === 'screen' && answer) { (answer.screens ??= []).push(it); continue }
+    const one: Extract<Block, { kind: 'one' }> = { kind: 'one', item: it }
+    if (it.kind === 'screen') screens.push(one)
+    blocks.push(one)
     if (work) blocks.push({ kind: 'edits', ...work })
   }
   stop(items.length)
@@ -272,6 +299,8 @@ function NoteLine({ it }: { it: TextItem }) {
   )
 }
 
+const HELD = () => t('문제에 답하면 보입니다', 'Shown after you answer the questions')
+
 /** 로그 한 줄: 시각 · 번호(누르면 대화의 그 자리로) · 요약(누르면 펼침). 접힌 도구 묶음은 마지막 도구를 옅게 한 줄, 그 뒤 중간 보고 */
 export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open: boolean; onToggle(): void; hit?: boolean; onBack?(): void }) {
   const last = e.kind === 'steps' ? e.items[e.items.length - 1] : undefined
@@ -287,8 +316,8 @@ export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open:
           : e.kind === 'think' ? <TextButton sm className="ac-steps-toggle" data-ui="에이전트 생각" aria-expanded={open} onClick={onToggle}>{t('생각', 'Thinking')} {open ? '▾' : '›'}</TextButton> : null}
       </div>
       {!open && last && <div className="ac-log-hint"><ToolName tool={last.tool} /><span className="ac-sum" title={last.summary}>{last.summary}</span></div>}
-      {!open && e.kind === 'think' && <div className="ac-log-hint"><span className="ac-sum">{firstLine(e.item.text)}</span></div>}
-      {open && (e.kind === 'steps' ? <div className="ac-log-body">{e.items.map((s, i) => <StepLine key={i} s={s} />)}</div> : e.kind === 'think' ? <div className="ac-think ac-log-body"><MemoText text={e.item.text} /></div> : null)}
+      {!open && e.kind === 'think' && <div className="ac-log-hint"><span className="ac-sum">{e.held ? HELD() : firstLine(e.item.text)}</span></div>}
+      {open && (e.kind === 'steps' ? <div className="ac-log-body">{e.items.map((s, i) => <StepLine key={i} s={s} />)}</div> : e.kind === 'think' ? <div className="ac-think ac-log-body"><MemoText text={e.held ? HELD() : e.item.text} /></div> : null)}
       {e.notes?.map((x, i) => <NoteLine key={i} it={x} />)}
     </li>
   )
@@ -300,15 +329,14 @@ export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open:
  * 대화 본문의 「과정 n–m · 요약 ›」 한 줄. 누르면 그 자리에서 로그 줄을 펼친다 (11/20 16:05 진행: 세부 패널의 작업 로그를 없애고
  * 보통 에이전트처럼 대화 안에 접어 둔다). 지금 쓰는 도구는 입력란 위의 「작업 중」 줄이 보인다 (ChatWorking.tsx)
  */
-export function ProcLine(p: { from: number; to: number; log: LogEntry[] }) {
+export function ProcLine(p: { from: number; to: number; steps: LogEntry[] }) {
   return <li className="ac-proc" data-from={p.from} data-to={p.to}><ProcSteps {...p} /></li>
 }
 
-/** 과정 줄의 속: 대화 본문의 줄과 끊긴 차례의 안내 말풍선(AgentStopped.tsx)이 함께 쓴다 */
-export function ProcSteps({ from, to, log }: { from: number; to: number; log: LogEntry[] }) {
+/** 과정 줄의 속: 대화 본문의 줄과 끊긴 차례의 안내 말풍선(AgentStopped.tsx)이 함께 쓴다. steps = 로그의 from..to번 줄 */
+export function ProcSteps({ from, to, steps: entries }: { from: number; to: number; steps: LogEntry[] }) {
   const [inline, setInline] = useState(false)
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
-  const entries = log.slice(from - 1, to)
   return (
     <>
       <TextButton sm muted className="ac-proc-toggle" data-ui="과정 표시" aria-expanded={inline} onClick={() => setInline(!inline)}>

@@ -4,12 +4,13 @@
  * - 「확인함」은 앱이 연 PR의 설명에 조건의 글의 해시와 함께 적어야 센다. 확인 대화의 「맞음」도 그렇다. 그래서 맡은 대화의 브랜치에 더하지 않고 늘 앱의 PR로 보낸다
  * - 조건은 번호와 해시로 고른다: 화면을 본 뒤 조건의 글이 바뀌었으면 적지 않는다
  */
-import { conditionIn, confirmAgain, confirmCondition, goneCondition, goneSum, heldKey, isHeld, okKey, reopenedPath, rejectCondition, reopenSpec, readSpecDoc, repickCondition, reviewSpec, withdrawn, type Pressed, type Reviewed, type SpecCondition, type Tried } from '@rw/core'
+import { changeJudgment, conditionIn, confirmAgain, confirmCondition, goneCondition, goneSum, heldKey, isHeld, judgedOnDay, JUDGE_SET, okKey, oneLineWords, REJECT_SET, reopenedPath, rejectCondition, reopenSpec, readSpecDoc, repickCondition, reviewSpec, specJudgments, withdrawn, type Pressed, type Reviewed, type SpecCondition, type Tried } from '@rw/core'
 import type { AppDocWriteBody } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
 import type { DocNow } from './appDocs.js'
-import { missing, quoted, type Did, type Job, type Note } from './appDocsJob.js'
+import { directStep, missing, quoted, type Did, type Job, type Note } from './appDocsJob.js'
 import { t } from './i18n.js'
+import type { Kept } from './specTalks.js'
 import { WorkbenchError } from './workbench.js'
 
 export type MarkBody = Extract<AppDocWriteBody, { op: 'confirm' | 'reject' | 'repick' | 'reopen' }>
@@ -71,8 +72,21 @@ const no = (ko: string, en: string) => new WorkbenchError(409, t(ko, en))
 /** 그만두거나 다른 명세로 바뀐 것은 조건으로 끝난 것이 아니다 */
 const DROPPED = ['바뀜', '그만둠']
 
-/** 누른 것을 적은 글. words = 「아님」의 이유 (공개해도 되는 말인지 이미 보았다) */
-export function markStep(b: MarkBody, cur: DocNow, day: string, words: string): { text: string; /** 에이전트가 똑같은 줄을 적어 두어 글이 그대로일 때 대신 적을 글: 누른 기록이 남게 */ again?: string; step: MarkStep } {
+const PRIVATE = () => t('원문은 개인 저장소에만 있습니다. 공개되는 글(명세 · PR · 커밋)에 옮기지 마세요.', 'The full words are only in the personal repository. Do not copy them into public text (spec, pull request, commit).')
+/** 「다르게 정하기」: 공개 글과 PR에는 다르게 정했다는 것만 적고, 사용자의 말은 개인 저장소(keep)와 맡은 대화로 간다. 공개해도 되는 결과는 맡은 대화가 적으므로, 맡은 대화가 없으면 하나를 연다 (물음의 답과 같다) */
+export function judgeStep(cur: DocNow, b: { id: string; words: string }, day: string) {
+  const text = changeJudgment(cur.text, b.id, day), j = specJudgments(cur.text).find((x) => x.id === b.id), words = oneLineWords(b.words)
+  if (text === null || !j) throw missing()
+  const r = directStep(cur, text, 'save', day), keep: Kept[] = [{ id: j.id, words, text: j.text, n: judgedOnDay(j, day) + 1 }]
+  return { text: r.text, keep, step: { ...r.step, line: `${day} 에이전트의 판단을 다르게 정함: ${j.id}`, permit: `${day} 사용자가 앱에서 누름`, notes: [{ open: true, text: [
+    t(`사용자가 명세의 판단을 다르게 정했습니다: ${cur.path} ${j.id}`, `The user decided differently from a decision in the spec: ${cur.path} ${j.id}`),
+    `${t('부딪힌 것', 'What conflicted')}: ${j.text}`, `${t('앞의 판단', 'Earlier decision')}: ${j.decided ?? t('적히지 않음', 'Not written')}`, `${t('사용자의 말', "The user's words")}: ${words}`, PRIVATE(),
+    t(`앱이 여는 PR이 합쳐지면 명세의 ${j.id}에 「바꿈: ${day} · ${JUDGE_SET}」 줄이 있습니다. 그 바로 아래에 「  - 결과: 」로 시작하는 줄을 더해, 사용자가 정한 것을 공개해도 되는 한 문장으로 적어 주세요. 앱 밖의 에이전트는 이 줄을 읽고 일합니다. 「바꿈」 줄은 고치지 않습니다.`, `After the app's pull request is merged, ${j.id} of the spec has the line "바꿈: ${day} · ${JUDGE_SET}". Right below it, add a line that starts with "  - 결과: " and states what the user decided in one sentence that may be public. Agents outside the app work from that line. Do not change the "바꿈" line.`),
+  ].join('\n') }] } }
+}
+
+/** 누른 것을 적은 글. 「아님」의 이유는 개인 저장소(keep)와 맡은 대화로만 간다 */
+export function markStep(b: MarkBody, cur: DocNow, day: string): { text: string; /** 에이전트가 똑같은 줄을 적어 두어 글이 그대로일 때 대신 적을 글: 누른 기록이 남게 */ again?: string; keep?: Kept[]; step: MarkStep } {
   const spec = cur.doc?.spec
   if (!spec || spec.kind !== 'spec' || cur.source) throw no('확인하는 명세가 아닙니다', 'This is not a spec to check')
   const gone = () => no('그새 이 조건이 바뀌어 적지 않았습니다. 새로 읽은 글에서 다시 누르세요', 'The condition changed, so nothing was written. Press again on the new text')
@@ -100,10 +114,13 @@ export function markStep(b: MarkBody, cur: DocNow, day: string, words: string): 
     return { text, step: { ...step, line: `${day} 앱에서 확인을 다시 고름: ${what}`, pressed: { [c.id]: null }, notes: c.rejected ? [{ open: false, text: t(`사용자가 「아님」을 거두고 다시 고릅니다: ${cur.path} ${c.id}`, `The user took back "Not right" and will choose again: ${cur.path} ${c.id}`) }] : [] } }
   }
   if (!spec.checks.some((x) => x.id === c.id)) throw no('지금 확인할 조건이 아닙니다. 이미 고른 것은 「다시 고르기」로 바꿉니다', 'This condition is not waiting for your check. Change an earlier choice with "Choose again"')
-  const on = b.op === 'confirm' ? confirmCondition(cur.text, b, day)! : null
-  if (on !== null) return { text: on, ...(on === cur.text && { again: confirmAgain(cur.text, b, day)! }), step: { ...step, line: `${day} 앱에서 「확인함」 단추를 누름: ${what}`, pressed: { [c.id]: { sum: c.sum, date: day } } } }
-  return { text: rejectCondition(cur.text, b, day, words)!, step: {
-    ...step, line: `${day} 앱에서 「아님」 단추를 누름: ${what} — ${quoted(words)}`, pressed: { [c.id]: null, [okKey(c.id)]: null },
-    notes: [{ open: true, text: `${t('사용자가 만든 것을 써 보고 「아님」이라고 답했습니다.', 'The user tried what was built and answered "Not right".')}\n${t('명세', 'Spec')}: ${cur.path}\n${t('조건', 'Condition')}: ${c.id}. ${c.text}\n${t('다른 것', 'What is different')}: ${words}\n${t('답은 앱이 그 조건의 「아님:」 줄에 적었습니다. 고친 뒤 그 줄을 지우고 근거를 새로 적으면 다시 사용자가 확인할 것이 됩니다. 「확인함:」과 「확인:」은 적지 마세요: 사용자가 앱에서 누른 것과 앱이 연 확인의 결과만 셉니다.', 'The app wrote the answer in the "아님:" line of that condition. Fix it, then remove that line and write new evidence, and the user is asked to check again. Do not write "확인함:" or "확인:": only what the user presses in the app and the results of the checks the app opens count.')}` }],
+  if (b.op === 'confirm') {
+    const on = confirmCondition(cur.text, b, day)!
+    return { text: on, ...(on === cur.text && { again: confirmAgain(cur.text, b, day)! }), step: { ...step, line: `${day} 앱에서 「확인함」 단추를 누름: ${what}`, pressed: { [c.id]: { sum: c.sum, date: day } } } }
+  }
+  const words = oneLineWords(b.words)
+  return { text: rejectCondition(cur.text, b, day, REJECT_SET)!, keep: [{ id: c.id, words, text: c.text }], step: {
+    ...step, line: `${day} 앱에서 「아님」 단추를 누름: ${what}`, pressed: { [c.id]: null, [okKey(c.id)]: null },
+    notes: [{ open: true, text: `${t('사용자가 만든 것을 써 보고 「아님」이라고 답했습니다.', 'The user tried what was built and answered "Not right".')}\n${t('명세', 'Spec')}: ${cur.path}\n${t('조건', 'Condition')}: ${c.id}. ${c.text}\n${t('다른 것', 'What is different')}: ${words}\n${PRIVATE()}\n${t('앱이 그 조건에 「아님:」 줄을 적었습니다. 고친 뒤 그 줄을 지우고 근거를 새로 적으면 다시 사용자가 확인할 것이 됩니다. 「확인함:」과 「확인:」은 적지 마세요: 사용자가 앱에서 누른 것과 앱이 연 확인의 결과만 셉니다.', 'The app wrote an "아님:" line under that condition. Fix it, then remove that line and write new evidence, and the user is asked to check again. Do not write "확인함:" or "확인:": only what the user presses in the app and the results of the checks the app opens count.')}` }],
   } }
 }

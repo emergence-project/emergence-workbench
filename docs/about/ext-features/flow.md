@@ -33,7 +33,7 @@ was: [project/flow]
 - **읽기만 합니다**(12/23): 새 질문은 「작업」에서 시작합니다. 화면에는 쓰는 단추가 없고, 서버는 흐름을 쓰는 요청을 거절하며, 에이전트 도구는 읽기 넷만 남았습니다. 흐름은 내 차례에 들지 않습니다. `workbench/problems/`의 파일은 그대로 둡니다. 앱 서버 없이 쓰던 명령 `pnpm agent:problem`도 껐습니다(12/26). 치면 대신 쓸 것을 한 줄로 알립니다.
 - **보류 중**(11/27): 흐름은 실제 연구에서 아직 쓰이지 않아 연구 단계 기능으로 멈춰 두었습니다. 아래는 흐름을 쓰던 때의 규칙이고, 남은 흐름을 읽을 때의 뜻입니다. 켜고 끄는 것은 [흐름 확장](#/about/ext/flow)에 있습니다.
 - 흐름 하나는 예 · 아니오로 답할 수 있는 질문 하나에서 시작하고, 그 아래에 판단할 수 있는 주장이 나무로 달리며, 주장마다 해 본 방법인 시도가 근거로 붙어 판정과 방향 결정까지 이어집니다(11/13). 흐름 하나가 폴더 하나(`workbench/problems/<흐름>/`), 주장 하나와 시도 하나가 각각 파일 하나입니다.
-  - 긴 이름은 프로젝트 성격을 따라 「연구 흐름」 또는 「업무 흐름」입니다.
+  - 긴 이름은 프로젝트 유형을 따라 「연구 흐름」 또는 「업무 흐름」입니다.
   - 점과 선으로 그리던 옛 흐름 차트와 그 판단 화면은 11/11에 없앴고, 차트의 모양만 11/12에 지금의 흐름을 그리는 보기로 되살렸습니다. 옛 점 파일(`workbench/flow/`)은 저장소에 그대로 있고 앱은 읽지 않습니다.
 - 흐름은 차트와 목록 두 보기로 봅니다(11/12). 차트에서 점 하나가 주장 하나이고 선은 근거입니다(오른쪽 주장이 왼쪽 주장을 받칩니다). 색은 상태이고, 성립한 뒤 진술이나 파일이 바뀐 주장은 따로 표시됩니다. 옛 차트의 점 종류 기호와 반박 · 사용 선은 되살리지 않았습니다.
   - 형제 주장은 근거의 날(그 주장을 겨눈 시도 가운데 가장 이른 날) 순으로 놓여, 위에서 아래로 시간이 흐릅니다(11/14). 아직 해 보지 않은 후보도 보여, 앞으로 할 일이 어느 주장을 겨누는지 보입니다.
@@ -106,7 +106,7 @@ was: [project/flow]
 - **Read-only** (12/23): new questions start in "Tasks". The screen has no buttons that write, the server refuses requests that write a flow, and agents keep only the four read tools. Flows are not part of Your turn. The files in `workbench/problems/` stay as they are. The command `pnpm agent:problem`, which wrote without the app server, is off too (12/26). Running it prints one line that says what to use instead.
 - **On hold** (11/27): Flow has not been used in real research yet, so it is paused as a research-stage feature. What follows are the rules from when flows were written; they tell how to read the flows that remain. Turning it on and off is in the [Flow extension](#/about/ext/flow).
 - One flow starts from one question with a yes or no answer; claims that can be judged hang under it as a tree, and each claim carries the attempts (methods tried) as its grounds, leading to verdicts and a decision on direction (11/13). One flow is one folder (`workbench/problems/<flow>/`); each claim and each attempt is one file.
-  - The long name follows the kind of project: "Research flow" or "Workflow".
+  - The long name follows the type of project: "Research flow" or "Workflow".
   - The older flow chart of dots and lines and its judgment screen were removed on 11/11; only the look of the chart came back on 11/12 as a view of the present flows. The old dot files (`workbench/flow/`) stay in the repository and the app does not read them.
 - The user sees a flow in two views, chart and list (11/12). On the chart one dot is one claim and a line means grounds (the claim on the right supports the one on the left). Color is the state, and a claim whose statement or files changed after it held is marked. The old chart's symbols for kinds of dots and its refute and use lines did not come back.
   - Sibling claims are placed by the day of their grounds (the earliest day among the attempts aimed at them), so time runs from top to bottom (11/14). Candidates not tried yet show too, so the user sees which claim upcoming work aims at.

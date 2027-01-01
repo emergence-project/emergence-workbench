@@ -12,6 +12,7 @@ import { appDocsChecker } from './appDocsCheck.js'
 import { appDocsWriter, type AppDocsWriter, type DocChat, type DocChats } from './appDocsWrite.js'
 import { appWorktrees, THIS_APP } from './appWorktree.js'
 import type { OneComputer } from './oneComputer.js'
+import { specTalks } from './specTalks.js'
 
 export const DAY = '2026-12-25', SPEC = '.agents/specs/5-main.md', GOAL = '.agents/goals/2026-12-24-vision.md', RULES = '.agents/rules/development.md', TODO = TODO_FILE
 const g = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
@@ -142,11 +143,12 @@ export function fixture(files: Record<string, string> = {}) {
     const { root, config, base, work } = at
     let writer: AppDocsWriter | undefined, checker: ReturnType<typeof appDocsChecker> | undefined
     const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
-    const docs = appDocsReader({ root, admin: true, chats: base, pending, now: () => 0, running: () => { try { return st.running ?? protectedPaths(onMain(RULES)) } catch { return null } } })
+    const talks = specTalks({ configDir: config })
+    const docs = appDocsReader({ root, admin: true, chats: base, pending, talks, now: () => 0, running: () => { try { return st.running ?? protectedPaths(onMain(RULES)) } catch { return null } } })
     const now = () => new Date(Date.parse(`${DAY}T12:00:00`) + st.later)
-    writer = appDocsWriter({ docs, work, configDir: config, chats: () => chats, now, online: async () => !st.down, refresh: async () => { if (st.down || st.stale) throw new Error('offline'); g(root, 'fetch', '-q', 'origin') }, stopPr: async (n) => { stopped.push(n) } })
+    writer = appDocsWriter({ docs, work, talks, configDir: config,chats: () => chats, now, online: async () => !st.down, refresh: async () => { if (st.down || st.stale) throw new Error('offline'); g(root, 'fetch', '-q', 'origin') }, stopPr: async (n) => { stopped.push(n) } })
     checker = appDocsChecker({ docs, writer, configDir: config, chats: () => chats, accounts: () => undefined, now, ...(claims && { claims }) })
-    return { docs, writer, checker }
+    return { docs, writer, checker, talks }
   }
   const stopped: number[] = []
   const text = async (docs: { file(p: string): Promise<{ text: string | null } | null> }, p: string) => (await docs.file(p))!.text!

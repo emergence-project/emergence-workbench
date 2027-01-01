@@ -1308,6 +1308,60 @@ try {
     await app.notify()
     await eventually(async () => !(await app.same()), 'The window did not reload once the draft was gone')
   })
+  await caseOf('typed-draft-survives-a-reload', async (page) => {
+    await page.goto(`${base.href}#/agent`)
+    const box = page.locator('[data-ui="에이전트 입력란"] textarea')
+    await box.fill('새로 고쳐도 남을 글')
+    await page.reload()
+    await eventually(async () => await box.inputValue() === '새로 고쳐도 남을 글', 'The typed text was gone after a reload')
+    await box.fill('')
+    await page.reload()
+    await box.waitFor()
+    assert.equal(await box.inputValue(), '', 'A cleared draft came back')
+  })
+  /** 같은 브라우저의 다른 창. 이 창에서 나가는 쓰기도 막는다 */
+  const nextWindow = async (context) => {
+    const p = await context.newPage()
+    p.setDefaultTimeout(10000)
+    await p.route(`${base.origin}/api/**`, (route) => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+      ? route.fallback() : route.fulfill({ status: 405, json: { error: 'Unexpected mutation blocked by read-only browser test' } }))
+    return p
+  }
+  // 앱이 갑자기 꺼지는 것: 렌더러를 죽여 창을 닫을 때의 저장(pagehide)이 돌지 않게 한다
+  await caseOf('typed-draft-survives-a-crash-while-typing', async (page) => {
+    await page.goto(`${base.href}#/agent`)
+    const box = page.locator('[data-ui="에이전트 입력란"] textarea')
+    await box.click()
+    for (let i = 0; i < 30; i++) { await page.keyboard.insertText('가'); await delay(100) }
+    const next = await nextWindow(page.context())
+    const crashed = page.waitForEvent('crash')
+    page.goto('chrome://crash').catch(() => undefined)
+    await crashed
+    await next.goto(`${base.href}#/agent`)
+    const kept = (await next.locator('[data-ui="에이전트 입력란"] textarea').inputValue()).length
+    assert.ok(kept >= 5, `Only ${kept} of 30 characters were left after a crash while typing`)
+    await next.close()
+  })
+  await caseOf('two-windows-keep-both-drafts', async (page) => {
+    const boxOf = (p) => p.locator('[data-ui="에이전트 입력란"] textarea')
+    const context = page.context(), other = await nextWindow(context)
+    for (const p of [page, other]) { await p.goto(`${base.href}#/agent`); await boxOf(p).waitFor() }
+    await boxOf(page).fill('첫 창에서 쓴 글')
+    await delay(500)
+    await boxOf(other).fill('둘째 창에서 쓴 글')
+    await delay(500)
+    await page.close(); await other.close()
+    const again = await nextWindow(context)
+    await again.goto(`${base.href}#/agent`)
+    await eventually(async () => await boxOf(again).inputValue() === '둘째 창에서 쓴 글', 'The later draft was not restored')
+    await again.getByText('다른 창에서 쓴 글도 남아 있습니다').waitFor()
+    await again.getByRole('button', { name: '그 글 복사' }).click()
+    await again.getByText('복사했습니다').waitFor()
+    await boxOf(again).fill('')
+    await again.reload()
+    await eventually(async () => await boxOf(again).inputValue() === '첫 창에서 쓴 글', 'The other window lost its draft')
+    await again.close()
+  })
   await caseOf('restart-reload-waits-for-kept-draft', async (page) => {
     const app = await appStatus(page)
     const first = page.waitForResponse((r) => r.url().includes('/api/app/status'))
@@ -1584,7 +1638,7 @@ try {
   // 에이전트 · 모델 · 노력 메뉴 (12/23): 한 번 열어 셋을 고르고, 설정이 덜 된 에이전트에서 설정에 다녀와도 쓰던 글이 남는다
   await caseOf('model-menu-picks-three-and-settings-keeps-draft', async (page) => {
     await catchWrites(page)
-    const kinds = [{ id: 'claude-code', name: 'Claude', installed: true, login: true }, { id: 'codex', name: 'Codex', installed: true, login: true }, { id: 'gemini', name: 'Gemini', installed: false, login: false, install: 'npm i' }]
+    const kinds = [{ id: 'claude-code', name: 'Claude', installed: true, login: true }, { id: 'codex', name: 'Codex', installed: true, login: true }, { id: 'gemini', name: 'Gemini CLI', installed: false, login: false, install: 'npm i' }]
     await page.route(`${base.origin}/api/agent-chats/agents`, (route) => route.fulfill({ json: { agents: kinds } }))
     await page.route(`${base.origin}/api/agent-chats/models?*`, (route) => route.request().url().includes('codex')
       ? route.fulfill({ json: { models: [{ value: 'default', name: 'Default', desc: '', resolved: 'gpt-a/medium' }, ...['a', 'b'].flatMap((m) => ['low', 'medium', 'high'].map((d) => ({ value: `gpt-${m}/${d}`, name: `GPT ${m.toUpperCase()} (${d})`, desc: '', resolved: `gpt-${m}/${d}` })))] } })
@@ -1606,7 +1660,7 @@ try {
     // 깔리지 않은 에이전트: 고른 것은 그대로, 까닭과 설정 링크만
     await menu.getByRole('menuitemradio', { name: /Gemini/ }).click()
     assert.equal(await row('Codex').getAttribute('aria-checked'), 'true', 'An agent that is not installed was picked')
-    await menu.getByRole('link', { name: 'Gemini 설치 안 됨' }).click()
+    await menu.getByRole('link', { name: 'Gemini CLI 설치 안 됨' }).click()
     await eventually(() => page.url().includes('#/settings/agents/permissions'), 'The link did not open the settings page that fixes it')
     assert.equal(await menu.count(), 0, 'The menu stayed open over the settings page')
     await page.goBack()
@@ -1615,6 +1669,55 @@ try {
     await pill.click()
     await page.keyboard.press('Escape')
     await eventually(async () => await menu.count() === 0, 'Esc did not close the menu')
+  })
+  // API 키 없는 Gemini CLI를 전에 골라 둔 브라우저 (12/30 검토): 고른 것과 글은 그대로 두고 새 대화를 보내지 않는다. 다른 에이전트를 고르면 보낸다
+  await caseOf('keyless-gemini-holds-new-chat', async (page) => {
+    const sent = await catchWrites(page)
+    const kinds = [{ id: 'claude-code', name: 'Claude', installed: true, login: true }, { id: 'codex', name: 'Codex', installed: true, login: true }, { id: 'gemini', name: 'Gemini CLI', installed: true, login: true, existingOnly: true }]
+    await page.route(`${base.origin}/api/agent-chats/agents`, (route) => route.fulfill({ json: { agents: kinds } }))
+    await page.addInitScript(() => localStorage.setItem('rw-agent-settings', JSON.stringify({ agent: 'gemini' })))
+    await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}`)
+    await page.reload()
+    const composer = page.locator('[data-ui="에이전트 입력란"]').first(), box = composer.locator('textarea')
+    if (!await box.isVisible()) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="agent"]').click()
+    const opened = () => sent.filter((x) => x.path === '/api/agent-chats')
+    await box.click()
+    await page.keyboard.type('쓰던 글')
+    const why = composer.locator('[data-ui="보내지 못하는 까닭"]')
+    await why.waitFor()
+    assert.match(await why.innerText(), /Gemini API 키가 필요합니다/)
+    await page.screenshot({ path: path.join(out, 'keyless-gemini.png') })
+    assert(await composer.locator('[data-ui="지시 보내기"]').isDisabled(), 'Send is enabled without a key')
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await page.waitForTimeout(300)
+    assert.deepEqual(opened(), [], 'A keyless Gemini conversation was sent')
+    assert.equal(await box.inputValue(), '쓰던 글', 'The draft was lost')
+    const pill = composer.locator('[data-ui="모델 고르기"]')
+    await pill.click()
+    const menu = page.locator('[data-ui="모델 고르기 항목"]')
+    assert.equal(await menu.getByRole('menuitemradio', { name: /Gemini CLI/ }).getAttribute('aria-checked'), 'true', 'The pick was changed')
+    await menu.getByRole('menuitemradio', { name: 'Codex', exact: true }).click()
+    await page.keyboard.press('Escape')
+    await eventually(async () => await why.count() === 0, 'The reason stayed after another agent was picked')
+    await composer.locator('[data-ui="지시 보내기"]').click()
+    await eventually(() => opened().length === 1, 'Another agent could not be sent')
+    assert.equal(opened()[0].body.agent, 'codex')
+  })
+  // 기기 정보를 읽는 동안의 에이전트 계정 화면 (12/30 검토): here=1 없이 물으면 서버가 답한다. 이 컴퓨터의 설정에 그 목록과 삭제 단추가 나오지 않는다
+  await caseOf('agent-accounts-never-show-server-list-while-loading', async (page) => {
+    const row = (name) => ({ id: `x-${name}`, name, installed: true, custom: true, command: 'x acp' })
+    let release = /** @type {(value?: unknown) => void} */ (() => {})
+    const held = new Promise((done) => { release = done })
+    await page.route(`${base.origin}/api/chat-place`, async (route) => { await held; await route.fallback() })
+    await page.route(`${base.origin}/api/agent-chats/agents`, (route) => route.fulfill({ json: { agents: [row('ServerOnly')] } }))
+    await page.route(`${base.origin}/api/agent-chats/agents?here=1`, (route) => route.fulfill({ json: { agents: [row('HereOnly')] } }))
+    try {
+      await page.goto(`${base.href}#/settings/agents/accounts`)
+      const table = page.locator('[data-ui="기기의 에이전트"]')
+      await table.getByText('HereOnly', { exact: true }).waitFor()
+      assert.equal(await table.getByText('ServerOnly').count(), 0, "The server's agents showed in this computer's settings")
+      assert.equal(await table.locator('[data-ui="에이전트 삭제"]').count(), 1, 'Only the agent on this computer can be deleted')
+    } finally { release() }
   })
   // 상단바 「서버 화면 열기」 (11/30 저장 · 서버 1단계, 9b 추천안): 보내지 않은 글이 있으면 다른 출처(서버)로 넘어가지 않고 알린다.
   // 예제 모드는 이 컴퓨터가 서버라 버튼이 없으므로, 다른 컴퓨터가 서버이고 닿는다고 답을 바꾼다

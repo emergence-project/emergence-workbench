@@ -1,5 +1,5 @@
 import type { Chat } from './api'
-import { copyText } from './CodeBlock'
+import { copyText } from './clipboard'
 import { flash } from './flash'
 import { t } from './i18n'
 
