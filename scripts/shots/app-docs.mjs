@@ -199,6 +199,8 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
   if (screen.includes('-check-unsure')) { const p = '.agents/specs/11-empty-states.md'; files[p] = files[p].replace(/- 확인: 2026-12-20 · 맞음/, () => `- 확인: 2026-12-24 · 확인 못 함 · ${en ? 'It needs a look at the screens on a real phone' : '실제 휴대폰에서 화면을 눈으로 봐야 함'} · 앱이 연 확인 대화\n  - 해 보기 (초안): ${en ? 'Open an empty list on the phone. The next step fits in the screen' : '휴대폰에서 빈 목록을 열면 다음에 할 일이 화면 안에 다 보인다'} · 화면 \`#/library\``) }
   // 12는 앱에서 승인한 명세다. 이름에 -approve-again이 들면 대화의 말로만 승인해 「앱에서 승인」이 남았다 (명세 146)
   if (!screen.includes('-approve-again')) { const p = '.agents/specs/12-split-list.md'; files[p] = files[p].replace('**승인.** 2026-12-12, 사용자', '**승인.** 2026-12-12 앱에서 「승인」 단추를 누름 · 글 `abcdef123456`.') }
+  // 이름에 -approved-changes가 들면 12는 승인한 뒤 완료 조건이 바뀐 명세다
+  const approvedOf = (/** @type {string | null} */ p) => (screen.includes('-approved-changes') && p?.endsWith('/12-split-list.md') ? files[p].replace(/\((그림|picture)\)/g, en ? '(test)' : '(시험)') : null)
   // 이름에 -draft-link가 들면 10은 main에 없고 열린 PR에만 있는 초안이다
   const draft = screen.includes('-draft-link') ? '.agents/specs/10-one-counter.md' : null
   const at = url.pathname.replace(/^\/api\/app-docs\/?/, '')
@@ -220,13 +222,13 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
   if (at === 'file') {
     const p = url.searchParams.get('path'), text = p === draft && !url.searchParams.get('from') ? null : files[p] ?? (others.includes(p) ? '{\n  "sample": true\n}\n' : null)
     if (text === null) return { status: 404, json: { error: en ? 'No such doc' : '글을 찾지 못했습니다' } }
-    return { json: { path: p, from: url.searchParams.get('from'), text, hash: sha(text), approved: null, size: text.length, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), fullPath: `/sample/app/${p}` } }
+    return { json: { path: p, from: url.searchParams.get('from'), text, hash: sha(text), approved: approvedOf(p), size: text.length, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), fullPath: `/sample/app/${p}` } }
   }
   // 예제의 「맞음」은 모두 앱이 연 확인 대화가 적은 것이다
   const okOn = (p) => Object.fromEntries(readSpecDoc(files[p], { file: p }).conditions.list.flatMap((c) => (c.review?.claimed ? [[okKey(c.id), { sum: c.sum, date: c.review.text.slice(0, 10) }]] : [])))
   // 명세 14의 Q1은 원문을 개인 저장소에 둔 물음이다 (12/31, 서버 specTalks.ts)
   const kept = (p, d) => (p.endsWith('/14-list-export.md') ? { ...d, questions: d.questions.map((q) => (q.id === 'Q1' ? { ...q, talk: true } : q)) } : d)
-  const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? kept(p, readSpecDoc(files[p], { file: p, comparedText: files[p], prs, updated: updatedOf(p), pressed: okOn(p) })) : null)
+  const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? kept(p, readSpecDoc(files[p], { file: p, approvedText: approvedOf(p), comparedText: files[p], prs, updated: updatedOf(p), pressed: okOn(p) })) : null)
   // 다르게 정한 말의 원문도 개인 저장소에 있다: 서버가 채운 것처럼 넣는다 (core spec-talk.ts withJudged)
   const judgedOf = (/** @type {string} */ p) => specJudgments(files[p], joinJudged(judgedIn('', files[p]))).map((j) => ({ ...j, changed: j.changed.map((c) => (c.words === JUDGE_SET ? { ...c, words: en ? 'Add gray for stopped only' : '멈춤만 회색으로 하나 더 쓴다' } : c)) }))
   const courseOf = (/** @type {string} */ p,/** @type {ReturnType<typeof specOf>} */ s) => (s?.kind === 'spec' && s.approved ? { units: specProgress(files[p], { file: p, prs, approvedOn: s.approvedOn, left: s.state !== '완료' && s.state !== '확인 기다림' }), judgments: judgedOf(p), lost: p.includes('/12-') ? ['J3'] : [], branches: p.includes('/12-') ? branches : [] } : null)
