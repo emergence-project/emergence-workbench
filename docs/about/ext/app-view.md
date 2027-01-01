@@ -25,7 +25,8 @@ code:
 ### 지킬 것
 - 크롬에 앱의 열쇠를 주지 않습니다. 크롬은 보기 전용 입구로만 들어오고, 입구가 앱 안에서 대신 부릅니다.
 - 입구는 읽는 요청(GET · HEAD)만 지나가게 합니다. 화면의 단추를 숨기는 것으로 대신하지 않습니다.
-- 읽는 요청이라도 무언가를 적거나 비밀을 주는 주소는 막습니다(`hidden.ts`). 그런 주소를 새로 만들면 시험이 어느 쪽인지 정하게 합니다.
+- 읽는 요청이라도 무언가를 적거나 비밀을 주는 주소는 막습니다(`hidden.ts`). 읽는 주소를 새로 만들 때 읽으면서 무언가를 바꾸면 여기에 더합니다. 이름이 비밀 · 계정 · 설정처럼 보이는 주소는 시험이 어느 쪽인지 정하게 합니다.
+- 누가 열든 앱이 스스로 하는 정돈은 일어날 수 있습니다: 밖에서 고친 작업물을 새 판으로 담기, 개인 저장소 받기, 그림의 미리보기 만들기.
 - 계정과 기기 · 폰 연결 화면은 찍지 않습니다.
 - 에이전트에게 크롬이나 입구의 주소를 주지 않습니다. 크롬은 포트를 열지 않고 파이프로만 움직입니다. 격리된 대화가 도는 앱에 직접 닿지 못하게 한 결정은 그대로입니다.
 - 사용자가 보고 있는 화면을 움직이지 않습니다.
@@ -49,7 +50,8 @@ code:
 ### Keep
 - Chrome never gets the app key. It enters only through a view-only entrance, which calls the app on its behalf.
 - The entrance lets only read requests (GET, HEAD) through. Hiding buttons on the screen does not replace this.
-- Read addresses that write something or return secrets are blocked too (`hidden.ts`). A test asks which side a new address of that kind belongs to.
+- Read addresses that write something or return secrets are blocked too (`hidden.ts`). When a new read address changes something as it is read, add it there. For names that look like secrets, accounts or settings, a test asks which side they belong to.
+- Upkeep the app does by itself whoever opens a screen can still happen: keeping a new version of an output edited elsewhere, pulling the personal repository, and making a preview of a figure.
 - Account, device and phone link screens are not captured.
 - Agents get neither Chrome nor the address of the entrance. Chrome opens no port and is driven only through a pipe. The decision that isolated conversations cannot reach the running app directly stays.
 - The window the user is looking at does not move.

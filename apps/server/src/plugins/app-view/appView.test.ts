@@ -11,7 +11,8 @@ import { createMcpServer } from '../../mcp.js'
 import { SERVER_PLUGINS } from '../index.js'
 import { findChrome } from './chrome.js'
 import { openDoor, VIEW_COOKIE, type Door } from './door.js'
-import { hiddenFromView, hiddenScreen, READ_OK, SENSITIVE } from './hidden.js'
+import { agentSeen } from '../../agentSeen.js'
+import { hiddenFromView, hiddenScreen, READ_OK, SENSITIVE, viewUrl } from './hidden.js'
 import { AppEyes } from './look.js'
 
 const KEY = 'a'.repeat(48), PORT = 5174
@@ -75,6 +76,21 @@ describe('보기 전용 입구', () => {
     expect((await call(door, 'GET', '/%61pi/terminal')).status).toBe(403)
     expect((await call(door, 'GET', '/api/events', { cookie: `${VIEW_COOKIE}=${door.token}`, connection: 'Upgrade', upgrade: 'websocket' })).status).toBe(403)
     expect(reached).toEqual([])
+  })
+
+  it('읽으면 바뀌는 주소와 바깥에 묻는 주소, 열쇠가 든 파일을 막고, 보통 읽기는 지나간다', () => {
+    for (const u of ['/api/agent-chats/c1/mockup/a1', '/api/agent-edits/review?key=x', '/api/app-docs', '/api/researches/r/notes/trash', '/api/library/study-trash/', '/api/storage/trash', '/api/agent-chats/agents', '/api/claude-accounts', '/api/codex-accounts', '/api/setup',
+      '/api/app/status?fetch=1', '/api/researches/r/sync?fetch=1', '/api/papers/search?q=x', '/api/network/people/p/new-papers', '/api/researches/r/file?path=.env&body=1', '/api/researches/r/file/raw?path=a%2F.env.local', '/api/researches/r/file/raw?path=a%252F.env', '/api/researches/r/file?path=.git/config', '/api/researches/r/materials/id_ed25519']) expect(hiddenFromView(u), u).toBe(true)
+    for (const u of ['/', '/assets/vendor-a.js', '/api/researches', '/api/agent-chats', '/api/agent-chats/c1', '/api/agent-edits', '/api/app/status', '/api/app-docs/file?path=a.md', '/api/researches/r/file?path=docs/secret-sharing.md', '/api/researches/r/outputs', '/api/papers', '/api/feedback/all']) expect(hiddenFromView(u), u).toBe(false)
+    expect(viewUrl('/api/papers/k%2F1/pdf')).toBe('/api/papers/k%2F1/pdf?peek=1')
+    expect(viewUrl('/api/papers/k/pdf?peek=0&a=b')).toBe('/api/papers/k/pdf?peek=1&a=b')
+    expect(viewUrl('/api/papers/k/text?from=1')).toBe('/api/papers/k/text?from=1')
+  })
+
+  it('보기 전용으로 부른 것은 연결된 에이전트로 적지 않는다', async () => {
+    const { door } = await realDoor('seen')
+    expect((await call(door, 'GET', '/api/plugins')).status).toBe(200)
+    expect(agentSeen(path.join(tmp, 'seen'))).toEqual({})
   })
 
   it('예민해 보이는 읽기 주소는 모두 막았거나, 보아도 된다고 적어 두었다', () => {

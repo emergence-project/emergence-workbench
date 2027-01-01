@@ -12,11 +12,15 @@ const IDLE_MS = 2 * 60_000
 /** 화면이 더 받지 않는다고 보는 조용한 시간, 기다리는 가장 긴 시간 */
 const QUIET_MS = 500, SETTLE_MS = 8000, TOTAL_MS = 20_000
 /** 어느 화면을 열어도 나가는 요청. 똑같이 막지만, 그림과 상관없어 에이전트에게 알리지 않는다 */
-const ALWAYS = new Set(['POST /api/app-key/page', 'POST /api/agent-chats/main', 'GET /api/account', 'GET /api/multi-device', 'GET /api/google', 'GET /api/terminal'])
+const ALWAYS = new Set(['POST /api/app-key/page', 'POST /api/agent-chats/main', 'GET /api/account', 'GET /api/multi-device', 'GET /api/google', 'GET /api/terminal',
+  'GET /api/app-docs', 'GET /api/claude-accounts', 'GET /api/codex-accounts', 'GET /api/agent-chats/agents'])
 const notShown = () => new WorkbenchError(403, t('계정과 기기 · 폰 연결 화면은 에이전트에게 보이지 않습니다', 'Account, device and phone link screens are not shown to agents'))
 
 /** 앱이 화면을 그렸는가: 뼈대(#root)가 비어 있으면 아직이다 */
 const DRAWN = 'document.readyState === "complete" && document.getElementById("root")?.childElementCount !== 0'
+
+/** 크롬이 준 값의 한 칸 */
+const field = (o: unknown, key: string): unknown => (typeof o === 'object' && o !== null ? Reflect.get(o, key) : undefined)
 
 const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms))
 
@@ -75,7 +79,7 @@ export class AppEyes {
       const id = String(params.requestId)
       if (method === 'Network.requestWillBeSent') going.add(id)
       // 거절된 답은 화면이 글을 읽지 않으면 끝났다는 알림이 오지 않는다: 머리를 받은 때를 끝으로 본다
-      else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed' || (method === 'Network.responseReceived' && Number((params.response as { status?: number } | undefined)?.status) >= 400)) going.delete(id)
+      else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed' || (method === 'Network.responseReceived' && Number(field(params.response, 'status')) >= 400)) going.delete(id)
       else return
       last = Date.now()
     })
@@ -84,7 +88,7 @@ export class AppEyes {
       await tab.send('Network.setCookie', { name: VIEW_COOKIE, value: door.token, url: door.url, httpOnly: true, sameSite: 'Strict' })
       await tab.send('Emulation.setDeviceMetricsOverride', { width: q.width, height: q.height, deviceScaleFactor: 1, mobile: q.width < 600 })
       await tab.send('Page.navigate', { url: `${door.url}/${q.to}` })
-      const evaluate = async (expression: string) => (await tab.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result as { value?: unknown } | undefined
+      const evaluate = async (expression: string) => field((await tab.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result, 'value')
       const until = Date.now() + SETTLE_MS
       let quiet = false
       const still = () => going.size === 0 && Date.now() - last > QUIET_MS
@@ -92,15 +96,17 @@ export class AppEyes {
         await wait(100)
         if (!still()) continue
         // 파일을 다 받고 앱이 처음 그리는 동안에도 조용하다: 그려졌는지 묻고, 묻는 사이에 새로 받기 시작했으면 더 기다린다
-        const drawn = (await evaluate(DRAWN))?.value === true
+        const drawn = (await evaluate(DRAWN)) === true
         quiet = drawn && still()
       }
       await Promise.race([evaluate('document.fonts.ready.then(() => 1)'), wait(1000)])
-      const seen = (await evaluate('({ title: document.title, at: location.hash || "#/" })'))?.value as { title: string; at: string }
+      const now = await evaluate('({ title: document.title, at: location.hash || "#/" })')
+      const title = field(now, 'title'), at = field(now, 'at')
+      if (typeof title !== 'string' || typeof at !== 'string') throw new Error('no page')
       // 앱이 다른 화면으로 넘겼을 수 있다: 찍기 바로 앞에 다시 본다
-      if (hiddenScreen(seen.at)) throw notShown()
+      if (hiddenScreen(at)) throw notShown()
       const { data } = await tab.send('Page.captureScreenshot', { format: 'jpeg', quality: 75 })
-      return { jpeg: String(data), title: seen.title, at: seen.at, hidden: [...this.hidden].slice(0, 20), unfinished: !quiet }
+      return { jpeg: String(data), title, at, hidden: [...this.hidden].slice(0, 20), unfinished: !quiet }
     } finally { await tab.close() }
   }
 

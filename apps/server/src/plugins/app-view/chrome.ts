@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { Duplex, Readable, Writable } from 'node:stream'
+import { Readable, Writable } from 'node:stream'
 import { ownChild, stopChildSurely } from '../../childStop.js'
 
 const MAC = ['Google Chrome.app/Contents/MacOS/Google Chrome', 'Chromium.app/Contents/MacOS/Chromium', 'Microsoft Edge.app/Contents/MacOS/Microsoft Edge']
@@ -55,14 +55,16 @@ export class Chrome {
   static start(file: string, more: readonly string[] = []): Chrome {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-app-view-'))
     const proc = ownChild(spawn(file, [...ARGS, `--user-data-dir=${profile}`, ...more, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, LANG: process.env.LANG } }))
-    return new Chrome(proc, proc.stdio[3] as Duplex, proc.stdio[4] as Duplex, profile)
+    const input = proc.stdio[3], output = proc.stdio[4]
+    if (!(input instanceof Writable) || !(output instanceof Readable)) { proc.kill(); throw new Error('no pipe to Chrome') }
+    return new Chrome(proc, input, output, profile)
   }
 
   private read(s: string): void {
     const parts = (this.rest + s).split('\0')
     this.rest = parts.pop() ?? ''
     for (const p of parts) {
-      const m = JSON.parse(p) as Reply
+      const m: Reply = JSON.parse(p)
       if (m.id !== undefined) {
         const w = this.waiting.get(m.id)
         this.waiting.delete(m.id)

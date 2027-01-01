@@ -11,7 +11,7 @@ import type { AddressInfo } from 'node:net'
 import type { FastifyInstance } from 'fastify'
 import { KEY_HEADER } from '../../appKey.js'
 import { allowedRequest, oddPath } from '../../hostGuard.js'
-import { hiddenFromView } from './hidden.js'
+import { hiddenFromView, viewUrl } from './hidden.js'
 
 export const VIEW_COOKIE = 'rw_view'
 /** 앱이 이 요청을 사용자의 누름으로 읽지 않게 붙이는 에이전트 이름 */
@@ -39,7 +39,7 @@ export async function openDoor(app: Pick<FastifyInstance, 'inject'>, o: { key?: 
     if (method !== 'GET' && method !== 'HEAD') { refused(method, pathOnly); return say(405, '보기 전용입니다 · View only') }
     if (h.upgrade !== undefined || hiddenFromView(url)) { if (h.upgrade === undefined) refused(method, pathOnly); return say(403, '보기 전용 화면에는 보이지 않습니다 · Not shown in the view-only window') }
     const pass = Object.fromEntries(PASS.flatMap((k) => { const v = one(h[k]); return v === undefined ? [] : [[k, v]] }))
-    const got = await app.inject({ method, url, headers: { ...pass, host: `127.0.0.1:${o.port ?? 0}`, 'x-rw-agent': VIEW_AGENT, ...(o.key && { [KEY_HEADER]: o.key }) } })
+    const got = await app.inject({ method, url: viewUrl(url), headers: { ...pass, host: `127.0.0.1:${o.port ?? 0}`, 'x-rw-agent': VIEW_AGENT, ...(o.key && { [KEY_HEADER]: o.key }) } })
     const out: http.OutgoingHttpHeaders = {}
     for (const [k, v] of Object.entries(got.headers)) if (v !== undefined && !DROP.has(k)) out[k] = v
     res.writeHead(got.statusCode, out).end(got.rawPayload)
