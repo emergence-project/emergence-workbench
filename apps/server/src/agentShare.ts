@@ -321,12 +321,23 @@ export class SharedChats extends MockupChats {
     const gone = new Set(goneChats(this.deps.dir)), me = machineName()
     return chatsIn(path.join(this.shareDir, SHARE_ROOT, me), me, (id) => this.chats.has(id) || gone.has(id))
   }
-  /** 위 대화의 id: 서버를 쓰는 컴퓨터가 목록을 합칠 때 (routes/chatPlace.ts) */
+  /**
+   * 위 대화의 id: 서버를 쓰는 컴퓨터가 목록을 합칠 때 (routes/chatPlace.ts). 옛 이름의 폴더에 더 늦은 것이 있는 대화도 넣는다:
+   * 어느 폴더의 것을 보일지는 서버가 이미 하나로 골랐고, 이 컴퓨터의 사본이 서버보다 늦으면 고른 것이 달라 목록에서 빠질 수 있다
+   */
   lostIds(): ReadonlySet<string> { return new Set(this.sameName().map((f) => f.row.id)) }
 
-  /** 이 컴퓨터에 없는 대화 모두: 다른 컴퓨터의 것과 sameName() */
+  /**
+   * 이 컴퓨터에 없는 대화 모두: 다른 컴퓨터의 것과 sameName(). 컴퓨터의 이름을 바꾸면 같은 대화가 옛 이름과 새 이름의 폴더에 다 있다:
+   * 늦게 쓴 것 하나만 둔다. 사용자가 지운 대화는 옛 이름의 폴더에 남아 있어도 뺀다
+   */
   protected elsewhere(): ForeignChat[] {
-    return [...otherMachineChats(this.shareDir).filter((f) => !this.chats.has(f.row.id)), ...this.sameName()]
+    const gone = new Set(goneChats(this.deps.dir)), one = new Map<string, ForeignChat>()
+    for (const f of [...otherMachineChats(this.shareDir), ...this.sameName()]) {
+      const id = f.row.id, had = one.get(id)
+      if (!this.chats.has(id) && !gone.has(id) && (!had || f.row.updated > had.row.updated)) one.set(id, f)
+    }
+    return [...one.values()]
   }
   /** 이 컴퓨터에 없는 대화의 앞줄 파일 (chatBackup.ts) */
   private olderOf(f: ForeignChat): string { return olderFile(path.join(this.shareDir!, SHARE_ROOT, f.machine), f.row.id) }

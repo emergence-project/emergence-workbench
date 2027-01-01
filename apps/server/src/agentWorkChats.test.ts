@@ -13,6 +13,7 @@ import { MAX_ITEMS } from './agentChatsStored.js'
 import { SHARE_ROOT } from './agentShare.js'
 import { refOf } from './agentWork.js'
 import { WORK_BRIEF, WORK_TELL_HEAD } from './agentWorkText.js'
+import { machineName } from './backup.js'
 import { createMcpServer } from './mcp.js'
 import { registeredTools } from './mcpResearchWrites.js'
 import { isResearchWrite } from './mcpToolKinds.js'
@@ -169,6 +170,12 @@ describe('대화 기록의 작업 설명', () => {
     expect(book.board(id).work).toMatchObject({ readonly: true, rows: [{ id: 'w1', title: '표 고치기', brief: '열을 맞춘다', said: [{ text: '표를 고쳐 줘' }] }] })
     // 걸린 수와 정리 전인 말은 원래 컴퓨터가 센 그대로다 (여기서 다시 세지 않는다)
     expect(book.board(id).work).toEqual({ ...here, readonly: true })
+    // 이름이 같은 옛 컴퓨터의 대화도 같다 (명세 186 PR 2)
+    const copy = tmp(), moved = make().chats
+    fs.mkdirSync(path.join(copy, SHARE_ROOT, machineName()), { recursive: true })
+    fs.writeFileSync(path.join(copy, SHARE_ROOT, machineName(), `${id}.json`), file)
+    moved.shareDir = copy
+    expect(moved.board(id).work).toEqual({ ...here, readonly: true })
     // 모양이 다른 사본(다른 버전)은 절을 보이지 않는다
     fs.writeFileSync(path.join(personal, SHARE_ROOT, 'Macmini', `${id}.json`), JSON.stringify({ ...JSON.parse(file), workBoard: { rows: 'x' } }))
     const other = make().chats

@@ -124,6 +124,27 @@ describe('새 컴퓨터에서 읽기 (PR 2)', () => {
     expect(now.list()).toEqual([])
   })
 
+  it('컴퓨터의 이름을 바꾼 적이 있어 같은 대화가 두 폴더에 있으면, 늦게 쓴 것 하나만 보인다', async () => {
+    const later = '2027-01-02T00:00:00.000Z'
+    for (const [mineAt, oldAt, from] of [[later, at, machineName()], [at, later, 'old-name'], [at, at, 'old-name']] as const) {
+      const a = tmp(), b = tmp()
+      seed(a, 'c1', [text('이 이름')], { updated: mineAt }); seed(b, 'c1', [text('옛 이름')], { updated: oldAt })
+      const { copy, dir, now } = await moved(open(a))
+      writeChats(copy, 'old-name', await open(b).upload())
+      expect(now.listAll().map((r) => [r.id, r.machine])).toEqual([['c1', from]])
+      expect(now.getAny('c1')).toMatchObject({ machine: from, items: [{ text: from === 'old-name' ? '글 옛 이름' : '글 이 이름' }] })
+      expect(await now.findSaid('글')).toHaveLength(1)
+      // 서버가 이 이름의 것을 골랐어도 목록에서 빠지지 않는다
+      expect([...now.lostIds()]).toEqual(['c1'])
+      // 이 컴퓨터에서 지운 대화는 옛 이름의 폴더에서도 되살아나지 않는다
+      seed(dir, 'c1', [text('여기')])
+      const here = open(dir)
+      here.shareDir = copy
+      here.remove('c1')
+      expect(here.listAll()).toEqual([])
+    }
+  })
+
   it('이름이 같은 옛 컴퓨터의 대화에는 보관을 청하지 않고 까닭을 답한다 (청을 받을 컴퓨터가 없다)', async () => {
     const dir = tmp()
     seed(dir, 'c1', range(2))
