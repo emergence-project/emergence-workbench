@@ -124,15 +124,11 @@ was: [ext-features/study, ext/study]
   - 다시 볼 때: 옮기지 않은 공부 노트가 쌓이기만 할 때. 옮긴 노트의 절을 다시 나누는 일이 잦을 때.
   - 출처: 명세 175
   - 바꾼 것: 「공부의 정리는 처음부터 개념노트로 쌓는다」(2026-11-04), 「공부 노트는 개념마다 하나다」(2026-12-29), 장에서 노트와 작업물을 따로 둔 차례와 새 공부 노트의 개념노트 틀(2026-12-30)
-- **주제의 목차는 본문이 아니라 왼쪽 사이드바의 「목차」 보기에 둔다(사용자 결정).** (2027-01-01)
-  - 까닭: 사이드바에는 이미 「목차」 보기가 있는데 제목 두 줄만 보여 비어 있었고, 목차가 본문의 폭을 차지했다. 「목록」 보기 아래에 두는 안은 왼쪽 탭이 길어져 고르지 않았다.
-  - 다시 볼 때: 사이드바를 닫고 공부하느라 목차를 자주 다시 열 때. 주제를 자주 오가느라 보기를 자꾸 바꿀 때.
-  - 출처: 2027-01-01 피드백의 사용자 결정
+- **주제 하나는 파일 하나이고, 주제 화면은 위젯 없이 자리를 고정한다. 목차는 왼쪽 사이드바의 「목차」 보기에, 고른 것의 내용은 가운데에 둔다. 읽을 것과 할 일은 주제 전체의 것이라 위에 둔다(사용자 결정).** (2027-01-01)
+  - 까닭: 주제를 열면 다음에 할 것이 바로 보이고, 목차와 장의 내용과 노트는 늘 같은 자리에 있다. 사이드바의 「목차」 보기는 제목 두 줄만 보여 비어 있었고, 본문 안의 목차는 폭을 차지했다. 「목록」 보기 아래에 두는 안은 왼쪽 탭이 길어져 고르지 않았다.
+  - 다시 볼 때: 책 여럿을 한 주제로 묶어야 할 때. 사이드바를 닫고 공부하느라 목차를 자주 다시 열 때.
+  - 출처: 명세 181, 2027-01-01 피드백의 사용자 결정
   - 바꾼 것: 주제 화면 안의 왼쪽 목차 칸(2026-12-30)
-- **주제 하나는 파일 하나이고, 주제 화면은 위젯 없이 자리를 고정한다. 읽을 것과 할 일은 주제 전체의 것이라 위에 둔다(사용자 결정).** (2026-12-30)
-  - 까닭: 주제를 열면 다음에 할 것이 바로 보이고, 목차와 장의 내용과 노트는 늘 같은 자리에 있다.
-  - 다시 볼 때: 책 여럿을 한 주제로 묶어야 할 때.
-  - 출처: 명세 181
 - **주제 목록은 표가 아니라 긴 블럭이고, 왼쪽 탭에는 「공부」와 「목록」만 둔다(사용자 결정).** (2026-12-30)
   - 까닭: 주제가 많아져도 왼쪽 탭이 길어지지 않고, 설명과 지금 공부하는 장이 목록에서 보인다.
   - 다시 볼 때: 주제가 많아 블럭으로 훑기 어려울 때.
@@ -222,15 +218,11 @@ was: [ext-features/study, ext/study]
   - Revisit when: study notes only pile up without being moved, or moved notes often have to be split into sections again.
   - Source: spec 175
   - Replaces: "Notes from study go into concept notes from the start" (2026-11-04), "There is one study note per concept" (2026-12-29), and the separate sections for notes and outputs in a chapter and the concept note template in new study notes (2026-12-30)
-- **The outline of a topic sits in the Contents view of the left sidebar, not in the page (the user's decision).** (2027-01-01)
-  - Why: The sidebar already had a Contents view that showed only two headings, while the outline took width from the page. Putting it under the list view was not chosen because the left tabs would grow long.
-  - Revisit when: The user studies with the sidebar closed and keeps reopening it for the outline, or keeps switching views to move between topics.
-  - Source: the user's decision on feedback of 2027-01-01
+- **One topic is one file, and the topic screen is fixed, without widgets: the outline in the Contents view of the left sidebar and what the user picked in the middle. Reading and to-dos belong to the whole topic, so they sit at the top (the user's decision).** (2027-01-01)
+  - Why: The next step shows as soon as a topic opens, and the outline, chapters and notes are always in the same place. The Contents view of the sidebar showed only two headings, while an outline inside the page took its width. Putting it under the list view was not chosen because the left tabs would grow long.
+  - Revisit when: Several books have to be grouped into one topic, or the user studies with the sidebar closed and keeps reopening it for the outline.
+  - Source: spec 181, the user's decision on feedback of 2027-01-01
   - Replaces: the outline column on the left of the topic screen (2026-12-30)
-- **One topic is one file, and the topic screen is fixed, without widgets. Reading and to-dos belong to the whole topic, so they sit at the top (the user's decision).** (2026-12-30)
-  - Why: The next step shows as soon as a topic opens, and the outline, chapters and notes are always in the same place.
-  - Revisit when: Several books have to be grouped into one topic.
-  - Source: spec 181
 - **The list of topics uses long blocks, not a table, and the left tabs hold only Study and List (the user's decision).** (2026-12-30)
   - Why: The left tabs stay short with many topics, and the list shows the description and the current chapter.
   - Revisit when: There are so many topics that blocks are hard to scan.
