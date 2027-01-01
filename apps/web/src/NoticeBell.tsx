@@ -10,7 +10,7 @@ import { LIBRARY_RID, userTurn } from '@rw/core'
 import type { RecordTidy, RecordTurn } from '@rw/core/contract/comments'
 import type { RuleRow } from '@rw/core/contract/rules'
 import { api, APP_RID, CENTRAL_RID, type ChatRow, type FeedbackItem, type ProjectIssues } from './api'
-import { useChatList, stateName, waitLine } from './AgentChats'
+import { useChatList, stateName, waitLine } from './AgentChatParts'
 import { isUnseen, toAnswer, useSeen } from './agentSeen'
 import { feedbackSummary } from './feedbackFormat'
 import { projectColor, countBadge } from './format'
@@ -52,6 +52,8 @@ export interface Notice {
   open?(): void
   /** 읽은 것으로 할 때 함께 할 일: 그 화면이 따로 기억하는 「본 것」에도 적는다 (네트워킹의 본 추천) */
   read?(): void
+  /** 같은 종류 안의 갈래와 글의 이름 (앱 문서의 「승인할 글」). 「내 차례」 화면이 갈래마다 접고, 펼친 줄에는 글의 이름만 적는다 */
+  part?: { id: string; name: string; title: string }
   /** 글 아래 옅은 한 줄과 그 툴팁 (반영 대기: 「일하는 대화 n개가 끝나면 다시 켭니다」 · 「늦어도 hh:mm」) */
   sub?: string; subTip?: string
   /** 줄 끝 아이콘 버튼 하나 (반영 대기의 「지금 다시 켜기」). 줄을 누르는 것과 따로 */
@@ -172,20 +174,19 @@ export const unread = (list: Notice[], seen: readonly string[]) => list.filter((
 export const needCount = (list: Notice[]) => list.reduce((n, x) => n + (x.need ? x.n ?? 1 : 0), 0)
 
 /**
- * 목록의 두 구역: 답할 것 먼저, 그 아래 소식. 구역마다 처음 몇 줄만 보이고 나머지는 그 구역의 「더 보기」로 편다.
- * 답할 것이 아무리 많아도 소식이 가려지지 않는다. 순수 함수: 테스트에서 부른다
+ * 목록의 두 구역: 답할 것 먼저, 그 아래 소식. 구역마다 처음 몇 줄만 보인다. 나머지 답할 것은 「내 차례」 화면에서 보고(「모두 보기 ›」, 2027-01-01 시안 A),
+ * 나머지 소식은 「더 보기」로 편다. 답할 것이 아무리 많아도 소식이 가려지지 않는다. 순수 함수: 테스트에서 부른다
  */
-export function sectionsOf(list: Notice[], more: { need: boolean; news: boolean }) {
+export function sectionsOf(list: Notice[], moreNews: boolean) {
   const need = list.filter((n) => n.need)
   const news = list.filter((n) => !n.need)
-  const needShown = more.need ? need : need.slice(0, NEED_FIRST)
-  const newsShown = more.news ? news : news.slice(0, NEWS_FIRST)
+  const newsShown = moreNews ? news : news.slice(0, NEWS_FIRST)
   return {
-    need: needShown, news: newsShown,
+    need: need.slice(0, NEED_FIRST), news: newsShown,
     /** 구역 머리의 수: 답할 것은 종의 수와 같은 셈(한 줄이 여럿이면 그 수만큼), 소식은 줄 수 */
     needCount: needCount(need), newsCount: news.length,
-    /** 「더 보기」의 수: 머리의 수에서 보이는 것을 뺀 것 */
-    needRest: needCount(need.slice(needShown.length)), newsRest: news.length - newsShown.length,
+    /** 소식 「더 보기」의 수: 머리의 수에서 보이는 것을 뺀 것 */
+    newsRest: news.length - newsShown.length,
   }
 }
 
@@ -231,7 +232,7 @@ export function useNotices(): { notices: Notice[]; ready: boolean } {
   return { notices, ready }
 }
 
-const placeNameOf = (id: string, projects?: { id: string; title: string }[]) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App fixes') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('작업물 라이브러리', 'Output library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)
+export const placeNameOf =(id: string, projects?: { id: string; title: string }[]) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App fixes') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('작업물 라이브러리', 'Output library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)
 /** 알림의 종류와 곳의 이름, 곳의 기호 (종 목록과 폰의 내 차례 카드가 같이 쓴다) */
 export const noticeKindName = (n: Notice) => KIND_NAME[n.kind]
 export function NoticePlace({ id, projects }: { id: string; projects?: { id: string; title: string }[] }) {
@@ -265,7 +266,7 @@ export function NoticeBell() {
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const { seen, mark, placeName } = useNoticeSeen(projects)
   const [open, setOpen] = useState(false)
-  const [more, setMore] = useState({ need: false, news: false })
+  const [more, setMore] = useState(false)
   const [picked, setPicked] = useState<string>(() => store.get<string>(PLACE, ''))
   const box = useRef<HTMLSpanElement>(null)
   // 읽은 소식은 목록에서 빠진다
@@ -306,7 +307,7 @@ export function NoticeBell() {
   return (
     <span className="tb-bell" ref={box}>
       <IconButton on={open} data-ui="알림 종" data-tip={open ? undefined : label} aria-label={label}
-        aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(!open); setMore({ need: false, news: false }) }}>
+        aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(!open); setMore(false) }}>
         {Icon.bell}{count === 0 && unreadNews.length > 0 && <span className="tb-bell-new" aria-hidden />}
       </IconButton>
       {/* 수는 단추 뒤에 둔다: 길어진 만큼 자리를 차지해 옆 단추에 덮이지 않게 (notice-bell.css) */}
@@ -317,21 +318,22 @@ export function NoticeBell() {
           <div className="tb-bell-head">
             <span className="tb-bell-title">{t('알림', 'Notifications')}</span>
             {places.length > 1 && <Select mini className="tb-bell-place" data-ui="알림 곳 고르기" aria-label={t('알림을 볼 곳', 'Where to show notifications from')} value={place}
-              onChange={(e) => { store.set(PLACE, e.target.value); setPicked(e.target.value); setMore({ need: false, news: false }) }}>
+              onChange={(e) => { store.set(PLACE, e.target.value); setPicked(e.target.value); setMore(false) }}>
               <option value="">{t('전체', 'All')}</option>
               {places.map((p) => <option key={p.id} value={p.id}>{placeName(p.id)}{p.need ? ` (${p.need})` : p.fresh ? ' •' : ''}</option>)}
             </Select>}
           </div>
           {!list.length && <div className="muted tb-bell-none">{t('답할 것도, 새 소식도 없습니다', 'Nothing to answer, nothing new')}</div>}
-          {page.need.length > 0 && <div className="tb-bell-sec"><span><span className="turn-dot" aria-hidden />{t(`답할 것 ${page.needCount}`, `${page.needCount} to answer`)}</span></div>}
+          {page.need.length > 0 && <div className="tb-bell-sec"><span><span className="turn-dot" aria-hidden />{t(`답할 것 ${page.needCount}`, `${page.needCount} to answer`)}</span>
+            <TextButton sm data-ui="알림 내 차례 열기" onClick={() => { setOpen(false); go({ page: 'turns', ...(place && { place }) }) }}>{t('모두 보기', 'See all')} ›</TextButton>
+          </div>}
           {page.need.map(row)}
-          {page.needRest > 0 && <TextButton className="tb-bell-more" onClick={() => setMore({ ...more, need: true })}>{t(`${page.needRest}개 더 보기`, `Show ${page.needRest} more`)}</TextButton>}
           {page.news.length > 0 && <div className="tb-bell-sec">
             <span><span className="tb-bell-dot on" aria-hidden />{t(`새 소식 ${page.newsCount}`, `${page.newsCount} new`)}</span>
             <TextButton sm aria-label={t('소식 모두 읽음', 'Mark news read')} onClick={() => mark(list.filter(fresh))}>{t('모두 읽음', 'Mark all read')}</TextButton>
           </div>}
           {page.news.map(row)}
-          {page.newsRest > 0 && <TextButton className="tb-bell-more" data-tip={t('소식은 지난 7일', 'News from the last 7 days')} onClick={() => setMore({ ...more, news: true })}>{t(`${page.newsRest}개 더 보기`, `Show ${page.newsRest} more`)}</TextButton>}
+          {page.newsRest > 0 && <TextButton className="tb-bell-more" data-tip={t('소식은 지난 7일', 'News from the last 7 days')} onClick={() => setMore(true)}>{t(`${page.newsRest}개 더 보기`, `Show ${page.newsRest} more`)}</TextButton>}
         </Popover>
       )}
     </span>
