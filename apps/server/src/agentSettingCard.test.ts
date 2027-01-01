@@ -272,8 +272,9 @@ describe('목록의 설정 모두 (명세 139 C3 · C5)', () => {
       expect(await nowOf(), key).toBe(next.value)
       expect((await s.answer({ card, answer: 'changed' })).statusCode, key).toBe(200)
     }
-    // 시험의 앱에서는 고를 값이 하나뿐인 것: 모델 목록 · 업데이트를 받지 않거나 이어 가기를 쓰지 않는 앱 · 서버가 아닌 컴퓨터 · 먼저 설치하는 확장. 저장하는 요청은 setting-list.test.ts가 본다
-    expect(skipped).toEqual(['default-model', 'stay-awake', 'alert-chats', 'alert-feedback', 'alert-sound', 'app-update', 'app-restart', 'agent-keeper', 'extension:dictation'])
+    // 시험의 앱에서는 고를 값이 하나뿐인 것: 모델 목록 · 업데이트를 받지 않거나 이어 가기를 쓰지 않는 앱 · 서버가 아닌 컴퓨터 · 먼저 설치하는 확장. 저장하는 요청은 setting-list.test.ts가 본다.
+    // 에이전트를 깔고 로그인한 컴퓨터에서만 고를 것이 있는 둘은 어느 쪽이어도 된다 (CI에는 깔려 있지 않다)
+    expect(skipped.filter((k) => k !== 'default-agent' && k !== 'answer-ai')).toEqual(['default-model', 'stay-awake', 'alert-chats', 'alert-feedback', 'alert-sound', 'app-update', 'app-restart', 'agent-keeper', 'extension:dictation'])
   })
 
   it('저장하는 길은 모두 사용자의 화면만 쓴다: 표시 없는 요청, 에이전트, 화면을 흉내 낸 에이전트, 중앙은 403이고 값은 그대로다', async () => {

@@ -5,16 +5,13 @@
  * - 그 밖은 중앙이 도는 컴퓨터의 값. 중앙이 서버에서 돌면 ?at=server로 서버의 것을 읽고 쓴다
  */
 import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
-import { BROWSER_SAVE, type BrowserAlerts, type CardSetting, type SettingSave, type SettingSource, type SettingSources } from '@rw/core'
+import { BROWSER_SAVE, type CardSetting, type SettingSave, type SettingSource, type SettingSources } from '@rw/core'
 import { devicesApi, type ClaudeAccounts } from './api'
 import { json, req, send } from './api/http'
-import { notifyOn, setNotifyOn } from './AgentChatParts'
 import { agentOf } from './agentKind'
 import { rememberAgent } from './AgentPick'
-import { playChime, setSoundOn, soundOn } from './chatSound'
+import { browserAlerts, saveAlert } from './AlertSettings'
 import { ACCOUNT_API, ACCOUNT_KEY } from './ClaudeAccountsSettings'
-import { feedbackNotifyOn, setFeedbackNotifyOn } from './feedbackNotify'
-import { askNotifyPermission } from './osNotify'
 import { invalidatePluginChange } from './plugins'
 import { qk } from './queries'
 import { UI_SAVED } from './ui'
@@ -23,18 +20,6 @@ const KIND_OF = { 'claude-accounts': 'claude', 'codex-accounts': 'codex' } as co
 const kindOf = (s: SettingSource | undefined) => s === 'claude-accounts' || s === 'codex-accounts' ? KIND_OF[s] : undefined
 /** 같은 값을 보이는 다른 화면의 캐시: 저장한 뒤 함께 다시 읽는다 */
 const SHOWN: Partial<Record<SettingSource, QueryKey[]>> = { 'settings/agents': [qk.agentSettings, qk.agentKinds], 'settings/ai-key': [qk.aiKey], 'multi-device': [qk.multiDevice, qk.chatPlace, qk.devices] }
-
-const browserAlerts = (): BrowserAlerts => ({ chats: notifyOn(), feedback: feedbackNotifyOn(), sound: soundOn() })
-/** 설정 › 알림에서 누른 것과 같다: 켜면 맥 알림의 허락을 묻고, 소리는 한 번 들려준다 */
-function saveAlert(body: Record<string, unknown>): void {
-  const set = { chats: setNotifyOn, feedback: setFeedbackNotifyOn, sound: setSoundOn }
-  for (const k of ['chats', 'feedback', 'sound'] as const) {
-    const on = body[k]
-    if (typeof on !== 'boolean') continue
-    set[k](on)
-    if (on) void (k === 'sound' ? playChime() : askNotifyPermission())
-  }
-}
 
 /** 응답 하나의 캐시 열쇠와 읽는 법. 계정과 확장은 설정 화면과 같은 캐시를 쓴다 */
 function wayOf(source: SettingSource, at: string): { queryKey: QueryKey; queryFn: () => Promise<unknown> } {
