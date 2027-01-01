@@ -15,8 +15,8 @@ export const StudyProblemIn = ScreenQuizAsk.extend({ chapter: z.number().int().m
 export type StudyProblemIn = z.infer<typeof StudyProblemIn>
 /** 있는 묶음의 id 또는 새 묶음의 이름. 같은 쪽이 낸 같은 이름의 묶음이 있으면 거기에 더한다 */
 const SetIn = z.union([z.object({ id: z.string().min(1) }).strict(), z.object({ title: text(120) }).strict()])
-/** POST /study/:id/problems */
-export const AddStudyProblemsBody = z.object({ set: SetIn, problems: z.array(StudyProblemIn).min(1).max(STUDY_PROBLEMS_MAX) }).strict()
+/** POST /study/:id/problems. chat = 에이전트가 더하면 풀러 가는 카드를 놓을 대화 */
+export const AddStudyProblemsBody = z.object({ set: SetIn, problems: z.array(StudyProblemIn).min(1).max(STUDY_PROBLEMS_MAX), chat: z.string().min(1).optional() }).strict()
 export type AddStudyProblemsBody = z.infer<typeof AddStudyProblemsBody>
 /** PUT /study/:id/problems/:problem: 문제의 칸 모두. 푼 기록과 앱이 모르는 칸은 그대로다 */
 export const SaveStudyProblemBody = z.object({ set: SetIn, problem: StudyProblemIn }).strict()
@@ -41,7 +41,7 @@ export type StudyDueItem = z.infer<typeof StudyDueItem>
 /** GET /study/:id/problems */
 export const StudyProblems = z.object({ sets: z.array(StudySet), problems: z.array(StudyProblem), review: z.array(StudyDueItem) }).strict()
 export type StudyProblems = z.infer<typeof StudyProblems>
-/** 더한 것: 묶음과 문제의 수 */
-export const StudyProblemsAdded = z.object({ set: StudySet, added: z.number().int(), problems: StudyProblems }).strict()
+/** 더한 것: 묶음과 문제의 수. door = 대화에 풀러 가는 카드를 놓았다 */
+export const StudyProblemsAdded = z.object({ set: StudySet, added: z.number().int(), problems: StudyProblems, door: z.literal(true).optional() }).strict()
 /** 결과를 적은 뒤: next = 다시 나올 날 */
 export const StudyTried = z.object({ next: z.string(), problems: StudyProblems }).strict()

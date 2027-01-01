@@ -60,6 +60,8 @@ await caseOf('study-solve', {}, async ({ page, ui, open }) => {
   const before = await card.innerHTML()
   assert(!before.includes('Hidden reason') && !before.includes('정답'), 'The answer shows before answering')
   await ui('문제 선택지').first().click()
+  // 틀리면 대화가 먼저 되묻는다 (study-solve.mjs). 풀이는 사용자가 연다
+  await ui('풀이 보기').click()
   await card.getByText('Hidden reason').waitFor()
   await card.getByText('틀렸습니다. 내일 다시 나옵니다.').waitFor()
   await ui('다음 문제').click()
@@ -96,7 +98,8 @@ await caseOf('study-review', {}, async ({ page, ui, open }) => {
   assert.equal(await ui('기억남').count(), 0, 'Rated before opening the note')
   await ui('노트 펼치기').click()
   await ui('기억남').click()
-  await page.getByText(`2/${due}`, { exact: true }).waitFor()
+  assert.equal(await ui('문제 차례').locator('li').count(), due)
+  await ui('문제 차례').locator('li[aria-current=step]').getByText('2', { exact: true }).waitFor()
   await ui('그만하기').click()
   await page.reload()
   await ui('오늘 복습 줄').first().waitFor()
@@ -131,6 +134,7 @@ for (const [size, viewport] of Object.entries(SIZES)) for (const colorScheme of 
     await open(`/${many}/quiz`)
     await ui('문제 풀기 시작').click()
     await ui('문제 선택지').first().click()
+    await ui('풀이 보기').click()
     await ui('다음 문제').waitFor()
     await see('answered')
     // 단추는 카드의 오른쪽 끝에 붙는다

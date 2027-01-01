@@ -58,13 +58,13 @@ export function StudySide({ book, list, draft }: { book?: string; list?: boolean
   )
 }
 
-export function StudyPage({ book, chapter, view, list, draft, rightOpen, onSaved }: { book?: string; draft?: string; chapter?: number; view?: StudyView; list?: boolean; rightOpen: boolean; onSaved(msg: string): void }) {
+export function StudyPage({ book, chapter, view, set, list, draft, rightOpen, onSaved }: { book?: string; draft?: string; chapter?: number; view?: StudyView; set?: string; list?: boolean; rightOpen: boolean; onSaved(msg: string): void }) {
   const [adding, setAdding] = useState(false)
   // 뒤로 가기로 다른 공부 화면에 가면 창을 닫는다
   useEffect(() => setAdding(false), [book, draft, list, view])
   return (
     <main className="kn-page st-page" data-ui="공부">
-      {book ? <StudyTopic key={book} id={book} chapter={chapter} view={view} rightOpen={rightOpen} onSaved={onSaved} />
+      {book ? <StudyTopic key={book} id={book} chapter={chapter} view={view} set={set} rightOpen={rightOpen} onSaved={onSaved} />
         : draft ? <DraftPage key={draft} chat={draft} rightOpen={rightOpen} onSaved={onSaved} />
         : list ? <StudyList onAdd={() => setAdding(true)} />
           : <div className="scroll st-main"><Overview onAdd={() => setAdding(true)} /></div>}

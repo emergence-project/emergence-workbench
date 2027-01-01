@@ -19,15 +19,17 @@ import { usePhone } from './phoneLayout'
 import { useScreenBar } from './phone/screen'
 import { go, type StudyView } from './router'
 import { ScreenInfo } from './ScreenInfo'
+import { openRight, useRightMode } from './noteScreen'
 import { store } from './store'
 import { AddLine, Bar, Mark, percent } from './StudyParts'
-import { startTalk, studyChanged, useStudyChanged, useStudyTalks } from './studyData'
+import { startTalk, studyChanged, takeBrought, useStudyChanged, useStudyTalks } from './studyData'
 import { topicItems } from './StudyActions'
 import { OutlineDialog, TopicDialog } from './StudyDialogs'
 import { AdjustView, TalkPanel } from './StudyTalk'
 import { AboutView, askAgent, ChapterView, ItemRow, PlanView, RefsView, type TopicActs } from './StudyViews'
 import { ProblemDialog, ProblemsView, problemMenu, type ProblemActs } from './StudyProblems'
-import { reviewRun, SolveView, type Run } from './StudySolve'
+import { reviewRun, solveRun, SolveView, withAdded, type Run } from './StudySolve'
+import { SolveDock, SolvePanel, useSolveTalk } from './StudySolveTalk'
 import { chapterBody, chapterName, dayName, dueLeft, dueName, groupsOf, itemsOf, lastOf, laterOf, nowIndex, whyOf, type ChapterBody, type Group } from './studyModel'
 
 const FOLD_KEY = 'rw-study-top-folded'
@@ -42,7 +44,7 @@ const TOP = 2
  * 주제 하나 (명세 181). 위는 제목 · 진도와 「다음에 할 것 · 읽을 것 · 할 일 · 복습」, 아래 왼쪽은 주제 설명 · 참고 자료 · 문제와 복습 · 목차, 오른쪽은 고른 것의 내용이다.
  * 자리는 고정이고 위젯이 없다 (12/30 사용자 결정). 폰은 위와 목차를 먼저 보이고, 고르면 내용만 보인다
  */
-export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: string; chapter?: number; view?: StudyView; rightOpen: boolean; onSaved(msg: string): void }) {
+export function StudyTopic({ id, chapter, view, set, rightOpen, onSaved }: { id: string; chapter?: number; view?: StudyView; /** 푸는 묶음 */ set?: string; rightOpen: boolean; onSaved(msg: string): void }) {
   const phone = usePhone()
   const [book, setBook] = useState<StudyBook | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -61,18 +63,30 @@ export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: stri
   }, [id])
   useEffect(load, [load])
   useStudyChanged(load)
+  // 문제 화면 (명세 181 PR 4): 문제가 가운데 전체를 쓰고 대화가 옆에서 돕는다
+  const solve = view === 'solve' && !!solving && !!quiz
+  const putRun = useCallback((run: string, f: (r: Run) => Run) => setSolving((r) => (r?.id === run ? f(r) : r)), [])
+  const solveTalk = useSolveTalk({ book, data: quiz, run: solve ? solving : null, put: putRun, onSaved })
+  const mode = useRightMode(), beside = phone || (mode === 'agent' && rightOpen)
+  const begin = useCallback((run: Run) => { setSolving(run); if (!phone) openRight('agent') }, [phone])
+  useEffect(() => {
+    if (view !== 'solve' || !set || !quiz || solving?.set === set) return
+    const list = quiz.problems.filter((p) => p.set === set), chat = takeBrought(id, set)
+    if (list.length) begin({ ...solveRun(quiz, quiz.sets.find((s) => s.id === set)?.title ?? '', list, set), ...(chat && { chat }) })
+  }, [view, set, quiz, solving?.set, begin, id])
+  useEffect(() => { if (quiz) setSolving((r) => r && withAdded(r, quiz)) }, [quiz])
 
   const client = useQueryClient()
   const talk = useStudyTalks()?.find((x) => x.book === id)
   const at = book ? nowIndex(book.chapters) : -1
   // 오른쪽에 연 것: 주소가 정하고, 없으면 지금 공부하는 장 (모두 마쳤으면 첫 장)
-  const sel: Exclude<StudyView, 'outline'> | number | null = view === 'outline' ? null : view === 'solve' && !(solving && quiz) ? 'quiz' : view ?? (chapter && book?.chapters[chapter - 1] ? chapter - 1 : book?.chapters.length && !phone ? Math.max(0, at) : null)
+  const sel: Exclude<StudyView, 'outline'> | number | null = view === 'outline' ? null : view === 'solve' && !solve ? 'quiz' : view ?? (chapter && book?.chapters[chapter - 1] ? chapter - 1 : book?.chapters.length && !phone ? Math.max(0, at) : null)
   const detail = phone && sel !== null
   const pane = useRef<HTMLDivElement>(null)
   useEffect(() => { pane.current?.scrollTo?.({ top: 0 }) }, [sel])
   const openChapter = (i: number) => go({ page: 'study', book: id, chapter: i + 1 })
   const openView = (v: StudyView) => go({ page: 'study', book: id, view: v })
-  const title = !book ? '' : !detail ? book.title : typeof sel === 'number' ? book.chapters[sel]!.title : sel === 'solve' && solving?.rev ? REVIEW : VIEW_NAME[sel]
+  const title = !book ? '' : !detail ? book.title : typeof sel === 'number' ? book.chapters[sel]!.title : VIEW_NAME[sel]
   useScreenBar(phone && book ? { title, items: detail ? [] : [{ label: t('이름 · 날짜 수정', 'Edit name and date'), ui: '공부 주제 고치기', onClick: () => setDialog('edit') }, ...topicItems(book, leave)] } : null)
 
   if (error && !book) return <div className="st-main"><Banner danger>{t(`읽지 못했습니다: ${error}`, `Could not read: ${error}`)}</Banner></div>
@@ -97,7 +111,7 @@ export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: stri
       : t(`공부 주제 「${book.title}」에서 끝냈거나 공부 중인 장의 문제를 다섯 개 내 주세요. 틀렸던 문제가 있으면 그 부분을 더 물어보고, 「문제와 복습」에 넣어 주세요.`, `Make five problems from the chapters I finished or am studying in "${book.title}". Ask more about what I got wrong, and add them to Problems and review.`)) }
   const quizActs: ProblemActs = {
     data: quiz, error: quizError, busy, ask: askProblems,
-    start: (run) => { setSolving(run); openView('solve') },
+    start: (run) => { begin(run); go({ page: 'study', book: id, view: 'solve', ...(run.set && { set: run.set }) }) },
     add: (chapter) => { if (quiz) setAsking({ ...(chapter !== undefined && { chapter }) }); else onSaved(quizError ?? t('읽는 중입니다', 'Still reading')) },
     edit: (problem) => setAsking({ problem }),
     change: async (f) => { setBusy(true); try { setQuiz(await f()); return true } catch (e) { onSaved(e instanceof Error ? e.message : String(e)); load(); return false } finally { setBusy(false) } },
@@ -115,6 +129,20 @@ export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: stri
   )
   const groups = groupsOf(book.chapters), brief = studyBrief(book)
   const resume = () => { openChapter(at); setGoOn((n) => n + 1) }
+  if (solve) {
+    const panel = <SolvePanel book={book} data={quiz} run={solving} talk={solveTalk} onSaved={onSaved} onChat={(chat) => putRun(solving.id, (r) => ({ ...r, chat }))} />
+    return (
+      <div className={cx('kh-layout st-layout', !rightOpen && 'no-right')}>
+        <div className="st-solve-page" data-ui="공부 주제">
+          <div className="scroll st-solve-scroll"><SolveView book={book} data={quiz} run={solving} phone={phone} {...(beside && { talk: solveTalk })} problemMenu={problemMenu(book, quizActs)}
+            onRun={(f) => putRun(solving.id, f)} onOpen={() => { setSolving(null); openView('quiz') }}
+            onTry={async (b) => { try { const r = await studyApi.tried(id, b); setQuiz(r.problems); studyChanged(); return r.next } catch (e) { onSaved(e instanceof Error ? e.message : String(e)); return null } }} /></div>
+          {phone && <SolveDock key={solving.id} run={solving} talk={solveTalk} panel={panel} />}
+        </div>
+        {rightOpen && !phone && <InfoOrAgent ui="화면 정보" onSaved={onSaved} agent={panel}><ScreenInfo page="study" name={book.title} /></InfoOrAgent>}
+        {problemDialog}
+      </div>)
+  }
   const main = (
     <div className={cx('scroll st-topic-page', detail && 'detail')} data-ui="공부 주제">
       {!detail && <>
@@ -128,8 +156,7 @@ export function StudyTopic({ id, chapter, view, rightOpen, onSaved }: { id: stri
             : sel === 'refs' ? <RefsView book={book} acts={acts} name={phone ? '' : VIEW_NAME.refs} />
               : sel === 'plan' ? <PlanView book={book} acts={acts} name={phone ? '' : VIEW_NAME.plan} />
                 : sel === 'quiz' ? <ProblemsView book={book} acts={quizActs} name={phone ? '' : VIEW_NAME.quiz} />
-                : sel === 'solve' ? <SolveView book={book} data={quiz!} run={solving!} name={phone ? '' : solving!.rev ? REVIEW : VIEW_NAME.solve} onRun={setSolving} onOpen={() => openView('quiz')} problemMenu={problemMenu(book, quizActs)}
-                  onTry={async (b) => { try { const r = await studyApi.tried(id, b); setQuiz(r.problems); studyChanged(); return r.next } catch (e) { onSaved(e instanceof Error ? e.message : String(e)); return null } }} />
+                : sel === 'solve' ? null
                 : sel === null ? <div className="st-detail st-hollow" data-ui="목차 없음"><b>{t('목차부터 정합니다', 'Start with the outline')}</b><p>{t('공부할 범위와 단위를 장으로 나눕니다. 책으로 공부하면 책의 차례에서 시작해도 됩니다.', 'Split what you will study into chapters. If you study from a book, its table of contents is a good start.')}</p>
                   <span className="st-hollow-acts"><Button data-ui="목차 적기" onClick={() => setDialog('outline')}>{t('직접 적기', 'Write it')}</Button><Button primary data-ui="목차 조율" disabled={busy} onClick={acts.tune}>{t('에이전트와 정하기', 'Set it with an agent')}</Button></span></div>
                   : <ChapterView key={sel} book={book} groups={groups} at={sel} phone={phone} goOn={goOn} acts={acts} problems={quizActs} />}

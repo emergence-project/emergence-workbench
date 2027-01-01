@@ -23,6 +23,7 @@ code:
   - apps/web/src/StudyOutputs.tsx
   - apps/web/src/StudyProblems.tsx
   - apps/web/src/StudySolve.tsx
+  - apps/web/src/StudySolveTalk.tsx
   - apps/web/src/QuizAsk.tsx
   - apps/web/src/StudyTalk.tsx
   - apps/web/src/StudyTalkLine.tsx
@@ -60,6 +61,8 @@ was: [ext-features/study, ext/study]
 - 장의 「작업물」에는 그 장을 공부하며 만든 그림 · 계산 결과 · 보고서를 둡니다. 「작업물 추가」에서 프로젝트를 고르고 작업물을 고르면 카드로 보이고, 누르면 앱 안에서 열립니다. 작업물은 프로젝트에 그대로 있고 장은 가리키기만 합니다. 장에서 제거해도 작업물은 남고, 삭제한 작업물은 이름과 「작업물을 찾지 못했습니다」로 보입니다.
 - 「문제와 복습」에는 오늘 복습할 것, 문제 묶음, 틀린 문제가 있습니다. 「문제 추가」로 기출이나 과제를 적거나, 「에이전트에게 부탁」으로 문제를 받습니다. 에이전트가 낸 묶음에는 「에이전트가 냄」이 붙고, 부탁하지 않으면 내지 않습니다.
 - 문제는 하나씩 풉니다. 답하기 전에는 정답과 풀이가 보이지 않습니다. 짧은 답은 모범 답과 견주어 사용자가 「맞음」이나 「틀림」을 고릅니다. 결과는 바로 저장하므로 「그만하기」를 눌러도 푼 것까지 남습니다.
+- 문제 화면 옆에는 대화가 있습니다. 「힌트」처럼 바로 보낼 말을 누르거나 직접 적으면 지금 푸는 문제가 함께 갑니다. 답하기 전에는 정답을 붙이지 않습니다. 고르기 문제를 틀리면 에이전트가 까닭을 한 번 되묻고, 답하거나 「풀이 보기」를 누르면 정답과 풀이가 보입니다. 대화를 닫아 두면 되묻지 않고 바로 보입니다.
+- 푸는 동안 에이전트가 더한 문제는 맨 뒤에 이어집니다. 다른 대화에서 문제를 부탁하면 그 대화에 「문제 풀기」 카드가 놓이고, 누르면 그 묶음이 열립니다. 맞는 주제가 없을 때만 대화 안의 퀴즈 카드로 풉니다.
 - 틀린 것은 다음 날, 맞힌 것은 3 · 7 · 14 · 30일로 간격을 늘려 다시 나옵니다. 처음 푼 문제는 맞혀도 다음 날 나옵니다. 다시 나올 날보다 먼저 맞힌 것은 날짜를 바꾸지 않습니다.
 - 「끝」으로 바꾼 장의 노트도 다음 날부터 복습에 나옵니다. 이름과 학습 목표만 먼저 보이고, 「노트 펼치기」로 확인한 뒤 「기억남」이나 「모름」을 고릅니다. 아직 비어 있는 노트는 나오지 않습니다.
 - 주제 설명은 목표 · 범위 · 제외 범위 · 계기 · 현재 수준 · 공부 방법 · 에이전트 지침의 칸입니다. 이 주제 옆에서 새로 여는 대화의 에이전트가 이 글을 먼저 받습니다.
@@ -85,8 +88,6 @@ was: [ext-features/study, ext/study]
 - 학습 목표는 체크하지 않습니다. 장을 끝낼 때의 기준입니다.
 ### 결정
 - **공부의 정리는 처음부터 개념노트로 쌓는다. 사용자 결정 「지식이 흩어지지 않게」.** (2026-11-04)
-- **지식 화면에 공부를 둔다: 책 · 강의의 장과 개념노트.** (2026-11-10)
-  - 출처: #420. 자리는 2026-12-29에 레일로 바꿨다.
 - **공부를 회차마다 계획한다: 학습 목표와 읽을 것 · 개념노트 · 할 일 체크리스트. 사용자 결정 「회차별 계획」, 「공부의 출처도 등록」.** (2026-11-11)
   - 출처: #423
 - **공부는 확장이 아니라 기본 기능이고, 레일의 라이브러리 아래에 네트워킹과 한 묶음으로 둔다(사용자 결정).** (2026-12-29)
@@ -118,6 +119,10 @@ was: [ext-features/study, ext/study]
   - 까닭: 문제마다 간격을 계산하는 방식(FSRS)보다 단순하고, 푼 기록을 남기므로 나중에 바꿀 수 있다.
   - 다시 볼 때: 오늘 복습할 것이 많이 쌓여 미루게 될 때.
   - 출처: 명세 181
+- **문제는 대화의 카드가 아니라 따로 둔 문제 화면에서 풀고, 옆의 대화는 사용자가 막혔을 때 돕는다. 틀렸을 때만 먼저 되묻는다(사용자 결정).** (2027-01-01)
+  - 까닭: 문제와 푼 결과는 주제에 남고, 대화가 먼저 말하지 않아야 스스로 떠올릴 수 있다. 틀린 직후의 되묻기는 까닭을 스스로 찾게 한다.
+  - 다시 볼 때: 되묻기를 거의 늘 건너뛰거나, 대화를 닫고 풀 때.
+  - 출처: 명세 181
 
 <!-- en -->
 - Open it from Study in the left rail, below the library. One topic is the whole scope of an exam, one course, one book, or one concept the user got stuck on in research.
@@ -135,6 +140,8 @@ was: [ext-features/study, ext/study]
 - Outputs of a chapter hold the figures, results and reports made while studying it. "Add an output" picks a project and one of its outputs, which then shows as a card and opens inside the app. The output stays in its project and the chapter only points to it. Removing it from the chapter keeps the output, and a deleted output shows its name with "Output not found".
 - Problems and review holds today's review, the problem sets and the wrong answers. "Add problem" takes past exam or homework problems, and "Ask an agent" gets new ones. Sets made by an agent say "By an agent", and an agent makes none unless asked.
 - Problems come one at a time. The right answer and explanation do not show before the user answers. For a short answer, the user compares it with the model answer and picks Right or Wrong. Each result is saved at once, so Stop keeps what was solved.
+- A conversation sits beside the problem. A quick message such as Hint, or what the user types, goes with the current problem. The right answer is not attached before the user answers. After a wrong choice the agent first asks back once about the reason, and the right answer and explanation show when the user replies or clicks "Show the explanation". With the conversation closed they show at once.
+- Problems the agent adds while the user is solving join at the end. When problems are asked for in another conversation, a card with "Solve" appears there and opens that set. Only when no topic fits does a quiz card in the conversation take its place.
 - What was wrong comes back the next day, and what was right after 3, 7, 14 and 30 days. A problem solved for the first time comes back the next day even when right. Getting one right before its day does not change the day.
 - Notes of a chapter set to done also come up for review from the next day. Only the name and the learning goal show first; the user opens the note, then picks Remembered or Forgot. Notes still empty do not come up.
 - The description has these fields: goal, scope, out of scope, why it started, current level, how to study, and agent instructions. An agent in a new conversation opened beside the topic gets this text first.
@@ -160,8 +167,6 @@ was: [ext-features/study, ext/study]
 - Learning goals are not ticked. They are the standard for finishing a chapter.
 ### Decisions
 - **Notes from study go into concept notes from the start. The user's decision "keep knowledge in one place".** (2026-11-04)
-- **Study goes on the Knowledge screen: chapters of books and lectures with concept notes.** (2026-11-10)
-  - Source: #420. The place moved to the rail on 2026-12-29.
 - **Plan study per session: learning goals and checklists of readings, concept notes and to-dos. The user's decisions "plan each session" and "register study sources".** (2026-11-11)
   - Source: #423
 - **Study is a built-in feature, not an extension, and sits in the rail below the library, grouped with Networking (the user's decision).** (2026-12-29)
@@ -192,4 +197,8 @@ was: [ext-features/study, ext/study]
 - **Problems and notes are reviewed at fixed intervals (1, 3, 7, 14 and 30 days), and problems go in one separate file per topic (the user's decision).** (2026-12-30)
   - Why: It is simpler than computing an interval per problem (FSRS), and since results are kept it can change later.
   - Revisit when: So much piles up for today that reviews are put off.
+  - Source: spec 181
+- **Problems are solved on their own screen, not on a card in the conversation, and the conversation beside it helps when the user is stuck. It speaks first only after a wrong answer (the user's decision).** (2027-01-01)
+  - Why: The problems and results stay with the topic, and the user can recall alone when the conversation does not speak first. Asking back right after a mistake lets the user find the reason.
+  - Revisit when: The question is skipped almost always, or the user solves with the conversation closed.
   - Source: spec 181

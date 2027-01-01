@@ -53,7 +53,7 @@ function SetRow({ book, set, list, acts, menu }: { book: StudyBook; set: StudySe
     <div className="st-q-row" data-ui="문제 묶음 줄" data-ui-item={set.title}>
       <span className="st-ref-name"><span title={set.title}>{set.title}</span><small>{[byName(set), t(`${list.length}문항`, `${list.length} problems`), on && dayName(on)].filter(Boolean).join(' · ')}</small></span>
       <em>{scoreOf(list)}</em>
-      <Button sm data-ui="문제 풀기 시작" onClick={() => acts.start(solveRun(list))}>{on ? t('다시 풀기', 'Try again') : t('풀기', 'Solve')}</Button>
+      <Button sm data-ui="문제 풀기 시작" onClick={() => acts.start(solveRun(acts.data!, set.title, list, set.id))}>{on ? t('다시 풀기', 'Try again') : t('풀기', 'Solve')}</Button>
       {menu && set.id && <MoreMenu ui="문제 묶음 메뉴" items={[{ label: t('이름 수정', 'Rename'), onClick: () => void rename() }, { label: t('묶음 삭제', 'Delete set'), onClick: () => void drop() }]} />}
     </div>)
 }
@@ -78,9 +78,9 @@ export function ProblemsView({ book, acts, name }: { book: StudyBook; acts: Prob
       <Sec ui="문제 묶음" name={t('문제 묶음', 'Problem sets')} n={d.sets.length || ''}>
         {d.sets.length ? <div>{d.sets.map((s) => <SetRow key={s.id} book={book} set={s} list={d.problems.filter((p) => p.set === s.id)} acts={acts} menu />)}</div>
           : <p className="st-none">{t('기출이나 과제를 더하거나, 에이전트에게 문제를 부탁합니다.', 'Add past exam or homework problems, or ask an agent for some.')}</p>}</Sec>
-      {wrong.length > 0 && <Sec ui="틀린 문제" name={t('틀린 문제', 'Wrong answers')} n={wrong.length} act={<Button sm data-ui="틀린 문제 모두 풀기" onClick={() => acts.start(solveRun(wrong))}>{t('모두 풀기', 'Solve all')}</Button>}>
+      {wrong.length > 0 && <Sec ui="틀린 문제" name={t('틀린 문제', 'Wrong answers')} n={wrong.length} act={<Button sm data-ui="틀린 문제 모두 풀기" onClick={() => acts.start(solveRun(d, t('틀린 문제', 'Wrong answers'), wrong))}>{t('모두 풀기', 'Solve all')}</Button>}>
         <div>{wrong.map((p) => <div key={p.id} className="st-q-row" data-ui="틀린 문제 줄" data-ui-item={p.q}><span className="st-ref-name"><span title={p.q}><TitleText text={p.q} /></span><small>{[tag(p.chapter), t(`${p.wrong}번 틀림`, `wrong ${p.wrong} time${p.wrong > 1 ? 's' : ''}`)].filter(Boolean).join(' · ')}</small></span>
-          <Button sm onClick={() => acts.start(solveRun([p]))}>{t('풀기', 'Solve')}</Button></div>)}</div></Sec>}
+          <Button sm onClick={() => acts.start(solveRun(d, t('틀린 문제', 'Wrong answers'), [p]))}>{t('풀기', 'Solve')}</Button></div>)}</div></Sec>}
     </div>)
 }
 

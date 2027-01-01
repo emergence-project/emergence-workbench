@@ -62,8 +62,12 @@ export function registerStudy(app: FastifyInstance, ctx: RouteContext): void {
   app.get<Topic>(`${URL}/problems`, replies(P.StudyProblems), async (req): Promise<P.StudyProblems> => { const { root, book } = await at(req.params.id); return readProblems(root, book) })
   app.post<Topic>(`${URL}/problems`, replies(P.StudyProblemsAdded), async (req) => {
     const { root, book } = await at(req.params.id)
-    const added = addProblems(root, book, parseBody(P.AddStudyProblemsBody, req.body), req.headers['x-rw-agent'] === undefined ? '사용자' : '에이전트')
-    return { ...added, problems: readProblems(root, book) }
+    const { chat, ...body } = parseBody(P.AddStudyProblemsBody, req.body), agent = req.headers['x-rw-agent'] !== undefined
+    const added = addProblems(root, book, body, agent ? '에이전트' : '사용자'), problems = readProblems(root, book)
+    let door = false
+    // 카드를 놓지 못해도 더한 문제는 그대로다
+    try { door = !!(agent && chat && ctx.agentChats?.solveDoor(chat, added.set.title, { topic: book.id, name: book.title, set: added.set.id, n: problems.problems.filter((p) => p.set === added.set.id).length })) } catch { /* 없는 대화 */ }
+    return { ...added, problems, ...(door && { door: true as const }) }
   })
   app.post<Topic>(`${URL}/try`, replies(P.StudyTried), async (req) => {
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('문제의 결과는 사용자가 풀 때만 적습니다', 'Only the user answers problems'))
