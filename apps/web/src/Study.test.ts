@@ -1,7 +1,11 @@
 import { studyOutputUrl } from '@rw/core'
 import { describe, expect, it } from 'vitest'
 import type { StudyBook, StudyBookRow, StudyChapter, StudyState } from './api'
-import { chapterBody, chapterName, chapterTag, conceptId, dueLeft, groupsOf, itemsOf, nowIndex, parseOutline, pickTopics, planOf, planSays, stateOf, topicsOf, whyOf } from './studyModel'
+import { problemIn } from './StudyProblems'
+import { href, parseRoute } from './router'
+import { solveRun, withAdded } from './StudySolve'
+import { problemText, saysOf } from './StudySolveTalk'
+import { chapterBody, chapterName, chapterTag, comeBack, conceptId, dueLeft, groupsOf, itemsOf, nowIndex, parseOutline, pickTopics, planOf, planSays, scoreOf, stateOf, studiedAgo, topicsOf, whyOf } from './studyModel'
 
 const part = (title: string, state: StudyState, ...days: string[]) => ({ title, state, days, notes: 0, todo: [], missing: [] })
 const row = (id: string, parts: ReturnType<typeof part>[], summary?: string): StudyBookRow =>
@@ -94,5 +98,56 @@ describe('에이전트의 안을 넣은 목차 (명세 181 PR 2)', () => {
     expect(p.rows[0]).toMatchObject({ title: 'B2', was: 'B', mark: 'edit', days: ['2026-12-01'] })
     expect(p.gone.map((c) => c.title)).toEqual(['A'])
     expect(planSays(p, d)).toBe('목차를 바꾸는 제안입니다: 제거 1 · 수정 1')
+  })
+})
+
+describe('문제와 복습 (명세 181 PR 4)', () => {
+  const d = { set: 's1', newSet: '', chapter: '', q: ' Q ', pick: true, choices: ['A', '', 'B', ''], right: 2, answer: '', why: '', refs: { list: [], typed: '' } }
+  it('빈 선택지를 빼도 정답은 고른 선택지를 가리킨다', () => {
+    expect(problemIn(d)).toEqual({ q: 'Q', choices: ['A', 'B'], answer: '2' })
+    expect(problemIn({ ...d, chapter: '0', why: ' W ' })).toMatchObject({ chapter: 0, why: 'W' })
+  })
+  it('덜 적은 문제는 까닭을 말하고 저장하지 않는다', () => {
+    expect([{ q: '' }, { choices: ['A'] }, { right: 1 }, { right: -1 }, { pick: false }].map((x) => typeof problemIn({ ...d, ...x }))).toEqual(Array(5).fill('string'))
+    expect(problemIn({ ...d, pick: false, answer: ' x ' })).toEqual({ q: 'Q', answer: 'x' })
+  })
+  it('다시 나올 날과 마지막으로 공부한 날, 결과를 짧게 적는다', () => {
+    expect([0, 1, 7].map(comeBack)).toEqual(['오늘', '내일', '7일 뒤'])
+    expect(['2026-12-27', '2026-12-09', '2026-10-01'].map((x) => studiedAgo(x, now))).toEqual(['3일 전', '3주 전', '3달 전'])
+    expect([scoreOf([{}, {}]), scoreOf([{ right: true }, { right: false }, {}])]).toEqual(['풀지 않음', '맞음 1/3'])
+  })
+  it('문제만 풀어도 그 주제를 공부한 날이 된다', () => {
+    expect(topicsOf([{ ...row('a', [part('A1', '끝', '2026-12-01')]), reviewed: '2026-12-20' }, row('b', [part('B1', '끝', '2026-12-10')])]).map((x) => [x.b.id, x.last])).toEqual([['a', '2026-12-20'], ['b', '2026-12-10']])
+  })
+})
+
+describe('문제 화면과 옆의 대화 (명세 181 PR 4)', () => {
+  const p = (id: string) => ({ id, set: 's1', q: `Q ${id}`, choices: ['Alpha', 'Beta'], answer: '2', why: 'Because.', sources: ['[[chain]]'], tries: [] })
+  const data = (...ids: string[]) => ({ sets: [], problems: ids.map(p), due: [], review: [] }) as unknown as Parameters<typeof withAdded>[1]
+  const book = { id: 'graphs', title: 'Graphs' }, one = p('p1') as unknown as Parameters<typeof problemText>[1]
+  it('답하기 전과 정답을 보기 전에는 대화에 붙이는 글에 정답 · 풀이 · 근거가 없다 (C13)', () => {
+    for (const now of [{ shown: false }, { shown: false, mine: '1', right: false }]) {
+      const text = problemText(book, one, now)
+      expect(text).toContain('1. Alpha\n2. Beta')
+      for (const x of ['Because.', '[[chain]]', '정답: ']) expect(text).not.toContain(x)
+    }
+    expect(problemText(book, one, { shown: true, mine: '1', right: false })).toContain('정답: 2. Beta\n풀이: Because.')
+  })
+  it('바로 보낼 말은 답하기 전 · 되물은 뒤 · 풀이를 본 뒤에 다르다', () => {
+    const run = solveRun(data('p1'), 'Check', [one], 's1'), says = (now: typeof run.now) => saysOf({ ...run, now }, one).map((x) => x.label)
+    expect(says({ shown: false })).toEqual(['힌트', '개념 다시 보기'])
+    expect(says({ shown: false, mine: '1', right: false })).toEqual(['잘 모르겠어요'])
+    expect(says({ shown: true, mine: '1', right: false })).toEqual(['왜 틀렸나요?', '풀이를 더 쉽게', '비슷한 문제 추가'])
+  })
+  it('푸는 동안 더한 문제는 맨 뒤에 한 번만 잇고, 다 푼 뒤에는 잇지 않는다', () => {
+    const run = solveRun(data('p1'), 'Check', [one], 's1'), more = withAdded(run, data('p1', 'p2'))
+    expect(more.items.map((x) => x.kind === 'problem' && x.id)).toEqual(['p1', 'p2'])
+    expect(withAdded(more, data('p1', 'p2'))).toBe(more)
+    const end = { ...run, at: 1 }
+    expect(withAdded(end, data('p1', 'p2'))).toBe(end)
+  })
+  it('묶음을 푸는 주소가 오간다', () => {
+    expect(parseRoute('#/library/study/graphs/solve/s1')).toEqual({ page: 'study', book: 'graphs', view: 'solve', set: 's1' })
+    expect(href({ page: 'study', book: 'graphs', view: 'solve', set: 's1' })).toBe('#/library/study/graphs/solve/s1')
   })
 })

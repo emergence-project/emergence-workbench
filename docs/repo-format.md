@@ -51,6 +51,7 @@ Markdown 파일 첫 줄의 `---`부터 다음 `---`까지를 YAML 머리말로 �
     figures/             프로젝트 그림 (§8)            사람·앱
     log/YYYY-MM-DD.md    일지 (§5)                     앱·사람·에이전트
     tasks/<id>.md        맡긴 일 (§7)                  앱·에이전트
+    proposals/<id>.md    에이전트의 제안 (§7.2)         앱
     outputs/<날짜-이름>/  작업물 (§17): 대화가 건넨 결과 · 데이터 · 그림 · 보고서  앱·에이전트(output_add)·사람
     decisions/<날짜-이름>.md  결정 (§13)               사람·에이전트
     rules/<이름>.md      프로젝트 규칙 (§13)           사람·에이전트
@@ -523,6 +524,40 @@ workbench/notes/
   - `seen`은 대화에 건넨 주장 · 조건 · 증명 글의 SHA-256이다(조건이 없으면 빈 글의 해시). 지금 글과 하나라도 다르거나 그 제목이 없으면 옛 글을 본 검토다.
 - **직접 쓰기 검사.** `pnpm agent:check`는 형식 2 작업 파일에서 MCP가 쓰는 꼴이 아닌 사용자 구역의 변화(1절 · 5절 · 판정 칸 · `plan-by` · `plan-confirmed-at` · `end-confirmed-at` · `closed` · 주장 지움)를 경고(`user-zone`, 「사용자 확인 필요」)로 알린다. 기준 커밋과 지금 파일만 견주어 사용자가 앱에서 한 변화도 걸리므로 오류가 아니다.
 
+### 7.2 제안 (`proposals/<id>.md`, 2026-12-29~, 명세 164)
+
+에이전트가 부탁받지 않고 먼저 낸 할 일. 제안 하나에 파일 하나이고, `id`는 작업처럼 `<날짜>-<영어 낱말>`이다. 설정에서 켠 프로젝트의 앱 안 대화만 내고, 앱이 쓴다. 끄면 앱이 보이지 않을 뿐 파일은 남는다. 앱 자체에 대한 제안은 여기에 두지 않는다(피드백 폴더의 `reports/`).
+
+```yaml
+what: 경계 항을 따로 확인한다          # 무엇을
+evidence:                              # 근거, 하나 이상
+  - kind: task                         # file · task · lit · concept
+    ref: 2026-12-20-gap#R2             # 자리
+    says: 경계 항을 빼고 계산했다
+    guess: true                        # 열어 확인하지 않음 (화면의 「추정」). 없으면 확인함
+expect: 가정 하나를 줄인다             # 기대하는 것
+first-check: n = 2에서 계산한다        # 첫 확인
+done: 값이 0이면 그만둔다              # 완료 조건
+again: { id: 2026-12-01-old, changed: 새 계산이 있다 }   # 앞의 제안을 다시 낼 때만
+from: { chat: c-…, task: 2026-12-20-gap }              # 나온 곳. 앱이 적는다
+agent: codex
+model: …                               # 앱이 아는 때만
+created: 2026-12-29 16:20
+verdicts:                              # 거르기의 판정, 덧붙이기만
+  - { verdict: keep, reasons: [근거를 열어 보았다], at: 2026-12-29 17:00, chat: c-… }
+answers:                               # 사용자의 답, 덧붙이기만
+  - { answer: 'no', at: 2026-12-29 18:00, reason: 이미 해 보았다 }
+```
+
+- **근거의 자리.** `file`은 저장소 기준 경로(`#제목`을 붙여도 된다), `task`는 작업 id나 `<id>#C-01` · `<id>#R1`, `lit`은 `references.bib`의 키나 DOI · 주소, `concept`은 개념노트 id다. 없는 자리면 400으로 거절한다. DOI와 주소는 열어 보지 않는다.
+- **판정(`verdict`).** `keep`(남김) · `merge`(합침, `into` 필수) · `drop`(거름, 어긋난 기준의 번호 `criterion` 필수) · `hold`(보류). 앱이 거르라고 연 대화만 적고, 제안한 대화는 자기 제안을 거르지 못한다. 기준 다섯의 정본은 `packages/core/src/project-proposals.ts`다.
+- **답(`answer`).** `task`(작업으로 만듦, `task`에 작업 id) · `later`(나중에, `until` 날짜까지 숨김) · `no`(쓰지 않음, `reason`은 비워도 된다) · `restore`(되살림). 사용자만 적는다: `x-rw-agent`가 붙은 요청은 403이다.
+- **상태는 저장하지 않는다.** 마지막 답이 있으면 답이, 없으면 마지막 판정이 정한다. 답한 제안은 다시 판정하지 않는다.
+- 같은 `what`이 이미 있으면 409다. `again`에 달라진 것을 적으면 받는다.
+- 모르는 칸과 본문은 그대로 둔다. 읽지 못하는 파일은 까닭과 함께 알리고(`broken`, `pnpm agent:check`의 오류) 쓰지 않는다.
+- 독립 검산의 사본(§7.1)에는 `tasks/` · `comments/`와 함께 이 폴더도 넣지 않는다.
+- API: `GET · POST /api/researches/:rid/proposals` · `POST …/proposals/screen` · `POST …/proposals/:id/answer` `{answer, until?, reason?, baseHash}`. MCP: `proposal_list` · `proposal_add` · `proposal_screen`.
+
 ## 8. 그림
 
 - 프로젝트 그림 `workbench/figures/`, 공용 그림 `<라이브러리>/figures/`. 맨 위만 본다(하위 폴더 안 봄).
@@ -588,6 +623,7 @@ euler-check.svg:
 | `subjects.yaml` | 분류 나무 (§10.2) |
 | `recommend.yaml` | 추천 논문의 관심 분야 (`interests: [분류 id]`, 11/20~). 논문 첫 화면의 칩으로 고치며, 분류 나무에 없는 id는 읽을 때 무시한다. 없으면 최근 연 · 더한 논문을 기준으로 추천한다 |
 | `study/<id>.yaml` | 공부 주제 하나 (§10.6, 11/10~) |
+| `study/<id>.problems.yaml` | 그 주제의 문제와 복습 (§10.6, 12/31~) |
 | `to-learn.yaml` | 공부할 것 (`items: [{id, term, at, note?, from?, concept?}]`). 앱은 YAML 문서로 읽어 고친 항목만 바꾼다. 주석, 다른 키, 앱이 못 읽는 항목(id 없는 것 등)은 남는다 |
 | `preamble/*.tex` | 컴파일 머리. 이름 `^[a-z0-9-]+\.tex$`, 머리 `% place: first|last` |
 
@@ -718,6 +754,32 @@ chapters:
 - `days`(12/29)는 장의 상태를 읽는 중 · 끝으로 바꾸거나 항목을 체크한 날(그 컴퓨터의 날짜)이고, 장마다 최근 60일치를 남긴다. 목차를 고칠 때 화면은 장마다 고치기 전의 차례(`was`)를 보내 그 장의 날을 이어받는다. `was`가 없으면 같은 제목의 장에서, 다음으로 같은 차례의 장에서 이어받는다.
 - 없는 노트 id는 지우지 않고 「아직 없음」(점선)으로 보인다. 새로 적는 id는 그 이름으로 만들 노트의 id(`concepts/<제목>`)다. 「노트 쓰기」(`POST /api/library/study/<id>/note`)는 그 이름의 공부 노트를 만든다. 옛 영문 id(`kempe-chain`)는 하이픈을 띄어 쓴 제목으로 만들고, 앱이 장의 id를 새 노트의 id로 고친다. 같은 이름의 노트가 이미 있으면 새로 만들지 않고 장에 그 노트를 적는다.
 - 공부 노트를 라이브러리의 분류로 옮기면 그 노트가 적힌 장의 `done`이 켜지고(새로 켠 장에는 공부한 날도) 노트에 `checked`가 적힌다. 옮기기는 사용자만 한다.
+
+문제와 복습은 주제마다 `study/<id>.problems.yaml` 하나에 적는다(12/31, 명세 181 PR 4). 문제도 복습 기록도 없으면 파일이 없다.
+
+```yaml
+sets:                  # 문제 묶음. by는 사용자 · 에이전트
+  - {id: s1, title: 2026년 1회 기출, by: 사용자}
+problems:
+  - id: p1
+    set: s1
+    chapter: Kempe chains and the five color theorem   # 장의 제목. 없으면 주제 전체의 문제
+    group: 색칠        # 같은 제목의 장이 둘 이상일 때만 적는다
+    q: 다섯 색 정리의 증명에서 고르는 꼭짓점의 차수는?
+    choices: ["5 이하", "6 이상"]   # 없으면 짧은 답이다
+    answer: 1          # 선택지의 번호(1부터) 또는 모범 답
+    why: 평면 그래프에는 차수가 5 이하인 꼭짓점이 있다
+    sources: ["[[Planar graph]]", "[@doeStructurePlanar2004]"]
+    tries: [{on: 2026-12-29, right: false}]   # 푼 날과 결과
+    next: 2026-12-30   # 다시 나올 날
+notes:                 # 한 번이라도 복습한 노트
+  - {id: planar-graph, tries: [{on: 2026-12-29, right: true}], next: 2027-01-01}
+```
+
+- 처음 푼 문제와 틀린 문제는 다음 날 나온다. 그 뒤로 맞힐 때마다 3 · 7 · 14 · 30일로 늘린다. 다시 나올 날이 되기 전에 맞힌 것은 날짜를 바꾸지 않고, 틀린 것은 다음 날로 당긴다.
+- 마친 장의 노트는 그 장을 마지막으로 공부한 다음 날부터 복습에 나온다. 복습하기 전에는 이 파일에 적지 않는다. 빈 노트는 나오지 않는다. 처음 기억난 노트는 3일 뒤에 나온다.
+- 앱은 고친 칸만 바꾼다. 모르는 칸과 읽지 못하는 줄은 남긴다. YAML로 읽지 못하는 파일은 덮어쓰지 않는다(409).
+- 앱에서 장의 이름이나 과목을 바꾸면 그 장의 문제에 적힌 `chapter` · `group`도 함께 고친다.
 
 ### 10.4 `references.bib`에 덧붙일 때
 

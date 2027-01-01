@@ -38,6 +38,8 @@ export interface McpOptions {
   library?: boolean
   /** 공부 계획이 없어 study_chapter를 뺀다 (agentFieldTools.ts) */
   studyOff?: boolean
+  /** 에이전트의 제안을 켠 프로젝트의 대화 (proposal_list · proposal_add를 더한다, 명세 164 · mcpProjectProposals.ts) */
+  proposals?: boolean
   outside?: boolean
   screen?: boolean
   account?: string

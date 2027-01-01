@@ -77,8 +77,11 @@ export function CentralStart() {
 /** 대화 목록을 받지 못했으면 그 까닭 한 줄 (11/26, 에이전트 패널 둘): 전에는 빈 목록으로 보여 대화가 없는 것과 구별되지 않았다 */
 export function ChatListError({ rid }: { rid?: string }) {
   const q = useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid) })
-  return q.error && !q.data ? <p className="ac-place error-text" data-ui="대화 목록 오류">{t(`대화 목록을 불러오지 못했습니다: ${q.error.message}`, `Could not load conversations: ${q.error.message}`)}</p> : null
+  const text = q.error && !q.data ? t(`대화 목록을 불러오지 못했습니다: ${q.error.message}`, `Could not load conversations: ${q.error.message}`) : q.data?.failed !== undefined ? archiveErrorText(q.data.failed) : null
+  return text && <p className="ac-place error-text" data-ui="대화 목록 오류">{text}</p>
 }
+/** 보관한 대화만 받지 못했을 때의 말 (chatArchive.ts의 failed). 앱이 스스로 다시 받는다 */
+export const archiveErrorText = (why: string) => t(`보관한 대화를 불러오지 못했습니다: ${why}`, `Could not load archived conversations: ${why}`)
 
 /**
  * 중앙의 작업 현황 (11/19 피드백 "뭐가 남아있고, 뭐가 정체되어 있는지", 12/23 명세 127): 내 차례(WorkBoard.tsx) → 작업 목록(WorkNote.tsx, 맡긴 일도 여기에).

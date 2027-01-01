@@ -43,7 +43,10 @@ export type ScreenShow = z.infer<typeof ScreenShow>
 /** mine = 사용자의 답(고르기면 번호), ok = 맞았는가 (고르기는 앱이, 짧은 답은 사용자가 정한다) */
 export const ScreenQuiz = ScreenQuizAsk.extend({ mine: z.string().optional(), ok: z.boolean().optional() }).strict()
 export type ScreenQuiz = z.infer<typeof ScreenQuiz>
-export const ScreenPage = ScreenPageAsk.extend({ show: ScreenShow.optional(), quiz: ScreenQuiz.optional() }).strict()
+/** 공부 주제에 더한 문제로 가는 문 (명세 181 PR 4): 에이전트가 적지 않고 앱이 놓는다. 문제는 그 주제의 문제 화면에서 푼다. n = 그 묶음의 문제 수 */
+export const ScreenSolve = z.object({ topic: z.string(), name: z.string(), set: z.string(), n: z.number().int().min(1) }).strict()
+export type ScreenSolve = z.infer<typeof ScreenSolve>
+export const ScreenPage = ScreenPageAsk.extend({ show: ScreenShow.optional(), quiz: ScreenQuiz.optional(), solve: ScreenSolve.optional() }).strict()
 export type ScreenPage = z.infer<typeof ScreenPage>
 
 /** 대화의 줄 하나 */

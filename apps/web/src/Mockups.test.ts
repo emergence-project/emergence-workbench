@@ -3,7 +3,7 @@ import { mockupRefs } from './Mockups'
 import { circled, markText } from './pictureMarks'
 import { pageView, toPage, toView } from './markPage'
 import { commentMessage, markSpot } from './viewSpots'
-import { groupMockups } from './FeedbackMockups'
+import { groupMockups, mockupPicks } from './FeedbackMockups'
 
 describe('mockupRefs (글에 나온 시안 경로)', () => {
   it('작업 폴더가 든 경로는 그 대화, 없는 경로는 이 대화의 시안', () => {
@@ -24,6 +24,19 @@ describe('groupMockups (피드백 시안 묶기)', () => {
       { stem: 'pictures/2026-11-19-1432-mockup-tabs', name: 'tabs', pic: 'pictures/2026-11-19-1432-mockup-tabs.png', html: 'pictures/2026-11-19-1432-mockup-tabs.html' },
       { stem: 'pictures/only', name: 'only', html: 'pictures/only.html' },
     ])
+  })
+})
+
+describe('mockupPicks (시안 목록의 줄)', () => {
+  const at = (hm: string, name: string) => [`pictures/2026-11-19-${hm}-mockup-${name}.html`, `pictures/2026-11-19-${hm}-mockup-${name}.png`]
+  it('같은 이름을 다시 붙이면 가장 새것만 남고 전의 것은 앞 판, 한 번만 붙은 것은 그대로', () => {
+    const picks = mockupPicks(groupMockups([...at('0951', 'a'), ...at('0946', 'a'), ...at('0946', 'b'), ...at('0930', 'a')]))
+    expect(picks.map((p) => [p.file, !!p.old])).toEqual([['a', false], ['a', true], ['b', false], ['a', true]])
+    expect(picks[1]?.at).toMatch(/09:46$/)
+  })
+  it('제목은 html의 제목, 없으면 파일 이름', () => {
+    const ms = groupMockups([...at('0951', 'a'), ...at('0951', 'b')])
+    expect(mockupPicks(ms, { [at('0951', 'a')[0]!]: '안 A' }).map((p) => p.title)).toEqual(['안 A', 'b'])
   })
 })
 

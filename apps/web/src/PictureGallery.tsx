@@ -4,6 +4,8 @@ import { Icon } from './icons'
 import { FigureUrlPreview } from './FigurePreview'
 import { t } from './i18n'
 import { pageView } from './markPage'
+import { PickList, PickTitle, ringOf, usePinnedList } from './GalleryPicker'
+import { useStackedGallery } from './phoneLayout'
 import { store } from './store'
 import { cx } from './parts/cx'
 import { HeadBarAt, useHeadBar } from './parts/HeadBar'
@@ -17,9 +19,10 @@ import { IconButton, TextButton } from './parts/Button'
  * html: 같은 시안의 html 주소. 있으면 그림 대신 html만 칸 안에 띄운다
  * (11/23 피드백 "왜 두 개를 구분해야 해?": 그림은 그 html을 찍은 한 장이라 「html · 그림」 바꿔 보기를 없앴다).
  * 새 창은 작은 그림 아래 「html 새 창에서 열기 ↗」로만 연다: 칸 안에서 html을 그대로 누를 수 있어 크게 본 창에는 두지 않는다 (11/23 피드백).
- * tab: 위 줄의 짧은 이름(전 · 후 · 시안 이름). 하나라도 있으면 이름 대신 고르는 줄을 보인다
+ * tab: 위 줄의 짧은 이름(전 · 후). 하나라도 있으면 이름 대신 고르는 줄을 보인다
+ * pick: 시안 목록의 한 줄(제목 · 파일 이름 · 붙인 시각, old = 같은 이름의 앞 판). 하나라도 있으면 고르는 줄 대신 제목과 목록을 보인다 (GalleryPicker.tsx)
  */
-export interface GalleryPicture { src: string; /** 그림 대신 그릴 본문 (조립한 카드의 한 장, AgentScreenCard.tsx) */ body?: ReactNode; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string; /** 대화에서 연 것이 있는 프로젝트 (chatOpen.tsx) */ rid?: string; /** 작업물이면 그 id */ output?: string; /** 그림 · PDF가 아닌 저장소 파일 */ file?: true; /** 댓글로 고른 영역을 자른 그림: 보기만 한다 (원본이 아니라 자리를 고르거나 붙일 수 없다) */ crop?: true }
+export interface GalleryPicture { pick?: { title: string; file: string; at?: string; old?: true }; src: string; /** 그림 대신 그릴 본문 (조립한 카드의 한 장, AgentScreenCard.tsx) */ body?: ReactNode; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string; /** 대화에서 연 것이 있는 프로젝트 (chatOpen.tsx) */ rid?: string; /** 작업물이면 그 id */ output?: string; /** 그림 · PDF가 아닌 저장소 파일 */ file?: true; /** 댓글로 고른 영역을 자른 그림: 보기만 한다 (원본이 아니라 자리를 고르거나 붙일 수 없다) */ crop?: true }
 
 /** 창을 닫거나 다른 것으로 바꾸기 전에: 본문에 저장하지 않은 수정이 있으면 먼저 묻고, 그만두면 go를 부르지 않는다 */
 export function leaveEdits(edits: AutosaveGroup, go: () => void): void {
@@ -62,7 +65,16 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
   // 그림 수가 줄면(시안을 뺌 · 처리가 바뀜) 마지막 그림으로, 하나도 없으면 닫는다 (11/26: 전에는 없는 그림에 머물러 창이 보이지 않는 채 열려 있었다)
   const at = Math.min(kept, n - 1)
   useEffect(() => { if (!n) onClose() }, [n, onClose])
-  const step = (d: number) => leaveEdits(edits, () => setAt((k) => (Math.min(k, n - 1) + d + n) % n))
+  const step = (d: number) => leaveEdits(edits, () => setAt((k) => {
+    const cur = Math.min(k, n - 1), ring = ringOf(pictures, cur)
+    return ring[(ring.indexOf(cur) + d + ring.length) % ring.length] ?? cur
+  }))
+  const pick = (k: number) => leaveEdits(edits, () => setAt(k))
+  const picks = pictures.some((x) => x.pick), stacked = useStackedGallery()
+  const [pinnedList, setPinned] = usePinnedList()
+  const pinned = picks && pinnedList && !stacked
+  const list = { pictures, at, onPick: pick, pinned, onPin: stacked ? undefined : setPinned }
+  const paged = ringOf(pictures, at).length > 1
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       // 창 안 입력란이 이미 쓴 키 (Esc로 메뉴 닫기 · 에이전트 멈추기, PictureChat)
@@ -77,7 +89,7 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [n, onClose]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pictures, onClose]) // eslint-disable-line react-hooks/exhaustive-deps
   const p = pictures[at]
   const zoom = useMediaZoom(p?.html ?? p?.src ?? '')
   const head = useHeadBar()
@@ -91,10 +103,10 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
     <div className="overlay gallery" onMouseDown={(e) => { if (e.target === e.currentTarget) close() }}>
       <div className={`gallery-box${foot ? ' with-foot' : ''}${foot && folded ? ' folded' : ''}`} role="dialog" aria-modal="true" aria-label={p.alt} data-ui="그림 크게 보기">
         <div className={cx('gallery-head', head.className)}>
-          {pictures.some((x) => x.tab)
+          {picks ? <PickTitle {...list} /> : pictures.some((x) => x.tab)
             ? (
               <Segmented small className="gallery-tabs" role="tablist" data-ui="크게 보기 고르기" aria-label={t('볼 그림', 'Picture to view')}>
-                {pictures.map((x, k) => <button key={x.src} type="button" role="tab" aria-selected={k === at} className={k === at ? 'on' : ''} title={x.alt} onClick={() => leaveEdits(edits, () => setAt(k))}>{x.tab ?? x.label}</button>)}
+                {pictures.map((x, k) => <button key={x.src} type="button" role="tab" aria-selected={k === at} className={k === at ? 'on' : ''} title={x.alt} onClick={() => pick(k)}>{x.tab ?? x.label}</button>)}
               </Segmented>
             )
             : <span className="gallery-label" data-fit="name" title={p.label}><span className="gallery-name">{p.label}</span>{n > 1 && <span className="muted">{at + 1}/{n}</span>}</span>}
@@ -110,13 +122,14 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
             {closeButton}
           </div>
         )}
-        <div className="gallery-view">
+        <div className={cx('gallery-view', pinned && 'with-list')}>
+        {pinned && <PickList {...list} />}
         <div className="gallery-body">
-          {n > 1 && <IconButton type="button" className="gallery-nav prev" data-tip={t('이전 (←)', 'Previous (←)')} aria-label={t('이전 그림', 'Previous picture')} onClick={() => step(-1)}>{Icon.back}</IconButton>}
+          {paged && <IconButton type="button" className="gallery-nav prev" data-tip={t('이전 (←)', 'Previous (←)')} aria-label={t('이전 그림', 'Previous picture')} onClick={() => step(-1)}>{Icon.back}</IconButton>}
           {mine ? <div className={`gallery-own${n > 1 ? ' paged' : ''}`} data-ui="크게 보기 본문"><AutosaveContext.Provider value={edits}><HeadBarAt value={head.at}>{mine}</HeadBarAt></AutosaveContext.Provider></div> : <div ref={zoom.scroll} className={`gallery-scroll${zoom.style ? ' gallery-zoomed' : ''}`}>
             <div ref={zoom.media} className={`gallery-media${p.html || p.pdf || p.fit ? ' wide' : ''}`} style={zoom.style}>{media(p, zoom.z)}{layer?.(p)}</div>
           </div>}
-          {n > 1 && <IconButton type="button" className="gallery-nav next" data-tip={t('다음 (→)', 'Next (→)')} aria-label={t('다음 그림', 'Next picture')} onClick={() => step(1)}>{Icon.forward}</IconButton>}
+          {paged && <IconButton type="button" className="gallery-nav next" data-tip={t('다음 (→)', 'Next (→)')} aria-label={t('다음 그림', 'Next picture')} onClick={() => step(1)}>{Icon.forward}</IconButton>}
         </div>
         </div>
         {foot && (folded

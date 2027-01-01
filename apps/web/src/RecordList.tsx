@@ -90,7 +90,7 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
     return ok
   }
   // 기록마다 에이전트 대화 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ): 일하는 중 줄 · 「대화 보기」. 대화는 이 맥의 앱 설정 폴더에 있다
-  const chats = useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid) }).data?.chats
+  const chatList = useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid) }).data, chats = chatList?.chats
   const chatOf = (id: string) => chats?.find((x) => x.record?.target === file.target && x.record.id === id)
   const originOf = useOriginOf(items)
   const askError = (suppliedItems ?? file.comments).map((c) => askErrors.get(askKey(rid, file.target, c.id))).find(Boolean)
@@ -98,7 +98,7 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
     {(error ?? askError) && <Banner danger>{error ?? askError}</Banner>}
     {!items.length && suppliedItems === undefined && <Empty className="records-empty">{kindItems.length && status ? (status === '완료' ? t('완료한 기록이 없습니다.', 'No done records.') : t('진행 중인 기록이 없습니다.', 'No records in progress.'))
       : filter === '전체' ? t('아직 기록이 없습니다. 아래에서 적어 보세요.', 'No records yet. Write one below.') : t(`${filter} 기록이 없습니다.`, `No ${kindLabel(filter).toLowerCase()} records.`)}</Empty>}
-    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} onFold={onFold && (() => onFold(c))} byPlace={byPlace} inChat={inChat} chat={chatOf(c.id)} origin={originOf(c)}
+    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} onFold={onFold && (() => onFold(c))} byPlace={byPlace} inChat={inChat} chat={chatOf(c.id)} unread={chatList?.partial} origin={originOf(c)}
       asking={asking.has(askKey(rid, file.target, c.id))} onAsk={() => void askClaude(rid, file.target, c.id)}
       onState={(state) => act((w) => w.setState(file.target, c.id, state, file.hash))}
       onPin={(pinned) => act((w) => w.update(file.target, c.id, { pinned, baseHash: file.hash }))}
@@ -162,6 +162,8 @@ export interface RecordRowProps {
   todoText?: string
   /** 이 기록의 에이전트 대화 (있으면 「대화 보기」, 일하는 중이면 「답변 중…」 줄과 멈추기) */
   chat?: ChatRow
+  /** 보관한 대화를 아직 받지 못해 chat이 없는지 모른다 (chatArchive.ts): 다시 보내기를 권하지 않는다 */
+  unread?: boolean
   /** 에이전트가 남긴 이 기록을 쓴 대화 (12/28): 내가 단 글이 그리로 간다. 위 chat이 있으면 그것이 답한다 */
   origin?: ChatRow
 }
@@ -172,7 +174,7 @@ export interface RecordRowProps {
  * 본문줄은 종류마다 다르고 딸린 답은 「ㄴ」자 선(RecordThread.tsx), 하단줄은 쓴 이 · 시각 · 상태 글 · 딸린 것 ›(행동 단추 없음).
  * 좁은 기록 칸과 넓은 기록 화면(work)이 같은 자리이고, 넓으면 주요 행동에 이름이 붙는다
  */
-export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, byPlace = false, inChat, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat, origin }: RecordRowProps) {
+export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, byPlace = false, inChat, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat, unread, origin }: RecordRowProps) {
   const row = useRef<HTMLElement>(null)
   const { unit, sending } = useShowSent((todoTalk?.records ?? []).reduce((n, r) => n + 1 + r.answers.length, c.answers.length))
   useEffect(() => { if (active) row.current?.scrollIntoView({ block: 'nearest' }) }, [active])
@@ -234,7 +236,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     // 그냥 남긴 메모의 「답 요청」 (11/21 안 A3): 누르면 이 메모가 질문이 되고 에이전트가 읽고 답한다
     ...(kind === '메모' && !c.by && c.src !== 'app' && !done ? [{ label: asking_ ? t('에이전트에게 보내는 중…', 'Sending to the agent…') : t('답 요청', 'Ask for an answer'), ui: '답 요청', disabled: asking_, onClick: onAsk }] : []),
     // 아직 대화가 없는 내 질문 · 지시는 설정과 상관없이 여기서 지금 보낸다 (10/28 23:51 피드백)
-    ...(talk && !c.by && !chat && !done ? [{ label: asking_ ? t('Claude가 답을 쓰는 중…', 'Claude is writing an answer…') : t('에이전트에게 보내기', 'Send to agent'), ui: '에이전트에게 보내기', disabled: asking_, onClick: onAsk }] : []),
+    ...(talk && !c.by && !chat && !unread && !done ? [{ label: asking_ ? t('Claude가 답을 쓰는 중…', 'Claude is writing an answer…') : t('에이전트에게 보내기', 'Send to agent'), ui: '에이전트에게 보내기', disabled: asking_, onClick: onAsk }] : []),
     // 고치게 하기 (11/21): 부른 에이전트는 읽기만 한다. 고치는 일이라고 답했으면 여기서 눌러야 같은 대화가 노트를 고치고, 고친 것은 수정 검토로 간다
     ...(chat?.needsEdit && !live && !done ? [{ label: t('고치게 하기', 'Have it changed'), ui: '고치게 하기', onClick: () => void commentsApi(rid).fix(file.target, c.id).catch((e: Error) => flash(e.message)) }] : []),
     // 종류 바꾸기: 글은 두고 종류만. 조건은 고칠 때와 같다 (kindEditable)

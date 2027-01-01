@@ -14,8 +14,12 @@ export const DEFAULT_SCREENS = [
   ['home-memos', '#/', '달력 메모', '메모 적기'],
   // 달력 · 메모 페이지 (12/26, 12/28 달력 탭): 태그가 있는 긴 메모를 에이전트가 고친 채로 더해(shots.mjs) 메모 탭, 달력 탭, 달력 옆에 연 메모, 수정하는 모습
   ['memos-page', '#/memos', '메모 본문'],
+  // 「+ 태그」 메뉴와 「옮기기…」 창 (1/1). 열린 것이 다음 그림에 남지 않게 다른 화면 앞에 둔다
+  ['memos-page-tag', '#/memos', '메모 태그 항목', '메모 태그 더하기'],
   ['calendar-page', '#/memos/calendar', '한 달 달력'],
   ['calendar-page-memo', '#/memos/calendar', '메모 본문', '[data-ui="그날과 메모"] [data-ui="메모 줄"]'],
+  // 창은 달력 · 메모 페이지를 떠나야 닫힌다: 홈 그림 바로 앞에 둔다
+  ['memos-page-move', '#/memos', '메모 옮기기 창', ['[data-ui="메모 목록"] [data-ui="메모 메뉴"]', '[role="menu"] [data-ui="메모 옮기기"]', '[data-ui="옮길 곳"]']],
   // 프로젝트 줄의 ⋯에서 진행 상태 고르기 (12/28). 열린 메뉴가 다음 홈 그림에 남지 않게 메모 페이지 사이에 둔다
   ['home-state', '#/', '더 보기 항목', '프로젝트 메뉴'],
   ['memos-page-edit', '#/memos', '메모 본문', '[data-ui="메모 수정"]'],
@@ -165,10 +169,17 @@ export const DEFAULT_SCREENS = [
   // 장의 작업물 (명세 181 PR 3)과 더하는 창
   ['study-outputs', '#/library/study/graph-theory/3', '장 작업물 제거', '[data-ui="주제 작업물"] [data-ui="작업물 메뉴"]'],
   ['study-output-add', '#/library/study/graph-theory/3', '추가할 작업물 줄', '[data-ui="주제 작업물"] .st-sec-h button'],
-  ['study-about', '#/library/study/graph-theory/about', '설명 고치기'],
+  // 고른 글의 「받을 대화」가 관련도 순서 (2027-01-01 피드백, study-asks.mjs가 대화를 넣고 글을 고른다)
+  ['study-select-chats', '#/library/study/graph-theory', '공부 목차', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  ['study-about','#/library/study/graph-theory/about', '설명 고치기'],
   ['study-refs', '#/library/study/graph-theory/refs', '참고 자료 줄'],
   // 1440 화면에서 양쪽 패널을 열어도 공부 현황의 큰 카드 셋이 한 줄이다 (12/31, shots.mjs가 창을 넓힌다)
   ['study-home-panels', '#/library/study', '공부 현황', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  // 문제와 복습 (명세 181 PR 4): 목록 · 문제 하나 · 노트 하나 · 문제 추가
+  ['study-quiz', '#/library/study/graph-theory/quiz', '문제 묶음 줄'],
+  ['study-solve', '#/library/study/graph-theory/quiz', '공부 문제', '문제 풀기 시작'],
+  ['study-review', '#/library/study/graph-theory/quiz', '복습 노트', '복습 시작'],
+  ['study-problem-add', '#/library/study/graph-theory/quiz', '문제 고치는 창', '문제 더하기'],
   ['study-plan', '#/library/study/graph-theory/plan', '주제 할 일'],
   ['study-folded', '#/library/study/graph-theory/3', '접은 위 칸', '위 칸 접기'],
   ['study-edit', '#/library/study/graph-theory', '장 고치기 줄', '목차 고치기'],
@@ -270,6 +281,9 @@ export const DEFAULT_SCREENS = [
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
   // 12/18 그림 + 대화부터 논의 글칸은 늘 열려 있고(↑ = 논의), 그림 위 알약 막대의 「댓글」을 켠 모습
   ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="그림 크게 보기"] [data-ui="댓글"]']],
+  // 시안 고르기 (1/1 피드백 "제목과 목록 방식으로"): 제목을 눌러 펼친 목록(앞 판도 편 것)과, 그림 왼쪽에 고정한 목록 (shots.mjs가 고정을 푼다)
+  ['feedback-mockup-list', '#/feedback', '시안 목록', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '크게 보기 고르기', '앞 판 시안']],
+  ['feedback-mockup-pinned', '#/feedback', '시안 목록', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '크게 보기 고르기', '시안 목록 고정']],
   // 크게 본 시안 옆 대화에서 고른 글의 메뉴 (12/27 피드백): 창 뒤에 가리지 않고 하나만 뜬다 (shots.mjs가 창 안의 답을 끌어 고른다)
   ['agent-mockup-select', '#/agent/{appchat}', '고른 글 메뉴', ['[data-ui="시안"] .ac-mockup-pic']],
   // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾸고, 머리줄의 「열린 터미널」 목록을 편 모습 (11/19 B1, 12/27부터 레일 · 목록)
@@ -1059,6 +1073,8 @@ export const PHONE_SCREENS = [
   ['phone-study-list', '#/library/study/list', '공부 주제 블럭'],
   ['phone-study-topic', '#/library/study/graph-theory', '공부 목차'],
   ['phone-study-chapter', '#/library/study/graph-theory/3', '장 노트'],
+  ['phone-study-quiz', '#/library/study/graph-theory/quiz', '문제 묶음 줄'],
+  ['phone-study-review', '#/library/study/graph-theory/quiz', '복습 노트', '[data-ui="복습 시작"]'],
   ['phone-study-draft', '#/library/study/_new/{done}', '이대로 만들기'],
   ['phone-study-note', '#/library/study/graph-theory/note/kempe-swap', '공부 노트 표시'],
   ['phone-study-note-move', '#/library/study/graph-theory/note/kempe-swap', '노트 옮기기 확인', ['[data-ui="폰 더 보기"]', '[data-ui="노트 옮기기"]', '[data-ui="옮길 곳"][data-ui-item^="s:"]']],

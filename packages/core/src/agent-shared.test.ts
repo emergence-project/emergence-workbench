@@ -12,6 +12,7 @@ const CHANGED: Record<SyncedKey, unknown> = {
   free: { project: true },
   start: 'isolation',
   limits: { chats: 3, compactCentralPct: 20, compactOtherPct: 30 },
+  proposals: ['my-project'],
 }
 
 describe('서버와 맞추는 칸', () => {

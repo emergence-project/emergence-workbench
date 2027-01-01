@@ -52,7 +52,9 @@ export function SideChatList({ rid, first, limit, seen, except, onOpen }: {
     const hit = [...(mine ?? []), ...all.filter((c) => !ids.has(c.id))]
       .filter((c) => (c.rid !== CENTRAL_RID || (c.archived && !c.machine)) && c.id !== except && find.found(c)).sort(sideOrder)
     const live = hit.filter((c) => !c.archived), here = (c: ChatRow) => (rid ? ids.has(c.id) : c.rid === place)
-    if (!hit.length) return <EmptyBox>{find.busy ? t('찾는 중…', 'Searching…') : t('맞는 대화가 없습니다', 'No matching conversations')}</EmptyBox>
+    // 보관한 대화를 받는 중이면 아직 다 찾은 것이 아니다. 받지 못했으면 위의 오류 줄(ChatListError)이 까닭을 말한다
+    const unread = everywhere.data?.partial || (!!rid && own.data?.partial), failed = everywhere.data?.failed !== undefined
+    if (!hit.length) return unread && failed && !find.busy ? null : <EmptyBox>{find.busy || unread ?t('찾는 중…', 'Searching…') : t('맞는 대화가 없습니다', 'No matching conversations')}</EmptyBox>
     const name = groups.find((g) => g.key === 'place')?.name ?? t('이 프로젝트', 'This project')
     return <>
       {place ? <>{group('here', name, live.filter(here))}{group('others', t('다른 대화', 'Other conversations'), live.filter((c) => !here(c)))}</> : group('all', t('대화', 'Conversations'), live)}

@@ -6,6 +6,7 @@ import { paintHistory } from './historyPaint'
 import { josa, t } from './i18n'
 import { Icon } from './icons'
 import { MemoLine, MemoText } from './memo'
+import { AddMemoTag } from './MemoTags'
 import { memoTags, memoTitle, splitMemo } from './memoTitle'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { VoiceArea } from './parts/VoiceArea'
@@ -27,25 +28,26 @@ export function memoByAgent(m: Memo): string | undefined {
   return m.agent.before === undefined ? t(`${who}${josa(who, '이')} 적음`, `Written by ${who}`) : t(`${who}${josa(who, '이')} 고침`, `Edited by ${who}`)
 }
 
-/** 목록의 메모 한 줄: 제목 · 쓴 날, 아래에 태그와 에이전트가 고친 표시 */
-export function MemoPick({ m, on, onOpen }: { m: Memo; on: boolean; onOpen(): void }) {
+/** 목록의 메모 한 줄: 제목 · 쓴 날, 아래에 태그와 에이전트가 고친 표시. 가리키면 쓴 날 자리에 ⋯(menu) */
+export function MemoPick({ m, on, onOpen, menu }: { m: Memo; on: boolean; onOpen(): void; menu: ReactNode }) {
   const tags = memoTags(m.text), by = memoByAgent(m)
-  return <li>
+  return <li className="memo-pick-row">
     <button className={`memo-pick${m.done ? ' done' : ''}${on ? ' on' : ''}`} data-ui="메모 줄" aria-current={on || undefined} onClick={onOpen}>
       <span className="memo-pick-title">{memoTitle(m.text)}</span>
       <span className="day-time">{monthDay(m.date)}</span>
       {(tags.length > 0 || by) && <span className="memo-pick-tags">{tags.map((x) => <Tag key={x} label>{x}</Tag>)}{by && <span className="memo-by" data-ui="에이전트가 고친 메모">{by}</span>}</span>}
     </button>
+    <span className="memo-pick-menu hover-actions">{menu}</span>
   </li>
 }
 
 type Shared = { memos: ReturnType<typeof useMemos>; back: ReactNode }
 
-/** 메모 하나. onWiden = 「넓게 보기」 (달력 옆의 칸에서만) */
-export function OneMemo({ m, memos, back, onGone, onWiden }: Shared & { m: Memo; onGone(): void; onWiden?: (() => void) | undefined }) {
+/** 메모 하나. onWiden = 「넓게 보기」 (달력 옆의 칸에서만), start = 수정을 연 채로 (목록의 ⋯ 「수정」) */
+export function OneMemo({ m, memos, back, onGone, onWiden, start = false }: Shared & { m: Memo; onGone(): void; onWiden?: (() => void) | undefined; start?: boolean }) {
   // 적던 글이 있으면 고치는 채로 연다 (다른 화면에 다녀와도 남는다)
-  const [text, setText] = useState<string | null>(() => memoDrafts.get(m.id)?.text ?? null)
-  const [from, setFrom] = useState(() => memoDrafts.get(m.id)?.from)
+  const [text, setText] = useState<string | null>(() => memoDrafts.get(m.id)?.text ?? (start ? m.text : null))
+  const [from, setFrom] = useState(() => memoDrafts.has(m.id) ? memoDrafts.get(m.id)?.from : start ? m.text : undefined)
   const [old, setOld] = useState(false)
   const stop = () => { setText(null); memoDrafts.delete(m.id) }
   const save = async () => { if (text?.trim() && !memos.busy && await memos.edit(m, text)) stop() }
@@ -56,10 +58,11 @@ export function OneMemo({ m, memos, back, onGone, onWiden }: Shared & { m: Memo;
     onText={(v) => { setText(v); keepMemoDraft(m.id, v, from) }} onSave={() => void save()} onCancel={stop} />
   const edit = () => { setText(m.text); setFrom(m.text) }
   const before = m.agent?.before
+  const addTag = <AddMemoTag text={m.text} all={memos.data?.memos ?? []} busy={memos.busy} onText={(v) => void memos.retag(m, v)} />
   return <>
     <PaneHead>{back}<span>{when}</span>{m.done && <Tag>{t('끝냄', 'Done')}</Tag>}<span className="sp" />
       {widen}
-      <Button sm data-ui="메모 수정" onClick={edit}>{t('수정', 'Edit')}</Button>
+      <IconButton sm data-ui="메모 수정" className="tip-end" data-tip={t('수정', 'Edit')} aria-label={t('메모 수정', 'Edit memo')} onClick={edit}>{Icon.pencil}</IconButton>
       <MoreMenu small items={memos.items(m, edit, onGone)} tip={t('메모 메뉴', 'Memo menu')} ui="메모 메뉴" disabled={memos.busy} />
     </PaneHead>
     {m.agent && <div className="memo-agent" data-ui="에이전트가 고친 줄">
@@ -70,17 +73,18 @@ export function OneMemo({ m, memos, back, onGone, onWiden }: Shared & { m: Memo;
       </>}
     </div>}
     <div className="scroll"><div className="page-body memo-page-text">
-      {before === undefined ? <MemoView text={m.text} /> : old ? <MemoView text={before} /> : <ChangedMemo key={m.hash} before={before} after={m.text} />}
+      {/* 칠한 글은 옮겨 적은 사본이라 그 안의 단추는 눌리지 않는다: 「+ 태그」를 글 위에 둔다 */}
+      {before === undefined ? <MemoView text={m.text} addTag={addTag} /> : old ? <MemoView text={before} /> : <><p className="memo-pick-tags memo-title-tags">{addTag}</p><ChangedMemo key={m.hash} before={before} after={m.text} /></>}
     </div></div>
   </>
 }
 
-/** 메모의 글: 첫 줄은 제목, 그 줄의 태그는 알약 */
-function MemoView({ text }: { text: string }) {
+/** 메모의 글: 첫 줄은 제목, 그 줄의 태그는 알약, 그 끝에 「+ 태그」(addTag) */
+function MemoView({ text, addTag }: { text: string; addTag?: ReactNode }) {
   const { title, tags, rest } = splitMemo(text)
   return <>
     {title && <h2 className="memo-title memo-text"><MemoLine text={title} /></h2>}
-    {tags.length > 0 && <p className="memo-pick-tags memo-title-tags">{tags.map((x) => <Tag key={x} label>{x}</Tag>)}</p>}
+    {(tags.length > 0 || addTag) && <p className="memo-pick-tags memo-title-tags">{tags.map((x) => <Tag key={x} label>{x}</Tag>)}{addTag}</p>}
     {rest && <MemoText text={rest} />}
   </>
 }

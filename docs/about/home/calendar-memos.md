@@ -12,11 +12,11 @@ goal:
 summary:
   ko: 어디에도 속하지 않는 앱 메모의 한 목록입니다. 홈의 위젯 「달력 메모」에 있고, 누르면 달력 · 메모 페이지에서 크게 읽고 고칩니다. 에이전트도 도구로 적고 고치고, 사용자는 고친 것을 되돌립니다. 할 일이 되면 피드백 제안으로 옮깁니다. 메모는 개인 저장소로 맥 사이에 함께 보입니다.
   en: The one list of loose app memos that belong nowhere. It is the Home widget "Memos", and clicking a memo opens it on the calendar and memos page to read and edit. Agents can write and edit memos with tools, and the user can undo an edit. A memo that becomes a to-do moves to a feedback suggestion. Memos show on every Mac through the personal repository.
-code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoParts.tsx, apps/web/src/useMemos.ts, apps/web/src/memoTitle.ts, apps/server/src/routes/memos.ts, apps/server/src/looseMemos.ts, apps/server/src/mcpMemos.ts, apps/web/src/api/memos.ts]
+code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoParts.tsx, apps/web/src/MemoTags.tsx, apps/web/src/MoveMemo.tsx, apps/web/src/useMemos.ts, apps/web/src/memoTitle.ts, apps/server/src/routes/memos.ts, apps/server/src/looseMemos.ts, apps/server/src/mcpMemos.ts, apps/web/src/api/memos.ts]
 ---
 <!-- ko -->
 - 어디에도 속하지 않는 메모의 한 목록은 홈의 위젯 「달력 메모」입니다. 기본 배치에서 한 일 달력 오른쪽에 있고, 배치 고치기로 옮기거나 뺄 수 있습니다.
-- 위젯이나 한 일 달력의 그날 목록에서 메모를 누르면 달력 · 메모 페이지의 메모 탭(`#/memos/<메모>`)이 열립니다. 「수정」을 누르면 글이 있던 자리가 넓은 입력란이 됩니다.
+- 위젯이나 한 일 달력의 그날 목록에서 메모를 누르면 달력 · 메모 페이지의 메모 탭(`#/memos/<메모>`)이 열립니다. 연필을 누르면 글이 있던 자리가 넓은 입력란이 됩니다.
 - 달력 · 메모 페이지의 「달력 | 메모」 탭은 무엇을 넓게 볼지만 고릅니다. 넓은 창에서는 달력과 메모가 늘 함께 보입니다(12/28).
   - **달력** — 한 달 달력이 넓고, 오른쪽에 고른 날의 목록과 메모 목록이 있습니다. 메모를 누르면 오른쪽에서 읽고 고칩니다. 「넓게 보기」를 누르면 메모 탭으로 갑니다. 달력에 보이는 것은 [한 일 달력](#/about/home/work-calendar)이 설명합니다.
   - **메모** — 메모 글이 넓고, 왼쪽에 작은 달력과 메모 목록이 있습니다. 점이 있는 날을 누르면 그날 메모만 보이고, 다시 누르거나 「모두 보기」를 누르면 모두 보입니다.
@@ -26,8 +26,12 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
 - 에이전트가 고친 메모에는 「Claude가 고침」이 보입니다. 열면 더한 말은 바탕색으로, 지운 말은 줄을 그어 보이고, 고치기 전 글을 보거나 되돌릴 수 있습니다. 사용자가 글을 고치면 표시가 사라집니다. 에이전트가 새로 적은 메모는 「Claude가 적음」으로 보입니다.
 - 프로젝트에 속한 메모는 그 프로젝트의 기록에 있으니, 여기에는 잡다한 앱 메모만 둡니다.
 - 위젯의 제목을 누르면 달력 · 메모 페이지의 메모 탭이 열립니다. 머리줄의 ＋(메모 적기)를 눌러야 입력란이 열립니다(⌘↵ 저장, 내용 없이 Esc는 닫기). 적던 글은 홈을 떠났다 와도 남습니다.
-- 메모마다 수정 · 피드백 제안으로 옮기기 · 끝냄 · 삭제가 있습니다. 끝낸 메모는 「끝냄 n」에 모이고 거기서 다시 열 수 있습니다. 삭제는 되돌릴 수 없어 한 번 묻습니다. 그 메모만 지우고, 지우기 전 글은 개인 저장소의 git 이력에만 남습니다.
-- 메모가 할 일이 되면 「피드백 제안으로 옮기기」를 누릅니다. 메모는 피드백의 「제안」(부위 「홈 › 한 일 달력 › 달력 메모」)이 되고, 목록에서 빠지며, 「피드백에서 보기」 링크가 잠깐 뜹니다. 사용자가 직접 누른 것이라 피드백 화면에서 남긴 것과 같이 적히고 다시 확인을 묻지 않습니다.
+- 메모 목록 위의 「태그」에서 태그를 고르면 그 태그의 메모만 보입니다. 「태그 없음」도 고를 수 있습니다. 메모에 적은 태그만 나오고, 태그가 하나도 없으면 이 줄은 없습니다.
+- 연 메모의 「+ 태그」에서 전에 쓴 태그를 고르거나 새로 적으면 메모 첫 줄에 `#말`로 들어갑니다. 첫 줄이 코드 · 수식 · 표면 그 위에 새 줄로 둡니다. 고른 표시를 끄면 그 태그가 글에서 모두 빠지고, 알림에서 되돌립니다.
+- 메모마다 ⋯에 수정 · 옮기기… · 끝냄 · 삭제가 있습니다. 메모 페이지의 목록에서는 줄을 가리키면 ⋯이 나오고, 마우스가 없으면 늘 보입니다. 끝낸 메모는 「끝냄 n」에 모이고 거기서 다시 열 수 있습니다. 삭제는 되돌릴 수 없어 한 번 묻습니다. 그 메모만 지우고, 지우기 전 글은 개인 저장소의 git 이력에만 남습니다.
+- 「옮기기…」는 옮길 곳을 고르는 창을 엽니다. 옮긴 메모는 목록에서 빠지고, 옮긴 곳으로 가는 링크가 잠깐 뜹니다. 저장하지 않은 글이 있는 메모는 먼저 저장하거나 취소해야 옮깁니다.
+  - **프로젝트의 기록** — 그 프로젝트 전체의 기록에 「메모」로 적힙니다. 쓴 때는 옮긴 때가 됩니다. 글에 `@`로 부른 에이전트가 있어도 묻지 않고 메모로 둡니다. 적지 못하면 메모는 그대로 남습니다.
+  - **피드백 제안** — 메모가 할 일이 되면 고릅니다. 메모는 피드백의 「제안」(부위 「홈 › 한 일 달력 › 달력 메모」)이 됩니다. 사용자가 직접 누른 것이라 피드백 화면에서 남긴 것과 같이 적히고 다시 확인을 묻지 않습니다.
 - 메모는 피드백 폴더 안 `memos/`에 날짜 파일로 둡니다. 그래서 개인 저장소로 맥 사이에 함께 보이고, 두 컴퓨터가 따로 더하거나 고쳐도 합칠 때 잃지 않습니다(형식과 합치는 까닭은 `docs/feedback/README.md` 8절). 개인 저장소가 없는 앱은 이 컴퓨터에만 두고, 관리자에게 보내기에는 넣지 않습니다.
 ### 목적
 - 어느 프로젝트에도 속하지 않는 생각은 적어 둘 자리가 없어 흩어집니다.
@@ -65,10 +69,14 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
   - 까닭: 사용자가 대화에서 시킨 메모를 손으로 옮겨 적어야 했다. 되돌릴 수 있는 일이라 허락을 묻지 않는다.
   - 다시 볼 때: 시키지 않은 메모가 쌓이거나 고친 것을 자주 되돌릴 때.
   - 출처: 사용자 결정 (12/28)
+- **메모는 자유 태그로 나누고, 「옮기기…」로 프로젝트의 기록이나 피드백 제안으로 옮긴다.** (2027-01-01)
+  - 까닭: 태그는 글 속의 `#말`이라 따로 저장하거나 관리할 것이 없다. 전에는 피드백 제안으로만 옮길 수 있어, 프로젝트의 메모가 된 것은 다시 적어야 했다. 할 일의 정본은 그대로 피드백이다.
+  - 다시 볼 때: 같은 뜻의 태그가 여럿으로 갈라지거나, 다른 곳으로도 옮기고 싶을 때.
+  - 출처: 사용자 결정 (1/1)
 
 <!-- en -->
 - The one list of memos that belong nowhere is the Home widget "Memos". The default layout puts it to the right of the activity calendar, and Edit layout can move or remove it.
-- Clicking a memo in the widget or in a day's list of the activity calendar opens the Memos tab of the calendar and memos page (`#/memos/<memo>`). "Edit" turns the place of the text into a wide input.
+- Clicking a memo in the widget or in a day's list of the activity calendar opens the Memos tab of the calendar and memos page (`#/memos/<memo>`). The pencil turns the place of the text into a wide input.
 - The "Calendar | Memos" tabs of that page only choose what is wide. In a wide window the calendar and the memos always show together (12/28).
   - **Calendar** — the month calendar is wide, with the picked day's list and the memo list on the right. Clicking a memo opens it on the right to read and edit. "Open wide" goes to the Memos tab. [Activity calendar](#/about/home/work-calendar) describes what the calendar shows.
   - **Memos** — the memo text is wide, with a small calendar and the memo list on the left. Clicking a day with a dot shows only that day's memos; clicking it again or "Show all" shows every memo.
@@ -78,8 +86,12 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
 - A memo an agent edited shows "Edited by Claude". When opened, added words have a background and removed words are struck through, and the user can see the text before the edit or undo it. The mark goes away when the user edits the text. A memo an agent wrote shows "Written by Claude".
 - A project's memos already live in that project's records, so this list holds only loose app memos.
 - Clicking the widget's title opens the Memos tab of the calendar and memos page. The input opens only when the user presses ＋ (Write a memo) in the header (⌘↵ saves; Esc closes it when empty). What the user was writing stays even if they leave Home.
-- Each memo has Edit · Move to a feedback suggestion · Mark done · Delete. Done memos gather in "Done n", where the user can reopen them. Delete cannot be undone, so it asks once. Only that memo goes; its text stays only in the git history of the user's personal repository.
-- When a memo becomes a to-do, press "Move to a feedback suggestion". The memo becomes a feedback "Suggestion" (part "Home › Activity calendar › Calendar memos"), leaves the list, and a "View in Feedback" link shows for a moment. Because the user pressed it themselves, it is written the same way as feedback left on the Feedback screen and is not asked about again.
+- "Tag" above the memo list shows only the memos with the picked tag. "No tag" is a choice too. Only tags written in memos appear, and without any tag this row is not there.
+- "+ Tag" in an open memo picks a tag used before or takes a new one, and writes it as `#word` on the memo's first line. When the first line is code, math or a table, the tag goes on a new line above it. Unchecking a tag removes it everywhere in the text, and the notice offers Undo.
+- The ⋯ of each memo has Edit · Move… · Mark done · Delete. In the list of the memos page ⋯ appears when the pointer is on a row, and always without a mouse. Done memos gather in "Done n", where the user can reopen them. Delete cannot be undone, so it asks once. Only that memo goes; its text stays only in the git history of the user's personal repository.
+- "Move…" opens a dialog to pick a place. A moved memo leaves the list, and a link to its new place shows for a moment. A memo with unsaved text must be saved or cancelled first.
+  - **Project records** — the memo is written as a "Memo" in the records of the whole project. Its time becomes the time of the move. An agent called with `@` in the text is not asked. If it cannot be written, the memo stays.
+  - **Feedback suggestion** — for a memo that becomes a to-do. The memo becomes a feedback "Suggestion" (part "Home › Activity calendar › Calendar memos"). Because the user pressed it themselves, it is written the same way as feedback left on the Feedback screen and is not asked about again.
 - Memos are kept as dated files in `memos/` inside the feedback folder. So they show on every Mac through the user's personal repository, and nothing is lost when two computers add or edit memos separately (the format and why it merges safely: `docs/feedback/README.md` section 8). Without a personal repository they stay on this computer only, and they are never sent to the administrator.
 ### Purpose
 - Thoughts that belong to no project have no place to be written down, so they get scattered.
@@ -117,3 +129,7 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
   - Why: the user had to copy over by hand a memo they asked for in a conversation. It can be undone, so it does not ask.
   - Revisit when: memos nobody asked for pile up, or edits are often undone.
   - Source: user decision (12/28)
+- **Memos are sorted with free tags, and "Move…" takes them to a project's records or a feedback suggestion.** (2027-01-01)
+  - Why: a tag is a `#word` in the text, so there is nothing extra to save or manage. Before, a memo could only move to feedback, and one that belonged to a project had to be written again. Feedback stays the source of truth for to-dos.
+  - Revisit when: tags with the same meaning split, or the user wants to move memos elsewhere.
+  - Source: user decision (1/1)
