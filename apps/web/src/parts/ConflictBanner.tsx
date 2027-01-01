@@ -21,6 +21,6 @@ export function ConflictBanner({ ui = '저장 충돌 안내', c }: { ui?: string
     <span>{t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 고친 글은 그대로 있습니다.', 'Saving stopped because this file changed elsewhere (an agent or another editor). Your edits are still here.')}</span>
     {c.merge && <Button sm data-ui="비교해서 병합" onClick={() => c.merge?.()}>{t('비교해서 병합', 'Compare and merge')}</Button>}
     <Button sm onClick={() => copyDraft(c.text())}>{t('고친 글 복사', 'Copy my text')}</Button>
-    {c.reload && <Button sm title={t('이 화면에서 저장하지 않은 고침을 버리고 파일을 다시 읽습니다', 'Discard unsaved edits on this screen and reload the file')} onClick={c.reload}>{t('파일 다시 읽기', 'Reload file')}</Button>}
+    {c.reload && <Button sm title={t('이 화면에서 저장하지 않은 수정을 버리고 파일을 다시 읽습니다', 'Discard unsaved edits on this screen and reload the file')} onClick={c.reload}>{t('파일 다시 읽기', 'Reload file')}</Button>}
   </Banner>
 }
