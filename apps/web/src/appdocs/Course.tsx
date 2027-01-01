@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { APPROVED_SECTIONS, asksWhole, branchAsks, changeJudgment, progressNow, specAsks, splitFront, writtenUnits, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
+import { APPROVED_SECTIONS, asksWhole, branchAsks, progressNow, specAsks, writtenUnits, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
 import { NewChat } from '../AgentChats'
 import { APP_RID, appDocsApi, type AppDocCourse, type AppDocSource, type SpecClaim } from '../api'
 import { openChatInSidebar } from '../agentPanelOpen'
@@ -9,7 +9,7 @@ import { docAttach, sendToChat, type AutoDoc } from '../ChatChips'
 import { usePhone } from '../phoneLayout'
 import { Sheet } from '../phone/Sheet'
 import { flash } from '../flash'
-import { isoDay, monthDay } from '../format'
+import { monthDay } from '../format'
 import { eulReul, josa, t } from '../i18n'
 import { Button, TextButton } from '../parts/Button'
 import type { RenderOptions } from '../ObsidianMarkdown'
@@ -84,9 +84,9 @@ export function ProgressRows({ model, path, spec, course, held, repo, file }: Co
 
 export function CourseJudged({ model, path, spec, course, held, file, onCompare }: CourseProps) {
   const judged = [...course.judgments.map((j) => ({ j, source: undefined })), ...course.branches.flatMap((b) => b.judgments.map((j) => ({ j, source: b.source })))]
-  const way = model.way(path, spec), can = !!way && way.way !== 'read' && file.text !== null && file.hash !== null, chat = chatOf(held)
+  const way = model.way(path, spec), can = !!way && way.way !== 'read' && file.text !== null && file.hash !== null
   return (judged.length > 0 || course.lost.length > 0) && <Sec ui="에이전트가 정한 것" name={t('에이전트가 정한 것', 'Decided by agents')} n={judged.length}>
-    <ul className="info-list ag-plain ad-lines">{judged.map(({ j, source }) => <Judged key={`${source?.id ?? ''}#${j.id}`} model={model} path={path} j={j} source={source} file={can && !source ? file : null} chat={!!chat} onCompare={onCompare} />)}</ul>
+    <ul className="info-list ag-plain ad-lines">{judged.map(({ j, source }) => <Judged key={`${source?.id ?? ''}#${j.id}`} model={model} path={path} j={j} source={source} file={can && !source ? file : null} to={chatOf(held) ? 'chat' : held.length ? 'none' : 'new'} onCompare={onCompare} />)}</ul>
     {course.lost.length > 0 && <p className="muted ad-public" data-ui="빠진 말">{`${t('앱에서 정한 말이 글에서 빠짐', 'What you decided in the app is missing from the doc')}: ${course.lost.join(' · ')}. ${t('말이 지워졌거나 그 판단의 글이 바뀌었습니다.', 'Your words were removed, or the text of that decision changed.')}`}</p>}
   </Sec>
 }
@@ -150,14 +150,12 @@ function Unit({ r, repo, held, doc, side }: { r: ProgressNow; repo: string | und
 }
 
 /** 판단 하나: 무엇이 부딪혔나 · 판단 · 근거 글. file이 있으면 「다르게 정하기」로 바꾼다. 맡은 브랜치의 것은 합친 뒤에 바꾼다 */
-function Judged({ model, path, j, source, file, chat, onCompare }: { model: DocsModel; path: string; j: SpecJudgment; source: AppDocSource | undefined; file: CourseFile | null; chat: boolean; onCompare(c: Compare): void }) {
+function Judged({ model, path, j, source, file, to, onCompare }: { model: DocsModel; path: string; j: SpecJudgment; source: AppDocSource | undefined; file: CourseFile | null; /** 정한 말을 받을 곳: 맡은 대화 · 새 대화 · 없음(앱 밖이나 다른 컴퓨터가 맡음) */ to: 'chat' | 'new' | 'none'; onCompare(c: Compare): void }) {
   const [on, setOn] = useState(false), [words, setWords] = useState(''), { busy, write } = useSend(), last = j.changed.at(-1)
   const send = async () => {
     if (!file?.text || !file.hash || !words.trim() || busy) return
-    const next = changeJudgment(file.text, j.id, isoDay(new Date()), words)
-    if (next === null) { flash(t('이 판단을 글에서 찾지 못했습니다. 화면을 새로 엽니다.', 'This decision was not found in the doc. Reload the screen.'), undefined, { error: true }); return }
-    if (next === file.text) { setOn(false); return }
-    const r = await write({ op: 'save', path, hash: file.hash, body: splitFront(next).body })
+    if (last?.words === words.replace(/\s+/g, ' ').trim()) { setOn(false); return }
+    const r = await write({ op: 'judge', path, hash: file.hash, id: j.id, words })
     if (r?.changed) onCompare({ from: file.text, to: r.changed.text, note: t('화면을 연 뒤 글이 바뀌어 적지 않았습니다. 변경사항을 읽고 다시 정합니다.', 'The doc changed after you opened it, so nothing was written. Read the changes and decide again.') })
     else if (r) { setOn(false); setWords(''); flash(t('다르게 정했습니다', 'Your decision was written')) }
   }
@@ -168,6 +166,7 @@ function Judged({ model, path, j, source, file, chat, onCompare }: { model: Docs
       {last && (j.mine
         ? <span className="ad-mine" data-ui="내가 바꾼 판단">{t('내가 다르게 정함', 'You decided differently')} ({monthDay(last.on)}): {last.words}</span>
         : <span className="ad-line-sub" data-ui="기록 없는 바꿈">{t('글에 「바꿈」이 적혀 있지만 이 앱에서 정한 기록이 없음', 'The doc says "바꿈", but there is no record that you decided this in the app')} ({monthDay(last.on)}): {last.words}</span>)}
+      {last?.result && <span className="ad-line-sub" data-ui="공개한 결과">{t('에이전트가 공개 명세에 적은 결과', 'Result an agent wrote in the public spec')}: {last.result}</span>}
       {source && <span className="ad-line-sub">{t('아직 합치지 않은 판단', 'Not merged yet')}</span>}
     </span></summary>
     <div className="ad-judged-more">
@@ -176,7 +175,9 @@ function Judged({ model, path, j, source, file, chat, onCompare }: { model: Docs
       {file && !on && <Button sm data-ui="다르게 정하기" onClick={() => setOn(true)}>{t('다르게 정하기', 'Decide differently')}</Button>}
     {file && on && <div className="ad-todo">
       <ComposeBox focus fieldUi="다르게 정할 말" value={words} onChange={setWords} placeholder={t('어떻게 할지 쓰기', 'Write what to do instead')} onCancel={() => setOn(false)} send={{ onSend: () => void send(), disabled: busy || !words.trim(), ui: '다르게 정하기 저장', tip: t('이대로 정하기 (⌘↵)', 'Decide (⌘↵)') }} />
-      <PublicNote>{`${chat ? t('이 명세의 「판단」에 적고 맡은 대화에 알립니다.', 'It is written under this decision in the spec, and the conversation working on it is told.') : t('이 명세의 「판단」에 적습니다. 지금 맡은 앱 안 대화가 없어 알림은 가지 않습니다.', 'It is written under this decision in the spec. No conversation in the app is working on it, so no one is told.')} ${t('공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'This goes to a public repository. Do not write anything private.')}`}</PublicNote>
+      <PublicNote>{`${t('이 글은 공개되지 않습니다. 공개 명세에는 「다르게 정함」만 적힙니다.', 'These words are not made public. The public spec shows only that you decided differently.')} ${to === 'chat' ? t('맡은 대화가 이 글을 받아 결과를 한 문장으로 적습니다.', 'The conversation working on it gets these words and writes the result in one sentence.')
+        : to === 'new' ? t('맡은 대화가 없어 새 대화를 열어 전합니다.', 'No conversation is working on it, so a new one opens and gets these words.')
+          : t('이 컴퓨터의 앱 안 대화가 맡은 명세가 아니어서 이 글은 전해지지 않습니다.', 'No conversation of the app on this computer is working on it, so these words are not sent to anyone.')}`}</PublicNote>
     </div>}
     </div></details>
   </li>

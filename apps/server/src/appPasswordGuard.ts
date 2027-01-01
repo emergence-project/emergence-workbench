@@ -111,6 +111,7 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'POST /api/google/sync/restore': '이미 연결한 구글에서 설정을 받기만 한다. 로그인과 키는 들어 있지 않다',
   'POST /api/devices/:name/update': '그 기기의 앱을 업데이트만 한다',
   'POST /api/devices/beat': '다른 컴퓨터가 기기 열쇠로 보내는 알림',
+  'POST /api/devices/terminal': '서버가 물은 터미널 출력을 다른 컴퓨터가 기기 열쇠로 답한다',
   'POST /api/devices/remote-update': '누른 컴퓨터가 기기 열쇠로 넘긴다',
   'POST /api/devices/remote-logout': '누른 컴퓨터가 비밀번호를 확인하고 기기 열쇠로 넘긴다 (D2)',
   'POST /api/devices/remote-account': '누른 컴퓨터가 비밀번호를 확인하고 기기 열쇠로 넘긴다 (D2)',

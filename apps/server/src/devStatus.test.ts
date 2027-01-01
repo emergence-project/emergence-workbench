@@ -86,7 +86,7 @@ describe('개발 현황', () => {
     expect(body(await outside(side, '쓰는 명세'))).toBe(body((await ask({}, '쓰는 명세'))!.text))
   })
   it('토의를 떼어 둔 물음은 개인 저장소의 원문으로 보인다', async () => {
-    const talks = { fill: <T extends SpecQuestion>(_f: string, qs: readonly T[]) => qs.map((q) => ({ ...q, text: '채운 원문' })) }
+    const talks = { fill: <T extends SpecQuestion>(_f: string, qs: readonly T[]) => qs.map((q) => ({ ...q, text: '채운 원문' })), entry: () => undefined }
     expect(JSON.stringify(await devStatus(appDocsReader({ root, admin: true, chats, gh, talks }), { chats: null, feedback: null, at: now }))).toContain('채운 원문')
   })
   it('C31 명세 수는 명세 목록의 상태별 수와 같다', async () => {
