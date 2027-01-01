@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
 import { caseBrowser } from './boxed.mjs'
+import { spilled } from './spilled.mjs'
 
 // 공부의 주제 목록과 주제 화면 (명세 181): 왼쪽 탭의 최근 주제, 목차와 내용의 스크롤, 접은 위 칸, 에이전트가 받는 설명, 주제와 장이 많을 때 넘치지 않는지.
 // 새 주제 하나를 만들어 그것으로 본다. 예제의 주제는 바꾸지 않는다.
@@ -41,18 +42,6 @@ async function caseOf(name, options, body) {
   catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
   finally { await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {}); await context.close().catch(() => {}) }
 }
-
-/** 옆으로 넘친 칸의 이름. 글을 말줄임으로 자르는 칸은 넘친 것이 아니다 */
-const spilled = (page) => page.evaluate(() => {
-  const main = document.querySelector('[data-ui="공부"]:is(main)')
-  if (!main) return ['no study screen']
-  const right = main.getBoundingClientRect().right
-  return [document.documentElement, ...main.querySelectorAll('*')].filter((el) => {
-    if (el === document.documentElement) return el.scrollWidth > window.innerWidth
-    const box = el.getBoundingClientRect()
-    return box.width > 0 && box.right > right + 1 && !el.closest('.st-name, .st-title, small, b')
-  }).map((el) => el.className || el.tagName).slice(0, 5)
-})
 
 await caseOf('study-recent', {}, async ({ page, ui, open }) => {
   await open('')

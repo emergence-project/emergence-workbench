@@ -33,6 +33,7 @@ code:
   - apps/server/src/mcpGuide.ts
   - apps/server/src/routes/agentGuideCard.ts
   - apps/web/src/AgentGuideCard.tsx
+  - apps/web/src/AgentGuideAnswer.tsx
   - apps/web/src/guideCardCarry.ts
 mcp: [rules, guide_propose]
 ---
@@ -54,6 +55,7 @@ mcp: [rules, guide_propose]
   - 파일 이름과 폴더는 글 상자 밖에 보이고 카드에서 고치지 않습니다. 「수정」을 누르면 글 상자가 입력란이 되고, 「고친 글로 승인」하면 고친 글이 들어갑니다. 지울 줄은 고치는 동안에도 보입니다. 「취소」하면 제안한 글로 돌아갑니다(12/28).
   - 「의견 쓰기」의 ↑는 의견만 보냅니다. 파일은 그대로이고 카드는 닫히며, 에이전트가 바로 이어서 일합니다. 의견을 적고 승인이나 거절을 누르면 의견도 그 답과 함께 바로 갑니다. 에이전트는 사용자가 고친 글도 받습니다. 고치던 글과 적던 의견은 다른 화면을 보고 와도 남습니다(12/28).
   - 한 대화에서 한 글에는 기다리는 카드가 하나입니다. 같은 글을 다르게 다시 제안하면, 답하지 않은 옛 카드는 「새 카드로 바뀜」으로 닫힙니다. 옛 카드에서 적던 의견과 고치던 글은 새 카드로 옮깁니다. 제안이 달라진 줄에서 고치던 글은 의견 칸에 둡니다(12/31).
+  - 답한 카드는 제안한 자리에 한 줄로 접힙니다. 카드를 연 뒤 답하기 전에 글이 더 있었으면, 승인하거나 거절한 때의 자리에도 시각과 결과가 한 줄 보입니다. 앱 문서의 승인이면 그 줄에 main에 넣는 진행과 PR 링크가 이어집니다(2027-01-02).
 - 프로젝트 대화는 그 프로젝트의 지침 파일과 새 결정만, 중앙 대화는 공통 규칙만 제안합니다. 앱 고치기 대화는 같은 카드로 [앱 문서](#/about/settings/app-docs)의 글을 제안합니다. 잠긴 지침의 카드에는 「잠긴 지침」이 보이고, 승인하면 그 한 번만 들어가고 잠금은 남습니다.
 - 프로젝트 대화는 지침 파일을 이 카드로만 바꾸라는 안내를 받습니다. 노트 도구로 지침 파일을 열거나 고치려 하면 거절하고 이 카드를 알립니다(12/26).
 - 프로젝트 대화는 잠긴 지침을 쓰기 도구로도 셸 명령으로도 고치지 못합니다. 격리된 대화는 OS 격리가, 격리가 없는 대화는 명령 판정이 막습니다. 거절된 에이전트는 바꿀 글을 사용자에게 보이라는 안내를 받습니다. 새로 만드는 규칙과 잠기지 않은 규칙은 막지 않습니다. 있는 지침을 읽지 못하면 잠긴 것으로 봅니다.
@@ -136,6 +138,7 @@ mcp: [rules, guide_propose]
   - The file name and folder are outside the text box and cannot be changed on the card. "Edit" turns the text box into an input, and "Approve the edited text" writes the edited text. The lines to remove stay visible while editing. "Cancel" returns to the proposed text (12/28).
   - In "Write a comment", ↑ sends only the comment. The file stays the same, the card closes, and the agent goes on at once. If the user writes a comment and presses Approve or Decline, the comment goes at once with that answer. The agent also gets the text that the user edited. Edited text and an unsent comment stay when the user looks at another screen (12/28).
   - In one conversation, one card waits per text. When the agent proposes a different change to the same text, the unanswered old card closes as "Replaced by a newer card". The comment and the edited text on the old card move to the new one. An edit of a line whose proposal changed goes into the comment box (12/31).
+  - An answered card folds to one line where it was proposed. If more text came between the card and the answer, one line with the time and the result also shows at the point where the user approved or declined. For an approved app document, that line also shows its progress to main and a link to the PR (2027-01-02).
 - A project's conversation proposes only that project's guidance files and new decisions, and Central proposes only the common rules. A conversation that fixes the app proposes text of the [App docs](#/about/settings/app-docs) with the same card. The card of a locked file says "Locked guidance"; approval writes that one time only, and the lock stays.
 - Project conversations are told to change guidance files only with this card. When an agent opens or edits a guidance file with the note tools, the app refuses and points to the card (12/26).
 - Project conversations cannot change locked guidance, neither with the write tools nor with shell commands. The OS isolation blocks it in isolated conversations, and the command check refuses it in conversations without isolation. A refused agent is told to show the user the new text. New rules and rules that are not locked are not blocked. Guidance that exists but cannot be read counts as locked.
