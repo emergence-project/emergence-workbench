@@ -29,6 +29,7 @@ export function DictationToggle({ toggle, detail, enable, on }: { toggle: React.
   const task = useRef<AbortController | null>(null)
   useEffect(() => () => task.current?.abort(), [])
   if (!onLocalMac() || q.data?.supported === false) return null
+  if (q.isLoading) return <span role="status" className="muted">{t('확인 중…', 'Checking…')}</span>
   if (q.data?.ready || (on && !detail)) return toggle
   const install = async () => {
     if (!detail) { go({ page: 'settings', part: 'features', item: 'dictation' }); return }
@@ -49,6 +50,6 @@ export function DictationToggle({ toggle, detail, enable, on }: { toggle: React.
   return <span onClick={event => event.stopPropagation()}>
     {error && <span role="alert" className="set-desc">{error} </span>}
     {busy ? <><span role="status">{t('설치 중…', 'Installing…')}</span> <Button sm onClick={() => task.current?.abort()}>{t('취소','Cancel')}</Button></>
-      : <Button sm primary={detail} disabled={q.isLoading} onClick={() => void install()}>{error ? t('다시 시도','Retry') : detail ? t('설치하고 켜기','Install and enable') : t('설치','Install')}</Button>}
+      : <Button sm primary={detail} onClick={() => void install()}>{error ? t('다시 시도','Retry') : detail ? t('설치하고 켜기','Install and enable') : t('설치','Install')}</Button>}
   </span>
 }

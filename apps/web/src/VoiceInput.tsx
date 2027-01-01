@@ -21,7 +21,7 @@ function Microphone({ start, disabled }: { start: () => void; disabled: boolean 
     let closed = false
     let permission: PermissionStatus | undefined
     function update() { setAuthorized(permission?.state === 'granted') }
-    void navigator.permissions?.query({ name: 'microphone' as PermissionName }).then(status => {
+    void navigator.permissions?.query({ name: 'microphone' }).then(status => {
       if (closed) return
       permission = status
       update()
