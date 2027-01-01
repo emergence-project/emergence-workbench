@@ -61,6 +61,7 @@ code: [apps/server/src/storageUse.ts, apps/server/src/folderSizes.ts, apps/serve
   - 출처: 명세 93
 - **백업한 대화의 수와 크기는 백업이 아니라 저장 공간에서 본다.** (2027-01-01)
   - 까닭: 사용자가 「백업에서는 설정만 관리하고, 저장공간에서 보는게 어때?」라고 했습니다.
+  - 다시 볼 때: 백업이 되었는지 확인하려고 두 화면을 오가게 될 때.
   - 출처: 명세 186
 
 <!-- en -->
@@ -110,4 +111,5 @@ code: [apps/server/src/storageUse.ts, apps/server/src/folderSizes.ts, apps/serve
   - Source: spec 93
 - **The number and size of backed-up conversations show in Storage, not in Backup.** (2027-01-01)
   - Why: the user asked to manage only settings in Backup and to look at this in Storage.
+  - Revisit when: checking a backup makes the user go back and forth between the two screens.
   - Source: spec 186

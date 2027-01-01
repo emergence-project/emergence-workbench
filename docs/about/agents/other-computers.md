@@ -55,6 +55,7 @@ code:
   - 출처: #701
 - **개인 저장소에 올리는 글에 카드에 한 답을 더한다.** (2027-01-01)
   - 까닭: 무엇을 정했는지가 빠져, 다른 컴퓨터에서 지난 대화를 읽어도 결정을 알 수 없었다.
+  - 다시 볼 때: 카드의 답에 올리면 안 되는 글이 섞일 때.
   - 출처: 명세 186
 
 <!-- en -->
@@ -92,4 +93,5 @@ code:
   - Source: #701
 - **The text that goes to the personal repository also has the answers on cards.** (2027-01-01)
   - Why: what was decided was missing, so reading an earlier conversation on another computer did not show the decisions.
+  - Revisit when: answers on cards turn out to hold text that must not go up.
   - Source: spec 186
