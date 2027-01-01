@@ -280,6 +280,20 @@ describe('대화끼리 말하기 (명세 111)', () => {
       expect(cards(chats, a)).toHaveLength(2)
     })
 
+    it('기록을 넘기려다 예산에 막히면, 「10차례 더」 뒤에 연 대화가 그 기록을 맡는다', async () => {
+      const { chats } = make()
+      const main = await open(chats, '키랄'), b = await open(chats, '나'), record = { target: 'project', id: 'c-1' }
+      markMain(chats, main)
+      await spend(chats, main, b)
+      const stored = (Reflect.get(chats, 'chats') as Map<string, { originAsks?: object[] }>).get(main)!
+      expect(() => chats.openByMain(main, { title: '긴 일', task: '맡은 일', record })).toThrow(/record|기록/)
+      stored.originAsks = [{ rid: 'chiral', ...record, prompt: 'x', seen: 0 }]
+      expect(chats.openByMain(main, { title: '긴 일', task: '맡은 일', record }).result).toBe('limit')
+      delete stored.originAsks // 그 차례는 끝났다
+      chats.answerTurns(main, { card: cards(chats, main)[0]!.id, answer: 'more' })
+      await vi.waitFor(() => expect(chats.list().find((c) => c.title === '긴 일')).toMatchObject({ record }))
+    })
+
     it('앱을 다시 켜도 쓴 차례 · 기다리는 부탁 · 전하지 못한 말이 이어진다', async () => {
       const first = make()
       const a = await open(first.chats, '가'), b = await open(first.chats, '나')
