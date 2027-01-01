@@ -144,11 +144,13 @@ export const ON_BEFORE_NEW_INSTALL = ['flow', 'proposals', GROUP_ROOM] as const
  * 서버도 켜기를 받지 않는다. 이미 켜져 있던 것(옛 설치)은 그대로 두고 끌 수만 있다
  */
 export const LATER_IN_PUBLIC: readonly string[] = ON_BEFORE_NEW_INSTALL
-/** 옛 설치에서 켜진 것으로 본 줄의 때 (설정 › 기능에는 보이지 않는다: 그 화면은 적은 것의 때만 보인다) */
+/** 옛 설치에서 적은 것이 없으면 켜진 것으로 보는 것. 앱 화면 보기(2027-01-01)도 쓰던 컴퓨터에서는 켜고 새 설치에서는 꺼 둔다. 공개판에서도 켤 수 있어 위의 두 목록에는 넣지 않는다 */
+const ON_IN_OLD_INSTALL = [...ON_BEFORE_NEW_INSTALL, 'app-view'] as const
+/** 옛 설치에서 켜진 것으로 본 줄의 때(설정 › 기능에는 보이지 않는다: 그 화면은 적은 것의 때만 보인다) */
 export const OLD_INSTALL_AT = '2026-12-02T00:00:00.000Z'
 export function withInstallDefaults(saved: PluginStates, newInstall: boolean): PluginStates {
   if (newInstall) return saved
-  const old = Object.fromEntries(ON_BEFORE_NEW_INSTALL.filter((id) => !saved[id]).map((id) => [id, { installed: true, at: OLD_INSTALL_AT }]))
+  const old = Object.fromEntries(ON_IN_OLD_INSTALL.filter((id) => !saved[id]).map((id) => [id, { installed: true, at: OLD_INSTALL_AT }]))
   return { ...old, ...saved }
 }
 

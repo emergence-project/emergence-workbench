@@ -1,0 +1,105 @@
+/**
+ * 보이지 않는 크롬 하나 (확장 app-view). 앱 서버가 띄우고, 에이전트는 닿지 못한다.
+ * - 조종은 파이프(fd 3 · 4)로만 한다. 포트를 열면 격리 안의 명령이 그 포트로 크롬을 부릴 수 있다.
+ * - 프로필은 그때 만든 빈 임시 폴더다. 사용자의 크롬 기록 · 로그인 · 쿠키를 쓰지 않는다.
+ * - 이 컴퓨터 밖의 주소는 이름부터 풀지 못하게 한다.
+ */
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import type { Duplex, Readable, Writable } from 'node:stream'
+import { ownChild, stopChildSurely } from '../../childStop.js'
+
+const MAC = ['Google Chrome.app/Contents/MacOS/Google Chrome', 'Chromium.app/Contents/MacOS/Chromium', 'Microsoft Edge.app/Contents/MacOS/Microsoft Edge']
+const LINUX = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge']
+const WINDOWS = ['Google\\Chrome\\Application\\chrome.exe', 'Microsoft\\Edge\\Application\\msedge.exe']
+
+/** 이 컴퓨터에 깔린 크롬 계열. 앱이 받아 오지는 않는다 */
+export function findChrome(platform = process.platform, env = process.env, exists = fs.existsSync): string | undefined {
+  const places = platform === 'darwin' ? ['/Applications', path.join(os.homedir(), 'Applications')].flatMap((d) => MAC.map((x) => `${d}/${x}`))
+    : platform === 'win32' ? [env.PROGRAMFILES, env['PROGRAMFILES(X86)'], env.LOCALAPPDATA].flatMap((d) => (d ? WINDOWS.map((x) => `${d}\\${x}`) : []))
+    : LINUX
+  return places.find((p) => exists(p))
+}
+
+const ARGS = [
+  '--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-background-networking',
+  '--disable-component-update', '--mute-audio', '--hide-scrollbars', '--no-proxy-server',
+  // 앱이 불러오는 라이브러리 하나가 켜질 때 WebGL을 찾고, 없으면 앱이 빈 화면으로 멈춘다 (2027-01-01에 봄)
+  '--enable-unsafe-swiftshader',
+  // 맥: 크롬이 키체인을 열겠다고 사용자에게 묻지 않게
+  '--use-mock-keychain', '--password-store=basic',
+  '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
+]
+
+interface Reply { id?: number; result?: Record<string, unknown>; error?: { message: string }; method?: string; params?: Record<string, unknown>; sessionId?: string }
+export type CdpEvent = { method: string; params: Record<string, unknown> }
+
+export class Chrome {
+  private next = 1
+  private readonly waiting = new Map<number, { ok: (v: Record<string, unknown>) => void; no: (e: Error) => void }>()
+  private readonly listeners = new Map<string, (e: CdpEvent) => void>()
+  private rest = ''
+  alive = true
+
+  private constructor(private readonly proc: ReturnType<typeof spawn>, private readonly input: Writable, output: Readable, private readonly profile: string) {
+    const gone = () => this.ended()
+    proc.once('exit', gone)
+    proc.once('error', gone)
+    input.on('error', gone)
+    output.setEncoding('utf8')
+    output.on('data', (s: string) => this.read(s))
+  }
+
+  static start(file: string, more: readonly string[] = []): Chrome {
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-app-view-'))
+    const proc = ownChild(spawn(file, [...ARGS, `--user-data-dir=${profile}`, ...more, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, LANG: process.env.LANG } }))
+    return new Chrome(proc, proc.stdio[3] as Duplex, proc.stdio[4] as Duplex, profile)
+  }
+
+  private read(s: string): void {
+    const parts = (this.rest + s).split('\0')
+    this.rest = parts.pop() ?? ''
+    for (const p of parts) {
+      const m = JSON.parse(p) as Reply
+      if (m.id !== undefined) {
+        const w = this.waiting.get(m.id)
+        this.waiting.delete(m.id)
+        if (m.error) w?.no(new Error(m.error.message)); else w?.ok(m.result ?? {})
+      } else if (m.method && m.sessionId) this.listeners.get(m.sessionId)?.({ method: m.method, params: m.params ?? {} })
+    }
+  }
+
+  private ended(): void {
+    if (!this.alive) return
+    this.alive = false
+    for (const w of this.waiting.values()) w.no(new Error('Chrome closed'))
+    this.waiting.clear()
+    // 방금 만든 빈 프로필만 지운다
+    setTimeout(() => fs.rm(this.profile, { recursive: true, force: true, maxRetries: 3 }, () => {}), 200).unref()
+  }
+
+  send(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<Record<string, unknown>> {
+    if (!this.alive) return Promise.reject(new Error('Chrome closed'))
+    const id = this.next++
+    return new Promise((ok, no) => {
+      this.waiting.set(id, { ok, no })
+      this.input.write(`${JSON.stringify({ id, method, params, ...(sessionId && { sessionId }) })}\0`)
+    })
+  }
+
+  /** 새 탭 하나. 쓰고 나면 close를 부른다 */
+  async tab(on: (e: CdpEvent) => void): Promise<{ send: (method: string, params?: Record<string, unknown>) => Promise<Record<string, unknown>>; close: () => Promise<void> }> {
+    const { targetId } = await this.send('Target.createTarget', { url: 'about:blank' })
+    const { sessionId } = await this.send('Target.attachToTarget', { targetId, flatten: true })
+    const at = String(sessionId)
+    this.listeners.set(at, on)
+    return {
+      send: (method, params) => this.send(method, params, at),
+      close: async () => { this.listeners.delete(at); await this.send('Target.closeTarget', { targetId }).catch(() => { /* 이미 닫혔다 */ }) },
+    }
+  }
+
+  stop(): void { stopChildSurely(this.proc, 2000) }
+}
