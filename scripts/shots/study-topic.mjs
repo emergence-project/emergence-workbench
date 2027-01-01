@@ -82,6 +82,37 @@ await caseOf('study-panes', { viewport: { width: 1200, height: 1000 } }, async (
   assert.equal(await ui('장 줄').count(), 40)
 })
 
+// 목차는 왼쪽 사이드바의 「목차」 보기에 있다. 주제를 열면 늘 목차부터이고, 그동안 고른 보기는 다른 화면에 남지 않는다 (2027-01-01 사용자 결정)
+await caseOf('study-side-outline', { viewport: { width: 1440, height: 900 } }, async ({ page, ui, open }) => {
+  const side = ui('공부 목록'), views = side.getByRole('tab')
+  await open('')
+  await ui('공부 줄').waitFor()
+  await open(`/${id}`)
+  await side.locator('[data-ui="공부 목차"]').waitFor()
+  assert.equal(await ui('공부 목차').count(), 1, 'The outline shows twice')
+  await ui('공부 주제 줄').nth(1).click()
+  await page.waitForFunction((to) => location.hash === to, `#/library/study/${id}/refs`)
+  // 「목록」으로 바꾸면 장을 옮겨도 목록이고, 다른 주제를 열면 다시 목차다
+  await views.first().click()
+  await ui('공부 줄').waitFor()
+  assert.equal(await ui('공부 목차').count(), 0)
+  await open(`/${id}/3`)
+  await ui('장 내용').waitFor()
+  assert.equal(await ui('공부 목차').count(), 0)
+  await open('/graph-theory')
+  await ui('공부 목차').waitFor()
+  await open('')
+  await ui('공부 줄').waitFor()
+  // 사이드바를 닫으면 목차도 닫히고, 열면 돌아온다
+  await open(`/${id}`)
+  await ui('공부 목차').waitFor()
+  await ui('사이드바 켜고 끄기').click()
+  await ui('공부 목차').waitFor({ state: 'detached' })
+  await ui('장 내용').waitFor()
+  await ui('사이드바 켜고 끄기').click()
+  await ui('공부 목차').waitFor()
+})
+
 await caseOf('study-fold', {}, async ({ page, ui, open }) => {
   await open(`/${id}`)
   await ui('위 칸 접기').click()

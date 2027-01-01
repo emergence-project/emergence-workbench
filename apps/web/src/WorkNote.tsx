@@ -28,7 +28,7 @@ import { go } from './router'
 import { SLIDE_LONG, useSlide } from './slide'
 import { isSpecPath, SpecLink } from './specLink'
 import { chatsLabel, DOTS_MAX, workLines, type LineChat, type Who, type WorkLine } from './workLines'
-import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, restLabel, saidWords, staleFoot, staleLines, steppedOrder, workAttach, workFold, workGroups, workShown, workSteps } from './workNoteRows'
+import { dropAt, endsUnder, freshness, LOOSE_SHOWN, looseAttach, looseSteps, movedOrder, restLabel, saidWords, staleFoot, staleLines, steppedOrder, workAttach, workFold, workGroups, workShown, workSteps } from './workNoteRows'
 
 type Move = { drag(id: string | null): void; over(id: string): void; drop(to: string): void; step(id: string, by: -1 | 1): void; can(id: string, by: -1 | 1): boolean; from: string | null; /** 놓을 자리: 이 줄의 앞이나 뒤 */ at?: { id: string; side: 'before' | 'after' } }
 
@@ -166,10 +166,10 @@ function WorkItem({ l, chat, onPick, onRank, move: moves, readonly, step }: { l:
 }
 
 /** 정리 전: 어느 작업에도 들지 않은 내 말을 원문 그대로. 긴 말은 세 줄까지 보이고 누르면 다 펼친다 */
-function LooseLine({ s, chat, onPick, readonly }: { s: WorkSaid; chat: string; onPick?(): void; readonly?: boolean }) {
+function LooseLine({ s, chat, onPick, readonly, step }: { s: WorkSaid; chat: string; onPick?(): void; readonly?: boolean; /** 이 줄의 점에서 이어지는 선 (workNoteRows.ts looseSteps) */ step?: string }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="cb-item" data-ui="작업 설명 정리 전" data-ui-item={s.text.slice(0, 40)}>
+    <div className={cx('cb-item', step)} data-ui="작업 설명 정리 전" data-ui-item={s.text.slice(0, 40)}>
       <div className="cb-row">
         <span className="cb-mark held" role="img" aria-label={t('정리 전', 'Not sorted')} />
         <button className={open ? 'cb-title cb-loose open' : 'cb-title cb-loose'} data-ui="작업 설명 정리 전 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{s.text}</button>
@@ -202,9 +202,9 @@ export function WorkSection({ chat, board, who = 'chat', turn, now, onPick }: { 
   if (!lines.length && !workShown(board?.work)) return null
   // 작업 목록을 쓰기 전인 대화도 맡긴 대화가 있으면 앱이 만든 줄이 보인다
   const work: WorkBoard = board?.work ?? { rows: [], loose: [], turns: 0, stale: 0 }
-  const { open, done } = workGroups(lines), fresh = freshness(work), fold = workFold(open, rest), steps = workSteps(fold.shown, !rest && fold.rest.length > 0)
+  const { open, done } = workGroups(lines), fresh = freshness(work), fold = workFold(open, rest), anyLoose = work.loose.length > 0, steps = workSteps(fold.shown, !rest && fold.rest.length > 0, anyLoose)
   // 정리 전인 말은 가장 새 것 몇 줄만 보이고 나머지는 접는다 (에이전트가 설명을 쓰지 않는 대화에서 이 절이 아래 절을 밀어내지 않게)
-  const hidden = older ? 0 : Math.max(0, work.loose.length - LOOSE_SHOWN), ro = work.readonly
+  const hidden = older ? 0 : Math.max(0, work.loose.length - LOOSE_SHOWN), ro = work.readonly, loose = work.loose.slice(hidden), looseStep = looseSteps(fold.shown, loose.length, hidden > 0)
   const order = work.rows.map((r) => r.id)
   const save = (to: string[] | undefined) => {
     if (!to) return
@@ -220,7 +220,7 @@ export function WorkSection({ chat, board, who = 'chat', turn, now, onPick }: { 
     step: (id, by) => save(steppedOrder(lines, order, id, by)), can: (id, by) => !!steppedOrder(lines, order, id, by),
   }
   // 접힌 나머지는 시작 전 작업 바로 뒤에: 그 아래에 일하는 작업이 온다
-  const lastTodo = fold.shown.map((l) => l.group).lastIndexOf('todo'), restBtn = fold.rest.length > 0 && <TextButton key="rest" sm muted className={cx('cb-more', open[0]?.group === 'on' && 'under', !rest && 'to-here', lastTodo < fold.shown.length - 1 && 'pass')} data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{restLabel(rest, t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`))}</TextButton>
+  const lastTodo = fold.shown.map((l) => l.group).lastIndexOf('todo'), restBtn = fold.rest.length > 0 && <TextButton key="rest" sm muted className={cx('cb-more', open[0]?.group === 'on' && 'under', !rest && 'to-here', (lastTodo < fold.shown.length - 1 || anyLoose) && 'pass', anyLoose && endsUnder(fold.shown) && 'own')} data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{restLabel(rest, t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`))}</TextButton>
   return (
     <section className="cb-sec" ref={box} data-ui="작업 설명">
       <h3>
@@ -231,8 +231,8 @@ export function WorkSection({ chat, board, who = 'chat', turn, now, onPick }: { 
       </h3>
       {why && work.stale > 0 && <StaleWhy work={work} />}
       {fold.shown.flatMap((l, i) => [<WorkItem key={l.key} step={steps[i]} l={l} chat={chat} onPick={onPick} onRank={rank} move={move} readonly={ro} />, i === lastTodo && restBtn])}
-      {work.loose.slice(hidden).map((s) => <LooseLine key={s.at} s={s} chat={chat} onPick={onPick} readonly={ro} />)}
-      {work.loose.length > LOOSE_SHOWN && <TextButton sm muted className="cb-more" data-ui="작업 설명 정리 전 더 보기" aria-expanded={older} onClick={() => setOlder(!older)}>{restLabel(older, t(`정리 전 ${work.loose.length - LOOSE_SHOWN}개 더`, `${work.loose.length - LOOSE_SHOWN} more not sorted`))}</TextButton>}
+      {loose.map((s, i) => <LooseLine key={s.at} step={looseStep[i]} s={s} chat={chat} onPick={onPick} readonly={ro} />)}
+      {work.loose.length > LOOSE_SHOWN && <TextButton sm muted className={cx('cb-more', fold.shown.length > 0 && 'under', hidden > 0 && 'to-here')} data-ui="작업 설명 정리 전 더 보기" aria-expanded={older} onClick={() => setOlder(!older)}>{restLabel(older, t(`정리 전 ${work.loose.length - LOOSE_SHOWN}개 더`, `${work.loose.length - LOOSE_SHOWN} more not sorted`))}</TextButton>}
       {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 설명 완료한 요청" aria-expanded={more} onClick={() => setMore(!more)}>{t(`완료한 요청 ${done.length}`, `Finished requests ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
       {more && done.map((l) => <WorkItem key={l.key} l={l} chat={chat} onPick={onPick} readonly={ro} />)}
     </section>

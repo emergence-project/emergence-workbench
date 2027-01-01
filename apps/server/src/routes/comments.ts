@@ -9,7 +9,7 @@ import { archivePlan, tidyHint } from '../recordArchive.js'
 import * as C from '@rw/core/contract/comments'
 import { calledRecordAgent } from '../acpCustom.js'
 import { LIBRARY_RID, memoWaits } from '@rw/core'
-import { agentAnswers, knownOrigin, originChat, originMessage } from '../recordOrigin.js'
+import { agentAnswers, knownOrigin, mainChatOf, originChat, originMessage } from '../recordOrigin.js'
 import { parseBody, replies } from '../contract.js'
 import { forgetRecordsOutside } from '../commentsRead.js'
 import { addComment, classifyComments, isAgentKind, isUserTurnRecord, lastAnsweringAgent, commentSourceFile, checkTextEditable, deleteComment, listComments, listRecords, pendingQuestions, readComments, updateComment } from '../comments.js'
@@ -124,8 +124,8 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
       const called = calledRecordAgent(ctx.registry.configDir, q.body ?? '')
       chats.forRecord(rid, { target, id }, {
         kind: q.kind === '지시' ? '지시' : '질문',
-        title: (memo && last?.body || q.body || q.quote || f.title).split('\n')[0]!.slice(0, 60),
-        shown: memo && last?.body || q.body || q.quote || f.title,
+        title: ((memo || q.by) && last?.body || q.body || q.quote || f.title).split('\n')[0]!.slice(0, 60),
+        shown: (memo || q.by) && last?.body || q.body || q.quote || f.title,
         first: recordChatPrompt(f, id, pdf ?? (source ? path.relative(repo, source) : undefined)),
         ...(last?.by === C.USER_ANSWER_BY && { reply: { shown: last.body, prompt: t(`연구자가 기록에 이어 썼습니다:\n${last.body}`, `The researcher wrote more in the record:\n${last.body}`) } }),
         count: q.answers.length,
@@ -238,6 +238,19 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
       return false
     }
   }
+  /**
+   * 쓴 대화가 받지 못한 질문 · 지시의 답 (2027-01-01 사용자 결정): 이 기록을 넘겨받은 대화 → 주 대화 → 새 대화.
+   * API 키로 한 번에 답하는 컴퓨터에는 받을 대화가 없어, 예전처럼 다음에 일하는 에이전트가 읽는다
+   */
+  async function toMain(rid: string, f: C.CommentFile, q: C.CommentEntry, text: string): Promise<void> {
+    const chats = ctx.agentChats
+    if (!chats || opts.ask || readAiKey(registry.configDir)) return
+    try {
+      const main = chats.recordChat(rid, f.target, q.id) ? undefined : mainChatOf(chats, rid)
+      if (main) chats.fromRecord(main.id, { rid, target: f.target, id: q.id, seen: agentAnswers(q) }, originMessage(main, rid, f, q, text, true))
+      else await answerWithClaude(rid, f.target, q.id)
+    } catch (e) { app.log.warn(e, '기록의 답을 주 대화에 보내지 못함') } // 답은 기록에 남아 있다
+  }
   /** 사용자가 질문 · 지시 아래에 이어 쓴다 (10/15). 사용자가 쓴 기록은 다시 대기(에이전트 차례), 에이전트가 쓴 기록은 답함 */
   app.post<{ Params: { rid: string; target: string; id: string } }>('/api/researches/:rid/comments/:target/:id/reply', replies(C.CommentFile), async (req): Promise<C.CommentFile> => {
     // 사용자의 글로 남으므로 화면의 사용자만. 에이전트의 답은 …/answers로 온다
@@ -246,9 +259,11 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
     const { rid, target, id } = req.params
     const f = replyToRecord(recordsRoot(rid), target, id, text)
     const q = f.comments.find((c) => c.id === id)
-    // 에이전트가 쓴 기록이면 그것을 쓴 대화로 (12/28, recordOrigin.ts). 대화가 없으면 메모는 새 대화가 답하고, 질문은 예전처럼 다음에 일하는 에이전트가 읽는다
+    // 에이전트가 쓴 기록이면 그것을 쓴 대화로 (12/28, recordOrigin.ts). 대화가 없으면 메모는 새 대화가, 질문 · 지시는 주 대화가 받는다 (2027-01-01)
     if (q?.by) {
-      if (!toOrigin(rid, f, q, text) && memoWaits(q)) enqueue(rid, target, id)
+      if (toOrigin(rid, f, q, text)) return f
+      if (memoWaits(q)) enqueue(rid, target, id)
+      else if (isAgentKind(q.kind)) await toMain(rid, f, q, text)
       return f
     }
     // @로 부른 기록에 이어 쓰면 설정과 상관없이 바로 넘긴다 (11/21 안 A3)
