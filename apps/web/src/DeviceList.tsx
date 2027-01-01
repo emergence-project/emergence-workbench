@@ -6,6 +6,7 @@ import { PasswordError } from './api/http'
 import { askPassword } from './appPassword'
 import { relativeTime } from './format'
 import { plural, t } from './i18n'
+import { PhoneDeviceRows, usePhoneHere } from './PhoneLinks'
 import { qk } from './queries'
 import { Switch } from './parts/SetRow'
 import { Select } from './parts/Select'
@@ -40,12 +41,13 @@ export function DeviceList() {
     run: (password) => secured(devicesApi.makeServer(password)),
   }).catch(() => undefined)
   const me = d?.devices.find((x) => x.this)
+  const phoneHere = usePhoneHere()
   // 서버와 계약 번호가 달라 읽기만인가 (11/29): 에이전트 패널 맨 위와 같은 값
   const place = useQuery({ queryKey: qk.chatPlace, queryFn: devicesApi.chatPlace, refetchInterval: 60_000 }).data
   // 「닿으면 서버 화면으로 열기」 (1단계, 11/30): 이 컴퓨터 설정. 상단바 연결 표시도 같은 값을 읽는다
   const openSet = useMutation({ mutationFn: devicesApi.setOpenServer, onSuccess: (v) => client.setQueryData(qk.chatPlace, v) })
   return (<>
-    <h3 className="set-h3">{t('이 앱을 쓰는 컴퓨터', 'Computers using this app')}</h3>
+    <h3 className="set-h3">{t('이 앱을 쓰는 기기', 'Devices using this app')}</h3>
     {/* 무엇을 보내고 언제 맞추는지는 소개 › 설정 › 기기 관리에 (11/29 결정 안 A: 설명은 한 줄) */}
     <p className="set-desc">{d?.server
       ? t('다른 컴퓨터가 1분마다 서버에 알립니다. 열쇠는 보내지 않습니다.', 'Other computers report to the server every minute, never keys.')
@@ -57,7 +59,8 @@ export function DeviceList() {
     <div className="setup set-rows dev-list" data-ui="기기 목록">
       {/* 칸 셋짜리 줄(setup-row)에 두면 글이 첫 칸(점 자리, 12px)에 들어가 한 글자씩 세로로 끊겼다 (11/27) */}
       {!d ? <p className={`setup-msg ${q.error ? 'error-text' : 'muted'}`}>{q.error ? t(`기기 목록을 읽지 못했습니다: ${q.error.message}`, `Could not read the device list: ${q.error.message}`) : t('읽는 중…', 'Reading…')}</p>
-        : d.devices.map((x) => <DeviceRow key={x.name} d={x} differs={versionDiffers(x, me)} onUpdate={d.server && canUpdateNow(x, me) ? () => run.mutate(() => devicesApi.update(x.name)) : undefined} onLogout={d.server && !x.this && !x.logout ? () => logout(x) : undefined} onCancel={d.server && !x.this && x.logout ? () => run.mutate(() => devicesApi.cancelLogout(x.name)) : undefined} busy={run.isPending} />)}
+        : d.devices.map((x) => <DeviceRow key={x.name} d={x} phoneHere={phoneHere} differs={versionDiffers(x, me)} onUpdate={d.server && canUpdateNow(x, me) ? () => run.mutate(() => devicesApi.update(x.name)) : undefined} onLogout={d.server && !x.this && !x.logout ? () => logout(x) : undefined} onCancel={d.server && !x.this && x.logout ? () => run.mutate(() => devicesApi.cancelLogout(x.name)) : undefined} busy={run.isPending} />)}
+      {d && <PhoneDeviceRows me={me?.label ?? me?.name ?? t('이 컴퓨터', 'This computer')} />}
     </div>
     {d && !d.shared && <p className="muted set-desc">{t('개인 저장소와 맞추지 않아 이 컴퓨터만 보입니다.', 'Only this computer: no personal repository is synced.')}</p>}
   </>)
@@ -166,14 +169,14 @@ export function serverSkew(devices: Device[] | undefined): { name: string; serve
   return me?.version && sv?.version && versionDiffers(sv, me) ? { name: sv.label ?? sv.name, server: versionName(sv), here: versionName(me), gap: versionGap(sv) } : null
 }
 
-function DeviceRow({ d, differs, onUpdate, onLogout, onCancel, busy }: { d: Device; differs?: boolean; onUpdate?: (() => void) | undefined; onLogout?: (() => void) | undefined; onCancel?: (() => void) | undefined; busy?: boolean }) {
+function DeviceRow({ d, phoneHere, differs, onUpdate, onLogout, onCancel, busy }: { d: Device; /** 폰에서 보고 있다 */ phoneHere?: boolean; differs?: boolean; onUpdate?: (() => void) | undefined; onLogout?: (() => void) | undefined; onCancel?: (() => void) | undefined; busy?: boolean }) {
   const state = d.this ? t('켜짐 · 지금', 'On · now') : d.online ? t(`켜짐 · ${relativeTime(Date.parse(d.seen))}`, `On · ${relativeTime(Date.parse(d.seen))}`) : t(`꺼짐 · ${relativeTime(Date.parse(d.seen))}`, `Off · ${relativeTime(Date.parse(d.seen))}`)
   const name = d.online ? t('켜짐', 'On') : t('꺼짐', 'Off')
   return (
     <div className={`setup-row dev-row${d.online ? '' : ' off'}`} data-ui="기기 줄">
       <span className={`g ${d.online ? 'solved' : 'stopped'}`} role="img" aria-label={name} title={name} />
       <div className="setup-main">
-        <div className="set-name">{d.label ?? d.name}{d.this && <small className="setup-sub">{t('이 기기', 'This device')}</small>}{d.server && <small className="setup-sub">{t('서버', 'Server')}</small>}</div>
+        <div className="set-name">{d.label ?? d.name}{d.this && !phoneHere && <small className="setup-sub">{t('이 기기', 'This device')}</small>}{d.server && <small className="setup-sub">{t('서버', 'Server')}</small>}</div>
         <div className="setup-desc dev-meta">
           <span>{state}</span>
           {d.version && <span data-ui="기기 앱 버전" data-tip={d.build ? t(`마지막 업데이트 번호와 시각 (설정 › 업데이트 이력의 번호) · 커밋 ${d.version}`, `Last update number and time (as in Settings › Update history) · commit ${d.version}`) : undefined}>{t(`앱 ${versionName(d)}`, `App ${versionName(d)}`)}</span>}

@@ -12,7 +12,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
 import { ACCOUNT_SYNC, fakeAccountSync, showAccountSync } from './account-sync.mjs'
-import { asMacWindow, expectedRefusal, macWindow, phoneLinksShot, seedAppLink } from './app-link.mjs'
+import { asMacWindow, expectedRefusal, macWindow, seedAppLink, serverPhones } from './app-link.mjs'
 import { dropWriteCopies, seedWriteCopies } from './write-copies.mjs'
 import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs'
 import { freePort } from './free-port.mjs'
@@ -380,7 +380,9 @@ try {
     // 앱 고치기 대화는 찍기 직전에 만들어, 앞 화면에서 받아 둔 대화 목록이 남지 않게 새로 연다
     // 중앙도: 작업 현황이 앞 화면에서 받아 둔 (하위 대화 없는) 상태로 남지 않게
     if (name === 'agent-app' || name === 'agent-central' || name === 'agent-central-work-rest') await page.goto('about:blank')
-    if (name === 'settings-phone') { await fetch(`${base}api/phone/on`, { method: 'POST' }); await page.route(/\/api\/phone\/links$/, (route) => route.fulfill({ json: phoneLinksShot() })) }
+    if (name === 'settings-phone') { await fetch(`${base}api/phone/on`, { method: 'POST' }); await page.goto('about:blank') }
+    // 기기 목록의 폰 (명세 187): 예제 서버에는 이어진 폰이 없어 답을 지어낸다
+    if (name.startsWith('settings-devices-phone')) { await page.goto('about:blank'); await serverPhones(page, name) }
     // 기본이 아닌 첫 화면 배치 (12/5 격자 위젯): 설정에 넣고 새로 연다. 찍은 뒤 되돌린다
     if (name === 'project-layout-custom') {
       const layouts = { project: [{ id: 'intro', x: 0, y: 0, w: 2, h: 2 }, { id: 'records', x: 2, y: 0, w: 2, h: 3 }, { id: 'outputs', x: 0, y: 2, w: 1, h: 2 }, { id: 'reviews', x: 1, y: 2, w: 1, h: 2 }, { id: 'notes', x: 0, y: 5, w: 4, h: 3, view: 'list', period: 'all' }] }
@@ -1532,6 +1534,7 @@ try {
     if (ACCOUNT_SYNC.has(name)) await showAccountSync(page).catch(() => problems.push(`${name}: 메모 줄까지 내리지 못함`))
     // 기기의 에이전트 (12/14): 위 계정 표가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
     if (name === 'settings-acp-agents') await page.locator('[data-ui="에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="기기의 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 기기의 에이전트까지 내리지 못함`))
+    if (name === 'settings-devices-phone' || name === 'settings-devices-phone-far') await page.locator('[data-ui="기기 목록"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 폰 줄까지 내리지 못함`))
     if (name === 'settings-update-blocked') await page.locator('[data-ui="앱 업데이트"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 업데이트 카드까지 내리지 못함`))
     if (name === 'feedback-wait') await page.locator('[data-ui="합치기 요청"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 합치기 요청 단추까지 내리지 못함`))
     if (name === 'feedback-partly-done') await page.locator('[data-ui="통과한 조건 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 통과한 조건 승인까지 내리지 못함`))

@@ -166,6 +166,7 @@ export const qk = {
   multiDevice: ['multi-device'] as const,
   /** 연결된 폰과 등록한 지문 (PhoneLinks.tsx) */
   phoneLinks: ['phone-links'] as const,
+  phoneServer: ['phone-server'] as const,
   agentExtras: (rid: string, agent: string, here = false) => ['agent-extras', rid, agent, ...(here ? ['here'] : [])] as const,
   /** 앱 피드백 (설정 폴더의 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   feedback: ['feedback'] as const,
