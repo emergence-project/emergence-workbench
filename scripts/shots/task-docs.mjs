@@ -41,7 +41,7 @@ export async function openCanonCard(base, rid, { chat, note }) {
   }, 'claude-code')
 }
 
-/** 만든 작업의 id: { chat: 맡은 대화, note, judge, recheck, end, closed, plan, start, replaced, held } */
+/** 만든 작업의 id: { chat: 맡은 대화, note, judge, recheck, end, closed, plan, start, replaced, held, light } */
 export async function seedTaskDocs(base, rid, repo) {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...WHO }, stdio: 'pipe' })
   const commit = (msg, author) => { git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', msg, ...(author ? [`--author=${author}`] : [])) }
@@ -107,6 +107,28 @@ export async function seedTaskDocs(base, rid, repo) {
   const note = await taskNote('그래프를 빠짐없이 만드는 법', 'explore', '꼭짓점 수마다 평면 그래프를 모두 만든다.\n\n같은 그래프를 두 번 세지 않는지 확인하지 않았다.\n',
     '꼭짓점 수마다 평면 그래프를 모두 만든다. 도구는 `plantri`를 쓴다.\n\n같은 그래프를 두 번 세지 않는다. 꼭짓점 9개까지의 수가 알려진 표와 같다.\n')
   await taskNote('차수가 작은 꼭짓점부터 칠하면 실패하는 까닭과 Kempe 사슬을 바꾸어 이어 가는 순서', undefined, '차수가 5인 꼭짓점의 이웃이 다섯 색을 모두 쓰면 멈춘다.\n')
+  // 보고 노트 (PR 6): 「읽을 글」의 맨 위. 나머지 노트는 여기서 링크한 순서로 접힌다
+  await taskNote('꼭짓점 12개까지는 다섯 색으로 충분하다', 'summary', `## 왜 했나
+
+다음 절은 「작은 그래프는 다섯 색으로 칠할 수 있다」를 가정한다. 그 가정을 직접 세어 확인했다.
+
+## 한 일
+
+[[그래프를 빠짐없이 만드는 법]]대로 그래프 7,595개를 만들었다. 차수가 작은 꼭짓점부터 칠하고, 막히면 Kempe 사슬을 바꿨다.
+
+사슬을 바꾸지 않으면 꼭짓점 11개에서 세 번 실패했다. 까닭은 [[차수가 작은 꼭짓점부터 칠하면 실패하는 까닭과 Kempe 사슬을 바꾸어 이어 가는 순서]]에 있다.
+
+## 결과
+
+| 꼭짓점 수 | 그래프 | 실패 |
+| --- | --- | --- |
+| 12 이하 | 7,595 | 0 |
+
+## 다음에 정할 것
+
+12개까지의 확인으로 다음 절을 써도 되는지 정해야 한다.
+`)
+  await taskNote('연결되지 않은 그래프는 어떻게 셀까', undefined, '성분마다 따로 칠한다.\n')
 
   // ② 재확인 필요: 승인한 뒤 근거로 든 실행이 정정됨. 옆 주장은 비교 못 함이 없는 승인
   const recheck = (await report({ title: 'Kempe 사슬의 평균 길이', slug: 'kempe-length', plan: plan('사슬의 평균 길이가 꼭짓점 수에 어떻게 달라지는지 본다.', '꼭짓점 수 넷에서 값을 낸다'), summary: '평균 길이는 꼭짓점 수보다 천천히 늘었습니다.' }, 'codex')).taskId
@@ -146,5 +168,9 @@ export async function seedTaskDocs(base, rid, repo) {
   await judge(replaced, 'C-01', 'send-back', '예의 꼭짓점 수를 적어 주세요')
   await judge(replaced, 'C-02', 'send-back', '반례가 알려져 있습니다. 문장을 다시 보세요')
   await more(replaced, { claims: { add: [{ replaces: 'C-02', statement: '목록 크기 4로는 칠할 수 없는 평면 그래프가 있다.', question: '반례가 맞는가', evidence: [{ kind: 'lit', ref: 'Voigt 1993', level: 'full' }] }] } })
-  return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced, held }
+  // ⑧ 가벼운 시작 (명세 156 PR 6): 완료 조건을 비웠고 한 번 보고했다. 승인을 기다리지 않는다
+  const light = (await call('POST', `${R}/tasks`, { title: '색칠 순서를 바꿔 보기', task: '처음 색칠의 순서를 바꾸면 사슬을 덜 바꾸는지 본다.' })).task.id
+  await more(light, { summary: '이웃이 많은 꼭짓점부터 칠하면 사슬을 바꾸는 횟수가 절반으로 줄었습니다. 꼭짓점 9개까지만 보았습니다.' })
+  commit('가볍게 시작한 작업')
+  return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced, held, light }
 }

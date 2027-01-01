@@ -55,7 +55,8 @@ export function taskStatus(t: TaskStatusInput, marks: Readonly<Record<string, Ma
   const undelivered = ids((c) => c.verdict === 'send-back' && !c.sentAt)
   // 5 완료 조건 확인 대기의 두 사유
   const reported = t.claims.some((c) => !given(c)) || !!t.resultAt
-  const planConfirm = t.planBy === 'agent' || (t.planBy === 'none' && reported)
+  // 완료 조건을 비운 작업(none)은 승인을 기다리지 않는다 (명세 156 Q8): 에이전트가 제안했을 때만 사유다
+  const planConfirm = t.planBy === 'agent'
   const endConfirm = t.planBy === 'user' && t.claims.length === 0 && !!t.resultAt && (!t.endConfirmedAt || t.endConfirmedAt < t.resultAt)
 
   const reasons: Reason[] = []
@@ -77,6 +78,8 @@ export function taskStatus(t: TaskStatusInput, marks: Readonly<Record<string, Ma
   // 7 멈춘 주장 있음 · 모두 폐기됨
   if (t.claims.some((c) => c.verdict === 'pause')) return out('held', 'paused-claims')
   if (t.claims.length > 0 && t.claims.every((c) => c.verdict === 'discard')) return out('held', 'all-discarded')
+  // 완료 조건이 없으면 저절로 끝나지 않는다: 사용자가 상태 메뉴에서 닫거나 완료 조건을 정할 때까지 「진행 중」
+  if (t.planBy === 'none') return out('agent')
   // 8 끝남: 위 어느 것도 아님. 풀면 plan-by: user이고, 주장이 있으면 모두 승인 · 기각이나 폐기(승인이나 기각 하나 이상 · 재확인 사유 없음),
   // 주장이 없으면 result-at이 있고 end-confirmed-at이 그보다 늦거나 같음
   return out('done')

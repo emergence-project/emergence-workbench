@@ -189,6 +189,28 @@ await caseOf('slide-bold-then-drop', async (page) => {
   await save(page, three, 1)
   assert((await text(three)).includes('<section class="slide"><p><span style="font-weight: 700">one</span></p><p>two</p><p>four</p></section>'), `Only the picked box is removed: ${await text(three)}`)
 })
+// 스크립트가 그린 글(수식 · 쪽 번호)은 고치지 않는다: 그려진 글이 원본을 덮지 않는다. 원본 그대로인 글은 고쳐진다 (2027-01-01)
+await caseOf('slide-drawn-text-stays', async (page) => {
+  const inner = tab(page).frameLocator('iframe[src*="slide-frame"]').frameLocator('iframe')
+  const press = async (x) => { const b = await placeIn(page, x); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2) }
+  const script = `<script>document.querySelector('#m').innerHTML = '<i>x</i> squared'</script>`
+  const drawn = await hand('drawn-slides.html', `<!doctype html><html><head><style>body{margin:0}.slide{position:relative;width:960px;height:540px}</style></head><body><section class="slide"><p id="m">$x^2$</p><p>plain &lt;b&gt; <b>bold</b> text</p></section>${script}</body></html>`, 'mockup')
+  const before = await text(drawn)
+  await openTab(page, drawn)
+  await tab(page).locator('[data-ui="작업물 편집"]').click()
+  const math = inner.locator('p[data-rw-n]', { hasText: 'squared' }), plain = inner.locator('p[data-rw-n]', { hasText: 'plain' })
+  await press(math)
+  await inner.locator('#rw-box').waitFor()
+  await page.keyboard.type('zzz')
+  assert.equal(await math.evaluate((e) => e.isContentEditable), false, 'Text drawn by a script is not edited')
+  assert.equal(await math.innerText(), 'x squared')
+  await press(plain)
+  await takesKeys(plain)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('changed')
+  await save(page, drawn, 1)
+  assert.equal(await text(drawn), before.replace(/plain &lt;b&gt; <b>bold<\/b> text/, 'changed'), 'Only the plain text changed')
+})
 await caseOf('output-bar-one-line', async (page) => {
   const pdf = await fs.readFile(new URL('../../fixtures/sandbox-papers/pdf/doeStructurePlanar2004.pdf', import.meta.url))
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')

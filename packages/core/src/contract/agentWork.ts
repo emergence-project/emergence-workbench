@@ -17,7 +17,7 @@ export const WORK_SHOWN_STAGES = ['todo', 'doing', 'done'] as const
 export type WorkStage = (typeof WORK_STAGES)[number]
 
 /**
- * 순위 (2027-01-01 사용자 승인 시안): 급함 · 보통 · 나중. 에이전트가 정하고, 사용자가 바꾼 순위(rankSet)는 에이전트가 덮지 못한다.
+ * 순위 (2027-01-01 사용자 승인 시안): 급함 · 보통 · 나중. 에이전트가 정한다. 사용자가 바꾸던 것은 같은 날 없앴다(옛 목록에 남은 rankSet 칸은 읽을 때 버린다).
  * 보통은 적지 않는다: 순위가 없는 옛 작업은 보통이다. 모르는 값(뒤 버전)도 보통으로 읽어 목록 전체를 잃지 않는다
  */
 export const WORK_RANKS = ['urgent', 'normal', 'later'] as const
@@ -71,7 +71,7 @@ const WorkSaidKept = z.object({ at: z.string(), text: z.string() })
  * checked = 에이전트가 이 작업을 마지막으로 확인한 때, seen = 그때 원본(spec · task)의 지문 (그 뒤에 원본이 바뀌었는지 견준다),
  * chats = 맡은 대화 (title은 이을 때의 이름: 그 대화를 지운 뒤에도 무엇이었는지 보이게),
  * told = 맡은 대화가 모두 끝난 뒤에 에이전트가 단계나 지금을 적어 열어 둔 때의 표시 (서버 endedMark. 지금 표시와 같으면 다시 알리지 않는다),
- * rank = 순위 (보통이면 없음), rankSet = 사용자가 정한 순위
+ * rank = 순위 (보통이면 없음)
  */
 export const WorkItem = z.object({
   id: z.string(),
@@ -90,7 +90,6 @@ export const WorkItem = z.object({
   seen: z.object({ spec: z.string().optional(), task: z.string().optional() }).optional(),
   told: z.string().optional(),
   rank: z.enum(WORK_RANKS).optional().catch(undefined),
-  rankSet: z.boolean().optional(),
 })
 export type WorkItem= z.infer<typeof WorkItem>
 
@@ -147,11 +146,8 @@ export type WorkNoteBody = z.infer<typeof WorkNoteBody>
 export const WorkNoted = z.object({ text: z.string(), stale: z.number() }).strict()
 export type WorkNoted = z.infer<typeof WorkNoted>
 
-/** POST /api/agent-chats/:id/work-order: 사용자가 정한 차례(작업 id) 또는 한 작업의 순위. 둘 다 사용자의 화면만 부른다 */
-export const WorkOrderBody = z.union([
-  z.object({ order: z.array(z.string().min(1).max(20)).max(WORK_ITEMS_MAX) }).strict(),
-  z.object({ id: z.string().min(1).max(20), rank: z.enum(WORK_RANKS) }).strict(),
-])
+/** POST /api/agent-chats/:id/work-order: 사용자가 정한 차례(작업 id). 사용자의 화면만 부른다 */
+export const WorkOrderBody = z.object({ order: z.array(z.string().min(1).max(20)).max(WORK_ITEMS_MAX) }).strict()
 export type WorkOrderBody = z.infer<typeof WorkOrderBody>
 
 /** 걸린 최신 검사: source = 확인한 뒤에 명세 · 작업 노트가 바뀜, stage = 적힌 단계와 PR 상태가 다름, chat = 적힌 단계와 맡은 대화의 상태가 다름 */
