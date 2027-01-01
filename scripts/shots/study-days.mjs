@@ -15,14 +15,25 @@ export async function moveStudyDays(context) {
     const res = await route.fetch(), json = await res.json()
     if (!json.books?.length) return route.fulfill({ response: res })
     measure(json.books)
-    for (const b of json.books) moveAll(b, b.parts)
+    for (const b of json.books) { moveAll(b, b.parts); if (b.reviewed) b.reviewed = move(b.reviewed) }
+    await route.fulfill({ response: res, json })
+  })
+  const know = async (route, up) => { if (by === null) measure((await (await route.fetch({ url: route.request().url().replace(up, '') })).json()).books) }
+  // 푼 날과 마지막으로 공부한 날 (명세 181 PR 4). 다시 나올 날은 서버가 오늘로 센 수라 그대로 둔다
+  await context.route('**/api/library/study/*/problems', async (route) => {
+    const res = await route.fetch()
+    if (!res.ok() || route.request().method() !== 'GET') return route.fulfill({ response: res })
+    const json = await res.json()
+    await know(route, /\/[^/]*\/problems$/)
+    for (const p of json.problems) if (p.on) p.on = move(p.on)
+    for (const x of json.review) if (x.last) x.last = move(x.last)
     await route.fulfill({ response: res, json })
   })
   await context.route('**/api/library/study/*', async (route) => {
     const res = await route.fetch()
     if (!res.ok() || route.request().method() !== 'GET') return route.fulfill({ response: res })
     const json = await res.json()
-    if (by === null) measure((await (await route.fetch({ url: route.request().url().replace(/\/[^/]*$/, '') })).json()).books)
+    await know(route, /\/[^/]*$/)
     moveAll(json, json.chapters)
     await route.fulfill({ response: res, json })
   })

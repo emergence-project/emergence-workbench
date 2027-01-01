@@ -1802,7 +1802,7 @@ try {
       }
     }
     // 주소만 바꾸는 이동은 열린 창을 그대로 두므로, 다음 화면을 가리지 않게 닫는다
-    if (name === 'task-dialog' || name === 'agent-central-fresh' || name === 'settings-work-folder') await page.keyboard.press('Escape')
+    if (name === 'task-dialog' || name === 'study-output-add' || name === 'study-problem-add' || name === 'agent-central-fresh' || name === 'settings-work-folder') await page.keyboard.press('Escape')
     // 배치 고치기는 화면 상태라 같은 주소의 뒤 화면에 남는다: 새 문서로. 넣은 배치는 기본으로 되돌린다
     if (name === 'project-layout' || name === 'project-layout-add') await page.goto('about:blank')
     // 홈 배치 (12/6): 고치기 상태가 뒤 화면에 남지 않게 새 문서로, 넣은 배치는 기본으로

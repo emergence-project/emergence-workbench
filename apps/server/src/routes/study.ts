@@ -3,9 +3,13 @@ import { LIBRARY_RID } from '@rw/core'
 import { TrashedNote, TrashList } from '@rw/core/contract/research'
 import * as C from '@rw/core/contract/study'
 import { ConceptCreated } from '@rw/core/contract/library'
+import * as P from '@rw/core/contract/studyProblems'
 import { parseBody, replies } from '../contract.js'
 import { archiveStudy, checkStudy, createStudy, listStudy, listStudyTrash, readStudy, restoreStudy, saveStudy, setStudyState, trashStudy } from '../study.js'
 import { createStudyNote } from '../studyNotes.js'
+import { addProblems, addTry, readProblems, removeProblem, removeSet, renameSet, saveProblem } from '../studyProblems.js'
+import { t } from '../i18n.js'
+import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 
 /** 공부 주제(라이브러리 study/<id>.yaml). 옛 Obsidian Study 읽기(/api/study, /api/study/note)와 겹치지 않게 /api/library/study */
@@ -59,4 +63,35 @@ export function registerStudy(app: FastifyInstance, ctx: RouteContext): void {
     ctx.conceptIndex()?.invalidate()
     return back
   })
+
+  // 문제와 복습 (명세 181 PR 4, ../studyProblems.ts)
+  const at = async (id: string): Promise<{ root: string; book: C.StudyBook }> => {
+    const ix = ctx.conceptIndex(), root = lib()
+    await ix?.ready()
+    if (!root) throw new WorkbenchError(409, t('지식 라이브러리가 없습니다', 'There is no knowledge library'))
+    return { root, book: read(id) }
+  }
+  type Topic = { Params: { id: string } }
+  const URL = '/api/library/study/:id'
+  app.get<Topic>(`${URL}/problems`, replies(P.StudyProblems), async (req): Promise<P.StudyProblems> => { const { root, book } = await at(req.params.id); return readProblems(root, book) })
+  app.post<Topic>(`${URL}/problems`, replies(P.StudyProblemsAdded), async (req) => {
+    const { root, book } = await at(req.params.id)
+    const { chat, ...body } = parseBody(P.AddStudyProblemsBody, req.body), agent = req.headers['x-rw-agent'] !== undefined
+    const added = addProblems(root, book, body, agent ? '에이전트' : '사용자'), problems = readProblems(root, book)
+    let door = false
+    // 카드를 놓지 못해도 더한 문제는 그대로다
+    try { door = !!(agent && chat && ctx.agentChats?.solveDoor(chat, added.set.title, { topic: book.id, name: book.title, set: added.set.id, n: problems.problems.filter((p) => p.set === added.set.id).length })) } catch { /* 없는 대화 */ }
+    return { ...added, problems, ...(door && { door: true as const }) }
+  })
+  app.post<Topic>(`${URL}/try`, replies(P.StudyTried), async (req) => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('문제의 결과는 사용자가 풀 때만 적습니다', 'Only the user answers problems'))
+    const { root, book } = await at(req.params.id)
+    return { next: addTry(root, book, parseBody(P.StudyTryBody, req.body)), problems: readProblems(root, book) }
+  })
+  const change = async (id: string, f: (root: string, book: C.StudyBook) => void): Promise<P.StudyProblems> => { const { root, book } = await at(id); f(root, book); return readProblems(root, book) }
+  type One = { Params: { id: string; one: string } }
+  app.put<One>(`${URL}/problems/:one`, replies(P.StudyProblems), async (req) => change(req.params.id, (root, book) => saveProblem(root, book, req.params.one, parseBody(P.SaveStudyProblemBody, req.body))))
+  app.delete<One>(`${URL}/problems/:one`, replies(P.StudyProblems), async (req) => change(req.params.id, (root, book) => removeProblem(root, book, req.params.one)))
+  app.put<One>(`${URL}/sets/:one`, replies(P.StudyProblems), async (req) => change(req.params.id, (root, book) => renameSet(root, book, req.params.one, parseBody(P.SaveStudySetBody, req.body).title)))
+  app.delete<One>(`${URL}/sets/:one`, replies(P.StudyProblems), async (req) => change(req.params.id, (root, book) => removeSet(root, book, req.params.one)))
 }

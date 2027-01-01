@@ -5,7 +5,7 @@
 import crypto from 'node:crypto'
 import { LIBRARY_RID } from '@rw/core'
 import type { Chat } from '@rw/core/contract/agentChats'
-import type { ScreenAnswerBody, ScreenAskBody, ScreenPage, ScreenQuizAsk, ScreenShow, ScreenShown } from '@rw/core/contract/screenCard'
+import type { ScreenAnswerBody, ScreenAskBody, ScreenPage, ScreenQuizAsk, ScreenShow, ScreenShown, ScreenSolve } from '@rw/core/contract/screenCard'
 import { now, wireOf } from './agentChatsBase.js'
 import { TaskCardChats, repoFileThere, type TaskDoor } from './agentTaskCard.js'
 import { t } from './i18n.js'
@@ -59,6 +59,15 @@ export abstract class ScreenChats extends TaskCardChats {
     const card = crypto.randomBytes(6).toString('hex')
     this.push(c, { kind: 'screen', at: now(), id: card, rid: c.rid, title: b.title, pages })
     return { card, title: b.title, pages: pages.length }
+  }
+
+  /** 이 대화의 에이전트가 공부 주제에 문제를 더했다 (명세 181 PR 4): 풀러 가는 카드를 놓는다. 같은 묶음에 더 더하면 앞의 카드를 대신한다. 놓았으면 참 */
+  solveDoor(id: string, title: string, solve: ScreenSolve): boolean {
+    const c = this.must(id)
+    if (c.asked || c.machine) return false
+    c.items = c.items.filter((x) => !(x.kind === 'screen' && x.pages.some((p) => p.solve?.topic === solve.topic && p.solve.set === solve.set)))
+    this.push(c, { kind: 'screen', at: now(), id: crypto.randomBytes(6).toString('hex'), rid: c.rid, title, pages: [{ solve }] })
+    return true
   }
 
   /** 사용자가 문제에 답한다 (화면의 길만). 답은 카드에만 남고 에이전트를 깨우지 않는다. 한 번 답한 문제는 정답을 보았으므로 다시 답하지 않는다 */
