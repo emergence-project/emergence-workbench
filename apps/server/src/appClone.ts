@@ -49,6 +49,7 @@ export async function makeClone(root: string, dir: string, branch: string, from?
     await git(tmp, ['fetch', '--quiet', '--no-tags', '--update-shallow', root, '+refs/remotes/origin/main:refs/remotes/origin/main'], { timeout: GIT_TIMEOUT.clone })
     if (from) await git(tmp, ['fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${from}:refs/remotes/origin/${from}`], { timeout: GIT_TIMEOUT.clone })
     if (from) await git(tmp, ['update-ref', `${START}/${branch}`, `refs/remotes/origin/${from}`])
+    // 물어보지 못하면 폴더를 만들지 않고 던진다: 부르는 곳(prepare · openTaken)이 바로 앞에서 이미 GitHub의 main을 받아야 지나오므로 막히는 경우가 늘지 않고, 모르는 채 만들면 app_sync가 옛 커밋을 되살릴 수 있다
     else if (await git(tmp, ['ls-remote', '--heads', 'origin', `refs/heads/${branch}`])) await git(tmp, ['fetch', '--quiet', '--no-tags', '--refmap=', 'origin', `+refs/heads/${branch}:${START}/${branch}`], { timeout: GIT_TIMEOUT.clone })
     await git(tmp, ['checkout', '--quiet', '-B', branch, `refs/remotes/origin/${from ?? 'main'}`])
     // 지우다 멈춰 .git 없이 남은 것은 지우지 않고 비켜 둔다

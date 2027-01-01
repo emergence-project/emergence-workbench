@@ -206,7 +206,9 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
     // 다른 곳에서 이 대화의 브랜치에 올린 커밋 (1/2 피드백 「app_submit」)
     const B = 'claude/app-1'
     const elsewhere = () => { const at = path.join(base, 'else'); if (!fs.existsSync(at)) execFileSync('git', ['clone', '-q', '-b', B, path.join(base, 'origin.git'), at], { stdio: 'ignore' }); return at }
-    const submit = async () => { await markTheirs(dir, B); await pushWork(dir, B); await markPushed(dir, B) }
+    // 격리에 든 push는 작업 폴더 밖(여기서는 로컬 origin.git)에 쓰지 못한다: 그때는 시험의 git으로 올리고, 거절의 글은 격리 없이 도는 쪽에서만 본다
+    const submit = async () => { await markTheirs(dir, B); if (box) push(dir); else await pushWork(dir, B); await markPushed(dir, B) }
+    const refused = async (say: RegExp) => { const e = await submit().then(() => '', (x: Error) => x.message); expect(e).not.toBe(''); if (!box) expect(e).toMatch(say) }
     const push = (at: string) => g(at, 'push', '-q', 'origin', `HEAD:${B}`)
 
     it('다른 곳에서 main을 병합해 올린 제 브랜치를 받아 다시 올린다. 거절된 답은 누구의 커밋이고 무엇을 할지 말한다', async () => {
@@ -217,8 +219,7 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       // 그 뒤 main이 더 나아갔다: 그쪽이 품은 main은 옛것이다
       main({ [SKILL]: 'three\n' })
       commit(dir, { 'more.txt': 'x\n' })
-      const no = await submit().then(() => '', (e: Error) => e.message)
-      expect(no).toMatch(/ t: 다른 세션의 병합[\s\S]*app_sync/)
+      await refused(/ t: 다른 세션의 병합[\s\S]*app_sync/)
       const r = await mergeMain(root, dir, undefined, B)
       expect(r).toEqual({ state: 'merged', files: [], theirs: { state: 'merged', commits: [expect.stringMatching(/^[0-9a-f]+ t: 다른 세션의 병합$/)] } })
       expect(mergedText(r)).toMatch(/Someone else[\s\S]*다른 세션의 병합[\s\S]*main is merged/)
@@ -262,15 +263,37 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       commit(dir, { 'mine.txt': 'm\n' }); await submit()
       const at = elsewhere()
       g(dir, 'reset', '-q', '--hard', 'HEAD~1'); commit(dir, { 'again.txt': 'x\n' })
-      const no = () => submit().then(() => '', (e: Error) => e.message)
-      expect(await no()).toMatch(/전부터 있던 커밋이 지금 브랜치에는 없어/)
+      await refused(/전부터 있던 커밋이 지금 브랜치에는 없어/)
       expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'already', files: [] })
       commit(at, { 'else.txt': 'e\n' }); push(at)
-      expect(await no()).toMatch(/없앤 커밋이 GitHub에는 남아/)
+      await refused(/없앤 커밋이 GitHub에는 남아/)
       const r = await mergeMain(root, dir, undefined, B)
       expect(r).toMatchObject({ state: 'already', theirs: { state: 'undone' } })
       expect(mergedText(r)).toMatch(/NOT merged[\s\S]*Tell the user/)
       expect([fs.existsSync(path.join(dir, 'mine.txt')), fs.existsSync(path.join(dir, 'else.txt'))]).toEqual([false, false])
+    })
+
+    it.skipIf(box || process.platform === 'win32')('갈라진 것 말고 다른 까닭으로 올리지 못했으면 원래 오류를 그대로 보인다. 되돌린 뒤 덮어 올리다 거절된 것(stale info)은 커밋을 말한다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' })
+      const snap = await worktreeSnapshot(dir); commit(dir, { 'more.txt': 'x\n' }); await submit()
+      const at = elsewhere(); commit(at, { 'else.txt': 'e\n' }); push(at)
+      const no = () => pushWork(dir, B).then(() => '', (e: Error) => e.message)
+      // GitHub에는 남의 커밋이 있지만, 올리기는 다른 까닭으로 실패했다
+      g(dir, 'config', 'remote.origin.pushurl', path.join(base, 'gone.git'))
+      const other = await no()
+      expect(other).toContain('gone.git')
+      expect(other).not.toContain('app_sync')
+      g(dir, 'config', '--unset', 'remote.origin.pushurl')
+      expect(await no()).toMatch(/app_sync를 부르면/)
+      // 추적 ref를 옛것으로 돌려, 되돌린 뒤 받지 않은 모습을 만든다
+      g(dir, 'update-ref', `refs/remotes/origin/${B}`, g(dir, 'rev-parse', `refs/pushed/${B}`))
+      await worktreeRestore(dir, snap)
+      expect(await no()).toMatch(/없앤 커밋이 GitHub에는 남아/)
+      // 저장소의 규칙이 거절했다
+      const hook = path.join(base, 'origin.git/hooks/pre-receive')
+      fs.mkdirSync(path.dirname(hook), { recursive: true }); fs.writeFileSync(hook, '#!/bin/sh\necho rule says no >&2\nexit 1\n', { mode: 0o755 })
+      g(dir, 'reset', '-q', '--hard', g(at, 'rev-parse', 'HEAD')); commit(dir, { 'z.txt': 'z\n' })
+      expect(await no()).toMatch(/rule says no[\s\S]*remote rejected/)
     })
 
     // 아래 넷은 독립 검토가 재현한 것 (1/2)

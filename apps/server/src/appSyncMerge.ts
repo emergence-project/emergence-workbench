@@ -24,7 +24,7 @@ import { newCommits, remoteSide } from './appWorktreeRewind.js'
  * fresh = 앞 PR이 합쳐져 병합 커밋 없이 main에서 새로 시작했다 · restored = 병합하기 전에 main의 글로 맞춘 보호 파일 · kept = 커밋하지 않은 고침으로 보고 둔 보호 파일 (restoreOld) · missing = kept 가운데 폴더에 없는 것 (checkout이 만들지 못했을 수도, 지웠을 수도 있다)
  * theirs = GitHub의 제 브랜치에 다른 곳에서 올린 커밋. merged: 병합했고 state는 main의 결과다 · stopped: 그 커밋을 병합하다 멈췄고 state는 그 까닭이다 · later: main과 부딪혀 아직 받지 않았고 state는 main의 결과다 · undone: 없앤 커밋이 되살아나게 되어 병합하지 않았다 (remoteSide)
  */
-export interface Merged { theirs?: { state: 'merged' | 'stopped' | 'later' | 'undone'; commits: string[] };state: 'merged' | 'already' | 'conflict' | 'open' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[]; edited?: string[]; fresh?: boolean; restored?: string[]; kept?: string[]; missing?: string[] }
+export interface Merged { theirs?: { state: 'merged' | 'stopped' | 'later' | 'undone'; commits: string[] }; state: 'merged' | 'already' | 'conflict' | 'open' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[]; edited?: string[]; fresh?: boolean; restored?: string[]; kept?: string[]; missing?: string[] }
 
 /** 격리 안의 셸이 쓰지 못하는 자리 (agentSandbox.ts와 Claude Code가 스스로 막는 곳). 넓게 잡아도 main의 글은 그대로 들어온다. 맥의 파일 이름은 대소문자를 가리지 않는다 */
 const GUARDED = /^(?:\.claude|\.agents\/skills|\.codex|\.gemini|\.vscode|\.idea)(?:\/|$)|(?:^|\/)(?:\.mcp\.json|\.gitmodules|\.gitconfig|\.ripgreprc|\.(?:bash|zsh)rc|\.(?:bash_|z)?profile)$/iu

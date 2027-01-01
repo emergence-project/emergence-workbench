@@ -25,8 +25,11 @@ export function workflowRefused(e: unknown, appLogin: boolean): WorkbenchError |
 
 /** 작업 폴더의 커밋을 그 대화의 브랜치로 올린다 */
 export const pushWork = async (dir: string, branch: string): Promise<string> =>
-  git(dir, ['push', ...await rewoundLease(dir, branch), 'origin', `HEAD:refs/heads/${branch}`])
-    .catch(async (e: unknown) => { throw workflowRefused(e, !!appGithubToken()) ?? await movedOn(dir, branch) ?? e })
+  git(dir, ['push', ...await rewoundLease(dir, branch), 'origin', `HEAD:refs/heads/${branch}`], { env: { LC_ALL: 'C' } }) // 거절의 까닭을 영어로 받아 가린다 (diverged)
+    .catch(async (e: unknown) => { throw workflowRefused(e, !!appGithubToken()) ?? (diverged(e) ? await movedOn(dir, branch) : null) ?? e })
+
+/** GitHub의 브랜치가 갈라져 git이 거절했나. 권한 · 보호 규칙([remote rejected]) · 네트워크의 실패는 아니다: 그때는 원래 오류를 그대로 보인다 */
+const diverged = (e: unknown): boolean => /! \[rejected\].*\((?:fetch first|non-fast-forward|stale info)\)/.test(e instanceof Error ? e.message : String(e))
 
 /**
  * GitHub에 있는 이 브랜치의 끝 커밋(tip)과 작업 폴더의 사이 (1/2 피드백 「app_submit」):
@@ -55,7 +58,7 @@ export async function newCommits(at: string, from: string, tip: string): Promise
   return out.length > COMMITS ? [...out.slice(0, COMMITS), '…'] : out
 }
 
-/** 올리기가 거절된 까닭이 GitHub의 이 브랜치에만 있는 커밋이면, 누구의 어떤 커밋이고 무엇을 할지 적은 오류. 다른 까닭이면 null. git의 오류 글은 언어마다 달라 커밋으로 본다 */
+/** 갈라져서 거절된 올리기(diverged)의 오류: GitHub의 이 브랜치에만 있는 커밋이 누구의 무엇이고 무엇을 할지 적는다. 그런 커밋을 찾지 못하면 null */
 async function movedOn(dir: string, branch: string): Promise<WorkbenchError | null> {
   const ref = `refs/remotes/origin/${branch}`
   try {

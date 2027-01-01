@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { handOver, isClone, leftIn, REWOUND, sweepHalves } from './appClone.js'
+import { handOver, isClone, leftIn, makeClone, REWOUND, sweepHalves } from './appClone.js'
 import { withRepoLock } from './repoLock.js'
 import { repoState } from './repoStatus.js'
 import { appWorktrees, type AppProfile, type AppWork } from './appWorktree.js'
@@ -51,6 +51,18 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     expect(branches()).toEqual(['claude/app-another', 'main'])
     expect(g(root, 'rev-parse', 'origin/main')).toMatch(/^[0-9a-f]{40}$/)
     expect(fs.readdirSync(base)).toEqual([path.basename(a.dir)])
+  })
+
+  it('같은 이름의 브랜치가 GitHub에 있는지 묻지 못하면 폴더를 만들지 않는다. 다시 부르면 만들고, 있던 끝 커밋을 적어 둔다', async () => {
+    fs.mkdirSync(base, { recursive: true })
+    const dir = path.join(base, 'chat'), B = 'claude/app-another'
+    g(root, 'push', 'origin', B)
+    g(root, 'remote', 'set-url', 'origin', path.join(tmp, 'gone.git'))
+    await expect(makeClone(root, dir, B)).rejects.toThrow('gone.git')
+    expect(fs.readdirSync(base)).toEqual([])
+    g(root, 'remote', 'set-url', 'origin', origin)
+    await makeClone(root, dir, B)
+    expect(g(dir, 'rev-parse', `refs/start/${B}`)).toBe(g(root, 'rev-parse', B))
   })
 
   it('중앙의 저장소 표에 작업 폴더로 보인다. 다른 앱의 clone은 빼고', async () => {
