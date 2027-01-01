@@ -10,6 +10,7 @@ import type { AppDocRetried } from '@rw/core/contract/appDocs'
 import type { SpecTalks } from '../specTalks.js'
 import type { DeviceHelper, Devices } from '@rw/core/contract/devices'
 import type { EntrustGoal } from '@rw/core/contract/entrust'
+import type { TerminalAsk, TerminalShare } from '@rw/core/contract/terminal'
 import type { GithubAccount } from '../githubAccount.js'
 import type { RestartHold } from '../restartHold.js'
 import type { Registry } from '../registry.js'
@@ -71,6 +72,10 @@ export interface RouteContext {
   devicesNow?: () => Promise<Devices>
   /** 앱 터미널에서 명령이 도는 셸의 수 (routes/terminal.ts가 채운다). 저절로 하는 다시 시작이 기다린다 */
   terminalsBusy?: () => number
+  /** 이어진 다른 컴퓨터의 앱 서버들에 알리고 그 수를 돌려준다 (app.ts가 채운다. 터미널 읽기, terminalFar.ts) */
+  askDevices?: (message: object) => number
+  /** 서버가 물은 프로젝트의 터미널 출력, 가린 것 (routes/terminal.ts가 채우고 routes/chatPlace.ts가 서버에 답한다) */
+  terminalShare?: (ask: TerminalAsk) => TerminalShare
   /** 다시 시작이 에이전트 대화를 기다리는 상태 (restartHold.ts, 11/29 0½단계). 기기 관리의 「기다리는 중」과 버전 알림이 읽는다 */
   restartHold?: RestartHold
   /** 서버 컴퓨터의 계약 번호 (기기 알림의 답에서, routes/devices.ts). 이 컴퓨터와 다르면 서버의 상태를 읽기만 한다 */
