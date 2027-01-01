@@ -2,6 +2,7 @@
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/memos'
+import { addComment } from '../comments.js'
 import { parseBody, replies } from '../contract.js'
 import { t } from '../i18n.js'
 import { addMemo, deleteMemo, editMemo, listMemos, markMemoMoved, MEMO_DIR, readMemo } from '../looseMemos.js'
@@ -52,5 +53,20 @@ export function registerMemos(app: FastifyInstance, ctx: RouteContext, feedback?
     const key = feedback!.toFeedback(memo.text)
     markMemoMoved(need(), memo.id, key)
     return { key, list: saved() }
+  })
+
+  /**
+   * 프로젝트의 기록으로 옮기기 (1/1 사용자 결정): 프로젝트 전체 기록에 「메모」로 적고 이 목록에서 뺀다.
+   * 기록을 먼저 적는다: 적지 못하면 메모가 그대로 남는다. 글에 @로 부른 에이전트가 있어도 메모로만 둔다(옮기기는 묻는 일이 아니다).
+   * 주소가 프로젝트 아래에 있어 다른 기록 쓰기처럼 저절로 올라간다 (routes/recordsPublish.ts)
+   */
+  app.post<{ Params: { rid: string; id: string } }>('/api/researches/:rid/memos/:id', replies(C.MemoToProject), async (req): Promise<C.MemoToProject> => {
+    const { rid, id } = req.params
+    const b = parseBody(C.MemoBaseBody, req.body)
+    const memo = readMemo(need(), id, b.baseHash)
+    const wb = ctx.wbOf(rid), title = wb.readResearch().title
+    const { entry } = addComment(wb.root, 'project', { kind: '메모', title, text: memo.text })
+    markMemoMoved(need(), memo.id, `${rid}/${entry.id}`, '기록')
+    return { title, record: entry.id, list: saved() }
   })
 }

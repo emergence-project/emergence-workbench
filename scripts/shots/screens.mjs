@@ -14,7 +14,10 @@ export const DEFAULT_SCREENS = [
   ['home-memos', '#/', '달력 메모', '메모 적기'],
   // 달력 · 메모 페이지 (12/26, 12/28 달력 탭): 태그가 있는 긴 메모를 에이전트가 고친 채로 더해(shots.mjs) 메모 탭, 달력 탭, 달력 옆에 연 메모, 수정하는 모습
   ['memos-page', '#/memos', '메모 본문'],
+  // 「+ 태그」 메뉴와 「옮기기…」 창 (1/1). 열린 것이 다음 그림에 남지 않게 다른 화면 앞에 둔다
+  ['memos-page-tag', '#/memos', '메모 태그 항목', '메모 태그 더하기'],
   ['calendar-page', '#/memos/calendar', '한 달 달력'],
+  ['memos-page-move', '#/memos', '메모 옮기기 창', ['[data-ui="메모 목록"] [data-ui="메모 메뉴"]', '[role="menu"] [data-ui="메모 옮기기"]', '[data-ui="옮길 곳"]']],
   ['calendar-page-memo', '#/memos/calendar', '메모 본문', '[data-ui="그날과 메모"] [data-ui="메모 줄"]'],
   // 프로젝트 줄의 ⋯에서 진행 상태 고르기 (12/28). 열린 메뉴가 다음 홈 그림에 남지 않게 메모 페이지 사이에 둔다
   ['home-state', '#/', '더 보기 항목', '프로젝트 메뉴'],
