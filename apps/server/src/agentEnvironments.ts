@@ -51,7 +51,7 @@ export interface EnvOpts {
   /** 프로젝트 환경: 무엇을 연 대화인가 */
   project?: { id: string; title: string; repo: string }
   /** 그 프로젝트가 쓰는 특정 유형 도구 (agentFieldTools.ts fieldTools) */
-  fieldTools?: ReturnType<typeof fieldTools>
+  fieldTools?: ReturnType<typeof fieldTools> & { proposals?: boolean }
   /** 앱 고치기 대화의 브랜치. 대화마다 다르다 */
   branch?: string
   agent?: NewChatBody['agent']

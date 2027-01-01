@@ -16,3 +16,39 @@ export async function showStudyAsk(page, name, chat, en) {
   await page.goto('about:blank') // 앞 화면이 받아 둔 목록을 쓰지 않게 새로 연다
   await page.route((url) => url.pathname === '/api/library/study-talks', (route) => route.fulfill({ json: { talks: [talk] } }))
 }
+
+/** 공부 주제에서 고른 글의 「받을 대화」 (2027-01-01 피드백): 예제 대화 하나를 옆에 열고, 지식 · 프로젝트 · 중앙의 대화가 있는 것처럼 목록의 응답만 바꾼다 */
+export async function showStudyChats(page, base, chat, rid, en) {
+  const ago = (hours) => new Date(Date.now() - hours * 3600_000).toISOString()
+  const name = (ko, english) => (en ? english : ko)
+  await page.goto(base)
+  await page.evaluate((id) => localStorage.setItem('rw-agent-panel-_library', JSON.stringify(id)), chat)
+  await showStudyAsk(page, 'study-adjust', 'shot-tune', en)
+  await page.route(/\/api\/agent-chats(\?|$)/, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const res = await route.fetch(), body = await res.json(), one = body.chats.find((c) => c.id === chat)
+    if (!one) return route.fulfill({ response: res, json: body })
+    const row = (id, at, title, hours) => ({ ...one, id, rid: at, title, updated: ago(hours), main: undefined })
+    return route.fulfill({ response: res, json: { ...body, chats: [
+      row('shot-project', rid, name('채색 연구의 표 정리', 'Tables of the coloring project'), 1),
+      row('shot-central', '_central', name('중앙', 'Central'), 2),
+      row('shot-papers', '_library', name('논문의 빠진 칸 채우기', 'Fill in missing paper fields'), 3),
+      row('shot-older', '_library', name('개념노트 정리', 'Tidy the concept notes'), 30),
+      row('shot-tune', '_library', name('목차 조율 · 그래프 이론', 'Outline · Graph Theory'), 50),
+      row(chat, '_library', name('색칠 정리 묻기', 'Ask about the coloring theorem'), 70),
+    ] } })
+  })
+}
+/** 주제 설명을 고르고 「대화에 첨부」의 받을 대화를 펼친다. 목록이 관련도 순서가 아니면 던진다 */
+export async function pickStudyText(page) {
+  const text = page.locator('.st-sum').first()
+  await text.waitFor({ timeout: 10_000 })
+  await text.evaluate((el) => { getSelection()?.selectAllChildren(el); el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })) })
+  await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 })
+  await page.locator('[data-ui="고른 글 첨부 칸"] [data-ui="받을 대화"]').click({ timeout: 10_000 })
+  const rows = page.locator('.pick-chats .pick-chat-t')
+  await rows.first().waitFor({ timeout: 10_000 })
+  const names = await rows.allInnerTexts()
+  const want = [/색칠 정리|coloring theorem/, /목차 조율|Outline/, /빠진 칸|missing paper/, /개념노트|concept notes/, /중앙|Central/, /표 정리|Tables/, /새 대화|New conversation/]
+  if (names.length !== want.length || want.some((w, i) => !w.test(names[i]))) throw new Error(names.join(' / '))
+}

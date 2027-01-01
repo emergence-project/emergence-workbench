@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import YAML from 'yaml'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { answerMockups, copyMockups, dropMockups, readMockups } from './feedbackMockups.js'
+import { answerMockups, copyMockups, dropMockups, htmlTitle, mockupTitles, readMockups } from './feedbackMockups.js'
 import { listAllFeedback, writeFeedbackAnswer } from './feedback.js'
 
 const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')
@@ -71,6 +71,17 @@ describe('피드백 시안', () => {
     delete doc[NEW]
     fs.writeFileSync(file, YAML.stringify(doc))
     expect(() => writeFeedbackAnswer(fb, NEW, { mockups: ['pictures/x.png'] }, 'claude', NOW)).toThrow(/state/)
+  })
+
+  it('시안 html의 제목을 경로마다 준다. 제목이 없거나 파일이 없거나 폴더 밖이면 뺀다', () => {
+    expect(htmlTitle('<title>\n 안 A &amp; B </title>')).toBe('안 A & B')
+    expect(htmlTitle('<title> </title><p>x</p>')).toBeUndefined()
+    fs.writeFileSync(path.join(fb, 'pictures/t1.html'), '<title>안 A</title>')
+    fs.writeFileSync(path.join(fb, 'pictures/t2.html'), '<p>x</p>')
+    fs.writeFileSync(path.join(fb, 'out.html'), '<title>밖</title>')
+    const st = { state: '동의' as const, mockups: ['pictures/t1.html', 'pictures/t2.html', 'pictures/none.html'], replies: [{ at: 'x', to: 'y', note: 'z', mockups: ['pictures/../out.html'] }] }
+    expect(mockupTitles(fb, st)).toEqual({ 'pictures/t1.html': '안 A' })
+    expect(mockupTitles(fb, undefined)).toBeUndefined()
   })
 
   it('폴더 없이 이름만 적은 시안은 pictures/ 안으로 읽는다', () => {
