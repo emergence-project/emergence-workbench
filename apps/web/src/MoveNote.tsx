@@ -95,8 +95,8 @@ function withinText(places: DocMovePlaces, to: DocMoveTo): string {
   if (to.study) return t('개념노트가 공부 노트로 돌아가고 지식에는 나오지 않습니다. 에이전트가 쓴 문단의 고침은 바로 반영됩니다. 링크는 그대로입니다', 'The concept note goes back to a study note and leaves Knowledge. Agent edits to agent paragraphs apply at once. Links stay as they are')
   if (here.study && to.rid === LIBRARY_RID) return t('공부 노트가 ✓ 개념노트가 되고 지식에 보입니다. 그 뒤 에이전트의 고침은 제안으로 옵니다', 'The study note becomes a ✓ concept note and shows in Knowledge. Agent edits then come as suggestions')
   if (to.rid === LIBRARY_RID) return t('분류만 바꿉니다. 링크는 그대로입니다', 'Only the subject changes. Links stay as they are')
-  if (to.task && here.task) return t('노트가 이 작업의 「읽을 글」로 옮겨집니다. 링크는 그대로입니다', 'The note moves to this task\'s reading list. Links stay as they are')
-  if (to.task) return t('노트가 이 작업의 「읽을 글」에 놓이고 주제에서 빠집니다. 링크는 그대로입니다', 'The note goes to this task\'s reading list and leaves its topics. Links stay as they are')
+  if (to.task && here.task) return t('노트가 이 작업의 「노트와 작업물」로 옮겨집니다. 링크는 그대로입니다', 'The note moves to this task\'s notes and outputs. Links stay as they are')
+  if (to.task) return t('노트가 이 작업의 「노트와 작업물」에 놓이고 주제에서 빠집니다. 링크는 그대로입니다', 'The note goes to this task\'s notes and outputs and leaves its topics. Links stay as they are')
   if (here.task) return to.group ? t('노트가 주제에 놓입니다. 나온 작업은 노트 정보에 남고, 링크는 그대로입니다', 'The note goes to the topic. Its info keeps the task it came from. Links stay as they are') : t('노트를 작업에서 뗍니다. 링크는 그대로입니다', 'The note leaves the task. Links stay as they are')
   return t('주제만 바꿉니다. 링크는 그대로입니다', 'Only the topic changes. Links stay as they are')
 }

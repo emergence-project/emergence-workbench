@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { seedTaskFlow } from './task-flow.mjs'
 
 const WHO = { GIT_AUTHOR_NAME: 'Ada E. Example', GIT_AUTHOR_EMAIL: 'sample@example.org', GIT_COMMITTER_NAME: 'Ada E. Example', GIT_COMMITTER_EMAIL: 'sample@example.org' }
 
@@ -41,7 +42,7 @@ export async function openCanonCard(base, rid, { chat, note }) {
   }, 'claude-code')
 }
 
-/** 만든 작업의 id: { chat: 맡은 대화, note, judge, recheck, end, closed, plan, start, replaced, held } */
+/** 만든 작업의 id: { chat: 맡은 대화, note, judge, recheck, end, closed, plan, start, replaced, held, flow } */
 export async function seedTaskDocs(base, rid, repo) {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...WHO }, stdio: 'pipe' })
   const commit = (msg, author) => { git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', msg, ...(author ? [`--author=${author}`] : [])) }
@@ -146,5 +147,5 @@ export async function seedTaskDocs(base, rid, repo) {
   await judge(replaced, 'C-01', 'send-back', '예의 꼭짓점 수를 적어 주세요')
   await judge(replaced, 'C-02', 'send-back', '반례가 알려져 있습니다. 문장을 다시 보세요')
   await more(replaced, { claims: { add: [{ replaces: 'C-02', statement: '목록 크기 4로는 칠할 수 없는 평면 그래프가 있다.', question: '반례가 맞는가', evidence: [{ kind: 'lit', ref: 'Voigt 1993', level: 'full' }] }] } })
-  return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced, held }
+  return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced, held, flow: await seedTaskFlow(base, rid, repo) }
 }

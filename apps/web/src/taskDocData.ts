@@ -28,6 +28,10 @@ export const useClaimNotes = (rid: string, id: string) => useClaimNotesQuery(rid
 export const useTaskRuns = (rid: string, id: string, enabled = true) =>
   useQuery({ queryKey: qk.taskRuns(rid, id), queryFn: () => tasksApi(rid).runs(id), enabled })
 
+/** 시도 기록 (명세 180) */
+export const useTaskAttempts = (rid: string, id: string) =>
+  useQuery({ queryKey: qk.taskAttempts(rid, id), queryFn: () => tasksApi(rid).attempts(id) })
+
 /** 서버가 돌려준 고친 작업을 바로 보이고, 목록 · 지문 · 실행 기록을 다시 받는다 */
 export function useApplyTask(rid: string) {
   const client = useQueryClient()

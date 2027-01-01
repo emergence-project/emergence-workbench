@@ -1043,7 +1043,11 @@ export const DEFAULT_SCREENS = [
   ['canon-card', '#/agent/{doc:chat}', '정본 후보 카드'],
   // 수정 검토의 노트들 아래: 정본 후보가 있는 작업 한 줄을 펼친 모습
   ['canon-card-review', '#/r/{rid}/edits', '정본 후보 카드', ['[data-ui="정본 후보가 있는 작업"] [data-ui="펼치기 버튼"]']],
-  ['task-doc-plan-open', '#/r/{rid}/k/{doc:judge}', '읽을 글', '[data-ui="계획"] > summary'],
+  ['task-doc-plan-open', '#/r/{rid}/k/{doc:judge}', '노트와 작업물', '[data-ui="계획"] > summary'],
+  // 연구 흐름 (명세 180): 시도 기록이 있는 작업의 전체 그림, 집중, 목록을 연 모습
+  ['task-doc-flow', '#/r/{rid}/k/{doc:flow}', '연구 흐름'],
+  ['task-doc-flow-focus', '#/r/{rid}/k/{doc:flow}', '[data-ui="연구 흐름"]', '[data-ui="연구 흐름"] .segmented button:nth-child(2)'],
+  ['task-doc-flow-list', '#/r/{rid}/k/{doc:flow}', '흐름의 시도 목록', '시도 목록 여닫기'],
   ['task-doc-recheck', '#/r/{rid}/k/{doc:recheck}', '재확인 사유'],
   // 노트에 반영 (명세 109): 승인한 주장의 반영 창. 재확인이 필요한 옆 주장은 단추가 막혀 있다
   ['task-doc-to-note', '#/r/{rid}/k/{doc:recheck}', '노트에 반영 창', '[data-ui="노트에 반영"]:enabled'],

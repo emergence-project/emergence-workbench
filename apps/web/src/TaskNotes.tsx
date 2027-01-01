@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isTaskNote } from '@rw/core'
-import { useEffect, useState } from 'react'
-import { notesApi, type NoteRow } from './api'
+import { useEffect, useState, type ReactNode } from 'react'
+import { notesApi, type NoteRow, type OutputRow } from './api'
 import { CANON_MOVE, canMoveToCanon } from './canon'
 import { t } from './i18n'
 import { MoveNoteDialog } from './MoveNote'
@@ -10,45 +10,56 @@ import { historyKey, setNoteHistory, useCommits } from './NoteHistory'
 import { noteKindLabel } from './noteKinds'
 import { cardDay } from './parts/cardParts'
 import { TextButton } from './parts/Button'
-import { SecHead } from './parts/PageHead'
 import { Tag } from './parts/Tag'
+import { WidgetBox } from './parts/WidgetBox'
 import { ReviewIcon } from './noteInfoParts'
+import { formatLabel, openOutputTab } from './outputsView'
 import { qk } from './queries'
 import { go } from './router'
 import { useTasks } from './WorkTasks'
 
-/** 작업 노트 (명세 156 PR 2): 작업에 딸린 노트를 작업의 「읽을 글」에 모으고, 노트 위에는 어느 작업의 것인지와 버전 기록을 보인다 */
+/** 작업 노트 (명세 156 PR 2): 작업에 딸린 노트를 작업의 「노트와 작업물」에 모으고, 노트 위에는 어느 작업의 것인지와 버전 기록을 보인다 */
 
-/** 정본으로 옮긴 보고 노트(성격 「요약」). 그 작업의 「읽을 글」에 ✓와 함께 남는다 (C20) */
-const isCanonReport = (n: NoteRow) => n.kind === 'summary' && n.topics.length > 0 && !!n.review
-/** 이 작업의 「읽을 글」: 정본으로 옮긴 보고가 맨 위. 나머지는 만든 순서를 알 수 없어 최근에 고친 것부터. 보고의 순서는 명세 156 PR 6 */
+/** 정본으로 옮긴 보고 노트(성격 「요약」). 그 작업의 「노트와 작업물」에 ✓와 함께 남는다 (C20) */
+export const isCanonReport = (n: NoteRow) => n.kind === 'summary' && n.topics.length > 0 && !!n.review
+/** 이 작업의 「노트와 작업물」: 정본으로 옮긴 보고가 맨 위. 나머지는 만든 순서를 알 수 없어 최근에 고친 것부터. 보고의 순서는 명세 156 PR 6 */
 export const readingOf = (notes: NoteRow[], task: string) => notes.filter((n) => n.task === task && (isTaskNote(n) || isCanonReport(n))).sort((a, b) => Number(isCanonReport(b)) - Number(isCanonReport(a)) || b.mtime - a.mtime)
 
-/** 작업 화면의 「읽을 글」. 딸린 노트가 없으면 절도 없다 */
-export function TaskReading({ rid, task }: { rid: string; task: string }) {
-  const rows = readingOf(useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() }).data ?? [], task)
+/** 작업에 딸린 노트와 정본으로 옮긴 보고 */
+export const useTaskReading = (rid: string, task: string) => readingOf(useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() }).data ?? [], task)
+
+/** 작업 화면의 「노트와 작업물」 (명세 180). 작업물 줄에는 그것을 낸 시도의 번호가 붙는다. 둘 다 없으면 위젯도 없다 */
+export function TaskReading({ rid, task, outputs = [], refs }: { rid: string; task: string; outputs?: readonly { id: string; row?: OutputRow | undefined }[]; refs?(output: string): ReactNode }) {
+  const rows = useTaskReading(rid, task)
   const [canon, setCanon] = useState<NoteRow | 'many' | null>(null)
   const name = useTasks(rid).tasks.find((x) => x.id === task)?.title ?? task
-  if (!rows.length) return null
+  if (!rows.length && !outputs.length) return null
   const free = rows.filter(canMoveToCanon)
   return (
-    <section className="td-sec" data-ui="읽을 글">
-      <SecHead ui="절 머리"><h2>{t('읽을 글', 'Reading')}</h2><span className="count">{rows.length}</span>
-        {free.length > 1 && <TextButton muted type="button" className="td-end" data-ui="여럿 골라 정본으로 옮기기" data-tip={t('여러 노트를 골라 한 번에 옮깁니다', 'Pick several notes and move them at once')} onClick={() => setCanon('many')}>{t('골라서 정본으로 옮기기…', 'Pick notes for the canon…')}</TextButton>}</SecHead>
+    <WidgetBox title={t('노트와 작업물', 'Notes and outputs')} ui="노트와 작업물" className="td-wide" note={String(rows.length + outputs.length)}
+      actions={free.length > 1 && <TextButton muted type="button" data-ui="여럿 골라 정본으로 옮기기" data-tip={t('여러 노트를 골라 한 번에 옮깁니다', 'Pick several notes and move them at once')} onClick={() => setCanon('many')}>{t('골라서 정본으로 옮기기…', 'Pick notes for the canon…')}</TextButton>}>
       <ul className="td-read">
         {rows.map((n) => (
           <li key={n.file} className="td-line" data-ui="읽을 글 줄" data-ui-item={n.title}>
             <TextButton strong type="button" className="td-read-title" onClick={() => go({ page: 'part', rid, file: n.file })}>{n.title}</TextButton>
             {n.review && <ReviewIcon review={n.review} />}
-            {n.kind && <Tag>{noteKindLabel(n.kind)}</Tag>}
+            <Tag line>{t('노트', 'Note')}</Tag>{n.kind && <Tag>{noteKindLabel(n.kind)}</Tag>}
             <span className="muted">{cardDay(new Date(n.mtime).toLocaleDateString('sv'))}</span>
             {canMoveToCanon(n) && <TextButton muted type="button" className="td-end" data-ui="정본으로 옮기기" onClick={() => setCanon(n)}>{CANON_MOVE()}</TextButton>}
+          </li>
+        ))}
+        {outputs.map(({ id, row }) => (
+          <li key={id} className="td-line" data-ui="작업의 작업물 줄" data-ui-item={id}>
+            {row || !id.includes('/') ? <TextButton strong type="button" className="td-read-title" onClick={() => openOutputTab(rid, id)}>{row?.name ?? id}</TextButton> : <span className="mono">{id}</span>}
+            <Tag line>{t('작업물', 'Output')}</Tag>{row && <Tag>{formatLabel(row)}</Tag>}
+            {row && <span className="muted">{cardDay(row.updated.slice(0, 10))}</span>}
+            <span className="td-end tf-refs">{refs?.(id)}</span>
           </li>
         ))}
       </ul>
       {canon === 'many' ? <MoveNotesDialog rid={rid} notes={rows} from={name} onClose={() => setCanon(null)} />
         : canon && <MoveNoteDialog rid={rid} canon note={{ doc: canon.file, title: canon.title }} onClose={() => setCanon(null)} onMoved={() => {}} onUndone={() => {}} />}
-    </section>
+    </WidgetBox>
   )
 }
 

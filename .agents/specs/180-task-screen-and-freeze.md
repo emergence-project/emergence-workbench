@@ -64,6 +64,7 @@ summary: "작업을 열면 지금 답과 근거, 정할 것이 먼저 보이고,
   - 작업 파일의 `types` · `goal-result` · `questions` · `frozen` · `follows` · `reject` · `discard-why`와 시도 기록 파일을 읽는다. 화면과 옛 파일은 그대로다.
 - PR 2: 시도 기록
   - 에이전트가 시도의 시작과 끝을 적는 도구를 더한다. 사용자는 이름 · 방법 · 쓴 근거를 고친다.
+- 2027-01-01에 사용자가 「화면만 먼저 넣기」를 골랐다. PR 5–8의 화면 가운데 지금 판정 방식으로 되는 것(상단 위젯, 연구 흐름, 연구 그림, 노트와 작업물, 작업 목록)을 PR 하나로 먼저 만든다. 점검 창, 유형과 목표 달성, 옛 작업의 상태는 넣지 않는다. PR 3 · 4는 에이전트의 일하는 방식을 정할 때까지 미룬다.
 - PR 3: 판정과 물음
   - 유형, 물음의 답, 기각, 폐기 이유, 재검토 표시를 쓴다. 점검만 확정하면 물음은 남는다. #2215 뒤에 한다.
 - PR 4: 완료와 동결
@@ -72,6 +73,7 @@ summary: "작업을 열면 지금 답과 근거, 정할 것이 먼저 보이고,
 - PR 6: 연구 흐름
   - 가로는 시작한 차례, 줄은 방법, 선은 쓴 근거다. 근거 기록이 없는 옛 작업에는 선을 긋지 않는다.
 - PR 7: 연구 그림과 설명
+  - 그림은 새로 저장하지 않는다. 보고서의 표와 그림인 작업물에서 앱이 고른다(Q4의 부품 가운데 표 · 막대 · 그림).
 - PR 8: 작업 목록과 옛 작업의 상태, 앱 소개
 
 ## 8. 완료 조건
@@ -98,7 +100,7 @@ summary: "작업을 열면 지금 답과 근거, 정할 것이 먼저 보이고,
 ## 10. 건드릴 영역
 
 - 형식과 서버: `packages/core/src/contract/tasks.ts`, `packages/core/src/contract/taskAttempts.ts`, `packages/core/src/task-status.ts`, `apps/server/src/taskFormat2.ts`, `apps/server/src/taskAttempts.ts`, `apps/server/src/taskReport2.ts`, `apps/server/src/taskVerdict.ts`, `apps/server/src/routes/tasks.ts`, `apps/server/src/mcpTasks.ts`, `docs/repo-format.md`
-- 화면: `apps/web/src/TaskDoc.tsx`, `apps/web/src/TaskClaim.tsx`, `apps/web/src/TaskListPage.tsx`, `apps/web/src/styles/task-doc.css`
+- 화면: `apps/web/src/TaskDoc.tsx`, `apps/web/src/TaskTop.tsx`, `apps/web/src/TaskFlow.tsx`, `apps/web/src/TaskNotes.tsx`, `apps/web/src/TaskClaim.tsx`, `apps/web/src/TaskListPage.tsx`, `apps/web/src/styles/task-doc.css`, `apps/web/src/styles/task-flow.css`
 
 ## 11. 참고
 

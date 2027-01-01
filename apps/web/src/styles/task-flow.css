@@ -1,0 +1,127 @@
+/* 작업 화면의 상단 위젯(TaskTop.tsx)과 연구 흐름(TaskFlow.tsx), 명세 180. 틀 · 단추 · 태그 · 사실 줄은 앱 부품이고, 여기는 자리와 그림의 선만 정한다 */
+.td-body .wg-box { flex: none; container-type: normal; }
+.td-body .wg-box p, .td-body .wg-box h3, .tt p, .tt h3 { margin: 0; }
+
+/* 상단 위젯 */
+.tt { display: grid; grid-template-columns: minmax(0, 1fr) 300px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); font-size: var(--fs-sm); }
+.tt-main { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; padding: var(--sp-4) var(--sp-5); }
+.tt-answer { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
+.tt-answer > .ob-md { width: 100%; font-size: var(--fs-lg); font-weight: var(--fw-medium); line-height: 1.5; overflow-wrap: anywhere; }
+.tt-figure { min-width: 0; padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.tt-fig-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--sp-2) var(--sp-3); }
+.tt-fig-head > h2 { flex: 1 1 12em; min-width: 0; margin: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); line-height: 1.5; overflow-wrap: anywhere; }
+.td-body .tt-from { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
+.tt-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) auto; align-items: center; gap: var(--sp-3); box-sizing: border-box; width: 100%; min-height: 34px; padding: 2px var(--sp-2); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; text-align: left; overflow-wrap: anywhere; }
+button.tt-row { cursor: pointer; }
+button.tt-row:hover, .tt-row.on { background: var(--bg-hover); }
+.tt-row.on { font-weight: var(--fw-strong); }
+.tt-bar { height: 8px; }
+.tt-bar > i { display: block; height: 100%; border-radius: 2px; background: var(--text-3); }
+.tt-row.on .tt-bar > i { background: var(--text); }
+.tt-value { min-width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.tt-table { max-height: 340px; overflow: auto; }
+.tt-table .ob-md table { margin: 0; }
+.tt-image { display: block; width: 100%; padding: 0; border: 0; border-radius: var(--r-md); background: none; cursor: zoom-in; overflow: hidden; }
+.tt-image > img { display: block; max-width: 100%; max-height: 340px; margin: 0 auto; }
+.tt-side { min-width: 0; border-left: 1px solid var(--line); background: var(--bg-side); line-height: 1.5; }
+.tt-side > section { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); }
+.tt-side > section + section { border-top: 1px solid var(--line); }
+.tt-side h3 { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.tt-side h3 > .g { margin: 0; }
+.tt-side p { overflow-wrap: anywhere; }
+.tt-side b { font-weight: var(--fw-medium); }
+.tt-side .btn { margin-top: var(--sp-1); }
+.tt-next { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; }
+.tt-next + .tt-next { padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+
+/* 연구 흐름 */
+.tf { font-size: var(--fs-sm); }
+.tf em { font-style: normal; }
+.tf-ref { font-variant-numeric: tabular-nums; }
+.tf-refs { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+.tf-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--sp-4) 0; }
+.tf-key { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); color: var(--text-2); }
+.tf-key > span { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.tf-key i { width: 22px; border-top: 1.5px solid var(--text-3); }
+.tf-key i.time { border-top: 3px solid var(--line); }
+.tf-step { display: flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
+.tf-step small { font-size: inherit; font-weight: var(--fw-normal); color: var(--text-3); }
+.tf-room { min-width: 0; margin: var(--sp-2) var(--sp-4) var(--sp-3); }
+.tf-scroll { overflow-x: auto; }
+.tf-pic { position: relative; }
+.tf-pic > * { position: absolute; }
+.tf-pic > svg { inset: 0; pointer-events: none; }
+.tf path { fill: none; }
+.tf path.time { stroke: var(--line); stroke-width: 3; }
+.tf path.use { stroke: var(--text-3); stroke-width: 1.25; }
+.tf path.use.hot { stroke: var(--text); stroke-width: 1.75; }
+.tf path.tf-m { fill: var(--text-3); }
+.tf path.tf-mh { fill: var(--text); }
+.tf-pic > .tf-lane { left: 0; right: 0; z-index: 1; pointer-events: none; }
+.tf-lane > span { position: sticky; left: 0; display: flex; align-items: center; height: 58px; overflow: hidden; background: var(--bg); font-size: var(--fs-xs); line-height: 1.3; color: var(--text-2); overflow-wrap: anywhere; }
+.narrow > .tf-lane > span { height: auto; color: var(--text-3); line-height: 22px; white-space: nowrap; }
+.tf-node { box-sizing: border-box; padding: 3px 7px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-xs); line-height: 1.4; text-align: left; cursor: pointer; }
+.tf-node > small { display: flex; justify-content: space-between; gap: var(--sp-1); font-size: inherit; color: var(--text-3); white-space: nowrap; }
+.tf-node > small > em { overflow: hidden; text-overflow: ellipsis; }
+.tf-node > b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; font-weight: var(--fw-normal); overflow-wrap: anywhere; }
+.narrow > .tf-node > b { -webkit-line-clamp: 1; }
+.tf-node:hover, .tf-fold:hover, button.tf-card:hover, .tf-row:hover, .tf-group:hover { background: var(--bg-hover); }
+.tf-node.near { border-color: var(--text-2); }
+.tf-node.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); background: var(--bg-hover); }
+.tf-node.on > b { font-weight: var(--fw-strong); }
+:is(.tf-node, .tf-card).ok > small em, .tf-state.ok { color: var(--s-solved); }
+:is(.tf-node, .tf-card).run > small em, .tf-state.run { color: var(--s-progress); }
+.tf-fold { box-sizing: border-box; padding: 0 var(--sp-1); border: 0; border-radius: var(--r-sm); background: var(--bg-hover); color: var(--text-2); font: inherit; font-size: var(--fs-xs); white-space: nowrap; cursor: pointer; }
+.tf-fold:hover { color: var(--text); text-decoration: underline; }
+.narrow > .tf-fold { padding-left: 10px; text-align: left; }
+.tf-state { color: var(--text-2); font-size: var(--fs-xs); white-space: nowrap; }
+.tf-detail { padding: var(--sp-3) var(--sp-4) var(--sp-4); border-top: 1px solid var(--line); background: var(--bg-side); }
+.tf-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-2); }
+.tf-name > strong, .tf-name > b { font-weight: var(--fw-strong); }
+.tf .tf-facts { grid-template-columns: 6em minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-2); line-height: 1.55; }
+/* 집중 */
+.tf-focus { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); gap: 40px; padding-block: var(--sp-1); }
+.tf-focus > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tf-col { display: flex; flex-direction: column; min-width: 0; }
+.tf-col > h3 { padding-bottom: var(--sp-2); font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-2); }
+.tf-col > h3 > small { font-size: inherit; color: var(--text-3); }
+.tf-col > div { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--sp-2); }
+.tf-card { display: block; box-sizing: border-box; width: 100%; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); color: var(--text); font: inherit; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
+button.tf-card { cursor: pointer; }
+.tf-card > small { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
+.tf-card > b { display: block; font-weight: var(--fw-strong); }
+.tf-card > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--text-2); }
+.tf-card.on { padding: var(--sp-3) var(--sp-4); border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.tf-card.on > b { font-size: var(--fs-md); }
+/* 목록과 찾기 */
+.tf-find { border-top: 1px solid var(--line); }
+.tf-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
+.tf-tools > .segmented { max-width: 100%; overflow-x: auto; }
+.tf-tools > .td-in { flex: 1 1 180px; max-width: 280px; height: var(--input-h); font-size: var(--fs-sm); }
+.tf-group, .tf-row { box-sizing: border-box; display: grid; width: 100%; padding: var(--sp-2) var(--sp-4); border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.tf-group { grid-template-columns: 12px minmax(0, 1fr); gap: var(--sp-2); }
+.tf-group small { color: var(--text-3); }
+.tf-group b, .tf-row b { font-weight: var(--fw-medium); }
+.tf-chev { color: var(--text-3); text-align: center; }
+[aria-expanded="true"] > .tf-chev { transform: rotate(90deg); }
+.tf-list { margin: 0; padding: 0; list-style: none; }
+.tf-row { grid-template-columns: 2.8em minmax(0, 1fr) auto; gap: var(--sp-2); }
+.tf-row > i { font-style: normal; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.tf-row small { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; color: var(--text-2); font-size: var(--fs-xs); }
+.tf-row.on { background: var(--bg-hover); }
+.td-body .tf-note { padding: var(--sp-2) var(--sp-4); font-size: var(--fs-xs); color: var(--text-3); }
+
+@container task (min-width: 1000px) {
+  .tf-detail > .tf-facts { grid-template-columns: 6em minmax(0, 1fr) 6em minmax(0, 1fr); }
+}
+@container task (max-width: 720px) {
+  .td-body .tt { grid-template-columns: minmax(0, 1fr); }
+  .tt-side { border-left: 0; border-top: 1px solid var(--line-strong); }
+  .tt-main { padding: var(--sp-3) var(--sp-4); }
+}
+@container task (max-width: 660px) {
+  .tf-focus { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .tf-col > h3 { padding: 0 0 0 42px; line-height: 34px; }
+  .tf-col.in > h3 { padding-left: 0; }
+  .tf-row, .tf-group, button.tf-card, button.tt-row { min-height: 44px; }
+}

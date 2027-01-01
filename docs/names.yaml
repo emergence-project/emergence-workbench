@@ -543,8 +543,8 @@ names:
     en: "Task note"
     kind: screen
     meaning:
-      ko: "작업에 딸리고 주제가 없는 노트. 작업 문서의 「읽을 글」에 모입니다"
-      en: "A note that belongs to a task and has no topic. They gather in the \"Reading\" of the task document"
+      ko: "작업에 딸리고 주제가 없는 노트. 작업 문서의 「노트와 작업물」에 모입니다"
+      en: "A note that belongs to a task and has no topic. They gather in the \"Notes and outputs\" of the task document"
     avoid:
       ko: []
       en: []
