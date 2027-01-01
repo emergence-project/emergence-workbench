@@ -56,7 +56,7 @@ button.tt-row:hover, .tt-row.on { background: var(--bg-hover); }
 .tf-dots { position: relative; margin-right: var(--sp-4); height: 100%; cursor: pointer; }
 .tf-dots::before { content: ''; position: absolute; top: 50%; right: 0; left: 0; border-top: 1px solid var(--line); }
 .tf-dot { position: absolute; width: max-content; white-space: nowrap; top: 0; display: grid; place-items: center; height: 100%; padding: 0; border: 0; background: none; transform: translateX(-50%); cursor: pointer; }
-.tf-dot > i { box-sizing: border-box; display: grid; place-items: center; width: 8px; height: 8px; border-radius: 10px; background: var(--line-strong); font-size: var(--fs-xs); font-style: normal; font-weight: var(--fw-strong); line-height: 1; font-variant-numeric: tabular-nums; }
+.tf-dot > i { box-sizing: border-box; display: grid; place-items: center; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--line-strong); font-size: var(--fs-xs); font-style: normal; font-weight: var(--fw-strong); line-height: 1; font-variant-numeric: tabular-nums; }
 .tf-dot.d2 { z-index: 1; }
 .tf-dot.d2 > i { width: 10px; height: 10px; background: var(--text-3); }
 .tf-dot.d1 { z-index: 2; }
@@ -69,7 +69,7 @@ button.tt-row:hover, .tt-row.on { background: var(--bg-hover); }
 .tf-step > .a { order: -1; margin-right: auto; }
 .tf-step small { font-size: inherit; color: var(--text-3); }
 /* 다섯 칸: 바깥 칸은 글을 옅게 */
-.tf-cols { position: relative; display: grid; gap: 32px; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.tf-cols { position: relative; display: grid; gap: var(--sp-6); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 .tf-cols > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .tf-col { display: flex; flex-direction: column; min-width: 0; }
 .tf-col > h3 { padding-bottom: var(--sp-2); font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-2); }

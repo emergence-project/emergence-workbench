@@ -30,7 +30,7 @@ code:
   - apps/web/src/TaskDoc.tsx
   - apps/web/src/TaskTop.tsx
   - apps/web/src/TaskFlow.tsx
-  - apps/web/src/attemptPicture.ts
+  - apps/web/src/attemptLinks.ts
   - apps/web/src/taskFigure.ts
   - apps/web/src/TaskClaim.tsx
   - apps/web/src/ClaimToNote.tsx
