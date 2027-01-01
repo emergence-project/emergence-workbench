@@ -81,11 +81,11 @@ try {
     assert.equal(new URL(page.url()).hash, '#/projects', 'The screen was lost')
   })
   await step('disconnect', async () => {
-    await page.goto(`${URL_}#/settings/phone`)
-    await page.locator('[data-ui="연결된 폰"]').waitFor()
-    await page.locator('[data-ui="연결된 폰"]').scrollIntoViewIfNeeded()
+    await page.goto(`${URL_}#/settings/devices`)
+    const mine = page.locator('[data-ui="폰 줄"]').filter({ hasText: '이 기기' })
+    await mine.waitFor()
+    await mine.scrollIntoViewIfNeeded()
     await shot('settings')
-    const mine = page.locator('[data-ui="연결된 폰 줄"]').filter({ hasText: '이 기기' })
     await mine.getByRole('button', { name: '연결 끊기' }).click()
     await page.getByRole('dialog').getByRole('button', { name: '연결 끊기' }).click()
     await lock.waitFor() // 새로 고치지 않아도 바로 잠긴다

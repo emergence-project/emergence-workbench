@@ -29,12 +29,15 @@ export interface StudyDoor {
   ready(b: Omit<StudyNoteAskBody, 'why'>): Omit<StudyNoteAsked, 'card'> & Pick<StudyKeepNote, 'of'>
   /** 그 노트가 지금 어디에 있는가 (studyNotes.ts keepState) */
   kept(note: StudyKeepNote): 'study' | 'kept' | 'gone'
+  /** 지식에 넣은 것을 되돌렸는가 (studyNotes.ts backInStudy) */
+  back(note: StudyKeepNote): boolean
 }
 
 const allOf = (c: Stored): StudyCard[] => c.packed ? [] : c.items.filter((x): x is StudyCard => x.kind === 'study')
 /** 주제의 안. 지식에 넣을 노트(명세 175 PR 4)는 따로 센다: 안을 새로 내거나 닫아도 그대로 기다린다 */
 const cardsOf = (c: Stored): StudyCard[] => allOf(c).filter((x) => !x.note)
-const keepsOf = (c: Stored): KeepCard[] => allOf(c).filter((x): x is KeepCard => !!x.note && !x.answer)
+const notesOf = (c: Stored): KeepCard[] => allOf(c).filter((x): x is KeepCard => !!x.note)
+const keepsOf = (c: Stored): KeepCard[] => notesOf(c).filter((x) => !x.answer)
 type KeepCard = StudyCard & { note: StudyKeepNote }
 const bad = (ko: string, en: string) => new WorkbenchError(400, t(ko, en))
 const langName = (l: Lang) => (l === 'en' ? 'English' : 'Korean')
@@ -154,9 +157,23 @@ export abstract class StudyCardChats extends ScreenChats {
     return { card: card.id, ...made }
   }
 
+  /** 지식에 넣은 것을 되돌린 노트의 줄을 다시 연다. 노트마다 마지막 줄만 본다: 그 뒤에 다시 마련했거나 넣지 않기로 했으면 그 답이 맞다 */
+  private reopenKeeps(chats: readonly Stored[], door: StudyDoor): void {
+    const last = new Map<string, { c: Stored; x: KeepCard }>()
+    for (const c of chats) for (const x of notesOf(c)) if (!(last.get(x.note.id) && last.get(x.note.id)!.x.at > x.at)) last.set(x.note.id, { c, x })
+    for (const { c, x } of last.values()) {
+      if (x.answer !== 'moved' || !door.back(x.note)) continue
+      // 전한 표시도 지운다: 다음 답을 에이전트가 다시 안다
+      delete x.answer; delete x.answeredAt; delete x.told
+      this.touch(c)
+    }
+  }
+
   /** 사용자가 읽고 정할 노트들. 그사이 지식에 들어갔거나 없어진 노트의 줄은 닫는다: 옮기는 창은 대화를 모르고, 다른 컴퓨터에서 옮겼을 수도 있다 */
   studyKeeps(door: StudyDoor): StudyKeep[] {
-    return [...this.chats.values()].filter((c) => !c.machine && !c.archived && !c.handedTo).flatMap((c) => {
+    const chats = [...this.chats.values()].filter((c) => !c.machine && !c.archived && !c.handedTo)
+    this.reopenKeeps(chats, door)
+    return chats.flatMap((c) => {
       const open = keepsOf(c), left = open.filter((x) => {
         const at = door.kept(x.note)
         if (at !== 'study') { x.answer = at === 'kept' ? 'moved' : 'withdrawn'; x.answeredAt = now() }

@@ -9,7 +9,10 @@ import { PASSWORD_FIELD } from '@rw/core/contract/appPassword'
 import { EVENTS_CUT } from '@rw/core/contract/events'
 import { KEY_HEADER, keyCookie, TICKET_PATH } from './appKey.js'
 import { buildApp } from './app.js'
+import { machineName } from './backup.js'
+import { DEVICE_KEY_HEADER, writeServerConfig } from './deviceServer.js'
 import { EventSockets } from './eventSockets.js'
+import { contractHeader } from './sharedContract.js'
 import { serveStatic } from './static.js'
 import { samplePhone } from './phone.js'
 import { deviceName, PhoneKeys } from './phoneKeys.js'
@@ -25,9 +28,9 @@ const stops: (() => Promise<void> | void)[] = []
 afterEach(async () => { for (const s of stops.splice(0).reverse()) await s() })
 const temp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-unlock-')); stops.push(() => fs.rmSync(d, { recursive: true, force: true })); return d }
 
-async function start(o: { dir?: string; key?: string; now?: () => number; required?: boolean } = {}) {
+async function start(o: { dir?: string; backup?: string; key?: string; now?: () => number; required?: boolean } = {}) {
   const configDir = o.dir ?? temp()
-  const app = buildApp({ configDir, key: o.key ?? KEY, port: PORT, keyMode: { required: o.required ?? true, keep: true }, phone: samplePhone(), appPassword: fastPassword(configDir, o.now) })
+  const app = buildApp({ configDir, key: o.key ?? KEY, port: PORT, keyMode: { required: o.required ?? true, keep: true }, phone: samplePhone(), appPassword: fastPassword(configDir, o.now), ...(o.backup && { backup: { dir: o.backup, remote: null } }) })
   const dist = temp()
   fs.writeFileSync(path.join(dist, 'index.html'), '<html>앱</html>')
   serveStatic(app, dist)
@@ -321,5 +324,94 @@ describe('잠김 화면', () => {
     const r = await s.phone({ method: 'GET', url: '/' })
     expect([r.statusCode, cookieOf(r).includes(KEY)]).toEqual([200, false])
     expect((await s.phone({ method: 'GET', url: '/api/phone/links', cookie: cookieOf(r) })).json()).toEqual({ links: [], passkeys: [], offer: false })
+  })
+})
+
+describe('다른 컴퓨터에서 서버의 폰을 보고 끊기', () => {
+  /** 서버(s)와, 그것을 서버로 정한 맥북(far). down이면 서버에 닿지 않는다 */
+  async function pair() {
+    const at = temp(), here = temp(), url = ORIGIN, net = { down: false, old: false, stale: false }
+    const { secret } = writeServerConfig(at, { machine: machineName(), url })
+    writeServerConfig(here, { machine: 'example-mini', label: '서버 맥', url })
+    const file = path.join(here, '_settings', 'server.yaml')
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/secret: .*/, `secret: ${secret}`))
+    const s = await start({ backup: at })
+    const toServer: typeof fetch = async (to, init) => {
+      if (net.down) throw new TypeError('fetch failed')
+      if (net.old) return new Response(JSON.stringify({ error: 'Not Found' }), { status: 404 })
+      const r = await s.app.inject({ method: init?.method === 'DELETE' ? 'DELETE' : 'GET', url: String(to).slice(url.length), headers: { ...ME, ...Object.fromEntries(new Headers(init?.headers)), ...(net.stale && { [DEVICE_KEY_HEADER]: 'x' }) }, ...(typeof init?.body === 'string' && { payload: init.body }) })
+      return new Response(r.body, { status: r.statusCode })
+    }
+    const configDir = temp()
+    const far = buildApp({ configDir, appPassword: fastPassword(configDir), backup: { dir: here, remote: null }, chatPlace: { fetch: toServer, socket: () => ({ on: () => {}, close: () => {} }) } })
+    stops.push(() => far.close())
+    return { s, far, net, secret, seen: async () => (await far.inject({ url: '/api/phone/server' })).json() }
+  }
+
+  it('서버의 폰을 보고, 지문까지 한 번에 끊는다. 끊은 폰만 바로 잠긴다', async () => {
+    const { s, far, seen } = await pair()
+    await s.setPassword()
+    const a = await s.byQr(), b = await s.byQr(), finger = await enroll(s, a)
+    const { server } = await seen(), mine = server.phones.links.find((l: { passkey?: string }) => l.passkey)
+    expect([server.name, server.phones.links.length, server.phones.offer, mine.passkey]).toEqual(['서버 맥', 2, false, server.phones.passkeys[0].id])
+    // 사용자의 화면에서 온 것만 넘긴다
+    for (const headers of [{}, { ...SCREEN, 'x-rw-agent': 'claude' }]) expect((await far.inject({ method: 'DELETE', url: `/api/phone/server/links/${mine.id}`, headers, payload: { finger: true } })).statusCode).toBe(403)
+    expect((await s.phone({ method: 'GET', url: '/api/phone/links', cookie: a })).statusCode).toBe(200)
+    const cut = await far.inject({ method: 'DELETE', url: `/api/phone/server/links/${mine.id}`, headers: SCREEN, payload: { finger: true } })
+    expect(cut.json().server.phones).toMatchObject({ links: [{ how: 'link' }], passkeys: [] })
+    expect((await s.phone({ method: 'GET', url: '/api/phone/links', cookie: a })).statusCode).toBe(401)
+    expect((await s.phone({ method: 'GET', url: '/api/phone/links', cookie: b })).statusCode).toBe(200)
+    expect((await open(s, finger.sign(await askOpen(s)))).statusCode).toBe(403)
+  })
+
+  it('연결만 끊으면 지문은 남고, 남은 지문은 따로 제거한다', async () => {
+    const { s, far, seen } = await pair()
+    await s.setPassword()
+    await enroll(s, await s.byQr())
+    const { links: [l], passkeys: [p] } = (await seen()).server.phones
+    const cut = await far.inject({ method: 'DELETE', url: `/api/phone/server/links/${l.id}`, headers: SCREEN, payload: {} })
+    expect(cut.json().server.phones).toMatchObject({ links: [], passkeys: [{ id: p.id }] })
+    const gone = await far.inject({ method: 'DELETE', url: `/api/phone/server/passkeys/${p.id}`, headers: SCREEN, payload: {} })
+    expect(gone.json().server.phones.passkeys).toEqual([])
+  })
+
+  it('닿지 않거나 서버가 옛 버전이면 까닭을 말하고, 끊기는 실패로 알린다', async () => {
+    const { far, net, seen } = await pair()
+    net.old = true
+    expect((await seen()).server).toEqual({ name: '서버 맥', error: expect.stringContaining('옛 버전') })
+    net.old = false; net.stale = true
+    expect((await seen()).server).toEqual({ name: '서버 맥', error: expect.stringContaining('열쇠가 맞지 않습니다') })
+    net.stale = false; net.down = true
+    expect((await seen()).server).toEqual({ name: '서버 맥', error: expect.stringContaining('닿지 않습니다') })
+    expect((await far.inject({ method: 'DELETE', url: '/api/phone/server/links/x', headers: SCREEN, payload: {} })).statusCode).toBe(502)
+    net.down = false
+    expect((await far.inject({ method: 'DELETE', url: '/api/phone/server/links/a%2Fb', headers: SCREEN, payload: {} })).statusCode).toBe(400)
+  })
+
+  it('서버를 정하지 않았거나 이 컴퓨터가 서버면 물을 곳이 없다', async () => {
+    const { s } = await pair()
+    expect((await s.app.inject({ url: '/api/phone/server', headers: s.pc })).json()).toEqual({ server: null })
+    expect((await (await start()).app.inject({ url: '/api/phone/server', headers: { [KEY_HEADER]: KEY } })).json()).toEqual({ server: null })
+  })
+
+  it('기기 열쇠로는 끊기만 된다: 틀린 열쇠는 막히고, 지문은 등록하지 못한다', async () => {
+    const { s, secret } = await pair()
+    await s.setPassword()
+    await s.byQr()
+    const id = (await links(s)).links[0].id, by = (key: string) => ({ ...ME, ...contractHeader(), [DEVICE_KEY_HEADER]: key })
+    expect((await s.app.inject({ method: 'DELETE', url: `/api/phone/links/${id}`, headers: by('0'.repeat(secret.length)), payload: {} })).statusCode).toBe(401)
+    expect((await s.app.inject({ method: 'DELETE', url: `/api/phone/links/${id}`, headers: { ...by(secret), 'x-rw-agent': 'claude' }, payload: {} })).statusCode).toBe(403)
+    expect((await s.app.inject({ method: 'POST', url: '/api/phone/passkeys/options', headers: by(secret), payload: { [PASSWORD_FIELD]: TEST_PASSWORD } })).statusCode).toBe(403)
+    expect((await links(s)).links).toHaveLength(1)
+  })
+
+  it('지금 화면이 이어진 폰은 쓰는 중으로 보인다', async () => {
+    const s = await start(), a = await s.byQr()
+    await s.app.ready()
+    expect((await links(s)).links[0].live).toBeUndefined()
+    const ws = await s.app.injectWS('/api/events', { headers: { ...ME, cookie: a } })
+    expect((await links(s)).links[0].live).toBe(true)
+    ws.terminate()
+    await vi.waitFor(async () => expect((await links(s)).links[0].live).toBeUndefined())
   })
 })
