@@ -489,7 +489,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     const r = await post(base, f, '/api/agent-edits/write', { target, baseHash: a.baseHash, edits: a.edits, info: a.info, infoReason: a.infoReason, summary: a.summary, agent: agentOf(server.server.getClientVersion()?.name), chat: opts.chat ?? opts.appChat })
     if (!r.ok) return r.error
     const { movedTo } = r.body as { movedTo?: string }
-    return text(`${writtenText(r.body)}${movedTo ? ` ${movedText(movedTo)}` : ''}`)
+    return text(`${writtenText(r.body, a.baseHash)}${movedTo ? ` ${movedText(movedTo)}` : ''}`)
   }
 
   server.registerTool('note_edit', {

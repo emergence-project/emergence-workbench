@@ -7,6 +7,7 @@ import YAML from 'yaml'
 import { buildApp } from './app.js'
 import { bodyHash, splitFrontmatter } from './conceptNotes.js'
 import { hashOf, localDate } from './fsutil.js'
+import { writtenText } from './mcpConceptEdit.js'
 import { listNotes } from './noteList.js'
 import { fixture } from './testkit.js'
 import { Workbench } from './workbench.js'
@@ -68,6 +69,18 @@ describe.each(Object.entries(kinds))('확인한 %s', (_name, k) => {
   it('에이전트가 고치면 파일은 그대로이고 제안이 된다', async () => {
     k.put(BODY)
     expect(await suggest(k, 'Alpha.', 'Alpha!')).toMatchObject({ ok: true, changes: 0, suggested: 1 })
+    expect(k.text()).toBe(BODY)
+  })
+  it('문단 끝의 빈칸이나 빈 줄만 바꾸면 제안도 없고 파일도 그대로다. 다른 문단의 제안과 함께 와도 같다', async () => {
+    k.put(BODY)
+    for (const [old, next] of [['Alpha.', 'Alpha. '], ['Alpha.\n\n', 'Alpha.\n\n\n']] as const) {
+      const r = await suggest(k, old, next)
+      expect(r).toMatchObject({ ok: true, hash: await k.hash(), changes: 0 })
+      expect(r.suggested).toBeUndefined()
+      expect(writtenText(r, await k.hash())).toMatch(/^Nothing changed/)
+      expect(k.text()).toBe(BODY)
+    }
+    expect(await suggest(k, 'Alpha.\n\nBeta.', 'Alpha. \n\nBeta!')).toMatchObject({ changes: 0, suggested: 1 })
     expect(k.text()).toBe(BODY)
   })
   it('제안을 승인하면 ✓가 남고 확인한 날이 오늘이 된다. 다음 고침도 제안이다', async () => {
