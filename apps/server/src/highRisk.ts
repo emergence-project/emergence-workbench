@@ -71,7 +71,7 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
       // 켜는 스위치와, 격리 안의 명령이 앱에 일을 시키지 못하게 하는 열쇠 (appBox.ts 머리: 둘은 함께여야 벽이다). service.sh의 box가 스위치를 켜고 끈다
       'apps/server/src/appBox.ts', 'apps/server/src/appKey.ts', 'scripts/service.sh',
       // 폰의 잠김 화면 · 지문 · 폰마다의 열쇠 (명세 187): 열쇠 없이 부르는 길이라, 느슨해지면 격리 안의 명령이 앱을 연다
-      'apps/server/src/phoneUnlock.ts', 'apps/server/src/phoneKeys.ts', 'apps/server/src/phoneLockPage.ts', 'apps/server/src/phoneUnlock.test.ts',
+      'apps/server/src/phoneUnlock.ts', 'apps/server/src/routes/phoneServer.ts', 'apps/server/src/phoneKeys.ts', 'apps/server/src/phoneLockPage.ts', 'apps/server/src/phoneUnlock.test.ts',
       // 이 컴퓨터가 격리를 띄울 수 있나 (sandboxReady): 아니라고 답하면 벽 없이 돈다
       'apps/server/src/agentIsolation.ts',
       // 닫는 뿌리(wallRoots)와 열어 줄 폴더 · 로그인 파일 · 사이트. 더하는 것은 사용자만: 화면(라우트)과 에이전트가 청하는 카드
