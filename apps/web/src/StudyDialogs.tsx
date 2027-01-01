@@ -15,7 +15,7 @@ import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { startTalk } from './studyData'
 import { draftsOf, planRow, topicFields, type OutlineDraft, type ReadDraft } from './studyDraft'
-import { conceptId, parseOutline, shortNames } from './studyModel'
+import { conceptId, parseOutline, shortNames, withOwn, type NoteName } from './studyModel'
 import { useStudyMerge } from './useStudyMerge'
 
 /** 공부의 창 (명세 181): 주제 추가 · 이름과 날짜 수정, 목차 적기 · 수정, 참고 자료 추가. Esc · 취소로 닫아도 고치던 칸이 남는다 (keptEdit.ts).
@@ -140,17 +140,19 @@ export function OutlineDialog({ book, onClose, onDone }: { book: StudyBook; onCl
   // 장이 없을 때 글로 적던 목차는, 그사이 장이 생겼어도 그 글로 다시 연다
   const [fresh] = useState(() => first.length === 0 || (!!text.trim() && keptEntry(scope, 'rows') === undefined))
   const merge = useStudyMerge(book, onDone)
-  const [ids, setIds] = useState<{ id: string; title: string }[]>([])
+  const [listed, setListed] = useState<NoteName[]>([])
+  // 지식의 목록에는 공부 노트가 없다: 이 주제의 것은 주제에서 더한다 (명세 175)
+  const ids = withOwn(book, listed), planned = new Map(book.chapters.flatMap((c) => c.concepts).map((c) => [c.id, c]))
   const [papers, setPapers] = useState<{ key: string; label: string }[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const groupList = useId(), groups = [...new Set(rows.map((r) => r.group).filter(Boolean))]
   useEffect(() => {
     if (fresh) return
-    conceptsApi.list({ showEmpty: true, limit: 2000 }).then((r) => setIds(r.items.map((x) => ({ id: x.id, title: x.title })))).catch(() => {})
+    conceptsApi.list({ showEmpty: true, limit: 2000 }).then((r) => setListed(r.items.map((x) => ({ id: x.id, title: x.title })))).catch(() => {})
     papersApi.list().then((r) => setPapers(r.papers.map((p) => ({ key: p.key, label: paperLabel(p) })))).catch(() => {})
   }, [fresh])
-  const titleOf = (id: string) => ids.find((c) => c.id === id)?.title ?? book.chapters.flatMap((c) => c.concepts).find((c) => c.id === id)?.title ?? conceptBaseName(id)
+  const titleOf = (id: string) => ids.find((c) => c.id === id)?.title ?? planned.get(id)?.title ?? conceptBaseName(id)
   const set = (i: number, patch: Partial<OutlineDraft>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   const setRead = (i: number, k: number, patch: Partial<ReadDraft>) => set(i, { read: rows[i]!.read.map((r, j) => (j === k ? { ...r, ...patch } : r)) })
   const move = (i: number, by: number) => setRows((rs) => { const next = [...rs]; next.splice(i + by, 0, ...next.splice(i, 1)); return next })
@@ -219,19 +221,19 @@ export function OutlineDialog({ book, onClose, onDone }: { book: StudyBook; onCl
                   </div>
                 </section>
                 <section className="st-part">
-                  <h4 className="st-cap">{t('개념노트', 'Concept notes')}</h4>
+                  <h4 className="st-cap">{t('노트', 'Notes')}</h4>
                   <div className="st-chips">
                     {r.concepts.map((n) => (
-                      <LinkChip key={n.id} kind="concept" missing={!ids.some((c) => c.id === n.id)} removeName={titleOf(n.id)}
+                      <LinkChip key={n.id} kind={ids.some((c) => c.id === n.id && c.studying) ? 'draft' : 'concept'} missing={!ids.some((c) => c.id === n.id) && planned.get(n.id)?.missing !== false} removeName={titleOf(n.id)}
                         onRemove={() => set(i, { concepts: r.concepts.filter((x) => x.id !== n.id) })}>{titleOf(n.id)}</LinkChip>
                     ))}
                   </div>
                   <div className="st-adds">
-                    <Select quiet className="st-pick" value="" aria-label={t('개념노트 추가', 'Add concept note')} onChange={(e) => e.target.value && set(i, { concepts: [...r.concepts, { id: e.target.value, done: false }] })}>
+                    <Select quiet className="st-pick" value="" aria-label={t('노트 추가', 'Add a note')} onChange={(e) => e.target.value && set(i, { concepts: [...r.concepts, { id: e.target.value, done: false }] })}>
                       <option value="">{t('＋ 있는 노트…', '＋ Existing note…')}</option>
                       {ids.filter((c) => !r.concepts.some((x) => x.id === c.id)).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                     </Select>
-                    <input className="st-plain st-new-note" aria-label={t('만들 개념노트 이름', 'Name of a note to write')} placeholder={t('＋ 만들 노트 (Enter)', '＋ Note to write (Enter)')}
+                    <input className="st-plain st-new-note" aria-label={t('만들 노트 이름','Name of a note to write')} placeholder={t('＋ 만들 노트 (Enter)', '＋ Note to write (Enter)')}
                       onKeyDown={(e) => {
                         if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
                         const id = conceptId(e.currentTarget.value)

@@ -1,5 +1,6 @@
 // 폰과 다른 기기에서 연 화면이 처음에 한 번 하는 일 (12/29): 자판이 올라올 때의 화면 높이와, 서버에 닿지 않을 때의 쪽
 import { isLocalHost } from './api/http'
+import { watchKeyboard } from './phoneKeyboard'
 
 /** 폰의 짧은 변. 태블릿은 600px보다 넓다 */
 const PHONE_SIDE = 600
@@ -25,5 +26,6 @@ export function watchOffline(host: string, workers: Pick<ServiceWorkerContainer,
 
 export function startPhone(): void {
   fitKeyboard(document.querySelector<HTMLMetaElement>('meta[name="viewport"]'), window.screen)
+  watchKeyboard()
   watchOffline(window.location.hostname, navigator.serviceWorker)
 }

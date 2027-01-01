@@ -37,7 +37,8 @@ export function toCanon(wb: Workbench, rid: string, asked: { file: string; topic
   const note = canonNote(wb, asked.file), { row } = note
   assertCanBeCanon(note)
   if (note.body !== asked.body) throw new ConflictError(t('그새 본문이 바뀌어 옮기지 않았습니다. 노트를 다시 읽어 주세요', 'Not moved: the text changed meanwhile. Read the note again'), note.body)
-  const topics = [asked.topic, ...row.topics.filter((x) => x !== asked.topic)]
+  // 「옮기기」와 같은 창에서 누르므로 주제도 같게 바꾼다: 주 주제가 바뀌고 나머지는 남는다 (noteMove.ts groupPlan)
+  const topics = [asked.topic, ...row.topics.slice(1).filter((x) => x !== asked.topic)]
   const from = row.file
   const { result: next, writes } = collectWrites(() => writeNoteHead(wb, row.file, { topics, review: 'ok' }, row.hash))
   return { from, moved: { file: next.file, title: next.title, undo: undoOfWrites(changesOf(writes) ?? [], { rid, doc: from }, next.title) } }

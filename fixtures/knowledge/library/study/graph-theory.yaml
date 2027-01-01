@@ -60,6 +60,7 @@ chapters:
     concepts:
       - id: discharging-method
         done: true
+      - kempe-swap
       - kempe-chain
       - four-color-theorem
     do:

@@ -32,6 +32,9 @@
 .mv-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
 .mv-line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .mv-line .muted { flex: none; margin-left: auto; font-size: var(--fs-xs); }
+/* 노트를 여럿 고르는 오른쪽 칸 (MoveNotes.tsx): 칸이 스스로 구르므로 목록은 구르지 않는다 */
+.mv-notes { flex: none; max-height: none; }
+.mv-all { align-self: flex-start; }
 /* 주제 옮기기 창 (12/29, MoveTopic.tsx) */
 .mv-stop-t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 까닭이 긴 노트는 이름 아래에 적는다 */

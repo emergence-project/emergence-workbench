@@ -22,7 +22,7 @@ type TopicText = Required<Pick<Save, 'title' | 'summary' | 'refs' | 'read' | 'do
 const F = {
   kind: t('종류', 'Kind'), summary: t('한 줄 설명', 'Description'), date: t('끝낼 날', 'Finish by'), dueName: t('그날의 이름', 'Name of that day'),
   ref: t('참고 자료', 'Reference'), read: t('읽을 것', 'Reading'), todo: t('할 일', 'To do'),
-  group: t('과목', 'Part'), state: t('상태', 'State'), goal: t('학습 목표', 'Goal'), concept: t('개념노트', 'Concept note'),
+  group: t('과목', 'Part'), state: t('상태', 'State'), goal: t('학습 목표', 'Goal'), concept: t('노트', 'Note'),
 }
 const LISTS = [F.ref, F.read, F.todo, F.goal, F.concept]
 /** 줄 안의 칸 사이. 값 안의 |는 \|로 적는다 */

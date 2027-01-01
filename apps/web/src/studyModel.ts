@@ -1,4 +1,4 @@
-import { conceptFileNameOf, conceptIdOfFile, studyOutput, type StudyAboutKey } from '@rw/core'
+import { conceptFileNameOf, conceptIdOfFile, studyOutput, type ChapterPlace, type StudyAboutKey } from '@rw/core'
 import type { StudyDraft, StudyDraftChapter } from '@rw/core/contract/studyCard'
 import type { StudyBook, StudyBookRow, StudyChapter, StudyRead, StudyState } from './api'
 import { monthDay } from './format'
@@ -79,9 +79,17 @@ export const chapterName = (title: string, no: number) => (/^\d+\s*(?:[.)]|주|�
 /** 장을 가리키는 짧은 말: 「5장」, 과목이 둘 이상이면 「1과목 5장」 */
 export function chapterTag(groups: Group[], at: number): string {
   const gi = groups.findIndex((g) => g.chapters.some((x) => x.at === at)), x = groups[gi]?.chapters.find((y) => y.at === at)
-  if (!x) return ''
-  return groups.length > 1 ? t(`${gi + 1}과목 ${x.no}장`, `Part ${gi + 1}, ch. ${x.no}`) : t(`${x.no}장`, `Ch. ${x.no}`)
+  return x ? placeTag({ no: x.no, ...(groups.length > 1 && { part: gi + 1 }) }) : ''
 }
+export const placeTag = ({ no, part }: ChapterPlace) => (part ? t(`${part}과목 ${no}장`, `Part ${part}, ch. ${no}`) : t(`${no}장`, `Ch. ${no}`))
+
+/** 장에 이을 수 있는 노트: 지식의 목록에 없는 이 주제의 공부 노트도 (명세 175) */
+export interface NoteName { id: string; title: string; studying?: true }
+export function withOwn(b: StudyBook, listed: NoteName[]): NoteName[] {
+  const own = [...b.chapters.flatMap((c) => c.concepts.filter((n) => n.studying)), ...(b.loose ?? [])]
+  return [...listed, ...new Map(own.map(({ id, title }) => [id, { id, title, studying: true as const }])).values()]
+}
+export const polishSay = (n: number | undefined) => (n ? t(`다듬는 중 ${n}`, `${n} being polished`) : '')
 
 /** 읽을 것 · 할 일 하나와 그것이 적힌 곳. chapter가 null이면 딸린 장이 없는 항목 */
 export interface Item<T> { x: T; chapter: number | null; index: number }

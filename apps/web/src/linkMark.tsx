@@ -6,10 +6,12 @@ import { Icon } from './icons'
  * 기호는 갈 화면의 것(작업 화면 탭의 기호와 같게): 피드백 · 에이전트 대화 · 저장소 파일 · 원고 · 개념노트 · 문헌노트 · 지시 · 기록 · 흐름 · 그 밖의 앱 화면(→).
  */
 export type LinkMarkKind = 'feedback' | 'agent' | 'file' | 'manuscript' | 'concept' | 'paper' | 'task' | 'records' | 'flow' | 'study' | 'screen'
+  /** 공부에서 다듬는 노트 (명세 175) */
+  | 'draft'
 
 const MARK: Record<LinkMarkKind, ReactElement> = {
   feedback: Icon.feedback, agent: Icon.spark, file: Icon.pdf, manuscript: Icon.manuscript, concept: Icon.concept, paper: Icon.paper,
-  task: Icon.task, records: Icon.comment, flow: Icon.branch, study: Icon.study, screen: Icon.goto,
+  task: Icon.task, records: Icon.comment, flow: Icon.branch, study: Icon.study, screen: Icon.goto, draft: Icon.pencil,
 }
 
 /**
@@ -20,7 +22,7 @@ const MARK: Record<LinkMarkKind, ReactElement> = {
 export type LinkFamily = 'talk' | 'research' | 'work' | 'plain'
 const FAMILY: Record<LinkMarkKind, LinkFamily> = {
   agent: 'talk', feedback: 'talk', file: 'research', manuscript: 'research', concept: 'research', paper: 'research', study: 'research',
-  task: 'work', records: 'work', flow: 'work', screen: 'plain',
+  task: 'work', records: 'work', flow: 'work', screen: 'plain', draft: 'plain',
 }
 export const linkFamily = (kind: LinkMarkKind): LinkFamily => FAMILY[kind]
 /** 앱 안 링크 칩의 class (styles/parts/link-chip.css) */

@@ -178,6 +178,9 @@ export const DEFAULT_SCREENS = [
   // 에이전트와 정하는 새 주제의 초안과 목차 조율 (명세 181 PR 2, study-asks.mjs가 안을 넣는다)
   ['study-draft', '#/library/study/_new/{done}', '이대로 만들기'],
   ['study-adjust', '#/library/study/graph-theory/outline', '제안 적용'],
+  // 공부 노트 (명세 175): 공부 안에서 연 노트, 분류를 고른 「노트 옮기기」 창. 다듬는 중인 노트가 든 장은 위의 study
+  ['study-note', '#/library/study/graph-theory/note/kempe-swap', '[data-ui="공부 노트 표시"]'],
+  ['study-note-move', '#/library/study/graph-theory/note/kempe-swap', '[data-ui="노트 옮기기 확인"]:not([disabled])', ['[data-ui="개념노트"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"][data-ui-item^="s:"]']],
   // 에이전트 고침 검토 (10/8): 예제 연구노트에 고침을 넣고 찍은 뒤 되돌린다 (agent-edits.mjs)
   // 노트마다 모은 제안 (12/28 시안, 명세 156 PR 4): 펼친 노트의 전체 글과 바뀐 곳
   ['review', '#/r/{rid}/edits', '바뀌지 않은 글'],
@@ -983,10 +986,11 @@ export const DEFAULT_SCREENS = [
   // 확인한 노트를 운영 문서로 (명세 158 PR 3): 없어지는 ✓와 끊기는 링크를 먼저 보인다
   ['note-to-operations', '#/r/{rid}/w/workbench%2Ftopics%2Fcoloring%2Fedge-bound%2Fnote.md', '[data-ui="옮기면 바뀌는 것"] .mv-sec', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 운영 폴더"][data-ui-item=""]']],
   ['task-note-move', '#/r/{rid}/w/{doc:note}', '[data-ui="옮기면 바뀌는 것"]', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"]:not([disabled])']],
-  // 정본으로 옮기기 (명세 156 PR 3): 노트의 ⋯, 노트 하나의 창, 여럿 고르는 창(둘을 고름), 후보 카드(노트 위 · 대화)
-  ['canon-menu', '#/r/{rid}/w/{doc:note}', '정본으로 옮기기', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]']],
-  ['canon-one', '#/r/{rid}/w/{doc:note}', '[data-ui="정본으로 옮기기 창"] [data-ui="받을 주제"]:not([disabled])', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '정본으로 옮기기']],
-  ['canon-many', '#/r/{rid}/k/{doc:judge}', '[data-ui="받을 주제"]:not([disabled])', ['여럿 골라 정본으로 옮기기', '[data-ui="옮길 노트 목록"] li:first-child label']],
+  // 정본으로 옮기기 (명세 156 PR 3, 12/29에 「노트 옮기기」 창 하나로): 노트의 ⋯, 주제를 골라 「옮기고 확인함」이 보이는 창, 「읽을 글」에서 연 창, 여럿 고르는 창(둘을 고름), 후보 카드(노트 위 · 대화)
+  ['canon-menu', '#/r/{rid}/w/{doc:note}', '노트 옮기기', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]']],
+  ['canon-one', '#/r/{rid}/w/{doc:note}', '[data-ui="옮기고 확인함"]:enabled', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"][data-ui-item$=":kempe"]:not([disabled])']],
+  ['canon-reading', '#/r/{rid}/k/{doc:judge}', '[data-ui="옮기고 확인함"]:enabled', ['정본으로 옮기기', '[data-ui="옮길 곳"]:not([disabled])']],
+  ['canon-many', '#/r/{rid}/k/{doc:judge}', '[data-ui="옮기고 확인함"]:enabled', ['여럿 골라 정본으로 옮기기', '[data-ui="옮길 노트 목록"] li:first-child label', '[data-ui="옮길 곳"]:not([disabled])']],
   ['canon-card-note', '#/r/{rid}/w/{doc:note}', '정본 후보 카드'],
   ['canon-card', '#/agent/{doc:chat}', '정본 후보 카드'],
   // 수정 검토의 노트들 아래: 정본 후보가 있는 작업 한 줄을 펼친 모습
@@ -1059,6 +1063,8 @@ export const PHONE_SCREENS = [
   ['phone-study-topic', '#/library/study/graph-theory', '공부 목차'],
   ['phone-study-chapter', '#/library/study/graph-theory/3', '장 노트'],
   ['phone-study-draft', '#/library/study/_new/{done}', '이대로 만들기'],
+  ['phone-study-note', '#/library/study/graph-theory/note/kempe-swap', '공부 노트 표시'],
+  ['phone-study-note-move', '#/library/study/graph-theory/note/kempe-swap', '노트 옮기기 확인', ['[data-ui="폰 더 보기"]', '[data-ui="노트 옮기기"]', '[data-ui="옮길 곳"][data-ui-item^="s:"]']],
   ['phone-settings', '#/settings', '폰 설정 목록'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
   ['phone-turns', '#/turns', '내 차례'],

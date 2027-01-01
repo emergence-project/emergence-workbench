@@ -2,8 +2,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isTaskNote } from '@rw/core'
 import { useEffect, useState } from 'react'
 import { notesApi, type NoteRow } from './api'
-import { CANON_MOVE, CanonDialog, canMoveToCanon } from './CanonDialog'
+import { CANON_MOVE, canMoveToCanon } from './canon'
 import { t } from './i18n'
+import { MoveNoteDialog } from './MoveNote'
+import { MoveNotesDialog } from './MoveNotes'
 import { historyKey, setNoteHistory, useCommits } from './NoteHistory'
 import { noteKindLabel } from './noteKinds'
 import { cardDay } from './parts/cardParts'
@@ -25,13 +27,14 @@ export const readingOf = (notes: NoteRow[], task: string) => notes.filter((n) =>
 /** 작업 화면의 「읽을 글」. 딸린 노트가 없으면 절도 없다 */
 export function TaskReading({ rid, task }: { rid: string; task: string }) {
   const rows = readingOf(useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() }).data ?? [], task)
-  const [canon, setCanon] = useState<{ notes: NoteRow[]; many: boolean } | null>(null)
+  const [canon, setCanon] = useState<NoteRow | 'many' | null>(null)
+  const name = useTasks(rid).tasks.find((x) => x.id === task)?.title ?? task
   if (!rows.length) return null
   const free = rows.filter(canMoveToCanon)
   return (
     <section className="td-sec" data-ui="읽을 글">
       <SecHead ui="절 머리"><h2>{t('읽을 글', 'Reading')}</h2><span className="count">{rows.length}</span>
-        {free.length > 1 && <TextButton muted type="button" className="td-end" data-ui="여럿 골라 정본으로 옮기기" data-tip={t('여러 노트를 골라 한 번에 옮깁니다', 'Pick several notes and move them at once')} onClick={() => setCanon({ notes: rows, many: true })}>{t('골라서 정본으로 옮기기…', 'Pick notes for the canon…')}</TextButton>}</SecHead>
+        {free.length > 1 && <TextButton muted type="button" className="td-end" data-ui="여럿 골라 정본으로 옮기기" data-tip={t('여러 노트를 골라 한 번에 옮깁니다', 'Pick several notes and move them at once')} onClick={() => setCanon('many')}>{t('골라서 정본으로 옮기기…', 'Pick notes for the canon…')}</TextButton>}</SecHead>
       <ul className="td-read">
         {rows.map((n) => (
           <li key={n.file} className="td-line" data-ui="읽을 글 줄" data-ui-item={n.title}>
@@ -39,11 +42,12 @@ export function TaskReading({ rid, task }: { rid: string; task: string }) {
             {n.review && <ReviewIcon review={n.review} />}
             {n.kind && <Tag>{noteKindLabel(n.kind)}</Tag>}
             <span className="muted">{cardDay(new Date(n.mtime).toLocaleDateString('sv'))}</span>
-            {canMoveToCanon(n) && <TextButton muted type="button" className="td-end" data-ui="정본으로 옮기기" onClick={() => setCanon({ notes: [n], many: false })}>{CANON_MOVE()}</TextButton>}
+            {canMoveToCanon(n) && <TextButton muted type="button" className="td-end" data-ui="정본으로 옮기기" onClick={() => setCanon(n)}>{CANON_MOVE()}</TextButton>}
           </li>
         ))}
       </ul>
-      {canon && <CanonDialog rid={rid} notes={canon.notes} many={canon.many} onClose={() => setCanon(null)} />}
+      {canon === 'many' ? <MoveNotesDialog rid={rid} notes={rows} from={name} onClose={() => setCanon(null)} />
+        : canon && <MoveNoteDialog rid={rid} canon note={{ doc: canon.file, title: canon.title }} onClose={() => setCanon(null)} onMoved={() => {}} onUndone={() => {}} />}
     </section>
   )
 }

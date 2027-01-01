@@ -45,9 +45,10 @@ mcp: [project_status, overview]
 - 결과 판정은 내 차례인 작업을 셋까지 보입니다(12/23). 사유마다 주장 수가 붙고, 제목 옆 주황 수는 왼쪽 목차의 「작업」과 같은 셈입니다. 줄을 누르면 그 작업으로 가고, 판정은 그 작업에서 합니다. 「n개 더 보기 ›」는 작업 목록을 「내 차례」로 엽니다.
 - 배치를 저장한 사용자에게 새 위젯을 더할 때, 결과 판정은 소개를 밀지 않습니다. 기본 자리가 소개와 겹치면 소개 바로 아래에 전체 폭으로 놓습니다. 저장한 위젯의 크기는 그대로입니다.
 - 더할 수 있는 위젯은 기록(답할 것 · 최근 기록), 흐름(흐름 기능이 켜져 있을 때), 수정 검토, 작업물입니다. 위젯은 크기에 맞춰 보이는 양을 바꾸고, 다 못 보인 것은 「n개 더 보기」로 펼칩니다. 편 뒤 목록이 줄어 칸에 다 들어가면 저절로 접힙니다(12/7, 주제 · 노트도).
-  - 주제 · 노트 카드는 한 줄도 위젯 높이에 다 들어가지 않으면 카드 높이를 줄입니다. 카드 아래에 늘 위젯 여백이 남습니다(12/30).
+  - 노트 카드는 한 줄도 위젯 높이에 다 들어가지 않으면 카드 높이를 줄입니다. 카드 아래에 늘 위젯 여백이 남습니다(12/30).
 - 소개 위젯은 프로젝트 설명을 여섯 줄까지 보이고 「더 보기」로 폅니다(12/23). 설명이 길면 위젯이 그만큼 늘어 아래 위젯을 밉니다. 제목을 누르면 프로젝트 정보로 갑니다.
 - 주제 위젯은 주제 카드를 최근 작업 · 상태 · 이름 차례로 놓습니다. 카드를 누르면 주제 화면이 열리고, ☆로 즐겨찾기합니다. 보기는 카드 · 목록 둘입니다(12/6). 머리줄 ＋(주제 만들기)는 이름만 받아 주제를 만들고 주제 수정 창을 엽니다. 주제가 없는 노트가 있으면 「주제 없는 노트」로 그 묶음을 엽니다.
+  - 주제 카드는 프로젝트 카드와 같은 가로 카드입니다(2027-01-01). 왼쪽은 색 칸(그림 · 카드 미리보기 글), 오른쪽은 제목 · 설명 두 줄 · 상태별 노트 수 · 최근 날짜 · 노트 성격 태그입니다. 태그가 다 들어가지 않으면 나머지를 「+n」으로 보입니다.
 - 노트 위젯은 최근 손댄 노트를 노트 카드로 보입니다. 정렬은 최신순 · 이름이고, 기간(오늘 · 이번 주(월요일부터) · 이번 달 · 전체), 보이는 양(크기에 맞춤 · 6 · 12), 보기(카드 · 목록)를 위젯마다 고릅니다(12/5). 머리줄 ＋(노트 만들기)로 만든 노트는 「주제 없는 노트」에 들어갑니다. 지운 노트는 15일 보관하고, 「지운 노트」에서 되살립니다. 「지운 노트」를 펴면 위젯 안에서 내려 마지막 줄의 「복원」까지 누를 수 있습니다(12/7).
 ### 목적
 - 프로젝트를 열었을 때 지금 무엇이 있고 무엇을 볼 차례인지 한 화면에서 알고 싶습니다.
@@ -90,6 +91,10 @@ mcp: [project_status, overview]
   - 까닭: 홈과 현황판의 틀 · 제목 크기 · 단추 자리가 달랐다.
   - 다시 볼 때: 라이브러리 첫 화면의 위젯도 이 틀로 옮길 때. 제목을 눌러 여는 것을 사용자가 찾지 못할 때.
   - 출처: 사용자 결정 (12/28, 「프로젝트의 홈 페이지 디자인도 통일하자」)
+- **주제 카드를 세로 카드에서 프로젝트 카드와 같은 가로 카드로 바꾼다. 설명은 두 줄, 노트 성격은 맨 아래 줄의 태그로 보인다.** (2027-01-01)
+  - 까닭: 세로 카드는 좁아서 제목과 설명을 읽기 어려웠다.
+  - 다시 볼 때: 색 칸이 좁아 카드 미리보기의 글이나 수식을 읽지 못하는 것이 불편할 때.
+  - 출처: 사용자 피드백 2027-01-01 09:39 「주제도 프로젝트카드와 동일한 디자인으로 하자」
 
 <!-- en -->
 - The dashboard is the default screen shown when no tab is open. It is not a separate tab.
@@ -105,9 +110,10 @@ mcp: [project_status, overview]
 - Results to judge shows up to three tasks that are the user's turn (12/23). Each reason carries its number of claims, and the orange count next to the title is the same count as "Tasks" in the left contents. Click a row to open that task; the user judges there. "n more ›" opens the task list on "Your turn".
 - When a new widget joins a saved layout, Results to judge does not push the intro down. If its default place touches the intro, it takes one full-width row right under it. Saved widgets keep their size.
 - Widgets the user can add are Records (to answer · recent records), Flows (when the Flow feature is on), Edit review and Outputs. Widgets show as much as their size allows, and what does not fit opens with "Show n more". Once the list shrinks and fits again, it folds back by itself (12/7, Topics and Notes too).
-  - When not even one row of topic or note cards fits the widget height, the cards get shorter. The widget's margin always stays below the cards (12/30).
+  - When not even one row of note cards fits the widget height, the cards get shorter. The widget's margin always stays below the cards (12/30).
 - The intro widget shows up to six lines of the project description and opens the rest with "Show more" (12/23). With a long description the widget grows and pushes the widgets below. Clicking the title opens Project info.
 - The Topics widget puts topic cards in order of recent work, status or name. Click a card to open the topic screen, and star it with ☆. The view is Cards or List (12/6). ＋ (New topic) in the header takes just a name, creates the topic and opens the Edit topic dialog. If there are notes without a topic, "Notes without a topic" opens that group.
+  - A topic card is a horizontal card like the project card (2027-01-01). The left is a color area (image, card preview text). The right has the title, two lines of description, note counts by status, the last date and the note kind tags. Tags that do not fit show as "+n".
 - The Notes widget shows recently touched notes as note cards. The sort is Newest or Name, and for each widget the user chooses the period (Today · This week (from Monday) · This month · All), the amount (Fit to size · 6 · 12) and the view (Cards · List) (12/5). A note made with ＋ (New note) in the header goes into "Notes without a topic". Deleted notes are kept for 15 days, and the user restores them from "Deleted notes". Opening "Deleted notes" lets the user scroll inside the widget down to the last "Restore" (12/7).
 ### Purpose
 - When the user opens a project, the user wants to know on one screen what is in it and what the user needs to look at.
@@ -150,3 +156,7 @@ mcp: [project_status, overview]
   - Why: Home and the dashboard had different frames, title sizes and button places.
   - Revisit when: the widgets of the library homes move to this frame, or the user does not find that the title opens the list.
   - Source: the user's decision (12/28, "let's unify the design of the project home page too")
+- **Change the topic card from a vertical card to a horizontal card like the project card. It shows two lines of description, and the note kinds as tags in the bottom row.** (2027-01-01)
+  - Why: the vertical card was narrow, so the title and description were hard to read.
+  - Revisit when: the narrow color area makes the card preview text or math too hard to read.
+  - Source: the user's feedback 2027-01-01 09:39 "let's give topics the same design as the project card"

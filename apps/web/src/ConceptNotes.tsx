@@ -51,6 +51,7 @@ import { scrollToSection, sectionOf } from './conceptSection'
 import { useConceptRender } from './conceptRender'
 import { readingAt, readingBox } from './recordMarks'
 import { LibrarySide } from './LibrarySide'
+import { noteRoute, StudyNoteMark, useStudyAddress } from './studyNote'
 import { SideLabel, SideRow } from './parts/SideRow'
 import type { MoreItem } from './parts/MoreMenu'
 
@@ -208,8 +209,10 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
  */
 const CONCEPT_SLOTS: RightMode[] = ['info', ...NOTE_VIEWS, 'records', 'agent']
 
-export function ConceptNoteView({ id, info, rid, project, side = 'inline', rightOpen = true, tocOwner = null, onChanged, onSaved }: {
+export function ConceptNoteView({ id, study, info, rid, project, side = 'inline', rightOpen = true, tocOwner = null, onChanged, onSaved }: {
   id: string; info: LibraryInfo | null; rid?: string; project?: string
+  /** 이 공부 안에서 열었다 (명세 175) */
+  study?: string
   /** 정보 · 기록을 어디에: 노트 오른쪽의 오른쪽 사이드바(inline, 지식 화면), 또는 앱의 오른쪽 사이드바(external, 프로젝트 탭) */
   side?: 'inline' | 'external'
   /** 지식 화면에서 오른쪽 사이드바를 열었는지 (상단바 단추) */
@@ -253,7 +256,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     if (!loaded || editing) return
     const toSection = () => {
       const r = parseRoute(location.hash)
-      const sec = (r.page === 'concept' && r.id === id) || (r.page === 'library' && r.topic === id) ? r.section : undefined
+      const sec = (r.page === 'concept' && r.id === id) || (r.page === 'library' && r.topic === id) || (r.page === 'study' && r.note === id) ? r.section : undefined
       if (!sec || sectionDone.current === `${id}#${sec}`) return
       sectionDone.current = `${id}#${sec}`
       requestAnimationFrame(() => { if (bodyEl.current) scrollToSection(bodyEl.current, sec) })
@@ -264,6 +267,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     window.addEventListener(ROUTE_AGAIN, again)
     return () => { window.removeEventListener('hashchange', again); window.removeEventListener(ROUTE_AGAIN, again) }
   }, [id, loaded, editing])
+  useStudyAddress(id, study, note?.meta.studyNote, !rid && loaded)
   const render = useConceptRender()
   // 사이드바를 닫아 두어도 오른쪽 레일이 이 화면의 칸(정보 · 기록 · 에이전트)을 보인다
   const exts = usePluginRailModes(side === 'inline')
@@ -329,8 +333,8 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const tools = useDocTools({ rid: LIBRARY_RID, doc: note ? id : null, stamp: note?.hash, onSaved,
     onChanged: () => { onChanged(); void reload() },
     beforeRemove: edit.finishForDelete,
-    onGone: () => (rid ? noteGone(rid, { k: 'concept', id }) : go({ page: 'library' })),
-    onBack: (doc) => go(rid ? { page: 'concept', rid, id: doc } : { page: 'library', topic: doc }) })
+    onGone: () => (rid ? noteGone(rid, { k: 'concept', id }) : go(study ? { page: 'study', book: study } : { page: 'library' })),
+    onBack: (doc) => go(rid ? { page: 'concept', rid, id: doc } : noteRoute(doc, study)) })
   // 고치기를 마치면 읽던 스크롤 자리로 (정보 칸을 연 배치는 스크롤하던 본문 칸이 새로 그려진다)
   const readTop = useRef(0)
   useLayoutEffect(() => {
@@ -401,7 +405,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     const target = link?.replace(/#.*$/, '').split('/').pop()
     const section = sectionOf(link)
     // [[#절]]은 이 노트 안의 절로 (명세 83)
-    if (!target) { if (section) go(rid ? { page: 'concept', rid, id, section } : { page: 'library', topic: id, section }); return }
+    if (!target) { if (section) go(rid ? { page: 'concept', rid, id, section } : noteRoute(id, study, section)); return }
     // 개념노트는 색인에서 찾고, 없으면 아직 옮기지 않은 Study 노트에서 (Study 노트는 지식 화면에만 있다). [[노트#절]]은 그 절로 (명세 83)
     void conceptsApi.resolve(target).then((r) => {
       if (r) return go(rid ? { page: 'concept', rid, id: r.id, ...(section && { section }) } : { page: 'library', topic: r.id, ...(section && { section }) })
@@ -429,7 +433,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const doc: DocState = { note, onSubjects: setSubjects, onShared: (on) => void setShared(on), busy: busy || editing || tools.busy, onReview: (c) => void tools.setReview(c), onLock: (on: boolean) => void tools.setLocked(on),
     summary: tools.doc?.summary, onSummary: tools.setSummary }
   // 머리줄 상태 칸: 확인 표시와 잠김 (프로젝트 노트와 같은 부품, 명세 70 ④)
-  const status = <><ReviewMark review={note.checked} />{tools.lockTag}</>
+  const status = <>{m.studyNote ? <StudyNoteMark id={id} study={m.studyNote} /> : <ReviewMark review={note.checked} />}{tools.lockTag}</>
   const shownBody = dropNoteTitle(note.body, m.title)
   return (
     <NoteScreen ui="개념노트" className={`cn-doc${side === 'inline' && rightOpen ? ' cn-with-side' : ''}`} notice={notice} onCloseNotice={() => setNotice(null)}
@@ -469,6 +473,11 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       </div>
     </NoteScreen>
   )
+}
+
+/** 공부 안에서 연 공부 노트 (명세 175) */
+export function StudyNotePage(p: Pick<Parameters<typeof ConceptNoteView>[0], 'id' | 'study' | 'info' | 'rightOpen' | 'onChanged' | 'onSaved'>) {
+  return <main className="kn-page" data-ui="공부"><section className="lib-view" data-ui="공부 노트"><ConceptNoteView {...p} tocOwner={`knowledge/${p.id}`} /></section></main>
 }
 
 /** 오른쪽 레일 · 상단바 단추를 방금 눌렀는가 (화면을 처음 열 때는 내리지 않으려고). 키보드로 누른 단추(Enter · Space)도 click으로 온다 */
