@@ -87,7 +87,7 @@ export function StudyAnswer(props: StudyAnswerProps) {
 /** 고르기 · 여러 개 고르기 · O/X: 번호 붙은 줄 */
 function ChoiceRows({ p, mine, shown, busy, draft, onPick }: StudyAnswerProps) {
   const done = mine !== undefined, many = kindOfStudy(p) === 'many', now = (done ? mine : draft).split(',')
-  const rows = p.kind === 'ox' ? OX.map(([v, name]) => ({ v: v as string, name: name as string })) : (p.choices ?? []).map((name, i) => ({ v: String(i + 1), name }))
+  const rows: { v: string; name: string }[] = p.kind === 'ox' ? OX.map(([v, name]) => ({ v, name })) : (p.choices ?? []).map((name, i) => ({ v: String(i + 1), name }))
   const answers = p.answer.split(',')
   return <div className="kcard-opts ac-choices st-rows" role="group" aria-label={t('선택지', 'Choices')} data-ui="문제 선택지 상자">{rows.map(({ v, name }) => {
     const on = now.includes(v), ans = done && shown && answers.includes(v)
