@@ -13,15 +13,13 @@ summary: "대화 백업에서 빠지던 글과 카드의 답을 채우고, 비�
 앱은 이미 한 시간마다 대화의 글을 비공개 개인 저장소에 올리고, 다른 컴퓨터는 그것을 보관함에서 읽는다. 그러나 긴 대화의 앞부분과 카드의 답이 빠지고, 비밀 값을 가리지 않는다. 새 컴퓨터의 이름이 옛 컴퓨터와 같으면 빈 목록이 백업을 덮는다. 맥이 망가지면 빠진 글은 되찾지 못하고, 고칠 때까지 비밀 값이 가려지지 않은 채 올라간다.
 
 ## 3. 변경
-- 지금처럼 한 시간마다, 바뀐 대화만 올린다. 보관한 대화도 올린다.
-- 긴 대화의 앞부분과, 물음 · 계획 · 시안 카드에 사용자가 한 답을 더 올린다.
-- 대화에 붙인 그림과 파일 가운데 10MB 이하인 것을 올린다. 더 큰 것은 이름만 남긴다. 첫 PR에는 넣지 않는다.
-- 올리기 전에 열쇠 · 토큰 · 달력 주소를 가린다. 이 컴퓨터의 대화 원본은 바꾸지 않는다.
-- 이 컴퓨터에 대화가 없다는 이유로 백업에서 지우지 않는다. 사용자가 지운 대화도 백업에 남기고 목록에서만 숨긴다. 지운 대화는 백업에서도 빠진다는 2026-11-20 결정을 바꾼다.
-- 95MB가 넘는 대화는 올리지 않고 이름을 알린다.
-- 설정 › 저장 공간에 백업한 대화의 수와 크기, 백업 저장소의 크기를 보인다. 백업 화면은 그대로 둔다.
-- 새 컴퓨터는 이름이 같아도 백업한 대화를 보관함에 보인다. 읽기와 이어 가기는 지금 있는 「이 컴퓨터에서 이어 하기」를 쓴다. 에이전트는 앞 대화의 마지막 12,000자만 받는다.
-- 새 컴퓨터에 중앙이 아직 없을 때만 옛 중앙을 이어 가고, 작업 목록도 가져온다.
+- 지금처럼 한 시간마다, 바뀐 대화만 올린다. 보관한 대화, 긴 대화의 앞부분, 물음 · 계획 · 시안 카드에 사용자가 한 답도 올린다.
+- 대화에 붙인 그림과 파일은 10MB 이하만 올리고, 더 큰 것은 이름만 남긴다. 입력란에 붙인 그림은 앞으로 저장해 대화에 보인다.
+- 올리기 전에 글의 열쇠 · 토큰 · 달력 주소를 가린다. 이 컴퓨터의 대화 원본은 바꾸지 않는다.
+- 사용자가 지운 대화도 백업에 남기고 목록에서만 숨긴다. 지운 대화는 백업에서도 빠진다는 2026-11-20 결정을 바꾼다. 이 컴퓨터에 대화가 없다는 이유로도 지우지 않는다.
+- 설정 › 저장 공간에 백업한 대화의 수와 크기, 백업 저장소의 크기, 95MB가 넘어 올리지 않은 대화의 이름을 보인다.
+- 새 컴퓨터는 이름이 같아도 백업한 대화를 보관함에서 읽고 「이 컴퓨터에서 이어 하기」로 이어 간다. 이어 간 에이전트는 앞 대화의 마지막 12,000자만 받는다.
+- 이어 갈 때 작업 목록도 가져온다. 새 컴퓨터에 중앙이 이미 있으면 옛 중앙은 이어 가지 못하고 읽기만 한다.
 - 설치용 앱도 같은 백업을 쓴다. 대화가 올라간다는 것을 계정 동기화 줄에 적는다.
 
 ## 4. 정할 것
@@ -31,9 +29,8 @@ summary: "대화 백업에서 빠지던 글과 카드의 답을 채우고, 비�
 - Q4. 카드의 답도 넣기 (2027-01-01)
 
 ## 5. 위험
-- 가리기는 정해진 꼴만 알아본다. 말로 적은 비밀번호나 처음 보는 꼴의 열쇠는 그대로 올라간다.
-- 전에 올린 글은 가리지 않은 채 git 이력에 남는다. 이력은 지워도 남고 계속 커진다.
-- 붙인 그림과 파일은 이력을 글보다 빨리 키운다. 그 안에 찍힌 비밀 값은 가리지 못한다.
+- 가리기는 글의 정해진 꼴만 알아본다. 말로 적은 비밀번호, 처음 보는 꼴의 열쇠, 그림과 파일 안의 비밀 값은 그대로 올라간다.
+- 한번 올린 것은 지워도 git 이력에 남고, 이력은 계속 커진다. 그림과 파일은 더 빨리 키운다. 전에 올린 글은 가리지 않은 채 남아 있다.
 - 동기화와 비밀 값을 다루므로, 합치기 전에 다른 에이전트가 검토한다.
 
 ## 6. 확인할 것
@@ -49,7 +46,7 @@ summary: "대화 백업에서 빠지던 글과 카드의 답을 채우고, 비�
 PR 1을 먼저 한다. 비밀 값이 지금도 가려지지 않고 올라가고, 맥이 망가지면 올리지 않은 글은 되찾지 못하기 때문이다. 되찾기 화면은 이미 있어 PR 1에 넣지 않는다. 나머지는 급하지 않다. 올린 글이 있으면 나중에도 할 수 있다.
 
 ### PR 1
-- 화면은 사용자가 시안 카드에서 정했다(2027-01-01). 처음 시안은 마지막 백업 줄이었고, 사용자가 「백업에서는 설정만 관리하고, 저장공간에서 보는게 어때?」라고 해 저장 공간의 「GitHub에 백업한 것」으로 바꿨다.
+- 화면은 사용자가 시안 카드에서 정했다(2027-01-01). 처음 시안은 마지막 백업 줄이었고, 사용자가 「백업에서는 설정만 관리하고, 저장공간에서 보는게 어때?」라고 해 저장 공간의 「GitHub에 백업한 것」으로 바꿨다. 백업 화면은 그대로 둔다.
 - 긴 대화의 앞부분은 대화 파일 옆에 따로 올린다. 옛 버전의 앱은 이 파일을 읽지 않고 지나친다.
 - 카드의 답은 「물음 → 답」의 글 한 줄로 올린다. 명령의 허락 카드, 도구 기록, 고친 내용은 지금처럼 올리지 않는다.
 - 가리기는 이미 있는 `maskSecrets`에서 열쇠를 가리는 부분을 글마다 쓴다. 달력 주소와 주소에 든 로그인을 더하고, 비공개 저장소이므로 이메일은 가리지 않는다.
@@ -71,6 +68,8 @@ PR 1을 먼저 한다. 비밀 값이 지금도 가려지지 않고 올라가고,
 - 10MB 이하만 대화 파일 옆에 한 번씩 올린다. 이미 올린 것은 다시 올리지 않는다.
 - PR 1은 글만 올리고, 저장 공간과 소개에 붙인 파일은 빠진다고 적는다. PR 5가 그 글을 함께 고친다.
 - 파일 속의 비밀 값은 가리지 못하므로, 그 사실을 `PRIVACY.md`에 적는다.
+- 중앙이 정함(2027-01-01): 입력란에 붙인 그림도 앞으로 저장해 백업하고 대화에 보인다. 지금은 이름만 남아 올릴 파일이 없다. 근거는 Q2의 답 「10MB 이하 파일도 올리기」와 C11의 「그림이 보인다」다. 화면은 사용자가 시안 카드에서 승인했다(2027-01-01). 이미 보낸 그림은 이름만 보인다.
+- 붙인 그림은 올린 사본에서 첨부 칸으로 적는다. 새 칸을 쓰면 옛 버전의 앱이 그 줄을 버린다.
 
 ### 되찾는 순서
 1. 새 컴퓨터에 앱을 깔고 GitHub에 로그인한다. 로그인은 옮겨지지 않는다.
@@ -105,10 +104,10 @@ PR 1을 먼저 한다. 비밀 값이 지금도 가려지지 않고 올라가고,
 ## 10. 건드릴 영역
 - PR 1: `apps/server/src/chatBackup.ts`(새 파일), `apps/server/src/agentShare.ts`, `apps/server/src/backup.ts`, `apps/server/src/backupCopy.ts`, `apps/server/src/personalRepo.ts`, `apps/server/src/accountSync.ts`(파일 한도 값을 옮김), `PRIVACY.md`, `apps/server/src/routes/backup.ts`, `apps/server/src/agentChats.ts`, `apps/server/src/agentChatsView.ts`, `apps/server/src/mcpCentralRead.ts`, `packages/core/src/contract/backup.ts`, `apps/web/src/StorageSettings.tsx`, `apps/web/src/queries.ts`, `apps/web/src/uiNames.en.json`, `scripts/shots/shots.mjs`
 - PR 2: `apps/server/src/agentShare.ts`, `apps/server/src/agentChatOlder.ts`, `apps/web/src/AgentForeign.tsx`
-- PR 3: `apps/server/src/agentShare.ts`, `apps/server/src/agentWorkChats.ts`
-- PR 4: `apps/web/src/AccountSyncRow.tsx`, `apps/web/src/uiNames.en.json`, 소개 `docs/about/settings/account-sync.md`
-- PR 5: `apps/server/src/chatBackup.ts`, `apps/server/src/agentShare.ts`, `apps/server/src/chatUploads.ts`, `apps/web/src/AgentForeign.tsx`, `apps/web/src/StorageSettings.tsx`, `PRIVACY.md`
-- 소개 `docs/about/settings/backup.md`, `docs/about/settings/storage.md`, `docs/about/agents/other-computers.md`, 저장 형식 `docs/repo-format.md`
+- PR 3: `apps/server/src/agentShare.ts`, `apps/server/src/agentWork.ts`
+- PR 4: `apps/web/src/AccountSyncRow.tsx`, 소개 `docs/about/settings/account-sync.md`
+- PR 5: `apps/server/src/chatBackup.ts`, `apps/server/src/agentShare.ts`, `apps/server/src/chatUploads.ts`, `apps/server/src/agentChatsBase.ts`, `apps/server/src/routes/agentChats.ts`, `packages/core/src/contract/agentChatsItems.ts`, `apps/web/src/appFiles.tsx`, `apps/web/src/AgentChatItems.tsx`, `apps/web/src/StorageSettings.tsx`, `apps/web/src/AccountSyncRow.tsx`, `apps/web/src/uiNames.en.json`, `PRIVACY.md`
+- 소개 `docs/about/settings/backup.md`, `docs/about/settings/storage.md`, `docs/about/agents/other-computers.md`, `docs/about/agents/chat-input.md`, 저장 형식 `docs/repo-format.md`
 
 앱의 고위험 목록에 든 파일과 잠긴 글은 고치지 않는다. 그래도 동기화와 비밀 값을 다루므로 고위험처럼 검토를 받는다. 목록의 파일을 고쳐야 하게 되면 멈추고 묻는다.
 
