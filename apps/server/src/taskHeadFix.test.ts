@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { judge, type PolicyCtx } from './agentPolicy.js'
-import { keepCopy, listCopies, restoreCopy } from './agentWriteCopies.js'
+import { keepCopy, restoreCopy } from './agentWriteCopies.js'
 import { parseTask } from './tasks.js'
 
 const BODY = '\n## 요약과 결론\n\n결론: 같다.  \n\n---\n\n## 근거\n\n표\n'
@@ -19,11 +19,13 @@ describe.skipIf(process.platform === 'win32')('깨진 작업 파일의 머리말
   const ctx = (o: Partial<PolicyCtx> = {}): PolicyCtx => ({ rid: 'p', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'project' }, repo, readable: [], claimedBy: () => undefined, sandboxed: yes, sandboxUp: yes, shut: () => [], ...o })
   const at = (f = FILE) => path.join(repo, f)
   const put = (text: string | Buffer, f = FILE) => fs.writeFileSync(at(f), text)
+  const git = (...args: string[]) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], { stdio: 'pipe' })
+  const commit = () => { git('add', '-f', FILE); git('commit', '-q', '--allow-empty', '-m', 'x') }
   const edit = (from: string, to: string, o: Partial<PolicyCtx> = {}, more: Record<string, unknown> = {}, tool = 'Edit') =>
     judge(ctx(o), tool, { file_path: at(), old_string: from, new_string: to, ...more })
   /** 허락하면 바꾼 뒤 앱이 읽은 작업 */
   const fixed = (before: string, from: string, to: string) => {
-    put(before)
+    put(before); commit()
     expect(edit(from, to)).toEqual({ kind: 'allow', claim: FILE })
     const after = before.replace(from, () => to)
     put(after)
@@ -134,7 +136,7 @@ describe.skipIf(process.platform === 'win32')('깨진 작업 파일의 머리말
       put('state: review\n', f)
       expect(judge(ctx(), 'Edit', { file_path: at(f), old_string: 'state: review', new_string: 'state: result' }), f).toMatchObject(closed)
     }
-    put(REVIEW)
+    put(REVIEW); commit()
     fs.symlinkSync('../workbench/tasks/2026-12-01-check.md', at('code/link.md'))
     expect(judge(ctx(), 'Edit', { file_path: at('code/link.md'), old_string: 'state: review', new_string: 'state: result' })).toMatchObject(closed)
     fs.linkSync(at(), at('code/hard.md'))
@@ -142,8 +144,8 @@ describe.skipIf(process.platform === 'win32')('깨진 작업 파일의 머리말
   })
 
   it('나머지 판정은 그대로 받는다: 읽기 전용 · 격리 밖 · 계획 승인 전 · 막힌 자리 · 다른 대화 · 묻기', () => {
-    put(REVIEW)
-    const go = (o: Partial<PolicyCtx>) => edit('state: review', 'state: result', o).kind
+    put(REVIEW); commit()
+    const go =(o: Partial<PolicyCtx>) => edit('state: review', 'state: result', o).kind
     expect([{}, { mode: 'auto' as const }].map(go)).toEqual(['allow', 'allow'])
     for (const o of [{ write: 'read' }, { sandboxed: () => false }, { mode: 'plan' }, { shut: () => [at()] }, { claimedBy: () => '다른 대화' }] as Partial<PolicyCtx>[]) expect(go(o)).toBe('deny')
     expect(go({ mode: 'ask' })).toBe('ask')
@@ -151,16 +153,51 @@ describe.skipIf(process.platform === 'win32')('깨진 작업 파일의 머리말
     expect(judge(ctx(), 'Bash', { command: `sed -i '' s/review/result/ ${FILE}` }).kind).toBe('deny')
   })
 
-  it('커밋에 없는 작업 파일은 사본으로 되살린다. 노트의 사본은 되살리지 않는다', async () => {
-    const store = path.join(tmp, 'store')
-    put(REVIEW)
+  it('마지막 커밋 그대로인 파일만 고친다: 고친 뒤 커밋하지 않은 것 · 색인에만 올린 것 · git에 없는 것 · 무시하는 것은 먼저 커밋하라고 거절한다', () => {
+    const why = { kind: 'deny', message: expect.stringContaining('Commit the file as it is first') }
+    const go = () => edit('state: review', 'state: result')
+    put(REVIEW); commit()
+    expect(go().kind).toBe('allow')
+    put(REVIEW.replace('결론: 같다.', '결론: 다르다.'))
+    expect(go()).toMatchObject(why)
+    git('add', FILE)
+    expect(go()).toMatchObject(why)
+    commit()
+    expect(go().kind).toBe('allow')
+    git('rm', '-q', '--cached', FILE); git('commit', '-q', '-m', 'x')
+    expect(go()).toMatchObject(why)
+    fs.writeFileSync(at('.gitignore'), 'workbench/\n')
+    try { expect(go()).toMatchObject(why) } finally { fs.rmSync(at('.gitignore')) }
+  })
+
+  it('작업 파일의 사본은 되살리지 않는다: 그 뒤에 사용자가 적은 판단을 덮지 않는다', async () => {
+    const store = path.join(tmp, 'store'), judged = front('title: 점검\ntask: 대조\nstate: done\njudged: [{ verdict: approve }]\n')
+    put(`${REVIEW}\n커밋하지 않은 글\n`)
     const copy = await keepCopy({ store, repo, file: FILE })
-    put('다른 글\n')
-    await restoreCopy({ store, repo, id: copy!.id })
-    expect(fs.readFileSync(at(), 'utf8')).toBe(REVIEW)
-    put('노트\n', 'workbench/notes/a/note.md')
-    const note = await keepCopy({ store, repo, file: 'workbench/notes/a/note.md' })
-    await expect(restoreCopy({ store, repo, id: note!.id })).rejects.toThrow()
-    expect(listCopies(store).length).toBeGreaterThan(1)
+    put(judged)
+    await expect(restoreCopy({ store, repo, id: copy!.id })).rejects.toThrow()
+    expect(fs.readFileSync(at(), 'utf8')).toBe(judged)
+  })
+
+  it('머리말이 풀리는 파일에서는 사용자의 값이 줄 나눔 · 빈칸 · 빈 값까지 같아야 한다', () => {
+    const lines = 'task: |\n  첫째 줄\n  둘째  줄\nend-condition: |\n  하나\n  둘\navoid: |\n  가\n  나\npriority:\nanswers: []\n'
+    const before = front(`title: 점검\nstate: review\n${lines}`), from = `state: review\n${lines}`, ok = from.replace('review', 'result')
+    expect(fixed(before, from, ok).state).toBe('result')
+    for (const [a, b] of [['task: |\n  첫째 줄\n  둘째  줄', 'task: 첫째 줄 둘째 줄'], ['둘째  줄', '둘째 줄'], ['end-condition: |\n  하나\n  둘', 'end-condition: 하나 둘'], ['avoid: |\n  가\n  나', 'avoid: 가 나'], ['priority:\n', ''], ['answers: []\n', '']] as const) {
+      expect(ok).toContain(a)
+      refused(before, from, ok.replace(a, b), "user's to set")
+    }
+    // 빈 칸도 사용자가 둔 것이다
+    refused(front('title: 점검\ntask: 대조\nend-condition: ""\nstate: review\n'), 'end-condition: ""\nstate: review', 'state: result', 'end-condition')
+  })
+
+  it('YAML이 깨져 적힌 글로 읽은 칸은 따옴표로 감싼 것만 같은 값으로 본다', () => {
+    const lines = 'task: 대조: 첫  줄\n  이은 줄\nend-condition: |\n  하나\n  둘\n', before = front(`title: 점검\n${lines}state: review\n`)
+    const from = `${lines}state: review`, ok = 'task: "대조: 첫  줄\n  이은 줄"\nend-condition: |\n  하나\n  둘\nstate: result'
+    expect(fixed(before, from, ok).task).toBe('대조: 첫  줄 이은 줄')
+    refused(before, from, ok.replace('첫  줄', '첫 줄'), 'task is')
+    refused(before, from, ok.replace('|\n  하나\n  둘', '하나 둘'), 'end-condition is')
+    // 빈 줄이 섞여 가려 읽지 못하면 막는다
+    refused(front('title: 점검\ntask: 대조: 첫 줄\n\n  다음 문단\nstate: review\n'), 'task: 대조: 첫 줄\n\n  다음 문단\nstate: review', 'task: "대조: 첫 줄 다음 문단"\nstate: result', 'cannot read its present value')
   })
 })

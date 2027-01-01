@@ -560,7 +560,7 @@ export const RULES_DOC = appPath('docs/agent-delegated-work.md')
 /** STATUS.md의 "맡긴 일" 절: 끝나지 않은 일과 에이전트가 할 것 */
 export function statusSection(wb: Workbench): string[] {
   const scan = scanTasks(wb)
-  const out = scan.diagnostics.length ? [`## 작업 파일 오류 ${scan.diagnostics.length}`, '', '> 이 파일들은 작업 상태를 읽지 못했습니다. 앱 안 대화는 Edit 한 번으로 머리말만 고칩니다(본문과 사용자가 정한 값은 그대로). 고친 파일은 이 절에서 사라집니다: project_status의 section 「작업 파일 오류」로 다시 보세요. 모르는 형식과 형식 2 파일은 고치지 말고 사용자에게 알리세요. 앱 밖에서는 agent:check-tasks로 검사합니다.', ...scan.diagnostics.map((d) => `- \`${d.file}:${d.line}${d.column ? `:${d.column}` : ''}\` — ${d.message}`), ''] : []
+  const out = scan.diagnostics.length ? [`## 작업 파일 오류 ${scan.diagnostics.length}`, '', '> 이 파일들은 작업 상태를 읽지 못했습니다. 앱 안 대화는 Edit 한 번으로 머리말만 고칩니다(마지막 커밋 그대로인 파일만, 본문과 사용자가 정한 값은 그대로). 고친 파일은 이 절에서 사라집니다: project_status의 section 「작업 파일 오류」로 다시 보세요. 모르는 형식과 형식 2 파일은 고치지 말고 사용자에게 알리세요. 앱 밖에서는 agent:check-tasks로 검사합니다.', ...scan.diagnostics.map((d) => `- \`${d.file}:${d.line}${d.column ? `:${d.column}` : ''}\` — ${d.message}`), ''] : []
   const open = scan.tasks.filter((t) => !t.readOnly && t.state !== 'done' && t.state !== 'stopped')
   if (!open.length) return out
   out.push(`## 맡긴 일 ${open.length}`, '',

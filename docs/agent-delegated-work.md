@@ -96,9 +96,10 @@ pnpm agent:check-tasks <연구 저장소 폴더>
 
 **머리말 오류 고치기 (2027-01-02~).** 앱 안 프로젝트 대화는 머리말 오류로 읽기 전용인 옛 형식 작업 파일을 Edit으로 고친다. 앱은 다음을 모두 지킨 Edit만 받고, 아니면 까닭을 알린다.
 
+- 파일이 마지막 커밋 그대로다. 커밋하지 않은 변경이 있거나 git에 없으면 지금 글을 먼저 커밋한다.
 - Edit 한 번의 결과가 정상 머리말이다. 오류가 여럿이면 한 번에 고친다. 머리말이 없으면 첫 줄 앞에 `title` · `task` · `state`가 든 머리말을 더한다.
 - 본문은 그대로다.
-- 사용자가 정하는 값은 더하거나 바꾸거나 빼지 않는다: `end-condition` · `answers` · `judged` · `check.human` · 다음 지시의 `started` · `dropped`. 이미 적힌 `title` · `task` · `avoid` · `priority`의 내용도 그대로 둔다(따옴표로 감싸는 것은 된다). 없던 `avoid` · `priority`도 더하지 않는다.
+- 사용자가 정하는 값은 더하거나 바꾸거나 빼지 않는다: `end-condition` · `answers` · `judged` · `check.human` · 다음 지시의 `started` · `dropped`. 이미 적힌 `title` · `task` · `avoid` · `priority`도 그대로 둔다. 줄 나눔 · 빈칸 · 빈 칸까지 같아야 한다. 따옴표 없는 콜론으로 깨진 칸은 적힌 글을 따옴표로 감싼다. 없던 `avoid` · `priority`도 더하지 않는다.
 - `state`는 `working` · `proposed` · `result`로만 바꾼다. 사용자가 정한 `done` · `paused` · `stopped`는 바꾸지 않는다.
 
 고친 뒤에는 `project_status`의 section `작업 파일 오류`에서 그 파일이 사라졌는지 본다. 격리된 대화에서는 `pnpm agent:check-tasks`와 `pnpm agent:check`가 돌지 않을 수 있고, 이 확인으로 충분하다. 정상 작업 파일 · 형식 2 파일은 여전히 도구로만 쓴다.

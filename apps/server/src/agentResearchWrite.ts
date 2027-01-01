@@ -73,7 +73,7 @@ export const shutAt = (list: readonly string[], file: string): boolean =>
   list.some((d) => within(file, d) || (/[*?[\]]/.test(d) && shutGlob(d.normalize('NFC')).test(file.normalize('NFC'))))
 
 /** 적힌 글자도 실제 자리도 모두 같은 작업 파일 하나인가 */
-export const onlyTaskFile = (at: { file: string; all: string[] }): boolean => isTaskFile(at.file) && at.all.every((f) => f === at.file)
+const onlyTaskFile =(at: { file: string; all: string[] }): boolean => isTaskFile(at.file) && at.all.every((f) => f === at.file)
 
 /** 프로젝트 · 지식 대화의 파일 쓰기 도구 판정 (agentPolicy.ts judgeTool이 부른다). paths = 도구의 경로 칸 셋, planTool = 계획을 보이는 도구 이름, call = 부른 도구와 입력(작업 파일의 머리말 고치기를 본다) */
 export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: string, call?: { tool: string; input: Record<string, unknown> }): Verdict {
@@ -96,8 +96,8 @@ export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: st
   if (locked) return lockedDenied(ctx.repo, locked)
   const top = at.all.map(closedTop).find(Boolean)
   // 머리말 오류로 읽기 전용이 된 작업 파일만, 머리말만 고치는 Edit에 연다 (2027-01-02, taskHeadFix.ts). 링크나 다른 이름을 거친 것은 전처럼 막는다.
-  // 카드는 띄우지 않는다: 커밋에 없는 글이면 쓰기 전에 사본이 남는다 (agentWriteCopies.ts). 아래의 나머지 검사는 그대로 받는다
-  const head = call && onlyTaskFile(at) ? judgeHeadFix(file, rel, call.tool, call.input) : 'valid'
+  // 카드는 띄우지 않는다: 마지막 커밋 그대로인 파일만 받아 git이 되돌릴 수 있다. 아래의 나머지 검사는 그대로 받는다
+  const head = call && onlyTaskFile(at) ? judgeHeadFix(ctx.repo, rel, call.tool, call.input) : 'valid'
   if (head && head !== 'valid') {
     return { kind: 'deny', reason: t(`작업 파일의 머리말을 고치지 않았습니다: ${rel} (${head.reason})`, `Task file front matter not changed: ${rel} (${head.reason})`), message: `Not written: ${rel} is a task file with front matter errors. You may repair only its front matter, and this edit was refused: ${head.message} Do not write it with a shell command instead.` }
   }

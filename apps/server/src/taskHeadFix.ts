@@ -1,14 +1,16 @@
 /**
  * 머리말 오류로 읽기 전용이 된 작업 파일을 에이전트가 Edit으로 고치는 길 (2027-01-02). 판정만 하고 파일은 쓰지 않는다 (agentResearchWrite.ts가 부른다).
  * 앱은 여전히 그 파일에 쓰지 않는다 (명세 105, 2026-12-18 결정). 그래서 전에는 형식이 깨진 파일을 고칠 길이 없었다.
- * 여는 조건: 옛 형식의 파일이고, Edit 한 번의 결과가 정상 머리말이며, 본문의 바이트와 사용자가 정한 값이 그대로다.
+ * 여는 조건: 옛 형식의 파일이고, 지금 글이 마지막 커밋 그대로이며, Edit 한 번의 결과가 정상 머리말이고, 본문의 바이트와 사용자가 정한 값이 그대로다.
  * 형식 2는 열지 않는다: 주장 안에 에이전트의 글과 사용자의 판정이 섞여 있고, 그 파일은 도구로만 쓴다 (docs/agent-delegated-work.md §5).
  */
 import fs from 'node:fs'
+import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { frontMatter } from '@rw/core'
 import YAML from 'yaml'
 import { t } from './i18n.js'
+import { committed } from './restorableDelete.js'
 import { inspectTask, TASK_ID, type TaskDiagnostic } from './taskValidation.js'
 
 type Rec = Record<string, unknown>
@@ -24,31 +26,33 @@ export const isTaskFile = (rel: string): boolean => {
 const AGENT_STATES = ['working', 'proposed', 'result']
 /** 사용자만 정하는 칸: 새로 넣지도, 바꾸지도, 빼지도 못한다 */
 const USER_KEYS = ['end-condition', 'answers', 'judged'] as const
-/** 사용자가 맡길 때 적는 칸: 이미 있으면 그대로 둔다. 없는 title · task는 필수 칸이라 채울 수 있다 */
+/** 사용자가 맡길 때 적는 칸: 위와 같다. 다만 없거나 빈 title · task는 필수 칸이라 채울 수 있다 */
 const ASKED_KEYS = ['title', 'task', 'avoid', 'priority'] as const
 
 /** 깨진 머리말에서 값을 가려 읽지 못했다 */
 const UNREAD = Symbol('unread')
-const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
-/** 견주는 꼴: 따옴표 · 줄 나눔만 다른 글과 수는 같은 값이고, 빈 값은 없는 값이다 */
-const plain = (v: unknown): unknown => {
-  if (v === null || v === undefined || v === '') return undefined
-  return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? squash(String(v)) : v
-}
-
-/** 맨 위 칸 하나의 줄들. 깨진 YAML에서는 풀어 읽은 값을 믿지 못해 글로 찾는다 */
+/** 맨 위 칸 하나의 줄들(줄 끝까지 적힌 그대로). 깨진 YAML에서는 풀어 읽은 값을 믿지 못해 글로 찾는다 */
 function blocks(yaml: string, key: string): string[] {
   const head = new RegExp(`^(["']?)${key}\\1\\s*:(?:\\s|$)`), found: string[][] = []
   let open = false
-  for (const line of yaml.split('\n')) {
+  for (const line of yaml.split(/(?<=\n)/)) {
     if (head.test(line)) { found.push([line]); open = true }
     else if (open && (!line.trim() || /^[\s#-]/.test(line))) found.at(-1)!.push(line)
     else open = false
   }
-  return found.map((b) => b.join('\n'))
+  return found.map((b) => b.join(''))
 }
 
-/** 머리말의 값 읽기. 머리말이 통째로 풀리면 그 값, 아니면 칸마다 따로 푼다. 따옴표 없는 콜론으로 깨진 칸은 적힌 글이 값이다 */
+/**
+ * 따옴표 없는 콜론으로 깨진 칸의 값: 적힌 글을 따옴표로 감쌌을 때 YAML이 읽는 글이다 (줄 끝의 빈칸은 빼고, 이어 쓴 줄은 빈칸 하나로 잇는다).
+ * 목록 · 묶음이나 빈 줄 · 주석이 섞인 글은 가려 읽지 못한다
+ */
+function written(block: string): string | typeof UNREAD {
+  const text = block.slice(block.indexOf(':') + 1).trimEnd()
+  return /^\s*(?:[-[{&*!|>])|\n\s*(?:\n|[#-])/.test(text) ? UNREAD : text.split('\n').map((l) => l.trim()).filter(Boolean).join(' ')
+}
+
+/** 머리말의 값 읽기. 머리말이 통째로 풀리면 그 값, 아니면 칸마다 따로 푼다 */
 function reader(yaml: string): (key: string) => unknown {
   const parse = (text: string): Rec | undefined => {
     try { const d = YAML.parseDocument(text, { prettyErrors: false }), v: unknown = d.errors.length ? undefined : d.toJSON(); return isRec(v) ? v : undefined } catch { return undefined }
@@ -59,14 +63,12 @@ function reader(yaml: string): (key: string) => unknown {
     const all = blocks(yaml, key)
     if (all.length !== 1) return all.length ? UNREAD : undefined
     const one = parse(all[0]!)
-    if (one) return one[key]
-    const text = all[0]!.slice(all[0]!.indexOf(':') + 1)
-    return /^\s*(?:[-[{&*!|>]|\n\s*[-[{])/.test(text) ? UNREAD : text
+    return one ? one[key] : written(all[0]!)
   }
 }
 
 /** 다른 칸 안에 든 사용자의 것: 사람의 확인(check.human)과 다음 지시를 시작하거나 뺀 표시 */
-const human = (v: unknown) => (isRec(v) ? plain(v.human) : undefined)
+const human = (v: unknown) => (isRec(v) ? v.human : undefined)
 const chosen = (v: unknown) => (Array.isArray(v) ? v.filter((x) => isRec(x) && (x.started !== undefined || x.dropped !== undefined)) : [])
 
 /** 거절: reason = 사용자에게 보일 까닭, message = 에이전트에게 돌려줄 까닭(영어) */
@@ -109,12 +111,13 @@ export function headFixRefusal(file: string, before: string, after: string): Hea
   }
   const data = now.front
   if (data.format !== format) return no('형식 칸은 바꾸지 않습니다', 'do not add or change the format field.')
-  const keeps = (key: string, a: unknown, b: unknown) => (a !== UNREAD && isDeepStrictEqual(plain(a), plain(b)) ? undefined
+  // 줄 나눔 · 빈칸 · 빈 값까지 정확히 같아야 한다
+  const keeps = (key: string, a: unknown, b: unknown) => (a !== UNREAD && isDeepStrictEqual(a, b) ? undefined
     : no(`사용자가 정하는 값은 바꾸지 않습니다: ${key}`, `${key} is the user's to set: do not add, change or remove it${a === UNREAD ? ' (the app cannot read its present value)' : ''}. If it is what is broken, tell the user.`))
   for (const key of USER_KEYS) { const bad = keeps(key, read(key), data[key]); if (bad) return bad }
   for (const key of ASKED_KEYS) {
     const a = read(key)
-    if (plain(a) === undefined && (key === 'title' || key === 'task')) continue
+    if ((key === 'title' || key === 'task') && (a === undefined || a === null || (typeof a === 'string' && !a.trim()))) continue
     const bad = keeps(key, a, data[key]); if (bad) return bad
   }
   const state = read('state'), told = typeof state === 'string' ? state : blocks(old?.yaml ?? '', 'state').join('\n')
@@ -129,8 +132,9 @@ export function headFixRefusal(file: string, before: string, after: string): Hea
   return part('check', /\bhuman\b/, human) ?? part('next', /\b(?:started|dropped)\b/, chosen)
 }
 
-/** 작업 파일(절대 경로)에 쓰기 도구를 부를 때의 판정. 허락이면 undefined, 정상 작업이거나 읽을 수 없는 파일이면 'valid' */
-export function judgeHeadFix(file: string, rel: string, tool: string, input: Rec): HeadRefusal | 'valid' | undefined {
+/** 작업 파일(저장소 기준 rel)에 쓰기 도구를 부를 때의 판정. 허락이면 undefined, 정상 작업이거나 읽을 수 없는 파일이면 'valid' */
+export function judgeHeadFix(repo: string, rel: string, tool: string, input: Rec): HeadRefusal | 'valid' | undefined {
+  const file = path.join(repo, rel)
   let bytes: Buffer
   try { if (!fs.lstatSync(file).isFile()) return 'valid'; bytes = fs.readFileSync(file) } catch { return 'valid' }
   const before = bytes.toString('utf8')
@@ -144,5 +148,8 @@ export function judgeHeadFix(file: string, rel: string, tool: string, input: Rec
   // 정확히 한 곳에서 찾을 때만: 그 밖에는 Edit이 비슷한 글을 찾아 고치므로 결과를 모른다
   const at = before.indexOf(from)
   if (at < 0 || before.indexOf(from, at + 1) >= 0) return no('바꿀 글을 정확히 한 곳에서 찾지 못했습니다', 'old_string must match the file exactly and only once. Read the file again and copy the text as it is.')
-  return headFixRefusal(rel, before, before.slice(0, at) + to + before.slice(at + from.length))
+  const bad = headFixRefusal(rel, before, before.slice(0, at) + to + before.slice(at + from.length))
+  if (bad) return bad
+  // git이 앞의 글을 되돌릴 수 있을 때만: 사본을 되살리는 길은 workbench/에 닫혀 있다 (agentWriteCopies.ts)
+  return committed(repo, rel) ? undefined : no('마지막 커밋과 다른 파일입니다. 먼저 커밋해야 합니다', 'the file is not in git exactly as it is now (never committed, ignored, or changed since the last commit), so git could not bring it back. Commit the file as it is first, then repeat this edit; if you cannot commit it, tell the user.')
 }
