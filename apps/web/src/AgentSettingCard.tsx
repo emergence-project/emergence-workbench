@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { FOLLOW_DEFAULT, isScreenOnly, settingOf, type SettingSource, type SettingWords } from '@rw/core'
 import type { SettingCard as SettingCardItem } from '@rw/core/contract/agentSettingCard'
-import { agentChatsApi, type Chat, type ChatItem } from './api'
+import { agentChatsApi, type ChatItem } from './api'
 import { json, req, send } from './api/http'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { AskHead, AskWhy } from './AgentAskParts'
@@ -17,6 +17,7 @@ import { SpendBar } from './ConsoleSpend'
 import { HERE, t } from './i18n'
 import { TextButton } from './parts/Button'
 import { CardLabel } from './parts/Card'
+import type { RowChat } from './rowChat'
 import { applySetting, choiceOf } from './settingCard'
 
 export type { SettingCardItem }
@@ -52,7 +53,7 @@ function doneText(it: SettingCardItem): { head: string; line: string } {
   return { head: t('거절함', 'Refused'), line: now ? t(`${name} · ${now} 그대로`, `${name} · still ${now}`) : name }
 }
 
-interface CardProps { chat: Chat; it: SettingCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }
+interface CardProps { chat: RowChat; it: SettingCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }
 
 export function SettingCard(p: CardProps) {
   const { it, dock } = p
