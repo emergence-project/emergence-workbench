@@ -20,6 +20,7 @@ import { Empty, EmptyBox } from '../parts/Empty'
 import { PaneHead } from '../parts/PageHead'
 import { Tag } from '../parts/Tag'
 import { usePhone } from '../phoneLayout'
+import { BarAct } from '../phone/BarAct'
 import { useScreenBar } from '../phone/screen'
 import { usePickEditOwner, usePickSayOwner } from '../pickEdit'
 import { qk } from '../queries'
@@ -149,12 +150,13 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
       <section className="pane file-tab">
         <PaneHead className="about-tools" ui="머리줄">
           <DocCrumb model={model} path={path} title={title} known={!!known} />
-          {locked && <LockMark />}
-          {talks && <span className="ad-acts" data-ui="글에 하는 일"><TakeButton row={row} claims={claims} units={freeUnits(row && model.course(row.path))} onTaken={onTaken} />{!phone && <EntrustButton model={model} row={row} />}</span>}
+          {!phone && locked && <LockMark />}
+          {!phone && talks && <span className="ad-acts" data-ui="글에 하는 일"><TakeButton row={row} claims={claims} units={freeUnits(row && model.course(row.path))} onTaken={onTaken} /><EntrustButton model={model} row={row} /></span>}
           {!phone && canEdit && <span className={`ad-acts${talks ? ' is-next' : ''}`} data-ui="고치기 단추">
             {canEdit && row?.trusted !== false && <IconButton data-ui="고치기" className="tip-wrap tip-end" data-tip={`${t('수정', 'Edit')} · ${from ? t('쓰고 있는 대화에서 말합니다', 'Say it in the conversation that writes it') : wayWords(way)}`} aria-label={t('수정', 'Edit')} disabled={text0 === null} onClick={edit}>{Icon.pencil}</IconButton>}</span>}
         </PaneHead>
-        <StatusBand row={row} />
+        {phone && talks && <BarAct><TakeButton inBar row={row} claims={claims} units={freeUnits(row && model.course(row.path))} onTaken={onTaken} /></BarAct>}
+        <StatusBand row={row} locked={phone && !!locked} />
         {from && row && <div className="file-notice" data-ui="초안 알림"><span>{t('아직 합치지 않은 초안입니다', 'This is a draft that is not merged yet')}</span>{row.sources.map((s) => <SourceLink key={s.id} source={s} />)}{model.editable && row.state === '승인 기다림' && !approvable && <span>{t('승인은 그 에이전트에게 말합니다', 'Tell that agent that you approve')}</span>}</div>}
         {!from && row?.spec?.unread && <UnreadBar />}
         {saved && <WriteBar w={saved} onCompare={show} onResume={(text, base) => { const c = takeBack(path, title, { base, text }, phone); if (c) show(c); else setMode('edit') }} />}
@@ -214,7 +216,7 @@ function Body({ say, model, path, from, at, title, body, row, risk, held, chats,
   const page = useRef<HTMLElement>(null)
   return (
     <SayPath.Provider value={say ? path : null}><article className="page-body about ad-doc" data-ui="앱 문서 본문" ref={page} {...(say && { 'data-say-root': path })}>
-      <header><h1 className="h-title">{title}{card?.untranslated && <> <Tag line dim>{t('번역 전', 'Not translated')}</Tag></>}</h1>{report && spec?.summary && <p className="h-sub" data-ui="한 줄 설명">{spec.summary}</p>}</header>
+      <header><h1 className="h-title in-bar">{title}{card?.untranslated && <> <Tag line dim>{t('번역 전', 'Not translated')}</Tag></>}</h1>{report && spec?.summary && <p className="h-sub" data-ui="한 줄 설명">{spec.summary}</p>}</header>
       {/* 상태와 완료 조건은 머리줄 아래 띠(StatusBand)에 있다 */ row && <div className="ad-prop" data-ui="속성 줄"><AreaTags model={model} area={row.area} tab={row.spec?.kind === 'goal' ? 'goals' : 'specs'} /><GoalLink model={model} row={row} />
         {spec && <AgentLine claims={held} chats={chats} />}{act}</div>}
       {spec && <CheckList model={model} path={path} spec={spec} from={from} at={at} />}

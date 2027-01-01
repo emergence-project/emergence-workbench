@@ -42,9 +42,13 @@
   .ws-pane { flex: 1; }
   .ws-pane:has(~ .ws-pane.focused), .ws-pane.focused ~ .ws-pane { display: none; }
   .ws-divider { display: none; }
-  /* 패널이 하나뿐이라 두 패널 단추를 두지 않고, 열어 둔 탭이 없는 탭 바도 숨긴다 (11/29: 지금 화면의 갈래 탭 하나뿐이면 상단바와 같은 이름이라 숨긴다) */
-  .ws-split { display: none; }
-  .ws-tabs-wrap:not(:has(.ws-tab:not(.home-tab))) { display: none; }
+  /* 탭 줄은 두지 않는다: 열어 둔 탭은 머리줄 ⋯의 「열린 탭」에 (phone/BarAct.tsx, 2027-01-02 사용자 승인 시안 phone-first-top) */
+  .ws-pane > .ws-tabs-wrap { display: none; }
+  /* 머리줄에 이미 있는 이름은 본문에서 다시 쓰지 않는다. 줄이지 않은 이름은 ⋯ 시트의 머리에 */
+  h1.in-bar { display: none; }
+  /* 노트의 상태 줄: 선이 있으면 머리줄이 둘로 보인다 */
+  .pane > .note-toolbar, .pane-head.td-bar { border-bottom: 0; }
+  .decide-bar { order: 1; } /* 작업의 결정은 머리줄 부품이 그려도 맨 아래에 */
   .ws-ctx { position: absolute; inset: 0; z-index: var(--z-overlay); }
 
   .sandbox-bar { font-size: var(--fs-2xs); }
@@ -139,18 +143,23 @@
 /* 홈 탭의 답할 것 수: 모양은 .rail-count, 여기에는 자리만. 왼쪽 끝을 아이콘 오른쪽 끝에 두어 「99+」도 집 그림을 가리지 않는다 (2027-01-02) */
 .ph-n { position: absolute; top: calc(-1 * var(--sp-1)); left: 36px; }
 
-/* 머리줄 (phone/PhoneBar.tsx): 탭의 첫 화면은 큰 이름 · 검색 · ＋, 안쪽 화면은 뒤로 · 이름 · ⋯ */
+/* 머리줄 (phone/PhoneBar.tsx): 탭의 첫 화면은 큰 이름 · 검색 · ＋, 안쪽 화면은 뒤로 · 이름 · 일 하나 · ⋯ (2027-01-02 사용자 승인 시안 phone-first-top) */
 .titlebar.ph-bar { position: relative; height: var(--head-h); gap: 0; padding: 0 var(--sp-1); }
-.ph-bar-name { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-md); font-weight: var(--fw-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-bar-name { flex: 1; min-width: 0; text-align: start; font-size: var(--fs-md); font-weight: var(--fw-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .titlebar.ph-bar.is-root { height: 56px; padding-left: var(--sp-4); border-bottom-color: transparent; }
-.ph-bar.is-root > .ph-bar-name { text-align: start; font-size: var(--fs-xl); font-weight: var(--fw-title); }
+.ph-bar.is-root > .ph-bar-name { font-size: var(--fs-xl); font-weight: var(--fw-title); }
 
-/* 대화 화면 (2027-01-02 사용자 승인 시안 phone-v2): 이름은 왼쪽, 그 오른쪽에 상태 점 · 작업 현황 */
-.ph-bar:has(> .ph-bar-slot) > .ph-bar-name { text-align: start; }
-.ph-bar-slot { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); margin-left: var(--sp-2); }
-/* 눌리는 높이는 머리줄만큼 */
-.ph-bar-work { position: relative; gap: var(--sp-2); }
-.ph-bar-work::after { content: ''; position: absolute; inset: -6px 0; }
+/* 이름과 ⋯ 사이의 일 하나 (phone/BarAct.tsx): 테두리 없는 글자, 누르는 높이 44px. 대화는 그 앞에 상태 점 */
+.ph-bar-slot { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); margin-left: var(--sp-2); font-size: var(--fs-md); }
+.ph-bar-slot:empty { display: none; }
+.ph-bar-slot > .a { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 44px; min-height: 44px; padding: 0 var(--sp-2); white-space: nowrap; }
+/* 머리줄 아래의 옅은 한 줄: 그 글의 지금 상태. 선과 바탕을 두지 않아 둘째 머리줄로 보이지 않는다 */
+.ph-state { flex: none; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; margin: 0; padding: var(--sp-3) var(--sp-4) 0; font-size: var(--fs-sm); color: var(--text-2); }
+.ph-state > span:not([role]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 열린 탭 시트: 줄은 고르고 오른쪽 ×는 닫는다 */
+.ph-tab-row { display: flex; align-items: center; padding-right: var(--sp-2); }
+.ph-tab-row + .ph-tab-row { border-top: 1px solid var(--line); }
+.ph-tab-row > .ph-line { flex: 1; width: auto; min-width: 0; }
 /* 작업 현황 시트의 묶음: 이름 아래 상자 하나, 줄 사이는 선 */
 .cb-sheet { display: block; }
 .cb-group { display: grid; gap: var(--sp-2); min-width: 0; }
@@ -333,15 +342,18 @@ select.ph-memo-project { font-size: var(--fs-md); }
 /* 손가락으로 누르는 범위 (12/26): 크기 한 벌(맨 위)로 단추가 이미 크다. 글 속의 작은 단추와 보조 단추만 둘레의 빈 곳까지 눌리게 한다.
    --tap은 위 · 오른쪽 · 아래 · 왼쪽으로 넓히는 만큼. 옆 단추의 보이는 모양은 덮지 않는다 */
 @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
-  :where(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, .kcard-bot button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, :is(h1, h2) > button.a, .ws-tab .x) { position: relative; }
-  :is(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, .kcard-bot button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, :is(h1, h2) > button.a, .ws-tab .x)::after { content: ''; position: absolute; inset: var(--tap, -4px); }
+  :where(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, .kcard-bot button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, :is(h1, h2) > button.a, .cb-links > .a, .cb-open > .a) { position: relative; }
+  :is(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, .kcard-bot button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, :is(h1, h2) > button.a, .cb-links > .a, .cb-open > .a)::after { content: ''; position: absolute; inset: var(--tap, -4px); }
   :where(.icon-btn.sm) { --tap: -4px -1px; }
   :where(.btn.sm, .segmented.small > button) { --tap: -5px 0px; }
   :where(.wg-more, .lh-h-link, .fbp-sort) { --tap: -12px -4px; }
   :where(.ac-line-link, .ac-proc-toggle, .ac-edit-go, .ph-more, .cn-sim-name, .fbp-rest > button, .ov-loose) { --tap: -11px -4px; }
   :where(.ac-group-name, .tk-next-own, .note-status-control) { --tap: -8px 0px; }
   :where(:is(h1, h2) > button.a) { --tap: -8px -4px; }
-  :where(.ws-tab .x) { --tap: -7px -6px; }
+  /* 작업 현황의 「대화 열기」 · 「물어보기」 · PR: 글자는 20px 높이라 둘레 12px까지 눌리게. 줄이 바뀌면 그만큼 벌린다 (2027-01-02 사용자: 「물어보기나 대화보기가 잘 안 돼」) */
+  :where(.cb-links > .a, .cb-open > .a) { --tap: -12px -8px; }
+  .cb-row .cb-links { row-gap: var(--sp-6); margin-block: var(--sp-3) var(--sp-1); }
+  .cb-chats > :is(.cb-chats-h, .cb-chat) { min-height: 44px; }
   :where(.kcard-bot button.a) { --tap: -6px -2px; }
   :where(.tag > button) { --tap: -6px -5px; }
   .kcard-act { gap: var(--sp-1); }

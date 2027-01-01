@@ -19,7 +19,7 @@ import { ServerLink } from '../ServerLink'
 import type { Crumb } from '../TopBar'
 import { PhoneLine } from './lines'
 import { MakeSheet } from './MakeSheet'
-import { goBack, isRoot, isTalk, routeProject, setBarSlot, tabOf, useScreenBarNow, type TabKey } from './screen'
+import { goBack, isRoot, routeProject, setBarSlot, tabOf, useScreenBarNow, type TabKey } from './screen'
 import { afterSheet, Sheet } from './Sheet'
 import { isAppNotice } from './turns'
 
@@ -32,8 +32,8 @@ export const homeDate = (now = new Date()): string =>
 /**
  * 폰의 머리줄 (12/26 사용자 승인). 두 가지뿐이다.
  * 탭의 첫 화면: 큰 이름 · 검색 · ＋ (홈만 ⚙). 안쪽 화면: 뒤로 · 이름 · ⋯. 관리의 오른쪽은 검색, 피드백의 오른쪽은 ＋(새 피드백)이다.
- * 대화 화면은 이름과 ⋯ 사이에 대화의 단추(중앙의 「작업 현황」)가 더 있다: 대화의 머리줄을 이 한 줄에 합쳤다 (2027-01-02 사용자 승인).
- * 그 화면만의 일은 모두 ⋯ 시트에 있다: 화면이 주는 줄(screen.ts useScreenBar) · 목록 · 자세한 내용 · 메모 남기기.
+ * 이름은 왼쪽에 놓고, 이름과 ⋯ 사이에는 그 화면에서 가장 자주 쓰는 일 하나만 둔다 (BarAct.tsx: 중앙의 「작업 현황」, 명세의 「맡기기」. 2027-01-02 사용자 승인 시안 phone-first-top).
+ * 단추는 모두 44px이고 테두리가 없다. 머리줄은 이 한 줄뿐이다: 화면의 상태는 아래에 옅은 한 줄(.ph-state)로 적는다. 나머지 일은 모두 ⋯ 시트에 있다: 화면이 주는 줄(screen.ts useScreenBar) · 목록 · 자세한 내용 · 메모 남기기.
  */
 export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight, onSearch, newFeedback }: {
   route: Route; crumbs: Crumb[]
@@ -59,7 +59,8 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
   const heads = heading || root ? { role: 'heading', 'aria-level': 1 } as const : {}
   const search = <IconButton data-ui="검색 버튼" aria-label={t('검색 — 모든 프로젝트와 라이브러리', 'Search all projects and the library')} onClick={onSearch}>{Icon.search}</IconButton>
   const more: MoreItem[] = [
-    ...items,
+    // 고르기 상자(작업물의 판 · 화면비)는 시트에서 고를 것마다 한 줄로
+    ...items.flatMap((x) => (x.select ? x.select.options.map((o) => ({ label: `${x.label}: ${o.label}`, id: `${x.label}/${o.value}`, ui: x.ui, checked: o.value === x.select!.value, onClick: () => x.select!.onChange(o.value) })) : [x])),
     ...(left ? [{ label: t('목록', 'List'), ui: '사이드바 켜고 끄기', lead: Icon.list, onClick: onLeft }] : []),
     ...(right ? [{ label: t('자세한 내용', 'Details'), ui: '맥락 칸 켜고 끄기', lead: Icon.info, onClick: onRight }] : []),
   ]
@@ -68,7 +69,7 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
       {!root && <IconButton data-ui="뒤로" aria-label={t('뒤로', 'Back')} onClick={() => goBack(route)}>{Icon.back}</IconButton>}
       <b className="ph-bar-name" data-ui="위치 표시" title={name} {...heads}>{shown}</b>
       <ServerLink />
-      {isTalk(route) && <span className="ph-bar-slot" ref={setBarSlot} />}
+      {!root && <span className="ph-bar-slot" ref={setBarSlot} />}
       {root && <PhoneNewScreen />}
       {root ? <>
         {search}

@@ -163,6 +163,9 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
   const multi = useMultiDevice()
   const cur = partOf(part)
   const agentSub = sub ?? AGENT_SUBS[0]
+  const inBar = usePhone() && part ? settingsName(part, sub) : undefined
+  /** 쪽의 첫 제목. 폰은 머리줄이 같은 이름을 보이므로 두 번 쓰지 않는다 (2027-01-02 사용자 승인 시안 phone-first-top) */
+  const head = (name: string) => name !== inBar && <SecHead><h2>{name}</h2></SecHead>
   const bundledApp = useBundledApp()
   const admin = useAdmin()
   const show = (key: string) => cur === key
@@ -225,7 +228,7 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
         <div className="scroll">
           <div className="page-body">
             {show('update') && <section data-ui="앱 업데이트 묶음">
-              <SecHead><h2>{t('앱 기본정보', 'About this app')}</h2></SecHead>
+              {head(t('앱 기본정보', 'About this app'))}
               <AppInfo pr={pr} update={<>
                 <SecHead><h2>{t('업데이트', 'Update')}</h2></SecHead>
                 <AppUpdate />
@@ -235,12 +238,12 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             </section>}
 
             {show('backup') && <section data-ui="백업 묶음">
-              <SecHead><h2>{t('백업', 'Backup')}</h2></SecHead>
+              {head(t('백업', 'Backup'))}
               <BackupSettings onUi={onChange} />
             </section>}
 
             {show('sync') && <section data-ui="동기화 묶음">
-              <SecHead><h2>{t('동기화', 'Sync')}</h2></SecHead>
+              {head(t('동기화', 'Sync'))}
               <AccountSync onSaved={onSaved} />
               <SyncSettings />
             </section>}
@@ -252,13 +255,13 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             </section>}
 
             {show('storage') && <section data-ui="저장 공간 묶음">
-              <SecHead><h2>{t('저장 공간', 'Storage')}</h2></SecHead>
+              {head(t('저장 공간', 'Storage'))}
               <StorageSettings />
             </section>}
 
             {/* 여러 기기로 쓰기 (12/2): 예전 기기 관리 자리. 부위 이름(data-ui)은 옛 피드백과 맞게 그대로 */}
             {show('devices') && <section data-ui="기기 관리">
-              <SecHead><h2>{t('여러 기기로 쓰기', 'Use on several devices')}</h2></SecHead>
+              {head(t('여러 기기로 쓰기', 'Use on several devices'))}
               <MultiDeviceSettings />
             </section>}
             {show('devices') && multi && <section data-ui="폰에서 보기 묶음" ref={phoneAt}>
@@ -271,22 +274,22 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             {show('agents') && agentSub === 'rules' && <CommonRulesSettings onSaved={onSaved} />}
             {show('agents') && agentSub === 'environments' && <EnvironmentsPage env={item} onSaved={onSaved} />}
             {show('agents') && agentSub !== 'rules' && agentSub !== 'environments' && <section data-ui="에이전트 묶음" data-sub={agentSub}>
-              <SecHead><h2>{AGENT_SUB_NAME[agentSub]()}</h2></SecHead>
+              {head(AGENT_SUB_NAME[agentSub]())}
               <AgentSettings sub={agentSub} onSaved={onSaved} />
             </section>}
 
             {show('alerts') && <section data-ui="알림 묶음">
-              <SecHead><h2>{t('알림', 'Notifications')}</h2></SecHead>
+              {head(t('알림', 'Notifications'))}
               <AlertSettings />
             </section>}
 
             {show('features') && <section data-ui="기능 묶음">
-              <SecHead><h2>{t('확장 기능', 'Extensions')}</h2></SecHead>
+              {head(t('확장 기능', 'Extensions'))}
               <FeatureSettings item={item} />
             </section>}
 
             {show('admin') && admin && <section data-ui="관리자 · 개발자 묶음">
-              <SecHead><h2>{t('관리자 · 개발자', 'Admin and developer')}</h2></SecHead>
+              {head(t('관리자 · 개발자', 'Admin and developer'))}
               <AdminDevSettings />
             </section>}
 
