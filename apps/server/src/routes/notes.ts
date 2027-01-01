@@ -27,9 +27,11 @@ export function registerNotes(app: FastifyInstance, ctx: RouteContext): void {
     if (typeof req.query.file !== 'string' || !req.query.file) throw new WorkbenchError(400, t('file이 필요함', 'file is required'))
     return noteLinks(wbOf(req.params.rid), req.query.file, lookup(), placeOf(req.params.rid))
   })
-  /** 기댄 글이 바뀐 「확인함」 노트 (명세 156 C23) */
-  app.get<{ Params: { rid: string } }>('/api/researches/:rid/notes/leans', replies(C.NoteLeans), async (req): Promise<C.NoteLeans> =>
-    ({ leans: await noteLeans(wbOf(req.params.rid), lookup(), placeOf(req.params.rid), ctx.registry.libraryPath) }))
+  /** 기댄 글이 바뀐 「확인함」 노트 (명세 156 C23). 개념노트 색인을 쓰므로 쓰는 중인 색인을 기다린다 (app.ts의 preHandler 목록과 같은 까닭) */
+  app.get<{ Params: { rid: string } }>('/api/researches/:rid/notes/leans', replies(C.NoteLeans), async (req): Promise<C.NoteLeans> => {
+    await ctx.conceptIndex()?.ready()
+    return { leans: await noteLeans(wbOf(req.params.rid), lookup(), placeOf(req.params.rid), ctx.registry.libraryPath) }
+  })
   /** 노트 파일을 Finder에서 보인다 (맥, 노트 머리줄 ⋯ "Finder에서 보기"): { file } */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/notes/reveal', replies(C.NoteOk), async (req): Promise<C.NoteOk> => {
     const wb = wbOf(req.params.rid)
