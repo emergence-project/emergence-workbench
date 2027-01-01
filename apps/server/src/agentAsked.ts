@@ -17,7 +17,9 @@ export type AskedRun = Of<'run-check'> & { commit: string; dir: string; criterio
 export type AskedMeaning = Of<'meaning'> & { seen: { block: string; lean?: string | undefined; runs?: string | undefined } }
 /** 대화 기록에만 두는 것: 건넨 주장 · 조건 · 증명의 해시 */
 export type AskedReview = Of<'review'> & { seen: ReviewSeen }
-export type Asked = AskedRun | AskedMeaning | AskedReview
+/** 프로젝트 제안을 거르는 대화 (명세 164) */
+export type AskedProposals = Of<'proposals'>
+export type Asked = AskedRun | AskedMeaning | AskedReview | AskedProposals
 
 export abstract class AskedChats extends AcceptCardChats {
   /** 옮기라고 고른 옛 형식 작업 (명세 113) */

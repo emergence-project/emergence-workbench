@@ -51,6 +51,7 @@ Markdown 파일 첫 줄의 `---`부터 다음 `---`까지를 YAML 머리말로 �
     figures/             프로젝트 그림 (§8)            사람·앱
     log/YYYY-MM-DD.md    일지 (§5)                     앱·사람·에이전트
     tasks/<id>.md        맡긴 일 (§7)                  앱·에이전트
+    proposals/<id>.md    에이전트의 제안 (§7.2)         앱
     outputs/<날짜-이름>/  작업물 (§17): 대화가 건넨 결과 · 데이터 · 그림 · 보고서  앱·에이전트(output_add)·사람
     decisions/<날짜-이름>.md  결정 (§13)               사람·에이전트
     rules/<이름>.md      프로젝트 규칙 (§13)           사람·에이전트
@@ -522,6 +523,40 @@ workbench/notes/
   - `part`는 3절의 제목이다. 상위 제목을 ` › `로 잇고, 같은 이름이 또 있으면 뒤에 ` (2)`를 붙인다. 없으면 3절 전체다.
   - `seen`은 대화에 건넨 주장 · 조건 · 증명 글의 SHA-256이다(조건이 없으면 빈 글의 해시). 지금 글과 하나라도 다르거나 그 제목이 없으면 옛 글을 본 검토다.
 - **직접 쓰기 검사.** `pnpm agent:check`는 형식 2 작업 파일에서 MCP가 쓰는 꼴이 아닌 사용자 구역의 변화(1절 · 5절 · 판정 칸 · `plan-by` · `plan-confirmed-at` · `end-confirmed-at` · `closed` · 주장 지움)를 경고(`user-zone`, 「사용자 확인 필요」)로 알린다. 기준 커밋과 지금 파일만 견주어 사용자가 앱에서 한 변화도 걸리므로 오류가 아니다.
+
+### 7.2 제안 (`proposals/<id>.md`, 2026-12-29~, 명세 164)
+
+에이전트가 부탁받지 않고 먼저 낸 할 일. 제안 하나에 파일 하나이고, `id`는 작업처럼 `<날짜>-<영어 낱말>`이다. 설정에서 켠 프로젝트의 앱 안 대화만 내고, 앱이 쓴다. 끄면 앱이 보이지 않을 뿐 파일은 남는다. 앱 자체에 대한 제안은 여기에 두지 않는다(피드백 폴더의 `reports/`).
+
+```yaml
+what: 경계 항을 따로 확인한다          # 무엇을
+evidence:                              # 근거, 하나 이상
+  - kind: task                         # file · task · lit · concept
+    ref: 2026-12-20-gap#R2             # 자리
+    says: 경계 항을 빼고 계산했다
+    guess: true                        # 열어 확인하지 않음 (화면의 「추정」). 없으면 확인함
+expect: 가정 하나를 줄인다             # 기대하는 것
+first-check: n = 2에서 계산한다        # 첫 확인
+done: 값이 0이면 그만둔다              # 완료 조건
+again: { id: 2026-12-01-old, changed: 새 계산이 있다 }   # 앞의 제안을 다시 낼 때만
+from: { chat: c-…, task: 2026-12-20-gap }              # 나온 곳. 앱이 적는다
+agent: codex
+model: …                               # 앱이 아는 때만
+created: 2026-12-29 16:20
+verdicts:                              # 거르기의 판정, 덧붙이기만
+  - { verdict: keep, reasons: [근거를 열어 보았다], at: 2026-12-29 17:00, chat: c-… }
+answers:                               # 사용자의 답, 덧붙이기만
+  - { answer: 'no', at: 2026-12-29 18:00, reason: 이미 해 보았다 }
+```
+
+- **근거의 자리.** `file`은 저장소 기준 경로(`#제목`을 붙여도 된다), `task`는 작업 id나 `<id>#C-01` · `<id>#R1`, `lit`은 `references.bib`의 키나 DOI · 주소, `concept`은 개념노트 id다. 없는 자리면 400으로 거절한다. DOI와 주소는 열어 보지 않는다.
+- **판정(`verdict`).** `keep`(남김) · `merge`(합침, `into` 필수) · `drop`(거름, 어긋난 기준의 번호 `criterion` 필수) · `hold`(보류). 앱이 거르라고 연 대화만 적고, 제안한 대화는 자기 제안을 거르지 못한다. 기준 다섯의 정본은 `packages/core/src/project-proposals.ts`다.
+- **답(`answer`).** `task`(작업으로 만듦, `task`에 작업 id) · `later`(나중에, `until` 날짜까지 숨김) · `no`(쓰지 않음, `reason`은 비워도 된다) · `restore`(되살림). 사용자만 적는다: `x-rw-agent`가 붙은 요청은 403이다.
+- **상태는 저장하지 않는다.** 마지막 답이 있으면 답이, 없으면 마지막 판정이 정한다. 답한 제안은 다시 판정하지 않는다.
+- 같은 `what`이 이미 있으면 409다. `again`에 달라진 것을 적으면 받는다.
+- 모르는 칸과 본문은 그대로 둔다. 읽지 못하는 파일은 까닭과 함께 알리고(`broken`, `pnpm agent:check`의 오류) 쓰지 않는다.
+- 독립 검산의 사본(§7.1)에는 `tasks/` · `comments/`와 함께 이 폴더도 넣지 않는다.
+- API: `GET · POST /api/researches/:rid/proposals` · `POST …/proposals/screen` · `POST …/proposals/:id/answer` `{answer, until?, reason?, baseHash}`. MCP: `proposal_list` · `proposal_add` · `proposal_screen`.
 
 ## 8. 그림
 

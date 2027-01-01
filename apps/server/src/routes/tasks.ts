@@ -12,6 +12,7 @@ import { writesFormat2 } from '../taskFormat2.js'
 import { AttemptBody, AttemptFixBody, AttemptReply, TaskAttempts } from '@rw/core/contract/taskAttempts'
 import { fixAttempt, readAttempts, recordAttempt } from '../taskAttempts.js'
 import { readRuns, recordReview, recordRun } from '../taskRuns.js'
+import { taskFromProposal } from '../projectProposals.js'
 import { convertInChat, convertsMany, startConvert } from '../taskConvert.js'
 import { startReview, withOld } from '../proofReview.js'
 import { AgentEditStore } from '../agentEditsStore.js'
@@ -21,13 +22,15 @@ import { holderOf, mainOf } from '../taskHolder.js'
 import { keepClaim, startTask } from '../taskStart.js'
 import { cancelEnd, closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan, saveSection, saveStatement, saveTitle } from '../taskVerdict.js'
 import { checkedBody, lostCommits, material, startRunCheck } from '../runCheck.js'
-import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_RID, proposalsOn } from '@rw/core'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import { startOk } from './claudeAccounts.js'
+import { registerProjectProposals } from './projectProposals.js'
 import type { RouteContext } from './context.js'
 
 export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
+  registerProjectProposals(app, ctx) // 제안은 작업이 되므로 작업 옆에 둔다 (명세 164)
   const { taskWbOf: wbOf } = ctx // 라이브러리의 작업도 다룬다
   type P = { rid: string; id: string }
   const editsOf = () => new AgentEditStore(AgentEditStore.fileFor(ctx.registry.configDir, ctx.registry.libraryPath))
@@ -65,7 +68,13 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/tasks', replies(C.TaskCreated), async (req): Promise<C.TaskCreated> =>
   {
     const { rid } = req.params, body = parseBody(C.NewTaskBody, req.body), byAgent = req.headers['x-rw-agent'] !== undefined
-    if (body.start || body.record) userOnly(req) // 새 대화에 맡기기와 기록 전환은 사용자만 (명세 108)
+    if (body.start || body.record || body.proposal) userOnly(req) // 새 대화에 맡기기와 기록 전환은 사용자만 (명세 108)
+    if (body.proposal) {
+      if (!proposalsOn(ctx.registry.agents, rid)) throw new WorkbenchError(403, t('이 프로젝트에서는 에이전트의 제안이 꺼져 있습니다', 'Agent proposals are off in this project'))
+      const task = taskFromProposal(wbOf(rid), body.proposal, body)
+      ctx.broadcast({ type: 'research', research: rid })
+      return { task, rules: RULES_DOC }
+    }
     startOk(req, ctx.agentChats, rid, body.start)
     if (!byAgent) return { ...startTask(wbOf(rid), rid, body, ctx.agentChats), rules: RULES_DOC }
     const wb = wbOf(rid), task = createTask(wb, body, new Date(), true)

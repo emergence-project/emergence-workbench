@@ -21,6 +21,7 @@ export function differences(s: SharedSettings, theirs: Theirs): string[] {
     per: () => AGENT_PREF_KINDS.filter((k) => JSON.stringify(s.per[k]) !== JSON.stringify(theirs.per[k])).map((k) => agentName(k)),
     kinds: () => [defaults], free: () => [defaults], start: () => [defaults],
     limits: () => [t('앱이 정하는 값', 'Values the app sets')],
+    proposals: () => [t('에이전트의 제안을 켠 프로젝트', 'Projects with agent proposals on')],
   }
   // 옛 서버라 kinds가 없으면 견주지 않는다
   const diff = sharedDiff(s, { ...theirs, kinds: theirs.kinds ?? s.kinds })
