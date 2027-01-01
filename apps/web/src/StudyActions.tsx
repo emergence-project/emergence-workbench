@@ -34,7 +34,7 @@ export const topicItems = (b: Named, onGone?: () => void): MoreItem[] => [
   b.archived
     ? { label: t('보관에서 꺼내기', 'Unarchive'), ui: '공부 주제 꺼내기', onClick: () => void setArchived(b, false) }
     : { label: t('보관', 'Archive'), ui: '공부 주제 보관', tip: t('공부 현황에서 빼고 목록의 「보관」에 둡니다. 진도는 그대로입니다', 'Leaves the overview and goes to Archived in the list. Progress stays'), onClick: () => void setArchived(b, true) },
-  { label: t('삭제', 'Delete'), ui: '공부 주제 지우기', danger: true, divider: true, tip: t(`${TRASH_DAYS}일 보관 뒤 지웁니다. 개념노트는 남습니다`, `Kept for ${TRASH_DAYS} days, then deleted. Concept notes stay`), onClick: () => void remove(b).then((ok) => { if (ok) onGone?.() }) },
+  { label: t('삭제', 'Delete'), ui: '공부 주제 지우기', danger: true, divider: true, tip: t(`${TRASH_DAYS}일 보관 뒤 지웁니다. 노트는 남고, 공부 노트는 지식에 보입니다`, `Kept for ${TRASH_DAYS} days, then deleted. Notes stay, and study notes show in Knowledge`), onClick: () => void remove(b).then((ok) => { if (ok) onGone?.() }) },
 ]
 
 /** 카드와 블럭의 오른쪽 위: 이어서 하기와 ⋯. 여기를 눌러도 카드는 열리지 않는다 */

@@ -24,6 +24,7 @@ import type { CheckState, ConceptMeta, ConceptMd, ConceptMemo } from '@rw/core/c
 import { libraryRecordsRoot } from './libraryRecordsDir.js'
 import { MEMO_SUFFIX, conceptFileFor, libraryRel, scanConceptFiles } from './conceptFiles.js'
 import { IMAGE, findVaultImage } from './vaultAssets.js'
+import { hasStudy } from './studyIds.js'
 
 export const CONCEPTS_DIR = 'concepts'
 export const MACROS_FILE = 'concepts/macros.tex'
@@ -55,6 +56,7 @@ export function metaOf(fm: Record<string, unknown>, id: string): ConceptMeta {
     subject: str(fm.subject),
     subjects: Array.isArray(fm.subjects) ? fm.subjects as string[] : [],
     study: str(fm.study),
+    ...(str(fm.study_note) && { studyNote: str(fm.study_note) }),
     checked: c && typeof c === 'object' && str(c.hash) ? { at: at ?? '', hash: str(c.hash)! } : undefined,
     locked: fm.locked === true,
     ...(fm.review === 'todo' && { review: 'todo' as const }),
@@ -122,9 +124,16 @@ export function conceptMdExists(lib: string | undefined, id: string): boolean {
   try { return fs.existsSync(noteFile(lib, id)) } catch { return false }
 }
 
-function parse(id: string, raw: string, file: string): ConceptMd {
+/** 주제가 지워진 공부 노트는 확인 전 개념노트로 읽는다 (명세 175): 파일의 study_note는 남아, 주제를 되살리면 다시 공부 노트다 */
+export const withStudy = (meta: ConceptMeta, live: (study: string) => boolean): ConceptMeta => {
+  if (!meta.studyNote || live(meta.studyNote)) return meta
+  const { studyNote: _, ...rest } = meta
+  return rest
+}
+
+function parse(lib: string, id: string, raw: string, file: string): ConceptMd {
   const { fm, body } = splitFrontmatter(raw)
-  const meta = metaOf(fm, conceptBaseName(id))
+  const meta = withStudy(metaOf(fm, conceptBaseName(id)), (s) => hasStudy(lib, s))
   const bodyLine = raw.slice(0, raw.length - body.length).split('\n').length
   return { id, file, meta, body, bodyLine, hash: hashOf(raw), unfinished: unfinishedReasons(body), checked: checkStateOf(meta, body) }
 }
@@ -133,7 +142,7 @@ function parse(id: string, raw: string, file: string): ConceptMd {
 export function listConceptMd(lib: string | undefined, skipDirs: readonly string[] = []): (ConceptMd & { mtime: number })[] {
   if (!lib) return []
   return scanConceptFiles(lib, skipDirs).notes.flatMap((n) => {
-    try { return [{ ...parse(n.id, fs.readFileSync(n.file, 'utf8'), n.rel), mtime: fs.statSync(n.file).mtimeMs }] } catch { return [] }
+    try { return [{ ...parse(lib, n.id, fs.readFileSync(n.file, 'utf8'), n.rel), mtime: fs.statSync(n.file).mtimeMs }] } catch { return [] }
   })
 }
 
@@ -149,7 +158,7 @@ export function inlineCites(body: string): string[] {
 export function readConceptMd(lib: string | undefined, id: string): ConceptMd {
   const file = noteFile(lib, id)
   if (!fs.existsSync(file)) throw new WorkbenchError(404, t(`개념노트가 없음: ${id}`, `No such concept note: ${id}`))
-  return { ...parse(id, fs.readFileSync(file, 'utf8'), libraryRel(lib!, file)), mtime: fs.statSync(file).mtimeMs }
+  return { ...parse(lib!, id, fs.readFileSync(file, 'utf8'), libraryRel(lib!, file)), mtime: fs.statSync(file).mtimeMs }
 }
 
 /**
@@ -163,11 +172,11 @@ export function writeConceptBody(lib: string | undefined, id: string, body: stri
   if (hashOf(raw) !== baseHash) throw new ConflictError(t('다른 곳에서 파일이 바뀌어 저장하지 않았음. 다시 읽어 주세요', 'Not saved: the file was changed elsewhere. Read it again'), hashOf(raw))
   const { fm, body: old } = splitFrontmatter(raw)
   if (metaOf(fm, id).locked) throw new WorkbenchError(423, t('잠긴 노트는 고치지 않음. 잠금을 먼저 풀어 주세요', 'Locked notes are not changed. Unlock it first'))
-  if (body === old) return parse(id, raw, libraryRel(lib!, file))
+  if (body === old) return parse(lib!, id, raw, libraryRel(lib!, file))
   const head = raw.slice(0, raw.length - old.length)
   const next = head + body
   writeAtomic(file, next)
-  return parse(id, next, libraryRel(lib!, file))
+  return parse(lib!, id, next, libraryRel(lib!, file))
 }
 
 /**
@@ -186,7 +195,7 @@ export function patchFrontmatter(lib: string | undefined, id: string, baseHash: 
   const nextBody = edit(doc, body) ?? body
   const next = `---\n${doc.toString().replace(/\n*$/, '\n')}---\n${nextBody}`
   writeAtomic(file, next)
-  return parse(id, next, libraryRel(lib!, file))
+  return parse(lib!, id, next, libraryRel(lib!, file))
 }
 
 /** 머리말에서 수정 검토가 견주는 칸들 (글이 아닌 값은 뺀다) */
@@ -232,7 +241,8 @@ export const setConceptScope = (lib: string | undefined, id: string, shared: boo
 export type ReviewChoice = 'none' | 'todo' | 'ok'
 /** 확인 상태를 머리말 문서에 적는다: 개념노트 머리말과 프로젝트 노트의 note.yaml이 같은 칸(checked · review)을 쓴다 (명세 70) */
 export function setReview(doc: YAML.Document, choice: ReviewChoice, body: string): void {
-  if (choice === 'ok') doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) }))
+  // 확인한 노트는 공부 노트가 아니다 (명세 175)
+  if (choice === 'ok') { doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) })); doc.delete('study_note') }
   else doc.delete('checked')
   if (choice === 'todo') doc.set('review', 'todo')
   else doc.delete('review')
