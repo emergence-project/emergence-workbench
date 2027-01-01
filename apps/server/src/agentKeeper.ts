@@ -45,12 +45,18 @@ export interface AgentCommand { command: string; args: string[]; cwd?: string | 
 /** 붙었을 때 백그라운드 실행기가 알리는 것. last = 에이전트가 낸 마지막 줄, sent = 앞의 앱이 받은 마지막 줄, open = 답이 없는 요청, took = 에이전트에 이미 간 지시의 uuid */
 export interface Hello { v: number; pid?: number; last: number; sent: number; open: { n: number; l: string }[]; took: string[]; tail: string; exit?: Exit }
 export interface Exit { code: number | null; signal: NodeJS.Signals | null }
-type Said = { taken?: true; hello?: Hello; n?: number; l?: string; err?: string; exit?: Exit }
+type Said = { taken?: true; no?: 'key'; hello?: Hello; n?: number; l?: string; err?: string; exit?: Exit }
 
 /** 받는 쪽. 붙은 뒤에 정한다: 그 전에 온 것은 모아 두었다 준다 */
 export interface Listener { line(n: number, line: string): void; exit(x: Exit): void }
 
-export class KeeperGone extends Error {}
+/** 기다려도 붙을 수 없는 까닭: 이 앱이 모르는 통신 버전 · 맞지 않는 열쇠 · 소켓이나 열쇠 파일이 없음 */
+export type Stuck = 'version' | 'key' | 'files'
+/** why = 기다려도 풀리지 않는 까닭. closed = 답 없이 끊음: 열쇠가 달라도(버전 1), 바빠서 늦게 읽어도 그런다 */
+export class KeeperGone extends Error { constructor(message: string, readonly why?: Stuck | 'closed') { super(message) } }
+/** 답 없이 끊는 것이 이만큼 잇달으면 열쇠가 맞지 않는 것으로 본다 */
+const CLOSES = 3
+const noFile = (e: unknown): Stuck | undefined => (e instanceof Error && 'code' in e && e.code === 'ENOENT' ? 'files' : undefined)
 
 const dirOf = (root: string, id: string): string => {
   if (!/^[0-9a-f]{10}$/.test(id)) throw new KeeperGone(`bad keeper id: ${id}`)
@@ -121,15 +127,15 @@ function connect(root: string, id: string, from: number, ms = ATTACH_TIMES.answe
   const dir = dirOf(root, id)
   return new Promise((ok, no) => {
     let key: string
-    try { key = fs.readFileSync(path.join(dir, 'key'), 'utf8') } catch { no(new KeeperGone('no keeper')); return }
+    try { key = fs.readFileSync(path.join(dir, 'key'), 'utf8') } catch (e) { no(new KeeperGone('no keeper', noFile(e))); return }
     const sock = net.connect(path.join(dir, 's'))
     let k: Keeper | undefined, rest: string[] = []
-    const fail = (why: string) => { clearTimeout(timer); sock.destroy(); no(new KeeperGone(why)) }
+    const fail = (message: string, why?: Stuck | 'closed') => { clearTimeout(timer); sock.destroy(); no(new KeeperGone(message, why)) }
     const timer = setTimeout(() => fail('the keeper did not answer'), ms)
     sock.setEncoding('utf8')
     sock.on('connect', () => sock.write(`${JSON.stringify({ key, from })}\n`))
-    sock.on('error', (e) => { if (!k) fail(e.message) })
-    sock.on('close', () => { if (k) k.lost(); else fail('the keeper closed the connection') })
+    sock.on('error', (e) => { if (!k) fail(e.message, noFile(e)) })
+    sock.on('close', () => { if (k) k.lost(); else fail('the keeper closed the connection', 'closed') })
     sock.on('data', (d: string) => {
       // 줄 하나가 수십 MB일 수 있다(그림 등): 조각이 올 때마다 앞의 것을 다시 잇지 않는다
       if (!d.includes('\n')) { rest.push(d); return }
@@ -138,7 +144,8 @@ function connect(root: string, id: string, from: number, ms = ATTACH_TIMES.answe
       for (const p of parts) {
         const m: Said = JSON.parse(p)
         if (k) { k.take(m); continue }
-        if (!m.hello || !(m.hello.v >= 1 && m.hello.v <= PROTOCOL)) { fail('another keeper version'); return }
+        if (m.no) { fail('the keeper did not accept the key', m.no); return }
+        if (!m.hello || !(m.hello.v >= 1 && m.hello.v <= PROTOCOL)) { fail('another keeper version', 'version'); return }
         clearTimeout(timer)
         k = new Keeper(id, dir, sock, m.hello)
         ok(k)
@@ -170,18 +177,19 @@ export async function openKeeper(root: string, make: AgentCommand | ((dir: strin
   return connect(root, id, 0)
 }
 
-/** signal = 그만 붙는다(대화를 닫음 · 앱을 끔) · onWait = 살아 있는데 붙지 못해 다시 해 본다(true) · 붙었다(false) · 나머지는 시험용 시간 */
-export interface AttachOpts { signal?: AbortSignal; onWait?(waiting: boolean): void; answerMs?: number; retryMs?: number }
+/** signal = 그만 붙는다(대화를 닫음 · 앱을 끔) · onWait = 살아 있는데 붙지 못해 다시 해 본다(true) · 다시 해 보지 않는다(true와 까닭) · 붙었다(false) · 나머지는 시험용 시간 */
+export interface AttachOpts { signal?: AbortSignal; onWait?(waiting: boolean, stuck?: Stuck): void; answerMs?: number; retryMs?: number }
 
 /**
  * 다시 붙는다. from = 앱이 대화 파일에 적은 마지막 줄.
  * - 백그라운드 실행기가 꺼졌으면 남은 에이전트를 끄고 던진다: 같은 세션을 다시 열어도 에이전트가 둘 붙지 않게.
  * - 살아 있는데 붙지 못하면(바빠서 늦게 답함 등) 끄지 않고 붙을 때까지 다시 해 본다: 그 아래에서 도는 계산을 잃지 않게. 그만두면(signal) 그대로 두고 던진다
+ * - 기다려도 풀리지 않는 까닭(Stuck)이면 다시 해 보지 않는다. 그래도 끄지 않고, 꺼지거나 그만둘 때까지 돌아오지 않는다: 살아 있는 동안 같은 세션을 새로 열지 않게
  */
 export async function attachKeeper(root: string, id: string, from: number, o: AttachOpts = {}): Promise<Keeper> {
   const dir = dirOf(root, id)
   const stopped = () => { if (o.signal?.aborted) throw new KeeperGone('stopped attaching') }
-  for (let waiting = false; ;) {
+  for (let waiting = false, closed = 0; ;) {
     stopped()
     try {
       const k = await connect(root, id, from, o.answerMs)
@@ -193,8 +201,18 @@ export async function attachKeeper(root: string, id: string, from: number, o: At
       stopped()
       const pid = keeperPid(dir)
       if (pid === undefined) { reap(dir); throw e }
-      if (!waiting) { waiting = true; o.onWait?.(true) }
-      for (const until = Date.now() + (o.retryMs ?? ATTACH_TIMES.retryMs); Date.now() < until && exists(pid);) {
+      const why = e instanceof KeeperGone ? e.why : undefined
+      closed = why === 'closed' ? closed + 1 : 0
+      const stuck = why !== 'closed' ? why : closed >= CLOSES ? 'key' : undefined
+      if (stuck) {
+        // 막 꺼지는 실행기도 제 파일부터 지운다: 잠깐 뒤에도 살아 있을 때만 알린다
+        await new Promise((r) => setTimeout(r, ALIVE_MS))
+        stopped()
+        if (!exists(pid)) continue
+      }
+      if (stuck || !waiting) o.onWait?.(true, stuck)
+      waiting = true
+      for (const until = stuck ? Infinity : Date.now() + (o.retryMs ?? ATTACH_TIMES.retryMs); Date.now() < until && exists(pid);) {
         stopped()
         await new Promise((r) => setTimeout(r, Math.min(ALIVE_MS, Math.max(1, until - Date.now()))))
       }

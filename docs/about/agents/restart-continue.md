@@ -51,7 +51,8 @@ code:
   - 새 버전이 에이전트가 받는 지침 · 앱 도구 · 에이전트 프로그램을 바꿨으면 하던 차례를 마친 뒤 새로 엽니다. 막는 자리를 더했으면 새 허락을 주지 않고, 도는 명령과 계산이 끝난 뒤 같은 대화로 새로 엽니다.
   - 앱이 꺼진 때에 돌던 앱 도구(PR 올리기 · 합치기 등)는 결과를 모른다고 에이전트에게 알리고, 저절로 다시 부르지 않습니다.
   - 두 길은 같은 값을 보이고 바꿉니다(설정 폴더의 `agent-keeper`에 `on` · `off`). 끄면 하던 차례와 뒤에서 도는 계산을 마친 뒤 실행기 없이 다시 엽니다. 고른 적이 없으면 처음 값을 따르고, 끔을 고른 앱은 처음 값이 바뀌어도 꺼져 있습니다(1/1).
-  - 실행기가 살아 있는데 답이 늦으면 앱은 계산을 끄지 않고 붙을 때까지 기다립니다(1/1). 대화에 「다시 잇는 중」 줄이 보이고, 그동안 보낸 말은 「다음에 보냄」에 두었다가 붙은 뒤 한 번만 넘깁니다. 「멈춤」은 바로 듣습니다.
+  - 실행기가 살아 있는데 답이 늦으면 앱은 계산을 끄지 않고 붙을 때까지 기다립니다(1/1). 대화에 「다시 잇는 중」 줄이 보이고, 그동안 보낸 말은 「다음에 보냄」에 두었다가 붙은 뒤 한 번만 넘깁니다. 기다리는 동안은 쉬던 대화도 도는 것으로 보이고, 「멈춤」은 바로 들어 계산까지 끕니다. 기다린 시간은 피드백 대화의 한 차례 한도에 세지 않습니다.
+  - 기다려도 풀리지 않는 까닭(이 앱이 모르는 버전의 실행기 · 맞지 않는 열쇠 · 없는 소켓이나 열쇠 파일)이면 다시 붙어 보지 않고 까닭을 대화에 적습니다. 그래도 실행기와 계산은 끄지 않고, 같은 세션을 새로 열지도 않습니다. 사용자가 「멈춤」을 누르면 모두 끄고, 다음 지시부터 새로 이어 갑니다(1/1).
   - 앱보다 옛 버전의 실행기에도 붙습니다. 하던 차례와 계산이 끝나면 새 버전으로 다시 엽니다(1/1).
   - 앱이 없는 동안 쌓인 출력이 200MB에 닿거나 디스크에 적지 못하면, 실행기는 출력을 더 읽지 않고 에이전트를 기다리게 합니다. 줄은 버리지 않고, 앱이 붙으면 이어 갑니다(1/1).
   - 실행기가 꺼져 다시 붙지 못한 대화는 위의 방식으로 이어 갑니다. 다시 붙은 뒤 앱이 두 번 갑자기 꺼진 대화는 멈춤으로 두고, 이어서 지시하면 다시 시작합니다. 앱이 하루 넘게 켜지지 않으면 쉬는 에이전트는 스스로 꺼집니다.
@@ -124,7 +125,8 @@ code:
   - If the new version changed the guides, the app tools or the agent program, the agent is reopened after its turn ends. If it added places that are blocked, the old agent gets no new permission and is reopened in the same conversation once its commands and computations end.
   - An app tool that was running when the app went off (submitting or merging a pull request and so on) is reported to the agent as having an unknown result and is not called again by itself.
   - Both ways show and change the same value (`on` or `off` in `agent-keeper` in the settings folder). When turned off, a conversation reopens without the runner once its turn and background computations end. An app where nothing was chosen follows the first value, and an app where off was chosen stays off even if the first value changes (1/1).
-  - When the runner is alive but slow to answer, the app waits until it can attach and does not end the computation (1/1). The conversation shows a "Reconnecting" line, and messages sent meanwhile stay under "Sends next" and go to the agent once, after it attaches. Stop works at once.
+  - When the runner is alive but slow to answer, the app waits until it can attach and does not end the computation (1/1). The conversation shows a "Reconnecting" line, and messages sent meanwhile stay under "Sends next" and go to the agent once, after it attaches. While it waits, an idle conversation also shows as working, and Stop works at once and ends the computation too. The wait does not count toward the per-turn limit of feedback conversations.
+  - When waiting cannot help (a runner version this app does not know, a key that does not match, a missing socket or key file), the app stops trying and writes the reason in the conversation. It still does not end the runner or the computation, and does not open the same session again. When the user presses Stop, all of it ends, and the next message continues in a new agent (1/1).
   - The app also attaches to a runner of an older version, and reopens the conversation with the new version once its turn and computations end (1/1).
   - When output kept while the app is away reaches 200 MB, or cannot be written to disk, the runner stops reading it and the agent waits. No line is thrown away, and it goes on when the app attaches (1/1).
   - A conversation whose runner is gone carries on in the way above. If the app crashed twice after attaching, the conversation stays stopped until the user gives the next instruction. If the app stays off for more than a day, resting agents end by themselves.

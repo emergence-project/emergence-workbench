@@ -5,7 +5,7 @@ import type { Limits } from './agentLimits.js'
 import type { JobPatch } from './agentJobs.js'
 import type { UUID } from 'node:crypto'
 import type { ChatFolders, Wall } from './envFolders.js'
-import type { Keeper } from './agentKeeper.js'
+import type { Keeper, Stuck } from './agentKeeper.js'
 import type { KeepState, Shape } from './agentKeep.js'
 
 /** note = 허락한 호출이 끝난 뒤 에이전트에게 건넬 말 (Claude 대화만, agentRunner.ts allowedHook) */
@@ -23,8 +23,8 @@ export interface KeeperUse {
   root: string; guide: string
   attach?: { id: string; from: number; part?: number; state?: KeepState; jobs: { id: string; tool?: string }[] }
   opened: (k: Kept, shape: Shape, state: () => KeepState, from?: number) => void
-  /** 다시 붙으려는 실행기가 살아 있는데 답하지 않아 기다린다(true) · 기다리다 붙었다(false) (agentKeeper.ts attachKeeper) */
-  waiting?: (on: boolean) => void
+  /** 다시 붙으려는 실행기가 살아 있는데 답하지 않아 기다린다(true) · 기다려도 붙을 수 없다(true와 까닭) · 기다리다 붙었다(false) (agentKeeper.ts attachKeeper) */
+  waiting?: (on: boolean, stuck?: Stuck) => void
   /** 지금 상태를 대화 파일에 적는다: 요청을 보내기 앞에 */
   save: () => void
 }

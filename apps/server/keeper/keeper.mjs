@@ -7,7 +7,7 @@
 //
 // 소켓의 말 (한 줄에 JSON 하나)
 //   앱 → 백그라운드 실행기: {key, from} 첫 줄 · {go: true} hello를 받았으니 줄을 보내라 · {in: 줄} · {ack: 번호} · {end: true} 입력 닫기 · {kill: 신호} · {base: true} 지금의 하위 프로세스를 계산으로 세지 않기 · {leave: true} 앱을 끝냄 · {quit: true} 대화를 닫음(에이전트까지 끈다)
-//   백그라운드 실행기 → 앱: {hello: {v, pid, last, sent, open, took, tail, exit?}} · {n, l: 줄} · {err: 글} · {exit: {code, signal}}
+//   백그라운드 실행기 → 앱: {hello: {v, pid, last, sent, open, took, tail, exit?}} · {n, l: 줄} · {err: 글} · {exit: {code, signal}} · {no: 'key'} 열쇠가 다르다(이 말 뒤에 끊는다. 1은 말없이 끊는다)
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { timingSafeEqual } from 'node:crypto'
 import fs from 'node:fs'
@@ -210,7 +210,8 @@ const server = net.createServer((s) => {
   lines(s, (l) => {
     const m = json(l)
     if (!ok) {
-      if (!same(m.key)) { s.destroy(); return }
+      if (s.writableEnded) return
+      if (!same(m.key)) { s.end(`${JSON.stringify({ no: 'key' })}\n`); return }
       ok = true
       clearTimeout(late)
       if (client && client.s !== s) { const old = client.s; say({ taken: true }); old.end(); setTimeout(() => old.destroy(), 1000).unref() } // 새로 붙은 앱이 맡는다: 앱이 둘 붙어 답이 갈리지 않게

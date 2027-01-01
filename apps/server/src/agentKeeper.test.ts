@@ -95,11 +95,36 @@ describe.skipIf(process.platform === 'win32')('백그라운드 실행기 (명세
     expect(b.hello.open.map((x) => JSON.parse(x.l) as object)).toEqual([{ type: 'control_request', request_id: 'y' }, { jsonrpc: '2.0', id: 0, method: 'session/request_permission' }])
   })
 
-  it('열쇠가 다르면 붙지 못하고, 살아 있는 에이전트는 끄지 않는다', async () => {
-    const k = await open(), stop = new AbortController()
-    fs.writeFileSync(path.join(root, k.id, 'key'), 'wrong')
-    await expect(attachKeeper(root, k.id, 0, { signal: stop.signal, onWait: () => stop.abort() })).rejects.toThrow(KeeperGone)
-    expect(alive(k.hello.pid)).toBe(true)
+  it.each([
+    ['모르는 통신 버전', 'version', (_: string) => {}],
+    ['맞지 않는 열쇠', 'key', (dir: string) => fs.writeFileSync(path.join(dir, 'key'), 'wrong')],
+    ['말없이 끊는 옛 버전의 맞지 않는 열쇠', 'key', (dir: string) => fs.writeFileSync(path.join(dir, 'key'), 'wrong')],
+    ['없는 열쇠 파일', 'files', (dir: string) => fs.rmSync(path.join(dir, 'key'))],
+    ['없는 소켓', 'files', (dir: string) => fs.rmSync(path.join(dir, 's'))],
+  ] as const)('기다려도 풀리지 않으면(%s) 까닭을 한 번 알리고 다시 해 보지 않는다. 계산은 두고, 꺼지면 던진다', async (name, why, spoil) => {
+    // 이 앱보다 새로운 실행기: 통신 버전만 올린 사본
+    const next = path.join(tmp, 'keeper-next.mjs')
+    fs.writeFileSync(next, fs.readFileSync(fileURLToPath(new URL('../keeper/keeper.mjs', import.meta.url)), 'utf8').replace('const V = 2\n', 'const V = 99\n'))
+    const script = name.startsWith('말없이') ? KEEPER_V1 : undefined
+    const k = await openKeeper(root, { command: process.execPath, args: [bin], cwd: tmp, env: { ...process.env } }, KEEPER_TIMES, script), waits: unknown[][] = []
+    k.detach()
+    const dir = path.join(root, k.id), stop = new AbortController()
+    spoil(dir)
+    let id = k.id
+    if (why === 'version') {
+      // 붙을 수 없어 openKeeper는 던지지만 실행기는 남는다
+      await expect(openKeeper(root, { command: process.execPath, args: [bin], cwd: tmp, env: { ...process.env } }, KEEPER_TIMES, next)).rejects.toThrow(KeeperGone)
+      id = fs.readdirSync(root).find((x) => x !== k.id)!
+    }
+    const at = JSON.parse(fs.readFileSync(path.join(root, id, 'keeper.json'), 'utf8')) as { keeper: number; agent: number }
+    const b = attachKeeper(root, id, 0, { signal: stop.signal, onWait: (...x) => waits.push(x), answerMs: 2000, retryMs: 100 }), end = expect(b).rejects.toThrow(KeeperGone)
+    await wait(() => waits.some((x) => x[1]))
+    await new Promise((r) => setTimeout(r, 1000))
+    expect(waits.filter((x) => x[1])).toEqual([[true, why]])
+    expect(alive(at.keeper) && alive(at.agent)).toBe(true)
+    process.kill(at.keeper, 'SIGKILL')
+    await end
+    await wait(() => !alive(at.agent) && !fs.existsSync(path.join(root, id)))
   })
 
   it('계산이 도는 동안에는 앱이 없어도 남고, 끝나면 시간이 지난 뒤 에이전트까지 꺼진다', async () => {

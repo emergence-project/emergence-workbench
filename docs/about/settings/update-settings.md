@@ -34,6 +34,8 @@ code: [apps/web/src/AppUpdate.tsx, apps/web/src/SyncSettings.tsx, apps/server/sr
 - 사용자가 간격을 앱이 정하는 편이 낫다고 판단할 때.
 ### 지킬 것
 - 설정을 바꾸면 바로 적용됩니다.
+- 새로 깐 앱은 앱 업데이트 확인이 꺼진 채로 시작하고, 그 전부터 쓰던 앱은 그대로입니다.
+- 새 설치 표식 `firstRun`은 고쳐 쓰지 않습니다.
 - 앱 업데이트 확인을 꺼도 에이전트 이어 가기는 고를 수 있습니다.
 ### 결정
 - **새로 설치한 앱은 업데이트를 저절로 받지 않고 새 버전을 알리기만 한다.** (2026-12-02)
@@ -67,6 +69,8 @@ code: [apps/web/src/AppUpdate.tsx, apps/web/src/SyncSettings.tsx, apps/server/sr
 - The user decides it is better for the app to set the intervals.
 ### Keep
 - A change applies at once.
+- A new install starts with the app update check off, and apps in use before stay as they were.
+- The new-install mark `firstRun` is not rewritten.
 - Keeping agents running can be chosen while the update check is off.
 ### Decisions
 - **A new install does not pull updates by itself and only tells the user about a new version.** (2026-12-02)

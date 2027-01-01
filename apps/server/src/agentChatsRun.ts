@@ -37,7 +37,7 @@ import { editOf, commandEdits, fileEditOf, noteConcept, todosOf } from './agentI
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
 import { type Answer, CLOSING, keptPlan, LIVE, MAX_TEXT, RENEW, type Session, type Stored, keyOf, now, STALE_MS } from './agentChatsBase.js'
 import { changeOf, COUNTED, type Keep, KEEP_STEADY_MS } from './agentKeep.js'
-import { dropKeeper, sweepKeepers } from './agentKeeper.js'
+import { dropKeeper, type Stuck, sweepKeepers } from './agentKeeper.js'
 import { SELF_TURN } from './agentOriginAsks.js'
 import { limitLeft } from './agentMockupAsk.js'
 import { COMMAND_TOOLS } from './agentInterrupted.js'
@@ -93,7 +93,7 @@ export abstract class AgentChatsRun extends AgentChatsJoin {
     this.sessions.set(c.id, session)
     abort.signal.addEventListener('abort', () => this.close(session), { once: true })
     if (again) this.joinStart(session, abort)
-    if (!again) { c.state = 'running'; c.planOk = false; if (c.keep && this.deps.keeper) dropKeeper(this.deps.keeper.root, c.keep.id); delete c.keep }
+    if (!again) { c.state = 'running'; c.planOk = false; delete c.joinFrom; this.joinLine(c, false); if (c.keep && this.deps.keeper) dropKeeper(this.deps.keeper.root, c.keep.id); delete c.keep }
     c.live = true
     if (!again) this.touch(c)
     let ended: 'idle' | 'stopped' | 'error' = 'idle'
@@ -120,7 +120,14 @@ export abstract class AgentChatsRun extends AgentChatsJoin {
     }
     if (!again) turnStart()
     else since = again.since
-    /** 다시 붙은 뒤에 한도를 이어 센다: 붙기를 기다리는 동안 한도로 끊으면 돌던 계산까지 꺼진다 */
+    /** 붙기를 기다리기 시작한 때. 기다린 시간은 한도에 세지 않는다: 계산은 시간 한도로 끊지 않는다 (명세 162), 세면 붙자마자 끊긴다 */
+    let waitFrom: number | undefined
+    const joinWait = (on: boolean, stuck?: Stuck) => {
+      if (on) waitFrom ??= Date.now()
+      else if (waitFrom !== undefined) since += Date.now() - waitFrom
+      this.joinWait(c, again!, on, stuck)
+    }
+    /** 다시 붙은 뒤에 한도를 이어 센다 */
     const limitAgain = () => {
       if (!minutes || !LIVE.has(c.state)) return
       const left = limitLeft(c.items, since, Date.now(), minutes * 60_000)
@@ -377,7 +384,7 @@ export abstract class AgentChatsRun extends AgentChatsJoin {
       const keeper: RunInput['keeper'] = box && (again || box.on()) ? {
         root: box.root, guide: JSON.stringify(guide),
         ...(again && { attach: { id: again.id, from: again.n, ...(again.part && { part: again.part }), jobs: (c.jobs ?? []).filter((j) => j.state === 'running'), ...(again.state && { state: again.state }) } }),
-        save: () => this.write(c), ...(again && { waiting: (on: boolean) => this.joinWait(c, again, on) }),
+        save: () => this.write(c), ...(again && { waiting: joinWait }),
         opened: (k, shape, state, from = 0) => {
           attached = true
           delete session.joining
@@ -387,8 +394,8 @@ export abstract class AgentChatsRun extends AgentChatsJoin {
             now: () => ({ since, touched: [...touched], calls: [...running.keys()], state: state(), ...(session.given && { given: session.given }), ...(session.said && { said: session.said }) }),
             ack: (n) => k.ack(n), rest: () => k.restBase(),
           }
-          this.write(c)
-          if (!again) return
+          if (!again) { this.write(c); return }
+          this.joinDone(c)
           setTimeout(() => { if (c.keep === again && !session.left) { delete again.tries; this.write(c) } }, KEEP_STEADY_MS).unref()
           const change = changeOf(again.shape, shape, Date.parse(again.at))
           if (change === 'now') { session.renew = renewIfQuiet; behind = !!k.caught; if (behind) void k.caught!.then(() => { behind = false; renewIfQuiet() }); else renewIfQuiet() } else if (change || !box.on() || k.old) session.stale = true
@@ -513,6 +520,7 @@ export abstract class AgentChatsRun extends AgentChatsJoin {
         dropKeeper(this.deps.keeper!.root, again.id)
         // 붙기 전에 멈췄으면(사용자 · 중앙) 아래에서 여느 멈춤처럼 마친다: 저절로 이어 가지 않게
         if (!abort.signal.aborted || abort.signal.reason === RENEW) { this.reopen(c, session); return }
+        delete c.joinFrom
         if (again.state?.stamped) session.unread ??= () => again.state!.sent.map((x) => x.turn).filter((x) => x.prompt)
       }
       if (abort.signal.reason === RENEW && LIVE.has(c.state) && c.state !== 'queued') { this.orderly.add(c.id); this.reopen(c, session); return }

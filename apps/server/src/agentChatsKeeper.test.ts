@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { fileURLToPath } from 'node:url'
@@ -41,9 +42,9 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
   let n = 0
   const place = () => { const dir = path.join(tmp, `w${++n}`), repo = path.join(dir, 'repo'); fs.mkdirSync(repo, { recursive: true }); return { dir: path.join(dir, 'chats'), repo } }
   /** 앱을 한 번 켠다 */
-  const boot = (p: { dir: string; repo: string }) => {
+  const boot = (p: { dir: string; repo: string }, minutes?: number) => {
     const mcp = () => { const s = new McpServer({ name: 'app', version: '0' }); s.registerTool('merge', { description: 'x' }, async () => { merges++; return { content: [{ type: 'text', text: 'merged' }] } }); return s }
-    const c = new ProposeCardChats({ dir: p.dir, runner: claudeAgentRunner(mcp), limit: 3, project: () => ({ repo: p.repo, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, guide: () => guide, keeper: { root, on: () => on, quits: () => quits } })
+    const c = new ProposeCardChats({ dir: p.dir, runner: claudeAgentRunner(mcp), limit: 3, project: () => ({ repo: p.repo, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, guide: () => guide, ...(minutes && { settings: () => ({ ...DEFAULT_AGENT_SETTINGS, minutes }) }), keeper: { root, on: () => on, quits: () => quits } })
     open.push(c)
     return c
   }
@@ -322,15 +323,19 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
   const keeperPid = (id: string) => (JSON.parse(fs.readFileSync(path.join(root, id, 'keeper.json'), 'utf8')) as { keeper: number }).keeper
   const waitLine = (c: App, id: string) => c.get(id).items.some((x) => x.kind === 'notice' && x.text.includes('다시 잇는 중'))
   /** 실행기를 얼려 답하지 않게 하고 앱을 다시 켠다 */
-  const frozen = async (text: string, then: (x: { p: ReturnType<typeof place>; b: App; id: string; keep: string; thaw(): void }) => Promise<void>) => {
-    const times = { ...ATTACH_TIMES }, p = place(), a = boot(p), id = await start(a, text)
+  const frozen = async (text: string, then: (x: { p: ReturnType<typeof place>; b: App; id: string; keep: string; thaw(): void }) => Promise<void>, minutes?: number) => {
+    const times = { ...ATTACH_TIMES }, p = place(), a = boot(p), id = await start(a, text, text !== 'CARD')
     if (text === 'CALC') await wait(() => a.get(id).state === 'idle'); else await pause(500)
     a.stopAll()
     const keep = file(p, id).keep!.id, pid = keeperPid(keep), thaw = () => { try { process.kill(pid, 'SIGCONT') } catch { /* 이미 끝남 */ } }
     Object.assign(ATTACH_TIMES, { answerMs: 300, retryMs: 300 })
     process.kill(pid, 'SIGSTOP')
+    if (minutes) { // 한 차례 한도는 피드백 대화에만 있다
+      const f = file(p, id)
+      fs.writeFileSync(path.join(p.dir, `${id}.json`), JSON.stringify({ ...f, feedback: 'x', keep: { ...f.keep, since: Date.now() } }))
+    }
     try {
-      const b = boot(p)
+      const b = boot(p, minutes)
       expect(b.reattach()).toBe(1)
       expect(b.resumeRestarted()).toBe(0)
       await wait(() => waitLine(b, id))
@@ -371,7 +376,78 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     await wait(() => c.get(id).state === 'idle' && !c.get(id).items.some((x) => x.kind === 'user' && x.queued))
     expect(fs.readFileSync(path.join(p.repo, 'ran.txt'), 'utf8')).toBe('x\n')
     expect(kinds(c, id, 'user')).toHaveLength(2)
+    expect(notices(c, id)).toEqual(['답이 늦던 에이전트에 다시 이었습니다']) // 바로 붙은 앱도 앞의 앱이 남긴 줄을 마친다
   }), 60_000)
+
+  const notices = (c: App, id: string) => c.get(id).items.flatMap((x) => (x.kind === 'notice' ? [x.text] : []))
+
+  it('쉬던 대화도 기다리는 동안은 도는 것으로 보여 「멈춤」을 누를 수 있고, 누르면 계산까지 꺼진다', () => frozen('CALC', async ({ p, b, id, keep }) => {
+    expect(b.get(id).state).toBe('running')
+    b.stop(id, 'user')
+    await vi.waitFor(() => { expect(b.get(id).state).toBe('stopped') }, { timeout: 3000 })
+    await wait(() => !has(path.join(root, keep)))
+    await pause(6500)
+    expect(has(path.join(p.repo, 'calc.txt'))).toBe(false)
+    expect(notices(b, id)).toEqual(['답이 늦던 에이전트에 다시 잇지 못했습니다'])
+  }), 60_000)
+
+  it('쉬던 대화가 기다리다 붙으면 쉬는 상태로 돌아간다', () => frozen('CALC', async ({ b, id, thaw }) => {
+    thaw()
+    await wait(() => b.get(id).jobs?.some((j) => j.state === 'done') && b.get(id).state === 'idle')
+    expect(notices(b, id)).toEqual(['답이 늦던 에이전트에 다시 이었습니다'])
+    expect(kinds(b, id, 'user')).toHaveLength(1)
+  }), 60_000)
+
+  it('쉬던 대화가 기다리다 실행기를 잃으면, 그동안 보낸 말을 새로 연 에이전트가 한 번 읽는다', () => frozen('CALC', async ({ b, id, keep }) => {
+    b.send(id, { text: 'hello again' })
+    process.kill(keeperPid(keep), 'SIGKILL')
+    await wait(() => kinds(b, id, 'result').length === 2 && b.get(id).state === 'idle')
+    expect(has(path.join(root, keep))).toBe(false)
+    expect(kinds(b, id, 'user').map((x) => x.kind === 'user' && [x.text, !!x.queued])).toEqual([['CALC', false], ['hello again', false]])
+    expect(notices(b, id)).toContain('답이 늦던 에이전트에 다시 잇지 못했습니다')
+  }), 60_000)
+
+  it('기다리는 동안 카드에 답하면 다시 눌러 달라고 하고, 붙은 뒤에는 그 카드에 답한다', () => frozen('CARD', async ({ p, b, id, thaw }) => {
+    const ask = card(b, id)!.id
+    expect(() => b.answer(id, ask, 'allow')).toThrow(expect.objectContaining({ status: 409, message: expect.stringContaining('다시 잇는 중') as string }))
+    expect(card(b, id)!.id).toBe(ask)
+    thaw()
+    await wait(() => (b as unknown as { asks: Map<string, unknown> }).asks.has(ask))
+    b.answer(id, ask, 'allow')
+    await wait(() => b.get(id).state === 'idle')
+    expect(fs.readFileSync(path.join(p.repo, 'card.txt'), 'utf8')).toBe('x\n')
+  }), 60_000)
+
+  it('기다린 시간은 한 차례 한도에 세지 않는다: 붙자마자 끊기지 않는다', () => frozen('SLOW', async ({ b, id, thaw }) => {
+    await pause(7000) // 한도는 6초
+    thaw()
+    await wait(() => b.get(id).state !== 'running')
+    expect(b.get(id).state).toBe('idle')
+    expect(kinds(b, id, 'error')).toEqual([])
+    expect(texts(b, id).join()).toContain('slow-done')
+  }, 0.1), 60_000)
+
+  it('기다려도 붙을 수 없으면 까닭을 보이고, 계산과 세션은 「멈춤」을 누를 때까지 그대로 둔다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'CALC')
+    await wait(() => a.get(id).state === 'idle')
+    a.stopAll()
+    const keep = file(p, id).keep!.id, b = boot(p)
+    fs.writeFileSync(path.join(root, keep, 'key'), 'wrong')
+    b.reattach()
+    b.resumeRestarted()
+    await wait(() => notices(b, id).some((x) => x.includes('열쇠를 받지 않습니다')))
+    expect(kinds(b, id, 'notice')).toMatchObject([{ warn: true }])
+    b.send(id, { text: 'hello again' })
+    await wait(() => has(path.join(p.repo, 'calc.txt'))) // 계산은 끝까지 돈다
+    expect(fs.readdirSync(root)).toEqual([keep]) // 에이전트는 하나다
+    expect(kinds(b, id, 'user').at(-1)).toMatchObject({ queued: true })
+    b.stop(id, 'user')
+    await wait(() => b.get(id).state === 'stopped' && !has(path.join(root, keep)))
+    b.send(id, { text: 'hello after stop' })
+    await wait(() => b.get(id).state === 'idle')
+    expect(kinds(b, id, 'user').some((x) => x.kind === 'user' && x.queued)).toBe(false)
+    expect(kinds(b, id, 'error')).toEqual([])
+  }, 60_000)
 
   it('통신 버전이 옛것인 실행기에도 붙어 계산을 끝까지 돌리고, 끝난 뒤 새 버전으로 연다', async () => {
     keeperScript.at = fileURLToPath(new URL('../../../fixtures/keeper/keeper-v1.mjs', import.meta.url))

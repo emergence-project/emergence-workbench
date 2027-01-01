@@ -122,8 +122,15 @@ export abstract class AgentChatsBase {
     return true
   }
 
+  /** 다시 붙기를 기다리느라 도는 것으로 둔 쉬던 대화를 되돌린다 (agentChatsJoin.ts joinWait) */
+  protected joinBack(c: Stored): void {
+    if (c.joinFrom && LIVE.has(c.state)) c.state = c.joinFrom
+    delete c.joinFrom
+  }
+
   /** 앱과 함께(또는 새 벽으로 다시 열려고) 에이전트가 끝난 대화를 정리한다: 줄을 다시 세우거나, 저절로 이어 갈 대화로 적거나, 멈춤으로 둔다 */
   protected settleRestarted(c: Stored): void {
+    this.joinBack(c)
     delete c.live
     delete c.tasks
     delete c.compacting
