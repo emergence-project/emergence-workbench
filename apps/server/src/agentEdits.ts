@@ -11,7 +11,7 @@ import { hashOf, localDate, localTime } from './fsutil.js'
 import { t } from './i18n.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, CONCEPT_TEMPLATE, LIBRARY_RID, noteRecordTarget, refKey } from '@rw/core'
-import { addsOnly, holdHumanEdits, replaces, talkOn, type Suggestion } from './agentSuggest.js'
+import { addsOnly, heirs, holdHumanEdits, replaces, samePlace, talkOn, type Suggestion } from './agentSuggest.js'
 import { addParts, inWrittenOrder, relocate, splitNewParts } from './agentSuggestParts.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 import { isOperatingFile } from './operatingDocs.js'
@@ -191,17 +191,17 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       // 이 대화가 댓글을 받아 다시 쓰는 제안은 다른 대화가 만들었어도 갈음한다 (12/28: 옛 제안과 새 제안이 함께 남아, 둘 다 승인하면 같은 글이 두 번 들어갔다)
       const revised = (d.suggestions ?? []).filter((x) => x.key === key && !x.add && !!req.revising?.includes(x.id))
       const same = (x: Suggestion) => x.key === key && !x.add && hold.held.some((h) => {
-        const asked = revised.filter((r) => r.before === h.before)
+        const asked = revised.filter((r) => samePlace(r, h))
         // 다시 쓰는 제안이 있으면 그것만 갈음한다: 같은 자리에 넣자고 한 다른 새 문단은 남는다
         return asked.includes(x) || (!(asked.length && addsOnly(x)) && replaces({ ...h, chat: req.chat }, x))
       })
       const was = (d.suggestions ?? []).filter(same), kept = (d.suggestions ?? []).filter((x) => !same(x))
       replaced += was.filter((x) => addsOnly(x) && !hold.held.some((h) => h.before === x.before && h.after === x.after)).length
       // 같은 순간에 온 두 대화의 제안이 같은 id를 받지 않게 한다: 승인 · 거절은 id로 한다
-      const stamp = Date.now().toString(36), used = new Set(kept.map((x) => x.id))
+      const stamp = Date.now().toString(36), used = new Set(kept.map((x) => x.id)), heir = heirs(was)
       const newId = (k: number) => { let id = `${stamp}-${k}`; for (let n = 1; used.has(id); n++) id = `${stamp}-${k}-${n}`; return id }
       d.suggestions = [...kept,
-        ...hold.held.map((h, k) => { const reason = reasonOf(h), old = was.find((x) => x.before === h.before); return { ...talkOn(old, { reason, by: req.agent, chat: req.chat, at: now }), id: old?.id ?? newId(k), key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
+        ...hold.held.map((h, k) => { const reason = reasonOf(h), old = heir(h); return { ...talkOn(old, { reason, by: req.agent, chat: req.chat, at: now }), id: old?.id ?? newId(k), key, target: req.target, title: st.title, ...h, ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
     })
   }
   const heldCount = (hold?.held.length ?? 0) + (plan?.held.length ?? 0) + (fresh?.parts.length ?? 0)
