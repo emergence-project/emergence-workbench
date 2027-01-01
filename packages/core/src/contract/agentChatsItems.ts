@@ -518,6 +518,12 @@ export const ChatList = z.object({ chats: z.array(ChatRow), archive: z.string().
 export const ModelChoice = z.object({ value: ChatModel, name: z.string(), desc: z.string(), resolved: z.string().optional(), efforts: z.array(z.enum(CHAT_EFFORTS)).optional() }).strict()
 export const ChatModels = z.object({ models: z.array(ModelChoice) }).strict()
 /**
+ * POST /agent-chats/models/update: 모델 메뉴의 「새 모델 확인」. 대화를 돌리는 Claude Code를 업데이트한다 (화면만 부른다).
+ * state: done = 확인을 마침 · running = 아직 받는 중 · app = 공식 설치가 없어 앱에 든 것을 씀(앱을 업데이트해야 새것이 된다). version = 지금 쓰는 버전, changed = 이번에 바뀌었나
+ */
+export const ClaudeUpdated = z.object({ state: z.enum(['done', 'running', 'app']), version: z.string().optional(), changed: z.boolean() }).strict()
+export type ClaudeUpdated = z.infer<typeof ClaudeUpdated>
+/**
  * GET /agent-chats/agents: 이 맥에서 대화를 맡길 수 있는 에이전트. installed = 실행 파일을 찾음(version), login = 로그인한 흔적이 있음(모르면 없음),
  * install = 깔 때 쓸 명령 (없을 때 화면이 보인다), bundled = 앱에 든 연결부를 쓴다 (설치 파일로 깐 앱의 Codex: 깔 명령 대신 「ChatGPT로 연결」),
  * email · plan = 로그인한 계정과 요금제 (그 에이전트가 적어 둔 로그인 정보에서, 모르면 없음. 11/9)

@@ -133,14 +133,58 @@ describe('앱이 만드는 줄', () => {
       ['작업 w1', '맡김 · 자리가 나면 시작합니다 (순서 1)', undefined], ['작업 w2', undefined, 'w2'], ['작업 w3', undefined, 'w3'], ['이어지지 않은 일', '맡김 · 자리가 나면 시작합니다 (순서 2)', undefined],
     ])
     // 차례를 바꿔도 옮기지 못하는 줄의 자리가 사라지지 않는다
-    expect(steppedOrder(ls, 'w2', -1)).toBeUndefined()
-    expect(steppedOrder(ls, 'w3', -1)).toEqual(['w1', 'w3', 'w2'])
-    expect(movedOrder(ls, 'w2', 'w3')).toEqual(['w1', 'w3', 'w2'])
+    expect(steppedOrder(ls, ['w1', 'w2', 'w3'], 'w2', -1)).toBeUndefined()
+    expect(steppedOrder(ls, ['w1', 'w2', 'w3'], 'w3', -1)).toEqual(['w1', 'w3', 'w2'])
+    expect(movedOrder(['w1', 'w2', 'w3'], 'w2', 'w3')).toEqual(['w1', 'w3', 'w2'])
   })
 
-  it('급한 것을 위로 올리지 않고 사용자가 정한 차례를 지킨다', () => {
-    const b = board([item('w1', ['a']), item('w2', ['b']), item('w3', [], { stage: 'todo' })], [kid('a'), kid('b', { state: 'waiting', wait: 'plan', turn: true })])
-    expect(at(b).map((l) => l.key)).toEqual(['w1', 'w2', 'w3'])
+})
+
+describe('줄의 자리 (2027-01-01 사용자 결정): 내 차례 → 멈춤 → 시작 전 → 일하는 중, 그 안은 순위대로', () => {
+  const keys = (b: ChatBoard, who?: Who, turn?: boolean) => at(b, who, turn).map((l) => l.key)
+  const turn = { state: 'waiting', wait: 'plan', turn: true } as const
+
+  it('에이전트가 일하는 중인 작업은 급해도 시작 전 작업보다 아래다', () => {
+    const b = board([item('w1', ['a'], { rank: 'urgent' }), item('w2', ['b']), item('w3', [], { stage: 'todo', rank: 'later' }), item('w4', ['c']), item('w5', [], { stage: 'done' })], [kid('a'), kid('b', { ...turn }), kid('c', { state: 'error' })])
+    expect(keys(b)).toEqual(['w2', 'w4', 'w3', 'w1', 'w5'])
+  })
+
+  it('각 자리 안은 급함 → 보통 → 나중, 같은 순위면 사용자가 정한 차례다', () => {
+    const b = board([item('w1', ['a'], { rank: 'later' }), item('w2', ['b']), item('w3', ['c'], { rank: 'urgent' }), item('w4', ['d']), item('w5', [], { stage: 'todo' }), item('w6', [], { stage: 'todo', rank: 'urgent' })], [kid('a', { ...turn }), kid('b', { ...turn }), kid('c', { ...turn }), kid('d', { ...turn })])
+    expect(keys(b)).toEqual(['w3', 'w2', 'w4', 'w1', 'w6', 'w5'])
+  })
+
+  it('카드가 열리거나 오류로 멈추면 바로 올라오고, 다시 일하면 내려간다. 순위는 그대로다', () => {
+    const b = (o: Partial<BoardKid>) => board([item('w1', ['a'], { rank: 'later' }), item('w2', [], { stage: 'todo' })], [kid('a', o)])
+    const first = (o: Partial<BoardKid>) => { const l = one(b(o)); return [l.key, l.rank] }
+    expect(first({})).toEqual(['w2', undefined])
+    for (const o of [turn, { state: 'error' }, { state: 'stopped' }, { limited: true }] as const) expect(first(o)).toEqual(['w1', 'later'])
+    // 일하지만 오래 그대로면(정체) 사용자가 볼 것이다. 검사 실패도 에이전트가 이어 고치지 않고 10분이 지나면 올라온다
+    expect(first({ updated: ago(25) })[0]).toBe('w1')
+    expect(first({ state: 'idle', pr, ci: 'failed', updated: ago(3) })[0]).toBe('w2')
+    expect(first({ state: 'idle', pr, ci: 'failed', updated: ago(11) })[0]).toBe('w1')
+    expect(first({ state: 'idle', pr, ci: 'pending' })[0]).toBe('w2')
+  })
+
+  it('차례가 잠깐 끝난 것으로는 오르내리지 않는다: 10분 넘게 쉬어야 올라온다', () => {
+    const b = (min: number) => board([item('w1', ['a']), item('w2', [], { stage: 'todo' })], [kid('a', { state: 'idle', updated: ago(min) })])
+    expect(keys(b(1))).toEqual(['w2', 'w1'])
+    expect(keys(b(9))).toEqual(['w2', 'w1'])
+    expect(keys(b(10))).toEqual(['w1', 'w2'])
+    // 글자는 늘 지금 상태 그대로다
+    expect(at(b(1)).find((l) => l.key === 'w1')!.stage).toBe('멈춤')
+    // 직접 하는 일도 같다. 답할 카드가 있으면 바로 맨 위다
+    const own = (min: number) => board([item('w1'), item('w2', [], { stage: 'todo' })], [], { self: kid('me', { state: 'idle', updated: ago(min) }) })
+    expect(keys(own(1))).toEqual(['w2', 'w1'])
+    expect(keys(own(30))).toEqual(['w1', 'w2'])
+    expect(keys(own(1), 'chat', true)).toEqual(['w1', 'w2'])
+  })
+
+  it('대화가 여럿이면 하나라도 답을 기다리거나 정말 멈췄을 때 올라온다', () => {
+    const b = (...kids: BoardKid[]) => board([item('w1', kids.map((k) => k.id)), item('w2', [], { stage: 'todo' })], kids)
+    expect(keys(b(kid('a'), kid('b', { state: 'idle' })))).toEqual(['w2', 'w1'])
+    expect(keys(b(kid('a'), kid('b', { state: 'idle' }), kid('c', { state: 'error' })))).toEqual(['w1', 'w2'])
+    expect(keys(b(kid('a'), kid('b', { ...turn })))).toEqual(['w1', 'w2'])
   })
 })
 

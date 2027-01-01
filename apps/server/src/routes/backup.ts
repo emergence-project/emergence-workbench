@@ -30,10 +30,11 @@ export function registerBackup(app: FastifyInstance, ctx: RouteContext): (() => 
     if (running) return running
     const list = registry.list()
     running = Promise.all(list.map(async (r) => ({ id: r.id, title: r.title, remote: await remoteOf(r.path), folder: path.basename(r.path), tags: r.tags, state: r.state, ...registry.sharedProfile(r.id) })))
-      .then((projects) => backupWorkbenches({ dir: cfg.dir, remote, targets: list.map((r) => ({ id: r.id, path: r.path })), settings: cfg.settings, projects, device: deviceForBackup(ctx),
+      .then(async (projects) => backupWorkbenches({ dir: cfg.dir, remote, targets: list.map((r) => ({ id: r.id, path: r.path })), settings: cfg.settings, projects, device: deviceForBackup(ctx),
         // 에이전트 대화도 올려 다른 컴퓨터 보관함에 보이게 한다 (agentShare.ts, 11/20)
-        ...(ctx.agentChats instanceof SharedChats && { chats: ctx.agentChats.sharedFiles() }) }))
+        ...(ctx.agentChats instanceof SharedChats && { chats: await ctx.agentChats.upload() }) }))
       .then(async (r) => {
+        if (r.chats?.skipped.length) r.chats.skipped = r.chats.skipped.map((id) => ctx.agentChats?.list().find((c) => c.id === id)?.title ?? id)
         if (r.settingsPulled) registry.reload()
         // 다른 컴퓨터에서 더 늦게 고친 진행 상태 · 띠 · 색 등을 따른다 (10/22 09:44). 다음 맞추기에서 이 컴퓨터 목록에도 올라간다
         await adoptOtherProfiles(registry, cfg.dir, { remoteOf, sameRepo }).catch(() => [])

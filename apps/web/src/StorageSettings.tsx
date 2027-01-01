@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { StorageKind, StorageRow } from '@rw/core/contract/storage'
+import { backupApi } from './api/backup'
 import { storageApi } from './api/storage'
 import { fileSize } from './fileSize'
 import { t } from './i18n'
@@ -30,6 +31,33 @@ const NAME: Record<StorageKind, { name: string; desc: string }> = {
 }
 
 const sum = (rows: StorageRow[]) => fileSize(rows.reduce((n, r) => n + r.bytes, 0))
+
+/** GitHub가 저장소에 권하는 크기 */
+const REPO_ADVICE = 1024 ** 3
+
+/** GitHub에 백업한 대화의 수 · 크기와 백업 저장소의 크기 (명세 186, 2027-01-01 승인 시안). 백업을 쓰지 않으면 없다. 이 컴퓨터의 전체 크기에는 넣지 않는다 */
+function BackedUp() {
+  const { data } = useQuery({ queryKey: qk.backup, queryFn: backupApi.status, staleTime: 0 })
+  if (!data?.enabled) return null
+  const { last } = data, chats = last?.chats
+  const about = t('비공개 개인 저장소에 올린 대화의 글입니다. 붙인 그림과 파일은 빠집니다.', 'The text of conversations in your private personal repository. Attached pictures and files are not included.')
+  const failed = !chats && last?.error // 대화가 없는 성공 결과는 실패가 아니다: 아직 백업하지 않은 것으로 보인다
+  const big = chats && chats.repoBytes > REPO_ADVICE
+  return <>
+    <h3 className="set-h3">{t('GitHub에 백업한 것', 'Backed up to GitHub')}</h3>
+    <div className="set-rows" data-ui="GitHub에 백업한 것">
+      <SetRow ui="저장 공간 줄" item="backup-chats" name={t('에이전트 대화', 'Agent conversations')}
+        desc={<>{about}{chats && chats.skipped.length > 0 && ` ${t('너무 커서 올리지 않은 대화: ', 'Too large to upload: ')}${chats.skipped.join(', ')}`}{failed && <span className="error-text"> {failed}</span>}</>}>
+        <span className="muted set-size">{chats ? `${t(`대화 ${chats.count.toLocaleString()}개`, `${chats.count.toLocaleString()} ${chats.count === 1 ? 'conversation' : 'conversations'}`)} · ${fileSize(chats.bytes)}`
+          : failed ? t('올리지 못했습니다', 'Not uploaded') : t('아직 백업하지 않았습니다', 'Not backed up yet')}</span>
+      </SetRow>
+      {chats && <SetRow ui="저장 공간 줄" item="backup-repo" name={t('백업 저장소 전체', 'Whole backup repository')}
+        desc={<>{big && t('GitHub가 권하는 1GB를 넘었습니다. ', 'Over the 1 GB that GitHub recommends. ')}{t('이 컴퓨터의 전체 크기에는 넣지 않습니다.', 'Not part of the total size of this computer.')}</>}>
+        <span className="muted set-size">{fileSize(chats.repoBytes)}</span>
+      </SetRow>}
+    </div>
+  </>
+}
 
 /** 설정 › 저장 공간 (명세 93의 읽기 조각): 앱이 쌓은 것의 크기만 보인다. 지우기는 없다 */
 export function StorageSettings() {
@@ -62,7 +90,8 @@ export function StorageSettings() {
         <b className="set-size">{sizeOf(all)}</b>
       </SetRow>
     </div>
-    {group('cache', t('앱이 다시 만들 수 있는 것', 'The app can make again'), '다시 만들 수 있는 것')}
+    <BackedUp />
+    {group('cache',t('앱이 다시 만들 수 있는 것', 'The app can make again'), '다시 만들 수 있는 것')}
     {group('kept', t('다시 만들지 못하는 것', 'Cannot be made again'), '다시 만들지 못하는 것')}
     {group('account', t('로그인 정보가 있어 지우지 않는 것', 'Holds sign-in details, never deleted'), '로그인 정보가 있는 것')}
   </>

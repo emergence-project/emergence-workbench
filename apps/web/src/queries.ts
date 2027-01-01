@@ -209,6 +209,8 @@ export const qk = {
   settingSource: (source: string, at: string) => ['setting-source', source, at] as const,
   /** 앱이 쌓은 것의 크기 (설정 › 저장 공간) */
   storage: ['storage'] as const,
+  /** 마지막 백업의 결과 (설정 › 저장 공간의 「GitHub에 백업한 것」) */
+  backup: ['backup'] as const,
   /** 시작하기의 진행 (Tutorial.tsx · tutorialGuide.tsx) */
   tutorial: ['tutorial'] as const,
   /** 답을 기다리는 에이전트 기록 (알림 종). researchIssues 아래 키라 그 키를 다시 받을 때 함께 받는다 */

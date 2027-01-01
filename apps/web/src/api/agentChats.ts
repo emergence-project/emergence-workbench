@@ -12,12 +12,13 @@ import type { CloudCardBody, CloudChoices, CloudSend } from '@rw/core/contract/a
 export type { CloudCardBody, CloudChoice, CloudKind, CloudSend } from '@rw/core/contract/agentCloud'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
-import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatFileHave, ChatFileUp, ChatFound, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOlder, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
+import type { ClaudeUpdated, AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatFileHave, ChatFileUp, ChatFound, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOlder, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
 export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, ContextKey, ContextPart, ContextEntry, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
 import type { ChatPrs } from '@rw/core/contract/chatPrs'
 export type { BoardKid, ChatBoard } from '@rw/core/contract/agentBoard'
-export type { WorkBoard, WorkRow, WorkSaid } from '@rw/core/contract/agentWork'
+import type { WorkRank } from '@rw/core/contract/agentWork'
+export type { WorkBoard, WorkRank, WorkRow, WorkSaid } from '@rw/core/contract/agentWork'
 
 /** 앱 고치기 대화의 rid (계약의 APP_RID와 같은 값. 값을 가져오면 화면 번들에 zod가 들어가서 여기 다시 적는다) */
 export const APP_RID = '_app'
@@ -58,6 +59,8 @@ export const agentChatsApi = {
   extras: (rid: string, agent: string, here = false) => req(`${base}/extras?rid=${enc(rid)}&agent=${enc(agent)}${here ? '&here=1' : ''}`).then((r) => json<ChatExtras>(r)),
   /** 그 에이전트가 고를 수 있게 하는 모델 (agent가 없으면 Claude). here = 서버가 아니라 이 컴퓨터의 것 */
   models: (agent = 'claude-code', here = false) => req(`${base}/models${agent !== 'claude-code' ? `?agent=${enc(agent)}${here ? '&here=1' : ''}` : here ? '?here=1' : ''}`).then((r) => json<ChatModels>(r)).then((x) => x.models),
+  /** 「새 모델 확인」: 대화를 돌리는 Claude Code를 업데이트한다 */
+  updateModels: (here = false) => req(`${base}/models/update${here ? '?here=1' : ''}`, send('POST', {})).then((r) => json<ClaudeUpdated>(r)),
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령. here = 서버가 아니라 이 컴퓨터의 것 */
   agents: (here = false) => req(`${base}/agents${here ? '?here=1' : ''}`).then((r) => json<ChatAgents>(r)).then((x) => x.agents),
   create: (body: NewChatBody) => req(base, send('POST', body)).then(one),
@@ -83,6 +86,8 @@ export const agentChatsApi = {
   board: (id: string) => req(`${base}/${enc(id)}/board`).then((r) => json<ChatBoard>(r)),
   /** 작업 설명의 차례를 사용자가 정한다 (12/24 명세 127): 작업 id를 볼 차례대로. 고친 작업 현황을 돌려준다 */
   workOrder: (id: string, order: string[]) => req(`${base}/${enc(id)}/work-order`, send('POST', { order })).then((r) => json<ChatBoard>(r)),
+  /** 작업 하나의 순위를 사용자가 정한다 (2027-01-01): 에이전트는 이 순위를 덮지 못한다 */
+  workRank: (id: string, item: string, rank: WorkRank) => req(`${base}/${enc(id)}/work-order`, send('POST', { id: item, rank })).then((r) => json<ChatBoard>(r)),
   /** 중앙 새로 시작 (11/30): 넘길 요약 초안, 그리고 고친 요약으로 새 중앙을 열고 옛 중앙(from)을 보관 */
   projectDraft: (id: string, title: string, summary: string) => req('/api/agent-central/project-draft', send('POST', { id, title, summary })).then(r => json<RecordDraft>(r)),
   freshDraft: () => req('/api/agent-central/fresh').then((r) => json<CentralFreshDraft>(r)),

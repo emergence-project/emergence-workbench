@@ -67,9 +67,9 @@ describe('맞추기: 통째로 없어진 폴더', () => {
   it('프로젝트 폴더가 통째로 빠져 있던 동안의 일도 같다', async () => {
     const { a, b } = await pair('offline')
     fs.renameSync(a.dir, `${a.dir}-away`)
-    await a.run({ chats: { x: '{}' } })
+    await a.run({ chats: { files: { x: '{}' } } })
     b.write(NOTE, 'v2 from b\n'); await b.run()
-    await a.run({ chats: { x: '{"n":1}' } })
+    await a.run({ chats: { files: { x: '{"n":1}' } } })
     fs.renameSync(`${a.dir}-away`, a.dir)
     await a.run()
     expect(a.read(NOTE)).toBe('v2 from b\n')
