@@ -7,11 +7,11 @@ import { t } from './i18n'
 import { moveId } from './projectProfile'
 import type { WorkLine } from './workLines'
 
-/** 아직 하는 작업과 끝난 작업 (끝난 것은 「완료한 요청 n ›」에 접는다). 줄은 이미 시작한 것 → 시작 전 → 완료 차례다 */
+/** 아직 하는 작업과 끝난 작업 (끝난 것은 「완료한 요청 n ›」에 접는다). 줄은 이미 보일 차례다 (workLines.ts) */
 export const workGroups = (lines: readonly WorkLine[]): { open: WorkLine[]; done: WorkLine[] } => ({ open: lines.filter((r) => r.group !== 'done'), done: lines.filter((r) => r.group === 'done') })
 
 /**
- * 처음에 보이는 작업과 접는 작업 (12/25 사용자 결정): 시작한 작업은 모두, 시작 전 작업은 사용자가 정한 차례의 첫 하나만 보인다.
+ * 처음에 보이는 작업과 접는 작업 (12/25 사용자 결정): 시작한 작업은 모두, 시작 전 작업은 순위가 가장 높은 것 가운데 사용자가 정한 차례의 첫 하나만 보인다.
  * 나머지 시작 전 작업은 「나머지 n개 ›」에 접는다. all = 그것을 펼쳤다: 끝나지 않은 작업이 모두 보인다. 어느 쪽이든 사용자가 정한 차례 그대로다
  */
 export function workFold<T extends Pick<WorkLine, 'group'>>(open: readonly T[], all = false): { shown: readonly T[]; rest: T[] } {
@@ -53,21 +53,23 @@ export function staleFoot(w: WorkBoard): string {
   return t('에이전트가 다음 말을 받을 때 함께 읽고 고칩니다. 이것 때문에 대화를 깨우지는 않습니다.', 'The agent reads this with your next message and fixes it. The app does not wake the conversation for it.')
 }
 
-type Placed = Pick<WorkLine, 'group' | 'move' | 'row'>
-/** 끌어 놓은 뒤의 차례 (저장된 작업의 id 모두): 보이는 차례에서 옮기고, 앱이 만든 줄은 저장하지 않으므로 뺀다 */
-export const movedOrder = (lines: readonly Placed[], from: string, to: string): string[] => moveId(lines.flatMap((r) => r.row?.id ?? []), from, to)
-/** 끌어 온 작업을 그 줄에 놓으면 앞과 뒤 어디로 가는가. 같은 자리(시작함 · 시작 전) 안에서만 옮기고, 아니면 undefined (놓을 수 없다) */
+type Placed = Pick<WorkLine, 'group' | 'seat' | 'move' | 'row' | 'rank'>
+/** 차례를 서로 바꿀 수 있는 줄인가: 같은 자리(내 차례 · 멈춤 · 시작 전 · 일하는 중), 같은 순위. 순위를 넘는 것은 펼친 줄의 「순위」로 바꾼다 */
+const sameSpot = (a: Placed, b: Placed) => a.group === b.group && a.seat === b.seat && a.rank === b.rank
+/** 끌어 놓은 뒤의 차례. order = 저장된 차례의 작업 id 모두: 보이는 차례로 적으면 잠깐 내려간 일하는 작업의 차례까지 바뀐다 */
+export const movedOrder = (order: readonly string[], from: string, to: string): string[] => moveId([...order], from, to)
+/** 끌어 온 작업을 그 줄에 놓으면 앞과 뒤 어디로 가는가. 같은 자리 · 같은 순위 안에서만 옮기고, 아니면 undefined (놓을 수 없다) */
 export function dropAt(open: readonly Placed[], from: string, to: string): { id: string; side: 'before' | 'after' } | undefined {
   const a = open.findIndex((r) => r.move === from), b = open.findIndex((r) => r.move === to)
-  return a < 0 || b < 0 || a === b || open[a]!.group !== open[b]!.group ? undefined : { id: to, side: a < b ? 'after' : 'before' }
+  return a < 0 || b < 0 || a === b || !sameSpot(open[a]!, open[b]!) ? undefined : { id: to, side: a < b ? 'after' : 'before' }
 }
 /** 한 칸 위 · 아래로 (키보드 ⌥↑ · ⌥↓). 옮길 곳이 없으면 undefined */
-export function steppedOrder(lines: readonly Placed[], id: string, by: -1 | 1): string[] | undefined {
-  // 같은 자리 안에서만: 시작 전 작업은 시작한 작업 위로 가지 않는다
-  const group = lines.find((r) => r.move === id)?.group
-  if (!group || group === 'done') return undefined
-  const ids = lines.flatMap((r) => (r.group === group && r.move ? [r.move] : [])), to = ids[ids.indexOf(id) + by]
-  return to ? movedOrder(lines, id, to) : undefined
+export function steppedOrder(lines: readonly Placed[], order: readonly string[], id: string, by: -1 | 1): string[] | undefined {
+  // 같은 자리 · 같은 순위 안에서만
+  const me = lines.find((r) => r.move === id)
+  if (!me || me.group === 'done') return undefined
+  const ids = lines.flatMap((r) => (sameSpot(r, me) && r.move ? [r.move] : [])), to = ids[ids.indexOf(id) + by]
+  return to ? movedOrder(order, id, to) : undefined
 }
 
 /** 보일 내 말: 글 없이 첨부만 보낸 말은 견주어 볼 글이 없어 뺀다 */
@@ -90,14 +92,13 @@ export function looseAttach(s: WorkSaid): Attach {
 
 /**
  * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「진행 중인 것은 직선으로 잇고, 진행 예정인 것은 들여쓰기로 "ㄴ"자로」 · 「"ㄴ"자는 한번만 쓰고, 예정 작업끼리는 다시 선으로」).
- * down = 다음 점으로 내려가는 직선, under = 들여 쓴 시작 전 작업, turn = 진행 중인 선에서 「ㄴ」자로 들어오는 첫 시작 전 작업.
- * 시작한 작업은 앞줄로 나온다. 진행 중인 작업이 없으면 들이지 않고 점만 잇는다. more = 뒤에 접힌 나머지가 있다
+ * down = 다음 점으로 내려가는 직선, under = 들여 쓴 시작 전 작업, turn = 위의 시작한 작업에서 「ㄴ」자로 들어오는 첫 시작 전 작업,
+ * pass = 들여 쓴 줄의 왼쪽으로 지나가는 선: 아래에 일하는 작업이 더 있다 (2027-01-01).
+ * 위에 시작한 작업이 없으면 들이지 않고 점만 잇는다. more = 시작 전 작업 뒤에 접힌 나머지가 있다
  */
 export function workSteps(shown: readonly Pick<WorkLine, 'group'>[], more: boolean): string[] {
-  const run = shown[0]?.group === 'on'
-  return shown.map((r, i) => [
-    run && r.group === 'todo' && 'under',
-    r.group === 'todo' && shown[i - 1]?.group === 'on' && 'turn',
-    (i < shown.length - 1 || (more && r.group === 'todo')) && 'down',
-  ].filter(Boolean).join(' '))
+  const under = shown[0]?.group === 'on', last = shown.map((r) => r.group).lastIndexOf('todo'), below = last < shown.length - 1
+  return shown.map((r, i) => r.group !== 'todo'
+    ? (i < shown.length - 1 ? 'down' : '')
+    : [under && 'under', shown[i - 1]?.group === 'on' && 'turn', (i < last || more || (below && !under)) && 'down', under && below && 'pass'].filter(Boolean).join(' '))
 }

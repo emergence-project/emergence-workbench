@@ -40,6 +40,11 @@ export type BoardRow = {
   task?: { rid: string; id: string }
 }
 
+/**
+ * 차례만 끝난 대화를 작업 목록에서 이만큼(분) 일하던 자리에 둔다 (2027-01-01): 에이전트는 차례를 끝내고 곧 다시 깨어나곤 한다.
+ * 그때마다 줄이 위아래로 오가지 않게, 오래 쉴 때만 「멈춤」의 자리로 올린다
+ */
+export const REST_MIN = 10
 /** 이 단계에서 이만큼(분) 움직임이 없으면 정체. 사용자를 기다리는 것은 정체로 치지 않는다 */
 export const STALL_MIN = { run: 20, ci: 30, ready: 10, ask: 10 } as const
 

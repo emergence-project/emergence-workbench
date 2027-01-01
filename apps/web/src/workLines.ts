@@ -1,8 +1,9 @@
 // 「작업 목록」의 줄 (12/27 사용자 승인 시안, 명세 127): 작업마다의 상태를 맡은 대화의 지금 상태로 정한다.
 // 대화 하나의 단계는 centralBoard.ts kidRow 하나로 계산하고, 여기서는 그것을 작업으로 모으기만 한다.
 // 저장된 작업(work_note) 말고 앱이 만드는 줄도 여기서 더한다: 작업에 잇지 않은 맡긴 대화 · 앱이 연 피드백 대화(한 줄로) · 사용자가 직접 연 대화 · 자리를 기다리는 일. 이 줄들은 저장하지 않는다
-import type { BoardKid, ChatBoard, WorkRow } from './api'
-import { heldRow, kidRow, today, type BoardMark, type BoardRow } from './centralBoard'
+import { byRank } from '@rw/core/contract/agentWork'
+import type { BoardKid, ChatBoard, WorkRank, WorkRow } from './api'
+import { heldRow, kidRow, REST_MIN, today, type BoardMark, type BoardRow } from './centralBoard'
 import { t } from './i18n'
 
 /** 급한 차례: 내 차례 → 멈춤 → 진행 중 → 시작 전 → 완료 */
@@ -11,6 +12,14 @@ const URGENT: LineState[] = ['turn', 'stop', 'run', 'todo', 'done']
 
 /** 줄에 이은 대화 하나. row = 그 대화의 단계 */
 export interface LineChat { id: string; title: string; state: LineState; stage: string; mark: BoardMark; row: BoardRow }
+
+/**
+ * 목록에서의 높이 (2027-01-01 사용자 결정 「에이전트가 명세대로 작업중이라 내가할게 없으면 목록에서 순위를 낮춰줘」):
+ * turn = 사용자의 답을 기다림, stop = 멈춰서 사용자가 볼 것, todo = 시작 전, run = 에이전트가 일하는 중이라 사용자가 할 것이 없음.
+ * 보이는 자리일 뿐이다: 저장된 순위와 차례는 바꾸지 않는다. 앱이 아는 대화의 상태로만 정한다
+ */
+export type Seat = 'turn' | 'stop' | 'todo' | 'run'
+const SEATS: Seat[] = ['turn', 'stop', 'todo', 'run']
 
 export interface WorkLine {
   key: string
@@ -21,6 +30,8 @@ export interface WorkLine {
   mark: BoardMark
   /** 목록의 자리: on = 시작한 일(접지 않는다), todo = 시작 전, done = 완료 */
   group: 'on' | 'todo' | 'done'
+  /** 목록에서의 높이. 끝난 작업에는 뜻이 없다 */
+  seat: Seat
   /** 상태 뒤에 붙는 「반영 전」의 까닭 */
   late?: string
   brief?: string
@@ -31,6 +42,8 @@ export interface WorkLine {
   row?: WorkRow
   /** 사용자가 차례를 바꿀 수 있는 작업의 id. 자리를 기다리는 일은 여는 순서가 따로 있어 옮기지 않는다 */
   move?: string
+  /** 순위 (보통이면 없음): 급함은 제목을 굵게, 나중은 옅게 보인다. 끝난 작업에는 없다 */
+  rank?: WorkRank
 }
 
 /** 이 목록이 누구의 것인가: 직접 하는 일의 글에 쓴다 */
@@ -64,13 +77,24 @@ function nowOf(c: LineChat): string | undefined {
 }
 
 const groupOf = (s: LineState): WorkLine['group'] => (s === 'todo' ? 'todo' : s === 'done' ? 'done' : 'on')
-const line = (key: string, title: string, state: LineState, more: Partial<WorkLine> = {}): WorkLine => ({ key, title, state, stage: NAME[state](), mark: MARK[state], group: groupOf(state), chats: [], ...more })
+const seatOf = (s: LineState): Seat => (s === 'done' ? 'run' : s)
+const line = (key: string, title: string, state: LineState, more: Partial<WorkLine> = {}): WorkLine => ({ key, title, state, stage: NAME[state](), mark: MARK[state], group: groupOf(state), seat: seatOf(state), chats: [], ...more })
+
+/** 차례만 방금 끝난 대화인가: 곧 다시 깨어나곤 하므로 아직 일하던 자리에 둔다 (오류 · 한도 · 사용자가 멈춤 · 정체는 바로 올린다) */
+const justRested = (r: BoardRow, now: number): boolean => r.group === 'kids' && r.mark === 'idle' && !!r.at && now - Date.parse(r.at) < REST_MIN * 60_000
+/** 맡은 대화들의 높이: 하나라도 답을 기다리면 turn, 하나라도 정말 멈췄으면 stop */
+function seatOfChats(chats: readonly LineChat[], now: number): Seat {
+  if (chats.some((c) => c.state === 'turn')) return 'turn'
+  const stops = chats.filter((c) => c.state === 'stop')
+  if (stops.some((c) => !justRested(c.row, now))) return 'stop'
+  return stops.length || chats.some((c) => c.state === 'run') ? 'run' : seatOf(chats[0]!.state)
+}
 
 /** 대화에서 나온 줄: 가장 급한 대화의 상태와 지금 */
-function chatsLine(key: string, title: string, chats: LineChat[], lead?: string): WorkLine {
+function chatsLine(key: string, title: string, chats: LineChat[], now: number, lead?: string): WorkLine {
   const all = [...chats].sort(byUrgent), top = all[0]!
   // 대화가 하나이고 검사 중이면 고리로: 상자 안의 점과 같다
-  return line(key, title, top.state, { chats: all, ...(all.length === 1 && { mark: top.mark, ...(top.row.brief && { brief: top.row.brief }) }), now: join(lead, nowOf(top)) })
+  return line(key, title, top.state, { chats: all, seat: seatOfChats(all, now), ...(all.length === 1 && { mark: top.mark, ...(top.row.brief && { brief: top.row.brief }) }), now: join(lead, nowOf(top)) })
 }
 
 /** 저장된 작업 한 줄 */
@@ -83,10 +107,10 @@ function itemLine(r: WorkRow, kids: ReadonlyMap<string, BoardKid>, held: BoardRo
     // 완료한 작업의 대화가 다시 일하면 접힌 곳에서 꺼낸다. 그저 쉬는 대화는 완료 그대로다
     const again = live.filter((c) => c.state === 'run' || c.state === 'turn')
     if (!again.length || !late) return line(r.id, r.title, 'done', { ...base, chats: chats.sort(byUrgent), late })
-    return { ...chatsLine(r.id, r.title, chats), ...base, late, now: t('완료한 작업인데 대화가 다시 일합니다', 'The item is done, but its conversation is working again') }
+    return { ...chatsLine(r.id, r.title, chats, now), ...base, late, now: t('완료한 작업인데 대화가 다시 일합니다', 'The item is done, but its conversation is working again') }
   }
   const waits = held && join(t('맡김', 'Handed over'), held.now)
-  if (live.length) return { ...chatsLine(r.id, r.title, chats), ...base, late }
+  if (live.length) return { ...chatsLine(r.id, r.title, chats, now), ...base, late }
   if (held) return line(r.id, r.title, 'todo', { ...base, chats, late, now: waits })
   if (r.chats?.length) {
     // 맡은 대화가 끝난 것을 알고 에이전트가 열어 둔 작업(서버가 걸지 않는다): 무엇을 기다리는지(지금)를 보인다. 아무도 일하지 않으니 진행 중이 아니다
@@ -103,12 +127,12 @@ function itemLine(r: WorkRow, kids: ReadonlyMap<string, BoardKid>, held: BoardRo
   const own = self.who === 'central' ? t('중앙이 직접 하는 일', 'Central does this itself') : t(`${who}가 직접 하는 일`, `${who} does this itself`)
   const resting = s === 'stop' && self.row.mark !== 'idle' ? nowOf(chatOf(self.row)) : t(`${self.who === 'central' ? '중앙이' : `${who}가`} 지금 쉬고 있습니다`, `${who} is resting now`)
   // 쉬는 동안 다시 깨어날 것(확인 예약 · PR 검사)이 있으면 그것이 지금이다
-  return line(r.id, r.title, state, { ...base, late, now: join(own, state === 'stop' ? resting : self.goes || self.row.mark === 'ci' ? self.row.now : r.now) })
+  return line(r.id, r.title, state, { ...base, late, ...(state === 'stop' && justRested(self.row, now) && { seat: 'run' }), now: join(own, state === 'stop' ? resting : self.goes || self.row.mark === 'ci' ? self.row.now : r.now) })
 }
 
 /**
- * 작업 목록의 줄 모두. 저장된 작업이 사용자가 정한 차례로 먼저 오고, 앱이 만든 줄은 그 뒤에 온다.
- * 시작한 일 → 시작 전 → 완료로 나누되 급한 것을 위로 올리지 않는다 (급한 것은 「내 차례」 절에 있다). turn = 이 대화 자신이 답을 기다리는 카드가 있다
+ * 작업 목록의 줄 모두. 내 차례 → 멈춤 → 시작 전 → 일하는 중 → 완료로 놓고(Seat), 그 안은 순위(급함 → 보통 → 나중)대로다 (2027-01-01 사용자 결정).
+ * 같은 순위 안에서는 저장된 작업이 사용자가 정한 차례로 먼저 오고, 앱이 만든 줄(보통)은 그 뒤에 온다. turn = 이 대화 자신이 답을 기다리는 카드가 있다
  */
 export function workLines(b: ChatBoard, o: { who: Who; turn?: boolean; now?: number }): WorkLine[] {
   const now = o.now ?? Date.now(), kids = new Map(b.kids.map((k) => [k.id, k])), rows = b.work?.rows ?? []
@@ -116,13 +140,13 @@ export function workLines(b: ChatBoard, o: { who: Who; turn?: boolean; now?: num
   const held = (b.held ?? []).map((h, i) => ({ work: h.work, row: heldRow(h, i) }))
   const heldBy = new Map(held.flatMap((h) => (h.work && rows.some((r) => r.id === h.work) ? [[h.work, h.row] as const] : [])))
   const linked = new Set(rows.flatMap((r) => (r.chats ?? []).map((k) => k.id)))
-  const items = rows.map((r) => itemLine(r, kids, heldBy.get(r.id), self, now))
+  const items = rows.map((r) => { const l = itemLine(r, kids, heldBy.get(r.id), self, now); return r.rank && l.group !== 'done' ? { ...l, rank: r.rank } : l })
   const free = b.kids.filter((k) => !linked.has(k.id) && k.area !== 'ask').map((k) => ({ k, chat: chatOf(kidRow(k, now)) })).filter((x) => today(x.chat.row, now))
-  const mine = free.filter((x) => !x.k.loose).map(({ k, chat }) => chatsLine(k.id, k.title, [chat], k.area && (k.opened === 'central' ? t('중앙이 연 대화', 'Opened by Central') : t('내가 연 대화', 'Opened by you'))))
+  const mine = free.filter((x) => !x.k.loose).map(({ k, chat }) => chatsLine(k.id, k.title, [chat], now, k.area && (k.opened === 'central' ? t('중앙이 연 대화', 'Opened by Central') : t('내가 연 대화', 'Opened by you'))))
   const app = free.filter((x) => x.k.loose).map((x) => x.chat)
   const waits = held.filter((h) => !h.work || !heldBy.has(h.work)).map(({ row }) => line(row.key, row.title, 'todo', { now: join(t('맡김', 'Handed over'), row.now), ...(row.brief && { brief: row.brief }) }))
-  const all = [...items, ...mine, ...(app.length ? [chatsLine('app-feedback', t('앱 피드백 처리', 'App feedback'), app, t('앱이 맡김', 'Handed over by the app'))] : []), ...waits]
-  return (['on', 'todo', 'done'] as const).flatMap((g) => all.filter((x) => x.group === g))
+  const all = [...items, ...mine, ...(app.length ? [chatsLine('app-feedback', t('앱 피드백 처리', 'App feedback'), app, now, t('앱이 맡김', 'Handed over by the app'))] : []), ...waits]
+  return [...SEATS.flatMap((s) => byRank(all.filter((x) => x.group !== 'done' && x.seat === s))), ...all.filter((x) => x.group === 'done')]
 }
 
 /** 상자의 머리 글: 「대화 3개 · 1개 완료」 */
