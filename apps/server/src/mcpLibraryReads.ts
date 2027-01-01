@@ -3,7 +3,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { ConceptBrief } from '@rw/core/contract/concepts'
-import { studyBrief, studyOutput } from '@rw/core'
+import { studyBrief, studyItemText, studyNote, studyOutput } from '@rw/core'
 import { StudyBook, StudyBooks, type StudyBookRow, type StudyConcept, type StudyRead } from '@rw/core/contract/study'
 import { StudyProblems, type StudyProblem } from '@rw/core/contract/studyProblems'
 import type { Text } from './mcp.js'
@@ -70,7 +70,7 @@ export function studyTopicText(b: StudyBook): string {
     ...(studyBrief(b) ? [studyBrief(b)] : []),
     ...part(`References (${b.refs.length})`, b.refs.map((r) => `- ${r.label}${r.key ? ` (${r.missing ? 'not in references.bib' : `${r.key}${r.title ? `: ${r.title}` : ''}`})` : ''}${r.url && r.url !== r.label ? ` ${r.url}` : ''}${r.use ? ` · ${r.use}` : ''}`)),
     ...part(`Read (${doneOf(b.read)})`, b.read.map(readLine)),
-    ...part(`Do (${doneOf(b.do)})`, b.do.map((d) => `${box(d.done)} ${d.text}`)),
+    ...part(`Do (${doneOf(b.do)})`, b.do.map((d) => `${box(d.done)} ${studyItemText(d.text)}`)),
   ].join('\n\n')
 }
 
@@ -88,6 +88,8 @@ const noteState = (c: StudyConcept) => (c.missing ? 'missing' : c.studying ? 'st
 function readLine(r: StudyRead): string {
   const at = r.at ? `, ${r.at}` : ''
   if (r.key) return `${box(r.done)} ${r.label}${at} (${r.missing ? 'not in references.bib' : `${r.key}${r.title ? `: ${r.title}` : ''}`})${r.text ? ` ${r.text}` : ''}${r.url ? ` ${r.url}` : ''}`
+  const note = studyNote(r.url)
+  if (note) return `${box(r.done)} ${r.label}${at} (${note.kind === 'concept' ? `concept note ${note.id}` : `note of project ${note.rid}, file ${note.file}`}${r.missing ? ', not found' : ''}) ${r.url}`
   return `${box(r.done)} ${r.label}${at}${r.url ? ` ${r.url}` : ''}`
 }
 
@@ -104,9 +106,9 @@ export function studyChapterText(b: StudyBook, i: number, problems: readonly Stu
   return [
     `# ${b.title} (${b.id}) · chapter ${i + 1} of ${b.chapters.length}: ${c.title}`,
     `state: ${c.state}`,
-    ...part(`Goals (${c.goals.length})`, c.goals.map((g) => `- ${g}`)),
+    ...part(`Goals (${c.goals.length})`, c.goals.map((g) => `- ${studyItemText(g)}`)),
     ...part(`Read (${doneOf(read)})`, read.map(readLine)),
-    ...part(`Do (${doneOf(c.do)})`, c.do.map((d) => `${box(d.done)} ${d.text}`)),
+    ...part(`Do (${doneOf(c.do)})`, c.do.map((d) => `${box(d.done)} ${studyItemText(d.text)}`)),
     ...part(`Outputs made for this chapter (${made.length})`, made),
     ...part(`Notes (${c.concepts.length}: missing ${n('missing')} · study note ${n('study note')} · empty ${n('empty')} · draft ${n('draft')} · checked ${n('checked')})`,
       c.concepts.map((x, j) => `${box(x.done)} ${x.id}: ${states[j]}${states[j] === 'draft' && x.checked === 'changed' ? ' (changed after the user checked it)' : ''}`)),
@@ -130,7 +132,7 @@ export function registerLibraryReads(server: McpServer, o: { get: (url: string) 
 
   server.registerTool('study_chapter', {
     title: 'Read study chapter',
-    description: 'One chapter of a study topic (an exam, a course, a book or one concept in the library, study/<id>.yaml): its goals, what to read, what to do, and the state of each concept note it points to: missing (no such note), empty (only a title or template), draft (not checked by the user, or changed since), checked, and the problems with how the user did. [x] is what the user ticked in the plan. Without chapter: the topic description the user wrote (goal, scope, level, how to help), its references, its own readings and to-dos, and its chapters. Without plan: the topics.',
+    description: 'One chapter of a study topic (an exam, a course, a book or one concept in the library, study/<id>.yaml): its goals, what to read (references, web pages, and concept notes or project notes with their id or file), what to do, and the state of each concept note it points to: missing (no such note), empty (only a title or template), draft (not checked by the user, or changed since), checked, and the problems with how the user did. [x] is what the user ticked in the plan. Without chapter: the topic description the user wrote (goal, scope, level, how to help), its references, its own readings and to-dos, and its chapters. Without plan: the topics.',
     inputSchema: {
       plan: z.string().optional().describe('Topic id or its title'),
       chapter: z.union([z.number().int(), z.string()]).optional().describe('Position in the plan from 1, or words of the chapter title'),

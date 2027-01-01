@@ -3,6 +3,7 @@
  * 안은 대화에만 있고, 「이대로 만들기」나 「적용」을 눌러야 study/<id>.yaml에 쓴다 (C8). 서버는 apps/server/src/agentStudyCard.ts, 화면은 apps/web/src/StudyTalk.tsx.
  */
 import { z } from 'zod'
+import { STUDY_TEXT_MAX } from '../study.js'
 import { AgentId } from './agentIds.js'
 import { StudyAbout, StudyDue } from './study.js'
 
@@ -13,7 +14,7 @@ export const STUDY_DRAFT_CHAPTERS = 200
  * 장 하나. was = 있던 장의 번호(1부터, study_chapter가 보이는 번호). was가 있으면 적지 않은 칸은 그대로이고, 없으면 새 장이라 제목이 필요하다.
  * 빈 group은 과목에서 뺀다
  */
-export const StudyDraftChapter = z.object({ was: z.number().int().min(1).optional(), title: text(300).optional(), group: text(80).optional(), goals: z.array(text(300).min(1)).max(20).optional() }).strict()
+export const StudyDraftChapter = z.object({ was: z.number().int().min(1).optional(), title: text(300).optional(), group: text(80).optional(), goals: z.array(text(STUDY_TEXT_MAX).min(1)).max(20).optional() }).strict()
 export const StudyDraftRef = z.object({ key: text(120).optional(), text: text(300).optional(), url: text(1000).optional(), use: text(40).optional() }).strict()
 /** 바꿀 칸만 있다. chapters는 새 목차 전부다: 있던 장을 적지 않으면 그 장을 빼자는 뜻이다 */
 export const StudyDraft = z.object({

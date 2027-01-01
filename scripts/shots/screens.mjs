@@ -166,9 +166,13 @@ export const DEFAULT_SCREENS = [
   ['study-list', '#/library/study/list', '공부 주제 블럭'],
   ['study-recent', '#/library/study', '공부 최근 주제 줄', '공부 목록 줄'],
   ['study', '#/library/study/graph-theory/3', '장 노트'],
+  // 학습 목표의 마크다운: 굵게 · 코드 · 링크 · 코드 블록 · 표 · 큰 수식 (2027-01-01 피드백)
+  ['study-markdown', '#/library/study/graph-theory/1', '주제 학습 목표'],
   // 장의 작업물 (명세 181 PR 3)과 더하는 창
   ['study-outputs', '#/library/study/graph-theory/3', '장 작업물 제거', '[data-ui="주제 작업물"] [data-ui="작업물 메뉴"]'],
-  ['study-output-add', '#/library/study/graph-theory/3', '추가할 작업물 줄', '[data-ui="주제 작업물"] .st-sec-h button'],
+  ['study-output-add', '#/library/study/graph-theory/3', '추가할 작업물 줄', ['[data-ui="공부 노트와 작업물"] .st-sec-h button', '작업물 고르기']],
+  ['study-read-add', '#/library/study/graph-theory/plan', '추가할 노트 줄', ['[data-ui="주제 읽을 것"] .st-sec-h button', '[data-ui="읽을 것 추가 창"] .segmented button:last-child']],
+  ['study-add-to', '#/r/{rid}/outputs/2026-12-01-color-swaps', '공부에 추가 창', ['[data-ui="작업물 탭"] [data-ui="막대 메뉴"]', '공부에 추가']],
   // 고른 글의 「받을 대화」가 관련도 순서 (2027-01-01 피드백, study-asks.mjs가 대화를 넣고 글을 고른다)
   ['study-select-chats', '#/library/study/graph-theory', '공부 목차', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   ['study-about','#/library/study/graph-theory/about', '설명 고치기'],
@@ -271,6 +275,8 @@ export const DEFAULT_SCREENS = [
   ['agent-app-console', '#/agent/{appchat}', '콘솔 지출', '이 대화 칸 버튼'],
   // 크게 본 시안 옆의 그 대화 (11/23 피드백 "아티팩트처럼 바로 지시", 12/18 그림 + 대화): 예제 실행기가 남긴 시안을 눌러 연 모습. 오른쪽에 대화 그대로, 그림 위에 알약 막대
   ['agent-mockup-say', '#/agent/{appchat}', '그림 대화', ['[data-ui="시안"] .ac-mockup-pic']],
+  // 크게 보기 옆 대화의 도구 (2027-01-01): 위 줄의 단추로 고른 「링크」 칸이 대화를 덮은 모습
+  ['agent-mockup-tools', '#/agent/{appchat}', '대화 도구 칸', ['[data-ui="시안"] .ac-mockup-pic', '대화 도구 단추', '[data-ui="대화 도구"] [data-mode="links"]']],
   // 댓글로 고른 영역의 그림 (12/28 피드백): 하나는 보낸 말풍선에, 하나는 모아서 입력란에 번호와 함께 (comment-crop.mjs)
   ['agent-mockup-crop', '#/agent/{appchat}', '댓글의 영역', ['[data-ui="시안"] .ac-mockup-pic']],
   // 정보 칸에서 크게 본 작업물의 「수정」 (12/27 피드백): 막대에 보기 · 수정 · 저장, 글이 창 가장자리까지
@@ -454,6 +460,9 @@ export const DEFAULT_SCREENS = [
   ['chat-select-record', '#/agent/{done}', '고른 글 기록 칸'],
   // 나란히 (#233): 끝난 대화를 연 패널의 머리줄에서 노트 옆 칸의 탭으로. 작업 화면 아래 자리는 11/28에 없앰
   ['agent-panel-chat', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
+  // 오른쪽에 연 대화의 도구 (2027-01-01 시안 tools-top): 머리줄 단추로 펼친 모습과, 고른 칸에서 다시 펼친 모습
+  ['agent-panel-tools', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '대화 도구', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '대화 도구 단추']],
+  ['agent-panel-tool-pane', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '대화 도구 칸', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '대화 도구 단추', '[data-ui="대화 도구"] [data-mode="links"]']],
   // 일하는 중인 대화 (12/26 시안 A): 입력란 위의 「작업 중」 줄. 대화를 위로 올린 모습 (shots.mjs가 대화 응답만 바꾼다)
   ['agent-panel-working', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '작업 중 줄', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   ['agent-panel-answer', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="에이전트 답"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
@@ -463,7 +472,9 @@ export const DEFAULT_SCREENS = [
   ['agent-panel-suggestion', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '제안 의견 칸', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="노트 고침 줄"] [data-ui="바뀐 곳 보기"]', '[data-ui="에이전트 패널"] [data-ui="제안 의견"]']],
   // 사이드바 대화의 검토 (11/30 화면 결정 2b A): 머리의 검토 아이콘을 누른 작은 메뉴(검토자 체크 · 검토하기 · 지난 검토 n)
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
-  ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
+  ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="대화 더 보기"]', '대화 자리']],
+  // 레일 맨 아래의 터미널 (2027-01-01 시안 head-rail): 셸은 대화가 아니라 프로젝트의 것
+  ['project-terminal', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="오른쪽 사이드바"] [data-ui="터미널"]', '[data-ui="오른쪽 레일"] button[data-mode="terminal"]'],
   // 중앙 대화 (11/16 "중앙 에이전트"): 처음 말하는 화면, 그리고 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연 중앙 (shots.mjs, {central})
   // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드를 프로젝트 → 건넨 대화로 묶음, 12/20 시안 A2). 둘째는 카드 ⋯ 「정보 보기」로 오른쪽 정보 칸(곳 · 판)을 연 모습
   ['agent-outputs', '#/agent/outputs', '[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"]'],
@@ -524,6 +535,9 @@ export const DEFAULT_SCREENS = [
   // 상단바 알림 종 (11/20 시안 4절 안 B): 누르면 지난 7일 알림 (반영됨 · 에이전트 · 피드백 · 오류)
   // 새 소식 맨 위는 반영 대기 새 버전 줄 (11/30, shots.mjs가 /api/app/status를 가로챔)
   ['notice-bell', '#/agent', '알림 목록', '알림 종'],
+  // 종의 「모두 보기 ›」가 여는 「내 차례」 (2027-01-01 시안 A): 같은 곳 · 같은 종류가 4개부터 한 줄. 둘째는 앱 문서 한 갈래를 편 모습
+  ['turns', '#/turns', '내 차례 접힌 줄'],
+  ['turns-open', '#/turns', '내 차례 펼친 줄', '[data-ui="내 차례 접힌 줄"][data-ui-item^="doc:"] .ph-fold-row'],
   // 막힌 자동 업데이트 (12/1 막힘 알림): 답할 것 맨 위 한 줄, 누르면 가는 설정 › 앱 기본정보의 까닭 · 파일 목록 (shots.mjs가 /api/app/status를 가로챔)
   ['notice-update-blocked', '#/agent', '알림 목록', '알림 종'],
   // 다시 볼 날이 된 실험 (12/1 「둘 다 해도 돼」): 새 소식의 한 줄(종류 「실험」), 그 줄로 간 소개 › 실험의 펼친 줄(그대로 두기 · 나중에 다시). shots.mjs가 /api/rules를 가로채 토론 대화 줄만 날이 된 것으로
@@ -717,9 +731,12 @@ export const DEFAULT_SCREENS = [
   ['settings-accounts-solo', '#/account', '내 정보'],
   // 시작하기 (12/2): 처음 켰을 때의 세 단계 줄 카드 (지금 단계 주황 점). 단계마다의 안내 카드와 끝 화면은 pnpm test:browser의 first-run이 shots/first-run/에 찍는다
   ['start', '#/start', '시작하기 단계'],
-  // 계정 (명세 161): 내 정보 · 로그인 · 캘린더. 시작 준비는 꼭 할 것이 남았을 때만 맨 위에 (-first: shots.mjs가 프로젝트 수를 0으로 바꾼다). 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
+  // 계정 (명세 161): 내 정보 · 로그인 · 캘린더와 메모. 시작 준비는 꼭 할 것이 남았을 때만 맨 위에 (-first: shots.mjs가 프로젝트 수를 0으로 바꾼다). 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
   ['settings-accounts', '#/account', '내 정보'],
   ['settings-accounts-first', '#/account', '첫 프로젝트'],
+  // 계정 › 캘린더와 메모 (2027-01-01): 내 컴퓨터끼리 맞춘 모양과 맞추지 못한 모양 (account-sync.mjs가 답을 지어낸다)
+  ['settings-account-sync', '#/account', '메모 동기화'],
+  ['settings-account-sync-problem', '#/account', '메모 동기화하기'],
   // 계정 › 로그인 맨 아래 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크
   ['settings-account-agents', '#/account', '에이전트 계정 줄'],
   // 설정 › 저장 공간 (12/26): 전체 크기와 세 묶음, 그리고 파일이 많은 묶음을 아직 세는 때 (shots.mjs가 /api/storage를 가로챔)
@@ -1091,9 +1108,10 @@ export const PHONE_SCREENS = [
   ['phone-study-note', '#/library/study/graph-theory/note/kempe-swap', '공부 노트 표시'],
   ['phone-study-note-move', '#/library/study/graph-theory/note/kempe-swap', '노트 옮기기 확인', ['[data-ui="폰 더 보기"]', '[data-ui="노트 옮기기"]', '[data-ui="옮길 곳"][data-ui-item^="s:"]']],
   ['phone-settings', '#/settings', '폰 설정 목록'],
+  ['phone-account-sync-problem', '#/account', '메모 동기화하기'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
   ['phone-turns', '#/turns', '내 차례'],
-  ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"] .kcard-body'],
+  ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"][data-kind="ask"] .kcard-body'],
   ['phone-projects', '#/projects', '폰 프로젝트 카드'],
   ['phone-topics', '#/projects/{rid}', '폰 주제'],
   ['phone-topic-notes', '#/projects/{rid}/t/kempe', '폰 노트'],
@@ -1164,7 +1182,8 @@ export const PHONE_SCREENS = [
   ['phone-docs-forms', '#/docs/guides/forms', '지침 묶음'],
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
   ['phone-docs-outside', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '앱 밖이 맡음', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
-  ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
+  ['phone-chat-tools', '#/agent/{done}', '대화 도구 시트', '[data-ui="대화 도구 단추"]'],
+  ['phone-chat-work', '#/agent/{done}', '대화 도구 시트', ['[data-ui="대화 도구 단추"]','[data-ui="대화 도구 시트"] [data-mode="work"]']],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지'],
   ['phone-docs-approve-again', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '앱에서 승인'],
   ['phone-docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', '[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="칸 펼치기"]'],

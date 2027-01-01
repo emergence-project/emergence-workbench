@@ -1,5 +1,7 @@
-/** 공부 주제의 종류와 장 상태 (11/10, 라이브러리 study/<id>.yaml). 화면이 zod 없이 쓰게 계약 밖에 둔다 */
-export const STUDY_KINDS = ['책', '강의'] as const
+import { appLinkTarget, type NoteLinkTarget } from './note-links.js'
+
+/** 공부 주제의 종류와 장 상태 (11/10, 라이브러리 study/<id>.yaml). 모음은 책이나 강의 없이 노트와 작업물로 하는 공부다 (명세 175). 화면이 zod 없이 쓰게 계약 밖에 둔다 */
+export const STUDY_KINDS = ['책', '강의', '모음'] as const
 export const STUDY_STATES = ['아직', '읽는 중', '끝'] as const
 
 /** 주제 설명의 칸 (명세 181). 화면에 보이는 차례 그대로이고, why(계기)는 적은 주제에서만 보인다 */
@@ -8,9 +10,14 @@ export type StudyAboutKey = (typeof STUDY_ABOUT)[number]
 /** 에이전트가 읽을 이름 */
 const ABOUT_EN: Record<StudyAboutKey, string> = { goal: 'Goal', scope: 'Scope', out: 'Out of scope', why: 'Why it started', level: 'What the user already knows', how: 'How the user studies', agent: 'How to help (instructions for you)' }
 
+/** 학습 목표 · 할 일 · 주제 설명의 항목 하나에 적는 글자 수. 코드 블록이나 표가 들어간다 */
+export const STUDY_TEXT_MAX = 2000
+/** 목록의 항목으로 적을 글: 이어지는 줄(코드 블록 · 표)을 들여써 다음 항목과 섞이지 않게 한다 */
+export const studyItemText = (x: string): string => x.replace(/\n(?=[^\n])/g, '\n  ')
+
 /** 주제 설명을 에이전트에게 줄 글로 (명세 181 C11): 이 주제에서 연 대화와 도구 study_chapter가 같은 글을 쓴다. 적은 것이 없으면 빈 글 */
 export function studyBrief(b: { title: string; summary?: string; due?: { date: string; name?: string }; about?: Partial<Record<StudyAboutKey, string[]>> }): string {
-  const parts = STUDY_ABOUT.flatMap((k) => (b.about?.[k]?.length ? [`${ABOUT_EN[k]}:\n${b.about[k].map((x) => `- ${x}`).join('\n')}`] : []))
+  const parts = STUDY_ABOUT.flatMap((k) => (b.about?.[k]?.length ? [`${ABOUT_EN[k]}:\n${b.about[k].map((x) => `- ${studyItemText(x)}`).join('\n')}`] : []))
   if (!b.summary && !b.due && !parts.length) return ''
   return [`Study topic: ${b.title}`, ...(b.summary ? [b.summary] : []), ...(b.due ? [`Finish by: ${b.due.date}${b.due.name ? ` (${b.due.name})` : ''}`] : []), ...parts].join('\n')
 }
@@ -34,4 +41,11 @@ export function studyOutput(url: string | undefined): { rid: string; id: string 
   const m = /^#\/r\/([^/?#]+)\/outputs\/([^/?#]+)$/.exec(url ?? '')
   if (!m) return null
   try { return { rid: decodeURIComponent(m[1]!), id: decodeURIComponent(m[2]!) } } catch { return null }
+}
+
+/** 장의 「읽을 것」에 더한 노트 (명세 175 PR 3): 이름과 앱 주소(`{text, url}`)로 적는다. 라이브러리의 개념노트와 프로젝트의 노트만 */
+export type StudyNoteTarget = Extract<NoteLinkTarget, { kind: 'concept' | 'note' }>
+export function studyNote(url: string | undefined): StudyNoteTarget | null {
+  const to = url?.startsWith('#') ? appLinkTarget(url) : undefined
+  return to?.kind === 'concept' || to?.kind === 'note' ? to : null
 }

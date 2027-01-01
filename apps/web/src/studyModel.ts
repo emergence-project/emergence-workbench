@@ -167,7 +167,52 @@ export function planOf(now: StudyChapter[], chapters: StudyDraftChapter[] | unde
     }),
   }
 }
-/** 하단 띠의 한 줄: 「목차에 장 1개를 더하는 제안입니다」 */
+// ---------- 여러 줄인 항목 (코드 블록 · $$ 수식 · 표) ----------
+
+const FENCE = /^\s*(`{3,}|~{3,})/, TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+/** at에서 시작하는 덩어리의 다음 줄 번호. 덩어리가 아니면 at 그대로. 닫지 않은 것은 끝까지다 */
+function blockEnd(lines: string[], at: number): number {
+  const line = lines[at]!, after = (close: (l: string) => boolean) => { const k = lines.findIndex((l, i) => i > at && close(l)); return k < 0 ? lines.length : k + 1 }
+  const fence = FENCE.exec(line)?.[1]
+  if (fence) return after((l) => { const c = /^\s*(`{3,}|~{3,})\s*$/.exec(l)?.[1]; return !!c && c[0] === fence[0] && c.length >= fence.length })
+  if (/^\s*\$\$/.test(line)) return line.trim().slice(2).includes('$$') ? at + 1 : after((l) => l.includes('$$'))
+  if (line.includes('|') && lines[at + 1]?.includes('|') && TABLE_RULE.test(lines[at + 1]!)) { const k = lines.findIndex((l, i) => i > at + 1 && !l.includes('|')); return k < 0 ? lines.length : k }
+  return at
+}
+/** 한 줄에 항목 하나인 글을 항목으로. 코드 블록 · $$ 수식 · 표는 나누지 않고 바로 윗줄의 항목에 잇는다. 빈 줄을 두면 따로 선 항목이다 */
+export function splitItems(text: string): string[] {
+  const lines = text.replace(/\r\n/g, '\n').split('\n'), out: string[] = []
+  let apart = true
+  for (let i = 0; i < lines.length;) {
+    const end = blockEnd(lines, i)
+    if (end > i) {
+      const block = lines.slice(i, end).join('\n').trim()
+      if (apart) out.push(block); else out.push(`${out.pop()}\n${block}`)
+      apart = false
+      i = end
+      continue
+    }
+    const line = lines[i++]!.replace(/^\s*[-•]\s+/, '').trim()
+    if (line) out.push(line)
+    apart = !line
+  }
+  return out
+}
+/** splitItems의 반대: 덩어리로 시작하는 항목 앞에는 빈 줄을 둔다 */
+export const joinItems = (items: readonly string[]): string => items.map((x, i) => (i > 0 && blockEnd(x.split('\n'), 0) > 0 ? `\n${x}` : x)).join('\n')
+/** 아직 닫지 않은 코드 블록이나 $$ 수식 안인가: 여기서 Enter는 줄을 바꾼다 */
+export function inBlock(before: string): boolean {
+  // 덩어리 뒤에 표시 줄을 하나 붙여 본다: 닫지 않은 덩어리만 그 줄까지 삼킨다. 표는 줄마다 끝날 수 있어 세지 않는다
+  const lines = [...before.split('\n'), '']
+  for (let i = 0; i < lines.length - 1;) {
+    const end = blockEnd(lines, i)
+    if (end === lines.length) return true
+    i = Math.max(end, i + 1)
+  }
+  return false
+}
+
+/** 하단 띠의 한 줄:「목차에 장 1개를 더하는 제안입니다」 */
 export function planSays(p: Plan, d: StudyDraft): string {
   const n = (m: PlanRow['mark']) => p.rows.filter((r) => r.mark === m).length
   const parts = [[n('new'), t('추가', 'added')], [p.gone.length, t('제거', 'removed')], [n('edit'), t('수정', 'edited')], [n('move'), t('이동', 'moved')]].filter(([k]) => k)
@@ -175,3 +220,8 @@ export function planSays(p: Plan, d: StudyDraft): string {
   if (parts.length === 1 && n('new')) return t(`목차에 장 ${n('new')}개를 더하는 제안입니다`, `This proposal adds ${n('new')} chapter${n('new') === 1 ? '' : 's'}`)
   return t(`목차를 바꾸는 제안입니다: ${parts.map(([k, w]) => `${w} ${k}`).join(' · ')}`, `This proposal changes the outline: ${parts.map(([k, w]) => `${k} ${w}`).join(' · ')}`)
 }
+
+/** 문제를 틀렸을 때 대화에 남는 한 줄 (StudySolveTalk.tsx). 대화는 이 줄을 말풍선 없이 가운데에 그린다 (AgentChatItems.tsx) */
+export const wrongLine = (answer: string): string => { const x = answer.replace(/\s+/g, ' ').trim(), short = x.length > 80 ? `${x.slice(0, 79)}…` : x; return t(`「${short}」 · 틀림`, `"${short}" · Wrong`) }
+/** 앱이 문제 화면에서 보낸 결과 줄인가: 글의 꼴과, 붙은 것이 그 문제인지를 함께 본다 */
+export const isWrongLine = (it: { text: string; attach?: { ref: string }[] }): boolean => /^(「.+」 · 틀림|".+" · Wrong)$/.test(it.text) && !!it.attach?.some((a) => /^study\/.+\.problems\.yaml#/.test(a.ref))

@@ -59,8 +59,13 @@ export const GoogleEvents = z.object({
 
 /** 넣은 달력 주소 하나. 주소는 보내지 않고 이름 · 호스트만. missing: 이 컴퓨터의 보안 저장소에 주소가 없음 */
 export const CalendarFeed = z.object({ id: z.string(), label: z.string(), host: z.string(), added: z.string(), missing: z.literal(true).optional() }).strict()
-/** GET · POST · DELETE /google/calendars */
-export const CalendarFeeds = z.object({ calendars: z.array(CalendarFeed) }).strict()
+/**
+ * 달력 주소를 내 컴퓨터끼리 맞춘 상태 (2027-01-01, calendarSync.ts). connected: 구글에 연결되어 맞추는 중. expired: 구글 로그인이 만료되어 맞추지 못함.
+ * at: 앱이 켜진 뒤 마지막으로 맞춘 때. error: 마지막 맞추기가 안 된 까닭 (주소는 넣지 않는다)
+ */
+export const CalendarSyncState = z.object({ connected: z.boolean(), expired: z.literal(true).optional(), running: z.boolean(), at: z.string().nullable(), error: z.string().nullable() }).strict()
+/** GET · POST · DELETE /google/calendars, POST /google/calendars/sync */
+export const CalendarFeeds = z.object({ calendars: z.array(CalendarFeed), sync: CalendarSyncState }).strict()
 
 export const SyncedResearch = z.object({ id: z.string(), title: z.string(), tags: z.array(z.string()), remote: z.string().nullable(), folder: z.string() }).strict()
 /** 구글 드라이브에 둔 설정. 화면은 savedAt · machine · researches만 읽는다 */
@@ -100,6 +105,7 @@ export type GoogleEvent = z.infer<typeof GoogleEvent>
 export type GoogleEvents = z.infer<typeof GoogleEvents>
 export type CalendarFeed = z.infer<typeof CalendarFeed>
 export type CalendarFeeds = z.infer<typeof CalendarFeeds>
+export type CalendarSyncState = z.infer<typeof CalendarSyncState>
 export type CalendarFeedBody = z.input<typeof CalendarFeedBody>
 export type SyncedResearch = z.infer<typeof SyncedResearch>
 export type SyncedSettings = z.infer<typeof SyncedSettings>

@@ -15,7 +15,7 @@ import { go, type StudyView } from './router'
 import { SideTabs } from './SectionToc'
 import { store } from './store'
 import { TopicActions } from './StudyActions'
-import { countOf, Mark, Mono, monoColors, Steps } from './StudyParts'
+import { countOf, LinePreview, Mark, Mono, monoColors, Steps } from './StudyParts'
 import { studyChanged, useStudyBooks, useStudyTalks } from './studyData'
 import { NewTopicDialog } from './StudyDialogs'
 import { StudyList } from './StudyList'
@@ -172,7 +172,7 @@ function Rows({ ui, name, rows }: { ui: string; name: string; rows: Left[] }) {
     <div data-ui={ui}><span className="st-cap">{name} {rows.length}</span>
       {rows.length === 0 && <span className="st-none">{t('없음', 'None')}</span>}
       {(all ? rows : rows.slice(0, ACROSS)).map(({ b, no, text }, i) => (
-        <button key={i} type="button" className="st-over-row" title={text} onClick={() => go({ page: 'study', book: b.id, ...(no ? { chapter: no } : { view: 'plan' }) })}><span className="st-title"><TitleText text={text} /></span><em>{b.title}</em></button>))}
+        <button key={i} type="button" className="st-over-row" title={text} onClick={() => go({ page: 'study', book: b.id, ...(no ? { chapter: no } : { view: 'plan' }) })}><span className="st-title"><LinePreview text={text} /></span><em>{b.title}</em></button>))}
       {rows.length > ACROSS && <TextButton sm muted className="st-board-more" onClick={() => setAll(!all)}>{all ? t('접기', 'Show less') : t(`${rows.length - ACROSS}개 더 보기`, `${rows.length - ACROSS} more`)}</TextButton>}
     </div>
   )

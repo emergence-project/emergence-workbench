@@ -17,6 +17,7 @@ import { ChangeSet, dropFromList, dropFromStudy, hasRecords, moveRecords, record
 import { PictureMove, planPictures, type MovedPictures } from './noteMovePictures.js'
 import { allNotes, hrefTarget, linkView, readWorld, sameNote, targetOfNote, type World, type WorldNote } from './noteWorld.js'
 import type { Registry } from './registry.js'
+import { followNote, relinkStudy, studyFiles } from './studyLinks.js'
 import { studyPlaces, studyPlan } from './studyNotes.js'
 import { readSubjects, validateSubjects } from './subjects.js'
 import { listTasks } from './tasks.js'
@@ -247,6 +248,9 @@ export function planNotes(ctx: MoveCtx, world: World, moving: readonly Moving[],
       if (set.edit(path.join(study, f), (raw) => concepts.reduce((s, n) => dropFromStudy(s, n.id), raw))) breaks.push({ rid: LIBRARY_RID, doc: `study/${f}`, title: t('공부 계획', 'Study plan'), why: 'list' })
     }
   }
+  // 공부의 「읽을 것」에 더한 노트는 이름과 앱 주소로 적혀 있어 함께 고친다 (명세 175)
+  const studied = moving.flatMap(({ note, land }) => { const from = studyTarget(note), to = studyTarget(land.came); return from && to ? [{ from, to, was: note.title, title: land.came.title }] : [] })
+  for (const f of studyFiles(ctx.place.lib)) set.edit(f, (raw) => relinkStudy(raw, studied))
   for (const n of brokenBlocks(world, new Set(cameOf.keys()), toRid)) lost(n, 'block')
 
   // 옮기는 노트
@@ -258,6 +262,8 @@ export function planNotes(ctx: MoveCtx, world: World, moving: readonly Moving[],
   }
   return { set, links, pictures: pictures.list, records, breaks, world, folders: moving.flatMap(({ note, land }) => [...(note.rid === LIBRARY_RID ? [] : [path.dirname(note.file)]), ...(toRid === LIBRARY_RID ? [] : [land.folder])]) }
 }
+
+const studyTarget = (n: WorldNote) => { const at = targetOfNote(n); return at.kind === 'concept' || at.kind === 'note' ? at : null }
 
 /** 노트 하나를 새 자리에 적고 옛 자리에서 지운다. 함께 옮긴 기록 수 */
 function putNote(ctx: MoveCtx, set: ChangeSet, { note, land }: Moving, toRid: string, body: string): number {
@@ -329,7 +335,7 @@ function groupPlan({ place }: MoveCtx, rid: string, doc: string, to: DocMoveTo):
   // 주제로 옮기면 task는 남아 「나온 작업」이 된다. 「주제 없음」으로 옮기면 뗀다: 남기면 작업 노트가 되어 고른 자리에 보이지 않는다
   const task = to.task ?? (group === null ? null : undefined)
   const topics = group === null ? [] : [group, ...row.topics.slice(1).filter((x) => x !== group)]
-  return { plan: `${row.hash}:${group ?? ''}:${to.task ?? ''}`, run: () => { const next = writeNoteHead(wb, row.file, { topics, ...(task !== undefined && { task }) }, row.hash); return { doc: next.file, title: next.title } } }
+  return { plan: `${row.hash}:${group ?? ''}:${to.task ?? ''}`, run: () => { const next = writeNoteHead(wb, row.file, { topics, ...(task !== undefined && { task }) }, row.hash); followNote(place.lib, { from: { kind: 'note', rid, file: row.file }, to: { kind: 'note', rid, file: next.file }, was: row.title, title: next.title }); return { doc: next.file, title: next.title } } }
 }
 
 export function previewMove(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo): DocMovePlan {

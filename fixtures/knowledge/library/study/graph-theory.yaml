@@ -25,6 +25,18 @@ chapters:
     days: [2026-12-17, 2026-12-18]
     goals:
       - 평면 그래프와 그 임베딩을 정의한다
+      - |-
+        **평면성**을 `networkx`로 확인한다 ([문서](https://example.org/networkx))
+        ```python
+        ok, embedding = nx.check_planarity(G)
+        ```
+      - |-
+        작은 그래프의 평면성을 말하고 $$|E| \le 3|V| - 6$$으로 확인한다
+
+        | 그래프 | 평면 |
+        |---|---|
+        | $K_4$ | 예 |
+        | $K_5$ | 아니요 |
     read:
       - key: doeStructurePlanar2004
         at: §1–2

@@ -12,13 +12,11 @@
 .ac-head { flex: none; display: flex; align-items: center; gap: var(--sp-2); height: var(--head-h); box-sizing: border-box; padding: 0 var(--sp-3); border-bottom: 1px solid var(--line); background: var(--bg); }
 .ac-head-what { flex: 1; min-width: 0; display: flex; align-items: center; }
 .ac-head-what > .ac-title-row { flex: 1; }
-/* 오른쪽 사이드바 패널: ⓘ 로 머리 아래에 펼치는 기본정보 */
-.ac-head-info { flex: none; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); background: var(--bg-side); }
-.ac-head-info .ac-info h3 { margin-top: 0; }
 .ac-title { font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 상태 점은 제목 앞 (11/30 화면 결정 2a A, 대화 목록 줄의 .ac-line-dot과 같은 자리 · 모양). 제목이 말줄임돼도 점은 줄지 않는다 */
 .ac-title-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-title-row > .ac-title { flex: 0 1 auto; min-width: 0; }
+.ac-title > .a { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .ac-title-row > .ac-title-input { flex: 1; }
 .ac-title-row > .tag { flex: none; }
 .ac-review-menu { display: inline-flex; flex: none; }
@@ -97,6 +95,10 @@ body.picking-in-room .picking { user-select: text; }
 .ac-log-body.ac-think .memo-text { margin-top: 0; }
 
 .ac-note { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); }
+/* 공부 문제를 틀린 결과 한 줄: 말풍선이 아니라 가운데에 (명세 181) */
+.ac-solved-line { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; color: var(--text-3); font-size: var(--fs-xs); }
+.ac-solved-line::before, .ac-solved-line::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.ac-solved-line > span { max-width: 75%; text-align: center; overflow-wrap: anywhere; }
 .ac-note-lines { white-space: pre-line; min-width: 0; overflow-wrap: anywhere; }
 /* 부품 예외: 대부분 span · div 안내 글에 쓰는 클래스 */
 .ac-hint { font-size: var(--fs-xs); min-width: 0; }

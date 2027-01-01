@@ -6,8 +6,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
-import { addDays, daysIfRight, localDate, nextReview, type StudyTry } from '@rw/core'
+import { addDays, daysIfRight, inOrder, localDate, nextReview, numbersOf, STUDY_BLANK, type StudyTry } from '@rw/core'
+import { SCREEN_CHOICES_MAX } from '@rw/core/contract/screenCard'
 import type { StudyBook } from '@rw/core/contract/study'
+import { StudyProblemKind } from '@rw/core/contract/studyProblems'
 import type { AddStudyProblemsBody, SaveStudyProblemBody, StudyDueItem, StudyProblem, StudyProblemIn, StudyProblems, StudySet, StudyTryBody } from '@rw/core/contract/studyProblems'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
@@ -62,10 +64,13 @@ function putChapter(r: Raw, chapters: readonly ChapterName[], at: number | undef
 }
 
 function problemOf(r: Raw, chapters: readonly ChapterName[]): StudyProblem | null {
-  const id = str(r.id), q = str(r.q), answer = str(r.answer)
-  if (!id || !q || !answer) return null
-  const choices = strs(r.choices), tries = triesOf(r), last = tries.at(-1), at = chapterAt(r, chapters), next = isDay(r.next) ? r.next : nextReview(tries)
-  return { id, set: str(r.set) ?? '', q, answer, ...(at >= 0 && { chapter: at }), ...(choices.length > 0 && { choices }), ...(str(r.why) && { why: str(r.why) }), sources: strs(r.sources),
+  const id = str(r.id), q = str(r.q), choices = strs(r.choices), known = StudyProblemKind.safeParse(r.kind), kind = known.data
+  // 순서는 선택지의 차례가 정답이고, 맞는 것이 여럿이면 번호의 목록으로 적혀 있다
+  const answer = kind === 'order' ? (choices.length > 1 ? inOrder(choices.length) : undefined) : Array.isArray(r.answer) ? strs(r.answer).join(',') || undefined : str(r.answer)
+  // 이 앱이 모르는 템플릿은 다른 문제로 잘못 보이지 않게 뺀다. 파일에는 그대로 남는다
+  if (!id || !q || !answer || (r.kind !== undefined && !known.success)) return null
+  const tries = triesOf(r), last = tries.at(-1), at = chapterAt(r, chapters), next = isDay(r.next) ? r.next : nextReview(tries)
+  return { id, set: str(r.set) ?? '', ...(kind && { kind }), q, ...(str(r.material) && { material: str(r.material) }), answer, ...(at >= 0 && { chapter: at }), ...(choices.length > 0 && { choices }), ...(str(r.why) && { why: str(r.why) }), sources: strs(r.sources),
     wrong: tries.filter((x) => !x.right).length, ...(last && { right: last.right, on: last.on, ...(next && { next }) }) }
 }
 
@@ -104,11 +109,28 @@ export function lastTry(lib: string, id: string): string | undefined {
   return [...rows(data.problems), ...rows(data.notes)].flatMap((r) => triesOf(r).at(-1)?.on ?? []).sort().at(-1)
 }
 
-const wrongOf = (p: StudyProblemIn, chapters: readonly ChapterName[]): string[] => [
-  ...(p.choices && !(/^[1-9]$/.test(p.answer) && Number(p.answer) <= p.choices.length) ? [`with choices, answer is the number of the right choice (1 to ${p.choices.length})`] : []),
-  ...(p.choices && new Set(p.choices).size < p.choices.length ? ['two choices are the same'] : []),
-  ...(p.chapter !== undefined && !chapters[p.chapter] ? [`there is no chapter ${p.chapter + 1} (${chapters.length} chapters)`] : []),
-]
+function wrongOf(p: StudyProblemIn, chapters: readonly ChapterName[]): string[] {
+  const n = p.choices?.length ?? 0, out: string[] = []
+  if (p.kind === 'order') {
+    if (n < 3) out.push('an order problem needs 3 to 8 choices, written in the right order')
+    if (p.answer !== undefined) out.push('an order problem has no answer: write the choices in the right order')
+  } else if (p.kind === 'ox') {
+    if (p.choices) out.push('an O/X problem has no choices')
+    if (p.answer !== 'O' && p.answer !== 'X') out.push('the answer of an O/X problem is "O" (true) or "X" (false)')
+  } else if (p.kind === 'blank') {
+    if (p.choices) out.push('a blank problem has no choices')
+    if (!p.answer) out.push('answer is missing')
+    if ((p.material?.match(STUDY_BLANK) ?? []).length !== 1) out.push('a blank problem has exactly one blank, written ___ in material')
+  } else if (!p.answer) out.push('answer is missing')
+  else if (p.choices) {
+    const right = numbersOf(p.answer)
+    if (n > SCREEN_CHOICES_MAX) out.push(`at most ${SCREEN_CHOICES_MAX} choices`)
+    if (!right.length || right.some((x) => x > n) || new Set(right).size < right.length) out.push(`with choices, answer is the number of the right choice (1 to ${n}), or several such as "1,3"`)
+  }
+  if (new Set(p.choices).size < n) out.push('two choices are the same')
+  if (p.chapter !== undefined && !chapters[p.chapter]) out.push(`there is no chapter ${p.chapter + 1} (${chapters.length} chapters)`)
+  return out
+}
 function check(ps: StudyProblemIn[], chapters: readonly ChapterName[]): void {
   const wrong = ps.flatMap((p, i) => wrongOf(p, chapters).map((w) => `${ps.length > 1 ? `problem ${i + 1}: ` : ''}${w}`))
   if (wrong.length) throw new WorkbenchError(400, t(`문제를 저장하지 않았습니다. ${wrong.join(' / ')}`, `Nothing was saved. ${wrong.join(' / ')}`))
@@ -117,9 +139,12 @@ function check(ps: StudyProblemIn[], chapters: readonly ChapterName[]): void {
 function fill(r: Raw, set: string, p: StudyProblemIn, chapters: readonly ChapterName[]): void {
   r.set = set
   putChapter(r, chapters, p.chapter)
+  if (p.kind) r.kind = p.kind; else delete r.kind
   r.q = p.q
+  if (p.material) r.material = p.material; else delete r.material
   if (p.choices) r.choices = p.choices; else delete r.choices
-  r.answer = p.choices ? Number(p.answer) : p.answer
+  const right = p.choices && p.answer ? numbersOf(p.answer).sort((a, b) => a - b) : []
+  if (p.kind === 'order') delete r.answer; else r.answer = right.length > 1 ? right : right[0] ?? p.answer
   if (p.why) r.why = p.why; else delete r.why
   if (p.sources?.length) r.sources = p.sources; else delete r.sources
 }
@@ -173,7 +198,8 @@ export function addTry(lib: string, book: StudyBook, b: StudyTryBody, today = lo
   return edit(lib, book.id, ({ problems, notes }) => {
     let r = note ? rows(notes).find((x) => str(x.id) === b.id) : find(problems, b.id)
     if (!r) { r = { id: b.id }; notes.push(r) }
-    r.tries = [...(Array.isArray(r.tries) ? r.tries : []), { on: today, right: b.right }]
+    const was: unknown[] = Array.isArray(r.tries) ? r.tries : [], last = was.at(-1)
+    r.tries = [...(b.fix && isRaw(last) && last.on === today ? was.slice(0, -1) : was), { on: today, right: b.right }]
     const next = nextReview(triesOf(r), note) ?? today
     r.next = next
     return next

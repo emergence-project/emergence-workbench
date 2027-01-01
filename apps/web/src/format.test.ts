@@ -1,6 +1,6 @@
 import { t } from './i18n'
 import { describe, expect, it } from 'vitest'
-import { initials, isoDay, journalWhen, monthDay, recordDay, relativeTime, statusLabel, statusOf } from './format'
+import { initials, isoDay, journalWhen, monthDay, recordDay, relativeTime, statusLabel, statusOf, syncedAt } from './format'
 
 describe('format', () => {
   it('모르는 상태는 진행으로 본다', () => {
@@ -8,6 +8,12 @@ describe('format', () => {
     expect(statusOf('nonsense')).toBe('in-progress')
     expect(statusOf(undefined)).toBe('in-progress')
     expect(statusLabel('solved')).toBeTruthy()
+  })
+
+  it('맞춘 때: 오늘이면 시각만, 아니면 날짜도', () => {
+    const now = new Date(2026, 11, 31, 15, 0).getTime()
+    expect(syncedAt(new Date(2026, 11, 31, 9, 5).getTime(), now)).toBe('09:05')
+    expect(syncedAt(new Date(2026, 11, 30, 21, 40).getTime(), now)).toBe('12/30 21:40')
   })
 
   it('상대 시각', () => {

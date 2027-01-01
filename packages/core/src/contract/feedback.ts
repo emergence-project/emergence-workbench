@@ -209,8 +209,9 @@ export const FeedbackToday = z.object({
  * GET /feedback/personal · POST /feedback/personal/sync (11/9, 11/8 20:45 질문 진행): 개인 저장소(피드백 · 공통 규칙) 사본이 GitHub와 같은지와 마지막 받기.
  * 설정 › 저장소의 「앱」 묶음이 보인다. 개인 저장소가 없는 앱(설치 파일)은 repo가 null.
  * app은 이 앱의 코드 저장소가 GitHub와 같은지 (12/23). 설치 파일로 깐 앱과 예제 모드는 null
+ * lastOk: 앱이 켜진 뒤 마지막으로 받은 때, pushError: 마지막으로 저절로 올리기가 안 된 까닭. 계정의 「메모」 줄이 보인다 (2027-01-01)
  */
-export const PersonalRepo = z.object({ repo: RepoInfo.nullable(), app: RepoInfo.nullable(),lastPull: z.object({ at: z.number(), error: z.string().nullable() }).strict().nullable() }).strict()
+export const PersonalRepo = z.object({ repo: RepoInfo.nullable(), app: RepoInfo.nullable(), lastPull: z.object({ at: z.number(), error: z.string().nullable() }).strict().nullable(), lastOk: z.number().nullable(), pushError: z.string().nullable() }).strict()
 /** POST /feedback/export: 피드백을 묶은 파일(내려받기 폴더)과 담은 항목 수 */
 export const FeedbackExported = z.object({ file: z.string(), count: z.number() }).strict()
 /** POST /feedback/import 몸: 보내기로 만든 파일 그대로 (날짜 → 날짜 파일 글, 그림 이름 → base64) */

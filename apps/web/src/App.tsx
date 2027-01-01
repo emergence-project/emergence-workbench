@@ -260,7 +260,8 @@ export function App() {
   // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx). 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
   const outputsHere = homeShown(layout, route.page) && route.page === 'outputs'
   // 오른쪽 레일에서 에이전트 · 정보 말고 이 화면에 더 있는 칸 (사이드바가 닫혀 있을 때. 열려 있으면 사이드바가 알린다, noteScreen.ts의 useRightSlotsOwner)
-  const rightFallback: RightMode[] = route.page === 'agent' ? (terminalHere && agentSideAble ? ['terminal'] : []) : globalPage || (route.page === 'records' && !focusTab) ? [] : hasNoteViews(focusTab, { notes, library }) ? [...NOTE_VIEWS, 'records'] : docTask ? ['links', 'records'] : ['records']
+  // 터미널은 그 폴더의 셸을 쓰는 화면에: 프로젝트(2027-01-01)와 에이전트 화면
+  const rightFallback: RightMode[] = route.page === 'agent' ? (terminalHere && agentSideAble ? ['terminal'] : []) : globalPage ? [] : [...(route.page === 'records' && !focusTab ? [] : hasNoteViews(focusTab, { notes, library }) ? [...NOTE_VIEWS, 'records' as const] : docTask ? ['links' as const, 'records' as const] : ['records' as const]), ...(terminalHere ? ['terminal' as const] : [])]
   const sideW = useSideWidth('left'), rightW = useSideWidth('right')
 
   useChatSelection()
