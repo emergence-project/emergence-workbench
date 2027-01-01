@@ -219,6 +219,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // first: 같은 목록에 서버의 폰을 끊는 길(phoneServer.ts)을 더함 (1/1)
   // central · app: 사용자가 돌릴 명령은 bash 블록에 적고, 끝나면 앱이 출력을 보낸다는 한 줄(TERMINAL_BRIEF)을 더함 (2027-01-01 피드백)
   // first: 앱 고치기의 상한을 「코어 하나 · 메모리 3GB에 하나」가 아니라 이 컴퓨터의 상한이라고 적음. 수는 컴퓨터마다 달라 넣지 않는다 (2027-01-01 사용자 결정)
+  // first: 고위험 목록(관문)에 답을 대화의 폴더에 적는 appDocsFolder.ts를 더함 (2027-01-02 피드백)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -230,7 +231,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '41cb4e054d814201', debate: '97864cd83c76fd52', app: 'd612c65efe397a3a', first: '0e84923621bcfb74',
+      central: '41cb4e054d814201', debate: '97864cd83c76fd52', app: 'd612c65efe397a3a', first: '7b0c40bec99540fe',
       mcpCentral: '7af7b3131ae3366d', mcpApp: 'c578f815c1cada80', mcpDebate: '116cfbe02e713b79', safety: '50c139ba83e0f622',
     })
   })
