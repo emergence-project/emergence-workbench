@@ -215,7 +215,7 @@ describe('관문 (appWorktree merge: 합치는 모든 길이 지난다)', () => 
     const f = fakeGh({ files: [['.github/workflows/x.yml', null]] })
     const other: AppProfile = { id: 'other', name: 'Other', checks: [], about: false }
     await work(f.gh, other).merge(DIR, 'claude/app-x')
-    expect(f.calls.map((c) => c.join(' '))).toEqual(['pr list --state open --head claude/app-x --json number,url,isCrossRepository', 'pr view 7 --json title,headRefOid', expect.stringContaining('/pulls/7/commits'), `pr merge 7 --squash --subject 고침 (#7) --body 설명 --match-head-commit ${HEAD}`, 'pr view 7 --json mergeCommit'])
+    expect(f.calls.map((c) => c.join(' '))).toEqual(['pr list --state open --head claude/app-x --json number,url,isCrossRepository', 'pr view 7 --json title,headRefOid', expect.stringContaining('/pulls/7/commits'), 'pr view 7 --json body', `pr merge 7 --squash --subject 고침 (#7) --body 설명 --match-head-commit ${HEAD}`, 'pr view 7 --json mergeCommit'])
     expect(await work(f.gh, other).risk!(DIR, 'claude/app-x')).toBeUndefined()
     expect(THIS_APP.highRisk).toBe(HIGH_RISK_AREAS)
     // 설정의 다른 앱은 고위험 칸을 가질 수 없다 (otherAppsConfig.ts OtherAppEntry가 모르는 칸을 버리고, otherApps가 칸을 골라 프로필을 만든다)

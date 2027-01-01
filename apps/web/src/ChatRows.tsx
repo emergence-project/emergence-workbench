@@ -6,6 +6,7 @@ import { APP_RID, CENTRAL_RID, type Chat, type ChatItem } from './api'
 import { AnswerView } from './AgentAnswer'
 import { isLive } from './AgentChatParts'
 import { ItemView } from './AgentChatItems'
+import { GuideAnswerLine, guideAnswers, type GuideAnswerBlock } from './AgentGuideAnswer'
 import { StoppedView } from './AgentStopped'
 import { TurnThread } from './AgentTurnEdits'
 import { hostWhoAt } from './CentralRoom'
@@ -18,7 +19,7 @@ import { blockKeys, chatLog, ProcLine, type Block, type LogEntry } from './WorkL
 /** One row with all it shows besides the conversation itself. Plain data: two rows are compared by their content */
 export type ChatRowData = {
   key: string
-  b: Block
+  b: Block | GuideAnswerBlock
   /** Central's answer: who was asked (CentralRoom.tsx) */
   who: ReturnType<typeof hostWhoAt>
   /** The steps of a 「과정」 line, or of a turn that was cut off */
@@ -33,7 +34,7 @@ export function chatRows(items: ChatItem[], chat: Pick<Chat, 'rid' | 'state'>): 
   const { blocks, log } = chatLog(items, chat.rid === APP_RID, isLive(chat.state))
   const keys = blockKeys(blocks, log)
   const reviews = new Map(items.flatMap((x) => (x.kind === 'review' ? [[x.by, x]] : [])))
-  return blocks.map((b, i) => {
+  const rows = blocks.map((b, i): ChatRowData => {
     const proc = b.kind === 'proc' ? b : b.kind === 'stopped' ? b.proc : undefined
     return {
       key: keys[i] ?? String(i), b, who: chat.rid === CENTRAL_RID && hostWhoAt(blocks, i), steps: proc ? log.slice(proc.from - 1, proc.to) : [],
@@ -41,6 +42,9 @@ export function chatRows(items: ChatItem[], chat: Pick<Chat, 'rid' | 'state'>): 
       ...(b.kind === 'one' && b.item.kind === 'review' && { lastReview: reviews.get(b.item.by) === b.item }),
     }
   })
+  // From the last one, so that the places of the earlier ones stay right
+  for (const { before, block } of guideAnswers(blocks, log).reverse()) rows.splice(before, 0, { key: `guide-answer ${block.item.id}`, b: block, who: false, steps: [] })
+  return rows
 }
 
 /** The new rows, with the very same object for each row whose content is the same (found by its key: the first rows of a full conversation drop out) */
@@ -58,6 +62,7 @@ const ChatRow = memo(function ChatRow({ chat, row: { b, who, steps, span, lastRe
     case 'proc': return <ProcLine from={b.from} to={b.to} steps={steps} />
     case 'answer': return <AnswerView chat={chat} b={b} who={who} span={span} onChanges={onChanges} />
     case 'edits': return <li><TurnThread chat={chat} work={b} onChanges={onChanges} /></li>
+    case 'guide-answer': return <GuideAnswerLine chat={chat} it={b.item} />
     case 'stopped': return <StoppedView chat={chat} b={b} steps={steps} onChanges={onChanges} />
     default: return <>
       <ItemView chat={chat} it={b.item} who={who} lastReview={lastReview} docked={!chat.machine} {...acts} />

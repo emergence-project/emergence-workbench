@@ -33,6 +33,7 @@ import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
 import { withRepoLock } from './repoLock.js'
+import { parseLog, type Commit } from './ruleRegistry.js'
 import { squashText } from './squashText.js'
 import type { OtherAppEntry, Warn } from './otherAppsConfig.js'
 import { WorkbenchError } from './workbench.js'
@@ -237,15 +238,28 @@ export function otherApps(entries: readonly OtherAppEntry[], appRoot: string, op
 
 /**
  * 소개 이력의 PR 번호 조각 (11/20): 이 PR이 고친 소개 절 파일 docs/about/<쪽>/<절>.md(원칙 쪽은 apps/web/src/about/) → apps/web/src/about/prs/<번호>.json에 ["<쪽>/<절>", ...].
- * 절마다 prs 줄을 PR들이 같이 고쳐 부딪히던 것을 PR마다 다른 파일로. 고친 절이 없거나 "소개: 그대로"면 없음
+ * 절마다 prs 줄을 PR들이 같이 고쳐 부딪히던 것을 PR마다 다른 파일로. 고친 절이 없으면 text가 없다.
+ * "소개: 그대로" 줄(글을 옮기기만 한 정리 등)은 그 커밋이 고친 절에만 통한다: 이어받은 옛 커밋의 줄 하나가 PR의 모든 절을 빼던 것 (2027-01-02 피드백).
+ * 그 줄이 있는 커밋만 고친 절은 left로 알리고, 손으로 조각에 적어 둔 것(had)이면 남긴다
  */
-export function aboutFragment(files: string[], message: string, pr: number): { file: string; text: string } | undefined {
-  if (/^(?:소개: 그대로|About: unchanged)/m.test(message)) return undefined
-  const keys = [...new Set(files.flatMap((f) => {
-    const m = f.match(/^(?:docs\/about|apps\/web\/src\/about)\/([^/]+)\/([^/]+)\.(?:tsx|md)$/)
-    return m && m[1] !== 'prs' ? [`${m[1]}/${m[2]}`] : []
-  }))].sort()
-  return keys.length ? { file: `apps/web/src/about/prs/${pr}.json`, text: `${JSON.stringify(keys)}\n` } : undefined
+export function aboutFragment(files: string[], commits: Commit[], pr: number, had: string[] = []): { file: string; text?: string; left: string[] } {
+  const same = commits.filter((c) => /^(?:소개: 그대로|About: unchanged)/m.test(c.body))
+  const noted = new Set(same.flatMap((c) => c.files))
+  const edited = new Set(commits.filter((c) => !same.includes(c)).flatMap((c) => c.files))
+  const all = aboutKeys(files)
+  // 어느 커밋에도 없는 파일(병합하며 고친 것)은 적는다
+  const own = new Set([...aboutKeys(files.filter((f) => edited.has(f) || !noted.has(f))), ...had])
+  const keys = all.filter((k) => own.has(k))
+  return { file: fragmentFile(pr), ...(keys.length && { text: `${JSON.stringify(keys)}\n` }), left: all.filter((k) => !own.has(k)) }
+}
+const fragmentFile = (pr: number): string => `apps/web/src/about/prs/${pr}.json`
+const aboutKeys = (files: string[]): string[] => [...new Set(files.flatMap((f) => {
+  const m = f.match(/^(?:docs\/about|apps\/web\/src\/about)\/([^/]+)\/([^/]+)\.(?:tsx|md)$/)
+  return m && m[1] !== 'prs' ? [`${m[1]}/${m[2]}`] : []
+}))].sort()
+/** 이미 있는 조각 파일의 절들 (없거나 깨졌으면 빈 목록) */
+const fragmentKeys = (file: string): string[] => {
+  try { return z.array(z.string()).parse(JSON.parse(fs.readFileSync(file, 'utf8'))) } catch { return [] }
 }
 
 const DONE = new Set(['SUCCESS', 'FAILURE', 'CANCELLED', 'SKIPPED', 'NEUTRAL', 'TIMED_OUT', 'ACTION_REQUIRED', 'STALE', 'ERROR'])
@@ -419,11 +433,13 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       }
       // 번호를 안 뒤: 고친 소개 절을 그 번호의 조각 파일에 적어 한 번 더 올린다 (CI는 앞 실행을 멈추고 새로 돈다)
       const files = (await git(dir, ['diff', '--name-only', 'origin/main...HEAD'])).split('\n').filter(Boolean)
-      const frag = profile.about && aboutFragment(files, await git(dir, ['log', '--format=%B', 'origin/main..HEAD']), pr.number)
-      const place = frag && path.join(dir, frag.file)
-      // 링크를 따라 작업 폴더 밖에 쓰지 않게
-      if (place && !writePlace(dir, [place])) throw new WorkbenchError(400, t(`소개 이력을 적을 자리가 작업 폴더 밖을 가리킵니다: ${frag.file}`, `The place for the About history points outside the work folder: ${frag.file}`))
-      if (frag && place && (!fs.existsSync(place) || fs.readFileSync(place, 'utf8') !== frag.text)) {
+      const place = path.join(dir, fragmentFile(pr.number))
+      // 링크를 따라 작업 폴더 밖을 읽거나 쓰지 않게
+      const inside = !!writePlace(dir, [place])
+      const frag = profile.about ? aboutFragment(files, parseLog(await git(dir, ['log', '--format=%x01%B%x01', '--name-only', 'origin/main..HEAD'])), pr.number, inside ? fragmentKeys(place) : []) : undefined
+      if (frag?.text && !inside) throw new WorkbenchError(400, t(`소개 이력을 적을 자리가 작업 폴더 밖을 가리킵니다: ${frag.file}`, `The place for the About history points outside the work folder: ${frag.file}`))
+      if (frag?.left.length) notes.push(t(`소개 이력에 적지 않은 절: ${frag.left.join(', ')}. 「소개: 그대로」 줄이 있는 커밋이 고친 절이라 뺐습니다. 이 PR이 글을 옮기기만 한 것이 아니면(이름을 바꾸기 전이나 병합하며 고친 것도) ${frag.file}에 이 절을 더하세요`, `About sections left out of the history: ${frag.left.join(', ')}. A commit with a "소개: 그대로" (About: unchanged) line changed them. If this pull request did more than move their text (also before a rename, or while resolving a merge), add them to ${frag.file}`))
+      if (frag?.text && (!fs.existsSync(place) || fs.readFileSync(place, 'utf8') !== frag.text)) {
         await writeIn(dir, frag.file, frag.text)
         await git(dir, ['add', frag.file])
         await git(dir, ['commit', '-m', `소개 이력: #${pr.number}에서 고친 절`])

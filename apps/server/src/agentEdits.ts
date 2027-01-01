@@ -11,7 +11,7 @@ import { hashOf, localDate, localTime } from './fsutil.js'
 import { t } from './i18n.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, CONCEPT_TEMPLATE, LIBRARY_RID, noteRecordTarget, refKey } from '@rw/core'
-import { addsOnly, holdHumanEdits, replaces, talkOn, type Suggestion } from './agentSuggest.js'
+import { addsOnly, heirs, holdHumanEdits, replaces, samePlace, talkOn, type Suggestion } from './agentSuggest.js'
 import { addParts, inWrittenOrder, relocate, splitNewParts } from './agentSuggestParts.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 import { isOperatingFile } from './operatingDocs.js'
@@ -26,8 +26,8 @@ import { AgentEditStore, type PendingEdit, type StoreData } from './agentEditsSt
 export { AgentEditStore, type PendingEdit } from './agentEditsStore.js'
 
 // 대상 노트를 읽고 쓰는 것은 agentEditTarget.ts에 있다
-import { noteRow, readTarget, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
-export { keepChecked, readTarget, targetFile, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
+import { noteRow, nowAt, readTarget, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
+export { keepChecked, nowAt, readTarget, targetFile, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
 
 /** 노트는 주제 폴더 사이를 옮겨도 같은 key (notes/<노트>/의 경로) */
 export const targetKey = (t: EditTarget): string => (t.kind === 'concept' ? `concept:${t.id}` : t.kind === 'task' ? `task:${t.rid}:${t.id}` : `note:${t.rid}:${canonicalNoteFile(t.file)}`)
@@ -176,8 +176,8 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   const from = body.trim() ? st.text : head
   const hold = settled || forced === null ? holdHumanEdits(st.text, next, null)
     : mine?.size || forced.size ? holdHumanEdits(from, next, new Set([...(mine ?? []), ...forced])) : null
+  if (hold) next = hold.applied
   if (hold?.held.length) {
-    next = hold.applied
     // 카드의 이유: 바꾸기 전 글과 바꾼 글이 모두 맞는 고침, 없으면(앞 고침이 만든 글을 다시 고침) 바꾼 글만 맞는 고침. 빈 글(지움)은 어느 글에나 들어 있으므로 바꾼 글만으로는 견주지 않는다
     const near = (a: string, b: string) => a.includes(b.trim()) || b.includes(a)
     const reasonOf = (h: { before: string; after: string }) => {
@@ -191,17 +191,17 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       // 이 대화가 댓글을 받아 다시 쓰는 제안은 다른 대화가 만들었어도 갈음한다 (12/28: 옛 제안과 새 제안이 함께 남아, 둘 다 승인하면 같은 글이 두 번 들어갔다)
       const revised = (d.suggestions ?? []).filter((x) => x.key === key && !x.add && !!req.revising?.includes(x.id))
       const same = (x: Suggestion) => x.key === key && !x.add && hold.held.some((h) => {
-        const asked = revised.filter((r) => r.before === h.before)
+        const asked = revised.filter((r) => samePlace(r, h))
         // 다시 쓰는 제안이 있으면 그것만 갈음한다: 같은 자리에 넣자고 한 다른 새 문단은 남는다
         return asked.includes(x) || (!(asked.length && addsOnly(x)) && replaces({ ...h, chat: req.chat }, x))
       })
       const was = (d.suggestions ?? []).filter(same), kept = (d.suggestions ?? []).filter((x) => !same(x))
       replaced += was.filter((x) => addsOnly(x) && !hold.held.some((h) => h.before === x.before && h.after === x.after)).length
       // 같은 순간에 온 두 대화의 제안이 같은 id를 받지 않게 한다: 승인 · 거절은 id로 한다
-      const stamp = Date.now().toString(36), used = new Set(kept.map((x) => x.id))
+      const stamp = Date.now().toString(36), used = new Set(kept.map((x) => x.id)), heir = heirs(was)
       const newId = (k: number) => { let id = `${stamp}-${k}`; for (let n = 1; used.has(id); n++) id = `${stamp}-${k}-${n}`; return id }
       d.suggestions = [...kept,
-        ...hold.held.map((h, k) => { const reason = reasonOf(h), old = was.find((x) => x.before === h.before); return { ...talkOn(old, { reason, by: req.agent, chat: req.chat, at: now }), id: old?.id ?? newId(k), key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
+        ...hold.held.map((h, k) => { const reason = reasonOf(h), old = heir(h); return { ...talkOn(old, { reason, by: req.agent, chat: req.chat, at: now }), id: old?.id ?? newId(k), key, target: req.target, title: st.title, ...h, ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
     })
   }
   const heldCount = (hold?.held.length ?? 0) + (plan?.held.length ?? 0) + (fresh?.parts.length ?? 0)
@@ -379,7 +379,7 @@ export function reviewOf(io: TargetIo, store: AgentEditStore, key: string): Revi
   const hunks = diffBlocks(baseBlocks, curBlocks)
   if (!hunks.length) { store.update((d) => { d.pending = d.pending.filter((x) => x.key !== key) }); return null }
   const record = recordOf(io, p.target, st.title)
-  return { key, target: p.target, title: st.title, hash: st.hash, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hunks: withReasons(withContext(withSections(hunks, baseBlocks, curBlocks), curBlocks), p.reasons), bundles: bundlesOf(p, hunks), ...(record && { record }) }
+  return { key, target: nowAt(io, p.target), title: st.title, hash: st.hash, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hunks: withReasons(withContext(withSections(hunks, baseBlocks, curBlocks), curBlocks), p.reasons), bundles: bundlesOf(p, hunks), ...(record && { record }) }
 }
 
 /** 바뀐 곳마다 그 글을 쓸 때 남긴 이유 (바꾼 글이 그 바뀐 곳에 들었거나, 여러 문단을 바꾼 글에 그 바뀐 곳이 든 것 가운데 가장 최근) */
@@ -508,7 +508,7 @@ export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, r
         const q = withInfoOf(p, st.text)
         const base = carryUserEdits(q, st.text)?.base ?? q.base
         const hunks = diffBlocks(splitBlocks(base), splitBlocks(st.text))
-        if (hunks.length) v = { key: p.key, target: p.target, title: st.title, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hash: st.hash, hunks, bundles: bundlesOf(followed(q, st.text), hunks) }
+        if (hunks.length) v = { key: p.key, target: nowAt(io, p.target), title: st.title, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hash: st.hash, hunks, bundles: bundlesOf(followed(q, st.text), hunks) }
       } else v = reviewOf(io, store, p.key)
     } catch { continue }
     if (!v) continue
@@ -522,5 +522,6 @@ export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, r
   for (const x of new Map(suggestions.filter((s) => s.add).map((s) => [s.key, s])).values()) {
     try { suggestions = relocate(suggestions, x.key, readTarget(io, x.target, false, true).text) } catch { /* 지워진 노트의 제안은 그대로 */ }
   }
-  return { reviews: reviews.sort((a, b) => a.since.localeCompare(b.since)), attempts: d.attempts.filter((a) => inScope(a.target)).sort((a, b) => a.at.localeCompare(b.at)), suggestions: inWrittenOrder(suggestions) }
+  const placed = <T extends { target: EditTarget }>(x: T): T => ({ ...x, target: nowAt(io, x.target) })
+  return { reviews: reviews.sort((a, b) => a.since.localeCompare(b.since)), attempts: d.attempts.filter((a) => inScope(a.target)).sort((a, b) => a.at.localeCompare(b.at)).map(placed), suggestions: inWrittenOrder(suggestions).map(placed) }
 }

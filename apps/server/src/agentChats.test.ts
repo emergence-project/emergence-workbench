@@ -257,6 +257,12 @@ describe('SDK 메시지', () => {
     expect(eventsOf({ type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: '아' } } })).toEqual([{ type: 'delta', text: '아' }])
     expect(eventsOf({ type: 'stream_event', parent_tool_use_id: 'x', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: '아' } } })).toEqual([])
     expect(eventsOf({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'thinking', thinking: '17 × 23' }] } })).toEqual([{ type: 'think', text: '17 × 23' }])
+    // 도구 사이에 쓴 글이 thinking 블록으로 온 것: 생각이 아니라 글로, 도구 앞 제자리에 (2027-01-02 피드백). 빈 것은 버린다
+    const narrated = [{ type: 'thinking', thinking: '속생각' }, { type: 'thinking', thinking: '이전 결정과 바꾸는 까닭' }, { type: 'tool_use', name: 'guide_propose', input: {} }]
+    expect(eventsOf({ type: 'assistant', parent_tool_use_id: null, narration_block_indexes: [1], message: { content: narrated } }))
+      .toEqual([{ type: 'think', text: '속생각' }, { type: 'text', text: '이전 결정과 바꾸는 까닭' }, { type: 'tool', tool: 'guide_propose', input: {} }])
+    expect(eventsOf({ type: 'assistant', parent_tool_use_id: 'x', narration_block_indexes: [1], message: { content: narrated.slice(0, 2) } })).toEqual([{ type: 'text', text: '이전 결정과 바꾸는 까닭', sub: true, by: { call: 'x' } }])
+    expect(eventsOf({ type: 'assistant', parent_tool_use_id: null, narration_block_indexes: [0], message: { content: [{ type: 'thinking', thinking: '' }] } })).toEqual([])
     // 앞 내용 요약 · 뒤에서 도는 명령
     expect(eventsOf({ type: 'system', subtype: 'status', status: 'compacting' })).toEqual([{ type: 'status', compacting: true }])
     expect(eventsOf({ type: 'system', subtype: 'status', status: null })).toEqual([{ type: 'status', compacting: false }])

@@ -3,7 +3,8 @@ import { api, type FeedbackItem } from './api'
 import { ComposeBox } from './parts/Conversation'
 import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
 import { approvableLines, centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone, waitingFor } from '@rw/core'
-import { t } from './i18n'
+import { josa, t } from './i18n'
+import { goWith } from './FeedbackMockups'
 import { useFeedbackAuto, useFeedbackChat } from './FeedbackAgentLine'
 import { approvePartName, passedFirst, restName } from './feedbackRowState'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
@@ -43,10 +44,10 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
   if (closed && (inline || !onOpinion)) return null
   const send = () => {
     setBusy(true)
-    api.reviewFeedback(e.key, '승인').then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
+    api.reviewFeedback(e.key, '승인', undefined, e.status?.handled_at).then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
   const passed = passedFirst(e).length
-  const first = passed > 0 && <Button data-ui="통과한 조건 승인" disabled={busy} title={PASSED_ONLY} onClick={() => { setBusy(true); api.approveFeedbackPart(e.key).then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false)) }}>{approvePartName(passed)}</Button>
+  const first = passed > 0 && <Button data-ui="통과한 조건 승인" disabled={busy} title={PASSED_ONLY} onClick={() => { setBusy(true); api.approveFeedbackPart(e.key, e.status?.handled_at).then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false)) }}>{approvePartName(passed)}</Button>
   const approve = <Button primary={!inline} data-ui="처리 승인" disabled={busy} title={t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')} onClick={send}>{t('승인', 'Approve')}</Button>
   // inline: 크게 본 창 옆 입력란 상자 안 아래 줄 왼쪽에 (보내기 ↑와 같은 줄, 11/23 피드백 "승인 버튼 위치가 이상해")
   if (inline) return <>{first}{approve}{error && <span className="error-text">{error}</span>}</>
@@ -64,10 +65,11 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
  * 승인은 결과를 알린 답에만 (확인 전인 중앙 대화의 글 · 대화에서 함께 끝낸 처리는 빼고, 12/1).
  * 일부 반영이면 버튼이 무엇에 하는지 수로 말한다 (12/26): 「통과한 2개 승인」은 그 조건만 승인하고, 「남은 1개 진행」은 나머지를 시킨다.
  * 「내가 확인」 조건만 남았는데 고침이 앱에 없으면 확인 · 닫기 옆에 「통과한 n개 승인」을 함께 둔다 (passedFirst, 12/28).
- * stale: 보던 판보다 새 판이 있으면 그 판을 보기 전에는 누르지 못한다. note: 진행과 함께 적을 말 (크게 본 시안의 이름)
+ * stale: 보던 판보다 새 판이 있으면 그 판을 보기 전에는 누르지 못한다. 화면이 아직 새 판을 모르면 서버가 거절한다 (보던 판의 시각을 함께 보낸다, 1/2).
+ * mockup: 크게 본 시안의 이름. 진행에 그 이름을 적으므로 버튼에도 보인다 (1/2)
  * hold: 맡은 대화가 일하는 중이면 그 까닭 (goHold). 진행만 막는다: 확인 · 닫기와 통과한 조건 승인은 에이전트에게 일을 시키지 않는다 (12/26)
  */
-export function JudgeButton({ e, verdict, stale, hold, note }: { e: FeedbackItem; verdict: '진행' | '승인' | null; stale?: boolean; hold?: string; note?: string }) {
+export function JudgeButton({ e, verdict, stale, hold, mockup }: { e: FeedbackItem; verdict: '진행' | '승인' | null; stale?: boolean; hold?: string; mockup?: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   if (!verdict || (verdict === '승인' && (!answerable(e) || centralUnconfirmed(e) || confirmedInChat(e)))) return null
@@ -75,17 +77,18 @@ export function JudgeButton({ e, verdict, stale, hold, note }: { e: FeedbackItem
     setBusy(true)
     send.then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
-  const send = () => run(api.reviewFeedback(e.key, verdict, note))
   const go = verdict === '진행'
+  const picked = go ? mockup : undefined
+  const send = () => run(api.reviewFeedback(e.key, verdict, picked && goWith(picked), e.status?.handled_at))
   const part = go ? partlyDone(e) : undefined
   const passed = (part ? approvableLines(e) : go ? [] : passedFirst(e)).length
   const old = stale ? t('새 판을 먼저 보세요', 'See the new version first') : undefined
   return <>
     {error && <span className="error-text">{error}</span>}
     {passed > 0 && <Button type="button" data-ui="통과한 조건 승인" disabled={busy || stale} title={old ?? PASSED_ONLY}
-      onClick={() => run(api.approveFeedbackPart(e.key))}>{approvePartName(passed)}</Button>}
+      onClick={() => run(api.approveFeedbackPart(e.key, e.status?.handled_at))}>{approvePartName(passed)}</Button>}
     <Button type="button" primary data-ui={go ? '이대로 진행' : '처리 승인'} disabled={busy || stale || (go && !!hold)} onClick={send}
-      title={old ?? (go ? hold ??t('이 보고서대로 만들게 합니다', 'Have it built as this report says') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is'))}>{part ? restName(part.total - part.met) : go ? t('이대로 진행', 'Go ahead') : t('확인 · 닫기', 'Confirm · close')}</Button>
+      title={old ?? (go ? hold ?? (picked ? goWith(picked) : t('이 보고서대로 만들게 합니다', 'Have it built as this report says')) : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is'))}>{part ? restName(part.total - part.met) : picked ? <span>{t('', 'Go ahead with ')}<span className="fbp-go-name">{picked}</span>{t(`${josa(picked, '로')} 진행`, '')}</span> : go ? t('이대로 진행', 'Go ahead') : t('확인 · 닫기', 'Confirm · close')}</Button>
   </>
 }
 
@@ -138,7 +141,8 @@ export const waitingText = (unhanded: boolean, agent: boolean): string => unhand
 /** marks: 크게 본 그림 옆이면 그림에 모은 댓글 (칩은 글 칸 위, 보낼 때 위치와 말을 글 끝에, PictureChat.tsx) */
 /** start: 처음 골라 둘 의견 종류. 폰 카드의 「질문」으로 열면 「진행」이 골라져 있어, 물은 글이 진행으로 갔다 (12/22) */
 /** 자동 처리를 켰으면 종류를 고르지 않는다 (12/23): 글은 맡은 대화로 바로 가고 에이전트가 말뜻을 읽는다. 진행은 「이대로 진행」으로 */
-export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: FeedbackItem; focus?: boolean; start?: Opinion; prefix?: string; approve?: boolean; pill?: boolean; marks?: MarkKit }) {
+/** base: 사용자가 보고 있는 판의 처리 시각. 새 판이 왔는데 아직 보던 판을 보이는 보고서는 e의 것과 다르다 (1/2) */
+export function Compose({ e, base = e.status?.handled_at, focus, start, prefix, approve, pill, marks }: { e: FeedbackItem; base?: string; focus?: boolean; start?: Opinion; prefix?: string; approve?: boolean; pill?: boolean; marks?: MarkKit }) {
   // 적던 답은 다른 항목 · 다른 화면을 보고 와도 남는다 (보내면 지움, 앱을 다시 열면 없음)
   const draft = prefix ? `${e.key}\n${prefix}` : e.key
   const [text, setText] = useState(() => unsentAnswers.get(draft) ?? '')
@@ -161,7 +165,7 @@ export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: 
     unsentAnswers.delete(draft)
     const said = prefix && (text.trim() || marked) ? `${prefix} ${text.trim()}` : text
     const body = `${said}${marksSuffix(marks?.marks ?? [])}`.trim()
-    ;(choice === '코멘트' ? api.commentFeedback(e.key, body) : api.reviewFeedback(e.key, choice, body))
+    ;(choice === '코멘트' ? api.commentFeedback(e.key, body) : api.reviewFeedback(e.key, choice, body, base))
       .then(() => { setText(''); setPicked(null); setError(null); marks?.clear() }, (err: Error) => { if (text) unsentAnswers.set(draft, text); setError(err.message) }).finally(() => setBusy(false))
   }
   // 관리자 차례(처리 전 · 코멘트에 답하기 전 · 다시 처리하기 전)에는 입력란을 두지 않는다 (10/10 13:02)

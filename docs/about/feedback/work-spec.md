@@ -32,6 +32,7 @@ code:
 - 사용자의 원문은 보고서에서 고치고 지웁니다. 고치는 입력란은 글 높이에 맞게 늘어, 번호 · 글머리 목록과 들여쓰기가 다 보입니다(12/2).
 - 완료 조건 · 건드릴 영역이 없는 옛 기록은 있는 칸만 보입니다. 결과 단계나 끝남이 아니면, 진행할 때 대화가 먼저 빈 칸을 채워 다음 판을 만든 뒤 일한다고 알립니다.
 - 펼쳐 둔 동안 새 판이 오면 「새 판이 있습니다」 한 줄이 뜨고, 사용자가 누를 때 바뀝니다. 그 전에는 보던 판 그대로이고 승인할 수 없습니다.
+  - 화면이 아직 새 판을 받지 못했을 때 진행 · 승인 · 재처리 · 중단을 누르면 적지 않고, 새 판이 생겼다고 알린 뒤 새 판을 불러옵니다(1/2). 「논의」는 그대로 보냅니다.
   - 자동 처리를 켰으면 사용자가 고칠 점을 대화에 말하고, 에이전트가 보고서를 새 판으로 고칩니다. 「의견 보내기」는 쓸 수 없고, 「이대로 진행」은 진행 승인과 답이 필요한 보고서에 늘 있습니다(12/23).
   - 맡은 대화가 일하는 중이면 「이대로 진행」(일부 반영의 「남은 n개 진행」도)은 흐리고 누를 수 없으며, 왼쪽 안내가 까닭을 말합니다(12/26). 대화가 마치면 다시 누를 수 있습니다. 대화 입력란과 「확인 · 닫기」 · 「통과한 n개 승인」은 막지 않습니다.
 - 다른 대화의 PR을 기다리는 피드백은 누구의 차례도 아닙니다(12/26). 표와 단계 줄에 「#n을 기다림」이 서고, 「이대로 진행」은 없습니다.
@@ -89,6 +90,7 @@ code:
 - The user edits and deletes their own original text in the report. The edit box grows with the text, so numbered and bulleted lists and their indentation stay fully visible (12/2).
 - An old record without Done condition or Areas shows only the rows it has. Unless it is at the result stage or done, it says the conversation first fills in the empty rows as the next version and then works.
 - If a new version comes in while the item is open, a line "A new version is here" appears, and it switches only when the user clicks it. Until then they keep their version and cannot approve.
+  - If the user presses proceed, approve, revise or stop before the screen has received a new version, nothing is recorded: the app says a new version came in and loads it (1/2). "Discuss" is still sent.
   - With auto handling on, the user says what to change in the conversation and the agent writes a new version of the report. "Send a reply" cannot be used, and "Go ahead" is always on reports that wait for a go-ahead or an answer (12/23).
 - Feedback that waits for another conversation's pull request is nobody's turn (12/26). The table and the stage line show "Waiting for #n", and there is no "Go ahead".
   - The "Waiting for" row of the report shows the pull request's title, the conversation that made it, its checks and whether it needs the user's permission. Clicking the conversation's name opens it. If no conversation on this computer made the pull request, its title opens its address.

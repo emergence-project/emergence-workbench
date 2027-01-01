@@ -64,7 +64,7 @@ export function PhoneTurns({ scope: given, max, place: wanted, onSaved }: { scop
   // 「내가 확인」 조건이 남은 피드백은 한꺼번에 승인하지 않는다 (12/28): 보지 않고 확인한 것이 된다
   const bulk = confirm.filter((x) => x.kind !== 'feedback' || !userChecks(x.item).length)
   const client = useQueryClient()
-  const approve = (x: TurnItem): Promise<unknown> => x.kind === 'feedback' ? api.reviewFeedback(x.item.key, '승인')
+  const approve = (x: TurnItem): Promise<unknown> => x.kind === 'feedback' ? api.reviewFeedback(x.item.key, '승인', undefined, x.item.status?.handled_at)
     : x.kind === 'task' ? sendJudgment(x.rid, x.task, 'approve', {}, () => undefined, () => client.invalidateQueries({ queryKey: qk.tasks(x.rid) })) : Promise.resolve()
   const act = (key: string, send: () => Promise<unknown>) => {
     setError(null); setBusy(key)
@@ -150,9 +150,9 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     buttons = <>
       <Button disabled={busy} onClick={() => onOpen(true)}>{REPLY[askOpinion(e)]}</Button>
       {/* 일부 반영은 이미 결과를 알린 답이라 중단이 없다 (서버도 받지 않는다, 12/23). 그 자리에 통과한 조건만 승인 (12/26) */}
-      {!part && <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</Button>}
-      {passed > 0 && <Button data-ui="통과한 조건 승인" disabled={busy} onClick={() => act(() => api.approveFeedbackPart(e.key))}>{t(`${passed}개 승인`, `Approve ${passed}`)}</Button>}
-      <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행'))}>{part ? t(`${part.total - part.met}개 진행`, `Do ${part.total - part.met} left`) : REPLY['진행']}</Button>
+      {!part && <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단', undefined, e.status?.handled_at))}>{REPLY['중단']}</Button>}
+      {passed > 0 && <Button data-ui="통과한 조건 승인" disabled={busy} onClick={() => act(() => api.approveFeedbackPart(e.key, e.status?.handled_at))}>{t(`${passed}개 승인`, `Approve ${passed}`)}</Button>}
+      <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행', undefined, e.status?.handled_at))}>{part ? t(`${part.total - part.met}개 진행`, `Do ${part.total - part.met} left`) : REPLY['진행']}</Button>
     </>
   } else if (x.kind === 'record' || x.kind === 'library') {
     const { entry, file } = x.rec

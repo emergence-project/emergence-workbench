@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
 import { caseBrowser } from './boxed.mjs'
+import { spilled } from './spilled.mjs'
 
 // 공부의 문제와 복습 (명세 181 PR 4): 답하기 전에는 정답과 풀이가 없는지, 푼 결과와 복습 날짜가 다시 열어도 남는지, 노트는 펼친 뒤에만 고르는지, 글이 길거나 비었을 때 넘치지 않는지.
 // 문제는 새 주제에 넣어 본다. 복습은 예제 주제(graph-theory)에서 노트 하나만 끝낸다.
@@ -106,17 +107,6 @@ await caseOf('study-review', {}, async ({ page, ui, open }) => {
   assert.equal((await problemsOf('graph-theory')).review.length, due - 1)
 })
 
-/** 옆으로 넘친 칸의 이름. 글을 말줄임으로 자르는 칸과 옆으로 미는 수식은 넘친 것이 아니다 */
-const spilled = (page) => page.evaluate(() => {
-  const main = document.querySelector('[data-ui="공부"]:is(main)')
-  if (!main) return ['no study screen']
-  const right = main.getBoundingClientRect().right
-  return [document.documentElement, ...main.querySelectorAll('*')].filter((el) => {
-    if (el === document.documentElement) return el.scrollWidth > window.innerWidth
-    const box = el.getBoundingClientRect()
-    return box.width > 0 && box.right > right + 1 && !el.closest('.st-name, .st-title, .st-ref-name, .st-due, small, b, .katex-display')
-  }).map((el) => el.className || el.tagName).slice(0, 5)
-})
 const many = await topic(`Many problems. ${LONG}`)
 const filled = await api.post(`/api/library/study/${many}/problems`, { data: { set: { title: LONG }, problems: Array.from({ length: 12 }, (_, i) => ({ q: `${i + 1}. ${LONG}`, choices: [LONG, 'B', `${LONG} ${LONG}`], answer: '3', why: LONG, chapter: 1 })) } })
 assert(filled.ok(), await filled.text())
