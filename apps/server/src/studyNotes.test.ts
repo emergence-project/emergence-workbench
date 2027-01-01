@@ -72,6 +72,15 @@ describe('공부 노트 만들기', () => {
     expect(text('study/book.yaml')).toContain('mine: kept')
   })
 
+  it('만든 노트의 제목은 화면에 보이던 이름과 같다: 약어는 장 제목의 표기를 따른다', async () => {
+    put('study/book.yaml', BOOK('lstm').replace('Five colours', '순서가 있는 자료 — LSTM'))
+    expect((await book()).chapters.map((c) => c.concepts[0]!.title)).toEqual(['LSTM', 'LSTM'])
+    expect((await call<StudyBooks>('GET', '/api/library/study')).books[0]!.parts[0]!.missing).toEqual([{ id: 'lstm', title: 'LSTM' }])
+    const { id } = await make('lstm')
+    expect(head(`concepts/${id.replace('concepts/', '')}.md`)).toMatchObject({ title: 'LSTM', study_note: 'book' })
+    expect((await book()).chapters[1]!.concepts[0]).toMatchObject({ id, title: 'LSTM', missing: false })
+  })
+
   it('같은 이름의 개념노트가 이미 있으면 만들지 않고 장에 그 노트를 잇는다', async () => {
     put('study/book.yaml', BOOK('kempe-chain'))
     put(FILE, '---\ntitle: Kempe chain\n---\n# Kempe chain\n')

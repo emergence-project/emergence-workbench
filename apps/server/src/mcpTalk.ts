@@ -287,6 +287,7 @@ export function registerTalkTools(server: McpServer, post: (url: string, payload
       task: z.string().max(20000).optional().describe('What to do: the user\'s own words, then the context it needs. With taskId: only what you add to the task file; omit it when there is nothing to add'),
       taskId: z.string().optional().describe('Id of an existing task to hand over (task_list)'),
       work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
+      record: z.object({ target: z.string(), id: z.string() }).optional().describe('Only when the app gave you the user\'s answer to a record in this turn: that record. The new conversation answers under it and gets what the user writes there later'),
       ...PICK_INPUT,
     },
     annotations,
