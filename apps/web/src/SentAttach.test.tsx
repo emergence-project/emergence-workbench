@@ -2,8 +2,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { isFeedbackPicture } from './api'
 import { SentAttach } from './appFiles'
-import { isFeedbackPicture } from './feedbackPictures'
 import { backTo } from './PictureChat'
 import { RepoPathContext } from './repoPaths'
 
