@@ -54,6 +54,9 @@ export function applyUi(ui: UiSettings): void {
   window.dispatchEvent(new Event(UI_CHANGED))
 }
 
+/** 설정 화면 밖에서(설정 제안 카드) 화면 설정을 저장했다: 앱이 다시 읽어 입힌다 (App.tsx). 언어가 바뀌었으면 화면을 다시 연다 (i18n.ts) */
+export const UI_SAVED = 'rw-ui-saved'
+
 function subscribeUi(onChange: () => void) {
   const onStorage = (event: StorageEvent) => {
     if (event.key === CACHE || event.key === null) { appliedUi = undefined; onChange() }

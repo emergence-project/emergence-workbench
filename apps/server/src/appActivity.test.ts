@@ -104,7 +104,7 @@ describe('앱', () => {
     const app = buildApp({ configDir: dir, appPassword: fastPassword(dir) })
     const user = await asUser(app)
     try {
-      await app.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { theme: 'dark' } } })
+      await app.inject({ method: 'PUT', url: '/api/settings', headers: { 'x-rw-screen': '1' }, payload: { ui: { theme: 'dark' } } })
       const put = await user({ method: 'PUT', url: '/api/settings/ai-key', payload: { provider: 'claude', key } })
       expect(put.statusCode).toBe(200)
       const r = await app.inject({ url: '/api/app-history/activity?kind=setting' })

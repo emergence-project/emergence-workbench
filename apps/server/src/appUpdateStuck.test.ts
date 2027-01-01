@@ -129,7 +129,7 @@ describe('GET /api/app/status의 막힘', () => {
     await dev.close()
 
     const manual = buildApp({ configDir: path.join(tmp, 'config-manual'), appRepo: { ...repo, steps: steps(true) }, appAutoUpdate: auto })
-    expect((await manual.inject({ method: 'PUT', url: '/api/settings/sync', payload: { update: { mode: 'manual' } } })).statusCode).toBe(200)
+    expect((await manual.inject({ method: 'PUT', url: '/api/settings/sync', headers: { 'x-rw-screen': '1' }, payload: { update: { mode: 'manual' } } })).statusCode).toBe(200)
     expect((await manual.inject({ method: 'GET', url: '/api/app/status' })).json().status).not.toHaveProperty('blockedSince')
     expect(fs.existsSync(path.join(tmp, 'config-manual', FILE))).toBe(false)
     await manual.close()

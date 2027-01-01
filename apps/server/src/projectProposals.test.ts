@@ -26,7 +26,7 @@ const dir = () => path.join(repo, 'workbench/proposals')
 let writer: string, screener: string
 const screens = new Set<string>()
 const inject = (method: 'POST' | 'PUT', url: string, payload: Record<string, unknown>, headers = {}) => app.inject({ method, url, payload, headers })
-const turn = async (on: boolean, headers = {}) => inject('PUT', '/api/settings/agents', { proposals: { [RID]: on } }, headers)
+const turn = async (on: boolean, headers = {}) => inject('PUT', '/api/settings/agents', { proposals: { [RID]: on } }, { 'x-rw-screen': '1', ...headers })
 const list = async (): Promise<ProposalList> => (await app.inject({ url: `${R}/proposals` })).json()
 const body = (more: Record<string, unknown> = {}) => ({
   what: '경계 항을 따로 확인한다', slug: 'boundary term', evidence: [{ kind: 'file', ref: 'workbench/research.yaml#title', says: '물음이 열려 있다' }],

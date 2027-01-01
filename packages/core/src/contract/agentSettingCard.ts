@@ -10,10 +10,10 @@ const Words = z.object({ ko: z.string(), en: z.string() }).strict()
 export const SettingValue = z.object({ value: z.string(), label: Words }).strict()
 export type SettingValue = z.infer<typeof SettingValue>
 
-/** GET /api/agent-central/settings (settings_read). 비밀 값 · 이메일 · 로그인 주소는 싣지 않는다. now가 없으면 화면만 여는 설정 */
+/** GET /api/agent-central/settings (settings_read). 비밀 값 · 이메일 · 로그인 주소는 싣지 않는다. choices가 없으면 화면만 여는 설정이고, choices만 있으면 지금 값은 사용자의 화면이 안다 */
 export const SettingRows = z.object({
   settings: z.array(z.object({
-    key: z.string(), name: z.string(), place: z.string(), effect: z.string(), now: z.string().optional(),
+    key: z.string(), name: z.string(), place: z.string(), effect: z.string(), now: z.string().optional(), /** 지금 값을 읽지 못함 */ unread: z.literal(true).optional(),
     choices: z.array(z.object({ value: z.string(), label: z.string(), note: z.string().optional(), warns: z.array(z.string()), screen: z.literal(true).optional() }).strict()).optional(),
   }).strict()),
 }).strict()

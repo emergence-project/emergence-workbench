@@ -15,6 +15,14 @@ import { WorkbenchError } from './workbench.js'
 
 /** 설정 화면이 읽는 응답을 읽는다 (routes/agentSettingCard.ts) */
 export type ReadSource = (source: SettingSource) => Promise<Partial<SettingSources>>
+/** away = 사용자가 다른 컴퓨터의 화면에서 답할 수 있나 (여러 기기로 쓰기). admin = 관리자 앱인가 */
+export interface SettingReader { read: ReadSource; away(): Promise<boolean>; admin: boolean }
+/** 한 번의 목록이나 제안에서 같은 응답을 두 번 읽지 않는다 */
+function once(r: SettingReader): SettingReader {
+  const got = new Map<SettingSource, ReturnType<ReadSource>>()
+  let away: Promise<boolean> | undefined
+  return { admin: r.admin, away: () => (away ??= r.away()), read: (s) => { const p = got.get(s) ?? r.read(s); got.set(s, p); return p } }
+}
 
 type Headers = Record<string, string | string[] | undefined>
 /**
@@ -40,35 +48,42 @@ const isCard = (it: ChatItem): it is SettingCard => it.kind === 'setting'
 export const settingCards = (c: Pick<Stored, 'items' | 'packed'>): SettingCard[] => c.packed ? [] : c.items.filter(isCard)
 export const openSettingCards = (items: readonly ChatItem[]): SettingCard[] => items.filter(isCard).filter((x) => !x.answer)
 
-async function readNow(s: AppSetting, read: ReadSource): Promise<SettingNow | undefined> {
+/**
+ * elsewhere = 지금 값을 여기서는 모르는 설정: 브라우저에만 있는 알림과, 사용자가 다른 컴퓨터의 화면에서 답할 수 있을 때의 그 화면의 값.
+ * 그때는 고를 값만 알고, 지금 값은 카드를 보이는 화면이 읽는다
+ */
+async function readNow(s: AppSetting, r: SettingReader): Promise<SettingNow & { elsewhere: boolean } | undefined> {
   if (isScreenOnly(s)) return undefined
-  const all = await read(s.source), got = s.read(all)
-  if (got) return got
+  const all: Partial<SettingSources> = Object.assign({}, ...await Promise.all(s.sources.map((x) => x === 'browser' ? { browser: { chats: true, feedback: true, sound: false } } : r.read(x))))
+  const got = s.read(all)
+  if (got) return { ...got, elsewhere: s.sources[0] === 'browser' || (!!s.mine && await r.away()) }
   // 응답은 읽었는데 그 줄이 없다: 없는 확장
-  if (all[s.source]) throw missing(s.key)
+  if (s.sources[0] === 'plugins' && all.plugins) throw missing(s.key)
   throw new WorkbenchError(503, t(`설정을 읽지 못했습니다: ${s.name.ko}`, `Could not read the setting: ${s.name.en}`))
 }
 const missing = (key: string) => new WorkbenchError(404, t(`목록에 없는 설정: ${key}`, `No setting with key ${key}. settings_read lists the keys`))
+/** 관리자 앱이 아니면 관리자의 설정은 없는 것이다: 화면에도 그 줄이 없다 */
+const shownTo = (r: SettingReader) => (s: AppSetting): boolean => r.admin || isScreenOnly(s) || !s.admin
 
-/** settings_read가 함께 보이는 제안할 수 있는 설정 */
-export async function settingRows(read: ReadSource): Promise<SettingRows> {
-  const ext = await read('plugins')
+/** settings_read가 함께 보이는 제안할 수 있는 설정. 하나를 읽지 못해도 나머지는 보인다 */
+export async function settingRows(from: SettingReader): Promise<SettingRows> {
+  const r = once(from), ext: Partial<SettingSources> = await r.read('plugins').catch(() => ({}))
   return {
-    settings: await Promise.all([...APP_SETTINGS, ...(ext.plugins ? extensionSettings(ext.plugins) : [])].map(async (s) => {
-      const got = await readNow(s, async (source) => source === 'plugins' ? ext : read(source))
+    settings: await Promise.all([...APP_SETTINGS, ...(ext.plugins ? extensionSettings(ext.plugins) : [])].filter(shownTo(r)).map(async (s) => {
+      const got = await readNow(s, r).catch(() => null)
       return {
-        key: s.key, name: say(got?.name ?? s.name), place: say(s.place), effect: say(got?.effect ?? s.effect),
-        ...(got && { now: got.value, choices: got.choices.map((x) => ({ value: x.value, label: say(x.label), ...(x.note && { note: say(x.note) }), warns: x.warns.map(say), ...(x.screen && { screen: true as const }) })) }),
+        key: s.key, name: say(got?.name ?? s.name), place: say(s.place), effect: say(got?.effect ?? s.effect), ...(got === null && { unread: true as const }),
+        ...(got && { ...(!got.elsewhere && { now: got.value }), choices: got.choices.map((x) => ({ value: x.value, label: say(x.label), ...(x.note && { note: say(x.note) }), warns: x.warns.map(say), ...(x.screen && { screen: true as const }) })) }),
       }
     })),
   }
 }
 
 /** 제안을 카드로 만든다. 고를 수 없는 값과 지금과 같은 값은 거절한다: 누른 뒤에야 저장이 거절되는 카드를 열지 않는다 */
-export async function draftSettingCard(b: SettingAskBody, read: ReadSource): Promise<SettingCard> {
-  const s = settingOf(b.setting)
-  if (!s) throw missing(b.setting)
-  const got = await readNow(s, read)
+export async function draftSettingCard(b: SettingAskBody, from: SettingReader): Promise<SettingCard> {
+  const s = settingOf(b.setting), r = once(from)
+  if (!s || !shownTo(r)(s)) throw missing(b.setting)
+  const got = await readNow(s, r)
   const card: SettingCard = { kind: 'setting', at: now(), id: crypto.randomBytes(6).toString('hex'), setting: s.key, name: got?.name ?? s.name, warns: [], why: b.why }
   if (!got) {
     if (b.value !== undefined) throw new WorkbenchError(400, t('이 설정은 카드로 바꾸지 않습니다. 값 없이 부르면 설정 화면을 여는 카드가 열립니다', 'This setting is not changed on a card. Leave out value: the card then opens the settings screen'))
@@ -76,10 +91,10 @@ export async function draftSettingCard(b: SettingAskBody, read: ReadSource): Pro
   }
   const next = got.choices.find((x) => x.value === b.value)
   if (!next) throw new WorkbenchError(400, t('고를 수 없는 값입니다', `Not a value of this setting. Values: ${got.choices.map((x) => `${x.value} (${x.label.en})`).join(', ')}`))
-  if (next.value === got.value) throw new WorkbenchError(400, t('이미 그 값입니다', 'Nothing to change: this is already the current value'))
+  if (!got.elsewhere && next.value === got.value) throw new WorkbenchError(400, t('이미 그 값입니다', 'Nothing to change: this is already the current value'))
   const cur = got.choices.find((x) => x.value === got.value)
   return {
-    ...card, now: { value: got.value, label: cur?.label ?? { ko: got.value, en: got.value } }, next: { value: next.value, label: next.label },
+    ...card, ...(!got.elsewhere && { now: { value: got.value, label: cur?.label ?? { ko: got.value, en: got.value } } }), next: { value: next.value, label: next.label },
     warns: next.warns, ...(next.screen && { screen: true }),
   }
 }
@@ -97,15 +112,15 @@ export function openSettingCard(c: Stored, card: SettingCard): SettingAsked & { 
 
 /**
  * 사용자의 답을 적는다 (화면의 길만, routes/agentSettingCard.ts). changed는 화면이 이미 저장한 것이라 지금 값을 다시 읽어 확인한다:
- * 저장되지 않은 것을 에이전트에게 바뀌었다고 전하지 않는다
+ * 저장되지 않은 것을 에이전트에게 바뀌었다고 전하지 않는다. 그 화면에만 있는 값(elsewhere)은 여기서 읽을 수 없어 화면이 확인한 것을 적는다
  */
-export async function answerSettingCard(c: Stored, b: SettingAnswerBody, read: ReadSource): Promise<void> {
+export async function answerSettingCard(c: Stored, b: SettingAnswerBody, from: SettingReader): Promise<void> {
   const it = settingCards(c).find((x) => x.id === b.card)
   const open = () => { if (!it || it.answer || c.machine) throw new WorkbenchError(409, t('이미 답했거나 없는 설정 카드입니다', 'This settings card was already answered or does not exist')); return it }
   const card = open()
   if (b.answer === 'changed') {
-    const s = settingOf(card.setting), got = s && await readNow(s, read)
-    if (!card.next || got?.value !== card.next.value) throw new WorkbenchError(409, t('설정이 아직 제안한 값이 아닙니다', 'The setting does not have the proposed value yet'))
+    const s = settingOf(card.setting), got = s && await readNow(s, once(from))
+    if (!card.next || !got || (!got.elsewhere && got.value !== card.next.value)) throw new WorkbenchError(409, t('설정이 아직 제안한 값이 아닙니다', 'The setting does not have the proposed value yet'))
     open() // 읽는 사이 다른 창에서 답했을 수 있다
     if (b.before) card.now = b.before
   }
