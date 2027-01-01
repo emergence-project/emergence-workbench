@@ -38,5 +38,5 @@ export function TaskAgentPanel(p: PanelProps) {
 function Opened({ rid, task, onSaved, onBeside, recordTarget, first, line }: PanelProps & { first: string | null; line: ReactNode }) {
   const [chat] = useState(first)
   return <AgentPanel rid={rid} note={{ file: task.file, title: task.title, kind: 'file' }} start={{ chat, note: line, knows: !!chat && chat === task.v2.chat }}
-    onSaved={onSaved} onBeside={onBeside} recordTarget={recordTarget} terminal />
+    onSaved={onSaved} onBeside={onBeside} recordTarget={recordTarget} />
 }
