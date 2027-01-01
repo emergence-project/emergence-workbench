@@ -351,8 +351,8 @@ const SYNC_SETTINGS: CardSetting[] = [
     save: (v) => { const restart = RESTART_EVERY.find((x) => String(x) === v); return syncSave({ ...(restart !== undefined && { restart }) }) },
   },
   {
-    key: 'agent-keeper', name: { ko: '앱이 다시 켜져도 에이전트 이어 가기', en: 'Keep agents running when the app restarts' }, ...UPDATE, sources: ['settings/sync'],
-    effect: { ko: '켜면 그 뒤에 여는 대화부터, 끄면 하던 차례를 마친 뒤부터 적용됩니다.', en: 'Turning on applies to conversations opened afterwards. Turning off applies after the current turn.' },
+    key: 'agent-keeper', name: { ko: '업데이트 중 작업 유지', en: 'Keep agents working through updates' }, ...UPDATE, sources: ['settings/sync'],
+    effect: { ko: '앱을 업데이트하거나 다시 시작해도 에이전트가 하던 일을 계속합니다. 켜면 그 뒤에 여는 대화부터, 끄면 하던 차례를 마친 뒤부터 적용됩니다.', en: 'Agents carry on with what they were doing when you update or restart the app. Turning on applies to conversations opened afterwards. Turning off applies after the current turn.' },
     read: (got) => { const k = got['settings/sync']?.keeper; return k && { value: sw(k.on), choices: k.no ? [] : onOff() } },
     save: (v) => syncSave({ keeper: v === 'on' }),
   },

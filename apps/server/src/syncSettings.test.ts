@@ -36,7 +36,7 @@ describe('동기화 설정', () => {
     await app.close()
   })
 
-  it.skipIf(process.platform === 'win32')('에이전트 이어 가기: 터미널의 스위치와 같은 파일을 읽고 쓰고, 고른 끔을 지우지 않는다 (명세 162 C21)', async () => {
+  it.skipIf(process.platform === 'win32')('업데이트 중 작업 유지: 터미널의 스위치와 같은 파일을 읽고 쓰고, 고른 끔을 지우지 않는다 (명세 162 C21)', async () => {
     const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rk-')), file = path.join(configDir, 'agent-keeper')
     const open = (on: boolean) => buildApp({ configDir, ...(on && { agentKeeper: { quits: false } }) })
     const app = open(true)
