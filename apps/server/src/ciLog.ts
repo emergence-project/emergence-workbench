@@ -24,6 +24,8 @@ const DETAIL_END = /^\s*(?:✓|↓|ok \d+|⎯{3}|\.\.\.\s*$|❯ .*\(\d+ tests?\b
 const DETAIL_SKIP = /^\s*(?:$|---\s*$|duration_ms:|type:)/u
 /** 실패마다 싣는 오류의 줄 수 */
 const DETAIL_LINES = 8
+/** vitest가 코드 조각 뒤에 적는 원래 오류(cause)의 줄: 위의 줄 수를 넘어도 싣는다 */
+const CAUSE = /^\s*Caused by: /u
 /** 터미널의 색 글자 */
 // eslint-disable-next-line no-control-regex
 const COLOR = /\u001b\[[\d;]*m/g
@@ -62,12 +64,12 @@ function failures(lines: LogLine[]): { found: Failure[]; steps: Set<string> } {
     const known = byName.get(key)
     if (known?.detail.length) continue
     const detail: string[] = []
-    for (let i = f.at + 1; i < lines.length && i <= f.at + 200 && detail.length < DETAIL_LINES; i++) {
+    for (let i = f.at + 1; i < lines.length && i <= f.at + 200; i++) {
       const l = lines[i]!
       if (l.step !== f.step) break
       if (l.pkg !== f.pkg) continue
       if (NAMED.test(l.text) || DETAIL_END.test(l.text)) break
-      if (!DETAIL_SKIP.test(l.text)) detail.push(clipLine(l.text.trimEnd()))
+      if (CAUSE.test(l.text) || (detail.length < DETAIL_LINES && !DETAIL_SKIP.test(l.text))) detail.push(clipLine(l.text.trimEnd()))
     }
     byName.set(key, { name, detail })
   }

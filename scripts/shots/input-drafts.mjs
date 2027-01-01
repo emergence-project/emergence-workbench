@@ -687,10 +687,13 @@ try {
     await page.screenshot({ path: `${out}/feedback-auto-viewer.png` })
     const go = await box.locator('[data-ui="이대로 진행"]').boundingBox(), side = await box.locator('.gallery-head-side').boundingBox()
     assert(go.x + go.width <= side.x, 'Go ahead was not on the picture side')
+    // 버튼에 보이는 시안 이름이 그대로 적히고, 보던 판의 시각이 함께 간다 (1/2)
+    const label = (await box.locator('[data-ui="이대로 진행"]').innerText()).trim()
+    assert.match(label, /^card-keep\S* 진행$/, 'The go-ahead button did not name the mockup')
     await box.locator('[data-ui="이대로 진행"]').click()
     await eventually(() => sent.length === 3, 'Go ahead was not sent')
-    assert.deepEqual([sent[2].path, sent[2].body.verdict], ['/api/feedback/review', '진행'])
-    assert.match(sent[2].body.note,/^시안 card-\S+ 진행$/)
+    assert.deepEqual([sent[2].path, sent[2].body.verdict, sent[2].body.note], ['/api/feedback/review', '진행', `시안 ${label}`])
+    assert(sent[2].body.base, 'Go ahead did not say which version the user saw')
     // 접으면 오른쪽 끝에 띠만 남고, 다시 펼친다
     await box.locator('[data-ui="크게 보기 대화 접기"]').click()
     assert.equal(await box.locator('[data-ui="그림 대화"]').count(), 0, 'Folding left the conversation open')
@@ -708,6 +711,14 @@ try {
       return c.y + c.height <= w.y + w.height + 1
     }, 'The message box was cut off in a narrow window')
     await page.screenshot({ path: `${out}/feedback-auto-narrow.png` })
+    // 화면이 모르는 새 판이 있으면 서버가 거절하고(409), 화면은 새 판을 다시 읽어 「새 판 보기」를 보인다 (1/2)
+    await page.setViewportSize({ width: 1200, height: 760 })
+    await patch(/\/api\/feedback\/all$/, (b) => ({ ...b, entries: b.entries.map((x) => (x.key === '2026-10-04 14:30 홈 › 프로젝트 카드' ? { ...x, status: { ...x.status, handled_at: '2099-01-01T00:00' } } : x)) }))
+    await page.route(/\/api\/feedback\/review$/, (route) => route.fulfill({ status: 409, json: { error: '그 사이 새 판이 생겨 보내지 않았습니다' } }))
+    await box.locator('[data-ui="이대로 진행"]').click()
+    await box.getByText('새 판 보기').waitFor()
+    assert.equal(await box.locator('[data-ui="이대로 진행"]').isDisabled(), true, 'Go ahead stayed enabled on an old version')
+    await page.screenshot({ path: `${out}/feedback-auto-new-version.png` })
   })
   // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 「수정하기」로 고치던 글은 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미루며,
   // 「올리기」는 고친 유형 · 위치 · 본문 그대로 보낸다. 카드를 여는 것만으로는 피드백에 아무것도 생기지 않는다
