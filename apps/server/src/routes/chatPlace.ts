@@ -155,7 +155,7 @@ export async function serverOpenPath(url: string, secret: string, doFetch: typeo
  * app.ts에서 라우트보다 먼저 건다 (preHandler가 모든 라우트에 걸리게).
  * 서버 쪽에서는 따로 할 일이 없다: 넘어온 요청은 기기 열쇠로 들어와(appKey.ts) 평소 라우트가 받는다
  */
-export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract' | 'registry' | 'terminalShare'>, deps: ChatPlaceDeps = {}): void {
+export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract' | 'registry' | 'terminalShare' | 'toServer'>, deps: ChatPlaceDeps = {}): void {
   const { opts, broadcast } = ctx
   const doFetch = deps.fetch ?? freshFetch
   // 잇기 한도 10초 (11/30 재검토): 서버 맥이 잠들어 패킷이 버려지면 OS 한도(~75초)까지 「모름」으로 남았다
@@ -168,6 +168,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
 
   /** 지금 넘길 서버 (없으면 이 컴퓨터에서) */
   const remote = (): ServerConfig | null => remoteServer(opts)
+  ctx.toServer = (path, body) => { const cfg = remote(); return cfg && askServer(cfg, path, { method: 'POST', body }, doFetch) }
   /** 서버와 계약 번호가 다른가 (11/29 결정 14): 서버의 번호는 기기 알림의 답에서 안다. 아직 모르면(알리기 전) 같다고 본다: 서버 쪽 문지기가 한 번 더 본다 */
   const gap = () => (ctx.serverContract === undefined ? null : contractGap(SHARED_CONTRACT, ctx.serverContract))
 

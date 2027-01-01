@@ -33,6 +33,7 @@ import { bareIcons } from './icon-lines.mjs'
 import { seedPartRecord } from './record-part.mjs'
 import { showCommentCrop } from './comment-crop.mjs'
 import { showCloud } from './cloud-chat.mjs'
+import { dropTerminalResult, showTerminalResult } from './terminal-result.mjs'
 import { moveStudyDays } from './study-days.mjs'
 import { pickStudyText, showStudyAsk, showStudyChats } from './study-asks.mjs'
 import { emptyTurnLists, failTurnLists, unreadProblem, unreadRefusal } from './turns-empty.mjs'
@@ -744,6 +745,7 @@ try {
       })
     }
     if (name === 'agent-handed' && done) await showHanded(page, done)
+    if (name === 'agent-terminal-result' && done) await showTerminalResult(page, done, options.lang === 'en')
     if (name === 'agent-origin-feedback' && appchat) await showFromFeedback(page, appchat)
     if ((name === 'agent-ask-dock' || name === 'agent-ask-protected') && done) {
       // 입력란 위 답할 카드 (11/30 시안 2절 안 A): 끝난 대화에 답할 허락 카드 3개(긴 명령 하나)가 있는 것처럼 대화 응답만 바꾼다. protected는 보호 경로 카드 하나 (12/27)
@@ -1855,6 +1857,7 @@ try {
     if (name === 'project-fold2' || name === 'project-cards-row' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow' || name === 'subjects-papers-cards-phone') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
     // 연 정보 칸과 넓힌 창이 다음 화면에 남지 않게
     if (name === 'study-home-panels') { await page.setViewportSize(options.viewport); await page.evaluate(() => localStorage.removeItem('rw-right-side')); await page.goto('about:blank') }
+    if (name === 'agent-terminal-result') await dropTerminalResult(page)
     if (name === 'agent-terminal-ended') await page.goto('about:blank') // 다음 화면(agent-terminal)은 새 셸로 시작한다
     if (name === 'agent-central-work-rest') await page.goto('about:blank') // 펼친 목록이 다음 화면에 남지 않게
     if (name === 'project-notes-trash') {

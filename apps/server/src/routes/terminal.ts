@@ -16,6 +16,7 @@ import { tailnetHost } from '../phone.js'
 import { fromDevice } from '../serverRelay.js'
 import { FarTerminals } from '../terminalFar.js'
 import { folderFor, foreground, loadPty, messageOf, openShell, openSsh, sshHost, startDir, TermBack, TermLog } from '../terminal.js'
+import { RunWatch, shellWaits, type RunFor } from '../terminalRun.js'
 import { WorkbenchError } from '../workbench.js'
 import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
@@ -31,10 +32,12 @@ const remoteReason = () => t('터미널은 이 컴퓨터에서 연 화면에서�
 export const QUIET_COMMAND_MS = 12 * 60 * 60_000
 
 /** 살아 있는 셸 하나. 화면(웹소켓)은 여럿이 이을 수 있고, 하나도 없어도 셸은 남는다 */
-type Kept = { id: string; rid?: string; /** ssh로 들어간 다른 기기의 이름 */ device?: string; cwd: string; shell: string; started: string; /** 마지막으로 출력이 나온 때 */ heard: number; proc: IPty; log: TermLog; back: TermBack; /** 앱이 넣은 명령으로 클라우드 대화가 열리는지 (다른 기기의 셸에는 없다) */ cloud?: CloudWatch; screens: Set<(m: C.TerminalOutput) => void> }
+type Kept = { id: string; rid?: string; /** ssh로 들어간 다른 기기의 이름 */ device?: string; cwd: string; shell: string; started: string; /** 마지막으로 출력이 나온 때 */ heard: number; proc: IPty; log: TermLog; back: TermBack; /** 앱이 넣은 명령으로 클라우드 대화가 열리는지 (다른 기기의 셸에는 없다) */ cloud?: CloudWatch; /** 대화가 넣은 명령이 끝나는지 */ run?: RunWatch; screens: Set<(m: C.TerminalOutput) => void> }
 
-/** 에이전트가 읽을 출력과 사용자가 그 터미널을 마지막에 쓴(열거나 친) 때 */
-type Seen = { log: TermLog; used: number }
+/** 에이전트가 읽을 출력과 사용자가 그 터미널을 마지막에 쓴(열거나 친) 때, ssh로 들어간 기기의 이름 */
+type Seen = { log: TermLog; used: number; device?: string }
+/** 에이전트에게 알리는 터미널의 자리: 다른 컴퓨터 · ssh로 들어간 기기. 둘 다 아니면 없다 */
+const placeOf = (machine?: string, device?: string) => [machine, device && `${device} (ssh)`].filter(Boolean).join(' · ') || undefined
 /** 끝에서 n줄을 가려서. at = 쉰 시간(idle)을 재는 때 */
 function read(s: Seen, n: number, at = Date.now()): { lines: string[]; masked: number; idle: number } {
   const raw = s.log.tail(n), lines = raw.map(maskSecrets)
@@ -109,13 +112,13 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
     const askedAt = Date.now()
     const { asked, got } = await far.ask(rid, lines, (m) => ctx.askDevices?.(m) ?? 0)
     const here = logs.get(rid)
-    const all = [...(here ? [{ ...read(here, lines, askedAt), from: undefined }] : []), ...got.flatMap((s) => (s.lines ? [{ lines: s.lines, masked: s.masked, idle: s.idle, from: s.machine }] : []))]
+    const all = [...(here ? [{ ...read(here, lines, askedAt), from: placeOf(undefined, here.device) }] : []), ...got.flatMap((s) => (s.lines ? [{ lines: s.lines, masked: s.masked, idle: s.idle, from: placeOf(s.machine, s.device) }] : []))]
     const last = all.sort((a, b) => a.idle - b.idle)[0]
     if (!last) {
       const off = got.filter((s) => s.off).map((s) => s.machine).join(', ')
       if (off) return no(t(`다른 컴퓨터(${off})의 설정 › 에이전트 › 환경에서 이 환경의 터미널 출력 읽기가 꺼져 있습니다. 출력이 필요하면 사용자에게 붙여 달라고 하세요`, `Reading the terminal is off for this environment in Settings › Agents › Environments on another computer (${off}). Ask the user to paste the output if you need it`))
       if (got.length < asked) return no(t('이 컴퓨터에는 이 프로젝트의 터미널이 없고, 이어진 다른 컴퓨터가 답하지 않았습니다. 그 컴퓨터가 잠들었거나 앱이 옛 버전일 수 있습니다', 'This computer has no terminal for this project, and another connected computer did not answer. It may be asleep or run an older app'))
-      return no(t('이 컴퓨터와 이어진 다른 컴퓨터에서 이 프로젝트의 터미널을 연 적이 없습니다. ssh로 다른 기기에 들어간 터미널은 읽지 못합니다', 'No terminal for this project has been opened on this computer or a connected one. A terminal that entered another device over ssh cannot be read'))
+      return no(t('이 컴퓨터와 이어진 다른 컴퓨터에서 이 프로젝트의 터미널을 연 적이 없습니다', 'No terminal for this project has been opened on this computer or a connected one'))
     }
     const n = last.lines.length, { masked, from } = last
     chats.noteTerminalRead(req.params.id, t(`터미널 출력 ${n}줄 읽음${from ? ` · ${from}` : ''}${masked ? ` · 가린 줄 ${masked}` : ''}`, `Read ${n} terminal lines${from ? ` · ${from}` : ''}${masked ? ` · ${masked} masked` : ''}`))
@@ -129,8 +132,32 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
     const log = logs.get(rid)
     if (!log) return base
     const r = read(log, lines)
-    return { ...base, ...r, lines: r.lines.map((l) => l.slice(0, C.TERMINAL_LINE_MAX)) }
+    return { ...base, ...r, lines: r.lines.map((l) => l.slice(0, C.TERMINAL_LINE_MAX)), ...(log.device && { device: log.device }) }
   }
+
+  const mayRead = (rid: string) => readsTerminal(ctx.registry.agents, envOf(rid))
+  const offReason = () => t('설정 › 에이전트 › 환경에서 이 환경의 터미널 출력 읽기를 껐습니다', 'Reading the terminal is off for this environment in Settings › Agents › Environments')
+  const ranHere = (chat: string) => { try { return !!ctx.agentChats && !ctx.agentChats.get(chat).machine } catch { return false } }
+  /** 대화가 넣은 명령이 끝났다 (1/1 피드백 13:38 안 A): 결과를 가려서 그 대화에 준다. 대화가 서버에서 돌면 서버로 보낸다 */
+  const tellChat = async (run: RunFor, all: string[], device?: string): Promise<void> => {
+    if (!mayRead(run.rid)) throw new Error(offReason())
+    const raw = all.slice(-C.TERMINAL_DONE_LINES), lines = raw.map(maskSecrets)
+    const done = { lines: lines.map((l) => l.slice(0, C.TERMINAL_LINE_MAX)), total: all.length, masked: lines.filter((l, i) => l !== raw[i]).length }
+    const from = (machine?: string) => { const p = placeOf(machine, device); return p ? { from: p } : {} }
+    if (ranHere(run.chat)) return ctx.agentChats?.terminalDone(run.chat, { ...done, ...from() })
+    const sent = ctx.toServer?.(`/api/agent-chats/${encodeURIComponent(run.chat)}/terminal-done`, { ...done, ...from(machineName()) })
+    if (!sent) throw new Error(t('그 대화를 찾지 못했습니다', 'That conversation was not found'))
+    await sent
+  }
+  /** 다른 컴퓨터의 터미널에서 끝난 명령의 결과. 그 컴퓨터의 앱 서버가 기기 열쇠로만 보낸다 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/terminal-done', replies(C.TerminalShared), async (req): Promise<C.TerminalShared> => {
+    if (!fromDevice(ctx.opts)(req.headers)) throw new WorkbenchError(403, t('기기 열쇠가 맞지 않습니다', 'The device key does not match'))
+    const done = parseBody(C.TerminalDone, req.body), chats = ctx.agentChats
+    if (!chats) throw new WorkbenchError(409, t('에이전트 대화가 꺼져 있습니다', 'Agent conversations are off'))
+    if (!mayRead(chats.get(req.params.id).rid)) throw new WorkbenchError(403, offReason())
+    chats.terminalDone(req.params.id, done)
+    return { ok: true }
+  })
   /** 다른 컴퓨터의 앱 서버가 기기 열쇠로 보내는 답. 묻지 않은 답은 버린다 */
   app.post('/api/devices/terminal', replies(C.TerminalShared), async (req): Promise<C.TerminalShared> => {
     if (!fromDevice(ctx.opts)(req.headers)) throw new WorkbenchError(403, t('기기 열쇠가 맞지 않습니다', 'The device key does not match'))
@@ -172,19 +199,24 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
       const { proc } = s
       // 마지막에 본 것이 맨 뒤 (rid로 다시 열 때 그것을 잇는다)
       shells.delete(s.id); shells.set(s.id, s)
-      // 에이전트가 읽는 것은 그 프로젝트의 셸 가운데 사용자가 마지막에 본 것. 다른 기기에 들어간 터미널은 주지 않는다: 에이전트가 이 컴퓨터의 출력으로 잘못 읽는다
-      if (s.rid && !s.device) logs.set(s.rid, { log: s.log, used: Date.now() })
+      // 에이전트가 읽는 것은 그 프로젝트의 셸 가운데 사용자가 마지막에 본 것. 다른 기기에 들어간 터미널은 그 기기의 이름과 함께 준다: 이 컴퓨터의 출력으로 잘못 읽지 않게
+      if (s.rid) logs.set(s.rid, { log: s.log, used: Date.now(), ...(s.device && { device: s.device }) })
       send({ t: 'start', id: s.id, ...(s.rid && { rid: s.rid }), ...(s.device && { device: s.device }), cwd: s.cwd, shell: s.shell, ...(kept && { back: s.back.text() }) })
       const screen = (m: C.TerminalOutput) => { send(m); if (m.t === 'exit') socket.close() }
       s.screens.add(screen)
       if (kept) proc.resize(size.cols, size.rows)
       else {
+        const tell = (state: 'sent' | 'failed' | 'none', why?: string) => { for (const f of s.screens) f({ t: 'run', state, ...(why && { why }) }) }
+        s.run = new RunWatch({
+          log: s.log, heard: () => s.heard, ...(!s.device && { waits: () => shellWaits(proc, s.shell) }), dropped: () => tell('none'),
+          done: (run, lines) => void tellChat(run, lines, s.device).then(() => tell('sent'), (e: unknown) => tell('failed', messageOf(e))),
+        })
         proc.onData((d) => {
           s.heard = Date.now(); s.log.add(d); s.back.add(d)
           for (const f of s.screens) f({ t: 'out', d })
           for (const o of s.cloud?.out(d) ?? []) ctx.cloudOpened?.(o.chat, o.session)
         })
-        proc.onExit(({ exitCode }) => { shells.delete(s.id); for (const f of s.screens) f({ t: 'exit', code: exitCode }) })
+        proc.onExit(({ exitCode }) => { shells.delete(s.id); s.run?.stop(); for (const f of s.screens) f({ t: 'exit', code: exitCode }) })
       }
       socket.on('message', (raw: Buffer) => {
         if (!shells.has(s.id)) return
@@ -197,7 +229,12 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
         if (m.t === 'in') {
           const seen = s.rid ? logs.get(s.rid) : undefined
           if (seen?.log === s.log) seen.used = Date.now()
-          s.cloud?.put(m.d); proc.write(m.d)
+          s.cloud?.put(m.d); s.run?.typed(m.d); proc.write(m.d)
+        }
+        else if (m.t === 'run') {
+          const run = m.chat && m.rid && mayRead(m.rid) ? { chat: m.chat, rid: m.rid } : undefined
+          s.run?.put(run)
+          for (const f of s.screens) f({ t: 'run', state: run ? 'wait' : 'none' })
         }
         else proc.resize(m.cols, m.rows)
       })

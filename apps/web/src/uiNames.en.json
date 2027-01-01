@@ -1447,6 +1447,8 @@
   "대화 안 제안 열기": "Open waiting suggestions in edit review",
   "터미널": "Terminal",
   "터미널 출력 대화에 붙이기": "Attach terminal output to chat",
+  "터미널 결과 보내기": "Sending the terminal result",
+  "터미널 결과 펼치기": "Expand terminal result",
   "터미널 다시 열기": "Restart terminal",
   "열린 터미널": "Open terminals",
   "열린 터미널 항목": "Open terminals menu",

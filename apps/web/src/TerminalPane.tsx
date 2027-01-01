@@ -1,6 +1,6 @@
 // 오른쪽 사이드바 › 터미널: 이 컴퓨터의 셸 (서버 routes/terminal.ts). 사용자가 직접 치는 창이라 에이전트 권한과 상관없다.
 // 폰 · 다른 기기에서 연 화면은 서버가 막으므로 탭을 보이지 않는다. 고른 출력은 「대화에 붙이기」로 이 프로젝트의 에이전트 입력란에 붙인다
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -29,9 +29,14 @@ const themeOf = (): ITheme => ({ background: css('--bg-sunken'), foreground: css
 
 /** 대화의 코드 블록 「터미널에서 실행」(CodeBlock.tsx)이 넣을 글. 보이는 터미널이 받아 넣기만 하고, Enter는 사용자가 누른다 */
 const TERMINAL_PUT = 'rw-terminal-put'
+/** 답의 명령을 넣는 대화. 그 명령이 끝나면 이 대화가 결과를 읽고 이어서 한다 (1/1 피드백 13:38 안 A). 대화 밖이면 null */
+export type TerminalChat = { chat: string; rid: string }
+export const TerminalChatContext = createContext<TerminalChat | null>(null)
 let waiting: string | null = null
-export function putInTerminal(text: string) {
+let waitingFor: TerminalChat | null = null
+export function putInTerminal(text: string, chat: TerminalChat | null = null) {
   waiting = text.replace(/\s+$/, '')
+  waitingFor = chat
   openRight('terminal')
   window.dispatchEvent(new CustomEvent(TERMINAL_PUT))
 }
@@ -119,10 +124,13 @@ export function TerminalPane({ rid, attach: canAttach = false, tools }: { rid?: 
   const [state, setState] = useState<State>({ k: 'connecting' })
   const [picked, setPicked] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  /** 대화가 넣은 명령의 결과를 그 대화에 보내는지 (서버 terminalRun.ts) */
+  const [run, setRun] = useState<Extract<TerminalOutput, { t: 'run' }> | null>(null)
   useEffect(() => {
     const host = box.current
     if (!host) return
     setState({ k: 'connecting' })
+    setRun(null)
     const term = new Terminal({ fontFamily: css('--editor-font') || 'monospace', fontSize: 12, cursorBlink: true, scrollback: 5000, theme: themeOf() })
     const fit = new FitAddon()
     term.loadAddon(fit)
@@ -147,6 +155,8 @@ export function TerminalPane({ rid, attach: canAttach = false, tools }: { rid?: 
         void navigator.clipboard?.writeText(text)
         setNote(t('이 셸은 여러 줄을 넣으면 바로 실행해서 복사만 했습니다', 'This shell runs pasted lines at once, so the block was only copied'))
       } else {
+        send({ t: 'run', ...(waitingFor && { chat: waitingFor.chat, rid: waitingFor.rid }) })
+        waitingFor = null
         term.paste(text)
         term.focus()
         if (far) setNote(t(`이 터미널은 ${where}에서 돕니다. 확인하고 Enter를 누르세요`, `This terminal runs on ${where}. Check it, then press Enter`))
@@ -169,11 +179,12 @@ export function TerminalPane({ rid, attach: canAttach = false, tools }: { rid?: 
         if (m.back) { replaying = true; term.write(m.back, () => { replaying = false }) }
         later(300); setState({ k: 'open', cwd: m.cwd, id: m.id, rid: m.rid, device: m.device }); relist(); term.focus()
       }
-      else if (m.t === 'exit') { setState({ k: 'exit', code: m.code }); relist() }
+      else if (m.t === 'run') setRun(m.state === 'none' ? null : m)
+      else if (m.t === 'exit') { setState({ k: 'exit', code: m.code }); setRun(null); relist() }
       else setState({ k: 'error', message: m.message })
     }
     ws.onclose = () => { ready = false; setState((s) => (s.k === 'open' || s.k === 'connecting' ? { k: 'closed' } : s)) }
-    const subs = [term.onData((d) => { if (replaying) return; setNote(null); send({ t: 'in', d }) }), term.onResize(({ cols, rows }) => send({ t: 'size', cols, rows })), term.onSelectionChange(() => setPicked(term.hasSelection()))]
+    const subs = [term.onData((d) => { if (replaying) return; setNote(null); setRun((r) => (r?.state === 'wait' ? r : null)); send({ t: 'in', d }) }), term.onResize(({ cols, rows }) => send({ t: 'size', cols, rows })), term.onSelectionChange(() => setPicked(term.hasSelection()))]
     const ro = new ResizeObserver(() => { refit(); take() })
     ro.observe(host)
     const mo = new MutationObserver(() => { term.options.theme = themeOf() })
@@ -199,11 +210,12 @@ export function TerminalPane({ rid, attach: canAttach = false, tools }: { rid?: 
         <ShellPick now={state.k === 'open' ? state.id : undefined} onPick={(pick) => { setNote(null); setSession(pick) }}
           label={state.k === 'open' ? state.device ? `${state.device} · ssh` : `${t(HERE.ko, HERE.en)} · ${folderName(state.cwd)}` : state.k === 'connecting' ? t('여는 중…', 'Starting…') : t('열린 터미널', 'Open terminals')} />
         {agentsOn && <span className="term-note" data-ui="터미널 다른 컴퓨터 안내" title={state.k === 'open' && state.device
-          ? t(`대화의 에이전트는 서버(${agentsOn})에서 돌고, ssh로 들어간 터미널의 출력은 읽지 못합니다. 필요한 출력은 골라 「대화에 붙이기」로 보냅니다`, `The conversation's agent runs on the server (${agentsOn}) and cannot read a terminal over ssh. Select output and use Attach to conversation`)
+          ? t(`대화의 에이전트는 서버(${agentsOn})에서 돌고, ssh로 들어간 이 터미널의 최근 출력도 기기 이름과 함께 읽을 수 있습니다`, `The conversation's agent runs on the server (${agentsOn}) and can also read the latest output of this terminal over ssh, with the device name`)
           : state.k !== 'open' ? t(`대화의 에이전트는 서버(${agentsOn})에서 돕니다`, `The conversation's agent runs on the server (${agentsOn})`)
           : !state.rid ? t(`대화의 에이전트는 서버(${agentsOn})에서 돌고, 프로젝트 없이 연 이 터미널의 출력은 읽지 못합니다`, `The conversation's agent runs on the server (${agentsOn}) and cannot read this terminal, which was opened without a project`)
           : t(`대화의 에이전트는 서버(${agentsOn})에서 돌고, 이 터미널의 최근 출력을 읽을 수 있습니다. 설정 › 에이전트 › 환경에서 끕니다`, `The conversation's agent runs on the server (${agentsOn}) and can read this terminal's latest output. Turn it off in Settings › Agents › Environments`)}>{t(`에이전트: ${agentsOn}`, `Agents: ${agentsOn}`)}</span>}
         {note && <span className="term-note">{note}</span>}
+        {run && <span className="term-note" data-ui="터미널 결과 보내기" title={run.why ?? t('「터미널에서 실행」으로 넣은 명령이 끝나면 그 대화가 결과를 읽고 이어서 합니다. 설정 › 에이전트 › 환경에서 끕니다', 'When a command put in with Run in terminal ends, its conversation reads the result and continues. Turn it off in Settings › Agents › Environments')}>{run.state === 'wait' ? t('끝나면 보냄', 'Sends when done') : run.state === 'sent' ? t('결과 보냄', 'Result sent') : t('결과 못 보냄', 'Result not sent')}</span>}
         <span className="sp" />
         {rid && canAttach && <Button sm data-ui="터미널 출력 대화에 붙이기" disabled={!picked} title={t('고른 출력을 이 프로젝트의 에이전트 입력란에 붙입니다', 'Attach the selected output to this project\'s agent input')} onClick={attach}>{t('대화에 붙이기', 'Attach to conversation')}</Button>}
         {tools}

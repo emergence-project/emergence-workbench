@@ -69,6 +69,8 @@ export function researchLines(o: Brief, p: SharedParts): BriefLine[] {
       ...(p.claude ? [p.ownOutput] : []),
       // macOS에는 setsid 명령이 없어 perl로 부른다. 까닭은 WAKE_BRIEF와 도구 wake_later의 설명에
       ...(!o.asked || o.asked === 'run-check' ? ['Start a calculation over about 20 minutes in its own session (perl -MPOSIX -e \'POSIX::setsid(); exec @ARGV\' <command> > <log> 2>&1 &), note its process id, call wake_later and end your turn.'] : []),
+      // 까닭은 agentPrompts.ts TERMINAL_BRIEF에
+      ...(o.asked ? [] : ['Put a command the user must run alone in a ```bash block: they run it with 「터미널에서 실행」 and the app sends you the output when it ends, so do not ask for it. Read the rest of their terminal with terminal_read.']),
       ...(o.asked ? [] : ['In every turn that starts with a new message, call work_note once: the work, skip or unchanged.'])),
     ...p.parent,
     ...L('answer', ...[[...(o.asked ? [] : ['Other conversations of this project: chat_list, chat_message. Do not rewrite their tasks.']), ...(p.claude ? ['Check your subagents’ claims before you report them.'] : [])].join(' ')].filter(Boolean),
