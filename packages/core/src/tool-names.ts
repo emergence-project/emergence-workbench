@@ -151,6 +151,7 @@ const ACTS: Names = {
   topic_propose: ['주제 제안하기', 'Propose topic'],
   task_propose: ['작업 제안하기', 'Propose task'],
   study_propose: ['공부 주제 제안하기', 'Propose study topic'],
+  study_note_ready: ['지식에 넣을 노트 마련하기', 'Ready a study note for Knowledge'],
   study_problems_add: ['공부 문제 더하기', 'Add study problems'],
   screen_show: ['화면으로 보이기', 'Show as a screen'],
   verification_check: ['Lean 검사하기', 'Check Lean code'],

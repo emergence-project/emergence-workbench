@@ -59,6 +59,8 @@ const PICKS = /^\/api\/(?:agent-chats(?:\/[^/]+\/settings)?|agent-central\/messa
 const PICK_CARD = /^\/api\/agent-chats\/[^/]+\/(?:account|cloud)-card$/
 /** 설정 제안 카드의 답 (명세 139)도 같다: 받는 서버는 기기 열쇠만 보고 사용자의 답으로 믿는다 */
 const SETTING_CARD = /^\/api\/agent-chats\/[^/]+\/setting-card$/
+/** 지침 제안 카드의 답 (명세 126)도 같다 */
+const GUIDE_CARD = /^\/api\/agent-chats\/[^/]+\/guide-card$/
 /** 중앙의 설정 제안과 그 목록 (명세 139): 중앙 대화의 도구인지는 그 대화가 도는 이 컴퓨터만 안다. 여기서 확인하고, 확인했다는 표시를 붙여 넘긴다 */
 const SETTING_ASK = /^\/api\/agent-central\/settings?$/
 const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('cloud' in b && b.cloud !== undefined) || ('start' in b && picks(b.start)))
@@ -219,6 +221,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     const asksSetting = hits(SETTING_ASK)
     if (asksSetting) centralOnly(req.headers)
     if (hits(SETTING_CARD) && !fromScreen(req)) return reply.status(403).send({ error: t('설정 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a settings card, on the card in that conversation') })
+    if (hits(GUIDE_CARD) && !fromScreen(req)) return reply.status(403).send({ error: t('지침 제안 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a guidance card, on the card in that conversation') })
     // 서버는 기기 열쇠만 보고 사용자의 것으로 믿으므로 설정을 저장하는 길은 화면의 요청만 넘긴다
     if (SETTING_SAVES.includes(`${req.method} ${route}`) && !fromScreen(req)) return reply.status(403).send({ error: t('설정은 사용자가 화면에서만 바꿉니다', 'Only the user changes settings, on the screen') })
     if ((hits(PICK_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정과 클라우드는 사용자가 화면에서만 고릅니다', 'Only you can pick the account or the cloud of a conversation, on the screen') })

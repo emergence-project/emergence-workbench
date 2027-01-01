@@ -49,12 +49,23 @@ export async function seedAppLink(page, name, { base, lang, root }) {
   return phone ? PHONE : name.endsWith('-mac') ? macWindow(base) : base
 }
 
+/** 맥북에서 본, 서버로 정한 Mac mini와 거기에 이어진 폰의 예 (서버 routes/phoneServer.ts). -far = 서버에 닿지 않을 때 */
+export async function serverPhones(page, name) {
+  const far = name.endsWith('-far')
+  await page.route(/\/api\/phone\/server$/, (route) => route.fulfill({ json: { server: { name: 'Mac mini', ...(far ? { error: '서버에 닿지 않습니다' } : { phones: phoneLinksShot() }) } } }))
+  await page.route(/\/api\/devices$/, async (route) => {
+    const r = await route.fetch(), v = await r.json(), now = new Date().toISOString()
+    const devices = v.devices.map(({ this: _this, server: _server, ...d }) => ({ ...d, this: d.label === 'MacBook Pro', ...(d.label === 'Mac mini' && { server: true, online: !far, ...(!far && { seen: now }) }) }))
+    return route.fulfill({ response: r, json: { ...v, devices, server: { machine: 'mini', label: 'Mac mini', this: false } } })
+  })
+}
+
 /** 연결된 폰과 등록한 지문의 예 (서버 phoneUnlock.ts). 예제 서버는 열쇠를 쓰지 않아 비어 있다 */
 export const phoneLinksShot = (now = new Date()) => {
   const at = (days, h, m) => { const d = new Date(now); d.setDate(d.getDate() - days); d.setHours(h, m, 0, 0); return d.toISOString() }
   return {
-    links: [{ id: 'a', name: 'Android · Chrome', how: 'passkey', made: at(2, 9, 0), seen: at(0, 0, 1) }, { id: 'b', name: 'iPad · Safari', how: 'link', made: at(2, 9, 12), seen: at(2, 9, 12) }],
-    passkeys: [{ id: 'c', name: 'Android · Chrome', made: at(2, 9, 1), used: at(0, 0, 1) }], offer: false,
+    links: [{ id: 'a', name: 'Android · Chrome', how: 'passkey', made: at(2, 9, 0), seen: at(0, 0, 1), live: true, passkey: 'c' }, { id: 'b', name: 'iPad · Safari', how: 'link', made: at(2, 9, 12), seen: at(2, 9, 12) }],
+    passkeys: [{ id: 'c', name: 'Android · Chrome', made: at(2, 9, 1), used: at(0, 0, 1) }, { id: 'd', name: 'iPhone · Safari', made: at(9, 9, 1), used: at(4, 20, 30) }], offer: false,
   }
 }
 

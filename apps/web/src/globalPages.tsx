@@ -12,6 +12,7 @@ import { AboutPage, AgentEditsPage, DocsPage, DocsSide, Lazy } from './lazyPages
 import { KnowledgeList } from './KnowledgeList'
 import { ConceptSide, StudyNotePage } from './ConceptNotes'
 import { StudyPage, StudySide } from './Study'
+import { StudyFilePage } from './StudyFile'
 import { FeedbackRailCount, FeedbackTurnCount } from './FeedbackPage'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -134,6 +135,8 @@ export const GLOBAL_PAGES: {
     // 공부 노트는 개념노트와 같은 화면으로 공부 안에서 연다 (명세 175)
     render: (p) => (p.route.page === 'study' && p.route.book && p.route.note
       ? <StudyNotePage key={p.route.note} id={p.route.note} study={p.route.book} info={p.library} rightOpen={p.rightOpen} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />
+      : p.route.page === 'study' && p.route.book && p.route.file
+        ? <StudyFilePage key={`${p.route.book}/${p.route.file}`} book={p.route.book} file={p.route.file} rightOpen={p.rightOpen} onSaved={p.onSaved} />
       : <StudyPage {...(p.route.page === 'study' && { book: p.route.book, chapter: p.route.chapter, view: p.route.view, set: p.route.set, list: p.route.list, draft: p.route.draft })} rightOpen={p.rightOpen} onSaved={p.onSaved} />) },
   // 에이전트 대화 (10/21 사용자 결정 "프로젝트 관리 먼저"): 모든 프로젝트의 대화. 프로젝트 안에서는 오른쪽 사이드바의 에이전트 탭이 지금 프로젝트의 대화 (10/22 안 A).
   // 띠에서는 홈 바로 아래 (10/21 피드백 "중요한 거니까 위로" · 사용자 "홈 아래는 어때?")

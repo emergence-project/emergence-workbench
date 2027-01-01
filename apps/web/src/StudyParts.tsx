@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { LIBRARY_RID, STUDY_TEXT_MAX } from '@rw/core'
 import type { StudyPart } from '@rw/core/contract/study'
 import type { StudyBook, StudyBookRow, StudyState } from './api'
@@ -40,10 +40,10 @@ export function GoOn({ b, className }: { b: StudyBookRow; className?: string }) 
 }
 
 /** 절 하나: 이름 · 수 · 오른쪽 끝의 ＋. ＋를 누르면 아래에 더하는 줄이 열린다 */
-export function Sec({ ui, name, n, add, adding, onAdd, act, children }: { ui: string; name: string; n?: ReactNode; add?: string; adding?(close: () => void): ReactNode; /** ＋가 줄 대신 창을 열 때 */ onAdd?(): void; /** ＋ 대신 오른쪽 끝에 둘 단추 */ act?: ReactNode; children: ReactNode }) {
+export function Sec({ ui, name, n, add, adding, onAdd, act, box, children }: { ui: string; /** 이 절에 파일을 끌어 놓을 때 */ box?: Ref<HTMLElement>; name: string; n?: ReactNode; add?: string; adding?(close: () => void): ReactNode; /** ＋가 줄 대신 창을 열 때 */ onAdd?(): void; /** ＋ 대신 오른쪽 끝에 둘 단추 */ act?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
-    <section className="st-sec" data-ui={ui}>
+    <section className="st-sec" data-ui={ui} ref={box}>
       <div className="st-sec-h"><h3>{name}</h3>{!!n && <span className="muted">{n}</span>}<span className="sp" />
         {act}
         {add && <IconButton sm on={open} aria-expanded={onAdd ? undefined : open} data-tip={add} aria-label={add} onClick={onAdd ?? (() => setOpen(!open))}>{Icon.plus}</IconButton>}</div>

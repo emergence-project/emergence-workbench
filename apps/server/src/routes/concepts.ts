@@ -19,6 +19,7 @@ import { LIBRARY_RID } from '@rw/core'
 import { libraryBibEntries } from '../papers.js'
 import { WorkbenchError } from '../workbench.js'
 import { linkTargetOf, resolveLink } from '../conceptLinks.js'
+import { fromScreen } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 
@@ -131,8 +132,9 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   /** 쓰는 곳과 인용: 이 개념을 쓰는 프로젝트마다, 개념노트의 출처를 그 프로젝트 bib도 갖고 있는지 */
   app.get<{ Params: { id: string } }>('/api/concepts/:id/usage', replies(C.ConceptUsage), async (req): Promise<C.ConceptUsage> => ({ uses: conceptUsage(registry, req.params.id, sourcesOf(req.params.id).sources) }))
   // 잠금 · 사용자 확인은 노트 문서 머리말 경로(PATCH /api/researches/_library/docs/head, 명세 70)가 맡는다
-  /** 지식 종류: 프로젝트 공통지식 표시를 켜고 끈다 (명세 165). 본문은 그대로라 「확인함」이 풀리지 않는다 */
+  /** 지식 종류: 프로젝트 공통지식 표시를 켜고 끈다 (명세 165). 본문은 그대로라 「확인함」이 풀리지 않는다. 화면의 사용자만 바꾸고 에이전트는 concept_edit로 제안한다 */
   app.put<{ Params: { id: string } }>('/api/concepts/:id/scope', replies(C.ConceptMd), async (req): Promise<C.ConceptMd> => {
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('지식 종류는 사용자가 화면에서 바꿉니다. 에이전트는 concept_edit로 제안합니다', 'Only the user changes the kind of knowledge, on the screen. An agent proposes it with concept_edit'))
     const { shared, baseHash } = parseBody(C.ConceptScopeBody, req.body)
     const out = setConceptScope(registry.libraryPath, req.params.id, shared, baseHash)
     ctx.conceptIndex()?.invalidate()

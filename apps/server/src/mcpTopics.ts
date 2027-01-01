@@ -25,13 +25,13 @@ export function registerTopicTools(server: McpServer, o: {
 }) {
   const { project, read, write, w } = o
   const topics = z.array(z.string()).optional().describe('Topic ids the note belongs to (from project_status or topic_new), main topic first')
-  /** 노트 머리말의 주제를 바꾼다: 목록 줄의 hash로 (notes/head는 baseHash가 있어야 한다). file = 바꾼 뒤의 경로 (주 주제가 바뀌면 폴더가 옮겨 간다) */
-  const setNoteTopics = async (rid: string, file: string, ids: string[]): Promise<{ ok: true; file: string } | { ok: false; error: Text }> => {
+  /** 노트 머리말(주제 · 성격)을 바꾼다: 목록 줄의 hash로 (notes/head는 baseHash가 있어야 한다). file = 바꾼 뒤의 경로 (주 주제가 바뀌면 폴더가 옮겨 간다) */
+  const setNoteHead = async (rid: string, file: string, patch: { topics?: string[]; kind?: 'summary' }): Promise<{ ok: true; file: string } | { ok: false; error: Text }> => {
     const list = await read(`/api/researches/${enc(rid)}/notes`)
     if (!list.ok) return list
     const row = (list.body as { notes: { file: string; hash: string }[] }).notes.find((n) => n.file === file)
     if (!row) return { ok: false, error: fail(`No note with file ${file} in note_list`) }
-    const r = await write(`/api/researches/${enc(rid)}/notes/head`, { file, patch: { topics: ids }, baseHash: row.hash }, 'PATCH')
+    const r = await write(`/api/researches/${enc(rid)}/notes/head`, { file, patch, baseHash: row.hash }, 'PATCH')
     return r.ok ? { ok: true, file: (r.body as { note: { file: string } }).note.file } : r
   }
 
@@ -49,7 +49,7 @@ export function registerTopicTools(server: McpServer, o: {
     title: 'Set note topics', annotations: w,
     description: 'Set which topics a project note belongs to (topic ids from project_status or topic_new; the first is its main topic, an empty list moves it to loose notes). The note body is not changed. Changing the main topic can move the note folder: the answer gives the path to use next.',
     inputSchema: { project, file: z.string().describe('Repository-relative note path from note_list'), topics: topics.unwrap() },
-  }, async ({ project: rid, file, topics: ids }) => { const r = await setNoteTopics(rid, file, ids); return r.ok ? text(`Topics of ${r.file}: ${ids.join(', ') || '(none)'}${r.file === file ? '' : `. ${movedText(r.file)}`}`) : r.error })
+  }, async ({ project: rid, file, topics: ids }) => { const r = await setNoteHead(rid, file, { topics: ids }); return r.ok ? text(`Topics of ${r.file}: ${ids.join(', ') || '(none)'}${r.file === file ? '' : `. ${movedText(r.file)}`}`) : r.error })
 
   // 노트 정보의 빈 칸 채우기 (12/28 피드백 02:21): 이미 적힌 값 · 잠긴 노트 · 해결한 노트는 바꾸지 않는다. 읽은 줄의 hash로 써서 그새 적은 값도 덮지 않는다
   server.registerTool('note_info', {
@@ -87,5 +87,5 @@ export function registerTopicTools(server: McpServer, o: {
     return text(`Linked to the project: ${titles(added)}${already.length ? `\nAlready linked: ${titles(already)}` : ''}`)
   })
 
-  return { topics, setNoteTopics }
+  return { topics, setNoteHead }
 }

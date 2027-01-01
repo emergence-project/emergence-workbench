@@ -851,7 +851,7 @@ try {
     await b.toBody()
     await keys('Enter', '1', '2')
     assert.equal(answers().length, 0, 'A key answered one of two permission cards nobody clicked')
-    await cards.nth(await cards.nth(0).evaluate((el, title) => !!el.closest('[data-ui="작업 현황 줄"]')?.textContent?.includes(title), k2.title) ? 0 : 1).locator('[data-ui="허락 버튼"]').click()
+    await cards.nth(await cards.nth(0).evaluate((el, title) => !!el.closest('[data-ui="작업 설명 줄"]')?.textContent?.includes(title), k2.title) ? 0 : 1).locator('[data-ui="허락 버튼"]').click()
     await eventually(() => answers().length === 1, 'Allowing on the second row did not send an answer')
     assert.deepEqual(answers()[0], { path: `/api/agent-chats/${k2.id}/answer`, body: { ask: k2.ask, answer: 'allow' } })
     // 4) 같은 줄에서 물음이 다른 것으로 바뀌어 카드가 다시 그려진다: 다시 그려질 때도 초점을 가져가지 않고, 답은 새 물음 id로 간다
@@ -880,9 +880,11 @@ try {
     const before = answers().length
     await keys('1')
     for (const w of answers().slice(before)) assert.deepEqual([w.path, w.body.ask], [`/api/agent-chats/${b.central}/answer`, 'central-own'], 'A key meant for Central\'s own card answered a sub-conversation')
-    // 줄 제목을 누르면 전처럼 그 대화로 간다
-    await page.locator('[data-ui="작업 현황 줄 열기"]').filter({ hasText: k1.title }).click()
-    await eventually(() => page.url().includes(`#/agent/${encodeURIComponent(k1.id)}`) || page.url().includes(`#/agent/${k1.id}`), 'The row title did not open the conversation')
+    // 줄을 펼치면 「대화 열기 ›」로 그 대화에 간다 (2027-01-01: 「내 차례」 절을 작업 목록에 합침)
+    const row1 = page.locator('[data-ui="작업 설명 줄"]').filter({ hasText: k1.title })
+    await row1.locator('[data-ui="작업 설명 줄 펼치기"]').click()
+    await row1.locator('[data-ui="작업 현황 대화 열기"]').click()
+    await eventually(() => page.url().includes(`#/agent/${encodeURIComponent(k1.id)}`) || page.url().includes(`#/agent/${k1.id}`), 'The opened row did not lead to the conversation')
     // 진행 중인 줄을 펼쳐 누르는 물어보기는 그 대화를 열고 입력란에 그 작업을 붙인다 (12/23, 명세 127. 12/26부터 펼친 줄에)
     b.view.kids = [{ ...k1, run: true }]
     await page.goBack()

@@ -117,6 +117,9 @@
   .cn-with-side > .pane { display: grid; grid-template-columns: minmax(0, 1fr) var(--right-w); grid-template-rows: repeat(4, auto) minmax(0, 1fr); }
   .cn-with-side > .pane > .scroll, .cn-with-side .cn-layout.with-side { display: contents; }
   .cn-with-side .cn-layout.with-side > :not(.cn-side-col) { grid-column: 1; grid-row: 5; min-height: 0; overflow: auto; }
+  /* 지식에 넣을 노트의 하단 띠 (StudyKeep.tsx): 본문 칸 아래 줄. 사이드바는 그 옆까지 내려온다 */
+  .cn-with-side > .pane:has(> .st-keep) { grid-template-rows: repeat(4, auto) minmax(0, 1fr) auto; }
+  .cn-with-side > .pane > .st-keep { grid-column: 1; grid-row: 6; }
   .cn-with-side .cn-layout.with-side > .cn-side-col { grid-column: 2; grid-row: 1 / -1; min-height: 0; }
 }
 @container cn-doc (max-width: 720px) {
@@ -145,6 +148,10 @@
 .cn-info { display: flex; flex-direction: column; gap: var(--sp-4); }
 .cn-review { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 .cn-review ul.cn-why { flex-basis: 100%; margin: 0; padding-left: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-1); }
+/* 기댄 글이 바뀜: 태그와 바뀐 글의 이름을 한 줄 아래에 */
+.kcard-when:has(> .tag) { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.lean-list { flex-basis: 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.lean-list > .a { min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .cn-review-value { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text); }
 /* 프로젝트 탭의 개념노트: 절 목차가 제목 위치를 이 스크롤 칸 기준으로 잰다 (10/7 15:54) */
 .cn-toc-scroll { position: relative; }

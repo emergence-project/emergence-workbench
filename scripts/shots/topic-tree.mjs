@@ -50,6 +50,37 @@ const cards = async (page, picture) => {
 await caseOf('canon-cards', {}, cards)
 await caseOf('canon-cards-narrow', { viewport: { width: 760, height: 900 }, colorScheme: 'dark' }, cards)
 
+// 기댄 글이 바뀐 정본 (명세 156 C23): 카드와 노트 정보의 태그, 태그가 여는 글, 「확인함」 다시 누르기. 무엇이 바뀌었는지는 서버 시험(leanChanges.test.ts)이 본다
+const lean = async (page, picture) => {
+  const notes = (await (await api.get(`/api/researches/${rid}/notes`)).json()).notes
+  const a = notes.find((n) => n.title === CANON), b = notes.find((n) => n.title === CHANGED)
+  const { id, type, file, title, status, mtime } = b
+  let old = true
+  await page.route('**/notes/leans', (r) => r.fulfill({ json: { leans: old ? [{ file: a.file, changed: [{ kind: 'note', id, type, file, title, status, mtime }] }] : [] } }))
+  await page.reload()
+  const card = page.locator('.doc-card', { hasText: CANON }), tag = card.locator('[data-ui="기댄 글이 바뀜"]')
+  await tag.waitFor()
+  await card.locator('[data-ui="확인한 날"] .mark-ico').waitFor()
+  assert.equal(await card.evaluate((el) => { const r = el.getBoundingClientRect().right; return [...el.querySelectorAll('.kcard-bot *')].filter((x) => x.getBoundingClientRect().right > r + 1).length }), 0, 'The card overflows')
+  await card.scrollIntoViewIfNeeded()
+  await picture('card')
+  await tag.click()
+  await page.waitForURL((u) => decodeURIComponent(u.hash).includes(file.split('/').at(-2)))
+  await page.goto(new URL(`#/r/${rid}/t/coloring`, base).href)
+  await card.click()
+  const info = page.locator('[data-ui="노트 정보"]')
+  await page.locator('[data-ui="오른쪽 레일"] button[data-mode="info"]').click()
+  await info.locator('[data-ui="바뀐 글"]').waitFor()
+  await picture('info')
+  await page.locator('[data-ui="정보 고치기"]').first().click()
+  old = false
+  const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().includes('/docs/head'))
+  await info.locator('[data-ui="확인 상태"]').getByRole('radio', { name: '확인함' }).click()
+  assert.equal((await saved).status(), 200)
+}
+await caseOf('canon-lean', {}, lean)
+await caseOf('canon-lean-narrow', { viewport: { width: 760, height: 900 }, colorScheme: 'dark' }, async (page, picture) => { await lean(page, picture) })
+
 await caseOf('tree-marks', {}, async (page) => {
   const here = topic(page, '5색 정리')
   await note(here, CANON).locator('.mark-ico').waitFor()

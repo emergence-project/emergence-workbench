@@ -20,6 +20,8 @@ export const studyApi = {
   /** 장에 적힌 개념노트를 고칠 사본 (명세 175). 이미 있으면 그것을 준다 */
   copyNote: (id: string, concept: string) => req(`/api/library/study/${enc(id)}/copy`, send('POST', { concept } satisfies NewStudyNoteBody)).then((r) => json<ConceptCreated>(r)),
   copySeen: (body: StudyCopySeenBody) => req('/api/library/study-copy/seen', send('POST', body)).then((r) => json<DocOk>(r)),
+  /** 장에 파일을 올린다: 파일은 주제가 가진다. title = 보고 있던 장의 제목 (그새 목차가 바뀌었으면 서버가 거절한다) */
+  upload: (id: string, chapter: number, title: string, file: File) => req(`/api/library/study/${enc(id)}/files?name=${enc(file.name)}&chapter=${chapter}&title=${enc(title)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file }).then((r) => json<StudyBook>(r)),
   save: (id: string, body: SaveStudyBookBody) => req(`/api/library/study/${enc(id)}`, send('PUT', body)).then((r) => json<StudyBook>(r)),
   check: (id: string, body: StudyCheckBody) => req(`/api/library/study/${enc(id)}/check`, send('POST', body)).then((r) => json<StudyBook>(r)),
   state: (id: string, body: StudyStateBody) => req(`/api/library/study/${enc(id)}/state`, send('POST', body)).then((r) => json<StudyBook>(r)),

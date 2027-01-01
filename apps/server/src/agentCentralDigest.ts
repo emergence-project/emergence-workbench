@@ -56,6 +56,7 @@ const REVIEW_REPORT = 1500, REVIEW_REPORTS = 10_000
 /**
  * 주 대화가 연 하위 대화마다 마지막 보고 (명세 168 C11): since(앞 검토를 시작한 때) 뒤에 온 것만, 최근 것 먼저.
  * 보고 절이 있으면 그 절을, 없으면 마지막 글을 쓴다. 일하는 중인 대화의 글은 보고가 아니라 뺀다(끝나면 다음 검토에 든다).
+ * 그래서 온 때는 글을 쓴 때가 아니라 그 차례가 끝난 때다: 앞 검토가 글과 차례의 끝 사이에 시작했으면 그 보고는 아직 아무 검토도 읽지 않았다.
  * 많으면 보고마다 짧게 잘라 모두 싣는다: 뺀 보고는 다음 검토에도 오지 않는다
  */
 export function reportsSince(kids: readonly Pick<Chat, 'title' | 'items' | 'state'>[], since = ''): { title: string; text: string }[] {
@@ -63,7 +64,8 @@ export function reportsSince(kids: readonly Pick<Chat, 'title' | 'items' | 'stat
     if (k.state === 'running' || k.state === 'waiting' || k.state === 'queued') return []
     const own = kidReport(k.items), said = [...k.items].reverse().find((it) => it.kind === 'text' && !it.sub && (own ? it.text.split('\n').some((l) => REPORT_HEAD.test(l)) : !!it.text.trim()))
     const text = own ?? lastReport(k.items, REVIEW_REPORT)
-    return said && text && said.at > since ? [{ title: k.title, text, at: said.at }] : []
+    const at = said && (k.items.slice(k.items.indexOf(said)).find((it) => it.kind === 'result' || it.kind === 'error') ?? said).at
+    return at && text && at > since ? [{ title: k.title, text, at }] : []
   }).sort((a, b) => b.at.localeCompare(a.at)), max = Math.min(REVIEW_REPORT, Math.floor(REVIEW_REPORTS / Math.max(1, got.length)))
   return got.map(({ title, text }) => ({ title, text: cut(text, max) }))
 }

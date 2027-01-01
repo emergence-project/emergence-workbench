@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import qrcode from 'qrcode-generator'
 import { phoneApi, type PhoneStatus } from './api'
 import { t } from './i18n'
-import { PhoneLinkList } from './PhoneLinks'
 import { Switch, SetRow } from './parts/SetRow'
 import { Button, TextButton } from './parts/Button'
 
@@ -77,7 +76,6 @@ export function PhoneSettings() {
         <Qr text={`${st.url}${open}`} />
       </div>}
     </div>
-    <PhoneLinkList />
   </>)
 }
 

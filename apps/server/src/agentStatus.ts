@@ -18,7 +18,7 @@ import { RULES_DOC, statusSection } from './tasks.js'
 import { installedPlugins } from './plugins/index.js'
 import { commonRules, type RuleFile } from './agentRules.js'
 import { operatingSection } from './operatingDocs.js'
-import { DECISIONS_DIR, folderMap, listDecisions, listRules, RULES_DIR, usesStandardLayout } from './projectFolders.js'
+import { DECISIONS_DIR, firstHeading, folderMap, listDecisions, listRules, RULES_DIR, usesStandardLayout } from './projectFolders.js'
 import type { ProjectSources, Workbench } from './workbench.js'
 import type { ProjectProfile, Registry } from './registry.js'
 import type { TaskTable, ReviewDoc } from '@rw/core/contract/research'
@@ -66,7 +66,7 @@ export function listReviews(repo: string, sources: ProjectSources): ReviewDoc[] 
       let fm: Record<string, unknown> = {}
       try { fm = YAML.parse(f.yaml) ?? {} } catch { continue }
       if (typeof fm.status !== 'string') continue
-      const h1 = /^#\s+(.+)$/m.exec(f.body)?.[1]
+      const h1 = firstHeading(f.body)?.text
       out.push({ file: path.relative(repo, p), title: String(fm.title ?? h1 ?? n), status: fm.status, updated: fm.updated ? String(fm.updated) : undefined })
     }
   }

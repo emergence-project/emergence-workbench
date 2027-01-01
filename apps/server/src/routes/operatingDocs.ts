@@ -60,7 +60,7 @@ function waitingOn({ registry, wbOf }: RouteContext, rid: string, file: string):
   return (store.read(true).suggestions ?? []).filter((s) => s.key === key).length + (review?.hunks.length ?? 0)
 }
 export function refuseWaiting(ctx: RouteContext, rid: string, file: string): void {
-  if (waitingOn(ctx, rid, file)) throw new WorkbenchError(409, t('검토하지 않은 에이전트 고침이 있습니다. 먼저 검토해 주세요', 'Not moved: the user has not reviewed the suggestions on this document yet'))
+  if (waitingOn(ctx, rid, file)) throw new WorkbenchError(409, t('검토하지 않은 에이전트 고침이 있습니다. 먼저 검토해 주세요', 'Nothing was changed: the user has not reviewed the suggestions on this document yet'))
 }
 
 const placeName = (title: string, { folder }: Pick<OperatingDoc, 'folder'>) => [title, t('운영', 'Operations'), ...(folder === null ? [] : [folder])].join(' › ')

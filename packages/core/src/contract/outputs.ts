@@ -163,6 +163,8 @@ export const OutputAddBody = z.object({
   kind: z.enum(OUTPUT_KINDS).optional(),
   /** 이 판의 한 줄 */
   note: z.string().max(200).optional(),
+  /** 공부 주제(_study:<주제>)에 건넬 때 이을 장의 차례 (1부터, 2027-01-01) */
+  chapter: z.number().int().min(1).optional(),
   /** 건네는 대화 id와 이름 (MCP 입구가 채운다) */
   chat: z.string().max(80).optional(),
   chatTitle: z.string().max(200).optional(),

@@ -73,12 +73,16 @@ describe('5와 6의 경계', () => {
     const s = taskStatus(task({ planBy: 'agent' }))
     expect(s).toMatchObject({ top: 'confirm', mine: true, reasons: [{ kind: 'plan-confirm', count: 1 }] })
   })
-  it('「1절 확인」: plan-by none이고 주장이나 result-at이 있음', () => {
-    expect(taskStatus(task({ planBy: 'none', resultAt: '2026-12-18 10:00' })).reasons).toEqual([{ kind: 'plan-confirm', count: 1 }])
-    // 주장이 있으면 판정 대기가 먼저지만 1절 확인 사유도 함께 남는다
+  it('plan-by none이면 보고한 뒤에도 승인을 기다리지 않고 진행 중이다 (명세 156 C15)', () => {
+    const reported = taskStatus(task({ planBy: 'none', resultAt: '2026-12-18 10:00' }))
+    expect(reported).toMatchObject({ top: 'agent', mine: false, reasons: [] })
+    expect(reported.note).toBeUndefined()
+    expect(taskStatus(task({ planBy: 'none', resultAt: '2026-12-18 10:00', claims: [c('C-01', 'approve')] })).top).toBe('agent')
+    expect(taskStatus(task({ planBy: 'none', claims: [c('C-01', 'send-back', '2026-12-18 10:00')] }))).toMatchObject({ top: 'agent', note: 'rereport' })
+    // 판정할 주장이 있으면 판정 대기다
     const withClaim = taskStatus(task({ planBy: 'none', claims: [c('C-01')] }))
     expect(withClaim.top).toBe('judge')
-    expect(kinds(withClaim)).toEqual(['judge', 'plan-confirm'])
+    expect(kinds(withClaim)).toEqual(['judge'])
   })
   it('plan-by none이고 주장도 보고도 없으면 5가 아니라 6 첫 보고 대기', () => {
     expect(taskStatus(task({ planBy: 'none' }))).toMatchObject({ top: 'agent', note: 'first-report', mine: false, reasons: [] })
@@ -117,7 +121,6 @@ describe('「끝남」의 조건', () => {
   })
   it('주장을 다 판정했어도 1절이 미확인이면 「끝남」이 아니라 「완료 조건 확인 대기」다', () => {
     expect(taskStatus(task({ planBy: 'agent', claims: [c('C-01', 'approve')] })).top).toBe('confirm')
-    expect(taskStatus(task({ planBy: 'none', claims: [c('C-01', 'approve')] })).top).toBe('confirm')
   })
   it('「끝남」은 잠그지 않는다: 다시 보고해 result-at이 더 늦어지면 5로, 새 주장이 오면 3으로 돌아간다', () => {
     expect(taskStatus(task({ resultAt: '2026-12-19 09:00', endConfirmedAt: '2026-12-18 10:00' })).top).toBe('confirm')

@@ -20,9 +20,17 @@ export class EventSockets {
     // 화면이 연결이 살아 있는지 물으면 답한다 (화면의 api/events.ts). 폰은 끊겼다는 알림 없이 연결만 죽는 일이 있다
     socket.on?.('message', (data) => { if (String(data) === EVENTS_PING && socket.readyState === OPEN) socket.send(EVENTS_PONG) })
   }
-  delete(socket: EventSocket): void { this.all.delete(socket) }
+  delete(socket: EventSocket): void {
+    const phone = this.all.get(socket)?.phone
+    this.all.delete(socket)
+    if (phone) this.left(phone)
+  }
+  /** 기기의 화면이 닫혔다: 그때가 「마지막 사용」이다 (phoneUnlock.ts가 건다) */
+  left: (phone: string) => void = () => {}
   /** 연결을 끊은 기기의 것을 닫는다 */
   closePhone(id: string): void { for (const [s, k] of [...this.all]) if (k.phone === id) { this.all.delete(s); s.close?.(EVENTS_CUT) } }
+  /** 지금 화면이 이어진 기기들 */
+  phones(): ReadonlySet<string> { return new Set([...this.all].flatMap(([s, k]) => (k.phone && s.readyState === OPEN ? [k.phone] : []))) }
   /** 열려 있는 모든 연결에 보낸다 (다른 컴퓨터의 앱 서버도 받아 자기 창에 다시 알린다) */
   send(data: string): void { this.sendTo(data, false) }
   /** 다른 컴퓨터의 앱 서버에만 보내고, 보낸 수를 돌려준다 (터미널 읽기, terminalFar.ts) */

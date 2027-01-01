@@ -35,7 +35,7 @@ export function upOf(r: Route): Route {
     case 'docs': return r.view ? { page: 'docs' } : { page: 'manage' }
     case 'about': return { page: 'docs' }
     case 'feedback': return r.key || r.proposals ? { page: 'feedback' } : { page: 'manage' }
-    case 'study': return r.book ? (r.chapter || r.view || r.note ? { page: 'study', book: r.book } : { page: 'study', list: true }) : r.draft ? { page: 'study', list: true } : { page: 'study' }
+    case 'study': return r.book ? (r.chapter || r.view || r.note || r.file ? { page: 'study', book: r.book } : { page: 'study', list: true }) : r.draft ? { page: 'study', list: true } : { page: 'study' }
     case 'account': case 'repos': return { page: 'manage' }
     default: return 'rid' in r && r.rid ? { page: 'projects', project: r.rid } : TAB_ROOT[tabOf(r)]
   }

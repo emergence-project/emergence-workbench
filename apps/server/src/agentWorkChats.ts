@@ -13,7 +13,7 @@ import { WORK_SKIPPED_MAX, WorkBoard, type WorkNote, type WorkNoteBody, type Wor
 import { LIVE, now, rowOf, type SendBody, type Stored } from './agentChatsBase.js'
 import { boardSelf, ownerOf } from './agentBoard.js'
 import { CentralOpenChats } from './agentCentralOpen.js'
-import { applyWorkNote, boardWork, linkChat, newNote, noteOf, setRank, tracksWork, userPlaced, workTell, type WorkEnv } from './agentWork.js'
+import { applyWorkNote, boardWork, linkChat, newNote, noteOf, tracksWork, userPlaced, workTell, type WorkEnv } from './agentWork.js'
 import { WORK_BRIEF, WORK_TELL_HEAD } from './agentWorkText.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -62,18 +62,11 @@ export abstract class WorkChats extends CentralOpenChats {
     return this.workNote(c.id, b)
   }
 
-  /** 사용자가 정한 차례나 한 작업의 순위. 차례에서 없는 작업 id는 버린다. 다음에 보내는 말에 그 차례를 한 번 알린다 */
+  /** 사용자가 정한 차례. 없는 작업 id는 버린다. 다음에 보내는 말에 그 차례를 한 번 알린다 */
   workOrder(id: string, b: WorkOrderBody): ChatBoard {
     const c = this.must(id), w = this.noteFor(c)
-    if ('rank' in b) {
-      const item = w.items.find((x) => x.id === b.id)
-      if (!item) throw new WorkbenchError(404, t('그 작업이 목록에 없습니다', 'That work item is not in the list'))
-      setRank(item, b.rank)
-      item.rankSet = true
-    } else {
-      const ids = new Set(w.items.map((x) => x.id))
-      w.order = [...new Set(b.order)].filter((x) => ids.has(x))
-    }
+    const ids = new Set(w.items.map((x) => x.id))
+    w.order = [...new Set(b.order)].filter((x) => ids.has(x))
     delete w.orderTold
     c.work = w
     this.keepWork(c)

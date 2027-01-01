@@ -33,7 +33,11 @@ summary:
 - **개념노트 · 논문 · 그림의 정보 패널을 문서 하나의 양식으로 맞춘다.** (2026-11-30)
   - 까닭: 사용자 결정 「화면 결정 모음」 8d–8f.
   - 출처: #832, #834, #836
-- **레일 「그림」을 「작업물」로 부른다(사용자 결정). 프로젝트의 그림 형식 작업물도 라이브러리 › 작업물 › 프로젝트별에서 보고 공용으로 가져온다. 저장 위치 `figures/`와 주소는 그대로다.** (2026-12-09)
+- **레일 「그림」을 「작업물」로 부른다(사용자 결정). 프로젝트의 그림 형식 작업물도 라이브러리 › 작업물 › 프로젝트별에서 보고 공용으로 가져온다. 저장 위치 `figures/`와 주소는 그대로다. 사이드바의 이름 「프로젝트별」은 12/29에 「프로젝트」로 바뀌었다(#2206).** (2026-12-09)
+- **세 라이브러리의 사이드바는 「프로젝트」 옆에 프로젝트의 수를, 지식은 「분류」 옆에 노트의 수를 적는다. 점검 위젯의 제목 앞에는 주황 점을 두지 않는다(사용자 결정).** (2027-01-01)
+  - 까닭: 프로젝트는 다섯까지만 보여 모두 몇 개인지 보이지 않는다. 점검은 줄마다 주황 수가 있어 점과 뜻이 겹친다. 12/29에 왼쪽 목록과 위젯을 부품으로 옮기며 수와 점이 알림 없이 빠졌다.
+  - 다시 볼 때: 이름 옆의 수를 줄의 수와 헷갈린다는 말이 나올 때.
+  - 출처: 사용자가 시안 카드에서 고름(2027-01-01), #2206
 
 <!-- en -->
 - The library is one library repository that the `library:` setting points to. Concept notes are in `concepts/`, literature notes in `papers/`, the list of papers in `papers.yaml`, the bibliography in `references.bib`, figures in `figures/`, study in `study/`, subjects in `subjects.yaml`, shared LaTeX headers in `preamble/`, and the records of concept notes and papers in `workbench/comments/`. Format: `docs/repo-format.md` §10.
@@ -61,4 +65,8 @@ summary:
 - **The Info panels of concept notes, papers and figures use one document form.** (2026-11-30)
   - Why: the user's decision "screen decisions" 8d–8f.
   - Source: #832, #834, #836
-- **Rail › Figures is called Outputs (user decision). The figure outputs of projects also show in Library › Outputs › By project, and the user imports them to the shared figures. The `figures/` folder and the addresses stay the same.** (2026-12-09)
+- **Rail › Figures is called Outputs (user decision). The figure outputs of projects also show in Library › Outputs › By project, and the user imports them to the shared figures. The `figures/` folder and the addresses stay the same. The sidebar name "By project" became "Projects" on 12/29 (#2206).** (2026-12-09)
+- **The sidebars of the three libraries show the number of projects next to "Projects", and Knowledge shows the number of notes next to "Subjects". The Check widget has no orange dot before its title (user decision).** (2027-01-01)
+  - Why: only five projects show, so the total was not visible. Each Check row has its own orange count, so a dot says the same thing twice. The counts and the dot were dropped without notice on 12/29, when the left lists and widgets moved to shared parts.
+  - Revisit when: someone mistakes the count next to a name for the count of a row.
+  - Source: the user's pick on the mockup card (2027-01-01), #2206

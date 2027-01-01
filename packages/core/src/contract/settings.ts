@@ -160,7 +160,7 @@ export const SyncSettingsView = z.object({
   restart: z.literal(RESTART_EVERY),
   /** 개발용 예제 모드 · 개인 저장소 없음 · 앱 사본이 아님 등으로 그 일을 하지 않으면 false */
   available: z.object({ publish: z.boolean(), pull: z.boolean(), update: z.boolean() }).strict(),
-  /** 앱이 다시 켜져도 에이전트 이어 가기 (명세 162, agentKeeper.ts). no = 이 앱에서 쓸 수 없는 까닭: 윈도우 · 예제 모드 · 서비스로 돌지 않음 · 설정 폴더의 경로가 너무 긺 */
+  /** 업데이트 중 작업 유지 (명세 162, agentKeeper.ts). no = 이 앱에서 쓸 수 없는 까닭: 윈도우 · 예제 모드 · 서비스로 돌지 않음 · 설정 폴더의 경로가 너무 긺 */
   keeper: z.object({ on: z.boolean(), no: z.enum(['windows', 'sample', 'dev', 'path']).optional() }).strict(),
 }).strict()
 /** 바꿀 칸만 보낸다. 고를 수 없는 값은 서버(normalizeSyncSettings)가 무시한다 */

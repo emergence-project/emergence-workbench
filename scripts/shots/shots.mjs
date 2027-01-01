@@ -12,7 +12,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
 import { ACCOUNT_SYNC, fakeAccountSync, showAccountSync } from './account-sync.mjs'
-import { asMacWindow, expectedRefusal, macWindow, phoneLinksShot, seedAppLink } from './app-link.mjs'
+import { asMacWindow, expectedRefusal, macWindow, seedAppLink, serverPhones } from './app-link.mjs'
 import { dropWriteCopies, seedWriteCopies } from './write-copies.mjs'
 import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs'
 import { freePort } from './free-port.mjs'
@@ -381,8 +381,10 @@ try {
     // 앱 고치기 대화는 찍기 직전에 만들어, 앞 화면에서 받아 둔 대화 목록이 남지 않게 새로 연다
     // 중앙도: 작업 현황이 앞 화면에서 받아 둔 (하위 대화 없는) 상태로 남지 않게
     if (name === 'agent-app' || name === 'agent-central' || name === 'agent-central-work-rest') await page.goto('about:blank')
+    if (name === 'settings-phone') { await fetch(`${base}api/phone/on`, { method: 'POST' }); await page.goto('about:blank') }
+    // 기기 목록의 폰 (명세 187): 예제 서버에는 이어진 폰이 없어 답을 지어낸다
+    if (name.startsWith('settings-devices-phone')) { await page.goto('about:blank'); await serverPhones(page, name) }
     if (name === 'turns-reply') { await page.goto('about:blank'); await askingChats(page, options.lang === 'en') }
-    if (name === 'settings-phone') { await fetch(`${base}api/phone/on`, { method: 'POST' }); await page.route(/\/api\/phone\/links$/, (route) => route.fulfill({ json: phoneLinksShot() })) }
     // 기본이 아닌 첫 화면 배치 (12/5 격자 위젯): 설정에 넣고 새로 연다. 찍은 뒤 되돌린다
     if (name === 'project-layout-custom') {
       const layouts = { project: [{ id: 'intro', x: 0, y: 0, w: 2, h: 2 }, { id: 'records', x: 2, y: 0, w: 2, h: 3 }, { id: 'outputs', x: 0, y: 2, w: 1, h: 2 }, { id: 'reviews', x: 1, y: 2, w: 1, h: 2 }, { id: 'notes', x: 0, y: 5, w: 4, h: 3, view: 'list', period: 'all' }] }
@@ -705,6 +707,19 @@ try {
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
         return route.fulfill({ response: res, json: body?.chat ? { chat: { ...body.chat, rid: 'not-here', state: 'idle', archived: true, machine: options.lang === 'en' ? 'MacBook' : '맥북' } } : body })
+      })
+    }
+    if (name === 'agent-work-loose') {
+      // 「정리 전」 줄 둘 (2027-01-01): 시작한 작업만 두어 그 아래에 바로 이어지게 한다. 작업 현황의 응답만 바꾼다
+      await page.goto('about:blank')
+      const en = options.lang === 'en', at = (min) => new Date(Date.now() - min * 60_000).toISOString()
+      const loose = [
+        { at: at(3), text: en ? 'Let a study topic hold its own files. Save the slides I make or upload while studying in the topic and open them from the chapter.' : '공부 주제가 파일을 직접 가질 수 있게 해 줘. 공부하며 만들거나 올린 슬라이드를 주제에 저장하고 장에서 바로 열게 해 줘.' },
+        { at: at(1), text: en ? 'What is the state of this now?' : '이건 지금 어떤 상태야?' },
+      ]
+      await page.route(/\/api\/agent-chats\/[^/]+\/board$/, async (route) => {
+        const res = await route.fetch(), body = await res.json()
+        return route.fulfill({ response: res, json: { ...body, work: { ...body.work, rows: body.work.rows.filter((r) => r.stage === 'doing'), loose } } })
       })
     }
     if (name === 'agent-jobs' && done) {
@@ -1541,6 +1556,7 @@ try {
     if (ACCOUNT_SYNC.has(name)) await showAccountSync(page).catch(() => problems.push(`${name}: 메모 줄까지 내리지 못함`))
     // 기기의 에이전트 (12/14): 위 계정 표가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
     if (name === 'settings-acp-agents') await page.locator('[data-ui="에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="기기의 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 기기의 에이전트까지 내리지 못함`))
+    if (name === 'settings-devices-phone' || name === 'settings-devices-phone-far') await page.locator('[data-ui="기기 목록"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 폰 줄까지 내리지 못함`))
     if (name === 'settings-update-blocked') await page.locator('[data-ui="앱 업데이트"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 업데이트 카드까지 내리지 못함`))
     if (name === 'feedback-wait') await page.locator('[data-ui="합치기 요청"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 합치기 요청 단추까지 내리지 못함`))
     if (name === 'feedback-partly-done') await page.locator('[data-ui="통과한 조건 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 통과한 조건 승인까지 내리지 못함`))
@@ -1931,7 +1947,7 @@ try {
     // 부른 이름이 뒤 화면의 중앙 입력란에 쓰다 만 글로 남지 않게 지운다
     if (name === 'agent-central-info-call') await page.locator('[data-ui="에이전트 입력란"] textarea').first().press('Backspace')
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-moved' || name.startsWith('agent-library-') || name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-moved' || name.startsWith('agent-library-') || name === 'agent-jobs' || name === 'agent-work-loose' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

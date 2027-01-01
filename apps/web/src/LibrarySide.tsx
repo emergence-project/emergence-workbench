@@ -45,7 +45,8 @@ export function LibrarySide({ title, ui, home, list, kinds = [], views = [], sub
         </div>
         {subjects}
         {projects.length > 0 && <>
-          <SideLabel>{t('프로젝트', 'Projects')}</SideLabel>
+          {/* 다섯까지만 보이므로 모두 몇 개인지 이름 옆에 적는다 (2027-01-01 사용자가 되살림) */}
+          <SideLabel n={projects.length}>{t('프로젝트', 'Projects')}</SideLabel>
           {/* 고른 프로젝트는 접힌 쪽이어도 보인다 */}
           {projects.filter((p, i) => i < fold.cap || p.on).map((p) => <Row key={p.key} row={p} />)}
           <MoreToggle more={fold.more} open={open} cut={fold.more > 0} noun={t('프로젝트', 'project')} ui="프로젝트 더 보기" onToggle={() => setOpen((v) => !v)} />

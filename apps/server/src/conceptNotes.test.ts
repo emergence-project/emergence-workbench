@@ -9,6 +9,7 @@ import { createConceptMd, inlineCites, listConceptMd, parseMacros, patchFrontmat
 import { buildKnowledge } from './knowledge.js'
 import { listLibraryNotes } from './libraryNotes.js'
 import { readComments } from './comments.js'
+import { SCREEN } from './testPassword.js'
 
 const fixtures = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../fixtures/knowledge')
 
@@ -141,7 +142,10 @@ describe('개념노트 API', () => {
   it('지식 종류를 켜고 끄면 scope만 바뀌고, 다른 정보를 고쳐도 남는다 (명세 165 C2)', async () => {
     const file = path.join(tmp, 'library/concepts/planar-graph.md'), before = fs.readFileSync(file, 'utf8')
     const read = async () => (await app.inject({ url: '/api/concepts/planar-graph' })).json()
-    const set = async (shared: boolean) => app.inject({ method: 'PUT', url: '/api/concepts/planar-graph/scope', payload: { shared, baseHash: (await read()).hash } })
+    const set = async (shared: boolean, headers: Record<string, string> = SCREEN) => app.inject({ method: 'PUT', url: '/api/concepts/planar-graph/scope', headers, payload: { shared, baseHash: (await read()).hash } })
+    // 사용자가 화면에서 한 것만 받는다 (명세 165 C3)
+    for (const h of [{}, { ...SCREEN, 'x-rw-agent': 'claude-code' }]) expect((await set(true, h)).statusCode).toBe(403)
+    expect(fs.readFileSync(file, 'utf8')).toBe(before)
     const on = (await set(true)).json()
     expect(on).toMatchObject({ checked: 'ok', meta: { scope: 'shared' } })
     const lines = fs.readFileSync(file, 'utf8').split('\n')
@@ -149,7 +153,7 @@ describe('개념노트 API', () => {
     // 머리말의 다른 칸을 고쳐도 남는다
     await app.inject({ method: 'PATCH', url: '/api/researches/_library/docs/head', payload: { doc: 'planar-graph', patch: { summary: '요약' }, baseHash: on.hash } })
     expect((await read()).meta.scope).toBe('shared')
-    expect((await app.inject({ method: 'PUT', url: '/api/concepts/planar-graph/scope', payload: { shared: false, baseHash: 'old' } })).statusCode).toBe(409)
+    expect((await app.inject({ method: 'PUT', url: '/api/concepts/planar-graph/scope', headers: SCREEN, payload: { shared: false, baseHash: 'old' } })).statusCode).toBe(409)
     expect((await set(false)).json().meta.scope).toBeUndefined()
     fs.writeFileSync(file, before)
     // 「프로젝트」 탭에서 만든 노트는 처음부터 공통지식이다

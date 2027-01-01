@@ -45,6 +45,10 @@ code:
   - 까닭: 그림에 실제 연구 화면이 담겨 AI 회사로 간다. 업데이트만으로 켜지지 않게 한다.
   - 다시 볼 때: 실험을 마치고 기본 기능으로 올릴 때.
   - 출처: 2027-01-01 사용자의 말 「지금 설정 카드로 키는 것을 제안해줘.」를 이렇게 읽음
+- **사용자가 찍는 화면 녹화([입력란](#/about/agents/chat-input)의 ＋ 메뉴)는 영상 대신 바뀐 장면을 모은 그림으로 붙인다.** (2027-01-01)
+  - 까닭: Claude와 Codex는 동영상을 받지 않고 그림만 받는다. 예시 앱에서 10초 동안 바꾼 다섯 가지를 앱이 모두 골라냈다.
+  - 다시 볼 때: 쓰는 에이전트가 동영상을 받게 될 때, 또는 바뀐 장면을 자주 놓칠 때.
+  - 출처: 2027-01-01 시안 카드에서 사용자가 「이대로 만들기」를 고름
 
 <!-- en -->
 - There is one tool, `app_look`. It takes the address of a screen and a window size and returns a picture. It is not `screen_show`, which puts a card in the conversation.
@@ -78,3 +82,7 @@ code:
   - Why: the pictures show real research screens and go to an AI company. An update alone must not turn it on.
   - Revisit when: the experiment ends and it becomes a regular feature.
   - Source: our reading of the user's words on 2027-01-01, asking for a settings card that proposes turning it on
+- **A screen recording made by the user (the ＋ menu of the [input box](#/about/agents/chat-input)) attaches as images of the moments that changed, not as a video.** (2027-01-01)
+  - Why: Claude and Codex take images but no video. In the example app the app picked out all five changes made in 10 seconds.
+  - Revisit when: the agents in use accept video, or changed moments are missed often.
+  - Source: chosen by the user on the mockup card, 2027-01-01

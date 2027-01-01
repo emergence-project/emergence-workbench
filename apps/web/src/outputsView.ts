@@ -1,11 +1,11 @@
 // 작업물 화면의 순수 계산과 화면끼리 나누는 작은 상태 (12/2 「작업물 · Outputs」, docs/repo-format.md §17)
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { deleteLock } from '@rw/core'
+import { deleteLock, studyOfPlace } from '@rw/core'
 import { outputsApi, type OutputGroup, type OutputRow, type OutputState } from './api'
 import { qk } from './queries'
 import { plural, t } from './i18n'
-import { go } from './router'
+import { go, type Route } from './router'
 
 /** 프로젝트의 작업물 (화면 캐시: 사이드바 줄 · 작업물 화면 · 정보 칸이 함께 쓴다) */
 export function useOutputs(rid: string, enabled = true) {
@@ -33,7 +33,9 @@ export function repoFigures(files: readonly { path: string }[]): { count: number
 }
 
 /** 작업물을 가운데 탭으로 연다 (카드 누르기 · 폰의 ⋯ 「탭으로 열기」 · 대화 안 카드) */
-export const openOutputTab = (rid: string, id: string) => go({ page: 'output', rid, id })
+export const openOutputTab = (rid: string, id: string) => go(outputRoute(rid, id))
+/** 작업물의 주소. 공부 주제가 가진 것은 공부 안에서 연다 (StudyFile.tsx) */
+export const outputRoute = (rid: string, id: string): Route => { const book = studyOfPlace(rid); return book ? { page: 'study', book, file: id } : { page: 'output', rid, id } }
 
 export type Press = { clientX: number; clientY: number; timeStamp: number }
 /**
