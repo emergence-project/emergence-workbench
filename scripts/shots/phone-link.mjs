@@ -9,6 +9,7 @@ import { chromiumLaunch, isBoxed } from './boxed.mjs'
 // 폰에서 연 앱의 연결과 화면 틀 (12/29):
 // - 컴퓨터에 닿지 않을 때(연결 끊김 · 502) 브라우저의 오류 쪽 대신 다시 잇는 쪽이 보이고, 닿으면 보던 주소의 앱으로 저절로 돌아오는지
 // - 끊겼다는 알림 없이 죽은 실시간 연결을 폰이 돌아올 때 새로 잇는지
+// - 열어 둔 화면에서 끊기면 머리줄 아래에 알리고, 이어지면 거두는지. 자판이 화면을 덮는 폰(iOS 27.3 전)은 phone-keyboard.mjs가 본다
 // - 눕힌 폰도 폰 화면이고, 노치 · 홈 막대 자리에 단추가 가리지 않고, 자판이 올라오면 저장 단추가 보이는지. 태블릿은 그대로인지
 // 폰의 이름(phone.test)으로 들어온 요청을 받게 RW_ALLOWED_HOSTS=phone.test로 켠 예제 서버가 필요하다 (browser-check.mjs)
 assert(process.argv[2], 'Usage: node scripts/shots/phone-link.mjs <loopback-sandbox-url> [output-directory]')
@@ -33,7 +34,7 @@ const port = /** @type {net.AddressInfo} */ (front.address()).port
 const phoneUrl = `http://phone.test:${port}/`
 const turn = (to) => { mode = to; for (const s of open) s.destroy() }
 
-const browser = await chromium.launch(chromiumLaunch(['--host-resolver-rules=MAP phone.test 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${phoneUrl.slice(0, -1)}`]))
+const browser = await chromium.launch(chromiumLaunch(['--no-proxy-server', '--host-resolver-rules=MAP phone.test 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${phoneUrl.slice(0, -1)}`]))
 let failed = false
 async function caseOf(name, viewport, run, screen = viewport) {
   if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
@@ -77,6 +78,18 @@ await caseOf('dead-socket', UP, async (page) => {
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await fresh
   assert.equal(sockets, 2, 'The dead connection was not replaced once')
+})
+
+await caseOf('link-down', UP, async (page) => {
+  await page.goto(phoneUrl)
+  await page.locator('[data-ui="폰 탭 바"]').waitFor()
+  const banner = page.locator('[data-ui="연결 끊김 띠"]')
+  assert.equal(await banner.count(), 0)
+  turn('down')
+  await banner.waitFor()
+  await page.screenshot({ path: `${out}/link-down-banner.png` })
+  turn('up')
+  await banner.waitFor({ state: 'detached' })
 })
 
 // 화면만 바뀐 새 버전 (12/29): 폰은 가려진 동안 멈춰 알림을 놓친다. 돌아오면 새 화면을 읽고, 적던 글이 있으면 머리줄의 단추로 남는다
