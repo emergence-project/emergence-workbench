@@ -35,6 +35,10 @@ code:
   - 파일을 지키는 검사(바뀐 것 검사)는 꺼도 그대로 돕니다.
 - 다른 기능이 쓰는 기능은 스위치가 잠기고 까닭이 적힙니다.
 - 켜짐 상태는 이 컴퓨터의 앱 설정(`config.yaml`의 `plugins:`)에만 적혀 다른 컴퓨터와 맞추지 않습니다.
+- 켜고 끄는 것은 사용자만 합니다. 에이전트의 직접 요청은 서버가 거절합니다. 중앙은 설정 제안 카드로 제안하고, 사용자가 승인하면 바뀝니다([중앙 대화](#/about/agents/central-conversation), 명세 139).
+  - 켜기 전에 알아야 할 위험은 그 기능의 선언(`risks`)에 한 번만 적습니다. 상세는 설명 뒤에 이어 보이고, 카드는 추가 설명에 ⚠와 함께 보입니다.
+  - 받아쓰기처럼 먼저 설치하는 기능(`setup`)은 카드에서 켜지 않고 「설정 열기」만 있습니다.
+  - 중앙이 서버에서 돌면 카드는 서버의 기능을 바꿉니다. 이 컴퓨터의 것은 그대로입니다.
 - 기능의 코드는 `plugins/<기능>/` 폴더(core · server · web)에 모이고, 앱 본체는 등록부 둘(server · web의 `plugins/index`)만 부릅니다.
 - 공개판에서는 흐름 · 에이전트 제안 · 단체방 · 토론이 흐린 줄로 함께 있고, 「추후 배포 예정」 태그가 붙으며 스위치가 없습니다.
   - 목록 아래 한 줄이 이 버전에서는 켤 수 없다고 적고 소개 › 실험으로 잇습니다. 서버도 켜는 요청을 막습니다(403).
@@ -81,6 +85,10 @@ code:
   - The checks that protect files (change checks) keep running when it is off.
 - A feature another feature uses has its switch locked with the reason.
 - The state is written only in this computer's app settings (`config.yaml` `plugins:`) and is not synced to other computers.
+- Only the user turns a feature on or off. The server refuses a direct request from an agent. Central proposes it on a settings card, and it changes when the user approves ([Central conversation](#/about/agents/central-conversation), spec 139).
+  - What the user should know before turning it on is written once, in the feature's manifest (`risks`). The detail shows it after the description, and the card shows it in Details with ⚠.
+  - A feature that is installed first, such as Dictation (`setup`), is not turned on from the card, which has only "Open settings".
+  - When Central runs on the server, the card changes the server's feature. This computer's stays as it is.
 - A feature's code sits in `plugins/<feature>/` folders (core, server, web), and the app core calls only the two registries (`plugins/index` in server and web).
 - In the public build, Flow, Agent proposals, Group room and Debate are dim rows in the same list, tagged "Coming later", with no switch.
   - A line under the list says they cannot be turned on in this build and links to About › Experiments. The server also refuses requests to turn them on (403).

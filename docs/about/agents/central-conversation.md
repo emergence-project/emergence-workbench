@@ -57,7 +57,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - 카드에는 변경 대상 · 변경 전 · 변경 후 · 추가 설명과 그 설정 화면의 링크가 보입니다. 계정이면 남은 한도도 보입니다. 돈이 들 수 있는 것 같은 위험은 추가 설명에 ⚠와 함께 적습니다. 어느 컴퓨터의 값인지(이 컴퓨터나 서버의 이름)도 추가 설명에 적습니다.
   - 「승인」을 누르면 설정 화면과 같은 길로 저장합니다. 「거절」을 누르면 그대로입니다. 제안한 뒤 값이 다른 곳에서 바뀌었으면 저장하지 않고 바뀐 값을 보입니다. 사용자가 다시 승인하면 저장합니다.
   - 계정 추가 · 로그인 · 제거, 이어서 할 계정, 앱 비밀번호가 드는 계정은 「설정 열기」만 있습니다.
-  - 지금 카드로 바꾸는 설정은 Claude 기본 계정, Codex 기본 계정, 중앙이 쓸 계정 셋입니다. 나머지 설정은 중앙이 설정 화면의 자리를 알려 줍니다.
+  - 지금 카드로 바꾸는 설정은 Claude 기본 계정, Codex 기본 계정, 중앙이 쓸 계정과 확장 기능마다의 켜기 · 끄기입니다([기능 켜기 · 끄기](#/about/settings/plugins)). 나머지 설정은 중앙이 설정 화면의 자리를 알려 줍니다.
   - 카드에는 사용자만 답합니다. 에이전트의 요청, `chat_answer`, 다른 대화의 말은 답이 되지 않습니다.
 - **공통 규칙은 카드로 제안**(12/23): 중앙은 공통 규칙을 고치지 않고 「지침 제안」 카드(`guide_propose`)를 엽니다. 사용자가 「승인」을 눌러야 들어갑니다. 중앙이 받는 앱 지침(기본 원칙 · 작업 원칙 · 양식)도 같은 카드로 제안합니다(명세 157). 한 프로젝트의 지침은 그 프로젝트의 대화가 제안합니다([규칙](#/about/project)).
 - **중앙의 명령**: 중앙은 파일을 고치지 못합니다. OS 격리가 걸린 중앙의 명령은 묻지 않고 돌되 `gh`와 `git fetch`는 거절합니다([명령의 OS 격리](#/about/promises/command-sandbox)). 격리가 없는 컴퓨터에서는 상태를 보는 명령(git fetch 포함)만 묻지 않고 돌립니다.
@@ -168,7 +168,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - The card shows Setting, Before, After and Details, with a link to that settings screen. For an account it also shows the limits left. A risk, such as a possible cost, is in Details with ⚠. Details also says which computer the value belongs to (this computer or the server's name).
   - Approve saves it the same way as the settings screen. Refuse leaves it as it is. If the value changed elsewhere after the proposal, nothing is saved and the card shows the new value; the user approves again to save.
   - Adding, signing in and removing accounts, the accounts to continue on, and an account that needs the app password have only "Open settings".
-  - For now three settings change on a card: the Claude default account, the Codex default account and the account for Central. For the rest, central tells the user where the setting is.
+  - For now these settings change on a card: the Claude default account, the Codex default account, the account for Central, and turning each extension on or off ([Turning features on and off](#/about/settings/plugins)). For the rest, central tells the user where the setting is.
   - Only the user answers the card. A request from an agent, `chat_answer` or a message from another conversation is not an answer.
 - **Common rules are proposed by card** (12/23): Central does not edit the common rules; it opens a "Guidance proposal" card (`guide_propose`), and the text goes in only when the user presses Approve. It proposes the app guidance it receives (core principles, working principles, forms) on the same card (spec 157). Guidance of one project is proposed by a conversation of that project ([Rules](#/about/project)).
 - **Central's commands**: Central cannot edit files. Inside OS isolation its commands run without asking, but `gh` and `git fetch` are refused ([OS isolation for commands](#/about/promises/command-sandbox)). On a computer without isolation, only commands that look at state (git fetch included) run without asking.
