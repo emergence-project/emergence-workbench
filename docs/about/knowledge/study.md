@@ -68,7 +68,7 @@ was: [ext-features/study, ext/study]
 - 개념노트의 「더 보기」에서 「공부 주제로 만들기」를 누르면 그 개념이 주제의 이름이 되고, 주제가 그 노트를 가리킵니다. 대화하다가 막힌 개념도 에이전트에게 주제로 만들어 달라고 할 수 있습니다.
 - 주제를 열면 맨 위에 한 줄 설명과 진도, 끝낼 날까지 남은 날이 있습니다. 그 아래 「다음에 할 것」 · 「읽을 것」 · 「할 일」 · 「복습」은 「접기」로 한 줄이 됩니다. 접은 상태는 기기마다 기억합니다.
 - 「이어서 하기」는 지금 공부하는 장에서 아직 정리하지 않은 첫 노트로 갑니다.
-- 왼쪽에는 「주제 설명」, 「참고 자료」, 「문제와 복습」, 목차가 있고, 오른쪽에 고른 것의 내용이 보입니다. 장을 과목으로 묶을 수 있고, 과목이 둘 이상이면 지금 공부하는 장의 과목만 펼칩니다. 폰에서는 목차를 먼저 보이고, 장을 누르면 내용이 열립니다.
+- 주제를 열면 왼쪽 사이드바의 「목차」 보기에 「주제 설명」, 「참고 자료」, 「문제와 복습」, 목차가 보이고, 가운데에 고른 것의 내용이 보입니다. 다른 주제로 갈 때는 사이드바를 「목록」 보기로 바꿉니다. 사이드바를 닫으면 목차도 함께 닫힙니다. 장을 과목으로 묶을 수 있고, 과목이 둘 이상이면 지금 공부하는 장의 과목만 펼칩니다. 폰에서는 목차를 먼저 보이고, 장을 누르면 내용이 열립니다.
 - 「에이전트와 목차 조율」은 바꿀 곳을 대화로 말하는 화면입니다. 에이전트의 제안은 목차에 「제안」 · 「수정 제안」 · 「이동 제안」 · 「제거 제안」으로 표시하고, 「적용」을 눌러야 저장합니다. 제안이 나온 뒤 사용자가 고친 이름 · 설명 · 목차는 덮지 않고 다시 제안받게 합니다. 이 대화에서 새 주제를 부탁하면 있던 주제는 그대로 두고 새 주제의 초안을 냅니다. 있던 장의 상태 · 공부한 날 · 노트는 그대로입니다.
 - 장에는 상태(아직 · 읽는 중 · 끝), 학습 목표, 「공부 노트와 작업물」이 있습니다. 노트는 앞부분만 보이고, 누르면 노트 전체가 열립니다. 노트는 개념마다, 장 전체로, 작업물 하나마다 쓸 수 있고, 이름은 사용자가 정합니다. 아직 없는 노트는 「노트 쓰기」로 그 이름의 공부 노트를 만듭니다. 목차에 소문자로 적힌 이름은 그 주제의 장 제목과 학습 목표에 적힌 대문자 표기(LSTM, Hopfield)를 따릅니다. 새 공부 노트는 절 없이 빈 노트로 시작합니다.
 - 공부 노트는 공부 안에서 열리고, 지식의 목록 · 지도 · 점검에는 나오지 않습니다. 에이전트가 자기가 쓴 문단을 고치거나 새 글을 더하면 바로 반영되고, 사용자의 문단은 제안으로 고칩니다. 다듬는 중인 수는 목차의 장 줄 오른쪽에 보입니다. 장에서 제거한 공부 노트는 목차 아래의 「장에 없는 공부 노트」에 남습니다.
@@ -127,10 +127,11 @@ was: [ext-features/study, ext/study]
   - 다시 볼 때: 옮기지 않은 공부 노트가 쌓이기만 할 때. 옮긴 노트의 절을 다시 나누는 일이 잦을 때.
   - 출처: 명세 175
   - 바꾼 것: 「공부의 정리는 처음부터 개념노트로 쌓는다」(2026-11-04), 「공부 노트는 개념마다 하나다」(2026-12-29), 장에서 노트와 작업물을 따로 둔 차례와 새 공부 노트의 개념노트 틀(2026-12-30)
-- **주제 하나는 파일 하나이고, 주제 화면은 위젯 없이 왼쪽 목차와 오른쪽 내용으로 고정한다. 읽을 것과 할 일은 주제 전체의 것이라 위에 둔다(사용자 결정).** (2026-12-30)
-  - 까닭: 주제를 열면 다음에 할 것이 바로 보이고, 목차와 장의 내용과 노트는 늘 같은 자리에 있다.
-  - 다시 볼 때: 책 여럿을 한 주제로 묶어야 할 때.
-  - 출처: 명세 181
+- **주제 하나는 파일 하나이고, 주제 화면은 위젯 없이 자리를 고정한다. 목차는 왼쪽 사이드바의 「목차」 보기에, 고른 것의 내용은 가운데에 둔다. 읽을 것과 할 일은 주제 전체의 것이라 위에 둔다(사용자 결정).** (2027-01-01)
+  - 까닭: 주제를 열면 다음에 할 것이 바로 보이고, 목차와 장의 내용과 노트는 늘 같은 자리에 있다. 사이드바의 「목차」 보기는 제목 두 줄만 보여 비어 있었고, 본문 안의 목차는 폭을 차지했다. 「목록」 보기 아래에 두는 안은 왼쪽 탭이 길어져 고르지 않았다.
+  - 다시 볼 때: 책 여럿을 한 주제로 묶어야 할 때. 사이드바를 닫고 공부하느라 목차를 자주 다시 열 때.
+  - 출처: 명세 181, 2027-01-01 피드백의 사용자 결정
+  - 바꾼 것: 주제 화면 안의 왼쪽 목차 칸(2026-12-30)
 - **주제 목록은 표가 아니라 긴 블럭이고, 왼쪽 탭에는 「공부」와 「목록」만 둔다(사용자 결정).** (2026-12-30)
   - 까닭: 주제가 많아져도 왼쪽 탭이 길어지지 않고, 설명과 지금 공부하는 장이 목록에서 보인다.
   - 다시 볼 때: 주제가 많아 블럭으로 훑기 어려울 때.
@@ -162,7 +163,7 @@ was: [ext-features/study, ext/study]
 - "Make it a study topic" in the More menu of a concept note names the topic after the concept, and the topic points to that note. The user can also ask an agent in any conversation to make a topic of a concept they got stuck on.
 - A topic opens with its one-line description, progress and the days left until it should be finished. Below, Up next, Reading, To do and Review fold into one line with Collapse. Each device remembers that.
 - Continue goes to the first note not done yet in the chapter being studied.
-- On the left are About this topic, References, Problems and review, and the outline, and on the right is what the user picked. Chapters can be grouped into parts; with two or more parts, only the part being studied is unfolded. On a phone the outline comes first, and a chapter opens its content.
+- Opening a topic shows About this topic, References, Problems and review, and the outline in the Contents view of the left sidebar, and what the user picked in the middle. To go to another topic, switch the sidebar to its list view. Closing the sidebar closes the outline too. Chapters can be grouped into parts; with two or more parts, only the part being studied is unfolded. On a phone the outline comes first, and a chapter opens its content.
 - "Adjust the outline with an agent" is where the user says what to change. The agent's proposal is marked in the outline as Proposed, Edit proposed, Move proposed or Removal proposed, and is saved only with Apply. If the user changed the name, description or outline after the proposal, it is not applied and the user asks for a new one. Asking for a new topic in this conversation leaves the existing topic as it is and brings a draft of the new one. Existing chapters keep their state, days studied and notes.
 - A chapter has a state (not started, reading, done), learning goals, and "Study notes and outputs". Only the beginning of a note shows, and clicking it opens the whole note. A note can be about a concept, a whole chapter or one output, and the user names it. "Write the note" starts a study note under the planned name. A name written in lowercase in the outline takes the capitals used in the topic's chapter titles and learning goals (LSTM, Hopfield). A new study note starts empty, without sections.
 - Study notes open inside Study and do not show in the Knowledge list, map or checks. An agent's edits to its own paragraphs and its new text apply at once; the user's paragraphs change through suggestions. The number being polished shows at the right of the chapter row in the outline. A study note removed from its chapter stays under "Study notes in no chapter" below the outline.
@@ -221,10 +222,11 @@ was: [ext-features/study, ext/study]
   - Revisit when: study notes only pile up without being moved, or moved notes often have to be split into sections again.
   - Source: spec 175
   - Replaces: "Notes from study go into concept notes from the start" (2026-11-04), "There is one study note per concept" (2026-12-29), and the separate sections for notes and outputs in a chapter and the concept note template in new study notes (2026-12-30)
-- **One topic is one file, and the topic screen is fixed, without widgets: the outline on the left and the content on the right. Reading and to-dos belong to the whole topic, so they sit at the top (the user's decision).** (2026-12-30)
-  - Why: The next step shows as soon as a topic opens, and the outline, chapters and notes are always in the same place.
-  - Revisit when: Several books have to be grouped into one topic.
-  - Source: spec 181
+- **One topic is one file, and the topic screen is fixed, without widgets: the outline in the Contents view of the left sidebar and what the user picked in the middle. Reading and to-dos belong to the whole topic, so they sit at the top (the user's decision).** (2027-01-01)
+  - Why: The next step shows as soon as a topic opens, and the outline, chapters and notes are always in the same place. The Contents view of the sidebar showed only two headings, while an outline inside the page took its width. Putting it under the list view was not chosen because the left tabs would grow long.
+  - Revisit when: Several books have to be grouped into one topic, or the user studies with the sidebar closed and keeps reopening it for the outline.
+  - Source: spec 181, the user's decision on feedback of 2027-01-01
+  - Replaces: the outline column on the left of the topic screen (2026-12-30)
 - **The list of topics uses long blocks, not a table, and the left tabs hold only Study and List (the user's decision).** (2026-12-30)
   - Why: The left tabs stay short with many topics, and the list shows the description and the current chapter.
   - Revisit when: There are so many topics that blocks are hard to scan.

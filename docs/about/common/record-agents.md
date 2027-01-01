@@ -40,7 +40,8 @@ was: [project/record-agents]
 - 에이전트가 남긴 메모 · 질문은 그것을 쓴 대화를 기억합니다. 메모를 펼쳐 답하거나 물으면 그 글이 그 대화로 가고, 답은 메모 아래에 달립니다. 메모는 질문으로 바뀌지 않습니다. 「대화 보기」로 그 대화를 엽니다(12/28).
 - 그 대화는 원래 권한 그대로 일합니다. 일하는 중이면 하던 차례에 섞지 않고, 그 차례가 끝난 뒤 글 하나에 한 차례씩 읽습니다. 그동안 기록에 「기다리는 중」이 보입니다.
 - 기록에는 그 글을 읽은 차례의 답만 달립니다. 대화에서 따로 주고받은 말은 적지 않습니다. 멈춤 · 오류로 끝나거나 다른 말과 한꺼번에 답해 가릴 수 없으면, 답 대신 까닭이 달리고 그 기록은 사용자의 차례(「답을 받지 못함」)가 됩니다. 에이전트의 질문에 답한 것도 같아서, 이때는 완료로 접지 않습니다.
-- 앱은 쓴 대화를 스스로 적어 둔 기록으로 확인합니다. 쓴 대화가 이 컴퓨터에 없거나, 앱이 확인할 수 없거나(예전 메모, 쓴 뒤에 글이 바뀐 메모), 적혀 있지 않으면, 메모의 글을 받은 새 대화가 읽기만 하고 답합니다. 에이전트의 질문에 답한 글은 이때 기록에만 남고, 다음에 일하는 에이전트가 읽습니다.
+- 앱은 쓴 대화를 스스로 적어 둔 기록으로 확인합니다. 쓴 대화가 이 컴퓨터에 없거나, 앱이 확인할 수 없거나(예전 메모, 쓴 뒤에 글이 바뀐 메모), 적혀 있지 않으면, 메모의 글을 받은 새 대화가 읽기만 하고 답합니다.
+- 에이전트의 질문 · 지시에 답했는데 쓴 대화가 없으면 그 프로젝트의 주 대화가 답을 받습니다(2027-01-01). 주 대화가 없으면 앱이 만듭니다. 짧은 일은 주 대화가 바로 답하고, 길어질 일은 새 대화로 넘깁니다. 넘긴 뒤에는 새 대화가 그 기록의 대화가 되어, 답도 그 대화가 달고 이어 쓴 글도 그 대화로 바로 갑니다. 주 대화를 둘 수 없는 프로젝트(완료한 프로젝트)면 새 대화가 받습니다. API 키로 답하는 컴퓨터에서는 답이 기록에만 남고, 다음에 일하는 에이전트가 읽습니다.
 ### 목적
 - 메모 한 줄이 허락 없이 노트를 고치거나, 적어 둔 메모마다 에이전트가 답하면 기록을 믿고 쓸 수 없습니다.
 ### 의도
@@ -72,6 +73,11 @@ was: [project/record-agents]
   - 까닭: 새 대화는 메모를 쓴 맥락을 모른다. 질문으로 바꾸면 에이전트가 알린 것이 사용자의 물음처럼 보인다.
   - 다시 볼 때: 메모에 단 짧은 글 때문에 길어진 대화를 다시 여는 비용이 클 때.
   - 출처: 12/28 사용자 피드백
+- **쓴 대화가 없는 질문 · 지시의 답은 주 대화가 받는다. 짧으면 직접 답하고, 길어지면 새 대화로 넘긴다.** (2027-01-01)
+  - 까닭: 기록에만 남은 답은 다음 에이전트가 일할 때까지 아무도 읽지 않는다. 답을 받을 대화가 늘 있어야 「답하기」를 믿고 누른다.
+  - 다시 볼 때: 주 대화가 남의 기록에 답하느라 길어지거나, 넘긴 대화가 너무 많아질 때.
+  - 출처: 2027-01-01 사용자 피드백과 승인
+  - 바꾼 것: 이때 답을 기록에만 남기던 것(2026-12-28)
 
 <!-- en -->
 - A memo with @claude (or @codex, @gemini) in its text goes to that agent. The agent only reads and answers under the memo. A memo that calls an agent goes at once, whatever Settings › Agents › question handling says.
@@ -87,7 +93,8 @@ was: [project/record-agents]
 - A memo or question that an agent left remembers the conversation that wrote it. When the user opens the memo and replies or asks, the text goes to that conversation and the answer hangs under the memo. The memo does not turn into a question. "View conversation" opens that conversation (12/28).
 - That conversation works with the permissions it already had. If it is busy, the text does not join the running turn: the conversation reads it after that turn, one turn for each text. Until then the record shows "Waiting".
 - The record gets only the answer of the turn that read the text. What is said in the conversation itself is not written there. When the turn stops, fails, or answers other messages at the same time so that the answer cannot be told apart, the record gets the reason instead, and the record becomes the user's turn ("No answer came"). The same holds for the user's answer to an agent's question: it does not fold into done then.
-- The app checks which conversation wrote a record against its own notes. When the conversation is not on this computer, or the app cannot confirm it (an older memo, or a memo whose text changed later), or none is named, a new conversation gets the memo's text and answers, reading only. In that case, the user's answer to an agent's question stays in the record, and the next agent that works reads it.
+- The app checks which conversation wrote a record against its own notes. When the conversation is not on this computer, or the app cannot confirm it (an older memo, or a memo whose text changed later), or none is named, a new conversation gets the memo's text and answers, reading only.
+- When the user answers an agent's question or instruction and the conversation that wrote it is gone, the project's main conversation gets the answer (2027-01-01). The app creates the main conversation if there is none. It does short work itself and hands long work to a new conversation. That conversation then holds the record: it writes the answer, and what the user writes there later goes straight to it. In a project that cannot have a main conversation (a project that is done), a new conversation gets the answer. On a computer that answers with an API key, the answer stays in the record, and the next agent that works reads it.
 ### Purpose
 - If one line of memo changes a note without the user's say, or an agent answers every memo the user leaves, the user cannot trust the user's records.
 ### Intent
@@ -119,3 +126,8 @@ was: [project/record-agents]
   - Why: a new conversation does not know the context of the memo. Turned into a question, something an agent reported would look like the user's own question.
   - Revisit when: reopening a long conversation for a short reply costs too much.
   - Source: 12/28 user feedback
+- **The main conversation gets the answer to a question or instruction whose conversation is gone. It answers short work itself and hands long work to a new conversation.** (2027-01-01)
+  - Why: nobody reads an answer that stays only in the record until the next agent works. The user can trust "Reply" only when a conversation always gets the answer.
+  - Revisit when: the main conversation grows long from answering other records, or too many conversations are handed over.
+  - Source: 2027-01-01 user feedback and approval
+  - Replaces: keeping the answer only in the record (2026-12-28)

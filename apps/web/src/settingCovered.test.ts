@@ -29,7 +29,7 @@ const ROWS: Record<string, string[]> = {
   '동시 실행 수': ['chats-at-once'], "AgentLimits.tsx: central ? '자동 압축 기준 ": ['compact-central', 'compact-other'], '격리가 없는 대화의 권한': ['outside-permission'],
   '서버와 맞춤': ['server-sync'], '옛 시작 권한 줄': ['start-free-project', 'start-free-app'], '중앙이 쓸 계정': ['central-account'],
   '대화 알림': ['alert-chats'], '피드백 알림': ['alert-feedback'], '소리': ['alert-sound'], '여러 기기로 쓰기': ['multi-device'], '잠자지 않기': ['stay-awake'],
-  '만드는 형식 줄': ['makeReport', 'makeTable', 'makeFigure', 'makeSlides'], 'SyncSettings.tsx: row.ui': ['sync-publish', 'sync-pull', 'app-update'], '에이전트 이어 가기': ['agent-keeper'], '새 버전으로 바꾸는 간격': ['app-restart'],
+  '만드는 형식 줄': ['makeReport', 'makeTable', 'makeFigure', 'makeSlides'], 'SyncSettings.tsx: row.ui': ['sync-publish', 'sync-pull', 'app-update'], '업데이트 중 작업 유지': ['agent-keeper'], '새 버전으로 바꾸는 간격': ['app-restart'],
   // 화면만 여는 설정
   '에이전트 계정': ['agent-sign-in'], '상태 알리기 스위치': ['agent-tools'], '이 컴퓨터에서 찾음': ['agent-tools'], '앱 개발 격리': ['app-isolation'], '계정 저장소': ['backup'], '개인 저장소': ['personal-repo'],
   '달력 주소': ['outside-accounts'], '구글 캘린더': ['outside-accounts'], '구글 클라이언트': ['outside-accounts'], '설정 동기화': ['outside-accounts'],

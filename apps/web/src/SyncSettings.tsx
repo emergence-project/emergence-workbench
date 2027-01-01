@@ -73,7 +73,7 @@ export function SyncSettings() {
   )
 }
 
-/** 설정 › 앱 기본정보 › 업데이트 카드의 설정 줄 (명세 162, 1/1 시안 A 승인): 새 버전 확인 · 일하는 중에 바꾸는 간격 · 에이전트 이어 가기 */
+/** 설정 › 앱 기본정보 › 업데이트 카드의 설정 줄 (명세 162, 1/1 시안 A 승인): 새 버전 확인 · 일하는 중에 바꾸는 간격 · 업데이트 중 작업 유지 */
 export function UpdateSettings({ card = false }: { /** 업데이트 카드가 없는 앱(설치판 · 예제 모드): 줄만 든 카드를 따로 만든다 */ card?: boolean }) {
   const admin = useAdmin()
   const { s, err, save } = useSyncSettings()
@@ -116,10 +116,10 @@ const KEEPER_NO: Record<NonNullable<SyncSettingsView['keeper']['no']>, () => str
 
 /** 에이전트 백그라운드 실행기의 스위치 (명세 162). 손으로 업데이트해도 앱은 다시 켜지므로 자동 업데이트를 꺼도 고를 수 있다 */
 function KeeperRow({ keeper, onSave }: { keeper: SyncSettingsView['keeper']; onSave(on: boolean): void }) {
-  const name = t('앱이 다시 켜져도 에이전트 이어 가기', 'Keep agents running when the app restarts')
-  return <SetRow ui="에이전트 이어 가기" name={name} desc={t('켜면 그 뒤에 여는 대화부터, 끄면 하던 차례를 마친 뒤부터 적용됩니다.', 'Turning on applies to conversations opened afterwards. Turning off applies after the current turn.')}
+  const name = t('업데이트 중 작업 유지', 'Keep agents working through updates')
+  return <SetRow ui="업데이트 중 작업 유지" name={name} desc={t('앱을 업데이트하거나 다시 시작해도 에이전트가 하던 일을 계속합니다. 켜면 그 뒤에 여는 대화부터, 끄면 하던 차례를 마친 뒤부터 적용됩니다.', 'Agents carry on with what they were doing when you update or restart the app. Turning on applies to conversations opened afterwards. Turning off applies after the current turn.')}
     note={keeper.no && <div className="set-desc muted">{KEEPER_NO[keeper.no]()}</div>}>
-    <Switch on={keeper.on} label={name} disabled={!!keeper.no} ui="에이전트 이어 가기 스위치" onChange={onSave} />
+    <Switch on={keeper.on} label={name} disabled={!!keeper.no} ui="업데이트 중 작업 유지 스위치" onChange={onSave} />
   </SetRow>
 }
 

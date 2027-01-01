@@ -136,7 +136,7 @@ code:
   - 출처: 12/25 사용자 결정
 
 - **작업 목록의 점을 세로선 하나로 잇고 묶음이 바뀌는 곳에서만 작은 점으로 끊는다(2027-01-01에 바꿈: 전에는 시작 전 작업을 「ㄴ」자로 들였다). 그 자리에서 ↑ · ↓로 차례를 바꾼다. 관리하는 대화는 셋까지 보이고 나머지를 접으며, 줄 앞에 대상의 상자 아이콘을 둔다.** (2026-12-26)
-  - 까닭: 함께 진행하는 것과 다음에 할 것을 나눠 본다. 「ㄴ」자로 들인 시작 전 작업은 바로 위의 관계없는 작업에 딸린 것처럼 보였다(사용자의 말 「전혀 관계가 없어보이는데..?」). 그래서 「ㄴ」자는 딸린 것에만 쓴다. 버린 안은 둘이다: 묶음 사이에 가로 구분선을 긋는다, 「시작 전 n」 머리로 따로 묶는다. 관리하는 대화가 많으면 목록이 길어진다. 물어보기는 줄마다 두지 않고 펼친 줄에 둔다.
+  - 까닭: 함께 진행하는 것과 다음에 할 것을 나눠 본다. 「ㄴ」자로 들인 시작 전 작업은 바로 위의 관계없는 작업에 딸린 것처럼 보였다(사용자의 말 「전혀 관계가 없어보이는데..?」). 그래서 「ㄴ」자는 딸린 것에만 쓴다. 「정리 전」도 같은 날 「ㄴ」자로 들였다가(#2400) 같은 까닭으로 왼쪽에 맞췄다. 버린 안은 둘이다: 묶음 사이에 가로 구분선을 긋는다, 「시작 전 n」 머리로 따로 묶는다. 관리하는 대화가 많으면 목록이 길어진다. 물어보기는 줄마다 두지 않고 펼친 줄에 둔다.
   - 다시 볼 때: 접힌 대화 때문에 사용자가 진행을 놓치면
   - 출처: 12/26 사용자 결정
 
@@ -262,7 +262,7 @@ code:
   - Source: 12/25 user decision
 
 - **One line joins the dots of the work list and breaks with a small dot only where the group changes (changed 2027-01-01: work not started used to be indented on a branch). ↑ · ↓ on the row change the order. Managed conversations show up to three rows and fold the rest, with the box icon of their place in front.** (2026-12-26)
-  - Why: the user tells work that runs side by side from what comes next. Work not started, indented on a branch, looked as if it belonged to the unrelated item above it (the user's words, "it does not look related at all"), so a branch is only for what belongs to an item. Two options were dropped: a horizontal line between the groups, and a "Not started n" heading. Many managed conversations made the list long. Ask is in the opened row, not on every row.
+  - Why: the user tells work that runs side by side from what comes next. Work not started, indented on a branch, looked as if it belonged to the unrelated item above it (the user's words, "it does not look related at all"), so a branch is only for what belongs to an item. Not sorted rows were also indented on a branch the same day (#2400) and moved back to the left edge for the same reason. Two options were dropped: a horizontal line between the groups, and a "Not started n" heading. Many managed conversations made the list long. Ask is in the opened row, not on every row.
   - Revisit when: the user misses progress because a conversation is folded
   - Source: 12/26 user decision
 

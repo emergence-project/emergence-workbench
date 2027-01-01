@@ -97,9 +97,10 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-said { display: block; }
 .cb-said + .cb-said { margin-top: var(--sp-1); }
 .cb-title.cb-loose { font-weight: var(--fw-normal); white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-/* 여러 줄인 말의 점과 글자는 첫 줄에 맞춘다: 선이 그 높이로 잇는다 */
-.cb-row:has(> .cb-loose) > .cb-mark { align-self: start; margin-top: calc(var(--cb-at) - 4px); }
-.cb-row:has(> .cb-loose) > .cb-stage { align-self: start; line-height: calc(var(--fs-sm) * 1.5); }
+/* 「정리 전」의 원문은 여러 줄이라 점과 시각을 첫 줄에 맞춘다 (#2400): 선이 그 높이로 잇는다 */
+.cb-row:has(> .cb-loose) { align-items: start; }
+.cb-row:has(> .cb-loose) > .cb-mark { margin-top: calc(var(--cb-at) - var(--sp-1)); }
+.cb-row:has(> .cb-loose) > .cb-stage { line-height: calc(var(--cb-at) * 2); }
 .cb-title.cb-loose.open { display: block; white-space: pre-wrap; }
 .cb-item[draggable='true'] { cursor: grab; }
 .cb-item.lifted { opacity: .25; }
