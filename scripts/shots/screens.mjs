@@ -1148,6 +1148,8 @@ export const PHONE_SCREENS = [
   ['phone-approve', '#/projects/{rid}/tasks', '맡기기 창', ['[data-ui="판단 카드"][data-ui-item^="2026-10-07-five"]', '[data-ui="고쳐서 승인"]']],
   ['phone-project-chats', '#/projects/{rid}/chats', '폰 프로젝트 대화'],
   ['phone-chats', '#/agent', '폰 대화 목록'],
+  // 「중앙」 줄은 처음 말하는 화면이 아니라 있는 중앙 대화를 연다 (2027-01-01 피드백)
+  ['phone-central', '#/agent', '에이전트 답', '[data-ui="중앙 대화 줄"]'],
   ['phone-chat', '#/agent/{done}', '지시 보내기'],
   ['phone-answer', '#/agent/{done}', '에이전트 답'],
   ['phone-chat-find', '#/agent/chats', '대화 찾기'],

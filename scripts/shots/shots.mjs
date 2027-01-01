@@ -211,6 +211,13 @@ try {
   // 피드백을 맡은 예제 대화 (feedback-agent가 연다)
   let feedbackHanded = false, feedbackWaits = false, fbchat = ''
   let central = ''
+  /** 중앙 대화가 아직 없으면(그 화면만 찍을 때) 말 하나로 연다 */
+  const needCentral = async () => {
+    if (central) return
+    const res = await fetch(`${base}api/agent-central/messages`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ text: options.lang === 'en' ? 'Tidy section 2 of the Kempe note' : '켐페 노트 2절 다듬어 줘' }) })
+    central = res.ok ? (await res.json()).chat.id : ''
+    for (let i = 0; central && i < 60; i++) { const c = (await (await fetch(`${base}api/agent-chats/${central}`)).json()).chat; if (c.state === 'idle' || c.state === 'waiting') break; await new Promise((r) => setTimeout(r, 100)) }
+  }
   /** 작업 문서 화면의 작업 id들 (task-docs.mjs) */
   let taskDocs = null
   let dropOutputTask = () => {}
@@ -2015,6 +2022,7 @@ try {
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
       if (name === 'phone-study-draft' && done) await showStudyAsk(phone, name, done, options.lang === 'en')
       if (name === 'phone-study-merge') await showMerge(phone, base)
+      if (name === 'phone-central') await needCentral()
       const refill = name.endsWith('-turns-empty') ? await emptyTurnLists(phone) : name.endsWith('-unread') ? await failTurnLists(phone) : null
       const at = name.startsWith('phone-app-link-') ? await seedAppLink(phone, name, { base, lang: options.lang, root }) : base
       await phone.goto(at + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
@@ -2046,11 +2054,7 @@ try {
   if (options.sample !== 'subjects' && (!only.size || only.has(LAST))) {
     current = LAST
     const json = { 'content-type': 'application/json', 'x-rw-lang': options.lang }
-    if (!central) {
-      const res = await fetch(`${base}api/agent-central/messages`, { method: 'POST', headers: json, body: JSON.stringify({ text: options.lang === 'en' ? 'Tidy section 2 of the Kempe note' : '켐페 노트 2절 다듬어 줘' }) })
-      central = res.ok ? (await res.json()).chat.id : ''
-      for (let i = 0; central && i < 60; i++) { const c = (await (await fetch(`${base}api/agent-chats/${central}`)).json()).chat; if (c.state === 'idle' || c.state === 'waiting') break; await new Promise((r) => setTimeout(r, 100)) }
-    }
+    await needCentral()
     const draft = await (await fetch(`${base}api/agent-central/fresh`)).json()
     const res = await fetch(`${base}api/agent-central/fresh`, { method: 'POST', headers: json, body: JSON.stringify({ from: draft.id, text: draft.text }) })
     if (!res.ok) problems.push(`${LAST}: 중앙을 새로 시작하지 못함 (${res.status})`)

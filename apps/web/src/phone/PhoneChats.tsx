@@ -5,6 +5,7 @@ import { stateOf } from '../agentChatGroups'
 import { toAnswer } from '../agentSeen'
 import { api, APP_RID, CENTRAL_RID, type ChatRow } from '../api'
 import { CHATS_PAGE } from '../AgentChatsPage'
+import { useCentralId } from '../CentralChat'
 import { relativeTime } from '../format'
 import { t } from '../i18n'
 import { OUTPUTS_PAGE } from '../OutputsInbox'
@@ -36,8 +37,10 @@ export function chatGroups(chats: ChatRow[]): ChatGroups {
   return { ask, live, recent: rest.filter((c) => !live.includes(c)) }
 }
 
-function PhoneChats() {
+export function PhoneChats() {
   const query = useChatList()
+  // 중앙 대화가 있으면 그 대화로 (맥의 CentralLine과 같게). CENTRAL_PAGE는 아직 없을 때의 처음 말하는 화면이다
+  const central = useCentralId()
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const { ask, live, recent } = chatGroups(query.data?.chats ?? [])
   const line = (c: ChatRow) => {
@@ -57,7 +60,7 @@ function PhoneChats() {
       {/* 맥의 대화 목록 위에 있는 두 곳: 폰에서도 갈 길을 남긴다 */}
       <PhoneGroup ui="에이전트의 다른 화면">
         <PhoneLine ui="작업물 받은편지함 줄" title={t('작업물 받은편지함', 'Outputs inbox')} sub={t('에이전트가 만든 그림 · 표 · 파일', 'Figures, tables and files made by agents')} onClick={() => go({ page: 'agent', id: OUTPUTS_PAGE })} />
-        {(query.data?.app || query.data?.chats.some((c) => c.rid === CENTRAL_RID)) && <PhoneLine ui="중앙 대화 줄" title={t('중앙', 'Central')} sub={t('여러 프로젝트를 함께 보는 대화', 'The conversation that looks across projects')} onClick={() => go({ page: 'agent', id: CENTRAL_PAGE })} />}
+        {(query.data?.app || query.data?.chats.some((c) => c.rid === CENTRAL_RID)) && <PhoneLine ui="중앙 대화 줄" title={t('중앙', 'Central')} sub={t('여러 프로젝트를 함께 보는 대화', 'The conversation that looks across projects')} onClick={() => go({ page: 'agent', id: central ?? CENTRAL_PAGE })} />}
       </PhoneGroup>
     </main>
   )
