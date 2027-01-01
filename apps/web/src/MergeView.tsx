@@ -27,6 +27,9 @@ import { pillZoom } from './viewZoom'
 type Side = 'now' | 'mine'
 const SIDES: readonly Side[] = ['now', 'mine']
 const SIDE: Record<Side, string> = { now: t('저장본', 'Saved version'), mine: t('내 초안', 'My draft') }
+/** 그 선택이 넣은 쪽들 (넣은 차례) */
+const sidesOf = (pick: string): Side[] => pick.split('+').flatMap((s) => (s === 'now' || s === 'mine' ? [s] : []))
+const varsOf = (vars: Record<string, number>): CSSProperties => vars
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e))
 /** 다른 곳의 저장을 살피는 사이 */
 const LOOK_MS = 15_000
@@ -35,10 +38,10 @@ const LOOK_MS = 15_000
 function stateOf(c: Chunk, pick: Pick): string {
   if (pick === 'edited') return t('직접 수정', 'Edited by hand')
   if (c.kind === 'both') return t('둘 다 같게 수정 · 반영', 'Same change on both sides · included')
-  if (c.kind !== 'clash') return pick === 'none' ? t(`${SIDE[c.kind as Side]} 수정 제외`, `${SIDE[c.kind as Side]} change left out`) : t(`${SIDE[c.kind as Side]} 자동 반영`, `${SIDE[c.kind as Side]} change included`)
+  if (c.kind === 'now' || c.kind === 'mine') return pick === 'none' ? t(`${SIDE[c.kind]} 수정 제외`, `${SIDE[c.kind]} change left out`) : t(`${SIDE[c.kind]} 자동 반영`, `${SIDE[c.kind]} change included`)
   if (pick === 'none') return t('충돌 · 미해결', 'Conflict · unresolved')
   if (pick === 'base') return t('충돌 · 처음 글 유지', 'Conflict · original text kept')
-  return t(`충돌 · ${pick.split('+').map((s) => SIDE[s as Side]).join(' + ')} 반영`, `Conflict · ${pick.split('+').map((s) => SIDE[s as Side]).join(' + ')} included`)
+  return t(`충돌 · ${sidesOf(pick).map((s) => SIDE[s]).join(' + ')} 반영`, `Conflict · ${sidesOf(pick).map((s) => SIDE[s]).join(' + ')} included`)
 }
 
 /** 줄마다 칠할 낱말: 처음 글에서 달라진 것만 */
@@ -68,7 +71,7 @@ const lookOf = (c: Chunk, pick: Pick, side: Side) => c.kind === 'same' ? '' : c.
 
 function Choose({ c, pick, side, both, onPick }: { c: Chunk; pick: Pick; side: Side; both: boolean; onPick(next: Pick): void }) {
   if (c.kind === 'both') return side === 'now' ? <span>{t('둘 다 같게 수정', 'Same change on both sides')}</span> : null
-  if (c.kind !== 'clash' && c.kind !== side) return <span>{t(`${SIDE[c.kind as Side]}만 수정`, `Only the ${SIDE[c.kind as Side].toLowerCase()} changed`)}</span>
+  if ((c.kind === 'now' || c.kind === 'mine') && c.kind !== side) return <span>{t(`${SIDE[c.kind]}만 수정`, `Only the ${SIDE[c.kind].toLowerCase()} changed`)}</span>
   const on = hasSide(pick, side), gone = !c[side].length
   const order = on && pick.includes('+') ? ` ${pick.split('+').indexOf(side) + 1}` : ''
   const name = c.kind === 'clash' ? (gone ? t(`${SIDE[side]}대로 삭제`, `Delete as in ${SIDE[side].toLowerCase()}`) : t(`${SIDE[side]} 반영`, `Include ${SIDE[side].toLowerCase()}`))
@@ -87,7 +90,7 @@ const ChunkRows = memo(function ChunkRows({ c, i, no, pick, at, both, from, head
     return line === undefined ? <div key={side} className={`mg-cell gap side-${side}`} /> : <div key={side} className={cx('mg-cell', `side-${side}`, lookOf(c, pick, side), head?.(line) && 'mg-h')}><span className="mg-no" aria-hidden>{from[side] + k + 1}</span><span className="mg-text">{inked(line, ink?.[side][k] ?? [])}</span></div>
   }
   const rows = Array.from({ length: n }, (_, k) => <div key={k} className="mg-row">{SIDES.map((s) => cell(s, k))}</div>)
-  if (c.kind === 'same') return <div data-chunk={i}>{Array.from({ length: Math.ceil(n / ROWS) }, (_, b) => <div key={b} className="mg-far" style={{ '--n': Math.min(ROWS, n - b * ROWS) } as CSSProperties}>{rows.slice(b * ROWS, (b + 1) * ROWS)}</div>)}</div>
+  if (c.kind === 'same') return <div data-chunk={i}>{Array.from({ length: Math.ceil(n / ROWS) }, (_, b) => <div key={b} className="mg-far" style={varsOf({ '--n': Math.min(ROWS, n - b * ROWS) })}>{rows.slice(b * ROWS, (b + 1) * ROWS)}</div>)}</div>
   return <section data-chunk={i} className={cx('mg-chunk', open && 'open', at && 'at')} data-ui="병합 변경" aria-label={`${t('변경', 'Change')} ${no}: ${stateOf(c, pick)}`}>
     <div className="mg-row mg-head">{SIDES.map((side) => <div key={side} className={cx('mg-cell', `side-${side}`, lookOf(c, pick, side))}>
       <span className="mg-no">{no}</span><Choose c={c} pick={pick} side={side} both={both} onPick={(p) => onPick(i, p, side)} />
@@ -249,7 +252,7 @@ export function MergeView({ file, onSaved, onGone }: { file: MergeFile; onSaved(
       await open()
     } catch (e) { if (live.current) setError(said(e)) } finally { if (live.current) setBusy(false) }
   }
-  return <div className="merge" data-ui="병합 편집기" style={{ '--mg-z': zoom } as CSSProperties}>
+  return <div className="merge" data-ui="병합 편집기" style={varsOf({ '--mg-z': zoom })}>
     <HeadBar zoom={pillZoom(zoom, setZoom)} />
     {stale ? <Banner data-ui="병합 저장본 바뀜"><span>{t('비교하는 사이 저장본이 바뀌었습니다. 다시 비교해도 고른 것과 직접 수정한 글은 남습니다.', 'The saved version changed while you were comparing. Comparing again keeps your choices and edits.')}</span><Button sm onClick={() => void open()}>{t('다시 비교', 'Compare again')}</Button></Banner>
       : told && <Banner data-ui="병합 다시 비교함" onClose={() => setTold(false)}><span>{t('그사이 저장본이 바뀌어 다시 비교했습니다. 오른쪽은 내 초안에 지금까지 고른 것을 더한 글입니다.', 'The saved version changed, so this was compared again. The right side is your draft with the choices you had made.')}</span></Banner>}
