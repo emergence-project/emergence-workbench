@@ -29,6 +29,8 @@ import { registerChatOutside } from './agentChatOutside.js'
 import { byUser, pickOk, registerClaudeAccounts } from './claudeAccounts.js'
 import { keepAccounts } from './appPassword.js'
 import { registerNextAccounts } from './nextAccounts.js'
+import { registerSettingCard } from './agentSettingCard.js'
+import { centralMark } from '../agentSettingCard.js'
 import { NextAccounts } from '../nextAccounts.js'
 import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
 import { claudeLogin } from '../agentAccounts.js'
@@ -155,7 +157,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const made = madeNote(registry.ui, rids.map((r) => { try { return { id: r, formats: ctx.taskWbOf(r).readResearch().outputFormats } } catch { return { id: r } } }))
     return { library: c?.rid === LIBRARY_RID, made, proposals: !!c && c.rid !== LIBRARY_RID && proposalsOn(registry.agents, c.rid), ...(ctx.agentChats?.noteToolsOff(id) ?? { notesOff: true }),...(!debating(id) && keptTools(id, () => fieldTools(wbs(), registry.libraryPath))) }
   }
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app, { [CHAT_TOOL_HEADER]: '1' }), during: async (run) => ctx.agentChats ? ctx.agentChats.duringTool(chat ?? appChat, run) : run(), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), ...(!appChat && (central || chat) && { forms: () => myFormsText(registry.configDir) }), guided: guidedChat(appChat ?? chat, central),
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app, { [CHAT_TOOL_HEADER]: '1', ...(central && centralMark()) }), during: async (run) => ctx.agentChats ? ctx.agentChats.duringTool(chat ?? appChat, run) : run(), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), ...(!appChat && (central || chat) && { forms: () => myFormsText(registry.configDir) }), guided: guidedChat(appChat ?? chat, central),
     wroteRecord: (rid, target, entry) => { const id = chat ?? appChat; if (id) ctx.agentChats?.noteWrote(id, wroteOf(rid, target, entry)) } })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
@@ -567,6 +569,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const costly = registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }), fitted('claude'), relay)
   const codexCostly = registerClaudeAccounts(app, codexAccounts, !!runner, runner ? undefined : codexUsageOf(registry.configDir), () => broadcast({ type: 'agent-accounts', research: null }), fitted('codex'), relay)
   registerNextAccounts(app, next, relay)
+  registerSettingCard(app, chats, ctx, relay)
   ctx.password.costly.set('claude', costly).set('codex', codexCostly)
   for (const a of [accounts, codexAccounts]) keepAccounts(ctx.password, a, () => chats.syncAccounts())
   registerAgentMcp(app, mcpStore, (envs) => chats.toolsChanged(envs), relay)

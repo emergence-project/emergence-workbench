@@ -370,6 +370,12 @@ export const DEFAULT_SCREENS = [
   ['agent-task-short', '#/agent/{done}', '제안한 작업'],
   ['agent-task-edit', '#/agent/{done}', '작업 칸의 물음', ['작업 물음에 답하기']],
   ['agent-task-done', '#/agent/{done}', '작업 제안 카드'],
+  // 설정 제안 카드 (명세 139): 승인 · 돈이 들 수 있는 계정(설정 열기만) · 제안한 뒤 바뀜 · 화면만 여는 설정 · 답한 뒤의 줄 (shots.mjs)
+  ['agent-setting-card', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-cost', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-moved', '#/agent/{done}', '설정 카드 경고', ['설정 승인 버튼']],
+  ['agent-setting-screen', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-done', '#/agent/{done}', '설정 제안 카드'],
   // 에이전트가 옮긴 노트의 줄 (12/28): 바뀐 노트를 펼친 줄과 되돌린 줄 (shots.mjs)
   ['agent-moved', '#/agent/{done}', '옮긴 노트', ['옮기며 바뀐 노트']],
   // 에이전트가 부품으로 조립한 카드 (명세 176): 글 · 작업물의 그림 (shots.mjs)
