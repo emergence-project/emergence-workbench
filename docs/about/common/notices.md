@@ -18,6 +18,7 @@ code:
   - apps/web/src/bannerQueue.ts
   - apps/web/src/noticeCounts.ts
   - apps/web/src/phone/TurnFold.tsx
+  - apps/web/src/phone/TurnReply.tsx
   - apps/web/src/phone/turns.ts
   - apps/web/src/RailProjects.tsx
   - apps/web/src/LibraryRailCounts.tsx
@@ -36,7 +37,7 @@ code:
   - 앱 업데이트, 끝났거나 오류로 멈췄는데 열어 보지 않은 대화, 오류, 새로 추천된 사람, 답이 온 논문 질문.
   - 앱 문서에서 고쳐 합친 잠긴 글(누르면 그 글, [앱 문서](#/about/settings/app-docs), 12/24).
   - 다른 컴퓨터에 새로 생겨 이 컴퓨터로 받을 수 있는 프로젝트(누르면 설정 › 여러 기기로 쓰기 › 다른 컴퓨터의 프로젝트, [시작 카드](#/about/home/start-cards)).
-  - 완료 기록이 200개 넘게 쌓여 보관으로 옮길 것이 있는 프로젝트, 다시 볼 날이 된 실험 · 규칙(누르면 소개 › 실험 · 에이전트 규칙의 그 줄).
+  - 완료 기록이 200개 넘게 쌓여 보관으로 옮길 것이 있는 프로젝트, 다시 볼 날이 된 실험 · 규칙(누르면 소개 › 실험 · 에이전트 규칙의 그 줄. 2026-12-01 결정, #894).
   - 반영을 기다리는 새 버전. 합친 PR이 서버를 바꿔 새 버전을 받아 빌드해 두었지만 앱이 아직 다시 켜지지 않은 동안 한 줄로 있습니다. 일하는 에이전트 대화를 기다리는 중이면 그 수와 늦어도 다시 켜는 시각을 함께 보입니다. 이 줄은 읽어도 · 7일이 지나도 남고, 다시 켜지면 사라집니다. 화면만 바뀐 새 버전은 다시 켜지 않고 바꿔 끼우므로 이 줄이 없습니다.
 - 반영을 기다리는 새 버전 줄의 「지금 다시 켜기」는 설정 › 업데이트의 「지금 다시 시작」과 같은 길입니다. 일하는 대화는 다시 켜진 뒤 이어 갑니다. 저장하지 않은 고침이나 보내지 않은 글이 있으면 다시 켜지 않고 알립니다.
 - 목록은 답할 것이 먼저, 새 소식이 그 아래 새것부터입니다. 소식은 「n개 더 보기」로 그 자리에서 펴고, 답할 것이 많아도 소식이 가려지지 않습니다. 소식이 없으면 소식 구역은 없습니다.
@@ -44,6 +45,9 @@ code:
   - 답을 기다리는 대화가 맨 위이고, 나머지는 종류 차례입니다. 「확인만」은 맨 아래 옅은 줄입니다.
   - 같은 곳 · 같은 종류가 4개부터 한 줄로 접힙니다. 누르면 그 자리에서 펴지고, 펼친 줄을 누르면 그 항목으로 갑니다. 작업은 판정할 첫 주장으로 갑니다. 3개까지는 카드 그대로입니다. 앱 문서는 갈래(승인할 글 · 정할 것 · 확인할 것)마다 따로 접습니다.
   - 맥에서는 카드를 누르면 처리하는 화면으로 갑니다. 카드의 「의견 보내기 · 승인」 같은 단추는 그 자리에서 답합니다.
+  - 「ㄴ」은 답을 받을 대화가 있는 카드에만 있습니다. 글로 묻는 대화와 에이전트의 질문 · 지시는 「ㄴ 답하기」를 누르면 카드 안에 입력란이 열립니다. 허락 · 계획 · 시안이나 앱의 확인 카드를 기다리는 대화는 입력란 대신 「ㄴ 대화에서 … ›」로 그 대화에 갑니다.
+  - 대화 카드의 답에는 그 물음이 첨부로 붙습니다. 주제가 많은 대화에서도 무엇에 답했는지 보입니다. 첨부는 ×로 뺍니다. 입력란을 열면 잘린 물음이 끝까지 보입니다.
+  - 대화가 없는 카드(앱 문서 · 점검 · 저장소 등)에는 「ㄴ」이 없고, 하단줄 오른쪽에 처리하는 화면의 이름이 있습니다.
   - 접어도 펴도 수는 종의 수와 같습니다.
 - 줄마다 곳(프로젝트 · 지식 · 논문 · 작업물 라이브러리 · 네트워킹 · 앱 개발)과 종류(질문 · 지시 · 작업 결과 · 수정 검토 · 흐름 · 대화 · 피드백 · 점검 · 저장소 · 소개 · 업데이트 · 오류 · 추천 · 답 · 보관 · 실험 · 규칙 · 다른 컴퓨터)가 적힙니다. 종류는 처리하러 가는 화면의 이름입니다. 사용자는 곳 하나만 골라 볼 수 있고, 고르는 목록에는 알림이 있는 곳만 그 곳의 답할 것 수와 함께 나옵니다.
 - 줄을 누르면 그 화면으로 가서 처리합니다. 「모두 읽음」은 소식만 읽음으로 바꿉니다. 새 추천 소식을 읽으면 레일 네트워킹의 파란 점도 함께 꺼집니다.
@@ -103,8 +107,6 @@ code:
   - 출처: #828, 결정 「반영 대기 표시」 안 A
 - **3시간 넘게 막힌 자동 업데이트를 답할 것으로 알리고, 그 줄을 답할 것 맨 위에 고정한다.** (2026-12-01)
   - 출처: #884, #889(맨 위 고정, 사용자 결정)
-- **다시 볼 날이 된 실험 · 규칙을 새 소식으로 알린다.** (2026-12-01)
-  - 출처: #894
 - **확인 전인 소개 절을 답할 것에서 빼고, 레일 소개 단추의 옅은 수로만 둔다. 종과 폰은 같은 목록을 센다.** (2026-12-22)
   - 까닭: 소개 절 195개가 연구의 차례 열몇 개를 「99+」로 덮었고, 폰의 수와 달랐다.
   - 다시 볼 때: 소개 확인을 연구의 차례처럼 바로 처리해야 할 일로 볼 때.
@@ -114,6 +116,10 @@ code:
   - 다시 볼 때: 사용자가 「모두 보기」를 찾지 못하거나, 접힌 줄에서 차례를 놓칠 때.
   - 출처: 사용자가 시안 카드에서 고른 안 A
   - 바꾼 것: 종에서 답할 것을 그 자리에서 펴던 「n개 더 보기」(#714), 대화를 맨 아래에 두던 차례(2026-11-30의 종류 차례)
+- **「내 차례」 카드 안에서 바로 답한다. 「ㄴ」은 답을 받을 대화가 있는 카드에만 두고, 대화 카드의 답에는 물음을 첨부한다.** (2027-01-01)
+  - 까닭: 중앙처럼 주제가 많은 대화에서는 무엇에 답하는지 찾기 어렵다. 대화가 없는 카드에 「ㄴ」이 있으면 누가 답을 받는지 알 수 없다.
+  - 다시 볼 때: 사용자가 첨부한 물음을 늘 빼거나, 카드에서 답한 뒤에도 대화를 다시 열어 볼 때.
+  - 출처: 2027-01-01 사용자 피드백과 승인
 
 <!-- en -->
 - There are two kinds of notice. **To answer** (orange) ends only when the user answers or decides, and stays even when read or days old. **News** (blue) leaves the list when the user opens it, presses "Mark all read", or after 7 days. Blue is the color of what is new.
@@ -127,7 +133,7 @@ code:
   - App updates, conversations that finished or stopped on an error and are not opened yet, errors, newly suggested people, and answered paper questions.
   - A locked document edited and merged in App docs (a click opens it, [App docs](#/about/settings/app-docs), 12/24).
   - A new project on another computer that can be downloaded here (a click opens Settings › Use on several devices › Projects on your other computers, [Start card](#/about/home/start-cards)).
-  - A project with more than 200 done records and some ready for the archive, and experiments or rules whose review date has come (a click goes to that row in About › Experiments or Agent rules).
+  - A project with more than 200 done records and some ready for the archive, and experiments or rules whose review date has come (a click goes to that row in About › Experiments or Agent rules; decided 2026-12-01, #894).
   - A new version that waits to be applied. While a merged PR that changes the server has been pulled and built but the app has not restarted yet, it is one line. While it waits for working agent conversations, the line also shows how many and the latest restart time. This line stays even when read or older than 7 days, and goes away when the app restarts. A new version that changes only screens is swapped in without a restart, so it has no such line.
 - "Restart now" on the waiting-version line is the same path as "Restart now" in Settings › Update. Working conversations resume after the restart. With unsaved edits or unsent text, the app does not restart and tells the user so.
 - The list shows To answer first, then the news below it, newest first. News opens in place with "Show n more", and it is never hidden behind a long list to answer. With no news there is no news section.
@@ -135,6 +141,9 @@ code:
   - Conversations that wait for an answer come first, and the rest stay in order of kind. Review-only items are pale rows at the bottom.
   - From four items of the same kind in the same place, they fold into one row. A click unfolds it in place, and a click on an unfolded row goes to that item. A task opens at its first claim to judge. Up to three stay as cards. App docs fold by group (To approve · To decide · To check).
   - On the Mac a click on a card goes to the screen where the user handles it. Buttons on a card, such as Send comment and Approve, still answer in place.
+  - Only a card with a conversation to receive the answer has the elbow line under it. On a conversation that asks in text, and on an agent's question or instruction, "Reply" on that line opens an input inside the card. A conversation that waits for a permission, a plan, a mockup or a confirm card of the app has a line that goes to the conversation instead.
+  - The answer on a conversation card carries the question as an attachment, so a conversation with many topics shows what was answered. × removes it. Opening the input shows the whole question when the card had cut it.
+  - A card without a conversation (app docs, checks, repositories and so on) has no such line. The right end of its bottom row names the screen where the user handles it.
   - Folded or not, the count equals the bell's count.
 - Each line names its place (a project, the Knowledge, Paper or Output library, Networking, App fixes) and its kind (Question, Instruction, Task result, Edit review, Flow, Conversation, Feedback, Check, Repository, About, Update, Error, Suggestion, Answer, Archive, Experiment, Rule, Other computer). The kind is the name of the screen where the user handles it. The user can narrow the list to one place; the choices show only places with notices, with their count to answer.
 - A click on a line goes to that screen, and the user handles it there. "Mark all read" marks only news as read. Reading the suggestion news also clears the blue dot on Networking on the rail.
@@ -194,8 +203,6 @@ code:
   - Source: #828, decision "showing what waits to apply", option A
 - **An automatic update blocked for over 3 hours is a thing to answer, and its line stays pinned at the top of To answer.** (2026-12-01)
   - Source: #884, #889 (pinned at the top, the user's decision)
-- **Experiments and rules whose review date has come are news.** (2026-12-01)
-  - Source: #894
 - **About sections not reviewed leave To answer and show only as a pale count on the rail's About button. The bell and the phone count the same list.** (2026-12-22)
   - Why: 195 About sections hid the dozen or so research turns behind "99+", and the count differed from the phone's.
   - Revisit when: reviewing the About becomes something to handle at once, like a research turn.
@@ -205,3 +212,7 @@ code:
   - Revisit when: the user does not find "See all", or misses a turn inside a folded row.
   - Source: option A, which the user picked on the mockup card
   - Replaces: "Show n more", which unfolded things to answer inside the bell (#714), and conversations at the bottom of the list (order of kind, 2026-11-30)
+- **The user answers right inside a Your turn card. Only a card with a conversation to receive the answer has the elbow line, and the answer on a conversation card carries the question.** (2027-01-01)
+  - Why: in a conversation with many topics, such as Central, it is hard to find what an answer belongs to. An elbow line on a card without a conversation would not say who gets the answer.
+  - Revisit when: the user always removes the attached question, or still opens the conversation after answering on the card.
+  - Source: 2027-01-01 user feedback and approval
