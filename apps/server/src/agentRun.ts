@@ -5,7 +5,7 @@ import type { Limits } from './agentLimits.js'
 import type { JobPatch } from './agentJobs.js'
 import type { UUID } from 'node:crypto'
 import type { ChatFolders, Wall } from './envFolders.js'
-import type { Keeper } from './agentKeeper.js'
+import type { Keeper, Stuck } from './agentKeeper.js'
 import type { KeepState, Shape } from './agentKeep.js'
 
 /** note = 허락한 호출이 끝난 뒤 에이전트에게 건넬 말 (Claude 대화만, agentRunner.ts allowedHook) */
@@ -17,12 +17,14 @@ export type ToolDecision = { allow: true; note?: string; input?: Record<string, 
  * guide = 받는 지침의 글 (새 버전과 견준다). opened = 붙었다: 그 백그라운드 실행기, 연 때의 모양, 적어 둘 실행기의 상태
  */
 /** 붙은 백그라운드 실행기에서 대화 쪽이 쓰는 것 */
-/** caught = 다시 붙었을 때, 꺼진 사이의 사건을 대화가 다 처리했다. 그 전에는 무엇이 도는지 모른다 */
-export type Kept = Pick<Keeper, 'id' | 'ack' | 'restBase' | 'detach'> & { caught?: Promise<void> }
+/** caught = 다시 붙었을 때, 꺼진 사이의 사건을 대화가 다 처리했다. 그 전에는 무엇이 도는지 모른다. old = 옛 버전의 실행기다: 하던 일이 끝나면 새로 연다 */
+export type Kept = Pick<Keeper, 'id' | 'ack' | 'restBase' | 'detach' | 'old'> & { caught?: Promise<void> }
 export interface KeeperUse {
   root: string; guide: string
   attach?: { id: string; from: number; part?: number; state?: KeepState; jobs: { id: string; tool?: string }[] }
   opened: (k: Kept, shape: Shape, state: () => KeepState, from?: number) => void
+  /** 다시 붙으려는 실행기가 살아 있는데 답하지 않아 기다린다(true) · 기다려도 붙을 수 없다(true와 까닭) · 기다리다 붙었다(false) (agentKeeper.ts attachKeeper) */
+  waiting?: (on: boolean, stuck?: Stuck) => void
   /** 지금 상태를 대화 파일에 적는다: 요청을 보내기 앞에 */
   save: () => void
 }

@@ -1522,6 +1522,7 @@ try {
     if (ACCOUNT_SYNC.has(name)) await showAccountSync(page).catch(() => problems.push(`${name}: 메모 줄까지 내리지 못함`))
     // 기기의 에이전트 (12/14): 위 계정 표가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
     if (name === 'settings-acp-agents') await page.locator('[data-ui="에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="기기의 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 기기의 에이전트까지 내리지 못함`))
+    if (name === 'settings-update-blocked') await page.locator('[data-ui="앱 업데이트"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 업데이트 카드까지 내리지 못함`))
     if (name === 'feedback-wait') await page.locator('[data-ui="합치기 요청"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 합치기 요청 단추까지 내리지 못함`))
     if (name === 'feedback-partly-done') await page.locator('[data-ui="통과한 조건 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 통과한 조건 승인까지 내리지 못함`))
     if (name === 'feedback-user-check') await page.locator('.fbp-foot [data-ui="처리 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 확인 · 닫기까지 내리지 못함`))

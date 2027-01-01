@@ -122,8 +122,15 @@ export abstract class AgentChatsBase {
     return true
   }
 
+  /** 다시 붙기를 기다리느라 도는 것으로 둔 쉬던 대화를 되돌린다 (agentChatsJoin.ts joinWait) */
+  protected joinBack(c: Stored): void {
+    if (c.joinFrom && LIVE.has(c.state)) c.state = c.joinFrom
+    delete c.joinFrom
+  }
+
   /** 앱과 함께(또는 새 벽으로 다시 열려고) 에이전트가 끝난 대화를 정리한다: 줄을 다시 세우거나, 저절로 이어 갈 대화로 적거나, 멈춤으로 둔다 */
   protected settleRestarted(c: Stored): void {
+    this.joinBack(c)
     delete c.live
     delete c.tasks
     delete c.compacting
@@ -213,6 +220,9 @@ export abstract class AgentChatsBase {
     if (s.idle) clearTimeout(s.idle)
     s.idle = undefined
     s.inbox.close()
+    const join = s.joining
+    delete s.joining
+    join?.()
   }
 
   /** 쉬는 에이전트를 IDLE_MS 뒤에 닫는다. 뒤에서 명령이 돌면 끝날 때까지 열어 둔다 */
@@ -405,8 +415,10 @@ export abstract class AgentChatsBase {
   }
 
   protected counted(): Stored[] {
-    return [...this.chats.values()].filter((c) => (c.state === 'running' || c.state === 'waiting') && !this.unlimited(c) && !feedbackRests(c))
+    return [...this.chats.values()].filter((c) => (c.state === 'running' || c.state === 'waiting') && !this.joinShown(c) && !this.unlimited(c) && !feedbackRests(c))
   }
+  /** 차례는 돌지 않는데 「멈춤」을 누를 수 있게 도는 것으로만 보이는 대화 (agentChatsJoin.ts): 붙기를 기다리는 쉬던 대화, 기다려도 붙을 수 없는 대화 */
+  protected joinShown(c: Stored): boolean { return !!c.joinFrom || !!this.sessions.get(c.id)?.stuck }
 
   /** 차례를 시작한 때 (막 시작한 대화는 아직 덜 쓴 것으로 보고 appMemory.ts의 PER_CHAT_GB · CHAT_CPUS를 미리 뺀다) */
   protected readonly startedAt = new Map<string, number>()

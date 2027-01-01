@@ -23,7 +23,7 @@ import { askBase, askMetaOf, matchOf } from './agentAskRestore.js'
 import { ownOutputs } from './agentOwnOutput.js'
 import { foldersAt, WallError, walls, type Wall } from './envFolders.js'
 import { codexEdited, codexSession } from './agentChatsFolders.js'
-import { AgentChatsTurns } from './agentChatsTurns.js'
+import { AgentChatsJoin } from './agentChatsJoin.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { GhLimited } from './ghRest.js'
 import { RISK_KEY } from './highRisk.js'
@@ -37,7 +37,7 @@ import { editOf, commandEdits, fileEditOf, noteConcept, todosOf } from './agentI
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
 import { type Answer, CLOSING, keptPlan, LIVE, MAX_TEXT, RENEW, type Session, type Stored, keyOf, now, STALE_MS } from './agentChatsBase.js'
 import { changeOf, COUNTED, type Keep, KEEP_STEADY_MS } from './agentKeep.js'
-import { dropKeeper, sweepKeepers } from './agentKeeper.js'
+import { dropKeeper, type Stuck, sweepKeepers } from './agentKeeper.js'
 import { SELF_TURN } from './agentOriginAsks.js'
 import { limitLeft } from './agentMockupAsk.js'
 import { COMMAND_TOOLS } from './agentInterrupted.js'
@@ -49,7 +49,7 @@ import { sandboxReady } from './agentIsolation.js'
 import type { GuideKind } from './agentGuide.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
-export abstract class AgentChatsRun extends AgentChatsTurns {
+export abstract class AgentChatsRun extends AgentChatsJoin {
   /** 새 버전으로 연 에이전트가 벽 때문에 닫혔다: 같은 세션을 새로 연다 (agentChatsResume.ts) */
   protected abstract resumeCut(): number
   /** 앱이 켜진 뒤의 이어 가기(resumeRestarted)가 지나갔다 */
@@ -92,7 +92,8 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
     if (!again) prompt = this.takeTrustNote(c, prompt)
     this.sessions.set(c.id, session)
     abort.signal.addEventListener('abort', () => this.close(session), { once: true })
-    if (!again) { c.state = 'running'; c.planOk = false; if (c.keep && this.deps.keeper) dropKeeper(this.deps.keeper.root, c.keep.id); delete c.keep }
+    if (again) this.joinStart(session, abort)
+    if (!again) { c.state = 'running'; c.planOk = false; delete c.joinFrom; this.joinLine(c, false); if (c.keep && this.deps.keeper) dropKeeper(this.deps.keeper.root, c.keep.id); delete c.keep }
     c.live = true
     if (!again) this.touch(c)
     let ended: 'idle' | 'stopped' | 'error' = 'idle'
@@ -118,8 +119,10 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
       if (minutes) arm(minutes * 60_000)
     }
     if (!again) turnStart()
-    else if (minutes && LIVE.has(c.state)) {
-      since = again.since
+    else since = again.since
+    /** 다시 붙은 뒤에 한도를 이어 센다 */
+    const limitAgain = () => {
+      if (!minutes || !LIVE.has(c.state)) return
       const left = limitLeft(c.items, since, Date.now(), minutes * 60_000)
       arm(left === 'wait' ? minutes * 60_000 : Math.max(left, 1))
     }
@@ -149,7 +152,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
       if (LIVE.has(c.state)) abort.abort(RENEW)
       else this.close(session)
     }
-    let attached = false, rested = false
+    let attached = false, rested = false, ready = false // ready = 실행기가 입력을 받을 수 있다
     /** 새로 열려고 끊는 사이에 차례가 이미 끝났으면 멈춘 것이 아니다 */
     const halted = () => (abort.signal.reason === RENEW && !LIVE.has(c.state) ? 'idle' : 'stopped')
     try {
@@ -374,21 +377,26 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
       const keeper: RunInput['keeper'] = box && (again || box.on()) ? {
         root: box.root, guide: JSON.stringify(guide),
         ...(again && { attach: { id: again.id, from: again.n, ...(again.part && { part: again.part }), jobs: (c.jobs ?? []).filter((j) => j.state === 'running'), ...(again.state && { state: again.state }) } }),
-        save: () => this.write(c),
+        save: () => this.write(c), ...(again && { waiting: (on: boolean, stuck?: Stuck) => this.joinWait(c, again, on, stuck) }),
         opened: (k, shape, state, from = 0) => {
           attached = true
+          delete session.joining
           if (!again) c.keep = { id: k.id, n: from, key: session.key, write: opened.write, mode: opened.mode, at: now(), shape, since, touched: [] }
           session.keeper = {
             leave: () => { session.left = true; if (c.keep) delete c.keep.tries; this.write(c); k.detach(!!box.quits?.()) },
             now: () => ({ since, touched: [...touched], calls: [...running.keys()], state: state(), ...(session.given && { given: session.given }), ...(session.said && { said: session.said }) }),
             ack: (n) => k.ack(n), rest: () => k.restBase(),
           }
-          this.write(c)
-          if (!again) return
+          if (!again) { this.write(c); return }
+          // 붙기를 기다린 시간은 한도에 세지 않는다: 계산은 시간 한도로 끊지 않는다 (명세 162), 세면 붙자마자 끊긴다
+          if (again.waitFrom !== undefined) { since += Date.now() - again.waitFrom; delete again.waitFrom }
+          this.joinDone(c)
           setTimeout(() => { if (c.keep === again && !session.left) { delete again.tries; this.write(c) } }, KEEP_STEADY_MS).unref()
           const change = changeOf(again.shape, shape, Date.parse(again.at))
-          if (change === 'now') { session.renew = renewIfQuiet; behind = !!k.caught; if (behind) void k.caught!.then(() => { behind = false; renewIfQuiet() }); else renewIfQuiet() } else if (change || !box.on()) session.stale = true
+          if (change === 'now') { session.renew = renewIfQuiet; behind = !!k.caught; if (behind) void k.caught!.then(() => { behind = false; renewIfQuiet() }); else renewIfQuiet() } else if (change || !box.on() || k.old) session.stale = true
+          limitAgain()
           if (!abort.signal.aborted && !LIVE.has(c.state)) this.idleLater(c, session, session.stale && this.settled(c) ? STALE_MS : undefined)
+          if (ready) this.joinDeliver(c, session)
         },
       } : undefined
       const place = c.parent ? { cwd: p.repo, server: this.deps.server?.(), account: accountNameOf(this.deps.accounts, c), shotsPort: env.SHOTS_PORT, computer: os.hostname().replace(/\.local$/i, '') } : undefined
@@ -417,7 +425,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
         signal: abort.signal,
         inbox,
         ...(c.sessionId && c.resumeAt && { resumeAt: c.resumeAt }),
-        control: (x) => { session.interrupt = x.interrupt; session.unread = x.unread; session.later = x.later; session.stopTask = x.stopTask },
+        control: (x) => { session.interrupt = x.interrupt; session.unread = x.unread; session.later = x.later; session.stopTask = x.stopTask; ready = true; if (again && attached) this.joinDeliver(c, session) },
       }
       for await (const e of this.runnerFor(c)(input)) {
         if (session.left) break // 앱이 닫힌다: 여기부터는 다시 켜진 앱이 받는다
@@ -502,7 +510,14 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
         this.close(session); this.aborts.delete(c.id); this.sessions.delete(c.id)
         return // 대화는 도는 그대로 파일에 남는다
       }
-      if (again && !attached) { dropKeeper(this.deps.keeper!.root, again.id); this.reopen(c, session); return }
+      if (again && !attached) {
+        this.joinLine(c, false)
+        dropKeeper(this.deps.keeper!.root, again.id)
+        // 붙기 전에 멈췄으면(사용자 · 중앙) 아래에서 여느 멈춤처럼 마친다: 저절로 이어 가지 않게
+        if (!abort.signal.aborted || abort.signal.reason === RENEW) { this.reopen(c, session); return }
+        delete c.joinFrom
+        if (again.state?.stamped) session.unread ??= () => again.state!.sent.map((x) => x.turn).filter((x) => x.prompt)
+      }
       if (abort.signal.reason === RENEW && LIVE.has(c.state) && c.state !== 'queued') { this.orderly.add(c.id); this.reopen(c, session); return }
       delete c.keep
       if (overtime) c.items.push({ kind: 'error', at: now(), text: t(`한 차례 한도 ${minutes}분을 넘어 멈췄습니다. 이어서 지시하면 다시 시작합니다`, `Stopped after the ${minutes}-minute limit. Send a message to continue`) })
@@ -556,6 +571,8 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
     if (left.length) c.pending = [...left, ...(c.pending ?? [])]
     this.settleRestarted(c)
     this.touch(c)
+    // 쉬던 대화: 저절로 이어 갈 차례는 없지만, 붙기를 기다리며 보낸 말은 새로 연 에이전트가 읽는다
+    if (c.state === 'idle' && c.pending?.length && !c.archived && !this.closing) { this.finish(c, 'idle'); return }
     if (this.resumed) this.resumeCut() // 앱이 막 켜졌으면 곧 올 resumeRestarted가 앞일(넘기던 대화 되돌리기 등)을 마친 뒤 함께 이어 간다
   }
   /** 이 호출로 띄워 아직 답하지 않은 카드: 앱이 다시 켜진 뒤 같은 물음이 다시 오면 새로 띄우지 않고 그 카드에 잇는다 */

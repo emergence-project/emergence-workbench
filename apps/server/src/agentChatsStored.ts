@@ -33,6 +33,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 중앙의 하위 대화: 마지막 차례를 누가 시작했나 (agentKidTurn.ts). 없으면 모르는 것이라 그 끝은 중앙을 깨운다 */ turnFrom?: import('./agentKidTurn.js').TurnFrom | undefined
   /** 사용자가 「지금 검수」로 연 검수 대화 (12/27, plugins/proposals). 화면과 다른 컴퓨터에는 보내지 않는다 */ screenBy?: 'user'
   /** 앱이 다시 켜져도 도는 에이전트 (명세 162, agentKeep.ts). 에이전트가 열려 있는 동안만 있다 */ keep?: Keep
+  /** 다시 붙기를 기다리는 동안은 쉬던 대화도 도는 것으로 둔다(「멈춤」을 누를 수 있게): 붙거나 그만두면 돌아갈 상태 (agentChatsJoin.ts) */ joinFrom?: Chat['state']
   /** 공부 주제를 정하거나 조율하는 중인 대화 (명세 181 PR 2, agentStudyCard.ts). 안에 답하거나 그만두면 지운다 */ study?: import('./agentStudyCard.js').StudyMark
   sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
   /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 task_convert로 옮긴다 */ converts?: string[]
@@ -156,6 +157,10 @@ export interface Session {
    * left = 떨어졌다: 그 뒤의 사건과 마무리는 대화를 바꾸지 않는다. renew = 새 버전의 벽이 다르다: 새 허락 없이, 도는 명령이 끝나면 닫고 새로 연다
    */
   keeper?: { leave(): void; now(): Partial<Keep>; ack(n: number): void; rest(): void }; left?: true; renew?: () => void
+  /** 다시 붙는 중 (agentChatsJoin.ts): 아직 붙지 않았다. 보낸 말은 붙은 뒤에 넘긴다. 부르면 붙기를 그만둔다 */
+  joining?: () => void
+  /** 기다려도 붙을 수 없다: 「멈춤」을 누를 수 있게 도는 것으로 보일 뿐이라, 동시 실행 자리와 다시 켜기의 「일하는 대화」로 세지 않는다 */
+  stuck?: true
   /** 이번 차례에 넘긴 글과 주 에이전트의 마지막 글: 기록에 단 글의 답을 그 글을 읽은 차례에서만 고른다 (agentOriginAsks.ts) */
   given?: string[]; said?: string
 }
