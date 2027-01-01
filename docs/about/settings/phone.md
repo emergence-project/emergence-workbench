@@ -12,13 +12,17 @@ goal:
 summary:
   ko: 이 컴퓨터의 앱을 폰 · 아이패드 브라우저로 엽니다. Tailscale(내 기기끼리만 이어 주는 사설망)을 쓰므로 바깥 인터넷에는 열리지 않고, 집 밖에서도 됩니다. 폰에서는 읽기, 피드백 답, 기록 메모, 에이전트 대화를 하고, 첫 화면은 답할 것 · 오늘 · 메모 · 소식을 모은 홈입니다.
   en: Opens this computer's app in the browser of the user's phone or iPad. It uses Tailscale (a private network that joins only the user's own devices), so it is not open to the outside internet, and it works away from home too. On the phone the user reads, answers feedback, writes record memos and talks with agents, and the first screen is a home with what to answer, today, memos and news.
-code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src/routes/phone.ts, apps/server/src/hostGuard.ts, apps/web/src/phone/PhoneTabs.tsx, apps/web/src/phone/PhoneTurns.tsx, apps/web/src/phone/TurnFold.tsx, apps/web/src/phone/opens.ts, apps/web/src/phone/PhoneProjects.tsx, apps/web/src/phone/PhoneChats.tsx, apps/web/src/phone/PhoneHome.tsx, apps/web/src/phone/PhoneBar.tsx, apps/web/src/phone/PhoneManage.tsx, apps/web/src/FeedbackPhone.tsx, apps/web/src/phone/PhoneShelves.tsx, apps/web/src/phone/MakeSheet.tsx, apps/web/src/phone/screen.ts, apps/web/src/phone/lines.tsx, apps/web/src/api/phone.ts, apps/web/src/phone/Sheet.tsx, apps/web/src/phone/turns.ts, apps/web/src/phoneLayout.ts, apps/web/src/phoneStart.ts, apps/web/src/phoneKeyboard.ts, apps/web/src/api/events.ts]
+code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/src/phone.ts, apps/server/src/phoneUnlock.ts, apps/server/src/phoneKeys.ts, apps/server/src/phoneLockPage.ts, apps/server/src/routes/phone.ts, apps/server/src/hostGuard.ts, apps/web/src/phone/PhoneTabs.tsx, apps/web/src/phone/PhoneTurns.tsx, apps/web/src/phone/TurnFold.tsx, apps/web/src/phone/opens.ts, apps/web/src/phone/PhoneProjects.tsx, apps/web/src/phone/PhoneChats.tsx, apps/web/src/phone/PhoneHome.tsx, apps/web/src/phone/PhoneBar.tsx, apps/web/src/phone/PhoneManage.tsx, apps/web/src/FeedbackPhone.tsx, apps/web/src/phone/PhoneShelves.tsx, apps/web/src/phone/MakeSheet.tsx, apps/web/src/phone/screen.ts, apps/web/src/phone/lines.tsx, apps/web/src/api/phone.ts, apps/web/src/phone/Sheet.tsx, apps/web/src/phone/turns.ts, apps/web/src/phoneLayout.ts, apps/web/src/phoneStart.ts, apps/web/src/phoneKeyboard.ts, apps/web/src/api/events.ts]
 ---
 <!-- ko -->
 - 폰에서 보기는 설정 › 여러 기기로 쓰기의 한 절이고, 여러 기기로 쓰기가 켜져 있을 때만 보입니다.
 - **폰에서 보기** 스위치를 켜면 맥이 `tailscale serve`로 이 앱을 `https://<맥 이름>.<tailnet>.ts.net`에 걸고, 그 주소 · 복사 · QR을 보입니다. 폰에 Tailscale 앱을 깔고 같은 계정으로 로그인한 뒤 QR을 찍으면 열리고, 「홈 화면에 추가」로 앱처럼 둡니다.
 - 서버는 그대로 맥 안 주소에서만 받고, Tailscale이 전해 준 요청 가운데 이 컴퓨터와 같은 계정에서 온 것만 받습니다.
-- QR에는 한 번만, 10분 동안 쓸 수 있는 번호가 들어 있습니다. 폰마다 처음 한 번 QR로 열면 그 폰이 앱의 열쇠를 받아, 그 뒤로는 주소로 열립니다. 다른 폰은 「새 QR 만들기」를 누르고 찍습니다. 열쇠는 [앱으로 열기](#/about/settings/desktop-app)에 있습니다.
+- QR에는 한 번만, 10분 동안 쓸 수 있는 번호가 들어 있습니다. 폰마다 처음 한 번 QR로 열면 그 폰이 자기만의 열쇠를 받아, 그 뒤로는 주소로 열립니다. 다른 폰은 「새 QR 만들기」를 누르고 찍습니다. 열쇠는 [앱으로 열기](#/about/settings/desktop-app)에 있습니다.
+- **폰에 열쇠가 없으면** 「이 폰을 앱과 연결하세요」가 보입니다. 「지문으로 열기」나 「앱 비밀번호로 열기」 가운데 하나만 맞으면 열립니다. 등록한 지문이 없으면 비밀번호 칸이 바로 보이고, 앱 비밀번호도 정하지 않았으면 QR로만 엽니다. 이 화면은 열쇠가 있는 요청만 받을 때 보입니다.
+  - **지문**: QR이나 비밀번호로 연 폰에 한 번 「다음부터 지문으로 열까요?」가 뜨고, 앱 비밀번호를 넣으면 등록됩니다. 「나중에」를 눌렀으면 그 폰의 「등록한 지문」에서 등록합니다. 지문은 폰 밖으로 나가지 않고, 앱은 공개 열쇠만 둡니다. 폰의 얼굴 인식이나 화면 잠금도 같은 자리에 쓰입니다.
+  - **앱 비밀번호**: 다섯 번 틀리면 1분, 그 뒤로 틀릴 때마다 2 · 4 · 8 · 10분을 기다립니다. 앱을 다시 켜도 이어집니다. 설정의 창에서 틀린 횟수와 따로 세므로, 여기서 막혀도 지문과 설정은 그대로 됩니다.
+- **연결된 폰**은 이어진 기기를 하나씩 보입니다. 「연결 끊기」를 누르면 그 기기만 바로 잠깁니다. 다른 컴퓨터가 폰 주소로 연 화면도 여기에 있습니다. **등록한 지문**의 「제거」를 누르면 그 지문으로는 열지 못합니다. 잃어버린 폰은 둘 다 합니다.
 - 맥에 Tailscale이 없거나 꺼져 있으면 그렇다고 알리고 받을 곳을 가리킵니다. 처음 한 번 tailnet에서 HTTPS를 허락해야 하면 그 쪽으로 가는 링크를 보입니다. 맥이 잠자면 폰에서도 열리지 않으니 늘 켜 두는 컴퓨터에서 켭니다. 켜져 있는 동안 앱이 맥의 자동 잠자기를 막고, 설정에서 끌 수 있습니다([여러 기기로 쓰기](#/about/procedures/several-devices), 12/29).
 - 맥을 켤 때 Tailscale이 앱보다 늦게 켜져도 됩니다. 앱이 Tailscale이 준비될 때까지 다시 확인하고(처음 5초 뒤, 길어도 1분마다), 준비되면 폰에서 열립니다.
 - 폰에서는 읽기, 답하기, 기록 메모, 에이전트 대화를 합니다. 폰 폭(600px 아래)에서는 아래에 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부)이 있습니다. 폰을 가로로 눕혀도 같은 폰 화면입니다. 태블릿은 맥과 같은 화면입니다.
@@ -54,6 +58,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 ### 중단 조건
 - 사용자가 폰에서 앱을 열 일이 없다고 판단할 때.
 ### 지킬 것
+- 폰에는 앱의 열쇠를 주지 않습니다. 폰마다 다른 열쇠를 주고, 지문의 등록에는 앱 비밀번호를 묻습니다.
 - 바깥 인터넷에는 열지 않습니다. 서버는 맥 안 주소에서만 받고, Tailscale이 전한 요청 가운데 같은 계정에서 온 것만 받습니다.
 - 폰에서 보기는 여러 기기로 쓰기가 켜져 있을 때만 보입니다.
 - 「홈」 탭의 수는 연구에서 결정이 필요한 것만 셉니다. 앱 자체의 일은 하단바와 ⚙에 수로 보이지 않습니다.
@@ -78,11 +83,20 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - 출처: 사용자가 승인한 폰 화면 시안
   - 바꾼 것: 탭 넷과 첫 화면 「내 차례」(#342, 2026-10-31), 떠 있는 ＋ 메모(2026-12-22)
 
+- **열쇠가 없는 폰은 지문으로 열고, 지문을 못 쓰면 앱 비밀번호로 연다. 폰마다 다른 열쇠를 주어 하나씩 끊는다.** (2027-01-01)
+  - 까닭: 열쇠를 잃을 때마다 컴퓨터 앞에서 QR을 찍어야 했고, 모든 폰이 같은 열쇠를 써서 잃어버린 폰만 끊을 수 없었다.
+  - 다시 볼 때: 지문이 자주 듣지 않아 비밀번호를 거의 늘 넣을 때.
+  - 출처: 명세 187, 사용자 결정 「지문과 앱 비밀번호로 하자」
+
 <!-- en -->
 - On your phone is a section of Settings › Use on several devices and shows only while Use on several devices is on.
 - Turning the **On your phone** switch on makes the Mac publish this app at `https://<mac name>.<tailnet>.ts.net` with `tailscale serve`, and shows that address, Copy and a QR code. Install the Tailscale app on the phone, sign in with the same account and scan the QR code to open it; "Add to Home Screen" keeps it like an app.
 - The server still listens only on the Mac's own address, and of the requests Tailscale passes on, it accepts only those from the same account as this computer.
-- The QR code holds a code that works once, within 10 minutes. Opening it once on each phone gives that phone the app key, and after that the address opens by itself. For another phone, press "Make a new QR code" and scan it. The key is described in [Open as an app](#/about/settings/desktop-app).
+- The QR code holds a code that works once, within 10 minutes. Opening it once on each phone gives that phone a key of its own, and after that the address opens by itself. For another phone, press "Make a new QR code" and scan it. The key is described in [Open as an app](#/about/settings/desktop-app).
+- **When the phone has no key**, it shows "Connect this phone to the app". Either "Open with fingerprint" or "Open with the app password" opens it; one is enough. With no fingerprint registered the password field shows at once, and with no app password set either, only the QR code opens it. This screen shows only while the app accepts requests with a key alone.
+  - **Fingerprint**: a phone opened with the QR code or the password asks once "Open with your fingerprint from now on?", and entering the app password registers it. After "Later", register it under "Registered fingerprints" on that phone. The fingerprint never leaves the phone; the app keeps only a public key. The phone's face unlock or screen lock works in the same place.
+  - **App password**: after five wrong tries you wait 1 minute, then 2, 4, 8 and 10 minutes with each further wrong try, also across app restarts. These tries are counted apart from those in Settings, so a wait here leaves the fingerprint and Settings working.
+- **Connected phones** lists each connected device. "Disconnect" locks that device alone, at once. A screen another computer opened at the phone address is listed too. "Remove" under **Registered fingerprints** stops that fingerprint from opening the app. For a lost phone, do both.
 - If the Mac has no Tailscale or it is off, the app says so and points to where to get it. If HTTPS must be allowed once on the tailnet, it shows a link to that page. When the Mac sleeps it does not open on the phone either, so turn it on on a Mac that stays on. While it is on, the app keeps the Mac from going to sleep by itself, and a setting turns that off ([Use on several devices](#/about/procedures/several-devices), 12/29).
 - Tailscale may start later than the app when the Mac starts. The app checks again until Tailscale is ready (first after 5 seconds, then at most a minute apart), and then it opens on the phone.
 - On the phone the user reads, answers, writes record memos and talks with agents. At phone width (under 600px) there are five tabs at the bottom (Home · Projects · Agents · Library · Study). A phone turned on its side keeps the same phone screen. A tablet has the same screen as the Mac.
@@ -118,6 +132,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 ### Stop when
 - The user decides there is no need to open the app on the phone.
 ### Keep
+- A phone never gets the app key. Each phone gets a different key, and registering a fingerprint asks for the app password.
 - It is never opened to the outside internet. The server listens only on the Mac's own address and accepts, of the requests Tailscale passes on, only those from the same account.
 - On your phone shows only while Use on several devices is on.
 - The count on the Home tab counts only decisions in research. The app's own work never shows as a count on the tabs or ⚙.
@@ -141,3 +156,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - Revisit when: the user often misses doc approvals or feedback answers because Manage stays closed.
   - Source: phone screen mockup the user approved
   - Replaces: four tabs with Your turn first (#342, 2026-10-31), the floating ＋ Memo (2026-12-22)
+- **A phone without a key opens with a fingerprint, or with the app password when the fingerprint cannot be used. Each phone gets a different key and is disconnected on its own.** (2027-01-01)
+  - Why: each time a phone lost the key, the user had to scan the QR code at the computer, and because every phone shared one key, a lost phone could not be cut off alone.
+  - Revisit when: the fingerprint often fails and the user enters the password almost every time.
+  - Source: spec 187, user decision "fingerprint and the app password"

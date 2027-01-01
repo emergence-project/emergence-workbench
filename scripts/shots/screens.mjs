@@ -261,8 +261,9 @@ export const DEFAULT_SCREENS = [
   ['agent-origin-feedback', '#/agent/{appchat}', '연 곳 열기', '이 대화 칸 버튼'],
   // 노트를 고치고 끝난 대화와 바뀐 곳 패널 (#232). 오른쪽 사이드바 머리줄의 변경사항 단추를 눌러 연다 (11/23, 11/29 머리줄)
   ['agent-changes', '#/agent/{done}', '바뀐 곳', '변경사항 칸 버튼'],
-  // 마지막 검토자까지 푼 검토 칸 (12/31): 「검토하기」가 잠긴다 (Codex가 깔린 것으로 바꾼다, shots.mjs)
-  ['agent-review-none', '#/agent/{done}', '[data-ui="검토하기"]:disabled', ['변경사항 칸 버튼', '[data-ui="검토자 고르기"] input:checked']],
+  // 레일의 검토 칸 (2027-01-01 사용자 결정, 그 전에는 변경사항 맨 아래)과, 마지막 검토자까지 풀어 「검토하기」가 잠긴 모습 (12/31). Codex가 깔린 것으로 바꾼다 (shots.mjs)
+  ['agent-review-pane', '#/agent/{done}', '[data-ui="검토 칸"] [data-ui="검토하기"]', '검토 칸 버튼'],
+  ['agent-review-none', '#/agent/{done}', '[data-ui="검토하기"]:disabled', ['검토 칸 버튼','[data-ui="검토자 고르기"] input:checked']],
   // 덮어쓴 파일 (12/26): 앱이 남긴 사본 둘(write-copies.mjs)과 하나를 복원한 뒤(되돌리기 알림 · 「복원 전」 줄)
   ['agent-overwritten', '#/agent/{done}', '덮어쓴 파일', '변경사항 칸 버튼'],
   ['agent-overwritten-restored', '#/agent/{done}', '덮어쓴 파일', ['변경사항 칸 버튼', '[data-ui="덮어쓴 파일 줄"]:nth-of-type(2) [data-ui="덮어쓴 파일 복원"]']],
@@ -1164,7 +1165,9 @@ export const PHONE_SCREENS = [
   // 폰에서는 격리를 켜지 못하고 이유를 본다 (명세 134)
   ['phone-app-box', '#/settings/agents/conversation', '앱 개발 격리'],
   ['phone-app-link-lost', '#/', '앱 연결 끊김 창'],
-  ['phone-app-link-page', '#/', '앱 연결 안내 쪽'],
+  ['phone-app-link-page', '#/', '폰 잠김 화면'],
+  ['phone-app-link-word', '#/', '폰 잠김 화면', '[data-word]'],
+  ['phone-app-link-finger', '#/', '지문 등록 시트'],
   // 환경의 폴더 (명세 138): 폰 폭에서 긴 경로와 범위 고르기
   ['phone-env-list', '#/settings/agents/environments', '환경 카드'],
   ['phone-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
