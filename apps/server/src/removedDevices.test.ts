@@ -10,7 +10,7 @@ import { devicePath, otherDevices, writeDevice, type DeviceRecord } from './devi
 import { readServerConfig, replyFromServer } from './deviceServer.js'
 import { samplePhone } from './phone.js'
 import { REMOVED_FILE, REMOVED_MAX, readRemoved, setRemoved, withoutRemoved } from './removedDevices.js'
-import { SCREEN, passedPassword } from './testPassword.js'
+import { SCREEN, passedPassword, withPassword } from './testPassword.js'
 
 let tmp = ''
 afterEach(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -29,6 +29,12 @@ describe('제거 표시', () => {
     expect(list({ online: true })).toEqual(['me', 'other', 'old'])
     expect(list({ server: true })).toEqual(['me', 'other', 'old'])
     expect(withoutRemoved([dev('other', mark)])[0]).not.toHaveProperty('removed')
+  })
+
+  it('마지막으로 본 때를 읽지 못해도 제거 표시가 없으면 보이고, 있으면 숨긴다', () => {
+    const broken = dev('broken', { seen: '깨진 시각' })
+    expect(withoutRemoved([broken]).map((d) => d.name)).toEqual(['broken'])
+    expect(withoutRemoved([dev('other', { removed: [{ name: 'broken', at: LATER }] }), broken]).map((d) => d.name)).toEqual(['other'])
   })
 
   it('파일: 같은 기기는 하나로, 상한까지만 두고, 깨진 파일은 빈 것으로 읽는다', () => {
@@ -75,12 +81,32 @@ describe('API', () => {
       // 서버가 다른 컴퓨터에 보내는 답에 표시가 실린다
       expect((await beat('laptop')).json().devices.flatMap((d: DeviceRecord) => d.removed ?? [])).toEqual([expect.objectContaining({ name: 'old' })])
 
-      const back = await app.inject({ method: 'POST', url: '/api/devices/old/restore', headers: { 'x-rw-screen': '1' }, payload: {} })
+      const restore = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/api/devices/old/restore', headers, payload: {} })
+      expect((await restore({ 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+      expect(names((await app.inject({ url: '/api/devices' })).json())).not.toContain('old')
+      const back = await restore({ 'x-rw-screen': '1' })
+      expect(back.statusCode).toBe(200)
       expect(names(back.json())).toContain('old')
 
       await del('old')
       await beat('old')
       expect(names((await app.inject({ url: '/api/devices' })).json())).toContain('old')
+    } finally { await app.close() }
+  })
+
+  it('예제 모드: 꺼진 맥 미니를 제거 · 되돌려 볼 수 있고, 켜진 맥북은 막으며, 설정 폴더에는 적지 않는다', async () => {
+    const configDir = path.join(mk(), 'config')
+    const app = buildApp({ sandbox: true, ...withPassword(configDir) })
+    try {
+      const send = (method: 'DELETE' | 'POST', url: string) => app.inject({ method, url, headers: { 'x-rw-screen': '1' }, ...(method === 'POST' && { payload: {} }) })
+      expect((await send('DELETE', '/api/devices/laptop')).statusCode).toBe(409)
+      const gone = await send('DELETE', '/api/devices/mini')
+      expect(gone.statusCode).toBe(200)
+      expect(names(gone.json())).toEqual(['studio', 'laptop'])
+      const back = await send('POST', '/api/devices/mini/restore')
+      expect(back.statusCode).toBe(200)
+      expect(names(back.json())).toEqual(['studio', 'laptop', 'mini'])
+      expect(fs.existsSync(path.join(configDir, REMOVED_FILE))).toBe(false)
     } finally { await app.close() }
   })
 })

@@ -29,5 +29,7 @@ export const removable = (d: Pick<Device, 'this' | 'server' | 'online'>): boolea
 export function withoutRemoved(devices: Device[]): Device[] {
   const gone = new Map<string, number>()
   for (const g of devices.flatMap((d) => d.removed ?? [])) gone.set(g.name, Math.max(gone.get(g.name) ?? 0, Date.parse(g.at) || 0))
-  return devices.filter((d) => !removable(d) || Date.parse(d.seen) > (gone.get(d.name) ?? 0)).map(({ removed: _r, ...d }) => d)
+  // 시각은 표시가 있는 기기만 견준다: 마지막으로 본 때를 읽지 못하는 기기가 표시 없이 사라지지 않게
+  const hidden = (d: Device) => { const at = gone.get(d.name); return at !== undefined && removable(d) && !(Date.parse(d.seen) > at) }
+  return devices.filter((d) => !hidden(d)).map(({ removed: _r, ...d }) => d)
 }
