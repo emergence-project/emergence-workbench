@@ -1,6 +1,6 @@
 import { t } from './i18n'
 
-export interface FixPicture { kind: 'before' | 'after'; path: string; label: string; alt: string }
+export interface FixPicture{ kind: 'before' | 'after'; path: string; label: string; alt: string }
 
 /** 처리 기록의 전후 그림. 두 장이면 [전, 후], 한 장이면 후: 남길 때 그림이 없던 항목이다 (12/28 피드백) */
 export function fixPictures(pictures?: string[]): FixPicture[] {

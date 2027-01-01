@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ComposeBox } from './parts/Conversation'
-import { api, type FeedbackItem } from './api'
+import { api, feedbackPictureUrl, type FeedbackItem } from './api'
 import { feedbackWhen, whenOf } from './feedbackFormat'
 import { REPLY } from './feedbackTags'
 import { feedbackConversation } from './feedbackThread'
@@ -20,7 +20,7 @@ import { marksSuffix } from './pictureMarks'
  */
 export interface FeedbackMockup { stem: string; name: string; pic?: string; html?: string }
 
-export const mockupUrl = (p: string) => `/api/feedback/picture?path=${encodeURIComponent(p)}`
+export const mockupUrl = feedbackPictureUrl
 
 /** 경로를 시안 하나씩으로 묶는다: 같은 이름의 그림과 html은 한 시안. 이름 앞 "날짜-시각-mockup-"은 보이지 않는다 */
 export function groupMockups(paths: string[]): FeedbackMockup[] {
