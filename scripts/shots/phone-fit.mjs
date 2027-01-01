@@ -1,0 +1,32 @@
+// 폰 화면을 찍은 뒤 다른 크기에서도 재 본다 (12/29). 그림은 390 폭 하나뿐이라, 작은 폰과 가로로 돌린 폰의 깨짐이 보이지 않았다.
+//   넘침: 화면 전체와, 옆으로 밀어 볼 수 없는데 화면 밖에 있는 단추 · 입력란
+//   입력란의 글자: 아이폰은 16px보다 작으면 누를 때 화면을 확대한다
+const BASE = { width: 390, height: 844 }
+const SIZES = [BASE, { width: 320, height: 568 }, { width: 844, height: 390 }]
+
+/** 지금 크기에서 찾은 문제들 */
+const measure = (page, tabs) => page.evaluate((tabs) => {
+  const W = innerWidth, found = new Set()
+  if (document.documentElement.scrollWidth > W) found.add('화면이 옆으로 넘친다')
+  if (tabs && !document.querySelector('.ph-tabs')?.getBoundingClientRect().height) found.add('아래 탭이 없다')
+  const slides = (el) => { for (let a = el.parentElement; a; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX) && a.scrollWidth > a.clientWidth) return true; return false }
+  for (const el of document.querySelectorAll('button, a[href], input, select, textarea')) {
+    const r = el.getBoundingClientRect(), name = el.getAttribute('data-ui') || el.getAttribute('aria-label') || el.className || el.tagName
+    if (!r.width || !r.height || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue
+    if ((r.left < -1 || r.right > W + 1) && !slides(el)) found.add(`화면 밖: ${name}`)
+    if (el.matches('input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea:not(.xterm-helper-textarea), select') && parseFloat(getComputedStyle(el).fontSize) < 16) found.add(`입력란의 글자가 16px보다 작다: ${name}`)
+  }
+  return [...found]
+}, tabs)
+
+/** 크기마다 재고 처음 크기로 되돌린다. tabs = 아래 탭이 있어야 하는 화면인가 */
+export async function phoneFit(page, { tabs = true } = {}) {
+  const problems = []
+  for (const size of SIZES) {
+    if (size !== BASE) { await page.setViewportSize(size); await page.waitForTimeout(80) }
+    for (const x of await measure(page, tabs)) problems.push(`${size.width}×${size.height} ${x}`)
+  }
+  await page.setViewportSize(BASE)
+  await page.waitForTimeout(80)
+  return problems
+}
