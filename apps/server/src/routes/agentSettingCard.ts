@@ -5,7 +5,7 @@ import * as C from '@rw/core/contract/agentChats'
 import * as S from '@rw/core/contract/agentSettingCard'
 import { ClaudeAccounts } from '@rw/core/contract/claudeAccounts'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
-import type { ReadSource } from '../agentSettingCard.js'
+import { centralOnly, type ReadSource } from '../agentSettingCard.js'
 import { parseBody, replies } from '../contract.js'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
@@ -20,9 +20,9 @@ export function registerSettingCard(app: FastifyInstance, chats: FeedbackCardCha
     if (r.statusCode !== 200) throw new WorkbenchError(503, t('설정을 읽지 못했습니다', 'Could not read the setting'))
     return { [source]: ClaudeAccounts.parse(r.json()) }
   }
-  app.get('/api/agent-central/settings', replies(S.SettingRows), async (): Promise<S.SettingRows> => chats.settingList(read))
-  /** 누가 불러도 결과는 중앙 대화에서 사용자에게 묻는 카드 하나다 */
-  app.post('/api/agent-central/setting', replies(S.SettingAsked), async (req): Promise<S.SettingAsked> => chats.settingCardAsk(parseBody(S.SettingAskBody, req.body), read))
+  /** 목록과 제안은 중앙 대화의 도구만 부른다. 다른 대화 · 바깥 에이전트 · 부른 쪽을 알 수 없는 요청은 403이고 카드도 남지 않는다 */
+  app.get('/api/agent-central/settings', replies(S.SettingRows), async (req): Promise<S.SettingRows> => { centralOnly(req.headers, relay.device); return chats.settingList(read) })
+  app.post('/api/agent-central/setting', replies(S.SettingAsked), async (req): Promise<S.SettingAsked> => { centralOnly(req.headers, relay.device); return chats.settingCardAsk(parseBody(S.SettingAskBody, req.body), read) })
   /** 답은 사용자만: 화면의 머리가 있거나, 다른 컴퓨터의 앱이 거기서 화면인지 보고(chatPlace.ts) 기기 열쇠로 넘긴 것 */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/setting-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     if (!byUser(req, relay)) throw new WorkbenchError(403, t('설정 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a settings card, on the card in that conversation'))

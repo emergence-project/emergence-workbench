@@ -1,5 +1,6 @@
 /**
  * 설정 제안 카드 (명세 139): 중앙의 setting_propose는 카드만 연다. 여기서는 설정을 쓰지 않는다.
+ * - 제안과 목록 읽기는 중앙 대화만 한다 (centralOnly).
  * - 바꿀 수 있는 설정과 값은 목록(core setting-list.ts)에 있는 것뿐이다.
  * - 카드 하나는 설정 하나다. 같은 설정의 새 제안만 답하지 않은 옛 카드를 대신한다.
  * - 저장은 사용자가 누른 뒤 화면이 설정 화면과 같은 요청으로 하고 답을 알린다. 답은 다음 말 앞에 한 번 붙여 전한다 (agentInfoCard.ts send).
@@ -14,6 +15,24 @@ import { WorkbenchError } from './workbench.js'
 
 /** 설정 화면이 읽는 응답을 읽는다 (routes/agentSettingCard.ts) */
 export type ReadSource = (source: SettingSource) => Promise<Partial<SettingSources>>
+
+type Headers = Record<string, string | string[] | undefined>
+/**
+ * 중앙 대화의 도구가 보낸 요청인가 (2027-01-01 사용자 「중앙 대화만 할 수 있어야해」).
+ * 값은 앱이 켜질 때마다 새로 만들어 메모리에만 두고, 앱이 중앙에게 여는 도구의 요청에만 붙인다 (routes/agentChats.ts mcpFor). 에이전트에게 보이거나 파일에 적지 않는다.
+ * 중앙을 새로 시작해도 새 중앙의 도구에 같은 값이 붙는다
+ */
+const CENTRAL_HEADER = 'x-rw-central', MARK = crypto.randomBytes(24).toString('hex'), RELAYED = 'relayed'
+export const centralMark = (): Record<string, string> => ({ [CENTRAL_HEADER]: MARK })
+/** 서버를 쓰는 컴퓨터가 centralOnly로 확인하고 서버로 넘길 때 붙인다 (routes/chatPlace.ts). 맞는 기기 열쇠와 함께일 때만 듣는다 */
+export const centralRelayed = (): Record<string, string> => ({ [CENTRAL_HEADER]: RELAYED })
+/** device = 다른 컴퓨터의 앱이 맞는 기기 열쇠를 붙여 넘긴 요청인가 */
+export function centralOnly(headers: Headers, device?: (headers: Headers) => boolean): void {
+  const h = headers[CENTRAL_HEADER]
+  if (typeof h === 'string' && h.length === MARK.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(MARK))) return
+  if (h === RELAYED && headers['x-rw-agent'] === undefined && device?.(headers)) return
+  throw new WorkbenchError(403, t('설정 변경은 중앙 대화만 제안합니다', 'Only the central conversation proposes settings changes'))
+}
 
 const say = (w: SettingWords) => t(w.ko, w.en)
 const isCard = (it: ChatItem): it is SettingCard => it.kind === 'setting'

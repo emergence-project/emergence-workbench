@@ -6,6 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SettingsNow } from '@rw/core/contract/settingsNow'
+import { centralMark } from './agentSettingCard.js'
 import { buildApp } from './app.js'
 import { machineName } from './backup.js'
 import { readServerConfig, writeServerConfig } from './deviceServer.js'
@@ -41,7 +42,7 @@ const answer = (v: unknown): typeof fetch => async () => new Response(JSON.strin
 async function client(app: ReturnType<typeof buildApp>, central: boolean): Promise<Client> {
   const f = (async (input: string | URL) => {
     const u = new URL(String(input))
-    const r = await app.inject({ method: 'GET', url: u.pathname + u.search })
+    const r = await app.inject({ method: 'GET', url: u.pathname + u.search, headers: central ? centralMark() : {} })
     return new Response(r.body, { status: r.statusCode, headers: { 'content-type': 'application/json' } })
   }) as typeof fetch
   const [a, b] = InMemoryTransport.createLinkedPair()

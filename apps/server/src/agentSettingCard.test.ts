@@ -2,13 +2,31 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import type { SettingCard, SettingRows } from '@rw/core/contract/agentSettingCard'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { MAX_ITEMS } from './agentChatsStored.js'
-import { buildApp } from './app.js'
+import { centralMark, centralRelayed } from './agentSettingCard.js'
+import { buildApp, type AppOptions } from './app.js'
+import { machineName } from './backup.js'
+import { DEVICE_KEY_HEADER, readServerConfig, writeServerConfig } from './deviceServer.js'
+import { contractHeader } from './sharedContract.js'
 import { fastPassword, SCREEN } from './testPassword.js'
+
+/** 앱이 대화마다 여는 도구 서버 (routes/agentChats.ts mcpFor)와, 그 도구의 요청에 앱이 붙인 머리 */
+const own = vi.hoisted(() => ({ make: undefined as undefined | ((appChat?: string, central?: boolean, chat?: string) => McpServer), more: [] as Record<string, string>[] }))
+vi.mock('./agentMcpHttp.js', async (orig) => {
+  const real = await orig<typeof import('./agentMcpHttp.js')>()
+  return { ...real, registerChatMcp: ((app, make) => { own.make = make; return real.registerChatMcp(app, make) }) satisfies typeof real.registerChatMcp }
+})
+vi.mock('./injectFetch.js', async (orig) => {
+  const real = await orig<typeof import('./injectFetch.js')>()
+  return { ...real, injectFetch: ((app, more) => { own.more.push(more ?? {}); return real.injectFetch(app, more) }) satisfies typeof real.injectFetch }
+})
 
 const tmp: string[] = [], apps: ReturnType<typeof buildApp>[] = [], seen: RunInput[] = []
 afterEach(async () => {
@@ -27,20 +45,30 @@ const AGENT = { 'x-rw-agent': 'claude-code' }
 /** 화면이 아닌 요청들: 머리 없음, 에이전트 도구, 화면의 머리를 흉내 낸 에이전트 도구 */
 const NOT_USER: Record<string, string>[] = [{}, AGENT, { ...AGENT, ...SCREEN }]
 const KEY = 'claude-default-account'
+/** 중앙 대화의 도구가 보내는 머리 */
+const central = () => ({ ...AGENT, ...centralMark() })
 
-async function setup(central = true) {
+async function setup(opened = true, more: Pick<AppOptions, 'backup' | 'chatPlace'> = {}) {
   const configDir = path.join(fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'settingcard-')), 'config')
   tmp.push(path.dirname(configDir))
   fs.mkdirSync(configDir)
   // 둘째 · 셋째는 로그인하지 않은 구독, 콘솔은 돈이 들 수 있는 계정
   fs.writeFileSync(path.join(configDir, 'claude-accounts.json'), JSON.stringify({ accounts: [{ id: 'a111111', name: '둘째' }, { id: 'a222222', name: '셋째' }, { id: 'a333333', name: '콘솔', type: 'console' }], roles: {} }))
-  const app = buildApp({ configDir, agentRunner: runner, appPassword: fastPassword(configDir) })
+  const app = buildApp({ configDir, agentRunner: runner, appPassword: fastPassword(configDir), ...more })
   apps.push(app)
+  const make = own.make!
+  /** 앱이 그 대화에 여는 도구로 부른다 */
+  const tool = async (name: string, args: Record<string, unknown>, isCentral = true): Promise<string> => {
+    const [a, b] = InMemoryTransport.createLinkedPair(), client = new Client({ name: 'claude-code', version: '0' })
+    await (isCentral ? make(undefined, true) : make(undefined, false, 'c0')).connect(a)
+    await client.connect(b)
+    try { return ((await client.callTool({ name, arguments: args })).content as { text: string }[])[0]!.text } finally { await client.close() }
+  }
   const call = (method: 'GET' | 'POST', url: string, payload?: object, headers: Record<string, string> = {}) => app.inject({ method, url, headers, ...(payload && { payload }) })
   let id = ''
-  const chatOf = async (): Promise<Chat> => (await call('GET', `/api/agent-chats/${id}`)).json().chat
-  const idle = () => vi.waitFor(async () => expect((await chatOf()).state).toBe('idle'))
-  if (central) {
+  const chatOf = async (chat = id): Promise<Chat> => (await call('GET', `/api/agent-chats/${chat}`)).json().chat
+  const idle = (chat = id) => vi.waitFor(async () => expect((await chatOf(chat)).state).toBe('idle'))
+  if (opened) {
     const made = await call('POST', '/api/agent-central/messages', { text: '안녕' }, SCREEN)
     expect(made.statusCode, made.body).toBe(200)
     id = made.json().chat.id
@@ -49,11 +77,20 @@ async function setup(central = true) {
   const base = async () => (await call('GET', '/api/claude-accounts')).json().base as string
   /** 설정 화면과 같은 저장 */
   const save = (account: string) => call('POST', '/api/claude-accounts/roles', { role: 'base', id: account }, SCREEN)
-  const ask = (setting: string, value?: string, why = '한도가 거의 찼습니다') => call('POST', '/api/agent-central/setting', { setting, why, ...(value && { value }) }, AGENT)
-  const answer = (payload: object, headers: Record<string, string> = SCREEN) => call('POST', `/api/agent-chats/${id}/setting-card`, payload, headers)
-  const cards = async () => (await chatOf()).items.filter((x: ChatItem): x is SettingCard => x.kind === 'setting')
+  const ask = (setting: string, value?: string, why = '한도가 거의 찼습니다') => call('POST', '/api/agent-central/setting', { setting, why, ...(value && { value }) }, central())
+  const answer = (payload: object, headers: Record<string, string> = SCREEN, chat = id) => call('POST', `/api/agent-chats/${chat}/setting-card`, payload, headers)
+  const cards = async (chat = id) => (await chatOf(chat)).items.filter((x: ChatItem): x is SettingCard => x.kind === 'setting')
   const say = async (text: string) => { expect((await call('POST', '/api/agent-central/messages', { text }, SCREEN)).statusCode).toBe(200); await idle() }
-  return { id, call, chatOf, base, save, ask, answer, cards, say }
+  /** 중앙 새로 시작. 새 중앙의 id */
+  const fresh = async (): Promise<string> => {
+    const r = await call('POST', '/api/agent-central/fresh', { from: id, text: '넘길 요약' }, SCREEN)
+    expect(r.statusCode, r.body).toBe(200)
+    const next = r.json().chat.id as string
+    expect(next).not.toBe(id)
+    await idle(next)
+    return next
+  }
+  return { app, id, call, chatOf, base, save, ask, answer, cards, say, tool, fresh }
 }
 
 describe('설정 제안 카드', () => {
@@ -70,7 +107,7 @@ describe('설정 제안 카드', () => {
 
   it('목록은 지금 값과 고를 값을 알리고, 로그인처럼 값을 다루지 않는 설정에는 값이 없다', async () => {
     const s = await setup(false)
-    const { settings } = (await s.call('GET', '/api/agent-central/settings', undefined, AGENT)).json() as SettingRows
+    const { settings } = (await s.call('GET', '/api/agent-central/settings', undefined, central())).json() as SettingRows
     const row = settings.find((x) => x.key === KEY)!
     expect(row.now).toBe('default')
     expect(row.choices!.map((x) => x.value)).toEqual(['default', 'a111111', 'a222222', 'a333333'])
@@ -166,5 +203,85 @@ describe('설정 제안 카드', () => {
     expect((await s.ask('central-account', 'a111111')).json().replaced).toBe(false)
     expect((await s.ask(KEY, 'a222222')).json().replaced).toBe(true)
     expect((await s.cards()).map((x) => [x.setting, x.answer])).toEqual([[KEY, 'withdrawn'], ['central-account', undefined], [KEY, undefined]])
+  })
+
+  it('중앙을 새로 시작하면 답하지 않은 카드만 새 중앙으로 옮겨 가고, 답한 카드는 옛 중앙에 남는다. 새 중앙에서 답한다', async () => {
+    const s = await setup()
+    const done = (await s.ask(KEY, 'a111111')).json().card as string
+    expect((await s.answer({ card: done, answer: 'drop' })).statusCode).toBe(200)
+    const open = (await s.ask(KEY, 'a222222')).json().card as string
+    const next = await s.fresh()
+    expect((await s.cards(next)).map((x) => [x.id, x.answer])).toEqual([[open, undefined]])
+    expect((await s.cards()).map((x) => [x.id, x.answer])).toEqual([[done, 'dropped']])
+    expect((await s.answer({ card: open, answer: 'drop' }, SCREEN, next)).statusCode).toBe(200)
+  })
+})
+
+describe('설정 변경은 중앙 대화만 제안한다 (2027-01-01 사용자 결정)', () => {
+  const body = { setting: KEY, value: 'a111111', why: '한도가 거의 찼습니다' }
+  const no = { card: false, list: 403, ask: 403 }
+  /** 그 머리로 목록과 제안을 불러 본다 */
+  const tryBoth = async (s: Awaited<ReturnType<typeof setup>>, headers: Record<string, string>) => ({
+    list: (await s.call('GET', '/api/agent-central/settings', undefined, headers)).statusCode,
+    ask: (await s.call('POST', '/api/agent-central/setting', body, headers)).statusCode,
+    card: (await s.cards()).length > 0,
+  })
+
+  it('다른 대화 · 바깥 에이전트 · 표시 없는 요청 · 화면 · 중앙인 척 적은 값은 403이고 카드가 남지 않는다', async () => {
+    const s = await setup()
+    const name = Object.keys(centralMark())[0]!
+    const faked = ['', '1', 'true', 'central', s.id, '0'.repeat(48), ...Object.values(centralRelayed())].map((v) => ({ [name]: v }))
+    // 꾸민 기기 열쇠도 듣지 않는다
+    const device = { ...contractHeader(), ...centralRelayed(), [DEVICE_KEY_HEADER]: 'f'.repeat(48) }
+    for (const h of [{}, AGENT, { 'x-rw-agent': 'codex' }, { ...AGENT, 'x-rw-chat-tool': '1' }, SCREEN, ...faked, ...faked.map((x) => ({ ...AGENT, ...x })), device]) expect(await tryBoth(s, h), JSON.stringify(h)).toEqual(no)
+    expect(await tryBoth(s, central())).toEqual({ card: true, list: 200, ask: 200 })
+  })
+
+  it('앱이 중앙에게 연 도구로는 읽고 제안한다. 중앙을 새로 시작한 뒤에도 된다. 다른 대화의 도구에는 중앙의 표시가 붙지 않는다', async () => {
+    const s = await setup()
+    expect(await s.tool('settings_read', {})).toContain(`${KEY} · Claude 기본 계정`)
+    expect(await s.tool('setting_propose', body)).toContain('is open for the user')
+    expect(await s.cards()).toHaveLength(1)
+    const next = await s.fresh()
+    expect(await s.tool('setting_propose', { ...body, value: 'a222222' })).toContain('replacing the earlier unanswered one')
+    expect((await s.cards(next)).map((x) => [x.next?.value, x.answer])).toEqual([['a111111', 'withdrawn'], ['a222222', undefined]])
+    // 견줌: 앱이 도구의 요청에 붙인 머리
+    const name = Object.keys(centralMark())[0]!
+    expect(own.more.at(-1)).toMatchObject(centralMark())
+    expect(await s.tool('setting_propose', body, false)).toMatch(/not found/i)
+    expect(own.more.at(-1)).not.toHaveProperty(name)
+  })
+
+  it('다른 컴퓨터에서 도는 중앙의 제안은 그 컴퓨터가 확인하고 서버로 넘긴다. 그 밖의 요청은 넘기지 않는다', async () => {
+    const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'settingcard-far-'))
+    tmp.push(root)
+    const [here, there] = ['laptop', 'studio'].map((x) => path.join(root, x)) as [string, string], url = 'https://studio.example.ts.net'
+    // 두 컴퓨터는 같은 열쇠를 안다. 서버에서는 서버로 정한 컴퓨터가 자기다
+    writeServerConfig(there, { machine: machineName(), url })
+    const file = '_settings/server.yaml', secret = readServerConfig([there])!.secret
+    fs.mkdirSync(path.join(here, '_settings'), { recursive: true })
+    fs.writeFileSync(path.join(here, file), fs.readFileSync(path.join(there, file), 'utf8').replace(machineName(), 'studio'))
+    const socket = () => ({ on: () => {}, close: () => {} })
+    const server = await setup(true, { backup: { dir: there, remote: null }, chatPlace: { socket } })
+    const passed: Record<string, string>[] = []
+    const far = (async (input, init) => {
+      const u = new URL(String(input)), headers = Object.fromEntries(new Headers(init?.headers))
+      if (u.pathname.startsWith('/api/agent-central/setting')) passed.push(headers)
+      const r = await server.app.inject({ method: init?.method === 'POST' ? 'POST' : 'GET', url: u.pathname + u.search, headers, ...(typeof init?.body === 'string' && { payload: init.body }) })
+      return new Response(r.body, { status: r.statusCode, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    const laptop = await setup(false, { backup: { dir: here, remote: null }, chatPlace: { fetch: far, socket } })
+    for (const h of [{}, AGENT, SCREEN, { ...AGENT, ...centralRelayed() }]) {
+      expect((await laptop.call('GET', '/api/agent-central/settings', undefined, h)).statusCode).toBe(403)
+      expect((await laptop.call('POST', '/api/agent-central/setting', body, h)).statusCode).toBe(403)
+    }
+    expect(passed).toEqual([])
+    expect(await laptop.tool('settings_read', {})).toContain(`${KEY} · Claude 기본 계정`)
+    expect(await laptop.tool('setting_propose', body)).toContain('is open for the user')
+    expect(await server.cards()).toHaveLength(1)
+    // 이 컴퓨터의 값은 밖으로 나가지 않고, 확인했다는 표시만 간다
+    for (const h of passed) { expect(h).toMatchObject(centralRelayed()); expect(Object.values(h)).not.toContain(Object.values(centralMark())[0]) }
+    // 표시 없이 기기 열쇠만 있는 요청(확인을 모르는 앞 버전의 앱)은 서버도 받지 않는다
+    expect((await server.call('POST', '/api/agent-central/setting', body, { ...contractHeader(), [DEVICE_KEY_HEADER]: secret })).statusCode).toBe(403)
   })
 })
