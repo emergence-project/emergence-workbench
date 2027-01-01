@@ -125,7 +125,7 @@ describe('도구 app_look', () => {
   it('앱 안의 대화와 중앙만 받는다', async () => {
     const has = async (opts: Parameters<typeof createMcpServer>[0]) => (await (await connect(opts)).listTools()).tools.some((x) => x.name === 'app_look')
     for (const o of [{ central: true }, { chat: 'c' }, { appChat: 'c', chat: 'c' }]) expect(await has(o), JSON.stringify(o)).toBe(true)
-    for (const o of [{}, { outside: true }, { appChat: 'c', screen: true }, { chat: 'c', asked: 'review' as const }, { chat: 'c', asked: 'run-check' as const }, { chat: 'c', asked: 'meaning' as const }, { central: true, plugins: [] }]) expect(await has(o), JSON.stringify(o)).toBe(false)
+    for (const o of [{}, { outside: true }, { appChat: 'c', screen: true }, { chat: 'c', asked: 'review' as const }, { chat: 'c', asked: 'run-check' as const }, { chat: 'c', asked: 'meaning' as const }, { chat: 'c', asked: 'proposals' as const }, { central: true, plugins: [] }]) expect(await has(o), JSON.stringify(o)).toBe(false)
   })
 
   it('쓰던 설치에서도 처음에는 꺼져 있다: 도구가 보이지 않고 입구도 크롬도 뜨지 않는다. 켜면 도구가 보인다', async () => {

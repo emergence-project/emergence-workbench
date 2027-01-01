@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { FEEDBACK_MISSES, type FeedbackReply, type FeedbackRevision } from '@rw/core/contract/feedback'
+import { FEEDBACK_MISSES, type FeedbackReply, type FeedbackRevision, type FeedbackStatus } from '@rw/core/contract/feedback'
 import type { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
 import { localDate, localTime } from './fsutil.js'
 import { t } from './i18n.js'
@@ -8,7 +8,8 @@ import YAML from 'yaml'
 import { readIn } from './gitBox.js'
 import { keptMockups } from './appWorktreeTidy.js'
 import { editYamlFile, STATUS_FILE } from './feedback.js'
-import { WorkbenchError } from './workbench.js'
+import { assertRealInside, WorkbenchError } from './workbench.js'
+import { fileCache } from './readCache.js'
 import { readSpec } from './feedbackSpec.js'
 
 /**
@@ -38,6 +39,24 @@ export function readMockups(v: unknown): string[] | undefined {
   if (!Array.isArray(v)) return undefined
   const out = v.flatMap((x) => (typeof x === 'string' && x.trim() ? [x.includes('/') ? x : `pictures/${x}`] : []))
   return out.length ? out : undefined
+}
+const ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' }
+/** 시안 html의 <title>. 비었으면 없음 */
+export function htmlTitle(html: string): string | undefined {
+  const raw = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1] ?? ''
+  return str(raw.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, k: string) => ENTITY[k] ?? '').replace(/\s+/g, ' ').trim())?.slice(0, 120)
+}
+const titleIn = fileCache((html) => htmlTitle(html))
+/** 그 항목의 시안 html마다 제목 (경로 → 제목). 화면의 시안 목록이 파일 이름 대신 보인다 (1/1 피드백). 아직 받지 못한 파일은 뺀다 */
+export function mockupTitles(dir: string, st: FeedbackStatus | undefined): Record<string, string> | undefined {
+  const paths = [st, ...(st?.revised ?? []), ...(st?.replies ?? [])].flatMap((x) => x?.mockups ?? []).filter((p) => p.endsWith('.html') && new RegExp(`^pictures/${MOCKUP_FILE}$`, 'u').test(p))
+  const out = [...new Set(paths)].flatMap((p): [string, string][] => {
+    try {
+      const title = titleIn(assertRealInside(path.join(dir, 'pictures'), path.join(dir, p), p))
+      return title ? [[p, title]] : []
+    } catch { return [] }
+  })
+  return out.length ? Object.fromEntries(out) : undefined
 }
 const withMockups = (v: unknown) => { const m = readMockups(v); return m ? { mockups: m } : {} }
 /** 그 처리의 전후 그림 (경로는 시안과 같이 읽는다) */

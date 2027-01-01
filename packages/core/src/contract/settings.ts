@@ -112,6 +112,8 @@ export const AgentSettings = z.object({
   free: z.array(z.enum(CHAT_ENVS)).optional(),
   /** 새 설치에서 시작 권한을 정하지 않은 동안: 격리되면 자동, 아니면 묻기 (12/26, kindStart). 서버와 맞춘 맥은 서버의 값 */
   start: z.literal('isolation').optional(),
+  /** 에이전트가 먼저 제안하기를 켠 프로젝트 (명세 164). 서버와 맞춘 맥은 서버의 값 */
+  proposals: z.array(z.string()).optional(),
   /** 하나로 합친 설정의 안내를 보았다 (명세 138). 이 컴퓨터의 값 */
   nextActions: z.boolean().optional(),
   mergeSeen: z.literal(true).optional(),
@@ -136,7 +138,7 @@ export const AgentSettings = z.object({
    * failed = 읽지 못한 까닭 (12/28, error와 함께만): unreachable은 서버의 앱에 닿지 못함, answered는 닿았지만 오류로 답함. 옛 버전은 보내지 않는다
    * theirs = 서버의 시작 권한 · 자동 허용 · 하는 일 · 자동 검토 (12/1): 서버에서 도는 새 대화가 쓰는 값, 맞추지 않았을 때 다른지 보이는 데 쓴다
    */
-  place: z.object({ server: z.string(), error: z.string().optional(), failed: z.enum(['unreachable', 'answered']).optional(), theirs: z.object({ per: z.record(z.enum(AGENT_PREF_KINDS), AgentPref), review: z.enum(REVIEW_MODES), reviewBy: z.array(AgentId).optional(), kinds: KindPrefs.optional(), free: z.array(z.enum(CHAT_ENVS)).optional(), start: z.literal('isolation').optional(), limits: Limits.optional() }).strict().optional(), /** 이 컴퓨터의 격리 (「이 맥」에서 도는 대화용. isolation은 서버의 것) */ here: Isolation.optional() }).strict().optional(),
+  place: z.object({ server: z.string(), error: z.string().optional(), failed: z.enum(['unreachable', 'answered']).optional(), theirs: z.object({ per: z.record(z.enum(AGENT_PREF_KINDS), AgentPref), review: z.enum(REVIEW_MODES), reviewBy: z.array(AgentId).optional(), kinds: KindPrefs.optional(), free: z.array(z.enum(CHAT_ENVS)).optional(), start: z.literal('isolation').optional(), limits: Limits.optional(), proposals: z.array(z.string()).optional() }).strict().optional(), /** 이 컴퓨터의 격리 (「이 맥」에서 도는 대화용. isolation은 서버의 것) */ here: Isolation.optional() }).strict().optional(),
   /** 저장의 결과로만 (12/1): 이번 변경으로 시작 권한이 좁아지는 열린 대화 수 (쉬는 대화는 바로, 도는 대화는 다음 차례부터, 서버 agentTrustNarrow.ts). 0이면 없음 */
   narrowed: z.number().int().positive().optional(),
 }).strict()
@@ -148,7 +150,7 @@ type KindPatch = { trust?: AgentTrust | null; model?: string | null; effort?: Ki
 /** limits는 바꾼 칸만, null은 지워 앱이 정함. compact는 옛 버전의 토큰 창 한 값(두 칸 모두의 %로 옮겨짐) */
 type LimitsPatch = { chats?: number | null; compactCentralPct?: number | null; compactOtherPct?: number | null; compact?: number | null }
 /** devReport: 'on'은 적힌 'off'를 지워 다시 켠다 (12/12). free는 환경마다 켬 · 끔 (normalizeFree). terminalOff도 환경마다이고, terminalRead는 앞 버전 화면이 보내는 스위치 하나다 (normalizeTerminal) */
-export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSettings>, 'per' | 'place' | 'kinds' | 'free' | 'isolation' | 'limits' | 'chatCap' | 'devReport' | 'terminalRead' | 'terminalOff' | 'start' | 'mergeSeen' | 'reviewBy'>> & { reviewBy?: z.infer<typeof AgentId>[] | null; per?: Partial<Record<AgentPrefKind, AgentPrefPatch>>; kinds?: Partial<Record<KindRow, KindPatch>>; free?: Partial<Record<ChatEnv, boolean>>; limits?: LimitsPatch; devReport?: 'on' | 'off'; terminalRead?: 'on' | 'off'; terminalOff?: Partial<Record<ChatEnv, boolean>>; start?: 'isolation' | null; mergeSeen?: boolean }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
+export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSettings>, 'per' | 'place' | 'kinds' | 'free' | 'isolation' | 'limits' | 'chatCap' | 'devReport' | 'terminalRead' | 'terminalOff' | 'start' | 'mergeSeen' | 'reviewBy' | 'proposals'>> & { reviewBy?: z.infer<typeof AgentId>[] | null; per?: Partial<Record<AgentPrefKind, AgentPrefPatch>>; kinds?: Partial<Record<KindRow, KindPatch>>; free?: Partial<Record<ChatEnv, boolean>>; limits?: LimitsPatch; devReport?: 'on' | 'off'; terminalRead?: 'on' | 'off'; terminalOff?: Partial<Record<ChatEnv, boolean>>; start?: 'isolation' | null; mergeSeen?: boolean; proposals?: string[] | Record<string, boolean> }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
 
 /** GET · PUT /settings/sync (설정 › 동기화, 10/19). 지금 쓰는 값(저장 안 한 칸은 앱을 켤 때 정한 값)과, 이 앱에서 그 일을 하는지 */
 const SyncChoice = z.object({ mode: z.enum(SYNC_MODES), every: z.number().int().positive() }).strict()

@@ -79,8 +79,11 @@
 .memo-pick-row:is(:hover, :focus-within) .memo-pick-menu, .memo-pick-menu:has([aria-expanded="true"]) { opacity: 1; }
 .memo-pick-row:is(:hover, :focus-within, :has([aria-expanded="true"])) .day-time { visibility: hidden; }
 @media (hover: none) { .memo-pick { padding-right: 44px; } .memo-pick-row .day-time { visibility: visible !important; } }
-/* 목록 위의 「태그」 고르기 */
-.memo-filter { flex: none; display: flex; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line); }
+/* 달력과 목록 사이의 태그 띠: 늘 한 줄 (MemoTags.tsx가 드는 만큼만 보인다). 긴 태그는 줄여 「+n」의 자리를 남긴다 */
+.memo-filter { flex: none; display: flex; gap: var(--sp-1); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line); }
+.memo-filter > .pick.small { max-width: 150px; }
+.memo-filter > [hidden] { display: none; }
+.memo-rest { max-height: 250px; overflow-y: auto; }
 /* 메모 옮기기 창 (MoveMemo.tsx): 한 칸이라 노트 옮기기 창보다 좁다 */
 .dialog.memo-move { width: min(460px, 94vw); }
 .memo-move .mv-list { flex: none; max-height: min(360px, 48vh); padding-bottom: 0; }

@@ -214,7 +214,7 @@ interface Card { sha: string; at: number; who: string; subject: string }
 const cardsOf = async (root: string, ...args: string[]): Promise<Card[]> =>
   lines(await git(root, ['log', '--format=%H%x00%at%x00%an <%ae>%x00%s', ...args])).map((l) => { const [sha = '', at, who = '', subject = ''] = l.split('\0'); return { sha, at: Number(at), who, subject } })
 
-/** 합친 글의 커밋 제목 끝에 붙는 말 */
+/** 합친 글의 커밋 제목(첫 줄) 끝에 붙는 말. 본문 끝에 붙이면 끝줄(Co-Authored-By · Restores · Small-Fix)의 값이 바뀐다 */
 const MERGED_NOTE = ' (merged with GitHub)'
 
 /**
@@ -226,8 +226,9 @@ const MERGED_NOTE = ' (merged with GitHub)'
 export async function lostMerge(root: string, base: string, up: string, f: string): Promise<boolean> {
   const now = await blobOf(root, 'HEAD', f)
   if (!now) return false
-  for (const c of await cardsOf(root, `${base}..HEAD`, '--', f)) {
-    if (!c.subject.endsWith(MERGED_NOTE)) continue
+  // --grep은 모든 줄의 끝을 보므로(basic: 괄호는 글자) 제목 끝인지 다시 본다. 2027-01-01 전의 커밋은 글의 맨 끝에 있다
+  for (const c of await cardsOf(root, '--basic-regexp', `--grep=${MERGED_NOTE}$`, `${base}..HEAD`, '--', f)) {
+    const text = lines(await git(root, ['log', '-1', '--format=%B', c.sha])); if (![text[0], text.at(-1)].some((l) => l?.endsWith(MERGED_NOTE))) continue
     const before = await blobOf(root, `${c.sha}^`, f), merged = await blobOf(root, c.sha, f), there = await blobOf(root, up, f)
     if (!before || !merged || (there && await undoes(root, before, merged, there))) continue
     const older = [await blobOf(root, base, f), ...await versionsOf(root, base, `${c.sha}^`, f)].includes(now)
@@ -274,7 +275,6 @@ async function hunksOf(root: string, a: string, b: string): Promise<{ from: numb
     return { from: Number(m?.[1]) - (m?.[2] ? 0 : 1), to: Number(m?.[3]) - (m?.[4] ? 0 : 1), minus: side('-'), plus: side('+') }
   })
 }
-
 
 /** base 뒤에 GitHub에서 그 파일을 바꾼 것이 모두 이 컴퓨터가 올린 것인가: 그러면 이 컴퓨터의 지금 글이 GitHub의 글 다음 판이다. 기록이 없으면 아니라고 본다 */
 export async function onlyOwnPushes(root: string, base: string, up: string, f: string): Promise<boolean> {
@@ -566,7 +566,7 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
         for (const f of merged) writeAtomic(path.join(root, f), out.get(f)!)
         if (merged.length) {
           await git(root, ['add', '--', ...merged])
-          await git(root, ['commit', '--only', '-m', `${opts.message}${MERGED_NOTE}`, '--', ...merged], who)
+          await git(root, ['commit', '--only', '-m', opts.message.replace(/\n|$/, (end) => `${MERGED_NOTE}${end}`), '--', ...merged], who)
           commit = await git(root, ['rev-parse', '--short', 'HEAD'])
         }
         conflicts.length = 0
