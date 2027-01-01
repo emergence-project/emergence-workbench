@@ -53,7 +53,8 @@ export function DocWords({ model, path, title, locked, check, phone, onDirect, o
           <Sec ui="무엇을 바꿀까요" name={t('무엇을 바꿀까요?', 'What should change?')}>
             {check?.state === 'failed' && <p className="muted" role="alert">{t('앞의 답을 받지 못했습니다', 'The last answer failed')}: {check.error}</p>}
             <VoiceArea className="tex-code cr-edit ad-words" data-ui="변경" aria-label={t('변경', 'What to change')} rows={4} value={words} onText={setWords} onSend={() => void send()} />
-            <PublicNote>{t('승인하면 이 말도 PR에 적힙니다. 공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'When you approve, these words are written in the pull request too, in a public repository. Do not write anything private.')}</PublicNote>
+            <PublicNote>{locked ? t('승인하면 이 말도 PR에 적힙니다. 공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'When you approve, these words are written in the pull request too, in a public repository. Do not write anything private.')
+              : t('이 말은 PR에 적지 않습니다. 에이전트가 잠긴 글도 함께 고쳤을 때만 승인하면 공개되는 PR에 적힙니다.', 'These words are not written in the pull request. Only when the agent also changed a locked doc does approving write them in the public pull request.')}</PublicNote>
             <div className="ad-btns is-left"><Button primary data-ui="고칠 글 맡기기" disabled={busy || !words.trim()} onClick={() => void send()}>{t('에이전트에게 맡기기', 'Give to an agent')}</Button>{!phone && <Button data-ui="직접 고치기" onClick={onDirect}>{t('직접 수정', 'Edit it myself')}</Button>}</div>
           </Sec>
           {reach && <Sec ui="이 글이 닿는 곳" name={t('이 글이 닿는 곳', 'What this doc reaches')}><ul className="info-list ag-plain ad-lines">
