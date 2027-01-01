@@ -4,12 +4,10 @@ import { failedSavers } from './autosave'
 import { flash } from './flash'
 import { josa, plural, t } from './i18n'
 import { Icon } from './icons'
-import { depthStyle, notesOf,PlanBreaks, PlanLinks, PlanUnread, Section, spaceTitle, Tile, undoAction, type MoveRow } from './MoveNote'
+import { MoveFrame, PlaceRow, Route, type MoveRow, type MoveStop } from './MoveFrame'
+import { notesOf, PlanBreaks, PlanLinks, PlanUnread, Section, spaceTitle, undoAction } from './MoveNote'
 import { noteGone } from './noteGone'
 import { Button } from './parts/Button'
-import { cx } from './parts/cx'
-import { Dialog } from './parts/Dialog'
-import { FindBox } from './parts/FindBox'
 import { go } from './router'
 
 /**
@@ -31,22 +29,11 @@ const topicTitle = (places: DocMovePlaces, { rid, group }: DocMoveTo) => places.
 
 /** 맨 위의 「지금 → 옮긴 뒤」 */
 export function TopicRoute({ places, to, title, notes }: { places: DocMovePlaces | null; to: DocMoveTo | null; title: string; notes: number }) {
-  const stop = (label: string, at: DocMoveTo | null, what: string) => (
-    <div className={cx('mv-stop', !at && 'unset')}>
-      <span className="mv-stop-l">{label}</span>
-      {places && at ? <>
-        <span className="mv-stop-p"><Tile rid={at.rid} title={spaceTitle(places, at.rid)} /><b title={spaceTitle(places, at.rid)}>{spaceTitle(places, at.rid)}</b></span>
-        <span className="mv-stop-t" title={what}>{what}</span>
-      </> : <span className="muted">{places ? t('아래에서 옮길 곳을 고르세요', 'Pick a place below') : t('읽는 중…', 'Loading…')}</span>}
-    </div>)
+  const stop = (at: DocMoveTo | null | undefined, what: string): MoveStop | null => (places && at ? { rid: at.rid, space: spaceTitle(places, at.rid), place: spaceTitle(places, at.rid), what: <span className="mv-stop-t" title={what}>{what}</span> } : null)
   const into = places && to?.group ? topicTitle(places, to) : undefined
   const after = into ? t(`주제 「${into.title}」 · 노트 ${into.notes} → ${into.notes + notes}`, `Topic "${into.title}" · ${into.notes} → ${plural(into.notes + notes, 'note')}`)
     : t(`새 주제 「${title}」 · 노트 ${notes}`, `New topic "${title}" · ${plural(notes, 'note')}`)
-  return <div className="mv-route" data-ui="지금과 옮긴 뒤">
-    {stop(t('지금', 'Now'), places?.here ?? null, t(`주제 「${title}」 · 노트 ${notes}`, `Topic "${title}" · ${plural(notes, 'note')}`))}
-    <span className="mv-arrow" aria-hidden>{Icon.goto}</span>
-    {stop(t('옮긴 뒤', 'After the move'), to, after)}
-  </div>
+  return <Route loading={!places} now={stop(places?.here, t(`주제 「${title}」 · 노트 ${notes}`, `Topic "${title}" · ${plural(notes, 'note')}`))} after={stop(to, after)} />
 }
 
 const BLOCK = { locked: () => t('잠긴 노트', 'Locked note'), edits: () => t('검토하지 않은 에이전트 고침', 'Agent edits to review') }
@@ -130,38 +117,18 @@ export function MoveTopicDialog({ rid, topic, notes, files, onClose, onChanged }
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); setRound((n) => n + 1) } finally { setBusy(false) }
   }
 
-  const row = (r: MoveRow) => {
-    const isHere = r.to.rid === rid, on = !!to && r.to.rid === to.rid && r.to.group === to.group
-    return (
-      <button key={r.key} type="button" className={cx('sr-row', on && 'on')} style={depthStyle(r.depth)} aria-pressed={on} disabled={isHere || busy} title={r.title} data-ui="옮길 곳" data-ui-item={r.key} onClick={() => { setError(null); setTo(r.to) }}>
-        {r.project && <Tile rid={r.to.rid} title={r.title} />}
-        <span className="sr-title">{r.title}</span>
-        <span className="sr-kind">{isHere ? t('지금 자리', 'Now here') : on ? <span className="sr-icon" aria-hidden>{Icon.check}</span> : r.meta}</span>
-      </button>)
-  }
   const rows = places ? topicRows(places, find) : []
   return (
-    <Dialog title={t('주제 옮기기', 'Move topic')} ui="주제 옮기기" className="mv-dialog" onClose={onClose}
-      footer={<><span className="muted mv-undo" role="status">{blocked ? t(`노트 ${blocked}개를 풀면 ${total}개를 한 번에 옮깁니다`, `Clear ${plural(blocked, 'note')} to move all ${total} at once`) : t('옮긴 뒤 알림에서 되돌릴 수 있습니다', 'You can undo it from the notice after moving')}</span>
+    <MoveFrame title={t('주제 옮기기', 'Move topic')} ui="주제 옮기기" onClose={onClose} loading={!places} error={error}
+      {...(blocked > 0 && { hint: t(`노트 ${blocked}개를 풀면 ${total}개를 한 번에 옮깁니다`, `Clear ${plural(blocked, 'note')} to move all ${total} at once`) })}
+      buttons={<>
         <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
-        <Button primary data-ui="주제 옮기기 확인" disabled={!plan || !!plan.refuse || blocked > 0 || busy} onClick={() => void move()}>{busy ? t('옮기는 중…', 'Moving…') : to?.group ? t('이 주제에 합치기', 'Merge into this topic') : t('이 프로젝트로 옮기기', 'Move to this project')}</Button></>}>
-      <TopicRoute places={places} to={to} title={topic.title} notes={total} />
-      <div className="mv-two">
-        <div className="mv-left">
-          <div className="mv-h">{t('옮길 곳 고르기', 'Pick a place')}</div>
-          <FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('프로젝트 · 주제 찾기', 'Find a project or topic')} aria-label={t('옮길 곳 찾기', 'Find where to move')} data-ui="옮길 곳 찾기" />
-          <div className="mv-list" data-ui="옮길 곳 목록">
-            {!places && !error && <p className="muted mv-wait">{t('읽는 중…', 'Loading…')}</p>}
-            {rows.length > 0 && <div><div className="sr-head">{t('프로젝트', 'Projects')}</div>{rows.map(row)}</div>}
-            {places && !rows.length && <p className="muted mv-wait">{t('맞는 곳이 없습니다', 'No match')}</p>}
-          </div>
-        </div>
-        <div className="mv-right" data-ui="옮기면 바뀌는 것" aria-live="polite">
-          <div className="mv-h">{t('옮기면 바뀌는 것', 'What changes')}</div>
-          {error && <p className="mv-refuse" role="alert">{error}</p>}
-          {places && to ? <TopicPlanView places={places} to={to} plan={plan} /> : !error && <p className="muted mv-wait">{t('옮길 곳을 고르면 함께 옮기는 것과 남는 것을 보입니다', 'Pick a place to see what moves with the topic and what stays')}</p>}
-        </div>
-      </div>
-    </Dialog>
+        <Button primary data-ui="주제 옮기기 확인" disabled={!plan || !!plan.refuse || blocked > 0 || busy} onClick={() => void move()}>{busy ? t('옮기는 중…', 'Moving…') : to?.group ? t('이 주제에 합치기', 'Merge into this topic') : t('이 프로젝트로 옮기기', 'Move to this project')}</Button>
+      </>}
+      route={<TopicRoute places={places} to={to} title={topic.title} notes={total} />}
+      find={find} onFind={setFind} placeholder={t('프로젝트 · 주제 찾기', 'Find a project or topic')}
+      groups={[{ name: t('프로젝트', 'Projects'), rows: rows.map((r) => <PlaceRow key={r.key} r={r} here={r.to.rid === rid} on={!!to && r.to.rid === to.rid && r.to.group === to.group} disabled={r.to.rid === rid || busy} onPick={(next) => { setError(null); setTo(next) }} />) }]}>
+      {places && to ? <TopicPlanView places={places} to={to} plan={plan} /> : !error && <p className="muted mv-wait">{t('옮길 곳을 고르면 함께 옮기는 것과 남는 것을 보입니다', 'Pick a place to see what moves with the topic and what stays')}</p>}
+    </MoveFrame>
   )
 }

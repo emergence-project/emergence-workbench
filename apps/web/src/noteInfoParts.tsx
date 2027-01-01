@@ -36,7 +36,7 @@ export function ReviewMark({ review }: { review: DocReview }) {
  * 기본정보 「상태」 칸의 확인 상태와 잠금. 평소에는 값만(확인함 · 확인 전 · 확인 뒤 고침, 잠김), 정보 연필을 켜면 확인 고르기와 잠그기 칸.
  * before: 그 앞에 둘 종류 고유 값(프로젝트 노트의 진행 상태). tags: 잠김 앞의 표시(개념노트의 미완성). below: 맨 아래 줄(미완성 까닭)
  */
-export function ReviewState({ review, at, locked, busy, onReview, onLock, before, tags, below }: {
+export function ReviewState({ review, at, locked, busy, onReview, onLock, before, unset, tags, below }: {
   review: DocReview
   /** 확인한 날 (있으면) */
   at?: string
@@ -45,6 +45,8 @@ export function ReviewState({ review, at, locked, busy, onReview, onLock, before
   onReview(c: DocReviewChoice): void
   onLock(on: boolean): void
   before?: ReactNode
+  /** 여기서 확인하지 않는 노트 (공부 노트는 옮길 때 확인한다, 명세 175): before만 보인다 */
+  unset?: boolean
   tags?: ReactNode
   below?: ReactNode
 }) {
@@ -54,7 +56,7 @@ export function ReviewState({ review, at, locked, busy, onReview, onLock, before
   const shownAt = (review === 'ok' || review === 'changed') && at
   return <div className="cn-review" data-ui="확인 상태">
     {before}
-    {editing
+    {unset ? null : editing
       ? <Segmented small role="radiogroup" aria-label={t('확인', 'Review')}>
         {REVIEW.map((r) => <button key={r.v} className={cur === r.v ? 'on' : ''} role="radio" aria-checked={cur === r.v} disabled={busy} title={r.title} onClick={() => { if (cur !== r.v) onReview(r.v) }}>{r.label}</button>)}
       </Segmented>

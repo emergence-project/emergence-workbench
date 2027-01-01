@@ -14,7 +14,8 @@ export function docsApi(rid: string) {
     /** 노트 옮기기: 고를 수 있는 곳 → 옮기면 바뀌는 것 → 옮기기 (plan은 미리 본 계획의 지문) */
     movePlaces: (doc: string) => req(`${base}/move?doc=${enc(doc)}`).then((r) => json<DocMovePlaces>(r)),
     movePreview: (doc: string, to: DocMoveTo) => req(`${base}/move/preview`, send('POST', { doc, to } satisfies DocMovePreviewBody)).then((r) => json<DocMovePlan>(r)),
-    move: (doc: string, to: DocMoveTo, plan: string) => req(`${base}/move`, send('POST', { doc, to, plan } satisfies DocMoveBody)).then((r) => json<DocMoved>(r)),
+    /** body = 공부 노트를 개념노트로 옮길 때 창을 연 때 본문의 해시 (명세 175) */
+    move: (doc: string, to: DocMoveTo, plan: string, body?: string) => req(`${base}/move`, send('POST', { doc, to, plan, ...(body && { body }) } satisfies DocMoveBody)).then((r) => json<DocMoved>(r)),
     reveal: (doc: string) => req(`${base}/reveal`, send('POST', { doc })).then((r) => json<DocOk>(r)),
     backlinks: (doc: string) => req(`${base}/backlinks?doc=${enc(doc)}`).then((r) => json<DocBacklinks>(r)).then((r) => r.count),
     /** 프로젝트의 노트에 있는 블록과, 가리킬 이름표 붙이기 (명세 123) */
