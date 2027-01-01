@@ -23,7 +23,7 @@ const put = (rel: string, text: string) => { const f = path.join(proj, rel); fs.
 const get = () => a.inject({ method: 'GET', url: `${R}/verification` })
 const list = async () => (await get()).json().blocks as VerificationBlock[]
 const task = (claim: string) => put(TASK, `---\nformat: 2\ntitle: SSA\nagent: claude-code\ncreated: 2026-12-20\nplan-by: user\nresult-at: "2026-12-21 10:00"\nclaims:\n  - id: C-01\n    statement: SSA holds\n${claim}---\n\n## 1. 목표 · 완료 조건 · 계획\n\n## 2. 결론\n\n## 3. 과정\n\n## 4. 남은 문제 · 다음 일\n\n## 5. 사용자 의견\n`)
-const install = (installed: boolean) => a.inject({ method: 'PUT', url: '/api/plugins/verification', payload: { installed } })
+const install = (installed: boolean) => a.inject({ method: 'PUT', url: '/api/plugins/verification', headers: { 'x-rw-screen': '1' }, payload: { installed } })
 
 beforeAll(async () => {
   proj = makeRepo('verification')

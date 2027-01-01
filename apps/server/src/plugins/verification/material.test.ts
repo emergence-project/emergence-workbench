@@ -41,7 +41,7 @@ beforeAll(async () => {
   put('workbench/tasks/2026-12-19-klein.md', '---\nformat: 2\ntitle: Klein\nagent: claude-code\ncreated: 2026-12-19\nplan-by: user\nclaims:\n  - id: C-01\n    statement: LEMMA-KLEIN\n    block: kk111\n    condition: FINITE-DIM\n    evidence: []\n    verdict: approve\n    judged-at: "2026-12-19 10:00"\n---\n\n## 1. 요청과 계획\n\n## 2. 요약\n\n## 3. 과정\n\nPROOF-OF-KLEIN\n\n## 4. 문제\n\n## 5. 의견\n')
   a = buildApp({ configDir: path.join(tmp, 'config-material'), agentRunner: runner, agentCommits: false })
   R = `/api/researches/${(await a.inject({ method: 'POST', url: '/api/researches', payload: { path: proj } })).json().id}`
-  await a.inject({ method: 'PUT', url: '/api/plugins/verification', payload: { installed: true } })
+  await a.inject({ method: 'PUT', url: '/api/plugins/verification', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })
 })
 afterAll(() => a.close())
 

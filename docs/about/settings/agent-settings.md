@@ -21,6 +21,7 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/AgentSettings.tsx, apps/web/s
   - 옛 주소 `#/settings/agents`는 에이전트 계정으로, 첫 판의 하위 connect는 도구와 연결로, auto는 권한과 자동화 범위로, 옛 `#/settings/rules`는 공통 규칙으로, 옛 하위 guides는 앱 문서의 에이전트 지침으로 엽니다.
 - **에이전트가 받는 지침**은 앱 문서 › 에이전트 지침으로 옮겼습니다(12/24, 자세한 것은 [지침이 전달되는 길](#/about/agents/agent-guides)). 왼쪽 목록 끝의 「지침은 앱 문서에서 ›」가 그 탭을 엽니다. 관리자 앱이 아니어도 그 탭이 열리고, 앱 개발의 글만 빠집니다(12/28, [앱 문서](#/about/settings/app-docs)).
 - 쪽마다 목차 단추는 그 쪽의 절 제목을 보입니다.
+- 설정은 사용자가 이 화면에서 바꾸거나, 중앙이 연 설정 제안 카드에서 승인해 바꿉니다([중앙 대화](#/about/agents/central-conversation), 명세 139).
 ### 목적
 - 에이전트에 관한 설정(계정 · 권한 · 기본값 · 도구 · 지침 · 규칙)은 많아서, 한 쪽에 두면 찾기 어렵습니다.
 ### 의도
@@ -45,6 +46,7 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/AgentSettings.tsx, apps/web/s
   - The old `#/settings/agents` opens Agent accounts, the first version's connect and auto open Agent tools and connections and Permissions and automation, and the old `#/settings/rules` opens Common rules, and the old sub-page guides opens Agent guides in App docs.
 - **The guides agents receive** moved to App docs › Agent guides (12/24, details in [How guidance reaches agents](#/about/agents/agent-guides)). "Guides are in App docs ›" at the end of the left list opens that tab. An app that is not the admin app has the tab too, without the texts for app development (12/28, [App docs](#/about/settings/app-docs)).
 - On each page the Contents button lists that page's section titles.
+- The user changes a setting on this screen, or approves it on a settings card that central opens ([Central conversation](#/about/agents/central-conversation), spec 139).
 ### Purpose
 - Agent settings (accounts, permissions, defaults, tools, guidance, rules) are many, and on one page they are hard to find.
 ### Intent

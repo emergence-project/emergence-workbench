@@ -48,7 +48,7 @@ describe('보기 전용 입구', () => {
     expect(reached).toEqual([])
     expect(refused).toContain('PUT /api/plugins/flow')
     // 같은 요청이 앱에서는 되는 요청인지: 막은 것이 입구임을 확인한다
-    expect((await app.inject({ method: 'PUT', url: '/api/plugins/flow', headers: { host: `127.0.0.1:${PORT}`, 'x-rw-key': KEY }, payload: { installed: false } })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'PUT', url: '/api/plugins/flow', headers: { host: `127.0.0.1:${PORT}`, 'x-rw-key': KEY, 'x-rw-screen': '1' }, payload: { installed: false } })).statusCode).toBe(200)
   })
 
   it('읽는 요청은 열쇠를 붙여 부르고, 열쇠와 쿠키를 크롬에 돌려주지 않는다', async () => {
@@ -149,7 +149,7 @@ describe('도구 app_look', () => {
     expect((await app.inject({ method: 'GET', url: '/api/app-view/picture?to=%23%2F' })).statusCode).toBe(404)
     expect(listen).not.toHaveBeenCalled()
     expect(profiles().filter((f) => !before.includes(f))).toEqual([])
-    await app.inject({ method: 'PUT', url: '/api/plugins/app-view', payload: { installed: true } })
+    await app.inject({ method: 'PUT', url: '/api/plugins/app-view', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })
     expect(await seen()).toEqual([true, true, true])
   })
 

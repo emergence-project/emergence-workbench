@@ -138,7 +138,7 @@ it.each(['codex', 'gemini', 'x-Antigravity'])('a new project main conversation i
   markFirstRun(configDir)
   const app = buildApp({ configDir, agentRunner: runner })
   try {
-    const saved = await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { agent } })
+    const saved = await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { agent } })
     expect(saved.json().agent).toBe(agent)
     const rid = await register(app, folder('sample-' + agent, false))
     const result = await app.inject({ method: 'POST', url: '/api/agent-chats/main', payload: { rid } })
