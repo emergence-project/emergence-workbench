@@ -304,6 +304,8 @@ export const DEFAULT_SCREENS = [
   ['agent-output-big', '#/agent/{done}', '크게 보기 본문', '[data-ui="대화 작업물"] [data-ui="작업물 카드"]'],
   // 레일의 링크 칸 (12/28): 고친 노트와 건넨 작업물. 그 노트의 링크 칸에는 거꾸로 이 대화가 있다
   ['agent-output-links', '#/agent/{done}', '관련 작업물', '링크 칸 버튼'],
+  // 앱을 고치는 대화의 링크 칸 「PR」 (2027-01-01 시안 pr-links-f): 만든 것과 말한 것, 「ㄴ」으로 이은 명세, 제목을 모르는 번호 (PR 목록은 shots.mjs가 끼운다)
+  ['agent-pr-links', '#/agent/{appchat}', '관련 PR', ['링크 칸 버튼', 'PR 링크 보기']],
   // 레일의 기록 칸 (12/28): 기록의 질문에서 시작한 대화가 남긴 기록(내 차례 먼저)과 맡은 기록. 맡은 기록은 펼쳐 이전 댓글 접기를, 대화에는 「기록에서」를 보인다 (shots.mjs가 기록을 넣고 지운다)
   ['agent-records', '#/agent/{recordchat}', '이전 댓글 더 보기', ['기록 칸 버튼', '[data-ui="맡은 기록"] [data-ui="기록 펼치기"]']],
   ['note-related-chats', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '관련 대화', '[data-ui="오른쪽 레일"] button[data-mode="links"]'],

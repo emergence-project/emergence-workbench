@@ -15,6 +15,7 @@ export type { CloudCardBody, CloudChoice, CloudKind, CloudSend } from '@rw/core/
 import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatFileHave, ChatFileUp, ChatFound, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOlder, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
 export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, ContextKey, ContextPart, ContextEntry, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
+import type { ChatPrs } from '@rw/core/contract/chatPrs'
 export type { BoardKid, ChatBoard } from '@rw/core/contract/agentBoard'
 export type { WorkBoard, WorkRow, WorkSaid } from '@rw/core/contract/agentWork'
 
@@ -49,6 +50,8 @@ export const agentChatsApi = {
   get: (id: string) => req(`${base}/${enc(id)}`).then(one),
   /** 긴 대화에서 잘린 앞줄 */
   older: (id: string) => req(`${base}/${enc(id)}/older`).then((r) => json<ChatOlder>(r)).then((x) => x.items),
+  /** 대화가 만들었거나 말한 PR (서버 chatPrs.ts) */
+  prs: (id: string) => req(`${base}/${enc(id)}/prs`).then((r) => json<ChatPrs>(r)),
   /** 글에 그 말이 든 대화와 그 줄 (보관함까지) */
   find: (q: string, signal?: AbortSignal) => req(`${base}/find?q=${enc(q)}`, { signal }).then((r) => json<ChatFound>(r)).then((x) => x.hits),
   /** 고를 수 있는 모델 (맥의 Claude Code가 아는 것, 못 물으면 빈 목록) */
