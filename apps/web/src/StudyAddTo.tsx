@@ -13,7 +13,7 @@ import { chapterBody, nowIndex, readBody, topicsOf } from './studyModel'
 import { ChapterPick, NEW_CHAPTER } from './StudyParts'
 
 /**
- * 노트와 작업물의 ⋯ 「공부에 더하기…」 (명세 175 PR 3): 있는 공부의 장을 고르거나, 책이나 강의 없이 새 「모음」을 만든다.
+ * 노트와 작업물의 ⋯ 「공부에 추가…」 (명세 175 PR 3): 있는 공부의 장을 고르거나, 책이나 강의 없이 새 「모음」을 만든다.
  * 노트는 「읽을 것」에, 작업물은 장의 「공부 노트와 작업물」에 보인다. 둘 다 이름과 앱 주소만 적는다.
  */
 export function AddToStudyDialog({ name, url, onClose }: { name: string; url: string; onClose(): void }) {
@@ -52,12 +52,12 @@ export function AddToStudyDialog({ name, url, onClose }: { name: string; url: st
     try {
       const to = await save()
       studyChanged()
-      flash(t('공부에 더했습니다', 'Added to Study'), { label: t('열기', 'Open'), run: () => go({ page: 'study', book: to.id, ...(to.at === null || !output ? { view: 'plan' } : { chapter: to.at + 1 }) }) })
+      flash(t('공부에 추가했습니다', 'Added to Study'), { label: t('열기', 'Open'), run: () => go({ page: 'study', book: to.id, ...(to.at === null || !output ? { view: 'plan' } : { chapter: to.at + 1 }) }) })
       onClose()
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false) }
   }
   return (
-    <Dialog title={t('공부에 더하기', 'Add to Study')} ui="공부에 더하기" wide onClose={onClose} footer={<>
+    <Dialog title={t('공부에 추가', 'Add to Study')} ui="공부에 추가" wide onClose={onClose} footer={<>
       {error && <span className="st-err">{error}</span>}
       <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
       <Button primary disabled={busy || !enabled || !ready} onClick={() => void add()}>{t('추가', 'Add')}</Button>

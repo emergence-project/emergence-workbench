@@ -219,8 +219,8 @@ await caseOf('study-read-note', {}, async ({ page, ui, open }) => {
 await caseOf('study-collection', {}, async ({ page, ui, open }) => {
   await page.goto(new URL(`#/r/${rid}/outputs/${output.id}`, base).href)
   await ui('작업물 탭').locator('[data-ui="막대 메뉴"]').click()
-  await ui('공부에 더하기').click()
-  const dialog = ui('공부에 더하기 창')
+  await ui('공부에 추가').click()
+  const dialog = ui('공부에 추가 창')
   await dialog.getByRole('button', { name: '새 모음' }).click()
   await dialog.getByLabel('모음 이름').fill('Collection sample')
   await dialog.getByLabel('첫 장 이름').fill('The plot')

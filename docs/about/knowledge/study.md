@@ -77,7 +77,7 @@ was: [ext-features/study, ext/study]
 - 참고 자료의 정본은 라이브러리에 한 번만 있고, 주제는 쓰는 자료를 잇기만 합니다. 라이브러리에서 고르거나, PDF 파일을 넣거나, 주소를 적습니다. 파일이 없어 에이전트가 읽지 못하는 자료에는 「파일 없음」이 붙습니다.
 - 읽을 것과 할 일은 주제 전체의 목록입니다. 장에 딸린 것에는 장이 적히고, 장이 없는 것도 둘 수 있습니다. 체크하면 바로 저장됩니다.
 - 「읽을 것 추가」에서는 참고 자료나 노트를 고릅니다. 노트는 지식 라이브러리와 모든 프로젝트에서 이름으로 찾습니다. 더한 노트는 칩으로 보이고, 누르면 앱 안에서 열립니다. 노트를 옮기거나 제목을 바꾸면 칩도 따라가고, 되돌리면 함께 돌아옵니다. 사용자가 따로 적은 이름은 그대로 둡니다. 없어진 노트는 이름이 흐리게 남습니다.
-- 개념노트와 프로젝트 노트, 작업물 탭의 ⋯ 「공부에 더하기…」로 있는 공부의 장에 더하거나 새 「모음」을 만듭니다. 모음은 책이나 강의 없이 노트와 작업물로 하는 공부입니다. 노트는 「읽을 것」에, 작업물은 장의 「공부 노트와 작업물」에 들어갑니다.
+- 개념노트와 프로젝트 노트, 작업물 탭의 ⋯ 「공부에 추가…」로 있는 공부의 장에 더하거나 새 「모음」을 만듭니다. 모음은 책이나 강의 없이 노트와 작업물로 하는 공부입니다. 노트는 「읽을 것」에, 작업물은 장의 「공부 노트와 작업물」에 들어갑니다.
 - 장 제목 · 한 줄 설명 · 주제 설명 · 학습 목표 · 할 일에 `$…$`로 적은 수식은 수식으로 보입니다. 에이전트가 낸 초안과 제안에서도 같습니다.
 - 공부한 날은 앱이 적습니다. 장의 상태를 읽는 중 · 끝으로 바꾸거나 장의 항목을 체크한 날입니다.
 - 주제 하나는 라이브러리의 `study/<id>.yaml` 한 파일입니다. 문제와 푼 기록은 그 옆의 `study/<id>.problems.yaml`에 있습니다. 전에 만든 책과 강의도 저마다 주제 하나로 열립니다. 앱이 모르는 칸은 지우지 않습니다.
@@ -165,6 +165,8 @@ was: [ext-features/study, ext/study]
 - The description has these fields: goal, scope, out of scope, why it started, current level, how to study, and agent instructions. An agent in a new conversation opened beside the topic gets this text first.
 - References live once in the library, and a topic only links the ones it uses. Pick from the library, add a PDF file, or write a URL. References agents cannot read because no file is attached are marked "No file".
 - Reading and to-dos are lists of the whole topic. Items of a chapter name that chapter, and items without a chapter are fine too. Ticking a box saves at once.
+- "Add reading" picks a reference or a note. Notes are found by name across the knowledge library and all projects. An added note shows as a chip and opens inside the app. When the note moves or its title changes, the chip follows, and undoing brings it back. A name the user wrote stays as it is. A deleted note keeps its name, dimmed.
+- ⋯ "Add to Study…" on a concept note, a project note or an output tab adds it to a chapter of an existing topic or makes a new collection. A collection is a study made of notes and outputs, without a book or a course. Notes go to Reading, and outputs go to "Study notes and outputs" of the chapter.
 - Math written as `$…$` in chapter titles, the one-line description, About this topic, learning goals and to-dos shows as math. The same goes for an agent's drafts and proposals.
 - The app records the days studied: a day when a chapter was set to reading or done, or an item of a chapter was ticked.
 - One topic is one file `study/<id>.yaml` in the library. Problems and results are beside it in `study/<id>.problems.yaml`. Books and lectures made earlier each open as a topic. Fields the app does not know are kept.

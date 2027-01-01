@@ -170,7 +170,7 @@ export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputAction
     ...(view.onEdit ? [{ label: t('직접 수정', 'Edit by hand'), ui: '시안 직접 수정', onClick: view.onEdit }] : []),
     ...(view.top ?? []).map((it, i) => (i === 0 && view.onEdit ? { ...it, divider: true } : it)),
     { label: t('노트에 넣기', 'Add to a note'), ui: '작업물 노트에 넣기', divider: !!(view.top?.length || view.onEdit), disabled: !!o.missing, onClick: view.onNote },
-    ...(view.onStudy ? [{ label: t('공부에 더하기…', 'Add to Study…'), ui: '공부에 더하기', onClick: view.onStudy }] : []),
+    ...(view.onStudy ? [{ label: t('공부에 추가…', 'Add to Study…'), ui: '공부에 추가', onClick: view.onStudy }] : []),
     ...(seen.length > 1 ? [{
       label: t('판', 'Version'), ui: '작업물 판 고르기', onClick: () => undefined,
       select: { value: String(view.v ?? last), options: seen.map((v) => ({ value: String(v.n), label: v.n === last ? t(`판 ${v.n} · 지금`, `v${v.n} · current`) : t(`판 ${v.n} · ${whenLong(v.at)}`, `v${v.n} · ${whenLong(v.at)}`) })), onChange: (x: string) => view.onVersion(Number(x) === last ? undefined : Number(x)) },
