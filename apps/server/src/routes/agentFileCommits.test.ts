@@ -119,7 +119,30 @@ describe('에이전트 요청이 쓴 파일만 커밋한다', () => {
   }, 60_000)
 })
 
-describe('커밋을 기다리는 사이 사람이 쓴 글은 에이전트 것으로 커밋하지 않는다', () => {
+describe('공부 주제에 건넨 작업물 (2027-01-01)', () => {
+  it('라이브러리 저장소에 그 작업물과 장만 커밋한다', async () => {
+    const s = await setup('study')
+    try {
+      const remote = path.join(tmp, 'study-lib.git'), lib = path.join(tmp, 'study-lib')
+      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]); execFileSync('git', ['clone', '-q', remote, lib], { stdio: 'ignore' })
+      g(lib, 'config', 'user.name', 'Researcher'); g(lib, 'config', 'user.email', 'me@example.com')
+      write(lib, 'study/nn.yaml', 'title: NN\nchapters:\n  - title: One\n'); g(lib, 'add', '.'); g(lib, 'commit', '-qm', 'init'); g(lib, 'push', '-q', '-u', 'origin', 'main')
+      s.app.registry.setLibrary(lib)
+      write(lib, 'private.txt', 'mine\n')
+      const made = path.join(fs.mkdtempSync(path.join(tmp, 'made-')), 'plot.svg'), from = g(remote, 'rev-parse', 'main')
+      fs.writeFileSync(made, '<svg xmlns="http://www.w3.org/2000/svg"/>')
+      const r = await s.app.inject({ method: 'POST', url: `/api/researches/${encodeURIComponent('_study:nn')}/outputs`, headers: agent, payload: { path: made, chapter: 1 } })
+      expect(r.statusCode, r.body).toBe(200)
+      for (let i = 0; i < 200 && g(remote, 'rev-parse', 'main') === from; i++) await new Promise((x) => setTimeout(x, 50))
+      const files = g(remote, 'show', '--name-only', '--format=', 'main').split('\n')
+      expect(files).toContain('study/nn.yaml')
+      expect(files.filter((f) => !f.startsWith('study/nn'))).toEqual([])
+      expect(files.some((f) => f.endsWith('/plot.svg'))).toBe(true)
+    } finally { await s.app.close() }
+  }, 60_000)
+})
+
+describe('커밋을 기다리는 사이사람이 쓴 글은 에이전트 것으로 커밋하지 않는다', () => {
   it('note_edit의 커밋이 저장소 줄을 기다리는 사이 사람이 더한 문단은 커밋하지 않은 고침으로 남는다', async () => {
     const s = await setup('queued')
     try {

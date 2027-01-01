@@ -170,7 +170,10 @@ export const DEFAULT_SCREENS = [
   ['study-markdown', '#/library/study/graph-theory/1', '주제 학습 목표'],
   // 장의 작업물 (명세 181 PR 3)과 더하는 창
   ['study-outputs', '#/library/study/graph-theory/3', '장 작업물 제거', '[data-ui="주제 작업물"] [data-ui="작업물 메뉴"]'],
-  ['study-output-add', '#/library/study/graph-theory/3', '추가할 작업물 줄', ['[data-ui="공부 노트와 작업물"] .st-sec-h button', '작업물 고르기']],
+  ['study-output-add', '#/library/study/graph-theory/3', '추가할 작업물', ['[data-ui="공부 노트와 작업물"] .st-sec-h button', '작업물 고르기']],
+  // 주제가 가진 파일 (2027-01-01 사용자 결정): 올리는 단추가 있는 줄과, 공부 안에서 연 파일
+  ['study-file-add', '#/library/study/graph-theory/3', '파일 올리기', '[data-ui="공부 노트와 작업물"] .st-sec-h button'],
+  ['study-file', '#/library/study/graph-theory/file/2026-12-20-coloring-slides', '작업물 탭'],
   ['study-read-add', '#/library/study/graph-theory/plan', '추가할 노트 줄', ['[data-ui="주제 읽을 것"] .st-sec-h button', '[data-ui="읽을 것 추가 창"] .segmented button:last-child']],
   ['study-add-to', '#/r/{rid}/outputs/2026-12-01-color-swaps', '공부에 추가 창', ['[data-ui="작업물 탭"] [data-ui="막대 메뉴"]', '공부에 추가']],
   // 고른 글의 「받을 대화」가 관련도 순서 (2027-01-01 피드백, study-asks.mjs가 대화를 넣고 글을 고른다)
@@ -1110,6 +1113,7 @@ export const PHONE_SCREENS = [
   ['phone-study-list', '#/library/study/list', '공부 주제 블럭'],
   ['phone-study-topic', '#/library/study/graph-theory', '공부 목차'],
   ['phone-study-chapter', '#/library/study/graph-theory/3', '장 노트'],
+  ['phone-study-file', '#/library/study/graph-theory/file/2026-12-20-coloring-slides', '작업물 탭'],
   ['phone-study-quiz', '#/library/study/graph-theory/quiz', '문제 묶음 줄'],
   ['phone-study-review', '#/library/study/graph-theory/quiz', '복습 노트', '[data-ui="복습 시작"]'],
   ['phone-study-draft', '#/library/study/_new/{done}', '이대로 만들기'],
