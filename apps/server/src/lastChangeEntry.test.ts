@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { bibEntryLines, lastChange, lastChangeOf, yamlEntryLines } from './fileHistory.js'
+import { bibEntryLines, lastChange, lastChangeOf, savedState, yamlEntryLines } from './fileHistory.js'
 
 let dir: string
 const g = (name: string, email: string, ...args: string[]) => execFileSync('git', ['-c', `user.name=${name}`, '-c', `user.email=${email}`, '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' })
@@ -67,5 +67,22 @@ describe('고친 때: 한 항목 · 여러 대상 (11/30 8e)', () => {
     expect(await lastChangeOf(dir, [{ rel: 'secret.svg', block: yamlEntryLines('x') }])).toEqual({ commit: null, uncommitted: false })
     const outside = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-lastcommit-nogit-'))
     try { expect(await lastChangeOf(outside, [{ rel: 'x.svg', block: bibEntryLines('x') }])).toEqual({ commit: null, uncommitted: false }) } finally { fs.rmSync(outside, { recursive: true, force: true }) }
+  })
+})
+
+describe('저장본의 때 · 커밋 · 브랜치 (병합 편집기)', () => {
+  it('커밋한 그대로면 그 커밋과 브랜치를, 고쳤으면 커밋 전임을 알린다', async () => {
+    save('study/a.yaml', 'title: 가\n', '처음')
+    const at = path.join(dir, 'study/a.yaml'), base = path.join(dir, 'study')
+    const r = await savedState(base, at)
+    expect(r.git).toMatchObject({ branch: 'main', short: expect.stringMatching(/^[0-9a-f]{7,}$/), last: { uncommitted: false } })
+    fs.writeFileSync(at, 'title: 나\n')
+    expect((await savedState(base, at)).git?.last.uncommitted).toBe(true)
+  })
+  it('git에 올리지 않는 파일과 git 밖의 파일은 쓴 때만 준다', async () => {
+    write('.gitignore', 'big.txt\n'); write('big.txt', '가')
+    expect(Object.keys(await savedState(dir, path.join(dir, 'big.txt')))).toEqual(['mtime'])
+    fs.rmSync(path.join(dir, '.git'), { recursive: true })
+    expect(Object.keys(await savedState(dir, path.join(dir, 'big.txt')))).toEqual(['mtime'])
   })
 })

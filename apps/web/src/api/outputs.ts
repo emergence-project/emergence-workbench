@@ -1,5 +1,6 @@
 // ---------- 작업물 (서버 routes/outputs.ts, 12/2 「작업물 · Outputs」) ----------
 import type { OutputDrawing, OutputInbox, OutputList, OutputOk, OutputOne, OutputStored } from '@rw/core/contract/outputs'
+import type { FileSaved } from '@rw/core/contract/history'
 import { enc, json, req, send } from './http'
 import { t } from '../i18n'
 
@@ -17,6 +18,7 @@ export function outputsApi(rid: string) {
   const base = `/api/researches/${enc(rid)}/outputs`
   return {
     list: () => req(base).then((r) => json<OutputList>(r)),
+    saved: (id: string) => req(`${base}/${enc(id)}/saved`).then((r) => json<FileSaved>(r)),
     /** 판 하나의 파일 주소 (없으면 지금 판). at: 캐시 깨기 (판의 시각) */
     fileUrl: (id: string, v?: number, at?: string) => `${base}/${enc(id)}/file${v || at ? `?${[v && `v=${v}`, at && `t=${enc(at)}`].filter(Boolean).join('&')}` : ''}`,
     /** 웹 쪽을 가둔 틀로 볼 때의 주소 (서버 outputFrame.ts: 스크립트는 돌고 바깥 연결은 막힌다). iframe에도 sandbox="allow-scripts"를 함께 쓴다 */

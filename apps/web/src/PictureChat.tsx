@@ -1,13 +1,13 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { askNotify, useChat } from './AgentChatParts'
-import { agentChatsApi, CENTRAL_RID, type Attach } from './api'
+import { agentChatsApi, CENTRAL_RID, type Attach, type Chat } from './api'
 import type { GalleryChat } from './AgentChats'
 import { MarkLayer } from './MarkLayer'
 import { syncDraft, type Fill } from './ChatComposer'
 import { uploadFiles } from './chatFiles'
 import { AutosaveGroup } from './autosave'
-import { leaveEdits, PictureGallery, type GalleryFold, type GalleryPicture } from './PictureGallery'
+import { GalleryHoldContext, leaveEdits, PictureGallery, type GalleryFold, type GalleryPicture } from './PictureGallery'
 import type { MarkKit } from './MarkChips'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -92,6 +92,9 @@ export function PictureTalk({ pictures, start, onClose, tools, sideTools, fold, 
   )
 }
 
+/** 접은 띠에 적을, 주고받은 글 수 */
+export const saidIn = (c: Chat | undefined): number => c?.items.filter((x) => x.kind === 'user' || x.kind === 'text').length ?? 0
+
 /** 에이전트 대화를 옆에 둔 그림 + 대화: 대화 그대로(앞 글 전체 · 입력란), 입력란에 지금 그림과 모은 댓글이 붙는다 */
 /** fold: 대화 칸을 접을 수 있게 (피드백의 그림 창, FeedbackViewer.tsx). 접은 띠에는 주고받은 글 수 */
 export function PictureChat({ pictures, start, chat, onClose, tools, fold }: { pictures: GalleryPicture[]; start: number; chat: string; onClose(): void; tools?(p: GalleryPicture): ReactNode; fold?: boolean }) {
@@ -101,6 +104,7 @@ export function PictureChat({ pictures, start, chat, onClose, tools, fold }: { p
   const { data } = useChat(chat)
   // 위 줄에서 대화의 도구 단추가 놓일 자리 (대화 쪽이 그린다)
   const [toolsAt, setToolsAt] = useState<HTMLElement | null>(null)
+  const [held, setHeld] = useState<Attach>()
   if (!View) throw new Error('PictureChat must be opened inside ChatView')
   const close = () => { syncDraft(chat); onClose() }
   // 입력란이 없는 대화(다른 컴퓨터의 대화 · 끝낸 중앙 대화)는 댓글도 받지 않는다
@@ -110,11 +114,11 @@ export function PictureChat({ pictures, start, chat, onClose, tools, fold }: { p
     send: async (m) => { askNotify(); client.setQueryData(qk.agentChat(chat), await agentChatsApi.send(chat, { ...m, attach: await uploadFiles(m.attach ?? [], { chat }) })) },
   }
   return (
-    <PictureTalk pictures={pictures} start={start} onClose={close} tools={tools} sideTools={<span ref={setToolsAt} />} fold={fold ? { count: data?.items.filter((x) => x.kind === 'user' || x.kind === 'text').length ?? 0 } : undefined} to={takes ? () => to : undefined}
+    <GalleryHoldContext.Provider value={setHeld}><PictureTalk pictures={pictures} start={start} onClose={close} tools={tools} sideTools={<span ref={setToolsAt} />} fold={fold ? { count: saidIn(data) } : undefined} to={takes ? () => to : undefined}
       onCollect={(c, a) => setFill({ text: `${circled(c.n)} ${c.note}`, attach: [a], n: Date.now() })}
       side={(p, kit, at) => (
         <View id={chat} toolsAt={toolsAt} at={at} fillIn={fill} onSent={kit.clear} onDeleted={close}
-          auto={p.crop || (p.body && !p.path) ? undefined : { kind: 'file', ref: p.path ?? p.src, label: p.alt }} />
-      )} />
+          auto={held ?? (p.crop || (p.body && !p.path) ? undefined : { kind: 'file', ref: p.path ?? p.src, label: p.alt })} />
+      )} /></GalleryHoldContext.Provider>
   )
 }

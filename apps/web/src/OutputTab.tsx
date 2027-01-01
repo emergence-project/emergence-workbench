@@ -11,6 +11,7 @@ import { go } from './router'
 import { useOutputCommentTo } from './outputComments'
 import { askOutputName, canEditText, canRename, editsInPlace, takeWantedEdit, useNaming, useOutputEdit, useWantsEdit } from './outputEdit'
 import { RemakeButtons, RemakeDialog, useSlideExports } from './outputHand'
+import { MergeGallery } from './MergeGallery'
 import { OutputEditButtons, OutputEditor } from './OutputEditor'
 import { SlideTools, type SlideNow } from './SlideEditor'
 import { studyOutputUrl } from '@rw/core'
@@ -138,7 +139,7 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
       {!v && (o.beamer && !e.on ? <RemakeButtons onAsk={() => setRemake(true)} /> : canEditText(o) && (o.page !== 'mockup' || e.on) && <OutputEditButtons o={o} e={e} onStart={c.off} />)}
     </HeadBar>}
     {v !== undefined && <Banner data-ui="작업물 앞 판 알림"><span>{t(`앞 판(판 ${v})을 보고 있습니다`, `You are looking at an earlier version (v${v})`)}</span><Button sm onClick={() => { c.off(); setSeen(undefined) }}>{t('지금 판으로', 'Go to the current version')}</Button></Banner>}
-    <section className="pane" data-ui="본문" ref={l.pane}>{l.bar}{e.on ? <OutputEditor rid={rid} o={o} e={e} zoom={zoom} onSlide={setSlide} />
+    <section className="pane" data-ui="본문" ref={l.pane}>{l.bar}{e.on ? <OutputEditor merger={MergeGallery} rid={rid} o={o} e={e} zoom={zoom} onSlide={setSlide} />
       : <OutputBody rid={rid} o={o} v={v} zoom={zoom} pick={{ on: c.on, now: c.open?.spot, kept: v ? [] : c.kept, place: c.place }} look={l.look} ask={c} more={more} />}</section>
     <CommentBox c={c} />
     {remake && <RemakeDialog rid={rid} o={o} onSource={canEditText(o) ? () => { c.off(); e.start() } : undefined} onClose={() => setRemake(false)} />}
