@@ -118,7 +118,7 @@ describe('구글 연결', () => {
   })
 
   it('처음에는 저절로 올리지 않고, 올리거나 불러온 뒤부터 올린다', async () => {
-    await app.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { theme: 'dark' } } })
+    await app.inject({ method: 'PUT', url: '/api/settings', headers: { 'x-rw-screen': '1' }, payload: { ui: { theme: 'dark' } } })
     expect(fake.files.size).toBe(0)
     const push = await app.inject({ method: 'POST', url: '/api/google/sync/push' })
     expect(push.statusCode).toBe(200)

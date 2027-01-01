@@ -21,7 +21,7 @@ beforeAll(async () => {
   put(a, 'n', `# N\n\n${block('Purity of states', 'aa111', 'entropy')}`)
   put(b, 'm', `# M\n\n${block('Mixing', 'bb222')}`)
   one = await add(a); two = await add(b)
-  await app.inject({ method: 'PUT', url: '/api/plugins/verification', payload: { installed: true } })
+  await app.inject({ method: 'PUT', url: '/api/plugins/verification', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })
 })
 
 describe('범위 「모두」', () => {

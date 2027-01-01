@@ -24,6 +24,8 @@ setCoreLang(() => lang)
 
 /** Pick the text for the current language. */
 export const t = (ko: string, en: string): string => (lang === 'ko' ? ko : en)
+/** 두 말을 함께 적은 낱말(core setting-words.ts)에서 */
+export const say = (w: { ko: string; en: string }): string => t(w.ko, w.en)
 
 /** 윈도우에서 연 화면인지 (내려받은 윈도우 앱). 맥의 Finder 말을 파일 탐색기 말로 바꿀 때만 쓴다 */
 export const onWindows = typeof navigator !== 'undefined' && /Windows/.test(navigator.userAgent)

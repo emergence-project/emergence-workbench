@@ -465,7 +465,7 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     vi.spyOn(console, 'log').mockImplementation((l: unknown) => { if (String(l).includes('app restart:')) logged.push(String(l)) })
     const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 300, idleMs: 500, busyGapMs: 45 * 60_000 } })
     await app.ready()
-    const write = () => app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { minutes: 30 } })
+    const write = () => app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { minutes: 30 } })
     const timer = setInterval(() => void write(), 100)
     try {
       expect((await write()).statusCode).toBe(200)
@@ -576,7 +576,7 @@ describe('사용자가 고른 간격 (설정 › 동기화 restart, 명세 162 C
   const HOUR = 60 * 60_000
   const open = (repo: ReturnType<typeof preparedRepo>, calls: string[], auto = { everyMs: HOUR, idleMs: HOUR }, gate = new Promise<void>(() => {})) =>
     buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { ...auto, busyGapMs: 45 * 60_000 }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf([], gate) })
-  const pick = async (a: App, restart: number | string) => expect((await a.inject({ method: 'PUT', url: '/api/settings/sync', payload: { restart } })).json().restart).toBe(restart)
+  const pick = async (a: App, restart: number | string) => expect((await a.inject({ method: 'PUT', url: '/api/settings/sync', headers: { 'x-rw-screen': '1' }, payload: { restart } })).json().restart).toBe(restart)
   const ask = (a: App, idle: boolean) => a.inject({ method: 'POST', url: '/api/app/restart', payload: { idle } })
 
   it('쓰는 중이면 고른 간격이 지나야 다시 켜고, 바꾼 값은 바로 듣는다. 쉬면 간격과 상관없이 바로 켠다', async () => {

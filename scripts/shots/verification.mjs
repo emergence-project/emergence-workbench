@@ -74,6 +74,6 @@ export async function seedVerification(base, repo) {
   // 판정 단추는 형식 2 쓰기를 켠 저장소에서만 보인다
   const yaml = path.join(repo, 'workbench/research.yaml')
   if (!/^task-format:/m.test(fs.readFileSync(yaml, 'utf8'))) fs.appendFileSync(yaml, '\ntask-format: 2\n')
-  const r = await fetch(`${base}api/plugins/verification`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ installed: true }) })
+  const r = await fetch(`${base}api/plugins/verification`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ installed: true }) })
   if (!r.ok) throw new Error(`확장을 켜지 못함 (${r.status})`)
 }
