@@ -25,7 +25,7 @@ export function OutputViewer({ rid, o, comment, pick, ask }: { rid: string; o: O
     {canLook(o) && view !== 'pdf' && <HeadBar comment={e.on ? undefined : comment} zoom={!e.on || view === 'table' ? pillZoom(zoom, setZoom) : undefined} tools={e.on && editsInPlace(o) ? <SlideTools now={slide} page={o.page === 'mockup'} /> : undefined}>
       {o.beamer && !e.on ? <RemakeButtons onAsk={() => setRemake(true)} /> : canEditText(o) && (o.page !== 'mockup' || e.on) && <OutputEditButtons o={o} e={e} onStart={() => ask?.off()} />}
     </HeadBar>}
-    {e.on ? <OutputEditor rid={rid} o={o} e={e} zoom={zoom} onSlide={setSlide} /> : <OutputBody rid={rid} o={o} zoom={zoom} pick={pick} ask={ask} />}
+    {e.on ? <OutputEditor inGallery rid={rid} o={o} e={e} zoom={zoom} onSlide={setSlide} /> : <OutputBody rid={rid} o={o} zoom={zoom} pick={pick} ask={ask} />}
     {remake && <RemakeDialog rid={rid} o={o} onSource={canEditText(o) ? () => { ask?.off(); e.start() } : undefined} onClose={() => setRemake(false)} />}
   </>
 }

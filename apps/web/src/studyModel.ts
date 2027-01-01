@@ -1,4 +1,4 @@
-import { conceptFileNameOf, conceptIdOfFile, studyOutput } from '@rw/core'
+import { conceptFileNameOf, conceptIdOfFile, studyOutput, type StudyAboutKey } from '@rw/core'
 import type { StudyDraft, StudyDraftChapter } from '@rw/core/contract/studyCard'
 import type { StudyBook, StudyBookRow, StudyChapter, StudyRead, StudyState } from './api'
 import { monthDay } from './format'
@@ -155,4 +155,15 @@ export function planSays(p: Plan, d: StudyDraft): string {
   if (!parts.length) return d.refs?.length && !d.about ? t('참고 자료를 더하는 제안입니다', 'This proposal adds references') : t('주제 설명을 바꾸는 제안입니다', 'This proposal changes the description')
   if (parts.length === 1 && n('new')) return t(`목차에 장 ${n('new')}개를 더하는 제안입니다`, `This proposal adds ${n('new')} chapter${n('new') === 1 ? '' : 's'}`)
   return t(`목차를 바꾸는 제안입니다: ${parts.map(([k, w]) => `${w} ${k}`).join(' · ')}`, `This proposal changes the outline: ${parts.map(([k, w]) => `${k} ${w}`).join(' · ')}`)
+}
+
+/** 주제 설명의 칸 이름과 안내 */
+export const ABOUT: Record<StudyAboutKey, [name: string, hint: string]> = {
+  goal: [t('목표', 'Goal'), t('이 주제를 마치면 할 수 있는 것', 'What you can do once this is finished')],
+  scope: [t('범위', 'Scope'), t('공부할 범위', 'What to study')],
+  out: [t('제외 범위', 'Out of scope'), t('빼 둘 범위', 'What to leave out')],
+  why: [t('계기', 'Why it started'), t('이 주제를 시작한 까닭', 'What made you start')],
+  level: [t('현재 수준', 'Current level'), t('이미 아는 것과 약한 것', 'What you know and where you are weak')],
+  how: [t('공부 방법', 'How to study'), t('읽는 순서, 하루의 양, 쓰는 자료', 'Reading order, daily amount, materials')],
+  agent: [t('에이전트 지침', 'Agent instructions'), t('도와줄 방법과 하지 말 것', 'How to help, and what not to do')],
 }

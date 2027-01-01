@@ -3142,5 +3142,20 @@
   "맡길 에이전트 줄": "Agent to use",
   "요약이 낡음": "Summary is out of date",
   "새 요약으로 바꾸기": "Use the new summary",
-  "지금 메모": "Current memo"
+  "지금 메모": "Current memo",
+  "병합 편집기": "Merge editor",
+  "병합 비교": "Merge compare pane",
+  "병합 비교 머리줄": "Merge compare head row",
+  "병합 변경": "Merge change",
+  "병합 반영": "Include in the merge",
+  "병합 결과": "Merge result",
+  "병합 저장": "Save merge",
+  "병합 저장본 바뀜": "Saved version changed notice",
+  "병합 다시 비교함": "Compared again notice",
+  "이전 변경": "Previous change",
+  "다음 변경": "Next change",
+  "다음 충돌로": "Next conflict",
+  "저장할 수 없는 줄로": "Go to the line that cannot be saved",
+  "크게 보기 넘기기": "Viewer pager",
+  "작업물 병합": "Merge output"
 }

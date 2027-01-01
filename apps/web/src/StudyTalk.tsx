@@ -19,8 +19,7 @@ import { go } from './router'
 import { ScreenInfo } from './ScreenInfo'
 import { Bar, Mark } from './StudyParts'
 import { studyChanged, useStudyTalks } from './studyData'
-import { chapterName, dayName, dueLeft, dueName, groupsOf, lastOf, planOf, planSays, type Plan, type PlanRow } from './studyModel'
-import { ABOUT } from './StudyViews'
+import { ABOUT, chapterName, dayName, dueLeft, dueName, groupsOf, lastOf, planOf, planSays, type Plan, type PlanRow } from './studyModel'
 
 /**
  * 에이전트와 함께 정하는 공부 화면 둘 (명세 181 PR 2): 새 주제의 초안(DraftPage)과 있는 주제의 목차 조율(AdjustView).

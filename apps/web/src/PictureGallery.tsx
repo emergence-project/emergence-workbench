@@ -7,6 +7,7 @@ import { pageView } from './markPage'
 import { store } from './store'
 import { cx } from './parts/cx'
 import { HeadBarAt, useHeadBar } from './parts/HeadBar'
+import { CardPager } from './parts/Card'
 import { PillBar, type PillComment } from './parts/PillBar'
 import { Segmented } from './parts/Segmented'
 import { stepZoom, ZOOM_MAX, ZOOM_MIN } from './viewZoom'
@@ -17,9 +18,10 @@ import { IconButton, TextButton } from './parts/Button'
  * html: 같은 시안의 html 주소. 있으면 그림 대신 html만 칸 안에 띄운다
  * (11/23 피드백 "왜 두 개를 구분해야 해?": 그림은 그 html을 찍은 한 장이라 「html · 그림」 바꿔 보기를 없앴다).
  * 새 창은 작은 그림 아래 「html 새 창에서 열기 ↗」로만 연다: 칸 안에서 html을 그대로 누를 수 있어 크게 본 창에는 두지 않는다 (11/23 피드백).
+ * chip: 이름 자리에 둘 태그링크 (병합 편집기의 파일).
  * tab: 위 줄의 짧은 이름(전 · 후 · 시안 이름). 하나라도 있으면 이름 대신 고르는 줄을 보인다
  */
-export interface GalleryPicture { src: string; /** 그림 대신 그릴 본문 (조립한 카드의 한 장, AgentScreenCard.tsx) */ body?: ReactNode; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string; /** 대화에서 연 것이 있는 프로젝트 (chatOpen.tsx) */ rid?: string; /** 작업물이면 그 id */ output?: string; /** 그림 · PDF가 아닌 저장소 파일 */ file?: true; /** 댓글로 고른 영역을 자른 그림: 보기만 한다 (원본이 아니라 자리를 고르거나 붙일 수 없다) */ crop?: true }
+export interface GalleryPicture { src: string; /** 그림 대신 그릴 본문 (조립한 카드의 한 장, AgentScreenCard.tsx) */ body?: ReactNode; label: string; alt: string; chip?: ReactNode; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string; /** 대화에서 연 것이 있는 프로젝트 (chatOpen.tsx) */ rid?: string; /** 작업물이면 그 id */ output?: string; /** 그림 · PDF가 아닌 저장소 파일 */ file?: true; /** 댓글로 고른 영역을 자른 그림: 보기만 한다 (원본이 아니라 자리를 고르거나 붙일 수 없다) */ crop?: true }
 
 /** 창을 닫거나 다른 것으로 바꾸기 전에: 본문에 저장하지 않은 수정이 있으면 먼저 묻고, 그만두면 go를 부르지 않는다 */
 export function leaveEdits(edits: AutosaveGroup, go: () => void): void {
@@ -45,8 +47,9 @@ export const foldedAtStart = () => store.get(FOLD_KEY, false, (v) => v === true 
 /** 위 줄 안에 알약 막대가 있다 (명세 122, 12/28부터 그림 위에서 위 줄로: parts/HeadBar.tsx): 확대/축소는 늘, 「댓글」(comment)은 받는 곳이 있을 때만.
  * 오른쪽 칸(foot)이 있으면 위 줄도 둘로 나뉜다 (12/23): 그림 쪽(이름 · tools)과 대화 쪽(「대화」 · 접기 · 닫기). 위 줄 아래와 두 칸 사이에 경계선이 있다.
  * layer: 그림 위에 겹칠 것 (댓글의 자리, PictureChat). tools: 위 줄 닫기 앞에 둘 단추 (대화 속 파일의 「파일 탭에서 열기」).
+ * pager: 넘기는 것의 이름 (「파일」). 주면 양옆 화살표와 ← → 대신 위 줄의 「파일 ‹ 1 / 3 ›」으로 넘긴다: 본문이 글이라 화살표가 글을 가리고 ← →는 글 안에서 쓴다. 하나면 보이지 않는다.
  * own: 그림이 아닌 본문 (작업물 · 파일, ChatItemBody.tsx). 막대까지 스스로 그리고 스스로 스크롤한다. 저장하지 않은 수정은 AutosaveContext에 알려, 닫거나 넘길 때 묻는다 */
-export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, fold, layer, tools, comment, own, onShow, edits: given }: { pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; fold?: GalleryFold; layer?(p: GalleryPicture): ReactNode; own?(p: GalleryPicture): ReactNode | undefined; /** 보이는 것이 바뀔 때 */ onShow?(p: GalleryPicture): void; tools?(p: GalleryPicture): ReactNode; comment?: PillComment; /** 창 밖에서도 그림을 바꾸는 곳이 함께 볼 수정 (PictureTalk) */ edits?: AutosaveGroup }) {
+export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, fold, layer, tools, comment, own, onShow, pager, edits: given }: { pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; fold?: GalleryFold; layer?(p: GalleryPicture): ReactNode; own?(p: GalleryPicture): ReactNode | undefined; /** 보이는 것이 바뀔 때 */ onShow?(p: GalleryPicture): void; tools?(p: GalleryPicture): ReactNode; comment?: PillComment; pager?: string; /** 창 밖에서도 그림을 바꾸는 곳이 함께 볼 수정 (PictureTalk) */ edits?: AutosaveGroup }) {
   const [mineOnly] = useState(() => new AutosaveGroup()), edits = given ?? mineOnly
   const close = () => leaveEdits(edits, onClose)
   const [kept, setAt] = useState(start)
@@ -68,7 +71,7 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
       // 창 안 입력란이 이미 쓴 키 (Esc로 메뉴 닫기 · 에이전트 멈추기, PictureChat)
       if (e.defaultPrevented) return
       // 글칸(foot의 논의 · 본문의 편집기)에 적는 중이면 ← →는 글 안에서 움직인다
-      const paging = n > 1 && !(e.target instanceof HTMLElement && e.target.closest('textarea, input, [contenteditable="true"]'))
+      const paging = n > 1 && !pager && !(e.target instanceof HTMLElement && e.target.closest('textarea, input, [contenteditable="true"]'))
       if (e.key === 'Escape') close()
       else if (e.key === 'ArrowLeft' && paging) step(-1)
       else if (e.key === 'ArrowRight' && paging) step(1)
@@ -77,7 +80,7 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [n, onClose]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [n, onClose, pager]) // eslint-disable-line react-hooks/exhaustive-deps
   const p = pictures[at]
   const zoom = useMediaZoom(p?.html ?? p?.src ?? '')
   const head = useHeadBar()
@@ -97,7 +100,8 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
                 {pictures.map((x, k) => <button key={x.src} type="button" role="tab" aria-selected={k === at} className={k === at ? 'on' : ''} title={x.alt} onClick={() => leaveEdits(edits, () => setAt(k))}>{x.tab ?? x.label}</button>)}
               </Segmented>
             )
-            : <span className="gallery-label" data-fit="name" title={p.label}><span className="gallery-name">{p.label}</span>{n > 1 && <span className="muted">{at + 1}/{n}</span>}</span>}
+            : <span className="gallery-label" data-fit="name" title={p.label}>{p.chip ?? <span className="gallery-name">{p.label}</span>}{n > 1 && !pager && <span className="muted">{at + 1}/{n}</span>}</span>}
+          {pager && n > 1 && <span className="gallery-pager" data-ui="크게 보기 넘기기">{pager}<CardPager at={at} count={n} prev={t(`앞 ${pager}`, `Previous ${pager.toLowerCase()}`)} next={t(`다음 ${pager}`, `Next ${pager.toLowerCase()}`)} onMove={(i) => leaveEdits(edits, () => setAt(i))} /></span>}
           {head.slot(!mine && <PillBar flat comment={comment} zoom={zoom.pill} />)}
           {tools?.(p)}
           {p.figure && onOpenFigure && <TextButton type="button" className="gallery-open" data-ui="작업물 화면에서 열기" onClick={() => onOpenFigure(p.figure!)}>{t('작업물 화면에서 열기', 'Open in Outputs')}</TextButton>}
@@ -112,11 +116,11 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
         )}
         <div className="gallery-view">
         <div className="gallery-body">
-          {n > 1 && <IconButton type="button" className="gallery-nav prev" data-tip={t('이전 (←)', 'Previous (←)')} aria-label={t('이전 그림', 'Previous picture')} onClick={() => step(-1)}>{Icon.back}</IconButton>}
-          {mine ? <div className={`gallery-own${n > 1 ? ' paged' : ''}`} data-ui="크게 보기 본문"><AutosaveContext.Provider value={edits}><HeadBarAt value={head.at}>{mine}</HeadBarAt></AutosaveContext.Provider></div> : <div ref={zoom.scroll} className={`gallery-scroll${zoom.style ? ' gallery-zoomed' : ''}`}>
+          {n > 1 && !pager && <IconButton type="button" className="gallery-nav prev" data-tip={t('이전 (←)', 'Previous (←)')} aria-label={t('이전 그림', 'Previous picture')} onClick={() => step(-1)}>{Icon.back}</IconButton>}
+          {mine ? <div className={`gallery-own${n > 1 && !pager ? ' paged' : ''}`} data-ui="크게 보기 본문"><AutosaveContext.Provider value={edits}><HeadBarAt value={head.at}>{mine}</HeadBarAt></AutosaveContext.Provider></div> : <div ref={zoom.scroll} className={`gallery-scroll${zoom.style ? ' gallery-zoomed' : ''}`}>
             <div ref={zoom.media} className={`gallery-media${p.html || p.pdf || p.fit ? ' wide' : ''}`} style={zoom.style}>{media(p, zoom.z)}{layer?.(p)}</div>
           </div>}
-          {n > 1 && <IconButton type="button" className="gallery-nav next" data-tip={t('다음 (→)', 'Next (→)')} aria-label={t('다음 그림', 'Next picture')} onClick={() => step(1)}>{Icon.forward}</IconButton>}
+          {n > 1 && !pager && <IconButton type="button" className="gallery-nav next" data-tip={t('다음 (→)', 'Next (→)')} aria-label={t('다음 그림', 'Next picture')} onClick={() => step(1)}>{Icon.forward}</IconButton>}
         </div>
         </div>
         {foot && (folded

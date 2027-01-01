@@ -1,0 +1,99 @@
+/* 병합 편집기 (MergeView.tsx): 크게 보기 창의 본문. 위 저장본 | 내 초안, 아래 병합 결과. 글이 가장 넓은 자리를 쓰고 머리줄은 얇게 둔다 */
+.merge { --mg-size: calc(var(--editor-size) * var(--mg-z, 1)); --mg-lh: 1.6; --mg-num: 44px; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--code-bg); }
+.gallery-box > .gallery-view.gallery-view:has(.merge) { padding: 0; }
+.merge > .banner { margin: 0; border-radius: 0; }
+.mg-moved { margin: 0; padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--line); background: var(--bg-side); color: var(--text-2); font-size: var(--fs-xs); }
+/* 칸 이름의 줄: 위 두 칸은 아래 글의 열과 같은 폭 */
+.mg-heads { position: relative; flex: none; display: grid; grid-template-columns: 1fr 1fr; align-items: center; height: 30px; border-bottom: 1px solid var(--line); background: var(--bg-side); font-size: var(--fs-xs); }
+.mg-title { padding: 0 var(--sp-3); font-weight: var(--fw-strong); color: var(--text-2); }
+.mg-title.side-mine { align-self: stretch; display: flex; align-items: center; border-left: 1px solid var(--line); }
+.mg-side { display: none; }
+/* 파일 안의 이동: 머리줄의 파일 넘기기보다 작고 옅게, 비교 칸 안에 */
+.mg-nav { position: absolute; right: var(--sp-2); display: flex; align-items: center; gap: 2px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.mg-nav > span { margin-right: var(--sp-1); }
+.mg-view { position: relative; flex: 1; min-height: 80px; }
+.mg-map { position: absolute; inset: 2px 2px 2px auto; width: 6px; pointer-events: none; }
+.mg-map > i { position: absolute; right: 0; width: 4px; height: 3px; border-radius: 1px; background: var(--text-3); }
+.mg-map > .open { width: 6px; height: 5px; background: var(--s-caution-dot); }
+.mg-compare { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; outline: none; }
+.mg-compare:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-line); }
+.mg-rows { min-height: 100%; font-size: var(--mg-size); line-height: var(--mg-lh); background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat; }
+.mg-far { content-visibility: auto; contain-intrinsic-size: auto calc(var(--n) * var(--mg-size) * var(--mg-lh)); }
+.mg-row:not(.mg-head), .merge .mg-result :is(.cm-line, .cm-gutters) { font-family: var(--editor-font); }
+.mg-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.mg-cell { display: flex; min-width: 0; }
+.mg-cell.side-mine { border-left: 1px solid var(--line); }
+.mg-no { flex: none; width: var(--mg-num); padding-right: var(--sp-2); color: var(--text-3); text-align: right; user-select: none; font-variant-numeric: tabular-nums; }
+.mg-text { flex: 1; min-width: 0; padding: 0 var(--sp-2) 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.merge .mg-h { font-weight: var(--fw-strong); }
+/* 상대 쪽에만 있는 줄의 빈자리: 빗금 */
+.mg-cell.gap { background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px); opacity: .6; }
+/* 변경 하나. 왼쪽 막대의 모양으로도 상태를 안다: 미해결 = 굵은 막대, 반영 = 가는 막대, 제외 = 점선 */
+.mg-chunk { border-block: 1px solid var(--line); }
+.mg-chunk + .mg-chunk { border-top: 0; }
+.mg-chunk.at { outline: 1px solid var(--text-3); outline-offset: -1px; }
+.mg-cell:is(.in, .out, .open) { --bar: inset 2px 0 var(--s-solved); box-shadow: var(--bar); }
+.mg-cell.in { background: color-mix(in srgb, var(--diff-add-bg) 45%, transparent); }
+.mg-cell.open { --bar: inset 4px 0 var(--s-caution-dot); background: color-mix(in srgb, var(--s-caution-bg) 60%, transparent); }
+.mg-cell.out { box-shadow: none; background: linear-gradient(to bottom, var(--text-3) 50%, transparent 0) left / 2px 6px repeat-y; }
+.mg-row:not(.mg-head) > .mg-cell.out .mg-text { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.mg-text mark { border-radius: 2px; background: var(--diff-add-bg); color: inherit; }
+.mg-cell.open mark { background: color-mix(in srgb, var(--s-caution-dot) 38%, transparent); }
+.mg-cell.out mark { background: none; }
+.mg-head { font-size: var(--fs-xs); line-height: 1; }
+.mg-head > .mg-cell { align-items: center; gap: var(--sp-2); min-height: 26px; padding-right: var(--sp-2); color: var(--text-3); }
+.mg-head .mg-no { font-weight: var(--fw-strong); }
+.mg-check { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; margin-left: -2px; padding: 0 var(--sp-1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
+.mg-check:hover { background: var(--bg-hover); }
+.mg-check:focus-visible { outline: 2px solid var(--focus-line); }
+.mg-box { display: grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--text-3); border-radius: 3px; background: var(--bg); }
+.mg-check[aria-checked="true"] .mg-box { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+.mg-box svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+/* 결과: 위 칸과 같은 글자 · 번호 폭 */
+.mg-bottom { flex: none; display: flex; flex-direction: column; min-height: 140px; max-height: 65%; border-top: 1px solid var(--line-strong); }
+.mg-bottom > .mg-heads { grid-template-columns: 1fr; }
+.mg-result { flex: 1; min-height: 0; overflow: hidden; }
+.merge .mg-result .cm-scroller { font-family: inherit; font-size: var(--mg-size); line-height: var(--mg-lh); }
+.merge .mg-result .cm-content { padding: 0; }
+.merge .mg-result .cm-gutters { min-width: var(--mg-num); }
+.merge .mg-result .cm-lineNumbers { flex: 1; }
+.merge .mg-result .cm-lineNumbers .cm-gutterElement { padding: 0 var(--sp-2) 0 0; font-variant-numeric: tabular-nums; }
+.merge .mg-result .cm-line { padding: 0 var(--sp-2) 0 6px; }
+.cm-line.mg-hit.in { background: color-mix(in srgb, var(--diff-add-bg) 45%, transparent); box-shadow: inset 2px 0 var(--s-solved); }
+.cm-line.mg-hit.open { background: color-mix(in srgb, var(--s-caution-bg) 60%, transparent); box-shadow: inset 4px 0 var(--s-caution-dot); }
+.cm-line.mg-hit.out { background: linear-gradient(to bottom, var(--text-3) 50%, transparent 0) left / 2px 6px repeat-y; }
+.mg-say { display: flex; align-items: center; gap: var(--sp-3); min-height: 22px; padding: 0 var(--sp-2) 0 6px; border-top: 1px solid var(--line); color: var(--text-3); font-size: var(--fs-xs); line-height: 1.4; }
+.mg-say.open { color: var(--s-caution); font-weight: var(--fw-strong); box-shadow: inset 4px 0 var(--s-caution-dot); }
+.mg-say.at { color: var(--text); }
+.merge > .decide-bar { padding: var(--sp-2) var(--sp-3); }
+.merge > .decide-bar .decide-in { max-width: none; margin: 0; }
+.merge .decide-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); }
+/* 크게 보기 머리줄의 파일 넘기기 */
+.gallery-pager { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+.gallery-pager .kcard-pager { margin: 0; font-size: var(--fs-sm); color: var(--text); }
+/* 폰 · 좁은 창: 창이 화면을 채우고, 위 칸은 저장본과 내 초안 가운데 하나를 본다 */
+@media (max-width: 720px) {
+  .overlay.gallery:has(.merge) { --gallery-h: 100dvh; padding: 0; }
+  .gallery-box:has(.merge) { width: 100vw; border: 0; border-radius: 0; }
+  .gallery-own:has(.merge) { height: auto; }
+  .merge { --mg-num: 32px; }
+  .merge > .mg-heads { display: flex; justify-content: space-between; height: auto; min-height: var(--input-h-xl); padding: 0 var(--sp-2); }
+  .merge > .mg-heads > .mg-title { display: none; }
+  .mg-side { display: flex; }
+  .mg-nav { position: static; }
+  /* 부품 예외: 손가락으로 누르는 크기 */
+  .mg-nav .icon-btn { width: var(--input-h-xl); height: var(--input-h-xl); }
+  .mg-rows { background: none; }
+  /* 글은 한쪽만 보이지만, 고르는 줄에는 두 쪽의 단추를 함께 둔다 */
+  .mg-row:not(.mg-head) { grid-template-columns: minmax(0, 1fr); }
+  .mg-row:not(.mg-head) > .mg-cell.gap, .show-now .mg-row:not(.mg-head) > .side-mine, .show-mine .mg-row:not(.mg-head) > .side-now { display: none; }
+  .mg-head > .side-mine > .mg-no, .mg-head .tag { display: none; }
+  .mg-cell.side-mine { border-left: 0; }
+  .mg-head > .mg-cell { min-height: var(--input-h-xl); }
+  .mg-check { min-height: var(--input-h-xl); padding: 0 var(--sp-2); font-size: var(--fs-sm); }
+  .mg-box { width: 18px; height: 18px; }
+  .mg-bottom { height: 42% !important; max-height: none; }
+  .mg-bottom > .row-resizer { display: none; }
+  .mg-say { min-height: 32px; }
+  .mg-say > .a { min-height: 32px; }
+}

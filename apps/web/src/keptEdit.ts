@@ -41,6 +41,23 @@ export function useKept<T>(scope: string, field: string, initial: T, carry?: (fr
   return [value, setValue]
 }
 
+/**
+ * useKept와 같되, 그사이 바깥에서 값이 바뀌어도 적던 글을 버리지 않는다: 셋째 값이 그 글을 적기 시작한 때의 값(최초 기준본)이다.
+ * 저장하는 쪽이 이 기준본과 지금 저장본을 견주어 겹치지 않으면 합치고, 겹치면 병합 편집기(MergeView.tsx)를 연다.
+ * 견주지 않고 저장하는 창은 useKept를 쓴다: 옛 글로 새 값을 말없이 덮을 수 있다
+ */
+export function useHeld<T>(scope: string, field: string, initial: T): [T, Dispatch<SetStateAction<T>>, opened: T] {
+  const key = keyOf(scope, field)
+  const [held] = useState(() => keptEntry<T>(scope, field) ?? { base: initial, value: initial })
+  const [value, setValue] = useState<T>(held.value)
+  useEffect(() => {
+    const now = JSON.stringify(value), base = JSON.stringify(held.base)
+    if (now === base) kept.delete(key)
+    else kept.set(key, { base, value: now })
+  }, [key, value, held])
+  return [value, setValue, held.base]
+}
+
 /** 그 대상에 저장하지 않은 고침이 남아 있나 */
 export const hasKept = (scope: string): boolean => [...kept.keys()].some((k) => k.startsWith(`${scope}\u0000`))
 
@@ -49,6 +66,15 @@ export function keptOf<T>(scope: string, field: string): T | undefined {
   const k = kept.get(keyOf(scope, field))
   return k && JSON.parse(k.value)
 }
+
+/** 그 칸에 남은 고친 값과, 그 글을 적기 시작한 때의 값 */
+export function keptEntry<T>(scope: string, field: string): { base: T; value: T } | undefined {
+  const k = kept.get(keyOf(scope, field))
+  return k && { base: JSON.parse(k.base), value: JSON.parse(k.value) }
+}
+
+/** 이 접두로 시작하는 대상 가운데 고침이 남은 것 */
+export const keptScopes = (prefix: string): string[] => [...new Set([...kept.keys()].map((k) => k.slice(0, k.indexOf('\u0000'))).filter((s) => s.startsWith(prefix)))]
 
 /** 창이 열리기 전에 그 칸의 고친 값을 넣어 둔다. initial = 그 칸의 useKept가 여는 값 */
 export function keep<T>(scope: string, field: string, initial: T, value: T): void {

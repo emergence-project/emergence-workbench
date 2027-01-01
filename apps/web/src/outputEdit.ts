@@ -46,6 +46,10 @@ interface Base { text: string; hash: string }
 interface Draft { base: Base; text: string }
 /** 저장하지 않은 편집. 다른 화면에 다녀오거나 앱을 다시 열어도 남는다 (이 창에서 고친 동안은 앱의 새로 고침도 미룬다) */
 const drafts = keptDrafts<Draft>('output', like({ base: { text: '', hash: '' }, text: '' }))
+export const outputDraft = (rid: string, id: string): Draft | undefined => drafts.get(`${rid}/${id}`)
+export const outputDrafts = (rid: string): { id: string; base: Base }[] => [...drafts].flatMap(([key, d]) => (key.startsWith(`${rid}/`) ? [{ id: key.slice(rid.length + 1), base: d.base }] : []))
+/** 병합해 저장했다: 초안을 지운다. 열려 있는 편집기는 merged()로 새 글을 읽는다 */
+export const forgetOutputDraft = (rid: string, id: string): void => { drafts.delete(`${rid}/${id}`) }
 // 창을 닫거나 새로 읽을 때 묻는다. 탭이 그려져 있을 때만 물으면 다른 화면에 가 있는 동안 닫은 편집이 말없이 사라진다 (12/26)
 if (typeof window !== 'undefined') window.addEventListener('beforeunload', (e) => { if (drafts.changed) { e.preventDefault(); e.returnValue = '' } })
 
@@ -92,6 +96,8 @@ export interface OutputEdit {
   stop(): Promise<boolean>
   /** 내가 고친 것을 버리고 새 판을 읽는다 */
   reread(): Promise<void>
+  /** 병합 편집기가 저장했다: 묻지 않고 저장한 글로 다시 연다 */
+  merged(): Promise<void>
 }
 
 export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
@@ -163,5 +169,10 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
     moved: (name, undone) => { if (undone) names.current.delete(name); else names.current.add(name) },
     save, stop,
     reread: async () => { if (await discardable()) await open() },
+    merged: async () => {
+      names.current.clear()
+      await open()
+      await Promise.all([client.invalidateQueries({ queryKey: qk.outputs(rid) }), client.invalidateQueries({ queryKey: qk.outputsInbox })])
+    },
   }
 }
