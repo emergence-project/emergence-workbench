@@ -74,14 +74,14 @@ function unitName(rest) {
 }
 
 /** 단위의 할 일: 이름 뒤에 더 적은 글. 이름이 전부면 null */
-function unitPlan(rest, name) {
+function unitPlan(rest, name, whole) {
   const all = plain(rest).replace(/^\s*\([^()]+\)/, '').replace(/^[.:,\s]+/, '')
   const more = (name && all.startsWith(name) ? all.slice(name.length) : all).replace(/^[.:,\s]+/, '')
-  return more ? clip(more) : null
+  return more ? (whole ? more : clip(more)) : null
 }
 
-/** 글에 적힌 단위: 맨 앞 수준의 「- PR 2a: …」 · 「- PR 2a(이름) …」 줄. 같은 단위를 여러 번 적었으면 첫 줄이고, 「건드릴 영역」의 줄은 파일 목록이라 이름으로 쓰지 않는다. 「하지 않을 것」은 읽지 않는다 */
-export function writtenUnits(text) {
+/** 글에 적힌 단위: 맨 앞 수준의 「- PR 2a: …」 · 「- PR 2a(이름) …」 줄. 같은 단위를 여러 번 적었으면 첫 줄이고, 「건드릴 영역」의 줄은 파일 목록이라 이름으로 쓰지 않는다. 「하지 않을 것」은 읽지 않는다. whole = 할 일을 자르지 않는다 (글이 바뀌었는지 견줄 때) */
+export function writtenUnits(text, whole = false) {
   const out = new Map()
   let part = ''
   for (const l of unfenced(specFrontMatter(text).body)) {
@@ -91,7 +91,7 @@ export function writtenUnits(text) {
     const had = out.get(u.id) ?? { id: u.id, name: null, plan: null, prs: [] }
     had.name ??= part === '건드릴 영역' ? null : unitName(u.rest)
     // 할 일: 이름 뒤에 더 적은 글. 이름이 전부면 비운다
-    if (part !== '건드릴 영역') had.plan ??= unitPlan(u.rest, had.name)
+    if (part !== '건드릴 영역') had.plan ??= unitPlan(u.rest, had.name, whole)
     if (u.pr) had.prs.push(u.pr)
     out.set(u.id, had)
   }

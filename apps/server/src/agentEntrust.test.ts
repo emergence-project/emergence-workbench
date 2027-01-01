@@ -66,6 +66,18 @@ describe('조각의 대화', () => {
     const said = { text: '계속해 줘', typed: true }
     chats.send(id, said); await state(id, 'idle')
     expect(mark()).toBeUndefined()
+    // 사용자가 연 차례가 도는 중에 앱의 말이 끼어도 지우지 않는다
+    let free = () => {}
+    hold = new Promise((r) => { free = r })
+    chats.send(id, said); await state(id, 'live')
+    chats.entrust.over('r1')
+    const note = { text: '자동 알림', app: true }
+    chats.send(id, note)
+    expect(chats['chats'].get(id)!.typedTurn).toBe(true)
+    expect(mark()).toBe(true)
+    chats.send(id, said)
+    expect(mark()).toBeUndefined()
+    free(); await state(id, 'idle')
   })
 
   it('모두 멈추면 도는 차례를 사용자가 멈춘 것으로 끝낸다. 보관한 대화도 사용자의 것이다', async () => {

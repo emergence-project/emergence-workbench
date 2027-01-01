@@ -23,8 +23,10 @@ export function approveStep(cur: DocNow, spec: SpecDoc, day: string, anew = fals
     ...(again && { pressed: {} }),
   } }
 }
-/** 묶어서 승인하는 글들의 해시 (명세 143): 목표와 명세마다의 승인할 칸과, 화면이 보이는 머리말(어느 조건을 채우나 · 영역), PR마다의 이름과 할 일. 뒤에 적는 [x] · 근거 · 승인 줄 · PR 번호는 들지 않는다 */
-export const bundleKey = (goal: DocNow, specs: readonly DocNow[]): string => sha256(JSON.stringify([goal, ...specs].map((x) => { const s = specOf(x); return [x.path, sectionsSum(x.text), s?.goal, s?.meets, s?.area, writtenUnits(x.text).map((u) => [u.id, ...[u.name, u.plan].map((v) => (v ?? '').replace(/#\d+/g, '').trim())])] })))
+/** 묶어서 승인하는 글들의 해시 (명세 143): 목표와 명세마다의 승인할 칸과, 화면이 보이는 머리말(어느 조건을 채우나 · 영역), PR마다의 이름과 할 일. 뒤에 적는 [x] · 근거 · 승인 줄 · 그 PR의 번호는 들지 않는다 */
+export const bundleKey =(goal: DocNow, specs: readonly DocNow[]): string => sha256(JSON.stringify([goal, ...specs].map((x) => { const s = specOf(x); return [x.path, sectionsSum(x.text), s?.goal, s?.meets, s?.area, writtenUnits(x.text, true).map((u) => [u.id, ...[u.name, u.plan].map(noOwnPr)])] })))
+/** 단위 줄의 그 PR 번호 자리(「- PR 1(이름): #9. 할 일」)만 뺀다. 할 일의 글이 가리키는 번호(「#12를 고친다」)는 승인한 글이다 */
+const noOwnPr = (v: string | null): string => (v ?? '').replace(/^#\d+(?:\.\s+|\.?$)/, '')
 /** 묶을 때 다시 승인하지 않아도 되나. 목표는 앱에서 승인해 커밋이 적힌 것만이다: 앱이 견주지 않는 옛 승인(대화의 말)을 그대로 두면, 뒤에 조건이 바뀌어도 멈추지 않는다 */
 export const settled = (cur: DocNow, spec: SpecDoc): boolean => spec.approved && !spec.changedSections.length && (spec.kind !== 'goal' || !!approvalCommit(cur.text))
 /** 묶어서 승인하는 화면을 연 뒤 글이 바뀌었다 */

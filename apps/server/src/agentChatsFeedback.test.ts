@@ -270,6 +270,18 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(chats.handOffOk).toBe(true)
   })
 
+  /** 사용자가 멈춘 · 「모두 멈추기」로 끝난 · 클라우드로 올리려고 정리하는 대화에는 PR의 알림을 보내지 않고, 보냈다고 적지도 않는다. 끝나면 쉬는 대화로 되돌린다 */
+  const letBe = async (id: string) => {
+    const c = chats['chats'].get(id)!, marks = () => [prompts.length, c.ciSeen, c.ciRetries, c.clashTold], was = marks()
+    const states: [string, () => void, () => void][] = [
+      ['멈춤', () => { c.state = 'stopped'; c.stoppedBy = 'user' }, () => { c.state = 'idle'; delete c.stoppedBy }],
+      ['모두 멈춤', () => { c.entrust = { spec: 's', unit: 'PR 1', run: 'r', over: true } }, () => { delete c.entrust }],
+      ['정리 중', () => { c.cloud = { kind: 'claude', state: 'tidy', since: '2027-01-01T00:00:00Z' } }, () => { delete c.cloud }],
+    ]
+    for (const [name, on, off] of states) { on(); chats['ghAsked'].clear(); await chats.tickFeedback(); off(); expect(marks(), name).toEqual(was) }
+    chats['ghAsked'].clear()
+  }
+
   it('CI 빨강은 실패 기록을 대화에 다시 보내고(같은 실패는 한 번), 초록이면 설정대로 합치고(main과 부딪히면 풀라고 한 번), 앱에 들어오면 반영됨', async () => {
     const id = chats.handOff(REWORK).id
     await idle(id)
@@ -278,11 +290,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(merged).toEqual([])
     const mine = mineOf(id)
     ci = { done: true, ok: false, log: 'test failed: a.test.ts', link: 'r1' }
-    // 사용자가 멈춘 대화는 깨우지 않고, 다시 이어진 뒤에 보낸다
-    const held = vi.spyOn(chats as unknown as { stoppedByUser: (id: string) => boolean }, 'stoppedByUser').mockReturnValue(true), quiet = prompts.length
-    await chats.tickFeedback()
-    held.mockRestore()
-    expect(prompts.length).toBe(quiet)
+    await letBe(id)
     await chats.tickFeedback()
     await idle(id)
     expect(prompts.at(-1)).toContain('test failed: a.test.ts')
@@ -792,6 +800,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     await chats.appSubmit(id, { title: '목차 3', body: '' })
     ci = { done: true, ok: false, link: 'r9', conflict: true, log: 'conflicts with main' }
     const before = merged.length
+    await letBe(id)
     await chats.tickFeedback()
     await idle(id)
     expect(prompts.at(-1)).toContain('`app_sync`로 main을 병합')
