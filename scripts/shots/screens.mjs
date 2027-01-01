@@ -1162,7 +1162,9 @@ export const PHONE_SCREENS = [
   // 폰에서는 격리를 켜지 못하고 이유를 본다 (명세 134)
   ['phone-app-box', '#/settings/agents/conversation', '앱 개발 격리'],
   ['phone-app-link-lost', '#/', '앱 연결 끊김 창'],
-  ['phone-app-link-page', '#/', '앱 연결 안내 쪽'],
+  ['phone-app-link-page', '#/', '폰 잠김 화면'],
+  ['phone-app-link-word', '#/', '폰 잠김 화면', '[data-word]'],
+  ['phone-app-link-finger', '#/', '지문 등록 시트'],
   // 환경의 폴더 (명세 138): 폰 폭에서 긴 경로와 범위 고르기
   ['phone-env-list', '#/settings/agents/environments', '환경 카드'],
   ['phone-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
