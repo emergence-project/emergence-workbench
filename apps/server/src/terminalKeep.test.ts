@@ -124,7 +124,7 @@ describe('셸을 살려 두기', () => {
 })
 
 describe('다른 기기의 터미널 (ssh)', () => {
-  it('아는 기기만 ssh로 열고, 출력은 그 프로젝트의 에이전트에게 주지 않는다', async () => {
+  it('아는 기기만 ssh로 열고, 출력은 기기 이름과 함께 그 프로젝트의 에이전트가 읽는다', async () => {
     // 예제 모드의 앱에는 지어낸 다른 기기가 있다 (routes/devices.ts의 sampleDevices)
     const own = { app, port }
     app = buildApp({ configDir: path.join(tmp, 'config-devices'), sandbox: true, agentRunner: quietRunner })
@@ -141,7 +141,7 @@ describe('다른 기기의 터미널 (ssh)', () => {
     expect(made).toHaveLength(1)
     const chat = (await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'sample-research', text: '시험', scope: { kind: 'project' }, mode: 'plan' } })).json().chat.id as string
     const read = (await app.inject({ url: `/api/agent-chats/${chat}/terminal-read`, headers: host })).json()
-    expect(read.text).not.toContain('far output')
+    expect(read).toMatchObject({ ok: true, text: 'far output', from: 'MacBook Pro (ssh)' })
     await expect.poll(async () => (await app.inject({ url: `/api/agent-chats/${chat}` })).json().chat.state, { timeout: 10_000 }).not.toMatch(/running|queued/)
   })
 

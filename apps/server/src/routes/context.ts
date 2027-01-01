@@ -79,6 +79,8 @@ export interface RouteContext {
   askDevices?: (message: object) => number
   /** 서버가 물은 프로젝트의 터미널 출력, 가린 것 (routes/terminal.ts가 채우고 routes/chatPlace.ts가 서버에 답한다) */
   terminalShare?: (ask: TerminalAsk) => TerminalShare
+  /** 대화가 도는 서버에 기기 열쇠로 보낸다 (routes/chatPlace.ts가 채운다. 이 컴퓨터가 서버거나 서버가 없으면 null): 끝난 명령의 결과, routes/terminal.ts */
+  toServer?: (path: string, body: unknown) => Promise<unknown> | null
   /** 다시 시작이 에이전트 대화를 기다리는 상태 (restartHold.ts, 11/29 0½단계). 기기 관리의 「기다리는 중」과 버전 알림이 읽는다 */
   restartHold?: RestartHold
   /** 서버 컴퓨터의 계약 번호 (기기 알림의 답에서, routes/devices.ts). 이 컴퓨터와 다르면 서버의 상태를 읽기만 한다 */
