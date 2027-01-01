@@ -11,6 +11,7 @@ import { docPreviewHtml } from './docPreviewHtml'
 import { Icon } from './icons'
 import { shown, t } from './i18n'
 import { forgetKept, useKept } from './keptEdit'
+import { MemoText } from './memo'
 import { mergeFields } from './mergeEdit'
 import { TitleText } from './parts/cardParts'
 import { Button, TextButton } from './parts/Button'
@@ -29,8 +30,8 @@ import { RefDialog } from './StudyDialogs'
 import { OutputPick, outputsOf, OutputCards } from './StudyOutputs'
 import { ReadDialog } from './StudyReadAdd'
 import { ChapterProblems, type ProblemActs } from './StudyProblems'
-import { AddLine, ChapterPick, Sec } from './StudyParts'
-import { chapterName, chapterTag, conceptId, groupsOf, itemsOf, nowIndex, readBody, readName, withOwn, type ChapterBody, type Group, type Item } from './studyModel'
+import { AddLine, ChapterPick, LinePreview, Sec } from './StudyParts'
+import { chapterName, chapterTag, conceptId, groupsOf, itemsOf, joinItems, nowIndex, readBody, readName, splitItems, withOwn, type ChapterBody, type Group, type Item } from './studyModel'
 import { studyChanged } from './studyData'
 import { noteRoute } from './studyNote'
 
@@ -65,8 +66,8 @@ function ReadLink({ r }: { r: StudyRead }) {
   if (r.key && !r.missing) return <TextButton title={r.title ?? r.label} onClick={() => go({ page: 'shelf', open: r.key! })}>{r.label}</TextButton>
   const note = studyNote(r.url)
   if (note) return <LinkChip kind={note.kind === 'concept' ? 'concept' : 'manuscript'} missing={r.missing} title={r.missing ? t('노트를 찾지 못했습니다. 삭제했거나 이 컴퓨터에 없는 프로젝트의 것입니다.', 'Note not found. It was deleted, or its project is not on this computer.') : r.label}
-    onClick={r.missing ? undefined : () => openDoc(note.kind === 'concept' ? LIBRARY_RID : note.rid, note.kind === 'concept' ? note.id : note.file)}>{r.label}</LinkChip>
-  if (studyOutput(r.url)) return <TextButton href={r.url} title={t('작업물 열기', 'Open the output')}>{r.label}</TextButton>
+    onClick={r.missing ? undefined : () => openDoc(note.kind === 'concept' ? LIBRARY_RID : note.rid, note.kind === 'concept' ? note.id : note.file)}><LinePreview text={r.label} /></LinkChip>
+  if (studyOutput(r.url)) return <TextButton href={r.url} title={t('작업물 열기', 'Open the output')}><LinePreview text={r.label} /></TextButton>
   if (r.url) return <TextButton href={r.url} target="_blank" rel="noreferrer" title={t('브라우저에서 열기', 'Open in the browser')}>{r.label} <span className="ico" aria-hidden>{Icon.external}</span></TextButton>
   return <span className={r.missing ? 'st-none' : undefined} title={r.missing ? t('references.bib에 없는 키', 'Key not in references.bib') : r.label}>{r.label}</span>
 }
@@ -78,7 +79,7 @@ export function ItemRow({ item: { x, chapter, index }, list, acts, short, where,
     <div className={cx('st-item-row', x.done && 'on', short && 'short')} data-ui={read ? '공부 읽을 것 줄' : '공부 할 일 줄'} data-ui-item={label}>
       <div className={cx('st-check', x.done && 'on')}>
         <input type="checkbox" checked={x.done} disabled={acts.busy} aria-label={label} onChange={(e) => void acts.check({ chapter, list, index, item: read ? readName(x) : x.text, done: e.target.checked })} />
-        {read ? <span className="st-read"><ReadLink r={x} />{x.at && <span className="st-at">{x.at}</span>}</span> : <span title={short ? x.text : undefined}><TitleText text={x.text} /></span>}
+        {read ? <span className="st-read"><ReadLink r={x} />{x.at && <span className="st-at">{x.at}</span>}</span> : short ? <span title={x.text}><LinePreview text={x.text} /></span> : <div><MemoText text={x.text} /></div>}
       </div>
       {where && <em>{where}</em>}
       {onRemove && <MoreMenu ui="항목 메뉴" items={[{ label: t('제거', 'Remove'), onClick: onRemove }]} />}
@@ -122,7 +123,7 @@ export function PlanView({ book, acts, name }: ViewProps) {
       {name && <ViewHead name={name} />}
       <Sec ui="주제 읽을 것" name={t('읽을 것', 'Reading')} n={count(reads)} add={t('읽을 것 추가', 'Add reading')} onAdd={() => setAdding(true)}>
         {reads.length ? <div>{rows('read', reads)}</div> : <p className="st-none">{t('참고 자료나 노트에서 읽을 것을 고르면 여기에 놓입니다.', 'Pick a reference or a note to read and it shows here.')}</p>}</Sec>
-      <Sec ui="주제 할 일" name={t('할 일', 'To do')} n={count(todos)} add={t('할 일 추가', 'Add to-do')} adding={(close) => <AddLine label={t('할 일', 'To do')} placeholder={t('연습 · 코드', 'Exercise or code')} onClose={close}
+      <Sec ui="주제 할 일" name={t('할 일', 'To do')} n={count(todos)} add={t('할 일 추가', 'Add to-do')} adding={(close) => <AddLine rich label={t('할 일', 'To do')} placeholder={t('연습 · 코드', 'Exercise or code')} onClose={close}
         onAdd={(text) => (chapter === '' ? acts.save({ do: [...book.do, { text }] }) : acts.chapter(Number(chapter), (c) => ({ do: [...c.do, { text, done: false }] })))}><ChapterPick book={book} value={chapter} onChange={setChapter} /></AddLine>}>
         {todos.length ? <div>{rows('do', todos)}</div> : <p className="st-none">{t('할 일이 없습니다.', 'No to-dos.')}</p>}</Sec>
       {adding && <ReadDialog book={book} start={nowPick(book)} busy={acts.busy} onAdd={(at, r) => addRead(book, acts, at, r)} onClose={() => setAdding(false)} onRefs={() => acts.openView('refs')} />}
@@ -153,8 +154,8 @@ export function ChapterView({ book, groups, at, phone, goOn, acts, problems }: {
     <div className="st-detail" data-ui="장 내용" data-ui-item={c.title} ref={box}>
       <div className="st-detail-h"><div>{groups.length > 1 && g.name && <span className="st-cap">{g.name}</span>}{!phone && <h2><TitleText text={chapterName(c.title, no)} /></h2>}</div>
         <Segmented small role="group" aria-label={t('상태', 'State')} data-ui="장 상태">{STUDY_STATES.map((s) => <button key={s} className={c.state === s ? 'on' : ''} aria-pressed={c.state === s} disabled={acts.busy} onClick={() => void acts.state(at, s)}>{shown(s)}</button>)}</Segmented></div>
-      <Sec ui="주제 학습 목표" name={t('학습 목표', 'Learning goals')} add={t('학습 목표 추가', 'Add a goal')} adding={(close) => <AddLine label={t('학습 목표', 'Learning goals')} placeholder={t('이 장을 마치면 할 수 있어야 하는 것', 'What you should be able to do after this chapter')} onClose={close} onAdd={(text) => acts.chapter(at, (x) => ({ goals: [...x.goals, text] }))} />}>
-        {c.goals.length ? <ul className="st-goal-list">{c.goals.map((x, i) => <li key={i}><TitleText text={x} /></li>)}</ul> : <p className="st-none">{t('이 장을 마치면 할 수 있어야 하는 것을 적습니다.', 'Write what you should be able to do after this chapter.')}</p>}</Sec>
+      <Sec ui="주제 학습 목표" name={t('학습 목표', 'Learning goals')} add={t('학습 목표 추가', 'Add a goal')} adding={(close) => <AddLine rich label={t('학습 목표', 'Learning goals')} placeholder={t('이 장을 마치면 할 수 있어야 하는 것', 'What you should be able to do after this chapter')} onClose={close} onAdd={(text) => acts.chapter(at, (x) => ({ goals: [...x.goals, text] }))} />}>
+        {c.goals.length ? <ul className="st-goal-list">{c.goals.map((x, i) => <li key={i}><MemoText text={x} /></li>)}</ul> :<p className="st-none">{t('이 장을 마치면 할 수 있어야 하는 것을 적습니다.', 'Write what you should be able to do after this chapter.')}</p>}</Sec>
       <Sec ui="공부 노트와 작업물" name={t('공부 노트와 작업물', 'Study notes and outputs')} n={c.concepts.length + outputs.length || ''} add={t('공부 노트나 작업물 추가', 'Add a study note or an output')} adding={(close) => <NoteAdd book={book} c={c.concepts} onClose={close} onAdd={(id) => acts.chapter(at, (x) => ({ concepts: [...x.concepts, { id, done: false }] }))}
         output={(done) => <OutputPick book={book} has={outputs.map((x) => x.url)} busy={acts.busy} onClose={done}
           // 체크한 것으로 적는다: 만든 결과라 읽을 것에 남은 수로 세지 않는다 (작업물 칸이 없는 옛 앱에서도)
@@ -231,12 +232,12 @@ export function AboutView({ book, acts, name }: ViewProps) {
         <Button sm data-ui="설명 조율" onClick={acts.tune}>{t('에이전트와 조율', 'Work on it with an agent')}</Button>
         <Button sm data-ui="설명 고치기" onClick={() => setEditing(true)}>{t('수정', 'Edit')}</Button></ViewHead>
       <div className="st-about">{STUDY_ABOUT.filter((k) => k !== 'why' || book.about.why).map((k) => { const l = book.about[k]
-        return <section key={k}><h3>{ABOUT[k][0]}</h3>{!l ? <p className="st-none">{ABOUT[k][1]}</p> : l.length > 1 ? <ul>{l.map((x, i) => <li key={i}><TitleText text={x} /></li>)}</ul> : <p><TitleText text={l[0] ?? ''} /></p>}</section> })}</div>
+        return <section key={k}><h3>{ABOUT[k][0]}</h3>{!l ? <p className="st-none">{ABOUT[k][1]}</p> : l.length > 1 ? <ul>{l.map((x, i) => <li key={i}><MemoText text={x} /></li>)}</ul> : <MemoText text={l[0] ?? ''} />}</section> })}</div>
     </div>
   )
 }
 
-const aboutText = (b: StudyBook): Record<string, string> => Object.fromEntries(STUDY_ABOUT.map((k) => [k, (b.about[k] ?? []).join('\n')]))
+const aboutText = (b: StudyBook): Record<string, string> => Object.fromEntries(STUDY_ABOUT.map((k) => [k, joinItems(b.about[k] ?? [])]))
 
 function AboutEdit({ book, acts, name, onClose }: ViewProps & { onClose(): void }) {
   const scope = `study-about:${book.id}`
@@ -245,15 +246,15 @@ function AboutEdit({ book, acts, name, onClose }: ViewProps & { onClose(): void 
   const [text, setText] = useKept<Record<string, string>>(scope, 'about', opened)
   const [warned, setWarned] = useState('')
   const save = async () => {
-    const mine = Object.fromEntries(STUDY_ABOUT.map((k) => [k, (text[k] ?? '').split('\n').map((x) => x.replace(/^\s*[-•]\s+/, '').trim()).filter(Boolean).join('\n')]))
-    const m = mergeFields(opened, mine, aboutText(book))
+    const mine = Object.fromEntries(STUDY_ABOUT.map((k) => [k, text[k] === opened[k] ? opened[k]! : joinItems(splitItems(text[k] ?? ''))]))
+    const now = aboutText(book), m = mergeFields(opened, mine, now)
     const says = m.clash.length ? t(`그사이 다른 곳에서도 고쳤습니다: ${STUDY_ABOUT.filter((k) => m.clash.includes(k)).map((k) => ABOUT[k][0]).join(' · ')}. 다시 저장하면 그 칸은 내가 적은 것으로 바뀝니다.`, `Also changed elsewhere meanwhile: ${STUDY_ABOUT.filter((k) => m.clash.includes(k)).map((k) => ABOUT[k][0]).join(' · ')}. Save again to replace those fields with yours.`) : ''
     if (says && says !== warned) { setWarned(says); return }
-    if (await acts.save({ about: Object.fromEntries(STUDY_ABOUT.map((k) => [k, (m.value[k] ?? '').split('\n').filter(Boolean)])) })) { forgetKept(scope); onClose() }
+    if (await acts.save({ about: Object.fromEntries(STUDY_ABOUT.map((k) => [k, m.value[k] === now[k] ? book.about[k] ?? [] : splitItems(m.value[k] ?? '')])) })) { forgetKept(scope); onClose() }
   }
   return (
     <div className="st-detail" data-ui="설명 고치는 칸">
-      <ViewHead name={name} say={t('한 줄에 하나씩 적습니다. 비운 칸은 저장하지 않습니다.', 'One item per line. Empty fields are not saved.')} />
+      <ViewHead name={name} say={t('한 줄에 하나씩 적습니다. 코드 블록 · 표 · $$ 수식은 윗줄에 이어집니다. 비운 칸은 저장하지 않습니다.', 'One item per line. A code block, table or $$ math joins the line above. Empty fields are not saved.')} />
       <div className="st-about">{STUDY_ABOUT.map((k) => <label key={k} className="field"><span>{ABOUT[k][0]}</span><ListArea grow rows={2} value={text[k] ?? ''} placeholder={ABOUT[k][1]} rid={LIBRARY_RID} onText={(v) => setText((x) => ({ ...x, [k]: v }))} /></label>)}</div>
       <div className="st-foot">{warned && <span className="st-err">{warned}</span>}<Button onClick={() => { forgetKept(scope); onClose() }}>{t('취소', 'Cancel')}</Button><Button primary disabled={acts.busy} onClick={() => void save()}>{t('저장', 'Save')}</Button></div>
     </div>

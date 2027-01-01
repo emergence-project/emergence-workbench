@@ -3,7 +3,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { ConceptBrief } from '@rw/core/contract/concepts'
-import { studyBrief, studyNote, studyOutput } from '@rw/core'
+import { studyBrief, studyItemText, studyNote, studyOutput } from '@rw/core'
 import { StudyBook, StudyBooks, type StudyBookRow, type StudyConcept, type StudyRead } from '@rw/core/contract/study'
 import { StudyProblems, type StudyProblem } from '@rw/core/contract/studyProblems'
 import type { Text } from './mcp.js'
@@ -70,7 +70,7 @@ export function studyTopicText(b: StudyBook): string {
     ...(studyBrief(b) ? [studyBrief(b)] : []),
     ...part(`References (${b.refs.length})`, b.refs.map((r) => `- ${r.label}${r.key ? ` (${r.missing ? 'not in references.bib' : `${r.key}${r.title ? `: ${r.title}` : ''}`})` : ''}${r.url && r.url !== r.label ? ` ${r.url}` : ''}${r.use ? ` · ${r.use}` : ''}`)),
     ...part(`Read (${doneOf(b.read)})`, b.read.map(readLine)),
-    ...part(`Do (${doneOf(b.do)})`, b.do.map((d) => `${box(d.done)} ${d.text}`)),
+    ...part(`Do (${doneOf(b.do)})`, b.do.map((d) => `${box(d.done)} ${studyItemText(d.text)}`)),
   ].join('\n\n')
 }
 
@@ -106,9 +106,9 @@ export function studyChapterText(b: StudyBook, i: number, problems: readonly Stu
   return [
     `# ${b.title} (${b.id}) · chapter ${i + 1} of ${b.chapters.length}: ${c.title}`,
     `state: ${c.state}`,
-    ...part(`Goals (${c.goals.length})`, c.goals.map((g) => `- ${g}`)),
+    ...part(`Goals (${c.goals.length})`, c.goals.map((g) => `- ${studyItemText(g)}`)),
     ...part(`Read (${doneOf(read)})`, read.map(readLine)),
-    ...part(`Do (${doneOf(c.do)})`, c.do.map((d) => `${box(d.done)} ${d.text}`)),
+    ...part(`Do (${doneOf(c.do)})`, c.do.map((d) => `${box(d.done)} ${studyItemText(d.text)}`)),
     ...part(`Outputs made for this chapter (${made.length})`, made),
     ...part(`Notes (${c.concepts.length}: missing ${n('missing')} · study note ${n('study note')} · empty ${n('empty')} · draft ${n('draft')} · checked ${n('checked')})`,
       c.concepts.map((x, j) => `${box(x.done)} ${x.id}: ${states[j]}${states[j] === 'draft' && x.checked === 'changed' ? ' (changed after the user checked it)' : ''}`)),

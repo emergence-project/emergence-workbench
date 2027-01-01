@@ -10,6 +10,7 @@ import { Card } from './parts/Card'
 import { Dialog } from './parts/Dialog'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Select } from './parts/Select'
+import { LinePreview } from './StudyParts'
 import type { TopicActs } from './StudyViews'
 
 /** 장에 이은 작업물 (명세 181 PR 3). 저장은 장의 「읽을 것」에 이름과 앱 주소로 한다 (core study.ts studyOutput) */
@@ -28,7 +29,7 @@ function OneOutput({ rid, id, name, menu }: { rid: string; id: string; name: str
   // 지웠거나 이 컴퓨터에 없는 프로젝트의 것: 적어 둔 이름은 남기고, 빼는 것은 사용자가 한다
   return (
     <Card className="st-out-gone" data-ui="없는 작업물" data-ui-item={name}>
-      <div className="st-note-h"><b title={name}>{name}</b><span className="sp" /><MoreMenu small ui="작업물 메뉴" items={menu} /></div>
+      <div className="st-note-h"><b title={name}><LinePreview text={name} /></b><span className="sp" /><MoreMenu small ui="작업물 메뉴" items={menu} /></div>
       <p className="st-none">{q.isPending ? t('읽는 중…', 'Reading…') : t('작업물을 찾지 못했습니다. 삭제했거나 이 컴퓨터에 없는 프로젝트의 것입니다.', 'Output not found. It was deleted, or its project is not on this computer.')}</p>
     </Card>
   )

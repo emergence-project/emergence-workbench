@@ -10,7 +10,7 @@ import { Dialog } from './parts/Dialog'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { qk } from './queries'
-import { ChapterPick } from './StudyParts'
+import { ChapterPick, LinePreview } from './StudyParts'
 import { withOwn } from './studyModel'
 
 /** 「읽을 것 추가」 창 (명세 175 PR 3): 주제의 참고 자료에서 고르거나, 라이브러리와 프로젝트의 노트를 이름으로 찾는다 */
@@ -62,7 +62,7 @@ export function ReadDialog({ book, start, busy, onAdd, onClose, onRefs }: { book
         {from === 'note' && <>
           <label className="field"><span>{t('노트에서 찾기', 'Search notes')}</span><input type="search" autoFocus value={q} placeholder={t('노트 이름 · 프로젝트', 'Note name or project')} onChange={(e) => { setQ(e.target.value); setUrl('') }} /></label>
           <div className="st-found" role="radiogroup" aria-label={t('찾은 노트', 'Matches')}>
-            {found.slice(0, FOUND).map((n) => <button key={n.url} type="button" role="radio" aria-checked={url === n.url} className={url === n.url ? 'on' : ''} data-ui="추가할 노트 줄" data-ui-item={n.title} title={n.title} onClick={() => setUrl(n.url)}><LinkMark kind={n.kind} /><span className="st-title">{n.title}</span><span className="st-n">{n.place}</span></button>)}
+            {found.slice(0, FOUND).map((n) => <button key={n.url} type="button" role="radio" aria-checked={url === n.url} className={url === n.url ? 'on' : ''} data-ui="추가할 노트 줄" data-ui-item={n.title} title={n.title} onClick={() => setUrl(n.url)}><LinkMark kind={n.kind} /><span className="st-title"><LinePreview text={n.title} /></span><span className="st-n">{n.place}</span></button>)}
             {!found.length ? <p className="st-none">{pending ? t('읽는 중…', 'Reading…') : words.length ? t('맞는 노트가 없습니다.', 'No matches.') : t('추가할 노트가 없습니다.', 'No notes to add.')}</p>
               : found.length > FOUND && <p className="st-none">{t(`${found.length - FOUND}개가 더 있습니다. 찾는 말을 적으면 줄어듭니다.`, `${found.length - FOUND} more. Type to narrow down.`)}</p>}
           </div></>}

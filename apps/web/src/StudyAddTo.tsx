@@ -10,7 +10,7 @@ import { Select } from './parts/Select'
 import { go } from './router'
 import { studyChanged, useStudyBooks } from './studyData'
 import { chapterBody, nowIndex, readBody, topicsOf } from './studyModel'
-import { ChapterPick, NEW_CHAPTER } from './StudyParts'
+import { ChapterPick, LinePreview, NEW_CHAPTER } from './StudyParts'
 
 /**
  * 노트와 작업물의 ⋯ 「공부에 추가…」 (명세 175 PR 3): 있는 공부의 장을 고르거나, 책이나 강의 없이 새 「모음」을 만든다.
@@ -63,7 +63,7 @@ export function AddToStudyDialog({ name, url, onClose }: { name: string; url: st
       <Button primary disabled={busy || !enabled || !ready} onClick={() => void add()}>{t('추가', 'Add')}</Button>
     </>}>
       {!enabled ? <p className="st-none">{t('지식 라이브러리를 정하면 쓸 수 있습니다.', 'Available once a knowledge library is set.')}</p> : <div className="st-form">
-        <p className="muted st-form-hint">{name}</p>
+        <p className="muted st-form-hint"><LinePreview text={name} /></p>
         <Segmented role="group" aria-label={t('더할 곳', 'Where to add')}>
           <button className={mode === 'have' ? 'on' : ''} aria-pressed={mode === 'have'} disabled={!list.length} onClick={() => setMode('have')}>{t('있는 공부', 'Existing topic')}</button>
           <button className={mode === 'new' ? 'on' : ''} aria-pressed={mode === 'new'} onClick={() => setMode('new')}>{t('새 모음', 'New collection')}</button></Segmented>

@@ -10,9 +10,14 @@ export type StudyAboutKey = (typeof STUDY_ABOUT)[number]
 /** 에이전트가 읽을 이름 */
 const ABOUT_EN: Record<StudyAboutKey, string> = { goal: 'Goal', scope: 'Scope', out: 'Out of scope', why: 'Why it started', level: 'What the user already knows', how: 'How the user studies', agent: 'How to help (instructions for you)' }
 
+/** 학습 목표 · 할 일 · 주제 설명의 항목 하나에 적는 글자 수. 코드 블록이나 표가 들어간다 */
+export const STUDY_TEXT_MAX = 2000
+/** 목록의 항목으로 적을 글: 이어지는 줄(코드 블록 · 표)을 들여써 다음 항목과 섞이지 않게 한다 */
+export const studyItemText = (x: string): string => x.replace(/\n(?=[^\n])/g, '\n  ')
+
 /** 주제 설명을 에이전트에게 줄 글로 (명세 181 C11): 이 주제에서 연 대화와 도구 study_chapter가 같은 글을 쓴다. 적은 것이 없으면 빈 글 */
 export function studyBrief(b: { title: string; summary?: string; due?: { date: string; name?: string }; about?: Partial<Record<StudyAboutKey, string[]>> }): string {
-  const parts = STUDY_ABOUT.flatMap((k) => (b.about?.[k]?.length ? [`${ABOUT_EN[k]}:\n${b.about[k].map((x) => `- ${x}`).join('\n')}`] : []))
+  const parts = STUDY_ABOUT.flatMap((k) => (b.about?.[k]?.length ? [`${ABOUT_EN[k]}:\n${b.about[k].map((x) => `- ${studyItemText(x)}`).join('\n')}`] : []))
   if (!b.summary && !b.due && !parts.length) return ''
   return [`Study topic: ${b.title}`, ...(b.summary ? [b.summary] : []), ...(b.due ? [`Finish by: ${b.due.date}${b.due.name ? ` (${b.due.name})` : ''}`] : []), ...parts].join('\n')
 }
