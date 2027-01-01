@@ -43,7 +43,8 @@ export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnec
     ws = null
     if (old) { old.onopen = old.onmessage = old.onclose = null; old.close() }
   }
-  const missed = () => { lost = true; drop(); telling ??= window.setTimeout(() => setDown(true), DOWN_MS) }
+  const tellLater = () => { telling ??= window.setTimeout(() => setDown(true), DOWN_MS) }
+  const missed = () => { lost = true; drop(); tellLater() }
   const found = () => { window.clearTimeout(telling); telling = undefined; setDown(false) }
   const again = () => { missed(); connect() }
   const expect = (ms: number) => { waiting ??= window.setTimeout(again, ms) }
@@ -65,6 +66,8 @@ export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnec
     if (!ws) { again(); return }
     if (ws.readyState === WebSocket.OPEN) { ws.send(EVENTS_PING); expect(ANSWER_MS) } else expect(CONNECT_MS)
   }
+  // 첫 연결은 끊겼다는 알림도 없이 붙는 중에 멈출 수 있다: 처음부터 센다
+  tellLater()
   connect()
   const timer = window.setInterval(check, PING_MS)
   document.addEventListener('visibilitychange', check)

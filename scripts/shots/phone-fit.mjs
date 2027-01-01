@@ -4,9 +4,9 @@
 const BASE = { width: 390, height: 844 }
 const SIZES = [BASE, { width: 320, height: 568 }, { width: 844, height: 390 }]
 
-/** 지금 크기에서 찾은 문제들 */
-const measure = (page, tabs) => page.evaluate((tabs) => {
-  const W = innerWidth, found = new Set()
+/** 지금 크기에서 찾은 문제들. W = 정한 화면 폭: 쪽이 넘치면 폰의 innerWidth도 함께 늘어나, 그것과 견주면 넘침을 놓친다 */
+const measure = (page, width, tabs) => page.evaluate(({ W, tabs }) => {
+  const found = new Set()
   if (document.documentElement.scrollWidth > W) found.add('화면이 옆으로 넘친다')
   if (tabs && !document.querySelector('.ph-tabs')?.getBoundingClientRect().height) found.add('아래 탭이 없다')
   const slides = (el) => { for (let a = el.parentElement; a; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX) && a.scrollWidth > a.clientWidth) return true; return false }
@@ -17,14 +17,14 @@ const measure = (page, tabs) => page.evaluate((tabs) => {
     if (el.matches('input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea:not(.xterm-helper-textarea), select') && parseFloat(getComputedStyle(el).fontSize) < 16) found.add(`입력란의 글자가 16px보다 작다: ${name}`)
   }
   return [...found]
-}, tabs)
+}, { W: width, tabs })
 
 /** 크기마다 재고 처음 크기로 되돌린다. tabs = 아래 탭이 있어야 하는 화면인가 */
 export async function phoneFit(page, { tabs = true } = {}) {
   const problems = []
   for (const size of SIZES) {
     if (size !== BASE) { await page.setViewportSize(size); await page.waitForTimeout(80) }
-    for (const x of await measure(page, tabs)) problems.push(`${size.width}×${size.height} ${x}`)
+    for (const x of await measure(page, size.width, tabs)) problems.push(`${size.width}×${size.height} ${x}`)
   }
   await page.setViewportSize(BASE)
   await page.waitForTimeout(80)
