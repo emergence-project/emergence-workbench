@@ -2,18 +2,19 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Device } from '@rw/core/contract/devices'
 import { buildApp } from './app.js'
 import { machineName } from './backup.js'
 import { devicePath, otherDevices, writeDevice, type DeviceRecord } from './devices.js'
-import { readServerConfig, replyFromServer } from './deviceServer.js'
+import { SERVER_FILE, readServerConfig, replyFromServer } from './deviceServer.js'
 import { samplePhone } from './phone.js'
 import { REMOVED_FILE, REMOVED_MAX, readRemoved, setRemoved, withoutRemoved } from './removedDevices.js'
 import { SCREEN, passedPassword, withPassword } from './testPassword.js'
 
 let tmp = ''
-afterEach(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
 const mk = () => (tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-devgone-')))
 const OLD = '2026-12-01T00:00:00.000Z', LATER = '2026-12-20T00:00:00.000Z'
 const rec = (name: string, seen = OLD, more: Partial<DeviceRecord> = {}): DeviceRecord => ({ name, seen, accounts: [], ...more })
@@ -92,6 +93,48 @@ describe('API', () => {
       await beat('old')
       expect(names((await app.inject({ url: '/api/devices' })).json())).toContain('old')
     } finally { await app.close() }
+  })
+
+  // 컴퓨터마다 설정 폴더 · 개인 저장소 사본 · 이름이 따로인 앱 셋을 1분마다의 알림으로 잇는다. 이름은 부른 쪽을 따라가는 저장소(who)에서 읽고, 타이머도 만든 앱의 이름으로 돈다
+  it('컴퓨터 셋: 한 곳에서 제거하거나 되돌리면 2분 안에 서버와 다른 컴퓨터의 목록도 같아진다', async () => {
+    const dir = mk(), who = new AsyncLocalStorage<string>(), apps = new Map<string, ReturnType<typeof buildApp>>()
+    vi.spyOn(os, 'hostname').mockImplementation(() => who.getStore() ?? 'nobody')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const later = globalThis.setTimeout
+    vi.stubGlobal('setTimeout', (f: () => void, ms?: number) => later(AsyncLocalStorage.bind(f), ms))
+    const call = (at: string, method: 'GET' | 'POST' | 'DELETE', url: string, headers: Record<string, string> = { 'x-rw-screen': '1' }, payload: object = {}) =>
+      who.run(at, async () => apps.get(at)!.inject({ method, url, headers, ...(method === 'POST' && { payload }) }))
+    const toServer: typeof fetch = async (url, init) => {
+      const r = await call('studio', 'POST', new URL(String(url)).pathname, Object.fromEntries(new Headers(init?.headers)), JSON.parse(String(init?.body)))
+      return new Response(r.body, { status: r.statusCode })
+    }
+    for (const name of ['studio', 'laptop', 'air']) {
+      const backup = path.join(dir, name, 'backup'), configDir = path.join(dir, name, 'config')
+      writeDevice(backup, rec('old'))
+      fs.writeFileSync(path.join(backup, SERVER_FILE), 'machine: studio\nurl: https://studio.example\nsecret: s3cret\nat: "2026-11-20T00:00:00Z"\n')
+      apps.set(name, who.run(name, () => buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, phone: samplePhone(), chatPlace: { fetch: toServer, socket: () => ({ on: () => {}, close: () => {} }) } })))
+    }
+    const seesOld = async () => Promise.all([...apps.keys()].map(async (at) => names((await call(at, 'GET', '/api/devices')).json()).includes('old')))
+    try {
+      for (const at of apps.keys()) await who.run(at, async () => apps.get(at)!.ready())
+      // 첫 알림(10초)과 그다음 알림까지. 이어졌다: 맥북에서 다른 맥이 켜진 것으로 보인다
+      await vi.advanceTimersByTimeAsync(75_000)
+      expect((await call('laptop', 'GET', '/api/devices')).json().devices).toContainEqual(expect.objectContaining({ name: 'air', online: true }))
+      expect(await seesOld()).toEqual([true, true, true])
+
+      expect((await call('laptop', 'DELETE', '/api/devices/old')).statusCode).toBe(200)
+      expect(await seesOld()).toEqual([true, false, true])
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(await seesOld()).toEqual([false, false, false])
+
+      await call('laptop', 'POST', '/api/devices/old/restore')
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(await seesOld()).toEqual([true, true, true])
+
+      await call('studio', 'DELETE', '/api/devices/old')
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(await seesOld()).toEqual([false, false, false])
+    } finally { for (const [at, app] of apps) await who.run(at, () => app.close()) }
   })
 
   it('예제 모드: 꺼진 맥 미니를 제거 · 되돌려 볼 수 있고, 켜진 맥북은 막으며, 설정 폴더에는 적지 않는다', async () => {
