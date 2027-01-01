@@ -710,7 +710,7 @@ try {
       })
     }
     if (name === 'agent-work-loose') {
-      // 「정리 전」 줄 둘 (2027-01-01): 시작한 작업만 두어 「ㄴ」자 선이 보이게 한다. 작업 현황의 응답만 바꾼다
+      // 「정리 전」 줄 둘 (2027-01-01): 시작한 작업만 두어 그 아래에 바로 이어지게 한다. 작업 현황의 응답만 바꾼다
       await page.goto('about:blank')
       const en = options.lang === 'en', at = (min) => new Date(Date.now() - min * 60_000).toISOString()
       const loose = [

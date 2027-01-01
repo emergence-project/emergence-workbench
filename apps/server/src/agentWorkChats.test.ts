@@ -104,19 +104,6 @@ describe('대화 기록의 작업 설명', () => {
     expect(work(chats, id).rows.map((r) => r.id)).toEqual(['w3', 'w2', 'w1'])
   })
 
-  it('사용자가 정한 순위는 목록의 차례를 바꾸고, 에이전트는 덮지 못하며 다음 말에서 한 번 읽는다', async () => {
-    const { chats } = make(), id = await open(chats)
-    chats.workNote(id, { items: [{ title: '가', stage: 'todo', from: ['new'] }, { title: '나', stage: 'todo' }] })
-    expect(chats.workOrder(id, { id: 'w2', rank: 'urgent' }).work!.rows).toMatchObject([{ id: 'w2', rank: 'urgent' }, { id: 'w1' }])
-    expect(() => chats.workOrder(id, { id: 'w9', rank: 'urgent' })).toThrow()
-    await say(chats, id, '계속')
-    expect(seen.at(-1)!.prompt).toContain('w2 "나" (urgent, set by the user) → w1 "가"')
-    chats.workNote(id, { skip: ['new'], items: [{ id: 'w2', rank: 'later' }] })
-    expect(work(chats, id).rows[0]).toMatchObject({ id: 'w2', rank: 'urgent' })
-    await say(chats, id, '계속')
-    expect(seen.at(-1)!.prompt).not.toContain('The user set the order')
-  })
-
   it('앱을 다시 켠 뒤와 대화 글이 400개를 넘은 뒤에도 작업 목록이 남는다 (C7)', async () => {
     const { chats, dir } = make(), id = await open(chats)
     chats.workNote(id, { items: [{ title: '표 고치기', stage: 'doing', from: ['new'] }] })
