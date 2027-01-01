@@ -319,12 +319,12 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-solve > .st-crumb { align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .st-solve-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); }
 .st-solve-top > .btn { flex: none; }
-.st-steps { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
-.st-steps > li { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 28px; box-sizing: border-box; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
-.st-steps > .done { background: var(--bg-hover); color: var(--text-2); }
-.st-steps > .added { border-style: dashed; }
-.st-steps > .on { border-color: var(--text); color: var(--text); font-weight: var(--fw-strong); }
-.st-steps-n { margin: 0; font-size: var(--fs-sm); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.st-solve-steps { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.st-solve-steps > li { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 28px; box-sizing: border-box; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.st-solve-steps > .done { background: var(--bg-hover); color: var(--text-2); }
+.st-solve-steps > .added { border-style: dashed; }
+.st-solve-steps > .on { border-color: var(--text); color: var(--text); font-weight: var(--fw-strong); }
+.st-solve-steps-n { margin: 0; font-size: var(--fs-sm); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .st-says { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding-bottom: var(--sp-2); }
 .st-dock { flex: none; display: flex; flex-direction: column; min-height: 0; padding: 0 var(--sp-4) var(--sp-3); border-top: 1px solid var(--line); background: var(--bg); }
 .st-idle { margin: var(--sp-6) auto; max-width: 24em; text-align: center; font-size: var(--fs-sm); line-height: 1.6; color: var(--text-3); }
@@ -396,5 +396,5 @@ button.st-tile-h:hover b { color: var(--text); }
   .st-draft.two { display: block; overflow: auto; }
   .st-draft.two > * { overflow: visible; }
   .st-detail { padding: var(--sp-4); }
-  .st-solve-top .st-steps > li { min-width: 36px; min-height: 36px; }
+  .st-solve-top .st-solve-steps > li { min-width: 36px; min-height: 36px; }
 }

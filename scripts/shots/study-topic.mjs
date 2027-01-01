@@ -197,6 +197,9 @@ await caseOf('study-outputs', {}, async ({ page, ui, open }) => {
 await caseOf('study-cards-row', { viewport: { width: 1440, height: 900 } }, async ({ page, ui, open }) => {
   await open('')
   await ui('공부 주제 카드').nth(2).waitFor()
+  // 마친 장의 칸은 남은 장의 칸보다 짙다 (1/1: 문제 차례와 CSS 이름이 겹쳐 마친 장이 남은 장처럼 보였다)
+  const fills = await page.locator('.st-cards .st-steps').first().evaluate((el) => ['.done', 'i[class=""]'].map((x) => { const e = el.querySelector(x); return e && getComputedStyle(e).backgroundColor }))
+  assert(fills[0] && fills[1] && fills[0] !== fills[1], `done and left chapters look the same: ${fills}`)
   await ui('오른쪽 레일').locator('button[data-mode="info"]').click()
   await page.waitForFunction(() => (document.querySelector('.st-cards')?.clientWidth ?? 752) < 752)
   // 처음은 패널을 연 그대로 보고, 다음은 카드 자리의 폭을 정해 놓고 본다. 632는 셋이 놓이는 가장 좁은 폭이다
