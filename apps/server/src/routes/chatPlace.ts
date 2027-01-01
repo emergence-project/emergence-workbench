@@ -7,12 +7,13 @@ import WebSocket from 'ws'
 import { CentralState as CentralStateShape, ChatFindQuery, ChatFound as ChatFoundShape, ChatList as ChatListShape, type CentralKid, type CentralState, type ChatFound, type ChatHit, type ChatList, type ChatRow } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/devices'
 import { SHARED_CONTRACT, contractGap } from '@rw/core/contract/sharedVersion'
+import { TerminalAsk } from '@rw/core/contract/terminal'
 import { TICKET_PATH } from '../appKey.js'
 import { parseBody, replies } from '../contract.js'
 import { machineName } from '../backup.js'
 import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from '../deviceServer.js'
 import { freshFetch } from '../freshFetch.js'
-import { remoteServer } from '../serverRelay.js'
+import { askServer, remoteServer } from '../serverRelay.js'
 import { contractHeader, readOnlyNote } from '../sharedContract.js'
 import { t } from '../i18n.js'
 import { repeat } from '../scheduler.js'
@@ -140,7 +141,7 @@ export async function serverOpenPath(url: string, secret: string, doFetch: typeo
  * app.ts에서 라우트보다 먼저 건다 (preHandler가 모든 라우트에 걸리게).
  * 서버 쪽에서는 따로 할 일이 없다: 넘어온 요청은 기기 열쇠로 들어와(appKey.ts) 평소 라우트가 받는다
  */
-export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract' | 'registry'>, deps: ChatPlaceDeps = {}): void {
+export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract' | 'registry' | 'terminalShare'>, deps: ChatPlaceDeps = {}): void {
   const { opts, broadcast } = ctx
   const doFetch = deps.fetch ?? freshFetch
   // 잇기 한도 10초 (11/30 재검토): 서버 맥이 잠들어 패킷이 버려지면 OS 한도(~75초)까지 「모름」으로 남았다
@@ -287,7 +288,15 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     })
     s.on('message', (data: unknown) => {
       try {
-        const e = relayed(JSON.parse(String(data)))
+        const said: unknown = JSON.parse(String(data))
+        // 서버의 에이전트가 이 컴퓨터에서 연 터미널을 읽는다 (12/31 피드백 22:11, terminalFar.ts). 답하지 못하면 서버가 기다리다 그만둔다 (까닭은 askServer가 남긴다)
+        const ask = TerminalAsk.safeParse(said)
+        if (ask.success) {
+          const share = ctx.terminalShare?.(ask.data)
+          if (share) void askServer(cfg, '/api/devices/terminal', { method: 'POST', body: share }, doFetch).catch(() => undefined)
+          return
+        }
+        const e = relayed(said)
         if (e) broadcast(e)
       } catch { /* 모르는 글은 버린다 */ }
     })

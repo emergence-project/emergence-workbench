@@ -1,6 +1,6 @@
 /**
- * 명세의 물음 · 배경 · 선택 · 답의 원문을 개인 저장소에 둔다 (2026-12-31 사용자 결정): 공개 명세에는 정한 결과만 남는다 (core spec-talk.ts).
- * - 개인 저장소의 `spec-talks/status.yaml` 한 파일이고, 키는 「specs/<명세 파일 이름>#Q1」(목표는 goals/)이다. 개인 저장소가 없으면 이 컴퓨터의 설정 폴더에 둔다.
+ * 명세의 물음 · 배경 · 선택 · 답과 「아님」의 이유 · 다르게 정한 말의 원문을 개인 저장소에 둔다 (2026-12-31 사용자 결정): 공개 명세에는 정한 결과만 남는다 (core spec-talk.ts).
+ * - 개인 저장소의 `spec-talks/status.yaml` 한 파일이고, 키는 「specs/<명세 파일 이름>#Q1」(목표는 goals/, 조건은 #C1, 판단은 #J1)이다. 개인 저장소가 없으면 이 컴퓨터의 설정 폴더에 둔다.
  * - 파일 이름이 status.yaml인 것은 두 컴퓨터의 고침을 맨 위 키마다 합치는 규칙(feedbackMerge.ts)을 그대로 쓰기 위해서다. 답은 목록에 더하기만 해, 같은 물음에 두 컴퓨터가 답해도 둘 다 남는다.
  * - 답했는지는 공개 명세가 정한다. 여기에는 원문만 있어, 이 파일을 고쳐도 승인이나 합치기의 판정은 달라지지 않는다.
  */
@@ -19,9 +19,11 @@ const DIR = 'spec-talks', FILE = `${DIR}/status.yaml`
 const Option = z.object({ name: z.string(), text: z.string().nullable(), pros: z.string().optional(), cons: z.string().optional(), effect: z.string().optional() })
 const Entry = z.object({
   text: z.string(), by: z.string().optional(), background: z.string().optional(), multi: z.boolean().optional(), recommended: z.array(z.string()).optional(), options: z.array(Option),
-  answers: z.array(z.object({ at: z.string(), day: z.string(), words: z.string() })),
+  answers: z.array(z.object({ at: z.string(), day: z.string(), words: z.string(), n: z.number().optional() })),
 })
 type Entries = Record<string, TalkEntry>
+/** 개인 저장소에 둘 사용자의 말 하나. text = 「아님」을 누른 조건이나 다르게 정한 판단의 글: 원문이 아직 없으면 이것으로 만든다. 물음의 답이면 없다. n = 같은 날 몇째인가 (TalkEntry) */
+export interface Kept { id: string; words: string; text?: string | undefined; n?: number | undefined }
 
 export interface SpecTalks {
   /** 공개 글에서 읽은 물음들에 원문을 채운다 */
@@ -29,8 +31,8 @@ export interface SpecTalks {
   entry(file: string, id: string): TalkEntry | undefined
   /** by = 묻는 대화. 답하기 전의 물음은 물은 대화만 고친다 */
   ask(b: SpecAskBody, by?: string): SpecAsked
-  /** 답의 원문을 더한다. 돌려준 함수는 그 답을 뺀다: 공개 명세에 적지 못했을 때 */
-  answer(file: string, id: string, words: string, day: string): () => void
+  /** 답 · 「아님」의 이유 · 다르게 정한 말의 원문을 더한다. 돌려준 함수는 그 말을 뺀다: 공개 명세에 적지 못했을 때 */
+  answer(file: string, id: string, words: string, day: string, more?: Pick<Kept, 'text' | 'n'>): () => void
   /** 아직 올리지 못한 것을 올린다 */
   push(): Promise<void>
 }
@@ -42,13 +44,13 @@ export function refuseRawChange(f: { path: string; before: string; after: string
   if (odd.length) throw unknownError(`${f.path} ${odd.join(' · ')}`)
 }
 
-/** 답의 원문을 먼저 적고 run(공개 글에 적기)을 한다. 공개 글에 적지 못하면 원문을 도로 뺀다 */
-export async function keepWords<T>(talks: Pick<SpecTalks, 'answer'> | undefined, file: string, keep: readonly { id: string; words: string }[], day: string, run: () => Promise<T>): Promise<T> {
+/** 사용자의 말의 원문을 먼저 적고 run(공개 글에 적기)을 한다. 공개 글에 적지 못하면 원문을 도로 뺀다 */
+export async function keepWords<T>(talks: Pick<SpecTalks, 'answer'> | undefined, file: string, keep: readonly Kept[], day: string, run: () => Promise<T>): Promise<T> {
   const undo: (() => void)[] = []
   try {
     for (const k of keep) {
       if (!talks) throw new WorkbenchError(409, t('이 앱에는 명세의 토의를 둘 곳이 없습니다', 'This app has no place to keep spec discussions'))
-      undo.push(talks.answer(file, k.id, k.words, day))
+      undo.push(talks.answer(file, k.id, k.words, day, k))
     }
     return await run()
   } catch (e) {
@@ -143,9 +145,13 @@ export function specTalks(o: { configDir: string; personal?: string | undefined;
       })
       return { line: waitLine(b.id), shared: !!o.personal }
     },
-    answer(p, id, words, day) {
-      const key = keyOf(p, id), at = now().toISOString(), mine = { at, day, words }
-      write(key, (was) => { if (!was) throw new WorkbenchError(409, t('이 물음의 글이 이 컴퓨터에 없어 답을 적지 않았습니다', 'The text of this question is not on this computer, so the answer was not written')); return { ...was, answers: [...was.answers, mine] } })
+    answer(p, id, words, day, { text, n } = {}) {
+      const key = keyOf(p, id), at = now().toISOString(), mine = { at, day, words, ...(n && n > 1 && { n }) }
+      write(key, (had) => {
+        const was = had ?? (text === undefined ? undefined : { text, options: [], answers: [] })
+        if (!was) throw new WorkbenchError(409, t('이 물음의 글이 이 컴퓨터에 없어 답을 적지 않았습니다', 'The text of this question is not on this computer, so the answer was not written'))
+        return { ...was, answers: [...was.answers, mine] }
+      })
       return () => write(key, (was) => ({ ...was!, answers: was!.answers.filter((a) => a.at !== at || a.words !== words) }))
     },
   }

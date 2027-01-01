@@ -140,6 +140,7 @@ describe('피할 칸 이름을 쓰지 않는다 (명세 133 C37)', () => {
     'apps/server/src/agentPolicy.ts 까닭': '고위험 파일이라 6c에서 고치지 않았다 (명령이 묻는 까닭)',
     'apps/server/src/agentSample.ts 범위': '예제 질문 카드의 제목이다 (계산할 차수의 범위)',
     'apps/web/src/AgentReview.tsx 볼 것': '검토 에이전트가 적는 줄의 등급이다 (고칠 것 · 볼 것)',
+    'apps/web/src/AgentScreenQuiz.tsx 문제': '사용자가 푸는 문제다 (명세 176)',
     'apps/web/src/FeedbackMockups.tsx 처리': '글의 종류 태그다',
     'apps/web/src/appdocs/Course.tsx 판단': '명세의 「판단」 칸에 적힌 `판단:` 줄을 그대로 보인다 (명세 133의 7)',
     'apps/web/src/feedbackTags.ts 처리': '글의 종류 태그다',
