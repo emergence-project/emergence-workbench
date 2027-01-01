@@ -2,7 +2,8 @@
 //   넘침: 화면 전체와, 옆으로 밀어 볼 수 없는데 화면 밖에 있는 단추 · 입력란
 //   입력란의 글자: 아이폰은 16px보다 작으면 누를 때 화면을 확대한다
 const BASE = { width: 390, height: 844 }
-const SIZES = [BASE, { width: 320, height: 568 }, { width: 844, height: 390 }]
+// 360 · 412는 안드로이드에 흔한 폭이다 (2027-01-02)
+const SIZES = [BASE, { width: 320, height: 568 }, { width: 360, height: 780 }, { width: 412, height: 915 }, { width: 844, height: 390 }]
 
 /** 지금 크기에서 찾은 문제들. W = 정한 화면 폭: 쪽이 넘치면 폰의 innerWidth도 함께 늘어나, 그것과 견주면 넘침을 놓친다 */
 const measure = (page, width, tabs) => page.evaluate(({ W, tabs }) => {

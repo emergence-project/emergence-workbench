@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { CHATS_PAGE, OUTPUTS_PAGE } from '../agentChatGroups'
 import type { MoreItem } from '../parts/MoreMenu'
 import { go, type Route } from '../router'
 
@@ -21,6 +22,9 @@ export function tabOf(r: Route): TabKey {
 
 /** 탭을 누르면 가는 첫 화면 */
 export const TAB_ROOT: Record<TabKey, Route> = { home: { page: 'home' }, projects: { page: 'projects' }, agent: { page: 'agent' }, library: { page: 'shelves' }, study: { page: 'study' } }
+
+/** 대화 하나를 보는 화면인가 (2027-01-02 사용자 승인): 아래 탭을 두지 않고, 대화의 머리줄을 폰 머리줄 한 줄에 합친다 */
+export const isTalk = (r: Route): boolean => r.page === 'agent' && !!r.id && r.id !== CHATS_PAGE && r.id !== OUTPUTS_PAGE
 
 /** 탭의 첫 화면인가 (큰 이름의 머리줄) */
 export const isRoot = (r: Route): boolean =>
@@ -75,6 +79,12 @@ export function useScreenBar(bar: ScreenBar | null): void {
     return () => { bars.delete(id); emit() }
   }, [id, key])
 }
+
+/** 대화 화면에서 머리줄의 이름과 ⋯ 사이 자리: 대화가 늘 보일 단추(작업 현황)를 여기에 그린다. 머리줄이 없으면(맥 폭 · 다른 화면) null */
+let slot: HTMLElement | null = null
+export const setBarSlot = (el: HTMLElement | null): void => { if (slot !== el) { slot = el; emit() } }
+const slotNow = () => slot
+export const useBarSlot = (): HTMLElement | null => useSyncExternalStore(subscribe, slotNow, slotNow)
 
 /** 지금 화면이 준 이름과 줄. 나중에 뜬 것(안쪽 부품)이 이긴다 */
 export function useScreenBarNow(): { title?: string; items: MoreItem[] } {

@@ -199,7 +199,27 @@ function LooseLine({ s, chat, step, onPick, readonly }: { s: WorkSaid; chat: str
 }
 
 /** 목록의 한 줄: 어느 묶음인가, 점이 있는가, 어떻게 그리는가 */
-type Row = Parameters<typeof workSteps>[0][number] & { draw(step?: string): React.ReactNode }
+type Row = Parameters<typeof workSteps>[0][number] & { /** 폰 시트에서 드는 묶음의 이름. 없으면 앞 줄의 묶음 */ name?: string; draw(step?: string): React.ReactNode }
+
+const GROUP_NAME: Record<WorkLine['seat'], string> = { turn: t('답을 기다림', 'Waiting for you'), stop: t('멈춤', 'Stopped'), run: t('일하는 중', 'Working'), todo: t('시작 전', 'Not started') }
+/** 그 줄에 바로 답할 허락 카드가 있는가 (WorkItem이 카드를 펴는 조건과 같다) */
+const asksHere = (l: WorkLine) => l.seat === 'turn' && !!l.chats.find((c) => c.state === 'turn')?.row.ask
+const ASKS = t('허락을 기다림', 'Waiting for permission')
+/**
+ * 폰의 시트 (2027-01-02 사용자 승인 시안 phone-v2): 세로선 대신 같은 묶음을 이름 아래 상자 하나에 담는다.
+ * 허락을 기다리는 묶음이 맨 위이고, 나머지는 목록의 차례(내 차례 → 멈춤 → 일하는 중 → 시작 전 → 정리 전) 그대로다. 이름이 없는 줄은 앞 줄의 상자에 든다
+ */
+export function boxesOf<T extends { name?: string }>(rows: readonly T[]): { name: string; rows: T[] }[] {
+  const boxes: { name: string; rows: T[] }[] = []
+  let name = GROUP_NAME.turn
+  for (const r of rows) {
+    // 「답할 것 n개 더」처럼 이름이 없는 줄이 허락의 수에 들지 않게 한다
+    name = r.name ?? (name === ASKS ? GROUP_NAME.turn : name)
+    const box = boxes.find((b) => b.name === name)
+    if (box) box.rows.push(r); else boxes.push({ name, rows: [r] })
+  }
+  return boxes.sort((a, b) => Number(b.name === ASKS) - Number(a.name === ASKS))
+}
 
 /** 점이 없는 줄: 접힌 것을 펴는 단추. 선은 그 옆을 지나간다 */
 const PassRow = ({ ui, step, children }: { ui?: string; step?: string; children: React.ReactNode }) => <div className={cx('cb-item', 'cb-bare', step)} data-ui={ui}><div className="cb-row">{children}</div></div>
@@ -219,7 +239,7 @@ export function StaleWhy({ work }: { work: WorkBoard }) {
  * chat = 이 작업 현황의 대화 (물어보기가 그 입력란에 붙이고, 차례를 그 대화에 적는다), who = 그 대화의 역할, cards = 그 대화 자신의 답할 카드(입력란 위),
  * need = 머리줄의 주황 배지(WorkBoard.tsx turnCount: 레일 단추의 수와 같다), app = 「앱 전체 n ›」의 수(중앙에만)
  */
-export function WorkSection({ chat, board, who = 'chat', cards = [], need = 0, app = 0, now, onPick }: { chat: string; board: ChatBoard | undefined; who?: Who; cards?: readonly string[]; need?: number; app?: number; now?: number; onPick?(): void }) {
+export function WorkSection({ chat, board, who = 'chat', cards = [], need = 0, app = 0, now, onPick, grouped = false }: { chat: string; board: ChatBoard | undefined; who?: Who; cards?: readonly string[]; need?: number; app?: number; now?: number; onPick?(): void; /** 폰의 시트: 선 대신 묶음 상자 */ grouped?: boolean }) {
   const client = useQueryClient(), box = useRef<HTMLElement>(null)
   const [why, setWhy] = useState(false), [more, setMore] = useState(false), [older, setOlder] = useState(false), [rest, setRest] = useState(false), [turns, setTurns] = useState(false), [saying, setSaying] = useState<string>(), [from, setFrom] = useState<string | null>(null), [over, setOver] = useState<string | null>(null)
   const lines = board ? workLines(board, { who, turn: cards.length > 0, now }) : []
@@ -230,7 +250,9 @@ export function WorkSection({ chat, board, who = 'chat', cards = [], need = 0, a
   const { open, done } = workGroups(lines), fresh = freshness(work), fold = workFold(open, rest)
   // 맨 위: 답할 것 셋까지 → 그 밖의 답할 것과 앱 전체로 가는 줄 → 나머지 작업
   const ownRow = cards.length > 0 && !open.some((l) => l.own)
-  const asks = turnFold(open.filter((l) => l.seat === 'turn'), { max: TURN_SHOWN - (ownRow ? 1 : 0), all: turns, keep: saying })
+  const waits = open.filter((l) => l.seat === 'turn')
+  // 폰은 바로 답할 허락 카드가 접히지 않게 먼저 둔다
+  const asks = turnFold(grouped ? [...waits.filter(asksHere), ...waits.filter((l) => !asksHere(l))] : waits, { max: TURN_SHOWN - (ownRow ? 1 : 0), all: turns, keep: saying })
   const tail = fold.shown.filter((l) => l.seat !== 'turn'), toApp = need > 0 && app > 0
   // 정리 전인 말은 가장 새 것 몇 줄만 보이고 나머지는 접는다 (에이전트가 설명을 쓰지 않는 대화에서 이 절이 아래 절을 밀어내지 않게)
   const hidden = older ? 0 : Math.max(0, work.loose.length - LOOSE_SHOWN), ro = work.readonly
@@ -245,19 +267,20 @@ export function WorkSection({ chat, board, who = 'chat', cards = [], need = 0, a
     drop: (to) => { if (from && dropAt(open, from, to)) save(movedOrder(order, from, to)); setFrom(null); setOver(null) },
     step: (id, by) => save(steppedOrder(lines, order, id, by)), can: (id, by) => !!steppedOrder(lines, order, id, by),
   }
-  const item = (l: WorkLine): Row => ({ part: partOf(l), draw: (step) => <WorkItem key={l.key} step={step} l={l} chat={chat} cards={cards} onSay={setSaying} onPick={onPick} move={move} readonly={ro} /> })
+  const item = (l: WorkLine): Row => ({ part: partOf(l), name: asksHere(l) ? ASKS : GROUP_NAME[l.seat], draw: (step) => <WorkItem key={l.key} step={step} l={l} chat={chat} cards={cards} onSay={setSaying} onPick={onPick} move={move} readonly={ro} /> })
+  const wholeApp = toApp && <TextButton sm muted className={grouped ? 'cb-more' : 'cb-app'} data-ui="작업 현황 앱 전체" onClick={() => { go({ page: 'turns' }); onPick?.() }}>{t(`앱 전체 ${app} ›`, `Whole app ${app} ›`)}</TextButton>
   const rows: Row[] = [
     ...(ownRow ? [{ part: 'watch', draw: (step) => <CardsLine key="cards" cards={cards} step={step} onPick={onPick} /> } satisfies Row] : []),
     ...asks.shown.map(item),
-    ...(asks.more > 0 || toApp ? [{ part: 'watch', bare: true, draw: (step) => <PassRow key="foot" ui="작업 목록 답할 것 더" step={step}>
+    ...(asks.more > 0 || (toApp && !grouped) ? [{ part: 'watch', bare: true, draw: (step) => <PassRow key="foot" ui="작업 목록 답할 것 더" step={step}>
       {asks.more > 0 && <TextButton sm muted data-ui="작업 목록 답할 것 더 보기" aria-expanded={turns} onClick={() => setTurns(!turns)}>{restLabel(turns, t(`답할 것 ${asks.left}개 더`, `${asks.left} more to answer`))}</TextButton>}
-      {toApp && <TextButton sm muted className="cb-app" data-ui="작업 현황 앱 전체" onClick={() => { go({ page: 'turns' }); onPick?.() }}>{t(`앱 전체 ${app} ›`, `Whole app ${app} ›`)}</TextButton>}
+      {!grouped && wholeApp}
     </PassRow> } satisfies Row] : []),
     ...tail.map(item),
-    ...(fold.rest.length > 0 ? [{ part: 'todo', bare: true, draw: (step) => <PassRow key="rest" step={step}>
+    ...(fold.rest.length > 0 ? [{ part: 'todo', bare: true, name: GROUP_NAME.todo, draw: (step) => <PassRow key="rest" step={step}>
       <TextButton sm muted data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{restLabel(rest, t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`))}</TextButton>
     </PassRow> } satisfies Row] : []),
-    ...work.loose.slice(hidden).map((s): Row => ({ part: 'loose', draw: (step) => <LooseLine key={s.at} s={s} chat={chat} step={step} onPick={onPick} readonly={ro} /> })),
+    ...work.loose.slice(hidden).map((s): Row => ({ part: 'loose', name: t('정리 전', 'Not sorted'), draw: (step) => <LooseLine key={s.at} s={s} chat={chat} step={step} onPick={onPick} readonly={ro} /> })),
   ]
   const steps = workSteps(rows)
   return (
@@ -269,10 +292,12 @@ export function WorkSection({ chat, board, who = 'chat', cards = [], need = 0, a
           : <span className="cb-fresh" data-ui="작업 설명 최신">{fresh.text}</span>)}
       </h3>
       {why && work.stale > 0 && <StaleWhy work={work} />}
-      {rows.flatMap((r, i) => [r.draw(steps[i]), steps[i] === 'down cut' && <span key={`cut-${r.part}`} className="cb-cut" aria-hidden />])}
+      {grouped ? boxesOf(rows).map((b) => <div key={b.name} className="cb-group" data-ui="작업 목록 묶음" data-ui-item={b.name}><h4>{b.name}{b.name === ASKS && ` ${b.rows.length}`}</h4><div className="cb-group-box">{b.rows.map((r) => r.draw())}</div></div>) : rows.flatMap((r, i) => [r.draw(steps[i]), steps[i] === 'down cut' && <span key={`cut-${r.part}`} className="cb-cut" aria-hidden />])}
       {work.loose.length > LOOSE_SHOWN && <TextButton sm muted className="cb-more" data-ui="작업 설명 정리 전 더 보기" aria-expanded={older} onClick={() => setOlder(!older)}>{restLabel(older, t(`정리 전 ${work.loose.length - LOOSE_SHOWN}개 더`, `${work.loose.length - LOOSE_SHOWN} more not sorted`))}</TextButton>}
       {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 설명 완료한 요청" aria-expanded={more} onClick={() => setMore(!more)}>{t(`완료한 요청 ${done.length}`, `Finished requests ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
       {more && done.map((l) => <WorkItem key={l.key} l={l} chat={chat} onPick={onPick} readonly={ro} />)}
+      {/* 폰의 시트: 상자 안에 혼자 남지 않게 맨 아래에 */}
+      {grouped && wholeApp}
     </section>
   )
 }

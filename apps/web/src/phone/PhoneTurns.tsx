@@ -28,7 +28,7 @@ import { useScreenBar } from './screen'
 import { Sheet } from './Sheet'
 import { ChatTurnCard, RecordTurnReply, whereLabel, WhereTo } from './TurnReply'
 import { FoldLine, goTurn, Project } from './TurnFold'
-import { emptyTurns, failedIn, feedbackTurns, foldTurns, inOrder, isConfirm, researchTurns, turnPlace, turnPlaces, turnSum, useTurns, type TurnFold, type TurnItem } from './turns'
+import { asksFirst, emptyTurns, failedIn, feedbackTurns, foldTurns, inOrder, isConfirm, researchTurns, turnPlace, turnPlaces, turnSum, useTurns, type TurnFold, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
 import { Select } from '../parts/Select'
 import { Tag } from '../parts/Tag'
@@ -41,7 +41,7 @@ import { Banner } from '../parts/Banner'
  * 모든 프로젝트에서 나를 기다리는 것을 카드로. 같은 곳 · 같은 종류가 많으면 한 줄로 접는다(TurnFold.tsx). 결과를 알린 피드백은 카드의 승인 · 진행 · 중단을 바로 누르고,
  * 글이 필요한 답(질문 · 반려)과 기록 · 맡긴 일은 폰에서는 카드를 눌러 아래에서 올라오는 시트에서 한다. 시트 안은 맥 화면과 같은 부품이다. 맥에서는 카드를 누르면 그 자리로 간다.
  */
-export function PhoneTurns({ scope: given, max, place: wanted, onSaved }: { scope?: 'research' | 'feedback'; /** 홈: 이만큼의 카드만 보이고 나머지는 「모두 n ›」 */ max?: number; /** 이 곳의 것만 (맥 폭, 주소의 ?place=) */ place?: string; onSaved(m: string): void }) {
+export function PhoneTurns({ scope: given, max, above, place: wanted, onSaved }: { /** 홈: 바로 위 「허락을 기다림」에 이미 있는 대화. 수는 그대로 센다 */ above?: readonly string[]; scope?: 'research' | 'feedback'; /** 홈: 이만큼의 카드만 보이고 나머지는 「모두 n ›」 */ max?: number; /** 이 곳의 것만 (맥 폭, 주소의 ?place=) */ place?: string; onSaved(m: string): void }) {
   const phone = usePhone(), { items: all, loading, failed: unread } = useTurns()
   const scope = given ?? (phone ? 'research' : undefined), [memo, setMemo] = useState(false)
   const failed = failedIn(unread, scope)
@@ -70,7 +70,8 @@ export function PhoneTurns({ scope: given, max, place: wanted, onSaved }: { scop
     setError(null); setBusy(key)
     send().catch((e: Error) => setError(e.message)).finally(() => setBusy(null))
   }
-  const cards = inOrder(items)
+  // 폰은 허락 카드가 열린 대화부터 (2027-01-02). 맥의 차례는 그대로다
+  const cards = phone ? asksFirst(inOrder(items)) : inOrder(items)
   // 누르면 폰은 시트, 맥은 그 자리 (2027-01-01). 글이 필요한 답의 단추(ask)는 맥에서도 시트에서 적는다
   const show = (x: TurnItem, ask = false) => { if (!ask && (!phone || x.kind === 'notice')) return goTurn(x); setAsking(ask); setOpen(x.key) }
   const card = (x: TurnItem) => x.kind === 'notice' ? <NoticeCard key={x.key} notice={x.notice} projects={projects} /> : <TurnCard key={x.key} x={x} onOpen={(ask) => show(x, ask)} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />
@@ -85,8 +86,8 @@ export function PhoneTurns({ scope: given, max, place: wanted, onSaved }: { scop
     <section className="ph-lines" data-ui="홈의 답할 것">
       <div className="ph-lines-head"><h2>{t('답할 것', 'To answer')}</h2>{items.length > 0 && <button type="button" className="ph-all" data-ui="답할 것 모두" onClick={() => go({ page: 'turns' })}>{count ? t(`모두 ${count}`, `All ${count}`) : t(`확인 ${confirm.length}`, `Confirm ${confirm.length}`)} ›</button>}</div>
       {alerts}
-      {cards.slice(0, max).map(card)}
-      {!cards.length && <p className="ph-none">{loading ? t('불러오는 중…', 'Loading…') : t('지금 답할 것이 없습니다', 'Nothing to answer right now')}</p>}
+      {cards.filter((x) => x.kind !== 'notice' || !x.notice.chat || !above?.includes(x.notice.chat)).slice(0, max).map(card)}
+      {!cards.length &&<p className="ph-none">{loading ? t('불러오는 중…', 'Loading…') : t('지금 답할 것이 없습니다', 'Nothing to answer right now')}</p>}
       {answering}
     </section>
   )

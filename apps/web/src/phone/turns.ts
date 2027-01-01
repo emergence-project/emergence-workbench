@@ -63,6 +63,11 @@ export const inOrder = (items: TurnItem[]): TurnItem[] => {
   const decide = items.filter((x) => !isConfirm(x))
   return [...decide.filter(isChat), ...TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g && !isChat(x)))]
 }
+/** 허락 카드가 열린 대화를 앞으로 (폰, 2027-01-02): 그 대화는 답할 때까지 멈춰 있다. 나머지 차례는 그대로 */
+export const asksFirst = (items: TurnItem[]): TurnItem[] => {
+  const ask = (x: TurnItem) => x.kind === 'notice' && x.notice.wait?.waiting?.kind === 'ask'
+  return [...items.filter(ask), ...items.filter((x) => !ask(x))]
+}
 const sort = (x: TurnItem) => (x.kind === 'notice' ? `${x.notice.kind}:${x.notice.part?.id ?? ''}` : x.kind === 'record' || x.kind === 'library' ? `${x.kind}:${recordKind(x.rec.entry)}` : x.kind)
 /** 많은 것만 접는다: 묶음 머리 없는 한 목록은 그대로이고(11/30), 접힌 줄은 그 묶음의 첫 항목 자리에 선다. 수의 합은 접기 전과 같다 */
 export function foldTurns(items: TurnItem[], from = FOLD_FROM): (TurnItem | TurnFold)[] {
