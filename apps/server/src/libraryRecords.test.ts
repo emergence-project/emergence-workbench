@@ -98,7 +98,7 @@ describe('지식 라이브러리 기록의 에이전트 대화', () => {
     fs.mkdirSync(path.join(tmp, 'config'), { recursive: true })
     fs.writeFileSync(path.join(tmp, 'config', 'config.yaml'), `library: ${lib}\nresearches: []\n`)
     app = buildApp({ configDir: path.join(tmp, 'config'), agentRunner: runner })
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'instant', questions: 'instant' } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { instructions: 'instant', questions: 'instant' } })
   })
   afterAll(async () => {
     await app.close()

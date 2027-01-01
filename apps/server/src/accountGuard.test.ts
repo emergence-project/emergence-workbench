@@ -43,7 +43,7 @@ describe('계정은 사용자만 바꾼다', () => {
 
   it('새 설치의 시작 권한 표식과 바뀐 설정의 안내도 에이전트 도구로는 바꾸지 못한다', async () => {
     open()
-    const put = (payload: object, headers = {}) => app.inject({ method: 'PUT', url: '/api/settings/agents', headers, payload })
+    const put = (payload: object, headers = {}) => app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { ...USER, ...headers }, payload })
     for (const body of [{ start: 'isolation' }, { start: null }, { mergeSeen: true }]) expect((await put(body, { 'x-rw-agent': 'claude-code' })).statusCode).toBe(403)
     expect((await put({ mergeSeen: true })).json().mergeSeen).toBe(true)
   })
