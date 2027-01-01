@@ -22,7 +22,7 @@ beforeAll(async () => {
   put('a', `# A\n\n${block('First', 'aa111')}${block('Second', '', '> Uses: [[#^aa111]]\n')}`)
   put('b', `# B\n\n![[A#^aa111]]\n\n${block('Third', 'cc333', '> Uses: [[A#^aa111]], [[A#^nope1]]\n')}`)
   await open()
-  await app.inject({ method: 'PUT', url: '/api/plugins/verification', payload: { installed: true } })
+  await app.inject({ method: 'PUT', url: '/api/plugins/verification', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })
 })
 
 describe('보관', () => {

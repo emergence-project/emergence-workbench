@@ -82,7 +82,7 @@ describe('앱의 하루 한 번', () => {
     const p = o.shared ? await personal(name, 'here') : null
     const a = buildApp({ configDir: path.join(tmp, `config-${name}`), ask, ...(p && { feedbackDir: p.fb, feedbackPublish: true, feedbackSync: p.pull }) })
     const rid = (await a.inject({ method: 'POST', url: '/api/researches', payload: { path: makeRepo(`daily-${name}`) } })).json().id as string
-    await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { questions: 'daily', at: '09:00' } })
+    await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { questions: 'daily', at: '09:00' } })
     const R = `/api/researches/${rid}/comments/project`
     const id = (await a.inject({ method: 'POST', url: R, payload: { kind: '질문', title: '프로젝트', text: '이 정의가 맞나?' } })).json().entry.id as string
     if (o.taken) {

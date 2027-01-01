@@ -26,15 +26,15 @@ export function useStudyAddress(id: string, at: string | undefined, study: strin
   useEffect(() => { if (on && at !== study) location.replace(href(noteRoute(id, study))) }, [id, at, study, on])
 }
 
-/** 머리줄에서 확인 표시의 자리: 「공부 노트 · 주제 이름 몇 장」 */
-export function StudyNoteMark({ id, study }: { id: string; study: string }) {
+/** 머리줄에서 확인 표시의 자리: 「공부 노트 · 주제 이름 몇 장」. of = 사본이면 원래 개념노트의 id: 장은 그 노트를 적은 장이다 */
+export function StudyNoteMark({ id, study, of, title }: { id: string; study: string; of?: string | undefined; title: string }) {
   const [place, setPlace] = useState('')
   useEffect(() => {
     let live = true
-    studyApi.get(study).then((b) => { if (live) setPlace(studyPlaceName(placeOf(b, id))) }, () => { if (live) setPlace('') })
+    studyApi.get(study).then((b) => { if (live) setPlace(studyPlaceName(placeOf(b, of ?? id))) }, () => { if (live) setPlace('') })
     return () => { live = false }
-  }, [id, study])
-  const text = [STUDY_NOTE(), place].filter(Boolean).join(' · ')
-  return <span className="cn-confirm" data-ui="공부 노트 표시" title={t(`${text}. 지식에는 나오지 않습니다. ⋯ 「옮기기…」로 분류를 고르면 확인한 개념노트가 됩니다`, `${text}. It does not show in Knowledge. Pick a subject with ⋯ "Move…" to make it a reviewed concept note`)}>
+  }, [id, study, of])
+  const text = [STUDY_NOTE(), of && t(`「${title}」의 사본`, `Copy of "${title}"`), place].filter(Boolean).join(' · ')
+  return <span className="cn-confirm" data-ui="공부 노트 표시" title={of ? t(`${text}. 지식의 개념노트는 그대로입니다. ⋯ 「옮기기…」에서 바뀌는 글을 보고 반영합니다`, `${text}. The concept note in Knowledge stays as it is. Use ⋯ "Move…" to read the changes and apply them`) : t(`${text}. 지식에는 나오지 않습니다. ⋯ 「옮기기…」로 분류를 고르면 확인한 개념노트가 됩니다`, `${text}. It does not show in Knowledge. Pick a subject with ⋯ "Move…" to make it a reviewed concept note`)}>
     <i className="mark-ico" aria-hidden>{Icon.pencil}</i><span className="cn-confirm-text">{text}</span></span>
 }

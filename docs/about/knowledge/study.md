@@ -38,7 +38,9 @@ code:
   - apps/web/src/studyData.ts
   - apps/web/src/studyNote.tsx
   - apps/server/src/studyNotes.ts
+  - apps/server/src/studyCopy.ts
   - apps/server/src/studyIds.ts
+  - apps/server/src/studyTitle.ts
   - apps/server/src/studyLinks.ts
   - apps/server/src/study.ts
   - apps/server/src/studyProblems.ts
@@ -68,9 +70,10 @@ was: [ext-features/study, ext/study]
 - 「이어서 하기」는 지금 공부하는 장에서 아직 정리하지 않은 첫 노트로 갑니다.
 - 왼쪽에는 「주제 설명」, 「참고 자료」, 「문제와 복습」, 목차가 있고, 오른쪽에 고른 것의 내용이 보입니다. 장을 과목으로 묶을 수 있고, 과목이 둘 이상이면 지금 공부하는 장의 과목만 펼칩니다. 폰에서는 목차를 먼저 보이고, 장을 누르면 내용이 열립니다.
 - 「에이전트와 목차 조율」은 바꿀 곳을 대화로 말하는 화면입니다. 에이전트의 제안은 목차에 「제안」 · 「수정 제안」 · 「이동 제안」 · 「제거 제안」으로 표시하고, 「적용」을 눌러야 저장합니다. 제안이 나온 뒤 사용자가 고친 이름 · 설명 · 목차는 덮지 않고 다시 제안받게 합니다. 이 대화에서 새 주제를 부탁하면 있던 주제는 그대로 두고 새 주제의 초안을 냅니다. 있던 장의 상태 · 공부한 날 · 노트는 그대로입니다.
-- 장에는 상태(아직 · 읽는 중 · 끝), 학습 목표, 「공부 노트와 작업물」이 있습니다. 노트는 앞부분만 보이고, 누르면 노트 전체가 열립니다. 노트는 개념마다, 장 전체로, 작업물 하나마다 쓸 수 있고, 이름은 사용자가 정합니다. 아직 없는 노트는 「노트 쓰기」로 그 이름의 공부 노트를 만듭니다. 새 공부 노트는 절 없이 빈 노트로 시작합니다.
+- 장에는 상태(아직 · 읽는 중 · 끝), 학습 목표, 「공부 노트와 작업물」이 있습니다. 노트는 앞부분만 보이고, 누르면 노트 전체가 열립니다. 노트는 개념마다, 장 전체로, 작업물 하나마다 쓸 수 있고, 이름은 사용자가 정합니다. 아직 없는 노트는 「노트 쓰기」로 그 이름의 공부 노트를 만듭니다. 목차에 소문자로 적힌 이름은 그 주제의 장 제목과 학습 목표에 적힌 대문자 표기(LSTM, Hopfield)를 따릅니다. 새 공부 노트는 절 없이 빈 노트로 시작합니다.
 - 공부 노트는 공부 안에서 열리고, 지식의 목록 · 지도 · 점검에는 나오지 않습니다. 에이전트가 자기가 쓴 문단을 고치거나 새 글을 더하면 바로 반영되고, 사용자의 문단은 제안으로 고칩니다. 다듬는 중인 수는 목차의 장 줄 오른쪽에 보입니다. 장에서 제거한 공부 노트는 목차 아래의 「장에 없는 공부 노트」에 남습니다.
 - 안정된 공부 노트는 ⋯ 「옮기기…」로 지식 라이브러리에 옮깁니다. 그러면 확인한 개념노트가 되고 장의 체크가 켜집니다. 알림에서 되돌릴 수 있습니다. 확인하지 않은 개념노트가 장에 있으면 같은 창에서 공부 노트로 돌릴 수 있습니다.
+- 지식에 있는 개념노트를 공부하며 고칠 때는 장의 노트 ⋯ 「공부 노트에서 수정」을 누릅니다. 같은 글의 사본이 공부 노트로 열리고, 반영하기 전까지 지식의 개념노트는 그대로입니다. 장에는 카드 하나가 「수정 중 · 지식에는 아직 반영 안 함」으로 보입니다. 사본의 ⋯ 「옮기기…」에서 바뀌는 글을 보고 「반영하고 확인함」을 누르면 개념노트가 새 글로 바뀌고, 사본은 휴지통으로 갑니다. 알림에서 되돌릴 수 있습니다. 사본을 만든 뒤 개념노트가 바뀌었으면 반영하지 않고 바뀐 글을 보입니다. 필요한 글을 사본에 옮기고 「바뀐 글을 확인했음」을 누르면 반영할 수 있습니다. 원래 개념노트를 지웠으면 사본은 「장에 없는 공부 노트」에 보이고, 장에서 「노트 쓰기」를 누르면 그 사본이 장에 이어집니다.
 - 「공부 노트와 작업물」의 노트 아래에는 그 장을 공부하며 만든 그림 · 계산 결과 · 보고서를 둡니다. ＋ 다음 「작업물 고르기…」에서 프로젝트와 작업물을 고르면 카드로 보이고, 누르면 앱 안에서 열립니다. 작업물은 프로젝트에 그대로 있고 장은 가리키기만 합니다. 장에서 제거해도 작업물은 남고, 삭제한 작업물은 이름과 「작업물을 찾지 못했습니다」로 보입니다.
 - 「문제와 복습」에는 오늘 복습할 것, 문제 묶음, 틀린 문제가 있습니다. 「문제 추가」로 기출이나 과제를 적거나, 「에이전트에게 부탁」으로 문제를 받습니다. 에이전트가 낸 묶음에는 「에이전트가 냄」이 붙고, 부탁하지 않으면 내지 않습니다.
 - 문제는 하나씩 풉니다. 모양은 앱의 템플릿 다섯입니다: 고르기(맞는 것이 여럿이면 「여러 개 고르기」), O/X, 빈칸, 순서, 짧은 답. 어느 템플릿에나 그림 · 코드 · 식 · 표를 보이는 자료 칸을 답 위에 둘 수 있습니다. 에이전트는 템플릿을 고르고 내용만 채웁니다.
@@ -119,7 +122,7 @@ was: [ext-features/study, ext/study]
   - 까닭: 공부할 것과 공부한 것을 주제마다 한눈에 본다. 같은 카드를 좌우로 넘기는 안은 오래 멈춘 주제가 처음에 보이지 않아 고르지 않았다.
   - 다시 볼 때: 주제가 많아 「다른 주제」가 한 화면을 넘을 때.
   - 출처: 2026-12-29 대화의 사용자 결정
-- **공부의 정리는 공부 노트에서 다듬고, 안정된 것만 「노트 옮기기」 창으로 개념노트에 옮긴다. 노트를 쓰는 단위(개념 · 장 · 작업물)는 앱이 정하지 않는다. 장의 노트와 작업물은 「공부 노트와 작업물」 한 칸에 두고, 새 공부 노트는 빈 노트로 시작한다(사용자 결정).** (2027-01-01)
+- **공부의 정리는 공부 노트에서 다듬고, 안정된 것만 「노트 옮기기」 창으로 개념노트에 옮긴다. 노트를 쓰는 단위(개념 · 장 · 작업물)는 앱이 정하지 않는다. 장의 노트와 작업물은 「공부 노트와 작업물」 한 칸에 두고, 새 공부 노트는 빈 노트로 시작한다. 있는 개념노트는 사본에서 고쳐 반영하고, 그동안 장에는 카드 하나만 보인다(사용자 결정).** (2027-01-01)
   - 까닭: 아직 틀릴 수 있는 글이 지식에 섞이고, 에이전트와 함께 고칠 때마다 제안이 쌓였다. 무엇마다 노트를 쓸지는 사용자의 취향과 주제에 따라 다르고, 개념노트의 절(Definition · Examples)은 장이나 작업물을 정리하는 노트에 맞지 않는다.
   - 다시 볼 때: 옮기지 않은 공부 노트가 쌓이기만 할 때. 옮긴 노트의 절을 다시 나누는 일이 잦을 때.
   - 출처: 명세 175
@@ -161,9 +164,10 @@ was: [ext-features/study, ext/study]
 - Continue goes to the first note not done yet in the chapter being studied.
 - On the left are About this topic, References, Problems and review, and the outline, and on the right is what the user picked. Chapters can be grouped into parts; with two or more parts, only the part being studied is unfolded. On a phone the outline comes first, and a chapter opens its content.
 - "Adjust the outline with an agent" is where the user says what to change. The agent's proposal is marked in the outline as Proposed, Edit proposed, Move proposed or Removal proposed, and is saved only with Apply. If the user changed the name, description or outline after the proposal, it is not applied and the user asks for a new one. Asking for a new topic in this conversation leaves the existing topic as it is and brings a draft of the new one. Existing chapters keep their state, days studied and notes.
-- A chapter has a state (not started, reading, done), learning goals, and "Study notes and outputs". Only the beginning of a note shows, and clicking it opens the whole note. A note can be about a concept, a whole chapter or one output, and the user names it. "Write the note" starts a study note under the planned name. A new study note starts empty, without sections.
+- A chapter has a state (not started, reading, done), learning goals, and "Study notes and outputs". Only the beginning of a note shows, and clicking it opens the whole note. A note can be about a concept, a whole chapter or one output, and the user names it. "Write the note" starts a study note under the planned name. A name written in lowercase in the outline takes the capitals used in the topic's chapter titles and learning goals (LSTM, Hopfield). A new study note starts empty, without sections.
 - Study notes open inside Study and do not show in the Knowledge list, map or checks. An agent's edits to its own paragraphs and its new text apply at once; the user's paragraphs change through suggestions. The number being polished shows at the right of the chapter row in the outline. A study note removed from its chapter stays under "Study notes in no chapter" below the outline.
 - Move a settled study note to the knowledge library with ⋯ "Move…". It becomes a reviewed concept note and its chapter is ticked. The notice can undo it. An unreviewed concept note in a chapter can go back to a study note in the same window.
+- To change a concept note of Knowledge while studying, use ⋯ "Edit in a study note" on the note in its chapter. A copy of the same text opens as a study note, and the concept note in Knowledge stays as it is until the copy is applied. The chapter keeps one card, marked "Editing · not in Knowledge yet". ⋯ "Move…" on the copy shows the text that changes; "Apply and mark reviewed" puts the new text into the concept note, and the copy goes to the trash. The notice can undo it. If the concept note changed after the copy was made, the copy is not applied and the changed text shows. Bring what you need into the copy and press "I have read the changes"; then it can be applied. If the concept note was deleted, the copy shows under "Study notes in no chapter", and "Write the note" in the chapter links that copy to the chapter.
 - Below the notes, "Study notes and outputs" holds the figures, results and reports made while studying the chapter. ＋ and then "Pick an output…" picks a project and one of its outputs, which then shows as a card and opens inside the app. The output stays in its project and the chapter only points to it. Removing it from the chapter keeps the output, and a deleted output shows its name with "Output not found".
 - Problems and review holds today's review, the problem sets and the wrong answers. "Add problem" takes past exam or homework problems, and "Ask an agent" gets new ones. Sets made by an agent say "By an agent", and an agent makes none unless asked.
 - Problems come one at a time, in one of the app's five templates: pick one (or several, when more than one is right), O/X, fill in the blank, put in order, and short answer. Any template can show a picture, code, a formula or a table above the answer. An agent picks the template and fills in only the content.
@@ -212,7 +216,7 @@ was: [ext-features/study, ext/study]
   - Why: The user sees what to study and what was studied per topic at a glance. Paging the same cards sideways was not chosen because topics paused for long would not show at first.
   - Revisit when: There are so many topics that Other topics fills more than one screen.
   - Source: the user's decision in a conversation on 2026-12-29
-- **Notes from study are polished as study notes, and only settled ones move to concept notes in the "Move note" window. The app does not decide what a note covers (a concept, a chapter or an output). The notes and outputs of a chapter share one section, "Study notes and outputs", and a new study note starts empty (the user's decision).** (2027-01-01)
+- **Notes from study are polished as study notes, and only settled ones move to concept notes in the "Move note" window. The app does not decide what a note covers (a concept, a chapter or an output). The notes and outputs of a chapter share one section, "Study notes and outputs", and a new study note starts empty. An existing concept note is edited in a copy and then applied, and the chapter shows one card meanwhile (the user's decision).** (2027-01-01)
   - Why: writing that could still be wrong mixed into Knowledge, and every shared edit became a suggestion. What to write a note about depends on the user's taste and the topic, and the sections of a concept note (Definition, Examples) do not fit a note on a chapter or an output.
   - Revisit when: study notes only pile up without being moved, or moved notes often have to be split into sections again.
   - Source: spec 175

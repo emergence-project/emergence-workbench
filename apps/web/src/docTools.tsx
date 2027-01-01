@@ -167,6 +167,7 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
   /** 노트 화면이 그리는 창 (열었을 때만) */
   const dialog = toStudy && d ? <AddToStudyDialog name={d.title} url={appAddressOf(rid === LIBRARY_RID ? { kind: 'concept', id: d.doc } : { kind: 'note', rid, file: d.doc })} onClose={() => setToStudy(false)} /> : moving && <MoveNoteDialog rid={rid} note={moving} onClose={() => setMoving(null)}
     onMoved={(at, other) => { if (other) { onGone?.(); openDoc(at.rid, at.doc) } onChanged?.() }}
+    // 사본을 반영하면(명세 175) 같은 라이브러리의 원래 노트를 열고, 되돌리면 사본을 연다: MoveNoteDialog가 그때도 other로 알린다
     onUndone={(at, other) => { onChanged?.(); if (other) { if (onBack) onBack(at.doc); else openDoc(at.rid, at.doc) } }} />
 
   /** ⋯ 메뉴의 공통 항목: 잠그기 · Finder에서 보기 · 옮기기 · 지우기 */

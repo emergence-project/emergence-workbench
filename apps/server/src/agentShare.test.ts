@@ -48,6 +48,10 @@ describe('다른 컴퓨터의 대화', () => {
     expect(other.send(w.id, { text: '기록 글', ask: { rid: 'p', target: 'project', id: 'm-1', seen: 0 } }).originAsks).toHaveLength(1)
     expect((await other.sharedFiles())[w.id]).not.toContain('originAsks')
     await vi.waitFor(() => expect(other.get(w.id).state).toBe('idle'))
+    // 글로 묻는 대화의 표시(2027-01-01)도 이 컴퓨터의 목록에만 있다: 옛 버전이 모르는 칸이다
+    const q = other.create({ rid: 'p', text: '어느 쪽으로 쓸까요?' })
+    await vi.waitFor(() => expect(other.listAll().find((r) => r.id === q.id)).toMatchObject({ asks: true, byText: true, waiting: { kind: 'question' } }))
+    expect((await other.sharedFiles())[q.id]).not.toContain('byText')
 
     // 맥북: 개인 저장소 사본에 그 파일이 받아져 있다
     const personal = tmp()

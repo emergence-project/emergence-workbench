@@ -1,5 +1,7 @@
 // 기록마다 에이전트 대화 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ): 기록의 질문 · 지시가 그 기록의 대화를 열고, 기록에는 마지막 답과 고친 곳만 적는다
+import fs from 'node:fs'
 import path from 'node:path'
+import { saveAiKey } from './aiKey.js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
@@ -50,7 +52,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
   beforeAll(async () => {
     a = buildApp({ configDir: path.join(tmp, 'config-record-chats'), agentRunner: runner })
     rid = (await a.inject({ method: 'POST', url: '/api/researches', payload: { path: makeRepo('record-chats') } })).json().id as string
-    await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'instant', questions: 'instant' } })
+    await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { instructions: 'instant', questions: 'instant' } })
     R = `/api/researches/${rid}/comments/project`
   })
   afterAll(async () => { await a.close() })
@@ -87,7 +89,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
     const c = (await chats()).find((x) => x.record?.id === id)!
     const idle = () => vi.waitFor(async () => expect((await chats()).find((x) => x.id === c.id)!.state).toBe('idle'))
     await idle()
-    await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'manual', questions: 'manual' } })
+    await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { instructions: 'manual', questions: 'manual' } })
     try {
       await a.inject({ method: 'POST', url: `${R}/${id}/reply`, headers: SCREEN, payload: { text: '차수 6은?' } })
       await vi.waitFor(async () => expect((await record(id)).answers).toHaveLength(3))
@@ -103,7 +105,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
       await a.inject({ method: 'POST', url: `${R}/${fresh}/reply`, headers: SCREEN, payload: { text: '덧붙임' } })
       expect((await chats()).some((x) => x.record?.id === fresh)).toBe(false)
       expect(seen.length).toBe(runs)
-    } finally { await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'instant', questions: 'instant' } }) }
+    } finally { await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { instructions: 'instant', questions: 'instant' } }) }
   })
 
   it('지시는 노트를 고칠 수 있는 대화를 열고, 고친 곳을 답 아래에 적는다', async () => {
@@ -187,12 +189,42 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
     }
   })
 
-  it('에이전트가 물은 것에 답하면 물은 대화로 가고, 그 대화가 답하면 끝낸다. 쓴 대화가 없으면 예전처럼 기록에만 남는다', async () => {
+  it('에이전트가 물은 것에 답하면 물은 대화로 가고, 그 대화가 답하면 끝낸다. 쓴 대화가 없으면 주 대화가 받는다', async () => {
     const chat = await origin(), asked = await left(chat, '질문', '이 부호가 맞나요?'), alone = await left(undefined, '질문', '이 정의가 맞나요?')
     await reply(asked, '맞아요'); await reply(alone, '맞아요')
     await vi.waitFor(async () => expect((await record(asked)).answers).toHaveLength(2))
     expect((await record(asked)).state).toBe('끝냄')
-    expect((await record(alone)).answers).toHaveLength(1)
+    // 2027-01-01 사용자 결정: 기록에만 남기지 않고 프로젝트의 주 대화가 받아 답한다
+    await vi.waitFor(async () => expect((await record(alone)).answers).toHaveLength(2))
+    expect((await chats()).filter((x) => 'main' in x)).toHaveLength(1)
+    expect((await chats()).filter((x) => x.record?.id === alone)).toEqual([])
+  })
+
+  it('API 키로 답하는 컴퓨터에서는 쓴 대화가 없는 질문의 답을 어느 대화에도 넘기지 않고 기록에만 남긴다', async () => {
+    const configDir = path.join(tmp, 'config-record-chats')
+    saveAiKey(configDir, 'claude', 'sk-ant-test-0000')
+    try {
+      const alone = await left(undefined, '질문', '이 정의가 맞나요?'), before = await chats(), runs = seen.length
+      expect((await a.inject({ method: 'POST', url: `${R}/${alone}/reply`, headers: SCREEN, payload: { text: '맞아요' } })).statusCode).toBe(200)
+      await new Promise((r) => setTimeout(r, 50))
+      expect((await chats()).map((x) => x.id)).toEqual(before.map((x) => x.id))
+      expect(seen).toHaveLength(runs)
+      expect(await record(alone)).toMatchObject({ state: '답함', answers: [{ body: '맞아요' }] })
+    } finally { fs.rmSync(path.join(configDir, 'ai-key.json')) }
+  })
+
+  it('주 대화를 둘 수 없는 프로젝트(완료)면 새 대화가 답을 받는다. 그 대화의 이름과 보이는 글은 사용자의 답이다', async () => {
+    const alone = await left(undefined, '질문', '이 정의가 맞나요?')
+    const state = (s: string) => a.inject({ method: 'PATCH', url: `/api/researches/${rid}`, payload: { state: s } })
+    expect((await state('done')).statusCode).toBe(200)
+    try {
+      await reply(alone, '네, 정의 2를 씁니다')
+      await vi.waitFor(async () => expect((await record(alone)).answers).toHaveLength(2))
+      const mine = (await chats()).filter((x) => x.record?.id === alone)
+      expect(mine).toMatchObject([{ title: '네, 정의 2를 씁니다' }])
+      expect((await a.inject({ method: 'GET', url: `/api/agent-chats/${mine[0]!.id}` })).json().chat.items[0]).toMatchObject({ kind: 'user', text: '네, 정의 2를 씁니다' })
+      expect(seen.at(-1)!.prompt).toContain('이 정의가 맞나요?')
+    } finally { await state('active') }
   })
 })
 

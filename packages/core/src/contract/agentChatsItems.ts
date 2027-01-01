@@ -411,6 +411,8 @@ export const ChatRow = z.object({
    * question = 에이전트가 묻고 끝낸 글의 끝 문단. 상태 이름은 그대로 두고 무엇을 해야 하는지만 보인다
    */
   waiting: z.object({ kind: z.enum(['ask', 'plan', 'mockup', 'question']), text: z.string() }).strict().optional(),
+  /** 기다리는 것이 카드가 아니라 글의 물음이다: 글로 답하면 된다 (「내 차례」 카드의 답하기, 2027-01-01). 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  byText: z.literal(true).optional(),
   /** 보관함에 넣은 대화 (목록에서 숨김, 지우지 않음) */
   archived: z.boolean(),
   /** 일하는 중에 「끝나면 보관」으로 고른 대화 (할 일 101). 다른 컴퓨터에 올리는 줄에서는 뺀다 */

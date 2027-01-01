@@ -1,4 +1,4 @@
-import { UI_OPTIONS, DEFAULT_UI, type UiSettings } from '@rw/core'
+import { UI_OPTIONS, DEFAULT_UI, UI_WORDS, wordOf, type UiSettings } from '@rw/core'
 import { Fragment, useEffect, useMemo, type ReactNode } from 'react'
 import { AppInfo } from './AppInfo'
 import { AppUpdate, useBundledApp } from './AppUpdate'
@@ -26,7 +26,7 @@ import { SideTabs } from './SectionToc'
 import { LatexSetupPage } from './LatexSetupPage'
 import { PaintDots } from './RecordMenus'
 import { SetRow } from './parts/SetRow'
-import { lang, t } from './i18n'
+import { lang, say, t } from './i18n'
 import { useQuery } from '@tanstack/react-query'
 import { pluginsCalls } from './api'
 import { qk } from './queries'
@@ -44,21 +44,7 @@ import { SideLabel, SideRow } from './parts/SideRow'
  * 설정: 화면 모양을 바꾼다. 바꾸면 바로 입혀지고 앱 설정 파일(config.yaml의 ui:)에 저장된다.
  * 연구 파일은 건드리지 않는다.
  */
-const LABEL: { [K in keyof UiSettings]?: Record<string, string> } = {
-  // Language names stay in their own language so anyone can find theirs
-  language: { system: t('시스템 따름', 'System'), en: 'English', ko: '한국어' },
-  theme: { system: t('시스템 따름', 'System'), light: t('라이트', 'Light'), dark: t('다크', 'Dark') },
-  fontSize: { small: t('작게', 'Small'), normal: t('보통', 'Normal'), large: t('크게', 'Large') },
-  density: { compact: t('촘촘하게', 'Compact'), normal: t('보통', 'Normal'), comfortable: t('넉넉하게', 'Comfortable') },
-  accent: { mono: t('흑백', 'Mono'), indigo: t('남색', 'Indigo'), plum: t('자주', 'Plum') },
-  editorFont: { menlo: 'Menlo', monaco: 'Monaco', 'noto-mono': 'Noto Sans Mono', courier: 'Courier' },
-  editorLineHeight: { 1.5: t('좁게', 'Tight'), 1.65: t('조금 좁게', 'Snug'), 1.8: t('보통', 'Normal'), 2: t('넓게', 'Loose') },
-  partRadius: { sharp: t('각지게', 'Sharp'), normal: t('보통', 'Normal'), round: t('둥글게', 'Round') },
-  partHeight: { low: t('낮게', 'Low'), normal: t('보통', 'Normal'), high: t('높게', 'Tall') },
-  partOn: { fill: t('바탕', 'Fill'), line: t('테두리', 'Outline'), accent: t('강조 색', 'Accent') },
-  linkWeight: { normal: t('보통', 'Regular'), medium: t('중간', 'Medium'), bold: t('굵게', 'Bold') },
-  linkUnderline: { hover: t('가리킬 때', 'On hover'), always: t('늘', 'Always') },
-}
+const label = (key: keyof UiSettings, v: unknown): string => say(wordOf(UI_WORDS[key], String(v)))
 
 const SWATCH: Record<UiSettings['accent'], string> = { mono: 'var(--text)', indigo: 'var(--accent-indigo)', plum: 'var(--accent-plum)' }
 
@@ -189,14 +175,14 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
     // 글자로 된 이름일 때만: <option> 안에는 그림(색 견본 등)을 넣을 수 없다
     if (options.length >= 4 && options.every((v) => typeof (render ? render(v) : '') === 'string')) return (
       <Select className="set-pick" data-ui="고르기" value={String(ui[key])} onChange={(e) => { const v = options.find((x) => String(x) === e.target.value); if (v !== undefined) onChange({ [key]: v } as Partial<UiSettings>) }}>
-        {options.map((v) => <option key={String(v)} value={String(v)}>{render ? render(v) : LABEL[key]?.[String(v)] ?? String(v)}</option>)}
+        {options.map((v) => <option key={String(v)} value={String(v)}>{render ? render(v) : label(key, v)}</option>)}
       </Select>
     )
     return (
       <Segmented small role="radiogroup" data-ui="고르기">
         {options.map((v) => (
           <button key={String(v)} role="radio" aria-checked={ui[key] === v} className={ui[key] === v ? 'on' : ''} onClick={() => onChange({ [key]: v } as Partial<UiSettings>)}>
-            {render ? render(v) : LABEL[key]?.[String(v)] ?? String(v)}
+            {render ? render(v) : label(key, v)}
           </button>
         ))}
       </Segmented>
@@ -319,7 +305,7 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
                 <Row name="글자 크기" label={t('글자 크기', 'Font size')} desc={t('메뉴·본문·표의 글자. 편집기 글자는 따로 정합니다.', 'Text in menus, notes and tables. The editor has its own size.')}>{choice('fontSize')}</Row>
                 <Row name="화면 밀도" label={t('화면 밀도', 'Density')} desc={t('여백의 크기. 촘촘하게 하면 한 화면에 더 많이 보입니다.', 'Amount of spacing. Compact fits more on one screen.')}>{choice('density')}</Row>
                 <Row name="강조 색" label={t('강조 색', 'Accent color')} desc={t('주 버튼과 선택 표시의 색. 상태 색과 겹치지 않는 것만.', 'Primary buttons and selection. Only colors unlike status colors.')}>
-                  {choice('accent', (v) => <><span className="swatch" style={{ background: SWATCH[v] }} />{LABEL.accent![v]}</>)}
+                  {choice('accent', (v) => <><span className="swatch" style={{ background: SWATCH[v] }} />{label('accent', v)}</>)}
                 </Row>
                 <Row name="하이라이트 처음 색" label={t('하이라이트 처음 색', 'Default highlight color')} desc={t('고른 글 메뉴에서 처음 고르는 색입니다.', 'The color first picked in the selection menu.')}>
                   <PaintDots color={ui.highlightColor} onChange={(highlightColor) => onChange({ highlightColor })} />

@@ -37,7 +37,7 @@ describe('메모에서 @로 부르기', () => {
     a = buildApp({ configDir: path.join(tmp, 'config-record-calls'), agentRunner: runner })
     rid = (await a.inject({ method: 'POST', url: '/api/researches', payload: { path: makeRepo('record-calls') } })).json().id as string
     // 질문 처리는 「직접」: @로 부른 것은 설정과 상관없이 바로 넘어간다
-    await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'manual', questions: 'manual' } })
+    await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { instructions: 'manual', questions: 'manual' } })
     R = `/api/researches/${rid}/comments/project`
   })
   afterAll(async () => { await a.close() })

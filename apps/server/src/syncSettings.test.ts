@@ -13,7 +13,7 @@ describe('동기화 설정', () => {
     const app = buildApp({ configDir: path.join(tmp, 'a'), researchAutoPullMs: 600_000, recordsAutoPublishMs: 30_000 })
     const get = async () => (await app.inject({ method: 'GET', url: '/api/settings/sync' })).json()
     expect(await get()).toMatchObject({ publish: { mode: 'auto', every: 30 }, pull: { mode: 'auto', every: 600 }, available: { publish: true, pull: true, update: false } })
-    const put = (payload: Record<string, unknown>) => app.inject({ method: 'PUT', url: '/api/settings/sync', payload })
+    const put = (payload: Record<string, unknown>) => app.inject({ method: 'PUT', url: '/api/settings/sync', headers: { 'x-rw-screen': '1' }, payload })
     expect((await put({ pull: { every: 900 } })).json().pull).toEqual({ mode: 'auto', every: 900 })
     expect((await put({ publish: { mode: 'manual' } })).json().publish).toEqual({ mode: 'manual', every: 30 })
     expect((await put({ pull: { every: 5 } })).json().pull).toEqual({ mode: 'auto', every: 900 })
@@ -27,7 +27,7 @@ describe('동기화 설정', () => {
   it('일하는 중에 다시 켜는 간격: 처음에는 45분, 고를 수 있는 값만 받고 다른 칸을 바꿔도 남는다 (명세 162)', async () => {
     const app = buildApp({ configDir: path.join(tmp, 'r') })
     const get = async () => (await app.inject({ method: 'GET', url: '/api/settings/sync' })).json().restart
-    const put = (payload: Record<string, unknown>) => app.inject({ method: 'PUT', url: '/api/settings/sync', payload })
+    const put = (payload: Record<string, unknown>) => app.inject({ method: 'PUT', url: '/api/settings/sync', headers: { 'x-rw-screen': '1' }, payload })
     expect(await get()).toBe(2700)
     for (const v of [0, 1800, 10800, 'idle']) expect((await put({ restart: v })).json().restart).toBe(v)
     for (const v of [5, 'never', null]) expect((await put({ restart: v })).json().restart).toBe('idle')
@@ -41,7 +41,7 @@ describe('동기화 설정', () => {
     const open = (on: boolean) => buildApp({ configDir, ...(on && { agentKeeper: { quits: false } }) })
     const app = open(true)
     const get = async (a = app) => (await a.inject({ method: 'GET', url: '/api/settings/sync' })).json().keeper
-    const put = async (keeper: unknown, a = app) => (await a.inject({ method: 'PUT', url: '/api/settings/sync', payload: { keeper } })).json().keeper
+    const put = async (keeper: unknown, a = app) => (await a.inject({ method: 'PUT', url: '/api/settings/sync', headers: { 'x-rw-screen': '1' }, payload: { keeper } })).json().keeper
     try {
       expect(await get()).toEqual({ on: false })
       expect(fs.existsSync(file)).toBe(false) // 읽기만으로 고른 것이 되지 않는다
@@ -100,7 +100,7 @@ describe('동기화 설정', () => {
 
     it('새 설치에서 스위치를 켜면 그때 자동으로 저장한다', async () => {
       const { configDir, app } = open('fresh-on', 'firstRun: 2026-12-03T00:00:00.000Z\n')
-      const r = await app.inject({ method: 'PUT', url: '/api/settings/sync', payload: { update: { mode: 'auto' } } })
+      const r = await app.inject({ method: 'PUT', url: '/api/settings/sync', headers: { 'x-rw-screen': '1' }, payload: { update: { mode: 'auto' } } })
       expect(r.json().update).toEqual({ mode: 'auto', every: 3600 })
       expect(fs.readFileSync(path.join(configDir, 'config.yaml'), 'utf8')).toMatch(/mode: auto/)
       await app.close()

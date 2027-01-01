@@ -4,30 +4,25 @@
  * 「승인」은 이 화면이 설정 화면과 같은 요청으로 저장한다(settingCard.ts). 로그인과 앱 비밀번호가 드는 값에는 「설정 열기」만 있다.
  */
 import { useState, type ReactNode } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { FOLLOW_DEFAULT, isScreenOnly, settingOf, type SettingSource, type SettingSources, type SettingWords } from '@rw/core'
-import type { SettingCard as SettingCardItem } from '@rw/core/contract/agentSettingCard'
-import { agentChatsApi, devicesApi, pluginsCalls, type ChatItem, type ClaudeAccounts } from './api'
-import { json, req, send } from './api/http'
+import { FOLLOW_DEFAULT, isScreenOnly, settingOf, type SettingNow, type SettingSave } from '@rw/core'
+import type { SettingCard as SettingCardItem, SettingValue } from '@rw/core/contract/agentSettingCard'
+import { agentChatsApi, type ChatItem } from './api'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { AskHead, AskWhy } from './AgentAskParts'
 import { useProposal } from './ChangeBox'
-import { ACCOUNT_API, ACCOUNT_KEY, Limits } from './ClaudeAccountsSettings'
+import { Limits } from './ClaudeAccountsSettings'
 import { SpendBar } from './ConsoleSpend'
-import { HERE, t } from './i18n'
+import { HERE, say, t } from './i18n'
 import { TextButton } from './parts/Button'
 import { CardLabel } from './parts/Card'
-import { invalidatePluginChange } from './plugins'
-import { qk } from './queries'
 import type { RowChat } from './rowChat'
 import { applySetting, choiceOf } from './settingCard'
+import { useSettingSource } from './settingSource'
 
 export type { SettingCardItem }
 export const settingCardPending = (it: ChatItem): it is SettingCardItem => it.kind === 'setting' && !it.answer
 
-const say = (w: SettingWords) => t(w.ko, w.en)
 const asks = (screen: boolean) => screen ? t('설정 화면을 열까요?', 'Open the settings screen?') : t('설정을 변경할까요?', 'Change this setting?')
-const KIND_OF = { 'claude-accounts': 'claude', 'codex-accounts': 'codex' } as const satisfies Record<Exclude<SettingSource, 'plugins'>, string>
 
 /** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
 export function SettingCardSpot({ it }: { it: SettingCardItem }) {
@@ -67,62 +62,44 @@ export function SettingCard(p: CardProps) {
   </>} />
 }
 
-/**
- * 그 설정의 값을 읽고 저장하는 곳. 계정은 서버가 스스로 넘기고(place), 확장은 컴퓨터마다라 중앙이 도는 컴퓨터의 것을 고른다:
- * 서버에서 도는 대화의 카드면 ?at=server로 서버의 확장을 읽고 켠다. 이 컴퓨터의 확장을 대신 켜지 않는다
- */
-function useSource(source: SettingSource | undefined, local: boolean) {
-  const client = useQueryClient()
-  const kind = source && source !== 'plugins' ? KIND_OF[source] : undefined, ext = source === 'plugins'
-  const accounts = useQuery({ queryKey: ACCOUNT_KEY[kind ?? 'claude'], queryFn: () => ACCOUNT_API[kind ?? 'claude'].get(), enabled: !!kind }).data
-  const where = useQuery({ queryKey: qk.chatPlace, queryFn: devicesApi.chatPlace, enabled: ext }).data
-  const far = ext && !!where?.remote && !local
-  const key = far ? qk.pluginsAtServer : qk.plugins, get = far ? pluginsCalls.pluginsAtServer : pluginsCalls.plugins
-  const plugins = useQuery({ queryKey: key, queryFn: get, enabled: ext && !!where }).data
-  const got: Partial<SettingSources> | undefined = kind ? accounts && { [`${kind}-accounts`]: accounts } : where && plugins && { plugins }
-  const place: ClaudeAccounts['place'] = kind ? accounts?.place : far ? { server: where?.server?.label ?? where?.server?.machine ?? '' } : undefined
-  return {
-    kind, got, place, accounts: kind && accounts, at: far ? '?at=server' : '',
-    read: async (): Promise<Partial<SettingSources>> => {
-      if (kind) { const fresh = await ACCOUNT_API[kind].get(); client.setQueryData(ACCOUNT_KEY[kind], fresh); return { [`${kind}-accounts`]: fresh } }
-      // 어느 컴퓨터의 것인지 아직 모르면 읽지 않는다 (저장도 하지 않는다)
-      if (!where) return {}
-      const fresh = await get()
-      client.setQueryData(key, fresh)
-      return { plugins: fresh }
-    },
-    saved: () => { if (kind) void client.invalidateQueries({ queryKey: ACCOUNT_KEY[kind] }); else invalidatePluginChange(client) },
-  }
-}
+const valueOf = (now: SettingNow): SettingValue => ({ value: now.value, label: choiceOf(now, now.value)?.label ?? { ko: now.value, en: now.value } })
 
 function OpenCard({ chat, it, onError, dock, pager }: CardProps) {
-  // 「변경 전」에 보인 값. 제안한 뒤 바뀐 것은 승인을 눌렀을 때 알리고, 다시 누르면 이 값과 견준다
-  const [seen, setSeen] = useState(it.now)
-  const { busy, warn, setWarn, run, tell: answer } = useProposal<'changed' | 'opened' | 'drop'>(chat, it.id, (a) => agentChatsApi.settingCard(chat.id, it.id, a, a === 'changed' ? seen : undefined), onError)
   const setting = settingOf(it.setting)
   const live = setting && !isScreenOnly(setting) ? setting : undefined
-  const from = useSource(live?.source, !!chat.local), { kind, accounts } = from
-  const [password, setPassword] = useState(false)
+  const from = useSettingSource(live, !!chat.local), { kind, accounts } = from
   const now = live && from.got && live.read(from.got)
+  // 「변경 전」에 보인 값. 제안한 뒤 바뀐 것은 승인을 눌렀을 때 알리고, 다시 누르면 이 값과 견준다. 화면마다 다른 값은 카드에 없어 이 화면의 것을 보인다
+  const [moved, setMoved] = useState<SettingValue>()
+  const seen = moved ?? it.now ?? (now && it.next && valueOf(now))
+  const { busy, warn, setWarn, run, tell: answer } = useProposal<'changed' | 'opened' | 'drop'>(chat, it.id, (a) => agentChatsApi.settingCard(chat.id, it.id, a, a === 'changed' ? seen : undefined), onError)
+  const [password, setPassword] = useState(false)
   const choice = choiceOf(now, it.next?.value)
   // 이 화면이 모르는 설정(서버가 더 새 버전)도 저장하지 못하니 설정 화면만 연다
   const screen = !live || !!(choice ? choice.screen : it.screen) || password
 
   const approve = () => run(async () => {
-    if (!live || !it.next || !seen) return
+    if (!live || !it.next) return
+    const unread = () => new Error(t('설정을 읽지 못했습니다', 'Could not read the setting'))
+    if (!seen) throw unread()
+    let saved: SettingSave | undefined
     const got = await applySetting(live, it.next.value, seen.value, {
       read: async () => {
         const v = live.read(await from.read())
-        if (!v) throw new Error(t('설정을 읽지 못했습니다', 'Could not read the setting'))
+        if (!v) throw unread()
         return v
       },
-      save: async (s) => { await req(`${s.url}${from.at}`, send(s.method, s.body)).then((r) => json<unknown>(r)).finally(from.saved) },
+      save: async (s) => { await from.save(s); saved = s },
     })
-    if (got.kind === 'done') return answer('changed')
+    if (got.kind === 'done') {
+      // 답을 알리지 못했어도 저장한 값은 화면에 입힌다
+      try { await answer('changed') } finally { if (saved) from.saved(saved) }
+      return
+    }
     if (got.kind === 'screen') { setPassword(true); return }
     if (got.kind === 'gone') { setWarn(t('제안한 값을 이제 고를 수 없어 저장하지 않았습니다.', 'The proposed value is no longer available, so nothing was saved.')); return }
     const [was, is, next] = [say(seen.label), say(got.now.label), say(it.next.label)]
-    setSeen(got.now)
+    setMoved(got.now)
     setWarn(t(`제안한 뒤 「${was}」에서 「${is}」(으)로 바뀌어 저장하지 않았습니다. 「${next}」(으)로 변경하려면 다시 승인해 주세요.`, `Not saved: after the proposal this changed from "${was}" to "${is}". To change it to "${next}", approve again.`))
   })
   const open = () => {
@@ -141,8 +118,8 @@ function OpenCard({ chat, it, onError, dock, pager }: CardProps) {
     <AskFrame dock={dock} kind="permit" done={false} ui="설정 제안 카드" className="ac-fbcard ac-infocard" top={<AskHead kind="offer" q={asks(screen)} pager={pager} />}>
       <AskWhy>{it.why}</AskWhy>
       <div className="ac-well" data-ui="변경할 설정">
-        {/* 서버의 확장이면 이 컴퓨터의 설정 화면에는 그 값이 없으니 자리만 적는다 */}
-        {setting && <div className="muted ac-well-label">{from.at ? say(setting.place) : <TextButton data-ui="설정 자리 열기" href={setting.page}>{say(setting.place)}</TextButton>}</div>}
+        {/* 서버의 값이면 이 컴퓨터의 설정 화면에는 그 값이 없으니 자리만 적는다 */}
+        {setting && <div className="muted ac-well-label">{from.far ?say(setting.place) : <TextButton data-ui="설정 자리 열기" href={setting.page}>{say(setting.place)}</TextButton>}</div>}
         <dl className="pp-fields">
           <dt>{t('변경 대상', 'Setting')}</dt><dd className="ac-info-value"><b>{say(it.name)}</b></dd>
           {seen && <><dt>{t('변경 전', 'Before')}</dt><dd className="ac-info-value" data-ui="설정 변경 전"><span>{say(seen.label)}</span>
@@ -152,10 +129,10 @@ function OpenCard({ chat, it, onError, dock, pager }: CardProps) {
           <dt>{t('추가 설명', 'Details')}</dt>
           <dd className="ac-info-value" role={warn ? 'alert' : undefined}>
             <span>{effect && say(effect)}{choice?.fine && ` ${say(choice.fine)}`}</span>
-            {from.got && (from.place?.error ? <Warn>{from.place.error}</Warn> : <span data-ui="설정 값의 컴퓨터">{from.place ? t(`서버(${from.place.server})의 값입니다.`, `The server's (${from.place.server}) value.`) : t(`${HERE.ko}의 값입니다.`, `The value of ${HERE.en}.`)}</span>)}
+            {from.got && (from.place?.error ? <Warn>{from.place.error}</Warn> : <span data-ui="설정 값의 컴퓨터">{from.place ? t(`서버(${from.place.server})의 값입니다.`, `The server's (${from.place.server}) value.`) : from.browser ? t('이 브라우저의 값입니다.', 'The value of this browser.') : t(`${HERE.ko}의 값입니다.`, `The value of ${HERE.en}.`)}</span>)}
             {warns.map((w) => <Warn key={w.en}>{say(w)}</Warn>)}
             {choice?.screen === 'setup' && <span>{t('그 컴퓨터의 설정 화면에서 설치한 뒤 켭니다.', 'You install it on that computer\'s settings screen, then turn it on.')}</span>}
-            {kind && screen && it.next && <span>{t('이 값은 설정 화면에서 앱 비밀번호를 넣어 변경합니다.', 'You change to this value on the settings screen with the app password.')}</span>}
+            {(kind ? screen : password || choice?.screen === 'password') && it.next &&<span>{t('이 값은 설정 화면에서 앱 비밀번호를 넣어 변경합니다.', 'You change to this value on the settings screen with the app password.')}</span>}
             {warn && <Warn>{warn}</Warn>}
           </dd>
         </dl>
