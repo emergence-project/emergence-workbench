@@ -12,7 +12,7 @@ import { describeStep } from '../../agentPolicy.js'
 import { buildApp } from '../../app.js'
 import { createMcpServer, instructionsFor } from '../../mcp.js'
 import { installedPlugins, SERVER_PLUGINS } from '../index.js'
-import { findChrome } from './chrome.js'
+import { Chrome, findChrome } from './chrome.js'
 import { openDoor, VIEW_COOKIE, type Door } from './door.js'
 import { agentSeen } from '../../agentSeen.js'
 import { hiddenFromView, hiddenScreen, READ_OK, SENSITIVE, viewUrl } from './hidden.js'
@@ -85,6 +85,9 @@ describe('보기 전용 입구', () => {
     for (const u of ['/api/agent-chats/c1/mockup/a1', '/api/agent-edits/review?key=x', '/api/app-docs', '/api/researches/r/notes/trash', '/api/library/study-trash/', '/api/storage/trash', '/api/agent-chats/agents', '/api/claude-accounts', '/api/codex-accounts', '/api/setup',
       '/api/app/status?fetch=1', '/api/researches/r/sync?fetch=1', '/api/papers/search?q=x', '/api/network/people/p/new-papers', '/api/researches/r/file?path=.env&body=1', '/api/researches/r/file/raw?path=a%2F.env.local', '/api/researches/r/file/raw?path=a%252F.env', '/api/researches/r/file?path=.git/config', '/api/researches/r/materials/id_ed25519']) expect(hiddenFromView(u), u).toBe(true)
     for (const u of ['/', '/assets/vendor-a.js', '/api/researches', '/api/agent-chats', '/api/agent-chats/c1', '/api/agent-edits', '/api/app/status', '/api/app-docs/file?path=a.md', '/api/researches/r/file?path=docs/secret-sharing.md', '/api/researches/r/outputs', '/api/papers', '/api/feedback/all']) expect(hiddenFromView(u), u).toBe(false)
+    // 대화의 읽기 주소: PR 목록과 PR 검사는 GitHub에 묻는다. 대화를 보이는 나머지는 열린다
+    for (const u of ['/api/agent-chats/c1/prs', '/api/agent-chats/c1/prs/', '/api/agent-chats/c1/prs?x=1', '/api/agent-chats/c1/app/checks']) expect(hiddenFromView(u), u).toBe(true)
+    for (const u of ['/api/agent-chats/c1/older', '/api/agent-chats/c1/board', '/api/agent-chats/c1/main-fresh', '/api/agent-chats/prs']) expect(hiddenFromView(u), u).toBe(false)
     expect(viewUrl('/api/papers/k%2F1/pdf')).toBe('/api/papers/k%2F1/pdf?peek=1')
     expect(viewUrl('/api/papers/k/pdf?peek=0&a=b')).toBe('/api/papers/k/pdf?peek=1&a=b')
     expect(viewUrl('/api/papers/k/text?from=1')).toBe('/api/papers/k/text?from=1')
@@ -281,6 +284,27 @@ describe.skipIf(!chrome)('누르기 · 스크롤', () => {
     expect(p.title).toBe('복사 안 됨')
     await expect(look([{ click: '옆 포트로 가기' }])).rejects.toThrow()
     expect(asked).toEqual([])
+  }, 60_000)
+
+  it('창 밖에 닿는 일은 하지 않고 알린다: 인쇄 · 마이크 · 화면 찍기. 파일 고르기는 창을 열지 않고 걸음을 마친다', async () => {
+    const tab = Chrome.prototype.tab, events: string[] = []
+    const spy = vi.spyOn(Chrome.prototype, 'tab').mockImplementation(function (this: Chrome, on) { return tab.call(this, (e) => { events.push(e.method); on(e) }) })
+    ends.push(async () => spy.mockRestore())
+    const { look } = await open('outside2', `
+      <button onclick="window.print()">인쇄</button>
+      <button onclick="navigator.mediaDevices.getUserMedia({ audio: true }).then(() => say('들음'), (e) => say('마이크 ' + e.message))">받아쓰기</button>
+      <button onclick="navigator.mediaDevices.getDisplayMedia({ video: true }).then(() => say('찍음'), (e) => say('화면 ' + e.message))">화면 녹화</button>
+      <input type="file" id="file" hidden><button onclick="document.getElementById('file').click()">파일 올리기</button>
+      <button onclick="say('다음 걸음')">다음</button>`)
+    const media = 'the microphone, camera or screen'
+    const p = await look([{ click: '인쇄' }, { click: '받아쓰기' }])
+    expect(p.steps.map((s) => s.kept)).toEqual([['printing'], [media]])
+    expect(p.title).toBe('마이크 View only')
+    expect(await look([{ click: '화면 녹화' }])).toMatchObject({ title: '화면 View only', steps: [{ kept: [media] }] })
+    // 크롬은 고르는 창을 가로챘을 때만 이 알림을 보낸다
+    expect(events).not.toContain('Page.fileChooserOpened')
+    expect(await look([{ click: '파일 올리기' }, { click: '다음' }])).toMatchObject({ title: '다음 걸음', steps: [{ name: '파일 올리기', refused: [], kept: [] }, { name: '다음' }] })
+    expect(events.filter((e) => e === 'Page.fileChooserOpened')).toHaveLength(1)
   }, 60_000)
 
   it('메뉴를 펼치고 스크롤하며, 누른 것이 계정 화면을 열면 찍지 않는다. 앞에서 누른 것은 다음 창에 남지 않는다', async () => {
