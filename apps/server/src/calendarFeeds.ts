@@ -59,7 +59,7 @@ export class CalendarFeeds {
 
   private stored(): Stored[] {
     return this.read('calendars').flatMap((c) => isRecord(c) && isFeedId(c.id)
-      ? [{ id: c.id, label: String(c.label ?? ''), host: String(c.host ?? ''), added: String(c.added ?? ''), ...(c.at && { at: String(c.at) }) }] : [])
+      ? [{ id: c.id, label: String(c.label ?? ''), host: String(c.host ?? ''), added: String(c.added ?? ''), ...(c.at ? { at: String(c.at) } : {}) }] : [])
   }
 
   /** 제거한 달력의 id. 꺼져 있던 컴퓨터가 옛 달력을 다시 올려도 되살아나지 않게 남긴다 (주소 · 이름은 남기지 않는다) */
