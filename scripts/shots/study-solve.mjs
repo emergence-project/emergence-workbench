@@ -4,7 +4,7 @@ import path from 'node:path'
 import { chromium, request } from 'playwright-core'
 import { caseBrowser } from './boxed.mjs'
 
-// 공부의 문제 화면과 옆의 대화 (명세 181 PR 4): 틀리면 정답보다 되물음이 먼저인지, 대화에 붙는 글에 답하기 전의 정답이 없는지, 에이전트가 더한 문제가 이어지고 대화의 카드가 이 화면을 여는지, 폰의 아래 칸.
+// 공부의 문제 화면과 옆의 대화 (명세 181 PR 4): 틀리면 정답보다 되물음이 먼저인지, 대화에 붙는 글에 답하기 전의 정답이 없는지, 두 번 답하면 풀이가 나오는지, 템플릿마다 답하고 채점하는지, 나왔다가 이어서 푸는지, 에이전트가 더한 문제가 이어지고 대화의 카드가 이 화면을 여는지, 폰의 아래 칸.
 // 말 보내기와 문제 더하기는 앱의 진짜 길로 하고, 에이전트의 답만 대화 응답에 넣어 본다.
 // 떠 있는 예제 서버에 대고 돌린다: node scripts/shots/study-solve.mjs <url> [그림 폴더]. RW_SHOTS=1이면 단계마다 그림을 남긴다
 assert(process.argv[2], 'Usage: node scripts/shots/study-solve.mjs <loopback-sandbox-url> [output-directory]')
@@ -65,7 +65,7 @@ await caseOf('study-solve-ask-back', {}, async ({ page, ui, say, open, shot, ans
   await ui('문제 대화 안내').waitFor()
   assert.equal(await ui('공부 목차').count(), 0, 'The outline takes room while solving')
   await shot('1-start')
-  answers.push('이름의 그림을 떠올려 보세요. 폭포의 물은 어느 쪽으로 흐르나요?', '2번은 나선형 모형의 특징입니다. 두 모형이 갈리는 곳은 어디일까요?', '폭포수는 한 방향으로 한 번 지나가고, 나선형은 위험을 살피며 여러 번 돕니다. 그래서 위험이 큰 일에는 나선형을 씁니다.')
+  answers.push('이름의 그림을 떠올려 보세요. 폭포의 물은 어느 쪽으로 흐르나요?', '2번은 나선형 모형의 특징입니다. 두 모형이 갈리는 곳은 어디일까요?', '더 좁혀 볼까요? 폭포수 모형은 지나온 단계로 되돌아가나요?', '폭포수는 한 방향으로 한 번 지나가고, 나선형은 위험을 살피며 여러 번 돕니다. 그래서 위험이 큰 일에는 나선형을 씁니다.')
   const made = chatMade(page)
   await say('힌트').click()
   const chat = await made
@@ -81,20 +81,25 @@ await caseOf('study-solve-ask-back', {}, async ({ page, ui, say, open, shot, ans
   assert(asked.text.includes('위험 분석을 되풀이한다') && !JSON.stringify(asked).includes(WHY))
   await noSpill(page)
   await shot('3-ask-back')
-  await say('잘 모르겠어요').click()
+  // 되물음은 둘까지: 한 번 답하면 아직 숨기고, 두 번 답하면 풀이가 나온다
+  const write = async (text) => { await ui('에이전트 패널').locator('textarea').fill(text); await page.keyboard.press('Control+Enter') }
+  await write('위험을 살피는 곳이요')
+  await page.getByText('더 좁혀 볼까요').first().waitFor()
+  assert(!(await ui('공부 문제').innerHTML()).includes(WHY), 'The answer shows after one reply')
+  await write('되풀이하는지요')
   await ui('공부 문제').getByText(WHY).waitFor()
   await ui('다음 문제').waitFor()
   await shot('4-told')
   // 에이전트가 더한 문제는 맨 뒤에 이어진다. 대화에는 문제 화면을 여는 카드가 놓인다
   assert.equal((await add(id, [MORE], chat)).door, true)
-  await ui('문제 차례').locator('li').nth(2).waitFor()
+  await ui('문제 차례').getByText('1/3').waitFor()
   await ui('다음 문제').click()
   await ui('문제 선택지').nth(3).click()
-  await page.getByText('맞혔습니다. 내일 다시 나옵니다.').waitFor()
+  await ui('하단 띠').getByText('맞혔습니다').waitFor()
   await ui('다음 문제').click()
   await ui('문제 선택지').nth(1).click()
   await ui('다음 문제').click()
-  await ui('풀이 결과').getByText('3개 가운데 2개를 맞혔습니다.').waitFor()
+  await ui('풀이 결과').getByText('3개 가운데 2개를 맞혔습니다').waitFor()
   await say('노트에 적기').waitFor()
   await shot('5-end')
   // 카드는 대화에 하나이고, 누르면 이 대화와 함께 문제 화면이 열린다
@@ -105,7 +110,58 @@ await caseOf('study-solve-ask-back', {}, async ({ page, ui, say, open, shot, ans
   await ui('문제 풀러 가기').click()
   await ui('공부 문제').waitFor()
   assert.match(new URL(page.url()).hash, /\/solve\/s\d+$/)
-  await ui('에이전트 패널').getByText('잘 모르겠습니다. 정답과 까닭을').waitFor()
+  await ui('에이전트 패널').getByText('되풀이하는지요').waitFor()
+})
+
+// 템플릿: 여러 개 고르기 · O/X · 빈칸 · 순서 · 짧은 답. 답하기 전에는 정답이 화면에 없고, 나왔다가 이어서 푼다
+const TEMPLATES = [
+  { q: '비기능 요구사항을 모두 고르세요.', choices: ['2초 안에 답한다', '회원이 글을 쓴다', '늘 쓸 수 있다'], answer: '1,3', why: WHY },
+  { kind: 'ox', q: '결합도는 높을수록 좋다.', answer: 'X', why: WHY },
+  { kind: 'blank', q: '빈칸에 들어갈 말은?', material: '```sql\nSELECT dept, COUNT(*) FROM student\n___ dept;\n```', answer: 'GROUP BY', why: WHY },
+  { kind: 'order', q: '차례대로 눌러 주세요.', choices: ['분석', '설계', '구현', '시험'], why: WHY },
+  { q: '왜 쉬워지나요?', answer: '함께 고칠 일이 적다.' }]
+await caseOf('study-solve-templates', {}, async ({ page, ui, open, shot }) => {
+  const made = await api.post('/api/library/study', { data: { title: '템플릿', chapters: [{ title: '하나' }] } }), { id } = await made.json()
+  await add(id, TEMPLATES)
+  await open(`#/library/study/${id}/quiz`)
+  await ui('문제 풀기 시작').click()
+  await page.locator('[data-ui="오른쪽 레일"] button[data-mode="agent"]').click() // 대화를 닫아 두면 되묻지 않는다
+  const row = (text) => ui('문제 선택지').filter({ hasText: text }), next = () => ui('다음 문제').click(), says = (text) => ui('하단 띠').getByText(text).waitFor()
+  await row('늘 쓸 수 있다').click()
+  await page.keyboard.press('1')
+  assert.equal(await ui('문제 선택지').and(page.locator('[aria-pressed=true]')).count(), 2)
+  await shot('t1-many')
+  await ui('답 확인').click()
+  await says('맞혔습니다'); await next()
+  await row('맞다').click()
+  await says('틀렸습니다'); await next()
+  assert(!(await ui('공부 문제').innerHTML()).includes('GROUP BY'), 'The blank shows its answer')
+  await ui('빈칸').fill('group  by')
+  await ui('빈칸').press('Enter')
+  await says('맞혔습니다')
+  await shot('t3-blank')
+  await next()
+  assert.notDeepEqual(await ui('문제 선택지').allInnerTexts(), ['분석', '설계', '구현', '시험'], 'The steps show in the right order')
+  // 나오면 푼 것은 결과와 함께, 나머지는 「안 풂」으로 보이고 그 자리에서 잇는다
+  await ui('문제 화면에서 돌아가기').click()
+  assert.equal(await ui('풀던 문제').getByText('안 풂').count(), 2)
+  await ui('이어서 풀기').click()
+  await ui('문제 차례').getByText('4/5').waitFor()
+  assert(await ui('답 확인').isDisabled())
+  for (const x of ['분석', '구현', '설계', '시험']) await row(x).click()
+  await ui('답 확인').click()
+  await ui('공부 문제').getByText('내 답은 3번째').waitFor()
+  await shot('t4-order')
+  await next()
+  await ui('문제의 답').fill('의존이 줄어든다')
+  await ui('모범 답 보기').click()
+  await ui('공부 문제').getByText('함께 고칠 일이 적다.').waitFor()
+  await ui('문제 맞음').click()
+  await next()
+  await ui('풀이 결과').getByText('5개 가운데 3개를 맞혔습니다').waitFor()
+  await shot('t5-end')
+  await ui('틀린 것 다시 풀기').click()
+  await ui('문제 차례').getByText('1/2').waitFor()
 })
 
 // 대화가 보이지 않거나 말을 보내지 못하면 풀이를 바로 보인다
