@@ -69,8 +69,12 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-item.pass::after { content: ''; position: absolute; left: 8px; top: calc(var(--cb-at) - 11px); bottom: calc(-1 * var(--sp-4) - var(--cb-at) + 7px); border-left: var(--cb-line); pointer-events: none; }
 .cb-more.pass { position: relative; }
 .cb-more.pass::after { content: ''; position: absolute; left: calc(8px - 18px - var(--sp-2)); top: calc(-1 * var(--sp-4)); bottom: calc(-1 * var(--sp-4) - var(--cb-at) + 7px); border-left: var(--cb-line); pointer-events: none; }
-.cb-more.pass.under::after { left: calc(8px - var(--cb-in) - 18px - var(--sp-2)); }
-.cb-more.pass.to-here:not(.under)::after { top: calc(50% + 5px); }
+.cb-more.pass.under:not(.own)::after { left: calc(8px - var(--cb-in) - 18px - var(--sp-2)); }
+.cb-more.pass.to-here:is(:not(.under), .own)::after { top: calc(50% + 5px); }
+/* 「정리 전」 줄도 작업 아래에 「ㄴ」자로 한 칸 들인다 (2027-01-01 피드백). 원문이 여러 줄이라 점과 시각을 첫 줄에 맞춘다. .own = 접힌 나머지의 점에서 정리 전으로 곧게 이어진다 */
+.cb-row:has(> .cb-loose) { align-items: start; }
+.cb-row:has(> .cb-loose) > .cb-mark { margin-top: calc(var(--cb-at) - var(--sp-1)); }
+.cb-row:has(> .cb-loose) > .cb-stage { line-height: calc(var(--cb-at) * 2); }
 /* 「작업 목록」 절 (12/24 명세 127 PR 2, 12/25 이름을 바꿈, WorkNote.tsx): 줄은 위와 같은 틀. 머리줄 오른쪽에 「반영 전 n ›」 또는 「최신 · n분 전 확인」, 펼친 줄은 이름 · 글 두 열 */
 .cb-fresh { margin-left: auto; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); white-space: nowrap; }
 .cb-fresh.stale, .cb-stage.stale { color: var(--text); }
