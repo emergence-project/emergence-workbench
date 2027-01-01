@@ -6,6 +6,7 @@ import path from 'node:path'
 import type { InjectOptions } from 'fastify'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PASSWORD_FIELD } from '@rw/core/contract/appPassword'
+import { EVENTS_CUT } from '@rw/core/contract/events'
 import { KEY_HEADER, keyCookie, TICKET_PATH } from './appKey.js'
 import { buildApp } from './app.js'
 import { EventSockets } from './eventSockets.js'
@@ -185,6 +186,8 @@ describe('지문의 등록 (C3)', () => {
     expect((await s.phone({ method: 'POST', url, cookie: qr, payload: good, headers: { 'x-rw-agent': 'claude' } })).statusCode).toBe(403)
     expect((await s.app.inject({ method: 'POST', url, headers: s.pc, payload: good })).statusCode).toBe(404)
     expect((await s.phone({ method: 'POST', url, payload: good })).statusCode).toBe(401)
+    // 앱 열쇠를 폰의 주소에서 써도 비밀번호가 있어야 한다
+    expect((await s.phone({ method: 'POST', url, payload: {}, headers: s.pc })).json().password.why).toBe('missing')
   })
   it('열기에 쓰는 물음이나 다른 기기가 받은 물음으로는 등록하지 못한다', async () => {
     const s = await start()
@@ -214,6 +217,23 @@ describe('폰마다의 열쇠 (C4 · C5)', () => {
     expect((await s.phone({ method: 'GET', url: '/api/phone/links', cookie: a })).statusCode).toBe(401)
     expect((await s.phone({ method: 'GET', url: '/', cookie: a })).statusCode).toBe(401)
     expect((await s.phone({ method: 'GET', url: '/api/phone/links', cookie: b })).statusCode).toBe(200)
+  })
+
+  it('끊기 전에 만들어 둔 번호로 다시 들어오지 못한다', async () => {
+    const s = await start(), a = await s.byQr()
+    const spare = (await s.phone({ method: 'POST', url: TICKET_PATH, cookie: a })).json().open
+    await s.app.inject({ method: 'DELETE', url: `/api/phone/links/${(await links(s)).links[0].id}`, headers: s.pc })
+    const r = await s.phone({ method: 'GET', url: spare })
+    expect([r.statusCode, r.headers['set-cookie']]).toEqual([401, undefined])
+  })
+
+  it('끊으면 그 폰이 연 실시간 연결이 서버에서 바로 닫힌다', async () => {
+    const s = await start(), a = await s.byQr()
+    await s.app.ready()
+    const ws = await s.app.injectWS('/api/events', { headers: { ...ME, cookie: a } })
+    const closed = new Promise<number>((ok) => { ws.on('close', (code: number) => ok(code)) })
+    await s.app.inject({ method: 'DELETE', url: `/api/phone/links/${(await links(s)).links[0].id}`, headers: s.pc })
+    expect(await closed).toBe(EVENTS_CUT)
   })
 
   it('끊은 폰의 실시간 연결만 닫는다', () => {

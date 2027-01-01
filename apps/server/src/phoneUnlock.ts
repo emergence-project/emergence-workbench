@@ -69,6 +69,7 @@ function makePhoneUnlock(d: PhoneUnlockDeps): { door: PhoneDoor; register(app: F
       const token = cookieValue(headers.cookie, keyCookie(d.port)), id = keys.find(token)
       return id && token ? { id, token } : undefined
     },
+    has: (id) => keys.links().some((l) => l.id === id),
     link: (how, agent) => keys.link(how, agent),
     saw: (id) => keys.saw(id),
     cookie: (token) => `${keyCookie(d.port)}=${token}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=${KEEP_SECONDS}`,
@@ -83,6 +84,7 @@ function makePhoneUnlock(d: PhoneUnlockDeps): { door: PhoneDoor; register(app: F
       return h
     }
     const screenOnly = (req: FastifyRequest): void => {
+      if (!d.required) throw new WorkbenchError(404, t('이 앱은 폰마다의 열쇠를 쓰지 않습니다', 'This app does not use a key for each phone'))
       if (!fromScreen(req)) throw new WorkbenchError(403, t('연결된 폰과 지문은 사용자가 설정 화면에서만 바꿉니다', 'Only the user changes connected phones and fingerprints, on the settings screen'))
     }
     const links = (req: FastifyRequest): C.PhoneLinks => {

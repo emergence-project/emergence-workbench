@@ -97,8 +97,8 @@ export function ensureServerKey(configDir: string): string {
   return key
 }
 
-/** 번호를 만든 쪽: 이 컴퓨터의 화면(QR · 여는 명령), 다른 컴퓨터의 앱, 폰마다의 값을 가진 기기 */
-export type TicketFrom = 'key' | 'computer' | 'phone'
+/** 번호를 만든 쪽: 이 컴퓨터의 화면(QR · 여는 명령), 다른 컴퓨터의 앱, 폰마다의 값을 가진 기기(그 번호) */
+export type TicketFrom = 'key' | 'computer' | { phone: string }
 /** 한 번만 쓰는 번호들. 메모리에만 있다: 서버가 다시 켜지면 모두 못 쓴다 */
 export function makeTickets(now: () => number = Date.now, ms = TICKET_MS): { issue(from?: TicketFrom): string; use(code: string): TicketFrom | null } {
   const live = new Map<string, { until: number; from: TicketFrom }>()
@@ -137,6 +137,8 @@ export interface KeyMode { required: boolean; keep: boolean }
 export interface PhoneDoor {
   /** 이 요청을 보낸 이어진 기기의 번호와 그 값. ts.net으로 온 요청의 쿠키만 본다 */
   of(headers: FastifyRequest['headers']): { id: string; token: string } | undefined
+  /** 아직 이어진 기기인가 */
+  has(id: string): boolean
   /** 새 기기의 값을 만든다 */
   link(how: PhoneHow, agent: string | undefined): string
   saw(id: string): void
@@ -205,7 +207,8 @@ export function registerKeyGate(app: FastifyInstance, key: string, port: number,
     return payload
   })
   app.post(TICKET_PATH, replies(AppTicket), async (req, reply): Promise<AppTicket> => {
-    const from: TicketFrom | null = hasKey(req.headers, key, port) ? 'key' : doorOf(req)?.of(req.headers) ? 'phone' : deviceOk(req.headers) ? 'computer' : null
+    const phone = doorOf(req)?.of(req.headers)
+    const from: TicketFrom | null = hasKey(req.headers, key, port) ? 'key' : phone ? { phone: phone.id } : deviceOk(req.headers) ? 'computer' : null
     if (!from) throw new WorkbenchError(401, '앱의 열쇠가 필요합니다 · The app key is needed')
     reply.header('cache-control', 'no-store')
     return { open: `${OPEN_PATH}?t=${tickets.issue(from)}` }
@@ -220,8 +223,9 @@ export function registerKeyGate(app: FastifyInstance, key: string, port: number,
     const q = req.query
     const door = doorOf(req)
     const from = typeof q.k === 'string' ? (hasKey({ [KEY_HEADER]: q.k }, key, port) ? 'key' : null) : typeof q.t === 'string' ? tickets.use(q.t) : null
-    // 폰마다의 값으로 만든 번호는 이 컴퓨터의 브라우저를 열지 못한다: 거기서는 앱의 열쇠를 내주기 때문이다
-    const ok = from !== null && (from !== 'phone' || !!door)
+    // 폰마다의 값으로 만든 번호는 이 컴퓨터의 브라우저를 열지 못한다: 거기서는 앱의 열쇠를 내주기 때문이다.
+    // 만든 기기의 연결을 끊었으면 그 번호도 못 쓴다: 끊기 전에 만들어 둔 번호로 다시 들어오지 못하게
+    const ok = from !== null && (typeof from !== 'object' || !!door?.has(from.phone))
     // 이미 이어진 브라우저가 쓴 번호를 다시 열면(뒤로 가기 · 새로 고침) 그대로 화면으로 보낸다
     const linked = typeof q.t === 'string' && (hasKey(req.headers, key, port) || hasView(req.headers) || !!door?.of(req.headers))
     if (!ok && !linked) return page(req, reply, typeof q.t === 'string' ? 'used' : 'wrong')
