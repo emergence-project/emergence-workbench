@@ -146,6 +146,8 @@ SettingsPage의 13개 항목과 router의 에이전트 하위 6개를 기준으�
 
 ## 11. 참고
 
+**연결 보완안(작성 중 · 미승인).** 담당 표시와 함께 실제 검토에 쓴 자료 범위를 확인한다. 전달문만 읽음·원문 열람·계산 재실행을 구분한다. 모델을 바꿔 같은 작업을 이어받을 때 질문·근거 버전·실패한 시도·다음 행동이 남는지 예제로 대조한다. 접근하지 못한 자료와 이유를 남기고 권한을 자동 확대하지 않는다. 새 설정이나 이관 기능의 구현은 별도 판단한다.
+
 ### 읽은 경로와 후속 확인
 
 AgentAutoSettings, AgentPrefs, AgentLimits의 표시와 agent-settings, agent-shared, routes/settings의 저장·동기화를 대조한다. comments, ask, agentReviewers, agentGuide, agentRunner, agentAcp, agentCentralWake, agentChatsResume, appDocsCheck에서 실제 실행을 확인한다. 명세 139·157·161·162·164·168·171·178과 겹치는 승인·격리·재개 흐름을 재사용한다.
