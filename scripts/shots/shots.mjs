@@ -1307,6 +1307,17 @@ try {
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
     if (name.startsWith('chat-older') && done) await showOlder(page, done, options.lang === 'en')
     if (name === 'agent-app-stopped' && appchat) await showStopped(page, appchat, options.lang === 'en')
+    if (name === 'agent-pr-links' && appchat) {
+      // 예제 서버는 GitHub에 묻지 않는다: 상태 셋과 명세, 제목을 모르는 번호를 끼운다
+      const en = options.lang === 'en', url = (n) => `https://github.com/emergence-project/emergence-workbench/pull/${n}`
+      await page.route(new RegExp(`/api/agent-chats/${appchat}/prs$`), (route) => route.fulfill({ json: { prs: [
+        { number: 234, url: url(234), made: true, state: 'open', title: en ? 'Keep the note export menu inside the screen' : '노트 머리줄 내보내기 메뉴가 화면 오른쪽에서 잘리지 않게', spec: { path: '.agents/specs/12-split-list.md', unit: 'PR 2' } },
+        { number: 228, url: url(228), made: false, state: 'merged', title: en ? 'Menus that open near an edge turn to the other side' : '가장자리에서 여는 메뉴는 반대쪽으로 펼침' },
+        { number: 221, url: url(221), made: false, state: 'closed', title: en ? 'Move the export menu to the sidebar' : '내보내기 메뉴를 사이드바로 옮김' },
+        { number: 198, url: url(198), made: false },
+      ] } }))
+      await page.goto('about:blank')
+    }
     if (name.startsWith('agent-cloud-')) { if (hash.includes('{appchat}')) await showCloud(page, name, appchat, options.lang === 'en'); else await page.goto('about:blank') }
     const at = name.startsWith('app-link-') ? await seedAppLink(page, name, { base, lang: options.lang, root }) : name === 'settings-app-box-confirm-mac' ? macWindow(base) : base
     if (name === 'agent-overwritten' || name === 'agent-overwritten-restored') {

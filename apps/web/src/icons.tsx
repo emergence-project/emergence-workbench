@@ -81,6 +81,8 @@ export const Icon = {
   pdf: <svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z" /><path d="M14 3.5v4h4" /></svg>,
   /** 라이브러리 저장 위치 (10/6 라이브러리 정보): Git 갈래 · iCloud 구름 · Google Drive 세모 */
   branch: <svg viewBox="0 0 24 24"><circle cx="7" cy="5.5" r="2" /><circle cx="7" cy="18.5" r="2" /><circle cx="17" cy="8" r="2" /><path d="M7 7.5v9M17 10c0 4-10 2.5-10 6.5" /></svg>,
+  /** PR: 갈래가 본줄기로 들어가는 화살표 (2027-01-01 대화의 링크 칸). 흐름 화면의 `branch`와 따로 둔다 */
+  pull: <svg viewBox="0 0 24 24"><circle cx="6.5" cy="5.5" r="2" /><circle cx="6.5" cy="18.5" r="2" /><circle cx="17.5" cy="18.5" r="2" /><path d="M6.5 7.5v9M17.5 16.5V9a3.5 3.5 0 0 0-3.5-3.5h-2.5M14 2.8l-2.7 2.7L14 8.2" /></svg>,
   cloud: <svg viewBox="0 0 24 24"><path d="M7.5 18.5h9.5a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.6a4.5 4.5 0 0 0 .5 8.9z" /></svg>,
   drive: <svg viewBox="0 0 24 24"><path d="M9 4.5h6l6 10.5-3 5H6l-3-5z" /><path d="M9 4.5l6 10.5H3M15 4.5L9 15M6 20l3-5M18 20l-3-5" /></svg>,
   /** 서버 (11/30 1단계 「서버 화면 열기」): 서버 상자 두 칸과 불 (구름은 iCloud가 쓴다) */

@@ -7,6 +7,7 @@
 import type { FeedbackLink } from '@rw/core/contract/feedback'
 import type { Stored } from './agentChatsStored.js'
 import { noteOf } from './agentWork.js'
+import { madePrs } from './chatPrs.js'
 import type { FeedbackListItem } from './feedback.js'
 import { approvedAll, keysOf } from './feedbackGroups.js'
 
@@ -14,7 +15,7 @@ import { approvedAll, keysOf } from './feedbackGroups.js'
 export type LinkedChat = Pick<Stored, 'id' | 'title' | 'scope' | 'updated' | 'feedback' | 'bundle' | 'pr'> & Partial<Pick<Stored, 'lastMerged' | 'olderMerged' | 'work'>>
 
 /** 이 대화가 앱 저장소에 낸 PR 모두 (앞선 것까지). 다른 앱을 고치는 대화의 번호는 이 저장소의 번호가 아니다 */
-const prsOf = (c: LinkedChat): number[] => c.scope.app ? [] : [c.pr, c.lastMerged?.pr, ...(c.olderMerged ?? []).map((m) => m.pr)].flatMap((p) => p ? [p.number] : [])
+const prsOf = (c: LinkedChat): number[] => c.scope.app ? [] : madePrs(c).map((p) => p.number)
 
 /** 지금 처리가 가리키는 PR: 결과와 기다리는 PR. 지난 판(revised)의 PR은 보지 않는다 */
 function prsIn({ status: st }: Pick<FeedbackListItem, 'status'>): number[] {
