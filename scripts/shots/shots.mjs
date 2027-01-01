@@ -34,7 +34,7 @@ import { seedPartRecord } from './record-part.mjs'
 import { showCommentCrop } from './comment-crop.mjs'
 import { showCloud } from './cloud-chat.mjs'
 import { moveStudyDays } from './study-days.mjs'
-import { showStudyAsk } from './study-asks.mjs'
+import { pickStudyText, showStudyAsk, showStudyChats } from './study-asks.mjs'
 import { emptyTurnLists, failTurnLists, unreadProblem, unreadRefusal } from './turns-empty.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -437,7 +437,7 @@ try {
       // 작업 설명 (12/24 명세 127 PR 2): 에이전트가 work_note로 하듯 작업 둘을 적는다. 첫 말은 첫 작업에 잇는다
       if (chat) await seedWork(`api/agent-chats/${chat}/work`, name)
     }
-    if ((hash.includes('{done}') || name === 'note-related-chats') && !done) {
+    if ((hash.includes('{done}') || name === 'note-related-chats' || name === 'study-select-chats') && !done) {
       // 노트를 고치고 끝난 대화 하나 (편집 자동 수락: 명령 허락에 "네"로 답한다). 바뀐 곳 패널을 보이려고
       const res = await fetch(`${base}api/agent-chats`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ rid, text: options.lang === 'en' ? 'Run the Kempe check up to degree 5' : '켐페 확인 계산을 차수 5까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' }) })
       done = res.ok ? (await res.json()).chat.id : ''
@@ -788,6 +788,7 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
+    if (name === 'study-select-chats' && done) await showStudyChats(page, base, done, rid, options.lang === 'en')
     if (/^study-(draft|adjust)$/.test(name) && done) await showStudyAsk(page, name, done, options.lang === 'en')
     if (name === 'agent-ask-question' && done) {
       // 질문 카드 (피드백 12/23 17:00): 끝난 대화에 질문 셋인 카드 하나와, 하나를 건너뛰고 답한 카드 하나가 있는 것처럼 대화 응답만 바꾼다
@@ -1419,6 +1420,7 @@ try {
       await page.locator('[data-ui="찾기 결과"] .pf-title', { hasText: 'Structure of Planar Graphs' }).waitFor({ timeout: 10_000 })
       await page.locator('.pf-wait', { hasText: /찾는 중|Searching/ }).waitFor({ state: 'detached', timeout: 10_000 })
     })().catch(() => problems.push(`${name}: DOI로 라이브러리의 논문을 찾지 못함`))
+    if (name === 'study-select-chats') await pickStudyText(page).catch((e) => problems.push(`${name}: 받을 대화가 관련도 순서가 아님 (${e.message})`))
     // 고른 글의 칸 (12/26): 첨부는 받을 대화와 클립, 기록은 @codex를 끝까지 치면 알약
     if (name === 'note-select-attach') await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('이 가정이 꼭 필요한지 봐 줘')).catch(() => problems.push(`${name}: 첨부 칸을 열지 못함`))
     // 붙인 칩을 눌러 적은 말을 고치는 칸 (12/28)
@@ -1859,6 +1861,7 @@ try {
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-task-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'study-select-chats') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.evaluate(() => localStorage.removeItem('rw-agent-panel-_library')); await page.goto('about:blank') }
     // 부른 이름이 뒤 화면의 중앙 입력란에 쓰다 만 글로 남지 않게 지운다
     if (name === 'agent-central-info-call') await page.locator('[data-ui="에이전트 입력란"] textarea').first().press('Backspace')
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
