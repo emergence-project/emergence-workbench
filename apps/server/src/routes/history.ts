@@ -1,8 +1,9 @@
 // 파일 이력 (11/16 시안 N7ik 2절 ③′): 노트 머리줄 시계 → 오른쪽 사이드바의 커밋 목록, 고른 커밋의 전 · 후 글
+import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/history'
 import { replies } from '../contract.js'
-import { blockMarkOf, fileChange, fileVersions, noteHistory, noteLastChange } from '../fileHistory.js'
+import { blockMarkOf, fileChange, fileVersions, noteHistory, noteLastChange, savedState } from '../fileHistory.js'
 import { repoRelative } from '../repoFiles.js'
 import type { RouteContext } from './context.js'
 
@@ -15,6 +16,11 @@ export function registerHistory(app: FastifyInstance, ctx: RouteContext): void {
   app.get<{ Params: { rid: string }; Querystring: { path?: string } }>('/api/researches/:rid/history/last', replies(C.FileLastChange), async (req): Promise<C.FileLastChange> => {
     const root = ctx.repoPath(req.params.rid)
     return noteLastChange(root, repoRelative(root, req.query.path ?? ''))
+  })
+  // 병합 편집기의 「언제 · 누가」: 지금 저장본을 쓴 때와 마지막 커밋 · 브랜치
+  app.get<{ Params: { rid: string }; Querystring: { path?: string } }>('/api/researches/:rid/history/saved', replies(C.FileSaved), async (req): Promise<C.FileSaved> => {
+    const root = ctx.repoPath(req.params.rid)
+    return savedState(root, path.join(root, repoRelative(root, req.query.path ?? '')))
   })
   // 이력 카드의 본문줄 (12/1): 커밋 하나가 바꾼 곳과 늘고 준 줄 수. 카드가 보일 때 그 커밋만 읽는다
   app.get<{ Params: { rid: string }; Querystring: { path?: string; commit?: string } }>('/api/researches/:rid/history/change', replies(C.FileChange), async (req): Promise<C.FileChange> => {

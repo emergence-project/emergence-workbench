@@ -5,7 +5,7 @@ import { chromium, request } from 'playwright-core'
 import { caseBrowser } from './boxed.mjs'
 import { bookOf, chapters, draftOutline, makeTopic, put, saveDialog, theirs } from './merge-sample.mjs'
 
-// 병합 편집기 (MergeView.tsx): 공부의 「목차 수정」과 작업물의 「수정」에서 저장이 충돌했을 때. 실제로 여는 길로 들어가,
+// 병합 편집기 (MergeView.tsx): 공부의 「목차 수정」, 작업물 · 노트 · 원고 · 글 파일의 「수정」에서 저장이 충돌했을 때. 실제로 여는 길로 들어가,
 // 세 칸이 글 전체를 보이고 줄이 맞는지, 여러 파일을 오가도 고른 것이 섞이지 않는지, 새로 고쳐도 초안과 고른 것이 남는지,
 // 비교하는 사이나 저장 직전에 바뀌면 덮지 않는지, 폰에서 넘치지 않는지 본다.
 // 떠 있는 예제 서버에 대고: node scripts/shots/merge-editor.mjs <url> [그림 폴더]
@@ -246,6 +246,128 @@ await caseOf('merge-output', {}, async ({ page, ui }) => {
   assert.equal(await ui('작업물 새 판 알림').count(), 0)
   await until(async () => /^THEIRS/.test(await code.innerText()), 'The editor still shows the old text')
   assert.equal(await ui('작업물 새 판 알림').count(), 0, 'The notice came back')
+})
+
+// 글 하나가 파일 하나인 문서는 모두 같은 길이다 (textMerge.ts): 노트 · 원고 장 · 진술 · 개념노트 · LaTeX 개념노트 · 저장소 파일 · 지침
+const sample = registry.researches.find((r) => r.path?.endsWith('/sample-research')).id, project = `/api/researches/${encodeURIComponent(sample)}`, at = `#/r/${encodeURIComponent(sample)}`
+const partDoc = (name, file, pencil) => ({ name, pencil, url: `${at}/w/${encodeURIComponent(file)}`, get: `${project}/manuscript/part?file=${encodeURIComponent(file)}`, put: `${project}/manuscript/part`, field: 'content', extra: { file } })
+const same = (name, pencil, url, address, field) => ({ name, pencil, url, get: address, put: address, field, extra: {} })
+const noteDoc = partDoc('note', 'workbench/notes/kempe-recoloring/note.md', '고치기')
+const docs = [
+  noteDoc, partDoc('chapter', 'docs/note/chapters/02-five-color.tex'),
+  same('statement', undefined, `${at}/s/five-color`, `${project}/statements/five-color`, 'content'),
+  same('concept', '고치기', '#/library/t/planar-graph', '/api/concepts/planar-graph', 'body'),
+  same('latex-concept', undefined, '#/library/t/euler-formula', '/api/library/notes/concept/euler-formula', 'content'),
+  { name: 'file', pencil: '파일 고치기', save: true, url: `${at}/f/${encodeURIComponent('code/kempe_swap.py')}`, get: `${project}/file?path=code/kempe_swap.py&body=1`, put: `${project}/file`, field: 'text', extra: { path: 'code/kempe_swap.py' } },
+  { name: 'guide', pencil: '지침 고치기', save: true, url: `${at}/f/${encodeURIComponent('workbench/rules/writing-style.md')}`, get: `${project}/guides/doc?file=workbench/rules/writing-style.md`, put: `${project}/guides/doc`, field: 'body', extra: { file: 'workbench/rules/writing-style.md' } },
+]
+const readDoc = async (T) => { const r = await api.get(T.get); assert(r.ok(), `Read returned ${r.status()}`); const d = await r.json(); return { text: d[T.field], hash: d.hash } }
+const writeDoc = async (T, text) => { const r = await api.put(T.put, { data: { ...T.extra, [T.field]: text, baseHash: (await readDoc(T)).hash } }); assert(r.ok(), `Write returned ${r.status()}: ${await r.text()}`) }
+/** 다른 곳의 고침: 가운데에 한 줄(겹치지 않음)과 맨 끝에 한 줄(내 고침과 겹침) */
+const elsewhere = (text, end = 'THEIRS') => { const lines = text.split('\n'), mid = lines.indexOf('', Math.floor(lines.length * 0.4)); lines.splice(mid, 0, 'Added elsewhere.'); return `${lines.join('\n')}\n${end}` }
+const textOf = (page) => page.locator('.cm-content[contenteditable="true"], textarea[data-ui="지침 원문"]').filter({ visible: true }).first()
+async function editDoc(page, T, line) {
+  await page.goto(new URL(T.url, base).href)
+  if (T.pencil) await page.locator(`[data-ui="${T.pencil}"]`).filter({ visible: true }).first().click()
+  const box = textOf(page)
+  await box.click(); await box.press('ControlOrMeta+End'); await page.keyboard.insertText(`\n${line}`)
+}
+const mergeButton = (page) => page.locator('[data-ui="비교해서 병합"]').filter({ visible: true }).first()
+async function both(page) {
+  await page.locator('[data-ui="병합 비교"]').waitFor()
+  const c = page.locator('[data-ui="병합 변경"]').filter({ hasText: 'THEIRS' }).first()
+  await choose(c, '저장본 반영'); await choose(c, '내 초안 반영')
+}
+const sourceView = (page) => page.addInitScript(() => localStorage.setItem('rw-note-edit-view', JSON.stringify('source')))
+
+for (const T of docs) await caseOf(`merge-doc-${T.name}`, {}, async ({ page, ui }) => {
+  const before = (await readDoc(T)).text
+  await sourceView(page)
+  try {
+    // 내 첫 저장이 닿기 바로 전에 다른 곳에서 저장한다
+    let first = true
+    await page.route((u) => u.pathname === T.put, async (route) => { if (first && route.request().method() === 'PUT') { first = false; await writeDoc(T, elsewhere(before)) } await route.continue() })
+    await editDoc(page, T, 'MINE')
+    if (T.save) await page.getByRole('button', { name: '저장', exact: true }).filter({ visible: true }).first().click()
+    await mergeButton(page).click()
+    await both(page)
+    assert.equal(await page.locator('[role="dialog"]').count(), 1)
+    await page.locator('.mg-title [data-ui="병합 글 정보"]').first().waitFor()
+    assert.equal((await readDoc(T)).text.trimEnd(), elsewhere(before), 'Choosing must not save')
+    await ui('병합 저장').click()
+    await ui('병합 편집기').waitFor({ state: 'detached' })
+    assert.equal((await readDoc(T)).text.trimEnd(), `${elsewhere(before)}\nMINE`)
+    await mergeButton(page).waitFor({ state: 'detached' })
+    if (T.save) return
+    // 편집기도 병합한 글이고, 이어서 고치면 그 위에 저장된다
+    await textOf(page).click(); await textOf(page).press('ControlOrMeta+End'); await page.keyboard.insertText('\nAFTER')
+    await until(async () => (await readDoc(T)).text.trimEnd() === `${elsewhere(before)}\nMINE\nAFTER`, 'Typing after the merge does not save on top of it')
+  } finally { if ((await readDoc(T)).text !== before) await writeDoc(T, before) }
+})
+
+await caseOf('merge-doc-phone', { viewport: { width: 390, height: 844 } }, async ({ page, ui }) => {
+  const T = docs.find((d) => d.name === 'file'), before = (await readDoc(T)).text
+  try {
+    await editDoc(page, T, 'MINE')
+    await writeDoc(T, elsewhere(before))
+    await page.getByRole('button', { name: '저장', exact: true }).filter({ visible: true }).first().click()
+    await mergeButton(page).waitFor()
+    // 단추가 글을 한 글자 폭으로 밀지 않는다
+    const text = await page.locator('.banner.conflict > span').filter({ visible: true }).first().boundingBox()
+    assert(text.width > 300 && text.height < 90, `The notice is squeezed: ${JSON.stringify(text)}`)
+    await mergeButton(page).click(); await both(page); await ui('병합 저장').click()
+    await until(async () => (await readDoc(T)).text.trimEnd() === `${elsewhere(before)}\nMINE`, 'The merge is not saved')
+  } finally { if ((await readDoc(T)).text !== before) await writeDoc(T, before) }
+})
+
+await caseOf('merge-doc-tabs', {}, async ({ page, ui }) => {
+  // 탭 둘이 충돌하면 누른 글이 먼저 열리고, 나머지는 같은 창에서 넘겨 본다
+  const two = docs.slice(0, 2), before = await Promise.all(two.map(async (T) => (await readDoc(T)).text))
+  await sourceView(page)
+  try {
+    const hit = new Set()
+    await page.route((u) => u.pathname === noteDoc.put, async (route) => {
+      const r = route.request(), T = r.method() === 'PUT' && two.find((d) => d.extra.file === r.postDataJSON().file)
+      if (T && !hit.has(T)) { hit.add(T); await writeDoc(T, elsewhere((await readDoc(T)).text)) }
+      await route.continue()
+    })
+    for (const T of two) { await editDoc(page, T, 'MINE'); await mergeButton(page).waitFor() }
+    await mergeButton(page).click()
+    await page.locator('[data-ui="병합 비교"]').waitFor()
+    const name = await fileName(page)
+    assert.match(name, /다섯 색으로 칠하기/, 'The text the user pressed must come first')
+    assert.match(await page.locator('.gallery-head').first().innerText(), /1\/2/)
+    await page.keyboard.press('Escape'); await ui('병합 편집기').waitFor({ state: 'detached' })
+  } finally { for (const [i, T] of two.entries()) if ((await readDoc(T)).text !== before[i]) await writeDoc(T, before[i]) }
+})
+
+await caseOf('merge-doc-draft', {}, async ({ page, ui }) => {
+  const before = (await readDoc(noteDoc)).text
+  await sourceView(page)
+  try {
+    // 저장하지 못한 채 앱이 꺼지고 그사이 파일이 바뀌어도, 복원한 초안은 처음 글을 기억해 병합한다
+    await page.route((u) => u.pathname === noteDoc.put, (route) => route.request().method() === 'PUT' ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"injected"}' }) : route.continue())
+    await editDoc(page, noteDoc, 'MINE')
+    await page.getByRole('button', { name: '다시 저장' }).waitFor()
+    await page.goto(new URL('#/', base).href); await page.reload(); await page.unrouteAll()
+    await writeDoc(noteDoc, elsewhere(before))
+    await page.goto(new URL(noteDoc.url, base).href)
+    await ui('남은 글 복원').click()
+    await mergeButton(page).click()
+    await page.locator('[data-ui="병합 비교"]').waitFor()
+    assert.match(await ui('하단 띠').innerText(), /충돌 1곳/, 'The other change must go in by itself')
+    // 그냥 닫으면 초안도 파일도 그대로다
+    await page.keyboard.press('Escape'); await ui('병합 편집기').waitFor({ state: 'detached' })
+    assert.equal((await readDoc(noteDoc)).text.trimEnd(), elsewhere(before))
+    await mergeButton(page).click(); await both(page)
+    // 저장 직전에 또 바뀌면 덮지 않고 다시 견준다
+    await writeDoc(noteDoc, elsewhere(before, 'THEIRS AGAIN'))
+    await ui('병합 저장').click(); await ui('병합 다시 비교함').waitFor()
+    assert.equal((await readDoc(noteDoc)).text.trimEnd(), elsewhere(before, 'THEIRS AGAIN'))
+    await settle(page, '내 초안 반영'); await ui('병합 저장').click()
+    await ui('병합 편집기').waitFor({ state: 'detached' })
+    assert.match((await readDoc(noteDoc)).text, /Added elsewhere\.[\s\S]*MINE/)
+  } finally { if ((await readDoc(noteDoc)).text !== before) await writeDoc(noteDoc, before) }
 })
 
 await caseOf('merge-talk', {}, async ({ page, ui }) => {

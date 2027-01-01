@@ -10,11 +10,13 @@ import { targetOfTab, useSlot } from './Comments'
 import { recordRevealRange } from './recordHelpers'
 import { onOutside, reread, useAutosave } from './autosave'
 import { DraftOffer } from './DraftOffer'
+import { useSaverMerge } from './textMerge'
 import { t } from './i18n'
 import { EmptyBox } from './parts/Empty'
 import { LinkChip } from './parts/LinkChip'
 import { Button } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { ConflictBanner } from './parts/ConflictBanner'
 
 /**
  * 진술 노트: 저장소 statements/의 파일을 그 자리에서 읽고 고친다.
@@ -32,6 +34,8 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
     onSaved: () => onChanged(),
     onError: (e) => setNotice(e.message),
   })
+  const merge = useSaverMerge(saver, state, { rid, path: s?.file ?? sid, title: s?.title ?? sid,
+    read: () => rapi.readStatement(sid).then((d) => ({ text: d.content, hash: d.hash })), show: (text) => editor.current?.replaceContent(text) })
   const recordTarget = targetOfTab({ k: 'statement', sid }, () => s?.title ?? sid)!
   const recordSlot = useSlot(rid, recordTarget.target)
   useEffect(() => {
@@ -89,11 +93,7 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
               { label: t('파일 다시 읽기', 'Reload file'), onClick: () => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits made on this screen were discarded.'), true) },
             ]} />
         </div>
-        {state === 'conflict' && (
-          <Banner danger data-ui="저장 충돌 안내">
-            {t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
-          </Banner>
-        )}
+        {state === 'conflict' && <ConflictBanner c={{ merge, text: () => saver.text }} />}
         <DraftOffer saver={saver} onRestore={(d) => { saver.restore(d); editor.current?.replaceContent(d.text) }} />
         {notice && <Banner data-ui="알림" onClose={() => setNotice(null)}>{notice}</Banner>}
         <div className="statement-head" data-ui="진술 머리">

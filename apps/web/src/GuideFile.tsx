@@ -15,6 +15,9 @@ import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { RepoFileTab, RepoMarkdown } from './RepoFileTab'
 import { go, type Route } from './router'
+import { useMergeWindow } from './mergeOpen'
+import { ConflictBanner } from './parts/ConflictBanner'
+import { textMergeFile } from './textMerge'
 
 /**
  * 프로젝트의 지침 파일 (명세 126): 맨 위 AGENTS.md · CLAUDE.md와 workbench/rules/의 규칙.
@@ -35,8 +38,10 @@ export const isGuideRoute = (r: Route): boolean => r.page === 'file' && /^(AGENT
 const RULE_FILE = /^workbench\/rules\/(?:([^/]+)\/)?[^/]+\.md$/
 export const LockedTag = () => <Tag title={t('사용자가 잠근 지침입니다. 잠금을 풀기 전에는 앱에서 고치지 않습니다', 'You locked this guidance. The app does not edit it until you unlock it')}>{t('잠김', 'Locked')}</Tag>
 
+/** was · base = 연 때의 글과 해시 */
+interface Draft { text: string; was: string; base: string }
 /** 저장하지 않은 글: 탭을 닫거나 다른 프로젝트에 다녀와도 남는다 (앱을 새로 고치면 사라진다) */
-const drafts = new Map<string, { text: string; base: string }>()
+const drafts = new Map<string, Draft>()
 
 /** 파일 탭: 지침 파일이면 잠글 수 있는 지침 탭, 아니면 저장소 파일 탭 */
 export function FileTab({ rid, path }: { rid: string; path: string }) {
@@ -56,8 +61,19 @@ function GuideTab({ rid, path }: { rid: string; path: string }) {
   const [draft, setDraftState] = useState(() => drafts.get(key) ?? null)
   const [stale, setStale] = useState(false)
   const [busy, setBusy] = useState(false)
-  const setDraft = (d: { text: string; base: string } | null) => { if (d) drafts.set(key, d); else drafts.delete(key); setDraftState(d) }
-  const open = (d: GuideDoc) => { setDraft({ text: d.body, base: d.hash }); setStale(false) }
+  const setDraft = (d: Draft | null) => { if (d) drafts.set(key, d); else drafts.delete(key); setDraftState(d) }
+  const open = (d: GuideDoc) => { setDraft({ text: d.body, was: d.body, base: d.hash }); setStale(false) }
+  const wrote = (d: GuideDoc) => {
+    client.setQueryData(qk.guide(rid, path), d)
+    void client.invalidateQueries({ queryKey: qk.guides(rid) })
+    void client.invalidateQueries({ queryKey: qk.repoFile(rid, path, true) })
+    void client.invalidateQueries({ queryKey: qk.status(rid) })
+  }
+  const merge = useMergeWindow(stale && draft ? textMergeFile({
+    key: `guide:${key}`, rid, path, title, draft: () => { const d = drafts.get(key); return d ? { base: d.was, text: d.text } : null },
+    read: () => rapi.guide(path).then((d) => ({ text: d.body, hash: d.hash })),
+    write: async (text, hash) => { wrote(await rapi.saveGuide(path, text, hash)); setDraft(null); setStale(false) },
+  }) : undefined)
   if (error && !data) return <div className="ws-doc"><Empty center>{error.message}</Empty></div>
   if (!data) return <div className="ws-doc" />
 
@@ -65,10 +81,7 @@ function GuideTab({ rid, path }: { rid: string; path: string }) {
     setBusy(true)
     try {
       const d = await job()
-      client.setQueryData(qk.guide(rid, path), d)
-      void client.invalidateQueries({ queryKey: qk.guides(rid) })
-      void client.invalidateQueries({ queryKey: qk.repoFile(rid, path, true) })
-      void client.invalidateQueries({ queryKey: qk.status(rid) })
+      wrote(d)
       done(d)
     } catch (e) {
       if (e instanceof ConflictError && draft) setStale(true)
@@ -105,7 +118,7 @@ function GuideTab({ rid, path }: { rid: string; path: string }) {
       <section className="pane" data-ui="본문">
         <div className="scroll">
           {draft ? <div className="page-body">
-            {stale && <p className="cr-stale" data-ui="지침 바뀜">{t('그새 파일이 바뀌어 저장하지 않았습니다. 다시 읽으면 여기 쓴 글은 사라지니, 필요하면 먼저 복사하세요. ', 'Not saved: the file changed in the meantime. Reloading discards what you wrote here, so copy it first if you need it. ')}<TextButton onClick={() => void reload()}>{t('다시 읽기', 'Reload')}</TextButton></p>}
+            {stale && <ConflictBanner ui="지침 바뀜" c={{ merge, text: () => draft.text, reload: () => void reload() }} />}
             <textarea className="tex-code cr-edit" data-ui="지침 원문" aria-label={t('지침 원문', 'Guidance source')} rows={Math.min(32, Math.max(12, draft.text.split('\n').length + 1))} value={draft.text} spellCheck={false} autoFocus onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
           </div> : <RepoMarkdown rid={rid} path={path} text={data.body} />}
         </div>
