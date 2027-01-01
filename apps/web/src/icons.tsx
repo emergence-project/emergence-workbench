@@ -62,6 +62,8 @@ export const Icon = {
   split: <svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="14" rx="1.6" /><rect x="13" y="5" width="8" height="14" rx="1.6" /></svg>,
   /** 배치 고치기: 크기가 다른 네모 넷 (오른쪽 레일 맨 아래, 12/26) */
   layout: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="1.5" /><rect x="13" y="4" width="7" height="5" rx="1.5" /><rect x="4" y="15" width="7" height="5" rx="1.5" /><rect x="13" y="11" width="7" height="9" rx="1.5" /></svg>,
+  /** 대화의 도구: 같은 점 아홉 (앱 모음 기호, 2027-01-01). 크기가 다른 네모 넷(layout)은 배치 고치기 */
+  tools: <svg viewBox="0 0 24 24">{[6, 12, 18].flatMap((y) => [6, 12, 18].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.5" fill="currentColor" stroke="none" />))}</svg>,
   /** 메모: 접힌 귀퉁이 종이 (연필은 고치기만) */
   memo: <svg viewBox="0 0 24 24"><path d="M5 4.5h14v9.5l-5.5 5.5H5z" /><path d="M13.5 19.5V14H19M8.5 9h7M8.5 12h4" /></svg>,
   /** 가리키기: 점선 네모와 화살표 (화면 부위 고르기, 10/16). 핀은 피드백만 */

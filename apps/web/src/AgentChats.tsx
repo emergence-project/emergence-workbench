@@ -1,7 +1,7 @@
 import { ReplyQuestions } from './ReplyQuestions'
 import { useOpenMain } from './projectMain'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { autoCustom, LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, APP_RID, CENTRAL_RID, type Attach, type Chat, type ChatMessageBody, type ChatScope } from './api'
 import { askConfirm } from './askText'
@@ -12,16 +12,14 @@ import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { store, str, strings } from './store'
-import { PANE_NAME, showChangesNext, SideName, useSideColumn, WorkAside, type PaneTab } from './WorkAside'
+import { showChangesNext, useSideColumn, WorkAside } from './WorkAside'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useUpdateHolding } from './AppUpdate'
 import { openRight, toggleRight } from './rightSide'
 import { useTerminalAvailable } from './TerminalPane'
-import { useLinkKinds } from './ChatLinkKinds'
-import { ChatRecords, useChatRecords } from './ChatRecords'
-import { ChatBasic, ChatUsage, ChatViewRail, usePaneTab } from './AgentChatInfo'
-import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
-import { isAgentStep, type Step } from './WorkLog'
+import { WorkColumn } from './ChatPanes'
+import { ChatToolsSheet, useChatTools } from './ChatTools'
+import { ChatViewRail, usePaneTab } from './AgentChatInfo'
 import { ChatWorking } from './ChatWorking'
 import { useChatRows } from './ChatRows'
 import { rowChat, useSame } from './rowChat'
@@ -29,12 +27,9 @@ import { OlderToggle, PastHead } from './OlderToggle'
 import { useChatPlace } from './chatPlace'
 import { usePastItems } from './usePastItems'
 import { todosNow, useMarkSeen } from './agentSeen'
-import { Overwritten } from './AgentOverwritten'
-import { Changes } from './AgentChanges'
 import { openRecordComposer } from './RecordContext'
 import { agentPanelKey, NEW_CHAT_PICK, usePanelOpen, usePanelShows } from './agentPanelOpen'
 import { ForeignBar } from './AgentForeign'
-import { PermTable } from './AgentPermTable'
 import { AppFixHint, ProjectPick, RecentChats, rememberOtherApps } from './AgentProjectPick'
 import { ChatPlaceChip, useChatHere } from './ChatHere'
 import { CloudCard, putWhenShown } from './CloudChat'
@@ -43,13 +38,13 @@ import { queuedHint } from './queuedHint'
 import { accountRoleOf, chatIsolated, useAgentKinds, useAgentPlace, useAgentPrefs, useChatSettings, useNewChatAccount } from './AgentPick'
 import { agentOf, isClaude } from './agentKind'
 import { holdNew } from './agentTrouble'
-import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
+import { isReviewCommand } from './AgentReview'
 import { CENTRAL_PAGE, CentralStart } from './CentralChat'
 import { SideChatList } from './SideChatList'
 import type { Seen } from './sideChats'
-import { RoomManage, useComposerDebate, useComposerRoom, VerdictLog } from './CentralRoom'
-import { DebatePanel, DebateStrip, debateComposer } from './Debate'
-import { APP_HINT, ChatQuoteMenu, Composer, CUSTOM_NAME, sideQuestion, TRUST_NAME, type Fill, type Settings } from './ChatComposer'
+import { useComposerDebate, useComposerRoom } from './CentralRoom'
+import { DebateStrip, debateComposer } from './Debate'
+import { ChatQuoteMenu, Composer, sideQuestion, type Fill, type Settings } from './ChatComposer'
 import { useKeepClaim } from './ChatQuote'
 import { settingsOf, trustOf } from './chatTrust'
 export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName, useChatList, chatTitles, useChat, useProjects, projectName, rank, ChatLine, useBulkChats, notifyOn, setNotifyOn, notifyPermission, inDesktopWindow, askNotify, notifyWhy, useAgentNotify, AgentRailCount } from './AgentChatParts'
@@ -66,8 +61,10 @@ import { LibraryPushBar } from './LibraryPushBar'
 import { AskDock } from './AgentAskDock'
 import { PlaceMark } from './PlaceMark'
 import { EmptyBox } from './parts/Empty'
-import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { cx } from './parts/cx'
+import { flash } from './flash'
+import { createPortal } from 'react-dom'
 import { useNarrow } from './phoneLayout'
 
 /**
@@ -208,7 +205,7 @@ export function ChatView({ id, guideSend, auto, quick, head = true, fold, pane, 
   const working = chat.state === 'running' && <ChatWorking key={chat.id} chat={chat} />
   act.current = { rewind: (p) => void rewind(p), changes: openChanges }
   return (
-    <AppLinkProvider chat={chat} feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={files}><ChatViewContext.Provider value={ChatView}><ChatOpenHost chat={chat.id}><div className="ac-chat" data-ui="에이전트 대화">
+    <AppLinkProvider chat={chat} feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={files}><ChatViewContext.Provider value={GalleryChat}><ChatOpenHost chat={chat.id}><div className="ac-chat" data-ui="에이전트 대화">
       {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && <DebateStrip chat={chat} />}
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
         {!(fold && !unfolded && view?.older) && <PastHead chat={chat} open={past} error={pastError} onToggle={togglePast} />}
@@ -293,91 +290,18 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   )
 }
 
-// ---------- 오른쪽 세부 패널: 바뀐 곳 · 작업 (에이전트 화면) ----------
-
-const PERM_OPEN_KEY = 'rw-agent-perm-open'
-/** 세부 패널: 이 대화(맥락 창 · 기본 정보) · 바뀐 곳(있으면) · 잡은 파일(다른 대화 것도) · 이 대화의 허락 · 하위 에이전트 */
-export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(m: string): void; tab?: PaneTab }) {
-  const client = useQueryClient()
-  const [permOpen, setPermOpen] = useState(() => store.get<boolean>(PERM_OPEN_KEY, false))
-  const setPerm = (v: boolean) => { setPermOpen(v); store.set(PERM_OPEN_KEY, v) }
-  const chat = useChat(id).data
-  const links = useLinkKinds(chat, tab === 'links'), records = useChatRecords(tab === 'records' ? chat : undefined)
-  const reviewers = useReviewers(chat?.agent, !!chat?.local)
-  const work = useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
-  if (!chat) return null
-  const others = (work?.chats ?? []).filter((c) => c.id !== chat.id && c.rid === chat.rid && c.claims.length)
-  const agents = chat.items.filter((i): i is Step => i.kind === 'step' && isAgentStep(i))
-  const forget = async (label: string) => client.setQueryData(qk.agentChat(id), await agentChatsApi.forget(id, label))
-  const trust = trustOf(chat)
-  const hasEdits = chat.items.some((i) => i.kind === 'edit')
-  // 모든 대화가 같은 세 칸 (11/30 「구조 통일」, agentPaneTab.ts): 칸 안의 내용만 대화 종류에 맞게
-  const central = chat.rid === CENTRAL_RID, debate = !!chat.debate
-  const canReview = !chat.machine && reviewers.length > 0
-  return (
-    <WorkAside>
-      <SideName name={<>{PANE_NAME[tab]}{links?.name}{records && <span className="rs-name-n">{records.count}</span>}</>}>{links?.tabs}</SideName>
-      {tab === 'links' ? links?.body : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <><RoomManage chat={chat} /><VerdictLog /></> : tab === 'debate' ? <DebatePanel chat={chat} />
-        : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
-          : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
-            {hasEdits && !chat.machine && <Changes key={chat.id} chat={chat} onSaved={onSaved} />}
-            <Overwritten key={`copies-${chat.id}`} chat={chat} none={hasEdits && !chat.machine ? undefined : <span className="muted ac-hint">{t('아직 변경사항이 없습니다', 'Nothing has changed yet')}</span>} />
-            {/* 검토는 고친 것을 읽는 일이라 변경사항 칸 안 (11/30, 예전 「검토」 칸) */}
-            {canReview && <section data-ui="변경사항 검토"><h3>{t('검토', 'Review')}</h3><ReviewPane chat={chat} onError={onSaved} /></section>}
-          </>)
-          : <>
-      {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 이 대화의 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트.
-          확장의 참가와 권한은 확장 칸에 있다: 토론은 「토론」 (12/29 사용자 결정), 중앙은 「단체방 · 토론」 (12/31 사용자 결정) */}
-      <ChatBasic chat={chat} />
-      {!central && !debate && cloudLine(chat) === null && <>
-      {/* 권한은 이름 한 줄만, 토글은 「상세 보기」로 펼쳐서 (10/28 21:19 수정 요청) */}
-      <section data-ui="이 대화의 허락">
-        <h3>{t('이 대화의 권한', 'Permissions here')}</h3>
-        <div className="ac-work-row">
-          <span className="ac-perm-name">{chat.rid !== APP_RID && autoCustom(chat) ? CUSTOM_NAME : TRUST_NAME[trust]}</span>
-          {!!chat.always.length && <span className="muted">{t(`늘 허락 ${chat.always.length}`, `${chat.always.length} always allowed`)}</span>}
-          <TextButton sm data-ui="권한 상세 보기" aria-expanded={permOpen} onClick={() => setPerm(!permOpen)}>{permOpen ? t('접기', 'Collapse') : t('상세 보기 ›', 'Details ›')}</TextButton>
-        </div>
-        {permOpen && (chat.rid === APP_RID ? <span className="muted ac-hint">{APP_HINT[trust]}</span> : <PermTable chat={chat} onSaved={onSaved} />)}
-        {permOpen && chat.always.map((a) => (
-          <div key={a} className="ac-work-row">
-            <span className="ac-file" title={a}>{a}</span><span className="muted">{t('늘', 'Always')}</span>
-            <IconButton sm aria-label={t('늘 허락 제거', 'Stop always allowing')} data-tip={t('다시 묻게 합니다', 'Ask again next time')} onClick={() => void forget(a)}>{Icon.x}</IconButton>
-          </div>
-        ))}
-      </section>
-      <section data-ui="잡은 파일">
-        <h3>{t('사용 중인 파일', 'Claimed files')}</h3>
-        {chat.claims.map((f) => <div key={f} className="ac-work-row"><span className="mono ac-file" title={f}>{f}</span><Tag>{t('이 대화', 'This')}</Tag></div>)}
-        {others.flatMap((o) => o.claims.map((f) => <div key={`${o.id}${f}`} className="ac-work-row"><span className="mono ac-file muted" title={f}>{f}</span><TextButton sm className="ac-other" title={o.title} onClick={() => go({ page: 'agent', id: o.id })}>{o.title}</TextButton></div>))}
-        {!chat.claims.length && !others.length && <span className="muted ac-hint">{t('지금 고치는 파일이 없습니다', 'No file is being changed now')}</span>}
-        <span className="muted ac-hint">{t('다른 대화가 사용 중인 파일은 읽기만 합니다', 'Files claimed by another conversation are read only')}</span>
-      </section>
-      </>}
-      {!!agents.length && (
-        <section data-ui="하위 에이전트">
-          <h3>{t('하위 에이전트', 'Subagents')}</h3>
-          {agents.map((s, i) => <div key={i} className="ac-work-row"><span className="ac-file" title={s.summary}>{s.summary}</span></div>)}
-        </section>
-      )}
-      {cloudLine(chat) === null && <ChatUsage chat={chat} />}
-          </>}
-    </WorkAside>
-  )
-}
-
 // ---------- 레일 "에이전트" 화면 ----------
 
 export function AgentPage({ id, onSaved, side, agent }: { id?: string; onSaved(m: string): void; side?: { open: boolean; onOpen(): void }; /** 오른쪽 에이전트 칸에 둘 것 (다른 화면과 같은 중앙 · 최근 대화, AgentSide.tsx) */ agent?: ReactNode }) {
   const chatPage = !!id && id !== CENTRAL_PAGE, chat = useChat(id ?? '', chatPage).data, col = useSideColumn(chatPage, chat?.rid) // 오른쪽 칸: 세부 패널 · 터미널
-  const narrow = useNarrow() // 세부 패널을 둘 자리가 없는 폭: 오른쪽 위 버튼이 작업 현황을 시트로 연다 (명세 133 C5)
+  const narrow = useNarrow() // 세부 패널을 둘 자리가 없는 폭: 오른쪽 위 도구 단추가 이 대화의 칸을 시트로 연다 (명세 133 C5, 2027-01-01)
   const paneTab = usePaneTab(chat, col.tab).tab // 레일과 같은 칸 (기억한 칸이 이 대화에 없으면 「이 대화」)
   return (
     <main className="stage full" data-ui="에이전트">
       <section className="pane">
         {id === CENTRAL_PAGE ? <CentralStart /> : id
           ? <div className="ac-page">
-            <ChatView key={id} id={id} pane={col.work} onPane={toggleRight} onChanges={() => col.show('changes')} tools={narrow && chat && <WorkSheetButton chat={chat} onSaved={onSaved} />} onDeleted={() => go({ page: 'agent' })} onSaved={onSaved} />
+            <ChatView key={id} id={id} pane={col.work} onPane={toggleRight} onChanges={() => col.show('changes')} tools={narrow && chat && <ChatToolsSheet chat={chat} onSaved={onSaved} />} onDeleted={() => go({ page: 'agent' })} onSaved={onSaved} />
             {col.work && paneTab === 'agent' && <WorkAside key={`agent:${id}`} ui="에이전트 사이드바" className="ac-side-agent">{agent}</WorkAside>}
             {col.work && paneTab !== 'agent' && /* 칸도 대화마다 새로(쓰던 코멘트 초안이 다른 대화로 넘어가지 않게). 키가 위 대화 칸과 같으면 앞 대화가 화면에 남는다 */ <WorkColumn key={`work:${id}`} id={id} onSaved={onSaved} tab={paneTab ?? 'info'} />}{col.terminal}<ChatViewRail chat={chat} col={col} />
           </div>
@@ -472,7 +396,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   )
 }
 
-/** 패널 안의 대화: 둘째 줄(제목 · 묶음 · 상태 · ⋯)과 대화. 목록으로 가기는 머리줄의 대화 목록 버튼이나 onBack(머리줄이 없는 곳). 바뀐 곳은 에이전트 화면에서 */
+/** 패널 안의 대화: 둘째 줄(제목 · 묶음 · 상태 · 도구 · ⋯)과 대화. 도구(ChatTools.tsx)를 고르면 그 칸이 이 자리를 덮는다.목록으로 가기는 머리줄의 대화 목록 버튼이나 onBack(머리줄이 없는 곳). 바뀐 곳은 에이전트 화면에서 */
 export function PanelChat({ id, guideSend, auto, quick, onBack, onDeleted, onSaved, tools, recordTarget }: { quick?: ReactNode; id: string; guideSend?(m: ChatMessageBody): Promise<boolean>; auto?: Attach; onBack?(): void; onDeleted(): void; onSaved(m: string): void; tools?: ReactNode; recordTarget?: { target: string; title: string; source?: string } }) {
   const chat = useChat(id).data
   const [fail, setFail] = useState<string | null>(null)
@@ -486,14 +410,27 @@ export function PanelChat({ id, guideSend, auto, quick, onBack, onDeleted, onSav
       openRecordComposer(chat.rid, recordTarget, {}, { text: d.text, kind: '메모' })
     } catch (e) { setFail((e as Error).message) } finally { setDrafting(false) }
   } : undefined
+  const own = useChatTools(chat, onSaved)
   return (
-    <div className="ac-panel-chat">
-      {chat && <ChatHead chat={chat} compact onBack={onBack} tools={tools} onRecord={keep} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}
+    <div className={cx('ac-panel-chat ac-tooled', !!own.pane && 'covered')}>
+      {chat && <ChatHead chat={chat} compact onBack={onBack} tools={<>{tools}{own.button}</>} onRecord={keep} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}
+      {own.grid}
       {drafting && <div className="muted ac-hint" role="status">{t('기록 초안을 쓰는 중…', 'Writing a record draft…')}</div>}
       {fail && <div className="error-text ac-hint">{fail}</div>}
       <ChatView id={id} guideSend={guideSend} auto={auto} quick={quick} head={false} onDeleted={onDeleted} onSaved={onSaved} />
+      {own.pane}
     </div>
   )
+}
+
+/** 크게 보기 옆의 대화 (PictureChat.tsx): 머리줄이 없어 도구 단추는 크게 보기의 위 줄(toolsAt)에 그린다 */
+export function GalleryChat({ id, toolsAt, ...view }: Pick<Parameters<typeof ChatView>[0], 'id' | 'at' | 'fillIn' | 'onSent' | 'onDeleted' | 'auto'> & { toolsAt: HTMLElement | null }) {
+  const own = useChatTools(useChat(id).data, flash, true)
+  return <div className={cx('pc-chat ac-tooled', !!own.pane && 'covered')} data-ui="그림 대화">
+    {toolsAt && createPortal(own.button, toolsAt)}{own.grid}
+    <ChatView id={id} head={false} onSaved={() => undefined} {...view} />
+    {own.pane}
+  </div>
 }
 
 /** 노트 옆 패널의 대화 탭: 머리 · 대화 · 입력란 (지금 보는 노트가 저절로 붙는다) */

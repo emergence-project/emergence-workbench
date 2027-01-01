@@ -6,7 +6,7 @@ import { chromiumLaunch } from './boxed.mjs'
 import { seedChatRecords } from './chat-records.mjs'
 
 // 대화를 연 에이전트 화면의 오른쪽 레일 (피드백 12/26 23:06): 단추마다 그 패널이 열리고, 켜진 단추를 다시 누르면 사이드바만 닫히고 레일은 남는지,
-// 상단바의 사이드바 단추와 ⌥⌘\가 같은 사이드바를 여닫는지, 터미널을 가렸다 열어도 셸이 이어지는지, 900px 아래에서는 레일 없이 머리 단추가 시트를 여는지.
+// 상단바의 사이드바 단추와 ⌥⌘\가 같은 사이드바를 여닫는지, 터미널을 가렸다 열어도 셸이 이어지는지, 900px 아래에서는 레일 없이 머리의 도구 단추가 시트를 여는지.
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/chat-rail.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/chat-rail.mjs <loopback-sandbox-url> [output-directory]')
 const base = new URL(process.argv[2])
@@ -103,16 +103,60 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === name) {
       }
     } else console.log('No terminal button: the terminal part was not checked')
 
-    // 좁은 폭: 레일이 없고 대화 머리의 단추가 작업 현황을 시트로 연다
+    // 좁은 폭: 레일이 없고 대화 머리의 도구 단추가 칸을 시트로 연다. 시트 하나가 고르기와 칸을 오가고, 뒤로 가기 한 번에 닫힌다
     await page.setViewportSize({ width: 880, height: 800 })
     await rail.waitFor({ state: 'detached' })
-    await page.locator('[data-ui="작업 현황 시트 버튼"]').click()
-    await page.locator('[data-ui="작업 현황 시트"]').waitFor()
+    await page.locator('[data-ui="대화 도구 단추"]').click()
+    const sheet = page.locator('[data-ui="대화 도구 시트"]')
+    await sheet.locator('[data-mode="work"]').click()
+    await sheet.getByText('작업 현황', { exact: true }).waitFor()
+    await sheet.locator('[data-ui="대화 도구 단추"]').click()
+    await sheet.locator('[data-mode="info"]').click()
+    await sheet.locator('[data-ui="이 대화 기본정보"]').waitFor()
+    await page.goBack()
+    await sheet.waitFor({ state: 'detached' })
+    assert(page.url().includes(encodeURIComponent(chat)), 'Back left the conversation instead of closing the sheet')
     console.log(`PASS ${name}`)
   } catch (e) {
     process.exitCode = 1
     await page.screenshot({ path: path.join(out, `${name}.png`) }).catch(() => {})
     console.error(`FAIL ${name}: ${e.stack ?? e}`)
+  } finally { await browser.close() }
+}
+
+// 오른쪽 사이드바에 연 대화의 도구 (2027-01-01): 고르면 그 자리가 칸으로 바뀌고, 칸에서 다른 칸으로 바로 가고, ‹로 돌아오면 적던 글이 남아 있다
+const tools = 'chat-tools'
+if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === tools) {
+  const rid = (await (await api.get('/api/researches')).json()).researches[0].id
+  const chat = (await (await api.post('/api/agent-chats', { data: { rid, text: '안녕', scope: { kind: 'project' } } })).json()).chat.id
+  const browser = await chromium.launch(chromiumLaunch([]))
+  const page = await (await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' })).newPage()
+  try {
+    page.setDefaultTimeout(10000)
+    await page.addInitScript(([key, id]) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })); localStorage.setItem(key, JSON.stringify(id)) } catch { /* ignore */ } }, [`rw-agent-panel-${rid}`, chat])
+    await page.goto(new URL(`#/r/${encodeURIComponent(rid)}`, base).href)
+    await page.locator('[data-ui="오른쪽 레일"] button[data-mode="agent"]').click()
+    const panel = page.locator('[data-ui="에이전트 패널"]')
+    const box = panel.locator('[data-ui="에이전트 입력란"] textarea').first()
+    await box.fill('적던 글')
+    const button = panel.locator('[data-ui="대화 도구 단추"]').filter({ visible: true })
+    const grid = panel.locator('[data-ui="대화 도구"]'), pane = panel.locator('[data-ui="대화 도구 칸"]')
+    await button.click()
+    await grid.locator('[data-mode="work"]').click()
+    await pane.locator('[data-ui="대화 도구 머리줄"]').getByText('작업 현황', { exact: true }).waitFor()
+    assert(!await grid.count(), 'The tools stay open after choosing one')
+    assert(!await box.isVisible(), 'The conversation shows through the pane')
+    await button.click()
+    await grid.locator('[data-mode="links"]').click()
+    await pane.locator('[data-ui="대화 도구 머리줄"]').getByText(/^링크/).first().waitFor()
+    await pane.locator('[data-ui="대화로 돌아가기"]').click()
+    await pane.waitFor({ state: 'detached' })
+    assert.equal(await box.inputValue(), '적던 글')
+    console.log(`PASS ${tools}`)
+  } catch (e) {
+    process.exitCode = 1
+    await page.screenshot({ path: path.join(out, `${tools}.png`) }).catch(() => {})
+    console.error(`FAIL ${tools}: ${e.stack ?? e}`)
   } finally { await browser.close() }
 }
 

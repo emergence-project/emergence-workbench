@@ -2,7 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { askNotify, useChat } from './AgentChatParts'
 import { agentChatsApi, CENTRAL_RID, type Attach } from './api'
-import type { ChatView } from './AgentChats'
+import type { GalleryChat } from './AgentChats'
 import { MarkLayer } from './MarkLayer'
 import { syncDraft, type Fill } from './ChatComposer'
 import { uploadFiles } from './chatFiles'
@@ -27,10 +27,10 @@ import { commentMessage, markSpot, type CommentFile, type ViewComment } from './
 export const PictureChatContext = createContext<{ show(pictures: GalleryPicture[], start: number): void } | null>(null)
 
 /**
- * 그림 옆에 그릴 대화 화면. ChatView(AgentChats.tsx)가 자기 자신을 넣는다: 대화가 그림 링크를 그리고, 그 링크가 여는 이 창이 다시 대화를 그려서
+ * 그림 옆에 그릴 대화 화면. ChatView(AgentChats.tsx)가 자기를 감싼 GalleryChat을 넣는다: 대화가 그림 링크를 그리고, 그 링크가 여는 이 창이 다시 대화를 그려서
  * 바로 불러오면 서로 물린다. 그림 링크(RepoPathContext의 chat · Mockups)는 늘 ChatView 안에 있다
  */
-export const ChatViewContext = createContext<typeof ChatView | null>(null)
+export const ChatViewContext = createContext<typeof GalleryChat | null>(null)
 
 /** 입력란에 모은 댓글: 어느 그림의 것인지와 함께 */
 type Placed = ViewComment & { src: string; attach: Attach }
@@ -38,7 +38,9 @@ type Placed = ViewComment & { src: string; attach: Attach }
 const fileOf = (p: GalleryPicture, v?: number): CommentFile => ({ ref: p.path ?? p.src, name: p.alt, ...(v && { v }) })
 const NOWHERE: CommentTo = { name: '', send: () => Promise.resolve() }
 
-export function PictureTalk({ pictures, start, onClose, tools, fold, to, onCollect, side }: {
+export function PictureTalk({ pictures, start, onClose, tools, sideTools, fold, to, onCollect, side }: {
+  /** 위 줄의 「대화」 옆 단추 (대화의 도구) */
+  sideTools?: ReactNode
   pictures: GalleryPicture[]; start: number; onClose(): void; tools?(p: GalleryPicture): ReactNode; fold?: GalleryFold
   /** 댓글을 받는 곳. 없으면(지난 처리 · 읽기만 하는 대화) 댓글 자리를 뺀다 */
   to?(p: GalleryPicture): CommentTo
@@ -73,7 +75,7 @@ export function PictureTalk({ pictures, start, onClose, tools, fold, to, onColle
   const at = shown.pictures[shown.start]?.path
   return (
     <PictureChatContext.Provider value={{ show: (ps, s) => leaveEdits(edits, () => { c.close(); setShown((o) => ({ pictures: ps, start: s, n: o.n + 1 })) }) }}>
-      <PictureGallery key={shown.n} pictures={shown.pictures} start={shown.start} onClose={onClose} tools={tools} fold={fold} edits={edits} comment={to && !on?.crop && !on?.body ? c.pill : undefined}
+      <PictureGallery key={shown.n} pictures={shown.pictures} start={shown.start} onClose={onClose} tools={tools} footTools={sideTools} fold={fold} edits={edits} comment={to && !on?.crop && !on?.body ? c.pill : undefined}
         layer={(p) => <MarkLayer key={p.src} marks={marks(p)} on={!!to && !p.crop && c.on} still={p.html && p.src} onAdd={(m, size, box, crop) => { setOn(p); c.place(markSpot(m, size, crop), box) }} />}
         own={(p) => p.body ?? chatItemBody(p, { ...c, kept: placed.filter((x) => x.src === p.src), place: (spot, box) => { setOn(p); c.place(spot, box) } }, to && c.pill)}
         onShow={(p) => { if (p.src === on?.src) return; if (wholeOnly(p) || wholeOnly(on)) c.off(); else c.close(); setOn(p) }}
@@ -90,6 +92,8 @@ export function PictureChat({ pictures, start, chat, onClose, tools, fold }: { p
   const View = useContext(ChatViewContext)
   const client = useQueryClient()
   const { data } = useChat(chat)
+  // 위 줄에서 대화의 도구 단추가 놓일 자리 (대화 쪽이 그린다)
+  const [toolsAt, setToolsAt] = useState<HTMLElement | null>(null)
   if (!View) throw new Error('PictureChat must be opened inside ChatView')
   const close = () => { syncDraft(chat); onClose() }
   // 입력란이 없는 대화(다른 컴퓨터의 대화 · 끝낸 중앙 대화)는 댓글도 받지 않는다
@@ -99,13 +103,11 @@ export function PictureChat({ pictures, start, chat, onClose, tools, fold }: { p
     send: async (m) => { askNotify(); client.setQueryData(qk.agentChat(chat), await agentChatsApi.send(chat, { ...m, attach: await uploadFiles(m.attach ?? [], { chat }) })) },
   }
   return (
-    <PictureTalk pictures={pictures} start={start} onClose={close} tools={tools} fold={fold ? { count: data?.items.filter((x) => x.kind === 'user' || x.kind === 'text').length ?? 0 } : undefined} to={takes ? () => to : undefined}
+    <PictureTalk pictures={pictures} start={start} onClose={close} tools={tools} sideTools={<span ref={setToolsAt} />} fold={fold ? { count: data?.items.filter((x) => x.kind === 'user' || x.kind === 'text').length ?? 0 } : undefined} to={takes ? () => to : undefined}
       onCollect={(c, a) => setFill({ text: `${circled(c.n)} ${c.note}`, attach: [a], n: Date.now() })}
       side={(p, kit, at) => (
-        <div className="pc-chat" data-ui="그림 대화">
-          <View id={chat} head={false} at={at} fillIn={fill} onSent={kit.clear} onDeleted={close} onSaved={() => undefined}
-            auto={p.crop || (p.body && !p.path) ? undefined : { kind: 'file', ref: p.path ?? p.src, label: p.alt }} />
-        </div>
+        <View id={chat} toolsAt={toolsAt} at={at} fillIn={fill} onSent={kit.clear} onDeleted={close}
+          auto={p.crop || (p.body && !p.path) ? undefined : { kind: 'file', ref: p.path ?? p.src, label: p.alt }} />
       )} />
   )
 }
