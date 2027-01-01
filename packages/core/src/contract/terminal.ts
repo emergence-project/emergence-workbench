@@ -38,6 +38,8 @@ export type TerminalShells = z.infer<typeof TerminalShells>
 export const TerminalInput = z.discriminatedUnion('t', [
   z.object({ t: z.literal('in'), d: z.string().max(64 * 1024) }).strict(),
   z.object({ t: z.literal('size'), cols: z.number().int().min(2).max(1000), rows: z.number().int().min(1).max(1000) }).strict(),
+  // 「터미널에서 실행」으로 명령을 넣기 바로 전 (1/1 피드백 13:38): 그 명령이 끝나면 chat이 결과를 읽는다. chat이 없으면 앞서 넣은 것을 잊는다
+  z.object({ t: z.literal('run'), chat: z.string().max(200).optional(), rid: z.string().max(200).optional() }).strict(),
 ])
 export type TerminalInput = z.infer<typeof TerminalInput>
 
@@ -47,6 +49,8 @@ export const TerminalOutput = z.discriminatedUnion('t', [
   z.object({ t: z.literal('start'), id: z.string(), rid: z.string().optional(), cwd: z.string(), shell: z.string(), device: z.string().optional(), back: z.string().optional() }),
   z.object({ t: z.literal('exit'), code: z.number() }),
   z.object({ t: z.literal('error'), message: z.string() }),
+  // 넣은 명령의 결과: 끝나면 대화에 보냄(wait) · 보냄(sent) · 보내지 못함(failed, why) · 보내지 않음(none: 설정에서 끔, 명령을 지움)
+  z.object({ t: z.literal('run'), state: z.enum(['wait', 'sent', 'failed', 'none']), why: z.string().optional() }),
 ])
 export type TerminalOutput = z.infer<typeof TerminalOutput>
 
@@ -87,7 +91,22 @@ export const TerminalShare = z.object({
   idle: z.number().min(0).default(0),
   /** 그 컴퓨터의 설정에서 이 환경의 터미널 읽기를 껐다 */
   off: z.boolean().optional(),
+  /** 그 터미널이 ssh로 들어간 기기의 이름 */
+  device: z.string().max(200).optional(),
 })
 export type TerminalShare = z.infer<typeof TerminalShare>
+
+/** 대화가 저절로 받는 결과의 줄 수. 더 필요하면 에이전트가 terminal_read로 읽는다 */
+export const TERMINAL_DONE_LINES = 80
+/** POST /agent-chats/:id/terminal-done: 다른 컴퓨터의 터미널에서 그 대화의 명령이 끝났다 (기기 열쇠로만). 줄은 그 컴퓨터가 가려서 보낸다 */
+export const TerminalDone = z.object({
+  /** 터미널이 있는 곳의 이름. 대화가 도는 컴퓨터의 터미널이면 없다 */
+  from: z.string().max(400).optional(),
+  /** 끝의 줄들과, 잘라 내기 전의 줄 수 */
+  lines: z.array(z.string().max(TERMINAL_LINE_MAX)).max(TERMINAL_DONE_LINES),
+  total: z.number().int().min(0),
+  masked: z.number().int().min(0),
+}).strict()
+export type TerminalDone = z.infer<typeof TerminalDone>
 export const TerminalShared = z.object({ ok: z.literal(true) }).strict()
 export type TerminalShared = z.infer<typeof TerminalShared>
