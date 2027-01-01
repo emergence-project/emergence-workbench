@@ -9,6 +9,11 @@ export type { FeedbackDoneWhen, FeedbackReportEdit, FeedbackScope, FeedbackKind,
 export const FEEDBACK_EVENT = 'rw-feedback-changed'
 export const feedbackChanged = () => window.dispatchEvent(new Event(FEEDBACK_EVENT))
 
+/** 피드백의 그림 · 시안(pictures/ 안의 경로)의 주소 */
+export const feedbackPictureUrl = (path: string) => `/api/feedback/picture?path=${enc(path)}`
+/** 피드백 그림의 경로: 이름이 남긴 날짜와 시각으로 시작한다. 앱 저장소의 pictures 폴더와 갈린다 */
+export const isFeedbackPicture = (path: string): boolean => /^pictures\/\d{4}-\d{2}-\d{2}-\d{4}[^/]*\.(?:png|jpe?g|webp|gif)$/i.test(path)
+
 export const feedbackCalls = {
   /** 피드백 하나 남기기 (피드백 모드 밖에서: 소개 글 고치기 등). 화면 그림 없이 */
   addFeedback: (b: NewFeedbackBody) =>

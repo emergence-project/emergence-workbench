@@ -46,7 +46,7 @@ import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
 import type { useDocs } from './useDocs'
 import { askRoute } from './turns'
 import { cutQuotes, docText, specReport, spotOf, withoutRepeats, type Spot } from './text'
-import { againNote, ApproveButton, approvalFacts, Changes, ChangedBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
+import { againNote, ApproveButton, approvalFacts, Changes, ChangedBar, CompareBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
 import { checkOn, writeOn } from './writes'
 
 const calmScroll = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' as const : 'smooth' as const)
@@ -90,7 +90,8 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
   const opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined }), [model, path])
   const text0 = file.data?.text ?? null, hash = file.data?.hash ?? null
   const course = from ? null : model.course(path)
-  const show = (c: Compare) => { setMode('read'); setCompare(c) }
+  const [byBar, setByBar] = useState(false)
+  const show = (c: Compare) => { setMode('read'); setCompare(c); setByBar(false) }, back = () => setCompare(null)
   // 소개 화면에서 연필로 왔으면 그 글로 돌아간다
   const home = model.routeOf(path), leave = () => { if (asking?.back && home.page === 'about') go(home); else { setSpot(undefined); setMode('read') } }
   const edit = () => {
@@ -117,7 +118,9 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
   // 앱이 쓰는 대화의 초안과 main의 글만 단추로 승인한다. 앱 밖의 초안은 그 에이전트가 쓰고 있어 앱이 적지 않는다
   const approvable = model.editable && row?.state === '승인 기다림' && row.trusted && (!from || source?.kind === 'chat')
   const again = model.editable && !from && !!row?.spec && row.trusted !== false && text0 !== null && approvableAgain(row.spec, text0)
-  const changed = row?.spec?.changedSections ?? [], lock = model.lock(path)
+  const changed = row?.spec?.changedSections ?? [], lock = model.lock(path), approvedText = file.data?.approved ?? null
+  // 연 단추가 있는 줄이 그새 사라졌으면(다시 승인됨) 돌아가는 줄을 따로 보인다
+  const fromBar = !!compare && byBar && !from && changed.length > 0 && text0 !== null && approvedText !== null
   // 하단 띠 (명세 177): 글 전체의 결정. 정할 것이 남았으면 승인 대신 그 자리로 간다
   const asks = !model.editable || !row?.spec || row.trusted === false ? [] : course ? courseAsks(row.spec, course) : specAsks(row.spec)
   const toAsk = () => {
@@ -158,9 +161,10 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
         {/* 정보 칸을 닫았거나 폰이면 내가 할 것이 남은 잠금을 글 위에 보인다 */ !rightOpen && !from && (lock?.write?.state === 'briefing' || lock?.write?.state === 'blocked') && <div className="file-notice" data-ui="잠금 알림"><LockSteps lock={lock} /></div>}
         {said && <WordsBar c={said} onOpen={() => setMode('words')} />}
         {draft && !phone && canEdit && !from && <DraftBar d={draft} onResume={() => setMode('edit')} />}
-        {!from && changed.length > 0 && text0 !== null && <ChangedBar sections={changed} before={file.data?.approved ?? null} now={text0} onCompare={show} />}
+        {!from && changed.length > 0 && text0 !== null && <ChangedBar sections={changed} before={approvedText} now={text0} open={fromBar} onCompare={(c) => { show(c); setByBar(true) }} onBack={back} />}
+        {compare && !fromBar && <CompareBar note={compare.note} onBack={back} />}
         <div className="scroll" ref={scroll}>
-          {compare ? <article className="page-body about" data-ui="바뀐 곳 화면"><p className="h-sub">{compare.note}</p><Changes from={compare.from} to={compare.to} /><Button sm data-ui="닫기" onClick={() => setCompare(null)}>{t('글로 돌아가기', 'Back to the doc')}</Button></article>
+          {compare ? <article className="page-body about" data-ui="바뀐 곳 화면">{fromBar && <p className="h-sub">{compare.note}</p>}<Changes from={compare.from} to={compare.to} /></article>
             : file.isPending || unsure ? <article className="page-body"><Reading /></article>
             : file.isError ? <article className="page-body"><EmptyBox data-ui="읽지 못함"><p>{t('글을 읽지 못했습니다', 'Could not read the doc')}: {file.error.message}</p><TextButton onClick={() => void file.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox></article>
             : text && tab && model.raw(tab.id)?.file === path ? <OneFile model={model} tab={tab} title={title} body={text.body} opts={opts} />

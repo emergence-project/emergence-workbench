@@ -263,9 +263,10 @@ try {
     if (name.startsWith('note-blocks') || wasBlocks) await page.goto('about:blank')
     wasBlocks = name.startsWith('note-blocks')
     // 같은 명세를 다른 상태로 보인다 (명세 146): 앞뒤로 새로 연다
-    if (name.includes('-approve-again') || wasAgain) await page.goto('about:blank')
+    const again = name.includes('-approve-again') || name.includes('-approved-changes')
+    if (again || wasAgain) await page.goto('about:blank')
     // 초안으로 연 명세: 앞에서 받아 둔 옛 목록으로도 열려야 하므로 뒤에만 새로 연다
-    wasAgain = name.includes('-approve-again') || name.includes('-draft-link')
+    wasAgain = again || name.includes('-draft-link')
     if (name.startsWith('canon-')) {
       if (name.startsWith('canon-card') && taskDocs?.chat) try { await openCanonCard(base, rid, taskDocs) } catch (e) { problems.push(`${name}: 정본 후보 카드를 열지 못함 (${e.message})`) }
       await page.goto('about:blank')
