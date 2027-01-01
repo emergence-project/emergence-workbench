@@ -1,8 +1,9 @@
-import { LIBRARY_RID, parseNoteBlocks } from '@rw/core'
+import { appAddressOf, LIBRARY_RID, parseNoteBlocks } from '@rw/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ConflictError, docsApi, type DocHeadSaved, type DocReviewChoice, type NoteDoc } from './api'
 import { askConfirm } from './askText'
 import type { FlashAction } from './flash'
+import { AddToStudyDialog } from './StudyAddTo'
 import { MoveNoteDialog, openDoc, undoAction } from './MoveNote'
 import type { ToolbarItem } from './NoteToolbar'
 import { go } from './router'
@@ -156,13 +157,15 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
 
   /** 옮기기 창 (12/28). 고치던 글을 먼저 저장해 미리 보이는 것이 저장된 글과 같게 한다 */
   const [moving, setMoving] = useState<NoteDoc | null>(null)
+  /** 「공부에 더하기…」 창 (명세 175 PR 3) */
+  const [toStudy, setToStudy] = useState(false)
   const startMove = async () => {
     if (beforeRemove && !(await beforeRemove())) return onSaved(t('저장하지 못한 글이 있어 옮기지 않았습니다. 저장 상태를 확인해 주세요.', 'Not moved: some text is not saved. Check the save status.'))
     await relockNote()
     setMoving(await reload())
   }
   /** 노트 화면이 그리는 창 (열었을 때만) */
-  const dialog = moving && <MoveNoteDialog rid={rid} note={moving} onClose={() => setMoving(null)}
+  const dialog = toStudy && d ? <AddToStudyDialog name={d.title} url={appAddressOf(rid === LIBRARY_RID ? { kind: 'concept', id: d.doc } : { kind: 'note', rid, file: d.doc })} onClose={() => setToStudy(false)} /> : moving && <MoveNoteDialog rid={rid} note={moving} onClose={() => setMoving(null)}
     onMoved={(at, other) => { if (other) { onGone?.(); openDoc(at.rid, at.doc) } onChanged?.() }}
     onUndone={(at, other) => { onChanged?.(); if (other) { if (onBack) onBack(at.doc); else openDoc(at.rid, at.doc) } }} />
 
@@ -172,6 +175,7 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
       ? { label: t('잠금 풀기', 'Unlock'), ui: '잠금 풀기', disabled: busy, tip: t('앱과 에이전트가 이 노트를 다시 고칠 수 있습니다', 'The app and agents can edit this note again'), onClick: () => void setLocked(false) }
       : { label: t('수정 잠그기', 'Lock editing'), ui: '수정 잠그기', disabled: busy, tip: t('앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit it. The pencil unlocks it while you edit'), onClick: () => void setLocked(true) },
     { label: revealLabel(), ui: 'Finder에서 보기', onClick: () => { api.reveal(d.doc).catch((e: Error) => onSaved(e.message)) } },
+    { label: t('공부에 더하기…', 'Add to Study…'), ui: '공부에 더하기', tip: t('공부의 장에서 읽을 것으로 더합니다. 노트는 이 자리에 그대로 있습니다', 'Adds it to the reading list of a study chapter. The note stays here'), onClick: () => setToStudy(true) },
     { label: t('옮기기…', 'Move…'), ui: '노트 옮기기', disabled: busy, tip: t('다른 주제 · 프로젝트나 지식 라이브러리로 옮기고 링크와 그림을 함께 고칩니다', 'Moves it to another topic, project or the knowledge library, and updates links and figures'), onClick: () => void startMove() },
     { label: t('삭제', 'Delete'), ui: '노트 지우기', danger: true, tip: t(`${TRASH_DAYS}일 보관 뒤 지웁니다`, `Kept for ${TRASH_DAYS} days, then deleted`), onClick: () => void remove() },
   ] : []

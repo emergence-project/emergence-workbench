@@ -12,6 +12,7 @@ import { conceptSources } from '../conceptSources.js'
 import { conceptUsage } from '../conceptUsage.js'
 import { missingConcept, relinkConcepts, undoRelink } from '../conceptRelink.js'
 import { noteLastChange } from '../fileHistory.js'
+import { followNote } from '../studyLinks.js'
 import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptScope, setConceptTitle, assertConceptTitleFree } from '../conceptNotes.js'
 import { contentTypeOf, listMaterials } from '../materials.js'
 import { LIBRARY_RID } from '@rw/core'
@@ -141,7 +142,10 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   app.post<{ Params: { id: string } }>('/api/concepts/:id/title', replies(C.ConceptMd), async (req): Promise<C.ConceptMd> => {
     const { title, baseHash, aliases } = parseBody(C.ConceptTitleBody, req.body)
     assertConceptTitleFree(index().resolve(title), req.params.id, title)
+    const was = readConceptMd(registry.libraryPath, req.params.id).meta.title
     const out = setConceptTitle(registry.libraryPath, req.params.id, title, baseHash, aliases)
+    const at = { kind: 'concept' as const, id: req.params.id }
+    followNote(registry.libraryPath, { from: at, to: at, was, title: out.meta.title })
     ctx.conceptIndex()?.invalidate()
     return out
   })

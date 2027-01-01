@@ -10,21 +10,16 @@ import { Card } from './parts/Card'
 import { Dialog } from './parts/Dialog'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Select } from './parts/Select'
-import { Sec } from './StudyParts'
 import type { TopicActs } from './StudyViews'
 
-/** 장의 작업물 (명세 181 PR 3): 장에 이은 작업물을 프로젝트의 작업물 카드로 보인다. 저장은 장의 「읽을 것」에 이름과 앱 주소로 한다 (core study.ts studyOutput) */
-export function ChapterOutputs({ book, c, at, acts }: { book: StudyBook; c: StudyChapter; at: number; acts: TopicActs }) {
-  const list = c.read.flatMap((r) => { const o = studyOutput(r.url); return o ? [{ ...o, url: r.url!, name: r.label }] : [] })
+/** 장에 이은 작업물 (명세 181 PR 3). 저장은 장의 「읽을 것」에 이름과 앱 주소로 한다 (core study.ts studyOutput) */
+export interface ChapterOutput { rid: string; id: string; url: string; name: string }
+export const outputsOf = (c: StudyChapter): ChapterOutput[] => c.read.flatMap((r) => { const o = studyOutput(r.url); return o ? [{ ...o, url: r.url!, name: r.label }] : [] })
+
+/** 장의 「공부 노트와 작업물」에서 노트 아래의 작업물 카드들 (명세 175 PR 3, 2027-01-01 시안 A). 프로젝트의 작업물 카드 그대로다 */
+export function OutputCards({ list, at, acts }: { list: ChapterOutput[]; at: number; acts: TopicActs }) {
   const drop = (url: string) => void acts.chapter(at, (x) => ({ read: x.read.filter((r) => r.url !== url) }))
-  return (
-    <Sec ui="주제 작업물" name={t('작업물', 'Outputs')} n={list.length || ''} add={t('작업물 추가', 'Add an output')}
-      adding={(close) => <OutputPick book={book} has={list.map((x) => x.url)} busy={acts.busy} onClose={close}
-        // 체크한 것으로 적는다: 만든 결과라 읽을 것에 남은 수로 세지 않는다 (작업물 칸이 없는 옛 앱에서도)
-        onAdd={(url, text) => acts.chapter(at, (x) => ({ read: [...x.read, { text, url, done: true }] }))} />}>
-      {list.length ? <div className="st-outs">{list.map((o) => <OneOutput key={o.url} rid={o.rid} id={o.id} name={o.name} menu={[{ label: t('이 장에서 제거', 'Remove from this chapter'), ui: '장 작업물 제거', onClick: () => drop(o.url) }]} />)}</div>
-        : <p className="st-none">{t('이 장에서 만든 작업물이 없습니다.', 'No outputs for this chapter yet.')}</p>}</Sec>
-  )
+  return list.length ? <div className="st-outs" data-ui="주제 작업물">{list.map((o) => <OneOutput key={o.url} rid={o.rid} id={o.id} name={o.name} menu={[{ label: t('이 장에서 제거', 'Remove from this chapter'), ui: '장 작업물 제거', onClick: () => drop(o.url) }]} />)}</div> : null
 }
 
 function OneOutput({ rid, id, name, menu }: { rid: string; id: string; name: string; menu: MoreItem[] }) {
@@ -43,7 +38,7 @@ function OneOutput({ rid, id, name, menu }: { rid: string; id: string; name: str
 const FOUND = 8
 
 /** 작업물 추가: 프로젝트를 고르고 이름으로 찾는다. 처음에는 주제가 시작된 프로젝트 */
-function OutputPick({ book, has, busy, onAdd, onClose }: { book: StudyBook; has: string[]; busy: boolean; onAdd(url: string, name: string): Promise<boolean>; onClose(): void }) {
+export function OutputPick({ book, has, busy, onAdd, onClose }: { book: StudyBook; has: string[]; busy: boolean; onAdd(url: string, name: string): Promise<boolean>; onClose(): void }) {
   const projects = useProjects() ?? []
   const [chosen, setChosen] = useState(book.from ?? ''), [q, setQ] = useState(''), [id, setId] = useState('')
   const rid = projects.some((p) => p.id === chosen) ? chosen : projects[0]?.id ?? ''

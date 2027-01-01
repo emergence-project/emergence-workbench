@@ -1,13 +1,14 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { StudyPart } from '@rw/core/contract/study'
-import type { StudyBookRow, StudyState } from './api'
+import type { StudyBook, StudyBookRow, StudyState } from './api'
 import { projectColor, shareColors } from './format'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { Button, IconButton } from './parts/Button'
 import { cx } from './parts/cx'
+import { Select } from './parts/Select'
 import { go } from './router'
-import { nowIndex } from './studyModel'
+import { chapterTag, groupsOf, nowIndex } from './studyModel'
 
 /** 공부의 여러 화면이 함께 쓰는 작은 것들 */
 
@@ -48,8 +49,18 @@ export function Sec({ ui, name, n, add, adding, onAdd, act, children }: { ui: st
   )
 }
 
+/** ChapterPick에서 「새 장」을 골랐을 때의 값 */
+export const NEW_CHAPTER = 'new'
+/** 딸릴 장 고르기: 빈 값은 장 없이 주제에 두는 것. loose = 「장 없이」를 둔다, fresh = 「새 장」을 둔다 */
+export function ChapterPick({ book, value, onChange, loose = true, fresh }: { book: StudyBook; value: string; onChange(v: string): void; loose?: boolean; fresh?: boolean }) {
+  const groups = groupsOf(book.chapters)
+  return <Select aria-label={t('장', 'Chapter')} value={value} onChange={(e) => onChange(e.target.value)}>{loose && <option value="">{t('장 없이', 'No chapter')}</option>}
+    {groups.flatMap((g) => g.chapters.map((x) => <option key={x.at} value={x.at}>{chapterTag(groups, x.at)} · {x.c.title}</option>))}
+    {fresh && <option value={NEW_CHAPTER}>{t('새 장…', 'New chapter…')}</option>}</Select>
+}
+
 /** 한 줄 적어 더하기. Enter는 더하고 다음 줄을 기다리고, Esc는 닫는다. onAdd가 거짓을 주면 글을 남긴다 */
-export function AddLine({ label, placeholder, onAdd, onClose, children }: { label: string; placeholder: string; onAdd(text: string): Promise<boolean>; onClose(): void; children?: ReactNode }) {
+export function AddLine({ label, placeholder, onAdd, onClose, children, more }: { label: string; placeholder: string; onAdd(text: string): Promise<boolean>; onClose(): void; children?: ReactNode; /** 「추가」 뒤의 단추 */ more?: ReactNode }) {
   const [text, setText] = useState('')
   const submit = async () => { if (text.trim() && await onAdd(text.trim())) setText('') }
   const keys = (e: KeyboardEvent) => {
@@ -61,6 +72,7 @@ export function AddLine({ label, placeholder, onAdd, onClose, children }: { labe
       <input autoFocus aria-label={label} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={keys} />
       {children}
       <Button sm disabled={!text.trim()} onClick={() => void submit()}>{t('추가', 'Add')}</Button>
+      {more}
     </div>
   )
 }
