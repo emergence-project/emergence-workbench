@@ -13,7 +13,7 @@ import { t } from './i18n.js'
 interface Change { before: string; after: string }
 const folderOf = (base: string, chat: string): string | null => (path.basename(chat) === chat && !chat.startsWith('.') ? path.join(base, chat) : null)
 /** before → after로 바꾼 것이 글에 그대로 있는가: 도로 뺄 수 있으면 있는 것이다. 대화가 그 줄을 다르게 적었으면 아니다 */
-const holds = (f: Change, now: string) => !mergeDoc(f.after, f.before, now).missed.length
+export const holds = (f: Change, now: string) => !mergeDoc(f.after, f.before, now).missed.length
 
 /** 폴더의 글에 바꾼 것을 넣는다. 이미 있으면 그대로 둔다. 그 글이 없거나 대화가 같은 자리를 고쳤으면 적지 않는다 (false) */
 export async function putInFolder(dir: string, p: string, f: Change): Promise<boolean> {

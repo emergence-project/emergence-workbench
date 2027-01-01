@@ -447,6 +447,19 @@ describe('답과 할 일', () => {
       expect(fs.readFileSync(doc, 'utf8')).toBe(put)
       expect(f.sent).toHaveLength(1)
     })
+    it('main이 다른 물음에 같은 답을 먼저 적었으면 답을 말없이 버리지 않고, 내 답이 먼저 들어갔으면 PR을 열지 않고 끝낸다', async () => {
+      const two = (q1: string, q2: string) => ask(`- Q1. 하나?${q1}\n- Q2. 둘?${q2}`), said = `\n  - 답: ${DAY} · 가`
+      f.mainChanged(SPEC, two('', '')); f.g(f.root, 'fetch', '-q', 'origin'); await a.docs.list()
+      f.mainChanged(SPEC, two('', said))
+      await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await settle(); await settle()
+      expect((await a.docs.list()).writes.map((w) => w.state)).toEqual(['changed'])
+      await a.writer.choose({ id: (await a.docs.list()).writes[0]!.id, act: 'drop' })
+      f.mainChanged(SPEC, two('', '')); f.g(f.root, 'fetch', '-q', 'origin')
+      f.mainChanged(SPEC, two(said, ''))
+      await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await settle(); await settle()
+      expect((await a.docs.list()).writes).toEqual([])
+      expect(opened()).toBe(0)
+    })
     it('대화가 짐작한 결과를 적어 두었으면 이 줄이 있다고 하지 않는다', async () => {
       const mine = WAIT.replace('- Q3. 답 기다림', '- Q3. 짐작한 문장 (2026-12-20)')
       const r = await answered(mine)

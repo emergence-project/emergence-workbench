@@ -16,7 +16,7 @@ import type { AppDocRetried, AppDocWriteAct, AppDocWriteBody, AppDocWritten } fr
 import type { z } from 'zod'
 import { alreadyMerged, answerStep, approvedFile, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, RERUN_WAIT, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Answered, type Did, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, judgeStep, marksOn, markStep, reviewedStep, type Said } from './appDocsMarks.js'
-import { placedText, takeBack } from './appDocsFolder.js'
+import { holds, placedText, takeBack } from './appDocsFolder.js'
 import { comparedStep, isIn, mustWait, rewrite, told } from './appDocsCheck.js'
 import { chatId } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
@@ -310,7 +310,7 @@ export function appDocsWriter(d: WriteDeps) {
     } else if (!j.pushed) for (const p of Object.keys(j.files)) {
       const main = await mainText(dir, p), f = j.files[p]! // main을 읽는 사이 사용자가 또 눌렀을 수 있다: 읽은 뒤의 글로 견준다
       if (main === f.before && !occupied) continue
-      if (main !== null && j.did.every((x) => x === 'answer') && hasChange(f.before, f.after, main)) return letGo(j) // 답을 받은 대화의 PR로 먼저 들어갔다
+      if (main !== null && j.did.every((x) => x === 'answer') && holds(f, main)) return letGo(j) // 답을 받은 대화의 PR로 먼저 들어갔다
       // 확인만 적은 일은 그 조건이 그대로면 새 글에 다시 적는다: 다른 곳이 바뀌었다고 사용자가 누른 것을 버리지 않는다
       const text = main !== null && !occupied && onlyMarks(j) ? onto(j, f, main) : null
       if (main !== null && text !== null) { j.files[p] = { before: main, after: text }; save(); continue }
