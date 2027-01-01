@@ -8,6 +8,14 @@ export function writeOn(writes: readonly AppDocWrite[], path: string, now = Date
   const mine = writes.filter((w) => !w.lock && w.files.includes(path) && (!machine(w) || w.state === 'blocked')).sort((a, b) => b.at.localeCompare(a.at))
   return mine.find((w) => w.state === 'changed') ?? mine.find((w) => w.state !== 'merged') ?? mine.find((w) => w.undo && now - Date.parse(w.at) < WEEK)
 }
+/**
+ * 대화의 카드에서 승인한 글(answeredAt)이 가는 일. 승인하면 그 일의 시각이 답한 때가 되고, 합치거나 더 고치면 늦어진다.
+ * 글마다 열린 일은 하나라, 답한 때부터의 일 가운데 가장 이른 것이 그 승인이다. 이미 치워진 일이면 없다
+ */
+export function writeSince(writes: readonly AppDocWrite[], path: string, answeredAt: string): AppDocWrite | undefined {
+  const from = Date.parse(answeredAt) - 60_000
+  return writes.filter((w) => !w.lock && w.files.includes(path) && !machine(w) && Date.parse(w.at) >= from).sort((a, b) => a.at.localeCompare(b.at))[0]
+}
 /** 그 글의 잠금을 바꾸는 일: 바뀐 목록을 이 컴퓨터가 받을 때까지 */
 export const lockOn = (writes: readonly AppDocWrite[], path: string): AppDocWrite | undefined => writes.find((w) => w.lock?.paths.includes(path) && !(w.state === 'merged' && w.lock.landed))
 /** 합친 잠긴 글: 알림 종의 소식 */
