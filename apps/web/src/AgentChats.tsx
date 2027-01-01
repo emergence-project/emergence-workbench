@@ -55,6 +55,7 @@ import { ChatViewContext } from './PictureChat'
 import { BesideContext } from './chatOpen'
 import { commentLine, useCommentSpot } from './commentSpot'
 import { ChatOpenHost } from './ChatOpenHost'
+import { TerminalChatContext } from './TerminalPane'
 import { LongBand, OldCentralBar } from './CentralFresh'
 import { LibraryPushBar } from './LibraryPushBar'
 import { AskDock } from './AgentAskDock'
@@ -141,6 +142,9 @@ export function ChatView({ id, guideSend, auto, quick, head = true, fold, pane, 
   const { behind, onScroll, toEnd } = useChatPlace(listRef, { id, lines: view, changed, again: said?.n, aim: said ? (el) => commentLine(el, said.comment) : at ? (el) => [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li') : undefined })
   // 글 속 파일 경로를 찾을 곳. 중앙은 여러 프로젝트를 다뤄 어느 저장소의 경로인지 알 수 없다
   const files = useSame(!chat || chat.rid === CENTRAL_RID ? null : { rid: chat.rid === APP_RID ? appFilesRid(chat) : chat.rid })
+  // 답의 명령이 끝나면 결과를 읽을 대화 (1/1 피드백 13:38): 여기서 이어 말할 수 없는 대화(다른 컴퓨터의 사본 · 클라우드 · 옛 중앙)에는 보내지 않는다
+  const runRid = chat && !chat.machine && !chat.oldMain && cloudLine(chat) === null ? chat.rid : undefined
+  const runFor = useMemo(() => (runRid ? { chat: id, rid: runRid } : null), [runRid, id])
   if (!chat) return <EmptyBox center>{error ? error.message : t('불러오는 중…', 'Loading…')}</EmptyBox>
   const live = isLive(chat.state)
   const settings: Settings = { ...(chatIsolated(chat, prefs) && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
@@ -204,7 +208,7 @@ export function ChatView({ id, guideSend, auto, quick, head = true, fold, pane, 
   const working = chat.state === 'running' && <ChatWorking key={chat.id} chat={chat} />
   act.current = { rewind: (p) => void rewind(p), changes: openChanges }
   return (
-    <AppLinkProvider chat={chat} feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={files}><ChatViewContext.Provider value={GalleryChat}><ChatOpenHost chat={chat.id}><div className="ac-chat" data-ui="에이전트 대화">
+    <AppLinkProvider chat={chat} feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={files}><ChatViewContext.Provider value={GalleryChat}><ChatOpenHost chat={chat.id}><TerminalChatContext.Provider value={runFor}><div className="ac-chat" data-ui="에이전트 대화">
       {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && <DebateStrip chat={chat} />}
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
         {!(fold && !unfolded && view?.older) && <PastHead chat={chat} open={past} error={pastError} onToggle={togglePast} />}
@@ -231,7 +235,7 @@ export function ChatView({ id, guideSend, auto, quick, head = true, fold, pane, 
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && !cloud && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
         </ReplyQuestions>
       </div>}
-    </div></ChatOpenHost></ChatViewContext.Provider></RepoPathContext.Provider></AppLinkProvider>
+    </div></TerminalChatContext.Provider></ChatOpenHost></ChatViewContext.Provider></RepoPathContext.Provider></AppLinkProvider>
   )
 }
 

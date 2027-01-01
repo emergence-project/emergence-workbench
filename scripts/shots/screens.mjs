@@ -261,8 +261,9 @@ export const DEFAULT_SCREENS = [
   ['agent-origin-feedback', '#/agent/{appchat}', '연 곳 열기', '이 대화 칸 버튼'],
   // 노트를 고치고 끝난 대화와 바뀐 곳 패널 (#232). 오른쪽 사이드바 머리줄의 변경사항 단추를 눌러 연다 (11/23, 11/29 머리줄)
   ['agent-changes', '#/agent/{done}', '바뀐 곳', '변경사항 칸 버튼'],
-  // 마지막 검토자까지 푼 검토 칸 (12/31): 「검토하기」가 잠긴다 (Codex가 깔린 것으로 바꾼다, shots.mjs)
-  ['agent-review-none', '#/agent/{done}', '[data-ui="검토하기"]:disabled', ['변경사항 칸 버튼', '[data-ui="검토자 고르기"] input:checked']],
+  // 레일의 검토 칸 (2027-01-01 사용자 결정, 그 전에는 변경사항 맨 아래)과, 마지막 검토자까지 풀어 「검토하기」가 잠긴 모습 (12/31). Codex가 깔린 것으로 바꾼다 (shots.mjs)
+  ['agent-review-pane', '#/agent/{done}', '[data-ui="검토 칸"] [data-ui="검토하기"]', '검토 칸 버튼'],
+  ['agent-review-none', '#/agent/{done}', '[data-ui="검토하기"]:disabled', ['검토 칸 버튼','[data-ui="검토자 고르기"] input:checked']],
   // 덮어쓴 파일 (12/26): 앱이 남긴 사본 둘(write-copies.mjs)과 하나를 복원한 뒤(되돌리기 알림 · 「복원 전」 줄)
   ['agent-overwritten', '#/agent/{done}', '덮어쓴 파일', '변경사항 칸 버튼'],
   ['agent-overwritten-restored', '#/agent/{done}', '덮어쓴 파일', ['변경사항 칸 버튼', '[data-ui="덮어쓴 파일 줄"]:nth-of-type(2) [data-ui="덮어쓴 파일 복원"]']],
@@ -296,10 +297,12 @@ export const DEFAULT_SCREENS = [
   ['agent-mockup-select', '#/agent/{appchat}', '고른 글 메뉴', ['[data-ui="시안"] .ac-mockup-pic']],
   // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾸고, 머리줄의 「열린 터미널」 목록을 편 모습 (11/19 B1, 12/27부터 레일 · 목록)
   // 셸이 끝난 빈 터미널 (12/28): 새 창에서 터미널을 열고 shots.mjs가 exit를 친다. 가운데 「>_」가 선으로 보여야 한다. 셸을 끝내므로 agent-terminal보다 앞에 둔다
-  ['agent-terminal-ended', '#/agent/{done}', '터미널 칸', '터미널 버튼'],
+  ['agent-terminal-ended','#/agent/{done}', '터미널 칸', '터미널 버튼'],
   ['agent-terminal', '#/agent/{done}', '터미널 칸', ['터미널 버튼', '열린 터미널']],
+  // 대화가 넣은 명령이 끝나 결과를 읽은 모습: 대화의 「결과」를 펼치고, 터미널 머리줄에 「결과 보냄」 (1/1, terminal-result.mjs). 셸을 지어내므로 진짜 셸을 찍는 두 화면 뒤에 둔다
+  ['agent-terminal-result', '#/agent/{done}', '터미널 결과 보내기', ['터미널 버튼', '터미널 결과 펼치기']],
   // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
-  // 앞 화면(agent-terminal)과 주소가 같아 터미널 칸이 남으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
+  // 앞의 터미널 화면들과 주소가 같아 터미널 칸이 남을 수 있으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
   ['agent-review', '#/agent/{done}', '검토 카드', '이 대화 칸 버튼'],
   // 답한 계획 · 허락 카드 (12/1 「카드 통일」 가-2a): 카드 틀의 접힌 한 줄(.is-line). 끝난 대화 위쪽의 답한 카드가 보이게 내린다 (shots.mjs)
   ['agent-ask-done', '#/agent/{done}', '.ac-card.done'],
@@ -1162,7 +1165,9 @@ export const PHONE_SCREENS = [
   // 폰에서는 격리를 켜지 못하고 이유를 본다 (명세 134)
   ['phone-app-box', '#/settings/agents/conversation', '앱 개발 격리'],
   ['phone-app-link-lost', '#/', '앱 연결 끊김 창'],
-  ['phone-app-link-page', '#/', '앱 연결 안내 쪽'],
+  ['phone-app-link-page', '#/', '폰 잠김 화면'],
+  ['phone-app-link-word', '#/', '폰 잠김 화면', '[data-word]'],
+  ['phone-app-link-finger', '#/', '지문 등록 시트'],
   // 환경의 폴더 (명세 138): 폰 폭에서 긴 경로와 범위 고르기
   ['phone-env-list', '#/settings/agents/environments', '환경 카드'],
   ['phone-env-project', '#/settings/agents/environments/project', '추가한 폴더'],

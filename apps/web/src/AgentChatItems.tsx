@@ -162,11 +162,24 @@ export function CutCommand({ it }: { it: Extract<ChatItem, { kind: 'interrupted'
   return <><ToolName tool={it.tool} /><span>{t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')} · <code>{it.command}</code></span></>
 }
 
+/** 앱이 대화를 깨운 알림 한 줄. 끝난 터미널 명령이면 「결과」로 그 출력의 끝부분을 펼친다 (도구 줄 StepLine과 같은 모양, 1/1 피드백 13:38) */
+function AutoLine({ it, when }: { it: Extract<ChatItem, { kind: 'user' }>; when: string }) {
+  const [open, setOpen] = useState(false)
+  const out = it.attach?.find((a) => a.kind === 'terminal')?.text
+  return <>
+    <li className="ac-note muted ac-auto" data-ui="자동 알림" title={`${when}\n${it.text}`}>
+      <span className="ac-auto-text">{it.text}</span>
+      {out && <TextButton sm className="ac-step-more" data-ui="터미널 결과 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{t('결과', 'Result')} {open ? '▾' : '›'}</TextButton>}
+    </li>
+    {out && open && <li><pre className="ac-step-log mono">{out}</pre></li>}
+  </>
+}
+
 export function ItemView({ chat, it, who, lastReview = false, docked, onError, onChanges, onRewind, onPass }: { chat: RowChat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; lastReview?: boolean; docked?: boolean; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
   const when = new Date(it.at).toLocaleString()
   switch (it.kind) {
     // 중앙을 저절로 깨운 알림은 옅은 한 줄 (11/19: 진행은 작업 현황에서 보고, 대화에는 짧게)
-    case 'user': return isWrongLine(it) ? <li className="ac-solved-line" data-ui="틀린 답" title={when}><span>{it.text}</span></li> : it.auto ? <li className="ac-note muted ac-auto" data-ui="자동 알림" title={`${when}\n${it.text}`}><span className="ac-auto-text">{it.text}</span></li> : it.relayed ? (
+    case 'user': return isWrongLine(it) ? <li className="ac-solved-line" data-ui="틀린 답" title={when}><span>{it.text}</span></li> : it.auto ? <AutoLine it={it} when={when} /> : it.relayed ? (
       // 중앙이 전한 말 (11/30 사용자 결정 시안 C-B-B 1절): 내 말풍선과 같은 부품을 왼쪽에, 머리 「중앙이 전함 · 시각」. 되돌리기는 없다
       <li className="ac-relayed" data-ui={it.from ? '다른 대화가 전함' : '중앙이 전함'} title={when}>
         <div className="ac-relay-head">{it.from ? <TalkHead from={it.from} at={it.at} /> : <>{t('중앙이 전함', 'Relayed by Central')} · {hm(it.at)}</>}</div>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import qrcode from 'qrcode-generator'
 import { phoneApi, type PhoneStatus } from './api'
 import { t } from './i18n'
+import { PhoneLinkList } from './PhoneLinks'
 import { Switch, SetRow } from './parts/SetRow'
 import { Button, TextButton } from './parts/Button'
 
@@ -47,7 +48,7 @@ export function PhoneSettings() {
     </div>
   )
 
-  return (
+  return (<>
     <div className="set-rows" data-ui="폰에서 보기">
       {/* 켜기 · 끄기 버튼 대신 스위치 (11/29 결정 안 A): 이름은 폰에서 보기, 켜짐이면 켠 스위치. 긴 설명은 소개 › 설정 › 폰에서 보기 */}
       <SetRow name={t('이 컴퓨터를 폰에서 열기', 'Open this computer on your phone')}
@@ -76,7 +77,8 @@ export function PhoneSettings() {
         <Qr text={`${st.url}${open}`} />
       </div>}
     </div>
-  )
+    <PhoneLinkList />
+  </>)
 }
 
 /** 주소의 QR 그림. 칸마다 점 하나, 둘레 4칸은 비워 둔다(카메라가 가장자리를 찾게) */
