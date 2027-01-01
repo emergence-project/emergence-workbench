@@ -2,6 +2,8 @@ import { SUBJECTS_CHANGED } from './SubjectPicker'
 import { subjectsApi, type SubjectCount } from './api/subjects'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { qk } from './queries'
 import { conceptsApi, knowledgeApi, topicKey, type ConceptMd, type ConceptRow, type ConceptSources, type KnowledgeInfo, type KnowledgeTopic, type LibraryInfo } from './api'
 import { ConceptEditor } from './ConceptEditor'
 import { Icon } from './icons'
@@ -41,7 +43,8 @@ import { EmptyBox } from './parts/Empty'
 import { NoteMarkdown } from './NoteMarkdown'
 import { NoteTitleInput } from './NoteToolbar'
 import { NewTopicDialog } from './StudyDialogs'
-import { studyChanged } from './studyData'
+import { studyChanged, useStudyKeeps } from './studyData'
+import { KeepBar } from './StudyKeep'
 import { reloadMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
 import { NoteHistoryBody, openBlockHistory, pickedFor, useNoteHistory } from './NoteHistory'
@@ -331,8 +334,10 @@ export function ConceptNoteView({ id, study, info, rid, project, side = 'inline'
   // 잠금 · 이름 바꾸기 · Finder · 지우기는 프로젝트 마크다운 노트와 같은 문서 도구 (명세 70, docTools.tsx)
   const [studying, setStudying] = useState(false)
   const toStudy: MoreItem = { label: t('공부 주제로 만들기', 'Make it a study topic'), ui: '공부 주제로 만들기', onClick: () => setStudying(true) }
+  // 에이전트가 지식에 넣으려고 마련한 노트 (명세 175 PR 4). 옮기면 서버가 그 줄을 닫으므로 다시 받는다
+  const keep = useStudyKeeps(!!study).find((x) => x.card.note?.id === id), client = useQueryClient()
   const tools = useDocTools({ rid: LIBRARY_RID, doc: note ? id : null, stamp: note?.hash, onSaved,
-    onChanged: () => { onChanged(); void reload() },
+    onChanged: () => { onChanged(); void reload(); if (keep) void client.invalidateQueries({ queryKey: qk.studyTalks }) },
     beforeRemove: edit.finishForDelete,
     onGone: () => (rid ? noteGone(rid, { k: 'concept', id }) : go(study ? { page: 'study', book: study } : { page: 'library' })),
     onBack: (doc) => go(rid ? { page: 'concept', rid, id: doc } : noteRoute(doc, study)) })
@@ -474,6 +479,7 @@ export function ConceptNoteView({ id, study, info, rid, project, side = 'inline'
           records={<ConceptRecordsPanel id={id} title={m.title} />} agent={<AgentPanel rid={LIBRARY_RID} onSaved={onSaved} />} /><SideResize edge="right" /></aside>}
         </div>
       </div>
+      {keep && <KeepBar keep={keep} disabled={busy || tools.busy || save === 'conflict'} onMove={tools.toKnowledge} onSaved={onSaved} />}
     </NoteScreen>
   )
 }
