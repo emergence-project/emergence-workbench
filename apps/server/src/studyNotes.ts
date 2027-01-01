@@ -5,7 +5,7 @@ import type { DocMovePlaces, DocMoveTo } from '@rw/core/contract/docs'
 import type { StudyKeepNote, StudyNoteAskBody, StudyNoteAsked } from '@rw/core/contract/studyCard'
 import type { ConceptIndex } from './conceptIndex.js'
 import { nameOwner } from './conceptNames.js'
-import { bodyHash, conceptMdExists, createConceptMd, originalOf, patchFrontmatter, readConceptMd, setReview, type ConceptMd } from './conceptNotes.js'
+import { bodyHash, conceptMdExists, createConceptMd, noteFile, originalOf, patchFrontmatter, readConceptMd, setReview, splitFrontmatter, type ConceptMd } from './conceptNotes.js'
 import { assertUnlocked } from './docs.js'
 import { changedMeanwhile } from './fileChanges.js'
 import { hashOf } from './fsutil.js'
@@ -104,12 +104,21 @@ export function readyNote(lib: string | undefined, index: ConceptIndex | null, {
   return out(startStudyNote(root, { study: topic, concept }, id, title).id, 'new')
 }
 
-/** 지식에 넣으려던 노트가 지금 어디에 있는가: study 아직 공부 노트 · kept 지식에 들어감 · gone 지웠거나 다른 곳으로 옮김. 사본은 반영하면 없어지므로 원래 노트의 글이 바뀌었는지 본다 */
+/**
+ * 지식에 넣으려던 노트가 지금 어디에 있는가. 사본은 반영하면 없어지므로 원래 노트의 글이 바뀌었는지 본다.
+ * - study: 아직 공부 노트다. 라이브러리나 파일, 머리말을 읽지 못해 모를 때도 이것이라 줄은 기다리는 그대로다.
+ * - kept: 사용자가 넣었다. 넣으면 늘 「확인함」이 적히므로(studyPlan · 사본의 반영) 그것이 있을 때만이다. 그 뒤에 글을 고쳤어도 넣은 것이다.
+ * - gone: 지웠거나 다른 곳으로 옮겼거나, 확인 없이 공부 노트가 아니게 됐다(주제를 지움, 넣은 뒤 확인함을 취소함).
+ */
 export function keepState(lib: string | undefined, { id, of }: StudyKeepNote): 'study' | 'kept' | 'gone' {
-  if (conceptMdExists(lib, id)) return readConceptMd(lib, id).meta.studyNote ? 'study' : 'kept'
-  if (!of || !conceptMdExists(lib, of.id)) return 'gone'
-  const own = readConceptMd(lib, of.id)
-  return own.checked === 'ok' && bodyHash(own.body) !== of.hash ? 'kept' : 'gone'
+  try {
+    if (!lib || !fs.existsSync(lib)) return 'study'
+    const at = conceptMdExists(lib, id) ? id : of?.id
+    if (!at || !conceptMdExists(lib, at)) return 'gone'
+    const { meta, checked, body } = readConceptMd(lib, at)
+    if (meta.studyNote || !Object.keys(splitFrontmatter(fs.readFileSync(noteFile(lib, at), 'utf8')).fm).length) return 'study'
+    return at === id ? (checked === 'none' ? 'gone' : 'kept') : checked === 'ok' && bodyHash(body) !== of!.hash ? 'kept' : 'gone'
+  } catch { return 'study' }
 }
 
 /** 옮기는 창에 더할 것: 지금 다듬는 공부, 돌아갈 수 있는 공부, 창을 연 때의 본문 */

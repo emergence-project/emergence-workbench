@@ -31,6 +31,11 @@ export function deviceName(agent: string | undefined): string {
   return [device, browser].filter(Boolean).join(' · ') || '?'
 }
 
+/** 지문 하나를 빼고, 그것을 가리키던 기기에서도 지운다 */
+const without = (passkeys: SavedPasskey[], links: Saved['links'], id: string): Pick<Saved, 'passkeys' | 'links'> => ({
+  passkeys: passkeys.filter((p) => p.id !== id), links: links.map(({ passkey, ...l }) => (passkey && passkey !== id ? { ...l, passkey } : l)),
+})
+
 export class PhoneKeys {
   private readonly file: string
   private data: Saved
@@ -80,15 +85,20 @@ export class PhoneKeys {
     try { this.save({ ...this.data, links: this.data.links.map((x) => (x.id === id ? { ...x, seen: this.iso() } : x)) }) } catch { /* 다음에 다시 */ }
   }
 
-  cut(id: string): boolean {
-    if (!this.data.links.some((l) => l.id === id)) return false
-    this.save({ ...this.data, links: this.data.links.filter((l) => l.id !== id) })
+  /** 연결을 끊는다. finger: 그 기기의 지문도 한 번에 제거한다 (하나만 되고 멈추지 않게) */
+  cut(id: string, finger = false): boolean {
+    const gone = this.data.links.find((l) => l.id === id)
+    if (!gone) return false
+    const key = finger ? gone.passkey : undefined, links = this.data.links.filter((l) => l.id !== id)
+    this.save(key ? { ...this.data, ...without(this.data.passkeys, links, key) } : { ...this.data, links })
     return true
   }
 
-  links(here?: string): PhoneLink[] {
+  /** live: 지금 화면이 이어진 기기들 */
+  links(here?: string, live?: ReadonlySet<string>): PhoneLink[] {
     return this.data.links.filter((l) => Date.parse(l.seen) + KEEP_MS > this.now())
-      .map(({ id, name, how, made, seen }) => ({ id, name, how, made, seen, ...(id === here && { here: true as const }) })).sort((a, b) => b.seen.localeCompare(a.seen))
+      
+      .map(({ id, name, how, made, seen, passkey }) => ({ id, name, how, made, seen, ...(id === here && { here: true as const }), ...(live?.has(id) && { live: true as const }), ...(passkey && { passkey }) })).sort((a, b) => b.seen.localeCompare(a.seen))
   }
   registered(id: string): boolean { return !!this.data.links.find((l) => l.id === id)?.passkey }
 
@@ -108,7 +118,7 @@ export class PhoneKeys {
   }
   removePasskey(id: string): boolean {
     if (!this.data.passkeys.some((p) => p.id === id)) return false
-    this.save({ ...this.data, passkeys: this.data.passkeys.filter((p) => p.id !== id), links: this.data.links.map(({ passkey, ...l }) => (passkey && passkey !== id ? { ...l, passkey } : l)) })
+    this.save({ ...this.data, ...without(this.data.passkeys, this.data.links, id) })
     return true
   }
 }

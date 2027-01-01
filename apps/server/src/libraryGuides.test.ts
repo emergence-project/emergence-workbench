@@ -7,6 +7,7 @@ import { LIBRARY_RID, subjectsYaml } from '@rw/core'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { buildApp } from './app.js'
+import { SCREEN } from './testPassword.js'
 
 type Card = Extract<ChatItem, { kind: 'guide' }>
 
@@ -31,7 +32,7 @@ describe('라이브러리의 인터뷰와 카드', () => {
     return id
   }
   const propose = (chat: string, file: string, edits: { old: string; new: string }[]) => post('/api/agent-central/guide/add', { chat, file, edits })
-  const answer = (chat: string, card: string, more: object = {}) => post(`/api/agent-chats/${chat}/guide-card`, { card, answer: 'approve', ...more })
+  const answer = (chat: string, card: string, more: object = {}) => app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/guide-card`, headers: SCREEN, payload: { card, answer: 'approve', ...more } })
   const cards = async (chat: string) => (await chatOf(chat)).items.filter((x): x is Card => x.kind === 'guide')
 
   beforeEach(() => {

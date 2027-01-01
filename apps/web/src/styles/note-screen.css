@@ -99,6 +99,8 @@ button.note-status-control:hover { background: var(--bg-hover); }
 /* ---------- 왼쪽 사이드바 S2: 바로 가기 · 주제 나무 · 자료 ---------- */
 .tree-topic.drop { border-radius: var(--r-sm); background: color-mix(in srgb, var(--primary) 10%, transparent); }
 .side-papers { margin-left: 14px; }
+/* 장은 원고 이름보다 한 단 안쪽 (2027-01-01 사용자가 되살림) */
+.nav.tree-part { padding-left: var(--sp-3); }
 
 /* 맨 아래 절 목차 (모양 B): 지금 절에 검은 세로 막대 */
 .side-toc.sec-toc { gap: 0; }

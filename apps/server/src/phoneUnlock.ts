@@ -12,7 +12,7 @@ import type { AppPassword } from './appPassword.js'
 import { parseBody, replies } from './contract.js'
 import { t } from './i18n.js'
 import { PhoneKeys } from './phoneKeys.js'
-import { fromScreen } from './routes/claudeAccounts.js'
+import { byUser, fromScreen } from './routes/claudeAccounts.js'
 import { WorkbenchError } from './workbench.js'
 
 const ASK_MS = 5 * 60_000
@@ -55,11 +55,16 @@ export interface PhoneUnlockDeps {
   /** 다시 켜도 같은 열쇠를 쓰고(KeyMode.keep) 열쇠 없는 요청을 막는가(required). 아니면 끊어도 다시 열리므로 여기의 일을 모두 쉰다 */
   required: boolean
   password: AppPassword
+  /** 다른 컴퓨터의 앱이 맞는 기기 열쇠를 붙여 보낸 요청인가 (serverRelay.ts) */
+  deviceOk: (headers: FastifyRequest['headers']) => boolean
   now?: () => number
 }
 
+/** 이어진 화면(eventSockets.ts)에서 쓰는 것: 끊은 기기의 것을 닫기, 지금 이어진 기기들 */
+export interface PhoneScreens { closePhone(id: string): void; phones(): ReadonlySet<string>; /** 화면이 닫힐 때 부른다 */ left: (id: string) => void }
+
 /** 문(appKey.ts)이 쓰는 것과, 문을 세운 뒤에 거는 라우트 */
-function makePhoneUnlock(d: PhoneUnlockDeps): { door: PhoneDoor; register(app: FastifyInstance, host: () => string | null, cut: (id: string) => void): void } {
+function makePhoneUnlock(d: PhoneUnlockDeps): { door: PhoneDoor; register(app: FastifyInstance, host: () => string | null, screens: PhoneScreens): void } {
   const keys = new PhoneKeys(d.configDir, d.key, d.now)
   const asks = makeAsks(d.now)
   const hasPassword = () => d.password.view().state === 'set'
@@ -76,21 +81,23 @@ function makePhoneUnlock(d: PhoneUnlockDeps): { door: PhoneDoor; register(app: F
     ways: (host) => ({ passkey: keys.passkeysOn((host ?? '').toLowerCase()).length > 0, password: hasPassword() }),
   }
 
-  const register = (app: FastifyInstance, host: () => string | null, cut: (id: string) => void): void => {
+  const register = (app: FastifyInstance, host: () => string | null, screens: PhoneScreens): void => {
+    screens.left = (id) => { door.saw(id) }
     /** 폰의 주소로 온 요청이어야 한다. 그 이름과 보낸 사람은 hostGuard.ts가 먼저 본다 */
     const here = (req: FastifyRequest): string => {
       const h = host()
       if (!d.required || !h || req.headers.host?.trim().toLowerCase() !== h) throw new WorkbenchError(404, t('폰의 주소에서만 됩니다', 'This works only at the phone address'))
       return h
     }
-    const screenOnly = (req: FastifyRequest): void => {
+    /** device: 다른 컴퓨터의 설정 화면에서 온 것도 받는다. 그 컴퓨터가 화면의 요청인지 먼저 보고(routes/phoneServer.ts) 기기 열쇠로 넘긴다 */
+    const screenOnly = (req: FastifyRequest, device = false): void => {
       if (!d.required) throw new WorkbenchError(404, t('이 앱은 폰마다의 열쇠를 쓰지 않습니다', 'This app does not use a key for each phone'))
-      if (!fromScreen(req)) throw new WorkbenchError(403, t('연결된 폰과 지문은 사용자가 설정 화면에서만 바꿉니다', 'Only the user changes connected phones and fingerprints, on the settings screen'))
+      if (!(device ? byUser(req, { device: d.deviceOk }) : fromScreen(req))) throw new WorkbenchError(403, t('연결된 폰과 지문은 사용자가 설정 화면에서만 바꿉니다', 'Only the user changes connected phones and fingerprints, on the settings screen'))
     }
     const links = (req: FastifyRequest): C.PhoneLinks => {
       if (!d.required) return { links: [], passkeys: [], offer: false }
       const me = door.of(req.headers)?.id
-      return { links: keys.links(me), passkeys: keys.passkeys(), offer: !!me && req.headers.host?.toLowerCase() === host() && hasPassword() && !keys.registered(me) && !keys.full() }
+      return { links: keys.links(me, screens.phones()), passkeys: keys.passkeys(), offer: !!me && req.headers.host?.toLowerCase() === host() && hasPassword() && !keys.registered(me) && !keys.full() }
     }
 
     // ---------- 잠김 화면: 열쇠 없이 부른다 ----------
@@ -131,13 +138,14 @@ function makePhoneUnlock(d: PhoneUnlockDeps): { door: PhoneDoor; register(app: F
     // ---------- 이어진 화면 ----------
     app.get('/api/phone/links', replies(C.PhoneLinks), async (req): Promise<C.PhoneLinks> => links(req))
     app.delete<{ Params: { id: string } }>('/api/phone/links/:id', replies(C.PhoneLinks), async (req): Promise<C.PhoneLinks> => {
-      screenOnly(req)
-      const view = links(req)
-      if (keys.cut(req.params.id)) cut(req.params.id)
-      return { ...view, links: view.links.filter((l) => l.id !== req.params.id) }
+      screenOnly(req, true)
+      const { finger } = parseBody(C.PhoneCut, req.body ?? {})
+      const { offer } = links(req)
+      if (keys.cut(req.params.id, finger)) screens.closePhone(req.params.id)
+      return { ...links(req), offer }
     })
     app.delete<{ Params: { id: string } }>('/api/phone/passkeys/:id', replies(C.PhoneLinks), async (req): Promise<C.PhoneLinks> => {
-      screenOnly(req)
+      screenOnly(req, true)
       keys.removePasskey(req.params.id)
       return links(req)
     })
@@ -173,7 +181,7 @@ function makePhoneUnlock(d: PhoneUnlockDeps): { door: PhoneDoor; register(app: F
 /** 앱 열쇠의 문을 세운다 (app.ts). 라우트보다 먼저 부르고, 돌려준 register는 폰의 주소를 안 뒤에 부른다 */
 export function registerKeys(app: FastifyInstance, o: { configDir: string; key?: string; port?: number; keyMode?: KeyMode }, password: AppPassword, deviceOk: (headers: FastifyRequest['headers']) => boolean): ReturnType<typeof makePhoneUnlock> {
   const port = o.port ?? 0
-  const unlock = makePhoneUnlock({ configDir: o.configDir, key: o.key ?? '', port, required: !!o.key && !!o.keyMode?.keep && o.keyMode.required, password })
+  const unlock = makePhoneUnlock({ configDir: o.configDir, key: o.key ?? '', port, required: !!o.key && !!o.keyMode?.keep && o.keyMode.required, password, deviceOk })
   if (o.key) registerKeyGate(app, o.key, port, deviceOk, o.keyMode, unlock.door)
   else {
     app.post(PAGE_PATH, replies(C.AppPageKey), async () => ({}))

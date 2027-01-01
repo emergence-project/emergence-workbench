@@ -57,8 +57,10 @@ export function registerProjectDocs(app: FastifyInstance, ctx: RouteContext): vo
 
     /** 지우기: 노트와 같은 휴지통에 15일. 되살리기는 notes/trash/:id/restore */
     part.delete<Rid & { Querystring: { file?: string } }>(URL, replies(C.TrashedNote), async (req): Promise<C.TrashedNote> => {
-      const gone = trashDoc(wbOf(req.params.rid), typeof req.query.file === 'string' ? req.query.file : '')
-      await changed(app, ctx, req.params.rid)
+      const { rid } = req.params, file = typeof req.query.file === 'string' ? req.query.file : ''
+      refuseWaiting(ctx, rid, file)
+      const gone = trashDoc(wbOf(rid), file)
+      await changed(app, ctx, rid)
       return gone
     })
 
@@ -92,8 +94,10 @@ export function registerProjectDocs(app: FastifyInstance, ctx: RouteContext): vo
     part.delete<Rid & { Querystring: { side?: string; name?: string } }>(`${URL}/folder`, replies(C.TrashedNote), async (req): Promise<C.TrashedNote> => {
       const side = C.DocSide.safeParse(req.query.side)
       if (!side.success) throw new WorkbenchError(400, t('어느 쪽의 폴더인지 알 수 없습니다', 'Which side the folder is on is unknown'))
-      const gone = trashFolder(wbOf(req.params.rid), side.data, req.query.name ?? '')
-      await changed(app, ctx, req.params.rid)
+      const { rid } = req.params, wb = wbOf(rid), name = req.query.name ?? ''
+      docsIn(wb, side.data, name).forEach((d) => refuseWaiting(ctx, rid, d.file))
+      const gone = trashFolder(wb, side.data, name)
+      await changed(app, ctx, rid)
       return gone
     })
   })
