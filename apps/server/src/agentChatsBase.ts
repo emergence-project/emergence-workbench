@@ -415,8 +415,10 @@ export abstract class AgentChatsBase {
   }
 
   protected counted(): Stored[] {
-    return [...this.chats.values()].filter((c) => (c.state === 'running' || c.state === 'waiting') && !this.unlimited(c) && !feedbackRests(c))
+    return [...this.chats.values()].filter((c) => (c.state === 'running' || c.state === 'waiting') && !this.joinShown(c) && !this.unlimited(c) && !feedbackRests(c))
   }
+  /** 차례는 돌지 않는데 「멈춤」을 누를 수 있게 도는 것으로만 보이는 대화 (agentChatsJoin.ts): 붙기를 기다리는 쉬던 대화, 기다려도 붙을 수 없는 대화 */
+  protected joinShown(c: Stored): boolean { return !!c.joinFrom || !!this.sessions.get(c.id)?.stuck }
 
   /** 차례를 시작한 때 (막 시작한 대화는 아직 덜 쓴 것으로 보고 appMemory.ts의 PER_CHAT_GB · CHAT_CPUS를 미리 뺀다) */
   protected readonly startedAt = new Map<string, number>()

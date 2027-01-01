@@ -112,8 +112,11 @@ export abstract class AgentChatsView extends AgentChatsRun {
     }
     return { running, background, command, tools }
   }
-  /** 도는 차례나 뒤에서 도는 계산이 있는 대화 수. 다시 켜도 이어지는 것까지 센다: 「쉬는 때」의 판단 (명세 162) */
-  workingNow(): number { return [...this.chats.values()].filter((c) => c.state === 'running' || (c.live && (c.tasks ?? 0) > 0)).length }
+  /**
+   * 도는 차례나 뒤에서 도는 계산이 있는 대화 수. 다시 켜도 이어지는 것까지 센다: 「쉬는 때」의 판단 (명세 162).
+   * 기다려도 붙을 수 없는 대화는 세지 않는다: 「멈춤」을 누를 때까지 끝나지 않아, 세면 저절로 다시 켜기를 끝없이 미룬다
+   */
+  workingNow(): number { return [...this.chats.values()].filter((c) => !this.sessions.get(c.id)?.stuck && ((c.state === 'running' && !this.joinShown(c)) || (c.live && (c.tasks ?? 0) > 0))).length }
 
   /** 대화마다 지금 도는 앱 도구와 시작한 때 */
   private readonly toolRuns = new Map<string, Set<{ at: number }>>()

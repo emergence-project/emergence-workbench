@@ -159,6 +159,8 @@ export interface Session {
   keeper?: { leave(): void; now(): Partial<Keep>; ack(n: number): void; rest(): void }; left?: true; renew?: () => void
   /** 다시 붙는 중 (agentChatsJoin.ts): 아직 붙지 않았다. 보낸 말은 붙은 뒤에 넘긴다. 부르면 붙기를 그만둔다 */
   joining?: () => void
+  /** 기다려도 붙을 수 없다: 「멈춤」을 누를 수 있게 도는 것으로 보일 뿐이라, 동시 실행 자리와 다시 켜기의 「일하는 대화」로 세지 않는다 */
+  stuck?: true
   /** 이번 차례에 넘긴 글과 주 에이전트의 마지막 글: 기록에 단 글의 답을 그 글을 읽은 차례에서만 고른다 (agentOriginAsks.ts) */
   given?: string[]; said?: string
 }

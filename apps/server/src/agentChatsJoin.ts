@@ -34,6 +34,9 @@ export abstract class AgentChatsJoin extends AgentChatsTurns {
   protected joinWait(c: Stored, keep: Keep, waiting: boolean, stuck?: Stuck): void {
     if (waiting) {
       delete keep.tries
+      keep.waitFrom ??= Date.now()
+      const s = this.sessions.get(c.id)
+      if (stuck && s && !s.stuck) { s.stuck = true; setImmediate(() => { if (!this.closing) this.next() }) } // 비운 자리에서 줄 선 대화를 시작한다
       if (!LIVE.has(c.state)) { c.joinFrom = c.state; c.state = 'running' } // 쉬던 대화에도 「멈춤」이 보이게
       const [ko, en] = stuck ? STUCK[stuck] : WAITING, line = { text: t(ko, en), ...(stuck && { warn: true as const }) }
       const it = this.waitLine(c)

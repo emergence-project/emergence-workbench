@@ -120,13 +120,6 @@ export abstract class AgentChatsRun extends AgentChatsJoin {
     }
     if (!again) turnStart()
     else since = again.since
-    /** 붙기를 기다리기 시작한 때. 기다린 시간은 한도에 세지 않는다: 계산은 시간 한도로 끊지 않는다 (명세 162), 세면 붙자마자 끊긴다 */
-    let waitFrom: number | undefined
-    const joinWait = (on: boolean, stuck?: Stuck) => {
-      if (on) waitFrom ??= Date.now()
-      else if (waitFrom !== undefined) since += Date.now() - waitFrom
-      this.joinWait(c, again!, on, stuck)
-    }
     /** 다시 붙은 뒤에 한도를 이어 센다 */
     const limitAgain = () => {
       if (!minutes || !LIVE.has(c.state)) return
@@ -384,7 +377,7 @@ export abstract class AgentChatsRun extends AgentChatsJoin {
       const keeper: RunInput['keeper'] = box && (again || box.on()) ? {
         root: box.root, guide: JSON.stringify(guide),
         ...(again && { attach: { id: again.id, from: again.n, ...(again.part && { part: again.part }), jobs: (c.jobs ?? []).filter((j) => j.state === 'running'), ...(again.state && { state: again.state }) } }),
-        save: () => this.write(c), ...(again && { waiting: joinWait }),
+        save: () => this.write(c), ...(again && { waiting: (on: boolean, stuck?: Stuck) => this.joinWait(c, again, on, stuck) }),
         opened: (k, shape, state, from = 0) => {
           attached = true
           delete session.joining
@@ -395,6 +388,8 @@ export abstract class AgentChatsRun extends AgentChatsJoin {
             ack: (n) => k.ack(n), rest: () => k.restBase(),
           }
           if (!again) { this.write(c); return }
+          // 붙기를 기다린 시간은 한도에 세지 않는다: 계산은 시간 한도로 끊지 않는다 (명세 162), 세면 붙자마자 끊긴다
+          if (again.waitFrom !== undefined) { since += Date.now() - again.waitFrom; delete again.waitFrom }
           this.joinDone(c)
           setTimeout(() => { if (c.keep === again && !session.left) { delete again.tries; this.write(c) } }, KEEP_STEADY_MS).unref()
           const change = changeOf(again.shape, shape, Date.parse(again.at))
