@@ -43,7 +43,7 @@ mcp: [rules, guide_propose]
   - 글은 같은 단의 다른 폴더로 끌거나 ⋯에서 옮깁니다. ⋯에서 이름을 바꾸고 지웁니다. 지운 글과 폴더는 휴지통에 15일 있습니다. 알림의 「되돌리기」로 바로 되돌립니다.
   - 폴더의 ⋯에서 폴더를 통째로 다른 단으로 옮깁니다. 그러면 그 안의 글을 고치는 법도 바뀝니다. 글 하나는 연 글의 ⋯에서 「지침으로 옮기기」나 「운영 문서로 옮기기」로 옮깁니다. 몇 번이든 오갈 수 있습니다.
   - 연구노트는 [노트 옮기기](#/about/knowledge/moving-notes)의 창에서 「운영 문서」를 골라 옮깁니다. 확인(✓)과 「나온 작업」은 없어지고, 창이 그것을 먼저 알립니다.
-  - 잠긴 글, 제안이 기다리는 글, 같은 이름의 파일이 있는 자리로는 옮기지 않고 까닭을 알립니다. 이 일들은 사용자만 하고, 에이전트의 요청은 거절합니다.
+  - 잠긴 글, 제안이 기다리는 글, 같은 이름의 파일이 있는 자리로는 옮기지 않고 까닭을 알립니다. 제안이 기다리는 글과 그 글이 든 폴더는 지우지도 않습니다. 이 일들은 사용자만 하고, 에이전트의 요청은 거절합니다.
 - 지침은 `AGENTS.md` · `CLAUDE.md`(늘 읽음)와 `workbench/rules/`의 규칙(필요할 때 읽음)입니다. 잠긴 것은 「잠김」으로 보입니다. 누르면 가운데 탭으로 엽니다.
 - 결정(`workbench/decisions/`)은 접은 채로 수를 보입니다. 펼치면 새것부터 다섯 개를 보이고, 나머지는 「n개 더 보기」로 폅니다. 뒤집힌 결정은 흐립니다. 누르면 본문을 펼칩니다.
 - 앱이 모은 글은 `STATUS.md`의 규칙 절(공통 규칙 포함)과 이 프로젝트의 대화가 받는 지침 전체입니다. 읽기만 하고, 누르면 펼칩니다.
@@ -125,7 +125,7 @@ mcp: [rules, guide_propose]
   - A document moves to another folder in the same column by dragging it or from ⋯, where it is also renamed or deleted. Deleted documents and folders stay in the trash for 15 days. "Undo" in the notice reverses it at once.
   - ⋯ on a folder moves the whole folder to the other column, which also changes how its documents are edited. A single document moves from ⋯ of the opened document, with "Move to guidance" or "Move to operating documents". It can go back and forth any number of times.
   - A research note moves here from the [Move note](#/about/knowledge/moving-notes) dialog, by picking "Operating documents". Its review ✓ and "From task" are lost, and the dialog says so first.
-  - A locked document, a document with a waiting suggestion, or a move onto a file with the same name is left as it is, with the reason. Only the user does these things. Requests from agents are refused.
+  - A locked document, a document with a waiting suggestion, or a move onto a file with the same name is left as it is, with the reason. A document with a waiting suggestion, and the folder it is in, is not deleted either. Only the user does these things. Requests from agents are refused.
 - Guidance is `AGENTS.md` and `CLAUDE.md` (always read) and the rules in `workbench/rules/` (read when needed). A locked one says "Locked". Clicking a row opens the file in a center tab.
 - Decisions (`workbench/decisions/`) start folded with their number. Unfolded, they show the newest five, and "Show n more" opens the rest. Reversed decisions are faded. Clicking one unfolds its text.
 - Text gathered by the app is the rule sections of `STATUS.md` (including the common rules) and the full guidance this project's conversations receive. It is read only and unfolds on click.

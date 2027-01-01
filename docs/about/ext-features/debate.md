@@ -30,7 +30,7 @@ was: [agents/debate]
 - **진행 방식 정하기**(12/29): 물음에 진행 방식을 적으면 사회자가 그 안에서 따릅니다.
 - **사회자의 답이 정해진 꼴이 아닐 때**(12/29): 한 번 다시 묻고, 또 아니면 바로 정리합니다.
 - **붙인 것**(12/29): 붙인 글과 올린 파일의 내용은 각자 답 · 사회자의 물음 · 그 답을 묻는 글에 모두 들어가고, 더 물을 때도 다시 들어갑니다. 긴 파일은 앞부분만 넣고 그렇다고 알립니다. 그림과 글을 뽑을 수 없는 파일은 참가자에게 「볼 수 없다」고 알립니다.
-- **멈추기와 한도**(12/29): 토론을 멈추면 묻고 있던 실행도 함께 끝납니다. 참가자의 답은 6분까지 기다리고, 넘으면 그 답만 오류로 두고 이어 갑니다. 빈 답, 쓰다가 거절로 끝난 답, 고른 모델을 적용하지 못한 답도 오류이고, 뒤의 물음과 정리에 들지 않습니다.
+- **멈추기와 한도**(12/29): 토론을 멈추면 묻고 있던 실행도 함께 끝납니다. 「이어 하기」는 멈춘 물음을 그대로 다시 묻습니다. 참가자의 답은 6분까지 기다리고, 넘으면 그 답만 오류로 두고 이어 갑니다. 빈 답, 쓰다가 거절로 끝난 답, 고른 모델을 적용하지 못한 답도 오류이고, 뒤의 물음과 정리에 들지 않습니다.
 - 지금 단계와, 답마다 판정 · 입장 바꿈이 보입니다.
 - **토론 설정**: 토론 대화의 오른쪽 레일 아래쪽, 다른 확장과 같은 자리의 토론 단추로 엽니다(12/29). 중앙에서는 그 자리의 「단체방 · 토론」 패널에 토론 기록이 있습니다(12/31). 사회자가 묻는 차례의 한도(0에서 4, 처음 2) · 참가자마다 모델과 노력 · 사회자를 고르고, 고른 값은 다음 토론에도 쓰입니다. 더 물으면 앞 정리를 맥락으로 각자 답부터 다시 돕니다.
 - **사회자와 같은 회사**(12/29): 사회자와 같은 회사의 모델이 참가하면 단계 띠와 토론 설정에 알립니다. 막지는 않습니다.
@@ -81,7 +81,7 @@ was: [agents/debate]
 - **Shaping the debate** (12/29): when the question says how to run it, the moderator follows that within these limits.
 - **When the moderator's reply is not in the set form** (12/29): it is asked once more, and if that fails too the debate goes straight to the summary.
 - **Attachments** (12/29): attached text and the contents of uploaded files go into the prompts for the answers, the moderator's questions and the replies, and again when the user asks more. A long file is cut to its beginning and marked as cut. Participants are told about images and files whose text cannot be read.
-- **Stopping and the time limit** (12/29): stopping a debate also ends the runs being asked. An answer is waited for up to 6 minutes; past that it becomes an error and the others go on. An empty answer, one that ends in a refusal halfway, and one whose chosen model could not be applied are errors too, and stay out of later questions and the summary.
+- **Stopping and the time limit** (12/29): stopping a debate also ends the runs being asked. "Continue" asks the stopped question again as it was. An answer is waited for up to 6 minutes; past that it becomes an error and the others go on. An empty answer, one that ends in a refusal halfway, and one whose chosen model could not be applied are errors too, and stay out of later questions and the summary.
 - The current step shows, and each answer shows its verdict and any change.
 - **Debate settings**: open them with the debate button in the lower part of the right rail of a debate, where other extensions have theirs (12/29). In Central, the Group room and debate panel at that place holds the debate log (12/31). Choose how many turns the moderator may ask (0 to 4; 2 at first), the model and effort per participant, and the moderator; the user's picks carry over to the next debate. Asking more starts again from the answers with the earlier summary as context.
 - **Same company as the moderator** (12/29): when a participant's model comes from the moderator's company, the strip and the settings say so. It is not blocked.
