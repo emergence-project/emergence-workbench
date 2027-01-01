@@ -23,6 +23,11 @@ const measure = (page, width, tabs) => page.evaluate(({ W, tabs }) => {
 /** 크기마다 재고 처음 크기로 되돌린다. tabs = 아래 탭이 있어야 하는 화면인가 */
 export async function phoneFit(page, { tabs = true } = {}) {
   const problems = []
+  // 단추를 누르러 내려간 화면은 아래 탭이 숨어 있다 (2027-01-02, phone/tabsAway.ts): 맨 위로 올리면 돌아와야 한다
+  if (tabs && !await page.locator('.ph-tabs').count()) {
+    await page.evaluate(() => { for (const el of document.querySelectorAll('*')) if (el.scrollTop > 0 && el.clientHeight >= innerHeight / 2) el.scrollTop = 0 })
+    await page.locator('.ph-tabs').waitFor({ timeout: 2000 }).catch(() => undefined) // 돌아오지 않으면 아래에서 「아래 탭이 없다」로 잡는다
+  }
   for (const size of SIZES) {
     if (size !== BASE) { await page.setViewportSize(size); await page.waitForTimeout(80) }
     for (const x of await measure(page, size.width, tabs)) problems.push(`${size.width}×${size.height} ${x}`)
