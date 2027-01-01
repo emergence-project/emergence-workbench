@@ -4,7 +4,7 @@ import type { ResearchListItem } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { memoTitle } from './memoTitle'
-import { Tile } from './MoveNote'
+import { Tile } from './MoveFrame'
 import { Button } from './parts/Button'
 import { cx } from './parts/cx'
 import { Dialog } from './parts/Dialog'
@@ -12,7 +12,8 @@ import { FindBox } from './parts/FindBox'
 import type { MemoPlace, useMemos } from './useMemos'
 
 /**
- * 「메모 옮기기」 창 (1/1 사용자 결정): 메모를 프로젝트의 기록이나 피드백 제안으로 옮긴다. 줄 모양은 노트 옮기기 창(MoveNote.tsx)과 같다.
+ * 「메모 옮기기」 창 (1/1 사용자 결정): 메모를 프로젝트의 기록이나 피드백 제안으로 옮긴다. 줄 모양은 노트를 옮기는 창의 틀(MoveFrame.tsx)과 같다.
+ * 메모에는 바뀌는 링크나 함께 옮기는 것이 없어, 두 칸인 그 틀 대신 사용자가 고른 시안대로 한 칸이다.
  * 무엇을 옮기는지는 useMemos의 moving이 안다: 홈 위젯과 메모 페이지가 이 창을 하나씩 둔다
  */
 export function MoveMemo({ memos }: { memos: ReturnType<typeof useMemos> }) {
