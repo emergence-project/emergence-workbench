@@ -2,9 +2,8 @@
  * 오른쪽 사이드바 「작업 현황」 · 「변경사항」 칸의 대화 종류별 내용 (11/30 사용자 결정, 시안 chat-screen 3절 안 C 「구조 통일」).
  * 모든 대화가 같은 세 칸(이 대화 · 작업 현황 · 변경사항)을 쓰고, 칸 안의 내용만 다르다:
  * - 작업 현황: 보통 대화는 내 차례 · 작업 목록 · 할 일 단계 · 승인한 계획 · 관련 대화 · 백그라운드(하위 에이전트 · 명령), 중앙은 내 차례와 작업 목록(CentralBoard), 토론은 단계와 판정
- * - 변경사항: 보통 대화는 고친 파일과 검토(AgentChats.tsx), 중앙은 하위 대화가 바꾼 것 모음
+ * - 변경사항: 보통 대화는 고친 파일과 검토(ChatPanes.tsx), 중앙은 하위 대화가 바꾼 것 모음
  */
-import { useState } from 'react'
 import { APP_RID, CENTRAL_RID, type Chat, type ChatItem } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -21,9 +20,7 @@ import { STAGE_NAME, debateStep, debateSteps, stageName } from './Debate'
 import { V_NAME, Who } from './CentralRoom'
 import { JobsSection } from './AgentJobs'
 import { CentralBoard } from './CentralChat'
-import { IconButton } from './parts/Button'
 import { Tag } from './parts/Tag'
-import { Sheet } from './phone/Sheet'
 import { jobActive } from './backgroundJobs'
 
 type Plan = Extract<ChatItem, { kind: 'ask' }>
@@ -105,17 +102,8 @@ export function KidChanges({ chat }: { chat: Chat }) {
   )
 }
 
-/** 작업 현황 칸의 몸: 세부 패널의 칸과, 자리가 없는 폭에서 여는 시트가 함께 쓴다 */
+/** 작업 현황 칸의 몸: 세부 패널의 칸과 대화의 도구(ChatTools.tsx)가 함께 쓴다 */
 export function WorkTab({ chat, onSaved }: { chat: Chat; onSaved(m: string): void }) {
   if (chat.rid === CENTRAL_RID) return <><CentralBoard titled={false} /><JobsSection chat={chat} onError={onSaved} /></>
   return chat.debate ? <DebateWorkPane chat={chat} /> : <ChatWorkPane chat={chat} onError={onSaved} />
-}
-/** 폰처럼 좁은 폭의 대화 머리 오른쪽 위: 작업 현황을 시트로 연다 (명세 133 C5). 중앙은 머리의 「작업 현황 n 남음」이 이미 연다 */
-export function WorkSheetButton({ chat, onSaved }: { chat: Chat; onSaved(m: string): void }) {
-  const [on, set] = useState(false), name = t('작업 현황', 'Work status')
-  if (chat.rid === CENTRAL_RID) return null
-  return <>
-    <IconButton sm data-ui="작업 현황 시트 버튼" data-tip={name} aria-label={name} aria-haspopup="dialog" onClick={() => set(true)}>{Icon.task}</IconButton>
-    {on && <Sheet head={name} ui="작업 현황 시트" onClose={() => set(false)}><div className="ac-work"><WorkTab chat={chat} onSaved={onSaved} /></div></Sheet>}
-  </>
 }
