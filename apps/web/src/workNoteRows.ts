@@ -103,15 +103,16 @@ export function looseAttach(s: WorkSaid): Attach {
   return { kind: 'selection', ref: t('작업 현황', 'Work status'), label: t(`정리 전 · ${clip(s.text.split('\n')[0] ?? '', 60)}`, `Not sorted · ${clip(s.text.split('\n')[0] ?? '', 60)}`).slice(0, 200), text: t(`아직 작업으로 정리하지 않은 사용자 말:\n${s.text}`, `User's message that is not sorted into a work item yet:\n${s.text}`).slice(0, 4000) }
 }
 
+/** 목록의 묶음: 사용자가 볼 것(내 차례 · 멈춤) → 진행 중 → 시작 전 → 정리 전 */
+export type Part = 'watch' | 'run' | 'todo' | 'loose'
+export const partOf = (l: Pick<WorkLine, 'seat'>): Part => (l.seat === 'turn' || l.seat === 'stop' ? 'watch' : l.seat)
+
 /**
- * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「진행 중인 것은 직선으로 잇고, 진행 예정인 것은 들여쓰기로 "ㄴ"자로」 · 「"ㄴ"자는 한번만 쓰고, 예정 작업끼리는 다시 선으로」).
- * down = 다음 점으로 내려가는 직선, under = 들여 쓴 시작 전 작업, turn = 위의 시작한 작업에서 「ㄴ」자로 들어오는 첫 시작 전 작업,
- * pass = 들여 쓴 줄의 왼쪽으로 지나가는 선: 아래에 일하는 작업이 더 있다 (2027-01-01).
- * 위에 시작한 작업이 없으면 들이지 않고 점만 잇는다. more = 시작 전 작업 뒤에 접힌 나머지가 있다
+ * 줄마다 점에서 아래로 이어지는 선의 class (2027-01-01 사용자 승인 시안: 세로선은 위에서 아래로 잇고, 묶음이 바뀌는 곳에서만 작은 점으로 끊는다).
+ * down = 다음 점까지의 선, cut = 그 선이 끊는 점에서 멈춘다(이 줄 뒤에 끊는 점이 온다). bare = 점이 없는 줄(「나머지 n개 ›」): 뒤에 점이 더 없으면 선도 없다.
+ * 「ㄴ」자는 쓰지 않는다: 위 작업에 딸린 것에만 쓰기로 했고, 딸린 작업은 아직 없다
  */
-export function workSteps(shown: readonly Pick<WorkLine, 'group'>[], more: boolean): string[] {
-  const under = shown[0]?.group === 'on', last = shown.map((r) => r.group).lastIndexOf('todo'), below = last < shown.length - 1
-  return shown.map((r, i) => r.group !== 'todo'
-    ? (i < shown.length - 1 ? 'down' : '')
-    : [under && 'under', shown[i - 1]?.group === 'on' && 'turn', (i < last || more || (below && !under)) && 'down', under && below && 'pass'].filter(Boolean).join(' '))
+export function workSteps(rows: readonly { part: Part; bare?: boolean }[]): string[] {
+  const end = rows.map((r) => !r.bare).lastIndexOf(true)
+  return rows.map((r, i) => (i >= end ? '' : r.part === rows[i + 1]!.part ? 'down' : 'down cut'))
 }

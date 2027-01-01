@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { WorkBoard, WorkRow } from './api'
 import { Detail, Said, StaleWhy, WorkSection } from './WorkNote'
 import { workLines } from './workLines'
-import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, restLabel, staleFoot, staleLines, steppedOrder, turnFold, workAttach, workFold, workSteps, workGroups, workShown } from './workNoteRows'
+import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, restLabel, staleFoot, staleLines, steppedOrder, turnFold, workAttach, workFold, workSteps, workGroups, workShown, type Part } from './workNoteRows'
 
 const at = '2026-12-24T00:00:00.000Z', now = Date.parse(at) + 3 * 60_000
 const row = (id: string, more: Partial<WorkRow> = {}): WorkRow => ({ id, title: `작업 ${id}`, stage: 'todo', said: [], ...more })
@@ -51,14 +51,15 @@ describe('작업 목록 절', () => {
     const rows = [row('w1'), row('w2', { stage: 'doing' }), row('w3'), row('w4', { stage: 'doing' }), row('w5'), row('w6', { stage: 'done' })]
     const { open } = workGroups(lines(rows))
     const fold = workFold(open)
-    expect(fold.shown.map((r) => r.key)).toEqual(['w1', 'w2', 'w4'])
+    expect(fold.shown.map((r) => r.key)).toEqual(['w2', 'w4', 'w1'])
     expect(fold.rest.map((r) => r.key)).toEqual(['w3', 'w5'])
     const out = html(board({ rows }))
     expect(out.match(/data-ui="작업 설명 줄"/g)).toHaveLength(3)
     for (const x of ['작업 w1', '작업 w2', '작업 w4', '나머지 2개 ›', 'data-ui="작업 목록 나머지"']) expect(out).toContain(x)
     for (const x of ['작업 w3', '작업 w5', '작업 w6']) expect(out).not.toContain(x)
-    // 「나머지」는 시작 전 작업 바로 뒤, 일하는 작업 앞이다
-    expect(['작업 w1', '나머지 2개 ›', '작업 w2'].map((x) => out.indexOf(x))).toEqual(['작업 w1', '나머지 2개 ›', '작업 w2'].map((x) => out.indexOf(x)).sort((a, b) => a - b))
+    // 일하는 작업이 먼저고, 「나머지」는 시작 전 작업 바로 뒤다
+    const order = ['작업 w2', '작업 w4', '작업 w1', '나머지 2개 ›'].map((x) => out.indexOf(x))
+    expect(order).toEqual([...order].sort((a, b) => a - b))
     // 머리줄의 수는 끝나지 않은 작업 모두
     expect(out).toContain('작업 목록 <span class="muted">5</span>')
     // 접을 것이 없으면 「나머지」도 없다
@@ -67,7 +68,7 @@ describe('작업 목록 절', () => {
 
   it('「나머지 n개 ›」를 펼치면 끝나지 않은 작업이 모두 차례대로 보인다', () => {
     const open = lines([row('w1', { stage: 'doing' }), row('w2'), row('w3', { stage: 'doing' }), row('w4')])
-    expect(workFold(open, true).shown.map((r) => r.key)).toEqual(['w2', 'w4', 'w1', 'w3'])
+    expect(workFold(open, true).shown.map((r) => r.key)).toEqual(['w1', 'w3', 'w2', 'w4'])
     expect(workFold(open, true).rest.map((r) => r.key)).toEqual(['w4'])
     // 펼친 뒤에는 숨은 것이 없으므로 단추가 수를 말하지 않는다 (12/26 피드백 「펼쳐도 나머지 2개야」)
     expect(restLabel(false, '나머지 2개')).toBe('나머지 2개 ›')
@@ -86,27 +87,29 @@ describe('작업 목록 절', () => {
     expect(turnFold(turn.slice(0, 3))).toMatchObject({ more: 0, left: 0 })
   })
 
-  it('점을 직선으로 잇고, 시작 전 작업은 들여 쓴다. 「ㄴ」자로 들어오는 것은 첫 시작 전 작업뿐이다', () => {
-    const at = (...x: ('on' | 'todo')[]) => x.map((group) => ({ group }))
-    expect(workSteps(at('on', 'on', 'todo'), true)).toEqual(['down', 'down', 'under turn down'])
-    expect(workSteps(at('on', 'on'), false)).toEqual(['down', ''])
-    expect(workSteps(at('on', 'todo', 'todo'), false)).toEqual(['down', 'under turn down', 'under'])
-    // 진행 중인 작업이 없으면 들이지 않고 점만 잇는다
-    expect(workSteps(at('todo', 'todo'), false)).toEqual(['down', ''])
-    expect(workSteps(at('todo'), true)).toEqual(['down'])
-    // 시작 전 작업 아래에 일하는 작업이 오면 선이 이어진다: 들여 쓴 줄은 그 왼쪽으로 지나가고, 들이지 않은 줄은 곧게 내려간다
-    expect(workSteps(at('on', 'todo', 'on'), false)).toEqual(['down', 'under turn pass', ''])
-    expect(workSteps(at('on', 'todo', 'on'), true)).toEqual(['down', 'under turn down pass', ''])
-    expect(workSteps(at('todo', 'on', 'on'), false)).toEqual(['down', 'down', ''])
+  it('점을 세로선 하나로 잇고, 묶음이 바뀌는 곳에서만 끊는다 (2027-01-01 사용자 승인 시안)', () => {
+    const at = (...x: (Part | 'bare')[]) => x.map((p, i) => (p === 'bare' ? { part: x[i - 1] as Part, bare: true } : { part: p }))
+    expect(workSteps(at('watch', 'watch', 'run', 'todo', 'loose', 'loose'))).toEqual(['down', 'down cut', 'down cut', 'down cut', 'down', ''])
+    // 점이 없는 줄 옆으로 선이 지나가고, 그 뒤에 점이 없으면 앞의 점에서 끝난다
+    expect(workSteps(at('todo', 'bare', 'loose'))).toEqual(['down', 'down cut', ''])
+    expect(workSteps(at('run', 'todo', 'bare'))).toEqual(['down cut', '', ''])
+    expect(workSteps(at('todo'))).toEqual([''])
+  })
+
+  it('끊는 점은 묶음 사이마다 하나다. 시작 전과 정리 전은 들이지 않고 글자로 알린다', () => {
+    const out = html(board({ rows: [row('w1', { stage: 'doing' }), row('w2'), row('w3')], loose: [{ at, text: '이것도 해 줘' }], stale: 1 }))
+    expect(out.match(/class="cb-cut"/g)).toHaveLength(2)
+    for (const x of ['시작 전<', '정리 전 · ']) expect(out).toContain(x)
+    expect(html(board({ rows: [row('w1')] }))).not.toContain('cb-cut')
   })
 
   it('작업이 둘 이상이면 줄을 끌어 차례를 정한다. 다른 컴퓨터의 대화는 읽기만 한다', () => {
     const rows = [row('w1'), row('w2')]
     expect(html(board({ rows }))).toContain('draggable="true"')
     expect(html(board({ rows, readonly: true }))).not.toContain('draggable')
-    // 시작 전 줄은 「시작 전」 글자 대신 ↑ · ↓ (12/26 사용자 결정). 하나뿐이거나 읽기만 하는 대화에는 없다
+    // 시작 전 줄은 「시작 전」 글자 뒤에 ↑ · ↓. 하나뿐이거나 읽기만 하는 대화에는 없다
     expect(html(board({ rows }))).toMatch(/data-ui="작업 설명 위로"/)
-    expect(html(board({ rows }))).not.toContain('시작 전</span>')
+    expect(html(board({ rows }))).toMatch(/시작 전<span class="cb-move"/)
     expect(html(board({ rows: [row('w0', { stage: 'doing' }), row('w1')] }))).not.toContain('작업 설명 위로')
     expect(html(board({ rows, readonly: true }))).not.toContain('작업 설명 위로')
     expect(html(board({ rows, readonly: true }))).toContain('시작 전</span>')
@@ -193,9 +196,9 @@ describe('작업 목록 절', () => {
   it('순위대로 놓고, 급한 작업은 제목을 굵게 · 나중은 옅게 한다. 보통과 순위가 없는 옛 목록은 그대로다', () => {
     const rows = [row('w1', { stage: 'doing', rank: 'later' }), row('w2', { stage: 'doing' }), row('w3', { stage: 'doing', rank: 'urgent' }), row('w4'), row('w5', { rank: 'urgent' }), row('w6', { stage: 'done', rank: 'urgent' })]
     const all = lines(rows)
-    expect(all.map((l) => l.key)).toEqual(['w5', 'w4', 'w3', 'w2', 'w1', 'w6'])
+    expect(all.map((l) => l.key)).toEqual(['w3', 'w2', 'w1', 'w5', 'w4', 'w6'])
     // 시작 전 작업은 여전히 하나만 보인다: 순위가 가장 높은 것
-    expect(workFold(workGroups(all).open).shown.map((l) => l.key)).toEqual(['w5', 'w3', 'w2', 'w1'])
+    expect(workFold(workGroups(all).open).shown.map((l) => l.key)).toEqual(['w3', 'w2', 'w1', 'w5'])
     const out = html(board({ rows }))
     expect(out.match(/class="cb-title urgent"/g)).toHaveLength(2)
     expect(out.match(/class="cb-title later"/g)).toHaveLength(1)

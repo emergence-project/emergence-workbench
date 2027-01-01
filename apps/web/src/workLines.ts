@@ -15,11 +15,12 @@ export interface LineChat { id: string; title: string; state: LineState; stage: 
 
 /**
  * 목록에서의 높이 (2027-01-01 사용자 결정 「에이전트가 명세대로 작업중이라 내가할게 없으면 목록에서 순위를 낮춰줘」):
+ * 내 차례와 멈춤보다는 아래이고, 시작 전보다는 위다 (같은 날 시안 카드의 사용자 말 「진행 중이 시작전보다는 위에 있어야하지 않아?」).
  * turn = 사용자의 답을 기다림, stop = 멈춰서 사용자가 볼 것, todo = 시작 전, run = 에이전트가 일하는 중이라 사용자가 할 것이 없음.
  * 보이는 자리일 뿐이다: 저장된 순위와 차례는 바꾸지 않는다. 앱이 아는 대화의 상태로만 정한다
  */
-export type Seat = 'turn' | 'stop' | 'todo' | 'run'
-const SEATS: Seat[] = ['turn', 'stop', 'todo', 'run']
+export type Seat = 'turn' | 'stop' | 'run' | 'todo'
+const SEATS: Seat[] = ['turn', 'stop', 'run', 'todo']
 
 export interface WorkLine {
   key: string
@@ -143,7 +144,7 @@ function ownCards(items: WorkLine[]): WorkLine[] {
 }
 
 /**
- * 작업 목록의 줄 모두. 내 차례 → 멈춤 → 시작 전 → 일하는 중 → 완료로 놓고(Seat), 그 안은 순위(급함 → 보통 → 나중)대로다 (2027-01-01 사용자 결정).
+ * 작업 목록의 줄 모두. 내 차례 → 멈춤 → 진행 중 → 시작 전 → 완료로 놓고(Seat), 그 안은 순위(급함 → 보통 → 나중)대로다 (2027-01-01 사용자 결정).
  * 같은 순위 안에서는 저장된 작업이 사용자가 정한 차례로 먼저 오고, 앱이 만든 줄(보통)은 그 뒤에 온다. turn = 이 대화 자신이 답을 기다리는 카드가 있다
  */
 export function workLines(b: ChatBoard, o: { who: Who; turn?: boolean; now?: number }): WorkLine[] {
