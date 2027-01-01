@@ -16,7 +16,10 @@
 .st-cap { display: block; font-size: var(--fs-xs); color: var(--text-3); }
 .st-check { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
 .st-check input { flex: none; margin: 3px 0 0; }
-.st-check > span { min-width: 0; overflow-wrap: anywhere; }
+.st-check > :is(span, div) { min-width: 0; overflow-wrap: anywhere; }
+.st-check > div { flex: 1; }
+/* 공부의 글 속 마크다운: 첫 덩어리는 칸의 첫 줄에 붙고, 목표와 목표 사이는 목록의 간격 그대로 */
+:is(.st-goal-list, .st-goals-peek, .st-about, .st-check, .st-ask-cue) .memo-text { margin-top: 0; min-width: 0; overflow-wrap: anywhere; }
 .st-at { margin-left: var(--sp-1); color: var(--text-3); }
 .st-none { color: var(--text-3); }
 
@@ -46,7 +49,10 @@
 .st-line:hover .icon-btn, .st-line:focus-within .icon-btn { opacity: 1; }
 input.st-plain { min-width: 0; height: 26px; padding: 0 var(--sp-1); border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; font: inherit; font-size: var(--fs-sm); color: var(--text); }
 input.st-plain:hover:not(:focus) { border-bottom-color: var(--line); }
-input.st-plain::placeholder { color: var(--text-3); }
+input.st-plain::placeholder, textarea.st-plain::placeholder { color: var(--text-3); }
+/* 학습 목표 · 할 일: 여러 줄(코드 블록 · 표)이면 글만큼 늘어난다 */
+textarea.st-plain { min-width: 0; width: 100%; min-height: 26px; box-sizing: border-box; padding: 2px var(--sp-1); border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; font: inherit; font-size: var(--fs-sm); line-height: 1.6; color: var(--text); resize: none; overflow: hidden; }
+textarea.st-plain:hover:not(:focus) { border-bottom-color: var(--line); }
 .st-read-name { min-width: 0; padding: 0 var(--sp-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 input.st-at-in { color: var(--text-2); }
 .st-more { align-self: flex-start; height: 24px; padding: 0 var(--sp-1); border-radius: var(--r-xs); font-size: var(--fs-xs); color: var(--text-3); }
@@ -233,6 +239,7 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-goal-list { margin: 0; padding-left: var(--sp-4); line-height: 1.7; }
 .st-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-1) 0; }
 .st-add > input { flex: 1 1 160px; min-width: 0; height: var(--input-h); box-sizing: border-box; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); font: inherit; font-size: var(--fs-sm); color: var(--text); }
+.st-add > textarea { flex: 1 1 160px; min-width: 0; min-height: var(--input-h); max-height: 240px; box-sizing: border-box; padding: 4px var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); font: inherit; font-size: var(--fs-sm); line-height: 1.6; color: var(--text); resize: none; }
 .st-add .rs-select { flex: 0 1 auto; min-width: 0; max-width: 200px; }
 
 .st-outs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 176px)); gap: var(--sp-3); }
@@ -255,7 +262,7 @@ button.st-tile-h:hover b { color: var(--text); }
 /* 읽을 것 · 할 일의 줄. 위의 칸(short)에서는 이름 한 줄, 쪽 · 절은 그 아래 */
 .st-item-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 32px; }
 .st-item-row > .st-check { flex: 1; }
-.st-item-row.on > .st-check > span, .st-item-row.on a { color: var(--text-3); }
+.st-item-row.on > .st-check > :is(span, div),.st-item-row.on a { color: var(--text-3); }
 .st-item-row em { flex: none; font-style: normal; font-size: var(--fs-xs); }
 .st-item-row.short { min-height: 0; }
 .st-item-row.short .st-check > span:not(.st-read) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

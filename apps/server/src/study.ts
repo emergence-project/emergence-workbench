@@ -4,7 +4,7 @@ import YAML from 'yaml'
 import type { ConceptRow } from '@rw/core/contract/concepts'
 import { StudyDue as DueSchema, StudyKind as KindSchema, StudyState as StateSchema, type NewStudyBookBody, type SaveStudyBookBody, type StudyAbout, type StudyBook, type StudyBookRow, type StudyCheckBody, type StudyDue, type StudyKind, type StudyRead, type StudyRef, type StudyState, type StudyStateBody } from '@rw/core/contract/study'
 import type { StudyBase, StudyDraft, StudyDraftRef, StudySaid } from '@rw/core/contract/studyCard'
-import { conceptBaseName, isConceptId, localDate, STUDY_ABOUT, STUDY_MAIN_REF } from '@rw/core'
+import { conceptBaseName, isConceptId, localDate, STUDY_ABOUT, STUDY_MAIN_REF, STUDY_TEXT_MAX } from '@rw/core'
 import { EMPTY_NOTE } from './conceptNotes.js'
 import { parseBib, type BibEntry } from './materials.js'
 import { hashOf, writeAtomic } from './fsutil.js'
@@ -200,12 +200,12 @@ type TodoIn = string | { text: string; done?: boolean }
 type ChapterIn = { title: string; group?: string; state: StudyState; goals?: string[]; read?: ReadIn[]; concepts: (string | { id: string; done?: boolean })[]; do?: TodoIn[]; was?: number }
 
 const badKey = (key: string) => new WorkbenchError(400, t(`bib 키가 아닙니다: ${key}`, `Not a bib key: ${key}`))
-const noEmpty = (xs: string[]) => xs.map((x) => x.trim().slice(0, 1000)).filter(Boolean)
+const noEmpty = (xs: string[]) => xs.map((x) => x.trim().slice(0, STUDY_TEXT_MAX)).filter(Boolean)
 const cleanAbout = (a: StudyAbout): StudyAbout => Object.fromEntries(STUDY_ABOUT.flatMap((k) => { const l = noEmpty(a[k] ?? []); return l.length ? [[k, l]] : [] }))
 function cleanReads(xs: ReadIn[]): RawRead[] {
   return some(xs.map((r) => { if (r.key !== undefined && !BIB_KEY.test(r.key.trim())) throw badKey(r.key); return readOf(r) }))
 }
-const cleanTodos = (xs: TodoIn[]): RawTodo[] => some(xs.map(todoOf)).map((d) => ({ ...d, text: d.text.slice(0, 300) }))
+const cleanTodos = (xs: TodoIn[]): RawTodo[] => some(xs.map(todoOf)).map((d) => ({ ...d, text: d.text.slice(0, STUDY_TEXT_MAX) }))
 function cleanTitle(v: string): string {
   const title = v.trim()
   if (!title || title.length > 200) throw new WorkbenchError(400, t('제목을 200자 이내로 적어 주세요', 'Write a title of up to 200 characters'))
@@ -221,7 +221,7 @@ function cleanChapters(xs: ChapterIn[]): { c: RawChapter; was?: number }[] {
     const seen = new Set<string>()
     const group = c.group?.trim().slice(0, 80)
     return { c: { title: c.title.trim().slice(0, 300), ...(group && { group }), state: c.state, days: [],
-      goals: (c.goals ?? []).map((g) => g.trim().slice(0, 300)).filter(Boolean),
+      goals: (c.goals ?? []).map((g) => g.trim().slice(0, STUDY_TEXT_MAX)).filter(Boolean),
       read: cleanReads(c.read ?? []),
       concepts: concepts.filter((x) => !seen.has(x.id) && !!seen.add(x.id)),
       do: cleanTodos(c.do ?? []) }, ...(was !== undefined && { was }) }

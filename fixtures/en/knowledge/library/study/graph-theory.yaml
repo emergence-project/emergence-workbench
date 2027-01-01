@@ -25,6 +25,18 @@ chapters:
     days: [2026-12-17, 2026-12-18]
     goals:
       - Define planar graphs and their embeddings
+      - |-
+        Check **planarity** with `networkx` ([docs](https://example.org/networkx))
+        ```python
+        ok, embedding = nx.check_planarity(G)
+        ```
+      - |-
+        Say which small graphs are planar and check with $$|E| \le 3|V| - 6$$
+
+        | Graph | Planar |
+        |---|---|
+        | $K_4$ | yes |
+        | $K_5$ | no |
     read:
       - key: doeStructurePlanar2004
         at: §1–2
