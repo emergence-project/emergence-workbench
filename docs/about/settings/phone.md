@@ -38,17 +38,17 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - 입력란은 쉬는 동안 한 줄(＋ · 글 · 보내기)입니다. 글 칸을 누르면 커지며 모델 등의 단추가 보이고, 비운 채 바깥을 누르면 한 줄로 돌아갑니다.
   - 「작업 현황」은 아래에서 올라오는 시트입니다. 허락 카드가 맨 위이고 그 자리에서 답합니다. 나머지는 이름이 붙은 상자로 나뉩니다. 거절할 이유를 적는 중이면 바깥을 눌러도 닫히지 않습니다.
 - **허락을 기다림**은 허락 카드가 열린 동안만 홈과 에이전트 탭의 맨 위에 보입니다. 앱 고치기 대화의 합치기 카드도 여기에 있고, 줄을 누르면 그 대화가 열립니다. 홈 탭의 수에는 앱의 일이 더해지지 않습니다(2027-01-02).
-- **홈**은 「허락을 기다림」 말고는 연구 · 지식 · 공부 · 프로젝트의 것만 모읍니다. 위에서부터 답할 것(카드 둘과 「모두 n」), 오늘(오늘 · 내일의 일정과 마감, 지난 마감), 메모, 소식입니다. 소식은 읽으면 빠집니다.
+- **홈**은 「허락을 기다림」 말고는 연구 · 지식 · 공부 · 프로젝트의 것만 모읍니다. 위에서부터 답할 것(짧은 줄 여섯까지와 「모두 n」. 나를 기다리며 멈춘 대화가 먼저이고 나머지는 새것부터, 일주일 넘은 것은 「일주일 넘은 것 n개」 한 줄, 2027-01-02), 오늘(오늘 · 내일의 일정과 마감, 지난 마감), 메모, 소식입니다. 소식은 읽으면 빠집니다.
 - 홈의 ⚙는 **관리**를 엽니다. 설정이 먼저이고, 그 아래 앱 수정(피드백 · [앱 문서](#/about/settings/app-docs) · 개발 현황)가 있습니다. 앱의 일을 기다리는 수는 관리 안에서만 옅게 보입니다. 피드백은 「답할 것 | 모두」로 보고, 새 피드백은 오른쪽 위 ＋로 씁니다.
 - **답할 것**은 모든 프로젝트에서 사용자를 기다리는 것을 카드로 모은 한 목록입니다: 답을 기다리는 대화가 맨 위이고(2027-01-01), 에이전트 질문 · 지시 결과 · 수정 검토, 지식 라이브러리의 에이전트 질문 · 지시, 그리고 맨 아래에 알림 종의 나머지 답할 것(라이브러리 점검 · 저장소 등)입니다. 대화와 맨 아래 카드는 누르면 처리하는 화면으로 갑니다. 글로 묻는 대화와 에이전트의 질문 · 지시는 「ㄴ 답하기」로 카드 안에서 답합니다(2027-01-01). 같은 곳 · 같은 종류가 4개부터 한 줄로 접힙니다([알림 종과 배너](#/about/f-common/notices)). 피드백 답은 관리 › 피드백에 같은 카드로 있습니다.
   - 글 없이 끝나는 답(승인 · 진행 · 중단)은 카드에서 바로 누릅니다. 보내는 동안 그 카드의 단추는 꺼집니다. 질문 · 재처리와 기록 · 작업은 카드를 눌러 시트에서 답합니다.
   - 결정을 묻는 피드백 답은 **질문 · 중단 · 진행** 셋(피드백 답의 종류 그대로), 작업은 **의견 보내기 · 승인**입니다. 의견 보내기는 카드 안 한 줄 입력란이고, 시트의 작업 카드와 같은 판단입니다. 카드의 다른 곳을 누르면 시트에서 보고서를 읽습니다.
   - 반영이 끝난 피드백과 완료 조건을 통과한 작업은 그 아래 옅은 **확인만** 줄로 하나씩 이어지고, 줄마다 승인합니다. 「확인만 모두 승인」은 확인 창 없이 한꺼번에 승인합니다. 「내가 확인」 조건이 남은 피드백은 여기에 들지 않고, 줄의 「내가 확인 n」을 눌러 조건을 보고 승인합니다(12/28).
-  - 「홈」 탭의 수는 결정 필요만 셉니다. 맥 상단바 알림 종의 답할 것 수에서 앱의 일(피드백 · 앱 문서 · 앱 고치기 대화 · 새 버전)을 뺀 수입니다([알림 종과 배너](#/about/f-common/notices)).
+  - 「홈」 탭의 수는 나를 기다리며 멈춘 대화만 셉니다(2027-01-02). 「모두 n」의 수는 맥 상단바 알림 종의 답할 것 수에서 앱의 일(피드백 · 앱 문서 · 앱 고치기 대화 · 새 버전)을 뺀 수입니다([알림 종과 배너](#/about/f-common/notices)).
 - **프로젝트** 탭은 프로젝트 목록(답할 것 수와 노트 상태 수) → 프로젝트 안(주제 · 기록 · 작업 · 대화) → 주제의 노트 목록이고, 노트를 누르면 읽기 화면으로 열립니다. 기록은 맥의 오른쪽 기록 칸과 같은 카드 목록이고, 폰에서는 그 위에 판단할 작업과 검토할 문서의 제목도 보입니다. 「고쳐서 승인」은 그 자리에서 창을 엽니다. 대화는 주 대화가 맨 위입니다. 폰의 노트 화면에는 수정 · 컴파일이 없고(본문도 눌러서 고쳐지지 않습니다), 코멘트는 남깁니다.
 - 폰 폭에서는 단추가 44px, 주된 단추가 48px, 보조 단추가 36px이고, 본문 글자는 16px, 가장 작은 글자는 12px입니다. 글의 「승인」 같은 결정 단추는 아래 탭 바로 위에 고정됩니다.
 - 아래에서 올라온 시트는 바깥 · × · 뒤로 가기 · Esc로 닫힙니다. 카드의 「질문」으로 열면 의견 종류가 질문으로 골라져 있습니다. 자동 처리를 켰으면 종류 없이 대화에 바로 묻습니다(12/23).
-- **에이전트** 탭은 답을 기다림 · 일하는 중 · 최근으로 묶은 대화 목록이고, 줄을 누르면 맥과 같은 대화가 이어집니다. 맨 아래의 「중앙」도 하던 중앙 대화를 엽니다. 새 대화는 ＋로 시작합니다. 앱 고치기 대화의 답할 것은 열린 허락 카드만 「허락을 기다림」에 보이고, 나머지는 관리 › 피드백에 있습니다.
+- **에이전트** 탭은 맨 위의 「중앙」과, 답을 기다림 · 일하는 중 · 최근으로 묶은 대화 목록입니다. 줄을 누르면 맥과 같은 대화가 이어지고, 「중앙」은 하던 중앙 대화를 엽니다. 일하는 대화에는 파란 점이 붙고, 일하는 앱 고치기 대화는 「앱 고치기 대화 n개」 한 줄로 묶입니다(2027-01-02). 새 대화는 ＋로 시작합니다. 앱 고치기 대화의 답할 것은 열린 허락 카드만 「허락을 기다림」에 보이고, 나머지는 관리 › 피드백에 있습니다.
 - **라이브러리** 탭은 지식 · 논문 · 작업물과 이어 보기, **공부** 탭은 공부 현황과 주제 목록입니다.
 - **＋ 메모**는 프로젝트 기록(메모 · 할 일 · 질문)을 남기고, 지금 보는 프로젝트가 먼저 골라져 있습니다(끝난 프로젝트여도). 탭의 첫 화면에서는 ＋로, 안쪽 화면에서는 ⋯의 「메모 남기기」로 엽니다. 프로젝트 화면의 ⋯에는 새 대화 · 할 일 더하기 · 질문하기도 있습니다. 저장하지 않고 닫은 메모는 다시 열면 적던 프로젝트 그대로 남아 있습니다.
 ### 목적
@@ -68,13 +68,11 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - 폰에는 앱의 열쇠를 주지 않습니다. 폰마다 다른 열쇠를 주고, 지문의 등록에는 앱 비밀번호를 묻습니다.
 - 바깥 인터넷에는 열지 않습니다. 서버는 맥 안 주소에서만 받고, Tailscale이 전한 요청 가운데 같은 계정에서 온 것만 받습니다.
 - 폰에서 보기는 여러 기기로 쓰기가 켜져 있을 때만 보입니다.
-- 「홈」 탭의 수는 연구에서 결정이 필요한 것만 셉니다. 앱 자체의 일은 하단바와 ⚙에 수로 보이지 않습니다.
+- 「홈」 탭의 수는 연구에서 나를 기다리며 멈춘 대화만 셉니다. 홈에서 접은 것도 지우지 않고 「모두」에 남깁니다. 앱 자체의 일은 하단바와 ⚙에 수로 보이지 않습니다.
 - 보내는 동안 카드의 답 단추는 꺼져, 한 번만 보냅니다.
 ### 결정
 - **Tailscale로 이 컴퓨터의 앱을 폰에서 연다.** (2026-10-31)
   - 출처: #337
-- **끝난 프로젝트에도 ＋ 메모를 쓰고, 카드 답은 한 번만 보낸다.** (2026-11-02)
-  - 출처: #360
 - **「내 차례」를 결정 필요 · 확인만 두 묶음으로 나누고, 확인만은 그 자리에서 승인한다. 수는 결정 필요만 센다.** (2026-11-23)
 - **「내 차례」에 지식 라이브러리의 에이전트 질문 · 지시를 맨 아래에 둔다.** (2026-11-27)
   - 출처: #759
@@ -98,6 +96,11 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - 다시 볼 때: 앱의 허락 카드가 홈의 앞자리를 자주 차지할 때, 대화에서 다른 탭으로 바로 가지 못해 불편할 때.
   - 출처: 사용자가 승인한 시안 「모두 진행」
   - 바꾼 것: 폰에서만, 「앱 자체의 일은 홈의 ⚙ 관리에 둔다」(2026-12-26)에 열린 허락 카드를 예외로 두고, 작업 목록의 세로선(2026-12-25 · 2027-01-01)을 상자로 바꿈
+- **홈의 답할 것은 카드 두 장 대신 짧은 줄로 보이고, 멈춘 대화를 먼저, 나머지는 새것부터 둔다. 홈 탭의 수는 멈춘 대화만 센다. 에이전트 탭은 「중앙」을 맨 위에 두고, 일하는 앱 고치기 대화를 한 줄로 보인다.** (2027-01-02)
+  - 까닭: 답할 것이 백 개를 넘자 첫 화면에는 둘만 보이고 수는 늘 99+라, 급한 것을 알 수 없었다. 「중앙」은 긴 「최근」의 아래에 있어 끝까지 내려야 닿았다.
+  - 다시 볼 때: 일주일 넘은 것을 열지 않아 중요한 답을 놓칠 때, 홈에서 바로 답하던 때보다 답하는 데 오래 걸릴 때.
+  - 출처: 사용자가 승인한 시안 「모두 진행」
+  - 바꾼 것: 홈에서만, 수가 결정 필요를 모두 세던 것(2026-11-23 · 2026-12-26), 종류 차례(2026-11-30), 카드 안에서 답하기(2027-01-01). 「모두」는 그대로다. 에이전트 탭에서 「중앙」이 맨 아래이던 것(2026-12-26)
 
 <!-- en -->
 - On your phone is a section of Settings › Use on several devices and shows only while Use on several devices is on.
@@ -123,17 +126,17 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - The input is one line at rest (＋ · text · send). Tapping the text makes it larger and shows the model and other buttons; tapping outside while it is empty makes it one line again.
   - "Work status" is a sheet from the bottom. Permission cards come first and are answered there; the rest is split into named boxes. While the user is typing why they decline, tapping outside does not close it.
 - **Waiting for permission** shows at the top of Home and the Agents tab only while a permission card is open. Merge cards of app-fix conversations are here too, and a row opens that conversation. App work is not added to the count on the Home tab (2027-01-02).
-- Apart from "Waiting for permission", **Home** gathers only research, knowledge, study and projects. From the top: what to answer (two cards and "All n"), today (events and deadlines of today and tomorrow, and overdue ones), memos and news. News leaves the list once read.
+- Apart from "Waiting for permission", **Home** gathers only research, knowledge, study and projects. From the top: what to answer (up to six short rows and "All n": conversations stopped waiting for the user first, then the newest; what is over a week old is one row, "Over a week old: n", 2027-01-02), today (events and deadlines of today and tomorrow, and overdue ones), memos and news. News leaves the list once read.
 - ⚙ on Home opens **Manage**. Settings come first, then Improve the app (feedback · [App docs](#/about/settings/app-docs) · dev status). Counts of app work show only inside Manage, faintly. Feedback has "To answer | All", and a new one is written with ＋ at the top right.
 - **To answer** is one list of cards for what waits for the user in all projects: conversations waiting for an answer come first (2027-01-01), then agent questions, instruction results and edit reviews, agent questions and instructions from the knowledge library, and at the bottom the bell's other things to answer (library checks, repositories and so on). A conversation card or a card at the bottom opens the screen where the user handles it. "Reply" answers a conversation that asks in text, and an agent's question or instruction, inside the card (2027-01-01). Four or more of the same kind in the same place fold into one row ([Notice bell and banners](#/about/f-common/notices)). Feedback answers are the same cards in Manage › Feedback.
   - Answers that need no text (Approve · Proceed · Stop) are pressed right on the card. While one is being sent, that card's buttons are off. Questions, returns, records and tasks are answered in a sheet opened from the card.
   - A feedback answer that asks for a decision has three buttons, **Question · Stop · Proceed** (the kinds of feedback answer as they are), and a task has **Send comment · Approve**. Send comment is a one-line input inside the card and is the same decision as the task card in the sheet. Clicking elsewhere on the card opens the report in the sheet.
   - Feedback that has shipped and tasks that passed their done conditions follow below as faint **Review only** rows, approved one by one. "Approve all review-only" approves them all at once without a confirm dialog. Feedback with "I check" conditions left is not part of that: tap "I check n" on its row, look at the conditions and approve it there (12/28).
-  - The count on the Home tab counts only what needs a decision. It is the number of things to answer in the Mac's notice bell without the app's own work (feedback · app docs · app-fix conversations · new versions) ([Notice bell and banners](#/about/f-common/notices)).
+  - The count on the Home tab counts only conversations stopped waiting for the user (2027-01-02). The count in "All n" is the number of things to answer in the Mac's notice bell without the app's own work (feedback · app docs · app-fix conversations · new versions) ([Notice bell and banners](#/about/f-common/notices)).
 - The **Projects** tab goes project list (counts to answer and note status counts) → inside a project (topics · records · tasks · conversations) → a topic's note list, and a note opens in the reading view. Records are the same list of cards as the Mac's right records panel. On the phone, the titles of tasks to decide and documents to review are above the cards. In that list, “Edit and approve” opens its dialog in place. In conversations the main conversation comes first. The phone's note screen has no edit or compile (tapping the text does not edit it either); comments still work.
 - At phone width buttons are 44px, main buttons 48px and secondary buttons 36px; body text is 16px and the smallest text 12px. Decision buttons such as Approve on a doc stay fixed right above the tabs.
 - A sheet from the bottom closes by tapping outside, ×, going back or Esc. Opened with a card's Question button, the kind of answer starts on Question. With auto handling on, the user asks right in the conversation without a kind (12/23).
-- The **Agents** tab lists conversations as Waiting for you · Working · Recent; a row continues the same conversation as on the Mac, and ＋ starts a new one. Central at the bottom also opens the current Central conversation. Of what to answer in app-fix conversations, only open permission cards show, in "Waiting for permission"; the rest is in Manage › Feedback.
+- The **Agents** tab has Central at the top, then conversations as Waiting for you · Working · Recent; a row continues the same conversation as on the Mac, Central opens the current Central conversation, and ＋ starts a new one. Working conversations have a blue dot, and working app-fix conversations are one row, "n app-fix conversations" (2027-01-02). Of what to answer in app-fix conversations, only open permission cards show, in "Waiting for permission"; the rest is in Manage › Feedback.
 - The **Library** tab has knowledge, papers and outputs with Continue, and the **Study** tab has the study overview and the list of topics.
 - **＋ Memo** leaves a project record (memo · to-do · question), with the project the user is looking at chosen first (even a finished one). It opens from ＋ on a tab's first screen and from "Write a memo" in ⋯ on an inner screen. ⋯ on a project screen also has New conversation, Add a to-do and Ask a question. A memo closed without saving is still there, with its project, when the sheet opens again.
 ### Purpose
@@ -153,13 +156,11 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - A phone never gets the app key. Each phone gets a different key, and registering a fingerprint asks for the app password.
 - It is never opened to the outside internet. The server listens only on the Mac's own address and accepts, of the requests Tailscale passes on, only those from the same account.
 - On your phone shows only while Use on several devices is on.
-- The count on the Home tab counts only decisions in research. The app's own work never shows as a count on the tabs or ⚙.
+- The count on the Home tab counts only research conversations stopped waiting for the user. What Home folds is not removed; it stays in "All". The app's own work never shows as a count on the tabs or ⚙.
 - A card's answer buttons are off while sending, so an answer is sent once.
 ### Decisions
 - **This computer's app opens on the phone through Tailscale.** (2026-10-31)
   - Source: #337
-- **＋ Memo works in finished projects too, and a card answer is sent only once.** (2026-11-02)
-  - Source: #360
 - **Your turn splits into needs a decision and review only, and review only is approved in place. The count counts only what needs a decision.** (2026-11-23)
 - **Agent questions and instructions from the knowledge library go at the bottom of Your turn.** (2026-11-27)
   - Source: #759
@@ -182,3 +183,8 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - Revisit when: the app's permission cards often take the front of Home, or not reaching another tab straight from a conversation gets in the way.
   - Source: mockup the user approved ("go ahead with all")
   - Replaces: on the phone only, open permission cards become an exception to "the app's own work goes to Manage behind ⚙ on Home" (2026-12-26), and the vertical line of the work list (2026-12-25, 2027-01-01) becomes boxes
+- **What to answer on Home is short rows instead of two cards: stopped conversations first, then the newest. The Home tab counts only stopped conversations. The Agents tab puts Central at the top and shows working app-fix conversations as one row.** (2027-01-02)
+  - Why: with over a hundred things to answer, the first screen showed two and the count was always 99+, so the user could not tell what was urgent. Central was below the long Recent list and took scrolling to the end.
+  - Revisit when: the user misses an important answer because they do not open what is over a week old, or answering takes longer than answering straight on Home did.
+  - Source: mockup the user approved ("go ahead with all")
+  - Replaces: on Home only, counting everything that needs a decision (2026-11-23, 2026-12-26), the order by kind (2026-11-30) and answering inside the card (2027-01-01); "All" stays as it was. On the Agents tab, Central at the bottom (2026-12-26)
