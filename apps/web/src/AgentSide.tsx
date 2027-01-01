@@ -34,9 +34,9 @@ export function GlobalAgentPanel({ except, seen, onSaved }: { except?: string; s
   const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(KEY, null, str))
   const setOpen = (v: string | null) => { setOpenState(v); store.set(KEY, v) }
   usePanelOpen(ANYWHERE, setOpenState)
-  const list = useChatList().data?.chats
+  const listed = useChatList().data, list = listed?.chats
   const central = list?.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
-  const current = open && open !== except && (!list || list.some((c) => c.id === open)) ? open : null
+  const current = open && open !== except && (!listed || !!listed.partial || listed.chats.some((c) => c.id === open)) ? open : null
   const centralHere = !!except && central?.id === except
   usePanelShows(ANYWHERE, current)
   const wide = (id: string) => (
@@ -97,10 +97,10 @@ function useSideTerminal(mode: RightMode, rid: string | null = CENTRAL_RID, clos
 
 /** 에이전트 화면에서 연 대화의 프로젝트 (중앙 · 대화를 고르지 않음은 중앙). 목록을 받는 중이면 null */
 function useChatRid(id: string | undefined): string | null {
-  const list = useChatList().data?.chats
+  const listed = useChatList().data
   if (!id || id === CENTRAL_PAGE) return CENTRAL_RID
-  if (!list) return null
-  return list.find((c) => c.id === id)?.rid ?? CENTRAL_RID
+  const rid = listed?.chats.find((c) => c.id === id)?.rid
+  return rid ?? (listed && !listed.partial ? CENTRAL_RID : null)
 }
 
 const INFO_AGENT: RightMode[] = ['info', 'agent']

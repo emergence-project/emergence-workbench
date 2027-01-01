@@ -21,6 +21,9 @@ function heir(rows: readonly ChatRow[], id: string | undefined): ChatRow | undef
   return c?.handedTo ? rows.find((x) => x.id === c.handedTo) : c
 }
 
+/** 보관한 대화를 아직 받지 못한 목록(partial)으로는 처음 받을 대화를 정할 수 없나: 노트를 만든 대화나 그것을 넘겨받은 대화가 아직 없다 */
+export const receiverUnsure = (rows: readonly ChatRow[], known: NoteChats): boolean => !!known.made && !heir(rows, known.made)
+
 /**
  * 처음 받을 대화 (사용자 결정): 노트를 만든 대화 → 없거나 지웠으면 그 노트의 댓글로 연 대화 → 주 대화 → 주 대화가 바쁘거나 아직 열지 않았으면 새 대화.
  * 만든 대화가 보관돼 있어도 주 대화가 받는다. why = 만든 대화가 아닌 까닭 한 줄

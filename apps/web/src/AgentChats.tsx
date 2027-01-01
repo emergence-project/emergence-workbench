@@ -414,9 +414,9 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   // 기록 · 수정 검토의 「대화 보기」가 이 패널에서 대화를 연다 (agentPanelOpen.ts)
   usePanelOpen(rid, setOpenState)
   // 이 프로젝트를 함께 보는 대화(scope.also)도 목록에 (명세 59): 그런 줄에는 「함께 봄」
-  const list = useChatList(rid, true).data?.chats, all = useChatList().data?.chats
+  const own = useChatList(rid, true).data, list = own?.chats, every = useChatList().data, all = every?.chats
   const mine = !!list?.some((c) => c.id === open), other = all?.find((c) => c.id === open)
-  const current = open && (mine || other || !list) ? open : null
+  const current = open && (mine || other || !own || own.partial || every?.partial) ? open : null
   // 다른 곳의 대화 (12/28 「다른 대화」 · 찾기): 이 프로젝트의 노트를 저절로 붙이거나 기록으로 남기지 않는다. 그 대화의 폴더에는 없는 파일이고, 기록은 그 대화의 프로젝트로 간다
   const foreign = !mine && !!other && other.rid !== CENTRAL_RID
   usePanelShows(rid, current)
