@@ -120,25 +120,21 @@ describe('알림 종: 답할 것과 소식을 구역으로 나눈다 (11/26 "답
   const list = (needs: number, newses: number) => [...Array.from({ length: needs }, (_, i) => need(i)), ...Array.from({ length: newses }, (_, i) => news(i))]
 
   it('답할 것이 아무리 많아도 소식이 처음부터 보인다', () => {
-    const page = sectionsOf(list(12, 4), { need: false, news: false })
+    const page = sectionsOf(list(12, 4), false)
     expect(page.need).toHaveLength(NEED_FIRST)
     expect(page.news.map((n) => n.text)).toEqual(['소식 0', '소식 1', '소식 2'])
-    expect([page.needRest, page.newsRest]).toEqual([12 - NEED_FIRST, 4 - NEWS_FIRST])
+    expect(page.newsRest).toBe(4 - NEWS_FIRST)
   })
-  it('구역마다 따로 편다', () => {
-    const page = sectionsOf(list(12, 4), { need: false, news: true })
-    expect([page.need.length, page.news.length, page.needRest, page.newsRest]).toEqual([NEED_FIRST, 4, 12 - NEED_FIRST, 0])
-    expect(sectionsOf(list(12, 4), { need: true, news: false }).need).toHaveLength(12)
+  it('소식만 그 자리에서 편다. 답할 것은 처음 몇 줄이고 나머지는 「내 차례」 화면에서 본다 (2027-01-01 시안 A)', () => {
+    const page = sectionsOf(list(12, 4), true)
+    expect([page.need.length, page.news.length, page.newsRest]).toEqual([NEED_FIRST, 4, 0])
   })
-  it('머리의 수와 더 보기의 수는 종의 수와 같은 셈: 한 줄이 여럿이면 그 수만큼', () => {
-    const page = sectionsOf([need(0, 10), ...list(6, 0).map((n, i) => ({ ...n, key: `m${i}` }))], { need: false, news: false })
-    expect(page.needCount).toBe(16)
-    // 보이는 다섯 줄 = 10 + 1 + 1 + 1 + 1, 남은 두 줄 = 2
-    expect(page.needRest).toBe(2)
+  it('머리의 수는 종의 수와 같은 셈이라 보이지 않는 줄도 든다: 한 줄이 여럿이면 그 수만큼', () => {
+    expect(sectionsOf([need(0, 10), ...list(6, 0).map((n, i) => ({ ...n, key: `m${i}` }))], false).needCount).toBe(16)
   })
   it('소식이 없으면 소식 구역이, 답할 것이 없으면 답할 것 구역이 비어 있다', () => {
-    expect(sectionsOf(list(3, 0), { need: false, news: false })).toMatchObject({ news: [], newsCount: 0, newsRest: 0, needRest: 0 })
-    expect(sectionsOf(list(0, 2), { need: false, news: false })).toMatchObject({ need: [], needCount: 0, newsCount: 2 })
+    expect(sectionsOf(list(3, 0), false)).toMatchObject({ news: [], newsCount: 0, newsRest: 0 })
+    expect(sectionsOf(list(0, 2), false)).toMatchObject({ need: [], needCount: 0, newsCount: 2 })
   })
 })
 
@@ -182,15 +178,15 @@ describe('막힌 자동 업데이트 (12/1 막힘 알림)', () => {
     const later = noticesOf({ stuck: { ...stuck, text: stuck.text.replace('2일째', '3일째') } }, now)
     expect(later[0]!.key).toBe(noticesOf({ stuck }, now)[0]!.key)
   })
-  it('답할 것 맨 위에 고정: 처음 막힌 때가 오래돼도 새 답할 것 · 때를 모르는 수보다 위라 「n개 더 보기」에 숨지 않는다 (12/1 사용자 결정)', () => {
+  it('답할 것 맨 위에 고정: 처음 막힌 때가 오래돼도 새 답할 것 · 때를 모르는 수보다 위라 처음 몇 줄에서 빠지지 않는다 (12/1 사용자 결정)', () => {
     const chats = Array.from({ length: NEED_FIRST + 2 }, (_, i) => chat(`ask${i}`, 'waiting', { updated: `2026-11-20T1${i}:00:00Z` }))
     const list = noticesOf({ stuck, chats, issues: { tasks: { p: 2 }, edits: {}, problems: {} } }, now)
     expect(list[0]).toMatchObject({ key: 'update-blocked:2026-11-18T09:00:00Z', pin: true })
     // 나머지 답할 것은 예전 차례 그대로: 새것이 위, 때를 모르는 것은 그 아래
     expect(list.slice(1).map((n) => n.key)).toEqual(noticesOf({ chats, issues: { tasks: { p: 2 }, edits: {}, problems: {} } }, now).map((n) => n.key))
-    const page = sectionsOf(list, { need: false, news: false })
+    const page = sectionsOf(list, false)
     expect(page.need[0]!.key).toBe('update-blocked:2026-11-18T09:00:00Z')
-    expect(page.needRest).toBeGreaterThan(0)
+    expect(page.needCount).toBeGreaterThan(page.need.length)
   })
 })
 

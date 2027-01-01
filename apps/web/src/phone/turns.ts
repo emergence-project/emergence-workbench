@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { needCount, useNotices, type Notice } from '../NoticeBell'
 import { APP_SELF } from '../noticeCounts'
 import { qk } from '../queries'
+import { recordKind } from '../recordsPanelHelpers'
 import { judgeOrder } from '../taskView'
 import { userTurnRecords, type FlatRecord } from '../workRecords'
 import { scanTasks } from '../projectQueries'
@@ -41,7 +42,40 @@ export const noticeTurns = (notices: Notice[]): TurnItem[] =>
 export const turnSum = (items: TurnItem[]): number =>
   items.reduce((sum, x) => sum + (isConfirm(x) ? 0 : x.kind === 'notice' ? x.notice.n ?? 1 : x.kind === 'flow' || x.kind === 'edits' ? x.n : 1), 0)
 
-/** 앱의 일인가: 피드백 · 앱 문서 · 앱 고치기 대화 · 새 버전. 폰의 앞자리(홈 · 하단바의 수)에는 두지 않고 관리에 둔다 (12/26 「앱을 위한 앱이 되면 안 됨」) */
+/** 그 항목의 곳: 프로젝트 id · LIBRARY_RID · APP_RID … (알림 종의 곳과 같은 값). 곳이 없는 것은 「전체」에서만 보인다 */
+export const turnPlace = (x: TurnItem): string | undefined => (x.kind === 'feedback' ? APP_RID : x.kind === 'notice' ? x.notice.place : x.rid)
+/** 「곳」 고르기: 차례가 있는 곳과 그 수, 많은 곳부터 (확인만 있는 곳은 0) */
+export function turnPlaces(items: TurnItem[]): { id: string; n: number }[] {
+  const by = new Map<string, number>()
+  for (const x of items) { const p = turnPlace(x); if (p) by.set(p, (by.get(p) ?? 0) + turnSum([x])) }
+  return [...by].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n)
+}
+
+/** 같은 곳 · 같은 종류가 이만큼이면 한 줄로 접는다 (2027-01-01 시안 A) */
+export const FOLD_FROM = 4
+/** 접힌 줄: 그 안의 항목과, 그것들이 뜻하는 답할 것의 수 */
+export interface TurnFold { kind: 'fold'; key: string; items: TurnItem[]; n: number }
+const isChat = (x: TurnItem) => x.kind === 'notice' && x.notice.kind === 'chat'
+/** 결정할 것의 차례: 멈춰 기다리는 대화가 맨 위, 그 아래는 종류 차례 (11/30의 「종류 차례」에 대화만 올림, 2027-01-01) */
+export const inOrder = (items: TurnItem[]): TurnItem[] => {
+  const decide = items.filter((x) => !isConfirm(x))
+  return [...decide.filter(isChat), ...TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g && !isChat(x)))]
+}
+const sort = (x: TurnItem) => (x.kind === 'notice' ? `${x.notice.kind}:${x.notice.part?.id ?? ''}` : x.kind === 'record' || x.kind === 'library' ? `${x.kind}:${recordKind(x.rec.entry)}` : x.kind)
+/** 많은 것만 접는다: 묶음 머리 없는 한 목록은 그대로이고(11/30), 접힌 줄은 그 묶음의 첫 항목 자리에 선다. 수의 합은 접기 전과 같다 */
+export function foldTurns(items: TurnItem[], from = FOLD_FROM): (TurnItem | TurnFold)[] {
+  const by = new Map<string, TurnItem[]>()
+  const keyOf = (x: TurnItem) => `${sort(x)}@${turnPlace(x) ?? ''}`
+  for (const x of items) by.set(keyOf(x), [...(by.get(keyOf(x)) ?? []), x])
+  return items.flatMap((x): (TurnItem | TurnFold)[] => {
+    const key = keyOf(x), group = by.get(key)!, n = turnSum(group)
+    // 수로만 아는 것(수정 검토 · 점검 · 저장소)은 한 항목이 여럿을 뜻한다. 앱 문서의 확인할 것처럼 글이 있는 항목은 글의 수로 센다
+    const many = group.length >= from || (group.length === 1 && n >= from && !(x.kind === 'notice' && x.notice.part))
+    return !many ? [x] : group[0] === x ? [{ kind: 'fold', key, items: group, n }] : []
+  })
+}
+
+/** 앱의 일인가:피드백 · 앱 문서 · 앱 고치기 대화 · 새 버전. 폰의 앞자리(홈 · 하단바의 수)에는 두지 않고 관리에 둔다 (12/26 「앱을 위한 앱이 되면 안 됨」) */
 export const isAppNotice = (n: Notice): boolean => n.kind === 'feedback' || n.place === APP_RID || n.place === APP_SELF
 const isApp = (x: TurnItem): boolean => x.kind === 'feedback' || (x.kind === 'notice' && isAppNotice(x.notice))
 /** 연구에서 답할 것: 폰의 홈과 하단바의 수 */
@@ -59,7 +93,7 @@ export const failedIn = (failed: TurnFailed, scope: TurnScope): string[] => (sco
 export const emptyTurns = (scope: TurnScope): string =>
   scope === 'research' ? t('지금 답할 것이 없습니다. 에이전트의 질문, 작업의 결과, 수정 검토가 오면 여기에 보입니다. 피드백의 답은 관리 › 피드백에 있습니다.', 'Nothing to answer right now. Agent questions, task results and edit reviews show up here. Feedback answers are in Manage › Feedback.')
     : scope === 'feedback' ? t('지금 답할 것이 없습니다. 피드백의 답, 에이전트 제안, 앱 개발 대화의 질문이 오면 여기에 보입니다.', 'Nothing to answer right now. Feedback answers, agent proposals and questions from app-fix conversations show up here.')
-      : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 작업의 결과, 수정 검토가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, task results and edit reviews show up here.')
+      : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 작업의 결과, 수정 검토, 앱 문서의 승인이 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, task results, edit reviews and app docs to approve show up here.')
 
 export function useTurns(): { items: TurnItem[]; /** 답할 것의 수: 알림 종의 수와 같은 셈 */ count: number; loading: boolean; projects: ResearchListItem[]; failed: TurnFailed } {
   const list = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() })

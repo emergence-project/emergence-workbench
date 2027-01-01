@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { outputsInboxApi, type OutputInbox, type OutputRow } from './api'
+import { OUTPUTS_PAGE } from './agentChatGroups'
 import { GlobalAgentPanel, InfoOrAgent } from './AgentSide'
 import { OutputCard } from './OutputsPage'
 import { OutputInfo } from './OutputInfo'
@@ -24,7 +25,7 @@ import { Button, TextButton } from './parts/Button'
 import { SideRow } from './parts/SideRow'
 
 /** 에이전트 화면의 받은편지함 주소: #/agent/outputs (중앙 'central'처럼 대화 id 자리에 둔다) */
-export const OUTPUTS_PAGE = 'outputs'
+export { OUTPUTS_PAGE }
 
 export function useOutputInbox() {
   return useQuery({ queryKey: qk.outputsInbox, queryFn: () => outputsInboxApi.list() })
