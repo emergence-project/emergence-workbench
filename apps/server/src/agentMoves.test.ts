@@ -227,6 +227,28 @@ describe('다른 저장소와 다른 노트', () => {
     expect(JSON.stringify(review.hunks)).toContain('Last one.')
   })
 
+  it('주제 폴더로 옮긴 노트의 검토와 제안은 지금 경로를 가리키고, key는 그대로다 (1/2 피드백)', async () => {
+    const doc = file('setup'), now = file('setup', 't'), key = `note:${A}:${doc}`
+    const hashNow = async () => (await app.inject({ url: `/api/researches/${A}/docs/body?doc=${encodeURIComponent(doc)}` })).json().hash
+    const write = async (old: string, text: string) => post('/api/agent-edits/write', { target: { kind: 'note', rid: A, file: doc }, baseHash: await hashNow(), edits: [{ old, new: text, reason: 'r' }], agent: 'claude-code' }, AGENT)
+    const list = async (url: string) => (await app.inject({ url })).json()
+    put(a, doc, 'Then [[Main lemma]].\n\nLast.\n')
+    g(a, '-c', 'user.name=Claude', '-c', 'user.email=claude@agents.emergence-workbench', 'commit', '-qam', 'agent text')
+    put(a, doc, 'Then [[Main lemma]].\n\nLast.\n\nMine.\n')
+    expect((await write('Last.', 'Last one.')).json().changes).toBe(1)
+    expect((await write('Mine.', 'Yours.')).json().suggested).toBe(1)
+    const at = (file: string) => ({ key, target: { kind: 'note', rid: A, file } })
+    expect(await list(`/api/agent-edits?scope=${A}`)).toMatchObject({ reviews: [at(doc)], suggestions: [at(doc)] })
+    // 기록(옛 경로)은 두고 폴더만 옮긴다: 이미 옮겨져 있던 노트와 같다. 목록의 캐시가 아직 옛 줄이어도 지금 경로다
+    fs.renameSync(path.join(a, 'workbench/notes/setup'), path.join(a, 'workbench/topics/t/setup'))
+    expect(await list(`/api/agent-edits?scope=${A}`)).toMatchObject({ reviews: [at(now)], suggestions: [at(now)] })
+    expect((await list(`/api/agent-edits/suggestions?scope=${A}`)).suggestions).toMatchObject([at(now)])
+    const { review } = await list(`/api/agent-edits/review?key=${encodeURIComponent(key)}`)
+    expect(review).toMatchObject(at(now))
+    // 지금 경로를 준 검토도 그대로 정한다
+    expect((await post('/api/agent-edits/review', { key, hash: review.hash, hunk: review.hunks[0].id, action: 'accept' })).json().review).toBeNull()
+  })
+
   const log = (root: string) => g(root, 'log', '-1', '--format=%an|%s')
   /** GitHub 자리의 저장소에 잇는다: 잇지 않은 저장소는 앱이 커밋하지 않는다 (pathsync.ts) */
   const online = () => { for (const root of [a, b]) { g(tmp, 'init', '-q', '--bare', '-b', 'main', `${root}.git`); g(root, 'remote', 'add', 'origin', `${root}.git`); g(root, 'push', '-q', '-u', 'origin', 'main') } }

@@ -46,7 +46,7 @@ was: [project/edits]
 - 노트들 아래에는 정본 후보가 있는 작업이 한 줄씩 있습니다. 펼치면 노트마다 [정본 후보 카드](#/about/knowledge/moving-notes)가 있고, 거기서 바로 답합니다. 후보가 없는 작업은 보이지 않습니다(12/29, 명세 156).
 - 여러 차례가 고친 문단은 마지막으로 고친 차례의 묶음에만 나옵니다. 사용자가 다시 고친 문단은 그 문단을 쓴 차례의 묶음에 그대로 남습니다. 앱 안 대화가 아닌 곳에서 온 수정은 「대화 밖의 수정」, 차례를 적기 전의 수정은 「이전 수정」 한 묶음입니다.
 - 오른쪽 사이드바의 「수정 검토」는 연 노트의 같은 제안을 같은 모양으로 보입니다([내 문단에 대한 제안](#/about/common/suggestions)). 기록과 에이전트 대화의 작은 검토는 묶음 머리에 대화 제목 · 차례 시각 · 제안 수 · 고친 까닭을 적습니다. 한 곳에서 승인하면 다른 곳에서도 사라집니다.
-- 노트 이름은 그 노트를 엽니다.
+- 노트 이름은 그 노트를 엽니다. 검토를 기다리는 사이 노트를 다른 주제 폴더로 옮겨도 검토는 남고, 화면과 에이전트가 받는 목록은 노트의 지금 경로를 줍니다.
 - 제안마다 버튼은 댓글 · 수정 · 거절 · 승인 차례입니다. 「댓글」로 왜 바꿨는지 묻거나 다시 고쳐 달라고 하면, 에이전트의 답이 이유 아래에 「ㄴ」로 이어집니다. 「거절」은 이 부분만 수정 전 글로 되돌립니다. 이미 쓴 고침의 「승인」은 파일을 바꾸지 않습니다. ↑ · ↓와 ⌘↵도 오른쪽 사이드바와 같습니다.
 - 「수정」을 누르거나 바뀐 문단을 두 번 누르면 그 문단이 제자리에서 편집기가 됩니다. 「저장하고 승인」이나 ⌘↵로 넣습니다. 원문 보기 · LaTeX 노트 · 개념노트의 정보는 문단 아래 입력란에서 고칩니다.
 - 「수정」과 「댓글」에 적던 글은 다른 변경사항을 승인하거나 다른 화면에 다녀와도 남습니다. 적는 사이 에이전트가 그 문단을 다시 바꾸면 그렇다는 말과 지금 글을 함께 보입니다. 그 변경사항이 이미 정해졌거나 어느 것인지 하나로 정해지지 않으면, 다른 곳에 붙이거나 지우지 않고 「적던 글이 남아 있습니다」로 보입니다. 그 글은 복사하거나 버립니다. 앱을 새로 열면 남지 않습니다.
@@ -122,7 +122,7 @@ was: [project/edits]
 - Under the notes, each task that has canon candidates is one line. Unfold it to see a [canon candidate card](#/about/knowledge/moving-notes) for each note and answer there. Tasks without candidates do not show (12/29, spec 156).
 - A paragraph that several turns changed appears only in the group of the last turn that changed it. A paragraph the user edited again stays in the group of the turn that wrote it. Changes that did not come from a conversation in the app are one group, "Edits from outside conversations". Changes from before the app recorded turns are one group, "Earlier edits".
 - "Edit review" in the right sidebar shows the same suggestions of the open note in the same look ([Suggestions on your paragraphs](#/about/common/suggestions)). The small reviews in the records and the agent conversations name the conversation, the time of the turn, the number of suggestions and why the agent changed it in the group header. Approving in one place removes it from the others.
-- A note name opens that note.
+- A note name opens that note. When a note moves to another topic folder while its review waits, the review stays, and the screen and the list that agents read give the note's current path.
 - The buttons of every suggestion are Comment, Edit, Reject and Approve, in this order. With "Comment" the user asks why it changed or asks for another change, and the agent's answer follows under the reason. "Reject" returns only this part to the text before the change. "Approve" on a change already in the note does not change the file. ↑, ↓ and ⌘↵ work as in the right sidebar.
 - "Edit", or a double-click on a changed paragraph, turns that paragraph into an editor in place. "Save and approve" or ⌘↵ puts the text in. In the source view, in LaTeX notes and for the info of a concept note, the user edits in a box under the paragraph.
 - Text being written in "Edit" and "Comment" stays when the user approves another change or visits another screen. If an agent changes that paragraph again meanwhile, the app says so and shows the current text. If the change was already decided, or the app cannot tell which one it was, the app does not attach the text elsewhere or delete it: it shows "Text you were writing … is kept", and the user copies or discards it. The text does not stay after the app is reopened.
