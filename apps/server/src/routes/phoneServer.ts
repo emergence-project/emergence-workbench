@@ -11,7 +11,14 @@ import { fromScreen } from './claudeAccounts.js'
 
 const whyNot = (e: unknown): string => e instanceof ServerUnreachable ? t('서버에 닿지 않습니다', 'The server is out of reach')
   : e instanceof ServerAnswered && [403, 404].includes(e.status) ? t('서버의 앱이 옛 버전입니다. 서버를 업데이트하세요', 'The app on the server is an old version. Update the server')
+  : e instanceof ServerAnswered && e.status === 401 ? t('이 컴퓨터가 가진 서버의 열쇠가 맞지 않습니다. 개인 저장소를 맞춘 뒤 다시 시도하세요', 'The server key on this computer does not match. Sync the personal repository and try again')
   : e instanceof Error ? e.message : String(e)
+
+/** 서버로 넘길 주소의 마지막 칸. 기기(16진수)와 지문(base64url)의 id 꼴만: 「..」 같은 글이 다른 길을 부르지 않게 */
+const part = (id: string): string => {
+  if (!/^[\w-]+$/.test(id)) throw new WorkbenchError(400, t('기기를 찾지 못했습니다', 'Device not found'))
+  return id
+}
 
 export function registerPhoneServer(app: FastifyInstance, opts: RelayOptions & { chatPlace?: { fetch?: typeof fetch } }): void {
   const ask = async (path: string, init?: { method: string; body: unknown }): Promise<C.ServerPhones> => {
@@ -30,7 +37,7 @@ export function registerPhoneServer(app: FastifyInstance, opts: RelayOptions & {
     try { return await ask('/api/phone/links') } catch (e) { return { server: cfg && { name: serverName(cfg), error: whyNot(e) } } }
   })
   app.delete<{ Params: { id: string } }>('/api/phone/server/links/:id', replies(C.ServerPhones), async (req): Promise<C.ServerPhones> =>
-    change(req, `/api/phone/links/${encodeURIComponent(req.params.id)}`, parseBody(C.PhoneCut, req.body ?? {})))
+    change(req, `/api/phone/links/${part(req.params.id)}`, parseBody(C.PhoneCut, req.body ?? {})))
   app.delete<{ Params: { id: string } }>('/api/phone/server/passkeys/:id', replies(C.ServerPhones), async (req): Promise<C.ServerPhones> =>
-    change(req, `/api/phone/passkeys/${encodeURIComponent(req.params.id)}`, {}))
+    change(req, `/api/phone/passkeys/${part(req.params.id)}`, {}))
 }

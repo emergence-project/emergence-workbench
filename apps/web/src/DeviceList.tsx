@@ -60,7 +60,7 @@ export function DeviceList() {
       {/* 칸 셋짜리 줄(setup-row)에 두면 글이 첫 칸(점 자리, 12px)에 들어가 한 글자씩 세로로 끊겼다 (11/27) */}
       {!d ? <p className={`setup-msg ${q.error ? 'error-text' : 'muted'}`}>{q.error ? t(`기기 목록을 읽지 못했습니다: ${q.error.message}`, `Could not read the device list: ${q.error.message}`) : t('읽는 중…', 'Reading…')}</p>
         : d.devices.map((x) => <DeviceRow key={x.name} d={x} phoneHere={phoneHere} differs={versionDiffers(x, me)} onUpdate={d.server && canUpdateNow(x, me) ? () => run.mutate(() => devicesApi.update(x.name)) : undefined} onLogout={d.server && !x.this && !x.logout ? () => logout(x) : undefined} onCancel={d.server && !x.this && x.logout ? () => run.mutate(() => devicesApi.cancelLogout(x.name)) : undefined} busy={run.isPending} />)}
-      {d && <PhoneDeviceRows me={me?.label ?? me?.name ?? t('이 컴퓨터', 'This computer')} />}
+      <PhoneDeviceRows me={me?.label ?? me?.name ?? t('이 컴퓨터', 'This computer')} />
     </div>
     {d && !d.shared && <p className="muted set-desc">{t('개인 저장소와 맞추지 않아 이 컴퓨터만 보입니다.', 'Only this computer: no personal repository is synced.')}</p>}
   </>)

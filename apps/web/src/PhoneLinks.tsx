@@ -40,6 +40,9 @@ export function phoneRows(v: PhoneLinks): PhoneRow[] {
   ]
 }
 
+/** 지문 없이(비밀번호로) 다시 연 폰은 지문이 전의 줄에 남는다: 같은 이름의 지문이 따로 있는가 */
+const twin = (v: PhoneLinks | undefined, r: PhoneRow): boolean => !r.passkey && !!v?.passkeys.some((p) => p.name === r.name)
+
 /** 이 화면을 폰의 열쇠로 열었는가: 그때 「이 기기」는 앱이 도는 컴퓨터가 아니라 이 폰이다 */
 export const usePhoneHere = (): boolean => usePhoneLinks().data?.links.some((l) => l.here) ?? false
 
@@ -51,9 +54,10 @@ export function PhoneDeviceRows({ me }: { /** 이 컴퓨터의 이름 */ me: str
   const server = far.data?.server
   const canFinger = useCanFinger()
   const [adding, setAdding] = useState(false)
-  const [cutting, setCutting] = useState<{ row: PhoneRow; run(finger: boolean): Promise<unknown> } | null>(null)
+  const [cutting, setCutting] = useState<{ row: PhoneRow; twin: boolean; run(finger: boolean): Promise<unknown> } | null>(null)
   const here = (f: Promise<PhoneLinks>) => f.then((v) => client.setQueryData(qk.phoneLinks, v))
-  const there = (f: Promise<ServerPhones>) => f.then((v) => client.setQueryData(qk.phoneServer, v))
+  // 답이 늦어 실패로 보여도 서버는 이미 끊었을 수 있다: 다시 읽는다
+  const there = (f: Promise<ServerPhones>) => f.then((v) => client.setQueryData(qk.phoneServer, v)).catch((e: unknown) => { void far.refetch(); throw e })
   const remove = async (name: string, run: () => Promise<unknown>) => {
     if (await askConfirm({
       title: t(`${phoneName(name)}의 지문을 제거할까요?`, `Remove the fingerprint of ${phoneName(name)}?`), ok: t('지문 제거', 'Remove fingerprint'), danger: true,
@@ -62,16 +66,16 @@ export function PhoneDeviceRows({ me }: { /** 이 컴퓨터의 이름 */ me: str
   }
   return (<>
     {mine && phoneRows(mine).map((r) => <PhoneDeviceRow key={r.key} row={r} at={me} onAdd={r.link?.here && mine.offer && canFinger ? () => setAdding(true) : undefined}
-      onCut={(l) => setCutting({ row: r, run: (finger) => here(phoneApi.cut(l.id, finger)) })} onRemove={(p) => void remove(r.name, () => here(phoneApi.removePasskey(p.id)))} />)}
+      onCut={(l) => setCutting({ row: r, twin: twin(mine, r), run: (finger) => here(phoneApi.cut(l.id, finger)) })} onRemove={(p) => void remove(r.name, () => here(phoneApi.removePasskey(p.id)))} />)}
     {server?.phones && phoneRows(server.phones).map((r) => <PhoneDeviceRow key={r.key} row={r} at={server.name}
-      onCut={(l) => setCutting({ row: r, run: (finger) => there(phoneApi.serverCut(l.id, finger)) })} onRemove={(p) => void remove(r.name, () => there(phoneApi.serverRemovePasskey(p.id)))} />)}
+      onCut={(l) => setCutting({ row: r, twin: twin(server.phones, r), run: (finger) => there(phoneApi.serverCut(l.id, finger)) })} onRemove={(p) => void remove(r.name, () => there(phoneApi.serverRemovePasskey(p.id)))} />)}
     {server?.error && <div className="setup-row dev-row off" data-ui="서버의 폰">
       <span className="g stopped" aria-hidden />
       <div className="setup-main"><div className="set-name">{t('서버의 폰', 'Phones on the server')}</div><div className="setup-desc">{t(`${server.name}에 이어진 폰을 볼 수 없습니다: ${server.error}`, `Cannot see the phones connected to ${server.name}: ${server.error}`)}</div></div>
       <div className="dev-acts"><Button data-ui="서버의 폰 다시 시도" disabled={far.isFetching} onClick={() => void far.refetch()}>{t('다시 시도', 'Try again')}</Button></div>
     </div>}
     {adding && <FingerForm onClose={() => setAdding(false)} />}
-    {cutting && <CutDialog row={cutting.row} run={cutting.run} onClose={() => setCutting(null)} />}
+    {cutting && <CutDialog row={cutting.row} twin={cutting.twin} run={cutting.run} onClose={() => setCutting(null)} />}
   </>)
 }
 
@@ -97,7 +101,7 @@ function PhoneDeviceRow({ row, at, onAdd, onCut, onRemove }: { row: PhoneRow; /*
 }
 
 /** 끊기 전에 한 번 묻는다. 잃어버린 폰은 지문까지 한 번에 제거한다 */
-function CutDialog({ row, run, onClose }: { row: PhoneRow; run(finger: boolean): Promise<unknown>; onClose(): void }) {
+function CutDialog({ row, twin, run, onClose }: { row: PhoneRow; twin: boolean; run(finger: boolean): Promise<unknown>; onClose(): void }) {
   const [finger, setFinger] = useState(false)
   const [busy, setBusy] = useState(false)
   const name = phoneName(row.name)
@@ -109,6 +113,7 @@ function CutDialog({ row, run, onClose }: { row: PhoneRow; run(finger: boolean):
     </>}>
       <p className="muted ask-hint">{finger ? t('그 기기는 바로 잠깁니다. 그 지문으로는 다시 열지 못합니다.', 'That device locks at once, and its fingerprint no longer opens the app.')
         : t('그 기기는 바로 잠깁니다. 지문이나 앱 비밀번호로 다시 열 수 있습니다.', 'That device locks at once. A fingerprint or the app password can open it again.')}</p>
+      {twin && <p className="muted ask-hint">{t('이름이 같은 다른 줄에 지문이 남아 있습니다. 폰을 잃어버렸으면 그 지문도 제거하세요.', 'Another row with the same name still has a fingerprint. If the phone is lost, remove that one too.')}</p>}
       {row.passkey && <label className="ph-cut"><input type="checkbox" checked={finger} onChange={(e) => setFinger(e.target.checked)} />{t('등록한 지문도 제거 (폰을 잃어버렸을 때)', 'Also remove its fingerprint (if the phone is lost)')}</label>}
     </Dialog>
   )

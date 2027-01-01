@@ -330,7 +330,7 @@ describe('잠김 화면', () => {
 describe('다른 컴퓨터에서 서버의 폰을 보고 끊기', () => {
   /** 서버(s)와, 그것을 서버로 정한 맥북(far). down이면 서버에 닿지 않는다 */
   async function pair() {
-    const at = temp(), here = temp(), url = ORIGIN, net = { down: false, old: false }
+    const at = temp(), here = temp(), url = ORIGIN, net = { down: false, old: false, stale: false }
     const { secret } = writeServerConfig(at, { machine: machineName(), url })
     writeServerConfig(here, { machine: 'example-mini', label: '서버 맥', url })
     const file = path.join(here, '_settings', 'server.yaml')
@@ -339,7 +339,7 @@ describe('다른 컴퓨터에서 서버의 폰을 보고 끊기', () => {
     const toServer: typeof fetch = async (to, init) => {
       if (net.down) throw new TypeError('fetch failed')
       if (net.old) return new Response(JSON.stringify({ error: 'Not Found' }), { status: 404 })
-      const r = await s.app.inject({ method: init?.method === 'DELETE' ? 'DELETE' : 'GET', url: String(to).slice(url.length), headers: { ...ME, ...Object.fromEntries(new Headers(init?.headers)) }, ...(typeof init?.body === 'string' && { payload: init.body }) })
+      const r = await s.app.inject({ method: init?.method === 'DELETE' ? 'DELETE' : 'GET', url: String(to).slice(url.length), headers: { ...ME, ...Object.fromEntries(new Headers(init?.headers)), ...(net.stale && { [DEVICE_KEY_HEADER]: 'x' }) }, ...(typeof init?.body === 'string' && { payload: init.body }) })
       return new Response(r.body, { status: r.statusCode })
     }
     const configDir = temp()
@@ -379,9 +379,13 @@ describe('다른 컴퓨터에서 서버의 폰을 보고 끊기', () => {
     const { far, net, seen } = await pair()
     net.old = true
     expect((await seen()).server).toEqual({ name: '서버 맥', error: expect.stringContaining('옛 버전') })
-    net.old = false; net.down = true
+    net.old = false; net.stale = true
+    expect((await seen()).server).toEqual({ name: '서버 맥', error: expect.stringContaining('열쇠가 맞지 않습니다') })
+    net.stale = false; net.down = true
     expect((await seen()).server).toEqual({ name: '서버 맥', error: expect.stringContaining('닿지 않습니다') })
     expect((await far.inject({ method: 'DELETE', url: '/api/phone/server/links/x', headers: SCREEN, payload: {} })).statusCode).toBe(502)
+    net.down = false
+    expect((await far.inject({ method: 'DELETE', url: '/api/phone/server/links/%2E%2E', headers: SCREEN, payload: {} })).statusCode).toBe(400)
   })
 
   it('서버를 정하지 않았거나 이 컴퓨터가 서버면 물을 곳이 없다', async () => {
@@ -396,6 +400,7 @@ describe('다른 컴퓨터에서 서버의 폰을 보고 끊기', () => {
     await s.byQr()
     const id = (await links(s)).links[0].id, by = (key: string) => ({ ...ME, ...contractHeader(), [DEVICE_KEY_HEADER]: key })
     expect((await s.app.inject({ method: 'DELETE', url: `/api/phone/links/${id}`, headers: by('0'.repeat(secret.length)), payload: {} })).statusCode).toBe(401)
+    expect((await s.app.inject({ method: 'DELETE', url: `/api/phone/links/${id}`, headers: { ...by(secret), 'x-rw-agent': 'claude' }, payload: {} })).statusCode).toBe(403)
     expect((await s.app.inject({ method: 'POST', url: '/api/phone/passkeys/options', headers: by(secret), payload: { [PASSWORD_FIELD]: TEST_PASSWORD } })).statusCode).toBe(403)
     expect((await links(s)).links).toHaveLength(1)
   })

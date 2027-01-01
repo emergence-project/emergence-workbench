@@ -12,7 +12,7 @@ import type { AppPassword } from './appPassword.js'
 import { parseBody, replies } from './contract.js'
 import { t } from './i18n.js'
 import { PhoneKeys } from './phoneKeys.js'
-import { fromScreen } from './routes/claudeAccounts.js'
+import { byUser, fromScreen } from './routes/claudeAccounts.js'
 import { WorkbenchError } from './workbench.js'
 
 const ASK_MS = 5 * 60_000
@@ -92,7 +92,7 @@ function makePhoneUnlock(d: PhoneUnlockDeps): { door: PhoneDoor; register(app: F
     /** device: 다른 컴퓨터의 설정 화면에서 온 것도 받는다. 그 컴퓨터가 화면의 요청인지 먼저 보고(routes/phoneServer.ts) 기기 열쇠로 넘긴다 */
     const screenOnly = (req: FastifyRequest, device = false): void => {
       if (!d.required) throw new WorkbenchError(404, t('이 앱은 폰마다의 열쇠를 쓰지 않습니다', 'This app does not use a key for each phone'))
-      if (!fromScreen(req) && !(device && d.deviceOk(req.headers))) throw new WorkbenchError(403, t('연결된 폰과 지문은 사용자가 설정 화면에서만 바꿉니다', 'Only the user changes connected phones and fingerprints, on the settings screen'))
+      if (!(device ? byUser(req, { device: d.deviceOk }) : fromScreen(req))) throw new WorkbenchError(403, t('연결된 폰과 지문은 사용자가 설정 화면에서만 바꿉니다', 'Only the user changes connected phones and fingerprints, on the settings screen'))
     }
     const links = (req: FastifyRequest): C.PhoneLinks => {
       if (!d.required) return { links: [], passkeys: [], offer: false }
