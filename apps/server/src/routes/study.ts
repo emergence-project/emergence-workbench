@@ -1,13 +1,15 @@
 import type { FastifyInstance } from 'fastify'
 import { LIBRARY_RID, sameNoteFile } from '@rw/core'
+import { FileSaved } from '@rw/core/contract/history'
 import { TrashedNote, TrashList } from '@rw/core/contract/research'
 import { DocOk } from '@rw/core/contract/docs'
 import * as C from '@rw/core/contract/study'
 import { ConceptCreated } from '@rw/core/contract/library'
 import * as P from '@rw/core/contract/studyProblems'
 import { parseBody, replies } from '../contract.js'
+import { savedState } from '../fileHistory.js'
 import { listNotes } from '../noteList.js'
-import { archiveStudy, checkStudy, createStudy, listStudy, listStudyTrash, readStudy, restoreStudy, saveStudy, setStudyState, trashStudy } from '../study.js'
+import { archiveStudy, checkStudy, createStudy, listStudy, listStudyTrash, readStudy, restoreStudy, saveStudy, setStudyState, studyFile, trashStudy } from '../study.js'
 import { createStudyCopy, seeOriginal } from '../studyCopy.js'
 import { createStudyNote } from '../studyNotes.js'
 import { addProblems, addTry, readProblems, removeProblem, removeSet, renameSet, saveProblem } from '../studyProblems.js'
@@ -53,6 +55,11 @@ export function registerStudy(app: FastifyInstance, ctx: RouteContext): void {
   app.get<{ Params: { id: string } }>('/api/library/study/:id', replies(C.StudyBook), async (req): Promise<C.StudyBook> => {
     await ctx.conceptIndex()?.ready()
     return read(req.params.id)
+  })
+  /** 저장본이 언제 · 누가 · 어느 커밋과 브랜치의 것인지 (병합 편집기) */
+  app.get<{ Params: { id: string } }>('/api/library/study/:id/saved', replies(FileSaved), async (req): Promise<FileSaved> => {
+    read(req.params.id) // 라이브러리와 주제가 있는지
+    return savedState(lib()!, studyFile(lib()!, req.params.id))
   })
   app.put<{ Params: { id: string } }>('/api/library/study/:id', replies(C.StudyBook), async (req): Promise<C.StudyBook> => {
     saveStudy(lib(), req.params.id, parseBody(C.SaveStudyBookBody, req.body))

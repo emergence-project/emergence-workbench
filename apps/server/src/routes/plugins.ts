@@ -25,6 +25,7 @@ export function registerPlugins(app: FastifyInstance, ctx: RouteContext): void {
         const saved = ctx.registry.pluginsSaved[m.id]
         return {
           id: m.id, name: m.name, summary: m.summary, stage: m.stage,
+          ...(m.risks && { risks: m.risks }), ...(m.setup && { setup: m.setup }),
           ...(m.rule && { rule: m.rule }),
           installed: pluginInstalled(m, states),
           ...(saved && { at: saved.at }),
@@ -47,6 +48,8 @@ export function registerPlugins(app: FastifyInstance, ctx: RouteContext): void {
   }
   app.get('/api/plugins', replies(C.PluginsView), async (): Promise<C.PluginsView> => view())
   app.put<{ Params: { id: string } }>('/api/plugins/:id', replies(C.PluginsView), async (req): Promise<C.PluginsView> => {
+    // 에이전트는 중앙의 설정 제안 카드로만 제안한다 (명세 139)
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('확장은 사용자가 화면에서만 켜고 끕니다', 'Only the user turns extensions on or off, on the screen'))
     const { installed } = parseBody(C.PluginBody, req.body)
     if (installed && later() && LATER_IN_PUBLIC.includes(req.params.id)) throw new WorkbenchError(403, t('추후 배포 예정인 기능이라 이 판에서는 켤 수 없습니다', 'This feature comes in a later release and cannot be turned on in this build'))
     const r = changePlugin(manifests(), ctx.registry.plugins, req.params.id, installed, new Date().toISOString())

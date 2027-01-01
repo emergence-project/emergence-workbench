@@ -5,13 +5,13 @@ import { Icon } from './icons'
  * 글 속 앱 안 링크 앞의 작은 기호 (12/2 피드백 19:13 "링크는 색이나 작은 아이콘을 두자. `…`이 코드와 헷갈려").
  * 기호는 갈 화면의 것(작업 화면 탭의 기호와 같게): 피드백 · 에이전트 대화 · 저장소 파일 · 원고 · 개념노트 · 문헌노트 · 지시 · 기록 · 흐름 · 그 밖의 앱 화면(→).
  */
-export type LinkMarkKind = 'feedback' | 'agent' | 'file' | 'manuscript' | 'concept' | 'paper' | 'task' | 'records' | 'flow' | 'screen'
+export type LinkMarkKind = 'feedback' | 'agent' | 'file' | 'manuscript' | 'concept' | 'paper' | 'task' | 'records' | 'flow' | 'study' | 'screen'
   /** 공부에서 다듬는 노트 (명세 175) */
   | 'draft'
 
 const MARK: Record<LinkMarkKind, ReactElement> = {
   feedback: Icon.feedback, agent: Icon.spark, file: Icon.pdf, manuscript: Icon.manuscript, concept: Icon.concept, paper: Icon.paper,
-  task: Icon.task, records: Icon.comment, flow: Icon.branch, screen: Icon.goto, draft: Icon.pencil,
+  task: Icon.task, records: Icon.comment, flow: Icon.branch, study: Icon.study, screen: Icon.goto, draft: Icon.pencil,
 }
 
 /**
@@ -21,7 +21,7 @@ const MARK: Record<LinkMarkKind, ReactElement> = {
  */
 export type LinkFamily = 'talk' | 'research' | 'work' | 'plain'
 const FAMILY: Record<LinkMarkKind, LinkFamily> = {
-  agent: 'talk', feedback: 'talk', file: 'research', manuscript: 'research', concept: 'research', paper: 'research',
+  agent: 'talk', feedback: 'talk', file: 'research', manuscript: 'research', concept: 'research', paper: 'research', study: 'research',
   task: 'work', records: 'work', flow: 'work', screen: 'plain', draft: 'plain',
 }
 export const linkFamily = (kind: LinkMarkKind): LinkFamily => FAMILY[kind]

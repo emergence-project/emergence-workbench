@@ -28,7 +28,7 @@ export function registerAppBox(app: FastifyInstance, ctx: RouteContext): void {
     if (!opts.key || !opts.keyMode?.keep || !opts.appRepo?.steps.canRestart() || !isService()) return t('앱이 등록된 서비스로 돌 때만 켤 수 있습니다', 'Available only when the app runs as the registered service')
     const box = ready()
     if (!box.ready) return t(`이 컴퓨터가 격리를 띄우지 못합니다: ${box.why ?? ''}`, `This computer cannot start the isolation: ${box.why ?? ''}`)
-    if (viaTailnet(req.headers.host) || req.headers['tailscale-user-login'] !== undefined) return t('앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 그 컴퓨터의 QR로만 다시 이을 수 있습니다', 'Turn it on at the computer the app runs on. This device then disconnects, and only the QR code on that computer links it again')
+    if (viaTailnet(req.headers.host) || req.headers['tailscale-user-login'] !== undefined) return t('앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 지문 · 앱 비밀번호 · 그 컴퓨터의 QR로 다시 잇습니다', 'Turn it on at the computer the app runs on. This device then disconnects, and a fingerprint, the app password or the QR code on that computer links it again')
     return undefined
   }
   function view(req: FastifyRequest): C.AppBoxView {

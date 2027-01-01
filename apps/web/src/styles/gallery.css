@@ -11,7 +11,7 @@
 .gallery-label { display: flex; gap: var(--sp-1); min-width: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); white-space: nowrap; }
 .gallery-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 시안 고르기 (GalleryPicker.tsx, 1/1 피드백): 위 줄은 제목 하나, 목록은 펼치거나 그림 왼쪽에 고정한다 */
-.gallery-pick { display: flex; min-width: 0; }
+.gallery-pick { display: flex; align-items: center; min-width: 0; }
 .gallery-head > .gallery-pick { flex: 0 1 auto; }
 .gallery-pick .pop-chip { min-width: 0; max-width: min(420px, 100%); }
 .gallery-pick .pop-chip-t { color: var(--text); font-weight: var(--fw-strong); }
@@ -47,7 +47,7 @@
 .gallery-nav.prev { left: var(--sp-2); }
 .gallery-nav.next { right: var(--sp-2); }
 /* 그림 옆에 둘 것(foot: 시안의 논의 · 지시)이 있으면 그림은 왼쪽, 그것은 오른쪽 칸 (11/23 피드백: 아래에 두면 큰 그림이 글칸을 덮었다) */
-.gallery-box.with-foot { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto minmax(0, 1fr); column-gap: var(--sp-3); }
+.gallery-box.with-foot { --side: 300px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) min(var(--gallery-side, var(--side)), 55%); grid-template-rows: auto minmax(0, 1fr); column-gap: var(--sp-3); }
 /* 오른쪽 칸 높이는 창에 묶는다: max-height만 두면 긴 대화가 줄을 늘려 창 밖으로 나갔다 (11/23 피드백). 대화만 스크롤하고 단추는 아래에 남는다 */
 .gallery-box.with-foot { height: var(--gallery-h); }
 .gallery-foot > .fbp-viewer-side { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -99,7 +99,14 @@
 .gallery-html iframe { display: block; border: 0; background: var(--paper); }
 .gallery-body .gallery-zoomed :is(.gallery-html, .gallery-pdf.fg-pv) { height: 100%; }
 /* 그림 + 대화 (PictureChat, 12/18): 오른쪽 칸은 그 에이전트 대화 그대로라 시안 지시 칸보다 넓다. 대화 줄만 스크롤하고 입력란은 아래에 남는다 */
-@media (min-width: 721px) { .gallery-box.with-foot:has(.pc-chat) { grid-template-columns: minmax(0, 1fr) 400px; } }
+.gallery-box.with-foot:has(.pc-chat) { --side: 400px; }
+/* 그림과 대화 사이의 경계를 끌어 폭을 바꾼다 (sideWidth.tsx) */
+.gallery-resize { grid-column: 2; grid-row: 1 / -1; right: auto; left: -3px; }
+/* 본문의 결정 단추: 대화 입력란 아래에 폭을 채워 (병합 편집기의 「저장」) */
+.gallery-act { flex: none; }
+.gallery-act > .decide-bar { padding: 0 var(--sp-3) var(--sp-3); border-top: 0; }
+.gallery-act .decide-in { flex-direction: column; align-items: stretch; gap: var(--sp-2); max-width: none; }
+.gallery-act .decide-acts > .btn { flex: 1; justify-content: center; }
 .gallery-foot:has(.pc-chat) { overflow: hidden; }
 .pc-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pc-chat .ac-items { padding: var(--sp-2) var(--sp-3); }

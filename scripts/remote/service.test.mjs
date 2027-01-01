@@ -350,15 +350,28 @@ describe('service.sh 백그라운드 실행기 (명세 162)', { skip: noZsh }, (
   }
   /** @param {string} root @param {string[]} args */
   const run = (root, ...args) => spawnSync('/bin/zsh', [path.join(root, 'app/scripts/service.sh'), ...args], { encoding: 'utf8', env: { HOME: root, PATH: '/usr/bin:/bin', LANG: 'ko_KR.UTF-8' } })
-  it('처음에는 꺼져 있고, on · off가 스위치 파일을 만들고 지운다', () => {
-    const { root, config } = place(), at = path.join(config, 'agent-keeper')
-    assert.match(run(root, 'keeper').stdout, /꺼짐/)
+  it('처음에는 꺼져 있고, on · off가 고른 것을 스위치 파일에 적는다', () => {
+    const { root, config } = place(), at = path.join(config, 'agent-keeper'), now = () => run(root, 'keeper', 'status').stdout.trim()
+    assert.equal(now(), '꺼짐')
     assert.equal(run(root, 'keeper', 'on').status, 0)
-    assert.ok(fs.existsSync(at))
-    assert.match(run(root, 'keeper', 'status').stdout, /켜짐/)
-    run(root, 'keeper', 'off')
-    assert.ok(!fs.existsSync(at))
+    assert.equal(fs.readFileSync(at, 'utf8'), 'on\n')
+    assert.equal(fs.statSync(at).mode & 0o077, 0)
+    assert.equal(now(), '켜짐')
+    assert.equal(run(root, 'keeper', 'off').status, 0)
+    assert.equal(fs.readFileSync(at, 'utf8'), 'off\n') // 지우지 않는다: 「끔을 고름」과 「고른 적 없음」을 가린다
+    assert.equal(now(), '꺼짐')
+    fs.writeFileSync(at, '') // 처음 방식으로 켠 파일
+    assert.equal(now(), '켜짐')
     assert.equal(run(root, 'keeper', 'wrong').status, 1)
+    fs.rmSync(at)
+    fs.mkdirSync(at) // 적을 수 없는 자리
+    assert.equal(run(root, 'keeper', 'on').status, 1)
+  })
+  it('고른 적 없는 컴퓨터의 처음 값이 앱과 같다', () => {
+    const app = /KEEPER_DEFAULT = (true|false)/.exec(fs.readFileSync(path.join(path.dirname(service), '../apps/server/src/agentKeeper.ts'), 'utf8'))?.[1]
+    const sh = /^KEEPER_FIRST=(on|off)$/m.exec(fs.readFileSync(service, 'utf8'))?.[1]
+    assert.ok(app && sh)
+    assert.equal(sh === 'on', app === 'true')
   })
   it('uninstall은 백그라운드 실행기만 끈다. 같은 번호를 쓰는 다른 프로그램은 그대로 둔다', async () => {
     const { root, config } = place(), js = path.join(root, 'keeper.mjs')

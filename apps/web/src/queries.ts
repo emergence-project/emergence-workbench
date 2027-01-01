@@ -164,6 +164,8 @@ export const qk = {
   devices: ['devices'] as const,
   /** 설정 › 고급 › 「여러 기기로 쓰기」 (12/2, multiDevice.ts) */
   multiDevice: ['multi-device'] as const,
+  /** 연결된 폰과 등록한 지문 (PhoneLinks.tsx) */
+  phoneLinks: ['phone-links'] as const,
   agentExtras: (rid: string, agent: string, here = false) => ['agent-extras', rid, agent, ...(here ? ['here'] : [])] as const,
   /** 앱 피드백 (설정 폴더의 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   feedback: ['feedback'] as const,
@@ -201,6 +203,8 @@ export const qk = {
   researchIssues: ['research-issues'] as const,
   /** 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태 (plugins/index.tsx) */
   plugins: ['plugins'] as const,
+  /** 서버로 정한 컴퓨터의 것 (설정 제안 카드, 명세 139) */
+  pluginsAtServer: ['plugins', 'server'] as const,
   /** 앱이 쌓은 것의 크기 (설정 › 저장 공간) */
   storage: ['storage'] as const,
   /** 시작하기의 진행 (Tutorial.tsx · tutorialGuide.tsx) */

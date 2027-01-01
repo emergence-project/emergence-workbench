@@ -12,7 +12,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
 import { ACCOUNT_SYNC, fakeAccountSync, showAccountSync } from './account-sync.mjs'
-import { asMacWindow, expectedRefusal, macWindow, seedAppLink } from './app-link.mjs'
+import { asMacWindow, expectedRefusal, macWindow, phoneLinksShot, seedAppLink } from './app-link.mjs'
 import { dropWriteCopies, seedWriteCopies } from './write-copies.mjs'
 import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs'
 import { freePort } from './free-port.mjs'
@@ -36,6 +36,7 @@ import { showCommentCrop } from './comment-crop.mjs'
 import { showCloud } from './cloud-chat.mjs'
 import { moveStudyDays } from './study-days.mjs'
 import { pickStudyText, showStudyAsk, showStudyChats } from './study-asks.mjs'
+import { showMerge } from './merge-sample.mjs'
 import { emptyTurnLists, failTurnLists, unreadProblem, unreadRefusal } from './turns-empty.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -378,7 +379,7 @@ try {
     // 앱 고치기 대화는 찍기 직전에 만들어, 앞 화면에서 받아 둔 대화 목록이 남지 않게 새로 연다
     // 중앙도: 작업 현황이 앞 화면에서 받아 둔 (하위 대화 없는) 상태로 남지 않게
     if (name === 'agent-app' || name === 'agent-central' || name === 'agent-central-work-rest') await page.goto('about:blank')
-    if (name === 'settings-phone') await fetch(`${base}api/phone/on`, { method: 'POST' })
+    if (name === 'settings-phone') { await fetch(`${base}api/phone/on`, { method: 'POST' }); await page.route(/\/api\/phone\/links$/, (route) => route.fulfill({ json: phoneLinksShot() })) }
     // 기본이 아닌 첫 화면 배치 (12/5 격자 위젯): 설정에 넣고 새로 연다. 찍은 뒤 되돌린다
     if (name === 'project-layout-custom') {
       const layouts = { project: [{ id: 'intro', x: 0, y: 0, w: 2, h: 2 }, { id: 'records', x: 2, y: 0, w: 2, h: 3 }, { id: 'outputs', x: 0, y: 2, w: 1, h: 2 }, { id: 'reviews', x: 1, y: 2, w: 1, h: 2 }, { id: 'notes', x: 0, y: 5, w: 4, h: 3, view: 'list', period: 'all' }] }
@@ -633,8 +634,8 @@ try {
       }, { rid, done })
       await page.goto('about:blank')
     }
-    if (name === 'agent-review-none') await page.goto('about:blank') // 받아 둔 에이전트 목록을 쓰지 않게 새 문서로
-    if (name === 'agent-panel-review' || name === 'agent-review-none') {
+    if (name === 'agent-review-pane' || name === 'agent-review-none') await page.goto('about:blank') // 받아 둔 에이전트 목록을 쓰지 않게 새 문서로
+    if (name === 'agent-panel-review' || name === 'agent-review-pane' || name === 'agent-review-none') {
       // 검토 메뉴는 Codex가 깔리고 로그인한 맥에서만 보인다: CI 맥에는 Codex가 없어 에이전트 목록의 Codex만 깔린 것으로 바꾼다
       await page.route(/\/api\/agent-chats\/agents$/, async (route) => {
         const res = await route.fetch()
@@ -793,6 +794,7 @@ try {
     }
     if (name === 'study-select-chats' && done) await showStudyChats(page, base, done, rid, options.lang === 'en')
     if (/^study-(draft|adjust)$/.test(name) && done) await showStudyAsk(page, name, done, options.lang === 'en')
+    if (name === 'study-merge') await showMerge(page, base)
     if (name === 'agent-ask-question' && done) {
       // 질문 카드 (피드백 12/23 17:00): 끝난 대화에 질문 셋인 카드 하나와, 하나를 건너뛰고 답한 카드 하나가 있는 것처럼 대화 응답만 바꾼다
       await page.goto('about:blank')
@@ -904,8 +906,10 @@ try {
       }
       const costly = { ...card, next: { value: 'a2', label: same(names[2]) }, warns: [{ ko: `돈이 들 수 있습니다: ${cost}`, en: `This may cost money: ${cost}` }], screen: true, why: en ? 'Both subscription accounts reached their limits.' : '구독 계정 둘이 모두 한도에 걸렸습니다.' }
       const screenOnly = { kind: 'setting', at, id: 'shot-setting-1', setting: 'agent-sign-in', name: { ko: '에이전트 계정 추가 · 로그인 · 제거', en: 'Adding, signing in and removing agent accounts' }, warns: [], screen: true, why: en ? 'The lab subscription is signed out, so conversations cannot run on it.' : '연구실 구독의 로그인이 풀려 대화를 열지 못합니다.' }
+      // 확장의 설명과 위험은 예제 서버의 GET /api/plugins에서 온다
+      const extension = { kind: 'setting', at, id: 'shot-setting-1', setting: 'extension:app-view', name: { ko: '앱 화면 보기', en: 'App view' }, now: { value: 'off', label: { ko: '꺼짐', en: 'Off' } }, next: { value: 'on', label: { ko: '켜짐', en: 'On' } }, warns: [], why: en ? 'I would see where a button really is before I guide you.' : '단추의 자리를 직접 보고 안내할 수 있습니다.' }
       const cards = name === 'agent-setting-done' ? [{ ...card, id: 'shot-setting-a', answer: 'changed' }, { ...card, id: 'shot-setting-b', answer: 'dropped' }, { ...screenOnly, id: 'shot-setting-c', answer: 'opened' }]
-        : [name === 'agent-setting-cost' ? costly : name === 'agent-setting-screen' ? screenOnly : card]
+        : [name === 'agent-setting-cost' ? costly : name === 'agent-setting-screen' ? screenOnly : name === 'agent-setting-extension' ? extension : card]
       await page.route(/\/api\/claude-accounts/, (route) => route.request().method() === 'GET' ? route.fulfill({ json: list }) : route.abort())
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
@@ -1522,6 +1526,7 @@ try {
     if (ACCOUNT_SYNC.has(name)) await showAccountSync(page).catch(() => problems.push(`${name}: 메모 줄까지 내리지 못함`))
     // 기기의 에이전트 (12/14): 위 계정 표가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
     if (name === 'settings-acp-agents') await page.locator('[data-ui="에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="기기의 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 기기의 에이전트까지 내리지 못함`))
+    if (name === 'settings-update-blocked') await page.locator('[data-ui="앱 업데이트"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 업데이트 카드까지 내리지 못함`))
     if (name === 'feedback-wait') await page.locator('[data-ui="합치기 요청"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 합치기 요청 단추까지 내리지 못함`))
     if (name === 'feedback-partly-done') await page.locator('[data-ui="통과한 조건 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 통과한 조건 승인까지 내리지 못함`))
     if (name === 'feedback-user-check') await page.locator('.fbp-foot [data-ui="처리 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 확인 · 닫기까지 내리지 못함`))
@@ -1896,7 +1901,7 @@ try {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
-    if (name === 'agent-review-none') {
+    if (name === 'agent-review-pane' || name === 'agent-review-none') {
       // 모두 푼 고름과 바꾼 에이전트 목록이 뒤 화면에 남지 않게
       await page.unrouteAll({ behavior: 'ignoreErrors' })
       await page.evaluate(() => localStorage.removeItem('rw-review-by'))
@@ -1968,7 +1973,7 @@ try {
       // 맡긴 명세의 답은 장면마다 다르다: 주소가 같으면 앞 장면에서 받은 것이 남는다 (뒤 장면에도)
       if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-check-unsure' || name === 'phone-docs-todo' || name === 'phone-docs-approve-again' || name === 'phone-docs-spec-parts') await phone.goto('about:blank')
       if (ACCOUNT_SYNC.has(name)) await fakeAccountSync(phone, name, options.lang === 'en')
-      if (name === 'phone-app-box') await phone.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: 'cannot', chats: 0, why: options.lang === 'en' ? 'Turn it on at the computer the app runs on. This device then disconnects, and only the QR code on that computer links it again' : '앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 그 컴퓨터의 QR로만 다시 이을 수 있습니다' } }))
+      if (name === 'phone-app-box') await phone.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: 'cannot', chats: 0, why: options.lang === 'en' ? 'Turn it on at the computer the app runs on. This device then disconnects, and a fingerprint, the app password or the QR code on that computer links it again' : '앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 지문 · 앱 비밀번호 · 그 컴퓨터의 QR로 다시 잇습니다' } }))
       // 실제 폰은 Tailscale로 들어와 앱이 도는 컴퓨터의 화면이 아니다
       if (name === 'phone-ai-key-dialog') await phone.route(/\/api\/app-password$/, (route) => route.fulfill({ json: { state: 'set', here: false } }))
       if (name === 'phone-next-accounts') { await phone.unroute(/\/api\/app-password$/); await phone.goto('about:blank') }
@@ -1976,6 +1981,7 @@ try {
       if (name === 'phone-env-tools') await phone.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
       if (name === 'phone-study-draft' && done) await showStudyAsk(phone, name, done, options.lang === 'en')
+      if (name === 'phone-study-merge') await showMerge(phone, base)
       const refill = name.endsWith('-turns-empty') ? await emptyTurnLists(phone) : name.endsWith('-unread') ? await failTurnLists(phone) : null
       const at = name.startsWith('phone-app-link-') ? await seedAppLink(phone, name, { base, lang: options.lang, root }) : base
       await phone.goto(at + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
@@ -1990,13 +1996,14 @@ try {
       if (name === 'phone-answer') await phone.locator('[data-ui="에이전트 답"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 답 말풍선까지 올리지 못함`))
       if (ACCOUNT_SYNC.has(name)) await showAccountSync(phone).catch(() => problems.push(`${name}: 메모 줄까지 내리지 못함`))
       if (name === 'phone-app-box') await phone.locator('[data-ui="앱 개발 격리"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 앱 개발 격리 줄까지 내리지 못함`))
-      // 옆으로 넘치는지는 phoneFit이 본다. 열쇠 없이 연 쪽은 앱의 틀이 아니라 긴 글이라 아래로 내려도 된다
-      if (name !== 'phone-app-link-page' && await phone.evaluate(() => document.documentElement.scrollHeight > document.documentElement.clientHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
+      // 옆으로 넘치는지는 phoneFit이 본다. 잠김 화면은 앱의 틀이 아니라 탭이 없고 아래로 내려도 된다
+      const lockPage = name === 'phone-app-link-page' || name === 'phone-app-link-word'
+      if (!lockPage && await phone.evaluate(() => document.documentElement.scrollHeight > document.documentElement.clientHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
       if (name.endsWith('-unread')) { const why = await unreadProblem(phone, name, options.lang === 'en'); if (why) problems.push(`${name}: ${why}`) }
       else if (refill) await phone.locator('.ph-empty').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 빈 목록의 글이 없음`))
       for (const at of await bareIcons(phone)) problems.push(`${name}: 아이콘이 선 없이 검게 채워짐 (${at}의 svg에 fill · stroke가 없음)`)
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
-      for (const x of await phoneFit(phone, { tabs: name !== 'phone-app-link-page' })) problems.push(`${name}: ${x}`)
+      for (const x of await phoneFit(phone, { tabs: !lockPage })) problems.push(`${name}: ${x}`)
       if (refill) await refill()
       if (name === 'phone-agent-handed' || name.startsWith('phone-app-link-') || ACCOUNT_SYNC.has(name)) { await phone.unrouteAll({ behavior: 'ignoreErrors' }); await phone.goto('about:blank') }
       console.log(`찍음 ${name}`)

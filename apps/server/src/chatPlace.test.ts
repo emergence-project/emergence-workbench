@@ -216,6 +216,52 @@ describe('대화를 서버에서', () => {
     await app.close()
   }, 30_000)
 
+  it('?at=server를 붙인 확장 켜기는 화면의 것만 서버로 넘기고 이 컴퓨터의 확장은 그대로다. 붙이지 않으면 이 컴퓨터의 것이다 (명세 139)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac mini', url: 'https://studio.example.ts.net' })
+    const calls: string[] = []
+    const fake: typeof fetch = async (input, init) => { calls.push(`${init?.method} ${String(input)} ${String(init?.body)}`); return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } }) }
+    const app = buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const S = '/api/plugins/app-view', screen = { 'x-rw-screen': '1' }
+    const put = (q: string, headers: Record<string, string>) => app.inject({ method: 'PUT', url: `${S}${q}`, payload: { installed: true }, headers })
+    const on = async () => (await app.inject({ method: 'GET', url: '/api/plugins' })).json().plugins.find((p: { id: string }) => p.id === 'app-view').installed as boolean
+    const notScreen: Record<string, string>[] = [{}, { 'x-rw-agent': 'codex' }, { 'x-rw-agent': 'codex', ...screen }]
+    for (const h of notScreen) expect((await put('?at=server', h)).statusCode, JSON.stringify(h)).toBe(403)
+    expect(calls).toEqual([])
+    expect((await put('?at=server', screen)).statusCode).toBe(200)
+    expect(calls).toEqual([`PUT https://studio.example.ts.net${S}?at=server {"installed":true}`])
+    expect(await on()).toBe(false)
+    expect((await put('', screen)).statusCode).toBe(200)
+    expect(await on()).toBe(true)
+    fs.rmSync(path.join(backup, '_settings/server.yaml'))
+    expect((await put('?at=server', screen)).statusCode).toBe(409)
+    expect(calls).toHaveLength(1)
+    await app.close()
+  }, 30_000)
+
+  it('?at=server를 붙인 확장 읽기는 서버의 답을 그대로 준다. 비밀이 없는 읽기라 에이전트의 것도 넘긴다. 서버가 없으면 이 컴퓨터의 것으로 대신하지 않는다 (명세 139)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac mini', url: 'https://studio.example.ts.net' })
+    const calls: string[] = [], there = { plugins: [], later: false, groupRoom: true }
+    const fake: typeof fetch = async (input, init) => { calls.push(`${init?.method} ${String(input)}`); return new Response(JSON.stringify(there), { status: 200, headers: { 'content-type': 'application/json' } }) }
+    const app = buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const get = (q: string, headers: Record<string, string> = {}) => app.inject({ method: 'GET', url: `/api/plugins${q}`, headers })
+    const askers: Record<string, string>[] = [{}, { 'x-rw-agent': 'codex' }]
+    for (const h of askers) {
+      const r = await get('?at=server', h)
+      expect(r.statusCode, JSON.stringify(h)).toBe(200)
+      expect(r.json(), JSON.stringify(h)).toEqual(there)
+    }
+    const passed = askers.map(() => 'GET https://studio.example.ts.net/api/plugins?at=server')
+    expect(calls).toEqual(passed)
+    // 붙이지 않으면 이 컴퓨터의 것이고 서버에 묻지 않는다
+    expect((await get('')).json().plugins.length).toBeGreaterThan(0)
+    fs.rmSync(path.join(backup, '_settings/server.yaml'))
+    expect((await get('?at=server')).statusCode).toBe(409)
+    expect(calls).toEqual(passed)
+    await app.close()
+  }, 30_000)
+
   it('이 맥에서 도는 대화 하나를 읽어도 「이 맥」(local)이 적힌다 (12/30)', async () => {
     const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
     writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })

@@ -1,5 +1,5 @@
-import { EVENTS_PING, EVENTS_PONG } from '@rw/core/contract/events'
-import { openWs } from './http'
+import { EVENTS_CUT, EVENTS_PING, EVENTS_PONG } from '@rw/core/contract/events'
+import { linkPage, openWs } from './http'
 import type { WorkbenchEvent } from './research'
 
 const RETRY_MS = 1500
@@ -52,13 +52,21 @@ export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnec
   const connect = () => {
     const s = openWs('/api/events')
     ws = s
-    s.onopen = () => { heard(); found(); if (lost) onReconnect?.(); lost = false }
+    let opened = false
+    s.onopen = () => { opened = true; heard(); found(); if (lost) onReconnect?.(); lost = false }
     s.onmessage = (m) => {
       heard()
       if (m.data === EVENTS_PONG) return
       try { onEvent(JSON.parse(String(m.data))) } catch { /* 무시 */ }
     }
-    s.onclose = () => { missed(); retry = window.setTimeout(connect, RETRY_MS) }
+    s.onclose = (e?: { code: number }) => {
+      // 사용자가 이 기기의 연결을 끊었다: 보던 내용을 거두고 잠김 화면을 받는다
+      if (e?.code === EVENTS_CUT) { window.location.reload(); return }
+      // 붙지도 못했으면 잠든 사이 끊긴 기기일 수 있다: 서버가 열쇠를 거절하면 UnlinkedDialog가 알린다
+      if (!opened) void linkPage().catch(() => undefined)
+      missed()
+      retry = window.setTimeout(connect, RETRY_MS)
+    }
   }
   /** 살아 있는지 본다: 붙어 있으면 묻고, 다시 붙기를 기다리는 중이면 바로 붙는다 */
   const check = () => {

@@ -45,6 +45,13 @@ export interface PluginManifest {
   name: PluginText
   /** 설정 › 기능의 상세 화면에 보이는 설명 (더 긴 설명은 소개의 그 기능 절) */
   summary: PluginText
+  /**
+   * 켜기 전에 사용자가 알아야 할 위험 (한 줄에 하나). summary에 다시 적지 않는다: 상세 화면은 summary 뒤에 이어 보이고,
+   * 중앙이 켜자고 제안한 설정 카드는 경고 아이콘과 함께 보인다 (setting-list.ts)
+   */
+  risks?: PluginText[]
+  /** 켜기 전에 설치할 것이 있어 설정 화면에서만 켠다 */
+  setup?: true
   /** 이 플러그인의 판 (semver) */
   version: string
   /** 필요한 앱 버전 (없으면 아무 버전) */

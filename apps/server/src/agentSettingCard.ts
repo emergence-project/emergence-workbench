@@ -6,7 +6,7 @@
  * - 저장은 사용자가 누른 뒤 화면이 설정 화면과 같은 요청으로 하고 답을 알린다. 답은 다음 말 앞에 한 번 붙여 전한다 (agentInfoCard.ts send).
  */
 import crypto from 'node:crypto'
-import { APP_SETTINGS, isScreenOnly, settingOf, type AppSetting, type SettingNow, type SettingSource, type SettingSources, type SettingWords } from '@rw/core'
+import { APP_SETTINGS, extensionSettings, isScreenOnly, settingOf, type AppSetting, type SettingNow, type SettingSource, type SettingSources, type SettingWords } from '@rw/core'
 import type { ChatItem } from '@rw/core/contract/agentChats'
 import type { SettingAnswerBody, SettingAskBody, SettingAsked, SettingCard, SettingRows } from '@rw/core/contract/agentSettingCard'
 import { now, type Stored } from './agentChatsBase.js'
@@ -42,18 +42,22 @@ export const openSettingCards = (items: readonly ChatItem[]): SettingCard[] => i
 
 async function readNow(s: AppSetting, read: ReadSource): Promise<SettingNow | undefined> {
   if (isScreenOnly(s)) return undefined
-  const got = s.read(await read(s.source))
-  if (!got) throw new WorkbenchError(503, t(`설정을 읽지 못했습니다: ${s.name.ko}`, `Could not read the setting: ${s.name.en}`))
-  return got
+  const all = await read(s.source), got = s.read(all)
+  if (got) return got
+  // 응답은 읽었는데 그 줄이 없다: 없는 확장
+  if (all[s.source]) throw missing(s.key)
+  throw new WorkbenchError(503, t(`설정을 읽지 못했습니다: ${s.name.ko}`, `Could not read the setting: ${s.name.en}`))
 }
+const missing = (key: string) => new WorkbenchError(404, t(`목록에 없는 설정: ${key}`, `No setting with key ${key}. settings_read lists the keys`))
 
 /** settings_read가 함께 보이는 제안할 수 있는 설정 */
 export async function settingRows(read: ReadSource): Promise<SettingRows> {
+  const ext = await read('plugins')
   return {
-    settings: await Promise.all(APP_SETTINGS.map(async (s) => {
-      const got = await readNow(s, read)
+    settings: await Promise.all([...APP_SETTINGS, ...(ext.plugins ? extensionSettings(ext.plugins) : [])].map(async (s) => {
+      const got = await readNow(s, async (source) => source === 'plugins' ? ext : read(source))
       return {
-        key: s.key, name: say(s.name), place: say(s.place), effect: say(s.effect),
+        key: s.key, name: say(got?.name ?? s.name), place: say(s.place), effect: say(got?.effect ?? s.effect),
         ...(got && { now: got.value, choices: got.choices.map((x) => ({ value: x.value, label: say(x.label), ...(x.note && { note: say(x.note) }), warns: x.warns.map(say), ...(x.screen && { screen: true as const }) })) }),
       }
     })),
@@ -63,9 +67,9 @@ export async function settingRows(read: ReadSource): Promise<SettingRows> {
 /** 제안을 카드로 만든다. 고를 수 없는 값과 지금과 같은 값은 거절한다: 누른 뒤에야 저장이 거절되는 카드를 열지 않는다 */
 export async function draftSettingCard(b: SettingAskBody, read: ReadSource): Promise<SettingCard> {
   const s = settingOf(b.setting)
-  if (!s) throw new WorkbenchError(404, t(`목록에 없는 설정: ${b.setting}`, `No setting with key ${b.setting}. Keys: ${APP_SETTINGS.map((x) => x.key).join(', ')}`))
-  const card: SettingCard = { kind: 'setting', at: now(), id: crypto.randomBytes(6).toString('hex'), setting: s.key, name: s.name, warns: [], why: b.why }
+  if (!s) throw missing(b.setting)
   const got = await readNow(s, read)
+  const card: SettingCard = { kind: 'setting', at: now(), id: crypto.randomBytes(6).toString('hex'), setting: s.key, name: got?.name ?? s.name, warns: [], why: b.why }
   if (!got) {
     if (b.value !== undefined) throw new WorkbenchError(400, t('이 설정은 카드로 바꾸지 않습니다. 값 없이 부르면 설정 화면을 여는 카드가 열립니다', 'This setting is not changed on a card. Leave out value: the card then opens the settings screen'))
     return { ...card, screen: true }

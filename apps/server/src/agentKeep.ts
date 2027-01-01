@@ -37,6 +37,8 @@ export interface Keep {
   state?: KeepState
   /** 다시 붙은 뒤 앱이 갑자기 꺼진 수 */
   tries?: number
+  /** 붙지 못해 기다리기 시작한 때. 붙을 때까지 남겨, 기다리는 중에 앱이 다시 켜지거나 갑자기 꺼져도 그 시간을 한 차례 한도에 세지 않는다 */
+  waitFrom?: number
 }
 
 const hash = (x: unknown): string => crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16)
