@@ -1152,6 +1152,10 @@ export const PHONE_SCREENS = [
   ['phone-chats', '#/agent', '폰 대화 목록'],
   // 「중앙」 줄은 처음 말하는 화면이 아니라 있는 중앙 대화를 연다 (2027-01-01 피드백)
   ['phone-central', '#/agent', '에이전트 답', '[data-ui="중앙 대화 줄"]'],
+  // 작업 현황이 화면 안에 있는지 phoneFit이 잰다 (2027-01-02: 팝오버의 왼쪽이 화면 밖으로 나갔다). 하위 대화 둘이 허락 카드에서 멈춘 것처럼 보인다
+  ['phone-home-asks', '#/', '폰 허락을 기다림'],
+  ['phone-chats-asks', '#/agent', '폰 허락을 기다림'],
+  ['phone-central-board', '#/agent', '작업 현황 허락 답하기', ['[data-ui="중앙 대화 줄"]', '[data-ui="작업 현황 버튼"]']],
   ['phone-chat', '#/agent/{done}', '지시 보내기'],
   ['phone-answer', '#/agent/{done}', '에이전트 답'],
   ['phone-chat-find', '#/agent/chats', '대화 찾기'],
@@ -1215,8 +1219,8 @@ export const PHONE_SCREENS = [
   ['phone-docs-forms', '#/docs/guides/forms', '지침 묶음'],
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
   ['phone-docs-outside', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '앱 밖이 맡음', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
-  ['phone-chat-tools', '#/agent/{done}', '대화 도구 시트', '[data-ui="대화 도구 단추"]'],
-  ['phone-chat-work', '#/agent/{done}', '대화 도구 시트', ['[data-ui="대화 도구 단추"]','[data-ui="대화 도구 시트"] [data-mode="work"]']],
+  ['phone-chat-tools', '#/agent/{done}', '대화 도구 시트', ['[data-ui="폰 더 보기"]', '[data-ui="대화 도구 단추"]']],
+  ['phone-chat-work', '#/agent/{done}', '대화 도구 시트', ['[data-ui="폰 더 보기"]','[data-ui="대화 도구 단추"]','[data-ui="대화 도구 시트"] [data-mode="work"]']],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지'],
   ['phone-docs-approve-again', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '앱에서 승인'],
   ['phone-docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', '[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="칸 펼치기"]'],

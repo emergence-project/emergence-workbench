@@ -4,16 +4,18 @@ import { t } from '../i18n'
 import { Icon } from '../icons'
 import { usePhone } from '../phoneLayout'
 import { go, type Route } from '../router'
-import { TAB_ROOT, tabOf, type TabKey } from './screen'
+import { isTalk, TAB_ROOT, tabOf, type TabKey } from './screen'
+import { useTabsAway } from './tabsAway'
 import { researchTurns, turnSum, useTurns } from './turns'
 
 /**
  * 폰의 아래 탭 다섯 (12/26 사용자 승인): 홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부.
  * 앱의 일(피드백 · 앱 문서 · 설정)은 여기에 두지 않는다: 홈의 ⚙ 안 「관리」에 있다. 주황 수는 홈에만, 연구에서 답할 것만 센다.
+ * 대화 안에서는 없고(‹로 나간다), 다른 화면에서는 아래로 읽는 동안 숨었다가 위로 조금 올리면 나타난다 (2027-01-02 사용자 승인, tabsAway.ts).
  * 폰에서는 레일 대신 이것을 둔다(styles/phone.css가 레일을 숨긴다). 맥 폭에서는 아무것도 그리지 않는다.
  */
 export function PhoneTabs({ route }: { route: Route }) {
-  return usePhone() ? <Tabs route={route} /> : null
+  return usePhone() && !isTalk(route) ? <Tabs route={route} /> : null
 }
 
 const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
@@ -27,6 +29,7 @@ const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
 function Tabs({ route }: { route: Route }) {
   const count = turnSum(researchTurns(useTurns().items))
   const on = tabOf(route)
+  if (useTabsAway(JSON.stringify(route))) return null
   return (
     <nav className="ph-tabs" aria-label={t('화면', 'Screens')} data-ui="폰 탭 바">
       {TABS.map((x) => (

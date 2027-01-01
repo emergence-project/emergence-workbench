@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 이 컴퓨터의 앱을 폰 · 아이패드 브라우저로 엽니다. Tailscale(내 기기끼리만 이어 주는 사설망)을 쓰므로 바깥 인터넷에는 열리지 않고, 집 밖에서도 됩니다. 폰에서는 읽기, 피드백 답, 기록 메모, 에이전트 대화를 하고, 첫 화면은 답할 것 · 오늘 · 메모 · 소식을 모은 홈입니다.
   en: Opens this computer's app in the browser of the user's phone or iPad. It uses Tailscale (a private network that joins only the user's own devices), so it is not open to the outside internet, and it works away from home too. On the phone the user reads, answers feedback, writes record memos and talks with agents, and the first screen is a home with what to answer, today, memos and news.
-code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/src/phone.ts, apps/server/src/phoneUnlock.ts, apps/server/src/phoneKeys.ts, apps/server/src/phoneLockPage.ts, apps/server/src/routes/phone.ts, apps/server/src/routes/phoneServer.ts, apps/server/src/hostGuard.ts, apps/web/src/phone/PhoneTabs.tsx, apps/web/src/phone/PhoneTurns.tsx, apps/web/src/phone/TurnFold.tsx, apps/web/src/phone/TurnReply.tsx, apps/web/src/phone/opens.ts, apps/web/src/phone/PhoneProjects.tsx, apps/web/src/phone/PhoneChats.tsx, apps/web/src/phone/PhoneHome.tsx, apps/web/src/phone/PhoneBar.tsx, apps/web/src/phone/PhoneManage.tsx, apps/web/src/FeedbackPhone.tsx, apps/web/src/phone/PhoneShelves.tsx, apps/web/src/phone/MakeSheet.tsx, apps/web/src/phone/screen.ts, apps/web/src/phone/lines.tsx, apps/web/src/api/phone.ts, apps/web/src/phone/Sheet.tsx, apps/web/src/phone/turns.ts, apps/web/src/phoneLayout.ts, apps/web/src/phoneStart.ts, apps/web/src/phoneKeyboard.ts, apps/web/src/api/events.ts]
+code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/src/phone.ts, apps/server/src/phoneUnlock.ts, apps/server/src/phoneKeys.ts, apps/server/src/phoneLockPage.ts, apps/server/src/routes/phone.ts, apps/server/src/routes/phoneServer.ts, apps/server/src/hostGuard.ts, apps/web/src/phone/PhoneTabs.tsx, apps/web/src/phone/PhoneTurns.tsx, apps/web/src/phone/TurnFold.tsx, apps/web/src/phone/TurnReply.tsx, apps/web/src/phone/opens.ts, apps/web/src/phone/PhoneProjects.tsx, apps/web/src/phone/PhoneChats.tsx, apps/web/src/phone/PhoneHome.tsx, apps/web/src/phone/PhoneAsks.tsx, apps/web/src/phone/tabsAway.ts, apps/web/src/phone/PhoneBar.tsx, apps/web/src/phone/PhoneManage.tsx, apps/web/src/FeedbackPhone.tsx, apps/web/src/phone/PhoneShelves.tsx, apps/web/src/phone/MakeSheet.tsx, apps/web/src/phone/screen.ts, apps/web/src/phone/lines.tsx, apps/web/src/api/phone.ts, apps/web/src/phone/Sheet.tsx, apps/web/src/phone/turns.ts, apps/web/src/phoneLayout.ts, apps/web/src/phoneStart.ts, apps/web/src/phoneKeyboard.ts, apps/web/src/api/events.ts]
 ---
 <!-- ko -->
 - 폰에서 보기는 설정 › 여러 기기로 쓰기의 한 절이고, 여러 기기로 쓰기가 켜져 있을 때만 보입니다.
@@ -33,7 +33,12 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - 앱으로 돌아왔을 때 컴퓨터의 앱이 새 버전이면 새 화면을 바로 읽습니다. 적던 글이 있거나 이미 쓰는 중이면 읽지 않고, 탭의 첫 화면 머리줄에 「새로 고침」을 보입니다(12/29).
 - 자판이 올라오면 화면이 그만큼 줄고 아래 탭이 접혀, 입력란과 저장 단추가 자판 위에 있습니다. 화면을 줄일 줄 모르는 브라우저(iOS 27.3 전의 사파리)에서는 앱이 자판의 높이를 재어 시트 · 창 · 입력란을 그 위로 올리고, 창은 남은 높이에 맞춰 줄입니다.
 - 머리줄은 두 가지입니다. 탭의 첫 화면은 큰 이름 · 검색 · ＋이고, 안쪽 화면은 뒤로 · 이름 · ⋯입니다. **＋**는 메모 · 할 일 · 질문 · 대화를 만들고, **⋯**에는 그 화면의 일(노트 내보내기, 글에 대해 대화하기, 목록, 자세한 내용, 메모 남기기 등)이 있습니다.
-- **홈**은 연구 · 지식 · 공부 · 프로젝트의 것만 모읍니다. 위에서부터 답할 것(카드 둘과 「모두 n」), 오늘(오늘 · 내일의 일정과 마감, 지난 마감), 메모, 소식입니다. 소식은 읽으면 빠집니다.
+- **대화 화면**의 머리줄은 한 줄입니다: 뒤로 · 이름 · 「작업 현황」(중앙 대화, 주황 수는 내 차례) · ⋯. 나머지 일과 대화의 도구는 ⋯에 있습니다(2027-01-02).
+  - 대화 안에는 아래 탭이 없고, 뒤로 가기로 나옵니다. 다른 화면의 아래 탭은 내려 읽는 동안 숨고, 조금 올리면 다시 보입니다.
+  - 입력란은 쉬는 동안 한 줄(＋ · 글 · 보내기)입니다. 글 칸을 누르면 커지며 모델 등의 단추가 보이고, 비운 채 바깥을 누르면 한 줄로 돌아갑니다.
+  - 「작업 현황」은 아래에서 올라오는 시트입니다. 허락 카드가 맨 위이고 그 자리에서 답합니다. 나머지는 이름이 붙은 상자로 나뉩니다. 거절할 이유를 적는 중이면 바깥을 눌러도 닫히지 않습니다.
+- **허락을 기다림**은 허락 카드가 열린 동안만 홈과 에이전트 탭의 맨 위에 보입니다. 앱 고치기 대화의 합치기 카드도 여기에 있고, 줄을 누르면 그 대화가 열립니다. 홈 탭의 수에는 앱의 일이 더해지지 않습니다(2027-01-02).
+- **홈**은 「허락을 기다림」 말고는 연구 · 지식 · 공부 · 프로젝트의 것만 모읍니다. 위에서부터 답할 것(카드 둘과 「모두 n」), 오늘(오늘 · 내일의 일정과 마감, 지난 마감), 메모, 소식입니다. 소식은 읽으면 빠집니다.
 - 홈의 ⚙는 **관리**를 엽니다. 설정이 먼저이고, 그 아래 앱 수정(피드백 · [앱 문서](#/about/settings/app-docs) · 개발 현황)가 있습니다. 앱의 일을 기다리는 수는 관리 안에서만 옅게 보입니다. 피드백은 「답할 것 | 모두」로 보고, 새 피드백은 오른쪽 위 ＋로 씁니다.
 - **답할 것**은 모든 프로젝트에서 사용자를 기다리는 것을 카드로 모은 한 목록입니다: 답을 기다리는 대화가 맨 위이고(2027-01-01), 에이전트 질문 · 지시 결과 · 수정 검토, 지식 라이브러리의 에이전트 질문 · 지시, 그리고 맨 아래에 알림 종의 나머지 답할 것(라이브러리 점검 · 저장소 등)입니다. 대화와 맨 아래 카드는 누르면 처리하는 화면으로 갑니다. 글로 묻는 대화와 에이전트의 질문 · 지시는 「ㄴ 답하기」로 카드 안에서 답합니다(2027-01-01). 같은 곳 · 같은 종류가 4개부터 한 줄로 접힙니다([알림 종과 배너](#/about/f-common/notices)). 피드백 답은 관리 › 피드백에 같은 카드로 있습니다.
   - 글 없이 끝나는 답(승인 · 진행 · 중단)은 카드에서 바로 누릅니다. 보내는 동안 그 카드의 단추는 꺼집니다. 질문 · 재처리와 기록 · 작업은 카드를 눌러 시트에서 답합니다.
@@ -43,7 +48,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - **프로젝트** 탭은 프로젝트 목록(답할 것 수와 노트 상태 수) → 프로젝트 안(주제 · 기록 · 작업 · 대화) → 주제의 노트 목록이고, 노트를 누르면 읽기 화면으로 열립니다. 기록은 맥의 오른쪽 기록 칸과 같은 카드 목록이고, 폰에서는 그 위에 판단할 작업과 검토할 문서의 제목도 보입니다. 「고쳐서 승인」은 그 자리에서 창을 엽니다. 대화는 주 대화가 맨 위입니다. 폰의 노트 화면에는 수정 · 컴파일이 없고(본문도 눌러서 고쳐지지 않습니다), 코멘트는 남깁니다.
 - 폰 폭에서는 단추가 44px, 주된 단추가 48px, 보조 단추가 36px이고, 본문 글자는 16px, 가장 작은 글자는 12px입니다. 글의 「승인」 같은 결정 단추는 아래 탭 바로 위에 고정됩니다.
 - 아래에서 올라온 시트는 바깥 · × · 뒤로 가기 · Esc로 닫힙니다. 카드의 「질문」으로 열면 의견 종류가 질문으로 골라져 있습니다. 자동 처리를 켰으면 종류 없이 대화에 바로 묻습니다(12/23).
-- **에이전트** 탭은 답을 기다림 · 일하는 중 · 최근으로 묶은 대화 목록이고, 줄을 누르면 맥과 같은 대화가 이어집니다. 맨 아래의 「중앙」도 하던 중앙 대화를 엽니다. 새 대화는 ＋로 시작합니다. 앱 고치기 대화의 답할 것은 관리 › 피드백에 있습니다.
+- **에이전트** 탭은 답을 기다림 · 일하는 중 · 최근으로 묶은 대화 목록이고, 줄을 누르면 맥과 같은 대화가 이어집니다. 맨 아래의 「중앙」도 하던 중앙 대화를 엽니다. 새 대화는 ＋로 시작합니다. 앱 고치기 대화의 답할 것은 열린 허락 카드만 「허락을 기다림」에 보이고, 나머지는 관리 › 피드백에 있습니다.
 - **라이브러리** 탭은 지식 · 논문 · 작업물과 이어 보기, **공부** 탭은 공부 현황과 주제 목록입니다.
 - **＋ 메모**는 프로젝트 기록(메모 · 할 일 · 질문)을 남기고, 지금 보는 프로젝트가 먼저 골라져 있습니다(끝난 프로젝트여도). 탭의 첫 화면에서는 ＋로, 안쪽 화면에서는 ⋯의 「메모 남기기」로 엽니다. 프로젝트 화면의 ⋯에는 새 대화 · 할 일 더하기 · 질문하기도 있습니다. 저장하지 않고 닫은 메모는 다시 열면 적던 프로젝트 그대로 남아 있습니다.
 ### 목적
@@ -73,7 +78,6 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - **「내 차례」를 결정 필요 · 확인만 두 묶음으로 나누고, 확인만은 그 자리에서 승인한다. 수는 결정 필요만 센다.** (2026-11-23)
 - **「내 차례」에 지식 라이브러리의 에이전트 질문 · 지시를 맨 아래에 둔다.** (2026-11-27)
   - 출처: #759
-- **「켜기 · 끄기」 버튼을 폰에서 보기 스위치로 바꾼다.** (2026-11-29)
 - **「내 차례」를 묶음 머리 없는 한 목록으로 두고, 결정이 필요한 카드를 종류 차례로 놓는다. 「확인만 모두 승인」을 수 줄 오른쪽에 둔다.** (2026-11-30)
 - **폰 「내 차례」 · 프로젝트 카드를 카드 틀로 맞춘다.** (2026-12-01)
   - 출처: #937, 「카드 통일」
@@ -89,6 +93,11 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - 까닭: 열쇠를 잃을 때마다 컴퓨터 앞에서 QR을 찍어야 했고, 모든 폰이 같은 열쇠를 써서 잃어버린 폰만 끊을 수 없었다.
   - 다시 볼 때: 지문이 자주 듣지 않아 비밀번호를 거의 늘 넣을 때.
   - 출처: 명세 187, 사용자 결정 「지문과 앱 비밀번호로 하자」
+- **열린 허락 카드는 앱 고치기 대화의 것도 홈과 에이전트 탭의 맨 위에 둔다. 대화 화면은 머리줄 한 줄 · 쉴 때 한 줄인 입력란으로 하고 아래 탭을 두지 않는다. 작업 현황은 시트로 열고, 세로선 대신 이름 붙은 상자로 나눈다.** (2027-01-02)
+  - 까닭: 합치기 카드가 하위 대화 안에만 있어 폰에서 찾을 수 없었다. 머리줄이 둘이고 ⋯도 둘이었으며, 작업 현황 창은 왼쪽이 화면 밖으로 나갔다.
+  - 다시 볼 때: 앱의 허락 카드가 홈의 앞자리를 자주 차지할 때, 대화에서 다른 탭으로 바로 가지 못해 불편할 때.
+  - 출처: 사용자가 승인한 시안 「모두 진행」
+  - 바꾼 것: 폰에서만, 「앱 자체의 일은 홈의 ⚙ 관리에 둔다」(2026-12-26)에 열린 허락 카드를 예외로 두고, 작업 목록의 세로선(2026-12-25 · 2027-01-01)을 상자로 바꿈
 
 <!-- en -->
 - On your phone is a section of Settings › Use on several devices and shows only while Use on several devices is on.
@@ -109,7 +118,12 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - When the user comes back to the app and the computer's app is a new version, the phone loads the new screen at once. If there is unsent text or the user is already using the app, it does not reload and shows "Reload" in the header of each tab's first screen (12/29).
 - When the keyboard opens, the screen shrinks by its height and the bottom tabs fold, so the input and the save button stay above it. In browsers that cannot shrink the screen (Safari before iOS 27.3), the app measures the keyboard and lifts sheets, dialogs and inputs above it, and shrinks dialogs to the height that is left.
 - There are two kinds of top bar. A tab's first screen has a large name, search and ＋; an inner screen has back, its name and ⋯. **＋** makes a memo, to-do, question or conversation, and **⋯** holds what that screen can do (export a note, talk about a doc, the list, details, write a memo and so on).
-- **Home** gathers only research, knowledge, study and projects. From the top: what to answer (two cards and "All n"), today (events and deadlines of today and tomorrow, and overdue ones), memos and news. News leaves the list once read.
+- **A conversation** has one top bar: back, its name, "Work status" (in the Central conversation; the orange count is your turn) and ⋯. Everything else, with the conversation's tools, is in ⋯ (2027-01-02).
+  - There are no bottom tabs inside a conversation; going back leaves it. On other screens the tabs hide while the user reads down and come back when they scroll up a little.
+  - The input is one line at rest (＋ · text · send). Tapping the text makes it larger and shows the model and other buttons; tapping outside while it is empty makes it one line again.
+  - "Work status" is a sheet from the bottom. Permission cards come first and are answered there; the rest is split into named boxes. While the user is typing why they decline, tapping outside does not close it.
+- **Waiting for permission** shows at the top of Home and the Agents tab only while a permission card is open. Merge cards of app-fix conversations are here too, and a row opens that conversation. App work is not added to the count on the Home tab (2027-01-02).
+- Apart from "Waiting for permission", **Home** gathers only research, knowledge, study and projects. From the top: what to answer (two cards and "All n"), today (events and deadlines of today and tomorrow, and overdue ones), memos and news. News leaves the list once read.
 - ⚙ on Home opens **Manage**. Settings come first, then Improve the app (feedback · [App docs](#/about/settings/app-docs) · dev status). Counts of app work show only inside Manage, faintly. Feedback has "To answer | All", and a new one is written with ＋ at the top right.
 - **To answer** is one list of cards for what waits for the user in all projects: conversations waiting for an answer come first (2027-01-01), then agent questions, instruction results and edit reviews, agent questions and instructions from the knowledge library, and at the bottom the bell's other things to answer (library checks, repositories and so on). A conversation card or a card at the bottom opens the screen where the user handles it. "Reply" answers a conversation that asks in text, and an agent's question or instruction, inside the card (2027-01-01). Four or more of the same kind in the same place fold into one row ([Notice bell and banners](#/about/f-common/notices)). Feedback answers are the same cards in Manage › Feedback.
   - Answers that need no text (Approve · Proceed · Stop) are pressed right on the card. While one is being sent, that card's buttons are off. Questions, returns, records and tasks are answered in a sheet opened from the card.
@@ -119,7 +133,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - The **Projects** tab goes project list (counts to answer and note status counts) → inside a project (topics · records · tasks · conversations) → a topic's note list, and a note opens in the reading view. Records are the same list of cards as the Mac's right records panel. On the phone, the titles of tasks to decide and documents to review are above the cards. In that list, “Edit and approve” opens its dialog in place. In conversations the main conversation comes first. The phone's note screen has no edit or compile (tapping the text does not edit it either); comments still work.
 - At phone width buttons are 44px, main buttons 48px and secondary buttons 36px; body text is 16px and the smallest text 12px. Decision buttons such as Approve on a doc stay fixed right above the tabs.
 - A sheet from the bottom closes by tapping outside, ×, going back or Esc. Opened with a card's Question button, the kind of answer starts on Question. With auto handling on, the user asks right in the conversation without a kind (12/23).
-- The **Agents** tab lists conversations as Waiting for you · Working · Recent; a row continues the same conversation as on the Mac, and ＋ starts a new one. Central at the bottom also opens the current Central conversation. What to answer in app-fix conversations is in Manage › Feedback.
+- The **Agents** tab lists conversations as Waiting for you · Working · Recent; a row continues the same conversation as on the Mac, and ＋ starts a new one. Central at the bottom also opens the current Central conversation. Of what to answer in app-fix conversations, only open permission cards show, in "Waiting for permission"; the rest is in Manage › Feedback.
 - The **Library** tab has knowledge, papers and outputs with Continue, and the **Study** tab has the study overview and the list of topics.
 - **＋ Memo** leaves a project record (memo · to-do · question), with the project the user is looking at chosen first (even a finished one). It opens from ＋ on a tab's first screen and from "Write a memo" in ⋯ on an inner screen. ⋯ on a project screen also has New conversation, Add a to-do and Ask a question. A memo closed without saving is still there, with its project, when the sheet opens again.
 ### Purpose
@@ -149,7 +163,6 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - **Your turn splits into needs a decision and review only, and review only is approved in place. The count counts only what needs a decision.** (2026-11-23)
 - **Agent questions and instructions from the knowledge library go at the bottom of Your turn.** (2026-11-27)
   - Source: #759
-- **The "Turn on · Turn off" buttons become the On your phone switch.** (2026-11-29)
 - **Your turn is one list without group headings, with cards that need a decision in order of kind. "Approve all review-only" sits at the right of the count row.** (2026-11-30)
 - **The phone's Your turn and project cards use the card frame.** (2026-12-01)
   - Source: #937, "one card design"
@@ -164,3 +177,8 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - Why: each time a phone lost the key, the user had to scan the QR code at the computer, and because every phone shared one key, a lost phone could not be cut off alone.
   - Revisit when: the fingerprint often fails and the user enters the password almost every time.
   - Source: spec 187, user decision "fingerprint and the app password"
+- **Open permission cards go to the top of Home and the Agents tab, those of app-fix conversations too. A conversation has one top bar, an input that is one line at rest, and no bottom tabs. Work status opens as a sheet, split into named boxes instead of a vertical line.** (2027-01-02)
+  - Why: a merge card was only inside the sub-conversation and could not be found on the phone. There were two top bars with two ⋯, and the left of the Work status popover was off the screen.
+  - Revisit when: the app's permission cards often take the front of Home, or not reaching another tab straight from a conversation gets in the way.
+  - Source: mockup the user approved ("go ahead with all")
+  - Replaces: on the phone only, open permission cards become an exception to "the app's own work goes to Manage behind ⚙ on Home" (2026-12-26), and the vertical line of the work list (2026-12-25, 2027-01-01) becomes boxes

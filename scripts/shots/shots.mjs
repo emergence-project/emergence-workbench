@@ -16,6 +16,7 @@ import { asMacWindow, expectedRefusal, macWindow, seedAppLink, serverPhones } fr
 import { dropWriteCopies, seedWriteCopies } from './write-copies.mjs'
 import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs'
 import { freePort } from './free-port.mjs'
+import { PHONE_ASKS, phoneAsks } from './phone-asks.mjs'
 import { phoneFit } from './phone-fit.mjs'
 import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
@@ -2023,8 +2024,8 @@ try {
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
       if (name === 'phone-study-draft' && done) await showStudyAsk(phone, name, done, options.lang === 'en')
       if (name === 'phone-study-merge') await showMerge(phone, base)
-      if (name === 'phone-central') await needCentral()
-      const refill = name.endsWith('-turns-empty') ? await emptyTurnLists(phone) : name.endsWith('-unread') ? await failTurnLists(phone) : null
+      if (name === 'phone-central' || PHONE_ASKS.has(name)) await needCentral()
+      const refill = PHONE_ASKS.has(name) ? await phoneAsks(phone, { base, central, rid, en: options.lang === 'en' }) :name.endsWith('-turns-empty') ? await emptyTurnLists(phone) : name.endsWith('-unread') ? await failTurnLists(phone) : null
       const at = name.startsWith('phone-app-link-') ? await seedAppLink(phone, name, { base, lang: options.lang, root }) : base
       await phone.goto(at + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
       await phone.waitForLoadState('networkidle')
@@ -2042,10 +2043,10 @@ try {
       const lockPage = name === 'phone-app-link-page' || name === 'phone-app-link-word'
       if (!lockPage && await phone.evaluate(() => document.documentElement.scrollHeight > document.documentElement.clientHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
       if (name.endsWith('-unread')) { const why = await unreadProblem(phone, name, options.lang === 'en'); if (why) problems.push(`${name}: ${why}`) }
-      else if (refill) await phone.locator('.ph-empty').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 빈 목록의 글이 없음`))
+      else if (refill && !PHONE_ASKS.has(name)) await phone.locator('.ph-empty').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 빈 목록의 글이 없음`))
       for (const at of await bareIcons(phone)) problems.push(`${name}: 아이콘이 선 없이 검게 채워짐 (${at}의 svg에 fill · stroke가 없음)`)
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
-      for (const x of await phoneFit(phone, { tabs: !lockPage })) problems.push(`${name}: ${x}`)
+      for (const x of await phoneFit(phone, { tabs: !lockPage && !await phone.locator('.ph-bar-slot').count() /* 대화 안에는 아래 탭이 없다 (2027-01-02) */ })) problems.push(`${name}: ${x}`)
       if (refill) await refill()
       if (name === 'phone-agent-handed' || name.startsWith('phone-app-link-') || ACCOUNT_SYNC.has(name)) { await phone.unrouteAll({ behavior: 'ignoreErrors' }); await phone.goto('about:blank') }
       console.log(`찍음 ${name}`)

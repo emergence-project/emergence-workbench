@@ -14,6 +14,7 @@ import { isAppFiles } from './appFiles'
 import { RepoPathContext } from './repoPaths'
 import { qk } from './queries'
 import { href, type Route } from './router'
+import { usePhone } from './phoneLayout'
 import { useDismiss } from './useDismiss'
 import { cropSrc } from './attachCrop'
 import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, imageSrc, useInbox, withNote } from './ChatChips'
@@ -370,6 +371,11 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
   const dropping = useFileDrop(root, (files) => void addFiles(files))
 
   const all = [...(auto && !autoOff ? [auto] : []), ...attach]
+  // 폰의 대화 입력란은 쉬는 동안 한 줄이다 (2027-01-02 사용자 승인 시안 phone-v2, styles/phone.css). 글 칸을 누르면 커지고, 비운 채 바깥을 누르면 돌아간다.
+  // 초점만으로 정하지 않는다: 폰에서는 아래 줄의 단추를 누르는 순간 글 칸이 초점을 잃어, 누르려던 단추가 사라진다
+  const phone = usePhone(), [wide, setWide] = useState(false)
+  useDismiss(phone && wide, root, () => setWide(false), undefined, false)
+  const resting = phone && !wide && !full && !all.length && !images.length && !capture && !hold && !fail && !outerFail && !picking && !sendAt
   /** rest = 바로 보내는 / 명령일 때만: 보낸 뒤 입력란에 남길 글 (명령 뒤에 적어 둔 글). 명령은 첨부를 읽지 않으므로 첨부도 보내지 않고 그 글과 함께 남긴다 */
   const submit = async (value = full, rest?: string) => {
     if (capture) return
@@ -459,7 +465,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
   return (<>
     <NextActions chat={actionChat} blocked={!!(full || busy || onStop || shooting || attach.length || images.length)}
       send={message => void submit(message)} />
-    <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>
+    <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}${resting ? ' resting' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>
       {dropping && <div className="ac-drop-hint" data-ui="파일 놓을 곳" aria-hidden><span className="ac-drop-ico">{Icon.clip}</span>{t('놓으면 파일을 붙입니다', 'Drop to attach files')}</div>}
       {(all.length > 0 || images.length > 0) && (
         <div className="ac-chips ac-tiles" ref={chips}>
@@ -472,7 +478,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
       {voice.panel}
       <div className="ac-input" hidden={!!capture}>
         {calls.length > 0 && <CallChips calls={calls} open={callOpen} setOpen={setCallOpen} hide={scrolled} onWidth={setIndent} onPicked={() => box.current?.focus()} onFail={setFail} />}
-        <textarea ref={box} rows={2} value={text} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus} style={indent ? { textIndent: indent } : undefined}
+        <textarea ref={box} rows={resting ? 1 : 2} onFocus={() => setWide(true)} value={text} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus} style={indent ? { textIndent: indent } : undefined}
           onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)} onChange={(e) => onType(e.target, 'isComposing' in e.nativeEvent && e.nativeEvent.isComposing === true)}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd} onPaste={onPaste} onCopy={onListCopy} onCut={onListCopy} />
         {menu && <CaretMenu box={box} picks={picks} hi={caretMenu.hi} setHi={caretMenu.setHi} command={menu.kind === '/'} ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}
