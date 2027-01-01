@@ -6,8 +6,16 @@ import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { KEEPER_TIMES, sweepKeepers } from './agentKeeper.js'
+import { fileURLToPath } from 'node:url'
+import { ATTACH_TIMES, KEEPER_TIMES, sweepKeepers } from './agentKeeper.js'
 import { fakeModel } from './agentKeeperTestkit.js'
+
+/** 새로 띄울 백그라운드 실행기 (비우면 지금 것) */
+const keeperScript = vi.hoisted(() => ({ at: undefined as string | undefined }))
+vi.mock('./agentKeeper.js', async (real) => {
+  const m = await real<typeof import('./agentKeeper.js')>()
+  return { ...m, openKeeper: (root: string, make: Parameters<typeof m.openKeeper>[1]) => m.openKeeper(root, make, undefined, keeperScript.at) }
+})
 
 vi.mock('./agentExtras.js', () => ({ userConnectors: () => ({}), skillsPluginDir: () => null }))
 const rules = vi.hoisted(() => ({ more: [] as string[] }))
@@ -309,6 +317,104 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     expect(last.get(id).state).toBe('stopped')
     expect(last.resumeRestarted()).toBe(0)
     expect(fs.readdirSync(root)).toEqual([])
+  }, 60_000)
+
+  const keeperPid = (id: string) => (JSON.parse(fs.readFileSync(path.join(root, id, 'keeper.json'), 'utf8')) as { keeper: number }).keeper
+  const waitLine = (c: App, id: string) => c.get(id).items.some((x) => x.kind === 'notice' && x.text.includes('다시 잇는 중'))
+  /** 실행기를 얼려 답하지 않게 하고 앱을 다시 켠다 */
+  const frozen = async (text: string, then: (x: { p: ReturnType<typeof place>; b: App; id: string; keep: string; thaw(): void }) => Promise<void>) => {
+    const times = { ...ATTACH_TIMES }, p = place(), a = boot(p), id = await start(a, text)
+    if (text === 'CALC') await wait(() => a.get(id).state === 'idle'); else await pause(500)
+    a.stopAll()
+    const keep = file(p, id).keep!.id, pid = keeperPid(keep), thaw = () => { try { process.kill(pid, 'SIGCONT') } catch { /* 이미 끝남 */ } }
+    Object.assign(ATTACH_TIMES, { answerMs: 300, retryMs: 300 })
+    process.kill(pid, 'SIGSTOP')
+    try {
+      const b = boot(p)
+      expect(b.reattach()).toBe(1)
+      expect(b.resumeRestarted()).toBe(0)
+      await wait(() => waitLine(b, id))
+      await then({ p, b, id, keep, thaw })
+    } finally { thaw(); Object.assign(ATTACH_TIMES, times) }
+  }
+
+  it('살아 있는 실행기가 늦게 답하면 계산을 끊지 않고 기다렸다 붙고, 그동안 보낸 말은 한 번만 간다', () => frozen('CALC', async ({ p, b, id, keep, thaw }) => {
+    b.send(id, { text: 'hello again' })
+    expect(kinds(b, id, 'user').at(-1)).toMatchObject({ queued: true })
+    expect((file(p, id) as { pending?: object[] }).pending).toHaveLength(1)
+    expect(b.restartHolds()).toMatchObject({ running: 0, background: 0 })
+    expect(has(path.join(p.repo, 'calc.txt'))).toBe(false)
+    thaw()
+    await wait(() => b.get(id).jobs?.some((j) => j.state === 'done') && b.get(id).state === 'idle')
+    expect(waitLine(b, id)).toBe(false)
+    expect(fs.readFileSync(path.join(p.repo, 'calc.txt'), 'utf8')).toBe('x\n')
+    expect(file(p, id).keep?.id).toBe(keep) // 같은 에이전트다
+    expect(kinds(b, id, 'user').map((x) => x.kind === 'user' && [x.text, !!x.queued])).toEqual([['CALC', false], ['hello again', false]])
+    expect(kinds(b, id, 'error')).toEqual([])
+  }), 60_000)
+
+  it('다시 붙기를 기다리는 동안 「멈춤」은 바로 듣고, 저절로 이어 가지 않는다', () => frozen('SLOW', async ({ b, id, keep }) => {
+    b.stop(id, 'user')
+    await vi.waitFor(() => { expect(b.get(id).state).toBe('stopped') }, { timeout: 3000 })
+    await wait(() => !has(path.join(root, keep)))
+    await pause(300)
+    expect([b.get(id).state, b.get(id).live]).toEqual(['stopped', undefined])
+  }), 60_000)
+
+  it('다시 붙기를 기다리는 동안 앱이 또 꺼져도 다음에 켜진 앱이 붙고, 보낸 말을 잃지 않는다', () => frozen('SLOW', async ({ p, b, id, keep, thaw }) => {
+    b.send(id, { text: 'hello again' })
+    b.stopAll()
+    expect(file(p, id)).toMatchObject({ state: 'running', live: true, keep: { id: keep } })
+    thaw()
+    const c = boot(p)
+    expect(c.reattach()).toBe(1)
+    await wait(() => c.get(id).state === 'idle' && !c.get(id).items.some((x) => x.kind === 'user' && x.queued))
+    expect(fs.readFileSync(path.join(p.repo, 'ran.txt'), 'utf8')).toBe('x\n')
+    expect(kinds(c, id, 'user')).toHaveLength(2)
+  }), 60_000)
+
+  it('통신 버전이 옛것인 실행기에도 붙어 계산을 끝까지 돌리고, 끝난 뒤 새 버전으로 연다', async () => {
+    keeperScript.at = fileURLToPath(new URL('../../../fixtures/keeper/keeper-v1.mjs', import.meta.url))
+    const p = place(), a = boot(p), id = await start(a, 'CALC').finally(() => { keeperScript.at = undefined })
+    await wait(() => a.get(id).state === 'idle')
+    a.stopAll()
+    const old = file(p, id).keep!.id, b = boot(p)
+    b.reattach()
+    await wait(() => b.get(id).jobs?.some((j) => j.state === 'done'))
+    expect(fs.readFileSync(path.join(p.repo, 'calc.txt'), 'utf8')).toBe('x\n')
+    await wait(() => !has(path.join(root, old)))
+    const was = kinds(b, id, 'result').length
+    b.send(id, { text: 'hello again' })
+    await wait(() => kinds(b, id, 'result').length > was)
+    const { v } = JSON.parse(fs.readFileSync(path.join(root, file(p, id).keep!.id, 'keeper.json'), 'utf8')) as { v: number }
+    expect(v).toBeGreaterThan(1)
+    expect(kinds(b, id, 'error')).toEqual([])
+  }, 60_000)
+
+  it('앱이 없는 동안 출력이 한도에 닿아 에이전트가 기다려도, 앱이 붙으면 차례를 마친다', async () => {
+    const times = { ...KEEPER_TIMES }
+    Object.assign(KEEPER_TIMES, { maxBytes: 1 })
+    try {
+      const p = place(), a = boot(p), id = await start(a, 'SLOW')
+      await pause(500)
+      a.stopAll()
+      await wait(() => has(path.join(p.repo, 'ran.txt')))
+      await pause(1000)
+      const b = boot(p)
+      b.reattach()
+      await wait(() => b.get(id).state === 'idle')
+      expect(texts(b, id).filter((x) => x.includes('slow-done'))).toHaveLength(1)
+      expect(fs.readFileSync(path.join(p.repo, 'ran.txt'), 'utf8')).toBe('x\n')
+      expect(kinds(b, id, 'error')).toEqual([])
+    } finally { Object.assign(KEEPER_TIMES, times) }
+  }, 60_000)
+
+  it('스위치를 끄면 하던 차례를 마친 뒤 실행기를 닫는다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'SLOW'), keep = file(p, id).keep!.id
+    on = false
+    await wait(() => a.get(id).state === 'idle')
+    expect(texts(a, id).join()).toContain('slow-done')
+    await wait(() => !has(path.join(root, keep)))
   }, 60_000)
 
   it('멈춤은 백그라운드 실행기까지 닫고, 스위치가 꺼져 있으면 백그라운드 실행기를 쓰지 않는다', async () => {

@@ -101,7 +101,8 @@ export abstract class AgentChatsView extends AgentChatsRun {
   restartHolds(): { running: number; background: number; command: number; tools: number } {
     let running = 0, background = 0, command = 0, tools = 0
     for (const c of this.chats.values()) {
-      if (c.keep && this.sessions.get(c.id)?.keeper && !(c.state === 'running' && c.items.some(answering))) {
+      const s = this.sessions.get(c.id)
+      if (c.keep && (s?.keeper || s?.joining) && !(c.state === 'running' && c.items.some(answering))) {
         if ([...this.toolRuns.get(c.id) ?? []].some((r) => Date.now() - r.at < COMMAND_GRACE_MS)) tools++
         continue
       }

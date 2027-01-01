@@ -156,6 +156,8 @@ export interface Session {
    * left = 떨어졌다: 그 뒤의 사건과 마무리는 대화를 바꾸지 않는다. renew = 새 버전의 벽이 다르다: 새 허락 없이, 도는 명령이 끝나면 닫고 새로 연다
    */
   keeper?: { leave(): void; now(): Partial<Keep>; ack(n: number): void; rest(): void }; left?: true; renew?: () => void
+  /** 다시 붙는 중 (agentChatsJoin.ts): 아직 붙지 않았다. 보낸 말은 붙은 뒤에 넘긴다. 부르면 붙기를 그만둔다 */
+  joining?: () => void
   /** 이번 차례에 넘긴 글과 주 에이전트의 마지막 글: 기록에 단 글의 답을 그 글을 읽은 차례에서만 고른다 (agentOriginAsks.ts) */
   given?: string[]; said?: string
 }

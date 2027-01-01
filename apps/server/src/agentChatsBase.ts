@@ -212,6 +212,9 @@ export abstract class AgentChatsBase {
     if (s.idle) clearTimeout(s.idle)
     s.idle = undefined
     s.inbox.close()
+    const join = s.joining
+    delete s.joining
+    join?.()
   }
 
   /** 쉬는 에이전트를 IDLE_MS 뒤에 닫는다. 뒤에서 명령이 돌면 끝날 때까지 열어 둔다 */

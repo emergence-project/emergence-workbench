@@ -36,6 +36,29 @@ describe('동기화 설정', () => {
     await app.close()
   })
 
+  it.skipIf(process.platform === 'win32')('에이전트 이어 가기: 터미널의 스위치와 같은 파일을 읽고 쓰고, 고른 끔을 지우지 않는다 (명세 162 C21)', async () => {
+    const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rk-')), file = path.join(configDir, 'agent-keeper')
+    const open = (on: boolean) => buildApp({ configDir, ...(on && { agentKeeper: { quits: false } }) })
+    const app = open(true)
+    const get = async (a = app) => (await a.inject({ method: 'GET', url: '/api/settings/sync' })).json().keeper
+    const put = async (keeper: unknown, a = app) => (await a.inject({ method: 'PUT', url: '/api/settings/sync', payload: { keeper } })).json().keeper
+    try {
+      expect(await get()).toEqual({ on: false })
+      expect(fs.existsSync(file)).toBe(false) // 읽기만으로 고른 것이 되지 않는다
+      expect(await put(true)).toEqual({ on: true })
+      expect(await put(false)).toEqual({ on: false })
+      expect(fs.readFileSync(file, 'utf8')).toBe('off\n')
+      expect(await put('yes')).toEqual({ on: false })
+      fs.writeFileSync(file, 'on\n') // pnpm app:keeper on
+      expect(await get()).toEqual({ on: true })
+      // 쓸 수 없는 앱은 까닭을 알리고 파일을 바꾸지 않는다
+      const dev = open(false)
+      expect(await put(false, dev)).toEqual({ on: false, no: 'dev' })
+      expect(fs.readFileSync(file, 'utf8')).toBe('on\n')
+      await dev.close()
+    } finally { await app.close(); fs.rmSync(configDir, { recursive: true, force: true }) }
+  })
+
   it('저장한 값은 다시 켜도 남는다', async () => {
     const app = buildApp({ configDir: path.join(tmp, 'a'), researchAutoPullMs: 600_000 })
     expect((await app.inject({ method: 'GET', url: '/api/settings/sync' })).json().pull).toEqual({ mode: 'auto', every: 900 })

@@ -37,7 +37,7 @@ import { scanAdded } from '../envFolders.js'
 import { envDeps, envFoldersOf } from './envFolders.js'
 import type { AppWork } from '../appWorktree.js'
 import { claudeAgentRunner } from '../agentRunner.js'
-import { KEEPER_SWITCH, keeperFits } from '../agentKeeper.js'
+import { keeperNo, keeperOn } from '../agentKeeper.js'
 import { CHAT_TOOL_HEADER } from '../restartHold.js'
 import { injectFetch } from '../injectFetch.js'
 import type { RunInput } from '../agentRun.js'
@@ -196,7 +196,9 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const working = new Set<string>()
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
   const keepers = path.join(registry.configDir, 'keepers')
-  const keeper = !runner && (ctx.opts.agentKeeper || ctx.opts.appRepo?.steps?.canRestart()) && keeperFits(keepers) ? { root: keepers, on: () => fs.existsSync(path.join(registry.configDir, KEEPER_SWITCH)), quits: () => !!ctx.opts.agentKeeper?.quits } : undefined
+  const noKeeper = keeperNo(keepers, { sample: !!runner, service: !!(ctx.opts.agentKeeper || ctx.opts.appRepo?.steps?.canRestart()) })
+  ctx.keeperNo = () => noKeeper
+  const keeper = noKeeper ? undefined : { root: keepers, on: () => keeperOn(registry.configDir), quits: () => !!ctx.opts.agentKeeper?.quits }
   const chats: ProposeCardChats = new ProposeCardChats({
     dir: path.join(registry.configDir, 'agent-chats'), uploads,
     ...(keeper && { keeper }),

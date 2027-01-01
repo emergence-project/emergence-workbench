@@ -147,7 +147,7 @@ export class AcpKept implements SteerBook {
     const { k } = this
     if (!this.use.attach) k.restBase()
     this.use.opened({
-      id: k.id, ...(this.use.attach && { caught: this.caught }), restBase: () => k.restBase(),
+      id: k.id, old: k.old, ...(this.use.attach && { caught: this.caught }), restBase: () => k.restBase(),
       // 도는 차례의 줄은 다시 읽어야 하므로 남긴다
       ack: (n) => k.ack(this.turn ? Math.min(n, this.from) : n),
       detach: (quit) => { this.frozen = this.state(); k.detach(quit) },

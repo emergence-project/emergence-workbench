@@ -21,6 +21,7 @@ code:
   - apps/server/src/agentChats.ts
   - apps/server/src/agentChatsView.ts
   - apps/server/src/agentChatsResume.ts
+  - apps/server/src/agentChatsJoin.ts
   - apps/server/src/agentOpening.ts
   - apps/server/src/agentKeep.ts
   - apps/server/src/agentKeeper.ts
@@ -46,10 +47,14 @@ code:
 - 구독 한도로 멈춰 풀리기를 기다리던 대화는 앱이 다시 켜져도 그 때에 한 번만 이어 갑니다. 다른 에이전트로 일을 넘기는 도중에 꺼졌으면 넘기기 전으로 되돌린 뒤 다시 넘깁니다(12/25, [대화가 도는 계정](#/about/agents/chat-accounts)).
 - 스스로 다시 시작할 수 없는 앱(서비스로 돌지 않는 개발 실행 등)은 기다리지 않아 줄도 세우지 않습니다. 뒤에서 계산이 도는 대화는 차례가 돌든 아니든 계산이 끝날 때까지 기다립니다.
 - 서버와 계약 번호가 달라 읽기만인 기기에서는 서버의 대화에 보내는 지시가 거절되고, 어느 쪽을 업데이트할지 한 줄이 뜨며, 새 대화는 이 컴퓨터에서 돕니다.
-- **끊기지 않고 이어 가기 (시험 중, 처음에는 꺼짐)**(12/29, 명세 162): 맥의 서비스 앱에서 `pnpm app:keeper on`으로 켜면, 그 뒤에 연 대화는 앱이 꺼졌다 켜져도 멈추지 않습니다. 대화마다 작은 프로그램 「에이전트 백그라운드 실행기」가 앱과 따로 떠서 에이전트를 쥐고, 다시 켜진 앱이 같은 에이전트에 다시 붙습니다. 돌던 명령과 뒤의 계산은 한 번만 끝까지 돌고, 답을 기다리던 카드에는 그대로 답합니다. Claude · Codex · Gemini · Grok 등 모든 에이전트가 같습니다(12/30). 멈춤과 일하는 중에 보낸 말도 다시 켜기 전과 같이 됩니다.
+- **끊기지 않고 이어 가기 (시험 중, 처음에는 꺼짐)**(12/29, 명세 162): 설정 › 앱 기본정보의 「앱이 다시 켜져도 에이전트 이어 가기」나 터미널의 `pnpm app:keeper on`으로 켜면, 그 뒤에 연 대화는 앱이 꺼졌다 켜져도 멈추지 않습니다. 대화마다 작은 프로그램 「에이전트 백그라운드 실행기」가 앱과 따로 떠서 에이전트를 쥐고, 다시 켜진 앱이 같은 에이전트에 다시 붙습니다. 돌던 명령과 뒤의 계산은 한 번만 끝까지 돌고, 답을 기다리던 카드에는 그대로 답합니다. Claude · Codex · Gemini · Grok 등 모든 에이전트가 같습니다(12/30). 멈춤과 일하는 중에 보낸 말도 다시 켜기 전과 같이 됩니다.
   - 새 버전이 에이전트가 받는 지침 · 앱 도구 · 에이전트 프로그램을 바꿨으면 하던 차례를 마친 뒤 새로 엽니다. 막는 자리를 더했으면 새 허락을 주지 않고, 도는 명령과 계산이 끝난 뒤 같은 대화로 새로 엽니다.
   - 앱이 꺼진 때에 돌던 앱 도구(PR 올리기 · 합치기 등)는 결과를 모른다고 에이전트에게 알리고, 저절로 다시 부르지 않습니다.
-  - 다시 붙지 못한 대화는 위의 방식으로 이어 갑니다. 다시 붙은 뒤 앱이 두 번 갑자기 꺼진 대화는 멈춤으로 두고, 이어서 지시하면 다시 시작합니다. 앱이 하루 넘게 켜지지 않으면 쉬는 에이전트는 스스로 꺼집니다.
+  - 두 길은 같은 값을 보이고 바꿉니다(설정 폴더의 `agent-keeper`에 `on` · `off`). 끄면 하던 차례와 뒤에서 도는 계산을 마친 뒤 실행기 없이 다시 엽니다. 고른 적이 없으면 처음 값을 따르고, 끔을 고른 앱은 처음 값이 바뀌어도 꺼져 있습니다(1/1).
+  - 실행기가 살아 있는데 답이 늦으면 앱은 계산을 끄지 않고 붙을 때까지 기다립니다(1/1). 대화에 「다시 잇는 중」 줄이 보이고, 그동안 보낸 말은 「다음에 보냄」에 두었다가 붙은 뒤 한 번만 넘깁니다. 「멈춤」은 바로 듣습니다.
+  - 앱보다 옛 버전의 실행기에도 붙습니다. 하던 차례와 계산이 끝나면 새 버전으로 다시 엽니다(1/1).
+  - 앱이 없는 동안 쌓인 출력이 200MB에 닿거나 디스크에 적지 못하면, 실행기는 출력을 더 읽지 않고 에이전트를 기다리게 합니다. 줄은 버리지 않고, 앱이 붙으면 이어 갑니다(1/1).
+  - 실행기가 꺼져 다시 붙지 못한 대화는 위의 방식으로 이어 갑니다. 다시 붙은 뒤 앱이 두 번 갑자기 꺼진 대화는 멈춤으로 두고, 이어서 지시하면 다시 시작합니다. 앱이 하루 넘게 켜지지 않으면 쉬는 에이전트는 스스로 꺼집니다.
   - 새 버전은 이 대화들의 차례와 뒤에서 도는 계산을 기다리지 않고, 저절로 여는 차례를 줄 세우지도 않습니다(12/30). 앱 안에서 도는 앱 도구(PR 올리기 · 합치기 등)만 하나에 10분까지, 모두 합쳐 길어야 30분까지 기다립니다. 토론과, 단체방 구성원이나 검토가 답하는 중인 대화는 전처럼 20분까지 기다립니다. 다시 켜는 간격은 똑같이 지킵니다.
 - **다시 켜도 남는 허락 · 계획 카드**(11/28): 허락 · 계획 승인을 기다리던 카드는 앱이 다시 켜져도 닫히지 않고 남습니다. 그 대화는 「내 차례」와 알림 종의 답할 것에 남고, 「이어 하기」 대신 카드에 답해서 잇습니다. 카드에는 물은 시각과 다시 켜진 시각이 붙습니다.
   - 물은 뒤 작업 폴더에서 바뀐 것(커밋하지 않은 파일 · 브랜치의 커밋 · main의 새 커밋 · PR 검사)이 없으면 「이상 없음」, 있으면 「⚠ 변경사항 n」이고, 펼치면 많이 바뀐 파일(+n −n)과 커밋 수가 보입니다. 커밋하지 않은 파일이 2,000개를 넘으면 하나씩 세지 않고 「⚠ 변경사항 많음」이고, 1MB가 넘는 파일은 내용 대신 크기와 수정 시각으로 견줍니다.
@@ -115,10 +120,14 @@ code:
 - A conversation that waits for a subscription limit to reset still continues at that time, once, after the app restarts. If the app went off while handing work to another agent, it goes back to before the hand-over and hands it over again (12/25, [Which account a conversation runs on](#/about/agents/chat-accounts)).
 - An app that cannot restart itself (a development run not running as a service, and so on) does not wait, so it queues nothing. A conversation with a calculation running in the background is waited for until the calculation ends, whether or not a turn runs.
 - On a device that is read-only because its contract number differs from the server's, messages to the server's conversations are refused, one line says which side to update, and new conversations run on this computer.
-- **Carrying on without a break (being tried, off at first)** (12/29, spec 162): on a Mac running the app as a service, `pnpm app:keeper on` makes conversations opened after that keep running while the app restarts. A small program, the agent background runner, runs apart from the app for each conversation and holds the agent, and the restarted app attaches to the same agent again. Running commands and background computations run once to the end, and a card that was waiting is answered as it is. This is the same for every agent, such as Claude, Codex, Gemini and Grok (12/30). Stopping and messages sent while it works behave as they did before the restart.
+- **Carrying on without a break (being tried, off at first)** (12/29, spec 162): "Keep agents running when the app restarts" in Settings › About this app, or `pnpm app:keeper on` in a terminal, makes conversations opened after that keep running while the app restarts. A small program, the agent background runner, runs apart from the app for each conversation and holds the agent, and the restarted app attaches to the same agent again. Running commands and background computations run once to the end, and a card that was waiting is answered as it is. This is the same for every agent, such as Claude, Codex, Gemini and Grok (12/30). Stopping and messages sent while it works behave as they did before the restart.
   - If the new version changed the guides, the app tools or the agent program, the agent is reopened after its turn ends. If it added places that are blocked, the old agent gets no new permission and is reopened in the same conversation once its commands and computations end.
   - An app tool that was running when the app went off (submitting or merging a pull request and so on) is reported to the agent as having an unknown result and is not called again by itself.
-  - A conversation that cannot be attached again carries on in the way above. If the app crashed twice after attaching, the conversation stays stopped until the user gives the next instruction. If the app stays off for more than a day, resting agents end by themselves.
+  - Both ways show and change the same value (`on` or `off` in `agent-keeper` in the settings folder). When turned off, a conversation reopens without the runner once its turn and background computations end. An app where nothing was chosen follows the first value, and an app where off was chosen stays off even if the first value changes (1/1).
+  - When the runner is alive but slow to answer, the app waits until it can attach and does not end the computation (1/1). The conversation shows a "Reconnecting" line, and messages sent meanwhile stay under "Sends next" and go to the agent once, after it attaches. Stop works at once.
+  - The app also attaches to a runner of an older version, and reopens the conversation with the new version once its turn and computations end (1/1).
+  - When output kept while the app is away reaches 200 MB, or cannot be written to disk, the runner stops reading it and the agent waits. No line is thrown away, and it goes on when the app attaches (1/1).
+  - A conversation whose runner is gone carries on in the way above. If the app crashed twice after attaching, the conversation stays stopped until the user gives the next instruction. If the app stays off for more than a day, resting agents end by themselves.
   - A new version does not wait for the turns or background computations of these conversations, and turns the app opens by itself do not queue (12/30). It waits only for app tools running inside the app (submitting or merging a pull request, for example): up to 10 minutes for each, 30 minutes in all. Debates, and conversations where a room member or a review is still answering, are waited for up to 20 minutes as before. The restart interval applies in the same way.
 - **Permission and plan cards survive a restart** (11/28): a card waiting for permission or plan approval is not closed when the app restarts; it stays. The conversation stays in "Your turn" and in the bell's answers, and the user continues it by answering the card instead of "Continue". The card carries the time it asked and the time of the restart.
   - When nothing changed in the work folder since it asked (uncommitted files, commits on the branch, new commits on main, PR checks), it says "No changes"; otherwise "⚠ n changes", which opens to the most-changed files (+n −n) and the commit count. Over 2,000 uncommitted files are not counted one by one ("⚠ Many changes"), and files over 1 MB are compared by size and modification time instead of content.

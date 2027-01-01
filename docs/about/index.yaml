@@ -217,6 +217,7 @@ groups:
           - settings/backup
           - settings/storage
           - settings/updates
+          - settings/update-settings
           - settings/multi-device
           - settings/phone
           - settings/desktop-app
