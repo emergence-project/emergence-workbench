@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { canUpdateNow, readOnlyText, serverSkew, updateNowTitle, versionDiffers, versionGap, versionName, waitingText } from './DeviceList'
+import { canRemove, canUpdateNow, readOnlyText, serverSkew, updateNowTitle, versionDiffers, versionGap, versionName, waitingText } from './DeviceList'
 import type { Device } from './api'
 
 const dev = (name: string, version: string | undefined, more: Partial<Device> = {}): Device => ({ name, seen: '2026-11-21T00:00:00.000Z', accounts: [], this: false, online: true, ...(version && { version }), ...more })
@@ -10,6 +10,13 @@ test('a device differs only when both versions are known and it is not this one'
   expect(versionDiffers(dev('studio', 'bbb2222'), me)).toBe(false)
   expect(versionDiffers(dev('studio', undefined), me)).toBe(false)
   expect(versionDiffers(me, me)).toBe(false)
+})
+
+test('only another device that is off, and not the server, can be removed from the list', () => {
+  expect(canRemove(dev('old', undefined, { online: false }))).toBe(true)
+  expect(canRemove(dev('old', undefined))).toBe(false)
+  expect(canRemove(dev('old', undefined, { online: false, server: true }))).toBe(false)
+  expect(canRemove(dev('old', undefined, { online: false, this: true }))).toBe(false)
 })
 
 test('server skew names the server and both versions', () => {

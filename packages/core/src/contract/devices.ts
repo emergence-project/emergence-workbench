@@ -24,6 +24,8 @@ export const DeviceAccount = z.object({
    */
   signing: z.object({ url: z.string().max(2000).optional(), userCode: z.string().max(40).optional(), error: z.string().max(300).optional() }).strict().optional(),
 }).strict()
+/** 목록에서 제거한 기기 하나: 이때(at) 뒤로 그 기기가 알리지 않았으면 줄을 숨긴다 */
+export const DeviceGone = z.object({ name: z.string().min(1).max(100), at: z.string().max(40) }).strict()
 /** 컴퓨터가 올리는 기기 정보 (개인 저장소의 device.yaml, 서버에 1분마다 보내는 것) */
 export const DeviceRecord = z.object({
   /** 개인 저장소의 컴퓨터 폴더 이름 (호스트 이름) */
@@ -35,6 +37,8 @@ export const DeviceRecord = z.object({
   version: z.string().max(40).optional(),
   os: z.string().max(100).optional(),
   accounts: z.array(DeviceAccount).max(30),
+  /** 이 컴퓨터에서 「목록에서 제거」한 다른 기기와 그때 (2027-01-01, 서버 removedDevices.ts). 이 칸을 모르는 옛 버전은 버리고 그 줄을 그대로 보인다 */
+  removed: z.array(DeviceGone).max(50).optional(),
 }).strict()
 /**
  * 피드백 돕기 (11/23 안 A): 서버가 아닌 맥이 켜 두면 서버의 자리가 찼을 때 넘치는 피드백을 서버가 그 맥에 맡긴다.
@@ -141,6 +145,7 @@ export const DeviceJobBody = z.object({ name: z.string().min(1).max(100), job: D
 export const DeviceOk = z.object({ ok: z.literal(true) }).strict()
 
 export type DeviceAccount = z.infer<typeof DeviceAccount>
+export type DeviceGone = z.infer<typeof DeviceGone>
 export type DeviceAccountRef = z.infer<typeof DeviceAccountRef>
 export type DeviceAccountJob = z.infer<typeof DeviceAccountJob>
 export type Device = z.infer<typeof Device>
