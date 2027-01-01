@@ -399,10 +399,10 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   /** 지금 보는 것: 목록에서 그것과 관련된 대화가 먼저 (sideChats.ts) */
   seen?: Seen
   /** 처음 보일 것 (앱 문서의 글 명세 133, 작업 문서 12/26): 기억한 대화 대신 이 대화를, null이면 목록과 새 대화를 연다. 여기서 옮겨도 기억하지 않는다.
-   * note는 목록 위의 한 줄. knows = 처음 여는 대화는 그 문서를 이미 안다(작업을 맡은 대화): 거기에는 문서를 저절로 붙이지 않는다.
+   * note는 목록 위의 한 줄. over는 새 대화의 입력란 위에 떠 있는 알림 (목록은 그 밑으로 지나간다, 2027-01-01). knows = 처음 여는 대화는 그 문서를 이미 안다(작업을 맡은 대화): 거기에는 문서를 저절로 붙이지 않는다.
    * onOpen = 여기서 다른 대화를 열거나 새로 시작했다 (공부의 문제 화면: 그 대화에 이어서 묻는다)
    */
-  start?: { chat: string | null; note?: ReactNode; knows?: boolean; onOpen?(id: string | null): void }
+  start?: { chat: string | null; note?: ReactNode; over?: ReactNode; knows?: boolean; onOpen?(id: string | null): void }
   /** 입력란 바로 위의 줄: 이 화면에서 바로 보낼 말 (공부의 문제 화면). 있으면 대화를 열기 전에 목록 대신 start.note만 보인다 */
   quick?: ReactNode
   note?: AutoDoc
@@ -467,7 +467,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
         {start?.note}
         {!quick && <SideChatList rid={rid} seen={seen} onOpen={setOpen} />}
       </div></div>
-      <div className="ac-compose ac-new-dock">{quick}<NewChat rid={rid} note={note} onCreated={(c) => setOpen(c.id)} /></div>
+      <div className="ac-compose ac-new-dock">{start?.over}{quick}<NewChat rid={rid} note={note} onCreated={(c) => setOpen(c.id)} /></div>
     </div>
   )
 }

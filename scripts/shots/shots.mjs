@@ -263,9 +263,10 @@ try {
     if (name.startsWith('note-blocks') || wasBlocks) await page.goto('about:blank')
     wasBlocks = name.startsWith('note-blocks')
     // 같은 명세를 다른 상태로 보인다 (명세 146): 앞뒤로 새로 연다
-    if (name.includes('-approve-again') || wasAgain) await page.goto('about:blank')
+    const again = name.includes('-approve-again') || name.includes('-approved-changes')
+    if (again || wasAgain) await page.goto('about:blank')
     // 초안으로 연 명세: 앞에서 받아 둔 옛 목록으로도 열려야 하므로 뒤에만 새로 연다
-    wasAgain = name.includes('-approve-again') || name.includes('-draft-link')
+    wasAgain = again || name.includes('-draft-link')
     if (name.startsWith('canon-')) {
       if (name.startsWith('canon-card') && taskDocs?.chat) try { await openCanonCard(base, rid, taskDocs) } catch (e) { problems.push(`${name}: 정본 후보 카드를 열지 못함 (${e.message})`) }
       await page.goto('about:blank')
@@ -1915,7 +1916,8 @@ try {
     if (name === 'note-history' || name === 'note-blocks-history') await page.evaluate(() => localStorage.removeItem('rw-note-history'))
     // 주소의 # 뒤만 바꿔 가면 새 요청이 없을 때 networkidle이 오지 않아 다음 화면(agent-mockup-select)에서 멈춘다: 새 문서로 (12/27)
     // 영역 그림(agent-mockup-crop)은 앞 화면과 주소가 같고, 지어낸 말과 모은 댓글을 남긴다: 앞뒤로 새 문서
-    if (['feedback-mockup-decide', 'agent-mockup-say', 'agent-mockup-crop'].includes(name)) await page.goto('about:blank')
+    if (name === 'feedback-mockup-pinned') await page.evaluate(() => localStorage.removeItem('rw-gallery-list-pinned'))
+    if (['feedback-mockup-decide', 'feedback-mockup-list', 'feedback-mockup-pinned', 'agent-mockup-say', 'agent-mockup-crop'].includes(name)) await page.goto('about:blank')
     if (name === 'agent-side' || name === 'agent-side-central') { await page.evaluate(() => { localStorage.removeItem('rw-right-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }

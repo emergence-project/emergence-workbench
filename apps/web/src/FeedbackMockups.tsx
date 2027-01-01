@@ -38,7 +38,22 @@ export function groupMockups(paths: string[]): FeedbackMockup[] {
   return out.filter((m) => m.pic || m.html)
 }
 
-/** 시안의 작은 그림들: 누르면 onOpen(그림 있는 시안 중 몇째)으로 크게 본 창을 연다(FeedbackViewer.tsx). html은 아래 링크로 새 창에 */
+/** 시안을 붙인 시각 (파일 이름 앞의 날짜-시각). 손으로 적은 이름에는 없다 */
+function stampOf(m: FeedbackMockup): string | undefined {
+  const s = /(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})-mockup-/.exec(m.stem)
+  return s ? `${s[1]}T${s[2]}:${s[3]}` : undefined
+}
+
+/** 시안 목록에 보일 것: 제목 · 파일 이름 · 붙인 시각. 같은 이름을 다시 붙였으면 가장 새것만 빼고 앞 판(old)이다 */
+export function mockupPicks(ms: FeedbackMockup[], titles: Record<string, string> = {}) {
+  return ms.map((m, k) => {
+    const mine = stampOf(m) ?? ''
+    const old = ms.some((x, j) => x !== m && x.name === m.name && ((stampOf(x) ?? '') > mine || ((stampOf(x) ?? '') === mine && j > k)))
+    return { title: (m.html && titles[m.html]) || m.name, file: m.name, ...(mine && { at: whenOf(mine) }), ...(old && { old: true as const }) }
+  })
+}
+
+/** 시안의 작은 그림들:누르면 onOpen(그림 있는 시안 중 몇째)으로 크게 본 창을 연다(FeedbackViewer.tsx). html은 아래 링크로 새 창에 */
 export function MockupThumbs({ ms, onOpen }: { ms: FeedbackMockup[]; onOpen(k: number): void }) {
   if (!ms.length) return null
   const shown = ms.filter((m) => m.pic)

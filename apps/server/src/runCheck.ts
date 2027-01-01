@@ -7,6 +7,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { PROPOSALS_DIR } from './projectProposals.js'
 import { runCheckBlock, type RunCheckBlock } from '@rw/core'
 import type { RunRecord, TaskStart } from '@rw/core/contract/tasks'
 import type { AskedRun } from './agentAsked.js'
@@ -61,14 +62,14 @@ function tempBase(codexChat?: string): string {
   return os.tmpdir()
 }
 
-/** 커밋의 파일을 임시 폴더에 꺼낸다. 작업 문서와 기록은 빼고: 원래 대화의 결론과 판정이 들어 있다. codexChat = Codex로 열 대화의 id */
+/** 커밋의 파일을 임시 폴더에 꺼낸다. 작업 문서와 기록과 제안은 빼고: 원래 대화의 결론과 판정이 들어 있다. codexChat = Codex로 열 대화의 id */
 export async function checkout(wb: Workbench, commit: string, codexChat?: string): Promise<string> {
   const base = fs.mkdtempSync(path.join(tempBase(codexChat), 'rw-check-'))
   const top = await git(wb.repo, ['rev-parse', '--show-toplevel'], { timeout: GIT_TIMEOUT.read }), prefix = await git(wb.repo, ['rev-parse', '--show-prefix'], { timeout: GIT_TIMEOUT.read })
   const copy = path.join(base, path.basename(wb.repo)), env = { GIT_INDEX_FILE: path.join(base, 'index') }
   await git(top, ['read-tree', commit], { env, timeout: GIT_TIMEOUT.clone })
   const own = `${prefix}${path.relative(wb.repo, wb.root).split(path.sep).join('/')}/`
-  const files = (await git(top, ['ls-files', '-z'], { env, timeout: GIT_TIMEOUT.clone })).split('\0').filter((f) => f && !f.startsWith(`${own}${TASKS_DIR}/`) && !f.startsWith(`${own}comments/`))
+  const files = (await git(top, ['ls-files', '-z'], { env, timeout: GIT_TIMEOUT.clone })).split('\0').filter((f) => f && !f.startsWith(`${own}${TASKS_DIR}/`) && !f.startsWith(`${own}comments/`) && !f.startsWith(`${own}${PROPOSALS_DIR}/`))
   fs.mkdirSync(path.join(copy, prefix), { recursive: true })
   if (files.length) await git(top, ['checkout-index', '-q', '-z', '--stdin', `--prefix=${copy}/`], { env, input: `${files.join('\0')}\0`, timeout: GIT_TIMEOUT.clone })
   return path.join(copy, prefix)

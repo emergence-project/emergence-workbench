@@ -281,6 +281,9 @@ export const DEFAULT_SCREENS = [
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
   // 12/18 그림 + 대화부터 논의 글칸은 늘 열려 있고(↑ = 논의), 그림 위 알약 막대의 「댓글」을 켠 모습
   ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="그림 크게 보기"] [data-ui="댓글"]']],
+  // 시안 고르기 (1/1 피드백 "제목과 목록 방식으로"): 제목을 눌러 펼친 목록(앞 판도 편 것)과, 그림 왼쪽에 고정한 목록 (shots.mjs가 고정을 푼다)
+  ['feedback-mockup-list', '#/feedback', '시안 목록', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '크게 보기 고르기', '앞 판 시안']],
+  ['feedback-mockup-pinned', '#/feedback', '시안 목록', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '크게 보기 고르기', '시안 목록 고정']],
   // 크게 본 시안 옆 대화에서 고른 글의 메뉴 (12/27 피드백): 창 뒤에 가리지 않고 하나만 뜬다 (shots.mjs가 창 안의 답을 끌어 고른다)
   ['agent-mockup-select', '#/agent/{appchat}', '고른 글 메뉴', ['[data-ui="시안"] .ac-mockup-pic']],
   // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾸고, 머리줄의 「열린 터미널」 목록을 편 모습 (11/19 B1, 12/27부터 레일 · 목록)
@@ -593,6 +596,9 @@ export const DEFAULT_SCREENS = [
   ['docs-ask-change', '#/docs/doc/.agents%2Fspecs%2F18-row-height.md', '바꾸지 않기', '[data-ui="답 바꾸기"]'],
   ['docs-spec-answer', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '답 쓰기', '[data-ui="직접 쓰기"]'],
   ['docs-approve-again','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용'],
+  // 변경사항을 연 단추가 그 자리에서 「글로 돌아가기」가 된다 (피드백 2027-01-01 11:57). 뒤의 것은 다시 눌러 돌아온 글
+  ['docs-approved-changes', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '바뀐 곳 화면', '[data-ui="바뀐 곳 보기"]'],
+  ['docs-approved-changes-back', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용', ['[data-ui="바뀐 곳 보기"]', '[data-ui="바뀐 곳 보기"]']],
   ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '물을 대화', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="에이전트에게 묻기"]']],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
@@ -1150,6 +1156,7 @@ export const PHONE_SCREENS = [
   ['phone-docs-specs', '#/docs/specs', '명세 상자'],
   ['phone-docs-forms', '#/docs/guides/forms', '지침 묶음'],
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
+  ['phone-docs-outside', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '앱 밖이 맡음', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
   ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지'],
   ['phone-docs-approve-again', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '앱에서 승인'],

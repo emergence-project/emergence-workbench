@@ -1,7 +1,7 @@
 // 에이전트가 환경마다 실제로 받는 것 (명세 133 PR 3, agentEnvironments.ts). 쓰는 길은 없다
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentEnvironments'
-import { groupRoomOn, LIBRARY_RID } from '@rw/core'
+import { groupRoomOn, LIBRARY_RID, proposalsOn } from '@rw/core'
 import { outsideApp } from '../adminApp.js'
 import { agentEnvironment, guideDocs, type EnvOpts } from '../agentEnvironments.js'
 import { devReportOn } from '../agentGuide.js'
@@ -29,7 +29,7 @@ export function registerAgentEnvironments(app: FastifyInstance, ctx: RouteContex
   const envOpts = (env: C.AgentEnv, id?: string): EnvOpts => { const project = projectOf(env, id); return {
     configDir: registry.configDir, work: registry.workFolder, devReport: devReportOn(outsideApp(opts), registry.agents), lang: agentLang(registry.ui?.language),
     room: groupRoomOn(registry.plugins), settings: registry.agents, boxed: sandboxReady().ready, appBoxed: appBoxOn() && process.env.RW_AGENT_SANDBOX !== '0', project,
-    ...(project && { fieldTools: fieldTools([ctx.taskWbOf(project.id)], registry.libraryPath) }),
+    ...(project && { fieldTools: { ...fieldTools([ctx.taskWbOf(project.id)], registry.libraryPath), proposals: project.id !== LIBRARY_RID && proposalsOn(registry.agents, project.id) } }),
     ...(wallsHere() && { folders: (c) => envFoldersOf(ctx, c, []) }),
   } }
   app.get('/api/agent-environments', replies(C.AgentEnvironments), async (): Promise<C.AgentEnvironments> => {

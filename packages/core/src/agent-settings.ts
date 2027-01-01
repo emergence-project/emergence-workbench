@@ -108,6 +108,8 @@ export interface AgentSettings {
    */
   start?: 'isolation'
   nextActions?: boolean
+  /** 에이전트가 먼저 제안하기를 켠 프로젝트의 id (명세 164). 처음에는 비어 있다. 서버 값 (서버와 맞춘 맥은 서버에 적힘) */
+  proposals?: string[]
   /** 하나로 합친 설정의 안내(명세 138 「옛 설정을 옮긴다」 4)를 사용자가 보았다. 이 컴퓨터의 값 (서버로 보내지 않는다) */
   mergeSeen?: true
   /** 앱이 정하는 값 (12/2, 결정 8 C): 동시 실행 수 · 자동 압축 기준. 없으면 앱이 정함. 서버 값 (서버와 맞춘 맥은 서버에 적힘) */
@@ -229,6 +231,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     // 대화 종류별 (12/1): 옛 설정(칸 없음)을 읽을 때는 모든 종류가 옛 Claude 시작 권한을 따른다 (넓어지는 대화가 없게)
     kinds: normalizeKinds(src.kinds, current?.kinds ?? defaultKinds(normalizePrefs(src.per, DEFAULT_AGENT_PREFS)['claude-code'].trust)),
     ...((v) => v.length > 0 && { free: v })(normalizeFree(src.free, current?.free)),
+    ...((v) => v.length > 0 && { proposals: v })(normalizeProposals(src.proposals, current?.proposals)),
     ...(startMark(src, base) && { start: 'isolation' as const }),
     ...((typeof src.nextActions === 'boolean' ? src.nextActions : base.nextActions) === false && { nextActions: false }),
     ...((typeof src.mergeSeen === 'boolean' ? src.mergeSeen : base.mergeSeen) && { mergeSeen: true as const }),
@@ -259,6 +262,16 @@ function normalizeFree(raw: unknown, base: readonly ChatEnv[] | undefined): Chat
   on.delete('central')
   return CHAT_ENVS.filter((e) => on.has(e))
 }
+
+/** 제안을 켠 프로젝트. 목록이면 그대로 바꾸고, 바꾸기 몸은 프로젝트마다 켬 · 끔이다 (예: { 'my-project': true }) */
+function normalizeProposals(raw: unknown, base: readonly string[] | undefined): string[] {
+  if (Array.isArray(raw)) return [...new Set(raw.filter((id): id is string => typeof id === 'string' && !!id))].sort()
+  const on = new Set(base)
+  for (const [id, v] of Object.entries(rec(raw))) { if (v === true) on.add(id); else if (v === false) on.delete(id) }
+  return [...on].sort()
+}
+/** 이 프로젝트에서 에이전트가 먼저 제안하나 (명세 164) */
+export const proposalsOn = (s: Pick<AgentSettings, 'proposals'>, rid: string): boolean => !!s.proposals?.includes(rid)
 
 /**
  * 터미널 출력 읽기를 끈 환경 (명세 138). 바꾸기 몸은 환경마다 끔 · 켬이고 (예: { project: true }), terminalRead는 앞 버전 화면의 스위치 하나라 모든 환경에 듣는다.
