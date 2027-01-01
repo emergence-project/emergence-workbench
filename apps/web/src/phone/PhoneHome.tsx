@@ -11,6 +11,7 @@ import { go } from '../router'
 import { useMemos } from '../useMemos'
 import { focusTodo } from '../workRecords'
 import { PhoneGroup, PhoneLine } from './lines'
+import { PhoneAsks, useOpenAsks } from './PhoneAsks'
 import { PhoneTurns } from './PhoneTurns'
 import { isAppNotice } from './turns'
 
@@ -21,12 +22,15 @@ const NEWS = 5
 
 /**
  * 폰의 홈 (12/26 사용자 승인): 답할 것 · 오늘 · 메모 · 소식. 예전의 「차례」 탭과 알림 종을 여기 하나로 합쳤다.
+ * 허락 카드가 열린 동안만 그 대화가 맨 위에 선다 (2027-01-02 사용자 승인, PhoneAsks.tsx). 나머지는
  * 모두 연구 · 지식 · 공부 · 프로젝트의 것이다. 피드백 · 앱 문서 · 새 버전 같은 앱의 일은 ⚙ 관리에 있다. 프로젝트 목록은 프로젝트 탭에 있다.
  */
 export function PhoneHome({ onSaved }: { onSaved(m: string): void }) {
+  const asks = useOpenAsks()
   return (
     <main className="stage full ph-turns ph-home" data-ui="폰 홈">
-      <PhoneTurns scope="research" max={CARDS} onSaved={onSaved} />
+      <PhoneAsks asks={asks} />
+      <PhoneTurns scope="research" max={CARDS} above={asks.map((c) => c.id)} onSaved={onSaved} />
       <Today />
       <Memos />
       <News />

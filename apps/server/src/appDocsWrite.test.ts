@@ -333,7 +333,7 @@ describe('답과 할 일', () => {
     expect(f.onMain(SPEC)).toMatch(/장점: 빠르다\n {2}- 답: 2026-12-25 · 가\n- Q2\. 둘\?\n[\s\S]*- 답: 2026-12-25 · 나 · 다\n- Q3/)
     expect(f.made).toHaveLength(1)
     const text = f.made[0]!.text
-    for (const s of ['물음 2개에 답했습니다', '물음: 하나?\n답: 가', '물음: 둘?\n답: 나 · 다', '아직 답하지 않은 물음: 1']) expect(text).toContain(s)
+    for (const s of ['물음 2개에 답했습니다', '물음 Q1: 하나?\n답: 가', '물음 Q2: 둘?\n답: 나 · 다', '아직 답하지 않은 물음: 1']) expect(text).toContain(s)
   })
   it('승인하기 전에는 적힌 답을 바꾼다. 읽은 답이 그새 달라졌으면 적지 않는다 (명세 177)', async () => {
     await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await settle(); await settle()
@@ -396,7 +396,7 @@ describe('답과 할 일', () => {
     expect(f.onMain(TODO)).toMatch(/Q1\. 어느 표인가요\?\n +- 답: 2026-12-25 · 첫 표\n +- Q2\. 언제 할까요\?\n +- 답: 2026-12-25 · 내일\n +- Q3\. 누가 하나요\?\n- \*\*3 /)
     expect(f.onMain(TODO).match(/- 답: /g)).toHaveLength(2)
     expect(opened()).toBe(1); expect(f.made).toHaveLength(1)
-    for (const s of ['물음 2개에 답했습니다', '물음: 어느 표인가요?\n답: 첫 표', '물음: 언제 할까요?\n답: 내일', '아직 답하지 않은 물음: 1']) expect(f.made[0]!.text).toContain(s)
+    for (const s of ['물음 2개에 답했습니다', '물음 Q1: 어느 표인가요?\n답: 첫 표', '물음 Q2: 언제 할까요?\n답: 내일', '아직 답하지 않은 물음: 1']) expect(f.made[0]!.text).toContain(s)
   })
   it('할 일을 더하는 같은 요청이 두 번 와도 한 줄이다', async () => {
     await Promise.all([a.writer.do({ op: 'add', words: '새 일.' }), a.writer.do({ op: 'add', words: '새 일.' })]); await settle(); await settle()
