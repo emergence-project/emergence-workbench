@@ -12,19 +12,31 @@ const P=[
  {k:'order',q:'폭포수 모형의 단계를 차례대로 눌러 주세요.',c:['구현','요구사항 분석','유지보수','설계','시험'],a:[1,3,0,4,2],w:'1과목 5장',n:'소프트웨어 생명주기',y:'무엇을 만들지 정하고(분석), 어떻게 만들지 정하고(설계), 만들고(구현), 확인하고(시험), 쓰면서 고칩니다(유지보수).',hint:'코드를 쓰기 전에 끝나 있어야 하는 것 둘을 먼저 찾아보세요.',bad:['설계를 먼저 하면, 무엇을 설계해야 하는지는 어디에서 알 수 있을까요?'],wrong:[3,1,0,4,2]},
  {k:'own',q:'결합도를 낮추면 왜 유지보수가 쉬워지나요?',a:'모듈 사이의 의존이 줄어, 한 모듈을 고쳐도 다른 모듈을 함께 고칠 일이 적다.',w:'1과목 3장',n:'결합도와 응집도',y:'',hint:'「고칠 때 함께 고쳐야 하는 곳」이라는 말을 넣어 보세요.',bad:['고친 모듈 말고 또 어디를 봐야 하는지가 답에 들어 있나요?'],wrong:'모듈이 작아져서 읽기 쉽다.'}]
 const KIND={pick:'고르기',ox:'O/X',blank:'빈칸',order:'순서',own:'짧은 답'},OX=[['O','맞다'],['X','틀리다']]
+// 틀린 뒤의 대화(제인 스트리트 socratic-tutor의 방식): 더 좁은 질문 둘 → 설명 → 다른 각도로 한 번 더. u는 사용자의 답 예시
+const TALK=[
+ {n2:'그림에서 화살표가 위로 되돌아가는 곳이 하나라도 있나요?',re:'그러면 이 모형에서 시험하다가 설계의 잘못을 찾으면 무엇이 곤란할까요?',ok:'앞 단계로 돌아가는 길이 없어 고치는 비용이 커집니다. 폭포수 모형의 가장 큰 약점입니다.',u:['빙글빙글 도는 모양이요','아니요, 다 아래로만 가요','설계부터 다시 해야 해요']},
+ {n2:'둘을 함께 고쳐야 한다면 고치는 일은 쉬워진 것인가요, 어려워진 것인가요?',re:'그러면 한 모듈 안의 기능들이 서로 밀접한 것은 좋을까요, 나쁠까요?',ok:'좋습니다. 그것이 응집도이고, 응집도는 높을수록 좋습니다.',u:['같이 바뀌나요?','어려워진 거요','좋은 것 같아요']},
+ {n2:'학과가 셋이면 결과는 몇 줄이어야 할까요?',re:'그러면 학생이 10명 이상인 학과만 남기려면 무엇을 더 써야 할까요?',ok:'묶은 뒤에 거르는 HAVING을 씁니다. WHERE는 묶기 전에 거릅니다.',u:['차례만 바뀌어요','세 줄이요','HAVING이요']},
+ {n2:'「무엇을 만들지」와 「어떻게 만들지」 가운데 어느 쪽을 먼저 알아야 할까요?',re:'그러면 사용하다가 찾은 오류를 고치는 일은 어느 단계인가요?',ok:'유지보수입니다. 시험은 내놓기 전에 확인하는 단계입니다.',u:['고객에게 물어봐요','무엇을 만들지요','유지보수요']},
+ {n2:'한 모듈만 고치고 끝낼 수 있으려면 다른 모듈과 어떤 사이여야 할까요?',re:'그러면 두 모듈이 전역 변수 하나를 함께 쓰면 결합도는 어떻게 될까요?',ok:'높아집니다. 그 변수를 고치면 두 모듈을 모두 살펴야 합니다.',u:['음, 안 들어 있어요','서로 덜 기대는 사이요','높아져요']}]
 // ---------- 상태 ----------
-let i=0,mine,draft,done,right,shown,res,log,asked,open=false,scene='ask'
-const reset=()=>{mine=null;draft=P[i]?.k=='order'?[]:'';done=false;right=null;shown=true;asked=false}
+let i=0,mine,draft,done,right,shown,res,log,tries,told,retest,open=false,scene='ask'
+const reset=()=>{mine=null;draft=P[i]?.k=='order'?[]:'';done=false;right=null;shown=true;tries=0;told=retest=false}
 const start=k=>{i=k;res=P.map((_,n)=>n<k?n!=1:undefined);log=[];reset()}
 const same=(a,b)=>String(a).replace(/\s+/g,' ').trim().toUpperCase()==String(b).toUpperCase()
 const label=v=>{const p=P[i];return p.k=='pick'?p.c[v]:p.k=='ox'?OX[v][0]:p.k=='order'?'내가 놓은 차례':v}
 const answer=v=>{const p=P[i];mine=v;done=true;if(p.k=='own')return
  right=p.k=='order'?v.join()==p.a.join():p.k=='blank'?same(v,p.a):v==p.a;res[i]=right
- if(!right){shown=false;asked=true;log.push({who:'ev',t:`「${label(v)}」 · 틀림`},{who:'a',t:p.bad[p.k=='pick'?v:0]})}}
+ if(!right){shown=false;log.push({who:'ev',t:`「${label(v)}」 · 틀림`},{who:'a',t:p.bad[p.k=='pick'?v:0]})}}
 const rate=ok=>{right=ok;res[i]=ok;if(!ok){log.push({who:'ev',t:'「짧은 답」 · 틀림으로 고름'},{who:'a',t:P[i].bad[0]})}}
-const user=t=>{const p=P[i];log.push({who:'me',t});if(!p)return log.push({who:'a',t:'「결합도와 응집도」 노트에 넣을 글을 제안했습니다.'})
- if(!done)return log.push({who:'a',t:t=='개념 다시 보기'?`「${p.n}」 노트에서 이 문제에 필요한 곳만 짚겠습니다. ${p.hint}`:p.hint})
- shown=true;log.push({who:'a',t:p.y||p.a})}
+const say=t=>log.push({who:'a',t}),asking=()=>done&&right===false&&!told
+const tell=lead=>{const p=P[i];told=retest=true;shown=true;say(lead+(p.y||p.a));say(TALK[i].re)}
+const user=t=>{const p=P[i];log.push({who:'me',t});if(!p)return say('「결합도와 응집도」 노트에 넣을 글을 제안했습니다.')
+ if(!done)return say(t=='개념 다시 보기'?`「${p.n}」 노트에서 이 문제에 필요한 곳만 짚겠습니다. ${p.hint}`:p.hint)
+ if(t=='더 쉬운 문제'||t=='더 어려운 문제')return say(`다음에는 ${t}를 내겠습니다.`)
+ if(asking()){if(t=='그냥 알려줘')return tell('');return ++tries<2?say(TALK[i].n2):tell('여기까지 오셨으니 정리하겠습니다. ')}
+ if(retest){retest=false;return say(TALK[i].ok)}
+ say(p.y||p.a)}
 const next=()=>{i++;reset();if(i>=P.length)scene='end'}
 // ---------- 그리기 ----------
 const mt=t=>`<div class="memo-text"><p>${h(t)}</p></div>`,mark=ok=>ok?'✓ 정답':'✕ 내 답'
@@ -49,10 +61,10 @@ const stage=()=>{const p=P[i];if(!p){const bad=P.filter((_,n)=>!res[n]),good=P.f
  const why=done&&shown&&right!=null&&p.y?`<div class="pq-why"><small>풀이</small><p>${h(p.y)}</p>${chip(p.n)}</div>`:''
  return `<div class="pq">${top()}${prog()}<div class="pq-mid"><div class="pq-in"><div class="pq-kind"><span class="tag plain">${KIND[p.k]}</span><span>${p.w}</span></div><h3 class="pq-q">${h(p.q)}</h3>${p.fig?`<figure class="pq-fig">${p.fig}</figure>`:''}${{pick:opts,ox:opts,blank,order,own}[p.k](p)}${why}</div></div>${foot(p)}</div>`}
 const talk=()=>log.length?log.map(m=>m.who=='ev'?`<li class="mk-ev"><span>${h(m.t)}</span></li>`:m.who=='me'?`<li class="ac-me">${mt(m.t)}</li>`:`<li class="ac-answer"><div class="ac-bubble">${mt(m.t)}</div></li>`).join(''):'<li class="mk-idle">막히면 물어보세요.<br>답하기 전에는 정답을 말하지 않습니다.</li>'
-const quick=()=>!P[i]?['노트에 적기']:!done?['힌트','개념 다시 보기']:!shown?['잘 모르겠어요']:['풀이를 더 쉽게','비슷한 문제 추가']
+const quick=()=>!P[i]?['노트에 적기']:!done?['힌트','개념 다시 보기']:asking()?['더 쉽게','그냥 알려줘']:['더 쉬운 문제','더 어려운 문제']
 const qs=()=>`<div class="mk-quick">${quick().map(t=>`<button class="btn sm" data-say="${t}">${t}</button>`).join('')}</div>`
 const bar=()=>{const g=(t,l,v,a)=>`<span class="mk-g">${t}</span>${l.map(([k,n])=>`<button class="mk-b${v==k?' on':''}" data-${a}="${k}">${n}</button>`).join('')}`
- return g('템플릿',P.map((p,n)=>[n,KIND[p.k]]),i,'tpl')+g('장면',[['ask','풀기 전'],['good','맞힌 뒤'],['bad','틀린 뒤'],['end','마친 뒤']],scene,'scene')}
+ return g('템플릿',P.map((p,n)=>[n,KIND[p.k]]),i,'tpl')+g('장면',[['ask','풀기 전'],['good','맞힌 뒤'],['bad','틀린 뒤'],['talk','되묻기'],['end','마친 뒤']],scene,'scene')}
 if(!ph){$('.ac-panel .ac-composer',root).insertAdjacentHTML('beforebegin','<div id="qs"></div>');const ti=$('.ac-panel .ac-title',root);if(ti)ti.textContent='문제 풀기';const k=$('.ac-tile-kind',root);if(k)k.textContent='지금 푸는 문제'
  $('.st-topic-page',root).innerHTML=''}
 else{$('.ph-bar-name',root).textContent='문제 풀기';$('main',root).innerHTML='<div class="mk-ph"></div>';root.querySelectorAll('.ph-tab').forEach(t=>t.classList.toggle('on',t.dataset.uiItem=='study'))}
@@ -61,13 +73,13 @@ const draw=()=>{$('.sandbox-bar',root).innerHTML=bar()
  else{const s=$('.st-topic-page',root);s.style.cssText='padding:0;display:block;height:100%';s.innerHTML=stage();$('[data-ui="대화 줄들"]',root).innerHTML=talk();$('#qs').innerHTML=qs();const n=$('.ac-tile-name',root),t=n?.closest('.ac-tile');if(n){t.parentElement.style.display=P[i]?'':'none';n.textContent=P[i]?`${i+1}. ${P[i].q}`:''}}
  const o=$('[data-ui="대화 줄들"]',root)??$('.mk-dock .ac-items',root);if(o)o.scrollTop=o.scrollHeight}
 const show=s=>{scene=s;open=false;if(s=='end'){start(0);res=[true,false,true,true,false];log=[{who:'ev',t:'5문제를 마쳤습니다'},{who:'a',t:'틀린 두 문제가 모두 결합도를 묻습니다. 「결합도와 응집도」 노트에 오늘 헷갈린 차이를 적어 둘까요?'}];i=P.length;return}
- start(i<P.length?i:0);const p=P[i];if(s=='good'){answer(p.k=='own'?p.a:p.a);if(p.k=='own')rate(true)}if(s=='bad'){answer(p.wrong);if(p.k=='own')rate(false)}}
+ start(i<P.length?i:0);const p=P[i];if(s=='good'){answer(p.k=='own'?p.a:p.a);if(p.k=='own')rate(true)}if(s=='bad'||s=='talk'){answer(p.wrong);if(p.k=='own')rate(false)}if(s=='talk'){TALK[i].u.forEach(user);open=true}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,p=P[i]
  if(d.tpl){i=+d.tpl;show(scene=='end'?'ask':scene)}else if(d.scene)show(d.scene)
  else if(d.a!=null)answer(+d.a);else if(d.o!=null){const n=+d.o,at=draft.indexOf(n);at<0?draft.push(n):draft.splice(at,1)}
  else if(d.say)user(d.say);else if('open' in d)open=!open
  else if(d.go=='check')answer(p.k=='order'?[...draft]:draft.trim());else if(d.go=='good'){if(p.k=='own')rate(true);else{right=true;shown=true;res[i]=true}}else if(d.go=='bad')rate(false)
- else if(d.go=='show')shown=true;else if(d.go=='next'){next();if(i>=P.length)scene='end'}else if(d.go=='again'){const n=res.findIndex(x=>!x);i=Math.max(0,n);show('ask')}
+ else if(d.go=='show')tell('');else if(d.go=='next'){next();if(i>=P.length)scene='end'}else if(d.go=='again'){const n=res.findIndex(x=>!x);i=Math.max(0,n);show('ask')}
  else if(b.closest('.ac-panel')&&b.matches('.ac-send')){const a=$('.ac-panel textarea',root);if(!a.value.trim())return;user(a.value.trim());a.value=''}else return
  draw()})
 document.addEventListener('input',e=>{if(e.target.id=='blank'||e.target.id=='own'){draft=e.target.value;const c=$('[data-go="check"]',root);if(c)c.disabled=!draft.trim()}})
