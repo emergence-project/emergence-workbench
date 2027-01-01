@@ -14,7 +14,7 @@ import { WriteCopy } from '@rw/core/contract/research'
 import { writePaths } from './agentLent.js'
 import { writePlace } from './agentPlaces.js'
 import { FILE_WRITE_TOOLS } from './agentPolicy.js'
-import { closedTop, isProjectChat } from './agentResearchWrite.js'
+import { closedTop, isProjectChat, onlyTaskFile } from './agentResearchWrite.js'
 import type { RunInput } from './agentRun.js'
 import { cloneFile } from './fsutil.js'
 import { git } from './git.js'
@@ -92,7 +92,7 @@ export async function restoreCopy(o: { store: string; repo: string; id: string; 
   const copy = ID.test(o.id) ? read(o.store, o.id) : undefined
   if (!copy) throw new WorkbenchError(404, t('그 사본이 없습니다 (30일이 지나면 치웁니다)', 'No such copy (copies are removed after 30 days)'))
   const at = writePlace(o.repo, [copy.file])
-  if (!at || at.file !== copy.file || at.all.some(closedTop)) throw new WorkbenchError(409, t(`되살릴 자리가 바뀌어 되살리지 않았습니다: ${copy.file}`, `Not restored: the place changed: ${copy.file}`))
+  if (!at || at.file !== copy.file || (at.all.some(closedTop) && !onlyTaskFile(at))) throw new WorkbenchError(409, t(`되살릴 자리가 바뀌어 되살리지 않았습니다: ${copy.file}`, `Not restored: the place changed: ${copy.file}`))
   const to = path.join(o.repo, copy.file)
   const kept = await keepCopy({ store: o.store, repo: o.repo, file: copy.file, spare: copy.id, ...(o.now && { now: o.now }) })
   fs.mkdirSync(path.dirname(to), { recursive: true })

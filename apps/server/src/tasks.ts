@@ -5,6 +5,7 @@ import { RESEARCH_TARGET, frontMatter, stamp as coreStamp } from '@rw/core'
 import YAML from 'yaml'
 import { hashOf, isBackupCopy, localDate, localTime, writeAtomic } from './fsutil.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
+import { headFixHint } from './taskHeadFix.js'
 import { inspectTask, TASK_ID as ID, type TaskDiagnostic, type TaskInspection } from './taskValidation.js'
 import { t as tl } from './i18n.js'
 import { langFileCache } from './readCache.js'
@@ -246,6 +247,7 @@ export function readTask(wb: Workbench, id: string): Task {
 const readOnlyError = (errors: readonly TaskDiagnostic[]) => new WorkbenchError(422, [
   tl('읽기 전용 작업입니다. 모르는 형식이거나 머리말에 오류가 있어 앱이 이 파일에 쓰지 않습니다.', 'This task is read-only. Its format is unknown or its front matter has errors, so the app does not write this file.'),
   ...errors.map((d) => `${d.file}:${d.line} — ${d.message}`),
+  ...headFixHint(errors),
 ].join('\n'))
 
 /** 모든 쓰기 길의 첫 검사 (명세 105): 읽기 전용 작업이면 해시를 보기 전에 거절한다. 형식 2 작업도 옛 쓰기 길로는 거절한다 */
@@ -558,7 +560,7 @@ export const RULES_DOC = appPath('docs/agent-delegated-work.md')
 /** STATUS.md의 "맡긴 일" 절: 끝나지 않은 일과 에이전트가 할 것 */
 export function statusSection(wb: Workbench): string[] {
   const scan = scanTasks(wb)
-  const out = scan.diagnostics.length ? [`## 작업 파일 오류 ${scan.diagnostics.length}`, '', '> 이 파일들은 작업 상태를 읽지 못했습니다. 원문을 고친 뒤 agent:check-tasks로 다시 검사하세요.', ...scan.diagnostics.map((d) => `- \`${d.file}:${d.line}${d.column ? `:${d.column}` : ''}\` — ${d.message}`), ''] : []
+  const out = scan.diagnostics.length ? [`## 작업 파일 오류 ${scan.diagnostics.length}`, '', '> 이 파일들은 작업 상태를 읽지 못했습니다. 앱 안 대화는 Edit 한 번으로 머리말만 고칩니다(본문과 사용자가 정한 값은 그대로). 고친 파일은 이 절에서 사라집니다: project_status의 section 「작업 파일 오류」로 다시 보세요. 모르는 형식과 형식 2 파일은 고치지 말고 사용자에게 알리세요. 앱 밖에서는 agent:check-tasks로 검사합니다.', ...scan.diagnostics.map((d) => `- \`${d.file}:${d.line}${d.column ? `:${d.column}` : ''}\` — ${d.message}`), ''] : []
   const open = scan.tasks.filter((t) => !t.readOnly && t.state !== 'done' && t.state !== 'stopped')
   if (!open.length) return out
   out.push(`## 맡긴 일 ${open.length}`, '',
