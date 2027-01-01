@@ -9,6 +9,7 @@ import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
 import { AppPasswordHost } from './appPassword'
 import { MergeHost } from './MergeHost'
+import { PhoneFingerOffer } from './PhoneLinks'
 import { AskTextHost, useCloseOnNavigate } from './askText'
 import { AgentTour } from './AgentTour'
 import { FirstQuestion, TutorialHost, useTutorialStep, finishTour } from './tutorialGuide'
@@ -433,6 +434,7 @@ export function App() {
       <AskTextHost />
       <AppPasswordHost />
       <MergeHost />
+      <PhoneFingerOffer />
       <TutorialHost />
       {practice && route.page === 'overview' && route.rid === practice && <FirstQuestion rid={practice} close={() => setPractice(undefined)} />}
       <Toast toast={toast} onClose={closeToast} />
