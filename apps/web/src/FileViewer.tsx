@@ -5,10 +5,10 @@ import { askConfirm } from './askText'
 import { AutosaveContext } from './autosave'
 import { CodeEdit } from './CodeView'
 import { useFileEdit } from './fileEdit'
-import { flash } from './flash'
 import { t } from './i18n'
+import { MergeView } from './MergeView'
 import { Banner } from './parts/Banner'
-import { Button } from './parts/Button'
+import { ConflictBanner } from './parts/ConflictBanner'
 import { Empty } from './parts/Empty'
 import { HeadBar } from './parts/HeadBar'
 import { PillButton, type PillComment } from './parts/PillBar'
@@ -16,7 +16,7 @@ import { RepoFileBody } from './RepoFileTab'
 import { pillZoom } from './viewZoom'
 
 export function FileViewer({ rid, path, comment, onEdit }: { rid: string; path: string; /** 댓글을 받는 곳이 있을 때만 */ comment?: PillComment; /** 수정을 켜기 전에 (댓글 끄기) */ onEdit(): void }) {
-  const [zoom, setZoom] = useState(1)
+  const [zoom, setZoom] = useState(1), [merge, setMerge] = useState(false)
   const e = useFileEdit(rid, path), { data, draft } = e
   const discardable = async () => {
     await e.settled()
@@ -28,6 +28,8 @@ export function FileViewer({ rid, path, comment, onEdit }: { rid: string; path: 
   latest.current = { stop, dirty: e.isDirty }
   useEffect(() => group?.register({ get pending() { return latest.current.dirty() }, flush: () => latest.current.stop() }), [group])
   const where = rid.startsWith('_app:') ? t('이 대화의 작업 폴더에 저장합니다. 다음 PR에 함께 올라갑니다 (⌘S)', 'Save to the work folder of this conversation. It goes up with the next pull request (⌘S)') : t('저장소의 파일에 저장합니다. 커밋하지 않습니다 (⌘S)', 'Save to the file in the repository, without a commit (⌘S)')
+  // 이미 크게 보기 창 안이다: 창을 겹치지 않고 본문 자리에서 병합한다
+  if (merge && e.merging) return <MergeView file={e.merging} onGone={() => setMerge(false)} onSaved={() => setMerge(false)} />
   return <>
     <HeadBar comment={draft ? undefined : comment} zoom={draft || /\.html?$/i.test(path) ? undefined : pillZoom(zoom, setZoom)}>
       {(draft || data?.hash !== undefined) && <>
@@ -36,13 +38,8 @@ export function FileViewer({ rid, path, comment, onEdit }: { rid: string; path: 
         {draft && <PillButton ui="파일 글 저장" strong tip={where} disabled={!e.dirty || e.busy || !!e.failed?.stale} onClick={() => void e.save(true)}>{e.busy ? t('저장 중…', 'Saving…') : t('저장', 'Save')}</PillButton>}
       </>}
     </HeadBar>
-    {draft && e.failed && <Banner danger data-ui="파일 저장 알림">
-      <span>{e.failed.stale ? t('고치는 사이 파일이 바뀌어 저장하지 않았습니다. 고친 글은 그대로 있습니다.', 'The file changed while you were editing, so nothing was saved. Your edits are still here.') : e.failed.why}</span>
-      {e.failed.stale && <>
-        <Button sm onClick={() => void navigator.clipboard.writeText(draft.text).then(() => flash(t('고친 글을 복사했습니다', 'Copied your text')), (x: Error) => flash(x.message, undefined, { error: true }))}>{t('고친 글 복사', 'Copy my text')}</Button>
-        <Button sm onClick={() => void discardable().then((ok) => { if (ok) void e.start() })}>{t('다시 읽기', 'Reload')}</Button>
-      </>}
-    </Banner>}
+    {draft && e.failed && (e.failed.stale ? <ConflictBanner ui="파일 저장 알림" c={{ merge: () => setMerge(true), text: () => draft.text, reload: () => void discardable().then((ok) => { if (ok) void e.start() }) }} />
+      : <Banner danger data-ui="파일 저장 알림">{e.failed.why}</Banner>)}
     {draft && data ? <div className="gallery-own-file"><CodeEdit key={e.round} path={data.path} text={draft.text} base={draft.was} label={t(`${data.path} 원문`, `Source of ${data.path}`)} onChange={e.change} onSave={() => void e.save(true)} /></div>
       : data ? <div className="gallery-own-file" style={{ zoom }}><RepoFileBody rid={rid} data={data} /></div>
         : <Empty center>{e.error ? e.error.message : t('불러오는 중…', 'Loading…')}</Empty>}

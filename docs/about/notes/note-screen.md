@@ -24,6 +24,8 @@ code:
   - apps/web/src/RightSidebar.tsx
   - apps/web/src/noteEdit.tsx
   - apps/web/src/autosaveDraft.ts
+  - apps/web/src/textMerge.ts
+  - apps/web/src/parts/ConflictBanner.tsx
   - apps/web/src/DraftOffer.tsx
   - apps/web/src/leaveGuard.ts
   - apps/web/src/noteScreen.ts
@@ -55,6 +57,10 @@ figure: NoteToolbarFigure
 - 그림 문단에 작업물 그림을 적으면(`![설명](../../outputs/<작업물>/<파일>)`) 노트에 그 그림이 보입니다. 앞 판과 다른 폴더의 파일은 보이지 않습니다. 이름에 빈칸이나 괄호가 있으면 경로를 `<…>`로 감쌉니다. 감싼 그림에는 그림 번호가 붙지 않고, 컴파일한 PDF에는 아직 들어가지 않습니다.
 - ▶은 노트를 컴파일하고 PDF를 옆 패널에 엽니다.
 - 앱은 저장 중, 충돌, 실패와 그 해결 버튼을 숨기지 않습니다. PDF가 노트보다 오래되었으면 「PDF는 이전 결과」를 보입니다.
+- 고치는 사이 에이전트나 다른 편집기가 같은 파일을 바꾸면 앱이 저장을 멈추고 알립니다. 사용자가 「비교해서 병합」을 누르면 [병합 편집기](#/about/design/parts)가 열립니다(1/1).
+  - 노트 · 원고 · 개념노트 · 문헌노트 · 진술 · 프로젝트의 글 파일 · 지침 · 그림의 원본이 모두 같습니다.
+  - 창을 닫기만 하면 저장본도 초안도 그대로입니다. 화면에 충돌한 글이 더 있으면 같은 창에서 차례로 봅니다.
+  - 이 기능이 생기기 전에 남은 초안은 처음 글을 몰라 병합하지 못합니다. 고친 글을 복사하거나 파일을 다시 읽습니다.
 - 저장하지 못한 글은 이 브라우저에 초안으로 남습니다. 노트 · 원고 · 개념노트 · 문헌노트 · 진술이 모두 같습니다.
   - 저장에 실패했거나 충돌한 글을 두고 그 편집기가 닫히는 화면으로 가면, 앱이 한 번 더 저장해 보고 그래도 남으면 떠날지 묻습니다.
   - 그 문서를 다시 열면 앱이 초안을 알리고, 사용자가 「복원」이나 「버리기」를 고릅니다. 그사이 파일이 바뀌었으면 복원한 글을 충돌로 두어 파일을 덮어쓰지 않습니다.
@@ -119,6 +125,10 @@ figure: NoteToolbarFigure
 - A figure paragraph that names an output picture (`![caption](../../outputs/<output>/<file>)`) shows that picture in the note. Older versions and files in other folders are not shown. When the file name has a space or parentheses, wrap the path in `<…>`. A wrapped picture gets no figure number and is not in the compiled PDF yet.
 - ▶ compiles the note and opens the PDF in the side panel.
 - The app does not hide Saving, Conflict, Failed and their resolve buttons. If the PDF is older than the note, it shows "PDF is an earlier result".
+- When an agent or another editor changes the same file during an edit, the app stops saving and says so. "Compare and merge" opens the [merge editor](#/about/design/parts) (1/1).
+  - This is the same for notes, manuscripts, concept notes, literature notes, statements, text files of a project, guides and figure sources.
+  - Closing the window changes neither the saved version nor the draft. When more texts on the screen are in conflict, the same window shows them in turn.
+  - A draft left from before this feature does not know its starting text, so it cannot be merged. The user copies the text or reloads the file.
 - Text that could not be saved stays in this browser as a draft. This is the same for notes, manuscripts, concept notes, literature notes and statements.
   - When the user leaves text with a failed save or a conflict for a screen that closes its editor, the app tries to save once more. If the text is still not saved, the app asks whether to leave.
   - When the user opens the document again, the app shows that a draft exists, and the user selects "Restore" or "Discard". If the file changed in the meantime, the restored text stays in conflict and does not overwrite the file.

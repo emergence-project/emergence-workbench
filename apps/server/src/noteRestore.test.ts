@@ -44,3 +44,11 @@ it('되돌리는 사이에 저장하고 커밋까지 한 글도 덮지 않는다
   meanwhile = () => { put(SAVED); commit() }
   expect((await restore()).statusCode).toBe(409); expect(text()).toBe(SAVED)
 })
+it('저장본 정보: 커밋하지 않은 고침과 브랜치를 알리고, 저장소 밖의 경로는 읽지 않는다', async () => {
+  put(SAVED)
+  const saved = (file: string) => app.inject({ url: `/api/researches/p/history/saved?path=${encodeURIComponent(file)}` })
+  const r = await saved(FILE)
+  expect(r.statusCode, r.body).toBe(200)
+  expect(r.json()).toMatchObject({ branch: 'main', uncommitted: true })
+  expect((await saved('../config/config.yaml')).statusCode).toBe(400)
+})
