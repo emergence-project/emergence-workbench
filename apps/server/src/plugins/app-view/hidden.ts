@@ -20,7 +20,7 @@ const HIDDEN: readonly RegExp[] = [
   /^\/api\/agent-guide\/protected\/edit$/,
   /^\/api\/(library\/study-trash|storage\/trash|researches\/[^/]+\/(notes|docs)\/trash)$/,
   // 부를 때마다 바깥(GitHub · 논문 서비스)에 묻는다
-  /^\/api\/(agent-central\/(gh|repos)|feedback\/wait|researches\/github-repos|network\/s2|network\/people\/[^/]+\/new-papers|papers\/(search|recommend|peek)|agent-chats\/[^/]+\/app\/checks)(\/|$)/,
+  /^\/api\/(agent-central\/(gh|repos)|feedback\/wait|researches\/github-repos|network\/s2|network\/people\/[^/]+\/new-papers|papers\/(search|recommend|peek)|agent-chats\/[^/]+\/(app\/checks|prs))(\/|$)/,
 ]
 /** 저장소의 파일 가운데 열쇠가 들었을 이름 */
 const SECRET_FILE = /(^|\/)(\.env|\.netrc|\.npmrc|\.pypirc|\.git\/|id_(rsa|ed25519|ecdsa)|credentials)|\.(pem|key|p12|pfx)$/i
