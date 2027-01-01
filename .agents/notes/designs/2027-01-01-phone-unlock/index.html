@@ -2052,7 +2052,7 @@ main>h1{font-size:26px;line-height:1.25;margin:0 0 6px}main>h2{font-size:19px;ma
 .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 20px}
 figure{margin:0;max-width:390px;width:100%;justify-self:center}figcaption{margin-bottom:10px;min-height:4.8em;font-size:14px;line-height:1.6;color:var(--text-2)}figcaption b{display:block;font-size:16px;color:var(--text)}
 .ph{position:relative;height:600px;overflow:hidden;border:1px solid var(--line-strong);border-radius:28px;background:var(--bg)}
-.lock{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:90px 20px 24px}
+.lock{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:72px 20px 24px;text-align:center}.mark{width:64px;height:64px;margin:0 auto 20px;flex:none}.lock .field{text-align:left}.lock .error-text{text-align:left}
 .lock h3{font-size:20px;margin:0 0 8px}.lock p{margin:0;color:var(--text-2)}.lock .go{display:flex;flex-direction:column;gap:12px;margin-top:28px}
 .ph .btn{height:48px;justify-content:center;font-size:16px;width:100%}.ph .a{min-height:44px;font-size:15px;align-self:center}
 .ph .field{font-size:14px}.ph .field input{height:48px;box-sizing:border-box;font-size:16px;width:100%}.ph .error-text{font-size:14px;color:var(--danger)}
@@ -2065,14 +2065,24 @@ figure{margin:0;max-width:390px;width:100%;justify-self:center}figcaption{margin
 .guard{display:grid;gap:0;background:var(--bg);border:1px solid var(--line);border-radius:12px}.guard>div{display:grid;grid-template-columns:190px minmax(0,1fr) 96px;gap:6px 20px;padding:14px 18px}.guard>div+div{border-top:1px solid var(--line)}.guard .tag{justify-self:end;align-self:start;margin-top:3px}
 @media(max-width:640px){.guard>div{grid-template-columns:minmax(0,1fr) auto}.guard p{grid-column:1/-1;grid-row:2}figcaption{min-height:0}}
 .guard p{margin:0;color:var(--text-2)}
-</style></head><body><main>
+</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="100 100 824 824">
+  
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#111111"/>
+  <g transform="translate(512 512) scale(0.8046875) translate(-512 -512)">
+  <path d="M352 332 V692" stroke="#ffffff" stroke-width="44" fill="none" stroke-linecap="round"/>
+  <path d="M352 404 C352 508, 486 512, 660 512" stroke="#ffffff" stroke-width="44" fill="none" stroke-linecap="round"/>
+  <circle cx="352" cy="312" r="68" fill="#ffffff"/>
+  <circle cx="352" cy="712" r="68" fill="#ffffff"/>
+  <circle cx="712" cy="512" r="68" fill="#e0a340"/>
+  </g>
+</symbol></svg><main>
 <h1>폰은 지문으로 열고, 안 되면 앱 비밀번호로 엽니다</h1>
 <p>폰에 앱 열쇠가 없을 때만 이 화면이 나옵니다. 열쇠가 있는 동안은 지금처럼 바로 열립니다. 기기 이름과 시각은 지어낸 예입니다.</p>
 <div class="shots">
-<figure><figcaption><b>1. 잠김 화면</b>지금의 「앱과 연결되지 않았습니다」 자리입니다. 등록한 지문이 없으면 비밀번호 칸이 바로 나옵니다.</figcaption><div class="ph"><div class="lock"><h3>이 폰을 앱과 연결하세요</h3><p>이 폰에는 앱 열쇠가 없습니다.</p><div class="go"><button class="btn primary">지문으로 열기</button><button class="a">앱 비밀번호로 열기</button></div><div class="foot">컴퓨터 앞이라면 설정 › 여러 기기로 쓰기의 QR로도 열 수 있습니다.</div></div></div></figure>
-<figure><figcaption><b>2. 지문</b>점선 안은 안드로이드가 띄우는 창입니다. 실제 모양은 폰마다 다릅니다.</figcaption><div class="ph"><div class="lock"><h3>이 폰을 앱과 연결하세요</h3><p>이 폰에는 앱 열쇠가 없습니다.</p></div><div class="ph-scrim"></div><div class="os"><b>Emergence Workbench 열기</b><br><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a8 8 0 0 1 14 0M4 14c0-6 3-8 8-8s8 3 8 8v2M7 18c1-2 1-3 1-5a4 4 0 0 1 8 0c0 3 0 5-1 7M12 13c0 3-.3 5-1.500 8"/></svg><small>지문 센서에 손가락을 대세요</small></div></div></figure>
-<figure><figcaption><b>3. 앱 비밀번호</b>설정에서 쓰는 그 앱 비밀번호입니다. 새 비밀번호를 만들지 않습니다.</figcaption><div class="ph"><div class="lock"><h3>앱 비밀번호로 열기</h3><div class="go"><label class="field"><span>앱 비밀번호 · 잊었으면 컴퓨터에서 새로 정합니다</span><input type="password" autocomplete="off" value="example-only"></label><button class="btn primary">열기</button><button class="a">지문으로 열기</button></div></div></div></figure>
-<figure><figcaption><b>4. 여러 번 틀렸을 때</b>비밀번호만 기다립니다. 지문은 그대로 쓸 수 있습니다.</figcaption><div class="ph"><div class="lock"><h3>앱 비밀번호로 열기</h3><div class="go"><label class="field"><span>앱 비밀번호 · 잊었으면 컴퓨터에서 새로 정합니다</span><input type="password" autocomplete="off" disabled></label><p class="error-text" role="alert">여러 번 틀렸습니다. 4분 뒤에 다시 넣을 수 있습니다.</p><button class="btn primary" disabled>열기</button><button class="a">지문으로 열기</button></div></div></div></figure>
+<figure><figcaption><b>1. 잠김 화면</b>지금의 「앱과 연결되지 않았습니다」 자리입니다. 등록한 지문이 없으면 비밀번호 칸이 바로 나옵니다.</figcaption><div class="ph"><div class="lock"><svg class="mark" viewBox="0 0 64 64" role="img" aria-label="Emergence Workbench"><use href="#logo"/></svg><h3>이 폰을 앱과 연결하세요</h3><div class="go"><button class="btn primary">지문으로 열기</button><button class="a">앱 비밀번호로 열기</button></div><div class="foot">컴퓨터의 설정에 있는 QR로도 열 수 있습니다.</div></div></div></figure>
+<figure><figcaption><b>2. 지문</b>점선 안은 안드로이드가 띄우는 창입니다. 실제 모양은 폰마다 다릅니다.</figcaption><div class="ph"><div class="lock"><svg class="mark" viewBox="0 0 64 64" role="img" aria-label="Emergence Workbench"><use href="#logo"/></svg><h3>이 폰을 앱과 연결하세요</h3></div><div class="ph-scrim"></div><div class="os"><b>Emergence Workbench 열기</b><br><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a8 8 0 0 1 14 0M4 14c0-6 3-8 8-8s8 3 8 8v2M7 18c1-2 1-3 1-5a4 4 0 0 1 8 0c0 3 0 5-1 7M12 13c0 3-.3 5-1.500 8"/></svg><small>지문 센서에 손가락을 대세요</small></div></div></figure>
+<figure><figcaption><b>3. 앱 비밀번호</b>설정에서 쓰는 그 앱 비밀번호입니다. 새 비밀번호를 만들지 않습니다.</figcaption><div class="ph"><div class="lock"><svg class="mark" viewBox="0 0 64 64" role="img" aria-label="Emergence Workbench"><use href="#logo"/></svg><h3>앱 비밀번호로 열기</h3><div class="go"><label class="field"><span>앱 비밀번호 · 잊었으면 컴퓨터에서 새로 정합니다</span><input type="password" autocomplete="off" value="example-only"></label><button class="btn primary">열기</button><button class="a">지문으로 열기</button></div></div></div></figure>
+<figure><figcaption><b>4. 여러 번 틀렸을 때</b>비밀번호만 기다립니다. 지문은 그대로 쓸 수 있습니다.</figcaption><div class="ph"><div class="lock"><svg class="mark" viewBox="0 0 64 64" role="img" aria-label="Emergence Workbench"><use href="#logo"/></svg><h3>앱 비밀번호로 열기</h3><div class="go"><label class="field"><span>앱 비밀번호 · 잊었으면 컴퓨터에서 새로 정합니다</span><input type="password" autocomplete="off" disabled></label><p class="error-text" role="alert">여러 번 틀렸습니다. 4분 뒤에 다시 넣을 수 있습니다.</p><button class="btn primary" disabled>열기</button><button class="a">지문으로 열기</button></div></div></div></figure>
 <figure><figcaption><b>5. 지문 등록</b>링크, QR, 비밀번호로 처음 연 폰에 한 번 나옵니다. 비밀번호를 넣어야 등록됩니다.</figcaption><div class="ph"><div class="home"><b>홈</b><i></i><i></i></div><div class="ph-sheet-wrap"><div class="ph-scrim"></div><div class="ph-sheet"><div class="ph-sheet-head"><b>다음부터 지문으로 열까요?</b></div><div class="ph-sheet-body"><p>연결이 풀려도 이 폰에서 지문으로 다시 엽니다.</p><label class="field"><span>앱 비밀번호</span><input type="password" autocomplete="off"></label><button class="btn primary">지문 등록</button><button class="a">나중에</button></div></div></div></div></figure>
 </div>
 <h2>컴퓨터의 설정 › 여러 기기로 쓰기 › 폰에서 보기</h2>
