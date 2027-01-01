@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, type QueryClient } from '@tanstack/react-query'
-import type { StudyTalk, StudyTalkBody } from '@rw/core/contract/studyCard'
+import type { StudyKeep, StudyTalk, StudyTalkBody, StudyTalks } from '@rw/core/contract/studyCard'
 import { studyApi, type StudyBookRow } from './api'
 import { openRight } from './noteScreen'
 import { phoneNow } from './phoneLayout'
@@ -29,12 +29,14 @@ export function useStudyBooks(): { books: StudyBookRow[] | null; enabled: boolea
 
 /** 에이전트와 정하거나 조율하는 중인 것들. 대화가 바뀔 때마다 다시 받는다 (queries.ts). null = 아직 모른다 */
 export const useStudyTalks = (): StudyTalk[] | null => useQuery({ queryKey: qk.studyTalks, queryFn: () => studyApi.talks() }).data?.talks ?? null
+/** 사용자가 읽고 지식에 넣을지 정할 노트들 (명세 175 PR 4). on = 공부 화면일 때만 받는다 */
+export const useStudyKeeps = (on = true): StudyKeep[] => useQuery({ queryKey: qk.studyTalks, queryFn: () => studyApi.talks(), enabled: on }).data?.keeps ?? []
 /** 그 안이 보이는 화면: 새 주제면 초안, 있는 주제면 목차 조율 */
 export const talkRoute = (x: { chat: string; book?: string }): Route => x.book ? { page: 'study', book: x.book, view: 'outline' } : { page: 'study', draft: x.chat }
 /** 에이전트와 정하기 · 조율하기를 시작하고 (이미 하던 것이 있으면 이어서) 그 화면과 대화를 함께 연다 */
 export async function startTalk(client: QueryClient, body: StudyTalkBody): Promise<void> {
   const talk = await studyApi.talk(body)
-  client.setQueryData<{ talks: StudyTalk[] }>(qk.studyTalks, (old) => ({ talks: [talk, ...(old?.talks ?? []).filter((x) => x.chat !== talk.chat)] }))
+  client.setQueryData<StudyTalks>(qk.studyTalks, (old) => ({ ...old, talks: [talk, ...(old?.talks ?? []).filter((x) => x.chat !== talk.chat)] }))
   go(talkRoute(talk))
   if (!phoneNow()) openRight('agent')
 }

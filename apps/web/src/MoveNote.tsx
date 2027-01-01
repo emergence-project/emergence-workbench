@@ -213,8 +213,10 @@ export function undoAction(undo: string, onBack: (at: { rid: string; doc: string
   }, (e: Error) => flash(e.message, undefined, { error: true })) }
 }
 
-export function MoveNoteDialog({ rid, note, canon, onClose, onMoved, onUndone }: {
+export function MoveNoteDialog({ rid, note, keep, canon, onClose, onMoved, onUndone }: {
   rid: string; note: Pick<NoteDoc, 'doc' | 'title'>
+  /** 「지식에 넣기…」로 열었다: 적어 둔 분류가 없으면 지식 라이브러리를 먼저 고른다 (명세 175 PR 4) */
+  keep?: boolean
   /** 「정본으로 옮기기」로 열었다: 이 프로젝트의 주제만 보이고 「옮기고 확인함」만 둔다 */
   canon?: boolean
   onClose(): void
@@ -247,9 +249,10 @@ export function MoveNoteDialog({ rid, note, canon, onClose, onMoved, onUndone }:
       const own = p.polishing?.subject
       if (p.original) setTo({ rid: LIBRARY_RID, group: null, onto: p.original.doc })
       else if (own && p.library?.subjects.some((s) => s.id === own)) setTo({ rid: LIBRARY_RID, group: own })
+      else if (keep) setTo({ rid: LIBRARY_RID, group: null })
     }, (e: Error) => setError(e.message))
     if (rid !== LIBRARY_RID) canonApi.bodies(rid, [doc]).then(([n]) => setBody(n && !n.no ? n.body : null), (e: Error) => setError(e.message))
-  }, [rid, doc, canon])
+  }, [rid, doc, canon, keep])
   useEffect(() => {
     setPlan(null)
     if (!to || inPlace) return

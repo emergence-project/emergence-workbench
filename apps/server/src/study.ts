@@ -163,6 +163,12 @@ export function renameStudyConcept(lib: string | undefined, id: string, from: st
   for (const c of b.chapters) c.concepts = c.concepts.some((x) => x.id === to) ? c.concepts.filter((x) => x.id !== from) : c.concepts.map((x) => (x.id === from ? { ...x, id: to } : x))
   writeAtomic(file, dump(b))
 }
+/** 장(0부터)의 노트 목록 끝에 적는다 (명세 175 PR 4) */
+export function addStudyConcept(lib: string | undefined, id: string, chapter: number, concept: string): void {
+  const { file, b } = openStudy(lib, id)
+  b.chapters[chapter]!.concepts.push({ id: concept, done: false })
+  writeAtomic(file, dump(b))
+}
 /** 이 노트를 적은 장마다 체크를 켠다 (공부 노트를 개념노트로 옮겼을 때). 새로 켠 장에는 공부한 날도 적는다 */
 export function tickStudyConcept(lib: string | undefined, id: string, concept: string): void {
   const { file, b } = openStudy(lib, id)

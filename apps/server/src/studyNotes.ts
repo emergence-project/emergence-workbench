@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { chapterPlace, conceptBaseName, LIBRARY_RID, topicKey } from '@rw/core'
 import type { DocMovePlaces, DocMoveTo } from '@rw/core/contract/docs'
+import type { StudyKeepNote, StudyNoteAskBody, StudyNoteAsked } from '@rw/core/contract/studyCard'
 import type { ConceptIndex } from './conceptIndex.js'
 import { nameOwner } from './conceptNames.js'
 import { bodyHash, conceptMdExists, createConceptMd, originalOf, patchFrontmatter, readConceptMd, setReview, type ConceptMd } from './conceptNotes.js'
@@ -10,8 +11,8 @@ import { changedMeanwhile } from './fileChanges.js'
 import { hashOf } from './fsutil.js'
 import { t } from './i18n.js'
 import { newConceptMdId } from './libraryNotes.js'
-import { openStudy, planTitle, renameStudyConcept, studyPlans, tickStudyConcept } from './study.js'
-import { originalPlace } from './studyCopy.js'
+import { addStudyConcept, openStudy, planTitle, renameStudyConcept, studyPlans, tickStudyConcept } from './study.js'
+import { createStudyCopy, originalPlace } from './studyCopy.js'
 import { readSubjects, validateSubjects } from './subjects.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 
@@ -31,10 +32,10 @@ export function studiesWith(lib: string, id: string, at?: string): NonNullable<D
 /** 옛 LaTeX 노트 */
 const hasTex = (lib: string, id: string) => fs.existsSync(path.join(lib, 'concepts', `${conceptBaseName(id)}.tex`))
 
-/** 장에 적어 두고 아직 만들지 않은 노트 가운데 이 제목인 것. 에이전트가 만들어도(concept_new) 공부 노트로 시작한다 */
-export function plannedStudyNote(lib: string, title: string): { study: string; concept: string } | null {
+/** 장에 적어 두고 아직 만들지 않은 노트 가운데 이 제목인 것. 에이전트가 만들어도(concept_new) 공부 노트로 시작한다. only = 이 주제에서만 찾는다 */
+export function plannedStudyNote(lib: string, title: string, only?: string): { study: string; concept: string } | null {
   const want = topicKey(title)
-  for (const b of studyPlans(lib)) if (!b.archived) for (const c of b.chapters) {
+  for (const b of studyPlans(lib)) if (only ? b.id === only : !b.archived) for (const c of b.chapters) {
     const concept = c.concepts.find((x) => (topicKey(planTitle(x)) === want || topicKey(x) === want) && !conceptMdExists(lib, x) && !hasTex(lib, x))
     if (concept) return { study: b.id, concept }
   }
@@ -67,6 +68,47 @@ export function createStudyNote(lib: string | undefined, index: ConceptIndex | n
   // 옛 LaTeX 노트가 있으면 그것을 연다: 옆에 같은 이름의 노트를 또 만들지 않는다
   if (hasTex(root, concept)) return { id: conceptBaseName(concept), existed: true }
   return startStudyNote(root, { study, concept }, newConceptMdId(root, title), title)
+}
+
+/**
+ * 사용자가 지식에 넣자고 한 개념의 노트를 공부 안에 마련한다 (명세 175 PR 4). 지식에는 아무것도 쓰지 않는다: 넣는 것은 사용자가 그 노트에서 한다.
+ * 이 주제의 공부 노트가 있으면 그것을, 지식에 개념노트가 있으면 그 사본을, 없으면 새 공부 노트를 쓴다. 장의 목록에 없으면 chapter(1부터)에 더한다.
+ */
+export function readyNote(lib: string | undefined, index: ConceptIndex | null, { topic, chapter, title }: Omit<StudyNoteAskBody, 'why'>): Omit<StudyNoteAsked, 'card'> & Pick<StudyKeepNote, 'of'> {
+  const { b, root } = openStudy(lib, topic), same = index && nameOwner(index, title)
+  const listed = (id: string) => b.chapters.some((c) => c.concepts.some((x) => x.id === id))
+  const place = (id: string) => {
+    if (listed(id)) return
+    if (chapter === undefined) throw new WorkbenchError(400, t('이 개념을 적은 장이 없습니다. chapter에 장의 번호를 적어 주세요', 'No chapter of this topic lists that concept. Give chapter: its number from study_chapter'))
+    if (!b.chapters[chapter - 1]) throw new WorkbenchError(404, t(`장이 ${b.chapters.length}개입니다`, `There is no chapter ${chapter}: the topic has ${b.chapters.length}`))
+    addStudyConcept(root, topic, chapter - 1, id)
+  }
+  const out = (id: string, made: StudyNoteAsked['made']) => {
+    const note = readConceptMd(root, id), own = originalOf(root, note)
+    return { id, hash: note.hash, title: note.meta.title, made, ...(own && { of: { id: own.id, hash: bodyHash(own.body) } }) }
+  }
+  if (same) {
+    const { meta } = readConceptMd(root, same.id)
+    if (meta.studyNote && meta.studyNote !== topic) throw new WorkbenchError(409, t(`「${meta.title}」은 다른 주제(${meta.studyNote})의 공부 노트입니다`, `"${meta.title}" is a study note of another topic (${meta.studyNote})`))
+    // 장의 목록에 없는 공부 노트도 주제 화면에 보인다 (study.ts loose)
+    if (meta.studyNote) return out(same.id, 'note')
+    assertUnlocked({ locked: meta.locked })
+    place(same.id)
+    return out(createStudyCopy(root, index, topic, same.id).id, 'copy')
+  }
+  // 장에 적어 두고 아직 쓰지 않은 이름이면 그 자리에 쓴다
+  const id = newConceptMdId(root, title), concept = plannedStudyNote(root, title, topic)?.concept ?? id
+  if (hasTex(root, concept)) throw new WorkbenchError(409, t('같은 이름의 옛 LaTeX 노트가 있습니다. 사용자가 먼저 Markdown으로 옮겨야 합니다', 'An old LaTeX note has this name. The user must move it to Markdown first'))
+  place(concept)
+  return out(startStudyNote(root, { study: topic, concept }, id, title).id, 'new')
+}
+
+/** 지식에 넣으려던 노트가 지금 어디에 있는가: study 아직 공부 노트 · kept 지식에 들어감 · gone 지웠거나 다른 곳으로 옮김. 사본은 반영하면 없어지므로 원래 노트의 글이 바뀌었는지 본다 */
+export function keepState(lib: string | undefined, { id, of }: StudyKeepNote): 'study' | 'kept' | 'gone' {
+  if (conceptMdExists(lib, id)) return readConceptMd(lib, id).meta.studyNote ? 'study' : 'kept'
+  if (!of || !conceptMdExists(lib, of.id)) return 'gone'
+  const own = readConceptMd(lib, of.id)
+  return own.checked === 'ok' && bodyHash(own.body) !== of.hash ? 'kept' : 'gone'
 }
 
 /** 옮기는 창에 더할 것: 지금 다듬는 공부, 돌아갈 수 있는 공부, 창을 연 때의 본문 */
