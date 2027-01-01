@@ -6,13 +6,13 @@ import path from 'node:path'
 import type { EditTarget } from '@rw/core/contract/agentEdits'
 import type { Task } from '@rw/core/contract/tasks'
 import type { AgentEditStore } from './agentEditsStore.js'
-import { splitBlocks } from './agentEditsDiff.js'
-import { holdHumanEdits, humanBlocks, talkOn, type Suggestion } from './agentSuggest.js'
+import { splitBlocks, type Twin } from './agentEditsDiff.js'
+import { heirs, holdHumanEdits, humanBlocks, samePlace, talkOn, type Suggestion } from './agentSuggest.js'
 import { targetKey } from './agentEdits.js'
 import { taskPath, TASKS_DIR } from './tasks.js'
 import type { Workbench } from './workbench.js'
 
-export interface Held { before: string; after: string; section?: string }
+export interface Held { before: string; after: string; section?: string; twin?: Twin }
 /** 보고를 쓰는 동기 부분에 넘기는 것. hash = 주인을 본 때의 파일: 그사이 바뀌었으면 다시 본다. hold가 없으면 가리지 않고 쓴다 (예제 모드). 함수로 넘겨 taskReport2.ts가 이 파일을 부르지 않게 한다 (순환) */
 export interface OwnGuard { hash: string; hold?: HoldSection }
 export type HoldSection = (head: string, now: string, next: string) => { text: string; held: Held[] }
@@ -47,9 +47,9 @@ export function keepReport(store: AgentEditStore, target: Extract<EditTarget, { 
     const had = new Set(d.tasks?.[key] ?? [])
     d.tasks = { ...d.tasks, [key]: [...new Set(blocksOf(now.body).filter((b) => had.has(b) || !before.has(b)))] }
     if (!held.length) return
-    const all = d.suggestions ?? [], same = (x: Suggestion) => x.key === key && held.some((h) => h.before === x.before)
+    const all = d.suggestions ?? [], same = (x: Suggestion) => x.key === key && held.some((h) => samePlace(h, x)), heir = heirs(all.filter(same))
     d.suggestions = [...all.filter((x) => !same(x)), ...held.map((h, k): Suggestion => {
-      const old = all.find((x) => x.key === key && x.before === h.before)
+      const old = heir(h)
       return { ...talkOn(old, { by: from.agent, chat: from.chat, at }), id: old?.id ?? `${Date.now().toString(36)}-t${k}`, key, target, title: now.title, ...h, ...(from.agent && { by: from.agent }), at, ...(from.chat && { chat: from.chat }) }
     })]
   })
