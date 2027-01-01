@@ -5,9 +5,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const press = vi.hoisted(() => new Map<string, () => void>())
-// 함께 읽히는 지식 그래프는 읽을 때부터 브라우저를 찾는다 (Node에는 없다)
-vi.mock('sigma', () => ({ default: class {} }))
-vi.mock('@sigma/node-image', () => ({ createNodeImageProgram: () => class {} }))
 vi.mock('react', async (load) => ({ ...await load<object>(), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }))
 vi.mock('./noteScreen', async (load) => ({ ...await load<object>(), useInfoTools: () => ({ history: true, edit: true }) }))
 // 서버 그리기에는 누르기가 없다: 단추의 이름과 할 일을 모아 두고 부른다

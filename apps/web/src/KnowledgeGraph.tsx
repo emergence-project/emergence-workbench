@@ -1,7 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import Graph from 'graphology'
-import Sigma from 'sigma'
-import { createNodeImageProgram } from '@sigma/node-image'
+import type Sigma from 'sigma'
 import type { FieldColor } from '@rw/core'
 import type { KnowledgeTopic } from './api'
 import { fieldOf, focusLayout, nodeSize, noteState, STATE_NAME, wholeLayout, type NoteState } from './knowledgeLayout'
@@ -50,6 +48,10 @@ function mix(hex: string, bg: string, a: number): string {
 }
 export const fieldHex = (c: FieldColor) => cssVar(`--field-${c}`) || cssVar('--text-3')
 
+/** 그리는 라이브러리는 지도를 열 때 받는다: 읽히는 순간 WebGL을 찾아, 없는 브라우저에서는 앱 전체가 비었다 (graphEngine.ts) */
+type Engine = typeof import('./graphEngine')
+const hasWebGL = () => { try { return !!document.createElement('canvas').getContext('webgl') } catch { return false } }
+
 export interface GraphHandle { zoomIn(): void; zoomOut(): void; fit(): void }
 export interface ZoomState { pct: number; atMin: boolean; atMax: boolean }
 
@@ -73,7 +75,14 @@ export const KnowledgeGraph = forwardRef<GraphHandle, Props>(function KnowledgeG
   const cb = useRef({ onPick, onFocus, onZoom })
   cb.current = { onPick, onFocus, onZoom }
   const [pop, setPop] = useState<{ key: string; x: number; y: number } | null>(null)
-  const [broken, setBroken] = useState<string | null>(null)
+  const [engine, setEngine] = useState<Engine | null>(null)
+  // webgl: 이 브라우저가 그리지 못함, load: 라이브러리 파일을 받지 못함 (앱이 새 버전으로 바뀐 뒤 등)
+  const [broken, setBroken] = useState<'webgl' | 'load' | null>(null)
+  useEffect(() => {
+    let left = false
+    import('./graphEngine').then((m) => { if (!left) setEngine(m) }, () => { if (!left) setBroken(hasWebGL() ? 'load' : 'webgl') })
+    return () => { left = true }
+  }, [])
   const theme = useThemeKey()
   const byKey = useMemo(() => new Map(topics.map((t) => [t.key, t])), [topics])
 
@@ -85,7 +94,8 @@ export const KnowledgeGraph = forwardRef<GraphHandle, Props>(function KnowledgeG
 
   useEffect(() => {
     const el = box.current
-    if (!el) return
+    if (!el || !engine) return
+    const { Graph, Sigma, createNodeImageProgram } = engine
     const bg = cssVar('--bg')
     const C = { edge: cssVar('--line-strong'), hot: cssVar('--text-2'), dim: cssVar('--line'), label: cssVar('--text') }
     const g = new Graph({ type: 'undirected' })
@@ -127,8 +137,9 @@ export const KnowledgeGraph = forwardRef<GraphHandle, Props>(function KnowledgeG
       },
     })
     } catch (e) {
-      // WebGL을 쓸 수 없는 브라우저: 지도 대신 까닭을 보인다 (화면 전체가 깨지지 않게)
-      setBroken((e instanceof Error && e.message) || 'WebGL')
+      // 받은 뒤에 WebGL을 잃은 브라우저: 지도 대신 까닭을 보인다 (화면 전체가 깨지지 않게)
+      console.warn('knowledge map:', e)
+      setBroken('webgl')
       return
     }
     setBroken(null)
@@ -153,7 +164,7 @@ export const KnowledgeGraph = forwardRef<GraphHandle, Props>(function KnowledgeG
     s.on('doubleClickNode', (e) => { e.preventSigmaDefault(); cb.current.onFocus(e.node) })
     s.on('doubleClickStage', (e) => e.preventSigmaDefault())
     return () => { s.kill(); sigma.current = null; hoverRef.current = null; setPop(null) }
-  }, [layout, byKey, nb, colors, focusKey, theme])
+  }, [engine, layout, byKey, nb, colors, focusKey, theme])
 
   useEffect(() => { pickedRef.current = picked; sigma.current?.refresh() }, [picked])
 
@@ -166,7 +177,10 @@ export const KnowledgeGraph = forwardRef<GraphHandle, Props>(function KnowledgeG
   const hovered = pop ? byKey.get(pop.key) : undefined
   return (
     <div className="kg-canvas" ref={box} data-ui="지식 지도 그림">
-      {broken && <p className="muted kg-empty">{tl(`이 브라우저에서 지도를 그리지 못했습니다 (${broken}). 하드웨어 가속(WebGL)이 꺼져 있는지 확인해 주세요.`, `Could not draw the map in this browser (${broken}). Check whether hardware acceleration (WebGL) is turned off.`)}</p>}
+      {!engine && !broken && <p className="muted kg-empty">{tl('불러오는 중…', 'Loading…')}</p>}
+      {broken && <p className="muted kg-empty" role="status">{broken === 'webgl'
+        ? tl('이 브라우저에서 지도를 그리지 못했습니다. 하드웨어 가속(WebGL)이 꺼져 있는지 확인해 주세요.', 'Could not draw the map in this browser. Check whether hardware acceleration (WebGL) is turned off.')
+        : tl('지도를 불러오지 못했습니다. 서버가 켜져 있는지 보고 새로 고쳐 주세요.', 'Could not load the map. Check that the server is running, then reload.')}</p>}
       {pop && hovered && (
         <div className="kg-pop" style={{ left: pop.x + 12, top: pop.y - 10 }} role="tooltip">
           <b>{hovered.title}</b>

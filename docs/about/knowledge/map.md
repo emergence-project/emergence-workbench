@@ -15,6 +15,7 @@ summary:
 code:
   - apps/web/src/KnowledgeMap.tsx
   - apps/web/src/KnowledgeGraph.tsx
+  - apps/web/src/graphEngine.ts
   - apps/web/src/knowledgeLayout.ts
   - apps/web/src/styles/knowledge-map.css
   - packages/core/src/field-colors.ts
@@ -30,6 +31,7 @@ code:
 - 범례는 처음에 접혀 있고, 접고 편 것은 이 브라우저가 기억합니다.
 - 사용자는 「분야 색」에서 분야마다 색 11개 가운데 하나를 고릅니다. 회색은 분류 없음 전용이라 고를 수 없습니다. 다른 분야가 쓰는 색을 고르면 두 분야의 색을 맞바꿉니다. 고른 색은 라이브러리 `subjects.yaml` 맨 위 분류의 `color:`에 적혀 모든 컴퓨터가 같은 색을 봅니다. 「모두 기본값」은 모두 되돌립니다. 분류 나무가 없으면 기본 색만 씁니다.
 - `subjects.yaml`을 손으로 고쳐 두 분야가 같은 색을 적었으면 큰 분야가 그 색을 갖고, 다른 분야는 아직 아무도 쓰지 않은 기본 색을 받습니다. 적어 둔 회색은 무시합니다. 분야가 11개를 넘으면 기본 색이 다시 처음부터 돌고, 범례에 「분야가 11개를 넘어 같은 색을 쓰는 분야가 있습니다.」가 보입니다.
+- 지도를 그리는 라이브러리는 지도를 열 때 받습니다. WebGL을 쓸 수 없는 브라우저에서는 지도 자리에만 까닭이 보이고, 머리줄과 앱의 다른 화면은 그대로 씁니다.
 ### 목적
 - 개념노트가 많아지면 어느 분야에 무엇이 있고 무엇이 서로 이어졌는지 목록으로는 보이지 않습니다.
 ### 의도
@@ -76,6 +78,7 @@ code:
 - The legend starts folded, and this browser remembers whether it is folded.
 - In "Field colors", choose one of 11 colors for each field. Gray is only for no field and cannot be chosen. Choosing a color that another field uses swaps the colors of the two fields. The chosen color is written as `color:` on the top-level subject in the library's `subjects.yaml`, so every computer sees the same colors. "Reset all" returns all of them. Without a subject tree, only the default colors are used.
 - If `subjects.yaml` was edited by hand so that two fields name the same color, the larger field keeps it and the others get a default color that no field uses yet. A written gray is ignored. With more than 11 fields the default colors start over, and the legend says "There are more than 11 fields, so some fields share a color."
+- The library that draws the map loads when the map is opened. In a browser without WebGL, only the map area shows the reason; the header row and the other screens of the app work as usual.
 ### Purpose
 - With many concept notes, a list does not show what is in each field and what links to what.
 ### Intent
