@@ -93,7 +93,7 @@ mcp: [rules, guide_propose]
   - 까닭: 사용자가 지침을 앱에서 고치고 싶어 했다. 보호 목록은 앱을 고치는 대화에만 듣고, `locked: true`는 노트와 `agent:check`가 이미 쓴다.
   - 다시 볼 때: 잠근 지침이 앱 밖에서 자주 바뀔 때.
   - 출처: 피드백 12/13 19:34, 명세 126
-- **규칙 쪽은 지침 파일 목록으로 시작하고, 긴 글은 접는다. 왼쪽 목록은 「규칙」 한 줄로 둔다. 그 전에는 `AGENTS.md` 전문이 먼저 나왔다.** (2026-12-23)
+- **규칙 쪽은 지침 파일 목록으로 시작하고, 긴 글은 접는다. 왼쪽 목록은 「규칙」 한 줄로 둔다. 그 전에는 `AGENTS.md` 전문이 먼저 나왔다. 파일 목록으로 시작하는 배치는 12/29에 두 단의 폴더 상자로 바뀌었다(명세 158, 아래 결정).** (2026-12-23)
   - 까닭: 지침이 긴 프로젝트에서 쪽이 화면 열 개 길이라, 파일 목록과 결정이 보이지 않았다. 왼쪽 「규칙」 아래에 파일마다 한 줄을 두는 안과 견주어 사용자가 골랐다.
   - 다시 볼 때: 사용자가 `AGENTS.md`를 보려고 매번 한 번 더 누르는 것이 불편할 때.
   - 출처: 피드백 12/13 19:34, 명세 126
@@ -175,7 +175,7 @@ mcp: [rules, guide_propose]
   - Why: the user wanted to edit guidance in the app. The protected list only applies to conversations that change the app, while notes and `agent:check` already use `locked: true`.
   - Revisit when: locked guidance often changes outside the app.
   - Source: feedback 12/13 19:34, spec 126
-- **The Rules page starts with the list of guidance files and folds long text. The left list keeps one "Rules" row. Before, the full `AGENTS.md` came first.** (2026-12-23)
+- **The Rules page starts with the list of guidance files and folds long text. The left list keeps one "Rules" row. Before, the full `AGENTS.md` came first. The layout that starts with the file list became two columns of folder boxes on 12/29 (spec 158, decision below).** (2026-12-23)
   - Why: in a project with long guidance the page was ten screens long, and the file list and decisions were out of sight. The user chose this over one row per file under "Rules" in the left list.
   - Revisit when: the extra click to read `AGENTS.md` gets in the user's way.
   - Source: feedback 12/13 19:34, spec 126

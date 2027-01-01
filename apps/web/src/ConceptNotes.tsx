@@ -180,7 +180,7 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
         {error && <EmptyBox className="space-empty">{t('목록을 읽지 못했습니다', 'Could not read the list')}: {error}</EmptyBox>}
         {!subjects && !error && <div className="cn-loading">{t('목록을 모으는 중…', 'Gathering the list…')}</div>}
         {subjects && total === 0 && <EmptyBox className="space-empty">{noteCount ? t('빈 노트를 뺀 분류가 없습니다.', 'No subjects yet. Empty notes are hidden.') : t('개념노트가 아직 없습니다. 첫 화면의 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" on the first screen.')}</EmptyBox>}
-        {subjects && total > 0 && <SideLabel>{t('분류', 'Subjects')}</SideLabel>}
+        {subjects && total > 0 && <SideLabel n={total}>{t('분류', 'Subjects')}</SideLabel>}
         <SubjectGroups nodes={tree} reveal={(idModel ? current?.subjects?.[0] : current?.subject) ?? (route.page === 'library' && route.list ? route.subjectPrefix : undefined)} />
       </>}
       old={(legacy.length > 0 || studyOnly.length > 0) && <>
