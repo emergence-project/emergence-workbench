@@ -18,7 +18,8 @@
 //   - room-members.mjs: 중앙 방 참가자의 권한 · 모델 알약이 나란하고, 고르면 방에 남고, 방장의 모델이 입력란과 같은지 (12/26). 방장의 긴 물음이 답 머리줄의 이름 · 모델을 찌부러뜨리지 않는지 (12/28). @로 부른 이름이 칩이 되고 거기서 고른 모델을 다음 부름에도 쓰는지 (12/31)
 //   - chat-rail.mjs: 대화 화면의 오른쪽 레일이 패널을 여닫고, 상단바 단추와 ⌥⌘\가 같은 사이드바를 여닫고, 좁은 폭에서는 도구가 시트로 열리는지, 오른쪽에 연 대화의 도구가 칸을 바꾸고 적던 글을 지키는지(2027-01-01),모든 화면의 레일이 같은 방식인지 (12/27)
 //   - late-figure.mjs: 개념노트의 그림 파일이 아직 없으면 까닭이 보이고, 파일이 오면 노트를 다시 열지 않아도 그림이 보이는지 (12/27)
-//   - note-links.mjs: 노트 본문의 상대 경로 링크를 누르면 그 노트 · 작업 · 파일이 열리는지 (12/28)
+//   - no-webgl.mjs: WebGL을 쓸 수 없는 브라우저에서 앱이 열리고, 지식 지도 자리에만 까닭이 보이는지 (1/2)
+//   - note-links.mjs:노트 본문의 상대 경로 링크를 누르면 그 노트 · 작업 · 파일이 열리는지 (12/28)
 //   - topic-tree.mjs: 왼쪽 목차에서 주제를 만들고 이름을 고치고 노트를 끌어 옮기는지, 확인한 노트에만 ✓가 붙는지, 기댄 글이 바뀐 정본의 태그 (명세 156, 12/29)
 //   - study-topic.mjs: 공부의 왼쪽 탭이 최근 주제를 펼치고 접는지, 목차와 내용이 따로 내려가는지, 접은 위 칸이 남는지, 새 대화가 주제 설명을 받는지, 주제 60개와 장 40개가 넘치지 않는지 (명세 181, 12/30)
 //   - study-talk.mjs: 새 주제를 에이전트와 정해 「이대로 만들기」 전에는 저장하지 않는지, 목차 조율의 「적용」 뒤에도 장의 진도가 남는지, 개념노트에서 주제를 만드는지, 폰에서 되는지 (명세 181 PR 2, 12/30). 에이전트가 마련한 노트를 대화와 나란히 읽고 지식에 넣거나 넣지 않는지 (명세 175 PR 4, 1/1)
@@ -100,7 +101,7 @@ async function check(sample, env, names) {
 }
 
 // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
-const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'screen-quiz', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'study-quiz', 'study-solve', 'merge-editor', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'phone-keyboard', 'task-doc-check', 'library-places', 'verification-check'])
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'screen-quiz', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'no-webgl', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'study-quiz', 'study-solve', 'merge-editor', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'phone-keyboard', 'task-doc-check', 'library-places', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 // 폰의 이름으로 들어온 요청을 받는 예제

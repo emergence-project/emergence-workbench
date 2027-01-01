@@ -60,6 +60,8 @@ export default defineConfig({
           groups: [{
             name(id) {
               if (!id.includes('node_modules') || id.includes('pdfjs-dist')) return null
+              // 지식 지도의 라이브러리는 graphEngine.ts를 받을 때만 읽혀야 한다: vendor에 넣으면 첫 화면에서 읽혀 WebGL이 없는 브라우저가 멈춘다
+              if (/node_modules\/(\.pnpm\/[^/]*\/node_modules\/)?(sigma|@sigma|graphology[^/]*)\//.test(id)) return null
               return VENDOR_CHUNKS.find(([, m]) => m.test(id))?.[0] ?? 'vendor'
             },
           }],

@@ -1,10 +1,7 @@
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { crumbsOf } from './appCrumbs'
+// 지도의 라이브러리(graphEngine.ts)는 읽히는 순간 WebGL을 찾는다. 흉내(vi.mock)로 가리지 않는다: 누가 정적으로 import하면 이 import가 실패한다 (1/2)
 import { GLOBAL_PAGES, globalPageOf } from './globalPages'
-
-// 지도(sigma)는 불러올 때 WebGL을 찾는다: 여기서는 그리지 않는다
-vi.mock('sigma', () => ({ default: class {} }))
-vi.mock('@sigma/node-image', () => ({ createNodeImageProgram: () => class {} }))
 
 // 12/28 피드백: 지식의 수정 검토만 왼쪽 사이드바가 없었다. 다른 화면 안의 화면(under)은 그 화면처럼 사이드바가 있어야 한다
 it('다른 전역 화면 안의 화면은 그 화면에 왼쪽 사이드바가 있으면 자기도 있다', () => {

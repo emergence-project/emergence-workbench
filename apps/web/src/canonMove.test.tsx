@@ -10,8 +10,6 @@ import { MoveNotesDialog } from './MoveNotes'
 import { qk } from './queries'
 import { readingOf, TaskReading } from './TaskNotes'
 
-vi.mock('sigma', () => ({ default: class {} }))
-vi.mock('@sigma/node-image', () => ({ createNodeImageProgram: () => class {} }))
 // 창은 body에 그린다(createPortal): 서버 렌더에서는 그 자리에 그린다
 vi.mock('react-dom', async (load) => ({ ...await load<object>(), createPortal: (node: ReactNode) => node }))
 vi.stubGlobal('document', { body: {}, documentElement: { lang: 'ko' } })
