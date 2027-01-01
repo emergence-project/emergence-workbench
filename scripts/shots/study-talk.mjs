@@ -270,6 +270,14 @@ await caseOf('study-note-keep', {}, async ({ page, ui, open, shot }) => {
   assert.deepEqual(await keeps(), [])
   await line(TITLE).getByText('지식에 넣음').waitFor()
   await shot('keep-done')
+  // 되돌리면 줄이 다시 기다리고, 그 줄에서 노트를 열어 다시 넣을 수 있다
+  await ui('되돌리기 버튼').click()
+  await line(TITLE).getByText('노트에서 확인하기').waitFor()
+  assert.deepEqual(await keeps(), [TITLE])
+  assert(!(await known()).includes(TITLE))
+  await line(TITLE).locator('button').click()
+  await bar.waitFor()
+  await shot('keep-undone')
 })
 
 // 예제 에이전트는 물음을 띄운 채 기다린다. 두고 가면 동시에 도는 대화의 자리를 차지해 뒤의 검사가 줄을 선다

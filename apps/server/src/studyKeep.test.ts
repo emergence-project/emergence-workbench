@@ -1,4 +1,5 @@
 // 에이전트가 지식에 넣을 노트를 마련하고, 사용자가 읽고 넣는다 (명세 175 PR 4, C10 · C4). 자료는 모두 지어낸 것
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -184,6 +185,47 @@ it('읽지 못한 노트의 줄은 기다리는 그대로 두고, 나머지 줄�
   await s.move(a.id, KNOW)
   expect(await titles()).toEqual(['Planar graph', 'Face'])
   expect((await s.cards(chat)).map((x) => x.answer)).toEqual(['moved', undefined, undefined])
+})
+
+it('넣은 것을 되돌리면 줄이 다시 기다린다. 다시 넣으면 닫히고 에이전트가 다시 안다', async () => {
+  const s = await setup(), ID = 'concepts/Planar graph'
+  for (const [title, to] of [['Dual graph', KNOW], ['Planar graph', { ...KNOW, onto: ID }]] as const) {
+    const chat = await s.open(), a = await s.ready(chat, { title, chapter: 1 }), titles = async () => (await s.keeps()).map((x) => x.card.title)
+    s.fill(a.id, 'More.\n')
+    const { undo } = (await s.move(a.id, to)) as { undo: string }
+    expect(await titles()).toEqual([])
+    expect(await s.say(chat)).toContain('put it in Knowledge')
+    await s.call('POST', '/api/docs/undo', { undo })
+    expect(await titles(), title).toEqual([title])
+    expect(await s.cards(chat)).toMatchObject([{ id: a.card, note: { id: a.id } }])
+    expect((await s.cards(chat))[0]!.answer).toBeUndefined()
+    expect(await s.say(chat)).not.toContain('Knowledge')
+    await s.move(a.id, to)
+    expect(await titles()).toEqual([])
+    expect(await s.say(chat)).toContain('put it in Knowledge')
+  }
+})
+
+it('반영한 뒤 사용자가 새로 만든 사본이나, 되돌린 뒤 넣지 않기로 한 노트는 옛 줄을 열지 않는다', async () => {
+  const s = await setup(), chat = await s.open(), ID = 'concepts/Planar graph'
+  const a = await s.ready(chat, { title: 'Planar graph', chapter: 1 })
+  s.fill(a.id, 'More.\n')
+  await s.move(a.id, { ...KNOW, onto: ID })
+  expect(await s.keeps()).toEqual([])
+  // 같은 이름의 새 사본이 그 자리에 생겼다
+  const base = crypto.createHash('sha256').update('another base').digest('hex')
+  s.put(`${a.id}.md`, `---\ntitle: Planar graph\nstudy_note: graph\nstudy_of: {id: ${ID}, hash: ${base}}\n---\nMine.\n`)
+  expect(await s.keeps()).toEqual([])
+
+  const b = await s.ready(chat, { title: 'Dual graph', chapter: 1 })
+  s.fill(b.id, 'More.\n')
+  const { undo } = (await s.move(b.id, KNOW)) as { undo: string }
+  await s.keeps()
+  await s.call('POST', '/api/docs/undo', { undo })
+  expect(await s.keeps()).toHaveLength(1)
+  await s.call('POST', `/api/agent-chats/${chat}/study-card`, { card: b.card, answer: 'drop' })
+  expect(await s.keeps()).toEqual([])
+  expect((await s.cards(chat)).map((x) => x.answer)).toEqual(['moved', 'dropped'])
 })
 
 it('마련할 수 없으면 까닭을 알리고 아무것도 쓰지 않는다', async () => {
