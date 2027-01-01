@@ -43,6 +43,13 @@ export const MemoSaved = Memos
 /** POST /api/memos/:id/feedback: 피드백 「제안」으로 옮긴 뒤. key = 피드백 화면의 그 항목 */
 export const MemoMoved = z.object({ key: z.string(), list: Memos }).strict()
 
+/** POST /api/researches/:rid/memos/:id: 그 프로젝트의 기록에 「메모」로 옮긴 뒤. title = 프로젝트 이름, record = 기록 id */
+export const MemoToProject = z.object({ title: z.string(), record: z.string(), list: Memos }).strict()
+
+/** 메모 글의 최대 글자 수. 넘는 글은 서버가 자르므로, 화면이 글에 태그를 더할 때 먼저 본다 */
+export const MEMO_MAX = 4000
+
+export type MemoToProject = z.infer<typeof MemoToProject>
 export type Memo = z.infer<typeof Memo>
 export type Memos = z.infer<typeof Memos>
 export type MemoMoved = z.infer<typeof MemoMoved>

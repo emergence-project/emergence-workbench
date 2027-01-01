@@ -180,7 +180,9 @@ describe('study books (공부, library study/<id>.yaml)', () => {
   it('moves a deleted topic to the trash and restores it, beside a new topic with the same id', async () => {
     rich()
     const del = (id: string) => app.inject({ method: 'DELETE', url: `/api/library/study/${id}` })
+    fs.writeFileSync(path.join(lib, 'study', 'exam.problems.yaml'), 'problems: []\n')
     const gone = await del('exam')
+    expect(fs.existsSync(path.join(lib, 'study', 'exam.problems.yaml'))).toBe(false)
     expect(gone.statusCode, gone.body).toBe(200)
     expect(gone.json()).toMatchObject({ name: 'Exam', from: 'study/exam.yaml' })
     expect((await get('/api/library/study')).books).toEqual([])
@@ -195,6 +197,8 @@ describe('study books (공부, library study/<id>.yaml)', () => {
     fs.writeFileSync(path.join(lib, 'study', 'exam.yaml'), 'title: New\nchapters: []\n')
     expect((await restore(gone.json().id)).json()).toEqual({ id: 'exam-2' })
     expect(fs.readFileSync(path.join(lib, 'study', 'exam-2.yaml'), 'utf8')).toBe(RICH)
+    // 문제와 푼 기록도 함께 돌아온다 (명세 181 PR 4)
+    expect(fs.readFileSync(path.join(lib, 'study', 'exam-2.problems.yaml'), 'utf8')).toBe('problems: []\n')
     expect(file().title).toBe('New')
     expect(await get('/api/library/study-trash')).toEqual([])
     // 형식이 깨져 고칠 수 없는 파일도 지울 수 있다

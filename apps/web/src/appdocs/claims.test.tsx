@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readSpecDoc, TODO_FILE } from '@rw/core'
 import type { AppDocs, ChatRow, SpecClaim, SpecClaims } from '../api'
 import { APP_RID } from '../api'
+import type { ChatListed } from '../chatArchive'
 import { ABOUT_INDEX } from '../about/pages'
 import { AgentSide } from '../AgentChatList'
 import { ChatLine } from '../AgentChatParts'
@@ -166,10 +167,20 @@ describe('맡은 에이전트 (C38)', () => {
 })
 
 describe('글 옆의 「에이전트 대화」 (C30)', () => {
-  const panel = (c: SpecClaims | undefined, chats: ChatRow[]) => {
-    for (const k of [qk.agentChatLists, [...qk.agentChatLists, APP_RID, true]]) client.setQueryData(k, { chats, app: true })
-    return draw(<DocAgentPanel doc={{ file: S(1), title: '명세 하나', kind: 'file' }} claims={c} chats={chats} onSaved={() => undefined} />)
+  const panel = (c: SpecClaims | undefined, chats: ChatRow[], more: Pick<ChatListed, 'partial' | 'failed'> = {}) => {
+    const list: ChatListed = { chats, app: true, limit: 1, handOff: false, ...more }
+    for (const k of [qk.agentChatLists, [...qk.agentChatLists, APP_RID, true]]) client.setQueryData(k, list)
+    return draw(<DocAgentPanel doc={{ file: S(1), title: '명세 하나', kind: 'file' }} claims={c} list={list} onSaved={() => undefined} />)
   }
+  it('보관한 대화를 받는 중이면 맡은 대화가 거기 있을 수 있어, 새 대화를 열지 않고 기다린다', () => {
+    expect(panel(claims(held), [], { partial: true })).toContain('읽는 중…')
+    const failed = panel(claims(held), [], { partial: true, failed: 'down' })
+    expect(failed).toContain('보관한 대화를 불러오지 못했습니다: down')
+    for (const html of [panel(claims(held), [], { partial: true }), failed]) expect(html).not.toContain('data-ui="새 대화"')
+    // 맡은 대화가 이미 보이거나 앱 안 대화가 맡지 않았으면 기다릴 까닭이 없다
+    expect(panel(claims(held), [chat()], { partial: true })).toContain('data-ui="대화 목록으로"')
+    expect(panel(claims(claim()), [], { partial: true })).toContain('data-ui="새 대화"')
+  })
   it('맡은 앱 안 대화가 있으면 그 대화가 열린다', () => {
     const html = panel(claims(held), [chat()])
     expect(html).not.toContain('data-ui="새 대화"')

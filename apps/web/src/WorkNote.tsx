@@ -29,12 +29,12 @@ type Move = { drag(id: string | null): void; over(id: string): void; drop(to: st
 /** 펼친 줄의 칸 하나: 이름과 글 */
 const Fact = ({ name, children }: { name: string; children: React.ReactNode }) => <><dt>{name}</dt><dd>{children}</dd></>
 
-/** 내 말: 원문 그대로와 한 때. 요약이 맞는지는 사용자가 이것과 견주어 본다. 처음에는 「n개 보기 ›」 한 줄로 접는다 (12/26 사용자 결정) */
+/** 사용자 말(2027-01-01에 「내 말」에서 이름을 바꿈. data-ui는 옛 이름 그대로): 원문 그대로와 한 때. 요약이 맞는지는 사용자가 이것과 견주어 본다. 처음에는 「n개 보기 ›」 한 줄로 접는다 (12/26 사용자 결정) */
 export function Said({ said, opened = false }: { said: WorkSaid[]; opened?: boolean }) {
   const [open, setOpen] = useState(opened), words = saidWords(said)
   if (!words.length) return null
   return (
-    <Fact name={t('내 말', 'My words')}>
+    <Fact name={t('사용자 말', 'Your words')}>
       <TextButton sm muted data-ui="작업 설명 내 말 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기 ⌄', 'Hide ⌄') : t(`${words.length}개 보기 ›`, `Show ${words.length} ›`)}</TextButton>
       {open && words.map((s) => <span key={s.at} className="cb-said" data-ui="작업 설명 내 말"><q>{s.text}</q> <span className="muted">{relativeTime(Date.parse(s.at))}</span></span>)}
     </Fact>

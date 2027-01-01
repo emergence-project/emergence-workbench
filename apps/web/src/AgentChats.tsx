@@ -88,12 +88,14 @@ export { AGENT_OPEN, sendToAgent } from './ChatChips'
 export { CENTRAL_PAGE } from './CentralChat'
 
 /** 대화 하나: 머리, 주고받은 줄, 입력란 위의 할 일 · 다음에 보냄, 입력란 (auto = 지금 보는 노트) */
-export function ChatView({ id, guideSend, auto, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at, shown, attachElsewhere }: {
+export function ChatView({ id, guideSend, auto, quick, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at, shown, attachElsewhere }: {
   id: string
   /** 이 대화에 보낸 첨부를 받지 않는다: 첨부가 여는 오른쪽 사이드바의 같은 대화가 받는다 (피드백 보고서 아래의 대화) */
   attachElsewhere?: boolean
   guideSend?(m: ChatMessageBody): Promise<boolean>
   auto?: Attach
+  /** 입력란 바로 위의 줄 (AgentPanel의 quick) */
+  quick?: ReactNode
   head?: boolean
   /** 화면에 보이는가 (없으면 보인다): 뒤에 있는 탭의 대화는 false */
   shown?: boolean
@@ -226,6 +228,7 @@ export function ChatView({ id, guideSend, auto, head = true, fold, pane, onPane,
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
         {chat.rid === LIBRARY_RID && <LibraryPushBar key={`library-${chat.id}`} chat={chat} />}
         {working}
+        {quick}
         <ReplyQuestions chat={chat} send={send}>
         <Composer actionChat={prefs && prefs.nextActions !== false && !guideSend && !cloud ? chat : undefined}
           rid={chat.rid} keep={chat.id} attachElsewhere={attachElsewhere} upTo={{ chat: chat.id, here: !!chat.local }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
@@ -392,13 +395,17 @@ export function AgentPage({ id, onSaved, side, agent }: { id?: string; onSaved(m
 // ---------- 오른쪽 사이드바의 에이전트 탭 패널 ----------
 
 /** 지금 프로젝트의 대화. 머리줄(11/28): 대화가 열린 곳의 표시(12/1) · 「에이전트 대화」와 나란히 · 넓게 보기, 대화를 열면 맨 왼쪽에 목록으로 가는 뒤로(12/26). 연 대화는 그 아래 둘째 줄(제목, 묶음과 상태 · 시각)에 보이고 프로젝트마다 기억한다 */
-export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarget, start, seen }: {
+export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarget, start, seen, quick }: {
   rid: string
   /** 지금 보는 것: 목록에서 그것과 관련된 대화가 먼저 (sideChats.ts) */
   seen?: Seen
   /** 처음 보일 것 (앱 문서의 글 명세 133, 작업 문서 12/26): 기억한 대화 대신 이 대화를, null이면 목록과 새 대화를 연다. 여기서 옮겨도 기억하지 않는다.
-   * note는 목록 위의 한 줄. knows = 처음 여는 대화는 그 문서를 이미 안다(작업을 맡은 대화): 거기에는 문서를 저절로 붙이지 않는다 */
-  start?: { chat: string | null; note?: ReactNode; knows?: boolean }
+   * note는 목록 위의 한 줄. knows = 처음 여는 대화는 그 문서를 이미 안다(작업을 맡은 대화): 거기에는 문서를 저절로 붙이지 않는다.
+   * onOpen = 여기서 다른 대화를 열거나 새로 시작했다 (공부의 문제 화면: 그 대화에 이어서 묻는다)
+   */
+  start?: { chat: string | null; note?: ReactNode; knows?: boolean; onOpen?(id: string | null): void }
+  /** 입력란 바로 위의 줄: 이 화면에서 바로 보낼 말 (공부의 문제 화면). 있으면 대화를 열기 전에 목록 대신 start.note만 보인다 */
+  quick?: ReactNode
   note?: AutoDoc
   onSaved(m: string): void
   /** 연 대화를 노트 옆 패널의 탭으로 */
@@ -410,13 +417,13 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
 }) {
   const key = agentPanelKey(rid)
   const [open, setOpenState] = useState<string | null>(() => (start ? start.chat : store.get<string | null>(key, null, str)))
-  const setOpen = (v: string | null) => { setOpenState(v); if (!start) store.set(key, v) }
+  const setOpen = (v: string | null) => { setOpenState(v); if (!start) store.set(key, v); start?.onOpen?.(v) }
   // 기록 · 수정 검토의 「대화 보기」가 이 패널에서 대화를 연다 (agentPanelOpen.ts)
   usePanelOpen(rid, setOpenState)
   // 이 프로젝트를 함께 보는 대화(scope.also)도 목록에 (명세 59): 그런 줄에는 「함께 봄」
-  const list = useChatList(rid, true).data?.chats, all = useChatList().data?.chats
+  const own = useChatList(rid, true).data, list = own?.chats, every = useChatList().data, all = every?.chats
   const mine = !!list?.some((c) => c.id === open), other = all?.find((c) => c.id === open)
-  const current = open && (mine || other || !list) ? open : null
+  const current = open && (mine || other || !own || own.partial || every?.partial) ? open : null
   // 다른 곳의 대화 (12/28 「다른 대화」 · 찾기): 이 프로젝트의 노트를 저절로 붙이거나 기록으로 남기지 않는다. 그 대화의 폴더에는 없는 파일이고, 기록은 그 대화의 프로젝트로 간다
   const foreign = !mine && !!other && other.rid !== CENTRAL_RID
   usePanelShows(rid, current)
@@ -450,7 +457,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   if (current) return (
     <div className="rs ac-panel" data-ui="에이전트 패널">
       {head}
-      <BesideContext.Provider value={rid === LIBRARY_RID ? null : rid}><PanelChat key={current} id={current} auto={foreign ? undefined : auto} onDeleted={() => setOpen(null)} onSaved={onSaved} recordTarget={foreign ? undefined : recordTarget} /></BesideContext.Provider>
+      <BesideContext.Provider value={rid === LIBRARY_RID ? null : rid}><PanelChat key={current} id={current} auto={foreign ? undefined : auto} quick={quick} onDeleted={() => setOpen(null)} onSaved={onSaved} recordTarget={foreign ? undefined : recordTarget} /></BesideContext.Provider>
     </div>
   )
   return (
@@ -459,15 +466,15 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
       {/* 새 대화의 범위 · 입력란은 연 대화의 입력란처럼 패널 아래에 고정하고, 대화 목록은 그 위에서 스크롤 (10/27 17:06 피드백) */}
       <div className="rs-scroll ac-panel-list"><div className="ac-panel-chats">
         {start?.note}
-        <SideChatList rid={rid} seen={seen} onOpen={setOpen} />
+        {!quick && <SideChatList rid={rid} seen={seen} onOpen={setOpen} />}
       </div></div>
-      <div className="ac-compose ac-new-dock"><NewChat rid={rid} note={note} onCreated={(c) => setOpen(c.id)} /></div>
+      <div className="ac-compose ac-new-dock">{quick}<NewChat rid={rid} note={note} onCreated={(c) => setOpen(c.id)} /></div>
     </div>
   )
 }
 
 /** 패널 안의 대화: 둘째 줄(제목 · 묶음 · 상태 · ⋯)과 대화. 목록으로 가기는 머리줄의 대화 목록 버튼이나 onBack(머리줄이 없는 곳). 바뀐 곳은 에이전트 화면에서 */
-export function PanelChat({ id, guideSend, auto, onBack, onDeleted, onSaved, tools, recordTarget }: { id: string; guideSend?(m: ChatMessageBody): Promise<boolean>; auto?: Attach; onBack?(): void; onDeleted(): void; onSaved(m: string): void; tools?: ReactNode; recordTarget?: { target: string; title: string; source?: string } }) {
+export function PanelChat({ id, guideSend, auto, quick, onBack, onDeleted, onSaved, tools, recordTarget }: { quick?: ReactNode; id: string; guideSend?(m: ChatMessageBody): Promise<boolean>; auto?: Attach; onBack?(): void; onDeleted(): void; onSaved(m: string): void; tools?: ReactNode; recordTarget?: { target: string; title: string; source?: string } }) {
   const chat = useChat(id).data
   const [fail, setFail] = useState<string | null>(null)
   const [drafting, setDrafting] = useState(false)
@@ -485,7 +492,7 @@ export function PanelChat({ id, guideSend, auto, onBack, onDeleted, onSaved, too
       {chat && <ChatHead chat={chat} compact onBack={onBack} tools={tools} onRecord={keep} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}
       {drafting && <div className="muted ac-hint" role="status">{t('기록 초안을 쓰는 중…', 'Writing a record draft…')}</div>}
       {fail && <div className="error-text ac-hint">{fail}</div>}
-      <ChatView id={id} guideSend={guideSend} auto={auto} head={false} onDeleted={onDeleted} onSaved={onSaved} />
+      <ChatView id={id} guideSend={guideSend} auto={auto} quick={quick} head={false} onDeleted={onDeleted} onSaved={onSaved} />
     </div>
   )
 }

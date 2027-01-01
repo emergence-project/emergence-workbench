@@ -96,5 +96,5 @@ function hideResearchWrites(server: McpServer): void {
 export function hideForChat(server: McpServer, o: { research: boolean; notes: boolean; concepts: boolean; study: boolean }): void {
   if (o.research) hideResearchWrites(server)
   if (o.notes || o.concepts) hideTools(server, o.notes ? NOTE_WRITES : CONCEPT_WRITES)
-  if (o.study) hideTools(server, ['study_chapter'])
+  if (o.study) hideTools(server, ['study_chapter', 'study_problems_add'])
 }

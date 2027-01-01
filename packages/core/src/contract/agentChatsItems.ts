@@ -506,7 +506,8 @@ export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z
 /** 이 컴퓨터에서 앱 고치기 대화로 고칠 수 있는 다른 앱 (저장소를 받아 둔 것만, 11/20) */
 export const OtherApp = z.object({ id: z.string(), name: z.string() }).strict()
 /** locked = 앱 저장소(owner/name)에 올릴 권한이 없어 앱 고치기를 끈 앱 (12/12, 설정 › 에이전트에 까닭을 보인다) */
-export const ChatList = z.object({ chats: z.array(ChatRow), limit: z.number(), app: z.boolean(), apps: z.array(OtherApp).optional(), handOff: z.boolean(), locked: z.string().optional() }).strict()
+/** archive = part=live로 물었을 때만: 보관한 대화 전체의 지문 (chats에는 보관한 대화가 없다. 서버 agentChatsList.ts) */
+export const ChatList = z.object({ chats: z.array(ChatRow), archive: z.string().optional(), limit: z.number(), app: z.boolean(), apps: z.array(OtherApp).optional(), handOff: z.boolean(), locked: z.string().optional() }).strict()
 /**
  * GET /agent-chats/models: 맥의 Claude Code가 고를 수 있게 하는 모델 (Claude Code를 못 띄우면 빈 목록, 화면은 별칭 넷으로).
  * resolved = 실제 모델 id (default · opus 같은 별칭이 무엇인지), efforts = 받는 생각 깊이 (없으면 생각 깊이를 고르지 않는다)

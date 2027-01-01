@@ -73,6 +73,18 @@
 
 .memo-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); align-items: baseline; width: 100%; box-sizing: border-box; padding: var(--sp-2) var(--sp-4); text-align: left; font-size: var(--fs-sm); }
 .memo-pick:hover, .memo-pick.on { background: var(--bg-hover); }
+/* 줄의 ⋯ (1/1): 가리키면 쓴 날 자리에. 마우스가 없으면 쓴 날 옆에 늘 보인다 */
+.memo-pick-row { position: relative; }
+.memo-pick-menu { position: absolute; top: 5px; right: var(--sp-3); }
+.memo-pick-row:is(:hover, :focus-within) .memo-pick-menu, .memo-pick-menu:has([aria-expanded="true"]) { opacity: 1; }
+.memo-pick-row:is(:hover, :focus-within, :has([aria-expanded="true"])) .day-time { visibility: hidden; }
+@media (hover: none) { .memo-pick { padding-right: 44px; } .memo-pick-row .day-time { visibility: visible !important; } }
+/* 목록 위의 「태그」 고르기 */
+.memo-filter { flex: none; display: flex; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line); }
+/* 메모 옮기기 창 (MoveMemo.tsx): 한 칸이라 노트 옮기기 창보다 좁다 */
+.dialog.memo-move { width: min(460px, 94vw); }
+.memo-move .mv-list { flex: none; max-height: min(360px, 48vh); padding-bottom: 0; }
+.memo-move-what { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-2); }
 .memo-pick-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .memo-pick.on .memo-pick-title { font-weight: var(--fw-medium); }
 .memo-pick.done .memo-pick-title { color: var(--text-3); }

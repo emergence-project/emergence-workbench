@@ -50,7 +50,7 @@ export function SuggestionReviewPane() {
   const { busy, fail, decide, decideAll, press, pick, isOpen, toggle, refOf } = useReviewList({ groups, reviews, focus, nonce, shown, acts, onPick: (x) => showSuggestionSpot(x.id, x.target, inFile(x)) })
   // 본문에서 고친 글도 여기서 저장한다 (BodyEdit.tsx)
   useReviewSaveOwner(async (id, text) => { const x = items.find((v) => v.id === id); return x ? decide(x, true, text) : t('이 제안이 목록에 없습니다.', 'This suggestion is no longer in the list.') })
-  const chats = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: shown && groups.some((g) => g.chat) }).data?.chats
+  const listed = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: shown && groups.some((g) => g.chat) }).data, chats = listed?.chats
   const numberOf = new Map(list.map((x, i) => [x.id, i + 1]))
   const folded = foldedOf(list, focus)
   return (
@@ -62,7 +62,7 @@ export function SuggestionReviewPane() {
         const chat = chats?.find((c) => c.id === g.chat), folds = g.items.some((x) => folded.has(x.id))
         return (
           <section key={g.id} className="rvp-group" data-ui="제안 묶음">
-            {many && <GroupHead g={g} open={open} applied={applied === g.items.length} chat={chat} busy={busy} folds={folds} onToggle={() => toggle(g)} onAll={(take) => void decideAll(g, take)} />}
+            {many && <GroupHead g={g} open={open} applied={applied === g.items.length} chat={chat} unread={listed?.partial} busy={busy} folds={folds} onToggle={() => toggle(g)} onAll={(take) => void decideAll(g, take)} />}
             {open && g.items.map((x) => folded.has(x.id) ? <FoldedRow key={x.id} x={x} n={numberOf.get(x.id)!} onOpen={() => pick(x)} itemRef={refOf(x.id)} />
               : <ReviewItemRow key={x.id} x={x} n={numberOf.get(x.id)!} label={folded.size > 0 && x.s ? openName(x) : undefined} scope={scope} on={x.id === focus || (folded.size > 0 && !!x.s)} applied={!!x.edit && !(many && applied === g.items.length)} draw={draw}
               inBody={order.includes(x.id)} bodyShown={!!bodyDraw} busy={busy} chat={many || !chat ? undefined : { rid: chat.rid, id: chat.id }} onPick={() => pick(x)} onDecide={(take, text) => decide(x, take, text)} onSent={() => void acts.refresh()}
@@ -87,8 +87,8 @@ function FoldedRow({ x, n, onOpen, itemRef }: { x: ReviewItem; n: number; onOpen
 }
 
 /** 한 묶음의 이름과 ⋯ 항목(대화 보기 · 기록 보기 · 모두 거절). 묶음 머리와 왼쪽 「수정 검토」의 노트 ⋯(대화마다)가 같이 쓴다 */
-export function groupMenu(g: ReviewGroup, chat: ChatRow | undefined, onReject: () => void): { title: string; about: string; menu: MoreItem[] } {
-  const title = chat?.title ?? (g.chat ? t('목록에 없는 대화', 'Conversation not in the list') : g.bundles[0]?.b.kind === 'before' ? t('이전 수정', 'Earlier edits') : t('대화 밖의 수정', 'Edits from outside conversations'))
+export function groupMenu(g: ReviewGroup, chat: ChatRow | undefined, onReject: () => void, /** 보관한 대화를 아직 받지 못했다 (chatArchive.ts) */ unread = false): { title: string; about: string; menu: MoreItem[] } {
+  const title = chat?.title ?? (g.chat ? unread ? t('읽는 중…', 'Loading…') : t('목록에 없는 대화', 'Conversation not in the list') : g.bundles[0]?.b.kind === 'before' ? t('이전 수정', 'Earlier edits') : t('대화 밖의 수정', 'Edits from outside conversations'))
   const notes = g.bundles.flatMap(({ rv, b }) => editNotes(b.notes, rv.hunks.filter((h) => b.hunks.includes(h.id))))
   const about = [title, ...notes].join(' · '), record = chat?.record
   const reject = { label: t('모두 거절', 'Reject all'), lead: <span className="ico">{Icon.x}</span>, ui: '되돌리기 버튼', tip: t('이 묶음의 제안을 모두 버립니다. 노트에 들어간 것은 수정 전 글로 되돌립니다', 'Drop every suggestion in this group. Those in the note go back to the text from before'), onClick: onReject }
@@ -103,8 +103,8 @@ export function groupMenu(g: ReviewGroup, chat: ChatRow | undefined, onReject: (
 /** 묶음의 머리 한 줄: 접기 · 제안 n개 · (모두 들어간 묶음이면) 「노트에 반영됨」 · ⋯ · 모두 승인. 접은 묶음은 보지 않고 승인하지 않게 승인이 없다 (12/23 사용자 결정).
  * folds = 접힌 제안이 있다: 같은 까닭으로 「모두 승인」이 없다 (12/28).
  * 왼쪽 「수정 검토」 화면은 노트 전체를 한 글로 보이므로 이 머리를 쓰지 않는다 (명세 156 PR 4) */
-function GroupHead({ g, open, applied, folds, chat, busy, onToggle, onAll }: { g: ReviewGroup; open: boolean; applied: boolean; folds?: boolean; chat?: ChatRow; busy: boolean; onToggle(): void; onAll(take: boolean): void }) {
-  const fold = open ? t('묶음 접기', 'Collapse group') : t('묶음 펼치기', 'Expand group'), { title, about, menu } = groupMenu(g, chat, () => onAll(false))
+function GroupHead({ g, open, applied, folds, chat, unread, busy, onToggle, onAll }: { g: ReviewGroup; open: boolean; applied: boolean; folds?: boolean; chat?: ChatRow; unread?: boolean; busy: boolean; onToggle(): void; onAll(take: boolean): void }) {
+  const fold = open ? t('묶음 접기', 'Collapse group') : t('묶음 펼치기', 'Expand group'), { title, about, menu } = groupMenu(g, chat, () => onAll(false), unread)
   return (
     <div className="rvp-head" data-ui="고친 대화" data-ui-item={title}>
       <IconButton sm className="tip-start" data-ui="펼치기 버튼" aria-expanded={open} data-tip={fold} aria-label={`${fold} — ${title}`} onClick={onToggle}>{open ? Icon.collapse : Icon.expand}</IconButton>

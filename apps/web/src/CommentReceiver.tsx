@@ -6,7 +6,8 @@ import { useChat, useChatList, useProjects } from './AgentChatParts'
 import { useAgentPrefs } from './AgentPick'
 import { AgentLogo } from './agentLogos'
 import { agentOf } from './agentKind'
-import { answerOnly, firstReceiver, menuOf, placeName, restedLine, restedMs, ridOf, takers, working, type Receiver } from './commentTo'
+import { archiveErrorText } from './CentralChat'
+import { answerOnly, firstReceiver, menuOf, placeName, receiverUnsure, restedLine, restedMs, ridOf, takers, working, type Receiver } from './commentTo'
 import { relativeTime } from './format'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -29,10 +30,12 @@ export function ReplyBox({ scope, editKey, target, value, onChange, focus, stop,
   const localOnly = !!useAgentPrefs()?.place, projects = useProjects()
   const { pick, start } = useStart(ridOf(target))
   const rows = list.data?.chats ?? [], chats: NoteChats = known.data ?? {}
-  const ready = !list.isPending && !known.isPending
   const first = firstReceiver(rows, target, chats, localOnly)
   // 고른 대화가 그사이 보관되거나 없어졌으면 처음 값으로
   const chosen = picked && picked !== 'new' ? takers(rows, localOnly).find((c) => c.id === picked.chat) : undefined
+  // 노트를 만든 대화가 아직 받지 못한 보관함에 있을 수 있으면 기다린다 (chatArchive.ts). 사용자가 고르면 기다리지 않는다
+  const unsure = !!list.data?.partial && !chosen && picked !== 'new' && receiverUnsure(rows, chats)
+  const ready = !list.isPending && !known.isPending && !unsure
   const chat = picked === 'new' ? undefined : chosen ?? first.chat
   const name = !ready ? t('불러오는 중…', 'Loading…') : chat ? chat.title : NEW()
   const send = () => onSend(list.isError ? undefined : chat ? { chat: chat.id } : { new: start })
@@ -45,6 +48,7 @@ export function ReplyBox({ scope, editKey, target, value, onChange, focus, stop,
         {ready && !chat && pick}
       </>}
       send={{ onSend: send, disabled: stop || !ready || !value.trim() }} /></div>
+    {unsure && list.data?.failed !== undefined && <p className="t-meta cr-under error-text" role="alert">{archiveErrorText(list.data.failed)}</p>}
     {ready && !list.isError && <Under why={chosen || picked === 'new' ? undefined : first.why} chat={chat} target={target} projects={projects} onNew={() => onPick('new')} />}
   </div>
 }
