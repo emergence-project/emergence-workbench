@@ -25,6 +25,7 @@
 /* 메뉴를 여는 알약 칩: 글 + ▾ (피드백 머리줄의 차례 칩, 입력란의 답 종류) */
 .pop-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 var(--sp-2) 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--bg); font: inherit; font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; cursor: pointer; }
 .pop-chip:hover, .pop-chip.on { background: var(--bg-hover); color: var(--text); }
+.pop-chip:disabled { background: var(--bg); color: var(--text-2); opacity: .5; cursor: default; }
 .pop-chip-caret { display: inline-flex; }
 .pop-chip-caret svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* 작은 칩: 입력란 아래 줄의 고르기 (테두리 없이 옅은 바탕) */

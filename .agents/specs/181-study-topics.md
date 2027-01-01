@@ -128,12 +128,15 @@ notes:                                    # 노트의 복습
 - 3절 예시의 `sources`는 실제로는 노트 본문과 같은 모양(`"[[노트]]"`, `"[@키]"`)으로 적는다. 파일의 모양은 `docs/repo-format.md` §10.6에 있다.
 - 처음 푼 문제는 맞혀도 다음 날 나온다. 다시 나올 날보다 먼저 맞힌 것은 날짜를 바꾸지 않는다.
 - 마친 장의 노트는 파일에 옮겨 적지 않고 장의 상태에서 찾는다. 마지막으로 공부한 다음 날 나오고, 처음 「기억남」이면 3일 뒤에 다시 나온다. 빈 노트는 나오지 않는다.
-- 선택지가 없는 문제는 짧은 답이다. 모범 답을 보고 사용자가 「맞음」이나 「틀림」을 고른다.
+- 문제의 모양은 템플릿 다섯이다: 고르기(여러 개 고르기 포함), O/X, 빈칸, 순서, 짧은 답(2027-01-01 사용자 결정, 시안 `.agents/notes/designs/2027-01-01-study-problem-templates/`). 칸 `kind`에 `ox` · `blank` · `order`를 적고, 없으면 선택지가 있는 것은 고르기, 없는 것은 짧은 답이다. 답이 여럿이면 `answer`에 번호를 늘어놓는다. 계산과 짝 맞추기는 나중에 정한다.
+- 칸 `material`은 어느 템플릿에나 두는 자료(그림 · 코드 · 식 · 표)다. 앱이 모르는 `kind`는 보이지 않고 파일에는 남는다.
+- 짧은 답은 모범 답을 보고 사용자가 「맞음」이나 「틀림」을 고른다.
 - 문제나 노트만 복습한 날도 목록의 「최근 공부」에 센다.
 - 문제는 대화의 카드가 아니라 문제 화면에서 풀고, 옆에 대화를 둔다(2027-01-01 사용자 결정, 시안 `.agents/notes/designs/2027-01-01-study-quiz-talk/`). 대화는 사용자가 부를 때 돕는다.
-- 고르기 문제를 틀리면 에이전트가 까닭을 한 번 되묻고, 사용자가 답하거나 「풀이 보기」를 누르면 정답과 풀이를 보인다. 대화가 닫혀 있거나 보내지 못하면 바로 보인다.
+- 앱이 채점하는 문제를 틀리면 에이전트가 까닭을 두 번까지 되묻는다(둘째는 더 좁은 물음). 두 번 답하거나 「그냥 알려줘」나 「풀이 보기」를 누르면 정답과 풀이를 보이고, 에이전트가 다른 각도로 한 번 더 묻는다. 대화가 닫혀 있거나 보내지 못하면 바로 보인다.
 - 대화는 처음 말할 때 지식 라이브러리에 하나 열리고, 말마다 지금 푸는 문제를 붙인다. 정답을 보기 전의 글에는 정답 · 풀이 · 근거를 적지 않는다.
 - 다른 대화의 에이전트가 문제를 더하면 앱이 그 대화에 「문제 풀기」 카드를 놓는다. 맞는 주제가 없을 때만 명세 176의 퀴즈 카드를 쓴다.
+- 문제 화면에는 앱의 머리줄과 뒤로 단추를 둔다. 나가면 「문제와 복습」에 「풀던 문제」가 보이고 「이어서 풀기」로 잇는다.
 - 주제를 삭제하면 문제 파일도 함께 휴지통으로 가고, 되살리면 함께 돌아온다.
 
 ## 8. 완료 조건
@@ -174,7 +177,7 @@ notes:                                    # 노트의 복습
 - 형식과 소개: `packages/core/src/study.ts`, `packages/core/src/contract/study.ts`, `docs/repo-format.md`, `docs/about/knowledge/study.md`
 - 인터뷰와 목차 조율(PR 2): `packages/core/src/contract/studyCard.ts`, `apps/server/src/agentStudyCard.ts`, `apps/server/src/routes/agentStudyCard.ts`, `apps/server/src/mcpTalk.ts`, `apps/web/src/StudyTalk.tsx`, `apps/web/src/StudyTalkLine.tsx`, `apps/web/src/AgentChatItems.tsx`, `apps/web/src/ConceptNotes.tsx`
 - 장의 작업물(PR 3): `apps/web/src/StudyOutputs.tsx`, `packages/core/src/study.ts`, `apps/server/src/mcpLibraryReads.ts`
-- 문제와 복습(PR 4): `packages/core/src/studyReview.ts`, `packages/core/src/contract/studyProblems.ts`, `apps/server/src/studyProblems.ts`, `apps/server/src/mcpStudyProblems.ts`, `apps/server/src/mcp.ts`, `packages/core/src/tool-names.ts`, `apps/web/src/StudyProblems.tsx`, `apps/web/src/StudySolve.tsx`, `apps/web/src/StudySolveTalk.tsx`, `apps/web/src/QuizAsk.tsx`, `apps/web/src/AgentScreenQuiz.tsx`, `apps/web/src/AgentScreenCard.tsx`, `apps/web/src/AgentChats.tsx`, `apps/server/src/agentScreenCard.ts`, `packages/core/src/contract/screenCard.ts`
+- 문제와 복습(PR 4): `packages/core/src/studyReview.ts`, `packages/core/src/studyAnswer.ts`, `packages/core/src/contract/studyProblems.ts`, `apps/server/src/studyProblems.ts`, `apps/server/src/mcpStudyProblems.ts`, `apps/server/src/mcp.ts`, `packages/core/src/tool-names.ts`, `apps/web/src/StudyProblems.tsx`, `apps/web/src/StudySolve.tsx`, `apps/web/src/StudySolveTalk.tsx`, `apps/web/src/StudyAnswer.tsx`, `apps/web/src/AgentChatItems.tsx`, `apps/web/src/QuizAsk.tsx`, `apps/web/src/AgentScreenQuiz.tsx`, `apps/web/src/AgentScreenCard.tsx`, `apps/web/src/AgentChats.tsx`, `apps/server/src/agentScreenCard.ts`, `packages/core/src/contract/screenCard.ts`
 - 시험: `scripts/shots/study-quiz.mjs`, `scripts/shots/study-topic.mjs`, `scripts/shots/study-talk.mjs`, `scripts/shots/screens.mjs`
 - 고위험: 없음
 

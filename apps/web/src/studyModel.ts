@@ -220,3 +220,8 @@ export function planSays(p: Plan, d: StudyDraft): string {
   if (parts.length === 1 && n('new')) return t(`목차에 장 ${n('new')}개를 더하는 제안입니다`, `This proposal adds ${n('new')} chapter${n('new') === 1 ? '' : 's'}`)
   return t(`목차를 바꾸는 제안입니다: ${parts.map(([k, w]) => `${w} ${k}`).join(' · ')}`, `This proposal changes the outline: ${parts.map(([k, w]) => `${k} ${w}`).join(' · ')}`)
 }
+
+/** 문제를 틀렸을 때 대화에 남는 한 줄 (StudySolveTalk.tsx). 대화는 이 줄을 말풍선 없이 가운데에 그린다 (AgentChatItems.tsx) */
+export const wrongLine = (answer: string): string => { const x = answer.replace(/\s+/g, ' ').trim(), short = x.length > 80 ? `${x.slice(0, 79)}…` : x; return t(`「${short}」 · 틀림`, `"${short}" · Wrong`) }
+/** 앱이 문제 화면에서 보낸 결과 줄인가: 글의 꼴과, 붙은 것이 그 문제인지를 함께 본다 */
+export const isWrongLine = (it: { text: string; attach?: { ref: string }[] }): boolean => /^(「.+」 · 틀림|".+" · Wrong)$/.test(it.text) && !!it.attach?.some((a) => /^study\/.+\.problems\.yaml#/.test(a.ref))

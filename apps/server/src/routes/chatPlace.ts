@@ -74,8 +74,13 @@ export function setLocalChats(app: FastifyInstance, l: LocalChats): void { local
 
 /** 대화가 돌 컴퓨터가 답하는 목록. ?here=1이면 서버로 넘기지 않는다 */
 const HERE_LISTS = ['/api/agent-chats/cloud', '/api/agent-chats/agents', '/api/agent-chats/models', '/api/agent-chats/extras']
-/** 에이전트의 더하기 · 삭제 · 연결 확인 (routes/acpAgents.ts): 늘 이 컴퓨터의 것이고, ?at=server를 붙인 것만 서버로 넘긴다 (12/30, 설정에서 서버를 고른 때) */
-const acpAtServer = (url: string): boolean => /^\/api\/acp-agents(?:\/|\?|$)/.test(url) && new URL(url, 'http://x').searchParams.get('at') === 'server'
+/**
+ * 에이전트의 더하기 · 삭제 · 연결 확인 (routes/acpAgents.ts): 늘 이 컴퓨터의 것이고, ?at=server를 붙인 것만 서버로 넘긴다 (12/30, 설정에서 서버를 고른 때).
+ * 확장의 켜기 · 끄기(routes/plugins.ts)도 같다: 서버에서 도는 중앙의 설정 제안 카드를 이 컴퓨터에서 승인할 때 (명세 139)
+ */
+const askedAtServer = (url: string): boolean => /^\/api\/(?:acp-agents|plugins)(?:\/|\?|$)/.test(url) && new URL(url, 'http://x').searchParams.get('at') === 'server'
+/** 확장을 켜고 끄는 길: 서버는 기기 열쇠만 보고 사용자의 것으로 믿으므로 화면의 요청만 넘긴다 */
+const PLUGIN_SET = /^\/api\/plugins\/[^/]+$/
 /** 카드를 여는 길 가운데 대화 id를 주소가 아니라 몸(chat)에 싣는 것 (feedback_add · guide_propose): 이 컴퓨터의 대화면 넘기지 않는다 */
 const CARD_ADDS = ['/api/agent-central/feedback/add', '/api/agent-central/guide/add']
 /**
@@ -177,14 +182,14 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     const pathOnly = req.url.split('?')[0] ?? '', route = req.routeOptions.url ?? pathOnly
     const read = req.method === 'GET' || req.method === 'HEAD'
     const hits = (re: RegExp) => re.test(route) || re.test(pathOnly)
-    const acp = acpAtServer(req.url)
-    if (!acp && !isChatPath(route) && !isChatPath(pathOnly)) return
-    if (req.headers['x-rw-agent'] !== undefined && (read ? SCREEN_READ.includes(route) : acp || hits(SCREEN_ONLY))) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
+    const atServer = askedAtServer(req.url)
+    if (!atServer && !isChatPath(route) && !isChatPath(pathOnly)) return
+    if (req.headers['x-rw-agent'] !== undefined && (read ? SCREEN_READ.includes(route) : atServer || hits(SCREEN_ONLY))) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
     // 서버에 온 요청(다른 컴퓨터가 넘긴 것)은 다시 넘기지 않는다
     if (req.headers[DEVICE_KEY_HEADER] !== undefined) return
     const cfg = remote()
     // 서버의 목록을 고치라는 요청을 이 컴퓨터에 하지 않는다 (화면을 연 뒤 서버를 뺀 때)
-    if (!cfg) return acp ? reply.status(409).send({ error: t('서버로 정한 컴퓨터가 없습니다. 이 화면을 다시 여세요', 'No computer is set as the server. Open this screen again') }) : undefined
+    if (!cfg) return atServer ? reply.status(409).send({ error: t('서버로 정한 컴퓨터가 없습니다. 이 화면을 다시 여세요', 'No computer is set as the server. Open this screen again') }) : undefined
     const local = locals.get(app)
     // 이 컴퓨터의 대화는 이 컴퓨터에서
     const id = chatIdOf(pathOnly)
@@ -208,6 +213,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     const asksSetting = hits(SETTING_ASK)
     if (asksSetting) centralOnly(req.headers)
     if (hits(SETTING_CARD) && !fromScreen(req)) return reply.status(403).send({ error: t('설정 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a settings card, on the card in that conversation') })
+    if (!read && hits(PLUGIN_SET) && !fromScreen(req)) return reply.status(403).send({ error: t('확장은 사용자가 화면에서만 켜고 끕니다', 'Only the user turns extensions on or off, on the screen') })
     if ((hits(PICK_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정과 클라우드는 사용자가 화면에서만 고릅니다', 'Only you can pick the account or the cloud of a conversation, on the screen') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()

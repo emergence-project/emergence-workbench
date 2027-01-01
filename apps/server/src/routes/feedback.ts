@@ -84,16 +84,20 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
   let syncing: Promise<unknown> | null = null
   // 마지막 받기와 그 오류 (11/9): 저장소 화면 「앱」 묶음의 개인 저장소 줄이 보인다. 받지 못하면 화면에 아무 표시가 없었다 (11/8 20:45)
   let lastPull: { at: number; error: string | null } | null = null
+  // 마지막으로 받은 때 (2027-01-01): 계정의 「메모」 줄이 언제부터 맞추지 못했는지 보인다
+  let lastOk: number | null = null
   const syncSoon = (force = false) => {
     if (!opts.feedbackSync || (!force && (syncing || Date.now() - lastSync < 60_000))) return syncing
     lastSync = Date.now()
     const before = feedbackFingerprint(opts.feedbackDir)
     syncing = (syncing ?? Promise.resolve()).catch(() => undefined).then(() => publishing.catch(() => undefined)).then(() => opts.feedbackSync!()).then((r) => {
       lastPull = { at: Date.now(), error: r.ok ? null : r.error ?? t('알 수 없는 오류', 'Unknown error') }
+      if (r.ok) lastOk = lastPull.at
       if (!r.ok) app.log.warn(`개인 저장소 받기 실패: ${r.error}`)
       // 받은 기록을 화면에 알린다. 알리지 않으면 화면 캐시가 앱을 다시 시작할 때까지 옛 기록을 보였다 (11/4)
       else if (feedbackFingerprint(opts.feedbackDir) !== before) ctx.broadcast({ type: 'feedback', research: null })
     }).finally(() => { syncing = null })
+    return syncing
   }
   // 켤 때 받기를 기다리지 않은 앱은 연 뒤에 바로 받는다 (명세 141). 받는 동안 남긴 피드백은 5분마다 받을 때와 같이 저장소 잠금과 합치기가 지킨다
   if (opts.feedbackSyncOnOpen) app.addHook('onListen', () => { void syncSoon() })
@@ -102,14 +106,14 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
   const infoOf = (dir: string | undefined) => (dir ? repoInfo(dir).catch(() => null) : Promise.resolve(null))
   const personalNow = async (): Promise<C.PersonalRepo> => {
     const [mine, app] = await Promise.all([infoOf(opts.personalDir), infoOf(opts.appRepo?.root)])
-    return { repo: mine, app, lastPull }
+    return { repo: mine, app, lastPull, lastOk, pushError: lastAuto?.error ?? null }
   }
   app.get('/api/feedback/personal', replies(C.PersonalRepo), async (): Promise<C.PersonalRepo> => personalNow())
   /** 저장소 화면의 동기화하기: 남은 피드백을 올리고 바로 받는다 (1분 기다림 없이) */
   app.post('/api/feedback/personal/sync', replies(C.PersonalRepo), async (): Promise<C.PersonalRepo> => {
     if (!opts.personalDir) throw new WorkbenchError(404, t('개인 저장소가 없습니다', 'There is no personal repository'))
     let pushError: string | null = null
-    if (opts.feedbackDir && opts.feedbackPublish) await publishOnce().catch((e: Error) => { pushError = e.message })
+    if (opts.feedbackDir && opts.feedbackPublish) await publishOnce().then(() => { if (lastAuto?.error) lastAuto = { at: Date.now(), error: null } }, (e: Error) => { pushError = e.message })
     await syncSoon(true)
     if (pushError && lastPull && !lastPull.error) lastPull = { ...lastPull, error: pushError }
     return personalNow()

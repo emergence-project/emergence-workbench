@@ -128,12 +128,17 @@ export class AgentChats extends AgentChatsResume {
     // 보관한 대화에 보내면 보관에서 꺼낸다: 꺼내지 않으면 답을 기다려도 「내 차례」 · 알림에 보이지 않는다 (12/22)
     if (c.archived) c.archived = false
     // 쉬던 대화의 새 차례: 계정 규칙을 다시 맞춘다 (설정의 계정이 그사이 바뀌었으면 아래 keyOf가 달라져 에이전트를 다시 연다, 12/1)
-    if (this.settled(c)) { this.fitAccount(c); this.fitTrust(c) } // 시작 권한도 같은 때 (좁아졌으면 낮춤: write · mode가 바뀌면 keyOf가 달라져 다시 연다)
+    if (this.settled(c) && !s?.joining) { this.fitAccount(c); this.fitTrust(c) } // 시작 권한도 같은 때 (좁아졌으면 낮춤: write · mode가 바뀌면 keyOf가 달라져 다시 연다)
     // 가지 않은 시안 카드의 답(멈춤으로 거둔 것 등)은 이 지시와 함께 꼭 한 번 (열어 둔 에이전트로 가는 길도, agentMockupAsk.ts). 명령은 앞에 붙이지 않고 따로 새 말로
     const base = promptFor(c, m, prompt), command = CC_COMMAND.test(base.trim()), left = command ? [] : takeMockupAnswers(c)
     if (command) { deliverAfterCommand(c, this.mockupOps()); delete m.images } // 명령은 그림 없이 글 그대로
     const p = { prompt: left.length ? [...left, base].join('\n\n') : base, ...(m.images?.length && { images: m.images }), ...(m.typed && { typed: m.typed }), ...(m.ask && { apart: true as const }) }
     if (m.ask) c.originAsks = [...(c.originAsks ?? []), { ...m.ask, prompt: p.prompt }]
+    if (s?.joining) { // 다시 붙는 중: 파일에 적어 두었다가 붙은 뒤에 넘긴다 (agentChatsJoin.ts)
+      c.pending = [...(c.pending ?? []), p]
+      this.push(c, userItem(m, true))
+      return wireOf(c)
+    }
     // 다시 시작을 기다리는 중 (11/29 결정 12): 쉬던 에이전트에 넘기면 새 차례가 시작되어 기다림이 늘어난다. 에이전트를 닫아 이 지시를 줄 선 차례로
     // 저장한다 (아래 「닫히면 이 지시로 다시 연다」 길 → begin이 줄을 세움). 줄 세우지 않는 말(중앙 · 입력란, holdsBack)과
     // 뒤에서 명령이 도는 대화(닫으면 그 계산이 끊긴다)는 평소처럼 넘긴다
@@ -227,6 +232,7 @@ export class AgentChats extends AgentChatsResume {
     if (it?.plan !== undefined) this.replacePlans(c)
     const resolve = this.asks.get(ask)
     if (it && !it.answer && !resolve && it.restored) return this.answerRestored(c, it, a, { ...more, typed })
+    if (it && !it.answer && !resolve && this.sessions.get(id)?.joining) throw new WorkbenchError(409, t('에이전트에 다시 잇는 중입니다. 이어진 뒤 다시 눌러 주세요', 'Reconnecting to the agent. Press again once it is connected'))
     if (!it || it.answer || !resolve) throw new WorkbenchError(409, t('이미 답했거나 없는 허락 요청입니다', 'This request was already answered or does not exist'))
     if (more.mode === 'plan') throw new WorkbenchError(400, t('계획을 승인하면 자동 · 편집 자동 · 묻기 가운데 하나로 이어 갑니다', 'After approving a plan, continue with Auto, Auto edit or Ask'))
     it.answer = a; it.answeredAt = now()
@@ -484,6 +490,7 @@ export class AgentChats extends AgentChatsResume {
       const c = this.chats.get(id)
       const s = this.sessions.get(id)
       if (c?.keep && s?.keeper && !s.stopping) s.keeper.leave() // 에이전트는 계속 돈다 (명세 162)
+      else if (c?.keep && s?.joining) { delete c.keep.tries; this.write(c) } // 아직 붙지 못했다: 다음에 켜진 앱이 붙는다
       else if (c && LIVE.has(c.state) && !s?.stopping) { c.atClose = c.state === 'waiting' ? 'waiting' : 'running'; this.write(c) }
       a.abort(CLOSING)
     }

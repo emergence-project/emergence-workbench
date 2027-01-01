@@ -3,7 +3,7 @@ import type { CalendarFeeds, GoogleConnect, GoogleEvents, GooglePushed, GoogleRe
 import { sendSecured } from './appPassword'
 import { enc, json, req, send } from './http'
 
-export type { CalendarFeed, GoogleEvent, GoogleEvents, GoogleStatus, GoogleSync, SyncedResearch } from '@rw/core/contract/google'
+export type { CalendarFeed, CalendarFeeds, GoogleEvent, GoogleEvents, GoogleStatus, GoogleSync, SyncedResearch } from '@rw/core/contract/google'
 
 export const googleApi = {
   status: () => req('/api/google').then((r) => json<GoogleStatus>(r)),
@@ -20,6 +20,8 @@ export const googleApi = {
   addCalendar: (password: string, url: string, label?: string) => req('/api/google/calendars', sendSecured('POST', { url, ...(label && { label }) }, password)).then((r) => json<CalendarFeeds>(r)),
   renameCalendar: (id: string, label: string) => req(`/api/google/calendars/${enc(id)}`, send('PATCH', { label })).then((r) => json<CalendarFeeds>(r)),
   removeCalendar: (id: string, password: string) => req(`/api/google/calendars/${enc(id)}`, sendSecured('DELETE', {}, password)).then((r) => json<CalendarFeeds>(r)),
+  /** 달력 주소를 내 다른 컴퓨터와 지금 맞춘다 */
+  syncCalendars: () => req('/api/google/calendars/sync', { method: 'POST' }).then((r) => json<CalendarFeeds>(r)),
   sync: () => req('/api/google/sync').then((r) => json<GoogleSync>(r)),
   push: () => req('/api/google/sync/push', { method: 'POST' }).then((r) => json<GooglePushed>(r)),
   restore: () => req('/api/google/sync/restore', { method: 'POST' }).then((r) => json<GoogleRestored>(r)),

@@ -8,6 +8,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import type { SettingCard, SettingRows } from '@rw/core/contract/agentSettingCard'
+import { APP_VIEW_MANIFEST } from '@rw/core/plugins/app-view'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { MAX_ITEMS } from './agentChatsStored.js'
 import { centralMark, centralRelayed } from './agentSettingCard.js'
@@ -119,9 +120,29 @@ describe('설정 제안 카드', () => {
 
   it('목록에 없는 설정, 고를 수 없는 값, 지금과 같은 값, 화면만 여는 설정의 값은 거절하고 카드를 열지 않는다', async () => {
     const s = await setup()
-    expect((await s.ask('no-such-setting', 'x')).statusCode).toBe(404)
+    for (const k of ['no-such-setting', 'extension:no-such', 'extension:../x']) expect((await s.ask(k, 'on')).statusCode, k).toBe(404)
     for (const [k, v] of [[KEY, undefined], [KEY, 'gone'], [KEY, 'default'], ['agent-sign-in', 'a111111']] as const) expect((await s.ask(k, v)).statusCode, `${k} ${v}`).toBe(400)
     expect(await s.cards()).toEqual([])
+  })
+
+  it('확장 켜기: 제안만으로는 꺼진 그대로이고, 카드에 그 확장이 적은 위험이 담긴다. 에이전트가 직접 켜는 요청은 거절하고, 화면이 켠 뒤에만 변경함으로 적는다', async () => {
+    const s = await setup(), key = 'extension:app-view', url = '/api/plugins/app-view'
+    const on = async () => (await s.call('GET', '/api/plugins')).json().plugins.find((p: { id: string }) => p.id === 'app-view').installed as boolean
+    const put = (headers: Record<string, string>, installed = true) => s.app.inject({ method: 'PUT', url, headers, payload: { installed } })
+    const { settings } = (await s.call('GET', '/api/agent-central/settings', undefined, central())).json() as SettingRows
+    expect(settings.find((x) => x.key === key)).toMatchObject({ name: APP_VIEW_MANIFEST.name.ko, now: 'off', choices: [{ value: 'on', warns: APP_VIEW_MANIFEST.risks!.map((x) => x.ko) }, { value: 'off', warns: [] }] })
+    const card = (await s.ask(key, 'on')).json().card as string
+    expect((await s.cards())[0]).toMatchObject({ setting: key, name: APP_VIEW_MANIFEST.name, now: { value: 'off' }, next: { value: 'on' }, warns: APP_VIEW_MANIFEST.risks })
+    for (const h of [AGENT, { ...AGENT, ...SCREEN }, central()]) for (const v of [true, false]) expect((await put(h, v)).statusCode).toBe(403)
+    expect(await on()).toBe(false)
+    expect((await s.answer({ card, answer: 'changed' })).statusCode).toBe(409)
+    expect((await put(SCREEN)).statusCode).toBe(200)
+    expect((await s.answer({ card, answer: 'changed' })).statusCode).toBe(200)
+    expect(await on()).toBe(true)
+    // 거절하면 켜진 그대로다
+    const off = (await s.ask(key, 'off')).json().card as string
+    expect((await s.answer({ card: off, answer: 'drop' })).statusCode).toBe(200)
+    expect(await on()).toBe(true)
   })
 
   it('사용자가 아니면 답하지 못한다: 에이전트의 요청, 화면을 흉내 낸 에이전트, 중앙의 chat_answer, 다른 대화의 말', async () => {

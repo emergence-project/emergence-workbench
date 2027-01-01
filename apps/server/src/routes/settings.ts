@@ -22,6 +22,7 @@ import { DEVICE_KEY_HEADER } from '../deviceServer.js'
 import { CHAT_TOOL_HEADER, RestartHold } from '../restartHold.js'
 import { restartLog, type RestartSource } from '../restartLog.js'
 import { isolationFrom, isolationHere } from '../agentIsolation.js'
+import { keeperOn, pickKeeper } from '../agentKeeper.js'
 import { ServerRefused, askServer, failedHow, pickFeedback, readServerSettings, remoteServer, serverName, splitFeedback, unreachable } from '../serverRelay.js'
 
 export function registerSettings(app: FastifyInstance, ctx: RouteContext): void {
@@ -51,6 +52,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
         pull: opts.researchAutoPullMs !== undefined,
         update: !!(opts.appAutoUpdate && opts.appRepo?.steps.canRestart()),
       },
+      keeper: ((no) => (no ? { on: false, no } : { on: keeperOn(registry.configDir) }))(ctx.keeperNo ? ctx.keeperNo() : 'dev'),
     }
   }
   app.get('/api/settings/sync', replies(C.SyncSettingsView), async (): Promise<C.SyncSettingsView> => syncView())
@@ -60,6 +62,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     const now = syncView()
     const patch = Object.fromEntries(SYNC_KINDS.filter((k) => body[k]).map((k) => [k, { ...now[k], ...body[k] }]))
     ctx.registry.setSync({ ...patch, ...(body.restart !== undefined && { restart: body.restart }) })
+    // 에이전트 이어 가기(명세 162)는 pnpm app:keeper와 같은 파일에: 설정과 터미널이 늘 같은 값을 보인다
+    if (typeof body.keeper === 'boolean' && !now.keeper.no) pickKeeper(registry.configDir, body.keeper)
     return syncView()
   })
 

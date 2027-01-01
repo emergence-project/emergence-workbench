@@ -16,7 +16,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 ---
 <!-- ko -->
 - 설정 › 앱 기본정보의 **업데이트**는 main에 합친 것을 받습니다. 받을 때 이번에 반영된 피드백을 함께 보여 줍니다.
-- 맥의 서비스는 10분마다 자동으로 받아 빌드해 두고, 쉴 때(입력 없이 5분, 저장할 것과 처리 중인 컴파일 · 질문이 없을 때) 다시 시작합니다. 받는 간격과 자동 · 알림만은 [동기화](#/about/settings/sync)에서 고릅니다.
+- 맥의 서비스는 10분마다 자동으로 받아 빌드해 두고, 쉴 때(입력 없이 5분, 저장할 것과 처리 중인 컴파일 · 질문이 없을 때) 다시 시작합니다. 받는 간격과 자동 · 알림만은 같은 카드의 [업데이트 설정](#/about/settings/update-settings)에서 고릅니다.
 - **화면만 바뀐 새 버전**은 서버를 다시 켜지 않고 화면 파일만 바꿔 끼우므로 에이전트 대화가 끊기지 않습니다. 열린 창은 「새 화면 · 새로 고침」으로 새로 고치고, 1분 동안 입력이 없거나 창이 가려져 있으면 저절로 새로 고칩니다. 가려졌던 창으로 돌아온 때에도 새로 고칩니다. 폰은 가려진 동안 멈추기 때문입니다(12/29).
   - 저장할 것이나 보내지 않은 글(입력란에 적던 글, 다른 대화 · 기록에 적어 둔 초안)이 있는 창은 저절로 새로 고치지 않고, 그 글을 보내거나 지운 뒤에 새로 고칩니다. 앱이 새 버전으로 다시 켜졌을 때도 같아서, 그런 창은 「새 화면 · 새로 고침」으로 남습니다.
   - 입력란에 적던 글과 저장하지 않은 작업물 · 파일의 수정은 적기를 멈추면 곧, 쉬지 않고 적는 동안에도 2초마다 이 브라우저에 초안으로 남습니다(12/30). 손으로 새로 고치거나 앱이 갑자기 꺼져도 다시 열면 있고, 보내거나 저장하거나 지우면 없어집니다. 작업물과 파일은 되살렸다고 알립니다. 30일이 지난 초안은 지웁니다.
@@ -105,7 +105,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 
 <!-- en -->
 - **Update** in Settings › About the app pulls what is merged into main. When it pulls, it also shows the feedback that this update ships.
-- The Mac service pulls and builds automatically every 10 minutes and restarts while idle (5 minutes without input, with nothing to save and no compile or question in progress). How often it pulls, and automatic or notify only, are set in [Sync](#/about/settings/sync).
+- The Mac service pulls and builds automatically every 10 minutes and restarts while idle (5 minutes without input, with nothing to save and no compile or question in progress). How often it pulls, and automatic or notify only, are set in the same card ([Update settings](#/about/settings/update-settings)).
 - **A new version that changes only the screen** swaps the screen files in without restarting the server, so agent conversations are not cut. Open windows refresh with "New screen · Refresh", and refresh on their own after a minute without input or while hidden. They also refresh when the user comes back to a hidden window, because a phone stops the app while it is hidden (12/29).
   - A window with something to save or unsent text (text in an input, drafts in another conversation or record) does not refresh on its own; it refreshes after the user sends or deletes that text. The same holds when the app restarts with a new version: such windows stay with "New screen · Refresh".
   - Text typed in an input, and unsaved edits of outputs and files, are kept as drafts in this browser as soon as the user pauses, and every 2 seconds while the user keeps typing (12/30). They are there after a manual reload or a sudden shutdown, and go away once sent, saved or cleared. For outputs and files the app says that it restored them. Drafts older than 30 days are removed.

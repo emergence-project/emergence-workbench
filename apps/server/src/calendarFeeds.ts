@@ -10,8 +10,9 @@ import { t as tx } from './i18n.js'
 
 /**
  * 달력 주소 (11/30 사용자 결정: 구글 캘린더는 OAuth의 calendar.readonly 대신 사용자가 붙여 넣는 「iCal 형식의 비공개 주소」로 받는다).
- * - 이 컴퓨터에서만 쓴다. 주소는 비밀값이라(아는 사람은 누구나 일정을 본다) OS 보안 저장소(secretStore.ts)에 달력마다 한 칸
+ * - 주소는 비밀값이라(아는 사람은 누구나 일정을 본다) OS 보안 저장소(secretStore.ts)에 달력마다 한 칸
  *   `calendar-feed-<id>`로 두고, 화면에 보일 이름 · 호스트만 설정 폴더의 calendars.yaml에 둔다. 주소 전체는 화면 · 로그 · 오류 글에 내지 않는다.
+ * - 구글에 연결한 컴퓨터끼리는 드라이브의 앱 전용 공간으로 맞춘다 (2027-01-01 사용자 결정, calendarSync.ts). 여기서는 받은 것을 합치기만 한다(merge).
  * - 받은 달력 글은 5분 기억한다. 받지 못하면 전에 받은 것을 보이고 그 달력 이름과 까닭을 함께 돌려준다.
  * - 읽기만 한다. 구글 계정 연결(google.ts)과 따로다: 구글에 로그인하지 않아도 주소만 넣으면 된다.
  */
@@ -24,7 +25,16 @@ const RETRY_MS = 60_000
 const MAX_BYTES = 10 * 1024 * 1024
 const TIMEOUT_MS = 20_000
 
-interface Stored { id: string; label: string; host: string; added: string }
+/** at: 이름을 마지막으로 고친 때 (없으면 넣은 때). 두 컴퓨터가 고쳤으면 늦은 쪽을 따른다 */
+interface Stored { id: string; label: string; host: string; added: string; at?: string }
+
+export const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+export const isFeedId =(id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{8}$/.test(id)
+
+/** 다른 컴퓨터와 주고받는 달력 하나 (calendarSync.ts). 주소가 들었으니 로그 · 화면에 내지 않는다 */
+export interface SharedCalendar { id: string; label: string; url: string; added: string; at: string }
+/** 드라이브에서 읽은 것. removed = 제거 표시가 있는 달력, unknown = 읽지 못한 파일이 있는 달력(새 버전의 앱이 쓴 것 등): 고쳐 쓰지 않는다. 제거한 달력의 것만 지운다(주소가 들었을 수 있다) */
+export interface SharedCalendars { live: SharedCalendar[]; removed: string[]; unknown: string[] }
 
 export type FetchLike = typeof fetch
 
@@ -40,22 +50,28 @@ export class CalendarFeeds {
     this.file = path.join(configDir, FILE)
   }
 
-  private stored(): Stored[] {
+  private read(key: 'calendars' | 'removed'): unknown[] {
     let raw: unknown
     try { raw = readYaml(this.file) } catch { return [] }
-    const list = raw && typeof raw === 'object' && 'calendars' in raw ? raw.calendars : undefined
-    if (!Array.isArray(list)) return []
-    return list.flatMap((c: Partial<Stored>) => typeof c?.id === 'string' && /^[0-9a-f]{8}$/.test(c.id)
-      ? [{ id: c.id, label: String(c.label ?? ''), host: String(c.host ?? ''), added: String(c.added ?? '') }] : [])
+    const list = isRecord(raw) ? raw[key] : undefined
+    return Array.isArray(list) ? list : []
   }
 
-  private save(list: Stored[]): void {
-    writeYaml(this.file, { calendars: list }, { header: '# 달력 주소의 이름 (주소는 OS 보안 저장소에). 이 컴퓨터에만 둔다.\n' })
+  private stored(): Stored[] {
+    return this.read('calendars').flatMap((c) => isRecord(c) && isFeedId(c.id)
+      ? [{ id: c.id, label: String(c.label ?? ''), host: String(c.host ?? ''), added: String(c.added ?? ''), ...(c.at ? { at: String(c.at) } : {}) }] : [])
+  }
+
+  /** 제거한 달력의 id. 꺼져 있던 컴퓨터가 옛 달력을 다시 올려도 되살아나지 않게 남긴다 (주소 · 이름은 남기지 않는다) */
+  private removedIds(): string[] { return this.read('removed').filter(isFeedId) }
+
+  private save(list: Stored[], removed: readonly string[] = this.removedIds()): void {
+    writeYaml(this.file, { calendars: list, ...(removed.length && { removed: [...removed] }) }, { header: '# 달력 주소의 이름 (주소는 OS 보안 저장소에). removed는 제거한 달력의 번호.\n' })
   }
 
   /** 넣은 달력들. 주소는 보내지 않는다. missing: 이 컴퓨터의 보안 저장소에 주소가 없음 (설정 폴더만 옮겨 온 경우 등) */
   async list(): Promise<CalendarFeed[]> {
-    return Promise.all(this.stored().map(async (c) => ({ ...c, ...(!(await this.secrets.get(secretKey(c.id))) && { missing: true as const }) })))
+    return Promise.all(this.stored().map(async ({ at: _at, ...c }) => ({ ...c, ...(!(await this.secrets.get(secretKey(c.id))) && { missing: true as const }) })))
   }
 
   get count(): number { return this.stored().length }
@@ -65,8 +81,46 @@ export class CalendarFeeds {
     return this.serial(() => this.addNow(input, label))
   }
 
-  remove(id: string): Promise<CalendarFeed[]> {
-    return this.serial(() => this.removeNow(id))
+  /** everywhere: 구글에 연결되어 있어 내 컴퓨터 모두에서 뺀다. 아니면 이 컴퓨터에서만 */
+  remove(id: string, everywhere = false): Promise<CalendarFeed[]> {
+    return this.serial(() => this.removeNow(id, everywhere))
+  }
+
+  /**
+   * 드라이브에서 읽은 달력들을 이 컴퓨터의 것과 합치고, 드라이브에 적을 것을 돌려준다.
+   * - 제거는 늘 이긴다: 한 번 제거한 id는 다시 살아나지 않는다 (다시 넣으면 새 id).
+   * - 이름은 늦게 고친 쪽. 드라이브에 없다는 것만으로는 지우지 않는다: 이 컴퓨터의 것을 다시 올린다.
+   * - 두 컴퓨터가 따로 넣은 같은 주소는 먼저 넣은 것만 남긴다 (어느 컴퓨터에서 해도 같은 것이 남는다).
+   */
+  merge(remote: SharedCalendars): Promise<{ put: SharedCalendar[]; removed: string[] }> {
+    return this.serial(async () => {
+      let list = this.stored()
+      const before = JSON.stringify(list)
+      const removed = new Set([...this.removedIds(), ...remote.removed])
+      const live = new Map(remote.live.filter((r) => !removed.has(r.id)).map((r) => [r.id, r]))
+      for (const r of live.values()) {
+        if ((await this.secrets.get(secretKey(r.id))) === null) { await this.secrets.set(secretKey(r.id), r.url); this.failures.delete(r.id) }
+        const mine = list.find((c) => c.id === r.id)
+        if (!mine) list.push({ id: r.id, label: cleanLabel(r.label), host: new URL(r.url).hostname, added: r.added, at: r.at })
+        else if (r.at > (mine.at ?? mine.added)) { mine.label = cleanLabel(r.label); mine.at = r.at }
+      }
+      const urls = new Map<string, string>()
+      for (const c of [...list].sort((a, b) => a.added.localeCompare(b.added) || a.id.localeCompare(b.id))) {
+        const url = await this.secrets.get(secretKey(c.id))
+        if (!url || removed.has(c.id)) continue
+        if ([...urls.values()].includes(url)) removed.add(c.id)
+        else urls.set(c.id, url)
+      }
+      for (const c of list) if (removed.has(c.id)) await this.forget(c.id)
+      list = list.filter((c) => !removed.has(c.id))
+      if (JSON.stringify(list) !== before || removed.size !== this.removedIds().length) this.save(list, [...removed])
+      const put = list.flatMap((c) => {
+        const url = urls.get(c.id), at = c.at ?? c.added
+        if (!url || remote.unknown.includes(c.id) || (live.get(c.id)?.at ?? '') >= at) return []
+        return [{ id: c.id, label: c.label, url, added: c.added, at }]
+      })
+      return { put, removed: [...removed] }
+    })
   }
 
   /** 화면에 보일 이름만 바꾼다 (주소는 그대로) */
@@ -78,6 +132,8 @@ export class CalendarFeeds {
       const name = cleanLabel(label)
       if (!name) throw new WorkbenchError(400, tx('이름을 적어 주세요.', 'Enter a name.'))
       c.label = name
+      // 시계가 늦은 컴퓨터에서 고쳐도 방금 본 이름보다 늦은 때로 적는다
+      c.at = new Date(Math.max(this.now(), (Date.parse(c.at ?? c.added) || 0) + 1)).toISOString()
       this.save(list)
       return this.list()
     })
@@ -96,8 +152,10 @@ export class CalendarFeeds {
     const text = await this.download(url)
     const cal = parseIcs(text)
     const host = new URL(url).hostname
+    // 제거한 달력의 번호는 다시 쓰지 않는다: 제거가 늘 이겨 새 달력이 지워진다
+    const used = new Set([...list.map((c) => c.id), ...this.removedIds()])
     let id = randomBytes(4).toString('hex')
-    while (list.some((c) => c.id === id)) id = randomBytes(4).toString('hex')
+    while (used.has(id)) id = randomBytes(4).toString('hex')
     await this.secrets.set(secretKey(id), url)
     const name = cleanLabel(label ?? '') || cal.name?.slice(0, 80) || host
     this.save([...list, { id, label: name, host, added: new Date(this.now()).toISOString() }])
@@ -105,14 +163,19 @@ export class CalendarFeeds {
     return this.list()
   }
 
-  private async removeNow(id: string): Promise<CalendarFeed[]> {
+  private async removeNow(id: string, everywhere: boolean): Promise<CalendarFeed[]> {
     const list = this.stored()
     if (!list.some((c) => c.id === id)) throw new WorkbenchError(404, tx('그 달력이 없습니다.', 'No such calendar.'))
+    await this.forget(id)
+    this.save(list.filter((c) => c.id !== id), everywhere ? [...new Set([...this.removedIds(), id])] : undefined)
+    return this.list()
+  }
+
+  /** 이 컴퓨터에 둔 주소와 받은 일정을 지운다 */
+  private async forget(id: string): Promise<void> {
     await this.secrets.remove(secretKey(id))
-    this.save(list.filter((c) => c.id !== id))
     this.cache.delete(id)
     this.failures.delete(id)
-    return this.list()
   }
 
   /** from~to(포함, YYYY-MM-DD)의 일정. 달력마다 따로 받고, 받지 못한 달력은 failed에 이름과 까닭 */

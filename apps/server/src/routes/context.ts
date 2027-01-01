@@ -2,6 +2,7 @@ import type { LibraryReadIndex } from '../libraryReadIndex.js'
 import type { FSWatcher } from 'chokidar'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import type { GuideDoor } from '../agentGuideCard.js'
+import type { KeeperNo } from '../agentKeeper.js'
 import type { AppOptions } from '../app.js'
 import type { AppPassword } from '../appPassword.js'
 import type { ConceptIndex } from '../conceptIndex.js'
@@ -72,6 +73,8 @@ export interface RouteContext {
   devicesNow?: () => Promise<Devices>
   /** 앱 터미널에서 명령이 도는 셸의 수 (routes/terminal.ts가 채운다). 저절로 하는 다시 시작이 기다린다 */
   terminalsBusy?: () => number
+  /** 이 앱에서 에이전트 백그라운드 실행기를 쓸 수 없는 까닭 (명세 162, routes/agentChats.ts가 채운다). 쓸 수 있으면 undefined를 돌려준다 */
+  keeperNo?: () => KeeperNo | undefined
   /** 이어진 다른 컴퓨터의 앱 서버들에 알리고 그 수를 돌려준다 (app.ts가 채운다. 터미널 읽기, terminalFar.ts) */
   askDevices?: (message: object) => number
   /** 서버가 물은 프로젝트의 터미널 출력, 가린 것 (routes/terminal.ts가 채우고 routes/chatPlace.ts가 서버에 답한다) */
