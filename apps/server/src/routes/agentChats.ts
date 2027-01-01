@@ -35,6 +35,7 @@ import { centralMark } from '../agentSettingCard.js'
 import { NextAccounts } from '../nextAccounts.js'
 import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
 import { claudeLogin } from '../agentAccounts.js'
+import { registerModels } from './chatModels.js'
 import { setLimitsFile } from '../agentLimits.js'
 import { setSpendFile } from '../agentSpend.js'
 import { chatExtras, SKILLS_DIR, userSkills } from '../agentExtras.js'
@@ -352,7 +353,6 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // part: 보관한 대화를 떼어 보낸다 (agentChatsList.ts)
   app.get<{ Querystring: { rid?: string; also?: string; part?: string } }>('/api/agent-chats', { ...replies(C.ChatList), onSend: zipReply }, async (req): Promise<C.ChatList> => ({ ...listPart(chats.listAll(), listAsk(req.query)), limit: picked() ?? cap, app: chats.app, ...(chats.otherApps.length && { apps: chats.otherApps }), handOff: chats.handOffOk, ...(ctx.opts.appPush?.push === false && { locked: ctx.opts.appPush.repo }) }))
 
-  /** 고를 수 있는 모델 (맥의 Claude Code에게 물어 30분 기억, 못 띄우면 빈 목록) */
   // 저장소 스킬은 그 대화가 받는 것과 같은 곳에서 (agentChatsRun.ts skillsRepo): 앱 고치기는 앱 저장소(작업 폴더도 같은 스킬), 중앙 · 토론은 받지 않는다
   app.get<{ Querystring: { rid?: string; agent?: string } }>('/api/agent-chats/extras', replies(C.ChatExtras), async (req): Promise<C.ChatExtras> => {
     const rid = req.query.rid
@@ -362,7 +362,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const x = chatExtras(MCP_NAME, repo, isAcp(req.query.agent))
     return rid ? { ...x, connectors: x.connectors.filter((s) => mcpStore.allowed(s.name, rid)) } : x
   })
-  app.get<{ Querystring: { agent?: string } }>('/api/agent-chats/models', replies(C.ChatModels), async (req): Promise<C.ChatModels> => ({ models: await chats.models(isAcp(req.query.agent) ? req.query.agent : undefined) }))
+  registerModels(app, chats, !!ctx.opts.sandbox)
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인했는지 · 깔 명령 */
   registerAcpAgents(app, registry.configDir, !!runner)
   chats.agentsHere = () => agentsHere(undefined, registry.configDir) // chat_open의 에이전트 칸

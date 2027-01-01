@@ -1,5 +1,8 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import type { AgentKind, ChatEffort, ModelChoice } from './api'
+import type { ClaudeUpdated } from '@rw/core/contract/agentChats'
+import { agentChatsApi, type AgentKind, type ChatEffort, type ModelChoice } from './api'
+import { qk } from './queries'
 import type { Settings } from './ChatComposer'
 import { AgentChip, agentName, agentsForNew, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, pickFamily, readyAgent, useAgentKinds, useAgentPlace, useComposerAccount, useModels, type ModelFamily } from './AgentPick'
 import { latestModels } from './modelLines'
@@ -85,6 +88,25 @@ export function modelLine(value: string, effort: string | undefined, models: Mod
   return familyName(value, models) + (depth ? ` · ${effortLabel(depth)}` : '')
 }
 
+/** 「새 모델 확인」의 결과 한 줄 */
+export function newModelsNote(r: ClaudeUpdated): string {
+  const v = r.version ? `Claude Code ${r.version}` : 'Claude Code'
+  if (r.state === 'running') return t('아직 받는 중입니다. 잠시 뒤 다시 누르세요', 'Still downloading. Press again in a moment')
+  if (r.changed) return t(`${v}로 업데이트했습니다. 새로 여는 대화부터 씁니다`, `Updated to ${v}. New conversations use it`)
+  if (r.state === 'app') return t(`앱에 든 ${v}를 씁니다. 앱을 업데이트하면 새 모델이 들어옵니다`, `Using ${v} inside the app. An app update brings new models`)
+  return t(`최신입니다 (${v})`, `Up to date (${v})`)
+}
+
+/** 새 모델 확인 (1/1 피드백 「모델이 새로 나오면 쉽게 업데이트」): 모델 목록은 대화를 돌리는 Claude Code의 버전이 정하므로 그것을 업데이트하고 목록을 다시 묻는다 */
+function NewModels({ here }: { here: boolean }) {
+  const client = useQueryClient(), place = useAgentPlace(here)
+  const run = useMutation({ mutationFn: () => agentChatsApi.updateModels(place.here), onSuccess: () => client.invalidateQueries({ queryKey: qk.agentModels('claude-code', place.here) }) })
+  return <>
+    <button className="muted" role="menuitem" disabled={run.isPending} data-ui="새 모델 확인" onClick={() => run.mutate()}><span className="ac-pop-check" aria-hidden>{Icon.update}</span>{run.isPending ? t('확인하는 중…', 'Checking…') : t('새 모델 확인', 'Check for new models')}</button>
+    <div role="status">{run.data && !run.isPending && <div className="muted ac-pop-note">{newModelsNote(run.data)}</div>}{run.error && <div className="error-text ac-pop-note">{run.error.message}</div>}</div>
+  </>
+}
+
 /** noAgent = 에이전트 단 없이 (에이전트가 이미 정해진 방 참가자) */
 export function ModelMenu({ settings, account, fixed, here = false, noAgent, onSettings, onReset, close }: { settings: Settings; account: Account; fixed?: boolean; here?: boolean; noAgent?: boolean; onSettings: Pick; /** 고른 것을 풀고 앱의 대화 기본 설정을 따르게 (프로젝트의 새 대화 값, StartRows.tsx) */ onReset?(): void; close(): void }) {
   const { models, fam, list } = useEfforts(settings, here)
@@ -138,6 +160,7 @@ export function ModelMenu({ settings, account, fixed, here = false, noAgent, onS
         {!old && older.filter((f) => f.base === fam.family?.base).map(modelRow)}
         {older.length > 0 && <button className="muted" role="menuitem" aria-expanded={old} data-ui="이전 모델 버전" onClick={() => setOld(!old)}><span className="ac-pop-check" aria-hidden>{Icon.more}</span>{t(`이전 버전 ${older.length}`, `Older versions ${older.length}`)}</button>}
         {old && older.map(modelRow)}
+        {now === 'claude-code' && <NewModels here={here} />}
       </div>
       <div role="group" aria-label={t('노력', 'Effort')} data-ui="생각 고르기">
         <div className="ac-pop-h">{t('노력', 'Effort')}</div>

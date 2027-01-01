@@ -830,6 +830,8 @@ export const DEFAULT_SCREENS = [
   ['concept-agent', '#/r/{rid}/c/planar-graph', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
+  // 새 모델 확인 (1/1 피드백): 모델 단에서 누른 뒤의 결과 한 줄
+  ['agent-new-models', '#/agent/{done}', '모델 고르기 항목', ['모델 고르기', '새 모델 확인']],
   // 대화 찾기 (12/26): 제목과 대화의 글을 함께, 보관함까지 (찾는 말은 shots.mjs가 넣는다)
   ['chat-find', '#/agent/chats', '대화 찾기'],
   // 긴 대화에서 잘린 앞줄 (12/26): 접은 것과 편 것 (chat-older.mjs)
