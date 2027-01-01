@@ -9,14 +9,29 @@ const GB = 1024 ** 3
 const mem = (freePct: number, totalGb: number): Mem => ({ free: freePct / 100, total: totalGb * GB })
 
 describe('동시에 도는 대화 수 (11/19)', () => {
-  it('안전 상한은 컴퓨터 크기로: 코어 하나 · 메모리 3GB에 하나 (16GB 맥북 5, 32GB · 12코어 맥미니 10, 64GB · 18코어 맥 스튜디오 18)', () => {
-    expect(chatCap(16 * GB, 8)).toBe(5)
-    expect(chatCap(32 * GB, 12)).toBe(10)
-    expect(chatCap(64 * GB, 18)).toBe(18)
+  it('안전 상한은 컴퓨터 크기로: 32GB부터 메모리 2GB에 하나 · 코어의 1.5배 (1/1)', () => {
+    expect(chatCap(32 * GB, 12)).toBe(16)
+    expect(chatCap(64 * GB, 18)).toBe(27)
     expect(chatCap(512 * GB, 80)).toBe(CHAT_MAX)
-    // 코어가 적으면 코어로, 아무리 작아도 3은 지킨다
-    expect(chatCap(64 * GB, 8)).toBe(8)
+    // 코어가 적으면 코어로
+    expect(chatCap(64 * GB, 8)).toBe(12)
+    expect(chatCap(32 * GB, 5)).toBe(7)
+  })
+  it('32GB보다 작은 컴퓨터의 상한은 그대로: 메모리 3GB · 코어 하나에 하나, 아무리 작아도 3', () => {
+    expect(chatCap(16 * GB, 8)).toBe(5)
+    expect(chatCap(16 * GB, 4)).toBe(4)
+    expect(chatCap(24 * GB, 12)).toBe(8)
     expect(chatCap(8 * GB, 2)).toBe(CHAT_MIN)
+  })
+  it('상한이 늘어도 여유의 선은 그대로: 32GB · 12코어에서 16개까지, 메모리 25%나 CPU 80%에서 멈춘다 (1/1)', () => {
+    const cap = chatCap(32 * GB, 12)
+    const at = (free: number, busy: number): Mem => ({ ...mem(free, 32), cpus: 12, busy })
+    expect(chatRoom(15, 0, at(77, 0.2), cap).ok).toBe(true)
+    expect(chatRoom(16, 0, at(77, 0.2), cap)).toEqual({ ok: false, why: 'cap' })
+    expect(chatRoom(11, 0, at(24, 0.2), cap)).toEqual({ ok: false, why: 'memory' })
+    expect(chatRoom(11, 0, at(77, 0.81), cap)).toEqual({ ok: false, why: 'cpu' })
+    // 막 연 대화의 몫은 상한의 2GB가 아니라 3GB다: 45%(14.4GB)에서 셋이면 5.4GB, 2GB로 세면 8.4GB라 열렸을 것이다
+    expect(chatRoom(11, 3, at(45, 0), cap)).toEqual({ ok: false, why: 'memory' })
   })
   it('자동은 남은 메모리로: 3개까지는 늘, 그 위는 남은 메모리가 25% · 6GB 이상일 때만', () => {
     expect(chatRoom(2, 0, mem(5, 32), 10).ok).toBe(true)
