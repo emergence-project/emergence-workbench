@@ -7,7 +7,7 @@ import { goHold, useFeedbackAuto, useFeedbackChat } from './FeedbackAgentLine'
 import { primaryOf, type RowState } from './feedbackRowState'
 import { TextButton } from './parts/Button'
 import type { MarkKit } from './MarkChips'
-import { Decide, MockupThread, MockupThumbs, goWith, groupMockups, mockupUrl, threadCount } from './FeedbackMockups'
+import { Decide, MockupThread, MockupThumbs, goWith, groupMockups, mockupPicks, mockupUrl, threadCount } from './FeedbackMockups'
 import { Compose, JudgeButton, answerable, askOpinion, moveUnsent } from './FeedbackAnswer'
 import { feedbackBucket } from './feedbackBuckets'
 import { fixPictures } from './feedbackPictures'
@@ -18,7 +18,7 @@ import { t } from './i18n'
 
 /**
  * 피드백의 그림 크게 보기 하나 (11/23 피드백 "전후 그림과 시안 보기를 한 창으로, 거기서 대화를 이어 가게"):
- * 전 · 후 그림과 시안 어느 작은 그림을 눌러도 같은 창이 뜨고, 위 줄에서 전 · 후 · 시안을 고르거나 ← →로 넘긴다.
+ * 전 · 후 그림과 시안 어느 작은 그림을 눌러도 같은 창이 뜨고, 위 줄에서 전 · 후를 고르거나 ← →로 넘긴다. 시안이 있으면 제목을 눌러 목록에서 고른다(GalleryPicker.tsx).
  * 오른쪽에는 늘 그 항목의 대화, 그 아래 답 칸: 전 · 후면 그 항목의 입력란(글 앞에 「후 그림:」), 시안이면 「논의」 · 「이 시안으로 진행」.
  * 자동 처리를 켰으면(12/23) 오른쪽은 맡은 에이전트 대화 그대로이고, 「이대로 진행」 · 「확인 · 닫기」는 위 줄 그림 쪽 오른쪽 끝에 있다.
  * 지난 처리(고친 이력 · 대화 글)의 그림은 대화만 보이고 답 칸은 없다. 대화 칸은 위 줄 단추로 접는다(PictureGallery fold)
@@ -31,9 +31,10 @@ function beforeAfter(pictures?: string[]): Shown[] {
   return fixPictures(pictures).map((p) => ({ ...p, src: picUrl(p.path), tab: p.label }))
 }
 
-function mockupPictures(paths?: string[]): Shown[] {
-  return groupMockups(paths ?? []).filter((m) => m.pic).map((m) => ({
-    kind: 'mockup', src: picUrl(m.pic ?? ''), path: m.pic, label: `${t('시안', 'Mockup')} · ${m.name}`, tab: `${t('시안', 'Mockup')} · ${m.name}`, alt: m.name, ...(m.html && { html: picUrl(m.html) }),
+function mockupPictures(e: FeedbackItem, paths?: string[]): Shown[] {
+  const ms = groupMockups(paths ?? []).filter((m) => m.pic), picks = mockupPicks(ms, e.mockupTitles)
+  return ms.map((m, k) => ({
+    kind: 'mockup', src: picUrl(m.pic ?? ''), path: m.pic, label: `${t('시안', 'Mockup')} · ${m.name}`, pick: picks[k], alt: m.name, ...(m.html && { html: picUrl(m.html) }),
   }))
 }
 
@@ -118,7 +119,7 @@ export function HandlingPictures({ e, judge }: { e: FeedbackItem; judge?: Judge 
   const [big, setBig] = useState<number | null>(null)
   const ba = beforeAfter(e.status?.pictures)
   const paths = e.status && [...(e.status.mockups ?? []), ...(latestReply(e.status)?.mockups ?? [])]
-  const shown = [...ba, ...mockupPictures(paths)]
+  const shown = [...ba, ...mockupPictures(e, paths)]
   return (
     <>
       <BeforeAfterThumbs shown={ba} onOpen={setBig} />
@@ -143,7 +144,7 @@ export function BeforeAfter({ e, pictures }: { e: FeedbackItem; pictures?: strin
 /** 대화 글에 붙은 시안: 크게 보면 대화만. 답은 지금 처리 카드의 시안에서 */
 export function FeedbackMockups({ e, paths }: { e: FeedbackItem; paths?: string[] }) {
   const [big, setBig] = useState<number | null>(null)
-  const shown = mockupPictures(paths)
+  const shown = mockupPictures(e, paths)
   return (
     <>
       <MockupThumbs ms={groupMockups(paths ?? [])} onOpen={setBig} />

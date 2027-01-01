@@ -15,7 +15,7 @@ import { syncDelayMs } from '../syncTiming.js'
 import { repeat } from '../scheduler.js'
 import { CLAIM_TTL_MS, claimSince, isLiveClaim, readClaims, releaseClaims } from '../feedbackClaims.js'
 import { exportFeedback, importFeedback, senderId } from '../feedbackBundle.js'
-import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
+import { MOCKUP_FILE, mockupTitles, mockupType } from '../feedbackMockups.js'
 import { withMockupPlace } from '../mockupPlace.js'
 import { reportEditNote } from '../feedbackSpec.js'
 import { approvableLines, feedbackBucket, handledRef } from '@rw/core'
@@ -156,6 +156,8 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     if (opts.feedbackDir) {
       const claims = readClaims(opts.feedbackDir)
       for (const e of entries) {
+        const titles = mockupTitles(opts.feedbackDir, e.status)
+        if (titles) e.mockupTitles = titles
         const c = claims[e.key]
         if (isLiveClaim(c, claimSince(e))) e.claim = { machine: c.machine, at: c.at, until: new Date(Date.parse(c.at) + CLAIM_TTL_MS).toISOString() }
       }

@@ -18,6 +18,7 @@ code:
   - apps/web/src/feedbackAnswerKind.tsx
   - apps/web/src/FeedbackMockups.tsx
   - apps/web/src/FeedbackViewer.tsx
+  - apps/web/src/GalleryPicker.tsx
   - apps/web/src/MarkChips.tsx
   - apps/server/src/feedbackVerdict.ts
   - apps/server/src/feedbackMockups.ts
@@ -28,6 +29,7 @@ code:
 - 답 · 기록 · 메모 글의 주소(https://…)는 어디서나 눌러 새 창으로 엽니다(11/30). 주소 뒤에 붙은 마침표 · 닫는 괄호 · 조사는 링크에 들지 않습니다.
 - 에이전트가 처리나 답에 시안을 붙이면 그 글 아래에 작은 그림과 이름으로 보입니다(11/19). 크게 띄워 여러 시안을 넘겨 보고, html이 있으면 그 자리에 html을 띄워 스크롤하고 눌러 봅니다(그림은 html이 없을 때만). html은 새 창으로도 엽니다.
 - 전후 그림과 시안은 한 창에서 봅니다(11/23). 그 창에는 늘 그 항목의 원문과 주고받은 대화가 함께 있어, 이력을 읽으며 답합니다. 대화는 마지막 글에서 시작하고(12/23), 앞의 글은 위로 올려 봅니다. 마지막 글이 칸보다 길면 그 글의 첫 줄부터 보입니다. 대화를 접은 상태는 다음에 열 때도 그대로입니다.
+  - 시안이 있으면 위 줄에는 지금 시안의 제목과 「2/3」만 있습니다(1/1). 제목을 누르면 작은 그림 · 제목 · 파일 이름의 목록이 펼쳐지고, 「왼쪽에 고정」하면 그림 왼쪽에 계속 보입니다. 고정한 상태는 기억하고, 폭 720px 이하에서는 펼치는 목록만 씁니다. 제목은 시안 html의 제목이고, 없으면 파일 이름입니다. 같은 이름의 시안을 다시 붙이면 새것만 보이고 전의 것은 「앞 판」으로 접힙니다. ← →는 접은 앞 판을 건너뜁니다. 전 · 후 그림만 있으면 버튼 묶음입니다.
   - 전후 그림을 보며 답하면 진행 · 질문 · 논의 · 재처리(맞으면 승인)을 고르고, 보낸 글 앞에 「후 그림:」이 붙습니다.
   - 결정을 기다리는 답의 시안을 보며 답하면 글칸에 적어 ↑로 「논의」를 보내거나, 아래 「이 시안으로 진행」을 누릅니다. 보낸 글 앞에 시안 이름이 붙습니다.
   - 이 창은 에이전트 대화와 같은 그림 + 대화 부품입니다(12/18). 위 줄 알약 막대의 「댓글」(12/22)을 켜고 그림을 누르면 점, 끌면 영역 옆에 댓글 칸이 열립니다. 「모으기」는 ①②로 글칸 위에 칩으로 붙이고, 보낸 글 끝에 그 위치(그림 대비 % · 픽셀)와 말이 한 줄씩 붙습니다. 「보내기」는 바로 보냅니다: 시안이면 「논의」, 전후 그림이면 「질문」이고, 승인이나 진행으로는 가지 않습니다. 에이전트의 답을 기다리는 동안과 지난 처리의 그림에는 「댓글」이 없습니다.
@@ -66,8 +68,6 @@ code:
 - **크게 본 시안 옆에 원문과 주고받은 대화를 보인다.** (2026-11-23)
   - 까닭: 논의할 때 이력이 보이지 않았다.
   - 출처: #652
-- **전후 그림과 시안을 한 창으로 본다.** (2026-11-23)
-  - 출처: #661
 - **에이전트가 쓰지 않을 시안을 피드백 답에서 뺄 수 있다.** (2026-11-24)
   - 출처: #679
 - **크게 본 창의 위 줄을 그림 쪽과 대화 쪽으로 나누고 경계선을 둔다. 판단 단추는 그림 쪽에 둔다.** (2026-12-23)
@@ -86,6 +86,10 @@ code:
   - 까닭: 고칠 것이 없는데도 「남은 n개 진행」이 같은 대화를 되풀이해 깨웠다.
   - 다시 볼 때: 에이전트가 직접 확인할 수 있는 조건에 「내가 확인」을 다는 일이 보일 때.
   - 출처: 사용자 결정(12/28 피드백 「일부 반영」, 시안 user-check-after로 진행)
+- **크게 본 시안은 탭 대신 제목과 목록으로 고르고, 목록은 왼쪽에 고정할 수 있다.** (2027-01-01)
+  - 까닭: 시안마다 탭이 늘어 위 줄이 두 줄이 되고, 다시 붙인 같은 이름의 시안을 가릴 수 없었다.
+  - 다시 볼 때: 고정한 목록 때문에 그림이 너무 작다는 말이 나올 때.
+  - 출처: 사용자 결정(1/1 피드백 「제목과 목록 방식으로 하자」, 시안 gallery-pick-a와 b를 합침)
 
 <!-- en -->
 - Feedback is handled by the kind the user picked when they left it (fix, question, suggestion). Agents do not change the kind.
@@ -93,6 +97,7 @@ code:
 - Addresses (https://…) in answers, records and memos open in a new window when clicked, everywhere (11/30). A full stop, closing bracket or Korean particle right after an address stays out of the link.
 - When an agent attaches mockups to a handling or an answer, they show under it as small pictures with names (11/19). The user sees them large and pages through them, and when there is an html it shows in place so they can scroll and click it (the picture shows only when there is no html). The html also opens in a new window.
 - Before/after pictures and mockups open in one window (11/23). That window always shows the item's original text and conversation, so the user answers while reading the history. The conversation starts at the last message (12/23); earlier messages are above it. When the last message is taller than the pane, it shows from its first line. Folding the conversation stays the next time they open it.
+  - With mockups, the top row shows only the current mockup's title and "2/3" (1/1). Pressing the title opens a list of small pictures, titles and file names, and "Pin to the left" keeps it beside the picture. The pin is remembered, and at 720px or narrower only the opening list is used. The title is the mockup html's title, or the file name when it has none. When a mockup of the same name is attached again, only the newest shows and the earlier ones fold under "Earlier versions". ← → skip the folded ones. With only before/after pictures it stays a button group.
   - When the user answers while viewing before/after pictures, they pick Proceed, Ask, Discuss or Revise (Approve when it fits), and "After picture:" goes in front of what they send.
   - When the user answers while viewing a mockup on an answer that waits for their call, they type in the box and send "Discuss" with ↑, or press "Go ahead with this mockup" below. The mockup's name goes in front of what they send.
   - This view is the same picture + conversation part as agent conversations (12/18). Turn on "Ask" in the pill bar of the top row (12/22), then click the picture for a point or drag for an area, and an input opens beside it. "Collect" adds it as a numbered chip above the reply box, and its position (% and pixels of the picture) and words go as a line at the end of the sent text. "Send" sends it right away: as "Discuss" for a mockup and "Ask" for a before/after picture, never as an approval or a go-ahead. There is no "Ask" while the agent's answer is pending or on pictures of past handling.
@@ -131,8 +136,6 @@ code:
 - **Show the original text and the conversation beside a large mockup.** (2026-11-23)
   - Why: the history was not visible during a discussion.
   - Source: #652
-- **Before/after pictures and mockups open in one window.** (2026-11-23)
-  - Source: #661
 - **Mockups the agent will not use can be taken off feedback answers.** (2026-11-24)
   - Source: #679
 - **The top row of the large view splits into a picture side and a conversation side with border lines, and the decision button is on the picture side.** (2026-12-23)
@@ -151,3 +154,7 @@ code:
   - Why: "Go ahead with n left" kept waking the same conversation although there was nothing to fix.
   - Revisit when: agents mark conditions "I check" that they could check themselves.
   - Source: the user's decision (12/28)
+- **Large mockups are picked by a title and a list instead of tabs, and the list can be pinned to the left.** (2027-01-01)
+  - Why: each mockup added a tab until the top row took two lines, and mockups attached again under the same name could not be told apart.
+  - Revisit when: the pinned list makes the picture too small.
+  - Source: the user's decision (1/1)
