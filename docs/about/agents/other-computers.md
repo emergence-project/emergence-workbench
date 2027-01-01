@@ -22,6 +22,7 @@ code:
 ---
 <!-- ko -->
 - **다른 컴퓨터의 대화**(11/20): 맞추기가 대화 기록을 개인 저장소에 올리므로, 맥미니에서 돌린 대화도 맥북 보관함에 「맥미니에서」처럼 컴퓨터마다 묶여 보입니다. 사용자의 지시 · 에이전트 글 · 물음 · 계획 · 시안 카드에 한 답 · 고친 파일 이름만 올리고, 도구를 쓴 기록과 고친 내용은 올리지 않습니다. 열쇠 · 토큰 · 달력 주소는 가려서 올립니다([백업](#/about/settings/backup)). 이 컴퓨터에서는 읽기만 합니다. 그 프로젝트나 앱 저장소가 이 컴퓨터에 없어 이어 할 수 없는 대화에는 이어 하기 단추 대신 까닭이 보입니다(12/27).
+  - 대화에 붙인 그림과 파일은 10MB 이하인 것만 함께 올립니다(2027-01-01). 붙인 그림은 다른 컴퓨터에서도 그림으로 보이고, 더 큰 것과 이 기능 전에 붙인 그림은 이름만 보입니다. 이 컴퓨터에서 이어 하면 그림과 파일도 새 대화로 가져옵니다. 그림과 파일 안에 든 비밀 값은 가리지 못합니다.
   - 긴 대화는 맨 위의 「이전 n개」를 눌러 앞부분까지 읽고, 대화의 글에서 찾기도 앞부분을 봅니다(2027-01-01).
   - 새 컴퓨터의 이름이 옛 컴퓨터와 같아도 옛 컴퓨터의 대화가 그 이름으로 묶여 보입니다(2027-01-01). 사용자가 지운 대화는 보이지 않습니다.
 - **이 컴퓨터에서 이어 하기**: 같은 프로젝트 · 범위 · 설정으로 이 컴퓨터에 새 대화가 열리고 앞 줄이 옮겨집니다. 에이전트의 세션은 컴퓨터마다라 옮기지 않고, 첫 지시에 앞 대화를 붙여 넘깁니다. 그래서 에이전트는 앞에서 읽은 파일 내용은 기억하지 못하고 필요하면 다시 읽습니다. 그 프로젝트가 이 컴퓨터에 없으면 프로젝트를 받은 뒤에 이어 갑니다.
@@ -48,6 +49,10 @@ code:
 - 개인 저장소에는 사용자의 지시 · 에이전트 글 · 카드에 한 답 · 고친 파일 이름만, 열쇠 · 토큰 · 달력 주소를 가려서 올립니다. 도구 기록 · 명령의 허락 카드 · 고친 내용은 올리지 않습니다.
 - 중앙은 컴퓨터에 하나입니다. 다른 컴퓨터의 중앙을 이어 와 둘이 되게 하지 않습니다.
 ### 결정
+- **붙여 보낸 그림을 대화에 남기고, 보낸 말 아래에 작은 그림으로 보인다.** (2027-01-01)
+  - 까닭: 전에는 이름만 남아, 지난 대화를 다시 읽을 때 무엇을 보고 한 말인지 알 수 없었다. 백업하려면 파일이 있어야 한다.
+  - 다시 볼 때: 대화에 올린 파일이 저장 공간을 크게 차지할 때.
+  - 출처: 명세 186 PR 5, 사용자가 시안 카드에서 승인
 - **다른 컴퓨터에서 돌린 대화를 보관함에서 읽기만으로 보고, 이 컴퓨터에서 이어 한다.** (2026-11-20)
   - 출처: #525, 사용자 결정 「읽기만 보이게」
 - **대화 목록에 서버 대화와 이 컴퓨터 대화를 함께 보인다.** (2026-11-20)
@@ -67,6 +72,7 @@ code:
 
 <!-- en -->
 - **Conversations from the user's other computers** (11/20): sync uploads conversation records to the user's personal repository, so a conversation run on the Mac mini also shows in the MacBook archive, grouped per computer ("On Mac mini"). Only the user's messages, the agent's text, the answers on question, plan and mockup cards and the names of changed files go up, not tool lines or the edits themselves. Keys, tokens and calendar addresses are masked first ([Backup](#/about/settings/backup)). On this computer they are read-only. When a conversation cannot continue here because its project or the app repository is not on this computer, the reason shows instead of the Continue button (12/27).
+  - Pictures and files attached to a conversation go up too when they are 10 MB or less (2027-01-01). Attached pictures show as pictures on the other computers; larger ones, and pictures attached before this, show only their name. Continuing here brings the pictures and files into the new conversation. Secret values inside pictures and files cannot be masked.
   - In a long conversation, the "n earlier" line at the top opens its earlier part, and searching the text of conversations looks there too (2027-01-01).
   - When a new computer has the same name as the old one, the old computer's conversations still show, grouped under that name (2027-01-01). Conversations the user deleted do not show.
 - **Continue on this computer** opens a new conversation here with the same project, scope and settings and copies the earlier lines. The agent's session stays on its computer and is not moved; the earlier conversation is attached to the first message instead. So the agent does not remember file contents it read before and reads them again when needed. If the project is not on this computer, it continues after the project is downloaded.
@@ -93,6 +99,10 @@ code:
 - Only the user's messages, the agent's text, the answers on cards and the names of changed files go to the personal repository, with keys, tokens and calendar addresses masked. Tool lines, permission cards for commands and edits do not.
 - There is one Central per computer. Carrying over another computer's Central never makes two.
 ### Decisions
+- **Sent images are kept in the conversation and show as small pictures under the message.** (2027-01-01)
+  - Why: only the name was kept, so a past conversation did not show what the message was about. A backup also needs the file.
+  - Revisit when: files attached to conversations take much storage.
+  - Source: spec 186 PR 5, approved by the user on the mockup card
 - **Conversations run on another computer show read-only in the archive and can be continued on this computer.** (2026-11-20)
   - Source: #525, user decision "show them read-only"
 - **The conversation list shows the server's conversations and this computer's together.** (2026-11-20)

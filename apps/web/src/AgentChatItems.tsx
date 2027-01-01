@@ -29,7 +29,7 @@ import { Dialog } from './parts/Dialog'
 import { useCloudLift } from './CloudChat'
 import { DebateBrought, DebateEnd, DebateLine, DebateMember } from './Debate'
 import { TRUST_NAME, type Fill } from './ChatComposer'
-import { SentAttach } from './appFiles'
+import { SentAttach, SentImage } from './appFiles'
 import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
@@ -137,12 +137,12 @@ function SmallEditLine(p: Parameters<typeof EditLine>[0]) {
   return held?.some((s) => s.chat === p.chat.id && s.target.kind === 'note' && s.target.file === p.it.file) ? <EditLine {...p} /> : null
 }
 
-function AttachChips({ chat, attach, images, names }: { chat: string; attach?: Attach[]; images?: number; names?: string[] }) { // 그림은 파일 이름으로 (11/20: 「그림 1」이 이름처럼 읽혔다), 이름 없던 지시는 장수로
+function AttachChips({ chat, it: { attach, images, imageNames: names, pics } }: { chat: string; it: Extract<ChatItem, { kind: 'user' }> }) { // 남긴 파일이 있는 그림은 그림으로 (명세 186 PR 5). 그림은 파일 이름으로 (11/20: 「그림 1」이 이름처럼 읽혔다), 이름 없던 지시는 장수로
   if (!attach?.length && !images) return null
   return (
     <div className="ac-chips">
       {attach?.map((a, i) => <SentAttach key={i} a={a} chat={chat} />)}
-      {names?.length ? names.map((n, i) => <Tag key={`i${i}`} title={n}>{t('그림', 'Image')} · {n || i + 1}</Tag>) : !!images && <Tag>{t(`그림 ${images}장`, `${images} image${images > 1 ? 's' : ''}`)}</Tag>}
+      {pics?.length || names?.length ? (pics ?? names ?? []).map((_, i) => <SentImage key={`i${i}`} chat={chat} pic={pics?.[i]} name={names?.[i]} n={i + 1} />) : !!images && <Tag>{t(`그림 ${images}장`, `${images} image${images > 1 ? 's' : ''}`)}</Tag>}
     </div>
   )
 }
@@ -183,12 +183,12 @@ export function ItemView({ chat, it, who, lastReview = false, docked, onError, o
       // 중앙이 전한 말 (11/30 사용자 결정 시안 C-B-B 1절): 내 말풍선과 같은 부품을 왼쪽에, 머리 「중앙이 전함 · 시각」. 되돌리기는 없다
       <li className="ac-relayed" data-ui={it.from ? '다른 대화가 전함' : '중앙이 전함'} title={when}>
         <div className="ac-relay-head">{it.from ? <TalkHead from={it.from} at={it.at} /> : <>{t('중앙이 전함', 'Relayed by Central')} · {hm(it.at)}</>}</div>
-        <div className="ac-me relayed"><MemoText text={it.text} /><AttachChips chat={chat.id} attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></div>
+        <div className="ac-me relayed"><MemoText text={it.text} /><AttachChips chat={chat.id} it={it} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></div>
       </li>
     ) : (() => {
       const said = <>
         {chat.rid === CENTRAL_RID ? <SaidInRoom text={it.text} /> : <MemoText text={it.text} />}
-        <AttachChips chat={chat.id} attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
+        <AttachChips chat={chat.id} it={it} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
         {it.point && onRewind && !isLive(chat.state) && (
           <IconButton sm muted className="ac-rewind" data-ui="여기로 되돌리기" data-tip={t('여기로 되돌리기', 'Rewind to here')} aria-label={t('여기로 되돌리기', 'Rewind to here')} onClick={() => onRewind(it.point!)}>{Icon.revert}</IconButton>
         )}

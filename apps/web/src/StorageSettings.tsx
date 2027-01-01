@@ -21,7 +21,7 @@ const NAME: Record<StorageKind, { name: string; desc: string }> = {
   'broken-edits': { name: t('읽지 못한 수정 기록', 'Unreadable edit records'), desc: t('깨져서 옆에 치워 둔 파일입니다.', 'Broken files that were set aside.') },
   'app-trash': { name: t('앱 휴지통', 'App trash'), desc: t('정리하며 옮겨 둔 것입니다. 15일이 지나면 비웁니다.', 'Things moved here when tidying. Emptied after 15 days.') },
   'open-chats': { name: t('에이전트 대화', 'Agent conversations'), desc: t('보관하지 않은 대화입니다.', 'Conversations that are not archived.') },
-  'chat-uploads': { name: t('대화에 올린 파일', 'Files attached to conversations'), desc: t('입력란에서 붙인 파일입니다. 대화를 지우면 함께 지웁니다. 올렸지만 보내지 못한 파일은 하루가 지난 뒤 앱을 켤 때나 파일을 올릴 때 지웁니다.', 'Files attached in the message box. Deleted together with the conversation. Files that were uploaded but never sent are deleted once they are a day old, when the app starts or a file is uploaded.') },
+  'chat-uploads': { name: t('대화에 올린 파일', 'Files attached to conversations'), desc: t('입력란에서 붙인 그림과 파일입니다.대화를 지우면 함께 지웁니다. 올렸지만 보내지 못한 파일은 하루가 지난 뒤 앱을 켤 때나 파일을 올릴 때 지웁니다.', 'Pictures and files attached in the message box.Deleted together with the conversation. Files that were uploaded but never sent are deleted once they are a day old, when the app starts or a file is uploaded.') },
   'chat-mockups': { name: t('남겨 둔 시안 그림', 'Kept mockup pictures'), desc: t('작업 폴더를 치울 때 옮겨 둔 시안입니다.', 'Mockups moved here when a work folder was cleared.') },
   'server-log': { name: t('서버 기록 파일', 'Server log'), desc: t('앱 서버가 남긴 기록입니다.', 'What the app server has logged.') },
   accounts: { name: t('계정별 대화 원문', 'Conversation files of each account'), desc: t('계정 폴더 전체의 크기입니다. 파일 내용은 읽지 않습니다.', 'The size of the whole account folders. The files are not read.') },
@@ -40,7 +40,7 @@ function BackedUp() {
   const { data } = useQuery({ queryKey: qk.backup, queryFn: backupApi.status, staleTime: 0 })
   if (!data?.enabled) return null
   const { last } = data, chats = last?.chats
-  const about = t('비공개 개인 저장소에 올린 대화의 글입니다. 붙인 그림과 파일은 빠집니다.', 'The text of conversations in your private personal repository. Attached pictures and files are not included.')
+  const about = t('비공개 개인 저장소에 올린 대화의 글과, 붙인 그림 · 파일 가운데 10MB 이하인 것입니다. 더 큰 것은 이름만 남습니다.', 'The text of conversations in your private personal repository, with attached pictures and files of 10 MB or less. Larger ones keep only their name.')
   const failed = !chats && last?.error // 대화가 없는 성공 결과는 실패가 아니다: 아직 백업하지 않은 것으로 보인다
   const big = chats && chats.repoBytes > REPO_ADVICE
   return <>

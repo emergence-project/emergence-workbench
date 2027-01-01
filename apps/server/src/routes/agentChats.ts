@@ -391,10 +391,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   /** 댓글로 고른 영역의 그림 (12/28, 웹의 attachCrop.ts): 올리기와 대화에서 보기. 앞 버전의 서버에는 이 길이 없어 404이고, 화면은 그림 없이 보낸다 */
   app.put<{ Querystring: { chat?: string; here?: string }; Body: Buffer }>('/api/agent-chats/files/crop', { bodyLimit: 5 * 1024 * 1024, ...replies(C.ChatFileUp) }, async (req): Promise<C.ChatFileUp> => uploads.add(CROP, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)))
   app.get<{ Querystring: { ref?: string; chat?: string } }>('/api/agent-chats/files/crop', async (req, reply) => {
-    const file = uploads.crop(req.query.ref ?? '', req.query.chat)
-    if (!file) throw new WorkbenchError(404, t('영역 그림이 없습니다', 'No picture of the area'))
+    // 입력란에 붙인 그림도 이 길로 본다 (명세 186 PR 5). 이 컴퓨터에 없는 대화의 것은 백업에서
+    const file = chats.shownFile(req.query.ref ?? '', req.query.chat)
+    if (!file) throw new WorkbenchError(404, t('그림이 없습니다', 'No such picture'))
     // 번호마다 한 번만 쓰는 파일이라 다시 받지 않는다
-    return reply.type('image/jpeg').header('cache-control', 'private, max-age=86400, immutable').send(fs.createReadStream(file))
+    return reply.type(path.extname(file) === '.jpg' ? 'image/jpeg' : `image/${path.extname(file).slice(1)}`).header('cache-control', 'private, max-age=86400, immutable').send(fs.createReadStream(file))
   })
   uploads.sweep()
   app.post('/api/agent-chats', { bodyLimit: C.CHAT_BODY_MAX, ...replies(C.ChatOne) }, async (req): Promise<C.ChatOne> => {

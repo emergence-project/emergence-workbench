@@ -30,9 +30,10 @@ import { MockupChats } from './agentMockupChats.js'
 import { packFile } from './agentTidy.js'
 import { RELAY_HEAD, readTalkHead, talkHead, speaker } from './agentRelay.js'
 import { machineName } from './backup.js'
-import { answerText, goneChats, masked, type ChatUpload } from './chatBackup.js'
+import { answerText, FILES_EXT, goneChats, masked, type ChatUpload } from './chatBackup.js'
+import { isShown, type StoredFile } from './chatUploads.js'
 import { t } from './i18n.js'
-import { WorkbenchError } from './workbench.js'
+import { assertRealInside, WorkbenchError } from './workbench.js'
 import type { WorkBoard } from '@rw/core/contract/agentWork'
 import { boardWork, carriedNote, noteOf, toldAsks, workCarry } from './agentWork.js'
 
@@ -56,7 +57,11 @@ export function shareItems(items: ChatItem[]): ChatItem[] {
     // 중앙이 전한 말은 새 칸 없이 글 머리 「[중앙이 전함] 」으로 올린다: 옛 버전의 ChatItem은 strict라 relayed 칸이 있으면 그 줄을 버린다.
     // 새 버전은 읽을 때 그 머리를 relayed로 되돌린다 (relayedFromShare)
     // 첨부의 onScreen(12/25)도 같은 까닭으로 뺀다
-    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: sharedText(it), ...(it.attach?.length && { attach: it.attach.map(({ onScreen: _, ...a }) => a) }) })
+    // 붙인 그림의 파일(pics, 명세 186 PR 5)도 같은 까닭으로 새 칸 대신 첨부로 올린다: 옛 버전에는 이름 칩으로 보인다 (picsFromShare가 되돌린다)
+    if (it.kind === 'user' && !it.auto) {
+      const attach = [...(it.attach ?? []).map(({ onScreen: _, ...a }) => a), ...(it.pics ?? []).map((ref, i) => ({ kind: 'upload' as const, ref, label: it.imageNames?.[i] ?? '', crop: ref }))]
+      out.push({ kind: 'user', at: it.at, text: sharedText(it), ...(attach.length && { attach }), ...(!it.pics && it.images && { images: it.images, ...(it.imageNames && { imageNames: it.imageNames }) }) })
+    }
     else if (it.kind === 'text' && !it.sub) out.push({ kind: 'text', at: it.at, text: it.text })
     else if (it.kind === 'edit') out.push({ kind: 'edit', at: it.at, file: it.file, parts: [], added: it.added, removed: it.removed, ...(it.via && { via: it.via }) })
     else if (it.kind === 'error') out.push({ kind: 'error', at: it.at, text: it.text })
@@ -76,8 +81,22 @@ function sharedText(it: Extract<ChatItem, { kind: 'user' }>): string {
   return readTalkHead(it.text) || it.text.startsWith(`${RELAY_HEAD} `) || it.text.startsWith(MARK) ? `${MARK}${it.text}` : it.text
 }
 
+/** 첨부로 올린 그림(shareItems)을 붙인 그림으로 되돌린다: ref와 crop이 같은 것은 이것뿐이다 */
+function picsFromShare(it: ChatItem): ChatItem {
+  if (it.kind !== 'user') return it
+  const pics = (it.attach ?? []).filter((a) => a.kind === 'upload' && a.crop === a.ref && isShown(a.ref))
+  if (!pics.length) return it
+  const { attach, ...rest } = it, left = attach!.filter((a) => !pics.includes(a))
+  return { ...rest, ...(left.length && { attach: left }), images: pics.length, ...(pics.some((a) => a.label) && { imageNames: pics.map((a) => a.label) }), pics: pics.map((a) => a.ref) }
+}
+
+/** 이 줄들이 쓰는 올린 파일: 붙인 그림 · 영역 그림 · 붙인 파일 */
+const fileRefs = (items: readonly ChatItem[]): string[] => items.flatMap((it) => (it.kind !== 'user' ? [] : [
+  ...(it.pics ?? []), ...(it.attach ?? []).flatMap((a) => [...(a.crop ? [a.crop] : []), ...(a.kind === 'upload' ? [a.ref] : [])])]))
+
 /** 올린 줄의 머리를 되돌린다 (shareItems의 거꾸로): 표시 글자로 시작하면 그 글자만 떼고(사용자의 글), 「[중앙이 전함] 」이면 relayed */
-export function relayedFromShare(it: ChatItem): ChatItem {
+export function relayedFromShare(shared: ChatItem): ChatItem {
+  const it = picsFromShare(shared)
   if (it.kind !== 'user' || it.relayed) return it
   if (it.text.startsWith(MARK)) return { ...it, text: it.text.slice(MARK.length) }
   const talk = readTalkHead(it.text)
@@ -193,13 +212,14 @@ export class SharedChats extends MockupChats {
   shareDir?: string
 
   /** 개인 저장소에 올릴 파일: 대화 id → 내용 (예전 중앙과 다른 컴퓨터에서 이어 온 앞 줄도 함께, 이 컴퓨터 것으로) */
-  async sharedFiles(): Promise<Record<string, string>> {
+  async sharedFiles(seen?: (id: string, items: ChatItem[]) => void): Promise<Record<string, string>> {
     const out: Record<string, string> = {}
     const rest = breather()
     for (const c of [...this.chats.values()]) {
       await rest()
       const items = itemsOf(this.deps.dir, c)
       if (!items) continue // 압축해 둔 줄을 읽지 못했다: 빈 대화로 백업을 덮지 않는다
+      seen?.(c.id, items)
       // 기다리는 카드(wait · waiting)는 올리지 않는다: 읽는 쪽이 버리는 칸이고, 새 값(시안 mockup)이 옛 버전에서 줄 전체를 못 읽게 한다 (11/30)
       const { wait: _w, waiting: _wt, isolated: _i, unboxed: _u, asked: _a, handedTo: _h, fix: _f, byText: _bt, archiveLater: _l, cloud: _c, comment: _m, originAsks: _o, openedBy: _by, ...row } = rowOf(c)
       // 작업 설명은 row · items 곁의 새 칸(workBoard)으로 올린다: 옛 버전은 row와 items만 읽어 이 칸을 그냥 지나친다 (명세 127 PR 2)
@@ -215,18 +235,24 @@ export class SharedChats extends MockupChats {
   /** 올릴 것 모두 (명세 186, chatBackup.ts): 줄인 대화, 긴 대화에서 잘린 앞줄(같은 규칙으로 줄이고 가린다), 사용자가 지운 대화 */
   async upload(): Promise<ChatUpload> {
     // 대화를 먼저 읽는다: 그사이 앞줄이 잘려 나가면 한 번 겹칠 뿐 빠지지 않는다
-    const files = await this.sharedFiles()
+    const attached: Record<string, StoredFile[]> = {}
+    const attach = (id: string, items: ChatItem[]) => {
+      const got = [...new Set(fileRefs(items))].flatMap((ref) => this.deps.uploads?.toBackup(ref, id) ?? [])
+      if (got.length) attached[id] = [...(attached[id] ?? []), ...got]
+    }
+    const files = await this.sharedFiles(attach)
     const older: Record<string, string> = {}
     const rest = breather()
     for (const c of [...this.chats.values()]) {
       if (c.olderFrom === undefined) continue
       let lines: ChatItem[]
       try { lines = await readOlder(olderFile(this.deps.dir, c.id)) } catch { continue } // 읽지 못하면 전에 올린 것을 둔다
+      attach(c.id, lines)
       const body: string[] = []
       for (const it of shareItems(lines)) { await rest(); body.push(JSON.stringify({ n: body.length, it: masked(it) })) }
       if (body.length) older[c.id] = `${body.join('\n')}\n`
     }
-    return { files, older, gone: goneChats(this.deps.dir).filter((id) => !this.chats.has(id)) }
+    return { files, older, attached, gone: goneChats(this.deps.dir).filter((id) => !this.chats.has(id)) }
   }
 
   /** 올릴 작업 설명: 이 컴퓨터의 글 · 상태 · 파일로 지금 계산한 것. 맡긴 작업은 맡은 대화의 상태를 함께 올리지 않으므로 끝난 것만 */
@@ -344,6 +370,18 @@ export class SharedChats extends MockupChats {
   /** 이 컴퓨터에 없는 대화의 앞줄 파일 (chatBackup.ts) */
   private olderOf(f: ForeignChat): string { return olderFile(path.join(this.shareDir!, SHARE_ROOT, f.machine), f.row.id) }
 
+  /** 그 대화에 붙인 그림과 파일의 폴더 (chatBackup.ts) */
+  private filesOf(f: ForeignChat): string { return path.join(this.shareDir!, SHARE_ROOT, f.machine, `${f.row.id}${FILES_EXT}`) }
+  /** 대화에서 볼 그림 (chatUploads.ts crop): 이 컴퓨터에 없는 대화는 백업에 올린 것. 없으면 undefined */
+  shownFile(ref: string, id?: string): string | undefined {
+    const here = this.deps.uploads?.crop(ref, id)
+    if (here || !id || !isShown(ref)) return here
+    const f = this.foreign(id)
+    if (!f) return undefined
+    const dir = this.filesOf(f)
+    try { return assertRealInside(dir, path.join(dir, ref.slice('upload:'.length)), 'No picture') } catch { return undefined }
+  }
+
   /** 글에서 찾기 (agentChatFind.ts): 보관함까지, here가 아니면 다른 컴퓨터의 대화까지. 최근에 쓴 대화부터 */
   findSaid(q: string, { here = false, stopped }: { here?: boolean; stopped?: () => boolean } = {}): Promise<ChatHit[]> {
     const mine = [...this.chats.values()].map((c) => ({ id: c.id, updated: c.updated, items: c.items, ...(c.packed && { packed: packFile(this.deps.dir, c.id) }), ...(c.olderFrom !== undefined && { older: olderFile(this.deps.dir, c.id) }) }))
@@ -402,6 +440,7 @@ export class SharedChats extends MockupChats {
       ...(r.record && { record: { ...r.record } }), ...(work && { work }),
       from: { machine: f.machine, id }, carry: carryText(f),
     }
+    this.deps.uploads?.bring(c.id, this.filesOf(f)) // 옮긴 앞 줄의 그림이 새 대화에서도 보이게
     this.chats.set(c.id, c)
     this.touch(c)
     return this.get(c.id)
