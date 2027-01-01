@@ -1,0 +1,50 @@
+sets:
+  - {id: s1, title: "Kempe chains: check yourself", by: 에이전트}
+  - {id: s2, title: Homework 1, by: 사용자}
+problems:
+  - id: p1
+    set: s1
+    chapter: Kempe chains and the five color theorem
+    q: In the proof of the five color theorem, why pick a vertex of degree at most 5?
+    choices:
+      - Removing it always leaves a bipartite graph
+      - Colors have to be swapped only when it has five neighbors that use all five colors
+      - There is only ever one vertex of degree 5
+      - Kempe chains are defined only for degree at most 5
+    answer: 2
+    why: If the neighbors use four colors or fewer, the free color works at once. Only the case with all five colors is left, and there two colors are swapped along a Kempe chain.
+    sources: ["[[Graph coloring]]", "[@doeStructurePlanar2004]"]
+    tries:
+      - {on: 2026-12-26, right: false}
+      - {on: 2026-12-27, right: false}
+    next: 2026-12-28
+  - id: p2
+    set: s1
+    chapter: Kempe chains and the five color theorem
+    q: What stays the same when the two colors of a Kempe chain for $a$ and $b$ are swapped?
+    choices: [The number of colors and that the coloring is proper, The color of every vertex, How many vertices use each color]
+    answer: 1
+    why: No vertex outside the chain that is colored $a$ or $b$ touches it, so neighbors still have different colors after the swap.
+    sources: ["[[Graph coloring]]"]
+    tries: [{on: 2026-12-27, right: true}]
+    next: 2026-12-28
+  - id: p3
+    set: s1
+    chapter: Kempe chains and the five color theorem
+    q: Say in one sentence why the same argument fails for four colors.
+    answer: Two pairs of chains can cross, so swapping one changes the other and both cannot be swapped together.
+    sources: ["[[Graph coloring]]"]
+  - id: p4
+    set: s2
+    chapter: Euler's formula
+    q: At most how many edges does a connected planar graph with 6 vertices have?
+    choices: ["10", "12", "15"]
+    answer: 2
+    why: There are at most $3V - 6$ edges, which is 12 for $V = 6$.
+    sources: ["[[Planar graph]]"]
+    tries: [{on: 2026-12-25, right: true}, {on: 2026-12-26, right: true}]
+    next: 2026-12-29
+notes:
+  - id: planar-graph
+    tries: [{on: 2026-12-19, right: true}, {on: 2026-12-22, right: true}]
+    next: 2026-12-29

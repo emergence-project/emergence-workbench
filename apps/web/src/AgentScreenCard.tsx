@@ -3,7 +3,7 @@
  * 배치 · 색 · 크기는 여기서만 정한다. 자료는 있는 작업물의 지금 판이나 저장소의 그림을 그대로 그리고, 자르지 않는다.
  */
 import { useContext, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import type { ScreenCard as Item, ScreenPage, ScreenShow } from '@rw/core/contract/screenCard'
+import type { ScreenCard as Item, ScreenPage, ScreenShow, ScreenSolve } from '@rw/core/contract/screenCard'
 import { api, outputsApi } from './api'
 import { outputPicture, useOpenFromChat } from './chatOpen'
 import { FigureUrlPreview } from './FigurePreview'
@@ -14,13 +14,15 @@ import { OutputBody, stampOf, viewOf } from './OutputBody'
 import { useOutputs } from './outputsView'
 import { Card, CardPager, CardTitle } from './parts/Card'
 import { cx } from './parts/cx'
-import { IconButton } from './parts/Button'
+import { Button, IconButton } from './parts/Button'
 import { Empty } from './parts/Empty'
 import { LinkChip } from './parts/LinkChip'
 import { PictureChat, PictureChatContext } from './PictureChat'
 import type { GalleryPicture } from './PictureGallery'
 import { RefChips } from './RefsField'
+import { parseRoute } from './router'
 import { ScreenQuizPart } from './AgentScreenQuiz'
+import { openSolve } from './studyData'
 import { WebPage } from './WebPage'
 
 /** 카드마다 보던 장: 답이 끝나 말풍선으로 옮기거나 다른 화면을 보고 와도 그 장에 있다 (앱을 켜 둔 동안만) */
@@ -70,6 +72,16 @@ function OutputLink({ rid, show, id }: { rid: string; show: ScreenShow; id: stri
     <LinkChip path={show.path} title={show.path} data-ui="조립한 장의 작업물" onClick={(e) => open?.(outputPicture(rid, { id, name, folder: at }), e.currentTarget)}>{name}</LinkChip></div>
 }
 
+/** 공부 주제에 더한 문제 (명세 181 PR 4): 여기서 풀지 않고 그 주제의 문제 화면을 연다. 이 대화가 옆에서 이어진다 */
+function SolveDoor({ chat, title, solve }: { chat: string; title: string; solve: ScreenSolve }) {
+  // 그 문제를 푸는 화면 옆에서는 갈 곳이 없다
+  const r = parseRoute(location.hash), here = r.page === 'study' && r.view === 'solve' && r.book === solve.topic
+  return <Card className="scr-door" data-ui="문제 풀러 가기 카드" data-ui-item={title}>
+    <span><b title={title}>{title}</b><small>{[solve.name, t('에이전트가 냄', 'By an agent'), t(`${solve.n}문항`, `${solve.n} problem${solve.n > 1 ? 's' : ''}`)].join(' · ')}</small></span>
+    {!here && <Button primary data-ui="문제 풀러 가기" onClick={() => openSolve(solve.topic, solve.set, chat)}>{t('문제 풀기', 'Solve')}</Button>}
+  </Card>
+}
+
 export function ScreenCard({ chat, it }: { chat: string; it: Item }) {
   const [at, setAt] = useState(() => places.get(it.id) ?? 0)
   const [big, setBig] = useState(false)
@@ -90,6 +102,7 @@ export function ScreenCard({ chat, it }: { chat: string; it: Item }) {
   }
   const pictures = (): GalleryPicture[] => it.pages.map((p, i) => ({ src: `screen:${it.id}/${i}`, label: it.title, alt: p.title ?? p.quiz?.q ?? it.title, rid: it.rid, ...(p.show && { path: p.show.path }), body: <Page key={i} chat={chat} it={it} at={i} page={p} big /> }))
   if (!page) return null
+  if (page.solve) return <SolveDoor chat={chat} title={it.title} solve={page.solve} />
   return <>
     <Card ref={box} className="scr" data-ui="조립한 카드" tabIndex={count > 1 ? 0 : undefined} aria-label={it.title} onKeyDown={count > 1 ? onKey : undefined} top={<>
       <CardTitle>{it.title}</CardTitle>

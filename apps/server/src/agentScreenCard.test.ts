@@ -152,3 +152,23 @@ describe('부품으로 조립한 카드', () => {
     expect(brief('review')).not.toContain('screen_show')
   })
 })
+
+describe('공부 주제의 문제를 풀러 가는 카드 (명세 181 PR 4)', () => {
+  it('대화의 에이전트가 문제를 더하면 카드를 놓고, 같은 묶음이면 앞의 카드를 대신한다. 정답은 카드에 없다', async () => {
+    const s = await setup(), lib = path.join(tmp.at(-1)!, 'library')
+    fs.mkdirSync(path.join(lib, 'study'), { recursive: true })
+    fs.writeFileSync(path.join(lib, 'study', 'graphs.yaml'), 'title: Graphs\nchapters: []\n')
+    apps.at(-1)!.registry.setLibrary(lib)
+    const id = (await s.chatOf()).id
+    const add = (chat: string, headers: Record<string, string> = { 'x-rw-agent': 'claude-code' }) => apps.at(-1)!.inject({ method: 'POST', url: '/api/library/study/graphs/problems', payload: { set: { title: 'Check' }, problems: [{ q: 'How many?', choices: ['three', 'four'], answer: '2' }], chat }, headers })
+    const first = await add(id)
+    expect(first.statusCode, first.body).toBe(200)
+    expect(first.json().door).toBe(true)
+    expect((await add(id)).json().door).toBe(true)
+    const cards = await s.cards()
+    expect(cards.map((c) => [c.title, c.pages])).toEqual([['Check', [{ solve: { topic: 'graphs', name: 'Graphs', set: 's1', n: 2 } }]]])
+    // 대화가 없거나 사용자가 더하면 카드만 없고 문제는 더한다
+    for (const r of [await add('none'), await add(id, {})]) { expect(r.statusCode).toBe(200); expect(r.json().door).toBeUndefined() }
+    expect(await s.cards()).toHaveLength(1)
+  })
+})
