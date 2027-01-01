@@ -265,7 +265,7 @@ function Outline({ book, groups, at, sel, acts, due, tuning, onEdit }: { book: S
               <b title={g.name}>{g.name ? `${gi + 1}. ${g.name}` : t('과목 없음', 'No part')}</b><span className="st-n">{g.chapters.filter((x) => x.c.state === '끝').length}/{g.chapters.length}</span></button>}
             {shown && g.chapters.map(({ c, at: i, no }) => (
               <button key={i} type="button" className={cx('st-row', many && 'in', sel === i && 'on')} aria-current={sel === i ? 'page' : undefined} title={c.title} data-ui="장 줄" data-ui-item={c.title} onClick={() => acts.open(i)}>
-                <Mark state={c.state} /><span className="st-title"><TitleText text={chapterName(c.title, no)} /></span>{c.concepts.some((n) => n.studying) && <span className="st-n" data-ui="다듬는 중">{polishSay(c.concepts.filter((n) => n.studying).length)}</span>}{c.state === '끝' && lastOf([c]) && <span className="st-n">{dayName(lastOf([c])!)}</span>}</button>))}
+                <Mark state={c.state} /><span className="st-title"><TitleText text={chapterName(c.title, no)} /></span>{c.concepts.some((n) => n.studying || n.copy) && <span className="st-n" data-ui="다듬는 중">{polishSay(c.concepts.filter((n) => n.studying || n.copy).length)}</span>}{c.state === '끝' && lastOf([c]) && <span className="st-n">{dayName(lastOf([c])!)}</span>}</button>))}
           </div> })}
         {/* 장의 목록에서 뺀 공부 노트: 지식에도 없으므로 여기서만 찾는다 (명세 175) */}
         {!!book.loose?.length && <div className="st-loose" data-ui="장에 없는 공부 노트"><span className="st-cap">{t('장에 없는 공부 노트', 'Study notes in no chapter')}</span>

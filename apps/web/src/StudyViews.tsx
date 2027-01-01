@@ -151,6 +151,9 @@ export function ChapterView({ book, groups, at, phone, goOn, acts, problems }: {
     // 계획에 적어 둔 이름으로 공부 노트를 만든다 (명세 175). 새 노트의 id가 적어 둔 것과 다르면 서버가 목차도 함께 고친다. 같은 이름의 노트가 있으면 그것을 잇고 연다
     try { const made = await studyApi.makeNote(book.id, n.id); studyChanged(); if (made.existed) pushRecent(made.id); go(noteRoute(made.id, made.existed ? undefined : book.id)) } catch (e) { acts.onSaved(e instanceof Error ? e.message : String(e)) }
   }
+  const revise = async (n: StudyConcept) => {
+    try { const made = await studyApi.copyNote(book.id, n.id); studyChanged(); go(noteRoute(made.id, book.id)) } catch (e) { acts.onSaved(e instanceof Error ? e.message : String(e)) }
+  }
   const turn = (x: (typeof order)[number] | undefined, back: boolean) => (x ? <TextButton title={x.c.title} onClick={() => acts.open(x.at)}>{back && '‹ '}<span><TitleText text={chapterName(x.c.title, x.no)} /></span>{!back && ' ›'}</TextButton> : <span />)
   return (
     <div className="st-detail" data-ui="장 내용" data-ui-item={c.title} ref={box}>
@@ -162,7 +165,7 @@ export function ChapterView({ book, groups, at, phone, goOn, acts, problems }: {
         output={(done) => <OutputPick book={book} has={outputs.map((x) => x.url)} busy={acts.busy} onClose={done}
           // 체크한 것으로 적는다: 만든 결과라 읽을 것에 남은 수로 세지 않는다 (작업물 칸이 없는 옛 앱에서도)
           onAdd={(url, text) => acts.chapter(at, (x) => ({ read: [...x.read, { text, url, done: true }] }))} />} />}>
-        {c.concepts.length > 0 && <div className="st-notes">{c.concepts.map((n, i) => <NoteCard key={n.id} n={n} book={book.id} busy={acts.busy} onMake={() => void make(n)}
+        {c.concepts.length > 0 && <div className="st-notes">{c.concepts.map((n, i) => <NoteCard key={n.id} n={n} book={book.id} busy={acts.busy} onMake={() => void make(n)} onRevise={() => void revise(n)}
           onCheck={(done) => void acts.check({ chapter: at, list: 'concepts', index: i, item: n.id, done })} onRemove={() => void acts.chapter(at, (x) => ({ concepts: x.concepts.filter((y) => y.id !== n.id) }))} />)}</div>}
         <OutputCards list={outputs} at={at} acts={acts} />
         {!c.concepts.length && !outputs.length && <p className="st-none">{t('이 장에서 정리한 노트와 만든 작업물이 여기에 쌓입니다. 노트 하나에 개념 · 장 · 작업물 가운데 무엇을 정리해도 됩니다.', 'Notes and outputs of this chapter gather here. A note can cover a concept, a chapter or an output.')}</p>}</Sec>
@@ -172,7 +175,7 @@ export function ChapterView({ book, groups, at, phone, goOn, acts, problems }: {
   )
 }
 
-const noteWord = (n: StudyConcept) => (n.missing ? t('아직 없음', 'Not written') : n.studying ? t('다듬는 중', 'Polishing') : n.empty ? t('비어 있음', 'Empty') : reviewLabel(n.checked))
+const noteWord = (n: StudyConcept) => (n.copy ? t('수정 중 · 지식에는 아직 반영 안 함', 'Editing · not in Knowledge yet') : n.missing ? t('아직 없음', 'Not written') : n.studying ? t('다듬는 중', 'Polishing') : n.empty ? t('비어 있음', 'Empty') : reviewLabel(n.checked))
 /** 노트의 앞부분. 맨 앞의 절 이름은 빼고, 글 뒤의 다음 절 · 큰 수식 · 표 · 그림 앞에서 끊는다: 몇 줄만 보여 반쯤 잘린다 */
 const opening = (md: string) => {
   const text = md.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^(?:\s*#{1,6}[ \t].*\n)+/, '').trim()
@@ -180,18 +183,23 @@ const opening = (md: string) => {
   return at > 0 ? text.slice(0, at) : text
 }
 
-/** 노트 하나 (명세 181): 앞부분만 보이고, 누르면 노트가 열린다. 다듬는 중인 공부 노트는 공부 안에서, 개념노트는 지식에서 (명세 175) */
-function NoteCard({ n, book, busy, onMake, onCheck, onRemove }: { n: StudyConcept; book: string; busy: boolean; onMake(): void; onCheck(done: boolean): void; onRemove(): void }) {
-  const options = useConceptRender()
-  const body = useQuery({ queryKey: [...qk.library, 'study-note', n.id], queryFn: () => conceptsApi.read(n.id).then((d) => d.body), enabled: !n.missing && !n.empty })
+/** 노트 하나 (명세 181): 앞부분만 보이고, 누르면 노트가 열린다. 다듬는 중인 공부 노트는 공부 안에서, 개념노트는 지식에서 (명세 175).
+ *  개념노트를 고치는 중이면 카드 하나가 그 사본을 보이고 연다. 개념노트는 ⋯에서 연다 (2027-01-01 사용자가 고른 시안 A) */
+function NoteCard({ n, book, busy, onMake, onRevise, onCheck, onRemove }: { n: StudyConcept; book: string; busy: boolean; onMake(): void; onRevise(): void; onCheck(done: boolean): void; onRemove(): void }) {
+  const options = useConceptRender(), shown = n.copy ?? n.id, polishing = n.studying || !!n.copy
+  const body = useQuery({ queryKey: [...qk.library, 'study-note', shown], queryFn: () => conceptsApi.read(shown).then((d) => d.body), enabled: !n.missing && (!n.empty || !!n.copy) })
   const html = body.data ? docPreviewHtml(opening(body.data), { title: n.title, options }) : ''
-  const open = () => { if (n.missing) return onMake(); if (!n.studying) pushRecent(n.id); go(noteRoute(n.id, n.studying ? book : undefined)) }
+  const openNote = () => { pushRecent(n.id); go(noteRoute(n.id, undefined)) }
+  const open = () => { if (n.missing) return onMake(); if (!polishing) return openNote(); go(noteRoute(shown, book)) }
+  const menu = [
+    ...(n.copy ? [{ label: t('개념노트 열기', 'Open the concept note'), onClick: openNote }] : n.missing || n.studying ? [] : [{ label: t('공부 노트에서 수정', 'Edit in a study note'), tip: t('같은 글의 사본에 씁니다. 반영하기 전까지 지식의 개념노트는 그대로입니다', 'You write in a copy. The concept note in Knowledge stays as it is until you apply it'), disabled: busy, onClick: onRevise }]),
+    { label: t('이 장에서 제거', 'Remove from this chapter'), onClick: onRemove }]
   return (
     <Card className={cx('st-note', n.missing && 'missing')} link={!n.missing} data-ui="장 노트" data-ui-item={n.title} data-left={n.done ? undefined : ''} onClick={n.missing ? undefined : open}>
       <div className="st-note-h">
         <input type="checkbox" checked={n.done} disabled={busy} aria-label={t(`${n.title} 정리함`, `${n.title} done`)} title={t('이 장에서 정리함', 'Done in this chapter')} onClick={(e) => e.stopPropagation()} onChange={(e) => onCheck(e.target.checked)} />
-        <LinkChip kind={n.studying ? 'draft' : 'concept'} missing={n.missing} title={n.title} onClick={(e) => { e.stopPropagation(); open() }}>{n.title}</LinkChip><span className="sp" /><em>{noteWord(n)}</em>
-        <span onClick={(e) => e.stopPropagation()}><MoreMenu ui="장 노트 메뉴" items={[{ label: t('이 장에서 제거', 'Remove from this chapter'), onClick: onRemove }]} /></span>
+        <LinkChip kind={polishing ?'draft' : 'concept'} missing={n.missing} title={n.title} onClick={(e) => { e.stopPropagation(); open() }}>{n.title}</LinkChip><span className="sp" /><em>{noteWord(n)}</em>
+        <span onClick={(e) => e.stopPropagation()}><MoreMenu ui="장 노트 메뉴" items={menu} /></span>
       </div>
       {n.missing ? <TextButton sm muted onClick={onMake}>{t('노트 쓰기', 'Write the note')}</TextButton>
         : html && <div className="st-note-body md" dangerouslySetInnerHTML={{ __html: html }} />}
