@@ -44,9 +44,6 @@ export type PaneTab = 'agent' | 'info' | 'links' | 'records' | 'work' | 'changes
 export const PANE_NAME: Record<PaneTab, string> = { agent: RAIL_AGENT, info: t('이 대화', 'This conversation'), links: t('링크', 'Links'), records: t('기록', 'Records'), work: t('작업 현황', 'Work status'), changes: t('변경사항', 'Changes'), debate: t('토론', 'Debate'), log: t('단체방 · 토론', 'Group room and debate') }
 const TAB_KEY = 'rw-agent-pane-tab'
 
-/** 다음에 여는 에이전트 화면이 사이드바의 변경사항 칸을 보이게 (프로젝트 화면 에이전트 패널 머리줄의 변경사항 버튼) */
-export function showChangesNext() { openChatSideNext(); store.set(TAB_KEY, 'changes') }
-
 const SHOW_PANE = 'rw-show-pane'
 let wantSection: string | null = null
 /**

@@ -9,6 +9,7 @@ import { InfoOrAgent } from './AgentSide'
 import { studyApi, type StudyBook, type StudyState } from './api'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { MemoLine } from './memo'
 import { TitleText } from './parts/cardParts'
 import { Banner } from './parts/Banner'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -193,7 +194,7 @@ function Head({ book, reviewed, phone, folded, onFold, onEdit }: { book: StudyBo
       {!phone && <h2 className="st-h st-book-h"><span className="st-h-name">{book.title}</span>{book.archived && <Tag>{t('보관', 'Archived')}</Tag>}<span className="sp" />
         <IconButton data-ui="공부 주제 고치기" data-tip={t('이름 · 날짜 수정', 'Edit name and date')} aria-label={t('이름 · 날짜 수정', 'Edit name and date')} onClick={onEdit}>{Icon.pencil}</IconButton>
         <MoreMenu ui="공부 주제 메뉴" tip={t('보관 · 삭제', 'Archive, delete')} items={topicItems(book, leave)} /></h2>}
-      {book.summary ? <p className="st-sum"><TitleText text={book.summary} /></p> : <TextButton sm muted className="st-sum-add" onClick={onEdit}>＋ {t('설명 적기', 'Describe this topic')}</TextButton>}
+      {book.summary ? <p className="st-sum memo-text"><MemoLine text={book.summary} /></p> : <TextButton sm muted className="st-sum-add" onClick={onEdit}>＋ {t('설명 적기', 'Describe this topic')}</TextButton>}
       {n > 0 && <div className="st-meta">
         <span className="st-prog"><Bar value={percent(done, n)} />{t(`${done}/${n}장`, `${done}/${n} ch.`)}</span>
         {book.due && <span>{dueName(book.due)} · {dueLeft(book.due)}</span>}

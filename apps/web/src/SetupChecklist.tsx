@@ -7,6 +7,7 @@ import { CalendarFeedSettings } from './CalendarFeedSettings'
 import { Dialog } from './parts/Dialog'
 import { GoogleLogin } from './GoogleSettings'
 import { Icon } from './icons'
+import { MemoSyncRow } from './MemoSyncRow'
 import { lang, plural, t } from './i18n'
 import { PersonEditDialog } from './network/PersonEditDialog'
 import { announce, usePeople, useMe } from './network/people'
@@ -61,7 +62,7 @@ const Edit = ({ label, onClick }: { label: string; onClick(): void }) =>
   <IconButton data-tip={label} aria-label={label} onClick={onClick}>{Icon.pencil}</IconButton>
 
 /**
- * 계정의 절 (명세 161): 「나」에 관한 것만 둔다. 시작 준비(꼭 할 것이 남았을 때만) · 내 정보 · 로그인 · 캘린더.
+ * 계정의 절 (명세 161): 「나」에 관한 것만 둔다. 시작 준비(꼭 할 것이 남았을 때만) · 내 정보 · 로그인 · 캘린더와 메모.
  * 전에 여기 있던 개인 저장소와 구글 드라이브는 설정 › 백업, 공용 라이브러리는 라이브러리, 이 컴퓨터에 설치는 앱 기본정보, 계정 동기화는 동기화, 다른 컴퓨터의 프로젝트는 여러 기기로 쓰기에 있다
  */
 export function SetupAccounts({ onSaved, last }: { onSaved(message: string): void; /** 로그인 절의 맨 아래 줄 (계정 화면의 「에이전트 계정」, 12/1) */ last?: ReactNode }) {
@@ -120,9 +121,9 @@ export function SetupAccounts({ onSaved, last }: { onSaved(message: string): voi
         <GoogleLogin before={<GitHubRow list={github.data} error={github.error?.message} onCheck={() => void github.refetch()} checking={github.isFetching} onSaved={onSaved} />} after={last} />
       </section>
 
-      <section data-ui="캘린더">
-        <SecHead><h2>{t('캘린더', 'Calendar')}</h2></SecHead>
-        <div className="set-rows"><CalendarFeedSettings googleConnected={!!google.data?.connected && !google.data.mock} /></div>
+      <section data-ui="캘린더와 메모">
+        <SecHead><h2>{t('캘린더와 메모', 'Calendar and memos')}</h2></SecHead>
+        <div className="set-rows"><CalendarFeedSettings googleConnected={!!google.data?.connected && !google.data.mock} canConnect={!!google.data?.configured} /><MemoSyncRow /></div>
       </section>
 
       {editing === 'git' && s && <GitDialog init={s.git} me={me} onClose={() => setEditing(null)} onDone={(v) => { put(v); setEditing(null); onSaved(t('커밋 이름을 저장했습니다', 'Commit name saved')) }} />}

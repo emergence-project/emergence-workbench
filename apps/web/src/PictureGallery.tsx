@@ -49,7 +49,7 @@ export const foldedAtStart = () => store.get(FOLD_KEY, false, (v) => v === true 
  * 오른쪽 칸(foot)이 있으면 위 줄도 둘로 나뉜다 (12/23): 그림 쪽(이름 · tools)과 대화 쪽(「대화」 · 접기 · 닫기). 위 줄 아래와 두 칸 사이에 경계선이 있다.
  * layer: 그림 위에 겹칠 것 (댓글의 자리, PictureChat). tools: 위 줄 닫기 앞에 둘 단추 (대화 속 파일의 「파일 탭에서 열기」).
  * own: 그림이 아닌 본문 (작업물 · 파일, ChatItemBody.tsx). 막대까지 스스로 그리고 스스로 스크롤한다. 저장하지 않은 수정은 AutosaveContext에 알려, 닫거나 넘길 때 묻는다 */
-export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, fold, layer, tools, comment, own, onShow, edits: given }: { pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; fold?: GalleryFold; layer?(p: GalleryPicture): ReactNode; own?(p: GalleryPicture): ReactNode | undefined; /** 보이는 것이 바뀔 때 */ onShow?(p: GalleryPicture): void; tools?(p: GalleryPicture): ReactNode; comment?: PillComment; /** 창 밖에서도 그림을 바꾸는 곳이 함께 볼 수정 (PictureTalk) */ edits?: AutosaveGroup }) {
+export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, footTools, fold, layer, tools, comment, own, onShow, edits: given }: { pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; /** 위 줄의 대화 쪽 단추 (대화의 도구, PictureChat) */ footTools?: ReactNode; fold?: GalleryFold; layer?(p: GalleryPicture): ReactNode; own?(p: GalleryPicture): ReactNode | undefined; /** 보이는 것이 바뀔 때 */ onShow?(p: GalleryPicture): void; tools?(p: GalleryPicture): ReactNode; comment?: PillComment; /** 창 밖에서도 그림을 바꾸는 곳이 함께 볼 수정 (PictureTalk) */ edits?: AutosaveGroup }) {
   const [mineOnly] = useState(() => new AutosaveGroup()), edits = given ?? mineOnly
   const close = () => leaveEdits(edits, onClose)
   const [kept, setAt] = useState(start)
@@ -118,6 +118,7 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
         {foot && (
           <div className="gallery-head gallery-head-side">
             {!folded && <b className="gallery-label">{t('대화', 'Conversation')}</b>}
+            {!folded && footTools}
             {fold && <IconButton type="button" on={!folded} className="gallery-fold" data-ui="크게 보기 대화 접기" aria-pressed={!folded} data-tip={foldTip} aria-label={foldTip} onClick={() => setFolded(!folded)}>{Icon.panelRight}</IconButton>}
             {closeButton}
           </div>

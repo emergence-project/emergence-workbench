@@ -6,6 +6,8 @@ import * as C from '@rw/core/contract/google'
 import { parseBody, replies } from '../contract.js'
 import { parseGitHubRepo } from '../clone.js'
 import type { CalendarFeeds } from '../calendarFeeds.js'
+import { CalendarSync } from '../calendarSync.js'
+import { repeat } from '../scheduler.js'
 import type { Google, SyncedResearch, SyncedSettings } from '../google.js'
 import { fillFromGoogle } from '../googleProfile.js'
 import { WorkbenchError } from '../workbench.js'
@@ -74,6 +76,10 @@ export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: 
   })
   app.addHook('onClose', async () => clearTimeout(timer))
 
+  // 달력 주소를 내 다른 컴퓨터와 맞춘다: 켠 뒤 곧, 5분마다, 바꿀 때마다 (calendarSync.ts). 구글에 연결하지 않았으면 아무 일도 하지 않는다
+  const calendarSync = new CalendarSync(google, calendars)
+  repeat(app, { first: 5_000, every: 5 * 60_000, run: () => calendarSync.run() })
+
   app.get('/api/google', replies(C.GoogleStatus), async (): Promise<C.GoogleStatus> => ({ ...google.status(), lastPush }))
 
   app.put('/api/google/client', replies(C.GoogleStatus), async (req): Promise<C.GoogleStatus> => {
@@ -100,6 +106,7 @@ export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: 
       const back = await google.finish(code, state)
       // 내 이름 · 이메일 · 사진을 저자와 네트워킹에 채운다 (비어 있는 것만). 실패해도 로그인은 끝낸다
       try { await fillFromGoogle(registry, google) } catch (e) { app.log.warn(e, 'google profile fill failed') }
+      void calendarSync.run()
       return reply.redirect(back)
     } catch (e) {
       const msg = String((e as Error).message).replace(/[<>&]/g, '')
@@ -120,18 +127,28 @@ export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: 
   })
 
   /** 넣은 달력 주소들 (이름 · 호스트만, 주소는 보내지 않는다) */
-  app.get('/api/google/calendars', replies(C.CalendarFeeds), async (): Promise<C.CalendarFeeds> => ({ calendars: await calendars.list() }))
-  /** iCal 주소를 넣는다: 한 번 받아 달력인지 확인하고 주소는 이 컴퓨터의 보안 저장소에 */
+  const feedsNow = async (): Promise<C.CalendarFeeds> => ({ calendars: await calendars.list(), sync: calendarSync.view() })
+  /** 바꾼 뒤 바로 맞추기 시작한다. 답은 기다리지 않는다: 이 컴퓨터에는 이미 적용됐다 */
+  const changed = (): Promise<C.CalendarFeeds> => { void calendarSync.run(); return feedsNow() }
+  app.get('/api/google/calendars', replies(C.CalendarFeeds), async (): Promise<C.CalendarFeeds> => feedsNow())
+  /** iCal 주소를 넣는다: 한 번 받아 달력인지 확인하고 주소는 이 컴퓨터의 보안 저장소에. 구글에 연결했으면 내 다른 컴퓨터도 받는다 */
   app.post('/api/google/calendars', replies(C.CalendarFeeds), async (req): Promise<C.CalendarFeeds> => {
     const { url, label } = parseBody(C.CalendarFeedBody, req.body)
-    return { calendars: await calendars.add(url, label) }
+    await calendars.add(url, label)
+    return changed()
   })
   /** 달력 이름만 바꾼다 (주소는 그대로) */
   app.patch<{ Params: { id: string } }>('/api/google/calendars/:id', replies(C.CalendarFeeds), async (req): Promise<C.CalendarFeeds> => {
     const { label } = parseBody(C.CalendarRenameBody, req.body)
-    return { calendars: await calendars.rename(req.params.id, label) }
+    await calendars.rename(req.params.id, label)
+    return changed()
   })
-  app.delete<{ Params: { id: string } }>('/api/google/calendars/:id', replies(C.CalendarFeeds), async (req): Promise<C.CalendarFeeds> => ({ calendars: await calendars.remove(req.params.id) }))
+  app.delete<{ Params: { id: string } }>('/api/google/calendars/:id', replies(C.CalendarFeeds), async (req): Promise<C.CalendarFeeds> => {
+    await calendars.remove(req.params.id, calendarSync.on)
+    return changed()
+  })
+  /** 계정 화면의 「동기화하기」: 지금 맞추고 끝난 상태를 돌려준다 */
+  app.post('/api/google/calendars/sync', replies(C.CalendarFeeds), async (): Promise<C.CalendarFeeds> => { await calendarSync.run(); return feedsNow() })
 
   /** 구글에 저장된 설정과 이 컴퓨터를 비교한다 */
   app.get('/api/google/sync', replies(C.GoogleSync), async (): Promise<C.GoogleSync> => {

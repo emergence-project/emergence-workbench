@@ -30,6 +30,13 @@ export function relativeTime(ms: number, now = Date.now()): string {
   return `${d.getMonth() + 1}/${d.getDate()}`
 }
 
+/** 맞춘 때: 오늘이면 "12:20", 아니면 "12/31 21:40" */
+export function syncedAt(ms: number, now = Date.now()): string {
+  const d = new Date(ms)
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return d.toDateString() === new Date(now).toDateString() ? time : `${d.getMonth() + 1}/${d.getDate()} ${time}`
+}
+
 /** 일지 날짜(YYYY-MM-DD)와 시각을 "오늘 14:20", "어제 09:05", "9/27" 식으로 */
 export function journalWhen(date: string, time: string, now = new Date()): string {
   const today = isoDay(now)

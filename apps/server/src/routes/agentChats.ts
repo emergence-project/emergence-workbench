@@ -30,7 +30,8 @@ import { registerChatPrs } from './chatPrs.js'
 import { byUser, pickOk, registerClaudeAccounts } from './claudeAccounts.js'
 import { keepAccounts } from './appPassword.js'
 import { registerNextAccounts } from './nextAccounts.js'
-import { centralMark, registerSettingCard } from './agentSettingCard.js'
+import { registerSettingCard } from './agentSettingCard.js'
+import { centralMark } from '../agentSettingCard.js'
 import { NextAccounts } from '../nextAccounts.js'
 import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
 import { claudeLogin } from '../agentAccounts.js'
@@ -135,8 +136,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
       pull,
     }
   })() : fbDir ? {
-    // 개인 저장소가 없어도 앱 밖 에이전트(MCP feedback_read take · pnpm agent:feedback --me)가 이 폴더의 handoff.yaml에 적은 맡음은 본다 (12/1 검토).
-    // 이 컴퓨터의 맡기는 전처럼 적지 않는다 (올릴 곳이 없다)
+    // 개인 저장소가 없어도 앱 밖 에이전트(MCP feedback_read take · pnpm agent:feedback --me)가 이 폴더의 handoff.yaml에 적은 맡음은 본다 (12/1 검토). 이 컴퓨터의 맡기는 적지 않는다 (올릴 곳이 없다)
     local: true as const,
     taken: (key: string, since: number, machine?: string) => claimedElsewhere(fbDir, key, machine ?? machineName(), since) !== null,
     claim: async (key: string, since: number, machine?: string) => claimedElsewhere(fbDir, key, machine ?? machineName(), since) === null,

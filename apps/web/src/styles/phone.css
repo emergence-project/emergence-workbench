@@ -270,6 +270,25 @@ select.ph-memo-project { font-size: var(--fs-md); }
 .ph-memo-save { align-self: stretch; justify-content: center; }
 /* 내 차례의 확인만 한 줄 (11/23, 12/1부터 카드 틀의 접힌 한 줄): 옅은 고리 점 · 종류 · 제목 … 승인. 폰에서는 줄 높이 42px로 누르기 쉽게 */
 .ph-confirm-row.kcard.is-line { padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--card-pad-x); background: var(--bg-side); }
+/* 많은 종류를 접은 한 줄과 펼친 목록 (phone/TurnFold.tsx, 2027-01-01): 카드 틀의 접힌 한 줄. 폰은 곳의 이름을 글 뒤에 잇는다 */
+.ph-fold-row.kcard.is-line { padding: var(--sp-2) var(--card-pad-x); }
+.ph-fold-row .kcard-top > .ph-fold-text { flex: 1 1 auto; color: var(--text); }
+.ph-fold-place { flex: none; max-width: 40%; font-size: var(--fs-xs); color: var(--text-3); }
+.ph-fold-in { display: none; }
+.ph-fold-caret { flex: none; display: inline-flex; color: var(--text-3); transform: rotate(-90deg); }
+.ph-fold-caret.open { transform: none; }
+.ph-fold-caret svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ph-fold-list { display: flex; flex-direction: column; margin-left: var(--sp-5); }
+.ph-fold-line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: var(--sp-2) var(--card-pad-x); border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: var(--fs-sm); text-align: left; color: var(--text); cursor: pointer; }
+.ph-fold-line:hover { background: var(--bg-hover); }
+.ph-fold-line > .muted { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); }
+.ph-fold-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-fold-more { align-self: flex-start; padding: var(--sp-2) var(--card-pad-x); }
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+  .ph-fold-place { display: none; }
+  .ph-fold-in { display: inline; }
+  .ph-fold-list { margin-left: var(--sp-3); }
+}
 .ph-confirm-row .kcard-top > .ph-confirm-title { flex: 1 1 auto; font-size: var(--t-side-fs); color: var(--text-2); }
 
 /* 손가락으로 누르는 범위 (12/26): 크기 한 벌(맨 위)로 단추가 이미 크다. 글 속의 작은 단추와 보조 단추만 둘레의 빈 곳까지 눌리게 한다.

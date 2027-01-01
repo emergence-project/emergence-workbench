@@ -76,11 +76,11 @@ export type Route =
   | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 확장 기능에서 연 기능의 id (상세 화면) */ item?: string; /** 설정 › 에이전트의 하위 쪽 (12/1). 없으면 계정 */ sub?: AgentSub }
   | { page: 'network'; person?: string }
   | { page: 'feedback'; key?: string; proposals?: true; report?: string }
-  /** part 'calendar': 계정 › 캘린더로 (한 일 달력의 「구글 캘린더 연결」, 11/30) */
+  /** part 'calendar': 계정 › 캘린더와 메모로 (한 일 달력의 「구글 캘린더 연결」, 11/30) */
   | { page: 'account'; part?: 'calendar' }
   /** 에이전트 대화 (10/21). id가 없으면 새 대화. project는 id 'repo'(저장소 쪽, 12/23)가 보일 프로젝트 */
   | { page: 'agent'; id?: string; project?: string }
-  | { page: 'turns' }
+  | { page: 'turns'; /** 이 곳의 것만 (프로젝트 id · _app · _library …) */ place?: string }
   /** 폰의 관리 (홈의 ⚙, 12/26)와 라이브러리 첫 화면 */
   | { page: 'manage' }
   | { page: 'shelves' }
@@ -230,7 +230,7 @@ export function parseRoute(hash: string): Route {
   // 피드백 키는 「날짜 시각 대상」이라 proposals로 시작하지 않는다
   if (parts[0] === 'feedback' && parts[1] === 'proposals') return { page: 'feedback', proposals: true, ...(parts[2] && { report: parts[2] }) }
   if (parts[0] === 'feedback') return parts[1] ? { page: 'feedback', key: parts.slice(1).join('/') } : { page: 'feedback' }
-  if (parts[0] === 'turns') return { page: 'turns' }
+  if (parts[0] === 'turns') { const place = new URLSearchParams(query).get('place'); return { page: 'turns', ...(place && { place }) } }
   if (parts[0] === 'manage') return { page: 'manage' }
   if (parts[0] === 'shelves') return { page: 'shelves' }
   if (parts[0] === 'memos' && parts[1] === 'calendar') return { page: 'memos', calendar: true, ...(parts[2] && { id: parts[2] }) }
@@ -313,7 +313,7 @@ export function href(r: Route): string {
     case 'network': return `#/network${r.person ? `/${e(r.person)}` : ''}`
     case 'feedback': return r.proposals ? `#/feedback/proposals${r.report ? '/' + e(r.report) : ''}` : `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
-    case 'turns': return '#/turns'
+    case 'turns': return `#/turns${r.place ? `?place=${e(r.place)}` : ''}`
     case 'manage': return '#/manage'
     case 'shelves': return '#/shelves'
     case 'memos': return `#/memos${r.calendar ? '/calendar' : ''}${r.id ? `/${e(r.id)}` : ''}`

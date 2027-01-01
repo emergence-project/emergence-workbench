@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 어디에도 속하지 않는 앱 메모의 한 목록입니다. 홈의 위젯 「달력 메모」에 있고, 누르면 달력 · 메모 페이지에서 크게 읽고 고칩니다. 에이전트도 도구로 적고 고치고, 사용자는 고친 것을 되돌립니다. 할 일이 되면 피드백 제안으로 옮깁니다. 메모는 개인 저장소로 맥 사이에 함께 보입니다.
   en: The one list of loose app memos that belong nowhere. It is the Home widget "Memos", and clicking a memo opens it on the calendar and memos page to read and edit. Agents can write and edit memos with tools, and the user can undo an edit. A memo that becomes a to-do moves to a feedback suggestion. Memos show on every Mac through the personal repository.
-code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoParts.tsx, apps/web/src/MemoTags.tsx, apps/web/src/MoveMemo.tsx, apps/web/src/useMemos.ts, apps/web/src/memoTitle.ts, apps/server/src/routes/memos.ts, apps/server/src/looseMemos.ts, apps/server/src/mcpMemos.ts, apps/web/src/api/memos.ts]
+code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoParts.tsx, apps/web/src/MemoTags.tsx, apps/web/src/MoveMemo.tsx, apps/web/src/MemoSyncRow.tsx, apps/web/src/useMemos.ts, apps/web/src/memoTitle.ts, apps/server/src/routes/memos.ts, apps/server/src/looseMemos.ts, apps/server/src/mcpMemos.ts, apps/web/src/api/memos.ts]
 ---
 <!-- ko -->
 - 어디에도 속하지 않는 메모의 한 목록은 홈의 위젯 「달력 메모」입니다. 기본 배치에서 한 일 달력 오른쪽에 있고, 배치 고치기로 옮기거나 뺄 수 있습니다.
@@ -34,6 +34,7 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
   - **프로젝트의 기록** — 그 프로젝트 전체의 기록에 「메모」로 적힙니다. 쓴 때는 옮긴 때가 됩니다. 글에 `@`로 부른 에이전트가 있어도 묻지 않고 메모로 둡니다. 적지 못하면 메모는 그대로 남습니다.
   - **피드백 제안** — 메모가 할 일이 되면 고릅니다. 메모는 피드백의 「제안」(부위 「홈 › 한 일 달력 › 달력 메모」)이 됩니다. 사용자가 직접 누른 것이라 피드백 화면에서 남긴 것과 같이 적히고 다시 확인을 묻지 않습니다.
 - 메모는 피드백 폴더 안 `memos/`에 날짜 파일로 둡니다. 그래서 개인 저장소로 맥 사이에 함께 보이고, 두 컴퓨터가 따로 더하거나 고쳐도 합칠 때 잃지 않습니다(형식과 합치는 까닭은 `docs/feedback/README.md` 8절). 개인 저장소가 없는 앱은 이 컴퓨터에만 두고, 관리자에게 보내기에는 넣지 않습니다.
+- 메모가 사용자의 컴퓨터 모두에서 보이는지는 계정 › 캘린더와 메모의 「메모」 줄에 보입니다. 맞추지 못했으면 까닭과 「동기화하기」가, 개인 저장소가 없으면 「개인 저장소 정하기」가 보입니다. 설치판에서는 메모가 이 컴퓨터에만 있다고 적습니다.
 ### 목적
 - 어느 프로젝트에도 속하지 않는 생각은 적어 둘 자리가 없어 흩어집니다.
 ### 의도
@@ -99,6 +100,7 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/memoPa
   - **Project records** — the memo is written as a "Memo" in the records of the whole project. Its time becomes the time of the move. An agent called with `@` in the text is not asked. If it cannot be written, the memo stays.
   - **Feedback suggestion** — for a memo that becomes a to-do. The memo becomes a feedback "Suggestion" (part "Home › Activity calendar › Calendar memos"). Because the user pressed it themselves, it is written the same way as feedback left on the Feedback screen and is not asked about again.
 - Memos are kept as dated files in `memos/` inside the feedback folder. So they show on every Mac through the user's personal repository, and nothing is lost when two computers add or edit memos separately (the format and why it merges safely: `docs/feedback/README.md` section 8). Without a personal repository they stay on this computer only, and they are never sent to the administrator.
+- The Memos row under Account › Calendar and memos shows whether memos show on all the user's computers. It shows the reason and "Sync now" when a sync failed, and "Choose a repository" when there is no personal repository. In the installed app it says the memos are only on this computer.
 ### Purpose
 - Thoughts that belong to no project have no place to be written down, so they get scattered.
 ### Intent
