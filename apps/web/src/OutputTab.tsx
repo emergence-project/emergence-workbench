@@ -14,7 +14,7 @@ import { RemakeButtons, RemakeDialog, useSlideExports } from './outputHand'
 import { MergeGallery } from './MergeGallery'
 import { OutputEditButtons, OutputEditor } from './OutputEditor'
 import { SlideTools, type SlideNow } from './SlideEditor'
-import { studyOutputUrl } from '@rw/core'
+import { studyOfPlace, studyOutputUrl } from '@rw/core'
 import { OutputToNote,putInOpenNote } from './OutputToNote'
 import { AddToStudyDialog } from './StudyAddTo'
 import { CommentBox, useViewComments } from './ViewComments'
@@ -30,14 +30,15 @@ import { Tag } from './parts/Tag'
 
 /** focused: 지금 칸의 탭. 삭제 확인 창은 지금 칸의 탭만 그린다 (작업물 화면이 옆 칸에 있어도 두 번 뜨지 않게) */
 export function OutputTab({ rid, id, focused }: { rid: string; id: string; focused: boolean }) {
-  const q = useOutputs(rid)
-  const o = q.data?.outputs.find((x) => x.id === id)
+  const q = useOutputs(rid), book = studyOfPlace(rid)
+  const o =q.data?.outputs.find((x) => x.id === id)
   if (o) return <OutputSheet rid={rid} o={o} focused={focused} />
   return <div className="ws-doc output-tab" data-ui="작업물 탭">
     {q.error ? <OutputsReadFailed center error={q.error} onRetry={() => void q.refetch()} />
       : !q.data ? <Empty center>{t('불러오는 중…', 'Loading…')}</Empty>
         : <EmptyBox center data-ui="없는 작업물"><p>{t('이 작업물이 없습니다. 삭제했거나 이 컴퓨터에 아직 오지 않았습니다.', 'This output does not exist. It was deleted or has not reached this computer yet.')}</p>
-          <TextButton onClick={() => go({ page: 'outputs', rid })}>{t('작업물 화면으로', 'Go to Outputs')}</TextButton></EmptyBox>}
+          {book ? <TextButton onClick={() => go({ page: 'study', book })}>{t('공부 주제로', 'Go to the study topic')}</TextButton>
+            : <TextButton onClick={() => go({ page: 'outputs', rid })}>{t('작업물 화면으로', 'Go to Outputs')}</TextButton>}</EmptyBox>}
   </div>
 }
 
@@ -122,7 +123,7 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
   const view = viewOf(o.ext), look = canLook(o)
   const l = useOutputLook(rid, o, { v, on: look && !e.on, focused })
   const exports = useSlideExports(rid, o, v, stampOf(o), e.stop)
-  const more = outputBarMenu(o, a, { v, top: l.items, exports, ...(o.page === 'mockup' && canEditText(o) && !v && !e.on && { onEdit: () => { c.off(); e.start() } }), onRename: () => askOutputName(rid, o.id), onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) }, onStudy: () => setToStudy(true) })
+  const more = outputBarMenu(o, a, { v, top: l.items, exports, ...(o.page === 'mockup' && canEditText(o) && !v && !e.on && { onEdit: () => { c.off(); e.start() } }), onRename: () => askOutputName(rid, o.id), onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), ...(!studyOfPlace(rid) && { onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) } }), onStudy: () => setToStudy(true) })
   const bar = view !== 'pdf' || o.missing
   // 정보 칸의 「수정」: 앞 판을 보고 있었으면 지금 판으로 돌아와 고친다
   const wants = useWantsEdit(rid, o.id)

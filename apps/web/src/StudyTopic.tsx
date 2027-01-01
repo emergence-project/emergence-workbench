@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { LIBRARY_RID, studyBrief } from '@rw/core'
+import { LIBRARY_RID, studyBrief, studyPlaceOf } from '@rw/core'
 import type { SaveStudyBookBody, StudyCheckBody } from '@rw/core/contract/study'
 import type { StudyProblem, StudyProblems } from '@rw/core/contract/studyProblems'
 import { AgentPanel } from './AgentChats'
@@ -20,6 +20,7 @@ import { MoreMenu } from './parts/MoreMenu'
 import { Tag } from './parts/Tag'
 import { usePhone } from './phoneLayout'
 import { useScreenBar } from './phone/screen'
+import { qk } from './queries'
 import { go, type StudyView } from './router'
 import { ScreenInfo } from './ScreenInfo'
 import { openRight, useOwnTocSlot, useRightMode } from './noteScreen'
@@ -41,6 +42,8 @@ const VIEW_NAME: Record<StudyView, string> = { about: t('주제 설명', 'About 
 const REVIEW = t('복습', 'Review')
 /** 이 주제를 지운 뒤 가는 곳 */
 const leave = () => go({ page: 'study', list: true })
+/** 서버가 한 번에 받는 파일의 크기 (routes/study.ts) */
+const UPLOAD_MAX = 200 * 1024 * 1024
 /** 위의 칸에 보이는 남은 것의 수 */
 const TOP = 2
 
@@ -110,6 +113,12 @@ export function StudyTopic({ id, chapter, view, set, rightOpen, onSaved }: { id:
     check: (body: StudyCheckBody) => run(() => studyApi.check(id, body)),
     state: (i: number, state: StudyState) => run(() => studyApi.state(id, { chapter: i, title: book.chapters[i]!.title, state })),
     chapter: (i: number, patch: (c: ChapterBody) => Partial<ChapterBody>) => save({ chapters: book.chapters.map((c, j) => { const b = chapterBody(c, j); return i === j ? { ...b, ...patch(b) } : b }) }),
+    upload: (i, files) => {
+      const big = files.find((f) => f.size > UPLOAD_MAX)
+      if (big) { onSaved(t(`「${big.name}」은 200MB가 넘어 올리지 못합니다`, `"${big.name}" is over 200 MB and cannot be uploaded`)); return Promise.resolve(false) }
+      return run(async () => { let b = book; for (const f of files) b = await studyApi.upload(id, i, book.chapters[i]!.title, f); return b })
+        .finally(() => void client.invalidateQueries({ queryKey: qk.outputs(studyPlaceOf(id)) }))
+    },
     open: openChapter, openView,
     tune: () => { setBusy(true); startTalk(client, { book: id }).catch((e: Error) => onSaved(e.message)).finally(() => setBusy(false)) },
   }
