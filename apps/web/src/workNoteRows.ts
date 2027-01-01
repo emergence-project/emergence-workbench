@@ -20,7 +20,7 @@ export function workFold<T extends Pick<WorkLine, 'group'>>(open: readonly T[], 
   return { shown: all ? open : first, rest: open.filter((r) => !first.includes(r)) }
 }
 
-/** 접힌 줄을 펴고 접는 단추의 글: 접혔으면 「나머지 n개 ›」처럼 숨은 것의 수, 펼쳤으면 숨은 것이 없으므로 「접기 ⌄」 (「내 말」을 펼친 단추와 같은 글) */
+/** 접힌 줄을 펴고 접는 단추의 글: 접혔으면 「나머지 n개 ›」처럼 숨은 것의 수, 펼쳤으면 숨은 것이 없으므로 「접기 ⌄」 (「사용자 말」을 펼친 단추와 같은 글) */
 export const restLabel = (open: boolean, hidden: string) => open ? t('접기 ⌄', 'Hide ⌄'): `${hidden} ›`
 
 /** 절을 보일 것이 있는가: 작업 · 정리 전인 말 · 걸린 것 */
@@ -40,7 +40,7 @@ export const LOOSE_SHOWN = 3
 export function staleLines(w: WorkBoard): string[] {
   const loose = w.loose.length - (w.pending ?? 0)
   return [
-    ...(loose > 0 ? [t(`어느 작업에도 들지 않은 내 말 ${loose}개 (아래 「정리 전」)`, `${loose} of your messages in no work item (「Not sorted」 below)`)] : []),
+    ...(loose > 0 ? [t(`어느 작업에도 들지 않은 사용자 말 ${loose}개 (아래 「정리 전」)`, `${loose} of your messages in no work item (「Not sorted」 below)`)] : []),
     ...w.rows.flatMap((r) => (r.stale ?? []).map((s) => `${r.title}: ${s.why}`)),
     ...(w.turns ? [t(`에이전트가 설명을 확인하지 않고 끝낸 차례 ${w.turns}번`, `${w.turns} turn${w.turns > 1 ? 's' : ''} the agent ended without confirming the description`)] : []),
   ]
@@ -80,12 +80,12 @@ export function workAttach(r: WorkLine): Attach {
   if (!r.row && r.chats.length === 1) return rowAttach(r.chats[0]!.row)
   const lines = [r.brief && t(`요청: ${r.brief}`, `Request: ${r.brief}`), t(`단계: ${r.stage}`, `Stage: ${r.stage}`), r.now && t(`지금: ${r.now}`, `Now: ${r.now}`), r.row?.pr && `PR #${r.row.pr.number}`,
     ...r.chats.map((c) => t(`맡은 대화: ${c.title} (${c.id}) · ${c.stage}`, `Conversation: ${c.title} (${c.id}) · ${c.stage}`)),
-    ...saidWords(r.row?.said ?? []).map((s) => t(`내 말: ${s.text}`, `My words: ${s.text}`))]
+    ...saidWords(r.row?.said ?? []).map((s) => t(`사용자 말: ${s.text}`, `User's words: ${s.text}`))]
   return { kind: 'selection', ref: t('작업 현황', 'Work status'), label: t(`작업 · ${r.title}`, `Work item · ${r.title}`).slice(0, 200), text: [r.title, ...lines.filter(Boolean)].join('\n').slice(0, 4000) }
 }
 /** 정리 전인 말에 대해 물어보기 */
 export function looseAttach(s: WorkSaid): Attach {
-  return { kind: 'selection', ref: t('작업 현황', 'Work status'), label: t(`정리 전 · ${clip(s.text.split('\n')[0] ?? '', 60)}`, `Not sorted · ${clip(s.text.split('\n')[0] ?? '', 60)}`).slice(0, 200), text: t(`아직 작업으로 정리하지 않은 내 말:\n${s.text}`, `My message that is not sorted into a work item yet:\n${s.text}`).slice(0, 4000) }
+  return { kind: 'selection', ref: t('작업 현황', 'Work status'), label: t(`정리 전 · ${clip(s.text.split('\n')[0] ?? '', 60)}`, `Not sorted · ${clip(s.text.split('\n')[0] ?? '', 60)}`).slice(0, 200), text: t(`아직 작업으로 정리하지 않은 사용자 말:\n${s.text}`, `User's message that is not sorted into a work item yet:\n${s.text}`).slice(0, 4000) }
 }
 
 /**
