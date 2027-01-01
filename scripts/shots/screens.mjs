@@ -1065,6 +1065,9 @@ export const DEFAULT_SCREENS = [
   // 작업의 글 고치기 (명세 156 PR 5): 결론을 그 자리에서, 주장의 문장, 내가 쓴 문단에 온 제안(절 아래 · 수정 검토)
   ['task-doc-section-edit', '#/r/{rid}/k/{doc:held}', '작업 글 편집', '[data-ui="과정"] [data-ui="절 수정"]'],
   ['task-doc-claim-edit', '#/r/{rid}/k/{doc:recheck}', '[data-ui="주장 카드"] [data-ui="작업 글 편집"]', ['[data-ui="주장 카드"] .tk-more button', '[role="menuitem"]:has-text("문장 수정"), [role="menuitem"]:has-text("Edit statement")']],
+  ['task-doc-light', '#/r/{rid}/k/{doc:light}', '완료 조건 정하기'],
+  ['task-doc-set-end', '#/r/{rid}/k/{doc:light}', '작업 글 편집', '완료 조건 정하기'],
+  ['task-doc-reports', '#/r/{rid}/k/{doc:judge}', '읽을 글', '[data-ui="보고에 쓴 노트"] > summary'],
   ['task-doc-held', '#/r/{rid}/k/{doc:held}', '절의 제안'],
   ['task-doc-held-review', '#/r/{rid}/edits', '[data-ui="검토할 노트"] [data-ui="제안"]'],
   ['task-doc-status', '#/r/{rid}/k/{doc:end}', '작업 머리줄', '[data-ui="작업 상태"] button'],

@@ -36,7 +36,11 @@ const refHelp = (refs: readonly string[]) => [
 /** 작업을 맡은 대화가 지킬 것: 기록 · 보고, 1절을 누가 썼는지에 따라 다른 것 */
 const rulesOf = (planBy: OpenedTask['planBy']) => [
   'Log each calculation, formal check or build with task_run_add, and report with task_report.',
-  ...(planBy === 'none' ? ['The user left the done condition open. Before the main work, propose it with task_report plan (goal, endCondition, plan), then wait for the user to confirm. Until then you can send plan again to work in what the user says. The app keeps what the user wrote and puts your done condition and plan under it.'] : []),
+  ...(planBy === 'none' ? [
+    'The user left the done condition open, so start right away: do one step, show it, and go on from what the user says. If the user says "step by step" or "to the end", follow that. Do not ask for a plan approval first.',
+    'You may propose a done condition later with task_report plan, when it is clear what finishing means. Once you propose one, wait for the user to approve it.',
+  ] : []),
+  'When one piece of the work is finished, write a report note for the user: note_new with kind report. rules part: "tasks" 5.5 says what goes in it.',
   ...(planBy === 'user' ? ['Section 1 is locked: the user wrote it. Put your own working plan in section 3 (process).'] : []),
 ]
 

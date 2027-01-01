@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { projectStamp } from './projectReadCache.js'
 import path from 'node:path'
 import { titleLinks } from './noteTitleLinks.js'
-import { appLinkTarget, markdownHrefs, pathLinkTarget, sameNoteFile, topicKey, type BlockStatus, type NoteLinkTarget, isTaskNote } from '@rw/core'
+import { appLinkTarget, linksInOrder, markdownHrefs, nameMap, pathLinkTarget, sameNoteFile, topicKey, type BlockStatus, type NoteLinkTarget, isTaskNote } from '@rw/core'
 import YAML from 'yaml'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { trackedMove } from './writeLog.js'
@@ -88,10 +88,29 @@ function sourceOf(wb: Workbench, n: OwnNote, manuscripts: Manuscripts): Source |
       status: meta.state ? STATE_TO_STATUS[meta.state] : 'in-progress', ...(meta.resume && { resume: meta.resume }),
       ...(kind && { kind }), ...(kind && !isNoteCategory(y.kind) && { kindAuto: true as const }),
       ...(meta.summary && { description: meta.summary }), ...(meta.summaryAuto && { descriptionAuto: true as const }),
-      topics: [], ...(typeof y.task === 'string' && y.task && { task: y.task }), star: y.star === true, ...(y.locked === true && { locked: true as const }), ...((review === 'ok' || review === 'changed') && { review, ...(at && { reviewedAt: at }) }), mtime, hash: hashOf(yamlText),
+      topics: [], ...(typeof y.task === 'string' && y.task && { task: y.task, madeAt: madeAt(path.dirname(abs)) || mtime }), star: y.star === true, ...(y.locked === true && { locked: true as const }), ...((review === 'ok' || review === 'changed') && { review, ...(at && { reviewedAt: at }) }), mtime, hash: hashOf(yamlText),
     },
     body, headTopics: uniq([...(n.topic ? [n.topic] : []), ...asList(y.topics)]), concepts: uniq(asList(y.concepts)),
   }
+}
+
+/** 노트 폴더가 생긴 때. 본문 파일은 저장할 때마다 새 파일로 바뀌어 폴더로 본다. 알 수 없는 디스크에서는 0 */
+const madeAt = (dir: string): number => { try { return fs.statSync(dir).birthtimeMs } catch { return 0 } }
+
+/** 보고 노트마다 링크한 같은 작업의 노트를 나온 순서로 (명세 156 C21). 앱 주소는 이 프로젝트를 여는 이름(rid)을 모르므로 노트 파일로만 견준다 */
+function withReads(all: Source[]): NoteRow[] {
+  const names = nameMap(all.map((s) => s.row)), files = all.map((s) => s.row.file)
+  return all.map(({ row, body }) => {
+    if (!row.task || row.kind !== 'summary' || row.format !== 'md') return row
+    const mates = new Set(all.filter((s) => s.row.task === row.task && s.row.file !== row.file).map((s) => s.row.file))
+    if (!mates.size) return row
+    const reads = linksInOrder(body).flatMap((l) => {
+      if ('name' in l) return names.get(topicKey(l.name))?.file ?? []
+      const to = appLinkTarget(l.href) ?? pathLinkTarget('', row.file, l.href, files)
+      return to?.kind === 'note' ? files.find((x) => sameNoteFile(x, to.file)) ?? [] : []
+    })
+    return { ...row, reads: uniq(reads).filter((x) => mates.has(x)) }
+  })
 }
 
 function noteSources(wb: Workbench): Source[] {
@@ -108,6 +127,7 @@ function topicsOf(s: Source, topics: Topic[]): string[] {
 /** 주제와 나온 작업을 지금 있는 것만 남긴 줄. 작업 파일이 없어졌으면 task를 뺀다: 남기면 노트가 어느 화면에도 보이지 않는다 */
 function rowOf(wb: Workbench, s: Source, topics: Topic[]): NoteRow {
   const { task, ...row } = s.row
+  if (task && !taskExists(wb, task)) delete row.madeAt
   return { ...row, topics: topicsOf(s, topics), ...(task && taskExists(wb, task) && { task }) }
 }
 
@@ -118,7 +138,7 @@ function sourcesWithTopics(wb: Workbench, topics = readTopics(wb), fresh = false
 
 /** 프로젝트의 노트 전부. 최근 고친 것부터 */
 export function listNotes(wb: Workbench, fresh = false): NoteRow[] {
-  return sourcesWithTopics(wb, undefined, fresh).map((s) => s.row).sort((a, b) => b.mtime - a.mtime || a.title.localeCompare(b.title))
+  return withReads(sourcesWithTopics(wb, undefined, fresh)).sort((a, b) => b.mtime - a.mtime || a.title.localeCompare(b.title))
 }
 
 /** 노트마다 줄과 본문 파일 글 (노트 문서 · 본문 찾기, 명세 70). fresh면 캐시 없이 새로 읽는다 */

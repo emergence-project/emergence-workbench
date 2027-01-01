@@ -55,7 +55,7 @@ export function TaskHead({ task: t, v2, status, delivery, canWrite, busy, canApp
     const empty = !v2.sections?.summary.trim()
     if (empty && !await askConfirm({
       title: tr('결론이 비어 있습니다. 그래도 확인할까요?', 'The conclusion is empty. Confirm anyway?'),
-      hint: tr('에이전트가 2절에 결론을 적지 않았습니다. 확인하면 작업이 「해결」이 됩니다. 나중에 확인을 취소할 수 있습니다.', 'The agent wrote no conclusion in section 2. Confirming marks the task "Solved". You can cancel the confirmation later.'),
+      hint: tr('에이전트가 결론을 적지 않았습니다. 확인하면 작업이 「해결」이 됩니다. 나중에 확인을 취소할 수 있습니다.', 'The agent wrote no conclusion. Confirming marks the task "Solved". You can cancel the confirmation later.'),
       ok: tr('완료 조건 확인', 'Confirm the done condition'),
     })) return
     await moves.endConfirm()
