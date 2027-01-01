@@ -53,7 +53,7 @@ export function renderRightPane({ rid, summary, route, version, current, layout,
   const t = homeShown(layout, route.page) ? undefined : p.tabs.find((x) => tabKey(x) === p.active)
   // 에이전트 칸의 목록은 보는 것과 관련된 대화가 먼저 (12/28)
   const seen: Seen | undefined = t?.k === 'concept' || t?.k === 'paper' ? { k: 'library' } : t?.k === 'output' ? { k: 'output', rid, id: t.id } : outputsHere ? { k: 'output', rid } : undefined
-  const agentPanelOf = (key: string, recordTarget?: { target: string; title: string; source?: string }) => rid ? <AgentPanel key={key} rid={rid} note={agentNote} seen={seen} onSaved={flash} onBeside={openChatBeside} terminal recordTarget={recordTarget} /> : null
+  const agentPanelOf = (key: string, recordTarget?: { target: string; title: string; source?: string }) => rid ? <AgentPanel key={key} rid={rid} note={agentNote} seen={seen} onSaved={flash} onBeside={openChatBeside} recordTarget={recordTarget} /> : null
   const tabName = (x: Tab) => tabTitle(x, summary, manuscripts, library, topics)
   // LaTeX 노트·원고의 코멘트는 그 원고 PDF에 남긴 것
   const ct = docTask ? null : targetOfTab(t, tabName) ?? (t?.k === 'part' && msOfFile(t.file) ? manuscriptTarget(msOfFile(t.file)!.name, msOfFile(t.file)!.key || undefined) : null)

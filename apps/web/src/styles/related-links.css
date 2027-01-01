@@ -5,3 +5,6 @@
 .rel-meta { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .rs-list:has(.rel-row) { gap: 0; }
 .ac-side-name .side-head-views { margin-left: auto; }
+/* 대화의 링크 칸 「PR」 (ChatLinkKinds.tsx, 2027-01-01 시안 pr-links-f): PR마다 카드 하나, 제목은 줄이지 않는다 */
+.rs-list:has(.pr-card) { gap: var(--sp-2); }
+.pr-card-title { overflow-wrap: anywhere; }

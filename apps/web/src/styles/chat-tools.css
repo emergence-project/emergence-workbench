@@ -1,0 +1,20 @@
+/* 대화의 도구 (ChatTools.tsx, 2027-01-01 시안 tools-top): 머리줄의 단추, 아래에 펼치는 아이콘과 이름, 대화를 덮는 칸 */
+.ac-tools-btn { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.ac-tools { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-1); padding: var(--sp-2); border-bottom: 1px solid var(--line); background: var(--bg-side); }
+.ac-tool { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); min-width: 0; padding: var(--sp-2) var(--sp-1); border: 0; border-radius: var(--r-md); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.ac-tool:is(:hover, .on) { background: var(--bg-hover); color: var(--text); }
+.ac-tool-ico { position: relative; display: inline-flex; }
+.ac-tool-ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ac-tool-ico .ac-side-dot { top: -2px; right: -3px; }
+.ac-tool-name { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; text-align: center; }
+/* 칸은 대화 위에 덮는다. 대화는 자리만 지키고 보이지도 눌리지도 않는다 (보던 자리와 적던 글이 남는다) */
+.ac-tooled { position: relative; }
+.ac-tooled.covered > :not(.ac-tools-pane) { visibility: hidden; }
+.ac-tools-pane { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+.ac-tools-pane > .ac-side-name { position: static; margin: 0; padding-left: var(--sp-2); }
+.ac-work.ac-tools-body { flex: 1; display: flex; width: auto; max-width: none; border-left: 0; }
+/* 폰의 시트: 머리에 칸의 이름과 도구 단추, 링크의 종류는 내용 맨 위 */
+.ph-sheet-body > .ac-tools { padding: 0; border: 0; background: none; }
+.ph-sheet-body .ac-tool { min-height: 64px; justify-content: center; }
+.ac-tools-sheet { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.ac-side-name.ac-tools-kinds { position: static; display: flex; align-items: center; margin: 0; }

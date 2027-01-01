@@ -272,6 +272,8 @@ export const DEFAULT_SCREENS = [
   ['agent-app-console', '#/agent/{appchat}', '콘솔 지출', '이 대화 칸 버튼'],
   // 크게 본 시안 옆의 그 대화 (11/23 피드백 "아티팩트처럼 바로 지시", 12/18 그림 + 대화): 예제 실행기가 남긴 시안을 눌러 연 모습. 오른쪽에 대화 그대로, 그림 위에 알약 막대
   ['agent-mockup-say', '#/agent/{appchat}', '그림 대화', ['[data-ui="시안"] .ac-mockup-pic']],
+  // 크게 보기 옆 대화의 도구 (2027-01-01): 위 줄의 단추로 고른 「링크」 칸이 대화를 덮은 모습
+  ['agent-mockup-tools', '#/agent/{appchat}', '대화 도구 칸', ['[data-ui="시안"] .ac-mockup-pic', '대화 도구 단추', '[data-ui="대화 도구"] [data-mode="links"]']],
   // 댓글로 고른 영역의 그림 (12/28 피드백): 하나는 보낸 말풍선에, 하나는 모아서 입력란에 번호와 함께 (comment-crop.mjs)
   ['agent-mockup-crop', '#/agent/{appchat}', '댓글의 영역', ['[data-ui="시안"] .ac-mockup-pic']],
   // 정보 칸에서 크게 본 작업물의 「수정」 (12/27 피드백): 막대에 보기 · 수정 · 저장, 글이 창 가장자리까지
@@ -306,6 +308,8 @@ export const DEFAULT_SCREENS = [
   ['agent-output-big', '#/agent/{done}', '크게 보기 본문', '[data-ui="대화 작업물"] [data-ui="작업물 카드"]'],
   // 레일의 링크 칸 (12/28): 고친 노트와 건넨 작업물. 그 노트의 링크 칸에는 거꾸로 이 대화가 있다
   ['agent-output-links', '#/agent/{done}', '관련 작업물', '링크 칸 버튼'],
+  // 앱을 고치는 대화의 링크 칸 「PR」 (2027-01-01 시안 pr-links-f): 만든 것과 말한 것, 「ㄴ」으로 이은 명세, 제목을 모르는 번호 (PR 목록은 shots.mjs가 끼운다)
+  ['agent-pr-links', '#/agent/{appchat}', '관련 PR', ['링크 칸 버튼', 'PR 링크 보기']],
   // 레일의 기록 칸 (12/28): 기록의 질문에서 시작한 대화가 남긴 기록(내 차례 먼저)과 맡은 기록. 맡은 기록은 펼쳐 이전 댓글 접기를, 대화에는 「기록에서」를 보인다 (shots.mjs가 기록을 넣고 지운다)
   ['agent-records', '#/agent/{recordchat}', '이전 댓글 더 보기', ['기록 칸 버튼', '[data-ui="맡은 기록"] [data-ui="기록 펼치기"]']],
   ['note-related-chats', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '관련 대화', '[data-ui="오른쪽 레일"] button[data-mode="links"]'],
@@ -372,6 +376,12 @@ export const DEFAULT_SCREENS = [
   ['agent-task-short', '#/agent/{done}', '제안한 작업'],
   ['agent-task-edit', '#/agent/{done}', '작업 칸의 물음', ['작업 물음에 답하기']],
   ['agent-task-done', '#/agent/{done}', '작업 제안 카드'],
+  // 설정 제안 카드 (명세 139): 승인 · 돈이 들 수 있는 계정(설정 열기만) · 제안한 뒤 바뀜 · 화면만 여는 설정 · 답한 뒤의 줄 (shots.mjs)
+  ['agent-setting-card', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-cost', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-moved', '#/agent/{done}', '설정 카드 경고', ['설정 승인 버튼']],
+  ['agent-setting-screen', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-done', '#/agent/{done}', '설정 제안 카드'],
   // 에이전트가 옮긴 노트의 줄 (12/28): 바뀐 노트를 펼친 줄과 되돌린 줄 (shots.mjs)
   ['agent-moved', '#/agent/{done}', '옮긴 노트', ['옮기며 바뀐 노트']],
   // 에이전트가 부품으로 조립한 카드 (명세 176): 글 · 작업물의 그림 (shots.mjs)
@@ -447,6 +457,9 @@ export const DEFAULT_SCREENS = [
   ['chat-select-record', '#/agent/{done}', '고른 글 기록 칸'],
   // 나란히 (#233): 끝난 대화를 연 패널의 머리줄에서 노트 옆 칸의 탭으로. 작업 화면 아래 자리는 11/28에 없앰
   ['agent-panel-chat', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
+  // 오른쪽에 연 대화의 도구 (2027-01-01 시안 tools-top): 머리줄 단추로 펼친 모습과, 고른 칸에서 다시 펼친 모습
+  ['agent-panel-tools', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '대화 도구', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '대화 도구 단추']],
+  ['agent-panel-tool-pane', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '대화 도구 칸', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '대화 도구 단추', '[data-ui="대화 도구"] [data-mode="links"]']],
   // 일하는 중인 대화 (12/26 시안 A): 입력란 위의 「작업 중」 줄. 대화를 위로 올린 모습 (shots.mjs가 대화 응답만 바꾼다)
   ['agent-panel-working', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '작업 중 줄', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   ['agent-panel-answer', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="에이전트 답"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
@@ -456,7 +469,9 @@ export const DEFAULT_SCREENS = [
   ['agent-panel-suggestion', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '제안 의견 칸', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="노트 고침 줄"] [data-ui="바뀐 곳 보기"]', '[data-ui="에이전트 패널"] [data-ui="제안 의견"]']],
   // 사이드바 대화의 검토 (11/30 화면 결정 2b A): 머리의 검토 아이콘을 누른 작은 메뉴(검토자 체크 · 검토하기 · 지난 검토 n)
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
-  ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
+  ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="대화 더 보기"]', '대화 자리']],
+  // 레일 맨 아래의 터미널 (2027-01-01 시안 head-rail): 셸은 대화가 아니라 프로젝트의 것
+  ['project-terminal', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="오른쪽 사이드바"] [data-ui="터미널"]', '[data-ui="오른쪽 레일"] button[data-mode="terminal"]'],
   // 중앙 대화 (11/16 "중앙 에이전트"): 처음 말하는 화면, 그리고 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연 중앙 (shots.mjs, {central})
   // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드를 프로젝트 → 건넨 대화로 묶음, 12/20 시안 A2). 둘째는 카드 ⋯ 「정보 보기」로 오른쪽 정보 칸(곳 · 판)을 연 모습
   ['agent-outputs', '#/agent/outputs', '[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"]'],
@@ -596,6 +611,9 @@ export const DEFAULT_SCREENS = [
   ['docs-ask-change', '#/docs/doc/.agents%2Fspecs%2F18-row-height.md', '바꾸지 않기', '[data-ui="답 바꾸기"]'],
   ['docs-spec-answer', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '답 쓰기', '[data-ui="직접 쓰기"]'],
   ['docs-approve-again','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용'],
+  // 변경사항을 연 단추가 그 자리에서 「글로 돌아가기」가 된다 (피드백 2027-01-01 11:57). 뒤의 것은 다시 눌러 돌아온 글
+  ['docs-approved-changes', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '바뀐 곳 화면', '[data-ui="바뀐 곳 보기"]'],
+  ['docs-approved-changes-back', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용', ['[data-ui="바뀐 곳 보기"]', '[data-ui="바뀐 곳 보기"]']],
   ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '물을 대화', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="에이전트에게 묻기"]']],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
@@ -1154,7 +1172,9 @@ export const PHONE_SCREENS = [
   ['phone-docs-specs', '#/docs/specs', '명세 상자'],
   ['phone-docs-forms', '#/docs/guides/forms', '지침 묶음'],
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
-  ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
+  ['phone-docs-outside', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '앱 밖이 맡음', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
+  ['phone-chat-tools', '#/agent/{done}', '대화 도구 시트', '[data-ui="대화 도구 단추"]'],
+  ['phone-chat-work', '#/agent/{done}', '대화 도구 시트', ['[data-ui="대화 도구 단추"]','[data-ui="대화 도구 시트"] [data-mode="work"]']],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지'],
   ['phone-docs-approve-again', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '앱에서 승인'],
   ['phone-docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', '[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="칸 펼치기"]'],

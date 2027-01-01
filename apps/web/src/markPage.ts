@@ -34,16 +34,19 @@ export const toView = (m: Area, v: PageView): Area => ({ x: (m.x - v.x) / v.w, y
 const WAIT = 1500
 let asks = 0
 
+/** 틀의 답. drawn: 보이는 창을 그린 svg 글 (영역일 때만, 쪽이 그리지 못하면 없음). 그림으로만 연다 (attachCrop.ts cropDrawn) */
+interface Placed { view: PageView; mark: Area; size: PicSize; drawn?: string }
+
 /** 표시한 자리(보이는 창 안)를 틀에 물어 쪽 전체의 자리 · 크기 · 그 안의 글로 바꾼다. 답이 없으면(스크립트가 없는 쪽으로 옮겨 감) 없음 */
-function ask(frame: HTMLIFrameElement, m: Area): Promise<{ view: PageView; mark: Area; size: PicSize } | undefined> {
+function ask(frame: HTMLIFrameElement, m: Area): Promise<Placed | undefined> {
   return new Promise((done) => {
     const id = ++asks
-    const end = (r?: { view: PageView; mark: Area; size: PicSize }) => { clearTimeout(timer); window.removeEventListener('message', hear); done(r) }
+    const end = (r?: Placed) => { clearTimeout(timer); window.removeEventListener('message', hear); done(r) }
     const hear = (e: MessageEvent<unknown>) => {
       if (e.source !== frame.contentWindow) return
-      const view = pageView(e.data), text = field(e.data, 'text')
+      const view = pageView(e.data), text = field(e.data, 'text'), drawn = field(e.data, 'drawn')
       if (!view || field(e.data, 'id') !== id) return
-      end({ view, mark: toPage(m, view), size: { ...view.size, page: true, ...(typeof text === 'string' && text && { text: text.replace(/\s+/g, ' ').slice(0, 400) }) } })
+      end({ view, ...(typeof drawn === 'string' && { drawn }), mark: toPage(m, view), size: { ...view.size, page: true, ...(typeof text === 'string' && text && { text: text.replace(/\s+/g, ' ').slice(0, 400) }) } })
     }
     const timer = setTimeout(() => end(), WAIT)
     window.addEventListener('message', hear)

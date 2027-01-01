@@ -18,6 +18,7 @@ import { flash } from '../flash'
 import type { ExtMode } from '../noteScreen'
 import { t } from '../i18n'
 import { MoreMenu, type MoreItem } from '../parts/MoreMenu'
+import { appViewWeb } from './app-view/index'
 import { flowWeb } from './flow/index'
 import { proposalsWeb } from './proposals/index'
 import { dictationWeb } from './dictation/index'
@@ -87,7 +88,7 @@ export interface WebPlugin {
 }
 
 /** 앱에 함께 들어 있는 플러그인 */
-export const WEB_PLUGINS: readonly WebPlugin[] = [flowWeb, proposalsWeb, verificationWeb, dictationWeb]
+export const WEB_PLUGINS: readonly WebPlugin[] = [flowWeb, proposalsWeb, verificationWeb, dictationWeb, appViewWeb]
 
 /** 설치된 플러그인의 첫 화면 위젯 */
 export function usePluginHomeWidgets(): PluginHomeWidget[] {

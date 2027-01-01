@@ -12,7 +12,7 @@ import { IconButton } from './parts/Button'
 const EXIT_MS = 180
 /** 이만큼 오른쪽으로 밀면 닫는다 */
 const SWIPE_PX = 80
-const exitMs = () => (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : EXIT_MS)
+export const exitMs = () => (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : EXIT_MS)
 
 export function NoticeBanners({ notices, ready, hidden, line }: {
   notices: Notice[]

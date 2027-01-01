@@ -4,6 +4,7 @@ import { chatLists } from '../chatArchive'
 import type { AcceptAnswerBody } from '@rw/core/contract/acceptCard'
 import type { ConfirmAnswerBody } from '@rw/core/contract/agentConfirm'
 import type { MovedUndoBody } from '@rw/core/contract/agentMove'
+import type { SettingAnswerBody } from '@rw/core/contract/agentSettingCard'
 import type { ScreenAnswerBody } from '@rw/core/contract/screenCard'
 import type { StudyCardAnswerBody } from '@rw/core/contract/studyCard'
 import type { TaskCardAnswerBody } from '@rw/core/contract/taskCard'
@@ -14,6 +15,7 @@ export type { CloudCardBody, CloudChoice, CloudKind, CloudSend } from '@rw/core/
 import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatFileHave, ChatFileUp, ChatFound, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOlder, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
 export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, ContextKey, ContextPart, ContextEntry, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
+import type { ChatPrs } from '@rw/core/contract/chatPrs'
 export type { BoardKid, ChatBoard } from '@rw/core/contract/agentBoard'
 export type { WorkBoard, WorkRow, WorkSaid } from '@rw/core/contract/agentWork'
 
@@ -48,6 +50,8 @@ export const agentChatsApi = {
   get: (id: string) => req(`${base}/${enc(id)}`).then(one),
   /** 긴 대화에서 잘린 앞줄 */
   older: (id: string) => req(`${base}/${enc(id)}/older`).then((r) => json<ChatOlder>(r)).then((x) => x.items),
+  /** 대화가 만들었거나 말한 PR (서버 chatPrs.ts) */
+  prs: (id: string) => req(`${base}/${enc(id)}/prs`).then((r) => json<ChatPrs>(r)),
   /** 글에 그 말이 든 대화와 그 줄 (보관함까지) */
   find: (q: string, signal?: AbortSignal) => req(`${base}/find?q=${enc(q)}`, { signal }).then((r) => json<ChatFound>(r)).then((x) => x.hits),
   /** 고를 수 있는 모델 (맥의 Claude Code가 아는 것, 못 물으면 빈 목록) */
@@ -136,6 +140,8 @@ export const agentChatsApi = {
   /** 작업 제안 카드에 답한다 (12/26). create면 서버가 작업을 만든다 (draft = 고친 값) */
   studyCard: (id: string, body: StudyCardAnswerBody) => req(`${base}/${enc(id)}/study-card`, send('POST', body)).then(one),
   taskCard: (id: string, body: TaskCardAnswerBody) => req(`${base}/${enc(id)}/task-card`, send('POST', body)).then(one),
+  /** 설정 제안 카드에 답한다 (명세 139). changed = 화면이 저장을 마친 뒤(before = 바꾸기 바로 전의 값), opened = 설정 화면을 엶 */
+  settingCard: (id: string, card: string, answer: SettingAnswerBody['answer'], before?: SettingAnswerBody['before']) => req(`${base}/${enc(id)}/setting-card`, send('POST', { card, answer, ...(before && { before }) })).then(one),
   /** 조립한 카드의 문제에 답한다 (명세 176) */
   screenCard: (id: string, body: ScreenAnswerBody) => req(`${base}/${enc(id)}/screen-card`, send('POST', body)).then(one),
   /** 에이전트가 옮긴 노트를 되돌린다 (12/28). skipped = 그사이 바뀌어 그대로 둔 노트 */
