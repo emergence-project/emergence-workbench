@@ -30,7 +30,7 @@ import { OutlineDialog, TopicDialog } from './StudyDialogs'
 import { AdjustView, TalkPanel } from './StudyTalk'
 import { AboutView, askAgent, ChapterView, ItemRow, PlanView, RefsView, type TopicActs } from './StudyViews'
 import { ProblemDialog, ProblemsView, problemMenu, type ProblemActs } from './StudyProblems'
-import { reviewRun, solveRun, SolveView, withAdded, type Run } from './StudySolve'
+import { isPaused, reviewRun, solveRun, SolveView, withAdded, type Run } from './StudySolve'
 import { SolveDock, SolvePanel, useSolveTalk } from './StudySolveTalk'
 import { chapterBody, chapterName, dayName, dueLeft, dueName, groupsOf, itemsOf, lastOf, laterOf, nowIndex, polishSay, whyOf, type ChapterBody, type Group } from './studyModel'
 import { noteRoute } from './studyNote'
@@ -114,7 +114,9 @@ export function StudyTopic({ id, chapter, view, set, rightOpen, onSaved }: { id:
       : t(`공부 주제 「${book.title}」에서 끝냈거나 공부 중인 장의 문제를 다섯 개 내 주세요. 틀렸던 문제가 있으면 그 부분을 더 물어보고, 「문제와 복습」에 넣어 주세요.`, `Make five problems from the chapters I finished or am studying in "${book.title}". Ask more about what I got wrong, and add them to Problems and review.`)) }
   const quizActs: ProblemActs = {
     data: quiz, error: quizError, busy, ask: askProblems,
-    start: (run) => { begin(run); go({ page: 'study', book: id, view: 'solve', ...(run.set && { set: run.set }) }) },
+    ...(isPaused(solving) && { paused: solving }),
+    // 이어서 풀 때는 닫아 둔 대화를 다시 열지 않는다
+    start: (run) => { if (run !== solving) begin(run); go({ page: 'study', book: id, view: 'solve', ...(run.set && { set: run.set }) }) },
     add: (chapter) => { if (quiz) setAsking({ ...(chapter !== undefined && { chapter }) }); else onSaved(quizError ?? t('읽는 중입니다', 'Still reading')) },
     edit: (problem) => setAsking({ problem }),
     change: async (f) => { setBusy(true); try { setQuiz(await f()); return true } catch (e) { onSaved(e instanceof Error ? e.message : String(e)); load(); return false } finally { setBusy(false) } },
@@ -137,9 +139,9 @@ export function StudyTopic({ id, chapter, view, set, rightOpen, onSaved }: { id:
     return (
       <div className={cx('kh-layout st-layout', !rightOpen && 'no-right')}>
         <div className="st-solve-page" data-ui="공부 주제">
-          <div className="scroll st-solve-scroll"><SolveView book={book} data={quiz} run={solving} phone={phone} {...(beside && { talk: solveTalk })} problemMenu={problemMenu(book, quizActs)}
-            onRun={(f) => putRun(solving.id, f)} onOpen={() => { setSolving(null); openView('quiz') }}
-            onTry={async (b) => { try { const r = await studyApi.tried(id, b); setQuiz(r.problems); studyChanged(); return r.next } catch (e) { onSaved(e instanceof Error ? e.message : String(e)); return null } }} /></div>
+          <SolveView book={book} data={quiz} run={solving} phone={phone} {...(beside && { talk: solveTalk })} problemMenu={problemMenu(book, quizActs)}
+            onRun={(f) => putRun(solving.id, f)} onOpen={() => { if (!isPaused(solving)) setSolving(null); openView('quiz') }}
+            onTry={async (b) => { try { const r = await studyApi.tried(id, b); setQuiz(r.problems); studyChanged(); return r.next } catch (e) { onSaved(e instanceof Error ? e.message : String(e)); return null } }} />
           {phone && <SolveDock key={solving.id} run={solving} talk={solveTalk} panel={panel} />}
         </div>
         {rightOpen && !phone && <InfoOrAgent ui="화면 정보" onSaved={onSaved} agent={panel}><ScreenInfo page="study" name={book.title} /></InfoOrAgent>}

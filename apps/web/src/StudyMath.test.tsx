@@ -44,6 +44,14 @@ describe('공부 주제의 마크다운', () => {
     expect(short).not.toContain('memo-pre')
     expect(draw(<LinePreview text={'**굵게** [이름](https://example.org) $x$'} />)).not.toMatch(/\*\*|https/)
   })
+  it('읽을 것에 더한 노트와 작업물의 이름도 수식을 그리고, 파일 이름은 그대로 둔다', () => {
+    const row = (label: string, url: string) => draw(<ItemRow item={{ x: { label, text: label, url, done: false }, chapter: null, index: 0 }} list="read" acts={acts} />)
+    const note = row('**The** $k$-core', '#/library/t/k-core')
+    expect(note).toContain('doc-chip')
+    expect(count(note)).toBe(1)
+    expect(note).not.toContain('**The** <')
+    expect(row('swap_count_v2.svg', '#/r/p/outputs/2026-01-01-swap')).toContain('>swap_count_v2.svg<')
+  })
 })
 
 describe('한 줄에 하나인 글과 여러 줄인 항목', () => {

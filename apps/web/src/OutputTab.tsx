@@ -13,7 +13,9 @@ import { askOutputName, canEditText, canRename, editsInPlace, takeWantedEdit, us
 import { RemakeButtons, RemakeDialog, useSlideExports } from './outputHand'
 import { OutputEditButtons, OutputEditor } from './OutputEditor'
 import { SlideTools, type SlideNow } from './SlideEditor'
+import { studyOutputUrl } from '@rw/core'
 import { OutputToNote,putInOpenNote } from './OutputToNote'
+import { AddToStudyDialog } from './StudyAddTo'
 import { CommentBox, useViewComments } from './ViewComments'
 import { useOutputLook } from './outputLook'
 import { pillZoom } from './viewZoom'
@@ -107,7 +109,7 @@ function useStepKeys(step: ((d: number) => void) | undefined) {
 function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focused: boolean; step?(d: number): void }) {
   const [zoom, setZoom] = useState(1)
   const [seen, setSeen] = useState<number>()
-  const [toNote, setToNote] = useState(false)
+  const [toNote, setToNote] = useState(false), [toStudy, setToStudy] = useState(false)
   const [slide, setSlide] = useState<SlideNow | null>(null)
   const [remake, setRemake] = useState(false)
   const a = useOutputActions(rid)
@@ -119,7 +121,7 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
   const view = viewOf(o.ext), look = canLook(o)
   const l = useOutputLook(rid, o, { v, on: look && !e.on, focused })
   const exports = useSlideExports(rid, o, v, stampOf(o), e.stop)
-  const more = outputBarMenu(o, a, { v, top: l.items, exports, ...(o.page === 'mockup' && canEditText(o) && !v && !e.on && { onEdit: () => { c.off(); e.start() } }), onRename: () => askOutputName(rid, o.id), onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) } })
+  const more = outputBarMenu(o, a, { v, top: l.items, exports, ...(o.page === 'mockup' && canEditText(o) && !v && !e.on && { onEdit: () => { c.off(); e.start() } }), onRename: () => askOutputName(rid, o.id), onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) }, onStudy: () => setToStudy(true) })
   const bar = view !== 'pdf' || o.missing
   // 정보 칸의 「수정」: 앞 판을 보고 있었으면 지금 판으로 돌아와 고친다
   const wants = useWantsEdit(rid, o.id)
@@ -141,5 +143,6 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
     <CommentBox c={c} />
     {remake && <RemakeDialog rid={rid} o={o} onSource={canEditText(o) ? () => { c.off(); e.start() } : undefined} onClose={() => setRemake(false)} />}
     {toNote && <OutputToNote rid={rid} o={o} onClose={() => setToNote(false)} />}
+    {toStudy && <AddToStudyDialog name={o.name} url={studyOutputUrl(rid, o.id)} onClose={() => setToStudy(false)} />}
   </>
 }
