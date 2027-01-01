@@ -8,8 +8,8 @@ const HIDDEN: readonly RegExp[] = [
   /^\/__open(\/|$)/,
   /^\/api\/(app-view|app-key|app-password|account|claude-accounts|codex-accounts|next-accounts|terminal|phone|devices|multi-device|google|mcp-servers|backup|events|dictation|app-box|setup|latex-setup)(\/|$)/,
   /^\/api\/settings\/(agents|ai-key|codex)(\/|$)/,
-  // 화면은 부르지 않고 에이전트의 도구만 부르는 것. settings/now의 주소와 열쇠는 그 도구가 빼므로, 이 입구로는 그대로 보인다
-  /^\/api\/(settings\/(now|made-note)|app\/server)(\/|$)/,
+  // 화면은 부르지 않고 에이전트의 도구만 부르는 것. settings/now의 주소와 열쇠는 그 도구가 빼므로, 이 입구로는 그대로 보인다. agent-central/settings는 중앙에게만 주는 목록이다 (명세 139)
+  /^\/api\/(settings\/(now|made-note)|agent-central\/settings|app\/server)(\/|$)/,
   /^\/api\/agent-chats\/(agents|[^/]+\/(terminal-read|cloud-send))(\/|$)/,
   // 읽으면 바뀐다: 시안 답을 전한 것으로 적기, 검토 치우기, 끝난 검사로 앱 문서를 올리기, 오래된 휴지통 비우기
   /^\/api\/agent-chats\/[^/]+\/mockup\//,
