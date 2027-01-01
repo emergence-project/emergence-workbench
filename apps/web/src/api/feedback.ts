@@ -21,12 +21,12 @@ export const feedbackCalls = {
   /** 남긴 피드백 고치기 · 지우기(text: null). 바뀌면 피드백 화면이 다시 읽도록 알린다 */
   editFeedback: (at: { date: string; time: string; target: string; n: number }, text: string | null, kind?: FeedbackPickableKind) =>
     req('/api/feedback', send('PATCH', { ...at, text, ...(kind && { kind }) } satisfies EditFeedbackBody)).then((r) => json<FeedbackOk>(r)).then((r) => { feedbackChanged(); return r }),
-  /** 처리한 피드백 승인·반려(verdict: null이면 지움) */
-  reviewFeedback: (key: string, verdict: FeedbackVerdict | null, note?: string) =>
-    req('/api/feedback/review', send('PUT', { key, verdict, ...(note && { note }) } satisfies FeedbackReviewBody)).then((r) => json<FeedbackReviewed>(r)).then((r) => { feedbackChanged(); return r }),
-  /** 일부 반영에서 통과한 완료 조건만 승인하기 (12/26): 항목은 닫히지 않고 남은 조건이 남는다 */
-  approveFeedbackPart: (key: string) =>
-    req('/api/feedback/review', send('PUT', { key, verdict: '승인', part: true } satisfies FeedbackReviewBody)).then((r) => json<FeedbackReviewed>(r)).then((r) => { feedbackChanged(); return r }),
+  /** 처리한 피드백 승인·반려(verdict: null이면 지움). base = 사용자가 본 판의 처리 시각: 그 사이 새 판이면 서버가 거절하고(409), 화면은 새 판을 다시 읽는다 (1/2) */
+  reviewFeedback: (key: string, verdict: FeedbackVerdict | null, note?: string, base?: string) =>
+    req('/api/feedback/review', send('PUT', { key, verdict, ...(note && { note }), ...(base && { base }) } satisfies FeedbackReviewBody)).then((r) => json<FeedbackReviewed>(r)).finally(feedbackChanged),
+  /** 일부 반영에서 통과한 완료 조건만 승인하기 (12/26): 항목은 닫히지 않고 남은 조건이 남는다. base는 위와 같다 */
+  approveFeedbackPart: (key: string, base?: string) =>
+    req('/api/feedback/review', send('PUT', { key, verdict: '승인', part: true, ...(base && { base }) } satisfies FeedbackReviewBody)).then((r) => json<FeedbackReviewed>(r)).finally(feedbackChanged),
   /** 코멘트 남기기 (처리는 그대로) */
   commentFeedback: (key: string, note: string) =>
     req('/api/feedback/comment', send('POST', { key, note } satisfies FeedbackCommentBody)).then((r) => json<FeedbackCommented>(r)).then((r) => { feedbackChanged(); return r }),

@@ -62,6 +62,12 @@ describe('JudgeButton on a partly done result', () => {
     expect(html(e(false))).toContain('통과한 1개 승인')
     expect(renderToStaticMarkup(<ApproveButton e={e(false)} />)).toContain('통과한 1개 승인')
   })
+  // 크게 본 시안 (1/2): 진행에 적힐 시안 이름이 버튼에 보인다. 닫는 버튼에는 이름을 적지 않는다
+  it('names the mockup it goes ahead with', () => {
+    const html = (verdict: '진행' | '승인', status: object) => renderToStaticMarkup(<JudgeButton e={item(status)} verdict={verdict} mockup="card-b" />)
+    expect(html('진행', { state: '확인 필요' }).replace(/<[^>]+>/g, '')).toBe('card-b로 진행')
+    expect(html('승인', { done_when: [met] })).not.toContain('card-b')
+  })
   it('leaves an ordinary go-ahead alone', () => {
     expect(draw(item({ state: '확인 필요' }))).toContain('이대로 진행')
   })

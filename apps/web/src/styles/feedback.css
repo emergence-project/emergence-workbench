@@ -169,6 +169,8 @@ button.fbp-spot:hover, a.fbp-spot:hover { color: var(--text); text-decoration-co
 .fbp-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
 .fbp-foot .sp { flex: 1; }
 .fbp-foot-hint { font-size: var(--fs-xs); min-width: 0; }
+/* 크게 본 시안의 진행 버튼에 든 시안 이름: 길면 이름만 줄이고 「진행」은 남긴다 */
+.fbp-go-name { display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 /* 기다리는 PR (명세 145): 제목 줄 아래 흐린 한 줄에 맡은 대화 · 검사 · 허락 */
 .fbp-wait-pr { display: block; }
 .fbp-wait-pr b { font-weight: var(--fw-strong); }
