@@ -19,17 +19,15 @@ import { allowComment, commentAsk, commentFacts, commentNow, ghCommentPrs, type 
 const TOOL = 'mcp__workbench__pr_comment'
 const BODY = '읽었습니다.\n\n1. 동의합니다.\n2. 시험이 더 필요합니다.'
 const pr = (o: Partial<ClosePr> = {}): ClosePr => ({ number: 3, title: '초안', url: `https://example.org/${o.number ?? 3}`, state: 'OPEN', head: 'a'.repeat(40), fork: false, ...o })
-/** GitHub 대신. fail = 올리기가 실패한다(lost = 올라간 뒤 답만 잃는다, blind = 댓글도 읽지 못한다) */
-function fakePrs(list = [pr()], fail?: 'refused' | 'lost' | 'blind') {
+/** GitHub 대신. fail = 올리기가 실패한다(refused = GitHub이 거절, lost = 올라간 뒤 답만 잃는다) */
+function fakePrs(list = [pr()], fail?: 'refused' | 'lost') {
   const posted: { number: number; body: string }[] = []
   const prs: CommentPrs = {
     async read(n) { const p = list.find((x) => x.number === n); if (!p) throw new Error('not found'); return p },
     async post(url, body) {
       if (fail === 'refused') throw Object.assign(new Error('gh failed'), { stderr: 'gh: Conversation is locked (HTTP 403)' })
       posted.push({ number: Number(url.split('/').at(-1)), body }); if (fail) throw new Error('gh failed'); return `${url}#c${posted.length}`
-    },
-    async since() { if (fail === 'blind') return []; return posted.map((x) => ({ body: `${x.body}\r\n`, url: 'https://example.org/found' })) },
-  }
+    },  }
   return { prs, posted }
 }
 
@@ -51,7 +49,7 @@ describe('카드', () => {
     const no = (body: string) => expect(commentFacts({}, fakePrs().prs, { number: 3, body }), body).rejects
     await no(`열쇠 ghp_${'a1'.repeat(15)}`).toThrow(/열쇠/)
     await no('someone@example.com 에게').toThrow(/이메일/)
-    for (const x of ['/Users/someone/x.md', 'a_/Users/someone', '/Volumes/disk/x', '(/home/someone/x)', '`~/notes/a.md`', 'C:\\Users\\me\\a']) await no(x).toThrow(/경로/)
+    for (const x of ['/Users/someone/x.md', 'a_/Users/someone', '/Volumes/disk/x', '/private/tmp/x', '로그는 `/tmp/x.log`', 'file:///tmp/x', '(/home/someone/x)', '`~/notes/a.md`', 'C:\\Users\\me\\a']) await no(x).toThrow(/경로/)
     for (const x of ['a\u200Bb', 'a\u202Eb', 'a\u0007b', 'a\u{E0041}b', 'a\u3164b',
       // 이모지 밖의 꼴 고름 · 이음, 비공개 · 미정 · 짝 잃은 글자, 여느 빈칸이 아닌 빈칸: 자료를 숨겨 실을 수 있다 (독립 검토)
       '좋습니다\uFE00\uFE01\uFE0F', 'a\u{E0100}b', 'a\u200Db', '👍\uFE0F\uFE0F', '👍\u200D', 'a\u034Fb', 'a\u180Bb', 'a\uFFF9b', 'a\u2800b', 'a\uE000b', 'a\uFFFFb', 'a\uD800b', 'a\u00A0b', 'a\u3000b', 'a\u2028b', 'a\uFFFCb', 'a\u{1D159}b', 'a\u{1FAFF}\u{1FFFD}b']) await no(x).toThrow(/보이지 않는/)
@@ -59,7 +57,7 @@ describe('카드', () => {
     await no('가'.repeat(10_001)).toThrow(/필요합니다/)
   })
   it('저장소 안의 경로 · 주소 · 이모지 · 멘션은 된다. 줄바꿈 꼴은 하나로 맞춘다', async () => {
-    for (const body of ['apps/server/src/a.ts의 /api/home/x', 'GET /users/someone', 'https://example.org/Users/a', '👩‍💻 ❤️ 👍🏽 🇰🇷 1️⃣ ✅ 좋습니다 `@reviewer`', '열 ~ 스물', '표\n|\ta |\n\n    코드 → ×²']) expect((await commentFacts({}, fakePrs().prs, { number: 3, body })).body).toBe(body)
+    for (const body of ['apps/server/src/a.ts의 /api/home/x', 'GET /users/someone', 'https://example.org/Users/a', 'https://example.org/tmp/a', 'https://example.org:8080/a/tmp/b', './tmp/a · apps/web/tmp/a · /tmp', '👩‍💻 ❤️ 👍🏽 🇰🇷 1️⃣ ✅ 좋습니다 `@reviewer`', '열 ~ 스물', '표\n|\ta |\n\n    코드 → ×²']) expect((await commentFacts({}, fakePrs().prs, { number: 3, body })).body).toBe(body)
     expect((await commentFacts({}, fakePrs().prs, { number: 3, body: 'a \t\r\nb\n' })).body).toBe('a\nb')
   })
   it('읽지 못한 PR과 댓글을 달 수 없는 대화는 까닭을 알린다', async () => {
@@ -88,11 +86,12 @@ describe('올리기', () => {
     await expect(commentNow(c, prs, { number: 3, body: BODY })).rejects.toThrow(/허락한 댓글만/)
     expect(posted).toEqual([])
   })
-  it('올라간 뒤 답만 잃었으면 올린 것으로 보고, 확인하지 못하면 먼저 확인하라고 한다', async () => {
-    const say = async (fail: 'refused' | 'lost' | 'blind') => { const { prs } = fakePrs([pr()], fail); return commentNow(await allowed(prs), prs, { number: 3, body: BODY }) }
-    expect((await say('lost')).url).toBe('https://example.org/found')
-    await expect(say('refused')).rejects.toThrow(/받지 않았습니다.*HTTP 403/)
-    await expect(say('blind')).rejects.toThrow(/먼저 확인/)
+  it('GitHub이 거절하면 그 까닭을, 답을 잃었으면 올렸다고 짐작하지 않고 먼저 확인하라고 알린다. 허락은 어느 쪽이든 다시 쓰지 않는다', async () => {
+    for (const [fail, say] of [['refused', /받지 않았습니다.*HTTP 403/], ['lost', /확인하지 못했습니다.*먼저 확인/]] as const) {
+      const { prs } = fakePrs([pr()], fail), c = await allowed(prs)
+      await expect(commentNow(c, prs, { number: 3, body: BODY })).rejects.toThrow(say)
+      await expect(commentNow(c, prs, { number: 3, body: BODY })).rejects.toThrow(/허락한 댓글만/)
+    }
   })
   it('허락하고 10분이 지나도록 올리지 못했으면 다시 묻는다', async () => {
     const { prs, posted } = fakePrs(), c = await allowed(prs)

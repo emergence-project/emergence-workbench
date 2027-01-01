@@ -6,7 +6,6 @@
  * - 저장소가 공개일 수 있어 열쇠 · 이메일 · 이 컴퓨터의 경로 · 보이지 않는 글자가 든 글은 카드를 띄우지 않고 거절한다
  */
 import { createHash } from 'node:crypto'
-import { z } from 'zod'
 import { PrCommentBody, type PrCommented } from '@rw/core/contract/agentChats'
 import { prCommentParts, prCommentText } from '@rw/core'
 import { t } from './i18n.js'
@@ -19,8 +18,8 @@ export const PR_COMMENT = 'pr_comment'
 /** 허락 카드의 열쇠 머리 (PR과 글마다 다르다: 「늘」로 기억되지 않는다) */
 export const PR_COMMENT_KEY = 'pr_comment:'
 
-/** 앱 저장소의 PR 읽기와 댓글. url = 카드에 보인 그 PR의 주소. post = 올리고 댓글의 주소를 돌려준다, since = 그 뒤에 달린 댓글 */
-export interface CommentPrs { read(number: number): Promise<ClosePr>; post(url: string, body: string): Promise<string>; since(url: string, at: string): Promise<{ body: string; url: string }[]> }
+/** 앱 저장소의 PR 읽기와 댓글. url = 카드에 보인 그 PR의 주소. post = 올리고 댓글의 주소를 돌려준다 */
+export interface CommentPrs { read(number: number): Promise<ClosePr>; post(url: string, body: string): Promise<string> }
 /** 카드에 보일 것 */
 export interface CommentFacts { pr: ClosePr; body: string }
 /** 대화에 적어 두는 것 (agentChatsStored.ts Stored): 사용자가 카드에서 올려도 된다고 한 PR과 글의 해시, 허락한 때 */
@@ -28,7 +27,6 @@ export interface CommentMarks { commentOk?: { number: number; url: string; hash:
 /** 허락하고 이만큼 지나도록 올리지 못했으면 다시 묻는다 */
 const OK_MS = 10 * 60_000
 
-const Made = z.object({ body: z.string().nullish().transform((x) => x ?? ''), url: z.string() })
 /** 카드가 보인 PR의 댓글 길. gh가 저장소를 다시 고르게 두지 않는다: 읽은 PR과 다른 저장소에 올라가지 않게 */
 function commentsAt(url: string): string {
   const m = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/.exec(url)
@@ -38,12 +36,7 @@ function commentsAt(url: string): string {
 export const ghCommentPrs = (root: string, gh: RepoGh = realGh): CommentPrs => ({
   read: ghClosePrs(root, gh).read,
   // -f는 글을 그대로 보낸다 (-F는 @로 시작하는 글을 파일로 읽는다)
-  async post(url, body) { return (await gh(root, ['api', '-X', 'POST', commentsAt(url), '-f', `body=${body}`, '--jq', '.html_url'])).trim() },
-  async since(url, at) {
-    const out = await gh(root, ['api', `${commentsAt(url)}?per_page=100&since=${encodeURIComponent(at)}`, '--jq', '.[] | {body, url: .html_url} | tojson'])
-    return out.split('\n').filter(Boolean).map((l) => Made.parse(JSON.parse(l)))
-  },
-})
+  async post(url, body) { return (await gh(root, ['api', '-X', 'POST', commentsAt(url), '-f', `body=${body}`, '--jq', '.html_url'])).trim() },})
 
 /** 카드 · 허락 · 올리기가 같은 글을 보게 다듬는다. 줄 끝의 빈칸은 카드에 보이지 않아 뺀다 */
 const clean = (s: string): string => s.replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').trim()
@@ -61,7 +54,7 @@ const hides = (body: string): string | undefined => {
   const c = HIDDEN.exec(body.replace(EMOJI, '').replace(/[\n\t ]/g, ''))?.[0].codePointAt(0)
   return c === undefined ? undefined : `U+${c.toString(16).toUpperCase().padStart(4, '0')}`
 }
-const LOCAL = /(?:^|[^A-Za-z0-9.])(?:\/(?:Users|home|root|Volumes|private|var\/folders)\/[^\s/]|~\/|[A-Za-z]:\\Users\\)/
+const LOCAL = /(?:^|[^A-Za-z0-9.])(?:\/(?:Users|home|root|Volumes|private|tmp|var\/folders)\/[^\s/]|~\/|[A-Za-z]:\\Users\\)/
 /** 올리면 안 되는 글의 까닭. 없으면 undefined */
 function unfit(body: string): string | undefined {
   const hidden = hides(body)
@@ -122,14 +115,10 @@ export async function commentNow(c: CommentMarks, prs: CommentPrs | undefined, b
   const ok = c.commentOk?.find((x) => x.number === b.number && x.hash === hash && Date.now() - x.at < OK_MS)
   if (!prs || !ok) throw new WorkbenchError(409, t(`사용자가 허락 카드에서 허락한 댓글만 올립니다 (#${b.number})`, `Only a comment the user allowed on the permission card is posted (#${b.number})`))
   c.commentOk = c.commentOk?.filter((x) => x !== ok)
-  // 이 컴퓨터의 시계가 GitHub보다 몇 분 빨라도 방금 단 댓글을 찾게 넉넉히
-  const from = new Date(Date.now() - 5 * 60_000).toISOString()
   try { return { number: b.number, url: await prs.post(ok.url, body) } } catch (e) {
     const no = refusal(e)
     if (no) throw new WorkbenchError(502, t(`GitHub이 PR #${b.number}의 댓글을 받지 않았습니다: ${no}`, `GitHub did not take the comment on pull request #${b.number}: ${no}`))
-    // 올린 뒤에 연결이 끊겼을 수 있다: 방금 달린 같은 글이 있으면 올린 것으로 본다 (두 번 올리지 않게). 없어도 늦게 올라갈 수 있어 먼저 확인하라고 한다
-    const same = (await prs.since(ok.url, from).catch(() => [])).find((x) => clean(x.body) === body)
-    if (same) return { number: b.number, url: same.url }
+    // 올린 뒤에 연결이 끊겼을 수 있다. 같은 글의 댓글을 찾아 짐작하지 않는다: 앞서 올린 글이나 남의 글을 이번 것으로 알릴 수 있다
     throw new WorkbenchError(502, t(`PR #${b.number}에 댓글이 올라갔는지 확인하지 못했습니다. github_read(pr-comments)로 먼저 확인하세요`, `The app could not tell whether the comment on pull request #${b.number} was posted. Check with github_read (pr-comments) before calling again`))
   }
 }
