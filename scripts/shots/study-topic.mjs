@@ -234,6 +234,8 @@ await caseOf('study-collection', {}, async ({ page, ui, open }) => {
   await ui('장 상태').getByRole('button', { name: '끝' }).click()
   await open('')
   await page.locator('[data-ui="공부 주제 카드"][data-ui-item="Collection sample"]').getByText('The plot').waitFor()
+  // 마친 장뿐인 주제가 첫 카드로 남으면 아래 카드 검사가 남은 장을 찾지 못한다
+  assert((await api.delete(`/api/library/study/${made.id}`)).ok())
 })
 
 // 양쪽 패널을 연 1440 화면에서도 큰 카드 셋이 한 줄이고, 카드가 200px보다 좁아질 폭에서는 둘, 폰에서는 하나다 (12/31 사용자 결정)
