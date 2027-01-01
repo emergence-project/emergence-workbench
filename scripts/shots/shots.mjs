@@ -39,6 +39,7 @@ import { moveStudyDays } from './study-days.mjs'
 import { pickStudyText, showStudyAsk, showStudyChats } from './study-asks.mjs'
 import { showMerge } from './merge-sample.mjs'
 import { emptyTurnLists, failTurnLists, unreadProblem, unreadRefusal } from './turns-empty.mjs'
+import { askingChats } from './turns-reply.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
 const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion-pane', 'knowledge-suggestion-parts', 'knowledge-suggestion-answering', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
@@ -228,7 +229,7 @@ try {
     current = name
     const solo = name.endsWith('-solo')
     if (solo !== soloNow) {
-      const r = await fetch(`${base}api/multi-device`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: !solo }) })
+      const r = await fetch(`${base}api/multi-device`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ on: !solo }) })
       if (!r.ok) problems.push(`${name}: 여러 기기로 쓰기를 바꾸지 못함 (${r.status})`)
       soloNow = solo
       await page.goto('about:blank')
@@ -368,7 +369,7 @@ try {
     // 주제 위젯 목록 보기 (12/6): 기본 배치에서 주제만 목록으로
     if (name === 'project-topics-list') {
       const layouts = { project: [{ id: 'intro', x: 0, y: 0, w: 4, h: 2 }, { id: 'todo', x: 0, y: 2, w: 2, h: 2 }, { id: 'work', x: 2, y: 2, w: 2, h: 2 }, { id: 'topics', x: 0, y: 4, w: 4, h: 3, view: 'list' }, { id: 'notes', x: 0, y: 7, w: 4, h: 3 }] }
-      const res = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts } }) })
+      const res = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ ui: { layouts } }) })
       if (!res.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${res.status})`)
       await page.goto('about:blank')
     }
@@ -380,32 +381,33 @@ try {
     // 앱 고치기 대화는 찍기 직전에 만들어, 앞 화면에서 받아 둔 대화 목록이 남지 않게 새로 연다
     // 중앙도: 작업 현황이 앞 화면에서 받아 둔 (하위 대화 없는) 상태로 남지 않게
     if (name === 'agent-app' || name === 'agent-central' || name === 'agent-central-work-rest') await page.goto('about:blank')
+    if (name === 'turns-reply') { await page.goto('about:blank'); await askingChats(page, options.lang === 'en') }
     if (name === 'settings-phone') { await fetch(`${base}api/phone/on`, { method: 'POST' }); await page.route(/\/api\/phone\/links$/, (route) => route.fulfill({ json: phoneLinksShot() })) }
     // 기본이 아닌 첫 화면 배치 (12/5 격자 위젯): 설정에 넣고 새로 연다. 찍은 뒤 되돌린다
     if (name === 'project-layout-custom') {
       const layouts = { project: [{ id: 'intro', x: 0, y: 0, w: 2, h: 2 }, { id: 'records', x: 2, y: 0, w: 2, h: 3 }, { id: 'outputs', x: 0, y: 2, w: 1, h: 2 }, { id: 'reviews', x: 1, y: 2, w: 1, h: 2 }, { id: 'notes', x: 0, y: 5, w: 4, h: 3, view: 'list', period: 'all' }] }
-      const res = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts } }) })
+      const res = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ ui: { layouts } }) })
       if (!res.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${res.status})`)
       await page.goto('about:blank')
     }
     // 홈의 다섯 위젯을 모두 둔 배치 (12/6): 답할 것 · 최근 노트는 나란히(2칸 접기에서도 나란히), 달력 옆에 달력 메모
     if (name === 'home-layout-custom' || name === 'home-fold2') {
       const layouts = { home: [{ id: 'projects', x: 0, y: 0, w: 4, h: 4 }, { id: 'answers', x: 0, y: 4, w: 2, h: 3 }, { id: 'notes', x: 2, y: 4, w: 2, h: 3 }, { id: 'calendar', x: 0, y: 7, w: 3, h: 4 }, { id: 'memos', x: 3, y: 7, w: 1, h: 4 }] }
-      const res = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts } }) })
+      const res = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ ui: { layouts } }) })
       if (!res.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${res.status})`)
       if (name === 'home-fold2') await page.setViewportSize({ width: 870, height: options.viewport.height })
       await page.goto('about:blank')
     }
     if (name === 'home-recommend') {
       const layouts = { home: [{ id: 'projects', x: 0, y: 0, w: 4, h: 3 }, { id: 'recommend', x: 0, y: 3, w: 2, h: 5 }, { id: 'answers', x: 2, y: 3, w: 2, h: 5 }] }
-      const res = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts } }) })
+      const res = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ ui: { layouts } }) })
       if (!res.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${res.status})`)
       await page.goto('about:blank')
     }
     if (name === 'home-memos') {
       // 달력 메모는 기본 배치에서 달력 오른쪽 1칸(12/6 결정). 기본과 같은 배치를 넣어 앞 화면이 바꾼 배치가 남지 않게 한다. 찍은 뒤 되돌린다
       const layouts = { home: [{ id: 'projects', x: 0, y: 0, w: 4, h: 3 }, { id: 'calendar', x: 0, y: 3, w: 3, h: 4 }, { id: 'memos', x: 3, y: 3, w: 1, h: 4 }] }
-      const put = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts } }) })
+      const put = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ ui: { layouts } }) })
       if (!put.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${put.status})`)
       const res = await fetch(`${base}api/memos`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: options.lang === 'en' ? 'Ask about the room for the group meeting' : '그룹 미팅 장소 물어보기' }) })
       if (!res.ok) problems.push(`${name}: 예제 메모를 넣지 못함 (${res.status})`)
@@ -910,8 +912,15 @@ try {
       const screenOnly = { kind: 'setting', at, id: 'shot-setting-1', setting: 'agent-sign-in', name: { ko: '에이전트 계정 추가 · 로그인 · 제거', en: 'Adding, signing in and removing agent accounts' }, warns: [], screen: true, why: en ? 'The lab subscription is signed out, so conversations cannot run on it.' : '연구실 구독의 로그인이 풀려 대화를 열지 못합니다.' }
       // 확장의 설명과 위험은 예제 서버의 GET /api/plugins에서 온다
       const extension = { kind: 'setting', at, id: 'shot-setting-1', setting: 'extension:app-view', name: { ko: '앱 화면 보기', en: 'App view' }, now: { value: 'off', label: { ko: '꺼짐', en: 'Off' } }, next: { value: 'on', label: { ko: '켜짐', en: 'On' } }, warns: [], why: en ? 'I would see where a button really is before I guide you.' : '단추의 자리를 직접 보고 안내할 수 있습니다.' }
+      // 지금 값은 예제 서버에서 온다. 화면 모양은 카드에 지금 값이 없고, 화면이 이 컴퓨터의 값을 채운다
+      const more = (key, title, next, why, rest = {}) => ({ kind: 'setting', at, id: 'shot-setting-1', setting: key, name: title, next, warns: [], why, ...rest })
+      const byName = {
+        'agent-setting-cost': costly, 'agent-setting-screen': screenOnly, 'agent-setting-extension': extension,
+        'agent-setting-auto': more('questions', { ko: '질문 처리', en: 'Questions' }, { value: 'instant', label: { ko: '바로', en: 'Right away' } }, en ? 'Questions in records wait until you ask for an answer.' : '기록의 질문이 답을 청할 때까지 기다립니다.', { now: { value: 'manual', label: { ko: '수동', en: 'Manual' } } }),
+        'agent-setting-look': more('theme', { ko: '테마', en: 'Theme' }, { value: 'dark', label: { ko: '다크', en: 'Dark' } }, en ? 'You asked for a darker screen at night.' : '밤에 화면이 밝다고 하셨습니다.'),
+      }
       const cards = name === 'agent-setting-done' ? [{ ...card, id: 'shot-setting-a', answer: 'changed' }, { ...card, id: 'shot-setting-b', answer: 'dropped' }, { ...screenOnly, id: 'shot-setting-c', answer: 'opened' }]
-        : [name === 'agent-setting-cost' ? costly : name === 'agent-setting-screen' ? screenOnly : name === 'agent-setting-extension' ? extension : card]
+        : [byName[name] ?? card]
       await page.route(/\/api\/claude-accounts/, (route) => route.request().method() === 'GET' ? route.fulfill({ json: list }) : route.abort())
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
@@ -1865,7 +1874,7 @@ try {
     // 홈 배치 (12/6): 고치기 상태가 뒤 화면에 남지 않게 새 문서로, 넣은 배치는 기본으로
     if (name === 'home-layout' || name === 'home-layout-add') await page.goto('about:blank')
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
-    if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2' || name === 'home-recommend') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
+    if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2' || name === 'home-recommend') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name === 'project-fold2' || name === 'project-cards-row' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow' || name === 'subjects-papers-cards-phone') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
     // 연 정보 칸과 넓힌 창이 다음 화면에 남지 않게
     if (name === 'study-home-panels') { await page.setViewportSize(options.viewport); await page.evaluate(() => localStorage.removeItem('rw-right-side')); await page.goto('about:blank') }
@@ -1876,7 +1885,7 @@ try {
       for (let i = 1; i <= 8; i++) fs.rmSync(path.join(researches[0].path, 'workbench', '.trash', `shots-trash-${i}`), { recursive: true, force: true })
       await page.goto('about:blank')
     }
-    if (name === 'project-topics-list') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
+    if (name === 'project-topics-list') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name === 'knowledge-note-wide-side') {
       await page.setViewportSize(options.viewport)
       await page.evaluate(() => localStorage.removeItem('rw-right-width'))
@@ -1886,11 +1895,11 @@ try {
     if (name === 'knowledge-make') { await page.evaluate(() => localStorage.removeItem('rw-right-side')); await page.goto('about:blank') }
     if (name.startsWith('knowledge-layout')) {
       await page.setViewportSize(options.viewport)
-      if (name === 'knowledge-layout-drag') await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) })
+      if (name === 'knowledge-layout-drag') await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ ui: { layouts: {} } }) })
       await page.goto('about:blank')
     }
-    if (name === 'project-layout-drag') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
-    if (name === 'project-layout-custom') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
+    if (name === 'project-layout-drag') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
+    if (name === 'project-layout-custom') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     // 피드백 모드를 켠 채 다음 화면으로 가면 누르기가 모두 피드백 창을 연다: 창을 닫고 모드를 끈다
     if (name === 'feedback-mode-pane') { await page.keyboard.press('Escape'); await page.keyboard.press('Escape') }
     // 패널 자리와 나란히 연 탭을 되돌려 뒤 화면이 같게
@@ -1903,6 +1912,7 @@ try {
     // 열린 메뉴가 뒤 화면에 남지 않게 새 문서로
     if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'turns-reply') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-note-open' || name === 'agent-panel-suggestion') {
       await page.unrouteAll({ behavior: 'ignoreErrors' })
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)

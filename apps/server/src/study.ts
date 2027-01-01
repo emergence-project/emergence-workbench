@@ -4,13 +4,14 @@ import YAML from 'yaml'
 import type { ConceptRow } from '@rw/core/contract/concepts'
 import { StudyDue as DueSchema, StudyKind as KindSchema, StudyState as StateSchema, type NewStudyBookBody, type SaveStudyBookBody, type StudyAbout, type StudyBook, type StudyBookRow, type StudyCheckBody, type StudyDue, type StudyKind, type StudyRead, type StudyRef, type StudyState, type StudyStateBody } from '@rw/core/contract/study'
 import type { StudyBase, StudyDraft, StudyDraftRef, StudySaid } from '@rw/core/contract/studyCard'
-import { conceptBaseName, isConceptId, localDate, STUDY_ABOUT, STUDY_MAIN_REF, STUDY_TEXT_MAX, studyNote } from '@rw/core'
+import { isConceptId, localDate, STUDY_ABOUT, STUDY_MAIN_REF, STUDY_TEXT_MAX, studyNote } from '@rw/core'
 import { EMPTY_NOTE } from './conceptNotes.js'
 import { parseBib, type BibEntry } from './materials.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { listTrashIn, restoreFiles, trashFiles, type TrashedNote } from './noteTrash.js'
 import { followChapters, lastTry, problemsFile } from './studyProblems.js'
 import { STUDY_ID as ID, studyDir as dir, studyIds } from './studyIds.js'
+import { planTitle, spellingOf } from './studyTitle.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 import { t } from './i18n.js'
 
@@ -118,9 +119,6 @@ export function parseStudy(text: string, id: string): RawBook {
     ...withRest(o, ['title', 'kind', 'summary', ...(due ? ['due'] : []), 'from', 'about', 'source', 'refs', 'read', 'do', 'chapters', 'archived']) }
 }
 
-/** 아직 없는 개념노트의 이름: 경로 id(`concepts/비용 산정`)는 파일 이름 그대로, 영문 id는 하이픈을 띄어 쓰고 첫 글자를 크게 */
-export const planTitle = (id: string) => id.includes('/') ? conceptBaseName(id) : id.replace(/[-_.]+/g, ' ').replace(/^./, (c) => c.toUpperCase())
-
 /** 화면에 보일 짧은 문헌 이름: 첫 저자 성(둘이면 둘, 셋 넘으면 외) + 연도 */
 export function bibLabel(e: Pick<BibEntry, 'author' | 'editor' | 'year' | 'title'>): string {
   const names = (e.author ?? e.editor ?? '').split(/\s+and\s+/).map((a) => (a.includes(',') ? a.split(',')[0]! : a.trim().split(/\s+/).pop() ?? '').replace(/[{}\\'"`^~]/g, '').trim()).filter(Boolean)
@@ -145,7 +143,7 @@ export function listStudy(lib: string | undefined, rows?: (ids: string[]) => Con
   const books = raw.map(({ id, b }): StudyBookRow => ({ id, title: b.title, kind: b.kind, ...(b.summary && { summary: b.summary }), ...(b.due && { due: b.due }),
     chapters: b.chapters.length, done: b.chapters.filter((c) => c.state === '끝').length,
     parts: b.chapters.map((c) => ({ title: c.title, state: c.state, days: c.days, ...(c.goals[0] && { goal: c.goals[0] }), notes: c.concepts.length,
-      todo: c.do.filter((x) => !x.done).map((x) => x.text), missing: have ? c.concepts.filter((x) => !have.has(x.id)).map((x) => ({ id: x.id, title: planTitle(x.id) })) : [] })), todo: b.do.filter((x) => !x.done).map((x) => x.text), ...(polishing(id, b) && { polishing: polishing(id, b) }), ...(b.archived && { archived: b.archived }), ...reviewed(lib, id) }))
+      todo: c.do.filter((x) => !x.done).map((x) => x.text), missing: have ? c.concepts.filter((x) => !have.has(x.id)).map((x) => ({ id: x.id, title: planTitle(x.id, spellingOf(b.chapters)) })) : [] })), todo: b.do.filter((x) => !x.done).map((x) => x.text), ...(polishing(id, b) && { polishing: polishing(id, b) }), ...(b.archived && { archived: b.archived }), ...reviewed(lib, id) }))
   return { enabled: true, books: books.sort((a, b) => a.title.localeCompare(b.title)) }
 }
 
@@ -201,12 +199,13 @@ export function readStudy(lib: string | undefined, id: string, rows: (ids: strin
   const readRow = ({ extra: _, ...r }: RawRead): StudyRead => { const n = named(r); return { ...r, ...n, missing: n.missing || gone(r.url) } }
   const refRow = ({ extra: _, ...r }: RawRef): StudyRef => ({ ...r, ...named(r) })
   const todoRow = ({ text: words, done }: RawTodo) => ({ text: words, done })
+  const spelling = spellingOf(b.chapters)
   return {
     id, title: b.title, kind: b.kind, ...(b.summary && { summary: b.summary }), ...(b.due && { due: b.due }), ...(b.from && { from: b.from }), about: b.about,
     refs: refs.map(refRow), read: b.read.map(readRow), do: b.do.map(todoRow), ...(b.archived && { archived: b.archived }), hash: hashOf(text),
     chapters: b.chapters.map(({ extra: _, ...c }) => ({ ...c, read: c.read.map(readRow), do: c.do.map(todoRow), concepts: c.concepts.map(({ id: cid, done }) => {
       const r = found.get(cid), copy = copies.get(cid)
-      return { id: cid, title: r?.title ?? planTitle(cid), checked: r?.checked ?? 'none', missing: !r, done, ...(r?.unfinished.includes(EMPTY_NOTE) && { empty: true as const }), ...(r?.studyNote && { studying: true as const }), ...(r && copy && { copy }) }
+      return { id: cid, title: r?.title ?? planTitle(cid, spelling), checked: r?.checked ?? 'none', missing: !r, done, ...(r?.unfinished.includes(EMPTY_NOTE) && { empty: true as const }), ...(r?.studyNote && { studying: true as const }), ...(r && copy && { copy }) }
     }) })),
     ...(loose.length && { loose }),
   }

@@ -37,7 +37,7 @@ beforeAll(async () => {
   task()
   a = buildApp({ configDir: path.join(tmp, 'config-meaning'), agentRunner: runner, agentCommits: false })
   R = `/api/researches/${(await a.inject({ method: 'POST', url: '/api/researches', payload: { path: proj } })).json().id}`
-  await a.inject({ method: 'PUT', url: '/api/plugins/verification', payload: { installed: true } })
+  await a.inject({ method: 'PUT', url: '/api/plugins/verification', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })
 })
 afterAll(() => a.close())
 

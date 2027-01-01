@@ -11,8 +11,9 @@ import { changedMeanwhile } from './fileChanges.js'
 import { hashOf } from './fsutil.js'
 import { t } from './i18n.js'
 import { newConceptMdId } from './libraryNotes.js'
-import { addStudyConcept, openStudy, planTitle, renameStudyConcept, studyPlans, tickStudyConcept } from './study.js'
+import { addStudyConcept, openStudy, renameStudyConcept, studyPlans, tickStudyConcept } from './study.js'
 import { createStudyCopy, originalPlace } from './studyCopy.js'
+import { planTitle, spellingOf } from './studyTitle.js'
 import { readSubjects, validateSubjects } from './subjects.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 
@@ -60,7 +61,7 @@ export function createStudyNote(lib: string | undefined, index: ConceptIndex | n
     renameStudyConcept(root, study, concept, copy.id)
     return { id: copy.id }
   }
-  const title = planTitle(concept), same = index && nameOwner(index, title)
+  const title = planTitle(concept, spellingOf(b.chapters)), same = index && nameOwner(index, title)
   if (same) {
     renameStudyConcept(root, study, concept, same.id)
     return { id: same.id, existed: true }

@@ -189,6 +189,10 @@ button.ph-line:active { background: var(--bg-hover); }
  * 본문줄의 제목은 굵게, 글은 세 줄까지. 프로젝트 이름은 하단줄의 알약 */
 .ph-card .kcard-body > .kcard-title { font-weight: var(--fw-strong); overflow-wrap: anywhere; }
 .ph-body { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.45; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* 「ㄴ 답하기」 (2027-01-01): 선이 입력란의 왼쪽 테두리에 닿는다. 하단줄 오른쪽 끝의 「앱 문서에서 보기 ›」 앞에는 가운뎃점을 두지 않는다 */
+.ph-chat-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcard-thread > .ph-reply::before { width: var(--sp-4); height: 20px; }
+.ph-card .kcard-bot > .sp::before, .ph-card .kcard-bot > .ph-where::before { content: none; }
 .ph-project > .tag { margin-right: 0; }
 /* 프로젝트 알약 앞의 색 띠: 레일 머리글자와 같은 프로젝트 색 (12/1 사용자 답, 옛 칩의 왼쪽 색 줄) */
 .ph-pc { flex: none; width: 3px; height: 10px; background: var(--pc); }

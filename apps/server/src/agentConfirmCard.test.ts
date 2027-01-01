@@ -75,6 +75,7 @@ describe('확정 카드', () => {
     expect(() => s.answer(first.card, 'confirm')).toThrow('이미 답했거나')
     expect(s.pushed()).toBe(''); expect(s.wrote).toEqual([])
     expect(s.chats.list('alpha').find((c) => c.id === s.id)).toMatchObject({ asks: true, waiting: { text: '확정할까요? · tools · work' } })
+    expect(s.chats.list('alpha').find((c) => c.id === s.id)?.byText).toBeUndefined() // 글이 아니라 카드에서 답한다
   })
   it('C2 확정은 합치고 결과를 대화에 한 번 전한다', async () => {
     const s = await setup(), { card } = await s.ask()

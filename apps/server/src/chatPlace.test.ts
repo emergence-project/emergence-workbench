@@ -262,6 +262,36 @@ describe('대화를 서버에서', () => {
     await app.close()
   }, 30_000)
 
+  it('?at=server를 붙인 설정은 카드가 읽고 저장하는 길만, 화면의 것만 서버로 넘긴다. 키 · 로그인 · 계정 고르기는 넘기지 않는다 (명세 139)', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac mini', url: 'https://studio.example.ts.net' })
+    const calls: string[] = []
+    const fake: typeof fetch = async (input, init) => { calls.push(`${init?.method} ${new URL(String(input)).pathname}`); return new Response('{"from":"server"}', { status: 200, headers: { 'content-type': 'application/json' } }) }
+    const app = buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const go = (method: 'GET' | 'PUT' | 'POST', url: string, headers: Record<string, string>) => app.inject({ method, url: `${url}?at=server`, headers, ...(method !== 'GET' && { payload: { ui: { theme: 'dark' }, provider: null } }) })
+    const agent = { 'x-rw-agent': 'codex' }, screen = { 'x-rw-screen': '1' }
+    const reads = ['/api/settings', '/api/settings/agents', '/api/settings/sync', '/api/settings/ai-key', '/api/settings/codex', '/api/multi-device']
+    const saves = ['/api/settings', '/api/settings/agents', '/api/settings/sync', '/api/settings/ai-key/use', '/api/multi-device']
+    for (const url of reads) expect((await go('GET', url, agent)).statusCode, url).toBe(403)
+    for (const url of saves) for (const h of [{}, agent, { ...agent, ...screen }]) expect((await go('PUT', url, h)).statusCode, url).toBe(403)
+    expect(calls).toEqual([])
+    for (const url of reads) expect((await go('GET', url, {})).json(), url).toEqual({ from: 'server' })
+    for (const url of saves) expect((await go('PUT', url, screen)).json(), url).toEqual({ from: 'server' })
+    const passed = [...reads.map((x) => `GET ${x}`), ...saves.map((x) => `PUT ${x}`)]
+    expect(calls).toEqual(passed)
+    // 이 컴퓨터의 값은 그대로다
+    expect((await app.inject({ method: 'GET', url: '/api/settings' })).json().ui.theme).toBe('system')
+    for (const [m, url] of [['PUT', '/api/settings/ai-key'], ['POST', '/api/settings/codex/login'], ['GET', '/api/settings/common-rules']] as const) await go(m, url, screen)
+    expect(calls).toEqual(passed)
+    // 계정을 고르는 길은 그 라우트가 돈이 드는지 본 뒤 스스로 넘긴다: 먼저 서버의 계정을 읽는다
+    await go('POST', '/api/claude-accounts/roles', screen)
+    expect(calls[passed.length]).toBe('GET /api/claude-accounts')
+    fs.rmSync(path.join(backup, '_settings/server.yaml'))
+    expect((await go('PUT', '/api/settings', screen)).statusCode).toBe(409)
+    expect((await app.inject({ method: 'GET', url: '/api/settings' })).json().ui.theme).toBe('system')
+    await app.close()
+  }, 30_000)
+
   it('이 맥에서 도는 대화 하나를 읽어도 「이 맥」(local)이 적힌다 (12/30)', async () => {
     const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
     writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
@@ -564,12 +594,12 @@ describe('대화를 서버에서', () => {
     const got = (await app.inject({ method: 'GET', url: '/api/settings/agents' })).json()
     expect(got).toMatchObject({ feedback: 'instant', minutes: 60, place: { server: 'Mac Studio' } })
     expect(calls[0]).toMatchObject({ method: 'GET', url: 'https://studio.example.ts.net/api/settings/agents', key: secret })
-    const saved = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { feedback: 'manual', review: 'edits' } })).json()
+    const saved = (await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { feedback: 'manual', review: 'edits' } })).json()
     expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: { feedback: 'manual' } })
     expect(saved).toMatchObject({ feedback: 'manual', review: 'edits', place: { server: 'Mac Studio' } })
     // 제안 검수의 반복주기와 수면시간도 서버의 값: 서버만 저절로 연다 (12/28)
     const plan = { screenEvery: 8, sleepFrom: '23:00', sleepTo: '07:00' }
-    const screening = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: plan })).json()
+    const screening = (await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: plan })).json()
     expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: plan })
     expect(screening).toMatchObject({ ...plan, place: { server: 'Mac Studio' } })
     // 서버에서 온 요청(기기 열쇠)은 이 컴퓨터의 값으로 답한다
@@ -598,20 +628,20 @@ describe('대화를 서버에서', () => {
     expect(s.per['claude-code'].trust).toBe('auto')
     expect(s.place.theirs).toMatchObject({ per: { 'claude-code': { trust: 'ask' } }, review: 'off' })
     // 맞추지 않은 맥의 자동 검토는 이 맥에 둔다
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { review: 'edits' } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { review: 'edits' } })
     expect(calls.filter((c) => c.method === 'PUT')).toEqual([])
     // 「이 맥 값을 서버에」: 맞춤을 켜며 보낸 per · review가 서버로 간다
-    s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'on', review: 'edits', per: { 'claude-code': { trust: 'auto', role: 'write', auto: null } } } })).json()
+    s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { sync: 'on', review: 'edits', per: { 'claude-code': { trust: 'auto', role: 'write', auto: null } } } })).json()
     expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: { review: 'edits', per: { 'claude-code': { trust: 'auto' } } } })
     expect((calls.at(-2)!.body as object)).not.toHaveProperty('sync')
     expect(s).toMatchObject({ sync: 'on', review: 'edits', per: { 'claude-code': { trust: 'auto' } } })
     // 맞춘 뒤: 서버에서 바뀐 값이 보이고, 고치면 서버에 적힌다
     server = { ...server, per: { 'claude-code': { trust: 'plan', role: 'write' } } }
     expect((await get()).per['claude-code'].trust).toBe('plan')
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { per: { 'claude-code': { trust: 'ask' } } } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { per: { 'claude-code': { trust: 'ask' } } } })
     expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: { per: { 'claude-code': { trust: 'ask' } } } })
     // 따로 두기: 이 맥 값으로 돌아간다 (서버 값은 theirs로만). 맞춘 동안 이 맥 설정도 서버 값으로 맞춰 두었으므로 마지막 서버 값에서 시작한다 (12/1 재검토)
-    s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'off' } })).json()
+    s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { sync: 'off' } })).json()
     expect(s.sync).toBe('off')
     expect(s.per['claude-code'].trust).toBe('ask')
     expect(s.place.theirs.per['claude-code'].trust).toBe('ask')
@@ -627,10 +657,10 @@ describe('대화를 서버에서', () => {
     const fake: typeof fetch = async () => { if (down) throw new Error('연결 거부'); return new Response(JSON.stringify(server), { status: 200, headers: { 'content-type': 'application/json' } }) }
     const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
     // 이 맥 값: 프로젝트 대화는 묻기, 그리고 서버와 맞춤을 켠다
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'off', kinds: { project: { trust: 'ask' } } } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { sync: 'off', kinds: { project: { trust: 'ask' } } } })
     const mine = async () => (await app.inject({ method: 'GET', url: '/api/settings/agents', headers: { 'x-rw-device-key': 'k' } })).json()
     expect((await mine()).kinds.project).toEqual({ trust: 'ask' })
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'on' } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { sync: 'on' } })
     expect((await mine()).kinds.project).toEqual({ trust: 'auto' })
     // 서버에서 바뀐 값: GET 하면 이 맥 설정도 따라 바뀐다 (서버가 비운 자동 허용 · 모델도 이 맥에서 지운다)
     server.kinds = { base: { trust: 'edit' }, project: { trust: 'ask' }, app: { model: 'sonnet' } }
@@ -685,17 +715,17 @@ describe('대화를 서버에서', () => {
     expect(s.place.theirs.kinds.base).toEqual({ trust: 'ask' })
     expect(s.isolation).toMatchObject({ kinds: { app: 'off', central: 'on', project: 'on', sub: 'follow' } })
     // 맞추지 않았으면 이 맥에 둔다
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { project: { trust: 'ask' } } } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { kinds: { project: { trust: 'ask' } } } })
     expect(puts).toEqual([])
     expect((await get()).kinds.project).toEqual({ trust: 'ask' })
     // 맞춘 뒤: 서버에 적힌다
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'on' } })
-    s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { app: { model: 'sonnet' } } } })).json()
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { sync: 'on' } })
+    s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { kinds: { app: { model: 'sonnet' } } } })).json()
     expect(puts.at(-1)).toEqual({ kinds: { app: { model: 'sonnet' } } })
     expect(s.kinds.app).toEqual({ model: 'sonnet' })
     // 서버와 계약 번호가 다르면 서버 문지기의 409를 그대로 (저장된 것처럼 보이지 않게)
     refuse = '요청을 보낸 컴퓨터의 앱이 서버보다 옛 버전이라 읽기만 합니다'
-    const r = await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { app: { model: 'haiku' } } } })
+    const r = await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { kinds: { app: { model: 'haiku' } } } })
     expect(r.statusCode).toBe(409)
     expect(r.json().error).toBe(refuse)
     await app.close()
@@ -743,7 +773,7 @@ describe('대화를 서버에서', () => {
     const got = (await app.inject({ method: 'GET', url: '/api/settings/agents' })).json()
     expect(got.place.server).toBe('studio')
     expect(got.place.error).toContain('연결 거부')
-    const r = await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { feedback: 'instant' } })
+    const r = await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { feedback: 'instant' } })
     expect(r.statusCode).toBe(503)
     expect((await app.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key: 'a' } })).statusCode).toBe(503)
     await app.close()

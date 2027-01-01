@@ -44,7 +44,7 @@ beforeEach(async () => {
   a = buildApp({ configDir, agentRunner: runner, agentCommits: false }); apps.push(a)
   const add = async (p: string) => (await a.inject({ method: 'POST', url: '/api/researches', payload: { path: p } })).json().id as string
   rid = await add(proj); R = `/api/researches/${rid}`; codeRid = await add(code)
-  await a.inject({ method: 'PUT', url: '/api/plugins/verification', payload: { installed: true } })
+  await a.inject({ method: 'PUT', url: '/api/plugins/verification', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })
 })
 afterAll(() => Promise.all(apps.map((x) => x.close())))
 
