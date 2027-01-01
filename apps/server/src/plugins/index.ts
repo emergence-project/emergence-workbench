@@ -22,6 +22,7 @@ import { t } from '../i18n.js'
 import { CENTRAL_REPORTER } from '@rw/core/contract/proposals'
 import { flowPlugin } from './flow/index.js'
 import { proposalsPlugin } from './proposals/index.js'
+import { dictationPlugin } from './dictation/index.js'
 import { verificationPlugin } from './verification/index.js'
 
 export type McpReply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -52,6 +53,8 @@ export interface ChangeCheckPart {
 export interface ServerPlugin {
   manifest: PluginManifest
   /** API. 늘 등록하고, 제거돼 있으면 앞의 문이 404로 막는다(다시 시작 없이 켜고 끈다) */
+  /** Local installation and availability only, including before first activation. */
+  setupRoutes?: (app: FastifyInstance, ctx: RouteContext) => void
   routes?: (app: FastifyInstance, ctx: RouteContext) => void
   /** MCP 도구와 연결할 때 주는 안내 한 줄 */
   mcp?: { instructions: string; register: (server: McpServer, deps: McpDeps) => void; /** 대화가 정해진 연결에만 안내한다 (conn.id가 있을 때만 도구를 내는 플러그인) */ perChat?: true
@@ -79,7 +82,7 @@ export function connOf(o: { appChat?: string; chat?: string; central?: boolean; 
 }
 
 /** 앱에 함께 들어 있는 플러그인 */
-export const SERVER_PLUGINS: readonly ServerPlugin[] = [flowPlugin, proposalsPlugin, verificationPlugin]
+export const SERVER_PLUGINS: readonly ServerPlugin[] = [flowPlugin, proposalsPlugin, verificationPlugin, dictationPlugin]
 
 let list: readonly ServerPlugin[] = SERVER_PLUGINS
 let states: PluginStates = statesFromEnv()
@@ -111,6 +114,7 @@ export const allPlugins = (): readonly ServerPlugin[] => list
 /** 플러그인의 API를 등록한다. 제거돼 있으면 그 경로는 404 */
 export function registerPluginRoutes(app: FastifyInstance, ctx: RouteContext, plugins: readonly ServerPlugin[]): void {
   for (const p of plugins) {
+    p.setupRoutes?.(app, ctx)
     if (!p.routes) continue
     const { routes, manifest } = p
     void app.register(async (scope) => {

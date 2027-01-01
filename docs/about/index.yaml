@@ -43,6 +43,7 @@ groups:
           - ext/flow
           - ext/proposals
           - ext/verification
+          - ext/dictation
           - ext/group-room
   - name: { ko: 기능, en: Features }
     pages:
