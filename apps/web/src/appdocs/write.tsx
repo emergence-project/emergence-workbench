@@ -118,12 +118,17 @@ export function WordsBar({ c, onOpen }: { c: AppDocCheck; onOpen(): void }) {
 export const DraftBar = ({ d, onResume }: { d: DocDraft; onResume(): void }) => <Bar ui="고치다 만 글"><span>{t('고치다 만 글이 이 컴퓨터에 있습니다. 아직 저장하지 않았습니다.', 'An unfinished edit is on this computer. It is not saved yet.')}</span>
   <TextButton data-ui="이어서 고치기" onClick={onResume}>{t('이어서 수정 ›', 'Go on editing ›')}</TextButton><TextButton data-ui="버리기" onClick={() => discardDraft(d.path)}>{t('버리기', 'Discard')}</TextButton></Bar>
 
-export function ChangedBar({ sections, before, now, onCompare }: { sections: string[]; before: string | null; now: string; onCompare(c: Compare): void }) {
+/** 변경사항을 연 단추가 그 자리에서 「글로 돌아가기」가 된다 */
+export function ChangedBar({ sections, before, now, open, onCompare, onBack }: { sections: string[]; before: string | null; now: string; /** 이 줄에서 연 변경사항을 보는 중 */ open: boolean; onCompare(c: Compare): void; onBack(): void }) {
   const names = sections.join(' · ')
   return <Bar ui="승인한 뒤 바뀜"><span>{t(`승인한 뒤 바뀐 칸: ${names}. 다시 승인하기 전에는 이 부분을 만들지 않습니다.`, `Changed after approval: ${names}. This part is not built until you approve it again.`)}</span>
     {before === null && <span>{t('승인한 때의 글을 읽지 못해 무엇이 바뀌었는지 보일 수 없습니다.', 'The approved text could not be read, so the changes cannot be shown.')}</span>}
-    {before !== null && <TextButton data-ui="바뀐 곳 보기" onClick={() => onCompare({ from: before, to: now, note: t('− 줄은 승인한 때의 글이고 + 줄은 지금 글입니다.', 'Lines with − are from the approved text. Lines with + are the text now.') })}>{t('변경사항', 'Changes')}</TextButton>}</Bar>
+    {before !== null && <TextButton data-ui="바뀐 곳 보기" onClick={() => (open ? onBack() : onCompare({ from: before, to: now, note: t('− 줄은 승인한 때의 글이고 + 줄은 지금 글입니다.', 'Lines with − are from the approved text. Lines with + are the text now.') }))}>{open ? backWords() : t('변경사항', 'Changes')}</TextButton>}</Bar>
 }
+
+const backWords = () => t('글로 돌아가기', 'Back to the doc')
+/** 누른 단추 없이 열린 변경사항(승인이나 되돌리기가 듣지 않았을 때)에서 돌아가는 줄. 위의 줄과 같은 자리라 내려도 보인다 */
+export const CompareBar = ({ note, onBack }: { note: string; onBack(): void }) => <Bar ui="변경사항 알림"><span>{note}</span><TextButton data-ui="글로 돌아가기" onClick={onBack}>{backWords()}</TextButton></Bar>
 
 /** 승인한 때와 길: 「승인」 칸의 첫 줄과 마지막 고침 줄에서 읽는다 */
 export function approvalFacts(text: string, on: string | null): string {

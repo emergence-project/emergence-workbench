@@ -25,7 +25,7 @@ import { answerGroups, answerPlace, AskBoard, pickKey, pickedFrom, shownOptions,
 import { AskPage, TodoPage } from './StatusPages'
 import { posOf } from './text'
 import { docTurns, turnCount } from './turns'
-import { Changes } from './write'
+import { ChangedBar, Changes, CompareBar } from './write'
 import { writeOn } from './writes'
 
 vi.mock('react', async (load) => ({ ...await load<typeof import('react')>(), useSyncExternalStore: (_: unknown, now: () => unknown) => now() }))
@@ -306,6 +306,17 @@ describe('승인 (C33 · C40)', () => {
     expect(html).toContain('승인한 뒤 바뀐 칸: 완료 조건')
     expect(button(html, '바뀐 곳 보기')).toBeDefined()
     expect(button(html, '승인')).toBeDefined()
+  })
+  it('변경사항을 연 단추가 같은 자리에서 돌아가는 단추가 된다. 단추 없이 열린 변경사항에는 돌아가는 줄이 있다', () => {
+    const calls: string[] = []
+    const bar = (open: boolean) => ChangedBar({ sections: ['완료 조건'], before: '앞', now: '뒤', open, onCompare: () => calls.push('열기'), onBack: () => calls.push('돌아가기') })
+    const press = (open: boolean) => { for (const c of [bar(open).props.children].flat(3)) if (c?.props?.['data-ui'] === '바뀐 곳 보기') c.props.onClick() }
+    press(false); press(true)
+    expect(calls).toEqual(['열기', '돌아가기'])
+    expect(draw(bar(false))).not.toContain('글로 돌아가기')
+    expect(draw(bar(true)).match(/<button/g)).toHaveLength(1)
+    expect(draw(bar(true))).toContain('글로 돌아가기')
+    expect(button(draw(<CompareBar note="승인하지 않았습니다" onBack={() => {}} />), '글로 돌아가기')).toBeDefined()
   })
 })
 

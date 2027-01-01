@@ -594,6 +594,9 @@ export const DEFAULT_SCREENS = [
   ['docs-ask-change', '#/docs/doc/.agents%2Fspecs%2F18-row-height.md', '바꾸지 않기', '[data-ui="답 바꾸기"]'],
   ['docs-spec-answer', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '답 쓰기', '[data-ui="직접 쓰기"]'],
   ['docs-approve-again','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용'],
+  // 변경사항을 연 단추가 그 자리에서 「글로 돌아가기」가 된다 (피드백 2027-01-01 11:57). 뒤의 것은 다시 눌러 돌아온 글
+  ['docs-approved-changes', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '바뀐 곳 화면', '[data-ui="바뀐 곳 보기"]'],
+  ['docs-approved-changes-back', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용', ['[data-ui="바뀐 곳 보기"]', '[data-ui="바뀐 곳 보기"]']],
   ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '물을 대화', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="에이전트에게 묻기"]']],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
