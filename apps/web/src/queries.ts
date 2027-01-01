@@ -130,6 +130,8 @@ export const qk = {
   agentChat: (id: string) => ['agent-chats', 'one', id] as const,
   /** 긴 대화에서 잘린 앞줄. n(잘린 수)이 늘 때만 다시 받는다 */
   agentChatOlder: (id: string, n: number) => ['agent-chat-older', id, n] as const,
+  /** 대화가 만들었거나 말한 PR. seen = 글에 나온 번호: 새 번호가 나올 때 다시 받는다. 도는 대화의 알림마다 받지는 않는다 */
+  agentChatPrs: (id: string, seen: string) => ['agent-chat-prs', id, seen] as const,
   /** 지난 대화의 글에서 찾기. agent-chats 아래가 아니다: 도는 대화의 알림마다 모든 대화를 다시 뒤지지 않게 */
   agentChatFind: (q: string) => ['agent-chat-find', q] as const,
   /** 대화 작업 폴더의 시안 파일 (11/19). agent-chats 아래라 대화 알림 때 함께 다시 받는다 */

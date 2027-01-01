@@ -8,6 +8,7 @@ import { CentralState as CentralStateShape, ChatFindQuery, ChatFound as ChatFoun
 import * as C from '@rw/core/contract/devices'
 import { SHARED_CONTRACT, contractGap } from '@rw/core/contract/sharedVersion'
 import { TerminalAsk } from '@rw/core/contract/terminal'
+import { centralOnly, centralRelayed } from '../agentSettingCard.js'
 import { TICKET_PATH } from '../appKey.js'
 import { parseBody, replies } from '../contract.js'
 import { archiveStamp, inList, listAsk, type ListAsk } from '../agentChatsList.js'
@@ -55,6 +56,10 @@ const SCREEN_READ = ['/api/agent-chats/find', '/api/agent-chats/:id/older']
 const PICKS = /^\/api\/(?:agent-chats(?:\/[^/]+\/settings)?|agent-central\/messages|agent-work\/specs\/take)$/
 /** 돈이 드는 계정 카드의 답 (명세 140)과 클라우드 카드의 답 (명세 154): 위와 같이 화면의 요청만 넘긴다. 표시 없는 요청도 여기서 거절한다 */
 const PICK_CARD = /^\/api\/agent-chats\/[^/]+\/(?:account|cloud)-card$/
+/** 설정 제안 카드의 답 (명세 139)도 같다: 받는 서버는 기기 열쇠만 보고 사용자의 답으로 믿는다 */
+const SETTING_CARD = /^\/api\/agent-chats\/[^/]+\/setting-card$/
+/** 중앙의 설정 제안과 그 목록 (명세 139): 중앙 대화의 도구인지는 그 대화가 도는 이 컴퓨터만 안다. 여기서 확인하고, 확인했다는 표시를 붙여 넘긴다 */
+const SETTING_ASK = /^\/api\/agent-central\/settings?$/
 const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('cloud' in b && b.cloud !== undefined) || ('start' in b && picks(b.start)))
 
 export const isChatPath = (url: string): boolean => {
@@ -199,11 +204,14 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     if (HERE_LISTS.includes(pathOnly) && new URL(req.url, 'http://x').searchParams.get('here') === '1') return
     // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터로: 이 컴퓨터의 대화이거나 「이 맥」을 고른 새 대화면 여기서 받는다
     if (pathOnly === '/api/agent-chats/files' || pathOnly === '/api/agent-chats/files/crop') { const q = new URL(req.url, 'http://x').searchParams; if (q.get('here') === '1' || local?.has(q.get('chat') ?? '')) return }
+    const asksSetting = hits(SETTING_ASK)
+    if (asksSetting) centralOnly(req.headers)
+    if (hits(SETTING_CARD) && !fromScreen(req)) return reply.status(403).send({ error: t('설정 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a settings card, on the card in that conversation') })
     if ((hits(PICK_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정과 클라우드는 사용자가 화면에서만 고릅니다', 'Only you can pick the account or the cloud of a conversation, on the screen') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()
     if (g) return reply.status(409).send({ error: readOnlyNote(g, 'here', cfg.label ?? cfg.machine) })
-    const headers: Record<string, string> = { [DEVICE_KEY_HEADER]: cfg.secret, ...contractHeader() }
+    const headers: Record<string, string> = { [DEVICE_KEY_HEADER]: cfg.secret, ...contractHeader(), ...(asksSetting && centralRelayed()) }
     for (const h of PASS_HEADERS) { const v = req.headers[h]; if (typeof v === 'string') headers[h] = v }
     const body = req.method === 'GET' || req.method === 'HEAD' || req.body === undefined ? undefined
       : Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : typeof req.body === 'string' ? req.body : JSON.stringify(req.body)

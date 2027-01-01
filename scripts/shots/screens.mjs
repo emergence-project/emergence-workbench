@@ -305,6 +305,8 @@ export const DEFAULT_SCREENS = [
   ['agent-output-big', '#/agent/{done}', '크게 보기 본문', '[data-ui="대화 작업물"] [data-ui="작업물 카드"]'],
   // 레일의 링크 칸 (12/28): 고친 노트와 건넨 작업물. 그 노트의 링크 칸에는 거꾸로 이 대화가 있다
   ['agent-output-links', '#/agent/{done}', '관련 작업물', '링크 칸 버튼'],
+  // 앱을 고치는 대화의 링크 칸 「PR」 (2027-01-01 시안 pr-links-f): 만든 것과 말한 것, 「ㄴ」으로 이은 명세, 제목을 모르는 번호 (PR 목록은 shots.mjs가 끼운다)
+  ['agent-pr-links', '#/agent/{appchat}', '관련 PR', ['링크 칸 버튼', 'PR 링크 보기']],
   // 레일의 기록 칸 (12/28): 기록의 질문에서 시작한 대화가 남긴 기록(내 차례 먼저)과 맡은 기록. 맡은 기록은 펼쳐 이전 댓글 접기를, 대화에는 「기록에서」를 보인다 (shots.mjs가 기록을 넣고 지운다)
   ['agent-records', '#/agent/{recordchat}', '이전 댓글 더 보기', ['기록 칸 버튼', '[data-ui="맡은 기록"] [data-ui="기록 펼치기"]']],
   ['note-related-chats', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '관련 대화', '[data-ui="오른쪽 레일"] button[data-mode="links"]'],
@@ -371,6 +373,12 @@ export const DEFAULT_SCREENS = [
   ['agent-task-short', '#/agent/{done}', '제안한 작업'],
   ['agent-task-edit', '#/agent/{done}', '작업 칸의 물음', ['작업 물음에 답하기']],
   ['agent-task-done', '#/agent/{done}', '작업 제안 카드'],
+  // 설정 제안 카드 (명세 139): 승인 · 돈이 들 수 있는 계정(설정 열기만) · 제안한 뒤 바뀜 · 화면만 여는 설정 · 답한 뒤의 줄 (shots.mjs)
+  ['agent-setting-card', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-cost', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-moved', '#/agent/{done}', '설정 카드 경고', ['설정 승인 버튼']],
+  ['agent-setting-screen', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-done', '#/agent/{done}', '설정 제안 카드'],
   // 에이전트가 옮긴 노트의 줄 (12/28): 바뀐 노트를 펼친 줄과 되돌린 줄 (shots.mjs)
   ['agent-moved', '#/agent/{done}', '옮긴 노트', ['옮기며 바뀐 노트']],
   // 에이전트가 부품으로 조립한 카드 (명세 176): 글 · 작업물의 그림 (shots.mjs)
