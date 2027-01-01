@@ -1,4 +1,4 @@
-import { parseBlock, updateBlockMeta, type LatexTemplate, type WidgetPlace } from '@rw/core'
+import { LIBRARY_RID, parseBlock, updateBlockMeta, type LatexTemplate, type WidgetPlace } from '@rw/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type CompileResult, knowledgeApi, latexApi, topicKey, type KnowledgeTopic, type LibraryInfo, type LibraryKind } from './api'
 import { useQuery } from '@tanstack/react-query'
@@ -16,6 +16,7 @@ import { go } from './router'
 import { Icon } from './icons'
 import { reread, useAutosave } from './autosave'
 import { DraftOffer } from './DraftOffer'
+import { useSaverMerge } from './textMerge'
 import { shown, t } from './i18n'
 import { store, str } from './store'
 import { NoLibraryActions } from './LibraryLink'
@@ -26,6 +27,7 @@ import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
 import { TexMissingAsk } from './texStatus'
 import { Banner } from './parts/Banner'
+import { ConflictBanner } from './parts/ConflictBanner'
 import { PaneHead } from './parts/PageHead'
 /** 저장하고 이만큼 더 손을 멈추면 PDF를 다시 만든다 */
 const COMPILE_AFTER_MS = 1500
@@ -113,6 +115,8 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
     },
     onError: (e) => setNotice(e.message),
   })
+  const merge = useSaverMerge(saver, state, { rid: LIBRARY_RID, path: `${kind === 'concept' ? 'concepts' : 'papers'}/${id}.tex`, title: note?.title ?? id, chip: { kind },
+    read: () => api.readLibraryNote(kind, id).then((d) => ({ text: d.content, hash: d.hash })), show: (text) => editor.current?.replaceContent(text) })
   /** 「파일 다시 읽기」: 고친 것을 버린다 */
   const reload = () => reread(saver, () => api.readLibraryNote(kind, id), (d) => {
     saver.load(d.content, d.hash)
@@ -145,10 +149,7 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
             ? <Button onClick={() => void setStatus('draft')}>{t('확인 전으로 되돌리기', 'Mark not reviewed')}</Button>
             : <Button onClick={() => void setStatus('reviewed')} title={t('사용자가 내용을 검토했을 때만', 'Only when you have reviewed the content')}>{t('확인함으로 표시', 'Mark reviewed')}</Button>}
         </PaneHead>
-        {state === 'conflict' && (
-          <Banner danger>{t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
-            <span className="sp" /><Button onClick={() => void reload()}>{t('파일 다시 읽기', 'Reload file')}</Button></Banner>
-        )}
+        {state === 'conflict' && <ConflictBanner c={{ merge, text: () => saver.text, reload: () => void reload() }} />}
         <DraftOffer saver={saver} onRestore={(d) => { saver.restore(d); editor.current?.replaceContent(d.text) }} />
         {notice && <Banner onClose={() => setNotice(null)}>{notice}</Banner>}
         <div className="lib-meta" data-ui="쓰는 곳">

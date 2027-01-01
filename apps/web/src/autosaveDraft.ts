@@ -8,6 +8,8 @@ export interface Draft {
   text: string
   /** 이 글이 바탕으로 한 파일의 hash */
   hash: string
+  /** 그 파일의 글: 충돌을 병합할 때 무엇을 고쳤는지 안다. 옛 초안이나 자리가 모자란 초안에는 없다 */
+  base?: string
   /** 적은 때 */
   at: number
 }
@@ -35,7 +37,7 @@ function readDraft(id: string): Draft | undefined {
   const inMemory = memory.get(id)
   if (inMemory) return inMemory
   const v = store.get(keyOf(id), null, obj)
-  return typeof v?.text === 'string' && typeof v.hash === 'string' && typeof v.at === 'number' ? { id, text: v.text, hash: v.hash, at: v.at } : undefined
+  return typeof v?.text === 'string' && typeof v.hash === 'string' && typeof v.at === 'number' ? { id, text: v.text, hash: v.hash, at: v.at, ...(typeof v.base === 'string' && { base: v.base }) } : undefined
 }
 
 /** 이 문서를 고치다 저장하지 못하고 남은 초안. 여럿이면 가장 새것 (그것을 되살리거나 버리면 다음 것) */
@@ -66,10 +68,11 @@ export class DraftSlot {
   /** 편집기가 내려갔다: 남은 초안은 이제 다시 연 화면이 되살릴 수 있다 */
   release(): void { held.delete(this.id); changed() }
 
-  put(text: string, hash: string): void {
-    const draft = { text, hash, at: Date.now() }
+  put(text: string, hash: string, base?: string): void {
+    const bare = { text, hash, at: Date.now() }, draft = { ...bare, ...(base !== undefined && { base }) }
     this.used = true
-    if (store.trySet(keyOf(this.id), draft)) { memory.delete(this.id); return }
+    // 둘 다 적을 자리가 없으면 사용자가 적은 글만이라도 남긴다
+    if (store.trySet(keyOf(this.id), draft) || (base !== undefined && store.trySet(keyOf(this.id), bare))) { memory.delete(this.id); return }
     // 전에 적은 옛 글이 브라우저에 있으면 둔다: 창이 꺼져도 그만큼은 남는다. 이 창에서는 메모리의 새 글이 먼저다
     memory.set(this.id, { id: this.id, ...draft })
   }

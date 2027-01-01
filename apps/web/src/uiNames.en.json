@@ -3281,6 +3281,7 @@
   "지금 메모": "Current memo",
   "병합 편집기": "Merge editor",
   "병합 비교": "Merge compare pane",
+  "비교해서 병합": "Compare and merge",
   "병합 비교 머리줄": "Merge compare head row",
   "병합 변경": "Merge change",
   "병합 반영": "Include in the merge",

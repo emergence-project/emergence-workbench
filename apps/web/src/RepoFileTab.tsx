@@ -14,6 +14,7 @@ import { WebPage } from './WebPage'
 import type { RepoFile } from './api'
 import { Empty } from './parts/Empty'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { ConflictBanner } from './parts/ConflictBanner'
 import { PaneHead } from './parts/PageHead'
 
 /**
@@ -23,7 +24,7 @@ import { PaneHead } from './parts/PageHead'
  * 경로를 연 기록을 알면 "기록의 경로를 새 자리로 고치기"로 기록 글의 옛 경로를 새 경로로 바꾼다.
  */
 export function RepoFileTab({ rid, path }: { rid: string; path: string }) {
-  const { data, error, draft, failed, busy, round, dirty, start, change, save, drop } = useFileEdit(rid, path)
+  const { data, error, draft, failed, busy, round, dirty, start, change, save, drop, openMerge } = useFileEdit(rid, path)
   const [fixed, setFixed] = useState(false)
   const from = openedFrom(rid, path)
   const rapi = api.research(rid)
@@ -57,10 +58,8 @@ export function RepoFileTab({ rid, path }: { rid: string; path: string }) {
           {data.hash !== undefined && <IconButton data-ui="파일 고치기" disabled={busy} title={t('수정 — 이 파일을 여기서 고칩니다', 'Edit this file here')} aria-label={t('수정', 'Edit')} onClick={() => void start()}>{Icon.pencil}</IconButton>}
         </>}
       </PaneHead>
-      {draft && failed && <div className="file-notice" role="alert" data-ui="파일 저장 알림">
-        <span>{failed.stale ? t('그새 파일이 바뀌어 저장하지 않았습니다. 다시 읽으면 여기 쓴 글은 사라지니, 필요하면 먼저 복사하세요.', 'Not saved: the file changed in the meantime. Reloading discards what you wrote here, so copy it first if you need it.') : failed.why}</span>
-        {failed.stale && <TextButton onClick={() => void start()}>{t('다시 읽기', 'Reload')}</TextButton>}
-      </div>}
+      {draft && failed && (failed.stale ? <ConflictBanner ui="파일 저장 알림" c={{ merge: openMerge, text: () => draft.text, reload: () => void start() }} />
+        : <div className="file-notice" role="alert" data-ui="파일 저장 알림"><span>{failed.why}</span></div>)}
       {data.status === 'moved' && <div className="file-notice" data-ui="옮긴 파일 알림">
         <span>{when
           ? t(`기록에 적힌 자리(${data.asked})에는 없어서, git 이력에서 옮긴 곳을 찾아 열었습니다 (${when} 옮김).`, `Not at the path in the record (${data.asked}); opened where git history moved it (moved ${when}).`)
