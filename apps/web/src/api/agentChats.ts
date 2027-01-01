@@ -12,7 +12,7 @@ import type { CloudCardBody, CloudChoices, CloudSend } from '@rw/core/contract/a
 export type { CloudCardBody, CloudChoice, CloudKind, CloudSend } from '@rw/core/contract/agentCloud'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
-import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatFileHave, ChatFileUp, ChatFound, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOlder, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
+import type { ClaudeUpdated, AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatFileHave, ChatFileUp, ChatFound, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOlder, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
 export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, ContextKey, ContextPart, ContextEntry, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
 import type { ChatPrs } from '@rw/core/contract/chatPrs'
@@ -58,6 +58,8 @@ export const agentChatsApi = {
   extras: (rid: string, agent: string, here = false) => req(`${base}/extras?rid=${enc(rid)}&agent=${enc(agent)}${here ? '&here=1' : ''}`).then((r) => json<ChatExtras>(r)),
   /** 그 에이전트가 고를 수 있게 하는 모델 (agent가 없으면 Claude). here = 서버가 아니라 이 컴퓨터의 것 */
   models: (agent = 'claude-code', here = false) => req(`${base}/models${agent !== 'claude-code' ? `?agent=${enc(agent)}${here ? '&here=1' : ''}` : here ? '?here=1' : ''}`).then((r) => json<ChatModels>(r)).then((x) => x.models),
+  /** 「새 모델 확인」: 대화를 돌리는 Claude Code를 업데이트한다 */
+  updateModels: (here = false) => req(`${base}/models/update${here ? '?here=1' : ''}`, send('POST', {})).then((r) => json<ClaudeUpdated>(r)),
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령. here = 서버가 아니라 이 컴퓨터의 것 */
   agents: (here = false) => req(`${base}/agents${here ? '?here=1' : ''}`).then((r) => json<ChatAgents>(r)).then((x) => x.agents),
   create: (body: NewChatBody) => req(base, send('POST', body)).then(one),

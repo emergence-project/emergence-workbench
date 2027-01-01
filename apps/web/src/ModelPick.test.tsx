@@ -6,7 +6,7 @@ import { agentsForNew, readyAgent } from './AgentPick'
 import { agentTrouble, holdNew, troubleIn, troubleRoute } from './agentTrouble'
 import type { AgentKind } from './api'
 import type { Settings } from './ChatComposer'
-import { ModelMenu, ModelPick } from './ModelPick'
+import { ModelMenu, ModelPick, newModelsNote } from './ModelPick'
 import { qk } from './queries'
 
 type Kind = { id: AgentKind; name: string; installed: boolean; login?: boolean; existingOnly?: boolean }
@@ -67,6 +67,14 @@ describe('단은 왼쪽에서 고른 것을 따른다', () => {
     expect(draw({ models })).toContain('이전 버전 2')
     expect(rows(draw({ models, settings: { model: 'claude-opus-5' } }), '모델')).toEqual(['Opus 5.6', 'Haiku 5.5', '✓Opus 5'])
     expect(draw()).not.toContain('이전 버전')
+  })
+  it('「새 모델 확인」은 Claude에만 있고, 결과를 한 줄로 알린다', () => {
+    expect(draw()).toContain('data-ui="새 모델 확인"')
+    expect(draw({ settings: { agent: 'codex', model: 'gpt-6-astra/high' } })).not.toContain('새 모델 확인')
+    expect(newModelsNote({ state: 'done', version: '2.1.358', changed: false })).toBe('최신입니다 (Claude Code 2.1.358)')
+    expect(newModelsNote({ state: 'done', version: '2.1.358', changed: true })).toContain('2.1.358로 업데이트했습니다')
+    expect(newModelsNote({ state: 'app', version: '2.1.291', changed: false })).toContain('앱을 업데이트하면')
+    expect(newModelsNote({ state: 'running', changed: false })).toContain('받는 중')
   })
   it('전에 버전으로 고른 모델이 지금 최신이면 최신 줄에 체크가 있다', () => {
     const models = { 'claude-code': [{ value: 'fable', name: 'Fable 5.2', desc: '', resolved: 'claude-fable-5-2', efforts: ['low', 'max'] }] }

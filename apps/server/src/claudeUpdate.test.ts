@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { claudeRevision } from './ask.js'
-import { updateClaudeCode } from './claudeUpdate.js'
+import { checkNewModels, updateClaudeCode } from './claudeUpdate.js'
 
 let home: string
 const run = vi.fn(async () => {})
@@ -45,6 +45,29 @@ describe('Claude Code를 최신으로', () => {
     install()
     fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ autoUpdates: false, autoUpdatesProtectedForNative: true }))
     expect(await go()).toBe(true)
+  })
+  it('「새 모델 확인」을 누르면 저절로 업데이트를 껐어도 돌리고 바뀐 버전을 알린다', async () => {
+    install()
+    const seen = ['2.1.291', '2.1.358']
+    expect(await checkNewModels({ home, env: { DISABLE_AUTOUPDATER: '1' }, run, version: () => seen.shift() })).toEqual({ state: 'done', version: '2.1.358', changed: true })
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+  it('공식 설치가 없으면 앱에 든 것을 쓴다고 알리고, 실패는 던진다', async () => {
+    const version = () => '2.1.358'
+    expect(await checkNewModels({ home, env: {}, run, version })).toEqual({ state: 'app', version: '2.1.358', changed: false })
+    install()
+    run.mockRejectedValue(new Error('offline'))
+    await expect(checkNewModels({ home, env: {}, run, version })).rejects.toThrow('offline')
+  })
+  it('오래 걸리면 받는 중이라고 먼저 답하고, 그동안 다시 눌러도 하나만 돈다', async () => {
+    install()
+    let finish!: () => void
+    run.mockImplementation(() => new Promise<void>((r) => { finish = r }))
+    const press = () => checkNewModels({ home, env: {}, run, version: () => '2.1.291', wait: 5 })
+    expect((await press()).state).toBe('running')
+    expect((await press()).state).toBe('running')
+    expect(run).toHaveBeenCalledTimes(1)
+    finish()
   })
   it('실패하면 던지고 모델 목록은 그대로 둔다', async () => {
     install()

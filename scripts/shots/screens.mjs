@@ -829,6 +829,8 @@ export const DEFAULT_SCREENS = [
   ['settings-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', ['네트워크 줄']],
   ['settings-env-tools', '#/settings/agents/environments/project', '도구 창', ['도구 줄']],
   ['settings-env-nowalls', '#/settings/agents/environments/app', '격리 없는 환경'],
+  // 새 모델 확인 (1/1 피드백): 모델 단에서 누른 뒤의 결과 한 줄. agent-account와 주소가 같아 붙여 두면 열린 메뉴가 남아 닫힌다: 사이에 다른 주소를 둔다
+  ['agent-new-models', '#/agent/{done}', '모델 고르기 항목', ['모델 고르기', '새 모델 확인']],
   // 프로젝트에서 연 개념노트 옆의 에이전트 칸은 그 프로젝트의 대화 (12/26)
   ['concept-agent', '#/r/{rid}/c/planar-graph', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정

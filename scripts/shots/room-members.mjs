@@ -98,9 +98,9 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === name) {
 
     // 방장의 모델 = 입력란의 모델
     await model('Claude').click()
-    await menu.getByRole('group', { name: '모델', exact: true }).getByRole('menuitemradio', { name: 'Sonnet 5.5' }).click()
-    await eventually(async () => (await page.locator('[data-ui="에이전트 입력란"] [data-ui="모델 고르기"]').first().innerText()).includes('Sonnet 5.5'), 'The input does not follow the model of the host')
-    assert((await model('Claude').innerText()).includes('Sonnet 5.5'), 'The host row does not show its new model')
+    await menu.getByRole('group', { name: '모델', exact: true }).getByRole('menuitemradio', { name: 'Sonnet 5.6' }).click()
+    await eventually(async () => (await page.locator('[data-ui="에이전트 입력란"] [data-ui="모델 고르기"]').first().innerText()).includes('Sonnet 5.6'), 'The input does not follow the model of the host')
+    assert((await model('Claude').innerText()).includes('Sonnet 5.6'), 'The host row does not show its new model')
     await page.keyboard.press('Escape')
     await menu.waitFor({ state: 'detached' })
 
