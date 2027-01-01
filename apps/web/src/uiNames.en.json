@@ -2265,6 +2265,7 @@
   "설명 없는 커밋": "Commits without a description",
   "확정 버튼": "Confirm button",
   "PR까지만 버튼": "Pull request only button",
+  "브랜치만 올리기 버튼": "Push only the branch button",
   "확정하지 않기 버튼": "Do not confirm button",
   "확정 카드의 PR 열기": "Open the confirm card's pull request",
   "프로젝트 정보 카드": "Project info card",
