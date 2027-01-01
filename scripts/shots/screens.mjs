@@ -333,8 +333,9 @@ export const DEFAULT_SCREENS = [
   ['agent-ask-heavy', '#/agent/{done}', '답할 카드'],
   // 보호 경로 카드 (12/27 시안 protected-once): 한 번 허락 옆에 PR을 합칠 때까지 그 파일을 묻지 않는 단추 (shots.mjs)
   ['agent-ask-protected', '#/agent/{done}', '답할 카드'],
-  // 확정 카드 (12/23 명세 95): 비공개 저장소(설명 없는 커밋 하나) · 공개 저장소(문장을 쳐야 켜짐) · 답한 뒤의 줄 (shots.mjs)
+  // 확정 카드 (12/23 명세 95): 비공개 저장소(설명 없는 커밋 하나) · 브랜치만 올리기(12/31, 열린 PR 있음) · 공개 저장소(문장을 쳐야 켜짐) · 답한 뒤의 줄 (shots.mjs)
   ['agent-confirm-card', '#/agent/{done}', '확정할 것'],
+  ['agent-confirm-push', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-public', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-done', '#/agent/{done}', '확정 카드'],
   // 프로젝트 정보 제안 카드 (12/23 피드백 09:12, 12/26 변경 전 | 변경 후): 바꿀 칸 · 「수정」이 연 수정 창(제안한 값) · 답한 뒤의 줄 (shots.mjs)
@@ -357,6 +358,7 @@ export const DEFAULT_SCREENS = [
   // 에이전트가 부품으로 조립한 카드 (명세 176): 글 · 작업물의 그림 (shots.mjs)
   ['agent-screen-card', '#/agent/{done}', '조립한 카드'],
   ['agent-screen-big', '#/agent/{done}', '조립한 장', ['조립한 카드 크게 보기']],
+  ['agent-screen-quiz', '#/agent/{done}', '문제'],
   // 폴더 · 사이트를 청하는 카드 (명세 138): 폴더 · 사이트 · 답한 뒤의 줄 (shots.mjs)
   ['agent-env-folder', '#/agent/{done}', '청한 폴더나 사이트'],
   ['agent-env-site', '#/agent/{done}', '청한 폴더나 사이트'],

@@ -19,7 +19,7 @@ export type ResultItem = Extract<ChatItem, { kind: 'result' }>
  * 로그 한 줄: 이어진 도구 묶음 하나(until = 다음 줄의 시각, 얼마나 일했는지), 생각 하나, 또는 앞 줄이 없는 중간 보고 하나. n은 1부터.
  * notes = 그 줄 뒤에 온 중간 보고 (끝난 차례에서 마지막 도구 앞의 에이전트 글, 12/2 시안 E 「말풍선 하나」)
  */
-export type LogEntry = { n: number; at: string; notes?: TextItem[] } & ({ kind: 'steps'; items: Step[]; until?: string } | { kind: 'think'; item: Think } | { kind: 'note' })
+export type LogEntry = { n: number; at: string; notes?: TextItem[] } & ({ kind: 'steps'; items: Step[]; until?: string } | { kind: 'think'; item: Think; /** 아직 답하지 않은 문제가 있는 차례의 생각: 정답이 들어 있을 수 있어 답한 뒤에 보인다 (명세 176) */ held?: true } | { kind: 'note' })
 /** 부품으로 조립한 카드 (명세 176): 끝난 차례에서는 그 차례의 답 말풍선 안에 든다 */
 export type ScreenItem = Extract<ChatItem, { kind: 'screen' }>
 export type EditItem = Extract<ChatItem, { kind: 'edit' }>
@@ -117,6 +117,19 @@ function stoppedTurns(items: ChatItem[], live: boolean): Map<number, Notice[]> {
   return stops
 }
 
+/** 답하지 않은 문제가 든 차례의 생각들 */
+function heldThoughts(items: ChatItem[]): Set<ChatItem> {
+  const out = new Set<ChatItem>()
+  let turn: ChatItem[] = []
+  const end = () => {
+    if (turn.some((x) => x.kind === 'screen' && x.pages.some((p) => p.quiz && p.quiz.mine === undefined))) for (const x of turn) if (x.kind === 'think') out.add(x)
+    turn = []
+  }
+  for (const x of items) { if (x.kind === 'user' && !x.queued && !x.mid) end(); turn.push(x) }
+  end()
+  return out
+}
+
 /**
  * 대화 줄을 본문(blocks)과 작업 로그(log)로 나눈다. 할 일 줄 · 기다리는 지시는 입력란 위에 따로 보이므로 둘 다에서 뺀다.
  * foldEdits(앱 고치기 대화, 12/26 사용자 결정): 끝난 차례의 고친 파일 줄을 본문에서 빼어 그 차례의 답 아래 「ㄴ 변경사항 n」 하나로 모은다.
@@ -133,6 +146,7 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
   const cut = new Set<ChatItem>([...stops.values()].flat())
   const lastEnd = Math.max(items.map((x) => x.kind).lastIndexOf('result'), ...stops.keys())
   const refused = new Set(items.flatMap((x) => (x.kind === 'blocked' && x.call ? [x.call] : [])))
+  const held = heldThoughts(items)
   let edits: EditItem[] = []
   let from = 0
   /** items[from, end)의 차례가 고친 것을 꺼낸다 */
@@ -172,7 +186,7 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
       } else if (it.kind === 'step' && inProc && lastLog?.kind === 'steps' && !lastLog.notes?.length) { lastLog.items.push(it); continue }
       else close(it.at)
       const n = log.length + 1
-      log.push(it.kind === 'step' ? { n, at: it.at, kind: 'steps', items: [it] } : it.kind === 'think' ? { n, at: it.at, kind: 'think', item: it } : it.kind === 'text' ? { n, at: it.at, kind: 'note', notes: [it] } : { n, at: it.at, kind: 'note' })
+      log.push(it.kind === 'step' ? { n, at: it.at, kind: 'steps', items: [it] } : it.kind === 'think' ? { n, at: it.at, kind: 'think', item: it, ...(held.has(it) && { held: true as const }) } : it.kind === 'text' ? { n, at: it.at, kind: 'note', notes: [it] } : { n, at: it.at, kind: 'note' })
       if (inProc) lastBlock.to = n
       else blocks.push({ kind: 'proc', from: n, to: n })
       continue
@@ -285,6 +299,8 @@ function NoteLine({ it }: { it: TextItem }) {
   )
 }
 
+const HELD = () => t('문제에 답하면 보입니다', 'Shown after you answer the questions')
+
 /** 로그 한 줄: 시각 · 번호(누르면 대화의 그 자리로) · 요약(누르면 펼침). 접힌 도구 묶음은 마지막 도구를 옅게 한 줄, 그 뒤 중간 보고 */
 export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open: boolean; onToggle(): void; hit?: boolean; onBack?(): void }) {
   const last = e.kind === 'steps' ? e.items[e.items.length - 1] : undefined
@@ -300,8 +316,8 @@ export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open:
           : e.kind === 'think' ? <TextButton sm className="ac-steps-toggle" data-ui="에이전트 생각" aria-expanded={open} onClick={onToggle}>{t('생각', 'Thinking')} {open ? '▾' : '›'}</TextButton> : null}
       </div>
       {!open && last && <div className="ac-log-hint"><ToolName tool={last.tool} /><span className="ac-sum" title={last.summary}>{last.summary}</span></div>}
-      {!open && e.kind === 'think' && <div className="ac-log-hint"><span className="ac-sum">{firstLine(e.item.text)}</span></div>}
-      {open && (e.kind === 'steps' ? <div className="ac-log-body">{e.items.map((s, i) => <StepLine key={i} s={s} />)}</div> : e.kind === 'think' ? <div className="ac-think ac-log-body"><MemoText text={e.item.text} /></div> : null)}
+      {!open && e.kind === 'think' && <div className="ac-log-hint"><span className="ac-sum">{e.held ? HELD() : firstLine(e.item.text)}</span></div>}
+      {open && (e.kind === 'steps' ? <div className="ac-log-body">{e.items.map((s, i) => <StepLine key={i} s={s} />)}</div> : e.kind === 'think' ? <div className="ac-think ac-log-body"><MemoText text={e.held ? HELD() : e.item.text} /></div> : null)}
       {e.notes?.map((x, i) => <NoteLine key={i} it={x} />)}
     </li>
   )

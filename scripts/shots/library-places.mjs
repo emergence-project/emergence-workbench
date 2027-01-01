@@ -11,7 +11,7 @@ assert(process.argv[2], 'Usage: node scripts/shots/library-places.mjs <loopback-
 const base = new URL(process.argv[2])
 assert(['http:', 'https:'].includes(base.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
 const out = path.resolve(process.argv[3] ?? 'shots/library-places')
-const cases = ['library-places-pick', 'library-places-new-cloud', 'library-places-gone', 'library-places-folders', 'library-places-fit']
+const cases = ['library-places-late', 'library-places-pick', 'library-places-new-cloud', 'library-places-gone', 'library-places-folders', 'library-places-fit']
 if (process.env.RW_TEST_CASE && !cases.includes(process.env.RW_TEST_CASE)) process.exit(0)
 await fs.mkdir(out, { recursive: true })
 const api = await request.newContext({ baseURL: base.href })
@@ -46,13 +46,24 @@ const menu = async (page) => {
   return list
 }
 
-await caseOf('library-places-pick', async (page) => {
+// 나머지(그림 수 등)를 늦게 읽어도 먼저 연 메뉴가 닫히지 않는다: 다 읽은 순간 화면을 옮겨 메뉴가 닫혔고, 느린 CI에서 아래 사례들이 때때로 실패했다 (1/1)
+await caseOf('library-places-late', async (page) => {
+  let release = () => {}
+  const held = new Promise((done) => { release = () => done(undefined) })
+  await page.route('**/api/figures/brief*', async (route) => { await held; await route.continue() })
+  await page.reload()
   const list = await menu(page)
-  const names = () => list.getByRole('menuitemradio').allInnerTexts().then((x) => x.map((s) => s.replace(/\s+/g, ' ').trim()))
-  let shown = await names()
-  // 읽기 전에 화면이 밀려 메뉴가 닫혔으면 다시 연다 (아래 new-cloud와 같다, 12/31)
-  if (!shown.length && !await list.count()) { await menu(page); shown = await names() }
-  assert.deepEqual(shown, ['iCloud Drive', 'Google Drive lab@example.com', 'Google Drive me@example.com', '이 컴퓨터'])
+  assert.equal(await ui(page, '그림 수').count(), 0, '메뉴를 연 때는 아직 다 읽지 않았다')
+  release()
+  await ui(page, '그림 수').waitFor()
+  // 화면을 옮겼다면 scroll 이벤트가 온 뒤다
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 300)))
+  assert.equal(await list.count(), 1, '다 읽은 뒤에도 메뉴가 열려 있다')
+})
+
+await caseOf('library-places-pick',async (page) => {
+  const list = await menu(page)
+  assert.deepEqual(await list.getByRole('menuitemradio').allInnerTexts().then((x) => x.map((s) => s.replace(/\s+/g, ' ').trim())), ['iCloud Drive', 'Google Drive lab@example.com', 'Google Drive me@example.com', '이 컴퓨터'])
   await list.getByRole('menuitemradio', { name: /lab@example\.com/ }).click()
   await ui(page, '논문 PDF 저장 위치 고르기').filter({ hasText: 'lab@example.com' }).waitFor()
   const now = await places()
@@ -65,9 +76,7 @@ await caseOf('library-places-pick', async (page) => {
 })
 
 await caseOf('library-places-new-cloud', async (page) => {
-  // 메뉴는 화면이 밀리면 닫힌다: 느린 CI에서 누르는 사이 닫히면 다시 연다 (12/31)
-  const add = async (timeout) => (await menu(page)).locator('[data-ui="클라우드 추가"]').click({ timeout })
-  await add(3000).catch(async (e) => { if (await ui(page, '논문 PDF 저장 위치 목록').count()) throw e; await add() })
+  await (await menu(page)).locator('[data-ui="클라우드 추가"]').click()
   const row = (name) => ui(page, '클라우드 추가 창').locator(`[data-ui-item="${name}"]`)
   assert.match(await row('iCloud Drive').innerText(), /연결됨/)
   assert.match(await row('Google Drive').innerText(), /계정 추가/)
