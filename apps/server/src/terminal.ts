@@ -105,6 +105,7 @@ export const plainOutput = (d: string): string => d.replace(ANSI, '')
 /** 터미널 하나의 최근 출력 (12/14 피드백 19:34 2단계 안 A): 에이전트가 묻지 않고 읽는다. 줄 수만 남기고 오래된 줄은 버린다 */
 export class TermLog {
   private lines: string[] = ['']
+  private cut = 0
   constructor(private readonly max = 500) {}
   add(data: string): void {
     const parts = plainOutput(data).split(/\r?\n/)
@@ -112,8 +113,12 @@ export class TermLog {
     const fix = (s: string) => s.slice(s.lastIndexOf('\r') + 1)
     this.lines[this.lines.length - 1] = fix((this.lines.at(-1) ?? '') + (parts[0] ?? ''))
     for (const p of parts.slice(1)) this.lines.push(fix(p))
-    if (this.lines.length > this.max + 1) this.lines.splice(0, this.lines.length - this.max - 1) // 끝의 쓰는 중인 줄은 세지 않는다
+    if (this.lines.length > this.max + 1) this.cut += this.lines.splice(0, this.lines.length - this.max - 1).length // 끝의 쓰는 중인 줄은 세지 않는다
   }
+  /** 지금 쓰는 줄의 번호 (버린 줄까지 세어 바뀌지 않는다) */
+  here(): number { return this.cut + this.lines.length - 1 }
+  /** 그 번호의 줄부터 지금 쓰는 줄까지. 버린 줄은 없다 */
+  since(line: number): string[] { return this.lines.slice(Math.max(0, line - this.cut)) }
   /** 끝에서 n줄 (빈 끝줄은 뺀다) */
   tail(n: number): string[] {
     const all = this.lines.at(-1) === '' ? this.lines.slice(0, -1) : this.lines
