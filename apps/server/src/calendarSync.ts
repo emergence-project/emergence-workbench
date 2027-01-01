@@ -9,6 +9,7 @@ import { WorkbenchError } from './workbench.js'
  * - 구글 드라이브의 앱 전용 공간(appDataFolder)에 달력마다 파일 하나 `calendar-<id>.json`. 이 앱만 보고, 드라이브 화면에는 보이지 않는다.
  *   앱이 따로 암호화하지 않고 구글의 암호화에 맡긴다. 설정 파일(research-workspace.json)에 섞지 않는다: 그 내용은 화면으로 가고, 옛 앱이 통째로 덮어쓴다.
  * - 제거하면 주소가 없는 표시 파일을 먼저 만들고 주소가 든 파일을 지운다. 고쳐 쓰면 드라이브의 옛 판에 주소가 남는다.
+ *   제거한 달력이면 읽지 못하는 파일도 지운다: 주소가 들었을 수 있다. 번호는 다시 쓰지 않으므로 살아 있는 달력을 지우지 않는다.
  * - 합치는 규칙은 calendarFeeds.ts의 merge에 있다. 구글에 연결하지 않았으면 아무 일도 하지 않는다.
  */
 const PREFIX = 'calendar-'

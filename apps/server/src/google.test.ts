@@ -147,6 +147,44 @@ describe('구글 연결', () => {
   })
 })
 
+describe('구글이 답하지 않을 때의 글', () => {
+  const late = /구글이 제때 답하지 않았습니다/
+  /** 로그인 · 갱신 · 드라이브 가운데 silent가 고른 것만 답하지 않는다. 제한 시간은 바로 넘긴다: 신호를 주지 않은 요청은 끝나지 않는다 */
+  async function asked(tokens: object | null, silent: (url: string) => boolean, run: (g: Google, dir: string) => Promise<void>) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-late-'))
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError')))
+    try {
+      fs.writeFileSync(path.join(dir, 'google.yaml'), 'clientId: 123-abc.apps.googleusercontent.com\nclientSecret: test-client-value\n')
+      if (tokens) fs.writeFileSync(path.join(dir, 'google-token.json'), JSON.stringify(tokens))
+      const drive = mockGoogleFetch()
+      await run(new Google(dir, (i, init) => silent(String(i)) ? new Promise((_ok, fail) => { if (init?.signal?.aborted) fail(init.signal.reason) }) : drive(i, init)), dir)
+    } finally { timeout.mockRestore(); fs.rmSync(dir, { recursive: true, force: true }) }
+  }
+  const settings = { version: 1, savedAt: '', machine: '', ui: {}, researches: [] } as unknown as Parameters<Google['writeSettings']>[0]
+  const valid = { access_token: 'a', refresh_token: 'r', expires_at: Date.now() + 3_600_000 }
+
+  it('로그인', () => asked(null, (u) => u.includes('/token'), async (g) => {
+    const state = new URL(g.authUrl('http://127.0.0.1/api/google/callback', '/')).searchParams.get('state')!
+    await expect(g.finish('code', state)).rejects.toThrow(late)
+    expect(g.status().connected).toBe(false)
+  }))
+  it('토큰 갱신: 로그인이 만료된 것으로 적지 않는다', () => asked({ ...valid, expires_at: 0 }, (u) => u.includes('/token'), async (g) => {
+    await expect(g.writeSettings(settings)).rejects.toThrow(late)
+    expect(g.expired).toBe(false)
+  }))
+  it('설정 올리기: 찾을 때와 쓸 때', async () => {
+    for (const part of ['/drive/v3/files?', '/upload/drive/']) await asked(valid, (u) => u.includes(part), (g) => expect(g.writeSettings(settings)).rejects.toThrow(late))
+  })
+  it('설정 읽기: 저장한 것이 없다고 하지 않는다', () => asked(valid, (u) => u.includes('alt=media'), async (g) => {
+    await g.writeSettings(settings)
+    await expect(g.readSettings()).rejects.toThrow(late)
+  }))
+  it('끊긴 연결도 영어 원문 대신 까닭을 적는다', () => asked(valid, () => false, async (_g, dir) => {
+    const down = new Google(dir, async () => { throw new TypeError('fetch failed') })
+    await expect(down.writeSettings(settings)).rejects.toThrow(/구글에 닿지 않습니다/)
+  }))
+})
+
 describe('연결 끊기의 해지 요청', () => {
   it('구글이 답하지 않아도 제한 시간 뒤에 이 컴퓨터의 토큰을 지운다', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-revoke-')), file = path.join(dir, 'google-token.json')

@@ -97,6 +97,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
       // 받은 기록을 화면에 알린다. 알리지 않으면 화면 캐시가 앱을 다시 시작할 때까지 옛 기록을 보였다 (11/4)
       else if (feedbackFingerprint(opts.feedbackDir) !== before) ctx.broadcast({ type: 'feedback', research: null })
     }).finally(() => { syncing = null })
+    return syncing
   }
   // 켤 때 받기를 기다리지 않은 앱은 연 뒤에 바로 받는다 (명세 141). 받는 동안 남긴 피드백은 5분마다 받을 때와 같이 저장소 잠금과 합치기가 지킨다
   if (opts.feedbackSyncOnOpen) app.addHook('onListen', () => { void syncSoon() })

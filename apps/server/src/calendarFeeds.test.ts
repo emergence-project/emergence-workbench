@@ -131,7 +131,7 @@ describe('달력 주소', () => {
   it('제거하면 보안 저장소의 주소도 지운다', async () => {
     const [c] = (await app.inject({ url: '/api/google/calendars' })).json().calendars
     const res = await app.inject({ method: 'DELETE', url: `/api/google/calendars/${c.id}`, headers: SCREEN })
-    expect(res.json().calendars).toEqual([])
+    expect(res.json()).toEqual({ calendars: [], sync: OFF })
     expect(await secrets.get(`calendar-feed-${c.id}`)).toBeNull()
     expect((await app.inject({ method: 'DELETE', url: `/api/google/calendars/${c.id}`, headers: SCREEN })).statusCode).toBe(404)
   })

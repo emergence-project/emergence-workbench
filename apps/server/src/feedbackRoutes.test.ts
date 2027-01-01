@@ -610,4 +610,30 @@ describe('개인 저장소에서 받은 피드백 기록 (11/4)', () => {
     expect(pulls).toBe(2)
     await fb.close()
   })
+
+  it('저절로 올리기가 안 된 까닭을 메모 줄에 알리고, 동기화하기로 올라가면 지운다 (2027-01-01)', async () => {
+    const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
+    const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, env }).toString().trim()
+    const remote = path.join(tmp, 'fbp-remote.git'), local = path.join(tmp, 'fbp-local')
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote])
+    execFileSync('git', ['clone', '-q', remote, local])
+    fs.writeFileSync(path.join(local, 'a.md'), 'a\n')
+    g(local, 'add', '.'); g(local, 'commit', '-qm', 'init'); g(local, 'push', '-q', '-u', 'origin', 'main')
+    g(local, 'config', 'user.name', 't'); g(local, 'config', 'user.email', 't@t')
+    // 사본이 main이 아니면 올리지 않는다: 저절로 올리기가 실패한다
+    g(local, 'switch', '-qc', 'other')
+    const fb = buildApp({ configDir: path.join(tmp, 'config-fb-push'), feedbackDir: path.join(local, 'feedback'), feedbackPublish: true, feedbackAutoPublishMs: 10, feedbackSync: async () => ({ ok: true }), personalDir: local })
+    const now = async () => (await fb.inject({ method: 'GET', url: '/api/feedback/personal' })).json()
+    const sync = async () => (await fb.inject({ method: 'POST', url: '/api/feedback/personal/sync' })).json()
+    expect((await now()).pushError).toBeNull()
+    await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '수정', target: '홈', text: '하나' } })
+    await vi.waitFor(async () => expect((await now()).pushError).toContain('main이 아닌 other'), { timeout: 10_000, interval: 50 })
+    // 손으로 해도 올라가지 않으면 그대로 남는다
+    const again = await sync()
+    expect([again.pushError, again.lastPull.error]).toEqual([expect.stringContaining('other'), expect.stringContaining('other')])
+    g(local, 'switch', '-q', 'main')
+    expect(await sync()).toMatchObject({ pushError: null, lastPull: { error: null } })
+    expect(g(remote, 'log', '--format=%s', '-1', 'main')).toMatch(/^Add app feedback/)
+    await fb.close()
+  })
 })

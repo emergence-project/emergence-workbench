@@ -33,7 +33,7 @@ export const isFeedId =(id: unknown): id is string => typeof id === 'string' && 
 
 /** 다른 컴퓨터와 주고받는 달력 하나 (calendarSync.ts). 주소가 들었으니 로그 · 화면에 내지 않는다 */
 export interface SharedCalendar { id: string; label: string; url: string; added: string; at: string }
-/** 드라이브에서 읽은 것. removed = 제거 표시가 있는 달력, unknown = 읽지 못한 파일이 있는 달력(새 버전의 앱이 쓴 것 등): 건드리지 않는다 */
+/** 드라이브에서 읽은 것. removed = 제거 표시가 있는 달력, unknown = 읽지 못한 파일이 있는 달력(새 버전의 앱이 쓴 것 등): 고쳐 쓰지 않는다. 제거한 달력의 것만 지운다(주소가 들었을 수 있다) */
 export interface SharedCalendars { live: SharedCalendar[]; removed: string[]; unknown: string[] }
 
 export type FetchLike = typeof fetch
@@ -152,8 +152,10 @@ export class CalendarFeeds {
     const text = await this.download(url)
     const cal = parseIcs(text)
     const host = new URL(url).hostname
+    // 제거한 달력의 번호는 다시 쓰지 않는다: 제거가 늘 이겨 새 달력이 지워진다
+    const used = new Set([...list.map((c) => c.id), ...this.removedIds()])
     let id = randomBytes(4).toString('hex')
-    while (list.some((c) => c.id === id)) id = randomBytes(4).toString('hex')
+    while (used.has(id)) id = randomBytes(4).toString('hex')
     await this.secrets.set(secretKey(id), url)
     const name = cleanLabel(label ?? '') || cal.name?.slice(0, 80) || host
     this.save([...list, { id, label: name, host, added: new Date(this.now()).toISOString() }])

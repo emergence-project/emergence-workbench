@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import { googleApi, type CalendarFeed, type CalendarFeeds } from './api'
 import { askPassword, PasswordField, passwordReady, usePasswordInput } from './appPassword'
 import { Dialog } from './parts/Dialog'
@@ -68,27 +68,10 @@ export function CalendarFeedSettings({ googleConnected, canConnect }: { googleCo
       run: async (password) => { setGot(await googleApi.removeCalendar(f.id, password)) },
     }).then((ok) => { if (ok) flash(t(`「${f.label}」 달력을 제거했습니다.`, `Removed the calendar "${f.label}".`)) }, (e: Error) => setErr(e.message))
   }
-  const legacy = googleConnected && feeds !== null && feeds.length === 0
-  const since = sync?.at ? Date.parse(sync.at) : null
-  const intro = t('홈의 달력에 겹쳐 봅니다.', 'Shown over the Home calendar.')
-  const broken = sync?.connected && (sync.expired ? t('구글 로그인이 만료되어 다른 컴퓨터와 맞추지 못합니다.', 'The Google sign-in expired, so this computer cannot sync with your others.') : sync.error && syncFailed(since, sync.error))
-  const desc = broken ? <span className="g-err" role="alert">{broken}</span>
-    // 주소가 없을 때: 무엇을 넣는지
-    : !feeds?.length ? <>{intro} {t('달력마다 「iCal 형식의 비공개 주소」를 추가합니다.', 'Add each calendar\'s "Secret address in iCal format".')}
-      {legacy && <span data-ui="캘린더 연결 바뀜">{t(' 이제 구글 계정 연결은 캘린더 권한을 묻지 않습니다. 예전처럼 일정을 보려면 주소를 추가해 주세요.', ' Connecting a Google account no longer asks for calendar access. To keep seeing your events, add the address.')}</span>}</>
-      : sync?.connected ? <>{intro} {since === null && sync.running ? t('다른 컴퓨터와 맞추는 중…', 'Syncing with your other computers…') : everywhere(since)}</>
-        : <>{intro} {t('이 컴퓨터에서만 보입니다. 구글에 연결하면 내 컴퓨터 모두에서 보입니다.', 'Only on this computer. Connect Google to see it on all your computers.')}</>
 
   return (
     <>
-      <SetRow ui="구글 캘린더" ref={row} name={t('구글 캘린더', 'Google Calendar')} desc={desc}>
-        <div className="g-actions">
-          {sync && !sync.connected && canConnect && !!feeds?.length && <Button data-ui="캘린더 구글에 연결" onClick={connect}>{t('구글에 연결', 'Connect to Google')}</Button>}
-          {sync?.connected && sync.expired && <Button data-ui="캘린더 구글 다시 연결" onClick={connect}>{t('다시 연결', 'Reconnect')}</Button>}
-          {sync?.connected && !sync.expired && sync.error && <Button data-ui="캘린더 동기화하기" disabled={busy || sync.running} onClick={syncNow}>{busy || sync.running ? t('맞추는 중…', 'Syncing…') : t('동기화하기', 'Sync now')}</Button>}
-          <Button data-ui="달력 주소 추가" onClick={openAdd}><span className="ico" aria-hidden>{Icon.plus}</span>{t('추가', 'Add')}</Button>
-        </div>
-      </SetRow>
+      <CalendarRow ref={row} got={got} googleConnected={googleConnected} canConnect={canConnect} busy={busy} onConnect={connect} onSync={syncNow} onAdd={openAdd} />
       {feeds?.map((f) => (
         <SetRow key={f.id} ui="달력 주소" name={f.label} desc={<>{f.missing
               ? <span className="g-err">{t('이 컴퓨터에 주소가 없습니다. 제거하고 다시 추가해 주세요.', 'This computer has no address for it. Remove it and add it again.')}</span>
@@ -106,6 +89,32 @@ export function CalendarFeedSettings({ googleConnected, canConnect }: { googleCo
       }} />}
       {renaming && <RenameFeedDialog feed={renaming} onClose={() => setRenaming(null)} onDone={(v) => { setGot(v); setRenaming(null); flash(t('달력 이름을 바꿨습니다.', 'Calendar renamed.')) }} />}
     </>
+  )
+}
+
+/** 맨 위 「구글 캘린더」 줄: 내 컴퓨터끼리 맞춘 상태와 지금 할 일. got이 null이면 아직 읽지 못함 */
+export function CalendarRow({ got, googleConnected, canConnect, busy, onConnect, onSync, onAdd, ref }: { got: CalendarFeeds | null; googleConnected: boolean; canConnect: boolean; busy: boolean; onConnect(): void; onSync(): void; onAdd(): void; ref?: Ref<HTMLDivElement> }) {
+  const feeds = got?.calendars ?? null, sync = got?.sync
+  const legacy = googleConnected && feeds !== null && feeds.length === 0
+  const since = sync?.at ? Date.parse(sync.at) : null
+  const intro = t('홈의 달력에 겹쳐 봅니다.', 'Shown over the Home calendar.')
+  const broken = sync?.connected && (sync.expired ? t('구글 로그인이 만료되어 다른 컴퓨터와 맞추지 못합니다.', 'The Google sign-in expired, so this computer cannot sync with your others.') : sync.error && syncFailed(since, sync.error))
+  const desc = broken ? <span className="g-err" role="alert">{broken}</span>
+    // 주소가 없을 때: 무엇을 넣는지
+    : !feeds?.length ? <>{intro} {t('달력마다 「iCal 형식의 비공개 주소」를 추가합니다.', 'Add each calendar\'s "Secret address in iCal format".')}
+      {legacy && <span data-ui="캘린더 연결 바뀜">{t(' 이제 구글 계정 연결은 캘린더 권한을 묻지 않습니다. 예전처럼 일정을 보려면 주소를 추가해 주세요.', ' Connecting a Google account no longer asks for calendar access. To keep seeing your events, add the address.')}</span>}</>
+      : sync?.connected ? <>{intro} {since === null && sync.running ? t('다른 컴퓨터와 맞추는 중…', 'Syncing with your other computers…') : everywhere(since)}</>
+        : <>{intro} {t('이 컴퓨터에서만 보입니다. 구글에 연결하면 내 컴퓨터 모두에서 보입니다.', 'Only on this computer. Connect Google to see it on all your computers.')}</>
+
+  return (
+    <SetRow ui="구글 캘린더" ref={ref} name={t('구글 캘린더', 'Google Calendar')} desc={desc}>
+      <div className="g-actions">
+        {sync && !sync.connected && canConnect && !!feeds?.length && <Button data-ui="캘린더 구글에 연결" onClick={onConnect}>{t('구글에 연결', 'Connect to Google')}</Button>}
+        {sync?.connected && sync.expired && <Button data-ui="캘린더 구글 다시 연결" onClick={onConnect}>{t('다시 연결', 'Reconnect')}</Button>}
+        {sync?.connected && !sync.expired && sync.error && <Button data-ui="캘린더 동기화하기" disabled={busy || sync.running} onClick={onSync}>{busy || sync.running ? t('맞추는 중…', 'Syncing…') : t('동기화하기', 'Sync now')}</Button>}
+        <Button data-ui="달력 주소 추가" onClick={onAdd}><span className="ico" aria-hidden>{Icon.plus}</span>{t('추가', 'Add')}</Button>
+      </div>
+    </SetRow>
   )
 }
 

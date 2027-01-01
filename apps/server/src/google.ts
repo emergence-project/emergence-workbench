@@ -34,7 +34,7 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
 /** 구글이 로그인을 거두었다고 답하기를 기다리는 시간 */
 const REVOKE_MS = 10_000
-/** 앱 전용 폴더의 파일 하나를 읽고 쓰는 데 기다리는 시간 */
+/** 로그인 · 토큰 갱신 · 앱 전용 폴더에 묻고 답을 기다리는 시간 */
 const DRIVE_MS = 30_000
 const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo'
 const DRIVE = 'https://www.googleapis.com/drive/v3'
@@ -77,6 +77,16 @@ export function publicGoogleClient(appRoot: string, env: NodeJS.ProcessEnv = pro
   }
   return null
 }
+/** 구글에 묻다가 끊기거나 제한 시간을 넘긴 오류를 화면의 글로 바꾼다. 원문은 영어이고 까닭도 알 수 없다 (This operation was aborted, fetch failed) */
+async function reach<T>(asked: Promise<T>): Promise<T> {
+  try { return await asked } catch (e) {
+    if (e instanceof WorkbenchError) throw e
+    const late = e instanceof Error && e.name === 'TimeoutError'
+    throw new WorkbenchError(502, late ? tx('구글이 제때 답하지 않았습니다. 잠시 뒤 다시 해 주세요.', 'Google did not answer in time. Try again in a moment.')
+      : tx('구글에 닿지 않습니다. 인터넷 연결을 확인해 주세요.', 'Could not reach Google. Check the internet connection.'))
+  }
+}
+
 const EXPIRED = () => tx('구글 연결이 끊겼습니다(로그인이 만료됨). 계정에서 다시 연결해 주세요.', 'The Google connection expired. Connect again on the Account page.')
 
 interface TokenFile {
@@ -292,7 +302,7 @@ export class Google {
   }
 
   private async tokenRequest(body: Record<string, string>): Promise<{ access_token: string; expires_in?: number; refresh_token?: string }> {
-    const res = await this.fetchImpl(TOKEN_URL, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString(), signal: AbortSignal.timeout(DRIVE_MS) })
+    const res = await reach(this.fetchImpl(TOKEN_URL, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString(), signal: AbortSignal.timeout(DRIVE_MS) }))
     const data = await res.json().catch(() => ({})) as { access_token?: string; expires_in?: number; refresh_token?: string; error?: string; error_description?: string }
     if (!res.ok || !data.access_token) throw new WorkbenchError(502, tx(`구글 로그인에 실패했습니다: ${data.error_description ?? data.error ?? res.status}`, `Google sign-in failed: ${data.error_description ?? data.error ?? res.status}`))
     return data as { access_token: string; expires_in?: number; refresh_token?: string }
@@ -323,12 +333,12 @@ export class Google {
 
   private async api<T>(url: string, init: RequestInit = {}): Promise<T> {
     const res = await this.raw(url, init)
-    return await res.json() as T
+    return await reach(res.json()) as T
   }
 
   private async raw(url: string, init: RequestInit = {}): Promise<Response> {
     const token = await this.accessToken()
-    const res = await this.fetchImpl(url, { ...init, headers: { ...init.headers as Record<string, string>, authorization: `Bearer ${token}` } })
+    const res = await reach(this.fetchImpl(url, { ...init, headers: { ...init.headers as Record<string, string>, authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(DRIVE_MS) }))
     if (res.status === 401) throw new WorkbenchError(401, tx('구글 로그인이 끝났습니다. 설정에서 다시 연결해 주세요.', 'The Google sign-in expired. Connect again in Settings.'))
     if (!res.ok) {
       const body = await res.json().catch(() => ({})) as { error?: { message?: string } }
@@ -348,8 +358,8 @@ export class Google {
   async readSettings(): Promise<SyncedSettings | null> {
     const id = await this.syncFileId()
     if (!id) return null
-    const res = await this.raw(`${DRIVE}/files/${id}?alt=media`)
-    try { return JSON.parse(await res.text()) as SyncedSettings } catch { return null }
+    const text = await this.readAppFile(id)
+    try { return JSON.parse(text) as SyncedSettings } catch { return null }
   }
 
   async writeSettings(s: SyncedSettings): Promise<void> {
@@ -368,7 +378,7 @@ export class Google {
     let page: string | undefined
     do {
       const q = new URLSearchParams({ spaces: 'appDataFolder', q: `name contains '${prefix}'`, fields: 'nextPageToken,files(id,name,modifiedTime)', pageSize: '1000', ...(page && { pageToken: page }) })
-      const data = await this.api<{ files?: DriveFile[]; nextPageToken?: string }>(`${DRIVE}/files?${q}`, { signal: AbortSignal.timeout(DRIVE_MS) })
+      const data = await this.api<{ files?: DriveFile[]; nextPageToken?: string }>(`${DRIVE}/files?${q}`)
       out.push(...(data.files ?? []).filter((f) => f.name?.startsWith(prefix)))
       page = data.nextPageToken
     } while (page)
@@ -376,7 +386,8 @@ export class Google {
   }
 
   async readAppFile(id: string): Promise<string> {
-    return (await this.raw(`${DRIVE}/files/${id}?alt=media`, { signal: AbortSignal.timeout(DRIVE_MS) })).text()
+    const res = await this.raw(`${DRIVE}/files/${id}?alt=media`)
+    return reach(res.text())
   }
 
   async createAppFile(name: string, body: string): Promise<void> {
@@ -385,16 +396,16 @@ export class Google {
       `--${boundary}`, 'content-type: application/json; charset=UTF-8', '', JSON.stringify({ name, parents: ['appDataFolder'] }),
       `--${boundary}`, 'content-type: application/json', '', body, `--${boundary}--`, '',
     ].join('\r\n')
-    await this.raw(`${DRIVE_UPLOAD}/files?uploadType=multipart`, { method: 'POST', headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body: multipart, signal: AbortSignal.timeout(DRIVE_MS) })
+    await this.raw(`${DRIVE_UPLOAD}/files?uploadType=multipart`, { method: 'POST', headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body: multipart })
   }
 
   async updateAppFile(id: string, body: string): Promise<void> {
-    await this.raw(`${DRIVE_UPLOAD}/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(DRIVE_MS) })
+    await this.raw(`${DRIVE_UPLOAD}/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body })
   }
 
   /** 휴지통을 거치지 않고 지운다 (앱 전용 폴더의 파일은 휴지통에 들지 않는다) */
   async deleteAppFile(id: string): Promise<void> {
-    await this.raw(`${DRIVE}/files/${id}`, { method: 'DELETE', signal: AbortSignal.timeout(DRIVE_MS) })
+    await this.raw(`${DRIVE}/files/${id}`, { method: 'DELETE' })
   }
 }
 

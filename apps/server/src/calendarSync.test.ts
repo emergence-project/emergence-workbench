@@ -119,6 +119,22 @@ describe('달력 주소를 내 컴퓨터끼리 맞추기', () => {
     expect(parseShared('00000000', 'nope')).toBe('unknown')
   })
 
+  it('제거한 달력의 파일은 읽지 못해도 지워 주소를 남기지 않고, 다른 달력의 읽지 못하는 파일은 남긴다', async () => {
+    const a = await computer('a')
+    await a.feeds.add(url('one')); await a.feeds.add(url('two'))
+    await a.sync.run()
+    // 새 버전의 앱이 두 파일을 모두 이 앱이 모르는 모양으로 바꿨다
+    const [one, two] = ['one', 'two'].map((n) => [...drive.files].find(([, text]) => text.includes(`private-secret-${n}`))![0])
+    drive.files.set(one!, JSON.stringify({ version: 2, address: url('one') }))
+    drive.files.set(two!, JSON.stringify({ version: 2, address: url('two') }))
+    const c = (await a.feeds.list())[0]!
+    await a.feeds.remove(c.id, true)
+    await new CalendarSync(a.google, a.feeds).run()
+    expect(inDrive()).not.toContain('private-secret-one')
+    expect(inDrive()).toContain('"removed":true')
+    expect(drive.files.get(two!)).toBe(JSON.stringify({ version: 2, address: url('two') }))
+  })
+
   it('구글에 연결하지 않았으면 올리지 않고, 그때의 제거는 이 컴퓨터에서만', async () => {
     const a = await computer('a'), b = await computer('b')
     const [c] = await a.feeds.add(url('one')); await a.sync.run(); await b.sync.run()
