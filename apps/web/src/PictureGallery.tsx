@@ -6,6 +6,7 @@ import { FigureUrlPreview } from './FigurePreview'
 import { t } from './i18n'
 import { pageView } from './markPage'
 import { PickList, PickTitle, ringOf, usePinnedList } from './GalleryPicker'
+import { usePhoneBack } from './phoneBack'
 import { useStackedGallery } from './phoneLayout'
 import { GalleryResize, useGallerySide } from './sideWidth'
 import { store } from './store'
@@ -61,6 +62,7 @@ export const foldedAtStart = () => store.get(FOLD_KEY, false, (v) => v === true 
 export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, footTools, fold, layer, tools, comment, own, onShow, texts, edits: given }: { texts?: string; pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; /** 위 줄의 대화 쪽 단추 (대화의 도구, PictureChat) */ footTools?: ReactNode; fold?: GalleryFold; layer?(p: GalleryPicture): ReactNode; own?(p: GalleryPicture): ReactNode | undefined; /** 보이는 것이 바뀔 때 */ onShow?(p: GalleryPicture): void; tools?(p: GalleryPicture): ReactNode; comment?: PillComment; /** 창 밖에서도 그림을 바꾸는 곳이 함께 볼 수정 (PictureTalk) */ edits?: AutosaveGroup }) {
   const [mineOnly] = useState(() => new AutosaveGroup()), edits = given ?? mineOnly
   const close = () => leaveEdits(edits, onClose)
+  usePhoneBack(close)
   const [kept, setAt] = useState(start)
   const [folded, setFoldedState] = useState(() => !!fold && (fold.shut || foldedAtStart()))
   // 접을 때의 글 수: 그 뒤 새 글이 오면 띠에 점

@@ -54,6 +54,7 @@ import { batchInvalidation, fileNotice, invalidationKeys, qk, rareCall, slowInva
 import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
 import { ChatRailPlace } from './chatRail'
+import { usePhoneBack } from './phoneBack'
 import { useNarrow, usePhone, usePhoneCloses, useLeftSide } from './phoneLayout'
 import { studyChanged } from './studyData'
 import { isChatRoute, setRightOpen, toggleRight, useRightOpen } from './rightSide'
@@ -127,6 +128,8 @@ export function App() {
   const [sideOpen, setSideOpen, closeSides] = useLeftSide(route.page === 'agent')
   const phone = usePhone()
   usePhoneCloses(phone, JSON.stringify(route), () => { closeSides(); setRightOpen(false) })
+  // 폰에서 본문을 덮는 목록과 오른쪽 칸도 뒤로 가기가 닫는다
+  usePhoneBack(closeSides, { on: phone && sideOpen }); usePhoneBack(() => setRightOpen(false), { on: phone && rightOpen })
   const [quickMemo, setQuickMemo] = useState(false); const [feedback, setFeedback] = useState(false)
   // 대화 입력란의 화면 고르기에서 「피드백으로 남기기」를 고른 부위: 피드백 모드를 그 부위의 창으로 연다 (11/30 시안 2절 안 A)
   const [feedbackAt, clearFeedbackAt] = usePickToFeedback(() => setFeedback(true))
