@@ -310,6 +310,29 @@ export function workTell(c: WorkHost, w: WorkNote, env: WorkEnv = {}): string | 
 /** 에이전트가 읽는 순위: 보통은 적지 않는다 */
 const rankWord = (x: WorkItem): string => (x.rank ? ` (${x.rank})` : '')
 
+/**
+ * 다른 컴퓨터의 대화를 이어 갈 때 가져오는 작업 목록 (명세 186 PR 3): 작업과 사용자가 정한 차례 · 순위는 그대로 둔다.
+ * 맡은 대화는 그 컴퓨터에 있어 여기서는 「지워짐」으로 잘못 보이므로 잇지 않고, 첫 지시에 글로 알린다 (workCarry). 옮겨 온 앞 줄은 새 말로 세지 않는다 (since)
+ */
+export function carriedNote(raw: unknown, at: string): WorkNote | undefined {
+  const w = noteOf({ work: raw })
+  if (!w) return undefined
+  return {
+    since: at, skipped: [], items: w.items.map(({ chats: _c, told: _t, ...x }) => x),
+    ...(w.order && { order: w.order }), ...(w.next !== undefined && { next: w.next }), ...(w.checked && { checked: at }),
+  }
+}
+/** 이어 가는 에이전트에게 알리는 가져온 목록: 끝나지 않은 작업과, 그 컴퓨터에서 맡았던 대화. 없으면 빈 목록 */
+export function workCarry(raw: unknown, machine: string): string[] {
+  const w = noteOf({ work: raw }), rows = w ? orderedItems(w).filter(open) : []
+  if (!rows.length) return []
+  return [[
+    `[Your work list came along. Open items, in order:`,
+    ...rows.map((x) => `- ${x.id} [${x.stage}] ${clip(x.title, 80)}${rankWord(x)}${x.now ? ` · ${clip(x.now, 120)}` : ''}${x.chats?.length ? ` · was handed to ${x.chats.map((k) => `"${clip(k.title, 40)}" (${k.id})`).join(', ')} on ${machine}, which does not run here` : ''}`),
+    `Check what is still true before you go on.]`,
+  ].join('\n')]
+}
+
 const bad = (ko: string, en: string) => new WorkbenchError(400, t(ko, en))
 
 /**

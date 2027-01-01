@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
+import { CENTRAL_RID } from '@rw/core/contract/agentChats'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { CentralChats } from './agentCentral.js'
@@ -137,6 +138,34 @@ describe('대화 기록의 작업 설명', () => {
     expect(work(chats, 'old')).toMatchObject({ stale: 1, loose: [{ text: '새 말' }] }) // 옛 말은 세지 않는다
   })
 
+  it('다른 컴퓨터의 중앙을 이어 가면 작업 목록의 제목 · 단계 · 차례 · 순위가 그대로 있고, 맡겼던 대화는 첫 지시에 글로 알린다 (명세 186 C9)', async () => {
+    const { chats } = make(), kid = await open(chats), c = chats.create({ rid: CENTRAL_RID, text: '일을 나눠 줘' })
+    await idle(chats, c.id)
+    chats.workNote(c.id, { items: [{ title: '가', stage: 'doing', from: ['new'], chats: [kid] }, { title: '나', stage: 'todo', rank: 'urgent' }, { title: '다', stage: 'done' }, { title: '라', stage: 'todo' }] })
+    chats.workOrder(c.id, { order: ['w4', 'w2', 'w1'] })
+    const rows = (x: CentralChats, id: string) => work(x, id).rows.map((r) => [r.id, r.title, r.stage, r.rank])
+    const there = rows(chats, c.id)
+    expect(there).toEqual([['w2', '나', 'todo', 'urgent'], ['w4', '라', 'todo', undefined], ['w1', '가', 'doing', undefined], ['w3', '다', 'done', undefined]])
+    const personal = tmp()
+    fs.mkdirSync(path.join(personal, SHARE_ROOT, 'Macmini'), { recursive: true })
+    fs.writeFileSync(path.join(personal, SHARE_ROOT, 'Macmini', `${c.id}.json`), (await chats.sharedFiles())[c.id]!)
+    const book = make().chats
+    book.shareDir = personal
+    const here = book.continueHere(c.id)
+    expect(rows(book, here.id)).toEqual(there)
+    // 없는 대화를 맡은 것으로 보이지 않고, 옮겨 온 앞 줄을 새 말로 세지 않는다
+    expect(work(book, here.id)).toMatchObject({ loose: [], stale: 0, ordered: true })
+    expect(work(book, here.id).rows.some((r) => r.chats)).toBe(false)
+    const n = seen.length
+    await say(book, here.id, '이어서 해 줘')
+    expect(seen[n]!.prompt).toContain('w2 [todo] 나 (urgent)')
+    expect(seen[n]!.prompt).toContain(`was handed to "표" (${kid}) on Macmini`)
+    expect(seen[n]!.prompt).not.toContain('w3 [done]')
+    // 새 작업은 가져온 것 뒤의 번호를 쓴다
+    book.workNote(here.id, { items: [{ title: '마', stage: 'todo', from: ['new'] }] })
+    expect(work(book, here.id).rows.map((r) => r.id)).toContain('w5')
+  })
+
   it('다른 컴퓨터에서 읽힌다: 올린 사본의 작업 목록이 그 컴퓨터의 작업 현황에 읽기 전용으로 보인다 (C7)', async () => {
     const { chats } = make(), id = await open(chats)
     chats.workNote(id, { items: [{ title: '표 고치기', stage: 'doing', brief: '열을 맞춘다', from: ['new'] }] })
@@ -148,7 +177,7 @@ describe('대화 기록의 작업 설명', () => {
     expect(here).toMatchObject({ stale: 1, loose: [{ text: '열도 맞춰 줘' }] })
     const file = (await chats.sharedFiles())[id]!
     // 옛 버전이 읽는 칸(row · items)은 그대로이고 작업 설명은 그 곁에 있다
-    expect(Object.keys(JSON.parse(file))).toEqual(['row', 'items', 'workBoard'])
+    expect(Object.keys(JSON.parse(file))).toEqual(['row', 'items', 'workBoard', 'work'])
     const personal = tmp()
     fs.mkdirSync(path.join(personal, SHARE_ROOT, 'Macmini'), { recursive: true })
     fs.writeFileSync(path.join(personal, SHARE_ROOT, 'Macmini', `${id}.json`), file)
