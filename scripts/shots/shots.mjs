@@ -2186,7 +2186,14 @@ async function tryNoteSideWidth(page, problems) {
   const handle = page.locator('[data-ui="오른쪽 사이드바 폭 조절"]')
   const width = () => page.locator('.cn-side-col').evaluate((el) => Math.round(el.getBoundingClientRect().width))
   const check = (got, want, what) => { console.log(`  폭 ${got === want ? '맞음' : '틀림'}: ${what} → ${got}px`); if (got !== want) problems.push(`knowledge-note-wide-side: ${what} — ${got}px (${want}px이어야 함)`) }
+  // 손잡이는 칸의 폭이 바뀐 다음 프레임에야 따라온다(ResizeObserver). 그 전에 자리를 재면 옛 자리를 눌러 끌기가 빗나간다: 경계에 붙은 뒤에 잡는다
+  const settled = () => page.waitForFunction(() => {
+    const grip = document.querySelector('[data-ui="오른쪽 사이드바 폭 조절"]')?.getBoundingClientRect()
+    const side = document.querySelector('.cn-side-col')?.getBoundingClientRect()
+    return grip && side && Math.abs(grip.left + grip.width / 2 - side.left) < 1
+  }, undefined, { timeout: 5_000 }).catch(() => problems.push('knowledge-note-wide-side: 폭 손잡이가 사이드바 경계에 붙지 않음'))
   const drag = async (dx) => {
+    await settled()
     const box = await handle.boundingBox()
     if (!box) return
     const x = box.x + box.width / 2, y = box.y + box.height / 2
@@ -2199,6 +2206,7 @@ async function tryNoteSideWidth(page, problems) {
   const first = await width()
   await drag(100)
   check(await width(), first + 100, '100px 넓히기')
+  await settled()
   await handle.dblclick()
   check(await width(), first, '두 번 눌러 되돌리기')
   await drag(140)

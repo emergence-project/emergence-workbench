@@ -176,8 +176,8 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   const from = body.trim() ? st.text : head
   const hold = settled || forced === null ? holdHumanEdits(st.text, next, null)
     : mine?.size || forced.size ? holdHumanEdits(from, next, new Set([...(mine ?? []), ...forced])) : null
+  if (hold) next = hold.applied
   if (hold?.held.length) {
-    next = hold.applied
     // 카드의 이유: 바꾸기 전 글과 바꾼 글이 모두 맞는 고침, 없으면(앞 고침이 만든 글을 다시 고침) 바꾼 글만 맞는 고침. 빈 글(지움)은 어느 글에나 들어 있으므로 바꾼 글만으로는 견주지 않는다
     const near = (a: string, b: string) => a.includes(b.trim()) || b.includes(a)
     const reasonOf = (h: { before: string; after: string }) => {

@@ -73,6 +73,11 @@ type Sdk = {
   event?: { type?: string; delta?: { type?: string; text?: string } }
   rate_limit_info?: unknown; status?: string | null; compact_metadata?: { trigger?: string; pre_tokens?: number; post_tokens?: number }; tasks?: { ambient?: boolean }[]
   num_turns?: number; origin?: { kind?: string }
+  /**
+   * content에서 도구 사이에 쓴 글인 thinking 블록의 번호 (2027-01-02 피드백). Opus 5.5부터 도구 사이의 한두 문장보다 긴 글은 text가 아니라 thinking 블록으로 오고,
+   * 그 글은 원문이 아니라 서버가 줄인 요약이다. SDK의 타입에는 없다(@internal, 0.3.358). Claude Code가 적지 않으면 전처럼 생각으로 남는다
+   */
+  narration_block_indexes?: number[]
 }
 
 /**
@@ -103,8 +108,9 @@ export function eventsOf(m: Sdk, context?: number, compactWindow = AUTO_COMPACT_
     const sub = m.parent_tool_use_id ? { sub: true, by: { call: m.parent_tool_use_id, ...(m.message?.model && !m.message.model.startsWith('<') && { model: m.message.model }) } } : undefined
     const blocks = Array.isArray(m.message?.content) ? (m.message!.content as Block[]) : []
     const out: RunEvent[] = []
-    for (const b of blocks) {
+    for (const [i, b] of blocks.entries()) {
       if (b.type === 'text' && b.text) out.push({ type: 'text', text: b.text, ...sub })
+      else if (b.type === 'thinking' && b.thinking?.trim() && m.narration_block_indexes?.includes(i)) out.push({ type: 'text', text: b.thinking, ...sub })
       else if (b.type === 'thinking' && b.thinking?.trim() && !sub) out.push({ type: 'think', text: b.thinking })
       else if (b.type === 'tool_use' && b.name) out.push({ type: 'tool', tool: b.name, input: (b.input && typeof b.input === 'object' ? b.input : {}) as Record<string, unknown>, ...sub, ...(b.id && { id: b.id }) })
     }
@@ -403,7 +409,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         const zeroed = msg.type === 'result' && msg.total_cost_usd === 0 && (msg.is_error || msg.subtype !== 'success')
         const spent = zeroed ? 0 : msg.type === 'result' ? noteClaudeSpend(input.env?.CLAUDE_CONFIG_DIR, msg.session_id, msg.total_cost_usd, new Date(), resumed) : undefined
         if (spent !== undefined && !zeroed) resumed = undefined
-        if (msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
+        // 일하는 중에 넘긴 지시는 답이 아니라 잘 끝난 차례의 결과만 읽었다고 알린다 (agentInbox.ts Unread)
+        if (msg.type === 'result' ? msg.subtype === 'success' && !msg.is_error : msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.message?.usage) context = inputOf(msg.message.usage) + (msg.message.usage.output_tokens ?? 0)
         // 일 목록 읽기에서 오류가 나도 차례는 이어 간다 (보여 주기만을 위한 것)
         let seen: ReturnType<typeof jobs.see> = []

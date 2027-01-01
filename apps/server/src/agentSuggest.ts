@@ -138,12 +138,13 @@ export function holdHumanEdits(text: string, next: string, hold: Set<string> | n
   const base = splitBlocks(text), cur = splitBlocks(next)
   const isHeld = (h: Hunk) => !hold || (h.b0 === h.b1 ? cur.slice(h.c0, h.c1) : base.slice(h.b0, h.b1)).some((b) => hold.has(b.trim()))
   const held = anchored(diffBlocks(base, cur).filter(isHeld), base, cur)
-  if (!held.length) return { applied: next, held: [] }
+  if (!held.length) return { applied: hold ? next : text, held: [] }
   const out = [...cur]
   // 뒤에서부터 지금 글로 되돌려 앞 자리가 밀리지 않게
   for (const h of [...held].sort((a, b) => b.c0 - a.c0)) out.splice(h.c0, h.c1 - h.c0, ...base.slice(h.b0, h.b1))
   return {
-    applied: joinBlocks(out),
+    // 모두 제안이면 지금 글 그대로: 문단 끝의 빈칸은 견줄 때 보지 않으므로, 되돌려 맞춘 글에는 그 빈칸이 남는다 (1/2)
+    applied: hold ? joinBlocks(out) : text,
     held: held.map((h) => { const section = sectionAt(base.slice(0, h.b0).join('')); return { before: joinBlocks(base.slice(h.b0, h.b1)).trim(), after: joinBlocks(cur.slice(h.c0, h.c1)).trim(), ...(section && { section }) } }),
   }
 }
