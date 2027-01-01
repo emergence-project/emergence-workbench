@@ -25,8 +25,11 @@ const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-appview-t
 process.env.TMPDIR = tmp
 const ends: (() => Promise<unknown>)[] = []
 afterEach(async () => { for (const end of ends.splice(0).reverse()) await end() })
-// 끝나는 크롬이 아직 프로필에 쓰고 있을 수 있다: 비워질 때까지 다시 지운다
-afterAll(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
+// 크롬은 end 뒤에도 잠시 프로필에 쓰고, 끝난 뒤에 앱이 프로필을 지운다. 그것을 기다린 뒤에 지운다 (동기로 지우며 기다리면 크롬을 끝내는 타이머도 멈춘다)
+afterAll(async () => {
+  await vi.waitFor(() => expect(fs.readdirSync(tmp).filter((f) => f.startsWith('rw-app-view-'))).toEqual([]), { timeout: 12_000, interval: 100 }).catch(() => { /* 프로필이 지워지는지는 「진짜 크롬으로 찍는다」가 본다 */ })
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 })
+}, 20_000)
 
 /** fetch는 cookie · host를 마음대로 적지 못해 http로 부른다 */
 const call = (door: Door, method: string, url: string, headers: Record<string, string> = { cookie: `${VIEW_COOKIE}=${door.token}` }) => new Promise<{ status: number; body: string; headers: http.IncomingHttpHeaders }>((ok, no) => {
