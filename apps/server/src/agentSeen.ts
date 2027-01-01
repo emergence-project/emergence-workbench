@@ -11,6 +11,7 @@ const FILE = 'agent-seen.json'
 const lastWrite = new Map<string, number>()
 
 export function noteAgentCall(configDir: string, name: string, now = Date.now()): void {
+  if (name === 'app-view') return // 앱이 띄운 보기 전용 크롬 (plugins/app-view): 연결한 에이전트가 아니다
   const key = `${configDir}\0${name}`
   if (now - (lastWrite.get(key) ?? 0) < 60_000) return
   lastWrite.set(key, now)

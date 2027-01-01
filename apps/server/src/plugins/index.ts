@@ -20,6 +20,7 @@ import type { LentPlace } from '../agentLent.js'
 import { WorkbenchError } from '../workbench.js'
 import { t } from '../i18n.js'
 import { CENTRAL_REPORTER } from '@rw/core/contract/proposals'
+import { appViewPlugin } from './app-view/index.js'
 import { flowPlugin } from './flow/index.js'
 import { proposalsPlugin } from './proposals/index.js'
 import { dictationPlugin } from './dictation/index.js'
@@ -82,7 +83,7 @@ export function connOf(o: { appChat?: string; chat?: string; central?: boolean; 
 }
 
 /** 앱에 함께 들어 있는 플러그인 */
-export const SERVER_PLUGINS: readonly ServerPlugin[] = [flowPlugin, proposalsPlugin, verificationPlugin, dictationPlugin]
+export const SERVER_PLUGINS: readonly ServerPlugin[] = [flowPlugin, proposalsPlugin, verificationPlugin, dictationPlugin, appViewPlugin]
 
 let list: readonly ServerPlugin[] = SERVER_PLUGINS
 let states: PluginStates = statesFromEnv()
