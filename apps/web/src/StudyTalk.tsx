@@ -71,7 +71,7 @@ function PlanLine({ r, no, many, fresh }: { r: PlanRow; no: number; many: boolea
   return (
     <div className={cx('st-plan-line', mark && 'mark')} data-ui="안의 장 줄" data-ui-item={r.title}>
       {has ? <button type="button" className={cx('st-row', many && 'in')} aria-expanded={open} title={t('학습 목표 보기', 'Show learning goals')} onClick={() => setOpen(!open)}>{inside}</button> : <div className={cx('st-row still', many && 'in')}>{inside}</div>}
-      {open && <ul className="st-goals-peek">{r.goals.map((g, i) => <li key={i}>{g}</li>)}</ul>}
+      {open && <ul className="st-goals-peek">{r.goals.map((g, i) => <li key={i}><TitleText text={g} /></li>)}</ul>}
     </div>
   )
 }
@@ -105,7 +105,7 @@ function DraftAbout({ d, children }: { d: StudyDraft; children?: ReactNode }) {
     <div className="st-about" data-ui="안의 설명">
       {children}
       {STUDY_ABOUT.map((k) => { const l = d.about?.[k]
-        return l && <section key={k}><h3>{ABOUT[k][0]}</h3>{l.length > 1 ? <ul>{l.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className={l.length ? undefined : 'st-none'}>{l[0] ?? t('비움', 'Cleared')}</p>}</section> })}
+        return l && <section key={k}><h3>{ABOUT[k][0]}</h3>{l.length > 1 ? <ul>{l.map((x, i) => <li key={i}><TitleText text={x} /></li>)}</ul> : <p className={l.length ? undefined : 'st-none'}><TitleText text={l[0] ?? t('비움', 'Cleared')} /></p>}</section> })}
       {!!d.refs?.length && <section><h3>{t('참고 자료', 'References')}</h3><ul>{d.refs.map((r, i) => <li key={i}>{r.text ?? r.key ?? r.url}{r.use && <span className="muted"> · {shown(r.use)}</span>}{r.text && r.url && <span className="muted"> · {r.url}</span>}</li>)}</ul></section>}
     </div>
   )
@@ -130,7 +130,7 @@ export function DraftPage({ chat, rightOpen, onSaved }: { chat: string; rightOpe
         : <div className="st-talk" data-ui="새 주제 초안">
           {(!phone || d) && <header className="st-head" data-ui="공부 주제 머리">
             {!phone && <h2 className="st-h st-book-h"><span className="st-h-name">{title}</span></h2>}
-            {d?.summary && <p className="st-sum">{d.summary}</p>}
+            {d?.summary && <p className="st-sum"><TitleText text={d.summary} /></p>}
             {plan && <div className="st-meta"><span className="st-prog"><Bar value={0} />{t(`0/${plan.rows.length}장`, `0/${plan.rows.length} ch.`)}</span>{d.due && <span>{dueName(d.due)} · {dueLeft(d.due)}</span>}</div>}
           </header>}
           {plan ? <div className={cx('st-draft', saysMore(d) && 'two')}>
@@ -161,7 +161,7 @@ export function AdjustView({ book, talk, busy, onStart, onSaved, onDone }: { boo
       {live && (saysMore(live) || live.title || live.summary !== undefined || live.due) && <div className="st-detail st-changes" data-ui="바뀌는 설명"><div className="st-changes-h"><h2>{t('주제 설명', 'About this topic')}</h2><Tag>{MARK.edit}</Tag></div>
         <DraftAbout d={live}>
           {live.title && <section><h3>{t('이름', 'Name')}</h3><p>{live.title}</p></section>}
-          {live.summary !== undefined && <section><h3>{t('한 줄 설명', 'One-line description')}</h3><p>{live.summary || t('비움', 'Cleared')}</p></section>}
+          {live.summary !== undefined && <section><h3>{t('한 줄 설명', 'One-line description')}</h3><p><TitleText text={live.summary || t('비움', 'Cleared')} /></p></section>}
           {live.due && <section><h3>{t('끝낼 날', 'Finish by')}</h3><p>{dueName(live.due)}</p></section>}
         </DraftAbout></div>}
       <PlanList key={card?.id ?? ''} plan={plan} />
