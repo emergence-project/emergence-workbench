@@ -23,9 +23,10 @@ export const NOTE_EDITS = z.array(z.object({
 })).min(1).describe('Replacements applied in order')
 export const EDIT_SUMMARY = z.string().optional().describe('One line on why you made this whole batch of edits, shown to the user above the review as "Why the agent made these edits". Write it in the language the user reads, as a plain sentence a reader of the screen understands: no session-internal numbering ("note 1", "item 3"). Leave it out when each edit\'s reason already says it.')
 
-/** 고친 뒤 에이전트에게 돌려주는 말: 쓴 것 · 바로 고친 것 · 제안으로 남은 것 */
-export function writtenText(body: unknown): string {
+/** 고친 뒤 에이전트에게 돌려주는 말: 쓴 것 · 바로 고친 것 · 제안으로 남은 것. baseHash = 고치기 전 hash (그대로이고 제안도 없으면 쓴 것이 없다) */
+export function writtenText(body: unknown, baseHash?: string): string {
   const b = Written.parse(body)
+  if (b.hash === baseHash && !b.suggested && !b.fixed) return `Nothing changed: the file is as it was and no suggestion was made. In a reviewed or locked note, edits that change only spaces or blank lines around a paragraph are left out. Hash: ${b.hash}. Do not send them again.`
   // 사용자가 쓴 문단은 파일을 바꾸지 않고 제안으로 (11/16 시안 2절 ②)
   const held = b.suggested ? ` ${b.suggested} edit(s) were NOT written to the file but kept as suggestions the user takes or discards in the app: they add new text to a concept note, they touch paragraphs or info values the user wrote, the note is reviewed or locked, or a small fix went beyond one paragraph or the small fixes in one paragraph changed more than ${SMALL_CHARS} characters in total. Do not send them again or work around this. Mention them once, at the end of your answer.` : ''
   // 같은 대화가 같은 자리에 새 문단을 다시 제안하면 앞의 것이 없어진다: 모르고 잃지 않게 알린다 (12/27)
