@@ -12,7 +12,7 @@ import { errorOf } from './AgentChatParts'
 import { sendToChat } from './ChatChips'
 import { t } from './i18n'
 import { Icon } from './icons'
-import { useKept } from './keptEdit'
+import { useKeptText } from './keptEdit'
 import { MemoText } from './memo'
 import { Button } from './parts/Button'
 import { ComposeBox } from './parts/Conversation'
@@ -34,7 +34,7 @@ export function ScreenQuizPart({ chat, card, at, quiz: given, from }: { chat: st
   const line = data?.items.find((x) => x.kind === 'screen' && x.id === card.id)
   const q = (line?.kind === 'screen' && line.pages[at]?.quiz) || given
   const [busy, setBusy] = useState(false), [fail, setFail] = useState('')
-  const [own, setOwn] = useKept(askScope(chat, card.id), `quiz-${at}`, '')
+  const [own, setOwn] = useKeptText(askScope(chat, card.id), `quiz-${at}`) // 대화 안의 카드와 「크게 보기」에 함께 보일 수 있다
   const done = q.mine !== undefined
   const save = async (b: { mine: string } | { ok: boolean }) => {
     if (busy) return
