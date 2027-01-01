@@ -121,6 +121,17 @@ export function keepState(lib: string | undefined, { id, of }: StudyKeepNote): '
   } catch { return 'study' }
 }
 
+/**
+ * 지식에 넣은 것을 되돌려 그 노트가 다시 공부 노트인가. 읽어서 확인한 것만이다: 모르면 닫은 줄은 닫힌 그대로다.
+ * 사본은 바탕이 된 글까지 같아야 한다. 반영한 뒤 사용자가 새로 만든 사본은 이름이 같아도 바탕이 반영한 글이다
+ */
+export function backInStudy(lib: string | undefined, { id, of }: StudyKeepNote): boolean {
+  try {
+    const { studyNote, studyOf } = readConceptMd(lib, id).meta
+    return !!studyNote && studyOf?.id === of?.id && studyOf?.hash === of?.hash
+  } catch { return false }
+}
+
 /** 옮기는 창에 더할 것: 지금 다듬는 공부, 돌아갈 수 있는 공부, 창을 연 때의 본문 */
 export function studyPlaces(lib: string, id: string, note: ConceptMd): Partial<DocMovePlaces> & { here?: DocMoveTo } {
   const at = note.meta.studyNote, own = originalOf(lib, note)
