@@ -68,7 +68,7 @@ export const isChatPath = (url: string): boolean => {
 }
 
 /** 이 컴퓨터의 대화 (routes/agentChats.ts가 알린다): 그 대화의 요청은 넘기지 않는다 */
-export interface LocalChats { has(id: string): boolean; list(rid?: string, also?: boolean): ChatRow[]; find?(q: string, stopped: () => boolean): Promise<ChatHit[]>; /** 이 컴퓨터에 남은 중앙의 하위 대화 */ kids?(): CentralKid[] }
+export interface LocalChats { has(id: string): boolean; list(rid?: string, also?: boolean): ChatRow[]; find?(q: string, stopped: () => boolean): Promise<ChatHit[]>; /** 이 컴퓨터에 남은 중앙의 하위 대화 */ kids?(): CentralKid[]; /** 이 컴퓨터의 이름으로 백업했는데 이 컴퓨터에 없는 대화의 id (agentShare.ts) */ lost?(): ReadonlySet<string> }
 const locals = new WeakMap<FastifyInstance, LocalChats>()
 export function setLocalChats(app: FastifyInstance, l: LocalChats): void { locals.set(app, l) }
 
@@ -103,16 +103,16 @@ function chatIdOf(url: string): string | null {
   return !['agents', 'models', 'extras', 'host', 'find', 'files'].includes(id) ? id : null
 }
 
-/** 서버 목록에 이 컴퓨터의 대화를 「이 맥」으로 더한다. 서버가 개인 저장소로 받은 이 컴퓨터의 대화(읽기만)는 빼서 두 번 보이지 않게 */
-export function mergeLists(server: ChatList, local: ChatRow[], me: string): ChatList {
+/** 서버 목록에 이 컴퓨터의 대화를 「이 맥」으로 더한다. 서버가 개인 저장소로 받은 이 컴퓨터의 대화(읽기만)는 빼서 두 번 보이지 않게. 이 컴퓨터에 없는 것(lost: 이름이 같은 옛 컴퓨터의 대화)은 둔다 */
+export function mergeLists(server: ChatList, local: ChatRow[], me: string, lost?: ReadonlySet<string>): ChatList {
   const mine = new Set(local.map((c) => c.id))
-  const rows = [...server.chats.filter((c) => !mine.has(c.id) && c.machine !== me), ...local.filter((c) => !c.machine).map((c) => ({ ...c, local: true }))]
+  const rows = [...server.chats.filter((c) => !mine.has(c.id) && (c.machine !== me || lost?.has(c.id))), ...local.filter((c) => !c.machine).map((c) => ({ ...c, local: true }))]
   return { ...server, chats: rows.sort((a, b) => b.updated.localeCompare(a.updated)) }
 }
 
 /** 나눠 물은 목록(part)에 이 컴퓨터의 대화를 더한다. local = 이 컴퓨터의 모든 대화. 앞 버전의 서버는 나누지 않고 모두 보내니(지문이 없다) 그때는 우리도 나누지 않는다 */
-export function mergePart(server: ChatList, local: ChatRow[], me: string, { rid, also, part }: ListAsk): ChatList {
-  const whole = part === 'live' && server.archive === undefined, merged = mergeLists(server, local, me)
+export function mergePart(server: ChatList, local: ChatRow[], me: string, { rid, also, part }: ListAsk, lost?: ReadonlySet<string>): ChatList {
+  const whole = part === 'live' && server.archive === undefined, merged = mergeLists(server, local, me, lost)
   if (part === 'archive') return { ...merged, chats: merged.chats.filter((c) => c.archived) }
   const chats = merged.chats.filter((c) => (!c.local || inList(c, rid, also)) && (whole || !c.archived))
   return whole ? { ...merged, chats } : { ...merged, chats, archive: archiveStamp(local, server.archive) }
@@ -234,7 +234,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
         let got: unknown
         try { got = JSON.parse(buf.toString('utf8')) } catch { got = undefined }
         const parsed = ChatListShape.safeParse(got)
-        if (parsed.success) buf = Buffer.from(JSON.stringify(ask.part ? mergePart(parsed.data, local.list(), machineName(), ask) : mergeLists(parsed.data, local.list(ask.rid, ask.also), machineName())))
+        if (parsed.success) buf = Buffer.from(JSON.stringify(ask.part ? mergePart(parsed.data, local.list(), machineName(), ask, local.lost?.()) : mergeLists(parsed.data, local.list(ask.rid, ask.also), machineName(), local.lost?.())))
       }
       // 이 컴퓨터에서 도는 중앙의 chat_list: 이 컴퓨터에 있는 하위 대화를 더한다 (12/30 피드백). 화면은 서버의 중앙을 보이므로 에이전트의 요청에만
       const kids = req.method === 'GET' && pathOnly === '/api/agent-central' && req.headers['x-rw-agent'] !== undefined && r.ok ? local?.kids?.() ?? [] : []

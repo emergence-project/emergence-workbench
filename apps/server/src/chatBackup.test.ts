@@ -9,6 +9,7 @@ import { appendOlder, olderFile } from './agentChatOlder.js'
 import { MAX_ITEMS } from './agentChatsStored.js'
 import { otherMachineChats, SharedChats, SHARE_ROOT, shareItems } from './agentShare.js'
 import { packFile } from './agentTidy.js'
+import { machineName } from './backup.js'
 import { DELETED_DIR, goneChats, writeChats } from './chatBackup.js'
 
 const at = '2027-01-01T00:00:00.000Z'
@@ -72,6 +73,63 @@ describe('올릴 대화', () => {
     const all = JSON.stringify(up)
     expect(all).not.toContain(key); expect(all).not.toContain(ics)
     expect(JSON.stringify([chats.get('c1').items, await chats.olderItems('c1'), chats.get('c1').title])).toContain(secret)
+  })
+})
+
+describe('새 컴퓨터에서 읽기 (PR 2)', () => {
+  const ids = (c: SharedChats) => c.listAll().map((r) => r.id).sort()
+  /** 옛 컴퓨터가 백업한 사본과, 그것을 받은 이름이 machine인 빈 새 컴퓨터 */
+  const moved = async (old: SharedChats, machine = machineName()) => {
+    const copy = tmp(), dir = tmp()
+    writeChats(copy, machine, await old.upload())
+    const now = open(dir)
+    now.shareDir = copy
+    return { copy, dir, now }
+  }
+
+  it('이름이 같든 다르든 옛 대화가 보이고, 긴 대화의 앞부분까지 차례대로 읽고 찾는다', async () => {
+    const dir = tmp(), n = MAX_ITEMS + 30
+    seed(dir, 'c1', [{ kind: 'user', at, text: '맨 처음 말' }, { kind: 'user', at, text: '중앙의 말', relayed: true }, ...range(n)]); seed(dir, 'c2', range(2))
+    const old = open(dir)
+    old.rename('c1', '긴 대화')
+    for (const machine of [machineName(), 'old-mini']) {
+      const { now } = await moved(old, machine)
+      expect(ids(now)).toEqual(['c1', 'c2'])
+      const c = now.getAny('c1'), past = await now.olderItems('c1')
+      expect(c).toMatchObject({ machine, archived: true, older: 32, trimmed: 32 })
+      expect([...past, ...c.items].map((i) => (i.kind === 'text' ? i.text : ''))).toEqual(['', '', ...range(n).map((i) => (i.kind === 'text' ? i.text : ''))])
+      expect(past.slice(0, 2)).toMatchObject([{ text: '맨 처음 말' }, { text: '중앙의 말', relayed: true }])
+      expect(now.getAny('c2').older).toBeUndefined()
+      expect((await now.findSaid('맨 처음')).map((h) => h.id)).toEqual(['c1'])
+      await expect(now.olderItems('none')).rejects.toThrow('대화가 없음')
+      expect(now.continueHere('c1').machine).toBeUndefined()
+    }
+  })
+
+  it('이름이 같은 새 컴퓨터가 백업해도 옛 대화가 남아 보이고, 이 컴퓨터의 대화는 두 번 보이지 않는다', async () => {
+    const dir = tmp()
+    seed(dir, 'c1', range(2))
+    const { copy, dir: mineDir, now } = await moved(open(dir))
+    seed(mineDir, 'n1', range(1))
+    const again = open(mineDir)
+    again.shareDir = copy
+    writeChats(copy, machineName(), await again.upload())
+    expect(ids(again)).toEqual(['c1', 'n1'])
+    expect(again.getAny('n1').machine).toBeUndefined()
+    expect([...again.lostIds()]).toEqual(['c1'])
+    // 지우면 맞추기가 _deleted/로 옮기기 전에도 되살아나지 않는다
+    again.remove('n1')
+    expect(fs.existsSync(path.join(copy, SHARE_ROOT, machineName(), 'n1.json'))).toBe(true)
+    expect(ids(again)).toEqual(['c1'])
+    expect(now.list()).toEqual([])
+  })
+
+  it('이름이 같은 옛 컴퓨터의 대화에는 보관을 청하지 않고 까닭을 답한다 (청을 받을 컴퓨터가 없다)', async () => {
+    const dir = tmp()
+    seed(dir, 'c1', range(2))
+    const { now } = await moved(open(dir))
+    expect(() => now.archiveOrAsk('c1', '끝남')).toThrow('읽기만')
+    expect((await now.upload()).files).toEqual({})
   })
 })
 

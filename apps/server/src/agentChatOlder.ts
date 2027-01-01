@@ -3,6 +3,7 @@
  * 대화 파일은 마지막 400줄만 두고(agentChatsBase.ts write), 잘린 줄은 옆의 <id>.older.jsonl에 덧붙인다. 한 줄에 하나: { n, it }.
  * n = 대화의 몇째 잘린 줄인가. 덧붙인 뒤 대화 파일을 쓰기 전에 앱이 꺼지면 같은 줄을 다시 덧붙이므로, 읽을 때 n이 같으면 나중 것만 쓴다.
  * 이름이 .json으로 끝나지 않아 대화로 읽히지 않는다. 화면과 찾기(agentChatFind.ts)만 읽고, 에이전트에게는 가지 않는다.
+ * 백업(개인 저장소의 _chats/<컴퓨터>/)에도 같은 이름과 꼴로 있어, 이 컴퓨터에 없는 대화의 앞부분을 여기서 읽는다 (명세 186 PR 2, agentShare.ts).
  */
 import fs from 'node:fs'
 import path from 'node:path'

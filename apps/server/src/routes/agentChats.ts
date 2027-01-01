@@ -347,7 +347,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.addHook('onClose', async () => clearTimeout(resumeTimer))
 
   // 대화를 서버에서 (chatPlace.ts): 이 컴퓨터의 대화는 서버로 넘기지 않고, 서버 목록에 「이 맥」으로 더한다
-  setLocalChats(app, { has: (id) => { try { chats.get(id); return true } catch { return false } }, list: (rid, also) => chats.list(rid, also), find: (q, stopped) => chats.findSaid(q, { here: true, stopped }), kids: () => chats.centralState().kids })
+  setLocalChats(app, { has: (id) => { try { chats.get(id); return true } catch { return false } }, list: (rid, also) => chats.list(rid, also), find: (q, stopped) => chats.findSaid(q, { here: true, stopped }), kids: () => chats.centralState().kids, lost: () => chats.lostIds() })
   registerAgentChatPast(app, chats)
   // also=1: 이 프로젝트를 함께 보는 대화도 (에이전트 칸, 명세 59)
   // part: 보관한 대화를 떼어 보낸다 (agentChatsList.ts)
