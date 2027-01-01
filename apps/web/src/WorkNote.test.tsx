@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { WorkBoard, WorkRow } from './api'
 import { Detail, Said, StaleWhy, WorkSection } from './WorkNote'
 import { workLines } from './workLines'
-import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, restLabel, staleFoot, staleLines, steppedOrder, workAttach, workFold, workSteps, workGroups, workShown } from './workNoteRows'
+import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, restLabel, staleFoot, staleLines, steppedOrder, turnFold, workAttach, workFold, workSteps, workGroups, workShown } from './workNoteRows'
 
 const at = '2026-12-24T00:00:00.000Z', now = Date.parse(at) + 3 * 60_000
 const row = (id: string, more: Partial<WorkRow> = {}): WorkRow => ({ id, title: `작업 ${id}`, stage: 'todo', said: [], ...more })
@@ -74,6 +74,16 @@ describe('작업 목록 절', () => {
     expect(restLabel(true, '나머지 2개')).toBe('접기 ⌄')
     // 시작 전 작업이 없으면 진행 중인 것만, 접을 것도 없다
     expect(workFold(lines([row('w1', { stage: 'doing' })]))).toMatchObject({ shown: [{ key: 'w1' }], rest: [] })
+  })
+
+  it('접힌 답할 것은 작업이 아니라 기다리는 대화로 세고, 할 말을 적는 중인 줄은 접지 않는다', () => {
+    const t = (key: string, ...ids: string[]) => ({ key, chats: ids.map((id) => ({ id, state: 'turn' })) }) as never as { key: string; chats: never[] }
+    const turn = [t('1', 'a'), t('2', 'b'), t('3', 'c'), t('4', 'a', 'd', 'e'), t('5')]
+    expect(turnFold(turn)).toMatchObject({ more: 2, left: 3 })
+    expect(turnFold(turn).shown.map((l) => l.key)).toEqual(['1', '2', '3'])
+    expect(turnFold(turn, { keep: '5' }).shown.map((l) => l.key)).toEqual(['1', '2', '3', '5'])
+    expect(turnFold(turn, { all: true })).toMatchObject({ more: 2, shown: turn })
+    expect(turnFold(turn.slice(0, 3))).toMatchObject({ more: 0, left: 0 })
   })
 
   it('점을 직선으로 잇고, 시작 전 작업은 들여 쓴다. 「ㄴ」자로 들어오는 것은 첫 시작 전 작업뿐이다', () => {

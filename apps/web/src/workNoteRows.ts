@@ -20,6 +20,19 @@ export function workFold<T extends Pick<WorkLine, 'group'>>(open: readonly T[], 
   return { shown: all ? open : first, rest: open.filter((r) => !first.includes(r)) }
 }
 
+/** 처음에 펴 보이는 답할 줄의 수. 나머지는 「답할 것 n개 더 ›」에 접는다 (2027-01-01 사용자 승인 시안) */
+export const TURN_SHOWN = 3
+/**
+ * 답을 기다리는 줄 가운데 펴 보일 것과 접을 것. all = 접은 것을 펼쳤다, keep = 허락 카드에 할 말을 적는 중인 줄: 급한 것이 새로 와도 접지 않는다(적던 글이 사라지지 않게).
+ * left = 접힌 답할 것의 수: 작업이 아니라 기다리는 대화를 세고, 펴 보인 줄에 이미 있는 대화는 뺀다
+ */
+export function turnFold<T extends Pick<WorkLine, 'key' | 'chats'>>(turn: readonly T[], { max = TURN_SHOWN, all = false, keep }: { max?: number; all?: boolean; keep?: string } = {}): { shown: readonly T[]; more: number; left: number } {
+  const first = turn.filter((l, i) => i < max || l.key === keep), rest = turn.filter((l) => !first.includes(l))
+  const waits = (ls: readonly T[]) => ls.flatMap((l) => (l.chats.length ? l.chats.filter((c) => c.state === 'turn').map((c) => c.id) : [l.key]))
+  const seen = new Set(waits(first))
+  return { shown: all ? turn : first, more: rest.length, left: new Set(waits(rest).filter((x) => !seen.has(x))).size }
+}
+
 /** 접힌 줄을 펴고 접는 단추의 글: 접혔으면 「나머지 n개 ›」처럼 숨은 것의 수, 펼쳤으면 숨은 것이 없으므로 「접기 ⌄」 (「사용자 말」을 펼친 단추와 같은 글) */
 export const restLabel = (open: boolean, hidden: string) => open ? t('접기 ⌄', 'Hide ⌄'): `${hidden} ›`
 

@@ -77,6 +77,16 @@ describe('상태를 잘못 보이기 쉬운 경우', () => {
     expect(one(board([item('w1', ['a'], { stage: 'done' })], [kid('a', { state: 'idle' })])).group).toBe('done')
   })
 
+  it('완료한 작업의 대화가 답을 기다리면 걸린 것이 없어도 꺼내 맨 위에 둔다: 답할 것이 접힌 곳에 숨지 않는다', () => {
+    expect(one(board([item('w0'), item('w1', ['a'], { stage: 'done' })], [kid('a', { turn: true, wait: 'plan' })]))).toMatchObject({ key: 'w1', seat: 'turn', now: '완료한 작업인데 대화가 답을 기다립니다' })
+  })
+
+  it('이 대화 자신의 답할 카드: 직접 하는 작업이 하나면 그 줄의 것이고, 여럿이면 작업은 「답 기다림」으로 일하던 자리에 있다', () => {
+    const self = kid('c1', { state: 'waiting' })
+    expect(one(board([item('w1')], [], { self }), 'chat', true)).toMatchObject({ seat: 'turn', own: true })
+    for (const l of at(board([item('w1'), item('w2')], [], { self }), 'chat', true)) expect(l).toMatchObject({ seat: 'run', stage: '답 기다림', mark: 'ci' })
+  })
+
   it('PR을 합치지 않고 닫았으면 완료가 아니라 「멈춤 · 반영 전」이다', () => {
     const b = board([item('w1', ['a'], late('PR을 합치지 않고 맡은 대화를 닫았습니다'))], [kid('a', { state: 'idle', archived: true, pr })])
     expect(one(b)).toMatchObject({ stage: '멈춤', now: 'PR을 합치지 않고 대화를 닫았습니다' })
