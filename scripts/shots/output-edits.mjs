@@ -49,7 +49,27 @@ const save = async (page, id, count) => {
   await tab(page).locator('[data-ui="작업물 저장"]').click()
   await eventually(async () => (await row(id)).versions.length > count, 'Saving did not make a version')
   assert.equal((await row(id)).versions.length, count + 1, 'Saving did not make exactly one version')
+  // 서버에 판이 생겨도 앱은 아직 저장 중이다. 그때 다른 작업물을 열면 앞 탭이 남는다 (Workspace.tsx의 keep)
+  await tab(page).locator('[data-ui="작업물 저장"]:disabled').filter({ hasText: /^저장$/ }).waitFor()
 }
+/**
+ * 슬라이드 틀 안의 것이 화면에서 있는 자리. 틀은 줄여 그려져(transform) Playwright의 click이 자리를 잘못 잡는다.
+ * 틀은 열린 뒤 칸에 맞춰 폭이 바뀐다: 안팎의 폭이 같고 자리가 더 움직이지 않을 때 잰다 (그 전에 재면 옆의 것을 누른다)
+ */
+const placeIn = async (page, x) => {
+  let last = '', got = { x: 0, y: 0, width: 0, height: 0 }
+  await eventually(async () => {
+    const at = await x.evaluate((e) => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, all: innerWidth } })
+    const f = await tab(page).locator('iframe[src*="slide-frame"]').evaluate((e) => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, all: e.clientWidth } })
+    const k = f.w / f.all, was = last
+    got = { x: f.x + at.x * k, y: f.y + at.y * k, width: at.w * k, height: at.h * k }
+    last = JSON.stringify(got)
+    return at.all === f.all && last === was
+  }, 'The slide frame does not settle')
+  return got
+}
+/** 누른 글이 키를 받을 때까지: 글을 빗나가 눌렀거나 초점이 틀로 아직 넘어가지 않았으면 친 글이 사라진다 */
+const takesKeys = (x) => eventually(() => x.evaluate((e) => document.hasFocus() && document.activeElement === e), 'The pressed text does not take the keys')
 
 /** 막대의 단추가 모두 한 줄에 있고 화면 밖으로 나가지 않는가 */
 const oneLine = (page) => tab(page).locator('[data-ui="알약 막대"]').first().evaluate((el) => {
@@ -120,14 +140,9 @@ await caseOf('plain-page-edit', async (page) => {
   await inner.locator('h2[data-rw-n]').first().waitFor()
   assert.deepEqual([await bold.isVisible(), await undo.isVisible()], [false, false], 'Nothing is picked, so the bar has no text tools')
   const seat = await tab(page).locator('[data-ui="작업물 저장"]').boundingBox()
-  // 틀은 줄여 그려져(transform) Playwright의 click이 자리를 잘못 잡는다: 틀 안의 자리를 화면의 자리로 옮겨 누른다
-  const place = async (x) => {
-    const at = await x.evaluate((e) => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, all: innerWidth } })
-    const f = await tab(page).locator('iframe[src*="slide-frame"]').boundingBox(), k = f.width / at.all
-    return { x: f.x + at.x * k, y: f.y + at.y * k, width: at.w * k, height: at.h * k }
-  }
-  const press = async (x) => { const b = await place(x); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return b }
+  const press = async (x) => { const b = await placeIn(page, x); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return b }
   await press(inner.locator('h2[data-rw-n]', { hasText: '보고서' }))
+  await takesKeys(inner.locator('h2[data-rw-n]', { hasText: '보고서' }))
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('문서')
   await bold.waitFor()
@@ -148,6 +163,7 @@ await caseOf('plain-page-edit', async (page) => {
   await openTab(page, deck)
   await tab(page).locator('[data-ui="작업물 편집"]').click()
   await press(inner.locator('h1[data-rw-n]', { hasText: 'one' }))
+  await takesKeys(inner.locator('h1[data-rw-n]', { hasText: 'one' }))
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('first')
   await tab(page).locator('[data-ui="슬라이드 줄"]').waitFor()
@@ -157,15 +173,12 @@ await caseOf('plain-page-edit', async (page) => {
 // 주소가 없는 쪽에서 글 전체를 굵게 하면 태그가 하나 는다. 그 뒤에 고른 상자를 지워도 그 상자만 없어진다 (12/30)
 await caseOf('slide-bold-then-drop', async (page) => {
   const inner = tab(page).frameLocator('iframe[src*="slide-frame"]').frameLocator('iframe'), bold = tab(page).locator('[data-ui="슬라이드 글 굵게"]')
-  const press = async (x) => {
-    const at = await x.evaluate((e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, all: innerWidth } })
-    const f = await tab(page).locator('iframe[src*="slide-frame"]').boundingBox(), k = f.width / at.all
-    await page.mouse.click(f.x + at.x * k, f.y + at.y * k)
-  }
+  const press = async (x) => { const b = await placeIn(page, x); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2) }
   const three = await hand('bold-slides.html', `<!doctype html><html><head><style>body{margin:0}.slide{position:relative;width:960px;height:540px}</style></head><body><section class="slide"><p>one</p><p>two</p><p>three</p><p>four</p></section></body></html>`, 'mockup')
   await openTab(page, three)
   await tab(page).locator('[data-ui="작업물 편집"]').click()
   await press(inner.locator('p[data-rw-n]', { hasText: 'one' }))
+  await takesKeys(inner.locator('p[data-rw-n]', { hasText: 'one' }))
   await page.keyboard.press('ControlOrMeta+a')
   await bold.click()
   await inner.locator('p span', { hasText: 'one' }).waitFor()
