@@ -420,6 +420,22 @@ describe('승인·반려', () => {
     await fb.close()
   })
 
+  it('화면이 보던 판이 지금 판이 아니면 판정을 적지 않는다. 논의는 받는다 (1/2)', async () => {
+    const dir = path.join(tmp, 'feedback-review-base')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, '2026-10-04.md'), '## 13:54 · 수정 · 홈\n\n고쳐\n')
+    fs.writeFileSync(path.join(dir, 'status.yaml'), '"2026-10-04 13:54 홈":\n  state: 확인 필요\n  ask: 어느 안으로 할까요?\n  handled_at: 2026-10-04T14:08\n')
+    const fb = buildApp({ configDir: path.join(tmp, 'config-fb-review-base'), feedbackDir: dir })
+    const key = '2026-10-04 13:54 홈'
+    const put = (body: object) => fb.inject({ method: 'PUT', url: '/api/feedback/review', payload: { key, ...body } })
+    const review = () => listAllFeedback(dir).find((e) => e.key === key)!.review
+    for (const verdict of ['진행', '중단', '승인', '반려']) expect((await put({ verdict, note: '시안 a로 진행', base: '2026-10-04T14:00' })).statusCode).toBe(409)
+    expect(review()).toBeUndefined()
+    expect((await put({ verdict: '논의', note: '시안 a: 제목이 작다', base: '2026-10-04T14:00' })).statusCode).toBe(200)
+    expect((await put({ verdict: '진행', note: '시안 b로 진행', base: '2026-10-04T14:08' })).json().review).toMatchObject({ verdict: '진행', note: '시안 b로 진행' })
+    await fb.close()
+  })
+
   it('「내가 확인」만 남은 반영은 통과한 것만 승인하면 열려 있고, 전체를 승인하면 닫힌다 (12/28)', async () => {
     const dir = path.join(tmp, 'feedback-review-user')
     fs.mkdirSync(dir, { recursive: true })

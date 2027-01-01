@@ -256,7 +256,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
               <Button type="button" primary className="tip-end" data-ui="보고서 저장" disabled={saving} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</Button>
             </div>
           )
-          : row.waits ? <WaitFoot wait={wait} /> : <Foot e={e} row={row} onReply={reply} stale={stale} talks={auto.on} />}
+          : row.waits ? <WaitFoot wait={wait} /> : <Foot key={seen} e={e} row={row} onReply={reply} stale={stale} talks={auto.on} />}
         <div className="fbp-rep-foot">
           <Earlier e={vis} />
           <ChatNow chat={talk.chat} live={talk.live} />
@@ -271,7 +271,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
         ? <OwnTalk e={e} chat={auto.chat} />
         : <>
           <FeedbackTalk e={e} chatLines={talk.lines} />
-          <Compose e={e} pill />
+          <Compose e={e} base={seen} pill />
         </>}
     </article>
   )
