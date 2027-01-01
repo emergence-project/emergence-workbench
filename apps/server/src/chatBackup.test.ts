@@ -105,6 +105,25 @@ describe('백업에서 잃지 않기', () => {
     expect(otherMachineChats(copy, 'book').map((c) => c.row.id)).toEqual(['c2'])
   })
 
+  it('저장 공간을 정리하며 뺀 대화도 지운 것으로 적고, 다시 넣은 대화는 _deleted/로 옮기지 않는다', async () => {
+    const dir = tmp(), copy = tmp(), here = () => fs.readdirSync(mine(copy)).sort(), sync = async () => { const up = await chats.upload(); writeChats(copy, 'mini', up); return up.gone }
+    for (const id of ['c1', 'c2', 'c3']) seedPacked(dir, id, range(2), { packedConfirm: false })
+    const chats = open(dir)
+    await sync()
+    const undo = chats.unlist('c1')
+    expect(undo).toBeTypeOf('function'); expect(chats.unlist('c2')).toBeTypeOf('function'); expect(chats.unlist('c3')).toBeTypeOf('function')
+    expect(goneChats(dir)).toEqual(['c1', 'c2', 'c3'])
+    // 맞추기 전에 다시 넣었다: 정리를 되돌린 것(c1)과 휴지통에서 되살린 것(c2)
+    undo!(); expect(chats.takeBack('c2')).toBe(true)
+    expect(await sync()).toEqual(['c3'])
+    expect(here()).toEqual([DELETED_DIR, 'c1.json', 'c2.json'])
+    expect(fs.readdirSync(path.join(mine(copy), DELETED_DIR))).toEqual(['c3.json'])
+    // 맞춘 뒤에 되살려도 목록으로 돌아온다
+    expect(chats.takeBack('c3')).toBe(true)
+    expect(await sync()).toEqual([])
+    expect(here()).toEqual([DELETED_DIR, 'c1.json', 'c2.json', 'c3.json'])
+  })
+
   it('파일 한도를 넘는 대화는 올리지 않고 알리며, 전에 올린 것을 둔다', () => {
     const copy = tmp()
     writeChats(copy, 'mini', { files: { a: '1', b: '2' } })

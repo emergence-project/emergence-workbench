@@ -36,6 +36,9 @@ describe('저장 공간 화면', () => {
     expect(bad).toContain('너무 커서 올리지 않은 대화: 긴 계산 기록'); expect(bad).toContain('GitHub가 권하는 1GB를 넘었습니다')
     const failed = text(rows, status({ pushed: false, error: '공개 저장소입니다' }))
     expect(failed).toContain('올리지 못했습니다'); expect(failed).toContain('공개 저장소입니다'); expect(failed).not.toContain('백업 저장소 전체')
+    // 대화가 없는 성공 결과(대화를 올리지 않는 서버 등)는 실패로 보이지 않는다
+    const without = text(rows, status({}))
+    expect(without).toContain('아직 백업하지 않았습니다'); expect(without).not.toContain('올리지 못했습니다'); expect(without).not.toContain('맞췄습니다')
     expect(text(rows, status(null))).toContain('아직 백업하지 않았습니다')
     expect(text(rows, { ...status(null), enabled: false })).not.toContain('GitHub에 백업한 것')
   })

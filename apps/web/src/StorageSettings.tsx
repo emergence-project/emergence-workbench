@@ -41,7 +41,7 @@ function BackedUp() {
   if (!data?.enabled) return null
   const { last } = data, chats = last?.chats
   const about = t('비공개 개인 저장소에 올린 대화의 글입니다. 붙인 그림과 파일은 빠집니다.', 'The text of conversations in your private personal repository. Attached pictures and files are not included.')
-  const failed = last && !chats ? last.error ?? last.message : null
+  const failed = !chats && last?.error // 대화가 없는 성공 결과는 실패가 아니다: 아직 백업하지 않은 것으로 보인다
   const big = chats && chats.repoBytes > REPO_ADVICE
   return <>
     <h3 className="set-h3">{t('GitHub에 백업한 것', 'Backed up to GitHub')}</h3>
