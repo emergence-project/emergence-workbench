@@ -123,7 +123,7 @@ function NoteAsk({ book, due, where, onRate }: { book: StudyBook; due: StudyDueI
     <Card className="st-ask" data-ui="복습 노트" data-ui-item={due.title}>
       <small>{[kindName('note'), where, due.last && t(`${studiedAgo(due.last)} 공부`, `studied ${studiedAgo(due.last)}`)].filter(Boolean).join(' · ')}</small>
       <b className="st-ask-t"><TitleText text={due.title} /></b>
-      {!open ? <>{due.cue && <p className="st-ask-cue">{t('학습 목표', 'Goal')}: {due.cue}</p>}
+      {!open ? <>{due.cue && <p className="st-ask-cue">{t('학습 목표', 'Goal')}: <TitleText text={due.cue} /></p>}
         <div className="st-ask-f"><span className="muted">{t('떠올려 본 뒤 펼칩니다.', 'Recall it first, then open.')}</span><span className="sp" /><Button primary data-ui="노트 펼치기" onClick={() => setOpen(true)}>{t('노트 펼치기', 'Open the note')}</Button></div></>
         : <><div className="st-ask-b md">{body.error ? <p className="st-none">{t(`읽지 못했습니다: ${body.error.message}`, `Could not read: ${body.error.message}`)}</p> : body.data === undefined ? <p className="st-none">{t('읽는 중…', 'Reading…')}</p> : <ObsidianMarkdown text={text} options={options} />}</div>
           <div className="st-ask-f stick"><TextButton sm muted data-ui="복습 노트 열기" onClick={() => { if (!studying) pushRecent(due.id); go(noteRoute(due.id, studying ? book.id : undefined)) }}>{t('노트 열기', 'Go to the note')}</TextButton><span className="sp" />
