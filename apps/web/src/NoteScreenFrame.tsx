@@ -2,9 +2,8 @@ import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { NoteToolbar, type NoteToolbarProps } from './NoteToolbar'
 import { publishToc, useRightSlot, type NoteToc } from './noteScreen'
-import { t } from './i18n'
-import { Button } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { ConflictBanner, type Conflict } from './parts/ConflictBanner'
 
 /**
  * 노트 화면 틀 (10/10 "노트 화면 틀 하나"): 연구노트 · 노트 · 원고 장이 같은 겉을 쓴다.
@@ -15,7 +14,7 @@ import { Banner } from './parts/Banner'
  * 본문 스크롤은 본문 쪽(MarkdownNoteBody의 .scroll, LaTeX Editor)이 맡는다: 둘의 DOM이 달라 틀로 옮기지 않았다.
  * 파일 이름이 NoteScreen.tsx가 아닌 것은 맥(대소문자를 가리지 않는 디스크)에서 noteScreen.ts와 헷갈리지 않게.
  */
-export function NoteScreen({ ui, className, paneUi, toolbar, head, conflictUi, banner, notice, noticeUi, onCloseNotice, tocOwner, toc, side, overlay, children }: {
+export function NoteScreen({ ui, className, paneUi, toolbar, head, conflict, banner, notice, noticeUi, onCloseNotice, tocOwner, toc, side, overlay, children }: {
   /** 바깥 칸의 data-ui (원고 장 · 작업노트) */
   ui: string
   /** note-screen 앞에 붙는 갈래 class (예: md-note) */
@@ -24,7 +23,8 @@ export function NoteScreen({ ui, className, paneUi, toolbar, head, conflictUi, b
   toolbar: NoteToolbarProps
   /** 머리줄 바로 아래, 배너 위 (LaTeX 원고 장의 큰 제목) */
   head?: ReactNode
-  conflictUi?: string
+  /** 저장이 충돌했을 때의 띠. 「파일 다시 읽기」는 머리줄에 있다 */
+  conflict: Conflict
   /** 충돌 배너와 알림 배너 사이에 둘 배너 (본문만 남기기 안내) */
   banner?: ReactNode
   notice: string | null
@@ -54,11 +54,7 @@ export function NoteScreen({ ui, className, paneUi, toolbar, head, conflictUi, b
       <section className="pane" data-ui={paneUi}>
         <NoteToolbar {...toolbar} />
         {head}
-        {toolbar.save === 'conflict' && (
-          <Banner danger data-ui={conflictUi}>
-            {t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'Saving stopped because this file changed elsewhere (an agent or another editor). Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
-          </Banner>
-        )}
+        {toolbar.save === 'conflict' && <ConflictBanner c={conflict} />}
         {banner}
         {notice && <Banner data-ui={noticeUi} onClose={onCloseNotice}>{notice}</Banner>}
         {children}

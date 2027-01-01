@@ -51,12 +51,14 @@ describe('작업 목록 절', () => {
     const rows = [row('w1'), row('w2', { stage: 'doing' }), row('w3'), row('w4', { stage: 'doing' }), row('w5'), row('w6', { stage: 'done' })]
     const { open } = workGroups(lines(rows))
     const fold = workFold(open)
-    expect(fold.shown.map((r) => r.key)).toEqual(['w2', 'w4', 'w1'])
+    expect(fold.shown.map((r) => r.key)).toEqual(['w1', 'w2', 'w4'])
     expect(fold.rest.map((r) => r.key)).toEqual(['w3', 'w5'])
     const out = html(board({ rows }))
     expect(out.match(/data-ui="작업 설명 줄"/g)).toHaveLength(3)
     for (const x of ['작업 w1', '작업 w2', '작업 w4', '나머지 2개 ›', 'data-ui="작업 목록 나머지"']) expect(out).toContain(x)
     for (const x of ['작업 w3', '작업 w5', '작업 w6']) expect(out).not.toContain(x)
+    // 「나머지」는 시작 전 작업 바로 뒤, 일하는 작업 앞이다
+    expect(['작업 w1', '나머지 2개 ›', '작업 w2'].map((x) => out.indexOf(x))).toEqual(['작업 w1', '나머지 2개 ›', '작업 w2'].map((x) => out.indexOf(x)).sort((a, b) => a - b))
     // 머리줄의 수는 끝나지 않은 작업 모두
     expect(out).toContain('작업 목록 <span class="muted">5</span>')
     // 접을 것이 없으면 「나머지」도 없다
@@ -65,7 +67,7 @@ describe('작업 목록 절', () => {
 
   it('「나머지 n개 ›」를 펼치면 끝나지 않은 작업이 모두 차례대로 보인다', () => {
     const open = lines([row('w1', { stage: 'doing' }), row('w2'), row('w3', { stage: 'doing' }), row('w4')])
-    expect(workFold(open, true).shown.map((r) => r.key)).toEqual(['w1', 'w3', 'w2', 'w4'])
+    expect(workFold(open, true).shown.map((r) => r.key)).toEqual(['w2', 'w4', 'w1', 'w3'])
     expect(workFold(open, true).rest.map((r) => r.key)).toEqual(['w4'])
     // 펼친 뒤에는 숨은 것이 없으므로 단추가 수를 말하지 않는다 (12/26 피드백 「펼쳐도 나머지 2개야」)
     expect(restLabel(false, '나머지 2개')).toBe('나머지 2개 ›')
@@ -82,6 +84,10 @@ describe('작업 목록 절', () => {
     // 진행 중인 작업이 없으면 들이지 않고 점만 잇는다
     expect(workSteps(at('todo', 'todo'), false)).toEqual(['down', ''])
     expect(workSteps(at('todo'), true)).toEqual(['down'])
+    // 시작 전 작업 아래에 일하는 작업이 오면 선이 이어진다: 들여 쓴 줄은 그 왼쪽으로 지나가고, 들이지 않은 줄은 곧게 내려간다
+    expect(workSteps(at('on', 'todo', 'on'), false)).toEqual(['down', 'under turn pass', ''])
+    expect(workSteps(at('on', 'todo', 'on'), true)).toEqual(['down', 'under turn down pass', ''])
+    expect(workSteps(at('todo', 'on', 'on'), false)).toEqual(['down', 'down', ''])
   })
 
   it('작업이 둘 이상이면 줄을 끌어 차례를 정한다. 다른 컴퓨터의 대화는 읽기만 한다', () => {
@@ -162,15 +168,45 @@ describe('작업 목록 절', () => {
 
   it('차례: 아직 하는 작업 사이에서만 옮기고 끝난 작업은 뒤에 둔다', () => {
     const w = lines([row('w1'), row('w2', { stage: 'doing' }), row('w3'), row('w4', { stage: 'done' })])
-    // 진행 중이 늘 위다. 위 · 아래로는 같은 단계 안에서만 (12/26)
-    expect(movedOrder(w, 'w3', 'w1')).toEqual(['w2', 'w3', 'w1', 'w4'])
-    expect(movedOrder(w, 'w1', 'w3')).toEqual(['w2', 'w3', 'w1', 'w4'])
-    expect(steppedOrder(w, 'w3', -1)).toEqual(['w2', 'w3', 'w1', 'w4'])
-    expect(steppedOrder(w, 'w2', -1)).toBeUndefined()
-    expect(steppedOrder(w, 'w2', 1)).toBeUndefined()
-    expect(steppedOrder(w, 'w1', -1)).toBeUndefined()
-    expect(steppedOrder(w, 'w3', 1)).toBeUndefined()
-    expect(steppedOrder(w, 'w4', -1)).toBeUndefined()
+    const order = ['w1', 'w2', 'w3', 'w4']
+    // 저장된 차례에서 옮긴다: 일하는 작업이 아래에 보인다고 그 차례까지 바뀌지 않는다. 위 · 아래로는 같은 자리 안에서만 (12/26)
+    expect(movedOrder(order, 'w3', 'w1')).toEqual(['w3', 'w1', 'w2', 'w4'])
+    expect(movedOrder(order, 'w1', 'w3')).toEqual(['w2', 'w3', 'w1', 'w4'])
+    expect(steppedOrder(w, order, 'w3', -1)).toEqual(['w3', 'w1', 'w2', 'w4'])
+    expect(steppedOrder(w, order, 'w2', -1)).toBeUndefined()
+    expect(steppedOrder(w, order, 'w2', 1)).toBeUndefined()
+    expect(steppedOrder(w, order, 'w1', -1)).toBeUndefined()
+    expect(steppedOrder(w, order, 'w3', 1)).toBeUndefined()
+    expect(steppedOrder(w, order, 'w4', -1)).toBeUndefined()
+  })
+
+  it('순위대로 놓고, 급한 작업은 제목을 굵게 · 나중은 옅게 한다. 보통과 순위가 없는 옛 목록은 그대로다', () => {
+    const rows = [row('w1', { stage: 'doing', rank: 'later' }), row('w2', { stage: 'doing' }), row('w3', { stage: 'doing', rank: 'urgent' }), row('w4'), row('w5', { rank: 'urgent' }), row('w6', { stage: 'done', rank: 'urgent' })]
+    const all = lines(rows)
+    expect(all.map((l) => l.key)).toEqual(['w5', 'w4', 'w3', 'w2', 'w1', 'w6'])
+    // 시작 전 작업은 여전히 하나만 보인다: 순위가 가장 높은 것
+    expect(workFold(workGroups(all).open).shown.map((l) => l.key)).toEqual(['w5', 'w3', 'w2', 'w1'])
+    const out = html(board({ rows }))
+    expect(out.match(/class="cb-title urgent"/g)).toHaveLength(2)
+    expect(out.match(/class="cb-title later"/g)).toHaveLength(1)
+    expect(out).toContain('aria-label="진행 중 · 급함"')
+    expect(html(board({ rows: [row('w1', { stage: 'doing' }), row('w2')] }))).toMatch(/class="cb-title"/)
+    expect(lines([row('w1'), row('w2')]).map((l) => l.key)).toEqual(['w1', 'w2'])
+  })
+
+  it('↑ · ↓와 끌기는 같은 순위 안에서만 옮긴다', () => {
+    const all = lines([row('w1', { rank: 'urgent' }), row('w2'), row('w3')])
+    expect(steppedOrder(all, ['w1', 'w2', 'w3'], 'w2', -1)).toBeUndefined()
+    expect(steppedOrder(all, ['w1', 'w2', 'w3'], 'w3', -1)).toEqual(['w1', 'w3', 'w2'])
+    expect(dropAt(all, 'w3', 'w1')).toBeUndefined()
+  })
+
+  it('펼친 줄에서 순위를 고른다. 바꿀 수 없는 줄에는 없다', () => {
+    const pick = (to: () => void) => to
+    const out = renderToStaticMarkup(<Detail l={line(row('w1', { rank: 'urgent' }))} pick={pick} onRank={() => {}} />)
+    expect(out).toMatch(/class="on" aria-pressed="true">급함/)
+    expect(out).toMatch(/aria-pressed="false">보통/)
+    expect(renderToStaticMarkup(<Detail l={line(row('w1'))} pick={pick} />)).not.toContain('순위')
   })
 
   it('물어보기는 새 칩 종류 없이 「고른 글」 칩으로 그 작업 · 그 말을 붙인다', () => {

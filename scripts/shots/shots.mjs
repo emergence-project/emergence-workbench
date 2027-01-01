@@ -102,11 +102,11 @@ const envLongShot = (en) => {
   return view
 }
 
-/** 작업 현황의 「작업 목록」 예제 (명세 127 PR 2): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 여럿 (첫 하나만 보이고 나머지는 「나머지 n개 ›」에 접힌다, 12/25). central = 중앙이 맡긴 대화의 id: 하나를 맡은 작업(「대화 열기 ›」)과 둘을 맡은 작업(접힌 상자, 12/27) */
+/** 작업 현황의 「작업 목록」 예제 (명세 127 PR 2. 중앙의 것에는 급함 하나 · 나중 하나, 2027-01-01): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 여럿 (첫 하나만 보이고 나머지는 「나머지 n개 ›」에 접힌다, 12/25). central = 중앙이 맡긴 대화의 id: 하나를 맡은 작업(「대화 열기 ›」)과 둘을 맡은 작업(접힌 상자, 12/27) */
 const sampleWork = (en, central) => ({ items: central ? [
   { title: en ? 'Fix the pictures in feedback' : '피드백 그림 고치기', stage: 'doing', brief: en ? 'Pictures do not show in feedback' : '피드백에서 그림이 안 보인다', from: ['new'], chats: [central.app] },
-  { title: en ? 'Tidy section 2 of the Kempe note' : '켐페 노트 2절 다듬기', stage: 'doing', brief: en ? 'Tidy the wording and check equation (3)' : '문장을 다듬고 식 (3)이 맞는지 확인한다', chats: [central.plan, central.debate].filter(Boolean) },
-  { title: en ? 'Report when both finish' : '둘 다 끝나면 알리기', stage: 'todo', brief: en ? 'Three lines on what changed and where' : '무엇을 어디에 바꿨는지 세 줄로 알린다' },
+  { title: en ? 'Tidy section 2 of the Kempe note' : '켐페 노트 2절 다듬기', stage: 'doing', rank: 'urgent', brief: en ? 'Tidy the wording and check equation (3)' : '문장을 다듬고 식 (3)이 맞는지 확인한다', chats: [central.plan, central.debate].filter(Boolean) },
+  { title: en ? 'Report when both finish' : '둘 다 끝나면 알리기', stage: 'todo', rank: 'later', brief: en ? 'Three lines on what changed and where' : '무엇을 어디에 바꿨는지 세 줄로 알린다' },
   { title: en ? 'Check the debate verdict' : '토론 판정 확인하기', stage: 'todo' },
   { title: en ? 'Close the finished conversations' : '끝난 대화 정리하기', stage: 'todo' },
 ] : [

@@ -16,6 +16,7 @@ import { ConceptRecords, ConceptRecordsPanel, setShownConcept } from './ConceptR
 import { onOutside, reread } from './autosave'
 import type { Draft } from './autosaveDraft'
 import { DraftOffer } from './DraftOffer'
+import { useSaverMerge } from './textMerge'
 import { useNoteEdit } from './noteEdit'
 import { noteGone } from './noteGone'
 import { topicAddress } from './topicOf'
@@ -378,6 +379,8 @@ export function ConceptNoteView({ id, study, info, rid, project, side = 'inline'
     setNote((n) => n && { ...n, body: next })
     void edit.saveNow()
   }
+  const merge = useSaverMerge(saver, save, { rid: LIBRARY_RID, path: conceptFile(id), title: note?.meta.title ?? id, chip: { kind: 'concept' },
+    read: () => conceptsApi.read(id).then((n) => ({ text: n.body, hash: n.hash })), show: (body) => { flushSync(() => setInitial(body)); replace.current?.(body) } })
   const discardAndReload = () => void reread(saver, () => conceptsApi.read(id), (n) => {
     edit.setEditing(false)
     edit.setTitleDraft(null)
@@ -437,7 +440,7 @@ export function ConceptNoteView({ id, study, info, rid, project, side = 'inline'
   const shownBody = dropNoteTitle(note.body, m.title)
   return (
     <NoteScreen ui="개념노트" className={`cn-doc${side === 'inline' && rightOpen ? ' cn-with-side' : ''}`} notice={notice} onCloseNotice={() => setNotice(null)}
-      banner={<DraftOffer saver={saver} hidden={editing} onRestore={restoreDraft} />}
+      conflict={{ merge, text: () => saver.text }} banner={<DraftOffer saver={saver} hidden={editing} onRestore={restoreDraft} />}
       // 프로젝트 탭: 문서 정보는 앱 오른쪽 사이드바 "정보" 맨 위에 (ConceptSidePanel의 slot)
       tocOwner={side === 'external' ? tocOwner : null} side={side === 'external' && <ConceptDocInfo id={id} doc={doc} />}
       toolbar={{

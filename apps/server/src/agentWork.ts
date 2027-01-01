@@ -1,6 +1,6 @@
 /**
  * 작업 설명 (12/23 명세 127 PR 2): 한 대화가 직접 하는 일의 목록과 그 목록이 최신인지의 검사. 순수 함수만 둔다 (대화를 고치는 곳은 agentWorkChats.ts).
- * - 목록은 대화 기록의 work 칸에 있다 (contract/agentWork.ts). 에이전트가 MCP work_note로 고치고, 차례는 사용자만 정한다.
+ * - 목록은 대화 기록의 work 칸에 있다 (contract/agentWork.ts). 에이전트가 MCP work_note로 고치고, 차례는 사용자만 정한다. 순위(급함 · 보통 · 나중)는 에이전트가 적고 사용자가 바꾼다.
  * - 최신 검사 다섯은 화면을 읽을 때 계산한다. 모델을 부르지 않고, 요약의 뜻이 맞는지는 보지 않는다 (사용자가 「내 말」과 견주어 본다):
  *   1. 어느 작업에도 들지 않은 내 말  2. 확인한 뒤에 명세 · 작업 노트가 바뀐 작업  3. 적힌 단계와 이 대화의 PR 상태가 다른 작업  4. 설명을 확인하지 않고 끝난 차례
  *   5. 적힌 단계와 맡은 대화의 상태가 다른 작업 (12/27: 모두 끝났는데 열려 있음 · 완료인데 다시 일함)
@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { chatEnded, chatWorking } from '@rw/core'
 import { DEBATE_RID, type ChatItem } from '@rw/core/contract/agentChats'
-import { WORK_CHATS_MAX, WORK_FROM_MAX, WORK_ITEMS_MAX, WORK_SAID_MAX, WORK_SKIPPED_MAX, WorkNote, type WorkBoard, type WorkItem, type WorkLinks, type WorkNoteBody, type WorkRow, type WorkSaid } from '@rw/core/contract/agentWork'
+import { WORK_CHATS_MAX, WORK_FROM_MAX, WORK_ITEMS_MAX, WORK_SAID_MAX, WORK_SKIPPED_MAX, WorkNote, byRank, type WorkBoard, type WorkItem, type WorkLinks, type WorkNoteBody, type WorkRank, type WorkRow, type WorkSaid } from '@rw/core/contract/agentWork'
 import { WORK_TELL_HEAD } from './agentWorkText.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -177,11 +177,16 @@ export function itemStale(x: WorkItem, c: Pick<WorkHost, 'pr' | 'merged'>, env: 
   return out
 }
 
-/** 차례: 사용자가 정한 차례가 먼저이고, 거기에 없는 작업은 적힌 차례대로 뒤에 온다 */
+/** 사용자가 차례나 순위를 정했는가 (에이전트에게 한 번 알린다) */
+export const userPlaced = (w: WorkNote): boolean => !!w.order?.length || w.items.some((x) => x.rankSet)
+
+/** 차례: 순위(급함 → 보통 → 나중)대로. 같은 순위 안에서는 사용자가 정한 차례가 먼저이고, 거기에 없는 작업은 적힌 차례대로 뒤에 온다 */
 export function orderedItems(w: WorkNote): WorkItem[] {
   const by = new Map(w.items.map((x) => [x.id, x]))
   const first = (w.order ?? []).flatMap((id) => { const x = by.get(id); by.delete(id); return x ? [x] : [] })
-  return [...first, ...w.items.filter((x) => by.has(x.id))]
+  const all = [...first, ...w.items.filter((x) => by.has(x.id))]
+  // 끝난 작업에는 순위가 뜻이 없다
+  return [...byRank(all.filter(open)), ...all.filter((x) => !open(x))]
 }
 
 /** 원본이 따로 있는 작업인가 (명세 · 작업 노트 · 피드백 · 할 일 · PR): 화면은 요약과 링크만 두고, 바꿀 것 · 완료 조건 · 건드릴 영역은 그 원본에 있다 */
@@ -216,6 +221,9 @@ type Shown = WorkItem & { stage: WorkRow['stage'] }
 const shown = (x: WorkItem): x is Shown => x.stage !== 'handed'
 /** 아직 하는 작업 */
 const open = (x: WorkItem): boolean => x.stage === 'todo' || x.stage === 'doing'
+
+/** 순위를 적는다. 보통은 칸을 비운다 */
+export function setRank(x: WorkItem, rank: WorkRank): void { if (rank === 'normal') delete x.rank; else x.rank = rank }
 
 /** 작업에 맡은 대화를 잇는다 (앱이 대화를 열 때). 맡기면 시작한 것이다. 그 작업이 없으면 false */
 export function linkChat(w: WorkNote, item: string, chat: { id: string; title: string }): boolean {
@@ -253,6 +261,8 @@ function rowOf(x: Shown, c: WorkHost, env: WorkEnv): WorkRow {
     ...(l?.spec && { spec: l.spec }), ...(l?.task && !c.rid.startsWith('_') && { task: { rid: c.rid, id: l.task } }), ...(l?.feedback && { feedback: l.feedback }), ...(l?.todo && { todo: l.todo }),
     ...(l?.pr !== undefined && { pr: { number: l.pr, ...(url && { url }) } }),
     ...(has && { sourced: true as const }), ...(chats.length && { chats }), ...(stale.length && { stale }),
+    // 다른 컴퓨터에는 순위 칸을 올리지 않는다: 줄은 이미 순위대로이고, 옛 버전은 모르는 칸이 있으면 절 전체를 읽지 못한다
+    ...(x.rank && !env.share && { rank: x.rank }),
   }
 }
 
@@ -292,16 +302,19 @@ function staleLines(c: WorkHost, w: WorkNote, env: WorkEnv): string[] {
 export function workTell(c: WorkHost, w: WorkNote, env: WorkEnv = {}): string | undefined {
   if (!w.checked) return undefined
   const lines = staleLines(c, w, env)
-  if (w.order?.length && !w.orderTold) lines.push(`The user set the order of the work items: ${orderedItems(w).filter(open).map((x) => `${x.id} "${clip(x.title, 40)}"`).join(' → ')}. Work in that order; you cannot change it`)
+  if (userPlaced(w) && !w.orderTold) lines.push(`The user set the order of the work items: ${orderedItems(w).filter(open).map((x) => `${x.id} "${clip(x.title, 40)}"${rankWord(x)}`).join(' → ')}. Work in that order; you cannot change it`)
   if (!lines.length) return undefined
   return `${WORK_TELL_HEAD}\n${lines.map((l) => `- ${l}`).join('\n')}\nCall work_note once in this turn to bring it up to date.`
 }
+
+/** 에이전트가 읽는 순위: 보통은 적지 않는다 */
+const rankWord = (x: WorkItem): string => (x.rank ? ` (${x.rank}${x.rankSet ? ', set by the user' : ''})` : '')
 
 const bad = (ko: string, en: string) => new WorkbenchError(400, t(ko, en))
 
 /**
  * work_note: 작업을 더하고 고치고, 말을 작업에 잇고, 「작업 아님」을 적고, 「바뀐 것 없음」을 확인한다. w를 고치고 에이전트가 읽을 답을 돌려준다.
- * 사용자가 정한 차례(order)는 건드리지 않는다: 새 작업은 그 뒤에 온다.
+ * 사용자가 정한 차례(order)와 순위(rankSet)는 건드리지 않는다: 새 작업은 같은 순위의 뒤에 온다.
  */
 export function applyWorkNote(c: WorkHost, w: WorkNote, b: WorkNoteBody, env: WorkEnv, at: string): string {
   if (!b.items?.length && !b.skip?.length && !b.unchanged && b.asks === undefined) throw bad('바꿀 것이 없습니다. 작업(items) · 작업 아님(skip) · 바뀐 것 없음(unchanged) 가운데 하나를 주세요', 'Nothing to do: pass items, skip or unchanged')
@@ -335,6 +348,10 @@ export function applyWorkNote(c: WorkHost, w: WorkNote, b: WorkNoteBody, env: Wo
     if (x.title) item.title = x.title
     if (x.stage) item.stage = x.stage
     for (const k of ['brief', 'now', 'change', 'done', 'areas', 'place'] as const) if (x[k] !== undefined) { if (x[k]) item[k] = x[k]; else delete item[k] }
+    if (x.rank && x.rank !== (item.rank ?? 'normal')) {
+      if (item.rankSet) notes.push(`${item.id}: the user set its rank (${item.rank ?? 'normal'}), so it stays`)
+      else setRank(item, x.rank)
+    }
     if (x.links) { if (sourced(x)) item.links = x.links; else delete item.links }
     if (chats[i]) { if (chats[i]!.length) item.chats = chats[i]; else delete item.chats }
     // 맡은 대화를 이은 작업은 목록에 남는다: 상태는 그 대화에서 나온다
@@ -370,7 +387,7 @@ export function applyWorkNote(c: WorkHost, w: WorkNote, b: WorkNoteBody, env: Wo
   if (b.asks !== undefined) { if (b.asks) w.asks = at; else delete w.asks }
   // 기다린다고만 적은 부름은 목록을 확인한 것이 아니다
   if (b.items?.length || b.skip?.length || b.unchanged) w.checked = at
-  if (w.order?.length) w.orderTold = true
+  if (userPlaced(w)) w.orderTold = true
   return workReply(c, w, env, notes)
 }
 
@@ -379,8 +396,8 @@ export function workReply(c: WorkHost, w: WorkNote, env: WorkEnv, notes: string[
   const left0 = orderedItems(w).filter(open), done = w.items.length - left0.length
   const left = staleLines(c, w, env)
   return [
-    left0.length ? `Work items${w.order?.length ? ' (in the order the user set; you cannot change it)' : ''}:` : 'No open work items.',
-    ...left0.map((x) => `- ${x.id} [${x.stage}] ${clip(x.title, 60)}${x.chats?.length ? ` (conversations: ${x.chats.map((k) => env.chat?.(k.id)?.id ?? k.id).join(', ')})` : ''}`),
+    left0.length ? `Work items${w.order?.length ? ' (by rank, then in the order the user set; you cannot change that order)' : ''}:` : 'No open work items.',
+    ...left0.map((x) => `- ${x.id} [${x.stage}] ${clip(x.title, 60)}${rankWord(x)}${x.chats?.length ? ` (conversations: ${x.chats.map((k) => env.chat?.(k.id)?.id ?? k.id).join(', ')})` : ''}`),
     ...(done ? [`(${done} done or handed over)`] : []),
     ...notes.map((n) => `Note: ${n}`),
     ...(left.length ? ['Still behind:', ...left.map((l) => `- ${l}`)] : ['The work list is up to date.']),

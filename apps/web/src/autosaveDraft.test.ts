@@ -102,6 +102,35 @@ describe('편집기가 내려갈 때 저장하지 못한 글', () => {
     expect(drafts.findDraft(DOC)?.text).toBe('draft 2') // 다시 떠나도 남는다
   })
 
+  it('초안은 고치기 시작할 때의 글도 지녀, 되살린 뒤 파일이 바뀌었어도 병합할 수 있다', async () => {
+    const s = server()
+    const { a } = open(s)
+    a.edit('draft')
+    s.outsideEdit('outside')
+    await a.flush()
+    expect(a.base).toBe('a')
+    a.dispose()
+    await settle()
+    s.outsideEdit('outside 2')
+    const again = open(s).a
+    again.restore(drafts.findDraft(DOC)!)
+    expect([again.base, again.text, again.state]).toEqual(['a', 'draft', 'conflict'])
+    await again.writeMerged('merged', s.file.hash)
+    expect([s.file.text, again.text, again.base, again.state]).toEqual(['merged', 'merged', 'merged', 'saved'])
+    expect(drafts.findDraft(DOC)).toBeUndefined()
+  })
+
+  it('처음 글까지 적을 자리가 없으면 내 글만 남기고, 그 초안은 처음 글을 모른다', () => {
+    const slot = new drafts.DraftSlot(DOC)
+    disk.room = 120
+    slot.put('mine', 'h0', 'b'.repeat(200))
+    slot.release()
+    const left = drafts.findDraft(DOC)!
+    expect(left.text).toBe('mine')
+    expect(left.base).toBeUndefined()
+    expect(drafts.draftsInMemory()).toBe(false)
+  })
+
   it('저장 중에 더 적고 떠나면 마지막 글까지 저장한다', async () => {
     const s = server()
     const { a } = open(s)
