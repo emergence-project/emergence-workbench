@@ -9,6 +9,7 @@ import { agentChatsApi, mockupUrl, type Attach } from './api'
 import { cropSrc } from './attachCrop'
 import { ATTACH_NAME } from './ChatChips'
 import { filePicture, useOpenFromChat } from './chatOpen'
+import { feedbackPictureUrl, isFeedbackPicture } from './feedbackPictures'
 import { t } from './i18n'
 import { fileChipClass, FileMark, LINE_TAIL, splitLine } from './fileIcons'
 import { LinkChip } from './parts/LinkChip'
@@ -110,6 +111,8 @@ function AttachChip({ a }: { a: Attach }) {
   // 고른 글에 적은 말 (12/26): 보낸 말의 하나라 이름만 두지 않고 글로 보인다
   if (a.note) return <div className="ac-attach-note" data-ui="첨부에 적은 말">{chip}<div>{a.note}</div></div>
   if (!rid || a.kind !== 'file') return chip
+  // 피드백의 그림 창에서 단 댓글: 그 그림은 작업 폴더가 아니라 피드백 폴더에 있다
+  if (isFeedbackPicture(a.ref)) return <Chip p={{ src: feedbackPictureUrl(a.ref), label: a.label, alt: a.label, path: a.ref }} path={a.ref} tip={`${a.ref} · ${t('이 대화를 옆에 두고 엽니다', 'Opens with this conversation beside it')}`} text={a.label} />
   const mock = MOCKUP.exec(a.ref)?.[1]
   // 맨 위 폴더의 파일(README.md)은 /가 없어도 첨부는 경로다
   return mock ? <MockupChip dir={rid.split(':')[1]!} file={mock} name={a.label} none={chip} /> : <AppFileLink rid={rid} path={a.ref} none={chip} text={a.label} />
