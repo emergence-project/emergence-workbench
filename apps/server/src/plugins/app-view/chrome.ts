@@ -37,16 +37,18 @@ export type CdpEvent = { method: string; params: Record<string, unknown> }
 
 export class Chrome {
   private next = 1
-  private readonly waiting = new Map<number, { ok: (v: Record<string, unknown>) => void; no: (e: Error) => void }>()
+  private readonly waiting = new Map<number, { method: string; ok:(v: Record<string, unknown>) => void; no: (e: Error) => void }>()
   private readonly listeners = new Map<string, (e: CdpEvent) => void>()
   private rest = ''
+  /** 꺼진 까닭 (종료 코드 · 신호 · 띄우지 못한 오류) */
+  private closed = 'Chrome closed'
   alive = true
 
   private constructor(private readonly proc: ReturnType<typeof spawn>, private readonly input: Writable, output: Readable, private readonly profile: string) {
-    const gone = () => this.ended()
-    proc.once('exit', gone)
-    proc.once('error', gone)
-    input.on('error', gone)
+    proc.once('exit', (code, signal) => this.ended(signal ?? `exit ${code}`))
+    proc.once('error', (e) => this.ended(e.message))
+    // 크롬이 꺼지면 파이프 오류가 종료 알림보다 먼저 올 수 있다: 종료 코드를 남기도록 잠깐 기다린다
+    input.on('error', (e) => setTimeout(() => this.ended(e.message), 500))
     output.setEncoding('utf8')
     output.on('data', (s: string) => this.read(s))
   }
@@ -77,20 +79,24 @@ export class Chrome {
     }
   }
 
-  private ended(): void {
+  /** 크롬이 아직 답하지 않은 명령의 이름 */
+  get pending(): string[] { return [...this.waiting.values()].map((w) => w.method) }
+
+  private ended(why: string): void {
     if (!this.alive) return
     this.alive = false
-    for (const w of this.waiting.values()) w.no(new Error('Chrome closed'))
+    this.closed = `Chrome closed (${why})`
+    for (const w of this.waiting.values()) w.no(new Error(`${this.closed} during ${w.method}`))
     this.waiting.clear()
     // 방금 만든 빈 프로필만 지운다
     setTimeout(() => fs.rm(this.profile, { recursive: true, force: true, maxRetries: 3 }, () => {}), 200).unref()
   }
 
   send(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<Record<string, unknown>> {
-    if (!this.alive) return Promise.reject(new Error('Chrome closed'))
+    if (!this.alive) return Promise.reject(new Error(`${this.closed} before ${method}`))
     const id = this.next++
     return new Promise((ok, no) => {
-      this.waiting.set(id, { ok, no })
+      this.waiting.set(id, { method, ok, no })
       this.input.write(`${JSON.stringify({ id, method, params, ...(sessionId && { sessionId }) })}\0`)
     })
   }
