@@ -1,7 +1,8 @@
 import { idKey, paperLinkId } from '@rw/core'
 import { useQuery } from '@tanstack/react-query'
 import { createContext, useContext, useMemo, type MouseEvent, type ReactNode } from 'react'
-import { api } from './api'
+import { api, type Chat } from './api'
+import { useChatPrs } from './chatPrs'
 import { agentChatsApi } from './api/agentChats'
 import { appLinkIndex, appLinks, repoOfPr, type AppLinkIndex, type AppLinkPart } from './appLinks'
 import { feedbackSummary } from './feedbackFormat'
@@ -26,8 +27,11 @@ import { TextButton } from './parts/Button'
 type Links = { ix: AppLinkIndex; tips: Map<string, string> }
 const AppLinkContext = createContext<Links | null>(null)
 
-/** feedback: 피드백 키도 찾을지 (중앙 · 앱 고치기 대화) */
-export function AppLinkProvider({ feedback, children }: { feedback: boolean; children: ReactNode }) {
+const prKey = (n: number) => `pr:${n}`
+
+/** feedback: 피드백 키와 PR의 제목도 찾을지 (중앙 · 앱 고치기 대화) */
+export function AppLinkProvider({ feedback, chat, children }: { feedback: boolean; chat?: Pick<Chat, 'id' | 'pr' | 'items'>; children: ReactNode }) {
+  const prs = useChatPrs(chat, feedback)
   const chats = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list() }).data?.chats
   const entries = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll(), enabled: feedback }).data?.entries
   // 목록은 대화 하나가 바뀔 때마다 새로 온다: 링크에 쓰는 것(id · 제목 · 키)이 그대로면 앞의 표를 둔다. 표가 새것이면 대화의 모든 글이 링크를 다시 찾는다
@@ -35,16 +39,17 @@ export function AppLinkProvider({ feedback, children }: { feedback: boolean; chi
     chats: (chats ?? []).map((c) => [c.id, c.title] as const),
     feedback: (entries ?? []).map((e) => [e.key, feedbackSummary(e.status?.clean ?? e.text)] as const),
     repo: repoOfPr((chats ?? []).find((c) => c.pr)?.pr?.url),
-  }), [chats, entries]))
+    prs: (prs ?? []).flatMap((p) => (p.title ? [[prKey(p.number), p.title] as const] : [])),
+  }), [chats, entries, prs]))
   const value = useMemo<Links>(() => ({
     ix: appLinkIndex({ chats: known.chats.map(([id]) => id), feedback: known.feedback.map(([key]) => key), repo: known.repo }),
-    tips: new Map([...known.chats, ...known.feedback]),
+    tips: new Map([...known.chats, ...known.feedback, ...known.prs]),
   }), [known])
   return <AppLinkContext.Provider value={value}>{children}</AppLinkContext.Provider>
 }
 
 function Link({ p, tips, children }: { p: Exclude<AppLinkPart, { kind: 'text' }>; tips: Map<string, string>; children: ReactNode }) {
-  if (p.kind === 'pr') return <ExternalLink data-ui="PR 링크" to={p.url} title={t(`PR #${p.n} (GitHub)`, `PR #${p.n} (GitHub)`)}>{children}</ExternalLink>
+  if (p.kind === 'pr') return <ExternalLink data-ui="PR 링크" to={p.url} title={`PR #${p.n}${tips.get(prKey(p.n)) ? ` · ${tips.get(prKey(p.n))}` : ''} (GitHub)`}>{children}</ExternalLink>
   const [to, tip] = p.kind === 'agent'
     ? [href({ page: 'agent', id: p.id }), `${t('대화', 'Conversation')} ${p.id}${tips.get(p.id) ? ` · ${tips.get(p.id)}` : ''}`]
     : [href({ page: 'feedback', key: p.key }), `${t('피드백', 'Feedback')} ${p.key}${tips.get(p.key) ? ` · ${tips.get(p.key)}` : ''}`]
