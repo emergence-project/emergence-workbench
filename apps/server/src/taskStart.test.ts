@@ -156,12 +156,12 @@ describe('C6 · 담당 대화', () => {
     expect((await kid(other, { taskId })).statusCode).toBe(403)
     expect(await chatCount()).toBe(n)
   })
-  it('완료 조건을 비운 작업을 넘기면 하위 대화에 먼저 제안하라고 한다', async () => {
+  it('완료 조건을 비운 작업을 넘기면 승인을 기다리지 말고 바로 시작하라고 한다', async () => {
     const main = await mainChat()
     const { task } = await good(post('/tasks', { title: 'Open end kid', task: '재기' }))
     const { id } = (await kid(main, { taskId: task.id })).json()
     await idle(id)
-    expect(prompts.find((p) => p.includes('Open end kid'))).toContain('left the done condition open')
+    expect(prompts.find((p) => p.includes('Open end kid'))).toMatch(/left the done condition open, so start right away[\s\S]*Do not ask for a plan approval first/)
   })
   it('주 대화는 맡은 대화가 없거나 보관된 작업에 taskId로 보고하고, 두 작업의 보고가 섞이지 않는다', async () => {
     const main = await mainChat(), owner = await openChat()
