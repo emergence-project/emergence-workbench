@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { LIBRARY_RID, STUDY_TEXT_MAX } from '@rw/core'
 import type { StudyPart } from '@rw/core/contract/study'
-import type { StudyBookRow, StudyState } from './api'
+import type { StudyBook, StudyBookRow, StudyState } from './api'
 import { oneLineText } from './docPreviewText'
 import { projectColor, shareColors } from './format'
 import { Icon } from './icons'
@@ -10,8 +10,9 @@ import { Button, IconButton } from './parts/Button'
 import { TitleText } from './parts/cardParts'
 import { cx } from './parts/cx'
 import { ListArea } from './parts/ListArea'
+import { Select } from './parts/Select'
 import { go } from './router'
-import { inBlock, nowIndex } from './studyModel'
+import { chapterTag, groupsOf, inBlock, nowIndex } from './studyModel'
 
 /** 공부의 여러 화면이 함께 쓰는 작은 것들 */
 
@@ -52,6 +53,16 @@ export function Sec({ ui, name, n, add, adding, onAdd, act, children }: { ui: st
   )
 }
 
+/** ChapterPick에서 「새 장」을 골랐을 때의 값 */
+export const NEW_CHAPTER = 'new'
+/** 딸릴 장 고르기: 빈 값은 장 없이 주제에 두는 것. loose = 「장 없이」를 둔다, fresh = 「새 장」을 둔다 */
+export function ChapterPick({ book, value, onChange, loose = true, fresh }: { book: StudyBook; value: string; onChange(v: string): void; loose?: boolean; fresh?: boolean }) {
+  const groups = groupsOf(book.chapters)
+  return <Select aria-label={t('장', 'Chapter')} value={value} onChange={(e) => onChange(e.target.value)}>{loose && <option value="">{t('장 없이', 'No chapter')}</option>}
+    {groups.flatMap((g) => g.chapters.map((x) => <option key={x.at} value={x.at}>{chapterTag(groups, x.at)} · {x.c.title}</option>))}
+    {fresh && <option value={NEW_CHAPTER}>{t('새 장…', 'New chapter…')}</option>}</Select>
+}
+
 /** 줄 글을 한 줄로 줄여 보이는 칸(위 칸 · 목록 · 공부 현황): 수식만 그리고 나머지 마크다운 표시는 뗀다 */
 export const LinePreview = ({ text }: { text: string }) => <TitleText text={oneLineText(text)} />
 
@@ -59,7 +70,7 @@ export const LinePreview = ({ text }: { text: string }) => <TitleText text={oneL
 export const isNextKey = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !inBlock(e.currentTarget.value.slice(0, e.currentTarget.selectionStart ?? undefined))
 
 /** 한 줄 적어 더하기. Enter는 더하고 다음 줄을 기다리고, Esc는 닫는다. onAdd가 거짓을 주면 글을 남긴다. rich = 마크다운을 여러 줄로 적을 수 있는 칸 */
-export function AddLine({ label, placeholder, rich, onAdd, onClose, children }: { label: string; placeholder: string; rich?: boolean; onAdd(text: string): Promise<boolean>; onClose(): void; children?: ReactNode }) {
+export function AddLine({ label, placeholder, rich, onAdd, onClose, children, more }: { label: string; placeholder: string; rich?: boolean; onAdd(text: string): Promise<boolean>; onClose(): void; children?: ReactNode; /** 「추가」 뒤의 단추 */ more?: ReactNode }) {
   const [text, setText] = useState('')
   const submit = async () => { if (text.trim() && await onAdd(text.trim())) setText('') }
   const keys = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -72,6 +83,7 @@ export function AddLine({ label, placeholder, rich, onAdd, onClose, children }: 
       {rich ? <ListArea {...field} grow rows={1} maxLength={STUDY_TEXT_MAX} rid={LIBRARY_RID} onText={setText} /> : <input {...field} onChange={(e) => setText(e.target.value)} />}
       {children}
       <Button sm disabled={!text.trim()} onClick={() => void submit()}>{t('추가', 'Add')}</Button>
+      {more}
     </div>
   )
 }

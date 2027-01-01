@@ -231,3 +231,7 @@ export const ABOUT: Record<StudyAboutKey, [name: string, hint: string]> = {
   how: [t('공부 방법', 'How to study'), t('읽는 순서, 하루의 양, 쓰는 자료', 'Reading order, daily amount, materials')],
   agent: [t('에이전트 지침', 'Agent instructions'), t('도와줄 방법과 하지 말 것', 'How to help, and what not to do')],
 }
+/** 문제를 틀렸을 때 대화에 남는 한 줄 (StudySolveTalk.tsx). 대화는 이 줄을 말풍선 없이 가운데에 그린다 (AgentChatItems.tsx) */
+export const wrongLine = (answer: string): string => { const x = answer.replace(/\s+/g, ' ').trim(), short = x.length > 80 ? `${x.slice(0, 79)}…` : x; return t(`「${short}」 · 틀림`, `"${short}" · Wrong`) }
+/** 앱이 문제 화면에서 보낸 결과 줄인가: 글의 꼴과, 붙은 것이 그 문제인지를 함께 본다 */
+export const isWrongLine = (it: { text: string; attach?: { ref: string }[] }): boolean => /^(「.+」 · 틀림|".+" · Wrong)$/.test(it.text) && !!it.attach?.some((a) => /^study\/.+\.problems\.yaml#/.test(a.ref))

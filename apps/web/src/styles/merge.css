@@ -7,7 +7,18 @@
 .mg-heads { position: relative; flex: none; display: grid; grid-template-columns: 1fr 1fr; align-items: center; height: 30px; border-bottom: 1px solid var(--line); background: var(--bg-side); font-size: var(--fs-xs); }
 .mg-title { padding: 0 var(--sp-3); font-weight: var(--fw-strong); color: var(--text-2); }
 .mg-title.side-mine { align-self: stretch; display: flex; align-items: center; border-left: 1px solid var(--line); }
-.mg-side { display: none; }
+.mg-side, .mg-about-row { display: none; }
+/* 이름 옆의 「언제 · 누가」. 누르면 두 글의 정보가 나란히 열린다 (MergeAbout.tsx) */
+.mg-title { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.mg-title.side-mine { padding-right: 130px; }
+.mg-about-btn { min-width: 0; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-weight: var(--fw-normal); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.mg-about-btn:is(:hover, [aria-expanded="true"]) { color: var(--text-1); }
+.mg-about { padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); }
+.mg-about > table { border-collapse: collapse; }
+.mg-about :is(th, td) { padding: var(--sp-1) var(--sp-4) var(--sp-1) 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.mg-about th[scope="row"] { color: var(--text-3); font-weight: var(--fw-normal); white-space: nowrap; }
+.mg-about th[scope="col"] { font-weight: var(--fw-strong); }
+.mg-about tbody + tbody > tr:first-child > * { border-top: 1px solid var(--line); }
 /* 파일 안의 이동: 머리줄의 파일 넘기기보다 작고 옅게, 비교 칸 안에 */
 .mg-nav { position: absolute; right: var(--sp-2); display: flex; align-items: center; gap: 2px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .mg-nav > span { margin-right: var(--sp-1); }
@@ -92,6 +103,7 @@
   .merge > .mg-heads { display: flex; justify-content: space-between; height: auto; min-height: var(--input-h-xl); padding: 0 var(--sp-2); }
   .merge > .mg-heads > .mg-title { display: none; }
   .mg-side { display: flex; }
+  .mg-about-row { flex: none; display: flex; min-height: var(--input-h-xl); padding: 0 var(--sp-3); border-bottom: 1px solid var(--line); background: var(--bg-side); font-size: var(--fs-xs); }
   .mg-nav { position: static; }
   /* 부품 예외: 손가락으로 누르는 크기 */
   .mg-nav .icon-btn { width: var(--input-h-xl); height: var(--input-h-xl); }

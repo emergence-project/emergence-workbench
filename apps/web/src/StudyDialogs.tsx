@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { conceptBaseName, LIBRARY_RID, STUDY_REF_USES, STUDY_TEXT_MAX, studyOutput } from '@rw/core'
+import { conceptBaseName, LIBRARY_RID, STUDY_REF_USES, STUDY_TEXT_MAX, studyNote, studyOutput } from '@rw/core'
 import type { PaperRow } from '@rw/core/contract/papers'
 import type { SaveStudyBookBody } from '@rw/core/contract/study'
 import { conceptsApi, papersApi, studyApi, STUDY_STATES, type StudyBook } from './api'
@@ -14,7 +14,7 @@ import { LinkChip } from './parts/LinkChip'
 import { ListArea } from './parts/ListArea'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
-import { isNextKey } from './StudyParts'
+import { isNextKey, LinePreview } from './StudyParts'
 import { startTalk } from './studyData'
 import { draftsOf, planRow, topicFields, type OutlineDraft, type ReadDraft } from './studyDraft'
 import { conceptId, parseOutline, shortNames, withOwn, type NoteName } from './studyModel'
@@ -173,7 +173,7 @@ export function OutlineDialog({ book, onClose, onDone }: { book: StudyBook; onCl
   }
   const count = (r: OutlineDraft) => [
     [t('목표', 'goals'), r.goals.filter((g) => g.trim()).length], [t('읽을 것', 'reading'), r.read.filter((x) => !studyOutput(x.url)).length],
-    [t('노트', 'notes'), r.concepts.length], [t('할 일', 'to do'), r.todo.filter((d) => d.text.trim()).length],
+    [t('공부 노트와 작업물', 'notes and outputs'), r.concepts.length + r.read.filter((x) => studyOutput(x.url)).length], [t('할 일', 'to do'), r.todo.filter((d) => d.text.trim()).length],
   ].filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ')
   if (merge.view) return merge.view
   return (
@@ -204,10 +204,10 @@ export function OutlineDialog({ book, onClose, onDone }: { book: StudyBook; onCl
                   <div className="st-lines">
                     {r.read.map((x, k) => !studyOutput(x.url) && (
                       <div key={k} className="st-line st-read-line">
-                        {x.key
+                        {studyNote(x.url) ? <span className="st-read-name" title={x.text}><LinePreview text={x.text ?? ''} /></span> : x.key
                           ? <span className="st-read-name" title={x.key}>{x.label ?? papers.find((p) => p.key === x.key)?.label.split(' — ')[0] ?? x.key}</span>
                           : <input className="st-plain" aria-label={t('이름', 'Name')} placeholder={t('이름 (영상 · 코드 등)', 'Name (video, code …)')} value={x.text ?? ''} onChange={(e) => setRead(i, k, { text: e.target.value })} />}
-                        {x.key
+                        {studyNote(x.url) ? <span className="st-none">{t('노트', 'Note')}</span> : x.key
                           ? <input className="st-plain st-at-in" aria-label={t('쪽 · 절', 'Pages or sections')} placeholder={t('쪽 · 절', 'pp. or §')} value={x.at ?? ''} onChange={(e) => setRead(i, k, { at: e.target.value })} />
                           : <input className="st-plain st-at-in" aria-label={t('주소', 'URL')} placeholder="https://" value={x.url ?? ''} onChange={(e) => setRead(i, k, { url: e.target.value })} />}
                         <IconButton sm data-tip={t('제거', 'Remove')} aria-label={t('제거', 'Remove')} onClick={() => set(i, { read: r.read.filter((_, j) => j !== k) })}>{Icon.x}</IconButton>
@@ -223,12 +223,13 @@ export function OutlineDialog({ book, onClose, onDone }: { book: StudyBook; onCl
                   </div>
                 </section>
                 <section className="st-part">
-                  <h4 className="st-cap">{t('노트', 'Notes')}</h4>
+                  <h4 className="st-cap">{t('공부 노트와 작업물', 'Study notes and outputs')}</h4>
                   <div className="st-chips">
                     {r.concepts.map((n) => (
                       <LinkChip key={n.id} kind={ids.some((c) => c.id === n.id && c.studying) ? 'draft' : 'concept'} missing={!ids.some((c) => c.id === n.id) && planned.get(n.id)?.missing !== false} removeName={titleOf(n.id)}
                         onRemove={() => set(i, { concepts: r.concepts.filter((x) => x.id !== n.id) })}>{titleOf(n.id)}</LinkChip>
                     ))}
+                    {r.read.map((x, k) => studyOutput(x.url) && <LinkChip key={`o${k}`} path={x.text ?? ''} removeName={x.text} onRemove={() => set(i, { read: r.read.filter((_, j) => j !== k) })}>{x.text}</LinkChip>)}
                   </div>
                   <div className="st-adds">
                     <Select quiet className="st-pick" value="" aria-label={t('노트 추가', 'Add a note')} onChange={(e) => e.target.value && set(i, { concepts: [...r.concepts, { id: e.target.value, done: false }] })}>

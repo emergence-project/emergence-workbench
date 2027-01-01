@@ -248,6 +248,13 @@ await caseOf('merge-talk', {}, async ({ page, ui }) => {
   const id = await makeTopic(api)
   await clash(page, id)
   const hash = (await bookOf(api, id)).hash, side = page.locator('.gallery-foot'), box = side.locator('textarea'), wide = () => side.evaluate((el) => el.clientWidth)
+  // 머리줄의 때를 누르면 두 글의 정보가 열리고, Esc는 그 창만 닫는다
+  const about = page.locator('.mg-title [data-ui="병합 글 정보"]')
+  await about.nth(1).filter({ hasText: /\d+:\d\d까지 적음 · 저장 안 함/ }).waitFor()
+  await about.first().click()
+  await ui('병합 글 정보 창').getByText(`study/${id}.yaml`).waitFor()
+  await page.keyboard.press('Escape'); await ui('병합 글 정보 창').waitFor({ state: 'detached' })
+  await ui('병합 편집기').waitFor()
   // 결정 단추는 입력란 아래, 접으면 결과 아래
   await side.locator('[data-ui="다음 충돌로"]').waitFor()
   // 물으면 지금 보는 변경의 두 글이 함께 간다. 옮기면 붙는 것도 바뀐다

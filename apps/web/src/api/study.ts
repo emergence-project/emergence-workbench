@@ -1,4 +1,5 @@
 import { enc, json, req, send } from './http'
+import type { FileSaved } from '@rw/core/contract/history'
 import type { ConceptCreated } from '@rw/core/contract/library'
 import type { TrashedNote, TrashList } from '@rw/core/contract/research'
 import type { NewStudyBookBody, NewStudyNoteBody, SaveStudyBookBody, StudyBook, StudyBooks, StudyCheckBody, StudyCreated, StudyStateBody } from '@rw/core/contract/study'
@@ -10,6 +11,8 @@ export { STUDY_STATES } from '@rw/core'
 export const studyApi = {
   list: () => req('/api/library/study').then((r) => json<StudyBooks>(r)),
   get: (id: string) => req(`/api/library/study/${enc(id)}`).then((r) => json<StudyBook>(r)),
+  /** 저장본이 언제 · 누가 · 어느 커밋과 브랜치의 것인지 (병합 편집기) */
+  saved: (id: string) => req(`/api/library/study/${enc(id)}/saved`).then((r) => json<FileSaved>(r)),
   create: (body: NewStudyBookBody) => req('/api/library/study', send('POST', body)).then((r) => json<StudyCreated>(r)),
   /** 장에 적어 둔 노트를 공부 노트로 만든다 (명세 175) */
   makeNote: (id: string, concept: string) => req(`/api/library/study/${enc(id)}/note`, send('POST', { concept } satisfies NewStudyNoteBody)).then((r) => json<ConceptCreated>(r)),

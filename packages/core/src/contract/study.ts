@@ -59,7 +59,7 @@ export const StudyConcept = z.object({ id: z.string(), title: z.string(), checke
   empty: z.literal(true).optional(),
   /** 공부 노트로 다듬는 중 (명세 175). 개념노트로 옮기면 칸이 없다 */
   studying: z.literal(true).optional() }).strict()
-/** 읽을 것 하나: 문헌(references.bib 키 + 쪽 · 절) 또는 글과 주소. label은 화면에 보일 짧은 이름(저자 연도), 키가 bib에 없으면 missing */
+/** 읽을 것 하나: 문헌(references.bib 키 + 쪽 · 절) 또는 글과 주소. label은 화면에 보일 짧은 이름(저자 연도), 키가 bib에 없거나 주소의 노트를 찾지 못하면 missing */
 export const StudyRead = z.object({
   key: z.string().optional(),
   at: z.string().optional(),
@@ -107,8 +107,8 @@ const refIn = z.object({ key: z.string().optional(), text: z.string().optional()
 const chapterIn = z.object({ title: z.string(), group: z.string().optional(), state: StudyState, goals: z.array(z.string()).optional(), read: z.array(readIn).optional(), concepts: z.array(conceptIn), do: z.array(todoIn).optional(), was: z.number().int().min(0).optional() }).strict()
 /** 체크리스트 칸 셋 */
 export const STUDY_LISTS = ['read', 'concepts', 'do'] as const
-/** POST /study: 새 주제. 장은 제목 하나 또는 제목과 과목 */
-export const NewStudyBookBody = z.object({ title: z.string(), kind: StudyKind.optional(), summary: z.string().optional(), due: StudyDue.optional(), source: z.string().optional(), chapters: z.array(z.union([z.string(), z.object({ title: z.string(), group: z.string().optional() }).strict()])) })
+/** POST /study: 새 주제. 장은 제목 하나, 또는 제목과 과목 · 읽을 것(노트나 작업물로 「모음」을 시작할 때, 명세 175) */
+export const NewStudyBookBody = z.object({ title: z.string(), kind: StudyKind.optional(), summary: z.string().optional(), due: StudyDue.optional(), source: z.string().optional(), chapters: z.array(z.union([z.string(), z.object({ title: z.string(), group: z.string().optional(), read: z.array(readIn).optional() }).strict()])) })
 /** PUT /study/:id: 보낸 칸만 고친다 (명세 181). 빈 글 · null · 빈 목록은 그 칸을 지운다 */
 export const SaveStudyBookBody = z.object({
   title: z.string().optional(), kind: StudyKind.optional(), summary: z.string().optional(), due: StudyDue.nullable().optional(), about: StudyAbout.optional(),

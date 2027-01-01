@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
 import { like } from './store'
-import { keptDrafts } from './unsent'
+import { keptDrafts, type DraftTimes } from './unsent'
 
 /**
  * 고치기 창을 Esc · 바깥 누르기 · 취소로 닫아도 고치던 칸이 남게 (11/27 사용자 결정 "추천대로": 맡기기 창처럼).
@@ -86,6 +86,13 @@ export function keptOf<T>(scope: string, field: string): T | undefined {
 export function keptEntry<T>(scope: string, field: string): { base: T; value: T } | undefined {
   const k = kept.get(keyOf(scope, field))
   return k && { base: JSON.parse(k.base), value: JSON.parse(k.value) }
+}
+
+/** 그 대상들에 남은 고침을 적은 때: 마지막으로 적은 때와, 모두 알 때만 적기 시작한 때 */
+export function keptTimes(scopes: string[]): DraftTimes | undefined {
+  const all = [...kept.keys()].filter((k) => scopes.some((s) => k.startsWith(`${s}\u0000`))).flatMap((k) => kept.timesOf(k) ?? [])
+  const since = all.flatMap((x) => x.since ?? [])
+  return all.length ? { at: Math.max(...all.map((x) => x.at)), ...(since.length === all.length && { since: Math.min(...since) }) } : undefined
 }
 
 /** 이 접두로 시작하는 대상 가운데 고침이 남은 것 */

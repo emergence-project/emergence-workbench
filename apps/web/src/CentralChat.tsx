@@ -11,7 +11,8 @@ import { screenLine } from './screenView'
 import { qk } from './queries'
 import { go } from './router'
 import { useDismiss } from './useDismiss'
-import { Button } from './parts/Button'
+import { needCount, useNotices } from './NoticeBell'
+import { Button, TextButton } from './parts/Button'
 import { BoardError, boardShown, hasTurn, RelatedSection, TurnSection, useBoard } from './WorkBoard'
 import { WorkSection } from './WorkNote'
 import { SideRow } from './parts/SideRow'
@@ -83,6 +84,13 @@ export function ChatListError({ rid }: { rid?: string }) {
 /** 보관한 대화만 받지 못했을 때의 말 (chatArchive.ts의 failed). 앱이 스스로 다시 받는다 */
 export const archiveErrorText = (why: string) => t(`보관한 대화를 불러오지 못했습니다: ${why}`, `Could not load archived conversations: ${why}`)
 
+/** 「앱 전체 n ›」 (2027-01-01 시안 A): 배지는 중앙이 맡긴 일만 세므로, 그 밖까지 모은 「내 차례」 화면으로 가는 길. 수는 알림 종과 같다 */
+function AllTurns({ onPick }: { onPick?(): void }) {
+  const n = needCount(useNotices().notices)
+  if (!n) return null
+  return <span className="cb-fresh"><TextButton inherit data-ui="작업 현황 앱 전체" onClick={() => { go({ page: 'turns' }); onPick?.() }}>{t(`앱 전체 ${n} ›`, `Whole app ${n} ›`)}</TextButton></span>
+}
+
 /**
  * 중앙의 작업 현황 (11/19 피드백 "뭐가 남아있고, 뭐가 정체되어 있는지", 12/23 명세 127): 내 차례(WorkBoard.tsx) → 작업 목록(WorkNote.tsx, 맡긴 일도 여기에).
  * 줄은 서버가 대화를 바꿀 때마다(차례 끝 · 허락 · CI · 합침 · 사용자 고름) 바로 바뀐다.
@@ -94,7 +102,7 @@ export function CentralBoard({ onPick, titled = true }: { onPick?(): void; title
   if (!chat) return null
   return <div className="cb-board" data-ui="작업 현황">
     {titled && <h3 className="cb-head">{t('작업 현황', 'Work status')}</h3>}
-    <TurnSection chat={chat} rows={rows} onPick={onPick} />
+    <TurnSection chat={chat} rows={rows} all={<AllTurns onPick={onPick} />} onPick={onPick} />
     <WorkSection chat={chat.id} board={board} who="central" turn={hasTurn(chat)} now={now} onPick={onPick} />
     <RelatedSection board={board} now={now} onPick={onPick} />
     {error ? <BoardError error={error} />

@@ -10,8 +10,18 @@ export const STUDY_PROBLEMS_MAX = 50
 
 /** 문제를 낸 쪽. 파일에 적는 값이다 */
 export const StudyBy = z.enum(['사용자', '에이전트'])
-/** 고르기면 answer는 맞는 선택지의 번호(1부터), 아니면 모범 답이다 (명세 176의 문제와 같다). chapter = 목차에서의 차례(0부터) */
-export const StudyProblemIn = ScreenQuizAsk.extend({ chapter: z.number().int().min(0).optional(), sources: z.array(text(1000)).max(6).optional() }).strict()
+/** 순서 문제의 줄은 고르기의 선택지보다 많을 수 있다 */
+export const STUDY_ORDER_MAX = 8
+/** 선택지만으로 가를 수 없는 템플릿. 없으면 선택지가 있을 때 고르기, 없을 때 짧은 답이다 (studyAnswer.ts의 kindOfStudy) */
+export const StudyProblemKind = z.enum(['ox', 'blank', 'order'])
+/**
+ * answer: 고르기는 맞는 번호(1부터)이고 맞는 것이 여럿이면 「1,3」, O/X는 O나 X, 빈칸은 들어갈 말, 짧은 답은 모범 답이다. 순서는 적지 않는다: choices를 맞는 차례로 적고 앱이 섞어 보인다.
+ * material = 답 위의 자료 칸(그림 · 코드 · 식 · 표), 노트 본문과 같은 글이다. 빈칸 문제는 여기에 빈칸 ___ 하나를 둔다. chapter = 목차에서의 차례(0부터)
+ */
+export const StudyProblemIn = ScreenQuizAsk.extend({
+  kind: StudyProblemKind.optional(), material: text(4000).optional(), choices: z.array(text(400)).min(2).max(STUDY_ORDER_MAX).optional(), answer: text(2000).optional(),
+  chapter: z.number().int().min(0).optional(), sources: z.array(text(1000)).max(6).optional(),
+}).strict()
 export type StudyProblemIn = z.infer<typeof StudyProblemIn>
 /** 있는 묶음의 id 또는 새 묶음의 이름. 같은 쪽이 낸 같은 이름의 묶음이 있으면 거기에 더한다 */
 const SetIn = z.union([z.object({ id: z.string().min(1) }).strict(), z.object({ title: text(120) }).strict()])
@@ -23,15 +33,15 @@ export const SaveStudyProblemBody = z.object({ set: SetIn, problem: StudyProblem
 export type SaveStudyProblemBody = z.infer<typeof SaveStudyProblemBody>
 /** PUT /study/:id/sets/:set */
 export const SaveStudySetBody = z.object({ title: text(120) }).strict()
-/** POST /study/:id/try: 풀었거나 떠올려 본 결과 하나 */
-export const StudyTryBody = z.object({ kind: z.enum(['problem', 'note']), id: z.string().min(1), right: z.boolean() }).strict()
+/** POST /study/:id/try: 풀었거나 떠올려 본 결과 하나. fix = 방금 적은 결과를 바로잡는다 (빈칸의 「맞은 것으로」) */
+export const StudyTryBody = z.object({ kind: z.enum(['problem', 'note']), id: z.string().min(1), right: z.boolean(), fix: z.literal(true).optional() }).strict()
 export type StudyTryBody = z.infer<typeof StudyTryBody>
 
 export const StudySet = z.object({ id: z.string(), title: z.string(), by: StudyBy }).strict()
 export type StudySet = z.infer<typeof StudySet>
-/** right = 마지막 결과, on = 그날, wrong = 틀린 횟수, next = 다시 나올 날. 풀지 않았으면 셋이 없다 */
+/** answer는 순서 문제에도 있다(「1,2,3」). right = 마지막 결과, on = 그날, wrong = 틀린 횟수, next = 다시 나올 날. 풀지 않았으면 셋이 없다 */
 export const StudyProblem = z.object({
-  id: z.string(), set: z.string(), chapter: z.number().int().min(0).optional(), q: z.string(), choices: z.array(z.string()).optional(), answer: z.string(), why: z.string().optional(), sources: z.array(z.string()),
+  id: z.string(), set: z.string(), chapter: z.number().int().min(0).optional(), kind: StudyProblemKind.optional(), q: z.string(), material: z.string().optional(), choices: z.array(z.string()).optional(), answer: z.string(), why: z.string().optional(), sources: z.array(z.string()),
   right: z.boolean().optional(), on: z.string().optional(), wrong: z.number().int().min(0), next: z.string().optional(),
 }).strict()
 export type StudyProblem = z.infer<typeof StudyProblem>

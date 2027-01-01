@@ -3,11 +3,13 @@ import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { FileSaved } from '@rw/core/contract/history'
 import * as C from '@rw/core/contract/outputs'
 import { parseBody, replies } from '../contract.js'
 import { contentTypeOf, openWithSystem, revealInFinder } from '../materials.js'
 import { outputFrame, OUTPUT_FRAME_CSP } from '../outputFrame.js'
 import { outputDrawing } from '../outputDrawing.js'
+import { savedState } from '../fileHistory.js'
 import { tikzSetupOf } from '../figures.js'
 import { printPage, SLIDE_PRINT_CSP } from '../slidePrint.js'
 import { SLIDE_FRAME, SLIDE_STRIP, slidePlace } from '../slideFrame.js'
@@ -43,6 +45,8 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputList), async (req): Promise<C.OutputList> => listOutputs(wbOf(req.params.rid), undefined, lib(req.params.rid), false))
   /** 작업물 하나 */
   app.get<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOne), async (req): Promise<C.OutputOne> => ({ output: readOutput(wbOf(req.params.rid), req.params.oid, lib(req.params.rid)) }))
+  /** 지금 판의 파일이 어느 커밋 · 브랜치의 것인지 (병합 편집기) */
+  app.get<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid/saved', replies(FileSaved), async (req): Promise<FileSaved> => savedState(wbOf(req.params.rid).repo, outputFile(wbOf(req.params.rid), req.params.oid)))
   /**
    * 판 하나의 파일 (?v=판, 없으면 지금 판): 미리보기 · 보기. 스크립트는 돌지 않게 (이 CSP는 app.ts의 공통 훅이 덮지 않는다).
    * ?view=frame: 웹 쪽만, 작업물 탭의 가둔 틀이 여는 감싼 쪽. 스크립트는 돌지만 바깥 연결 · 이동 · 앱 API는 막는다 (outputFrame.ts).

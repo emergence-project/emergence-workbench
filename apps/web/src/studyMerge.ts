@@ -8,9 +8,9 @@ import type { SaveStudyBookBody } from '@rw/core/contract/study'
 import { studyApi, type StudyBook } from './api'
 import { ConflictError } from './api/http'
 import { t } from './i18n'
-import { forgetKept, keptEntry, keptScopes } from './keptEdit'
+import { forgetKept, keptEntry, keptScopes, keptTimes } from './keptEdit'
 import { mergeFields, mergeRows } from './mergeEdit'
-import type { MergeCheck, MergeFile, PartAt } from './mergeFile'
+import { savedBy, type MergeCheck, type MergeFile, type PartAt } from './mergeFile'
 import type { Part } from './mergeText'
 import { studyChanged } from './studyData'
 import { aboutText, draftsOf, planRow, topicFields, type OutlineDraft, type PlanRow, type ReadDraft } from './studyDraft'
@@ -170,6 +170,7 @@ export function studyMergeFile(id: string, title: string): MergeFile {
       const o = overlay(now)
       return o && { hash: now.hash, draft: o.draft, sides: { base: partsOf(o.base), now: partsOf(textOf(now)), mine: partsOf(o.mine, o.was) } }
     },
+    about: async () => ({ saved: savedBy(await studyApi.saved(id)), mine: keptTimes([topicScope(id), outlineScope(id), aboutScope(id)]) }),
     check(lines, partAt) {
       const p = parseTopic(lines)
       if (p.bad) return { bad: p.bad }

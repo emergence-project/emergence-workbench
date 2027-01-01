@@ -164,12 +164,13 @@ export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>,
   return [other, ...menuItems(o, a).map((it, i) => (i === 0 ? { ...it, divider: true } : it))]
 }
 /** 막대 ⋯ (작업물 탭, 명세 122): 노트에 넣기 · 판 바꿔 보기 · 카드와 같은 일 */
-export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, view: { /** 시안을 보던 자리에서 고친다 (명세 169) */ onEdit?(): void; /** 머리줄의 이름을 칸으로 바꾼다 (앱에서 만든 작업물만) */ onRename?(): void; /** 그 형식의 보기 (outputLook.tsx): 맨 위에 둔다 */ top?: MoreItem[]; /** 슬라이드의 내보내기 (outputHand.tsx) */ exports?: MoreItem[]; v?: number; onVersion(v?: number): void; onNote(): void }): MoreItem[] {
+export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, view: { /** 시안을 보던 자리에서 고친다 (명세 169) */ onEdit?(): void; /** 머리줄의 이름을 칸으로 바꾼다 (앱에서 만든 작업물만) */ onRename?(): void; /** 그 형식의 보기 (outputLook.tsx): 맨 위에 둔다 */ top?: MoreItem[]; /** 슬라이드의 내보내기 (outputHand.tsx) */ exports?: MoreItem[]; v?: number; onVersion(v?: number): void; onNote(): void; /** 공부의 장에 더한다 (명세 175) */ onStudy?(): void }): MoreItem[] {
   const last = o.versions.at(-1)?.n, seen = [...o.versions].reverse().filter((v) => v.n === last || v.kept)
   return [
     ...(view.onEdit ? [{ label: t('직접 수정', 'Edit by hand'), ui: '시안 직접 수정', onClick: view.onEdit }] : []),
     ...(view.top ?? []).map((it, i) => (i === 0 && view.onEdit ? { ...it, divider: true } : it)),
     { label: t('노트에 넣기', 'Add to a note'), ui: '작업물 노트에 넣기', divider: !!(view.top?.length || view.onEdit), disabled: !!o.missing, onClick: view.onNote },
+    ...(view.onStudy ? [{ label: t('공부에 추가…', 'Add to Study…'), ui: '공부에 추가', onClick: view.onStudy }] : []),
     ...(seen.length > 1 ? [{
       label: t('판', 'Version'), ui: '작업물 판 고르기', onClick: () => undefined,
       select: { value: String(view.v ?? last), options: seen.map((v) => ({ value: String(v.n), label: v.n === last ? t(`판 ${v.n} · 지금`, `v${v.n} · current`) : t(`판 ${v.n} · ${whenLong(v.at)}`, `v${v.n} · ${whenLong(v.at)}`) })), onChange: (x: string) => view.onVersion(Number(x) === last ? undefined : Number(x)) },

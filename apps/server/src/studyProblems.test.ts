@@ -52,6 +52,30 @@ describe('공부의 문제와 복습', () => {
     expect(r.body.error).toContain('problem 3: there is no chapter 10')
     expect(fs.existsSync(file())).toBe(false)
   })
+  it('템플릿마다 적는 꼴이 다르고, 읽을 때는 한 꼴의 답으로 보인다', async () => {
+    const r = await add([
+      { q: 'Pick all', choices: ['a', 'b', 'c'], answer: '3, 1' }, { kind: 'ox', q: 'It is true', answer: 'X' },
+      { kind: 'blank', q: 'Fill in', material: '```sql\nSELECT ___ FROM t\n```', answer: 'COUNT(*)' }, { kind: 'order', q: 'Steps', choices: ['one', 'two', 'three'] }])
+    expect(r.code, JSON.stringify(r.body)).toBe(200)
+    expect(saved().problems.map((p: { kind?: string; answer?: unknown }) => [p.kind, p.answer])).toEqual([[undefined, [1, 3]], ['ox', 'X'], ['blank', 'COUNT(*)'], ['order', undefined]])
+    expect(r.body.problems.problems.map((p: StudyProblem) => [p.kind, p.answer])).toEqual([[undefined, '1,3'], ['ox', 'X'], ['blank', 'COUNT(*)'], ['order', '1,2,3']])
+    expect(r.body.problems.problems[2].material).toContain('___')
+  })
+  it('템플릿에 맞지 않는 문제는 까닭을 말하고, 모르는 템플릿은 보이지 않지만 파일에 남는다', async () => {
+    const bad = await add([{ kind: 'ox', q: 'Q', answer: 'yes' }, { kind: 'blank', q: 'Q', material: 'no blank', answer: 'x' }, { kind: 'order', q: 'Q', choices: ['a', 'b', 'c'], answer: '1' }, { q: 'Q', choices: ['a', 'b'], answer: '1,1' }, { q: 'Q' }])
+    expect(bad.code).toBe(400)
+    for (const x of ['problem 1: the answer of an O/X', 'problem 2: a blank problem', 'problem 3: an order problem has no answer', 'problem 4: with choices', 'problem 5: answer is missing']) expect(bad.body.error).toContain(x)
+    fs.writeFileSync(file(), YAML.stringify({ sets: [{ id: 's1', title: 'A' }], problems: [{ id: 'p1', set: 's1', kind: 'match', q: 'Q', answer: 'x' }, { id: 'p2', set: 's1', q: 'Q', answer: 'x' }] }))
+    expect((await call('GET', '/problems')).body.problems.map((p: StudyProblem) => p.id)).toEqual(['p2'])
+    await call('POST', '/try', { kind: 'problem', id: 'p2', right: true })
+    expect(saved().problems[0].kind).toBe('match')
+  })
+  it('빈칸을 「맞은 것으로」 바꾸면 방금 적은 결과를 바로잡는다', async () => {
+    await add([pick])
+    await call('POST', '/try', { kind: 'problem', id: 'p1', right: false })
+    expect((await call('POST', '/try', { kind: 'problem', id: 'p1', right: true, fix: true })).body.problems.problems[0]).toMatchObject({ right: true, wrong: 0 })
+    expect(saved().problems[0].tries).toEqual([{ on: today, right: true }])
+  })
   it('답한 결과와 다음 날짜가 파일에 남고, 다시 읽어도 같다 (C13)', async () => {
     await add([pick, { ...pick, q: 'Second' }])
     const wrong = await call('POST', '/try', { kind: 'problem', id: 'p1', right: false }), right = await call('POST', '/try', { kind: 'problem', id: 'p2', right: true })

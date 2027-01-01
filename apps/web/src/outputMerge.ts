@@ -4,8 +4,9 @@ import { outputsApi, type OutputRow } from './api'
 import { t } from './i18n'
 import { keepLineBreaks } from './lineBreaks'
 import type { MergeFile } from './mergeFile'
-import { wholeText } from './mergeFile'
-import { canEditText, editsInPlace, forgetOutputDraft, outputDraft, outputDrafts, readNow } from './outputEdit'
+import { savedBy, wholeText } from './mergeFile'
+import { agentFace } from './parts/NameTag'
+import { canEditText, editsInPlace, forgetOutputDraft, outputDraft, outputDrafts, outputDraftTimes, readNow } from './outputEdit'
 
 export const canMergeText = (o: OutputRow) => canEditText(o) && !editsInPlace(o)
 
@@ -20,6 +21,12 @@ export function outputMergeFile(rid: string, o: Pick<OutputRow, 'id' | 'name' | 
       const cur = await readNow(api, o.id)
       now = cur.text
       return { hash: cur.hash, draft: JSON.stringify([d.base.text, d.text]), sides: { base: wholeText(d.base.text), now: wholeText(cur.text), mine: wholeText(d.text, 0) } }
+    },
+    about: async () => {
+      const [saved, list] = await Promise.all([api.saved(o.id), api.list()])
+      // 누가 고쳤는지는 버전에 적혀 있다: 커밋하기 전에도 안다
+      const v = list.outputs.find((x) => x.id === o.id)?.versions.at(-1), at = v && Date.parse(v.at.replace(' ', 'T'))
+      return { saved: { ...savedBy(saved), ...(v && { by: v.by === 'me' ? t('나', 'Me') : agentFace(v.agent ?? v.by).name }), ...(at && { at }) }, mine: outputDraftTimes(rid, o.id) }
     },
     async save(lines, _, hash) {
       const text = keepLineBreaks(lines.join('\n'), now)

@@ -3,12 +3,13 @@
  * 문서마다 다른 것(읽기 · 저장 · 장 나누기)은 MergeFile이 주고, 견주기와 화면은 모든 문서가 함께 쓴다 (공부 주제 studyMerge.ts, 작업물 outputMerge.ts).
  * 비교를 열거나 파일을 넘기는 것만으로는 저장하지 않는다: 고른 것과 직접 고친 것은 이 브라우저에만 남는다
  */
+import type { FileSaved } from '@rw/core/contract/history'
 import type { Attach, OutputRow } from './api'
 import { t } from './i18n'
 import type { LinkMarkKind } from './linkMark'
 import { chunksOf, compose, isOpen, linesOf, rebase, sectionsOf, type Chunk, type Mark, type Part, type Pick, type Section, type Sides, type SplitRule } from './mergeText'
 import { like } from './store'
-import { keptDrafts } from './unsent'
+import { keptDrafts, type DraftTimes } from './unsent'
 
 export interface MergeRead {
   /** 저장본의 지금 hash: 저장할 때 다시 확인한다 */
@@ -20,6 +21,13 @@ export interface MergeRead {
 /** 결과의 그 줄이 속한 장이 저장본의 몇 번째 장이었나 (저장본에 없던 장이면 undefined) */
 export type PartAt = (line: number) => number | undefined
 export interface MergeCheck { /** 저장할 수 없는 줄 (0부터) */ bad?: { line: number; say: string }; /** 저장하면 일어날 일 가운데 꼭 알릴 것 */ note?: string }
+
+/** 두 글이 언제 · 누구의 것인지. 모르는 것은 비운다 (MergeAbout.tsx) */
+export interface MergeAbout {
+  /** 저장본: 저장한 때(ms)와 고친 이. 커밋 전이면 누가 고쳤는지 남지 않는다 */
+  saved?: { at: number; by?: string; git?: FileSaved['git'] }
+  mine?: DraftTimes
+}
 
 /** 작업물을 만든 대화를 아는 칸 */
 interface Maker { chat?: OutputRow['chat']; versions: OutputRow['versions'] }
@@ -40,6 +48,7 @@ export interface MergeFile {
   head?(line: string): boolean
   /** 저장본을 새로 읽고 내 초안과 함께 준다. 초안이 없어졌으면 null */
   read(): Promise<MergeRead | null>
+  about?(): Promise<MergeAbout>
   check?(lines: string[], partAt: PartAt): MergeCheck
   /** hash가 그대로일 때만 저장한다. 그사이 바뀌었으면 false. 저장했으면 내 초안도 지운다 */
   save(lines: string[], partAt: PartAt, hash: string): Promise<boolean>
@@ -113,3 +122,9 @@ export function mergeNote(file: { path: string; title: string }, m: Merging, i: 
 
 /** 장이 없는 글: 전체가 한 부분이다 */
 export const wholeText = (text: string, was?: number): Part[] => [{ name: '', lines: linesOf(text), ...(was !== undefined && { was }) }]
+
+/** 서버가 읽은 저장본의 때와 고친 이. 커밋한 그대로면 그 커밋의 것, 커밋 전이면 파일을 쓴 때만 */
+export function savedBy({ mtime, git }: FileSaved): NonNullable<MergeAbout['saved']> {
+  const c = git && !git.last.uncommitted ? git.last.commit : null
+  return { at: Date.parse(c?.at ?? mtime), ...(c && { by: [...new Set(c.authors.map((a) => (a.agent ? a.name : t('나', 'Me'))))].join(', ') }), ...(git && { git }) }
+}

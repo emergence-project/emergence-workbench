@@ -9,6 +9,7 @@ import { rangesOf, wordsOf, worthPainting } from './diffPaint'
 import { useDragHeight } from './dragHeight'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { AboutButton, useMergeAbout } from './MergeAbout'
 import { chunkAt, forgetMerge, keepMerge, mergeNote, openMerge, partAtOf, type MergeFile, type Merging } from './mergeFile'
 import { posOf, resultView, type ResultView } from './mergeResult'
 import { hasSide, isChange, isOpen, toggle, type Chunk, type Mark, type Pick } from './mergeText'
@@ -104,6 +105,7 @@ const ChunkRows = memo(function ChunkRows({ c, i, no, pick, at, both, from, head
 /** 세 칸의 본문. 저장본이 바뀌면 통째로 새로 연다 (key) */
 function MergePane({ file, m, zoom, onSave, onCount, busy, error }: { /** 남은 충돌 수가 바뀌었다 */ onCount?(open: number): void; file: MergeFile; m: Merging; zoom: number; busy: boolean; error: string | null; onSave(lines: string[], marks: Mark[]): void }) {
   const [now, setNow] = useState({ lines: m.lines, marks: m.marks })
+  const about = useMergeAbout(file, m.hash)
   const changes = useMemo(() => m.chunks.flatMap((c, i) => (isChange(c) ? [i] : [])), [m])
   const froms = useMemo(() => { const at = { now: 0, mine: 0 }; return m.chunks.map((c) => { const from = { ...at }; at.now += c.now.length; at.mine += c.mine.length; return from }) }, [m])
   const spots = useMemo(() => { const size = m.chunks.map((c) => Math.max(c.now.length, c.mine.length) + (isChange(c) ? 1 : 0)), all = size.reduce((a, b) => a + b, 0) || 1; let sum = 0; return size.map((n) => { const p = (sum / all) * 100; sum += n; return p }) }, [m])
@@ -197,8 +199,8 @@ function MergePane({ file, m, zoom, onSave, onCount, busy, error }: { /** 남은
 
   return <>
     <div className="mg-heads" data-ui="병합 비교 머리줄">
-      <div className="mg-title">{SIDE.now}</div>
-      <div className="mg-title side-mine">{SIDE.mine}</div>
+      <div className="mg-title">{SIDE.now}<AboutButton about={about} side="now" path={file.path} /></div>
+      <div className="mg-title side-mine">{SIDE.mine}<AboutButton about={about} side="mine" path={file.path} /></div>
       <Segmented small className="mg-side" role="group" aria-label={t('위에서 볼 글', 'Text to show above')}>{SIDES.map((s) => <button key={s} type="button" className={s === side ? 'on' : ''} aria-pressed={s === side} onClick={() => setSide(s)}>{SIDE[s]}</button>)}</Segmented>
       <div className="mg-nav" role="group" aria-label={t('변경 사이 이동', 'Move between changes')}>
         <span>{t('변경', 'Change')} {k + 1}/{changes.length}</span>
@@ -206,6 +208,7 @@ function MergePane({ file, m, zoom, onSave, onCount, busy, error }: { /** 남은
         <IconButton sm data-ui="다음 변경" className="tip-end" data-tip={t('다음 변경', 'Next change')} aria-label={t('다음 변경', 'Next change')} disabled={k >= changes.length - 1} onClick={() => step(1)}>{Icon.down}</IconButton>
       </div>
     </div>
+    <div className="mg-about-row"><AboutButton about={about} side={side} path={file.path} /></div>
     <div className="mg-view">
     <div ref={top} className={cx('mg-compare', `show-${side}`)} data-ui="병합 비교" tabIndex={0} role="region" aria-label={t('저장본과 내 초안 비교', 'Saved version and my draft')} {...leads('top')} onScroll={() => follow('top')}>
       <div className="mg-rows">{m.chunks.map((c, i) => <ChunkRows key={i} c={c} i={i} no={changes.indexOf(i) + 1} pick={now.marks[i]!.pick} at={i === at} both={file.both?.(c) ?? true} from={froms[i]!} head={file.head} onPick={pick} />)}</div>

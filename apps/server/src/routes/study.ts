@@ -1,11 +1,14 @@
 import type { FastifyInstance } from 'fastify'
-import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_RID, sameNoteFile } from '@rw/core'
+import { FileSaved } from '@rw/core/contract/history'
 import { TrashedNote, TrashList } from '@rw/core/contract/research'
 import * as C from '@rw/core/contract/study'
 import { ConceptCreated } from '@rw/core/contract/library'
 import * as P from '@rw/core/contract/studyProblems'
 import { parseBody, replies } from '../contract.js'
-import { archiveStudy, checkStudy, createStudy, listStudy, listStudyTrash, readStudy, restoreStudy, saveStudy, setStudyState, trashStudy } from '../study.js'
+import { savedState } from '../fileHistory.js'
+import { listNotes } from '../noteList.js'
+import { archiveStudy, checkStudy, createStudy, listStudy, listStudyTrash, readStudy, restoreStudy, saveStudy, setStudyState, studyFile, trashStudy } from '../study.js'
 import { createStudyNote } from '../studyNotes.js'
 import { addProblems, addTry, readProblems, removeProblem, removeSet, renameSet, saveProblem } from '../studyProblems.js'
 import { t } from '../i18n.js'
@@ -15,7 +18,8 @@ import type { RouteContext } from './context.js'
 /** 공부 주제(라이브러리 study/<id>.yaml). 옛 Obsidian Study 읽기(/api/study, /api/study/note)와 겹치지 않게 /api/library/study */
 export function registerStudy(app: FastifyInstance, ctx: RouteContext): void {
   const lib = () => ctx.registry.libraryPath
-  const read = (id: string): C.StudyBook => { const ix = ctx.conceptIndex(); return readStudy(lib(), id, (ids) => ix?.rows(ids) ?? [], (study) => ix?.studyNotes(study) ?? []) }
+  const read = (id: string): C.StudyBook => { const ix = ctx.conceptIndex(); return readStudy(lib(), id, (ids) => ix?.rows(ids) ?? [], (study) => ix?.studyNotes(study) ?? [], hasNote) }
+  const hasNote = (rid: string, file: string): boolean => { try { return listNotes(ctx.wbOf(rid)).some((n) => sameNoteFile(n.file, file)) } catch { return false } }
   app.get('/api/library/study', replies(C.StudyBooks), async (): Promise<C.StudyBooks> => {
     const ix = ctx.conceptIndex()
     await ix?.ready()
@@ -33,6 +37,11 @@ export function registerStudy(app: FastifyInstance, ctx: RouteContext): void {
   app.get<{ Params: { id: string } }>('/api/library/study/:id', replies(C.StudyBook), async (req): Promise<C.StudyBook> => {
     await ctx.conceptIndex()?.ready()
     return read(req.params.id)
+  })
+  /** 저장본이 언제 · 누가 · 어느 커밋과 브랜치의 것인지 (병합 편집기) */
+  app.get<{ Params: { id: string } }>('/api/library/study/:id/saved', replies(FileSaved), async (req): Promise<FileSaved> => {
+    read(req.params.id) // 라이브러리와 주제가 있는지
+    return savedState(lib()!, studyFile(lib()!, req.params.id))
   })
   app.put<{ Params: { id: string } }>('/api/library/study/:id', replies(C.StudyBook), async (req): Promise<C.StudyBook> => {
     saveStudy(lib(), req.params.id, parseBody(C.SaveStudyBookBody, req.body))
