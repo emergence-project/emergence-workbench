@@ -223,6 +223,38 @@ it.skipIf(!chrome)('진짜 크롬으로 찍는다: 화면이 보낸 쓰기는 �
   await expect.poll(() => profiles().filter((f) => !before.includes(f)), { timeout: 8000 }).toEqual([])
 }, 40_000)
 
+describe('찍지 못하면 503과 함께 원래 오류를 cause에 남긴다', () => {
+  const inject = (() => Promise.resolve({ statusCode: 200, headers: {}, rawPayload: Buffer.from('') })) as never
+  const failed = (script: string) => {
+    const eyes = new AppEyes({ inject }, { key: KEY, port: PORT }, () => ({ file: path.join(tmp, script) }))
+    ends.push(() => eyes.end())
+    return eyes.look({ to: '#/settings', width: 640, height: 480 }).then(() => undefined, (e: Error) => e)
+  }
+  const write = (name: string, body: string) => fs.writeFileSync(path.join(tmp, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+
+  it('크롬이 꺼졌다: 종료 코드', async () => {
+    write('dies', 'sleep 0.3; exit 7')
+    expect(await failed('dies')).toMatchObject({ status: 503, cause: { message: 'Chrome closed (exit 7) during Target.createTarget' } })
+    // 바로 꺼져 파이프 오류가 먼저 와도 종료 코드를 남긴다
+    write('dies-now', 'exit 7')
+    expect(await failed('dies-now')).toMatchObject({ status: 503, cause: { message: expect.stringContaining('Chrome closed (exit 7)') } })
+  })
+
+  it('크롬을 띄우지 못했다: 띄우기의 오류', async () => {
+    expect(await failed('missing')).toMatchObject({ status: 503, cause: { message: expect.stringContaining('ENOENT') } })
+  })
+
+  it('크롬이 답하지 않는다: 시간 초과와 기다리던 명령', async () => {
+    write('silent', 'exec sleep 60')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const got = failed('silent')
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(await got).toMatchObject({ status: 503, cause: { message: 'timeout after 20s, no answer from Chrome to: Target.createTarget' } })
+    } finally { vi.useRealTimers() }
+  })
+})
+
 describe.skipIf(!chrome)('누르기 · 스크롤', () => {
   /** API는 진짜 앱이 답하고, 화면만 시험의 쪽이다. reached = 앱에 닿은 요청 */
   async function open(name: string, body: string, script = '') {
