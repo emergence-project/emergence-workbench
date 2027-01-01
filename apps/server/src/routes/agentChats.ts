@@ -42,7 +42,7 @@ import { scanAdded } from '../envFolders.js'
 import { envDeps, envFoldersOf } from './envFolders.js'
 import type { AppWork } from '../appWorktree.js'
 import { claudeAgentRunner } from '../agentRunner.js'
-import { keeperNo, keeperOn } from '../agentKeeper.js'
+import { keeperUse } from '../agentKeeper.js'
 import { CHAT_TOOL_HEADER } from '../restartHold.js'
 import { injectFetch } from '../injectFetch.js'
 import type { RunInput } from '../agentRun.js'
@@ -200,10 +200,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const customRunners = new Map<string, AgentRunner>() // Antigravity와 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
   const working = new Set<string>()
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
-  const keepers = path.join(registry.configDir, 'keepers')
-  const noKeeper = keeperNo(keepers, { sample: !!runner, service: !!(ctx.opts.agentKeeper || ctx.opts.appRepo?.steps?.canRestart()) })
+  const { no: noKeeper, keeper } = keeperUse(registry.configDir, !!runner, ctx.opts)
   ctx.keeperNo = () => noKeeper
-  const keeper = noKeeper ? undefined : { root: keepers, on: () => keeperOn(registry.configDir), quits: () => !!ctx.opts.agentKeeper?.quits }
   const chats: ProposeCardChats = new ProposeCardChats({
     dir: path.join(registry.configDir, 'agent-chats'), uploads,
     ...(keeper && { keeper }),

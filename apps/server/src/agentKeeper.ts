@@ -12,6 +12,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { AppOptions } from './app.js'
 
 /** 백그라운드 실행기와 나누는 말의 번호 (keeper.mjs V). 1부터 이 번호까지 모두 알아듣는다: 앱이 새 버전으로 바뀌어도 돌던 계산을 끊지 않게 */
 const PROTOCOL = 2
@@ -70,6 +71,11 @@ export const keeperFits = (root: string): boolean => process.platform !== 'win32
 export type KeeperNo = 'windows' | 'sample' | 'dev' | 'path'
 export const keeperNo = (root: string, o: { sample: boolean; service: boolean }): KeeperNo | undefined =>
   process.platform === 'win32' ? 'windows' : o.sample ? 'sample' : !o.service ? 'dev' : keeperFits(root) ? undefined : 'path'
+/** 이 앱의 대화가 쓸 백그라운드 실행기 (routes/agentChats.ts). 쓸 수 없으면 그 까닭만 */
+export function keeperUse(configDir: string, sample: boolean, o: Pick<AppOptions, 'agentKeeper' | 'appRepo'>): { no?: KeeperNo; keeper?: { root: string; on(): boolean; quits(): boolean } } {
+  const root = path.join(configDir, 'keepers'), no = keeperNo(root, { sample, service: !!(o.agentKeeper || o.appRepo?.steps?.canRestart()) })
+  return no ? { no } : { keeper: { root, on: () => keeperOn(configDir), quits: () => !!o.agentKeeper?.quits } }
+}
 
 /** 붙어 있는 백그라운드 실행기 하나 */
 export class Keeper {
