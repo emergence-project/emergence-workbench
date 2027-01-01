@@ -15,6 +15,7 @@ import { asMacWindow, expectedRefusal, macWindow, seedAppLink } from './app-link
 import { dropWriteCopies, seedWriteCopies } from './write-copies.mjs'
 import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs'
 import { freePort } from './free-port.mjs'
+import { phoneFit } from './phone-fit.mjs'
 import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
@@ -831,7 +832,7 @@ try {
       })
     }
     if (name.startsWith('agent-confirm-') && done) {
-      // 확정 카드 (12/23 명세 95): 끝난 대화에 확정 카드가 있는 것처럼 대화 응답만 바꾼다 (card = 비공개 · 설명 없는 커밋 하나, public = 공개, done = 답한 뒤의 세 줄)
+      // 확정 카드 (12/23 명세 95): 끝난 대화에 확정 카드가 있는 것처럼 대화 응답만 바꾼다 (card = 비공개 · 설명 없는 커밋 하나, push = 브랜치만 올리기, public = 공개, done = 답한 뒤의 네 줄)
       await page.goto('about:blank')
       const at = new Date().toISOString(), en = options.lang === 'en'
       const card = {
@@ -843,12 +844,14 @@ try {
           { text: en ? 'Wrote the result and its limits in the note.' : '확인한 결과와 한계를 노트에 적었습니다.', commits: ['7be2290f1a'] },
         ],
         ...(name === 'agent-confirm-card' && { loose: { n: 1, shas: ['c09e51d3b8'] } }),
+        ...(name === 'agent-confirm-push' && { only: 'push', opens: [12, 15] }),
       }
       const pr = (number) => ({ number, url: `https://github.com/sample/four-color/pull/${number}`, at })
       const cards = name !== 'agent-confirm-done' ? [card] : [
         { ...card, id: 'shot-confirm-a', answer: 'confirm', state: 'merged', pr: pr(12) },
         { ...card, id: 'shot-confirm-b', branch: 'claude/figures', answer: 'confirm', state: 'checks', pr: pr(13) },
         { ...card, id: 'shot-confirm-c', branch: 'claude/old-draft', answer: 'confirm', state: 'stopped', why: en ? 'not merged because it conflicts with main' : 'main과 부딪혀 합치지 않음', pr: pr(14) },
+        { ...card, id: 'shot-confirm-d', branch: 'claude/backup', only: 'push', answer: 'push', state: 'pushed' },
       ]
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
@@ -1937,13 +1940,13 @@ try {
       if (name === 'phone-next-accounts') await phone.locator('[data-ui="이어서 할 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 이어서 할 계정까지 내리지 못함`))
       if (name === 'phone-answer') await phone.locator('[data-ui="에이전트 답"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 답 말풍선까지 올리지 못함`))
       if (name === 'phone-app-box') await phone.locator('[data-ui="앱 개발 격리"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 앱 개발 격리 줄까지 내리지 못함`))
-      if (await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) problems.push(`${name}: 화면이 옆으로 넘친다`)
-      // 열쇠 없이 연 쪽은 앱의 틀이 아니라 긴 글이라 아래로 내려도 된다
-      if (name !== 'phone-app-link-page' && await phone.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
+      // 옆으로 넘치는지는 phoneFit이 본다. 열쇠 없이 연 쪽은 앱의 틀이 아니라 긴 글이라 아래로 내려도 된다
+      if (name !== 'phone-app-link-page' && await phone.evaluate(() => document.documentElement.scrollHeight > document.documentElement.clientHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
       if (name.endsWith('-unread')) { const why = await unreadProblem(phone, name, options.lang === 'en'); if (why) problems.push(`${name}: ${why}`) }
       else if (refill) await phone.locator('.ph-empty').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 빈 목록의 글이 없음`))
       for (const at of await bareIcons(phone)) problems.push(`${name}: 아이콘이 선 없이 검게 채워짐 (${at}의 svg에 fill · stroke가 없음)`)
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
+      for (const x of await phoneFit(phone, { tabs: name !== 'phone-app-link-page' })) problems.push(`${name}: ${x}`)
       if (refill) await refill()
       if (name === 'phone-agent-handed' || name.startsWith('phone-app-link-')) { await phone.unrouteAll({ behavior: 'ignoreErrors' }); await phone.goto('about:blank') }
       console.log(`찍음 ${name}`)

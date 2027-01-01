@@ -135,7 +135,7 @@ function LibraryNotes({ kind, rid, library, onLibraryChanged, onSaved }: {
             void link(id, library.notes.find((n) => n.id === id)?.title ?? id)
           }}>
             <option value="">＋ {t('개념노트 연결…', 'Link concept note…')}</option>
-            {library.notes.filter((n) => n.kind === 'concept' && !used(n)).map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}
+            {library.notes.filter((n) => n.kind === 'concept' && !n.studyNote && !used(n)).map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}
             <option value="+new">{t('새 개념노트 만들기…', 'New concept note…')}</option>
           </Select>
         )}

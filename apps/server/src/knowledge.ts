@@ -188,7 +188,7 @@ export function buildKnowledge(src: KnowledgeSources): KnowledgeInfo {
 
   // 3. 개념노트 (Markdown 개념노트는 머리말의 별칭·분류와 본문의 [[링크]]·[@인용]도 쓴다)
   const conceptNames = new Map<KnowledgeTopic, string[]>()
-  for (const n of src.notes.filter((x) => x.kind === 'concept')) {
+  for (const n of src.notes.filter((x) => x.kind === 'concept' && !x.studyNote)) {
     const md = n.format === 'md' && src.library ? (src.markdown ? src.markdown.get(n.id) ?? null : parseMd(conceptFileFor(src.library, n.id))) : null
     const aliases = md && Array.isArray(md.fm.aliases) ? md.fm.aliases.filter((a): a is string => typeof a === 'string') : []
     const fromStudy = n.study ? topicKey(path.basename(n.study, '.md')) : ''

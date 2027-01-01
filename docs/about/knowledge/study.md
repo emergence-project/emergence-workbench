@@ -7,11 +7,11 @@ definition: layout/library
 component: 공부
 title: { ko: 공부, en: Study }
 goal:
-  ko: 사용자는 공부 주제를 열면 다음에 할 것을 바로 알고, 장마다 읽고 정리하며 개념노트를 쌓는다.
-  en: The user opens a study topic, sees at once what to do next, and builds concept notes chapter by chapter.
+  ko: 사용자는 공부 주제를 열면 다음에 할 것을 바로 알고, 장마다 읽고 정리한 것을 공부 노트에서 다듬어 개념노트로 옮긴다.
+  en: The user opens a study topic, sees at once what to do next, polishes study notes chapter by chapter, and moves settled ones to concept notes.
 summary:
-  ko: 공부 주제(시험 범위 · 강좌 · 책 · 개념)마다 설명 · 참고 자료 · 목차를 두고, 다음에 할 것과 읽을 것 · 할 일을 위에서 보입니다. 정리는 따로 쌓지 않고 처음부터 개념노트로 쌓고, 주제 하나는 라이브러리의 파일 하나에 계획과 진도만 적습니다.
-  en: Keeps a description, references and an outline for each study topic (an exam, course, book or concept), and shows what to do next, read and finish at the top. Notes are not kept apart but go into concept notes from the start, and one topic is one library file holding only its plan and progress.
+  ko: 공부 주제(시험 범위 · 강좌 · 책 · 개념)마다 설명 · 참고 자료 · 목차를 두고, 다음에 할 것과 읽을 것 · 할 일을 위에서 보입니다. 정리는 공부 노트에서 다듬고 안정된 것만 개념노트로 옮깁니다. 주제 하나는 라이브러리의 파일 하나에 계획과 진도만 적습니다.
+  en: Keeps a description, references and an outline for each study topic (an exam, course, book or concept), and shows what to do next, read and finish at the top. Notes are polished as study notes, and only settled ones move to concept notes. One topic is one library file holding only its plan and progress.
 code:
   - apps/web/src/Study.tsx
   - apps/web/src/StudyList.tsx
@@ -25,6 +25,9 @@ code:
   - apps/web/src/StudyTalkLine.tsx
   - apps/web/src/studyModel.ts
   - apps/web/src/studyData.ts
+  - apps/web/src/studyNote.tsx
+  - apps/server/src/studyNotes.ts
+  - apps/server/src/studyIds.ts
   - apps/server/src/study.ts
   - apps/server/src/routes/study.ts
   - apps/server/src/agentStudyCard.ts
@@ -40,40 +43,42 @@ was: [ext-features/study, ext/study]
 <!-- ko -->
 - 왼쪽 레일의 라이브러리 아래 「공부」에서 엽니다. 주제 하나는 시험의 범위 전체, 강좌 하나, 책 한 권, 또는 연구하다 막힌 개념 하나입니다.
 - 왼쪽 탭은 「공부」와 「목록」입니다. 「목록」을 누르면 주제 목록이 열리고 최근에 공부한 주제 다섯이 아래에 펼쳐집니다. 목록에서 다시 누르면 접힙니다.
-- 「공부」는 공부 현황입니다. 마지막으로 공부한 주제 셋은 큰 카드이고, 나머지는 「다른 주제」의 작은 카드입니다. 여섯을 넘으면 「n개 더 보기」가 목록을 엽니다. 맨 아래에는 최근 7일에 공부한 날, 남은 할 일, 아직 쓰지 않은 개념노트가 있습니다.
+- 「공부」는 공부 현황입니다. 마지막으로 공부한 주제 셋은 큰 카드이고, 나머지는 「다른 주제」의 작은 카드입니다. 여섯을 넘으면 「n개 더 보기」가 목록을 엽니다. 맨 아래에는 최근 7일에 공부한 날, 남은 할 일, 아직 쓰지 않은 노트가 있습니다. 카드의 아래 줄에는 다듬는 중인 공부 노트의 수가 보입니다.
 - 주제 목록은 주제마다 긴 블럭 하나입니다. 이름과 설명으로 찾고, 상태(공부 중 · 시작 전 · 멈춤 · 끝냄)로 거르고, 최근 공부 · 이름 · 진도로 정렬합니다. 상태는 앱이 정합니다. 두 주 넘게 쉰 주제는 「멈춤」입니다.
-- 카드와 블럭의 ⋯에는 「수정」 · 「보관」 · 「삭제」가 있습니다. 보관 · 삭제는 주제 화면의 머리에도 있습니다. 보관한 주제는 공부 현황과 왼쪽 탭에서 빠지고 목록의 「보관」에 진도 그대로 있으며, 언제든 꺼냅니다. 삭제한 주제는 목록의 「지운 주제」에 15일 있고 그동안 되살립니다. 개념노트와 참고 자료와 작업물은 지우지 않습니다.
+- 카드와 블럭의 ⋯에는 「수정」 · 「보관」 · 「삭제」가 있습니다. 보관 · 삭제는 주제 화면의 머리에도 있습니다. 보관한 주제는 공부 현황과 왼쪽 탭에서 빠지고 목록의 「보관」에 진도 그대로 있으며, 언제든 꺼냅니다. 삭제한 주제는 목록의 「지운 주제」에 15일 있고 그동안 되살립니다. 노트와 참고 자료와 작업물은 지우지 않습니다. 삭제한 주제의 공부 노트는 지식에 확인 전 개념노트로 보이고, 주제를 되살리면 다시 공부 노트가 됩니다.
 - 「주제 추가」에서 이름을 적고 「에이전트와 정하기」나 「직접 적기」를 고릅니다. 에이전트는 몇 가지를 묻고 설명과 목차의 초안을 화면에 보입니다. 물음은 건너뛸 수 있고, 「이대로 만들기」를 누르기 전에는 저장하지 않습니다. 정하는 중인 주제는 왼쪽 탭에 「초안」으로 보입니다.
 - 개념노트의 「더 보기」에서 「공부 주제로 만들기」를 누르면 그 개념이 주제의 이름이 되고, 주제가 그 노트를 가리킵니다. 대화하다가 막힌 개념도 에이전트에게 주제로 만들어 달라고 할 수 있습니다.
 - 주제를 열면 맨 위에 한 줄 설명과 진도, 끝낼 날까지 남은 날이 있습니다. 그 아래 「다음에 할 것」 · 「읽을 것」 · 「할 일」은 「접기」로 한 줄이 됩니다. 접은 상태는 기기마다 기억합니다.
 - 「이어서 하기」는 지금 공부하는 장에서 아직 정리하지 않은 첫 노트로 갑니다.
 - 왼쪽에는 「주제 설명」, 「참고 자료」, 목차가 있고, 오른쪽에 고른 것의 내용이 보입니다. 장을 과목으로 묶을 수 있고, 과목이 둘 이상이면 지금 공부하는 장의 과목만 펼칩니다. 폰에서는 목차를 먼저 보이고, 장을 누르면 내용이 열립니다.
 - 「에이전트와 목차 조율」은 바꿀 곳을 대화로 말하는 화면입니다. 에이전트의 제안은 목차에 「제안」 · 「수정 제안」 · 「이동 제안」 · 「제거 제안」으로 표시하고, 「적용」을 눌러야 저장합니다. 제안이 나온 뒤 사용자가 고친 이름 · 설명 · 목차는 덮지 않고 다시 제안받게 합니다. 이 대화에서 새 주제를 부탁하면 있던 주제는 그대로 두고 새 주제의 초안을 냅니다. 있던 장의 상태 · 공부한 날 · 노트는 그대로입니다.
-- 장에는 상태(아직 · 읽는 중 · 끝), 학습 목표, 노트가 있습니다. 노트는 앞부분만 보이고, 누르면 노트 전체가 열립니다. 아직 없는 노트는 「노트 쓰기」로 그 이름의 개념노트를 만듭니다.
+- 장에는 상태(아직 · 읽는 중 · 끝), 학습 목표, 노트가 있습니다. 노트는 앞부분만 보이고, 누르면 노트 전체가 열립니다. 아직 없는 노트는 「노트 쓰기」로 그 이름의 공부 노트를 만듭니다.
+- 공부 노트는 공부 안에서 열리고, 지식의 목록 · 지도 · 점검에는 나오지 않습니다. 에이전트가 자기가 쓴 문단을 고치거나 새 글을 더하면 바로 반영되고, 사용자의 문단은 제안으로 고칩니다. 다듬는 중인 수는 목차의 장 줄 오른쪽에 보입니다. 장에서 제거한 공부 노트는 목차 아래의 「장에 없는 공부 노트」에 남습니다.
+- 안정된 공부 노트는 ⋯ 「옮기기…」로 지식 라이브러리에 옮깁니다. 그러면 확인한 개념노트가 되고 장의 체크가 켜집니다. 알림에서 되돌릴 수 있습니다. 확인하지 않은 개념노트가 장에 있으면 같은 창에서 공부 노트로 돌릴 수 있습니다.
 - 장의 「작업물」에는 그 장을 공부하며 만든 그림 · 계산 결과 · 보고서를 둡니다. 「작업물 추가」에서 프로젝트를 고르고 작업물을 고르면 카드로 보이고, 누르면 앱 안에서 열립니다. 작업물은 프로젝트에 그대로 있고 장은 가리키기만 합니다. 장에서 제거해도 작업물은 남고, 삭제한 작업물은 이름과 「작업물을 찾지 못했습니다」로 보입니다.
 - 주제 설명은 목표 · 범위 · 제외 범위 · 계기 · 현재 수준 · 공부 방법 · 에이전트 지침의 칸입니다. 이 주제 옆에서 새로 여는 대화의 에이전트가 이 글을 먼저 받습니다.
 - 참고 자료의 정본은 라이브러리에 한 번만 있고, 주제는 쓰는 자료를 잇기만 합니다. 라이브러리에서 고르거나, PDF 파일을 넣거나, 주소를 적습니다. 파일이 없어 에이전트가 읽지 못하는 자료에는 「파일 없음」이 붙습니다.
 - 읽을 것과 할 일은 주제 전체의 목록입니다. 장에 딸린 것에는 장이 적히고, 장이 없는 것도 둘 수 있습니다. 체크하면 바로 저장됩니다.
 - 공부한 날은 앱이 적습니다. 장의 상태를 읽는 중 · 끝으로 바꾸거나 장의 항목을 체크한 날입니다.
 - 주제 하나는 라이브러리의 `study/<id>.yaml` 한 파일입니다. 전에 만든 책과 강의도 저마다 주제 하나로 열립니다. 앱이 모르는 칸은 지우지 않습니다.
-- 에이전트는 MCP 도구 `study_chapter`로 주제의 설명 · 자료 · 할 것과, 한 장의 학습 목표 · 읽을 것 · 할 일, 그 장의 개념노트마다 상태(없음 · 빈 틀 · 초안 · 확인함)를 읽습니다. 확인한 뒤 바뀐 노트는 초안으로 세고 그렇다고 적습니다. 읽기만 합니다. 주제의 초안과 고칠 안은 `study_propose`로 내고, 사용자가 화면에서 답합니다.
+- 에이전트는 MCP 도구 `study_chapter`로 주제의 설명 · 자료 · 할 것과, 한 장의 학습 목표 · 읽을 것 · 할 일, 그 장의 노트마다 상태(없음 · 공부 노트 · 빈 틀 · 초안 · 확인함)를 읽습니다. 확인한 뒤 바뀐 노트는 초안으로 세고 그렇다고 적습니다. 읽기만 합니다. 주제의 초안과 고칠 안은 `study_propose`로 내고, 사용자가 화면에서 답합니다.
 ### 목적
 - 배우는 것을 주제마다 계획하고, 다음에 할 것과 진도를 잃지 않습니다.
 ### 의도
-- 공부에서 정리한 지식이 흩어지지 않게, 처음부터 연구가 인용하는 개념노트로 쌓습니다.
+- 아직 틀릴 수 있는 정리가 지식에 섞이지 않게 공부 노트에서 다듬고, 안정된 것은 연구가 인용하는 개념노트로 옮깁니다.
 ### 종결 조건
 - 사용자는 공부를 실제 연구에 쓴다.
 - 사용자는 주제 하나를 장마다 계획하고 진도를 표시한다.
-- 사용자는 공부에서 만든 개념노트를 연구 노트에서 인용한다.
+- 사용자는 공부에서 옮긴 개념노트를 연구 노트에서 인용한다.
 ### 범위 밖
 - 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 공부의 계획을 앱 밖에서 하는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 공부의 파일에는 계획과 진도(공부한 날 포함)만 적습니다. 정리는 개념노트로 쌓습니다.
+- 공부의 파일에는 계획과 진도(공부한 날 포함)만 적습니다. 정리는 공부 노트에서 다듬습니다.
+- 공부 노트를 개념노트로 옮기는 것은 사용자만 합니다.
 - 학습 목표는 체크하지 않습니다. 장을 끝낼 때의 기준입니다.
 ### 결정
-- **공부의 정리는 처음부터 개념노트로 쌓는다. 사용자 결정 「지식이 흩어지지 않게」.** (2026-11-04)
 - **지식 화면에 공부를 둔다: 책 · 강의의 장과 개념노트.** (2026-11-10)
   - 출처: #420. 자리는 2026-12-29에 레일로 바꿨다.
 - **공부를 회차마다 계획한다: 학습 목표와 읽을 것 · 개념노트 · 할 일 체크리스트. 사용자 결정 「회차별 계획」, 「공부의 출처도 등록」.** (2026-11-11)
@@ -87,6 +92,11 @@ was: [ext-features/study, ext/study]
   - 까닭: 공부할 것과 공부한 것을 주제마다 한눈에 본다. 같은 카드를 좌우로 넘기는 안은 오래 멈춘 주제가 처음에 보이지 않아 고르지 않았다.
   - 다시 볼 때: 주제가 많아 「다른 주제」가 한 화면을 넘을 때.
   - 출처: 2026-12-29 대화의 사용자 결정
+- **공부의 정리는 공부 노트에서 다듬고, 안정된 것만 「노트 옮기기」 창으로 개념노트에 옮긴다(사용자 결정). 공부 노트는 개념마다 하나다.** (2026-12-29)
+  - 까닭: 아직 틀릴 수 있는 글이 지식에 섞이고, 에이전트와 함께 고칠 때마다 제안이 쌓였다.
+  - 다시 볼 때: 옮기지 않은 공부 노트가 쌓이기만 할 때.
+  - 출처: 명세 175
+  - 바꾼 것: 「공부의 정리는 처음부터 개념노트로 쌓는다」(2026-11-04)
 - **주제 하나는 파일 하나이고, 주제 화면은 위젯 없이 왼쪽 목차와 오른쪽 내용으로 고정한다. 읽을 것과 할 일은 주제 전체의 것이라 위에 둔다(사용자 결정).** (2026-12-30)
   - 까닭: 주제를 열면 다음에 할 것이 바로 보이고, 목차와 장의 내용과 노트는 늘 같은 자리에 있다.
   - 다시 볼 때: 책 여럿을 한 주제로 묶어야 할 때.
@@ -107,40 +117,42 @@ was: [ext-features/study, ext/study]
 <!-- en -->
 - Open it from Study in the left rail, below the library. One topic is the whole scope of an exam, one course, one book, or one concept the user got stuck on in research.
 - The left tabs are Study and List. List opens the list of topics and unfolds the five topics studied last. Clicking it again on the list folds them.
-- Study is the overview. The three topics studied last are large cards, and the rest are small cards under Other topics; past six, "n more" opens the list. The bottom shows the days studied in the last 7 days, the to-dos left, and the concept notes not written yet.
+- Study is the overview. The three topics studied last are large cards, and the rest are small cards under Other topics; past six, "n more" opens the list. The bottom shows the days studied in the last 7 days, the to-dos left, and the notes not written yet. The lower line of a card shows how many study notes are being polished.
 - The list has one long block per topic. Search by name and description, filter by state (studying, not started, paused, finished), and sort by last studied, name or progress. The app sets the state. A topic left for two weeks or more is Paused.
-- The ⋯ of a card or block has Edit, Archive and Delete. Archive and Delete are also in the header of the topic screen. An archived topic leaves the overview and the left tabs, stays under Archived in the list with its progress, and can be taken out at any time. A deleted topic stays under Deleted topics in the list for 15 days and can be restored until then. Concept notes, references and outputs are not deleted.
+- The ⋯ of a card or block has Edit, Archive and Delete. Archive and Delete are also in the header of the topic screen. An archived topic leaves the overview and the left tabs, stays under Archived in the list with its progress, and can be taken out at any time. A deleted topic stays under Deleted topics in the list for 15 days and can be restored until then. Notes, references and outputs are not deleted. Study notes of a deleted topic show in Knowledge as unreviewed concept notes, and become study notes again when the topic is restored.
 - In "Add topic", type a name and pick "Set it up with an agent" or "Write it myself". The agent asks a few questions and shows a draft of the description and outline on the screen. Any question can be skipped, and nothing is saved until "Make it". A topic being set up shows as Draft in the left tabs.
 - "Make it a study topic" in the More menu of a concept note names the topic after the concept, and the topic points to that note. The user can also ask an agent in any conversation to make a topic of a concept they got stuck on.
 - A topic opens with its one-line description, progress and the days left until it should be finished. Below, Up next, Reading and To do fold into one line with Collapse. Each device remembers that.
 - Continue goes to the first note not done yet in the chapter being studied.
 - On the left are About this topic, References and the outline, and on the right is what the user picked. Chapters can be grouped into parts; with two or more parts, only the part being studied is unfolded. On a phone the outline comes first, and a chapter opens its content.
 - "Adjust the outline with an agent" is where the user says what to change. The agent's proposal is marked in the outline as Proposed, Edit proposed, Move proposed or Removal proposed, and is saved only with Apply. If the user changed the name, description or outline after the proposal, it is not applied and the user asks for a new one. Asking for a new topic in this conversation leaves the existing topic as it is and brings a draft of the new one. Existing chapters keep their state, days studied and notes.
-- A chapter has a state (not started, reading, done), learning goals and notes. Only the beginning of a note shows, and clicking it opens the whole note. "Write the note" creates a concept note under the planned name.
+- A chapter has a state (not started, reading, done), learning goals and notes. Only the beginning of a note shows, and clicking it opens the whole note. "Write the note" starts a study note under the planned name.
+- Study notes open inside Study and do not show in the Knowledge list, map or checks. An agent's edits to its own paragraphs and its new text apply at once; the user's paragraphs change through suggestions. The number being polished shows at the right of the chapter row in the outline. A study note removed from its chapter stays under "Study notes in no chapter" below the outline.
+- Move a settled study note to the knowledge library with ⋯ "Move…". It becomes a reviewed concept note and its chapter is ticked. The notice can undo it. An unreviewed concept note in a chapter can go back to a study note in the same window.
 - Outputs of a chapter hold the figures, results and reports made while studying it. "Add an output" picks a project and one of its outputs, which then shows as a card and opens inside the app. The output stays in its project and the chapter only points to it. Removing it from the chapter keeps the output, and a deleted output shows its name with "Output not found".
 - The description has these fields: goal, scope, out of scope, why it started, current level, how to study, and agent instructions. An agent in a new conversation opened beside the topic gets this text first.
 - References live once in the library, and a topic only links the ones it uses. Pick from the library, add a PDF file, or write a URL. References agents cannot read because no file is attached are marked "No file".
 - Reading and to-dos are lists of the whole topic. Items of a chapter name that chapter, and items without a chapter are fine too. Ticking a box saves at once.
 - The app records the days studied: a day when a chapter was set to reading or done, or an item of a chapter was ticked.
 - One topic is one file `study/<id>.yaml` in the library. Books and lectures made earlier each open as a topic. Fields the app does not know are kept.
-- With the MCP tool `study_chapter`, an agent reads a topic's description, references and lists, and one chapter's goals, readings and to-dos with the state of each concept note (missing, empty, draft, checked). A note changed since the check counts as a draft and says so. The tool only reads. It proposes drafts and changes with `study_propose`, and the user answers on the screen.
+- With the MCP tool `study_chapter`, an agent reads a topic's description, references and lists, and one chapter's goals, readings and to-dos with the state of each note (missing, study note, empty, draft, checked). A note changed since the check counts as a draft and says so. The tool only reads. It proposes drafts and changes with `study_propose`, and the user answers on the screen.
 ### Purpose
 - Plan what the user learns topic by topic, and never lose track of the next step and progress.
 ### Intent
-- So that knowledge from study does not scatter, it goes from the start into concept notes that research cites.
+- Unsettled writing stays out of Knowledge: it is polished as study notes, and settled notes move to concept notes that research cites.
 ### Done when
 - The user actually uses Study in the user's research.
 - The user plans one topic chapter by chapter and marks progress.
-- The user cites a concept note made in Study from a research note.
+- The user cites a concept note moved from Study in a research note.
 ### Out of scope
 - Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
 - The user decides it is better to plan study outside the app.
 ### Keep
-- Study files hold only the plan and progress (including the days studied). Notes go into concept notes.
+- Study files hold only the plan and progress (including the days studied). Notes are polished as study notes.
+- Only the user moves a study note to concept notes.
 - Learning goals are not ticked. They are the standard for finishing a chapter.
 ### Decisions
-- **Notes from study go into concept notes from the start. The user's decision "keep knowledge in one place".** (2026-11-04)
 - **Study goes on the Knowledge screen: chapters of books and lectures with concept notes.** (2026-11-10)
   - Source: #420. The place moved to the rail on 2026-12-29.
 - **Plan study per session: learning goals and checklists of readings, concept notes and to-dos. The user's decisions "plan each session" and "register study sources".** (2026-11-11)
@@ -154,6 +166,11 @@ was: [ext-features/study, ext/study]
   - Why: The user sees what to study and what was studied per topic at a glance. Paging the same cards sideways was not chosen because topics paused for long would not show at first.
   - Revisit when: There are so many topics that Other topics fills more than one screen.
   - Source: the user's decision in a conversation on 2026-12-29
+- **Notes from study are polished as study notes, and only settled ones move to concept notes in the "Move note" window (the user's decision). There is one study note per concept.** (2026-12-29)
+  - Why: writing that could still be wrong mixed into Knowledge, and every shared edit became a suggestion.
+  - Revisit when: study notes only pile up without being moved.
+  - Source: spec 175
+  - Replaces: "Notes from study go into concept notes from the start" (2026-11-04)
 - **One topic is one file, and the topic screen is fixed, without widgets: the outline on the left and the content on the right. Reading and to-dos belong to the whole topic, so they sit at the top (the user's decision).** (2026-12-30)
   - Why: The next step shows as soon as a topic opens, and the outline, chapters and notes are always in the same place.
   - Revisit when: Several books have to be grouped into one topic.
