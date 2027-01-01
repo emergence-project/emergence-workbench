@@ -6,7 +6,8 @@ import * as C from '@rw/core/contract/devices'
 import { SHARED_CONTRACT, contractOf } from '@rw/core/contract/sharedVersion'
 import { knownOnly, parseBody, replies } from '../contract.js'
 import { machineName } from '../backup.js'
-import { deviceAdded, deviceSigning, logoutDevice, runDeviceJob, otherDevices, removeDeviceAccountNow, removeDeviceAccounts, setDeviceAccounts, setDeviceLogout, thisDevice } from '../devices.js'
+import { deviceAdded, deviceSigning, logoutDevice, runDeviceJob, otherDevices, removeDeviceAccountNow, removeDeviceAccounts, setDeviceAccounts, setDeviceLogout, thisDevice, type DeviceRecord } from '../devices.js'
+import { readRemoved, removable, setRemoved, withoutRemoved } from '../removedDevices.js'
 import { BEAT_MS, FAST_BEAT_MS, DEVICE_KEY_HEADER, beatFromOther, deviceKeyOk, hubOf, markJob, markLogout, markRemove, markUpdate, mergeDevices, readServerConfig, replyFromServer, writeServerConfig, type ServerConfig } from '../deviceServer.js'
 import { deviceBuild } from '../deviceBuild.js'
 import { freshFetch } from '../freshFetch.js'
@@ -52,6 +53,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   // 예제 모드: 맥 스튜디오가 서버인 모습. 로그아웃은 눌러 볼 수 있게 메모리에서만
   let sampleServer: string | null = 'studio'
   const samplePending = new Set<string>()
+  const sampleGone = new Set<string>()
   const sampleUpdating = new Set<string>()
   const sampleRemoving = new Map<string, C.DeviceAccountRef[]>()
   /** 예제 모드의 계정 일 (12/2): 기기마다 더한 계정 · 계정마다 로그인 상태 (그림에 「이 주소로 로그인」이 보이게 바로 적는다) */
@@ -78,7 +80,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   const view = async (): Promise<C.Devices> => {
     const now = new Date()
     if (opts.sandbox) {
-      const devices = sampleDevices(now).map((d) => ({ ...d, accounts: sampleAccounts(d), ...(d.name === sampleServer && { server: true }), ...(samplePending.has(d.name) && { logout: true }), ...(sampleUpdating.has(d.name) && { update: 'pending' as const }), ...(sampleRemoving.has(d.name) && { removing: sampleRemoving.get(d.name) }) }))
+      const devices = sampleDevices(now).filter((d) => !sampleGone.has(d.name)).map((d) => ({ ...d, accounts: sampleAccounts(d), ...(d.name === sampleServer && { server: true }), ...(samplePending.has(d.name) && { logout: true }), ...(sampleUpdating.has(d.name) && { update: 'pending' as const }), ...(sampleRemoving.has(d.name) && { removing: sampleRemoving.get(d.name) }) }))
       const label = devices.find((d) => d.name === sampleServer)?.label
       return { shared: true, devices, server: sampleServer ? { machine: sampleServer, ...(label && { label }), this: sampleServer === 'studio' } : null }
     }
@@ -93,7 +95,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     const server: C.DeviceServer | null = cfg
       ? { machine: cfg.machine, ...(cfg.label && { label: cfg.label }), this: amServer, ...(!amServer && reach && (reach.error ? { error: reach.error } : { reached: reach.at })) }
       : null
-    return { shared, devices: await withBuilds(devices), server }
+    return { shared, devices: await withBuilds(withoutRemoved(devices)), server }
   }
   /** 버전(커밋)을 업데이트 번호 · 시각 · 앞뒤 수로 (앱 저장소가 있을 때) */
   const withBuilds = async (devices: C.Device[]): Promise<C.Device[]> => {
@@ -206,6 +208,27 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     if (!cfg) throw new WorkbenchError(409, t('서버로 정한 컴퓨터가 없습니다. 먼저 한 컴퓨터를 서버로 정해 주세요', 'No computer is set as the server yet'))
     if (cfg.machine === machineName()) hub.cancelLogout(name)
     else { await callServer(cfg, '/api/devices/remote-logout-cancel', { name }, t('서버 컴퓨터의 앱이 옛 버전이라 취소하지 못했습니다. 서버 컴퓨터의 앱을 업데이트한 뒤 다시 눌러 주세요', 'The app on the server computer is too old to cancel this. Update the app there, then try again')); if (reach) reach = { ...reach, devices: markLogout(reach.devices, name, false) } }
+    return view()
+  })
+
+  /**
+   * 꺼진 기기를 목록에서 제거 (2027-01-01): 표시만 적고 그 기기의 로그인 · 파일은 그대로다. 표시는 기기 정보에 실려 다른 컴퓨터에도 간다.
+   * 그 기기의 시계가 앞서 있어도 숨도록 마지막으로 본 때보다 앞선 시각은 적지 않는다
+   */
+  app.delete<{ Params: { name: string } }>('/api/devices/:name', replies(C.Devices), async (req): Promise<C.Devices> => {
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('기기는 사용자가 설정 화면에서만 목록에서 제거합니다', 'Only you can remove a device from the list, in Settings'))
+    const d = (await view()).devices.find((x) => x.name === req.params.name)
+    if (!d) throw new WorkbenchError(404, t('목록에 그 기기가 없습니다', 'That device is not in the list'))
+    if (!removable(d)) throw new WorkbenchError(409, t('꺼진 다른 기기만 목록에서 제거할 수 있습니다', 'Only another device that is off can be removed from the list'))
+    if (opts.sandbox) sampleGone.add(d.name)
+    else setRemoved(opts.configDir, d.name, new Date(Math.max(Date.now(), Date.parse(d.seen) || 0)).toISOString())
+    return view()
+  })
+  /** 제거 되돌리기: 이 컴퓨터가 적은 표시를 지운다 */
+  app.post<{ Params: { name: string } }>('/api/devices/:name/restore', replies(C.Devices), async (req): Promise<C.Devices> => {
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('기기는 사용자가 설정 화면에서만 되돌립니다', 'Only you can restore a device, in Settings'))
+    if (opts.sandbox) sampleGone.delete(req.params.name)
+    else setRemoved(opts.configDir, req.params.name, null)
     return view()
   })
 
@@ -376,4 +399,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
 }
 
 /** 맞추기 · 서버에 알릴 이 컴퓨터의 기기 정보 */
-export const deviceForBackup = (ctx: RouteContext) => thisDevice(machineName(), ctx.opts.appRepo?.running.slice(0, 7) ?? ctx.opts.appVersion)
+export const deviceForBackup = (ctx: RouteContext): DeviceRecord => {
+  const removed = readRemoved(ctx.opts.configDir)
+  return { ...thisDevice(machineName(), ctx.opts.appRepo?.running.slice(0, 7) ?? ctx.opts.appVersion), ...(removed.length && { removed }) }
+}

@@ -9,6 +9,7 @@ import type { Device, DeviceAccount, DeviceAccountJob, DeviceAccountRef } from '
 
 export type { DeviceRecord } from '@rw/core/contract/devices'
 import type { DeviceRecord } from '@rw/core/contract/devices'
+import { goneList } from './removedDevices.js'
 
 /** 로그인한 계정을 알려 주는 곳 (계정 · Claude 계정 · 구글 라우트가 자기 것을 등록한다) */
 const sources = new Map<string, () => DeviceAccount[]>()
@@ -123,7 +124,8 @@ function parseDevice(file: string, name?: string): DeviceRecord | null {
     return [{ kind, ...(n && { name: n }), ...(id && id.length <= 100 && { id }), ...(p && { plan: p }), ...(x.off === true && { off: true as const }) }]
   })
   const l = str(o.label), ver = str(o.version), s = str(o.os)
-  return { name: nm, ...(l && { label: l }), seen, ...(ver && { version: ver }), ...(s && { os: s }), accounts }
+  const removed = goneList(o.removed)
+  return { name: nm, ...(l && { label: l }), seen, ...(ver && { version: ver }), ...(s && { os: s }), accounts, ...(removed.length && { removed }) }
 }
 
 /** 최근에 맞춘 것으로 보는 시간: 맞추기 간격(1시간)에 여유를 둔다 */

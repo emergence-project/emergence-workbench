@@ -1602,6 +1602,8 @@
   "서버 화면으로 열기": "Open server screen when reachable",
   "기기 로그아웃": "Device sign-out",
   "기기 로그아웃 취소": "Cancel device sign-out",
+  "기기 메뉴": "Device menu",
+  "기기 목록에서 제거": "Remove device from list",
   "기기 대화 기다림": "Device waiting for conversations",
   "기기 업데이트 대기": "Device update pending",
   "기기 지금 업데이트": "Update device now",

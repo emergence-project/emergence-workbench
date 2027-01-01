@@ -749,6 +749,8 @@ export const DEFAULT_SCREENS = [
   ['settings-storage-counting', '#/settings/storage', '저장 공간 전체 크기'],
   // 설정 › 기기 관리 (11/20): 이 앱을 쓰는 컴퓨터 목록 (예제는 지어낸 기기 셋)
   ['settings-devices', '#/settings/devices', '기기 목록'],
+  // 꺼진 기기의 ⋯ 메뉴 (2027-01-01): 로그아웃 · 목록에서 제거
+  ['settings-devices-menu', '#/settings/devices', '기기 목록에서 제거', '[data-ui="기기 줄"].off [data-ui="기기 메뉴"]'],
   // 알림 종의 「다른 컴퓨터에 새 프로젝트」 소식이 여는 절 (12/23): GitHub에 있는 것은 받기, 없는 것은 어디에 있는지
   // 종에서 누르지 않고 주소로 연다: 전체를 찍을 때는 앞 화면이 남긴 새 소식에 밀려 이 줄이 「더 보기」 뒤에 있을 수 있다
   ['settings-account-elsewhere', '#/settings/elsewhere', '다른 컴퓨터의 프로젝트'],

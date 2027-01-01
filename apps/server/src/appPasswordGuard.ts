@@ -102,6 +102,8 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'POST /api/app-password/forget': '잊었을 때의 길. 저장한 로그인과 키를 먼저 지우고, 앱이 도는 컴퓨터의 화면에서만',
   'POST /api/account/cancel': '로그인 취소에는 묻지 않는다 (D1)',
   'DELETE /api/devices/:name/logout': '걸어 둔 로그아웃의 취소',
+  'DELETE /api/devices/:name': '꺼진 기기의 줄을 숨기기만 한다. 로그인은 그대로이고 되돌릴 수 있다. 사용자의 화면에서만',
+  'POST /api/devices/:name/restore': '숨긴 기기의 줄을 다시 보인다. 사용자의 화면에서만',
   'POST /api/claude-accounts/:id/code': '비밀번호를 넣고 시작한 로그인의 마지막 걸음',
   'POST /api/codex-accounts/:id/code': '비밀번호를 넣고 시작한 로그인의 마지막 걸음',
   'PATCH /api/claude-accounts/:id': '화면에 보이는 이름만 바꾼다. 로그인은 그대로',

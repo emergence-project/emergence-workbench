@@ -1,0 +1,86 @@
+// 기기 목록에서 제거 (2027-01-01): 꺼진 기기의 줄만 숨기고, 그 기기가 다시 알리면 돌아온다. 그 기기의 파일은 지우지 않는다
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { Device } from '@rw/core/contract/devices'
+import { buildApp } from './app.js'
+import { machineName } from './backup.js'
+import { devicePath, otherDevices, writeDevice, type DeviceRecord } from './devices.js'
+import { readServerConfig, replyFromServer } from './deviceServer.js'
+import { samplePhone } from './phone.js'
+import { REMOVED_FILE, REMOVED_MAX, readRemoved, setRemoved, withoutRemoved } from './removedDevices.js'
+import { SCREEN, passedPassword } from './testPassword.js'
+
+let tmp = ''
+afterEach(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
+const mk = () => (tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-devgone-')))
+const OLD = '2026-12-01T00:00:00.000Z', LATER = '2026-12-20T00:00:00.000Z'
+const rec = (name: string, seen = OLD, more: Partial<DeviceRecord> = {}): DeviceRecord => ({ name, seen, accounts: [], ...more })
+const dev = (name: string, more: Partial<Device> = {}): Device => ({ ...rec(name), this: false, online: false, ...more })
+const names = (v: { devices: { name: string }[] }) => v.devices.map((d) => d.name)
+
+describe('제거 표시', () => {
+  it('어느 컴퓨터가 적었든 그 뒤로 알리지 않은 꺼진 기기를 숨기고, 다시 알렸거나 켜졌거나 서버면 보인다', () => {
+    const mark = { removed: [{ name: 'old', at: LATER }] }
+    const list = (old: Partial<Device>) => withoutRemoved([dev('me', { this: true, online: true }), dev('other', mark), dev('old', old)]).map((d) => d.name)
+    expect(list({})).toEqual(['me', 'other'])
+    expect(list({ seen: '2026-12-21T00:00:00.000Z' })).toEqual(['me', 'other', 'old'])
+    expect(list({ online: true })).toEqual(['me', 'other', 'old'])
+    expect(list({ server: true })).toEqual(['me', 'other', 'old'])
+    expect(withoutRemoved([dev('other', mark)])[0]).not.toHaveProperty('removed')
+  })
+
+  it('파일: 같은 기기는 하나로, 상한까지만 두고, 깨진 파일은 빈 것으로 읽는다', () => {
+    const dir = mk()
+    for (let i = 0; i < REMOVED_MAX + 5; i++) setRemoved(dir, `m${i}`, OLD)
+    setRemoved(dir, 'm54', LATER)
+    expect(readRemoved(dir)).toHaveLength(REMOVED_MAX)
+    expect(readRemoved(dir)[0]).toEqual({ name: 'm54', at: LATER })
+    setRemoved(dir, 'm54', null)
+    expect(readRemoved(dir).some((g) => g.name === 'm54')).toBe(false)
+    fs.writeFileSync(path.join(dir, REMOVED_FILE), '{ 깨짐')
+    expect(readRemoved(dir)).toEqual([])
+  })
+
+  it('표시는 개인 저장소의 기기 정보와 서버의 답으로 다른 컴퓨터에 간다', () => {
+    const dir = mk(), removed = [{ name: 'old', at: LATER }]
+    writeDevice(dir, rec('studio', OLD, { removed }))
+    expect(otherDevices(dir, 'laptop')[0]!.removed).toEqual(removed)
+    expect(replyFromServer({ devices: [dev('studio', { removed })], logout: false }).devices[0]!.removed).toEqual(removed)
+  })
+})
+
+describe('API', () => {
+  it('꺼진 기기를 제거 · 되돌리고, 그 기기의 파일은 남으며, 다시 알리면 줄이 돌아온다. 에이전트 · 켜진 기기 · 이 기기는 막는다', async () => {
+    const dir = mk(), backup = path.join(dir, 'backup'), configDir = path.join(dir, 'config')
+    fs.mkdirSync(backup)
+    writeDevice(backup, rec('old'))
+    const app = buildApp({ configDir, appPassword: passedPassword(configDir), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    try {
+      await app.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })
+      const secret = readServerConfig([backup])!.secret
+      const beat = (name: string) => app.inject({ method: 'POST', url: '/api/devices/beat', headers: { 'x-rw-device-key': secret }, payload: rec(name, new Date().toISOString()) })
+      const del = (name: string, headers: Record<string, string> = { 'x-rw-screen': '1' }) => app.inject({ method: 'DELETE', url: `/api/devices/${name}`, headers })
+      expect((await del('old', { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+      expect((await del('nope')).statusCode).toBe(404)
+      await beat('laptop')
+      expect((await del('laptop')).statusCode).toBe(409)
+      expect((await del(encodeURIComponent(machineName()))).statusCode).toBe(409)
+
+      const gone = await del('old')
+      expect(gone.statusCode).toBe(200)
+      expect(names(gone.json())).not.toContain('old')
+      expect(fs.existsSync(path.join(backup, devicePath('old')))).toBe(true)
+      // 서버가 다른 컴퓨터에 보내는 답에 표시가 실린다
+      expect((await beat('laptop')).json().devices.flatMap((d: DeviceRecord) => d.removed ?? [])).toEqual([expect.objectContaining({ name: 'old' })])
+
+      const back = await app.inject({ method: 'POST', url: '/api/devices/old/restore', headers: { 'x-rw-screen': '1' }, payload: {} })
+      expect(names(back.json())).toContain('old')
+
+      await del('old')
+      await beat('old')
+      expect(names((await app.inject({ url: '/api/devices' })).json())).toContain('old')
+    } finally { await app.close() }
+  })
+})
