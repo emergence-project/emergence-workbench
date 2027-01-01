@@ -87,7 +87,13 @@ const hitAt = (x: number, y: number) => `((x, y) => {
 })(${x}, ${y})`
 
 /** 걸음 하나를 한다. stopped = 하지 못한 까닭 (에이전트에게) */
-export async function takeStep(send: Send, evaluate: Evaluate, s: AppLookStep, size: { width: number; height: number }): Promise<{ name: string } | { stopped: string }> {
+export async function takeStep(send: Send, evaluate: Evaluate, s: AppLookStep, size: { width: number; height: number; /** 예시 앱 */ typing?: boolean }): Promise<{ name: string } | { stopped: string }> {
+  if (s.type !== undefined) {
+    if (!size.typing) return { stopped: 'Typing works only in the example app (example: true)' }
+    if ((await evaluate('(() => { const e = document.activeElement; return !!e && (e.matches("input, textarea") || e.isContentEditable) })()')) !== true) return { stopped: 'No text box is in use. Press one in the step before' }
+    await send('Input.insertText', { text: s.type })
+    return { name: '' }
+  }
   if (s.scroll !== undefined) {
     await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: s.x ?? Math.round(size.width / 2), y: s.y ?? Math.round(size.height / 2), deltaX: 0, deltaY: s.scroll })
     return { name: '' }

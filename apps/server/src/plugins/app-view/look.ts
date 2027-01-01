@@ -26,6 +26,8 @@ const DRAWN = 'document.readyState === "complete" && document.getElementById("ro
 
 const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms))
 
+type Shot = Omit<AppLookQuery, 'example'>
+
 export class AppEyes {
   private open: { chrome: Chrome; door: Door } | undefined
   private timer: NodeJS.Timeout | undefined
@@ -33,11 +35,12 @@ export class AppEyes {
   private hidden = new Set<string>()
   private closed = false
 
-  constructor(private readonly app: Pick<FastifyInstance, 'inject'>, private readonly at: { key?: string | undefined; port?: number | undefined }, private readonly find: () => { file: string; args?: readonly string[] } | undefined, private readonly idleMs = IDLE_MS) {}
+  /** example: 예시 앱을 띄우는 일(example.ts). 주면 진짜 앱 대신 그 앱을 열고, 거기서는 저장까지 되므로 보기 전용의 막기를 두지 않는다 */
+  constructor(private readonly app: Pick<FastifyInstance, 'inject'>, private readonly at: { key?: string | undefined; port?: number | undefined }, private readonly find: () => { file: string; args?: readonly string[] } | undefined, private readonly idleMs = IDLE_MS, private readonly example?: () => Promise<Door>) {}
 
   /** 한 번에 하나씩: 창을 여럿 띄우지 않는다 */
-  async look({ steps = [], ...at }: Omit<AppLookQuery, 'steps'> & { steps?: AppLookQuery['steps'] }): Promise<AppPicture> {
-    if (hiddenScreen(at.to)) throw notShown()
+  async look({ steps = [], ...at }: Omit<AppLookQuery, 'steps' | 'example'> & { steps?: AppLookQuery['steps'] }): Promise<AppPicture> {
+    if (!this.example && hiddenScreen(at.to)) throw notShown()
     const run = this.line.then(() => this.take({ ...at, steps }))
     this.line = run.catch(() => { /* 다음 차례는 그대로 */ })
     return run
@@ -48,7 +51,7 @@ export class AppEyes {
     await this.close()
     const found = this.find()
     if (!found) throw new WorkbenchError(503, t('앱이 도는 컴퓨터에 크롬이 없어 화면을 볼 수 없습니다', 'The app needs Chrome on the computer it runs on to show its screens'))
-    const door = await openDoor(this.app, this.at, (method, path) => { const what = `${method} ${path}`; if (!ALWAYS.has(what)) this.hidden.add(what) })
+    const door = this.example ? await this.example() : await openDoor(this.app, this.at, (method, path) => { const what = `${method} ${path}`; if (!ALWAYS.has(what)) this.hidden.add(what) })
     try {
       if (this.closed) throw new Error('closing')
       this.open = { chrome: Chrome.start(found.file, Number(new URL(door.url).port), found.args), door }
@@ -56,11 +59,13 @@ export class AppEyes {
     } catch (e) { await door.close(); throw e } // 크롬이 뜨지 못했다: 연 입구를 남기지 않는다
   }
 
-  private async take(q: AppLookQuery): Promise<AppPicture> {
+  private async take(q: Shot): Promise<AppPicture> {
     if (this.closed) throw new WorkbenchError(503, t('앱이 닫히는 중입니다', 'The app is closing'))
     clearTimeout(this.timer)
     let late: NodeJS.Timeout | undefined
     try {
+      // 예시 앱이 켜지는 시간은 찍는 시간에 넣지 않는다 (example.ts가 따로 잰다)
+      if (this.example) await this.ready()
       const shown = this.shoot(q)
       shown.catch(() => { /* 시간이 다 된 뒤에 난 오류 */ })
       return await Promise.race([shown, new Promise<never>((_ok, no) => { late = setTimeout(() => no(new Error('timeout')), TOTAL_MS + q.steps.length * STEP_TOTAL_MS) })])
@@ -74,23 +79,27 @@ export class AppEyes {
     }
   }
 
-  private async shoot(q: AppLookQuery): Promise<AppPicture> {
-    const { chrome, door } = await this.ready()
+  private async shoot(q: Shot): Promise<AppPicture> {
+    const { chrome, door } = await this.ready(), example = !!this.example
     this.hidden = new Set()
     const going = new Map<string, { at: number; page: unknown; what: string }>()
-    let last = Date.now(), asked = ''
+    let last = Date.now(), asked = '', sent: string[] = []
     const tab = await chrome.tab(({ method, params }) => {
-      // 확인 창은 「취소」로 닫는다. 떠날 때 묻는 창만 그대로 떠난다
+      // 확인 창은 「취소」로 닫는다. 떠날 때 묻는 창만 그대로 떠난다. 예시 앱에서는 「확인」을 누른다
       if (method === 'Page.javascriptDialogOpening') {
         const leaving = params.type === 'beforeunload'
-        if (!leaving) asked = `a browser dialog, answered with Cancel: "${String(params.message).slice(0, 200)}"`
-        void tab.send('Page.handleJavaScriptDialog', { accept: leaving }).catch(() => { /* 탭이 닫혔다 */ })
+        if (!leaving) asked = `a browser dialog, answered with ${example ? 'OK' : 'Cancel'}: "${String(params.message).slice(0, 200)}"`
+        void tab.send('Page.handleJavaScriptDialog', { accept: leaving || example }).catch(() => { /* 탭이 닫혔다 */ })
         return
       }
       // 쪽을 다시 불러오면 앞 쪽의 요청은 끝났다는 알림이 오지 않는다
       const frame = method === 'Page.frameNavigated' ? params.frame : undefined
       if (frame && field(frame, 'parentId') === undefined) for (const [id, r] of going) if (r.page !== field(frame, 'loaderId')) going.delete(id)
       const id = String(params.requestId)
+      if (example && method === 'Network.responseReceived') {
+        const what = going.get(id)?.what ?? 'GET '
+        if (!/^(GET|HEAD|OPTIONS) /.test(what) && !ALWAYS.has(what)) sent.push(`${what} → ${String(field(params.response, 'status'))}`)
+      }
       if (method === 'Network.requestWillBeSent') going.set(id, { at: Date.now(), page: params.loaderId, what: `${String(field(params.request, 'method'))} ${String(field(params.request, 'url')).slice(door.url.length).split('?')[0]}` })
       // 거절된 답은 화면이 글을 읽지 않으면 끝났다는 알림이 오지 않는다: 머리를 받은 때를 끝으로 본다
       else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed' || (method === 'Network.responseReceived' && Number(field(params.response, 'status')) >= 400)) going.delete(id)
@@ -99,7 +108,7 @@ export class AppEyes {
     })
     try {
       await tab.send('Network.enable')
-      await tab.send('Network.setCookie', { name: VIEW_COOKIE, value: door.token, url: door.url, httpOnly: true, sameSite: 'Strict' })
+      if (door.token) await tab.send('Network.setCookie', { name: VIEW_COOKIE, value: door.token, url: door.url, httpOnly: true, sameSite: 'Strict' })
       await tab.send('Emulation.setDeviceMetricsOverride', { width: q.width, height: q.height, deviceScaleFactor: 1, mobile: q.width < 600 })
       await chrome.send('Browser.setDownloadBehavior', { behavior: 'deny' })
       // 앞의 대화가 누른 것(접은 칸 · 적던 글)이 이 창에 남지 않게
@@ -122,7 +131,7 @@ export class AppEyes {
         const now = await evaluate('({ title: document.title, at: location.hash || "#/", app: location.origin + location.pathname })')
         const title = field(now, 'title'), at = field(now, 'at')
         if (typeof title !== 'string' || typeof at !== 'string') throw new Error('no page')
-        if (hiddenScreen(at)) throw notShown()
+        if (!example && hiddenScreen(at)) throw notShown()
         if (field(now, 'app') !== `${door.url}/`) throw new WorkbenchError(409, t('누른 것이 앱 화면 밖의 쪽을 열어 찍지 않았습니다', 'That step opened a page that is not an app screen, so no picture was taken'))
         return { title, at }
       }
@@ -130,15 +139,15 @@ export class AppEyes {
       const steps: AppStepDone[] = []
       for (const s of q.steps) {
         await here()
-        await keptHere(evaluate); asked = ''
+        await keptHere(evaluate); asked = ''; sent = []
         const before = this.hidden, from = Date.now()
         this.hidden = new Set()
-        const did = await takeStep(tab.send, evaluate, s, q)
+        const did = await takeStep(tab.send, evaluate, s, { ...q, typing: example })
         if ('stopped' in did) { this.hidden = before; stopped = did.stopped; break }
         await wait(STEP_LEAST_MS)
         quiet = await settle(STEP_MS, STEP_SLOW_MS, from)
         await here()
-        steps.push({ name: did.name, refused: [...this.hidden].filter((x) => !x.startsWith('GET ')), kept: [...await keptHere(evaluate), ...(asked ? [asked] : [])] })
+        steps.push({ name: did.name, refused: [...this.hidden].filter((x) => !x.startsWith('GET ')), ...(sent.length && { sent: [...new Set(sent)].slice(0, 10) }), kept: [...await keptHere(evaluate), ...(asked ? [asked] : [])] })
         this.hidden = new Set([...before, ...[...this.hidden].filter((x) => x.startsWith('GET '))])
       }
       await Promise.race([evaluate('document.fonts.ready.then(() => 1)'), wait(1000)])
