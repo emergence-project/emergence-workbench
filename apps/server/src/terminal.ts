@@ -2,6 +2,7 @@
 // node-pty는 플랫폼마다 미리 빌드한 부품(@lydell/node-pty-<플랫폼>-<arch>)을 쓴다. 없으면 터미널만 끄고 앱은 그대로 돈다
 import fs from 'node:fs'
 import os from 'node:os'
+import path from 'node:path'
 import type { IPty } from '@lydell/node-pty'
 import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
 
@@ -64,11 +65,43 @@ export function sshHost(name: string, server: { machine: string; url: string } |
   return /^[a-z0-9][a-z0-9.-]*$/i.test(host) ? host : null
 }
 
-/** ssh를 돌리는 글. 접속하지 못하면(255) 까닭을 읽을 수 있게 Enter를 기다린다. 이 컴퓨터의 셸로 돌아오지 않는다: 어느 컴퓨터인지 헷갈리지 않게 */
-const SSH_RUN = 'printf "ssh %s\\n" "$1"; ssh -o ServerAliveInterval=30 -- "$1"; c=$?; if [ "$c" = 255 ]; then printf "\\n%s\\n" "$2"; read -r _; fi; exit "$c"'
+/** ssh로 들어갈 곳. login = 그 기기가 알린 계정 이름, failed · denied = 닿지 못했을 때 · 로그인이 거절됐을 때의 안내 */
+export type SshTarget = { host: string; login?: string; failed: string; denied: string }
+
+/**
+ * ssh를 돌리는 글 ($1 주소 · $2 그 기기의 계정 이름 · $3 닿지 못함 · $4 로그인 거절 · $5 임시 폴더).
+ * 계정 이름은 사용자가 ~/.ssh/config에 그 주소의 User를 정했으면 그것을, 아니면(ssh가 이 컴퓨터의 이름을 쓰려 하면) 그 기기가 알린 이름을 쓴다.
+ * 실패(255)의 까닭은 ssh의 오류 글에만 있어, 화면에 그대로 보이면서 파일에도 적어 둔다. 암호를 한 번 틀렸을 때의 글(Permission denied, please try again)은 거절로 보지 않는다.
+ * 까닭을 읽을 수 있게 Enter를 기다린다. 이 컴퓨터의 셸로 돌아오지 않는다: 어느 컴퓨터인지 헷갈리지 않게
+ */
+const SSH_RUN = `
+me=$(ssh -G -- "$1" 2>/dev/null | sed -n 's/^user //p')
+if [ -z "$me" ] || [ "$me" = "$(id -un)" ]; then me=\${2:-$me}; fi
+printf 'ssh %s\\n' "\${me:+$me@}$1"
+mkfifo "$5/pipe" || exit 1
+tee "$5/err" <"$5/pipe" &
+tee=$!
+ssh -o ServerAliveInterval=30 \${me:+-l "$me"} -- "$1" 2>"$5/pipe"
+c=$?
+if [ "$c" = 255 ]; then
+  # 남은 오류 글을 다 적을 때까지. ssh가 뒤에 남긴 연결이 글 통로를 쥐고 있을 수 있어 끝까지 기다리지는 않는다
+  for _ in 1 2 3 4 5; do kill -0 "$tee" 2>/dev/null || break; sleep 0.1; done
+  if grep -q -e 'Permission denied (' -e 'Too many authentication failures' "$5/err"; then why=$4; else why=$3; fi
+  printf '\\n%s\\n' "$why"
+  read -r _
+fi
+exit "$c"`
 /** 다른 기기에 ssh로 들어가는 터미널 하나. 로그인(열쇠 · 암호 · 처음 보는 기기 확인)은 ssh가 그 안에서 사용자에게 묻는다 */
-export function openSsh(pty: PtyModule, host: string, failed: string, size: { cols: number; rows: number }): { proc: IPty; shell: string } {
-  return { proc: pty.spawn('/bin/sh', ['-c', SSH_RUN, 'sh', host, failed], { name: 'xterm-256color', cwd: os.homedir(), cols: size.cols, rows: size.rows, env: shellEnv() }), shell: '/bin/sh' }
+export function openSsh(pty: PtyModule, to: SshTarget, size: { cols: number; rows: number }): { proc: IPty; shell: string } {
+  // 다른 기기가 보낸 글이라 계정 이름으로 쓸 수 있는 것만 넘긴다
+  const login = to.login && /^[a-z0-9_][a-z0-9_.-]*$/i.test(to.login) ? to.login : ''
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-ssh-'))
+  const clean = () => fs.rmSync(dir, { recursive: true, force: true })
+  try {
+    const proc = pty.spawn('/bin/sh', ['-c', SSH_RUN, 'sh', to.host, login, to.failed, to.denied, dir], { name: 'xterm-256color', cwd: os.homedir(), cols: size.cols, rows: size.rows, env: shellEnv() })
+    proc.onExit(clean)
+    return { proc, shell: '/bin/sh' }
+  } catch (e) { clean(); throw e }
 }
 
 /** 셸이 낸 출력 그대로(색 · 커서 글 포함)의 끝부분: 화면이 다시 이을 때 이것을 그려 전에 보던 것을 되살린다 */

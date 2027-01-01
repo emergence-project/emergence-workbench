@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Device } from '@rw/core/contract/devices'
 import { buildApp } from './app.js'
 import { machineName } from './backup.js'
-import { devicePath, otherDevices, writeDevice, type DeviceRecord } from './devices.js'
+import { devicePath, otherDevices, thisDevice, writeDevice, type DeviceRecord } from './devices.js'
 import { DeviceHub, LIVE_MS, SERVER_FILE, markLogout, mergeDevices, readServerConfig, replyFromServer, writeServerConfig } from './deviceServer.js'
 import { samplePhone } from './phone.js'
 import { SCREEN, passedPassword, withPassword } from './testPassword.js'
@@ -42,6 +42,16 @@ describe('기기 정보', () => {
     const list = otherDevices(dir, 'studio', now)
     expect(list.map((d) => [d.name, d.online])).toEqual([['laptop', true], ['mini', false]])
     expect(list[1]!.accounts).toEqual([{ kind: 'codex', plan: 'Plus' }])
+  })
+
+  it('컴퓨터의 계정 이름을 올리고 다른 컴퓨터가 읽는다 (다른 기기의 터미널이 ssh로 들어갈 이름)', () => {
+    const dir = mk()
+    const now = new Date('2026-11-20T12:00:00Z')
+    const mine = thisDevice('laptop', 'abc1234', now)
+    expect(mine.login).toBe(os.userInfo().username)
+    expect(writeDevice(dir, mine, now)).toBe(true)
+    expect(writeDevice(dir, mine, now)).toBe(false) // 칸의 차례가 달라 매번 새로 쓰지 않는다
+    expect(otherDevices(dir, 'studio', now)[0]!.login).toBe(mine.login)
   })
 
   it('API: 이 컴퓨터가 맨 위, 예제 모드는 지어낸 기기', async () => {

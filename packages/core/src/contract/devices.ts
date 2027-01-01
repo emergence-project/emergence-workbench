@@ -36,6 +36,8 @@ export const DeviceRecord = z.object({
   seen: z.string().max(40),
   version: z.string().max(40).optional(),
   os: z.string().max(100).optional(),
+  /** 그 컴퓨터에서 앱을 쓰는 사용자 계정의 이름 (2027-01-02): 다른 기기의 터미널이 ssh로 들어갈 때 쓴다. 이 칸을 모르는 옛 버전은 버린다 (knownOnly) */
+  login: z.string().max(100).optional(),
   accounts: z.array(DeviceAccount).max(30),
   /** 이 컴퓨터에서 「목록에서 제거」한 다른 기기와 그때 (2027-01-01, 서버 removedDevices.ts). 이 칸을 모르는 옛 버전은 버리고 그 줄을 그대로 보인다 */
   removed: z.array(DeviceGone).max(50).optional(),
