@@ -159,13 +159,15 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
   const [moving, setMoving] = useState<NoteDoc | null>(null)
   /** 「공부에 추가…」 창 (명세 175 PR 3) */
   const [toStudy, setToStudy] = useState(false)
-  const startMove = async () => {
+  const [toKnow, setToKnow] = useState(false)
+  const startMove = async (know = false) => {
     if (beforeRemove && !(await beforeRemove())) return onSaved(t('저장하지 못한 글이 있어 옮기지 않았습니다. 저장 상태를 확인해 주세요.', 'Not moved: some text is not saved. Check the save status.'))
     await relockNote()
+    setToKnow(know)
     setMoving(await reload())
   }
   /** 노트 화면이 그리는 창 (열었을 때만) */
-  const dialog = toStudy && d ? <AddToStudyDialog name={d.title} url={appAddressOf(rid === LIBRARY_RID ? { kind: 'concept', id: d.doc } : { kind: 'note', rid, file: d.doc })} onClose={() => setToStudy(false)} /> : moving && <MoveNoteDialog rid={rid} note={moving} onClose={() => setMoving(null)}
+  const dialog = toStudy && d ? <AddToStudyDialog name={d.title} url={appAddressOf(rid === LIBRARY_RID ? { kind: 'concept', id: d.doc } : { kind: 'note', rid, file: d.doc })} onClose={() => setToStudy(false)} /> : moving && <MoveNoteDialog rid={rid} note={moving} keep={toKnow} onClose={() => setMoving(null)}
     onMoved={(at, other) => { if (other) { onGone?.(); openDoc(at.rid, at.doc) } onChanged?.() }}
     // 사본을 반영하면(명세 175) 같은 라이브러리의 원래 노트를 열고, 되돌리면 사본을 연다: MoveNoteDialog가 그때도 other로 알린다
     onUndone={(at, other) => { onChanged?.(); if (other) { if (onBack) onBack(at.doc); else openDoc(at.rid, at.doc) } }} />
@@ -184,7 +186,7 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
   /** 머리줄 상태 칸의 「잠김」 표시 */
   const lockTag = d?.locked ? <Tag title={t('잠긴 노트는 앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit locked notes. The pencil unlocks it while you edit')}>{t('잠김', 'Locked')}</Tag> : null
 
-  return { doc: d, busy, reload, beginEdit, endEdit, rename, setLocked, setReview, setSummary, menu, lockTag, dialog }
+  return { doc: d, busy, reload, beginEdit, endEdit, rename, setLocked, setReview, setSummary, menu, lockTag, dialog, /** 「지식에 넣기…」: 지식 라이브러리를 고른 채로 연다 */ toKnowledge: () => void startMove(true) }
 }
 
 export const NOT_DELETED = () => t('저장하지 못한 글이 있어 지우지 않았습니다. 저장 상태를 확인해 주세요.', 'Not deleted: some text is not saved. Check the save status.')

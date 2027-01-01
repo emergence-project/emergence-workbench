@@ -117,6 +117,9 @@
   .cn-with-side > .pane { display: grid; grid-template-columns: minmax(0, 1fr) var(--right-w); grid-template-rows: repeat(4, auto) minmax(0, 1fr); }
   .cn-with-side > .pane > .scroll, .cn-with-side .cn-layout.with-side { display: contents; }
   .cn-with-side .cn-layout.with-side > :not(.cn-side-col) { grid-column: 1; grid-row: 5; min-height: 0; overflow: auto; }
+  /* 지식에 넣을 노트의 하단 띠 (StudyKeep.tsx): 본문 칸 아래 줄. 사이드바는 그 옆까지 내려온다 */
+  .cn-with-side > .pane:has(> .st-keep) { grid-template-rows: repeat(4, auto) minmax(0, 1fr) auto; }
+  .cn-with-side > .pane > .st-keep { grid-column: 1; grid-row: 6; }
   .cn-with-side .cn-layout.with-side > .cn-side-col { grid-column: 2; grid-row: 1 / -1; min-height: 0; }
 }
 @container cn-doc (max-width: 720px) {

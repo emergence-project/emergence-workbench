@@ -33,14 +33,21 @@ code:
 <!-- ko -->
 - 노트를 고치면 그 대화의 「변경사항」 패널에 모입니다. 일하는 동안에는 대화에 한 줄(파일 · +n −n)씩 보이고, 프로젝트 안의 대화에서는 그 줄의 「고친 곳 검토 ›」로 변경사항을 그 자리에 펼칩니다. 차례가 끝나면 그 줄들은 답 아래 「노트 n」 한 줄로 모이고, 검토는 노트에서 합니다(12/28, [에이전트 답 읽기](#/about/agents/chat-replies)).
 - **같은 패널**(11/30): 모든 대화가 「이 대화」 · 「작업 현황」 · 「변경사항」 패널을 갖고(토론에는 변경사항이 없습니다), 패널 안만 대화 종류마다 다릅니다. 연구 프로젝트의 대화에는 [링크 · 기록](#/about/agents/this-conversation)이, 지식의 대화에는 기록이 「이 대화」 다음에 있습니다(12/28). 다른 화면과 같은 에이전트 패널도 레일 맨 위에 있습니다(12/27). 패널은 [오른쪽 레일](#/about/common/panes)에서 고르고, 켜진 단추를 다시 누르면 닫힙니다(12/27).
-  - 작업 현황은 보통 대화가 내 차례(답할 카드) · 작업 목록 · 관련 대화 · 할 일 · 승인한 계획 · [백그라운드 일](#/about/agents/background-work), 중앙이 [내 차례 · 작업 목록](#/about/agents/central-conversation), 토론이 단계와 판정입니다. 없는 절은 숨깁니다.
+  - 작업 현황은 보통 대화가 작업 목록(답할 것이 맨 위) · 관련 대화 · 할 일 · 승인한 계획 · [백그라운드 일](#/about/agents/background-work), 중앙이 [작업 목록](#/about/agents/central-conversation), 토론이 단계와 판정입니다. 없는 절은 숨깁니다.
   - **대화의 도구**(2027-01-01): 대화가 오른쪽 사이드바나 크게 보기 옆에 있으면 그 대화의 레일이 없습니다. 머리줄의 도구 단추(2×2 점 넷)를 누르면 그 대화에 있는 패널이 아이콘과 이름으로 펼쳐집니다. 고르면 그 자리가 패널로 바뀝니다. ‹를 누르면 대화로 돌아오고, 보던 자리와 적던 글이 남아 있습니다. 패널의 머리줄에도 도구 단추가 있어 다른 패널로 바로 갑니다. 단추 옆 주황 수는 작업 현황과 기록의 「내 차례」를 더한 것입니다. 폰처럼 좁은 폭에서는 같은 도구가 시트로 열립니다. [터미널](#/about/agents/terminal)은 대화의 것이 아니라 도구에 없고 오른쪽 레일에 있습니다.
   - **대화의 머리줄**(2027-01-01): 오른쪽 사이드바에서 대화를 열면 머리줄은 한 줄입니다. ‹(대화 목록) · 프로젝트 표시 · 제목 · 해결 · 검토 · 도구 · ⋯의 차례입니다. 제목을 누르면 에이전트 화면에서 넓게 봅니다. 「노트 옆 패널에 나란히」와 「에이전트 화면에서 넓게 보기」는 ⋯ 안에 있습니다.
-  - 레일의 작업 현황 단추에는 「내 차례」와 같은 주황 수가 붙습니다(2027-01-01). 패널을 닫거나 다른 패널을 보아도 보이고, 내 차례가 없으면 없습니다. 토론에는 내 차례가 없어 수도 없습니다.
+  - 레일의 작업 현황 단추에는 작업 목록의 제목 옆과 같은 주황 수(내 차례)가 붙습니다(2027-01-01). 패널을 닫거나 다른 패널을 보아도 보이고, 내 차례가 없으면 없습니다. 토론에는 내 차례가 없어 수도 없습니다.
   - **작업 목록**(12/24, 명세 127. 12/25 「작업 설명」에서 이름을 바꿈): 그 대화가 직접 하는 일과 다른 대화에 맡긴 일의 목록입니다(12/27). 에이전트가 도구 `work_note`로 적고, 앱은 요약을 만들려고 모델을 따로 부르지 않습니다.
+    - **답할 것**(2027-01-01): 사용자의 답을 기다리는 작업이 목록의 맨 위에 있습니다. 전에 따로 있던 「내 차례」 절을 여기에 합쳤습니다. 제목 옆 주황 수는 맡긴 대화 가운데 사용자를 기다리는 것의 수입니다. 이 대화 자신의 답할 카드는 여러 장이어도 하나로 셉니다.
+      - 셋까지 펴 보이고 나머지는 「답할 것 n개 더 ›」에 접습니다. n은 접힌 줄이 아니라 기다리는 대화의 수입니다. 허락 카드에 할 말을 적는 중인 줄은 급한 것이 새로 와도 접지 않습니다.
+      - 허락은 그 줄의 카드에서 바로 답합니다. 계획 · 시안 · 물음은 「시안 고르기 ›」처럼 오른쪽 글자를 누르면 그 대화로 갑니다. 기다리는 대화가 여럿인 작업은 하나씩 차례로 보입니다.
+      - 이 대화 자신의 카드는 「답하기 ↓」로 입력란 위의 카드로 갑니다. 직접 하는 작업이 하나면 그 작업의 줄에 있습니다. 없거나 여럿이면 맨 위의 「답할 카드 n개」 줄에 있고, 직접 하는 작업들은 「답 기다림」으로 보입니다.
+      - 완료한 작업도 맡은 대화가 답을 기다리면 접힌 곳에서 나와 맨 위에 보입니다.
     - **순위**(2027-01-01): 작업마다 급함 · 보통 · 나중이 있습니다. 아래의 자리마다 그 안에서 급함 → 보통 → 나중의 차례로 놓입니다. 급한 작업은 제목이 굵고, 나중인 작업은 제목이 옅습니다. 보통은 표시가 없고, 순위가 없는 옛 작업과 앱이 만든 줄은 보통입니다.
-      - 에이전트가 `work_note`의 `rank`로 정합니다. 사용자는 줄을 펼쳐 「순위」에서 바꿉니다. 사용자가 바꾼 순위는 에이전트가 덮지 못하고, 에이전트는 다음 말에서 한 번 읽습니다.
-    - **자리**(2027-01-01): 위에서부터 내 차례 → 멈춤 → 시작 전 → 일하는 중입니다. 에이전트가 일하는 중이라 사용자가 할 것이 없는 작업은 급해도 시작 전 작업보다 아래입니다. 보이는 자리만 다르고, 저장된 순위와 차례는 그대로입니다.
+      - 에이전트가 `work_note`의 `rank`로 정합니다. 사용자가 고르는 단추는 없습니다. 순위를 바꾸고 싶으면 에이전트에게 말합니다.
+    - **자리**(2027-01-01): 위에서부터 내 차례 → 멈춤 → 진행 중 → 시작 전 → 정리 전입니다. 에이전트가 일하는 중이라 사용자가 할 것이 없는 작업은 급해도 사용자가 볼 것보다 아래입니다.
+      - 시작 전은 에이전트가 작업으로 적었고 아직 손대지 않은 일입니다. 정리 전은 에이전트가 아직 어느 작업에도 넣지 않은 사용자의 말입니다.
+      - 보이는 자리만 다르고, 저장된 순위와 차례는 그대로입니다.
       - 자리는 에이전트가 적은 글이 아니라 대화의 지금 상태로 앱이 정합니다. 답할 카드가 열리거나 오류 · 한도 · 정체로 멈추면 저절로 올라옵니다.
       - 차례만 끝난 대화의 작업은 「멈춤」으로 보이되, 10분 동안은 일하던 자리에 둡니다. 에이전트가 잠깐 쉬었다 이어 갈 때마다 줄이 오르내리지 않습니다. 검사 실패도 10분 동안 아무도 이어 고치지 않으면 올라옵니다.
       - 「반영 전」(맡은 대화가 모두 끝남)은 에이전트가 확인할 일이라 일하는 중의 자리에 있습니다.
@@ -65,7 +72,6 @@ code:
     - 머리줄은 최신 검사 다섯의 결과입니다. 하나라도 걸리면 「반영 전 n ›」(누르면 까닭), 없으면 「최신 · n분 전 확인」입니다. 앱은 화면을 읽을 때 검사합니다.
       1. 어느 작업에도 들지 않은 사용자 말. 원문 그대로 「정리 전」 줄로도 보입니다. 「응」 같은 말은 에이전트가 「작업 아님」으로 적습니다.
          - 「정리 전」 줄은 가장 새 말 셋만 보이고 나머지는 「정리 전 n개 더 ›」에 접습니다. 긴 말은 세 줄까지 보이고 누르면 다 펼칩니다.
-         - 「정리 전」 줄은 작업 아래에 한 칸 들여 「ㄴ」자 선으로 잇습니다(2027-01-01). 작업이 없으면 들이지 않습니다.
          - 지금 도는 차례의 말은 「정리 전」으로 보이지만, 그 차례가 끝날 때까지 「반영 전」으로 세지 않습니다. 에이전트가 아직 읽지 않은 줄 선 말은 에이전트가 「아직 정리하지 않은 말 모두」로 가져가지 못합니다.
          - 앱이 쓴 글은 사용자 말로 세지 않습니다: 자동 알림 · 보고 부탁 · 이어 가기 · 「이어서 해 주세요」 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검 · CI 실패 알림 · main 충돌 알림 · 피드백 다시 처리 글.
       2. 에이전트가 확인한 뒤에 명세나 작업 노트가 바뀐 작업.
@@ -75,8 +81,8 @@ code:
     - 이 기능 전에 한 말은 세지 않습니다. 대화마다 이 기능을 처음 쓴 때부터 셉니다.
     - 걸린 것은 앱이 다음에 보내는 말 뒤에 짧은 목록으로 붙입니다. 이것 때문에 대화를 깨우지 않습니다. 도는 차례에 섞이거나 줄 서는 말에는 붙이지 않습니다.
     - 에이전트가 `work_note`를 한 번도 부르지 않은 대화에는 이 목록을 붙이지 않고, 화면의 「반영 전 n」으로만 보입니다. 펼친 까닭의 끝줄이 그렇게 말합니다(「앱이 자동으로 알리지 않으니, 정리해 달라고 직접 말해 주세요」). 이 기능 전에 세션을 연 대화는 여는 안내를 받지 못했으므로, 앱이 그 안내를 다음 말 뒤에 한 번 붙입니다.
-    - 같은 순위 안의 차례는 사용자가 정합니다: 시작 전 작업의 오른쪽 ↑ · ↓를 누르거나 제목을 끌어 옮깁니다(키보드는 ⌥↑ · ⌥↓). 다른 순위의 작업과는 ↑ · ↓나 끌기로 자리를 바꾸지 못하고, 펼친 줄에서 순위를 바꿉니다. 내 차례와 시작 전처럼 자리가 다른 작업과도 바꾸지 못합니다. 에이전트는 그 차례를 바꾸지 못하고 다음 말에서 한 번 읽습니다. 끝난 작업은 「완료한 요청 n ›」으로 접습니다.
-    - 시작한 작업은 점끼리 선으로 이어지고, 시작 전 작업은 위에 시작한 작업이 있으면 한 칸 들여 「ㄴ」자 선으로 갈라집니다(12/26). 시작하면 앞으로 나옵니다. 아래에 일하는 작업이 더 있으면 선이 그 옆으로 이어집니다(2027-01-01).
+    - 같은 순위 안의 차례는 사용자가 정합니다: 시작 전 작업의 오른쪽 ↑ · ↓를 누르거나 제목을 끌어 옮깁니다(키보드는 ⌥↑ · ⌥↓). 다른 순위의 작업과는 ↑ · ↓나 끌기로 자리를 바꾸지 못합니다. 내 차례와 시작 전처럼 자리가 다른 작업과도 바꾸지 못합니다. 에이전트는 그 차례를 바꾸지 못하고 다음 말에서 한 번 읽습니다. 끝난 작업은 「완료한 요청 n ›」으로 접습니다.
+    - 줄의 점은 위에서 아래로 세로선 하나로 이어집니다. 볼 것(내 차례 · 멈춤) · 진행 중 · 시작 전 · 정리 전이 바뀌는 곳에서만 선이 작은 점으로 끊깁니다. 모든 줄이 같은 왼쪽에 있고, 시작 전과 정리 전은 오른쪽 글자로 알립니다(2027-01-01). 「ㄴ」자 선은 위 작업에 딸린 것에만 쓰기로 했고, 딸린 작업은 아직 없음입니다.
     - 줄을 펼치면 보이는 「물어보기 ›」는 그 작업이나 그 말을 이 대화의 입력란에 붙입니다. 앱이 만든 줄(작업에 잇지 않은 대화)에서는 그 대화의 입력란에 붙입니다. 보내지는 않습니다.
     - 카드 없이 글로만 묻고 차례를 끝낸 에이전트는 `work_note`의 `asks`로 그것을 적습니다. 그 대화는 사용자가 답할 때까지 내 차례입니다(12/27).
     - 작업 목록은 대화 파일의 글 목록 밖에 있어 글이 400개를 넘어 잘려도 남습니다. 한 작업에 잇는 사용자 말은 마지막 30개만 두고, 뺀 말은 정리된 것으로 남깁니다. 다른 버전의 앱이 적어 읽지 못하는 목록은 덮어쓰지 않습니다.
@@ -115,8 +121,8 @@ code:
   - 까닭: 대화가 남기고 맡은 기록을 볼 자리가 없었다. 「이 대화」 안에 두면 기록이 쌓일 때 기본정보가 밀린다. 검토는 고친 곳 말고 요청과 마지막 답도 읽는데, 고친 파일이 많으면 목록 아래로 밀렸고 「변경사항」이라는 이름에 드러나지 않았다. 오른쪽에 있는 대화에서는 기본정보만 볼 수 있었다. 버린 안은 셋이다: 오른쪽 레일에 대화의 단추도 모은다(같은 아이콘이 둘씩 생긴다), 누른 곳에 따라 레일을 바꾼다(기준인 대화가 사라진다), 도구를 대화 아래에 늘 둔다(대화의 높이가 준다).
   - 다시 볼 때: 레일의 단추가 많아 고르기 어려울 때. 도구를 두 번 누르는 것이 번거롭다고 할 때
   - 출처: #854, 사용자 결정, 2027-01-01 피드백의 사용자 진행(시안 안 3)
-- **작업 현황을 내 차례와 관리하는 대화로 나누고, 관리하는 대화마다 요청 · 단계 · 지금을 보인다. 맡은 대화가 없는 피드백 질문은 피드백 화면에, 중앙이 맡기지 않은 대화의 비정상 종료는 대화 목록에만 둔다.** (2026-12-23)
-  - 까닭: 피드백 「오른쪽 사이드바의 작업 현황이 제대로 작동하지 않는다 · 관리하는 에이전트의 소개와 진행 단계가 늘 최신이어야 한다」. 작업 현황은 그 대화에서 하는 일만 나타낸다.
+- **작업 현황은 그 대화가 하거나 맡긴 일만 보이고, 일마다 요청 · 단계 · 지금을 보인다. 사용자를 기다리는 것도 작업 목록의 맨 위에 둔다(2027-01-01에 바꿈: 전에는 「내 차례」 절을 따로 두었다). 맡은 대화가 없는 피드백 질문은 피드백 화면에, 중앙이 맡기지 않은 대화의 비정상 종료는 대화 목록에만 둔다.** (2026-12-23)
+  - 까닭: 피드백 「오른쪽 사이드바의 작업 현황이 제대로 작동하지 않는다 · 관리하는 에이전트의 소개와 진행 단계가 늘 최신이어야 한다」. 작업 현황은 그 대화에서 하는 일만 나타낸다. 「내 차례」 절을 합친 것은 사용자의 말 「내가 답할게 생기면 위로 올리는 거지. 그러면 내차례와 작업목록을 하나로 합칠 수 있을 것 같아」이다. 같은 일이 두 절에 보였다.
   - 다시 볼 때: 사용자가 여기서 뺀 것(대화 없는 피드백 질문, 중앙이 맡기지 않은 대화의 비정상 종료)을 놓치면
   - 출처: 명세 127
 - **작업 목록(옛 이름 작업 설명)을 대화 기록에 두고, 에이전트가 `work_note`로 적으며, 앱이 최신 검사 넷으로 「반영 전 n」을 보인다. 차례는 사용자가 정한다(2027-01-01에 순위를 더함).** (2026-12-24)
@@ -129,8 +135,8 @@ code:
   - 다시 볼 때: 다음에 할 일을 둘 이상 늘 보고 싶어 하면
   - 출처: 12/25 사용자 결정
 
-- **작업 목록의 점을 선으로 잇고 시작 전 작업은 들여 쓰며, 그 자리에서 ↑ · ↓로 차례를 바꾼다. 관리하는 대화는 셋까지 보이고 나머지를 접으며, 줄 앞에 대상의 상자 아이콘을 둔다.** (2026-12-26)
-  - 까닭: 함께 진행하는 것과 다음에 할 것을 글자 없이 나눠 본다. 관리하는 대화가 많으면 목록이 길어진다. 물어보기는 줄마다 두지 않고 펼친 줄에 둔다.
+- **작업 목록의 점을 세로선 하나로 잇고 묶음이 바뀌는 곳에서만 작은 점으로 끊는다(2027-01-01에 바꿈: 전에는 시작 전 작업을 「ㄴ」자로 들였다). 그 자리에서 ↑ · ↓로 차례를 바꾼다. 관리하는 대화는 셋까지 보이고 나머지를 접으며, 줄 앞에 대상의 상자 아이콘을 둔다.** (2026-12-26)
+  - 까닭: 함께 진행하는 것과 다음에 할 것을 나눠 본다. 「ㄴ」자로 들인 시작 전 작업은 바로 위의 관계없는 작업에 딸린 것처럼 보였다(사용자의 말 「전혀 관계가 없어보이는데..?」). 그래서 「ㄴ」자는 딸린 것에만 쓴다. 「정리 전」도 같은 날 「ㄴ」자로 들였다가(#2400) 같은 까닭으로 왼쪽에 맞췄다. 버린 안은 둘이다: 묶음 사이에 가로 구분선을 긋는다, 「시작 전 n」 머리로 따로 묶는다. 관리하는 대화가 많으면 목록이 길어진다. 물어보기는 줄마다 두지 않고 펼친 줄에 둔다.
   - 다시 볼 때: 접힌 대화 때문에 사용자가 진행을 놓치면
   - 출처: 12/26 사용자 결정
 
@@ -144,22 +150,30 @@ code:
   - 다시 볼 때: 「관련 대화」가 자주 길어지거나, 접힌 상자 때문에 멈춘 대화를 놓치면
   - 출처: 명세 127, 12/27 사용자 결정(시안 카드)
 
-- **작업마다 순위(급함 · 보통 · 나중)를 두고 그 순서로 놓는다. 사용자의 답을 기다리는 작업이 맨 위이고, 에이전트가 일하는 중이라 사용자가 할 것이 없는 작업은 시작 전 작업보다도 아래다. 급한 작업은 제목만 굵게 한다. 순위는 에이전트가 정하고, 사용자가 바꾼 순위는 에이전트가 덮지 못한다.** (2027-01-01)
-  - 까닭: 사용자의 말 「작업별로 우선 순위를 두고, 우선 순위대로 배치하고, 내가 답할게 생기면 위로 올리는 거지」와 「우선 순위 배치에서 에이전트가 명세대로 작업중이라 내가할게 없으면 목록에서 순위를 낮춰줘」. 답할 것이 많아 무엇을 먼저 볼지 알기 어려웠다. 버린 안은 넷이다: 순위 없이 차례만 바꾼다(급한 까닭이 보이지 않고, 새 작업이 끼어들면 정한 차례가 밀린다), 「급함」 태그, 상자에 넣은 「!」와 회색 배경(셋 다 과하다). 사용자는 같은 시안에서 「내 차례」 절을 작업 목록에 합치는 것도 승인했고, 그것은 아직 없음이다. 12/24에 급한 것을 위로 올리지 않은 까닭(「내 차례」 절에 따로 있다)은 합치면 사라진다.
+- **작업마다 순위(급함 · 보통 · 나중)를 두고 그 순서로 놓는다. 사용자의 답을 기다리는 작업이 맨 위이고, 에이전트가 일하는 중이라 사용자가 할 것이 없는 작업은 그 아래, 시작 전 작업은 그보다 아래다. 급한 작업은 제목만 굵게 한다. 순위는 에이전트가 정하고, 사용자가 고르는 단추는 두지 않는다.** (2027-01-01)
+  - 까닭: 사용자의 말 「작업별로 우선 순위를 두고, 우선 순위대로 배치하고, 내가 답할게 생기면 위로 올리는 거지」와 「우선 순위 배치에서 에이전트가 명세대로 작업중이라 내가할게 없으면 목록에서 순위를 낮춰줘」. 답할 것이 많아 무엇을 먼저 볼지 알기 어려웠다. 버린 안은 넷이다: 순위 없이 차례만 바꾼다(급한 까닭이 보이지 않고, 새 작업이 끼어들면 정한 차례가 밀린다), 「급함」 태그, 상자에 넣은 「!」와 회색 배경(셋 다 과하다). 12/24에 급한 것을 위로 올리지 않은 까닭(「내 차례」 절에 따로 있다)은 그 절을 합치면서 사라졌다.
   - 다시 볼 때: 급한 작업이 많아져 순위로 나뉘지 않거나, 굵기만으로는 급한 것을 놓치거나, 10분을 기다려 올라오는 것이 늦다고 하면
   - 출처: 2027-01-01 사용자 결정(시안 카드)
+  - 바꾼 것: 처음에는 사용자가 펼친 줄에서 순위를 바꾸고 에이전트는 그것을 덮지 못했다. 사용자의 말 「그러면 저 스위치를 지우자. 너가 순서를 조율해」로 없앴다. 순위는 에이전트가 정하므로 사용자가 만질 것이 아니다. 일하는 중인 작업도 처음에는 시작 전보다 아래였고, 사용자의 말 「진행 중이 시작전보다는 위에 있어야하지 않아?」로 위로 올렸다.
 
 <!-- en -->
 - Edits to a note gather in that conversation's Changes panel. While the agent works, each edit shows as one line in the conversation (file · +n −n), and in a conversation inside a project "Review changes ›" on that line opens the changes in place. When the turn ends, those lines gather into one "Notes n" line under the answer, and the review happens in the note (12/28, [Reading agent answers](#/about/agents/chat-replies)).
 - **The same panels** (11/30): every conversation has This conversation, Work status and Changes (a debate has no Changes); only the contents differ by kind of conversation. After This conversation, conversations of a research project have [Links and Records](#/about/agents/this-conversation), and knowledge conversations have Records (12/28). The same agent panel as on other screens is at the top of the rail (12/27). The user picks a panel on the [right rail](#/about/common/panes) and closes it by picking the lit button again (12/27).
-  - Work status holds, for an ordinary conversation, Your turn (cards to answer), the work list, related conversations, to-dos, the approved plan and [Background work](#/about/agents/background-work); for Central, [Your turn and the work list](#/about/agents/central-conversation); for a debate, the steps and verdicts. A section with nothing in it hides.
+  - Work status holds, for an ordinary conversation, the work list (what waits for an answer on top), related conversations, to-dos, the approved plan and [Background work](#/about/agents/background-work); for Central, [the work list](#/about/agents/central-conversation); for a debate, the steps and verdicts. A section with nothing in it hides.
   - **Conversation tools** (2027-01-01): a conversation in the right sidebar or beside a large picture has no rail of its own. The tools button (four dots, 2×2) in its header opens the panels this conversation has, as icons with names. Picking one turns that place into the panel. ‹ goes back to the conversation, with the scroll position and the unsent text kept. The panel header has the tools button too, so the user goes straight to another panel. The orange count beside the button adds up Your turn in Work status and in Records. On a narrow width, as on a phone, the same tools open as a sheet. The [terminal](#/about/agents/terminal) does not belong to a conversation, so it is not among the tools but on the right rail.
   - **The header of a conversation** (2027-01-01): a conversation open in the right sidebar has one header line: ‹ (the conversation list), the project mark, the title, Resolve, Review, the tools and ⋯. Click the title to open the conversation wide on the agent screen. "Side by side with the note" and "Open wide in the agent page" are in ⋯.
-  - The Work status button on the rail carries the same orange count as Your turn (2027-01-01). It stays visible when the panel is closed or another panel is open, and is absent when nothing waits for the user. A debate has no Your turn, so it has no count.
+  - The Work status button on the rail carries the same orange count (Your turn) as the title of the work list (2027-01-01). It stays visible when the panel is closed or another panel is open, and is absent when nothing waits for the user. A debate has no Your turn, so it has no count.
   - **Work list** (12/24, spec 127; renamed from Work description on 12/25): the list of what this conversation does itself and what it handed to other conversations (12/27). The agent writes it with the `work_note` tool, and the app calls no model to make a summary.
+    - **To answer** (2027-01-01): items that wait for the user's answer are on top of the list. The Your turn section, which used to be separate, is merged here. The orange count next to the title is the number of conversations this one handed work to that wait for the user. This conversation's own cards count as one, however many there are.
+      - Up to three show, and the rest fold under "n more to answer ›". n counts the conversations that wait, not the folded rows. A row whose permission card holds a note the user is typing does not fold when something more urgent arrives.
+      - The user answers a permission on the card in its row. For a plan, a mockup or a question, the words on the right ("Choose mockup ›" and so on) open that conversation. An item with several waiting conversations shows them one after another.
+      - This conversation's own cards have "Answer ↓", which goes to the card above the input. It is in the row of the item this conversation does itself when there is exactly one. With none or several, it is in a row of its own on top, "n cards to answer", and the items it does itself show "Waiting for an answer".
+      - A finished item also comes out of the fold to the top when its conversation waits for an answer.
     - **Rank** (2027-01-01): every item is Urgent, Normal or Later. Within each place below, items go Urgent → Normal → Later. An urgent item has a bold title and a later one a pale title. Normal has no mark; older items without a rank and rows the app makes are Normal.
-      - The agent sets it with `rank` of `work_note`. The user opens the row and changes it under "Rank". The agent cannot replace a rank the user set, and reads it once with the next message.
-    - **Place** (2027-01-01): from the top, Your turn → Stopped → Not started → Working. An item the agent is working on, with nothing for the user to do, is below the items not started even when it is urgent. Only the place on the screen differs; the stored rank and order stay.
+      - The agent sets it with `rank` of `work_note`. There is no control for the user; to change a rank, the user tells the agent.
+    - **Place** (2027-01-01): from the top, Your turn → Stopped → Working → Not started → Not sorted. An item the agent is working on, with nothing for the user to do, is below what the user has to look at, even when it is urgent.
+      - Not started is work the agent wrote down and has not touched yet. Not sorted is a message of the user that the agent has not put in any work item yet.
+      - Only the place on the screen differs; the stored rank and order stay.
       - The app sets the place from the present state of the conversation, not from what the agent wrote. The item comes up by itself when a card opens, or when an error, the usage limit or a stall stops it.
       - When only the turn ended, the item says Stopped but keeps its working place for 10 minutes, so rows do not move up and down each time an agent pauses. Failed checks also bring it up when nobody works on them for 10 minutes.
       - "Not reflected" (all its conversations ended) is for the agent to check, so it stays in the working place.
@@ -184,7 +198,6 @@ code:
     - The header shows the result of five freshness checks: "n not reflected ›" when any of them finds something (click for the reasons), otherwise "Up to date · checked n min ago". The app checks when the screen is read.
       1. A message of the user that is in no work item. It also shows as a "Not sorted" row in the user's own words. The agent marks a message such as "yes" as not work.
          - Only the three newest "Not sorted" rows show; the rest fold under "n more not sorted ›". A long message shows three lines and opens in full when clicked.
-         - "Not sorted" rows are indented on a branch line below the work items (2027-01-01). With no work item above, they are not indented.
          - A message of the turn that is running now shows as "Not sorted" but is not counted as "not reflected" until that turn ends. A queued message, which the agent has not read yet, is not taken when the agent links "every message not placed yet".
          - Text the app wrote is not counted as the user's message: automatic notices, report requests, resumes, "Please continue.", a card answer after a restart, the first check of a main conversation, the CI failure notice, the conflict-with-main notice, and the handle-this-feedback-again text.
       2. A work item whose spec or task note changed after the agent confirmed it.
@@ -194,8 +207,8 @@ code:
     - Messages from before this feature are not counted. Each conversation counts from when it first used the feature.
     - The app appends what the checks found as a short list after the next message it sends. It does not wake a conversation for it. A message that joins a running turn or waits in the queue gets no list.
     - A conversation whose agent never called `work_note` gets no list; it shows only as "n not reflected" on the screen, and the last line of the opened reasons says so ("The app does not remind it, so ask it to sort these yourself"). A conversation whose session was opened before this feature did not get the opening guide, so the app appends that guide once after the next message.
-    - The user sets the order within a rank: press ↑ · ↓ at the right of work that has not started, or drag its title (keyboard: ⌥↑ · ⌥↓). ↑ · ↓ and a drag do not swap it with an item of another rank; change the rank in the opened row for that. Items in different places, such as Your turn and Not started, do not swap either. The agent cannot change that order and reads it once with the next message. Finished work folds under "Finished requests n ›".
-    - A line joins the dots of started work, and work that has not started is indented on a branch when started work is above it (12/26). When it starts, it moves out to the front. When more work in progress is below, the line runs on beside it (2027-01-01).
+    - The user sets the order within a rank: press ↑ · ↓ at the right of work that has not started, or drag its title (keyboard: ⌥↑ · ⌥↓). ↑ · ↓ and a drag do not swap it with an item of another rank. Items in different places, such as Your turn and Not started, do not swap either. The agent cannot change that order and reads it once with the next message. Finished work folds under "Finished requests n ›".
+    - One vertical line joins the dots from top to bottom. It breaks with a small dot only where the group changes: to look at (Your turn and Stopped), Working, Not started, Not sorted. All rows start at the same left edge, and words on the right say Not started or Not sorted (2027-01-01). A branch line is only for what belongs to the item above; there are no such sub-items yet.
     - "Ask ›" in an opened row attaches that work item or that message to this conversation's input. In a row the app made (a conversation with no item) it goes to that conversation's input. It does not send anything.
     - An agent that asks in text only, without a card, and ends its turn marks this with `asks` of `work_note`. That conversation is the user's turn until they answer (12/27).
     - The list is kept in the conversation file outside the item list, so it survives the cut at 400 items. A work item keeps the last 30 messages linked to it; an older one is dropped and stays sorted. A list that another version of the app wrote and this one cannot read is not overwritten.
@@ -234,8 +247,8 @@ code:
   - Why: there was no place to see the records a conversation wrote or handles. Inside This conversation, records that pile up would push the basics down. A review reads the requests and the last answer, not only the edits; with many edited files it was pushed below the list, and the name "Changes" did not say that it held reviews. A conversation on the right could show only its basics. Three options were dropped: put the conversation's buttons on the right rail too (the same icons would appear twice), change the rail with the last place clicked (the conversation it stands for would disappear), and keep the tools below the conversation (it would lose height).
   - Revisit when: the rail has too many buttons to pick from, or pressing twice for a tool is a burden
   - Source: #854, user decision, the user's go-ahead on the 2027-01-01 feedback (mockup option 3)
-- **Work status splits into Your turn and Managed conversations, and each managed conversation shows its request, stage and what it does now. Feedback questions without a conversation stay on the Feedback screen, and crashes of conversations Central did not hand off stay in the conversation list.** (2026-12-23)
-  - Why: feedback "Work status in the right sidebar does not work properly; the introduction and stage of each managed agent must always be current". Work status shows only the work of that conversation.
+- **Work status shows only the work this conversation does or handed over, each with its request, stage and what it does now. What waits for the user is on top of the work list (changed 2027-01-01: it used to have its own section, Your turn). Feedback questions without a conversation stay on the Feedback screen, and crashes of conversations Central did not hand off stay in the conversation list.** (2026-12-23)
+  - Why: feedback "Work status in the right sidebar does not work properly; the introduction and stage of each managed agent must always be current". Work status shows only the work of that conversation. The Your turn section was merged after the user's words, "lift it when there is something for me to answer; then Your turn and the work list could become one". The same work showed in two sections.
   - Revisit when: the user misses what was taken out of it (feedback questions with no conversation, crashes of conversations Central did not hand off)
   - Source: spec 127
 - **The work list (formerly the work description) is kept in the conversation record, the agent writes it with `work_note`, and the app shows "n not reflected" from four freshness checks. The user sets the order (ranks added 2027-01-01).** (2026-12-24)
@@ -248,8 +261,8 @@ code:
   - Revisit when: the user wants to see more than one next item at all times
   - Source: 12/25 user decision
 
-- **A line joins the dots of the work list, work not started is indented, and ↑ · ↓ on the row change the order. Managed conversations show up to three rows and fold the rest, with the box icon of their place in front.** (2026-12-26)
-  - Why: the user tells work that runs side by side from what comes next without reading words. Many managed conversations made the list long. Ask is in the opened row, not on every row.
+- **One line joins the dots of the work list and breaks with a small dot only where the group changes (changed 2027-01-01: work not started used to be indented on a branch). ↑ · ↓ on the row change the order. Managed conversations show up to three rows and fold the rest, with the box icon of their place in front.** (2026-12-26)
+  - Why: the user tells work that runs side by side from what comes next. Work not started, indented on a branch, looked as if it belonged to the unrelated item above it (the user's words, "it does not look related at all"), so a branch is only for what belongs to an item. Not sorted rows were also indented on a branch the same day (#2400) and moved back to the left edge for the same reason. Two options were dropped: a horizontal line between the groups, and a "Not started n" heading. Many managed conversations made the list long. Ask is in the opened row, not on every row.
   - Revisit when: the user misses progress because a conversation is folded
   - Source: 12/26 user decision
 
@@ -263,7 +276,8 @@ code:
   - Revisit when: Related conversations often grows long, or the user misses a stopped conversation because the box is folded
   - Source: spec 127, 12/27 user decision (mockup card)
 
-- **Every work item has a rank (Urgent, Normal, Later) and the list follows it. Items that wait for the user's answer are on top, and items an agent is working on, with nothing for the user to do, are below even the items not started. An urgent item only gets a bold title. The agent sets the rank, and cannot replace one the user set.** (2027-01-01)
-  - Why: the user's words, "give each work item a priority and place them in that order, and lift it when there is something for me to answer", and "in the ranking, when the agent is working to the spec and there is nothing for me to do, put it lower in the list". With many things to answer, it was hard to see what to look at first. Four options were dropped: change only the order, without ranks (the reason an item is on top does not show, and a new item pushes the user's order down), an "Urgent" tag, a boxed "!" and a grey background (all three too heavy). In the same mockup the user also approved merging the Your turn section into the work list; that is not there yet. The 12/24 reason for not lifting urgent work (it has its own section, Your turn) goes away with that merge.
+- **Every work item has a rank (Urgent, Normal, Later) and the list follows it. Items that wait for the user's answer are on top, and items an agent is working on, with nothing for the user to do, are below those, and the items not started are below them. An urgent item only gets a bold title. The agent sets the rank, and the user has no control for it.** (2027-01-01)
+  - Why: the user's words, "give each work item a priority and place them in that order, and lift it when there is something for me to answer", and "in the ranking, when the agent is working to the spec and there is nothing for me to do, put it lower in the list". With many things to answer, it was hard to see what to look at first. Four options were dropped: change only the order, without ranks (the reason an item is on top does not show, and a new item pushes the user's order down), an "Urgent" tag, a boxed "!" and a grey background (all three too heavy). The 12/24 reason for not lifting urgent work (it has its own section, Your turn) went away when that section was merged.
   - Revisit when: so many items are urgent that the rank no longer separates them, or the user misses an urgent item because it is only bold, or 10 minutes is too long a wait before an item comes up
   - Source: 2027-01-01 user decision (mockup card)
+  - Replaces: at first the user could change the rank in the opened row, and the agent could not replace it. It was removed after the user's words, "then let us remove that switch; you arrange the order". The agent sets the rank, so it is not something for the user to handle. Items being worked on were also below the items not started at first; they went above them after the user's words, "should work in progress not be above work not started?".

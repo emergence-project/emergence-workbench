@@ -43,7 +43,7 @@ mcp: [rules, guide_propose]
   - 글은 같은 단의 다른 폴더로 끌거나 ⋯에서 옮깁니다. ⋯에서 이름을 바꾸고 지웁니다. 지운 글과 폴더는 휴지통에 15일 있습니다. 알림의 「되돌리기」로 바로 되돌립니다.
   - 폴더의 ⋯에서 폴더를 통째로 다른 단으로 옮깁니다. 그러면 그 안의 글을 고치는 법도 바뀝니다. 글 하나는 연 글의 ⋯에서 「지침으로 옮기기」나 「운영 문서로 옮기기」로 옮깁니다. 몇 번이든 오갈 수 있습니다.
   - 연구노트는 [노트 옮기기](#/about/knowledge/moving-notes)의 창에서 「운영 문서」를 골라 옮깁니다. 확인(✓)과 「나온 작업」은 없어지고, 창이 그것을 먼저 알립니다.
-  - 잠긴 글, 제안이 기다리는 글, 같은 이름의 파일이 있는 자리로는 옮기지 않고 까닭을 알립니다. 이 일들은 사용자만 하고, 에이전트의 요청은 거절합니다.
+  - 잠긴 글, 제안이 기다리는 글, 같은 이름의 파일이 있는 자리로는 옮기지 않고 까닭을 알립니다. 제안이 기다리는 글과 그 글이 든 폴더는 지우지도 않습니다. 이 일들은 사용자만 하고, 에이전트의 요청은 거절합니다.
 - 지침은 `AGENTS.md` · `CLAUDE.md`(늘 읽음)와 `workbench/rules/`의 규칙(필요할 때 읽음)입니다. 잠긴 것은 「잠김」으로 보입니다. 누르면 가운데 탭으로 엽니다.
 - 결정(`workbench/decisions/`)은 접은 채로 수를 보입니다. 펼치면 새것부터 다섯 개를 보이고, 나머지는 「n개 더 보기」로 폅니다. 뒤집힌 결정은 흐립니다. 누르면 본문을 펼칩니다.
 - 앱이 모은 글은 `STATUS.md`의 규칙 절(공통 규칙 포함)과 이 프로젝트의 대화가 받는 지침 전체입니다. 읽기만 하고, 누르면 펼칩니다.
@@ -93,7 +93,7 @@ mcp: [rules, guide_propose]
   - 까닭: 사용자가 지침을 앱에서 고치고 싶어 했다. 보호 목록은 앱을 고치는 대화에만 듣고, `locked: true`는 노트와 `agent:check`가 이미 쓴다.
   - 다시 볼 때: 잠근 지침이 앱 밖에서 자주 바뀔 때.
   - 출처: 피드백 12/13 19:34, 명세 126
-- **규칙 쪽은 지침 파일 목록으로 시작하고, 긴 글은 접는다. 왼쪽 목록은 「규칙」 한 줄로 둔다. 그 전에는 `AGENTS.md` 전문이 먼저 나왔다.** (2026-12-23)
+- **규칙 쪽은 지침 파일 목록으로 시작하고, 긴 글은 접는다. 왼쪽 목록은 「규칙」 한 줄로 둔다. 그 전에는 `AGENTS.md` 전문이 먼저 나왔다. 파일 목록으로 시작하는 배치는 12/29에 두 단의 폴더 상자로 바뀌었다(명세 158, 아래 결정).** (2026-12-23)
   - 까닭: 지침이 긴 프로젝트에서 쪽이 화면 열 개 길이라, 파일 목록과 결정이 보이지 않았다. 왼쪽 「규칙」 아래에 파일마다 한 줄을 두는 안과 견주어 사용자가 골랐다.
   - 다시 볼 때: 사용자가 `AGENTS.md`를 보려고 매번 한 번 더 누르는 것이 불편할 때.
   - 출처: 피드백 12/13 19:34, 명세 126
@@ -125,7 +125,7 @@ mcp: [rules, guide_propose]
   - A document moves to another folder in the same column by dragging it or from ⋯, where it is also renamed or deleted. Deleted documents and folders stay in the trash for 15 days. "Undo" in the notice reverses it at once.
   - ⋯ on a folder moves the whole folder to the other column, which also changes how its documents are edited. A single document moves from ⋯ of the opened document, with "Move to guidance" or "Move to operating documents". It can go back and forth any number of times.
   - A research note moves here from the [Move note](#/about/knowledge/moving-notes) dialog, by picking "Operating documents". Its review ✓ and "From task" are lost, and the dialog says so first.
-  - A locked document, a document with a waiting suggestion, or a move onto a file with the same name is left as it is, with the reason. Only the user does these things. Requests from agents are refused.
+  - A locked document, a document with a waiting suggestion, or a move onto a file with the same name is left as it is, with the reason. A document with a waiting suggestion, and the folder it is in, is not deleted either. Only the user does these things. Requests from agents are refused.
 - Guidance is `AGENTS.md` and `CLAUDE.md` (always read) and the rules in `workbench/rules/` (read when needed). A locked one says "Locked". Clicking a row opens the file in a center tab.
 - Decisions (`workbench/decisions/`) start folded with their number. Unfolded, they show the newest five, and "Show n more" opens the rest. Reversed decisions are faded. Clicking one unfolds its text.
 - Text gathered by the app is the rule sections of `STATUS.md` (including the common rules) and the full guidance this project's conversations receive. It is read only and unfolds on click.
@@ -175,7 +175,7 @@ mcp: [rules, guide_propose]
   - Why: the user wanted to edit guidance in the app. The protected list only applies to conversations that change the app, while notes and `agent:check` already use `locked: true`.
   - Revisit when: locked guidance often changes outside the app.
   - Source: feedback 12/13 19:34, spec 126
-- **The Rules page starts with the list of guidance files and folds long text. The left list keeps one "Rules" row. Before, the full `AGENTS.md` came first.** (2026-12-23)
+- **The Rules page starts with the list of guidance files and folds long text. The left list keeps one "Rules" row. Before, the full `AGENTS.md` came first. The layout that starts with the file list became two columns of folder boxes on 12/29 (spec 158, decision below).** (2026-12-23)
   - Why: in a project with long guidance the page was ten screens long, and the file list and decisions were out of sight. The user chose this over one row per file under "Rules" in the left list.
   - Revisit when: the extra click to read `AGENTS.md` gets in the user's way.
   - Source: feedback 12/13 19:34, spec 126

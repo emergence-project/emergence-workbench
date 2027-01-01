@@ -15,11 +15,12 @@ export interface LineChat { id: string; title: string; state: LineState; stage: 
 
 /**
  * 목록에서의 높이 (2027-01-01 사용자 결정 「에이전트가 명세대로 작업중이라 내가할게 없으면 목록에서 순위를 낮춰줘」):
+ * 내 차례와 멈춤보다는 아래이고, 시작 전보다는 위다 (같은 날 시안 카드의 사용자 말 「진행 중이 시작전보다는 위에 있어야하지 않아?」).
  * turn = 사용자의 답을 기다림, stop = 멈춰서 사용자가 볼 것, todo = 시작 전, run = 에이전트가 일하는 중이라 사용자가 할 것이 없음.
  * 보이는 자리일 뿐이다: 저장된 순위와 차례는 바꾸지 않는다. 앱이 아는 대화의 상태로만 정한다
  */
-export type Seat = 'turn' | 'stop' | 'todo' | 'run'
-const SEATS: Seat[] = ['turn', 'stop', 'todo', 'run']
+export type Seat = 'turn' | 'stop' | 'run' | 'todo'
+const SEATS: Seat[] = ['turn', 'stop', 'run', 'todo']
 
 export interface WorkLine {
   key: string
@@ -38,6 +39,8 @@ export interface WorkLine {
   now?: string
   /** 급한 것이 먼저 */
   chats: LineChat[]
+  /** 이 대화 자신의 답할 카드를 기다리는 작업: 답하는 곳은 입력란 위다 */
+  own?: true
   /** 저장된 작업 (앱이 만든 줄에는 없다) */
   row?: WorkRow
   /** 사용자가 차례를 바꿀 수 있는 작업의 id. 자리를 기다리는 일은 여는 순서가 따로 있어 옮기지 않는다 */
@@ -105,9 +108,10 @@ function itemLine(r: WorkRow, kids: ReadonlyMap<string, BoardKid>, held: BoardRo
   const live = chats.filter((c) => c.state !== 'done')
   if (r.stage === 'done') {
     // 완료한 작업의 대화가 다시 일하면 접힌 곳에서 꺼낸다. 그저 쉬는 대화는 완료 그대로다
-    const again = live.filter((c) => c.state === 'run' || c.state === 'turn')
-    if (!again.length || !late) return line(r.id, r.title, 'done', { ...base, chats: chats.sort(byUrgent), late })
-    return { ...chatsLine(r.id, r.title, chats, now), ...base, late, now: t('완료한 작업인데 대화가 다시 일합니다', 'The item is done, but its conversation is working again') }
+    // 사용자의 답을 기다리면 늘 꺼낸다: 답할 것이 접힌 곳에 숨지 않게 (2027-01-01)
+    const again = live.filter((c) => c.state === 'run' || c.state === 'turn'), asks = again.some((c) => c.state === 'turn')
+    if (!asks && (!again.length || !late)) return line(r.id, r.title, 'done', { ...base, chats: chats.sort(byUrgent), late })
+    return { ...chatsLine(r.id, r.title, chats, now), ...base, late, now: asks ? t('완료한 작업인데 대화가 답을 기다립니다', 'The item is done, but its conversation waits for an answer') : t('완료한 작업인데 대화가 다시 일합니다', 'The item is done, but its conversation is working again') }
   }
   const waits = held && join(t('맡김', 'Handed over'), held.now)
   if (live.length) return { ...chatsLine(r.id, r.title, chats, now), ...base, late }
@@ -131,7 +135,16 @@ function itemLine(r: WorkRow, kids: ReadonlyMap<string, BoardKid>, held: BoardRo
 }
 
 /**
- * 작업 목록의 줄 모두. 내 차례 → 멈춤 → 시작 전 → 일하는 중 → 완료로 놓고(Seat), 그 안은 순위(급함 → 보통 → 나중)대로다 (2027-01-01 사용자 결정).
+ * 이 대화 자신의 답할 카드: 직접 하는 작업이 하나면 그 작업의 것이므로 그 줄에서 답하러 간다(own).
+ * 여럿이면 어느 작업의 카드인지 알 수 없어 목록 맨 위의 「답할 카드 n개」 줄 하나가 대신하고(WorkNote.tsx), 작업은 일하던 자리에서 「답 기다림」으로 보인다
+ */
+function ownCards(items: WorkLine[]): WorkLine[] {
+  const mine = (l: WorkLine) => l.state === 'turn' && !l.chats.length, many = items.filter(mine).length > 1
+  return items.map((l) => !mine(l) ? l : many ? { ...l, state: 'run', stage: t('답 기다림', 'Waiting for an answer'), mark: 'ci', seat: 'run' } : { ...l, own: true })
+}
+
+/**
+ * 작업 목록의 줄 모두. 내 차례 → 멈춤 → 진행 중 → 시작 전 → 완료로 놓고(Seat), 그 안은 순위(급함 → 보통 → 나중)대로다 (2027-01-01 사용자 결정).
  * 같은 순위 안에서는 저장된 작업이 사용자가 정한 차례로 먼저 오고, 앱이 만든 줄(보통)은 그 뒤에 온다. turn = 이 대화 자신이 답을 기다리는 카드가 있다
  */
 export function workLines(b: ChatBoard, o: { who: Who; turn?: boolean; now?: number }): WorkLine[] {
@@ -140,7 +153,8 @@ export function workLines(b: ChatBoard, o: { who: Who; turn?: boolean; now?: num
   const held = (b.held ?? []).map((h, i) => ({ work: h.work, row: heldRow(h, i) }))
   const heldBy = new Map(held.flatMap((h) => (h.work && rows.some((r) => r.id === h.work) ? [[h.work, h.row] as const] : [])))
   const linked = new Set(rows.flatMap((r) => (r.chats ?? []).map((k) => k.id)))
-  const items = rows.map((r) => { const l = itemLine(r, kids, heldBy.get(r.id), self, now); return r.rank && l.group !== 'done' ? { ...l, rank: r.rank } : l })
+  const noted = rows.map((r) => { const l = itemLine(r, kids, heldBy.get(r.id), self, now); return r.rank && l.group !== 'done' ? { ...l, rank: r.rank } : l })
+  const items = o.turn ? ownCards(noted) : noted
   const free = b.kids.filter((k) => !linked.has(k.id) && k.area !== 'ask').map((k) => ({ k, chat: chatOf(kidRow(k, now)) })).filter((x) => today(x.chat.row, now))
   const mine = free.filter((x) => !x.k.loose).map(({ k, chat }) => chatsLine(k.id, k.title, [chat], now, k.area && (k.opened === 'central' ? t('중앙이 연 대화', 'Opened by Central') : t('내가 연 대화', 'Opened by you'))))
   const app = free.filter((x) => x.k.loose).map((x) => x.chat)

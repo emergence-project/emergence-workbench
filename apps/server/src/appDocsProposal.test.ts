@@ -9,7 +9,8 @@ import { fixture, GOAL, SPEC, specText, type Fixture } from './appDocsWrite.fixt
 import type { AppDocsWriter } from './appDocsWrite.js'
 import { createMcpServer } from './mcp.js'
 import { DOC_BRIEF, GUIDE_BRIEF } from './mcpInstructions.js'
-import { sampleAppWork, type AppWork } from './appWorktree.js'
+import { SCREEN } from './testPassword.js'
+import { sampleAppWork,type AppWork } from './appWorktree.js'
 
 type Make = (appChat?: string, central?: boolean, chat?: string) => ReturnType<typeof createMcpServer>
 const got: { make?: Make } = {}
@@ -88,7 +89,7 @@ describe('앱 고치기 대화의 카드', () => {
   }
   const propose = (chat: string, file: string, edits: { old: string; new: string }[]) => app.inject({ method: 'POST', url: '/api/agent-central/guide/add', payload: { chat, file, edits, why: '짧게' }, headers: { 'x-rw-agent': 'claude-code' } })
   const cards = async (id: string) => (await chatOf(id)).items.filter((it): it is Card => it.kind === 'guide')
-  const answer = (id: string, card: string, a: 'approve' | 'reject', headers = {}) => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/guide-card`, payload: { card, answer: a }, headers })
+  const answer = (id: string, card: string, a: 'approve' | 'reject', headers: Record<string, string> = SCREEN) => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/guide-card`, payload: { card, answer: a }, headers })
 
   it('제안은 카드만 열고, 에이전트의 승인은 거절하고, 사용자가 승인하면 PR을 연다', async () => {
     const id = await open(), r = await propose(id, GOAL, [{ old: '첫 글', new: '새 글' }])
@@ -97,7 +98,7 @@ describe('앱 고치기 대화의 카드', () => {
     expect((await cards(id))[0]).toMatchObject({ guide: { file: GOAL, locked: true, why: '짧게', parts: [{ old: '**비전.** 첫 글', new: '**비전.** 새 글' }] } })
     const row = ((await app.inject('/api/agent-chats')).json().chats as { id: string }[]).find((c) => c.id === id)
     expect(row).toMatchObject({ asks: true, waiting: { text: `앱 문서를 바꿀까요? · ${GOAL}` } })
-    expect((await answer(id, card, 'approve', { 'x-rw-agent': 'claude-code' })).statusCode).toBe(403)
+    for (const h of [{}, { 'x-rw-agent': 'claude-code' }, { ...SCREEN, 'x-rw-agent': 'claude-code' }] as Record<string, string>[]) expect((await answer(id, card, 'approve', h)).statusCode).toBe(403)
     expect(f.st.prs).toHaveLength(0)
     expect((await answer(id, card, 'approve')).statusCode).toBe(200)
     expect((await cards(id))[0]).toMatchObject({ answer: 'applied' })

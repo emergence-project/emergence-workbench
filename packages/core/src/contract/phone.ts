@@ -38,13 +38,19 @@ export const UNLINKED_HEADER = 'x-rw-unlinked'
 /** 어떻게 이었는가: link = QR · 한 번 쓰는 링크, passkey = 지문, password = 앱 비밀번호, computer = 다른 컴퓨터의 앱이 엶, before = 기기마다 열쇠를 주기 전부터 */
 export const PhoneHow = z.enum(['link', 'passkey', 'password', 'computer', 'before'])
 export type PhoneHow = z.infer<typeof PhoneHow>
-export const PhoneLink = z.object({ id: z.string(), name: z.string(), how: PhoneHow, made: z.string(), seen: z.string(), /** 이 화면을 연 기기 */ here: z.literal(true).optional() }).strict()
+export const PhoneLink = z.object({ id: z.string(), name: z.string(), how: PhoneHow, made: z.string(), seen: z.string(),
+  /** 이 화면을 연 기기 */ here: z.literal(true).optional(), /** 지금 화면이 이어져 있다 */ live: z.literal(true).optional(), /** 이 기기가 등록했거나 열 때 쓴 지문 (PhonePasskey의 id) */ passkey: z.string().optional() }).strict()
 export type PhoneLink = z.infer<typeof PhoneLink>
 export const PhonePasskey = z.object({ id: z.string(), name: z.string(), made: z.string(), used: z.string().optional() }).strict()
 export type PhonePasskey = z.infer<typeof PhonePasskey>
 /** GET /phone/links. offer = 이 기기에 지문 등록을 권할 수 있는가: 폰의 주소로 열었고, 비밀번호를 정했고, 이 기기가 아직 등록하지 않았다 */
 export const PhoneLinks = z.object({ links: z.array(PhoneLink), passkeys: z.array(PhonePasskey), offer: z.boolean() }).strict()
 export type PhoneLinks = z.infer<typeof PhoneLinks>
+/** DELETE /phone/links/:id. finger = 그 기기의 지문도 함께 제거 (잃어버렸을 때) */
+export const PhoneCut = z.object({ finger: z.boolean().optional() }).strict()
+/** GET /phone/server: 서버로 정한 다른 컴퓨터에 이어진 폰 (서버 routes/phoneServer.ts). 서버가 없거나 이 컴퓨터가 서버면 null. error = 읽지 못한 까닭 */
+export const ServerPhones = z.object({ server: z.object({ name: z.string(), phones: PhoneLinks.optional(), error: z.string().optional() }).strict().nullable() }).strict()
+export type ServerPhones = z.infer<typeof ServerPhones>
 
 /** 브라우저의 지문 창에 그대로 넘기는 값과, 그 답 (WebAuthn의 JSON 꼴). 안은 라이브러리가 본다 */
 export const PasskeyOptions = z.object({ options: z.record(z.string(), z.unknown()) }).strict()
