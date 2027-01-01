@@ -54,7 +54,7 @@ code:
   - 설치는 실행 파일을 찾았는지, 연결은 「연결 확인」이 ACP 초기화와 세션 열기를 실제로 해 본 결과(연결됨 · 로그인 필요 · 연결 실패)입니다. 더하면 한 번 저절로 확인합니다. 그래서 불렀을 때에야 「찾지 못함」이 나오지 않습니다.
   - 목록은 이 컴퓨터의 앱 설정 폴더(acp-agents.json)에만 둡니다. 다른 기기에는 그 기기에서 더합니다. 더한 에이전트의 대화는 「묻기」에서 시작하고 그보다 넓은 상한은 없습니다. 지운 에이전트로 연 대화는 Claude로 넘기지 않고 목록에 없다고 알립니다.
 - Antigravity 대화는 사용자의 터미널용 허용 규칙과 자동 모드를 따르지 않고, 도구마다 앱에 묻습니다(12/29). 앱은 사용자의 설정 파일을 고치지 않고 앱 아래에서만 읽는 설정을 따로 둡니다. 사용자의 막기 · 묻기 규칙은 그대로 따릅니다.
-  - 저장소에 Antigravity가 스스로 실행하는 훅 · MCP 서버 · 플러그인이 있으면 대화를 열기 전에 허락을 묻습니다. 허락한 내용이 그대로면 다시 묻지 않고, 거절하면 열지 않습니다.
+  - 저장소에 Antigravity가 스스로 실행하는 훅 · MCP 서버 · 플러그인이 있으면 대화를 열기 전에 허락을 묻습니다. 허락한 내용이 그대로면 다시 묻지 않고, 거절하면 열지 않습니다. 이 카드는 사용자만 답하고 「늘」이 없습니다.
   - Antigravity가 앱 도구를 부르기 전에 읽는 그 도구의 설명 파일은 묻지 않습니다(12/29). 묻지 않는 곳은 Antigravity가 앱 도구의 설명을 적어 두는 폴더 하나이고, 읽기만 됩니다.
   - 앱이 요청을 거절한 뒤 Antigravity가 답 없이 끝내면, 앱이 까닭을 알려 이어 가게 합니다. 여러 요청 가운데 하나만 거절했을 때도 같습니다.
 - OpenCode · Grok · Gemini CLI 대화도 사용자의 터미널용 허용 설정(모두 허용 · 자동 승인)을 따르지 않고, 도구마다 앱에 묻습니다(12/30). 앱은 사용자의 설정 파일을 고치지 않고, 띄울 때만 쓰는 설정을 넘깁니다. 그 설정이 켜진 것을 확인하지 못하면 지시를 보내지 않고 오류로 알립니다.
@@ -137,7 +137,7 @@ code:
   - Install means the command was found; connection is the result of "Check connection", which actually runs ACP initialize and opens a session (connected, sign-in needed, could not connect). Adding checks once by itself, so "not found" no longer shows only when the agent is called.
   - The list lives only in this computer's app settings folder (acp-agents.json); on another device, add it there. An added agent's conversations start at Ask, with no wider limit. A conversation opened with an agent that was later deleted does not fall back to Claude; it says the agent is not in the list.
 - An Antigravity conversation does not follow the user's allow rules for the terminal or auto mode; it asks the app for every tool (12/29). The app leaves the user's settings file as it is and keeps separate settings read only under the app. The user's deny and ask rules still hold.
-  - If the repository has hooks, MCP servers or plugins that Antigravity runs on its own, the app asks before opening the conversation. It does not ask again while the allowed content is unchanged, and it does not open the conversation when refused.
+  - If the repository has hooks, MCP servers or plugins that Antigravity runs on its own, the app asks before opening the conversation. It does not ask again while the allowed content is unchanged, and it does not open the conversation when refused. Only the user answers this card, and it has no "Always".
   - The app does not ask when Antigravity reads the description file of an app tool before calling it (12/29). This covers only the one folder where Antigravity writes the app tools' descriptions, and only reading.
   - When Antigravity ends without an answer after the app refused a request, the app tells it why and lets it go on. The same holds when only one of several requests was refused.
 - OpenCode, Grok and Gemini CLI conversations do not follow the user's allow settings for the terminal (allow all, auto-approve) either; they ask the app for every tool (12/30). The app leaves the user's settings files as they are and passes settings used only for that launch. When it cannot confirm that those settings are on, it sends no instruction and reports an error.

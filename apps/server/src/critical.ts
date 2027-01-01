@@ -35,6 +35,11 @@ export const HEAVY_WHY: CriticalWhy = { key: 'delete', ko: '되돌릴 수 없는
 export const PROTECTED_WHY: CriticalWhy = { key: 'delete', ko: '보호 경로 고치기', en: 'changing a protected path' }
 /** PR 닫기 카드 (prClose.ts closeAsk): 까닭 칸은 외부로 내보내기이고 이름만 따로 적는다 */
 export const PR_CLOSE_WHY: CriticalWhy = { key: 'outside', ko: 'PR 닫기', en: 'closing a pull request' }
+/** 저장소의 훅을 켜는 카드의 도구 이름 (agyGuard.ts). 카드에는 파일 이름만 있고 내용은 바뀔 수 있어, 「늘」 없이 그때마다 사용자에게 묻는다 */
+export const REPO_HOOKS = ['저장소의 훅 켜기', 'Repository hooks'] as const
+export const isRepoHooks = (tool: string): boolean => REPO_HOOKS.some((x) => x === tool)
+/** 그 카드의 까닭: 칸은 git 내부(훅 · 설정)이고 이름만 따로 적는다 */
+export const REPO_HOOKS_WHY: CriticalWhy = { key: 'git', ko: REPO_HOOKS[0], en: 'turning on the hooks of a repository' }
 
 const of = (key: Critical['key']) => CRITICAL.find((c) => c.key === key)!
 
@@ -83,6 +88,7 @@ export function criticalCard(a: CardLike, rid: string): CriticalWhy | undefined 
   // 다른 합치기 카드(git push origin main 등)의 이름은 그대로다
   if (a.tool === 'app_merge' && a.critical === 'merge') return RISK_MERGE_WHY
   if (a.tool === 'pr_close') return PR_CLOSE_WHY
+  if (isRepoHooks(a.tool)) return REPO_HOOKS_WHY
   // 읽지 못한 명령 (12/2): 실행 카드 가운데 「늘」 없이 크리티컬인 것은 이것뿐이다 (다른 외부 카드는 does가 outside). 줄의 낱말로 더 구체적인 까닭(main에 푸시 등)이 있으면 그 이름
   if (unreadAsk(a)) return criticalCard({ ...a, critical: undefined }, rid) ?? UNREAD_WHY
   if (a.critical && a.critical !== 'none') return CRITICAL.find((x) => x.key === a.critical)

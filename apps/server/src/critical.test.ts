@@ -1,7 +1,7 @@
 // 크리티컬한 허락 (11/23): 낱말 token · cost만으로는 돈 · 계정이 아니고, 비밀이 든 곳 읽기는 계정 일이다
 import { describe, expect, it } from 'vitest'
-import { APP_OWNED } from './agentPolicy.js'
-import { commandCritical } from './critical.js'
+import { APP_OWNED, judge, type PolicyCtx } from './agentPolicy.js'
+import { commandCritical, REPO_HOOKS, REPO_HOOKS_WHY } from './critical.js'
 import { criticalOf, type Ask } from './agentKid.js'
 
 const ask = (tool: string, summary: string, does?: Ask['does']): Ask => ({ kind: 'ask', id: 'a', at: '', tool, summary, ...(does && { does }) }) as Ask
@@ -15,6 +15,14 @@ describe('크리티컬', () => {
   it('비밀이 든 곳 · 계정 낱말은 돈 · 계정', () => {
     expect(criticalOf(ask('Read', '비밀이 든 곳 읽기: /Users/x/.ssh/config'), kid)?.key).toBe('money')
     expect(criticalOf(ask('Bash', 'export GH_TOKEN=x'), kid)?.key).toBe('money')
+  })
+  it('저장소의 훅을 켜는 카드는 사용자가 답하고, 이름이 한 가지 일을 뜻하지 않는 도구는 한 번씩 묻는다', () => {
+    for (const tool of REPO_HOOKS) for (const rid of ['_app', 'p']) expect(criticalOf(ask(tool, `${tool} · hooks.json`), { rid })).toEqual(REPO_HOOKS_WHY)
+    const ctx = (rid: string): PolicyCtx => ({ rid, write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'all' }, repo: '/w/x', readable: [], claimedBy: () => undefined })
+    for (const rid of ['_app', 'p']) {
+      for (const tool of [...REPO_HOOKS, 'tool', 'Unnamed command', 'Unknown file (Edit)']) expect(judge(ctx(rid), tool, {}), `${rid} ${tool}`).toMatchObject({ kind: 'ask', once: true })
+      expect(judge(ctx(rid), 'Some tool', {})).toEqual(expect.not.objectContaining({ once: true }))
+    }
   })
   it('명령: 따옴표 안 글은 보지 않고, 다시 시작 · 계정 · 내보내기를 잡는다', () => {
     expect(commandCritical('grep -rn "restart" src')).toBeUndefined()

@@ -177,7 +177,7 @@ export class FeedbackChats extends FeedbackWaitChats {
         if (ck.conflict) { this.conflictNote(c, ck.checks); continue }
         if (!ck.ok) {
           const sig = ck.checks.map((x) => `${x.name}:${x.state}:${x.link ?? ''}`).join('|')
-          if (sig === c.ciSeen || (c.ciRetries ?? 0) >= 2) continue
+          if (sig === c.ciSeen || (c.ciRetries ?? 0) >= 2 || this.letBe(c)) continue
           c.ciSeen = sig
           c.ciRetries = (c.ciRetries ?? 0) + 1
           this.send(c.id, { text: t(`CI가 실패했습니다 (${c.ciRetries}/2). 아래 기록을 읽고 고친 뒤 다시 올려 주세요.\n\n${ck.log ?? ''}`.trim(), `CI failed (${c.ciRetries}/2). Read the log below, fix it and submit again.\n\n${ck.log ?? ''}`.trim()), app: true })

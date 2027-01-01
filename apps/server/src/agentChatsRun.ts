@@ -28,7 +28,7 @@ import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOO
 import { GhLimited } from './ghRest.js'
 import { RISK_KEY } from './highRisk.js'
 import { allowClose, closeFacts, PR_CLOSE, PR_CLOSE_KEY, type CloseFacts } from './prClose.js'
-import { unreadShape, weighCard } from './critical.js'
+import { isRepoHooks, unreadShape, weighCard } from './critical.js'
 import { appBriefFor, briefFor } from './agentPrompts.js'
 import { needsTitle, TITLE_BRIEF } from './agentChatTitle.js'
 import { keepOn, lowerMode, pickPerm } from './agentTrustNarrow.js'
@@ -249,7 +249,7 @@ export abstract class AgentChatsRun extends AgentChatsJoin {
             shown = undefined
           }
         }
-        const risky = v.kind === 'ask' && v.key.startsWith(RISK_KEY), closes = v.kind === 'ask' && v.key.startsWith(PR_CLOSE_KEY)
+        const risky = v.kind === 'ask' && v.key.startsWith(RISK_KEY), closes = v.kind === 'ask' && (v.key.startsWith(PR_CLOSE_KEY) || isRepoHooks(tool))
         // 새 카드를 띄우면 앞 카드의 허락은 버린다: 이 카드에서 거절하면 허락이 남지 않는다. 다시 켜기 전의 허락도 이 호출에는 쓰지 않고 버린다 (12/1 독립 검토)
         if (risky) { delete c.riskOk; delete c.noCard }
         if ((risky || closes) && c.preAllowed?.match === match) delete c.preAllowed

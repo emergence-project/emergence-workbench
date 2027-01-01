@@ -97,6 +97,21 @@ describe('한 번에 승인하기', () => {
     f.mainChanged(S(12), spec(12, 'G1, G2')); f.g(f.root, 'fetch', '-q', 'origin')
     await expect(a.checker.approveBundle(GOAL, b.key)).rejects.toThrow('글이 바뀌어')
   })
+  it('화면을 연 뒤 PR 나눔이나 목표의 까닭이 바뀌어도 승인하지 않는다. 뒤에 적는 PR 번호는 바뀐 것이 아니다', async () => {
+    await reopen({ [S(12)]: spec(12, 'G2', { units: '- PR 1(첫 조각): 표를 만든다' }) })
+    const b = await look(), put = (p: string, text: string) => { f.mainChanged(p, text); f.g(f.root, 'fetch', '-q', 'origin') }, key = async () => (await a.checker.bundle(GOAL)).key
+    put(S(12), spec(12, 'G2', { units: '- PR 1(첫 조각): #9. 표를 만든다' }))
+    expect(await key()).toBe(b.key)
+    // 할 일의 글이 가리키는 번호와, 화면의 한 줄에서 잘리는 뒷글은 승인한 글이다
+    const keyOf = async (plan: string) => { put(S(12), spec(12, 'G2', { units: `- PR 1(첫 조각): ${plan}` })); return key() }, long = '긴 글 '.repeat(60)
+    for (const [x, y] of [['#12를 고친다', '#99를 고친다'], ['#12 뒤에 고친다', '#99 뒤에 고친다'], ['표를 만든다 (#12)', '표를 만든다 (#99)'], [`${long}하나`, `${long}둘`]] as const) expect(await keyOf(x), x).not.toBe(await keyOf(y))
+    put(S(12), spec(12, 'G2', { units: '- PR 1(첫 조각): 표를 만든다\n- PR 2(둘째 조각): 옛 표를 지운다' }))
+    await expect(a.checker.approveBundle(GOAL, b.key)).rejects.toThrow('글이 바뀌어')
+    put(S(12), spec(12, 'G2', { units: '- PR 1(첫 조각): 표를 만든다' }))
+    expect(await key()).toBe(b.key)
+    put(GOAL, goalText(undefined, '다른 까닭.'))
+    await expect(a.checker.approveBundle(GOAL, b.key)).rejects.toThrow('글이 바뀌어')
+  })
   it('이미 승인한 명세는 두고 나머지만 승인한다', async () => {
     await a.writer.do({ op: 'approve', path: S(11), hash: await f.hash(a.docs, S(11)) }); await settle(); await settle()
     const b = await look()

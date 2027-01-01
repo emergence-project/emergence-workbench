@@ -758,6 +758,8 @@ export const DEFAULT_SCREENS = [
   ['settings-storage-counting', '#/settings/storage', '저장 공간 전체 크기'],
   // 설정 › 기기 관리 (11/20): 이 앱을 쓰는 컴퓨터 목록 (예제는 지어낸 기기 셋)
   ['settings-devices', '#/settings/devices', '기기 목록'],
+  // 꺼진 기기의 ⋯ 메뉴 (2027-01-01): 로그아웃 · 목록에서 제거
+  ['settings-devices-menu', '#/settings/devices', '기기 목록에서 제거', '[data-ui="기기 줄"].off [data-ui="기기 메뉴"]'],
   // 같은 목록의 폰 (2027-01-01): 서버로 정한 맥에 이어진 폰, 끊기 창, 서버에 닿지 않을 때
   ['settings-devices-phone', '#/settings/devices', '폰 줄'],
   ['settings-devices-phone-cut', '#/settings/devices', '폰 연결 끊기 창', ['[data-ui="폰 줄"] [data-ui="연결 끊기"]']],
