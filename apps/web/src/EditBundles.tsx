@@ -36,8 +36,8 @@ export const keptLine = (n: number) => t(`직접 고친 글이 섞인 ${n}곳은
  * 승인은 펼친 묶음에만 있다: 내용을 보지 않고 승인하지 않게 (12/23 사용자 결정) */
 export function BundleHead({ x, busy, onAct }: { x: OpenBundle; busy: boolean; onAct(b: EditBundle, action: 'accept' | 'revert'): void }) {
   const { b, hunks, open, toggle } = x
-  const chat = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: b.kind === 'chat' }).data?.chats.find((c) => c.id === b.chat)
-  const title = b.kind === 'before' ? t('이전 수정', 'Earlier edits') : b.kind === 'outside' ? t('대화 밖의 수정', 'Edits from outside conversations') : chat?.title ?? t('목록에 없는 대화', 'Conversation not in the list')
+  const list = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: b.kind === 'chat' }).data, chat = list?.chats.find((c) => c.id === b.chat)
+  const title = b.kind === 'before' ? t('이전 수정', 'Earlier edits') : b.kind === 'outside' ? t('대화 밖의 수정', 'Edits from outside conversations') : chat?.title ?? (list?.partial ? t('읽는 중…', 'Loading…') : t('목록에 없는 대화', 'Conversation not in the list'))
   const at = shortStamp(localStamp(Date.parse(b.at)))
   const notes = editNotes(b.notes, hunks).join(' · ')
   const fold = open ? t('묶음 접기', 'Collapse group') : t('묶음 펼치기', 'Expand group')

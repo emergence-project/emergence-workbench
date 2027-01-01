@@ -125,7 +125,9 @@ export function DocAgentPanel({ doc, claims, chats, opened, onSaved }: { doc: Au
 
 /** 글이 열린 화면의 에이전트 칸 (InfoOrAgent의 agent). 앱 고치기 대화를 열 수 없는 앱이면 undefined라 모든 곳의 대화가 보인다 */
 export function useDocAgent(admin: boolean, doc: AutoDoc | undefined, onSaved: (m: string) => void, opened?: string): ReactNode {
-  const on = useAppChats(admin), claims = useSpecClaims(), chats = useChatList().data?.chats
+  const on = useAppChats(admin), claims = useSpecClaims(), list = useChatList().data
+  // 맡은 대화가 보관함에 있을 수 있어 보관한 대화까지 받은 뒤에 연다
+  const chats = list?.partial ? undefined : list?.chats
   return on && doc ? <DocAgentPanel key={doc.file} doc={doc} claims={claims} chats={chats} opened={opened} onSaved={onSaved} /> : undefined
 }
 

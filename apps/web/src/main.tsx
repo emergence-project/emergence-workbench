@@ -4,7 +4,9 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { CrashScreen } from './CrashScreen'
-import { queryClient } from './queries'
+import { qk, queryClient } from './queries'
+import { chatListStore } from './api/agentChats'
+import { isPartial } from './chatArchive'
 import { applyUi, cachedUi } from './ui'
 import { PagePick } from './PagePick'
 import { watchTips } from './tipPlace'
@@ -119,6 +121,8 @@ import './styles/app-docs.css'
 import './styles/move-note.css'
 
 applyUi(cachedUi())
+// 보관한 대화가 뒤따라 오면 앞서 보인 목록을 온전한 것으로 (chatArchive.ts)
+chatListStore.watch(() => { void queryClient.invalidateQueries({ queryKey: qk.agentChatLists, predicate: (q) => isPartial(q.state.data) }) })
 watchTips()
 startPhone()
 // 받는 곳이 없는 자리에 놓은 파일로 창이 넘어가지 않게 (12/2)

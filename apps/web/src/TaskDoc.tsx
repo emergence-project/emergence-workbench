@@ -137,7 +137,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
     else onSaved(tr('맡은 대화를 복원했습니다', 'Conversation restored'))
   }
   const revive = canWrite && row?.archived && !row.machine && <Button sm disabled={busy} data-ui="대화 복원" onClick={() => void reviveChat()}>{tr('대화 복원', 'Restore conversation')}</Button>
-  const gone = !!v2.chat && list.isSuccess && holderGone(v2.chat, row)
+  const gone = !!v2.chat && list.isSuccess && (!!row || !list.data.partial) && holderGone(v2.chat, row)
   // 맡은 대화, 없으면 주 대화. 주 대화를 아직 열지 않았으면 에이전트 칸의 대화 목록이 보인다: 여는 것은 사용자가 한다
   const openAgent = () => { const to = v2.chat && !gone ? v2.chat : main?.id; if (to) openChatInSidebar(rid, to); else openRight('agent') }
   const moves: TaskMoves = {
