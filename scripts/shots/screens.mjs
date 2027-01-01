@@ -1046,7 +1046,7 @@ export const DEFAULT_SCREENS = [
   ['task-doc-plan-open', '#/r/{rid}/k/{doc:judge}', '노트와 작업물', '[data-ui="계획"] > summary'],
   // 연구 흐름 (명세 180): 시도 기록이 있는 작업의 전체 그림, 집중, 목록을 연 모습
   ['task-doc-flow', '#/r/{rid}/k/{doc:flow}', '연구 흐름'],
-  ['task-doc-flow-focus', '#/r/{rid}/k/{doc:flow}', '[data-ui="연구 흐름"]', '[data-ui="연구 흐름"] .segmented button:nth-child(2)'],
+  ['task-doc-flow-pick', '#/r/{rid}/k/{doc:flow}', '[data-ui="연구 흐름"]', '[data-ui="연구 흐름"] [data-ui="시도 칸"]'],
   ['task-doc-flow-list', '#/r/{rid}/k/{doc:flow}', '흐름의 시도 목록', '시도 목록 여닫기'],
   ['task-doc-recheck', '#/r/{rid}/k/{doc:recheck}', '재확인 사유'],
   // 노트에 반영 (명세 109): 승인한 주장의 반영 창. 재확인이 필요한 옆 주장은 단추가 막혀 있다
