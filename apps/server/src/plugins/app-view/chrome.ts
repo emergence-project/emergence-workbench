@@ -2,7 +2,7 @@
  * 보이지 않는 크롬 하나 (확장 app-view). 앱 서버가 띄우고, 에이전트는 닿지 못한다.
  * - 조종은 파이프(fd 3 · 4)로만 한다. 포트를 열면 격리 안의 명령이 그 포트로 크롬을 부릴 수 있다.
  * - 프로필은 그때 만든 빈 임시 폴더다. 사용자의 크롬 기록 · 로그인 · 쿠키를 쓰지 않는다.
- * - 이 컴퓨터 밖의 주소는 이름부터 풀지 못하게 한다.
+ * - 어느 주소를 열든 연결은 모두 보기 전용 입구의 포트로 간다. 인터넷에도, 이 컴퓨터의 다른 포트에도 닿지 못한다.
  */
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -29,8 +29,7 @@ const ARGS = [
   // 앱이 불러오는 라이브러리 하나가 켜질 때 WebGL을 찾고, 없으면 앱이 빈 화면으로 멈춘다 (2027-01-01에 봄)
   '--enable-unsafe-swiftshader',
   // 맥: 크롬이 키체인을 열겠다고 사용자에게 묻지 않게
-  '--use-mock-keychain', '--password-store=basic',
-  '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
+  '--use-mock-keychain', '--password-store=basic', '--deny-permission-prompts',
 ]
 
 interface Reply { id?: number; result?: Record<string, unknown>; error?: { message: string }; method?: string; params?: Record<string, unknown>; sessionId?: string }
@@ -52,9 +51,10 @@ export class Chrome {
     output.on('data', (s: string) => this.read(s))
   }
 
-  static start(file: string, more: readonly string[] = []): Chrome {
+  /** port: 보기 전용 입구의 포트. 크롬의 모든 연결이 여기로 온다 */
+  static start(file: string, port: number, more: readonly string[] = []): Chrome {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-app-view-'))
-    try { return Chrome.open(file, more, profile) } catch (e) { fs.rmSync(profile, { recursive: true, force: true }); throw e }
+    try { return Chrome.open(file, [`--host-resolver-rules=MAP * 127.0.0.1:${port}`, ...more], profile) } catch (e) { fs.rmSync(profile, { recursive: true, force: true }); throw e }
   }
 
   private static open(file: string, more: readonly string[], profile: string): Chrome {
