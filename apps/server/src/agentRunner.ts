@@ -403,7 +403,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         const zeroed = msg.type === 'result' && msg.total_cost_usd === 0 && (msg.is_error || msg.subtype !== 'success')
         const spent = zeroed ? 0 : msg.type === 'result' ? noteClaudeSpend(input.env?.CLAUDE_CONFIG_DIR, msg.session_id, msg.total_cost_usd, new Date(), resumed) : undefined
         if (spent !== undefined && !zeroed) resumed = undefined
-        if (msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
+        // 일하는 중에 넘긴 지시는 답이 아니라 잘 끝난 차례의 결과만 읽었다고 알린다 (agentInbox.ts Unread)
+        if (msg.type === 'result' ? msg.subtype === 'success' && !msg.is_error : msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.message?.usage) context = inputOf(msg.message.usage) + (msg.message.usage.output_tokens ?? 0)
         // 일 목록 읽기에서 오류가 나도 차례는 이어 간다 (보여 주기만을 위한 것)
         let seen: ReturnType<typeof jobs.see> = []
