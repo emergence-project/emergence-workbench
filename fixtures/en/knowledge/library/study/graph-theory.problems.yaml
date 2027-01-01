@@ -1,6 +1,7 @@
 sets:
   - {id: s1, title: "Kempe chains: check yourself", by: 에이전트}
   - {id: s2, title: Homework 1, by: 사용자}
+  - {id: s3, title: "Planar graphs: check yourself", by: 에이전트}
 problems:
   - id: p1
     set: s1
@@ -44,6 +45,44 @@ problems:
     sources: ["[[Planar graph]]"]
     tries: [{on: 2026-12-25, right: true}, {on: 2026-12-26, right: true}]
     next: 2026-12-29
+  - id: p5
+    set: s3
+    chapter: Euler's formula
+    q: Choose everything that always holds for a connected planar graph.
+    choices: ["$V - E + F = 2$", "Every face is a triangle", "Some vertex has degree at most 5", "There are fewer edges than vertices"]
+    answer: [1, 3]
+    why: Faces need not be triangles, and there can be more edges than vertices.
+    sources: ["[[Planar graph]]"]
+  - id: p6
+    set: s3
+    chapter: Euler's formula
+    kind: ox
+    q: The complete graph $K_5$ is planar.
+    answer: X
+    why: With $V = 5$ there are at most $3V - 6 = 9$ edges, but $K_5$ has 10.
+    sources: ["[[Planar graph]]"]
+  - id: p7
+    set: s3
+    chapter: Kempe chains and the five color theorem
+    kind: blank
+    q: This code colors the vertices one by one. What goes in the blank?
+    material: |-
+      ```python
+      for v in order:
+          used = {color[u] for u in graph[v] if u in color}
+          color[v] = min(c for c in range(len(graph)) if c ___ used)
+      ```
+    answer: not in
+    why: It takes the smallest color that no neighbor uses.
+    sources: ["[[Graph coloring]]"]
+  - id: p8
+    set: s3
+    chapter: Kempe chains and the five color theorem
+    kind: order
+    q: Press the steps of the proof of the five color theorem in order.
+    choices: [Pick a vertex of degree at most 5, Remove it and color the rest with five colors, If its neighbors use all five colors swap two colors on a Kempe chain, Put the vertex back and give it the free color]
+    why: Color the smaller graph first, swap colors only when stuck, then put the vertex back.
+    sources: ["[[Graph coloring]]"]
 notes:
   - id: planar-graph
     tries: [{on: 2026-12-19, right: true}, {on: 2026-12-22, right: true}]

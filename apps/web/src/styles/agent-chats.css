@@ -95,6 +95,10 @@ body.picking-in-room .picking { user-select: text; }
 .ac-log-body.ac-think .memo-text { margin-top: 0; }
 
 .ac-note { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); }
+/* 공부 문제를 틀린 결과 한 줄: 말풍선이 아니라 가운데에 (명세 181) */
+.ac-solved-line { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; color: var(--text-3); font-size: var(--fs-xs); }
+.ac-solved-line::before, .ac-solved-line::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.ac-solved-line > span { max-width: 75%; text-align: center; overflow-wrap: anywhere; }
 .ac-note-lines { white-space: pre-line; min-width: 0; overflow-wrap: anywhere; }
 /* 부품 예외: 대부분 span · div 안내 글에 쓰는 클래스 */
 .ac-hint { font-size: var(--fs-xs); min-width: 0; }
