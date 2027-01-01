@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
 import { t } from './i18n'
 import { isRightMode, openRight, useRightMode, type RightMode } from './rightSide'
 
@@ -105,6 +105,19 @@ export const useNoteToc = () => useSyncExternalStore(onToc, tocNow, tocNow)
 /** 왼쪽 사이드바를 「목차」 탭으로 (논문 PDF 머리줄의 목차 단추, 11/9 22:50 시안 11절). SideTabs가 듣는다 */
 export const SHOW_SIDE_TOC = 'rw:show-side-toc'
 export const showSideToc = () => window.dispatchEvent(new Event(SHOW_SIDE_TOC))
+/**
+ * 화면이 「목차」 보기를 직접 그리는 경우 (공부 주제의 목차, 2027-01-01 피드백): 화면이 주인 이름을 알리면 SideTabs가 제목 목차 대신
+ * 빈 자리를 두고, 화면이 그 안에 그린다 (createPortal). 사이드바가 닫혀 있거나 「목록」을 보는 동안은 자리가 없다
+ */
+const ownToc = tiny<string | null>(null)
+export const useOwnToc = () => useSyncExternalStore(ownToc.subscribe, ownToc.get, ownToc.get)
+const ownTocSlot = tiny<HTMLElement | null>(null)
+export const setOwnTocSlot = (el: HTMLElement | null) => ownTocSlot.set(el)
+/** owner가 null이면 맡지 않는다. 그릴 자리를 돌려준다 */
+export function useOwnTocSlot(owner: string | null) {
+  useLayoutEffect(() => { ownToc.set(owner); return () => ownToc.set(null) }, [owner])
+  return useSyncExternalStore(ownTocSlot.subscribe, ownTocSlot.get, ownTocSlot.get)
+}
 /** 지금 알린 목차 (화면 밖에서 한 번 읽기: 수정 검토의 "노트에서 이 자리로") */
 export const noteToc = () => toc.get()
 
