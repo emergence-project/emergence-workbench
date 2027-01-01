@@ -1274,6 +1274,9 @@ try {
         .map(([kind, group, files, mb]) => (late.includes(kind) ? { kind, group, counted: false, files: 0, bytes: 0 } : { kind, group, counted: true, files, bytes: Math.round(mb * MB) }))
       await page.goto('about:blank')
       await page.route(`${base}api/storage`, (route) => route.fulfill({ json: { rows } }))
+      // GitHub에 백업한 것 (명세 186): 예제 모드는 백업하지 않아 답을 지어낸다. -counting은 너무 큰 대화가 있고 저장소가 1GB를 넘은 때
+      const over = late.length > 0, chats = { count: over ? 213 : 214, bytes: 38 * MB, repoBytes: (over ? 1230 : 120) * MB, skipped: over ? [options.lang === 'en' ? 'Long computation log' : '긴 계산 기록'] : [] }
+      await page.route(`${base}api/backup`, (route) => route.fulfill({ json: { enabled: true, remote: 'https://github.com/me/private-notes.git', running: false, minutes: 60, last: { at: '2027-01-01T05:20:00.000Z', projects: [], commit: null, pushed: true, message: '', pulled: [], conflicts: [], settingsPulled: false, chats } } }))
     }
     if (name === 'notice-update-blocked' || name === 'settings-update-blocked') {
       // 막힌 자동 업데이트 (12/1 막힘 알림): 받을 것이 있는데 고친 파일이 이틀 넘게 막고 있는 상태를 가로채 보인다

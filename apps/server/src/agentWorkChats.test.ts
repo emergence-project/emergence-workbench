@@ -145,7 +145,7 @@ describe('대화 기록의 작업 설명', () => {
     await say(chats, id, '열도 맞춰 줘')
     const here = work(chats, id)
     expect(here).toMatchObject({ stale: 1, loose: [{ text: '열도 맞춰 줘' }] })
-    const file = chats.sharedFiles()[id]!
+    const file = (await chats.sharedFiles())[id]!
     // 옛 버전이 읽는 칸(row · items)은 그대로이고 작업 설명은 그 곁에 있다
     expect(Object.keys(JSON.parse(file))).toEqual(['row', 'items', 'workBoard'])
     const personal = tmp()

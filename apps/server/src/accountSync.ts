@@ -27,7 +27,7 @@ import { writeAtomic } from './fsutil.js'
 import { git as gitAt, GIT_TIMEOUT, innerIn, withoutInner } from './git.js'
 import type { GithubAccount } from './githubAccount.js'
 import { autoPull } from './gitsync.js'
-import { assertPrivateRemote, assertPrivateUrl } from './personalRepo.js'
+import { assertPrivateRemote, assertPrivateUrl, BIG_FILE } from './personalRepo.js'
 import { plural, t } from './i18n.js'
 import { innerNote, publishPaths } from './pathsync.js'
 import { ensureWorkbenchIgnore } from './workbenchIgnore.js'
@@ -39,8 +39,6 @@ export const HOME_REPO = 'emergence-workbench-home'
 export const LIBRARY_REPO = 'emergence-workbench-library'
 export const PAPERS_REPO = 'emergence-workbench-papers'
 const MESSAGE = 'Sync from Emergence Workbench'
-/** GitHub가 받는 파일 한도(100MB)보다 조금 작게 */
-export const BIG_FILE = 95 * 1024 * 1024
 /** 논문 PDF처럼 큰 것을 주고받을 때 */
 const FAR = { timeout: GIT_TIMEOUT.clone }
 

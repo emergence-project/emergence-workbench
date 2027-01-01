@@ -10,6 +10,12 @@ export const SYNCED = 'refs/rw/synced'
 const git = (dir: string, args: string[], o: { input?: string; env?: Record<string, string> } = {}) => gitAt(dir, args, { timeout: GIT_TIMEOUT.backup, ...o })
 const read = (file: string) => { try { return fs.readFileSync(file) } catch { return null } }
 
+/** 이 사본에 든 git 이력의 크기 (바이트). GitHub의 저장소 크기와 거의 같다 */
+export async function repoBytes(dir: string): Promise<number> {
+  const out = await git(dir, ['count-objects', '-v']).catch(() => '')
+  return [...out.matchAll(/^size(?:-pack)?: (\d+)$/gm)].reduce((n, m) => n + Number(m[1]), 0) * 1024
+}
+
 /** git 한 번의 시간 한도(2분)보다 훨씬 오래된 잠금은 앱이 꺼지며 남긴 것이다 */
 const STALE_LOCK_MS = 10 * 60_000
 function dropStaleLock(dir: string): void {
