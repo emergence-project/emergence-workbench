@@ -37,6 +37,16 @@ describe('공부 주제의 글', () => {
     expect(await file.save(r.lines, partAtOf(m, r.marks), 'h1')).toBe(true)
     expect(server.saved).toEqual([])
   })
+  it('코드 블록과 표가 든 항목은 한 줄로 적고, 저장할 때 여러 줄로 되돌린다', async () => {
+    const code = '구현한다\n```py\nif a | b:\n\n  go()\n```', table = '| a | b |\n|---|---|\n| 1 | 2 |'
+    server.book = book({ about: { goal: ['가', table], scope: [code] }, do: [{ text: code, done: false }], chapters: [chapter('벡터', { goals: [code] })] })
+    keep('study-about:s1', 'about', { goal: `가\n\n${table}`, scope: '옛 범위' }, { goal: `가\n\n${table}\n나`, scope: '옛 범위' })
+    const { m, r } = await settle('now')
+    expect(r.lines.filter((x) => x.startsWith('범위:'))).toHaveLength(1)
+    expect(await file.save(r.lines, partAtOf(m, r.marks), 'h1')).toBe(true)
+    expect(server.saved).toEqual([{ baseHash: 'h1', about: expect.objectContaining({ goal: ['가', table, '나'], scope: [code] }) }])
+    forgetKept('study-about:s1')
+  })
   it('읽을 수 없는 줄은 몇 번째 줄인지 알리고 저장하지 않는다', async () => {
     expect(parseTopic(['# 가', '그냥 적은 말']).bad).toMatchObject({ line: 1 })
     expect(parseTopic(['# 가', '', '## 장', '상태: 다함']).bad).toMatchObject({ line: 3 })

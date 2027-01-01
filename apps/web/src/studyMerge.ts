@@ -14,7 +14,7 @@ import type { MergeCheck, MergeFile, PartAt } from './mergeFile'
 import type { Part } from './mergeText'
 import { studyChanged } from './studyData'
 import { aboutText, draftsOf, planRow, topicFields, type OutlineDraft, type PlanRow, type ReadDraft } from './studyDraft'
-import { ABOUT, parseOutline } from './studyModel'
+import { ABOUT, joinItems, parseOutline, splitItems } from './studyModel'
 
 type Save = Omit<SaveStudyBookBody, 'baseHash'>
 type TopicText = Required<Pick<Save, 'title' | 'summary' | 'refs' | 'read' | 'do'>> & { kind: NonNullable<Save['kind']>; date: string; dueName: string; about: Record<string, string>; chapters: PlanRow[] }
@@ -37,7 +37,7 @@ const aboutNames = STUDY_ABOUT.map((k) => [k, ABOUT[k][0]] as const)
 /** 첫 부분: 이름과 주제 전체의 것 */
 const topLines = (b: TopicText): string[] => [
   `# ${esc(b.title)}`, line(F.kind, b.kind), line(F.summary, b.summary), line(F.date, b.date), line(F.dueName, b.dueName),
-  ...aboutNames.flatMap(([k, name]) => (b.about[k] ?? '').split('\n').filter(Boolean).map((x) => line(name, x))),
+  ...aboutNames.flatMap(([k, name]) => splitItems(b.about[k] ?? '').map((x) => line(name, x))),
   ...b.refs.map((r) => [`${F.ref}: ${r.key ? `@${r.key}` : esc(r.text ?? '')}`, r.use && esc(r.use), r.url && `<${esc(r.url)}>`].filter(Boolean).join(SEP)),
   ...b.read.map(readLine), ...b.do.map((d) => (typeof d === 'string' ? `${F.todo}: ${box()} ${esc(d)}` : `${F.todo}: ${box(d.done)} ${esc(d.text)}`)), '',
 ]
@@ -85,7 +85,7 @@ export function parseTopic(lines: string[]): Parsed {
     if (cut < 0 || (!known.includes(name) && !about)) { no(at, cut < 0 ? t('「이름: 값」 꼴이 아닙니다', 'This is not a "name: value" line') : t(`여기에 쓸 수 없는 칸입니다: ${name}`, `This field does not belong here: ${name}`)); return }
     if (!LISTS.includes(name) && !about) { if (seen.has(name)) no(at, t(`「${name}」이 두 번 나옵니다`, `"${name}" appears twice`)); seen.add(name) }
     if (!rest) { if (c && name === F.state) no(at, t('상태가 비어 있습니다', 'The state is empty')); return }
-    if (about) { value.about[about] = [value.about[about], unesc(rest)].filter(Boolean).join('\n'); return }
+    if (about) { value.about[about] = joinItems([...splitItems(value.about[about] ?? ''), unesc(rest)]); return }
     const check = /^\[( |x|X)?\]\s*(.*)$/.exec(rest), done = !!check?.[1]?.trim(), body = (check?.[2] ?? rest).split(SEP), [first = '', ...more] = body
     const url = more.find((x) => /^<.*>$/.test(x.trim())), other = more.filter((x) => x !== url), key = /^@(\S+)$/.exec(first.trim())?.[1]
     const item = { ...(key ? { key } : { text: unesc(first) }), ...(url && { url: unesc(url.trim().slice(1, -1)) }) }
@@ -184,10 +184,11 @@ export function studyMergeFile(id: string, title: string): MergeFile {
       const { value: v, heads, bad } = parseTopic(lines), was = textOf(now)
       if (bad) throw new Error(bad.say)
       const at = chaptersWas(v.chapters.map((c) => c.title), heads, now.chapters.map((c) => c.title), partAt)
+      const sameAbout = (k: (typeof STUDY_ABOUT)[number]) => same(splitItems(v.about[k] ?? ''), splitItems(was.about[k] ?? ''))
       const patch: Save = {
         ...(v.title !== was.title && { title: v.title }), ...(v.kind !== was.kind && { kind: v.kind }), ...(v.summary !== was.summary && { summary: v.summary }),
         ...((v.date !== was.date || v.dueName !== was.dueName) && { due: v.date ? { date: v.date, ...(v.dueName && { name: v.dueName }) } : null }),
-        ...(!same(aboutNames.map(([k]) => v.about[k] ?? ''), aboutNames.map(([k]) => was.about[k] ?? '')) && { about: Object.fromEntries(aboutNames.map(([k]) => [k, (v.about[k] ?? '').split('\n').filter(Boolean)])) }),
+        ...(!aboutNames.every(([k]) => sameAbout(k)) && { about: Object.fromEntries(aboutNames.map(([k]) => [k, sameAbout(k) ? now.about[k] ?? [] : splitItems(v.about[k] ?? '')])) }),
         ...(!same(v.refs.map((r) => [r.key, r.text, r.url, r.use]), was.refs.map((r) => [r.key, r.text, r.url, r.use])) && { refs: v.refs }),
         ...(!same(v.read.map(readLine), was.read.map(readLine)) && { read: v.read }), ...(!same(v.do, was.do) && { do: v.do }),
         ...((!same(v.chapters.map(chapterLines), was.chapters.map(chapterLines)) || at.some((k, i) => k !== i)) && {

@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { conceptBaseName, STUDY_REF_USES, studyOutput } from '@rw/core'
+import { conceptBaseName, LIBRARY_RID, STUDY_REF_USES, STUDY_TEXT_MAX, studyOutput } from '@rw/core'
 import type { PaperRow } from '@rw/core/contract/papers'
 import type { SaveStudyBookBody } from '@rw/core/contract/study'
 import { conceptsApi, papersApi, studyApi, STUDY_STATES, type StudyBook } from './api'
@@ -11,8 +11,10 @@ import { mergeFields, mergeRows } from './mergeEdit'
 import { Button, IconButton } from './parts/Button'
 import { Dialog } from './parts/Dialog'
 import { LinkChip } from './parts/LinkChip'
+import { ListArea } from './parts/ListArea'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
+import { isNextKey } from './StudyParts'
 import { startTalk } from './studyData'
 import { draftsOf, planRow, topicFields, type OutlineDraft, type ReadDraft } from './studyDraft'
 import { conceptId, parseOutline, shortNames, withOwn, type NoteName } from './studyModel'
@@ -111,16 +113,16 @@ const bodyOf = (rows: OutlineDraft[]): ChaptersIn => rows.map((r) => ({ ...(r.wa
   read: r.read.filter((x) => x.key || x.text?.trim() || x.url?.trim()).map(({ label: _, ...x }) => ({ ...x, ...(x.at !== undefined && { at: x.at.trim() }), ...(!x.key && { text: x.text?.trim() || x.url?.trim() }), ...(x.url !== undefined && { url: x.url.trim() }) })),
   concepts: r.concepts, do: r.todo.filter((d) => d.text.trim()).map((d) => ({ text: d.text.trim(), done: d.done })) }))
 
-/** 한 줄에 하나인 목록(학습 목표 · 할 일): 줄마다 밑줄 입력란과 ×, 끝에 「＋」 한 줄. Enter는 다음 줄을 연다 */
+/** 한 줄에 하나인 목록(학습 목표 · 할 일): 줄마다 밑줄 입력란과 ×, 끝에 「＋」 한 줄. Enter는 다음 항목을 연다 (isNextKey) */
 function Lines({ items, label, placeholder, onChange }: { items: string[]; label: string; placeholder: string; onChange(next: string[]): void }) {
   const [focus, setFocus] = useState<number | null>(null)
   return (
     <div className="st-lines">
       {items.map((v, k) => (
         <div key={k} className="st-line">
-          <input className="st-plain" aria-label={label} placeholder={placeholder} value={v} autoFocus={focus === k}
-            onChange={(e) => onChange(items.map((x, j) => (j === k ? e.target.value : x)))}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); onChange([...items.slice(0, k + 1), '', ...items.slice(k + 1)]); setFocus(k + 1) } }} />
+          <ListArea className="st-plain" grow rows={1} maxLength={STUDY_TEXT_MAX} rid={LIBRARY_RID} aria-label={label} placeholder={placeholder} value={v} autoFocus={focus === k}
+            onText={(text) => onChange(items.map((x, j) => (j === k ? text : x)))}
+            onKeyDown={(e) => { if (isNextKey(e)) { e.preventDefault(); onChange([...items.slice(0, k + 1), '', ...items.slice(k + 1)]); setFocus(k + 1) } }} />
           <IconButton sm data-tip={t('제거', 'Remove')} aria-label={t('제거', 'Remove')} onClick={() => onChange(items.filter((_, j) => j !== k))}>{Icon.x}</IconButton>
         </div>
       ))}

@@ -166,6 +166,8 @@ export const DEFAULT_SCREENS = [
   ['study-list', '#/library/study/list', '공부 주제 블럭'],
   ['study-recent', '#/library/study', '공부 최근 주제 줄', '공부 목록 줄'],
   ['study', '#/library/study/graph-theory/3', '장 노트'],
+  // 학습 목표의 마크다운: 굵게 · 코드 · 링크 · 코드 블록 · 표 · 큰 수식 (2027-01-01 피드백)
+  ['study-markdown', '#/library/study/graph-theory/1', '주제 학습 목표'],
   // 장의 작업물 (명세 181 PR 3)과 더하는 창
   ['study-outputs', '#/library/study/graph-theory/3', '장 작업물 제거', '[data-ui="주제 작업물"] [data-ui="작업물 메뉴"]'],
   ['study-output-add', '#/library/study/graph-theory/3', '추가할 작업물 줄', '[data-ui="주제 작업물"] .st-sec-h button'],
