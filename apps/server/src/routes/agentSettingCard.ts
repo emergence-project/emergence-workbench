@@ -14,6 +14,8 @@ import { innerCall } from './appVersion.js'
 import { byUser, type AccountsRelay } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 
+export { centralMark } from '../agentSettingCard.js'
+
 export function registerSettingCard(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'opts'>, relay: Pick<AccountsRelay, 'device'>): void {
   /** 설정 화면이 읽는 응답을 그대로 읽는다 */
   const read: ReadSource = async (source: SettingSource) => {
