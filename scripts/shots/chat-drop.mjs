@@ -139,6 +139,7 @@ await caseOf('record-screen', async (page) => {
   await page.addInitScript(() => {
     MediaDevices.prototype.getDisplayMedia = async () => {
       const c = document.createElement('canvas'), x = c.getContext('2d'), from = performance.now()
+      if (!x) throw new Error('canvas')
       c.width = 1440; c.height = 900
       const draw = () => {
         const s = (performance.now() - from) / 1000
@@ -147,14 +148,15 @@ await caseOf('record-screen', async (page) => {
         requestAnimationFrame(draw)
       }
       draw()
-      window.__recorded = c.captureStream(30)
-      return window.__recorded
+      const stream = c.captureStream(30)
+      Reflect.set(window, '__recorded', stream)
+      return stream
     }
   })
   await page.goto(new URL('#/agent', base).href)
   const box = composer(page), bar = page.locator('[data-ui="녹화 막대"]')
   await box.locator('[data-ui="붙이기 버튼"]').click()
-  assert.equal(await page.evaluate(() => window.__recorded === undefined), true, 'Recording started before the user chose it')
+  assert.equal(await page.evaluate(() => Reflect.get(window, '__recorded') === undefined), true, 'Recording started before the user chose it')
   await page.getByRole('menuitem', { name: '화면 녹화 (10초)' }).click()
   await bar.waitFor()
   await page.evaluate(() => { location.hash = '#/settings' })
@@ -163,7 +165,7 @@ await caseOf('record-screen', async (page) => {
   assert.match(await bar.innerText(), /녹화 중 \d초/)
   await bar.getByRole('button', { name: '멈추기' }).click()
   await bar.waitFor({ state: 'detached' })
-  assert.equal(await page.evaluate(() => window.__recorded.getTracks()[0].readyState), 'ended', 'The screen was still captured after Stop')
+  assert.equal(await page.evaluate(() => Reflect.get(window, '__recorded').getTracks()[0].readyState), 'ended', 'The screen was still captured after Stop')
   await page.getByRole('button', { name: '입력란으로 가기' }).click()
   const card = box.locator('[data-ui="첨부 칩"] img')
   await card.waitFor()
