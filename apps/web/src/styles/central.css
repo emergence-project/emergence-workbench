@@ -86,7 +86,6 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-detail > .cb-links { grid-column: auto; margin-top: 0; }
 .cb-facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-2); line-height: 1.55; }
 .cb-facts > dt { color: var(--text-3); white-space: nowrap; }
-.cb-facts > dt.mid { align-self: center; }
 .cb-facts > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 /* 맡은 대화 (12/27 명세 127, 시안 work-list-box): 하나면 설명 줄 오른쪽 끝의 「대화 열기 ›」, 여럿이면 접는 상자. 펴도 머리줄의 자리와 높이는 그대로다 */
 .cb-brief.short, .cb-now.short { grid-column: 2; }

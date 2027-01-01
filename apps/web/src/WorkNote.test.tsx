@@ -211,12 +211,8 @@ describe('작업 목록 절', () => {
     expect(dropAt(all, 'w3', 'w1')).toBeUndefined()
   })
 
-  it('펼친 줄에서 순위를 고른다. 바꿀 수 없는 줄에는 없다', () => {
-    const pick = (to: () => void) => to
-    const out = renderToStaticMarkup(<Detail l={line(row('w1', { rank: 'urgent' }))} pick={pick} onRank={() => {}} />)
-    expect(out).toMatch(/class="on" aria-pressed="true">급함/)
-    expect(out).toMatch(/aria-pressed="false">보통/)
-    expect(renderToStaticMarkup(<Detail l={line(row('w1'))} pick={pick} />)).not.toContain('순위')
+  it('펼친 줄에 순위를 고르는 것이 없다: 순위는 에이전트가 정한다 (2027-01-01 사용자 결정)', () => {
+    expect(renderToStaticMarkup(<Detail l={line(row('w1', { rank: 'urgent' }))} pick={(to) => to} />)).not.toContain('순위')
   })
 
   it('물어보기는 새 칩 종류 없이 「고른 글」 칩으로 그 작업 · 그 말을 붙인다', () => {

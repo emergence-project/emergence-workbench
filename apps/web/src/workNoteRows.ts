@@ -67,7 +67,7 @@ export function staleFoot(w: WorkBoard): string {
 }
 
 type Placed = Pick<WorkLine, 'group' | 'seat' | 'move' | 'row' | 'rank'>
-/** 차례를 서로 바꿀 수 있는 줄인가: 같은 자리(내 차례 · 멈춤 · 시작 전 · 일하는 중), 같은 순위. 순위를 넘는 것은 펼친 줄의 「순위」로 바꾼다 */
+/** 차례를 서로 바꿀 수 있는 줄인가: 같은 자리(내 차례 · 멈춤 · 시작 전 · 일하는 중), 같은 순위. 순위는 에이전트가 정한다 */
 const sameSpot = (a: Placed, b: Placed) => a.group === b.group && a.seat === b.seat && a.rank === b.rank
 /** 끌어 놓은 뒤의 차례. order = 저장된 차례의 작업 id 모두: 보이는 차례로 적으면 잠깐 내려간 일하는 작업의 차례까지 바뀐다 */
 export const movedOrder = (order: readonly string[], from: string, to: string): string[] => moveId([...order], from, to)

@@ -7,12 +7,11 @@
  * 줄을 누르면 내 말(접은 원문) · 바꿀 것 · 완료 조건 · 건드릴 영역 · 둔 곳 · 링크가 펼쳐진다.
  * 차례는 내 차례 → 멈춤 → 시작 전 → 일하는 중이다: 에이전트가 일하는 동안 사용자가 할 것이 없는 작업은 맨 아래다 (2027-01-01 사용자 결정, workLines.ts Seat).
  * 시작한 작업과 다음 시작 전 작업 하나만 보이고, 나머지 시작 전 작업은 「나머지 n개 ›」에 접는다 (12/25 사용자 결정, workFold).
- * 줄은 순위(급함 · 보통 · 나중)대로다. 에이전트가 적고 사용자가 펼친 줄에서 바꾼다. 급한 작업은 제목만 굵게, 나중은 옅게 (2027-01-01 사용자 승인 시안 안 A). 자리가 바뀌면 줄이 미끄러진다.
+ * 줄은 순위(급함 · 보통 · 나중)대로다. 에이전트가 정하고 사용자는 바꾸지 않는다(2027-01-01 사용자 결정 「그러면 저 스위치를 지우자. 너가 순서를 조율해」). 급한 작업은 제목만 굵게, 나중은 옅게 (2027-01-01 사용자 승인 시안 안 A). 자리가 바뀌면 줄이 미끄러진다.
  * 같은 순위 안의 차례는 사용자가 시작 전 줄의 ↑ · ↓로, 또는 줄을 제목째 끌어 정하고(12/26 사용자 결정, 키보드는 ⌥↑ · ⌥↓), 에이전트는 그 차례를 바꾸지 못한다.
  * 다른 컴퓨터의 대화는 읽기만 한다: 끌지 못하고 물어보기도 없다 (그 대화에는 입력란이 없다).
  */
 import { useRef, useState } from 'react'
-import { WORK_RANKS } from '@rw/core/contract/agentWork'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, type ChatBoard, type WorkBoard, type WorkRank, type WorkSaid } from './api'
 import { ASK_FOCUS } from './AgentAskFrame'
@@ -26,7 +25,6 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { IconButton, TextButton } from './parts/Button'
 import { cx } from './parts/cx'
-import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { go } from './router'
 import { SLIDE_LONG, useSlide } from './slide'
@@ -44,14 +42,6 @@ type Move = { drag(id: string | null): void; over(id: string): void; drop(to: st
 const Fact = ({ name, children }: { name: string; children: React.ReactNode }) => <><dt>{name}</dt><dd>{children}</dd></>
 
 const RANK_NAME: Record<WorkRank, string> = { urgent: t('급함', 'Urgent'), normal: t('보통', 'Normal'), later: t('나중', 'Later') }
-/** 펼친 줄의 순위 고르기. 사용자가 고른 순위는 에이전트가 덮지 못한다 */
-function RankPick({ rank = 'normal', onRank }: { rank?: WorkRank; onRank(r: WorkRank): void }) {
-  return (
-    <Segmented small role="group" aria-label={t('순위', 'Rank')} data-ui="작업 목록 순위">
-      {WORK_RANKS.map((r) => <button key={r} type="button" className={r === rank ? 'on' : undefined} aria-pressed={r === rank} onClick={() => { if (r !== rank) onRank(r) }}>{RANK_NAME[r]}</button>)}
-    </Segmented>
-  )
-}
 
 /** 사용자 말(2027-01-01에 「내 말」에서 이름을 바꿈. data-ui는 옛 이름 그대로): 원문 그대로와 한 때. 요약이 맞는지는 사용자가 이것과 견주어 본다. 처음에는 「n개 보기 ›」 한 줄로 접는다 (12/26 사용자 결정) */
 export function Said({ said, opened = false }: { said: WorkSaid[]; opened?: boolean }) {
@@ -66,13 +56,12 @@ export function Said({ said, opened = false }: { said: WorkSaid[]; opened?: bool
 }
 
 /** 펼친 줄: 원본(명세 · 작업 노트 · 피드백 · PR)이 있으면 변경 · 완료 조건 · 건드릴 영역은 그 원본에 있어 여기 없다 (서버가 뺀다). 맡은 대화가 하나면 그 대화의 PR · 피드백 · 작업 노트 · 명세도 여기에 */
-export function Detail({ l, spec: chatSpec, pick, onPick, onAsk, onRank, onOpen }: { l: WorkLine; /** 맡은 대화의 명세 */ spec?: string; pick(to: () => void): () => void; onPick?(): void; onAsk?(): void; /** 순위를 바꿀 수 있는 작업에만 */ onRank?(r: WorkRank): void; /** 줄에 「대화 열기 ›」가 없는 허락 줄에만 */ onOpen?(): void }) {
+export function Detail({ l, spec: chatSpec, pick, onPick, onAsk, onOpen }: { l: WorkLine; /** 맡은 대화의 명세 */ spec?: string; pick(to: () => void): () => void; onPick?(): void; onAsk?(): void; /** 줄에 「대화 열기 ›」가 없는 허락 줄에만 */ onOpen?(): void }) {
   const r = l.row, one = l.chats.length === 1 ? l.chats[0]!.row : undefined
   const pr = r?.pr ?? one?.pr, feedback = r?.feedback ?? one?.feedback, task = r?.task ?? one?.task, spec = r?.spec ?? chatSpec
   return (
     <div className="cb-detail" data-ui="작업 설명 자세히">
       {(r || spec) && <dl className="cb-facts">
-        {onRank && <><dt className="mid">{t('순위', 'Rank')}</dt><dd><RankPick rank={l.rank} onRank={onRank} /></dd></>}
         {r && <Said said={r.said} />}
         {r?.change && <Fact name={t('변경', 'Changes')}>{r.change}</Fact>}
         {r?.done && <Fact name={t('완료 조건', 'Done condition')}>{r.done}</Fact>}
@@ -134,7 +123,7 @@ function OpenDetail({ one, ...rest }: Omit<Parameters<typeof Detail>[0], 'spec'>
 }
 
 /** 작업 한 줄: 점 · 제목 · 상태, 아래에 설명 하나와 맡은 대화. 물어보기는 펼친 줄에 (12/26) */
-function WorkItem({ l, chat, cards = [], onSay, onPick, onRank, move: moves, readonly, step }: { l: WorkLine; chat: string; /** 이 대화 자신의 답할 카드 */ cards?: readonly string[]; /** 허락 카드에 할 말을 적는다 */ onSay?(key: string): void; onPick?(): void; onRank?(id: string, r: WorkRank): void; move?: Move; readonly?: boolean; /** 이 줄의 점에서 이어지는 선 (workNoteRows.ts workSteps) */ step?: string }) {
+function WorkItem({ l, chat, cards = [], onSay, onPick, move: moves, readonly, step }: { l: WorkLine; chat: string; /** 이 대화 자신의 답할 카드 */ cards?: readonly string[]; /** 허락 카드에 할 말을 적는다 */ onSay?(key: string): void; onPick?(): void; move?: Move; readonly?: boolean; /** 이 줄의 점에서 이어지는 선 (workNoteRows.ts workSteps) */ step?: string }) {
   const [open, setOpen] = useState(false)
   const pick = (to: () => void) => () => { to(); onPick?.() }
   const id = l.move, move = id ? moves : undefined, one = l.chats.length === 1 ? l.chats[0]! : undefined
@@ -174,7 +163,7 @@ function WorkItem({ l, chat, cards = [], onSay, onPick, onRank, move: moves, rea
         {/* 허락을 기다리는 줄 (12/1): 그 대화의 허락 카드를 펼쳐 여기서 바로 답한다 */}
         {wait && ask0 && <div className="cb-ask-at" onInput={() => onSay?.(l.key)}><BoardAsk key={wait.id} chat={wait.id} ask={ask0} board={chat} /></div>}
         {l.chats.length > 1 && <ChatsBox title={l.title} chats={l.chats} onOpen={go1} />}
-        {open && <OpenDetail l={l} one={one?.id} pick={pick} onPick={onPick} onAsk={readonly ? undefined : ask} onRank={onRank && l.row && l.group !== 'done' ? (r) => onRank(l.key, r) : undefined} onOpen={one && ask0 ? () => go1(one.id) : undefined} />}
+        {open && <OpenDetail l={l} one={one?.id} pick={pick} onPick={onPick} onAsk={readonly ? undefined : ask} onOpen={one && ask0 ? () => go1(one.id) : undefined} />}
       </div>
     </div>
   )
@@ -247,9 +236,6 @@ export function WorkSection({ chat, board, who = 'chat', cards = [], need = 0, a
     if (!to) return
     agentChatsApi.workOrder(chat, to).then((b) => client.setQueryData(boardKey(chat), b), (e: Error) => flash(t(`차례를 바꾸지 못했습니다: ${e.message}`, `Could not change the order: ${e.message}`), undefined, { error: true }))
   }
-  const rank = ro ? undefined : (id: string, r: WorkRank) => {
-    agentChatsApi.workRank(chat, id, r).then((b) => client.setQueryData(boardKey(chat), b), (e: Error) => flash(t(`순위를 바꾸지 못했습니다: ${e.message}`, `Could not change the rank: ${e.message}`), undefined, { error: true }))
-  }
   const move: Move | undefined = work.readonly || open.filter((l) => l.move).length < 2 ? undefined : {
     from, at: from && over ? dropAt(open, from, over) : undefined,
     drag: (id) => { setFrom(id); setOver(null) }, over: setOver,
@@ -258,7 +244,7 @@ export function WorkSection({ chat, board, who = 'chat', cards = [], need = 0, a
   }
   // 접힌 나머지는 시작 전 작업 바로 뒤에: 그 아래에 일하는 작업이 온다
   const lastTodo = tail.map((l) => l.group).lastIndexOf('todo'), restBtn = fold.rest.length > 0 && <TextButton key="rest" sm muted className={cx('cb-more', (tailAt > 0 || tail[0]?.group === 'on') && 'under', !rest && 'to-here', lastTodo < tail.length - 1 && 'pass')} data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{restLabel(rest, t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`))}</TextButton>
-  const item = (l: WorkLine, step?: string) => <WorkItem key={l.key} step={step} l={l} chat={chat} cards={cards} onSay={setSaying} onPick={onPick} onRank={rank} move={move} readonly={ro} />
+  const item = (l: WorkLine, step?: string) => <WorkItem key={l.key} step={step} l={l} chat={chat} cards={cards} onSay={setSaying} onPick={onPick} move={move} readonly={ro} />
   return (
     <section className="cb-sec" ref={box} data-ui="작업 설명">
       <h3>
