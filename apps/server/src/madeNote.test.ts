@@ -86,7 +86,7 @@ describe('대화가 받는 형식', () => {
     expect(plain).toContain(PLAIN_TABLE); expect(alone).not.toContain('Formats (spec 163)')
     // Claude Code는 긴 설명의 뒤를 자른다 (옛 판은 2,048자): 형식과 슬라이드의 규칙은 그 앞에 있다
     expect(plain.indexOf('inline translate')).toBeLessThan(2048)
-    expect((await app.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { makeTable: 'csv' } } })).json().ui.makeTable).toBe('csv')
+    expect((await app.inject({ method: 'PUT', url: '/api/settings', headers: { 'x-rw-screen': '1' }, payload: { ui: { makeTable: 'csv' } } })).json().ui.makeTable).toBe('csv')
     expect((await info('alpha', { table: 'tsv' })).statusCode).toBe(200)
     expect(fs.readFileSync(yaml('alpha'), 'utf8')).toMatch(/output-formats:\n {2}table: tsv/)
     expect((await app.inject({ method: 'GET', url: '/api/researches/alpha' })).json().research.outputFormats).toEqual({ table: 'tsv' })

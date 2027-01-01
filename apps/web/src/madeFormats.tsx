@@ -1,11 +1,11 @@
 // 에이전트가 만드는 형식의 이름과, 프로젝트 수정 창의 고르기 (명세 163). 앱 전체의 값은 설정 › 작업물(OutputFormatSettings.tsx)
-import { MADE_FORMATS, MADE_KEYS, MADE_NAMES, type MadeKey, type ProjectFormats } from '@rw/core'
+import { MADE_FORMATS, MADE_KEYS, MADE_NAMES, madeWords, type MadeKey, type ProjectFormats } from '@rw/core'
 import type { InfoBody } from '@rw/core/contract/research'
-import { t } from './i18n'
+import { say, t } from './i18n'
 import { Select } from './parts/Select'
 import { currentUi } from './ui'
 
-export const madeName = (k: MadeKey, v: string): string => (v === 'auto' ? t('자동', 'Automatic') : k === 'makeSlides' && v === 'tex' ? 'tex (beamer)' : v)
+export const madeName = (k: MadeKey, v: string): string => say(madeWords(k, v))
 export const MADE_LABEL: Record<MadeKey, string> = {
   makeReport: t('보고서', 'Reports'), makeTable: t('표', 'Tables'), makeFigure: t('그림', 'Figures'), makeSlides: t('슬라이드', 'Slides'),
 }

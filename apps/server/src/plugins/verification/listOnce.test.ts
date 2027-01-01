@@ -44,7 +44,7 @@ beforeAll(async () => {
   put(path.join(own, 'workbench/tasks/2026-12-20-ssa.runs.jsonl'), `${JSON.stringify({ format: 1, id: 'R1', at: '2026-12-21 09:00', agent: 'claude-code', requestId: 'r1', cmd: 'python code/check.py', result: 'ok', in: ['code/check.py'], env: { host: 'mac', locks: [] } })}\n`)
   put(path.join(own, TASK), task)
   ownRid = await add(own)
-  await a.inject({ method: 'PUT', url: '/api/plugins/verification', payload: { installed: true } })
+  await a.inject({ method: 'PUT', url: '/api/plugins/verification', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })
 })
 afterAll(() => a.close())
 

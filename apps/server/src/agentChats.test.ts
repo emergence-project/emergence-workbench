@@ -502,7 +502,7 @@ describe('대화 API', () => {
   })
 
   it('앱이 정하는 값 (12/2): 동시 실행 수를 고르면 그 수까지, 이 컴퓨터의 상한은 넘지 않고, 지우면 다시 자동', async () => {
-    const s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: 1 } } })).json()
+    const s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { limits: { chats: 1 } } })).json()
     expect(s).toMatchObject({ limits: { chats: 1 }, chatCap: 3 })
     expect((await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().limit).toBe(1)
     const a = await create({ text: 'wait', mode: 'edit' })
@@ -511,9 +511,9 @@ describe('대화 API', () => {
     await settle(b.id, 'queued')
     expect((await get(b.id)).queueWhy).toBe('limit')
     // 상한보다 큰 값은 받지만 상한을 넘지 않는다
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: 8 } } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { limits: { chats: 8 } } })
     expect((await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().limit).toBe(3)
-    const back = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: null } } })).json()
+    const back = (await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { limits: { chats: null } } })).json()
     expect(back.limits).toBeUndefined()
     await app.inject({ method: 'POST', url: `/api/agent-chats/${a.id}/stop` })
     await settle(b.id)
@@ -523,11 +523,11 @@ describe('대화 API', () => {
     const c = await create({ text: '요약' })
     await settle(c.id)
     expect(seen.at(-1)!.compactWindow).toBe(433_000)
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { compactOtherPct: 50, compactCentralPct: 10 } } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { limits: { compactOtherPct: 50, compactCentralPct: 10 } } })
     const d = await create({ text: '요약' })
     await settle(d.id)
     expect(seen.at(-1)!.compactWindow).toBe(533_000)
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { compactOtherPct: null, compactCentralPct: null } } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { limits: { compactOtherPct: null, compactCentralPct: null } } })
   })
 
   it('대화가 쓰는 MCP 서버 (12/2): 예제 목록 · 고친 쓰는 환경이 다음 차례의 붙이기에 먹고, 에이전트는 바꾸지 못한다', async () => {

@@ -39,7 +39,7 @@ beforeAll(async () => {
   a = buildApp({ configDir, agentRunner: runner, agentCommits: false })
   const add = async (p: string) => (await a.inject({ method: 'POST', url: '/api/researches', payload: { path: p } })).json().id as string
   R = `/api/researches/${await add(proj)}`; codeRid = await add(code)
-  await a.inject({ method: 'PUT', url: '/api/plugins/verification', payload: { installed: true } })
+  await a.inject({ method: 'PUT', url: '/api/plugins/verification', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })
 })
 afterAll(() => a.close())
 

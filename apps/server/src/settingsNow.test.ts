@@ -56,7 +56,7 @@ const textOf = (r: Awaited<ReturnType<Client['callTool']>>) => (r.content as { t
 describe('지금 켜진 설정 읽기', () => {
   it('서버를 정하지 않았으면 이 컴퓨터의 값이고, 바꾼 설정이 그대로 보인다', async () => {
     const { app, read } = start()
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { feedback: 'instant', merge: 'approved', minutes: 60, questions: 'daily', at: '07:00', limits: { chats: 2, compactCentralPct: 20 } } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { feedback: 'instant', merge: 'approved', minutes: 60, questions: 'daily', at: '07:00', limits: { chats: 2, compactCentralPct: 20 } } })
     const s = await read()
     expect(s.server).toBeNull()
     expect(s.feedback).toMatchObject({ pick: 'instant', merge: 'approved', minutes: 60 })
@@ -85,7 +85,7 @@ describe('지금 켜진 설정 읽기', () => {
     const reply = answer({ instructions: 'manual', questions: 'manual', at: '09:00', feedback: 'instant', merge: 'never', minutes: 10, per: { 'claude-code': { trust: 'read', role: 'write' } }, review: 'edits', kinds: { base: { trust: 'read' } }, limits: { chats: 1 } })
     const { app, files, read } = start('studio', (u, init) => { methods.push(init?.method ?? 'GET'); return reply(u, init) })
     // 화면을 열지 않고 맞춤만 켠 상태로 만든다 (설정 화면의 읽기는 서버 값을 이 맥에 적는다)
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'on' } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { sync: 'on' } })
     const file = path.join(dirs[0]!, 'config', 'config.yaml')
     const was = files()
     expect(fs.existsSync(file)).toBe(true)
@@ -143,9 +143,11 @@ describe('지금 켜진 설정 읽기', () => {
     const out = textOf(await central.callTool({ name: 'settings_read', arguments: {} }))
     expect(out).toContain('Server computer: Studio (this computer)')
     // 카드로 제안할 수 있는 설정도 여기서 읽는다 (명세 139). 메일은 싣지 않는다
-    expect(out).toMatch(/claude-default-account · .* · now default\n {2}values: default = /)
+    expect(out).toMatch(/claude-default-account · [^;]* = default/)
     expect(out).toContain('agent-sign-in · ')
-    expect(out).not.toMatch(/@/)
+    const accounts = textOf(await central.callTool({ name: 'settings_read', arguments: { find: 'default-account' } }))
+    expect(accounts).toMatch(/claude-default-account · .* · now default\n {2}values: default = /)
+    expect(out + accounts).not.toMatch(/@/)
     expect(textOf(await central.callTool({ name: 'app_version', arguments: {} }))).not.toContain('Server computer')
     expect(await names(await client(app, false))).not.toContain('settings_read')
   })

@@ -1,7 +1,7 @@
 // 설정 › 에이전트 › 권한과 자동화 범위 (12/1 시안 「에이전트 설정 탭 넷」 3절): 권한 단계 · 늘 묻는 것(AgentPermSteps.tsx) · 에이전트(AgentPrefs.tsx) · 자동으로 하는 일 · 앱이 정하는 값(AgentLimits.tsx). 알림은 설정 › 알림(AlertSettings.tsx, 12/25)
 // 12/1 「단계 하나를 고르게」: 에이전트마다의 「하는 일」을 자동 검토의 「검토자 ▾」로 접었다 (명세 168부터 고른 목록 reviewBy, 고른 적이 없으면 per[*].role).
 // 자동으로 하는 일 = 옛 「자동으로 하는 일」 쪽의 질문 처리 · 지시 처리 · 시각, 옛 권한 쪽의 자동 검토, 앱 피드백(맡기기 · 합치기 · 한 차례 한도). 값 · API는 그대로
-import { FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, SCREEN_EVERY, reviewersOf, screenTimes, type FeedbackMerge, type FeedbackPick, type InstructionMode } from '@rw/core'
+import { FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, MERGE_WORDS, MODE_WORDS, PICK_WORDS, SCREEN_EVERY, reviewersOf, screenTimes } from '@rw/core'
 import type { AgentSettings as Settings, AgentSettingsBody } from '@rw/core/contract/settings'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -12,29 +12,13 @@ import { PermSteps } from './AgentPermSteps'
 import { AgentLimits } from './AgentLimits'
 import { agentName } from './AgentPick'
 import { useReviewers } from './AgentReview'
-import { t, HERE } from './i18n'
+import { say, t, HERE } from './i18n'
 import { qk } from './queries'
 import { usePluginOn } from './plugins'
 import { useAdmin } from './admin'
 import { SetRow, Switch } from './parts/SetRow'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
-
-const PICK: Record<FeedbackPick, () => string> = {
-  off: () => t('끔', 'Off'),
-  manual: () => t('누를 때', 'When I press'),
-  instant: () => t('자동', 'Automatic'),
-}
-const MERGE: Record<FeedbackMerge, () => string> = {
-  green: () => t('CI 초록이면', 'When CI is green'),
-  approved: () => t('승인한 뒤', 'After I approve'),
-  never: () => t('늘 내가', 'Always me'),
-}
-const MODE: Record<InstructionMode, () => string> = {
-  manual: () => t('직접 부탁', 'When asked'),
-  instant: () => t('바로', 'Right away'),
-  daily: () => t('하루 한 번', 'Once a day'),
-}
 
 export function AgentPermissionsPage({ onSaved }: { onSaved(message: string): void }) {
   return (<>
@@ -66,14 +50,14 @@ function AgentAuto() {
       <SetRow ui="질문 처리" name={t('질문 처리', 'Questions')} desc={t(`기록의 질문에 ${HERE.ko}의 Claude가 언제 답할지 고릅니다.`, `When Claude on ${HERE.en} answers questions in records.`)} note={err && <div className="error-text">{err}</div>}>
         <Segmented small role="radiogroup" data-ui="고르기">
           {INSTRUCTION_MODES.map((m) => (
-            <button key={m} role="radio" aria-checked={s.questions === m} className={s.questions === m ? 'on' : ''} onClick={() => save({ questions: m })}>{MODE[m]()}</button>
+            <button key={m} role="radio" aria-checked={s.questions === m} className={s.questions === m ? 'on' : ''} onClick={() => save({ questions: m })}>{say(MODE_WORDS[m])}</button>
           ))}
         </Segmented>
       </SetRow>
       <SetRow ui="지시 처리" name={t('지시 처리', 'Instructions')} desc={t(`기록의 지시를 ${HERE.ko}의 Claude가 언제 할지 고릅니다.`, `When Claude on ${HERE.en} carries out instructions in records.`)}>
         <Segmented small role="radiogroup" data-ui="고르기">
           {INSTRUCTION_MODES.map((m) => (
-            <button key={m} role="radio" aria-checked={s.instructions === m} className={s.instructions === m ? 'on' : ''} onClick={() => save({ instructions: m })}>{MODE[m]()}</button>
+            <button key={m} role="radio" aria-checked={s.instructions === m} className={s.instructions === m ? 'on' : ''} onClick={() => save({ instructions: m })}>{say(MODE_WORDS[m])}</button>
           ))}
         </Segmented>
       </SetRow>
@@ -154,12 +138,12 @@ function AppFeedback({ s, save }: { s: Settings; save(patch: AgentSettingsBody):
       {s.place && <p className={`ag-group-note ${s.place.error ? 'error-text' : 'set-desc'}`} data-ui="피드백 처리 서버">{s.place.error ?? proposals ? t(`맡기기 · 합치기 · 한도 · 제안 검수는 서버(${s.place.server})의 값입니다.`, `Hand off, Merge, the limit and proposal screening are the server's (${s.place.server}) values.`) : t(`맡기기 · 합치기 · 한도는 서버(${s.place.server})의 값입니다.`, `Hand off, Merge and the limit are the server's (${s.place.server}) values.`)}</p>}
       <SetRow ui="피드백 맡기기" name={t('맡기기', 'Hand off')} desc={t('에이전트 차례인 피드백을 Claude가 언제 맡을지 고릅니다.', 'When Claude takes feedback that is the agent\'s turn.')}>
         <Segmented small role="radiogroup" data-ui="고르기">
-          {FEEDBACK_PICKS.map((m) => <button key={m} role="radio" aria-checked={s.feedback === m} className={s.feedback === m ? 'on' : ''} disabled={away} onClick={() => save({ feedback: m })}>{PICK[m]()}</button>)}
+          {FEEDBACK_PICKS.map((m) => <button key={m} role="radio" aria-checked={s.feedback === m} className={s.feedback === m ? 'on' : ''} disabled={away} onClick={() => save({ feedback: m })}>{say(PICK_WORDS[m])}</button>)}
         </Segmented>
       </SetRow>
       <SetRow ui="피드백 합치기" name={t('합치기', 'Merge')} desc={t('맡은 대화의 PR을 언제 합칠지 고릅니다.', 'When the conversation\'s PR is merged.')}>
         <Segmented small role="radiogroup" data-ui="고르기">
-          {FEEDBACK_MERGES.map((m) => <button key={m} role="radio" aria-checked={s.merge === m} className={s.merge === m ? 'on' : ''} disabled={away} onClick={() => save({ merge: m })}>{MERGE[m]()}</button>)}
+          {FEEDBACK_MERGES.map((m) => <button key={m} role="radio" aria-checked={s.merge === m} className={s.merge === m ? 'on' : ''} disabled={away} onClick={() => save({ merge: m })}>{say(MERGE_WORDS[m])}</button>)}
         </Segmented>
       </SetRow>
       <SetRow ui="피드백 한도" name={t('한 차례 한도', 'Time limit per turn')} desc={t('피드백 처리 대화가 한 차례에 이 시간을 넘으면 멈춥니다. 다른 대화에는 한도가 없습니다.', 'A feedback conversation stops when one turn runs past this. Other conversations have no limit.')}>
