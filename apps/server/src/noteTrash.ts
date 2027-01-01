@@ -103,8 +103,8 @@ export function restoreNote(wb: Workbench, id: string): { path: string } {
 
 // ---------- 개념노트 (명세 70): 노트 폴더가 없고 파일 하나라, 그 파일(과 옛 메모 파일)을 휴지통 폴더 하나에 옮긴다 ----------
 
-/** 개념노트 파일들(저장소 기준 경로, 첫째가 본문)을 <records>/.trash/<id>-<때>/로. 15일 뒤 listTrashIn이 지운다 */
-export function trashFiles(repo: string, records: string, files: string[], name: string, now = new Date()): TrashedNote {
+/** 개념노트 파일들(저장소 기준 경로, 첫째가 본문)을 <records>/.trash/<id>-<때>/로. 15일 뒤 listTrashIn이 지운다. rename은 trashNote와 같다 */
+export function trashFiles(repo: string, records: string, files: string[], name: string, now = new Date(), rename: (from: string, to: string) => void = (from, to) => fs.renameSync(from, to)): TrashedNote {
   const main = files[0]!
   // 옮길 본문이 없으면 지웠다고 답하지 않는다
   if (!fs.existsSync(path.join(repo, main))) throw new WorkbenchError(404, t(`지울 파일이 없습니다: ${main}`, `No file to delete: ${main}`))
@@ -113,7 +113,7 @@ export function trashFiles(repo: string, records: string, files: string[], name:
   fs.mkdirSync(dest, { recursive: true })
   for (const f of files) {
     const abs = path.join(repo, f)
-    if (fs.existsSync(abs)) fs.renameSync(abs, path.join(dest, path.basename(f)))
+    if (fs.existsSync(abs)) rename(abs, path.join(dest, path.basename(f)))
   }
   const item = { name, from: main, at: now.toISOString() }
   writeYaml(path.join(dest, INFO), item)

@@ -7,10 +7,12 @@ import path from 'node:path'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { AppLookSteps, type AppLookStep } from '@rw/core/contract/appView'
+import { describeStep } from '../../agentPolicy.js'
 import { buildApp } from '../../app.js'
 import { createMcpServer, instructionsFor } from '../../mcp.js'
 import { installedPlugins, SERVER_PLUGINS } from '../index.js'
-import { findChrome } from './chrome.js'
+import { Chrome, findChrome } from './chrome.js'
 import { openDoor, VIEW_COOKIE, type Door } from './door.js'
 import { agentSeen } from '../../agentSeen.js'
 import { hiddenFromView, hiddenScreen, READ_OK, SENSITIVE, viewUrl } from './hidden.js'
@@ -46,7 +48,7 @@ describe('보기 전용 입구', () => {
     expect(reached).toEqual([])
     expect(refused).toContain('PUT /api/plugins/flow')
     // 같은 요청이 앱에서는 되는 요청인지: 막은 것이 입구임을 확인한다
-    expect((await app.inject({ method: 'PUT', url: '/api/plugins/flow', headers: { host: `127.0.0.1:${PORT}`, 'x-rw-key': KEY }, payload: { installed: false } })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'PUT', url: '/api/plugins/flow', headers: { host: `127.0.0.1:${PORT}`, 'x-rw-key': KEY, 'x-rw-screen': '1' }, payload: { installed: false } })).statusCode).toBe(200)
   })
 
   it('읽는 요청은 열쇠를 붙여 부르고, 열쇠와 쿠키를 크롬에 돌려주지 않는다', async () => {
@@ -83,6 +85,9 @@ describe('보기 전용 입구', () => {
     for (const u of ['/api/agent-chats/c1/mockup/a1', '/api/agent-edits/review?key=x', '/api/app-docs', '/api/researches/r/notes/trash', '/api/library/study-trash/', '/api/storage/trash', '/api/agent-chats/agents', '/api/claude-accounts', '/api/codex-accounts', '/api/setup',
       '/api/app/status?fetch=1', '/api/researches/r/sync?fetch=1', '/api/papers/search?q=x', '/api/network/people/p/new-papers', '/api/researches/r/file?path=.env&body=1', '/api/researches/r/file/raw?path=a%2F.env.local', '/api/researches/r/file/raw?path=a%252F.env', '/api/researches/r/file?path=.git/config', '/api/researches/r/materials/id_ed25519']) expect(hiddenFromView(u), u).toBe(true)
     for (const u of ['/', '/assets/vendor-a.js', '/api/researches', '/api/agent-chats', '/api/agent-chats/c1', '/api/agent-edits', '/api/app/status', '/api/app-docs/file?path=a.md', '/api/researches/r/file?path=docs/secret-sharing.md', '/api/researches/r/outputs', '/api/papers', '/api/feedback/all']) expect(hiddenFromView(u), u).toBe(false)
+    // 대화의 읽기 주소: PR 목록과 PR 검사는 GitHub에 묻는다. 대화를 보이는 나머지는 열린다
+    for (const u of ['/api/agent-chats/c1/prs', '/api/agent-chats/c1/prs/', '/api/agent-chats/c1/prs?x=1', '/api/agent-chats/c1/app/checks']) expect(hiddenFromView(u), u).toBe(true)
+    for (const u of ['/api/agent-chats/c1/older', '/api/agent-chats/c1/board', '/api/agent-chats/c1/main-fresh', '/api/agent-chats/prs']) expect(hiddenFromView(u), u).toBe(false)
     expect(viewUrl('/api/papers/k%2F1/pdf')).toBe('/api/papers/k%2F1/pdf?peek=1')
     expect(viewUrl('/api/papers/k/pdf?peek=0&a=b')).toBe('/api/papers/k/pdf?peek=1&a=b')
     expect(viewUrl('/api/papers/k/text?from=1')).toBe('/api/papers/k/text?from=1')
@@ -144,7 +149,7 @@ describe('도구 app_look', () => {
     expect((await app.inject({ method: 'GET', url: '/api/app-view/picture?to=%23%2F' })).statusCode).toBe(404)
     expect(listen).not.toHaveBeenCalled()
     expect(profiles().filter((f) => !before.includes(f))).toEqual([])
-    await app.inject({ method: 'PUT', url: '/api/plugins/app-view', payload: { installed: true } })
+    await app.inject({ method: 'PUT', url: '/api/plugins/app-view', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })
     expect(await seen()).toEqual([true, true, true])
   })
 
@@ -155,6 +160,17 @@ describe('도구 app_look', () => {
     expect(asked[0]).toContain('/api/app-view/picture?to=%23%2Fsettings&width=390')
     expect(r.content[0]).toMatchObject({ type: 'image', data: '/9j/', mimeType: 'image/jpeg' })
     expect(r.content[1]!.text).toContain('GET /api/account')
+  })
+
+  it('누른 걸음과 거절된 것, 멈춘 까닭을 알린다', async () => {
+    const asked: string[] = []
+    const c = await connect({ central: true, fetch: async (u) => { asked.push(String(u)); return new Response(JSON.stringify({ jpeg: '/9j/', title: '설정', at: '#/settings', hidden: [], unfinished: false, steps: [{ name: '저장', refused: ['PUT /api/x'], kept: ['the clipboard'] }], stopped: 'Nothing on this screen is named "닫기"' }), { headers: { 'content-type': 'application/json' } }) } })
+    const steps = [{ click: '저장' }, { click: '닫기' }]
+    const r = await c.callTool({ name: 'app_look', arguments: { screen: '#/settings', steps } }) as { content: { text?: string }[] }
+    expect(JSON.parse(new URL(asked[0]!).searchParams.get('steps')!)).toEqual(steps)
+    expect(r.content[1]!.text).toMatch(/1\. 「저장」 · refused, nothing was saved or sent \(view-only\): PUT \/api\/x\..*clipboard/)
+    expect(r.content[1]!.text).toContain('Step 2 was not done')
+    expect((await c.callTool({ name: 'app_look', arguments: { screen: '#/', steps: [{ type: '글' }] } })).isError).toBe(true)
   })
 })
 
@@ -206,3 +222,137 @@ it.skipIf(!chrome)('진짜 크롬으로 찍는다: 화면이 보낸 쓰기는 �
   await eyes.end()
   await expect.poll(() => profiles().filter((f) => !before.includes(f)), { timeout: 8000 }).toEqual([])
 }, 40_000)
+
+describe.skipIf(!chrome)('누르기 · 스크롤', () => {
+  /** API는 진짜 앱이 답하고, 화면만 시험의 쪽이다. reached = 앱에 닿은 요청 */
+  async function open(name: string, body: string, script = '') {
+    const app = buildApp({ configDir: path.join(tmp, name), key: KEY, port: PORT, keyMode: { required: true, keep: true } })
+    const reached: string[] = []
+    app.addHook('onRequest', async (req) => { reached.push(`${req.method} ${req.url}`) })
+    const page = `<!doctype html><title>누르는 화면</title><style>body{margin:0}button,a{display:block;height:24px}</style><div id="root"><p id="said">처음</p>${body}</div><script>const say = (s) => { document.title = s }; const send = (method, url, body = '{}') => fetch(url, { method, body, headers: { 'content-type': 'application/json' } }).then((r) => say('답 ' + r.status)); ${script}</script>`
+    const inject = ((o: { method: 'GET'; url: string; headers: Record<string, string> }) => (o.url === '/' ? Promise.resolve({ statusCode: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, rawPayload: Buffer.from(page) }) : app.inject(o))) as never
+    const eyes = new AppEyes({ inject }, { key: KEY, port: PORT }, () => chrome)
+    ends.push(() => app.close(), () => eyes.end())
+    return { app, reached, look: (steps: AppLookStep[], to = '#/settings') => eyes.look({ to, width: 640, height: 480, steps }) }
+  }
+
+  it('저장 · 승인 · 삭제 · 보내기를 눌러도 앱에 닿지 않고, 설정이 그대로다', async () => {
+    const { app, reached, look } = await open('press', `
+      <button onclick="send('PUT', '/api/plugins/flow', '{&quot;installed&quot;:false}')">저장</button>
+      <button onclick="send('POST', '/api/agent-chats/c1/asks/a1', '{&quot;allow&quot;:true}')">승인</button>
+      <button onclick="send('DELETE', '/api/records/r1')">삭제</button>
+      <button onclick="navigator.sendBeacon('/api/agent-chats/c1/messages', '{}')">보내기</button>
+      <form method="post" action="/api/feedback"><button>올리기</button></form>`)
+    const headers = { host: `127.0.0.1:${PORT}`, 'x-rw-key': KEY, 'x-rw-screen': '1' }
+    const flow = async () => (await app.inject({ url: '/api/plugins', headers })).json().plugins[0].installed
+    expect(await flow()).toBe(true)
+    const p = await look([{ click: '저장' }, { click: '승인' }, { click: '삭제' }, { click: '보내기' }])
+    expect(p.steps).toEqual([
+      { name: '저장', refused: ['PUT /api/plugins/flow'], kept: [] },
+      { name: '승인', refused: ['POST /api/agent-chats/c1/asks/a1'], kept: [] },
+      { name: '삭제', refused: ['DELETE /api/records/r1'], kept: [] },
+      { name: '보내기', refused: ['POST /api/agent-chats/c1/messages'], kept: [] },
+    ])
+    expect(p).toMatchObject({ title: '답 405', hidden: [] })
+    // 양식을 보내면 화면이 거절의 답으로 바뀐다: 앱 화면이 아니므로 찍지 않는다
+    await expect(look([{ click: '올리기' }])).rejects.toThrow()
+    expect(reached.filter((x) => !/^(GET|HEAD) /.test(x))).toEqual([])
+    expect(await flow()).toBe(true)
+    // 같은 요청이 앱에서는 되는 요청인지: 막은 것이 입구임을 확인한다
+    expect((await app.inject({ method: 'PUT', url: '/api/plugins/flow', headers, payload: { installed: false } })).statusCode).toBe(200)
+    expect(await flow()).toBe(false)
+  }, 60_000)
+
+  it('창 밖에 닿는 일은 하지 않고 알린다: 클립보드 · 다른 프로그램 · 새 창 · 내려받기 · 확인 창 · 이 컴퓨터의 다른 포트', async () => {
+    const asked: string[] = []
+    const other = http.createServer((req, res) => { asked.push(req.url ?? ''); res.end('other') })
+    await new Promise<void>((ok) => other.listen(0, '127.0.0.1', ok))
+    ends.push(() => new Promise((ok) => { other.close(ok); other.closeAllConnections() }))
+    const at = other.address(), port = typeof at === 'object' ? at?.port : 0
+    const { look } = await open('outside', `
+      <button onclick="navigator.clipboard.writeText('x').then(() => say('복사됨'), () => say('복사 안 됨'))">복사</button>
+      <a href="mailto:someone@example.org">메일</a>
+      <a href="https://example.org/" target="_blank">밖의 쪽</a>
+      <button onclick="window.open('/')">새 창</button>
+      <button onclick="const a = document.createElement('a'); a.href = 'data:text/plain,x'; a.download = 'x.txt'; a.click()">내려받기</button>
+      <button onclick="if (confirm('정말 지울까요?')) send('DELETE', '/api/records/r1')">지우기</button>
+      <button onclick="fetch('http://127.0.0.1:${port}/direct', { mode: 'no-cors', method: 'POST', body: 'x' }).catch(() => {})">옆 포트</button>
+      <button onclick="location.href = 'http://127.0.0.1:${port}/go'">옆 포트로 가기</button>`)
+    const p = await look([{ click: '복사' }, { click: '메일' }, { click: '밖의 쪽' }, { click: '새 창' }, { click: '내려받기' }, { click: '지우기' }, { click: '옆 포트' }])
+    expect(p.steps.map((s) => s.kept)).toEqual([['the clipboard'], ['a link to another program'], ['a link outside the app'], ['a new window'], ['a download'], ['a browser dialog, answered with Cancel: "정말 지울까요?"'], []])
+    expect(p.steps[5]!.refused).toEqual([])
+    expect(p.title).toBe('복사 안 됨')
+    await expect(look([{ click: '옆 포트로 가기' }])).rejects.toThrow()
+    expect(asked).toEqual([])
+  }, 60_000)
+
+  it('창 밖에 닿는 일은 하지 않고 알린다: 인쇄 · 마이크 · 화면 찍기. 파일 고르기는 창을 열지 않고 걸음을 마친다', async () => {
+    const tab = Chrome.prototype.tab, events: string[] = []
+    const spy = vi.spyOn(Chrome.prototype, 'tab').mockImplementation(function (this: Chrome, on) { return tab.call(this, (e) => { events.push(e.method); on(e) }) })
+    ends.push(async () => spy.mockRestore())
+    const { look } = await open('outside2', `
+      <button onclick="window.print()">인쇄</button>
+      <button onclick="navigator.mediaDevices.getUserMedia({ audio: true }).then(() => say('들음'), (e) => say('마이크 ' + e.message))">받아쓰기</button>
+      <button onclick="navigator.mediaDevices.getDisplayMedia({ video: true }).then(() => say('찍음'), (e) => say('화면 ' + e.message))">화면 녹화</button>
+      <input type="file" id="file" hidden><button onclick="document.getElementById('file').click()">파일 올리기</button>
+      <button onclick="say('다음 걸음')">다음</button>`)
+    const media = 'the microphone, camera or screen'
+    const p = await look([{ click: '인쇄' }, { click: '받아쓰기' }])
+    expect(p.steps.map((s) => s.kept)).toEqual([['printing'], [media]])
+    expect(p.title).toBe('마이크 View only')
+    expect(await look([{ click: '화면 녹화' }])).toMatchObject({ title: '화면 View only', steps: [{ kept: [media] }] })
+    // 크롬은 고르는 창을 가로챘을 때만 이 알림을 보낸다
+    expect(events).not.toContain('Page.fileChooserOpened')
+    expect(await look([{ click: '파일 올리기' }, { click: '다음' }])).toMatchObject({ title: '다음 걸음', steps: [{ name: '파일 올리기', refused: [], kept: [] }, { name: '다음' }] })
+    expect(events.filter((e) => e === 'Page.fileChooserOpened')).toHaveLength(1)
+  }, 60_000)
+
+  it('메뉴를 펼치고 스크롤하며, 누른 것이 계정 화면을 열면 찍지 않는다. 앞에서 누른 것은 다음 창에 남지 않는다', async () => {
+    const { look } = await open('menu', `
+      <button aria-label="더 보기" onclick="document.getElementById('menu').hidden = false; localStorage.setItem('open', '1')">…</button>
+      <div id="menu" hidden><div onclick="say('환경을 누름')">환경</div></div>
+      <button onclick="location.hash = '#/account'">내 계정</button>
+      <button onclick="location.hash = '#/settings/features'">확장 기능</button>
+      <div style="height:3000px"></div><button onclick="say('아래 단추')">맨 아래</button>`, `if (localStorage.getItem('open')) say('남아 있음'); addEventListener('scroll', () => { document.getElementById('said').textContent = String(scrollY); say('스크롤 ' + Math.round(scrollY)) })`)
+    expect(await look([{ click: '더 보기' }, { click: '환경' }])).toMatchObject({ title: '환경을 누름', steps: [{ name: '더 보기' }, {}] })
+    expect((await look([])).title).toBe('누르는 화면')
+    expect((await look([{ scroll: 600 }])).title).toMatch(/^스크롤 (599|600|601)$/)
+    expect((await look([{ click: '맨 아래' }])).title).toBe('아래 단추')
+    expect(await look([{ click: '확장 기능' }])).toMatchObject({ at: '#/settings/features' })
+    await expect(look([{ click: '내 계정' }])).rejects.toMatchObject({ status: 403 })
+    await expect(look([{ click: '내 계정' }, { click: '확장 기능' }])).rejects.toMatchObject({ status: 403 })
+  }, 60_000)
+
+  it('누를 것이 없거나 여럿이거나 꺼졌거나 틀 안이면 멈추고, 그때의 그림과 까닭을 준다', async () => {
+    const { look } = await open('stops', `<button onclick="say('첫째')">열기</button><button onclick="say('둘째')">열기</button><button disabled>보관</button><iframe srcdoc="<button>안</button>" style="position:absolute;left:0;top:300px;width:200px;height:100px;border:0"></iframe>`)
+    const why = async (s: AppLookStep) => { const p = await look([s, { click: '열기', nth: 1 }]); expect(p.steps).toEqual([]); expect(p.title).toBe('누르는 화면'); return p.stopped }
+    expect(await why({ click: '없는 것' })).toContain('Nothing on this screen')
+    expect(await why({ click: '열기' })).toMatch(/2 things.*1: 열기 \(\d+, \d+\); 2: 열기/)
+    expect(await why({ click: '보관' })).toContain('disabled')
+    expect(await why({ x: 50, y: 350 })).toContain('embedded page')
+    expect(await look([{ click: '열기', nth: 2 }])).toMatchObject({ title: '둘째', steps: [{ name: '열기' }] })
+  }, 60_000)
+
+  it('앱이 켜지며 쪽을 다시 불러와도 앞 쪽의 요청을 기다리지 않는다', async () => {
+    const { app, look } = await open('reload', '', `if (!sessionStorage.getItem('again')) { sessionStorage.setItem('again', '1'); fetch('/api/plugins?first=1').catch(() => {}); setTimeout(() => location.reload(), 200) } else say('다시 불러옴')`)
+    app.addHook('preHandler', async (req) => { if (req.url.includes('first')) await new Promise((ok) => setTimeout(ok, 2500)) })
+    expect(await look([])).toMatchObject({ title: '다시 불러옴', unfinished: false, waiting: [] })
+  }, 60_000)
+
+  it('오래 답이 없는 요청이 하나 있어도 찍고, 그 주소를 알린다', async () => {
+    const { app, look } = await open('slow', '', `fetch('/api/plugins?slow=1')`)
+    app.addHook('preHandler', async (req) => { if (req.url.includes('slow')) await new Promise((ok) => setTimeout(ok, 9000)) })
+    const from = Date.now(), p = await look([])
+    expect(p).toMatchObject({ unfinished: true, waiting: ['GET /api/plugins'] })
+    expect(Date.now() - from).toBeLessThan(8000)
+  }, 60_000)
+})
+
+it('걸음은 누르기 · 자리 · 스크롤 가운데 하나이고, 과정의 한 줄에 연 주소와 누른 것이 남는다', () => {
+  for (const s of [{ click: '저장' }, { click: '저장', nth: 2 }, { x: 1, y: 2 }, { scroll: -300 }, { scroll: 300, x: 1, y: 2 }]) expect(AppLookSteps.safeParse([s]).success, JSON.stringify(s)).toBe(true)
+  for (const s of [{}, { x: 1 }, { nth: 1, x: 1, y: 1 }, { click: 'a', x: 1, y: 1 }, { click: 'a', scroll: 1 }, { type: '글' }, { click: ' ' }]) expect(AppLookSteps.safeParse([s]).success, JSON.stringify(s)).toBe(false)
+  expect(AppLookSteps.safeParse(Array.from({ length: 11 }, () => ({ scroll: 1 }))).success).toBe(false)
+  const line = (input: Record<string, unknown>) => describeStep({ rid: 'p', scope: { kind: 'all' }, repo: '/r' }, 'mcp__workbench__app_look', input)
+  expect(line({ screen: '#/settings', steps: [{ click: '환경' }, { scroll: 600 }, { x: 10, y: 20 }] })).toEqual({ tool: 'app_look', summary: '#/settings › 「환경」 › ↓600 › (10, 20)' })
+  expect(line({ screen: '#/' }).summary).toBe('#/')
+})

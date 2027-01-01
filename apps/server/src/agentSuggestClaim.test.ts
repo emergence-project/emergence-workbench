@@ -141,7 +141,7 @@ describe('맡을 시간이 지나면 의견을 거두고 한 번짜리 실행이
     const busy = await open('그냥 있어 주세요')
     const chat = await open('그냥 있어 주세요')
     const s = await suggest(chat, 'Beta.', 'Beta, from a waiting chat.')
-    expect((await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: 1 } } })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { limits: { chats: 1 } } })).statusCode).toBe(200)
     try {
       expect((await say(busy, '길게 생각해 주세요')).statusCode).toBe(200)
       await vi.waitFor(() => expect(holds.has(busy)).toBe(true))
@@ -164,7 +164,7 @@ describe('맡을 시간이 지나면 의견을 거두고 한 번짜리 실행이
       expect(seen.some((p) => p.includes('줄 서서'))).toBe(false)
       expect((await chatOf(chat)).state).toBe('idle')
     } finally {
-      await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: null } } })
+      await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { limits: { chats: null } } })
     }
   })
 

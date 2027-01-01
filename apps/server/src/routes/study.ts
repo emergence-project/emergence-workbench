@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { LIBRARY_RID, sameNoteFile } from '@rw/core'
 import { FileSaved } from '@rw/core/contract/history'
 import { TrashedNote, TrashList } from '@rw/core/contract/research'
+import { DocOk } from '@rw/core/contract/docs'
 import * as C from '@rw/core/contract/study'
 import { ConceptCreated } from '@rw/core/contract/library'
 import * as P from '@rw/core/contract/studyProblems'
@@ -9,6 +10,7 @@ import { parseBody, replies } from '../contract.js'
 import { savedState } from '../fileHistory.js'
 import { listNotes } from '../noteList.js'
 import { archiveStudy, checkStudy, createStudy, listStudy, listStudyTrash, readStudy, restoreStudy, saveStudy, setStudyState, studyFile, trashStudy } from '../study.js'
+import { createStudyCopy, seeOriginal } from '../studyCopy.js'
 import { createStudyNote } from '../studyNotes.js'
 import { addProblems, addTry, readProblems, removeProblem, removeSet, renameSet, saveProblem } from '../studyProblems.js'
 import { t } from '../i18n.js'
@@ -23,7 +25,7 @@ export function registerStudy(app: FastifyInstance, ctx: RouteContext): void {
   app.get('/api/library/study', replies(C.StudyBooks), async (): Promise<C.StudyBooks> => {
     const ix = ctx.conceptIndex()
     await ix?.ready()
-    return listStudy(lib(), (ids) => ix?.rows(ids) ?? [])
+    return listStudy(lib(), (ids) => ix?.rows(ids) ?? [], (study) => ix?.studyNotes(study) ?? [])
   })
   app.post('/api/library/study', replies(C.StudyCreated), async (req): Promise<C.StudyCreated> => createStudy(lib(), parseBody(C.NewStudyBookBody, req.body)))
   /** 장에 적어 둔 노트를 공부 노트로 만든다 (명세 175). 같은 이름의 노트가 있으면 그 노트를 장에 잇는다 */
@@ -33,6 +35,22 @@ export function registerStudy(app: FastifyInstance, ctx: RouteContext): void {
     const made = createStudyNote(lib(), ix, req.params.id, parseBody(C.NewStudyNoteBody, req.body).concept)
     ix?.invalidate()
     return made
+  })
+  /** 장에 적힌 개념노트를 고칠 사본을 공부 노트로 만든다 (명세 175 PR 2). 이미 있으면 그것을 준다 */
+  app.post<{ Params: { id: string } }>('/api/library/study/:id/copy', replies(ConceptCreated), async (req): Promise<ConceptCreated> => {
+    const ix = ctx.conceptIndex()
+    await ix?.ready()
+    const made = createStudyCopy(lib(), ix, req.params.id, parseBody(C.NewStudyNoteBody, req.body).concept)
+    ix?.invalidate()
+    return made
+  })
+  /** 사본을 만든 뒤 바뀐 개념노트의 글을 봤다: 이제 그 글을 바탕으로 반영할 수 있다 */
+  app.post('/api/library/study-copy/seen', replies(DocOk), async (req): Promise<DocOk> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('바뀐 글은 사용자만 확인합니다', 'Only the user confirms having read the changes'))
+    const { doc, hash } = parseBody(C.StudyCopySeenBody, req.body)
+    seeOriginal(lib(), doc, hash)
+    ctx.conceptIndex()?.invalidate()
+    return { ok: true }
   })
   app.get<{ Params: { id: string } }>('/api/library/study/:id', replies(C.StudyBook), async (req): Promise<C.StudyBook> => {
     await ctx.conceptIndex()?.ready()

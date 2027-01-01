@@ -50,7 +50,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
   beforeAll(async () => {
     a = buildApp({ configDir: path.join(tmp, 'config-record-chats'), agentRunner: runner })
     rid = (await a.inject({ method: 'POST', url: '/api/researches', payload: { path: makeRepo('record-chats') } })).json().id as string
-    await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'instant', questions: 'instant' } })
+    await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { instructions: 'instant', questions: 'instant' } })
     R = `/api/researches/${rid}/comments/project`
   })
   afterAll(async () => { await a.close() })
@@ -87,7 +87,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
     const c = (await chats()).find((x) => x.record?.id === id)!
     const idle = () => vi.waitFor(async () => expect((await chats()).find((x) => x.id === c.id)!.state).toBe('idle'))
     await idle()
-    await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'manual', questions: 'manual' } })
+    await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { instructions: 'manual', questions: 'manual' } })
     try {
       await a.inject({ method: 'POST', url: `${R}/${id}/reply`, headers: SCREEN, payload: { text: '차수 6은?' } })
       await vi.waitFor(async () => expect((await record(id)).answers).toHaveLength(3))
@@ -103,7 +103,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
       await a.inject({ method: 'POST', url: `${R}/${fresh}/reply`, headers: SCREEN, payload: { text: '덧붙임' } })
       expect((await chats()).some((x) => x.record?.id === fresh)).toBe(false)
       expect(seen.length).toBe(runs)
-    } finally { await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'instant', questions: 'instant' } }) }
+    } finally { await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { instructions: 'instant', questions: 'instant' } }) }
   })
 
   it('지시는 노트를 고칠 수 있는 대화를 열고, 고친 곳을 답 아래에 적는다', async () => {

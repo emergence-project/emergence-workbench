@@ -4,6 +4,7 @@
 // 이 컴퓨터에서 돈 대화(예전 대화 · 새 대화에서 「이 맥」을 고른 것)는 이 컴퓨터에서 그대로 돌고, 목록에 「이 맥」(local)으로 함께 보인다 (11/20 「그렇게하자」)
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import WebSocket from 'ws'
+import { SETTING_SAVES } from '@rw/core'
 import { CentralState as CentralStateShape, ChatFindQuery, ChatFound as ChatFoundShape, ChatList as ChatListShape, type CentralKid, type CentralState, type ChatFound, type ChatHit, type ChatList, type ChatRow } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/devices'
 import { SHARED_CONTRACT, contractGap } from '@rw/core/contract/sharedVersion'
@@ -76,11 +77,16 @@ export function setLocalChats(app: FastifyInstance, l: LocalChats): void { local
 const HERE_LISTS = ['/api/agent-chats/cloud', '/api/agent-chats/agents', '/api/agent-chats/models', '/api/agent-chats/models/update', '/api/agent-chats/extras']
 /**
  * 에이전트의 더하기 · 삭제 · 연결 확인 (routes/acpAgents.ts): 늘 이 컴퓨터의 것이고, ?at=server를 붙인 것만 서버로 넘긴다 (12/30, 설정에서 서버를 고른 때).
- * 확장의 켜기 · 끄기(routes/plugins.ts)도 같다: 서버에서 도는 중앙의 설정 제안 카드를 이 컴퓨터에서 승인할 때 (명세 139)
+ * 확장의 켜기 · 끄기(routes/plugins.ts)와 설정 제안 카드가 읽고 저장하는 설정도 같다: 서버에서 도는 중앙의 카드를 이 컴퓨터에서 승인할 때 (명세 139)
  */
-const askedAtServer = (url: string): boolean => /^\/api\/(?:acp-agents|plugins)(?:\/|\?|$)/.test(url) && new URL(url, 'http://x').searchParams.get('at') === 'server'
-/** 확장을 켜고 끄는 길: 서버는 기기 열쇠만 보고 사용자의 것으로 믿으므로 화면의 요청만 넘긴다 */
-const PLUGIN_SET = /^\/api\/plugins\/[^/]+$/
+const askedAtServer = (req: FastifyRequest, route: string): boolean => {
+  if (new URL(req.url, 'http://x').searchParams.get('at') !== 'server') return false
+  return /^\/api\/(?:acp-agents|plugins)(?:\/|\?|$)/.test(req.url) || (req.method === 'GET' ? CARD_READS.includes(route) : CARD_SAVES.includes(`${req.method} ${route}`))
+}
+/** 계정을 고르는 길은 넘기지 않는다: 그 라우트가 돈이 드는 계정인지 보고 앱 비밀번호를 확인한 뒤 스스로 서버로 넘긴다 (routes/claudeAccounts.ts) */
+const CARD_SAVES = SETTING_SAVES.filter((x) => !x.endsWith('/roles'))
+/** 설정 제안 카드가 읽는 응답. 화면만 읽는다: 중앙은 settings_read로 걸러진 값을 본다 */
+const CARD_READS = ['/api/settings', '/api/settings/agents', '/api/settings/sync', '/api/settings/ai-key', '/api/settings/codex', '/api/multi-device']
 /** 카드를 여는 길 가운데 대화 id를 주소가 아니라 몸(chat)에 싣는 것 (feedback_add · guide_propose): 이 컴퓨터의 대화면 넘기지 않는다 */
 const CARD_ADDS = ['/api/agent-central/feedback/add', '/api/agent-central/guide/add']
 /**
@@ -182,9 +188,9 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     const pathOnly = req.url.split('?')[0] ?? '', route = req.routeOptions.url ?? pathOnly
     const read = req.method === 'GET' || req.method === 'HEAD'
     const hits = (re: RegExp) => re.test(route) || re.test(pathOnly)
-    const atServer = askedAtServer(req.url)
+    const atServer = askedAtServer(req, route)
     if (!atServer && !isChatPath(route) && !isChatPath(pathOnly)) return
-    if (req.headers['x-rw-agent'] !== undefined && (read ? SCREEN_READ.includes(route) : atServer || hits(SCREEN_ONLY))) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
+    if (req.headers['x-rw-agent'] !== undefined && (read ? SCREEN_READ.includes(route) || (atServer && CARD_READS.includes(route)) : atServer || hits(SCREEN_ONLY))) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
     // 서버에 온 요청(다른 컴퓨터가 넘긴 것)은 다시 넘기지 않는다
     if (req.headers[DEVICE_KEY_HEADER] !== undefined) return
     const cfg = remote()
@@ -213,7 +219,8 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     const asksSetting = hits(SETTING_ASK)
     if (asksSetting) centralOnly(req.headers)
     if (hits(SETTING_CARD) && !fromScreen(req)) return reply.status(403).send({ error: t('설정 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a settings card, on the card in that conversation') })
-    if (!read && hits(PLUGIN_SET) && !fromScreen(req)) return reply.status(403).send({ error: t('확장은 사용자가 화면에서만 켜고 끕니다', 'Only the user turns extensions on or off, on the screen') })
+    // 서버는 기기 열쇠만 보고 사용자의 것으로 믿으므로 설정을 저장하는 길은 화면의 요청만 넘긴다
+    if (SETTING_SAVES.includes(`${req.method} ${route}`) && !fromScreen(req)) return reply.status(403).send({ error: t('설정은 사용자가 화면에서만 바꿉니다', 'Only the user changes settings, on the screen') })
     if ((hits(PICK_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정과 클라우드는 사용자가 화면에서만 고릅니다', 'Only you can pick the account or the cloud of a conversation, on the screen') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()

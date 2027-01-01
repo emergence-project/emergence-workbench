@@ -434,13 +434,13 @@ describe('설정 저장의 결과 (화면의 「열린 대화 n개가 다음 차
     const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> { yield { type: 'session', id: 's' }; yield { type: 'result', ok: true } }
     const app = buildApp({ configDir: path.join(tmp, 'config'), agentRunner: runner })
     expect((await app.inject({ method: 'POST', url: '/api/researches', payload: { path: dir } })).statusCode).toBe(200)
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { project: { trust: 'auto' } } } })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { kinds: { project: { trust: 'auto' } } } })
     const c = (await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'sample-research', text: '요약' } })).json().chat
     await vi.waitFor(async () => expect((await app.inject({ method: 'GET', url: `/api/agent-chats/${c.id}` })).json().chat.state).toBe('idle'))
-    const narrow = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { project: { trust: 'ask' } } } })).json()
+    const narrow = (await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { kinds: { project: { trust: 'ask' } } } })).json()
     expect(narrow.narrowed).toBe(1)
     expect((await app.inject({ method: 'GET', url: `/api/agent-chats/${c.id}` })).json().chat).toMatchObject({ mode: 'ask' })
-    const widen = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { project: { trust: 'auto' } } } })).json()
+    const widen = (await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { kinds: { project: { trust: 'auto' } } } })).json()
     expect(widen.narrowed).toBeUndefined()
     await app.close()
   })
@@ -456,8 +456,8 @@ describe('설정 저장의 결과 (화면의 「열린 대화 n개가 다음 차
       return new Response(JSON.stringify(server), { status: 200, headers: { 'content-type': 'application/json' } })
     }
     const app = buildApp({ configDir: path.join(tmp, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: () => ({ on: () => {}, close: () => {} }) } })
-    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'on' } })
-    const got = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { project: { trust: 'ask' } } } })).json()
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { sync: 'on' } })
+    const got = (await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { kinds: { project: { trust: 'ask' } } } })).json()
     expect(puts.at(-1)).toMatchObject({ kinds: { project: { trust: 'ask' } } })
     expect(got.narrowed).toBe(2)
     await app.close()

@@ -128,7 +128,7 @@ describe('새 설치에서 꺼진 실험은 흔적이 없다', () => {
     expect(centralBrief(false, false)).not.toMatch(/room_ask|debate_open|\/토론|feedback_report/)
 
     // 설정 › 기능에서 흐름을 켜면 그 줄만 파일에 적힌다
-    expect((await app.inject({ method: 'PUT', url: '/api/plugins/flow', payload: { installed: true } })).json().plugins[0]).toMatchObject({ id: 'flow', installed: true })
+    expect((await app.inject({ method: 'PUT', url: '/api/plugins/flow', headers: { 'x-rw-screen': '1' }, payload: { installed: true } })).json().plugins[0]).toMatchObject({ id: 'flow', installed: true })
     expect(config(d)).toMatch(/plugins:\n {2}flow:\n {4}installed: true/)
     expect(config(d)).not.toMatch(/proposals|group-room/)
     expect(toolsOf({ central: true })).toContain('problem_brief')
@@ -147,7 +147,7 @@ describe('새 설치에서 꺼진 실험은 흔적이 없다', () => {
     expect(toolsOf({ central: true })).toEqual(expect.arrayContaining(['feedback_report', 'feedback_report_results']))
     expect(centralBrief(false)).toMatch(/room_ask/)
     expect(centralBrief(false)).toMatch(/feedback_report_results/)
-    await app.inject({ method: 'PUT', url: '/api/plugins/proposals', payload: { installed: false } })
+    await app.inject({ method: 'PUT', url: '/api/plugins/proposals', headers: { 'x-rw-screen': '1' }, payload: { installed: false } })
     expect(config(d)).toMatch(/plugins:\n {2}proposals:\n {4}installed: false/)
     expect(config(d)).not.toMatch(/flow:|group-room/)
     expect((await app.inject({ method: 'GET', url: '/api/plugins' })).json().plugins[0]).toMatchObject({ id: 'flow', installed: true })

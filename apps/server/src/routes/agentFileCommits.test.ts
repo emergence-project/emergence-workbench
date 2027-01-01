@@ -85,7 +85,7 @@ describe('에이전트 요청이 쓴 파일만 커밋한다', () => {
       await call('POST /api/researches/:rid/task-attempts', '/task-attempts', { kind: 'end', taskId: report.taskId, requestId: 'a2', of: 'A1', outcome: 'support', result: 'Fits.' }, ['^M .*attempts\\.jsonl$'])
 
       // 프로젝트 제안과 거르기 (명세 164): 앱 안 대화만 쓴다
-      expect((await s.app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { proposals: { [s.id]: true } } })).statusCode).toBe(200)
+      expect((await s.app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { proposals: { [s.id]: true } } })).statusCode).toBe(200)
       const chatId = async () => (await s.app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: s.id, text: 'hi' } })).json().chat.id as string
       const writer = await chatId(), screener = await chatId()
       const { proposal } = await call('POST /api/researches/:rid/proposals', '/proposals', { what: 'Check it', evidence: [{ kind: 'file', ref: 'paper/main.tex', says: 'x' }], expect: 'x', firstCheck: 'x', done: 'x', chat: writer }, ['^A workbench/proposals/'])

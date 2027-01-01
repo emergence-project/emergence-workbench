@@ -75,7 +75,8 @@ export interface ListQuery {
 // 13: 노트 id가 라이브러리 안 경로 (하위 폴더 · 한글 · 공백 이름도 노트, 명세 86). 파일 이름 이름(rank 2)은 경로의 마지막 칸 (2026-12-12)
 // 14: 지식 종류(scope) — 지식 화면의 「프로젝트」 탭 (명세 165, 2026-12-29)
 // 15: 공부 노트(study_note) — 지식의 목록 · 지도 · 점검 · 수에서 뺀다. study_ref는 머리말에 적힌 그대로이고, 주제가 지워졌으면 study_note는 비어 지식에 보인다 (명세 175, 2027-01-01)
-const SCHEMA = 15
+// 16: 개념노트의 사본(study_of) — 이름을 싣지 않아 [[이름]]이 늘 원래 개념노트를 가리킨다. copy_ref는 머리말에 적힌 그대로이고, 원래 노트가 없으면 study_of는 비어 보통의 공부 노트가 된다 (명세 175, 2027-01-01)
+const SCHEMA = 16
 /** 지식에 보이는 노트: 공부에서 다듬는 노트는 뺀다. 링크 · 이름 · 본문 찾기는 모든 노트를 본다 */
 export const KNOWN = "n.study_note = ''"
 
@@ -105,7 +106,7 @@ export class ConceptIndex {
       this.db.exec(`
         CREATE TABLE notes (id TEXT PRIMARY KEY, key TEXT NOT NULL, title TEXT NOT NULL, subject TEXT NOT NULL, aliases TEXT NOT NULL,
           unfinished TEXT NOT NULL, is_unfinished INTEGER NOT NULL, is_empty INTEGER NOT NULL, checked TEXT NOT NULL,
-          locked INTEGER NOT NULL, mtime REAL NOT NULL, size INTEGER NOT NULL, has_source INTEGER NOT NULL, sources INTEGER NOT NULL, subjects TEXT NOT NULL, summary TEXT NOT NULL, scope TEXT NOT NULL, study_note TEXT NOT NULL, study_ref TEXT NOT NULL);
+          locked INTEGER NOT NULL, mtime REAL NOT NULL, size INTEGER NOT NULL, has_source INTEGER NOT NULL, sources INTEGER NOT NULL, subjects TEXT NOT NULL, summary TEXT NOT NULL, scope TEXT NOT NULL, study_note TEXT NOT NULL, study_ref TEXT NOT NULL, study_of TEXT NOT NULL, copy_ref TEXT NOT NULL);
         CREATE TABLE index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE note_subjects (note TEXT NOT NULL, subject TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(note, subject));
         CREATE INDEX note_subjects_path ON note_subjects(subject, note);
@@ -179,8 +180,8 @@ export class ConceptIndex {
     this.lastRefresh = now
     this.refreshBib()
     const scan = scanConceptFiles(this.lib, this.skipDirs())
-    const known = new Map((this.db.prepare('SELECT id, mtime, size, study_note, study_ref FROM notes').all() as { id: string; mtime: number; size: number; study_note: string; study_ref: string }[]).map((r) => [r.id, r]))
-    const studies = studyIds(this.lib)
+    const known = new Map((this.db.prepare('SELECT id, mtime, size, study_note, study_ref, study_of, copy_ref FROM notes').all() as { id: string; mtime: number; size: number; study_note: string; study_ref: string; study_of: string; copy_ref: string }[]).map((r) => [r.id, r]))
+    const studies = studyIds(this.lib), here = new Set(scan.notes.map((n) => n.id))
     const seen = new Set<string>()
     const unread = scan.unread
     const changed: { id: string; file: string; mtime: number; size: number }[] = []
@@ -191,8 +192,8 @@ export class ConceptIndex {
       let st: fs.Stats
       try { st = fs.statSync(file) } catch { continue }
       const k = known.get(id)
-      // 주제를 지우거나 되살리면 그 공부 노트만 다시 읽는다
-      if (treeChanged || !k || k.mtime !== st.mtimeMs || k.size !== st.size || (k.study_ref && studies.has(k.study_ref) !== !!k.study_note)) changed.push({ id, file, mtime: st.mtimeMs, size: st.size })
+      // 주제를 지우거나 되살리면 그 공부 노트만, 원래 개념노트를 지우거나 되살리면 그 사본만 다시 읽는다
+      if (treeChanged || !k || k.mtime !== st.mtimeMs || k.size !== st.size || (k.study_ref && studies.has(k.study_ref) !== !!k.study_note) || (k.copy_ref && here.has(k.copy_ref) !== !!k.study_of)) changed.push({ id, file, mtime: st.mtimeMs, size: st.size })
     }
     this.unread = unread.sort((a, b) => a.localeCompare(b))
     const removed = [...known.keys()].filter((id) => !seen.has(id))
@@ -202,7 +203,7 @@ export class ConceptIndex {
       'DELETE FROM fts WHERE rowid = (SELECT rowid FROM notes WHERE id = ?)',
       'DELETE FROM note_subjects WHERE note = ?', 'DELETE FROM notes WHERE id = ?', 'DELETE FROM note_details WHERE id = ?', 'DELETE FROM names WHERE id = ?', 'DELETE FROM links WHERE src = ?', 'DELETE FROM cites WHERE src = ?',
     ].map((s) => this.db.prepare(s))
-    const insNote = this.db.prepare('INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    const insNote = this.db.prepare('INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     const insSubject = this.db.prepare('INSERT INTO note_subjects VALUES (?,?,?)')
     const insDetails = this.db.prepare('INSERT INTO note_details VALUES (?,?,?)')
     const insName = this.db.prepare('INSERT INTO names VALUES (?,?,?,?)')
@@ -231,17 +232,18 @@ export class ConceptIndex {
         if (known.has(c.id)) for (const d of del) d.run(c.id)
         const { fm, body } = splitFrontmatter(raw)
         const raws = metaOf(fm, conceptBaseName(c.id)), meta = withStudy(raws, (s) => studies.has(s))
+        const copyOf = raws.studyOf && here.has(raws.studyOf.id) ? raws.studyOf.id : ''
         const ids = acceptedSubjects(tree, fm.subjects)
         const subject = tree.enabled ? (ids[0] ? subjectLabel(tree, ids[0]) : '') : meta.subject ?? ''
         const unf = unfinishedReasons(body)
-        const key = (meta.study && topicKey(path.basename(meta.study, '.md'))) || topicKey(meta.title) || `concept-${c.id}`
+        const key = copyOf ? `copy-${c.id}` : (meta.study && topicKey(path.basename(meta.study, '.md'))) || topicKey(meta.title) || `concept-${c.id}`
         const checked = checkStateOf(meta, body)
         const cites = new Set([...meta.sources, ...inlineCites(body)])
         const library: LibraryNote = { kind: 'concept', id: c.id, title: meta.title, status: checked === 'ok' ? 'reviewed' : 'draft',
           empty: unf.includes(EMPTY_NOTE), study: meta.study, mtime: c.mtime, hash: hashOf(raw), format: 'md', unfinished: unf, checked, locked: meta.locked, ...(meta.studyNote && { studyNote: meta.studyNote }) }
         const knowledge = parseKnowledgeMarkdown(raw, c.mtime, c.size, fm)
         const { lastInsertRowid } = insNote.run(c.id, key, meta.title, subject, JSON.stringify(meta.aliases), JSON.stringify(unf), unf.length ? 1 : 0,
-          unf.includes(EMPTY_NOTE) ? 1 : 0, checked, meta.locked ? 1 : 0, c.mtime, c.size, hasSource(meta, body) ? 1 : 0, cites.size, JSON.stringify(ids), firstSentence(knowledge.summary), meta.scope ?? '', meta.studyNote ?? '', raws.studyNote ?? '')
+          unf.includes(EMPTY_NOTE) ? 1 : 0, checked, meta.locked ? 1 : 0, c.mtime, c.size, hasSource(meta, body) ? 1 : 0, cites.size, JSON.stringify(ids), firstSentence(knowledge.summary), meta.scope ?? '', meta.studyNote ?? '', raws.studyNote ?? '', copyOf, raws.studyOf?.id ?? '')
         for (const k of cites) insCite.run(c.id, k)
         ids.forEach((id, position) => insSubject.run(c.id, id, position))
         insDetails.run(c.id, JSON.stringify(library), JSON.stringify(knowledge))
@@ -249,7 +251,7 @@ export class ConceptIndex {
         const names = new Map<string, number>()
         for (const [n, rank] of [[meta.title, 0], ...meta.aliases.map((a) => [a, 1] as const), [conceptBaseName(c.id), 2]] as const) {
           const k = topicKey(n)
-          if (k && !names.has(k)) names.set(k, rank)
+          if (k && !copyOf &&!names.has(k)) names.set(k, rank)
         }
         for (const [k, rank] of names) insName.run(k, c.id, rank, looseTopicKey(k))
         const targets = new Map<string, string>()
@@ -565,6 +567,7 @@ function rowOf(r: Record<string, unknown>): ConceptRow {
     locked: r.locked === 1,
     ...(typeof r.summary === 'string' && r.summary && { summary: r.summary }),
     ...(typeof r.study_note === 'string' && r.study_note && { studyNote: r.study_note }),
+    ...(typeof r.study_of === 'string' && r.study_of && { studyOf: r.study_of }),
   }
 }
 
