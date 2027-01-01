@@ -38,6 +38,12 @@ type Placed = ViewComment & { src: string; attach: Attach }
 const fileOf = (p: GalleryPicture, v?: number): CommentFile => ({ ref: p.path ?? p.src, name: p.alt, ...(v && { v }) })
 const NOWHERE: CommentTo = { name: '', send: () => Promise.resolve() }
 
+/** 창 안에서 연 것이 처음 연 그림들 중 하나면 그 그림들로 돌아간다: 고른 영역을 크게 본 뒤 이름 칩을 누르면 고르는 줄과 html이 그대로 있다 */
+export function backTo(first: GalleryPicture[], pictures: GalleryPicture[], start: number): { pictures: GalleryPicture[]; start: number } {
+  const k = pictures.length === 1 ? first.findIndex((x) => x.src === pictures[0]?.src) : -1
+  return k < 0 ? { pictures, start } : { pictures: first, start: k }
+}
+
 export function PictureTalk({ pictures, start, onClose, tools, fold, to, onCollect, side }: {
   pictures: GalleryPicture[]; start: number; onClose(): void; tools?(p: GalleryPicture): ReactNode; fold?: GalleryFold
   /** 댓글을 받는 곳. 없으면(지난 처리 · 읽기만 하는 대화) 댓글 자리를 뺀다 */
@@ -71,8 +77,9 @@ export function PictureTalk({ pictures, start, onClose, tools, fold, to, onColle
     ...(on?.src === p.src && c.open?.spot?.mark ? [{ ...c.open.spot.mark, n: Math.max(0, ...placed.map((x) => x.n)) + 1 }] : []),
   ]
   const at = shown.pictures[shown.start]?.path
+  const show = (ps: GalleryPicture[], s: number) => leaveEdits(edits, () => { c.close(); setShown((o) => ({ ...backTo(pictures, ps, s), n: o.n + 1 })) })
   return (
-    <PictureChatContext.Provider value={{ show: (ps, s) => leaveEdits(edits, () => { c.close(); setShown((o) => ({ pictures: ps, start: s, n: o.n + 1 })) }) }}>
+    <PictureChatContext.Provider value={{ show }}>
       <PictureGallery key={shown.n} pictures={shown.pictures} start={shown.start} onClose={onClose} tools={tools} fold={fold} edits={edits} comment={to && !on?.crop && !on?.body ? c.pill : undefined}
         layer={(p) => <MarkLayer key={p.src} marks={marks(p)} on={!!to && !p.crop && c.on} still={p.html && p.src} onAdd={(m, size, box, crop) => { setOn(p); c.place(markSpot(m, size, crop), box) }} />}
         own={(p) => p.body ?? chatItemBody(p, { ...c, kept: placed.filter((x) => x.src === p.src), place: (spot, box) => { setOn(p); c.place(spot, box) } }, to && c.pill)}

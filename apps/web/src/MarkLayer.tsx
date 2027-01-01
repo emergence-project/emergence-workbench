@@ -1,7 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import { circled, type MarkOn, type PicMark } from './pictureMarks'
 import { toView, useMarkPage, type Area } from './markPage'
-import { cropPicture, cropStill } from './attachCrop'
+import { cropDrawn, cropPicture, cropStill } from './attachCrop'
 import type { Anchor } from './menuPlace'
 
 /** 그림 위 층: 찍은 위치를 그리고, 켜져 있으면 누르기(점) · 끌기(영역)를 받는다. 꺼져 있으면 그림(시안 html)을 그대로 누른다.
@@ -30,7 +30,8 @@ export function MarkLayer({ marks, on, still, onAdd }: { marks: PicMark[]; on: b
     const frame = page.frame()
     if (!frame) return onAdd(m, size, at, img ? cropPicture(img, m) : undefined)
     const found = await page.place(frame, m)
-    const crop = found && still ? await cropStill(still, found.mark, found.size) : undefined
+    // 그림 파일이 쪽과 다른 모양이면(창 높이가 다르면 흔하다) 쪽이 넘긴 지금 모습에서 자른다
+    const crop = (found && still ? await cropStill(still, found.mark, found.size) : undefined) ?? (found?.drawn ? await cropDrawn(found.drawn, m) : undefined)
     // 묻는 동안 다른 그림으로 넘겼으면 버린다
     if (el.isConnected) onAdd(found?.mark ?? m, found?.size ?? 'part', at, crop)
   }
