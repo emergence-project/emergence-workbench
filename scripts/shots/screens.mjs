@@ -389,6 +389,8 @@ export const DEFAULT_SCREENS = [
   ['agent-setting-moved', '#/agent/{done}', '설정 카드 경고', ['설정 승인 버튼']],
   ['agent-setting-screen', '#/agent/{done}', '변경할 설정'],
   ['agent-setting-extension', '#/agent/{done}', '설정 카드 경고'],
+  ['agent-setting-auto', '#/agent/{done}', '설정 카드 경고'],
+  ['agent-setting-look', '#/agent/{done}', '설정 변경 전'],
   ['agent-setting-done', '#/agent/{done}', '설정 제안 카드'],
   // 에이전트가 옮긴 노트의 줄 (12/28): 바뀐 노트를 펼친 줄과 되돌린 줄 (shots.mjs)
   ['agent-moved', '#/agent/{done}', '옮긴 노트', ['옮기며 바뀐 노트']],

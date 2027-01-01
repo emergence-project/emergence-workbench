@@ -16,15 +16,17 @@ import { ConflictError, type Workbench } from './workbench.js'
  * 블록의 정본은 노트의 Markdown이다. 읽고 고치는 글자의 규칙은 core note-blocks.ts 한 곳에 있다.
  * 라이브러리(registry.library())를 주면 개념노트의 블록을 같은 꼴로 준다. 그때 doc은 파일이 아니라 개념노트의 id다 (docs.ts와 같다).
  */
-export interface Body { doc: string; title: string; body: string; /** 저장소 기준 파일 */ file: string; /** 본문 앞에 있는 머리말의 줄 수 */ above: number; locked?: boolean | undefined }
-const conceptBody = (text: string, id: string) => { const { fm, body } = splitFrontmatter(text), meta = metaOf(fm, conceptBaseName(id)); return { title: meta.title, locked: meta.locked, body, above: text.slice(0, text.length - body.length).split('\n').length - 1 } }
+export interface Body { doc: string; title: string; body: string; /** 저장소 기준 파일 */ file: string; /** 본문 앞에 있는 머리말의 줄 수 */ above: number; locked?: boolean | undefined; /** 개념노트의 사본 (명세 175): 같은 이름표의 블록이 원래 노트에 있다 */ copy?: true }
+const conceptBody = (text: string, id: string) => { const { fm, body } = splitFrontmatter(text), meta = metaOf(fm, conceptBaseName(id)); return { title: meta.title, locked: meta.locked, ...(meta.studyOf && { copy: true as const }), body, above: text.slice(0, text.length - body.length).split('\n').length - 1 } }
 const cachedText = fileCache((text) => text)
 function bodiesOf(wb: Workbench, fresh = false): Body[] {
   const { concepts } = wb.more
   if (!concepts) return noteBodies(wb, fresh).filter(({ row }) => row.format === 'md').map(({ row, body }) => ({ doc: row.file, title: row.title, body, file: row.file, above: 0, locked: row.locked }))
-  return scanConceptFiles(concepts.lib, concepts.skipDirs()).notes.flatMap((n) => {
+  const all = scanConceptFiles(concepts.lib, concepts.skipDirs()).notes.flatMap((n): Body[] => {
     try { return [{ doc: n.id, file: n.rel, ...conceptBody(fresh ? fs.readFileSync(n.file, 'utf8') : cachedText(n.file), n.id) }] } catch { return [] }
   })
+  // 사본은 맨 뒤에: 이름으로 가리킨 블록은 늘 원래 개념노트의 것이다
+  return [...all.filter((b) => !b.copy), ...all.filter((b) => b.copy)]
 }
 const blocksOf = ({ doc, title, body, locked }: Body): (PlacedBlock & { locked?: true })[] =>
   parseNoteBlocks(body).map((b, n) => ({ ...b, doc, note: title, n, ...(locked && { locked: true as const }) }))
@@ -33,7 +35,8 @@ const freshBlocks = (wb: Workbench): PlacedBlock[] => bodiesOf(wb, true).flatMap
 
 /** One reading of the notes with their parsed blocks (blocks[i] belongs to bodies[i]). One request passes it to blockUses, placedBlocks and sharedUses, so the notes are read and parsed once */
 export interface NoteRead { bodies: readonly Body[]; blocks: readonly (readonly (PlacedBlock & { locked?: true })[])[] }
-export function readNotes(wb: Workbench, fresh = false): NoteRead { const bodies = bodiesOf(wb, fresh); return { bodies, blocks: bodies.map(blocksOf) } }
+/** 사본의 블록은 세지 않는다 (copies를 주면 함께: 사본을 연 화면이 제 블록을 찾게) */
+export function readNotes(wb: Workbench, fresh = false, copies = false): NoteRead { const bodies = bodiesOf(wb, fresh).filter((b) => copies || !b.copy); return { bodies, blocks: bodies.map(blocksOf) } }
 
 /** Character offset -> line number (from 1). Collects the line breaks once, at the first lookup, then searches them */
 export function lineFinder(body: string): (i: number) => number {
@@ -46,7 +49,7 @@ export function lineFinder(body: string): (i: number) => number {
   }
 }
 
-export const projectBlocks = (wb: Workbench): DocBlock[] => placedBlocks(wb).map((b) => b.block)
+export const projectBlocks = (wb: Workbench): DocBlock[] => placedBlocks(wb, false, readNotes(wb, false, true)).map((b) => b.block)
 
 export interface Placed { block: DocBlock; refs: string[]; last: number; /** 저장소 기준 파일과, 그 파일에서 본문 앞의 줄 수 */ file: string; above: number }
 /** 블록과, 그 블록의 마지막 줄 (첫 줄은 block.line). fresh면 노트를 캐시 없이 새로 읽는다 */

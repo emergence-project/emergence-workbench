@@ -271,7 +271,7 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     expect(ho.json().error).toContain('agent-test')
     // 바로 맡기기를 켜고 새 항목을 남기면 그 항목만 맡긴다
     const cur = (await fb.inject({ method: 'GET', url: '/api/settings/agents' })).json()
-    expect((await fb.inject({ method: 'PUT', url: '/api/settings/agents', payload: { ...cur, feedback: 'instant' } })).statusCode).toBe(200)
+    expect((await fb.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-screen': '1' }, payload: { ...cur, feedback: 'instant' } })).statusCode).toBe(200)
     const k2 = await add('질문', '달력 색은 무슨 뜻인가요?')
     await vi.waitFor(async () => {
       const items = (await fb.inject({ method: 'GET', url: '/api/agent-central/feedback' })).json().items as { key: string; chat?: string }[]

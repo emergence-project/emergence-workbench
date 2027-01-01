@@ -58,7 +58,9 @@ export const StudyConcept = z.object({ id: z.string(), title: z.string(), checke
   /** 제목 · 틀뿐인 노트 (지식 점검의 「비어 있음」과 같은 판정). 아니면 칸이 없다 */
   empty: z.literal(true).optional(),
   /** 공부 노트로 다듬는 중 (명세 175). 개념노트로 옮기면 칸이 없다 */
-  studying: z.literal(true).optional() }).strict()
+  studying: z.literal(true).optional(),
+  /** 이 개념노트를 고치는 중인 사본(공부 노트)의 id (명세 175). 반영하면 칸이 없다 */
+  copy: z.string().optional() }).strict()
 /** 읽을 것 하나: 문헌(references.bib 키 + 쪽 · 절) 또는 글과 주소. label은 화면에 보일 짧은 이름(저자 연도), 키가 bib에 없거나 주소의 노트를 찾지 못하면 missing */
 export const StudyRead = z.object({
   key: z.string().optional(),
@@ -117,6 +119,9 @@ export const SaveStudyBookBody = z.object({
 }).strict()
 /** POST /study/:id/note: 장의 목록에 적어 둔 노트를 공부 노트로 만든다 (명세 175). concept = 목록에 적힌 id */
 export const NewStudyNoteBody = z.object({ concept: z.string().min(1) }).strict()
+/** POST /study-copy/seen: 사본을 만든 뒤 바뀐 개념노트의 글을 봤다. hash = 창이 보인 그 글의 해시 (명세 175) */
+export const StudyCopySeenBody = z.object({ doc: z.string().min(1), hash: z.string().min(1) }).strict()
+export type StudyCopySeenBody = z.infer<typeof StudyCopySeenBody>
 export const StudyCreated = z.object({ id: z.string() }).strict()
 /** POST /study/:id/check: 체크 하나만 바꾼다(파일을 새로 읽어 그 칸만). item은 그 칸의 키 · id · 글로, 그새 줄이 바뀌었으면 409. chapter가 null이면 딸린 장이 없는 항목 */
 export const StudyCheckBody = z.object({ chapter: z.number().int().min(0).nullable(), list: z.enum(STUDY_LISTS), index: z.number().int().min(0), item: z.string(), done: z.boolean() }).strict()
