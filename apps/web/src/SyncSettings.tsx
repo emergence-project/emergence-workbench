@@ -2,10 +2,10 @@ import { RESTART_EVERY, SYNC_LIMITS, SYNC_PRESETS, syncEveryLabel, type RestartE
 import type { SyncSettingsBody, SyncSettingsView } from '@rw/core/contract/settings'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import { lang, t } from './i18n'
+import { t } from './i18n'
 import { useAdmin } from './admin'
+import { MoreMenu } from './parts/MoreMenu'
 import { Switch, SetRow } from './parts/SetRow'
-import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 
 const ROWS: { kind: SyncKind; ui: string; name: (admin: boolean) => string; desc: (admin: boolean) => string; warn(c: SyncChoice): string | null }[] = [
@@ -58,7 +58,7 @@ function useSyncSettings() {
 type Save = (patch: SyncSettingsBody) => void
 
 /**
- * 설정 › 동기화 (10/19 결정 "동기화 주기", 시안 10/18 6절): 칸마다 자동 스위치(끄면 수동, 11/29), 자동이면 간격 셋과 직접.
+ * 설정 › 동기화 (10/19 결정 "동기화 주기", 시안 10/18 6절): 칸마다 자동 스위치(끄면 수동, 11/29), 자동이면 알약에서 간격 셋이나 직접 정하기를 고른다.
  * 바꾸면 앱을 다시 켜지 않아도 바로 적용된다(서버 syncTiming.ts). 앱 업데이트의 줄은 앱 기본정보에 있다 (UpdateSettings, 1/1 결정)
  */
 export function SyncSettings() {
@@ -123,18 +123,22 @@ function KeeperRow({ keeper, onSave }: { keeper: SyncSettingsView['keeper']; onS
   </SetRow>
 }
 
-const everyText = (x: RestartEvery) => x === 0 ? t('준비되면 바로', 'As soon as ready') : x === 'idle' ? t('쉴 때만', 'Only when idle')
-  : t(`${syncEveryLabel(x)}마다`, `Every ${syncEveryLabel(x, false)}`)
+const eachText = (sec: number) => t(`${syncEveryLabel(sec)}마다`, `Every ${syncEveryLabel(sec, false)}`)
+const everyText = (x: RestartEvery) => x === 0 ? t('준비되면 바로', 'As soon as ready') : x === 'idle' ? t('쉴 때만', 'Only when idle') : eachText(x)
 
 /** 일하는 중에 새 버전으로 바꾸는 간격 (12/30, 명세 162). 새 버전을 받지 않으면(앱 업데이트 확인을 끔) 고를 수 없다 */
 function RestartRow({ every, disabled, onSave }: { every: RestartEvery; disabled: boolean; onSave(x: RestartEvery): void }) {
   const name = t('일하는 중에 새 버전으로 바꾸기', 'Switch to a new version while working')
   return <SetRow ui="새 버전으로 바꾸는 간격" name={name} desc={t('쉬고 있으면 바로, 일하는 중이면 고른 간격마다 바꿉니다.', 'Switches at once when idle, and at the chosen interval while working.')}
     note={every === 'idle' && !disabled && <div className="sync-warn">{t('대화가 계속 돌면 새 버전이 오래 늦어질 수 있습니다.', 'If conversations keep running, new versions may come much later.')}</div>}>
-    <Select className="set-select" value={every} disabled={disabled} aria-label={name} onChange={(e) => { const x = RESTART_EVERY.find((v) => String(v) === e.target.value); if (x !== undefined) onSave(x) }}>
-      {RESTART_EVERY.map((x) => <option key={x} value={x}>{everyText(x)}</option>)}
-    </Select>
+    <EveryPick name={name} now={everyText(every)} disabled={disabled} items={RESTART_EVERY.map((x) => ({ label: everyText(x), on: x === every, pick: () => onSave(x) }))} />
   </SetRow>
+}
+
+/** 간격을 고르는 알약 (1/1 시안 승인): 동기화와 업데이트의 간격이 모두 이 모양이다 */
+function EveryPick({ name, now, disabled, items }: { name: string; /** 알약에 보이는 지금 값 */ now: string; disabled: boolean; items: { label: string; on: boolean; pick(): void }[] }) {
+  return <MoreMenu pop ui="간격" menuUi="간격 목록" tip={`${name}: ${now}`} disabled={disabled} chip={{ label: now }}
+    items={items.map((x) => ({ label: x.label, checked: x.on, radio: { group: t('간격', 'Interval') }, onClick: x.pick }))} />
 }
 
 function SyncPick({ kind, name, c, disabled, onSave }: { kind: SyncKind; name: string; c: SyncChoice; disabled: boolean; onSave(p: Partial<SyncChoice>): void }) {
@@ -153,22 +157,20 @@ function SyncPick({ kind, name, c, disabled, onSave }: { kind: SyncKind; name: s
     else { setN(String(c.every / unit.sec)); setU(unit.sec) }
   }
   const auto = c.mode === 'auto'
-  const ko = lang === 'ko'
-  const after = kind === 'publish' ? t(' 뒤', '') : ''
+  const typed = own || custom
+  const label = (p: number) => kind === 'publish' ? t(`${syncEveryLabel(p)} 뒤`, `After ${syncEveryLabel(p, false)}`) : eachText(p)
   return <div className="sync-pick">
     {/* 수동 | 자동은 누르면 바로 적용되는 켬 · 끔이라 스위치 「자동」 (11/29 결정 안 A). 끄면 수동 */}
     <Switch on={auto} text={t('자동', 'Auto')} label={t(`${name} 자동`, `${name}: auto`)} disabled={disabled} ui="수동 자동" onChange={(on) => onSave({ mode: on ? 'auto' : 'manual' })} />
-    <Segmented small className={auto ? '' : 'off'} role="radiogroup" aria-label={t('간격', 'Interval')} data-ui="간격">
-      {presets.map((p) => <button key={p} role="radio" aria-checked={auto && !own && c.every === p} className={!own && c.every === p ? 'on' : ''} disabled={disabled || !auto}
-        onClick={() => { setOwn(false); onSave({ every: p }) }}>{syncEveryLabel(p, ko)}{after}</button>)}
-      <button role="radio" aria-checked={own || custom} className={own || custom ? 'on' : ''} disabled={disabled || !auto} onClick={() => setOwn(true)}>{t('직접', 'Custom')}</button>
-    </Segmented>
-    {auto && (own || custom) && <div className="sync-own" data-ui="간격 직접">
+    {auto && typed &&<div className="sync-own" data-ui="간격 직접">
       <input type="number" min={1} value={n} disabled={disabled} aria-label={t('간격', 'Interval')} onChange={(e) => setN(e.target.value)} onBlur={() => commit()} onKeyDown={(e) => { if (e.key === 'Enter') commit() }} />
       <Select value={u} disabled={disabled} aria-label={t('단위', 'Unit')} onChange={(e) => { const per = Number(e.target.value); setU(per); commit(n, per) }}>
         {units.map((x) => <option key={x.sec} value={x.sec}>{x.label()}</option>)}
       </Select>
       <span className="muted">{kind === 'publish' ? t('뒤', 'later') : t('마다', 'each')}</span>
     </div>}
+    <EveryPick name={name} now={typed ? t('직접', 'Custom') : label(c.every)} disabled={disabled || !auto} items={[
+      ...presets.map((p) => ({ label: label(p), on: !typed && c.every === p, pick: () => { setOwn(false); onSave({ every: p }) } })),
+      { label: t('직접 정하기', 'Custom'), on: typed, pick: () => setOwn(true) }]} />
   </div>
 }

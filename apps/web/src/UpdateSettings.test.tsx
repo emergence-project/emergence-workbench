@@ -15,14 +15,18 @@ const keeper = (html: string) => /<button[^>]*data-ui="에이전트 이어 가�
 it('고른 값을 세 줄에 보인다', () => {
   const html = draw(view())
   for (const x of ['앱 업데이트 확인', '일하는 중에 새 버전으로 바꾸기', '앱이 다시 켜져도 에이전트 이어 가기']) expect(html).toContain(x)
-  expect(html).toMatch(/<option value="1800" selected="">/)
+  expect(html).toContain('앱 업데이트 확인: 1시간마다')
+  expect(html).toContain('일하는 중에 새 버전으로 바꾸기: 30분마다')
+  expect(draw(view({ update: { mode: 'auto', every: 1200 } }))).toMatch(/value="20"[\s\S]*앱 업데이트 확인: 직접/)
   expect(keeper(html)).toContain('aria-checked="true"')
   expect(keeper(draw(view({ keeper: { on: false } })))).toContain('aria-checked="false"')
 })
 
 it('자동을 꺼도 이어 가기는 고를 수 있다', () => {
   const html = draw(view({ update: { mode: 'manual', every: 3600 } }))
-  expect(html).toMatch(/<select[^>]*disabled=""/)
+  const pills = html.match(/<button[^>]*data-ui="간격"[^>]*>/g)!
+  expect(pills).toHaveLength(2)
+  for (const x of pills) expect(x).toContain('disabled=""')
   expect(keeper(html)).not.toContain('disabled')
 })
 

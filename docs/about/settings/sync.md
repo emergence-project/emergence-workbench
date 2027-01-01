@@ -15,7 +15,7 @@ summary:
 code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/src/routes/settings.ts, packages/core/src/sync-settings.ts]
 ---
 <!-- ko -->
-- 기록 · 피드백 올리기, 연구 저장소 · 라이브러리 받기를 항목마다 **자동** 스위치로 고릅니다. 끄면 수동입니다. 자동이면 간격 셋 가운데 하나나 **직접** 적은 값을 고릅니다: 올리기 30초 · 5분 · 30분 뒤, 받기 5 · 10 · 30분. 바꾸면 바로 적용됩니다.
+- 기록 · 피드백 올리기, 연구 저장소 · 라이브러리 받기를 항목마다 **자동** 스위치로 고릅니다. 끄면 수동입니다. 자동이면 스위치 옆의 알약에서 간격 셋 가운데 하나나 **직접 정하기**를 고릅니다. 직접 정하면 알약 앞에 수와 단위를 적는 칸이 보입니다: 올리기 30초 · 5분 · 30분 뒤, 받기 5 · 10 · 30분. 바꾸면 바로 적용됩니다.
 - **올리기**는 기록이나 피드백을 쓰고 고른 시간이 지나면 올리고, 그 사이 더 쓰면 다시 셉니다. 수동이면 「지금 올리기」로만 올립니다. 안 올린 기록이 있으면 기록 탭에 「이 프로젝트의 안 올린 기록 n · 지금 올리기」가 보여, 자동이어도 바로 올릴 수 있습니다.
 - **받기** 간격은 클라우드 에이전트의 답이 앱에 뜨는 간격입니다. 수동이면 프로젝트 정보 › 저장소의 「받기」로만 받습니다.
 - 앱 업데이트 확인과 새 버전으로 바꾸는 간격은 설정 › 앱 기본정보에 있습니다(1/1, [업데이트 설정](#/about/settings/update-settings)).
@@ -40,9 +40,13 @@ code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/sr
 - **피드백을 관리자에게 보내는 것은 사용자가 처음 한 번 누른 뒤에만 한다.** (2026-11-28)
   - 출처: #762
 - **「수동 | 자동」 버튼을 자동 스위치로 바꾼다(설정의 켬 · 끔을 모두 스위치로).** (2026-11-29)
+- **동기화와 업데이트의 간격은 붙은 버튼 대신 알약 하나의 메뉴에서 고른다.** (2027-01-01)
+  - 까닭: 사용자가 보기에 알약이 더 깔끔하다.
+  - 다시 볼 때: 간격을 자주 바꿔 메뉴를 여는 일이 번거로울 때.
+  - 출처: 명세 162 PR 4의 시안, 사용자 결정
 
 <!-- en -->
-- Pushing records and feedback, and pulling research repositories and the library, each have an **Automatic** switch. Off means manual. When automatic, pick one of three intervals or a value the user types under **Custom**: push after 30 seconds · 5 minutes · 30 minutes, pull every 5 · 10 · 30 minutes. Changes apply at once.
+- Pushing records and feedback, and pulling research repositories and the library, each have an **Automatic** switch. Off means manual. When automatic, the pill next to the switch offers three intervals and **Custom**. With Custom, a number and a unit to fill in show before the pill: push after 30 seconds · 5 minutes · 30 minutes, pull every 5 · 10 · 30 minutes. Changes apply at once.
 - **Push** pushes once the chosen time has passed after the user writes a record or feedback, and writing more in the meantime restarts the count. When manual, it pushes only with "Push now". When there are unpushed records, the Records tab shows "n unpushed records in this project · Push now", so the user can push at once even when automatic.
 - The **pull** interval is how often answers from cloud agents show up in the app. When manual, it pulls only with "Pull" in Project info › Repository.
 - The app update check and the interval for switching to a new version are in Settings › About this app (1/1, [Update settings](#/about/settings/update-settings)).
@@ -67,3 +71,7 @@ code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/sr
 - **Feedback is sent to the administrator only after the user presses the button the first time.** (2026-11-28)
   - Source: #762
 - **The "Manual | Automatic" buttons become an Automatic switch (every on/off in Settings is a switch).** (2026-11-29)
+- **The intervals of Sync and updates are chosen from the menu of one pill instead of joined buttons.** (2027-01-01)
+  - Why: the user finds the pill cleaner.
+  - Revisit when: intervals change often enough that opening a menu is a bother.
+  - Source: the mockup of spec 162 PR 4, user decision
