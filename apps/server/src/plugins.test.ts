@@ -19,10 +19,10 @@ const plugins: ServerPlugin[] = [
 
 describe('내장 플러그인 API', () => {
   it('옛 설치(새 설치 표식 없음)에서 흐름은 켜져 있고, 제거하면 그 API가 다시 시작 없이 막히며 MCP 안내 · 도구에서도 빠진다', async () => {
-    expect(SERVER_PLUGINS.map((p) => p.manifest.id)).toEqual(['flow', 'proposals', 'verification'])
+    expect(SERVER_PLUGINS.map((p) => p.manifest.id)).toEqual(['flow', 'proposals', 'verification', 'dictation'])
     const app = buildApp({ configDir: path.join(tmp, 'flow') })
     const list = (await app.inject({ method: 'GET', url: '/api/plugins' })).json()
-    expect(list.plugins).toMatchObject([{ id: 'flow', installed: true, stage: 'experiment', rule: 'flow', keeps: ['workbench/problems/'] }, { id: 'proposals', installed: true, stage: 'experiment', rule: 'agent-proposals' }, { id: 'verification', installed: false, stage: 'experiment' }])
+    expect(list.plugins).toMatchObject([{ id: 'flow', installed: true, stage: 'experiment', rule: 'flow', keeps: ['workbench/problems/'] }, { id: 'proposals', installed: true, stage: 'experiment', rule: 'agent-proposals' }, { id: 'verification', installed: false, stage: 'experiment' }, { id: 'dictation', installed: false, stage: 'experiment' }])
     const problems = () => app.inject({ method: 'GET', url: '/api/researches/nope/problems' })
     expect((await problems()).json().error).toMatch(/등록되지 않은 프로젝트|not registered/)
     expect(instructionsFor(installedPlugins())).toMatch(/problem_brief/)
@@ -100,4 +100,20 @@ describe('내장 플러그인 API', () => {
     expect(isPluginOn(plugins, { debate: { installed: false, at: '2026-11-27T00:00:00Z' } }, 'debate')).toBe(false)
     expect(isPluginOn(plugins, {}, 'nope')).toBe(false)
   })
+})
+
+it('받아쓰기는 로컬 화면에서만 준비하고 꺼졌을 때 인식을 거부한다', async () => {
+  const app = buildApp({ configDir: path.join(tmp, 'dictation') })
+  const headers = { host: '127.0.0.1:5174', origin: 'http://127.0.0.1:5174', 'x-rw-screen': '1' }
+  const setup = { method: 'GET' as const, url: '/api/dictation/setup', headers, remoteAddress: '127.0.0.1' }
+  const audio = { ...setup, method: 'POST' as const, url: '/api/dictation/transcribe',
+    headers: { ...headers, 'content-type': 'application/octet-stream' }, payload: Buffer.alloc(16) }
+  try {
+    expect((await app.inject(setup)).json()).toMatchObject({ ready: false })
+    expect((await app.inject({ ...setup, headers: { ...headers, 'x-forwarded-for': '192.0.2.2' } })).statusCode).toBe(403)
+    expect((await app.inject(audio)).statusCode).toBe(404)
+    await app.inject({ method: 'PUT', url: '/api/plugins/dictation', payload: { installed: true } })
+    expect((await app.inject({ ...audio, headers: { ...audio.headers, origin: 'https://example.org' } })).statusCode).toBe(403)
+    expect((await app.inject(audio)).statusCode).toBe(409)
+  } finally { await app.close() }
 })

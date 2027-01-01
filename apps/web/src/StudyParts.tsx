@@ -35,12 +35,13 @@ export function GoOn({ b, className }: { b: StudyBookRow; className?: string }) 
 }
 
 /** 절 하나: 이름 · 수 · 오른쪽 끝의 ＋. ＋를 누르면 아래에 더하는 줄이 열린다 */
-export function Sec({ ui, name, n, add, adding, children }: { ui: string; name: string; n?: ReactNode; add?: string; adding?(close: () => void): ReactNode; children: ReactNode }) {
+export function Sec({ ui, name, n, add, adding, onAdd, act, children }: { ui: string; name: string; n?: ReactNode; add?: string; adding?(close: () => void): ReactNode; /** ＋가 줄 대신 창을 열 때 */ onAdd?(): void; /** ＋ 대신 오른쪽 끝에 둘 단추 */ act?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <section className="st-sec" data-ui={ui}>
       <div className="st-sec-h"><h3>{name}</h3>{!!n && <span className="muted">{n}</span>}<span className="sp" />
-        {add && <IconButton sm on={open} aria-expanded={open} data-tip={add} aria-label={add} onClick={() => setOpen(!open)}>{Icon.plus}</IconButton>}</div>
+        {act}
+        {add && <IconButton sm on={open} aria-expanded={onAdd ? undefined : open} data-tip={add} aria-label={add} onClick={onAdd ?? (() => setOpen(!open))}>{Icon.plus}</IconButton>}</div>
       {children}
       {open && adding?.(() => setOpen(false))}
     </section>

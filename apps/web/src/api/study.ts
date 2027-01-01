@@ -2,6 +2,7 @@ import { enc, json, req, send } from './http'
 import type { ConceptCreated } from '@rw/core/contract/library'
 import type { TrashedNote, TrashList } from '@rw/core/contract/research'
 import type { NewStudyBookBody, NewStudyNoteBody, SaveStudyBookBody, StudyBook, StudyBooks, StudyCheckBody, StudyCreated, StudyStateBody } from '@rw/core/contract/study'
+import type { AddStudyProblemsBody, SaveStudyProblemBody, StudyProblems, StudySet, StudyTryBody } from '@rw/core/contract/studyProblems'
 import type { StudyTalk, StudyTalkBody, StudyTalks } from '@rw/core/contract/studyCard'
 export type { StudyAbout, StudyRef, StudyBook, StudyBookRow, StudyChapter, StudyConcept, StudyKind, StudyRead, StudyState, StudyTodo } from '@rw/core/contract/study'
 export { STUDY_STATES } from '@rw/core'
@@ -20,6 +21,14 @@ export const studyApi = {
   trash: (id: string) => req(`/api/library/study/${enc(id)}`, { method: 'DELETE' }).then((r) => json<TrashedNote>(r)),
   trashed: () => req('/api/library/study-trash').then((r) => json<TrashList>(r)),
   restore: (trash: string) => req(`/api/library/study-trash/${enc(trash)}/restore`, send('POST', {})).then((r) => json<StudyCreated>(r)),
+  /** 문제와 복습 (명세 181 PR 4) */
+  problems: (id: string) => req(`/api/library/study/${enc(id)}/problems`).then((r) => json<StudyProblems>(r)),
+  addProblems: (id: string, body: AddStudyProblemsBody) => req(`/api/library/study/${enc(id)}/problems`, send('POST', body)).then((r) => json<{ set: StudySet; added: number; problems: StudyProblems }>(r)),
+  saveProblem: (id: string, problem: string, body: SaveStudyProblemBody) => req(`/api/library/study/${enc(id)}/problems/${enc(problem)}`, send('PUT', body)).then((r) => json<StudyProblems>(r)),
+  dropProblem: (id: string, problem: string) => req(`/api/library/study/${enc(id)}/problems/${enc(problem)}`, { method: 'DELETE' }).then((r) => json<StudyProblems>(r)),
+  renameSet: (id: string, set: string, title: string) => req(`/api/library/study/${enc(id)}/sets/${enc(set)}`, send('PUT', { title })).then((r) => json<StudyProblems>(r)),
+  dropSet: (id: string, set: string) => req(`/api/library/study/${enc(id)}/sets/${enc(set)}`, { method: 'DELETE' }).then((r) => json<StudyProblems>(r)),
+  tried: (id: string, body: StudyTryBody) => req(`/api/library/study/${enc(id)}/try`, send('POST', body)).then((r) => json<{ next: string; problems: StudyProblems }>(r)),
   /** 에이전트와 정하거나 조율하는 중인 것 (명세 181 PR 2) */
   talks: () => req('/api/library/study-talks').then((r) => json<StudyTalks>(r)),
   talk: (body: StudyTalkBody) => req('/api/library/study-talks', send('POST', body)).then((r) => json<StudyTalk>(r)),

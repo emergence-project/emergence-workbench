@@ -171,7 +171,7 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 .st-fold-top { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-1); }
 .st-chev { display: inline-block; line-height: 1; transform: translateY(-2px); }
 .st-chev.up { transform: translateY(3px) rotate(180deg); }
-.st-top { flex: none; display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: var(--sp-3); padding: 0 var(--sp-5) var(--sp-4); }
+.st-top { flex: none; display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); gap: var(--sp-3); padding: 0 var(--sp-5) var(--sp-4); }
 .st-tile { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: var(--sp-2) var(--sp-3) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--fs-sm); }
 .st-tile.on { border-color: var(--text-3); }
 .st-tile p { margin: 0; color: var(--text-2); }
@@ -283,6 +283,60 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-found > button.on { font-weight: var(--fw-strong); }
 .st-found p { margin: var(--sp-1) var(--sp-2); }
 
+/* 문제와 복습 (명세 181 PR 4): 줄 · 푸는 카드 · 결과 · 창 */
+.st-tile .st-due { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-due-go { align-self: flex-end; margin-top: auto; }
+.st-q-row { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); min-width: 0; min-height: 44px; padding: var(--sp-1) 0; border-bottom: 1px solid var(--line); }
+.st-q-row > :not(.st-ref-name) { flex: none; }
+.st-q-row em { font-style: normal; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.st-detail:focus { outline: none; }
+.st-ask { max-width: 640px; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.st-ask > .kcard-body { display: flex; flex-direction: column; gap: var(--sp-3); }
+.st-ask small { font-size: var(--fs-xs); color: var(--text-3); }
+.st-ask-h { display: flex; align-items: center; justify-content: space-between; min-height: 22px; }
+.st-ask-t { font-size: var(--fs-xl); font-weight: var(--fw-strong); line-height: 1.4; overflow-wrap: anywhere; }
+.st-ask-cue { margin: 0; font-size: var(--fs-sm); color: var(--text-2); }
+.st-ask-b { padding-top: var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 1.7; }
+.st-ask-f { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); font-size: var(--fs-xs); }
+.st-ask-f .sp { flex: 1; }
+/* 결과와 「다음」은 함께 움직인다: 근거가 길면 둘 다 다음 줄로 간다 */
+.st-ask-go { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.st-ask-f .btn small { margin-left: var(--sp-1); }
+/* 긴 노트를 내려도 「모름 · 기억남」은 늘 보인다 */
+.st-ask-f.stick { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--sp-4)) calc(-1 * var(--sp-4)); padding: var(--sp-2) var(--sp-4); border-top: 1px solid var(--line); border-radius: 0 0 var(--card-r) var(--card-r); background: var(--card-bg); }
+.st-fin { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 640px; font-size: var(--fs-sm); }
+.st-fin > p { margin: 0; color: var(--text-2); }
+.st-choice { display: flex; align-items: center; gap: var(--sp-2); }
+.st-choice > input[type=radio] { flex: none; width: auto; margin: 0; }
+.st-choice > input:not([type=radio]) { flex: 1; min-width: 0; }
+.st-said { flex: 1; font-size: var(--fs-sm); }
+
+/* 문제 화면: 문제가 가운데 전체를 쓰고, 대화는 오른쪽 사이드바(폰은 아래 칸)에 */
+.st-solve-page { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.st-solve-scroll { flex: 1; min-height: 0; overflow: auto; }
+.st-solve { gap: var(--sp-3); max-width: 760px; margin: 0 auto; box-sizing: border-box; }
+.st-solve > :is(.st-ask, .st-fin) { max-width: none; }
+.st-solve > .st-crumb { align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.st-solve-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); }
+.st-solve-top > .btn { flex: none; }
+.st-steps { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.st-steps > li { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 28px; box-sizing: border-box; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.st-steps > .done { background: var(--bg-hover); color: var(--text-2); }
+.st-steps > .added { border-style: dashed; }
+.st-steps > .on { border-color: var(--text); color: var(--text); font-weight: var(--fw-strong); }
+.st-steps-n { margin: 0; font-size: var(--fs-sm); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.st-says { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding-bottom: var(--sp-2); }
+.st-dock { flex: none; display: flex; flex-direction: column; min-height: 0; padding: 0 var(--sp-4) var(--sp-3); border-top: 1px solid var(--line); background: var(--bg); }
+.st-idle { margin: var(--sp-6) auto; max-width: 24em; text-align: center; font-size: var(--fs-sm); line-height: 1.6; color: var(--text-3); }
+.st-dock.open { height: 72%; padding: 0; }
+.st-dock > .ac-panel { flex: 1; min-height: 0; }
+/* 아래 칸에는 대화와 입력란만 둔다: 머리줄 둘은 에이전트 화면에 있다 */
+.st-dock .ac-panel-head, .st-dock .ac-panel-chat > :not(.ac-chat) { display: none; }
+.st-dock .ac-composer textarea { min-height: 0; height: 44px; }
+.st-dock-h { flex: none; display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-sm); text-align: left; }
+.st-dock.open > .st-dock-h { padding: 0 var(--sp-4); }
+.st-dock-h > span:first-child { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
 /* 에이전트와 정하는 화면 (명세 181 PR 2): 머리 · 안 · 하단 띠. 안만 내려간다 */
 .st-outline-f { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--line); }
 .st-hollow-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -310,7 +364,7 @@ button.st-tile-h:hover b { color: var(--text); }
 .st-plan-gone s { color: var(--text-3); }
 
 @container (max-width: 760px) {
-  .st-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-top { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .st-tile.next { grid-column: 1 / -1; }
 }
 @container (max-width: 460px) { .st-detail-h { flex-direction: column; } }
@@ -342,4 +396,5 @@ button.st-tile-h:hover b { color: var(--text); }
   .st-draft.two { display: block; overflow: auto; }
   .st-draft.two > * { overflow: visible; }
   .st-detail { padding: var(--sp-4); }
+  .st-solve-top .st-steps > li { min-width: 36px; min-height: 36px; }
 }

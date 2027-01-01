@@ -38,3 +38,15 @@ export async function startTalk(client: QueryClient, body: StudyTalkBody): Promi
   go(talkRoute(talk))
   if (!phoneNow()) openRight('agent')
 }
+
+/** 대화의 카드에서 문제를 풀러 갈 때 그 대화 (명세 181 PR 4): 문제 화면이 가져가 옆에 연다 */
+let brought: { book: string; set: string; chat: string } | null = null
+export function openSolve(book: string, set: string, chat: string): void {
+  brought = { book, set, chat }
+  go({ page: 'study', book, view: 'solve', set })
+}
+export function takeBrought(book: string, set: string): string | null {
+  const b = brought
+  brought = null
+  return b?.book === book && b.set === set ? b.chat : null
+}

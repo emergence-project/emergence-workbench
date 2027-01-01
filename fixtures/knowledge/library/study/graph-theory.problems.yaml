@@ -1,0 +1,50 @@
+sets:
+  - {id: s1, title: Kempe 사슬 확인 문제, by: 에이전트}
+  - {id: s2, title: 과제 1, by: 사용자}
+problems:
+  - id: p1
+    set: s1
+    chapter: Kempe chains and the five color theorem
+    q: 다섯 색 정리의 증명에서 차수가 5 이하인 꼭짓점을 고르는 까닭은?
+    choices:
+      - 그 꼭짓점을 빼면 남은 그래프가 늘 이분 그래프가 된다
+      - 이웃이 다섯이고 다섯 색이 모두 쓰였을 때만 색을 바꾸면 된다
+      - 차수가 5인 꼭짓점은 늘 하나뿐이다
+      - Kempe 사슬은 차수가 5 이하일 때만 정의된다
+    answer: 2
+    why: 이웃의 색이 넷 이하면 남는 색을 바로 쓴다. 다섯 색이 모두 쓰인 경우만 남고, 그때 Kempe 사슬에서 두 색을 바꾼다.
+    sources: ["[[Graph coloring]]", "[@doeStructurePlanar2004]"]
+    tries:
+      - {on: 2026-12-26, right: false}
+      - {on: 2026-12-27, right: false}
+    next: 2026-12-28
+  - id: p2
+    set: s1
+    chapter: Kempe chains and the five color theorem
+    q: 두 색 $a$, $b$의 Kempe 사슬에서 두 색을 맞바꾸면 무엇이 그대로인가?
+    choices: [쓴 색의 수와 색칠이 올바르다는 것, 모든 꼭짓점의 색, 각 색을 쓴 꼭짓점의 수]
+    answer: 1
+    why: 사슬의 밖에는 $a$나 $b$로 칠한 이웃이 없어서, 맞바꾼 뒤에도 이웃한 두 꼭짓점의 색이 다르다.
+    sources: ["[[Graph coloring]]"]
+    tries: [{on: 2026-12-27, right: true}]
+    next: 2026-12-28
+  - id: p3
+    set: s1
+    chapter: Kempe chains and the five color theorem
+    q: 네 색에서 같은 논증이 막히는 까닭을 한 문장으로 적어 보세요.
+    answer: 두 쌍의 사슬이 서로 얽혀 있으면, 한쪽을 바꾼 뒤 다른 쪽의 사슬이 달라져 둘을 함께 바꿀 수 없다.
+    sources: ["[[Graph coloring]]"]
+  - id: p4
+    set: s2
+    chapter: Euler's formula
+    q: 꼭짓점이 6개인 연결된 평면 그래프의 변은 많아야 몇 개인가?
+    choices: ["10", "12", "15"]
+    answer: 2
+    why: 변의 수는 $3V - 6$을 넘지 않는다. $V = 6$이면 12다.
+    sources: ["[[Planar graph]]"]
+    tries: [{on: 2026-12-25, right: true}, {on: 2026-12-26, right: true}]
+    next: 2026-12-29
+notes:
+  - id: planar-graph
+    tries: [{on: 2026-12-19, right: true}, {on: 2026-12-22, right: true}]
+    next: 2026-12-29

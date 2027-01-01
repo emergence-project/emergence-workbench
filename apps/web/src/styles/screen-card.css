@@ -24,7 +24,7 @@
 .scr-page.big > .memo-text, .scr-page.big > .scr-title { zoom: 1.2; }
 /* 문제 (AgentScreenQuiz.tsx): 답한 뒤의 선택지는 누를 수 없는 줄이다 */
 .scr-quiz { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
-.scr-quiz .ac-choice.scr-told { display: flex; cursor: default; }
+.scr-quiz .ac-choice.scr-told { display: flex; gap: var(--sp-2); cursor: default; }
 .kcard-opts > .scr-told:not(.on):hover { background: none; }
 .scr-quiz .scr-told > .tag, .scr-said > .tag { flex: none; }
 .scr-said { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
@@ -33,3 +33,8 @@
 /* 단추는 함께 오른쪽 끝에 둔다: 근거가 길면 단추 셋이 한꺼번에 다음 줄로 간다 */
 .scr-quiz-acts { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); margin-left: auto; }
 .scr-mark { display: inline-flex; gap: var(--sp-1); }
+.kcard.scr-door { margin: var(--sp-3) 0 var(--sp-1); max-width: 520px; }
+.scr-door > .kcard-body { display: flex; align-items: center; gap: var(--sp-3); }
+.scr-door > .kcard-body > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.scr-door b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-door small { font-size: var(--fs-xs); color: var(--text-3); }
