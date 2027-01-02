@@ -16,7 +16,7 @@ const { claudeAgentRunner } = await import('./agentRunner.js')
 const { createMcpServer } = await import('./mcp.js')
 
 const INTRO = 'The app was updated after this conversation'
-type Ask = { tools?: { name: string; description: string; input_schema: { properties: object } }[]; messages: unknown[] }
+type Ask = { system?: unknown; tools?: { name: string; description: string; input_schema: { properties: object } }[]; messages: unknown[] }
 
 const server = (description: string, fields: z.ZodRawShape) => () => {
   const s = new McpServer({ name: 'x', version: '0' })
@@ -41,7 +41,7 @@ describe.skipIf(process.platform === 'win32')('이어 연 Claude 대화의 도�
   afterAll(() => { vi.unstubAllEnvs(); model.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
   /** 앱이 세션을 한 번 연다. search = 도구를 나중에 찾아 받는가 (ENABLE_TOOL_SEARCH) */
-  async function open(mcp: () => McpServer, prompt: string, o: { sessionId?: string; resumeAt?: string; search?: boolean } = {}) {
+  async function open(mcp: () => McpServer, prompt: string, o: { sessionId?: string; resumeAt?: string; search?: boolean; brief?: string } = {}) {
     let id = '', mark = ''
     const { search = true, ...rest } = o
     for await (const e of claudeAgentRunner(mcp)({ prompt, mode: 'ask', model: 'opus', effort: 'medium', cwd: tmp, extraDirs: [], brief: 'b', write: 'notes', signal: new AbortController().signal, canUseTool: async () => ({ allow: true }), env: { ENABLE_TOOL_SEARCH: String(search) }, ...rest })) {
@@ -49,7 +49,7 @@ describe.skipIf(process.platform === 'win32')('이어 연 Claude 대화의 도�
       if (e.type === 'mark') mark = e.uuid
     }
     const last = asks.at(-1)!
-    return { id, mark, notes: JSON.stringify(last.messages).split(INTRO).length - 1, text: JSON.stringify(last.messages), def: last.tools?.find((t) => t.name === 'mcp__workbench__confirm_ask') }
+    return { id, mark, system: JSON.stringify(last.system), notes: JSON.stringify(last.messages).split(INTRO).length - 1, text: JSON.stringify(last.messages), def: last.tools?.find((t) => t.name === 'mcp__workbench__confirm_ask') }
   }
 
   for (const search of [true, false]) {
@@ -81,6 +81,36 @@ describe.skipIf(process.platform === 'win32')('이어 연 Claude 대화의 도�
     const b = await open(after, 'FIND', { sessionId: a.id })
     expect([b.notes, Object.keys(b.def!.input_schema.properties)]).toEqual([0, ['title', 'only']])
   }, 60_000)
+
+  // 지침 (agentGuideRenewed.ts): 시스템 프롬프트도 이어 열면 옛것이다
+  const told = (x: { text: string }) => x.text.split('[guide ').length - 1
+  it('지침이 바뀐 뒤 이어 열면 달라진 줄을 한 번만 알리고, 시스템 프롬프트는 그대로 둔다', async () => {
+    const old = '## Scope\nKEEPRULE … x\nOLDRULE', now = '## Scope\nKEEPRULE … x\nNEWRULE'
+    const a = await open(before, 'hello', { brief: old })
+    expect(told(await open(before, 'hello', { brief: old, sessionId: a.id }))).toBe(0)
+    const b = await open(before, 'hello', { brief: now, sessionId: a.id })
+    // 이것이 달라지면(NEWRULE이 시스템 프롬프트에 들면) agentGuideRenewed.ts는 없애도 된다
+    expect([b.system.includes('OLDRULE'), b.system.includes('NEWRULE'), told(b)]).toEqual([true, false, 1])
+    expect(b.text).toContain('## Scope\\nNEWRULE')
+    expect(b.text).toContain('- OLDRULE')
+    expect(b.text).not.toContain('KEEPRULE')
+    expect(told(await open(before, 'hello', { brief: now, sessionId: a.id }))).toBe(1)
+    const back = await open(before, 'hello', { brief: old, sessionId: a.id })
+    expect([told(back), back.text.includes('again the ones in your system prompt')]).toEqual([2, true])
+    // 되돌려 가른 세션: 알린 글이 가른 곳 뒤라 다시 알린다
+    expect(told(await open(before, 'hello', { brief: now, sessionId: a.id, resumeAt: a.mark }))).toBe(1)
+  }, 90_000)
+
+  it('지침이 크게 바뀌어도 나누어 모두 알리고, 요약한 뒤에는 새 지침을 받으므로 알리지 않는다', async () => {
+    const big = Array.from({ length: 200 }, (_, i) => `- rule ${i} END${i}; ${'글'.repeat(100)}`).join('\n')
+    const a = await open(before, 'hello', { brief: 'OLDRULE' })
+    const b = await open(before, 'hello', { brief: big, sessionId: a.id })
+    expect(told(b)).toBeGreaterThan(1)
+    for (let i = 0; i < 200; i++) expect(b.text).toContain(`END${i};`)
+    await open(before, '/compact', { brief: 'LASTRULE', sessionId: a.id })
+    const c = await open(before, 'hello', { brief: 'LASTRULE', sessionId: a.id })
+    expect([c.system.includes('LASTRULE'), c.text.includes('- OLDRULE')]).toEqual([true, false])
+  }, 90_000)
 
   it('실제 앱 도구: 바뀐 것이 없으면 아무것도 알리지 않는다', async () => {
     const real = () => createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'c1' })

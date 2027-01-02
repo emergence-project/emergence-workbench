@@ -420,7 +420,7 @@ export abstract class AgentChatsRun extends AgentChatsJoin {
         extraDirs: app ? [] : this.deps.extraDirs(), ...(folders && { folders, lent: folders.lent }), ...(net && { net, noAsk: !!c.asked, lastBox: c.box }),
         brief: (app
           ? appBriefFor({ branch: c.branch ?? '', boxed: !!c.worktree && boxedClone(c.worktree) && (c.agent ?? 'claude-code') === 'claude-code', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...reads, ...guide })
-          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, ...(c.asked && { asked: c.asked.kind }), ...projectTools(p.repo, prompt), ...reads, ...guide }))
+          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, ...(c.asked && { asked: c.asked.kind }), ...projectTools(p.repo, [...c.items.flatMap((it) => (it.kind === 'user' ? [it.text] : [])), prompt].join('\n')) /* 앞서 한 말도: 이어 열 때 Lean · 파이썬 줄이 빠졌다고 알리지 않게 */, ...reads, ...guide }))
           + (needsTitle(c) ? `\n${TITLE_BRIEF}` : ''), // 첫 줄 제목이면 첫 답 끝에 한 번 짓기 (12/2, agentChatTitle.ts)
         write: c.write,
         ...(app ? { appChat: c.id } : c.rid === CENTRAL_RID && { central: true }), ...(c.rid !== CENTRAL_RID && { chat: c.id }), env,

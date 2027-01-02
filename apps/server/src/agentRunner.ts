@@ -47,6 +47,7 @@ import { claudeLink } from './agentKeeperClaude.js'
 import { type KeepState, type LineEnd, numbered, RENEW, shapeOf, toolsOf } from './agentKeep.js'
 import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
 import { renewedToolsHook, toolDefs } from './agentToolsRenewed.js'
+import { renewedGuideHooks } from './agentGuideRenewed.js'
 import type { ContextBreakdown } from '@rw/core/contract/agentChats'
 
 /** 묶은 앱이면 이 컴퓨터의 claude를 쓴다 (ask.ts의 claudeExecutable) */
@@ -361,8 +362,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
             { matcher: input.appChat ? [...FILE_WRITE_TOOLS, PLAN_TOOL].join('|') : PLAN_TOOL, hooks: [allowedHook(allowed)] },
           ],
           ...(notice && { PreToolUse: [notice.before], PostToolUseFailure: [notice.after] }),
-          // 이어 연 세션은 앱 도구의 옛 설명을 그대로 쓴다: 그 뒤 바뀐 것을 알린다 (1/2, agentToolsRenewed.ts)
-          ...(input.sessionId && { UserPromptSubmit: [{ hooks: [renewedToolsHook(MCP_NAME, tools, { sessionId: input.sessionId, resumeAt: input.resumeAt })] }] }),
+          // 이어 연 세션은 앱 도구의 옛 설명과 옛 지침을 그대로 쓴다: 그 뒤 바뀐 것을 알린다 (1/2, agentToolsRenewed.ts · agentGuideRenewed.ts)
+          ...(input.sessionId && { UserPromptSubmit: [{ hooks: [renewedToolsHook(MCP_NAME, tools, { sessionId: input.sessionId, resumeAt: input.resumeAt }), ...renewedGuideHooks(input.brief, { sessionId: input.sessionId, resumeAt: input.resumeAt })] }] }),
           ...(input.anchor && { SessionStart: [{ matcher: 'compact', hooks: [anchorHook(input.anchor)] }] }),
         },
         // 하위 에이전트 안에서 물은 허락은 그 백그라운드 일에 잇는다 (agentJobs.ts)

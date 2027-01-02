@@ -16,10 +16,10 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 export interface ToolDef { name: string; description: string; schema: unknown }
 
 /** 덧붙이는 글의 최대 글자 수: Claude Code는 훅의 글이 1만 자를 넘으면 파일로 빼고 앞부분만 보인다 */
-const NOTE_MAX = 9_000
+export const NOTE_MAX = 9_000
 
-const get = (o: unknown, key: string): unknown => (o && typeof o === 'object' ? Reflect.get(o, key) : undefined)
-const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : [])
+export const get = (o: unknown, key: string): unknown => (o && typeof o === 'object' ? Reflect.get(o, key) : undefined)
+export const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : [])
 
 /** 키의 차례와 $schema는 견주지 않는다. 글은 NFKC로 맞춘다: Claude Code가 그렇게 바꿔 보낸다 (… → ...) */
 function plain(x: unknown): unknown {
@@ -43,10 +43,8 @@ export async function toolDefs(mcp: McpServer): Promise<ToolDef[]> {
 /** 모델이 아는 정의: def = 세션 기록의 것, mark = 그 뒤에 이 글로 알린 것까지 친 지금의 판 */
 type Known = Map<string, { def: ToolDef; mark: string }>
 
-/** 세션 기록에서 모델이 아는 앱 도구의 정의를 읽는다. 요약한 뒤에는 정의를 새로 적으므로 앞의 것은 버린다. until = 그 메시지까지만 (되돌린 뒤) */
-export async function knownTools(file: string, prefix: string, until?: string): Promise<Known> {
-  const known: Known = new Map()
-  const told = new RegExp(`${prefix}(\\w+) \\[([0-9a-f]{10})\\]`, 'g')
+/** 세션 기록에서 모델에 준 것을 적은 줄만 차례로 (주 에이전트의 것). compacted = 여기서 요약해 앞의 것은 버린다. until = 그 메시지까지만 (되돌린 뒤) */
+export async function* sessionRows(file: string, until?: string): AsyncGenerator<'compacted' | { type: unknown; attachment: unknown }> {
   await using handle = await fs.promises.open(file)
   for await (const line of handle.readLines()) {
     if (until && line.includes(`"uuid":"${until}"`)) break
@@ -54,8 +52,19 @@ export async function knownTools(file: string, prefix: string, until?: string): 
     let row: unknown
     try { row = JSON.parse(line) } catch { continue } // 쓰는 중인 마지막 줄
     if (get(row, 'isSidechain') === true) continue // 하위 에이전트의 것
-    if (get(row, 'type') === 'system' && get(row, 'subtype') === 'compact_boundary') { known.clear(); continue }
-    const a = get(row, 'attachment'), type = get(a, 'type')
+    if (get(row, 'type') === 'system' && get(row, 'subtype') === 'compact_boundary') { yield 'compacted'; continue }
+    const attachment = get(row, 'attachment')
+    yield { type: get(attachment, 'type'), attachment }
+  }
+}
+
+/** 세션 기록에서 모델이 아는 앱 도구의 정의를 읽는다. 요약한 뒤에는 정의를 새로 적으므로 앞의 것은 버린다 */
+export async function knownTools(file: string, prefix: string, until?: string): Promise<Known> {
+  const known: Known = new Map()
+  const told = new RegExp(`${prefix}(\\w+) \\[([0-9a-f]{10})\\]`, 'g')
+  for await (const row of sessionRows(file, until)) {
+    if (row === 'compacted') { known.clear(); continue }
+    const { type, attachment: a } = row
     if (type === 'hook_additional_context') {
       for (const [, name, mark] of JSON.stringify(get(a, 'content') ?? '').matchAll(told)) { const k = known.get(name!); if (k) k.mark = mark! }
     }
