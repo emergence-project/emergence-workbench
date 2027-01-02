@@ -4,6 +4,7 @@ import { Icon } from './icons'
 import { api, type ResearchApi } from './api'
 import { AutosaveContext, AutosaveGroup, hasClosingTabs } from './autosave'
 import { t } from './i18n'
+import { phoneNow } from './phoneLayout'
 import { dragSideWidth, resetSideWidth, useSideWidth } from './sideWidth'
 import { dragSplit, SplitDivider, splitColumns } from './SplitPane'
 import { paneName } from './uiNames'
@@ -14,6 +15,8 @@ import { isNoteTab, isPdfTab } from './workspaceLayout'
 import { EmptyBox } from './parts/Empty'
 import { IconButton } from './parts/Button'
 import { Tag } from './parts/Tag'
+import { OpenTabs } from './phone/BarAct'
+import { BarShown } from './phone/screen'
 
 /**
  * 작업 화면: 두 칸 + 칸마다 탭 + 오른쪽 사이드바 (예전 이름 "맥락 칸", data-ui는 그대로).
@@ -97,7 +100,7 @@ export function applyWorkspaceOpenRequest(l: Layout, route: Route, request: Work
 export function showBeside(l: Layout, t: Tab, from: string): Layout {
   if (hasClosingTabs()) return l
   const key = tabKey(t)
-  if (l.split && l.panes[0].active === from && l.panes[1].active === key) return l
+  if (l.split && l.panes[0].active === from && l.panes[1].active === key) return phoneNow() && l.focus !== 1 ? { ...l, focus: 1 } : l
   // 노트는 왼쪽 칸, PDF는 오른쪽 칸 (Overleaf처럼)
   let next = l
   const at = paneOf(next, from)
@@ -105,7 +108,7 @@ export function showBeside(l: Layout, t: Tab, from: string): Layout {
   if (note && at === 1) next = withPane(next, 1, removeTab(next.panes[1], from))
   if (note) next = withPane(next, 0, addTab(next.panes[0], note))
   if (paneOf(next, key) === 0) next = withPane(next, 0, removeTab(next.panes[0], key))
-  const out: Layout = { ...withPane(next, 1, addTab(next.panes[1], t)), split: true, focus: 0 }
+  const out: Layout = { ...withPane(next, 1, addTab(next.panes[1], t)), split: true, focus: phoneNow() ? 1 : 0 } // 폰은 초점 있는 칸 하나만 보인다
   // 갈래 화면을 가린 채(homeOff) 왼쪽 패널에 고른 탭이 없으면 빈 안내만 보인다 (고른 대화를 그대로 옆으로 옮긴 때): 갈래 화면을 다시 보인다 (11/30, #811 검토)
   return out.homeOff && !out.panes[0].active ? { ...out, homeOff: false } : out
 }
@@ -399,6 +402,7 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
           onFocus={() => focusPane(i)} onActivate={(t) => activate(i, t)} onClose={(t) => void close(t)} onDropTab={(key) => move(key, i)} onSwap={swapPanes}
           divider={two && i === 1 ? <SplitDivider onPointerDown={(e) => dragSplit(e, box, (frac) => setLayout((l) => ({ ...l, frac })), undefined, rightOpen ? ctxW : 0)} /> : null} />
       ))}
+      <OpenTabs tabs={([0, 1] as const).flatMap((i) => layout.panes[i].tabs.map((x) => ({ key: tabKey(x), name: titleOf(x), icon: ICON[x.k], on: !atHome && i === focused && layout.panes[i].active === tabKey(x), open: () => activate(i, x), close: () => void close(x) })))} />
       {rightOpen && <>
         <div className="ws-divider" onPointerDown={(e) => dragSideWidth('right', e)} onDoubleClick={() => resetSideWidth('right')} role="separator" aria-label={t('오른쪽 사이드바 경계 — 끌어서 크기 조절', 'Right sidebar border: drag to resize')} />
         <aside className="ws-ctx" data-ui="맥락 칸">{context}</aside>
@@ -502,7 +506,7 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
             const key = tabKey(t)
             if (!groups.has(key)) groups.set(key, new AutosaveGroup())
             return <AutosaveContext.Provider key={key} value={groups.get(key)!}>
-              <div className="ws-slot" style={{ display: !home && pane.active === key ? 'flex' : 'none' }}>{renderTab(t, { active: visible && !home && pane.active === key, visibleTabs, focused: isFocus && !home && pane.active === key })}</div>
+              <BarShown.Provider value={isFocus && !home && pane.active === key}><div className="ws-slot" style={{ display: !home && pane.active === key ? 'flex' : 'none' }}>{renderTab(t, { active: visible && !home && pane.active === key, visibleTabs, focused: isFocus && !home && pane.active === key })}</div></BarShown.Provider>
             </AutosaveContext.Provider>
           })}
         </div>

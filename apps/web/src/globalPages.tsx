@@ -33,8 +33,8 @@ import { AgentScreen } from './phone/PhoneChats'
 import { PhoneProjects } from './phone/PhoneProjects'
 import { FeedbackScreen } from './FeedbackPhone'
 import { PhoneManage, SettingsScreen } from './phone/PhoneManage'
-import { PhoneShelves } from './phone/PhoneShelves'
-import { PhoneTurns } from './phone/PhoneTurns'
+import { PhoneBrowse } from './phone/PhoneBrowse'
+import { TurnsScreen } from './phone/PhoneTurnPage'
 
 export { PhoneTabs } from './phone/PhoneTabs'
 
@@ -153,16 +153,16 @@ export const GLOBAL_PAGES: {
     badge: () => <AgentRailCount /> },
   // 폰의 첫 화면 내 차례 (10/31 사용자 결정 "안 A · 내 차례 먼저"): 띠 버튼 없이 폰 아래 탭(phone/PhoneTabs.tsx)에서 연다
   { page: 'turns', label: '내 차례', name: t('내 차례', 'Your turn'), aria: t('내 차례', 'Your turn'), tip: t('내 차례 — 모든 프로젝트에서 나를 기다리는 것', 'Your turn: what is waiting for you in every project'), icon: Icon.flag, rail: 'none',
-    render: (p) => <PhoneTurns place={p.route.page === 'turns' ? p.route.place : undefined} onSaved={p.onSaved} /> },
-  // 폰의 관리와 라이브러리 첫 화면 (12/26 사용자 승인): 띠 버튼 없이 홈의 ⚙와 아래 탭에서 연다
+    render: (p) => <TurnsScreen route={p.route.page === 'turns' ? p.route : { page: 'turns' }} onSaved={p.onSaved} /> },
+  // 폰의 관리와 둘러보기 (2027-01-02 사용자 승인): 띠 버튼 없이 아래 탭에서 연다
   { page: 'manage', label: '관리', name: t('관리', 'Manage'), aria: t('관리', 'Manage'), tip: t('관리 — 설정과 앱 수정', 'Manage: settings and app fixes'), icon: Icon.settings, rail: 'none',
     render: () => <PhoneManage /> },
-  { page: 'shelves', label: '라이브러리', name: t('라이브러리', 'Library'), aria: t('라이브러리', 'Library'), tip: t('라이브러리 — 지식 · 논문 · 작업물', 'Library: knowledge, papers and outputs'), icon: Icon.library, rail: 'none',
-    render: () => <PhoneShelves /> },
+  { page: 'shelves', label: '둘러보기', name: t('둘러보기', 'Browse'), aria: t('둘러보기', 'Browse'), tip: t('둘러보기 — 프로젝트 · 라이브러리 · 공부', 'Browse: projects, library and study'), icon: Icon.browse, rail: 'none',
+    render: () => <PhoneBrowse /> },
   // 달력 · 메모 페이지 (12/26 「메모 페이지로 하자」, 12/28 달력 탭): 띠 버튼 없이 홈의 한 일 달력과 달력 메모의 제목에서 연다
   { page: 'memos', label: '메모', name: t('달력 · 메모', 'Calendar and memos'), aria: t('달력 · 메모', 'Calendar and memos'), tip: t('달력 · 메모 — 한 달의 일정 · 한 일과, 프로젝트에 속하지 않는 메모', 'Calendar and memos: a month of events and activity, and memos that belong to no project'), icon: Icon.memo, rail: 'none',
-    render: (p) => p.route.page === 'memos' ? <MemoPage id={p.route.id} calendar={p.route.calendar} onSaved={p.onSaved} /> : null },
-  // 폰의 프로젝트 탭 (10/31 2단계 "프로젝트와 노트 읽기"): 띠 버튼 없이 폰 아래 탭에서 연다
+    render: (p) => p.route.page === 'memos' ? <MemoPage id={p.route.id} calendar={p.route.calendar} day={p.route.day} onSaved={p.onSaved} /> : null },
+  // 폰의 프로젝트 화면 (10/31 2단계 "프로젝트와 노트 읽기"): 띠 버튼 없이 폰의 둘러보기에서 연다
   { page: 'projects', label: '프로젝트', name: t('프로젝트', 'Projects'), aria: t('프로젝트', 'Projects'), tip: t('프로젝트 — 주제 · 기록 · 흐름', 'Projects: topics, records and flows'), icon: Icon.research, rail: 'none',
     render: (p) => p.route.page === 'projects' ? <PhoneProjects rid={p.route.project} view={p.route.view} tid={p.route.tid} onSaved={p.onSaved} /> : null },
   { page: 'feedback', label: '피드백', name: t('피드백', 'Feedback'), aria: t('피드백 모아 보기', 'All feedback'), tip: t('피드백 모아 보기 — 반영 여부', 'All feedback and whether it was applied'), icon: Icon.feedback, rail: 'bottom', render: (p) => <FeedbackScreen focus={p.route.page === 'feedback' ? p.route.key : undefined} proposals={p.route.page === 'feedback' && p.route.proposals ? p.route.report ?? '' : undefined} onSaved={p.onSaved} />,

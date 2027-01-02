@@ -15,7 +15,7 @@ const html = (first: React.ComponentProps<typeof TaskListView>['first'] = {}, li
   </QueryClientProvider>)
 
 describe('작업 목록 화면 (명세 108 C3)', () => {
-  it('처음은 카드: 머릿줄의 수, 맨 앞 작업 추가, 본문의 앞부분', () => {
+  it('처음은 가로 줄: 머릿줄의 수, 맨 앞 작업 추가, 본문의 첫 문단', () => {
     const h = html()
     expect(h).toContain('작업 4')
     expect(h).toContain('내 차례 1')
@@ -23,6 +23,16 @@ describe('작업 목록 화면 (명세 108 C3)', () => {
     expect(h.indexOf('data-ui="작업 추가"')).toBeLessThan(h.indexOf('data-ui="작업 카드"'))
     expect(h).toContain('본문 judge')
     expect(h).not.toContain('<table')
+  })
+  it('가로 줄은 적힌 것만 보인다: 목표 · 주제 · 지금 · 결과 · 다음. 결과가 없으면 「아직 없음」이고 다른 빈 칸은 줄도 없다', () => {
+    const full = v2Task('full', { top: 'judge', reasons: [{ kind: 'judge', count: 1 }] }, 7, { topic: 't1', checkpoint: '표를 만드는 중', next: [{ task: '넓히기' }, { task: '뺀 일', dropped: true }, { task: '옮기기' }] })
+    full.v2 = { ...full.v2!, sections: { plan: '### 목표\n\n**어디까지** 되나\n\n### 계획\n\n센다', summary: '12개까지 [된다](x.md).\n\n둘째 문단', process: '', issues: '', opinion: '' } }
+    const h = html({}, [full])
+    for (const x of ['<p>어디까지 되나</p>', '주제 하나', '<dt>지금</dt><dd>표를 만드는 중</dd>', '<dd>12개까지 된다.</dd>', '넓히기<span class="muted"> +1</span>']) expect(h).toContain(x)
+    for (const x of ['둘째 문단', '센다']) expect(h).not.toContain(x)
+    const bare = html({}, [v2Task('bare', { top: 'agent' }, 1)])
+    expect(bare).toContain('아직 없음')
+    for (const x of ['<dt>지금</dt>', '<dt>다음</dt>']) expect(bare).not.toContain(x)
   })
   it('「해결 · 닫음 N」 접기 줄은 열린 작업 아래, 손상 작업 위이고 처음에 접혀 있다', () => {
     const h = html(), fold = h.indexOf('data-ui="끝난 작업"')

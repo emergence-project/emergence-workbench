@@ -14,7 +14,7 @@ import { RefsField } from './RefsField'
 import { refsOf, type RefsValue } from './refText'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
-import { agentName, agentPrompt, cardAsks, cardConclusion, judgeFace, needsJudgment, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
+import { agentName, agentPrompt, cardAsks, cardConclusion, judgeFace, needsJudgment, TASK_DOT, TASK_STATE_LABEL, taskDocRoute, taskTiming } from './taskView'
 import { t } from './i18n'
 import { like } from './store'
 import { keptDrafts } from './unsent'
@@ -121,7 +121,7 @@ function Items({ list, empty }: { list: ReactNode[]; empty?: string }) {
  * 가운데 결론과 오른쪽 끝 완료 조건 검사 · 남은 문제 수, 묻는 것(있을 때만), 좌하 주제 · 우하 할 일.
  * 에이전트 · 시작 시각 · 작업 시간은 기다린 날수의 툴팁에
  */
-function JudgeFaceRow({ task: tk, open, onToggle }: { task: Task; open: boolean; onToggle(): void }) {
+function JudgeFaceRow({ task: tk, open, onToggle }: { task: Task; /** 펼쳤는가. 펼치지 않고 작업 문서로 가는 줄(형식 2)은 undefined */ open: boolean | undefined; onToggle(): void }) {
   const f = judgeFace(tk)
   return (
     <button className="tk-six" aria-expanded={open} onClick={onToggle} data-ui="판단 카드 머리">
@@ -143,6 +143,8 @@ function JudgeFaceRow({ task: tk, open, onToggle }: { task: Task; open: boolean;
  * 맡긴 일 결과 줄 (시안 v31, 10/27까지 이름 "판단 카드". data-ui는 그대로): 판단할 일의 접힌 줄은 여섯 영역 카드(JudgeFaceRow),
  * 그 밖의 일(폰의 맡긴 일 목록)은 상태 점 · 제목 · 에이전트 · 시작 시각 · 작업 시간(끝 시각은 툴팁).
  * 펼치면 결론 · 작업 내용, 그 아래 왼쪽 사용자 확인 요청 | 오른쪽 남은 문제. 판단에 쓴 시간은 펼친 때부터 잰다(보이지 않음).
+ * 형식 2 작업은 펼치지 않는다: 줄을 누르면 작업 문서의 판정할 첫 주장으로 간다. 펼친 곳의 칸(결론 · 확인 요청 · 미확인)은 형식 2에서 비어 있고,
+ * 판단 단추가 쓰는 옛 판정 길은 서버가 409로 거절한다 (taskFormat2.ts format2Error).
  */
 export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEditProposal }: {
   rid: string; task: Task; open: boolean; onToggle(): void; onSaved: Saved; reload(): unknown; onEditProposal(t: Task): void
@@ -154,6 +156,7 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
   const judge = (verdict: Verdict, note?: string) => sendJudgment(rid, tk, verdict, { note, seconds: seconds() }, onSaved, reload)
   const timing = taskTiming(tk)
   const proposed = tk.state === 'proposed'
+  const inDoc = !!tk.v2, shown = open && !inDoc, toggle = inDoc ? () => go(taskDocRoute(rid, tk)) : onToggle
   // 읽기 전용 작업 (명세 105): 제목과 태그, 펼치면 주의 글과 오류 위치만. 쓰기 단추는 없다
   if (tk.readOnly) return (
     <article className={`tk${open ? ' open' : ''}`} data-ui="판단 카드" data-ui-item={tk.id}>
@@ -166,14 +169,14 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
     </article>
   )
   return (
-    <article className={`tk${open ? ' open' : ''}`} data-ui="판단 카드" data-ui-item={tk.id}>
-      {needsJudgment(tk) ? <JudgeFaceRow task={tk} open={open} onToggle={onToggle} /> : <button className="tk-row" aria-expanded={open} onClick={onToggle}>
+    <article className={`tk${shown ? ' open' : ''}`} data-ui="판단 카드" data-ui-item={tk.id}>
+      {needsJudgment(tk) ? <JudgeFaceRow task={tk} open={inDoc ? undefined : shown} onToggle={toggle} /> : <button className="tk-row" aria-expanded={inDoc ? undefined : shown} onClick={toggle}>
         <StatusDot s={TASK_DOT[tk.state]} name={TASK_STATE_LABEL[tk.state]} />
         <span className="tk-title">{tk.title}</span>
         <span className="tk-meta"><span><AgentTag by={tk.agent} /></span><span title={timing.tip}>{timing.text}</span></span>
         <span className="tk-chev" aria-hidden />
       </button>}
-      {open && <div className="tk-open">
+      {shown && <div className="tk-open">
         <dl className="tk-kv">
           <dt>{t('결론', 'Conclusion')}</dt><dd className="tk-concl">{cardConclusion(tk) || <span className="tk-none">{t('아직 없음', 'None yet')}</span>}</dd>
           <dt>{t('작업 내용', 'Task')}</dt><dd>{tk.task}</dd>

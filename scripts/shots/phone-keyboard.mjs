@@ -44,7 +44,7 @@ async function seen(at, top, what) {
 await caseOf('memo-sheet', async (page) => {
   await page.goto(base.href)
   await page.locator('[data-ui="새로 만들기"]').click()
-  await page.locator('[data-ui="새로 만들기 시트"] .ph-line').first().click()
+  await page.locator('[data-ui="만들 것"][data-ui-item="메모"]').click()
   const save = page.locator('.ph-memo-save')
   await save.waitFor()
   for (const offset of [0, 100]) {

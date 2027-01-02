@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { Button } from './parts/Button'
+import { afterSpot } from './phoneBack'
 
 /**
  * 이름·제목·짧은 글 하나를 받는 앱 모양의 작은 창. 브라우저 기본 입력창(prompt) 대신 쓴다
@@ -78,7 +79,7 @@ export function askConfirm(opts: AskConfirm): Promise<boolean> {
 export function AskTextHost() {
   const [p, setP] = useState<Pending | null>(null)
   useEffect(() => { show = setP; return () => { show = null } }, [])
-  const done = (v: string | null) => { setP(null); p?.resolve(v) }
+  const done = (v: string | null) => { setP(null); if (p) afterSpot(() => p.resolve(v)) }
   useCloseOnNavigate(!!p, () => done(null))
   if (!p) return null
   if (p.confirm) return <ConfirmDialog key={p.title} p={p} done={done} />

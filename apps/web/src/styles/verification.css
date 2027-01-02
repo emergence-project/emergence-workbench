@@ -6,13 +6,17 @@
 .vf-tags > .tag { flex: none; }
 .vf-empty { padding: var(--sp-6) var(--sp-4); text-align: center; }
 .vf-empty p { margin-bottom: var(--sp-2); }
-/* 폭이 좁으면 고르기 상자를 둘째 줄로 내린다 (논문 목록과 같은 꼴) */
+/* 폭이 좁으면 고르기 상자를 둘째 줄로 내린다 (논문 목록과 같은 꼴).
+ * 상자는 줄이지 않고, 모자라면 이름과 상자를 묶음째 다음 줄로 넘긴다 (디자인 시스템 6절 「좁은 폭」).
+ * 줄이던 때는 오른쪽 칸을 연 1200px 창에서 고른 값이 「이 프」 · 「할」처럼 한두 글자만 보였다 (1/2).
+ * 상자 하나가 줄보다 넓을 때(긴 태그)만 그 상자를 …로 줄인다 */
 .vf-page { container: vf-page / inline-size; }
 @container vf-page (max-width: 760px) {
   .pane-head.lib-head { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-2); height: auto; min-height: var(--head-h); padding-block: var(--sp-2); }
   .lib-head-left:empty { display: none; }
-  .lib-head-right { grid-column: 1; justify-content: flex-start; }
-  .head-pick, .head-pick .mini-select { min-width: 0; }
+  .lib-head-right { grid-column: 1; justify-content: flex-start; flex-wrap: wrap; row-gap: var(--sp-2); }
+  .head-pick { flex: none; max-width: 100%; }
+  .head-pick .mini-select { min-width: 0; }
 }
 
 /* 오른쪽 레일의 「기계 검증」 칸: 목록의 줄과 블록 하나의 세부정보 */

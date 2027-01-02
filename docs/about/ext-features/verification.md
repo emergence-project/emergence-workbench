@@ -26,6 +26,7 @@ was: [project/verification]
 <!-- ko -->
 - **열면 할 일만 보입니다.** 할 일은 「판정 대기」 · 「다시 확인」 · 「반례 있음」입니다. 왼쪽 목차의 주황 수도 이 셋의 수입니다. 상태를 「모두」로 바꾸면 프로젝트의 블록이 빠짐없이 나옵니다.
 - **찾기와 고르기:** 제목 · 내용 · 태그 · 조건 · Lean 이름으로 찾고, 종류 · 태그 · 상태로 고릅니다. 태그와 이름이 같은 개념노트가 있으면 그 노트의 다른 이름으로도 찾습니다.
+  - 칸이 좁으면 고르기 상자는 줄지 않고, 이름과 상자가 함께 다음 줄로 넘어갑니다. 고른 값이 늘 다 보입니다(1/2).
 - **범위:** 처음에는 이 프로젝트의 블록만 보입니다. 「모두」로 바꾸면 다른 프로젝트의 블록도 보이고, 프로젝트 이름이 붙습니다. 다른 프로젝트의 줄을 누르면 그 프로젝트로 가서 세부정보를 엽니다.
 - **정렬:** 표의 머리를 누르면 그 열로 정렬하고, 한 번 더 누르면 거꾸로입니다. 태그가 여럿이면 첫 태그로 정렬합니다. 처음에는 바뀐 날이 가까운 것부터입니다.
 - **묶기:** 노트나 태그로 묶고, 묶음을 접습니다. 묶음마다 블록의 수와 할 일의 수를 보입니다. 태그가 여럿인 블록은 태그마다 나오지만, 머리줄의 수에는 한 번만 셉니다.
@@ -135,6 +136,7 @@ was: [project/verification]
 - **It opens on the to-dos only.** A to-do is "Awaiting verdict", "Check again" or "Counterexample". The orange number in the left sidebar counts the same three. Set the status to "All" to see every block in the project.
 - **Scope:** at first only this project's blocks are listed. "All" lists the blocks of every project, with the project's name. Clicking a row of another project goes to that project and opens the details there.
 - **Find and filter:** find by title, text, tag, condition or Lean name, and filter by kind, tag and status. When a concept note has the same name as a tag, its aliases also find the block.
+  - When the pane is narrow, the filter boxes do not shrink. Each name and its box move to the next line together, so the selected value stays readable (1/2).
 - **Sort:** click a table header to sort by that column, and click again to reverse. Blocks with several tags sort by the first one. The list starts with the most recently changed.
 - **Group:** group by note or tag, and fold a group. Each group shows its blocks and to-dos. A block with several tags appears under each of them, but the number in the header counts it once.
 - **Used** is how many places reference or embed the block. You can sort by it.

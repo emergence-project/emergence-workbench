@@ -14,6 +14,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { IconButton, TextButton } from './parts/Button'
 import { PopButton } from './parts/PopButton'
+import { Segmented } from './parts/Segmented'
 import { href, type Route } from './router'
 
 export const EFFORT_NAME: Record<ChatEffort, string> = { low: t('노력 낮음', 'Low effort'), medium: t('노력 보통', 'Medium effort'), high: t('노력 높음', 'High effort'), xhigh: t('노력 더 높음', 'Extra-high effort'), max: t('노력 최대', 'Max effort') }
@@ -48,7 +49,7 @@ function Choice({ on, ui, disabled, onClick, children }: { on: boolean; ui?: str
  * 에이전트 · 모델 · 노력을 한 번에 고르는 알약과 메뉴 (12/23 피드백 「모델 선택창을 깔끔하게」, 할 일 118). 대화 입력란(ChatComposer.tsx)과 작업을 새 대화에 맡기는 창(TaskStart.tsx)이 같은 것을 쓴다 (명세 108).
  * 왼쪽 단을 고르면 오른쪽 단이 바뀌고, 고른 뒤에도 열려 있다(바깥 누르기 · Esc로 닫음). fixed = 이미 시작한 대화라 에이전트는 바꾸지 못한다. here = 서버가 아니라 이 컴퓨터에서 도는 대화 (목록이 컴퓨터마다다)
  */
-export function ModelPick({ settings, rid, fixed, here = false, onSettings }: { settings: Settings; rid: string; fixed?: boolean; here?: boolean; onSettings: Pick }) {
+export function ModelPick({ settings, rid, fixed, here = false, onSettings, sheet, trust }: { settings: Settings; rid: string; fixed?: boolean; here?: boolean; onSettings: Pick; /** 폰의 대화 입력란: 메뉴 대신 시트로 (2027-01-02 시안 phone-composer) */ sheet?: boolean; /** 그 시트에 함께 두는 권한: 지금 권한은 알약 안의 아이콘으로 늘 보인다 */ trust?: { icon: ReactNode; name: string; part(close: () => void): ReactNode } }) {
   const { models, now } = useEfforts(settings, here)
   const account = useComposerAccount(settings, rid, here)
   const agent = agentOf(settings.agent)
@@ -58,8 +59,9 @@ export function ModelPick({ settings, rid, fixed, here = false, onSettings }: { 
   const what = now ? `${model} · ${now}` : model
   return (
     <PopButton pill ui="모델 고르기" tip={t(`에이전트 · 모델 · 노력: ${agentName(agent)} · ${what}`, `Agent · model · effort: ${agentName(agent)} · ${what}`) + (account?.tip ?? '')}
-      label={<><AgentLogo agent={agent} /><span className="ac-pop-text">{what}</span>{account?.name && <span className="ac-pop-acct muted" data-ui="입력란 계정">{account.name}</span>}{bad && <span className="turn-dot" role="img" aria-label={t('설정이 덜 됨', 'Setup needed')} />}<span aria-hidden>▾</span></>}>
-      {(close) => <ModelMenu settings={settings} account={account} fixed={fixed} here={here} onSettings={onSettings} close={close} />}
+      sheet={!sheet ? undefined : trust ? t('모델과 권한', 'Model and permissions') : t('모델', 'Model')}
+      label={<><AgentLogo agent={agent} /><span className="ac-pop-text">{what}</span>{account?.name && <span className="ac-pop-acct muted" data-ui="입력란 계정">{account.name}</span>}{trust && <span className="ac-pop-ico" role="img" data-ui="입력란 권한" aria-label={t(`권한: ${trust.name}`, `Permissions: ${trust.name}`)}>{trust.icon}</span>}{bad && <span className="turn-dot" role="img" aria-label={t('설정이 덜 됨', 'Setup needed')} />}<span aria-hidden>▾</span></>}>
+      {(close) => <ModelMenu settings={settings} account={account} fixed={fixed} here={here} onSettings={onSettings} close={close} sheet={sheet} trust={trust?.part(close)} />}
     </PopButton>
   )
 }
@@ -107,8 +109,8 @@ function NewModels({ here }: { here: boolean }) {
   </>
 }
 
-/** noAgent = 에이전트 단 없이 (에이전트가 이미 정해진 방 참가자) */
-export function ModelMenu({ settings, account, fixed, here = false, noAgent, onSettings, onReset, close }: { settings: Settings; account: Account; fixed?: boolean; here?: boolean; noAgent?: boolean; onSettings: Pick; /** 고른 것을 풀고 앱의 대화 기본 설정을 따르게 (프로젝트의 새 대화 값, StartRows.tsx) */ onReset?(): void; close(): void }) {
+/** noAgent = 에이전트 단 없이 (에이전트가 이미 정해진 방 참가자). sheet = 폰의 시트: 한 단으로 쌓고, 노력은 나란히, 계정은 줄로. trust = 그 시트의 권한 묶음 */
+export function ModelMenu({ settings, account, fixed, here = false, noAgent, onSettings, onReset, close, sheet, trust }: { sheet?: boolean; trust?: ReactNode; settings: Settings; account: Account; fixed?: boolean; here?: boolean; noAgent?: boolean; onSettings: Pick; /** 고른 것을 풀고 앱의 대화 기본 설정을 따르게 (프로젝트의 새 대화 값, StartRows.tsx) */ onReset?(): void; close(): void }) {
   const { models, fam, list } = useEfforts(settings, here)
   const kinds = useAgentKinds(here), { server } = useAgentPlace(here)
   const now = agentOf(settings.agent)
@@ -142,9 +144,15 @@ export function ModelMenu({ settings, account, fixed, here = false, noAgent, onS
   const follow = t('설정을 따름', 'Follow settings') + (account ? account.kind.slice(account.kind.indexOf(' · ')) : '')
   const picked = account?.follows ? undefined : account?.accounts.find((x) => x.id === account.id)
   const to = href(fix?.to ?? { page: 'settings', part: 'agents', sub: 'accounts' })
+  const accounts = (shut: () => void) => account && <>
+    <Choice ui="계정 설정 따름" on={account.follows} onClick={() => { onSettings({ account: KIND_ACCOUNT }); shut() }}>{follow}</Choice>
+    {account.accounts.map((x) => <Choice key={x.id} on={x === picked} onClick={() => { onSettings({ account: x.id }); shut() }}>{accountLabel(x)}</Choice>)}
+  </>
+  const many = !!account && account.accounts.length > 1
   return <>
     <div className={`mp-cols${noAgent ? ' two' : ''}`}>
-      {!noAgent && <div role="group" aria-label={t('에이전트', 'Agent')}>
+      {/* 시작한 대화의 시트에는 바꿀 수 없는 에이전트 묶음을 두지 않는다: 알약의 로고가 말한다 */}
+      {!noAgent && !(sheet && fixed) && <div role="group" aria-label={t('에이전트', 'Agent')}>
         <div className="ac-pop-h">{t('에이전트', 'Agent')}</div>
         {/* 서버가 알려 준 목록대로: 에이전트가 늘면 이 단만 길어진다. API 키 없는 Gemini CLI는 고른 때만 보인다 (agentsForNew) */}
         {agentsForNew(kinds, now).map((a) => {
@@ -153,6 +161,7 @@ export function ModelMenu({ settings, account, fixed, here = false, noAgent, onS
         })}
         {fixed && <div className="muted ac-pop-note">{t('다른 에이전트는 새 대화에서', 'Pick another agent in a new conversation')}</div>}
       </div>}
+      {trust}
       <div role="group" aria-label={t('모델', 'Model')}>
         <div className="ac-pop-h">{t('모델', 'Model')}</div>
         {latest.map(modelRow)}
@@ -164,20 +173,23 @@ export function ModelMenu({ settings, account, fixed, here = false, noAgent, onS
       </div>
       <div role="group" aria-label={t('노력', 'Effort')} data-ui="생각 고르기">
         <div className="ac-pop-h">{t('노력', 'Effort')}</div>
-        {list.map((o) => <Choice key={o.key} ui="생각 깊이 고르기" on={o.on} onClick={() => { setAsked(undefined); onSettings(o.pick) }}>{o.name}</Choice>)}
+        {sheet && list.length > 0
+          ? <Segmented full>{list.map((o) => <button key={o.key} type="button" role="menuitemradio" aria-checked={o.on} className={o.on ? 'on' : ''} data-ui="생각 깊이 고르기" onClick={() => { setAsked(undefined); onSettings(o.pick) }}>{o.name}</button>)}</Segmented>
+          : list.map((o) => <Choice key={o.key} ui="생각 깊이 고르기" on={o.on} onClick={() => { setAsked(undefined); onSettings(o.pick) }}>{o.name}</Choice>)}
         {!list.length && <div className="muted ac-pop-note">{t('이 모델은 노력을 고르지 않습니다', 'This model has no effort setting')}</div>}
       </div>
+      {sheet && many && <div role="group" aria-label={t('계정', 'Account')} data-ui="계정 직접 고르기">
+        <div className="ac-pop-h">{t('계정', 'Account')}</div>
+        {accounts(() => {})}
+      </div>}
     </div>
     <div className="mp-foot">
       {/* 계정 (11/16 "계정 전환을 쉽게", 12/1 설정을 따름 · 직접 고름): 이 대화만 다른 계정으로. 다음 차례부터, 계정이 달라지면 일하는 중에는 서버가 막는다 */}
-      {account && account.accounts.length > 1 && <>
+      {many && !sheet && <>
         <span className="ac-pop-h">{t('계정', 'Account')}</span>
         {/* 단추 바로 위에 뜬다 (12/23 피드백: 브라우저 고르기는 아래로 떠 굴려야 했다). 고르면 이것만 닫히고 메뉴는 열려 있다 */}
         <PopButton pill ui="계정 직접 고르기" tip={t('이 대화의 계정', 'Account for this conversation')} label={<><span className="ac-pop-text">{picked ? accountLabel(picked) : follow}</span><span aria-hidden>▴</span></>}>
-          {(shut) => <>
-            <Choice ui="계정 설정 따름" on={account.follows} onClick={() => { onSettings({ account: KIND_ACCOUNT }); shut() }}>{follow}</Choice>
-            {account.accounts.map((x) => <Choice key={x.id} on={x === picked} onClick={() => { onSettings({ account: x.id }); shut() }}>{accountLabel(x)}</Choice>)}
-          </>}
+          {accounts}
         </PopButton>
       </>}
       <span className="sp" />

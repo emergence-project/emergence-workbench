@@ -2,7 +2,7 @@
 //   누르고 적는 차례를 따라가며 본다(pnpm shots는 그림만 찍는다):
 //   - input-drafts.mjs: 초안 · 검색 결과가 사라지거나 뒤바뀌지 않는지
 //   - autosave-close.mjs: 저장이 실패 · 충돌 · 진행 중일 때 탭을 닫아도 고친 글이 남는지 (노트와 개념노트)
-//   - autosave-leave.mjs: 저장하지 못한 글을 두고 화면을 떠나면 묻는지, 다시 열면 복원되는지, 다시 읽는 사이 적은 글이 남는지 (12/22)
+//   - autosave-leave.mjs: 저장하지 못한 글을 두고 화면을 떠나면 묻는지, 다시 열면 복원되는지, 다시 읽는 사이 적은 글이 남는지 (12/22), 서버와 다시 이어지면 저장에 실패한 글을 다시 보내는지 (1/2)
 //   - notice-banners.mjs: 새 답할 것의 알림 배너가 뜨고 사라지고(가리키면 멈춤) 종 목록에 남는지, 누르면 그곳으로 가는지, 종의 긴 수(99+)가 옆 단추에 덮이지 않는지, 앱이 다시 켜져도 이미 본 것을 다시 띄우지 않는지 (12/31)
 //   - chat-drop.mjs: 에이전트 입력란에 그림 파일을 끌어 놓으면 놓을 곳이 보이고 그림 칩이 붙는지, 대화 칸 밖에 놓으면 아무 일이 없는지 (12/2). 피드백 모드의 「열린 대화에 붙이기」가 프로젝트 밖 화면에서도 열린 입력란에 붙는지 (12/2)
 //   - chat-scroll.mjs: 대화를 열면 마지막으로 보던 자리(처음이면 맨 아래)에서 시작하는지. 늦게 뜬 그림 · 숨은 칸 · 새로 고침에서도 (12/26). 「최신으로」가 글자 폭으로 가운데에 있는지 (12/26)
@@ -44,6 +44,11 @@
 //   - paper-cards.mjs: 논문 카드의 「묶지 않음」이 다시 열어도 남고, 「＋ 분류」로 붙인 논문이 그 분야로 옮겨 가고, 폰 폭에서 카드와 칩이 넘치지 않는지 (명세 153, 12/28). 분류가 있는 예제로 서버를 따로 켠다
 //   - phone-link.mjs: 폰에서 연 앱이 컴퓨터에 닿지 않을 때 다시 잇는 쪽을 보이고 저절로 돌아오는지, 죽은 실시간 연결을 새로 잇는지, 눕힌 폰 · 노치 · 자판에서 단추가 가리지 않는지 (12/29)
 //   - phone-keyboard.mjs: 화면을 줄이지 않고 덮는 자판(iOS 27.3 전의 사파리)에서 메모 시트의 저장 단추와, 대화가 딸린 그림 창의 닫기 · 입력란이 자판 위에 보이는지 (1/1)
+//   - phone-talk.mjs: 폰의 대화 화면에 아래 탭이 없고, 입력란이 쉬면 한 줄이고, 작업 현황 시트가 화면 안에서 열리고 닫히는지 (2027-01-02)
+//   - phone-back.mjs: 폰에서 검색 · 덮는 목록 · 창을 연 채 뒤로 가면 그것만 닫히고, 그다음 뒤로가 헛돌지 않는지 (2027-01-02)
+//   - phone-press.mjs: 폰에서 긴 질문 카드의 단추 줄이 보이고, 입력란의 단추가 44px로 눌리고, 손가락으로 고른 글에 기록 메뉴가 뜨는지 (2027-01-02)
+//   - phone-note.mjs: 폰에서 노트 본문을 「수정」으로 고치고, 저절로 저장되고, 자판 위의 글쇠 줄이 듣고, 뒤로 가면 저장하고 읽기로 돌아가고, 다른 곳에서 바뀐 노트를 덮어쓰지 않는지 (2027-01-02)
+//   - phone-top.mjs: 폰의 안쪽 화면에 머리줄과 ⋯가 하나뿐이고 단추가 44px인지, 열린 탭 시트, 작업 현황의 「물어보기」 · 「대화 열기」가 눌리고 칩 · 커서 · 뒤로 가기가 맞는지 (2027-01-02)
 //   - phone-unlock.mjs: 폰을 앱 비밀번호와 지문(크롬의 가상 인증기)으로 열고, 지문을 등록하고, 설정에서 그 폰만 끊는지 (명세 187). 서버는 스스로 켠다
 //   실패한 사례는 그 순간의 그림을 shots/<검사 이름>/<사례>.png에 남긴다. 사례 하나만: RW_TEST_CASE=<사례 이름>.
 //   pnpm shots와 같게: 화면을 먼저 빌드하고(SHOTS_SKIP_BUILD=1이면 건너뜀), 브라우저는 CHROMIUM_PATH, 실제 저장소 · ~/.config는 쓰지 않는다.
@@ -101,7 +106,7 @@ async function check(sample, env, names) {
 }
 
 // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
-const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'screen-quiz', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'no-webgl', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'study-quiz', 'study-solve', 'merge-editor', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'phone-keyboard', 'task-doc-check', 'library-places', 'verification-check'])
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'screen-quiz', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'no-webgl', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'study-quiz', 'study-solve', 'merge-editor', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'phone-keyboard', 'phone-talk', 'phone-top', 'phone-back', 'phone-press', 'phone-note', 'task-doc-check', 'library-places', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 // 폰의 이름으로 들어온 요청을 받는 예제

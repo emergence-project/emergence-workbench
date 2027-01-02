@@ -29,6 +29,11 @@ code:
   - apps/web/src/AgentSettingCard.tsx
   - apps/web/src/settingCard.ts
   - apps/server/src/agentCentral.ts
+  - packages/core/src/contract/outsideCard.ts
+  - apps/server/src/outsideSay.ts
+  - apps/server/src/outsideStop.ts
+  - apps/server/src/outsideCard.ts
+  - apps/web/src/AgentOutsideCard.tsx
   - apps/server/src/agentCentralOpen.ts
   - apps/server/src/openPick.ts
   - packages/core/src/contract/openPick.ts
@@ -46,7 +51,7 @@ code:
   - apps/web/src/centralBoard.ts
   - apps/web/src/WorkBoard.tsx
   - apps/server/src/agentBoard.ts
-mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, pr_close, settings_read, setting_propose]
+mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, pr_close, pr_comment, settings_read, setting_propose, central_say]
 ---
 <!-- ko -->
 - **중앙**(11/16): 에이전트 목록 맨 위의 「중앙」은 맥에 하나인 대화입니다. 중앙 줄에는 맡긴 일 가운데 내 차례인 것이 「결정 n · 멈춤 n」으로 보입니다(결정 = 허락 · 계획 · 시안처럼 사용자의 답을 기다림, 멈춤 = 오류 · 멈춤 · 차례 끝남 · 정체, 0인 쪽은 숨김, 11/24).
@@ -69,7 +74,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - 격리가 없는 컴퓨터에서 git · gh 쓰기(커밋 · 브랜치 · 푸시 · PR 열기 · 합치기)는 어느 저장소에서든 허락 카드로 묻고(12/1 「중앙은 읽고 나누고 전하기만」), 합쳐진 작업 사본 치우기와 main 받기는 앱이 확인하고 대신 하는 정리 도구로 합니다([중앙이 하는 것과 남기는 것](#/about/agents/central-rules)).
   - 읽기 명령은 for 반복문 안 · find -exec 안에서도, JSON을 읽는 `python3 -I -c`(읽기 모드로만 열고 파일 이름은 인자로)도 묻지 않습니다(11/20). 중앙의 명령 판정은 맡기는 정도와 상관없이 같습니다.
   - 강제 푸시 · reset --hard · main 지우기와, 앱 폴더의 작업 트리 · 브랜치를 바꾸는 git(checkout · merge · pull · stash · reset 등, 12/1)은 허락 카드로도 풀지 않고 막습니다. 임시 폴더 밖에 파일을 쓰는 명령(돌려보내기 · heredoc · cp · tee · sed -i 등)도 허락 카드로도 풀지 않고 막아, 중앙이 코드를 직접 쓰지 않고 하위 대화에 맡기게 합니다(11/24). 다시 시작은 앱이 저절로 합니다.
-  - 앱 저장소의 겹친 PR은 중앙이 `pr_close`로 닫습니다. 부를 때마다 중앙 대화에 허락 카드가 뜨고 사용자만 답합니다(12/27, [에이전트가 앱을 고치는 길](#/about/settings/app-fix)).
+  - 앱 저장소의 겹친 PR은 중앙이 `pr_close`로 닫습니다. 부를 때마다 중앙 대화에 허락 카드가 뜨고 사용자만 답합니다(12/27, [에이전트가 앱을 고치는 길](#/about/settings/app-fix)). PR에 댓글로 답하거나 논의할 때는 `pr_comment`를 쓰고, 카드가 글 전문을 먼저 보입니다(1/2).
 - **작업 현황**(11/19): 중앙 대화의 「작업 현황」 패널은 **작업 목록** 하나입니다. 따로 있던 「관리하는 대화」(12/27)와 「내 차례」(2027-01-01)를 여기에 합쳤습니다. 프로젝트의 주 대화와 보통 대화도 같은 목록을 씁니다([작업 현황과 변경사항 패널](#/about/agents/changes-pane)).
   - 사용자를 기다리는 것이 목록의 맨 위에 셋까지 보입니다: 허락(그 줄에서 바로 답함), 계획 · 시안 카드와 에이전트의 물음(「시안 고르기 ›」처럼 그 대화로 감), 중앙 자신의 답할 카드. 주황 수는 사용자를 기다리는 대화의 수입니다. 그 아래 줄 오른쪽의 「앱 전체 n ›」은 중앙이 맡기지 않은 것까지 모은 [내 차례 화면](#/about/f-common/notices)을 엽니다(2027-01-01). 기다리는 것이 없으면 그 줄도 없습니다.
   - 작업 목록은 중앙이 직접 하는 일과 하위 대화에 맡긴 일입니다. 맡긴 작업에는 맡은 대화로 가는 링크와 그 대화의 지금 상태가 보입니다(12/27). 상태와 접는 규칙은 [작업 현황과 변경사항 패널](#/about/agents/changes-pane)에 있습니다.
@@ -104,6 +109,11 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - 받는 대화에는 「중앙이 전함」으로 보입니다. 사용자의 말이나 승인이 아니어서 허락 · 계획 · 시안 · 질문 카드의 답이 되지 않고, 고위험 PR의 합치기도 승인하지 않습니다.
   - 말을 받은 대화는 중앙의 하위 대화가 되지 않습니다. 중앙의 상태 목록에 실리지 않고, 차례가 끝나도 중앙을 깨우지 않습니다. 중앙이 결과를 물었을 때만 그 대화가 `central_help`로 한 번 답합니다.
   - 사용자가 말하기 전까지 한 대화에 자동으로 보내는 것은 두 번까지입니다.
+- **앱 밖 에이전트가 중앙에 말하기**(1/2): 사용자가 켠 회사의 앱 밖 에이전트는 도구 `central_say`로 중앙에 글을 전하고, 답은 `chat_read`로 읽습니다([에이전트 도구와 연결](#/about/settings/agent-tools)).
+  - 그 글은 「앱 밖 에이전트가 전함 · 이름」으로 보입니다. 사용자의 말이나 승인으로 세지 않고, 어느 카드의 답도 되지 않습니다.
+  - 중앙이 일하는 중이면 그 차례가 끝난 뒤에 넘깁니다. 그 전에 사용자가 접속이나 말하기를 끄면 버립니다. 중앙이 답하기 전에는 다음 글을 받지 않고, 한 시간에 스무 번까지 받습니다.
+  - 그 글이 온 때부터 사용자가 중앙에 말할 때까지, 중앙의 대화 열기(`chat_open`)와 보내기(`chat_send`)는 **허락 카드**가 됩니다. 카드에는 받을 곳과 글 전체가 보이고, 「허락」을 누르면 보이는 그대로 한 번만 합니다.
+  - 그동안 중앙의 나머지 바꾸는 도구와 명령은 막습니다. 읽기, 카드만 여는 도구, 중앙의 작업 목록 적기(`work_note`)는 그대로 씁니다. 대화가 다른 컴퓨터에서 돌면 이 도구를 쓰지 못합니다.
 - **비정상 종료**(11/20): 사용자가 멈추지 않았는데 에이전트 프로세스가 끝나면(예: 「Claude Code process exited with code 1」) 하위 대화든 사용자가 연 대화든 중앙이 깨어납니다. 알림에는 대화 이름 · 주소, 오류와 stderr 끝, 마지막 지시와 마지막 도구 호출 다섯, 그 대화에서 몇 번째인지와 이전 시각이 실립니다. 이력은 대화 기록에 남아 앱을 다시 켜도 셉니다. 관리하는 대화면 작업 현황에 「비정상 종료 n번째」로 멈춤 맨 위에 보이고, 다시 지시하면 진행 중으로 돌아갑니다. 중앙이 맡기지 않은 대화는 작업 현황이 아니라 대화 목록에 보입니다(12/23).
 - **하위 대화의 보고**(11/19): 중앙이 연 하위 대화는 차례마다 끝에 `## 보고` 절을 남깁니다: 결론 · 변경 · 위치(PR · 파일 · 피드백 기록) · 미확인 · 남은 일 · 불편했던 점(12/2, 일하며 앱에서 막힌 것. 에이전트 제안이 켜져 있으면 그것을 보고로도 보냅니다). 중앙은 이 보고를 2,000자까지 그대로 받아 각 대화가 한 일을 몇 줄로 전합니다.
   - 보고 없이 쉬며 끝나면 앱이 한 줄로 한 번 다시 부탁하고(11/30, 중앙의 자동 횟수 밖), 그래도 없으면 작업 현황 줄에 「보고 없음」이 붙습니다.
@@ -123,6 +133,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
 ### 중단 조건
 - 사용자가 중앙 없이 대화를 하나씩 직접 여는 편이 낫다고 판단할 때.
 ### 지킬 것
+- 앱 밖 에이전트의 말로는 사용자의 허락 없이 중앙의 작업 목록 밖의 아무것도 바뀌지 않습니다.
 - 중앙은 파일을 고치지 않습니다. 임시 폴더 밖 쓰기, 강제 푸시 · reset --hard · main 지우기, 앱 폴더의 작업 트리 · 브랜치를 바꾸는 git은 허락 카드로도 풀지 않습니다.
 - 크리티컬한 허락과 계획 · 시안 카드는 사용자만 답합니다.
 - 사용자가 말하기 전까지 한 대화에 자동으로 보내는 것은 두 번까지입니다.
@@ -162,6 +173,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
 - **보내지 않은 깨움을 중앙 대화 파일에 남긴다.** (2026-12-05)
   - 까닭: 다시 켜면 사라져, 「다시 보내지 말라」는 답을 받은 중재 요청이 없어질 수 있었다.
   - 출처: #1055
+
 <!-- en -->
 - **Central** (11/16): "Central" at the top of the agent list is one conversation per Mac. Its row shows the handed-off work in Your turn as "n to decide · n stopped" (to decide = waits for the user's answer, such as permission, plan or mockup; stopped = error, stopped, turn ended or stalled; a zero side is hidden, 11/24).
 - Central starts with the same input box as a new conversation (11/20), with the model (Opus by default; the credit account is in that menu) and effort. Central does not edit files, so it has no permission picker, and images go in after it opens.
@@ -183,7 +195,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - On a computer without isolation, git and gh writes (commit, branch, push, open a pull request, merge) ask with a permission card in any repository (12/1 "Central reads, hands out and passes on"), and removing merged work copies and pulling main go through tidy tools that the app checks and runs ([What Central does and leaves](#/about/agents/central-rules)).
   - Read commands also run without asking inside for loops and find -exec, and so does `python3 -I -c` that reads JSON (opening files read-only, file names as arguments, 11/20). Central judges commands the same whatever permission is chosen.
   - Force push, reset --hard, deleting main and git that changes the app folder's work tree or branch (checkout, merge, pull, stash, reset and the like, 12/1) are blocked even with a permission card. Commands that write files outside temp folders (redirects, heredocs, cp, tee, sed -i and the like) are blocked even with a permission card too, so Central hands code to a sub-conversation instead of writing it (11/24). The app restarts by itself.
-  - Central closes a duplicate pull request of the app repository with `pr_close`. Every call opens a permission card in the central conversation, and only the user answers it (12/27, [How agents fix the app](#/about/settings/app-fix)).
+  - Central closes a duplicate pull request of the app repository with `pr_close`. Every call opens a permission card in the central conversation, and only the user answers it (12/27, [How agents fix the app](#/about/settings/app-fix)). To answer or discuss on a pull request it uses `pr_comment`, and a card shows the whole text first (1/2).
 - **Work status** (11/19): the central conversation's Work status panel is one **Work list**. Managed conversations (12/27) and Your turn (2027-01-01), which used to be sections of their own, are merged into it. A project's main conversation and an ordinary conversation use the same list ([Work status and Changes panels](#/about/agents/changes-pane)).
   - What waits for the user is on top of the list, up to three rows: a permission (answered in its row), a plan or mockup card or an agent's question ("Choose mockup ›" and so on opens that conversation), and Central's own cards to answer. The orange count is the number of conversations that wait for the user. "Whole app n ›" at the right of the line below them opens [the Your turn screen](#/about/f-common/notices), which also holds what Central did not hand over (2027-01-01). When nothing waits, that line is not there.
   - Work list holds what Central does itself and what it handed to sub-conversations. Work handed over has a link to its conversation and shows that conversation's present state (12/27). The states and what folds are in [Work status and Changes panels](#/about/agents/changes-pane).
@@ -218,6 +230,11 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - The receiving conversation shows it under "Relayed by Central". It is not the user's words or approval: it answers no permission, plan, mockup or question card, and does not approve the merge of a high-risk pull request.
   - The conversation does not become a sub-conversation. It is not in Central's status, and Central does not wake when its turn ends. Only when Central asked for a result does it answer once with `central_help`.
   - Until the user speaks, Central sends at most two automatic messages to one conversation.
+- **Outside agents speaking to Central** (1/2): an outside agent of a company the user allowed gives Central a message with the tool `central_say` and reads the answer with `chat_read` ([Agent tools and connections](#/about/settings/agent-tools)).
+  - The message shows as "Relayed by an agent outside the app" with the agent's name. It is not the user's words or approval and answers no card.
+  - If Central is working, the app hands it over when that turn ends, and drops it if the user turns the connection or speaking off before that. The next message waits for Central's answer, and Central takes at most 20 an hour.
+  - From that message until the user speaks to Central, Central's opening (`chat_open`) and sending (`chat_send`) become a **permission card**. It shows the receiver and the whole text, and Allow does exactly that, once.
+  - Meanwhile Central's other changing tools and commands are blocked. Reading, the tools that only open a card, and writing Central's own work list (`work_note`) still work. The tool does not work when conversations run on another computer.
 - **Crash** (11/20): when an agent process ends without the user stopping it (for example "Claude Code process exited with code 1"), Central wakes, for a sub-conversation or a conversation the user opened. The notice carries the conversation's name and address, the error with the end of stderr, the last instruction and last five tool calls, and how many times that conversation crashed and when the last time was. The history stays in the conversation record, so it survives a restart. A managed conversation shows "Crashed n times" at the top of Work status with the stopped ones, and goes back to working when it is instructed again. A conversation Central did not hand off shows in the conversation list, not in Work status (12/23).
 - **Sub-conversation reports** (11/19): a sub-conversation Central opened ends each turn with a `## 보고` section: the conclusion, what changed, where (PR, files, feedback record), what is not checked, what is left and what got in its way (12/2, 불편했던 점: what blocked it in the app; with Agent proposals on it also sends that as a report). Central gets that report as it is, up to 2,000 characters, and tells the user in a few lines what each one did.
   - Ending idle without one, it gets one request from the app (11/30, outside Central's automatic count); still none, and its Work status row gets "No report".
@@ -236,6 +253,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
 ### Stop when
 - The user decides it is better to open each conversation themselves without Central.
 ### Keep
+- Nothing but Central's own work list changes because of an outside agent's message without the user's permission.
 - Central does not edit files. Writing outside temp folders, force push, reset --hard, deleting main and git that changes the app folder's work tree or branch are never unlocked by a permission card.
 - Only the user answers critical permissions and plan and mockup cards.
 - Until the user speaks, Central sends at most two automatic messages to one conversation.

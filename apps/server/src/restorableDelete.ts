@@ -84,6 +84,11 @@ function deleteTargets(cmd: string): string[] | undefined {
   return targets.length ? targets : undefined
 }
 
+/** 파일 하나(저장소 기준 rel)가 마지막 커밋 그대로인가. git에 물을 수 없으면 거짓 (작업 파일의 머리말 고치기, taskHeadFix.ts) */
+export function committed(repo: string, rel: string): boolean {
+  try { return sameAsCommit(fs.realpathSync(repo), [rel]) } catch { return false }
+}
+
 /** 대상 아래의 색인 · 디스크가 모두 마지막 커밋과 같은가. 디스크에만 있는 것(git이 모르는 · 무시한 파일, 빈 폴더, 안쪽 .git)이 하나라도 있으면 거짓 */
 function sameAsCommit(root: string, rels: string[]): boolean {
   const head = new Map<string, string>()

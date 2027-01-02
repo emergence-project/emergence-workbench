@@ -159,3 +159,22 @@
 .ag-dev-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); margin: var(--sp-2) 0; }
 .ag-dev-line .ag-cell-sub { margin: 0; }
 .ag-foot { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+
+/* 앱 밖 에이전트의 회사별 권한 (명세 195, OutsideAgents.tsx): 회사의 줄 아래에 권한 · 연결 · 이력을 펼친다 */
+.oa-label { margin: 0; font-size: var(--fs-xs); color: var(--text-3); }
+p.oa-label { margin: var(--sp-4) 0 var(--sp-1); }
+.setup-row + .oa-in + .setup-row { border-top: 1px solid var(--line); }
+.oa-in { padding: 0 var(--sp-4) var(--sp-3) calc(var(--sp-4) + var(--sp-3) + var(--sp-3)); }
+.oa-group { padding-block: var(--sp-2); border-top: 1px solid var(--line); }
+.oa-line { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding-block: var(--sp-2); }
+.oa-line > :first-child { min-width: 0; }
+.oa-line .set-desc { margin: 0; }
+.oa-line > .setup-act { flex: none; }
+/* 폰의 고르기는 글자가 커져 「모든 프로젝트」가 잘린다: 폭을 내용만큼 준다 */
+.oa-line select { width: auto; max-width: none; }
+.oa-pick { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); padding-bottom: var(--sp-2); font-size: var(--fs-sm); }
+.oa-pick label { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 28px; }
+.oa-log-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.oa-log { list-style: none; margin: var(--sp-1) 0 var(--sp-2); padding: 0; font-size: var(--fs-sm); }
+.oa-log > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--sp-2); padding-block: var(--sp-1); }
+.oa-log > li > :last-child { grid-column: 1 / -1; overflow-wrap: anywhere; }

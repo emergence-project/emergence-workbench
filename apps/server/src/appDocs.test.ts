@@ -131,6 +131,28 @@ describe('main에 아직 없는 초안', () => {
     expect(await again.file(NEW, 'folder:outside')).toMatchObject({ text: spec('폴더의 초안'), fullPath: path.join(outside, NEW) })
     expect(await again.file('AGENTS.md', 'folder:outside')).toBeNull()
   })
+  it('작업 폴더가 한도보다 많아도 열린 PR을 맡은 대화와 최근 대화, 앱 밖 폴더의 초안을 찾는다', async () => {
+    const many = path.join(tmp, 'many'), old = new Date('2026-01-01'), at = (n: number) => `.agents/specs/${n}-many.md`
+    const copy = (id: string, file: string, when?: Date) => {
+      const dir = path.join(many, id)
+      write(dir, file, spec(id)); g(dir, 'init', '-q'); g(dir, 'remote', 'add', 'origin', 'https://github.com/a/b.git')
+      if (when) for (const f of ['', '.agents/specs', '.git/index', '.git/logs/HEAD']) try { fs.utimesSync(path.join(dir, f), when, when) } catch { /* 커밋이 없는 폴더 */ }
+    }
+    for (let i = 0; i < 65; i++) fs.mkdirSync(path.join(many, `a${i}`), { recursive: true })
+    for (let i = 0; i < 65; i++) fs.utimesSync(path.join(many, `a${i}`), new Date('2026-06-01'), new Date('2026-06-01'))
+    copy('z-held0001', at(101), old); copy('z-fresh', at(102)); copy('z-old', at(103), old)
+    write(outside, at(104), spec('앱 밖'))
+    try {
+      const r = appDocsReader({ root, admin: true, chats: many, gh: fakeGh(() => [pr(8, { headRefName: 'claude/app-held0001', files: [{ path: at(101) }] })]) })
+      const l = await r.list(), of = (n: number) => l.drafts.find((d) => d.path === at(n))?.sources.map((s) => s.id)
+      // 그 PR을 맡은 대화의 글이 첫 자리다: 앱은 거기서 견주고 승인한다
+      expect(of(101)).toEqual(['chat:z-held0001', 'pr:8'])
+      expect(l.drafts.find((d) => d.path === at(101))!.title).toBe('z-held0001')
+      expect(of(102)).toEqual(['chat:z-fresh']); expect(of(103)).toBeUndefined(); expect(of(104)).toEqual(['folder:outside'])
+      // 다른 자리의 글은 그 글로 읽는다
+      expect((await r.now(at(101), 'pr:8'))!.doc).toMatchObject({ spec: { title: expect.stringContaining('GitHub의 글') } })
+    } finally { fs.rmSync(path.join(outside, at(104))) }
+  })
   it('링크로 둔 명세 폴더는 따라가지 않는다', async () => {
     const dir = path.join(chats, 'linked'); fs.mkdirSync(path.join(dir, '.agents'), { recursive: true }); g(dir, 'init', '-q'); g(dir, 'remote', 'add', 'origin', 'https://github.com/a/b.git')
     write(tmp, 'elsewhere/6-out.md', spec('밖')); fs.symlinkSync(path.join(tmp, 'elsewhere'), path.join(dir, '.agents/specs'))

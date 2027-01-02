@@ -117,7 +117,7 @@ export const agentChatsApi = {
   settings: (id: string, body: ChatSettings) => req(`${base}/${enc(id)}/settings`, send('POST', body)).then(one),
   forget: (id: string, label: string) => req(`${base}/${enc(id)}/forget`, send('POST', { label })).then(one),
   /** 허락 · 계획 카드에 답하기. 거절에는 할 말(note), 계획 승인에는 이어 갈 맡기는 정도(mode) */
-  answer: (id: string, ask: string, answer: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number; typed?: string; answers?: Record<string, string> } = {}) => req(`${base}/${enc(id)}/answer`, send('POST', { ask, answer, ...more })).then(one),
+  answer: (id: string, ask: string, answer: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number; typed?: string; seen?: string; answers?: Record<string, string> } = {}) => req(`${base}/${enc(id)}/answer`, send('POST', { ask, answer, ...more })).then(one),
   /** 피드백 카드에 답하기 (12/1): file = 올리기(edit가 있으면 고친 글 그대로), drop = 올리지 않기. 이때 처음 피드백 파일에 적힌다 */
   feedbackCard: (id: string, card: string, answer: 'file' | 'drop', edit?: FeedbackCardText) => req(`${base}/${enc(id)}/feedback-card`, send('POST', { card, answer, ...(edit && { edit }) })).then(one),
   /** 프로젝트 제안 카드 (12/14): made = 등록 창의 길로 만든 뒤 그 rid를 알린다 */
@@ -131,6 +131,7 @@ export const agentChatsApi = {
   /** 프로젝트 정보 제안 카드에 답한다 (12/23). changed = 화면이 저장을 마친 뒤, edited = 수정 창에서 제안과 다르게 저장 */
   envCard: (id: string, card: string, answer: 'chat' | 'always' | 'denied') => req(`${base}/${enc(id)}/env-card`, send('POST', { card, answer })).then(one),
   /** 돈이 드는 계정 카드에 답한다 (명세 140). note = 거절 이유, account = 제안과 다른 계정 */
+  outsideCard: (id: string, card: string, answer: 'allow' | 'refuse', note?: string) => req(`${base}/${enc(id)}/outside-card`, send('POST', { card, answer, note })).then(one),
   proposeCard: (id: string, card: string, answer: 'start' | 'refuse') => req(`${base}/${enc(id)}/review-card`, send('POST', { card, answer })).then(one),
   accountCard: (id: string, card: string, answer: 'switch' | 'refuse' | 'cancel', more: { note?: string; account?: string } = {}) => req(`${base}/${enc(id)}/account-card`, send('POST', { card, answer, ...more })).then(one),
   /** 검수 대화의 받기 카드에 답한다 (12/27) */

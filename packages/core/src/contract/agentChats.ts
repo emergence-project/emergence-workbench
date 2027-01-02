@@ -67,8 +67,8 @@ export const SideBody = z.object({ text: z.string().trim().min(1).max(4000) }).s
 export type Reviewer = z.infer<typeof AgentId>
 export const ReviewBody = z.object({ by: z.array(AgentId).min(1).max(20).optional() }).strict()
 export const ForgetBody = z.object({ label: z.string().min(1) }).strict()
-/** note = 거절하며 할 말(에이전트에게 그대로 간다), mode = 계획을 승인하며 이어 갈 맡기는 정도(ask · edit), choice = 시안 카드에서 고른 안의 번호, typed = 무거운 카드에 친 문장(12/9) */
-export const AskAnswerBody = z.object({ ask: z.string().min(1), answer: z.enum(ASK_ANSWERS), note: z.string().trim().max(4000).optional(), mode: z.enum(CHAT_MODES).optional(), choice: z.number().int().min(0).max(9).optional(), typed: z.string().trim().max(100_000).optional(), answers: z.record(z.string().max(1000), z.string().max(4000)).optional() }).strict()
+/** note = 거절하며 할 말(에이전트에게 그대로 간다), mode = 계획을 승인하며 이어 갈 맡기는 정도(ask · edit), choice = 시안 카드에서 고른 안의 번호, typed = 무거운 카드에 친 문장(12/9), seen = PR 댓글 카드가 보인 댓글 전문(1/2) */
+export const AskAnswerBody = z.object({ ask: z.string().min(1), seen: z.string().max(20_000).optional(),answer: z.enum(ASK_ANSWERS), note: z.string().trim().max(4000).optional(), mode: z.enum(CHAT_MODES).optional(), choice: z.number().int().min(0).max(9).optional(), typed: z.string().trim().max(100_000).optional(), answers: z.record(z.string().max(1000), z.string().max(4000)).optional() }).strict()
 /**
  * 피드백 카드 (12/1 사용자 결정, 서버 agentFeedbackCard.ts).
  * POST /agent-central/feedback/add (중앙의 feedback_add): 피드백 파일에 쓰지 않고 중앙 대화에 카드를 연다. card = 카드 id, chat = 중앙 대화 id
@@ -179,6 +179,11 @@ export const PrCloseBody = z.object({ number: z.number().int().positive(), why: 
 export const PrClosed = z.object({ number: z.number(), title: z.string(), url: z.string() }).strict()
 export type PrCloseBody = z.infer<typeof PrCloseBody>
 export type PrClosed = z.infer<typeof PrClosed>
+/** 앱 저장소의 PR에 댓글 달기 (pr_comment, 서버 prComment.ts): body = 카드에 그대로 보이고 그대로 올라가는 글 */
+export const PrCommentBody = z.object({ number: z.number().int().positive(), body: z.string().trim().min(1).max(10_000) }).strict()
+export const PrCommented = z.object({ number: z.number(), url: z.string() }).strict()
+export type PrCommentBody = z.infer<typeof PrCommentBody>
+export type PrCommented = z.infer<typeof PrCommented>
 
 // ---------- 피드백 맡기기: 피드백 하나를 앱 고치기 대화에 넘기고, 그 대화가 처리 기록을 앱을 거쳐 적는다 ----------
 

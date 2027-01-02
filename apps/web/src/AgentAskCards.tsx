@@ -9,7 +9,7 @@ import { RestoredLine, unchanged } from './AgentAskRestored'
 import { HeavyType, heavyReady } from './AgentAskHeavy'
 import { AutoDefaultLine } from './AgentAskAutoDefault'
 import { AskBox, AskHead, AskWhy, FolderLine } from './AgentAskParts'
-import { unreadAsk } from '@rw/core'
+import { prCommentParts, unreadAsk } from '@rw/core'
 import { askReason } from './askReason'
 import { ToolName } from './ToolName'
 import { TRUST_NAME } from './ChatComposer'
@@ -61,6 +61,8 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   const told = !!it.told && !appFacts
   // 「늘」을 고를 수 있는 카드: 접어도 명령 첫 줄은 보인다. 무엇을 늘 허락하는지 보지 않고 누르지 않게 (12/25 검토 1)
   const always = !it.heavy && (!it.once || !!it.untilMerge) && !changed
+  // PR 댓글 (1/2 사용자 결정, 시안 pr-comment-a-press): 올라갈 글 전문을 접지 않고 보이는 대신 문장 없이 버튼 한 번. 글이 길어도 다 보인 뒤에 단추가 온다
+  const post = it.tool === 'pr_comment' ? prCommentParts(it.summary) : undefined
   return (
     <AskFrame dock={dock} kind="permit" done={done} ui="허락 카드" className="ac-ask"
       top={done ? <>
@@ -70,7 +72,7 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
         {/* 답한 뒤 접힌 한 줄: 명령은 덧붙임 자리에 말줄임으로 (전문은 툴팁) */}
         <code className="kcard-m ac-ask-sum one" title={it.summary}>{it.summary}</code>
       </> : <AskHead kind="permit" pager={pager} src={<ToolName tool={it.tool} className="" />}
-        q={it.heavy ? t('되돌릴 수 없는 일을 해도 될까요?', 'Allow something that cannot be undone?') : unreadAsk(it) ? t('앱이 다 읽지 못한 명령을 실행해도 될까요?', 'Run a command the app could not fully read?') : it.tool === 'Bash' ? t('명령을 실행해도 될까요?', 'Run this command?') : t('이 일을 해도 될까요?', 'Allow this?')} />}>
+        q={post ? t('PR에 댓글을 올려도 될까요?', 'Post this comment on the pull request?') : it.heavy ?t('되돌릴 수 없는 일을 해도 될까요?', 'Allow something that cannot be undone?') : unreadAsk(it) ? t('앱이 다 읽지 못한 명령을 실행해도 될까요?', 'Run a command the app could not fully read?') : it.tool === 'Bash' ? t('명령을 실행해도 될까요?', 'Run this command?') : t('이 일을 해도 될까요?', 'Allow this?')} />}>
       {/* 에이전트의 설명 (12/23 시안 permit-one-press): 에이전트가 명령에 적은 한 문장을 맨 위에, 묻는 까닭은 그 아래, 명령은 접어 둔다.
           설명은 에이전트가 적은 말이라 참고로만. 묻는 까닭과 칠 문장은 앱이 정한다. 설명이 없으면 이유 줄 · 명령 상자를 그대로 보인다 */}
       {!done && told && <AskBox label={t('에이전트의 설명', "Agent's description")} ui="에이전트 설명">
@@ -84,7 +86,11 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
       {/* 지울 것을 사실로, 상자 이름은 하는 일(삭제) (파일 이름 · 경로 · 폴더의 파일 수 · 노트 제목). 접지 않는다. 명령은 그 아래 */}
       {!done && shown && <AskBox label={it.does && DOES_NAME[it.does]} ui="지울 것">{it.targets!.map((x) => <FolderLine key={x.path} path={x.path} file={!x.dir} {...(x.title && { name: x.title })} {...(x.dir && x.files !== undefined && { tag: x.files >= 1000 ? t('파일 1000개 넘음', 'over 1000 files') : t(`파일 ${x.files}개`, `${x.files} files`) })} />)}</AskBox>}
       {/* 지울 것 상자가 있으면 그 상자가 하는 일(삭제)을 이름으로 갖고, 명령 상자는 「명령」 (12/25 사용자 「이름이 겹친다」). 설명이 있으면 명령은 접혀 있다 */}
-      {!done && (!told || shown) && <AskBox label={shown ? t('명령', 'Command') : it.does && DOES_NAME[it.does]}><AskSummary text={it.summary} folded={!!told} /></AskBox>}
+      {!done && post && <>
+        <AskBox label={t('받는 PR', 'Pull request')} ui="댓글 받는 PR">{post.to}</AskBox>
+        <AskBox label={t('댓글 전문', 'Whole comment')} ui="올릴 댓글"><div className="ac-post">{post.body}</div></AskBox>
+      </>}
+      {!done && !post && (!told || shown) && <AskBox label={shown ? t('명령', 'Command') : it.does && DOES_NAME[it.does]}><AskSummary text={it.summary} folded={!!told} /></AskBox>}
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {/* 문장을 쳐서 허락한 카드는 그 문장을 명령 아래에 남긴다 (12/9 할 일 31) */}
       {done && it.typed && <div className="muted ac-hint" data-ui="친 허락 문장">{t('친 문장', 'Typed')}: {it.typed}</div>}
@@ -94,7 +100,7 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
         <Choices busy={busy}
           choices={shown ? [{ label: t(`${it.targets!.length}개 삭제`, `Delete ${it.targets!.length}`), ui: '삭제 허락 버튼', danger: true, run: () => void answer('allow') }]
           : it.heavy ? [{ label: t('허락', 'Allow'), ui: '무거운 허락 버튼', disabled: !heavyOk, run: () => void answer('allow', { typed }) }] : [
-            { label: changed ? t('허락 · 변경사항을 보고 다시 판단', 'Allow, but re-check what changed first') : t('허락', 'Allow'), ui: '허락 버튼', run: () => void answer('allow') },
+            { label: changed ? t('허락 · 변경사항을 보고 다시 판단', 'Allow, but re-check what changed first') : post ? t('댓글 올리기', 'Post comment') : t('허락', 'Allow'), ui: '허락 버튼', noKey: !!post, run: () => void answer('allow', post && { seen: post.body }) },
             // 삭제 · 외부는 「늘」 없이 한 번씩 (되돌리기 어려워서). 다시 켠 뒤에는 바뀐 것이 없을 때만
             ...(!always ? [] : [{ label: alwaysName(it), ui: '늘 허락 버튼', run: () => void answer('always') }]),
           ]}

@@ -77,6 +77,9 @@
 .acct-dot.spend { background: var(--text-3); } /* 콘솔 한도 80%: 무채색 (12/2) */
 .setup-left { color: var(--s-blocked); }
 .setup-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: var(--sp-3); align-items: start; padding: var(--sp-3) var(--sp-4); }
+.setup-toggle { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.setup-toggle .set-name::after { content: '›'; display: inline-block; margin-left: var(--sp-2); color: var(--text-3); font-weight: var(--fw-normal); transform: rotate(90deg); }
+.setup-toggle[aria-expanded="true"] .set-name::after { transform: rotate(-90deg); }
 .setup-row + .setup-row { border-top: 1px solid var(--line); }
 /* 줄 대신 한 줄 알림 (읽는 중 · 읽지 못함) */
 .setup-msg { margin: 0; padding: var(--sp-3) var(--sp-4); }

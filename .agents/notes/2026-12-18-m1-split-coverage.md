@@ -19,7 +19,7 @@
 | [109](../specs/archive/109-claim-to-note.md) | M1-4 노트에 반영 | 절 9 | 1–2 | 없음 (노트 글은 보호 영역: 사용자 동작으로만 씀) |
 | [110](../specs/110-independent-check.md) | M1-5 독립 검산 | 절 10 · 4(재실행 · 검토 기록) · 5(`record_review`) | 1–2 | 없음 (닿으면 멈추고 묻는다) |
 | [111](../specs/111-chat-two-layers.md) | M1-6 대화 계층 | 절 8 | 2 | 없음 (닿으면 멈추고 묻는다) |
-| [112](../specs/112-explore-chat-note-tools.md) | M1-7 프로젝트 대화의 노트 쓰기 도구를 기본으로 뺀다 | 절 9의 「탐색 대화의 노트 쓰기」 | 1 | 없음 (도구 목록만 고친다) |
+| [112](../specs/archive/112-explore-chat-note-tools.md) | M1-7 프로젝트 대화의 노트 쓰기 도구를 기본으로 뺀다 | 절 9의 「탐색 대화의 노트 쓰기」 | 1 | 없음 (도구 목록만 고친다) |
 | [113](../specs/113-task-migrate-flow-readonly.md) | M1-8 옛 작업 옮기기 · 옛 흐름 쓰기 끄기 | 절 11(옮기기 · 흐름 도구) | 2 | 없음 (저장 형식 옮기기: 따로 승인) |
 | [114](../specs/114-agent-panel-home-names.md) | M1-9 에이전트 주 패널 · 홈 위젯 · 작업물 · 이름표 | 절 12(주 패널 · 홈 · 이름표) · 13(`outputUses.ts`) | 4 | 없음 |
 | [115](../specs/115-overnight-multi-model-test.md) | M1-10 하룻밤 다중 모델 시험 | 목표의 「까닭」 · 「다시 볼 때」 | 0 (코드 없음) | 없음 |

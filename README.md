@@ -128,7 +128,7 @@ pnpm dev:en     # sample mode in English: screen at http://localhost:5173
 pnpm dev        # the same with the Korean sample
 ```
 
-Sample mode copies a sample project and a sample library into `.sandbox/` (`.sandbox-en/` for English) and never touches your real settings or repositories.
+Sample mode copies a sample project and a sample library into `.sandbox/` (`.sandbox-en/` for English) and never touches your real settings or repositories. Stop it with Ctrl-C in the terminal that started it. A script that started it in the background stops the whole process group (`kill -- -<group id>`): killing only the `pnpm` process leaves the servers running.
 
 ## Windows
 
@@ -291,7 +291,7 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 
 ### 예제로 써 보기
 
-`pnpm install` 뒤 `pnpm dev`(영어 예제는 `pnpm dev:en`)를 실행하고 http://localhost:5173 을 엽니다. 예제 연구와 예제 라이브러리를 `.sandbox/`에 복사해 쓰므로 실제 설정과 저장소는 건드리지 않습니다.
+`pnpm install` 뒤 `pnpm dev`(영어 예제는 `pnpm dev:en`)를 실행하고 http://localhost:5173 을 엽니다. 예제 연구와 예제 라이브러리를 `.sandbox/`에 복사해 쓰므로 실제 설정과 저장소는 건드리지 않습니다. 끌 때는 띄운 터미널에서 Ctrl-C를 누릅니다. 스크립트가 백그라운드로 띄웠으면 프로세스 묶음 전체를 끕니다(`kill -- -<묶음 번호>`). `pnpm` 프로세스 하나만 끄면 서버들이 남습니다.
 
 ### 윈도우
 

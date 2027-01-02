@@ -34,6 +34,12 @@ export type TurnItem =
 /** 확인만 (11/23 결정 필요 · 확인만): 반영이 끝난 피드백과 완료 조건을 통과한 맡긴 일. 탭 수 · 알림에 넣지 않는다 */
 export const isConfirm = (x: TurnItem) => (x.kind === 'feedback' && x.turn === 'confirm') || (x.kind === 'task' && taskTurn(x.task) === 'confirm')
 
+/**
+ * 작업 문서에서 판정하는 작업 (형식 2): 시트의 옛 카드와 카드의 판단 단추를 쓰지 않고 그 문서의 판정할 첫 주장으로 간다 (TurnFold.tsx goTurn).
+ * 옛 칸(결론 · 확인 요청 · 미확인)은 형식 2에서 비어 있고, 옛 판정 길은 서버가 409로 거절한다 (taskFormat2.ts format2Error)
+ */
+export const judgedInDoc = (x: TurnItem): boolean => x.kind === 'task' && !!x.task.v2
+
 export const TURN_GROUPS = ['feedback', 'record', 'task', 'flow', 'edits', 'library', 'notice'] as const satisfies TurnItem['kind'][]
 
 /** 이 화면이 제 자료로 카드를 그리는 답할 것 (알림 열쇠의 앞머리, noticesOf). 나머지 답할 것은 알림 줄 그대로 보인다 */
@@ -63,6 +69,28 @@ export const inOrder = (items: TurnItem[]): TurnItem[] => {
   const decide = items.filter((x) => !isConfirm(x))
   return [...decide.filter(isChat), ...TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g && !isChat(x)))]
 }
+/** 생긴 때. 기록의 id(c-20270102-0930)와 작업의 「2027-01-02 10:00」은 이 컴퓨터의 시각이다. 수로만 아는 것은 없다 */
+export function turnTime(x: TurnItem): number | undefined {
+  const r = /^c-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(x.at)
+  const ms = Date.parse(r ? `${r[1]}-${r[2]}-${r[3]}T${r[4]}:${r[5]}` : x.at.replace(/^(\d{4}-\d\d-\d\d) /, '$1T'))
+  return Number.isNaN(ms) ? undefined : ms
+}
+/** 나를 기다리며 멈춘 대화 (2027-01-02 사용자 승인): 홈 탭의 수는 이것만 센다 */
+export const stoppedChats = (items: TurnItem[]): TurnItem[] => items.filter((x) => isChat(x) && !isConfirm(x))
+const WEEK = 7 * 86_400_000
+/** 일주일 넘게 기다린 것. 멈춘 대화와 때를 모르는 것은 들지 않는다 */
+export const isOldTurn = (x: TurnItem, now = Date.now()): boolean => { const at = turnTime(x); return !isChat(x) && !isConfirm(x) && at !== undefined && now - at > WEEK }
+/** 홈의 차례 (2027-01-02 사용자 승인): 멈춘 대화 먼저, 나머지는 새것부터. 오래된 것은 지우지 않고 한 줄(old)로 접는다 */
+export function homeTurns(items: TurnItem[], now = Date.now()): { shown: TurnItem[]; old: TurnItem[] } {
+  const decide = items.filter((x) => !isConfirm(x)), old = decide.filter((x) => isOldTurn(x, now))
+  const newest = (xs: TurnItem[]) => [...xs].sort((a, b) => (turnTime(b) ?? 0) - (turnTime(a) ?? 0))
+  return { shown: [...newest(stoppedChats(decide)), ...newest(decide.filter((x) => !isChat(x) && !old.includes(x)))], old }
+}
+/** 허락 카드가 열린 대화를 앞으로 (폰, 2027-01-02): 그 대화는 답할 때까지 멈춰 있다. 나머지 차례는 그대로 */
+export const asksFirst = (items: TurnItem[]): TurnItem[] => {
+  const ask = (x: TurnItem) => x.kind === 'notice' && x.notice.wait?.waiting?.kind === 'ask'
+  return [...items.filter(ask), ...items.filter((x) => !ask(x))]
+}
 const sort = (x: TurnItem) => (x.kind === 'notice' ? `${x.notice.kind}:${x.notice.part?.id ?? ''}` : x.kind === 'record' || x.kind === 'library' ? `${x.kind}:${recordKind(x.rec.entry)}` : x.kind)
 /** 많은 것만 접는다: 묶음 머리 없는 한 목록은 그대로이고(11/30), 접힌 줄은 그 묶음의 첫 항목 자리에 선다. 수의 합은 접기 전과 같다 */
 export function foldTurns(items: TurnItem[], from = FOLD_FROM): (TurnItem | TurnFold)[] {
@@ -90,10 +118,10 @@ export const feedbackTurns = (items: TurnItem[]): TurnItem[] => items.filter((x)
 
 /** 목록의 범위: 연구(폰의 홈 · #/turns), 피드백(관리 › 피드백), 없으면 모두(맥 폭의 #/turns) */
 export type TurnScope = 'research' | 'feedback' | undefined
-/** 받지 못한 것의 이름. 피드백은 연구 쪽 목록에 오지 않으므로 따로 둔다 */
-export type TurnFailed = { research: string[]; feedback: string[] }
-/** 그 범위에 올 것 가운데 받지 못한 것 (12/28: 연구만 모은 홈에 피드백을 읽지 못했다는 알림이 떴다) */
-export const failedIn = (failed: TurnFailed, scope: TurnScope): string[] => (scope ? failed[scope] : [...failed.feedback, ...failed.research])
+/** 받지 못한 것의 이름. 피드백은 연구 쪽 목록에 오지 않으므로 따로 둔다. docs = 어느 범위에도 들지 않고 모두 모은 목록에만 오는 앱 문서의 것 */
+export type TurnFailed = { research: string[]; feedback: string[]; docs: string[] }
+/** 그 범위에 올 것 가운데 받지 못한 것 (12/28: 연구만 모은 홈에 피드백을 읽지 못했다는 알림이 떴다). 두 범위에 다 오는 것(대화)은 한 번만 적는다 */
+export const failedIn = (failed: TurnFailed, scope: TurnScope): string[] => (scope ? failed[scope] : [...new Set([...failed.feedback, ...failed.research, ...failed.docs])])
 /** 빈 목록의 글: 그 범위에 오는 것만 말한다 (12/28). 흐름은 읽기 전용이라 차례로 오지 않는다 (명세 113) */
 export const emptyTurns = (scope: TurnScope): string =>
   scope === 'research' ? t('지금 답할 것이 없습니다. 에이전트의 질문, 작업의 결과, 수정 검토가 오면 여기에 보입니다. 피드백의 답은 관리 › 피드백에 있습니다.', 'Nothing to answer right now. Agent questions, task results and edit reviews show up here. Feedback answers are in Manage › Feedback.')
@@ -104,7 +132,7 @@ export function useTurns(): { items: TurnItem[]; /** 답할 것의 수: 알림 �
   const list = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() })
   // 멈춘 · 끝난 프로젝트의 차례도 알림 종이 세므로 여기서도 보인다 (12/22)
   const projects = (list.data?.researches ?? []).filter((r) => r.available)
-  const { notices } = useNotices()
+  const { notices, lost } = useNotices()
   const feedback = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll() })
   // 수정 검토 · 흐름 결정의 수: 레일 · 홈과 같은 자료 (useProjectIssues)
   const issues = useQuery({ queryKey: qk.researchIssues, queryFn: () => api.researchIssues(), enabled: projects.length > 0 })
@@ -132,13 +160,20 @@ export function useTurns(): { items: TurnItem[]; /** 답할 것의 수: 알림 �
   items.push(...noticeTurns(notices))
   const loading = list.isPending || feedback.isPending || records.some((q) => q.isPending) || tasks.some((q) => q.isPending)
   // 받지 못한 것: 그 묶음이 없는 것으로 보이지 않게 이름을 돌려준다 (11/27: 피드백을 못 읽으면 피드백 답 묶음이 말없이 빠졌다)
+  const chats = lost.chats && t('대화', 'conversations')
   const research = [
     list.isError && t('프로젝트 목록', 'the project list'),
     records.some((q) => q.isError) && t('기록', 'records'),
     tasks.some((q) => q.isError) && t('작업', 'tasks'),
     issues.isError && t('수정 검토', 'edit reviews'),
     library.isError && t('지식 라이브러리 기록', 'knowledge library records'),
+    chats,
   ].filter((x): x is string => !!x)
-  const failed: TurnFailed = { research, feedback: feedback.isError ? [t('피드백', 'feedback')] : [] }
+  // 알림 종에서 오는 줄(대화 · 앱 문서)도 받지 못하면 말없이 빠진다 (2027-01-02: 앱 문서를 읽지 못하자 승인할 글이 목록에서 사라졌다)
+  const failed: TurnFailed = {
+    research,
+    feedback: [feedback.isError && t('피드백', 'feedback'), chats].filter((x): x is string => !!x),
+    docs: lost.docs ? [t('앱 문서', 'app docs')] : [],
+  }
   return { items, count: needCount(notices), loading, projects, failed }
 }

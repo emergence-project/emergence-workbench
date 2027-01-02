@@ -24,11 +24,10 @@ import { ApproveConfirmAll, approveEach } from '../TurnGroup'
 import { usePhone } from '../phoneLayout'
 import { MakeSheet } from './MakeSheet'
 import { opens } from './opens'
-import { useScreenBar } from './screen'
 import { Sheet } from './Sheet'
 import { ChatTurnCard, RecordTurnReply, whereLabel, WhereTo } from './TurnReply'
 import { FoldLine, goTurn, Project } from './TurnFold'
-import { emptyTurns, failedIn, feedbackTurns, foldTurns, inOrder, isConfirm, researchTurns, turnPlace, turnPlaces, turnSum, useTurns, type TurnFold, type TurnItem } from './turns'
+import { asksFirst, emptyTurns, failedIn, feedbackTurns, foldTurns, inOrder, isConfirm, judgedInDoc, turnPlace, turnPlaces, turnSum, useTurns, type TurnFold, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
 import { Select } from '../parts/Select'
 import { Tag } from '../parts/Tag'
@@ -36,21 +35,20 @@ import { Button, TextButton } from '../parts/Button'
 import { Banner } from '../parts/Banner'
 
 /**
- * 폰의 답할 것 (12/26 사용자 승인): 홈의 맨 위(scope research, max장까지) · 「답할 것 n」 화면(#/turns) · 관리 › 피드백(scope feedback)이 이 목록 하나를 쓴다.
+ * 카드로 보는 답할 것: 맥 폭의 #/turns와 폰의 관리 › 피드백(scope feedback)이 쓴다. 폰의 홈과 #/turns는 짧은 줄이다 (PhoneTurnPage.tsx, 2027-01-02).
  * 맥 폭의 #/turns는 앱의 일까지 모두 보인다. 알림 종의 「모두 보기 ›」와 중앙의 작업 현황 「앱 전체 n ›」이 이 화면을 연다 (2027-01-01 시안 A).
  * 모든 프로젝트에서 나를 기다리는 것을 카드로. 같은 곳 · 같은 종류가 많으면 한 줄로 접는다(TurnFold.tsx). 결과를 알린 피드백은 카드의 승인 · 진행 · 중단을 바로 누르고,
  * 글이 필요한 답(질문 · 반려)과 기록 · 맡긴 일은 폰에서는 카드를 눌러 아래에서 올라오는 시트에서 한다. 시트 안은 맥 화면과 같은 부품이다. 맥에서는 카드를 누르면 그 자리로 간다.
  */
-export function PhoneTurns({ scope: given, max, place: wanted, onSaved }: { scope?: 'research' | 'feedback'; /** 홈: 이만큼의 카드만 보이고 나머지는 「모두 n ›」 */ max?: number; /** 이 곳의 것만 (맥 폭, 주소의 ?place=) */ place?: string; onSaved(m: string): void }) {
+export function PhoneTurns({ scope, place: wanted, onSaved }: { scope?: 'feedback'; /** 이 곳의 것만 (맥 폭, 주소의 ?place=) */ place?: string; onSaved(m: string): void }) {
   const phone = usePhone(), { items: all, loading, failed: unread } = useTurns()
-  const scope = given ?? (phone ? 'research' : undefined), [memo, setMemo] = useState(false)
+  const [memo, setMemo] = useState(false)
   const failed = failedIn(unread, scope)
-  const scoped = scope === 'research' ? researchTurns(all) : scope === 'feedback' ? feedbackTurns(all) : all
+  const scoped = scope === 'feedback' ? feedbackTurns(all) : all
   // 고른 곳에 남은 것이 없으면 전체로 돌아간다 (알림 종과 같다)
   const places = turnPlaces(scoped), place = !phone && places.some((p) => p.id === wanted) ? wanted : undefined
   const items = place ? scoped.filter((x) => turnPlace(x) === place) : scoped
   const count = turnSum(items)
-  useScreenBar(phone && scope === 'research' && !max ? { title: count ? t(`답할 것 ${count}`, `${count} to answer`) : t('답할 것', 'To answer') } : null)
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const [open, setOpen] = useState<string | null>(null)
   // 카드의 「질문」 단추로 연 시트: 의견 종류를 질문으로 골라 둔다
@@ -70,9 +68,10 @@ export function PhoneTurns({ scope: given, max, place: wanted, onSaved }: { scop
     setError(null); setBusy(key)
     send().catch((e: Error) => setError(e.message)).finally(() => setBusy(null))
   }
-  const cards = inOrder(items)
+  // 폰은 허락 카드가 열린 대화부터 (2027-01-02). 맥의 차례는 그대로다
+  const cards = phone ? asksFirst(inOrder(items)) : inOrder(items)
   // 누르면 폰은 시트, 맥은 그 자리 (2027-01-01). 글이 필요한 답의 단추(ask)는 맥에서도 시트에서 적는다
-  const show = (x: TurnItem, ask = false) => { if (!ask && (!phone || x.kind === 'notice')) return goTurn(x); setAsking(ask); setOpen(x.key) }
+  const show = (x: TurnItem, ask = false) => { if (!ask && (!phone || x.kind === 'notice' || judgedInDoc(x))) return goTurn(x); setAsking(ask); setOpen(x.key) }
   const card = (x: TurnItem) => x.kind === 'notice' ? <NoticeCard key={x.key} notice={x.notice} projects={projects} /> : <TurnCard key={x.key} x={x} onOpen={(ask) => show(x, ask)} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />
   const row = (x: TurnItem | TurnFold) => x.kind === 'fold' ? <FoldLine key={x.key} fold={x} onPick={show} /> : card(x)
   const alerts = <>
@@ -80,20 +79,10 @@ export function PhoneTurns({ scope: given, max, place: wanted, onSaved }: { scop
     {failed.length > 0 && <Banner danger>{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</Banner>}
   </>
   const answering = sheet && <TurnSheet x={sheet} ask={asking} onClose={() => setOpen(null)} onSaved={onSaved} />
-  // 홈의 맨 위: 카드 몇 장과 「모두 n ›」. 확인만 줄은 「모두」 안에서 본다
-  if (max) return (
-    <section className="ph-lines" data-ui="홈의 답할 것">
-      <div className="ph-lines-head"><h2>{t('답할 것', 'To answer')}</h2>{items.length > 0 && <button type="button" className="ph-all" data-ui="답할 것 모두" onClick={() => go({ page: 'turns' })}>{count ? t(`모두 ${count}`, `All ${count}`) : t(`확인 ${confirm.length}`, `Confirm ${confirm.length}`)} ›</button>}</div>
-      {alerts}
-      {cards.slice(0, max).map(card)}
-      {!cards.length && <p className="ph-none">{loading ? t('불러오는 중…', 'Loading…') : t('지금 답할 것이 없습니다', 'Nothing to answer right now')}</p>}
-      {answering}
-    </section>
-  )
   return (
     <main className="stage full ph-turns" data-ui="내 차례">
       <h1 className="sr-only">{t('내 차례', 'Your turn')}</h1>
-      {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」. 폰은 수가 머리줄의 이름이나 보기 단추에 있어 확인만 있을 때만 (12/26) */}
+      {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」. 폰은 수가 보기 단추에 있어 확인만 있을 때만 (12/26) */}
       {(!phone || confirm.length > 0) && <div className="ph-head">{items.length > 0 && <span className="muted">{confirm.length ? t(`결정 ${count} · 확인 ${confirm.length}`, `Decide ${count} · Confirm ${confirm.length}`) : t(`${count}개`, `${count}`)}</span>}
         {!phone && places.length > 1 && <Select mini data-ui="내 차례 곳 고르기" aria-label={t('내 차례를 볼 곳', 'Where to show your turn from')} value={place ?? ''} onChange={(e) => go({ page: 'turns', ...(e.target.value && { place: e.target.value }) })}>
           <option value="">{t('전체', 'All')}</option>
@@ -172,7 +161,8 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     // 판단 카드의 행동 쌍 「의견 보내기 · 승인」 (12/1 사용자 답): 시트의 지시 카드와 같은 판단 보내기(sendJudgment). 카드를 누르면 지금처럼 시트에서 보고서를 읽는다
     const { rid, task } = x
     const judge = (verdict: 'approve' | 'send-back', note?: string) => act(() => sendJudgment(rid, task, verdict, note === undefined ? {} : { note }, onSaved, () => client.invalidateQueries({ queryKey: qk.tasks(rid) })))
-    buttons = sendBack
+    // 형식 2 작업에는 이 단추가 없다: 판정은 주장마다 작업 문서에서 하고, 카드를 누르면 그 첫 주장으로 간다
+    buttons = judgedInDoc(x) ? null : sendBack
       ? <SendBackRow onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); judge('send-back', note) }} />
       : <>
         <Button data-ui="수정 요청" disabled={busy} onClick={() => setSendBack(true)}>{t('의견 보내기', 'Send comment')}</Button>

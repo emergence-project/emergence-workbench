@@ -40,6 +40,35 @@ const html = (t: ReturnType<typeof task>, o: { marks?: Partial<TaskMarks> | null
 const head = (h: string) => h.slice(h.indexOf('data-ui="작업 머리줄"'), h.indexOf('data-ui="작업 머리"'))
 const count = (s: string, x: string) => s.split(x).length - 1
 
+describe('상단 위젯과 연구 흐름 (명세 180)', () => {
+  const try1 = { id: 'A1', title: '첫 시도', method: '격자', uses: [], fixes: [], start: { kind: 'start', format: 1, id: 'A1', at: '2026-12-20 08:00', title: '첫 시도', method: '격자', why: '기준을 잡는다', uses: [] } }
+  const at = (t: ReturnType<typeof task>, attempts: unknown[] = []) => wrap(<TaskDoc rid="r" task={t} v2={t.v2} canWrite topics={[]} onSaved={() => {}} tocOwner={null} />,
+    (q) => { q.setQueryData(qk.taskRuns('r', 't'), RUNS); q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)); q.setQueryData(qk.taskAttempts('r', 't'), { attempts, duplicates: [], skipped: 0 }) })
+  it('시도 기록이 없으면 연구 흐름 · 현재 시도 · 그림 자리가 없고, 답이 먼저, 보고서가 그 아래 그대로다', () => {
+    const h = at(task())
+    for (const x of ['연구 흐름', '현재 시도', '연구 그림', '노트와 작업물']) expect(h).not.toContain(`data-ui="${x}"`)
+    expect(h.indexOf('data-ui="지금까지의 답"')).toBeLessThan(h.indexOf('data-ui="요청"'))
+    expect(h).toContain('에이전트 보고 · 판정 전')
+    expect(h).toContain('결론 글')
+    expect(h).toContain('data-ui="주장 카드"')
+  })
+  it('시도가 있으면 흐름이 보고서 위에 있고 현재 시도를 말한다', () => {
+    const h = at(task(), [try1])
+    expect(h.indexOf('data-ui="연구 흐름"')).toBeGreaterThan(h.indexOf('data-ui="작업 상단"'))
+    expect(h.indexOf('data-ui="연구 흐름"')).toBeLessThan(h.indexOf('data-ui="요청"'))
+    expect(h).toContain('data-ui="현재 시도"')
+  })
+  it('답이 없으면 지어내지 않고 목표를 확인 중인 물음으로 보인다', () => {
+    const h = at(task({ sections: { plan: '### 목표\n\n목표 글', summary: '', process: '', issues: '', opinion: '' } }))
+    expect(h).toContain('아직 답이 없습니다')
+    expect(h).not.toContain('에이전트 보고 · 판정 전')
+  })
+  it('판정 단추는 주장 카드에만 있다: 위젯은 그 자리로 가는 단추만 둔다', () => {
+    const h = at(task()), top = h.slice(h.indexOf('data-ui="작업 상단"'), h.indexOf('data-ui="요청"'))
+    for (const x of ['주장 승인', '계획 승인"', '의견 보내기']) expect(top).not.toContain(x)
+  })
+})
+
 const FULL = { plan: '### 목표\n\n목표 글', summary: '결론 글', process: '과정 글', issues: '남은 글', opinion: '' }
 
 describe('명세 156 PR 6 가벼운 시작', () => {

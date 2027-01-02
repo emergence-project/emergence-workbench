@@ -11,6 +11,7 @@ import { publishToc, showSideToc, useSideShown } from './noteScreen'
 import { useFindKey } from './useFindKey'
 import { store } from './store'
 import { keepPdfPlace, pdfPlace } from './pdfPlace'
+import { onTouchPick } from './touchPick'
 import { stepZoom, ZOOM_MAX, ZOOM_MIN, ZOOMS } from './viewZoom'
 import { type Annotation, textAt, mergeLines, type PdfNote, NO_NOTES, NoteLayer, measureContext, TextLayer, serverReason } from './pdfLayers'
 import { Empty } from './parts/Empty'
@@ -385,6 +386,9 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
     setSel({ page, rects: mergeLines(rects).slice(0, 60), text, pageHeight: pages.find((x) => x.page === page)?.heightPt })
   }
   // 댓글을 켜면: 이미 고른 글이 있으면 바로 그 글에 단다
+  const readNow = useRef(readSelection)
+  readNow.current = readSelection
+  useEffect(() => onTouchPick(() => { if (wrap.current?.contains(window.getSelection()?.anchorNode ?? null)) readNow.current() }), [])
   useEffect(() => { if (ask?.on) { setSel(null); setPaintOpen(null); readSelection() } }, [ask?.on]) // eslint-disable-line react-hooks/exhaustive-deps
   // 켜 둔 동안 글이 없는 곳을 끌면 영역, 누르면 점. 글 위에서 끌면 글을 고른다
   const [area, setArea] = useState<{ page: number; x0: number; y0: number; x: number; y: number } | null>(null)

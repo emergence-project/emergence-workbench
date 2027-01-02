@@ -6,6 +6,7 @@ import * as C from '@rw/core/contract/research'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
 import { conceptCiteKeys, unsummarizedCites } from '../citeSummary.js'
 import { replies } from '../contract.js'
+import { writeAtomic } from '../fsutil.js'
 import { contentTypeOf, ensureMaterialsDir, fetchArxiv, listMaterials, materialPath, openWithSystem } from '../materials.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
@@ -37,7 +38,8 @@ export function registerMaterials(app: FastifyInstance, ctx: RouteContext): void
     const dir = ensureMaterialsDir(wbOf(req.params.rid).root)
     const file = path.join(dir, name)
     if (fs.existsSync(file)) throw new WorkbenchError(409, t(`같은 이름의 자료가 이미 있습니다: ${name}`, `A material with this name already exists: ${name}`))
-    fs.writeFileSync(file, req.body)
+    // 다 쓴 뒤 이름을 바꾼다: 쓰다 끊기면 잘린 파일이 온전한 자료처럼 목록에 남는다 (숨김 이름의 임시 파일은 목록에 없다)
+    writeAtomic(file, req.body)
     return { name }
   })
   app.post<{ Params: { rid: string; key: string } }>('/api/researches/:rid/materials/fetch/:key', replies(C.MaterialFile), async (req): Promise<C.MaterialFile> =>

@@ -105,7 +105,7 @@ function Page({ model, up, name, title, sub, children }: { model: DocsModel; up:
   return <main className="stage full" data-ui="앱 문서">
     <section className="pane file-tab">
       <PaneHead className="about-tools" ui="머리줄"><span className="crumb"><TextButton href={href(up === STATUS_TAB ? { page: 'docs', view: up } : { page: 'docs' })}>{model.tab(up)?.name}</TextButton> / <b>{name}</b></span></PaneHead>
-      <div className="scroll"><article className="page-body about" data-ui="앱 문서 본문"><header><h1 className="h-title">{title}</h1><p className="h-sub">{sub}</p></header>{children}</article></div>
+      <div className="scroll"><article className="page-body about" data-ui="앱 문서 본문"><header><h1 className={title === name ? 'h-title in-bar' : 'h-title'}>{title}</h1><p className="h-sub">{sub}</p></header>{children}</article></div>
     </section>
   </main>
 }

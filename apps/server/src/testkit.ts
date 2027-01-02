@@ -9,6 +9,7 @@ import { afterAll, beforeAll, expect, vi } from 'vitest'
 import { BUILTIN_TEMPLATES, DEFAULT_AUTHORS, templateTex, texFilesUsed } from '@rw/core'
 import type { AgentRunner } from './agentChats.js'
 import { buildApp } from './app.js'
+import { removeTmp } from './testTmp.js'
 
 export const fixture = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../fixtures/sample-research')
 const latexmk = (() => { try { execFileSync('latexmk', ['-v']); return true } catch { return false } })()
@@ -116,7 +117,7 @@ export function useSampleApp(): void {
   })
   afterAll(async () => {
     await app.close()
-    fs.rmSync(tmp, { recursive: true, force: true })
+    await removeTmp(tmp)
   })
 }
 

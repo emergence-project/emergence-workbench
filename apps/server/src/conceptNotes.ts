@@ -41,10 +41,27 @@ export function splitFrontmatter(raw: string): { fm: Record<string, unknown>; fm
 const strs = (v: unknown) => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).filter((a): a is string => typeof a === 'string' && !!a.trim()).map((a) => a.trim())
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 
+const dayOf = (v: unknown): string | undefined => str(v) ?? (v instanceof Date ? v.toISOString().slice(0, 10) : undefined)
 /** 머리말 checked에 적힌 확인한 날 */
 export function reviewedAt(fm: Record<string, unknown>): string | undefined {
   const c = fm.checked
-  return isRecord(c) ? str(c.at) ?? (c.at instanceof Date ? c.at.toISOString().slice(0, 10) : undefined) : undefined
+  return isRecord(c) ? dayOf(c.at) : undefined
+}
+/**
+ * 머리말 checked에 적힌 기댄 글의 기록 (setReview가 적은 칸). 읽지 못한 줄은 뺀다.
+ * marks가 없으면 그 칸을 적지 않은 확인이다: 기댄 글은 날짜(since ?? 확인한 날)로 견준다
+ */
+export function reviewLeans(fm: Record<string, unknown>): LeanRecord {
+  const c = fm.checked
+  if (!isRecord(c)) return {}
+  const marks = (Array.isArray(c.leans) ? c.leans : []).flatMap((m: unknown): LeanMark[] => {
+    if (!isRecord(m)) return []
+    const hash = str(m.hash), note = str(m.note), project = str(m.project), concept = str(m.concept)
+    if (!hash) return []
+    return note ? [{ note, ...(project && { project }), hash }] : concept ? [{ concept, hash }] : []
+  })
+  const since = dayOf(c.leansAt)
+  return { ...(marks.length && { marks }), ...(since && { since }) }
 }
 
 export function metaOf(fm: Record<string, unknown>, id: string): ConceptMeta {
@@ -250,10 +267,24 @@ export const setConceptScope = (lib: string | undefined, id: string, shared: boo
  * none: 표시 없음 · todo: 검토 예정(review: todo) · ok: 확인함(checked, 지금 본문 해시). 셋 중 하나만 머리말에 남긴다.
  */
 export type ReviewChoice = 'none' | 'todo' | 'ok'
+/**
+ * 확인할 때 기댄 글(본문이 링크한 노트 · 개념노트) 하나와 그때의 본문 해시 (명세 156 C30, note.yaml `checked.leans`).
+ * 날짜가 아니라 글로 견주려고 적는다: 확인한 날 안에 바뀐 글도 알린다. 프로젝트 노트에만 적는다
+ */
+export type LeanMark = { note: string; project?: string; hash: string } | { concept: string; hash: string }
+/**
+ * 확인할 때 함께 적는 것. marks = 기댄 글의 해시(비었으면 적지 않는다).
+ * since = 해시가 없는 기댄 글을 견줄 날(`checked.leansAt`): 확인한 날만 옮길 때(에이전트의 제안을 승인) 앞의 날을 남긴다. 확인한 날과 같으면 적지 않는다
+ */
+export interface LeanRecord { marks?: LeanMark[]; since?: string }
 /** 확인 상태를 머리말 문서에 적는다: 개념노트 머리말과 프로젝트 노트의 note.yaml이 같은 칸(checked · review)을 쓴다 (명세 70) */
-export function setReview(doc: YAML.Document, choice: ReviewChoice, body: string): void {
+export function setReview(doc: YAML.Document, choice: ReviewChoice, body: string, leans: LeanRecord = {}): void {
+  const at = localDate()
   // 확인한 노트는 공부 노트가 아니다 (명세 175)
-  if (choice === 'ok') { doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) })); doc.delete('study_note'); doc.delete('study_of') }
+  if (choice === 'ok') {
+    doc.set('checked', doc.createNode({ at, hash: bodyHash(body), ...(leans.marks?.length && { leans: leans.marks }), ...(leans.since && leans.since !== at && { leansAt: leans.since }) }))
+    doc.delete('study_note'); doc.delete('study_of')
+  }
   else doc.delete('checked')
   if (choice === 'todo') doc.set('review', 'todo')
   else doc.delete('review')

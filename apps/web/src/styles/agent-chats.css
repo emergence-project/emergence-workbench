@@ -150,6 +150,7 @@ body.picking-in-room .picking { user-select: text; }
 .ac-diff-part > .fbp-compose-wrap { padding: var(--sp-1); background: var(--bg-side); }
 .ac-well-label { margin-bottom: var(--sp-1); font-size: var(--fs-xs); }
 .ac-well .ac-ask-sum, .ac-well .ac-plan-box { padding: 0; background: none; }
+.ac-post { white-space: pre-wrap; overflow-wrap: anywhere; } /* 올릴 댓글은 접지 않고 줄바꿈 그대로 (1/2) */
 .ac-answers { margin-top: var(--sp-2); }
 .ac-answers:focus { outline: none; }
 .ac-answer-row { flex-wrap: wrap; }

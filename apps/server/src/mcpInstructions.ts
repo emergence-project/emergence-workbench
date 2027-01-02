@@ -23,7 +23,8 @@ const shared = (manuscripts: string, results: string) => [
   `- Only the user approves ${results}. A session never approves its own result.`,
 ]
 /**
- * 연구 대화(프로젝트 · 라이브러리)가 받는 안전 규칙 (명세 136 C3): 그 대화에 켜진 도구만 말하고, 파일 고치기는 여는 줄(researchBrief.ts)과 같게 적는다.
+ * 연구 대화(프로젝트 · 라이브러리)가 받는 안전 규칙 (명세 136 C3): 그 대화에 켜진 도구만 말한다.
+ * 파일 고치기는 여는 줄(researchBrief.ts)을 따르라고만 적는다: rules 도구는 그 대화에 쓰기 도구가 열렸는지 모르고, 「막혔다」고 적으면 열린 대화의 여는 줄과 어긋난다 (2027-01-02 전체 검토).
  * notesOff · conceptsOff = 노트 · 개념노트를 쓰는 도구가 없음(agentNoteTools.ts), asked = 앱이 한 가지만 시켜 연 대화(agentAskedTools.ts)
  * library = 지식 라이브러리 대화: 앱에 든 지침만 제안한다(agentGuideCard.ts guideScope). 프로젝트의 지침 안내는 넣지 않는다
  */
@@ -32,7 +33,7 @@ export const researchSafety = (o: { notesOff?: boolean; conceptsOff?: boolean; a
   const writes = o.asked ? 'Only the tools for the job in the first message are here: you cannot write notes, records or tasks.'
     : `${!notes ? 'Use ' : `Use ${o.conceptsOff ? 'note_edit for notes' : 'note_edit / concept_edit for notes and concept notes'} (the user reviews each changed paragraph in the app), `}record_add / record_answer for records, task_report for tasks, journal_add for the journal.`
   return [
-    `- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size). ${writes}${o.asked || o.library ? '' : ` ${GUIDE_BRIEF}`} Do not write what no tool covers under workbench/ in another way: tell the user. The file editing tools are blocked: change code and data outside workbench/ only with shell commands, as far as your opening instructions allow.`,
+    `- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size). ${writes}${o.asked || o.library ? '' : ` ${GUIDE_BRIEF}`} Do not write what no tool covers under workbench/ in another way: tell the user. Change code and data outside workbench/ as your opening instructions say: with Write and Edit if they are open there, otherwise only with shell commands.`,
     REVIEWED,
     ...shared('manuscripts', 'research results'),
   ].join('\n')
@@ -79,8 +80,10 @@ interface InstructionOpts {
   moves?: boolean
   /** 앱 고치기 대화: 앱 문서를 카드로 제안한다 */
   appDocs?: boolean
+  /** A conversation that changes an app (this one or another): it explains no research concept, so it is not told to look for the user's concept notes first */
+  dev?: boolean
 }
-export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, chat, inApp, notesOff, conceptsOff, studyOff, asked, confirms, library, debate, taskChat, moves, appDocs, proposals }: InstructionOpts = {}): string => (asked ? [ASKED_BRIEF] : [
+export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, chat, inApp, notesOff, conceptsOff, studyOff, asked, confirms, library, debate, taskChat, moves, appDocs, proposals, dev }: InstructionOpts = {}): string => (asked ? [ASKED_BRIEF] : [
   'Read projects, notes, records (and answer questions), delegated tasks and concept notes of Emergence Workbench through its app server.',
   inApp
     ? 'Start: your standing guidance is already in your instructions. overview (every active project: the user\'s turn and your turn) → project_status for the project you work on (a short summary; fetch one section by name when needed) → changes_since for what changed since you last looked (other sessions, the other computer, the user). rules gives the safety rules, a longer rule (part) or another project\'s rules (project).'
@@ -92,6 +95,8 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, cha
   'Ask the user to check something (for example a part of a note you wrote): record_add with kind 질문 and the quoted text; when the user has answered, record_list with replied: true shows it → act on it → record_answer closes it.',
   // 없는 도구의 순서는 적지 않는다 (명세 136 C3)
   `${notesOff ? NOTES_READ_ONLY : `Change a note: note_read (keep the hash) → note_edit with baseHash.${moves ? ' Move a note when the user asks: note_move, never by copying its text or moving its file. Change the title of a project note when the user asks: note_rename.' : ''} ${conceptsOff ? 'Read a concept note (another conversation changes it): library_search → concept_read.' : 'Concept note: rules with part: "concepts" (once) → library_search → concept_read → concept_edit.'} The state of the whole library: library_check.`}${studyOff ? '' : ' A chapter of a study plan: study_chapter.'}`,
+  // Checked knowledge first (goal knowledge-retrieval, step 1): without this line, whether a conversation uses the user's concept notes depends on the habit of the model
+  ...(dev ? [] : ['Before you explain a concept or rest a claim on one: library_search for the user\'s concept note on it. A note the user checked (checked: ok) comes before your own account. A note that is not checked, or changed after the check, is a draft: if you use it, say that it is unchecked.']),
   ...(notesOff ? [] : [conceptsOff ? PROOFREAD_INSTRUCTION.replace('note_edit / concept_edit', 'note_edit') : PROOFREAD_INSTRUCTION]),
   `Delegated tasks: rules with part: "tasks" (once) → task_list → task_read → task_report with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, task_checkpoint at milestones (one line: what happened, where, next). ${taskChat ? 'Work that should follow goes in next of task_report: this conversation does not create separate task files.' : 'A to-do, handoff or proposal of new work: task_add.'}`,
   'Format 2 tasks (a repository with task-format: 2, or a task with format: 2): one task per conversation and it is the report. task_read (inside the app without id: this conversation\'s task, with the user\'s opinion in section 5 and the verdict on each claim) → task_attempt_start before you try something (why, what you expect, which earlier attempts it rests on) and task_attempt_end when it is over → task_run_add for each calculation, formal check or build → task_report without kind: summary, process, issues as Markdown sections, claims (one judgeable sentence each, with evidence), next, outputs; only the fields you send change. The user judges each claim, confirms the plan and closes the task; you never write those. If the title is Korean, pass slug.',

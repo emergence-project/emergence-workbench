@@ -13,7 +13,8 @@ import { useProjectContext } from '../agentPrompts.js'
 import { freshFetch } from '../freshFetch.js'
 import fs from 'node:fs'
 import { handedAt, MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
-import { ProposeCardChats } from '../agentProposeCard.js'
+import { maySay } from '../outsideAccess.js'
+import { OutsideChats } from '../outsideCard.js'
 import { ChatUploads, CROP } from '../chatUploads.js'
 import { registerAgentRoom } from './agentRoom.js'
 import { cloudOk, registerAgentCloud } from './agentCloud.js'
@@ -67,9 +68,9 @@ import { createMcpServer } from '../mcp.js'
 import { madeNote } from '../madeNote.js'
 import { commitChecker, mainPrChecker, prChecker, prReader } from '../commitsInApp.js'
 import { ghWaitPrs, sampleWaitPrs } from '../feedbackWaits.js'
-import { ghClosePrs } from '../prClose.js'
+import { registerPrActions } from './prActions.js'
 import { errorLog, repeat } from '../scheduler.js'
-import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
+import { chatCap, chatRoom, MemoryGauge, type Fresh } from '../appMemory.js'
 import { threadEnv, withThreadShare } from '../threadShare.js'
 import { machineName } from '../backup.js'
 import { listAllFeedback, publishFeedback } from '../feedback.js'
@@ -86,7 +87,7 @@ import { isBareProject } from '../projectBare.js'
 import { WorkbenchError } from '../workbench.js'
 import { setLocalChats } from './chatPlace.js'
 import { registerAgentChatPast } from './agentChatPast.js'
-import { appVersionOf } from './appVersion.js'
+import { appVersionOf, mergedVersionLine } from './appVersion.js'
 import { withVersionHead } from '../agentVersionHead.js'
 import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
@@ -113,7 +114,7 @@ const LEDGER_PATH = 'agent/central-decisions.json'
 /** 끝낸 말 목록 (11/30, agentCentralReview.ts endedFile): 장부 파일 모양을 옛 버전 그대로 두려고 따로 둔다. 있을 때만 함께 올린다 */
 const LEDGER_ENDED_PATH = 'agent/central-decisions-ended.json'
 
-export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runner?: AgentRunner, appWork?: AppWork, others?: Record<string, AppWork>): ProposeCardChats {
+export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runner?: AgentRunner, appWork?: AppWork, others?: Record<string, AppWork>): OutsideChats {
   const { registry, broadcast, repoPath } = ctx
   // 앱을 연 뒤에 올릴 권한이 없어진 것을 알 수 있다 (appPush.ts appPushAtStart): 앱 고치기는 쓸 때마다 지금 값을 본다 (명세 141)
   const locked = () => pushLocked(ctx.opts)
@@ -179,7 +180,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const gauge = runner ? undefined : new MemoryGauge()
   const cap = runner ? CHAT_LIMIT : chatCap()
   const picked = () => { const n = registry.agents.limits?.chats; return n && Math.min(n, cap) }
-  const room = (live: number, fresh: number) => chatRoom(live, fresh, gauge?.current, cap, registry.agents.limits?.chats)
+  const room = (live: number, fresh: Fresh) => chatRoom(live, fresh, gauge?.current, cap, registry.agents.limits?.chats)
   // 앱 고치기 · 중앙 대화의 차례 머리에 도는 앱의 버전 한 줄 (11/29 0½단계, agentVersionHead.ts). 앱 저장소가 있는 컴퓨터에서만.
   // 다른 앱을 고치는 대화는 도는 앱이 그 앱이 아니라 붙이지 않는다
   // 계산 스레드 수의 처음 값도 모든 실행기에 준다 (12/23, threadShare.ts). 예제 · 시험의 가짜 실행기에는 주지 않는다
@@ -202,8 +203,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
   const { no: noKeeper, keeper } = keeperUse(registry.configDir, !!runner, ctx.opts)
   ctx.keeperNo = () => noKeeper
-  const chats: ProposeCardChats = new ProposeCardChats({
-    dir: path.join(registry.configDir, 'agent-chats'), uploads,
+  const chats: OutsideChats = new OutsideChats({
+    dir: path.join(registry.configDir, 'agent-chats'), uploads, maySay: (x) => maySay(registry.configDir, x),
     ...(keeper && { keeper }),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
@@ -279,7 +280,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   chats.shareDir = ctx.opts.backup?.dir
   // 피드백이 기다리는 PR (명세 145). 예제 모드는 정해 둔 PR
   chats.waitPrs = ctx.opts.sandbox ? sampleWaitPrs : ctx.opts.appRepo && ghWaitPrs(ctx.opts.appRepo.root)
-  chats.closePrs = ctx.opts.sandbox || !ctx.opts.appRepo ? undefined : ghClosePrs(ctx.opts.appRepo.root) // pr_close. 예제 모드는 닫지 않는다
+  registerPrActions(app, chats, ctx.opts) // pr_close · pr_comment
   chats.retryDocPr = ctx.docRetry // doc_pr_retry (routes/appDocs.ts)
   chats.specTalks = ctx.specTalks // spec_ask와 올리기 전의 검사 (routes/appDocs.ts)
   // 오래된 대화 정리 (11/16 시안 §6): 끝나고 7일 지난 대화를 보관하고 요약 · 압축한다. 1시간마다 (예제 · 시험은 돌리지 않는다)
@@ -437,7 +438,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const b = parseBody(C.AskAnswerBody, req.body)
     // 화면에서 누른 답 (다시 켠 뒤 남은 카드의 이어 가는 차례가 업데이트 기다림에 줄 서지 않는다, agentChats.ts answer). MCP가 붙이는 x-rw-agent가 있으면 화면이 아니다
     const pressed = !req.headers['x-rw-agent']
-    return { chat: chats.answer(req.params.id, b.ask, b.answer, { note: b.note, mode: b.mode, choice: b.choice, typed: b.typed, ...(b.answers && { answers: b.answers }), ...(pressed && { pressed: true as const }) }) }
+    return { chat: chats.answer(req.params.id, b.ask, b.answer, { note: b.note, mode: b.mode, choice: b.choice, typed: b.typed, seen: b.seen, ...(b.answers && { answers: b.answers }), ...(pressed && { pressed: true as const }) }) }
   })
   // 시안 카드 (mockup_ask, 11/30 「시안 승인은 사용자만」): 앱 고치기 대화가 열고, 에이전트의 도구가 답을 짧게 거듭 묻는다 (agentMockupAsk.ts)
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/mockup', replies(C.MockupAsked), async (req): Promise<C.MockupAsked> => chats.mockupAsk(req.params.id, parseBody(C.MockupAskBody, req.body)))
@@ -506,7 +507,6 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   /** 앱 고치기 대화: 커밋해 PR 열기 · CI 결과 (에이전트가 앱 MCP app_submit · app_checks로 부른다) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/submit', replies(C.AppSubmitted), async (req): Promise<C.AppSubmitted> => chats.appSubmit(req.params.id, parseBody(C.AppSubmitBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/sync', replies(C.AppSynced), async (req): Promise<C.AppSynced> => chats.appSync(req.params.id))
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/pr-close', replies(C.PrClosed), async (req): Promise<C.PrClosed> => chats.prClose(req.params.id, parseBody(C.PrCloseBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/doc-pr-retry', replies(AppDocRetried), async (req): Promise<AppDocRetried> => chats.docRetry(req.params.id, parseBody(AppDocRetry, req.body).number))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/spec-ask', replies(SpecAsked), async (req): Promise<SpecAsked> => chats.specAsk(req.params.id, parseBody(SpecAskBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/merge',replies(C.AppMerged), async (req): Promise<C.AppMerged> => {
@@ -514,7 +514,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     // 이 앱을 고친 대화면: 합친 커밋이 도는 앱에 들어 있는지와 도는 앱의 버전 한 줄을 함께 답한다 (11/29: 합쳤어도 다시 시작하기 전에는 옛 버전이 돈다).
     // 막 합친 커밋은 이 컴퓨터가 아직 받지 않아 모르는 커밋이다: 들어 있지 않은 것으로 본다
     if (!inApp || chats.get(req.params.id).scope.app) return m
-    const running = (await appVersionOf(app, ctx).catch(() => null))?.line
+    const running = await mergedVersionLine(app, ctx)
     return { ...m, inApp: (await inApp(m.sha)) === true, ...(running && { running }) }
   })
   app.get<{ Params: { id: string }; Querystring: { wait?: string } }>('/api/agent-chats/:id/app/checks', replies(C.AppChecks), async (req): Promise<C.AppChecks> => chats.appChecks(req.params.id, Number(req.query.wait) || 0))

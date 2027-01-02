@@ -135,8 +135,8 @@ export function useInbox(rid: string, take: (a: Inbound[]) => void, el?: RefObje
   }, [rid, tick, el])
 }
 
-/** 지금 보는 문서: 입력란에 저절로 붙는다. 노트, 또는 작업물의 파일(kind 'file', 12/22). 이름과 경로만 가고, 에이전트는 필요할 때만 읽는다(onScreen, 12/25) */
-export interface AutoDoc { file: string; title: string; kind?: 'file'; /** 글 대신 붙일 말 (PR 하나에 대해 물을 때) */ text?: string; /** 새 대화의 첫 말에만 함께 보낼 글 (공부 주제의 설명, 명세 181). 연 대화에는 이름과 경로만 붙는다 */ brief?: string }
+/** 지금 보는 문서: 입력란에 저절로 붙는다. 노트, 작업물의 파일(kind 'file', 12/22), 논문(kind 'paper', file은 논문의 열쇠. 2027-01-02). 이름과 경로만 가고, 에이전트는 필요할 때만 읽는다(onScreen, 12/25) */
+export interface AutoDoc { file: string; title: string; kind?: 'file' | 'paper'; /** 글 대신 붙일 말 (PR 하나에 대해 물을 때) */ text?: string; /** 새 대화의 첫 말에만 함께 보낼 글 (공부 주제의 설명, 명세 181). 연 대화에는 이름과 경로만 붙는다 */ brief?: string }
 export const docAttach = (d: AutoDoc): Attach => d.text ? { kind: 'selection', ref: d.file, label: d.title, text: d.text } : ({ kind: d.kind ?? 'note', ref: d.file, label: d.title, onScreen: true })
 /** 새 대화의 입력란에 붙일 것: 먼저 줄 글이 있으면 그 글을 */
 export const newChatAttach = (d: AutoDoc): Attach => docAttach(d.brief ? { ...d, text: d.brief.slice(0, 4000) } : d)

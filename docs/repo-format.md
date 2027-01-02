@@ -244,11 +244,33 @@ star: true
 | `state` | `paused` · `stopped` · `done`. 진행 중이면 키를 두지 않는다. 옛 `done: true`도 `done`으로 읽는다 |
 | `resume` | `paused`·`stopped`일 때 다시 시작할 조건 (300자) |
 | `topics`, `concepts` | id 목록 |
-| `task` | 나온 작업의 id(`workbench/tasks/<id>.md`). `task`가 있고 `topics`가 없으면 작업 노트다: 그 작업의 「읽을 글」에 보이고, 주제와 「주제 없는 노트」에는 보이지 않는다. 폴더는 주제 없는 노트와 같다. 그 작업 파일이 없으면 앱은 이 칸을 읽지 않는다 |
+| `task` | 나온 작업의 id(`workbench/tasks/<id>.md`). `task`가 있고 `topics`가 없으면 작업 노트다: 그 작업의 「노트와 작업물」에 보이고, 주제와 「주제 없는 노트」에는 보이지 않는다. 폴더는 주제 없는 노트와 같다. 그 작업 파일이 없으면 앱은 이 칸을 읽지 않는다 |
 | `kind` | `proof calc theory check summary explore design`. `calc/`는 없으면 `calc`. `none`은 분류 안 함 |
 | `star` | `true` 또는 없음 |
+| `checked` | 사용자의 확인. `at`(확인한 날)과 `hash`(그때 본문의 해시)는 개념노트 머리말과 같은 칸이다(§10.1). `leans` · `leansAt`은 아래 |
 
 - 화면 상태: `paused`→멈춤, `stopped`→폐기, `done`→해결, 그 밖→진행.
+- **기댄 글의 해시**(2027-01-02~, 명세 156 C30~C32): 사용자가 「확인함」을 누르면 앱은 그 노트의 본문이 링크한 노트 · 개념노트마다 그때의 본문 해시를 `checked.leans`에 적는다. 지금 본문의 해시가 적은 것과 다르면 화면이 「기댄 글이 바뀜」을 보인다. 확인한 날 안에 바뀐 글과 커밋하지 않은 고침도 잡힌다.
+
+  ```yaml
+  checked:
+    at: 2027-01-02
+    hash: ee242587833dc928
+    leans:
+      - note: workbench/topics/kempe/chain-swap/note.md   # 같은 프로젝트의 노트 (확인할 때의 저장소 기준 경로)
+        hash: 5f0c6a1b9d2e4c77
+      - note: workbench/topics/discharging/rules/note.md  # 다른 프로젝트의 노트면 그 프로젝트의 id를 함께
+        project: five-color
+        hash: 0c1d2e3f4a5b6c7d
+      - concept: planar-graph                             # 개념노트의 id
+        hash: 1b7e90c2a4d3f688
+  ```
+
+  - 노트의 주인 주제가 바뀌어 폴더가 옮겨 가도 같은 노트로 본다(`workbench/topics/<주제>/<노트>/`와 `workbench/notes/<노트>/`).
+  - `leans`가 없거나 거기에 없는 글(옛 확인, 확인한 뒤에 생긴 링크, 읽지 못한 글)은 날짜로 견준다: 그 글의 「그 날까지의 마지막 커밋」과 지금 본문을 견준다. 그 날은 `leansAt`이 있으면 `leansAt`, 없으면 `at`이다.
+  - `leansAt`은 `leans`가 없는 확인에서 에이전트의 제안을 승인해 `at`만 오늘로 옮길 때 앱이 앞의 날을 남기는 칸이다. `leans`가 있는 확인에서 제안을 승인하면 `leans`를 그대로 둔다. 어느 쪽이든 사용자가 「확인함」을 다시 눌러야 새로 적힌다.
+  - 앱은 이 칸이 없는 옛 노트를 저절로 고쳐 쓰지 않는다. 이 칸을 모르는 옛 버전의 앱은 읽을 때 건너뛰고, 「확인함」을 다시 적을 때 이 칸을 빼고 적는다(그 뒤로는 날짜로 견준다).
+  - 개념노트 머리말의 `checked`에는 이 칸을 적지 않는다.
 - `note.yaml`이 깨지면 이름은 폴더 이름으로 넘어가고, 앱은 고치지 않는다(400).
 
 ### 4.2 원고로서의 노트
@@ -404,6 +426,7 @@ workbench/notes/
   - `format` 칸이 있고 값이 `1` · `2`가 아니다. 옛 형식(이 절의 형식)은 `format` 칸이 없다. `format: 1`은 옛 형식으로 읽는다. `format: 2`는 형식 2로 읽는다(§7.1).
   - YAML 머리말이 없거나 깨졌다.
   - 아래 표의 모양에 맞지 않는 칸이 있다(모르는 `state` 값 포함).
+  - 머리말 오류는 앱 안 프로젝트 대화의 에이전트가 Edit으로 머리말만 고칠 수 있다(2027-01-02~, 옛 형식만). 받는 조건은 `docs/agent-delegated-work.md` §3.3이다.
 - **형식 2 작업은 이 절의 쓰기 길을 쓰지 않는다 (2026-12-18~, 명세 106).** 판단 · 답 · 다음 지시 · `kind`가 있는 보고는 옛 형식 작업만 받고, 형식 2 작업에는 409로 거절하며 파일을 그대로 둔다. 형식 2의 쓰기는 §7.1이다. 「지금」 줄(`checkpoint`)은 두 형식에 다 쓴다.
 - **쓰기 검사.** 서버의 모든 쓰기 길(판단 · 답 · 다음 일 · 보고 · 지금 상태, HTTP와 MCP)은 먼저 형식을 검사해 읽기 전용 작업이면 422로 거절한다. 저장 직전에 파일을 다시 읽어 형식과 해시를 한 번 더 검사하고, 그새 바뀌었으면 쓰지 않는다(형식이 바뀌었으면 422, 내용만 바뀌었으면 409).
 - **모르는 선택 칸.** 아래 표에 없는 맨 위 칸은 읽지 않고 그대로 둔다. 쓴 뒤에도 값이 같아야 하고, 같게 둘 수 없으면 쓰지 않는다(409).
@@ -502,7 +525,7 @@ workbench/notes/
   - 바뀜: 해시가 다름 · 실행이 정정됨(`supersedes`, 판정 때 알던 정정은 뺀다) · 근거 실행의 검산이 불일치(`checks.result: mismatch`, 판정 때 알던 것과 `supersedes`로 정정한 것은 뺀다. 2026-12-23~) · 그 주장의 증명 검토에 반론이 있음(`result: objection`, 판정 때 알던 것과 정정한 것과 옛 글을 본 것은 뺀다. 2026-12-23~) · 근거가 더해지거나 빠짐 · git이 추적하던 파일이 없음. 비교 못 함: git 밖 파일이 없음 · 읽기 권한 없음 · 300개를 넘는 폴더 · `skip` · 서지를 찾지 못함 · 지문이 없거나 모르는 `version`.
 - **실행 기록 (`workbench/tasks/<id>.runs.jsonl`, `POST /api/researches/:rid/task-runs`, MCP `task_run_add`).** 한 줄이 실행 하나인 JSON이다. 덧붙이기만 한다: 있는 줄을 고치거나 지우지 않는다. 작업 목록은 `.md`만 읽는다.
   - 에이전트가 넘기는 칸: `requestId`(필수) · `cmd` · `result` · `out?[]` · `kind?`(`calc` · `formal` · `build`, 비우면 줄에 적지 않고 `calc`로 읽는다) · `checks?{taskId, runId, result: match|mismatch|unable|no-criterion, criterion?, diff?}`(`match` · `mismatch`는 `criterion`이 필수, 기준 없이 다시 돌린 검산 `no-criterion`은 `diff`가 필수) · `in?[]` · `ext?[]`(`주소@40자 커밋`만) · `compare?`(`{rtol?, atol?}` 또는 글) · `supersedes?` · `lean?` · `finding?`(아래). 작업을 고르는 칸: `taskId?` · `chat?` · `title?` · `slug?`.
-  - 서버가 채우는 칸: `format: 1` · `id`(`R1`…, 그 파일의 모든 줄 뒤 번호) · `at` · `agent` · `model`(앱이 그 대화에 정해 둔 모델, 모르면 없다. 에이전트가 보낸 값은 받지 않는다) · `chat` · `commit` · `dirty`(워크벤치 폴더 밖에 커밋 안 한 변경이 있는가) · `env{host, locks[경로#sha]}` · `out`의 칸(`{path, sha, bytes}` 또는 작업물이면 `{output, version, sha, bytes}`, 없는 파일은 `missing: true`) · `in`의 `경로#sha` · `fingerprint`(넘긴 칸의 해시).
+  - 서버가 채우는 칸: `format: 1` · `id`(`R1`…, 그 파일의 모든 줄 뒤 번호) · `at` · `agent` · `model`(앱이 그 대화에 정해 둔 모델, 모르면 없다. 에이전트가 보낸 값은 받지 않는다) · `chat` · `commit` · `dirty`(워크벤치 폴더 밖에 커밋 안 한 변경이 있는가) · `env{host, locks[경로#sha]}`(잠금 파일은 저장소 맨 위와, 실행의 `in` · `out` · `cmd`가 가리킨 파일의 폴더에서 맨 위까지 찾는다. 하위 폴더는 2027-01-02~) · `out`의 칸(`{path, sha, bytes}` 또는 작업물이면 `{output, version, sha, bytes}`, 없는 파일은 `missing: true`) · `in`의 `경로#sha` · `fingerprint`(넘긴 칸의 해시).
   - 같은 `requestId`에 같은 내용이면 앞의 `id`를 돌려주고(`existing: true`) 줄을 더하지 않는다. 내용이 다르면 409다.
   - `finding`은 계산이 주장에 대해 말하는 것이다(명세 123, 2026-12-23~). `kind`가 `calc`일 때만 받고 `method` · `result` · `tool`(방법과 도구)이 필수다. `numeric`의 `result`는 `none-found`(`coverage: sample|whole`과 `range` 필수) · `counterexample`(`at` 필수)이고, `symbolic`은 `holds`(`assumes[]` 필수, 없으면 빈 목록) · `differs`(다른 값 `at` 필수) · `undecided`다. 모르는 값이면 이 칸만 버리고 실행은 읽는다.
   - 줄의 `kind`가 `calc` · `formal` · `build`가 아니면 실행으로 읽지 않는다(아래의 검토 줄 `kind: review`, 뒤 판이 더한 종류).

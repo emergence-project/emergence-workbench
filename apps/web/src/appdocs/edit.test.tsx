@@ -409,6 +409,22 @@ describe('경로만 적힌 링크로 연 글 (12/28 피드백)', () => {
     expect(page()).toContain('data-ui="명세의 칸"')
     expect(page()).toBe(page(src.id))
   })
+  it('대화의 글이 있으면 거기서 승인하고, 승인할 수 없으면 까닭과 다음에 할 일을 보인다 (2027-01-02 피드백)', () => {
+    const chat = { kind: 'chat' as const, id: 'chat:c1', name: 'c1', pr: null, url: null }, plain = spec({ end: '' })
+    const show = (text: string, sources: (typeof src | typeof chat)[], from: string, o: Partial<AppDocs> = {}) => {
+      put(listOf({ drafts: [{ ...draftOf(true), spec: readSpecDoc(text, { file: SPEC, comparedText: text }), sources }], ...o }, others))
+      client.setQueryData(qk.appDocFile(SPEC, from), { path: SPEC, from, text, hash: 'a'.repeat(64), approved: null, size: 1, updated: null, locked: false, fullPath: null } satisfies AppDocFile)
+      return page(from)
+    }
+    expect(button(show(spec(), [chat, src], chat.id), '승인')).toBeDefined()
+    const other = show(spec(), [chat, src], src.id)
+    expect(button(other, '승인')).toBeUndefined(); expect(other).toContain('data-ui="승인할 글 열기"')
+    expect(show(spec(), [src], src.id)).toContain('승인은 그 에이전트에게 말합니다')
+    expect(show(plain, [src], src.id)).toContain('이 컴퓨터에 이 글을 쓰는 대화가 없어')
+    expect(show(plain, [chat, src], chat.id)).toContain('에이전트가 글을 커밋하면 앱이 견주고')
+    expect(show(plain, [chat], chat.id, { checks: [check({ kind: 'compare', path: SPEC, state: 'running' })] })).toContain('견주는 중')
+    expect(show(plain, [chat], chat.id, { checks: [check({ kind: 'compare', path: SPEC, state: 'failed', error: '끊김' })] })).toContain('아래의 「다시 시도」를 누릅니다')
+  })
   it('main에 있는 글은 main의 글을 열고, 남이 연 PR의 초안은 열지 않는다', () => {
     put(listOf({ drafts: [draftOf(true)] }))
     expect(page()).not.toContain('data-ui="초안 알림"')

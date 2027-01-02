@@ -19,6 +19,7 @@ import { kindLabel, recordTitleLabel } from '../recordLabels'
 import { recordKind } from '../recordsPanelHelpers'
 import { go } from '../router'
 import { taskListRow } from '../taskList'
+import { taskDocRoute } from '../taskView'
 import { editNotes, editNoteSub } from '../turnCounts'
 import { recordLine } from '../workRecords'
 import { opens } from './opens'
@@ -39,10 +40,7 @@ export function goTurn(x: TurnItem) {
   if (x.kind === 'feedback') return go({ page: 'feedback', key: x.item.key })
   if (x.kind === 'record') return openRecordEntry(x.rid, x.rec.file, x.rec.entry.id)
   if (x.kind === 'library') return openRecord({ rid: x.rid, target: x.rec.file.target, source: x.rec.file.source, id: x.rec.entry.id })
-  if (x.kind === 'task') {
-    const claim = x.task.v2?.status.reasons.find((r) => r.claims?.length)?.claims?.[0]
-    return go({ page: 'task', rid: x.rid, task: x.task.id, ...(claim && { claim }) })
-  }
+  if (x.kind === 'task') return go(taskDocRoute(x.rid, x.task))
   if (x.kind === 'edits') return go({ page: 'edits', rid: x.rid })
   if (x.kind === 'flow') return go({ page: 'problems', rid: x.rid })
   x.notice.open?.()

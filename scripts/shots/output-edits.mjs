@@ -226,7 +226,7 @@ await caseOf('output-bar-one-line', async (page) => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
   const all = [['md', MD], ['csv', CSV], ['svg', SVG], ['html', HTML], ['tikz', await hand('bar.tikz', '\\coordinate (A) at (0,0);\n\\draw (A) -- (1,1);\n')], ['json', await hand('bar.json', '{"a": 1}\n')], ['png', await hand('bar.png', png)], ['pdf', await hand('bar.pdf', pdf)]]
   const edits = ['md', 'csv', 'svg', 'tikz', 'html']
-  for (const [size, width] of [['wide', 1440], ['split', 1440], ['phone', 375]]) {
+  for (const [size, width] of [['wide', 1440], ['split', 1440]]) {
     await page.setViewportSize({ width, height: 800 })
     if (size === 'split') { await openTab(page, MD); await page.locator('[data-ui="두 칸 켜고 끄기"]').click() }
     for (const [name, id] of all) {
@@ -237,6 +237,21 @@ await caseOf('output-bar-one-line', async (page) => {
       assert.equal(await tab(page).locator('[data-ui="댓글"]').first().isVisible(), true, `${name} has no place to comment (${size})`)
       assert.equal(await tab(page).locator('[data-ui="작업물 편집"]').count(), edits.includes(name) ? 1 : 0, `Editing of ${name} (${size})`)
     }
+  }
+  // 폰은 막대 대신 머리줄의 ⋯에 같은 일이 있다 (2027-01-02)
+  await page.setViewportSize({ width: 375, height: 800 })
+  for (const [name, id] of all) {
+    await page.goto(new URL(`#/r/${rid}/outputs/${id}`, base).href)
+    await tab(page).locator('[data-ui="작업물 상태 줄"]').waitFor()
+    await page.waitForTimeout(400)
+    await page.locator('[data-ui="폰 더 보기"]').click()
+    const sheet = page.getByRole('dialog')
+    await sheet.waitFor()
+    await page.screenshot({ path: `${out}/bar-${name}-phone.png` })
+    assert.equal(await page.locator('[data-ui="댓글"]:visible').count(), 1, `${name} has no place to comment (phone)`)
+    assert.equal(await sheet.locator('[data-ui="작업물 편집"]').count(), edits.includes(name) ? 1 : 0, `Editing of ${name} (phone)`)
+    await page.keyboard.press('Escape')
+    await sheet.waitFor({ state: 'detached' })
   }
 })
 

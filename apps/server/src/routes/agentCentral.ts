@@ -12,7 +12,8 @@ import { TopicAskBody, TopicAsked } from '@rw/core/contract/topicCard'
 import { ProposeAnswerBody, ProposeAskBody, ProposeAsked } from '@rw/core/contract/proposeCard'
 import { AccountAnswerBody, AccountAskBody, AccountAsked } from '@rw/core/contract/accountCard'
 import { EnvAnswerBody, EnvAskBody, EnvAsked } from '@rw/core/contract/envAsk'
-import type { ProposeCardChats } from '../agentProposeCard.js'
+import { holdCentral, type OutsideChats } from '../outsideCard.js'
+import { OutsideAnswerBody, OutsideCarded } from '@rw/core/contract/outsideCard'
 import { FileWorksReply } from '@rw/core/contract/devStatus'
 import { OpenForBody, SendForBody } from '../centralHelp.js'
 import { openFiles } from '../centralOpen.js'
@@ -43,7 +44,7 @@ async function nearWorks(app: FastifyInstance, ctx: Pick<RouteContext, 'opts'>, 
   try { return await Promise.race([read, new Promise<typeof lost>((r) => { timer = setTimeout(() => r(lost), NEAR_MS) })]) } finally { clearTimeout(timer) }
 }
 
-export function registerAgentCentral(app: FastifyInstance, chats: ProposeCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry' | 'opts'>>, device?: AccountsRelay['device']): void {
+export function registerAgentCentral(app: FastifyInstance, chats: OutsideChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry' | 'opts'>>, device?: AccountsRelay['device']): void {
   /** 중앙 대화 id와 하위 대화 (화면 · chat_list) */
   app.get('/api/agent-central', replies(C.CentralState), async (): Promise<C.CentralState> => chats.centralState())
 
@@ -156,6 +157,13 @@ export function registerAgentCentral(app: FastifyInstance, chats: ProposeCardCha
     return { chat: chats.proposeAnswer(req.params.id, parseBody(ProposeAnswerBody, req.body)) }
   })
 
+  /** 앱 밖 에이전트의 말이 온 뒤 중앙의 바꾸는 요청을 거르고(카드나 거절), 그 카드의 답은 사용자의 화면에서만 받는다 (명세 195, outsideCard.ts) */
+  holdCentral(app, chats)
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/outside-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    screenOnly(req, { ...(device && { device }) })
+    return { chat: await chats.outsideAnswer(req.params.id, parseBody(OutsideAnswerBody, req.body)) }
+  })
+
   /** 확인 예약 (MCP wake_later, agentAlarm.ts): 그 시각에 앱이 이 대화를 깨운다. 지우기는 백그라운드 줄의 × (jobs/:job/stop) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/alarm', replies(AlarmSet), async (req): Promise<AlarmSet> => chats.setAlarm(req.params.id, parseBody(AlarmBody, req.body)))
 
@@ -184,12 +192,12 @@ export function registerAgentCentral(app: FastifyInstance, chats: ProposeCardCha
   })
 
   /** 중앙 에이전트가 하위 대화를 연다 · 이어 보낸다 · 허락에 답한다 · 닫는다 (chat_open · chat_send · chat_answer · chat_close) */
-  app.post('/api/agent-central/open', replies(C.CentralOpened), async (req): Promise<C.CentralOpened> => {
+  app.post('/api/agent-central/open', replies(C.CentralOpened.or(OutsideCarded)), async (req): Promise<C.CentralOpened> => {
     const b = parseBody(OpenForBody, req.body), files = b.role === 'app' && !b.app && ctx.opts ? openFiles(b) : [], near = files.length ? nearWorks(app, { opts: ctx.opts! }, files) : undefined
     const opened = await chats.openOrHold(b), told = await near
     return { ...opened, ...told }
   })
-  app.post('/api/agent-central/send', replies(C.CentralKidOne), async (req): Promise<C.CentralKidOne> => {
+  app.post('/api/agent-central/send', replies(C.CentralKidOne.or(OutsideCarded)), async (req): Promise<C.CentralKidOne> => {
     const b = parseBody(SendForBody, req.body)
     return { kid: chats.sendKid(b.id, b.text, b.request) }
   })
@@ -203,6 +211,8 @@ export function registerAgentCentral(app: FastifyInstance, chats: ProposeCardCha
 
   /** 앱 저장소의 PR 닫기 (pr_close, 12/27): 중앙 대화의 카드에서 사용자가 허락한 PR만 (prClose.ts) */
   app.post('/api/agent-central/pr-close', replies(C.PrClosed), async (req): Promise<C.PrClosed> => chats.prCloseCentral(parseBody(C.PrCloseBody, req.body)))
+  /** 앱 저장소의 PR에 댓글 (pr_comment, 1/2): 중앙 대화의 카드에서 사용자가 허락한 글만 (prComment.ts) */
+  app.post('/api/agent-central/pr-comment', replies(C.PrCommented), async (req): Promise<C.PrCommented> => chats.prCommentCentral(parseBody(C.PrCommentBody, req.body)))
   /** 막힌 앱 문서 PR 다시 시도 (doc_pr_retry, 12/28) */
   app.post('/api/agent-central/doc-pr-retry', replies(AppDocRetried), async (req): Promise<AppDocRetried> => chats.docRetryCentral(parseBody(AppDocRetry, req.body).number))
 

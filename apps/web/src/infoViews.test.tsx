@@ -11,13 +11,18 @@ const item = (key: string, num: number, label: string, year?: string): CiteItem 
 const render = (items: CiteItem[]) => renderToStaticMarkup(<NoteCites items={items} lines={() => [3, 9]} detail={() => null} />)
 
 describe('노트의 정보 · 링크 · 인용한 논문 칸', () => {
-  it('레일이 없는 폰은 머리줄에서 세 칸을 고른다', () => {
-    const html = renderToStaticMarkup(<PhoneInfoTabs on="info" cites />)
-    for (const ui of ['정보 보기', '링크 보기', '인용한 논문 보기']) expect(html).toContain(`data-ui="${ui}"`)
+  it('레일이 없는 폰은 그 문서가 가진 칸을 머리줄에서 고른다. 기록 칸에서도 정보로 돌아온다', () => {
+    for (const on of ['info', 'records'] as const) {
+      const html = renderToStaticMarkup(<PhoneInfoTabs on={on} modes={['info', 'links', 'cites', 'records', 'agent']} />)
+      for (const ui of ['정보 보기', '링크 보기', '인용한 논문 보기', '기록 칸 보기']) expect(html).toContain(`data-ui="${ui}"`)
+      expect(html).not.toContain('수정 검토 칸 보기')
+    }
     // 작업 문서에는 인용한 논문 칸이 없다
-    const task = renderToStaticMarkup(<PhoneInfoTabs on="info" cites={false} />)
+    const task = renderToStaticMarkup(<PhoneInfoTabs on="info" modes={['info', 'links', 'records']} />)
     expect(task).toContain('data-ui="링크 보기"')
     expect(task).not.toContain('인용한 논문 보기')
+    // 칸이 하나뿐이면 고를 것이 없다
+    expect(renderToStaticMarkup(<PhoneInfoTabs on="info" modes={['info', 'agent']} />)).toBe('')
   })
   it('인용한 논문 칸이 없는 문서(작업)는 그 칸을 고르고 와도 정보를 보인다', () => {
     setRightMode('cites')

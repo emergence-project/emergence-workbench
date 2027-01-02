@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { ConflictError, tasksApi, type Task, type Topic } from './api'
 import type { FlashAction } from './flash'
 import { Icon } from './icons'
@@ -18,8 +18,11 @@ import { TaskOldDoc } from './TaskOldDoc'
 import { Empty } from './parts/Empty'
 import { SegmentedInline } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { DecideBar } from './parts/DecideBar'
 import { PaneHead } from './parts/PageHead'
 import { Tag } from './parts/Tag'
+import { useScreenBar } from './phone/screen'
+import { usePhone } from './phoneLayout'
 
 const END_CHECK = { pass: tr('✓ 통과', '✓ Met'), fail: tr('! 미달', '! Not met'), unknown: tr('확인 못 함', 'Not checked') }
 
@@ -37,7 +40,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
 }) {
   const { tasks, loaded, error, reload, format2 } = useTasks(rid)
   const t = tasks.find((x) => x.id === id)
-  const opened = useRef(Date.now())
+  const opened = useRef(Date.now()), phone = usePhone()
   const scroller = useRef<HTMLDivElement>(null)
   useNoteSections(scroller, t && !t.v2 ? tocOwner : null, t ? `${t.hash}` : '', '.tk-sec > h2')
   const [sendBack, setSendBack] = useState(false)
@@ -70,29 +73,32 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
   const fromTask = fromTasks(t)
   const human = t.check.human ?? (canJudge ? tr('판정 대기', 'Awaiting verdict') : t.state === 'done' ? tr('승인', 'Approved') : tr('아직', 'Not yet'))
   const conflict = (e: unknown) => onSaved(e instanceof ConflictError ? tr('에이전트가 파일을 고쳤습니다. 새 내용을 보고 다시 하세요', 'The agent edited the file. Check the new content and try again') : (e as Error).message)
+  const approveTip = t.state === 'proposed' ? tr('승인: 이 완료 조건으로 시작', 'Approve: start with this done condition') : tr('승인', 'Approve')
+  /** ⋯의 일 (데스크톱은 머리줄의 메뉴, 폰은 폰 머리줄의 ⋯) */
+  const acts: ComponentProps<typeof TaskMoreMenu>['items'] = t.state === 'stopped' || t.state === 'done' ? [] : [
+    ...(t.state === 'working' ? [{ label: tr('에이전트에게 줄 말 복사', 'Copy prompt for agent'), onClick: () => copyAgentPrompt(t.file, onSaved) }] : []),
+    // 멈춘 지시는 무엇부터 할지 한 줄을 받아 다시 시작한다 (명세 59)
+    ...(t.state === 'paused' ? [{ label: tr('다시 시작', 'Restart'), onClick: () => setSendBack(true) }]
+      : [{ label: tr('멈춤으로 두기', 'Mark blocked'), dot: 'blocked' as const, onClick: () => void judge('pause') }]),
+    { label: tr('폐기', 'Drop'), dot: 'stopped' as const, onClick: () => void confirmDiscard(t.title).then((y) => { if (y) void judge('discard') }) },
+  ]
   const next = (i: number, action: 'start' | 'drop' | 'restore') => tasksApi(rid).next(t.id, { i, action, baseHash: t.hash })
     .then((r) => onSaved(action === 'start' ? tr('맡겼습니다', 'Delegated') : action === 'drop' ? tr('뺐습니다', 'Removed') : tr('되살렸습니다', 'Restored'), r.started && agentAction(r.started.file, onSaved)), conflict).then(reload)
   return (
     <div className="ws-doc" data-ui="보고서">
       <section className="pane">
-        <PaneHead className="tk-rep-head" ui="머리줄">
+        {phone ? <PhoneTaskBar items={acts} state={t.state}><AgentTag by={t.agent} /> · {timing.text}</PhoneTaskBar> : <PaneHead className="tk-rep-head" ui="머리줄">
           <span className="tk-state"><StatusDot s={TASK_DOT[t.state]} name={TASK_STATE_LABEL[t.state]} />{TASK_STATE_LABEL[t.state]}</span>
           <span className="muted crumb" title={timing.tip}><AgentTag by={t.agent} /> · {timing.text}</span>
           <span className="sp" />
-          {canJudge && <JudgeButtons approveTip={t.state === 'proposed' ? tr('승인: 이 완료 조건으로 시작', 'Approve: start with this done condition') : tr('승인', 'Approve')} onApprove={() => void judge('approve')} onSendBack={() => setSendBack(true)} />}
-          {t.state !== 'stopped' && t.state !== 'done' && <TaskMoreMenu items={[
-            ...(t.state === 'working' ? [{ label: tr('에이전트에게 줄 말 복사', 'Copy prompt for agent'), onClick: () => copyAgentPrompt(t.file, onSaved) }] : []),
-            // 멈춘 지시는 무엇부터 할지 한 줄을 받아 다시 시작한다 (명세 59)
-            ...(t.state === 'paused' ? [{ label: tr('다시 시작', 'Restart'), onClick: () => setSendBack(true) }]
-              : [{ label: tr('멈춤으로 두기', 'Mark blocked'), dot: 'blocked' as const, onClick: () => void judge('pause') }]),
-            { label: tr('폐기', 'Drop'), dot: 'stopped' as const, onClick: () => void confirmDiscard(t.title).then((y) => { if (y) void judge('discard') }) },
-          ]} />}
-        </PaneHead>
+          {canJudge && <JudgeButtons approveTip={approveTip} onApprove={() => void judge('approve')} onSendBack={() => setSendBack(true)} />}
+          {acts.length > 0 && <TaskMoreMenu items={acts} />}
+        </PaneHead>}
         <div className="tk-rep" ref={scroller}>
           {/* 고른 글 메뉴 (10/29 19:47): 노트와 같은 하이라이트 · 코멘트. 기록은 이 맡긴 일에 남는다 */}
           <NoteAsk rid={rid} target={taskTarget(t.id, t.title)} source={t.body}>
           {sendBack && <SendBackRow resume={t.state === 'paused'} onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); void judge('send-back', note) }} />}
-          <h1 className="tk-rep-title">{t.title}</h1>
+          <h1 className="tk-rep-title in-bar">{t.title}</h1>
           {/* 판단에 쓰는 줄만 (11/30 8c): 프로젝트 · 주제 · 맡긴 날 · 결과 · 파일은 오른쪽 정보 칸(TaskInfo.tsx), 상태 · 맡은 에이전트는 위 머리줄 */}
           <dl className="tk-props" aria-label={tr('판단에 쓰는 것', 'For your decision')}>
             {t.task && <><dt>{tr('작업 내용', 'Task')}</dt><dd className="tk-task">{t.task}</dd></>}
@@ -164,10 +170,21 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
           </details>}
           </NoteAsk>
         </div>
+        {/* 폰은 의견 · 승인을 아래에 고정한다: 머리줄의 작은 그림 단추 대신 이름이 있는 단추로 */}
+        {phone && canJudge && !sendBack && <DecideBar title={t.state === 'proposed' ? tr('완료 조건을 승인할 차례입니다', 'Approve the done condition') : tr('결과를 판정할 차례입니다', 'Judge the result')}>
+          <Button data-ui="수정 요청" onClick={() => { setSendBack(true); scroller.current?.scrollTo({ top: 0 }) }}>{tr('의견 보내기', 'Send comment')}</Button>
+          <Button primary data-ui="승인" title={approveTip} onClick={() => void judge('approve')}>{tr('승인', 'Approve')}</Button>
+        </DecideBar>}
       </section>
       {dialog && <TaskDialog rid={rid} topics={topics} draft={dialog} onClose={() => setDialog(null)} onSaved={onSaved} reload={reload} />}
     </div>
   )
+}
+
+/** 폰의 보고서: 이름은 폰 머리줄에, 할 일은 그 ⋯에, 상태 · 맡은 에이전트 · 때는 옅은 한 줄로 (2027-01-02 사용자 승인 시안 phone-first-top) */
+function PhoneTaskBar({ items, state, children }: { items: ComponentProps<typeof TaskMoreMenu>['items']; state: Task['state']; children: ReactNode }) {
+  useScreenBar({ items: items.map((x) => ({ label: x.label, onClick: x.onClick })) })
+  return <p className="ph-state" data-ui="보고서 상태 줄"><StatusDot s={TASK_DOT[state]} name={TASK_STATE_LABEL[state]} /><span>{TASK_STATE_LABEL[state]} · {children}</span></p>
 }
 
 /** 사용자 확인 요청에 답하기: 고르는 즉시 answers에 적는다. 덧붙일 말은 칸을 떠날 때 같은 답과 함께 다시 적는다 */

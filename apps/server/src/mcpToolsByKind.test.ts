@@ -17,8 +17,8 @@ const toolsOf = async (o: Opts) => {
   await c.connect(b)
   return { c, names: (await c.listTools()).tools.map((x) => x.name) }
 }
-// prClose = 실행기가 판정 앞에 읽어 주는 닫을 PR (pr_close는 이것이 있으면 카드로 묻는다)
-const appCtx: PolicyCtx = { prClose: () => ({ pr: { number: 3, title: 't', url: 'u', state: 'OPEN', head: 'a', fork: false }, why: 'w' }), rid: '_app', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'app' }, repo: '/w/x', readable: [], claimedBy: () => undefined }
+// prClose = 실행기가 판정 앞에 읽어 주는 닫을 PR (pr_close는 이것이 있으면 카드로 묻는다). prComment도 같다
+const appCtx: PolicyCtx = { prComment: () => ({ pr: { number: 3, title: 't', url: 'u', state: 'OPEN', head: 'a', fork: false }, body: 'b' }),prClose: () => ({ pr: { number: 3, title: 't', url: 'u', state: 'OPEN', head: 'a', fork: false }, why: 'w' }), rid: '_app', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'app' }, repo: '/w/x', readable: [], claimedBy: () => undefined }
 const centralCtx: PolicyCtx = { ...appCtx, rid: '_central', write: 'read', scope: { kind: 'all' } }
 /** 소개의 줄 머리 → 그 대화의 입구 */
 const KINDS: Record<string, Opts> = {

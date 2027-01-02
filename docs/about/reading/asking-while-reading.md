@@ -28,7 +28,7 @@ code:
 ---
 <!-- ko -->
 - 두 패널이 켜져 있고 사용자가 노트를 쓰는 동안 참고 자료, 진술, 개념노트를 열면 앱이 옆 패널에 보입니다.
-- 사용자가 글을 골라 여는 고른 글 메뉴는 노트, 편집기, PDF에서 같습니다.
+- 사용자가 글을 골라 여는 고른 글 메뉴는 노트, 편집기, PDF에서 같습니다. 손가락으로 길게 눌러 고르면 고르기를 멈춘 뒤 잠시 지나 메뉴가 뜹니다.
   - 하이라이트 네 색은 고른 글을 칠합니다.
   - 「대화에 첨부」와 「기록」은 고른 글 아래에 같은 모양의 칸을 엽니다(12/26). 칸은 적는 만큼 커지고, 화면 높이의 절반을 넘으면 안에서 스크롤합니다.
   - 「대화에 첨부」 칸에서 클립을 누르면 고른 글과 적은 말이 한 덩어리로 대화의 입력란에 붙습니다. 보내지는 않습니다. 받을 대화는 지금 열린 대화이고, 없으면 새 대화입니다. 칸 아래의 알약에서 이 프로젝트의 다른 대화로 바꿉니다. 프로젝트에서 연 개념노트의 글도 옆에 있는 그 프로젝트의 대화에 붙습니다.
@@ -97,7 +97,7 @@ code:
 
 <!-- en -->
 - If two panes are on and the user opens a reference, a statement or a concept note while they write a note, the app shows it in the side pane.
-- The selection menu that opens when the user selects text is the same in notes, the editor and PDFs.
+- The selection menu that opens when the user selects text is the same in notes, the editor and PDFs. When the user selects with a long press, the menu opens a moment after the selection stops changing.
   - The four highlight colors color the selected text.
   - "Attach to chat" and "Record" open a box of the same shape below the selected text (12/26). The box grows with the text, and scrolls inside after half the height of the screen.
   - In the "Attach to chat" box, the clip attaches the selected text and the user's words to the input of a conversation as one piece. Nothing is sent. The conversation is the one that is open, or a new one if none is open. The pill at the bottom of the box changes it to another conversation of this project. Text from a concept note opened in a project also goes to that project's conversation beside it.

@@ -12,6 +12,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { IconButton } from './parts/Button'
 import { cx } from './parts/cx'
+import { useBarSlot, useScreenBar } from './phone/screen'
 import { Sheet } from './phone/Sheet'
 import { PANE_NAME, type PaneTab } from './WorkAside'
 
@@ -75,9 +76,12 @@ export function useChatTools(chat: Chat | undefined, onSaved: (m: string) => voi
 /** 폰처럼 좁은 폭의 대화 머리 오른쪽 위: 같은 도구를 시트로 연다 (명세 133 C5의 작업 현황 시트를 모든 칸으로). 시트 하나가 고르기와 칸을 오가 뒤로 가기가 한 번이다 */
 export function ChatToolsSheet({ chat, onSaved }: { chat: Chat; onSaved(m: string): void }) {
   const [open, setOpen] = useState(false), [tool, setTool] = useState<PaneTab | null>(null)
-  const { items, turns } = useToolItems(chat)
+  const { items, turns } = useToolItems(chat), inBar = !!useBarSlot()
+  const show = () => { setTool(null); setOpen(true) }
+  // 폰의 대화 화면은 머리줄이 한 줄이라 도구도 ⋯ 안에 있다 (2027-01-02)
+  useScreenBar(inBar ? { items: [{ label: TOOLS, ui: '대화 도구 단추', lead: Icon.tools, ...(turns > 0 && { desc: t(`내 차례 ${turns}`, `Your turn: ${turns}`) }), onClick: show }] } : null)
   return <>
-    <ToolsButton on={open} turns={turns} onClick={() => { setTool(null); setOpen(true) }} />
+    {!inBar && <ToolsButton on={open} turns={turns} onClick={show} />}
     {open && <Sheet ui="대화 도구 시트" onClose={() => setOpen(false)}
       head={tool ? <span className="ac-tools-sheet">{PANE_NAME[tool]}<ToolsButton on={false} turns={turns} onClick={() => setTool(null)} /></span> : TOOLS}>
       {tool ? <WorkColumn key={tool} id={chat.id} tab={tool} onSaved={onSaved} frame={(p) => <>{p.tabs && <div className="ac-side-name ac-tools-kinds"><span className="rs-name-t">{p.name}</span>{p.tabs}</div>}<div className="ac-work">{p.body}</div></>} />

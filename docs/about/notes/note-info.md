@@ -24,7 +24,7 @@ code:
 ---
 <!-- ko -->
 - 「기본정보」는 종류, 상태와 다시 열 조건, 요약, 파일 이름, 「쓴 이」, 「고친 때」입니다. 종류는 노트와 그 형식(Markdown, LaTeX)입니다.
-  - Markdown 노트의 상태는 진행 상태 뒤에 확인함 · 확인 전과 잠김을 보입니다. 개념노트와 같은 칸입니다(12/13). 연필을 켜면 확인을 고르고 잠급니다. 확인한 노트가 링크한 글의 본문이 확인한 날 뒤에 바뀌면 그 아래에 「기댄 글이 바뀜」과 바뀐 글의 이름을 보입니다(12/29, 명세 156). 연필을 켜고 「확인함」을 다시 누르면 확인한 날이 오늘로 바뀌고 태그가 사라집니다.
+  - Markdown 노트의 상태는 진행 상태 뒤에 확인함 · 확인 전과 잠김을 보입니다. 개념노트와 같은 칸입니다(12/13). 연필을 켜면 확인을 고르고 잠급니다. 확인한 노트가 링크한 글의 본문이 확인한 뒤에 바뀌면 그 아래에 「기댄 글이 바뀜」과 바뀐 글의 이름을 보입니다(12/29, 명세 156). 확인한 날 안에 바뀐 글도 보입니다(2027-01-02). 연필을 켜고 「확인함」을 다시 누르면 확인한 날이 오늘로 바뀌고 태그가 사라집니다. 에이전트의 제안을 승인하면 확인한 날은 바뀌지만 태그는 남습니다.
   - 요약은 여러 줄로 200자까지 씁니다. 「- 」는 목록을 만듭니다. 요약이 비어 있으면 앱이 본문의 첫 문단을 옅게 보입니다.
   - 「쓴 이」는 이 파일을 고친 모두이고, 먼저 쓴 이가 앞입니다(12/29, 명세 156). git 기록에서 읽고, 노트를 옮기기 전의 기록도 셉니다. 기록이 없으면 이 줄이 없습니다. 개념노트도 같습니다.
   - 「고친 때」는 이 파일의 마지막 커밋의 날짜와 수정한 사람입니다. 에이전트는 이름으로, 사용자는 「나」로 보입니다. 커밋하지 않은 변경사항이 있으면 「올리기 전 고침 있음」을 보입니다.
@@ -36,7 +36,7 @@ code:
   - 참조한 노트는 개념노트 · 프로젝트 노트 · 작업으로 나눕니다. 줄 앞의 기호와 오른쪽 끝의 글이 상태입니다. 개념노트는 확인함 · 확인 전 · 확인 뒤 고침과 미완성, 노트는 진행 상태, 작업은 작업 목록의 상태입니다. 사용처의 노트에도 같은 상태가 붙습니다(개념노트 · 문헌노트를 쓰는 프로젝트의 노트는 빼고).
   - 연구노트는 `[[이름]]`, 끼워 넣은 블록(`![[노트#…]]`), 상대 경로(`[이름](../다른-노트/note.md)`), 앱 주소(`#/r/…`)를 모두 링크로 셉니다. 사용처도 같습니다. 앱 주소면 다른 프로젝트의 노트와 작업도 참조한 노트에 보입니다. 없는 노트나 작업을 가리키는 주소는 세지 않습니다. 개념노트와 문헌노트는 `[[이름]]`만 셉니다.
   - 본문의 논문 번호 [1]을 누르면 「인용한 논문」이 그 논문을 고른 채 열립니다.
-  - 휴대폰에는 레일이 없으므로 정보 머리줄의 단추로 정보 · 링크 · 인용한 논문을 오갑니다.
+  - 휴대폰에는 레일이 없으므로 머리줄의 단추로 그 문서의 칸(정보 · 링크 · 인용한 논문 · 기록 · 수정 검토)을 오갑니다. 단추는 어느 칸에서나 보입니다.
   - 관련 대화(12/28)는 이 노트를 고친 대화이고, 최근 것이 위입니다. 줄의 오른쪽 끝은 마지막으로 움직인 때이고, 일하는 중이거나 사용자를 기다리면 그 상태입니다. 누르면 노트 옆 오른쪽 사이드바에서 그 대화가 열립니다. 읽기만 한 대화는 보이지 않습니다. 대화에는 거꾸로 관련 노트가 있습니다(「이 대화」 패널의 링크 보기).
   - 형식 2 작업도 같은 「링크」 패널을 씁니다(12/28). 참조한 노트는 작업의 글이 링크나 파일 경로로 가리키는 개념노트와 이 프로젝트의 노트 · 작업, 사용처는 이 작업의 주장이 들어간 노트(줄의 오른쪽 끝은 주장 번호와 노트의 상태), 관련 대화는 이 작업을 맡은 대화입니다.
 - 정보 패널은 값이 있는 줄만 보입니다. 이름은 본문 맨 위에 있으므로 정보 패널에 없습니다.
@@ -84,7 +84,7 @@ code:
 
 <!-- en -->
 - "Basic info" is the kind, the status and the reopen condition, the summary, the file name, "Written by" and "Last changed". The kind is note and its format (Markdown, LaTeX).
-  - For a Markdown note, the status shows Reviewed or Not reviewed, and Locked, after the progress status. These are the same fields as concept notes (12/13). With the pencil on, the user chooses the review status and locks the note. If the body of a text that a reviewed note links to changed after the review day, "Source changed" and the names of the changed texts show below (12/29, spec 156). Clicking "Reviewed" again with the pencil on sets the review day to today and removes the tag.
+  - For a Markdown note, the status shows Reviewed or Not reviewed, and Locked, after the progress status. These are the same fields as concept notes (12/13). With the pencil on, the user chooses the review status and locks the note. If the body of a text that a reviewed note links to changed after the review, "Source changed" and the names of the changed texts show below (12/29, spec 156). A change made on the review day shows too (2027-01-02). Clicking "Reviewed" again with the pencil on sets the review day to today and removes the tag. Approving an agent's suggestion changes the review day but keeps the tag.
   - The summary has several lines and up to 200 characters. "- " makes a list. If the summary is empty, the app shows the first paragraph of the body in faint text.
   - "Written by" is everyone who edited this file, first writer first (12/29, spec 156). The app reads it from the git history, including the history before the note was moved. Without a history the line does not show. Concept notes have it too.
   - "Last changed" is the date and the person of the last commit of this file. An agent shows by its name, and the user shows as "Me". If there are changes that are not committed, it shows "Changes not yet committed".
@@ -96,7 +96,7 @@ code:
   - The notes this note refers to are split into concept notes, project notes and tasks. The symbol before a row and the text at its right end are the status: Reviewed, Not reviewed or Edited after review, and Unfinished, for a concept note; the progress status for a note; the status in the task list for a task. The notes under "Used in" carry the same status (except the notes of projects that use a concept note or a literature note).
   - A project note counts `[[name]]`, an embedded block (`![[note#…]]`), a relative path (`[name](../other-note/note.md)`) and an app address (`#/r/…`) as links. "Used in" counts them the same way. With an app address, notes and tasks of another project also show. An address of a note or task that does not exist is not counted. Concept notes and literature notes count only `[[name]]`.
   - A click on a paper number [1] in the body opens "Cited papers" with that paper selected.
-  - A phone has no rail, so buttons in the Info header switch between Info, Links and Cited papers.
+  - A phone has no rail, so buttons in the panel header switch between the panels of that document (Info, Links, Cited papers, Records, Edit review). The buttons show in every panel.
   - Related conversations (12/28) are the conversations that changed this note, newest first. The right end of a row is when it last moved, or its state while it works or waits for the user. Clicking one opens it in the right sidebar next to the note. Conversations that only read the note do not show. In the other direction, a conversation has its related notes (the links view of the This conversation panel).
   - A format 2 task uses the same "Links" panel (12/28). The notes it refers to are the concept notes, and the notes and tasks of this project, that the task's text points to with a link or a file path. "Used in" is the notes that hold a claim of this task (the right end of a row is the claim ids and the note's status), and the related conversation is the one that holds this task.
 - The Info panel shows only lines that have a value. The name is at the top of the body, so it is not in the Info panel.

@@ -96,7 +96,7 @@ await caseOf('link-down', UP, async (page) => {
 await caseOf('new-screen', UP, async (page) => {
   let running = 'aaaaaaa1'
   await page.route(/\/api\/app\/status/, (route) => route.fulfill({ json: { enabled: true, status: { running, head: running, started: 'aaaaaaa1', branch: 'main', upstream: 'origin/main', behind: 0, blocked: null, incoming: [], resolved: [], prepared: false } } }))
-  const open = async () => { const read = page.waitForResponse(/\/api\/app\/status/); await page.goto(`${phoneUrl}#/projects`); await read; await page.locator('[data-ui="폰 탭 바"]').waitFor(); await page.evaluate(() => { Reflect.set(window, '__old', true) }) }
+  const open = async () => { const read = page.waitForResponse(/\/api\/app\/status/); await page.goto(`${phoneUrl}#/shelves`); await read; await page.locator('[data-ui="폰 탭 바"]').waitFor(); await page.evaluate(() => { Reflect.set(window, '__old', true) }) }
   const back = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   const button = page.locator('[data-ui="새 화면 읽기"]')
   await open()
@@ -108,7 +108,7 @@ await caseOf('new-screen', UP, async (page) => {
   await page.reload()
   await open()
   await page.locator('[data-ui="새로 만들기"]').click()
-  await page.locator('[data-ui="새로 만들기 시트"] .ph-line').first().click()
+  await page.locator('[data-ui="만들 것"][data-ui-item="메모"]').click()
   await page.locator('.ph-memo-text').fill('적던 메모')
   running = 'ccccccc3'
   await back()
@@ -138,11 +138,11 @@ await caseOf('lying-down', FLAT, async (page, context) => {
 
 // 자판은 헤드리스에 없다: 자판만큼 낮아진 화면(안드로이드 크롬 · 사파리 27.3의 resizes-content)으로 본다
 await caseOf('keyboard', UP, async (page) => {
-  await page.goto(`${phoneUrl}#/projects`)
+  await page.goto(`${phoneUrl}#/shelves`)
   await page.locator('[data-ui="폰 탭 바"]').waitFor()
   assert.match(await page.locator('meta[name="viewport"]').getAttribute('content') ?? '', /interactive-widget=resizes-content/)
   await page.locator('[data-ui="새로 만들기"]').click()
-  await page.locator('[data-ui="새로 만들기 시트"] .ph-line').first().click()
+  await page.locator('[data-ui="만들 것"][data-ui-item="메모"]').click()
   const text = page.locator('.ph-memo-text')
   await text.waitFor()
   await page.setViewportSize({ width: 390, height: 508 })

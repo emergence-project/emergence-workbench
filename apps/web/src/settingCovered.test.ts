@@ -31,7 +31,7 @@ const ROWS: Record<string, string[]> = {
   '대화 알림': ['alert-chats'], '피드백 알림': ['alert-feedback'], '소리': ['alert-sound'], '여러 기기로 쓰기': ['multi-device'], '잠자지 않기': ['stay-awake'],
   '만드는 형식 줄': ['makeReport', 'makeTable', 'makeFigure', 'makeSlides'], 'SyncSettings.tsx: row.ui': ['sync-publish', 'sync-pull', 'app-update'], '업데이트 중 작업 유지': ['agent-keeper'], '새 버전으로 바꾸는 간격': ['app-restart'],
   // 화면만 여는 설정
-  '에이전트 계정': ['agent-sign-in'], '상태 알리기 스위치': ['agent-tools'], '이 컴퓨터에서 찾음': ['agent-tools'], '앱 개발 격리': ['app-isolation'], '계정 저장소': ['backup'], '개인 저장소': ['personal-repo'],
+  '에이전트 계정': ['agent-sign-in'], '상태 알리기 스위치': ['agent-tools'], '앱 밖 접속': ['agent-tools'], '이 컴퓨터에서 찾음': ['agent-tools'], '앱 개발 격리': ['app-isolation'], '계정 저장소': ['backup'], '개인 저장소': ['personal-repo'],
   '달력 주소': ['outside-accounts'], '구글 캘린더': ['outside-accounts'], '구글 클라이언트': ['outside-accounts'], '설정 동기화': ['outside-accounts'],
   '노트와 기록 저장 위치': ['data-places'], '논문 PDF 저장 위치': ['data-places'], '클라우드 줄': ['data-places'], '다른 폴더': ['data-places'], '라이브러리 경로': ['data-places'],
   '새 PDF를 저장하는 폴더': ['data-places'], 'PDF를 더 찾는 폴더': ['data-places'], '다른 컴퓨터에서 쓰는 폴더': ['data-places'],
@@ -70,7 +70,7 @@ const SAVES: Record<string, string> = {
   'DELETE /api/phone/links/:x': 'phone', 'DELETE /api/phone/passkeys/:x': 'phone', 'POST /api/phone/passkeys/options': 'phone', 'POST /api/phone/passkeys': 'phone',
   'DELETE /api/phone/server/links/:x': 'phone', 'DELETE /api/phone/server/passkeys/:x': 'phone',
   'POST /api/phone/on': 'phone', 'POST /api/phone/off': 'phone', 'POST /api/app-key/ticket': 'phone', 'POST /api/app-box/on': 'app-isolation', 'PUT /api/app/folders/work': 'work-folder', 'POST /api/backup': 'backup',
-  'POST /api/mcp-servers': 'agent-tools', 'PUT /api/mcp-servers/:x': 'agent-tools', 'DELETE /api/mcp-servers/:x': 'agent-tools', 'POST /api/agent-hooks/install': 'agent-tools', 'POST /api/setup/agents/:x/register': 'agent-tools',
+  'POST /api/mcp-servers': 'agent-tools', 'PUT /api/mcp-servers/:x': 'agent-tools', 'DELETE /api/mcp-servers/:x': 'agent-tools', 'POST /api/agent-hooks/install': 'agent-tools', 'POST /api/setup/agents/:x/register': 'agent-tools', 'PUT /api/setup/outside': 'agent-tools', 'PUT /api/setup/outside/:x': 'agent-tools',
   'PUT /api/setup/git': 'personal-repo', 'POST /api/setup/personal/create': 'personal-repo', 'PUT /api/setup/personal': 'personal-repo', 'PUT /api/setup/library': 'data-places', 'POST /api/setup/library/create': 'data-places',
   'PUT /api/latex-templates/:x': 'documents', 'POST /api/latex-templates': 'documents', 'DELETE /api/latex-templates/:x': 'documents', 'PUT /api/latex-templates-default': 'documents', 'PUT /api/authors': 'documents', 'PUT /api/latex-macros': 'documents', 'POST /api/tex/install': 'documents',
 }

@@ -133,6 +133,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         const user = plan || !!a.mockup || !!a.questions
         ko.push(`「${k.title}」 ${a.mockup ? '시안' : a.questions ? '질문 답' : plan ? '계획 승인' : '허락'} 기다림${user ? ' (사용자)' : crit ? ` (크리티컬: ${crit.ko})` : ''}`)
         lines.push(`waits for ${a.mockup ? 'the user\'s mockup choice' : a.questions ? 'the user\'s answers to its questions' : plan ? 'plan approval' : 'permission'}: ask ${a.id} · ${a.tool} · ${a.summary}`)
+        if (!user && a.summary.endsWith('…')) lines.push(`the card text above is cut: read it in full with chat_read (id "${k.id}") before you answer or tell the user about it`)
         if (plan) lines.push(`plan:\n${cut(a.plan ?? '', REPORT_FULL)}`)
         lines.push(user ? 'only the user answers this card (chat_answer refuses it): tell the user in one "지금 확인할 것" line' : crit ? `critical (${crit.en}): leave it to the user, do not answer it` : 'not critical: answer it yourself with chat_answer, from what the user asked')
       } else if (e.kind === 'review') {
