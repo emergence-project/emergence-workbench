@@ -34,7 +34,7 @@ import { PhoneProjects } from './phone/PhoneProjects'
 import { FeedbackScreen } from './FeedbackPhone'
 import { PhoneManage, SettingsScreen } from './phone/PhoneManage'
 import { PhoneBrowse } from './phone/PhoneBrowse'
-import { PhoneTurns } from './phone/PhoneTurns'
+import { TurnsScreen } from './phone/PhoneTurnPage'
 
 export { PhoneTabs } from './phone/PhoneTabs'
 
@@ -153,7 +153,7 @@ export const GLOBAL_PAGES: {
     badge: () => <AgentRailCount /> },
   // 폰의 첫 화면 내 차례 (10/31 사용자 결정 "안 A · 내 차례 먼저"): 띠 버튼 없이 폰 아래 탭(phone/PhoneTabs.tsx)에서 연다
   { page: 'turns', label: '내 차례', name: t('내 차례', 'Your turn'), aria: t('내 차례', 'Your turn'), tip: t('내 차례 — 모든 프로젝트에서 나를 기다리는 것', 'Your turn: what is waiting for you in every project'), icon: Icon.flag, rail: 'none',
-    render: (p) => <PhoneTurns place={p.route.page === 'turns' ? p.route.place : undefined} old={p.route.page === 'turns' && p.route.old} onSaved={p.onSaved} /> },
+    render: (p) => <TurnsScreen route={p.route.page === 'turns' ? p.route : { page: 'turns' }} onSaved={p.onSaved} /> },
   // 폰의 관리와 둘러보기 (2027-01-02 사용자 승인): 띠 버튼 없이 아래 탭에서 연다
   { page: 'manage', label: '관리', name: t('관리', 'Manage'), aria: t('관리', 'Manage'), tip: t('관리 — 설정과 앱 수정', 'Manage: settings and app fixes'), icon: Icon.settings, rail: 'none',
     render: () => <PhoneManage /> },
