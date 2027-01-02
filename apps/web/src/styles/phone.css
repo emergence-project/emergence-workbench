@@ -188,6 +188,8 @@ button.ph-line:active { background: var(--bg-hover); }
 /* 둘러보기의 프로젝트 줄: 프로젝트 색 띠. 여섯 줄이 이어져도 길지 않게 조금 낮다 (2027-01-02) */
 .ph-line-color { flex: none; width: 4px; height: 22px; border-radius: var(--r-sm); }
 .ph-line:has(> .ph-line-color), [data-ui="둘러보기 프로젝트"] .ph-line, [data-ui="답할 것 모두"] { min-height: 48px; padding-block: var(--sp-1); }
+/* 홈의 답할 것은 제목 한 줄: 긴 물음 셋이 두 줄씩 접히면 최근 프로젝트가 첫 화면 밖으로 밀린다 */
+[data-ui="홈의 답할 것"] .ph-line-text > b { -webkit-line-clamp: 1; }
 /* 폰의 「내 차례」 (phone/PhoneTurnPage.tsx): 보기 단추 아래에 곳 고르기와 「모두 승인」, 확인할 것은 줄 끝에 「승인」 */
 .ph-turns.ph-turn-page:has(> .ph-lines) { padding-top: var(--sp-3); }
 .ph-turn-pick { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }

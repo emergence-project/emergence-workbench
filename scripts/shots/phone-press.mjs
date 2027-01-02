@@ -121,12 +121,16 @@ await test('home-turns', async () => {
   // 예제의 프로젝트는 둘이라 하나를 더 보인다
   const more = async (route) => { const res = await route.fetch(), body = await res.json(); return route.fulfill({ response: res, json: { ...body, researches: [{ ...body.researches[0], id: 'shot-more', title: '셋째 프로젝트' }, ...body.researches] } }) }
   await page.route(`${base.origin}/api/researches`, more)
+  await page.route(`${base.origin}/api/researches/shot-more/**`, async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace('shot-more', listed.researches[1].id) }) }))
   await open('#/')
   const projects = page.locator('[data-ui="홈의 프로젝트 줄"]')
   await page.locator('[data-ui="홈의 답할 것 줄"]').nth(2).waitFor()
   await projects.nth(2).waitFor()
   const tabs = await ui('폰 탭', 'home').boundingBox()
   assert.deepEqual([await page.locator('[data-ui="홈의 답할 것 줄"]').count(), await projects.count()], [3, 3])
+  // 제목이 길어도 줄마다 한 줄이다 (글꼴이 넓은 기기에서 두 줄씩 접혀 프로젝트가 밀렸다)
+  const heights = await page.locator('[data-ui="홈의 답할 것 줄"]').evaluateAll((all) => all.map((x) => x.getBoundingClientRect().height))
+  assert(heights.every((h) => h < 66), `A row is taller than one title line: ${heights}`)
   const last = await projects.last().boundingBox()
   assert(last && tabs && last.y + last.height <= tabs.y, `The projects do not fit: ${JSON.stringify([last, tabs])}`)
   await page.screenshot({ path: `${out}/home-turns.png` })
@@ -138,8 +142,10 @@ await test('home-turns', async () => {
   await page.waitForFunction((want) => document.querySelector('[data-ui="홈의 프로젝트 줄"]')?.getAttribute('data-ui-item') === want, id)
   await ui('홈의 최근 프로젝트').locator('[data-ui="폰 모두 보기"]').tap()
   await hashIs('#/projects')
-  await page.unroute(`${base.origin}/api/researches`, more)
 })
+// 사례가 도중에 실패해도 다음 사례에 꾸민 목록이 남지 않게
+await page.unroute(`${base.origin}/api/researches`)
+await page.unroute(`${base.origin}/api/researches/shot-more/**`)
 await test('turn-page', async () => {
   // 승인만 남은 작업 둘. 승인은 서버에 쓰지 않고 목록에서만 뺀다
   const done = new Set(), tasks = new RegExp(`/api/researches/${rid}/tasks$`), judge = new RegExp(`/api/researches/${rid}/tasks/shot-[ab]/judge$`)
