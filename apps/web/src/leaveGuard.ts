@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { askConfirm } from './askText'
-import { failedSavers } from './autosave'
+import { failedSavers, retryFailedSaves } from './autosave'
 import { draftsInMemory } from './autosaveDraft'
 import { t } from './i18n'
 import { go, href, parseRoute, registerRouteGuard, useRoute, type Route } from './router'
@@ -17,7 +17,7 @@ export function keepsEditors(from: Route, to: Route): boolean {
 
 /** 저장에 실패한 글을 한 번 더 저장해 보고, 그래도 남으면 떠날지 묻는다 */
 export async function mayLeave(): Promise<boolean> {
-  const retry = Promise.all(failedSavers().filter((a) => a.state === 'error').map((a) => a.flush()))
+  const retry = retryFailedSaves()
   await Promise.race([retry, new Promise((r) => setTimeout(r, RETRY_MS))])
   const left = failedSavers()
   if (!left.length) return true

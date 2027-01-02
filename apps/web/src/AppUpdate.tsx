@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { req, type AppStatus, type WorkbenchEvent } from './api'
 import { json } from './api/http'
 import type { NewRelease } from '@rw/core/contract/app'
-import { anyPending, failedSavers } from './autosave'
+import { anyPending, retryFailedSaves } from './autosave'
 import { anyUnsent } from './unsent'
 import { flash } from './flash'
 import { go } from './router'
@@ -134,7 +134,7 @@ async function waitForRestart(old: AppStatus): Promise<boolean> {
       const s = await (await req('/api/app/status')).json()
       if (s.status && appliedSince(old, s.status)) {
         // 꺼져 있던 동안 저장하지 못한 글을 먼저 저장한다. 그래도 남으면(충돌 등) 새로 읽지 않는다 (12/30)
-        await Promise.all(failedSavers().filter((a) => a.state === 'error').map((a) => a.flush()))
+        await retryFailedSaves()
         if (holdsWork()) { set({ phase: 'idle', message: null }); applyStatus(s) } else location.reload()
         return true
       }
