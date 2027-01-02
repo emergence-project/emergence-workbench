@@ -11,6 +11,8 @@ import { Button, IconButton } from './parts/Button'
 import type { PillComment } from './parts/PillBar'
 import { Popover } from './parts/Popover'
 import { ComposeBox } from './parts/Conversation'
+import { DockHead } from './phone/DockHead'
+import { usePhone } from './phoneLayout'
 import { COMMENTS_MAX, commentMessage, nextN, readKept, watchKept, writeKept, type CommentFile, type Spot, type ViewComment } from './viewSpots'
 
 /** 댓글을 받는 곳. name = 「대화 이름」 또는 「새 대화」 */
@@ -24,10 +26,12 @@ export interface ViewComments {
   read: boolean
   on: boolean; kept: ViewComment[]; full: boolean; note: string; busy: boolean; to: CommentTo
   /** 열린 댓글 칸. spot이 없으면 전체에 대한 말 */
-  open: { at: Anchor; spot?: Spot } | null
+  open: { at: Anchor; spot?: Spot; /** 고른 글 (폰의 아래 칸 첫 줄) */ quote?: string } | null
   pill: PillComment
   setNote(v: string): void
-  place(spot: Spot, at: Anchor): void
+  place(spot: Spot, at: Anchor, quote?: string): void
+  /** 한 곳을 고르지 않고 칸만 연다: 모은 댓글을 보고 보낸다 (폰의 ⋯) */
+  show(at: Anchor): void
   keep(): void; send(): Promise<void>; drop(n: number): void; close(): void
   /** 댓글을 끈다 (편집으로 바꾸거나 다른 판을 볼 때) */
   off(): void
@@ -68,7 +72,8 @@ export function useViewComments({ keep: key, into, file, to, whole = false }: { 
       on, count: collected.length, onToggle: toggle,
       tip: on ? t('댓글 끄기', 'Stop asking') : whole ? t('에이전트에게 말하기', 'Tell the agent') : file.read ? t('한 곳을 골라 에이전트에게 묻기', 'Pick a place and ask the agent') : t('고칠 곳을 골라 에이전트에게 말하기', 'Pick a place and tell the agent'),
     },
-    place: (spot, at) => setOpen({ spot, at }),
+    place: (spot, at, quote) => setOpen({ spot, at, quote }),
+    show: (at) => setOpen({ at }),
     off: () => { setOn(false); close() },
     keep: () => { const add = typed(); if (!add.length || full) return; if (into) into.add(add[0]!); else save([...kept, ...add]); setNote(''); close() },
     drop: (n) => save(kept.filter((c) => c.n !== n)),
@@ -89,11 +94,13 @@ export function useViewComments({ keep: key, into, file, to, whole = false }: { 
 
 /** 고른 곳 옆에 뜨는 댓글 칸. 모아 둔 댓글이 있으면 위에 보이고 함께 보낸다 */
 export function CommentBox({ c }: { c: ViewComments }) {
+  const phone = usePhone()
   if (!c.open) return null
   const n = c.kept.length + (c.note.trim() ? 1 : 0)
   const label = c.open.spot ? t('고른 곳에 댓글', 'Ask about this place') : t('전체에 댓글', 'Ask about the whole file')
   return (
-    <Popover key={`${c.open.at.left},${c.open.at.top}`} anchor={c.open.at} align="start" follow onClose={c.close} className="view-comment" role="dialog" aria-label={label} data-ui="댓글 칸">
+    <Popover key={`${c.open.at.left},${c.open.at.top}`} anchor={c.open.at} align="start" follow dock onClose={c.close} className="view-comment" role="dialog" aria-label={label} data-ui="댓글 칸">
+      {phone && <DockHead label={t('댓글', 'Ask')} quote={c.open.quote} onClose={c.close} />}
       {c.kept.length > 0 && <ul className="view-comment-list" data-ui="모은 댓글">
         {c.kept.map((k) => <li key={k.n}><b>{circled(k.n)}</b><span title={k.spot?.where}>{k.note}</span>
           <IconButton sm muted aria-label={t(`${circled(k.n)} 댓글 제거`, `Remove ${circled(k.n)}`)} onClick={() => c.drop(k.n)}>{Icon.x}</IconButton></li>)}

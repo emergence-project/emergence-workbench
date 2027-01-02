@@ -1,0 +1,50 @@
+/* 폰에서 논문 읽기 (2027-01-02 사용자 승인 시안 phone-pdf-menu B): 쪽이 화면 폭을 다 쓰고, 고른 글의 메뉴와 적는 칸은 화면 맨 아래에 선다 */
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+  /* ---------- 아래 칸: 고른 글 메뉴(RecordMenus.tsx)와 적는 칸(parts/Popover.tsx dock). 아래 탭을 덮는다 ---------- */
+  .record-menu.docked, .menu.popover.docked {
+    position: fixed; top: auto; left: 0; right: 0; bottom: 0; display: block; width: auto; max-width: none; max-height: calc(100dvh - var(--kb, 0px) - var(--kb-top, 0px) - 56px); overflow-y: auto; box-sizing: border-box;
+    padding: 0 var(--sp-3) calc(var(--safe-b) + var(--sp-2)); color: var(--text); background: var(--bg-side);
+    border: 0; border-top: 1px solid var(--line-strong); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow);
+  }
+  .menu.popover.docked { display: flex; bottom: var(--kb, 0px); }
+  [data-keyboard] .menu.popover.docked { padding-bottom: var(--sp-2); }
+  .dock-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); color: var(--text-2); }
+  .dock-head > b { flex: none; color: var(--text); font-weight: var(--fw-title); }
+  .dock-head > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :is(.record-menu, .menu.view-comment).docked .dock-head > button { flex: none; width: 44px; height: 44px; margin-right: calc(-1 * var(--sp-2)); padding: 0; color: var(--text); }
+  .dock-row { display: flex; align-items: center; min-height: 66px; }
+  .dock-row .record-colors { gap: 10px; padding: 0 var(--sp-3) 0 2px; margin-right: var(--sp-1); border-right: 1px solid var(--line-strong); }
+  .dock-row .record-colors .record-swatch { position: relative; width: 26px; height: 26px; }
+  .dock-row .record-colors .record-swatch::after { content: ''; position: absolute; inset: -10px -5px; }
+  .dock-row :is(.record-separator, .record-menu-sep) { display: none; }
+  .record-menu.docked .dock-row button:not(.record-swatch) { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; height: 60px; padding: 0 2px; font-size: var(--fs-xs); }
+  .dock-row button > .ico svg { width: 22px; height: 22px; }
+
+  /* ---------- 읽는 화면 ---------- */
+  .pdf-shell.reading > .pdf-area { padding: 0; gap: var(--sp-2); touch-action: pan-x pan-y; -webkit-touch-callout: none; }
+  .pdf-shell.reading .pdf-page { box-shadow: none; cursor: auto; }
+  /* 여백이 없으니 쪽 밖에 걸치던 기록 표시를 쪽 안에 둔다 */
+  .pdf-shell.reading .pdf-pin { right: 6px; }
+  /* 영역을 끄는 동안 지나는 글이 골라지지 않게 */
+  .pdf-shell.reading.picking > .pdf-area { touch-action: none; user-select: none; -webkit-user-select: none; }
+  .pdf-area-pick { position: absolute; z-index: 5; box-sizing: border-box; border: 2px solid var(--pick-line); border-radius: 3px; box-shadow: 0 0 0 200vmax var(--scrim); }
+  .pdf-area-grip { position: absolute; left: -22px; top: -22px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; touch-action: none; }
+  .pdf-area-grip.end { left: auto; top: auto; right: -22px; bottom: -22px; }
+  .pdf-area-grip::before { content: ''; width: 16px; height: 16px; box-sizing: border-box; border: 3px solid var(--pick-line); border-radius: 50%; background: var(--paper); }
+
+  .pdf-page-pill { position: absolute; left: 50%; bottom: var(--sp-3); z-index: 6; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 var(--sp-3) 0 10px; transform: translateX(-50%); border: 1px solid var(--line-strong); border-radius: var(--r-pill); color: var(--text); background: var(--bg); font: inherit; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; transition: opacity .25s; }
+  .pdf-page-pill::after { content: ''; position: absolute; inset: -7px; }
+  .pdf-page-pill.still { opacity: .55; }
+  .pdf-page-pill svg { width: 16px; height: 16px; color: var(--text-2); stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+  .pdf-page-go { display: flex; align-items: center; gap: var(--sp-2); min-height: 52px; }
+  .pdf-page-go > input[type="range"] { flex: 1; min-width: 0; height: 44px; accent-color: var(--text); }
+  .pdf-page-go > input:not([type="range"]) { width: 52px; height: 44px; margin-left: auto; text-align: center; color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+  .pdf-page-toc { min-height: 50px; justify-content: space-between; }
+  .pdf-page-toc.on { background: var(--bg-hover); font-weight: var(--fw-strong); }
+  .pdf-page-toc > :last-child { flex: none; font-variant-numeric: tabular-nums; }
+
+  .pdf-shell.reading > .pdf-find { top: var(--sp-2); left: var(--sp-2); right: var(--sp-2); }
+  .pdf-shell.reading > .pdf-find input { flex: 1; width: auto; min-width: 0; height: 40px; font-size: var(--fs-md); }
+  .pdf-shell.reading > .pdf-find button { width: 40px; height: 40px; }
+  .pdf-shell.reading > .pdf-back { bottom: calc(var(--sp-3) + 44px); height: 40px; }
+}

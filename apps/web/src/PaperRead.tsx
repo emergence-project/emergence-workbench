@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react'
 import { papersApi, type PaperPeek } from './api'
 import { t } from './i18n'
 import { InfoOrAgent } from './AgentSide'
-import { PaperOutLinks } from './PdfElsewhere'
+import { outItems, PaperOutLinks } from './PdfElsewhere'
+import { usePhone } from './phoneLayout'
+import { BarAct } from './phone/BarAct'
+import { useScreenBar } from './phone/screen'
 import { PdfView } from './PdfView'
 import { carryPdfPlace } from './pdfPlace'
 import { PAPERS_CHANGED } from './papersChanged'
@@ -56,18 +59,21 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
   }
   // 넣기 전에는 기록을 둘 곳이 없다: 도구를 옅게 보이고 까닭은 가리킬 때 (12/28 피드백)
   const addFirst = t('추가하면 기록 · 댓글을 씁니다', 'Add it to use Record and Ask')
+  const phone = usePhone(), out = { eprint: arxiv, doi: peek?.doi ?? (/^10\./.test(id) ? id : undefined) }
+  useScreenBar(phone ? { title, items: outItems(out) } : null)
+  const addButton = <Button primary sm disabled={busy} onClick={() => void add()}>{busy ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
   return (
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="넣기 전 논문">
       <section className="pane">
-        <PaneHead ui="머리줄">
+        {phone ? <BarAct>{addButton}</BarAct> : <PaneHead ui="머리줄">
           <span className="crumb"><TextButton onClick={() => go({ page: 'shelf' })}>{t('논문', 'Papers')}</TextButton> › <b title={title}>{title}</b></span>
           <span className="sp" />
           <span className="muted">{t('라이브러리에 없음', 'Not in the library')}</span>
-          <PaperOutLinks eprint={arxiv} doi={peek?.doi ?? (/^10\./.test(id) ? id : undefined)} />
-          <Button primary sm disabled={busy} onClick={() => void add()}>{busy ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
-        </PaneHead>
+          <PaperOutLinks {...out} />
+          {addButton}
+        </PaneHead>}
         {arxiv
-          ? <PdfView url={papersApi.peekPdfUrl(arxiv)} highlight={NO_BOXES} onPick={() => undefined} remember={`read:${arxiv}`} sideToc={`read:${arxiv}`}
+          ? <PdfView reader={{ find: 'more' }} url={papersApi.peekPdfUrl(arxiv)} highlight={NO_BOXES} onPick={() => undefined} remember={`read:${arxiv}`} sideToc={`read:${arxiv}`}
             askOff={addFirst} tools={() => <>
               <PillOff ui="형광펜 단추" name={t('하이라이트', 'Highlight')} tip={addFirst}><span className="ico">{Icon.highlight}</span> <span className="pdf-tool-label">{t('하이라이트', 'Highlight')}</span></PillOff>
               <PillOff ui="코멘트 단추" name={t('기록', 'Record')} tip={addFirst}><span className="ico">{Icon.comment}</span> <span className="pdf-tool-label">{t('기록', 'Record')}</span></PillOff>

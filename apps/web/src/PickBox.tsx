@@ -12,6 +12,8 @@ import { Icon } from './icons'
 import { ComposeBox } from './parts/Conversation'
 import { PopButton } from './parts/PopButton'
 import { Popover } from './parts/Popover'
+import { DockHead } from './phone/DockHead'
+import { usePhone } from './phoneLayout'
 import { paintPicked, type Place } from './pickedRange'
 import { usePickChat } from './pickChat'
 import { RecordComposer } from './RecordComposer'
@@ -19,12 +21,15 @@ import type { RecordDraft } from './RecordContext'
 import { recordDrafts } from './recordDrafts'
 
 /** 고른 글로 할 수 있는 것. 작업물과 프로젝트 밖의 대화는 첨부만, 이미 칠한 글은 기록만, 앱 문서의 고칠 수 있는 글은 수정 · 의견 · 첨부 (12/27, 명세 177) */
-export function PickActions({ disabled, onEdit, onSay, onAttach, onRecord }: { disabled?: boolean; onEdit?(): void; onSay?(): void; onAttach?(button: Element): void; onRecord?(button: Element): void }) {
+export function PickActions({ disabled, onEdit, onSay, onAsk, onAttach, onRecord }: { disabled?: boolean; onEdit?(): void; onSay?(): void; /** 폰의 PDF: 그 자리에 적어 에이전트에게 바로 보내거나 모은다 (맥은 막대의 「댓글」을 켠다) */ onAsk?(button: Element): void; onAttach?(button: Element): void; onRecord?(button: Element): void }) {
+  // 폰에서는 「댓글」과 나란히 서므로 「기록」의 그림을 다르게 둔다
+  const phone = usePhone()
   return <>
+    {onAsk && <button type="button" data-ui="댓글 달기" disabled={disabled} onClick={(e) => onAsk(e.currentTarget)}><span className="ico">{Icon.comment}</span> {t('댓글', 'Ask')}</button>}
     {onEdit && <button type="button" data-ui="고른 글 수정" disabled={disabled} title={t('이 칸을 여기서 고칩니다', 'Edit this part here')} onClick={onEdit}><span className="ico">{Icon.pencil}</span> {t('수정', 'Edit')}</button>}
     {onSay && <button type="button" data-ui="고른 글에 의견" disabled={disabled} title={t('이 글 바로 아래에 의견이나 질문을 적습니다. 보내지는 않습니다', 'Write a comment or question right below this text. Nothing is sent yet')} onClick={onSay}><span className="ico">{Icon.comment}</span> {t('의견', 'Comment')}</button>}
     {onAttach && <button type="button" data-ui="대화에 첨부" disabled={disabled} title={t('할 말을 적어 에이전트 대화의 입력란에 붙입니다. 보내지는 않습니다', 'Write a note and attach it to an agent conversation. Nothing is sent yet')} onClick={(e) => onAttach(e.currentTarget)}><span className="ico">{Icon.spark}</span> {t('대화에 첨부', 'Attach to chat')}</button>}
-    {onRecord && <button type="button" data-ui="기록 남기기" disabled={disabled} title={t('할 일 · 메모 · 질문으로 남깁니다. @로 에이전트를 부릅니다', 'Keep it as a to-do, memo or question. @ calls an agent')} onClick={(e) => onRecord(e.currentTarget)}><span className="ico">{Icon.comment}</span> {t('기록', 'Record')}</button>}
+    {onRecord && <button type="button" data-ui="기록 남기기" disabled={disabled} title={t('할 일 · 메모 · 질문으로 남깁니다. @로 에이전트를 부릅니다', 'Keep it as a to-do, memo or question. @ calls an agent')} onClick={(e) => onRecord(e.currentTarget)}><span className="ico">{phone ? Icon.memo : Icon.comment}</span> {t('기록', 'Record')}</button>}
   </>
 }
 
@@ -35,7 +40,8 @@ function PickPopover({ place, label, onClose, children }: { place: Place; label:
     paintPicked(range ?? null)
     return () => paintPicked(null)
   }, [range])
-  return <Popover anchor={at} align="start" follow onClose={onClose} className="view-comment pick-box" role="dialog" aria-label={label} data-ui="고른 글 칸">{children}</Popover>
+  const phone = usePhone()
+  return <Popover anchor={at} align="start" follow dock onClose={onClose} className="view-comment pick-box" role="dialog" aria-label={label} data-ui="고른 글 칸">{phone && <DockHead label={label} onClose={onClose} />}{children}</Popover>
 }
 
 /** 첨부 하나: 고른 글과 그 글에 적은 말 */

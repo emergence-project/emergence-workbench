@@ -84,11 +84,12 @@ export function useScreenBar(bar: ScreenBar | null): void {
   latest.current = bar
   const key = bar && shown ? JSON.stringify([bar.title, bar.talk?.doc.file, bar.talk?.doc.title, rows(bar).map((x) => [x.label, !!x.disabled, !!x.checked, x.select?.value])]) : ''
   useEffect(() => {
-    if (!key) return
-    bars.set(id, () => latest.current ?? {})
+    // 줄의 이름만 바뀌면 제자리에 둔다: 지웠다 다시 넣으면 ⋯의 차례가 뒤바뀐다
+    if (key) bars.set(id, () => latest.current ?? {})
+    else if (!bars.delete(id)) return
     emit()
-    return () => { bars.delete(id); emit() }
   }, [id, key])
+  useEffect(() => () => { if (bars.delete(id)) emit() }, [id])
 }
 
 /** 머리줄의 이름과 ⋯ 사이 자리: 안쪽 화면이 가장 자주 쓰는 일 하나(중앙의 「작업 현황」, 명세의 「맡기기」)를 여기에 그린다 (phone/BarAct.tsx). 머리줄이 없으면(맥 폭 · 탭의 첫 화면) null */

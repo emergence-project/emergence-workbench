@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { menuPlace, type Anchor, type MenuPlace } from '../menuPlace'
+import { usePhoneBack } from '../phoneBack'
+import { usePhone } from '../phoneLayout'
 import { useDismiss } from '../useDismiss'
 
 /** 메뉴가 들어갈 창 크기. 폰에서는 넘친 메뉴가 innerWidth를 넓히니 문서 폭으로 잰다 (tipPlace.ts와 같이) */
@@ -55,7 +57,7 @@ const Nested = createContext<((by: 1 | -1) => void) | null>(null)
  * 바깥 누르기 · Esc로 닫고, 기준이 움직이면(목록이 구르면) 어긋나니 닫는다.
  * anchor: 기준 요소(버튼 · 입력란을 감싼 것) 또는 누른 자리 같은 상자. 바깥 누르기에서 기준 요소는 안쪽으로 친다(다시 누르면 토글).
  */
-export function Popover({ anchor, onClose, align = 'end', up = false, side = 'below', follow = false, escape = true, matchWidth = false, className, style, ...rest }: Omit<ComponentProps<'div'>, 'ref'> & {
+export function Popover({ anchor, onClose, align = 'end', up = false, side = 'below', follow = false, escape = true, matchWidth = false, dock = false, className, style, ...rest }: Omit<ComponentProps<'div'>, 'ref'> & {
   anchor: RefObject<Element | null> | Anchor; onClose(): void
   /** 기준의 어느 끝에 맞출지: end(오른쪽 끝, 처음 값) · start(왼쪽 끝) */
   align?: 'start' | 'end'
@@ -69,7 +71,11 @@ export function Popover({ anchor, onClose, align = 'end', up = false, side = 'be
   escape?: boolean
   /** 기준과 같은 폭 이상 (입력란 아래 자동 완성) */
   matchWidth?: boolean
+  /** 폰에서는 기준 옆 대신 화면 맨 아래(자판이 뜨면 자판 위)에 선다: 고른 글에 적는 칸 (2027-01-02 사용자 승인). 뒤로 가기로 닫힌다 */
+  dock?: boolean
 }) {
+  const docked = usePhone() && dock
+  usePhoneBack(onClose, { on: docked })
   const el = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState<MenuPlace | null>(null)
   const anchorRef = useRef<Element | null>(null)
@@ -115,5 +121,5 @@ export function Popover({ anchor, onClose, align = 'end', up = false, side = 'be
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const base = matchWidth ? boxOf(anchor) : null
-  return createPortal(<Nested.Provider value={count}><div {...rest} ref={el} className={`menu popover${className ? ` ${className}` : ''}`} style={{ ...style, ...(base && { minWidth: base.right - base.left }), ...placeStyle(at) }} /></Nested.Provider>, document.body)
+  return createPortal(<Nested.Provider value={count}><div {...rest} ref={el} className={`menu popover${docked ? ' docked' : ''}${className ? ` ${className}` : ''}`} style={{ ...style, ...(base && { minWidth: base.right - base.left }), ...(!docked && placeStyle(at)) }} /></Nested.Provider>, document.body)
 }

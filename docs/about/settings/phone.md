@@ -33,7 +33,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - 앱으로 돌아왔을 때 컴퓨터의 앱이 새 버전이면 새 화면을 바로 읽습니다. 적던 글이 있거나 이미 쓰는 중이면 읽지 않고, 탭의 첫 화면 머리줄에 「새로 고침」을 보입니다(12/29).
 - 자판이 올라오면 화면이 그만큼 줄고 아래 탭이 접혀, 입력란과 저장 단추가 자판 위에 있습니다. 화면을 줄일 줄 모르는 브라우저(iOS 27.3 전의 사파리)에서는 앱이 자판의 높이를 재어 시트 · 창 · 입력란을 그 위로 올리고, 창은 남은 높이에 맞춰 줄입니다.
 - 머리줄은 두 가지입니다. 탭의 첫 화면은 큰 이름 · 검색 · ＋이고, 안쪽 화면은 뒤로 · 이름 · ⋯입니다. **＋**는 대화 · 작업 · 메모 · 할 일 · 질문 · 노트 · 새 프로젝트를 만들고, **⋯**에는 그 화면의 일이 있습니다. ⋯의 맨 아래에는 어느 화면에나 찾기 · 목록 · 메모 남기기가 있습니다(2027-01-02).
-  - **노트 · 개념노트 · 논문 · 공부 주제의 ⋯** 맨 위는 「에이전트와 대화」입니다. 그 글을 붙여 새 대화를 엽니다. 그 아래에 절 목차, 기다리는 제안의 수, 자세한 내용이 있습니다. 노트의 이름도 여기서 고칩니다.
+  - **노트 · 개념노트 · 논문 · 공부 주제의 ⋯** 맨 위는 「에이전트와 대화」입니다. 그 글을 붙여 새 대화를 엽니다. 그 아래에 절 목차, 기다리는 제안의 수, 그 글에 하는 일, 자세한 내용이 있습니다. 노트의 이름도 여기서 고칩니다.
   - **프로젝트의 ⋯**에는 「만들기」(대화 · 작업 · 노트 · 주제 · 할 일 · 질문)와 「이 프로젝트」(프로젝트 홈 · 정보와 현황 · 작업물과 원고와 참고 자료 · 규칙과 운영 · 저장소와 변경사항 · 지운 노트)가 있습니다. 주제의 ⋯에서는 노트를 만들고 지정하고, 주제를 고치고, 노트를 정렬합니다. 작업 목록의 ⋯에서는 작업을 거릅니다.
   - 안쪽 화면의 머리줄은 한 줄이고 이름은 왼쪽입니다. 이름과 ⋯ 사이에는 그 화면에서 가장 자주 쓰는 일 하나만 둡니다(중앙의 「작업 현황」, 명세의 「맡기기」. 2027-01-02).
   - 글의 상태는 그 아래 옅은 한 줄입니다(「쓰임 · 3/5」, 「진행 중 · 완료 조건 2/4」). 머리줄의 이름은 본문에서 되풀이하지 않습니다. 잘린 이름은 ⋯를 누르면 시트의 머리에 다 보입니다.
@@ -131,7 +131,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - When the user comes back to the app and the computer's app is a new version, the phone loads the new screen at once. If there is unsent text or the user is already using the app, it does not reload and shows "Reload" in the header of each tab's first screen (12/29).
 - When the keyboard opens, the screen shrinks by its height and the bottom tabs fold, so the input and the save button stay above it. In browsers that cannot shrink the screen (Safari before iOS 27.3), the app measures the keyboard and lifts sheets, dialogs and inputs above it, and shrinks dialogs to the height that is left.
 - There are two kinds of top bar. A tab's first screen has a large name, search and ＋; an inner screen has back, its name and ⋯. **＋** makes a conversation, task, memo, to-do, question, note or new project, and **⋯** holds what that screen can do. At the bottom of every ⋯ are Search, List and Write a memo (2027-01-02).
-  - **⋯ on a note, concept note, paper or study topic** starts with "Talk with an agent", which opens a new conversation with that document attached. Below it are the sections, the number of waiting suggestions and the details. A note is also renamed here.
+  - **⋯ on a note, concept note, paper or study topic** starts with "Talk with an agent", which opens a new conversation with that document attached. Below it are the sections, the number of waiting suggestions, the actions of that document and the details. A note is also renamed here.
   - **⋯ on a project** has "Create" (conversation, task, note, topic, to-do, question) and "This project" (project home, info and status, outputs with manuscript and references, rules and operations, repository and changes, deleted notes). ⋯ on a topic makes and assigns notes, edits the topic and sorts its notes. ⋯ on the task list filters tasks.
   - An inner screen has one top bar, with its name at the left. Between the name and ⋯ there is only the one action used most on that screen ("Work status" in Central, "Give" on a spec. 2027-01-02).
   - The state of a doc is one faint line below it ("Used · 3/5", "In progress · Conditions 2/4"). The name in the top bar is not repeated in the body. A name that is cut off shows in full at the top of the ⋯ sheet.

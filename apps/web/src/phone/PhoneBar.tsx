@@ -82,14 +82,13 @@ export function PhoneBar({ route, crumbs, heading, doc, left, onLeft, right, onR
     ...(about ? [{ label: t('에이전트와 대화', 'Talk with an agent'), ui: '이 글로 대화', lead: Icon.sparkList, desc: t('이것을 붙여 새 대화를 엽니다', 'Opens a new conversation with this attached'), onClick: () => setOpen('talk') }] : []),
     ...(sections.length > 1 ? [{ label: t('절 목차', 'Sections'), ui: '폰 절 목차', lead: Icon.menu, onClick: () => setOpen('toc') }] : []),
     ...(about && waiting > 0 ? [{ label: t(`기다리는 제안 ${waiting}`, `Suggestions waiting: ${waiting}`), ui: '폰 기다리는 제안', lead: Icon.review, onClick: () => openRight('review') }] : []),
-    ...details,
   ]
   const common: MoreItem[] = [
     { label: t('찾기', 'Search'), ui: '폰 찾기', lead: Icon.search, desc: t('모든 프로젝트와 라이브러리', 'All projects and the library'), onClick: onSearch },
     ...(left ? [{ label: t('목록', 'List'), ui: '사이드바 켜고 끄기', lead: Icon.list, onClick: onLeft }] : []),
     { label: t('메모 남기기', 'Write a memo'), ui: '메모 남기기', lead: Icon.memo, onClick: () => setOpen('memo') },
   ]
-  const groups = about ? moreGroups(own, common, { name: about.name, rows: docRows }) : moreGroups(own, [...docRows, ...common])
+  const groups = about ? moreGroups([...own, ...details], common, { name: about.name, rows: docRows }) : moreGroups(own, [...docRows, ...details, ...common])
   return <>
     <header className={`titlebar ph-bar${root ? ' is-root' : ''}`} data-ui="제목줄">
       {!root && <IconButton data-ui="뒤로" aria-label={t('뒤로', 'Back')} onClick={() => goBack(route)}>{Icon.back}</IconButton>}

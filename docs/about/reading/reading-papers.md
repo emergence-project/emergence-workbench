@@ -15,6 +15,9 @@ summary:
 code:
   - apps/web/src/PdfView.tsx
   - apps/web/src/PdfNavPanels.tsx
+  - apps/web/src/pdfTouch.ts
+  - apps/web/src/phone/PdfPages.tsx
+  - apps/web/src/phone/PickedArea.tsx
   - apps/web/src/pdfNav.ts
   - apps/web/src/pdfPlace.ts
   - apps/web/src/PaperRead.tsx
@@ -35,6 +38,10 @@ code:
 - 사용자가 인용, 식, 그림 번호의 링크를 누르면 앱이 그 자리로 갑니다. 「돌아가기」는 앞에서 보던 자리로 갑니다.
 - 사용자가 논문을 다시 열면 앱이 마지막에 읽던 쪽과 비율로 엽니다. 이 브라우저가 쪽과 비율을 기억합니다. 라이브러리에 넣기 전의 논문도 같고, 「＋ 추가」를 누르면 읽던 쪽에서 이어집니다(12/28).
 - 라이브러리에 넣기 전의 논문은 PDF 머리줄의 「댓글」, 「하이라이트」, 「기록」을 비활성으로 보입니다(12/28). 마우스를 올리면 「추가하면 기록 · 댓글을 씁니다」가 나타납니다.
+- 폰에서는 머리줄 하나 아래에 PDF의 쪽이 화면 폭을 다 씁니다(2027-01-02). 노트, 원고, 참고 자료의 PDF도 같습니다.
+  - 머리줄에는 이름, 찾기, ⋯가 있습니다. ⋯에는 모은 댓글, 「논문 전체에 기록」, 「arXiv에서 열기」, 「출판사에서 열기」가 있습니다. 원고의 「컴파일」과 참고 자료의 「새 창」도 여기 있습니다. 넣기 전 논문은 머리줄에 「＋ 추가」를 두고 찾기를 ⋯에 둡니다.
+  - 쪽 번호는 아래 가운데에 떠 있습니다. 넘기는 동안 뚜렷하고, 멈추면 옅어집니다. 누르면 쪽으로 가기와 목차가 열립니다.
+  - 두 손가락으로 벌리면 PDF만 커집니다. 두 번 누르면 폭에 맞추고, 이미 맞으면 그 자리를 두 배로 키웁니다.
 - 정보 패널은 초록, 기본정보, 서지, 연결을 보입니다. 앱은 값이 없는 줄을 숨깁니다.
   - 초록은 여섯 줄까지 보이고 「더 보기」로 폅니다. 앱은 사용자가 논문을 고른 채 0.5초가 지나면 그 논문의 arXiv 번호나 DOI를 arXiv나 Crossref로 보내 초록을 받습니다. 앱은 초록을 파일로 저장하지 않습니다. 초록이 없으면 이 절을 숨깁니다.
   - 논문 목록에서는 초록 아래의 「본문 보기」가 PDF를 엽니다. PDF가 없고 arXiv 번호가 있으면 「받아서 보기」가 PDF를 받고 바로 엽니다. 둘 다 없으면 버튼이 없습니다.
@@ -78,6 +85,10 @@ code:
   - 까닭: 안내가 정보 패널 맨 아래에만 있어 기능이 사라진 것처럼 보였다. 머리줄이나 정보 패널에 글을 늘 두는 것보다 이 방식이 낫다(사용자).
   - 다시 볼 때: 넣기 전 논문에서도 기록 · 댓글을 쓰게 할 때.
   - 출처: 피드백 12/28 21:15
+- **폰에서는 PDF의 도구 막대와 둘째 머리줄을 없애고 쪽이 화면 폭을 다 쓴다. 도구는 ⋯와 쪽 번호에, 고른 것에 할 일은 화면 맨 아래의 칸에 둔다(사용자 승인).** (2027-01-02)
+  - 까닭: 막대와 머리줄 셋이 좁은 화면의 윗부분을 차지했고, 고른 글 메뉴는 오른쪽이 잘렸다. 버린 안: 고른 곳 옆에 뜨는 카드(읽던 글을 가리고, 안드로이드의 복사 메뉴와 겹칠 수 있다).
+  - 다시 볼 때: 고른 곳과 아래 칸이 멀어 불편하다는 말이 나올 때.
+  - 출처: 2027-01-02 사용자 결정(시안 phone-pdf-menu의 B)
 
 <!-- en -->
 - When the user opens a paper, the app shows the PDF and the right sidebar. The right sidebar shows the info, the records and the agent conversation.
@@ -88,6 +99,10 @@ code:
 - Click the link of a citation, an equation or a figure number to go to that place. "Back" returns the user to the place where they were.
 - When the user opens a paper again, the app opens it at the last page and ratio. This browser remembers them. This is the same for a paper that is not in the library yet, and "＋ Add" continues at the page the user was reading (12/28).
 - A paper that is not in the library yet shows "Ask", "Highlight" and "Record" as disabled in the header row of the PDF (12/28). Point at one to see "Add it to use Record and Ask".
+- On a phone, the pages of the PDF use the full width of the screen under one header row (2027-01-02). The PDFs of notes, manuscripts and reference materials look the same.
+  - The header row holds the name, find and ⋯. The ⋯ has the collected asks, "Record on the whole paper", "Open on arXiv" and "Open at the publisher". "Compile" of a manuscript and "New window" of a reference are there too. A paper that is not in the library yet has "＋ Add" in the header row and find in ⋯.
+  - The page number floats at the bottom center. It is clear while the user scrolls and pale when the page is still. Tap it to go to a page or to open the contents.
+  - A pinch enlarges only the PDF. A double tap fits the page to the width, or doubles the size at that place when it already fits.
 - The Info panel shows Abstract, Basic info, Citation and Connections. The app hides lines that have no value.
   - The abstract shows up to six lines, and "Show more" opens the rest. When a paper stays selected for half a second, the app sends its arXiv number or DOI to arXiv or Crossref to get the abstract. The app does not save the abstract to a file. When there is no abstract, the app hides this section.
   - In the list of papers, "Read paper" under the abstract opens the PDF. When there is no PDF but there is an arXiv number, "Download and read" downloads the PDF and opens it. When there is neither, there is no button.
@@ -131,3 +146,7 @@ code:
   - Why: the hint was only at the bottom of the Info panel, so the features looked as if they were gone. This is better than a text that always shows in the header row or the Info panel (user).
   - Revisit when: Record and Ask become usable for a paper that is not added yet.
   - Source: feedback 12/28 21:15
+- **On a phone, the PDF has no tool bar and no second header row, and its pages use the full width. The tools are in ⋯ and the page number, and the actions for a selection are in a panel at the bottom of the screen (approved by the user).** (2027-01-02)
+  - Why: the bar and three header rows took the top of a narrow screen, and the selection menu was cut on the right. Rejected: a card beside the selection (it covers the text being read and can overlap the copy menu of Android).
+  - Revisit when: someone finds the panel too far from the selection.
+  - Source: user decision 2027-01-02 (mockup phone-pdf-menu, B)

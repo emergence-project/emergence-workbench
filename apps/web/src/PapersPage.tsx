@@ -24,7 +24,7 @@ import { colOf, COMPACT, PaperTable, readWidths, sortPapers, TABLE, type ColId, 
 import { t, HERE } from './i18n'
 import { NoLibraryActions } from './LibraryLink'
 import { CHANGED, announce, PaperSide, PaperInfoPane } from './PaperInfo'
-import { PaperOutLinks } from './PdfElsewhere'
+import { outItems, PaperOutLinks } from './PdfElsewhere'
 import { openRight, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
@@ -309,16 +309,17 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
   const target = libraryPaperTarget(paper.key, `논문 ${paper.title}`), to = useSideCommentTo(LIBRARY_RID, ANYWHERE)
   // 사이드바를 접어 두어도 오른쪽 레일에 「기록」이 보인다 (개념노트와 같게). 펴 있으면 사이드바가 알린다
   useRightSlotsOwner(rightOpen ? null : PAPER_SLOTS)
-  useScreenBar(usePhone() ? { talk: { rid: LIBRARY_RID, name: t('이 논문', 'This paper'), doc: { kind: 'paper', file: paper.key, title: titleText(paper.title) } } } : null)
+  const phone = usePhone()
+  useScreenBar(phone ? { title: titleText(paper.title), items: outItems(paper), talk: { rid: LIBRARY_RID, name: t('이 논문', 'This paper'), doc: { kind: 'paper', file: paper.key, title: titleText(paper.title) } } } : null)
   return (
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="논문 열기">
       <section className="pane">
-        <PaneHead ui="머리줄">
+        {!phone && <PaneHead ui="머리줄">
           <span className="crumb"><TextButton onClick={() => go({ page: 'shelf' })}>{t('논문', 'Papers')}</TextButton> › <b title={titleText(paper.title)}><PaperTitle title={paper.title} /></b></span>
           <span className="sp" />
           <span className="muted">{paper.pdf.where === 'none' ? t('PDF 없음', 'No PDF') : paper.pdf.where === 'cloud' ?t('클라우드 (여는 동안 받아 옵니다)', 'Cloud (downloads while opening)') : t(`${HERE.ko}에 있음`, `On ${HERE.en}`)}</span>
           <PaperOutLinks eprint={paper.eprint} doi={paper.doi} />
-        </PaneHead>
+        </PaneHead>}
         <CommentablePdf rid={LIBRARY_RID} target={target} url={paper.pdf.where === 'none' ? null : papersApi.pdfUrl(paper.key)} empty={<PaperNoPdf paper={paper} onSaved={onSaved} onFetched={announce} />} file={{ ref: paper.key, name: paper.title, paper: true, read: true }} to={to} highlight={NO_BOXES} onPick={() => undefined} remember={paper.key} sideToc={`paper:${paper.key}`} />
       </section>
       {/* 오른쪽 사이드바 (11/24, 11/29): 상단바 단추로 여닫고, 오른쪽 레일로 정보 · 기록 · 에이전트를 오간다 */}
