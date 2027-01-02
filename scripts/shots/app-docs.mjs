@@ -204,6 +204,9 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
   const approvedOf = (/** @type {string | null} */ p) => (screen.includes('-approved-changes') && p?.endsWith('/12-split-list.md') ? files[p].replace(/\((그림|picture)\)/g, en ? '(test)' : '(시험)') : null)
   // 이름에 -draft-link가 들면 10은 main에 없고 열린 PR에만 있는 초안이다
   const draft = screen.includes('-draft-link') ? '.agents/specs/10-one-counter.md' : null
+  // 뒤에 -wait가 더 붙으면 이 컴퓨터의 대화가 쓰고 아직 견주지 않은 초안이다
+  const own = screen.includes('-draft-link-wait')
+  if (draft && own) files[draft] = files[draft].replace(/^견줌:.*\n/m, '')
   const at = url.pathname.replace(/^\/api\/app-docs\/?/, '')
   if (at === 'tree') return admin ? { json: { commit: 'a'.repeat(40), files: [...paths, ...others].sort() } } : { status: 404, json: { error: 'none' } }
   if (at === 'reach') return { json: { agents: 5, files: 7, names: ['.agents/rules/development.md', '.agents/rules/management.md', '.agents/specs/README.md', 'CLAUDE.md', 'docs/about/agents/agent-guides.md', 'docs/about/settings/app-docs.md', 'README.md'] } }
@@ -257,7 +260,7 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
   if (!admin) return { json: { source: 'bundle', admin, commit: null, fetchedAt: null, locks: null, docs: [], drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null }, editable: false, writes: [], checks: [] } }
   return { json: {
     source: 'main', admin, commit: 'a'.repeat(40), fetchedAt: AT, locks: LOCKS, docs: docs.filter((d) => d.path !== draft),
-    drafts: [...docs.filter((d) => d.path === draft).map((d) => ({ path: d.path, title: d.spec?.title ?? d.path, trusted: true, updated: AT, spec: d.spec, risk: d.risk, sources: [{ id: 'pr:47', kind: 'pr', name: 'sample/one-counter', pr: 47, url: 'https://github.com/example/example/pull/47' }] })), { path: '.agents/specs/13-outside.md', title: en ? 'A change from another account' : '다른 계정이 연 고침', trusted: false, updated: AT, spec: null, risk: [], sources: [{ id: 'pr:42', kind: 'pr', name: 'sample/outside', pr: 42, url: 'https://github.com/example/example/pull/42' }] }],
+    drafts: [...docs.filter((d) => d.path === draft).map((d) => ({ path: d.path, title: d.spec?.title ?? d.path, trusted: true, updated: AT, spec: d.spec, risk: d.risk, sources: [...(own ? [{ id: 'chat:sample-chat', kind: 'chat', name: 'sample-chat', pr: null, url: null }] : []), { id: 'pr:47', kind: 'pr', name: 'sample/one-counter', pr: 47, url: 'https://github.com/example/example/pull/47' }] })), { path: '.agents/specs/13-outside.md', title: en ? 'A change from another account' : '다른 계정이 연 고침', trusted: false, updated: AT, spec: null, risk: [], sources: [{ id: 'pr:42', kind: 'pr', name: 'sample/outside', pr: 42, url: 'https://github.com/example/example/pull/42' }] }],
     todo: { mine: todos.mine.map(({ id, title }) => ({ id, title })), asks: todoAsks(todos).map(({ id, title, todo }) => ({ id, title, todo })) },
     prs: { at: AT, error: /** @type {string | null} */ (null) },
     editable: true, ...writesOf(screen, files, en),
