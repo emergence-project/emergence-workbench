@@ -102,7 +102,7 @@ describe('지금 하는 일', () => {
   })
 
   it('줄 선 대화는 무엇을 기다리는지 적는다 (12/26)', () => {
-    expect(boardKid(chat('k', { state: 'queued' }), { central: true, why: 'cpu' }).now).toBe('CPU에 여유가 생기면 시작합니다')
+    expect(boardKid(chat('k', { state: 'queued' }), { central: true, why: 'cpu' }).now).toBe('막 시작한 대화의 몫까지 CPU에 여유가 생기면 시작합니다')
     expect(now({ state: 'queued' }).now).toBe('자리가 나면 시작합니다')
     // 업데이트 기다림: 화면 입력란(AgentChats.tsx)과 같은 말
     expect(boardKid(chat('k', { state: 'queued' }), { central: true, why: 'restart' }).now).toBe('업데이트 기다림이 끝나면 시작합니다')

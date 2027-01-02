@@ -3,7 +3,7 @@ import { type AskMeta } from './agentAskRestore.js'
 import crypto from 'node:crypto'
 import type { AskAnswer, CentralOpenBody, Chat, ChatMode, ChatRow, ImageIn } from '@rw/core/contract/agentChats'
 import type { ChatChecks } from '@rw/core/contract/agentCi'
-import type { Room } from './appMemory.js'
+import type { Fresh, Room } from './appMemory.js'
 import type { AppWork, Snap } from './appWorktree.js'
 import type { AgentSettings, FormField } from '@rw/core'
 import type { AccountBook } from './claudeAccounts.js'
@@ -213,7 +213,7 @@ export interface AgentChatsDeps extends OtherRunners {
   /** 지금 동시에 돌 수 있는 수 (실제 앱은 여유가 있으면 안전 상한, 없으면 지금 도는 수: 저절로 맡는 일이 줄만 늘리지 않게) */
   limit: number
   /** 그 안에서 하나 더 시작해도 되는가, 아니면 그 까닭 (메모리 · CPU, appMemory.ts chatRoom. live = 일하는 수, fresh = 그 가운데 막 시작한 수). 없으면 limit까지 */
-  room?: (live: number, fresh: number) => Room
+  room?: (live: number, fresh: Fresh) => Room
   /** 프로젝트의 저장소와 이름. appRoot = 도는 앱의 저장소 폴더 (중앙 대화에만, 앱 저장소가 있는 컴퓨터에서만: 판정이 그 폴더를 바꾸는 git 을 막는다) */
   project: (rid: string) => { repo: string; title: string; appRoot?: string; state?: import('@rw/core/contract/research').ProjectState }
   /** 그 프로젝트의 새 대화가 시작하는 값 (명세 171). 정하지 않았으면 undefined */

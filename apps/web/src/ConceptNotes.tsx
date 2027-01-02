@@ -456,7 +456,7 @@ export function ConceptNoteView({ id, study, info, rid, project, side = 'inline'
         saveAction: edit.saveAction(discardAndReload),
         view: edit.view, onView: edit.setView,
         onEdit: () => void startEdit(), editDisabled: busy || tools.busy || save === 'conflict', onDone: () => void finish(),
-        menu: [reloadMenuItem(discardAndReload), toStudy, ...tools.menu, phone && tools.doc && renameMenuItem(m.title, renameTo, busy || tools.busy || tools.doc.locked)],
+        menu: [reloadMenuItem(discardAndReload), toStudy, ...tools.menu, phone && tools.doc && renameMenuItem(m.title, edit.renameSaved(renameTo), busy || tools.busy || tools.doc.locked)],
       }}>
       {tools.dialog}
       {studying && <NewTopicDialog concept={{ id, title: m.title }} onClose={() => setStudying(false)} onDone={(book) => { setStudying(false); studyChanged(); onSaved(t('주제를 추가했습니다', 'Added the topic')); go({ page: 'study', book }) }} />}
@@ -464,7 +464,7 @@ export function ConceptNoteView({ id, study, info, rid, project, side = 'inline'
         <div className={`cn-layout${side === 'inline' && rightOpen ? ' with-side' : ''}`}>
         {/* 고른 글 하이라이트 · 기록은 읽기와 고치기 모두에서 (기록은 라이브러리 .workbench/comments/concept-<id>.md, 10/18) */}
         {!editing && pickedFor(history, `${LIBRARY_RID}/${conceptFile(id)}`).length ? <div className="page-body cn-body"><NoteHistoryBody rid={LIBRARY_RID} file={conceptFile(id)} options={options} asset={conceptsApi.assetUrl} ownTitle={m.title} /></div>
-          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor sharedPictures initial={initial} options={readOptions} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} summary at={at} replace={replace} editView={edit.view}
+          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor sharedPictures initial={initial} options={readOptions} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} summary at={at} replace={replace} editView={edit.view} keys
             onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div ref={bodyEl} className="page-body cn-body">
           <header className="cn-head">
           <ConceptTitle note={note} disabled={busy || tools.busy} rename={renameTo} />

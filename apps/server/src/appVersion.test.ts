@@ -65,6 +65,15 @@ describe('도는 앱의 버전', () => {
     // 기다리던 대화가 막 끝나 0개면 「0개를 기다림」이 아니라 곧 다시 시작한다고 적는다
     expect(versionLine({ ...base, prepared: true, waiting: { chats: 0, since: '2026-11-29T01:00:00.000Z' } })).toContain('restarts into it shortly')
     expect(versionLine({ ...base, waiting: { chats: 0, since: '2026-11-29T01:00:00.000Z' } })).not.toContain('waited for 0')
+    // 미루는 까닭이 있으면 「곧」이 아니라 까닭과 때를 적는다. 준비된 것이 없거나 대화를 기다리는 중이면 적지 않는다 (2027-01-02 피드백)
+    const gap = { kind: 'gap' as const, until: new Date(2027, 0, 2, 14, 35).getTime() }
+    const held = versionLine({ ...base, prepared: true }, [gap, { kind: 'terminal' }])
+    expect(held).toContain('A newer build is ready, but the restart is put off: while the app is in use or agents work, it restarts only after 2027-01-02 14:35')
+    expect(held).toContain('a command is running in the app terminal')
+    expect(held).not.toContain('shortly')
+    expect(versionLine({ ...base, prepared: true }, [{ kind: 'idle' }])).toContain('no set time')
+    expect(versionLine(base, [gap])).toBe(versionLine(base))
+    expect(versionLine({ ...base, prepared: true, waiting: { chats: 2, since: '2026-11-29T01:00:00.000Z' } }, [gap])).not.toContain('put off')
     // 앱 폴더가 main이 아닌 브랜치에 있으면 그 브랜치의 받는 곳 이름으로 적는다
     expect(versionLine({ ...base, upstream: 'origin/release/next', work: { commit: '9a8b7c6', behind: 2, ahead: 0 } })).toBe(`${VERSION_MARK} Running app = 1a2b3c4 (#7), 1 commit behind release/next (5d6e7f8); your work copy = 9a8b7c6 (2 behind release/next). The screens and the server API you can reach are the running app, not your work copy.`)
     // 작업 사본이 도는 앱과 같은 커밋이면 헷갈릴 것이 없다
@@ -86,6 +95,7 @@ describe('도는 앱의 버전', () => {
     expect(notYet).toContain('Merged PR #12 by squash (abcdef0). Merged, but NOT in the running app yet')
     expect(notYet).toContain('Running app = 1a2b3c4 (#11)')
     expect(notYet).toContain('app_version')
+    expect(notYet).toContain('can put off that start for hours')
     expect(mergedNote({ number: 12, sha: 'abcdef0123456', inApp: true })).toBe('Merged PR #12 by squash (abcdef0). The running app already includes it.')
   })
 })

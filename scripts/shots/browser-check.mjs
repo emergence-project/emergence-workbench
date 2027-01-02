@@ -47,6 +47,7 @@
 //   - phone-talk.mjs: 폰의 대화 화면에 아래 탭이 없고, 입력란이 쉬면 한 줄이고, 작업 현황 시트가 화면 안에서 열리고 닫히는지 (2027-01-02)
 //   - phone-back.mjs: 폰에서 검색 · 덮는 목록 · 창을 연 채 뒤로 가면 그것만 닫히고, 그다음 뒤로가 헛돌지 않는지 (2027-01-02)
 //   - phone-press.mjs: 폰에서 긴 질문 카드의 단추 줄이 보이고, 입력란의 단추가 44px로 눌리고, 손가락으로 고른 글에 기록 메뉴가 뜨는지 (2027-01-02)
+//   - phone-note.mjs: 폰에서 노트 본문을 「수정」으로 고치고, 저절로 저장되고, 자판 위의 글쇠 줄이 듣고, 뒤로 가면 저장하고 읽기로 돌아가고, 다른 곳에서 바뀐 노트를 덮어쓰지 않는지 (2027-01-02)
 //   - phone-top.mjs: 폰의 안쪽 화면에 머리줄과 ⋯가 하나뿐이고 단추가 44px인지, 열린 탭 시트, 작업 현황의 「물어보기」 · 「대화 열기」가 눌리고 칩 · 커서 · 뒤로 가기가 맞는지 (2027-01-02)
 //   - phone-unlock.mjs: 폰을 앱 비밀번호와 지문(크롬의 가상 인증기)으로 열고, 지문을 등록하고, 설정에서 그 폰만 끊는지 (명세 187). 서버는 스스로 켠다
 //   실패한 사례는 그 순간의 그림을 shots/<검사 이름>/<사례>.png에 남긴다. 사례 하나만: RW_TEST_CASE=<사례 이름>.
@@ -105,7 +106,7 @@ async function check(sample, env, names) {
 }
 
 // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
-const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'screen-quiz', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'no-webgl', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'study-quiz', 'study-solve', 'merge-editor', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'phone-keyboard', 'phone-talk', 'phone-top', 'phone-back', 'phone-press', 'task-doc-check', 'library-places', 'verification-check'])
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'screen-quiz', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'no-webgl', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'study-quiz', 'study-solve', 'merge-editor', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'phone-keyboard', 'phone-talk', 'phone-top', 'phone-back', 'phone-press', 'phone-note', 'task-doc-check', 'library-places', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 // 폰의 이름으로 들어온 요청을 받는 예제
