@@ -86,6 +86,23 @@ await test('search-pick-leaves-nothing', async () => {
   await back()
   await plain(home)
 })
+await test('reload-is-not-cancelled', async () => {
+  // 쪽을 새로 읽기 시작한 뒤 창이 닫혀도 뒤로 가지 않는다: 가면 새로 읽기가 취소된다 (phone-unlock의 disconnect)
+  await start('#/register')
+  await page.getByRole('dialog').first().waitFor()
+  await held()
+  const backs = await page.evaluate(async () => {
+    let n = 0
+    history.back = () => { n++ }
+    window.dispatchEvent(new Event('beforeunload'))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await new Promise((r) => { setTimeout(r, 300) })
+    return n
+  })
+  assert.equal(await page.getByRole('dialog').count(), 0, 'The window did not close')
+  assert.equal(backs, 0, 'It went back while the page was reloading')
+})
 await context.close().catch(() => {})
 await browser.close()
 await api.dispose()

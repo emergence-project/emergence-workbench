@@ -19,11 +19,13 @@ let spot = ''
 let timer = 0
 /** 자리를 거두는 중: 뒤로 가기는 나중에 끝난다. 그 사이에 또 거두면 앞 화면까지 가 버린다 */
 let leaving = false
+/** 쪽이 떠나는 중(새로 읽기 · 다른 주소): 그때 뒤로 가면 떠나던 것이 취소된다. 연결을 끊은 폰이 잠기지 않았다 */
+let unloading = false
 /** 한 박자 뒤에 이력을 맞춘다: 닫힘과 열림이 이어질 때, 개발 모드(StrictMode)가 떼었다 다시 붙일 때 */
 const settle = () => {
   window.clearTimeout(timer)
   timer = window.setTimeout(() => {
-    if (leaving) return
+    if (leaving || unloading) return
     if (layers.length && !atSpot()) { spot = location.href; history.pushState({ ...history.state, sheet: true }, '') }
     else if (!layers.length && atSpot()) { leaving = true; history.back() }
   })
@@ -47,7 +49,12 @@ export function usePhoneBack(onClose: () => void, { on = true, always = false }:
   useEffect(() => {
     if (!on || (!always && !phoneNow())) return
     const layer: Layer = { close: () => close.current(), always }
-    if (!listening) { listening = true; window.addEventListener('popstate', onPop) }
+    if (!listening) {
+      listening = true
+      window.addEventListener('popstate', onPop)
+      window.addEventListener('beforeunload', () => { unloading = true })
+    }
+    unloading = false // 새로 뜨는 것이 있으면 떠나지 않은 것이다
     layers.push(layer)
     settle()
     return () => { layers.splice(layers.indexOf(layer), 1); settle() }
