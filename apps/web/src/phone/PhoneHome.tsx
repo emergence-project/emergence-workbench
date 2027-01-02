@@ -7,35 +7,52 @@ import { t } from '../i18n'
 import { Icon } from '../icons'
 import { memoTitle } from '../memoTitle'
 import { noticeKindName, useNoticeSeen, useNotices } from '../NoticeBell'
+import { useProjectIssues } from '../projectIssues'
 import { qk } from '../queries'
 import { go } from '../router'
 import { useMemos } from '../useMemos'
 import { focusTodo } from '../workRecords'
 import { PhoneGroup, PhoneLine } from './lines'
 import { PhoneAsks, useOpenAsks } from './PhoneAsks'
-import { PhoneTurns } from './PhoneTurns'
+import { HomeTurns } from './PhoneTurnPage'
+import { ProjectLine } from './ProjectLine'
+import { readRecentProjects, recentProjects } from './recentProjects'
 import { isAppNotice } from './turns'
 
-/** 홈에 바로 보일 답할 것 줄의 수. 나머지는 「모두 n ›」 */
-const TURNS = 6
+/** 홈에 바로 보일 줄의 수: 답할 것과 프로젝트가 함께 첫 화면에 든다 (2027-01-02 사용자 승인 시안 phone-home-turns) */
+const TURNS = 3
+const PROJECTS = 3
 const MEMOS = 3
 const NEWS = 5
 
 /**
- * 폰의 홈 (12/26 사용자 승인): 답할 것 · 오늘 · 메모 · 소식. 예전의 「차례」 탭과 알림 종을 여기 하나로 합쳤다.
+ * 폰의 홈 (12/26 사용자 승인): 최근 답할 것 · 최근 프로젝트 · 오늘 · 메모 · 소식. 예전의 「차례」 탭과 알림 종을 여기 하나로 합쳤다.
  * 허락 카드가 열린 동안만 그 대화가 맨 위에 선다 (2027-01-02 사용자 승인, PhoneAsks.tsx). 나머지는
- * 모두 연구 · 지식 · 공부 · 프로젝트의 것이다. 피드백 · 앱 문서 · 새 버전 같은 앱의 일은 관리 탭에, 프로젝트 목록은 둘러보기 탭에 있다 (2027-01-02 사용자 승인).
+ * 모두 연구 · 지식 · 공부 · 프로젝트의 것이다. 피드백 · 앱 문서 · 새 버전 같은 앱의 일은 관리 탭에, 프로젝트 전체 목록은 둘러보기 탭에 있다 (2027-01-02 사용자 승인).
  */
 export function PhoneHome({ onSaved }: { onSaved(m: string): void }) {
   const asks = useOpenAsks()
   return (
     <main className="stage full ph-turns ph-home" data-ui="폰 홈">
       <PhoneAsks asks={asks} />
-      <PhoneTurns scope="research" max={TURNS} above={asks.map((c) => c.id)} onSaved={onSaved} />
+      <HomeTurns max={TURNS} above={asks.map((c) => c.id)} onSaved={onSaved} />
+      <Projects />
       <Today />
       <Memos />
       <News />
     </main>
+  )
+}
+
+/** 이 폰에서 최근에 연 프로젝트 몇 개와 그 답할 것의 수. 나머지는 「모두 n ›」이 여는 전체 목록에 */
+function Projects() {
+  const list = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
+  const { counts } = useProjectIssues(list ?? null), shown = (list ?? []).filter((r) => r.available)
+  if (!shown.length) return null
+  return (
+    <PhoneGroup title={t('최근 프로젝트', 'Recent projects')} ui="홈의 최근 프로젝트" act={{ label: t(`모두 ${shown.length}`, `All ${shown.length}`), onClick: () => go({ page: 'projects' }) }}>
+      {recentProjects(shown, readRecentProjects(), PROJECTS).map((r) => <ProjectLine key={r.id} ui="홈의 프로젝트 줄" r={r} n={counts[r.id] ?? 0} />)}
+    </PhoneGroup>
   )
 }
 

@@ -24,6 +24,7 @@ import type { Crumb } from '../TopBar'
 import { PhoneLine } from './lines'
 import { MakeSheet } from './MakeSheet'
 import { moreGroups } from './moreGroups'
+import { pushRecentProject } from './recentProjects'
 import { goBack, isRoot, routeProject, setBarSlot, tabOf, useScreenBarNow, type TabKey } from './screen'
 import { afterSheet } from '../phoneBack'
 import { Sheet } from './Sheet'
@@ -66,6 +67,9 @@ export function PhoneBar({ route, crumbs, heading, doc, left, onLeft, right, onR
   // 다른 화면으로 가면 시트를 닫는다
   const at = JSON.stringify(route)
   useEffect(() => setOpen(null), [at])
+  // 홈의 「최근 프로젝트」 (2027-01-02): 프로젝트의 화면을 연 것을 이 폰에 적는다
+  const project = routeProject(route)
+  useEffect(() => { if (project) pushRecentProject(project) }, [project])
   const heads = heading || root ? { role: 'heading', 'aria-level': 1 } as const : {}
   const search = <IconButton data-ui="검색 버튼" aria-label={t('검색 — 모든 프로젝트와 라이브러리', 'Search all projects and the library')} onClick={onSearch}>{Icon.search}</IconButton>
   // 고르기 상자(작업물의 판 · 화면비)는 시트에서 고를 것마다 한 줄로

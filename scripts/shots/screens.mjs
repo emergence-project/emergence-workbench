@@ -1152,7 +1152,9 @@ export const PHONE_SCREENS = [
   ['phone-account-sync-problem', '#/account', '메모 동기화하기'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
   ['phone-turns', '#/turns', '내 차례'],
-  ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"][data-kind="ask"]:not(:has(.ph-chat-name)) .kcard-text'],
+  // 예제에는 승인만 남은 작업이 없어 빈 보기다. 줄과 「승인」은 phone-press.mjs의 turn-page가 본다
+  ['phone-turns-confirm', '#/turns?confirm=1', '내 차례 보기'],
+  ['phone-sheet', '#/turns?old=1', '답 시트', '[data-ui="내 차례 줄"][data-ui-item^="rec:"]'],
   ['phone-projects', '#/projects', '폰 프로젝트 카드'],
   ['phone-topics', '#/projects/{rid}', '폰 주제'],
   ['phone-topic-notes', '#/projects/{rid}/t/kempe', '폰 노트'],

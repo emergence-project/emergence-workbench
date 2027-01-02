@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, conceptsApi, papersApi } from '../api'
 import { readOpened } from '../conceptRecent'
-import { countBadge, projectColor } from '../format'
 import { t } from '../i18n'
 import { Icon } from '../icons'
 import { dayOf, lastSubject, mergeRecent } from '../knowledgeRecent'
@@ -12,6 +11,7 @@ import { go, type Route } from '../router'
 import { useStudyBooks } from '../studyData'
 import { dayName, nowIndex, topicsOf } from '../studyModel'
 import { PhoneGroup, PhoneLine } from './lines'
+import { ProjectLine } from './ProjectLine'
 
 const RECENT = 4
 /** 바로 보일 공부 주제의 수. 나머지는 「모두 n ›」 */
@@ -47,14 +47,10 @@ function Projects() {
   const issues = useProjectIssues(list ?? null)
   const shown = (list ?? []).filter((r) => r.available), active = shown.filter((r) => r.state === 'active'), rest = shown.length - active.length
   if (!list) return null
-  if (!shown.length) return <p className="ph-none">{t('프로젝트가 없습니다. 컴퓨터에서 프로젝트를 등록하면 여기에 보입니다.', 'No projects. Register one on a computer and it shows up here.')}</p>
+  if (!shown.length) return <p className="ph-none">{t('프로젝트가 없습니다. 위의 ＋ › 새 프로젝트로 등록하면 여기에 보입니다.', 'No projects. Register one with ＋ › New project above and it shows up here.')}</p>
   return (
     <PhoneGroup title={t('프로젝트', 'Projects')} ui="둘러보기 프로젝트">
-      {active.map((r) => {
-        const n = issues.counts[r.id] ?? 0
-        return <PhoneLine key={r.id} ui="둘러보기 프로젝트 줄" item={r.id} color={projectColor(r.id, r.color)} title={r.title} onClick={() => go({ page: 'projects', project: r.id })}
-          end={n ? <span {...countBadge(n)} aria-label={t(`내 차례 ${n}`, `${n} for you`)} /> : undefined} />
-      })}
+      {active.map((r) => <ProjectLine key={r.id} ui="둘러보기 프로젝트 줄" r={r} n={issues.counts[r.id] ?? 0} />)}
       {rest > 0 && <PhoneLine ui="멈춘 프로젝트 줄" title={<span className="muted">{t(`멈춘 · 끝난 프로젝트 ${rest}`, `Paused and done: ${rest}`)}</span>} onClick={() => go({ page: 'projects' })} />}
     </PhoneGroup>
   )
