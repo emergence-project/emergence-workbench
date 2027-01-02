@@ -1175,6 +1175,7 @@ export const PHONE_SCREENS = [
   ['phone-chats-asks', '#/agent', '폰 허락을 기다림'],
   ['phone-central-board', '#/agent', '작업 현황 허락 답하기', ['[data-ui="폰 탭"][data-ui-item="central"]', '[data-ui="작업 현황 버튼"]']],
   ['phone-chat', '#/agent/{done}', '지시 보내기'],
+  ['phone-composer-model', '#/agent/{done}', '모델 고르기 항목', ['[data-ui="에이전트 입력란"] textarea', '[data-ui="모델 고르기"]']],
   ['phone-answer', '#/agent/{done}', '에이전트 답'],
   ['phone-chat-find', '#/agent/chats', '대화 찾기'],
   ['phone-agent-handed', '#/agent/{done}', '대화에 보낸 말'],

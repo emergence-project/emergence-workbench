@@ -41,7 +41,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - 작업 보고서의 의견 보내기 · 승인은 아래에 고정된 단추입니다.
 - **대화 화면**의 머리줄은 한 줄입니다: 뒤로 · 이름 · 「작업 현황」(중앙 대화, 주황 수는 내 차례) · ⋯. 나머지 일과 대화의 도구는 ⋯에 있습니다(2027-01-02).
   - 대화 안에는 아래 탭이 없고, 뒤로 가기로 나옵니다. 다른 화면의 아래 탭은 내려 읽는 동안 숨고, 조금 올리면 다시 보입니다.
-  - 입력란은 쉬는 동안 한 줄(＋ · 글 · 보내기)입니다. 글 칸을 누르면 커지며 모델 등의 단추가 보이고, 비운 채 바깥을 누르면 한 줄로 돌아갑니다.
+  - 입력란은 쉬는 동안 한 줄(＋ · 글 · 보내기)입니다. 글 칸을 누르면 커지고, 비운 채 바깥을 누르면 한 줄로 돌아갑니다. 커진 입력란의 단추는 ＋ · 모델 · 보내기입니다. 모델 단추에는 지금 권한의 아이콘도 보이고, 누르면 **모델과 권한** 시트에서 권한 · 모델 · 노력 · 계정을 고릅니다. ＋는 **추가** 시트를 열고, 화면 고르기도 거기에 있습니다(2027-01-02).
   - 「작업 현황」은 아래에서 올라오는 시트입니다. 허락 카드가 맨 위이고 그 자리에서 답합니다. 나머지는 이름이 붙은 상자로 나뉩니다. 거절할 이유를 적는 중이면 바깥을 눌러도 닫히지 않습니다.
 - **허락을 기다림**은 허락 카드가 열린 동안만 홈과 대화 탭의 맨 위에 보입니다. 앱 고치기 대화의 합치기 카드도 여기에 있고, 줄을 누르면 그 대화가 열립니다. 홈 탭의 수에는 앱의 일이 더해지지 않습니다(2027-01-02).
 - **홈**은 「허락을 기다림」 말고는 연구 · 지식 · 공부 · 프로젝트의 것만 모읍니다. 위에서부터 최근 답할 것(짧은 줄 셋. 나를 기다리며 멈춘 대화가 먼저이고 나머지는 새것부터)과 「모두 보기」 줄, 최근 프로젝트(이 폰에서 최근에 연 셋과 답할 것 수, 그리고 「모두 n」. 연 것이 모자라면 진행 중인 것으로 채움, 2027-01-02), 오늘(오늘 · 내일의 일정과 마감, 지난 마감), 메모, 소식입니다. 일정을 누르면 달력의 그날이 열리고, 「메모와 달력」 줄은 늘 있습니다(2027-01-02). 소식은 다섯까지 보이고 나머지는 눌러 펴며, 읽으면 빠집니다.
@@ -139,7 +139,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - Send comment and Approve on a task report are buttons fixed at the bottom.
 - **A conversation** has one top bar: back, its name, "Work status" (in the Central conversation; the orange count is your turn) and ⋯. Everything else, with the conversation's tools, is in ⋯ (2027-01-02).
   - There are no bottom tabs inside a conversation; going back leaves it. On other screens the tabs hide while the user reads down and come back when they scroll up a little.
-  - The input is one line at rest (＋ · text · send). Tapping the text makes it larger and shows the model and other buttons; tapping outside while it is empty makes it one line again.
+  - The input is one line at rest (＋ · text · send). Tapping the text makes it larger; tapping outside while it is empty makes it one line again. The larger input has ＋, model and send. The model button also shows the icon of the current permission, and opens the **Model and permissions** sheet to pick the permission, model, effort and account. ＋ opens the **Add** sheet, where Pick on screen is too (2027-01-02).
   - "Work status" is a sheet from the bottom. Permission cards come first and are answered there; the rest is split into named boxes. While the user is typing why they decline, tapping outside does not close it.
 - **Waiting for permission** shows at the top of Home and the Chats tab only while a permission card is open. Merge cards of app-fix conversations are here too, and a row opens that conversation. App work is not added to the count on the Home tab (2027-01-02).
 - Apart from "Waiting for permission", **Home** gathers only research, knowledge, study and projects. From the top: what to answer lately (three short rows: conversations stopped waiting for the user first, then the newest) with a "See all" row, recent projects (the three opened last on this phone with their counts to answer, and "All n"; active projects fill in when fewer were opened, 2027-01-02), today (events and deadlines of today and tomorrow, and overdue ones), memos and news. Tapping an event opens that day in the calendar, and the "Memos and calendar" row is always there (2027-01-02). Up to five news items show, the rest unfold with a tap, and news leaves the list once read.

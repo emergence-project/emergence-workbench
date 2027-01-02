@@ -1,6 +1,8 @@
 import { TRUST_WORDS } from '@rw/core'
 import { say, t } from './i18n'
 import { Icon } from './icons'
+import { TextButton } from './parts/Button'
+import { Segmented } from './parts/Segmented'
 import { href } from './router'
 import type { Trust } from './chatTrust'
 
@@ -45,8 +47,19 @@ export function TrustMenu({ list, now, hint = TRUST_HINT, blocked, onPick, onRes
     })}
     {onReset && <button type="button" role="menuitem" className="ac-add-item divided" data-ui="앱 기본으로" onClick={() => { close(); onReset() }}><span className="ac-add-name">{t('앱 기본으로', 'Use the app default')}</span></button>}
     {/* 권한 설명은 단추 줄의 ? 대신 이 메뉴 안에 (12/27 사용자가 고른 시안). 누르면 소개의 그 절 */}
-    <button type="button" role="menuitem" className="ac-add-item divided" data-ui="권한 자세히 보기" onClick={() => { close(); location.hash = href({ page: 'about', part: 'agents', anchor: 'conversations' }) }}>
+    <button type="button" role="menuitem" className="ac-add-item divided" data-ui="권한 자세히 보기" onClick={() => { close(); openMore() }}>
       <span className="ac-add-ico" aria-hidden>{Icon.help}</span><span className="ac-add-name">{t('권한 자세히 보기', 'More about permissions')}</span>
     </button>
   </>
+}
+const openMore = () => { location.hash = href({ page: 'about', part: 'agents', anchor: 'conversations' }) }
+
+/** 폰의 「모델과 권한」 시트에 드는 권한 묶음 (2027-01-02 시안 phone-composer): 이름은 나란히, 설명은 고른 것 하나만. 골라도 시트는 열려 있다. now가 없으면 「직접 정함」이다 */
+export function TrustPart({ list, now, hint, onPick, close }: { list: readonly Trust[]; now?: Trust; hint: Record<Trust, string>; onPick(v: Trust): void; close(): void }) {
+  return (
+    <div role="group" aria-label={t('권한', 'Permissions')} data-ui="맡기는 정도">
+      <div className="ac-pop-h ph-pop-more">{t('권한', 'Permissions')}<TextButton role="menuitem" data-ui="권한 자세히 보기" onClick={() => { close(); openMore() }}>{t('권한 자세히 보기', 'More about permissions')}</TextButton></div>
+      <Segmented full>{list.map((v) => <button key={v} type="button" role="menuitemradio" aria-checked={now === v} className={now === v ? 'on' : ''} onClick={() => onPick(v)}>{TRUST_NAME[v]}</button>)}</Segmented>
+      <div className="muted ac-pop-note" role="status">{now ? hint[now] : t('직접 정한 권한입니다. 하나를 고르면 그 권한으로 바뀝니다', 'Custom permissions. Pick one to switch to it')}</div>    </div>
+  )
 }

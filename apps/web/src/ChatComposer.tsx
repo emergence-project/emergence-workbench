@@ -41,7 +41,7 @@ import { CaretMenu, menuAt, useCaretMenu, type MenuPick } from './parts/CaretMen
 import { TextButton } from './parts/Button'
 import { PopButton } from './parts/PopButton'
 import type { Trust } from './chatTrust'
-import { APP_HINT, CENTRAL_HINT, TRUST_HINT, TRUST_NAME, TrustMenu } from './TrustMenu'
+import { APP_HINT, CENTRAL_HINT, TRUST_HINT, TRUST_NAME, TrustMenu, TrustPart } from './TrustMenu'
 
 export { APP_HINT, TRUST_NAME }
 
@@ -435,6 +435,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
   const shownFail = fail ?? outerFail
 
   const trustName = settings.custom ? CUSTOM_NAME : TRUST_NAME[settings.trust]
+  const trustIcon = settings.custom ? Icon.settings : TRUST_ICON[settings.trust], trustHint = rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT
 
   /** 첨부 하나: 그림 카드와 같은 높이의 타일, 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 오른쪽 위 (12/25 시안 attach A. 그 전에는 한 줄 칩, 11/30 시안 1절 안 B) */
   const tile = (id: string, a: Attach, im: ImageIn | undefined, remove: () => void) => {
@@ -497,7 +498,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
       <div className="ac-compose-row" style={capture ? {display:"none"} : undefined}>
         {/* ＋ 메뉴 (12/2 사용자 「Claude 데스크톱처럼 단순하게」): 아이콘 · 이름 · 있는 단축키만. 화면 고르기는 바로 옆 핀 단추 하나로.
           * 세 묶음 사이에 얇은 줄 (12/26 사용자가 고른 시안 A): 파일과 앱 안의 것 · 지금 화면 · 명령. 고른 글은 그 글 옆의 「대화에 붙이기」로 붙인다 */}
-        <PopButton ui="붙이기 버튼" name={t('추가', 'Add')} tip={t('추가 — 파일 · 노트 · 명령', 'Add files, notes, commands')} label={<span className="ac-pop-ico">{Icon.plus}</span>}>
+        <PopButton ui="붙이기 버튼" sheet={t('추가', 'Add')} name={t('추가', 'Add')} tip={t('추가 — 파일 · 노트 · 명령', 'Add files, notes, commands')} label={<span className="ac-pop-ico">{Icon.plus}</span>}>
           {(close) => {
             const item = (ico: ReactNode, name: string, run: () => void, key?: string, divided = false) => (
               <button role="menuitem" className={`ac-add-item${divided ? ' divided' : ''}`} onClick={() => { close(); run() }}>
@@ -507,25 +508,28 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
             return <>
               {item(Icon.clip, t('파일 · 그림 올리기', 'Upload files or images'), () => file.current?.click())}
               {(research || filesRid || claude) && item(Icon.pdf, research ? t('노트 · 프로젝트 파일 추가', 'Add notes or project files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
-              {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: readableHash(), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }), undefined, true)}
+              {/* 폰은 줄이 좁아 화면 고르기가 이 안에 든다 (2027-01-02 시안 phone-composer) */}
+              {phone && item(Icon.feedback, t('화면 고르기', 'Pick on screen'), () => setPicking(true), undefined, true)}
+              {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: readableHash(), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }), undefined, !phone)}
               {keep && canRecord() && item(Icon.record, t('화면 녹화 (10초)', 'Record screen (10 s)'), () => record(keep))}
               {item(Icon.command, t('명령 · 스킬 고르기', 'Pick a command or skill'), () => startToken('/'), '/', true)}
             </>
           }}
         </PopButton>
         {/* 화면 고르기: 피드백 모드와 같은 핀 아이콘 하나 (11/30 시안 2절 안 A · 댓글 「대화에서 화면 요소 고르기는 지금 지도 아이콘으로」) */}
-        <button type="button" className="ac-pop-btn ac-screen-pick" data-ui="화면 고르기" data-tip={t('화면 고르기 — 화면 한 곳을 골라 붙이기', 'Pick on screen: attach a part of the screen')} aria-label={t('화면 고르기', 'Pick on screen')} onClick={() => setPicking(true)}><span className="ac-pop-ico">{Icon.feedback}</span></button>
+        {!phone && <button type="button" className="ac-pop-btn ac-screen-pick" data-ui="화면 고르기" data-tip={t('화면 고르기 — 화면 한 곳을 골라 붙이기', 'Pick on screen: attach a part of the screen')} aria-label={t('화면 고르기', 'Pick on screen')} onClick={() => setPicking(true)}><span className="ac-pop-ico">{Icon.feedback}</span></button>}
         {lead}
         <input ref={file} type="file" multiple hidden onChange={(e) => { void addFiles([...(e.target.files ?? [])]); e.target.value = '' }} />
         {!room?.plain && <>
-        {!noTrust && <>
-        <PopButton ui="맡기는 정도" longTip={!!settings.custom} tip={settings.custom ? t('직접 정한 권한입니다. 세부 패널 「이 대화의 권한」에서 봅니다 (⇧⇥)', 'Custom permissions; see "Permissions here" in the detail pane (⇧⇥)') : t(`권한: ${trustName} (⇧⇥)`, `Permissions: ${trustName} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{settings.custom ? Icon.settings : TRUST_ICON[settings.trust]}</span><span className="ac-pop-text">{trustName} ▾</span></>}>
-          {(close) => <TrustMenu list={trusts} now={settings.trust} hint={rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT} onPick={(trust) => onSettings({ trust })} close={close} />}
+        {!noTrust && !phone && <>
+        <PopButton ui="맡기는 정도" longTip={!!settings.custom} tip={settings.custom ? t('직접 정한 권한입니다. 세부 패널 「이 대화의 권한」에서 봅니다 (⇧⇥)', 'Custom permissions; see "Permissions here" in the detail pane (⇧⇥)') : t(`권한: ${trustName} (⇧⇥)`, `Permissions: ${trustName} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{trustIcon}</span><span className="ac-pop-text">{trustName} ▾</span></>}>
+          {(close) => <TrustMenu list={trusts} now={settings.trust} hint={trustHint} onPick={(trust) => onSettings({ trust })} close={close} />}
         </PopButton>
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}
         {place}
-        {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} here={!!upTo?.here} onSettings={onSettings} />}
+        {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} here={!!upTo?.here} onSettings={onSettings} sheet={phone}
+          trust={phone && !noTrust ? { icon: trustIcon, name: trustName, part: (close) => <TrustPart list={trusts} now={settings.custom ? undefined : settings.trust} hint={trustHint} onPick={(trust) => onSettings({ trust })} close={close} /> } : undefined} />}
         </>}
         <span className="sp" />
         {voice.mic}
