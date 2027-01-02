@@ -262,6 +262,27 @@ try {
     await ui.shows(`${mark}_TYPED`)
     assert.equal((await read(T)).text, outside, 'The typed text overwrote the outside change')
   })
+  // The server went away and came back (1/2): the app sends the failed text again, with no further key.
+  // The original kept "저장 실패" until the next key, so an agent read the old file.
+  await caseOf('note-failed-save-resent-on-reconnect', note, async (page, mark) => {
+    const sockets = []
+    await page.routeWebSocket((u) => u.pathname === '/api/events', (ws) => { ws.connectToServer(); sockets.push(ws) })
+    let failing = true
+    const tries = await failSaves(note, page, () => failing)
+    const ui = await open(note, page)
+    await ui.edit()
+    await until(() => sockets.length > 0, 'The page did not open the live connection')
+    await ui.type(mark)
+    await ui.state('error')
+    const before = tries()
+    await page.waitForTimeout(2000)
+    assert.equal(tries(), before, 'The app sent the failed text again while the connection was up')
+    failing = false
+    // The live connection drops; the app connects again by itself
+    for (const ws of sockets.splice(0)) await ws.close()
+    await ui.state('saved')
+    assert((await read(note)).text.includes(mark), 'The text typed while the server was away is not in the file')
+  })
 } finally {
   await browser.close()
   await api.dispose()

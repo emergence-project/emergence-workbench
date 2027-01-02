@@ -91,6 +91,11 @@ function hookUnload() {
 export const anyPending = () => draftsInMemory() || [...live].some((a) => a.pending)
 /** 저장에 실패했거나 충돌로 멈춘 글을 쥔, 화면에 있는 편집기들 */
 export const failedSavers = () => [...live].filter((a) => !a.detached && a.pending && (a.state === 'error' || a.state === 'conflict'))
+/**
+ * 저장에 실패한 글을 한 번 다시 보낸다: 서버와 다시 이어졌을 때 · 업데이트로 다시 켜졌을 때 · 화면을 떠나기 전.
+ * 충돌로 멈춘 글은 보내지 않는다(어느 쪽을 남길지는 사람이 고른다). 그사이 파일이 바뀌었으면 보낸 글도 충돌로 멈춘다
+ */
+export const retryFailedSaves = (): Promise<boolean[]> => Promise.all(failedSavers().filter((a) => a.state === 'error').map((a) => a.flush()))
 
 export class Autosaver {
   /** 편집기의 지금 글 */
