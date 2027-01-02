@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createMcpServer, INSTRUCTIONS } from './mcp.js'
 import { tasksDoc } from './mcpRuleDocs.js'
 import { isResearchWrite } from './mcpToolKinds.js'
+import { setOutsidePerms } from './outsideAccess.js'
 import { gitTest, syncRepo } from './gitSyncTestkit.js'
 import { app, repo, tmp, useSampleApp } from './testkit.js'
 
@@ -31,6 +32,7 @@ const injectFetch = (async (input: string | URL, init?: RequestInit) => {
 }) as typeof fetch
 
 async function connect(opts: Parameters<typeof createMcpServer>[0] = {}): Promise<Client> {
+  if (opts.outside) setOutsidePerms(path.join(tmp, 'config'), 'anthropic', { write: true }) // 처음 접속하는 회사는 읽기만 한다 (명세 195)
   const [a, b] = InMemoryTransport.createLinkedPair()
   await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: injectFetch, ...opts }).connect(a)
   const client = new Client({ name: 'claude-code', version: '0' })

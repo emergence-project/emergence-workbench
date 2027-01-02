@@ -136,7 +136,6 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'PUT /api/setup/personal': '개인 저장소의 주소를 적는다. 로그인은 따로 묻는다',
   'POST /api/setup/personal/create': '이미 로그인한 GitHub에 개인 저장소를 만든다',
   'POST /api/setup/agents/:key/register': '에이전트에 이 앱의 도구를 연결한다',
-  'PUT /api/setup/agents/:key/access': '앱 밖 에이전트의 접속을 받거나 막는다. 사용자의 화면에서만',
   'POST /api/mcp-servers': '에이전트 도구의 연결. 사용자의 화면에서만',
   'PUT /api/mcp-servers/:name': '에이전트 도구의 연결. 사용자의 화면에서만',
   'DELETE /api/mcp-servers/:name': '에이전트 도구의 연결. 사용자의 화면에서만',

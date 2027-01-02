@@ -849,7 +849,7 @@ export const DEFAULT_SCREENS = [
   ['settings-env-long-fixed', '#/settings/agents/environments/project', '앱이 정한 폴더', ['[data-ui="앱이 정한 폴더 목록"] > summary']],
   ['settings-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', ['네트워크 줄']],
   // 이 앱을 부르는 에이전트 (명세 195): 접속 받기 스위치 · 막은 줄 · 「연결」 · 없는 에이전트를 지어낸 답으로 (찍는 컴퓨터에 깔린 것과 상관없이 같은 그림)
-  ['settings-agent-access', '#/settings/agents/tools', '에이전트 연결 묶음'],
+  ['settings-agent-access', '#/settings/agents/tools', '이력 줄', '[data-ui="회사 권한 줄"] .setup-toggle'],
   ['settings-env-tools', '#/settings/agents/environments/project', '도구 창', ['도구 줄']],
   ['settings-env-nowalls', '#/settings/agents/environments/app', '격리 없는 환경'],
   // 새 모델 확인 (1/1 피드백): 모델 단에서 누른 뒤의 결과 한 줄. agent-account와 주소가 같아 붙여 두면 열린 메뉴가 남아 닫힌다: 사이에 다른 주소를 둔다
@@ -1222,6 +1222,8 @@ export const PHONE_SCREENS = [
   ['phone-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
   ['phone-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', '[data-ui="네트워크 줄"]'],
   ['phone-agent-access', '#/settings/agents/tools', '에이전트 연결 묶음'],
+  ['phone-outside-log', '#/settings/agents/tools', '이력 줄', '[data-ui="회사 권한 줄"] .setup-toggle'],
+  ['phone-outside-perms', '#/settings/agents/tools', '이력 줄', '[data-ui="회사 권한 줄"] .setup-toggle'],
   ['phone-env-tools', '#/settings/agents/environments/project', '도구 창', '[data-ui="도구 줄"]'],
   // 폰의 키 창 (명세 140): 앱 비밀번호를 새로 정하는 일은 컴퓨터에서만 하므로 링크 대신 글
   ['phone-ai-key-dialog', '#/settings/agents/accounts', '앱 비밀번호 칸', '[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]'],

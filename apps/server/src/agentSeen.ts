@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { z } from 'zod'
-import type { OutsideKey } from '@rw/core/contract/setup'
+import type { OutsideKey } from '@rw/core/contract/outside'
 
 /**
  * 에이전트(MCP 입구, mcp.ts)가 앱을 마지막으로 부른 때 (설정 › 에이전트 › 연결).
