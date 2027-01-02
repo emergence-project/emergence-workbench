@@ -43,6 +43,7 @@ import { Tag } from './parts/Tag'
 import { TexMissingAsk, templateUse } from './texStatus'
 import { Banner } from './parts/Banner'
 import { PaneHead } from './parts/PageHead'
+import { useScreenBar } from './phone/screen'
 
 /** 본문 찾기로 연 줄을 그 노트가 받아 쓰는 동안 (그 뒤에 다시 열면 맨 위부터) */
 export { msKey }
@@ -485,15 +486,17 @@ export function ManuscriptPdfTab({ rid, info, rapi, onSaved, active, pairedEdito
   const status = s.manuscriptPdf
   const pending = hasPendingParts(key)
   const showStatus = !!status && (status.lastCompile?.ok === false || status.hasPdf && (status.pdfState === 'stale' || status.pdfState === 'unknown' || !!status.pdfErrors))
+  const phone = usePhone(), compile = () => { compileManuscript(rid, rapi, info).catch((e: Error) => onSaved(e.message)) }
+  useScreenBar(phone ? { title: `${info?.name ?? t('원고', 'Manuscript')} PDF`, items: [!pairedEditor && { label: t('컴파일', 'Compile'), ui: '원고 컴파일', lead: Icon.play, disabled: !info || s.compiling || pending, onClick: compile }] } : null)
   return (
     <div className="ws-doc pdf-tab" data-ui="원고 PDF">
-      <PaneHead ui="머리줄">
+      {phone ? s.compiling && <Banner role="status">{t('컴파일 중…', 'Compiling…')}</Banner> : <PaneHead ui="머리줄">
         <span className="crumb">{info && <Tag line>{NOTE_KIND_LABEL[info.kind]}</Tag>} PDF · <b>{info?.name ?? t('원고', 'Manuscript')}</b></span>
         <span className="sp" />
         {s.compiling ? <span className="pdf-state">{t('컴파일 중…', 'Compiling…')}</span> : status?.lastCompile?.ok === false && <span className="pdf-state bad" title={errs.slice(0, 8).map((p) => `${p.file}:${p.line} ${p.message}`).join('\n')}>{errs.length ? t(`! 오류 ${errs.length}`, `! Errors ${errs.length}`) : t('! 컴파일 오류', '! Compile error')}</span>}
         {!pairedEditor && <Button primary className="btn-icon" disabled={!info || s.compiling || pending} aria-label={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)} title={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)}
-          onClick={() => { compileManuscript(rid, rapi, info).catch((e: Error) => onSaved(e.message)) }}>{s.compiling ? '…' : Icon.play}</Button>}
-      </PaneHead>
+          onClick={compile}>{s.compiling ? '…' : Icon.play}</Button>}
+      </PaneHead>}
       {(showStatus || pending) && <Banner role="status">{pending ? t('저장하지 않은 내용이 있습니다. 해당 노트에서 저장하거나 파일을 다시 읽으세요.', 'There are unsaved changes. Save them in that note or reload the file.') : status && manuscriptPdfLabel(status)}</Banner>}
       <CommentablePdf rid={rid} target={manuscriptTarget(info?.name, info?.key)} url={s.pdfVersion !== null ? rapi.manuscriptPdfUrl(s.pdfVersion, info?.key) : null} file={{ ref: info?.main ?? '', name: `${info?.name ?? t('원고', 'Manuscript')} PDF` }} to={to} highlight={s.highlight} onPick={onPick} />
     </div>

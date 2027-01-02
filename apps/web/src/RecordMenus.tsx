@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom'
 import type { PaintColor } from './api/papers'
 import { isDialogHostDisplayed } from './dialogVisibility'
 import { josa, t } from './i18n'
+import { DockHead } from './phone/DockHead'
+import { usePhoneBack } from './phoneBack'
+import { usePhone } from './phoneLayout'
 import { useDismiss } from './useDismiss'
 
 const PAINTS: { color: PaintColor; label: string; en: string }[] = [
@@ -44,9 +47,14 @@ export function PaintPicker({ color, onChange, disabled }: { color: PaintColor; 
   </div>
 }
 
-/** 글 선택을 유지하면서 스크롤 칸 밖에 띄우는 공용 기록 메뉴. anchor는 뷰포트 좌표다. */
-export function RecordMenu({ anchor, highlight = false, owner, onClose, onDefault, children }: {
+/**
+ * 글 선택을 유지하면서 스크롤 칸 밖에 띄우는 공용 기록 메뉴. anchor는 뷰포트 좌표다.
+ * 폰에서는 고른 곳 옆 대신 화면 맨 아래의 칸으로 선다 (2027-01-02 사용자 승인 시안 phone-pdf-menu B): 읽던 글을 가리지 않고, 한 줄에 다 들어가지 않던 「기록」이 잘리지 않는다
+ */
+export function RecordMenu({ anchor, highlight = false, owner, label, where, quote, onClose, onDefault, children }: {
   anchor: { x: number; y: number }; highlight?: boolean; owner?: HTMLElement | null
+  /** 폰의 아래 칸 첫 줄: 무엇을 골랐는지(없으면 「고른 글」), 어디인지(영역의 쪽), 그 글 */
+  label?: string; where?: string; quote?: string
   onClose?(): void; onDefault?(): void; children: ReactNode
 }) {
   const host = useRef<HTMLSpanElement>(null)
@@ -55,6 +63,10 @@ export function RecordMenu({ anchor, highlight = false, owner, onClose, onDefaul
   const [position, setPosition] = useState(anchor)
   const callbacks = useRef({ onClose, onDefault })
   callbacks.current = { onClose, onDefault }
+  const phone = usePhone()
+  // 고른 글을 두고 닫으면 손을 뗄 때 메뉴가 다시 뜬다
+  const shut = () => { window.getSelection()?.removeAllRanges(); callbacks.current.onClose?.() }
+  usePhoneBack(shut, { on: phone && displayed })
 
   useLayoutEffect(() => {
     const element = owner ?? host.current
@@ -72,7 +84,7 @@ export function RecordMenu({ anchor, highlight = false, owner, onClose, onDefaul
 
   useLayoutEffect(() => {
     const element = menu.current
-    if (!displayed || !element) return
+    if (!displayed || !element || phone) return
     const positionMenu = () => {
       const rect = element.getBoundingClientRect()
       const gap = parseFloat(getComputedStyle(element).paddingLeft) || 0
@@ -86,7 +98,7 @@ export function RecordMenu({ anchor, highlight = false, owner, onClose, onDefaul
     resize.observe(element)
     window.addEventListener('resize', positionMenu)
     return () => { resize.disconnect(); window.removeEventListener('resize', positionMenu) }
-  }, [anchor.x, anchor.y, displayed])
+  }, [anchor.x, anchor.y, displayed, phone])
 
   useEffect(() => {
     if (!displayed) return
@@ -119,10 +131,10 @@ export function RecordMenu({ anchor, highlight = false, owner, onClose, onDefaul
 
   return <>
     <span ref={host} className="record-menu-host" aria-hidden="true" />
-    {displayed && createPortal(<div ref={menu} className={`record-menu${highlight ? ' record-menu-highlight' : ''}`}
+    {displayed && createPortal(<div ref={menu} className={`record-menu${phone ? ' docked' : highlight ? ' record-menu-highlight' : ''}`}
       data-ui={highlight ? '하이라이트 메뉴' : '고른 글 메뉴'} role="toolbar" aria-label={highlight ? t('하이라이트 메뉴', 'Highlight menu') : t('고른 글 메뉴', 'Selection menu')}
-      style={{ left: position.x, top: position.y }} onMouseDown={(event) => event.preventDefault()}>
-      {children}
+      style={phone ? undefined : { left: position.x, top: position.y }} onMouseDown={(event) => event.preventDefault()}>
+      {phone ? <><DockHead label={label ?? (highlight ? t('하이라이트', 'Highlight') : t('고른 글', 'Selected'))} quote={where && quote ? `${where} · ${quote}` : where ?? quote} copy={quote} onClose={shut} /><div className="dock-row">{children}</div></> : children}
     </div>, document.body)}
   </>
 }

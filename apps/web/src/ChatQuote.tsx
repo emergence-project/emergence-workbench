@@ -81,7 +81,7 @@ export function ChatQuoteMenu({ list, chat, onQuote, onClaim }: { list: RefObjec
   const at = pick.at
   const start = (mode: 'attach' | 'record') => { setOpen({ mode, pick, place: placeOfPick(pick) }); done() }
   return (
-    <RecordMenu anchor={pick} owner={list.current} onClose={() => setPick(null)} onDefault={() => start('attach')}>
+    <RecordMenu anchor={pick} owner={list.current} quote={pick.text} onClose={() => setPick(null)} onDefault={() => start('attach')}>
       <PickActions onAttach={() => start('attach')} onRecord={project ? () => start('record') : undefined} />
       {onClaim && at && <button data-ui="주장으로 남기기" title={t('고른 문장을 이 대화의 작업에 주장으로 더합니다. 노트에는 쓰지 않습니다', 'Add the selected sentence to this conversation\'s task as a claim. Notes are not changed')} onClick={() => { onClaim(at, pick.text); done() }}>
         <span className="ico">{Icon.check}</span> {t('주장으로 남기기', 'Keep as a claim')}

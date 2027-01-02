@@ -1169,6 +1169,8 @@ export const PHONE_SCREENS = [
   ['phone-paper-add', '#/papers/list', 'PDF 파일 고르기', '[data-ui="논문 더하기"] button'],
   ['phone-note-toc', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '절 목차 줄', ['[data-ui="폰 더 보기"]', '[data-ui="폰 절 목차"]']],
   ['phone-note-edit', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 글쇠 줄', '[data-ui="고치기"]'],
+  ['phone-paper', '#/papers/open/doeStructurePlanar2004', '쪽 번호'],
+  ['phone-paper-pages', '#/papers/open/doeStructurePlanar2004', '쪽 시트', '[data-ui="쪽 번호"]'],
   ['phone-tasks', '#/projects/{rid}/tasks', '폰 프로젝트 보기'],
   // 폰의 프로젝트 화면 (12/26): 기록은 맥의 작은 카드, 「고쳐서 승인」 창, 이 프로젝트의 대화
   ['phone-records', '#/projects/{rid}/records', '폰 기록 목록'],

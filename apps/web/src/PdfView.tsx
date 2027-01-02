@@ -20,11 +20,23 @@ import { PaneHead } from './parts/PageHead'
 import type { MoreItem } from './parts/MoreMenu'
 import { PillBar } from './parts/PillBar'
 import { circled } from './pictureMarks'
-import { nextN, pdfAreaSpot, pdfTextSpot, type PdfPlace } from './viewSpots'
+import { nextN, pdfAreaSpot, pdfTextSpot, type PdfPlace, type Spot } from './viewSpots'
+import { draftBox, pagePoint, usePdfTouch, type AreaDraft, type PageBox } from './pdfTouch'
+import { usePhone } from './phoneLayout'
+import { BarAct } from './phone/BarAct'
+import { PdfPages } from './phone/PdfPages'
+import { PickedArea } from './phone/PickedArea'
+import { useScreenBar } from './phone/screen'
 import type { ViewComments } from './ViewComments'
 
 /** 끌어서 고른 글: 쪽, 줄마다 사각형 [x, y, w, h] (PDF 포인트, 쪽 왼쪽 위 원점), 글자 */
-export interface PdfSelection { page: number; rects: number[][]; text: string; /** 그 쪽의 높이 (PDF 포인트) */ pageHeight?: number }
+export interface PdfSelection {
+  page: number; rects: number[][]; text: string; /** 그 쪽의 높이 (PDF 포인트) */ pageHeight?: number
+  /** 폰에서 끌어 잡은 영역(쪽에 대한 비율). text는 그 안의 글이고 없을 수 있다 */
+  area?: PageBox
+  /** 에이전트에게 댓글로 보낼 자리 */
+  spot: Spot
+}
 /** 칠한 곳 (논문 하이라이트). 색 이름은 tokens.css의 --paint-<색> */
 export interface PdfPaint { id: string; page: number; rects: number[][]; color: string }
 /** PDF 위에 표시할 코멘트·질문 자리 */
@@ -65,6 +77,11 @@ interface Props {
   remember?: string
   /** PDF 목차를 왼쪽 사이드바 「목차」 탭에 알릴 때 그 이름 (논문 열기, 11/9 22:50 진행). 사이드바가 보이면 도구 막대의 목차 단추 · 칸은 뺀다 */
   sideToc?: string
+  /**
+   * 이 PDF가 화면의 본문일 때(논문 · 노트와 자료의 PDF): 폰에서는 도구 막대 없이 쪽이 폭을 다 쓰고, 쪽 번호만 떠 있다 (2027-01-02 사용자 승인 시안 phone-pdf-menu).
+   * 찾기는 폰 머리줄의 단추가 된다. find가 more면 ⋯의 줄로 (머리줄에 다른 일이 있을 때). items = ⋯의 줄
+   */
+  reader?: { find?: 'more'; items?(page: number): (MoreItem | null | false | undefined)[] }
 }
 
 interface RenderedPage { page: number; widthPt: number; heightPt: number }
@@ -73,12 +90,20 @@ const NO_TEXT: TextPiece[] = []
 const TOC_KEY = 'rw-pdf-toc'
 /** 쪽으로 옮길 때 쪽 위에 남기는 틈 (px). 머리줄은 PDF 칸 위의 한 줄이라 가리지 않는다 (11/30, 전에는 떠 있던 막대 높이까지 56) */
 const PAGE_GAP = 16
+/** 폰에서 쪽 하나에 그리는 점의 한도 (사파리의 그림 한도 1677만 아래) */
+const PHONE_PIXELS = 12_000_000
 /**
  * PDF를 폭에 맞춰 그린다. 맨 위 한 줄: 왼쪽 목차 · 쪽, 가운데 알약 막대(댓글 | 확대/축소 | 하이라이트 · 코멘트), 오른쪽 찾기.
  * SyncTeX 좌표는 PDF 포인트(1/72인치)·왼쪽 위 원점이므로, 화면 좌표 = 포인트 × scale.
  */
-export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], onMark, tools, selectionMenu, onSelectionDefault, overlay, reveal, paints, paintMenu, remember, sideToc, ask, askOff, more }: Props) {
+export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], onMark, tools, selectionMenu, onSelectionDefault, overlay, reveal, paints, paintMenu, remember, sideToc, ask, askOff, more, reader }: Props) {
   const wrap = useRef<HTMLDivElement>(null)
+  const reading = usePhone() && !!reader
+  /** 두 손가락으로 벌리는 중: 그동안은 그려 둔 그림을 늘여 보이고, 떼면 다시 그린다 */
+  const [pinching, setPinching] = useState(false)
+  const tapPick = useRef(0)
+  /** 지금 누르기가 떠 있던 메뉴를 닫는가: 그 누르기로 다른 일(원고의 그 줄로 가기)을 하지 않는다 */
+  const tapClosed = useRef(false)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [pages, setPages] = useState<RenderedPage[]>([])
   const [texts, setTexts] = useState<Map<number, TextPiece[]>>(new Map())
@@ -99,6 +124,8 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
   const [sel, setSel] = useState<PdfSelection | null>(null)
   const [paintOpen, setPaintOpen] = useState<string | null>(null)
   const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null)
+  /** 끄는 중인 영역 (맥은 댓글을 켠 동안, 폰은 길게 누른 뒤) */
+  const [area, setArea] = useState<AreaDraft | null>(null)
   // PDF 안에서 이동: 목차 · 링크 · 찾기 · 돌아가기
   const [outline, setOutline] = useState<OutlineItem[]>([])
   const [tocOpen, setTocOpenState] = useState(() => store.get<boolean>(TOC_KEY, false))
@@ -154,8 +181,11 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
     return () => { cancelled = true; void task?.destroy() }
   }, [url, attempt])
 
-  const fit = pages.length && width ? Math.min(1.6, (width - 48) / Math.max(...pages.map((p) => p.widthPt))) : 1
+  const fit = pages.length && width ? Math.min(1.6, (reading ? width : width - 48) / Math.max(...pages.map((p) => p.widthPt))) : 1
   const scale = fit * zoom
+  // 벌리는 동안 글자 칸을 다시 그리거나 떼지 않는다: 손가락이 닿은 글자가 없어지면 브라우저가 그 터치를 더 알려 주지 않는다
+  const textScale = useRef(scale)
+  if (!pinching) textScale.current = scale
 
   // 화면 가까이(위아래로 한 화면 안) 있는 쪽만 그린다. 긴 원고(수십 쪽)를 한꺼번에 그리면
   // 캔버스 메모리가 1GB를 넘고 여는 순간 화면이 멈춘다. 멀어진 쪽은 캔버스와 글자 층을 내려놓는다
@@ -221,7 +251,7 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
   const drawn = useRef(new WeakMap<HTMLCanvasElement, number>())
   useEffect(() => { drawn.current = new WeakMap() }, [doc])
   useEffect(() => {
-    if (!doc || !pages.length || !width) return
+    if (!doc || !pages.length || !width || pinching) return
     let cancelled = false
     let task: { cancel(): void } | null = null
     const before = drawing.current
@@ -238,7 +268,9 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
         try {
           const p = await doc.getPage(page)
           if (cancelled) return
-          const vp = p.getViewport({ scale: scale * dpr })
+          // 폰에서 크게 벌리면 그림 하나가 기기의 한도를 넘는다: 넓이를 묶고 늘여 보인다
+          const size = p.getViewport({ scale: scale * dpr }), over = reading ? Math.sqrt(size.width * size.height / PHONE_PIXELS) : 1
+          const vp = over > 1 ? p.getViewport({ scale: scale * dpr / over }) : size
           canvas.width = Math.floor(vp.width)
           canvas.height = Math.floor(vp.height)
           const t = p.render({ canvas, viewport: vp })
@@ -249,13 +281,13 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
       }
     })()
     return () => { cancelled = true; task?.cancel() }
-  }, [doc, pages, scale, width, near]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc, pages, scale, width, near, pinching]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const scrollToPage = (page: number, y = 0, mid = false) => {
     const pageEl = pageEls.current.get(page)
     const container = wrap.current
     if (!pageEl || !container) return
-    container.scrollTo({ top: pageEl.offsetTop + y * scale - (mid ? container.clientHeight / 3 : PAGE_GAP), behavior: 'smooth' })
+    container.scrollTo({ top: pageEl.offsetTop + y * scale - (mid ? container.clientHeight / 3 : reading ? 0 : PAGE_GAP), behavior: 'smooth' })
   }
 
   // 링크 · 목차로 옮기기 전 자리를 쌓아 두고 "돌아가기"로 되돌린다
@@ -278,7 +310,7 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
     publishToc(inSide && outline.length ? { owner: sideToc, sections: outline.map((o) => ({ title: o.title, level: o.depth ? 3 : 2 })), current: tocHere, jump: sideJump } : null, sideToc)
   }, [sideToc, inSide, outline, tocHere, sideJump])
   useEffect(() => () => { if (sideToc) publishToc(null, sideToc) }, [sideToc])
-  const tocShown = tocOpen && outline.length > 0 && !inSide
+  const tocShown = tocOpen && outline.length > 0 && !inSide && !reading
 
   const goBack = () => {
     const last = back.at(-1)
@@ -320,7 +352,7 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
     restored.current = id
     const place = pdfPlace(remember)
     if (!place || place.page > pages.length) return
-    if (ZOOMS.includes(place.zoom)) setZoom(place.zoom)
+    if (ZOOMS.includes(place.zoom) || reading && place.zoom >= 1 && place.zoom <= ZOOM_MAX) setZoom(place.zoom)
     if (place.page <= 1) return
     setCurrent(place.page)
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -336,18 +368,37 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
   // 표시할 영역이 생기면 그 쪽의 해당 위치로 스크롤
   useEffect(() => {
     const box = highlight[0]
-    if (box) scrollToPage(box.page, box.v - box.height, true)
+    if (box && !touch.focused()) scrollToPage(box.page, box.v - box.height, true)
   }, [highlight, scale]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (reveal && pages.length) scrollToPage(reveal.page, reveal.y, true)
   }, [reveal?.nonce, pages.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const insideOf = (p: RenderedPage, m: PageBox) => {
+    const box = [m.x * p.widthPt, m.y * p.heightPt, (m.x + m.w) * p.widthPt, (m.y + m.h) * p.heightPt] as const
+    return (texts.get(p.page) ?? NO_TEXT).filter((s) => s.x + s.w / 2 >= box[0] && s.x + s.w / 2 <= box[2] && s.y - s.h / 2 >= box[1] && s.y - s.h / 2 <= box[3]).map((s) => s.str).join(' ')
+  }
+  const takeArea = (page: number, m: PageBox) => {
+    const p = pages.find((x) => x.page === page)
+    if (!p) return
+    const text = insideOf(p, m).replace(/\s+/g, ' ').trim(), spot = pdfAreaSpot(p, m, text)
+    setPaintOpen(null)
+    setMenuAnchor({ x: 0, y: 0 })
+    setSel({ page, rects: spot.pdf?.rects.map((r) => r.map((n) => Math.round(n * 10) / 10)) ?? [], text, pageHeight: p.heightPt, area: m, spot })
+  }
+  const touch = usePdfTouch(wrap, reading && !!url, scale, {
+    zoom, setZoom: (z) => { window.clearTimeout(tapPick.current); setZoom(z) }, setPinching,
+    blank: (at) => !!selectionMenu && at instanceof Element && !!at.closest('.pdf-page') && !at.closest('.pdf-text span, a, button, .pdf-note-card'),
+    draw: setArea, take: takeArea,
+  })
+
   // 배율이나 칸 폭(목차 칸 · 창 크기)이 바뀌어도 보던 쪽에 머문다
   const keepPage = useRef(1)
   useEffect(() => { keepPage.current = current }, [current])
   useEffect(() => {
+    if (touch.focused()) return // 손가락 아래를 지킨다 (pdfTouch.ts)
     const el = pageEls.current.get(keepPage.current)
-    if (el && wrap.current && keepPage.current > 1) wrap.current.scrollTop = el.offsetTop - PAGE_GAP
+    if (el && wrap.current && keepPage.current > 1) wrap.current.scrollTop = el.offsetTop - (reading ? 0 : PAGE_GAP)
   }, [scale])
 
   const onScroll = () => {
@@ -376,14 +427,15 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
       .map((r) => [(r.left - box.left) / scale, (r.top - box.top) / scale, r.width / scale, r.height / scale])
     const text = s.toString().replace(/\s+/g, ' ').trim()
     if (!text || !rects.length) return setSel(null)
+    const lines = mergeLines(rects).slice(0, 60), spot = pdfTextSpot(page, lines, text)
     if (ask?.on) {
       const all = range.getBoundingClientRect()
-      return ask.place(pdfTextSpot(page, mergeLines(rects).slice(0, 60), text), { left: all.left, right: all.right, top: all.top, bottom: all.bottom })
+      return ask.place(spot, { left: all.left, right: all.right, top: all.top, bottom: all.bottom }, text)
     }
     const last = rects.at(-1)!
     setMenuAnchor({ x: box.left + (last[0]! + last[2]!) * scale, y: box.top + (last[1]! + last[3]!) * scale })
     setPaintOpen(null)
-    setSel({ page, rects: mergeLines(rects).slice(0, 60), text, pageHeight: pages.find((x) => x.page === page)?.heightPt })
+    setSel({ page, rects: lines, text, pageHeight: pages.find((x) => x.page === page)?.heightPt, spot })
   }
   // 댓글을 켜면: 이미 고른 글이 있으면 바로 그 글에 단다
   const readNow = useRef(readSelection)
@@ -391,12 +443,8 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
   useEffect(() => onTouchPick(() => { if (wrap.current?.contains(window.getSelection()?.anchorNode ?? null)) readNow.current() }), [])
   useEffect(() => { if (ask?.on) { setSel(null); setPaintOpen(null); readSelection() } }, [ask?.on]) // eslint-disable-line react-hooks/exhaustive-deps
   // 켜 둔 동안 글이 없는 곳을 끌면 영역, 누르면 점. 글 위에서 끌면 글을 고른다
-  const [area, setArea] = useState<{ page: number; x0: number; y0: number; x: number; y: number } | null>(null)
-  const areaBox = area && { x: Math.min(area.x0, area.x), y: Math.min(area.y0, area.y), w: Math.abs(area.x - area.x0), h: Math.abs(area.y - area.y0) }
-  const inPage = (e: PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect(), part = (v: number, all: number) => Math.min(1, Math.max(0, v / (all || 1)))
-    return { x: part(e.clientX - r.left, r.width), y: part(e.clientY - r.top, r.height) }
-  }
+  const areaBox = area && draftBox(area)
+  const inPage = (e: PointerEvent<HTMLDivElement>) => pagePoint(e.currentTarget, e.clientX, e.clientY)
   const blank = (at: EventTarget) => at instanceof Element && !at.closest('.pdf-text span, button, .record-menu')
   const areaDown = (page: number, e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !blank(e.target)) return
@@ -410,13 +458,13 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
     setArea(null)
     // 1%보다 작게 끌면 점
     const m = areaBox.w < 0.01 && areaBox.h < 0.01 ? { x: area.x0, y: area.y0, w: 0, h: 0 } : areaBox
-    const box = [m.x * p.widthPt, m.y * p.heightPt, (m.x + m.w) * p.widthPt, (m.y + m.h) * p.heightPt] as const
-    const inside = (texts.get(p.page) ?? NO_TEXT).filter((s) => s.x + s.w / 2 >= box[0] && s.x + s.w / 2 <= box[2] && s.y - s.h / 2 >= box[1] && s.y - s.h / 2 <= box[3]).map((s) => s.str).join(' ')
     const r = e.currentTarget.getBoundingClientRect(), pad = m.w || m.h ? 4 : 12
-    ask.place(pdfAreaSpot(p, m, inside), { left: r.left + m.x * r.width - pad, right: r.left + (m.x + m.w) * r.width + pad, top: r.top + m.y * r.height - pad, bottom: r.top + (m.y + m.h) * r.height + pad })
+    ask.place(pdfAreaSpot(p, m, insideOf(p, m)), { left: r.left + m.x * r.width - pad, right: r.left + (m.x + m.w) * r.width + pad, top: r.top + m.y * r.height - pad, bottom: r.top + (m.y + m.h) * r.height + pad })
   }
   const asked: { n: number; pdf: PdfPlace }[] = ask ? [...ask.kept, ...(ask.open ? [{ n: nextN(ask.kept), spot: ask.open.spot }] : [])].flatMap((c) => (c.spot?.pdf ? [{ n: c.n, pdf: c.spot.pdf }] : [])) : []
   const clearSel = () => { setSel(null); window.getSelection()?.removeAllRanges() }
+
+  useScreenBar(reading && url ? { items: [...(reader?.items?.(current) ?? []), reader?.find === 'more' && { label: t('PDF에서 찾기', 'Find in PDF'), ui: '찾기 단추', lead: Icon.search, onClick: () => setFind({ q: '', i: -1 }) }] } : null)
 
   if (!url) return <div className="pdf-area" data-ui="PDF" ref={wrap}>{empty ?? <Empty center className="pdf-empty">{t('아직 컴파일하지 않았습니다. ', 'Not compiled yet. Press ')}<kbd>⌘↵</kbd>{t('로 컴파일하세요.', ' to compile.')}</Empty>}</div>
 
@@ -424,9 +472,13 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
   const goPage = (n: number) => { const p = Math.max(1, Math.min(pages.length, n)); setCurrent(p); scrollToPage(p) }
 
   return (
-    <div className={`pdf-shell${tocShown ? ' toc-open' : ''}${ask?.on ? ' asking' : ''}`} ref={rootRef}>
+    <div className={`pdf-shell${tocShown ? ' toc-open' : ''}${ask?.on ? ' asking' : ''}${reading ? ' reading' : ''}${reading && area ? ' picking' : ''}`} ref={rootRef}>
+      {reading && <>
+        {reader?.find !== 'more' && <BarAct><IconButton on={!!find} data-ui="찾기 단추" aria-label={t('PDF에서 찾기', 'Find in PDF')} aria-pressed={!!find} disabled={!pages.length} onClick={() => setFind(find ? null : { q: '', i: -1 })}>{Icon.search}</IconButton></BarAct>}
+        {pages.length > 0 && <PdfPages area={wrap} current={current} count={pages.length} outline={outline} onPage={goPage} onGo={(it) => jumpTo(it.page, it.y)} />}
+      </>}
       {/* 머리줄 (11/30 피드백 「떠 있는 툴바」 안 A): PDF 위에 뜬 둥근 막대 대신 맨 위 36px 한 줄. 왼쪽 어디(목차 · 쪽), 오른쪽 행동(찾기 · 기록 · 확대) */}
-      <PaneHead className="pdf-tools" ui="PDF 도구 막대" onMouseDown={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault() }}>
+      {!reading && <PaneHead className="pdf-tools" ui="PDF 도구 막대" onMouseDown={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault() }}>
         <div className="pdf-tools-where">
           {/* 사이드바가 보이면 목차 단추는 왼쪽 사이드바를 「목차」 탭으로 (시안 11절) */}
           <IconButton on={tocShown} data-ui="목차 단추" aria-label={t('목차', 'Contents')} aria-pressed={inSide ? undefined : tocShown} disabled={!outline.length}
@@ -448,13 +500,14 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
           <IconButton on={!!find} data-ui="찾기 단추" aria-label={t('PDF에서 찾기', 'Find in PDF')} aria-pressed={!!find} disabled={!pages.length}
             title={t('PDF에서 찾기 (⌘F)', 'Find in PDF (⌘F)')} onClick={() => setFind(find ? null : { q: '', i: -1 })}>{Icon.search}</IconButton>
         </div>
-      </PaneHead>
+      </PaneHead>}
       {overlay}
       {tocShown && <PdfToc items={outline} current={current} onGo={(it) => jumpTo(it.page, it.y)} onClose={() => setTocOpen(false)} />}
       {find && <PdfFind query={find.q} onQuery={(q) => setFind({ q, i: -1 })} count={hits.length} index={find.i} loading={findLoading} onStep={stepFind} onClose={() => setFind(null)} />}
       {back.length > 0 && <button className="pdf-back" data-ui="돌아가기" title={t('링크 · 목차로 옮기기 전 자리로', 'Back to where you were before the link or contents jump')} onClick={goBack}>
         ← {t(`돌아가기 · ${back.at(-1)!.page}쪽`, `Back · p. ${back.at(-1)!.page}`)}</button>}
       <div className="pdf-area" data-ui="PDF" ref={wrap} onScroll={onScroll}
+        onPointerDownCapture={reading ? () => { tapClosed.current = !!menuAnchor && (!!sel || !!paintOpen) } : undefined}
         onMouseUp={() => { window.setTimeout(readSelection, 0) }}
         onKeyUp={(e) => { if (e.key === 'Shift' || e.key.startsWith('Arrow')) readSelection() }}
         onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('.record-menu, .pdf-selmenu')) { setSel(null); setPaintOpen(null) } }}>
@@ -469,12 +522,13 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
             style={{ width: p.widthPt * scale, height: p.heightPt * scale }}
             onMouseDown={ask?.on ? (e) => { if (blank(e.target)) e.preventDefault() } : undefined /* 빈 곳에서 끌 때 글이 함께 골라지지 않게 */}
             onPointerDown={ask?.on ? (e) => areaDown(p.page, e) : undefined}
-            onPointerMove={area?.page === p.page ? (e) => { const at = inPage(e); setArea((a) => a && { ...a, ...at }) } : undefined}
-            onPointerUp={area?.page === p.page ? (e) => areaUp(p, e) : undefined}
-            onPointerCancel={area ? () => setArea(null) : undefined}
+            onPointerMove={!reading && area?.page === p.page ? (e) => { const at = inPage(e); setArea((a) => a && { ...a, ...at }) } : undefined}
+            onPointerUp={!reading && area?.page === p.page ? (e) => areaUp(p, e) : undefined}
+            onPointerCancel={!reading && area ? () => setArea(null) : undefined}
             onClick={(e) => {
               if (ask?.on) return // 고칠 곳을 고르는 중
               if (!window.getSelection()?.isCollapsed) return // 글을 고르는 중
+              if (reading && tapClosed.current) return // 아래 칸을 닫은 누르기
               if ((e.target as HTMLElement).closest('.pdf-pin, .pdf-selmenu, .record-menu, .pdf-note, .pdf-note-card, .pdf-link')) return
               const rect = e.currentTarget.getBoundingClientRect()
               const x = (e.clientX - rect.left) / scale
@@ -485,7 +539,11 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
               if (noteOpen) setNoteOpen(null)
               const hit = paints?.find((q) => q.page === p.page && q.rects.some((r) => x >= r[0]! && x <= r[0]! + r[2]! && y >= r[1]! && y <= r[1]! + r[3]!))
               if (hit && paintMenu) { setMenuAnchor({ x: e.clientX, y: e.clientY }); setPaintOpen(hit.id); return }
-              onPick(p.page, x, y, textAt(texts.get(p.page) ?? [], x, y))
+              const pick = () => onPick(p.page, x, y, textAt(texts.get(p.page) ?? [], x, y))
+              if (!reading) return pick()
+              // 두 번 누르기(폭에 맞춤)를 기다린다
+              window.clearTimeout(tapPick.current)
+              tapPick.current = window.setTimeout(pick, 320)
             }}
           >
             {near.has(p.page) && <canvas ref={(el) => { if (el) canvases.current.set(p.page, el) }} style={{ width: '100%', height: '100%' }} />}
@@ -501,7 +559,7 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
                   style={{ top: (m.rects[0]?.[1] ?? 8) * scale - 2 }} onClick={() => onMark?.(m.id)}>{m.kind === 'question' ? '?' : <span className="ico">{Icon.comment}</span>}</button>
               </div>
             ))}
-            {near.has(p.page) && <TextLayer pieces={texts.get(p.page) ?? NO_TEXT} scale={scale} />}
+            {near.has(p.page) && <TextLayer pieces={texts.get(p.page) ?? NO_TEXT} scale={textScale.current} />}
             {find && hits.map((h, i) => h.page === p.page && h.rects.map((r, k) => (
               <div key={`${i}-${k}`} className={`pdf-find-hit${i === find.i ? ' on' : ''}`} style={{ left: r[0]! * scale, top: r[1]! * scale, width: r[2]! * scale, height: r[3]! * scale }} />
             )))}
@@ -521,9 +579,10 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
             {asked.filter((c) => c.pdf.page === p.page).map((c) => c.pdf.rects.map((r, i) => (
               <span key={`${c.n}-${i}`} className={`pc-mark${c.pdf.text ? ' text' : r[2] || r[3] ? ' area' : ''}`} style={{ left: r[0]! * scale, top: r[1]! * scale, width: r[2]! * scale, height: r[3]! * scale }}>{i === 0 && <b className="pc-mark-n">{circled(c.n)}</b>}</span>
             )))}
-            {area?.page === p.page && areaBox && <span className="pc-mark area drawing" style={{ left: `${areaBox.x * 100}%`, top: `${areaBox.y * 100}%`, width: `${areaBox.w * 100}%`, height: `${areaBox.h * 100}%` }} />}
+            {reading && (area?.page === p.page && areaBox ? <PickedArea box={areaBox} /> : sel?.area && menuAnchor && sel.page === p.page && <PickedArea box={sel.area} onChange={(m) => takeArea(p.page, m)} />)}
+            {!reading && area?.page === p.page && areaBox && <span className="pc-mark area drawing" style={{ left: `${areaBox.x * 100}%`, top: `${areaBox.y * 100}%`, width: `${areaBox.w * 100}%`, height: `${areaBox.h * 100}%` }} />}
             {sel && menuAnchor && sel.page === p.page && selectionMenu && (
-              <RecordMenu anchor={menuAnchor} owner={wrap.current} onClose={() => setMenuAnchor(null)}
+              <RecordMenu anchor={menuAnchor} owner={wrap.current} onClose={() => setMenuAnchor(null)} label={sel.area && t('영역', 'Area')} where={sel.area && t(`${sel.page}쪽`, `p. ${sel.page}`)} quote={sel.text}
                 onDefault={onSelectionDefault ? () => onSelectionDefault(sel, clearSel) : undefined}>
                 {selectionMenu(sel, clearSel)}
               </RecordMenu>

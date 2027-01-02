@@ -86,5 +86,5 @@ function PageMenu({ rid, pick, onAttach, onClose }: { rid: string; pick: PagePic
   const can = !chat.loading && (chat.canNew || chat.list.length > 0)
   if (!can && !edit && !say) return null
   const then = (run: (() => void) | null) => (run ? () => { onClose(); window.getSelection()?.removeAllRanges(); run() } : undefined)
-  return <RecordMenu anchor={pick} owner={pick.owner} onClose={onClose}><PickActions onEdit={then(edit)} onSay={then(say)} onAttach={can ? onAttach : undefined} /></RecordMenu>
+  return <RecordMenu anchor={pick} owner={pick.owner} quote={pick.text} onClose={onClose}><PickActions onEdit={then(edit)} onSay={then(say)} onAttach={can ? onAttach : undefined} /></RecordMenu>
 }

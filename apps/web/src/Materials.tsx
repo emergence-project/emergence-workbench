@@ -18,6 +18,8 @@ import { t, HERE, onWindows } from './i18n'
 import { Button, TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
 import { PaneHead } from './parts/PageHead'
+import { useScreenBar } from './phone/screen'
+import { usePhone } from './phoneLayout'
 import { SideLabel, SideRow } from './parts/SideRow'
 
 /**
@@ -115,14 +117,15 @@ const NO_BOXES: never[] = []
 /** 자료 탭: materials/의 PDF · 그림 · HTML */
 export function DocTab({ rid, name, rapi }: { rid: string; name: string; rapi: ResearchApi }) {
   const url = rapi.materialUrl(name)
-  const isPdf = /\.pdf$/i.test(name), to = useSideCommentTo(rid)
+  const isPdf = /\.pdf$/i.test(name), to = useSideCommentTo(rid), phone = usePhone()
+  useScreenBar(phone ? { title: name, items: [{ label: t('새 창', 'New window'), ui: '새 창에서 열기', lead: Icon.external, onClick: () => { window.open(url, '_blank', 'noreferrer') } }] } : null)
   return (
     <div className="ws-doc pdf-tab" data-ui="자료 보기">
-      <PaneHead ui="머리줄">
+      {!phone && <PaneHead ui="머리줄">
         <span className="crumb">{t('자료', 'Materials')} · <b>{name}</b></span>
         <span className="sp" />
         <Button href={url} target="_blank" rel="noreferrer">{t('새 창', 'New window')}</Button>
-      </PaneHead>
+      </PaneHead>}
       {isPdf
         ? <CommentablePdf rid={rid} target={paperTarget(name)} url={url} file={{ ref: `workbench/materials/${name}`, name, read: true }} to={to} highlight={NO_BOXES} onPick={() => undefined} />
         : isHtml(name)

@@ -156,7 +156,7 @@ function TextAttach({ box, rid, where, on }: { box: RefObject<HTMLElement | null
     return () => { offTouch(); window.clearTimeout(timer); document.removeEventListener('mouseup', up); document.removeEventListener('keyup', key) }
   }, [on, box])
   return <>
-    {got && <RecordMenu anchor={{ x: got.at.left, y: got.at.bottom }} owner={box.current} onClose={() => setGot(null)}>
+    {got && <RecordMenu anchor={{ x: got.at.left, y: got.at.bottom }} owner={box.current} quote={got.text} onClose={() => setGot(null)}>
       <PickActions onAttach={() => { setOpen({ text: got.text, place: placeOfPick({ x: got.at.left, y: got.at.bottom }) }); setGot(null); window.getSelection()?.removeAllRanges() }} />
     </RecordMenu>}
     {open && <AttachBox rid={rid} place={open.place} quote={open.text} source={where} onClose={() => setOpen(null)} />}

@@ -23,6 +23,7 @@ import { recordWrites, useRecordActions, type RecordWrites } from './useRecordAc
 export { type CommentTarget, paperTarget, topicTarget, taskTarget, manuscriptTarget, noteTarget, targetOfTab, libraryPaperTarget, backend, keyOf, patch, load, commentsChanged, bumpPending, revealComment, useSlot, usePendingTick, OPEN_CONTEXT, asking, askErrors, askKey, useAskTick, askClaude } from './commentStore'
 import { type CommentTarget, backend, keyOf, patch, load, useSlot, openRecordsSidebar } from './commentStore'
 import { PillButton } from './parts/PillBar'
+import { usePhone } from './phoneLayout'
 import { CommentBox, useViewComments, type CommentTo } from './ViewComments'
 import type { CommentFile as AskFile } from './viewSpots'
 
@@ -47,7 +48,9 @@ export function CommentablePdf({ rid, target, url, empty, file, to, highlight, o
   const library = rid === LIBRARY_RID
   // 고른 글의 칸 (12/26): 메뉴와 막대의 「기록」이 같은 칸을 고른 글 아래에 연다. 고른 글이 없으면 오른쪽 기록 입력란으로 쪽(논문이면 전체)에 남긴다
   const [picking, setPicking] = useState<Picking | null>(null)
-  const pick = (mode: Picking['mode'], sel: PdfSelection, button: Element) => setPicking({ mode, place: placeOfPick(cornerOf(button)), draft: { page: sel.page, rects: sel.rects, pageHeight: sel.pageHeight, quote: sel.text, color } })
+  // 글이 없는 영역을 대화에 붙일 때는 쪽의 어디인지를 적는다: 붙인 글이 비면 받은 에이전트가 자리를 모른다
+  const pick = (mode: Picking['mode'], sel: PdfSelection, button: Element) => setPicking({ mode, place: placeOfPick(cornerOf(button)), draft: { page: sel.page, rects: sel.rects, pageHeight: sel.pageHeight, quote: mode === 'attach' && sel.area ? sel.spot.where : sel.text, color } })
+  const phone = usePhone()
   const paint = usePaint(rid, target, owner, (h, button) => setPicking({
     mode: 'record', place: { at: cornerBox(button) }, draft: { page: h.page, rects: h.rects, pageHeight: h.pageHeight, quote: h.quote, color: h.color },
   }))
@@ -55,6 +58,10 @@ export function CommentablePdf({ rid, target, url, empty, file, to, highlight, o
   useRecordsTurnOwner(comments.filter(isUserTurnRecord).length)
   return <>
     <PdfView rootRef={owner} ask={ask} url={url} empty={empty}highlight={highlight} onPick={onPick} marks={marks} reveal={reveal} remember={remember} sideToc={sideToc}
+      reader={{ items: (page) => [
+        ask.kept.length > 0 && { label: t(`모은 댓글 ${ask.kept.length}`, `Collected: ${ask.kept.length}`), ui: '모은 댓글 열기', lead: Icon.comment, onClick: () => ask.show({ left: 0, right: 0, top: 0, bottom: 0 }) },
+        { label: library ? t('논문 전체에 기록', 'Record on the whole paper') : t(`${page}쪽에 기록`, `Record on page ${page}`), ui: '코멘트 단추', lead: Icon.memo, onClick: () => openRecordComposer(rid, target, library ? {} : { page }) },
+      ] }}
       onMark={(id) => { patch(key, { active: id }); openRecordsSidebar() }}
       paints={paint.paints} paintMenu={paint.menu}
       onSelectionDefault={(sel, clear) => { void paint.add(sel, color); clear() }}
@@ -69,7 +76,8 @@ export function CommentablePdf({ rid, target, url, empty, file, to, highlight, o
       selectionMenu={(sel, clear) => <>
         <PaintDots color={color} disabled={paint.busy} onChange={(c) => { void paint.add(sel, c); clear() }} />
         <span className="record-separator" />
-        <PickActions onAttach={(button) => { pick('attach', sel, button); clear() }} onRecord={(button) => { pick('record', sel, button); clear() }} />
+        <PickActions onAsk={phone ? (button) => { ask.place(sel.spot, cornerBox(button), sel.text || t(`${sel.page}쪽의 영역`, `Area on p. ${sel.page}`)); clear() } : undefined}
+          onAttach={(button) => { pick('attach', sel, button); clear() }} onRecord={(button) => { pick('record', sel, button); clear() }} />
       </>} />
     <CommentBox c={ask} />
     {picking && <PickBox rid={rid} target={target} picking={picking} onClose={() => setPicking(null)} />}
@@ -237,13 +245,13 @@ function NoteRecords({ rid, target, source, contentOffset, found, children }: { 
     }}><div ref={box} className="note-ask">
       {children}
       {sel && (
-        <RecordMenu anchor={sel} owner={box.current} onClose={() => setSel(null)} onDefault={() => add(color)}>
+        <RecordMenu anchor={sel} owner={box.current} quote={sel.quote} onClose={() => setSel(null)}onDefault={() => add(color)}>
           <PaintDots color={color} onChange={add} disabled={busy || !sel.line} />
           <span className="record-menu-sep" />
           <PickActions disabled={busy} onAttach={() => pick('attach')} onRecord={() => pick('record')} />
         </RecordMenu>
       )}
-      {active && selected && <RecordMenu anchor={active} highlight owner={box.current} onClose={() => setActive(null)}>
+      {active && selected && <RecordMenu anchor={active} highlight owner={box.current} quote={selected.quote}onClose={() => setActive(null)}>
         <PaintDots color={selected.color} action="바꾸기" disabled={busy} onChange={(paint) => { if (paint !== selected.color && slot.file) void write(async (w) => { await w.update(target.target, selected.id, { color: paint, baseHash: slot.file!.hash }) }) }} />
         <span className="record-menu-sep" />
         <PickActions disabled={busy} onRecord={() => { setPicking({ mode: 'record', place: placeOfPick(active), draft: { quote: selected.quote, line: selected.line, prefix: selected.prefix, suffix: selected.suffix, color: selected.color } }); setActive(null) }} />

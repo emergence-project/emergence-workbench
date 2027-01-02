@@ -16,6 +16,7 @@ summary:
 code:
   - apps/web/src/Comments.tsx
   - apps/web/src/PickBox.tsx
+  - apps/web/src/phone/DockHead.tsx
   - apps/web/src/PagePick.tsx
   - apps/web/src/pickChat.ts
   - apps/web/src/pickedRange.ts
@@ -29,6 +30,8 @@ code:
 <!-- ko -->
 - 두 패널이 켜져 있고 사용자가 노트를 쓰는 동안 참고 자료, 진술, 개념노트를 열면 앱이 옆 패널에 보입니다.
 - 사용자가 글을 골라 여는 고른 글 메뉴는 노트, 편집기, PDF에서 같습니다. 손가락으로 길게 눌러 고르면 고르기를 멈춘 뒤 잠시 지나 메뉴가 뜹니다.
+  - 폰에서는 메뉴와 적는 칸이 고른 글 옆이 아니라 화면 맨 아래에 섭니다(2027-01-02). 첫 줄에 고른 글과 복사가 있습니다. 자판이 올라오면 적는 칸은 자판 위에 있습니다.
+  - 폰의 PDF에서는 이 메뉴에 「댓글」도 있습니다. 글이 없는 곳(그림, 수식 옆)을 길게 누른 뒤 끌면 영역이 잡히고 같은 메뉴가 뜹니다. 두 모서리의 동그라미로 크기를 고칩니다.
   - 하이라이트 네 색은 고른 글을 칠합니다.
   - 「대화에 첨부」와 「기록」은 고른 글 아래에 같은 모양의 칸을 엽니다(12/26). 칸은 적는 만큼 커지고, 화면 높이의 절반을 넘으면 안에서 스크롤합니다.
   - 「대화에 첨부」 칸에서 클립을 누르면 고른 글과 적은 말이 한 덩어리로 대화의 입력란에 붙습니다. 보내지는 않습니다. 받을 대화는 지금 열린 대화이고, 없으면 새 대화입니다. 칸 아래의 알약에서 이 프로젝트의 다른 대화로 바꿉니다. 프로젝트에서 연 개념노트의 글도 옆에 있는 그 프로젝트의 대화에 붙습니다.
@@ -86,6 +89,7 @@ code:
   - 까닭: 같은 글을 골라도 화면마다 단추와 적는 곳이 달랐고, 대화로 갈지 기록에 남을지 누르기 전에 알 수 없었다. 버린 안: 칸 안의 체크로 고르기(어디로 갈지 보내기 직전에야 보인다).
   - 다시 볼 때: 사용자가 첨부한 뒤 대화에서 보내기를 자주 잊을 때.
   - 출처: 피드백 12/26 18:31
+  - 바꾼 것: 2027-01-02에 폰에서는 메뉴와 칸을 화면 맨 아래에 두고, PDF의 메뉴에 「댓글」을 더했다(사용자 승인, 시안 phone-pdf-menu의 B).
 - **프로젝트의 대화에서 고른 글도 「기록」으로 남긴다. 프로젝트 밖의 대화에는 두지 않는다(사용자 승인).** (2026-12-26)
   - 까닭: 같은 글 고르기가 대화에서만 달랐다. 프로젝트 밖의 대화에는 기록을 둘 곳이 없다. 버린 안: 그런 대화의 글을 달력의 메모로 남기기(쓸 일이 드문데 새로 만들 것이 많다).
   - 다시 볼 때: 프로젝트 밖의 대화에서도 글을 남기고 싶을 때.
@@ -98,6 +102,8 @@ code:
 <!-- en -->
 - If two panes are on and the user opens a reference, a statement or a concept note while they write a note, the app shows it in the side pane.
 - The selection menu that opens when the user selects text is the same in notes, the editor and PDFs. When the user selects with a long press, the menu opens a moment after the selection stops changing.
+  - On a phone, the menu and the boxes to write in stand at the bottom of the screen, not beside the selected text (2027-01-02). The first line shows the selected text and Copy. When the keyboard opens, the box stands above it.
+  - In a PDF on a phone, this menu also has "Ask". Press and hold where there is no text (a figure, or next to a formula) and drag to pick an area, and the same menu opens. Drag the circles at two corners to change its size.
   - The four highlight colors color the selected text.
   - "Attach to chat" and "Record" open a box of the same shape below the selected text (12/26). The box grows with the text, and scrolls inside after half the height of the screen.
   - In the "Attach to chat" box, the clip attaches the selected text and the user's words to the input of a conversation as one piece. Nothing is sent. The conversation is the one that is open, or a new one if none is open. The pill at the bottom of the box changes it to another conversation of this project. Text from a concept note opened in a project also goes to that project's conversation beside it.
@@ -154,6 +160,7 @@ code:
   - Why: the buttons and the place to write differed from screen to screen, and the user could not tell beforehand whether the words went to a conversation or to the records. Rejected: a check box inside one box (the destination shows only right before sending).
   - Revisit when: the user often forgets to send after attaching.
   - Source: feedback 12/26 18:31
+  - Replaces: since 2027-01-02, on a phone the menu and the boxes are at the bottom of the screen, and the menu of a PDF also has "Ask" (approved by the user, mockup phone-pdf-menu, B).
 - **Text selected in a project's conversation can also be kept with "Record". Conversations outside a project do not have it (approved by the user).** (2026-12-26)
   - Why: selecting text worked differently only in conversations. A conversation outside a project has no place for records. Rejected: keeping such text as a calendar memo (rarely needed, and much to build).
   - Revisit when: the user wants to keep text from conversations outside a project.
