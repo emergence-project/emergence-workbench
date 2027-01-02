@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { usePhoneBack } from '../phoneBack'
 import { IconButton } from './Button'
 import { cx } from './cx'
 import { focusFirst, restoreFocus, trapTab } from './dialogFocus'
@@ -22,7 +23,8 @@ export function Dialog({ title, ui, children, onClose, footer, wide, className, 
   // 연 곳: 처음 그릴 때의 초점. 닫히면 그리로 돌린다
   const opener = useRef(document.activeElement)
   useEffect(() => { focusFirst(box.current); return restoreFocus(opener.current) }, [])
-  useEffect(() => { open.push(box); return () => { open.splice(open.indexOf(box), 1) } }, [])
+  usePhoneBack(onClose)
+  useEffect(() => { open.push(box);return () => { open.splice(open.indexOf(box), 1) } }, [])
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       // 맨 위 창이 닫히며 바로 빠지면 그 아래 창이 같은 Esc를 맨 위로서 받을 수 있어, 쓴 Esc를 적어 둔다
