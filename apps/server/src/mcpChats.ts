@@ -14,7 +14,7 @@ import { registerReviewTools } from './mcpReview.js'
 import { registerPrClose } from './mcpPrClose.js'
 import { registerSpecAsk } from './mcpSpecAsk.js'
 import { mockupAnswerText } from './agentMockupText.js'
-import { allChats, CHAT_FIND, registerCentralReadTools, registerGhRead, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
+import { allChats, CHAT_FIND, registerCentralReadTools, registerGhRead, registerChatReadTool, registerOutsideChatTools, registerProjectChatTools } from './mcpCentralRead.js'
 import { registerRequestClose, registerTalkTools, registerWakeTool } from './mcpTalk.js'
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
 import { registerSettingPropose } from './mcpSettings.js'
@@ -385,6 +385,7 @@ function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerC
   // 앱 밖 입구는 pnpm mcp(startStdio)가 밝힌 것만: id가 빠졌다고 앱 밖으로 보지 않는다 (ACP 입구는 central을 넘기지 않는다, 12/1 검토)
   const outside = !!opts.outside && !opts.appChat && !opts.chat && !opts.central
   if (!outside && !opts.central && !opts.appChat) return
+  if (outside && o.get) registerOutsideChatTools(server, o.get, ro)
   const me = feedbackAgentName()
   const meArg = z.string().regex(/^[\w.@-]{1,60}$/).optional().describe(`Name you take items under in handoff.yaml (default ${me}, the same default as pnpm agent:feedback --me)`)
   if (opts.central) {

@@ -13,6 +13,8 @@ export const setupApi = {
   setPersonal: (body: SetupPersonalBody) => req('/api/setup/personal', send('PUT', body)).then((r) => json<SetupView>(r)),
   /** 앱 밖 에이전트의 접속을 받거나 막기 (명세 195) */
   setAgentAccess: (key: OutsideKey, allowed: boolean) => req(`/api/setup/agents/${key}/access`, send('PUT', { allowed })).then((r) => json<SetupView>(r)),
+  /** 앱 밖 에이전트의 대화 읽기 (명세 195 PR 2) */
+  setOutsideChats: (on: boolean) => req('/api/setup/outside-chats', send('PUT', { on })).then((r) => json<SetupView>(r)),
   /** 바깥 에이전트에 이 앱의 MCP 입구를 등록 */
   registerAgent: (key: McpAgentKey) => req(`/api/setup/agents/${key}/register`, send('POST', {})).then((r) => json<SetupView>(r)),
 }

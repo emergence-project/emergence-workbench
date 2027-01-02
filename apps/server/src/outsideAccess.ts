@@ -37,24 +37,33 @@ export function outsideKeyOf(header: string): OutsideKey {
 }
 
 const FILE = 'outside-access.json'
-const Saved = z.object({ blocked: z.array(OutsideKey) })
-
-/** 막은 에이전트. 파일이 없으면 아무도 막지 않은 것, 있는데 읽지 못하면 모두 막은 것으로 본다 (막아 둔 것이 저절로 풀리지 않게) */
-export function blockedOutside(configDir: string): ReadonlySet<OutsideKey> {
-  let raw: string
-  try { raw = fs.readFileSync(path.join(configDir, FILE), 'utf8') } catch (e) {
-    return new Set(e instanceof Error && 'code' in e && e.code === 'ENOENT' ? [] : OutsideKey.options)
+/** chats = 사용자가 켠 것. 'read'는 대화 읽기만이다: 중앙에 말하기(PR 3)는 읽기를 켠 것으로 저절로 켜지지 않는다 */
+const Saved = z.object({ blocked: z.array(OutsideKey), chats: z.literal('read').optional().catch(undefined) })
+type Saved = z.infer<typeof Saved>
+/** 파일이 없으면 아무도 막지 않은 것, 있는데 읽지 못하면 null */
+function saved(configDir: string): Saved | null {
+  try { return Saved.parse(JSON.parse(fs.readFileSync(path.join(configDir, FILE), 'utf8'))) } catch (e) {
+    return e instanceof Error && 'code' in e && e.code === 'ENOENT' ? { blocked: [] } : null
   }
-  try { return new Set(Saved.parse(JSON.parse(raw)).blocked) } catch { return new Set(OutsideKey.options) }
 }
+function save(configDir: string, s: Saved): void {
+  fs.mkdirSync(configDir, { recursive: true })
+  writeAtomic(path.join(configDir, FILE), `${JSON.stringify(s)}\n`)
+}
+
+/** 막은 에이전트. 막은 것을 읽지 못하면 모두 막은 것으로 본다 (막아 둔 것이 저절로 풀리지 않게) */
+export const blockedOutside = (configDir: string): ReadonlySet<OutsideKey> => new Set(saved(configDir)?.blocked ?? OutsideKey.options)
 
 export function setOutsideAccess(configDir: string, key: OutsideKey, allowed: boolean): void {
   const next = new Set(blockedOutside(configDir))
   if (allowed) next.delete(key)
   else next.add(key)
-  fs.mkdirSync(configDir, { recursive: true })
-  writeAtomic(path.join(configDir, FILE), `${JSON.stringify({ blocked: OutsideKey.options.filter((k) => next.has(k)) })}\n`)
+  save(configDir, { ...saved(configDir), blocked: OutsideKey.options.filter((k) => next.has(k)) })
 }
+
+/** 앱 밖 에이전트가 대화를 읽어도 되나. 처음에는, 그리고 파일을 읽지 못하면 아니다 */
+export const outsideChatsOn = (configDir: string): boolean => saved(configDir)?.chats === 'read'
+export const setOutsideChats = (configDir: string, on: boolean): void => save(configDir, { blocked: [...blockedOutside(configDir)], ...(on && { chats: 'read' }) })
 
 /** 앱 밖 입구의 요청이면 그 줄의 이름 (아니면 undefined). 막은 에이전트면 403 */
 export function outsideCaller(configDir: string, header: string | string[] | undefined): OutsideKey | undefined {

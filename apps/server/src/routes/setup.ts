@@ -8,8 +8,9 @@ import * as C from '@rw/core/contract/setup'
 import { parseBody, replies } from '../contract.js'
 import { agentRegistered, agentSeen, outsideSeen } from '../agentSeen.js'
 import { foundBin } from '../agentKinds.js'
-import { blockedOutside, OUTSIDE_CHECK, setOutsideAccess } from '../outsideAccess.js'
+import { blockedOutside, OUTSIDE_CHECK, outsideChatsOn, setOutsideAccess, setOutsideChats } from '../outsideAccess.js'
 import { fromScreen } from './claudeAccounts.js'
+import { registerOutsideChats } from './outsideChats.js'
 import { appFile, appPath, homeShort, mcpCommand } from '../agentPaths.js'
 import { claudeExecutable } from '../ask.js'
 import { codexBin } from '../codexCli.js'
@@ -171,6 +172,7 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
       personal: { remote, active },
       agents: agentRows(),
       otherAgents: { at: agentSeen(opts.configDir)[outsideSeen('other')] ?? null, blocked: blockedOutside(opts.configDir).has('other') },
+      outsideChats: outsideChatsOn(opts.configDir),
       // 예제 모드는 이 컴퓨터를 보지 않는다 (그림이 컴퓨터마다 달라지지 않게): 다 된 것으로
       install: opts.bundled ? null : { ...(opts.sandbox ? SAMPLE_INSTALL : installState()), command: `zsh ${appPath('scripts/install.sh')}` },
       elsewhere: await elsewhere(cloneDir),
@@ -209,6 +211,13 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
     setOutsideAccess(opts.configDir, key.data, parseBody(C.OutsideAccessBody, req.body).allowed)
     return view()
   })
+  /** 앱 밖 에이전트의 대화 읽기 (명세 195 PR 2). 이것도 화면에서 사용자만 */
+  app.put('/api/setup/outside-chats', replies(C.SetupView), async (req): Promise<C.SetupView> => {
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('앱 밖 에이전트의 대화 읽기는 사용자가 설정 화면에서만 켜고 끕니다', 'Only the user turns conversation reading for outside agents on or off, on the settings screen'))
+    setOutsideChats(opts.configDir, parseBody(C.OutsideChatsBody, req.body).on)
+    return view()
+  })
+  registerOutsideChats(app, ctx)
   /** 앱 밖 입구가 도구마다 먼저 부른다. 막힌 에이전트는 여기 오기 전에 거절된다 (app.ts) */
   app.get(OUTSIDE_CHECK, replies(C.OutsideAccessBody), async (): Promise<C.OutsideAccessBody> => ({ allowed: true }))
 

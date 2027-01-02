@@ -159,3 +159,6 @@
 .ag-dev-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); margin: var(--sp-2) 0; }
 .ag-dev-line .ag-cell-sub { margin: 0; }
 .ag-foot { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+
+/* 앱 밖 에이전트의 대화 읽기 (명세 195): 에이전트 줄의 카드 바로 아래 따로 둔 카드 */
+.set-rows.outside-chats { margin-top: var(--sp-3); }

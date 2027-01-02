@@ -29,6 +29,8 @@ export const SetupView = z.object({
   agents: z.array(z.object({ key: McpAgentKey, name: z.string(), installed: z.boolean(), registered: z.boolean(), at: z.string().nullable(), command: z.string(), blocked: z.boolean() }).strict()),
   /** 「그 밖의 에이전트」 한 줄 (명세 195): 막았는지와 마지막으로 부른 때 */
   otherAgents: z.object({ at: z.string().nullable(), blocked: z.boolean() }).strict(),
+  /** 앱 밖 에이전트가 대화를 읽어도 되나 (명세 195 PR 2, 처음에는 꺼짐) */
+  outsideChats: z.boolean(),
   /**
    * 이 컴퓨터에 설치 (10/21 "다른 컴퓨터에서도 아이콘부터 에이전트 등록까지 설치 과정에서"): scripts/install.sh가 하는 일 중 앱이 볼 수 있는 것.
    * app = ~/Applications의 앱 아이콘(Spotlight · Launchpad · 바탕화면), dock = Dock에 고정, service = 백그라운드 서비스 등록. command = 설치 명령 (빠진 것을 마저 한다)
@@ -62,6 +64,8 @@ export const SetupPersonalCreateBody = z.object({ name: z.string() }).strict()
 export const SetupLibraryBody = z.object({ path: z.string() }).strict()
 /** PUT /setup/agents/:key/access: 그 에이전트의 접속을 받거나 막는다 (key = OutsideKey, 사용자만) */
 export const OutsideAccessBody = z.object({ allowed: z.boolean() }).strict()
+/** PUT /setup/outside-chats: 앱 밖 에이전트의 대화 읽기를 켜고 끈다 (사용자만) */
+export const OutsideChatsBody = z.object({ on: z.boolean() }).strict()
 export const SetupGitBody = z.object({ name: z.string(), email: z.string() }).strict()
 export const SetupPersonalBody = z.object({ remote: z.string() }).strict()
 /** 다른 컴퓨터의 프로젝트 하나를 받아(이미 있으면 그대로) 등록한다 */
@@ -75,4 +79,5 @@ export type SetupPersonalCreateBody = z.input<typeof SetupPersonalCreateBody>
 export type SetupLibraryBody = z.input<typeof SetupLibraryBody>
 export type McpAgentKey = z.infer<typeof McpAgentKey>
 export type OutsideKey = z.infer<typeof OutsideKey>
+export type OutsideChatsBody = z.input<typeof OutsideChatsBody>
 export type OutsideAccessBody = z.input<typeof OutsideAccessBody>

@@ -1211,6 +1211,7 @@ export const PHONE_SCREENS = [
   ['phone-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
   ['phone-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', '[data-ui="네트워크 줄"]'],
   ['phone-agent-access', '#/settings/agents/tools', '에이전트 연결 묶음'],
+  ['phone-outside-chats', '#/settings/agents/tools', '앱 밖 대화 읽기 묶음'],
   ['phone-env-tools', '#/settings/agents/environments/project', '도구 창', '[data-ui="도구 줄"]'],
   // 폰의 키 창 (명세 140): 앱 비밀번호를 새로 정하는 일은 컴퓨터에서만 하므로 링크 대신 글
   ['phone-ai-key-dialog', '#/settings/agents/accounts', '앱 비밀번호 칸', '[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]'],

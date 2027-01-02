@@ -6,7 +6,7 @@ import { AgentMcpTable } from './AgentMcpTable'
 import { t, HERE, onWindows } from './i18n'
 import { qk } from './queries'
 import { SetupRow as Row } from './parts/SetupRow'
-import { Switch } from './parts/SetRow'
+import { SetRow, Switch } from './parts/SetRow'
 import { when } from './SetupChecklist'
 import { CopyCommandButton } from './CopyCommandButton'
 import type { AgentSub } from './router'
@@ -53,6 +53,7 @@ function AgentTools({ onSaved }: { onSaved(message: string): void }) {
       {setup.data ? <>{setup.data.agents.map((a) => <McpRow key={a.key} a={a} onSaved={onSaved} />)}<OtherRow o={setup.data.otherAgents} onSaved={onSaved} /></>
         : <p className="muted setup-row">{setup.error?.message ?? t('읽는 중…', 'Reading…')}</p>}
     </div>
+    {setup.data && <OutsideChats on={setup.data.outsideChats} onSaved={onSaved} />}
     <AgentMcpTable onSaved={onSaved} />
     <AgentHooks onSaved={onSaved} />
   </>)
@@ -75,6 +76,24 @@ function AccessSwitch({ id, name, blocked, onSaved }: { id: OutsideKey; name: st
     onError: (e) => onSaved(e.message),
   })
   return <Switch on={!blocked} disabled={set.isPending} label={t(`${name} 접속 받기`, `Allow ${name} to connect`)} ui="접속 받기" onChange={(on) => set.mutate(on)} />
+}
+
+/** 앱 밖 에이전트의 대화 읽기 (명세 195 PR 2): 처음에는 꺼져 있다 */
+function OutsideChats({ on, onSaved }: { on: boolean; onSaved(message: string): void }) {
+  const client = useQueryClient()
+  const set = useMutation({
+    mutationFn: setupApi.setOutsideChats,
+    onSuccess: (v, now) => { client.setQueryData(qk.setup, v); onSaved(now ? t('앱 밖 에이전트가 대화를 읽습니다', 'Outside agents can read conversations') : t('앱 밖 에이전트가 대화를 읽지 못합니다', 'Outside agents cannot read conversations')) },
+    onError: (e) => onSaved(e.message),
+  })
+  const name = t('대화 읽기', 'Read conversations')
+  return (
+    <div className="set-rows outside-chats" data-ui="앱 밖 대화 읽기 묶음">
+      <SetRow ui="앱 밖 대화 읽기" name={name} desc={t('접속을 받는 에이전트가 모든 대화를 읽습니다. 읽은 내용은 그 에이전트의 회사로 갑니다.', 'Agents that may connect can read every conversation. What they read goes to the company behind that agent.')}>
+        <Switch on={on} disabled={set.isPending} label={name} ui="앱 밖 대화 읽기 스위치" onChange={(v) => set.mutate(v)} />
+      </SetRow>
+    </div>
+  )
 }
 
 /** 목록에 없는 이름으로 접속하는 에이전트를 한 줄로 */
