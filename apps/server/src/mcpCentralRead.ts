@@ -194,9 +194,12 @@ export function chatDigest(c: Chat, last: number, now = new Date(), before?: num
   if (result?.context) head.push(`context ${Math.round(result.context.used / 1000)}k / ${Math.round(result.context.window / 1000)}k tokens${result.cost !== undefined ? ` · cost so far $${(spentBefore + costOf(results)).toFixed(2)}` : ''}`)
   const jobs = (c.jobs ?? []).filter((j) => j.state === 'running' || j.state === 'waiting')
   if (jobs.length) head.push(`background: ${jobs.map((j) => `${j.kind} "${flat(j.title, 60)}" ${j.state}`).join('; ')}`)
-  for (const a of c.items) {
+  for (const [i, a] of c.items.entries()) {
     if (a.kind !== 'ask' || a.answer) continue
-    head.push(`open card ${a.id}${a.critical && a.critical !== 'none' ? ` [critical: ${a.critical}]` : ''} ${a.mockup ? `mockup (${a.mockup.options.join(', ') || 'go'}; user only)` : a.plan ? 'plan (user only)' : a.tool}: ${cut(a.plan ?? a.summary, 1500)}`)
+    const text = a.plan ?? a.summary, shown = cut(text, 1500)
+    // 머리에서 잘린 카드는 전문을 읽을 번호를 알린다 (1/2 피드백: 잘린 글만 보고 답했다)
+    const more = shown !== cut(text, Infinity) ? `\n(card text cut here: item ${(c.trimmed ?? 0) + 1 + i} reads it in full; read it before you answer)` : ''
+    head.push(`open card ${a.id}${a.critical && a.critical !== 'none' ? ` [critical: ${a.critical}]` : ''} ${a.mockup ? `mockup (${a.mockup.options.join(', ') || 'go'}; user only)` : a.plan ? 'plan (user only)' : a.tool}: ${shown}${more}`)
   }
   if (c.summary) head.push(`summary: ${cut(c.summary, 800)}`)
   if (last <= 0) return maskSecrets(head.join('\n'))
@@ -330,7 +333,7 @@ export function registerCentralReadTools(server: McpServer, get: (url: string) =
 export function registerChatReadTool(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }, all = false): void {
   server.registerTool('chat_read', {
     title: 'Read one conversation',
-    description: 'Read one conversation instead of calling the app API with curl: its agent and model, its state, whether its commands are isolated (and why not), what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for any conversation on this computer or synced from another (ids from chat_list all: true; in the central conversation also its sub-conversations from chat_list). last: 0 gives the head only. Long text is cut: item (the # of a line) reads that entry in full, before pages back to older entries. Keys, tokens and emails are hidden.' + (all ? '' : ' A review by another agent shows only its counts and a debate only its question: the user decides what to pass on.'),
+    description: 'Read one conversation instead of calling the app API with curl: its agent and model, its state, whether its commands are isolated (and why not), what it waits on (open permission, plan and mockup cards; a card over 1500 characters is cut and names the item that reads it in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for any conversation on this computer or synced from another (ids from chat_list all: true; in the central conversation also its sub-conversations from chat_list). last: 0 gives the head only. Long text is cut: item (the # of a line) reads that entry in full, before pages back to older entries. Keys, tokens and emails are hidden.' + (all ? '' : ' A review by another agent shows only its counts and a debate only its question: the user decides what to pass on.'),
     inputSchema: {
       id: z.string().describe('Conversation id (e.g. 2026-12-01-1a2b3c4d)'),
       ...CHAT_PART,
