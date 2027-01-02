@@ -195,7 +195,7 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
   - 「확인함」인 노트 A의 본문이 링크한 노트나 개념노트 B의 본문이, A를 확인한 날 뒤에 바뀌었으면 A에 주의 태그 「기댄 글이 바뀜」을 보인다. 태그는 바뀐 글로 가는 링크다. 주제 화면의 카드와 노트 정보에 보인다.
   - 카드의 아랫줄은 좁아서 날짜와 태그를 함께 담지 못한다. 카드에서는 확인한 날의 자리에 ✓와 이 태그를 보이고, 확인한 날은 노트 정보에서 본다.
   - A의 ✓와 확인한 날은 그대로 둔다. A의 글은 바뀌지 않았다. 사용자가 A를 다시 읽고 「확인함」을 다시 누르면 확인한 날이 바뀌어 태그가 사라진다.
-  - 새로 저장하는 칸은 없다. A의 확인한 날과, B의 본문이 마지막으로 바뀐 때(버전 기록)를 견준다. 주장의 출처 링크에 붙는 주의 태그와 같은 방식이다.
+  - 「확인함」을 누를 때 A가 링크한 글마다 그때의 본문 해시를 A의 `note.yaml`에 적고, 지금 글의 해시와 견준다. 이 칸이 없는 옛 확인은 확인한 날과 버전 기록으로 견준다. 옛 확인의 방식은 주장의 출처 링크에 붙는 주의 태그와 같다.
   - 처음에는 B의 모든 본문 변경에 알린다. 알림이 잦다는 근거가 쌓이면 줄인다. 내 차례 수는 바꾸지 않는다.
 
 ## 8. 완료 조건
@@ -256,6 +256,9 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
   - 근거: 2026-12-29 PR #2191. `taskNotes.test.ts`의 「버전 기록에서 앞의 글로 되돌린다 …」. 그림은 `task-note-restore`.
 - [x] C29. 작업에서 노트 여럿을 골라 한 번에 정본으로 옮기면, 고른 노트만 그 주제의 ✓ 노트가 되고 고르지 않은 노트는 작업에 남는다. 처음에는 고른 노트가 없다. 그새 본문이 바뀐 노트는 옮기지 않고 까닭이 보인다. 에이전트의 요청은 서버가 거절한다. (시험 · 그림)
   - 근거: 2026-12-29 PR #2199. `apps/server/src/canon.test.ts`의 「그새 본문이 바뀌었으면 옮기지 않는다 …」 · 「에이전트 …는 거절한다」와 `apps/web/src/canonMove.test.tsx`의 「옮기는 창」. 그림은 `canon-many`.
+- C30. ✓ 노트 A가 링크한 글 B의 본문이 A를 확인한 날 안에 바뀌어도 A에 「기댄 글이 바뀜」이 보인다. (시험)
+- C31. ✓ 노트에서 에이전트의 제안을 승인해도 「기댄 글이 바뀜」은 남는다. A를 다시 확인해야 사라진다. (시험)
+- C32. 기댄 글의 해시를 적지 않은 옛 확인은 전과 같이 읽힌다. 앱은 옛 노트를 저절로 고쳐 쓰지 않는다. (시험)
 
 ## 9. 하지 않을 것
 
@@ -276,11 +279,11 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
 
 ## 10. 건드릴 영역
 
-- 서버와 형식: `packages/core/src/contract/notes.ts` · `packages/core/src/contract/research.ts` · `apps/server/src/noteList.ts` · `apps/server/src/noteCopy.ts` · `apps/server/src/agentCheck.ts` · `apps/server/src/agentEdits.ts` · `apps/server/src/agentSuggest.ts` · `apps/server/src/conceptNotes.ts` · `apps/server/src/mcp.ts` · `apps/server/src/mcpTasks.ts` · `apps/server/src/mcpTopics.ts` · `apps/server/src/noteMove.ts`
+- 서버와 형식: `packages/core/src/contract/notes.ts` · `packages/core/src/contract/research.ts` · `apps/server/src/noteList.ts` · `apps/server/src/noteCopy.ts` · `apps/server/src/agentCheck.ts` · `apps/server/src/agentEdits.ts` · `apps/server/src/agentSuggest.ts` · `apps/server/src/conceptNotes.ts` · `apps/server/src/mcp.ts` · `apps/server/src/mcpTasks.ts` · `apps/server/src/mcpTopics.ts` · `apps/server/src/noteMove.ts` · `apps/server/src/leanChanges.ts` · `apps/server/src/leanSource.ts` · `apps/server/src/docs.ts` · `apps/server/src/canon.ts` · `apps/server/src/agentCanonCard.ts` · `apps/server/src/agentEditTarget.ts` · `apps/server/src/routes/notes.ts` · `apps/server/src/routes/docs.ts` · `apps/server/src/routes/canon.ts`
 - 화면: `apps/web/src/Topics.tsx` · `apps/web/src/TaskDoc.tsx` · `apps/web/src/DocInfo.tsx` · `apps/web/src/noteInfoParts.tsx` · `apps/web/src/RightSidebar.tsx` · `apps/web/src/Sidebar.tsx` · `apps/web/src/ReviewNote.tsx` · `apps/web/src/EditBundles.tsx` · `apps/web/src/NoteCardView.tsx` · `apps/web/src/docTools.tsx` · `apps/web/src/MoveNote.tsx` · `apps/web/src/NoteHistory.tsx` · `apps/web/src/uiNames.en.json` · `scripts/shots/screens.mjs`
 - 작업의 글: `apps/server/src/taskVerdict.ts` · `apps/server/src/taskReport2.ts`
 - 가벼운 시작과 보고: `packages/core/src/task-status.ts` · `apps/server/src/taskStart.ts` · `apps/web/src/taskFacts.ts` · `apps/web/src/TaskStart.tsx` · `docs/agent-delegated-work.md`
-- 형식 문서: `docs/repo-format.md` (`note.yaml`의 `task` 칸)
+- 형식 문서: `docs/repo-format.md` (`note.yaml`의 `task` 칸 · `checked.leans` · `checked.leansAt` 칸)
 - 소개: `docs/about/common/edits.md` · `docs/about/common/suggestions.md` · `docs/about/notes/topic-screen.md` · `docs/about/notes/note-info.md` · `docs/about/notes/note-edit-review.md` · `docs/about/common/instructions.md` · `docs/about/notes/note-history.md` · `docs/about/knowledge/moving-notes.md`
 - 고위험 파일과 잠긴 글: 없음
 
@@ -388,3 +391,5 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
 고침: 2026-12-29 · PR 3 · 「정본으로 옮기기」 창을 「노트 옮기기」 창 하나로 합친다. 노트의 ⋯에는 「옮기기…」만 두고, 이 프로젝트의 주제를 고르면 「옮기기」와 「옮기고 확인함」이 보인다. 「읽을 글」의 버튼과 C20 · C29의 동작은 그대로다. Q16의 「정본은 따로 둔다」가 바뀐다. 두 버튼이 한 창에 있으므로 「옮기고 확인함」도 「옮기기」처럼 주 주제만 바꾼다(전에는 옛 주 주제가 둘째로 남았다) · 사용자: 「파일을 옮기는 카드는 이미 만든게 있는데 통일해봐」, 카드 「프로젝트의 「정본으로 옮기기」도 「노트 옮기기」 창 하나로 합칠까요?」에서 「하나로 합치기」
 
 고침: 2027-01-02 · Q8 · Q8의 답과 「7. 작업 계획」의 「가벼운 시작」(작업에 종류를 두지 않는다)은 명세 180(2026-12-30 승인)의 「3. 변경」이 바꾼다고 적었다. 이 글은 그대로 두고 가리키기만 한다. 작업의 유형을 다루기 전에 명세 180을 먼저 읽는다 · 뒤 명세가 바꾼 줄이 앞 글에 적혀 있지 않았다
+
+고침: 2027-01-02 · PR 7 · 기댄 글을 확인한 날 대신 「확인함」 때 적은 본문 해시로 견준다고 적고, 완료 조건 C30 · C31 · C32와 건드릴 영역의 파일을 더한다 · 사용자가 전체 검토의 결정 4에서 「기댄 글의 해시 저장」을, 바뀔 글을 보인 카드에서 「두 칸으로 고치고 합치기」를 골랐다. 앞의 방식은 확인한 날 안에 바뀐 글을 알리지 못했고, 제안을 승인하면 알림이 사라졌다.
