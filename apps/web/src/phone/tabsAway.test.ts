@@ -15,6 +15,11 @@ it('맨 위이거나 글이 짧으면 늘 보인다', () => {
   expect(tabsAway(at(10), at(40))).toBe(false)
   expect(tabsAway(at(70), at(90, 700, 800))).toBe(false)
 })
+it('대화는 맨 아래에서도 보인다. 다른 화면의 맨 아래는 그대로다', () => {
+  expect(tabsAway(at(2200), at(2290), true)).toBe(false)
+  expect(tabsAway(at(2200), at(2290))).toBe(true)
+  expect(tabsAway(at(1000), at(1100), true)).toBe(true)
+})
 it('탭이 숨어 칸이 커지며 자리가 밀린 것은 위로 올린 것이 아니다', () => {
   expect(tabsAway(at(2300, 700), at(2240, 760))).toBeUndefined()
 })

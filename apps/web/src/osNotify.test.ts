@@ -1,7 +1,13 @@
 // 맥 알림 한 곳 (osNotify.ts, 12/25 결정): 맥 앱 창은 앱의 명령 둘(notify_permission · notify_waiting, 창이 Rust에서 알림 플러그인을 부른다)로,
 // 명령이 없는 예전 판 창은 띄우지 않고 'none', 브라우저는 Notification 그대로
+import fs from 'node:fs'
+import path from 'node:path'
+import vm from 'node:vm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { askNotifyPermission, notifyPermission, probeDesktopNotify, resetDesktopNotify, showOsNotice } from './osNotify'
+import { askNotifyPermission, notifyPermission, probeDesktopNotify, resetDesktopNotify, showOsNotice, watchNoticeTaps } from './osNotify'
+import { go } from './router'
+
+vi.mock('./router', async (load) => ({ ...await load<typeof import('./router')>(), go: vi.fn() }))
 
 type Call = { cmd: string; args?: Record<string, unknown> }
 /** 맥 앱 창: answers = 명령마다 답 (없으면 거절: 예전 판 창 · 허락하지 않은 명령) */
@@ -20,7 +26,7 @@ function macWindow(answers: Record<string, unknown>) {
   })
   return calls
 }
-const notice = (silent = true) => ({ title: '대화 A', body: '허락을 기다립니다', tag: 'agent-a', silent, onClick: vi.fn() })
+const notice = (silent = true) => ({ title: '대화 A', body: '허락을 기다립니다', tag: 'agent-a', silent, to: { page: 'agent', id: 'a' } as const })
 
 describe('맥 앱 창의 맥 알림', () => {
   afterEach(() => { vi.unstubAllGlobals(); resetDesktopNotify() })
@@ -101,8 +107,53 @@ describe('브라우저의 맥 알림', () => {
     expect(first?.args).toEqual(['대화 A', { body: '허락을 기다립니다', tag: 'agent-a', silent: true }])
     first?.onclick?.()
     expect(focus).toHaveBeenCalled()
-    expect(n.onClick).toHaveBeenCalled()
+    expect(go).toHaveBeenCalledWith({ page: 'agent', id: 'a' })
     expect(first?.close).toHaveBeenCalled()
+  })
+
+  /** 안드로이드 크롬: 쪽에서 만들면 오류 */
+  const android = (serviceWorker: unknown) => {
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('Notification', Object.assign(function () { throw new TypeError('Illegal constructor') }, { permission: 'granted' }))
+    vi.stubGlobal('navigator', { serviceWorker })
+  }
+
+  it('안드로이드에서는 서비스 워커로 띄운다', async () => {
+    const showNotification = vi.fn().mockResolvedValue(undefined)
+    android({ getRegistration: async () => ({ showNotification }) })
+    expect(showOsNotice(notice())).toBe(true)
+    await vi.waitFor(() => expect(showNotification).toHaveBeenCalledWith('대화 A', { body: '허락을 기다립니다', tag: 'agent-a', silent: true, data: '#/agent/a' }))
+  })
+
+  it('워커가 없거나 띄우지 못해도 오류를 내지 않는다', async () => {
+    android(undefined)
+    expect(showOsNotice(notice())).toBe(false)
+    const showNotification = vi.fn().mockRejectedValue(new TypeError('no active worker'))
+    for (const r of [undefined, { showNotification }]) { android({ getRegistration: async () => r }); showOsNotice(notice()) }
+    await vi.waitFor(() => expect(showNotification).toHaveBeenCalled())
+  })
+
+  it('알림을 누르면 열린 앱 창이 그 화면을 열고, 창이 없으면 새로 연다', async () => {
+    const on: Record<string, (e: unknown) => void> = {}
+    const openWindow = vi.fn()
+    let windows: unknown[] = []
+    const self = { addEventListener: (k: string, f: (e: unknown) => void) => { on[k] = f }, clients: { matchAll: async () => windows, openWindow } }
+    vm.runInNewContext(fs.readFileSync(path.join(import.meta.dirname, '../public/offline-worker.js'), 'utf8'), { self, URL })
+    const tap = async (data: unknown) => { let done: unknown; const close = vi.fn(); on.notificationclick?.({ notification: { data, close }, waitUntil: (p: unknown) => { done = p } }); await done; expect(close).toHaveBeenCalled() }
+    await tap('#/agent/a')
+    expect(openWindow).toHaveBeenCalledWith('/#/agent/a')
+    await tap('https://example.com')
+    expect(openWindow).toHaveBeenCalledTimes(1)
+    const listen = vi.fn()
+    watchNoticeTaps({ addEventListener: listen })
+    const focus = vi.fn(), picture = { url: 'https://phone.test/api/x.png', postMessage: vi.fn(), focus: vi.fn() }
+    windows = [picture, { url: 'https://phone.test/#/projects', postMessage: (data: unknown) => listen.mock.calls[0]?.[1]({ data }), focus }]
+    vi.mocked(go).mockClear()
+    await tap('#/agent/a')
+    expect(go).toHaveBeenCalledWith({ page: 'agent', id: 'a' })
+    expect(focus).toHaveBeenCalled()
+    expect(picture.focus).not.toHaveBeenCalled()
+    expect(openWindow).toHaveBeenCalledTimes(1)
   })
 
   it('허락하지 않았으면 띄우지 않고, 묻기는 아직 묻지 않았을 때만', async () => {

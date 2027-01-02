@@ -57,6 +57,17 @@ export async function gatherWork({ root, work, chats, git, prs, since, until = I
   } finally { if (!kept) await mine.drop() }
 }
 
+/**
+ * 작업 폴더를 볼 차례: 열린 PR을 맡은 대화(held = 그 브랜치 이름의 끝)의 것, 그다음 최근에 쓴 것부터.
+ * 보는 수에 한도가 있어, 읽은 차례대로 자르면 폴더가 많은 컴퓨터에서 새 대화의 폴더가 빠진다 (2027-01-02).
+ * 폴더의 때는 안쪽 파일을 고쳐도 그대로라, 글 폴더와 git이 쓰는 파일의 때를 함께 본다
+ */
+export function foldersInOrder(dirs, held = []) {
+  const at = (p) => { try { return fs.statSync(p).mtimeMs } catch { return 0 } }
+  return dirs.map((dir) => ({ dir, held: held.some((id) => path.basename(dir).endsWith(id)), at: Math.max(...['', '.agents/specs', '.agents/goals', '.git/index', '.git/logs/HEAD'].map((f) => at(path.join(dir, f)))) }))
+    .sort((a, b) => Number(b.held) - Number(a.held) || b.at - a.at || (a.dir < b.dir ? 1 : -1)).map((x) => x.dir)
+}
+
 /** 아직 지우지 않은 임시 폴더. 끝날 때 지운다 */
 const left = new Set()
 const clean = () => { for (const d of left) try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 3 }) } catch { /* 늦게 끝난 git이 쓰는 중이다 */ } }
@@ -224,7 +235,7 @@ async function collect({ root, work, chats, prs, since, memo, kept, late, git })
       return { id: await commit(await line(['write-tree'], index), head), partial, times }
     } catch { return { id: null, partial: true, times } } finally { await fs.promises.rm(at, { force: true }).catch(() => {}) }
   }
-  const dirs = [...listed, ...clones].slice(0, MAX_FOLDERS)
+  const dirs = foldersInOrder([...listed, ...clones]).slice(0, MAX_FOLDERS)
   const folders = (await Promise.all(dirs.map(async (dir) => {
     const r = await git(dir, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all', '--no-renames', '--ignore-submodules=all'])
     if (r.code !== 0) { missed++; return [] }

@@ -8,7 +8,9 @@ import { keepTitles } from './operatingDocs'
 import { Icon } from './icons'
 import { openAppLabel, t } from './i18n'
 import { Button, IconButton, TextButton } from './parts/Button'
-import { MoreMenu } from './parts/MoreMenu'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
+import { useScreenBar } from './phone/screen'
+import { usePhone } from './phoneLayout'
 import { Empty } from './parts/Empty'
 import { PaneHead } from './parts/PageHead'
 import { Tag } from './parts/Tag'
@@ -74,10 +76,22 @@ function GuideTab({ rid, path }: { rid: string; path: string }) {
     read: () => rapi.guide(path).then((d) => ({ text: d.body, hash: d.hash })),
     write: async (text, hash) => { wrote(await rapi.saveGuide(path, text, hash)); setDraft(null); setStale(false) },
   }) : undefined)
+  const phone = usePhone()
+  const lockedTip = t('잠긴 지침입니다. 잠금을 먼저 풀어 주세요', 'This guidance is locked. Unlock it first')
+  const menu: MoreItem[] = data && RULE_FILE.test(path) ? [
+    { label: t('운영 문서로 옮기기', 'Move to operating documents'), ui: '운영 문서로 옮기기', disabled: data.locked, tip: data.locked ? lockedTip : t('옮기면 에이전트가 승인 없이 고칩니다', 'After the move agents edit it without approval'), onClick: () => void act.switchDoc(where, 'operations') },
+    { label: t('삭제', 'Delete'), ui: '지침 지우기', danger: true, disabled: data.locked, tip: t('15일 보관 뒤 지웁니다', 'Kept for 15 days, then deleted'), onClick: () => void act.removeDoc(path, where.title) },
+  ] : []
+  // 폰: 둘째 머리줄 대신 폰 머리줄의 ⋯에 모은다 (phone/screen.ts). 맥 앱으로 여는 단추는 폰에서 쓸 일이 없어 뺀다
+  useScreenBar(phone && data && !draft ? { items: [
+    { label: t('수정', 'Edit'), ui: '지침 고치기', disabled: busy || data.locked, tip: data.locked ? lockedTip : undefined, onClick: () => open(data) },
+    { label: data.locked ? t('잠금 풀기', 'Unlock') : t('잠그기', 'Lock'), ui: '지침 잠금', disabled: busy, onClick: () => void lock(!data.locked) },
+    ...menu,
+  ] } : null)
   if (error && !data) return <div className="ws-doc"><Empty center>{error.message}</Empty></div>
   if (!data) return <div className="ws-doc" />
 
-  const run = async (job: () => Promise<GuideDoc>, done: (d: GuideDoc) => void) => {
+  async function run(job: () => Promise<GuideDoc>, done: (d: GuideDoc) => void) {
     setBusy(true)
     try {
       const d = await job()
@@ -93,12 +107,12 @@ function GuideTab({ rid, path }: { rid: string; path: string }) {
     } finally { setBusy(false) }
   }
   const save = () => draft && run(() => rapi.saveGuide(path, draft.text, draft.base), () => { setDraft(null); flash(t('지침을 저장했습니다', 'Saved the guidance')) })
-  const lock = (locked: boolean) => run(() => rapi.lockGuide(path, locked, data.hash), () => flash(locked ? t('지침을 잠갔습니다', 'Locked the guidance') : t('잠금을 풀었습니다', 'Unlocked the guidance')))
+  function lock(locked: boolean) { return data && run(() => rapi.lockGuide(path, locked, data.hash), () => flash(locked ? t('지침을 잠갔습니다', 'Locked the guidance') : t('잠금을 풀었습니다', 'Unlocked the guidance'))) }
   const reload = async () => { const r = await refetch(); if (r.data) open(r.data) }
 
   return (
     <div className="ws-doc file-tab" data-ui="지침 파일 보기">
-      <PaneHead ui="머리줄">
+      {(!phone || draft) && <PaneHead ui="머리줄">
         <span className="crumb" title={path}>{t('규칙과 운영', 'Rules and operations')} · <b>{RULE_FILE.test(path) ? title : path}</b></span>
         <span className="sp" />
         {draft ? <>
@@ -110,11 +124,8 @@ function GuideTab({ rid, path }: { rid: string; path: string }) {
             <input type="checkbox" checked={data.locked} disabled={busy} onChange={(e) => void lock(e.target.checked)} />{t('잠그기', 'Lock')}</label>
           <IconButton data-ui="지침 고치기" disabled={busy || data.locked} title={data.locked ? t('잠긴 지침입니다. 잠금을 먼저 풀어 주세요', 'This guidance is locked. Unlock it first') : t('수정 — 파일의 원문을 고칩니다', 'Edit the source of this file')} aria-label={t('수정', 'Edit')} onClick={() => open(data)}>{Icon.pencil}</IconButton>
         </>}
-        {!draft && RULE_FILE.test(path) && <MoreMenu ui="지침 메뉴" items={[
-          { label: t('운영 문서로 옮기기', 'Move to operating documents'), ui: '운영 문서로 옮기기', disabled: data.locked, tip: data.locked ? t('잠긴 지침입니다. 잠금을 먼저 풀어 주세요', 'This guidance is locked. Unlock it first') : t('옮기면 에이전트가 승인 없이 고칩니다', 'After the move agents edit it without approval'), onClick: () => void act.switchDoc(where, 'operations') },
-          { label: t('삭제', 'Delete'), ui: '지침 지우기', danger: true, disabled: data.locked, tip: t('15일 보관 뒤 지웁니다', 'Kept for 15 days, then deleted'), onClick: () => void act.removeDoc(path, where.title) },
-        ]} />}
-      </PaneHead>
+        {!draft && menu.length > 0 && <MoreMenu ui="지침 메뉴" items={menu} />}
+      </PaneHead>}
       <section className="pane" data-ui="본문">
         <div className="scroll">
           {draft ? <div className="page-body">

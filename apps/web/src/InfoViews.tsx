@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Icon } from './icons'
 import { IconButton, TextButton } from './parts/Button'
 import { Empty } from './parts/Empty'
-import { setCitesSlot, setRightMode, useCiteCount, useInfoView, useInfoViews, useInfoViewsOwner, type InfoView } from './noteScreen'
+import { setCitesSlot, setRightMode, useCiteCount, useInfoView, useInfoViews, useInfoViewsOwner, type InfoView, type RightMode } from './noteScreen'
 import { t } from './i18n'
 
 /**
@@ -35,8 +35,16 @@ export function ViewTabs<V extends string>({ views, on, onChoose, label = t('정
   )
 }
 
-/** 폰에는 오른쪽 레일이 없다: 노트의 세 칸(작업 문서는 정보 · 링크)을 머리줄에서 고른다 */
-export const PhoneInfoTabs = ({ on, cites }: { on: InfoView; cites: boolean }) => <ViewTabs views={VIEWS.filter((x) => cites || x.v !== 'cites')} on={on} onChoose={setRightMode} />
+type PhoneView = InfoView | 'records' | 'review'
+const PHONE_VIEWS: InfoViewTab<PhoneView>[] = [...VIEWS,
+  { v: 'records', icon: Icon.comment, label: () => t('기록', 'Records'), ui: '기록 칸 보기' },
+  { v: 'review', icon: Icon.review, label: () => t('수정 검토', 'Edit review'), ui: '수정 검토 칸 보기' },
+]
+/** 폰에는 오른쪽 레일이 없다: 그 문서가 가진 칸(modes)을 어느 칸에서나 머리줄에서 고른다. 전에는 기록 칸을 한 번 열면 정보로 돌아올 길이 없었다 (2027-01-02) */
+export function PhoneInfoTabs({ on, modes }: { on: RightMode; modes: readonly RightMode[] }) {
+  const views = PHONE_VIEWS.filter((x) => modes.includes(x.v)), now = views.find((x) => x.v === on)
+  return now && views.length > 1 ? <ViewTabs views={views} on={now.v} onChoose={setRightMode} /> : null
+}
 
 /** 정보 · 링크 · 인용한 논문 칸의 내용. 링크 수를 머리줄에 알린다. cites가 거짓이면 인용한 논문 칸이 없는 문서(작업)라 정보를 보인다 */
 export function InfoViews({ links, info, linksBody, cites = true }: { links: number; info: ReactNode; linksBody: ReactNode; cites?: boolean }) {

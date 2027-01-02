@@ -7,7 +7,6 @@ import { appInView } from './bannerQueue'
 import { feedbackLabel } from './feedbackTags'
 import { t } from './i18n'
 import { qk } from './queries'
-import { go } from './router'
 import { store } from './store'
 
 // ---------- 피드백 알림 (10/31 시안 7절, 피드백 10/30 23:58): 새로 「확인 필요」가 된 항목마다 한 번 맥 알림 ----------
@@ -48,7 +47,7 @@ export function useFeedbackNotify(): void {
     if (!fresh.length || !feedbackNotifyOn() || notifyPermission() !== 'granted' || appInView()) return
     for (const e of fresh) {
       // 소리는 대화가 나를 기다릴 때만 (chatSound.ts)
-      showOsNotice({ title: t('피드백 확인 필요', 'Feedback needs review'), body: turnBody(e), tag: `feedback-${e.key}`, silent: true, onClick: () => go({ page: 'feedback' }) })
+      showOsNotice({ title: t('피드백 확인 필요', 'Feedback needs review'), body: turnBody(e), tag: `feedback-${e.key}`, silent: true, to: { page: 'feedback' } })
     }
   }, [entries])
 }

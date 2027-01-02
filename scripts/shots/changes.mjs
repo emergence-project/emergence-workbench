@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { startGit } from './seed-git.mjs'
 
 const HOUR = 3_600_000
 /** 지금에서 h시간 전 (분은 고정해 그림의 시각이 덜 흔들리게: 정각) */
@@ -15,7 +16,7 @@ export function seedChanges(repo, configDir, rid) {
     git(['commit', '-q', '--allow-empty', '-m', msg], { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: 'sample@example.org', GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: 'sample@example.org', GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when })
   }
   const touch = (rel, text) => fs.appendFileSync(path.join(repo, rel), text)
-  git(['init', '-q', '-b', 'main'])
+  startGit(repo)
   commit('예제 연구', 'Ada E. Example', ago(24 * 20))
   // 사흘 전 · 이틀 전: 노트 하나를 이틀에 걸쳐 고침 (작성일시가 범위로 보인다)
   touch('workbench/notes/kempe-chains/main.tex', '\n% 사례 하나 더\n')
@@ -48,7 +49,7 @@ export function seedBlockHistory(repo, rel) {
     git(['commit', '-q', '--allow-empty', '-m', msg], { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email, GIT_AUTHOR_DATE: ago(hours), GIT_COMMITTER_DATE: ago(hours) })
   }
   const me = ['Ada E. Example', 'sample@example.org'], agent = ['Claude', 'claude@agents.emergence-workbench']
-  if (!fs.existsSync(path.join(repo, '.git'))) git(['init', '-q', '-b', 'main'])
+  startGit(repo)
   save(src.replace('Let $G$ be a finite planar graph', 'Let $G$ be a planar graph').replace('Colorings from lists of size five', 'List colorings'), 'Add the theorem', ...me, 72)
   save(fs.readFileSync(file, 'utf8').replace('List colorings', 'Colorings from lists of size five'), 'Name the theorem after its statement', ...agent, 48)
   save(`${fs.readFileSync(file, 'utf8')}\n`, 'Tidy the note', ...me, 30)
@@ -59,7 +60,7 @@ export function seedNoteHistory(repo, rel) {
   const git = (args, env = {}) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...env }, stdio: 'pipe' })
   const who = { GIT_AUTHOR_NAME: 'Ada E. Example', GIT_AUTHOR_EMAIL: 'sample@example.org', GIT_COMMITTER_NAME: 'Ada E. Example', GIT_COMMITTER_EMAIL: 'sample@example.org' }
   const commit = (msg, when) => { git(['add', '-A']); git(['commit', '-q', '--allow-empty', '-m', msg], { ...who, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when }) }
-  if (!fs.existsSync(path.join(repo, '.git'))) { git(['init', '-q', '-b', 'main']); commit('예제 연구', ago(24 * 20)) }
+  if (startGit(repo)) commit('예제 연구', ago(24 * 20))
   const file = path.join(repo, rel)
   /** n번째 절 제목(## ) 아래 첫 글 줄을 바꾸거나(to), 그 절 끝에 줄을 더한다(add) */
   const edit = (n, to, add) => {

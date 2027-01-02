@@ -170,7 +170,10 @@ await caseOf('bar-in-head', async (page) => {
   // 한 줄인 동안 이름은 120px(짧으면 제 폭)까지만 준다
   for (const width of [1100, 1000, 940, 880]) { const b = await at(width, `tab-${width}`); assert(b.low || b.name >= Math.min(119, b.wants), `${width}: the name shrank to ${b.name}px in one row`) }
   assert.equal((await at(760, 'tab-narrow')).low, true, 'The bar did not go to a second row in a narrow tab')
-  assert.equal((await at(390, 'tab-phone')).low, true, 'The bar did not go to a second row on a phone')
+  // 폰은 이름과 단추가 화면의 머리줄에 있다 (2027-01-02): 탭에는 상태 한 줄만 남고 막대가 없다
+  await page.setViewportSize({ width: 390, height: 900 })
+  await tab.locator('[data-ui="작업물 상태 줄"]').waitFor()
+  assert.equal(await tab.locator('.pill-bar').count(), 0, 'The bar stays in the tab on a phone')
   // 단추가 늘면(슬라이드 글 도구) 그때 다시 정한다
   await page.setViewportSize({ width: 1000, height: 900 })
   await page.goto(new URL(`#/r/${rid}/outputs/2026-12-02-recolor-mockup`, base).href)
@@ -182,9 +185,9 @@ await caseOf('bar-in-head', async (page) => {
   // 둘째 줄보다도 길면 글 도구만 옆으로 구르고, 나머지 단추는 머리줄 안에 남는다
   await page.setViewportSize({ width: 390, height: 900 })
   await page.waitForTimeout(400)
-  const phone = await tab.locator(HEAD).evaluate((h) => {
+  const phone = await tab.locator('.pill-bar').evaluate((h) => {
     const r = h.getBoundingClientRect(), tools = h.querySelector('.pill-tools')
-    return { rolls: tools.scrollWidth > tools.clientWidth, out: [...h.querySelectorAll('.head-bar button')].filter((b) => b.offsetWidth && !tools.contains(b)).filter((b) => b.getBoundingClientRect().right > r.right + 1).length }
+    return { rolls: tools.scrollWidth > tools.clientWidth, out: [...h.querySelectorAll('button')].filter((b) => b.offsetWidth && !tools.contains(b)).filter((b) => b.getBoundingClientRect().right > r.right + 1).length }
   })
   await page.screenshot({ path: `${out}/bar-slides-phone.png` })
   assert.deepEqual(phone, { rolls: true, out: 0 }, 'The slide tools on a phone')

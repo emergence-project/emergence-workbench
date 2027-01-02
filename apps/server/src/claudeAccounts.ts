@@ -36,6 +36,7 @@ import { claudeEnv, claudeExecutable, setClaudeBaseDir } from './ask.js'
 import { stopChild } from './childStop.js'
 import { setLoginBook } from './claudeLogin.js'
 import { codexBin, forgetCodexLogin } from './codexCli.js'
+import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 import { deviceAuthOf, loginUrl, plain } from './loginOutput.js'
 import { WorkbenchError } from './workbench.js'
@@ -111,7 +112,7 @@ export class ClaudeAccounts {
   }
   private save(v: Saved) {
     fs.mkdirSync(this.configDir, { recursive: true })
-    fs.writeFileSync(this.file, `${JSON.stringify(v, null, 2)}\n`)
+    writeAtomic(this.file, `${JSON.stringify(v, null, 2)}\n`)
   }
   private cli() { return this.opts.cli ? this.opts.cli() : this.kind === 'codex' ? codexBin(this.configDir) : claudeCli() }
   private get home() { return this.opts.home ?? os.homedir() }

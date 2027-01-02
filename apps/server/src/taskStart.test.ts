@@ -69,6 +69,7 @@ describe('C5 · 작업을 만들고 새 대화에 맡긴다', () => {
     expect(prompts[0]).toContain(task.id)
     expect(prompts[0]).toContain('문헌과 같다')
     expect(prompts[0]).toContain('notes/a.md')
+    expect(prompts[0]).not.toContain('an earlier task')
   })
   it('완료 조건을 비우면 plan-by는 none이고, 에이전트의 제안은 사용자가 적은 목표를 덮거나 되풀이하지 않는다', async () => {
     const { task } = await good(post('/tasks', { title: 'Open end', task: 'L=48을 잰다', start: START }))
@@ -82,13 +83,19 @@ describe('C5 · 작업을 만들고 새 대화에 맡긴다', () => {
     expect(v2!.sections!.plan).toContain('1. 돌린다')
   })
   it('4절 「새 작업으로」: 새 작업과 대화를 만들고 started에 새 id를 적는다', async () => {
-    const { taskId } = await good(post('/task-reports', { chat: 'c-next', title: 'Next source', summary: 's', next: [{ task: 'L=64를 잰다' }] }, AGENT))
+    const { taskId } = await good(post('/task-reports', { chat: 'c-next', title: 'Next source', summary: 's', next: [{ task: 'L=64를 잰다' }, { task: 'L=96을 잰다' }] }, AGENT))
     const from = await read(taskId)
     const { task, started } = await good(post(`/tasks/${taskId}/next`, { i: 1, action: 'start', edit: { start: START }, baseHash: from.hash }))
     expect(task.next[0]).toMatchObject({ started: started.id })
     expect(started.v2.chat).toBeTruthy()
     expect(started.references).toContain(from.file)
+    // the new conversation is told that this reference is a task whose failed ways it reads first
+    await idle(started.v2.chat)
+    expect(prompts.find((x) => x.includes(started.id))).toMatch(new RegExp(`References to read first:\\n- ${from.file}\\n…/tasks/<id>\\.md = an earlier task \\(task_read with that id\\)\\. Before you choose a method, read what it already tried`))
     expect((await post(`/tasks/${taskId}/next`, { i: 1, action: 'start', edit: { start: START }, baseHash: task.hash })).statusCode).toBe(409)
+    // a list that is sent stays as sent, also when empty: the dialog always sends one, so it fills in the parent itself (apps/web taskStartText.ts nextRefs)
+    const emptied = await good(post(`/tasks/${taskId}/next`, { i: 2, action: 'start', edit: { start: START, references: [] }, baseHash: task.hash }))
+    expect(emptied.started.references).toEqual([])
   })
   it('대화를 열지 못하면 작업 파일도 남지 않고, 에이전트는 대화를 열어 맡기지 못한다', async () => {
     const n = await chatCount()

@@ -1,11 +1,12 @@
 import { appAddressOf, LIBRARY_RID, parseNoteBlocks } from '@rw/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ConflictError, docsApi, type DocHeadSaved, type DocReviewChoice, type NoteDoc } from './api'
-import { askConfirm } from './askText'
+import { askConfirm, askText } from './askText'
 import type { FlashAction } from './flash'
 import { AddToStudyDialog } from './StudyAddTo'
 import { MoveNoteDialog, openDoc, undoAction } from './MoveNote'
 import type { ToolbarItem } from './NoteToolbar'
+import { usePhone } from './phoneLayout'
 import { go } from './router'
 import { Tag } from './parts/Tag'
 import { TRASH_DAYS } from './noteTrash'
@@ -35,6 +36,7 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
   /** 지운 것을 되돌린 뒤 (그 노트를 다시 연다) */
   onBack?(doc: string): void
 }) {
+  const phone = usePhone()
   const [d, setD] = useState<NoteDoc | null>(null)
   const [busy, setBusy] = useState(false)
   /** 고치려고 잠시 풀었다: 편집 완료 때 다시 잠근다 */
@@ -177,7 +179,8 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
     d.locked
       ? { label: t('잠금 풀기', 'Unlock'), ui: '잠금 풀기', disabled: busy, tip: t('앱과 에이전트가 이 노트를 다시 고칠 수 있습니다', 'The app and agents can edit this note again'), onClick: () => void setLocked(false) }
       : { label: t('수정 잠그기', 'Lock editing'), ui: '수정 잠그기', disabled: busy, tip: t('앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit it. The pencil unlocks it while you edit'), onClick: () => void setLocked(true) },
-    { label: revealLabel(), ui: 'Finder에서 보기', onClick: () => { api.reveal(d.doc).catch((e: Error) => onSaved(e.message)) } },
+    // 폰에서 누르면 손에 든 폰이 아니라 맥에서 창이 열린다
+    ...(phone ? [] : [{ label: revealLabel(), ui: 'Finder에서 보기', onClick: () => { api.reveal(d.doc).catch((e: Error) => onSaved(e.message)) } }]),
     { label: t('공부에 추가…', 'Add to Study…'), ui: '공부에 추가', tip: t('공부의 장에서 읽을 것으로 더합니다. 노트는 이 자리에 그대로 있습니다', 'Adds it to the reading list of a study chapter. The note stays here'), onClick: () => setToStudy(true) },
     { label: t('옮기기…', 'Move…'), ui: '노트 옮기기', disabled: busy, tip: t('다른 주제 · 프로젝트나 지식 라이브러리로 옮기고 링크와 그림을 함께 고칩니다', 'Moves it to another topic, project or the knowledge library, and updates links and figures'), onClick: () => void startMove() },
     { label: t('삭제', 'Delete'), ui: '노트 지우기', danger: true, tip: t(`${TRASH_DAYS}일 보관 뒤 지웁니다`, `Kept for ${TRASH_DAYS} days, then deleted`), onClick: () => void remove() },
@@ -190,6 +193,14 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
 }
 
 export const NOT_DELETED = () => t('저장하지 못한 글이 있어 지우지 않았습니다. 저장 상태를 확인해 주세요.', 'Not deleted: some text is not saved. Check the save status.')
+
+/** 폰의 ⋯ 「이름 수정」 (2027-01-02 사용자 승인 시안 phone-places): 맥은 고치기를 열어 머리줄에서 바꾸는데, 폰에서는 본문을 고치지 않아 이름을 바꿀 길이 없었다 */
+export function renameMenuItem(title: string, rename: (draft: string) => unknown, disabled: boolean): ToolbarItem {
+  return { label: t('이름 수정', 'Rename'), ui: '폰 노트 이름 수정', disabled, tip: t('잠긴 노트는 이름을 바꾸지 않습니다', 'A locked note is not renamed'), onClick: () => void (async () => {
+    const next = (await askText({ title: t('이름 수정', 'Rename'), label: t('이름', 'Name'), initial: title, ok: t('저장', 'Save') }))?.trim()
+    if (next && next !== title) await rename(next)
+  })() }
+}
 
 /** ⋯ 메뉴의 「파일 다시 읽기」: 두 노트 화면이 같은 항목을 쓴다 (명세 70 ④). onClick은 저장하지 않은 고침을 버리고 다시 읽는다 */
 export function reloadMenuItem(onClick: () => void): ToolbarItem {

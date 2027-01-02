@@ -7,6 +7,7 @@ import type { NoteToDocMoved, NoteToDocPlan } from '@rw/core/contract/research'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
 import { hashOf } from './fsutil.js'
+import { removeTmp } from './testTmp.js'
 
 const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
 const AGENT = { 'x-rw-agent': 'claude-code' }, URL = '/api/researches/p/project-docs/note'
@@ -36,7 +37,7 @@ beforeEach(async () => {
   fs.mkdirSync(path.join(tmp, 'config')); fs.writeFileSync(path.join(tmp, 'config/config.yaml'), `researches:\n  - id: p\n    path: ${repo}\n`)
   app = buildApp({ configDir: path.join(tmp, 'config') }); await app.ready()
 })
-afterEach(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) })
+afterEach(async () => { await app.close(); await removeTmp(tmp) })
 
 describe('노트를 운영 문서로', () => {
   it('C13: 옮기기 전에 없어지는 ✓와 휴지통에 남는 그림, 끊기는 링크를 보인다', async () => {

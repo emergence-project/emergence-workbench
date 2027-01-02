@@ -4,6 +4,7 @@ import { useCmdEnter } from './cmdEnter'
 import { isDialogHostDisplayed } from './dialogVisibility'
 import { focusFirst, restoreFocus, trapTab } from './parts/dialogFocus'
 import { t } from './i18n'
+import { usePhoneBack } from './phoneBack'
 import { Button, IconButton } from './parts/Button'
 
 /**
@@ -66,6 +67,8 @@ export function CardEditDialog({ title, location, pc, ui, className = '', childr
     focusFirst(dialog.current, 'button')
     return restoreFocus(previous)
   }, [displayed])
+
+  usePhoneBack(onClose, { on: displayed })
 
   // ⌘↵ 저장: 한글을 친 직후(조합 중)에는 조합이 끝난 뒤 저장한다 (11/26). 전에는 조합 중 ⌘↵가 무시됐다
   const sendKey = useCmdEnter(() => { if (canSave) onSave() })

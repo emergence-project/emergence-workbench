@@ -21,7 +21,7 @@ code:
 ---
 <!-- ko -->
 - 새 대화는 이 컴퓨터에 여유가 있을 때 시작합니다(11/19 메모리, 12/26 CPU). 여유는 남은 메모리가 전체의 25% · 6GB 이상이고 최근 1분의 CPU 사용이 80% 이하인 것입니다. 3개까지는 여유와 상관없이 늘 돕니다. 도는 대화는 멈추지 않습니다.
-- 막 시작한 대화는 아직 덜 쓰므로, 3분 동안 하나마다 메모리 3GB와 코어 2개를 미리 뺍니다. 그래서 한꺼번에 몰리지 않습니다(쉬는 18코어 맥에서 3분에 8개, 12코어 5개, 8코어 3개).
+- 막 시작한 대화는 아직 덜 쓰므로, 하나마다 메모리 3GB를 3분 동안, 코어 2개를 1분 동안 미리 뺍니다. 그래서 한꺼번에 몰리지 않습니다(쉬는 18코어 맥에서 1분에 8개, 12코어 5개, 8코어 3개). 1분이 지나면 그 대화가 쓰는 CPU는 최근 1분의 사용에 들어 있어 따로 빼지 않습니다(1/2, 그 전에는 코어도 3분 동안 빼서 CPU가 남아도 줄을 섰습니다).
 - 이 컴퓨터의 상한은 메모리가 32GB 이상이면 메모리 2GB마다 대화 하나이고, 코어 수의 1.5배를 넘지 않습니다(32GB · 12코어 16, 64GB · 18코어 27, 가장 커도 32)(1/1). 32GB보다 작으면 메모리 3GB · 코어 하나마다 대화 하나입니다(16GB · 8코어 5, 24GB · 12코어 8). 이 몫은 상한을 셀 때만 쓰고, 막 시작한 대화에 미리 빼는 몫과는 다릅니다.
 - 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값의 「동시 실행 수」는 처음 값이 「자동 (최대 N)」입니다. 수를 고르면 CPU를 보지 않고 그 수까지 돕니다(12/2). 메모리가 모자랄 때는 고른 수에 못 미쳐도 줄을 세웁니다.
 - 넘치는 대화는 「대기」로 순서대로 기다리다, 여유가 돌아오거나 하나가 끝나면 저절로 시작합니다(15초마다 확인). 입력란과 작업 현황이 기다리는 까닭(메모리 · CPU · 고른 수 · 이 컴퓨터의 상한)을 적습니다(12/26). 사용자가 직접 연 앱 수정 대화는 기다리지 않고 [클라우드에서 하기](#/about/agents/conversations)로 옮길 수 있습니다(12/27). 이미 도는 앱 수정 대화도 사용자가 골라 클라우드로 올릴 수 있습니다(12/29).
@@ -75,7 +75,7 @@ code:
 
 <!-- en -->
 - A new conversation starts while this computer has room (memory 11/19, CPU 12/26). Room means that at least 25% and 6 GB of memory are free and the CPU was at most 80% busy over the last minute. Up to 3 always run, whatever the room. Running conversations are never stopped.
-- A conversation that just started does not use its full share yet, so for 3 minutes the app sets aside 3 GB of memory and 2 cores for each one. This keeps many from starting in a burst (in 3 minutes, 8 on an idle 18-core Mac, 5 on 12 cores, 3 on 8 cores).
+- A conversation that just started does not use its full share yet, so for each one the app sets aside 3 GB of memory for 3 minutes and 2 cores for 1 minute. This keeps many from starting in a burst (in 1 minute, 8 on an idle 18-core Mac, 5 on 12 cores, 3 on 8 cores). After that minute, the CPU it uses is already in the use measured over the last minute, so nothing more is set aside (1/2; before, the cores were also set aside for 3 minutes, and conversations queued although the CPU had room).
 - With 32 GB of memory or more, this computer's maximum is one conversation per 2 GB of memory, and at most 1.5 times the number of cores (16 for 32 GB and 12 cores, 27 for 64 GB and 18 cores, never more than 32) (1/1). Below 32 GB it is one per 3 GB of memory and per core (5 for 16 GB and 8 cores, 8 for 24 GB and 12 cores). These shares only count the maximum. They are not the share set aside for a conversation that just started.
 - "Conversations at once" in Settings › Agents › Permissions and automation › Values the app sets starts at "Automatic (up to N)". If the user picks a number, that many run whatever the CPU load (12/2). When memory is short, conversations queue even below the picked number.
 - The rest wait in order as "Queued" and start by themselves when there is room or one ends (checked every 15 seconds). The input box and Work status say what they wait for: memory, CPU, the picked number or this computer's maximum (12/26). An app fix the user opened directly can move to [the cloud](#/about/agents/conversations) instead of waiting (12/27). The user can also move an app fix that is already running (12/29).

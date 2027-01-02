@@ -55,7 +55,7 @@ code:
   - packages/core/src/contract/entrust.ts
 ---
 <!-- ko -->
-- 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 홈의 ⚙ 관리나 설정으로 들어갑니다.
+- 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 관리 탭이나 설정으로 들어갑니다.
 - **왼쪽 목록**은 문서 홈 · 개발 현황과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다. 아직 합치지 않은 변경이 있는 글과 폴더에는 점이 붙고, 그동안 글 머리에는 파일의 경로가 보입니다.
   - 문서 홈 바로 아래의 「피드백」 줄은 레일의 「피드백」과 같은 [피드백 화면](#/about/feedback/overview)을 이 목록과 함께 엽니다. 줄의 수는 레일의 피드백 수와 같고, 문서 홈과 레일 「앱 문서」의 수에는 더하지 않습니다. 관리자 앱이 아니어도 이 줄이 있습니다.
   - 「에이전트 지침」을 열면 「환경」 다음에 「라이브러리」 묶음이 있습니다(12/28에 맨 아래에서 옮김). 공유 라이브러리의 지침이고, [라이브러리 설정](#/about/settings/library-admin)와 같은 목록입니다. 에이전트 지침은 「잠긴 글」이지만 이 문서들은 잠겨 있지 않아, 묶음 이름 옆에 「바로 수정」이라고 적습니다. 이 글의 정본은 GitHub의 main이 아니라 라이브러리의 파일입니다. 연필로 고치면 PR 없이 그 파일이 바뀝니다(12/28).
@@ -108,6 +108,7 @@ code:
   - 정렬에서 「맡은 에이전트」를 고르면 에이전트마다 한 묶음으로 보이고, 맡은 이가 없는 명세는 끝에 모입니다.
   - 상태는 글에 적힌 승인과 완료 조건에서 셉니다. 근거와 확인이 적힌 조건만 끝난 것으로 셉니다. main의 글에서는 근거가 진짜여야 합니다: 적은 PR이 모두 이 저장소의 main에 합쳐졌고(제목 끝의 「(#번호)」), 적은 그림과 파일이 모두 저장소에 있어야 합니다. PR의 주소는 이 저장소의 `/pull/번호`일 때만 셉니다. 다른 저장소의 주소와 폴더만 적은 것은 근거로 세지 않습니다. GitHub가 아니라 받아 둔 main에서 읽으므로, 연결이 없어도 완료가 되돌아가지 않습니다. 아직 합치지 않은 초안은 근거의 꼴만 봅니다. `pnpm agent:dev-status`와 같은 함수(`readSpecDoc`)를 씁니다.
   - 합치지 않은 초안은 열린 PR과 이 컴퓨터의 작업 폴더에서 찾습니다. 다른 계정이 연 PR은 제목만 보입니다. 대화의 「맡은 명세」처럼 경로만 적힌 링크로 열어도, main에 없는 글이면 그 초안이 「아직 합치지 않은 초안입니다」와 함께 열립니다. 다른 계정의 초안은 이렇게 열지 않습니다.
+  - 작업 폴더는 대화의 것과 앱 밖의 것을 따로 60개까지 봅니다. 대화의 것은 열린 PR을 맡은 대화가 먼저이고, 나머지는 최근에 쓴 것부터입니다. 같은 초안이 PR과 그 PR을 맡은 대화의 폴더에 함께 있으면 대화의 글을 엽니다.
 - **명세 한 장**은 보고서처럼 열두 칸으로 보입니다. 번호와 이름은 모든 명세에서 같습니다. 제목 아래에 한 줄 설명이 있습니다. 승인하기 전과 뒤에 펼쳐 두는 칸이 다릅니다.
   - 승인하기 전에는 「승인할 내용」을 펼쳐 보입니다: 1 목표 · 2 배경 · 3 변경 · 4 정할 것 · 5 위험 · 6 확인할 것. 적지 않은 칸은 「적혀 있지 않음」이라고 보입니다.
   - 「자세한 내용」은 칸마다 한 줄이고 누르면 펼칩니다: 7 작업 계획 · 8 완료 조건 · 9 하지 않을 것 · 10 건드릴 영역 · 11 참고 · 12 승인. 없는 칸은 보이지 않습니다.
@@ -167,6 +168,7 @@ code:
   - 대화에서 말로 승인한 명세가 고위험 파일을 적었고 견준 결과가 「맞음」이면 「앱에서 승인」이 보입니다. 누르면 앱이 PR을 열어 위의 기록을 남깁니다. 처음 승인한 날은 그대로입니다. 컴퓨터에서는 정보의 「승인」 줄에, 폰에서는 하단바 바로 위에 있습니다.
   - 「승인 취소」는 정보의 속성에 있습니다. 취소한 명세의 PR은 앱이 합치지 않습니다.
   - 앱 밖 에이전트가 낸 초안은 단추로 승인하지 않고 그 에이전트에게 말합니다.
+  - 승인을 청했지만 아직 승인할 수 없는 초안은 글 위의 알림에 까닭(아직 견주지 않음 · 견주는 중 · 견주지 못함 · 누락 있음)과 다음에 할 일을 보입니다.
 - **완료의 확인**은 명세의 맨 위 「확인할 것」에서 합니다. 「사용자 확인」을 붙인 조건이 여기와 내 차례에 함께 나옵니다.
   - 줄마다 해 보는 방법과 그 화면을 여는 단추가 있습니다. 명세에는 조건 아래에 `해 보기: 무엇을 하면 어떻게 되는지 · 화면 #/주소`로 적습니다. 방법이 없으면 「초안 받기」로 에이전트가 적고 「초안」이라고 보입니다.
   - 「확인함」을 누르면 그 줄에 `[x]`와 날짜가 적힙니다. 「아님」에는 무엇이 다른지를 꼭 적습니다. 적은 말은 화면의 그 줄에 보이고 맡은 대화에 전해집니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 화면에만 남고, 그 에이전트는 공개 명세의 「다름」만 봅니다. 「다시 고르기」로 고르기 전으로 되돌립니다.
@@ -266,7 +268,7 @@ code:
   - 출처: 명세 133, 사용자 승인
 
 <!-- en -->
-- App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens from Manage behind ⚙ on Home, or through Settings.
+- App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens from the Manage tab, or through Settings.
 - **The left list** holds Docs home, Development status and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree. Files and folders with a change that is not merged yet have a dot, and meanwhile the document header shows the file path.
   - The Feedback row right under Docs home opens the same [Feedback screen](#/about/feedback/overview) as Feedback on the rail, together with this list. Its number equals the feedback number on the rail and is not added to Docs home or to App docs on the rail. An app that is not the admin app has this row too.
   - Opening Agent guides shows a Library group after Environments (moved from the bottom of the list on 12/28). It holds the guidance of the shared library and is the same list as in [Library settings](#/about/settings/library-admin). Agent guides is under Locked, but these documents are not locked, so the group name has "Edit directly" beside it. The source of truth of these documents is the file in the library, not main on GitHub. Editing with the pencil changes that file without a pull request (12/28).

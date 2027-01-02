@@ -12,6 +12,7 @@ import { AppPasswordHost } from './appPassword'
 import { MergeHost } from './MergeHost'
 import { PhoneFingerOffer } from './PhoneLinks'
 import { AskTextHost, useCloseOnNavigate } from './askText'
+import { retryFailedSaves } from './autosave'
 import { AgentTour } from './AgentTour'
 import { FirstQuestion, TutorialHost, useTutorialStep, finishTour } from './tutorialGuide'
 import { GLOBAL_PAGES, globalPageOf, PhoneTabs } from './globalPages'
@@ -54,6 +55,7 @@ import { batchInvalidation, fileNotice, invalidationKeys, qk, rareCall, slowInva
 import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
 import { ChatRailPlace } from './chatRail'
+import { usePhoneBack } from './phoneBack'
 import { useNarrow, usePhone, usePhoneCloses, useLeftSide } from './phoneLayout'
 import { studyChanged } from './studyData'
 import { isChatRoute, setRightOpen, toggleRight, useRightOpen } from './rightSide'
@@ -127,6 +129,8 @@ export function App() {
   const [sideOpen, setSideOpen, closeSides] = useLeftSide(route.page === 'agent')
   const phone = usePhone()
   usePhoneCloses(phone, JSON.stringify(route), () => { closeSides(); setRightOpen(false) })
+  // 폰에서 본문을 덮는 목록과 오른쪽 칸도 뒤로 가기가 닫는다
+  usePhoneBack(closeSides, { on: phone && sideOpen }); usePhoneBack(() => setRightOpen(false), { on: phone && rightOpen })
   const [quickMemo, setQuickMemo] = useState(false); const [feedback, setFeedback] = useState(false)
   // 대화 입력란의 화면 고르기에서 「피드백으로 남기기」를 고른 부위: 피드백 모드를 그 부위의 창으로 연다 (11/30 시안 2절 안 A)
   const [feedbackAt, clearFeedbackAt] = usePickToFeedback(() => setFeedback(true))
@@ -232,9 +236,10 @@ export function App() {
     if (e.research === rid) { if (e.type === 'agent-chat') chatChanged(); else changedSoon() }
     if (e.type === 'research') void loadResearches()
   }
-  // 다시 붙었을 때(서버 재시작·잠자기 뒤): 끊긴 동안 바뀐 것을 한 번 다시 읽는다
+  // 다시 붙었을 때(서버 재시작·잠자기 뒤): 끊긴 동안 저장하지 못한 글을 먼저 다시 보내고, 끊긴 동안 바뀐 것을 한 번 다시 읽는다.
+  // 다시 보내지 않으면 더 쓰지 않고 자리를 뜬 글이 디스크에는 옛 글로 남아, 에이전트가 옛 글을 읽는다
   const onReconnect = useRef<() => void>(() => undefined)
-  onReconnect.current = () => { void catchUpApp(); void loadResearches().then(() => setError(null), () => undefined); void client.invalidateQueries(); changedSoon(); bumpHome(); studyChanged() }
+  onReconnect.current = () => { void retryFailedSaves(); void catchUpApp(); void loadResearches().then(() => setError(null), () => undefined); void client.invalidateQueries(); changedSoon(); bumpHome(); studyChanged() }
   useEffect(() => subscribeEvents((e: WorkbenchEvent) => {
     bus.dispatchEvent(new CustomEvent('rw', { detail: e }))
     onWorkbenchEvent.current(e)
@@ -346,6 +351,7 @@ export function App() {
         </div>
       )}
       {phone ? <PhoneBar route={route} crumbs={openNote ? [...crumbs, { label: openNote.title.replace(/\$([^$]+)\$/g, '$1') }] : crumbs} heading={!pageH1} left={(!!rid && !globalPage) || (!!globalSide && !(route.page === 'settings' && !route.part))} onLeft={() => setSideOpen(true)}
+        doc={rid && !globalPage && agentNote ? { rid, doc: agentNote } : undefined} onRegister={() => setDialog('register')}
         right={touring || rightAble} onRight={togglePanel} onSearch={() => setSearch(true)} newFeedback={(close) => <NewFeedbackSheet onClose={close} />} /> : <TopBar crumbs={crumbs} heading={!pageH1} home={route.page === 'home'} leftToggle={(!!rid && !globalPage) || !!globalSide} sideOpen={sideOpen} onSide={() => setSideOpen((v) => !v)}
         rightToggle={touring || rightAble}
         rightOpen={touring ? !folded : rightOpen} onRight={togglePanel} search={search} onSearch={() => setSearch(true)}

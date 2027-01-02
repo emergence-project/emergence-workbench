@@ -6,7 +6,7 @@
  *   os.freemem()은 inactive · purgeable 페이지를 빼고 세서 실제로 쓸 수 있는 양보다 훨씬 적다 (32GB 맥에서 free 2.5GB일 때 이 값은 60%).
  *   리눅스는 /proc/meminfo의 MemAvailable, 그 밖에는 os.freemem().
  * - CPU: os.cpus()의 시간 차이로 잰 최근 1분의 실제 사용률. loadavg는 쓰지 않는다: 윈도우에서는 늘 0이고, 기다리는 스레드 수라 코어를 얼마나 썼는지가 아니다.
- * - 기준: 남은 메모리가 MEM_FREE_MIN · MEM_FREE_GB 이상이고 CPU 사용이 CPU_BUSY_MAX 이하면 하나 더 시작한다. 막 시작한 대화(FRESH_MS 안)는 아직 덜 써서
+ * - 기준: 남은 메모리가 MEM_FREE_MIN · MEM_FREE_GB 이상이고 CPU 사용이 CPU_BUSY_MAX 이하면 하나 더 시작한다. 막 시작한 대화(freshOf)는 아직 덜 써서
  *   하나마다 PER_CHAT_GB · CHAT_CPUS를 미리 빼 둔다 (한꺼번에 몰리는 것과 오락가락하는 것 막기).
  * - 시작만 막는다. 도는 대화는 멈추지 않는다 (make -l · GNU parallel --load와 같은 방식).
  */
@@ -29,9 +29,18 @@ export const PER_CHAT_GB = 3
 export const CHAT_CPUS = 2
 /** CPU 사용이 이만큼을 넘으면 새 대화를 시작하지 않는다 */
 export const CPU_BUSY_MAX = 0.8
-export const FRESH_MS = 3 * 60_000
-/** CPU 사용률을 재는 창: 짧게 튀는 값에 흔들리지 않게 */
+/** 메모리 몫을 미리 빼는 동안: 메모리는 천천히 늘 수 있어 길게 본다 */
+const MEM_FRESH_MS = 3 * 60_000
+/** CPU 사용률을 재는 창: 짧게 튀는 값에 흔들리지 않게. CPU 몫도 이 동안만 미리 뺀다: 그 뒤에는 쓰는 만큼이 잰 값에 들어 있어 두 번 세게 된다 (1/2) */
 const CPU_WINDOW_MS = 60_000
+
+/** 막 시작해 몫을 미리 뺄 대화 수: memory = MEM_FRESH_MS 안, cpu = CPU_WINDOW_MS 안 */
+export type Fresh = { memory: number; cpu: number }
+/** starts = 일하는 대화마다 시작한 때(ms) */
+export function freshOf(starts: readonly number[], now = Date.now()): Fresh {
+  const within = (ms: number) => starts.filter((at) => now - at < ms).length
+  return { memory: within(MEM_FRESH_MS), cpu: within(CPU_WINDOW_MS) }
+}
 
 const GB = 1024 ** 3
 
@@ -80,16 +89,16 @@ export type Room = { ok: true } | { ok: false; why: QueueWhy }
 const OK: Room = { ok: true }
 const full = (why: QueueWhy): Room => ({ ok: false, why })
 
-/** 새 대화 하나를 더 받을 여유가 있나. 막 시작한 fresh개가 곧 쓸 몫을 미리 뺀다 */
-function spare(fresh: number, m: Mem, cpu: boolean): Room {
-  const left = m.free * m.total - fresh * PER_CHAT_GB * GB
+/** 새 대화 하나를 더 받을 여유가 있나. 막 시작한 대화(fresh)가 곧 쓸 몫을 미리 뺀다 */
+function spare(fresh: Fresh, m: Mem, cpu: boolean): Room {
+  const left = m.free * m.total - fresh.memory * PER_CHAT_GB * GB
   if (left < Math.max(MEM_FREE_MIN * m.total, MEM_FREE_GB * GB)) return full('memory')
   // 아직 재지 못했으면(앱을 막 켠 15초) 쉬는 것으로 보되, 막 시작한 대화의 몫은 그대로 뺀다
-  return cpu && m.cpus && (m.busy ?? 0) + (fresh * CHAT_CPUS) / m.cpus > CPU_BUSY_MAX ? full('cpu') : OK
+  return cpu && m.cpus && (m.busy ?? 0) + (fresh.cpu * CHAT_CPUS) / m.cpus > CPU_BUSY_MAX ? full('cpu') : OK
 }
 
 /** 앱 고치기 대화를 하나 더 열어도 되는가. live = 일하는 수, fresh = 그 가운데 막 연 수 */
-export function appRoom(live: number, fresh: number, m: Mem): Room {
+export function appRoom(live: number, fresh: Fresh, m: Mem): Room {
   if (live < APP_LIVE_MIN) return OK
   return live >= chatCap(m.total, m.cpus ?? CHAT_MAX) ? full('cap') : spare(fresh, m, true)
 }
@@ -122,7 +131,7 @@ export function chatCap(total = os.totalmem(), cpus = os.availableParallelism())
  * picked = 사용자가 고른 동시 실행 수: 그 수까지 CPU를 보지 않고 돈다 (메모리는 본다: 모자라면 컴퓨터가 멈출 수 있다). 없으면 「자동」.
  * m = 아직 재지 못했으면 없음: 늘 도는 수까지만
  */
-export function chatRoom(live: number, fresh: number, m: Mem | undefined, cap: number, picked?: number): Room {
+export function chatRoom(live: number, fresh: Fresh, m: Mem | undefined, cap: number, picked?: number): Room {
   const top = Math.min(cap, picked ?? cap)
   if (live >= top) return full(picked !== undefined && picked <= cap ? 'limit' : 'cap')
   if (live < CHAT_MIN) return OK
@@ -145,7 +154,7 @@ export function queueLine(why: QueueWhy | 'restart' | undefined): string {
   switch (why) {
     case 'restart': return t('업데이트 기다림이 끝나면 시작합니다', 'Starts once the update wait is over')
     case 'memory': return t('메모리에 여유가 생기면 시작합니다', 'Starts when enough memory is free')
-    case 'cpu': return t('CPU에 여유가 생기면 시작합니다', 'Starts when the CPU is less busy')
+    case 'cpu': return t('막 시작한 대화의 몫까지 CPU에 여유가 생기면 시작합니다', 'Starts when the CPU has room, new conversations included')
     case 'limit': return t('동시 실행 수가 차서, 하나가 끝나면 시작합니다', 'The number you set is reached: starts when one finishes')
     case 'cap': return t('이 컴퓨터의 상한이 차서, 하나가 끝나면 시작합니다', 'This computer\'s maximum is reached: starts when one finishes')
     default: return t('자리가 나면 시작합니다', 'Starts when there is room')

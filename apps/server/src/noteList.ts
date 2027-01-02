@@ -9,7 +9,7 @@ import { trackedMove } from './writeLog.js'
 import { wikiTargets } from './knowledge.js'
 import { msKeyOf } from './manuscript.js'
 import { readNoteMeta } from './noteMeta.js'
-import { reviewedAt, reviewOf, setReview, splitFrontmatter, type ReviewChoice } from './conceptNotes.js'
+import { isRecord, reviewedAt, reviewLeans, reviewOf, setReview, splitFrontmatter, type LeanMark, type LeanRecord, type ReviewChoice } from './conceptNotes.js'
 import { scanTasks, taskExists } from './tasks.js'
 import { readTopics, takeDescription, type Topic } from './topics.js'
 import { ConflictError, NOTE_DIRS, WorkbenchError, type Workbench } from './workbench.js'
@@ -26,7 +26,7 @@ import { t } from './i18n.js'
  *   description: |-             # 설명: 여러 줄("- " 목록), 200자까지. 연구노트는 예전 summary:도 설명으로 읽는다
  *     …
  *   star: true                  # 즐겨찾기
- *   task: 2026-12-29-five-color # 나온 작업 (명세 156). 주제가 없으면 작업 노트: 작업의 「읽을 글」에만 보인다
+ *   task: 2026-12-29-five-color # 나온 작업 (명세 156). 주제가 없으면 작업 노트: 작업의 「노트와 작업물」에만 보인다
  * 주제 폴더 배치(10/13): workbench/topics/<주제>/<노트>/의 노트는 그 폴더의 주제가 주인 주제(첫째)다. note.yaml topics:가 달라도 폴더가 이긴다.
  * 주제 폴더를 쓰는 프로젝트에서 주인 주제를 바꾸면 연구노트 폴더를 그 주제 폴더로(주제가 없으면 notes/로) 옮긴다. 계산 노트(calc/)는 옮기지 않는다.
  */
@@ -41,7 +41,8 @@ const KIND_NONE = 'none'
 export const isNoteCategory = (v: unknown): v is NoteCategory => NOTE_CATEGORIES.includes(v as NoteCategory)
 
 
-interface Source { row: NoteRow; body: string; headTopics: string[]; concepts: string[] }
+/** leans = 확인할 때 적은 기댄 글의 기록 (note.yaml checked.leans · leansAt, 명세 156 C30) */
+interface Source { row: NoteRow; body: string; headTopics: string[]; concepts: string[]; leans: LeanRecord }
 
 /** 같은 노트 (file은 목록이 준 경로, 주제 폴더 사이를 옮기기 전의 옛 경로도 받는다) */
 const findSource = (all: Source[], file: string) => all.find((s) => s.row.file === file) ?? all.find((s) => sameNoteFile(s.row.file, file))
@@ -90,7 +91,7 @@ function sourceOf(wb: Workbench, n: OwnNote, manuscripts: Manuscripts): Source |
       ...(meta.summary && { description: meta.summary }), ...(meta.summaryAuto && { descriptionAuto: true as const }),
       topics: [], ...(typeof y.task === 'string' && y.task && { task: y.task, madeAt: madeAt(path.dirname(abs)) || mtime }), star: y.star === true, ...(y.locked === true && { locked: true as const }), ...((review === 'ok' || review === 'changed') && { review, ...(at && { reviewedAt: at }) }), mtime, hash: hashOf(yamlText),
     },
-    body, headTopics: uniq([...(n.topic ? [n.topic] : []), ...asList(y.topics)]), concepts: uniq(asList(y.concepts)),
+    body, headTopics: uniq([...(n.topic ? [n.topic] : []), ...asList(y.topics)]), concepts: uniq(asList(y.concepts)), leans: reviewLeans(y),
   }
 }
 
@@ -191,9 +192,17 @@ export { noteRecordTarget } from '@rw/core'
 export interface NoteHeadPatch { title?: unknown; topics?: unknown; task?: unknown; kind?: unknown; description?: unknown; star?: unknown; locked?: unknown; review?: unknown }
 
 /**
+ * 「확인함」을 적을 때 기댄 글의 기록을 어떻게 할지 (명세 156 C30 · C31).
+ * 함수 = 사용자가 지금 읽고 확인한다: 링크한 글마다 지금의 본문 해시를 새로 적는다 (leanChanges.ts leanMarks).
+ * 'keep' = 확인한 날만 옮긴다(에이전트의 제안을 승인): 적어 둔 해시를 그대로 두고, 해시가 없는 글을 견줄 날도 앞의 날로 남긴다.
+ * 주지 않으면 적지 않는다: 기댄 글은 확인한 날로 견준다
+ */
+export type LeanWrite = 'keep' | (() => LeanMark[])
+
+/**
  * 노트 머리말 고치기 (이름·주제·성격·설명·★, note.yaml의 name … 10/5 "노트 이름 고치기"). file = NoteRow.file. baseHash를 주면 그 뒤로 머리말 파일이 바뀌었을 때 409.
  */
-export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch, baseHash?: unknown): NoteRow {
+export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch, baseHash?: unknown, leans?: LeanWrite): NoteRow {
   if (typeof file !== 'string' || !file) throw new WorkbenchError(400, t('file(노트 본문 파일, 저장소 기준)이 필요함', 'file (the note body file, relative to the repository) is required'))
   if (!patch || typeof patch !== 'object') throw new WorkbenchError(400, t('patch가 필요함', 'patch is required'))
   const topics = readTopics(wb)
@@ -241,6 +250,8 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
   }
 
   const repo = wb.repo
+  // 기댄 글의 해시는 폴더를 옮기기 전에 잰다: 링크를 옮기기 전의 자리에서 푼다
+  const marks = review === 'ok' && leans && leans !== 'keep' ? leans() : undefined
   {
     // 주인 주제가 바뀌면 폴더부터 옮긴다 (같은 이름의 폴더가 있으면 아무것도 고치지 않고 멈춘다)
     if (nextTopics) src.row.file = placeNoteFolder(wb, src.row.file, nextTopics[0])
@@ -262,7 +273,13 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
     }
     if (star !== undefined) { if (star) doc.set('star', true); else doc.delete('star') }
     if (locked !== undefined) { if (locked) doc.set('locked', true); else doc.delete('locked') }
-    if (review !== undefined) setReview(doc, review, splitFrontmatter(src.body).body)
+    if (review !== undefined) {
+      // 'keep': 해시를 적은 확인이면 그 해시를, 아니면 기댄 글을 견주던 날을 남긴다. 지금 파일에서 읽는다(본문을 쓴 바로 뒤일 수 있다)
+      const head: unknown = doc.toJS(), fm = isRecord(head) ? head : {}
+      const was = reviewLeans(fm), since = was.since ?? reviewedAt(fm)
+      const record: LeanRecord = review !== 'ok' || !leans ? {} : marks ? { marks } : was.marks ? { marks: was.marks } : since ? { since } : {}
+      setReview(doc, review, splitFrontmatter(src.body).body, record)
+    }
     const out = doc.toString({ lineWidth: 0 })
     if (out !== text) writeAtomic(yamlFile, out)
     // 그 제목으로 이은 링크도 새 제목으로. 잠긴 노트와 그사이 바뀐 노트는 그대로 둔다
@@ -383,10 +400,10 @@ function linkReader(wb: Workbench, all: Source[], concepts: ConceptLookup | null
 }
 
 /** 「확인함」인 Markdown 노트마다 본문이 가리키는 노트와 개념노트 (머리말 concepts:는 뺀다). 기댄 글이 바뀌었는지는 leanChanges.ts가 본다 */
-export function canonLinks(wb: Workbench, concepts: ConceptLookup | null, place: LinkPlace): { row: NoteRow; notes: NoteLinks['notes']; concepts: NoteLinks['bodyConcepts'] }[] {
+export function canonLinks(wb: Workbench, concepts: ConceptLookup | null, place: LinkPlace): { row: NoteRow; notes: NoteLinks['notes']; concepts: NoteLinks['bodyConcepts']; leans: LeanRecord }[] {
   const all = sourcesWithTopics(wb)
   const { linksOf } = linkReader(wb, all, concepts, place)
-  return all.filter((s) => s.row.review === 'ok').map((s) => { const l = linksOf(s); return { row: s.row, notes: [...l.notes.values()], concepts: [...l.found.values()] } })
+  return all.filter((s) => s.row.review === 'ok').map((s) => { const l = linksOf(s); return { row: s.row, notes: [...l.notes.values()], concepts: [...l.found.values()], leans: s.leans } })
 }
 
 /**
@@ -394,8 +411,8 @@ export function canonLinks(wb: Workbench, concepts: ConceptLookup | null, place:
  * [[이름]]이 프로젝트 노트(제목 또는 폴더·id)와 같으면 그 노트, 아니면 개념노트(제목 > 다른 이름 > 파일 이름).
  * [이름](주소)는 core note-links.ts의 규칙으로 푼다. 없는 노트 · 작업을 가리키는 주소는 뺀다.
  */
-export function noteLinks(wb: Workbench, file: string, concepts: ConceptLookup | null, place: LinkPlace): NoteLinks {
-  const all = sourcesWithTopics(wb)
+export function noteLinks(wb: Workbench, file: string, concepts: ConceptLookup | null, place: LinkPlace, fresh = false): NoteLinks {
+  const all = sourcesWithTopics(wb, undefined, fresh)
   const me = findSource(all, file)
   if (!me) throw new WorkbenchError(404, t(`노트가 아님: ${file}`, `Not a note: ${file}`))
   const { targetsOf, linksOf } = linkReader(wb, all, concepts, place)

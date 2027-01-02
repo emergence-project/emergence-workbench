@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { TopicChange } from '@rw/core/contract/topicCard'
 import { ConflictError, LIMITS, notesApi, TOPIC_COLORS, type Topic, type TopicColor, type TopicPatch, type TopicStats } from './api'
 import { charCount } from './parts/cardParts'
@@ -6,6 +7,7 @@ import { CardEditDialog } from './CardEditDialog'
 import { CardImageField, CardImagePicker } from './CardImagePicker'
 import { ListArea } from './parts/ListArea'
 import { noteKindLabel } from './noteKinds'
+import { keepTopicsHash } from './topicActs'
 import { TopicCardView } from './TopicCardView'
 import { eulReul, t } from './i18n'
 import { forgetKept, useKept } from './keptEdit'
@@ -47,6 +49,7 @@ export function TopicEditDialog({ rid, topic, hash, pc, project, draft, onClose,
   const nameInput = useRef<HTMLInputElement>(null)
   useEffect(() => { nameInput.current?.focus() }, [])
 
+  const client = useQueryClient()
   const api = useMemo(() => notesApi(rid), [rid])
   const oldImage = topic.preview?.image ? api.topicImageUrl(topic.id, hash) : undefined
   const imageUrl = image ? oldImage : undefined
@@ -67,7 +70,7 @@ export function TopicEditDialog({ rid, topic, hash, pc, project, draft, onClose,
       preview: { text: text.trim() || null, color, ...(image !== (topic.preview?.image ?? '') && { image: image || null }) },
     }
     try {
-      await api.patchTopic(topic.id, patch, hash)
+      keepTopicsHash(client, rid, await api.patchTopic(topic.id, patch, hash))
       forgetKept(scope)
       onSaved(t(`주제 "${title.trim()}"${eulReul(title.trim())} 고쳤습니다`, `Edited topic "${title.trim()}"`))
     } catch (e) {

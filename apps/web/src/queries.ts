@@ -74,6 +74,7 @@ export const qk = {
   tasks: (rid: string) => ['project', rid, 'tasks'] as const,
   /** 형식 2 작업의 실행 기록 · 지문 비교 (명세 107). tasks 아래라 작업 알림이 오면 함께 다시 받는다 */
   taskRuns: (rid: string, id: string) => ['project', rid, 'tasks', id, 'runs'] as const,
+  taskAttempts: (rid: string, id: string) => ['project', rid, 'tasks', id, 'attempts'] as const,
   taskMarks: (rid: string, id: string, hash: string) => ['project', rid, 'tasks', id, 'marks', hash] as const,
   /** 노트의 출처 링크에서 계산하는 것 (명세 109): 작업의 주장이 든 노트 · 노트의 절 · 링크의 상태. 노트나 작업이 바뀌면 모두 다시 받는다 */
   claimLinks: (rid: string) => ['project', rid, 'claim-links'] as const,
@@ -241,6 +242,7 @@ export const qk = {
   memos: ['feedback', 'memos'] as const,
   /** 시작 준비 (계정, 홈 카드) */
   setup: ['setup'] as const,
+  outsideLog: ['outside-log'] as const,
   /** TeX와 쓰는 곳마다의 누락 (설정 › LaTeX 「TeX」 절 · 서식을 쓸 때 묻는 줄 · 계정 › TeX 줄, 명세 84) */
   tex: ['tex'] as const,
   /** 설치된 꾸러미 목록 (설정 › LaTeX 「TeX」 절 · 계정 › TeX 줄). ['tex']를 다시 받으면 같이 받는다 */

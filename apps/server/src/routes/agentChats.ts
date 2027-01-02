@@ -13,7 +13,8 @@ import { useProjectContext } from '../agentPrompts.js'
 import { freshFetch } from '../freshFetch.js'
 import fs from 'node:fs'
 import { handedAt, MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
-import { ProposeCardChats } from '../agentProposeCard.js'
+import { maySay } from '../outsideAccess.js'
+import { OutsideChats } from '../outsideCard.js'
 import { ChatUploads, CROP } from '../chatUploads.js'
 import { registerAgentRoom } from './agentRoom.js'
 import { cloudOk, registerAgentCloud } from './agentCloud.js'
@@ -69,7 +70,7 @@ import { commitChecker, mainPrChecker, prChecker, prReader } from '../commitsInA
 import { ghWaitPrs, sampleWaitPrs } from '../feedbackWaits.js'
 import { registerPrActions } from './prActions.js'
 import { errorLog, repeat } from '../scheduler.js'
-import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
+import { chatCap, chatRoom, MemoryGauge, type Fresh } from '../appMemory.js'
 import { threadEnv, withThreadShare } from '../threadShare.js'
 import { machineName } from '../backup.js'
 import { listAllFeedback, publishFeedback } from '../feedback.js'
@@ -86,7 +87,7 @@ import { isBareProject } from '../projectBare.js'
 import { WorkbenchError } from '../workbench.js'
 import { setLocalChats } from './chatPlace.js'
 import { registerAgentChatPast } from './agentChatPast.js'
-import { appVersionOf } from './appVersion.js'
+import { appVersionOf, mergedVersionLine } from './appVersion.js'
 import { withVersionHead } from '../agentVersionHead.js'
 import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
@@ -113,7 +114,7 @@ const LEDGER_PATH = 'agent/central-decisions.json'
 /** 끝낸 말 목록 (11/30, agentCentralReview.ts endedFile): 장부 파일 모양을 옛 버전 그대로 두려고 따로 둔다. 있을 때만 함께 올린다 */
 const LEDGER_ENDED_PATH = 'agent/central-decisions-ended.json'
 
-export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runner?: AgentRunner, appWork?: AppWork, others?: Record<string, AppWork>): ProposeCardChats {
+export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runner?: AgentRunner, appWork?: AppWork, others?: Record<string, AppWork>): OutsideChats {
   const { registry, broadcast, repoPath } = ctx
   // 앱을 연 뒤에 올릴 권한이 없어진 것을 알 수 있다 (appPush.ts appPushAtStart): 앱 고치기는 쓸 때마다 지금 값을 본다 (명세 141)
   const locked = () => pushLocked(ctx.opts)
@@ -179,7 +180,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const gauge = runner ? undefined : new MemoryGauge()
   const cap = runner ? CHAT_LIMIT : chatCap()
   const picked = () => { const n = registry.agents.limits?.chats; return n && Math.min(n, cap) }
-  const room = (live: number, fresh: number) => chatRoom(live, fresh, gauge?.current, cap, registry.agents.limits?.chats)
+  const room = (live: number, fresh: Fresh) => chatRoom(live, fresh, gauge?.current, cap, registry.agents.limits?.chats)
   // 앱 고치기 · 중앙 대화의 차례 머리에 도는 앱의 버전 한 줄 (11/29 0½단계, agentVersionHead.ts). 앱 저장소가 있는 컴퓨터에서만.
   // 다른 앱을 고치는 대화는 도는 앱이 그 앱이 아니라 붙이지 않는다
   // 계산 스레드 수의 처음 값도 모든 실행기에 준다 (12/23, threadShare.ts). 예제 · 시험의 가짜 실행기에는 주지 않는다
@@ -202,8 +203,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
   const { no: noKeeper, keeper } = keeperUse(registry.configDir, !!runner, ctx.opts)
   ctx.keeperNo = () => noKeeper
-  const chats: ProposeCardChats = new ProposeCardChats({
-    dir: path.join(registry.configDir, 'agent-chats'), uploads,
+  const chats: OutsideChats = new OutsideChats({
+    dir: path.join(registry.configDir, 'agent-chats'), uploads, maySay: (x) => maySay(registry.configDir, x),
     ...(keeper && { keeper }),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
@@ -513,7 +514,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     // 이 앱을 고친 대화면: 합친 커밋이 도는 앱에 들어 있는지와 도는 앱의 버전 한 줄을 함께 답한다 (11/29: 합쳤어도 다시 시작하기 전에는 옛 버전이 돈다).
     // 막 합친 커밋은 이 컴퓨터가 아직 받지 않아 모르는 커밋이다: 들어 있지 않은 것으로 본다
     if (!inApp || chats.get(req.params.id).scope.app) return m
-    const running = (await appVersionOf(app, ctx).catch(() => null))?.line
+    const running = await mergedVersionLine(app, ctx)
     return { ...m, inApp: (await inApp(m.sha)) === true, ...(running && { running }) }
   })
   app.get<{ Params: { id: string }; Querystring: { wait?: string } }>('/api/agent-chats/:id/app/checks', replies(C.AppChecks), async (req): Promise<C.AppChecks> => chats.appChecks(req.params.id, Number(req.query.wait) || 0))

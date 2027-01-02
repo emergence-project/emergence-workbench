@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
+import { removeTmp } from './testTmp.js'
 
 /** 되돌리기가 앞의 글을 읽는 때(커밋하지 않은 고침을 본 뒤)에 할 일 */
 let meanwhile: (() => void) | undefined
@@ -30,7 +31,7 @@ beforeEach(async () => {
   fs.writeFileSync(path.join(tmp, 'config/config.yaml'), `researches:\n  - id: p\n    path: ${repo}\n`)
   app = buildApp({ configDir: path.join(tmp, 'config') }); await app.ready()
 })
-afterEach(async () => { meanwhile = undefined; await app.close(); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) })
+afterEach(async () => { meanwhile = undefined; await app.close(); await removeTmp(tmp) })
 
 it('그사이 바뀐 것이 없으면 앞의 글로 되돌린다', async () => {
   const r = await restore()

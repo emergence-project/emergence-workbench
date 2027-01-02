@@ -11,6 +11,7 @@ import type { Task, UserZone } from '@rw/core/contract/tasks'
 import { localDate, writeAtomic } from './fsutil.js'
 import { t as tl } from './i18n.js'
 import { userZoneChanges } from './taskChangeCheck.js'
+import { headFixHint } from './taskHeadFix.js'
 import type { Held, HoldSection, OwnGuard } from './taskOwn.js'
 import { newFormat2, readSections, scanSections, writesFormat2 } from './taskFormat2.js'
 import { parseTask, readTask, saveTask, scanTasks, stamp, taskIdFor, taskPath, TASKS_DIR } from './tasks.js'
@@ -38,7 +39,7 @@ const frameError = (why = '') => new WorkbenchError(400, tl(`보낸 글이 절�
 /** 쓸 형식 2 작업을 읽는다: 없으면 404, 읽기 전용 · 옛 형식이면 거절 */
 export function readFormat2(wb: Workbench, id: string): Task & { v2: NonNullable<Task['v2']> } {
   const t = readTask(wb, id)
-  if (t.readOnly) throw new WorkbenchError(422, [tl('읽기 전용 작업입니다. 머리말에 오류가 있어 앱이 이 파일에 쓰지 않습니다.', 'This task is read-only. Its front matter has errors, so the app does not write this file.'), ...t.readOnly.errors.map((d) => `${d.file}:${d.line} — ${d.message}`)].join('\n'))
+  if (t.readOnly) throw new WorkbenchError(422, [tl('읽기 전용 작업입니다. 머리말에 오류가 있어 앱이 이 파일에 쓰지 않습니다.', 'This task is read-only. Its front matter has errors, so the app does not write this file.'), ...t.readOnly.errors.map((d) => `${d.file}:${d.line} — ${d.message}`), ...headFixHint(t.readOnly.errors)].join('\n'))
   if (t.format !== 2 || !t.v2) throw oldFormatError(id)
   return { ...t, v2: t.v2 }
 }

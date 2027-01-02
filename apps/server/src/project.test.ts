@@ -1,7 +1,7 @@
 // 프로젝트 쪽: 자료, 진술, 정본·STATUS.md, 원고, 라이브러리 노트, 메인 노트
 import fs from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { APP_OPENABLE } from '@rw/core'
 import { fetchArxiv, openWithSystem } from './materials.js'
@@ -57,6 +57,26 @@ describe('자료 (논문·발표자료)', () => {
     } finally {
       fs.rmSync(path.join(wb, 'materials', 'leak.pdf'), { force: true })
       fs.rmSync(path.join(wb, 'figures', 'leak.png'), { force: true })
+    }
+  })
+
+  it('끌어다 놓은 자료는 다 쓴 뒤 이름을 바꿔 둔다: 끝내지 못하면 잘린 자료도 임시 파일도 남지 않는다', async () => {
+    const dir = path.join(repo, 'workbench', 'materials')
+    const drop = (name: string, text: string) => app.inject({ method: 'PUT', url: `${R}/materials/${name}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from(text) })
+    const left = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.includes('drop')) : [])
+    try {
+      expect((await drop('drop.pdf', '%PDF-1.5 whole')).statusCode).toBe(200)
+      expect(fs.readFileSync(path.join(dir, 'drop.pdf'), 'utf8')).toBe('%PDF-1.5 whole')
+      expect(left()).toEqual(['drop.pdf'])
+      // 같은 이름은 거절하고 먼저 온 파일은 그대로다
+      expect((await drop('drop.pdf', '%PDF-1.5 other')).statusCode).toBe(409)
+      expect(fs.readFileSync(path.join(dir, 'drop.pdf'), 'utf8')).toBe('%PDF-1.5 whole')
+      // 이름을 바꾸지 못하면(쓰다 끊긴 것과 같다) 자료 이름으로는 아무것도 남지 않는다
+      const rename = vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => { throw new Error('disk gone') })
+      try { expect((await drop('drop2.pdf', '%PDF-1.5 half')).statusCode).toBe(500) } finally { rename.mockRestore() }
+      expect(left()).toEqual(['drop.pdf'])
+    } finally {
+      for (const n of left()) fs.rmSync(path.join(dir, n), { force: true })
     }
   })
 

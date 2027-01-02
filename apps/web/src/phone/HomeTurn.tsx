@@ -1,5 +1,5 @@
-// 홈의 답할 것 한 줄 (2027-01-02 사용자 승인 시안 phone-first-home): 첫 줄은 어느 대화 · 무엇인지, 아랫줄은 곳과 물음, 오른쪽 끝은 때.
-// 답은 줄을 눌러 연 화면(대화 · 시트)에서 한다. 카드 안에서 답하는 것은 「모두」에 있다
+// 폰의 답할 것 한 줄: 홈과 「내 차례」 (2027-01-02 사용자 승인 시안 phone-first-home · phone-home-turns). 첫 줄은 어느 대화 · 무엇인지, 아랫줄은 곳과 물음, 오른쪽 끝은 때.
+// 답은 줄을 눌러 연 화면(대화 · 시트)에서 한다
 import { plainLine, waitLine } from '../AgentChatParts'
 import { relativeTime } from '../format'
 import { plural, t } from '../i18n'
@@ -33,8 +33,8 @@ export function homeTurnText(x: TurnItem, projects: Projects): { title: string; 
   }
 }
 
-export function HomeTurnLine({ x, projects, onOpen }: { x: TurnItem; projects: Projects; onOpen(): void }) {
+export function HomeTurnLine({ ui, x, projects, onOpen }: { ui: string; x: TurnItem; projects: Projects; onOpen(): void }) {
   const { title, sub } = homeTurnText(x, projects), at = turnTime(x), stopped = x.kind === 'notice' && !!x.notice.wait
-  return <PhoneLine ui="홈의 답할 것 줄" item={x.key} title={title} sub={sub} onClick={onOpen} time={at === undefined ? undefined : relativeTime(at)}
+  return <PhoneLine ui={ui} item={x.key} title={title} sub={sub} onClick={onOpen} time={at === undefined ? undefined : relativeTime(at)}
     dot={stopped ? { kind: 'turn', name: t('나를 기다리며 멈춤', 'Stopped, waiting for you') } : undefined} />
 }

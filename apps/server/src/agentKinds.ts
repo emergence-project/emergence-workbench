@@ -97,6 +97,10 @@ export function acpBin(spec: AcpSpec): string | undefined {
   return binDirs().flatMap((d) => names.map((n) => path.join(d, n))).find(executable)
 }
 
+/** 이름으로 찾은 실행 파일 (에이전트를 까는 폴더까지 본다) */
+export const foundBin = (bin: string): string | undefined =>
+  binDirs().flatMap((d) => (process.platform === 'win32' ? [`${bin}.exe`, `${bin}.cmd`] : [bin]).map((n) => path.join(d, n))).find(executable)
+
 /** 띄우는 방법: 윈도우의 npm 실행 파일(.cmd)은 셸을 거쳐야 뜬다. 인자는 정해 둔 것(--acp 등)뿐이고 경로는 따옴표로 감싼다 */
 export function spawnTarget(bin: string): { file: string; shell: boolean } {
   return /\.cmd$/i.test(bin) ? { file: `"${bin}"`, shell: true } : { file: bin, shell: false }

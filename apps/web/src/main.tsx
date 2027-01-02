@@ -70,6 +70,7 @@ import './styles/library-settings.css'
 import './styles/subject-picker.css'
 import './styles/work-tab.css'
 import './styles/task-doc.css'
+import './styles/task-flow.css'
 import './styles/agent-edits.css'
 import './styles/window-controls.css'
 import './styles/gallery.css'
@@ -121,6 +122,7 @@ import './styles/agent-question.css'
 import './styles/agent-chats-page.css'
 import './styles/app-docs.css'
 import './styles/move-note.css'
+import './styles/phone-fit.css'
 
 applyUi(cachedUi())
 // 보관한 대화가 뒤따라 오면 앞서 보인 목록을 온전한 것으로 (chatArchive.ts)

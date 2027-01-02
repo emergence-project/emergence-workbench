@@ -232,7 +232,9 @@ export class Workbench {
       const msPath = ms[0] && /\.tex$/.test(ms[0]) ? this.repoPath(ms[0]) : null
       return msPath ? [{ path: msPath, name: ms.slice(1).join(' — ') || path.basename(path.dirname(msPath)), kind: this.kindOf(msPath), declared: true as const }] : []
     })
-    const manuscripts = [...declared, ...this.ownNotes()].filter((m, i, all) => all.findIndex((x) => x.path === m.path) === i)
+    // The first entry of each path stays. A Set, not a search of the whole list per entry: with 5,000 notes that search was most of the time of every request that reads the project
+    const seen = new Set<string>()
+    const manuscripts = [...declared, ...this.ownNotes()].filter((m) => (seen.has(m.path) ? false : (seen.add(m.path), true)))
     return {
       canon, tasks: this.repoPath(r.tasks) ?? undefined, bib: list(r.bib), materials: list(r.materials), reviews: list(r.reviews),
       ...(manuscripts[0] && { manuscript: manuscripts[0] }), manuscripts,

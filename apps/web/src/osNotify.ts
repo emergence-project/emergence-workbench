@@ -2,6 +2,7 @@
 // 맥 앱 창(WKWebView)에는 브라우저 알림이 없어 늘 막힘으로 보였다. 새 판 창은 앱의 명령 둘(notify_permission · notify_waiting, desktop/src-tauri/src/notify.rs)을
 // 이 컴퓨터 앱 서버(127.0.0.1의 그 포트)의 앱 화면에서만 받고, 창이 Rust에서 알림 플러그인을 부른다(12/25 검토: 플러그인 명령은 화면에 열지 않는다).
 // 예전 판 창(명령 없음) · 다른 컴퓨터의 서버 화면(https)에서는 명령이 거절되어 'none': 알림 종 · 레일의 수 · 소리로 알리고 설정 › 알림이 그렇다고 알린다.
+import { go, href, parseRoute, type Route } from './router'
 
 /** granted · denied · default(아직 묻지 않음 · 맥 앱 창은 아직 확인 전) · none(알림을 띄울 수 없는 곳) */
 export type NotifyPermission = NotificationPermission | 'none'
@@ -78,8 +79,26 @@ export interface OsNotice {
   tag: string
   /** 소리 없이 */
   silent: boolean
-  /** 누르면 (브라우저만: 맥 앱 창은 창을 앞으로 가져오기만 한다, main.rs focus_main) */
-  onClick: () => void
+  /** 누르면 여는 화면 (브라우저만: 맥 앱 창은 창을 앞으로 가져오기만 한다, main.rs focus_main) */
+  to: Route
+}
+
+/**
+ * 안드로이드 크롬은 쪽에서 new Notification을 부르면 오류를 낸다(Illegal constructor). 폰에 이미 등록한 서비스 워커로 띄운다
+ * (public/offline-worker.js, 등록은 phoneStart.ts). 워커가 없거나 띄우지 못하면 조용히 넘어간다
+ */
+function showByWorker(n: OsNotice, workers: ServiceWorkerContainer | undefined): boolean {
+  if (!workers) return false
+  void workers.getRegistration().then((r) => r?.showNotification(n.title, { body: n.body, tag: n.tag, silent: n.silent, data: href(n.to) })).catch(() => undefined)
+  return true
+}
+
+/** 워커가 띄운 알림을 누르면 열린 창에 그 화면의 주소를 보낸다 */
+export function watchNoticeTaps(workers: Pick<ServiceWorkerContainer, 'addEventListener'> | undefined): void {
+  workers?.addEventListener('message', (e: MessageEvent<{ openNotice?: unknown } | undefined>) => {
+    const hash = e.data?.openNotice
+    if (typeof hash === 'string' && hash.startsWith('#/')) go(parseRoute(hash))
+  })
 }
 
 /** 맥 알림 하나를 띄운다. 띄울 수 없으면(허락 없음 · 예전 판 창) 아무것도 하지 않는다. 띄웠으면 true.
@@ -92,9 +111,11 @@ export function showOsNotice(n: OsNotice): boolean {
     void invoke('notify_waiting', { title: n.title, body: n.body, sound: !n.silent }).catch(() => undefined)
     return true
   }
-  const shown = new Notification(n.title, { body: n.body, tag: n.tag, silent: n.silent })
-  shown.onclick = () => { window.focus(); n.onClick(); shown.close() }
-  return true
+  try {
+    const shown = new Notification(n.title, { body: n.body, tag: n.tag, silent: n.silent })
+    shown.onclick = () => { window.focus(); go(n.to); shown.close() }
+    return true
+  } catch { return showByWorker(n, navigator.serviceWorker) }
 }
 
 /** 시험용: 확인한 상태를 지운다 */

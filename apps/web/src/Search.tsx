@@ -13,6 +13,7 @@ import { josa, t } from './i18n'
 import { useAbout } from './aboutLazy'
 import { useAdmin } from './admin'
 import { useMultiDevice } from './multiDevice'
+import { usePhoneBack } from './phoneBack'
 import { settingsScreens } from './settingsSearch'
 import { openRecord } from './openRecord'
 import { hitText, hitWord, namedBy, openConceptHit, openTextHit } from './openTextHit'
@@ -242,6 +243,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
   const [opener] = useState(() => document.activeElement)
   const chosen = useRef(false)
   useEffect(() => { inputRef.current?.focus(); return () => { if (!chosen.current) restoreFocus(opener)() } }, [opener])
+  usePhoneBack(onClose)
   const escape = (e: React.KeyboardEvent) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); onClose() } }
 
   const open = (h: Hit) => { chosen.current = true; onClose(); if (h.run) h.run(); else if (h.to) go(h.to) }

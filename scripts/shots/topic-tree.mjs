@@ -88,6 +88,9 @@ await caseOf('tree-marks', {}, async (page) => {
 })
 
 await caseOf('tree-rename', {}, async (page, picture) => {
+  // 목차의 이름과 주제 목록의 해시는 따로 온다. 해시가 늦게 와도 방금 고친 이름을 바로 다시 고칠 수 있다
+  await topic(page, 'Kempe 사슬').locator('[data-ui="주제 이름 고치기"]').waitFor({ state: 'attached' })
+  await page.route('**/topics/overview', async (r) => { await new Promise((ok) => setTimeout(ok, 2000)); await r.continue().catch(() => {}) })
   const rename = async (from, to, key = 'Enter') => {
     await topic(page, from).locator('.tree-head').hover()
     await topic(page, from).locator('[data-ui="주제 이름 고치기"]').click()
@@ -99,10 +102,17 @@ await caseOf('tree-rename', {}, async (page, picture) => {
   }
   await rename('Kempe 사슬', '버릴 이름', 'Escape')
   await topic(page, 'Kempe 사슬').waitFor()
-  await rename('Kempe 사슬', 'Kempe 바꾸기')
-  await topic(page, 'Kempe 바꾸기').waitFor()
-  await rename('Kempe 바꾸기', 'Kempe 사슬')
-  await topic(page, 'Kempe 사슬').waitFor()
+  try {
+    await rename('Kempe 사슬', 'Kempe 바꾸기')
+    await topic(page, 'Kempe 바꾸기').waitFor()
+    await rename('Kempe 바꾸기', 'Kempe 사슬')
+    await topic(page, 'Kempe 사슬').waitFor()
+  } finally {
+    // 여기서 멈춰도 이름을 되돌린다: 남은 이름 때문에 다음 사례(tree-move)까지 실패하지 않게
+    const { topics, hash } = await (await api.get(`/api/researches/${rid}/topics`)).json()
+    const left = topics.find((x) => x.title === 'Kempe 바꾸기')
+    if (left) await api.patch(`/api/researches/${rid}/topics/${encodeURIComponent(left.id)}`, { data: { title: 'Kempe 사슬', baseHash: hash } })
+  }
 })
 
 await caseOf('tree-move', {}, async (page, picture) => {

@@ -27,6 +27,7 @@ const ROUTES: Route[] = [
   { page: 'memos' },
   { page: 'memos', id: 'm-20261201-091005-ab12cd' },
   { page: 'memos', calendar: true },
+  { page: 'memos', calendar: true, day: '2027-01-03' },
   { page: 'memos', calendar: true, id: 'm-20261201-091005-ab12cd' },
   { page: 'network' },
   { page: 'network', person: 'Ada Example' },
