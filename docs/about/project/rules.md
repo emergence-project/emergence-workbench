@@ -49,7 +49,7 @@ mcp: [rules, guide_propose]
 - 결정(`workbench/decisions/`)은 접은 채로 수를 보입니다. 펼치면 새것부터 다섯 개를 보이고, 나머지는 「n개 더 보기」로 폅니다. 뒤집힌 결정은 흐립니다. 누르면 본문을 펼칩니다.
 - 앱이 모은 글은 `STATUS.md`의 규칙 절(공통 규칙 포함)과 이 프로젝트의 대화가 받는 지침 전체입니다. 읽기만 하고, 누르면 펼칩니다.
 - 지침 파일의 탭에서 연필을 누르면 원문을 고칩니다. 머리말은 보이지 않고 그대로 남습니다. 그 사이 바깥에서 파일이 바뀌었으면 저장하지 않고 알립니다. 저장하지 않은 글은 앱을 새로 고치기 전까지 남습니다.
-- 「잠그기」를 켜면 파일 머리말에 `locked: true`를 적고, 풀기 전에는 앱에서 고치지 않습니다. 고치기와 잠금은 사용자만 합니다. 에이전트의 요청은 거절합니다.
+- 「잠그기」를 켜면 파일 머리말에 `locked: true`를 적고, 풀기 전에는 앱에서 고치지 않습니다. 고치기와 잠금은 사용자만 합니다. 에이전트의 요청은 거절합니다. 폰에서는 수정 · 잠그기 · 옮기기 · 삭제가 머리줄의 ⋯에 있습니다.
 - 에이전트는 지침을 바꾸자고 「지침 제안」 카드로 청합니다(`guide_propose`). 카드는 바뀔 파일과 바뀐 줄을 보이고, 사용자가 「승인」을 눌러야 파일에 들어갑니다. 「거절」하면 파일은 그대로입니다. 그 사이 파일이 바뀌었으면 넣지 않고 알립니다. 답은 사용자의 다음 말과 함께 에이전트에게 전합니다.
   - 프로젝트 대화는 같은 카드로 새 결정과 새 규칙도 제안합니다(12/28). 카드에 「새 파일」이 보이고, 승인해야 파일이 생깁니다. 머리말(`status: accepted`)은 앱이 씁니다. 같은 이름의 파일이 있으면 덮어쓰지 않습니다. 옛 결정을 대신하는 결정이면 카드에 옛 결정을 보이고, 승인하면 옛 결정의 상태만 `superseded`로 바꿉니다.
   - 파일 이름과 폴더는 글 상자 밖에 보이고 카드에서 고치지 않습니다. 「수정」을 누르면 글 상자가 입력란이 되고, 「고친 글로 승인」하면 고친 글이 들어갑니다. 지울 줄은 고치는 동안에도 보입니다. 「취소」하면 제안한 글로 돌아갑니다(12/28).
@@ -132,7 +132,7 @@ mcp: [rules, guide_propose]
 - Decisions (`workbench/decisions/`) start folded with their number. Unfolded, they show the newest five, and "Show n more" opens the rest. Reversed decisions are faded. Clicking one unfolds its text.
 - Text gathered by the app is the rule sections of `STATUS.md` (including the common rules) and the full guidance this project's conversations receive. It is read only and unfolds on click.
 - The pencil in a guidance file's tab edits the source. The front matter is not shown and stays as it is. If the file changed elsewhere in the meantime, the app does not save and says so. Unsaved text stays until the app is reloaded.
-- "Lock" writes `locked: true` in the front matter, and the app does not edit the file until it is unlocked. Only the user edits and locks. Requests from agents are refused.
+- "Lock" writes `locked: true` in the front matter, and the app does not edit the file until it is unlocked. Only the user edits and locks. Requests from agents are refused. On a phone, Edit, Lock, Move and Delete are in ⋯ in the header.
 - An agent asks to change guidance with a "Guidance proposal" card (`guide_propose`). The card shows the file and the changed lines, and the text goes into the file only when the user presses "Approve". "Decline" leaves the file as it is. If the file changed in the meantime, the app does not write and says so. The answer reaches the agent with the user's next message.
   - A project's conversation also proposes new decisions and new rules with this card (12/28). The card says "New file", and the file is made only on approval. The app writes the front matter (`status: accepted`). A file with the same name is not overwritten. When the decision replaces an old one, the card shows the old one, and approval changes only its status to `superseded`.
   - The file name and folder are outside the text box and cannot be changed on the card. "Edit" turns the text box into an input, and "Approve the edited text" writes the edited text. The lines to remove stay visible while editing. "Cancel" returns to the proposed text (12/28).

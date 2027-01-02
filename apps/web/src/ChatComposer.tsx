@@ -497,7 +497,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
       <div className="ac-compose-row" style={capture ? {display:"none"} : undefined}>
         {/* ＋ 메뉴 (12/2 사용자 「Claude 데스크톱처럼 단순하게」): 아이콘 · 이름 · 있는 단축키만. 화면 고르기는 바로 옆 핀 단추 하나로.
           * 세 묶음 사이에 얇은 줄 (12/26 사용자가 고른 시안 A): 파일과 앱 안의 것 · 지금 화면 · 명령. 고른 글은 그 글 옆의 「대화에 붙이기」로 붙인다 */}
-        <PopButton ui="붙이기 버튼" tip={t('추가 — 파일 · 노트 · 명령', 'Add files, notes, commands')} label={<span className="ac-pop-ico">{Icon.plus}</span>}>
+        <PopButton ui="붙이기 버튼" name={t('추가', 'Add')} tip={t('추가 — 파일 · 노트 · 명령', 'Add files, notes, commands')} label={<span className="ac-pop-ico">{Icon.plus}</span>}>
           {(close) => {
             const item = (ico: ReactNode, name: string, run: () => void, key?: string, divided = false) => (
               <button role="menuitem" className={`ac-add-item${divided ? ' divided' : ''}`} onClick={() => { close(); run() }}>

@@ -21,6 +21,7 @@ import { AttachBox, PickActions } from './PickBox'
 import { paintPicked, placeOfPick, type Place } from './pickedRange'
 import { RecordMenu } from './RecordMenus'
 import { selectedText } from './selectedText'
+import { onTouchPick } from './touchPick'
 import type { ViewComments } from './ViewComments'
 import { circled } from './pictureMarks'
 import { cellsWhere, markSpot, shownCells, textWhere, type CellRange, type Spot, type ViewComment } from './viewSpots'
@@ -151,7 +152,8 @@ function TextAttach({ box, rid, where, on }: { box: RefObject<HTMLElement | null
     const key = (e: KeyboardEvent) => { if (e.key === 'Shift' || e.key.startsWith('Arrow')) up(e) }
     document.addEventListener('mouseup', up)
     document.addEventListener('keyup', key)
-    return () => { window.clearTimeout(timer); document.removeEventListener('mouseup', up); document.removeEventListener('keyup', key) }
+    const offTouch = onTouchPick(() => { if (pickedText(box.current, '')) read() })
+    return () => { offTouch(); window.clearTimeout(timer); document.removeEventListener('mouseup', up); document.removeEventListener('keyup', key) }
   }, [on, box])
   return <>
     {got && <RecordMenu anchor={{ x: got.at.left, y: got.at.bottom }} owner={box.current} onClose={() => setGot(null)}>
@@ -171,14 +173,12 @@ function TextPick({ rid, path, source, zoom, pick, look, kind, children }: { rid
   placeRef.current = place
   useEffect(() => {
     if (!on) return
-    let wait = 0
     const read = () => { const got = pickedText(box.current, source); if (got) { paintPicked(got.range); placeRef.current(got.spot, got.at) } }
     const up = (e: globalThis.PointerEvent) => { if (e.pointerType !== 'touch') window.setTimeout(read, 0) }
-    const change = () => { window.clearTimeout(wait); if (matchMedia('(pointer: coarse)').matches) wait = window.setTimeout(read, 900) }
     read() // 먼저 고르고 댓글을 켠 때
     document.addEventListener('pointerup', up)
-    document.addEventListener('selectionchange', change)
-    return () => { window.clearTimeout(wait); document.removeEventListener('pointerup', up); document.removeEventListener('selectionchange', change) }
+    const offTouch = onTouchPick(read)
+    return () => { offTouch(); document.removeEventListener('pointerup', up) }
   }, [on, source])
   const shown = !!pick.now
   useEffect(() => {

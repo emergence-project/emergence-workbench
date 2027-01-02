@@ -4,6 +4,7 @@ import { Icon } from './icons'
 import { api, type ResearchApi } from './api'
 import { AutosaveContext, AutosaveGroup, hasClosingTabs } from './autosave'
 import { t } from './i18n'
+import { phoneNow } from './phoneLayout'
 import { dragSideWidth, resetSideWidth, useSideWidth } from './sideWidth'
 import { dragSplit, SplitDivider, splitColumns } from './SplitPane'
 import { paneName } from './uiNames'
@@ -99,7 +100,7 @@ export function applyWorkspaceOpenRequest(l: Layout, route: Route, request: Work
 export function showBeside(l: Layout, t: Tab, from: string): Layout {
   if (hasClosingTabs()) return l
   const key = tabKey(t)
-  if (l.split && l.panes[0].active === from && l.panes[1].active === key) return l
+  if (l.split && l.panes[0].active === from && l.panes[1].active === key) return phoneNow() && l.focus !== 1 ? { ...l, focus: 1 } : l
   // 노트는 왼쪽 칸, PDF는 오른쪽 칸 (Overleaf처럼)
   let next = l
   const at = paneOf(next, from)
@@ -107,7 +108,7 @@ export function showBeside(l: Layout, t: Tab, from: string): Layout {
   if (note && at === 1) next = withPane(next, 1, removeTab(next.panes[1], from))
   if (note) next = withPane(next, 0, addTab(next.panes[0], note))
   if (paneOf(next, key) === 0) next = withPane(next, 0, removeTab(next.panes[0], key))
-  const out: Layout = { ...withPane(next, 1, addTab(next.panes[1], t)), split: true, focus: 0 }
+  const out: Layout = { ...withPane(next, 1, addTab(next.panes[1], t)), split: true, focus: phoneNow() ? 1 : 0 } // 폰은 초점 있는 칸 하나만 보인다
   // 갈래 화면을 가린 채(homeOff) 왼쪽 패널에 고른 탭이 없으면 빈 안내만 보인다 (고른 대화를 그대로 옆으로 옮긴 때): 갈래 화면을 다시 보인다 (11/30, #811 검토)
   return out.homeOff && !out.panes[0].active ? { ...out, homeOff: false } : out
 }
