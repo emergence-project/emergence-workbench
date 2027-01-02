@@ -17,12 +17,19 @@ import { openDoor, VIEW_COOKIE, type Door } from './door.js'
 import { agentSeen } from '../../agentSeen.js'
 import { hiddenFromView, hiddenScreen, READ_OK, SENSITIVE, viewUrl } from './hidden.js'
 import { AppEyes } from './look.js'
+import { testChrome } from './testChrome.js'
 
 const KEY = 'a'.repeat(48), PORT = 5174
 const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-appview-test-'))
+// 크롬의 프로필도 여기에 만든다: 함께 도는 다른 시험 파일(example.test.ts)의 프로필을 세지 않게
+process.env.TMPDIR = tmp
 const ends: (() => Promise<unknown>)[] = []
 afterEach(async () => { for (const end of ends.splice(0).reverse()) await end() })
-afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
+// 크롬은 end 뒤에도 잠시 프로필에 쓰고, 끝난 뒤에 앱이 프로필을 지운다. 그것을 기다린 뒤에 지운다 (동기로 지우며 기다리면 크롬을 끝내는 타이머도 멈춘다)
+afterAll(async () => {
+  await vi.waitFor(() => expect(fs.readdirSync(tmp).filter((f) => f.startsWith('rw-app-view-'))).toEqual([]), { timeout: 12_000, interval: 100 }).catch(() => { /* 프로필이 지워지는지는 「진짜 크롬으로 찍는다」가 본다 */ })
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 })
+}, 20_000)
 
 /** fetch는 cookie · host를 마음대로 적지 못해 http로 부른다 */
 const call = (door: Door, method: string, url: string, headers: Record<string, string> = { cookie: `${VIEW_COOKIE}=${door.token}` }) => new Promise<{ status: number; body: string; headers: http.IncomingHttpHeaders }>((ok, no) => {
@@ -170,7 +177,30 @@ describe('도구 app_look', () => {
     expect(JSON.parse(new URL(asked[0]!).searchParams.get('steps')!)).toEqual(steps)
     expect(r.content[1]!.text).toMatch(/1\. 「저장」 · refused, nothing was saved or sent \(view-only\): PUT \/api\/x\..*clipboard/)
     expect(r.content[1]!.text).toContain('Step 2 was not done')
-    expect((await c.callTool({ name: 'app_look', arguments: { screen: '#/', steps: [{ type: '글' }] } })).isError).toBe(true)
+    expect((await c.callTool({ name: 'app_look', arguments: { screen: '#/', steps: [{ key: 'Enter' }] } })).isError).toBe(true)
+  })
+
+  it('예시 앱은 그렇게 적고, 보낸 쓰기와 답을 알린다', async () => {
+    const asked: string[] = []
+    const c = await connect({ central: true, fetch: async (u) => { asked.push(String(u)); return new Response(JSON.stringify({ jpeg: '/9j/', title: '홈', at: '#/', hidden: [], unfinished: false, steps: [{ name: '', refused: [], kept: [] }, { name: '저장', refused: [], sent: ['POST /api/memos → 200'], kept: [] }] }), { headers: { 'content-type': 'application/json' } }) } })
+    const r = await c.callTool({ name: 'app_look', arguments: { screen: '#/', example: true, steps: [{ type: '메모' }, { click: '저장' }] } }) as { content: { text?: string }[] }
+    expect(new URL(asked[0]!).searchParams.get('example')).toBe('1')
+    expect(r.content[1]!.text).toMatch(/^Example app, made-up data/)
+    expect(r.content[1]!.text).toContain('sent to the example app: POST /api/memos → 200')
+    await c.callTool({ name: 'app_look', arguments: { screen: '#/' } })
+    expect(new URL(asked[1]!).searchParams.has('example')).toBe(false)
+  })
+
+  it('확인 창: 예시 앱에서 「확인」으로 받은 것은 된 일로, 진짜 앱에서 「취소」로 닫은 것은 하지 않은 일로 알린다', async () => {
+    const said = async (example: boolean, step: object) => {
+      const c = await connect({ central: true, fetch: async () => new Response(JSON.stringify({ jpeg: '/9j/', title: '홈', at: '#/', hidden: [], unfinished: false, steps: [{ name: '지우기', refused: [], kept: [], ...step }] }), { headers: { 'content-type': 'application/json' } }) })
+      const r = await c.callTool({ name: 'app_look', arguments: { screen: '#/', example, steps: [{ click: '지우기' }] } }) as { content: { text?: string }[] }
+      return r.content[1]!.text
+    }
+    const ok = await said(true, { answered: '"정말 지울까요?"', sent: ['DELETE /api/records/r1 → 200'] })
+    expect(ok).toContain('a browser dialog was answered with OK and the step went on: "정말 지울까요?" · sent to the example app: DELETE /api/records/r1 → 200')
+    expect(ok).not.toContain('not done')
+    expect(await said(false, { kept: ['a browser dialog, answered with Cancel: "정말 지울까요?"'] })).toContain('not done in this window: a browser dialog, answered with Cancel: "정말 지울까요?"')
   })
 })
 
@@ -192,14 +222,6 @@ it('크롬이 뜨지 못하면 연 입구를 닫고 임시 프로필을 지운�
   expect(profiles().filter((f) => !before.includes(f))).toEqual([])
 })
 
-/** 이 시험이 쓸 크롬. 격리 안에서는 헤드리스 셸만 한 프로세스로 뜬다 (scripts/shots/boxed.mjs와 같다) */
-function testChrome(): { file: string; args?: string[] } | undefined {
-  if (process.env.SANDBOX_RUNTIME !== '1') { const file = process.env.CHROMIUM_PATH ?? findChrome(); return file ? { file } : undefined }
-  const dir = path.join(os.homedir(), 'Library/Caches/ms-playwright')
-  const shell = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((d) => d.startsWith('chromium_headless_shell-')).sort().reverse()
-    .flatMap((d) => fs.readdirSync(path.join(dir, d)).map((s) => path.join(dir, d, s, 'chrome-headless-shell'))).find((f) => fs.existsSync(f))
-  return shell ? { file: shell, args: ['--single-process', '--no-zygote', '--no-sandbox'] } : undefined
-}
 const chrome = testChrome()
 
 it.skipIf(!chrome)('진짜 크롬으로 찍는다: 화면이 보낸 쓰기는 앱에 닿지 않고, 프로필은 지워진다', async () => {
@@ -318,7 +340,23 @@ describe.skipIf(!chrome)('누르기 · 스크롤', () => {
     expect(asked).toEqual([])
   }, 60_000)
 
-  it('창 밖에 닿는 일은 하지 않고 알린다: 인쇄 · 마이크 · 화면 찍기. 파일 고르기는 창을 열지 않고 걸음을 마친다', async () => {
+  it('예시 앱에서는 확인 창을 「확인」으로 받아 진행하고, 하지 않은 일이 아니라 답한 물음으로 알린다', async () => {
+    const reached: string[] = []
+    const app = http.createServer((req, res) => {
+      if (req.method !== 'GET') reached.push(`${req.method} ${req.url}`)
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(`<!doctype html><title>예시</title><div id="root"><button onclick="if (confirm('정말 지울까요?')) fetch('/api/records/r1', { method: 'DELETE' }).then((r) => { document.title = '지움 ' + r.status })">지우기</button><button onclick="document.title = '다음'">다음</button></div>`)
+    })
+    await new Promise<void>((ok) => app.listen(0, '127.0.0.1', ok))
+    const at = app.address(), url = `http://127.0.0.1:${typeof at === 'object' ? at?.port : 0}`
+    const close = () => new Promise<void>((ok) => { app.close(() => ok()); app.closeAllConnections() })
+    const eyes = new AppEyes({ inject: (() => { throw new Error('진짜 앱을 불렀다') }) as never }, {}, () => chrome, 60_000, async () => ({ url, token: '', close }))
+    ends.push(() => eyes.end())
+    const p = await eyes.look({ to: '#/', width: 640, height: 480, steps: [{ click: '지우기' }, { click: '다음' }] })
+    expect(p.steps).toEqual([{ name: '지우기', refused: [], sent: ['DELETE /api/records/r1 → 200'], answered: '"정말 지울까요?"', kept: [] }, { name: '다음', refused: [], kept: [] }])
+    expect(reached).toEqual(['DELETE /api/records/r1'])
+  }, 60_000)
+
+  it('창 밖에 닿는 일은 하지 않고 알린다: 인쇄· 마이크 · 화면 찍기. 파일 고르기는 창을 열지 않고 걸음을 마친다', async () => {
     const tab = Chrome.prototype.tab, events: string[] = []
     const spy = vi.spyOn(Chrome.prototype, 'tab').mockImplementation(function (this: Chrome, on) { return tab.call(this, (e) => { events.push(e.method); on(e) }) })
     ends.push(async () => spy.mockRestore())
@@ -362,6 +400,8 @@ describe.skipIf(!chrome)('누르기 · 스크롤', () => {
     expect(await why({ click: '열기' })).toMatch(/2 things.*1: 열기 \(\d+, \d+\); 2: 열기/)
     expect(await why({ click: '보관' })).toContain('disabled')
     expect(await why({ x: 50, y: 350 })).toContain('embedded page')
+    // 진짜 앱에는 글을 넣지 않는다
+    expect(await why({ type: '글' })).toContain('only in the example app')
     expect(await look([{ click: '열기', nth: 2 }])).toMatchObject({ title: '둘째', steps: [{ name: '열기' }] })
   }, 60_000)
 
@@ -381,10 +421,15 @@ describe.skipIf(!chrome)('누르기 · 스크롤', () => {
 })
 
 it('걸음은 누르기 · 자리 · 스크롤 가운데 하나이고, 과정의 한 줄에 연 주소와 누른 것이 남는다', () => {
-  for (const s of [{ click: '저장' }, { click: '저장', nth: 2 }, { x: 1, y: 2 }, { scroll: -300 }, { scroll: 300, x: 1, y: 2 }]) expect(AppLookSteps.safeParse([s]).success, JSON.stringify(s)).toBe(true)
-  for (const s of [{}, { x: 1 }, { nth: 1, x: 1, y: 1 }, { click: 'a', x: 1, y: 1 }, { click: 'a', scroll: 1 }, { type: '글' }, { click: ' ' }]) expect(AppLookSteps.safeParse([s]).success, JSON.stringify(s)).toBe(false)
+  for (const s of [{ click: '저장' }, { click: '저장', nth: 2 }, { x: 1, y: 2 }, { scroll: -300 }, { scroll: 300, x: 1, y: 2 }, { type: '글' }]) expect(AppLookSteps.safeParse([s]).success, JSON.stringify(s)).toBe(true)
+  for (const s of [{}, { x: 1 }, { nth: 1, x: 1, y: 1 }, { click: 'a', x: 1, y: 1 }, { click: 'a', scroll: 1 }, { type: '글', click: 'a' },{ click: ' ' }]) expect(AppLookSteps.safeParse([s]).success, JSON.stringify(s)).toBe(false)
   expect(AppLookSteps.safeParse(Array.from({ length: 11 }, () => ({ scroll: 1 }))).success).toBe(false)
   const line = (input: Record<string, unknown>) => describeStep({ rid: 'p', scope: { kind: 'all' }, repo: '/r' }, 'mcp__workbench__app_look', input)
   expect(line({ screen: '#/settings', steps: [{ click: '환경' }, { scroll: 600 }, { x: 10, y: 20 }] })).toEqual({ tool: 'app_look', summary: '#/settings › 「환경」 › ↓600 › (10, 20)' })
   expect(line({ screen: '#/' }).summary).toBe('#/')
+  // 예시 앱의 이름은 화면 언어를 따른다
+  const tried = { screen: '#/', example: true, steps: [{ type: '메모' }, { click: '저장' }] }
+  expect(line(tried).summary).toBe('예시 앱 › #/ › “메모” › 「저장」')
+  vi.stubEnv('RW_LANG', 'en')
+  try { expect(line(tried).summary).toBe('Example app › #/ › “메모” › 「저장」') } finally { vi.unstubAllEnvs() }
 })
