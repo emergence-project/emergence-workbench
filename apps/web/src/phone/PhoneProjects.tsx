@@ -25,7 +25,7 @@ import { Segmented } from '../parts/Segmented'
 import { scanTasks } from '../projectQueries'
 
 /**
- * 폰의 프로젝트 탭 (10/31 폰 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop, 2단계 "프로젝트와 노트 읽기"):
+ * 폰의 프로젝트 화면. 홈의 프로젝트 줄에서 연다 (10/31 폰 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop, 2단계 "프로젝트와 노트 읽기"):
  * 프로젝트 목록 → 프로젝트 안(주제 · 기록 · 작업 · 대화) → 주제의 노트 목록. 노트를 누르면 맥과 같은 노트 화면이 읽기 모양으로 열린다(styles/phone.css).
  * 자료는 맥 화면과 같은 캐시 키라 요청을 나눠 쓴다.
  */

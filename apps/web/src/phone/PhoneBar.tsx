@@ -23,7 +23,7 @@ import { goBack, isRoot, routeProject, setBarSlot, tabOf, useScreenBarNow, type 
 import { afterSheet, Sheet } from './Sheet'
 import { isAppNotice } from './turns'
 
-const ROOT_NAME: Record<Exclude<TabKey, 'home'>, string> = { projects: t('프로젝트', 'Projects'), agent: t('에이전트', 'Agents'), library: t('라이브러리', 'Library'), study: t('공부', 'Study') }
+const ROOT_NAME: Record<Exclude<TabKey, 'home'>, string> = { agent: t('에이전트', 'Agents'), library: t('라이브러리', 'Library'), study: t('공부', 'Study') }
 
 /** 홈의 이름 자리: 「12월 26일 토」 */
 export const homeDate = (now = new Date()): string =>
@@ -107,6 +107,7 @@ function useInnerName(r: Route): string | undefined {
   const topics = useQuery({ queryKey: qk.topics(rid ?? ''), queryFn: () => api.research(rid!).topics(), enabled: !!rid && !!tid }).data
   if (tid) return tid === '-' ? LOOSE_NOTES_LABEL : topics?.find((x) => x.id === tid)?.title ?? tid
   if (rid) return projects?.find((x) => x.id === rid)?.title
+  if (r.page === 'projects') return t('프로젝트', 'Projects')
   return r.page === 'agent' && r.id ? chatTitles.get(r.id) : undefined
 }
 
