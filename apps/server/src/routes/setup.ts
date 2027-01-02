@@ -219,6 +219,7 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
     const { on } = parseBody(O.OutsideOnBody, req.body)
     setOutsideOn(opts.configDir, on)
     noteOutside(opts.configDir, { company: null, set: { perm: 'on', to: on } })
+    ctx.agentChats?.dropOutside()
     return view()
   })
   app.put<{ Params: { company: string } }>('/api/setup/outside/:company', replies(C.SetupView), async (req): Promise<C.SetupView> => {
@@ -227,6 +228,7 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
     if (!company.success) throw new WorkbenchError(404, t('그런 회사가 없습니다', 'No such company'))
     const { scope, ...flags } = parseBody(O.OutsidePermsBody, req.body)
     setOutsidePerms(opts.configDir, company.data, { ...flags, ...(scope !== undefined && { scope }) })
+    ctx.agentChats?.dropOutside() // 끈 회사의 기다리는 말은 버린다
     for (const perm of O.OutsidePerms.keyof().options) {
       if (perm === 'scope') { if (scope !== undefined) noteOutside(opts.configDir, { company: company.data, set: { perm, count: scope && scope.length } }) }
       else if (flags[perm] !== undefined) noteOutside(opts.configDir, { company: company.data, set: { perm, to: flags[perm] } })

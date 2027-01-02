@@ -2,12 +2,14 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { ChatList, ChatOne } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/outsideChats'
+import { OutsideSaid, OutsideSayBody } from '@rw/core/contract/outsideCard'
 import { KEY_HEADER } from '../appKey.js'
 import { parseBody, replies } from '../contract.js'
 import { t } from '../i18n.js'
 import { allChats, outsideChatText } from '../mcpCentralRead.js'
-import { nameOutside, outsidePerms } from '../outsideGuard.js'
+import { nameOutside, outsideCaller, outsidePerms } from '../outsideGuard.js'
 import { WorkbenchError } from '../workbench.js'
+import { remoteServer } from '../serverRelay.js'
 import type { RouteContext } from './context.js'
 
 /**
@@ -36,6 +38,14 @@ export function registerOutsideChats(app: FastifyInstance, ctx: RouteContext): v
       return { ok: true as const, body: scope ? { ...list, chats: list.chats.filter((c) => scope.includes(c.rid)) } : list }
     }
   }
+  /** 중앙에 말하기 (outsideSay.ts). 대화가 다른 컴퓨터에서 돌면 받지 않는다: 그 컴퓨터는 이 컴퓨터의 권한을 모른다 */
+  app.post('/api/outside/say', replies(OutsideSaid), async (req): Promise<OutsideSaid> => {
+    const who = outsideCaller(req)
+    if (!who) throw new WorkbenchError(403, t('앱 밖 에이전트의 주소입니다', 'This address is for agents outside the app'))
+    if (remoteServer(opts) || !ctx.agentChats) throw new WorkbenchError(409, t('대화가 다른 컴퓨터에서 돕니다. 중앙에 말하기는 대화가 도는 컴퓨터의 에이전트만 합니다', 'Conversations run on another computer. Only an agent on that computer can speak to Central'))
+    nameOutside(req, t('중앙', 'Central'))
+    return ctx.agentChats.outsideSay({ ...who, text: parseBody(OutsideSayBody, req.body).text })
+  })
   const said = (r: Awaited<ReturnType<typeof allChats>>): C.OutsideText => ({ text: r.content.map((c) => c.text).join('\n') })
   app.get('/api/outside/chats', replies(C.OutsideText), async (req): Promise<C.OutsideText> => said(await allChats(reader(req), parseBody(C.OutsideFind, req.query))))
   app.get<{ Params: { id: string } }>('/api/outside/chats/:id', replies(C.OutsideText), async (req): Promise<C.OutsideText> => said(await outsideChatText(reader(req), req.params.id, parseBody(C.OutsidePart, req.query))))

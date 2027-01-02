@@ -13,7 +13,8 @@ import { useProjectContext } from '../agentPrompts.js'
 import { freshFetch } from '../freshFetch.js'
 import fs from 'node:fs'
 import { handedAt, MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
-import { ProposeCardChats } from '../agentProposeCard.js'
+import { maySay } from '../outsideAccess.js'
+import { OutsideChats } from '../outsideCard.js'
 import { ChatUploads, CROP } from '../chatUploads.js'
 import { registerAgentRoom } from './agentRoom.js'
 import { cloudOk, registerAgentCloud } from './agentCloud.js'
@@ -113,7 +114,7 @@ const LEDGER_PATH = 'agent/central-decisions.json'
 /** 끝낸 말 목록 (11/30, agentCentralReview.ts endedFile): 장부 파일 모양을 옛 버전 그대로 두려고 따로 둔다. 있을 때만 함께 올린다 */
 const LEDGER_ENDED_PATH = 'agent/central-decisions-ended.json'
 
-export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runner?: AgentRunner, appWork?: AppWork, others?: Record<string, AppWork>): ProposeCardChats {
+export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runner?: AgentRunner, appWork?: AppWork, others?: Record<string, AppWork>): OutsideChats {
   const { registry, broadcast, repoPath } = ctx
   // 앱을 연 뒤에 올릴 권한이 없어진 것을 알 수 있다 (appPush.ts appPushAtStart): 앱 고치기는 쓸 때마다 지금 값을 본다 (명세 141)
   const locked = () => pushLocked(ctx.opts)
@@ -202,8 +203,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
   const { no: noKeeper, keeper } = keeperUse(registry.configDir, !!runner, ctx.opts)
   ctx.keeperNo = () => noKeeper
-  const chats: ProposeCardChats = new ProposeCardChats({
-    dir: path.join(registry.configDir, 'agent-chats'), uploads,
+  const chats: OutsideChats = new OutsideChats({
+    dir: path.join(registry.configDir, 'agent-chats'), uploads, maySay: (x) => maySay(registry.configDir, x),
     ...(keeper && { keeper }),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),

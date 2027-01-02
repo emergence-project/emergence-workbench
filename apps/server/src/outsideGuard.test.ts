@@ -14,7 +14,7 @@ import { app, repo, tmp, useSampleApp } from './testkit.js'
 useSampleApp()
 const P = 'sample-research'
 let configDir: string
-const ALL: OutsidePerms = { allowed: true, projects: true, library: true, chats: true, write: true, scope: null }
+const ALL: OutsidePerms = { allowed: true, projects: true, library: true, chats: true, write: true, say: true, scope: null }
 beforeEach(() => { configDir = path.join(tmp, 'config'); setOutsidePerms(configDir, 'openai', ALL) })
 
 const injectFetch: typeof fetch = async (input, init) => {

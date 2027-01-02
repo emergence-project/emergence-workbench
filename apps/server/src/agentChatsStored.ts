@@ -18,7 +18,7 @@ import type { ChatFolders, Wall } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 import type { Keep } from './agentKeep.js'
 
-export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo' | 'originAsks'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./mergeStuck.js').MergeSeen & import('./prClose.js').CloseMarks & import('./prComment.js').CommentMarks & import('./reviewerModel.js').MadeBy & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
+export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo' | 'originAsks'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./mergeStuck.js').MergeSeen & import('./prClose.js').CloseMarks & import('./prComment.js').CommentMarks & import('./reviewerModel.js').MadeBy & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & import('./outsideSay.js').OutsideMarks & {
   /** 잘린 앞줄을 저장하기 시작했을 때의 trimmed (agentChatOlder.ts): 그 앞의 줄은 저장하지 않아 되살리지 못한다 */ olderFrom?: number
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
   jobs?: StoredJob[]
@@ -208,6 +208,8 @@ export interface AgentChatsDeps extends OtherRunners {
   uploads?: import('./chatUploads.js').ChatUploads
   /** Claude 대화의 실행기 (Codex · Gemini · 사용자가 더한 것은 OtherRunners) */
   runner: AgentRunner
+  /** 그 회사의 앱 밖 에이전트가 지금 중앙에 말할 수 있나 (명세 195, outsideAccess.ts). 없으면 못 한다 */
+  maySay?: (company: import('@rw/core/contract/outside').OutsideCompany) => boolean
   /** 지금 동시에 돌 수 있는 수 (실제 앱은 여유가 있으면 안전 상한, 없으면 지금 도는 수: 저절로 맡는 일이 줄만 늘리지 않게) */
   limit: number
   /** 그 안에서 하나 더 시작해도 되는가, 아니면 그 까닭 (메모리 · CPU, appMemory.ts chatRoom. live = 일하는 수, fresh = 그 가운데 막 시작한 수). 없으면 limit까지 */

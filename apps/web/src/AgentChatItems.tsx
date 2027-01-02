@@ -42,6 +42,7 @@ import { ARCHIVE_LATER, CommentTag, errorOf, isLive, STATE_NAME, stateName, wait
 import { ChatMark } from './PlaceMark'
 import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
 import { AcceptCard, AcceptCardSpot, acceptCardPending } from './AgentAcceptCard'
+import { OutsideCard, OutsideCardSpot, outsideCardPending } from './AgentOutsideCard'
 import { ProposeCard, ProposeCardSpot, proposeCardPending } from './AgentProposeCard'
 import { AccountCard, AccountCardSpot, accountCardPending } from './AgentAccountCard'
 import { EnvCard, EnvCardSpot, envCardPending } from './AgentEnvCard'
@@ -183,8 +184,8 @@ export function ItemView({ chat, it, who, lastReview = false, docked, onError, o
     // 중앙을 저절로 깨운 알림은 옅은 한 줄 (11/19: 진행은 작업 현황에서 보고, 대화에는 짧게)
     case 'user': return isWrongLine(it) ? <li className="ac-solved-line" data-ui="틀린 답" title={when}><span>{it.text}</span></li> : it.auto ? <AutoLine it={it} when={when} /> : it.relayed ? (
       // 중앙이 전한 말 (11/30 사용자 결정 시안 C-B-B 1절): 내 말풍선과 같은 부품을 왼쪽에, 머리 「중앙이 전함 · 시각」. 되돌리기는 없다
-      <li className="ac-relayed" data-ui={it.from ? '다른 대화가 전함' : '중앙이 전함'} title={when}>
-        <div className="ac-relay-head">{it.from ? <TalkHead from={it.from} at={it.at} /> : <>{t('중앙이 전함', 'Relayed by Central')} · {hm(it.at)}</>}</div>
+      <li className="ac-relayed" data-ui={it.from ? '다른 대화가 전함' : it.outside ? '앱 밖 에이전트가 전함' : '중앙이 전함'} title={when}>
+        <div className="ac-relay-head">{it.from ? <TalkHead from={it.from} at={it.at} /> : <>{it.outside ? t(`앱 밖 에이전트가 전함 · ${it.outside}`, `Relayed by an agent outside the app · ${it.outside}`) : t('중앙이 전함', 'Relayed by Central')} · {hm(it.at)}</>}</div>
         <div className="ac-me relayed"><MemoText text={it.text} /><AttachChips chat={chat.id} it={it} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></div>
       </li>
     ) : (() => {
@@ -216,6 +217,7 @@ export function ItemView({ chat, it, who, lastReview = false, docked, onError, o
     case 'turns': return docked && turnsCardPending(it) ? <TurnsCardSpot it={it} /> : <TurnsCard chat={chat} it={it} onError={onError} />
     case 'confirm': return docked && confirmCardPending(it) ? <ConfirmCardSpot it={it} /> : <ConfirmCard chat={chat} it={it} onError={onError} />
     case 'env': return docked && envCardPending(it) ? <EnvCardSpot it={it} /> : <EnvCard chat={chat} it={it} />
+    case 'outside': return docked && outsideCardPending(it) ? <OutsideCardSpot it={it} /> : <OutsideCard chat={chat} it={it} />
     case 'propose': return docked && proposeCardPending(it) ? <ProposeCardSpot it={it} /> : <ProposeCard chat={chat} it={it} />
     case 'account': return docked && accountCardPending(it) ? <AccountCardSpot it={it} /> : <AccountCard chat={chat} it={it} />
     case 'accept': return docked && acceptCardPending(it) ? <AcceptCardSpot it={it} /> : <AcceptCard chat={chat} it={it} />

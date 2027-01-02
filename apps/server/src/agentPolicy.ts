@@ -28,7 +28,8 @@ import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js
 import { exists, isInside } from './fsutil.js'
 import { mergeAsk, riskCard, type CheckedRisk } from './highRisk.js'
 import { t } from './i18n.js'
-import { isResearchWrite } from './mcpToolKinds.js'
+import { isResearchWrite, mcpToolKinds } from './mcpToolKinds.js'
+import { judgeOutside } from './outsideStop.js'
 import { PLAN_NOT_SHOWN, PLAN_TOOL } from './planNotice.js'
 import { closeVerdict, PR_CLOSE, type CloseFacts } from './prClose.js'
 import { commentVerdict, PR_COMMENT, type CommentFacts } from './prComment.js'
@@ -83,6 +84,7 @@ export interface PolicyCtx extends ProtectedCtx, LentCtx, NetCtx {
   auto?: () => ChatAutoValues
   /** 이 대화의 PR이 고위험이면 그 까닭 (실행기가 app_merge 판정 앞에 PR에서 읽는다) */ mergeRisk?: () => CheckedRisk | undefined
   /** pr_close가 닫을 PR (실행기가 판정 앞에 GitHub에서 읽는다, prClose.ts). 없으면 막는다 */ prClose?: () => CloseFacts | undefined
+  /** 중앙이 앱 밖 에이전트의 말로 일하는 중인가 (outsideStop.ts) */ outside?: () => boolean
   /** pr_comment가 올릴 댓글과 그 PR (prComment.ts). 없으면 막는다 */ prComment?: () => CommentFacts | undefined
   /** 읽기 도구에서 비밀로 보지 않을 이 대화 자신의 도구 출력 (12/2, agentOwnOutput.ts) */ own?: { path: (at: string, pattern: string) => boolean }
 }
@@ -372,6 +374,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
   }
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
   if (tool === `${MCP}${DOC_RETRY}` && ctx.rid !== CENTRAL_RID) return notDocRetry()
+  const held = ctx.rid === CENTRAL_RID ? judgeOutside(!!ctx.outside?.(), tool, input, (n) => mcpToolKinds().get(n) === 'read') : undefined; if (held) return held // 앱 밖 에이전트의 말이 온 뒤 (명세 195)
   if (tool === `${MCP}${PR_CLOSE}` || tool === `${MCP}${PR_COMMENT}`) return judgePr(ctx, tool.slice(MCP.length)) // 중앙 대화의 PR 닫기와 댓글. 프로젝트 대화는 PR을 받지 못해 막힌다
   const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)
   if (ctx.rid === CENTRAL_RID) { const v = centralBoxed(ctx, tool, input) ?? judgeCentral(ctx, tool, input); if (v) return v }

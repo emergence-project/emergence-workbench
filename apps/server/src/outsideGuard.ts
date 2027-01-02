@@ -15,9 +15,10 @@ import { WorkbenchError } from './workbench.js'
 
 /**
  * 요청 하나에 필요한 권한. across = 여러 프로젝트를 한꺼번에 보는 주소: 고른 프로젝트만 읽는 회사에는 filter면 걸러서, refuse면 주지 않는다.
+ * say = 중앙에 말하기: 쓰기가 아니라 그 스위치를 본다
  * body = 대상이 요청 몸에 있어 몸을 읽은 뒤에 정한다
  */
-export interface Need { area: OutsideArea; write?: boolean; project?: string; what?: string; across?: 'filter' | 'refuse'; body?: true }
+export interface Need { area: OutsideArea; write?: boolean; project?: string; what?: string; across?: 'filter' | 'refuse'; body?: true; say?: true }
 
 const APP = ['/api/rules/common', '/api/about/guide', '/api/app/version', '/api/app/server', '/api/agent-central/feedback', '/api/feedback/item', '/api/agent-feedback/take', '/api/agent-feedback/answer', '/api/agent-feedback/release', '/api/proposals/reports', OUTSIDE_CHECK]
 const Fields = z.record(z.string(), z.unknown()).catch({})
@@ -28,6 +29,7 @@ export function needOf(method: string, route: string, params: unknown, query: un
   const under = (p: string) => route === p || route.startsWith(`${p}/`)
   const write = method !== 'GET' && method !== 'HEAD' && { write: true }
   if (APP.includes(route)) return { area: 'app', ...write }
+  if (method === 'POST' && route === '/api/outside/say') return { area: 'chats', say: true }
   if (under('/api/outside/chats')) return { area: 'chats', ...write }
   if (route === '/api/agent-edits/write') return { area: 'projects', write: true, body: true }
   if (route === '/api/agent-edits/new-concept' || ['/api/concepts', '/api/library', '/api/papers'].some(under) || route === '/api/search/catalog') {
@@ -67,6 +69,8 @@ export function refusal(p: OutsidePerms | null, need: Need | null): WorkbenchErr
   if (need.area === 'app') return null
   const [ko, en] = AREA[need.area]()
   if (!p[need.area]) return stop(`사용자가 이 에이전트의 회사에 ${ko} 읽기를 켜지 않았습니다.`, `The user has not let this agent's company read ${en}.`)
+  if (need.say && !p.say) return stop('사용자가 이 에이전트의 회사에 중앙에 말하기를 켜지 않았습니다.', 'The user has not let this agent\'s company speak to Central.')
+  if (need.say && p.scope) return stop('중앙에 말하기는 모든 프로젝트를 읽는 회사만 씁니다. 답이 적히는 중앙의 대화를 읽을 수 있어야 하기 때문입니다.', 'Only a company that reads all projects can speak to Central, because the answer is written in Central\'s conversation.')
   if (need.write && !p.write) return stop('사용자가 이 에이전트의 회사에 쓰기를 켜지 않았습니다.', 'The user has not let this agent\'s company write.')
   if (p.scope && need.project && !p.scope.includes(need.project)) return stop('사용자가 이 에이전트의 회사에 고르지 않은 프로젝트입니다.', 'The user has not chosen this project for this agent\'s company.')
   if (p.scope && need.across === 'refuse') return new WorkbenchError(403, t('이 에이전트의 회사는 고른 프로젝트만 읽습니다. project_list로 목록을 보고 프로젝트를 하나씩 읽으세요', 'This agent\'s company reads only chosen projects. See them with project_list and read them one at a time (give project)'))
@@ -74,9 +78,15 @@ export function refusal(p: OutsidePerms | null, need: Need | null): WorkbenchErr
 }
 
 interface Caller { company: OutsideCompany; agent: OutsideKey; name: string; need?: Need | null; perms?: OutsidePerms; refused?: true; title?: string }
+const NAME: Partial<Record<OutsideKey, string>> = { 'claude-desktop': 'Claude', 'claude-code': 'Claude Code', codex: 'Codex', antigravity: 'Antigravity', grok: 'Grok' }
 const callers = new WeakMap<FastifyRequest, Caller>()
 /** 앱 밖 에이전트의 요청이면 그 회사의 권한 */
 export const outsidePerms = (req: FastifyRequest): OutsidePerms | undefined => callers.get(req)?.perms
+/** 앱 밖 에이전트의 요청이면 그 회사와, 화면에 보일 에이전트의 이름 */
+export function outsideCaller(req: FastifyRequest): { company: OutsideCompany; name: string } | undefined {
+  const c = callers.get(req)
+  return c && { company: c.company, name: NAME[c.agent] ?? (c.name.replace(/[\p{C}[\]]+/gu, ' ').trim().slice(0, 60) || t('이름 없는 에이전트', 'Unnamed agent')) }
+}
 /** 이력에 id 대신 적을 제목 */
 export const nameOutside = (req: FastifyRequest, title: string): void => { const c = callers.get(req); if (c) c.title = title.slice(0, 200) }
 
@@ -123,7 +133,7 @@ export function watchAgents(app: FastifyInstance, configDir: string): void {
     const [tool, id] = String(req.headers[TOOL_HEADER] ?? '').split(';')
     // 통과한 접속 확인은 한 일이 아니다. 적으면 그 뒤에 실패한 도구가 된 것처럼 합쳐진다
     if (req.routeOptions.url === OUTSIDE_CHECK && (!c.refused || !tool)) return
-    const { area, write, project } = c.need ?? {}, what = c.title ?? c.need?.what
+    const { area, project } = c.need ?? {}, write = c.need?.write ?? c.need?.say, what = c.title ?? c.need?.what
     const result = c.refused || reply.statusCode === 403 ? 'refused' as const : reply.statusCode >= 400 ? 'failed' as const : undefined
     noteOutside(configDir, { ...(id && { id: id.slice(0, 60) }), company: c.company, agent: c.agent, ...(c.agent === 'other' && { name: c.name }), ...(tool && { tool: tool.slice(0, 60) }), ...(area && { area }), ...(write && { write }), ...(project && { project }), ...(what && { what }), ...(result && { result }) })
   })

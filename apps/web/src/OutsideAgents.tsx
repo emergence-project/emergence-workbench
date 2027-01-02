@@ -57,7 +57,7 @@ export function OutsideAgents({ setup, onSaved }: { setup: SetupView; onSaved: S
 function summary(c: Company): string {
   if (!c.allowed) return t('막음. 이 앱을 쓰지 못합니다.', 'Blocked. It cannot use this app.')
   const reads = [c.projects && (c.scope ? t(`프로젝트 ${c.scope.length}개`, `${c.scope.length} projects`) : t('프로젝트', 'projects')), c.library && t('라이브러리', 'library'), c.chats && t('대화', 'conversations')].filter(Boolean)
-  return t(`읽기: ${reads.join(', ') || '꺼짐'} · 쓰기: ${c.write ? '켜짐' : '꺼짐'}`, `Read: ${reads.join(', ') || 'off'} · Write: ${c.write ? 'on' : 'off'}`)
+  return t(`읽기: ${reads.join(', ') || '꺼짐'} · 쓰기: ${c.write ? '켜짐' : '꺼짐'}`, `Read: ${reads.join(', ') || 'off'} · Write: ${c.write ? 'on' : 'off'}`) + (c.say && c.chats && !c.scope ? t(' · 중앙에 말하기: 켜짐', ' · Speak to Central: on') : '')
 }
 
 function CompanyRow({ c, agents, onSaved }: { c: Company; agents: Agent[]; onSaved: Saved }) {
@@ -93,7 +93,7 @@ const Line = ({ name, desc, ui, children }: { name: string; desc: ReactNode; ui:
 
 function Perms({ c, name, busy, change }: { c: Company; name: string; busy: boolean; change(x: OutsidePermsBody): void }) {
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
-  const { scope } = c
+  const { scope } = c, can = c.chats && !scope
   const sw = (perm: 'projects' | 'library' | 'chats' | 'write', label: string) => <Switch on={c[perm]} disabled={busy} label={`${name}: ${label}`} ui="회사 권한 스위치" onChange={(v) => change({ [perm]: v })} />
   return (<>
     <Group title={t('읽기', 'Read')}>
@@ -112,6 +112,10 @@ function Perms({ c, name, busy, change }: { c: Company; name: string; busy: bool
     </Group>
     <Group title={t('쓰기', 'Write')}>
       <Line ui="쓰기 권한" name={t('프로젝트와 라이브러리', 'Projects and library')} desc={t('읽기를 켠 곳의 노트와 기록을 더하고 고칩니다.', 'Add and change notes and records where reading is on.')}>{sw('write', t('쓰기', 'write'))}</Line>
+      <Line ui="중앙에 말하기" name={t('중앙에 말하기', 'Speak to Central')} desc={can ? t('중앙은 질문에 바로 답합니다. 그 말로 대화를 열거나 다른 대화에 전하려면 허락 카드가 뜹니다.', 'Central answers questions. Opening or sending to a conversation because of it shows you a permission card.')
+        : t('대화 읽기를 켜고 모든 프로젝트를 읽을 때만 켤 수 있습니다.', 'Needs reading conversations on, for all projects.')}>
+        <Switch on={c.say && can} disabled={busy || !can} label={t(`${name}: 중앙에 말하기`, `${name}: speak to Central`)} ui="회사 권한 스위치" onChange={(say) => change({ say })} />
+      </Line>
     </Group>
   </>)
 }
@@ -150,7 +154,7 @@ const AGENT: Record<Exclude<OutsideKey, 'other'>, () => string> = { 'claude-desk
 const AREA: Record<OutsideArea, () => string> = { app: () => t('앱 사용법과 피드백', 'App guide and feedback'), projects: () => t('프로젝트', 'Projects'), library: () => t('라이브러리', 'Library'), chats: () => t('대화', 'Conversations') }
 const PERM: Record<NonNullable<OutsideLogRow['set']>['perm'], () => string> = {
   on: () => t('전체 접속', 'All connections'), allowed: () => t('접속', 'Connections'), projects: () => t('프로젝트 읽기', 'Read projects'), library: () => t('라이브러리 읽기', 'Read library'),
-  chats: () => t('대화 읽기', 'Read conversations'), write: () => t('쓰기', 'Write'), scope: () => t('읽는 범위', 'Which projects'),
+  chats: () => t('대화 읽기', 'Read conversations'), write: () => t('쓰기', 'Write'), say: () => t('중앙에 말하기', 'Speak to Central'), scope: () => t('읽는 범위', 'Which projects'),
 }
 
 /** 이력 한 줄의 글 */

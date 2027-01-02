@@ -99,7 +99,7 @@ describe('앱 밖 에이전트의 접속 막기', () => {
     fs.writeFileSync(path.join(configDir, 'agent-seen.json'), JSON.stringify({ 'claude-code': '2027-01-01T00:00:00Z' }))
     await call(await connect('codex-mcp-client'), 'project_list')
     const { companies: c } = outsidePolicy(configDir)
-    expect(c.anthropic).toEqual({ allowed: true, projects: true, library: true, chats: false, write: true, scope: null })
+    expect(c.anthropic).toEqual({ allowed: true, projects: true, library: true, chats: false, write: true, say: false, scope: null })
     expect(c.openai).toEqual({ ...c.anthropic, write: false })
   })
 
