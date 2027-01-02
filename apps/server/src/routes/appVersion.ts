@@ -6,11 +6,11 @@ import { AppDocs } from '@rw/core/contract/appDocs'
 import type { DeviceWaiting } from '@rw/core/contract/devices'
 import { KEY_HEADER } from '../appKey.js'
 import { appStatus } from '../appupdate.js'
-import { versionFacts, versionLine } from '../appVersion.js'
+import { delaysText, versionFacts, versionLine } from '../appVersion.js'
 import { replies } from '../contract.js'
 import type { RouteContext } from './context.js'
 
-type Ctx = Pick<RouteContext, 'opts' | 'restartHold'>
+type Ctx = Pick<RouteContext, 'opts' | 'restartHold' | 'restartDelays'>
 
 /** 이 서버 안의 다른 라우트를 부른다 (설치판의 창 열쇠가 있으면 붙여서) */
 export const innerCall = (app: FastifyInstance, ctx: Pick<RouteContext, 'opts'>, method: 'GET' | 'POST', url: string, payload?: Record<string, unknown>) =>
@@ -35,7 +35,18 @@ export async function appVersionOf(app: FastifyInstance, ctx: Ctx, work?: string
   ])
   const waiting = waitingNow(ctx)
   const v = { ...facts, ...(status?.prepared && { prepared: true }), ...(waiting && { waiting }) }
-  return { ...v, line: versionLine(v) }
+  return { ...v, line: versionLine(v, ctx.restartDelays?.()) }
+}
+
+/**
+ * app_merge의 답에 붙는 버전 줄. 막 합친 커밋은 아직 받지 않아 「준비됨」이 아니므로 줄에 미루는 까닭이 없다:
+ * 받은 뒤에 미룰 까닭을 지금 것으로 덧붙인다
+ */
+export async function mergedVersionLine(app: FastifyInstance, ctx: Ctx): Promise<string | undefined> {
+  const v = await appVersionOf(app, ctx).catch(() => null)
+  if (!v) return undefined
+  const why = v.prepared || v.waiting ? undefined : delaysText(ctx.restartDelays?.() ?? [])
+  return why ? `${v.line} Right now a restart would be put off: ${why}.` : v.line
 }
 
 /** 이 서버가 켜진 때 (모듈을 읽은 때 = 서버 프로세스가 시작한 때) */
