@@ -1,13 +1,15 @@
 import { MoreMenu } from './parts/MoreMenu'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { TitleText } from './parts/cardParts'
 import { relativeTime } from './format'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { Segmented } from './parts/Segmented'
-import { Button, IconButton } from './parts/Button'
+import { Button, IconButton, TextButton } from './parts/Button'
+import { usePhoneBack } from './phoneBack'
 import { usePhone } from './phoneLayout'
-import { useScreenBar } from './phone/screen'
+import { BarAct } from './phone/BarAct'
+import { BarShown, useScreenBar } from './phone/screen'
 
 /**
  * 노트 머리줄 (10/5 시안 "노트 도구 줄"): 연구노트 · 계산 노트 · 보조 노트가 같은 줄을 쓴다.
@@ -84,11 +86,18 @@ export function NoteToolbar({ ui = '노트 도구 줄', title, status, save, sav
   const items = menu.filter((x): x is ToolbarItem => !!x)
   const phone = usePhone()
   useScreenBar(phone ? { items } : null)
+  // 폰에서는 Markdown 노트만 고친다 (2027-01-02 사용자 승인 시안 phone-note-edit): 「수정」 · 저장 상태 · 「완료」가 머리줄에 서고, 고치는 동안 이 줄은 접힌다.
+  // 뒤로 가기는 먼저 저장하고 읽기로 돌아간다. 저장하지 못한 때에는 붙잡지 않고 화면을 떠난다: 적은 글은 초안으로 남는다
+  const onPhone = phone && !!view && !!onView, writing = onPhone && editing, shown = useContext(BarShown)
+  usePhoneBack(() => onDone?.(), { on: writing && shown && save !== 'conflict' && save !== 'error' })
   return (
-    <div className="note-toolbar" data-ui={ui}>
-      <div className={`nt-row${hasView ? ' bar3 nt-with-view' : ''}`}>
-        <div className="nt-left">{editing && title}{status}</div>
-        {hasView && <EditViewPick view={view} onView={onView} />}
+    <div className={`note-toolbar${writing ? ' is-writing' : ''}`} data-ui={ui}>
+      {onPhone && <BarAct>{editing
+        ? <><span className={`save-state ${save}`} data-ui="저장 상태" role="status">{SAVE_LABEL[save]}</span>{save === 'error' ? saveAction : <TextButton data-ui="다 고침" disabled={doneDisabled} onClick={onDone}>{t('완료', 'Done')}</TextButton>}</>
+        : onEdit && <TextButton data-ui="고치기" disabled={editDisabled} onClick={onEdit}>{t('수정', 'Edit')}</TextButton>}</BarAct>}
+      <div className={`nt-row${hasView && !phone ? ' bar3 nt-with-view' : ''}`}>
+        {!writing && <div className="nt-left">{editing && title}{status}</div>}
+        {hasView && !phone && <EditViewPick view={view} onView={onView} />}
         <div className="nt-right">
           <span className="nt-state" data-ui={saveUi}>
             <span className={`save-state ${save}`} data-ui="저장 상태" title={saveLabel} role="status">
@@ -99,7 +108,7 @@ export function NoteToolbar({ ui = '노트 도구 줄', title, status, save, sav
           </span>
           <div className="nt-actions">
               {extra}
-              {editing ? <IconButton on data-ui="다 고침" data-tip={t('보기로 (Esc)', 'View (Esc)')} aria-label={t('보기로', 'View')} disabled={doneDisabled} onClick={onDone}>{Icon.eye}</IconButton>
+              {onPhone ? null : editing ? <IconButton on data-ui="다 고침" data-tip={t('보기로 (Esc)', 'View (Esc)')} aria-label={t('보기로', 'View')} disabled={doneDisabled} onClick={onDone}>{Icon.eye}</IconButton>
                 : onEdit && <IconButton data-ui="고치기" data-tip={`${t('수정', 'Edit')} · ${saveLabel}`} aria-label={t('수정', 'Edit')} disabled={editDisabled} onClick={onEdit}>{Icon.pencil}</IconButton>}
               {onCompile && <Button primary className="btn-icon nt-play" data-ui={compileUi} disabled={compileDisabled || compiling} aria-label={compileTip ?? t('컴파일', 'Compile')} title={t(`${compileTip ?? '컴파일'} — 컴파일하고 PDF를 엽니다${compileKey ? ' (⌘↵)' : ''}`, `${compileTip ?? 'Compile'}: compile and open the PDF${compileKey ? ' (⌘↵)' : ''}`)} onClick={onCompile}>{compiling ? '…' : Icon.play}</Button>}
               <span className="nt-more">

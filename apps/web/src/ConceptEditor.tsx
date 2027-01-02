@@ -25,6 +25,9 @@ import { t } from './i18n'
 import { LIBRARY_RID } from '@rw/core'
 import { LIBRARY_SCOPE } from './api'
 import { Button } from './parts/Button'
+import { NoteKeys } from './phone/NoteKeys'
+import { useScreenBar } from './phone/screen'
+import { usePhone } from './phoneLayout'
 import { pastesText, addPictures, pictureTypes, type PendingPicture } from './notePictures'
 
 /**
@@ -36,7 +39,9 @@ import { pastesText, addPictures, pictureTypes, type PendingPicture } from './no
  */
 type Mode = 'live' | 'split' | 'source'
 
-export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('한두 문장 요약부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with a one or two sentence summary. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, sharedPictures, noteTitle, at, replace, around, caret, summary = false }: {
+export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('한두 문장 요약부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with a one or two sentence summary. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, sharedPictures, noteTitle, at, replace, around, caret, summary = false, keys = false }: {
+  /** 노트 화면 전체를 고칠 때: 폰에서는 자판 위에 글쇠 줄을 두고, 그림 삽입은 머리줄의 ⋯로 간다 (2027-01-02) */
+  keys?: boolean
   initial: string; options: RenderOptions; onSave(body: string): void; onCancel(dirty: boolean): void
   /**
    * 보기는 노트 머리줄이 가진다 (10/10 노트 화면 틀): 원문(source) · 원문과 미리보기(split) · 미리보기(live, 커서가 있는 줄만 원문).
@@ -88,6 +93,8 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   const input = useRef<HTMLInputElement>(null)
   const pending = useRef(new Set<PendingPicture>())
   const [uploading, setUploading] = useState(0)
+  const phone = usePhone() && keys
+  useScreenBar(phone && scope ? { items: [{ label: t('그림 삽입', 'Insert image'), ui: '노트 그림 삽입', onClick: () => input.current?.click() }] } : null)
   const add = (v: EditorView, files: File[], at = v.state.selection.main.head) => {
     if (!scope || !files.length) return
     const point = { at }
@@ -264,10 +271,10 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   return (
     <div className={`cn-edit ${mode === 'live' ? 'cn-edit-live' : mode === 'split' ? 'cn-edit-split' : 'cn-edit-source'}${notePreview ? ' md-note-preview' : ''}`} data-ui="개념노트 편집기">
       {voice.panel}
-      {(scope || voice.mic) && <div className="cn-picture-tools">
+      {(scope || voice.mic) && <div className="cn-picture-tools" hidden={phone && !uploading && !voice.mic}>
         {voice.mic}
         {scope && <>
-        <Button type="button" sm data-ui="노트 그림 삽입" onClick={() => input.current?.click()}>{t('그림 삽입', 'Insert image')}</Button>
+        {!phone && <Button type="button" sm data-ui="노트 그림 삽입" onClick={() => input.current?.click()}>{t('그림 삽입', 'Insert image')}</Button>}
         <input ref={input} type="file" multiple hidden accept={pictureTypes} onChange={e => {
           if (view.current && e.target.files?.length) { view.current.focus(); add(view.current, [...e.target.files]) }
           e.target.value = ''
@@ -280,6 +287,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
         {mode === 'split' && <div ref={preview} className="cn-edit-preview page-body cn-body" onMouseUp={selectPreview} onKeyUp={(event) => { if (event.key === 'Shift' || event.shiftKey) selectPreview() }}><RecordContext.Provider value={previewRecords}>{notePreview ? <NoteMarkdown text={shown} options={options} asset={asset} title={noteTitle} /> : <ObsidianMarkdown text={shown} options={options} />}</RecordContext.Provider></div>}
       </div>
       {voice.result}
+      {phone && <NoteKeys view={view} />}
     </div>
   )
 }

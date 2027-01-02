@@ -52,7 +52,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - 피드백 답은 관리 › 피드백에 카드로 있습니다. 글 없이 끝나는 답(승인 · 진행 · 중단)은 카드에서 바로 누르고, 보내는 동안 그 카드의 단추는 꺼집니다. 결정을 묻는 답은 **질문 · 중단 · 진행** 셋입니다. 반영이 끝난 피드백은 그 아래 옅은 **확인만** 줄이고, 「내가 확인」 조건이 남은 것은 「내가 확인 n」을 눌러 조건을 보고 승인합니다(12/28). 맥의 「내 차례」는 카드 그대로입니다([알림 종과 배너](#/about/f-common/notices)).
   - 「홈」 탭의 수는 나를 기다리며 멈춘 대화만 셉니다(2027-01-02). 「답할 것 n」의 수는 맥 상단바 알림 종의 답할 것 수에서 앱의 일(피드백 · 앱 문서 · 앱 고치기 대화 · 새 버전)을 뺀 수입니다([알림 종과 배너](#/about/f-common/notices)).
 - **둘러보기** 탭은 프로젝트 · 라이브러리 · 공부를 한 페이지에 모읍니다(2027-01-02). 프로젝트는 진행 중인 것마다 색 띠 · 이름 · 답할 것 수 한 줄이고, 멈춘 · 끝난 것은 한 줄로 모아 전체 목록을 엽니다. 라이브러리는 지식 · 논문 · 작업물 · 네트워킹이고, 공부는 마지막에 공부한 주제 둘과 공부 현황을 여는 「모두」입니다. 맨 아래의 이어 보기에는 최근에 본 개념노트와 논문이 있습니다.
-- **프로젝트**는 홈이나 둘러보기의 프로젝트 줄 → 프로젝트 안(주제 · 기록 · 작업 · 대화) → 주제의 노트 목록입니다. 전체 목록에는 프로젝트마다 답할 것 수와 노트 상태 수가 보입니다. 노트를 누르면 읽기 화면으로 열립니다. 기록은 맥의 오른쪽 기록 칸과 같은 카드 목록이고, 폰에서는 그 위에 판단할 작업과 검토할 문서의 제목도 보입니다. 「고쳐서 승인」은 그 자리에서 창을 엽니다. 대화는 주 대화가 맨 위입니다. 폰의 노트 화면에는 수정 · 컴파일이 없고(본문도 눌러서 고쳐지지 않습니다), 코멘트는 남깁니다.
+- **프로젝트**는 홈이나 둘러보기의 프로젝트 줄 → 프로젝트 안(주제 · 기록 · 작업 · 대화) → 주제의 노트 목록입니다. 전체 목록에는 프로젝트마다 답할 것 수와 노트 상태 수가 보입니다. 노트를 누르면 읽기 화면으로 열립니다. 기록은 맥의 오른쪽 기록 칸과 같은 카드 목록이고, 폰에서는 그 위에 판단할 작업과 검토할 문서의 제목도 보입니다. 「고쳐서 승인」은 그 자리에서 창을 엽니다. 대화는 주 대화가 맨 위입니다. Markdown 노트와 개념노트는 머리줄의 「수정」으로 본문을 고칩니다([노트 화면](#/about/notes/note-screen), 2027-01-02). 본문을 눌러서는 고쳐지지 않고, 코멘트는 남깁니다. LaTeX 노트에는 수정 · 컴파일이 없습니다.
 - 폰 폭에서는 단추가 44px, 주된 단추가 48px, 보조 단추가 36px이고, 본문 글자는 16px, 가장 작은 글자는 12px입니다. 글의 「승인」 같은 결정 단추는 아래 탭 바로 위에 고정됩니다.
 - 화면 위에 뜬 것(시트 · 창 · 메뉴 · 검색 · 덮는 목록)은 뒤로 가기를 누르면 맨 위의 것 하나만 닫히고, 아래 화면은 그대로입니다. 시트는 바깥 · × · Esc로도, 손잡이나 머리를 아래로 끌어도 닫힙니다. 적던 글이 있으면 끌거나 바깥을 눌러서는 닫히지 않습니다. 카드의 「질문」으로 열면 의견 종류가 질문으로 골라져 있습니다. 자동 처리를 켰으면 종류 없이 대화에 바로 묻습니다(12/23).
 - **중앙** 탭은 하던 중앙 대화를 바로 엽니다. 대화 가운데 여기에만 아래 탭이 보이고, 자판이 올라오거나 아래로 읽는 동안 숨습니다(2027-01-02).
@@ -61,13 +61,13 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 ### 목적
 - 연구실 밖에서는 사용자의 판단을 기다리는 일과 에이전트 대화에 닿을 수 없어, 맥 앞에 돌아올 때까지 일이 멈춥니다.
 ### 의도
-- 이 컴퓨터의 앱을 사용자의 기기끼리만 이어 주는 사설망으로 폰에 열고, 폰에서는 답하기 · 읽기 · 메모 · 대화만 합니다.
+- 이 컴퓨터의 앱을 사용자의 기기끼리만 이어 주는 사설망으로 폰에 열고, 폰에서는 답하기 · 읽기 · 메모 · 대화와 노트 본문 고치기를 합니다.
 ### 종결 조건
 - 사용자는 폰에서 보기를 실제 연구에 쓴다.
 - 사용자는 집 밖에서 폰으로 「내 차례」의 결정에 답한다.
 - 사용자는 폰에서 맥과 같은 에이전트 대화를 이어 쓴다.
 ### 범위 밖
-- 폰의 노트 화면에서는 수정 · 컴파일을 하지 않습니다.
+- 폰에서는 LaTeX 노트를 고치거나 컴파일하지 않습니다.
 - 앱을 바깥 인터넷에 열지 않습니다.
 ### 중단 조건
 - 사용자가 폰에서 앱을 열 일이 없다고 판단할 때.
@@ -150,7 +150,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
   - Feedback answers are cards in Manage › Feedback. Answers that need no text (Approve · Proceed · Stop) are pressed right on the card, and while one is being sent that card's buttons are off. One that asks for a decision has **Question · Stop · Proceed**. Feedback that has shipped follows below as faint **Review only** rows; when "I check" conditions are left, tap "I check n", look at the conditions and approve it there (12/28). Your turn on the Mac stays as cards ([Notice bell and banners](#/about/f-common/notices)).
   - The count on the Home tab counts only conversations stopped waiting for the user (2027-01-02). The count in "n to answer" is the number of things to answer in the Mac's notice bell without the app's own work (feedback · app docs · app-fix conversations · new versions) ([Notice bell and banners](#/about/f-common/notices)).
 - The **Browse** tab gathers projects, library and study on one page (2027-01-02). Each active project is one row with its colour bar, name and count to answer; paused and done ones are one row that opens the full list. Library has Knowledge, Papers, Outputs and Networking. Study shows the two topics studied last, and "All" opens the study overview. Continue at the bottom has the concept notes and papers opened last.
-- **Projects** go from a project row on Home or in Browse → inside a project (topics · records · tasks · conversations) → a topic's note list, and a note opens in the reading view. The full list shows counts to answer and note status counts for each project. Records are the same list of cards as the Mac's right records panel. On the phone, the titles of tasks to decide and documents to review are above the cards. In that list, “Edit and approve” opens its dialog in place. In conversations the main conversation comes first. The phone's note screen has no edit or compile (tapping the text does not edit it either); comments still work.
+- **Projects** go from a project row on Home or in Browse → inside a project (topics · records · tasks · conversations) → a topic's note list, and a note opens in the reading view. The full list shows counts to answer and note status counts for each project. Records are the same list of cards as the Mac's right records panel. On the phone, the titles of tasks to decide and documents to review are above the cards. In that list, “Edit and approve” opens its dialog in place. In conversations the main conversation comes first. "Edit" in the top bar edits the text of a Markdown note or a concept note ([Note screen](#/about/notes/note-screen), 2027-01-02). Tapping the text does not edit it, and comments still work. LaTeX notes have no edit or compile.
 - At phone width buttons are 44px, main buttons 48px and secondary buttons 36px; body text is 16px and the smallest text 12px. Decision buttons such as Approve on a doc stay fixed right above the tabs.
 - Going back closes only the topmost thing over the screen (a sheet, window, menu, search or covering list); the screen below stays. A sheet also closes by tapping outside, ×, Esc, or dragging its handle or header down. While it holds unsent text, dragging and tapping outside do not close it. Opened with a card's Question button, the kind of answer starts on Question. With auto handling on, the user asks right in the conversation without a kind (12/23).
 - The **Central** tab opens the current Central conversation at once. It is the only conversation with the bottom tabs; they hide while the keyboard is up or the user reads down (2027-01-02).
@@ -159,13 +159,13 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 ### Purpose
 - Away from the lab the user cannot reach the work waiting for their decision or their agent conversations, so work stops until they are back at the Mac.
 ### Intent
-- Open this computer's app on the phone through a private network that joins only the user's own devices, and on the phone only answer, read, write memos and talk.
+- Open this computer's app on the phone through a private network that joins only the user's own devices, and on the phone answer, read, write memos, talk and edit the text of notes.
 ### Done when
 - The user actually uses On your phone in their research.
 - Away from home the user answers a decision in Your turn on the phone.
 - On the phone the user continues the same agent conversation as on the Mac.
 ### Out of scope
-- The phone's note screen does not edit or compile.
+- The phone does not edit or compile LaTeX notes.
 - The app is not opened to the outside internet.
 ### Stop when
 - The user decides there is no need to open the app on the phone.

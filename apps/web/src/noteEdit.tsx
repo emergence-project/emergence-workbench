@@ -5,6 +5,7 @@ import type { EditView } from './NoteToolbar'
 import { store } from './store'
 import { t } from './i18n'
 import { Button } from './parts/Button'
+import { usePhone } from './phoneLayout'
 
 const VIEW_KEY = 'rw-note-edit-view'
 
@@ -37,7 +38,9 @@ export function useNoteEdit(key: string, { write, onState, onSaved, onLeft, mtim
   // 저장을 멈추면 그 앞의 알림(「바뀐 내용을 불러왔습니다」)은 더 맞지 않는다: 멈춘 까닭만 남긴다
   useEffect(() => { if (state === 'conflict') setNotice(null) }, [state])
   const [editing, setEditing] = useState(false)
-  const [view, setViewState] = useState<EditView>(() => store.get<EditView>(VIEW_KEY, 'live'))
+  const [picked, setViewState] = useState<EditView>(() => store.get<EditView>(VIEW_KEY, 'live'))
+  // 폰에는 보기를 고르는 자리가 없다: 좁은 화면에 맞는 「바로 보기」만 쓴다 (2027-01-02)
+  const view = usePhone() ? 'live' : picked
   const setView = useCallback((v: EditView) => { setViewState(v); store.set(VIEW_KEY, v) }, [])
   const [titleDraft, setTitleDraft] = useState<string | null>(null)
   useEffect(() => { if (mtime) setSavedAt((at) => Math.max(at ?? 0, mtime)) }, [mtime])
@@ -79,10 +82,13 @@ export function useNoteEdit(key: string, { write, onState, onSaved, onLeft, mtim
     return true
   }
 
+  /** 폰의 ⋯ › 「이름 수정」은 고치는 중에도 누른다: 고치던 글을 먼저 저장해, 이름이 바꾼 파일과 부딪혀 저장이 멈추지 않게 한다 */
+  const renameSaved = (rename: (title: string) => unknown) => async (title: string) => { if (saver.state === 'saved' || await saveNow()) await rename(title) }
+
   /** 머리줄의 저장 상태 옆 행동 */
   const saveAction = (reload: () => void): ReactNode => state === 'conflict'
     ? <Button sm title={t('이 화면에서 저장하지 않은 고침을 버리고 파일을 다시 읽습니다', 'Discard unsaved edits on this screen and reload the file')} onClick={reload}>{t('파일 다시 읽기', 'Reload file')}</Button>
     : state === 'error' ? <Button sm onClick={() => void saveNow()}>{t('다시 저장', 'Save again')}</Button> : undefined
 
-  return { saver, state, editing, setEditing, view, setView, titleDraft, setTitleDraft, savedAt, notice, setNotice, saveNow, start, finish, finishForDelete, saveAction }
+  return { saver, state, editing, setEditing, view, setView, titleDraft, setTitleDraft, savedAt, notice, setNotice, saveNow, start, finish, finishForDelete, renameSaved, saveAction }
 }
