@@ -468,6 +468,7 @@ tabs:
           - docs/about/design/values-and-components.md
           - docs/about/design/parts.md
           - .agents/design/design-system.md
+          - .agents/design/design-system-parts.md
       - name: { ko: 글과 파일, en: Documents and files }
         items:
           - docs/about/building/about-standard.md
@@ -500,6 +501,8 @@ docs:
     summary: { ko: 내려받는 앱의 릴리스가 지키는 약속, en: What every release of the downloadable app must keep }
   .agents/design/design-system.md:
     summary: { ko: 화면을 만들거나 고칠 때 맨 먼저 따르는 글, en: What every new or changed screen follows first }
+  .agents/design/design-system-parts.md:
+    summary: { ko: 화면이 쓰는 부품과 부품마다 쓰는 때를 적은 표, en: The table of parts that screens use and when to use each }
   docs/repo-format.md:
     summary: { ko: 앱이 연구 저장소에 읽고 쓰는 파일의 꼴, en: The shape of the files the app reads and writes in a research repository }
   docs/names.yaml:
