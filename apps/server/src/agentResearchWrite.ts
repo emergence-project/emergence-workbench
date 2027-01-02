@@ -2,7 +2,7 @@
  * 프로젝트 대화의 파일 쓰기 도구(Write · Edit · MultiEdit · NotebookEdit) 판정 (12/25 명세 136 바꿀 것 3, 옛 PR 1329에서 옮김).
  * 전에는 이 도구들을 통째로 막았다. 셸 쓰기는 열려 있어 막는 효과가 없었고, 에이전트는 코드를 셸로 써서 오류와 차례가 늘었다.
  * 이제 프로젝트 폴더 안의 코드와 자료에 연다. 닫힌 곳은 그대로다:
- * - 노트 · 기록 · 작업(`workbench/`)은 앱 도구로만 고친다. 원자료(`sources/`)와 보존본(`archive/`)은 고치지 않는다 (projectFolders.ts의 표준 폴더)
+ * - 노트 · 기록 · 작업(`workbench/`)은 앱 도구로만 고친다 (예외 하나: 머리말이 깨진 작업 파일의 머리말, taskHeadFix.ts). 원자료(`sources/`)와 보존본(`archive/`)은 고치지 않는다 (projectFolders.ts의 표준 폴더)
  * - git 내부와 폴더 밖은 적힌 글자가 아니라 실제로 써질 자리로 본다 (agentPlaces.ts writePlace: 링크 · 대소문자 · 하위 저장소)
  * - 다른 이름으로도 열리는 파일(하드 링크)은 닫힌 곳의 파일일 수 있어 막는다
  * 격리가 실제로 걸린 대화에만 연다 (명세 136 「확인하지 않은 것」): 격리 밖의 대화 · 읽기 전용 · 계획 승인 전 · 지식 라이브러리는 전처럼 막는다.
@@ -17,6 +17,7 @@ import { realPlace, within, writePlace } from './agentPlaces.js'
 import type { PolicyCtx, Verdict } from './agentPolicy.js'
 import { lockedDenied, lockedGuides } from './guideLocks.js'
 import { t } from './i18n.js'
+import { isTaskFile, judgeHeadFix } from './taskHeadFix.js'
 
 /** 쓰기 도구로 고치지 않는 맨 위 폴더: 앱이 맡는 곳(라이브러리의 점 폴더 포함) · 원자료 · 보존본 */
 export const CLOSED_TOP = ['workbench', '.workbench', 'sources', 'archive'] as const
@@ -71,8 +72,11 @@ function shutGlob(glob: string): RegExp {
 export const shutAt = (list: readonly string[], file: string): boolean =>
   list.some((d) => within(file, d) || (/[*?[\]]/.test(d) && shutGlob(d.normalize('NFC')).test(file.normalize('NFC'))))
 
-/** 프로젝트 · 지식 대화의 파일 쓰기 도구 판정 (agentPolicy.ts judgeTool이 부른다). paths = 도구의 경로 칸 셋, planTool = 계획을 보이는 도구 이름 */
-export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: string): Verdict {
+/** 적힌 글자도 실제 자리도 모두 같은 작업 파일 하나인가 */
+const onlyTaskFile =(at: { file: string; all: string[] }): boolean => isTaskFile(at.file) && at.all.every((f) => f === at.file)
+
+/** 프로젝트 · 지식 대화의 파일 쓰기 도구 판정 (agentPolicy.ts judgeTool이 부른다). paths = 도구의 경로 칸 셋, planTool = 계획을 보이는 도구 이름, call = 부른 도구와 입력(작업 파일의 머리말 고치기를 본다) */
+export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: string, call?: { tool: string; input: Record<string, unknown> }): Verdict {
   if (ctx.write === 'read') return { kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change files, notes or records. Tell the user what you would change instead.' }
   if (!writesOpen(ctx)) {
     return {
@@ -91,7 +95,13 @@ export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: st
   const locked = lockedGuides(ctx.repo).find((f) => at.all.some((x) => shutAt([f], path.join(ctx.repo, x))))
   if (locked) return lockedDenied(ctx.repo, locked)
   const top = at.all.map(closedTop).find(Boolean)
-  if (top) {
+  // 머리말 오류로 읽기 전용이 된 작업 파일만, 머리말만 고치는 Edit에 연다 (2027-01-02, taskHeadFix.ts). 링크나 다른 이름을 거친 것은 전처럼 막는다.
+  // 카드는 띄우지 않는다: 마지막 커밋 그대로인 파일만 받아 git이 되돌릴 수 있다. 아래의 나머지 검사는 그대로 받는다
+  const head = call && onlyTaskFile(at) ? judgeHeadFix(ctx.repo, rel, call.tool, call.input) : 'valid'
+  if (head && head !== 'valid') {
+    return { kind: 'deny', reason: t(`작업 파일의 머리말을 고치지 않았습니다: ${rel} (${head.reason})`, `Task file front matter not changed: ${rel} (${head.reason})`), message: `Not written: ${rel} is a task file with front matter errors. You may repair only its front matter, and this edit was refused: ${head.message} Do not write it with a shell command instead.` }
+  }
+  if (top && head) {
     return { kind: 'deny', reason: t(`노트 · 앱이 맡는 곳 · 원자료는 바로 고치지 않습니다: ${rel}`, `Notes, app-kept places and raw data are not edited directly: ${rel}`), message: `Not written: ${rel} is under ${top}/. ${top === 'sources' || top === 'archive' ? 'Raw data and archived copies are never changed; write a new file elsewhere in the project folder.' : APP_TOOLS} Do not write it with a shell command or through a link instead.` }
   }
   if (at.all.some(configPlace)) {
