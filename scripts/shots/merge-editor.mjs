@@ -349,7 +349,8 @@ await caseOf('merge-doc-draft', {}, async ({ page, ui }) => {
     await page.route((u) => u.pathname === noteDoc.put, (route) => route.request().method() === 'PUT' ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"injected"}' }) : route.continue())
     await editDoc(page, noteDoc, 'MINE')
     await page.getByRole('button', { name: '다시 저장' }).waitFor()
-    await page.goto(new URL('#/', base).href); await page.reload(); await page.unrouteAll()
+    // 노트에서 바로 새로 고친다: 먼저 다른 화면으로 가면 떠나기 확인(leaveGuard.ts)이 주소를 노트로 되돌리며 새로 고침을 취소한다
+    await page.reload(); await page.goto(new URL('#/', base).href); await page.unrouteAll()
     await writeDoc(noteDoc, elsewhere(before))
     await page.goto(new URL(noteDoc.url, base).href)
     await ui('남은 글 복원').click()
