@@ -161,6 +161,15 @@ describe('library_search', () => {
     expect(snapshot()).toEqual(before)
   })
 
+  it('says for each concept note whether the user checked it: ok, changed after the check, or not checked', async () => {
+    const body = `# Berry\n\n${LONG} Grown in 2001.\n`
+    note('berry', { title: 'Berry', checked: { at: '2026-01-02', hash: bodyHash(body) } }, body)
+    note('cherry', { title: 'Cherry', checked: { at: '2026-01-02', hash: bodyHash('old') } }, `# Cherry\n\n${LONG} Grown in 2001.\n`)
+    const r = await call('library_search', { query: '2001', kind: 'concept' })
+    expect(r.error, r.text).toBe(false)
+    expect(JSON.parse(r.text).map((i: { id: string; checked?: string }) => [i.id, i.checked])).toEqual([['apple', 'none'], ['berry', 'ok'], ['cherry', 'changed']])
+  })
+
   it('answers with an error, not an empty list, when the paper list cannot be read', async () => {
     const bib = path.join(lib, 'references.bib')
     fs.rmSync(bib)

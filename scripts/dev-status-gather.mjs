@@ -9,7 +9,7 @@ import { realFrom } from '../packages/core/src/spec-evidence.mjs'
 import { branchOnly, linkSpecPrs, nameStatus } from '../packages/core/src/spec-progress.mjs'
 import { revisitOf } from '../packages/core/src/spec-revisit.mjs'
 import { buildDevStatus, ciOf, readTodo, repoWeb, STALLED_DAYS, TODO_FILE } from '../packages/core/src/dev-status.mjs'
-import { gatherWork } from '../apps/server/src/devWork.mjs'
+import { foldersInOrder, gatherWork } from '../apps/server/src/devWork.mjs'
 import { seenTexts } from '../apps/server/src/approvedText.mjs'
 
 const LIMIT_MS = 5000
@@ -115,13 +115,17 @@ function draftsIn(dir) {
     } catch { return [] }
   })
 }
-async function folderDrafts(run, root, chats) {
+/** 믿는 PR을 맡은 앱 고치기 대화 (앱의 appDocs.ts chatOf와 같다) */
+const chatOf = (p) => (p.trusted ? branchAgent(p.branch).chat : null)
+/** asked = 열린 PR: 그 PR을 맡은 대화의 폴더를 먼저 본다 */
+async function folderDrafts(run, root, chats, asked) {
   const trees = await run('git', ['worktree', 'list', '--porcelain'])
   const listed = trees.ok ? trees.out.split('\n\n').filter((b) => !/^prunable/m.test(b)).flatMap((b) => /^worktree (.+)$/m.exec(b)?.[1] ?? []).map(real) : [root]
   const base = real(chats)
   let ids = []
   try { ids = fs.readdirSync(chats, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => d.name) } catch { /* 앱 고치기 대화가 없거나 읽을 수 없다 */ }
-  const places = [...ids.map((id) => ({ dir: path.join(base, id), kind: 'chat' })), ...[...new Set(listed)].filter((d) => !d.startsWith(`${base}${path.sep}`)).map((dir) => ({ dir, kind: 'folder' }))].slice(0, MAX_FOLDERS)
+  const open = await asked, held = open.ok ? open.prs.flatMap((p) => chatOf(p) ?? []) : []
+  const places = [...foldersInOrder(ids.map((id) => path.join(base, id)), held).slice(0, MAX_FOLDERS).map((dir) => ({ dir, kind: 'chat' })), ...foldersInOrder([...new Set(listed)].filter((d) => !d.startsWith(`${base}${path.sep}`))).slice(0, MAX_FOLDERS).map((dir) => ({ dir, kind: 'folder' }))]
   const origin = await run('git', ['remote', 'get-url', 'origin']), out = [], used = new Set()
   for (const { dir, kind } of places) {
     const found = draftsIn(dir)
@@ -162,7 +166,7 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
   /** @type {(w: import('../packages/core/src/dev-status.mjs').GatheredWork | null) => { work: typeof w, workWhy?: import('../packages/core/src/dev-status.mjs').WorkWhy }} */
   const known = (w) => (w && !w.cut ? { work: w } : { work: null, ...((w || Date.now() >= until) && { workWhy: 'cut' }) })
   const [m, open, { work, workWhy }, tags, remote, folders, times] = await Promise.all([
-    readMain(run, commit), asked, gatherWork({ root, chats, git: workGit(until), until, since: Date.parse(at) - STALLED_DAYS * 86_400_000, prs: asked.then((o) => (o.ok ? o.prs : [])) }).catch(() => null).then(known), text('tag', '--list', 'v*', '--sort=-v:refname'), text('remote', 'get-url', 'origin'), folderDrafts(run, root, chats),
+    readMain(run, commit), asked, gatherWork({ root, chats, git: workGit(until), until, since: Date.parse(at) - STALLED_DAYS * 86_400_000, prs: asked.then((o) => (o.ok ? o.prs : [])) }).catch(() => null).then(known), text('tag', '--list', 'v*', '--sort=-v:refname'), text('remote', 'get-url', 'origin'), folderDrafts(run, root, chats, asked),
     Promise.all(['FETCH_HEAD', MAIN].map(async (n) => { try { return fs.statSync(path.resolve(root, await text('rev-parse', '--git-path', n))).mtimeMs } catch { return 0 } })),
   ])
   const prs = open.ok ? open.prs : []
@@ -192,10 +196,13 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
     })
   }))
   const drafts = new Map()
-  for (const d of [...fromPrs, ...folders.filter((x) => fresh(x.path))].filter((x) => x.text !== null)) {
-    const had = drafts.get(d.path)
-    if (had) { if (d.pr) had.prs.push(d.pr); continue }
-    drafts.set(d.path, { spec: readSpecDoc(d.text, { file: d.path, prs: linked, updated: d.updated.slice(0, 10) }), from: d.id, where: d.where, prs: d.pr ? [d.pr] : [], text: d.text, commit: prs.find((p) => p.number === d.pr)?.oid })
+  // 앱과 같은 차례: 그 PR을 맡은 대화의 글, 믿는 PR의 글, 나머지 폴더의 글
+  const isOwn = (d) => d.id.startsWith('chat:') && own.some((p) => { const chat = chatOf(p); return !!chat && d.id.endsWith(chat) && p.files.includes(d.path) })
+  for (const d of [...fromPrs, ...folders.filter((x) => fresh(x.path))].filter((x) => x.text !== null).sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)))) {
+    const had = drafts.get(d.path), oid = prs.find((p) => p.number === d.pr)?.oid
+    // 승인 줄에 적을 커밋은 글이 같을 때만 그 PR의 것이다
+    if (had) { if (d.pr) had.prs.push(d.pr); if (d.text === had.text) had.commit ??= oid; continue }
+    drafts.set(d.path, { spec: readSpecDoc(d.text, { file: d.path, prs: linked, updated: d.updated.slice(0, 10) }), from: d.id, where: d.where, prs: d.pr ? [d.pr] : [], text: d.text, commit: oid })
   }
   const last = Math.max(...times)
   // 승인한 뒤 다섯 칸이 바뀌었는지는 앱과 같은 함수로 main의 커밋과 견준다. 읽지 못하면 승인을 기다리는 것으로 본다

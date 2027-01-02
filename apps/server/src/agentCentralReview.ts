@@ -23,6 +23,7 @@ import { appFile } from './agentPaths.js'
 import { branchFilesOf } from './branchFiles.js'
 import { mergedContext, openContext, openFiles, openOverlaps, overlapMessage, recentMerged, type MergedPr } from './centralOpen.js'
 import { FeedbackChats } from './agentFeedbackTick.js'
+import { writeAtomic } from './fsutil.js'
 import type { CentralMemoDeps } from './agentTidy.js'
 import { takenRecord } from './appTake.js'
 import type { FileDiff } from './appWorktree.js'
@@ -91,9 +92,9 @@ export function addLedger(d: LedgerDeps, b: CentralDecisionBody, today = localDa
   else if (old) old.superseded = { date: today, by: n }
   items.push({ n, words: b.words.trim(), date: b.date ?? today, source: b.source.trim(), ...(b.ends !== undefined && { ends: b.ends }) })
   fs.mkdirSync(path.dirname(d.file), { recursive: true })
-  if (b.ends !== undefined) fs.writeFileSync(endedFile(d), `${JSON.stringify({ enders: [...readEnders(d), n] }, null, 2)}\n`)
+  if (b.ends !== undefined) writeAtomic(endedFile(d), `${JSON.stringify({ enders: [...readEnders(d), n] }, null, 2)}\n`)
   const file = items.map(({ ended, ends: _ends, ...x }) => (ended ? { ...x, superseded: ended } : x))
-  fs.writeFileSync(d.file, `${JSON.stringify({ items: file }, null, 2)}\n`)
+  writeAtomic(d.file, `${JSON.stringify({ items: file }, null, 2)}\n`)
   void d.publish?.().catch(() => undefined)
   return items
 }

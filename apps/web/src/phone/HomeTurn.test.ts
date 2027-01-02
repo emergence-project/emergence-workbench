@@ -39,4 +39,6 @@ describe('줄의 글', () => {
   })
 })
 
-it('「일주일 넘은 것」의 주소를 오간다', () => { expect(parseRoute(href({ page: 'turns', old: true }))).toEqual({ page: 'turns', old: true }) })
+it('「내 차례」의 보기 · 곳 · 펼친 것을 주소로 오간다', () => {
+  for (const r of [{ page: 'turns', old: true }, { page: 'turns', confirm: true }, { page: 'turns', place: 'graph', old: true, confirm: true }] as const) expect(parseRoute(href(r))).toEqual(r)
+})

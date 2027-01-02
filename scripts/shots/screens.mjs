@@ -656,6 +656,8 @@ export const DEFAULT_SCREENS = [
   ['docs-spec-outside', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '앱 밖이 맡음', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 「맡은 명세」 링크처럼 경로만 적힌 주소: main에 없으면 PR의 초안이 열린다 (12/28)
   ['docs-spec-draft-link', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '초안 알림'],
+  // 아직 승인할 수 없는 초안: 까닭과 다음에 할 일 (2027-01-02 피드백)
+  ['docs-spec-draft-link-wait', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md?from=chat%3Asample-chat','승인 전 안내'],
   ['docs-about-chat','#/about/settings/app-docs', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 오른쪽 칸의 보기는 기억된다: 뒤 화면을 위해 「정보」로 되돌리며 끝낸다
   ['docs-spec-info', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '속성', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
@@ -1098,6 +1100,8 @@ export const DEFAULT_SCREENS = [
   ['task-doc-links', '#/r/{rid}/k/{doc:judge}', '[data-ui="오른쪽 사이드바"] [data-ui="관련 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="links"]']],
   // 「작업 추가」 창 (명세 108 C5): 다섯 칸과 아래 줄의 고르기
   ['task-doc-add', '#/r/{rid}/tasks', '[role="dialog"]', '작업 추가'],
+  // 4절 남은 일의 「새 작업으로 ›」가 여는 같은 창: 참고 자료에 이 작업의 보고서가 미리 들어 있다
+  ['task-doc-next-start', '#/r/{rid}/k/{doc:judge}', '[role="dialog"]', '새 작업으로'],
   ['task-doc-agent', '#/r/{rid}/k/{doc:judge}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 맡은 대화가 없는 작업: 에이전트 칸에 주 대화가 열린다 (12/26 피드백). 주 대화를 처음 여므로(shots.mjs) 작업 문서의 맨 끝
   ['task-doc-ask-main', '#/r/{rid}/k/{doc:end}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
@@ -1132,7 +1136,7 @@ export const PHONE_SCREENS = [
   ['phone-make', '#/', '새로 만들기 시트', '[data-ui="새로 만들기"]'],
   ['phone-info-agents', '#/r/{rid}/agents', '글 줄'],
   ['phone-manage', '#/manage', '관리 앱 수정'],
-  ['phone-shelves', '#/shelves', '라이브러리 자료'],
+  ['phone-shelves', '#/shelves', '둘러보기 라이브러리'],
   ['phone-study', '#/library/study', '공부 현황'],
   ['phone-study-merge', '#/library/study/graph-theory', '병합 비교', ['[data-ui="목차 고치기"]', '[data-ui="목차 고치기 창"] .btn.primary']],
   ['phone-study-list', '#/library/study/list', '공부 주제 블럭'],
@@ -1148,22 +1152,28 @@ export const PHONE_SCREENS = [
   ['phone-account-sync-problem', '#/account', '메모 동기화하기'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
   ['phone-turns', '#/turns', '내 차례'],
-  ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"][data-kind="ask"]:not(:has(.ph-chat-name)) .kcard-text'],
+  // 예제에는 승인만 남은 작업이 없어 빈 보기다. 줄과 「승인」은 phone-press.mjs의 turn-page가 본다
+  ['phone-turns-confirm', '#/turns?confirm=1', '내 차례 보기'],
+  ['phone-sheet', '#/turns?old=1', '답 시트', '[data-ui="내 차례 줄"][data-ui-item^="rec:"]'],
   ['phone-projects', '#/projects', '폰 프로젝트 카드'],
   ['phone-topics', '#/projects/{rid}', '폰 주제'],
   ['phone-topic-notes', '#/projects/{rid}/t/kempe', '폰 노트'],
+  ['phone-project-more', '#/projects/{rid}', '폰 프로젝트 화면', '[data-ui="폰 더 보기"]'],
+  ['phone-topic-more', '#/projects/{rid}/t/kempe', '주제 고치기', '[data-ui="폰 더 보기"]'],
+  ['phone-paper-add', '#/papers/list', 'PDF 파일 고르기', '[data-ui="논문 더하기"] button'],
+  ['phone-note-toc', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '절 목차 줄', ['[data-ui="폰 더 보기"]', '[data-ui="폰 절 목차"]']],
   ['phone-tasks', '#/projects/{rid}/tasks', '폰 프로젝트 보기'],
   // 폰의 프로젝트 화면 (12/26): 기록은 맥의 작은 카드, 「고쳐서 승인」 창, 이 프로젝트의 대화
   ['phone-records', '#/projects/{rid}/records', '폰 기록 목록'],
   ['phone-approve', '#/projects/{rid}/tasks', '맡기기 창', ['[data-ui="판단 카드"][data-ui-item^="2026-10-07-five"]', '[data-ui="고쳐서 승인"]']],
   ['phone-project-chats', '#/projects/{rid}/chats', '폰 프로젝트 대화'],
   ['phone-chats', '#/agent', '폰 대화 목록'],
-  // 「중앙」 줄은 처음 말하는 화면이 아니라 있는 중앙 대화를 연다 (2027-01-01 피드백)
-  ['phone-central', '#/agent', '에이전트 답', '[data-ui="중앙 대화 줄"]'],
+  // 「중앙」 탭은 처음 말하는 화면이 아니라 있는 중앙 대화를 연다 (2027-01-01 피드백)
+  ['phone-central', '#/agent', '에이전트 답', '[data-ui="폰 탭"][data-ui-item="central"]'],
   // 작업 현황이 화면 안에 있는지 phoneFit이 잰다 (2027-01-02: 팝오버의 왼쪽이 화면 밖으로 나갔다). 하위 대화 둘이 허락 카드에서 멈춘 것처럼 보인다
   ['phone-home-asks', '#/', '폰 허락을 기다림'],
   ['phone-chats-asks', '#/agent', '폰 허락을 기다림'],
-  ['phone-central-board', '#/agent', '작업 현황 허락 답하기', ['[data-ui="중앙 대화 줄"]', '[data-ui="작업 현황 버튼"]']],
+  ['phone-central-board', '#/agent', '작업 현황 허락 답하기', ['[data-ui="폰 탭"][data-ui-item="central"]', '[data-ui="작업 현황 버튼"]']],
   ['phone-chat', '#/agent/{done}', '지시 보내기'],
   ['phone-answer', '#/agent/{done}', '에이전트 답'],
   ['phone-chat-find', '#/agent/chats', '대화 찾기'],

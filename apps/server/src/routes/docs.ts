@@ -5,6 +5,7 @@ import * as D from '@rw/core/contract/docs'
 import { parseBody, replies } from '../contract.js'
 import { docAbsPath, docBacklinks, listDocTrash, patchDocHead, readDoc, renameProjectNote, restoreDoc, searchDocs, trashDoc, writeDocBody, type DocPlace } from '../docs.js'
 import { undoChanges } from '../fileChanges.js'
+import { linkSource } from '../leanSource.js'
 import { moveNote, movePlaces, previewMove } from '../noteMove.js'
 import { revealInFinder } from '../materials.js'
 import { labelBlock, labelUsers, placedBlocks, projectBlocks } from '../noteBlocks.js'
@@ -18,6 +19,7 @@ import type { RouteContext } from './context.js'
 export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, taskWbOf: wbOf, recordsRoot } = ctx
   const place = (): DocPlace => ({ lib: registry.libraryPath, wbOf, recordsRoot })
+  const { marks } = linkSource({ registry, conceptIndex: ctx.conceptIndex, wbOf })
   const docOf = (q: { doc?: unknown }) => {
     if (typeof q.doc !== 'string' || !q.doc) throw new WorkbenchError(400, t('doc이 없음', 'doc is missing'))
     return q.doc
@@ -44,8 +46,12 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
       const title = patch.title.trim()
       assertConceptTitleFree(index?.resolve(title), doc, title)
     }
-    if (!library && patch.title !== undefined) return renameProjectNote(place(), req.params.rid, doc, { ...patch, title: patch.title }, baseHash)
-    const out = patchDocHead(place(), req.params.rid, doc, patch, baseHash)
+    // 프로젝트 노트를 「확인함」으로 적으면 기댄 글의 해시를 함께 적는다 (명세 156 C30). 링크를 개념노트 색인으로 푼다. 제목과 함께 고칠 때도 같다
+    const check = !library && patch.review === 'ok'
+    if (check) await ctx.conceptIndex()?.ready()
+    const leans = check ? (file: string) => marks(req.params.rid, file) : undefined
+    if (!library && patch.title !== undefined) return renameProjectNote(place(), req.params.rid, doc, { ...patch, title: patch.title }, baseHash, leans)
+    const out = patchDocHead(place(), req.params.rid, doc, patch, baseHash, leans)
     if (library && patch.title !== undefined) ctx.conceptIndex()?.invalidate()
     return out
   })

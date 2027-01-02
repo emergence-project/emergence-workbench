@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ConflictError, LIMITS, notesApi, type NoteRow } from './api'
-import { askText } from './askText'
+import { askNewTopic, topicMade } from './topicActs'
 import { josa, eulReul, t } from './i18n'
 import { Icon } from './icons'
 import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID } from './noteKinds'
@@ -24,11 +24,10 @@ export function useTopicTree(rid: string, onChanged: () => void, onSaved: (m: st
 
   const create = async () => {
     if (!data) return
-    const title = (await askText({ title: t('새 주제', 'New topic'), label: t('이름', 'Name'), placeholder: t('예: Kempe 사슬', 'e.g. Kempe chains'), hint: t(`${LIMITS.title}자까지. 설명과 카드 미리보기는 주제 화면의 연필로 적습니다.`, `Up to ${LIMITS.title} characters. Add a description and card preview with the pencil on the topic screen.`), ok: t('만들기', 'Create') }))?.trim()
-    if (!title) return
     try {
-      const { topic } = await api.createTopic({ title: title.slice(0, LIMITS.title) }, data.hash)
-      done(t(`주제 "${topic.title}"${eulReul(topic.title)} 만들었습니다`, `Created topic "${topic.title}"`))
+      const topic = await askNewTopic(rid, data.hash, t('설명과 카드 미리보기는 주제 화면의 연필로 적습니다.', 'Add a description and card preview with the pencil on the topic screen.'))
+      if (!topic) return
+      done(topicMade(topic))
       go({ page: 'topic', rid, tid: topic.id })
     } catch (e) { fail(e) }
   }

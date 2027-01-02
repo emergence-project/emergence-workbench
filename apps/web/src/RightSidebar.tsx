@@ -84,7 +84,7 @@ export function RightSidebar({ info, name, views = false, records, agent, termin
         {name && mode !== 'terminal' && <span className="rs-name-doc" data-ui="사이드바 문서 이름" title={name}>· {name}</span>}</span>
         {/* 버전 기록은 기본정보의 「고친 때」로 열고 여기서 닫는다 (12/28). 노트 문서의 연필은 기본정보 줄 끝 (InfoViews.tsx) */}
         {inHistory && <IconButton data-ui="버전 기록 닫기" data-tip={t('버전 기록 닫기', 'Close version history')} aria-label={t('버전 기록 닫기', 'Close version history')} onClick={() => setNoteHistory(false)}>{Icon.x}</IconButton>}
-        {inInfo && views && phone && !inHistory && <PhoneInfoTabs on={infoViewOf(mode)} cites={views === true} />}
+        {phone && !inHistory && <PhoneInfoTabs on={mode} modes={modes} />}
         {mode === 'info' && !views && tools.edit && <IconButton on={editing} data-ui="정보 고치기" aria-pressed={editing}
           data-tip={infoEditTip(editing)} aria-label={infoEditTip(false)} onClick={() => void toggleInfoEditing()}>{Icon.pencil}</IconButton>}
         {mode === 'review' && waiting > 0 && <IconButton data-ui="넓게 보기" data-tip={t('수정 검토 화면에서 넓게 보기', 'Open wide in Edit review')} aria-label={t('넓게 보기', 'Open wide')}

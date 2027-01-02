@@ -189,6 +189,8 @@ export function evidenceGroups(taskId: string, c: Pick<Claim, 'evidence'>, runs:
       const f = runFact(taskId, e.ref, runs)
       return { ...base, run: e.ref, ...f, cautions: [...f.cautions, ...drift.filter((d) => d.run === e.ref).map((d) => d.text)] }
     }
+    // Evidence of the kind "your judgment" is always written by the agent's report (the screen has no way to add evidence), so it says so, like the other values the app did not check
+    if (e.kind === 'user') return { ...base, facts: [t('에이전트가 보고함', 'Reported by the agent')] }
     // 확인 수준은 에이전트가 적은 값이다. 비어 있으면 표시하지 않는다
     if (e.level === 'abstract') return { ...base, cautions: [t('초록만 (에이전트가 보고함)', 'Abstract only (reported by the agent)')] }
     if (e.level === 'full') return { ...base, facts: [t('원문 확인 (에이전트가 보고함)', 'Full text read (reported by the agent)')] }

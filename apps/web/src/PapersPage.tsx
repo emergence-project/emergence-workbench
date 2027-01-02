@@ -15,6 +15,8 @@ import { HeadPick, PageHead, type ListView, PaneHead } from './parts/PageHead'
 import { Icon } from './icons'
 import { PaperNoPdf } from './PaperAbstract'
 import { PaperCards } from './PaperCards'
+import { useScreenBar } from './phone/screen'
+import { usePhone } from './phoneLayout'
 import { go } from './router'
 import { obj, store } from './store'
 import { tableHiddenColumns } from './tableColumns'
@@ -276,18 +278,24 @@ export function AddPaper({ look, onSaved, onAdded, compact = false }: { look: 'r
     })()
   }
   const className = `pl-add${compact && look === 'card' ? ' lh-add' : ''}`
+  // 폰에는 끌어다 놓기가 없다: 파일을 고른다 (2027-01-02 사용자 승인 시안 phone-places)
+  const phone = usePhone(), picker = useRef<HTMLInputElement>(null)
   if (!editing) {
     return <AddRow card={look === 'card'} className={className} ui="논문 더하기" onFiles={onFiles} onClick={() => setEditing(true)}
-      label={t('논문 추가', 'Add paper')} hint={t('arXiv 번호 · DOI, 또는 PDF를 여기에 놓기', 'arXiv ID · DOI, or drop a PDF here')} />
+      label={t('논문 추가', 'Add paper')} hint={phone ? t('arXiv 번호 · DOI, 또는 PDF 파일', 'arXiv ID · DOI, or a PDF file') : t('arXiv 번호 · DOI, 또는 PDF를 여기에 놓기', 'arXiv ID · DOI, or drop a PDF here')} />
   }
   return (
     <AddRow card={look === 'card'} className={className} ui="논문 더하기" onFiles={onFiles} label={t('논문 추가', 'Add paper')} error={err}>
       {pending && <span className="muted">{pending.name}:</span>}
-      <input autoFocus value={text} disabled={busy} placeholder={pending ? t('이 PDF의 arXiv 번호나 DOI', 'arXiv ID or DOI of this PDF') : t('arXiv 번호(0000.00001)나 DOI(10.1103/…) — PDF를 놓아도 됩니다', 'arXiv ID (0000.00001) or DOI (10.1103/…). You can also drop a PDF')}
+      <input autoFocus value={text} disabled={busy} placeholder={pending ? t('이 PDF의 arXiv 번호나 DOI', 'arXiv ID or DOI of this PDF') : phone ? t('arXiv 번호나 DOI', 'arXiv ID or DOI') : t('arXiv 번호(0000.00001)나 DOI(10.1103/…) — PDF를 놓아도 됩니다', 'arXiv ID (0000.00001) or DOI (10.1103/…). You can also drop a PDF')}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') { setEditing(false); setPending(null); setErr('') } }} />
       <Button sm primary disabled={busy || !text.trim()} onClick={submit}>{busy ? t('받는 중…', 'Downloading…') : t('추가', 'Add')}</Button>
       <Button sm ghost disabled={busy} onClick={() => { setEditing(false); setPending(null); setErr('') }}>{t('취소', 'Cancel')}</Button>
+      {phone && !pending && <>
+        <Button sm disabled={busy} data-ui="PDF 파일 고르기" onClick={() => picker.current?.click()}>{t('PDF 파일 고르기', 'Choose a PDF file')}</Button>
+        <input ref={picker} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { const files = [...e.target.files ?? []]; e.target.value = ''; if (files.length) onFiles(files) }} />
+      </>}
     </AddRow>
   )
 }
@@ -301,6 +309,7 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
   const target = libraryPaperTarget(paper.key, `논문 ${paper.title}`), to = useSideCommentTo(LIBRARY_RID, ANYWHERE)
   // 사이드바를 접어 두어도 오른쪽 레일에 「기록」이 보인다 (개념노트와 같게). 펴 있으면 사이드바가 알린다
   useRightSlotsOwner(rightOpen ? null : PAPER_SLOTS)
+  useScreenBar(usePhone() ? { talk: { rid: LIBRARY_RID, name: t('이 논문', 'This paper'), doc: { kind: 'paper', file: paper.key, title: titleText(paper.title) } } } : null)
   return (
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="논문 열기">
       <section className="pane">

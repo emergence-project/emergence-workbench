@@ -5,6 +5,7 @@ import type { GatheredWork } from '@rw/core'
 export type WorkGit = (dir: string, args: string[], o: { env: Record<string, string>; input?: string }) => Promise<{ code: number; out: string }>
 export interface WorkPr { number: number; branch: string; oid?: string; trusted: boolean }
 
+export function foldersInOrder(dirs: readonly string[], held?: readonly string[]): string[]
 export function readStatus(out: string): { head: string | null; branch: string | null; dirty: string[] }
 export interface KeptWork { known: Map<string, { code: number; out: string }>; open(main: string): string; /** 임시 폴더를 지우고 외운 답을 버린다 */ drop(): Promise<void> }
 export function keepWork(): KeptWork

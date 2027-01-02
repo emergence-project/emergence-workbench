@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConflictError } from './api/http'
-import { anyPending, AutosaveGroup, Autosaver, onOutside, type SaveState } from './autosave'
+import { anyPending, AutosaveGroup, Autosaver, onOutside, retryFailedSaves, type SaveState } from './autosave'
 
 /** 서버 흉내: 받은 hash가 지금 것과 다르면 409 */
 function server(initial = 'a') {
@@ -171,6 +171,43 @@ describe('자동 저장', () => {
     a.edit('a\nstatus: done\nb')
     expect(await a.flush()).toBe(true)
     expect(s.file.text).toBe('a\nstatus: done\nb')
+  })
+})
+
+describe('서버와 다시 이어졌을 때 다시 보내기', () => {
+  it('저장에 실패한 글은 한 번 다시 보내 저장하고, 충돌로 멈춘 글과 저장된 글은 보내지 않는다', async () => {
+    const failed = server(), clashed = server(), fine = server()
+    const a = make(failed).a, b = make(clashed).a, c = make(fine).a
+    for (const x of [a, b, c]) x.attach()
+    try {
+      failed.write.mockRejectedValueOnce(new Error('서버가 꺼짐'))
+      a.edit('꺼진 동안 쓴 글'); await a.flush()
+      clashed.outsideEdit('다른 곳에서 고친 글')
+      b.edit('이 화면의 글'); await b.flush()
+      expect([a.state, b.state, c.state]).toEqual(['error', 'conflict', 'saved'])
+      const calls = [failed.calls.length, clashed.calls.length, fine.calls.length]
+      expect(await retryFailedSaves()).toEqual([true])
+      expect(a.state).toBe('saved')
+      expect(failed.file.text).toBe('꺼진 동안 쓴 글')
+      // 충돌한 글은 그대로 멈춰 있고 파일도 다른 곳의 글 그대로다
+      expect(b.state).toBe('conflict')
+      expect(clashed.file.text).toBe('다른 곳에서 고친 글')
+      expect([failed.calls.length, clashed.calls.length, fine.calls.length]).toEqual([calls[0]! + 1, calls[1], calls[2]])
+    } finally { for (const x of [a, b, c]) { x.stop(); x.dispose() } }
+  })
+
+  it('꺼진 동안 파일이 다른 곳에서 바뀌었으면 다시 보낸 글은 덮지 않고 충돌로 멈춘다', async () => {
+    const s = server()
+    const { a } = make(s)
+    a.attach()
+    try {
+      s.write.mockRejectedValueOnce(new Error('서버가 꺼짐'))
+      a.edit('꺼진 동안 쓴 글'); await a.flush()
+      s.outsideEdit('에이전트가 고친 글')
+      expect(await retryFailedSaves()).toEqual([false])
+      expect(a.state).toBe('conflict')
+      expect(s.file.text).toBe('에이전트가 고친 글')
+    } finally { a.stop(); a.dispose() }
   })
 })
 

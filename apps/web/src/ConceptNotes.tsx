@@ -45,7 +45,8 @@ import { NoteTitleInput } from './NoteToolbar'
 import { NewTopicDialog } from './StudyDialogs'
 import { studyChanged, useStudyKeeps } from './studyData'
 import { KeepBar } from './StudyKeep'
-import { reloadMenuItem, useDocTools } from './docTools'
+import { reloadMenuItem, renameMenuItem, useDocTools } from './docTools'
+import { useScreenBar } from './phone/screen'
 import { ReviewMark } from './noteInfoParts'
 import { NoteHistoryBody, openBlockHistory, pickedFor, useNoteHistory } from './NoteHistory'
 import { dropNoteTitle } from './noteNumbers'
@@ -234,6 +235,7 @@ export function ConceptNoteView({ id, study, info, rid, project, side = 'inline'
   const [error, setError] = useState<string | null>(null)
   const phone = usePhone()
   const [busy, setBusy] = useState(false)
+  useScreenBar(phone && note ? { talk: { rid: LIBRARY_RID, name: t('이 노트', 'This note'), doc: { file: conceptFile(id), title: note.meta.title } } } : null)
   /** 고치기를 연 때의 본문 (편집기의 처음 글)과 읽던 자리 (편집기를 열 자리) */
   const [initial, setInitial] = useState(''), [at, setAt] = useState(0)
   /** 저장이 끝날 때마다 하나씩: 저장 전에 시작한 읽기는 바깥 변경으로 보지 않는다 */
@@ -454,7 +456,7 @@ export function ConceptNoteView({ id, study, info, rid, project, side = 'inline'
         saveAction: edit.saveAction(discardAndReload),
         view: edit.view, onView: edit.setView,
         onEdit: () => void startEdit(), editDisabled: busy || tools.busy || save === 'conflict', onDone: () => void finish(),
-        menu: [reloadMenuItem(discardAndReload), toStudy, ...tools.menu],
+        menu: [reloadMenuItem(discardAndReload), toStudy, ...tools.menu, phone && tools.doc && renameMenuItem(m.title, renameTo, busy || tools.busy || tools.doc.locked)],
       }}>
       {tools.dialog}
       {studying && <NewTopicDialog concept={{ id, title: m.title }} onClose={() => setStudying(false)} onDone={(book) => { setStudying(false); studyChanged(); onSaved(t('주제를 추가했습니다', 'Added the topic')); go({ page: 'study', book }) }} />}

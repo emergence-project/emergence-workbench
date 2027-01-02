@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { startGit } from './seed-git.mjs'
 import { seedTaskFlow } from './task-flow.mjs'
 
 const WHO = { GIT_AUTHOR_NAME: 'Ada E. Example', GIT_AUTHOR_EMAIL: 'sample@example.org', GIT_COMMITTER_NAME: 'Ada E. Example', GIT_COMMITTER_EMAIL: 'sample@example.org' }
@@ -65,7 +66,7 @@ export async function seedTaskDocs(base, rid, repo) {
   const plan = (goal, ...end) => ({ goal, endCondition: end, plan: '작은 그래프부터 세고, 예외가 나오면 손으로 확인한다.' })
   const confirm = async (id) => call('PUT', `${R}/tasks/${id}/plan`, { baseHash: await hash(id) })
 
-  if (!fs.existsSync(path.join(repo, '.git'))) git('init', '-q', '-b', 'main')
+  startGit(repo)
   const yaml = path.join(repo, 'workbench/research.yaml')
   if (!/^task-format:/m.test(fs.readFileSync(yaml, 'utf8'))) fs.appendFileSync(yaml, '\ntask-format: 2\n')
   commit('작업 형식 2로 쓰기를 켬')
@@ -89,7 +90,7 @@ export async function seedTaskDocs(base, rid, repo) {
   await run(judgeId, { chat, cmd: 'python scripts/five_color.py --max 11 --no-swap', result: '그래프 1,249개 · 실패 3개' })
   commit('다섯 색 확인 코드')
   await more(judgeId, { claims: { add: [
-    { statement: '꼭짓점 12개 이하의 평면 그래프는 모두 다섯 색으로 칠할 수 있다.', condition: '단순 · 연결 평면 그래프', question: '12개까지의 확인으로 다음 절의 가정을 쓸 수 있는가', evidence: [{ kind: 'run', ref: 'R1' }, { kind: 'run', ref: 'R2' }, { kind: 'lit', ref: 'Heawood 1890', level: 'abstract' }, { kind: 'reason', note: '차수 5 이하의 꼭짓점이 늘 있다' }] },
+    { statement: '꼭짓점 12개 이하의 평면 그래프는 모두 다섯 색으로 칠할 수 있다.', condition: '단순 · 연결 평면 그래프', question: '12개까지의 확인으로 다음 절의 가정을 쓸 수 있는가', evidence: [{ kind: 'run', ref: 'R1' }, { kind: 'run', ref: 'R2' }, { kind: 'lit', ref: 'Heawood 1890', level: 'abstract' }, { kind: 'reason', note: '차수 5 이하의 꼭짓점이 늘 있다' }, { kind: 'user', note: '표에는 12개까지만 싣기로 함' }] },
     { statement: '차수 차례만으로 칠하면 꼭짓점 11개에서 실패한다.', condition: 'Kempe 사슬을 바꾸지 않을 때', question: '이 방법을 버려도 되는가', negative: true, evidence: [{ kind: 'run', ref: 'R4' }] },
   ] }, next: [
     { task: '연결되지 않은 그래프까지 넓히기', near: '꼭짓점 수가 작은 평면 그래프의 전수 조사', gap: '연결되지 않은 경우의 표가 없다', rests: ['C-01'], first: '성분마다 따로 칠하는 코드를 만든다' },

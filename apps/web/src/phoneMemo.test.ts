@@ -28,12 +28,20 @@ describe('폰 ＋로 남기는 기록의 프로젝트 (10/31 폰 시안 ①)', (
   })
 })
 
-describe('폰의 화면 규칙 (12/26 승인: 탭 다섯 · 머리줄 둘)', () => {
+describe('폰의 화면 규칙 (12/26 승인: 머리줄 둘, 2027-01-02 승인: 탭 다섯)', () => {
   it('탭의 첫 화면은 제 탭을 켜고 큰 이름의 머리줄을 쓴다', () => {
+    expect(Object.keys(TAB_ROOT)).toEqual(['home', 'agent', 'central', 'browse', 'manage'])
     for (const k of Object.keys(TAB_ROOT) as TabKey[]) { expect(tabOf(TAB_ROOT[k]), k).toBe(k); expect(isRoot(TAB_ROOT[k]), k).toBe(true) }
   })
-  it('앱의 일은 모두 홈 탭 안이다', () => {
-    for (const page of ['manage', 'settings', 'docs', 'feedback', 'account', 'turns', 'memos'] as const) { expect(tabOf({ page }), page).toBe('home'); expect(isRoot({ page }), page).toBe(false) }
+  it('프로젝트 · 라이브러리 · 공부는 둘러보기 안이고, 그 첫 화면에서 뒤로는 둘러보기로 간다', () => {
+    for (const r of [{ page: 'projects' }, { page: 'projects', project: 'a' }, { page: 'library' }, { page: 'shelf' }, { page: 'figures' }, { page: 'network' }, { page: 'study' }] as const) {
+      expect(tabOf(r), r.page).toBe('browse'); expect(isRoot(r), r.page).toBe(false); expect(upOf(r), r.page).toEqual({ page: 'shelves' })
+    }
+    expect(tabOf({ page: 'records', rid: 'a' })).toBe('browse')
+  })
+  it('앱의 일은 모두 관리 탭 안이고, 답할 것과 메모는 홈 안이다', () => {
+    for (const page of ['settings', 'docs', 'feedback', 'account'] as const) { expect(tabOf({ page }), page).toBe('manage'); expect(isRoot({ page }), page).toBe(false) }
+    for (const page of ['turns', 'memos'] as const) { expect(tabOf({ page }), page).toBe('home'); expect(isRoot({ page }), page).toBe(false) }
   })
   it('링크로 바로 연 화면의 「뒤로」는 한 단계 위로 간다', () => {
     expect(upOf({ page: 'projects', project: 'a', tid: 'x' })).toEqual({ page: 'projects', project: 'a' })
@@ -46,7 +54,7 @@ describe('폰의 화면 규칙 (12/26 승인: 탭 다섯 · 머리줄 둘)', () 
     expect(upOf({ page: 'shelf', open: 'k' })).toEqual({ page: 'shelves' })
     expect(upOf({ page: 'settings', part: 'screen' })).toEqual({ page: 'settings' })
     expect(upOf({ page: 'feedback' })).toEqual({ page: 'manage' })
-    expect(upOf({ page: 'manage' })).toEqual({ page: 'home' })
+    expect(upOf({ page: 'turns' })).toEqual({ page: 'home' })
   })
   it('새 주소는 그대로 읽힌다', () => {
     for (const page of ['manage', 'shelves'] as const) expect(parseRoute(href({ page }))).toEqual({ page })

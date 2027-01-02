@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
+import { bodyHash } from './conceptNotes.js'
 
 const AGENT = { 'x-rw-agent': 'claude-code' }, R = '/api/researches/p'
 const WHY = { stable: '식이 굳었다', complete: '두 방법으로 셌다', alone: '기호를 풀어 적었다' }
@@ -60,6 +61,16 @@ describe('노트 하나를 정본으로 옮긴다', () => {
     await call('POST', '/api/docs/undo', { undo: done.undo })
     expect(await row('sum')).toMatchObject({ file, topics: [], task })
     expect((await row('sum'))?.review).toBeUndefined()
+  })
+
+  it('옮기며 확인하므로 그 노트가 링크한 글의 본문 해시도 함께 적는다: 창에서 옮길 때와 카드에서 옮길 때 (C30)', async () => {
+    const base = put('base', {}, '# base\n\nOne.\n'), mark = [{ note: base, hash: bodyHash('# base\n\nOne.\n') }]
+    const checked = (file: string) => (YAML.parse(fs.readFileSync(path.join(path.dirname(abs(file)), 'note.yaml'), 'utf8')) as { checked?: { leans?: unknown } }).checked?.leans
+    const done = await move(put('sum', { task }, '# sum\n\nUses [[base]].\n'), 't')
+    expect(checked(done.file)).toEqual(mark)
+    const { card } = await ask({ file: put('a', { task }, '# a\n\nUses [[base]].\n'), topic: 'u' })
+    await answer({ card, answer: 'move', topic: 'u' })
+    expect(checked('workbench/topics/u/a/note.md')).toEqual(mark)
   })
 
   it('보고 노트(성격 「요약」)도 옮긴다 (C20)', async () => {

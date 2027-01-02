@@ -710,22 +710,26 @@ describe('MCP 입구 (읽기)', () => {
       { id: 'euler-characteristic', title: 'Euler characteristic', hits: [{ line: 12, heading: 'Properties', text: 'discharging rules' }] },
       { id: 'fct', title: 'Four color theorem', hits: [{ line: 3, heading: 'Definition', text: 'related to the discharging rules' }] },
     ]
+    const rows = [{ id: 'euler-characteristic', checked: 'ok' }, { id: 'fct', checked: 'none' }]
     const urls: string[] = []
     const fake = (async (input: string | URL) => {
       urls.push(String(input))
-      return new Response(JSON.stringify({ items: String(input).includes('/api/concepts/search') ? body : items }), { status: 200 })
+      return new Response(JSON.stringify({ items: String(input).includes('/api/concepts/search') ? body : String(input).includes('/api/concepts/rows') ? rows : items }), { status: 200 })
     }) as typeof fetch
     const c = await connect(fake)
-    const all = JSON.parse(textOf(await c.callTool({ name: 'library_search', arguments: { query: 'discharging rules' } }))) as { id: string; hits?: unknown[] }[]
+    const all = JSON.parse(textOf(await c.callTool({ name: 'library_search', arguments: { query: 'discharging rules' } }))) as { id: string; hits?: unknown[]; checked?: string }[]
     // 개념노트가 먼저: 논문이 많아도 50개에서 밀려나지 않는다
     expect(all.map((i) => i.id)).toEqual(['euler-characteristic', 'fct', 'exampleDischargingRules2022'])
     expect(all[0]!.hits).toEqual(body[0]!.hits)
-    expect(all[1]).toEqual({ kind: 'concept', ...body[1] })
+    expect(all[1]).toEqual({ kind: 'concept', ...body[1], checked: 'none' })
+    // the user's review comes with each concept note, asked for once and only for the notes that are shown; a paper has none
+    expect(all.map((i) => i.checked)).toEqual(['ok', 'none', undefined])
+    expect(urls.filter((u) => u.includes('/api/concepts/rows')).map((u) => decodeURIComponent(u.split('ids=')[1]!))).toEqual(['euler-characteristic,fct'])
     urls.length = 0
     const papers = JSON.parse(textOf(await c.callTool({ name: 'library_search', arguments: { query: 'discharging 2022', kind: 'paper' } }))) as { id: string }[]
     expect(papers.map((i) => i.id)).toEqual(['exampleDischargingRules2022'])
-    // 논문만 찾을 때는 본문 찾기를 부르지 않는다
-    expect(urls.some((u) => u.includes('/api/concepts/search'))).toBe(false)
+    // 논문만 찾을 때는 본문 찾기도 확인 상태도 부르지 않는다
+    expect(urls.some((u) => u.includes('/api/concepts/search') || u.includes('/api/concepts/rows'))).toBe(false)
   })
 
   it('library_search는 50개에서 자르면 빠진 수와 좁히는 길을 끝줄에 알린다', async () => {

@@ -116,8 +116,9 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
   ] } : null)
   if (mode === 'edit' && file.data && text0 !== null && hash !== null && canEdit && !from) return <DocEdit model={model} path={path} title={title} file={{ ...file.data, text: text0, hash }} row={row} line={line} spot={spot ?? (asking?.only && line ? spotOf(bodyNow(), 0, line) : undefined)} opts={opts} rightOpen={rightOpen} attached={attached} onSaved={onSaved} onClose={leave} />
   if (mode === 'words' && canEdit && !from) return <DocWords key={said?.id ?? ''} model={model} path={path} title={title} locked={locked} check={said?.state === 'running' ? undefined : said} phone={phone} onDirect={() => setMode('edit')} onClose={leave} onCompare={show} />
+  const own = row?.trusted && source?.kind === 'chat' ? source.id : undefined
   // 앱이 쓰는 대화의 초안과 main의 글만 단추로 승인한다. 앱 밖의 초안은 그 에이전트가 쓰고 있어 앱이 적지 않는다
-  const approvable = model.editable && row?.state === '승인 기다림' && row.trusted && (!from || source?.kind === 'chat')
+  const approvable = model.editable && row?.state === '승인 기다림' && row.trusted && (!from || from === own)
   const again = model.editable && !from && !!row?.spec && row.trusted !== false && text0 !== null && approvableAgain(row.spec, text0)
   const changed = row?.spec?.changedSections ?? [], lock = model.lock(path), approvedText = file.data?.approved ?? null
   // 연 단추가 있는 줄이 그새 사라졌으면(다시 승인됨) 돌아가는 줄을 따로 보인다
@@ -157,7 +158,8 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
         </PaneHead>
         {phone && talks && <BarAct><TakeButton inBar row={row} claims={claims} units={freeUnits(row && model.course(row.path))} onTaken={onTaken} /></BarAct>}
         <StatusBand row={row} locked={phone && !!locked} />
-        {from && row && <div className="file-notice" data-ui="초안 알림"><span>{t('아직 합치지 않은 초안입니다', 'This is a draft that is not merged yet')}</span>{row.sources.map((s) => <SourceLink key={s.id} source={s} />)}{model.editable && row.state === '승인 기다림' && !approvable && <span>{t('승인은 그 에이전트에게 말합니다', 'Tell that agent that you approve')}</span>}</div>}
+        {from && row && <div className="file-notice" data-ui="초안 알림"><span>{t('아직 합치지 않은 초안입니다', 'This is a draft that is not merged yet')}</span>{row.sources.map((s) => <SourceLink key={s.id} source={s} />)}{model.editable && !approvable && (own && from !== own ? <TextButton sm data-ui="승인할 글 열기" href={href(row.to)}>{t('승인은 대화의 글에서 합니다 ›', 'Approve it in the conversation’s copy ›')}</TextButton>
+          : row.state === '승인 기다림' ? <span>{t('승인은 그 에이전트에게 말합니다', 'Tell that agent that you approve')}</span> : <NotYet spec={row.spec} own={!!own} check={checkOn(model.checks, path, 'compare')} />)}</div>}
         {!from && row?.spec?.unread && <UnreadBar />}
         {saved && <WriteBar w={saved} onCompare={show} onResume={(text, base) => { const c = takeBack(path, title, { base, text }, phone); if (c) show(c); else setMode('edit') }} />}
         {/* 정보 칸을 닫았거나 폰이면 내가 할 것이 남은 잠금을 글 위에 보인다 */ !rightOpen && !from && (lock?.write?.state === 'briefing' || lock?.write?.state === 'blocked') && <div className="file-notice" data-ui="잠금 알림"><LockSteps lock={lock} /></div>}
@@ -233,6 +235,19 @@ function Body({ say, model, path, from, at, title, body, row, risk, held, chats,
 
 /** 접어 둔 사용자의 말 (비전 글과 목표 탭의 맨 위) */
 export const QuoteFold = ({ on, set }: { on: boolean; set(v: boolean): void }) => <TextButton sm className="muted" aria-expanded={on} data-ui="내 말 원문" onClick={() => set(!on)}>{on ? t('사용자 말 원문 접기 ▴', 'Hide your words ▴') : t('사용자 말 원문 보기 ▾', 'Show your words ▾')}</TextButton>
+
+/** 승인을 청했지만 아직 승인할 수 없는 초안: 까닭과 다음에 할 일. 단추가 없는 까닭을 찾아 헤매지 않게 한다 (2027-01-02 피드백) */
+function NotYet({ spec: s, own, check }: { spec: SpecDoc | null; /** 이 컴퓨터의 대화가 쓰는 글인가 */ own: boolean; check: ReturnType<typeof checkOn> }) {
+  if (s?.kind !== 'spec' || !s.asks) return null
+  const none = t('아직 견주지 않음', 'Not compared yet')
+  const [now, next] = s.gaps.length ? [none, t('에이전트가 빠진 칸을 채우면 견줍니다', 'It is compared after the agent fills in the missing parts')]
+    : !own ? [none, t('이 컴퓨터에 이 글을 쓰는 대화가 없어 앱이 견주지 못합니다. 글을 쓴 에이전트에게 말합니다', 'No conversation on this computer writes this draft, so the app cannot compare it. Tell the agent that wrote it')]
+    : s.compare && !s.compare.stale ? [t('견준 결과 누락 있음', 'Something is missing'), t('에이전트가 고치면 다시 견줍니다', 'It is compared again after the agent fixes it')]
+    : check?.state === 'running' ? [t('견주는 중', 'Comparing'), t('끝나면 여기서 승인합니다', 'You approve here when it is done')]
+    : check?.state === 'failed' ? [t('견주지 못함', 'The comparison failed'), t('아래의 「다시 시도」를 누릅니다', 'Press "Try again" below')]
+    : [none, t('에이전트가 글을 커밋하면 앱이 견주고, 끝나면 여기서 승인합니다', 'The app compares it after the agent commits it. You approve here when it is done')]
+  return <span data-ui="승인 전 안내"><b>{now}</b> · {next}</span>
+}
 
 /** 앱이 적는 것: 건드리는 고위험 · 잠긴 파일과, 쓰지 않은 에이전트가 자세한 글과 견준 결과 */
 /** 견줌이 끝나지 못했거나 「누락 있음」이면 사용자가 다시 시킨다. 처음의 견줌은 앱이 스스로 연다 */
