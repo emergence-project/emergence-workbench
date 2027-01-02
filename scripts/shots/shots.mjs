@@ -2020,6 +2020,12 @@ try {
       if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-check-unsure' || name === 'phone-docs-todo' || name === 'phone-docs-approve-again' || name === 'phone-docs-spec-parts') await phone.goto('about:blank')
       if (ACCOUNT_SYNC.has(name)) await fakeAccountSync(phone, name, options.lang === 'en')
       if (name === 'phone-app-box') await phone.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: 'cannot', chats: 0, why: options.lang === 'en' ? 'Turn it on at the computer the app runs on. This device then disconnects, and a fingerprint, the app password or the QR code on that computer links it again' : '앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 지문 · 앱 비밀번호 · 그 컴퓨터의 QR로 다시 잇습니다' } }))
+      // 앱을 닫아도 오는 알림은 이어진 안드로이드 폰에만 있다 (명세 194)
+      if (name === 'phone-alerts') {
+        await phone.goto('about:blank')
+        await phone.addInitScript(() => { if (location.hash === '#/settings/alerts') Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Linux; Android 10; K) Chrome/144.0.0.0 Mobile' }) })
+        await phone.route(/\/api\/phone\/alerts$/, (route) => route.fulfill({ json: { can: true, on: true } }))
+      }
       // 실제 폰은 Tailscale로 들어와 앱이 도는 컴퓨터의 화면이 아니다
       if (name === 'phone-ai-key-dialog') await phone.route(/\/api\/app-password$/, (route) => route.fulfill({ json: { state: 'set', here: false } }))
       if (name === 'phone-next-accounts') { await phone.unroute(/\/api\/app-password$/); await phone.goto('about:blank') }

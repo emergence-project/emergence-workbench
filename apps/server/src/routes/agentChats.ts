@@ -226,7 +226,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     folders: (c, own) => envFoldersOf(ctx, c, [SKILLS_DIR, ...userSkills().map((s) => s.dir)], own),
     env: envDeps(ctx),
     notify: (c) => {
-      broadcast({ type: 'agent-chat', research: c.rid, id: c.id }); ctx.chatChanged?.(c)
+      broadcast({ type: 'agent-chat', research: c.rid, id: c.id }); ctx.chatChanged?.(c); ctx.chatRow?.(c)
       // 맡은 대화가 일을 시작하거나 마치면 피드백의 차례가 바뀐다 (feedbackTalking.ts)
       if (chatWorks(c) === working.has(c.id)) return
       if (working.has(c.id)) working.delete(c.id)

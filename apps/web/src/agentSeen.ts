@@ -4,6 +4,7 @@
  * 처음 쓰는 날(since) 전의 대화는 이미 본 것으로 친다.
  */
 import { useEffect, useSyncExternalStore } from 'react'
+import { asksMe, fixesMe, toAnswer } from '@rw/core'
 import type { ChatRow, ChatState } from './api/agentChats'
 import { appInView } from './bannerQueue'
 import { obj, store } from './store'
@@ -58,12 +59,8 @@ const read = (): Seen => {
 if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { if (e.key === KEY) { current = null; listeners.forEach((f) => f()) } })
 
 export const isUnseen = (c: ChatRow) => isUnseenIn(read(), c)
-/** 에이전트가 묻고 끝낸 대화: 읽기만 해서는 풀리지 않고 답해야 풀린다 (11/24, 서버의 asks) */
-export const asksMe = (c: Partial<Pick<ChatRow, 'asks' | 'archived'>>) => !!c.asks && !c.archived
-/** 사용자가 직접 풀어야 하는 오류(로그인)로 멈춘 대화: 풀 때까지 내 차례다. 그 밖의 오류는 끝난 대화처럼 열어 보면 내 차례에서 빠진다 (할 일 104) */
-export const fixesMe = (c: Partial<Pick<ChatRow, 'fix' | 'archived'>>) => !!c.fix && !c.archived
-/** 답할 대화: 허락 · 계획을 기다림, 에이전트가 묻고 끝냄, 사용자가 풀어야 하는 오류. 레일 · 알림 종의 주황 수 (11/27 결정) */
-export const toAnswer = (c: Pick<ChatRow, 'state'> & Partial<Pick<ChatRow, 'wait' | 'asks' | 'fix' | 'archived'>>) => c.state === 'waiting' || !!c.wait || asksMe(c) || fixesMe(c)
+/** 답할 대화의 규칙은 서버가 폰에 보내는 알림과 함께 쓴다 (core chat-turn.ts, 명세 194) */
+export { asksMe, fixesMe, toAnswer }
 /** 사용자 차례: 답할 대화와, 끝났거나 오류로 멈췄는데 아직 열어 보지 않은 대화 */
 export const myTurn = (c: ChatRow) => toAnswer(c) || isUnseen(c)
 export function markSeen(id: string, updated: string) {

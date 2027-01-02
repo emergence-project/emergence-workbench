@@ -7,6 +7,7 @@ import type { AppOptions } from '../app.js'
 import type { AppPassword } from '../appPassword.js'
 import type { ConceptIndex } from '../conceptIndex.js'
 import type { DeviceHub } from '../deviceServer.js'
+import type { ChatRow } from '@rw/core/contract/agentChats'
 import type { AppDocRetried } from '@rw/core/contract/appDocs'
 import type { SpecTalks } from '../specTalks.js'
 import type { DeviceHelper, Devices } from '@rw/core/contract/devices'
@@ -57,6 +58,8 @@ export interface RouteContext {
   chatCap?: number
   /** 에이전트 대화가 바뀔 때마다 (routes/agentEdits.ts가 채운다: 의견을 받은 대화의 차례가 끝났는지 본다, 12/1) */
   chatChanged?: (chat: { id: string }) => void
+  /** 위와 같은 때, 목록의 줄과 함께 (app.ts가 채운다: 새로 기다리는 대화를 폰에 알린다, phoneAlerts.ts) */
+  chatRow?: (row: ChatRow) => void
   /** 이 앱을 고치는 앱 고치기 대화의 작업 사본 폴더 (registerAgentChats가 채운다. 버전 알림 routes/appVersion.ts가 읽는다) */
   appWorkDir?: (chat: string) => string | undefined
   /** 앱 고치기 대화의 제안 카드가 앱 문서를 읽고 넣는 길 (registerAppDocs가 채운다. PR을 열지 않는 앱에는 없다, routes/agentGuideCard.ts) */

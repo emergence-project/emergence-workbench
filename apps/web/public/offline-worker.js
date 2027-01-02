@@ -1,7 +1,7 @@
 // 폰에서 연 앱이 서버에 닿지 않을 때 보이는 쪽 (등록은 src/phoneStart.ts).
 // 앱의 첫 쪽(/)을 열 때 서버에 닿지 않으면 아래의 쪽을 준다. 아무것도 저장하지 않고, 다른 요청은 건드리지 않는다.
 // 그래서 옛 화면이 남지 않고, 새 버전은 전과 같이 바로 온다.
-// 또 앱이 이 워커로 띄운 알림(src/osNotify.ts)을 누르면 그 화면을 연다. 앱이 닫힌 동안 알림을 받지는 않는다.
+// 또 앱이 닫혀 있어도 서버(apps/server/src/phoneAlerts.ts)가 보낸 알림을 받아 띄우고, 띄운 알림(src/osNotify.ts의 것도)을 누르면 그 화면을 연다.
 /** 이만큼 답이 없으면 닿지 않는 것으로 본다. 잠자는 컴퓨터는 거절도 하지 않아, 브라우저는 1분 넘게 빈 화면으로 기다린다 */
 const WAIT_MS = 10_000
 /** 컴퓨터는 켜졌는데 앱이 꺼지면 Tailscale이 502를 준다 */
@@ -13,6 +13,16 @@ self.addEventListener('fetch', (e) => {
   if (e.request.mode !== 'navigate' || e.request.method !== 'GET' || new URL(e.request.url).pathname !== '/') return
   const late = new Promise((resolve) => setTimeout(resolve, WAIT_MS))
   e.respondWith(Promise.race([fetch(e.request), late]).then((res) => (res && !DOWN.has(res.status) ? res : offline()), offline))
+})
+self.addEventListener('push', (e) => {
+  let note
+  try { note = e.data.json() } catch { return }
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((all) => {
+    // 앱을 보고 있으면 화면의 배너가 알린다. 시험 알림은 그때도 띄운다
+    if (note.tag === 'phone-alert' && all.some((c) => c.visibilityState === 'visible' && new URL(c.url).pathname === '/')) return
+    // 같은 표(tag)라 앞의 알림을 바꾼다. 바꿀 때도 다시 울린다
+    return self.registration.showNotification(note.title, { body: note.body, tag: note.tag, renotify: true, icon: '/icon-192.png', data: note.to })
+  }))
 })
 self.addEventListener('notificationclick', (e) => {
   const hash = e.notification.data

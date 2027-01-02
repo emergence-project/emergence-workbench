@@ -1139,6 +1139,7 @@ export const PHONE_SCREENS = [
   ['phone-study-note', '#/library/study/graph-theory/note/kempe-swap', '공부 노트 표시'],
   ['phone-study-note-move', '#/library/study/graph-theory/note/kempe-swap', '노트 옮기기 확인', ['[data-ui="폰 더 보기"]', '[data-ui="노트 옮기기"]', '[data-ui="옮길 곳"][data-ui-item^="s:"]']],
   ['phone-settings', '#/settings', '폰 설정 목록'],
+  ['phone-alerts', '#/settings/alerts', '시험 알림'],
   ['phone-account-sync-problem', '#/account', '메모 동기화하기'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
   ['phone-turns', '#/turns', '내 차례'],

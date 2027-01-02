@@ -25,6 +25,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - 이어진 폰은 설정 › 여러 기기로 쓰기의 **기기 목록**에 저절로 올라, 기기마다 한 줄로 보입니다. 서버가 아닌 컴퓨터에서도 서버에 이어진 폰을 보고 끊습니다. 서버가 아닌 컴퓨터에 바로 이은 폰은 그 컴퓨터에서만 보입니다. 다른 컴퓨터가 폰 주소로 연 화면도 여기에 있습니다.
   - 「연결 끊기」를 누르면 그 기기만 바로 잠깁니다. 잃어버린 폰은 「등록한 지문도 제거」를 함께 고릅니다. 지문만 남은 줄은 「지문 제거」로 지웁니다.
   - 서버에 닿지 않거나 서버의 앱이 옛 버전이면 「서버의 폰」 줄에 까닭과 「다시 시도」가 보입니다.
+- 이어진 안드로이드 폰에는 앱을 닫아도 답할 대화의 알림이 옵니다. 폰의 설정 › 알림에서 켭니다([자동으로 하는 일과 알림](#/about/settings/automatic-work), 2027-01-02). 알림은 Tailscale이 꺼져 있어도 오지만, 눌러서 앱을 열려면 켜야 합니다.
 - 맥에 Tailscale이 없거나 꺼져 있으면 그렇다고 알리고 받을 곳을 가리킵니다. 처음 한 번 tailnet에서 HTTPS를 허락해야 하면 그 쪽으로 가는 링크를 보입니다. 맥이 잠자면 폰에서도 열리지 않으니 늘 켜 두는 컴퓨터에서 켭니다. 켜져 있는 동안 앱이 맥의 자동 잠자기를 막고, 설정에서 끌 수 있습니다([여러 기기로 쓰기](#/about/procedures/several-devices), 12/29).
 - 맥을 켤 때 Tailscale이 앱보다 늦게 켜져도 됩니다. 앱이 Tailscale이 준비될 때까지 다시 확인하고(처음 5초 뒤, 길어도 1분마다), 준비되면 폰에서 열립니다.
 - 폰에서는 읽기, 답하기, 기록 메모, 에이전트 대화를 합니다. 폰 폭(600px 아래)에서는 아래에 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부)이 있습니다. 폰을 가로로 눕혀도 같은 폰 화면입니다. 태블릿은 맥과 같은 화면입니다.
@@ -120,6 +121,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/web/src/PhoneLinks.tsx, apps/server/
 - A connected phone appears by itself in the **device list** under Settings › Use on several devices, one row for each device. A computer that is not the server also shows and disconnects the phones connected to the server. A phone connected directly to a computer that is not the server shows only on that computer. A screen another computer opened at the phone address is listed too.
   - "Disconnect" locks that device alone, at once. For a lost phone, also choose "Also remove its fingerprint". A row with only a fingerprint left has "Remove fingerprint".
   - When the server is out of reach or runs an old version of the app, the "Phones on the server" row shows why, with "Try again".
+- A connected Android phone gets notifications for conversations to answer even with the app closed. Turn it on in Settings › Notifications on the phone ([Automatic work and notifications](#/about/settings/automatic-work), 2027-01-02). Notifications arrive with Tailscale off, but opening the app from one needs it on.
 - If the Mac has no Tailscale or it is off, the app says so and points to where to get it. If HTTPS must be allowed once on the tailnet, it shows a link to that page. When the Mac sleeps it does not open on the phone either, so turn it on on a Mac that stays on. While it is on, the app keeps the Mac from going to sleep by itself, and a setting turns that off ([Use on several devices](#/about/procedures/several-devices), 12/29).
 - Tailscale may start later than the app when the Mac starts. The app checks again until Tailscale is ready (first after 5 seconds, then at most a minute apart), and then it opens on the phone.
 - On the phone the user reads, answers, writes record memos and talks with agents. At phone width (under 600px) there are five tabs at the bottom (Home · Projects · Agents · Library · Study). A phone turned on its side keeps the same phone screen. A tablet has the same screen as the Mac.

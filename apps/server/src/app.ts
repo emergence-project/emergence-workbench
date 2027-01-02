@@ -576,7 +576,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   const runBackup = registerBackup(app, ctx)
   registerAccount(app, ctx, runBackup)
   const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
-  registerPhone(app, phone, seePhone)
+  registerPhone(app, phone, seePhone, ctx, unlock.door)
   unlock.register(app, () => phoneSeen.host, sockets)
   registerPhoneServer(app, opts)
   const realMac = !!opts.port && !opts.sandbox && process.platform === 'darwin'
