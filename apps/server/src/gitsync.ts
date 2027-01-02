@@ -117,7 +117,7 @@ export async function repoSync(root: string, opts: { fetch?: boolean; force?: bo
 
   if (opts.fetch) await fetchRemote(root, upstream.split('/')[0]!, opts.force)
   const [ahead, behind] = (await git(root, ...syncCommands.counts)).split(/\s+/).map(Number) as [number, number]
-  const { dirty, conflicts, conflictCount } = await syncChanges(root, (args) => git(root, ...args), behind > 0)
+  const { dirty, conflicts, conflictCount } = await syncChanges(root, (args) => git(root, ...args), { ahead, behind })
   const f = lastFetch.get(root)
   const remote = upstream.split('/')[0]!
   const main = await defaultBranchOf(root, remote)
@@ -211,7 +211,7 @@ async function fastForwardUnlocked(root: string): Promise<RepoSync> {
     throw new SyncError(t(`커밋하지 않은 변경과 GitHub의 새 커밋이 같은 파일을 고쳐 받지 않습니다: ${files}${more ? ` 외 ${more}개` : ''}. 먼저 커밋하거나 합쳐 주세요`, `Not pulled because uncommitted changes and new GitHub commits change the same files: ${files}${more ? ` and ${more} more` : ''}. Commit or merge first`))
   }
   try {
-    const now = await unborn(root) ? null : await syncChanges(root, (args) => git(root, ...args), true)
+    const now = await unborn(root) ? null : await syncChanges(root, (args) => git(root, ...args), s)
     if (now?.received.length) await pullOver(root, now.received, now.up)
     else await git(root, 'merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', '--quiet', '@{upstream}')
   } catch (e) {

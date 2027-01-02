@@ -209,7 +209,7 @@ describe('커밋 안 한 글이 받을 커밋에 이미 있을 때', () => {
     incoming({ 'a.md': 'backup\n', 'b.md': 'backup\n', 'new.md': 'backup\n' })
     incoming({ 'a.md': 'later\n', 'b.md': 'later\n', 'new.md': 'later\n' })
     g(mine, 'fetch', '-q')
-    const { received, up } = await syncChanges(mine, (args) => git(mine, args), true)
+    const { received, up } = await syncChanges(mine, (args) => git(mine, args), { ahead: 0, behind: 2 })
     expect(received.map((f) => f.path)).toEqual(['a.md', 'b.md', 'new.md'])
     write(mine, 'a.md', 'typing\n') // 같은 길이의 다른 글
     const before = snapshot(mine)
@@ -223,13 +223,31 @@ describe('커밋 안 한 글이 받을 커밋에 이미 있을 때', () => {
     write(mine, 'a.md', 'backup\n')
     const checked = incoming({ 'a.md': 'backup\n' })
     g(mine, 'fetch', '-q')
-    const { received, up } = await syncChanges(mine, (args) => git(mine, args), true)
+    const { received, up } = await syncChanges(mine, (args) => git(mine, args), { ahead: 0, behind: 2 })
     g(remote, 'update-ref', 'refs/heads/main', base)
     incoming({ 'a.md': 'rewritten\n' })
     g(mine, 'fetch', '-q', '--force')
     await pullOver(mine, received, up)
     expect(g(mine, 'rev-parse', 'HEAD')).toBe(checked)
     expect(read(mine, 'a.md')).toBe('backup\n')
+  })
+
+  it('이 컴퓨터에도 새 커밋이 있으면 겹침으로 보이고, 「합치기」도 그 파일을 알리며 멈춘다', async () => {
+    const { mine, incoming } = syncRepo(tmp, 'received-ahead', { 'a.md': 'old\n' })
+    write(mine, 'a.md', 'backup\n')
+    incoming({ 'a.md': 'backup\n' })
+    const s = { behind: 1, ahead: 0, conflicts: [], conflictCount: 0 }
+    expect(await repoSync(mine, { fetch: true, force: true })).toMatchObject({ ...s, canUpdate: true })
+    expect(await localSyncState(mine)).toMatchObject(s)
+    write(mine, 'mine.md', 'mine\n')
+    g(mine, 'add', 'mine.md')
+    g(mine, 'commit', '-qm', 'Local change', '--', 'mine.md')
+    const both = { behind: 1, ahead: 1, conflicts: ['a.md'], conflictCount: 1 }
+    expect(await repoSync(mine)).toMatchObject({ ...both, canUpdate: false })
+    expect(await localSyncState(mine)).toMatchObject(both)
+    const before = snapshot(mine)
+    await expect(mergeDiverged(mine)).rejects.toThrow('합치지 않았습니다: a.md')
+    expect(snapshot(mine)).toEqual(before)
   })
 
   it('필터를 거치면 달라지는 글은 받을 수 있다고 하지 않는다', async () => {

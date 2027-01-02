@@ -36,9 +36,10 @@ export interface ReceivedFile { path: string; mode: string; blob: string }
 
 /**
  * 커밋 안 한 변경 수와, 그 변경이 받을 커밋과 겹치는 파일. 읽기만 한다.
- * 겹쳐도 지금 글이 받을 커밋 가운데 하나의 그 파일과 같으면 conflicts가 아니라 received다 (1/2 사용자 결정): 글이 GitHub 이력에 있어 받아도 잃지 않는다
+ * 겹쳐도 지금 글이 받을 커밋 가운데 하나의 그 파일과 같으면 conflicts가 아니라 received다 (1/2 사용자 결정): 글이 GitHub 이력에 있어 받아도 잃지 않는다.
+ * 이 컴퓨터에도 새 커밋이 있으면(ahead) 그대로 겹침이다: received를 받는 길은 빨리 감기뿐이고, 「합치기」는 그 파일이 있으면 멈춘다
  */
-export async function syncChanges(root: string, run: (args: string[]) => Promise<string>, behind: boolean) {
+export async function syncChanges(root: string, run: (args: string[]) => Promise<string>, { ahead, behind }: { ahead: number; behind: number }) {
   const status = await run(syncCommands.status)
   const local = workingChanges(status)
   if (!behind) return { dirty: local.dirty, conflicts: [], conflictCount: 0, received: [], up: '' }
@@ -51,7 +52,7 @@ export async function syncChanges(root: string, run: (args: string[]) => Promise
   const overlap = [...new Set([...[...local.paths].filter((p) => remotePaths.has(p)), ...fresh])].sort()
   // 지운 것 · 이름 바꾼 것 · 일부만 스테이징한 것은 글 하나로 견줄 수 없어 겹침으로 둔다
   const whole = new Set([...paths(status).filter((e) => /^( M|M |A ) /.test(e)).map((e) => e.slice(3)), ...fresh.filter((p) => !local.paths.has(p))])
-  const received = await receivedFiles(root, run, up, overlap.filter((p) => whole.has(p))).catch(() => [])
+  const received = ahead ? [] : await receivedFiles(root, run, up, overlap.filter((p) => whole.has(p))).catch(() => [])
   const safe = new Set(received.map((f) => f.path))
   const conflicts = overlap.filter((p) => !safe.has(p))
   return { dirty: local.dirty, conflicts: conflicts.slice(0, 20), conflictCount: conflicts.length, received, up }
@@ -116,7 +117,7 @@ export async function localSyncState(root: string): Promise<LocalSyncState | nul
     let state: LocalSyncState
     if (!ahead && !behind) state = { ahead, behind, conflicts: [], conflictCount: 0, fetchedAt: null }
     else {
-      const { conflicts, conflictCount } = behind > 0 ? await syncChanges(root, run, true) : { conflicts: [], conflictCount: 0 }
+      const { conflicts, conflictCount } = behind > 0 ? await syncChanges(root, run, { ahead, behind }) : { conflicts: [], conflictCount: 0 }
       let fetchedAt: Date | null = null
       try { fetchedAt = fs.statSync(fetchHead).mtime } catch { /* no FETCH_HEAD yet */ }
       state = { ahead, behind, conflicts, conflictCount, fetchedAt }
