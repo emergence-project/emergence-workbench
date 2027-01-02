@@ -96,6 +96,8 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'POST /api/agent-chats/:id/review-ask': '카드만 연다. 다른 에이전트를 부르지 않는다',
   'POST /api/agent-central/review-ask': '카드만 연다. 다른 에이전트를 부르지 않는다',
   'POST /api/agent-chats/:id/review-card': `${IN_CHAT}. 카드의 답은 사용자의 화면에서만 받는다`,
+  // 앱 밖 에이전트의 말로 시작하는 일의 허락 카드 (outsideCard.ts)
+  'POST /api/agent-chats/:id/outside-card': `${IN_CHAT}. 카드의 답은 사용자의 화면에서만 받는다`,
   'POST /api/agent-central/move': '한도를 기다리는 대화를 사용자가 정해 둔 다음 계정으로 옮긴다. 돈이 드는지는 서버가 다시 본다',
   'POST /api/app-password': '비밀번호를 처음 정하는 곳. 앱이 도는 컴퓨터의 화면에서만',
   'PUT /api/app-password': '지금 비밀번호를 함께 받아 확인한다',

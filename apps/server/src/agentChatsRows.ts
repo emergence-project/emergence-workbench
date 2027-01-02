@@ -56,7 +56,7 @@ export const ownLabels = (c: Pick<Stored, 'own'>): { label: string; place: strin
 ]
 /** 물러나 읽기만 하는 대화의 답하지 않은 계정 카드와 검토 · 토론 제안 카드를 닫는다 (agentAccountCard.ts · agentProposeCard.ts): 꺼낼 수 없어 답할 길이 없다. 저장은 부르는 쪽이 */
 export function closeAccountCards(c: Stored): void {
-  c.items = c.items.map((it) => (it.kind === 'account' || it.kind === 'propose') && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
+  c.items = c.items.map((it) => (it.kind === 'account' || it.kind === 'propose' || it.kind === 'outside') && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
 }
 /** 차례가 끝나면 바꾸기로 한 계정 카드를 다시 연다 (앱이 다시 켜짐 · 보관): 한참 뒤의 차례 끝에 사용자 모르게 바뀌지 않게 한다 */
 export function reopenAccountCards(c: Stored, why: string): void {

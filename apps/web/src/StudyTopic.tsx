@@ -97,7 +97,7 @@ export function StudyTopic({ id, chapter, view, set, rightOpen, onSaved }: { id:
   const openChapter = (i: number) => go({ page: 'study', book: id, chapter: i + 1 })
   const openView = (v: StudyView) => go({ page: 'study', book: id, view: v })
   const title = !book ? '' : !detail ? book.title : typeof sel === 'number' ? book.chapters[sel]!.title : VIEW_NAME[sel]
-  useScreenBar(phone && book ? { title, items: detail ? [] : [{ label: t('이름 · 날짜 수정', 'Edit name and date'), ui: '공부 주제 고치기', onClick: () => setDialog('edit') }, ...topicItems(book, leave)] } : null)
+  useScreenBar(phone && book ? { title, talk: { rid: LIBRARY_RID, name: t('이 주제', 'This topic'), doc: { kind: 'file', file: `study/${id}.yaml`, title: book.title } }, items: detail ? [] : [{ label: t('이름 · 날짜 수정', 'Edit name and date'), ui: '공부 주제 고치기', onClick: () => setDialog('edit') }, ...topicItems(book, leave)] } : null)
 
   if (error && !book) return <div className="st-main"><Banner danger>{t(`읽지 못했습니다: ${error}`, `Could not read: ${error}`)}</Banner></div>
   if (!book) return <div className="st-main"><div className="cn-loading">{t('읽는 중…', 'Reading…')}</div></div>

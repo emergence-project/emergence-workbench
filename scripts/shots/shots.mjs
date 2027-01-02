@@ -90,6 +90,41 @@ const envFoldersShot = (en, walls) => ({ home: '/Users/me', envs: [
   { env: 'app', walls, folders: [], net: ALL_SITES, blocked: [] },
 ] })
 /** 환경의 도구 (명세 138): MCP 서버가 많을 때 */
+/** 앱 밖 에이전트가 중앙에 전한 말과 허락 카드 (명세 195 PR 3): 대화 하나의 응답만 만들어 준다
+ * @param {import('playwright-core').Page} p @param {boolean} en */
+const outsideCardShot = async (p, en) => {
+  const id = 'shot-outside-central', by = 'Claude Code', at = (/** @type {number} */ m) => new Date(Date.now() - m * 60_000).toISOString()
+  const items = [
+    { kind: 'user', at: at(6), relayed: true, outside: by, text: en ? 'Which work is running now?' : '지금 도는 일과 기다리는 일을 알려 줘.' },
+    { kind: 'text', at: at(5), text: en ? 'Nothing is running. One pull request waits for your review.' : '도는 일은 없습니다. 검토를 기다리는 PR이 하나 있습니다.' },
+    { kind: 'user', at: at(3), relayed: true, outside: by, text: en ? 'Fix the typo in the notification text.' : '알림 글의 오타를 고쳐 줘.' },
+    { kind: 'text', at: at(2), text: en ? 'The card below waits for your permission.' : '이 일을 맡길 대화를 열지 아래 카드에서 정해 주세요.' },
+    { kind: 'outside', at: at(2), id: 'shot-outside', by, text: en ? 'Find and fix the typo in the notification text, then open a pull request.' : '알림 글의 오타를 찾아 고치고 PR을 엽니다.', open: { role: 'app', title: en ? 'Fix the notification typo' : '알림 글 오타 고치기' } },
+  ]
+  const row = { id, rid: '_central', title: en ? 'Central' : '중앙', agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'idle', mode: 'edit', model: 'default', effort: 'medium', claims: [], changed: [], added: 0, removed: 0, created: at(9), updated: at(2) }
+  await p.route(/\/api\/agent-chats\/shot-outside-central\/prs$/, (route) => route.fulfill({ json: { prs: [] } }))
+  await p.route(/\/api\/agent-chats\/shot-outside-central$/, (route) => route.fulfill({ json: { chat: { ...row, items, always: [], todos: [] } } }))
+}
+/** 이 앱을 부르는 에이전트 (명세 195): 줄마다 다른 상태. 나머지 칸은 예제 서버의 답 그대로
+ * @param {import('playwright-core').Page} p */
+const outsideShot = async (p) => {
+  const at = new Date(Date.now() - 3 * 60_000).toISOString(), ago = (/** @type {number} */ m) => new Date(Date.now() - m * 60_000).toISOString()
+  await p.route(/\/api\/setup$/, async (route) => {
+    const v = await (await route.fetch()).json()
+    /** @type {Record<string, object>} */
+    const states = { 'claude-desktop': { registered: true, at: null }, 'claude-code': { registered: true, at }, codex: { registered: true, at }, antigravity: { registered: true, at }, grok: { installed: false, registered: false, at: null } }
+    const perms = { at, allowed: true, projects: true, library: true, chats: false, write: false, say: false, scope: null }
+    await route.fulfill({ json: { ...v, agents: v.agents.map((/** @type {{ key: string }} */ a) => ({ ...a, ...states[a.key] })), outside: { on: true, companies: [{ ...perms, key: 'anthropic', chats: true, write: true, say: true }, { ...perms, key: 'openai', allowed: false }, { ...perms, key: 'google', projects: false }, { ...perms, key: 'xai', at: null }, { ...perms, key: 'other', at: null, allowed: false }] } } })
+  })
+  const row = { company: 'anthropic', agent: 'claude-code' }
+  await p.route(/\/api\/setup\/outside\/log/, (route) => route.fulfill({ json: { more: true, rows: [
+    { ...row, id: '1', at: ago(3), tool: 'note_edit', area: 'projects', write: true, project: 'sample-research', what: 'coloring.md' },
+    { ...row, id: '2', at: ago(4), tool: 'chat_read', area: 'chats', what: 'five color' },
+    { id: '5', at: ago(6), company: 'anthropic', set: { perm: 'chats', to: true } },
+    { ...row, id: '3', at: ago(7), tool: 'chat_list', area: 'chats', result: 'refused' },
+    { id: '4', at: ago(9), company: 'anthropic', set: { perm: 'chats', to: false } },
+  ] } }))
+}
 const envToolsShot = () => ({ canEdit: true, servers: ['airtable', 'arxiv', 'asana', 'calendar', 'crossref', 'figma', 'github', 'jupyter', 'notion', 'oeis', 'sagemath', 'zotero'].map((name, i) => {
   const url = i % 3 === 1, envs = ['arxiv', 'crossref', 'zotero'].includes(name) ? ['project', 'app'] : name === 'github' ? ['app'] : []
   return { name, type: url ? 'http' : 'stdio', where: url ? `mcp.${name}.org` : i % 2 ? 'uvx' : 'npx', keys: [], use: envs.length === 2 ? 'all' : envs[0] ?? 'off', envs }
@@ -686,6 +721,7 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: busy(body.chat) } : body })
       })
     }
+    if (name === 'agent-outside-card') await outsideCardShot(page, options.lang === 'en')
     if (name === 'agent-central-other') {
       // 다른 컴퓨터의 중앙 대화 (12/27 피드백): 예제에는 다른 컴퓨터가 없어 대화 하나의 응답만 만들어 준다. 왼쪽 목록에는 그 줄이 없다
       const en = options.lang === 'en', id = 'shot-other-central', at = '2026-12-26T09:00:00.000Z'
@@ -1250,6 +1286,7 @@ try {
       await page.goto('about:blank')
       await page.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: name === 'settings-app-box-on' ? 'on' : 'off', chats: name === 'settings-app-box-busy' ? 2 : 0 } }))
     }
+    if (name === 'settings-agent-access') { await page.goto('about:blank'); await outsideShot(page) }
     // 환경의 폴더 (명세 138): 추가한 폴더와 격리 상태를 지어낸 답으로 (찍는 컴퓨터의 격리와 상관없이 같은 그림)
     if (name.includes('settings-env-')) {
       await page.goto('about:blank')
@@ -1555,7 +1592,7 @@ try {
     // 대화 화면: 왼쪽 목록은 대화보다 늦게 와서, 연 대화의 줄이 빠진 채 찍히곤 했다 (11/8)
     // 고르는 중(agent-pick-several · agent-archive-pick)에는 연 줄 표시 대신 고른 줄이 보이기를 기다린다
     if (name === 'agent-pick-several' || name === 'agent-archive-pick') await page.locator('[data-ui="대화 줄"].picked').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 고른 대화 줄 없음`))
-    else if (hash.startsWith('#/agent/') && name !== 'agent-central-other' && name !== 'agent-note-open') await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on, [data-ui="작업물 받은편지함 줄"].on, [data-ui="대화 목록 줄"].on, [data-ui="저장소"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
+    else if (hash.startsWith('#/agent/') && name !== 'agent-central-other' && name !== 'agent-outside-card' && name !== 'agent-note-open') await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on, [data-ui="작업물 받은편지함 줄"].on, [data-ui="대화 목록 줄"].on, [data-ui="저장소"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
     // 줄의 글과 오른쪽 링크가 겹치지 않는지 잰다 (12/27 피드백)
     if (name === 'agent-line-link') {
       const over = await page.locator('.ac-line-link').filter({ visible: true }).evaluateAll((links) => links.filter((a) => { const words = a.parentElement?.querySelector('.ac-line-words'); return !words || words.getBoundingClientRect().right > a.getBoundingClientRect().left }).map((a) => a.textContent))
@@ -2030,6 +2067,8 @@ try {
       if (name === 'phone-ai-key-dialog') await phone.route(/\/api\/app-password$/, (route) => route.fulfill({ json: { state: 'set', here: false } }))
       if (name === 'phone-next-accounts') { await phone.unroute(/\/api\/app-password$/); await phone.goto('about:blank') }
       if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
+      if (name === 'phone-outside-card') await outsideCardShot(phone, options.lang === 'en')
+      else if (name === 'phone-agent-access' || name.startsWith('phone-outside-')) { await phone.goto('about:blank'); await outsideShot(phone) }
       if (name === 'phone-env-tools') await phone.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
       if (name === 'phone-study-draft' && done) await showStudyAsk(phone, name, done, options.lang === 'en')
@@ -2043,6 +2082,8 @@ try {
       if (name === 'phone-about') await phone.locator('[data-ui="소개"]').first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 소개 화면이 뜨지 않음`))
       for (const c of [click ?? []].flat()) await phone.locator(c).filter({ visible: true }).first().click({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${c} 없음`))
       await phone.locator(`[data-ui="${ui}"]`).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${ui} 없음`))
+      if (name === 'phone-outside-say') await phone.locator('[data-ui="중앙에 말하기"]').evaluate((e) => e.scrollIntoView({ block: 'center' }))
+      if (name === 'phone-outside-log') await phone.locator('[data-ui="앱 밖 이력"]').evaluate((e) => e.scrollIntoView({ block: 'center' }))
       if (name === 'phone-chat-find') await phone.locator('[data-ui="대화 찾기"]').first().fill(options.lang === 'en' ? 'five color' : '다섯 색', { timeout: 10_000 }).then(() => phone.locator('[data-ui="찾은 줄"]').first().waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 글에서 찾은 줄이 없음`))
       // 답 말풍선 (12/2 시안 E): 대화는 맨 아래(검토 카드)에서 열리니 말풍선까지 올린다
       if (name === 'phone-next-accounts') await phone.locator('[data-ui="이어서 할 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 이어서 할 계정까지 내리지 못함`))

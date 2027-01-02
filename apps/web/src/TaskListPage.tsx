@@ -1,15 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { agentChatsApi, researchApi, type ChatRow, type Task, type Topic } from './api'
-import { CardTurn } from './parts/Card'
-import { DocCard, readTextHead, type DocPreview } from './DocCard'
+import { useEffect, useState, type ReactNode } from 'react'
+import { agentChatsApi, type ChatRow, type Task, type Topic } from './api'
+import { Card, CardTurn } from './parts/Card'
 import type { FlashAction } from './flash'
 import { journalWhen } from './format'
 import { t } from './i18n'
 import { AddRow } from './parts/AddRow'
 import { Banner } from './parts/Banner'
 import { TextButton } from './parts/Button'
-import { CardGrid } from './parts/CardGrid'
 import { Empty } from './parts/Empty'
 import { ListTable, type ListColumn, type TableSort } from './parts/ListTable'
 import { AgentTag } from './parts/NameTag'
@@ -21,6 +19,8 @@ import { qk } from './queries'
 import { liveChat } from './recordChat'
 import { go } from './router'
 import { clearTaskFilter, isTaskFilter, matchTask, peekTaskFilter, sortTaskList, TASK_FILTER_EVENT, TASK_CLOSED_LABEL, TASK_LIST_LABEL, TASK_LIST_ORDER, taskListRow, taskTurnCount, type TaskListFilter, type TaskListRow, type TaskListSort, type TaskListState } from './taskList'
+import { plainLine } from './taskFigure'
+import { splitPlan } from './taskPlan'
 import { localStamp } from './taskView'
 import { ConvertBanner } from './TaskConvert'
 import { TaskStartDialog } from './TaskStart'
@@ -56,24 +56,38 @@ function SideTags({ row, mark }: { row: TaskListRow; mark: Mark }) {
   </>
 }
 
-/** 작업 문서 카드. 미리보기는 본문의 앞부분이고, 앱이 풀지 못하는 파일만 머리말 원문을 읽어 보인다 (명세 102의 정한 것 21) */
-function TaskDocCard({ rid, row, mark, onOpen }: { rid: string; row: TaskListRow; mark: Mark; onOpen(): void }) {
-  const tk = row.task
-  const raw = useQuery({ queryKey: [...qk.tasks(rid), 'head', tk.id, tk.hash], enabled: !!tk.readOnly, queryFn: () => readTextHead(researchApi(rid).repoFileRawUrl(tk.file)) })
-  const preview: DocPreview = tk.readOnly ? { text: raw.data ?? '', plain: true } : { text: tk.body.replace(/<!--[^]*?-->/g, ''), format: 'md' }
-  // 상태 글은 제 줄을 다 쓰고 줄바꿈한다(records-sidebar.css .task-list-cards), 고친 때와 태그는 그 아랫줄 (12/22: 「판정 대…」로 잘렸다). 읽기 전용은 태그가 상태를 말한다
-  return <DocCard ui="작업 카드" item={tk.id} preview={preview} title={tk.title} titleTip={tk.title} onOpen={onOpen}
-    metaTip={`${row.text} · ${editedAt(tk)}`}
-    meta={<>
-      {!tk.readOnly && <span className="kcard-fill"><TaskDot row={row} /> {row.text}</span>}
-      <span className="kcard-when">{editedAt(tk)}</span>
-      <SideTags row={row} mark={mark} />
-      <FormatTag task={tk} />
-    </>} />
+/** 가로 줄의 글 (명세 180): 모두 작업 파일에 적힌 것이다. 없는 칸은 줄을 만들지 않고, 결과만 「아직 없음」을 말한다 */
+function rowTexts(tk: Task) {
+  const s = tk.v2?.sections, next = tk.next.filter((n) => !n.dropped && !n.started)
+  return {
+    goal: tk.readOnly ? tk.file : plainLine(s ? splitPlan(s.plan).ask : tk.task || tk.body),
+    now: tk.checkpoint, result: plainLine(s ? s.summary : tk.conclusion ?? ''), next: next[0]?.task, more: next.length - 1,
+  }
+}
+
+/** 작업의 가로 줄 (12/30 사용자: 그림을 앞세운 세로 카드 대신 글이 먼저인 가로 줄). 왼쪽은 잘 바뀌지 않는 이름 · 목표 · 주제, 오른쪽은 상태 · 지금 · 결과 · 다음 */
+function TaskRowCard({ row, topic, mark, onOpen }: { row: TaskListRow; topic: string | undefined; mark: Mark; onOpen(): void }) {
+  const tk = row.task, x = rowTexts(tk)
+  const line = (name: string, text: ReactNode) => <><dt>{name}</dt><dd>{text}</dd></>
+  return <Card link className="task-row" data-ui="작업 카드" data-ui-item={tk.id} onClick={onOpen}>
+    <div className="task-row-what">
+      <h3><TextButton inherit type="button" onClick={(e) => { e.stopPropagation(); onOpen() }}>{tk.title}</TextButton></h3>
+      {x.goal && <p>{x.goal}</p>}
+      {topic && <Tag label>{topic}</Tag>}
+    </div>
+    <div className="task-row-now">
+      <div className="task-row-state">{!tk.readOnly && <span><TaskDot row={row} /> {row.text}</span>}<SideTags row={row} mark={mark} /><FormatTag task={tk} /><span className="kcard-when">{editedAt(tk)}</span></div>
+      {!tk.readOnly && <dl>
+        {x.now && line(t('지금', 'Now'), x.now)}
+        {line(t('결과', 'Result'), x.result || <span className="muted">{t('아직 없음', 'None yet')}</span>)}
+        {x.next && line(t('다음', 'Next'), <>{x.next}{x.more > 0 && <span className="muted"> +{x.more}</span>}</>)}
+      </dl>}
+    </div>
+  </Card>
 }
 
 /**
- * 작업 목록 (명세 108 C3): 왼쪽 목차의 「작업」이 연다. 작업 파일(workbench/tasks)을 문서 카드나 표로 보이고, 누르면 작업 문서가 열린다.
+ * 작업 목록 (명세 108 C3): 왼쪽 목차의 「작업」이 연다. 작업 파일(workbench/tasks)을 가로 줄이나 표로 보이고, 누르면 작업 문서가 열린다.
  * 열린 작업은 내 차례부터(taskList.ts), 끝남 · 닫음은 그 아래 접기 줄 하나, 앱이 풀지 못하는 파일은 맨 아래에 펼쳐 둔다. 판정은 여기서 하지 않고 작업 문서에서 한다.
  */
 export function TaskListPage({ rid, topics, onSaved }: { rid: string; topics: Topic[]; onSaved(message: string, action?: FlashAction): void }) {
@@ -133,10 +147,10 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
     return liveChat(chat) ? 'working' : chat?.state === 'error' ? 'error' : null
   }
   const add = (card: boolean) => <AddRow card={card} ui="작업 추가" label={t('작업 추가', 'Add task')} title={t('제목 · 작업 내용 · 완료 조건을 적어 작업 파일을 만듭니다', 'Write a title, the work and its done condition to create a task file')} onClick={onAdd} />
-  const cards = (list: TaskListRow[], withAdd = false) => (withAdd || list.length > 0) && <CardGrid min="var(--doc-card-min)" className="task-list-cards">
-    {withAdd && add(true)}
-    {list.map((r) => <TaskDocCard key={r.task.id} rid={rid} row={r} mark={markOf(r)} onOpen={() => openTask(r)} />)}
-  </CardGrid>
+  const cards = (list: TaskListRow[], withAdd = false) => (withAdd || list.length > 0) && <div className="task-list-cards">
+    {withAdd && add(false)}
+    {list.map((r) => <TaskRowCard key={r.task.id} row={r} topic={r.task.topic && topicName(r.task.topic)} mark={markOf(r)} onOpen={() => openTask(r)} />)}
+  </div>
   const cell = (id: TaskListSort, r: TaskListRow) => id === 'title' ? r.task.title : id === 'state' ? r.text : id === 'topic' ? r.task.topic ? topicName(r.task.topic) : '—' : id === 'agent' ? r.task.agent || '—' : editedAt(r.task)
   const columns: ListColumn<TaskListRow>[] = COLUMNS.map((c) => ({
     id: c.id, label: c.label, width: c.width, grow: c.id === 'title', value: (r) => cell(c.id, r),

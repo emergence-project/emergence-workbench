@@ -9,6 +9,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { LIBRARY_RID, conceptBaseName, conceptFileOf, conceptRecordTarget, noteRecordTarget } from '@rw/core'
+import { guardTools, OUTSIDE_CHECK, OUTSIDE_HEADER, outsideName, toolHeader } from './outsideAccess.js'
 import { recordRows } from './recordRows.js'
 import { fold } from './recordSearch.js'
 import { askMadeNote } from './madeNote.js'
@@ -93,6 +94,8 @@ export const pick = <T extends object, K extends keyof T>(o: T, keys: K[]): Pick
 
 interface NoteRow { id: string; type: string; file: string; format: string; title: string; status: string; resume?: string; kind?: string; description?: string; topics?: string[]; mtime?: number }
 interface SearchItem { kind: string; id: string; title: string; also?: string; rid?: string; file?: string }
+/** GET /concepts/rows, only what library_search reads from it */
+const CheckedRows = z.object({ items: z.array(z.object({ id: z.string(), checked: z.string() })) })
 /** 본문 찾기의 맞은 줄: line은 머리말을 뺀 본문(concept_read의 body)의 줄 번호 */
 interface Hit { line: number; heading: string; text: string }
 
@@ -140,17 +143,18 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     const agent = agentOf(server.server.getClientVersion()?.name)
     // 설치판은 켤 때마다 포트 · 열쇠가 바뀐다: Claude 앱처럼 오래 떠 있는 입구도 부를 때마다 server.json을 다시 읽어 지금 서버로 (appKey.ts)
     const now = opts.baseUrl ? target : serverTarget()
-    return f0(String(url).replace(base, now.url.replace(/\/$/, '')), { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), 'x-rw-agent': agent, ...(now.key && { [KEY_HEADER]: now.key }), ...(agent === 'claude-code' && account && { 'x-rw-account': account }) } })
+    return f0(String(url).replace(base, now.url.replace(/\/$/, '')), { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), 'x-rw-agent': agent, ...(opts.outside && { [OUTSIDE_HEADER]: outsideName(server.server.getClientVersion()?.name), ...toolHeader() }), ...(now.key && { [KEY_HEADER]: now.key }), ...(agent === 'claude-code' && account && { 'x-rw-account': account }) } })
   }
   const call = async (url: string, shape: (body: never) => unknown = (b) => b): Promise<Text> => {
     const r = await get(base, f, url)
     return r.ok ? json(shape(r.body as never)) : r.error
   }
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
-    instructions: instructionsFor(plugins, { ...opts, asked: !!opts.asked, chat: !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, confirms: !!opts.chat && !opts.appChat && !opts.central && !opts.asked, taskChat: !!opts.chat, moves: !!moves, appDocs: !!opts.appChat && !opts.otherApp && !opts.screen }),
+    instructions: instructionsFor(plugins, { ...opts, asked: !!opts.asked, chat: !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, confirms: !!opts.chat && !opts.appChat && !opts.central && !opts.asked, taskChat: !!opts.chat, moves: !!moves, appDocs: !!opts.appChat && !opts.otherApp && !opts.screen, dev: !!opts.appChat }),
   })
   const { during } = opts
   if (during) Reflect.set(server, 'registerTool', (name: string, config: object, run: (...a: unknown[]) => unknown) => Reflect.apply(McpServer.prototype.registerTool, server, [name, config, (...a: unknown[]) => during(() => run(...a))]))
+  if (opts.outside) guardTools(server, () => f(base + OUTSIDE_CHECK))
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from project_list)')
   /** 기록 도구는 지식 라이브러리(개념노트 기록)도 받는다 (10/18) */
@@ -438,7 +442,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('library_search', {
     title: 'Search library',
-    description: 'Find concept notes and papers (references.bib and literature notes) in the shared library by name, alias, bib key, author, year, arXiv id or DOI. Concept notes come first. [] means nothing matches; a list that cannot be read is an error. Concept notes are also found by their text: those come with hits (body line number, the heading it falls under, the line), so you can read just that part of concept_read. A note with state "study note, not reviewed" is a draft the user is still polishing while studying: do not cite it as knowledge.',
+    description: 'Find concept notes and papers (references.bib and literature notes) in the shared library by name, alias, bib key, author, year, arXiv id or DOI. Concept notes come first. [] means nothing matches; a list that cannot be read is an error. Concept notes are also found by their text: those come with hits (body line number, the heading it falls under, the line), so you can read just that part of concept_read. checked is the user\'s review of a concept note: ok = checked by the user, changed = edited after the check, none = not checked. Use a note that is ok before one that is not, and treat the others as drafts: say so when you rely on one. A note with state "study note, not reviewed" is a draft the user is still polishing while studying: do not cite it as knowledge.',
     inputSchema: {
       query: z.string().min(1).describe('Words to find; every word must match'),
       kind: z.enum(['concept', 'paper']).optional().describe('Only concept notes or only papers'),
@@ -451,7 +455,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     const words = fold(query).split(/\s+/).filter(Boolean)
     const found = (r.body as { items: SearchItem[] }).items
       .filter((i) => { const hay = fold(`${i.id} ${i.title} ${i.also ?? ''}`); return words.every((w) => hay.includes(w)) })
-    const of = (k: string): (Partial<SearchItem> & { state?: string; hits?: Hit[] })[] => (kind && kind !== k ? [] : found.filter((i) => i.kind === k).map((i) => pick(i, ['kind', 'id', 'title', 'also'])))
+    const of = (k: string): (Partial<SearchItem> & { state?: string; checked?: string; hits?: Hit[] })[] => (kind && kind !== k ? [] : found.filter((i) => i.kind === k).map((i) => pick(i, ['kind', 'id', 'title', 'also'])))
     const concepts = of('concept')
     // 개념노트는 본문으로도 찾는다. 이름으로 찾은 노트에는 맞은 줄을 붙이고, 본문으로만 찾은 노트는 뒤에 더한다
     if (kind !== 'paper') {
@@ -461,6 +465,15 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
         const have = concepts.find((i) => i.id === b.id)
         if (have) { if (b.hits?.length) have.hits = b.hits } else concepts.push({ kind: 'concept', id: b.id, title: b.title, ...(b.studyNote && { state: STUDY_NOTE_STATE }), ...(b.hits?.length ? { hits: b.hits } : {}) })
       }
+    }
+    // The user's review of each concept note that is shown (ok · changed · none), from the index: a note nobody checked must not weigh the same as a checked one.
+    // An old .tex concept note is not in the index and gets no checked, the same as concept_read
+    const shown = concepts.slice(0, 50).flatMap((i) => (i.id ? [i.id] : []))
+    if (shown.length) {
+      const rows = await get(base, f, `/api/concepts/rows?ids=${enc(shown.join(','))}`)
+      if (!rows.ok) return rows.error
+      const checked = new Map(CheckedRows.parse(rows.body).items.map((x) => [x.id, x.checked]))
+      for (const i of concepts) { const c = i.id === undefined ? undefined : checked.get(i.id); if (c) i.checked = c }
     }
     const items = [...concepts, ...of('paper')] // 개념노트 먼저: 논문이 많아도 50개에서 밀려나지 않게
     const more = items.length > 50 ? `\n… at least ${items.length - 50} more (add words to query, or pass kind, to narrow)` : ''

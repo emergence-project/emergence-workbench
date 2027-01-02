@@ -37,7 +37,7 @@ import { registerAppVersion } from './routes/appVersion.js'
 import { registerCentralRepos } from './routes/centralRepos.js'
 import { registerCentralTidy } from './routes/centralTidy.js'
 import { registerSetup } from './routes/setup.js'
-import { noteAgentCall } from './agentSeen.js'
+import { watchAgents } from './outsideGuard.js'
 import { registerFeedback } from './routes/feedback.js'
 import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
 import { outsideApp } from './adminApp.js'
@@ -304,8 +304,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 다른 컴퓨터가 보낸 고치는 요청: 계약 번호가 다르면 읽기만 (sharedContract.ts, 11/29 결정 14)
   registerContractGuard(app)
 
-  // 에이전트 연결 확인 (계정 › 시작 준비): MCP 입구가 붙이는 머리
-  app.addHook('onRequest', (req, _reply, done) => { const a = req.headers['x-rw-agent']; if (typeof a === 'string' && a) noteAgentCall(opts.configDir, a); done() })
+  // 에이전트 연결 확인과, 사용자가 막은 앱 밖 에이전트 거절 (명세 195)
+  watchAgents(app, opts.configDir)
 
   // 맥 밖의 웹 페이지가 보낸 요청은 받지 않는다 (hostGuard.ts)
   const hosts = extraHosts()

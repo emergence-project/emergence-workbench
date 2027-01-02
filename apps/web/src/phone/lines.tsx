@@ -10,8 +10,10 @@ export function PhoneGroup({ title, act, ui, children }: { title?: ReactNode; /*
   )
 }
 
-export function PhoneLine({ icon, title, sub, time, dot, end, pale, danger, disabled, plain, ui, item, onClick }: {
+export function PhoneLine({ icon, color, title, sub, time, dot, end, pale, danger, disabled, plain, ui, item, onClick }: {
   icon?: ReactNode; title: ReactNode; sub?: ReactNode
+  /** 아이콘 자리의 색 띠 (둘러보기의 프로젝트 줄). 이 줄은 이름 하나뿐이라 48px이다 */
+  color?: string
   /** 오른쪽 끝의 때: 아래 줄이 길어도 밀려나지 않는다 (2027-01-02) */
   time?: string
   /** 제목 앞의 점: turn = 나를 기다림(주황), run = 일하는 중(파랑). 이름은 읽어 주는 글 */
@@ -26,6 +28,7 @@ export function PhoneLine({ icon, title, sub, time, dot, end, pale, danger, disa
   return (
     <button type="button" className={`ph-line${danger ? ' danger' : ''}`} data-ui={ui} data-ui-item={item} disabled={disabled} onClick={onClick}>
       {icon && <span className="ph-line-icon" aria-hidden>{icon}</span>}
+      {color && <span className="ph-line-color" style={{ background: color }} aria-hidden />}
       <span className="ph-line-text"><b>{dot && <span className={dot.kind === 'turn' ? 'turn-dot' : 'ph-run-dot'} role="img" aria-label={dot.name} />}{title}</b>{sub && <small>{sub}</small>}</span>
       {time && <span className="ph-line-time">{time}</span>}
       {end !== undefined && end !== null && end !== 0 && <span className={`ph-line-end${pale ? ' pale' : ''}`}>{end}</span>}

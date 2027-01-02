@@ -63,7 +63,7 @@ export class CentralChats extends TalkChats {
   /** 중앙에게 붙이는 메모와 의도 장부 (agentCentralReview.ts) */
   private memoText(): string { return [this.memo().text, this.ledger()].filter(Boolean).join('\n\n') }
 
-  private w(): WakeState {
+  protected w(): WakeState {
     return (this.wakeState ??= { prev: new Map(), events: new Map(), seen: new Set(), auto: false, sends: new Map(), digested: new Map() })
   }
 
@@ -141,7 +141,7 @@ export class CentralChats extends TalkChats {
   }
 
   /** 중앙에게 보낼 하위 대화 요약. 지난번에 넘긴 것과 같은 대화는 한 줄로. 세션이 새로 열리면(앱을 다시 켬 등) 모두 자세히 */
-  private digest(c: Stored): string {
+  protected digest(c: Stored): string {
     const kids = this.kidsOf(c.id), all = this.w().digested, seen = c.sessionId ? all.get(c.id) : undefined
     all.set(c.id, new Map(kids.filter((k) => !k.archived).map((k) => [k.id, kidSig(k)])))
     return `${digestOf(kids, c.held?.length, seen)}${this.feedbackLine()}${this.reviewLine()}`
@@ -171,7 +171,7 @@ export class CentralChats extends TalkChats {
   }
 
   /** 중앙을 연다 (talk · 중앙이 없을 때의 help). 12/1 전에 보관한 옛 중앙에 남은 하위 대화 · 기다리는 앱 고치기는 첫 요약에 싣고 새 중앙으로 옮긴다 */
-  private openCentral(m: ChatMessageBody, start: CentralMessageBody['start'], tail: string): Stored {
+  protected openCentral(m: ChatMessageBody, start: CentralMessageBody['start'], tail: string): Stored {
     // 화면이 보인 에이전트, 없으면 새 대화의 기본 에이전트 (명세 85)
     const agent = start?.agent ?? this.deps.settings?.().agent
     const olds = this.orphans()

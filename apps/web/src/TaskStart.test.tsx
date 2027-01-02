@@ -9,7 +9,8 @@ import { chatLink, chatProject } from './ChatQuote'
 import { qk } from './queries'
 import { hasNewAnswer } from './recordsPanelHelpers'
 import { NextStart, RecordTask } from './TaskStart'
-import { nextGoal, taskTitleOf } from './taskStartText'
+import { refsOf } from './refText'
+import { nextGoal, nextRefs, taskTitleOf } from './taskStartText'
 
 const TASK = { id: '2026-12-22-table', title: '표 정리', format: 2 } as unknown as Task
 const rec = (x: Partial<CommentEntry> = {}) => ({ id: '2026-12-15 10:00', kind: '지시', body: '표로 정리해 줘', state: '대기', answers: [], ...x }) as unknown as CommentEntry
@@ -53,6 +54,11 @@ describe('4절 다음 일 (C5)', () => {
     expect(nextGoal({ task: '하나' })).toBe('하나')
     expect(nextGoal({ task: '후보', near: 'N', gap: 'G', rests: ['C-01', 'C-02'], first: 'F' })).toBe('후보\n\n- 가까운 연구: N\n- 빈자리: G\n- 기대는 주장: C-01, C-02\n- 첫 걸음: F')
     expect(taskTitleOf(`## ${'가'.repeat(100)}\n둘째`)).toBe('가'.repeat(80))
+  })
+  it('새 작업의 참고 자료는 이 다음 일을 낸 작업의 보고서로 시작한다', () => {
+    const file = 'workbench/tasks/2026-12-22-table.md'
+    expect(nextRefs({ file })).toEqual({ list: [file], typed: '' })
+    expect(refsOf(nextRefs({ file }))).toEqual([file])
   })
 })
 

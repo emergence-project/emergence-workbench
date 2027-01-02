@@ -133,11 +133,14 @@ export function writeTarget(io: TargetIo, t0: EditTarget, text: string, baseHash
   return hashOf(text)
 }
 
-/** 에이전트의 제안을 승인한 뒤 ✓를 남긴다 (명세 156 Q10): 사용자가 읽고 승인한 글이므로 지금 본문을 오늘 확인한 것으로 적는다. 새 hash를 돌려준다 */
+/**
+ * 에이전트의 제안을 승인한 뒤 ✓를 남긴다 (명세 156 Q10): 사용자가 읽고 승인한 글이므로 지금 본문을 오늘 확인한 것으로 적는다. 새 hash를 돌려준다.
+ * 기댄 글의 기록은 그대로 둔다 (C31): 사용자가 읽은 것은 이 노트의 바뀐 문장이지 링크한 글이 아니다. 「기댄 글이 바뀜」은 노트를 다시 확인해야 사라진다
+ */
 export function keepChecked(io: TargetIo, t0: EditTarget, hash: string): string {
   if (t0.kind === 'task') return hash
   if (t0.kind === 'concept') return patchFrontmatter(io.lib, t0.id, hash, (doc, body) => setReview(doc, 'ok', body)).hash
-  writeNoteHead(io.wbOf(t0.rid), noteRow(io, t0).file, { review: 'ok' })
+  writeNoteHead(io.wbOf(t0.rid), noteRow(io, t0).file, { review: 'ok' }, undefined, 'keep')
   io.rows?.delete(t0.rid)
   return hash
 }

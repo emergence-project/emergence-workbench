@@ -466,9 +466,11 @@ await caseOf('add-refs', mail.task, async (page, ui) => {
   assert.equal(after.references.length, 2)
   assert.match(after.references[0], /^\[@doe\w+\]$/)
   assert.equal(after.references[1], '어제 회의')
-  // 문서의 저장소 경로 링크는 파일 탭으로
+  // 문서의 저장소 경로 링크: 노트는 노트 화면으로 간다 (노트 본문의 링크 · 「링크」 칸과 같은 규칙, noteLinks.ts taskLinkRoute).
+  // 노트가 아닌 파일이 파일 탭으로 가는 것은 noteLinks.test.ts가 본다
   await ui('요청').locator('a[href^="workbench/"]').click()
-  await page.waitForURL(/#\/r\/[^/]+\/(f|file)/)
+  await page.waitForURL(/#\/r\/[^/]+\/w\//)
+  await page.locator('[data-ui="노트 본문"]').first().waitFor()
 })
 
 // 작업 추가 창에서 만들면 작업과 대화가 생기고 그 작업 문서로 간다 (명세 108 C5)

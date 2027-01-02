@@ -94,16 +94,24 @@ summary: "중앙이 앱의 설정 변경을 카드로 제안하고, 사용자가
 
 ## 완료 조건
 
-- C1. 중앙이 기본 계정 변경을 제안하면 카드가 뜨고, 그때 설정은 그대로다 (시험)
-- C2. 승인하면 바뀌고 거절하면 그대로다 (시험 · 사용자 확인)
+- [x] C1. 중앙이 기본 계정 변경을 제안하면 카드가 뜨고, 그때 설정은 그대로다 (시험)
+  - 근거: #2155 · `apps/server/src/agentSettingCard.test.ts`
+- [x] C2. 승인하면 바뀌고 거절하면 그대로다 (시험 · 사용자 확인)
+  - 근거: #2155 · `apps/server/src/agentSettingCard.test.ts` · `apps/web/src/settingCard.test.ts`
   - 해 보기: 중앙에 「기본 계정을 바꾸자고 제안해 줘」라고 말하고 카드에 답한다. 설정의 값이 답과 같은지 본다 · 화면 #/settings/agents
 - C3. 카드로 바꾸는 설정 모두가 제안, 승인, 거절에서 C1 · C2와 같다 (목록을 도는 시험)
-- C4. 에이전트의 표시가 붙은 답은 거절된다. 다른 컴퓨터로 넘기는 길에서도 거절된다 (시험)
-- C5. 목록에 있는 설정을 저장하는 길은 모두 에이전트의 직접 요청을 거절한다 (목록을 도는 시험)
-- C6. 제안한 뒤 값이 바뀌었으면 저장하지 않고 카드에 바뀐 값이 보인다 (시험 · 그림)
-- C7. 돈이 들 수 있는 계정과 권한을 넓히는 값에는 위험이 따로 보인다 (시험 · 그림)
-- C8. 비밀 값은 도구의 답과 카드에 나오지 않는다 (시험)
-- C9. 설정 줄을 하나 더하고 목록에 적지 않으면 시험이 실패한다 (시험)
+- [x] C4. 에이전트의 표시가 붙은 답은 거절된다. 다른 컴퓨터로 넘기는 길에서도 거절된다 (시험)
+  - 근거: #2155 · `apps/server/src/agentSettingCard.test.ts` · `apps/server/src/chatPlace.test.ts`
+- [x] C5. 목록에 있는 설정을 저장하는 길은 모두 에이전트의 직접 요청을 거절한다 (목록을 도는 시험)
+  - 근거: #2382 · `apps/server/src/agentSettingCard.test.ts` · `packages/core/src/setting-list.test.ts`
+- [x] C6. 제안한 뒤 값이 바뀌었으면 저장하지 않고 카드에 바뀐 값이 보인다 (시험 · 그림)
+  - 근거: #2155 · `apps/web/src/settingCard.test.ts` · `scripts/shots/screens.mjs`의 agent-setting-moved
+- [x] C7. 돈이 들 수 있는 계정과 권한을 넓히는 값에는 위험이 따로 보인다 (시험 · 그림)
+  - 근거: #2155 · #2366 · #2382 · `apps/server/src/agentSettingCard.test.ts` · `packages/core/src/setting-list.test.ts` · `apps/web/src/AgentSettingCard.test.tsx` · `scripts/shots/screens.mjs`의 agent-setting-cost, agent-setting-extension, agent-setting-auto
+- [x] C8. 비밀 값은 도구의 답과 카드에 나오지 않는다 (시험)
+  - 근거: #2155 · #2382 · `packages/core/src/setting-list.test.ts` · `apps/web/src/AgentSettingCard.test.tsx` · `apps/server/src/settingsNow.test.ts`
+- [x] C9. 설정 줄을 하나 더하고 목록에 적지 않으면 시험이 실패한다 (시험)
+  - 근거: #2382 · `apps/web/src/settingCovered.test.ts`
 - C10. 소개 글, 도구 설명, 이름 사전이 화면과 맞는다 (검사 · 중앙의 검토)
 
 ## 하지 않을 것
@@ -157,7 +165,9 @@ summary: "중앙이 앱의 설정 변경을 카드로 제안하고, 사용자가
 - 나머지 설정, 빠진 설정을 찾는 시험, 저장하는 길의 거절은 그다음 PR에서 한다.
 
 고침: 2027-01-01 · 아래 넷 · PR 2의 나머지를 지금 main의 설정과 다시 견주었다. 승인한 동작과 카드의 모양은 그대로다.
-- 표를 만든 뒤에 생겼거나 표에서 빠진 값 설정도 카드로 바꾼다: 만드는 형식 넷(표 · 그림 · 문서 · 발표), 다음 행동 제안, 제안 검수와 수면시간, 잠자지 않기, 새 버전으로 바꾸는 간격, 에이전트 이어 가기. 「범위」의 「켜고 끄거나 값을 고르는 설정은 모두 카드로 바꾼다」를 따랐다.
+- 표를 만든 뒤에 생겼거나 표에서 빠진 값 설정도 카드로 바꾼다: 만드는 형식 넷(표 · 그림 · 문서 · 발표), 다음 행동 제안, 제안 검수와 수면시간, 잠자지 않기, 새 버전으로 바꾸는 간격, 업데이트 중 작업 유지. 「범위」의 「켜고 끄거나 값을 고르는 설정은 모두 카드로 바꾼다」를 따랐다.
 - 어느 컴퓨터의 값인지 이렇게 정한다. 보통은 중앙이 도는 컴퓨터의 값이다. 화면 모양, 피드백 돕기, 서버와 맞춤은 카드를 누른 컴퓨터의 값이다. 알림은 그 브라우저의 값이다. 서버가 모르는 값이면 「변경 전」은 카드를 보는 화면이 제 값으로 채운다.
 - `settings_read`는 자리별로 짧은 목록을 답하고, `find`를 주면 맞는 설정의 고를 값과 위험을 답한다. 설정이 많아 한 번에 모두 보이면 길기 때문이다.
 - 새 파일: `packages/core/src/setting-words.ts`(화면과 카드가 함께 쓰는 값의 이름), `apps/web/src/settingSource.ts`(카드의 읽기와 저장), `apps/web/src/settingCovered.test.ts`(빠진 설정을 찾는 시험).
+
+고침: 2027-01-02 · 위 2027-01-01 고침의 설정 이름 하나 · 「에이전트 이어 가기」를 「업데이트 중 작업 유지」로 적는다. 그 설정의 이름이 #2403으로 바뀌었다. 바뀔 글을 사용자에게 보이고 대화의 결정 카드로 승인받았다

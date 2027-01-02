@@ -49,7 +49,7 @@ export function movePlaces(ctx: MoveCtx, rid: string, doc: string): DocMovePlace
   const wb = place.wbOf(rid), { row } = noteBody(wb, doc)
   return { ...placesFrom(ctx, { rid, group: row.topics[0] ?? null, ...(isTaskNote(row) && { task: row.task }) }), tasks: taskPlaces(wb) }
 }
-/** 노트를 딸리게 할 수 있는 작업 (명세 156): 「읽을 글」이 있는 형식 2 작업만 */
+/** 노트를 딸리게 할 수 있는 작업 (명세 156): 「노트와 작업물」이 있는 형식 2 작업만 */
 function taskPlaces(wb: Workbench): DocMovePlaces['tasks'] {
   const mine = listNotes(wb).filter(isTaskNote)
   return listTasks(wb).filter((x) => x.v2).map((x) => ({ id: x.id, title: x.title, notes: mine.filter((n) => n.task === x.id).length, ...(x.v2?.closed && { closed: true as const }) }))

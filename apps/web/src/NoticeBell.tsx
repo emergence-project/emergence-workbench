@@ -21,6 +21,7 @@ import { go } from './router'
 import { openRecord } from './openRecord'
 import { NOTICE_ERRORS as ERRORS, readNoticeErrors } from './flash'
 import { NoticeBanners } from './NoticeBanners'
+import { useDocTurnsFailed } from './appdocs/turns'
 import { APP_SELF, FIGURES, NETWORK, PAPERS, useNoticeCounts } from './noticeCounts'
 import { openRule, ruleShown, useRuleReviews } from './ResearchTables'
 import { pendingText, restartFromNotice, usePendingRestart, useStuckUpdate, type PendingRestart } from './AppUpdate'
@@ -203,7 +204,7 @@ const clock = (iso: string) => {
  * 지금의 알림 모두. 「내 차례」의 정의는 이 목록의 답할 것 하나다 (12/22): 상단바 종의 수와 폰 「차례」 탭의 수가 둘 다 needCount(notices)이고,
  * 폰의 내 차례 화면(phone/turns.ts)은 자기 카드가 없는 답할 것을 이 목록에서 그대로 가져다 보인다
  */
-export function useNotices(): { notices: Notice[]; ready: boolean } {
+export function useNotices(): { notices: Notice[]; ready: boolean; /** 받지 못해 그 답할 것이 목록에서 빠진 출처 (「내 차례」가 이름을 알린다, phone/turns.ts) */ lost: { chats: boolean; docs: boolean } } {
   const chatQ = useChatList()
   const chats = chatQ.data?.chats
   const fbQ = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll() })
@@ -216,7 +217,7 @@ export function useNotices(): { notices: Notice[]; ready: boolean } {
   const issues = issuesQ.data
   // 배너: 큰 자료를 다 받은 뒤에 생기는 답할 것만 (실패해도 받은 것으로 본다)
   const ready = [chatQ, fbQ, turnsQ, issuesQ].every((q) => q.status !== 'pending')
-  const counts0 = useNoticeCounts()
+  const counts0 = useNoticeCounts(), docsLost = useDocTurnsFailed()
   // 검수가 올린 에이전트 제안 (12/2): 올린 것이 있을 때만 한 줄. 사용자가 받거나 거절할 것이라 답할 것
   const { raised } = usePluginFeedbackBranch()
   const counts = useMemo(() => raised > 0 ? [...counts0, { kind: 'feedback' as const, need: true, place: APP_RID, n: raised, text: t(`검수가 올린 에이전트 제안 ${raised}건`, `${plural(raised, 'agent proposal')} raised by the screening`), open: () => go({ page: 'feedback', proposals: true }) }] : counts0, [counts0, raised])
@@ -231,7 +232,9 @@ export function useNotices(): { notices: Notice[]; ready: boolean } {
   const agentSeen = useSeen()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const notices = useMemo(() => noticesOf({ chats, feedback: fb, errors: readNoticeErrors(), records, tidy, issues, counts, update: update ?? undefined, stuck, reviews, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, stuck, reviews, errorsTick, agentSeen])
-  return { notices, ready }
+  const chatsLost = chatQ.isError && !chats
+  const lost = useMemo(() => ({ chats: chatsLost, docs: docsLost }), [chatsLost, docsLost])
+  return { notices, ready, lost }
 }
 
 export const placeNameOf =(id: string, projects?: { id: string; title: string }[]) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App fixes') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('작업물 라이브러리', 'Output library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)

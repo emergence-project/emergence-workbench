@@ -53,8 +53,21 @@
 
   .sandbox-bar { font-size: var(--fs-2xs); }
 
-  /* 노트 읽기 (10/31 2단계): 폰은 읽기와 기록만이라 수정 · 컴파일 버튼과 저장 상태를 숨긴다. 코멘트 · 더 보기는 둔다 */
+  /* 노트: 폰에서는 컴파일하지 않고, LaTeX는 고치지 않는다 (10/31 2단계). Markdown 노트의 「수정」과 저장 상태는 머리줄에 선다 (2027-01-02, NoteToolbar.tsx) */
   .note-toolbar [data-ui="고치기"], .note-toolbar .nt-play, .note-toolbar .nt-state { display: none; }
+  .note-toolbar.is-writing, .note-toolbar.is-writing > .nt-row { min-height: 0; height: 0; padding-block: 0; }
+  .ph-bar-slot > .save-state { font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; }
+  .ph-bar-slot > .save-state:is(.conflict, .error) { color: var(--danger); }
+  .cn-edit-live:has(> .nk-row) .cm-content { padding-inline: var(--sp-4); }
+  .cn-picture-tools[hidden] { display: none; }
+  /* 개념노트: 편집기를 감싼 칸이 화면 안에 머물러야 글이 넘치지 않고 글쇠 줄이 보인다 */
+  .cn-editing > .cn-layout > .note-ask { flex: 1; display: flex; min-width: 0; min-height: 0; }
+  .cn-editing > .cn-layout > .note-ask > .cn-edit { min-width: 0; }
+  /* 자판 바로 위의 글쇠 줄 */
+  .nk-row { flex: none; display: flex; height: 48px; border-top: 1px solid var(--line); background: var(--bg-sunken); }
+  .nk-row > button { flex: 1; min-width: 0; height: 100%; border-radius: 0; color: var(--text); font-size: var(--fs-lg); }
+  .nk-row svg { width: 20px; height: 20px; }
+  .nk-redo { display: inline-flex; transform: scaleX(-1); }
 
   /* 공부 노트의 자리는 폰에서도 글로 보인다: 이 줄에 다른 것이 없다 */
   .note-toolbar [data-ui="공부 노트 표시"] .cn-confirm-text { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
@@ -80,6 +93,8 @@
 
   /* 대화 입력란이 쉬는 동안 (2027-01-02 사용자 승인 시안 phone-v2): ＋ · 글 · 보내기 한 줄. 아래 줄을 풀어(contents) 글 칸이 둘 사이에 선다 */
   .ac-page > .ac-chat { padding-bottom: var(--safe-b); }
+  /* 중앙 대화에는 아래 탭이 있고, 그 탭이 홈 막대의 자리를 비운다 */
+  .body:has(> .ph-tabs) .ac-page > .ac-chat { padding-bottom: 0; }
   .ac-compose > .ac-composer.resting { flex-direction: row; align-items: center; gap: 0; padding: var(--sp-1); border-radius: var(--r-pill); }
   .ac-compose > .resting > :not(.ac-input, .ac-compose-row) { display: none; }
   .ac-compose > .resting > .ac-compose-row { display: contents; }
@@ -133,8 +148,8 @@
   .ac-text > .ac-copy, .ac-me > .ac-copy { display: none; }
 }
 
-/* 폰 아래 탭 다섯: 홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부 (PhoneTabs는 폰 폭에서만 그린다). 켜진 탭은 아이콘 뒤 회색 알약 */
-.ph-tabs { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line); background: var(--bg-side);
+/* 폰 아래 탭 다섯: 홈 · 대화 · 중앙 · 둘러보기 · 관리 (PhoneTabs는 폰 폭에서만 그린다). 켜진 탭은 아이콘 뒤 회색 알약 */
+.ph-tabs { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--line); background: var(--bg-side);
   padding: 0 0 var(--safe-b); }
 .ph-tab { display: grid; justify-items: center; gap: 2px; padding: 6px 0; border: 0; background: none; color: var(--text-3); font-size: var(--fs-2xs); font-weight: var(--fw-medium); white-space: nowrap; }
 .ph-tab.on { color: var(--text); font-weight: var(--fw-strong); }
@@ -183,6 +198,21 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-line-icon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: var(--text-2); }
 .ph-line.danger .ph-line-icon { color: inherit; }
 .ph-line-icon svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* 둘러보기의 프로젝트 줄: 프로젝트 색 띠. 여섯 줄이 이어져도 길지 않게 조금 낮다 (2027-01-02) */
+.ph-line-color { flex: none; width: 4px; height: 22px; border-radius: var(--r-sm); }
+.ph-line:has(> .ph-line-color), [data-ui="둘러보기 프로젝트"] .ph-line, [data-ui="답할 것 모두"] { min-height: 48px; padding-block: var(--sp-1); }
+/* 홈의 답할 것은 제목 한 줄: 긴 물음 셋이 두 줄씩 접히면 최근 프로젝트가 첫 화면 밖으로 밀린다 */
+[data-ui="홈의 답할 것"] .ph-line-text > b { -webkit-line-clamp: 1; }
+/* 폰의 「내 차례」 (phone/PhoneTurnPage.tsx): 보기 단추 아래에 곳 고르기와 「모두 승인」, 확인할 것은 줄 끝에 「승인」 */
+.ph-turns.ph-turn-page:has(> .ph-lines) { padding-top: var(--sp-3); }
+.ph-turn-pick { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.ph-turn-pick > select { max-width: 60%; }
+.ph-turn-pick > .btn:only-child { margin-left: auto; }
+.ph-turn-page .ph-tab-row { padding-right: 14px; }
+/* 둘러보기의 라이브러리: 두 칸씩 */
+.ph-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.ph-tile { display: flex; align-items: center; gap: var(--sp-3); min-height: 48px; padding: var(--sp-1) 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-md); font-weight: var(--fw-medium); text-align: start; }
+.ph-tile:active { background: var(--bg-hover); }
 .ph-line-text { flex: 1; min-width: 0; display: grid; }
 .ph-line-text > b { font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ph-line-text > small { font-size: var(--fs-xs); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -197,6 +227,8 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-menu { margin: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-3)) 0; }
 .ph-menu .ph-line { min-height: 52px; padding-inline: var(--sp-4); }
 .ph-menu .ph-line + .ph-line { border-top-color: var(--line); }
+/* 절 목차 시트: 작은 절은 들여 쓴다 */
+.ph-toc-sub { padding-left: var(--sp-4); font-weight: var(--fw-normal); }
 
 
 /* 관리 › 피드백: 보기 단추 아래에 답할 것이나 맥과 같은 피드백 화면 */
@@ -255,6 +287,21 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-sheet-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-4); border-bottom: 1px solid var(--line); }
 .ph-sheet-head b { flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); line-height: 1.35; overflow-wrap: anywhere; }
 .ph-sheet-body { touch-action: auto; overflow-y: auto; padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-3); }
+/* 입력란의 단추가 여는 시트 (PopButton의 sheet, 2027-01-02): 메뉴의 줄을 손가락에 맞게 */
+.ph-pop { display: flex; flex-direction: column; }
+.ph-pop > button, .ph-pop .mp-cols > div > button { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 48px; padding: var(--sp-1); border-radius: var(--r-sm); font-size: var(--fs-md); text-align: start; }
+.ph-pop button:disabled { color: var(--text-3); }
+.ph-pop button.on { font-weight: var(--fw-strong); }
+.ph-pop :is(.ac-add-ico, .ac-pop-check) { width: 20px; justify-content: center; }
+.ph-pop :is(.ac-add-ico, .ac-pop-check) svg { width: 20px; height: 20px; }
+.ph-pop button.divided { margin-top: var(--sp-1); padding-top: var(--sp-2); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); }
+.ph-pop .mp-cols { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 0; }
+.ph-pop .mp-cols > div + div { padding: 0; border: 0; }
+.ph-pop .ac-pop-h { padding: 0 var(--sp-1) var(--sp-1); font-size: var(--fs-xs); color: var(--text-2); }
+.ph-pop .ph-pop-more { display: flex; align-items: center; justify-content: space-between; }
+.ph-pop .ac-pop-note { padding: var(--sp-1); font-size: var(--fs-xs); }
+.ph-pop .segmented button { min-height: 42px; padding: 0 2px; }
+.ph-pop .mp-foot { margin-top: var(--sp-3); }
 .ph-note { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); line-height: 1.55; color: var(--text); }
 .ph-ask { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--bg-sunken); font-size: var(--fs-sm); }
 .ph-pics { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
@@ -318,6 +365,9 @@ button.ph-line:active { background: var(--bg-hover); }
 select.ph-memo-project { font-size: var(--fs-md); }
 .ph-memo-text { font-size: var(--fs-md); }
 .ph-memo-save { align-self: stretch; justify-content: center; }
+/* 피드백에 붙인 그림: 긴 화면 그림도 저장 단추를 밀어내지 않게 낮춘다 */
+.ph-attached { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.ph-attached img { max-width: 60%; max-height: 160px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 /* 내 차례의 확인만 한 줄 (11/23, 12/1부터 카드 틀의 접힌 한 줄): 옅은 고리 점 · 종류 · 제목 … 승인. 폰에서는 줄 높이 42px로 누르기 쉽게 */
 .ph-confirm-row.kcard.is-line { padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--card-pad-x); background: var(--bg-side); }
 /* 많은 종류를 접은 한 줄과 펼친 목록 (phone/TurnFold.tsx, 2027-01-01): 카드 틀의 접힌 한 줄. 폰은 곳의 이름을 글 뒤에 잇는다 */

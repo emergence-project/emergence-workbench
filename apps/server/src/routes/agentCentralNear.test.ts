@@ -9,7 +9,7 @@ const TASK = { role: 'app', title: '고치기', task: 'apps/server/src/a.ts를 �
 async function open(works: { status: number; body?: unknown }, payload: Record<string, unknown> = TASK) {
   const app = Fastify(), asked: Record<string, string>[] = []
   app.get('/api/app-docs/works', async (req, reply) => { asked.push(req.query as Record<string, string>); return reply.status(works.status).send(works.body ?? {}) })
-  registerAgentCentral(app, { openOrHold: async () => ({ held: 1 }) } as never, { opts: {} } as never)
+  registerAgentCentral(app, { openOrHold: async () => ({ held: 1 }), outsideNow: () => undefined } as never, { opts: {} } as never)
   const r = await app.inject({ method: 'POST', url: '/api/agent-central/open', payload })
   await app.close()
   expect(r.statusCode, r.body).toBe(200)

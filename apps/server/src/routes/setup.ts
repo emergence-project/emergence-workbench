@@ -3,10 +3,16 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import * as O from '@rw/core/contract/outside'
 import * as C from '@rw/core/contract/setup'
 import { parseBody, replies } from '../contract.js'
-import { agentRegistered, agentSeen } from '../agentSeen.js'
+import { agentRegistered, agentSeen, outsideSeen } from '../agentSeen.js'
+import { foundBin } from '../agentKinds.js'
+import { OUTSIDE_CHECK, outsidePolicy, setOutsideOn, setOutsidePerms } from '../outsideAccess.js'
+import { noteOutside, outsideLog } from '../outsideLog.js'
+import { fromScreen } from './claudeAccounts.js'
+import { registerOutsideChats } from './outsideChats.js'
 import { appFile, appPath, homeShort, mcpCommand } from '../agentPaths.js'
 import { claudeExecutable } from '../ask.js'
 import { codexBin } from '../codexCli.js'
@@ -79,19 +85,23 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
 
   // 예제 모드는 이 컴퓨터의 에이전트 설정을 보지 않는다 (그림이 컴퓨터마다 달라지지 않게)
   /** 등록할 명령의 실행 파일: Claude Code는 PATH의 claude, Codex는 앱이 받은 것 → PATH → 맥 ChatGPT 앱 안 (codexCli.ts) */
-  const cliBin = (key: 'claude-code' | 'codex'): string | undefined => key === 'codex' ? codexBin(opts.configDir) : claudeExecutable(() => { throw new Error('PATH') }) ?? (agentInstalled('claude') ? 'claude' : undefined)
+  const cliBin = (key: Exclude<O.McpAgentKey, 'claude-desktop'>): string | undefined => key === 'antigravity' ? foundBin('agy') : key === 'grok' ? foundBin('grok') : key === 'codex' ? codexBin(opts.configDir) : claudeExecutable(() => { throw new Error('PATH') }) ?? (agentInstalled('claude') ? 'claude' : undefined)
   const agentRows = (): C.SetupView['agents'] => {
     const registered = opts.sandbox ? [] : agentRegistered()
     const seen = agentSeen(opts.configDir)
+    // 앱 밖 입구가 줄마다 적은 때가 먼저, 아직 없으면(업데이트 전) 전처럼 이름으로 적은 때
+    const row = (key: O.McpAgentKey, old?: string) => ({ key, at: seen[outsideSeen(key)] ?? (old && seen[old]) ?? null })
     const mcp = mcpCommand()
     const codex = opts.sandbox ? 'codex' : cliBin('codex')
     const codexCmd = codex && codex !== 'codex' && /[\\/]/.test(codex) ? `"${codex}"` : 'codex'
     const desktop = opts.sandbox ? [] : claudeDesktopConfigs()
     return [
-      // Claude 데스크톱 앱 (11/8 "MCP 연결은 기본 기능"): 터미널 없이 설정 파일에 한 칸. 부른 때는 Claude Code와 이름이 같아(claude-ai → claude-code) 따로 적지 않는다
-      { key: 'claude-desktop' as const, name: t('Claude 앱', 'Claude app'), command: mcp, installed: opts.sandbox || !!desktop.length, registered: desktop.some(desktopRegistered), at: null },
-      { key: 'claude-code' as const, name: 'Claude Code', command: `claude mcp add --scope user emergence-workbench -- ${mcp}`, installed: opts.sandbox || !!cliBin('claude-code'), registered: registered.includes('Claude Code'), at: seen['claude-code'] ?? null },
-      { key: 'codex' as const, name: 'Codex', command: `${codexCmd} mcp add emergence-workbench -- ${mcp}`, installed: opts.sandbox || !!codex, registered: registered.includes('Codex'), at: seen.codex ?? null },
+      // Claude 데스크톱 앱 (11/8 "MCP 연결은 기본 기능"): 터미널 없이 설정 파일에 한 칸
+      { ...row('claude-desktop'), name: t('Claude 앱', 'Claude app'), command: mcp, installed: opts.sandbox || !!desktop.length, registered: desktop.some(desktopRegistered) },
+      { ...row('claude-code', 'claude-code'), name: 'Claude Code', command: `claude mcp add --scope user emergence-workbench -- ${mcp}`, installed: opts.sandbox || !!cliBin('claude-code'), registered: registered.includes('Claude Code') },
+      { ...row('codex', 'codex'), name: 'Codex', command: `${codexCmd} mcp add emergence-workbench -- ${mcp}`, installed: opts.sandbox || !!codex, registered: registered.includes('Codex') },
+      { ...row('antigravity'), name: 'Antigravity', command: `agy mcp add emergence-workbench -- ${mcp}`, installed: opts.sandbox || !!cliBin('antigravity'), registered: registered.includes('Antigravity') },
+      { ...row('grok'), name: 'Grok', command: `grok mcp add emergence-workbench -- ${mcp}`, installed: opts.sandbox || !!cliBin('grok'), registered: registered.includes('Grok') },
     ]
   }
 
@@ -145,6 +155,12 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
     return steps.restart() ? { ...v, personal: { ...v.personal, restarting: true } } : v
   }
 
+  const outsideView = (): O.OutsideView => {
+    const p = outsidePolicy(opts.configDir), seen = agentSeen(opts.configDir)
+    const at = (c: O.OutsideCompany) => O.OutsideKey.options.flatMap((k) => (O.COMPANY_OF[k] === c ? seen[outsideSeen(k)] ?? [] : [])).sort().at(-1) ?? null
+    return { on: p.on, companies: O.OutsideCompany.options.map((key) => ({ key, at: at(key), ...p.companies[key] })) }
+  }
+
   const view = async (): Promise<C.SetupView> => {
     const cloneDir = defaultCloneDir(registry.list().map((r) => r.path))
     const remote = opts.sandbox ? registry.personalRepo ?? null : await personalRemote(opts.configDir)
@@ -163,6 +179,7 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
       projects: registry.list().length,
       personal: { remote, active },
       agents: agentRows(),
+      outside: outsideView(),
       // 예제 모드는 이 컴퓨터를 보지 않는다 (그림이 컴퓨터마다 달라지지 않게): 다 된 것으로
       install: opts.bundled ? null : { ...(opts.sandbox ? SAMPLE_INSTALL : installState()), command: `zsh ${appPath('scripts/install.sh')}` },
       elsewhere: await elsewhere(cloneDir),
@@ -176,7 +193,7 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
 
   /** 바깥 에이전트에 이 앱의 MCP 입구를 등록한다 (설정 › 에이전트 › 연결의 「연결」). 예제 모드는 이 컴퓨터를 고치지 않는다 */
   app.post<{ Params: { key: string } }>('/api/setup/agents/:key/register', replies(C.SetupView), async (req): Promise<C.SetupView> => {
-    const parsed = C.McpAgentKey.safeParse(req.params.key)
+    const parsed = O.McpAgentKey.safeParse(req.params.key)
     if (!parsed.success) throw new WorkbenchError(404, t('그런 에이전트가 없습니다', 'No such agent'))
     const key = parsed.data
     if (opts.sandbox) throw new WorkbenchError(400, t('예제 모드에서는 이 컴퓨터의 에이전트 설정을 고치지 않습니다', 'Sample mode does not change agent settings on this computer'))
@@ -186,11 +203,46 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
       for (const f of files) registerDesktop(f)
     } else {
       const bin = cliBin(key)
-      if (!bin) throw new WorkbenchError(409, t(`${HERE.ko}에 ${key === 'codex' ? 'Codex' : 'Claude Code'}가 없습니다`, `${key === 'codex' ? 'Codex' : 'Claude Code'} is not on ${HERE.en}`))
+      const name = { 'claude-code': 'Claude Code', codex: 'Codex', antigravity: 'Antigravity', grok: 'Grok' }[key]
+      if (!bin) throw new WorkbenchError(409, t(`${HERE.ko}에 없는 에이전트입니다: ${name}`, `${name} is not on ${HERE.en}`))
       await registerCli(key, bin)
     }
     return view()
   })
+
+  /** 앱 밖 에이전트의 권한과 이력 (명세 195). 화면에서 사용자만: 에이전트가 자기 권한을 넓히지 못하게 */
+  const byUser = (req: FastifyRequest): void => {
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('앱 밖 에이전트의 권한과 이력은 사용자가 설정 화면에서만 보고 바꿉니다', 'Only the user sees and changes what outside agents may do, on the settings screen'))
+  }
+  app.put('/api/setup/outside', replies(C.SetupView), async (req): Promise<C.SetupView> => {
+    byUser(req)
+    const { on } = parseBody(O.OutsideOnBody, req.body)
+    setOutsideOn(opts.configDir, on)
+    noteOutside(opts.configDir, { company: null, set: { perm: 'on', to: on } })
+    ctx.agentChats?.dropOutside()
+    return view()
+  })
+  app.put<{ Params: { company: string } }>('/api/setup/outside/:company', replies(C.SetupView), async (req): Promise<C.SetupView> => {
+    byUser(req)
+    const company = O.OutsideCompany.safeParse(req.params.company)
+    if (!company.success) throw new WorkbenchError(404, t('그런 회사가 없습니다', 'No such company'))
+    const { scope, ...flags } = parseBody(O.OutsidePermsBody, req.body)
+    setOutsidePerms(opts.configDir, company.data, { ...flags, ...(scope !== undefined && { scope }) })
+    ctx.agentChats?.dropOutside() // 끈 회사의 기다리는 말은 버린다
+    for (const perm of O.OutsidePerms.keyof().options) {
+      if (perm === 'scope') { if (scope !== undefined) noteOutside(opts.configDir, { company: company.data, set: { perm, count: scope && scope.length } }) }
+      else if (flags[perm] !== undefined) noteOutside(opts.configDir, { company: company.data, set: { perm, to: flags[perm] } })
+    }
+    return view()
+  })
+  app.get('/api/setup/outside/log', replies(O.OutsideLog), async (req): Promise<O.OutsideLog> => {
+    byUser(req)
+    const q = parseBody(O.OutsideLogQuery, req.query)
+    return outsideLog(opts.configDir, q.company, q.kind, q.offset)
+  })
+  registerOutsideChats(app, ctx)
+  /** 앱 밖 입구가 도구마다 먼저 부른다. 막힌 에이전트는 여기 오기 전에 거절된다 (outsideGuard.ts) */
+  app.get(OUTSIDE_CHECK, replies(O.OutsideAllowed), async (): Promise<O.OutsideAllowed> => ({ allowed: true }))
 
   /** 다른 컴퓨터의 프로젝트를 받아 등록한다. 받을 곳에 같은 저장소가 이미 있으면 받지 않고 등록만 */
   app.post('/api/setup/fetch', replies(C.SetupView), async (req): Promise<C.SetupView> => {

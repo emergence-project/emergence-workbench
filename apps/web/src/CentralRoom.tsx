@@ -13,6 +13,7 @@ import type { Settings } from './ChatComposer'
 import { MemberError } from './MemberError'
 import { MemberModelPick, modelLine } from './ModelPick'
 import { PopButton } from './parts/PopButton'
+import { usePhone } from './phoneLayout'
 import { isCustomAgent } from './agentKind'
 import { MemoText } from './memo'
 import { Icon } from './icons'
@@ -317,7 +318,7 @@ export function useComposerDebate(on: boolean): ComposerRoom | undefined {
 }
 
 export function useComposerRoom(on: boolean): ComposerRoom | undefined {
-  const room = useRoom()
+  const room = useRoom(), phone = usePhone()
   if (!on || !room) return undefined
   const others = room.members.filter((m) => m.agent !== room.host)
   return {
@@ -328,6 +329,8 @@ export function useComposerRoom(on: boolean): ComposerRoom | undefined {
       const r = routeOf(text, room), to = [...r.others, ...(r.host ? [room.host] : [])]
       // 한 명이고 그 이름이 칩으로 보이면 같은 말을 두 번 하지 않는다 (12/31)
       if (to.length === 1 && calls.length === 1 && calls[0] === to[0]) return null
+      // 폰: 방장에게만 가면 모델 단추의 로고가 이미 말한다. 다른 이에게 갈 때만 보인다 (2027-01-02 시안 phone-composer)
+      if (phone && !r.others.length) return null
       return <span className="room-to" data-ui="받는 이">{t('받는 이', 'To')}{r.others.map((a) => <span key={a} className="room-to-one"><Who agent={a} />{!calls.includes(a) && <CalledModel agent={a} onFail={onFail} />}</span>)}{r.host && <Who agent={room.host} host />}{r.others.length >= 2 && <span data-tip={t('서로의 답을 보지 않고 동시에 답합니다. 서로의 답을 따지게 하려면 /토론', 'They answer at once without seeing each other. To have them question each other, use /debate')}>· {t('각자 답', 'answer alone')}</span>}</span>
     },
   }

@@ -16,7 +16,7 @@ import { feedbackRests, hasPath, kindVia } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { otherRunnerOf } from './agentOthers.js'
-import { FRESH_MS, type Room } from './appMemory.js'
+import { freshOf, type Fresh, type Room } from './appMemory.js'
 import { DEFAULT_ACCOUNT, type AccountRole } from '@rw/core/contract/claudeAccounts'
 import { accountOf, roleOf, syncAccount } from './claudeAccounts.js'
 import type { AgentRunner } from './agentRun.js'
@@ -28,7 +28,7 @@ import { lastTouched } from './feedbackClaims.js'
 import { feedbackCloudTimezone } from './feedbackCloud.js'
 import { endJobs } from './agentJobs.js'
 import { interruptedCommands } from './agentInterrupted.js'
-import { relayPrompt } from './agentRelay.js'
+import { outsidePrompt, relayPrompt } from './agentRelay.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
 import { chatId, DRAFT_MS, IDLE_MS, LIVE, MAX_ITEMS, MAX_TEXT, now, RESTART_RESUMES, SAVE_RETRY_MS, type AgentChatsDeps, type Answer, type Session, type Stored } from './agentChatsStored.js'
 import { type AskEnd, type OriginAsk, settleAsks } from './agentOriginAsks.js'
@@ -147,7 +147,7 @@ export abstract class AgentChatsBase {
     else if (was) {
       // 차례를 저장하기 전에 줄 선 대화: 마지막 지시를 다음에 함께 읽는다
       const u = was === 'queued' ? [...c.items].reverse().find((it) => it.kind === 'user') : undefined
-      if (u?.kind === 'user') (c.pending ??= []).push({ prompt: u.relayed ? relayPrompt(u.text) : u.text }) // 중앙이 전한 말은 그 머리 그대로
+      if (u?.kind === 'user') (c.pending ??= []).push({ prompt: u.outside !== undefined ? outsidePrompt(u.outside, u.text) : u.relayed ? relayPrompt(u.text) : u.text }) // 중앙이 전한 말은 그 머리 그대로
       if (first) keepOpening(c, first)
       c.state = 'stopped'; c.claims = []
       // 일하던 대화만 저절로 이어 간다 (10/30). 사용자 답을 기다리던 대화는 깨우지 않는다 (11/19). 차례를 저장하기 전에 줄 선 대화는 세션이 없어도 그 지시로
@@ -271,7 +271,7 @@ export abstract class AgentChatsBase {
     if (c.items.length > MAX_ITEMS) {
       // 답 없는 피드백 · 프로젝트 제안 카드는 잘라 내지 않는다 (12/1 검토: 사용자가 답하기 전에 카드가 사라졌다). 카드는 대화마다 몇 개뿐이다(agentFeedbackCard.ts OPEN_CARDS_MAX)
       const cut = c.items.splice(0, c.items.length - MAX_ITEMS)
-      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'canon' || it.kind === 'newtask' || it.kind === 'study' || it.kind === 'env' || it.kind === 'account' || it.kind === 'guide' || it.kind === 'accept' || it.kind === 'propose' || it.kind === 'setting') && !it.answer || it.kind === 'confirm' && !it.told && confirmStarts(it.answer) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
+      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'canon' || it.kind === 'newtask' || it.kind === 'study' || it.kind === 'env' || it.kind === 'account' || it.kind === 'guide' || it.kind === 'accept' || it.kind === 'propose' || it.kind === 'outside' || it.kind === 'setting') && !it.answer || it.kind === 'confirm' && !it.told && confirmStarts(it.answer) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
         || it.kind === 'screen' && it.pages.some((p) => p.quiz && p.quiz.ok === undefined)) // 답하지 않았거나 짧은 답의 맞음 · 틀림을 정하지 않은 문제도 (명세 176)
       const gone = cut.filter((it) => !kept.includes(it)), n = c.trimmed ?? 0
       // 잘린 줄은 옆 파일에 덧붙인다 (12/26, agentChatOlder.ts). 덧붙이지 못하면 자르지 않는다: 줄을 잃지 않고, 다음에 쓸 때 다시 한다
@@ -430,9 +430,9 @@ export abstract class AgentChatsBase {
   protected holdsBack(c: Stored, typed = false): boolean { const h = this.deps.holding?.(); return !!h && (h === 'closing' || !(typed || this.unlimited(c))) }
 
   /** 지금 일하는 수와 그 가운데 막 시작한 수 (여유를 볼 때, appMemory.ts chatRoom) */
-  loadNow(): { live: number; fresh: number } {
+  loadNow(): { live: number; fresh: Fresh } {
     const live = this.counted()
-    return { live: live.length, fresh: live.filter((c) => Date.now() - (this.startedAt.get(c.id) ?? 0) < FRESH_MS).length }
+    return { live: live.length, fresh: freshOf(live.map((c) => this.startedAt.get(c.id) ?? 0)) }
   }
 
   /** 하나 더 시작할 자리가 있나, 없으면 그 까닭 */
@@ -588,14 +588,14 @@ export abstract class AgentChatsBase {
 /** app = 앱이 쓴 글 (이어 하기 버튼 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검): 작업 설명이 내 말로 세지 않는다 (agentWorkChats.ts). 서버 코드만 붙인다 */
 /** ask = 이 대화가 쓴 기록에 사용자가 단 글 (agentOriginAsks.ts): 홀로 한 차례를 갖고, 그 차례의 답이 그 기록에 달린다 */
 /** comment = 「수정 검토」의 댓글로 온 말 (12/28, noteComments.ts): 일하는 중이면 그 차례에 섞지 않고 다음 차례에 읽힌다 */
-export type SendBody = ChatMessageBody & { /** 붙인 그림을 남긴 파일 (chatUploads.ts take) */ pics?: string[];relayed?: true; typed?: true; app?: true; ask?: Omit<OriginAsk, 'prompt'>; comment?: CommentMark; /** 기록 카드에서 쓴 말 (12/28): 답이 그 기록에도 달린다. ask는 스스로 이 표시를 갖는다 */ record?: true }
+export type SendBody = ChatMessageBody & { /** 붙인 그림을 남긴 파일 (chatUploads.ts take) */ pics?: string[]; relayed?: true; /** 앱 밖 에이전트가 전한 말: 그 이름 (명세 195). relayed와 함께 */ outside?: string; typed?: true; app?: true; ask?: Omit<OriginAsk, 'prompt'>; comment?: CommentMark; /** 기록 카드에서 쓴 말 (12/28): 답이 그 기록에도 달린다. ask는 스스로 이 표시를 갖는다 */ record?: true }
 /** 「다음에 보냄」 표시를 뒤의 n개만 남긴다: 앞의 것은 이번 차례에 넘겼다. 빼기(unqueue)가 줄 선 지시를 이 표시의 순번으로 찾는다 */
 export function showQueued(c: Stored, n: number): void {
   const waits = c.items.flatMap((it) => (it.kind === 'user' && it.queued ? [it] : []))
   for (const it of waits.slice(0, waits.length - Math.max(n, 0))) delete it.queued
 }
 export const userItem = (m: SendBody, queued?: boolean, point?: string, mid?: boolean): ChatItem => ({
-  kind: 'user', at: now(), text: m.text, ...(point && { point }), ...(m.relayed && { relayed: true }),
+  kind: 'user', at: now(), text: m.text, ...(point && { point }), ...(m.relayed && { relayed: true }), ...(m.outside !== undefined && { outside: m.outside }),
   ...(m.attach?.length && { attach: m.attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }),
   ...(m.images?.length && { images: m.images.length, ...(m.images.some((i) => i.name) && { imageNames: m.images.map((i) => i.name ?? '') }), ...(m.pics && { pics: m.pics }) }),
   ...(queued && { queued: true }),

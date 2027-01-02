@@ -543,8 +543,8 @@ names:
     en: "Task note"
     kind: screen
     meaning:
-      ko: "작업에 딸리고 주제가 없는 노트. 작업 문서의 「읽을 글」에 모입니다"
-      en: "A note that belongs to a task and has no topic. They gather in the \"Reading\" of the task document"
+      ko: "작업에 딸리고 주제가 없는 노트. 작업 문서의 「노트와 작업물」에 모입니다"
+      en: "A note that belongs to a task and has no topic. They gather in the \"Notes and outputs\" of the task document"
     avoid:
       ko: []
       en: []
@@ -553,8 +553,8 @@ names:
     en: "Report note"
     kind: screen
     meaning:
-      ko: "내용 하나가 끝났을 때 에이전트가 쓰는 작업 노트(성격 「요약」). 「읽을 글」의 맨 위에 「보고」 태그로 보입니다. 「보고서」는 앱 밖으로 내보내는 파일입니다"
-      en: "A task note (kind Summary) that the agent writes when one piece of the work is finished. It shows at the top of \"Reading\" with the tag \"Report\". A report file for use outside the app is not a report note"
+      ko: "내용 하나가 끝났을 때 에이전트가 쓰는 작업 노트(성격 「요약」). 「노트와 작업물」의 맨 위에 「보고」 태그로 보입니다. 「보고서」는 앱 밖으로 내보내는 파일입니다"
+      en: "A task note (kind Summary) that the agent writes when one piece of the work is finished. It shows at the top of \"Notes and outputs\" with the tag \"Report\". A report file for use outside the app is not a report note"
     avoid:
       ko: []
       en: []

@@ -21,6 +21,7 @@ import { normalizeAgentSettings, sharedBody, sharedDiff, SYNC_KINDS, type Restar
 import { DEVICE_KEY_HEADER } from '../deviceServer.js'
 import { CHAT_TOOL_HEADER, RestartHold } from '../restartHold.js'
 import { restartLog, type RestartSource } from '../restartLog.js'
+import type { RestartDelay } from '../appVersion.js'
 import { isolationFrom, isolationHere } from '../agentIsolation.js'
 import { keeperOn, pickKeeper } from '../agentKeeper.js'
 import { ServerRefused, askServer, failedHow, pickFeedback, readServerSettings, remoteServer, serverName, splitFeedback, unreachable } from '../serverRelay.js'
@@ -273,6 +274,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if ((req as { rwCounted?: boolean }).rwCounted) { (req as { rwCounted?: boolean }).rwCounted = false; inflight = Math.max(0, inflight - 1) }
   })
 
+  /** 마지막으로 다시 시작하려 했을 때 처리 중인 요청 때문에 미뤘나 */
+  let workHeld = false
   /** 미리 빌드한 새 버전으로 다시 시작한다. 할 수 없으면 이유 */
   async function restartIfReady(source: RestartSource | 'user', force = false): Promise<{ restarting: boolean; reason?: string }> {
     const repo = opts.appRepo
@@ -280,7 +283,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     // 미룬 까닭은 서비스 로그에 남긴다 (restartLog.ts). 새 버전이 없는 것(notReady)은 미룸이 아니라 적지 않는다
     const defer = (reason: string) => { if (source !== 'user') rlog.deferred(source, reason); return { restarting: false, reason } }
     if (updating) return defer(t('업데이트 중입니다', 'Updating'))
-    if (inflight > 0 && !force) return defer(t('처리 중인 일이 있습니다', 'Work is in progress'))
+    workHeld = inflight > 0 && !force
+    if (workHeld) return defer(t('처리 중인 일이 있습니다', 'Work is in progress'))
     const busy = force ? 0 : agentsWorking()
     if (busy) return defer(t(`일하는 에이전트 대화(뒤에서 도는 계산 포함) ${busy}개가 끝나면 다시 시작합니다`, `Restarts when ${busy === 1 ? 'the running agent conversation finishes' : `the ${busy} running agent conversations finish`} (including background runs)`))
     const terminals = source === 'user' ? 0 : ctx.terminalsBusy?.() ?? 0
@@ -323,6 +327,25 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (picked === 'idle') return Infinity
     const gap = base === undefined || picked === undefined ? base : picked * 1000
     return gap && now - bootedAt < gap ? bootedAt + gap : null
+  }
+  /**
+   * 에이전트가 받는 버전 줄에 적을, 지금 다시 켜기를 미루는 까닭 (2027-01-02 피드백: 몇 시간 미뤄져도 「곧」이라고만 했다).
+   * 서비스 로그의 마지막 까닭을 읽지 않고 같은 조건을 그때그때 본다: 로그의 까닭은 다음에 다시 시작하려 할 때까지 옛것일 수 있다.
+   * 대화를 기다리는 중이면 줄이 그것을 따로 적으므로 비운다
+   */
+  ctx.restartDelays = () => {
+    const repo = opts.appRepo
+    if (!repo || hold.active) return []
+    if (!repo.steps.canRestart()) return [{ kind: 'cannot' }]
+    const delays: RestartDelay[] = []
+    const until = pressed ? null : busyGapUntil()
+    if (until !== null) delays.push(until === Infinity ? { kind: 'idle' } : { kind: 'gap', until })
+    if (!pressed && ctx.terminalsBusy?.()) delays.push({ kind: 'terminal' })
+    if (workHeld && inflight > 0) delays.push({ kind: 'work' })
+    if (delays.length) return delays
+    // 막는 조건이 없어도 창이 열려 있으면 창이 때를 정하고, 창도 없고 자동 업데이트도 꺼졌으면 다시 켤 것이 없다
+    if (ctx.clients() > 0) return [{ kind: 'window' }]
+    return syncDelayMs(ctx.registry, 'update', opts.appAutoUpdate?.everyMs) === null ? [{ kind: 'manual' }] : []
   }
   function agentsWorking(): number {
     const h = ctx.agentChats?.restartHolds() ?? { running: 0, background: 0, command: 0, tools: 0 }

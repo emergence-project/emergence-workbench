@@ -195,6 +195,21 @@ describe('노트 머리말 지키기 (10/5 검토)', () => {
     fs.rmSync(wb('notes/long-head'), { recursive: true })
     outside()
   })
+  it('에이전트 입구로는 노트의 잠금과 확인 표시를 바꾸지 못하고, 설명은 바꾼다', async () => {
+    write('notes/guarded/note.md', '# Guarded\n\nBody.\n')
+    const file = 'workbench/notes/guarded/note.md'
+    const asAgent = async (patch: object) => app.inject({ method: 'PATCH', url: `${R}/notes/head`, headers: { 'x-rw-agent': 'claude-code' }, payload: { file, patch, baseHash: await noteHash(file) } })
+    for (const patch of [{ review: 'ok' }, { locked: true }, { description: 'With a lock', locked: false }]) expect((await asAgent(patch)).statusCode, JSON.stringify(patch)).toBe(403)
+    expect(fs.existsSync(wb('notes/guarded/note.yaml'))).toBe(false)
+    expect((await asAgent({ description: 'By the agent' })).statusCode).toBe(200)
+    const after = await row('guarded') as Row & { locked?: boolean; review?: string }
+    expect(after).toMatchObject({ description: 'By the agent' }); expect(after.locked).toBeUndefined(); expect(after.review).toBeUndefined()
+    // The user's own request (no agent mark) still sets both
+    expect((await head(file, { review: 'ok', locked: true })).statusCode).toBe(200)
+    expect(await row('guarded')).toMatchObject({ review: 'ok', locked: true })
+    fs.rmSync(wb('notes/guarded'), { recursive: true })
+    outside()
+  })
 })
 
 describe('노트 읽기 캐시 (점검 10번)', () => {

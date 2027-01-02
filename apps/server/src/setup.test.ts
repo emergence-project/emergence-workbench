@@ -40,7 +40,7 @@ describe('시작 준비', () => {
   it('처음에는 커밋 이름 · 개인 저장소 · 에이전트가 비어 있다', async () => {
     const v = (await app.inject({ method: 'GET', url: '/api/setup' })).json()
     expect(v).toMatchObject({ git: { name: '', email: '' }, projects: 0, personal: { remote: null, active: false } })
-    expect(v.agents.map((a: { key: string; registered: boolean; at: string | null }) => [a.key, a.registered, a.at])).toEqual([['claude-desktop', false, null], ['claude-code', false, null], ['codex', false, null]])
+    expect(v.agents.map((a: { key: string; registered: boolean; at: string | null }) => [a.key, a.registered, a.at])).toEqual([['claude-desktop', false, null], ['claude-code', false, null], ['codex', false, null], ['antigravity', false, null], ['grok', false, null]])
     expect(v.agents[1].command).toMatch(/^claude mcp add --scope user emergence-workbench -- node .*scripts\/mcp\.mjs$/)
     // Codex가 깔린 컴퓨터에서는 찾은 경로를 따옴표로 감싸 적는다 (깔려 있지 않으면 codex)
     expect(v.agents[2].command).toMatch(/^(codex|"[^"]*codex[^"]*") mcp add emergence-workbench -- node .*scripts\/mcp\.mjs$/)
@@ -80,8 +80,11 @@ describe('시작 준비', () => {
     await app.inject({ method: 'GET', url: '/api/researches', headers: { 'x-rw-agent': 'codex' } })
     await app.inject({ method: 'GET', url: '/api/researches', headers: { 'x-rw-agent': 'claude-code' } })
     const v = (await app.inject({ method: 'GET', url: '/api/setup' })).json()
-    // Claude 앱은 Claude Code와 같은 이름(claude-ai → claude-code)으로 불러 부른 때를 따로 적지 않는다
-    expect(v.agents.filter((a: { key: string }) => a.key !== 'claude-desktop').every((a: { at: string | null }) => typeof a.at === 'string')).toBe(true)
+    const called = (v: { agents: { key: string; at: string | null }[] }) => v.agents.filter((a) => a.at).map((a) => a.key)
+    expect(called(v)).toEqual(['claude-code', 'codex'])
+    // 앱 밖 입구는 밝힌 이름을 따로 보낸다: Claude 앱 · Antigravity · Grok도 제 줄에 (명세 195 C10)
+    for (const name of ['claude-ai', 'antigravity-client', 'grok-cli']) await app.inject({ method: 'GET', url: '/api/researches', headers: { 'x-rw-agent': 'x', 'x-rw-outside': name } })
+    expect(called((await app.inject({ method: 'GET', url: '/api/setup' })).json())).toEqual(['claude-desktop', 'claude-code', 'codex', 'antigravity', 'grok'])
   })
   it.skipIf(process.platform === 'win32')('「연결」: Claude 앱 설정 파일에 이 앱의 입구를 적는다 (앱을 켠 적 없으면 알린다)', async () => {
     const env = { home: process.env.HOME, xdg: process.env.XDG_CONFIG_HOME }

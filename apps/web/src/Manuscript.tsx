@@ -18,7 +18,7 @@ import { NoteHead, NoteTitleInput, type ToolbarItem, type ToolbarSave } from './
 import { NoteScreen } from './NoteScreenFrame'
 import { latexSections, sectionAtLine } from './noteScreen'
 import { TRASH_DAYS, trashNoteWithUndo } from './noteTrash'
-import { NOT_DELETED, reloadMenuItem, useDocTools } from './docTools'
+import { NOT_DELETED, reloadMenuItem, renameMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
 import { CompileSettings, ExportLink, groupOf, savedLatexChoice } from './NoteExport'
 import { MarkdownNoteBody } from './MarkdownNote'
@@ -273,7 +273,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
         view, onView: edit.setView,
         onEdit: () => void startEdit(), editDisabled: text === null || conflict || tools.busy || !!operating?.row.locked, onDone: () => void finish(),
         onCompile: isOperatingDoc(file) ? undefined : () => void compile(), compiling: ms.compiling, compileDisabled: !info || text === null || conflict, compileTip: t(`컴파일 — ${title}`, `Compile: ${title}`), compileUi: '원고 컴파일',
-        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload, docMenu: row?.file === file ? tools.menu : operating?.menu }),
+        menu: [...partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload, docMenu: row?.file === file ? tools.menu : operating?.menu }),
+          phone && tools.doc && renameMenuItem(tools.doc.title, edit.renameSaved(tools.rename), tools.busy || tools.doc.locked)],
         anchors: info && <>
           {cs && <CompileSettings rid={rid} ms={info} control={{ open: cs, setOpen: setCs }} disabled={ms.compiling || text === null} onCompile={() => void compile()} />}
           {ex && <ExportLink rid={rid} ms={info} control={{ open: ex, setOpen: setEx }} />}
@@ -406,7 +407,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
         saveAction: edit.saveAction(reload),
         onEdit: row ? () => edit.start(row.title, false) : undefined,
         onCompile: () => void compile(), compiling: ms.compiling, compileDisabled: !info || loaded === null, compileTip: t(`컴파일 — ${info?.name ?? file}`, `Compile: ${info?.name ?? file}`), compileKey: true, compileUi: '원고 컴파일',
-        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload, beforeRemove: edit.finishForDelete }),
+        menu: [...partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload, beforeRemove: edit.finishForDelete }), phone && row?.file === file && renameMenuItem(row.title, saveTitle, false)],
         anchors: info && <>
           {cs && <CompileSettings rid={rid} ms={info} control={{ open: cs, setOpen: setCs }} disabled={ms.compiling || loaded === null} onCompile={() => void compile()} />}
           {ex && <ExportLink rid={rid} ms={info} control={{ open: ex, setOpen: setEx }} />}

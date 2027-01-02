@@ -10,7 +10,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { AskSince } from '@rw/core/contract/agentChats'
-import { cutCommand } from './agentAskFull.js'
+import { cutCommand, cutInput } from './agentAskFull.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
 
@@ -31,6 +31,8 @@ export interface AskMeta {
   plan?: true
   /** 요약에서 잘렸고 열쇠에도 없는 명령의 전문 (실행 카드, 12/23 agentAskFull.ts cutCommand): 카드의 「명령 전문 보기」가 쓴다 */
   cmd?: string
+  /** 명령이 아닌 도구(Workflow 등)의 요약에서 잘린 입력의 전문 (1/2 agentAskFull.ts cutInput) */
+  full?: string
   /** 시안 카드 (mockup_ask, agentMockupAsk.ts): 다시 부를 호출이 없고 바뀐 것도 세지 않는다 */
   mockup?: true
   base?: AskBase
@@ -49,7 +51,8 @@ export const matchOf = (tool: string, input: Record<string, unknown>): string =>
 /** 물을 때 적어 둘 것 (agentChatsRun.ts): 판정 v의 열쇠 · 이름 · 토글, 잘린 명령의 전문, 작업 폴더의 상태 */
 export function askMetaOf(match: string, v: { summary: string; key: string; label: string; turnOn?: AskMeta['turnOn'] | undefined; plan?: string | undefined }, input: Record<string, unknown>, base: AskBase | undefined): AskMeta {
   const cmd = cutCommand(v.summary, v.key, input)
-  return { match, key: v.key, label: v.label, ...(cmd && { cmd }), ...(v.turnOn && { turnOn: v.turnOn }), ...(v.plan !== undefined && { plan: true as const }), ...(base && { base }) }
+  const full = cutInput(v.summary, input)
+  return { match, key: v.key, label: v.label, ...(cmd && { cmd }), ...(full && { full }),...(v.turnOn && { turnOn: v.turnOn }), ...(v.plan !== undefined && { plan: true as const }), ...(base && { base }) }
 }
 
 const quiet = <T>(p: Promise<T>): Promise<T | undefined> => p.catch(() => undefined)

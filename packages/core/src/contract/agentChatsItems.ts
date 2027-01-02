@@ -14,6 +14,7 @@ import { StudyCard } from './studyCard.js'
 import { MovedLine } from './agentMove.js'
 import { EnvCard } from './envAsk.js'
 import { AcceptCard } from './acceptCard.js'
+import { OutsideCard } from './outsideCard.js'
 import { SettingCard } from './agentSettingCard.js'
 import { AccountCard } from './accountCard.js'
 import { ChatChecks } from './agentCi.js'
@@ -181,7 +182,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * from = 다른 대화가 전한 말 (명세 111, contract/agentTalk.ts). relayed와 함께 있다,
    * task = 이 말과 함께 맡긴 작업
    */
-  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), task: HandedTask.optional(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), /** 붙인 그림마다 그 대화에 남긴 파일 (서버 chatUploads.ts의 ref, 명세 186 PR 5). 없으면 이름만 보인다 */ pics: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional(), /** 「수정 검토」의 댓글로 온 말 (12/28) */ comment: CommentMark.optional(), /** 기록 카드에서 쓴 말 (12/28) */ record: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), task: HandedTask.optional(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), /** 붙인 그림마다 그 대화에 남긴 파일 (서버 chatUploads.ts의 ref, 명세 186 PR 5). 없으면 이름만 보인다 */ pics: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional(), /** 앱 밖 에이전트가 전한 말 (명세 195): 그 이름. relayed와 함께 있다 */ outside: z.string().optional(), /** 「수정 검토」의 댓글로 온 말 (12/28) */ comment: CommentMark.optional(), /** 기록 카드에서 쓴 말 (12/28) */ record: z.boolean().optional() }).strict(),
   z.object({ kind: z.literal('text'), at: z.string(), text: z.string(), questions: z.array(AskQuestion).min(1).max(3).optional(), nextActions: z.array(z.string().max(100)).max(3).optional(), sub: z.boolean().optional() }).strict(),
   /**
    * 에이전트가 쓴 도구 한 번. outside = 범위 밖을 읽음, sub = 서브에이전트가 씀.
@@ -256,6 +257,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
     answer: z.enum(['started', 'refused', 'withdrawn']).optional(), answeredAt: z.string().optional(), told: z.literal(true).optional(), spoke: z.literal(true).optional() }).strict(),
   /** 받기 카드 「피드백으로 받을까요?」 (12/27, contract/acceptCard.ts) */
   AcceptCard,
+  /** 앱 밖 에이전트의 말로 시작하는 일의 허락 카드 (명세 195, contract/outsideCard.ts) */
+  OutsideCard,
   /** 설정 제안 카드 「설정을 변경할까요?」 (명세 139, contract/agentSettingCard.ts) */
   SettingCard,
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */

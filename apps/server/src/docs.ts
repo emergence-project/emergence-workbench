@@ -5,7 +5,7 @@ import type { DocHeadSaved, DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc }
 import { bodyHits } from './bodyHits.js'
 import type { ConceptIndex } from './conceptIndex.js'
 import { libraryRel } from './conceptFiles.js'
-import { MEMO_SUFFIX, assertNotCopy, conceptTitleOf, isRecord, noteFile, patchFrontmatter, readConceptMd, retitleConcept, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
+import { MEMO_SUFFIX, assertNotCopy, conceptTitleOf, isRecord, noteFile, patchFrontmatter, readConceptMd, retitleConcept, reviewOf, setReview, splitFrontmatter, writeConceptBody, type LeanMark } from './conceptNotes.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { changesOf, undoOfWrites } from './fileChanges.js'
 import { listNotes, lockedTitleLinks, noteBodies, noteBody, noteLinks, notesLinkingName, writeNoteHead } from './noteList.js'
@@ -101,8 +101,8 @@ export function noteFileLocked(wb: Workbench, file: string): boolean {
 
 export interface DocHeadPatch { title?: string; summary?: string | null; locked?: boolean; review?: DocReviewChoice }
 
-/** 머리말 고치기: 보낸 칸만. baseHash는 NoteDoc.headHash */
-export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch, baseHash: string): NoteDoc {
+/** 머리말 고치기: 보낸 칸만. baseHash는 NoteDoc.headHash. marks = 프로젝트 노트를 「확인함」으로 적을 때 그 노트가 기댄 글의 해시를 주는 길 (명세 156 C30, leanSource.ts) */
+export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch, baseHash: string, marks?: (file: string) => LeanMark[]): NoteDoc {
   if (isLibrary(rid)) {
     // 사본의 이름과 「확인함」은 원래 개념노트의 것이다 (명세 175)
     if (patch.title !== undefined || patch.review === 'ok') assertNotCopy(place.lib, doc)
@@ -128,22 +128,22 @@ export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: D
     ...(patch.summary !== undefined && { description: patch.summary }),
     ...(patch.locked !== undefined && { locked: patch.locked }),
     ...(patch.review !== undefined && { review: patch.review }),
-  }, baseHash)
+  }, baseHash, patch.review === 'ok' && marks ? () => marks(row.file) : undefined)
   if (patch.title !== undefined) followNote(place.lib, { from: { kind: 'note', rid, file: row.file }, to: { kind: 'note', rid, file: next.file }, was: row.title, title: next.title })
   return readDoc(place, rid, next.file)
 }
 
 /** 프로젝트 노트의 제목 바꾸기: 그 제목으로 이은 링크도 함께 고치고(noteTitleLinks.ts), 고친 수와 되돌리기 표를 준다 */
-export function renameProjectNote(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch & { title: string }, baseHash: string): DocHeadSaved {
-  const { saved, relinked: r } = renameWithLinks(place, rid, doc, patch, baseHash)
+export function renameProjectNote(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch & { title: string }, baseHash: string, marks?: (file: string) => LeanMark[]): DocHeadSaved {
+  const { saved, relinked: r } = renameWithLinks(place, rid, doc, patch, baseHash, marks)
   return r ? { ...saved, relinked: { changed: r.changed.length, locked: r.locked, undo: r.undo } } : saved
 }
 
 /** 위와 같은 일을 하고, 링크를 고친 노트를 이름과 함께 준다 (에이전트의 note_rename, routes/agentMoves.ts). relinked가 없으면 제목이 그대로거나 되돌릴 수 없는 쓰기다 */
-export function renameWithLinks(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch & { title: string }, baseHash: string): { saved: NoteDoc; relinked?: { changed: { rid: string; doc: string; title: string }[]; locked: number; undo: string } } {
+export function renameWithLinks(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch & { title: string }, baseHash: string, marks?: (file: string) => LeanMark[]): { saved: NoteDoc; relinked?: { changed: { rid: string; doc: string; title: string }[]; locked: number; undo: string } } {
   const wb = place.wbOf(rid), { row } = mdNote(wb, doc)
   const locked = lockedTitleLinks(wb, row.file, patch.title).length
-  const { result: saved, writes } = collectWrites(() => patchDocHead(place, rid, doc, patch, baseHash)), changes = changesOf(writes)
+  const { result: saved, writes } = collectWrites(() => patchDocHead(place, rid, doc, patch, baseHash, marks)), changes = changesOf(writes)
   if (saved.title === row.title || !changes) return { saved }
   const notes = listNotes(wb).map((r) => ({ file: path.join(wb.repo, r.file), note: { rid, doc: r.file, title: r.file === saved.file ? saved.title : r.title } })), written = new Set(changes.map((c) => c.file))
   const undo = undoOfWrites(changes, { rid, doc }, saved.title, new Map(notes.map((n) => [n.file, n.note.title])))

@@ -81,11 +81,11 @@ export type Route =
   | { page: 'account'; part?: 'calendar' }
   /** 에이전트 대화 (10/21). id가 없으면 새 대화. project는 id 'repo'(저장소 쪽, 12/23)가 보일 프로젝트 */
   | { page: 'agent'; id?: string; project?: string }
-  | { page: 'turns'; /** 이 곳의 것만 (프로젝트 id · _app · _library …) */ place?: string; /** 일주일 넘은 것만 (폰의 홈, 2027-01-02) */ old?: true }
+  | { page: 'turns'; /** 이 곳의 것만 (프로젝트 id · _app · _library …) */ place?: string; /** 「일주일 넘은 것」을 펼친 채 (폰, 2027-01-02) */ old?: true; /** 「확인할 것」 보기 (폰, 2027-01-02) */ confirm?: true }
   /** 폰의 관리 (홈의 ⚙, 12/26)와 라이브러리 첫 화면 */
   | { page: 'manage' }
   | { page: 'shelves' }
-  | { page: 'memos'; /** 메모 id, 새 메모는 'new' */ id?: string; /** 달력 탭 */ calendar?: true }
+  | { page: 'memos'; /** 메모 id, 새 메모는 'new' */ id?: string; /** 달력 탭 */ calendar?: true; /** 달력에서 고른 채 여는 날 (YYYY-MM-DD, 폰의 홈에서 누른 일정) */ day?: string }
   /** 시작하기 (12/2): ① Claude 로그인 ② 폴더 고르기 ③ 질문 남기기 */
   | { page: 'start' }
   /** 옛 레일의 저장소: 설정 › 저장소로 연다 (12/23). 현황과 저장소 쪽의 「저장소에서 동기화 ›」가 아직 쓴다 */
@@ -231,10 +231,10 @@ export function parseRoute(hash: string): Route {
   // 피드백 키는 「날짜 시각 대상」이라 proposals로 시작하지 않는다
   if (parts[0] === 'feedback' && parts[1] === 'proposals') return { page: 'feedback', proposals: true, ...(parts[2] && { report: parts[2] }) }
   if (parts[0] === 'feedback') return parts[1] ? { page: 'feedback', key: parts.slice(1).join('/') } : { page: 'feedback' }
-  if (parts[0] === 'turns') { const q = new URLSearchParams(query), place = q.get('place'); return { page: 'turns', ...(place && { place }), ...(q.has('old') && { old: true as const }) } }
+  if (parts[0] === 'turns') { const q = new URLSearchParams(query), place = q.get('place'); return { page: 'turns', ...(place && { place }), ...(q.has('old') && { old: true as const }), ...(q.has('confirm') && { confirm: true as const }) } }
   if (parts[0] === 'manage') return { page: 'manage' }
   if (parts[0] === 'shelves') return { page: 'shelves' }
-  if (parts[0] === 'memos' && parts[1] === 'calendar') return { page: 'memos', calendar: true, ...(parts[2] && { id: parts[2] }) }
+  if (parts[0] === 'memos' && parts[1] === 'calendar') { const day = new URLSearchParams(query).get('day'); return { page: 'memos', calendar: true, ...(parts[2] && { id: parts[2] }), ...(day && /^\d{4}-\d\d-\d\d$/.test(day) && { day }) } }
   if (parts[0] === 'memos') return parts[1] ? { page: 'memos', id: parts[1] } : { page: 'memos' }
   if (parts[0] === 'start') return { page: 'start' }
   if (parts[0] === 'register') {
@@ -315,10 +315,13 @@ export function href(r: Route): string {
     case 'network': return `#/network${r.person ? `/${e(r.person)}` : ''}`
     case 'feedback': return r.proposals ? `#/feedback/proposals${r.report ? '/' + e(r.report) : ''}` : `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
-    case 'turns': return `#/turns${r.place ? `?place=${e(r.place)}` : r.old ? '?old=1' : ''}`
+    case 'turns': {
+      const q = [r.place && `place=${e(r.place)}`, r.old && 'old=1', r.confirm && 'confirm=1'].filter(Boolean).join('&')
+      return `#/turns${q && `?${q}`}`
+    }
     case 'manage': return '#/manage'
     case 'shelves': return '#/shelves'
-    case 'memos': return `#/memos${r.calendar ? '/calendar' : ''}${r.id ? `/${e(r.id)}` : ''}`
+    case 'memos': return `#/memos${r.calendar ? '/calendar' : ''}${r.id ? `/${e(r.id)}` : ''}${r.calendar && r.day ? `?day=${r.day}` : ''}`
     case 'start': return '#/start'
     case 'repos': return '#/settings/repos'
     case 'projects': return `#/projects${r.project ? `/${e(r.project)}${r.tid ? `/t/${e(r.tid)}` : r.view ? `/${r.view}` : ''}` : ''}`

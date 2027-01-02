@@ -2,7 +2,7 @@
  * 바깥 에이전트에 이 앱의 MCP 입구를 버튼 하나로 등록한다 (11/8 사용자 "MCP 연결은 기본 기능").
  * 터미널을 쓰지 않는 사람(설치 파일로 깐 윈도우 앱)도 설정 › 에이전트 › 연결의 「연결」 하나로 끝나게:
  * - Claude 데스크톱 앱: 설정 파일(claude_desktop_config.json)의 mcpServers에 한 칸을 더한다. 다른 칸은 그대로 둔다.
- * - Claude Code · Codex: 그 명령의 `mcp add`를 앱이 대신 부른다 (Codex는 앱이 받은 것도 쓴다: codexCli.ts).
+ * - Claude Code · Codex · Antigravity(agy) · Grok: 그 명령의 `mcp add`를 앱이 대신 부른다 (Codex는 앱이 받은 것도 쓴다: codexCli.ts).
  * 입구는 이 앱의 node와 scripts/mcp.mjs. 설치판은 켤 때마다 포트 · 열쇠가 바뀌어도 입구가 server.json을 읽어 찾는다 (appKey.ts).
  */
 import { execFile } from 'node:child_process'
@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import type { McpAgentKey } from '@rw/core/contract/outside'
 import { appFile } from './agentPaths.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
@@ -62,7 +63,7 @@ export function registerDesktop(file: string, entry = mcpEntry()): void {
 const run = promisify(execFile)
 
 /** `<명령> mcp add …`를 부른다 (Claude Code는 사용자 범위). 윈도우의 .cmd는 셸로 */
-export async function registerCli(kind: 'claude-code' | 'codex', bin: string, entry = mcpEntry()): Promise<void> {
+export async function registerCli(kind: Exclude<McpAgentKey, 'claude-desktop'>, bin: string, entry = mcpEntry()): Promise<void> {
   const args = kind === 'claude-code' ? ['mcp', 'add', '--scope', 'user', MCP_NAME, '--', entry.command, ...entry.args] : ['mcp', 'add', MCP_NAME, '--', entry.command, ...entry.args]
   const shell = /\.cmd$/i.test(bin)
   const q = (s: string) => (shell ? `"${s}"` : s)
