@@ -9,7 +9,10 @@
   /* 아주 긴 물음은 제 칸에서 구른다: 카드가 낮아도 선택지와 단추가 보인다 */
   .ac-ask-dock > .ac-question > .kcard-top { max-height: 22vh; overflow-y: auto; }
 
-  /* 대화 입력란:보이는 그림은 그대로, 단추의 칸을 44px로. 줄 높이는 음수 여백으로 지킨다 */
+  /* 긴 지시: 왼쪽 바깥의 「여기로 되돌리기」 자리를 남긴다. 말풍선이 폭을 다 써서 단추가 화면 밖에 섰다 */
+  .ac-items.ac-items > .ac-me:has(> .ac-rewind), .ac-said > .ac-me:has(> .ac-rewind) { max-width: calc(100% - 48px); }
+
+  /* 대화 입력란: 보이는 그림은 그대로, 단추의 칸을 44px로. 줄 높이는 음수 여백으로 지킨다 */
   .ac-compose-row .ac-pop-btn:not(.pill) { min-width: 44px; height: 44px; margin-block: -7px; justify-content: center; }
   .ac-compose-row .ac-pop-btn.pill { --tap: -10px 0px; }
   .ac-compose-row .ac-send { --tap: -7px; }

@@ -55,6 +55,11 @@ await test('composer-buttons-44', async () => {
   asking = false
   await page.setViewportSize({ width: 360, height: 780 })
   await open(`#/agent/${id}`)
+  // 긴 지시에서도 되돌리기가 화면 안에 있다
+  const undo = page.locator('.ac-me > .ac-rewind').first()
+  await undo.waitFor({ state: 'attached' })
+  const left = await undo.evaluate((b) => { const text = b.parentElement?.firstElementChild; if (text) text.textContent = '긴 지시 '.repeat(60); return b.getBoundingClientRect().left })
+  assert(left >= 0, `Rewind is off the screen: ${left}`)
   await page.locator('.ac-compose .ac-input textarea').first().tap()
   const buttons = page.locator('.ac-compose-row').first().locator('button').filter({ visible: true })
   await buttons.nth(1).waitFor()
