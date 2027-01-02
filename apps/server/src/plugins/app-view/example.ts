@@ -1,6 +1,6 @@
 /**
  * 예시 앱 (확장 app-view 4/4): 예시 자료만 든 임시 앱. 에이전트가 저장 · 승인 · 삭제까지 눌러 본다.
- * - 지금 도는 서버와 같은 코드를 예제 모드(RW_SANDBOX)로 한 번 더 띄운다. 자료는 그때 만든 임시 폴더에만 있고, 닫으면 함께 지운다.
+ * - 지금 도는 서버와 같은 코드를 예제 모드(RW_SANDBOX)로 한 번 더 띄운다 (켜는 법만 다르다: exampleArgs). 자료는 그때 만든 임시 폴더에만 있고, 닫으면 함께 지운다.
  * - 예제 모드만 믿지 않는다. 예제 모드에도 막지 않은 길(터미널, 폴더 고르기, 모르는 논문 주소 받기)이 있다. 그래서 맥의 격리(sandbox-exec)로 감싼다:
  *   쓰기는 임시 폴더만, 읽기는 앱의 코드와 임시 폴더만(홈 · 연구 저장소 · 앱 설정 · 열쇠는 닫는다), 나가는 연결은 없고, 띄우는 프로그램은 node와 git뿐이다.
  * - 도는 앱의 열쇠도, 환경 변수도 물려주지 않는다. 그래서 진짜 앱에 닿지 못한다.
@@ -11,6 +11,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { ownChild, stopChildSurely } from '../../childStop.js'
 import { gitHere } from '../../gitBox.js'
 import { t } from '../../i18n.js'
@@ -22,6 +23,8 @@ import type { Door } from './door.js'
 const START_MS = 30_000
 /** 지금 도는 앱의 뿌리 폴더: server.ts와 같이 서버 파일에서 세 층 위 (소스는 apps/server/src, 묶음은 apps/server/dist) */
 export const runningRoot = (script = process.argv[1]): string => path.resolve(path.dirname(script ?? ''), '../../..')
+/** 서버를 켜는 node의 인자. 도는 앱처럼 tsx로 켜지 않는다: tsx가 띄우는 esbuild를 격리가 막는다 (exampleLoader.mjs) */
+export const exampleArgs = (root: string): string[] => ['--import', pathToFileURL(path.join(root, 'apps/server/src/plugins/app-view/exampleLoader.mjs')).href, path.join(root, 'apps/server/src/server.ts')]
 const q= (p: string) => `"${p.replace(/[\\"]/g, '\\$&')}"`
 const real = (p: string) => fs.realpathSync(p)
 
@@ -58,7 +61,7 @@ const freePort = () => new Promise<number>((ok, no) => {
 
 export interface ExampleOptions {
   root: string; configDir: string
-  /** 지금 도는 서버를 띄운 그대로: node 뒤의 인자 */
+  /** node 뒤의 인자. 시험만 바꾼다 */
   args?: readonly string[]
   /** 시험이 이미 격리 안에서 돌 때만 false (격리는 겹쳐 걸 수 없다) */
   wall?: boolean
@@ -75,7 +78,7 @@ export async function openExample(o: ExampleOptions): Promise<Door> {
   try {
     for (const d of ['home', 'tmp']) fs.mkdirSync(path.join(dir, d))
     const port = await freePort(), node = real(process.execPath), git = gitHere(), root = real(o.root)
-    const args = [node, ...(o.args ?? [...process.execArgv, ...process.argv.slice(1, 2)])]
+    const args = [node, ...(o.args ?? exampleArgs(root))]
     const [file, ...rest] = wall ? ['/usr/bin/sandbox-exec', '-p', exampleProfile({ root, dir, port, node, git, configDir: o.configDir }), ...args] : args
     let said = ''
     const proc = ownChild(spawn(file!, rest, { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], env: exampleEnv({ dir, port, node, git: git.git }) }))
