@@ -103,6 +103,7 @@ const ACTS: Names = {
   chat_priority: ['대화 순서 바꾸기', 'Reorder conversations'],
   chat_review: ['PR 검토 맡기기', 'Start PR review'],
   chat_send: ['대화에 전하기', 'Send to conversation'],
+  central_say: ['중앙에 말하기', 'Speak to Central'],
   chat_title: ['대화 이름 짓기', 'Name conversation'],
   chat_unarchive: ['대화 보관 풀기', 'Unarchive conversation'],
   task_checkpoint: ['작업 진행 적기', 'Note task progress'],

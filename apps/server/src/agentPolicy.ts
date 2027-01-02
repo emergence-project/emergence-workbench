@@ -28,7 +28,7 @@ import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js
 import { exists, isInside } from './fsutil.js'
 import { mergeAsk, riskCard, type CheckedRisk } from './highRisk.js'
 import { t } from './i18n.js'
-import { isResearchWrite } from './mcpToolKinds.js'
+import { isResearchWrite, mcpToolKinds } from './mcpToolKinds.js'
 import { judgeOutside } from './outsideStop.js'
 import { PLAN_NOT_SHOWN, PLAN_TOOL } from './planNotice.js'
 import { closeVerdict, PR_CLOSE, type CloseFacts } from './prClose.js'
@@ -374,7 +374,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
   }
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
   if (tool === `${MCP}${DOC_RETRY}` && ctx.rid !== CENTRAL_RID) return notDocRetry()
-  const held = ctx.rid === CENTRAL_RID ? judgeOutside(!!ctx.outside?.(), tool, input) : undefined; if (held) return held // 앱 밖 에이전트의 말이 온 뒤 (명세 195)
+  const held = ctx.rid === CENTRAL_RID ? judgeOutside(!!ctx.outside?.(), tool, input, (n) => mcpToolKinds().get(n) === 'read') : undefined; if (held) return held // 앱 밖 에이전트의 말이 온 뒤 (명세 195)
   if (tool === `${MCP}${PR_CLOSE}` || tool === `${MCP}${PR_COMMENT}`) return judgePr(ctx, tool.slice(MCP.length)) // 중앙 대화의 PR 닫기와 댓글. 프로젝트 대화는 PR을 받지 못해 막힌다
   const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)
   if (ctx.rid === CENTRAL_RID) { const v = centralBoxed(ctx, tool, input) ?? judgeCentral(ctx, tool, input); if (v) return v }

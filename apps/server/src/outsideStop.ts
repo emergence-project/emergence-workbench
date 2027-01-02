@@ -5,7 +5,6 @@
  */
 import { stateOnlyCommand } from '@rw/core'
 import { t } from './i18n.js'
-import { mcpToolKinds } from './mcpToolKinds.js'
 
 /** 카드만 여는 중앙의 도구. 사용자가 답해야 비로소 바뀐다. changes_since는 읽은 때만 적는다 */
 export const CARD_TOOLS: readonly string[] = ['feedback_add', 'feedback_revise', 'project_propose', 'project_send', 'setting_propose', 'env_request', 'account_propose', 'review_propose', 'guide_propose', 'changes_since']
@@ -20,12 +19,12 @@ export const stopped = () => ({
 })
 
 const APP_TOOL = 'mcp__workbench__'
-/** 중앙이 지금 이 도구를 못 쓰면 그 거절. undefined = 보통 판정으로 */
-export function judgeOutside(active: boolean, tool: string, input: Record<string, unknown>): { kind: 'deny'; reason: string; message: string } | undefined {
+/** 중앙이 지금 이 도구를 못 쓰면 그 거절. undefined = 보통 판정으로. reads = 읽기만 하는 앱 도구인가 (mcpToolKinds.ts, 불러오면 서로 물려서 받는다) */
+export function judgeOutside(active: boolean, tool: string, input: Record<string, unknown>, reads: (name: string) => boolean): { kind: 'deny'; reason: string; message: string } | undefined {
   if (!active) return undefined
   if (tool === 'Bash') return typeof input.command === 'string' && stateOnlyCommand(input.command) !== 'no' ? undefined : { kind: 'deny', ...stopped() }
   if (!tool.startsWith('mcp__')) return undefined
   const name = tool.startsWith(APP_TOOL) ? tool.slice(APP_TOOL.length) : ''
   // 앱이 모르는 바깥 연결은 읽는지 고치는지 알 수 없다
-  return name && (CARD_TOOLS.includes(name) || CARDED.includes(name) || mcpToolKinds().get(name) === 'read') ? undefined : { kind: 'deny', ...stopped() }
+  return name && (CARD_TOOLS.includes(name) || CARDED.includes(name) || reads(name)) ? undefined : { kind: 'deny', ...stopped() }
 }
