@@ -1,6 +1,6 @@
 // 작업 문서(형식 2)의 「링크」 칸 (12/28 사용자 승인 시안): 노트와 같은 부품(LinkPane.tsx) · 같은 묶음 · 같은 상태 표시. 저장하지 않고 작업 파일과 노트의 출처 링크에서 센다
 import { useQuery } from '@tanstack/react-query'
-import { appLinkTarget, markdownHrefs, pathLinkTarget, type NoteLinkTarget } from '@rw/core'
+import { markdownHrefs, pathLinkTarget, type NoteLinkTarget } from '@rw/core'
 import type { ClaimNotes } from '@rw/core/contract/claimNotes'
 import type { TaskV2 } from '@rw/core/contract/tasks'
 import { ChatStateMark, stateName, useChatList } from './AgentChatParts'
@@ -8,6 +8,7 @@ import { shownState } from './agentSeen'
 import { notesApi, type Task } from './api'
 import { t as tr } from './i18n'
 import type { LinkPaneProps, NoteLink } from './LinkPane'
+import { taskLinkTarget } from './noteLinks'
 import { projectNoteLink, taskLink } from './noteLinkState'
 import { LinkChip } from './parts/LinkChip'
 import { qk } from './queries'
@@ -31,10 +32,7 @@ export function taskRefs(rid: string, task: Pick<Task, 'id' | 'file'>, text: str
     if (at?.kind === 'task' && at.rid === rid && at.task !== task.id) found.tasks.add(at.task)
   }
   const top = (path: string) => pathLinkTarget(rid, '', path, notes)
-  for (const to of markdownHrefs(text)) {
-    const at = appLinkTarget(to) ?? pathLinkTarget(rid, task.file, to, notes)
-    add(at?.kind === 'file' ? top(to) : at)
-  }
+  for (const to of markdownHrefs(text)) add(taskLinkTarget(rid, task.file, to, notes))
   for (const [path] of text.matchAll(BARE)) if (!path.startsWith('.') && !path.startsWith('//')) add(top(path))
   return { notes: [...found.notes], tasks: [...found.tasks] }
 }

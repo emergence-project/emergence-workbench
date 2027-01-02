@@ -9,6 +9,7 @@ import { askConfirm } from './askText'
 import type { FlashAction } from './flash'
 import { josa, t as tr } from './i18n'
 import { useNoteSections } from './MarkdownNote'
+import { useNoteFiles } from './noteLinks'
 import { followLink, followPath } from './noteReading'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { openRecord } from './openRecord'
@@ -44,6 +45,12 @@ import { shortStamp } from './taskView'
 import { ZoneEdit, ZoneEditor, ZoneSuggestions } from './TaskZone'
 import { useVerdict } from './useVerdict'
 
+/** 주장 · 실행 줄로 내려간다. 보이는 칸보다 긴 것은 가운데가 아니라 머리부터 보이게 한다: 폰에서는 주장 카드가 화면보다 길어, 가운데에 맞추면 머리와 판단 단추가 위로 잘린다 */
+function reveal(box: HTMLElement | null, selector: string) {
+  const el = box?.querySelector(selector)
+  if (box && el) el.scrollIntoView({ block: el.getBoundingClientRect().height > box.clientHeight ? 'start' : 'center' })
+}
+
 /**
  * 형식 2 작업의 문서 (명세 107, 설계는 명세 102 절 2): 파일 하나가 보고서다.
  * 다섯 절과 주장의 문장을 사용자가 여기서 고친다 (TaskZone.tsx, 명세 156 PR 5). 사용자가 쓴 문단은 에이전트의 보고가 바꾸지 못하고 그 절 아래의 제안으로 남는다. 2절의 주장마다 사용자가 판정한다.
@@ -66,6 +73,8 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   // 작업물의 폴더 경로로 적힌 것도 같은 작업물이다
   const outputs = [...new Set([...t.outputs, ...attempts.flatMap((a) => a.end?.outputs ?? [])].map((x) => /^(?:\.\/)?workbench\/outputs\/([^/]+)/.exec(x)?.[1] ?? x))].map((id) => ({ id, row: allOutputs?.find((o) => o.id === id) }))
   const canon = useTaskNotes(rid, t.id).reports.some(isCanonReport)
+  // 글 속 링크를 누르면 갈 곳을 풀 때 쓴다 (followPath)
+  const noteFiles = useNoteFiles(rid)
   const apply = useApplyTask(rid)
   const [run, setRun] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -85,7 +94,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
     const toClaim = () => {
       const r = parseRoute(location.hash)
       const id = r.page === 'task' && r.task === t.id ? r.claim : undefined
-      if (id) requestAnimationFrame(() => scroller.current?.querySelector(`[data-claim="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }))
+      if (id) requestAnimationFrame(() => reveal(scroller.current, `[data-claim="${CSS.escape(id)}"]`))
     }
     toClaim()
     window.addEventListener('hashchange', toClaim)
@@ -110,7 +119,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
     setBusy(true)
     try { void apply(await call()); onSaved(done, more) } catch (e) { await failed(e) } finally { setBusy(false) }
   }
-  const to = (selector: string) => scroller.current?.querySelector(selector)?.scrollIntoView({ block: 'center' })
+  const to = (selector: string) => reveal(scroller.current, selector)
   const showRun = (id: string) => { setRun(id); to(`[data-ui="실행 줄"][data-ui-item="${CSS.escape(id)}"]`) }
   const showClaim = (id: string) => to(`[data-claim="${CSS.escape(id)}"]`)
 
@@ -198,7 +207,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
           {checking && !marks && <span className="muted" role="status">{tr('근거를 확인하는 중…', 'Checking the evidence…')}</span>}
         </TaskHead>
         {/* 본문 틀은 노트 화면과 같다 (명세 107 H7) */}
-        <div className="scroll" ref={scroller} onClick={(e) => { if (!followPath(rid, e)) followLink(rid, e) }}>
+        <div className="scroll" ref={scroller} onClick={(e) => { if (!followPath(rid, t.file, noteFiles, e)) followLink(rid, e) }}>
           <div className="page-body cn-body td-body">
             <header className="td-top" data-ui="작업 머리">
               <TextButton muted type="button" data-ui="작업 목록으로" onClick={() => go({ page: 'tasks', rid })}>← {tr('작업', 'Tasks')}</TextButton>

@@ -20,7 +20,7 @@ import { HomeTurnLine } from './HomeTurn'
 import { PhoneLine } from './lines'
 import { PhoneTurns, TurnSheet } from './PhoneTurns'
 import { goTurn } from './TurnFold'
-import { asksFirst, emptyTurns, failedIn, homeTurns, isConfirm, researchTurns, stoppedChats, turnPlace, turnPlaces, turnSum, turnTime, useTurns, type TurnItem } from './turns'
+import { asksFirst, emptyTurns, failedIn, homeTurns, isConfirm, judgedInDoc, researchTurns, stoppedChats, turnPlace, turnPlaces, turnSum, turnTime, useTurns, type TurnItem } from './turns'
 
 type Turns = Extract<Route, { page: 'turns' }>
 type TaskTurn = Extract<TurnItem, { kind: 'task' }>
@@ -38,8 +38,8 @@ function useTurnList(onSaved: (m: string) => void) {
   const x = open ? items.find((i) => i.key === open) : undefined
   return {
     items, loading, projects,
-    // 대화와 수로만 아는 것(수정 검토 · 흐름)은 시트가 없어 그 화면으로 간다
-    show: (i: TurnItem) => (i.kind === 'notice' || i.kind === 'edits' || i.kind === 'flow' ? goTurn(i) : setOpen(i.key)),
+    // 대화와 수로만 아는 것(수정 검토 · 흐름)은 시트가 없어 그 화면으로 간다. 형식 2 작업은 작업 문서에서 판정한다
+    show: (i: TurnItem) => (i.kind === 'notice' || i.kind === 'edits' || i.kind === 'flow' || judgedInDoc(i) ? goTurn(i) : setOpen(i.key)),
     sheet: x && <TurnSheet x={x} onClose={() => setOpen(null)} onSaved={onSaved} />,
     alert: failed.length > 0 && <Banner danger>{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</Banner>,
   }

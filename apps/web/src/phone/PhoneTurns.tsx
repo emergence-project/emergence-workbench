@@ -27,7 +27,7 @@ import { opens } from './opens'
 import { Sheet } from './Sheet'
 import { ChatTurnCard, RecordTurnReply, whereLabel, WhereTo } from './TurnReply'
 import { FoldLine, goTurn, Project } from './TurnFold'
-import { asksFirst, emptyTurns, failedIn, feedbackTurns, foldTurns, inOrder, isConfirm, turnPlace, turnPlaces, turnSum, useTurns, type TurnFold, type TurnItem } from './turns'
+import { asksFirst, emptyTurns, failedIn, feedbackTurns, foldTurns, inOrder, isConfirm, judgedInDoc, turnPlace, turnPlaces, turnSum, useTurns, type TurnFold, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
 import { Select } from '../parts/Select'
 import { Tag } from '../parts/Tag'
@@ -71,7 +71,7 @@ export function PhoneTurns({ scope, place: wanted, onSaved }: { scope?: 'feedbac
   // 폰은 허락 카드가 열린 대화부터 (2027-01-02). 맥의 차례는 그대로다
   const cards = phone ? asksFirst(inOrder(items)) : inOrder(items)
   // 누르면 폰은 시트, 맥은 그 자리 (2027-01-01). 글이 필요한 답의 단추(ask)는 맥에서도 시트에서 적는다
-  const show = (x: TurnItem, ask = false) => { if (!ask && (!phone || x.kind === 'notice')) return goTurn(x); setAsking(ask); setOpen(x.key) }
+  const show = (x: TurnItem, ask = false) => { if (!ask && (!phone || x.kind === 'notice' || judgedInDoc(x))) return goTurn(x); setAsking(ask); setOpen(x.key) }
   const card = (x: TurnItem) => x.kind === 'notice' ? <NoticeCard key={x.key} notice={x.notice} projects={projects} /> : <TurnCard key={x.key} x={x} onOpen={(ask) => show(x, ask)} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />
   const row = (x: TurnItem | TurnFold) => x.kind === 'fold' ? <FoldLine key={x.key} fold={x} onPick={show} /> : card(x)
   const alerts = <>
@@ -161,7 +161,8 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     // 판단 카드의 행동 쌍 「의견 보내기 · 승인」 (12/1 사용자 답): 시트의 지시 카드와 같은 판단 보내기(sendJudgment). 카드를 누르면 지금처럼 시트에서 보고서를 읽는다
     const { rid, task } = x
     const judge = (verdict: 'approve' | 'send-back', note?: string) => act(() => sendJudgment(rid, task, verdict, note === undefined ? {} : { note }, onSaved, () => client.invalidateQueries({ queryKey: qk.tasks(rid) })))
-    buttons = sendBack
+    // 형식 2 작업에는 이 단추가 없다: 판정은 주장마다 작업 문서에서 하고, 카드를 누르면 그 첫 주장으로 간다
+    buttons = judgedInDoc(x) ? null : sendBack
       ? <SendBackRow onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); judge('send-back', note) }} />
       : <>
         <Button data-ui="수정 요청" disabled={busy} onClick={() => setSendBack(true)}>{t('의견 보내기', 'Send comment')}</Button>

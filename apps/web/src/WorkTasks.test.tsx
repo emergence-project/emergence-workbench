@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Task } from './api/tasks'
+import { v2Task } from './taskListFixture'
 import { proposalDraft, TaskCard } from './WorkTasks'
 
 const task = (id: string): Task => ({
@@ -24,6 +25,14 @@ describe('기록 화면의 판단 카드', () => {
     const html = render(null)
     for (const c of ['tk-title', 'tk-wait', 'tk-mid', 'tk-topic', 'tk-act res']) expect(html).toContain(`class="${c}"`)
     expect(html).not.toContain('tk-q')
+  })
+
+  it('형식 2 작업은 펼치지 않는다: 옛 칸과 옛 판단 단추 없이 줄만 있고, 줄은 작업 문서로 가는 단추다 (2027-01-02)', () => {
+    const sections = { plan: '', summary: '열두 개까지 모두 칠했다.', process: '', issues: '', opinion: '' }
+    const base = v2Task('n', { top: 'judge', reasons: [{ kind: 'judge', count: 1, claims: ['C-01'] }] }, 0, { state: 'result' })
+    const html = renderToStaticMarkup(<TaskCard rid="r" task={{ ...base, v2: { ...base.v2!, sections } }} open onToggle={() => undefined} onSaved={() => undefined} reload={() => undefined} onEditProposal={() => undefined} />)
+    expect(html).toContain('열두 개까지 모두 칠했다.')
+    for (const gone of ['tk-open', 'aria-expanded', 'data-ui="승인"', 'data-ui="보고서 열기"', '결론 없음', '아직 없음']) expect(html, gone).not.toContain(gone)
   })
 
   it('펼친 것이 없으면 카드는 모두 접는다', () => {

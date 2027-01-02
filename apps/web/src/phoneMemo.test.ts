@@ -83,10 +83,15 @@ describe('앱의 일은 폰의 앞자리에 오지 않는다 (12/26 「앱을 �
     expect(emptyTurns('feedback')).toContain('피드백의 답, 에이전트 제안')
     expect(emptyTurns('feedback')).not.toMatch(/작업의 결과|수정 검토/)
     expect(emptyTurns(undefined)).toMatch(/피드백의 답.*작업의 결과/)
-    const failed = { research: ['기록'], feedback: ['피드백'] }
+    const failed = { research: ['기록'], feedback: ['피드백'], docs: [] }
     expect(failedIn(failed, 'research')).toEqual(['기록'])
     expect(failedIn(failed, 'feedback')).toEqual(['피드백'])
     expect(failedIn(failed, undefined)).toEqual(['피드백', '기록'])
+    // 알림 종에서 오는 줄의 출처 (2027-01-02): 대화는 두 범위에 다 오므로 모두 모은 목록에서는 한 번만, 앱 문서는 모두 모은 목록에만
+    const lost = { research: ['기록', '대화'], feedback: ['대화'], docs: ['앱 문서'] }
+    expect(failedIn(lost, 'research')).toEqual(['기록', '대화'])
+    expect(failedIn(lost, 'feedback')).toEqual(['대화'])
+    expect(failedIn(lost, undefined)).toEqual(['대화', '기록', '앱 문서'])
   })
   it('에이전트 탭은 답을 기다림 · 일하는 중 · 최근으로 묶고 앱 고치기 · 중앙 · 보관한 대화를 뺀다', () => {
     const c = (id: string, state: string, more: object = {}) => ({ id, title: id, rid: 'p1', state, archived: false, updated: `2026-12-26T0${id.length}:00:00Z`, ...more }) as ChatRow
