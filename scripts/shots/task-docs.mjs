@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { startGit } from './seed-git.mjs'
 import { seedTaskFlow } from './task-flow.mjs'
 
 const WHO = { GIT_AUTHOR_NAME: 'Ada E. Example', GIT_AUTHOR_EMAIL: 'sample@example.org', GIT_COMMITTER_NAME: 'Ada E. Example', GIT_COMMITTER_EMAIL: 'sample@example.org' }
@@ -65,7 +66,7 @@ export async function seedTaskDocs(base, rid, repo) {
   const plan = (goal, ...end) => ({ goal, endCondition: end, plan: '작은 그래프부터 세고, 예외가 나오면 손으로 확인한다.' })
   const confirm = async (id) => call('PUT', `${R}/tasks/${id}/plan`, { baseHash: await hash(id) })
 
-  if (!fs.existsSync(path.join(repo, '.git'))) git('init', '-q', '-b', 'main')
+  startGit(repo)
   const yaml = path.join(repo, 'workbench/research.yaml')
   if (!/^task-format:/m.test(fs.readFileSync(yaml, 'utf8'))) fs.appendFileSync(yaml, '\ntask-format: 2\n')
   commit('작업 형식 2로 쓰기를 켬')
