@@ -21,6 +21,7 @@ import { describePr, dropTaken, openPrs, openTaken, readyToMerge, takenRecord, w
 import { liftWork, takeBack, type LiftAsk, type Lifted } from './appLift.js'
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
 import { syncClone, type Synced } from './appInstall.js'
+import { draftOf, type DraftState } from './appSubmitDraft.js'
 import { missingText } from './appSubmitText.js'
 import { missingGuarded } from './appSyncMerge.js'
 import { markPushed, markTheirs, pushWork, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
@@ -44,7 +45,7 @@ export { checkNotes, localChecks, LOCAL_CHECKS, type CheckRun, type LocalCheck }
 
 /** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 살펴볼 소개 절) */
 /** kept = 이미 있던 PR에 올렸지만 제목과 설명은 그대로 둔 까닭 (바꾸지 못함 · 다른 이가 연 PR) */
-export interface AppPr { number: number; url: string; created: boolean; notes?: string[]; kept?: string }
+export interface AppPr extends DraftState { number: number; url: string; created: boolean; notes?: string[]; kept?: string }
 export interface AppCheck { name: string; state: string; link?: string }
 /** conflict = PR이 main과 부딪혀 시험 CI(pull_request)가 시작하지 않았다 (12/25) */
 export interface AppChecks { pr?: number; checks: AppCheck[]; done: boolean; ok: boolean; log?: string; conflict?: true }
@@ -83,7 +84,7 @@ export interface AppWork {
    */
   tidy?(dir: string, branch: string, still?: () => boolean): Promise<boolean>
   /** 바뀐 것을 모두 커밋해 브랜치를 올리고, PR이 없으면 연다 */
-  submit(dir: string, branch: string, o: { title: string; body: string; /** 격리 밖에서 도는 대화(Codex · Gemini): 올리기 전 검사를 앱이 돌린다 */ unboxed?: boolean }): Promise<AppPr>
+  submit(dir: string, branch: string, o: { title: string; body: string; /** 초안으로 열거나 바꾼다 (appSubmitDraft.ts) */ draft?: boolean; /** 격리 밖에서 도는 대화(Codex · Gemini): 올리기 전 검사를 앱이 돌린다 */ unboxed?: boolean }): Promise<AppPr>
   /** 하던 것을 모두 올려 초안 PR에 정리한 글을 적는다 · 클라우드가 더한 커밋을 받는다 (명세 167, appLift.ts) */
   lift?(dir: string, branch: string, o: LiftAsk): Promise<Lifted>
   takeBack?(dir: string, branch: string): Promise<void>
@@ -413,11 +414,13 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       await markPushed(dir, branch)
       const had = await prOf(dir, branch)
       const pr = had ?? await (async () => {
-        await ghRun(at(dir), ['pr', 'create', '--base', 'main', '--head', branch, '--title', o.title, '--body', o.body])
+        await ghRun(at(dir), ['pr', 'create', ...(o.draft ? ['--draft'] : []), '--base', 'main', '--head', branch, '--title', o.title, '--body', o.body])
         const made = await prOf(dir, branch)
         if (!made) throw new WorkbenchError(500, t('PR을 열었는지 확인하지 못했습니다', 'Could not confirm the PR was opened'))
         return made
       })()
+      // 제목과 설명보다 먼저: 그것을 바꾸다 실패해도 초안으로는 두게
+      const draft: DraftState = had || o.draft ? await draftOf(ghRun, at(dir), dir, pr.number, !!o.draft) : {}
       // 이미 있는 PR에 다시 올리면 제목과 설명도 새 글로 바꾼다 (12/25 피드백 「app_submit」: 전에는 pr create에만 넘겨, 다시 불러도 처음 글이 남았는데 답은 「Updated PR」이었다).
       // 앱이 열었거나 이어받은 PR(명세)은 describePr가 명세 줄을 붙여 바꾸고, 초안을 여는 사이 다른 이가 연 PR(theirs)은 바꾸지 않는다. 바꾸지 못하면 답에 그렇다고 적는다
       let kept: string | undefined
@@ -446,7 +449,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         await git(dir, ['push', 'origin', `HEAD:refs/heads/${branch}`])
         await markPushed(dir, branch)
       }
-      return { ...pr, created: !had, ...(notes.length && { notes }), ...(kept && { kept }) }
+      return { ...pr, created: !had, ...draft, ...(notes.length && { notes }), ...(kept && { kept }) }
     },
     lift: (dir, branch, o) => liftWork({ gh: ghRun, at: at(dir), prOf: () => prOf(dir, branch) }, dir, branch, o),
     takeBack,

@@ -309,6 +309,48 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     expect(g(origin, 'show', `${tip(c.branch)}:a.md`)).toBe('c')
   })
 
+  // 1/2 피드백 「app_submit」: 사용자가 초안으로 올리라고 해도 일반 PR로만 열렸다
+  it('draft면 새 PR을 초안으로 열고, 그 초안은 합치지 않는다. draft 없이 다시 올려도 초안을 풀지 않는다', async () => {
+    const c = await w.prepare('2026-12-24-dddddddd')
+    put(c.dir, 'a.md', 'a\n')
+    expect(await w.submit(c.dir, c.branch, { title: '초안', body: '', draft: true })).toMatchObject({ number: 11, created: true, draft: 'hold' })
+    expect(prs[0]!.draft).toBe(true)
+    await expect(w.merge(c.dir, c.branch)).rejects.toThrow(/초안 PR이라 합치지 않았습니다/)
+    put(c.dir, 'a.md', 'b\n')
+    expect(await w.submit(c.dir, c.branch, { title: '초안', body: '' })).toMatchObject({ created: false, draft: 'hold' })
+    expect(prs[0]).toMatchObject({ draft: true, open: true })
+    expect(used('pr', 'ready')).toEqual([])
+  })
+
+  it('이미 연 일반 PR은 draft일 때만 초안으로 바꾸고, 바꾸지 못하면 올린 뒤 그 까닭을 답에 적는다', async () => {
+    const c = await w.prepare('2026-12-24-dddddddd')
+    const send = (text: string, draft?: boolean) => { put(c.dir, 'a.md', text); return w.submit(c.dir, c.branch, { title: '글', body: '', ...(draft !== undefined && { draft }) }) }
+    const plain = [await send('a\n'), await send('b\n'), await send('c\n', false)]
+    for (const r of plain) { expect(r.draft).toBeUndefined(); expect(r.notDraft).toBeUndefined() }
+    expect(prs[0]!.draft).toBe(false)
+    odd.readyFails = true
+    expect(await send('d\n', true)).toMatchObject({ created: false, notDraft: 'ready failed' })
+    expect(g(origin, 'show', `${tip(c.branch)}:a.md`)).toBe('d')
+    odd.readyFails = false
+    const r = await send('e\n', true)
+    expect(r).toMatchObject({ number: 11, created: false, draft: 'hold' })
+    expect(r.notDraft).toBeUndefined()
+    expect(prs[0]!.draft).toBe(true)
+  })
+
+  it('앱이 맡으며 연 초안은 app_merge가 풀고 합치는 초안이라고 답하고, 다른 이가 연 일반 PR은 초안으로 바꾸지 않는다', async () => {
+    const r = await w.open!(A, { claim }, at)
+    put(r.dir, 'table.md', 'whole\n')
+    expect(await w.submit(r.dir, r.branch, { title: '표', body: '', draft: true })).toMatchObject({ created: false, draft: 'app' })
+    outside()
+    odd.raced = true
+    const o = await w.open!(B, { branch: OUT, claim }, at)
+    prs.find((p) => p.number === 12)!.draft = false
+    put(o.dir, 'table.md', 'whole\n')
+    expect(await w.submit(o.dir, OUT, { title: '표', body: '', draft: true })).toMatchObject({ notDraft: expect.stringContaining('다른 이가 연') })
+    expect(prs.find((p) => p.number === 12)!.draft).toBe(false)
+  })
+
   // 12/26 피드백: CI 파일을 고친 PR이 workflow 권한이 없어 거절됐는데 git의 글만 돌려주었다
   it('GitHub가 workflow 권한이 없다고 거절하면 할 일을 알리고, 권한을 얻은 뒤 다시 부르면 남은 커밋이 PR로 올라간다', async () => {
     const c = await w.prepare('2026-12-24-eeeeeeee')

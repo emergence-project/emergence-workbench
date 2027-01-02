@@ -254,6 +254,26 @@ describe('MCP 입구 (읽기)', () => {
     expect(out).toContain('HTTP 502')
   })
 
+  // 1/2 피드백 「app_submit」
+  it('app_submit은 draft를 앱에 넘기고, PR이 초안인지 · app_merge가 그 초안을 푸는지 · 초안으로 바꾸지 못했는지 답한다', async () => {
+    let body: Record<string, unknown> = { number: 5, url: 'u', created: true }
+    const sent: unknown[] = []
+    const f = (async (_u: unknown, init?: RequestInit) => { sent.push(JSON.parse(String(init?.body))); return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }) }) as typeof fetch
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f, appChat: 'c-1' }).connect(a)
+    const c = new Client({ name: 'test', version: '0' })
+    await c.connect(b)
+    const call = async (more: object) => textOf(await c.callTool({ name: 'app_submit', arguments: { title: '고침', body: 'b', ...more } }))
+    expect(await call({})).not.toContain('draft')
+    body = { ...body, draft: 'hold' }
+    expect(await call({ draft: true })).toContain('until the user marks it ready on GitHub')
+    body = { ...body, draft: 'app' }
+    expect(await call({ draft: true })).toContain('app_merge takes it out of draft')
+    body = { number: 5, url: 'u', created: false, notDraft: 'HTTP 502' }
+    expect(await call({ draft: true })).toContain('NOT a draft, because it could not be made one (HTTP 502)')
+    expect(sent).toEqual([{ title: '고침', body: 'b' }, ...Array(3).fill({ title: '고침', body: 'b', draft: true })])
+  })
+
   it('앱 고치기 대화 안에서만 app_submit · app_checks · app_merge · feedback_answer가 붙고, 그 대화의 앱 API를 부른다', async () => {
     const urls: string[] = []
     const f = (async (input: string | URL, init?: RequestInit) => {
