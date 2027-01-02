@@ -90,6 +90,14 @@ const envFoldersShot = (en, walls) => ({ home: '/Users/me', envs: [
   { env: 'app', walls, folders: [], net: ALL_SITES, blocked: [] },
 ] })
 /** 환경의 도구 (명세 138): MCP 서버가 많을 때 */
+/** 이 앱을 부르는 에이전트 (명세 195): 줄마다 다른 상태. 나머지 칸은 예제 서버의 답 그대로
+ * @param {import('playwright-core').Page} p */
+const outsideShot = (p) => p.route(/\/api\/setup$/, async (route) => {
+  const v = await (await route.fetch()).json(), at = new Date(Date.now() - 3 * 60_000).toISOString()
+  /** @type {Record<string, object>} */
+  const states = { 'claude-desktop': { registered: true, at }, 'claude-code': { registered: true, at }, codex: { registered: true, at, blocked: true }, antigravity: { registered: false, at: null }, grok: { installed: false, registered: false, at: null } }
+  await route.fulfill({ json: { ...v, agents: v.agents.map((/** @type {{ key: string }} */ a) => ({ ...a, ...states[a.key] })) } })
+})
 const envToolsShot = () => ({ canEdit: true, servers: ['airtable', 'arxiv', 'asana', 'calendar', 'crossref', 'figma', 'github', 'jupyter', 'notion', 'oeis', 'sagemath', 'zotero'].map((name, i) => {
   const url = i % 3 === 1, envs = ['arxiv', 'crossref', 'zotero'].includes(name) ? ['project', 'app'] : name === 'github' ? ['app'] : []
   return { name, type: url ? 'http' : 'stdio', where: url ? `mcp.${name}.org` : i % 2 ? 'uvx' : 'npx', keys: [], use: envs.length === 2 ? 'all' : envs[0] ?? 'off', envs }
@@ -1250,6 +1258,7 @@ try {
       await page.goto('about:blank')
       await page.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: name === 'settings-app-box-on' ? 'on' : 'off', chats: name === 'settings-app-box-busy' ? 2 : 0 } }))
     }
+    if (name === 'settings-agent-access') { await page.goto('about:blank'); await outsideShot(page) }
     // 환경의 폴더 (명세 138): 추가한 폴더와 격리 상태를 지어낸 답으로 (찍는 컴퓨터의 격리와 상관없이 같은 그림)
     if (name.includes('settings-env-')) {
       await page.goto('about:blank')
@@ -2024,6 +2033,7 @@ try {
       if (name === 'phone-ai-key-dialog') await phone.route(/\/api\/app-password$/, (route) => route.fulfill({ json: { state: 'set', here: false } }))
       if (name === 'phone-next-accounts') { await phone.unroute(/\/api\/app-password$/); await phone.goto('about:blank') }
       if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
+      if (name === 'phone-agent-access') { await phone.goto('about:blank'); await outsideShot(phone) }
       if (name === 'phone-env-tools') await phone.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
       if (name === 'phone-study-draft' && done) await showStudyAsk(phone, name, done, options.lang === 'en')

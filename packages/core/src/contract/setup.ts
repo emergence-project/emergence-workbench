@@ -6,7 +6,9 @@
 import { z } from 'zod'
 
 /** 이 앱을 MCP로 부르는 바깥 에이전트 (POST /setup/agents/:key/register로 버튼 하나에 등록) */
-export const McpAgentKey = z.enum(['claude-desktop', 'claude-code', 'codex'])
+export const McpAgentKey = z.enum(['claude-desktop', 'claude-code', 'codex', 'antigravity', 'grok'])
+/** 접속을 받거나 막는 줄 (명세 195): 위의 에이전트와, 목록에 없는 이름으로 접속하는 「그 밖의 에이전트」 */
+export const OutsideKey = z.enum([...McpAgentKey.options, 'other'])
 
 export const SetupView = z.object({
   /** 커밋에 적힐 이름 · 이메일 (git config --global). 비어 있으면 앱이 연구 저장소에 올리지 못한다 */
@@ -21,10 +23,12 @@ export const SetupView = z.object({
   personal: z.object({ remote: z.string().nullable(), active: z.boolean(), restarting: z.boolean().optional() }).strict(),
   /**
    * 이 앱을 MCP로 부르는 에이전트마다 (Claude 앱 · Claude Code · Codex, 10/21 "에이전트 연결을 구분해서", 11/8 Claude 앱과 「연결」 버튼):
-   * installed = 그 에이전트의 명령(claude · codex)이 이 컴퓨터에 깔려 있는지, registered = 그 에이전트 설정에 이 앱의 MCP 입구가 있는지, at = 마지막으로 앱을 부른 때(없으면 null), command = 등록 명령.
+   * installed = 그 에이전트의 명령(claude · codex)이 이 컴퓨터에 깔려 있는지, registered = 그 에이전트 설정에 이 앱의 MCP 입구가 있는지, at = 마지막으로 앱을 부른 때(없으면 null), command = 등록 명령, blocked = 사용자가 접속을 막음 (명세 195).
    * 등록과 부름은 다르다: 등록하기 전에 열린 세션은 부르지 못한다
    */
-  agents: z.array(z.object({ key: McpAgentKey, name: z.string(), installed: z.boolean(), registered: z.boolean(), at: z.string().nullable(), command: z.string() }).strict()),
+  agents: z.array(z.object({ key: McpAgentKey, name: z.string(), installed: z.boolean(), registered: z.boolean(), at: z.string().nullable(), command: z.string(), blocked: z.boolean() }).strict()),
+  /** 「그 밖의 에이전트」 한 줄 (명세 195): 막았는지와 마지막으로 부른 때 */
+  otherAgents: z.object({ at: z.string().nullable(), blocked: z.boolean() }).strict(),
   /**
    * 이 컴퓨터에 설치 (10/21 "다른 컴퓨터에서도 아이콘부터 에이전트 등록까지 설치 과정에서"): scripts/install.sh가 하는 일 중 앱이 볼 수 있는 것.
    * app = ~/Applications의 앱 아이콘(Spotlight · Launchpad · 바탕화면), dock = Dock에 고정, service = 백그라운드 서비스 등록. command = 설치 명령 (빠진 것을 마저 한다)
@@ -56,6 +60,8 @@ export const SetupView = z.object({
 export const SetupPersonalCreateBody = z.object({ name: z.string() }).strict()
 /** PUT /setup/library: 공용 라이브러리 폴더 (절대 경로) */
 export const SetupLibraryBody = z.object({ path: z.string() }).strict()
+/** PUT /setup/agents/:key/access: 그 에이전트의 접속을 받거나 막는다 (key = OutsideKey, 사용자만) */
+export const OutsideAccessBody = z.object({ allowed: z.boolean() }).strict()
 export const SetupGitBody = z.object({ name: z.string(), email: z.string() }).strict()
 export const SetupPersonalBody = z.object({ remote: z.string() }).strict()
 /** 다른 컴퓨터의 프로젝트 하나를 받아(이미 있으면 그대로) 등록한다 */
@@ -68,3 +74,5 @@ export type SetupFetchBody = z.input<typeof SetupFetchBody>
 export type SetupPersonalCreateBody = z.input<typeof SetupPersonalCreateBody>
 export type SetupLibraryBody = z.input<typeof SetupLibraryBody>
 export type McpAgentKey = z.infer<typeof McpAgentKey>
+export type OutsideKey = z.infer<typeof OutsideKey>
+export type OutsideAccessBody = z.input<typeof OutsideAccessBody>

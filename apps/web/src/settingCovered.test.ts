@@ -70,7 +70,7 @@ const SAVES: Record<string, string> = {
   'DELETE /api/phone/links/:x': 'phone', 'DELETE /api/phone/passkeys/:x': 'phone', 'POST /api/phone/passkeys/options': 'phone', 'POST /api/phone/passkeys': 'phone',
   'DELETE /api/phone/server/links/:x': 'phone', 'DELETE /api/phone/server/passkeys/:x': 'phone',
   'POST /api/phone/on': 'phone', 'POST /api/phone/off': 'phone', 'POST /api/app-key/ticket': 'phone', 'POST /api/app-box/on': 'app-isolation', 'PUT /api/app/folders/work': 'work-folder', 'POST /api/backup': 'backup',
-  'POST /api/mcp-servers': 'agent-tools', 'PUT /api/mcp-servers/:x': 'agent-tools', 'DELETE /api/mcp-servers/:x': 'agent-tools', 'POST /api/agent-hooks/install': 'agent-tools', 'POST /api/setup/agents/:x/register': 'agent-tools',
+  'POST /api/mcp-servers': 'agent-tools', 'PUT /api/mcp-servers/:x': 'agent-tools', 'DELETE /api/mcp-servers/:x': 'agent-tools', 'POST /api/agent-hooks/install': 'agent-tools', 'POST /api/setup/agents/:x/register': 'agent-tools', 'PUT /api/setup/agents/:x/access': 'agent-tools',
   'PUT /api/setup/git': 'personal-repo', 'POST /api/setup/personal/create': 'personal-repo', 'PUT /api/setup/personal': 'personal-repo', 'PUT /api/setup/library': 'data-places', 'POST /api/setup/library/create': 'data-places',
   'PUT /api/latex-templates/:x': 'documents', 'POST /api/latex-templates': 'documents', 'DELETE /api/latex-templates/:x': 'documents', 'PUT /api/latex-templates-default': 'documents', 'PUT /api/authors': 'documents', 'PUT /api/latex-macros': 'documents', 'POST /api/tex/install': 'documents',
 }
