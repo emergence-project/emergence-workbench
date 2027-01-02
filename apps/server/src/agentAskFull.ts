@@ -24,10 +24,25 @@ export function cutCommand(summary: string, key: string, input: Record<string, u
   return fullSummary(summary, `Bash:${cmd}`) !== summary ? cmd : undefined
 }
 
-/** 화면에 건넬 항목의 사본: 답하지 않은 허락 카드면 명령을 전문으로, 되돌릴 기록이 없어진 옮긴 줄이면 그 표시를 */
-export function wireItem(it: ChatItem, meta: Record<string, { key: string; cmd?: string }> | undefined): ChatItem {
+/**
+ * 물을 때 따로 적어 둘 입력 전문: 따로 다루지 않는 도구(Workflow 등)의 요약은 「도구 · 입력 JSON의 앞부분」이라(agentPolicy.ts describeStep),
+ * 잘렸으면 무엇을 시키는지 알 수 없다 (1/2 피드백: 중앙이 스크립트를 읽지 못하고 답했다).
+ * 칸마다 「이름:」 아래에 값을 두 칸 들여 적는다. 줄바꿈은 살리고, 값 안의 글이 다른 칸이나 앱이 적은 줄로 보이지 않는다
+ */
+export function cutInput(summary: string, input: Record<string, unknown>): string | undefined {
+  const at = summary.indexOf(' · ')
+  if (at < 0 || !summary.endsWith(CUT)) return undefined
+  const head = summary.slice(at + 3, -CUT.length)
+  if (!head.startsWith('{') || !JSON.stringify(input).startsWith(head)) return undefined
+  const fields = Object.entries(input).map(([k, v]) => `${k}:\n${(typeof v === 'string' ? v : JSON.stringify(v, null, 2) ?? '').split(/\r\n|\r|\n/).map((l) => `  ${l}`).join('\n')}`)
+  return [summary.slice(0, at), ...fields].join('\n')
+}
+
+/** 화면과 읽기 도구(chat_read)에 건넬 항목의 사본: 답하지 않은 허락 카드면 명령 · 입력을 전문으로, 되돌릴 기록이 없어진 옮긴 줄이면 그 표시를 */
+export function wireItem(it: ChatItem, meta: Record<string, { key: string; cmd?: string; full?: string }> | undefined): ChatItem {
   if (it.kind === 'moved' && !it.answer && !canUndo(it.undo)) return { ...it, stale: true }
   if (it.kind !== 'ask' || it.answer) return { ...it }
   const m = meta?.[it.id]
+  if (m?.full !== undefined) return { ...it, summary: m.full }
   return { ...it, summary: fullSummary(it.summary, m?.cmd === undefined ? m?.key : `Bash:${m.cmd}`) }
 }
