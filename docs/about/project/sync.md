@@ -29,6 +29,7 @@ code:
 - 설정 › 동기화의 「프로젝트 저장소」는 모든 프로젝트의 저장소를 한 표로 보입니다. 프로젝트마다 브랜치, GitHub와 같은지(받을 수 · 올릴 수), 커밋 안 한 변경, 언제 확인했는지를 보입니다. 긴 브랜치 이름은 …로 줄이고, 마우스를 올리면 전체를 보입니다. GitHub와 다른 프로젝트가 있으면 알림 종에 그 수가 뜹니다. 옛 주소 `#/repos`도 여기로 엽니다. 동기화하기는 이 표와 에이전트 › 저장소의 줄에만 있습니다.
 - 동기화하기는 그때 GitHub를 확인하고(git fetch), GitHub에 새 커밋이 있으면 받고, 이 컴퓨터에만 있는 커밋이 있으면 올립니다.
   - 받기는 빨리 감기만 합니다. 커밋 안 한 변경이 새 커밋과 같은 파일을 고쳤으면 받지 않습니다.
+  - 다만 겹친 파일의 지금 글이 모두 받을 커밋 가운데 하나에 그대로 있으면 받고, 그 파일은 GitHub의 최신 글이 됩니다(1/2). 글이 GitHub 이력에 있어 잃지 않습니다. 하나라도 없으면 아무것도 바꾸지 않고, GitHub에 없는 글이 있는 파일만 알립니다. 지운 파일, 이름을 바꾼 파일, 일부만 스테이징한 파일은 전처럼 겹침으로 봅니다.
   - 양쪽에 새 커밋이 다 있으면 동기화하기 대신 「합치기」를 합니다(11/5). 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨(rebase) 올립니다. 같은 파일을 고쳤어도 지금 내용이 같으면 합치기 커밋으로 이어 올립니다(12/26). 합친 뒤 올리지 못한 합치기 커밋이 있을 때도 다시 합치기 커밋으로 잇습니다. 같은 파일을 다르게 고쳤거나 커밋 안 한 변경이 받아서 바뀔 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알립니다. 양쪽이 고친 파일을 한쪽이 나중에 지우거나 되돌린 것도 다르게 고친 것으로 봅니다.
   - 다만 GitHub에서 그 파일을 바꾼 것이 모두 이 컴퓨터의 앱이 올린 것이고 이 컴퓨터가 그 뒤에 고치거나 뺐으면, 이 컴퓨터의 글을 먼저 올리고 합칩니다(12/28). 그래서 뺀 글이 되살아나지 않습니다. 앱은 올린 커밋을 이 컴퓨터의 git 폴더(`rw-pushed`)에 적어 두고, 그 글을 가져온 커밋이 지금 브랜치의 이력에 있을 때만 이 컴퓨터가 올린 것으로 봅니다. 글이 같아도 기록이 없으면(12/28 전에 올린 것, 다른 컴퓨터나 다른 작업 폴더가 올린 것) 덮지 않고 알립니다. 합친 뒤 올리지 못한 합치기 커밋이 있으면 전처럼 알리기만 합니다.
   - 라이브러리의 「합치기」는 설정 › 라이브러리의 Git 줄에 있고 조건은 같습니다([라이브러리 설정](#/about/settings/library-admin), 12/26).
@@ -74,12 +75,17 @@ code:
   - 까닭: 저장소는 그 프로젝트의 에이전트와 함께 보는 것이고, 줄에는 대화를 보는 중에도 상태가 보인다. 머리줄은 좁아 단추를 더하지 않는다.
   - 다시 볼 때: 사용자가 모든 프로젝트의 표를 날마다 열어 설정까지 가는 길이 길다고 말할 때.
   - 출처: 사용자 결정 시안 A
+- **커밋 안 한 글이 받을 커밋에 이미 있으면 「동기화하기」와 자동 받기가 최신 글로 받는다. 단추는 더하지 않는다.** (2027-01-02)
+  - 까닭: 글이 GitHub 이력에 있어 잃지 않으므로 사용자가 고를 것이 없고, 폰에서도 터미널 없이 풀린다.
+  - 다시 볼 때: 사용자가 일부러 되돌려 둔 글이 받은 뒤 최신 글로 바뀌어 곤란했다고 말할 때.
+  - 출처: 사용자 결정, 피드백 진행
 
 <!-- en -->
 - The "Repository" row in the left sidebar of Agents (12/23) shows one project's branch and whether it matches GitHub ("main · Same", or an orange "↓to pull ↑to push" when it differs). The project is the picked target; with All, it is the project of the open conversation. Clicking it opens that repository in the center. With no project to show, the row shows how many projects differ from GitHub and opens Settings › Sync.
 - "Project repositories" in Settings › Sync shows the repositories of all projects in one table. For each project it shows the branch, whether it matches GitHub (commits to pull and to push), uncommitted changes, and when it was checked. A long branch name is shortened with …, and hovering shows all of it. When a project differs from GitHub, the bell shows that count. The old address `#/repos` opens here too. Sync is only on the rows of this table and of Agents › Repository.
 - Sync checks GitHub right then (git fetch), pulls new commits from GitHub, and pushes commits that are only on this computer.
   - Pulling only fast-forwards. It does not pull when uncommitted changes touch the same files as the new commits.
+  - But when the current text of every overlapping file is already in one of the commits to pull, it pulls, and those files become the latest text on GitHub (1/2). The text is in the GitHub history, so it is not lost. If even one is not there, nothing changes and only the files with text that is not on GitHub are named. Deleted, renamed and partly staged files still count as overlapping.
   - When both sides have new commits, "Merge" takes the place of Sync (11/5). If the two sides changed different files, it moves this computer's commits after the GitHub commits (rebase) and pushes. If they changed the same files but the contents are now the same, it joins the two sides with a merge commit and pushes (12/26). It also uses a merge commit when an earlier merge commit could not be pushed. If they changed the same file differently, or uncommitted changes touch files that the merge would change, nothing changes and those files are listed. A file that both sides changed and one side later deleted or put back also counts as changed differently.
   - But when every change to that file on GitHub was pushed by the app on this computer, and this computer edited or removed the text after that, the app first pushes this computer's text and then merges (12/28). So removed text does not come back. The app notes the commits it pushed in this computer's git folder (`rw-pushed`), and counts one as its own only when the commit the text came from is in the current branch's history. Without such a note (pushed before 12/28, or from another computer or work folder) it does not overwrite the file, even when the text is the same, and tells the user. With a merge commit that could not be pushed yet, the app only lists the files, as before.
   - "Merge" for the library is on the Git row of Settings › Library, under the same conditions ([Library settings](#/about/settings/library-admin), 12/26).
@@ -125,3 +131,7 @@ code:
   - Why: a repository is seen together with that project's agents, and the row keeps the state in view while reading a conversation. The header row is narrow, so no button is added there.
   - Revisit when: the user opens the table of all projects every day and says the way through Settings is too long.
   - Source: user decision, mockup A
+- **When uncommitted text is already in the commits to pull, Sync and automatic pulls take the latest text. No button is added.** (2027-01-02)
+  - Why: the text is in the GitHub history and is not lost, so there is nothing for the user to choose, and it resolves on a phone without a terminal.
+  - Revisit when: the user says text they had put back on purpose was replaced by the latest text after a pull.
+  - Source: user decision, feedback proceed

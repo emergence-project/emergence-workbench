@@ -5,9 +5,10 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { RepoSync } from '@rw/core/contract/research'
 import { buildApp } from './app.js'
-import { autoPull, BEFORE_MERGE_REF, fastForward, mergeDiverged, repoInfo, repoSync, switchToDefault, syncNow } from './gitsync.js'
+import { git } from './git.js'
+import { autoPull, BEFORE_MERGE_REF, fastForward, mergeDiverged, pullOver, repoInfo, repoSync, switchToDefault, syncNow } from './gitsync.js'
 import { publishPaths } from './pathsync.js'
-import { localSyncState } from './gitSyncState.js'
+import { localSyncState, syncChanges } from './gitSyncState.js'
 import { withLang } from './i18n.js'
 import { gitTest as g, syncRepo } from './gitSyncTestkit.js'
 import { tmp, useSampleApp } from './testkit.js'
@@ -28,6 +29,8 @@ const snapshot = (repo: string) => {
   walk(repo)
   return { head: g(repo, 'rev-parse', 'HEAD'), index: g(repo, 'ls-files', '--stage', '-z'), status: g(repo, 'status', '--porcelain', '-z'), files }
 }
+
+const gitStatus = (repo: string) => execFileSync('git', ['-C', repo, 'status', '--porcelain', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean)
 
 describe('safe research fast-forward with local edits', () => {
   it.each([false, true])('preserves unrelated local bytes and index (staged=%s) and validates route replies', async (staged) => {
@@ -124,6 +127,126 @@ describe('safe research fast-forward with local edits', () => {
       await expect(fastForward(mine)).rejects.toThrow(/받아오지 못했습니다: error:/)
       expect(snapshot(mine)).toEqual(before)
     }
+  })
+})
+
+// 커밋 안 한 글이 받을 커밋에 이미 있으면 잃을 글이 없어 받는다 (1/2): 맥의 글을 다른 브랜치로 백업해 합친 뒤 받기가 막혔다
+describe('커밋 안 한 글이 받을 커밋에 이미 있을 때', () => {
+  const read = (root: string, file: string) => fs.readFileSync(path.join(root, file), 'utf8')
+  const write = (root: string, file: string, text: string) => fs.writeFileSync(path.join(root, file), text)
+
+  it('최신 글과 같은 파일, 중간 커밋의 글과 같은 파일, 새 파일을 함께 최신 글로 받고 다른 변경은 그대로 둔다', async () => {
+    const note = ' 글 한글 \t".md'
+    const { mine, incoming } = syncRepo(tmp, 'received', { [note]: 'old\n', 'meta.yaml': 'old\n', 'staged.md': 'old\n', 'local.md': 'old\n', 'local-staged.md': 'old\n' })
+    for (const [f, text] of [[note, 'backup\n'], ['meta.yaml', 'backup\n'], ['staged.md', 'backup\n'], ['new.md', 'backup\n'], ['local.md', 'mine\n'], ['local-staged.md', 'mine\n']] as const) write(mine, f, text)
+    g(mine, 'add', 'staged.md', 'local-staged.md')
+    incoming({ [note]: 'backup\n', 'meta.yaml': 'backup\n', 'staged.md': 'backup\n', 'new.md': 'backup\n' })
+    const head = incoming({ [note]: 'later\n', 'staged.md': 'later\n', 'new.md': 'later\n', 'remote.md': 'new\n' })
+    expect(RepoSync.parse(await repoSync(mine, { fetch: true, force: true }))).toMatchObject({ behind: 2, conflicts: [], conflictCount: 0, canUpdate: true })
+    expect(await localSyncState(mine)).toMatchObject({ behind: 2, conflicts: [] })
+    expect(await syncNow(mine)).toMatchObject({ behind: 0, ahead: 0, dirty: 2 })
+    expect(g(mine, 'rev-parse', 'HEAD')).toBe(head)
+    for (const f of [note, 'staged.md', 'new.md']) expect(read(mine, f)).toBe('later\n')
+    expect(read(mine, 'meta.yaml')).toBe('backup\n')
+    expect(read(mine, 'remote.md')).toBe('new\n')
+    expect(read(mine, 'local.md')).toBe('mine\n')
+    expect(gitStatus(mine)).toEqual(['M  local-staged.md', ' M local.md'])
+  })
+
+  it('자동 받기도 받는다', async () => {
+    const { mine, incoming } = syncRepo(tmp, 'received-auto', { 'a.md': 'old\n' })
+    write(mine, 'a.md', 'backup\n')
+    incoming({ 'a.md': 'backup\n' })
+    incoming({ 'a.md': 'later\n' })
+    expect(await autoPull(mine)).toBe(true)
+    expect(read(mine, 'a.md')).toBe('later\n')
+    expect(gitStatus(mine)).toEqual([])
+  })
+
+  it('합치기 커밋이 버린 쪽에만 있는 글도 이력에 있는 글이다', async () => {
+    const { mine, remote, incoming } = syncRepo(tmp, 'received-merge', { 'a.md': 'old\n' })
+    const base = g(mine, 'rev-parse', 'HEAD')
+    const side = incoming({ 'a.md': 'backup\n' })
+    const commit = g(remote, '-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit-tree', `${base}^{tree}`, '-p', base, '-p', side, '-m', 'Merge, keep ours')
+    g(remote, 'update-ref', 'refs/heads/main', commit)
+    incoming({ 'a.md': 'later\n' })
+    write(mine, 'a.md', 'backup\n')
+    await fastForward(mine)
+    expect(read(mine, 'a.md')).toBe('later\n')
+  })
+
+  it('하나라도 GitHub에 없는 글이면 아무것도 바꾸지 않고 그 파일만 알린다', async () => {
+    const { mine, incoming } = syncRepo(tmp, 'received-partly', { 'a.md': 'old\n', 'b.md': 'old\n' })
+    write(mine, 'a.md', 'backup\n')
+    write(mine, 'b.md', 'only here\n')
+    incoming({ 'a.md': 'backup\n', 'b.md': 'remote\n' })
+    const before = snapshot(mine)
+    expect(await repoSync(mine, { fetch: true, force: true })).toMatchObject({ conflicts: ['b.md'], conflictCount: 1, canUpdate: false })
+    await expect(fastForward(mine)).rejects.toThrow(/고쳐 받지 않습니다: b\.md\. /)
+    expect(await autoPull(mine)).toBe(false)
+    expect(snapshot(mine)).toEqual(before)
+  })
+
+  it.each(['deleted', 'renamed', 'partly-staged', 'deleted-on-github', 'line-endings', 'executable'])('%s 파일은 전처럼 멈춘다', async (kind) => {
+    const { mine, incoming } = syncRepo(tmp, `received-not-${kind}`, { 'a.md': 'old\n' })
+    if (kind === 'line-endings') g(mine, 'config', 'core.autocrlf', 'input')
+    incoming({ 'a.md': 'backup\n' })
+    if (kind === 'deleted-on-github') incoming({ 'a.md': null })
+    if (kind === 'deleted') fs.unlinkSync(path.join(mine, 'a.md'))
+    else if (kind === 'renamed') g(mine, 'mv', 'a.md', 'b.md')
+    else if (kind === 'partly-staged') { write(mine, 'a.md', 'only in index\n'); g(mine, 'add', 'a.md'); write(mine, 'a.md', 'backup\n') }
+    else write(mine, 'a.md', kind === 'line-endings' ? 'backup\r\n' : 'backup\n')
+    if (kind === 'executable') fs.chmodSync(path.join(mine, 'a.md'), 0o755)
+    const before = snapshot(mine)
+    await expect(fastForward(mine)).rejects.toThrow('고쳐 받지 않습니다: a.md')
+    expect(snapshot(mine)).toEqual(before)
+  })
+
+  it('확인한 뒤 파일이 다시 저장되면 덮지 않고, 인덱스도 전과 같다', async () => {
+    const { mine, incoming } = syncRepo(tmp, 'received-race', { 'a.md': 'old\n', 'b.md': 'old\n' })
+    for (const f of ['a.md', 'b.md', 'new.md']) write(mine, f, 'backup\n')
+    g(mine, 'add', 'b.md')
+    incoming({ 'a.md': 'backup\n', 'b.md': 'backup\n', 'new.md': 'backup\n' })
+    incoming({ 'a.md': 'later\n', 'b.md': 'later\n', 'new.md': 'later\n' })
+    g(mine, 'fetch', '-q')
+    const { received, up } = await syncChanges(mine, (args) => git(mine, args), true)
+    expect(received.map((f) => f.path)).toEqual(['a.md', 'b.md', 'new.md'])
+    write(mine, 'a.md', 'typing\n') // 같은 길이의 다른 글
+    const before = snapshot(mine)
+    await expect(pullOver(mine, received, up)).rejects.toThrow()
+    expect(snapshot(mine)).toEqual(before)
+  })
+
+  it('견준 뒤 GitHub의 이력이 바뀌어 들어와도 견준 커밋까지만 받는다', async () => {
+    const { mine, remote, incoming } = syncRepo(tmp, 'received-moved', { 'a.md': 'old\n' })
+    const base = g(mine, 'rev-parse', 'HEAD')
+    write(mine, 'a.md', 'backup\n')
+    const checked = incoming({ 'a.md': 'backup\n' })
+    g(mine, 'fetch', '-q')
+    const { received, up } = await syncChanges(mine, (args) => git(mine, args), true)
+    g(remote, 'update-ref', 'refs/heads/main', base)
+    incoming({ 'a.md': 'rewritten\n' })
+    g(mine, 'fetch', '-q', '--force')
+    await pullOver(mine, received, up)
+    expect(g(mine, 'rev-parse', 'HEAD')).toBe(checked)
+    expect(read(mine, 'a.md')).toBe('backup\n')
+  })
+
+  it('필터를 거치면 달라지는 글은 받을 수 있다고 하지 않는다', async () => {
+    const { mine, incoming } = syncRepo(tmp, 'received-filter', { 'a.md': 'old\n', '.gitattributes': '*.md text\n' })
+    write(mine, 'a.md', 'backup\r\n')
+    incoming({ 'a.md': 'backup\r\n' })
+    expect(await repoSync(mine, { fetch: true, force: true })).toMatchObject({ conflicts: ['a.md'], canUpdate: false })
+  })
+
+  it('받을 새 파일의 자리에 git이 무시하는 파일이 있으면 덮지 않는다', async () => {
+    const { mine, incoming } = syncRepo(tmp, 'received-ignored', { 'a.md': 'old\n' })
+    write(mine, 'a.md', 'backup\n')
+    write(mine, 'ignored.txt', 'keep me\n')
+    incoming({ 'a.md': 'backup\n', 'ignored.txt': 'incoming\n' })
+    const before = snapshot(mine)
+    await expect(fastForward(mine)).rejects.toThrow('ignored.txt')
+    expect(snapshot(mine)).toEqual(before)
   })
 })
 

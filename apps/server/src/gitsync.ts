@@ -7,7 +7,7 @@ import { t } from './i18n.js'
 import { occupant } from './pathOccupant.js'
 import { lostMerge, onlyOwnPushes, PathSyncError, publishHeadLocked } from './pathsync.js'
 import { withRepoLock } from './repoLock.js'
-import { syncCommands, syncChanges, workingChanges } from './gitSyncState.js'
+import { syncCommands, syncChanges, workingChanges, type ReceivedFile } from './gitSyncState.js'
 import type { RepoSync, RepoInfo } from '@rw/core/contract/research'
 export type { RepoSync, RepoInfo }
 
@@ -116,24 +116,17 @@ export async function repoSync(root: string, opts: { fetch?: boolean; force?: bo
   } catch { return null }
 
   if (opts.fetch) await fetchRemote(root, upstream.split('/')[0]!, opts.force)
-  const [aheadBehind, status] = await Promise.all([
-    git(root, ...syncCommands.counts),
-    git(root, ...syncCommands.status),
-  ])
-  const [ahead, behind] = aheadBehind.split(/\s+/).map(Number) as [number, number]
-  const incoming = behind > 0 ? await Promise.all([
-    git(root, ...syncCommands.incoming), git(root, ...syncCommands.added), git(root, ...syncCommands.untracked),
-  ]) : []
-  const changes = syncChanges(status, ...incoming)
+  const [ahead, behind] = (await git(root, ...syncCommands.counts)).split(/\s+/).map(Number) as [number, number]
+  const { dirty, conflicts, conflictCount } = await syncChanges(root, (args) => git(root, ...args), behind > 0)
   const f = lastFetch.get(root)
   const remote = upstream.split('/')[0]!
   const main = await defaultBranchOf(root, remote)
   const off = main !== null && upstream !== `${remote}/${main}`
   return {
-    branch, upstream, ahead, behind, ...changes,
+    branch, upstream, ahead, behind, dirty, conflicts, conflictCount,
     fetchedAt: f && !f.error ? f.at : null, fetchError: f?.error,
     ...(off && { defaultBranch: main }),
-    canUpdate: behind > 0 && ahead === 0 && changes.conflictCount === 0,
+    canUpdate: behind > 0 && ahead === 0 && conflictCount === 0,
   }
 }
 
@@ -202,7 +195,8 @@ export class GitHubUnreachable extends SyncError {}
 
 /**
  * 원격의 새 커밋을 받아온다. 빨리 감기(fast-forward)만 한다:
- * 이 컴퓨터에만 있는 커밋이나 겹치는 파일이 있으면 멈춘다. 병합·리베이스·덮어쓰기는 하지 않는다.
+ * 이 컴퓨터에만 있는 커밋이나 겹치는 파일이 있으면 멈춘다. 병합·리베이스는 하지 않는다.
+ * 겹쳐도 지금 글이 받을 커밋에 이미 있으면 그 파일을 최신 글로 받는다 (1/2 사용자 결정, gitSyncState.ts syncChanges).
  */
 async function fastForwardUnlocked(root: string): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
@@ -216,7 +210,11 @@ async function fastForwardUnlocked(root: string): Promise<RepoSync> {
     const more = s.conflictCount - Math.min(5, s.conflicts.length)
     throw new SyncError(t(`커밋하지 않은 변경과 GitHub의 새 커밋이 같은 파일을 고쳐 받지 않습니다: ${files}${more ? ` 외 ${more}개` : ''}. 먼저 커밋하거나 합쳐 주세요`, `Not pulled because uncommitted changes and new GitHub commits change the same files: ${files}${more ? ` and ${more} more` : ''}. Commit or merge first`))
   }
-  try { await git(root, 'merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', '--quiet', '@{upstream}') } catch (e) {
+  try {
+    const now = await unborn(root) ? null : await syncChanges(root, (args) => git(root, ...args), true)
+    if (now?.received.length) await pullOver(root, now.received, now.up)
+    else await git(root, 'merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', '--quiet', '@{upstream}')
+  } catch (e) {
     throw new SyncError(t(`받아오지 못했습니다: ${firstLine(e)}`, `Could not pull: ${firstLine(e)}`))
   }
   return (await repoSync(root))!
@@ -414,8 +412,48 @@ export async function rebaseAside(root: string, upstream: string, keepOld?: stri
   const stray = [...(await changed(old, next)).filter((f) => !theirs.includes(f)), ...(await changed(up, next)).filter((f) => !mine.includes(f))]
   if (stray.length) throw new Error(t(`옮긴 커밋이 이 파일의 내용을 담지 못합니다: ${stray.slice(0, 5).join(', ')}`, `The moved commits would lose content in: ${stray.slice(0, 5).join(', ')}`))
 
+  await moveTree(root, branch, old, next, [`update ${branch} ${next} ${old}`, ...(keepOld ? [`update ${keepOld} ${old}`, `update ${MERGED_REF} ${next}`] : [])])
+}
+
+/**
+ * 커밋 안 한 글이 받을 커밋에 이미 있는 파일(received)을 그 자리에 둔 채 빨리 감기로 받는다. 그 파일은 GitHub의 최신 글이 된다.
+ * up = received를 견준 커밋. 그 글을 커밋해 둔 것처럼 보이는 tree에서 up으로 옮긴다: 확인한 뒤에 파일이 다시 저장됐으면 git이 거절하고 아무것도 쓰지 않는다.
+ * 멈추면 던지고, 파일 · 브랜치 · 인덱스는 전과 같다
+ */
+export async function pullOver(root: string, received: ReceivedFile[], up: string): Promise<void> {
+  const git = (...args: string[]) => gitAt(root, args, { timeout: FAR })
+  const branch = await git('symbolic-ref', '--quiet', 'HEAD')
+  const old = await git('rev-parse', 'HEAD')
+  await git('merge-base', '--is-ancestor', old, up)
+  const entries = received.map((f) => `${f.mode} ${f.blob}\t${f.path}\0`).join('')
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-pull-'))
+  let from: string
+  try {
+    const env = { GIT_INDEX_FILE: path.join(tmp, 'index') }
+    await gitAt(root, ['read-tree', old], { env })
+    await gitAt(root, ['update-index', '-z', '--add', '--index-info'], { env, input: entries })
+    from = await gitAt(root, ['write-tree'], { env })
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+
+  const listed = await git('ls-files', '-s', '-z', '--', ...received.map((f) => `:(top,literal)${f.path}`))
+  const before = received.map((f) => `0 ${'0'.repeat(f.blob.length)}\t${f.path}\0`).join('') + listed
+  const index = (input: string) => gitAt(root, ['update-index', '-z', '--add', '--index-info'], { input })
+  try {
+    await index(entries)
+    await moveTree(root, branch, from, up, [`update ${branch} ${up} ${old}`])
+  } catch (e) {
+    await index(before)
+    await git('update-index', '-q', '--refresh').catch(() => '')
+    throw e
+  }
+}
+
+/** 브랜치를 잠근 채 작업 폴더와 인덱스를 old에서 next로 옮기고 refs를 바꾼다. 바뀔 파일에 커밋 안 한 글이 있으면 아무것도 쓰지 않고 던진다 */
+async function moveTree(root: string, branch: string, old: string, next: string, refs: string[]): Promise<void> {
+  const git = (...args: string[]) => gitAt(root, args, { timeout: FAR })
+  const changed = async (a: string, b: string, ...o: string[]) => list(await git('diff', '--name-only', '--no-renames', '-z', ...o, a, b))
   await git('update-index', '-q', '--refresh').catch(() => '') // 고친 파일이 있으면 1로 끝난다. 시각만 바뀐 파일을 고친 것으로 보지 않게
-  await withRefs(root, [`update ${branch} ${next} ${old}`, ...(keepOld ? [`update ${keepOld} ${old}`, `update ${MERGED_REF} ${next}`] : [])], async () => {
+  await withRefs(root, refs, async () => {
     if (await git('symbolic-ref', '--quiet', 'HEAD') !== branch) throw new Error(t('그 사이 다른 브랜치로 바뀌었습니다', 'The branch changed in the meantime'))
     // read-tree는 고친 파일 · 새 파일은 덮지 않지만 무시하는(.gitignore) 파일은 덮는다: 그것만 여기서 본다
     const inWay = [...new Set((await changed(old, next, '--diff-filter=A')).flatMap((f) => occupant(root, f) ?? []))]
