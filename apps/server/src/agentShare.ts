@@ -28,7 +28,7 @@ import { findChats } from './agentChatFind.js'
 import { olderFile, readOlder } from './agentChatOlder.js'
 import { MockupChats } from './agentMockupChats.js'
 import { packFile } from './agentTidy.js'
-import { RELAY_HEAD, readTalkHead, talkHead, speaker } from './agentRelay.js'
+import { RELAY_HEAD, outsideHead, readOutsideHead, readTalkHead, talkHead, speaker } from './agentRelay.js'
 import { machineName } from './backup.js'
 import { answerText, FILES_EXT, goneChats, masked, type ChatUpload } from './chatBackup.js'
 import { isShown, type StoredFile } from './chatUploads.js'
@@ -77,8 +77,9 @@ export function shareItems(items: ChatItem[]): ChatItem[] {
 const MARK = '\u2060'
 function sharedText(it: Extract<ChatItem, { kind: 'user' }>): string {
   if (it.from) return `${talkHead(it.from)} ${it.text}`
+  if (it.outside !== undefined) return `${outsideHead(it.outside)} ${it.text}`
   if (it.relayed) return `${RELAY_HEAD} ${it.text}`
-  return readTalkHead(it.text) || it.text.startsWith(`${RELAY_HEAD} `) || it.text.startsWith(MARK) ? `${MARK}${it.text}` : it.text
+  return readTalkHead(it.text) || readOutsideHead(it.text) || it.text.startsWith(`${RELAY_HEAD} `) || it.text.startsWith(MARK) ? `${MARK}${it.text}` : it.text
 }
 
 /** 첨부로 올린 그림(shareItems)을 붙인 그림으로 되돌린다: ref와 crop이 같은 것은 이것뿐이다 */
@@ -101,6 +102,8 @@ export function relayedFromShare(shared: ChatItem): ChatItem {
   if (it.text.startsWith(MARK)) return { ...it, text: it.text.slice(MARK.length) }
   const talk = readTalkHead(it.text)
   if (talk) return { ...it, ...talk, relayed: true }
+  const out = readOutsideHead(it.text)
+  if (out) return { ...it, ...out, relayed: true }
   if (!it.text.startsWith(`${RELAY_HEAD} `)) return it
   return { ...it, text: it.text.slice(RELAY_HEAD.length + 1), relayed: true }
 }

@@ -8,6 +8,7 @@ import { ChatList, ChatOne, type Chat, type ChatItem, type ChatRow } from '@rw/c
 import { CentralGh, CentralRepos, GH_READS, type RepoState } from '@rw/core/contract/centralRepos'
 import { AppServer } from '@rw/core/contract/app'
 import { OutsideText } from '@rw/core/contract/outsideChats'
+import { OUTSIDE_SAY_MAX, OutsideCarded, OutsideSaid } from '@rw/core/contract/outsideCard'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -89,7 +90,7 @@ const FULL: { flat: Cut; cut: Cut } = { flat: (s) => s.trim(), cut: (s) => s.tri
 function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | undefined {
   switch (i.kind) {
     case 'user': {
-      const who = i.from ? `conversation ${i.from.id} (${i.from.what})` : i.relayed ? 'central (relayed)' : i.auto ? 'app (auto)' : i.nudge ? 'app (report request)' : i.resumed ? 'app (resumed)' : 'user'
+      const who = i.from ? `conversation ${i.from.id} (${i.from.what})` : i.outside !== undefined ? `agent outside the app, ${flat(i.outside, 80)} (relayed, not the user)` : i.relayed ? 'central (relayed)' : i.auto ? 'app (auto)' : i.nudge ? 'app (report request)' : i.resumed ? 'app (resumed)' : 'user'
       return `${who}${i.queued ? ' [queued]' : ''}: ${flat(i.text, 400)}${i.attach?.length ? ` [+${i.attach.length} attached]` : ''}`
     }
     case 'text': return `agent${i.sub ? ' (subagent)' : ''}: ${last ? cut(i.text, 2000) : flat(i.text, 500)}`
@@ -115,6 +116,7 @@ function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | u
     case 'env': return `folder or site request card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.want} ${flat(i.place, 200)} · ${flat(i.why, 200)}`
     case 'account': return `paid account card ${i.id} (user only) ${i.answer ?? (i.later ? 'approved, changes when the turn ends' : 'WAITING')}: ${flat(i.from.name, 80)} → ${flat((i.picked ?? i.later ?? i.to).name, 80)} · ${flat(i.why, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
     case 'propose': return `${i.what} proposal card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.by.join(', ')}${i.q ? ` · ${flat(i.q, 200)}` : ''} · ${flat(i.why, 200)}`
+    case 'outside': return `permission card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.open ? `open ${i.open.role} conversation "${flat(i.open.title, 80)}"` : 'send'}${i.to ? ` → ${flat(i.to, 80)}` : ''} · ${flat(i.text, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
     case 'accept': return `accept card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.reports.length} reports${i.done ? `, ${i.done.length} accepted` : ''} · ${i.reports.map((r) => r.id).join(', ')}`
     case 'todos': return `todos${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
     case 'edit': return `edit ${i.file} +${i.added} −${i.removed}${i.via ? ' (by command)' : ''}`
@@ -362,8 +364,14 @@ export async function outsideChatText(get: (url: string) => Promise<Reply>, id: 
   return text(chatPart(countsOnly(b.data.chat), part))
 }
 
-/** 앱 밖 입구의 chat_list · chat_read (명세 195 PR 2): 사용자가 켰는지 서버가 보고, 줄이고 가린 글을 준다 (routes/outsideChats.ts) */
-export function registerOutsideChatTools(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
+/** 중앙의 chat_open · chat_send가 하지 않고 허락 카드를 열었을 때 중앙에 주는 글 (명세 195, outsideCard.ts). 카드가 아니면 undefined */
+export function outsideCarded(body: unknown): Text | undefined {
+  const r = OutsideCarded.safeParse(body)
+  return r.success ? text(`Nothing was opened or sent. The last words here came from an agent outside the app, so permission card ${r.data.outsideCard} now shows the user what you asked for and the whole text. Only the user's press runs it, once and exactly as written. Do not call this again and do not ask in text. Say in one short line that the card waits, and finish your turn.`) : undefined
+}
+
+/** 앱 밖 입구의 chat_list · chat_read · central_say (명세 195): 사용자가 켰는지 서버가 보고, 줄이고 가린 글을 준다 (routes/outsideChats.ts) */
+export function registerOutsideChatTools(server: McpServer, get: (url: string) => Promise<Reply>, post: (url: string, body: unknown) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
   const ask = async (url: string, query: object): Promise<Text> => {
     const r = await get(`${url}?${new URLSearchParams(Object.entries(query).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])))}`)
     if (!r.ok) return r.error
@@ -383,6 +391,19 @@ export function registerOutsideChatTools(server: McpServer, get: (url: string) =
     inputSchema: { id: z.string().describe('Conversation id from chat_list'), ...CHAT_PART },
     annotations: ro,
   }, async ({ id, ...part }) => ask(`/api/outside/chats/${encodeURIComponent(id)}`, part))
+  server.registerTool('central_say', {
+    title: 'Speak to Central',
+    description: `Give Central, the app's coordinating conversation, one message, and return at once; read its answer with chat_read. Use it when the user asks you to ask or tell Central something. The user sees it as relayed by you: it is never the user's own words or approval. Central answers questions itself; when your message leads it to open a conversation or send to one, a card asks the user first. One message at a time (the next only after Central has answered), at most 20 an hour. Works only when the user lets your company speak to Central (Settings › Agents › Agent tools and connections); when it is refused, tell the user instead of retrying.`,
+    inputSchema: { text: z.string().trim().min(1).max(OUTSIDE_SAY_MAX).describe('What to say: the user\'s own words where they gave them, then the context Central needs') },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async (a) => {
+    const r = await post('/api/outside/say', a)
+    if (!r.ok) return r.error
+    const b = OutsideSaid.safeParse(r.body)
+    if (!b.success) return text(SHAPE)
+    const where = `Read the answer with chat_read id ${b.data.chat ?? '(chat_list shows Central)'}`
+    return text(b.data.state === 'given' ? `Given to Central. ${where} when it has finished; it may take minutes.` : `Central is busy, so the app gives it your message when its present turn ends. ${where} later. If the user turns speaking off before that, it is dropped.`)
+  })
 }
 
 /**

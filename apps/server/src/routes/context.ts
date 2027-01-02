@@ -1,6 +1,6 @@
 import type { LibraryReadIndex } from '../libraryReadIndex.js'
 import type { FSWatcher } from 'chokidar'
-import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
+import type { OutsideChats } from '../outsideCard.js'
 import type { GuideDoor } from '../agentGuideCard.js'
 import type { KeeperNo } from '../agentKeeper.js'
 import type { AppOptions } from '../app.js'
@@ -50,7 +50,7 @@ export interface RouteContext {
   /** 앱 비밀번호 (명세 140): 로그인 · 키 · 돈이 드는 계정을 바꾸는 라우트의 문 (appPasswordGuard.ts)과 잊었을 때 지울 것 */
   password: AppPassword
   /** 에이전트 대화 (registerAgentChats가 채운다). 기록의 질문 · 지시가 그 기록의 대화로 간다 */
-  agentChats?: FeedbackCardChats
+  agentChats?: OutsideChats
   /** 터미널에서 그 대화의 클라우드 대화가 열렸다 (registerAgentChats가 채운다, routes/terminal.ts가 부른다. 명세 154) */
   cloudOpened?: (chat: string, session: string) => void
   /** 앱이 컴퓨터 크기로 정한 동시 실행 수 (registerAgentChats가 채운다, 설정 화면의 「자동 (지금 N)」, 12/2) */

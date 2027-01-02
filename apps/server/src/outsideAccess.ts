@@ -38,12 +38,14 @@ export function outsideKeyOf(header: string): OutsideKey {
 }
 
 const FILE = 'outside-access.json'
-const Policy = z.object({ v: z.literal(2), on: z.boolean(), companies: z.object({ anthropic: OutsidePerms, openai: OutsidePerms, google: OutsidePerms, xai: OutsidePerms, other: OutsidePerms }).strict() }).strict()
+/** PR 2에서 저장한 파일에는 say가 없다: 끈 것으로 읽는다 */
+const Saved = OutsidePerms.extend({ say: z.boolean().default(false) })
+const Policy = z.object({ v: z.literal(2), on: z.boolean(), companies: z.object({ anthropic: Saved, openai: Saved, google: Saved, xai: Saved, other: Saved }).strict() }).strict()
 export type Policy = z.infer<typeof Policy>
 /** PR 1의 모양: 막은 에이전트 */
 const Old = z.object({ blocked: z.array(OutsideKey) })
 const each = (f: (c: OutsideCompany) => OutsidePerms): Policy['companies'] => ({ anthropic: f('anthropic'), openai: f('openai'), google: f('google'), xai: f('xai'), other: f('other') })
-const CLOSED: OutsidePerms = { allowed: false, projects: false, library: false, chats: false, write: false, scope: null }
+const CLOSED: OutsidePerms = { allowed: false, projects: false, library: false, chats: false, write: false, say: false, scope: null }
 
 /**
  * 처음 값 (명세 195 4절): 전에 접속한 회사는 하던 대로(읽기와 쓰기), 새 회사는 프로젝트와 라이브러리 읽기만. 대화는 모두 끈다.
@@ -52,7 +54,7 @@ const CLOSED: OutsidePerms = { allowed: false, projects: false, library: false, 
 function first(configDir: string, blocked: readonly OutsideKey[]): Policy {
   const seen = agentSeen(configDir)
   const keys = (c: OutsideCompany) => OutsideKey.options.filter((k) => COMPANY_OF[k] === c)
-  return { v: 2, on: true, companies: each((c) => ({ allowed: !keys(c).some((k) => blocked.includes(k)), projects: true, library: true, chats: false, write: keys(c).some((k) => !!(seen[outsideSeen(k)] ?? seen[k])), scope: null })) }
+  return { v: 2, on: true, companies: each((c) => ({ allowed: !keys(c).some((k) => blocked.includes(k)), projects: true, library: true, chats: false, write: keys(c).some((k) => !!(seen[outsideSeen(k)] ?? seen[k])), say: false, scope: null })) }
 }
 
 function load(configDir: string): { policy: Policy; saved: boolean } {
@@ -87,6 +89,12 @@ export function setOutsidePerms(configDir: string, company: OutsideCompany, chan
 export function permsOf(configDir: string, company: OutsideCompany): OutsidePerms | null {
   const p = outsidePolicy(configDir), c = p.companies[company]
   return p.on && c.allowed ? c : null
+}
+
+/** 이 회사의 에이전트가 지금 중앙에 말할 수 있나. 답은 중앙의 대화에서 읽으므로 그 대화를 읽을 수 있어야 한다 */
+export function maySay(configDir: string, company: OutsideCompany): boolean {
+  const p = permsOf(configDir, company)
+  return !!p && p.chats && p.say && p.scope === null
 }
 
 const calling = new AsyncLocalStorage<string>()

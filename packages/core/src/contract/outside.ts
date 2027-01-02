@@ -11,8 +11,8 @@ export const OutsideKey = z.enum([...McpAgentKey.options, 'other'])
 export const OutsideCompany = z.enum(['anthropic', 'openai', 'google', 'xai', 'other'])
 export const COMPANY_OF: Record<z.infer<typeof OutsideKey>, z.infer<typeof OutsideCompany>> = { 'claude-desktop': 'anthropic', 'claude-code': 'anthropic', codex: 'openai', antigravity: 'google', grok: 'xai', other: 'other' }
 
-/** 회사 하나의 권한. 읽기를 끈 곳에는 쓰지도 못한다. scope = 읽을 프로젝트 id들 (null = 모든 프로젝트와 중앙 · 앱의 대화) */
-export const OutsidePerms = z.object({ allowed: z.boolean(), projects: z.boolean(), library: z.boolean(), chats: z.boolean(), write: z.boolean(), scope: z.array(z.string().max(200)).max(500).nullable() }).strict()
+/** 회사 하나의 권한. 읽기를 끈 곳에는 쓰지도 못한다. say = 중앙에 말하기: 중앙의 대화를 읽을 수 있을 때만(chats, scope null) 듣는다. scope = 읽을 프로젝트 id들 (null = 모든 프로젝트와 중앙 · 앱의 대화) */
+export const OutsidePerms = z.object({ allowed: z.boolean(), projects: z.boolean(), library: z.boolean(), chats: z.boolean(), write: z.boolean(), say: z.boolean(), scope: z.array(z.string().max(200)).max(500).nullable() }).strict()
 /** on = 맨 위의 전체 스위치. at = 그 회사의 에이전트가 마지막으로 부른 때 */
 export const OutsideView = z.object({ on: z.boolean(), companies: z.array(OutsidePerms.extend({ key: OutsideCompany, at: z.string().nullable() }).strict()) }).strict()
 

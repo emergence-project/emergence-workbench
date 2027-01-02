@@ -24,13 +24,14 @@ import { TurnsCard, turnsCardPending, type TurnsCardItem } from './AgentTalk'
 import { pruneTaskEdits, TaskCard, taskCardPending, taskCardRoot, type TaskCardItem } from './AgentTaskCard'
 import { CanonCard, canonCardPending, type CanonCardItem } from './AgentCanonCard'
 import { TopicCard, topicCardPending, type TopicCardItem } from './AgentTopicCard'
+import { OutsideCard, outsideCardPending, type OutsideCardItem } from './AgentOutsideCard'
 import { ProposeCard, proposeCardPending, type ProposeCardItem } from './AgentProposeCard'
 import { guideCardsBefore } from './guideCardCarry'
 import { CardPager } from './parts/Card'
 
-export type DockItem = TaskCardItem | TopicCardItem | CanonCardItem | Ask | FeedbackCardItem | ProjectCardItem | SendCardItem | TurnsCardItem | ConfirmCardItem | InfoCardItem | GuideCardItem | EnvCardItem | AccountCardItem | ProposeCardItem | AcceptCardItem | SettingCardItem
+export type DockItem = TaskCardItem | TopicCardItem | CanonCardItem | Ask | FeedbackCardItem | ProjectCardItem | SendCardItem | TurnsCardItem | ConfirmCardItem | InfoCardItem | GuideCardItem | EnvCardItem | AccountCardItem | ProposeCardItem | OutsideCardItem | AcceptCardItem | SettingCardItem
 /** A card the user answers above the input. The one test for it: the work status 「내 차례」 (WorkBoard.tsx) counts with this too, so a new card kind is added here only */
-export const dockPending = (x: ChatItem): x is DockItem => taskCardPending(x) || topicCardPending(x) || canonCardPending(x) || confirmCardPending(x) || infoCardPending(x) || guideCardPending(x) || envCardPending(x) || accountCardPending(x) || proposeCardPending(x) || acceptCardPending(x) || settingCardPending(x) || askPending(x) || feedbackCardPending(x) || projectCardPending(x) || sendCardPending(x) || turnsCardPending(x)
+export const dockPending = (x: ChatItem): x is DockItem => taskCardPending(x) || topicCardPending(x) || canonCardPending(x) || confirmCardPending(x) || infoCardPending(x) || guideCardPending(x) || envCardPending(x) || accountCardPending(x) || proposeCardPending(x) || outsideCardPending(x) || acceptCardPending(x) || settingCardPending(x) || askPending(x) || feedbackCardPending(x) || projectCardPending(x) || sendCardPending(x) || turnsCardPending(x)
 
 export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const pending = chat.items.filter(dockPending)
@@ -68,6 +69,7 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
         : it.kind === 'env' ? <EnvCard key={it.id} chat={chat} it={it} dock pager={pager} />
         : it.kind === 'account' ? <AccountCard key={it.id} chat={chat} it={it} dock pager={pager} />
         : it.kind === 'propose' ? <ProposeCard key={it.id} chat={chat} it={it} dock pager={pager} />
+        : it.kind === 'outside' ? <OutsideCard key={it.id} chat={chat} it={it} dock pager={pager} />
         : it.kind === 'accept' ? <AcceptCard key={it.id} chat={chat} it={it} dock pager={pager} />
         : it.kind === 'setting' ? <SettingCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.questions ?<QuestionCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />

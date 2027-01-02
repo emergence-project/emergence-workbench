@@ -537,6 +537,8 @@ export const DEFAULT_SCREENS = [
   ['agent-central-menu', '#/agent/{central}', '대화 더 보기 항목', '대화 더 보기'],
   ['agent-central-changes', '#/agent/{central}', '[data-ui="작업 상태"]', '변경사항 칸 버튼'],
   // 다른 컴퓨터의 중앙 대화 (12/27 피드백): 이어 하기 대신 까닭과 「지금 중앙으로」. 대화 응답만 바꿔 찍는다 (shots.mjs)
+  // 앱 밖 에이전트가 전한 말과 그 말로 시작하는 일의 허락 카드 (명세 195 PR 3)
+  ['agent-outside-card', '#/agent/shot-outside-central', '앱 밖 에이전트 허락 카드'],
   ['agent-central-other', '#/agent/shot-other-central', '지금 중앙으로'],
   // 검토 카드의 받을 대화 고르기 (12/1, 12/8부터 고르면 바로 넘김): 넘기기 옆 ▾ 메뉴에 이 대화(기본) · 다른 열린 대화 · 중앙. 중앙이 생긴 뒤에 찍고, 카드까지 내린 뒤 메뉴를 연다 (shots.mjs)
   ['agent-review-pass', '#/agent/{done}', '검토 카드'],
@@ -1223,6 +1225,8 @@ export const PHONE_SCREENS = [
   ['phone-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', '[data-ui="네트워크 줄"]'],
   ['phone-agent-access', '#/settings/agents/tools', '에이전트 연결 묶음'],
   ['phone-outside-log', '#/settings/agents/tools', '이력 줄', '[data-ui="회사 권한 줄"] .setup-toggle'],
+  ['phone-outside-card', '#/agent/shot-outside-central', '앱 밖 에이전트 허락 카드'],
+  ['phone-outside-say', '#/settings/agents/tools', '중앙에 말하기', '[data-ui="회사 권한 줄"] .setup-toggle'],
   ['phone-outside-perms', '#/settings/agents/tools', '이력 줄', '[data-ui="회사 권한 줄"] .setup-toggle'],
   ['phone-env-tools', '#/settings/agents/environments/project', '도구 창', '[data-ui="도구 줄"]'],
   // 폰의 키 창 (명세 140): 앱 비밀번호를 새로 정하는 일은 컴퓨터에서만 하므로 링크 대신 글

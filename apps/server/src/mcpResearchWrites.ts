@@ -54,7 +54,7 @@ function hideTools(server: McpServer, names: readonly string[]): void {
  */
 export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'changes_since', 'app_submit', 'app_sync', 'app_merge', 'feedback_answer', 'feedback_read', 'mockup_ask',
-  'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_move', 'chat_review',
+  'chat_open', 'chat_send', 'central_say', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_move', 'chat_review',
   'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'project_propose', 'project_send', 'feedback_revise',
   'repo_tidy', 'repo_pull', 'feedback_report', 'feedback_screen', 'feedback_accept', 'chat_title', 'feedback_release', 'chat_message', 'request_close',
   'wake_later', 'confirm_ask', 'project_info_propose', 'guide_propose', 'topic_propose', 'canon_propose', 'task_propose', 'setting_propose', 'study_propose', 'screen_show', 'work_note', 'env_request', 'account_propose', 'review_propose', 'pr_close', 'pr_comment', 'doc_pr_retry', 'spec_ask',

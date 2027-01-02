@@ -241,7 +241,7 @@ export abstract class AgentChatsRun extends AgentChatsJoin {
           }
           if (off()) return { allow: false, message: 'The turn was stopped.' }
         }
-        ctx.mergeRisk = () => risk; ctx.prClose = () => closing; ctx.prComment = () => saying
+        ctx.mergeRisk = () => risk; ctx.prClose = () => closing; ctx.prComment = () => saying; ctx.outside = () => !!c.outside?.by
         const v = judge(ctx, tool, input)
         const match = matchOf(tool, input)
         let shown = this.shownCard(c, from?.call) // 다시 붙기 전에 이 호출로 띄운 카드 (명세 162)

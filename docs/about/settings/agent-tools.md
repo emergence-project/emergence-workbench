@@ -20,11 +20,12 @@ code: [apps/web/src/AgentSettings.tsx, apps/web/src/OutsideAgents.tsx, apps/web/
   - 그 아래에 회사마다 한 줄이 있습니다: Anthropic(Claude 앱 · Claude Code), OpenAI(Codex), Google(Antigravity), xAI(Grok), 그 밖의 에이전트. 줄을 누르면 권한 · 연결 · 이력이 펼쳐집니다.
   - 회사의 스위치를 끄면 이미 열려 있던 접속도 바로 막히고, 에이전트는 사용자가 막았다는 답을 받습니다. 등록은 지우지 않습니다. 앱 안 대화는 막히지 않습니다.
   - 어느 에이전트인지는 접속할 때 밝힌 이름으로 봅니다. Grok은 Claude Code의 등록도 읽어, 「연결」을 누르지 않아도 접속할 수 있습니다.
-- **회사별 권한**은 프로젝트 읽기, 라이브러리 읽기, 대화 읽기, 쓰기를 따로 켜고 끕니다(1/2).
+- **회사별 권한**은 프로젝트 읽기, 라이브러리 읽기, 대화 읽기, 쓰기, 중앙에 말하기를 따로 켜고 끕니다(1/2).
   - 처음 값: 전에 접속한 회사는 프로젝트와 라이브러리의 읽기와 쓰기가 켜져 있고, 새 회사는 그 둘의 읽기만 켜져 있습니다. 대화 읽기는 모두 꺼져 있습니다.
   - 쓰기는 읽기를 켠 곳에만 됩니다. 앱의 사용법과 피드백 도구는 접속만으로 씁니다.
   - **읽는 범위**를 「고른 프로젝트」로 바꾸면 고른 프로젝트와 그 대화만 읽습니다. 중앙과 앱 고치기의 대화, 하루 메모, 여러 프로젝트를 한꺼번에 보는 표는 「모든 프로젝트」일 때만 읽습니다.
-  - 대화를 켜면 도구 `chat_list` · `chat_read`로 읽습니다. 글은 줄여서 주고 키 · 토큰 · 이메일은 가립니다. 다른 에이전트의 검토는 수만 주고, 다른 대화에서 연 토론은 주지 않습니다. 대화에 말하지는 못합니다.
+  - 대화를 켜면 도구 `chat_list` · `chat_read`로 읽습니다. 글은 줄여서 주고 키 · 토큰 · 이메일은 가립니다. 다른 에이전트의 검토는 수만 주고, 다른 대화에서 연 토론은 주지 않습니다.
+  - **중앙에 말하기**를 켜면 도구 `central_say`로 중앙에 글을 전합니다. 대화 읽기를 켜고 「모든 프로젝트」일 때만 켤 수 있고, 처음에는 모두 꺼져 있습니다. 중앙이 아닌 대화에는 말하지 못합니다([중앙 대화](#/about/agents/central-conversation)).
 - **이력**은 그 회사의 에이전트가 무엇을 읽고 고쳤는지, 무엇이 막혔는지, 사용자가 권한을 언제 바꿨는지를 최근 것부터 보입니다(1/2).
   - 때 · 에이전트 · 도구 · 프로젝트 · 대상만 적고, 글의 내용과 찾은 말은 적지 않습니다. 「수정과 막힘」을 누르면 읽은 것을 빼고 봅니다.
   - 이 컴퓨터의 설정 폴더에만 두고, 커지면 오래된 것부터 지웁니다.
@@ -71,6 +72,10 @@ code: [apps/web/src/AgentSettings.tsx, apps/web/src/OutsideAgents.tsx, apps/web/
   - 까닭: 앱 밖 에이전트가 대화를 읽지 못해, 사용자가 답을 복사해 옮기거나 에이전트가 화면을 조작해야 했다. 대화에는 연구 밖의 말도 들어 있다.
   - 다시 볼 때: 켠 뒤에 대화마다 가려야 할 일이 생길 때.
   - 출처: 명세 195
+- **앱 밖 에이전트는 중앙에만 말하고, 그 말로 대화를 열거나 전하려면 사용자가 카드로 허락한다.** (2027-01-02)
+  - 까닭: 앱 밖 에이전트가 앱의 대화에 일을 이어 주려면 화면을 조작해야 했다. 그 글은 사용자의 말이 아니어서, 중앙이 그대로 일을 벌이면 사용자가 모르는 일이 열린다.
+  - 다시 볼 때: 허락 카드가 너무 잦아 사용자가 읽지 않고 누르게 될 때.
+  - 출처: 명세 195
 
 <!-- en -->
 - The **Agents that call this app** section decides which outside agents may connect and what they may do. This app acts as an MCP server, so agents outside the app use its tools.
@@ -78,11 +83,12 @@ code: [apps/web/src/AgentSettings.tsx, apps/web/src/OutsideAgents.tsx, apps/web/
   - Below it is a row per company: Anthropic (Claude app, Claude Code), OpenAI (Codex), Google (Antigravity), xAI (Grok) and Other agents. Pressing a row opens its permissions, connection and history.
   - Turning a company off also blocks connections already open, and the agent is told that the user blocked it. The registration is not removed. Conversations inside the app are never blocked.
   - The app tells agents apart by the name they give when they connect. Grok also reads Claude Code's registration, so it can connect without Connect.
-- **Permissions by company** are separate switches for reading projects, the library and conversations, and for writing (1/2).
+- **Permissions by company** are separate switches for reading projects, the library and conversations, for writing, and for speaking to Central (1/2).
   - At first a company that has connected before keeps reading and writing projects and the library, and a new company only reads them. Reading conversations is off for all.
   - Writing works only where reading is on. The app guide and the feedback tools need only a connection.
   - With **Which projects** set to Chosen projects, the company reads only those projects and their conversations. Central's and the app's own conversations, day memos and tables across projects need All projects.
-  - Conversations are read with the tools `chat_list` and `chat_read`. Text is shortened, and keys, tokens and emails are hidden. A review by another agent shows only its counts, and a debate opened from another conversation is not given. The agent cannot speak in a conversation.
+  - Conversations are read with the tools `chat_list` and `chat_read`. Text is shortened, and keys, tokens and emails are hidden. A review by another agent shows only its counts, and a debate opened from another conversation is not given.
+  - With **Speak to Central** on, the agent gives Central a message with the tool `central_say`. It needs reading conversations on for All projects, and is off at first for all. The agent cannot speak in any other conversation ([Central conversation](#/about/agents/central-conversation)).
 - **History** shows, newest first, what the company's agents read and changed, what was refused, and when the user changed a permission (1/2).
   - It keeps the time, agent, tool, project and target, never the text or the search words. Changes and refusals leaves out plain reads.
   - It stays in this computer's settings folder, and the oldest entries go when it grows.
@@ -128,4 +134,8 @@ code: [apps/web/src/AgentSettings.tsx, apps/web/src/OutsideAgents.tsx, apps/web/
 - **Reading conversations from outside is a separate permission, off at first.** (2027-01-02)
   - Why: outside agents could not read conversations, so the user copied answers over or the agent had to operate the screen. Conversations also hold things other than research.
   - Revisit when: single conversations have to be hidden after it is on.
+  - Source: spec 195
+- **Outside agents speak only to Central, and the user allows by card what Central opens or sends because of it.** (2027-01-02)
+  - Why: to hand work to a conversation in the app, an outside agent had to operate the screen. Its message is not the user's words, so if Central simply acted on it, work the user does not know about would open.
+  - Revisit when: the cards come so often that the user presses Allow without reading.
   - Source: spec 195

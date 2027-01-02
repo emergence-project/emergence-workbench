@@ -9,7 +9,7 @@ import { logText, OutsideAgents } from './OutsideAgents'
 type Row = SetupView['agents'][number]
 type Company = OutsideView['companies'][number]
 const row = (key: Row['key'], name: string, o: Partial<Row> = {}): Row => ({ key, name, installed: true, registered: false, at: null, command: 'x', ...o })
-const co = (key: Company['key'], o: Partial<Company> = {}): Company => ({ key, at: null, allowed: true, projects: true, library: true, chats: false, write: false, scope: null, ...o })
+const co = (key: Company['key'], o: Partial<Company> = {}): Company => ({ key, at: null, allowed: true, projects: true, library: true, chats: false, say: false, write: false, scope: null, ...o })
 const show = (on: boolean): string => {
   // 이 부품이 읽는 것은 agents와 outside뿐이다
   const setup = {
