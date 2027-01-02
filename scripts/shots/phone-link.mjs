@@ -108,7 +108,7 @@ await caseOf('new-screen', UP, async (page) => {
   await page.reload()
   await open()
   await page.locator('[data-ui="새로 만들기"]').click()
-  await page.locator('[data-ui="새로 만들기 시트"] .ph-line').first().click()
+  await page.locator('[data-ui="만들 것"][data-ui-item="메모"]').click()
   await page.locator('.ph-memo-text').fill('적던 메모')
   running = 'ccccccc3'
   await back()
@@ -142,7 +142,7 @@ await caseOf('keyboard', UP, async (page) => {
   await page.locator('[data-ui="폰 탭 바"]').waitFor()
   assert.match(await page.locator('meta[name="viewport"]').getAttribute('content') ?? '', /interactive-widget=resizes-content/)
   await page.locator('[data-ui="새로 만들기"]').click()
-  await page.locator('[data-ui="새로 만들기 시트"] .ph-line').first().click()
+  await page.locator('[data-ui="만들 것"][data-ui-item="메모"]').click()
   const text = page.locator('.ph-memo-text')
   await text.waitFor()
   await page.setViewportSize({ width: 390, height: 508 })
