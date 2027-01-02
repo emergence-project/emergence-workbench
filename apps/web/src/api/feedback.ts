@@ -11,8 +11,14 @@ export const feedbackChanged = () => window.dispatchEvent(new Event(FEEDBACK_EVE
 
 /** 피드백의 그림 · 시안(pictures/ 안의 경로)의 주소 */
 export const feedbackPictureUrl = (path: string) => `/api/feedback/picture?path=${enc(path)}`
-/** 피드백 그림의 경로: 이름이 남긴 날짜와 시각으로 시작한다. 앱 저장소의 pictures 폴더와 갈린다 */
-export const isFeedbackPicture = (path: string): boolean => /^pictures\/\d{4}-\d{2}-\d{2}-\d{4}[^/]*\.(?:png|jpe?g|webp|gif)$/i.test(path)
+/**
+ * 첨부가 가리키는 피드백 그림의 pictures/ 경로. 이름이 남긴 날짜와 시각으로 시작해 앱 저장소의 pictures 폴더와 갈린다.
+ * 피드백을 맡은 대화에 보낸 첨부에는 서버가 피드백 폴더의 절대 경로나 그 대화가 읽는 사본(…/<내용 해시>/<이름>, 서버 feedbackPictureCopies.ts)을 적어 둔다
+ */
+export function feedbackPictureOf(ref: string): string | undefined {
+  const name = /^(?:(?:.*\/feedback\/)?pictures|\/.*\/[0-9a-f]{16})\/(\d{4}-\d{2}-\d{2}-\d{4}[^/]*\.(?:png|jpe?g|webp|gif))$/i.exec(ref)?.[1]
+  return name && `pictures/${name}`
+}
 
 export const feedbackCalls = {
   /** 피드백 하나 남기기 (피드백 모드 밖에서: 소개 글 고치기 등). 화면 그림 없이 */
