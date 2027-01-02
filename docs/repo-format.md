@@ -247,8 +247,30 @@ star: true
 | `task` | 나온 작업의 id(`workbench/tasks/<id>.md`). `task`가 있고 `topics`가 없으면 작업 노트다: 그 작업의 「노트와 작업물」에 보이고, 주제와 「주제 없는 노트」에는 보이지 않는다. 폴더는 주제 없는 노트와 같다. 그 작업 파일이 없으면 앱은 이 칸을 읽지 않는다 |
 | `kind` | `proof calc theory check summary explore design`. `calc/`는 없으면 `calc`. `none`은 분류 안 함 |
 | `star` | `true` 또는 없음 |
+| `checked` | 사용자의 확인. `at`(확인한 날)과 `hash`(그때 본문의 해시)는 개념노트 머리말과 같은 칸이다(§10.1). `leans` · `leansAt`은 아래 |
 
 - 화면 상태: `paused`→멈춤, `stopped`→폐기, `done`→해결, 그 밖→진행.
+- **기댄 글의 해시**(2027-01-02~, 명세 156 C30~C32): 사용자가 「확인함」을 누르면 앱은 그 노트의 본문이 링크한 노트 · 개념노트마다 그때의 본문 해시를 `checked.leans`에 적는다. 지금 본문의 해시가 적은 것과 다르면 화면이 「기댄 글이 바뀜」을 보인다. 확인한 날 안에 바뀐 글과 커밋하지 않은 고침도 잡힌다.
+
+  ```yaml
+  checked:
+    at: 2027-01-02
+    hash: ee242587833dc928
+    leans:
+      - note: workbench/topics/kempe/chain-swap/note.md   # 같은 프로젝트의 노트 (확인할 때의 저장소 기준 경로)
+        hash: 5f0c6a1b9d2e4c77
+      - note: workbench/topics/discharging/rules/note.md  # 다른 프로젝트의 노트면 그 프로젝트의 id를 함께
+        project: five-color
+        hash: 0c1d2e3f4a5b6c7d
+      - concept: planar-graph                             # 개념노트의 id
+        hash: 1b7e90c2a4d3f688
+  ```
+
+  - 노트의 주인 주제가 바뀌어 폴더가 옮겨 가도 같은 노트로 본다(`workbench/topics/<주제>/<노트>/`와 `workbench/notes/<노트>/`).
+  - `leans`가 없거나 거기에 없는 글(옛 확인, 확인한 뒤에 생긴 링크, 읽지 못한 글)은 날짜로 견준다: 그 글의 「그 날까지의 마지막 커밋」과 지금 본문을 견준다. 그 날은 `leansAt`이 있으면 `leansAt`, 없으면 `at`이다.
+  - `leansAt`은 `leans`가 없는 확인에서 에이전트의 제안을 승인해 `at`만 오늘로 옮길 때 앱이 앞의 날을 남기는 칸이다. `leans`가 있는 확인에서 제안을 승인하면 `leans`를 그대로 둔다. 어느 쪽이든 사용자가 「확인함」을 다시 눌러야 새로 적힌다.
+  - 앱은 이 칸이 없는 옛 노트를 저절로 고쳐 쓰지 않는다. 이 칸을 모르는 옛 버전의 앱은 읽을 때 건너뛰고, 「확인함」을 다시 적을 때 이 칸을 빼고 적는다(그 뒤로는 날짜로 견준다).
+  - 개념노트 머리말의 `checked`에는 이 칸을 적지 않는다.
 - `note.yaml`이 깨지면 이름은 폴더 이름으로 넘어가고, 앱은 고치지 않는다(400).
 
 ### 4.2 원고로서의 노트

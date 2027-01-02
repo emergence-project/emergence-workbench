@@ -82,8 +82,8 @@ export const NoteLinks = z.object({
   citedBy: z.array(linkedNote.strict()),
 }).strict()
 /**
- * GET /researches/:rid/notes/leans: 「확인함」인 노트 가운데, 본문이 링크한 글(노트 · 개념노트)의 본문이 확인한 날 뒤에 바뀐 것 (명세 156 C23).
- * 바뀐 글은 최근 고친 것부터. 저장하지 않고 버전 기록에서 읽는다
+ * GET /researches/:rid/notes/leans: 「확인함」인 노트 가운데, 본문이 링크한 글(노트 · 개념노트)의 본문이 확인한 뒤에 바뀐 것 (명세 156 C23 · C30).
+ * 바뀐 글은 최근 고친 것부터. 확인할 때 note.yaml checked.leans에 적은 해시와 견주고, 해시가 없는 글은 버전 기록에서 읽는다
  */
 export const NoteLeans = z.object({ leans: z.array(z.object({
   file: z.string(),

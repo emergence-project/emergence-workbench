@@ -45,7 +45,7 @@ code:
 - 사용자가 주제 이름을 누르면 앱이 주제 화면을 엽니다. 이 주제의 노트가 노트 카드로 있습니다. 노트 하나가 여러 주제에 들면 그 노트는 모든 주제 화면에 카드로 보입니다.
 - 노트 카드는 지식 첫 화면과 논문 첫 화면과 같은 문서 카드입니다(11/30). 카드에는 고친 날만 보이고, 시각은 마우스를 올리면 보입니다.
   - 미리보기는 노트를 열었을 때의 모습입니다. Markdown 노트는 읽기 화면처럼 보입니다. LaTeX 노트는 컴파일한 PDF의 첫 쪽을 보이고, 이 컴퓨터에 PDF가 없으면 원문의 앞부분을 보입니다.
-  - 속성은 상태, 성격, 최근 시각입니다. 사용자가 확인한 노트(정본)는 최근 시각의 자리에 ✓와 확인한 날을 보입니다. 확인한 뒤 본문이 바뀌면 「확인 뒤 고침」을 보입니다. 노트는 그대로인데 그 노트가 링크한 노트나 개념노트의 본문이 확인한 날 뒤에 바뀌면 ✓ 옆에 「기댄 글이 바뀜」을 보입니다. 누르면 앱이 그 글을 엽니다. 확인 전인 노트에는 표시가 없습니다(12/29, 명세 156). 성격은 증명, 계산, 이론, 검증, 요약, 탐색, 미분류입니다. 계산 노트는 수치를 돌립니다. 이론 노트는 식을 유도하고 확인합니다.
+  - 속성은 상태, 성격, 최근 시각입니다. 사용자가 확인한 노트(정본)는 최근 시각의 자리에 ✓와 확인한 날을 보입니다. 확인한 뒤 본문이 바뀌면 「확인 뒤 고침」을 보입니다. 노트는 그대로인데 그 노트가 링크한 노트나 개념노트의 본문이 확인한 뒤에 바뀌면 ✓ 옆에 「기댄 글이 바뀜」을 보입니다. 확인한 날 안에 바뀌어도 보입니다. 누르면 앱이 그 글을 엽니다. 확인 전인 노트에는 표시가 없습니다(12/29, 명세 156). 성격은 증명, 계산, 이론, 검증, 요약, 탐색, 미분류입니다. 계산 노트는 수치를 돌립니다. 이론 노트는 식을 유도하고 확인합니다.
   - 속성을 가리키면 앱이 노트가 든 주제, 「멈춤」 노트와 「폐기」 노트의 다시 열 조건, 설명을 보입니다.
   - 사용자가 ☆로 즐겨찾기한 노트는 어느 정렬에서도 앞에 옵니다.
 - 정렬은 최근 작업, 상태, 이름입니다. 「해결」 노트와 「폐기」 노트는 접는 패널에 모입니다. 확인한 노트는 「해결」이어도 접지 않습니다. 정렬이 「상태」이면 이 노트도 다른 노트와 함께 놓입니다.
@@ -109,16 +109,16 @@ code:
   - 까닭: 노트가 많아지면 믿고 볼 글을 바로 찾기 어렵다. 확인 전까지 표시하면 표시가 거의 모든 노트에 붙는다.
   - 다시 볼 때: 확인 전인 노트를 따로 찾아야 할 때.
   - 출처: 명세 156, 사용자 결정
-- **확인한 노트가 링크한 글의 본문이 바뀌면 「기댄 글이 바뀜」을 보이고, ✓와 확인한 날은 그대로 둔다. 날짜로 견주고 새로 저장하지 않는다.** (2026-12-29)
-  - 까닭: 노트의 글은 바뀌지 않았지만 그 근거가 달라졌을 수 있다. 사용자가 다시 읽고 「확인함」을 누르면 태그가 사라진다.
-  - 다시 볼 때: 알림이 너무 잦거나, 확인한 날에 바뀐 글도 알려야 할 때.
-  - 출처: 명세 156, 사용자 결정
+- **확인한 노트가 링크한 글의 본문이 바뀌면 「기댄 글이 바뀜」을 보이고, ✓와 확인한 날은 그대로 둔다. 「확인함」을 누를 때 링크한 글마다 본문의 해시를 노트 정보에 적고, 지금 글과 견준다.** (2027-01-02)
+  - 까닭: 노트의 글은 바뀌지 않았지만 그 근거가 달라졌을 수 있다. 날짜로만 견주면 확인한 날 안에 바뀐 글을 놓치고, 에이전트의 제안을 승인해 확인한 날이 바뀔 때 알림이 함께 사라진다. 사용자가 다시 읽고 「확인함」을 누를 때만 태그가 사라진다.
+  - 다시 볼 때: 알림이 너무 잦을 때.
+  - 출처: 명세 156, 사용자 결정. 2026-12-29에는 날짜로 견주고 새로 저장하지 않기로 했다
 
 <!-- en -->
 - When the user clicks a topic name, the app opens the topic screen. The notes of this topic are there as note cards. If a note is in several topics, the note shows as a card on all of those topic screens.
 - A note card is the same document card as on the Knowledge home and the Papers home (11/30). The card shows only the day of the last change; the time shows on hover.
   - The preview is the note as it looks when open. A Markdown note looks like its reading view. A LaTeX note shows the first page of its compiled PDF, and if this computer has no PDF, the start of the source text.
-  - The properties are the status, the kind and the last activity. A note the user reviewed shows ✓ and the review date in place of the last activity. If the body changed after the review, it shows "Edited after review". If the note is the same but the body of a note or concept note it links to changed after the review day, "Source changed" shows next to ✓, and a click opens that text. A note not reviewed yet has no mark (12/29, spec 156). The kinds are Proof, Calculation, Theory, Verification, Summary, Exploration and No kind. A calculation note runs numbers. A theory note derives and checks equations.
+  - The properties are the status, the kind and the last activity. A note the user reviewed shows ✓ and the review date in place of the last activity. If the body changed after the review, it shows "Edited after review". If the note is the same but the body of a note or concept note it links to changed after the review, "Source changed" shows next to ✓, and a click opens that text. A change made on the review day shows too. A note not reviewed yet has no mark (12/29, spec 156). The kinds are Proof, Calculation, Theory, Verification, Summary, Exploration and No kind. A calculation note runs numbers. A theory note derives and checks equations.
   - When the user points to the properties, the app shows the topics of the note, the reopen condition of a "Blocked" or "Dropped" note, and the description.
   - A note that the user stars with ☆ comes first in every sort.
 - The sorts are recent work, status and name. "Solved" and "Dropped" notes collect in a foldable panel. A reviewed note does not fold, even when it is "Solved". If the sort is "Status", these notes stay with the other notes.
@@ -182,7 +182,7 @@ code:
   - Why: with many notes it is hard to find the text to trust. Marking notes not reviewed would put a mark on almost every note.
   - Revisit when: the user needs to find the notes not reviewed yet.
   - Source: spec 156, the user's decision
-- **When the body of a text that a reviewed note links to changes, the note shows "Source changed" and keeps ✓ and the review day. The app compares days and stores nothing new.** (2026-12-29)
-  - Why: the note itself did not change, but what it rests on may have. The tag goes away when the user reads the note again and clicks "Reviewed".
-  - Revisit when: the tag shows too often, or changes made on the review day must show too.
-  - Source: spec 156, the user's decision
+- **When the body of a text that a reviewed note links to changes, the note shows "Source changed" and keeps ✓ and the review day. When the user clicks "Reviewed", the app writes the body hash of each linked text into the note's info and compares it with the text as it is now.** (2027-01-02)
+  - Why: the note itself did not change, but what it rests on may have. Comparing days alone misses a text that changed on the review day, and the tag went away when approving an agent's suggestion moved the review day. The tag goes away only when the user reads the note again and clicks "Reviewed".
+  - Revisit when: the tag shows too often.
+  - Source: spec 156, the user's decision. On 2026-12-29 the decision was to compare days and store nothing new

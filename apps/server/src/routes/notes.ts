@@ -3,9 +3,9 @@ import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/notes'
 import { parseBody, replies } from '../contract.js'
-import { resolveLink } from '../conceptLinks.js'
 import { noteLeans } from '../leanChanges.js'
-import { listNotes, noteLinks, writeNoteHead, type ConceptLookup, type LinkPlace } from '../noteList.js'
+import { linkSource } from '../leanSource.js'
+import { listNotes, noteLinks, writeNoteHead } from '../noteList.js'
 import { revealInFinder } from '../materials.js'
 import { requireHash, WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
@@ -13,8 +13,7 @@ import { t } from '../i18n.js'
 
 export function registerNotes(app: FastifyInstance, ctx: RouteContext): void {
   const { wbOf } = ctx
-  const lookup = (): ConceptLookup | null => { const ix = ctx.conceptIndex(); return ix && { resolve: (n) => resolveLink(ix, n), rows: (ids) => ix.rows(ids) } }
-  const placeOf = (rid: string): LinkPlace => ({ rid, other: (id) => { try { return ctx.registry.get(id) } catch { return null } } })
+  const { lookup, placeOf, marks } = linkSource(ctx)
   /** 프로젝트의 노트 전부 (지운 노트 빼고, 최근 고친 것부터): 상태 · 다시 열 조건 · 성격 · 설명 · 주제 · ★ · 고친 때 */
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/notes', replies(C.NoteList), async (req): Promise<C.NoteList> => ({ notes: listNotes(wbOf(req.params.rid)) }))
   /** 노트 머리말 고치기: { file, patch: { title, topics, kind, description, star }, baseHash(줄의 hash) } */
@@ -22,7 +21,10 @@ export function registerNotes(app: FastifyInstance, ctx: RouteContext): void {
     const b = parseBody(C.NoteHeadBody, req.body)
     // The lock and the checked mark are the user's own marks: the agent entrance does not write them (the same guard as docs/head, routes/docs.ts)
     if (req.headers['x-rw-agent'] !== undefined && (b.patch['locked'] !== undefined || b.patch['review'] !== undefined)) throw new WorkbenchError(403, t('잠금과 확인 표시는 사용자만 바꿉니다. 에이전트 도구로는 하지 못합니다', 'Only the user changes the lock and the checked mark. An agent tool cannot'))
-    return { note: writeNoteHead(wbOf(req.params.rid), b.file, b.patch, requireHash(b.baseHash, t('노트 목록 줄의 hash', 'hash of the note list row'))) }
+    // 「확인함」이면 기댄 글의 해시를 함께 적는다 (명세 156 C30). 링크를 개념노트 색인으로 푼다
+    const check = b.patch['review'] === 'ok'
+    if (check) await ctx.conceptIndex()?.ready()
+    return { note: writeNoteHead(wbOf(req.params.rid), b.file, b.patch, requireHash(b.baseHash, t('노트 목록 줄의 hash', 'hash of the note list row')), check ? () => marks(req.params.rid, b.file) : undefined) }
   })
   /** 노트의 링크: 가리키는 개념노트 · 노트 · 작업, 이 노트를 가리키는 노트(최근 고친 순) */
   app.get<{ Params: { rid: string }; Querystring: { file?: string } }>('/api/researches/:rid/notes/links', replies(C.NoteLinks), async (req): Promise<C.NoteLinks> => {

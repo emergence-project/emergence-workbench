@@ -13,6 +13,7 @@ import { now, wireOf, type Stored } from './agentChatsBase.js'
 import type { Answered } from './agentInfoCard.js'
 import { MoveLineChats } from './agentMoveLine.js'
 import { assertCanBeCanon, canonNote, isCanon, toCanon } from './canon.js'
+import type { LeanMark } from './conceptNotes.js'
 import { t } from './i18n.js'
 import { listNotes } from './noteList.js'
 import type { Registry } from './registry.js'
@@ -81,12 +82,12 @@ export abstract class CanonCardChats extends MoveLineChats {
   }
 
   /** 사용자가 카드에 답한다 (화면의 길만, routes/canon.ts). 옮기지 못하면 카드는 그대로 기다린다 */
-  canonAnswer(id: string, b: CanonAnswerBody, registry: Registry): Chat {
+  canonAnswer(id: string, b: CanonAnswerBody, registry: Registry, marks?: (rid: string, file: string) => LeanMark[]): Chat {
     const c = this.must(id), it = cardsOf(c).find((x) => x.id === b.card)
     if (!it || it.answer || c.machine) throw new WorkbenchError(409, t('이미 답했거나 없는 정본 후보 카드입니다', 'This canon card was already answered or does not exist'))
     if (b.answer === 'move') {
       const wb = registry.get(it.rid)
-      const { from } = toCanon(wb, it.rid, { file: it.file, topic: b.topic, body: it.body })
+      const { from } = toCanon(wb, it.rid, { file: it.file, topic: b.topic, body: it.body }, marks && ((file) => marks(it.rid, file)))
       this.canonDone(it.rid, from, readTopics(wb).find((x) => x.id === b.topic)?.title ?? b.topic)
       return wireOf(c)
     }
