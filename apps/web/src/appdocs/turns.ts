@@ -92,7 +92,10 @@ export const TURN: { kind: DocTurn['kind']; ui: string; name: string; note?: str
 export const turnCount = (turns: readonly DocTurn[]) => turns.reduce((sum, x) => sum + x.n, 0)
 
 /** 어느 화면에서나 (레일 · 알림 종 · 폰). 앱 문서 화면과 같은 요청이라 수가 갈리지 않는다 */
-const useList = () => useQuery({ queryKey: qk.appDocs, queryFn: appDocsApi.list, staleTime: 60_000, refetchInterval: 5 * 60_000, retry: false }).data
+const useListQuery = () => useQuery({ queryKey: qk.appDocs, queryFn: appDocsApi.list, staleTime: 60_000, refetchInterval: 5 * 60_000, retry: false })
+const useList = () => useListQuery().data
+/** 앱 문서의 목록을 받지 못했다: 승인할 글 · 정할 것이 알림과 「내 차례」에서 빠져 있다 (받아 둔 것이 있으면 그것이 보이므로 아니다) */
+export const useDocTurnsFailed = (): boolean => { const q = useListQuery(); return q.isError && !q.data }
 /** 대화 목록 (에이전트 화면과 같은 요청, AgentChatParts.tsx useChatList). 관리자 앱이 아니면 묻지 않는다 */
 export const useTurnChats = (on: boolean) => useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: on }).data?.chats
 export function useDocTurns(): DocTurn[] {

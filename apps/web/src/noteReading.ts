@@ -5,9 +5,9 @@ import { loadCitedBib } from './citedBib'
 import { CITE_EVENT, citeKeys } from './citeKeys'
 import { useConceptRender } from './conceptRender'
 import { sectionOf } from './conceptSection'
+import { taskLinkRoute } from './noteLinks'
 import { openCite } from './noteScreen'
 import type { RenderOptions } from './ObsidianMarkdown'
-import { looksLikeRepoPath } from './repoPaths'
 import { go } from './router'
 
 /** 기호 모음(공유 기호 파일) + 이 노트에서 처음 나온 순서의 인용 번호 + bib의 제목 (프로젝트 bib, 없으면 공유 라이브러리) */
@@ -30,15 +30,15 @@ export function useNoteRender(text: string, rapi: ResearchApi, rid?: string): Re
 }
 
 /**
- * 작업 문서의 [이름](저장소/경로.md): 입력란의 @로 넣은 노트 · 파일 링크를 파일 탭으로 연다. 그대로 두면 브라우저가 앱 주소 밑의 없는 쪽을 연다.
- * 노트 본문에는 쓰지 않는다: 노트의 경로는 그 노트의 폴더에서 센다 (noteLinks.ts)
+ * 작업 문서의 [이름](경로.md): 노트면 노트 화면, 작업이면 작업 문서, 그 밖의 파일이면 파일 탭으로 연다. 그대로 두면 브라우저가 앱 주소 밑의 없는 쪽을 연다.
+ * file = 이 작업의 파일, notes = 이 프로젝트의 노트 파일들. 경로는 「링크」 칸과 같이 푼다 (noteLinks.ts taskLinkRoute).
+ * 노트 본문에는 쓰지 않는다: 노트의 경로는 그 노트의 폴더에서만 센다 (noteLinks.ts)
  */
-export function followPath(rid: string, e: React.MouseEvent): boolean {
-  let to = (e.target instanceof Element ? e.target.closest('a[href]')?.getAttribute('href') : null) ?? ''
-  try { to = decodeURI(to) } catch { /* 풀 수 없는 주소는 적힌 그대로 본다 */ }
-  if (to.startsWith('#') || !looksLikeRepoPath(to)) return false
+export function followPath(rid: string, file: string, notes: readonly string[], e: React.MouseEvent): boolean {
+  const route = taskLinkRoute(rid, file, (e.target instanceof Element ? e.target.closest('a[href]')?.getAttribute('href') : null) ?? '', notes)
+  if (!route) return false
   e.preventDefault()
-  go({ page: 'file', rid, path: to.replace(/^\.\//, '') })
+  go(route)
   return true
 }
 
