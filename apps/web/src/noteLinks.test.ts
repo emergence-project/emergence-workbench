@@ -1,7 +1,7 @@
 // 노트 본문의 상대 경로 링크 (12/28 피드백 02:22): 노트의 폴더에서 풀어 그 노트 · 작업 · 파일의 화면으로
 import { describe, expect, it } from 'vitest'
 import type { PlacedBlock } from '@rw/core'
-import { noteLinkRoute } from './noteLinks'
+import { noteLinkRoute, taskLinkRoute } from './noteLinks'
 import { renderObsidian } from './ObsidianMarkdown'
 import { href } from './router'
 
@@ -34,5 +34,32 @@ describe('노트의 상대 경로 링크가 여는 화면', () => {
     expect(renderObsidian('[b](../b-/note.md) [밖](https://example.org)', { href: link })).toContain(`<a href="${href({ page: 'part', rid: 'p', file: B })}">b</a> <a href="https://example.org">`)
     const block: PlacedBlock = { doc: 'docs/x/note.md', note: 'x', n: 0, kind: 'theorem', title: '', body: '[y](../y.md)', refs: [], from: 0, to: 0 } as never
     expect(renderObsidian('![[x#^abcde]]', { href: link, block: () => block })).toContain(`<a href="${href({ page: 'file', rid: 'p', path: 'docs/y.md' })}">y</a>`)
+  })
+})
+
+describe('작업 글의 링크가 여는 화면 (2027-01-02: 보고의 `../notes/…` 링크가 「저장소 안의 파일 경로가 아닙니다」를 열었다)', () => {
+  const T = 'workbench/tasks/2027-01-02-x.md'
+  const open = (link: string) => taskLinkRoute('p', T, link, [A, B, C])
+  it('작업 파일에서 센 노트 경로는 노트 화면으로, 절(#)은 떼고, 주제 폴더로 옮긴 노트도 찾는다', () => {
+    expect(open('../notes/a/note.md')).toEqual({ page: 'part', rid: 'p', file: A })
+    expect(open('../notes/a/note.md#절')).toEqual({ page: 'part', rid: 'p', file: A })
+    expect(open('../notes/c/note.md')).toEqual({ page: 'part', rid: 'p', file: C })
+  })
+  it('입력란의 @가 넣는 맨 위에서 센 경로도 같은 노트 · 작업 · 파일로 간다', () => {
+    expect(open('workbench/notes/a/note.md')).toEqual({ page: 'part', rid: 'p', file: A })
+    expect(open('workbench/tasks/2026-12-01-y.md')).toEqual({ page: 'task', rid: 'p', task: '2026-12-01-y' })
+    expect(open('./scripts/five_color.py')).toEqual({ page: 'file', rid: 'p', path: 'scripts/five_color.py' })
+  })
+  it('같은 폴더의 다른 작업은 작업 문서로 간다', () => {
+    expect(open('2026-12-01-y.md')).toEqual({ page: 'task', rid: 'p', task: '2026-12-01-y' })
+  })
+  it('없는 노트의 경로는 작업 파일에서 센 그 파일을 파일 탭으로 연다', () => {
+    expect(open('../notes/z/note.md')).toEqual({ page: 'file', rid: 'p', path: 'workbench/notes/z/note.md' })
+  })
+  it('저장소 밖을 가리키는 경로는 지금처럼 파일 탭이 까닭을 말한다', () => {
+    expect(open('../../../x/y.md')).toEqual({ page: 'file', rid: 'p', path: '../../../x/y.md' })
+  })
+  it('웹 주소와 앱 주소(#/…)는 브라우저에 맡긴다', () => {
+    for (const x of ['https://a.b/c.md', 'mailto:a@b.c', '#/r/p/k/near', '#절']) expect(open(x), x).toBeUndefined()
   })
 })

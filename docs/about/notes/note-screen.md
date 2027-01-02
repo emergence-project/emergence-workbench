@@ -52,7 +52,7 @@ figure: NoteToolbarFigure
   - 긴 이름은 앞부분과 확장자만 남기고 …으로 줄입니다. 한 노트에 이름이 같은 파일이 둘이면 위 폴더를 붙입니다. 옮기거나 지운 파일은 옆에 「옮김」 · 「지움」이 붙습니다.
   - 7자 이상의 커밋 번호는 파랑 밑줄과 ↗로 보이고, 누르면 GitHub의 그 커밋을 엽니다. GitHub에 올린 커밋만 링크가 됩니다.
   - 저장소에 없는 경로와 커밋, 폴더 없이 이름만 적은 파일, 폴더 경로, 명령 속 경로, 코드 블록은 적은 그대로 보입니다. 노트 파일의 글은 바뀌지 않고, 수정하는 화면에는 칩이 없습니다.
-- Markdown 노트에 `[이름](../다른-노트/note.md)`처럼 적은 상대 경로 링크는 그 노트의 폴더를 기준으로 찾습니다(12/28). 누르면 노트는 노트 화면, 작업은 작업 화면, 그 밖의 파일은 파일 탭으로 열립니다. 없는 파일이나 작업이면 열린 화면이 없다고 알립니다. 저장소 밖으로 나가는 경로는 열지 않고 글로만 보입니다. 웹 주소는 그대로입니다.
+- Markdown 노트에 `[이름](../다른-노트/note.md)`처럼 적은 상대 경로 링크는 그 노트의 폴더를 기준으로 찾습니다(12/28). 누르면 노트는 노트 화면, 작업은 작업 화면, 그 밖의 파일은 파일 탭으로 열립니다. 없는 파일이나 작업이면 열린 화면이 없다고 알립니다. 저장소 밖으로 나가는 경로는 열지 않고 글로만 보입니다. 웹 주소는 그대로입니다. 작업 문서(요청 · 보고)의 글 속 링크도 같은 규칙이고, 경로는 그 작업 파일의 폴더와 저장소 맨 위에서 찾습니다(2027-01-02).
 - Markdown 노트의 `[[개념노트]]`는 읽기 화면과 바로 보기에서 에이전트 답과 같은 초록 칩으로 보입니다(12/27). 논문 번호 [1]은 밑줄 없는 파랑 글자이고, 가리키면 밑줄이 생깁니다.
 - 그림 문단에 작업물 그림을 적으면(`![설명](../../outputs/<작업물>/<파일>)`) 노트에 그 그림이 보입니다. 앞 판과 다른 폴더의 파일은 보이지 않습니다. 이름에 빈칸이나 괄호가 있으면 경로를 `<…>`로 감쌉니다. 감싼 그림에는 그림 번호가 붙지 않고, 컴파일한 PDF에는 아직 들어가지 않습니다.
 - ▶은 노트를 컴파일하고 PDF를 옆 패널에 엽니다.
@@ -121,7 +121,7 @@ figure: NoteToolbarFigure
   - A long name is shortened with … and keeps its start and its extension. When two files in one note have the same name, the parent folder is added. A moved or deleted file has "Moved" or "Deleted" beside it.
   - A commit number of 7 or more characters shows as a blue underlined link with ↗ and opens that commit on GitHub. Only commits that are on GitHub become links.
   - Paths and commits that are not in the repository, file names without a folder, folder paths, paths inside commands and code blocks show exactly as written. The text in the note file does not change, and the editing view has no chips.
-- A relative link such as `[name](../other-note/note.md)` in a Markdown note is resolved from the folder of that note (12/28). A click opens a note on the note screen, a task on the task screen and any other file in a file tab. If the file or the task does not exist, the opened screen says so. A path that leaves the repository does not open and shows as plain text. Web addresses stay as they are.
+- A relative link such as `[name](../other-note/note.md)` in a Markdown note is resolved from the folder of that note (12/28). A click opens a note on the note screen, a task on the task screen and any other file in a file tab. If the file or the task does not exist, the opened screen says so. A path that leaves the repository does not open and shows as plain text. Web addresses stay as they are. A link in a task document (its request and report) follows the same rule, and its path is looked up from the folder of the task file and from the top of the repository (2027-01-02).
 - `[[concept note]]` in a Markdown note shows as the same green chip as in agent replies, in the reading view and in Live (12/27). A paper number [1] is blue text without an underline, and hovering underlines it.
 - A figure paragraph that names an output picture (`![caption](../../outputs/<output>/<file>)`) shows that picture in the note. Older versions and files in other folders are not shown. When the file name has a space or parentheses, wrap the path in `<…>`. A wrapped picture gets no figure number and is not in the compiled PDF yet.
 - ▶ compiles the note and opens the PDF in the side panel.

@@ -1,7 +1,8 @@
 import { t } from './i18n'
 import { describe, expect, it } from 'vitest'
 import type { Task } from './api/tasks'
-import { agentPrompt, cardAsks, cardConclusion, durationText, judgeFace, judgeOrder, shortStamp, splitJudge, splitReport, taskLine, taskTiming } from './taskView'
+import { v2Task } from './taskListFixture'
+import { agentPrompt, cardAsks, cardConclusion, durationText, judgeFace, judgeOrder, shortStamp, splitJudge, splitReport, taskDocRoute, taskLine, taskTiming } from './taskView'
 
 const task = (over: Partial<Task>): Task => ({
   id: '2026-10-05-x', file: 'workbench/tasks/2026-10-05-x.md', title: 'x', agent: 'claude-code', created: '2026-10-05 09:10', state: 'working', task: '일',
@@ -26,6 +27,17 @@ describe('맡긴 일 화면 말', () => {
     const prop = judgeFace(task({ state: 'proposed', mtime: now, proposal: { endCondition: ['A', 'B'], reason: '까닭' } }), now)
     expect(prop).toMatchObject({ wait: t('오늘', 'today'), middle: '까닭', check: null, ask: { prop: true, more: 0 }, act: { kind: 'prop' } })
     expect(judgeFace(task({ state: 'result', resultAt: '2026-11-22 09:00', endCheck: 'pass' }), now)).toMatchObject({ ask: null, check: { tone: 'ok' }, act: { kind: 'res' } })
+  })
+
+  it('형식 2 작업의 결론은 2절의 첫 문단이고, 여는 주소는 판정할 첫 주장이다 (2027-01-02: 폰의 줄이 「결론 없음」이라 말했다)', () => {
+    const sections = { plan: '### 목표\n\n세어 본다', summary: '**모두** 다섯 색으로 칠했다.\n\n둘째 문단', process: '', issues: '', opinion: '' }
+    const tk = v2Task('t', { top: 'judge', reasons: [{ kind: 'plan-confirm', count: 1 }, { kind: 'judge', count: 2, claims: ['C-02', 'C-03'] }] }, 0, { state: 'result' })
+    expect(judgeFace({ ...tk, v2: { ...tk.v2!, sections } }).middle).toBe('모두 다섯 색으로 칠했다.')
+    expect(judgeFace(tk).middle).toBe('')
+    expect(taskDocRoute('r', tk)).toEqual({ page: 'task', rid: 'r', task: 't', claim: 'C-02' })
+    // 판정할 주장이 없거나 옛 형식이면 문서의 맨 위
+    expect(taskDocRoute('r', v2Task('u', { top: 'agent' }, 0))).toEqual({ page: 'task', rid: 'r', task: 'u' })
+    expect(taskDocRoute('r', task({}))).toEqual({ page: 'task', rid: 'r', task: '2026-10-05-x' })
   })
 
   it('완료 조건 제안은 결론과 확인 요청을 제안으로 채운다', () => {

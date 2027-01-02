@@ -1157,6 +1157,8 @@ export const PHONE_SCREENS = [
   // 예제에는 승인만 남은 작업이 없어 빈 보기다. 줄과 「승인」은 phone-press.mjs의 turn-page가 본다
   ['phone-turns-confirm', '#/turns?confirm=1', '내 차례 보기'],
   ['phone-sheet', '#/turns?old=1', '답 시트', '[data-ui="내 차례 줄"][data-ui-item^="rec:"]'],
+  // 형식 2 작업의 줄 (2027-01-02): 시트가 아니라 작업 문서의 판정할 주장으로 간다. 작업은 앞의 작업 문서 화면들이 만들어 둔 것이다 (task-docs.mjs)
+  ['phone-turn-task-doc', '#/turns', '주장 카드', '[data-ui="내 차례 줄"][data-ui-item$="-five-color-12"]'],
   ['phone-projects', '#/projects', '폰 프로젝트 카드'],
   ['phone-topics', '#/projects/{rid}', '폰 주제'],
   ['phone-topic-notes', '#/projects/{rid}/t/kempe', '폰 노트'],

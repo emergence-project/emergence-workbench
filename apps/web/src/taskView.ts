@@ -1,6 +1,8 @@
 import { taskTurn, type BlockStatus } from '@rw/core'
 import type { Task, TaskAsk, TaskState } from './api/tasks'
 import { plural, t as tr } from './i18n'
+import type { Route } from './router'
+import { plainLine } from './taskFigure'
 
 /**
  * 맡긴 일(작업 탭, 10/7)을 화면에 보이는 말과 묶음으로 바꾸는 순수 함수들.
@@ -20,6 +22,12 @@ export const taskTitles = new Map<string, string>()
 
 /** 판단할 것: 결과가 왔거나 완료 조건을 제안한 일 */
 export const needsJudgment = (t: Task) => t.state === 'result' || t.state === 'proposed'
+
+/** 작업을 여는 주소: 형식 2이고 판정할 주장이 있으면 그 첫 주장으로 (내 차례의 줄 · 접힌 줄 · 폰의 작업 줄이 같이 쓴다) */
+export function taskDocRoute(rid: string, t: Pick<Task, 'id' | 'v2'>): Route {
+  const claim = t.v2?.status.reasons.find((r) => r.claims?.length)?.claims?.[0]
+  return { page: 'task', rid, task: t.id, ...(claim && { claim }) }
+}
 
 const AGENT_NAMES: Record<string, string> = { 'claude-code': 'Claude Code', codex: 'Codex', mcp: 'MCP' }
 /** 사용자가 더한 에이전트(x-이름)는 그 이름만 */
@@ -166,7 +174,8 @@ export function judgeFace(t: Task, now = Date.now()): JudgeFace {
     wait: days ? tr(`${days}일 기다림`, `waited ${plural(days, 'day')}`) : tr('오늘', 'today'),
     waitTip: `${tr(`올림 ${posted}`, `Posted ${posted}`)} · ${agentName(t.agent)} · ${timing.tip}`,
     first: t.priority === 1,
-    middle: (proposed ? t.proposal?.reason : t.conclusion) ?? '',
+    // 형식 2의 결론은 2절에 있다 (작업 목록의 「결과」 줄과 같은 글). 옛 칸 conclusion은 비어 있다
+    middle: (proposed ? t.proposal?.reason : t.v2 ? plainLine(t.v2.sections?.summary ?? '') : t.conclusion) ?? '',
     check,
     issues: t.issues.length,
     ask,

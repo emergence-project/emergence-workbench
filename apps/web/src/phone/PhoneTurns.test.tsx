@@ -5,11 +5,12 @@ import type { ComponentProps, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FeedbackItem } from '../api'
+import { oldTask, v2Task } from '../taskListFixture'
 import type { Button as ButtonPart } from '../parts/Button'
-import type { TurnItem } from './turns'
+import { judgedInDoc, type TurnItem } from './turns'
 
 const seen = vi.hoisted(() => ({ items: [] as TurnItem[], clicks: {} as Record<string, () => unknown>, review: vi.fn(async (_key: string, _verdict: string, _note?: string, _base?: string) => ({})) }))
-vi.mock('./turns', async (orig) => ({ ...(await orig<typeof import('./turns')>()), useTurns: () => ({ items: seen.items, count: 0, loading: false, projects: [], failed: { research: [], feedback: [] } }) satisfies ReturnType<typeof import('./turns')['useTurns']> }))
+vi.mock('./turns', async (orig) => ({ ...(await orig<typeof import('./turns')>()), useTurns: () => ({ items: seen.items, count: 0, loading: false, projects: [], failed: { research: [], feedback: [], docs: [] } }) satisfies ReturnType<typeof import('./turns')['useTurns']> }))
 vi.mock('../api', async (orig) => {
   const real = await orig<typeof import('../api')>()
   return { ...real, api: { ...real.api, reviewFeedback: seen.review } }
@@ -69,5 +70,20 @@ describe('폰 「답할 것」의 「내가 확인」', () => {
     expect(html).not.toContain('☐ 목록이 보인다.')
     expect(html).toContain('data-ui="처리 승인"')
     expect(draw(<TurnSheet x={plain} onClose={() => undefined} onSaved={() => undefined} />)).not.toContain('내가 확인할 조건')
+  })
+})
+
+describe('형식 2 작업의 차례 (2027-01-02: 폰의 시트와 카드의 단추가 옛 판정 길을 불러 409가 났다)', () => {
+  const item = (task: ReturnType<typeof oldTask>): TurnItem => ({ kind: 'task', key: `task:r:${task.id}`, at: '', rid: 'r', project: '프로젝트', task })
+  const fresh = item(v2Task('new', { top: 'judge', reasons: [{ kind: 'judge', count: 1, claims: ['C-01'] }] }, 0, { state: 'result' }))
+  const old = item(oldTask('old', 'result', 0))
+  it('작업 문서에서 판정하는 것은 형식 2 작업뿐이다', () => {
+    expect([judgedInDoc(fresh), judgedInDoc(old), judgedInDoc(plain)]).toEqual([true, false, false])
+  })
+  it('카드에 옛 판단 단추(의견 보내기 · 승인)가 없다. 옛 형식 작업의 카드에는 그대로 있다', () => {
+    const card = (x: TurnItem) => /<article[^>]*data-ui="내 차례 카드".*?<\/article>/.exec(list(x))![0]
+    expect(card(fresh)).not.toContain('<button')
+    expect(card(old)).toContain('data-ui="승인"')
+    expect(card(old)).toContain('data-ui="수정 요청"')
   })
 })
