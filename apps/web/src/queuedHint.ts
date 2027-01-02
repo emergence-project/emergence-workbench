@@ -5,7 +5,7 @@ import { t } from './i18n'
 export function queuedWhy(why: QueueWhy | undefined): string {
   switch (why) {
     case 'memory': return t('메모리에 여유가 생기면 시작합니다', 'Starts when enough memory is free')
-    case 'cpu': return t('CPU에 여유가 생기면 시작합니다', 'Starts when the CPU is less busy')
+    case 'cpu': return t('막 시작한 대화의 몫까지 CPU에 여유가 생기면 시작합니다', 'Starts when the CPU has room, new conversations included')
     case 'limit': return t('동시 실행 수가 차서, 하나가 끝나면 시작합니다', 'The number you set is reached: starts when one finishes')
     case 'cap': return t('이 컴퓨터의 상한이 차서, 하나가 끝나면 시작합니다', 'This computer\'s maximum is reached: starts when one finishes')
     default: return t('자리가 나면 시작합니다', 'Starts when there is room')

@@ -133,7 +133,7 @@ function ProjectPage({ project: p, view, onSaved }: { project: ResearchListItem;
   const topics = useTopicActs(p.id, changed, onSaved), newNote = useNewNote(), trash = useNoteTrash(p.id).data?.length ?? 0
   const newTopic = async () => {
     try {
-      const made = topics.data && await askNewTopic(p.id, topics.data.hash, t('설명은 만든 주제의 ⋯ › 「주제 수정」에서 적습니다.', 'Add a description from ⋯ › "Edit topic" on the new topic.'))
+      const made = topics.data && await askNewTopic(client, p.id,topics.data.hash, t('설명은 만든 주제의 ⋯ › 「주제 수정」에서 적습니다.', 'Add a description from ⋯ › "Edit topic" on the new topic.'))
       if (!made) return
       topics.done()
       onSaved(topicMade(made))

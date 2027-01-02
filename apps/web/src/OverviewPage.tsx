@@ -20,7 +20,7 @@ import { openTodoPlace, todoPlace } from './todoItems'
 import { go } from './router'
 import { chooseRecordFilter, focusTodo, todoKey } from './workRecords'
 import { reviewStatusLabel } from './reviewStatus'
-import { askNewTopic, topicMade } from './topicActs'
+import { askNewTopic, keepTopicsHash, topicMade } from './topicActs'
 import { oneOf, store } from './store'
 import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID, noTopicLabel } from './noteKinds'
 import { NewCard, NoteCardView } from './NoteCardView'
@@ -390,11 +390,11 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
   useEffect(() => { if (collapse) setExpanded(false) }, [collapse])
 
   const starTopic = (topic: Topic) => data && api.patchTopic(topic.id, { star: !topic.star }, data.hash)
-    .then(() => { void refresh(); onChanged(); onSaved(topic.star ? t(`"${topic.title}"${eulReul(topic.title)} 즐겨찾기에서 뺐습니다`, `Removed "${topic.title}" from favorites`) : t(`"${topic.title}"${eulReul(topic.title)} 즐겨찾기에 넣었습니다`, `Added "${topic.title}" to favorites`)) }).catch(fail)
+    .then((saved) => { keepTopicsHash(client, rid, saved); void refresh(); onChanged(); onSaved(topic.star ? t(`"${topic.title}"${eulReul(topic.title)} 즐겨찾기에서 뺐습니다`, `Removed "${topic.title}" from favorites`) : t(`"${topic.title}"${eulReul(topic.title)} 즐겨찾기에 넣었습니다`, `Added "${topic.title}" to favorites`)) }).catch(fail)
   const createTopic = async () => {
     try {
       if (!data) return
-      const topic = await askNewTopic(rid, data.hash, t('만든 뒤 설명과 카드 미리보기를 적습니다.', 'Add a description and card preview after creating it.'))
+      const topic = await askNewTopic(client, rid,data.hash, t('만든 뒤 설명과 카드 미리보기를 적습니다.', 'Add a description and card preview after creating it.'))
       if (!topic) return
       await refresh()
       setEditing(topic.id)

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import YAML from 'yaml'
 import { publishFeedback } from './feedback.js'
-import { assertPrivateRemote, ensurePersonalClone, githubRepoOf, githubVisibility, personalRemote, pullPersonal, useGithubFetch, useGithubToken } from './personalRepo.js'
+import { assertPrivateRemote, differingFiles, ensurePersonalClone, githubRepoOf, githubVisibility, personalRemote, pullPersonal, useGithubFetch, useGithubToken } from './personalRepo.js'
 import { Registry } from './registry.js'
 
 let tmp: string
@@ -127,6 +127,41 @@ describe('개인 저장소', () => {
     expect(await pullPersonal(dir)).toEqual({ ok: true })
     expect(fs.readFileSync(path.join(dir, 'feedback/status.yaml'), 'utf8')).toBe('a: 2\n')
     expect(fs.readFileSync(path.join(dir, 'feedback/2026-10-08.md'), 'utf8')).toBe('아직 안 올림\n')
+  })
+})
+
+describe('GitHub와 글이 다른 파일 수 (2027-01-02: 다 올라갔는데 「↑3367」)', () => {
+  it('앞선 커밋이 쌓여도 글이 같으면 0이고, 올리지 않은 글이 생기면 그 파일만 센다', async () => {
+    const remote = remoteWith('p4', { 'feedback/status.yaml': 'a: 1\n', 'rules/research.md': '규칙\n' })
+    const dir = path.join(tmp, 'cfg4/personal'), seed = path.join(tmp, 'p4-seed')
+    await ensurePersonalClone(dir, remote)
+    git(dir, 'config', 'user.name', 't'); git(dir, 'config', 'user.email', 't@t')
+    expect(await differingFiles(dir)).toBe(0)
+    // 다른 곳이 먼저 올린 뒤 이 컴퓨터의 피드백을 올리고 받기를 되풀이한다
+    for (const n of [1, 2, 3]) {
+      git(seed, 'pull', '-q', 'origin', 'main')
+      fs.writeFileSync(path.join(seed, 'feedback/status.yaml'), `a: ${n + 1}\n`)
+      git(seed, 'commit', '-qam', 'status'); git(seed, 'push', '-q', 'origin', 'HEAD:main')
+      fs.writeFileSync(path.join(dir, `feedback/2027-01-0${n}.md`), `# ${n}\n`)
+      expect((await publishFeedback(path.join(dir, 'feedback'))).pushed).toBe(true)
+      expect(await pullPersonal(dir)).toEqual({ ok: true })
+    }
+    expect(Number(git(dir, 'rev-list', '--count', '@{upstream}..HEAD'))).toBeGreaterThan(3)
+    expect(await differingFiles(dir)).toBe(0)
+    // 고친 파일 · 새 파일 · 지운 파일, 커밋했어도 올리지 않았으면 센다
+    fs.writeFileSync(path.join(dir, 'feedback/2027-01-01.md'), '# 고침\n')
+    fs.writeFileSync(path.join(dir, 'feedback/새 글.md'), '새것\n')
+    fs.rmSync(path.join(dir, 'rules/research.md'))
+    expect(await differingFiles(dir)).toBe(3)
+    git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'not pushed')
+    expect(await differingFiles(dir)).toBe(3)
+  })
+  it('따라가는 브랜치가 없거나 git 폴더가 아니면 null', async () => {
+    const dir = path.join(tmp, 'plain')
+    fs.mkdirSync(dir)
+    expect(await differingFiles(dir)).toBeNull()
+    execFileSync('git', ['init', '-q', dir])
+    expect(await differingFiles(dir)).toBeNull()
   })
 })
 

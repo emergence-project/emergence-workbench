@@ -241,6 +241,22 @@ export async function publishPersonal(dir: string, folder: string, message: stri
   await publishPaths(dir, [folder], { message, merge: true, mergeText: feedbackMergeFor })
 }
 
+/**
+ * 이 컴퓨터의 글이 GitHub(마지막으로 받은 상태)와 다른 파일의 수. 커밋하지 않은 것과 새 파일도 센다.
+ * 앞선 커밋 수로는 알 수 없다: 올릴 때 GitHub 위에 커밋을 따로 만들어(pathsync.ts) 이 컴퓨터의 커밋은 글이 다 올라간 뒤에도 남는다 (2027-01-02: 「↑3367」).
+ * 따라가는 브랜치가 없거나 git을 읽지 못하면 null
+ */
+export async function differingFiles(dir: string): Promise<number | null> {
+  const read = (args: string[]) => gitAt(dir, args, { timeout: GIT_TIMEOUT.backup, env: { GIT_OPTIONAL_LOCKS: '0' } })
+  try {
+    const [changed, added] = await Promise.all([
+      read(['diff', '--name-only', '--no-renames', '-z', '@{upstream}', '--']),
+      read(['ls-files', '-z', '--others', '--exclude-standard']),
+    ])
+    return new Set([...changed.split('\0'), ...added.split('\0')].filter(Boolean)).size
+  } catch { return null }
+}
+
 /** 알릴 때 쓰는 원격의 자리(주소면 호스트, 아니면 그대로. 주소의 로그인 정보는 빼고) */
 function hostOf(url: string): string {
   const scp = /^[\w.-]+@([\w.-]+):/.exec(url)

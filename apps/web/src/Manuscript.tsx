@@ -274,7 +274,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
         onEdit: () => void startEdit(), editDisabled: text === null || conflict || tools.busy || !!operating?.row.locked, onDone: () => void finish(),
         onCompile: isOperatingDoc(file) ? undefined : () => void compile(), compiling: ms.compiling, compileDisabled: !info || text === null || conflict, compileTip: t(`컴파일 — ${title}`, `Compile: ${title}`), compileUi: '원고 컴파일',
         menu: [...partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload, docMenu: row?.file === file ? tools.menu : operating?.menu }),
-          phone && tools.doc && renameMenuItem(tools.doc.title, tools.rename, tools.busy || tools.doc.locked)],
+          phone && tools.doc && renameMenuItem(tools.doc.title, edit.renameSaved(tools.rename), tools.busy || tools.doc.locked)],
         anchors: info && <>
           {cs && <CompileSettings rid={rid} ms={info} control={{ open: cs, setOpen: setCs }} disabled={ms.compiling || text === null} onCompile={() => void compile()} />}
           {ex && <ExportLink rid={rid} ms={info} control={{ open: ex, setOpen: setEx }} />}
