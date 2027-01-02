@@ -2,11 +2,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { chatCap, chatRoom, CHAT_CPUS, CHAT_MAX, CHAT_MIN, CpuMeter, CPU_BUSY_MAX, MemoryGauge, queueLine, type Mem, type Room } from './appMemory.js'
+import { chatCap, chatRoom as roomFor, CHAT_CPUS, CHAT_MAX, CHAT_MIN, CpuMeter, CPU_BUSY_MAX, freshOf, MemoryGauge, queueLine, type Mem, type Room } from './appMemory.js'
 import { AgentChats, type RunEvent } from './agentChats.js'
 
 const GB = 1024 ** 3
 const mem = (freePct: number, totalGb: number): Mem => ({ free: freePct / 100, total: totalGb * GB })
+/** n개가 방금 시작했을 때 (메모리 몫과 CPU 몫을 모두 뺀다) */
+const chatRoom = (live: number, n: number, m: Mem | undefined, cap: number, picked?: number): Room => roomFor(live, { memory: n, cpu: n }, m, cap, picked)
 
 describe('동시에 도는 대화 수 (11/19)', () => {
   it('안전 상한은 컴퓨터 크기로: 32GB부터 메모리 2GB에 하나 · 코어의 1.5배 (1/1)', () => {
@@ -55,7 +57,19 @@ describe('동시에 도는 대화 수 (11/19)', () => {
     // 둘 다 모자라면 메모리를 말한다
     expect(chatRoom(3, 0, { ...mem(10, 64), cpus: 18, busy: 1 }, 18)).toEqual({ ok: false, why: 'memory' })
   })
-  it('한꺼번에 몰리지 않는다: 막 시작한 대화마다 코어 2개를 미리 빼, 쉬는 컴퓨터에서도 3분에 몇 개씩만 는다', () => {
+  it('CPU 몫은 재는 창과 같은 1분만 미리 뺀다: 그 뒤에는 잰 값에 들어 있어 두 번 세지 않는다. 메모리 몫은 3분 (1/2)', () => {
+    const now = 10 * 60_000, ago = (...secs: number[]) => freshOf(secs.map((s) => now - s * 1000), now)
+    const at = (busy: number, free = 77): Mem => ({ ...mem(free, 32), cpus: 12, busy })
+    expect(ago(0, 59, 60, 179, 180)).toEqual({ memory: 4, cpu: 2 })
+    // 12코어 · 사용 45%: 1분이 지난 셋이면 시작하고, 막 시작한 셋이면 기다린다 (45% + 3 × 2코어 = 95%)
+    expect(roomFor(6, ago(61, 90, 170), at(0.45), 16)).toEqual({ ok: true })
+    expect(roomFor(6, ago(5, 20, 40), at(0.45), 16)).toEqual({ ok: false, why: 'cpu' })
+    // 실제로 바쁘면 막 시작한 것이 없어도 기다린다
+    expect(roomFor(6, ago(61, 90, 170), at(0.81), 16)).toEqual({ ok: false, why: 'cpu' })
+    // 1분이 지나도 메모리 몫은 그대로 뺀다: 45%(14.4GB) − 3 × 3GB < 8GB
+    expect(roomFor(6, ago(61, 90, 170), at(0.45, 45), 16)).toEqual({ ok: false, why: 'memory' })
+  })
+  it('한꺼번에 몰리지 않는다: 막 시작한 대화마다 코어 2개를 미리 빼, 쉬는 컴퓨터에서도 1분에 몇 개씩만 는다', () => {
     /** 아무도 끝나지 않고 CPU도 아직 그대로일 때 한 번에 시작하는 수 */
     const burst = (cpus: number, gb: number, busy?: number) => {
       let n = 0
@@ -93,7 +107,7 @@ describe('동시에 도는 대화 수 (11/19)', () => {
   })
   it('줄 선 까닭을 저마다 다른 말로 적는다', () => {
     expect(queueLine('memory')).toBe('메모리에 여유가 생기면 시작합니다')
-    expect(queueLine('cpu')).toBe('CPU에 여유가 생기면 시작합니다')
+    expect(queueLine('cpu')).toBe('막 시작한 대화의 몫까지 CPU에 여유가 생기면 시작합니다')
     expect(queueLine('limit')).toBe('동시 실행 수가 차서, 하나가 끝나면 시작합니다')
     expect(queueLine('cap')).toBe('이 컴퓨터의 상한이 차서, 하나가 끝나면 시작합니다')
   })

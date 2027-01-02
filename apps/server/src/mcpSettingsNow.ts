@@ -35,7 +35,7 @@ function proposableText(p: { ok: true; body: unknown } | { ok: false; error: Tex
 const PICK = { off: 'off', manual: 'only when the user presses', instant: 'automatic' } as const
 const MERGE = { green: 'when CI is green', approved: 'after the user approves', never: 'only by the user' } as const
 const ANSWER = { manual: 'on request', instant: 'right away', daily: 'once a day' } as const
-const WHY = { memory: 'not enough free memory', cpu: 'the CPU is busy', limit: 'the picked number is reached', cap: 'this computer\'s maximum is reached', restart: 'the app waits to restart' } as const
+const WHY = { memory: 'not enough free memory', cpu: 'the CPU is busy or set aside for conversations that just started', limit: 'the picked number is reached', cap: 'this computer\'s maximum is reached', restart: 'the app waits to restart' } as const
 
 export function settingsText(s: SettingsNow, now = new Date()): string {
   const out: string[] = ['Settings now (read only; the user changes them in Settings):']
