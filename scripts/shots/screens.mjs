@@ -1100,6 +1100,8 @@ export const DEFAULT_SCREENS = [
   ['task-doc-links', '#/r/{rid}/k/{doc:judge}', '[data-ui="오른쪽 사이드바"] [data-ui="관련 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="links"]']],
   // 「작업 추가」 창 (명세 108 C5): 다섯 칸과 아래 줄의 고르기
   ['task-doc-add', '#/r/{rid}/tasks', '[role="dialog"]', '작업 추가'],
+  // 4절 남은 일의 「새 작업으로 ›」가 여는 같은 창: 참고 자료에 이 작업의 보고서가 미리 들어 있다
+  ['task-doc-next-start', '#/r/{rid}/k/{doc:judge}', '[role="dialog"]', '새 작업으로'],
   ['task-doc-agent', '#/r/{rid}/k/{doc:judge}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 맡은 대화가 없는 작업: 에이전트 칸에 주 대화가 열린다 (12/26 피드백). 주 대화를 처음 여므로(shots.mjs) 작업 문서의 맨 끝
   ['task-doc-ask-main', '#/r/{rid}/k/{doc:end}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],

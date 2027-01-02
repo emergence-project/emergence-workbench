@@ -220,6 +220,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // central · app: 사용자가 돌릴 명령은 bash 블록에 적고, 끝나면 앱이 출력을 보낸다는 한 줄(TERMINAL_BRIEF)을 더함 (2027-01-01 피드백)
   // first: 앱 고치기의 상한을 「코어 하나 · 메모리 3GB에 하나」가 아니라 이 컴퓨터의 상한이라고 적음. 수는 컴퓨터마다 달라 넣지 않는다 (2027-01-01 사용자 결정)
   // first: 중앙의 PR 댓글 도구(pr_comment) 한 줄과 github_read의 댓글 읽기, 고위험 목록의 prComment.ts를 더함 (2027-01-02 사용자 결정)
+  // mcpCentral · mcpDebate: 개념을 설명하거나 주장의 근거로 쓰기 전에 사용자가 확인한 개념노트를 먼저 찾는다는 한 줄을 더함. 앱 고치기 대화에는 보내지 않는다 (2027-01-02 전체 검토)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -232,8 +233,15 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
       central: '41cb4e054d814201', debate: '97864cd83c76fd52', app: 'd612c65efe397a3a', first: 'fcb771a6fda290ee',
-      mcpCentral: '7af7b3131ae3366d', mcpApp: 'c578f815c1cada80', mcpDebate: '116cfbe02e713b79', safety: '50c139ba83e0f622',
+      mcpCentral: '0aa9a75c75471c77', mcpApp: 'c578f815c1cada80', mcpDebate: '7b8615c33b624685', safety: '50c139ba83e0f622',
     })
+  })
+
+  it('tells a conversation to look for the user\'s checked concept note before it explains a concept, but not a conversation that changes an app', () => {
+    const line = 'A note the user checked (checked: ok) comes before your own account'
+    const text = (o: object) => instructions(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', plugins: [], ...o }))
+    for (const o of [{}, { chat: 'c' }, { central: true }, { chat: 'c', debate: true }, { outside: true }]) expect(text(o), JSON.stringify(o)).toContain(line)
+    for (const o of [{ appChat: 'c', chat: 'c' }, { appChat: 'c', chat: 'c', otherApp: true }]) expect(text(o), JSON.stringify(o)).not.toContain(line)
   })
 
   const none = { notesOff: true }

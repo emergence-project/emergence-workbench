@@ -52,6 +52,27 @@ describe('C7 · task_run_add', () => {
     expect(read).toMatchObject({ duplicates: [], skipped: 0 })
   })
 
+  it('잠금 파일은 맨 위와, 실행이 가리킨 파일의 폴더에서 맨 위까지 찾아 적는다. 가리키지 않은 폴더와 저장소 밖은 보지 않는다', async () => {
+    const id = await task()
+    const put = (f: string, text = 'x\n') => { fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), text) }
+    const made = ['analysis/uv.lock', 'analysis/fit/run.py', 'analysis/fit/Manifest.toml', 'sim/in/a.csv', 'sim/Cargo.lock', 'other/poetry.lock']
+    for (const f of made) put(f)
+    const outside = fs.mkdtempSync(path.join(tmp, 'locks-out-'))
+    fs.writeFileSync(path.join(outside, 'uv.lock'), 'x\n'); fs.symlinkSync(outside, path.join(repo, 'linked'))
+    try {
+      const names = async (n: string, payload: Record<string, unknown>) => { expect((await run({ taskId: id, requestId: n, ...payload })).statusCode).toBe(200); return (lines(id).at(-1)!.env as { locks: string[] }).locks.map((l) => l.replace(/#[0-9a-f]{64}$/, '')) }
+      const top = await names('a', {})
+      expect(top.some((l) => l.includes('/'))).toBe(false)
+      // 명령에 적힌 경로: 그 파일의 폴더와 그 위 폴더
+      expect(await names('b', { cmd: 'python "analysis/fit/run.py" --seed 1' })).toEqual([...top, 'analysis/fit/Manifest.toml', 'analysis/uv.lock'])
+      // 입력 파일과 폴더로 적은 낱말
+      expect(await names('c', { cmd: 'cargo run', in: ['sim/in/a.csv'] })).toEqual([...top, 'sim/Cargo.lock'])
+      expect(await names('d', { cmd: 'cd analysis && uv run fit.py' })).toEqual([...top, 'analysis/uv.lock'])
+      // 저장소 밖(.. · 밖을 가리키는 링크)과 없는 경로는 건너뛴다
+      expect(await names('e', { cmd: `python linked/run.py ../x.py ${outside} none/run.py linked` })).toEqual(top)
+    } finally { fs.rmSync(path.join(repo, 'linked'), { force: true }); for (const f of ['analysis', 'sim', 'other']) fs.rmSync(path.join(repo, f), { recursive: true, force: true }) }
+  })
+
   it('수치 · 기호 결과는 근거의 세기를 함께 적어야 받고, 앞 판의 줄과 모르는 결과도 실행으로 읽는다', async () => {
     const id = await task()
     const found = (n: string, finding: unknown, kind?: string) => run({ taskId: id, requestId: n, finding, ...(kind ? { kind } : {}) })

@@ -25,7 +25,7 @@ type Rec = Record<string, unknown>
 const isRec = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.isArray(v)
 
 export const runsPath = (wb: Workbench, taskId: string) => path.join(wb.root, TASKS_DIR, `${taskId}.runs.jsonl`)
-/** 환경에 적는 잠금 파일 (저장소 맨 위에 있는 것만) */
+/** 환경에 적는 잠금 파일: 저장소 맨 위와, 실행이 가리킨 파일(입력 · 출력 · 명령에 적힌 경로)의 폴더에서 맨 위까지 (environment) */
 const LOCK_FILES = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'uv.lock', 'poetry.lock', 'requirements.txt', 'Pipfile.lock', 'environment.yml', 'Manifest.toml', 'Cargo.lock', 'lake-manifest.json', 'lean-toolchain']
 
 /** 파일 전체의 SHA-256. 나눠 읽는다(큰 데이터 파일을 한 번에 메모리에 올리지 않는다) */
@@ -133,8 +133,29 @@ function inEntry(wb: Workbench, raw: string): string {
   return h ? `${rel}#${h.sha}` : rel
 }
 
-function environment(dir: string): RunRecord['env'] {
-  const locks = LOCK_FILES.flatMap((f) => { const h = fileSha(path.join(dir, f)); return h ? [`${f}#${h.sha}`] : [] })
+/**
+ * The folders to look for lock files in: the top first, then every folder from a touched path up to the top.
+ * touched = repository paths the run named (inputs, outputs, words of the command). A project that keeps its lock file in a subfolder had none recorded.
+ * A path that is missing, or that leaves the repository (by `..` or through a link), is skipped.
+ */
+function lockFolders(dir: string, touched: string[]): string[] {
+  const rels = new Set<string>([''])
+  let top: string
+  try { top = fs.realpathSync.native(dir) } catch { return [''] }
+  for (const raw of touched) {
+    let real: string, folder: boolean
+    try { real = fs.realpathSync.native(path.resolve(dir, raw)); folder = fs.statSync(real).isDirectory() } catch { continue }
+    const rel = path.relative(top, folder ? real : path.dirname(real))
+    if (rel.startsWith('..') || path.isAbsolute(rel)) continue
+    for (let at = rel; at && at !== '.'; at = path.dirname(at)) rels.add(at.split(path.sep).join('/'))
+  }
+  return [...rels]
+}
+/** The words of a command that may be repository paths: quotes off, options out. Most are not paths, and lockFolders skips what does not exist */
+const cmdWords = (cmd: string): string[] => cmd.split(/\s+/).slice(0, 64).map((w) => w.replace(/^['"]|['"]$/g, '')).filter((w) => w && !w.startsWith('-'))
+
+function environment(dir: string, touched: string[] = []): RunRecord['env'] {
+  const locks = lockFolders(dir, touched).flatMap((d) => LOCK_FILES.flatMap((f) => { const rel = d ? `${d}/${f}` : f, h = fileSha(path.join(dir, rel)); return h ? [`${rel}#${h.sha}`] : [] }))
   return { host: `${process.platform} ${process.arch}`, locks }
 }
 
@@ -199,7 +220,7 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
     ...(body.lean === undefined ? {} : bigLean ? { leanFile: overflow(wb, taskId, runId, 'lean', body.lean) } : { lean: body.lean }),
     ...(body.finding ? { finding: body.finding } : {}),
     ...(commit ? { commit } : {}), ...(status !== null && !inner ? { dirty: status.trim() !== '' } : {}),
-    env: environment(copy?.dir ?? wb.codeRepo),
+    env: environment(copy?.dir ?? wb.codeRepo, [...(inputs ?? []).map((i) => i.split('#')[0]!), ...(out ?? []).flatMap((o) => ('path' in o && typeof o.path === 'string' ? [o.path] : [])), ...cmdWords(body.cmd)]),
   }
   // 쓰기 전에 읽는 쪽 계약으로 한 번 본다: 읽지 못할 줄을 덧붙이지 않는다
   C.RunRecord.parse(record)

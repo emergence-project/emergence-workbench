@@ -27,8 +27,15 @@ import { WorkbenchError, type Workbench } from './workbench.js'
 const TEXT_MAX = 20_000
 const quoted = (s: string) => s.trim().split(/\r?\n/).map((l) => (l ? `> ${l}` : '>')).join('\n')
 
-/** 참고 자료의 표기 풀이: 카드의 @ · [[ 목록이 개념노트는 [[이름]], 문헌은 [@키]로 적는다 */
+/** A reference that is another task's file: <workbench folder>/tasks/<id>.md (tasks.ts repoRel) */
+const TASK_REF = /(?:^|\/)tasks\/[^/\s]+\.md$/
+
+/**
+ * 참고 자료의 표기 풀이: 카드의 @ · [[ 목록이 개념노트는 [[이름]], 문헌은 [@키]로 적는다.
+ * An earlier task among them carries the ways that already failed (the tried list of its claims, its attempts): say so, or a new conversation walks the same dead end again
+ */
 const refHelp = (refs: readonly string[]) => [
+  ...(refs.some((r) => TASK_REF.test(r)) ? ['…/tasks/<id>.md = an earlier task (task_read with that id). Before you choose a method, read what it already tried and why that stopped: the tried list of its claims, and its attempts that ended against or stopped'] : []),
   ...(refs.some((r) => r.startsWith('[[')) ? ['[[name]] = a concept note (library_search, concept_read)'] : []),
   ...(refs.some((r) => r.startsWith('[@')) ? ['[@key] = a paper in the library, by its bib key (paper_read)'] : []),
 ].map((x) => `\n${x}`).join('')

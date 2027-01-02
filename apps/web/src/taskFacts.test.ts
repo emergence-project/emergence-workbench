@@ -97,6 +97,11 @@ describe('근거의 사실', () => {
     expect(g.map((x) => x.kind)).toEqual(['lit', 'reason'])
     expect(g[0]!.rows.map((r) => [r.facts, r.cautions])).toEqual([[[], ['초록만 (에이전트가 보고함)']], [['원문 확인 (에이전트가 보고함)'], []]])
   })
+  it('사용자 판단은 에이전트가 보고한 것이라고 적는다: 기록을 가리키든 아니든', () => {
+    const g = evidenceGroups('t', claim({ evidence: [{ kind: 'user', note: '사용자가 받아들임' }, { kind: 'user', ref: '2026-12-20 10:00' }] }), runs())
+    expect(g.map((x) => x.kind)).toEqual(['user'])
+    expect(g[0]!.rows.map((r) => r.facts)).toEqual([['에이전트가 보고함'], ['에이전트가 보고함']])
+  })
 })
 
 describe('지문의 글과 세 신호', () => {
