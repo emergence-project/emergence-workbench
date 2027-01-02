@@ -85,7 +85,7 @@ export type Route =
   /** 폰의 관리 (홈의 ⚙, 12/26)와 라이브러리 첫 화면 */
   | { page: 'manage' }
   | { page: 'shelves' }
-  | { page: 'memos'; /** 메모 id, 새 메모는 'new' */ id?: string; /** 달력 탭 */ calendar?: true }
+  | { page: 'memos'; /** 메모 id, 새 메모는 'new' */ id?: string; /** 달력 탭 */ calendar?: true; /** 달력에서 고른 채 여는 날 (YYYY-MM-DD, 폰의 홈에서 누른 일정) */ day?: string }
   /** 시작하기 (12/2): ① Claude 로그인 ② 폴더 고르기 ③ 질문 남기기 */
   | { page: 'start' }
   /** 옛 레일의 저장소: 설정 › 저장소로 연다 (12/23). 현황과 저장소 쪽의 「저장소에서 동기화 ›」가 아직 쓴다 */
@@ -234,7 +234,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'turns') { const q = new URLSearchParams(query), place = q.get('place'); return { page: 'turns', ...(place && { place }), ...(q.has('old') && { old: true as const }) } }
   if (parts[0] === 'manage') return { page: 'manage' }
   if (parts[0] === 'shelves') return { page: 'shelves' }
-  if (parts[0] === 'memos' && parts[1] === 'calendar') return { page: 'memos', calendar: true, ...(parts[2] && { id: parts[2] }) }
+  if (parts[0] === 'memos' && parts[1] === 'calendar') { const day = new URLSearchParams(query).get('day'); return { page: 'memos', calendar: true, ...(parts[2] && { id: parts[2] }), ...(day && /^\d{4}-\d\d-\d\d$/.test(day) && { day }) } }
   if (parts[0] === 'memos') return parts[1] ? { page: 'memos', id: parts[1] } : { page: 'memos' }
   if (parts[0] === 'start') return { page: 'start' }
   if (parts[0] === 'register') {
@@ -318,7 +318,7 @@ export function href(r: Route): string {
     case 'turns': return `#/turns${r.place ? `?place=${e(r.place)}` : r.old ? '?old=1' : ''}`
     case 'manage': return '#/manage'
     case 'shelves': return '#/shelves'
-    case 'memos': return `#/memos${r.calendar ? '/calendar' : ''}${r.id ? `/${e(r.id)}` : ''}`
+    case 'memos': return `#/memos${r.calendar ? '/calendar' : ''}${r.id ? `/${e(r.id)}` : ''}${r.calendar && r.day ? `?day=${r.day}` : ''}`
     case 'start': return '#/start'
     case 'repos': return '#/settings/repos'
     case 'projects': return `#/projects${r.project ? `/${e(r.project)}${r.tid ? `/t/${e(r.tid)}` : r.view ? `/${r.view}` : ''}` : ''}`

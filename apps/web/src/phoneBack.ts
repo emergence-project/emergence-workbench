@@ -42,6 +42,16 @@ const onPop = () => {
 }
 let listening = false
 
+/** 시트나 창을 닫은 뒤에 할 일: 이력의 제 자리를 거둔 뒤에 부른다. 먼저 부르면 새 화면이나 새 시트의 자리를 거둬 버린다 */
+export function afterSheet(run: () => void): void {
+  let done = false
+  const go = () => { if (done) return; done = true; window.removeEventListener('popstate', go); window.setTimeout(run) }
+  window.addEventListener('popstate', go)
+  window.setTimeout(go, 200)
+}
+/** 이력에 자리를 둔 폰에서만 afterSheet, 아니면 바로 (askText.tsx: 이름을 받아 만든 것을 여는 화면이 곧바로 뒤로 밀려났다) */
+export const afterSpot = (run: () => void): void => { if (atSpot()) afterSheet(run); else run() }
+
 /** 떠 있는 동안(on) 뒤로 가기가 이것을 닫는다. always: 폰 폭이 아니어도 (시트) */
 export function usePhoneBack(onClose: () => void, { on = true, always = false }: { on?: boolean; always?: boolean } = {}): void {
   const close = useRef(onClose)

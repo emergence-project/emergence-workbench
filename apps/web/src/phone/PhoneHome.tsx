@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { api, googleApi } from '../api'
 import { isoDay, monthDay } from '../format'
@@ -38,7 +39,7 @@ export function PhoneHome({ onSaved }: { onSaved(m: string): void }) {
   )
 }
 
-/** 오늘과 내일의 일정 · 마감, 지난 마감 */
+/** 오늘과 내일의 일정 · 마감, 지난 마감. 일정을 누르면 달력의 그날이 열린다 */
 function Today() {
   const now = new Date(), today = isoDay(now), tomorrow = isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
   const events = useQuery({ queryKey: ['phone-home', 'events', today], queryFn: () => googleApi.events(today, tomorrow), retry: false }).data?.events ?? []
@@ -50,13 +51,13 @@ function Today() {
   const dayName = (iso: string) => (iso < today ? t(`${monthDay(iso)} 지남`, `Overdue ${monthDay(iso)}`) : iso === tomorrow ? t('내일', 'Tomorrow') : t('오늘', 'Today'))
   const rows = [
     ...dues.map((d) => ({ key: d.key, at: d.due, title: d.text, sub: `${dayName(d.due)} · ${t('마감', 'Due')} · ${d.title}`, icon: Icon.todo, open: () => { focusTodo(d.todo); go({ page: 'records', rid: d.rid }) } })),
-    ...events.map((e) => { const at = e.date < today ? today : e.date; return { key: `event:${e.id}`, at: `${at}T${e.time ?? ''}`, title: e.title, sub: [dayName(at), e.time ?? t('종일', 'All day')].join(' · '), icon: Icon.calendar, open: undefined } }),
+    ...events.map((e) => { const at = e.date < today ? today : e.date; return { key: `event:${e.id}`, at: `${at}T${e.time ?? ''}`, title: e.title, sub: [dayName(at), e.time ?? t('종일', 'All day')].join(' · '), icon: Icon.calendar, open: () => go({ page: 'memos', calendar: true, day: at }) } }),
   ].sort((a, b) => a.at.localeCompare(b.at))
-  if (!rows.length) return null
   return (
     <PhoneGroup title={t('오늘', 'Today')} ui="폰 오늘">
-      {rows.map((r) => r.open ? <PhoneLine key={r.key} ui="오늘의 마감" icon={r.icon} title={r.title} sub={r.sub} onClick={r.open} />
-        : <div key={r.key} className="ph-line" data-ui="오늘의 일정"><span className="ph-line-icon" aria-hidden>{r.icon}</span><span className="ph-line-text"><b>{r.title}</b><small>{r.sub}</small></span></div>)}
+      {rows.map((r) => <PhoneLine key={r.key} ui={r.key.startsWith('event:') ? '오늘의 일정' : '오늘의 마감'} icon={r.icon} title={r.title} sub={r.sub} onClick={r.open} />)}
+      {/* 늘 있는 길 (2027-01-02 승인 시안 phone-places): 전에는 일정도 남은 메모도 없으면 달력과 메모로 갈 수 없었다 */}
+      <PhoneLine ui="폰 메모와 달력" icon={Icon.memo} title={t('메모와 달력', 'Memos and calendar')} onClick={() => go({ page: 'memos' })} />
     </PhoneGroup>
   )
 }
@@ -79,12 +80,15 @@ function News() {
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const { unread, mark, placeName } = useNoticeSeen(projects)
   const news = unread(notices).filter((n) => !n.need && !isAppNotice(n))
+  const [all, setAll] = useState(false)
   if (!news.length) return null
+  const rest = all ? 0 : Math.max(0, news.length - NEWS)
   return (
     <section className="ph-lines" data-ui="폰 소식">
       <div className="ph-lines-head"><h2>{t('소식', 'News')}</h2><button type="button" className="ph-all" data-ui="소식 모두 읽음" onClick={() => mark(news)}>{t('모두 읽음', 'Mark all read')}</button></div>
       <div className="ph-lines-box">
-        {news.slice(0, NEWS).map((n) => <PhoneLine key={n.key} ui="폰 소식 줄" title={n.text} sub={[n.place && placeName(n.place), noticeKindName(n)].filter(Boolean).join(' · ')} onClick={() => { mark([n]); n.open?.() }} />)}
+        {(all ? news : news.slice(0, NEWS)).map((n) => <PhoneLine key={n.key} ui="폰 소식 줄" title={n.text} sub={[n.place && placeName(n.place), noticeKindName(n)].filter(Boolean).join(' · ')} onClick={() => { mark([n]); n.open?.() }} />)}
+        {rest > 0 && <PhoneLine plain ui="소식 모두 보기" title={t(`소식 ${rest}개 더 보기`, `Show ${rest} more`)} onClick={() => setAll(true)} />}
       </div>
     </section>
   )

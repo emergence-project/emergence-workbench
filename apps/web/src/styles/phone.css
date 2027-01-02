@@ -206,6 +206,8 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-menu { margin: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-3)) 0; }
 .ph-menu .ph-line { min-height: 52px; padding-inline: var(--sp-4); }
 .ph-menu .ph-line + .ph-line { border-top-color: var(--line); }
+/* 절 목차 시트: 작은 절은 들여 쓴다 */
+.ph-toc-sub { padding-left: var(--sp-4); font-weight: var(--fw-normal); }
 
 
 /* 관리 › 피드백: 보기 단추 아래에 답할 것이나 맥과 같은 피드백 화면 */
@@ -327,6 +329,9 @@ button.ph-line:active { background: var(--bg-hover); }
 select.ph-memo-project { font-size: var(--fs-md); }
 .ph-memo-text { font-size: var(--fs-md); }
 .ph-memo-save { align-self: stretch; justify-content: center; }
+/* 피드백에 붙인 그림: 긴 화면 그림도 저장 단추를 밀어내지 않게 낮춘다 */
+.ph-attached { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.ph-attached img { max-width: 60%; max-height: 160px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 /* 내 차례의 확인만 한 줄 (11/23, 12/1부터 카드 틀의 접힌 한 줄): 옅은 고리 점 · 종류 · 제목 … 승인. 폰에서는 줄 높이 42px로 누르기 쉽게 */
 .ph-confirm-row.kcard.is-line { padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--card-pad-x); background: var(--bg-side); }
 /* 많은 종류를 접은 한 줄과 펼친 목록 (phone/TurnFold.tsx, 2027-01-01): 카드 틀의 접힌 한 줄. 폰은 곳의 이름을 글 뒤에 잇는다 */

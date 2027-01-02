@@ -6,7 +6,8 @@ import { IconButton } from '../parts/Button'
 import { usePhone } from '../phoneLayout'
 import { PhoneLine } from './lines'
 import { BarShown, useBarSlot, useScreenBar } from './screen'
-import { afterSheet, Sheet } from './Sheet'
+import { afterSheet } from '../phoneBack'
+import { Sheet } from './Sheet'
 
 /** 폰 머리줄의 이름과 ⋯ 사이: 그 화면에서 가장 자주 쓰는 일 하나만 (2027-01-02 사용자 승인 시안 phone-first-top). 나머지는 useScreenBar의 ⋯ 줄로 */
 export function BarAct({ children }: { children: ReactNode }) {

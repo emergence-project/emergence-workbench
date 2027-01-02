@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { CHATS_PAGE, OUTPUTS_PAGE, REPO_PAGE } from '../agentChatGroups'
+import type { AutoDoc } from '../ChatChips'
 import type { MoreItem } from '../parts/MoreMenu'
 import { go, type Route } from '../router'
 
@@ -61,7 +62,9 @@ export function goBack(r: Route): void {
 export const routeProject = (r: Route): string | undefined => ('rid' in r ? r.rid : r.page === 'projects' ? r.project : undefined)
 
 // ---------- 화면이 머리줄에 주는 것 ----------
-export interface ScreenBar { /** 안쪽 화면의 이름 (노트 · 글 · 대화 · 책의 제목) */ title?: string; /** ⋯ 시트의 줄 */ items?: (MoreItem | null | false | undefined)[] }
+/** 지금 보는 글: ⋯ 맨 위의 「에이전트와 대화」가 이 글을 붙여 rid에서 새 대화를 연다. name은 ⋯의 묶음 이름 (「이 노트」) */
+export interface TalkAbout { rid: string; name: string; doc: AutoDoc }
+export interface ScreenBar { /** 안쪽 화면의 이름 (노트 · 글 · 대화 · 책의 제목) */ title?: string; /** ⋯ 시트의 줄. heading이 있는 줄부터 새 묶음이다 */ items?: (MoreItem | null | false | undefined)[]; talk?: TalkAbout }
 
 const bars = new Map<symbol, () => ScreenBar>()
 const listeners = new Set<() => void>()
@@ -79,7 +82,7 @@ export function useScreenBar(bar: ScreenBar | null): void {
   const id = useMemo(() => Symbol('bar'), []), shown = useContext(BarShown)
   const latest = useRef(bar)
   latest.current = bar
-  const key = bar && shown ?JSON.stringify([bar.title, rows(bar).map((x) => [x.label, !!x.disabled, !!x.checked])]) : ''
+  const key = bar && shown ? JSON.stringify([bar.title, bar.talk?.doc.file, bar.talk?.doc.title, rows(bar).map((x) => [x.label, !!x.disabled, !!x.checked, x.select?.value])]) : ''
   useEffect(() => {
     if (!key) return
     bars.set(id, () => latest.current ?? {})
@@ -95,8 +98,9 @@ const slotNow = () => slot
 export const useBarSlot = (): HTMLElement | null => useSyncExternalStore(subscribe, slotNow, slotNow)
 
 /** 지금 화면이 준 이름과 줄. 나중에 뜬 것(안쪽 부품)이 이긴다 */
-export function useScreenBarNow(): { title?: string; items: MoreItem[] } {
+export function useScreenBarNow(): { title?: string; items: MoreItem[]; talk?: TalkAbout } {
   useSyncExternalStore(subscribe, () => version, () => version)
   const all = [...bars.values()].map((f) => f()), items = all.flatMap(rows)
-  return { title: all.reverse().find((b) => b.title)?.title, items }
+  all.reverse()
+  return { title: all.find((b) => b.title)?.title, items, talk: all.find((b) => b.talk)?.talk }
 }

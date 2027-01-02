@@ -1,7 +1,7 @@
 import { appAddressOf, LIBRARY_RID, parseNoteBlocks } from '@rw/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ConflictError, docsApi, type DocHeadSaved, type DocReviewChoice, type NoteDoc } from './api'
-import { askConfirm } from './askText'
+import { askConfirm, askText } from './askText'
 import type { FlashAction } from './flash'
 import { AddToStudyDialog } from './StudyAddTo'
 import { MoveNoteDialog, openDoc, undoAction } from './MoveNote'
@@ -193,6 +193,14 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
 }
 
 export const NOT_DELETED = () => t('저장하지 못한 글이 있어 지우지 않았습니다. 저장 상태를 확인해 주세요.', 'Not deleted: some text is not saved. Check the save status.')
+
+/** 폰의 ⋯ 「이름 수정」 (2027-01-02 사용자 승인 시안 phone-places): 맥은 고치기를 열어 머리줄에서 바꾸는데, 폰에서는 본문을 고치지 않아 이름을 바꿀 길이 없었다 */
+export function renameMenuItem(title: string, rename: (draft: string) => unknown, disabled: boolean): ToolbarItem {
+  return { label: t('이름 수정', 'Rename'), ui: '폰 노트 이름 수정', disabled, tip: t('잠긴 노트는 이름을 바꾸지 않습니다', 'A locked note is not renamed'), onClick: () => void (async () => {
+    const next = (await askText({ title: t('이름 수정', 'Rename'), label: t('이름', 'Name'), initial: title, ok: t('저장', 'Save') }))?.trim()
+    if (next && next !== title) await rename(next)
+  })() }
+}
 
 /** ⋯ 메뉴의 「파일 다시 읽기」: 두 노트 화면이 같은 항목을 쓴다 (명세 70 ④). onClick은 저장하지 않은 고침을 버리고 다시 읽는다 */
 export function reloadMenuItem(onClick: () => void): ToolbarItem {
