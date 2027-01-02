@@ -255,6 +255,7 @@ function Top({ book, at, groups, folded, sel, acts, quiz, onResume }: { book: St
 }
 
 function Outline({ book, groups, at, sel, acts, due, tuning, onEdit }: { book: StudyBook; groups: Group[]; at: number; sel: StudyView | number | null; acts: TopicActs; /** 오늘 복습할 것의 수 */ due: number; /** 조율하는 중이면: card = 답할 제안이 있다 */ tuning?: 'open' | 'card'; onEdit(): void }) {
+  const phone = usePhone()
   const many = groups.length > 1
   // 과목이 둘 이상이면 지금 공부하는 장과 연 장이 든 과목만 펼친다. 누르면 그 뒤로는 누른 대로
   const [open, setOpen] = useState<Record<string, boolean>>({})
@@ -266,7 +267,8 @@ function Outline({ book, groups, at, sel, acts, due, tuning, onEdit }: { book: S
   return (
     <nav className="st-outline" aria-label={t('주제와 목차', 'Topic and outline')} data-ui="공부 목차">
       <div className="st-views">{nav('about')}{nav('refs', book.refs.length)}{nav('quiz', due > 0 ? t(`오늘 ${due}`, `${due} today`) : '')}</div>
-      <header className="st-outline-h"><b>{t('목차', 'Outline')}</b>{book.chapters.length > 0 && <span className="muted">{t(`${book.chapters.length}장`, `${book.chapters.length} ch.`)}</span>}<span className="sp" />
+      {/* 사이드바에서는 보기의 이름이 이미 「목차」라 여기서는 「장」이라고 적는다 (2027-01-02 사용자 말). 폰은 보기 단추가 없어 「목차」다 */}
+      <header className="st-outline-h"><b>{phone ? t('목차', 'Outline') : t('장', 'Chapters')}</b>{book.chapters.length > 0 && <span className="muted">{phone ? t(`${book.chapters.length}장`, `${book.chapters.length} ch.`) : book.chapters.length}</span>}<span className="sp" />
         {book.chapters.length > 0 && <IconButton sm on={adding} aria-expanded={adding} data-ui="장 더하기" data-tip={t('장 추가', 'Add a chapter')} aria-label={t('장 추가', 'Add a chapter')} onClick={() => setAdding(!adding)}>{Icon.plus}</IconButton>}
         {book.chapters.length > 0 && <IconButton sm data-ui="목차 고치기" data-tip={t('목차 수정', 'Edit the outline')} aria-label={t('목차 수정', 'Edit the outline')} onClick={onEdit}>{Icon.pencil}</IconButton>}</header>
       {adding && <AddLine label={t('장 이름', 'Chapter name')} placeholder={last ? t(`「${last}」의 끝에 추가`, `Add to the end of "${last}"`) : t('장 이름', 'Chapter name')} onClose={() => setAdding(false)}
