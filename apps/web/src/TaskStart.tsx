@@ -20,7 +20,7 @@ import { qk } from './queries'
 import { RefsField } from './RefsField'
 import { refsOf, type RefsValue } from './refText'
 import { go } from './router'
-import { nextGoal, taskTitleOf } from './taskStartText'
+import { nextGoal, nextRefs, taskTitleOf } from './taskStartText'
 import { like } from './store'
 import { keptDrafts } from './unsent'
 
@@ -53,7 +53,7 @@ export function TaskStartDialog({ rid, from, onClose }: { rid: string; from?: St
   const key = !from ? rid : 'record' in from ? `${rid}/${from.record.target}/${from.record.id}` : `${rid}/${from.task.id}/${from.index}`
   const [f, setF] = useState(() => kept.get(key) ?? (!from ? { title: '', topic: '', task: '', end: '', refs: NO_REFS }
     : 'record' in from ? { title: taskTitleOf(from.text), topic: '', task: from.text, end: '', refs: NO_REFS }
-      : { title: taskTitleOf(from.next.task), topic: from.task.topic ?? '', task: nextGoal(from.next), end: from.next.endCondition ?? '', refs: NO_REFS }))
+      : { title: taskTitleOf(from.next.task), topic: from.task.topic ?? '', task: nextGoal(from.next), end: from.next.endCondition ?? '', refs: nextRefs(from.task) }))
   const [first] = useState(f)
   const set = (x: Partial<typeof f>) => setF((now) => ({ ...now, ...x }))
   useEffect(() => { if (f !== first) kept.set(key, f) }, [f, first, key])
