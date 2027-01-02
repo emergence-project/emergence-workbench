@@ -39,7 +39,7 @@
 .td-read + .td-plan > summary { padding: var(--sp-2) var(--sp-4); }
 /* 번호는 줄의 왼쪽 여백에: 긴 제목이 접혀도 번호만 남는 줄이 없다 */
 .td-line:has(> .td-read-n) { --n: calc(1.5em + var(--sp-2)); padding-left: calc(var(--sp-4) + var(--n)); }
-.td-read-n { flex: none; width: 1.5em; margin-left: calc(-1 * var(--n)); align-self: flex-start; font-variant-numeric: tabular-nums; }
+.td-read-n { flex: none; width: 1.5em; margin-left: calc(-1 * var(--n)); align-self: center; font-variant-numeric: tabular-nums; }
 .td-line > .td-grow { flex: 1 1 24em; }
 /* 노트에 반영 (ClaimToNote.tsx, 명세 109): 카드의 사실 줄 아래에 서는 묻는 줄 · 단추 · 창. 노트와 절 이름은 길어 고르기 칸을 넓힌다 */
 .td-put, .td-put .kcard-body { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
