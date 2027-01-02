@@ -10,6 +10,7 @@ import { focusFirst, restoreFocus, trapTab } from './parts/dialogFocus'
 import { forgetFigures, useFigureListState } from './figureEmbed'
 import { FigurePreview } from './FigurePreview'
 import { t, plural } from './i18n'
+import { usePhoneBack } from './phoneBack'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton } from './parts/Button'
 
@@ -86,6 +87,7 @@ export function CardImagePicker({ rid, project, pc, value, onChange, onFile, onC
   }, [displayed])
 
   const close = () => { if (!uploading.current) onClose() }
+  usePhoneBack(close, { on: displayed })
   const choose = (next: string) => { onChange(next); onClose() }
   const add = async (files: File[]) => {
     if (uploading.current) return

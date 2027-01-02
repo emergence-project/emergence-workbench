@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
+import { usePhoneBack } from './phoneBack'
 
 /**
  * 열린 메뉴를 바깥 누르기와 Escape로 닫는다. Escape는 RecordMenu(RecordMenus.tsx)처럼 캡처 단계에서 받아
@@ -10,6 +11,8 @@ import { useEffect, useRef, type RefObject } from 'react'
 export function useDismiss(open: boolean, box: RefObject<Element | null>, close: () => void, also?: RefObject<Element | null>, escape = true, nested?: RefObject<number>) {
   const onClose = useRef(close)
   onClose.current = close
+  // 폰에서는 뒤로 가기도 닫는다. 글을 치는 동안 떴다 사라지는 자동 완성(escape=false)은 이력에 자리를 두지 않는다
+  usePhoneBack(close, { on: open && escape })
   useEffect(() => {
     if (!open) return
     const outside = (e: PointerEvent) => { if (!nested?.current && !box.current?.contains(e.target as Node) && !also?.current?.contains(e.target as Node)) onClose.current() }
