@@ -63,12 +63,20 @@ await test('composer-buttons-44', async () => {
 await test('touch-selection-menu', async () => {
   await open(`#/r/${rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md`)
   await page.locator('.md-note-body p').first().waitFor()
-  await page.evaluate(() => {
-    const text = [...document.querySelectorAll('.md-note-body p')].map((p) => p.firstChild).find((n) => n instanceof Text && n.length > 12)
-    if (text) getSelection()?.setBaseAndExtent(text, 0, text, 10)
-  })
-  await page.locator('.record-menu').first().waitFor()
+  // 노트를 마저 그리면 고른 글이 풀린다: 메뉴가 뜰 때까지 다시 고른다 (사람도 다시 고른다)
+  const menu = page.locator('.record-menu').first()
+  for (let i = 0; i < 5 && !await menu.isVisible(); i++) {
+    await page.evaluate(() => {
+      const text = [...document.querySelectorAll('.md-note-body p')].map((p) => p.firstChild).find((n) => n instanceof Text && n.length > 12)
+      text?.parentElement?.scrollIntoView({ block: 'center' })
+      if (text) getSelection()?.setBaseAndExtent(text, 0, text, 10)
+    })
+    await menu.waitFor({ timeout: 3000 }).catch(() => {})
+  }
+  const left = await page.evaluate(() => ({ text: String(getSelection()), coarse: matchMedia('(pointer: coarse)').matches, body: document.querySelectorAll('.md-note-body p').length }))
+  assert(await menu.isVisible(), `No menu for the selected text: ${JSON.stringify(left)}`)
 })
+await page.unrouteAll({ behavior: 'ignoreErrors' })
 await context.close().catch(() => {})
 await browser.close()
 await api.dispose()
