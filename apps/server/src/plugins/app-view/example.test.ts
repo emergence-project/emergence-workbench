@@ -21,8 +21,9 @@ function guarded(): { args: string[]; refused: () => string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-guard-')), file = path.join(dir, 'guard.cjs'), log = path.join(dir, 'refused')
   ends.push(async () => fs.rmSync(dir, { recursive: true, force: true }))
   fs.writeFileSync(log, '')
-  fs.writeFileSync(file, `
-    const cp = require('node:child_process'), fs = require('node:fs'), path = require('node:path')
+  // 빌드한 화면이 없으면(CI의 check) 서버가 켜지지 않는다: 그때는 API만 켠다
+  fs.writeFileSync(file, `${built ? '' : 'delete process.env.RW_STATIC'}
+    const cp= require('node:child_process'), fs = require('node:fs'), path = require('node:path')
     const check = (file) => {
       if (file === process.execPath || path.basename(String(file)) === 'git') return
       fs.appendFileSync(${JSON.stringify(log)}, file + '\\n')
