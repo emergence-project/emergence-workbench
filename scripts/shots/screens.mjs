@@ -846,6 +846,8 @@ export const DEFAULT_SCREENS = [
   ['settings-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
   ['settings-env-long-fixed', '#/settings/agents/environments/project', '앱이 정한 폴더', ['[data-ui="앱이 정한 폴더 목록"] > summary']],
   ['settings-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', ['네트워크 줄']],
+  // 이 앱을 부르는 에이전트 (명세 195): 접속 받기 스위치 · 막은 줄 · 「연결」 · 없는 에이전트를 지어낸 답으로 (찍는 컴퓨터에 깔린 것과 상관없이 같은 그림)
+  ['settings-agent-access', '#/settings/agents/tools', '에이전트 연결 묶음'],
   ['settings-env-tools', '#/settings/agents/environments/project', '도구 창', ['도구 줄']],
   ['settings-env-nowalls', '#/settings/agents/environments/app', '격리 없는 환경'],
   // 새 모델 확인 (1/1 피드백): 모델 단에서 누른 뒤의 결과 한 줄. agent-account와 주소가 같아 붙여 두면 열린 메뉴가 남아 닫힌다: 사이에 다른 주소를 둔다
@@ -1053,7 +1055,7 @@ export const DEFAULT_SCREENS = [
   // 확인한 노트를 운영 문서로 (명세 158 PR 3): 없어지는 ✓와 끊기는 링크를 먼저 보인다
   ['note-to-operations', '#/r/{rid}/w/workbench%2Ftopics%2Fcoloring%2Fedge-bound%2Fnote.md', '[data-ui="옮기면 바뀌는 것"] .mv-sec', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 운영 폴더"][data-ui-item=""]']],
   ['task-note-move', '#/r/{rid}/w/{doc:note}', '[data-ui="옮기면 바뀌는 것"]', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"]:not([disabled])']],
-  // 정본으로 옮기기 (명세 156 PR 3, 12/29에 「노트 옮기기」 창 하나로): 노트의 ⋯, 주제를 골라 「옮기고 확인함」이 보이는 창, 「읽을 글」에서 연 창, 여럿 고르는 창(둘을 고름), 후보 카드(노트 위 · 대화)
+  // 정본으로 옮기기 (명세 156 PR 3, 12/29에 「노트 옮기기」 창 하나로): 노트의 ⋯, 주제를 골라 「옮기고 확인함」이 보이는 창, 「노트와 작업물」에서 연 창, 여럿 고르는 창(둘을 고름), 후보 카드(노트 위 · 대화)
   ['canon-menu', '#/r/{rid}/w/{doc:note}', '노트 옮기기', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]']],
   ['canon-one', '#/r/{rid}/w/{doc:note}', '[data-ui="옮기고 확인함"]:enabled', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"][data-ui-item$=":kempe"]:not([disabled])']],
   ['canon-reading', '#/r/{rid}/k/{doc:judge}', '[data-ui="옮기고 확인함"]:enabled', ['정본으로 옮기기', '[data-ui="옮길 곳"]:not([disabled])']],
@@ -1062,7 +1064,11 @@ export const DEFAULT_SCREENS = [
   ['canon-card', '#/agent/{doc:chat}', '정본 후보 카드'],
   // 수정 검토의 노트들 아래: 정본 후보가 있는 작업 한 줄을 펼친 모습
   ['canon-card-review', '#/r/{rid}/edits', '정본 후보 카드', ['[data-ui="정본 후보가 있는 작업"] [data-ui="펼치기 버튼"]']],
-  ['task-doc-plan-open', '#/r/{rid}/k/{doc:judge}', '읽을 글', '[data-ui="계획"] > summary'],
+  ['task-doc-plan-open', '#/r/{rid}/k/{doc:judge}', '노트와 작업물', '[data-ui="계획"] > summary'],
+  // 연구 흐름 (명세 180): 시도 기록이 있는 작업의 전체 그림, 집중, 목록을 연 모습
+  ['task-doc-flow', '#/r/{rid}/k/{doc:flow}', '연구 흐름'],
+  ['task-doc-flow-pick', '#/r/{rid}/k/{doc:flow}', '[data-ui="연구 흐름"]', '[data-ui="연구 흐름"] [data-ui="시도 칸"]'],
+  ['task-doc-flow-list', '#/r/{rid}/k/{doc:flow}', '흐름의 시도 목록', '시도 목록 여닫기'],
   ['task-doc-recheck', '#/r/{rid}/k/{doc:recheck}', '재확인 사유'],
   // 노트에 반영 (명세 109): 승인한 주장의 반영 창. 재확인이 필요한 옆 주장은 단추가 막혀 있다
   ['task-doc-to-note', '#/r/{rid}/k/{doc:recheck}', '노트에 반영 창', '[data-ui="노트에 반영"]:enabled'],
@@ -1080,7 +1086,7 @@ export const DEFAULT_SCREENS = [
   ['task-doc-claim-edit', '#/r/{rid}/k/{doc:recheck}', '[data-ui="주장 카드"] [data-ui="작업 글 편집"]', ['[data-ui="주장 카드"] .tk-more button', '[role="menuitem"]:has-text("문장 수정"), [role="menuitem"]:has-text("Edit statement")']],
   ['task-doc-light', '#/r/{rid}/k/{doc:light}', '완료 조건 정하기'],
   ['task-doc-set-end', '#/r/{rid}/k/{doc:light}', '작업 글 편집', '완료 조건 정하기'],
-  ['task-doc-reports', '#/r/{rid}/k/{doc:judge}', '읽을 글', '[data-ui="보고에 쓴 노트"] > summary'],
+  ['task-doc-reports', '#/r/{rid}/k/{doc:judge}', '노트와 작업물', '[data-ui="보고에 쓴 노트"] > summary'],
   ['task-doc-held', '#/r/{rid}/k/{doc:held}', '절의 제안'],
   ['task-doc-held-review', '#/r/{rid}/edits', '[data-ui="검토할 노트"] [data-ui="제안"]'],
   ['task-doc-status', '#/r/{rid}/k/{doc:end}', '작업 머리줄', '[data-ui="작업 상태"] button'],
@@ -1204,6 +1210,7 @@ export const PHONE_SCREENS = [
   ['phone-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
   ['phone-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
   ['phone-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', '[data-ui="네트워크 줄"]'],
+  ['phone-agent-access', '#/settings/agents/tools', '에이전트 연결 묶음'],
   ['phone-env-tools', '#/settings/agents/environments/project', '도구 창', '[data-ui="도구 줄"]'],
   // 폰의 키 창 (명세 140): 앱 비밀번호를 새로 정하는 일은 컴퓨터에서만 하므로 링크 대신 글
   ['phone-ai-key-dialog', '#/settings/agents/accounts', '앱 비밀번호 칸', '[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]'],

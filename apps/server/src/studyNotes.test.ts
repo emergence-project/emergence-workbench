@@ -215,6 +215,23 @@ describe('공부 노트 옮기기', () => {
     expect((await preview(GRAPH)).refuse).toContain('형식이 잘못되어')
   })
 
+  it('에이전트 입구로는 노트의 잠금과 확인 표시를 바꾸지 못하고, 이름과 요약은 바꾼다', async () => {
+    await polish()
+    const HEAD = '/api/researches/_library/docs/head', agent = { 'x-rw-agent': 'claude-code' }
+    const hash = async () => (await call<{ headHash: string }>('GET', `/api/researches/_library/docs/body?doc=${encodeURIComponent(NOTE)}`)).headHash
+    const before = files()
+    await call('PATCH', HEAD, { doc: NOTE, patch: { review: 'ok' }, baseHash: await hash() }, 403, agent)
+    await call('PATCH', HEAD, { doc: NOTE, patch: { locked: true }, baseHash: await hash() }, 403, agent)
+    await call('PATCH', HEAD, { doc: NOTE, patch: { summary: 'Chains of two colours', locked: true }, baseHash: await hash() }, 403, agent)
+    expect(files()).toEqual(before)
+    await call('PATCH', HEAD, { doc: NOTE, patch: { summary: 'Chains of two colours' }, baseHash: await hash() }, 200, agent)
+    expect(head(FILE)).toMatchObject({ summary: 'Chains of two colours', study_note: 'book' })
+    expect(head(FILE).checked).toBeUndefined()
+    // 화면의 사용자는 그대로 확인한다
+    await call('PATCH', HEAD, { doc: NOTE, patch: { review: 'ok' }, baseHash: await hash() })
+    expect(head(FILE).checked).toBeDefined()
+  })
+
   it('주제를 지우면 공부 노트가 지식에 확인 전 개념노트로 보이고, 되살리면 다시 공부 노트다', async () => {
     await polish()
     expect((await knowledge()).list).toEqual(['planar'])

@@ -20,6 +20,8 @@ export function registerNotes(app: FastifyInstance, ctx: RouteContext): void {
   /** 노트 머리말 고치기: { file, patch: { title, topics, kind, description, star }, baseHash(줄의 hash) } */
   app.patch<{ Params: { rid: string } }>('/api/researches/:rid/notes/head', replies(C.NoteOne), async (req): Promise<C.NoteOne> => {
     const b = parseBody(C.NoteHeadBody, req.body)
+    // The lock and the checked mark are the user's own marks: the agent entrance does not write them (the same guard as docs/head, routes/docs.ts)
+    if (req.headers['x-rw-agent'] !== undefined && (b.patch['locked'] !== undefined || b.patch['review'] !== undefined)) throw new WorkbenchError(403, t('잠금과 확인 표시는 사용자만 바꿉니다. 에이전트 도구로는 하지 못합니다', 'Only the user changes the lock and the checked mark. An agent tool cannot'))
     return { note: writeNoteHead(wbOf(req.params.rid), b.file, b.patch, requireHash(b.baseHash, t('노트 목록 줄의 hash', 'hash of the note list row'))) }
   })
   /** 노트의 링크: 가리키는 개념노트 · 노트 · 작업, 이 노트를 가리키는 노트(최근 고친 순) */

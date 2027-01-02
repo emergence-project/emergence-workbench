@@ -16,6 +16,8 @@ import { hashOf } from './fsutil.js'
 import { createMcpServer } from './mcp.js'
 import { listOperatingDocs, OPERATING_NOTICE } from './operatingDocs.js'
 import { listRules } from './projectFolders.js'
+import { withRepoLock } from './repoLock.js'
+import { removeTmp } from './testTmp.js'
 import { Workbench } from './workbench.js'
 
 const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
@@ -57,7 +59,8 @@ beforeEach(async () => {
   chat = (await call<{ chat: { id: string } }>('/api/agent-chats', { rid: 'p', text: 'x' })).chat.id
   await vi.waitFor(async () => expect((await app.inject({ url: `/api/agent-chats/${chat}` })).json().chat.state).toBe('idle'))
 })
-afterEach(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) })
+// An agent's write is committed and pushed after the answer (routes/agentEdits.ts). Wait for that line of work before the folder goes: the push was still writing refs/remotes/origin
+afterEach(async () => { await app.close(); await withRepoLock(repo, async () => undefined); await removeTmp(tmp) })
 
 describe('화면이 쓰는 길 (명세 158 PR 2)', () => {
   type List = { docs: { file: string; folder: string | null; waiting: number; last: { commit: { authors: { name: string; agent: boolean }[] } | null; uncommitted: boolean } }[]; deeper: number }

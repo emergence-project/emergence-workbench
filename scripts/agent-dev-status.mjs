@@ -89,6 +89,15 @@ async function here(links, status) {
   } catch (e) { return [`받지 못함: ${String(e.message).split('\n')[0]}`] }
 }
 
+/**
+ * 이력이 얕은 복제(클라우드 컨테이너 · CI의 기본값)인가. 근거가 진짜인지는 이 폴더의 git 기록에 그 PR이 있는지로 보므로(dev-status-gather.mjs),
+ * 얕으면 합친 PR을 다 보지 못해 완료 조건이 0으로 나온다. 수를 그대로 믿고 끝난 일을 다시 잡지 않게 머리에 알린다
+ */
+const isShallow = () => { try { return gitSync(root, 'rev-parse', '--is-shallow-repository') === 'true' } catch { return false } }
+const SHALLOW_NOTE = '이력이 얕은 복제에서 모음: 합친 PR을 다 보지 못해 완료 조건이 0으로 보이고 「확인할 것」 · 「승인한 명세」 · 「이어받을 명세」의 수가 실제와 다름. `git fetch --unshallow`로 이력을 다 받으면 맞음'
+/** 머리 글(첫 갈래 앞)의 끝에 한 줄을 더한다. 갈래가 없는 글이면 맨 끝에 */
+const withNote = (text, note) => { const at = text.search(/\n\n#{2,3} /); return at < 0 ? `${text}\n${note}` : `${text.slice(0, at)}\n${note}${text.slice(at)}` }
+
 const given = specNumber ? undefined : await askApp()
 let text = given?.text, status = given?.status, links
 const notes = []
@@ -118,7 +127,7 @@ if (text === undefined) {
       console.error(`「${name}」 갈래가 없습니다. 있는 갈래: ${statusNames(r.status).join(' · ')}`)
       process.exit(1)
     }
-    text = own
+    text = isShallow() ? withNote(own, SHALLOW_NOTE) : own
   } catch (e) { text = `# 개발 현황\n\n받지 못함: ${String(e.message).split('\n')[0]}` }
 }
 console.log(text)

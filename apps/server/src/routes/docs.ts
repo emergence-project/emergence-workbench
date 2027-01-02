@@ -34,6 +34,8 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
   /** 머리말 고치기: 이름 · 요약 · 잠금 · 사용자 확인 중 보낸 칸만 */
   app.patch<Rid>('/api/researches/:rid/docs/head', replies(D.DocHeadSaved), async (req): Promise<D.DocHeadSaved> => {
     const { doc, patch, baseHash } = parseBody(D.DocHeadBody, req.body)
+    // The lock and the checked mark are the user's own marks: the agent entrance does not write them (the same guard as the move and the undo below)
+    if (req.headers['x-rw-agent'] !== undefined && (patch.locked !== undefined || patch.review !== undefined)) throw new WorkbenchError(403, t('잠금과 확인 표시는 사용자만 바꿉니다. 에이전트 도구로는 하지 못합니다', 'Only the user changes the lock and the checked mark. An agent tool cannot'))
     const library = req.params.rid === LIBRARY_RID
     // 개념노트 이름은 다른 노트가 이미 쓰는 이름(제목 · 별칭)이면 바꾸지 않는다 (명세 58, /concepts/:id/title과 같은 검사)
     if (library && patch.title !== undefined) {

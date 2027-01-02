@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { OutsideKey } from '@rw/core/contract/setup'
 import { setupApi, type SetupView } from './api'
 import { AgentHooks } from './AgentHooks'
 import { AgentMcpTable } from './AgentMcpTable'
-import { t, HERE } from './i18n'
+import { t, HERE, onWindows } from './i18n'
 import { qk } from './queries'
 import { SetupRow as Row } from './parts/SetupRow'
+import { Switch } from './parts/SetRow'
 import { when } from './SetupChecklist'
 import { CopyCommandButton } from './CopyCommandButton'
 import type { AgentSub } from './router'
@@ -46,9 +48,9 @@ function AgentTools({ onSaved }: { onSaved(message: string): void }) {
   const setup = useQuery({ queryKey: qk.setup, queryFn: setupApi.get, refetchOnMount: 'always' })
   return (<>
     <h3 className="set-h3">{t('이 앱을 부르는 에이전트', 'Agents that call this app')}</h3>
-    <p className="set-desc">{t('이 앱이 MCP 서버가 되어, 앱 밖에서 연 에이전트가 이 앱의 도구를 씁니다.', 'This app acts as an MCP server, so agents opened outside the app use its tools.')}</p>
+    <p className="set-desc">{t('이 앱이 MCP 서버가 되어, 앱 밖에서 연 에이전트가 이 앱의 도구를 씁니다. 스위치를 끄면 그 에이전트의 접속을 막습니다.', 'This app acts as an MCP server, so agents opened outside the app use its tools. Turn a switch off to block that agent.')}</p>
     <div className="setup set-rows" data-ui="에이전트 연결 묶음">
-      {setup.data ? setup.data.agents.map((a) => <McpRow key={a.key} a={a} onSaved={onSaved} />)
+      {setup.data ? <>{setup.data.agents.map((a) => <McpRow key={a.key} a={a} onSaved={onSaved} />)}<OtherRow o={setup.data.otherAgents} onSaved={onSaved} /></>
         : <p className="muted setup-row">{setup.error?.message ?? t('읽는 중…', 'Reading…')}</p>}
     </div>
     <AgentMcpTable onSaved={onSaved} />
@@ -56,7 +58,34 @@ function AgentTools({ onSaved }: { onSaved(message: string): void }) {
   </>)
 }
 
-const MCP_UI: Record<SetupView['agents'][number]['key'], string> = { 'claude-desktop': 'Claude 앱 연결', 'claude-code': 'Claude Code 연결', codex: 'Codex 연결' }
+const MCP_UI: Record<SetupView['agents'][number]['key'], string> = { 'claude-desktop': 'Claude 앱 연결', 'claude-code': 'Claude Code 연결', codex: 'Codex 연결', antigravity: 'Antigravity 연결', grok: 'Grok 연결' }
+const INSTALL: Partial<Record<SetupView['agents'][number]['key'], string>> = {
+  codex: 'npm install -g @openai/codex', 'claude-code': 'npm install -g @anthropic-ai/claude-code',
+  antigravity: onWindows ? 'irm https://antigravity.google/cli/install.ps1 | iex' : 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+  grok: onWindows ? 'irm https://x.ai/cli/install.ps1 | iex' : 'curl -fsSL https://x.ai/cli/install.sh | bash',
+}
+const BLOCKED = () => t('막음. 이 앱의 도구를 쓰지 못합니다.', 'Blocked. It cannot use this app\'s tools.')
+
+/** 접속 받기 스위치 (명세 195): 누르면 바로 적용된다. 등록은 그대로 둔다 */
+function AccessSwitch({ id, name, blocked, onSaved }: { id: OutsideKey; name: string; blocked: boolean; onSaved(message: string): void }) {
+  const client = useQueryClient()
+  const set = useMutation({
+    mutationFn: (allowed: boolean) => setupApi.setAgentAccess(id, allowed),
+    onSuccess: (v, allowed) => { client.setQueryData(qk.setup, v); onSaved(allowed ? t(`접속을 받습니다: ${name}`, `Connections allowed: ${name}`) : t(`접속을 막았습니다: ${name}`, `Connections blocked: ${name}`)) },
+    onError: (e) => onSaved(e.message),
+  })
+  return <Switch on={!blocked} disabled={set.isPending} label={t(`${name} 접속 받기`, `Allow ${name} to connect`)} ui="접속 받기" onChange={(on) => set.mutate(on)} />
+}
+
+/** 목록에 없는 이름으로 접속하는 에이전트를 한 줄로 */
+function OtherRow({ o, onSaved }: { o: SetupView['otherAgents']; onSaved(message: string): void }) {
+  const name = t('그 밖의 에이전트', 'Other agents')
+  return (
+    <Row ok={!o.blocked && !!o.at} optional name={name} ui="그 밖의 에이전트" action={<AccessSwitch id="other" name={name} blocked={o.blocked} onSaved={onSaved} />}>
+      {o.blocked ? BLOCKED() : <>{t('위에 없는 이름으로 접속하는 에이전트입니다.', 'Agents that connect under a name not listed above.')}{o.at && t(` ${when(o.at)}에 불렀습니다.`, ` Last called ${when(o.at)}.`)}</>}
+    </Row>
+  )
+}
 
 /**
  * 등록과 부름은 다르다 (10/21): 등록했으면 "등록됨", 부른 때는 MCP 도구가 앱을 부를 때 적힌다.
@@ -71,20 +100,24 @@ function McpRow({ a, onSaved }: { a: SetupView['agents'][number]; onSaved(messag
   const desktop = a.key === 'claude-desktop'
   // 명령이 없으면 등록도 실패한다 (10/21 맥미니): 먼저 깔 것을 보인다
   const absent = !a.installed && !a.registered && !a.at
-  const install = desktop ? '' : a.key === 'codex' ? 'npm install -g @openai/codex' : 'npm install -g @anthropic-ai/claude-code'
+  const install = INSTALL[a.key] ?? null
+  // 등록했거나 접속한 적 있거나 막은 줄에는 스위치, 아니면 「연결」. Grok은 Claude Code의 등록을 읽어 연결하지 않고도 접속한다
+  const known = a.registered || !!a.at || a.blocked
   // 설명은 한 줄, 터미널 명령은 「명령 복사」의 툴팁으로 (11/29 결정 안 A: 명령 줄 같은 긴 글은 소개 › 설정으로)
   const copy = desktop ? null : absent ? install : !a.registered && a.installed ? a.command : null
   return (
-    <Row ok={a.registered || !!a.at} optional name={a.name} sub="MCP" ui={MCP_UI[a.key]}
-      action={(copy || (!a.registered && a.installed)) && <>
+    <Row ok={!a.blocked && (a.registered || !!a.at)} optional name={a.name} sub="MCP" ui={MCP_UI[a.key]}
+      action={(copy || (!a.registered && a.installed) || known) && <>
         {copy && <CopyCommandButton text={copy} tip label={t(`${a.name} 명령 복사`, `Copy the ${a.name} command`)} onSaved={onSaved} />}
         {!a.registered && a.installed && <Button disabled={connect.isPending} onClick={() => connect.mutate()}>{connect.isPending ? t('연결하는 중…', 'Connecting…') : t('연결', 'Connect')}</Button>}
+        {known && <AccessSwitch id={a.key} name={a.name} blocked={a.blocked} onSaved={onSaved} />}
       </>}>
       {connect.error && <span className="error-text">{connect.error.message} </span>}
-      {a.at ? t(`${a.registered ? '등록됨. ' : ''}${when(a.at)}에 불렀습니다.`, `${a.registered ? 'Registered. ' : ''}Last called ${when(a.at)}.`)
+      {a.blocked ? BLOCKED() : a.at ? t(`${a.registered ? '등록됨. ' : ''}${when(a.at)}에 불렀습니다.`, `${a.registered ? 'Registered. ' : ''}Last called ${when(a.at)}.`)
         : a.registered ? (desktop ? t('등록됨. Claude 앱을 껐다 켜면 도구가 보입니다.', 'Registered. Quit and reopen the Claude app to see the tools.') : t('등록됨. 아직 부른 적 없습니다.', 'Registered. Not called yet.'))
         : desktop ? (a.installed ? t('「연결」을 누르면 Claude 앱 설정에 더합니다.', 'Connect adds this app to the Claude app settings.') : t(`${HERE.ko}에 Claude 앱이 없습니다.`, `The Claude app is not on ${HERE.en}.`))
-        : absent ? t(`${HERE.ko}에 ${a.name}가 없습니다. 먼저 깔아 주세요.`, `${a.name} is not on ${HERE.en}. Install it first.`)
+        : absent ? t(`${HERE.ko}에 ${a.name}${/k$/.test(a.name) ? '이' : '가'} 없습니다. 먼저 깔아 주세요.`, `${a.name} is not on ${HERE.en}. Install it first.`)
+        : a.key === 'antigravity' ? t('「연결」을 누르면 등록합니다. Gemini가 씁니다.', 'Press Connect to register it. Gemini runs in it.')
         : t('「연결」을 누르거나 명령을 터미널에 붙이세요.', 'Press Connect, or paste the command in a terminal.')}
     </Row>
   )

@@ -11,7 +11,9 @@ Claude Code · Codex 같은 에이전트가 Emergence Workbench의 프로젝트 
 
 ## 등록
 
-앱의 설정 › 에이전트 › 에이전트 도구와 연결에 에이전트마다 **연결** 버튼이 있다(11/8): Claude 앱(데스크톱)은 `claude_desktop_config.json`(맥 `~/Library/Application Support/Claude`, 윈도우 `%APPDATA%\Claude` 또는 스토어판의 `LocalCache\Roaming\Claude`)에 `emergence-workbench` 한 칸을 더하고(다른 칸은 그대로, 읽지 못하는 파일은 고치지 않음), Claude Code · Codex는 그 명령의 `mcp add`를 부른다(`POST /api/setup/agents/:key/register`, `mcpRegister.ts`). 입구는 앱의 node와 `scripts/mcp.mjs`라 Node가 없는 컴퓨터에서도 된다. 맥 설치(`zsh scripts/install.sh`, [mac-setup.ko.md](mac-setup.ko.md))가 Claude Code · Codex를 저절로 등록한다. 따로 하려면 `pnpm agents:register`(`scripts/register-agents.sh`: 이미 있으면 건너뛰고, 앱 폴더를 옮겼으면 다시 등록). 손으로 할 때는 앱 저장소 폴더 경로를 `<앱 폴더>`에 넣는다. 연구 저장소에는 아무 파일도 더하지 않는다(사용자 범위 등록).
+앱의 설정 › 에이전트 › 에이전트 도구와 연결에 에이전트마다 **연결** 버튼이 있다(11/8): Claude 앱(데스크톱)은 `claude_desktop_config.json`(맥 `~/Library/Application Support/Claude`, 윈도우 `%APPDATA%\Claude` 또는 스토어판의 `LocalCache\Roaming\Claude`)에 `emergence-workbench` 한 칸을 더하고(다른 칸은 그대로, 읽지 못하는 파일은 고치지 않음), Claude Code · Codex · Antigravity(`agy`) · Grok은 그 명령의 `mcp add`를 부른다(`POST /api/setup/agents/:key/register`, `mcpRegister.ts`). 입구는 앱의 node와 `scripts/mcp.mjs`라 Node가 없는 컴퓨터에서도 된다. 맥 설치(`zsh scripts/install.sh`, [mac-setup.ko.md](mac-setup.ko.md))가 Claude Code · Codex를 저절로 등록한다. 따로 하려면 `pnpm agents:register`(`scripts/register-agents.sh`: 이미 있으면 건너뛰고, 앱 폴더를 옮겼으면 다시 등록). 손으로 할 때는 앱 저장소 폴더 경로를 `<앱 폴더>`에 넣는다. 연구 저장소에는 아무 파일도 더하지 않는다(사용자 범위 등록).
+
+같은 자리의 스위치를 끄면 그 에이전트의 접속을 막는다(2027-01-02, `outsideAccess.ts`). 앱 밖 입구는 요청에 `x-rw-outside` 머리(밝힌 이름)를 붙이고, 서버는 막은 에이전트의 요청에 403으로 답한다. 막은 목록은 설정 폴더의 `outside-access.json`에 있다.
 
 **Claude Code**
 
@@ -71,7 +73,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `library_check` | 지식 라이브러리의 상태를 한 번에: 수를 먼저, 그다음 갈래마다 노트 id를 10개까지 보이고 남은 수를 적는다. `list`로 한 갈래를 전부 받는다. `empty`(제목 · 틀뿐), `no_source`(`sources:`도 `[@키]`도 없음, 빈 노트는 세지 않음), `file_names`(이름 때문에 노트로 읽지 못한 `.md`)는 지식 첫 화면의 수와 같다. `broken_links`는 끊긴 링크의 이름도 적는다. `no_incoming`은 다른 개념노트가 제목 · 별칭 · 파일 이름으로 가리키지 않는 노트, `unknown_subjects`는 노트에 있지만 `subjects.yaml`에 없는 분류다(12/20 피드백). `non_english_titles`는 제목이 영어가 아닌 노트이고 알리기만 한다. 라이브러리 README의 개념노트 절이 제목을 영어로 정했을 때만 점검한다(12/26) | `GET /api/concepts/brief?detail=1` |
 | `study_chapter` | 공부 계획의 한 장 `{ plan?, chapter? }`(계획 id나 제목, 1부터 센 차례나 장 제목의 낱말): 학습 목표 · 읽을 것 · 할 일과, 개념노트마다 상태 `missing`(없음) · `empty`(빈 틀) · `draft`(확인 전이거나 확인 뒤 바뀜) · `checked`(확인함). `chapter`가 없으면 장 목록, `plan`이 없으면 계획 목록을 준다(12/20 피드백) | `GET /api/library/study`, `GET /api/library/study/:id`, `GET /api/library/study/:id/problems` |
 | `study_problems_add` | 공부 주제의 「문제와 복습」에 문제를 더한다 `{ topic, set, problems: [{ kind?, chapter?, q, material?, choices?, answer?, why?, sources }] }`. 템플릿은 고르기 · 여러 개 고르기 · O/X · 빈칸 · 순서 · 짧은 답이다. 더하기만 하고, 결과는 사용자가 풀 때만 적힌다. 대화에서 더하면 앱이 그 묶음을 여는 카드를 그 대화에 놓는다(명세 181 PR 4) | `POST /api/library/study/:id/problems` |
-| `note_new` | 빈 Markdown 노트 `{ project, name, kind: note \| calc \| report, topics? }`를 만들고 경로를 돌려준다(11/8: 에이전트도 노트를 만들게). 내용은 `note_edit`로 채워 수정 검토에 올린다. `report`는 보고 노트다: 성격이 「요약」이고 작업의 「읽을 글」 맨 위에 보인다. 다른 쓰기처럼 읽기만 하는 대화에서는 거절 | `POST /api/researches/:rid/notes` |
+| `note_new` | 빈 Markdown 노트 `{ project, name, kind: note \| calc \| report, topics? }`를 만들고 경로를 돌려준다(11/8: 에이전트도 노트를 만들게). 내용은 `note_edit`로 채워 수정 검토에 올린다. `report`는 보고 노트다: 성격이 「요약」이고 작업의 「노트와 작업물」 맨 위에 보인다. 다른 쓰기처럼 읽기만 하는 대화에서는 거절 | `POST /api/researches/:rid/notes` |
 | `topic_new` | 주제 `{ project, title, description? }`를 만들고 id를 돌려준다(12/14 피드백: 프로젝트 안 하위 항목은 그 프로젝트 에이전트가 만든다) | `GET` 뒤 그 hash로 `POST /api/researches/:rid/topics` |
 | `note_topics` | 노트의 주제 `{ project, file, topics }`를 정한다(첫째 = 주 주제, 비면 주제 없는 노트). 본문은 그대로. `note_new`도 `topics`를 받는다 | `GET /api/researches/:rid/notes` 뒤 그 줄의 hash로 `PATCH …/notes/head` |
 | `note_info` | 노트의 빈 성격이나 설명 `{ project, file, kind?, description? }`을 채운다(12/28). 이미 적힌 값과 잠긴 노트, 해결한 노트는 거절한다. 본문은 그대로 | `note_topics`와 같음 |

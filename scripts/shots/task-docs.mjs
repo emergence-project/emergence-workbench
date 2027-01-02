@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { seedTaskFlow } from './task-flow.mjs'
 
 const WHO = { GIT_AUTHOR_NAME: 'Ada E. Example', GIT_AUTHOR_EMAIL: 'sample@example.org', GIT_COMMITTER_NAME: 'Ada E. Example', GIT_COMMITTER_EMAIL: 'sample@example.org' }
 
@@ -41,7 +42,7 @@ export async function openCanonCard(base, rid, { chat, note }) {
   }, 'claude-code')
 }
 
-/** 만든 작업의 id: { chat: 맡은 대화, note, judge, recheck, end, closed, plan, start, replaced, held, light } */
+/** 만든 작업의 id: { chat: 맡은 대화, note, judge, recheck, end, closed, plan, start, replaced, held, light, flow } */
 export async function seedTaskDocs(base, rid, repo) {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...WHO }, stdio: 'pipe' })
   const commit = (msg, author) => { git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', msg, ...(author ? [`--author=${author}`] : [])) }
@@ -107,7 +108,7 @@ export async function seedTaskDocs(base, rid, repo) {
   const note = await taskNote('그래프를 빠짐없이 만드는 법', 'explore', '꼭짓점 수마다 평면 그래프를 모두 만든다.\n\n같은 그래프를 두 번 세지 않는지 확인하지 않았다.\n',
     '꼭짓점 수마다 평면 그래프를 모두 만든다. 도구는 `plantri`를 쓴다.\n\n같은 그래프를 두 번 세지 않는다. 꼭짓점 9개까지의 수가 알려진 표와 같다.\n')
   await taskNote('차수가 작은 꼭짓점부터 칠하면 실패하는 까닭과 Kempe 사슬을 바꾸어 이어 가는 순서', undefined, '차수가 5인 꼭짓점의 이웃이 다섯 색을 모두 쓰면 멈춘다.\n')
-  // 보고 노트 (PR 6): 「읽을 글」의 맨 위. 나머지 노트는 여기서 링크한 순서로 접힌다
+  // 보고 노트 (PR 6): 「노트와 작업물」의 맨 위. 나머지 노트는 여기서 링크한 순서로 접힌다
   await taskNote('꼭짓점 12개까지는 다섯 색으로 충분하다', 'summary', `## 왜 했나
 
 다음 절은 「작은 그래프는 다섯 색으로 칠할 수 있다」를 가정한다. 그 가정을 직접 세어 확인했다.
@@ -172,5 +173,5 @@ export async function seedTaskDocs(base, rid, repo) {
   const light = (await call('POST', `${R}/tasks`, { title: '색칠 순서를 바꿔 보기', task: '처음 색칠의 순서를 바꾸면 사슬을 덜 바꾸는지 본다.' })).task.id
   await more(light, { summary: '이웃이 많은 꼭짓점부터 칠하면 사슬을 바꾸는 횟수가 절반으로 줄었습니다. 꼭짓점 9개까지만 보았습니다.' })
   commit('가볍게 시작한 작업')
-  return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced, held, light }
+  return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced, held, light, flow: await seedTaskFlow(base, rid, repo) }
 }

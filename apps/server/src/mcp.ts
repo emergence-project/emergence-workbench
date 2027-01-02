@@ -9,6 +9,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { LIBRARY_RID, conceptBaseName, conceptFileOf, conceptRecordTarget, noteRecordTarget } from '@rw/core'
+import { guardTools, OUTSIDE_CHECK, OUTSIDE_HEADER, outsideName } from './outsideAccess.js'
 import { recordRows } from './recordRows.js'
 import { fold } from './recordSearch.js'
 import { askMadeNote } from './madeNote.js'
@@ -140,7 +141,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     const agent = agentOf(server.server.getClientVersion()?.name)
     // 설치판은 켤 때마다 포트 · 열쇠가 바뀐다: Claude 앱처럼 오래 떠 있는 입구도 부를 때마다 server.json을 다시 읽어 지금 서버로 (appKey.ts)
     const now = opts.baseUrl ? target : serverTarget()
-    return f0(String(url).replace(base, now.url.replace(/\/$/, '')), { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), 'x-rw-agent': agent, ...(now.key && { [KEY_HEADER]: now.key }), ...(agent === 'claude-code' && account && { 'x-rw-account': account }) } })
+    return f0(String(url).replace(base, now.url.replace(/\/$/, '')), { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), 'x-rw-agent': agent, ...(opts.outside && { [OUTSIDE_HEADER]: outsideName(server.server.getClientVersion()?.name) }), ...(now.key && { [KEY_HEADER]: now.key }), ...(agent === 'claude-code' && account && { 'x-rw-account': account }) } })
   }
   const call = async (url: string, shape: (body: never) => unknown = (b) => b): Promise<Text> => {
     const r = await get(base, f, url)
@@ -151,6 +152,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   })
   const { during } = opts
   if (during) Reflect.set(server, 'registerTool', (name: string, config: object, run: (...a: unknown[]) => unknown) => Reflect.apply(McpServer.prototype.registerTool, server, [name, config, (...a: unknown[]) => during(() => run(...a))]))
+  if (opts.outside) guardTools(server, () => f(base + OUTSIDE_CHECK))
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from project_list)')
   /** 기록 도구는 지식 라이브러리(개념노트 기록)도 받는다 (10/18) */

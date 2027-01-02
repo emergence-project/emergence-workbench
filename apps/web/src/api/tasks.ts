@@ -1,6 +1,7 @@
 // ---------- 맡긴 일 (작업 탭, 10/7): workbench/tasks/*.md, 서버 tasks.ts. 형식은 docs/agent-delegated-work.md ----------
 import type { FileLastChange } from '@rw/core/contract/history'
 import type { ClaimLinkStates, ClaimNotes, NotePut, NoteSections, PutAgainBody, PutInNoteBody } from '@rw/core/contract/claimNotes'
+import type { TaskAttempts } from '@rw/core/contract/taskAttempts'
 import { enc, json, req, send } from './http'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/tasks.ts). 타입만 가져와 번들에 zod가 들어가지 않는다
@@ -31,6 +32,8 @@ export function tasksApi(rid: string) {
       req(`${one(id)}/next`, send('POST', body)).then((r) => json<TaskNextDone>(r)),
     // ---- 형식 2 (명세 107). baseHash는 읽은 reportHash, 판정의 seen은 화면이 본 지문(marks) ----
     runs: (id: string) => req(`${one(id)}/runs`).then((r) => json<TaskRuns>(r)),
+    /** 시도 기록 (명세 180). 기록이 없는 작업은 빈 목록이다 */
+    attempts: (id: string) => req(`${one(id)}/attempts`).then((r) => json<TaskAttempts>(r)),
     marks: (id: string) => req(`${one(id)}/marks`).then((r) => json<TaskMarks>(r)),
     verdict: (id: string, claim: string, body: VerdictBody) => req(`${one(id)}/claims/${enc(claim)}/verdict`, send('POST', body)).then((r) => json<VerdictReply>(r)),
     sendOpinions: (id: string) => req(`${one(id)}/send-opinions`, send('POST', {})).then((r) => json<VerdictReply>(r)),

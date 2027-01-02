@@ -1,6 +1,6 @@
 /**
  * 정본으로 옮기기 (명세 156 PR 3). 정본 = 주제에 있고 사용자가 확인한 Markdown 노트. 옮기는 것은 사용자만 한다.
- * - 노트 하나를 옮기는 길은 하나다(apps/server/src/canon.ts). 노트의 ⋯, 작업의 「읽을 글」, 여럿 고르는 창, 후보 카드가 모두 그 길을 부른다.
+ * - 노트 하나를 옮기는 길은 하나다(apps/server/src/canon.ts). 노트의 ⋯, 작업의 「노트와 작업물」, 여럿 고르는 창, 후보 카드가 모두 그 길을 부른다.
  * - 후보 카드 「정본으로 옮길까요?」는 프로젝트 대화가 canon_propose로 연다. 서버는 apps/server/src/agentCanonCard.ts, 화면은 apps/web/src/AgentCanonCard.tsx
  */
 import { z } from 'zod'
