@@ -15,12 +15,14 @@ export interface DraftState { draft?: 'hold' | 'app'; notDraft?: string }
 export async function draftOf(gh: Gh, at: string, dir: string, pr: number, want: boolean): Promise<DraftState> {
   const r = takenRecord(dir), mine = r?.pr === pr, draft = mine ? 'app' as const : 'hold' as const
   try {
-    if (z.object({ isDraft: z.boolean() }).parse(await prView(gh, at, pr, 'isDraft')).isDraft) return { draft }
+    // 읽지 못해도 want면 바꿔 본다: 이미 초안이면 gh ready --undo는 아무것도 하지 않는다
+    const is = await prView(gh, at, pr, 'isDraft').then((v) => z.object({ isDraft: z.boolean() }).parse(v).isDraft).catch(() => false)
+    if (is) return { draft }
     if (!want) return {}
     if (mine && r.theirs) return { notDraft: t('다른 이가 연 PR입니다', 'another author opened this pull request') }
     await gh(at, ['pr', 'ready', String(pr), '--undo'])
     return { draft }
   } catch (e) {
-    return want ? { notDraft: errText(e).trim().split('\n')[0]!.slice(0, 300) || t('까닭을 알 수 없음', 'unknown reason') } : {}
+    return { notDraft: errText(e).trim().split('\n')[0]!.slice(0, 300) || t('까닭을 알 수 없음', 'unknown reason') }
   }
 }
