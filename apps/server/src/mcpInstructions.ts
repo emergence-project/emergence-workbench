@@ -23,7 +23,8 @@ const shared = (manuscripts: string, results: string) => [
   `- Only the user approves ${results}. A session never approves its own result.`,
 ]
 /**
- * 연구 대화(프로젝트 · 라이브러리)가 받는 안전 규칙 (명세 136 C3): 그 대화에 켜진 도구만 말하고, 파일 고치기는 여는 줄(researchBrief.ts)과 같게 적는다.
+ * 연구 대화(프로젝트 · 라이브러리)가 받는 안전 규칙 (명세 136 C3): 그 대화에 켜진 도구만 말한다.
+ * 파일 고치기는 여는 줄(researchBrief.ts)을 따르라고만 적는다: rules 도구는 그 대화에 쓰기 도구가 열렸는지 모르고, 「막혔다」고 적으면 열린 대화의 여는 줄과 어긋난다 (2027-01-02 전체 검토).
  * notesOff · conceptsOff = 노트 · 개념노트를 쓰는 도구가 없음(agentNoteTools.ts), asked = 앱이 한 가지만 시켜 연 대화(agentAskedTools.ts)
  * library = 지식 라이브러리 대화: 앱에 든 지침만 제안한다(agentGuideCard.ts guideScope). 프로젝트의 지침 안내는 넣지 않는다
  */
@@ -32,7 +33,7 @@ export const researchSafety = (o: { notesOff?: boolean; conceptsOff?: boolean; a
   const writes = o.asked ? 'Only the tools for the job in the first message are here: you cannot write notes, records or tasks.'
     : `${!notes ? 'Use ' : `Use ${o.conceptsOff ? 'note_edit for notes' : 'note_edit / concept_edit for notes and concept notes'} (the user reviews each changed paragraph in the app), `}record_add / record_answer for records, task_report for tasks, journal_add for the journal.`
   return [
-    `- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size). ${writes}${o.asked || o.library ? '' : ` ${GUIDE_BRIEF}`} Do not write what no tool covers under workbench/ in another way: tell the user. The file editing tools are blocked: change code and data outside workbench/ only with shell commands, as far as your opening instructions allow.`,
+    `- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size). ${writes}${o.asked || o.library ? '' : ` ${GUIDE_BRIEF}`} Do not write what no tool covers under workbench/ in another way: tell the user. Change code and data outside workbench/ as your opening instructions say: with Write and Edit if they are open there, otherwise only with shell commands.`,
     REVIEWED,
     ...shared('manuscripts', 'research results'),
   ].join('\n')
