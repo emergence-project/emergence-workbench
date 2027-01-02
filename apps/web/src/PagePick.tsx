@@ -14,6 +14,7 @@ import { RecordMenu } from './RecordMenus'
 import { parseRoute, type Route } from './router'
 import { screenLine } from './screenView'
 import { selectedText } from './selectedText'
+import { onTouchPick } from './touchPick'
 
 const TYPING = 'input, textarea, [contenteditable="true"]'
 /** 자기 메뉴가 있거나 글을 고르는 뜻이 다른 곳 */
@@ -59,7 +60,8 @@ export function PagePick() {
     document.addEventListener('mouseup', read)
     document.addEventListener('keyup', read)
     window.addEventListener('hashchange', leave)
-    return () => { clearTimeout(timer); document.removeEventListener('mouseup', read); document.removeEventListener('keyup', read); window.removeEventListener('hashchange', leave) }
+    const offTouch = onTouchPick(() => { const p = readPagePick(); if (p) setGot(p) })
+    return () => { offTouch(); clearTimeout(timer); document.removeEventListener('mouseup', read); document.removeEventListener('keyup', read); window.removeEventListener('hashchange', leave) }
   }, [])
   return open || got ? <PagePickAt got={got} open={open} setGot={setGot} setOpen={setOpen} /> : null
 }

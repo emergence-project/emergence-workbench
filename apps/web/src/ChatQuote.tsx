@@ -14,6 +14,7 @@ import { qk } from './queries'
 import { RecordMenu } from './RecordMenus'
 import { go } from './router'
 import { selectedText } from './selectedText'
+import { onTouchPick } from './touchPick'
 
 /** 대화 줄에서 끌어 고른 글 (뷰포트 좌표 x · y는 메뉴 자리) */
 interface Picked { x: number; y: number; text: string; mine: boolean; /** 에이전트의 답이면 그 답의 시각 (주장의 출처) */ at?: string }
@@ -66,7 +67,8 @@ export function ChatQuoteMenu({ list, chat, onQuote, onClaim }: { list: RefObjec
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Shift' || e.key.startsWith('Arrow')) read() }
     el.addEventListener('mouseup', read)
     el.addEventListener('keyup', onKey)
-    return () => { clearTimeout(timer); el.removeEventListener('mouseup', read); el.removeEventListener('keyup', onKey) }
+    const offTouch = onTouchPick(() => { const p = readPick(el); if (p) setPick(p) })
+    return () => { offTouch(); clearTimeout(timer); el.removeEventListener('mouseup', read); el.removeEventListener('keyup', onKey) }
   }, [list])
   // 다른 대화에 붙이면 어느 대화의 글인지 이름과 번호를 함께
   const from = (mine: boolean) => (to?: string) => to === chat.id

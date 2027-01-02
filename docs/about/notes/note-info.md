@@ -36,7 +36,7 @@ code:
   - 참조한 노트는 개념노트 · 프로젝트 노트 · 작업으로 나눕니다. 줄 앞의 기호와 오른쪽 끝의 글이 상태입니다. 개념노트는 확인함 · 확인 전 · 확인 뒤 고침과 미완성, 노트는 진행 상태, 작업은 작업 목록의 상태입니다. 사용처의 노트에도 같은 상태가 붙습니다(개념노트 · 문헌노트를 쓰는 프로젝트의 노트는 빼고).
   - 연구노트는 `[[이름]]`, 끼워 넣은 블록(`![[노트#…]]`), 상대 경로(`[이름](../다른-노트/note.md)`), 앱 주소(`#/r/…`)를 모두 링크로 셉니다. 사용처도 같습니다. 앱 주소면 다른 프로젝트의 노트와 작업도 참조한 노트에 보입니다. 없는 노트나 작업을 가리키는 주소는 세지 않습니다. 개념노트와 문헌노트는 `[[이름]]`만 셉니다.
   - 본문의 논문 번호 [1]을 누르면 「인용한 논문」이 그 논문을 고른 채 열립니다.
-  - 휴대폰에는 레일이 없으므로 정보 머리줄의 단추로 정보 · 링크 · 인용한 논문을 오갑니다.
+  - 휴대폰에는 레일이 없으므로 머리줄의 단추로 그 문서의 칸(정보 · 링크 · 인용한 논문 · 기록 · 수정 검토)을 오갑니다. 단추는 어느 칸에서나 보입니다.
   - 관련 대화(12/28)는 이 노트를 고친 대화이고, 최근 것이 위입니다. 줄의 오른쪽 끝은 마지막으로 움직인 때이고, 일하는 중이거나 사용자를 기다리면 그 상태입니다. 누르면 노트 옆 오른쪽 사이드바에서 그 대화가 열립니다. 읽기만 한 대화는 보이지 않습니다. 대화에는 거꾸로 관련 노트가 있습니다(「이 대화」 패널의 링크 보기).
   - 형식 2 작업도 같은 「링크」 패널을 씁니다(12/28). 참조한 노트는 작업의 글이 링크나 파일 경로로 가리키는 개념노트와 이 프로젝트의 노트 · 작업, 사용처는 이 작업의 주장이 들어간 노트(줄의 오른쪽 끝은 주장 번호와 노트의 상태), 관련 대화는 이 작업을 맡은 대화입니다.
 - 정보 패널은 값이 있는 줄만 보입니다. 이름은 본문 맨 위에 있으므로 정보 패널에 없습니다.
@@ -96,7 +96,7 @@ code:
   - The notes this note refers to are split into concept notes, project notes and tasks. The symbol before a row and the text at its right end are the status: Reviewed, Not reviewed or Edited after review, and Unfinished, for a concept note; the progress status for a note; the status in the task list for a task. The notes under "Used in" carry the same status (except the notes of projects that use a concept note or a literature note).
   - A project note counts `[[name]]`, an embedded block (`![[note#…]]`), a relative path (`[name](../other-note/note.md)`) and an app address (`#/r/…`) as links. "Used in" counts them the same way. With an app address, notes and tasks of another project also show. An address of a note or task that does not exist is not counted. Concept notes and literature notes count only `[[name]]`.
   - A click on a paper number [1] in the body opens "Cited papers" with that paper selected.
-  - A phone has no rail, so buttons in the Info header switch between Info, Links and Cited papers.
+  - A phone has no rail, so buttons in the panel header switch between the panels of that document (Info, Links, Cited papers, Records, Edit review). The buttons show in every panel.
   - Related conversations (12/28) are the conversations that changed this note, newest first. The right end of a row is when it last moved, or its state while it works or waits for the user. Clicking one opens it in the right sidebar next to the note. Conversations that only read the note do not show. In the other direction, a conversation has its related notes (the links view of the This conversation panel).
   - A format 2 task uses the same "Links" panel (12/28). The notes it refers to are the concept notes, and the notes and tasks of this project, that the task's text points to with a link or a file path. "Used in" is the notes that hold a claim of this task (the right end of a row is the claim ids and the note's status), and the related conversation is the one that holds this task.
 - The Info panel shows only lines that have a value. The name is at the top of the body, so it is not in the Info panel.

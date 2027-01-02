@@ -9,7 +9,7 @@ import { useTabsAway } from './tabsAway'
 import { researchTurns, stoppedChats, useTurns } from './turns'
 
 /**
- * 폰의 아래 탭 다섯 (12/26 사용자 승인): 홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부.
+ * 폰의 아래 탭 넷 (2027-01-02 사용자 승인): 홈 · 에이전트 · 라이브러리 · 공부. 프로젝트는 홈 안에 있어, 프로젝트를 보는 동안 홈이 켜진다.
  * 앱의 일(피드백 · 앱 문서 · 설정)은 여기에 두지 않는다: 홈의 ⚙ 안 「관리」에 있다. 주황 수는 홈에만, 연구에서 나를 기다리며 멈춘 대화만 센다.
  * 대화 안에서는 없고(‹로 나간다), 다른 화면에서는 아래로 읽는 동안 숨었다가 위로 조금 올리면 나타난다 (2027-01-02 사용자 승인, tabsAway.ts).
  * 폰에서는 레일 대신 이것을 둔다(styles/phone.css가 레일을 숨긴다). 맥 폭에서는 아무것도 그리지 않는다.
@@ -20,7 +20,6 @@ export function PhoneTabs({ route }: { route: Route }) {
 
 const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
   { key: 'home', label: t('홈', 'Home'), icon: Icon.home },
-  { key: 'projects', label: t('프로젝트', 'Projects'), icon: Icon.research },
   { key: 'agent', label: t('에이전트', 'Agents'), icon: Icon.sparkList },
   { key: 'library', label: t('라이브러리', 'Library'), icon: Icon.library },
   { key: 'study', label: t('공부', 'Study'), icon: Icon.study },

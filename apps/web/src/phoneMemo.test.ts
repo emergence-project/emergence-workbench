@@ -28,9 +28,14 @@ describe('폰 ＋로 남기는 기록의 프로젝트 (10/31 폰 시안 ①)', (
   })
 })
 
-describe('폰의 화면 규칙 (12/26 승인: 탭 다섯 · 머리줄 둘)', () => {
+describe('폰의 화면 규칙 (12/26 승인: 머리줄 둘, 2027-01-02 승인: 탭 넷)', () => {
   it('탭의 첫 화면은 제 탭을 켜고 큰 이름의 머리줄을 쓴다', () => {
+    expect(Object.keys(TAB_ROOT)).toEqual(['home', 'agent', 'library', 'study'])
     for (const k of Object.keys(TAB_ROOT) as TabKey[]) { expect(tabOf(TAB_ROOT[k]), k).toBe(k); expect(isRoot(TAB_ROOT[k]), k).toBe(true) }
+  })
+  it('프로젝트 목록과 그 안은 홈 탭 안이고, 뒤로는 홈으로 간다', () => {
+    for (const r of [{ page: 'projects' }, { page: 'projects', project: 'a' }] as const) { expect(tabOf(r)).toBe('home'); expect(isRoot(r)).toBe(false); expect(upOf(r)).toEqual({ page: 'home' }) }
+    expect(tabOf({ page: 'records', rid: 'a' })).toBe('home')
   })
   it('앱의 일은 모두 홈 탭 안이다', () => {
     for (const page of ['manage', 'settings', 'docs', 'feedback', 'account', 'turns', 'memos'] as const) { expect(tabOf({ page }), page).toBe('home'); expect(isRoot({ page }), page).toBe(false) }
