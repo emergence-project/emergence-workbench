@@ -32,6 +32,7 @@ const kinds = {
     text: () => splitFrontmatter(fs.readFileSync(conceptPath(), 'utf8')).body.trimStart(),
     hash: async () => (await get('/api/concepts/canon')).hash as string,
     checked: () => (splitFrontmatter(fs.readFileSync(conceptPath(), 'utf8')).fm as { checked?: unknown }).checked,
+    kept: {},
   },
   '프로젝트 노트': {
     target: { kind: 'note', rid: RID, file: FILE },
@@ -43,6 +44,8 @@ const kinds = {
     text: () => fs.readFileSync(notePath(), 'utf8'),
     hash: async () => hashOf(fs.readFileSync(notePath(), 'utf8')),
     checked: () => (YAML.parse(fs.readFileSync(yamlPath(), 'utf8')) as { checked?: unknown }).checked,
+    // 프로젝트 노트는 제안을 승인해 확인한 날만 옮길 때, 기댄 글을 견주던 날을 남긴다 (C31, leanChanges.test.ts)
+    kept: { leansAt: OLD },
   },
 }
 
@@ -89,7 +92,7 @@ describe.each(Object.entries(kinds))('확인한 %s', (_name, k) => {
     expect((await decide({ take: true })).statusCode).toBe(200)
     const next = BODY.replace('Alpha.', 'Alpha!')
     expect(k.text()).toBe(next)
-    expect(k.checked()).toEqual({ at: localDate(), hash: bodyHash(next) })
+    expect(k.checked()).toEqual({ at: localDate(), hash: bodyHash(next), ...k.kept })
     expect(await suggest(k, 'Beta.', 'Beta!')).toMatchObject({ changes: 0, suggested: 1 })
     expect(k.text()).toBe(next)
   })
