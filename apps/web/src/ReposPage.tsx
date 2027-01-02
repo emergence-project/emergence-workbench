@@ -81,6 +81,8 @@ const arrows = (ba: { behind: number; ahead: number }) => [ba.behind > 0 && `↓
 const differs = (ba: ReturnType<typeof repoBehindAhead>) => !!ba && (ba.behind > 0 || ba.ahead > 0)
 const changesOf = (repo: RepoInfo | null | undefined) => (repo?.state === 'ok' ? (repo.dirty ?? 0) + (repo.untracked ?? 0) : 0)
 
+const Same = () => <span><span className="repo-ok">✓</span> {t('같음', 'Same')}</span>
+
 /** 「GitHub와」 칸. turn이 거짓이면 다를 때도 주황 점을 붙이지 않는다 (앱 저장소: 업데이트가 저절로 받는다) */
 function Compare({ repo, turn = true }: { repo: RepoInfo | null | undefined; turn?: boolean }) {
   if (repo === undefined) return <span className="muted">…</span>
@@ -88,8 +90,19 @@ function Compare({ repo, turn = true }: { repo: RepoInfo | null | undefined; tur
   if (!repo.remote) return <span className="muted">{t('원격 없음', 'No remote')}</span>
   const ba = repoBehindAhead(repo)
   if (!ba) return <span className="muted">{t('따라가는 브랜치 없음', 'Not tracking')}</span>
-  if (!differs(ba)) return <span><span className="repo-ok">✓</span> {t('같음', 'Same')}</span>
+  if (!differs(ba)) return <Same />
   return <span>{turn && <><span className="turn-dot" aria-hidden /> </>}{arrows(ba)}</span>
+}
+
+/**
+ * 개인 저장소의 「GitHub와」 칸 (2027-01-02): 커밋 수가 아니라 GitHub와 글이 다른 파일 수.
+ * 앱은 GitHub 위에 커밋을 따로 만들어 올리므로 이 컴퓨터의 커밋 수(ahead)는 글이 다 올라간 뒤에도 남는다
+ */
+function CompareFiles({ repo, differs }: { repo: RepoInfo; differs: number | null }) {
+  if (!repoBehindAhead(repo)) return <Compare repo={repo} />
+  if (differs === null) return <span className="muted">{t('읽지 못함', 'Unreadable')}</span>
+  if (!differs) return <Same />
+  return <span><span className="turn-dot" aria-hidden /> {t(`다른 파일 ${differs}`, `${plural(differs, 'file')} differ`)}</span>
 }
 
 /** 브랜치 · GitHub와 · 커밋 안 한 변경 칸 셋 */
@@ -195,8 +208,9 @@ function AppRows() {
       {repo && <tr data-ui="저장소 줄" data-ui-item="개인 저장소">
         <td className="repos-name"><span title={t('피드백과 처리 기록 · 공통 규칙이 든 비공개 저장소. 피드백 화면은 여기서 받은 기록을 보입니다', 'The private repository with feedback, handling records and common rules. The feedback screen shows what is pulled here')}>{t('개인 저장소 · 피드백 · 공통 규칙', 'Personal repository · feedback · common rules')}</span>
           {failed && <div className="repo-err">! {t(`받지 못했습니다: ${failed}`, `Could not pull: ${failed}`)}</div>}</td>
-        <StateCells repo={repo} compare={failed ? <span><span className="turn-dot" aria-hidden /> {t('받지 못함', 'Could not pull')}</span> : <Compare repo={repo} />}
-          tip={failed ? t('그래서 피드백 화면의 처리 기록이 늦게 보일 수 있습니다', 'So handling records on the feedback screen can show up late') : undefined} />
+        <StateCells repo={repo} compare={failed ? <span><span className="turn-dot" aria-hidden /> {t('받지 못함', 'Could not pull')}</span> : <CompareFiles repo={repo} differs={got.differs} />}
+          tip={failed ? t('그래서 피드백 화면의 처리 기록이 늦게 보일 수 있습니다', 'So handling records on the feedback screen can show up late')
+            : got.differs ? t(`이 컴퓨터의 글이 GitHub와 다른 파일 ${got.differs}개`, `${plural(got.differs, 'file')} on this computer not the same as on GitHub`) : undefined} />
         <td className="repos-col-when muted">{lastPull ? relativeTime(lastPull.at) : '—'}</td>
         <td className="repos-sync"><IconButton className={cx('repo-sync', busy && 'busy')} disabled={busy} aria-label={busy ? t('동기화하는 중', 'Syncing') : t('동기화하기', 'Sync')}
           title={t('남은 피드백을 올리고 GitHub의 새 처리 기록을 받습니다', 'Push remaining feedback and pull new handling records from GitHub')} data-ui="동기화하기" onClick={sync}>{Icon.sync}</IconButton></td>

@@ -16,7 +16,7 @@ import { listAllFeedback } from './feedback.js'
 import { keysOf } from './feedbackGroups.js'
 import { claimSince, isLiveClaim, readClaims } from './feedbackClaims.js'
 import { CentralBaseChats } from './agentCentralBase.js'
-import { appRoom, APP_LIVE_MIN, FRESH_MS, memLine, queueLine, readMemory, roomRule, type Mem, type Room } from './appMemory.js'
+import { appRoom, APP_LIVE_MIN, freshOf, memLine, queueLine, readMemory, roomRule, type Mem, type Room } from './appMemory.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { oneLine } from './agentCentralDigest.js'
@@ -94,7 +94,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
   /** 앱 고치기를 하나 더 열 수 있는지 (남은 메모리와 CPU, appMemory.ts). 메모리를 못 읽으면 최소 개수만 */
   private async room(): Promise<{ ok: boolean; why?: QueueWhy; live: Stored[]; mem?: Mem }> {
     const live = this.appLive()
-    const fresh = live.filter((k) => Date.now() - new Date(k.created).getTime() < FRESH_MS).length
+    const fresh = freshOf(live.map((k) => new Date(k.created).getTime()))
     const mem = await this.memory().catch(() => undefined)
     const r: Room = mem ? appRoom(live.length, fresh, mem) : live.length < APP_LIVE_MIN ? { ok: true } : { ok: false, why: 'memory' }
     return { ...r, live, ...(mem && { mem }) }

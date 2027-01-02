@@ -22,6 +22,7 @@ import { approvableLines, feedbackBucket, handledRef } from '@rw/core'
 import { chatWorks, talkingNow } from '../feedbackTalking.js'
 import { revealInFinder } from '../materials.js'
 import { repoInfo } from '../gitsync.js'
+import { differingFiles } from '../personalRepo.js'
 import os from 'node:os'
 
 /** 설치 파일로 깐 앱이 피드백을 보내는 곳: 이 앱의 공개 저장소의 새 이슈 */
@@ -106,8 +107,8 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
 
   const infoOf = (dir: string | undefined) => (dir ? repoInfo(dir).catch(() => null) : Promise.resolve(null))
   const personalNow = async (): Promise<C.PersonalRepo> => {
-    const [mine, app] = await Promise.all([infoOf(opts.personalDir), infoOf(opts.appRepo?.root)])
-    return { repo: mine, app, lastPull, lastOk, pushError: lastAuto?.error ?? null }
+    const [mine, differs, app] = await Promise.all([infoOf(opts.personalDir), opts.personalDir ? differingFiles(opts.personalDir) : null, infoOf(opts.appRepo?.root)])
+    return { repo: mine, differs, app, lastPull, lastOk, pushError: lastAuto?.error ?? null }
   }
   app.get('/api/feedback/personal', replies(C.PersonalRepo), async (): Promise<C.PersonalRepo> => personalNow())
   /** 저장소 화면의 동기화하기: 남은 피드백을 올리고 바로 받는다 (1분 기다림 없이) */

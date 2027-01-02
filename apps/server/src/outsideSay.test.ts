@@ -167,6 +167,8 @@ it('나머지 바꾸는 요청은 거절하고, 읽기와 카드만 여는 도�
   for (const url of ['/api/researches/sample-research/records', '/api/agent-edits/write', '/api/memos', '/api/agent-central/answer', '/api/agent-central/close', '/api/agent-central/pr-comment']) expect((await post(url, {}, mine)).statusCode, url).toBe(403)
   expect((await app.inject({ method: 'GET', url: '/api/agent-central/memo', headers: mine })).statusCode).toBe(200)
   for (const url of CARD_ROUTES) expect((await post(url.replace(':rid', 'sample-research'), {}, mine)).body, url).not.toContain('Refused: the last words')
+  // 중앙의 제 작업 목록은 막지 않는다 (2027-01-02 사용자 결정)
+  expect((await post('/api/agent-central/work', { items: [{ title: '가', stage: 'todo' }] }, mine)).statusCode).toBe(200)
   // 사용자의 화면과 다른 대화의 도구는 막지 않는다
   expect((await post('/api/agent-central/memo', { text: '내 메모' })).statusCode).toBe(200)
   // 명령은 말이 아니다
@@ -185,6 +187,7 @@ it('판정도 같다: 명령 · 바깥 연결 · 바꾸는 도구를 막고 읽�
   expect(kind('Bash', { command: 'npm publish' })).toBe('deny')
   expect(kind('Bash', { command: 'npm publish' }, false)).toBe('ask')
   expect(kind('mcp__slack__send_message')).toBe('deny')
+  expect(kind('mcp__workbench__work_note')).toBe('allow')
   const server = createMcpServer({ baseUrl: 'http://127.0.0.1:9', central: true })
   for (const { name } of registeredTools(server)) expect(kind(`mcp__workbench__${name}`), name).toBe(mcpToolKinds().get(name) === 'read' || CARD_TOOLS.includes(name) || name === 'chat_open' || name === 'chat_send' ? 'allow' : 'deny')
 })
