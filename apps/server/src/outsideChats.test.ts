@@ -1,5 +1,4 @@
 // 앱 밖 에이전트의 대화 읽기 (명세 195 PR 2: C1 · C2 · C3의 읽기)
-import fs from 'node:fs'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
@@ -7,7 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AgentRunner } from './agentRun.js'
 import { buildApp } from './app.js'
 import { createMcpServer } from './mcp.js'
-import { outsideChatsOn, setOutsideAccess } from './outsideAccess.js'
+import { permsOf, setOutsidePerms } from './outsideAccess.js'
+import { outsideLog } from './outsideLog.js'
 import { tmp, useSampleApp } from './testkit.js'
 
 const KEY = `sk-ant-${'a1'.repeat(20)}`
@@ -35,7 +35,7 @@ async function connect(): Promise<(name: string, args?: Record<string, unknown>)
   await c.connect(b)
   return async (name, args = {}) => JSON.stringify(await c.callTool({ name, arguments: args }))
 }
-const turn = (on: boolean, headers: Record<string, string> = { 'x-rw-screen': '1' }) => app.inject({ method: 'PUT', url: '/api/setup/outside-chats', payload: { on }, headers })
+const turn = (on: boolean, headers: Record<string, string> = { 'x-rw-screen': '1' }) => app.inject({ method: 'PUT', url: '/api/setup/outside/xai', payload: { chats: on }, headers })
 async function newChat(): Promise<string> {
   const r = await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'sample-research', text: '무지개 물음' } })
   expect(r.statusCode, r.body).toBe(200)
@@ -46,7 +46,7 @@ async function newChat(): Promise<string> {
 
 it('처음에는 꺼져 있다: 두 도구가 아무 내용도 주지 않고 켜는 자리를 알린다 (C1)', async () => {
   const id = await newChat(), call = await connect()
-  expect((await app.inject({ method: 'GET', url: '/api/setup' })).json().outsideChats).toBe(false)
+  expect((await app.inject({ method: 'GET', url: '/api/setup' })).json().outside.companies.map((c: { chats: boolean }) => c.chats)).toEqual(Array(5).fill(false))
   for (const out of [await call('chat_list'), await call('chat_read', { id })]) {
     expect(out).toMatch(/대화 읽기|Read conversations/)
     expect(out).not.toContain('무지개')
@@ -55,7 +55,7 @@ it('처음에는 꺼져 있다: 두 도구가 아무 내용도 주지 않고 켜
 
 it('켜면 목록과 대화를 읽고, 이메일과 열쇠는 서버를 떠나기 전에 가려진다. 끄면 바로 막힌다 (C3)', async () => {
   const id = await newChat(), call = await connect()
-  expect((await turn(true)).json().outsideChats).toBe(true)
+  expect((await turn(true)).statusCode).toBe(200)
   expect(await call('chat_list')).toContain(id)
   expect(await call('chat_list', { query: '없는말', archived: true })).toContain('0 conversations')
   const out = await call('chat_read', { id, last: 5 })
@@ -70,16 +70,24 @@ it('켜면 목록과 대화를 읽고, 이메일과 열쇠는 서버를 떠나�
 it('화면의 사용자만 켠다. 에이전트 도구로는 켜지 못한다 (C2)', async () => {
   const tries: Record<string, string>[] = [{}, { 'x-rw-agent': 'claude-code' }, { 'x-rw-agent': 'claude-code', 'x-rw-screen': '1' }]
   for (const h of tries) expect((await turn(true, h)).statusCode).toBe(403)
-  expect(outsideChatsOn(configDir)).toBe(false)
+  expect(permsOf(configDir, 'xai')?.chats).toBe(false)
 })
 
-it('접속을 막고 풀어도 켠 것은 남고, 막힌 에이전트는 켜져 있어도 읽지 못한다. 파일이 깨지면 꺼진 것으로 본다', async () => {
-  await turn(true)
-  setOutsideAccess(configDir, 'grok', false)
-  expect(outsideChatsOn(configDir)).toBe(true)
-  expect(await (await connect())('chat_list')).toContain('isError')
-  setOutsideAccess(configDir, 'grok', true)
-  expect(outsideChatsOn(configDir)).toBe(true)
-  fs.writeFileSync(path.join(configDir, 'outside-access.json'), '{ broken')
-  expect(outsideChatsOn(configDir)).toBe(false)
+it('고른 프로젝트의 대화만 목록에 나오고 읽힌다 (C14)', async () => {
+  const id = await newChat(), call = await connect()
+  setOutsidePerms(configDir, 'xai', { chats: true, scope: ['elsewhere'] })
+  expect(await call('chat_list')).toContain('0 conversations')
+  const out = await call('chat_read', { id })
+  expect(out).toContain('isError')
+  expect(out).not.toContain('무지개')
+  expect(outsideLog(configDir, 'xai').rows[0]).toMatchObject({ tool: 'chat_read', result: 'refused' })
+  await call('chat_read', { id: 'none' })
+  expect(outsideLog(configDir, 'xai').rows[0]).toMatchObject({ tool: 'chat_read', result: 'failed' })
+  setOutsidePerms(configDir, 'xai', { scope: ['sample-research'] })
+  expect(await call('chat_read', { id })).toContain('무지개 물음')
+})
+
+it('앱 밖이라는 표시가 없는 요청에는 주지 않는다', async () => {
+  setOutsidePerms(configDir, 'xai', { chats: true })
+  expect((await app.inject({ method: 'GET', url: '/api/outside/chats' })).statusCode).toBe(403)
 })

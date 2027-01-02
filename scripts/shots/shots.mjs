@@ -92,12 +92,24 @@ const envFoldersShot = (en, walls) => ({ home: '/Users/me', envs: [
 /** 환경의 도구 (명세 138): MCP 서버가 많을 때 */
 /** 이 앱을 부르는 에이전트 (명세 195): 줄마다 다른 상태. 나머지 칸은 예제 서버의 답 그대로
  * @param {import('playwright-core').Page} p */
-const outsideShot = (p) => p.route(/\/api\/setup$/, async (route) => {
-  const v = await (await route.fetch()).json(), at = new Date(Date.now() - 3 * 60_000).toISOString()
-  /** @type {Record<string, object>} */
-  const states = { 'claude-desktop': { registered: true, at }, 'claude-code': { registered: true, at }, codex: { registered: true, at, blocked: true }, antigravity: { registered: false, at: null }, grok: { installed: false, registered: false, at: null } }
-  await route.fulfill({ json: { ...v, agents: v.agents.map((/** @type {{ key: string }} */ a) => ({ ...a, ...states[a.key] })) } })
-})
+const outsideShot = async (p) => {
+  const at = new Date(Date.now() - 3 * 60_000).toISOString(), ago = (/** @type {number} */ m) => new Date(Date.now() - m * 60_000).toISOString()
+  await p.route(/\/api\/setup$/, async (route) => {
+    const v = await (await route.fetch()).json()
+    /** @type {Record<string, object>} */
+    const states = { 'claude-desktop': { registered: true, at: null }, 'claude-code': { registered: true, at }, codex: { registered: true, at }, antigravity: { registered: true, at }, grok: { installed: false, registered: false, at: null } }
+    const perms = { at, allowed: true, projects: true, library: true, chats: false, write: false, scope: null }
+    await route.fulfill({ json: { ...v, agents: v.agents.map((/** @type {{ key: string }} */ a) => ({ ...a, ...states[a.key] })), outside: { on: true, companies: [{ ...perms, key: 'anthropic', chats: true, write: true }, { ...perms, key: 'openai', allowed: false }, { ...perms, key: 'google', projects: false }, { ...perms, key: 'xai', at: null }, { ...perms, key: 'other', at: null, allowed: false }] } } })
+  })
+  const row = { company: 'anthropic', agent: 'claude-code' }
+  await p.route(/\/api\/setup\/outside\/log/, (route) => route.fulfill({ json: { more: true, rows: [
+    { ...row, id: '1', at: ago(3), tool: 'note_edit', area: 'projects', write: true, project: 'sample-research', what: 'coloring.md' },
+    { ...row, id: '2', at: ago(4), tool: 'chat_read', area: 'chats', what: 'five color' },
+    { id: '5', at: ago(6), company: 'anthropic', set: { perm: 'chats', to: true } },
+    { ...row, id: '3', at: ago(7), tool: 'chat_list', area: 'chats', result: 'refused' },
+    { id: '4', at: ago(9), company: 'anthropic', set: { perm: 'chats', to: false } },
+  ] } }))
+}
 const envToolsShot = () => ({ canEdit: true, servers: ['airtable', 'arxiv', 'asana', 'calendar', 'crossref', 'figma', 'github', 'jupyter', 'notion', 'oeis', 'sagemath', 'zotero'].map((name, i) => {
   const url = i % 3 === 1, envs = ['arxiv', 'crossref', 'zotero'].includes(name) ? ['project', 'app'] : name === 'github' ? ['app'] : []
   return { name, type: url ? 'http' : 'stdio', where: url ? `mcp.${name}.org` : i % 2 ? 'uvx' : 'npx', keys: [], use: envs.length === 2 ? 'all' : envs[0] ?? 'off', envs }
@@ -2033,7 +2045,7 @@ try {
       if (name === 'phone-ai-key-dialog') await phone.route(/\/api\/app-password$/, (route) => route.fulfill({ json: { state: 'set', here: false } }))
       if (name === 'phone-next-accounts') { await phone.unroute(/\/api\/app-password$/); await phone.goto('about:blank') }
       if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
-      if (name === 'phone-agent-access' || name === 'phone-outside-chats') { await phone.goto('about:blank'); await outsideShot(phone) }
+      if (name === 'phone-agent-access' || name.startsWith('phone-outside-')) { await phone.goto('about:blank'); await outsideShot(phone) }
       if (name === 'phone-env-tools') await phone.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
       if (name === 'phone-study-draft' && done) await showStudyAsk(phone, name, done, options.lang === 'en')
@@ -2047,10 +2059,10 @@ try {
       if (name === 'phone-about') await phone.locator('[data-ui="소개"]').first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 소개 화면이 뜨지 않음`))
       for (const c of [click ?? []].flat()) await phone.locator(c).filter({ visible: true }).first().click({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${c} 없음`))
       await phone.locator(`[data-ui="${ui}"]`).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${ui} 없음`))
+      if (name === 'phone-outside-log') await phone.locator('[data-ui="앱 밖 이력"]').evaluate((e) => e.scrollIntoView({ block: 'center' }))
       if (name === 'phone-chat-find') await phone.locator('[data-ui="대화 찾기"]').first().fill(options.lang === 'en' ? 'five color' : '다섯 색', { timeout: 10_000 }).then(() => phone.locator('[data-ui="찾은 줄"]').first().waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 글에서 찾은 줄이 없음`))
       // 답 말풍선 (12/2 시안 E): 대화는 맨 아래(검토 카드)에서 열리니 말풍선까지 올린다
       if (name === 'phone-next-accounts') await phone.locator('[data-ui="이어서 할 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 이어서 할 계정까지 내리지 못함`))
-      if (name === 'phone-outside-chats') await phone.locator('[data-ui="앱 밖 대화 읽기 묶음"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 대화 읽기까지 내리지 못함`))
       if (name === 'phone-answer') await phone.locator('[data-ui="에이전트 답"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 답 말풍선까지 올리지 못함`))
       if (ACCOUNT_SYNC.has(name)) await showAccountSync(phone).catch(() => problems.push(`${name}: 메모 줄까지 내리지 못함`))
       if (name === 'phone-app-box') await phone.locator('[data-ui="앱 개발 격리"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 앱 개발 격리 줄까지 내리지 못함`))

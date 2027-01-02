@@ -370,7 +370,7 @@ export function registerOutsideChatTools(server: McpServer, get: (url: string) =
     const b = OutsideText.safeParse(r.body)
     return text(b.success ? b.data.text : SHAPE)
   }
-  const OFF = ' Works only when the user turned on "Read conversations" under Settings › Agents › Agent tools and connections; when it is off, tell the user instead of retrying.'
+  const OFF = ' Works only when the user lets your company read conversations (Settings › Agents › Agent tools and connections), and only in the projects the user chose; when it is refused, tell the user instead of retrying.'
   server.registerTool('chat_list', {
     title: 'Conversations in the app',
     description: `The app's agent conversations, newest first, one line each: id, project, title, state, how long ago; a long list is cut and its last line says how to see the rest. Read one with chat_read.${OFF}`,

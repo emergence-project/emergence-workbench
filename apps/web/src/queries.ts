@@ -242,6 +242,7 @@ export const qk = {
   memos: ['feedback', 'memos'] as const,
   /** 시작 준비 (계정, 홈 카드) */
   setup: ['setup'] as const,
+  outsideLog: ['outside-log'] as const,
   /** TeX와 쓰는 곳마다의 누락 (설정 › LaTeX 「TeX」 절 · 서식을 쓸 때 묻는 줄 · 계정 › TeX 줄, 명세 84) */
   tex: ['tex'] as const,
   /** 설치된 꾸러미 목록 (설정 › LaTeX 「TeX」 절 · 계정 › TeX 줄). ['tex']를 다시 받으면 같이 받는다 */
