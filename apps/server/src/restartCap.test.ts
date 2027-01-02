@@ -598,6 +598,28 @@ describe('사용자가 고른 간격 (설정 › 동기화 restart, 명세 162 C
     } finally { await app.close() }
   }, 30_000)
 
+  // 2027-01-02 피드백: 몇 시간 미뤄져도 버전 줄은 「곧 다시 켜진다」고만 했다
+  it('에이전트가 받는 버전 줄은 지금 미루는 까닭을 적고, 간격을 바꾸면 바로 따라 바뀐다', async () => {
+    const repo = preparedRepo(), calls: string[] = [], app = open(repo, calls), booted = Date.now()
+    const line = async () => (await app.inject({ method: 'GET', url: '/api/app/version' })).json().version.line as string
+    try {
+      await app.ready()
+      expect(await line()).toMatch(/put off: while the app is in use or agents work, it restarts only after \d{4}-\d\d-\d\d \d\d:\d\d /)
+      shells.busy = 1
+      expect(await line()).toMatch(/only after .*; a command is running in the app terminal/)
+      shells.busy = 0
+      await pick(app, 'idle')
+      expect(await line()).toContain('only when the app is not in use')
+      // 간격이 지났고 창이 열려 있으면 창이 때를 정한다
+      await pick(app, 1800)
+      vi.spyOn(Date, 'now').mockReturnValue(booted + 31 * 60_000)
+      expect(await line()).toContain('restarts into it shortly')
+      const ws = await app.injectWS('/api/events', { headers: { host: '127.0.0.1:5174' } })
+      try { await until(async () => expect(await line()).toContain('an app window is open')) } finally { ws.terminate() }
+      expect(calls).toEqual([])
+    } finally { await app.close() }
+  }, 30_000)
+
   it('「준비되면 바로」는 쓰는 중에도 바로 켠다', async () => {
     const repo = preparedRepo(), calls: string[] = [], app = open(repo, calls)
     try {

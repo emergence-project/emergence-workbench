@@ -87,7 +87,7 @@ import { isBareProject } from '../projectBare.js'
 import { WorkbenchError } from '../workbench.js'
 import { setLocalChats } from './chatPlace.js'
 import { registerAgentChatPast } from './agentChatPast.js'
-import { appVersionOf } from './appVersion.js'
+import { appVersionOf, mergedVersionLine } from './appVersion.js'
 import { withVersionHead } from '../agentVersionHead.js'
 import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
@@ -514,7 +514,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     // 이 앱을 고친 대화면: 합친 커밋이 도는 앱에 들어 있는지와 도는 앱의 버전 한 줄을 함께 답한다 (11/29: 합쳤어도 다시 시작하기 전에는 옛 버전이 돈다).
     // 막 합친 커밋은 이 컴퓨터가 아직 받지 않아 모르는 커밋이다: 들어 있지 않은 것으로 본다
     if (!inApp || chats.get(req.params.id).scope.app) return m
-    const running = (await appVersionOf(app, ctx).catch(() => null))?.line
+    const running = await mergedVersionLine(app, ctx)
     return { ...m, inApp: (await inApp(m.sha)) === true, ...(running && { running }) }
   })
   app.get<{ Params: { id: string }; Querystring: { wait?: string } }>('/api/agent-chats/:id/app/checks', replies(C.AppChecks), async (req): Promise<C.AppChecks> => chats.appChecks(req.params.id, Number(req.query.wait) || 0))

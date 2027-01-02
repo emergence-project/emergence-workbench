@@ -37,6 +37,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
   - 다른 기기가 1분마다 보내는 기기 알림은 「쓰는 중」으로 세지 않습니다. 그래서 서버 컴퓨터도 창이 없고 5분 동안 쓰지 않으면 저절로 다시 시작합니다.
   - 스스로 다시 시작할 수 없는 앱(서비스로 돌지 않음)은 기다리지 않습니다.
 - **다시 켜기 기록.** 새 버전이 준비됐는데 다시 켜지 않은 까닭(열린 창 · 쓰는 중 · 일하는 대화 · 처리 중인 일), 기다림의 시작과 끝, 다시 켠 때와 그 계기를 시각과 함께 서비스 로그(`pnpm service:logs`)에 한 줄씩 남깁니다. 같은 까닭은 바뀔 때만 적습니다.
+  - 에이전트가 받는 앱 버전 줄(차례 머리 · `app_version` · `app_merge`의 답)에도 지금 미루는 까닭(고른 간격 · 쉴 때만 · 터미널 명령 · 처리 중인 일 · 열린 창 · 꺼진 자동 업데이트)을 적습니다. 간격 때문이면 다시 켤 수 있는 시각도 적습니다. 까닭이 있으면 「곧 다시 켜진다」고 하지 않습니다(2027-01-02).
 - 「지금 다시 시작」으로 바로 다시 시작할 수도 있습니다. 돌던 대화는 다시 켜진 뒤 이어 가고, 뒤에서 돌던 계산은 끝납니다.
 - 저절로 다시 시작하는 것도 「지금 다시 시작」처럼 새 버전의 화면 빌드가 준비된 뒤에만 합니다. 받았는데 빌드가 아직이면 「새 버전 없음」이 아니라 빌드가 준비되지 않았다고 알립니다.
 - **끝나지 않은 업데이트.** 설치와 빌드가 모두 끝난 마지막 커밋을 앱 저장소의 git 폴더에 적어 둡니다. 설치나 빌드가 실패한 채 앱이 다시 켜지면 「최신입니다」 대신 「받은 새 버전이 아직 반영되지 않았습니다」를 보이고, 업데이트를 누르거나 다음 자동 확인 때 다시 합니다. 의존성을 새로 깔았으면 앱을 다시 켜고, 아니면 화면만 바꿔 끼웁니다. 기록이 없는 설치도 한 번 다시 설치하고 빌드합니다.
@@ -126,6 +127,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
   - The device notices other devices send every minute do not count as "in use", so the server computer also restarts on its own when it has no window and has not been used for 5 minutes.
   - An app that cannot restart itself (not running as a service) does not wait.
 - **Restart log.** When a new version is ready but the app does not restart, the reason (an open window, recent use, working conversations, work in progress), the start and end of a wait, and each restart with what set it off are written one line each, with the time, to the service log (`pnpm service:logs`). The same reason is written again only when it changes.
+  - The app version line that agents receive (at the head of a turn, from `app_version` and in the `app_merge` reply) also gives the reason the restart is put off now (the chosen interval, only when idle, a terminal command, work in progress, an open window, automatic updates turned off). When the interval is the reason, it also gives the time from which the app can restart. With a reason, the line does not say that the app restarts shortly (2027-01-02).
 - "Restart now" restarts at once. Running conversations continue after the restart, and background computations end.
 - Like "Restart now", an automatic restart happens only after the new version's screen build is ready. If the pull is done but the build is not, the app says the build is not ready, not "No new version".
 - **An unfinished update.** The last commit whose install and build both finished is kept in the git folder of the app repository. If the app restarts after a failed install or build, it shows "The pulled version is not applied yet" instead of "Up to date", and runs both again when the user presses Update or at the next automatic check. If dependencies were installed, the app restarts; otherwise only the screen is swapped in. An installation without this record also installs and builds once more.
