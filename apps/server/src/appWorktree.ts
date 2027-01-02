@@ -17,7 +17,7 @@ import { boxedClone } from './appBox.js'
 import { writeIn } from './gitBox.js'
 import { worktreeDiff } from './worktreeDiff.js'
 import { writePlace } from './agentPlaces.js'
-import { describePr, dropTaken, openPrs, openTaken, readyToMerge, takenRecord, writeTaken, type OpenAsk, type Opened, type OpenPr } from './appTake.js'
+import { describePr, dropTaken, holdDraft, openPrs, openTaken, readyToMerge, takenRecord, writeTaken, type OpenAsk, type Opened, type OpenPr } from './appTake.js'
 import { liftWork, takeBack, type LiftAsk, type Lifted } from './appLift.js'
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
 import { syncClone, type Synced } from './appInstall.js'
@@ -420,7 +420,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         return made
       })()
       // 제목과 설명보다 먼저: 그것을 바꾸다 실패해도 초안으로는 두게
-      const draft: DraftState = had ? await draftOf(ghRun, at(dir), dir, pr.number, !!o.draft) : o.draft ? { draft: 'hold' } : {}
+      const draft: DraftState = had ? await draftOf(ghRun, at(dir), dir, branch, pr.number, !!o.draft) : o.draft ? { draft: 'hold' } : {}
+      if (!had && o.draft) holdDraft(dir, branch, pr.number)
       // 이미 있는 PR에 다시 올리면 제목과 설명도 새 글로 바꾼다 (12/25 피드백 「app_submit」: 전에는 pr create에만 넘겨, 다시 불러도 처음 글이 남았는데 답은 「Updated PR」이었다).
       // 앱이 열었거나 이어받은 PR(명세)은 describePr가 명세 줄을 붙여 바꾸고, 초안을 여는 사이 다른 이가 연 PR(theirs)은 바꾸지 않는다. 바꾸지 못하면 답에 그렇다고 적는다
       let kept: string | undefined

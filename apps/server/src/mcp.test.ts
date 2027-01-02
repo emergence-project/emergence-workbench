@@ -269,9 +269,13 @@ describe('MCP 입구 (읽기)', () => {
     expect(await call({ draft: true })).toContain('until the user marks it ready on GitHub')
     body = { ...body, draft: 'app' }
     expect(await call({ draft: true })).toContain('app_merge takes it out of draft')
+    body = { ...body, draft: 'theirs' }
+    const theirs = await call({ draft: true })
+    expect(theirs).toContain('Do not call app_merge unless the user asks')
+    expect(theirs).not.toContain('takes it out of draft')
     body = { number: 5, url: 'u', created: false, notDraft: 'HTTP 502' }
     expect(await call({ draft: true })).toContain('NOT a draft, because it could not be made one (HTTP 502)')
-    expect(sent).toEqual([{ title: '고침', body: 'b' }, ...Array(3).fill({ title: '고침', body: 'b', draft: true })])
+    expect(sent).toEqual([{ title: '고침', body: 'b' }, ...Array(4).fill({ title: '고침', body: 'b', draft: true })])
   })
 
   it('앱 고치기 대화 안에서만 app_submit · app_checks · app_merge · feedback_answer가 붙고, 그 대화의 앱 API를 부른다', async () => {

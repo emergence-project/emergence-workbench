@@ -78,18 +78,19 @@ export async function liftWork(x: Place, dir: string, branch: string, o: LiftAsk
   const [mine, theirs] = [await git(dir, ['rev-parse', 'HEAD']), (await git(dir, ['ls-remote', '--heads', 'origin', `refs/heads/${branch}`])).split('\t')[0]]
   if (mine !== theirs) throw new WorkbenchError(502, t('올린 커밋이 GitHub에 있는지 확인하지 못했습니다', 'Could not confirm the pushed commit on GitHub'))
   const body = had?.link ? withSpecLine(o.body, had.link) : o.body
-  let pr = await x.prOf()
+  let pr = await x.prOf(), hold: number | undefined
   if (pr) {
     const now = Draft.parse(await prView(x.gh, x.at, pr.number, 'body,isDraft')), old = had?.claim ? '' : withoutNews(now.body)
     await x.gh(x.at, ['api', '-X', 'PATCH', `repos/{owner}/{repo}/pulls/${pr.number}`, '-f', `body=${old ? `${body}\n\n${old}` : body}`])
-    if (!now.isDraft) await x.gh(x.at, ['pr', 'ready', String(pr.number), '--undo'])
+    // 사용자가 초안으로 두라고 한 PR이면 그 표시를 잇는다. 사용자가 그 뒤 초안을 풀었으면 여기서 돌린 초안은 앱의 것이다
+    if (now.isDraft) { if (had?.hold === pr.number) hold = pr.number } else await x.gh(x.at, ['pr', 'ready', String(pr.number), '--undo'])
   } else {
     await x.gh(x.at, ['pr', 'create', '--draft', '--base', 'main', '--head', branch, '--title', o.title, '--body', body])
     pr = await x.prOf()
     if (!pr) throw new WorkbenchError(500, t('PR을 열었는지 확인하지 못했습니다', 'Could not confirm the PR was opened'))
   }
   // lifted: 돌아온 뒤 이 폴더에서 확인한 커밋만 합친다. 초안은 합칠 때 푼다 (appTake.ts readyToMerge)
-  writeTaken(dir, { branch, taken: false, pr: pr.number, lifted: true, ...(had?.link && { link: had.link }), ...(had?.install && { install: true }) })
+  writeTaken(dir, { branch, taken: false, pr: pr.number, lifted: true, ...(hold !== undefined && { hold }), ...(had?.link && { link: had.link }), ...(had?.install && { install: true }) })
   return { ...pr, head: mine }
 }
 

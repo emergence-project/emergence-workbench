@@ -60,7 +60,8 @@ export function submittedText(body: unknown): string {
       : `Pushed to PR #${b.number} and replaced its title and body with these`
   const draft = b.notDraft ? ` It is NOT a draft, because it could not be made one (${b.notDraft}): tell the user.`
     : b.draft === 'hold' ? ' It is a draft: the app does not merge it until the user marks it ready on GitHub (Ready for review).'
-      : b.draft === 'app' ? ' It is a draft that the app holds for its work: app_merge takes it out of draft and merges it, so only if the user asked to keep it a draft, do not call app_merge.' : ''
+      : b.draft === 'app' ? ' It is a draft that the app holds for its work: app_merge takes it out of draft and merges it. If the user wants it to stay a draft, call app_submit with draft: true.'
+        : b.draft === 'theirs' ? ' It is a draft that another author opened, who may not want it merged yet. Do not call app_merge unless the user asks to merge this pull request. If it must stay a draft, call app_submit with draft: true.' : ''
   const notes = b.notes?.length ? `\n\nThe checks did not block, but ask you to look:\n${b.notes.map((n) => `- ${n}`).join('\n')}\nIf one applies, fix it and call app_submit again; otherwise carry on.` : ''
   return `${head}: ${b.url}.${draft} CI runs now (about 3 minutes); call app_checks to read the result.${notes}`
 }

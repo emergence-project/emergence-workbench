@@ -338,17 +338,62 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     expect(prs[0]!.draft).toBe(true)
   })
 
-  it('앱이 맡으며 연 초안은 app_merge가 풀고 합치는 초안이라고 답하고, 다른 이가 연 일반 PR은 초안으로 바꾸지 않는다', async () => {
+  /** 두 합치는 길: app_merge, 앱이 저절로 합치기(피드백 대화 돌보기가 still을 넘긴다) */
+  const refusesBoth = async (r: { dir: string; branch: string }) => {
+    for (const o of [undefined, { still: () => {} }]) await expect(w.merge(r.dir, r.branch, o)).rejects.toThrow(/초안 PR이라 합치지 않았습니다/)
+    expect(prs[0]).toMatchObject({ draft: true, open: true })
+    expect(used('pr', 'merge')).toEqual([])
+  }
+
+  // 1/2 독립 검토: 사용자의 뜻이 답의 글에만 있어, 앱이 맡은 PR은 나중의 합치기가 초안을 풀고 합쳤다
+  it('앱이 맡은 PR도 draft로 올렸으면 그 뒤 draft 없이 다시 올려도 합치지 않고, 사용자가 GitHub에서 초안을 풀면 합친다', async () => {
     const r = await w.open!(A, { claim }, at)
-    put(r.dir, 'table.md', 'whole\n')
-    expect(await w.submit(r.dir, r.branch, { title: '표', body: '', draft: true })).toMatchObject({ created: false, draft: 'app' })
+    const send = (text: string, draft?: true) => { put(r.dir, 'table.md', text); return w.submit(r.dir, r.branch, { title: '표', body: '', ...(draft && { draft }) }) }
+    expect(await send('a\n')).toMatchObject({ created: false, draft: 'app' })
+    expect(await send('b\n', true)).toMatchObject({ draft: 'hold' })
+    await refusesBoth(r)
+    expect(await send('c\n')).toMatchObject({ draft: 'hold' })
+    await refusesBoth(r)
+    prs[0]!.draft = false
+    await w.merge(r.dir, r.branch)
+    expect(used('pr', 'merge')).toHaveLength(1)
+  })
+
+  it('사용자가 초안을 푼 뒤에는 표시가 남지 않아, 합치기가 실패하고 다시 초안이 되어도 앱이 맡은 초안으로 다룬다', async () => {
+    for (const seen of ['merge', 'submit']) {
+      prs = []; calls = []; odd = {}
+      const r = await w.open!(seen === 'merge' ? A : B, { claim }, at)
+      put(r.dir, 'table.md', `${seen}\n`)
+      await w.submit(r.dir, r.branch, { title: '표', body: '', draft: true })
+      expect(takenRecord(r.dir)?.hold, seen).toBe(11)
+      prs[0]!.draft = false
+      if (seen === 'merge') { odd.mergeFails = true; await expect(w.merge(r.dir, r.branch)).rejects.toThrow('merge failed'); odd = {} } else await w.submit(r.dir, r.branch, { title: '표', body: '' })
+      expect(takenRecord(r.dir)?.hold, seen).toBeUndefined()
+      prs[0]!.draft = true
+      await w.merge(r.dir, r.branch)
+      expect(used('pr', 'ready', '11'), seen).toHaveLength(1)
+    }
+  })
+
+  it('초안으로 바꾸는 답을 잃었거나 상태를 읽지 못해도, 초안이면 합치지 않는다', async () => {
+    const r = await w.open!(A, { claim }, at)
+    put(r.dir, 'table.md', 'a\n')
+    odd = { noField: 'isDraft', readyFails: true }
+    expect(await w.submit(r.dir, r.branch, { title: '표', body: '', draft: true })).toMatchObject({ notDraft: 'ready failed' })
+    odd = {}; calls = []
+    await refusesBoth(r)
+  })
+
+  it('다른 이가 연 초안에 draft를 주면 합치지 않고, 일반 PR은 초안으로 바꾸지 않는다. draft가 없으면 다른 이의 초안이라고 답한다', async () => {
     outside()
     odd.raced = true
-    const o = await w.open!(B, { branch: OUT, claim }, at)
-    prs.find((p) => p.number === 12)!.draft = false
-    put(o.dir, 'table.md', 'whole\n')
-    expect(await w.submit(o.dir, OUT, { title: '표', body: '', draft: true })).toMatchObject({ notDraft: expect.stringContaining('다른 이가 연') })
-    expect(prs.find((p) => p.number === 12)!.draft).toBe(false)
+    const o = await w.open!(B, { branch: OUT, claim }, at), send = (text: string, draft?: true) => { put(o.dir, 'table.md', text); return w.submit(o.dir, OUT, { title: '표', body: '', ...(draft && { draft }) }) }
+    expect(await send('a\n')).toMatchObject({ draft: 'theirs' })
+    expect(await send('b\n', true)).toMatchObject({ draft: 'hold' })
+    await refusesBoth(o)
+    prs[0]!.draft = false
+    expect(await send('c\n', true)).toMatchObject({ notDraft: expect.stringContaining('다른 이가 연') })
+    expect(prs[0]!.draft).toBe(false)
   })
 
   // 12/26 피드백: CI 파일을 고친 PR이 workflow 권한이 없어 거절됐는데 git의 글만 돌려주었다
