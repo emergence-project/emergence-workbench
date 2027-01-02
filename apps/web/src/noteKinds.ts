@@ -23,7 +23,7 @@ export const LOOSE_NOTES_LABEL = t('주제 없는 노트', 'Notes without a topi
 export const LOOSE_NOTES_UI = '주제 없는 노트'
 /** 주제 없는 노트를 주제 화면 모양으로 열 때 쓰는 예약 주제 id (#/r/<rid>/t/__loose). 서버가 만드는 주제 id(영문 소문자·숫자·-)와 겹치지 않는다 */
 export const LOOSE_TOPIC_ID = '__loose'
-/** 작업에 딸리고 주제가 없는 노트 (명세 156, @rw/core isTaskNote). 작업의 「읽을 글」에 모인다 */
+/** 작업에 딸리고 주제가 없는 노트 (명세 156, @rw/core isTaskNote). 작업의 「노트와 작업물」에 모인다 */
 export const TASK_NOTE_LABEL = t('작업 노트', 'Task note')
 /** 주제가 없는 노트가 있는 곳의 이름 */
 export const noTopicLabel = (n: Pick<NoteRow, 'task' | 'topics'>) => (isTaskNote(n) ? TASK_NOTE_LABEL : LOOSE_NOTES_LABEL)

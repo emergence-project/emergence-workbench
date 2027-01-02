@@ -1,6 +1,8 @@
 /* 작업 문서 (TaskDoc.tsx · TaskClaim.tsx · TaskRunTable.tsx · TaskOldDoc.tsx, 명세 107): 다섯 절과 부록.
  * 본문 틀은 노트 화면(.page-body.cn-body), 카드 · 절 머리 · 사실 줄 · 근거 줄 · 표는 앱 부품이다. 여기는 자리만 정한다 */
-.td-body { display: flex; flex-direction: column; gap: var(--sp-6); }
+.page-body.td-body { display: flex; flex-direction: column; gap: var(--sp-6); max-width: 1160px; container: task / inline-size; }
+/* 위젯은 넓게, 읽는 글은 읽기 좋은 폭으로 (명세 180) */
+.td-body > :not(.td-wide) { width: 100%; max-width: 760px; }
 .td-top { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
 .td-top > .kcard, .td-top > .td-title, .td-top > .td-wide { align-self: stretch; }
 /* 제목과 연필 (TaskTitle.tsx, 12/28): 고치는 칸은 읽을 때와 같은 폭이라 같은 곳에서 줄이 바뀐다. 연필은 첫 줄에 맞춘다 */
@@ -18,22 +20,26 @@
 .td-line > span:not(.tag) > .g { margin-right: var(--sp-2); }
 .td-sec { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; font-size: var(--fs-sm); }
 .td-sec > .sec-head { flex-wrap: wrap; margin: 0; }
+.td-sec > .sec-head > .count { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .td-sec .ob-md { overflow-x: auto; font-size: inherit; }
 .td-sec .ob-md > :first-child { margin-top: 0; }
 .td-sec .ob-md > :last-child { margin-bottom: 0; }
 .td-sec h3 { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .td-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .td-next { margin: 0; }
-/* 접은 계획과 「읽을 글」 (명세 156): 제목이 길면 그 줄 안에서 줄을 바꾼다 */
+/* 접은 계획과 「노트와 작업물」 (명세 156): 제목이 길면 그 줄 안에서 줄을 바꾼다 */
 .td-plan > summary { width: fit-content; }
 .td-plan > summary::before { width: var(--sp-2); margin: 0 var(--sp-2) 0 0; text-align: center; transform-origin: 50% 58%; }
 .td-plan > .ob-md { margin-top: var(--sp-2); }
-.td-read { display: flex; flex-direction: column; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
-.td-plan > .td-read { margin-top: var(--sp-3); }
-/* 번호는 줄의 왼쪽 여백에: 긴 제목이 접혀도 번호만 남는 줄이 없다 */
-.td-line:has(> .td-read-n) { --n: calc(1.5em + var(--sp-2)); padding-left: var(--n); }
-.td-read-n { flex: none; width: 1.5em; margin-left: calc(-1 * var(--n)); align-self: flex-start; font-variant-numeric: tabular-nums; }
+.td-read { margin: 0; padding: 0; list-style: none; }
+.td-read > li { min-height: 36px; padding: var(--sp-1) var(--sp-4); }
+.td-read + .td-read, .td-read + .td-plan, .td-plan + .td-read, .td-plan > .td-read, .td-read > li + li { border-top: 1px solid var(--line); }
+.td-read > li > .tag { margin: 0; }
 .td-read-title { min-width: 0; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.td-read + .td-plan > summary { padding: var(--sp-2) var(--sp-4); }
+/* 번호는 줄의 왼쪽 여백에: 긴 제목이 접혀도 번호만 남는 줄이 없다 */
+.td-line:has(> .td-read-n) { --n: calc(1.5em + var(--sp-2)); padding-left: calc(var(--sp-4) + var(--n)); }
+.td-read-n { flex: none; width: 1.5em; margin-left: calc(-1 * var(--n)); align-self: center; font-variant-numeric: tabular-nums; }
 .td-line > .td-grow { flex: 1 1 24em; }
 /* 노트에 반영 (ClaimToNote.tsx, 명세 109): 카드의 사실 줄 아래에 서는 묻는 줄 · 단추 · 창. 노트와 절 이름은 길어 고르기 칸을 넓힌다 */
 .td-put, .td-put .kcard-body { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }

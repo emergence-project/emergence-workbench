@@ -27,14 +27,17 @@ import { ClaimCard, ClaimStateTag } from './TaskClaim'
 import { ReviewDialog } from './ProofReview'
 import { OngoingChecks, RunCheckButton, RunCheckDialog, RunCheckMenu } from './RunCheck'
 import { openRight } from './noteScreen'
+import { openOutputTab, useOutputs } from './outputsView'
 import { holderGone, taskMain, taskStarter } from './taskHolder'
 import { NextStart } from './TaskStart'
-import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
-import { CLOSED_FACE, claimState } from './taskFacts'
+import { useApplyTask, useTaskAttempts, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
+import { CLOSED_FACE, claimMine, claimState } from './taskFacts'
 import { approvedNotice, endConfirmed, TaskHead, type TaskMoves } from './TaskHead'
 import { usePlanSeen } from './taskPlanSeen'
 import { hasEndCondition, splitPlan, withEndHeading } from './taskPlan'
-import { TaskReading } from './TaskNotes'
+import { AttemptRef, openAttempt, TaskFlow } from './TaskFlow'
+import { isCanonReport, TaskReading, useTaskNotes } from './TaskNotes'
+import { TaskTop } from './TaskTop'
 import { TaskTitle } from './TaskTitle'
 import { TaskRunTable } from './TaskRunTable'
 import { shortStamp } from './taskView'
@@ -54,6 +57,15 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   useNoteSections(scroller, tocOwner, t.hash, '.td-sec > .sec-head h2')
   const { marks, checking, error: marksError, refetch } = useTaskMarks(rid, t)
   const runs = useTaskRuns(rid, t.id)
+  const tries = useTaskAttempts(rid, t.id), attempts = tries.data?.attempts ?? []
+  const [pickedTry, setTry] = useState<{ task: string; id: string } | null>(null)
+  // 고른 시도: 그림 · 흐름 · 작업물이 함께 본다. 고르기 전에는 지금 하는 시도, 없으면 마지막
+  const sel = (pickedTry?.task === t.id && attempts.find((a) => a.id === pickedTry.id) || openAttempt(attempts) || attempts.at(-1))?.id ?? ''
+  const pickTry = (id: string) => setTry({ task: t.id, id })
+  const allOutputs = useOutputs(rid).data?.outputs
+  // 작업물의 폴더 경로로 적힌 것도 같은 작업물이다
+  const outputs = [...new Set([...t.outputs, ...attempts.flatMap((a) => a.end?.outputs ?? [])].map((x) => /^(?:\.\/)?workbench\/outputs\/([^/]+)/.exec(x)?.[1] ?? x))].map((id) => ({ id, row: allOutputs?.find((o) => o.id === id) }))
+  const canon = useTaskNotes(rid, t.id).reports.some(isCanonReport)
   const apply = useApplyTask(rid)
   const [run, setRun] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -127,6 +139,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const showRuns = !!runs.error || !!runs.data?.runs.length || !!runs.data?.reviews?.length || !!runs.data?.skipped || (!!onCheck && canReview) || !!list.data?.chats.some((c) => c.asked && 'task' in c.asked && c.asked.task === t.id && !c.archived)
   const edit = (n: 2 | 3 | 4, name: string) => canEdit && s && !zones[n].open && <span className="td-acts"><ZoneEdit zone={zones[n]} name={name} /></span>
 
+  const judged = v2.claims.filter((c) => c.verdict && !claimMine(claimState(c, t.resultAt, marks?.claims.find((m) => m.id === c.id), delivery))).length
   const waiting = v2.claims.filter((c) => c.verdict === 'send-back' && !c.sentAt)
   // 맡은 대화를 멈추거나 이어 가거나 보관하면 못 보낸 의견의 전달 상태가 달라진다: 작업 파일은 그대로라 여기서 다시 받는다
   const row = list.data?.chats.find((c) => c.id === v2.chat)
@@ -190,7 +203,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
             <header className="td-top" data-ui="작업 머리">
               <TextButton muted type="button" data-ui="작업 목록으로" onClick={() => go({ page: 'tasks', rid })}>← {tr('작업', 'Tasks')}</TextButton>
               <TaskTitle title={t.title} canEdit={canWrite && !closed} save={saveTitle}>
-                <div className="td-line muted"><span className="mono">{t.id}</span>{topic && <>· <TextButton type="button" onClick={() => { if (t.topic) go({ page: 'topic', rid, tid: t.topic }) }}>{topic}</TextButton></>}· <AgentTag by={t.agent} /> · <span>{shortStamp(t.resultAt ?? t.created)}</span></div>
+                <div className="td-line muted"><span className="mono">{t.id}</span>{topic && <>· <TextButton type="button" onClick={() => { if (t.topic) go({ page: 'topic', rid, tid: t.topic }) }}>{topic}</TextButton></>}· <AgentTag by={t.agent} /> · <span>{shortStamp(t.resultAt ?? t.created)}</span>{v2.claims.length > 0 && <>· <span data-ui="판정한 수">{tr(`판정 ${judged}/${v2.claims.length}`, `Judged ${judged}/${v2.claims.length}`)}</span></>}{canon && <>· <span>{tr('정본 있음', 'In the canon')}</span></>}</div>
               </TaskTitle>
               {marksError && <Card data-ui="지문 실패"><Line end={<Button sm onClick={() => void refetch()}>{tr('다시 확인', 'Check again')}</Button>}><span className="error-text">{tr(`근거를 판정 때와 견주지 못했습니다: ${marksError}`, `Could not compare the evidence with the verdicts: ${marksError}`)}</span></Line></Card>}
               {!canWrite && <Card><Line>{tr('이 저장소는 작업 형식 2로 쓰기를 켜지 않아 읽기만 합니다.', 'This repository has not turned on writing task format 2, so this is read-only.')}</Line></Card>}
@@ -208,9 +221,13 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
               <ObsidianMarkdown text={t.body} />
             </Card>}
 
-            {s && <PlanSection rid={rid} plan={s.plan} v2={v2} zone={planZone} canWrite={canEdit} changed={planSeen.changed} reported={!!t.resultAt} canStart={canStart} held={held} onSaved={(approved) => onSaved(...(approved ? approvedNotice(t, openAgent) : [tr('「요청」을 저장했습니다', 'Saved: Request')] as [string]))} />}
+            {s && <TaskTop rid={rid} task={t} v2={v2} status={status} delivery={delivery} outputs={outputs.flatMap((o) => o.row ?? [])} attempts={attempts} sel={sel} onPick={pickTry} onOutput={(id) => openOutputTab(rid, id)}
+              onTo={(ui) => scroller.current?.querySelector(`.td-sec[data-ui="${ui}"]`)?.scrollIntoView({ block: 'start' })} onClaim={showClaim} start={(n) => <NextStart rid={rid} task={t} index={t.next.indexOf(n) + 1} next={n} canStart={canWrite} />} />}
+            {tries.error && <p className="error-text">{tr(`시도 기록을 읽지 못했습니다: ${tries.error.message}`, `The attempt records could not be read: ${tries.error.message}`)} <TextButton type="button" onClick={() => void tries.refetch()}>{tr('다시 읽기', 'Read again')}</TextButton></p>}
+            {tries.data && attempts.length > 0 && <TaskFlow key={t.id} data={tries.data} sel={sel} closed={!!closed} onPick={pickTry} onRun={showRun} onOutput={(id) => openOutputTab(rid, id)} outputName={(id) => allOutputs?.find((o) => o.id === id)?.name ?? id} />}
+            <TaskReading rid={rid} task={t.id} outputs={outputs} refs={(id) => attempts.filter((a) => a.end?.outputs.includes(id)).map((a) => <AttemptRef key={a.id} id={a.id} on={a.id === sel} onPick={pickTry} />)} />
 
-            <TaskReading rid={rid} task={t.id} />
+            {s && <PlanSection rid={rid} plan={s.plan} v2={v2} zone={planZone} canWrite={canEdit} changed={planSeen.changed} reported={!!t.resultAt} canStart={canStart} held={held} onSaved={(approved) => onSaved(...(approved ? approvedNotice(t, openAgent) : [tr('「요청」을 저장했습니다', 'Saved: Request')] as [string]))} />}
 
             <section className="td-sec" data-ui="결론">
               <Head title={CONCLUSION}>{edit(2, CONCLUSION)}</Head>
