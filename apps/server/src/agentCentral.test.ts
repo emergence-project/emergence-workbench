@@ -8,7 +8,7 @@ import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
 import { CENTRAL_BRIEF, CentralChats, criticalOf } from './agentCentral.js'
 import { digestOf, KID_REPORT_MAX, kidReport, kidSig, lastReport } from './agentCentralDigest.js'
 import { judge, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
-import { appRoom, memLine, MEM_FREE_GB, PER_CHAT_GB } from './appMemory.js'
+import { appRoom as roomFor, memLine, MEM_FREE_GB, PER_CHAT_GB, type Mem } from './appMemory.js'
 import { sampleAppWork } from './appWorktree.js'
 
 const GB = 1024 ** 3
@@ -230,6 +230,7 @@ describe('중앙과 하위 대화', () => {
 
   it('앱 고치기를 더 열지는 남은 메모리와 CPU로 정한다 (최소 1 · 최대 이 컴퓨터의 안전 상한)', () => {
     const big = { free: 0.6, total: 32 * GB }
+    const appRoom = (live: number, n: number, m: Mem) => roomFor(live, { memory: n, cpu: n }, m)
     expect(appRoom(0, 0, { free: 0.01, total: 32 * GB })).toEqual({ ok: true })
     expect(appRoom(2, 0, big)).toEqual({ ok: true })
     expect(appRoom(2, 0, { free: 0.2, total: 32 * GB })).toEqual({ ok: false, why: 'memory' })

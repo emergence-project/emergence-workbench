@@ -16,7 +16,7 @@ import { feedbackRests, hasPath, kindVia } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { otherRunnerOf } from './agentOthers.js'
-import { FRESH_MS, type Room } from './appMemory.js'
+import { freshOf, type Fresh, type Room } from './appMemory.js'
 import { DEFAULT_ACCOUNT, type AccountRole } from '@rw/core/contract/claudeAccounts'
 import { accountOf, roleOf, syncAccount } from './claudeAccounts.js'
 import type { AgentRunner } from './agentRun.js'
@@ -430,9 +430,9 @@ export abstract class AgentChatsBase {
   protected holdsBack(c: Stored, typed = false): boolean { const h = this.deps.holding?.(); return !!h && (h === 'closing' || !(typed || this.unlimited(c))) }
 
   /** 지금 일하는 수와 그 가운데 막 시작한 수 (여유를 볼 때, appMemory.ts chatRoom) */
-  loadNow(): { live: number; fresh: number } {
+  loadNow(): { live: number; fresh: Fresh } {
     const live = this.counted()
-    return { live: live.length, fresh: live.filter((c) => Date.now() - (this.startedAt.get(c.id) ?? 0) < FRESH_MS).length }
+    return { live: live.length, fresh: freshOf(live.map((c) => this.startedAt.get(c.id) ?? 0)) }
   }
 
   /** 하나 더 시작할 자리가 있나, 없으면 그 까닭 */
