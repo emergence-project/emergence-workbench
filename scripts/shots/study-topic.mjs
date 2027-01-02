@@ -79,6 +79,8 @@ await caseOf('study-side-outline', { viewport: { width: 1440, height: 900 } }, a
   await open(`/${id}`)
   await side.locator('[data-ui="공부 목차"]').waitFor()
   assert.equal(await ui('공부 목차').count(), 1, 'The outline shows twice')
+  // 보기의 이름이 이미 「목차」다: 안의 제목은 되풀이하지 않는다 (2027-01-02)
+  assert.equal(await ui('공부 목차').locator('.st-outline-h b').innerText(), '장')
   await ui('공부 주제 줄').nth(1).click()
   await page.waitForFunction((to) => location.hash === to, `#/library/study/${id}/refs`)
   // 「목록」으로 바꾸면 장을 옮겨도 목록이고, 다른 주제를 열면 다시 목차다
