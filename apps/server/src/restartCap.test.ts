@@ -509,8 +509,8 @@ describe('일하는 대화가 있을 때 저절로 다시 켜기의 최소 간�
       await until(async () => expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBe(1), { timeout: 10_000, interval: 100 })
       expect(calls).toEqual([])
       vi.restoreAllMocks()
-      // 사용자가 누른 「지금 다시 시작」은 간격 · 대화를 기다리지 않는다
-      expect((await app.inject({ method: 'POST', url: '/api/app/restart', payload: { force: true } })).statusCode).toBe(200)
+      // 사용자가 누른 「지금 다시 시작」은 간격 · 대화를 기다리지 않는다 (자동 업데이트가 마침 확인하는 중이면 그 틈만 지나고)
+      await until(async () => expect((await app.inject({ method: 'POST', url: '/api/app/restart', payload: { force: true } })).statusCode).toBe(200))
       expect(calls).toEqual(['restart'])
     } finally { release(); await app.close() }
   }, 30_000)
@@ -521,9 +521,12 @@ describe('일하는 대화가 있을 때 저절로 다시 켜기의 최소 간�
     const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 200, idleMs: 0 } })
     try {
       await app.ready()
-      const r = await app.inject({ method: 'POST', url: '/api/app/restart', payload: { idle: true } })
-      expect(r.statusCode).toBe(409)
-      expect(r.json().error).toContain('앱 터미널에서 도는 명령 1개')
+      // 자동 업데이트가 마침 확인하는 중이면 「업데이트 중입니다」로 미룬다: 그 틈이 지나면 터미널 때문에 미룬다
+      await until(async () => {
+        const r = await app.inject({ method: 'POST', url: '/api/app/restart', payload: { idle: true } })
+        expect(r.statusCode).toBe(409)
+        expect(r.json().error).toContain('앱 터미널에서 도는 명령 1개')
+      })
       await new Promise((ok) => setTimeout(ok, 1500))
       expect(calls).toEqual([])
       await until(async () => expect((await app.inject({ method: 'POST', url: '/api/app/restart', payload: { force: true } })).statusCode).toBe(200))

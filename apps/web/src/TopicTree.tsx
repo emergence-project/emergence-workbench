@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ConflictError, LIMITS, notesApi, type NoteRow } from './api'
-import { askNewTopic, topicMade } from './topicActs'
+import { askNewTopic, keepTopicsHash, topicMade } from './topicActs'
 import { josa, eulReul, t } from './i18n'
 import { Icon } from './icons'
 import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID } from './noteKinds'
@@ -25,7 +25,7 @@ export function useTopicTree(rid: string, onChanged: () => void, onSaved: (m: st
   const create = async () => {
     if (!data) return
     try {
-      const topic = await askNewTopic(rid, data.hash, t('설명과 카드 미리보기는 주제 화면의 연필로 적습니다.', 'Add a description and card preview with the pencil on the topic screen.'))
+      const topic = await askNewTopic(client, rid,data.hash, t('설명과 카드 미리보기는 주제 화면의 연필로 적습니다.', 'Add a description and card preview with the pencil on the topic screen.'))
       if (!topic) return
       done(topicMade(topic))
       go({ page: 'topic', rid, tid: topic.id })
@@ -35,7 +35,7 @@ export function useTopicTree(rid: string, onChanged: () => void, onSaved: (m: st
   const rename = async (id: string, title: string): Promise<boolean> => {
     if (!data) return false
     try {
-      await api.patchTopic(id, { title }, data.hash)
+      keepTopicsHash(client, rid, await api.patchTopic(id, { title }, data.hash))
       done(t(`주제 이름을 "${title}"${josa(title, '로')} 바꿨습니다`, `Renamed the topic to "${title}"`))
       return true
     } catch (e) { fail(e); return false }
