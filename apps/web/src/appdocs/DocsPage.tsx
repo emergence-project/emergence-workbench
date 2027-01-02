@@ -20,7 +20,7 @@ import { usePhone } from '../phoneLayout'
 import { useSplit } from '../SplitPane'
 import { qk } from '../queries'
 import { go, href, type Route } from '../router'
-import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, UnreadBar, useChats, docLinks } from './docParts'
+import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, StatusBand, UnreadBar, useChats, docLinks } from './docParts'
 import { AgentGroups, agentGroups } from './AgentGroups'
 import { claimKey, useDocTalk, useAppChats, useSpecClaims } from './claims'
 import { DocView, QuoteFold, Reading } from './DocView'
@@ -82,21 +82,22 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   // 관리자 앱인지 알기 전에는 어느 첫 화면인지 모른다: 이름만 보인다
   const waiting = query.isPending && !route.view
   const title = waiting ? t('앱 문서', 'App docs') : area ? model.areaName(area) : (guide && guidePageName(guide)) ?? bundle?.name ?? page?.name ?? tab?.name ?? t('앱 문서', 'App docs')
-  const sub = area ? model.area(area)?.summary : undefined
+  const sub = area ? model.area(area)?.summary : undefined, lockedHere = !!(bundle?.locked || guide?.kind === 'locks' || (!route.id && tab?.locked))
   return (
     <main ref={box} className={defaults ? 'ws' : 'stage full'} style={defaults && { gridTemplateColumns: split.columns }} data-ui="앱 문서">
       <section className="pane file-tab">
         <PaneHead className="about-tools" ui="머리줄">
           <span className="crumb">{area ? route.tab && up(route.tab) : (guide || bundle || page) && up(view)}<b>{title}</b></span>
-          {(bundle?.locked || guide?.kind === 'locks' || (!route.id && tab?.locked)) && <LockMark />}
+          {!phone && lockedHere && <LockMark />}
           {view === ABOUT_TAB && <span className="ad-acts" data-ui="글에 하는 일"><AboutHeadCount current={undefined} /></span>}
         </PaneHead>
         {phone && <DocsBar title={title} talk={!!talks && view === STATUS_TAB} claims={claims} chats={chats} />}
+        {phone && <StatusBand locked={lockedHere} />}
         {list?.prs.error && <div className="file-notice" data-ui="받지 못함"><span title={list.prs.error}>{list.fetchedAt ? t(`GitHub에 닿지 못해 ${atTime(list.fetchedAt)}에 받은 글을 보입니다.`, `GitHub cannot be reached; showing the docs received ${atTime(list.fetchedAt)}.`) : t('GitHub에 닿지 못해 마지막으로 받은 글을 보입니다.', 'GitHub cannot be reached; showing the docs received last.')}{model.editable && ` ${t('승인과 저장은 이 컴퓨터에 두었다가 연결되면 보냅니다.', 'Approvals and saves are kept on this computer and sent when the connection is back.')}`}</span><TextButton data-ui="다시 받기" onClick={() => void query.refetch()}>{t('다시 받기', 'Fetch again')}</TextButton></div>}
         {list?.docs.some((x) => x.spec?.unread) && <UnreadBar />}
         <div className="scroll">
           <article key={`${view}/${route.id ?? ''}`} className="page-body about" data-ui="앱 문서 본문">
-            {!(guides && query.data) && <header><h1 className="h-title">{title}</h1><p className="h-sub">{area ? sub && sub[model.lang] : bundle?.summary ?? page?.summary ?? (waiting ? '' : tab?.summary)}
+            {!(guides && query.data) && <header><h1 className="h-title in-bar">{title}</h1><p className="h-sub">{area ? sub && sub[model.lang] : bundle?.summary ?? page?.summary ?? (waiting ? '' : tab?.summary)}
               {/* 받은 때는 첫 화면인 문서 홈에만 적는다. GitHub에 닿지 못하면 위의 알림이 말한다 */}
               {view === HOME_TAB && list?.fetchedAt && !list.prs.error && <span className="muted" data-ui="받은 때"> · {t(`GitHub에서 받은 때 ${atTime(list.fetchedAt)}`, `Received from GitHub ${atTime(list.fetchedAt)}`)}</span>}</p></header>}
             {query.isPending ? <Reading />

@@ -32,7 +32,7 @@ export function prUnits(p: Pick<SpecPr, 'title' | 'body' | 'state' | 'files'>, f
 export function nameStatus(text: string): { files: string[]; adds: string[] }
 export function unitLine(line: string): { id: string; rest: string; pr: number | null } | null
 export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[], texts?: ReadonlyMap<string, string>): T[]
-export function writtenUnits(text: string): { id: string; name: string | null; plan: string | null; /** 그 줄에 적힌 PR */ prs: number[] }[]
+export function writtenUnits(text: string, whole?: boolean): { id: string; name: string | null; plan: string | null; /** 그 줄에 적힌 PR */ prs: number[] }[]
 export function prDid(body: string | undefined, max?: number): string[]
 export function specProgress(text: string, o: { file: string; prs: readonly SpecPr[]; approvedOn?: string | null; left?: boolean }): ProgressRow[]
 export function progressNow(rows: readonly ProgressRow[], o: { waiting: ReadonlySet<number | null>; asks: readonly { text: string; pr: number | null }[] }): ProgressNow[]

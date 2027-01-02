@@ -270,6 +270,18 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(chats.handOffOk).toBe(true)
   })
 
+  /** 사용자가 멈춘 · 「모두 멈추기」로 끝난 · 클라우드로 올리려고 정리하는 대화에는 PR의 알림을 보내지 않고, 보냈다고 적지도 않는다. 끝나면 쉬는 대화로 되돌린다 */
+  const letBe = async (id: string) => {
+    const c = chats['chats'].get(id)!, marks = () => [prompts.length, c.ciSeen, c.ciRetries, c.clashTold], was = marks()
+    const states: [string, () => void, () => void][] = [
+      ['멈춤', () => { c.state = 'stopped'; c.stoppedBy = 'user' }, () => { c.state = 'idle'; delete c.stoppedBy }],
+      ['모두 멈춤', () => { c.entrust = { spec: 's', unit: 'PR 1', run: 'r', over: true } }, () => { delete c.entrust }],
+      ['정리 중', () => { c.cloud = { kind: 'claude', state: 'tidy', since: '2027-01-01T00:00:00Z' } }, () => { delete c.cloud }],
+    ]
+    for (const [name, on, off] of states) { on(); chats['ghAsked'].clear(); await chats.tickFeedback(); off(); expect(marks(), name).toEqual(was) }
+    chats['ghAsked'].clear()
+  }
+
   it('CI 빨강은 실패 기록을 대화에 다시 보내고(같은 실패는 한 번), 초록이면 설정대로 합치고(main과 부딪히면 풀라고 한 번), 앱에 들어오면 반영됨', async () => {
     const id = chats.handOff(REWORK).id
     await idle(id)
@@ -278,6 +290,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(merged).toEqual([])
     const mine = mineOf(id)
     ci = { done: true, ok: false, log: 'test failed: a.test.ts', link: 'r1' }
+    await letBe(id)
     await chats.tickFeedback()
     await idle(id)
     expect(prompts.at(-1)).toContain('test failed: a.test.ts')
@@ -444,6 +457,27 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     await chats.tickFeedback()
     held.mockRestore()
     expect(told()).toBe(before)
+    conflicted = false
+    chats.remove(id)
+  })
+
+  it('「모두 멈추기」로 끝난 실행의 대화와 클라우드로 올리려고 정리하는 대화는 부딪혀도 깨우지 않고, 풀리면 한 번 알린다', async () => {
+    const before = prompts.length, told = () => prompts.slice(before).filter((p) => p.includes('main과 부딪힙니다')).length
+    const { id } = chats.create({ rid: '_app', text: '색인을 고쳐 줘', scope: { kind: 'app' } })
+    await idle(id)
+    await chats.appSubmit(id, { title: '색인', body: '' })
+    const c = chats['chats'].get(id)!, tick = async () => { chats['ghAsked'].clear(); await chats.tickFeedback(); await idle(id) }
+    conflicted = true
+    c.entrust = { spec: 's', unit: 'PR 1', run: 'r', over: true }
+    await tick()
+    expect([told(), c.clashTold]).toEqual([0, undefined])
+    delete c.entrust
+    c.cloud = { kind: 'claude', state: 'tidy', since: '2027-01-01T00:00:00Z' }
+    await tick()
+    expect([told(), c.clashTold]).toEqual([0, undefined])
+    delete c.cloud
+    await tick(); await tick()
+    expect(told()).toBe(1)
     conflicted = false
     chats.remove(id)
   })
@@ -766,6 +800,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     await chats.appSubmit(id, { title: '목차 3', body: '' })
     ci = { done: true, ok: false, link: 'r9', conflict: true, log: 'conflicts with main' }
     const before = merged.length
+    await letBe(id)
     await chats.tickFeedback()
     await idle(id)
     expect(prompts.at(-1)).toContain('`app_sync`로 main을 병합')

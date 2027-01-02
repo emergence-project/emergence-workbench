@@ -7,6 +7,7 @@
 // 「확정한 것만 정본에」(12/15 설계 3단계)가 지어지면 고치기와 함께 이 길도 바뀐다.
 import path from 'node:path'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { LIBRARY_RID, studyOfPlace } from '@rw/core'
 import { commitAgentWrite, repoTopOf } from '../agentCommit.js'
 import { collectInto, WriteLog } from '../writeLog.js'
 import type { RouteContext } from './context.js'
@@ -40,7 +41,8 @@ export function registerAgentFileCommits(app: FastifyInstance, ctx: RouteContext
     const rid = (req.params as { rid?: string } | undefined)?.rid
     if (typeof agent !== 'string' || !agent || !what || !rid) return
     try {
-      const top = await repoTopOf(path.join(ctx.repoPath(rid), 'workbench'))
+      // 공부 주제에 건넨 작업물(_study:<주제>)은 라이브러리에 있다
+      const top = await repoTopOf(path.join(ctx.repoPath(studyOfPlace(rid) ? LIBRARY_RID : rid), 'workbench'))
       if (top) pending.set(req, { top, log: new WriteLog(), what, agent })
     } catch { /* 등록하지 않은 프로젝트: 라우트가 알린다 */ }
   })

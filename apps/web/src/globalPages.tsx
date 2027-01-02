@@ -12,6 +12,7 @@ import { AboutPage, AgentEditsPage, DocsPage, DocsSide, Lazy } from './lazyPages
 import { KnowledgeList } from './KnowledgeList'
 import { ConceptSide, StudyNotePage } from './ConceptNotes'
 import { StudyPage, StudySide } from './Study'
+import { StudyFilePage } from './StudyFile'
 import { FeedbackRailCount, FeedbackTurnCount } from './FeedbackPage'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -134,6 +135,8 @@ export const GLOBAL_PAGES: {
     // 공부 노트는 개념노트와 같은 화면으로 공부 안에서 연다 (명세 175)
     render: (p) => (p.route.page === 'study' && p.route.book && p.route.note
       ? <StudyNotePage key={p.route.note} id={p.route.note} study={p.route.book} info={p.library} rightOpen={p.rightOpen} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />
+      : p.route.page === 'study' && p.route.book && p.route.file
+        ? <StudyFilePage key={`${p.route.book}/${p.route.file}`} book={p.route.book} file={p.route.file} rightOpen={p.rightOpen} onSaved={p.onSaved} />
       : <StudyPage {...(p.route.page === 'study' && { book: p.route.book, chapter: p.route.chapter, view: p.route.view, set: p.route.set, list: p.route.list, draft: p.route.draft })} rightOpen={p.rightOpen} onSaved={p.onSaved} />) },
   // 에이전트 대화 (10/21 사용자 결정 "프로젝트 관리 먼저"): 모든 프로젝트의 대화. 프로젝트 안에서는 오른쪽 사이드바의 에이전트 탭이 지금 프로젝트의 대화 (10/22 안 A).
   // 띠에서는 홈 바로 아래 (10/21 피드백 "중요한 거니까 위로" · 사용자 "홈 아래는 어때?")
@@ -150,7 +153,7 @@ export const GLOBAL_PAGES: {
     badge: () => <AgentRailCount /> },
   // 폰의 첫 화면 내 차례 (10/31 사용자 결정 "안 A · 내 차례 먼저"): 띠 버튼 없이 폰 아래 탭(phone/PhoneTabs.tsx)에서 연다
   { page: 'turns', label: '내 차례', name: t('내 차례', 'Your turn'), aria: t('내 차례', 'Your turn'), tip: t('내 차례 — 모든 프로젝트에서 나를 기다리는 것', 'Your turn: what is waiting for you in every project'), icon: Icon.flag, rail: 'none',
-    render: (p) => <PhoneTurns place={p.route.page === 'turns' ? p.route.place : undefined} onSaved={p.onSaved} /> },
+    render: (p) => <PhoneTurns place={p.route.page === 'turns' ? p.route.place : undefined} old={p.route.page === 'turns' && p.route.old} onSaved={p.onSaved} /> },
   // 폰의 관리와 라이브러리 첫 화면 (12/26 사용자 승인): 띠 버튼 없이 홈의 ⚙와 아래 탭에서 연다
   { page: 'manage', label: '관리', name: t('관리', 'Manage'), aria: t('관리', 'Manage'), tip: t('관리 — 설정과 앱 수정', 'Manage: settings and app fixes'), icon: Icon.settings, rail: 'none',
     render: () => <PhoneManage /> },

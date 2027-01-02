@@ -10,8 +10,6 @@ import { MoveNotesDialog } from './MoveNotes'
 import { qk } from './queries'
 import { readingOf, TaskReading } from './TaskNotes'
 
-vi.mock('sigma', () => ({ default: class {} }))
-vi.mock('@sigma/node-image', () => ({ createNodeImageProgram: () => class {} }))
 // 창은 body에 그린다(createPortal): 서버 렌더에서는 그 자리에 그린다
 vi.mock('react-dom', async (load) => ({ ...await load<object>(), createPortal: (node: ReactNode) => node }))
 vi.stubGlobal('document', { body: {}, documentElement: { lang: 'ko' } })
@@ -23,7 +21,8 @@ const topics = (q: QueryClient) => q.setQueryData(qk.topicsOverview('r'), { topi
 describe('읽을 글 (C20)', () => {
   const rows = [note('a', { task: 'w', mtime: 3 }), note('tex', { task: 'w', mtime: 2, format: 'tex' }), note('report', { task: 'w', kind: 'summary', topics: ['t'], review: 'ok' }), note('moved', { task: 'w', topics: ['t'], review: 'ok' })]
   it('정본으로 옮긴 보고 노트는 ✓와 함께 맨 위에 남고, 옮긴 다른 노트는 빠진다', () => {
-    expect(readingOf(rows, 'w').map((n) => n.id)).toEqual(['report', 'a', 'tex'])
+    const { reports, used, rest } = readingOf(rows, 'w')
+    expect([reports, used, rest].map((x) => x.map((n) => n.id))).toEqual([['report'], [], ['tex', 'a']])
   })
   it('「정본으로 옮기기」는 작업 노트에만 있고 정본과 LaTeX 노트에는 없다', () => {
     expect(rows.filter(canMoveToCanon).map((n) => n.id)).toEqual(['a'])

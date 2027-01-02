@@ -68,7 +68,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - **권한 이름을 「수동」 → 「묻기」, 「편집 자동 수락」 → 「편집 자동」으로 바꾼다(저장 값은 그대로).** (2026-12-01)
 - **읽기 전용의 설명을 판정 쪽으로 맞춘다.** (2026-12-01)
   - 까닭: 입력란 설명은 「명령은 묻고」였는데 판정은 읽기 명령을 묻지 않았다.
-- **자동 검토의 검토자를 Codex · Gemini 가운데 하나나 둘로 고르게 하고(그 전에는 Codex만), 하는 일은 검토자로 접는다. 새 대화는 하는 일과 상관없이 깔린 에이전트를 고를 수 있다.** (2026-12-01)
+- **자동 검토의 검토자를 Codex · Gemini 가운데 하나나 둘로 고르게 하고(그 전에는 Codex만), 하는 일은 검토자로 접는다. 새 대화는 하는 일과 상관없이 깔린 에이전트를 고를 수 있다. 검토자는 12/29부터 깔리고 로그인한 Claude · Codex · Gemini · 더한 에이전트 가운데 여럿을 고른다(명세 168).** (2026-12-01)
 - **격리 안 대화는 내부 네트워크 접속을 늘 묻고, 이 컴퓨터 접속은 허락해도 하지 않는다.** (2026-12-02)
 - **새 설치(공개판 v0.4.0부터 받는 사람)의 Claude 시작 권한 처음 값을 「묻기」로 두고, 허락 카드에서 한 번 눌러 「자동」으로 바꾸게 한다. 앱이 여는 대화와 옛 설치, 저장한 값은 그대로다(사용자 「묻더라도 기본설정을 자동으로 바꾸는 것을 쉽게 해줘」).** (2026-12-13)
   - 까닭: 공개판은 처음 쓰는 사람이 많다. 11/30의 「자동」은 이 앱을 만드는 사람의 설정이었고, 이미 쓰던 맥(밤사이 작업 포함)이 업데이트로 묻기로 바뀌면 일이 멈춘다. 새 설치만 바꾸는 것은 실험 기능 · 업데이트 알림 · 화면 언어(12/2–12/12)와 같은 판별이다.
@@ -141,7 +141,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - **The levels are renamed from Manual to Ask and from Auto-accept edits to Auto edit (saved values unchanged).** (2026-12-01)
 - **The description of Read only follows the checks.** (2026-12-01)
   - Why: the input-box hint said "commands ask first", but the checks never asked for read commands.
-- **Automatic review's reviewer is one or both of Codex and Gemini (Codex only before), and Role folds into Reviewer. A new conversation can pick any installed agent whatever its role.** (2026-12-01)
+- **Automatic review's reviewer is one or both of Codex and Gemini (Codex only before), and Role folds into Reviewer. A new conversation can pick any installed agent whatever its role. Since 12/29 the reviewers are any number of the installed and signed-in agents: Claude, Codex, Gemini and added ones (spec 168).** (2026-12-01)
 - **Sandboxed conversations always ask before connecting to the local network, and never connect to this computer even when allowed.** (2026-12-02)
 - **A new install (people who get the public build v0.4.0 onward) starts Claude at Ask, and one press on a permission card switches it to Auto. Conversations the app opens, old installs and saved values stay as they are (the user: make it easy to switch the default to Auto even if it asks).** (2026-12-13)
   - Why: many people using the public build are new. The 11/30 Auto was the setting of the people building this app, and a Mac already in use (overnight work included) would stall if an update switched it to Ask. Changing only new installs is the same test as for experimental features, update notices and the screen language (12/2–12/12).

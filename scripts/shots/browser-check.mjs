@@ -18,10 +18,11 @@
 //   - room-members.mjs: 중앙 방 참가자의 권한 · 모델 알약이 나란하고, 고르면 방에 남고, 방장의 모델이 입력란과 같은지 (12/26). 방장의 긴 물음이 답 머리줄의 이름 · 모델을 찌부러뜨리지 않는지 (12/28). @로 부른 이름이 칩이 되고 거기서 고른 모델을 다음 부름에도 쓰는지 (12/31)
 //   - chat-rail.mjs: 대화 화면의 오른쪽 레일이 패널을 여닫고, 상단바 단추와 ⌥⌘\가 같은 사이드바를 여닫고, 좁은 폭에서는 도구가 시트로 열리는지, 오른쪽에 연 대화의 도구가 칸을 바꾸고 적던 글을 지키는지(2027-01-01),모든 화면의 레일이 같은 방식인지 (12/27)
 //   - late-figure.mjs: 개념노트의 그림 파일이 아직 없으면 까닭이 보이고, 파일이 오면 노트를 다시 열지 않아도 그림이 보이는지 (12/27)
-//   - note-links.mjs: 노트 본문의 상대 경로 링크를 누르면 그 노트 · 작업 · 파일이 열리는지 (12/28)
-//   - topic-tree.mjs: 왼쪽 목차에서 주제를 만들고 이름을 고치고 노트를 끌어 옮기는지, 확인한 노트에만 ✓가 붙는지 (명세 156, 12/29)
+//   - no-webgl.mjs: WebGL을 쓸 수 없는 브라우저에서 앱이 열리고, 지식 지도 자리에만 까닭이 보이는지 (1/2)
+//   - note-links.mjs:노트 본문의 상대 경로 링크를 누르면 그 노트 · 작업 · 파일이 열리는지 (12/28)
+//   - topic-tree.mjs: 왼쪽 목차에서 주제를 만들고 이름을 고치고 노트를 끌어 옮기는지, 확인한 노트에만 ✓가 붙는지, 기댄 글이 바뀐 정본의 태그 (명세 156, 12/29)
 //   - study-topic.mjs: 공부의 왼쪽 탭이 최근 주제를 펼치고 접는지, 목차와 내용이 따로 내려가는지, 접은 위 칸이 남는지, 새 대화가 주제 설명을 받는지, 주제 60개와 장 40개가 넘치지 않는지 (명세 181, 12/30)
-//   - study-talk.mjs: 새 주제를 에이전트와 정해 「이대로 만들기」 전에는 저장하지 않는지, 목차 조율의 「적용」 뒤에도 장의 진도가 남는지, 개념노트에서 주제를 만드는지, 폰에서 되는지 (명세 181 PR 2, 12/30)
+//   - study-talk.mjs: 새 주제를 에이전트와 정해 「이대로 만들기」 전에는 저장하지 않는지, 목차 조율의 「적용」 뒤에도 장의 진도가 남는지, 개념노트에서 주제를 만드는지, 폰에서 되는지 (명세 181 PR 2, 12/30). 에이전트가 마련한 노트를 대화와 나란히 읽고 지식에 넣거나 넣지 않는지 (명세 175 PR 4, 1/1)
 //   - merge-editor.mjs: 저장이 충돌한 공부 주제와 작업물을 병합 편집기에서 고르고 고쳐 저장하는지, 여러 파일을 오가거나 새로 고쳐도 고른 것이 남는지, 비교하는 사이 바뀐 저장본을 덮지 않는지, 폰에서 되는지 (1/1)
 //   - study-quiz.mjs: 답하기 전에는 정답과 풀이가 없는지, 푼 결과와 복습 날짜가 다시 열어도 남는지, 노트를 펼친 뒤에만 고르는지, 긴 문제가 넘치지 않는지 (명세 181 PR 4, 12/31)
 //   - study-solve.mjs: 옆의 대화가 정답 없이 힌트를 주고, 틀리면 먼저 되묻고, 더한 문제가 뒤에 이어지고, 대화의 카드가 그 묶음을 여는지, 대화를 닫거나 폰에서도 되는지 (명세 181 PR 4, 1/1)
@@ -30,7 +31,7 @@
 //   - first-run.mjs: 시작하기의 세 단계(로그인 · 폴더 · 첫 질문)를 실제 화면으로 따라가 「준비됐습니다」까지 가는지, 건너뛰기 · 다시 보기 (12/2)
 //   - new-project.mjs: 새 프로젝트 창에서 새 폴더 · 있는 폴더 · GitHub 폴더로 만들기, 에이전트와 만들기 · 바로 만들기, 이미 있는 프로젝트 열기, 받지 못했을 때, 닫았다 다시 열기 (명세 171)
 //   - edit-groups.mjs: 수정 검토가 대화의 차례마다 묶음으로 보이고, 사이드바에서 승인한 묶음이 수정 검토 화면에서도 사라지며, 되돌리기가 그 묶음만 돌리는지 (12/23). 왼쪽 화면이 노트 전체를 보이고 「모두 승인」이 화면에 보인 제안만 승인하는지 (명세 156, 12/29)
-//   - concept-parts.mjs: 개념노트의 새 글이 성질마다 제안 하나로 남고, 하나만 펼쳐지며, 어떤 차례로 승인해도 쓴 차례로 놓이는지 (12/28)
+//   - concept-parts.mjs: 개념노트의 새 글이 성질마다 제안 하나로 남고, 하나만 펼쳐지며, 어떤 차례로 승인해도 쓴 차례로 놓이는지 (12/28). 똑같은 문단이 둘이면 지우자고 한 것에만 표시와 승인이 닿는지 (1/2)
 //   - comment-chat.mjs: 수정 검토의 댓글을 고른 대화가 받아 답하고, 기다리는 댓글을 새 대화로 바꾸며, 댓글과 대화가 서로 오가는지 (12/28)
 //   - viewer-edit.mjs: 크게 보기 창에서 작업물을 고쳐 새 판으로 저장하고, 저장하지 않았으면 닫기 전에 묻는지, 코드와 수정 칸이 창 가장자리에 닿는지 (12/27), 막대가 이름 줄에 있고 좁으면 선으로 나뉜 둘째 줄로 가는지 (12/28)
 //   - figure-source.mjs: 그림 원본과 작업물을 고치는 사이 파일이 바뀌면 덮지 않고 「다시 읽기」를 보이는지, 고친 svg · tikz가 그 그림을 넣은 노트에 보이는지, 「새 tikz 그림」이 틀로 파일을 만들고 수정 창을 여는지 (명세 92, 12/29)
@@ -43,6 +44,9 @@
 //   - paper-cards.mjs: 논문 카드의 「묶지 않음」이 다시 열어도 남고, 「＋ 분류」로 붙인 논문이 그 분야로 옮겨 가고, 폰 폭에서 카드와 칩이 넘치지 않는지 (명세 153, 12/28). 분류가 있는 예제로 서버를 따로 켠다
 //   - phone-link.mjs: 폰에서 연 앱이 컴퓨터에 닿지 않을 때 다시 잇는 쪽을 보이고 저절로 돌아오는지, 죽은 실시간 연결을 새로 잇는지, 눕힌 폰 · 노치 · 자판에서 단추가 가리지 않는지 (12/29)
 //   - phone-keyboard.mjs: 화면을 줄이지 않고 덮는 자판(iOS 27.3 전의 사파리)에서 메모 시트의 저장 단추와, 대화가 딸린 그림 창의 닫기 · 입력란이 자판 위에 보이는지 (1/1)
+//   - phone-talk.mjs: 폰의 대화 화면에 아래 탭이 없고, 입력란이 쉬면 한 줄이고, 작업 현황 시트가 화면 안에서 열리고 닫히는지 (2027-01-02)
+//   - phone-back.mjs: 폰에서 검색 · 덮는 목록 · 창을 연 채 뒤로 가면 그것만 닫히고, 그다음 뒤로가 헛돌지 않는지 (2027-01-02)
+//   - phone-top.mjs: 폰의 안쪽 화면에 머리줄과 ⋯가 하나뿐이고 단추가 44px인지, 열린 탭 시트, 작업 현황의 「물어보기」 · 「대화 열기」가 눌리고 칩 · 커서 · 뒤로 가기가 맞는지 (2027-01-02)
 //   - phone-unlock.mjs: 폰을 앱 비밀번호와 지문(크롬의 가상 인증기)으로 열고, 지문을 등록하고, 설정에서 그 폰만 끊는지 (명세 187). 서버는 스스로 켠다
 //   실패한 사례는 그 순간의 그림을 shots/<검사 이름>/<사례>.png에 남긴다. 사례 하나만: RW_TEST_CASE=<사례 이름>.
 //   pnpm shots와 같게: 화면을 먼저 빌드하고(SHOTS_SKIP_BUILD=1이면 건너뜀), 브라우저는 CHROMIUM_PATH, 실제 저장소 · ~/.config는 쓰지 않는다.
@@ -100,7 +104,7 @@ async function check(sample, env, names) {
 }
 
 // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
-const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'screen-quiz', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'study-quiz', 'study-solve', 'merge-editor', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'phone-keyboard', 'task-doc-check', 'library-places', 'verification-check'])
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'feedback-voice', 'question-card', 'screen-card', 'screen-quiz', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'no-webgl', 'note-links', 'topic-tree', 'study-topic', 'study-talk', 'study-quiz', 'study-solve', 'merge-editor', 'chat-links', 'chat-copy', 'first-run', 'new-project', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'phone-keyboard', 'phone-talk', 'phone-top', 'phone-back', 'task-doc-check', 'library-places', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 // 폰의 이름으로 들어온 요청을 받는 예제

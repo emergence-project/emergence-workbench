@@ -11,7 +11,7 @@ import { AgentChats, judge, type AgentRunner, type PolicyCtx, type RunEvent, typ
 import { criticalOf, type Ask } from './agentKid.js'
 import { sampleAppWork } from './appWorktree.js'
 import { heavyRestored } from './agentChatCards.js'
-import { criticalCard, heavyOf, unreadShape, weighCard } from './critical.js'
+import { criticalCard, heavyOf, REPO_HOOKS, unreadShape, weighCard } from './critical.js'
 
 const base = { planOk: true, readable: [] as string[], claimedBy: () => undefined, repo: '/w/wt' }
 const appAuto: PolicyCtx = { ...base, rid: '_app', write: 'notes', mode: 'auto', scope: { kind: 'app' } }
@@ -484,6 +484,28 @@ describe('다시 켠 뒤 남은 무거운 카드 (answerRestored · keepAsks)', 
     expect(chats.get(id).items.find((i) => i.kind === 'ask')).toMatchObject({ answer: 'allow', typed: SENTENCE })
     expect(texts(chats, id)).toEqual(['ran'])
     await shut()
+  })
+
+  it('저장소의 훅을 켜는 카드는 앞서 저장된 허락으로 넘기지 않고 다시 묻는다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-hooks-card-')), files = { files: ['hooks.json'] }
+    const asks: AgentRunner = async function* (input) { yield { type: 'session', id: 's1' }; await input.canUseTool(REPO_HOOKS[0], files); yield { type: 'result', ok: true } }
+    const chats = new AgentChats({ dir, runner: asks, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    const c = chats.create({ rid: 'p', text: '하나' }), cards = () => chats.get(c.id).items.filter((i): i is Ask => i.kind === 'ask')
+    await vi.waitFor(() => expect(cards()).toHaveLength(1))
+    expect(cards()[0]).toMatchObject({ once: true })
+    const stored = chats['chats'].get(c.id)!
+    const { match, key } = stored.askMeta![cards()[0]!.id]!
+    chats.answer(c.id, cards()[0]!.id, 'allow')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    stored.alwaysKeys = [{ key, label: key }] as typeof stored.alwaysKeys
+    chats.send(c.id, { text: '둘' })
+    stored.preAllowed = { match, key }
+    await vi.waitFor(() => expect(cards()).toHaveLength(2))
+    expect(stored.preAllowed).toBeUndefined()
+    chats.stopAll()
+    await vi.waitFor(() => expect(chats.work().chats).toEqual([]))
+    await new Promise((ok) => setTimeout(ok, 50))
+    fs.rmSync(dir, { recursive: true, force: true })
   })
 
   it('git이 추적하는 파일을 절대 경로로 지워도 문장이다. 친 문장 없이 남은 옛 허락(preAllowed)으로는 무거운 호출이 지나가지 않는다', async () => {

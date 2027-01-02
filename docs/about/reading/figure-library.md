@@ -66,7 +66,7 @@ code:
   - 출처: #804
 - **그림의 정보 패널은 논문과 같은 양식을 쓴다.** (2026-11-30)
   - 출처: #834
-- **라이브러리 「그림」을 「작업물」로 부른다. 사이드바의 「프로젝트 전용」은 「프로젝트별」이 되고, 그 프로젝트의 그림 형식 작업물도 보인다(사용자 결정).** (2026-12-09)
+- **라이브러리 「그림」을 「작업물」로 부른다. 사이드바의 「프로젝트 전용」은 「프로젝트별」이 되고, 그 프로젝트의 그림 형식 작업물도 보인다(사용자 결정). 「프로젝트별」은 12/29에 세 라이브러리의 이름을 맞추며 「프로젝트」로 바뀌었다(#2206).** (2026-12-09)
   - 까닭: 프로젝트의 작업물을 라이브러리에 올리는 대신 라이브러리에서 가져온다. 라이브러리에는 그림 형식만 보이고, 주소 · 저장 위치는 그대로다.
 - **작업물 라이브러리의 「목록」에 모든 프로젝트의 그림 형식 작업물을 함께 보이고, 쓰지 않는 공용 그림을 정보에서 지운다.** (2026-12-11)
   - 출처: 명세 51 · C, #1178, 명세 51 · A, #1177
@@ -113,7 +113,7 @@ code:
   - Source: #804
 - **The Info panel of a figure uses the same form as a paper.** (2026-11-30)
   - Source: #834
-- **Library › Figures is called Outputs. "Project only" in the sidebar becomes "By project" and also shows that project's figure outputs (user decision).** (2026-12-09)
+- **Library › Figures is called Outputs. "Project only" in the sidebar becomes "By project" and also shows that project's figure outputs (user decision). "By project" became "Projects" on 12/29, when the three libraries took the same names (#2206).** (2026-12-09)
   - Why: the library pulls a project's outputs instead of the project pushing them. Only figure formats show in the library, and the address and storage stay the same.
 - **"List" in the output library also shows the figure-format outputs of every project, and an unused shared figure is deleted from its Info.** (2026-12-11)
   - Source: spec 51 · C, #1178, spec 51 · A, #1177

@@ -93,6 +93,8 @@ export interface WorkbenchMore {
   /** 이 프로젝트의 노트가 끼워 쓰는 라이브러리. 없으면 undefined */
   shared?(): Workbench | undefined
   code?(): string | undefined
+  /** 저장소가 바로 위 폴더가 아닐 때의 저장소: 공부 주제의 폴더(study/<주제>)는 라이브러리 안에 있다 (studyOutputs.ts) */
+  repo?: string
 }
 
 /**
@@ -104,14 +106,14 @@ export class Workbench {
 
   /** more: 라이브러리와의 관계 (명세 123 차례 6). 등록부(registry.ts)가 채운다 */
   constructor(root: string, readonly more: WorkbenchMore = {}) {
-    // 라이브러리의 기록 폴더는 처음 쓸 때 생긴다
-    this.root = more.concepts && !fs.existsSync(root) ? path.join(fs.realpathSync(path.dirname(root)), path.basename(root)) : fs.realpathSync(root)
+    // 라이브러리의 기록 폴더와 공부 주제의 폴더는 처음 쓸 때 생긴다
+    this.root = (more.concepts || more.repo) &&!fs.existsSync(root) ? path.join(fs.realpathSync(path.dirname(root)), path.basename(root)) : fs.realpathSync(root)
   }
   /** 실행한 코드와 그 파일이 있는 저장소. 라이브러리는 코드를 갖지 않아 짝 저장소에 둔다 */
   get codeRepo() { return this.more.code?.() ?? this.repo }
 
   /** 연구 저장소 (workbench/의 부모) */
-  get repo() { return path.dirname(this.root) }
+  get repo() { return this.more.repo ?? path.dirname(this.root) }
   get topicsDir() { return path.join(this.root, TOPICS_DIR) }
   /** 주제 폴더 배치를 쓰는 프로젝트 (workbench/topics/가 있음): 새 주제는 주제 폴더에, 주인 주제를 바꾼 노트는 그 폴더로 */
   usesTopicFolders() { return fs.existsSync(this.topicsDir) }

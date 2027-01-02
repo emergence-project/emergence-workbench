@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { CHATS_PAGE, OUTPUTS_PAGE, REPO_PAGE } from '../agentChatGroups'
 import type { MoreItem } from '../parts/MoreMenu'
 import { go, type Route } from '../router'
 
 /**
  * 폰 화면의 규칙 (12/26 사용자 승인, 시안 https://claude.ai/artifact/8pvs6MCN98Ki3SAMYLnBhq):
- * 아래 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부), 머리줄은 두 가지(탭의 첫 화면: 큰 이름 · 검색 · ＋ / 안쪽 화면: 뒤로 · 이름 · ⋯).
+ * 아래 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부), 머리줄은 두 가지(탭의 첫 화면: 큰 이름 · 검색 · ＋ / 안쪽 화면: 뒤로 · 이름 · 자주 쓰는 일 하나 · ⋯, 2027-01-02).
  * 여기에는 어느 화면이 어느 탭이고 어디로 돌아가는지와, 화면이 머리줄에 주는 이름 · ⋯ 줄만 둔다. 그리는 것은 PhoneBar.tsx · PhoneTabs.tsx.
  */
 export type TabKey = 'home' | 'projects' | 'agent' | 'library' | 'study'
@@ -22,6 +23,9 @@ export function tabOf(r: Route): TabKey {
 /** 탭을 누르면 가는 첫 화면 */
 export const TAB_ROOT: Record<TabKey, Route> = { home: { page: 'home' }, projects: { page: 'projects' }, agent: { page: 'agent' }, library: { page: 'shelves' }, study: { page: 'study' } }
 
+/** 대화 하나를 보는 화면인가 (2027-01-02 사용자 승인): 아래 탭을 두지 않고, 대화의 머리줄을 폰 머리줄 한 줄에 합친다 */
+export const isTalk = (r: Route): boolean => r.page === 'agent' && !!r.id && r.id !== CHATS_PAGE && r.id !== OUTPUTS_PAGE && r.id !== REPO_PAGE
+
 /** 탭의 첫 화면인가 (큰 이름의 머리줄) */
 export const isRoot = (r: Route): boolean =>
   r.page === 'home' || r.page === 'shelves' || (r.page === 'projects' && !r.project) || (r.page === 'agent' && !r.id) || (r.page === 'study' && !r.book && !r.list && !r.draft)
@@ -35,7 +39,7 @@ export function upOf(r: Route): Route {
     case 'docs': return r.view ? { page: 'docs' } : { page: 'manage' }
     case 'about': return { page: 'docs' }
     case 'feedback': return r.key || r.proposals ? { page: 'feedback' } : { page: 'manage' }
-    case 'study': return r.book ? (r.chapter || r.view || r.note ? { page: 'study', book: r.book } : { page: 'study', list: true }) : r.draft ? { page: 'study', list: true } : { page: 'study' }
+    case 'study': return r.book ? (r.chapter || r.view || r.note || r.file ? { page: 'study', book: r.book } : { page: 'study', list: true }) : r.draft ? { page: 'study', list: true } : { page: 'study' }
     case 'account': case 'repos': return { page: 'manage' }
     default: return 'rid' in r && r.rid ? { page: 'projects', project: r.rid } : TAB_ROOT[tabOf(r)]
   }
@@ -62,12 +66,15 @@ const subscribe = (f: () => void) => { listeners.add(f); return () => { listener
 
 const rows = (b: ScreenBar) => (b.items ?? []).filter((x): x is MoreItem => !!x)
 
+/** 지금 보이는 탭 안인가: 작업 화면은 열린 탭을 모두 그려 두고 하나만 보인다 (Workspace.tsx). 숨은 탭은 머리줄에 아무것도 주지 않는다 */
+export const BarShown = createContext(true)
+
 /** 이 화면이 떠 있는 동안 폰 머리줄의 이름과 ⋯ 줄을 준다. null이면 주지 않는다 (맥 폭 · 고치는 중) */
 export function useScreenBar(bar: ScreenBar | null): void {
-  const id = useMemo(() => Symbol('bar'), [])
+  const id = useMemo(() => Symbol('bar'), []), shown = useContext(BarShown)
   const latest = useRef(bar)
   latest.current = bar
-  const key = bar ? JSON.stringify([bar.title, rows(bar).map((x) => [x.label, !!x.disabled, !!x.checked])]) : ''
+  const key = bar && shown ?JSON.stringify([bar.title, rows(bar).map((x) => [x.label, !!x.disabled, !!x.checked])]) : ''
   useEffect(() => {
     if (!key) return
     bars.set(id, () => latest.current ?? {})
@@ -75,6 +82,12 @@ export function useScreenBar(bar: ScreenBar | null): void {
     return () => { bars.delete(id); emit() }
   }, [id, key])
 }
+
+/** 머리줄의 이름과 ⋯ 사이 자리: 안쪽 화면이 가장 자주 쓰는 일 하나(중앙의 「작업 현황」, 명세의 「맡기기」)를 여기에 그린다 (phone/BarAct.tsx). 머리줄이 없으면(맥 폭 · 탭의 첫 화면) null */
+let slot: HTMLElement | null = null
+export const setBarSlot = (el: HTMLElement | null): void => { if (slot !== el) { slot = el; emit() } }
+const slotNow = () => slot
+export const useBarSlot = (): HTMLElement | null => useSyncExternalStore(subscribe, slotNow, slotNow)
 
 /** 지금 화면이 준 이름과 줄. 나중에 뜬 것(안쪽 부품)이 이긴다 */
 export function useScreenBarNow(): { title?: string; items: MoreItem[] } {

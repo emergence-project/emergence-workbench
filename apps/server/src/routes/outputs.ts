@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { studyOfPlace, studyOutputUrl } from '@rw/core'
 import { FileSaved } from '@rw/core/contract/history'
 import * as C from '@rw/core/contract/outputs'
 import { parseBody, replies } from '../contract.js'
@@ -15,6 +16,8 @@ import { printPage, SLIDE_PRINT_CSP } from '../slidePrint.js'
 import { SLIDE_FRAME, SLIDE_STRIP, slidePlace } from '../slideFrame.js'
 import { SVG_FRAME,SVG_FRAME_CSP } from '../svgFrame.js'
 import { addOutput, deleteOutput, editOutputText, listOutputs, newSlides, outputFile, outputInbox, patchOutput, readOutput } from '../outputs.js'
+import { checkSpot, linkOutput } from '../study.js'
+import { studyPlace } from '../studyOutputs.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -27,9 +30,10 @@ const PLAIN = /\.(md|txt|tex|csv|tsv|json|jsonl|bib|py|js|ts|log)$/i
 const TEXT_BODY_MAX = 24 * 1024 * 1024
 
 export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
-  const { wbOf } = ctx
-  /** 공용 그림으로 가져와 쓰는 노트도 쓰임으로 센다 (명세 51 B) */
-  const lib = (rid: string) => ({ registry: ctx.registry, rid })
+  /** rid는 프로젝트이거나, 공부 주제가 가진 작업물의 곳(_study:<주제>, studyOutputs.ts)이다 */
+  const wbOf = (rid: string) => studyPlace(ctx.registry.libraryPath, rid) ?? ctx.wbOf(rid)
+  /** 공용 그림으로 가져와 쓰는 노트도 쓰임으로 센다 (명세 51 B). 공부 주제의 것은 공용 그림으로 가져가지 않는다 */
+  const lib = (rid: string) => (studyOfPlace(rid) ? undefined : { registry: ctx.registry, rid })
   /** 에이전트 › 작업물 받은편지함 (12/8): 등록한 모든 프로젝트의 기다림 작업물과 곳마다의 수 · 크기 */
   app.get('/api/outputs/inbox', replies(C.OutputInbox), async (): Promise<C.OutputInbox> =>
     outputInbox(ctx.registry.list().map((r) => ({ rid: r.id, title: r.title, wb: () => wbOf(r.id) })), ctx.registry))
@@ -116,16 +120,22 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   })
   /**
    * 건네기 (MCP output_add): 대화가 만든 파일을 workbench/outputs/<날짜>-<이름>/에 두고(저장소 안의 파일은 복사, 임시 폴더의 파일은 옮김) output.yaml을 쓴다.
-   * 같은 대화가 같은 이름을 다시 건네면 새 판. 대화 이름은 이 컴퓨터의 대화 목록에서 채운다
+   * 같은 대화가 같은 이름을 다시 건네면 새 판. 대화 이름은 이 컴퓨터의 대화 목록에서 채운다.
+   * 공부 주제에 건네면(rid가 _study:<주제>) chapter(1부터)의 장에 잇는다. 장을 먼저 본다: 거절하면 파일을 옮기지 않는다
    */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {
-    const b = parseBody(C.OutputAddBody, req.body)
-    const wb = wbOf(req.params.rid)
+    const { chapter, ...b } = parseBody(C.OutputAddBody, req.body)
+    const wb = wbOf(req.params.rid), topic = studyOfPlace(req.params.rid), library = ctx.registry.libraryPath
+    const at = chapter === undefined ? undefined : { chapter: chapter - 1 }
+    if (at && !topic) throw new WorkbenchError(400, t('장은 공부 주제에 건넬 때만 적습니다', 'A chapter is only for an output of a study topic'))
+    if (topic && at) checkSpot(library, topic, at)
+    if (topic) fs.mkdirSync(wb.root, { recursive: true })
     const chatTitle = b.chatTitle ?? (b.chat ? ctx.agentChats?.list().find((c) => c.id === b.chat)?.title : undefined)
     const output = await addOutput(wb, { ...b, ...(chatTitle && { chatTitle }) }, agentOf(req) ?? 'user', {
       tmpRoots: [os.tmpdir(), '/tmp'],
-      lib: lib(req.params.rid),
+      ...(!topic && { lib: lib(req.params.rid) }),
     })
+    if (topic && at) linkOutput(library, topic, at, { text: output.name, url: studyOutputUrl(req.params.rid, output.id) })
     return { output }
   })
 }

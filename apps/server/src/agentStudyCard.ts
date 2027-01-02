@@ -8,7 +8,7 @@
 import crypto from 'node:crypto'
 import { LIBRARY_RID, STUDY_ABOUT, STUDY_REF_USES } from '@rw/core'
 import type { Chat } from '@rw/core/contract/agentChats'
-import type { StudyAskBody, StudyAsked, StudyBase, StudyCard, StudyCardAnswerBody, StudyDraft, StudyTalk, StudyTalkBody } from '@rw/core/contract/studyCard'
+import type { StudyAskBody, StudyAsked, StudyBase, StudyCard, StudyCardAnswerBody, StudyDraft, StudyKeep, StudyKeepNote, StudyNoteAskBody, StudyNoteAsked, StudyTalk, StudyTalkBody } from '@rw/core/contract/studyCard'
 import { LIVE, now, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
 import type { Answered } from './agentInfoCard.js'
 import { CC_COMMAND, promptOf } from './agentPrompts.js'
@@ -25,9 +25,20 @@ export interface StudyDoor {
   paper(key: string): boolean
   /** 그 개념노트의 이름. 없으면 undefined */
   concept(id: string): string | undefined
+  /** 지식에 넣을 노트를 공부 안에 마련한다 (studyNotes.ts readyNote) */
+  ready(b: Omit<StudyNoteAskBody, 'why'>): Omit<StudyNoteAsked, 'card'> & Pick<StudyKeepNote, 'of'>
+  /** 그 노트가 지금 어디에 있는가 (studyNotes.ts keepState) */
+  kept(note: StudyKeepNote): 'study' | 'kept' | 'gone'
+  /** 지식에 넣은 것을 되돌렸는가 (studyNotes.ts backInStudy) */
+  back(note: StudyKeepNote): boolean
 }
 
-const cardsOf = (c: Stored): StudyCard[] => c.packed ? [] : c.items.filter((x): x is StudyCard => x.kind === 'study')
+const allOf = (c: Stored): StudyCard[] => c.packed ? [] : c.items.filter((x): x is StudyCard => x.kind === 'study')
+/** 주제의 안. 지식에 넣을 노트(명세 175 PR 4)는 따로 센다: 안을 새로 내거나 닫아도 그대로 기다린다 */
+const cardsOf = (c: Stored): StudyCard[] => allOf(c).filter((x) => !x.note)
+const notesOf = (c: Stored): KeepCard[] => allOf(c).filter((x): x is KeepCard => !!x.note)
+const keepsOf = (c: Stored): KeepCard[] => notesOf(c).filter((x) => !x.answer)
+type KeepCard = StudyCard & { note: StudyKeepNote }
 const bad = (ko: string, en: string) => new WorkbenchError(400, t(ko, en))
 const langName = (l: Lang) => (l === 'en' ? 'English' : 'Korean')
 
@@ -81,6 +92,11 @@ export const studyAdjustTask = (lang: Lang, book: string, title: string): string
 
 /** 에이전트에게 전하는 답 */
 export function studyNote(it: StudyCard): string {
+  if (it.note) {
+    const head = `Study note "${it.title}" (${it.note.id}), made ready for Knowledge`
+    return it.answer === 'moved' ? `${head}: the user read it and put it in Knowledge as a reviewed concept note${it.note.of ? ` (${it.note.of.id}); the study copy is gone` : ''}. Your edits to that concept note now wait for the user as suggestions.`
+      : `${head}: the user chose not to put it in Knowledge. It stays in the study. Do not offer it again unless the user asks.`
+  }
   const head = `Study proposal ${it.id} ("${it.title}")`
   if (it.answer === 'dropped') return `${head}: the user discarded it. Nothing was saved. Do not propose it again unless the user asks.`
   return it.answer === 'created' ? `${head}: the user made the topic (id ${it.made}). To change it later, pass topic: "${it.made}".` : `${head}: the user applied it to the topic ${it.book}. Read study_chapter again before the next proposal: the chapter numbers may have changed.`
@@ -119,10 +135,65 @@ export abstract class StudyCardChats extends ScreenChats {
     return { card: card.id, title, made: !!book, replaced }
   }
 
+  /**
+   * study_note_ready (명세 175 PR 4): 사용자가 지식에 넣자고 한 개념의 노트를 공부 안에 마련하고 대화에 한 줄을 남긴다. 지식에 넣는 것은 사용자가 그 노트를 읽고 누른다.
+   * 노트 하나를 기다리는 줄은 하나다: 같은 대화면 있던 줄을, 다른 대화면 새 줄이 대신한다
+   */
+  studyNoteAsk(id: string, { why, ...b }: StudyNoteAskBody, door: StudyDoor): StudyNoteAsked {
+    const c = this.must(id)
+    if (c.rid !== LIBRARY_RID || c.asked || c.machine) throw new WorkbenchError(403, t('지식 라이브러리의 대화만 지식에 넣을 노트를 마련합니다', 'Only a conversation of the knowledge library can make a note ready for Knowledge'))
+    const { of, ...made } = door.ready(b)
+    for (const other of this.chats.values()) {
+      if (other.machine) continue
+      const open = keepsOf(other).find((x) => x.note.id === made.id)
+      if (!open) continue
+      if (other === c) return { card: open.id, ...made }
+      open.answer = 'withdrawn'; open.answeredAt = now()
+      this.touch(other)
+    }
+    const card: StudyCard = { kind: 'study', at: now(), id: crypto.randomBytes(6).toString('hex'), book: b.topic, title: made.title, draft: {}, note: { id: made.id, ...(of && { of }) }, why }
+    c.items.push(card)
+    this.touch(c)
+    return { card: card.id, ...made }
+  }
+
+  /** 지식에 넣은 것을 되돌린 노트의 줄을 다시 연다. 노트마다 마지막 줄만 본다: 그 뒤에 다시 마련했거나 넣지 않기로 했으면 그 답이 맞다 */
+  private reopenKeeps(chats: readonly Stored[], door: StudyDoor): void {
+    const last = new Map<string, { c: Stored; x: KeepCard }>()
+    for (const c of chats) for (const x of notesOf(c)) if (!(last.get(x.note.id) && last.get(x.note.id)!.x.at > x.at)) last.set(x.note.id, { c, x })
+    for (const { c, x } of last.values()) {
+      if (x.answer !== 'moved' || !door.back(x.note)) continue
+      // 전한 표시도 지운다: 다음 답을 에이전트가 다시 안다
+      delete x.answer; delete x.answeredAt; delete x.told
+      this.touch(c)
+    }
+  }
+
+  /** 사용자가 읽고 정할 노트들. 그사이 지식에 들어갔거나 없어진 노트의 줄은 닫는다: 옮기는 창은 대화를 모르고, 다른 컴퓨터에서 옮겼을 수도 있다 */
+  studyKeeps(door: StudyDoor): StudyKeep[] {
+    const chats = [...this.chats.values()].filter((c) => !c.machine && !c.archived && !c.handedTo)
+    this.reopenKeeps(chats, door)
+    return chats.flatMap((c) => {
+      const open = keepsOf(c), left = open.filter((x) => {
+        const at = door.kept(x.note)
+        if (at !== 'study') { x.answer = at === 'kept' ? 'moved' : 'withdrawn'; x.answeredAt = now() }
+        return at === 'study'
+      })
+      if (left.length < open.length) this.touch(c)
+      return left.map((card) => ({ chat: c.id, card }))
+    })
+  }
+
   /** 사용자가 안에 답한다 (화면의 길만). 쓰지 못하면 안은 그대로 기다린다 */
   studyAnswer(id: string, b: StudyCardAnswerBody, door: StudyDoor): Chat {
-    const c = this.must(id), it = cardsOf(c).find((x) => x.id === b.card)
+    const c = this.must(id), it = allOf(c).find((x) => x.id === b.card)
     if (!it || it.answer || c.machine) throw new WorkbenchError(409, t('이미 답했거나 없는 제안입니다', 'This proposal was already answered or does not exist'))
+    if (it.note) {
+      if (b.answer !== 'drop') throw bad('이 노트는 노트 화면의 「지식에 넣기…」로 넣습니다', 'This note goes into Knowledge from its own page')
+      it.answer = 'dropped'; it.answeredAt = now()
+      this.touch(c)
+      return wireOf(c)
+    }
     if (b.answer === 'drop') it.answer = 'dropped'
     else if (it.book) { applyStudy(door.lib(), it.book, it.draft, it.base ?? [], it.said); it.answer = 'changed' } else {
       const { summary, due, about, refs, chapters = [] } = it.draft
@@ -193,6 +264,6 @@ export abstract class StudyCardChats extends ScreenChats {
   }
 
   protected override answered(c: Stored): Answered[] {
-    return [...super.answered(c), ...cardsOf(c).map((card) => ({ card, note: () => studyNote(card) }))]
+    return [...super.answered(c), ...allOf(c).map((card) => ({ card, note: () => studyNote(card) }))]
   }
 }

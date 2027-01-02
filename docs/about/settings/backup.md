@@ -22,7 +22,7 @@ code: [apps/server/src/backup.ts, apps/server/src/chatBackup.ts, apps/server/src
 - 양쪽에서 다르게 고친 파일은 이 컴퓨터 것을 두고, GitHub 것을 옆에 `이름.github-날짜`로 받아 둡니다. 그 파일 이름을 설정에 보입니다.
 - 맞춘 적이 있는 프로젝트의 `workbench/`에서 파일이 한꺼번에 많이 없어지면 지운 것으로 보지 않습니다. 지난번에 맞춘 파일 가운데 그대로 남은 것이 하나도 없거나, 없어진 것이 4개를 넘고 절반도 넘을 때입니다. 옮기거나 이름만 바꾼 파일은 세지 않습니다. 그 프로젝트만 멈추고 설정에 알리며, 파일이 돌아오면 이어서 맞춥니다. 정말 지운 것이면 개인 저장소에서도 지웁니다. 몇 개를 지운 것은 양쪽에서 지워집니다.
 - GitHub에서 프로젝트가 통째로 없어졌으면 이 컴퓨터 것을 다시 올립니다. 지난번 맞춘 기록이 없으면 내용이 다른 파일은 둘 다 남깁니다.
-- **에이전트 대화**의 글도 함께 올립니다. 보관한 대화와 긴 대화의 앞부분, 물음 · 계획 · 시안 카드에 한 답까지 들고, 붙인 그림과 파일은 빠집니다(무엇이 드는지는 [다른 컴퓨터의 대화](#/about/agents/other-computers)).
+- **에이전트 대화**의 글도 함께 올립니다. 보관한 대화와 긴 대화의 앞부분, 물음 · 계획 · 시안 카드에 한 답까지 들고, 붙인 그림과 파일은 10MB 이하인 것만 듭니다. 그 안에 든 비밀 값은 가리지 못합니다(무엇이 드는지는 [다른 컴퓨터의 대화](#/about/agents/other-computers)).
   - 열쇠 · 토큰 · 달력 주소는 가려서 올립니다. 정해진 꼴만 알아보므로 말로 적은 비밀번호는 그대로 올라갑니다. 이 컴퓨터의 대화는 바꾸지 않습니다.
   - 이 컴퓨터에 대화가 없다는 것만으로 백업에서 지우지 않습니다. 사용자가 지운 대화는 백업에 남기고 다른 컴퓨터의 목록에서만 숨깁니다.
   - 95MB가 넘는 대화는 올리지 않고, 전에 올린 것을 둡니다.
@@ -56,7 +56,7 @@ code: [apps/server/src/backup.ts, apps/server/src/chatBackup.ts, apps/server/src
   - 까닭: 앱 저장소가 공개라 정하는 동안의 토의가 그대로 보였다. 명세의 목표 · 변경 · 계획은 일을 맡고 승인을 견주는 데 필요해 공개로 둔다. 옛 물음을 빼면 승인한 명세 14개의 승인이 풀리고, 그 글은 git 이력에 남아 숨겨지지 않는다.
   - 다시 볼 때: 앱 밖 에이전트가 물음의 원문을 공개 글이나 PR에 되풀이해 적을 때.
   - 출처: 피드백 2026-12-31 10:17(안 A)
-- **대화의 글을 빠짐없이 개인 저장소에 올린다. 붙인 파일은 10MB 이하만 올린다(아직 만들지 않음). 지운 대화는 백업에 남기고 목록에서만 숨긴다.** (2027-01-01)
+- **대화의 글을 빠짐없이 개인 저장소에 올린다. 붙인 파일은 10MB 이하만 올린다. 지운 대화는 백업에 남기고 목록에서만 숨긴다.** (2027-01-01)
   - 까닭: 맥이 망가져도 지난 대화를 읽으려고. 전에는 지운 대화가 백업에서도 빠졌고, 대화가 없는 새 컴퓨터가 같은 이름을 쓰면 백업이 비었다.
   - 다시 볼 때: 백업 저장소가 1GB를 넘을 때.
   - 출처: 명세 186
@@ -69,7 +69,7 @@ code: [apps/server/src/backup.ts, apps/server/src/chatBackup.ts, apps/server/src
 - A file changed differently on both sides keeps this computer's copy, and GitHub's copy is saved beside it as `name.github-date`. Settings shows those file names.
 - When many files disappear at once from the `workbench/` of a project that has synced before, they are not taken as deleted. That is when no file from the last sync is left unchanged, or when more than 4 files and more than half are gone. Moved or renamed files do not count. Only that project stops, Settings says so, and syncing continues once the files are back. If they were meant to be deleted, delete them in the personal repository too. Deleting a few files deletes them on both sides.
 - When the whole project is gone on GitHub, this computer's copy is pushed again. When there is no record of the last sync, a file that differs is kept in both versions.
-- The text of **agent conversations** goes up too: archived conversations, the earlier part of long ones, and the answers on question, plan and mockup cards. Attached pictures and files do not (what is included: [Conversations from your other computers](#/about/agents/other-computers)).
+- The text of **agent conversations** goes up too: archived conversations, the earlier part of long ones, and the answers on question, plan and mockup cards. Attached pictures and files go up when they are 10 MB or less; secret values inside them cannot be masked (what is included: [Conversations from your other computers](#/about/agents/other-computers)).
   - Keys, tokens and calendar addresses are masked first. Only known forms are recognized, so a password written in plain words goes up as it is. The conversations on this computer are not changed.
   - A conversation is not removed from the backup only because this computer does not have it. A conversation the user deletes stays in the backup and is hidden only from the lists of other computers.
   - A conversation over 95 MB is not pushed, and the copy pushed earlier stays.
@@ -103,7 +103,7 @@ code: [apps/server/src/backup.ts, apps/server/src/chatBackup.ts, apps/server/src
   - Why: the app repository is public, so the discussion behind a decision was open to everyone. The goal, change and plan of a spec stay public, because taking on the work and comparing the approval need them. Taking the old questions out would undo the approval of 14 approved specs, and their text would still be in the git history.
   - Revisit when: agents outside the app keep writing full questions in public documents or pull requests.
   - Source: feedback 2026-12-31 10:17 (option A)
-- **The whole text of conversations goes to the personal repository. Attached files go up only when they are 10 MB or less (not built yet). A deleted conversation stays in the backup and is hidden only from lists.** (2027-01-01)
+- **The whole text of conversations goes to the personal repository. Attached files go up only when they are 10 MB or less. A deleted conversation stays in the backup and is hidden only from lists.** (2027-01-01)
   - Why: to read earlier conversations even when the Mac breaks. Before, a deleted conversation also left the backup, and a new computer with the same name and no conversations emptied it.
   - Revisit when: the backup repository passes 1 GB.
   - Source: spec 186

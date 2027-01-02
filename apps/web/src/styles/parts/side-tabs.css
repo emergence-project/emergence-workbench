@@ -8,3 +8,5 @@
 /* 목차 탭: 사이드바 높이를 모두 쓴다 */
 .side-toc.side-toc-full { flex: 1 1 0; min-height: 0; margin: 0; padding-left: 0; border-left: 0; overflow-y: auto; }
 .side-toc-full .toc-row { flex: none; }
+/* 화면이 직접 그리는 목차의 자리 (공부 주제). 선이 사이드바 끝까지 간다 */
+.side-own-toc { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; margin: 0 calc(-1 * var(--sp-2)); }

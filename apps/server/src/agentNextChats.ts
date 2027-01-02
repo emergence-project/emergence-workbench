@@ -364,6 +364,7 @@ export abstract class NextChats extends TakeChats {
     const fresh = !LIVE.has(this.must(id).state), out = super.send(id, m, prompt), c = this.must(id)
     // 도는 차례에 앱의 말이 끼어들어도 사용자가 연 차례는 그대로 사용자의 것이다
     if (m.typed && !m.app) c.typedTurn = true; else if (fresh) delete c.typedTurn
+    if (m.typed && !m.app && c.entrust?.over) { delete c.entrust.over; this.write(c) }
     if (!pendingWait(c) || !LIVE.has(c.state)) return out
     this.closeWait(c, 'stopped')
     this.touch(c)

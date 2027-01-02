@@ -42,16 +42,28 @@ export type StudyBase = z.infer<typeof StudyBase>
 export const StudySaid = StudyDraft.pick({ title: true, summary: true, due: true, about: true })
 export type StudySaid = z.infer<typeof StudySaid>
 
+/** 지식에 넣을 노트 (명세 175 PR 4): id = 공부 노트. of = 사본이면 원래 개념노트의 id와, 사본을 보인 때 그 본문의 해시 */
+export const StudyKeepNote = z.object({ id: z.string(), of: z.object({ id: z.string(), hash: z.string() }).strict().optional() }).strict()
+export type StudyKeepNote = z.infer<typeof StudyKeepNote>
+
 /**
  * 카드. book이 없으면 새 주제의 초안이다. from = 시작한 프로젝트. base = 있는 주제의 안을 낼 때의 목차.
- * answer: created 만듦(made = 주제 id) · changed 적용함 · dropped 버림 · withdrawn 새 안이나 그만두기로 닫음. 없으면 기다리는 중이고 아무것도 쓰지 않았다. told = 답을 대화에 전함
+ * note가 있으면 주제의 안이 아니라 지식에 넣을 노트다 (명세 175 PR 4): book의 공부 노트이고 draft는 비어 있다. 답은 그 노트 화면의 하단 띠에서 한다.
+ * answer: created 만듦(made = 주제 id) · changed 적용함 · moved 지식에 넣음 · dropped 버림(노트면 넣지 않음) · withdrawn 새 안이나 그만두기로 닫음(노트면 확인 없이 공부를 떠남). 없으면 기다리는 중이고 아무것도 쓰지 않았다. told = 답을 대화에 전함
  */
 export const StudyCard = z.object({
   kind: z.literal('study'), at: z.string(), id: z.string(), book: z.string().optional(), title: z.string(), from: z.string().optional(),
-  draft: StudyDraft, base: z.array(StudyBase).optional(), said: StudySaid.optional(), why: z.string(),
-  answer: z.enum(['created', 'changed', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), made: z.string().optional(), told: z.literal(true).optional(),
+  draft: StudyDraft, base: z.array(StudyBase).optional(), said: StudySaid.optional(), note: StudyKeepNote.optional(), why: z.string(),
+  answer: z.enum(['created', 'changed', 'moved', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), made: z.string().optional(), told: z.literal(true).optional(),
 }).strict()
 export type StudyCard = z.infer<typeof StudyCard>
+
+/** POST /api/agent-chats/:id/study-note (study_note_ready). chapter = study_chapter가 보이는 번호(1부터). 장의 목록에 이미 있는 개념이면 없어도 된다 */
+export const StudyNoteAskBody = z.object({ topic: z.string().trim().min(1).max(100), chapter: z.number().int().min(1).optional(), title: text(200).min(1), why: text(300).min(1) }).strict()
+export type StudyNoteAskBody = z.infer<typeof StudyNoteAskBody>
+/** made: new 새 공부 노트 · note 있던 공부 노트 · copy 지식에 있는 개념노트의 사본. hash = 노트를 고칠 때의 baseHash */
+export const StudyNoteAsked = z.object({ card: z.string(), id: z.string(), hash: z.string(), title: z.string(), made: z.enum(['new', 'note', 'copy']) }).strict()
+export type StudyNoteAsked = z.infer<typeof StudyNoteAsked>
 /** POST /api/agent-chats/:id/study-card. 사용자만 */
 export const StudyCardAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['apply', 'drop']) }).strict()
 export type StudyCardAnswerBody = z.infer<typeof StudyCardAnswerBody>
@@ -65,5 +77,9 @@ export type StudyTalkBody = z.infer<typeof StudyTalkBody>
 /** 주제를 정하거나 조율하는 중인 대화 하나. card = 답을 기다리는 안. busy = 에이전트가 일하는 중, asks = 사용자의 답을 기다리는 물음이 있다 */
 export const StudyTalk = z.object({ chat: z.string(), rid: z.string(), book: z.string().optional(), title: z.string(), busy: z.boolean(), asks: z.boolean(), card: StudyCard.optional() }).strict()
 export type StudyTalk = z.infer<typeof StudyTalk>
-export const StudyTalks = z.object({ talks: z.array(StudyTalk) }).strict()
+/** 사용자가 읽고 지식에 넣을지 정할 노트와 그 대화 (명세 175 PR 4) */
+export const StudyKeep = z.object({ chat: z.string(), card: StudyCard }).strict()
+export type StudyKeep = z.infer<typeof StudyKeep>
+/** keeps가 없으면 그것을 모르는 옛 서버다 */
+export const StudyTalks = z.object({ talks: z.array(StudyTalk), keeps: z.array(StudyKeep).optional() }).strict()
 export type StudyTalks = z.infer<typeof StudyTalks>

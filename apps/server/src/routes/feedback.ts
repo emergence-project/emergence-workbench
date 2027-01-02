@@ -78,7 +78,8 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
       })
     }, delay)
   }
-  ctx.feedbackWritten = scheduleAutoPublish
+  // 에이전트가 처리 기록을 적으면 바로 화면에 알린다 (1/2): 대화가 마칠 때에야 알려서, 그동안 화면에는 앞 판이 남았다
+  ctx.feedbackWritten = () => { scheduleAutoPublish(); ctx.broadcast({ type: 'feedback', research: null }) }
   // 개인 저장소 사본에 GitHub의 새 처리 기록을 받는다: 피드백 화면을 열 때(1분에 한 번까지)와 5분마다
   let lastSync = 0
   let syncing: Promise<unknown> | null = null
@@ -280,6 +281,8 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     const b = parseBody(C.FeedbackReviewBody, req.body)
     const item = listAllFeedback(opts.feedbackDir).find((e) => e.key === b.key)
     if (!item) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
+    // 화면이 새 판을 받기 전에 누른 답은 적지 않는다 (1/2 피드백: 앞 판의 시안 이름이 새 판의 진행으로 적혔다)
+    if (b.base && b.verdict && b.verdict !== '논의' && b.base !== item.status?.handled_at) throw new WorkbenchError(409, t('그 사이 새 판이 생겨 보내지 않았습니다', 'Not sent: a new version came in'))
     // 이 길은 피드백 화면의 길이다 (에이전트 도구는 /api/agent-chats/:id/feedback/answer로만 판정을 적는다. 앱 밖 입구 /api/agent-feedback/answer는 판정을 받지 않는다). MCP 입구가 붙이는 x-rw-agent가 있으면 화면이 아니다:
     // 뒤에 이 길을 부르는 도구가 생겨도 확인 전 중앙 대화의 글을 대신 확인하지 못하게 (12/1)
     const via = req.headers['x-rw-agent'] === undefined ? 'screen' : 'agent'

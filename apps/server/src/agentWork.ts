@@ -177,8 +177,8 @@ export function itemStale(x: WorkItem, c: Pick<WorkHost, 'pr' | 'merged'>, env: 
   return out
 }
 
-/** 사용자가 차례나 순위를 정했는가 (에이전트에게 한 번 알린다) */
-export const userPlaced = (w: WorkNote): boolean => !!w.order?.length || w.items.some((x) => x.rankSet)
+/** 사용자가 차례를 정했는가 (에이전트에게 한 번 알린다) */
+export const userPlaced = (w: WorkNote): boolean => !!w.order?.length
 
 /** 차례: 순위(급함 → 보통 → 나중)대로. 같은 순위 안에서는 사용자가 정한 차례가 먼저이고, 거기에 없는 작업은 적힌 차례대로 뒤에 온다 */
 export function orderedItems(w: WorkNote): WorkItem[] {
@@ -223,7 +223,7 @@ const shown = (x: WorkItem): x is Shown => x.stage !== 'handed'
 const open = (x: WorkItem): boolean => x.stage === 'todo' || x.stage === 'doing'
 
 /** 순위를 적는다. 보통은 칸을 비운다 */
-export function setRank(x: WorkItem, rank: WorkRank): void { if (rank === 'normal') delete x.rank; else x.rank = rank }
+function setRank(x: WorkItem, rank: WorkRank): void { if (rank === 'normal') delete x.rank; else x.rank = rank }
 
 /** 작업에 맡은 대화를 잇는다 (앱이 대화를 열 때). 맡기면 시작한 것이다. 그 작업이 없으면 false */
 export function linkChat(w: WorkNote, item: string, chat: { id: string; title: string }): boolean {
@@ -308,13 +308,36 @@ export function workTell(c: WorkHost, w: WorkNote, env: WorkEnv = {}): string | 
 }
 
 /** 에이전트가 읽는 순위: 보통은 적지 않는다 */
-const rankWord = (x: WorkItem): string => (x.rank ? ` (${x.rank}${x.rankSet ? ', set by the user' : ''})` : '')
+const rankWord = (x: WorkItem): string => (x.rank ? ` (${x.rank})` : '')
+
+/**
+ * 다른 컴퓨터의 대화를 이어 갈 때 가져오는 작업 목록 (명세 186 PR 3): 작업과 사용자가 정한 차례 · 순위는 그대로 둔다.
+ * 맡은 대화는 그 컴퓨터에 있어 여기서는 「지워짐」으로 잘못 보이므로 잇지 않고, 첫 지시에 글로 알린다 (workCarry). 옮겨 온 앞 줄은 새 말로 세지 않는다 (since)
+ */
+export function carriedNote(raw: unknown, at: string): WorkNote | undefined {
+  const w = noteOf({ work: raw })
+  if (!w) return undefined
+  return {
+    since: at, skipped: [], items: w.items.map(({ chats: _c, told: _t, ...x }) => x),
+    ...(w.order && { order: w.order }), ...(w.next !== undefined && { next: w.next }), ...(w.checked && { checked: at }),
+  }
+}
+/** 이어 가는 에이전트에게 알리는 가져온 목록: 끝나지 않은 작업과, 그 컴퓨터에서 맡았던 대화. 없으면 빈 목록 */
+export function workCarry(raw: unknown, machine: string): string[] {
+  const w = noteOf({ work: raw }), rows = w ? orderedItems(w).filter(open) : []
+  if (!rows.length) return []
+  return [[
+    `[Your work list came along. Open items, in order:`,
+    ...rows.map((x) => `- ${x.id} [${x.stage}] ${clip(x.title, 80)}${rankWord(x)}${x.now ? ` · ${clip(x.now, 120)}` : ''}${x.chats?.length ? ` · was handed to ${x.chats.map((k) => `"${clip(k.title, 40)}" (${k.id})`).join(', ')} on ${machine}, which does not run here` : ''}`),
+    `Check what is still true before you go on.]`,
+  ].join('\n')]
+}
 
 const bad = (ko: string, en: string) => new WorkbenchError(400, t(ko, en))
 
 /**
  * work_note: 작업을 더하고 고치고, 말을 작업에 잇고, 「작업 아님」을 적고, 「바뀐 것 없음」을 확인한다. w를 고치고 에이전트가 읽을 답을 돌려준다.
- * 사용자가 정한 차례(order)와 순위(rankSet)는 건드리지 않는다: 새 작업은 같은 순위의 뒤에 온다.
+ * 사용자가 정한 차례(order)는 건드리지 않는다: 새 작업은 같은 순위의 뒤에 온다.
  */
 export function applyWorkNote(c: WorkHost, w: WorkNote, b: WorkNoteBody, env: WorkEnv, at: string): string {
   if (!b.items?.length && !b.skip?.length && !b.unchanged && b.asks === undefined) throw bad('바꿀 것이 없습니다. 작업(items) · 작업 아님(skip) · 바뀐 것 없음(unchanged) 가운데 하나를 주세요', 'Nothing to do: pass items, skip or unchanged')
@@ -348,10 +371,7 @@ export function applyWorkNote(c: WorkHost, w: WorkNote, b: WorkNoteBody, env: Wo
     if (x.title) item.title = x.title
     if (x.stage) item.stage = x.stage
     for (const k of ['brief', 'now', 'change', 'done', 'areas', 'place'] as const) if (x[k] !== undefined) { if (x[k]) item[k] = x[k]; else delete item[k] }
-    if (x.rank && x.rank !== (item.rank ?? 'normal')) {
-      if (item.rankSet) notes.push(`${item.id}: the user set its rank (${item.rank ?? 'normal'}), so it stays`)
-      else setRank(item, x.rank)
-    }
+    if (x.rank) setRank(item, x.rank)
     if (x.links) { if (sourced(x)) item.links = x.links; else delete item.links }
     if (chats[i]) { if (chats[i]!.length) item.chats = chats[i]; else delete item.chats }
     // 맡은 대화를 이은 작업은 목록에 남는다: 상태는 그 대화에서 나온다

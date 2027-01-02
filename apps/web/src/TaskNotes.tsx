@@ -22,32 +22,46 @@ import { useTasks } from './WorkTasks'
 
 /** 정본으로 옮긴 보고 노트(성격 「요약」). 그 작업의 「노트와 작업물」에 ✓와 함께 남는다 (C20) */
 export const isCanonReport = (n: NoteRow) => n.kind === 'summary' && n.topics.length > 0 && !!n.review
-/** 이 작업의 「노트와 작업물」: 정본으로 옮긴 보고가 맨 위. 나머지는 만든 순서를 알 수 없어 최근에 고친 것부터. 보고의 순서는 명세 156 PR 6 */
-export const readingOf = (notes: NoteRow[], task: string) => notes.filter((n) => n.task === task && (isTaskNote(n) || isCanonReport(n))).sort((a, b) => Number(isCanonReport(b)) - Number(isCanonReport(a)) || b.mtime - a.mtime)
+const made = (n: NoteRow) => n.madeAt ?? n.mtime
+
+/** 이 작업의 「노트와 작업물」 (명세 156 PR 6). reports: 보고 노트(성격 「요약」), 최근 것부터. used: 보고가 링크한 노트, 먼저 쓴 보고부터 처음 나온 순서. rest: 어느 보고에도 없는 노트, 만든 순서 */
+export function readingOf(notes: NoteRow[], task: string): { reports: NoteRow[]; used: NoteRow[]; rest: NoteRow[] } {
+  const rows = notes.filter((n) => n.task === task && (isTaskNote(n) || isCanonReport(n)))
+  const reports = rows.filter((n) => n.kind === 'summary').sort((a, b) => b.mtime - a.mtime), others = rows.filter((n) => n.kind !== 'summary')
+  const order = new Set([...reports].sort((a, b) => made(a) - made(b)).flatMap((n) => n.reads ?? []))
+  const used = [...order].flatMap((file) => others.find((n) => n.file === file) ?? [])
+  return { reports, used, rest: others.filter((n) => !order.has(n.file)).sort((a, b) => made(a) - made(b)) }
+}
 
 /** 작업에 딸린 노트와 정본으로 옮긴 보고 */
-export const useTaskReading = (rid: string, task: string) => readingOf(useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() }).data ?? [], task)
+export const useTaskNotes = (rid: string, task: string) => readingOf(useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() }).data ?? [], task)
 
 /** 작업 화면의 「노트와 작업물」 (명세 180). 작업물 줄에는 그것을 낸 시도의 번호가 붙는다. 둘 다 없으면 위젯도 없다 */
 export function TaskReading({ rid, task, outputs = [], refs }: { rid: string; task: string; outputs?: readonly { id: string; row?: OutputRow | undefined }[]; refs?(output: string): ReactNode }) {
-  const rows = useTaskReading(rid, task)
+  const { reports, used, rest } = useTaskNotes(rid, task), rows = [...reports, ...used, ...rest]
   const [canon, setCanon] = useState<NoteRow | 'many' | null>(null)
   const name = useTasks(rid).tasks.find((x) => x.id === task)?.title ?? task
   if (!rows.length && !outputs.length) return null
   const free = rows.filter(canMoveToCanon)
+  const list = (notes: NoteRow[], numbered = false) => <ul className="td-read">
+    {notes.map((n) => { const at = numbered ? used.indexOf(n) + 1 : 0; return (
+      <li key={n.file} className="td-line" data-ui="읽을 글 줄" data-ui-item={n.title}>
+        {numbered && <span className="muted td-read-n">{at || ''}</span>}
+        <TextButton strong={!numbered} type="button" className="td-read-title" onClick={() => go({ page: 'part', rid, file: n.file })}>{n.title}</TextButton>
+        {n.review && <ReviewIcon review={n.review} />}
+        {n.kind !== 'summary' && <Tag line>{t('노트', 'Note')}</Tag>}{n.kind && <Tag>{n.kind === 'summary' ? t('보고', 'Report') : noteKindLabel(n.kind)}</Tag>}
+        <span className="muted">{cardDay(new Date(n.mtime).toLocaleDateString('sv'))}</span>
+        {canMoveToCanon(n) && <TextButton muted type="button" className="td-end" data-ui="정본으로 옮기기" onClick={() => setCanon(n)}>{CANON_MOVE()}</TextButton>}
+      </li>
+    ) })}
+  </ul>
+  const folded = [used.length && t(`보고에 쓴 노트 ${used.length}`, `Notes used in reports ${used.length}`), rest.length && t(`그 밖의 노트 ${rest.length}`, `Other notes ${rest.length}`)].filter(Boolean).join(' · ')
   return (
     <WidgetBox title={t('노트와 작업물', 'Notes and outputs')} ui="노트와 작업물" className="td-wide" note={String(rows.length + outputs.length)}
       actions={free.length > 1 && <TextButton muted type="button" data-ui="여럿 골라 정본으로 옮기기" data-tip={t('여러 노트를 골라 한 번에 옮깁니다', 'Pick several notes and move them at once')} onClick={() => setCanon('many')}>{t('골라서 정본으로 옮기기…', 'Pick notes for the canon…')}</TextButton>}>
-      <ul className="td-read">
-        {rows.map((n) => (
-          <li key={n.file} className="td-line" data-ui="읽을 글 줄" data-ui-item={n.title}>
-            <TextButton strong type="button" className="td-read-title" onClick={() => go({ page: 'part', rid, file: n.file })}>{n.title}</TextButton>
-            {n.review && <ReviewIcon review={n.review} />}
-            <Tag line>{t('노트', 'Note')}</Tag>{n.kind && <Tag>{noteKindLabel(n.kind)}</Tag>}
-            <span className="muted">{cardDay(new Date(n.mtime).toLocaleDateString('sv'))}</span>
-            {canMoveToCanon(n) && <TextButton muted type="button" className="td-end" data-ui="정본으로 옮기기" onClick={() => setCanon(n)}>{CANON_MOVE()}</TextButton>}
-          </li>
-        ))}
+      {reports.length ? list(reports) : rest.length > 0 && list(rest)}
+      {reports.length > 0 && !!folded && <details className="td-plan" data-ui="보고에 쓴 노트"><summary className="muted">{folded}</summary>{list([...used, ...rest], used.length > 0)}</details>}
+      {outputs.length > 0 && <ul className="td-read">
         {outputs.map(({ id, row }) => (
           <li key={id} className="td-line" data-ui="작업의 작업물 줄" data-ui-item={id}>
             {row || !id.includes('/') ? <TextButton strong type="button" className="td-read-title" onClick={() => openOutputTab(rid, id)}>{row?.name ?? id}</TextButton> : <span className="mono">{id}</span>}
@@ -56,7 +70,7 @@ export function TaskReading({ rid, task, outputs = [], refs }: { rid: string; ta
             <span className="td-end tf-refs">{refs?.(id)}</span>
           </li>
         ))}
-      </ul>
+      </ul>}
       {canon === 'many' ? <MoveNotesDialog rid={rid} notes={rows} from={name} onClose={() => setCanon(null)} />
         : canon && <MoveNoteDialog rid={rid} canon note={{ doc: canon.file, title: canon.title }} onClose={() => setCanon(null)} onMoved={() => {}} onUndone={() => {}} />}
     </WidgetBox>

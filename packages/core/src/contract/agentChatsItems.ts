@@ -181,7 +181,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * from = 다른 대화가 전한 말 (명세 111, contract/agentTalk.ts). relayed와 함께 있다,
    * task = 이 말과 함께 맡긴 작업
    */
-  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), task: HandedTask.optional(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional(), /** 「수정 검토」의 댓글로 온 말 (12/28) */ comment: CommentMark.optional(), /** 기록 카드에서 쓴 말 (12/28) */ record: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), task: HandedTask.optional(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), /** 붙인 그림마다 그 대화에 남긴 파일 (서버 chatUploads.ts의 ref, 명세 186 PR 5). 없으면 이름만 보인다 */ pics: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional(), /** 「수정 검토」의 댓글로 온 말 (12/28) */ comment: CommentMark.optional(), /** 기록 카드에서 쓴 말 (12/28) */ record: z.boolean().optional() }).strict(),
   z.object({ kind: z.literal('text'), at: z.string(), text: z.string(), questions: z.array(AskQuestion).min(1).max(3).optional(), nextActions: z.array(z.string().max(100)).max(3).optional(), sub: z.boolean().optional() }).strict(),
   /**
    * 에이전트가 쓴 도구 한 번. outside = 범위 밖을 읽음, sub = 서브에이전트가 씀.
@@ -411,6 +411,8 @@ export const ChatRow = z.object({
    * question = 에이전트가 묻고 끝낸 글의 끝 문단. 상태 이름은 그대로 두고 무엇을 해야 하는지만 보인다
    */
   waiting: z.object({ kind: z.enum(['ask', 'plan', 'mockup', 'question']), text: z.string() }).strict().optional(),
+  /** 기다리는 것이 카드가 아니라 글의 물음이다: 글로 답하면 된다 (「내 차례」 카드의 답하기, 2027-01-01). 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  byText: z.literal(true).optional(),
   /** 보관함에 넣은 대화 (목록에서 숨김, 지우지 않음) */
   archived: z.boolean(),
   /** 일하는 중에 「끝나면 보관」으로 고른 대화 (할 일 101). 다른 컴퓨터에 올리는 줄에서는 뺀다 */

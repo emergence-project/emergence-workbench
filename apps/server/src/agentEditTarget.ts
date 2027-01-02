@@ -94,6 +94,20 @@ export function noteRow(io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>,
   return row
 }
 
+/**
+ * 밖으로 내보내는 대상: 기록에는 고친 때의 경로가 남으므로, 그 뒤 주제 폴더로 옮긴 노트는 지금 경로로 준다. key는 그대로다 (canonicalNoteFile).
+ * 그 자리에 파일이 있거나 지금 경로를 찾지 못하면 받은 그대로. 막 옮겨 캐시의 줄도 옛 경로면 새로 읽는다
+ */
+export function nowAt<T extends EditTarget>(io: TargetIo, t0: T): T {
+  if (t0.kind !== 'note') return t0
+  try {
+    const wb = io.wbOf(t0.rid), here = (file: string) => fs.existsSync(noteAbs(wb, file))
+    if (here(t0.file)) return t0
+    const cached = listNotes(wb).find((r) => sameNoteFile(r.file, t0.file))?.file
+    return { ...t0, file: cached && here(cached) ? cached : noteRow(io, t0).file }
+  } catch { return t0 }
+}
+
 /** 쓰고 새 hash를 돌려준다. baseHash가 지금 파일과 다르면 409 */
 export function writeTarget(io: TargetIo, t0: EditTarget, text: string, baseHash: string): string {
   if (t0.kind === 'concept') {

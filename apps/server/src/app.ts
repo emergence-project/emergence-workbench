@@ -117,6 +117,7 @@ import { registerMyGuides } from './routes/myGuides.js'
 import { allowedRequest, extraHosts, fileResponseHeaders, oddPath } from './hostGuard.js'
 import { phoneRequestOk, readPhoneUntilReady, samplePhone, tailscalePhone, type Phone } from './phone.js'
 import { registerPhone } from './routes/phone.js'
+import { registerPhoneServer } from './routes/phoneServer.js'
 import { registerMultiDevice } from './routes/multiDevice.js'
 import { Google } from './google.js'
 import { CalendarFeeds } from './calendarFeeds.js'
@@ -576,7 +577,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAccount(app, ctx, runBackup)
   const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
   registerPhone(app, phone, seePhone)
-  unlock.register(app, () => phoneSeen.host, (id) => sockets.closePhone(id))
+  unlock.register(app, () => phoneSeen.host, sockets)
+  registerPhoneServer(app, opts)
   const realMac = !!opts.port && !opts.sandbox && process.platform === 'darwin'
   registerMultiDevice(app, ctx, () => phoneSeen.host !== null, realMac || !!opts.sandbox)
   // serve 설정은 tailscaled가 기억하므로, 시작할 때 읽어 폰에서 오는 요청을 받을 준비를 한다 (Tailscale이 늦게 켜지면 준비될 때까지 다시 읽는다)

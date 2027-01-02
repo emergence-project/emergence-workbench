@@ -5,6 +5,7 @@ import type { SaveStudyBookBody, StudyCheckBody } from '@rw/core/contract/study'
 import { openChatInSidebar } from './agentPanelOpen'
 import { conceptsApi, papersApi, studyApi, STUDY_STATES, type StudyBook, type StudyConcept, type StudyRead, type StudyRef, type StudyState, type StudyTodo } from './api'
 import { fillDraft } from './ChatComposer'
+import { useFileDrop } from './chatDrop'
 import { pushRecent } from './conceptRecent'
 import { useConceptRender } from './conceptRender'
 import { docPreviewHtml } from './docPreviewHtml'
@@ -34,7 +35,7 @@ import { ReadDialog } from './StudyReadAdd'
 import { ChapterProblems, type ProblemActs } from './StudyProblems'
 import { AddLine, ChapterPick, LinePreview, Sec } from './StudyParts'
 import { ABOUT, chapterName, chapterTag, conceptId, groupsOf, itemsOf, joinItems, nowIndex, readBody, readName, splitItems, withOwn, type ChapterBody, type Group, type Item } from './studyModel'
-import { studyChanged } from './studyData'
+import { studyChanged, useStudyKeeps } from './studyData'
 import { noteRoute } from './studyNote'
 
 /** 주제 화면의 오른쪽 (명세 181): 장 하나 · 주제 설명 · 참고 자료 · 읽을 것과 할 일 */
@@ -47,6 +48,8 @@ export interface TopicActs {
   state(chapter: number, state: StudyState): Promise<boolean>
   /** 장 하나의 칸을 고친다 */
   chapter(at: number, patch: (c: ChapterBody) => Partial<ChapterBody>): Promise<boolean>
+  /** 파일을 이 주제에 저장하고 그 장에 넣는다 */
+  upload(at: number, files: File[]): Promise<boolean>
   open(chapter: number): void
   openView(v: StudyView): void
   /** 에이전트와 조율하기를 시작하거나 이어서 한다 */
@@ -137,7 +140,10 @@ export function PlanView({ book, acts, name }: ViewProps) {
 
 export function ChapterView({ book, groups, at, phone, goOn, acts, problems }: { book: StudyBook; groups: Group[]; at: number; phone: boolean; goOn: number; acts: TopicActs; problems: ProblemActs }) {
   const order = groups.flatMap((g) => g.chapters.map((x) => ({ ...x, g }))), here = order.findIndex((x) => x.at === at), { c, no, g } = order[here]!, outputs = outputsOf(c)
-  const box = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null), files = useRef<HTMLElement>(null)
+  // 파일은 공부 주제가 가진다 (2027-01-01 사용자 결정). 올리는 동안 또 놓은 것은 받지 않는다: 같은 목차를 두 번 고치지 않게
+  const upload = (list: File[]) => acts.busy ? Promise.resolve(false) : acts.upload(at, list)
+  const over = useFileDrop(files, (list) => void upload(list))
   // 「이어서 하기」: 아직 하지 않은 첫 노트까지 내리고 잠깐 테두리를 보인다. 모두 했으면 첫 절
   useEffect(() => {
     if (!goOn) return
@@ -161,21 +167,22 @@ export function ChapterView({ book, groups, at, phone, goOn, acts, problems }: {
         <Segmented small role="group" aria-label={t('상태', 'State')} data-ui="장 상태">{STUDY_STATES.map((s) => <button key={s} className={c.state === s ? 'on' : ''} aria-pressed={c.state === s} disabled={acts.busy} onClick={() => void acts.state(at, s)}>{shown(s)}</button>)}</Segmented></div>
       <Sec ui="주제 학습 목표" name={t('학습 목표', 'Learning goals')} add={t('학습 목표 추가', 'Add a goal')} adding={(close) => <AddLine rich label={t('학습 목표', 'Learning goals')} placeholder={t('이 장을 마치면 할 수 있어야 하는 것', 'What you should be able to do after this chapter')} onClose={close} onAdd={(text) => acts.chapter(at, (x) => ({ goals: [...x.goals, text] }))} />}>
         {c.goals.length ? <ul className="st-goal-list">{c.goals.map((x, i) => <li key={i}><MemoText text={x} /></li>)}</ul> :<p className="st-none">{t('이 장을 마치면 할 수 있어야 하는 것을 적습니다.', 'Write what you should be able to do after this chapter.')}</p>}</Sec>
-      <Sec ui="공부 노트와 작업물" name={t('공부 노트와 작업물', 'Study notes and outputs')} n={c.concepts.length + outputs.length || ''} add={t('공부 노트나 작업물 추가', 'Add a study note or an output')} adding={(close) => <NoteAdd book={book} c={c.concepts} onClose={close} onAdd={(id) => acts.chapter(at, (x) => ({ concepts: [...x.concepts, { id, done: false }] }))}
+      <Sec ui="공부 노트와 작업물" box={files} name={t('공부 노트와 작업물', 'Study notes and outputs')} n={c.concepts.length + outputs.length || ''} add={t('공부 노트나 작업물 추가', 'Add a study note or an output')} adding={(close) => <NoteAdd book={book} c={c.concepts} busy={acts.busy} onClose={close} onFiles={upload} onAdd={(id) => acts.chapter(at, (x) => ({ concepts: [...x.concepts, { id, done: false }] }))}
         output={(done) => <OutputPick book={book} has={outputs.map((x) => x.url)} busy={acts.busy} onClose={done}
           // 체크한 것으로 적는다: 만든 결과라 읽을 것에 남은 수로 세지 않는다 (작업물 칸이 없는 옛 앱에서도)
           onAdd={(url, text) => acts.chapter(at, (x) => ({ read: [...x.read, { text, url, done: true }] }))} />} />}>
         {c.concepts.length > 0 && <div className="st-notes">{c.concepts.map((n, i) => <NoteCard key={n.id} n={n} book={book.id} busy={acts.busy} onMake={() => void make(n)} onRevise={() => void revise(n)}
           onCheck={(done) => void acts.check({ chapter: at, list: 'concepts', index: i, item: n.id, done })} onRemove={() => void acts.chapter(at, (x) => ({ concepts: x.concepts.filter((y) => y.id !== n.id) }))} />)}</div>}
-        <OutputCards list={outputs} at={at} acts={acts} />
-        {!c.concepts.length && !outputs.length && <p className="st-none">{t('이 장에서 정리한 노트와 만든 작업물이 여기에 쌓입니다. 노트 하나에 개념 · 장 · 작업물 가운데 무엇을 정리해도 됩니다.', 'Notes and outputs of this chapter gather here. A note can cover a concept, a chapter or an output.')}</p>}</Sec>
+        <OutputCards book={book.id} list={outputs} at={at} acts={acts} />
+        {!c.concepts.length && !outputs.length && <p className="st-none">{t('이 장에서 정리한 노트와 만든 작업물이 여기에 쌓입니다. 노트 하나에 개념 · 장 · 작업물 가운데 무엇을 정리해도 됩니다. 파일은 여기로 끌어다 놓아도 됩니다.', 'Notes and outputs of this chapter gather here. A note can cover a concept, a chapter or an output. You can also drop files here.')}</p>}
+        {over && <div className="st-drop" data-ui="파일 놓을 곳" aria-hidden><span>{t('놓으면 이 공부 주제에 저장하고 이 장에 넣습니다', 'Drop to save in this topic and add to this chapter')}</span></div>}</Sec>
       <ChapterProblems book={book} at={at} acts={problems} />
       <div className="st-turn">{turn(order[here - 1], true)}{turn(order[here + 1], false)}</div>
     </div>
   )
 }
 
-const noteWord = (n: StudyConcept) => (n.copy ? t('수정 중 · 지식에는 아직 반영 안 함', 'Editing · not in Knowledge yet') : n.missing ? t('아직 없음', 'Not written') : n.studying ? t('다듬는 중', 'Polishing') : n.empty ? t('비어 있음', 'Empty') : reviewLabel(n.checked))
+const noteWord = (n: StudyConcept, asked: boolean) => (asked ? <><span className="turn-dot" aria-hidden /> {n.copy ? t('지식에 반영하기 전 확인', 'Read before applying') : t('지식에 넣기 전 확인', 'Read before Knowledge')}</> : n.copy ? t('수정 중 · 지식에는 아직 반영 안 함', 'Editing · not in Knowledge yet') : n.missing ? t('아직 없음', 'Not written') : n.studying ? t('다듬는 중', 'Polishing') : n.empty ? t('비어 있음', 'Empty') : reviewLabel(n.checked))
 /** 노트의 앞부분. 맨 앞의 절 이름은 빼고, 글 뒤의 다음 절 · 큰 수식 · 표 · 그림 앞에서 끊는다: 몇 줄만 보여 반쯤 잘린다 */
 const opening = (md: string) => {
   const text = md.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^(?:\s*#{1,6}[ \t].*\n)+/, '').trim()
@@ -187,6 +194,7 @@ const opening = (md: string) => {
  *  개념노트를 고치는 중이면 카드 하나가 그 사본을 보이고 연다. 개념노트는 ⋯에서 연다 (2027-01-01 사용자가 고른 시안 A) */
 function NoteCard({ n, book, busy, onMake, onRevise, onCheck, onRemove }: { n: StudyConcept; book: string; busy: boolean; onMake(): void; onRevise(): void; onCheck(done: boolean): void; onRemove(): void }) {
   const options = useConceptRender(), shown = n.copy ?? n.id, polishing = n.studying || !!n.copy
+  const asked = useStudyKeeps().some((x) => x.card.note?.id === shown)
   const body = useQuery({ queryKey: [...qk.library, 'study-note', shown], queryFn: () => conceptsApi.read(shown).then((d) => d.body), enabled: !n.missing && (!n.empty || !!n.copy) })
   const html = body.data ? docPreviewHtml(opening(body.data), { title: n.title, options }) : ''
   const openNote = () => { pushRecent(n.id); go(noteRoute(n.id, undefined)) }
@@ -198,7 +206,7 @@ function NoteCard({ n, book, busy, onMake, onRevise, onCheck, onRemove }: { n: S
     <Card className={cx('st-note', n.missing && 'missing')} link={!n.missing} data-ui="장 노트" data-ui-item={n.title} data-left={n.done ? undefined : ''} onClick={n.missing ? undefined : open}>
       <div className="st-note-h">
         <input type="checkbox" checked={n.done} disabled={busy} aria-label={t(`${n.title} 정리함`, `${n.title} done`)} title={t('이 장에서 정리함', 'Done in this chapter')} onClick={(e) => e.stopPropagation()} onChange={(e) => onCheck(e.target.checked)} />
-        <LinkChip kind={polishing ?'draft' : 'concept'} missing={n.missing} title={n.title} onClick={(e) => { e.stopPropagation(); open() }}>{n.title}</LinkChip><span className="sp" /><em>{noteWord(n)}</em>
+        <LinkChip kind={polishing ?'draft' : 'concept'} missing={n.missing} title={n.title} onClick={(e) => { e.stopPropagation(); open() }}>{n.title}</LinkChip><span className="sp" /><em>{noteWord(n, asked)}</em>
         <span onClick={(e) => e.stopPropagation()}><MoreMenu ui="장 노트 메뉴" items={menu} /></span>
       </div>
       {n.missing ? <TextButton sm muted onClick={onMake}>{t('노트 쓰기', 'Write the note')}</TextButton>
@@ -208,12 +216,16 @@ function NoteCard({ n, book, busy, onMake, onRevise, onCheck, onRemove }: { n: S
 }
 
 /** 노트를 쓰는 단위(개념 · 장 · 작업물)는 사용자가 정한다 (명세 175 Q1): 이름만 적는다. output = 작업물 고르는 창 */
-function NoteAdd({ book, c, onAdd, onClose, output }: { book: StudyBook; c: StudyConcept[]; onAdd(id: string): Promise<boolean>; onClose(): void; output(done: () => void): ReactNode }) {
-  const [picking, setPicking] = useState(false)
+function NoteAdd({ book, c, busy, onAdd, onFiles, onClose, output }: { book: StudyBook; c: StudyConcept[]; busy: boolean; onAdd(id: string): Promise<boolean>; /** 이 컴퓨터에서 고른 파일 */ onFiles(files: File[]): Promise<boolean>; onClose(): void; output(done: () => void): ReactNode }) {
+  const [picking, setPicking] = useState(false), file = useRef<HTMLInputElement>(null)
+  const picked = (list: File[]) => { if (list.length) void onFiles(list).then((ok) => { if (ok) onClose() }) }
   const notes = useQuery({ queryKey: [...qk.library, 'study-notes'], queryFn: () => conceptsApi.list({ showEmpty: true, limit: 2000 }).then((r) => r.items.map((x) => ({ id: x.id, title: x.title }))) })
   const free = withOwn(book, notes.data ?? []).filter((x) => !c.some((y) => y.id === x.id))
   return (<>
-    <AddLine label={t('노트 이름', 'Note name')} placeholder={t('새로 쓸 노트의 이름', 'Name of a note to write')} more={<Button sm data-ui="작업물 고르기" onClick={() => setPicking(true)}>{t('작업물 고르기…', 'Pick an output…')}</Button>} onClose={onClose}
+    <AddLine label={t('노트 이름', 'Note name')} placeholder={t('새로 쓸 노트의 이름', 'Name of a note to write')} more={<>
+        <Button sm data-ui="파일 올리기" disabled={busy} title={t('이 컴퓨터에서 파일을 골라 이 공부 주제에 저장합니다. 끌어다 놓아도 됩니다', 'Pick files on this computer and save them in this topic. You can also drop them here')} onClick={() => file.current?.click()}>{t('파일 올리기…', 'Upload a file…')}</Button>
+        <input ref={file} type="file" multiple hidden aria-label={t('올릴 파일', 'Files to upload')} onChange={(e) => { picked([...(e.target.files ?? [])]); e.target.value = '' }} />
+        <Button sm data-ui="작업물 고르기" onClick={() => setPicking(true)}>{t('작업물 고르기…', 'Pick an output…')}</Button></>} onClose={onClose}
       onAdd={async (text) => { const id = free.find((x) => x.title.toLowerCase() === text.toLowerCase())?.id ?? conceptId(text); return !!id && !c.some((x) => x.id === id) && onAdd(id) }}>
       <Select aria-label={t('있는 노트', 'Existing note')} value="" onChange={(e) => { if (e.target.value) void onAdd(e.target.value).then((ok) => { if (ok) onClose() }) }}><option value="">{t('있는 노트 고르기', 'Pick an existing note')}</option>{free.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</Select>
     </AddLine>

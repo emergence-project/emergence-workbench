@@ -68,6 +68,19 @@ const placeIn = async (page, x) => {
   }, 'The slide frame does not settle')
   return got
 }
+/**
+ * 틀 안의 것을 누르고 그 자리를 돌려준다. 재고 누르는 사이에 틀이 움직이면 빈 곳을 누른다 (CI에서 막대의 굵게가 나타나지 않던 까닭).
+ * 그래서 누른 뒤 다시 재어 자리가 달라졌을 때만 다시 누른다: 자리가 그대로인데 앱이 받지 않은 것은 가리지 않는다
+ */
+const press = async (page, x) => {
+  for (let i = 0; i < 5; i++) {
+    const b = await placeIn(page, x)
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+    const now = await placeIn(page, x)
+    if (Math.abs(now.x - b.x) < 1 && Math.abs(now.y - b.y) < 1 && Math.abs(now.width - b.width) < 1 && Math.abs(now.height - b.height) < 1) return now
+  }
+  assert.fail('The slide frame keeps moving while it is pressed')
+}
 /** 누른 글이 키를 받을 때까지: 글을 빗나가 눌렀거나 초점이 틀로 아직 넘어가지 않았으면 친 글이 사라진다 */
 const takesKeys = (x) => eventually(() => x.evaluate((e) => document.hasFocus() && document.activeElement === e), 'The pressed text does not take the keys')
 
@@ -140,8 +153,7 @@ await caseOf('plain-page-edit', async (page) => {
   await inner.locator('h2[data-rw-n]').first().waitFor()
   assert.deepEqual([await bold.isVisible(), await undo.isVisible()], [false, false], 'Nothing is picked, so the bar has no text tools')
   const seat = await tab(page).locator('[data-ui="작업물 저장"]').boundingBox()
-  const press = async (x) => { const b = await placeIn(page, x); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return b }
-  await press(inner.locator('h2[data-rw-n]', { hasText: '보고서' }))
+  await press(page, inner.locator('h2[data-rw-n]', { hasText: '보고서' }))
   await takesKeys(inner.locator('h2[data-rw-n]', { hasText: '보고서' }))
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('문서')
@@ -150,7 +162,7 @@ await caseOf('plain-page-edit', async (page) => {
   assert.equal((await tab(page).locator('[data-ui="작업물 저장"]').boundingBox()).x, seat.x, 'Save stays in place when the text tools appear')
   // 글의 테두리를 끌어 옮긴다
   const button = inner.locator('button[data-rw-n]').nth(1)
-  const b = await press(button)
+  const b = await press(page, button)
   await page.mouse.move(b.x + b.width / 2, b.y - 3); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + 60, b.y + 27, { steps: 8 }); await page.mouse.up()
   await page.screenshot({ path: `${out}/mockup-edit.png` })
   await save(page, id, 1)
@@ -162,7 +174,7 @@ await caseOf('plain-page-edit', async (page) => {
   const deck = await hand('plain-slides.html', `<!doctype html><html><head><style>body{margin:0}.slide{position:relative;width:960px;height:540px}</style></head><body><section class="slide"><h1>one</h1></section><section class="slide"><h1>two</h1></section></body></html>`, 'mockup')
   await openTab(page, deck)
   await tab(page).locator('[data-ui="작업물 편집"]').click()
-  await press(inner.locator('h1[data-rw-n]', { hasText: 'one' }))
+  await press(page, inner.locator('h1[data-rw-n]', { hasText: 'one' }))
   await takesKeys(inner.locator('h1[data-rw-n]', { hasText: 'one' }))
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('first')
@@ -173,28 +185,48 @@ await caseOf('plain-page-edit', async (page) => {
 // 주소가 없는 쪽에서 글 전체를 굵게 하면 태그가 하나 는다. 그 뒤에 고른 상자를 지워도 그 상자만 없어진다 (12/30)
 await caseOf('slide-bold-then-drop', async (page) => {
   const inner = tab(page).frameLocator('iframe[src*="slide-frame"]').frameLocator('iframe'), bold = tab(page).locator('[data-ui="슬라이드 글 굵게"]')
-  const press = async (x) => { const b = await placeIn(page, x); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2) }
   const three = await hand('bold-slides.html', `<!doctype html><html><head><style>body{margin:0}.slide{position:relative;width:960px;height:540px}</style></head><body><section class="slide"><p>one</p><p>two</p><p>three</p><p>four</p></section></body></html>`, 'mockup')
   await openTab(page, three)
   await tab(page).locator('[data-ui="작업물 편집"]').click()
-  await press(inner.locator('p[data-rw-n]', { hasText: 'one' }))
+  await press(page, inner.locator('p[data-rw-n]', { hasText: 'one' }))
   await takesKeys(inner.locator('p[data-rw-n]', { hasText: 'one' }))
   await page.keyboard.press('ControlOrMeta+a')
   await bold.click()
   await inner.locator('p span', { hasText: 'one' }).waitFor()
-  await press(inner.locator('p[data-rw-n]', { hasText: 'three' }))
+  await press(page, inner.locator('p[data-rw-n]', { hasText: 'three' }))
   await tab(page).locator('[data-ui="슬라이드 추가"]').click()
   await page.locator('[data-ui="상자 삭제"]').click()
   await inner.locator('p', { hasText: 'three' }).waitFor({ state: 'detached' })
   await save(page, three, 1)
   assert((await text(three)).includes('<section class="slide"><p><span style="font-weight: 700">one</span></p><p>two</p><p>four</p></section>'), `Only the picked box is removed: ${await text(three)}`)
 })
+// 스크립트가 그린 글(수식 · 쪽 번호)은 고치지 않는다: 그려진 글이 원본을 덮지 않는다. 원본 그대로인 글은 고쳐진다 (2027-01-01)
+await caseOf('slide-drawn-text-stays', async (page) => {
+  const inner = tab(page).frameLocator('iframe[src*="slide-frame"]').frameLocator('iframe')
+  const script = `<script>document.querySelector('#m').innerHTML = '<i>x</i> squared'</script>`
+  const drawn = await hand('drawn-slides.html', `<!doctype html><html><head><style>body{margin:0}.slide{position:relative;width:960px;height:540px}</style></head><body><section class="slide"><p id="m">$x^2$</p><p>plain &lt;b&gt; <b>bold</b> text</p></section>${script}</body></html>`, 'mockup')
+  const before = await text(drawn)
+  await openTab(page, drawn)
+  await tab(page).locator('[data-ui="작업물 편집"]').click()
+  const math = inner.locator('p[data-rw-n]', { hasText: 'squared' }), plain = inner.locator('p[data-rw-n]', { hasText: 'plain' })
+  await press(page, math)
+  await inner.locator('#rw-box').waitFor()
+  await page.keyboard.type('zzz')
+  assert.equal(await math.evaluate((e) => e.isContentEditable), false, 'Text drawn by a script is not edited')
+  assert.equal(await math.innerText(), 'x squared')
+  await press(page, plain)
+  await takesKeys(plain)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('changed')
+  await save(page, drawn, 1)
+  assert.equal(await text(drawn), before.replace(/plain &lt;b&gt; <b>bold<\/b> text/, 'changed'), 'Only the plain text changed')
+})
 await caseOf('output-bar-one-line', async (page) => {
   const pdf = await fs.readFile(new URL('../../fixtures/sandbox-papers/pdf/doeStructurePlanar2004.pdf', import.meta.url))
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
   const all = [['md', MD], ['csv', CSV], ['svg', SVG], ['html', HTML], ['tikz', await hand('bar.tikz', '\\coordinate (A) at (0,0);\n\\draw (A) -- (1,1);\n')], ['json', await hand('bar.json', '{"a": 1}\n')], ['png', await hand('bar.png', png)], ['pdf', await hand('bar.pdf', pdf)]]
   const edits = ['md', 'csv', 'svg', 'tikz', 'html']
-  for (const [size, width] of [['wide', 1440], ['split', 1440], ['phone', 375]]) {
+  for (const [size, width] of [['wide', 1440], ['split', 1440]]) {
     await page.setViewportSize({ width, height: 800 })
     if (size === 'split') { await openTab(page, MD); await page.locator('[data-ui="두 칸 켜고 끄기"]').click() }
     for (const [name, id] of all) {
@@ -205,6 +237,21 @@ await caseOf('output-bar-one-line', async (page) => {
       assert.equal(await tab(page).locator('[data-ui="댓글"]').first().isVisible(), true, `${name} has no place to comment (${size})`)
       assert.equal(await tab(page).locator('[data-ui="작업물 편집"]').count(), edits.includes(name) ? 1 : 0, `Editing of ${name} (${size})`)
     }
+  }
+  // 폰은 막대 대신 머리줄의 ⋯에 같은 일이 있다 (2027-01-02)
+  await page.setViewportSize({ width: 375, height: 800 })
+  for (const [name, id] of all) {
+    await page.goto(new URL(`#/r/${rid}/outputs/${id}`, base).href)
+    await tab(page).locator('[data-ui="작업물 상태 줄"]').waitFor()
+    await page.waitForTimeout(400)
+    await page.locator('[data-ui="폰 더 보기"]').click()
+    const sheet = page.getByRole('dialog')
+    await sheet.waitFor()
+    await page.screenshot({ path: `${out}/bar-${name}-phone.png` })
+    assert.equal(await page.locator('[data-ui="댓글"]:visible').count(), 1, `${name} has no place to comment (phone)`)
+    assert.equal(await sheet.locator('[data-ui="작업물 편집"]').count(), edits.includes(name) ? 1 : 0, `Editing of ${name} (phone)`)
+    await page.keyboard.press('Escape')
+    await sheet.waitFor({ state: 'detached' })
   }
 })
 
@@ -328,7 +375,12 @@ await caseOf('output-into-note', async (page) => {
   await dialog.waitFor({ state: 'detached' })
   await page.getByRole('button', { name: '노트 열기' }).click()
   await page.waitForFunction(() => [...document.querySelectorAll('img')].some((x) => x instanceof HTMLImageElement && decodeURIComponent(x.src).includes('2026-12-01-color-swaps') && x.naturalWidth > 0 && x.closest('.ob-md, .cm-content, [data-ui="노트 본문"]')))
-  await page.locator('img[src*="2026-12-01-color-swaps"]').last().scrollIntoViewIfNeeded()
+  // 노트 본문은 한 덩어리로 그려져, 링크 · 작업물 이름이 늦게 오면 그림까지 새로 만든다: 잡아 둔 그림이 떨어졌으면 새 그림을 다시 찾는다
+  await eventually(() => page.locator('img[src*="2026-12-01-color-swaps"]').last().evaluate((e) => {
+    e.scrollIntoView({ block: 'center' })
+    const b = e.getBoundingClientRect()
+    return e.isConnected && e.naturalWidth > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight
+  }), 'The picture in the note does not come into view')
   await page.screenshot({ path: `${out}/note.png` })
 })
 

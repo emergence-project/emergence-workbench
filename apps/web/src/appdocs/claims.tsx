@@ -14,6 +14,7 @@ import { Icon } from '../icons'
 import { exitMs } from '../NoticeBanners'
 import { Button, IconButton, TextButton } from '../parts/Button'
 import { Select } from '../parts/Select'
+import { PhoneLine } from '../phone/lines'
 import { Sheet } from '../phone/Sheet'
 import { qk } from '../queries'
 import { go } from '../router'
@@ -83,21 +84,31 @@ export function takeOf(row: SpecRow | undefined, claims: SpecClaims | undefined,
   return mine.length && (!free.length || mine.some((c) => !c.unit)) ? null : { kind: 'take', units: free }
 }
 
-export function TakeButton({ row, claims, units, onTaken }: { row: SpecRow | undefined; claims: SpecClaims | undefined; /** PR이 없는 조각 (freeUnits) */ units?: Unit[]; onTaken(chat: string): void }) {
-  const client = useQueryClient(), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [picked, pick] = useState('')
+export function TakeButton({ row, claims, units, inBar, onTaken }: { row: SpecRow | undefined; claims: SpecClaims | undefined; /** PR이 없는 조각 (freeUnits) */ units?: Unit[]; /** 폰 머리줄의 단추 */ inBar?: boolean; onTaken(chat: string): void }) {
+  const client = useQueryClient(), [busy, setBusy] = useState(false), [choosing, setChoosing] = useState(false), [error, setError] = useState<string | null>(null), [picked, pick] = useState('')
   const act = takeOf(row, claims, units)
   if (!act || !row) return null
   // 조각이 둘 이상이면 고른다. 고르지 않으면 첫 조각
   const free = act.kind === 'take' ? act.units : [], unit = act.kind === 'over' ? act.claim.unit : (free.find((u) => u.id === picked) ?? free[0])?.id
-  const take = async () => {
+  const take = async (part = unit) => {
     setBusy(true); setError(null)
     try {
-      const { chat } = await appSpecsApi.take({ spec: row.path, ...(act.kind === 'over' && { branch: act.claim.branch }), ...(unit && { unit }) })
+      const { chat } = await appSpecsApi.take({ spec: row.path, ...(act.kind === 'over' && { branch: act.claim.branch }), ...(part && { unit: part }) })
       await Promise.all([qk.agentChatLists, qk.specClaims].map((queryKey) => client.invalidateQueries({ queryKey })))
       void client.invalidateQueries({ queryKey: qk.appDocs })
       onTaken(chat.id)
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
+  // 폰의 머리줄: 단추 하나. 조각이 여럿이면 누른 뒤에 고른다 (2027-01-02 사용자 승인 시안 phone-first-top)
+  if (inBar) return <>
+    <TextButton strong data-ui={act.kind === 'over' ? '이어받기' : '에이전트에게 맡기기'} disabled={busy} aria-haspopup={free.length > 1 ? 'dialog' : undefined} onClick={() => { if (free.length > 1) setChoosing(true); else void take() }}>
+      {busy ? t('여는 중…', 'Opening…') : act.kind === 'over' ? t('이어받기', 'Take over') : t('맡기기', 'Give')}
+    </TextButton>
+    {(choosing || error) && <Sheet head={t('에이전트에게 맡기기', 'Give to an agent')} ui="맡길 조각 시트" onClose={() => { setChoosing(false); setError(null) }}>
+      {error && <p className="error-text" role="alert">{error}</p>}
+      {free.length > 1 && <div className="ph-menu">{free.map((u) => <PhoneLine key={u.id} plain ui="맡길 조각" item={u.id} title={[u.id, u.name].filter(Boolean).join(' · ')} disabled={busy} onClick={() => void take(u.id)} />)}</div>}
+    </Sheet>}
+  </>
   return <>
     {error && <span className="ad-take-error" role="alert" title={error}>{error}</span>}
     {free.length > 1 && <Select mini data-ui="맡길 조각" aria-label={t('맡길 조각', 'Part to give')} value={unit} disabled={busy} onChange={(e) => pick(e.target.value)}>{free.map((u) => <option key={u.id} value={u.id}>{[u.id, u.name].filter(Boolean).join(' · ')}</option>)}</Select>}

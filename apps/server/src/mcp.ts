@@ -24,7 +24,8 @@ import { registerStudyProblems } from './mcpStudyProblems.js'
 import { STUDY_NOTE_STATE } from './mcpLibraryReads.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
 import { EDIT_SUMMARY, NOTE_EDITS, registerConceptEdit, writtenText, type EditArgs } from './mcpConceptEdit.js'
-import { OPERATIONS_PLACE, registerNoteMove } from './mcpNoteMove.js'
+import { registerNoteMove } from './mcpNoteMove.js'
+import { registerNoteNew } from './mcpNoteNew.js'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
 import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
@@ -488,7 +489,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     const r = await post(base, f, '/api/agent-edits/write', { target, baseHash: a.baseHash, edits: a.edits, info: a.info, infoReason: a.infoReason, summary: a.summary, agent: agentOf(server.server.getClientVersion()?.name), chat: opts.chat ?? opts.appChat })
     if (!r.ok) return r.error
     const { movedTo } = r.body as { movedTo?: string }
-    return text(`${writtenText(r.body)}${movedTo ? ` ${movedText(movedTo)}` : ''}`)
+    return text(`${writtenText(r.body, a.baseHash)}${movedTo ? ` ${movedText(movedTo)}` : ''}`)
   }
 
   server.registerTool('note_edit', {
@@ -498,26 +499,9 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     annotations: w,
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))
 
-  const { topics, setNoteTopics } = registerTopicTools(server, { project, read: deps.read, write: deps.write, w })
+  const noteHead = registerTopicTools(server, { project, read: deps.read, write: deps.write, w })
   registerNoteMove(server, { project, w, write: deps.write, agent: () => agentOf(server.server.getClientVersion()?.name), chat: moves })
-  // 노트 만들기 (11/8 "친구도 에이전트에게 노트 제작을"): 빈 Markdown 노트를 만들고, 내용은 note_edit로 채워 수정 검토를 거친다
-  server.registerTool('note_new', {
-    title: 'Create note', annotations: w,
-    description: 'Create an empty Markdown note (KaTeX math) in a project. Then note_read its path and fill it with note_edit: the user reviews the content. kind calc is a calculation note. Made in a conversation that holds a task and without topics, the note is a task note: it belongs to that task, shows under the reading list of the task and in no topic, and edits to paragraphs an agent wrote are applied without review. Write what the user should read about the task there. Pass topics only for a note that should be in a topic from the start. With operations it creates an operating document instead: a working reference that agents keep up to date (symbols, terms, a file guide), not a result to check and not a rule.',
-    inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc']).default('note'), topics, operations: OPERATIONS_PLACE },
-  }, async ({ project: rid, name, kind, topics: ids, operations }) => {
-    if (operations) {
-      const d = await post(base, f, `/api/researches/${enc(rid)}/operating-docs`, { title: name, ...operations })
-      return d.ok ? text(`Created: ${JSON.stringify(d.body)}`) : d.error
-    }
-    const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name, chat: opts.chat ?? opts.appChat })
-    if (!r.ok) return r.error
-    const made = r.body as { path: string }
-    if (!ids?.length) return text(`Created: ${JSON.stringify(made)}`)
-    const put = await setNoteTopics(rid, made.path, ids)
-    // 주제에 넣으면 폴더가 옮겨 가므로 옮긴 뒤의 경로를 준다
-    return put.ok ? text(`Created: ${JSON.stringify({ ...made, path: put.file })} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
-  })
+  registerNoteNew(server, { project, w, write: deps.write, ...noteHead, chat: opts.chat ?? opts.appChat })
 
   registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, w, agentOf, chat: opts.chat ?? opts.appChat })
   registerStudyProblems(server, { post: (u, p) => post(base, f, u, p), w, chat: opts.chat })

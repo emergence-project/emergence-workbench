@@ -150,6 +150,7 @@ body.picking-in-room .picking { user-select: text; }
 .ac-diff-part > .fbp-compose-wrap { padding: var(--sp-1); background: var(--bg-side); }
 .ac-well-label { margin-bottom: var(--sp-1); font-size: var(--fs-xs); }
 .ac-well .ac-ask-sum, .ac-well .ac-plan-box { padding: 0; background: none; }
+.ac-post { white-space: pre-wrap; overflow-wrap: anywhere; } /* 올릴 댓글은 접지 않고 줄바꿈 그대로 (1/2) */
 .ac-answers { margin-top: var(--sp-2); }
 .ac-answers:focus { outline: none; }
 .ac-answer-row { flex-wrap: wrap; }
@@ -658,6 +659,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-well .ac-told ~ .ac-ask-more { display: block; }
 /* 흐름 속 그 자리: 한 줄 */
 .ac-ask-spot { list-style: none; font-size: var(--fs-xs); color: var(--text-2); }
+.ac-ask-spot > .ac-bar-line { max-width: 100%; } /* 좁은 사이드바에서 긴 이름만 줄고 뒤의 안내는 남는다 */
+.ac-ask-spot .muted { flex: none; }
 
 /* 중앙의 변경사항: 하위 대화가 바꾼 것 한 줄씩 (11/30 「구조 통일」, AgentSidePanes.tsx). 누르면 그 하위 대화 */
 .ac-kid-change { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: var(--sp-1) var(--sp-2); border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }

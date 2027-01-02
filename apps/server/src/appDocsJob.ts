@@ -181,9 +181,11 @@ export const approveTell = (commit: string) => t(`이 줄은 이 대화의 PR이
 export const dropText = (j: Job) => t(`사용자가 앞서 앱 문서에서 전한 줄을 버렸습니다: ${j.lines.at(-1)}. 아직 ${Object.keys(j.files).join(', ')}에 넣지 않았으면 넣지 마세요.`, `The user discarded the lines sent from App docs: ${j.lines.at(-1)}. If you have not put them into ${Object.keys(j.files).join(', ')} yet, do not.`)
 /** 맡은 대화에 알리는 말: 직접 고침 · 답 · 승인 · 승인 취소 */
 export const editedText = (p: string, diff: string) => `${t(`사용자가 맡고 있는 명세를 직접 고쳤습니다: ${p}. 합친 뒤 새 글을 읽고 이어 가세요.`, `The user edited the spec you have: ${p}. Read the new text after it is merged, then go on.`)}\n\n\`\`\`diff\n${diff}\n\`\`\``
-export interface Answered { q: string; said: string }
-/** left = 같은 글에 아직 답하지 않은 물음의 수: 에이전트가 남은 답을 기다릴지 안다 */
-export const answerText = (p: string, todo: string | undefined, list: readonly Answered[], left: number) => `${list.length > 1 ? t(`사용자가 물음 ${list.length}개에 답했습니다.`, `The user answered ${list.length} questions.`) : t('사용자가 물음에 답했습니다.', 'The user answered a question.')}\n${t('글', 'Doc')}: ${p}${todo ? ` · ${todo}` : ''}\n${list.map((x) => `${t('물음', 'Question')}: ${x.q}\n${t('답', 'Answer')}: ${x.said}`).join('\n')}\n${left > 0 ? `${t(`아직 답하지 않은 물음: ${left}`, `Questions not answered yet: ${left}`)}\n` : ''}${t('답은 앱이 그 글에 적었습니다. 이 답으로 이어서 해 주세요.', 'The app wrote the answer in that doc. Please go on with it.')}`
+/** id = 물음의 번호 (Q1). 번호 없이 적은 옛 물음에는 없다 */
+export interface Answered { q: string; said: string; id?: string | undefined }
+const askedRows = (list: readonly Answered[]) => list.map((x) => `${t('물음', 'Question')}${x.id ? ` ${x.id}` : ''}: ${x.q}\n${t('답', 'Answer')}: ${x.said}`).join('\n')
+/** left = 같은 글에 아직 답하지 않은 물음의 수: 에이전트가 남은 답을 기다릴지 안다. diff = 앱의 PR이 그 글에 적는 공개 줄: 에이전트가 번호나 문장을 짐작해 적으면 app_submit이 거절하거나 main과 부딪힌다. 전할 때는 아직 main에도 그 대화의 폴더에도 없다 */
+export const answerText = (p: string, todo: string | undefined, list: readonly Answered[], left: number, diff: string) => `${list.length > 1 ? t(`사용자가 물음 ${list.length}개에 답했습니다.`, `The user answered ${list.length} questions.`) : t('사용자가 물음에 답했습니다.', 'The user answered a question.')}\n${t('글', 'Doc')}: ${p}${todo ? ` · ${todo}` : ''}\n${askedRows(list)}\n${left > 0 ? `${t(`아직 답하지 않은 물음: ${left}`, `Questions not answered yet: ${left}`)}\n` : ''}${t('이 답으로 이어서 해 주세요. 그 글에는 앱이 따로 여는 PR이 아래 줄을 적어 main에 올립니다. 이 줄을 먼저 적지 말고, 그 PR이 합쳐진 뒤 app_sync로 받으세요. 그 전에 올릴 때 app_submit이 이 물음의 줄이 답과 다르다고 거절하면, 아래의 더한 줄을 글자 그대로 넣으세요.', 'Please go on with the answer. A separate pull request of the app puts the lines below in that doc on main. Do not write them first: get them with app_sync after that pull request is merged. If you submit before that and app_submit refuses because the line of this question differs from the answer, put in the added lines below exactly as they are.')}\n\n\`\`\`diff\n${diff}\n\`\`\``
 export const approvedText = (p: string) => t(`사용자가 앱에서 「승인」을 눌렀습니다: ${p}. 승인은 앱이 그 글에 적었습니다. 이어서 해 주세요.`, `The user pressed "Approve" in the app: ${p}. The app wrote the approval in that doc. Please go on.`)
 export const cancelText = (p: string) => t(`사용자가 승인을 취소했습니다: ${p}. 다시 승인할 때까지 이 명세의 일을 멈추세요. 이 명세의 PR은 합쳐지지 않습니다.`, `The user withdrew the approval: ${p}. Stop work on this spec until it is approved again. Its pull requests will not be merged.`)
 /** 앞에 한 일 때문에 지금 적지 못하는 까닭 */
@@ -509,14 +511,14 @@ export function answerStep(cur: DocNow, b: { path: string; todo?: string | undef
       if (next === null) throw missing()
       text = next; keep.push({ id, words: own })
       if (result !== own) open.push(id)
-      return { q: q.text, said: own, out: { q: id, said: result } }
+      return { id, q: q.text, said: own, out: { q: id, said: result } }
     }
     const said = words(raw), next = b.path === TODO_FILE ? b.todo === undefined ? null : answerTodo(text, b.todo, id, day, said) : spec && !spec.archived ? answerSpec(text, id, day, said, was) : null
     if (next === null && b.path !== TODO_FILE && spec && !spec.archived && asked.filter((x) => x.id === id).length > 1) throw new WorkbenchError(409, t(`같은 번호의 물음이 둘이라 답을 적지 않았습니다: ${id}. 맡은 대화에 번호를 나눠 달라고 말해 주세요`, `Two questions share the number ${id}, so the answer was not written. Ask the conversation to number them apart`))
     if (next === null) throw missing()
     text = next
-    const row = { q: asked.find((x) => (x.id ?? 'Q') === id)?.text ?? id, said }
-    return { ...row, out: row }
+    const had = asked.find((x) => (x.id ?? 'Q') === id), row = { q: had?.text ?? id, said }
+    return { ...row, id: had?.id ?? undefined, out: row }
   })
   const left = asked.filter((x) => !x.answer).length - b.answers.filter((x) => x.was === undefined).length, out = list.map((x) => x.out), after = open.length ? `\n${resultText(open)}` : ''
   return { text, keep, step: {
@@ -524,9 +526,9 @@ export function answerStep(cur: DocNow, b: { path: string; todo?: string | undef
     comment: { id: b.answers.map((x) => x.id).join('+'), list: out },
     // 맡은 대화에 줄을 전할 때도 원문을 함께 전한다: 공개되는 줄에는 결과만 있다
     ...(keep.length && { tell: `${talkText(list.filter((x) => x.out.q !== x.q))}${after}` }),
-    notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: `${answerText(b.path, todo?.title, list, left)}${after}` }],
+    notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: `${answerText(b.path, todo?.title, list, left, diffOf(cur.text, text))}${after && `${after} ${t('앱의 PR이 합쳐지고 app_sync로 받은 뒤에 바꿉니다. 먼저 바꾸면 main과 부딪힙니다.', 'Do it after the pull request of the app is merged and you have it through app_sync: an earlier change conflicts with main.')}`}` }],
   } }
 }
 /** 공개 명세에 옮기지 않는 답의 원문 */
-const talkText = (list: readonly Answered[]) => `${t('물음과 답의 원문입니다. 공개되는 글(명세 · PR · 커밋)에 옮기지 마세요.', 'The question and the answer in full. Do not copy them into public text (spec, pull request, commit).')}\n${list.map((x) => `${t('물음', 'Question')}: ${x.q}\n${t('답', 'Answer')}: ${x.said}`).join('\n')}`
+const talkText = (list: readonly Answered[]) => `${t('물음과 답의 원문입니다. 공개되는 글(명세 · PR · 커밋)에 옮기지 마세요.', 'The question and the answer in full. Do not copy them into public text (spec, pull request, commit).')}\n${askedRows(list)}`
 const resultText = (ids: readonly string[]) => t(`${ids.join(' · ')}의 답은 사용자가 직접 쓴 말이라 공개 명세에는 「${TALK_SET}」이라고만 적었습니다. 그 말을 공개해도 되는 한 문장의 결과로 바꿔 주세요. 뒤의 날짜는 그대로 둡니다. 사용자의 말을 그대로 옮기지 않습니다.`, `The user answered ${ids.join(' · ')} in their own words, so the public spec only says 「${TALK_SET}」. Replace that word with one sentence that states what was decided and may be public. Keep the date after it. Do not copy the user's words.`)

@@ -9,7 +9,6 @@ import type { FeedbackLinks, FeedbackLinksQuery, FeedbackWait } from '@rw/core/c
 import { RECHECK_MS } from './agentCi.js'
 import { LIVE, lastTouched, type Stored } from './agentChats.js'
 import type { AgentChatsDeps } from './agentChatsBase.js'
-import { otherMachineChats } from './agentShare.js'
 import { madePrs, type ChatPrSource } from './chatPrs.js'
 import { endFeedbackWait, listAllFeedback, type FeedbackListItem } from './feedback.js'
 import { claimSince } from './feedbackClaims.js'
@@ -117,14 +116,14 @@ export abstract class FeedbackWaitChats extends PrClashChats {
     const fb = this.deps.feedback
     if (!fb) return { links: [] }
     const all = listAllFeedback(fb.dir)
-    const chats = [...this.chats.values(), ...otherMachineChats(this.shareDir).map((f) => f.row).filter((r) => !this.chats.has(r.id))]
+    const chats = [...this.chats.values(), ...this.elsewhere().map((f) => f.row)]
     if ('key' in q) return { links: feedbackLinks(chats, all.filter((e) => e.key === q.key)) }
     return { links: feedbackLinks(chats, all).filter((l) => l.chat === q.chat).sort((a, b) => b.key.localeCompare(a.key)) }
   }
 
   /** 이 대화가 낸 PR과, 사용자와 에이전트의 말 (chatPrs.ts). 긴 대화에서 잘린 앞줄도 든다. 다른 컴퓨터의 대화는 올린 줄에 있는 PR만 안다 */
   async prSource(id: string): Promise<ChatPrSource> {
-    const c = this.chats.get(id), chat = this.getAny(id), older = c ? await this.olderItems(id).catch(() => []) : []
+    const c = this.chats.get(id), chat = this.getAny(id), older = await this.olderItems(id).catch(() => [])
     return { made: madePrs(c ?? chat), texts: [...older, ...chat.items].flatMap((i) => (i.kind === 'user' || i.kind === 'text' ? [i.text] : [])), elsewhere: !!chat.scope.app }
   }
 

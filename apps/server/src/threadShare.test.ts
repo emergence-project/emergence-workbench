@@ -8,6 +8,8 @@ describe('계산 스레드 수의 처음 값 (12/23)', () => {
     expect(threadEnv(8, 18, {})).toEqual({ OMP_NUM_THREADS: '2', VECLIB_MAXIMUM_THREADS: '2', RW_TEST_SHARE: '2' })
     expect(threadEnv(2, 18, {}).OMP_NUM_THREADS).toBe('9')
     expect(threadEnv(8, 4, {}).OMP_NUM_THREADS).toBe('1')
+    // 고른 수가 코어보다 많아도 0이 되지 않는다 (상한이 코어의 1.5배, 1/1)
+    expect(threadEnv(16, 12, {})).toEqual({ OMP_NUM_THREADS: '1', VECLIB_MAXIMUM_THREADS: '1', RW_TEST_SHARE: '1' })
   })
 
   it('자동이면 새 대화를 시작할 때 비어 있다고 본 코어 2개다. 늘 도는 셋이 나눠 그보다 적으면 그만큼 (12/26)', () => {

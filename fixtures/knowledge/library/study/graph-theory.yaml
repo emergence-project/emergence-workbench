@@ -63,6 +63,9 @@ chapters:
         done: true
       - text: Lecture notes, week 3
         url: https://example.org/graph-theory/week3
+      - text: coloring-slides.html
+        url: "#/library/study/graph-theory/file/2026-12-20-coloring-slides"
+        done: true
       - text: 색 바꾸기 횟수 그림.svg
         url: "#/r/sample-research/outputs/2026-12-01-color-swaps"
         done: true

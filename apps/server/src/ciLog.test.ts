@@ -76,6 +76,14 @@ describe('failedFirst: 이름이 있는 실패', () => {
     expect(out.length - head(out).length).toBeLessThan(2_100)
   })
 
+  it('코드 조각 뒤에 적힌 원래 오류(Caused by)도 싣고, 다음 실패의 것은 섞지 않는다', () => {
+    const code = Array.from({ length: 12 }, (_, i) => server(`     ${i}| code`))
+    const out = failedFirst([...noise(300), server(' FAIL  src/a.test.ts > a'), server('Error: 찍지 못함'), ...code, server(''), server('Caused by: Error: timeout after 20s'), server('⎯⎯⎯⎯[1/2]⎯'),
+      server(' FAIL  src/b.test.ts > b'), server('Error: 다른 것'), server('⎯⎯⎯⎯[2/2]⎯'), ...noise(50)].join('\n'))
+    expect(head(out)).toContain('  Caused by: Error: timeout after 20s\napps/server: FAIL src/b.test.ts > b\n  Error: 다른 것')
+    expect(head(out)).not.toContain('11| code')
+  })
+
   it('색 글자가 든 줄도 알아보고, 끝의 요약이 없으면 × 줄의 이름을 싣는다', () => {
     const out = failedFirst([...noise(200), server('     \u001b[31m×\u001b[39m first\u001b[32m 4ms\u001b[39m'), ...noise(100), server('   × second 1.5s'), ...noise(100)].join('\n'))
     expect(out.startsWith('Failures (2):\napps/server: × first\napps/server: × second\n')).toBe(true)

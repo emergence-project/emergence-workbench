@@ -20,10 +20,16 @@ export abstract class PrClashChats extends SharedChats {
   /** 지금 열린 PR들. 읽지 못했으면 undefined (agentTake.ts TakeChats가 채운다) */
   protected async openPrList(): Promise<OpenPr[] | undefined> { return undefined }
 
+  /**
+   * PR의 알림으로 지금 깨우지 않을 대화: 사용자가 멈췄거나, 「모두 멈추기」로 끝난 실행이 연 것이거나, 클라우드로 올리려고 정리하는 중이다(그때는 send가 받지 않는다, agentLift.ts).
+   * 전했다고 적기 전에 본다: 사용자가 다시 말하거나 정리가 끝나면 다음 돌보기가 알린다
+   */
+  protected letBe(c: Stored): boolean { return this.stoppedByUser(c.id) || !!c.entrust?.over || c.cloud?.state === 'tidy' }
+
   /** PR이 main과 부딪혔다: 같은 검사 줄에는 한 번만, main을 받아 풀라고 그 대화에 보낸다 */
   protected conflictNote(c: Stored, checks: { name: string; link?: string }[]): void {
     const sig = `conflict:${checks.map((x) => x.link ?? x.name).join('|')}`
-    if (sig === c.ciSeen || this.clashKnown(c)) return
+    if (sig === c.ciSeen || this.clashKnown(c) || this.letBe(c)) return
     c.ciSeen = sig
     this.clashMark(c)
     this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `app_sync`로 main을 병합해 충돌을 풀고 커밋한 뒤, 확인하고 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Call `app_sync` to merge main, resolve and commit the conflicts, check and submit again.'), app: true })
@@ -38,7 +44,7 @@ export abstract class PrClashChats extends SharedChats {
   protected async clashCheck(c: Stored, w: Pick<AppWork, 'conflicted'>): Promise<void> {
     const pr = c.pr?.number, since = c.ciSince
     const free = () => this.chats.get(c.id) === c && c.pr?.number === pr && c.ciSince === since && !c.merged && !c.archived && !c.machine && !LIVE.has(c.state)
-      && !waitCard(c) && !pendingWait(c) && !this.held(c.id) && !this.stoppedByUser(c.id)
+      && !waitCard(c) && !pendingWait(c) && !this.held(c.id) && !this.letBe(c)
     const n = c.clashTold?.pr === pr ? c.clashTold?.n ?? 0 : 0
     if (!pr || !c.worktree || !c.branch || n >= CLASH_MAX || this.clashKnown(c) || !free()) return
     if (!(await w.conflicted?.(c.worktree, c.branch)) || !free()) return

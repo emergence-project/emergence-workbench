@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import type { EditTarget, SuggestionSay } from '@rw/core/contract/agentEdits'
 import { diffBlocks, joinBlocks, keepChecked, readTarget, sectionAt, splitBlocks, writeTarget, type AgentEditStore, type Hunk, type TargetIo } from './agentEdits.js'
-import { fillBlank, headOf, placeOf } from './agentEditsDiff.js'
+import { fillBlank, headOf, placeOf, placesOf, twinAt, type Twin } from './agentEditsDiff.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { coAuthors, isAgent, SMALL_FIX } from './fileHistory.js'
@@ -28,6 +28,8 @@ export interface Suggestion {
   before: string
   after: string
   section?: string
+  /** 같은 절에 before와 똑같은 문단이 여럿일 때 몇째인가 (1/2) */
+  twin?: Twin
   reason?: string
   by?: string
   at: string
@@ -131,21 +133,35 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
  * 에이전트가 쓰려는 글(next)에서 사람 문단을 바꾸는 곳은 빼고(지금 글 그대로), 그 곳들을 제안으로 돌려준다.
  * 새 문단(기준판 쪽이 빈 곳)과 에이전트 문단은 그대로 쓴다. hold에 새 문단의 글이 있으면 그 문단도, hold = null이면 바뀐 곳을 모두 제안으로 둔다 (명세 136 5)
  */
-export function holdHumanEdits(text: string, next: string, hold: Set<string> | null): { applied: string; held: { before: string; after: string; section?: string }[] } {
+export function holdHumanEdits(text: string, next: string, hold: Set<string> | null): { applied: string; held: { before: string; after: string; section?: string; twin?: Twin }[] } {
   // 본문이 빈 노트를 채우는 글: 붙일 문단이 없으므로 before가 빈 제안으로 둔다. 승인하면 takeInto가 빈 본문에 넣는다 (12/28)
   const head = headOf(text)
   if (!hold && next.startsWith(head) && !text.slice(head.length).trim()) { const after = next.slice(head.length).trim(); return { applied: text, held: after ? [{ before: '', after }] : [] } }
   const base = splitBlocks(text), cur = splitBlocks(next)
   const isHeld = (h: Hunk) => !hold || (h.b0 === h.b1 ? cur.slice(h.c0, h.c1) : base.slice(h.b0, h.b1)).some((b) => hold.has(b.trim()))
   const held = anchored(diffBlocks(base, cur).filter(isHeld), base, cur)
-  if (!held.length) return { applied: next, held: [] }
+  if (!held.length) return { applied: hold ? next : text, held: [] }
   const out = [...cur]
-  // 뒤에서부터 지금 글로 되돌려 앞 자리가 밀리지 않게
-  for (const h of [...held].sort((a, b) => b.c0 - a.c0)) out.splice(h.c0, h.c1 - h.c0, ...base.slice(h.b0, h.b1))
+  // 뒤에서부터 지금 글로 되돌려 앞 자리가 밀리지 않게. held는 글의 차례다: 지운 문단이 이어지면 c0가 같아, c0로 줄 세우면 차례가 뒤집히거나 글이 사라진다 (1/2)
+  for (const h of [...held].reverse()) out.splice(h.c0, h.c1 - h.c0, ...base.slice(h.b0, h.b1))
   return {
-    applied: joinBlocks(out),
-    held: held.map((h) => { const section = sectionAt(base.slice(0, h.b0).join('')); return { before: joinBlocks(base.slice(h.b0, h.b1)).trim(), after: joinBlocks(cur.slice(h.c0, h.c1)).trim(), ...(section && { section }) } }),
+    // 모두 제안이면 지금 글 그대로: 문단 끝의 빈칸은 견줄 때 보지 않으므로, 되돌려 맞춘 글에는 그 빈칸이 남는다 (1/2)
+    applied: hold ? joinBlocks(out) : text,
+    held: held.map((h) => {
+      const front = base.slice(0, h.b0).join(''), section = sectionAt(front), raw = joinBlocks(base.slice(h.b0, h.b1)), before = raw.trim()
+      const twin = twinAt(text, before, section, front.length + raw.length - raw.trimStart().length)
+      return { before, after: joinBlocks(cur.slice(h.c0, h.c1)).trim(), ...(section && { section }), ...(twin && { twin }) }
+    }),
   }
+}
+
+/** 두 제안이 같은 문단의 것인가. 똑같은 문단이 여럿이면 몇째인지까지 같아야 한다 (차례를 적기 전의 제안은 글만 본다) */
+export const samePlace = (a: Pick<Suggestion, 'before' | 'twin'>, b: Pick<Suggestion, 'before' | 'twin'>): boolean =>
+  a.before === b.before && (!a.twin || !b.twin || a.twin.nth === b.twin.nth)
+/** 새 제안마다 id를 이어받을 앞의 제안. 하나는 한 번만 준다: 똑같은 문단 둘의 제안이 한 id를 받지 않게 */
+export function heirs(was: readonly Suggestion[]): (h: Pick<Suggestion, 'before' | 'twin'>) => Suggestion | undefined {
+  const left = [...was]
+  return (h) => { const i = left.findIndex((x) => samePlace(x, h)); return i < 0 ? undefined : left.splice(i, 1)[0] }
 }
 
 type Span = Pick<Hunk, 'b0' | 'b1' | 'c0' | 'c1'>
@@ -177,14 +193,32 @@ export const addsOnly = (s: Pick<Suggestion, 'before' | 'after'>): boolean =>
  * 새 제안(next)이 앞의 제안(was)을 갈음하는가. 같은 문단에 다시 온 제안은 갈음한다. 다만 어느 한쪽이 새 문단만 넣는 제안이면 서로 다른 글이므로,
  * 같은 대화가 보냈거나 글까지 같을 때만 갈음한다 (12/27 사용자 결정: 다른 대화의 새 문단은 둘 다 남긴다). 대화를 모르면(앱 밖 에이전트) 남기는 쪽
  */
-export const replaces = (next: Pick<Suggestion, 'before' | 'after'> & { chat?: string | undefined }, was: Pick<Suggestion, 'before' | 'after' | 'chat'>): boolean =>
-  next.before === was.before && ((!addsOnly(next) && !addsOnly(was)) || (!!next.chat && next.chat === was.chat) || next.after === was.after)
+export const replaces = (next: Pick<Suggestion, 'before' | 'after' | 'twin'> & { chat?: string | undefined }, was: Pick<Suggestion, 'before' | 'after' | 'chat' | 'twin'>): boolean =>
+  samePlace(next, was) && ((!addsOnly(next) && !addsOnly(was)) || (!!next.chat && next.chat === was.chat) || next.after === was.after)
+
+/**
+ * done을 승인해 글이 text에서 next가 됐다: 남은 제안이 가리키는 문단이 똑같은 문단들 가운데 몇째인지 다시 적는다.
+ * 하나를 지우면 남은 것의 수와 차례가 바뀌고, 승인해 넣은 글이 다른 문단과 똑같아질 수도 있다
+ */
+function followTwins(all: readonly Suggestion[], done: Suggestion, text: string, next: string): Suggestion[] {
+  const info = isInfo(done.before), at = info ? 0 : placeOf(text, done.before, done.section, done.twin), end = info ? 0 : at + done.before.length
+  if (at < 0) return [...all]
+  return all.map((s) => {
+    if (s.key !== done.key || s.id === done.id || s.add || !s.before || isInfo(s.before)) return s
+    const was = placeOf(text, s.before, s.section, s.twin)
+    if (was < 0 || (was !== at && was < end && was + s.before.length > at)) return s
+    const now = was < end ? was : was + next.length - text.length
+    if (!placesOf(next, s.before, s.section).includes(now)) return s
+    const { twin: _, ...rest } = s, twin = twinAt(next, s.before, s.section, now)
+    return { ...rest, ...(twin && { twin }) }
+  })
+}
 
 /** 제안을 받는다: 지금 글에서 before를 꼭 한 곳 찾아 after로 바꾼 글. 못 찾으면(그사이 고침) null */
-export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after' | 'section'>): string | null {
+export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after' | 'section' | 'twin'>): string | null {
   if (isInfo(s.before)) return takeInfo(text, s)
   if (!s.before) return s.after ? fillBlank(text, s.after) : null // 그사이 본문이 생겼으면 null
-  const at = placeOf(text, s.before, s.section)
+  const at = placeOf(text, s.before, s.section, s.twin)
   if (at < 0) return null
   if (s.after) return text.slice(0, at) + s.after + text.slice(at + s.before.length)
   // 지우는 제안: 뒤따르는 빈 줄도 함께
@@ -220,7 +254,7 @@ export function decideSuggestion(io: TargetIo, store: AgentEditStore, id: string
     if (next === null) throw new WorkbenchError(409, t('그사이 그 문단이 바뀌어 승인하지 못했습니다. 거절하고 다시 고쳐 달라고 해 주세요', 'Not approved: that paragraph changed in the meantime. Reject it and ask again'))
     hash = writeTarget(io, s.target, next, st.hash)
     if (st.checked) hash = keepChecked(io, s.target, hash)
-    follow = (all) => followTaken(relocate(all, key, st.text), done, put.after, next)
+    follow = (all) => followTwins(followTaken(relocate(all, key, st.text), done, put.after, next), done, st.text, next)
   }
   store.update((d) => { d.suggestions = follow(d.suggestions ?? []).filter((x) => x.id !== id) })
   return { suggestion: s, ...(hash && { hash }) }

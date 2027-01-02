@@ -57,6 +57,8 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
       'apps/server/src/specMerge.ts', 'apps/server/src/specMerge.test.ts', 'apps/server/src/reviewerModel.ts', 'apps/server/src/reviewerModel.test.ts',
       // 사용자가 허락한 PR만 닫는 코드 (12/27): 허락한 번호와 커밋을 견주는 곳이 느슨해지면 묻지 않은 PR이 닫힌다
       'apps/server/src/prClose.ts', 'apps/server/src/prClose.test.ts',
+      // 사용자가 카드에서 본 글만 PR에 올리는 코드 (1/2): 느슨해지면 묻지 않은 글이 공개된다
+      'apps/server/src/prComment.ts', 'apps/server/src/prComment.test.ts', 'packages/core/src/pr-comment-card.ts',
       // 앱 문서에서 고치고 승인한 글을 PR로 만들어 저절로 합치고 되돌리는 코드 (명세 133 PR 5): 넣지 않으면 그것을 고친 PR이 저절로 합쳐진다
       'apps/server/src/appDocsWrite.ts', 'apps/server/src/appDocsJob.ts', 'apps/server/src/appDocsWrite.test.ts', 'apps/server/src/appDocsWrite.stuck.test.ts', 'apps/server/src/appDocsWrite.fixture.ts', 'apps/server/src/appDocsApproval.ts', 'apps/server/src/approvedText.mjs', 'apps/server/src/approvedText.d.mts', 'apps/server/src/appDocsApproval.test.ts', 'apps/server/src/appDocsCheck.ts', 'apps/server/src/appDocsCheck.test.ts', 'apps/server/src/routes/appDocs.ts', 'packages/core/src/doc-edit.ts',
       // 사용자의 「확인함」을 적고 명세를 완료로 만드는 코드 (명세 133 PR 2c)
@@ -71,7 +73,7 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
       // 켜는 스위치와, 격리 안의 명령이 앱에 일을 시키지 못하게 하는 열쇠 (appBox.ts 머리: 둘은 함께여야 벽이다). service.sh의 box가 스위치를 켜고 끈다
       'apps/server/src/appBox.ts', 'apps/server/src/appKey.ts', 'scripts/service.sh',
       // 폰의 잠김 화면 · 지문 · 폰마다의 열쇠 (명세 187): 열쇠 없이 부르는 길이라, 느슨해지면 격리 안의 명령이 앱을 연다
-      'apps/server/src/phoneUnlock.ts', 'apps/server/src/phoneKeys.ts', 'apps/server/src/phoneLockPage.ts', 'apps/server/src/phoneUnlock.test.ts',
+      'apps/server/src/phoneUnlock.ts', 'apps/server/src/routes/phoneServer.ts', 'apps/server/src/phoneKeys.ts', 'apps/server/src/phoneLockPage.ts', 'apps/server/src/phoneUnlock.test.ts',
       // 이 컴퓨터가 격리를 띄울 수 있나 (sandboxReady): 아니라고 답하면 벽 없이 돈다
       'apps/server/src/agentIsolation.ts',
       // 닫는 뿌리(wallRoots)와 열어 줄 폴더 · 로그인 파일 · 사이트. 더하는 것은 사용자만: 화면(라우트)과 에이전트가 청하는 카드

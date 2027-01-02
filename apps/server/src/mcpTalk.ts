@@ -10,7 +10,7 @@ import { SCREEN_PAGES_MAX, ScreenAskBody, ScreenPageAsk, ScreenQuizAsk, ScreenSh
 import { TASK_CARD_ASKS_MAX, TaskAsked, TaskCardAsk, TaskDraft } from '@rw/core/contract/taskCard'
 import { CanonAsked, CanonWhy } from '@rw/core/contract/canon'
 import { TopicAsked, TopicChange } from '@rw/core/contract/topicCard'
-import { StudyAskBody, StudyAsked, StudyDraft, StudyDraftChapter } from '@rw/core/contract/studyCard'
+import { StudyAskBody, StudyAsked, StudyDraft, StudyDraftChapter, StudyNoteAskBody, StudyNoteAsked } from '@rw/core/contract/studyCard'
 import type { Text } from './mcp.js'
 import { PICK_INPUT } from './openPick.js'
 
@@ -259,12 +259,35 @@ function registerStudyTool(server: McpServer, post: (url: string, payload: unkno
   })
 }
 
+/** 사용자가 지식에 넣자고 한 개념의 노트를 공부 안에 마련한다 (명세 175 PR 4, agentStudyCard.ts). 지식에는 쓰지 않는다 */
+function registerStudyNoteTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  const f = StudyNoteAskBody.shape
+  server.registerTool('study_note_ready', {
+    title: 'Ready a study note for Knowledge',
+    description: 'When the user asks to put a concept they studied into the knowledge library: get a study note for that one concept ready for them to read. It opens the study note of that concept, or a copy when Knowledge already has the concept, or creates an empty one in the chapter. Nothing enters Knowledge: the user reads the note beside this conversation, asks for changes, and puts it in with the button under the note. Use it only when the user asks, one call per concept. Then fill or improve the note with concept_edit (baseHash = the returned hash): write only that concept, from what the user wrote in their study notes, and leave those notes as they are. Afterwards say in one or two lines what you wrote and what you were unsure of, and end your turn.',
+    inputSchema: {
+      topic: f.topic.describe('Topic id, from study_chapter'),
+      chapter: f.chapter.describe('Number of the chapter it belongs to, from study_chapter. Needed when no chapter lists the concept yet'),
+      title: f.title.describe('Name of the concept: the title of its concept note'),
+      why: f.why.describe('One sentence the user sees with the link to the note: which note it comes from. In the language of the conversation'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (b) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/study-note`, b)
+    if (!r.ok) return r.error
+    const a = StudyNoteAsked.parse(r.body)
+    const what = a.made === 'copy' ? `Knowledge already has "${a.title}", so this is a study copy with the same text: add to it, and the user will see what changes` : a.made === 'note' ? 'the study note already had text: read it first with concept_read' : 'a new, empty study note'
+    return text(`Study note ${a.id} (hash ${a.hash}) is ready: ${what}. Edit it with concept_edit. The link to it is in the conversation. Only the user puts it in Knowledge.`)
+  })
+}
+
 export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean, commits = false, library = false): void {
   if (commits) registerCommitTool(server, post, chat)
   // 라이브러리 대화가 부르면 서버가 늘 거절하는 카드 둘 (agentConfirmCard.ts · agentInfoCard.ts)
   if (!library) { registerConfirmTool(server, post, chat); registerInfoTool(server, post, chat) }
   registerScreenTool(server, post, chat)
   registerStudyTool(server, post, chat)
+  if (library) registerStudyNoteTool(server, post, chat)
   const base = `/api/agent-chats/${encodeURIComponent(chat)}`
   const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   server.registerTool('chat_message', {
@@ -287,6 +310,7 @@ export function registerTalkTools(server: McpServer, post: (url: string, payload
       task: z.string().max(20000).optional().describe('What to do: the user\'s own words, then the context it needs. With taskId: only what you add to the task file; omit it when there is nothing to add'),
       taskId: z.string().optional().describe('Id of an existing task to hand over (task_list)'),
       work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
+      record: z.object({ target: z.string(), id: z.string() }).optional().describe('Only when the app gave you the user\'s answer to a record in this turn: that record. The new conversation answers under it and gets what the user writes there later'),
       ...PICK_INPUT,
     },
     annotations,

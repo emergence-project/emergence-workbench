@@ -1,9 +1,9 @@
 /**
  * 앱 저장소의 다른 PR에 하는 MCP 도구 (앱 고치기 대화 · 중앙 대화).
- * pr_close: 허락은 판정이 카드로 묻고(agentPolicy.ts), 닫기는 서버가 한다(prClose.ts). doc_pr_retry: 앱 문서의 막힌 PR을 다시 시도한다(부르는 대화는 agentChatsAppPr.ts docRetry가 확인하고, appDocsWrite.ts retryPr가 한다)
+ * pr_close · pr_comment: 허락은 판정이 카드로 묻고(agentPolicy.ts), 닫기와 올리기는 서버가 한다(prClose.ts · prComment.ts). doc_pr_retry: 앱 문서의 막힌 PR을 다시 시도한다(부르는 대화는 agentChatsAppPr.ts docRetry가 확인하고, appDocsWrite.ts retryPr가 한다)
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { PrCloseBody, PrClosed } from '@rw/core/contract/agentChats'
+import { PrCloseBody, PrClosed, PrCommentBody, PrCommented } from '@rw/core/contract/agentChats'
 import { AppDocRetried, AppDocRetry } from '@rw/core/contract/appDocs'
 import type { Text } from './mcp.js'
 
@@ -25,6 +25,20 @@ export function registerPrClose(server: McpServer, post: (url: string, payload: 
     if (!r.ok) return r.error
     const b = PrClosed.parse(r.body)
     return { content: [{ type: 'text', text: `Closed pull request #${b.number} (${b.title}). Its branch is kept.` }] }
+  })
+  server.registerTool('pr_comment', {
+    title: 'Comment on a pull request',
+    description: 'Post one comment on a pull request of the app repository, when the user asks you to answer or discuss there. Read the comments first with github_read (pr-comments). Every call opens a permission card that only the user answers; it shows the pull request and the whole text, and exactly that text is posted once under the user\'s GitHub account. The repository can be public: do not name real research projects, people or anything private. Refused when the text has a key, token, email address, a path of this computer or invisible characters. GitHub notifies an @name, so put roles and code in backticks. It cannot edit or delete a comment, answer a review thread or approve.',
+    inputSchema: {
+      number: PrCommentBody.shape.number.describe('Pull request number'),
+      body: PrCommentBody.shape.body.describe('The whole comment in GitHub Markdown, at most 10000 characters'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+  }, async (a) => {
+    const r = await post(chat ? `/api/agent-chats/${encodeURIComponent(chat)}/pr-comment` : '/api/agent-central/pr-comment', a)
+    if (!r.ok) return r.error
+    const b = PrCommented.parse(r.body)
+    return { content: [{ type: 'text', text: `Posted the comment on pull request #${b.number}: ${b.url}` }] }
   })
   server.registerTool('doc_pr_retry', {
     title: 'Retry a blocked app document pull request',

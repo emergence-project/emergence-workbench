@@ -38,6 +38,9 @@ export function talkPrompt(p: TalkPost): string {
 }
 const openPrompt = (main: Stored, task: string) => `[Work handed over by the project's main conversation ${main.id} "${main.title}"] ${NOT_USER} Do the work here. When it is done, send the result to ${main.id} with chat_message (kind: tell), result first. You cannot open conversations yourself.\n\n${task}`
 
+/** 기록을 넘겨받은 대화에 덧붙이는 글 */
+const RECORD_HELD = 'This conversation now holds the record this work came from. The app copies your last message of each turn under that record as the answer, so write the conclusion first, in a few lines. Do not answer that record with record_answer.'
+
 /** 주 대화가 하위 대화에 넘길 작업 (taskStart.ts kidTask). shown = 말풍선에 더 보일 글, held = 연 대화를 맡은 대화로 적는다 */
 export interface KidTask { title: string; shown?: string; prompt: string; held(chat: string, agent: string): void }
 
@@ -166,23 +169,32 @@ export abstract class TalkChats extends AskedChats {
    * 주 대화의 chat_open: 그 대화의 프로젝트에 하위 대화를 연다. 하위 대화는 열지 못한다 (세 층이 생기지 않게).
    * taskId면 있는 작업을 넘긴다 (12/26): 연 대화가 그 작업을 맡고, 목표 · 완료 조건 · 계획 · 참고 자료는 작업 파일에서 읽는다.
    * agent · model · effort는 길(routes/agentCentral.ts)이 openPick으로 확인한 값이다 (12/28)
+   * record면 이 차례에 답을 받은 기록을 넘긴다 (2027-01-01): 연 대화가 그 기록의 대화가 되어 답을 적고, 주 대화의 글은 기록에 옮기지 않는다.
+   * late = 사용자가 차례 카드에서 더 허락해 앱이 다시 여는 때: 주 대화의 그 차례는 이미 끝났다
    */
-  openByMain(id: string, b: KidOpenBody): KidOpened {
+  openByMain(id: string, b: KidOpenBody, late = false): KidOpened {
     const c = this.talker(id), l = this.ledgerOf()
     if (!c.main) throw new WorkbenchError(403, t('프로젝트의 주 대화만 대화를 엽니다', 'Only the main conversation of a project opens conversations'))
     // 넘기지 못할 작업이면 예산을 쓰기 전에 거절한다
     const task = b.taskId ? this.kidTask?.(c.rid, b.taskId) : undefined
     if (b.taskId && !task) throw new WorkbenchError(409, t('이 앱에서는 작업을 넘길 수 없습니다', 'Tasks cannot be handed over in this app'))
+    const rec = b.record, isIt = (a: { rid: string; target: string; id: string }) => a.rid === c.rid && a.target === rec?.target && a.id === rec.id
+    if (rec && (!late && !c.originAsks?.some(isIt) || this.recordChat(c.rid, rec.target, rec.id))) throw new WorkbenchError(409, t('이 차례에 답을 받은 기록만 넘깁니다', 'record: only a record whose answer you received in this turn, and that no conversation holds, can be handed over'))
     if (b.work) this.checkWork(c, b.work)
     const title = b.title ?? task?.title ?? '', words = b.task ?? '', pick = pickOf(b)
     const root = l.root(c.id)
-    if (!l.reserve(root, 1)) { this.limited(c, root, { from: c.id, title, text: words, ...(b.taskId && { taskId: b.taskId }), ...(b.work && { work: b.work }), ...pick }); return { result: 'limit', title } }
+    if (!l.reserve(root, 1)) { this.limited(c, root, { from: c.id, title, text: words, ...(b.taskId && { taskId: b.taskId }), ...(b.work && { work: b.work }), ...(rec && { record: rec }), ...pick }); return { result: 'limit', title } }
     const prompt = task ? [task.prompt, ...(words ? [`The main conversation adds:\n\n${words}`] : [])].join('\n\n') : words
     let made: Chat
-    try { made = this.create({ rid: c.rid, text: [words, task?.shown].filter(Boolean).join('\n\n') || title, title, scope: { kind: 'project' }, write: 'notes', ...pick }, { openedBy: { kind: 'chat', id: c.id, title: c.title } }, openPrompt(c, prompt)) } catch (e) { l.refund(root, 1); throw e }
+    try { made = this.create({ rid: c.rid, text: [words, task?.shown].filter(Boolean).join('\n\n') || title, title, scope: { kind: 'project' }, write: 'notes', ...pick }, { openedBy: { kind: 'chat', id: c.id, title: c.title }, ...(rec && { record: rec }) }, openPrompt(c, rec ? `${prompt}\n\n${RECORD_HELD}` : prompt)) } catch (e) { l.refund(root, 1); throw e }
     task?.held(made.id, made.agent)
     const kid = this.must(made.id), first = kid.items.find((it): it is UserItem => it.kind === 'user')
     if (first) { first.relayed = true; first.from = { id: c.id, title: c.title, what: 'open' }; delete first.point }
+    if (rec) {
+      kid.recordTurn = true // 첫 차례의 마지막 글이 기록의 답이 된다
+      const left = c.originAsks?.filter((a) => !isIt(a))
+      if (left?.length) c.originAsks = left; else delete c.originAsks
+    }
     l.join(kid.id, root)
     l.save()
     this.touch(kid)
@@ -231,7 +243,7 @@ export abstract class TalkChats extends AskedChats {
       const from = this.chats.get(x.from)
       if (!from || this.gone(from)) continue
       // 그사이 사용자가 그 대화에 말했으면 그 대화는 제 예산을 쓴다
-      try { if (x.to) this.message(x.from, { kind: 'ask', to: x.to, text: x.text }); else this.openByMain(x.from, { title: x.title, task: x.text, ...(x.taskId && { taskId: x.taskId }), ...(x.work && { work: x.work }), ...pickOf(x) }) } catch { /* 하나가 안 되어도 나머지는 보낸다 */ }
+      try { if (x.to) this.message(x.from, { kind: 'ask', to: x.to, text: x.text }); else this.openByMain(x.from, { title: x.title, task: x.text, ...(x.taskId && { taskId: x.taskId }), ...(x.work && { work: x.work }), ...(x.record && { record: x.record }), ...pickOf(x) }, true) } catch { /* 하나가 안 되어도 나머지는 보낸다 */ }
     }
     return wireOf(c)
   }
@@ -244,7 +256,7 @@ export abstract class TalkChats extends AskedChats {
       const card = c.items.find((x): x is TurnsCard => x.kind === 'turns' && !x.answer)
       if (card) { card.answer = 'spoke'; card.answeredAt = new Date().toISOString() }
       l.save()
-    }
+    } else if (body.ask) { l.fresh(id); l.save() } // 사용자가 기록에 단 글도 사용자의 말이다
     const posts = LIVE.has(c.state) || CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage' ? [] : l.posts(id)
     if (!posts.length) return super.send(id, m, prompt)
     // 중앙이 전한 말에 「사용자가 씀」을 붙이지 않는다: 누가 한 말인지는 그 말의 머리가 밝힌다 (agentConfirmCard.ts와 같은 글)

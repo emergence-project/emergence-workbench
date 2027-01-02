@@ -24,7 +24,7 @@ code:
 ---
 <!-- ko -->
 - 「기본정보」는 종류, 상태와 다시 열 조건, 요약, 파일 이름, 「쓴 이」, 「고친 때」입니다. 종류는 노트와 그 형식(Markdown, LaTeX)입니다.
-  - Markdown 노트의 상태는 진행 상태 뒤에 확인함 · 확인 전과 잠김을 보입니다. 개념노트와 같은 칸입니다(12/13). 연필을 켜면 확인을 고르고 잠급니다.
+  - Markdown 노트의 상태는 진행 상태 뒤에 확인함 · 확인 전과 잠김을 보입니다. 개념노트와 같은 칸입니다(12/13). 연필을 켜면 확인을 고르고 잠급니다. 확인한 노트가 링크한 글의 본문이 확인한 날 뒤에 바뀌면 그 아래에 「기댄 글이 바뀜」과 바뀐 글의 이름을 보입니다(12/29, 명세 156). 연필을 켜고 「확인함」을 다시 누르면 확인한 날이 오늘로 바뀌고 태그가 사라집니다.
   - 요약은 여러 줄로 200자까지 씁니다. 「- 」는 목록을 만듭니다. 요약이 비어 있으면 앱이 본문의 첫 문단을 옅게 보입니다.
   - 「쓴 이」는 이 파일을 고친 모두이고, 먼저 쓴 이가 앞입니다(12/29, 명세 156). git 기록에서 읽고, 노트를 옮기기 전의 기록도 셉니다. 기록이 없으면 이 줄이 없습니다. 개념노트도 같습니다.
   - 「고친 때」는 이 파일의 마지막 커밋의 날짜와 수정한 사람입니다. 에이전트는 이름으로, 사용자는 「나」로 보입니다. 커밋하지 않은 변경사항이 있으면 「올리기 전 고침 있음」을 보입니다.
@@ -84,7 +84,7 @@ code:
 
 <!-- en -->
 - "Basic info" is the kind, the status and the reopen condition, the summary, the file name, "Written by" and "Last changed". The kind is note and its format (Markdown, LaTeX).
-  - For a Markdown note, the status shows Reviewed or Not reviewed, and Locked, after the progress status. These are the same fields as concept notes (12/13). With the pencil on, the user chooses the review status and locks the note.
+  - For a Markdown note, the status shows Reviewed or Not reviewed, and Locked, after the progress status. These are the same fields as concept notes (12/13). With the pencil on, the user chooses the review status and locks the note. If the body of a text that a reviewed note links to changed after the review day, "Source changed" and the names of the changed texts show below (12/29, spec 156). Clicking "Reviewed" again with the pencil on sets the review day to today and removes the tag.
   - The summary has several lines and up to 200 characters. "- " makes a list. If the summary is empty, the app shows the first paragraph of the body in faint text.
   - "Written by" is everyone who edited this file, first writer first (12/29, spec 156). The app reads it from the git history, including the history before the note was moved. Without a history the line does not show. Concept notes have it too.
   - "Last changed" is the date and the person of the last commit of this file. An agent shows by its name, and the user shows as "Me". If there are changes that are not committed, it shows "Changes not yet committed".

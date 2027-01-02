@@ -7,6 +7,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AccountSync, adopt, excludeBig, HOME_REPO, LIBRARY_REPO, PAPERS_REPO, repoNameOf } from './accountSync.js'
+import { SharedChats } from './agentShare.js'
 import { BIG_FILE } from './personalRepo.js'
 import { backupWorkbenches } from './backup.js'
 import { createProjectFolder } from './clone.js'
@@ -85,18 +86,25 @@ async function computer(name: string, login = 'friend') {
   const account = new GithubAccount(configDir, memorySecretStore(), fakeGitHub(login), () => undefined, async () => undefined)
   await account.start()
   await account.settled()
-  const backupDir = path.join(configDir, 'backup')
+  const backupDir = path.join(configDir, 'backup'), chatDir = path.join(configDir, 'agent-chats')
+  fs.mkdirSync(chatDir, { recursive: true })
+  // 에이전트 대화 (routes/backup.ts처럼 백업과 함께 올린다). 부를 때 폴더에서 읽는다
+  const chats = () => {
+    const c = new SharedChats({ dir: chatDir, runner: async function* () { /* 돌리지 않는다 */ }, limit: 1, readable: () => [], extraDirs: () => [], notify: () => {}, project: (id) => ({ repo: id, title: id }) })
+    c.shareDir = backupDir
+    return c
+  }
   const runBackup = async () => {
     const list = registry.list()
     const projects = await Promise.all(list.map(async (r) => ({ id: r.id, title: r.title, remote: await remoteOf(r.path), folder: path.basename(r.path), tags: r.tags, state: r.state, ...registry.sharedProfile(r.id) })))
-    const r = await backupWorkbenches({ dir: backupDir, remote: registry.personalRepo!, targets: list.map((x) => ({ id: x.id, path: x.path })), settings: path.join(configDir, 'config.yaml'), projects, machine: name })
+    const r = await backupWorkbenches({ dir: backupDir, remote: registry.personalRepo!, targets: list.map((x) => ({ id: x.id, path: x.path })), settings: path.join(configDir, 'config.yaml'), projects, machine: name, chats: await chats().upload() })
     if (r.error) throw new Error(r.error)
     if (r.settingsPulled) registry.reload()
   }
   const base = path.join(home, 'Documents', 'EmergenceWorkbench')
   const registered: string[] = []
   const sync = new AccountSync({ home, account, registry, configDir, backupDir, runBackup, cloneParent: () => base, libraryTemplate: TEMPLATE, remoteOf, machine: name, registered: (id) => registered.push(id) })
-  return { home, base, registry, account, sync, registered, library: registry.libraryPath!, papers: registry.pdfFolders[0]! }
+  return { home, base, registry, account, sync, registered, chatDir, chats, library: registry.libraryPath!, papers: registry.pdfFolders[0]! }
 }
 
 const read = (f: string) => fs.readFileSync(f, 'utf8')
@@ -183,6 +191,22 @@ describe('AccountSync', () => {
     await b.sync.run()
     expect(b.registry.list()).toHaveLength(0)
     expect(pa.id).toBeTruthy()
+  }, 60_000)
+
+  it('shows the conversations of the old computer in the archive of a new one signed in to the same account, and continues them (spec 186 C12)', async () => {
+    const old = await computer('chat-old', 'chatfriend'), at = '2027-01-01T00:00:00.000Z'
+    fs.writeFileSync(path.join(old.chatDir, 'c1.json'), JSON.stringify({ id: 'c1', rid: 'p', title: '지난 대화', agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'idle', mode: 'edit', model: 'default', effort: 'medium',
+      claims: [], changed: [], todos: [], created: at, updated: at, items: [{ kind: 'user', at, text: '처음 한 말' }, { kind: 'text', at, text: '답' }] }))
+    await old.sync.run()
+    expect(old.sync.view().error).toBeNull()
+    const now = await computer('chat-new', 'chatfriend')
+    expect(now.chats().listAll()).toEqual([])
+    await now.sync.run()
+    expect(now.sync.view().error).toBeNull()
+    const chats = now.chats()
+    expect(chats.listAll()).toMatchObject([{ id: 'c1', title: '지난 대화', machine: 'chat-old', archived: true }])
+    expect(chats.getAny('c1').items).toMatchObject([{ text: '처음 한 말' }, { text: '답' }])
+    expect(chats.continueHere('c1').items.slice(0, 2)).toMatchObject([{ text: '처음 한 말' }, { text: '답' }])
   }, 60_000)
 
   it('leaves the library out when a synced folder keeps it in step (librarySync: folder, spec 91), and still pushes the papers', async () => {

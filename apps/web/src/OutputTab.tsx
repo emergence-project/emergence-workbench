@@ -14,7 +14,7 @@ import { RemakeButtons, RemakeDialog, useSlideExports } from './outputHand'
 import { MergeGallery } from './MergeGallery'
 import { OutputEditButtons, OutputEditor } from './OutputEditor'
 import { SlideTools, type SlideNow } from './SlideEditor'
-import { studyOutputUrl } from '@rw/core'
+import { studyOfPlace, studyOutputUrl } from '@rw/core'
 import { OutputToNote,putInOpenNote } from './OutputToNote'
 import { AddToStudyDialog } from './StudyAddTo'
 import { CommentBox, useViewComments } from './ViewComments'
@@ -27,17 +27,20 @@ import { Empty, EmptyBox } from './parts/Empty'
 import { PaneHead } from './parts/PageHead'
 import { HeadBar, HeadBarAt, useHeadBar } from './parts/HeadBar'
 import { Tag } from './parts/Tag'
+import { useScreenBar } from './phone/screen'
+import { usePhone } from './phoneLayout'
 
 /** focused: 지금 칸의 탭. 삭제 확인 창은 지금 칸의 탭만 그린다 (작업물 화면이 옆 칸에 있어도 두 번 뜨지 않게) */
 export function OutputTab({ rid, id, focused }: { rid: string; id: string; focused: boolean }) {
-  const q = useOutputs(rid)
-  const o = q.data?.outputs.find((x) => x.id === id)
+  const q = useOutputs(rid), book = studyOfPlace(rid)
+  const o =q.data?.outputs.find((x) => x.id === id)
   if (o) return <OutputSheet rid={rid} o={o} focused={focused} />
   return <div className="ws-doc output-tab" data-ui="작업물 탭">
     {q.error ? <OutputsReadFailed center error={q.error} onRetry={() => void q.refetch()} />
       : !q.data ? <Empty center>{t('불러오는 중…', 'Loading…')}</Empty>
         : <EmptyBox center data-ui="없는 작업물"><p>{t('이 작업물이 없습니다. 삭제했거나 이 컴퓨터에 아직 오지 않았습니다.', 'This output does not exist. It was deleted or has not reached this computer yet.')}</p>
-          <TextButton onClick={() => go({ page: 'outputs', rid })}>{t('작업물 화면으로', 'Go to Outputs')}</TextButton></EmptyBox>}
+          {book ? <TextButton onClick={() => go({ page: 'study', book })}>{t('공부 주제로', 'Go to the study topic')}</TextButton>
+            : <TextButton onClick={() => go({ page: 'outputs', rid })}>{t('작업물 화면으로', 'Go to Outputs')}</TextButton>}</EmptyBox>}
   </div>
 }
 
@@ -52,8 +55,10 @@ export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; fo
   const order = all ? outputOrder(rid, all, o.id) : [], at = order.indexOf(o.id)
   const to = (d: number) => order[(at + d + order.length) % order.length]
   const step = at >= 0 && order.length > 1 ? (d: number) => { const id = to(d); if (id) openOutputTab(rid, id) } : undefined
+  const phone = usePhone()
+  // 폰은 이름이 머리줄에 있다: 상태와 몇째인지만 옅은 한 줄로, 할 일은 모두 ⋯에 (2027-01-02 사용자 승인 시안 phone-first-top)
   return <div className="ws-doc output-tab" data-ui="작업물 탭" data-ui-item={o.name}>
-    <PaneHead ui="작업물 탭 머리줄" className={head.className}>
+    {phone && !naming ? <p className="ph-state" data-ui="작업물 상태 줄">{o.state === 'waiting' && <CardTurn tip={t('기다림: 아직 보지 않음', 'Waiting: not looked at yet')} />}{[STATE_LABEL[o.state](), step && `${at + 1}/${order.length}`].filter(Boolean).join(' · ')}</p> : <PaneHead ui="작업물 탭 머리줄" className={head.className}>
       {o.state === 'waiting' && <CardTurn tip={t('기다림: 아직 보지 않음', 'Waiting: not looked at yet')} />}
       {naming ? <OutputNameInput name={o.name} onDone={(name) => { askOutputName(rid, null); if (name && name !== o.name) void a.rename(o, name) }} /> : <b className="output-name" data-fit="name" title={o.name}>{o.name}</b>}
       {/* 거꾸로 놓은 줄이라 좁으면 상태 태그가 먼저 가려진다: 기다림은 앞의 점도 알린다 */}
@@ -71,8 +76,8 @@ export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; fo
       </>}
       <OutputCheck rid={rid} o={o} />
       <IconButton sm className="tip-end" data-ui="작업물 열기" disabled={!!o.missing} data-tip={openElsewhereLabel()} aria-label={openElsewhereLabel()} onClick={() => void a.open(o)}>{Icon.external}</IconButton>
-    </PaneHead>
-    <HeadBarAt value={head.at}><OutputView key={o.id} rid={rid} o={o} focused={focused} step={step} /></HeadBarAt>
+    </PaneHead>}
+    <HeadBarAt value={phone ? null : head.at}><OutputView key={o.id} rid={rid} o={o} focused={focused} step={step} /></HeadBarAt>
     {focused && asking?.includes(o.id) && <OutputDeleteDialog list={[o]} onDone={() => askDelete(null)} onDelete={a.remove} />}
   </div>
 }
@@ -122,8 +127,22 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
   const view = viewOf(o.ext), look = canLook(o)
   const l = useOutputLook(rid, o, { v, on: look && !e.on, focused })
   const exports = useSlideExports(rid, o, v, stampOf(o), e.stop)
-  const more = outputBarMenu(o, a, { v, top: l.items, exports, ...(o.page === 'mockup' && canEditText(o) && !v && !e.on && { onEdit: () => { c.off(); e.start() } }), onRename: () => askOutputName(rid, o.id), onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) }, onStudy: () => setToStudy(true) })
-  const bar = view !== 'pdf' || o.missing
+  const more = outputBarMenu(o, a, { v, top: l.items, exports, ...(o.page === 'mockup' && canEditText(o) && !v && !e.on && { onEdit: () => { c.off(); e.start() } }), onRename: () => askOutputName(rid, o.id), onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), ...(!studyOfPlace(rid) && { onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) } }), onStudy: () => setToStudy(true) })
+  const phone = usePhone(), zooms = look ? pillZoom(zoom, setZoom) : undefined
+  // 폰은 고치는 동안에만 막대를 둔다 (보기 · 저장과 글 도구). 읽는 동안의 일은 머리줄의 ⋯ 하나에
+  const bar = (view !== 'pdf' || o.missing) && (!phone || e.on)
+  const write = phone && !v && !e.on && (o.beamer || (canEditText(o) && o.page !== 'mockup'))
+  useScreenBar(phone ? { items: [
+    write && { label: t('수정', 'Edit'), ui: '작업물 편집', lead: Icon.pencil, onClick: () => { if (o.beamer) setRemake(true); else { c.off(); e.start() } } },
+    bar || !look || view === 'pdf' ? null : { label: c.pill.count ? t(`댓글 ${c.pill.count}`, `Ask ${c.pill.count}`) : t('댓글', 'Ask'), ui: '댓글', lead: Icon.comment, checked: c.on, desc: c.pill.tip, onClick: () => c.pill.onToggle(document.querySelector('.ph-bar') ?? document.body) },
+    ...(bar || !zooms || view === 'pdf' ? [] : [
+      { label: t('확대', 'Zoom in'), ui: '확대', lead: Icon.plus, disabled: !zooms.canIn, onClick: () => zooms.onStep(1) },
+      { label: t('축소', 'Zoom out'), ui: '축소', lead: Icon.minus, disabled: !zooms.canOut, onClick: () => zooms.onStep(-1) },
+    ]),
+    step && !e.on && { label: t('이전 작업물', 'Previous output'), lead: Icon.back, onClick: () => step(-1) },
+    step && !e.on && { label: t('다음 작업물', 'Next output'), lead: Icon.forward, onClick: () => step(1) },
+    ...more,
+  ] } : null)
   // 정보 칸의 「수정」: 앞 판을 보고 있었으면 지금 판으로 돌아와 고친다
   const wants = useWantsEdit(rid, o.id)
   useEffect(() => {
@@ -133,14 +152,14 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
     c.off(); setSeen(undefined); e.start()
   }, [wants, focused]) // eslint-disable-line react-hooks/exhaustive-deps -- 부탁이 온 때만
   return <>
-    {bar && <HeadBar comment={look && !e.on ? c.pill : undefined} more={more} moreTip={t('노트에 넣기 · 판 · 보관 · 삭제', 'Add to a note, versions, archive, delete')}
+    {bar && <HeadBar comment={look && !e.on ? c.pill : undefined} more={phone ? undefined : more} moreTip={t('노트에 넣기 · 판 · 보관 · 삭제', 'Add to a note, versions, archive, delete')}
       zoom={look && (!e.on || view === 'table') ? pillZoom(zoom, setZoom) : undefined}
       tools={e.on && editsInPlace(o) ? <SlideTools now={slide} page={o.page === 'mockup'} /> : undefined}>
       {!v && (o.beamer && !e.on ? <RemakeButtons onAsk={() => setRemake(true)} /> : canEditText(o) && (o.page !== 'mockup' || e.on) && <OutputEditButtons o={o} e={e} onStart={c.off} />)}
     </HeadBar>}
     {v !== undefined && <Banner data-ui="작업물 앞 판 알림"><span>{t(`앞 판(판 ${v})을 보고 있습니다`, `You are looking at an earlier version (v${v})`)}</span><Button sm onClick={() => { c.off(); setSeen(undefined) }}>{t('지금 판으로', 'Go to the current version')}</Button></Banner>}
     <section className="pane" data-ui="본문" ref={l.pane}>{l.bar}{e.on ? <OutputEditor merger={MergeGallery} rid={rid} o={o} e={e} zoom={zoom} onSlide={setSlide} />
-      : <OutputBody rid={rid} o={o} v={v} zoom={zoom} pick={{ on: c.on, now: c.open?.spot, kept: v ? [] : c.kept, place: c.place }} look={l.look} ask={c} more={more} />}</section>
+      : <OutputBody rid={rid} o={o} v={v} zoom={zoom} pick={{ on: c.on, now: c.open?.spot, kept: v ? [] : c.kept, place: c.place }} look={l.look} ask={c} more={phone ? undefined : more} />}</section>
     <CommentBox c={c} />
     {remake && <RemakeDialog rid={rid} o={o} onSource={canEditText(o) ? () => { c.off(); e.start() } : undefined} onClose={() => setRemake(false)} />}
     {toNote && <OutputToNote rid={rid} o={o} onClose={() => setToNote(false)} />}

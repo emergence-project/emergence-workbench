@@ -59,6 +59,8 @@ const PICKS = /^\/api\/(?:agent-chats(?:\/[^/]+\/settings)?|agent-central\/messa
 const PICK_CARD = /^\/api\/agent-chats\/[^/]+\/(?:account|cloud)-card$/
 /** 설정 제안 카드의 답 (명세 139)도 같다: 받는 서버는 기기 열쇠만 보고 사용자의 답으로 믿는다 */
 const SETTING_CARD = /^\/api\/agent-chats\/[^/]+\/setting-card$/
+/** 지침 제안 카드의 답 (명세 126)도 같다 */
+const GUIDE_CARD = /^\/api\/agent-chats\/[^/]+\/guide-card$/
 /** 중앙의 설정 제안과 그 목록 (명세 139): 중앙 대화의 도구인지는 그 대화가 도는 이 컴퓨터만 안다. 여기서 확인하고, 확인했다는 표시를 붙여 넘긴다 */
 const SETTING_ASK = /^\/api\/agent-central\/settings?$/
 const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('cloud' in b && b.cloud !== undefined) || ('start' in b && picks(b.start)))
@@ -69,7 +71,7 @@ export const isChatPath = (url: string): boolean => {
 }
 
 /** 이 컴퓨터의 대화 (routes/agentChats.ts가 알린다): 그 대화의 요청은 넘기지 않는다 */
-export interface LocalChats { has(id: string): boolean; list(rid?: string, also?: boolean): ChatRow[]; find?(q: string, stopped: () => boolean): Promise<ChatHit[]>; /** 이 컴퓨터에 남은 중앙의 하위 대화 */ kids?(): CentralKid[] }
+export interface LocalChats { has(id: string): boolean; list(rid?: string, also?: boolean): ChatRow[]; find?(q: string, stopped: () => boolean): Promise<ChatHit[]>; /** 이 컴퓨터에 남은 중앙의 하위 대화 */ kids?(): CentralKid[]; /** 이 컴퓨터의 이름으로 백업했는데 이 컴퓨터에 없는 대화의 id (agentShare.ts) */ lost?(): ReadonlySet<string> }
 const locals = new WeakMap<FastifyInstance, LocalChats>()
 export function setLocalChats(app: FastifyInstance, l: LocalChats): void { locals.set(app, l) }
 
@@ -109,16 +111,16 @@ function chatIdOf(url: string): string | null {
   return !['agents', 'models', 'extras', 'host', 'find', 'files'].includes(id) ? id : null
 }
 
-/** 서버 목록에 이 컴퓨터의 대화를 「이 맥」으로 더한다. 서버가 개인 저장소로 받은 이 컴퓨터의 대화(읽기만)는 빼서 두 번 보이지 않게 */
-export function mergeLists(server: ChatList, local: ChatRow[], me: string): ChatList {
+/** 서버 목록에 이 컴퓨터의 대화를 「이 맥」으로 더한다. 서버가 개인 저장소로 받은 이 컴퓨터의 대화(읽기만)는 빼서 두 번 보이지 않게. 이 컴퓨터에 없는 것(lost: 이름이 같은 옛 컴퓨터의 대화)은 둔다 */
+export function mergeLists(server: ChatList, local: ChatRow[], me: string, lost?: ReadonlySet<string>): ChatList {
   const mine = new Set(local.map((c) => c.id))
-  const rows = [...server.chats.filter((c) => !mine.has(c.id) && c.machine !== me), ...local.filter((c) => !c.machine).map((c) => ({ ...c, local: true }))]
+  const rows = [...server.chats.filter((c) => !mine.has(c.id) && (c.machine !== me || lost?.has(c.id))), ...local.filter((c) => !c.machine).map((c) => ({ ...c, local: true }))]
   return { ...server, chats: rows.sort((a, b) => b.updated.localeCompare(a.updated)) }
 }
 
 /** 나눠 물은 목록(part)에 이 컴퓨터의 대화를 더한다. local = 이 컴퓨터의 모든 대화. 앞 버전의 서버는 나누지 않고 모두 보내니(지문이 없다) 그때는 우리도 나누지 않는다 */
-export function mergePart(server: ChatList, local: ChatRow[], me: string, { rid, also, part }: ListAsk): ChatList {
-  const whole = part === 'live' && server.archive === undefined, merged = mergeLists(server, local, me)
+export function mergePart(server: ChatList, local: ChatRow[], me: string, { rid, also, part }: ListAsk, lost?: ReadonlySet<string>): ChatList {
+  const whole = part === 'live' && server.archive === undefined, merged = mergeLists(server, local, me, lost)
   if (part === 'archive') return { ...merged, chats: merged.chats.filter((c) => c.archived) }
   const chats = merged.chats.filter((c) => (!c.local || inList(c, rid, also)) && (whole || !c.archived))
   return whole ? { ...merged, chats } : { ...merged, chats, archive: archiveStamp(local, server.archive) }
@@ -219,6 +221,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     const asksSetting = hits(SETTING_ASK)
     if (asksSetting) centralOnly(req.headers)
     if (hits(SETTING_CARD) && !fromScreen(req)) return reply.status(403).send({ error: t('설정 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a settings card, on the card in that conversation') })
+    if (hits(GUIDE_CARD) && !fromScreen(req)) return reply.status(403).send({ error: t('지침 제안 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a guidance card, on the card in that conversation') })
     // 서버는 기기 열쇠만 보고 사용자의 것으로 믿으므로 설정을 저장하는 길은 화면의 요청만 넘긴다
     if (SETTING_SAVES.includes(`${req.method} ${route}`) && !fromScreen(req)) return reply.status(403).send({ error: t('설정은 사용자가 화면에서만 바꿉니다', 'Only the user changes settings, on the screen') })
     if ((hits(PICK_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정과 클라우드는 사용자가 화면에서만 고릅니다', 'Only you can pick the account or the cloud of a conversation, on the screen') })
@@ -241,7 +244,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
         let got: unknown
         try { got = JSON.parse(buf.toString('utf8')) } catch { got = undefined }
         const parsed = ChatListShape.safeParse(got)
-        if (parsed.success) buf = Buffer.from(JSON.stringify(ask.part ? mergePart(parsed.data, local.list(), machineName(), ask) : mergeLists(parsed.data, local.list(ask.rid, ask.also), machineName())))
+        if (parsed.success) buf = Buffer.from(JSON.stringify(ask.part ? mergePart(parsed.data, local.list(), machineName(), ask, local.lost?.()) : mergeLists(parsed.data, local.list(ask.rid, ask.also), machineName(), local.lost?.())))
       }
       // 이 컴퓨터에서 도는 중앙의 chat_list: 이 컴퓨터에 있는 하위 대화를 더한다 (12/30 피드백). 화면은 서버의 중앙을 보이므로 에이전트의 요청에만
       const kids = req.method === 'GET' && pathOnly === '/api/agent-central' && req.headers['x-rw-agent'] !== undefined && r.ok ? local?.kids?.() ?? [] : []

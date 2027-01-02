@@ -9,6 +9,7 @@ import type { AgentRunner, RunEvent } from './agentChats.js'
 import { SHARE_ROOT } from './agentShare.js'
 import { buildApp } from './app.js'
 import { sampleAppWork } from './appWorktree.js'
+import { machineName } from './backup.js'
 import { setFeedbackReview } from './feedback.js'
 import { feedbackLinks, type LinkedChat } from './feedbackLinks.js'
 
@@ -107,11 +108,18 @@ describe('연결을 묻는 길', () => {
     await idle(id)
     const file = JSON.stringify(JSON.parse((await chats.sharedFiles())[id]!))
     chats.remove(id)
-    chats.shareDir = tmp
-    const at = path.join(tmp, SHARE_ROOT, 'other-mac')
-    fs.mkdirSync(at, { recursive: true })
-    fs.writeFileSync(path.join(at, `${id}.json`), file)
-    expect(chats.linksOf({ key: KEY }).links.map((l) => [l.chat, l.role])).toEqual([[id, 'owner']])
+    fs.rmSync(path.join(tmp, 'chats', 'deleted-chats.txt')) // 여기서 지운 것이 아니라 다른 컴퓨터에만 있는 대화로
+    // 이름이 같은 옛 컴퓨터의 대화도 같다 (명세 186 PR 2)
+    for (const machine of ['other-mac', machineName()]) {
+      const share = path.join(tmp, `share-${machine}`), at = path.join(share, SHARE_ROOT, machine)
+      fs.mkdirSync(at, { recursive: true })
+      fs.writeFileSync(path.join(at, `${id}.json`), file)
+      chats.shareDir = share
+      expect(chats.linksOf({ key: KEY }).links.map((l) => [l.chat, l.role])).toEqual([[id, 'owner']])
+      // 대화의 PR은 백업에 올린 앞줄에서도 찾는다
+      fs.writeFileSync(path.join(at, `${id}.older.jsonl`), `${JSON.stringify({ n: 0, it: { kind: 'text', at: '2026-12-01T00:00:00.000Z', text: '앞부분의 #12' } })}\n`)
+      expect((await chats.prSource(id)).texts[0]).toBe('앞부분의 #12')
+    }
   })
 
   it('화면은 key와 chat 가운데 하나로 묻는다', async () => {

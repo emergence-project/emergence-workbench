@@ -50,9 +50,12 @@ export function StateTags({ row, done = true, brief }: { row: SpecRow; /** false
 }
 
 /** 글 머리줄 아래의 띠: 상태가 있는 글(명세 · 목표)만, 지금 값만 (상태와 완료 조건 n/m). 설명 글과 닫기는 두지 않는다 */
-export function StatusBand({ row }: { row: SpecRow | undefined }) {
-  if (!row?.state) return null
-  const c = row.spec?.kind === 'spec' ? row.spec.conditions : undefined
+export function StatusBand({ row, locked }: { row?: SpecRow; /** 폰: 잠긴 글의 자물쇠도 이 줄에 */ locked?: boolean }) {
+  const phone = usePhone()
+  if (!row?.state) return phone && locked ? <p className="ph-state" data-ui="상태 띠"><LockMark /><span>{t('잠긴 글', 'Locked')}</span></p> : null
+  const c = row.spec?.kind === 'spec' ? row.spec.conditions : undefined, end = row.spec?.end?.word
+  // 폰은 옅은 한 줄로: 바탕과 테두리가 있으면 머리줄이 둘로 보인다 (2027-01-02 사용자 승인 시안 phone-first-top)
+  if (phone) return <p className="ph-state" data-ui="상태 띠">{STATE[row.state].dot}<span>{[STATE[row.state].name, end && (END[end] ?? end), c?.countable && `${t('완료 조건', 'Conditions')} ${c.done}/${c.total}`].filter(Boolean).join(' · ')}</span>{locked && <LockMark />}</p>
   return <Banner className="ad-band" data-ui="상태 띠"><StateTags row={row} brief />
     {c?.countable && <><span className="sp" /><span data-ui="완료 조건">{t('완료 조건', 'Conditions')} {c.done}/{c.total}</span></>}</Banner>
 }

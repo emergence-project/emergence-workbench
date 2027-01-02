@@ -20,6 +20,19 @@ export function workFold<T extends Pick<WorkLine, 'group'>>(open: readonly T[], 
   return { shown: all ? open : first, rest: open.filter((r) => !first.includes(r)) }
 }
 
+/** 처음에 펴 보이는 답할 줄의 수. 나머지는 「답할 것 n개 더 ›」에 접는다 (2027-01-01 사용자 승인 시안) */
+export const TURN_SHOWN = 3
+/**
+ * 답을 기다리는 줄 가운데 펴 보일 것과 접을 것. all = 접은 것을 펼쳤다, keep = 허락 카드에 할 말을 적는 중인 줄: 급한 것이 새로 와도 접지 않는다(적던 글이 사라지지 않게).
+ * left = 접힌 답할 것의 수: 작업이 아니라 기다리는 대화를 세고, 펴 보인 줄에 이미 있는 대화는 뺀다
+ */
+export function turnFold<T extends Pick<WorkLine, 'key' | 'chats'>>(turn: readonly T[], { max = TURN_SHOWN, all = false, keep }: { max?: number; all?: boolean; keep?: string } = {}): { shown: readonly T[]; more: number; left: number } {
+  const first = turn.filter((l, i) => i < max || l.key === keep), rest = turn.filter((l) => !first.includes(l))
+  const waits = (ls: readonly T[]) => ls.flatMap((l) => (l.chats.length ? l.chats.filter((c) => c.state === 'turn').map((c) => c.id) : [l.key]))
+  const seen = new Set(waits(first))
+  return { shown: all ? turn : first, more: rest.length, left: new Set(waits(rest).filter((x) => !seen.has(x))).size }
+}
+
 /** 접힌 줄을 펴고 접는 단추의 글: 접혔으면 「나머지 n개 ›」처럼 숨은 것의 수, 펼쳤으면 숨은 것이 없으므로 「접기 ⌄」 (「사용자 말」을 펼친 단추와 같은 글) */
 export const restLabel = (open: boolean, hidden: string) => open ? t('접기 ⌄', 'Hide ⌄'): `${hidden} ›`
 
@@ -54,7 +67,7 @@ export function staleFoot(w: WorkBoard): string {
 }
 
 type Placed = Pick<WorkLine, 'group' | 'seat' | 'move' | 'row' | 'rank'>
-/** 차례를 서로 바꿀 수 있는 줄인가: 같은 자리(내 차례 · 멈춤 · 시작 전 · 일하는 중), 같은 순위. 순위를 넘는 것은 펼친 줄의 「순위」로 바꾼다 */
+/** 차례를 서로 바꿀 수 있는 줄인가: 같은 자리(내 차례 · 멈춤 · 시작 전 · 일하는 중), 같은 순위. 순위는 에이전트가 정한다 */
 const sameSpot = (a: Placed, b: Placed) => a.group === b.group && a.seat === b.seat && a.rank === b.rank
 /** 끌어 놓은 뒤의 차례. order = 저장된 차례의 작업 id 모두: 보이는 차례로 적으면 잠깐 내려간 일하는 작업의 차례까지 바뀐다 */
 export const movedOrder = (order: readonly string[], from: string, to: string): string[] => moveId([...order], from, to)
@@ -90,15 +103,16 @@ export function looseAttach(s: WorkSaid): Attach {
   return { kind: 'selection', ref: t('작업 현황', 'Work status'), label: t(`정리 전 · ${clip(s.text.split('\n')[0] ?? '', 60)}`, `Not sorted · ${clip(s.text.split('\n')[0] ?? '', 60)}`).slice(0, 200), text: t(`아직 작업으로 정리하지 않은 사용자 말:\n${s.text}`, `User's message that is not sorted into a work item yet:\n${s.text}`).slice(0, 4000) }
 }
 
+/** 목록의 묶음: 사용자가 볼 것(내 차례 · 멈춤) → 진행 중 → 시작 전 → 정리 전 */
+export type Part = 'watch' | 'run' | 'todo' | 'loose'
+export const partOf = (l: Pick<WorkLine, 'seat'>): Part => (l.seat === 'turn' || l.seat === 'stop' ? 'watch' : l.seat)
+
 /**
- * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「진행 중인 것은 직선으로 잇고, 진행 예정인 것은 들여쓰기로 "ㄴ"자로」 · 「"ㄴ"자는 한번만 쓰고, 예정 작업끼리는 다시 선으로」).
- * down = 다음 점으로 내려가는 직선, under = 들여 쓴 시작 전 작업, turn = 위의 시작한 작업에서 「ㄴ」자로 들어오는 첫 시작 전 작업,
- * pass = 들여 쓴 줄의 왼쪽으로 지나가는 선: 아래에 일하는 작업이 더 있다 (2027-01-01).
- * 위에 시작한 작업이 없으면 들이지 않고 점만 잇는다. more = 시작 전 작업 뒤에 접힌 나머지가 있다
+ * 줄마다 점에서 아래로 이어지는 선의 class (2027-01-01 사용자 승인 시안: 세로선은 위에서 아래로 잇고, 묶음이 바뀌는 곳에서만 작은 점으로 끊는다).
+ * down = 다음 점까지의 선, cut = 그 선이 끊는 점에서 멈춘다(이 줄 뒤에 끊는 점이 온다). bare = 점이 없는 줄(「나머지 n개 ›」): 뒤에 점이 더 없으면 선도 없다.
+ * 「ㄴ」자는 쓰지 않는다: 위 작업에 딸린 것에만 쓰기로 했고, 딸린 작업은 아직 없다
  */
-export function workSteps(shown: readonly Pick<WorkLine, 'group'>[], more: boolean): string[] {
-  const under = shown[0]?.group === 'on', last = shown.map((r) => r.group).lastIndexOf('todo'), below = last < shown.length - 1
-  return shown.map((r, i) => r.group !== 'todo'
-    ? (i < shown.length - 1 ? 'down' : '')
-    : [under && 'under', shown[i - 1]?.group === 'on' && 'turn', (i < last || more || (below && !under)) && 'down', under && below && 'pass'].filter(Boolean).join(' '))
+export function workSteps(rows: readonly { part: Part; bare?: boolean }[]): string[] {
+  const end = rows.map((r) => !r.bare).lastIndexOf(true)
+  return rows.map((r, i) => (i >= end ? '' : r.part === rows[i + 1]!.part ? 'down' : 'down cut'))
 }

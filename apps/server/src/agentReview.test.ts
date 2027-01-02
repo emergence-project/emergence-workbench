@@ -86,6 +86,29 @@ describe('Codex 검토', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
+  it('저절로 검토: 뒤에서 돌던 명령이 끝나 새 말 없이 다시 쉬어도 한 번만. 그 사이 더 고쳤으면 그것을 검토한다', async () => {
+    const ask = vi.fn(async () => '고칠 것 없음'), gates: (() => void)[] = []
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-review-'))
+    const fix = { project: 'p', file: 'workbench/notes/a/note.md', edits: [{ old: 'R(θ)', new: 'R(-θ)', reason: '부호' }] }
+    const late: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
+      yield { type: 'session', id: 's1' }
+      for (const edits of [true, false, true]) {
+        if (edits) await input.canUseTool('mcp__workbench__note_edit', fix)
+        yield { type: 'text', text: '했습니다' }
+        yield { type: 'result', ok: true }
+        await new Promise<void>((r) => { gates.push(r) })
+      }
+    }
+    const chats = new AgentChats({ dir, runner: late, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, review: 'edits' }), review: ask })
+    const c = chats.create({ rid: 'p', text: '고쳐 줘' })
+    const turn = async (n: number) => { await vi.waitFor(() => expect(gates).toHaveLength(n)); await vi.waitFor(() => expect(chats.get(c.id).items.every((i) => i.kind !== 'review' || i.text !== undefined)).toBe(true)) }
+    await turn(1); expect(ask).toHaveBeenCalledTimes(1)
+    gates[0]!(); await turn(2); expect(ask).toHaveBeenCalledTimes(1)
+    gates[1]!(); await turn(3); expect(ask).toHaveBeenCalledTimes(2)
+    gates[2]!(); chats.stopAll()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
   it('저절로 검토의 검토자는 하는 일이 검토 · 둘 다인 에이전트, 없으면 검토 카드 없이 사용자 차례로 (12/1)', async () => {
     const ask = vi.fn(async () => '고칠 것 없음')
     const gemini: AgentRunner = async function* (): AsyncIterable<RunEvent> { yield { type: 'text', text: '볼 것: 축' }; yield { type: 'result', ok: true } }
@@ -223,6 +246,9 @@ describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
     expect(reportsSince([{ ...kids[0]!, state: 'running' }])).toEqual([])
     // 보고 뒤에 앱이 덧붙인 글이 있어도 보고의 때로 센다
     expect(reportsSince([{ ...kids[0]!, items: [...kids[0]!.items, { kind: 'text', at: '9', text: '합쳐짐' }] }], '4')).toEqual([])
+    // 지난 검토 앞에 쓰였어도 그 차례가 뒤에 끝났으면 그 검토는 보지 못한 보고다: 차례가 끝난 때로 센다
+    const late = (end: string) => reportsSince([{ ...kids[0]!, items: [...kids[0]!.items, { kind: 'result', at: end, ok: true }] }], '4')
+    expect(late('5')).toEqual([{ title: '가', text: '부호를 고침' }]); expect(late('4')).toEqual([])
     const many = reportsSince(Array.from({ length: 20 }, (_, i) => kid(`k${i}`, String(i + 1), '가'.repeat(3000))))
     expect(many).toHaveLength(20)
     expect(many.reduce((n, r) => n + r.text.length, 0)).toBeLessThan(10_100)

@@ -2,6 +2,7 @@
  * 대화 백업 (명세 186): 개인 저장소의 _chats/<컴퓨터>/에 무엇을 어떻게 두는가. 무엇을 올릴지는 agentShare.ts가 만들고, 맞추기는 backup.ts가 한다.
  *
  * - <id>.json: 줄인 대화 (agentShare.ts sharedFiles). <id>.older.jsonl: 긴 대화에서 잘린 앞줄 (agentChatOlder.ts와 같은 꼴, 옛 버전의 앱은 읽지 않고 지나친다).
+ * - <id>.files/<올린 번호>/<이름>: 대화에 붙인 그림과 파일 가운데 10MB 이하인 것. 한 번만 쓰고, 안에 든 비밀 값은 가리지 못한다.
  * - 이 컴퓨터에 없다는 것만으로 지우지 않는다: 새 컴퓨터의 이름이 옛 컴퓨터와 같거나 대화 파일을 읽지 못하면, 빈 목록이 백업을 덮었다.
  *   사용자가 지운 대화(noteGone)만 _deleted/로 옮긴다. 목록(otherMachineChats)은 그 폴더를 읽지 않는다.
  * - 저장소에는 글을 그대로 두지 않고 열쇠 · 토큰 · 달력 주소를 가려서 둔다 (maskKeys). 정해진 꼴만 알아본다. 이 컴퓨터의 원본은 바꾸지 않는다.
@@ -10,12 +11,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { ChatItem } from '@rw/core/contract/agentChats'
 import { OLDER_EXT } from './agentChatOlder.js'
+import type { StoredFile } from './chatUploads.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 import { maskKeys } from './mcpCentralRead.js'
 import { BIG_FILE } from './personalRepo.js'
 
 export const DELETED_DIR = '_deleted'
+/** 대화에 붙인 그림과 파일의 폴더: <id>.files/<올린 번호>/<이름>. 대화 목록은 .json 파일만 읽어 지나친다 */
+export const FILES_EXT = '.files'
 /** 사용자가 지운 대화의 id를 한 줄에 하나씩 적는 파일 (대화 폴더 안. .json으로 끝나지 않아 대화로 읽히지 않는다) */
 const GONE_FILE = 'deleted-chats.txt'
 const NAME = /^[\w-]+$/
@@ -61,6 +65,8 @@ export interface ChatUpload {
   older?: Record<string, string>
   /** 사용자가 지운 대화 */
   gone?: string[]
+  /** 대화 id → 붙인 그림과 파일 (chatUploads.ts toBackup: 10MB 이하만) */
+  attached?: Record<string, StoredFile[]>
 }
 export interface ChatsStored { count: number; bytes: number; /** 너무 커서 올리지 않은 대화의 id */ skipped: string[] }
 
@@ -85,6 +91,11 @@ export function writeChats(dir: string, machine: string, up: ChatUpload, max = B
       realDir(path.join(to, DELETED_DIR))
       fs.renameSync(path.join(to, f), path.join(to, DELETED_DIR, f))
     }
+    const from = path.join(to, `${id}${FILES_EXT}`)
+    if (!fs.lstatSync(from, { throwIfNoEntry: false })?.isDirectory()) continue
+    realDir(path.join(to, DELETED_DIR))
+    fs.cpSync(from, path.join(to, DELETED_DIR, `${id}${FILES_EXT}`), { recursive: true }) // 전에 옮긴 것이 있어도 합친다
+    fs.rmSync(from, { recursive: true })
   }
   const skipped = new Set<string>()
   const put = (id: string, ext: string, body: string) => {
@@ -95,10 +106,22 @@ export function writeChats(dir: string, machine: string, up: ChatUpload, max = B
   }
   for (const [id, body] of Object.entries(up.files)) put(id, '.json', body)
   for (const [id, body] of Object.entries(up.older ?? {})) put(id, OLDER_EXT, body)
-  const kept = fs.readdirSync(to, { withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('_') && !e.name.startsWith('.'))
+  for (const [id, files] of Object.entries(up.attached ?? {})) {
+    if (!NAME.test(id)) continue
+    for (const f of files) {
+      const at = path.join(to, `${id}${FILES_EXT}`, f.id)
+      if (fs.existsSync(path.join(at, f.name))) continue // 번호마다 한 번만 쓰는 파일이다
+      realDir(path.dirname(at)); realDir(at)
+      // 그사이 대화를 지워 원본이 없어졌으면 그 파일만 빠진다. 반쪽 파일이 남지 않게 옆에 쓰고 옮긴다
+      try { fs.copyFileSync(f.from, path.join(at, '.part')); fs.renameSync(path.join(at, '.part'), path.join(at, f.name)) } catch (e) { fs.rmSync(path.join(at, '.part'), { force: true }); console.warn(`[chat] ${id}: could not back up ${f.id}: ${e instanceof Error ? e.message : String(e)}`) }
+    }
+  }
+  const entries = fs.readdirSync(to, { withFileTypes: true }).filter((e) => !e.name.startsWith('_') && !e.name.startsWith('.'))
+  const kept = entries.filter((e) => e.isFile()).map((e) => path.join(to, e.name))
+  const attached = entries.filter((e) => e.isDirectory()).flatMap((d) => fs.readdirSync(path.join(to, d.name), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)))
   return {
-    count: kept.filter((e) => e.name.endsWith('.json')).length,
-    bytes: kept.reduce((n, e) => n + fs.statSync(path.join(to, e.name)).size, 0),
+    count: kept.filter((f) => f.endsWith('.json')).length,
+    bytes: [...kept, ...attached].reduce((n, f) => n + fs.statSync(f).size, 0),
     skipped: [...skipped],
   }
 }

@@ -268,7 +268,8 @@ export const NewFeedbackBody = z.object({
 export const EditFeedbackBody = z.object({ date: z.string(), time: z.string(), target: z.string(), n: z.number().optional(), text: z.string().nullable(), kind: z.enum(FEEDBACK_PICKABLE_KINDS).optional() })
 /** 승인·반려·진행·중단·논의 (verdict: null이면 마지막 것을 취소) */
 /** part = 일부 반영에서 통과한 완료 조건만 승인 (승인에만, 12/26). 어느 조건인지는 서버가 처리 기록에서 읽는다 */
-export const FeedbackReviewBody = z.object({ key: z.string(), verdict: z.enum(FEEDBACK_VERDICTS).nullable(), note: z.string().optional(), part: z.literal(true).optional() })
+/** base = 사용자가 본 판의 처리 시각(handled_at). 그 사이 새 판이 생겼으면 409 (1/2). 논의는 만들지도 끝내지도 않으므로 견주지 않는다 */
+export const FeedbackReviewBody = z.object({ key: z.string(), verdict: z.enum(FEEDBACK_VERDICTS).nullable(), note: z.string().optional(), part: z.literal(true).optional(), base: z.string().optional() })
 export const FeedbackCommentBody = z.object({ key: z.string(), note: z.string() })
 /** POST /feedback/report-edit: 보고서 고치기. base(필수) = 고친 값을 견준 판의 처리 시각(handled_at): 그 사이 새 판이 생겼으면 409 */
 export const FeedbackReportEditBody = z.object({ key: z.string(), base: z.string().min(1), edit: FeedbackReportEdit }).strict()

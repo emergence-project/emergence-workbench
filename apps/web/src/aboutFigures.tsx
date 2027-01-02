@@ -176,7 +176,7 @@ export function TaskFlowFigure() {
     <figure className="about-fig">
       <Flow label={t('작업이 끝나기까지', 'How a task runs')} steps={[
         { title: <>＋ {t('맡기기', 'Delegate')}</>, sub: t('작업 내용 · 완료 조건 · 참고 자료 · 하지 않을 것. 파일 하나가 생김', "Task description · done condition · reference materials · won't do. One file is created") },
-        { title: <><StatusDot s="blocked" name={t('완료 조건 승인 대기', 'Awaiting done-condition approval')} /> {t('완료 조건', 'Done condition')}</>, sub: t('비워 두면 에이전트가 먼저 제안하고 내가 승인', 'If left empty, the agent proposes first and you approve'), turn: true },
+        { title: <><StatusDot s="blocked" name={t('완료 조건 승인 대기', 'Awaiting done-condition approval')} /> {t('완료 조건', 'Done condition')}</>, sub: t('비워 두면 바로 시작하고, 에이전트가 제안하면 내가 승인', 'If left empty, the work starts right away. If the agent proposes one, you approve it'), turn: true },
         { title: <><StatusDot s="in-progress" /> {t('진행', 'In progress')}</>, sub: t('컴퓨터의 Claude Code · Codex가 앱 밖에서 일하고 같은 파일에 결과를 채움', 'Claude Code or Codex on the computer works outside the app and fills the result into the same file') },
         { title: <><StatusDot s="blocked" name={t('판정 대기', 'Awaiting verdict')} /> {t('판정 대기', 'Awaiting verdict')}</>, sub: t('결론 · 확인 요청 · 미확인 · 남은 일 제안', 'Conclusion · review requests · not checked · proposed remaining work'), turn: true },
       ]} />

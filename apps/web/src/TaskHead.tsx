@@ -7,7 +7,10 @@ import type { FlashAction } from './flash'
 import { t as tr } from './i18n'
 import { NoteStatus } from './NoteStatus'
 import { Button } from './parts/Button'
+import { DecideBar } from './parts/DecideBar'
 import { PaneHead } from './parts/PageHead'
+import { useScreenBar } from './phone/screen'
+import { usePhone } from './phoneLayout'
 import { pickedStatus, statusFace, turnReasons } from './taskFacts'
 
 /** 완료 조건을 마지막 보고 뒤에 확인했나 (규칙은 core task-status와 같다: 시각은 글 차례로 견준다) */
@@ -55,7 +58,7 @@ export function TaskHead({ task: t, v2, status, delivery, canWrite, busy, canApp
     const empty = !v2.sections?.summary.trim()
     if (empty && !await askConfirm({
       title: tr('결론이 비어 있습니다. 그래도 확인할까요?', 'The conclusion is empty. Confirm anyway?'),
-      hint: tr('에이전트가 2절에 결론을 적지 않았습니다. 확인하면 작업이 「해결」이 됩니다. 나중에 확인을 취소할 수 있습니다.', 'The agent wrote no conclusion in section 2. Confirming marks the task "Solved". You can cancel the confirmation later.'),
+      hint: tr('에이전트가 결론을 적지 않았습니다. 확인하면 작업이 「해결」이 됩니다. 나중에 확인을 취소할 수 있습니다.', 'The agent wrote no conclusion. Confirming marks the task "Solved". You can cancel the confirmation later.'),
       ok: tr('완료 조건 확인', 'Confirm the done condition'),
     })) return
     await moves.endConfirm()
@@ -87,13 +90,20 @@ export function TaskHead({ task: t, v2, status, delivery, canWrite, busy, canApp
   // 단추가 말하는 사유는 되풀이하지 않는다
   const said = approve ? 'plan-confirm' : canWrite && endWaits ? 'end-confirm' : ''
   const why = turnReasons({ ...status, reasons: status.reasons.filter((r) => r.kind !== said) }, delivery)
-  return (
+  const phone = usePhone()
+  useScreenBar(phone && canWrite ? { items: [
+    v2.closed && { label: tr('다시 열기', 'Reopen'), ui: '다시 열기', disabled: busy, onClick: () => void moves.reopen() },
+    !v2.closed && !approve && !endWaits && confirmed && { label: tr('완료 조건 확인 취소', 'Cancel the confirmation'), ui: '완료 조건 확인 취소', disabled: busy, onClick: () => void moves.endCancel() },
+  ] } : null)
+  return (<>
     <PaneHead className="td-bar" ui="작업 머리줄">
       <span data-ui="작업 상태"><NoteStatus status={picked} face={statusFace(status, delivery, v2.chat)} off={off} disabled={busy} onChange={canWrite ? pick : undefined} /></span>
       {why.length > 0 && <span className="crumb" data-ui="내 차례 사유">{tr('내 차례', 'Your turn')}: <b>{why.join(' · ')}</b></span>}
       {children}
       <span className="sp" />
-      {act}
+      {!phone && act}
     </PaneHead>
-  )
+    {/* 폰: 정할 일은 아래에 고정하고(styles/phone.css), 되돌리는 일은 머리줄의 ⋯에 (2027-01-02 사용자 승인 시안 phone-first-top) */}
+    {phone && act && (approve || endWaits) && <DecideBar title={approve ? tr('계획을 승인할 차례입니다', 'Approve the plan') : tr('완료 조건을 확인할 차례입니다', 'Confirm the done condition')}>{act}</DecideBar>}
+  </>)
 }

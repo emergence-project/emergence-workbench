@@ -17,7 +17,6 @@ export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, Contex
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
 import type { ChatPrs } from '@rw/core/contract/chatPrs'
 export type { BoardKid, ChatBoard } from '@rw/core/contract/agentBoard'
-import type { WorkRank } from '@rw/core/contract/agentWork'
 export type { WorkBoard, WorkRank, WorkRow, WorkSaid } from '@rw/core/contract/agentWork'
 
 /** 앱 고치기 대화의 rid (계약의 APP_RID와 같은 값. 값을 가져오면 화면 번들에 zod가 들어가서 여기 다시 적는다) */
@@ -86,8 +85,6 @@ export const agentChatsApi = {
   board: (id: string) => req(`${base}/${enc(id)}/board`).then((r) => json<ChatBoard>(r)),
   /** 작업 설명의 차례를 사용자가 정한다 (12/24 명세 127): 작업 id를 볼 차례대로. 고친 작업 현황을 돌려준다 */
   workOrder: (id: string, order: string[]) => req(`${base}/${enc(id)}/work-order`, send('POST', { order })).then((r) => json<ChatBoard>(r)),
-  /** 작업 하나의 순위를 사용자가 정한다 (2027-01-01): 에이전트는 이 순위를 덮지 못한다 */
-  workRank: (id: string, item: string, rank: WorkRank) => req(`${base}/${enc(id)}/work-order`, send('POST', { id: item, rank })).then((r) => json<ChatBoard>(r)),
   /** 중앙 새로 시작 (11/30): 넘길 요약 초안, 그리고 고친 요약으로 새 중앙을 열고 옛 중앙(from)을 보관 */
   projectDraft: (id: string, title: string, summary: string) => req('/api/agent-central/project-draft', send('POST', { id, title, summary })).then(r => json<RecordDraft>(r)),
   freshDraft: () => req('/api/agent-central/fresh').then((r) => json<CentralFreshDraft>(r)),
@@ -120,7 +117,7 @@ export const agentChatsApi = {
   settings: (id: string, body: ChatSettings) => req(`${base}/${enc(id)}/settings`, send('POST', body)).then(one),
   forget: (id: string, label: string) => req(`${base}/${enc(id)}/forget`, send('POST', { label })).then(one),
   /** 허락 · 계획 카드에 답하기. 거절에는 할 말(note), 계획 승인에는 이어 갈 맡기는 정도(mode) */
-  answer: (id: string, ask: string, answer: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number; typed?: string; answers?: Record<string, string> } = {}) => req(`${base}/${enc(id)}/answer`, send('POST', { ask, answer, ...more })).then(one),
+  answer: (id: string, ask: string, answer: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number; typed?: string; seen?: string; answers?: Record<string, string> } = {}) => req(`${base}/${enc(id)}/answer`, send('POST', { ask, answer, ...more })).then(one),
   /** 피드백 카드에 답하기 (12/1): file = 올리기(edit가 있으면 고친 글 그대로), drop = 올리지 않기. 이때 처음 피드백 파일에 적힌다 */
   feedbackCard: (id: string, card: string, answer: 'file' | 'drop', edit?: FeedbackCardText) => req(`${base}/${enc(id)}/feedback-card`, send('POST', { card, answer, ...(edit && { edit }) })).then(one),
   /** 프로젝트 제안 카드 (12/14): made = 등록 창의 길로 만든 뒤 그 rid를 알린다 */

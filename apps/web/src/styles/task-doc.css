@@ -29,12 +29,17 @@
 .td-next { margin: 0; }
 /* 접은 계획과 「노트와 작업물」 (명세 156): 제목이 길면 그 줄 안에서 줄을 바꾼다 */
 .td-plan > summary { width: fit-content; }
+.td-plan > summary::before { width: var(--sp-2); margin: 0 var(--sp-2) 0 0; text-align: center; transform-origin: 50% 58%; }
 .td-plan > .ob-md { margin-top: var(--sp-2); }
 .td-read { margin: 0; padding: 0; list-style: none; }
 .td-read > li { min-height: 36px; padding: var(--sp-1) var(--sp-4); }
-.td-read > li + li { border-top: 1px solid var(--line); }
+.td-read + .td-read, .td-read + .td-plan, .td-plan + .td-read, .td-plan > .td-read, .td-read > li + li { border-top: 1px solid var(--line); }
 .td-read > li > .tag { margin: 0; }
-.td-read-title { min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.td-read-title { min-width: 0; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.td-read + .td-plan > summary { padding: var(--sp-2) var(--sp-4); }
+/* 번호는 줄의 왼쪽 여백에: 긴 제목이 접혀도 번호만 남는 줄이 없다 */
+.td-line:has(> .td-read-n) { --n: calc(1.5em + var(--sp-2)); padding-left: calc(var(--sp-4) + var(--n)); }
+.td-read-n { flex: none; width: 1.5em; margin-left: calc(-1 * var(--n)); align-self: flex-start; font-variant-numeric: tabular-nums; }
 .td-line > .td-grow { flex: 1 1 24em; }
 /* 노트에 반영 (ClaimToNote.tsx, 명세 109): 카드의 사실 줄 아래에 서는 묻는 줄 · 단추 · 창. 노트와 절 이름은 길어 고르기 칸을 넓힌다 */
 .td-put, .td-put .kcard-body { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }

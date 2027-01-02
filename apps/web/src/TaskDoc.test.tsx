@@ -69,9 +69,37 @@ describe('상단 위젯과 연구 흐름 (명세 180)', () => {
   })
 })
 
+const FULL = { plan: '### 목표\n\n목표 글', summary: '결론 글', process: '과정 글', issues: '남은 글', opinion: '' }
+
+describe('명세 156 PR 6 가벼운 시작', () => {
+  const light = (x: Partial<TaskV2> = {}, more: Partial<Task> = {}) => html(task({ planBy: 'none', planConfirmedAt: undefined, claims: [], status: { top: 'agent', reasons: [] } as never, ...x }, more))
+  it('완료 조건을 비운 작업은 보고한 뒤에 「진행 중」이고, 승인 단추 없이 「완료 조건 정하기」가 있다', () => {
+    const h = light()
+    expect(head(h)).toContain('진행 중')
+    for (const x of ['계획 승인', '완료 조건 확인', '승인 전', '내 차례']) expect(h).not.toContain(x)
+    expect(h).toContain('data-ui="완료 조건 정하기"')
+    expect(light({}, { resultAt: undefined })).toContain('data-ui="완료 조건 정하기"')
+  })
+  it('사용자가 완료 조건을 적고 승인하지 않았으면 승인 단추가 돌아온다', () => {
+    const h = light({ sections: { ...FULL, plan: '### 목표\n\n목표 글\n\n### 완료 조건\n\n- 표' } })
+    expect(head(h)).toContain('data-ui="계획 승인"')
+    expect(h).not.toContain('data-ui="완료 조건 정하기"')
+  })
+  it('빈 절은 숨긴다. 보고한 작업이면 직접 적기 시작할 수 있다 (C16)', () => {
+    const at = (x: Partial<Task>, sections = {}) => light({ sections: { ...FULL, summary: '', process: '', issues: '', ...sections } }, x)
+    const fresh = at({ resultAt: undefined })
+    for (const x of ['과정', '남은 문제 · 다음 일', '절 추가']) expect(fresh).not.toContain(`data-ui="${x}"`)
+    expect(fresh).toContain('첫 보고를 기다립니다')
+    const reported = at({}, { process: '과정 글' })
+    expect(reported).toContain('data-ui="과정"')
+    expect(reported).toMatch(/data-ui="절 추가"><button[^>]*>＋ 미확인 · 남은 일<\/button><\/p>/)
+  })
+})
+
 describe('C1 · C2 다섯 절과 주장 카드', () => {
-  it('다섯 절과 부록이 차례대로 있고, 주장 카드는 2절에만 있다', () => {
-    const h = html(task())
+  it('다섯 절과 부록이 차례대로 있고, 주장 카드는 「결론」에만 있다. 절 머리에 번호가 없다', () => {
+    const h = html(task({ sections: FULL }))
+    expect(h).not.toMatch(/<h2>\d/)
     const at = ['요청', '결론', '과정', '남은 문제 · 다음 일', '사용자 의견', '실행 기록'].map((x) => h.indexOf(`class="td-sec" data-ui="${x}"`))
     expect(at.every((x) => x > 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
@@ -248,7 +276,7 @@ describe('명세 156 PR 5 작업의 글 고치기', () => {
   const withHeld = (section: string) => { const t = task(); return wrap(<TaskDoc rid="r" task={t} v2={t.v2} canWrite topics={[]} onSaved={() => {}} tocOwner={null} />, (q) => { q.setQueryData(qk.taskRuns('r', 't'), RUNS); q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)); q.setQueryData(qk.agentEdits('r'), { reviews: [], suggestions: [held(section)], attempts: [] }) }) }
   const part = (h: string, ui: string) => { const at = h.indexOf(`class="td-sec" data-ui="${ui}"`); return h.slice(at, h.indexOf('</section>', at)) }
   it('1–4절의 머리에 「수정」이 있고, 5절은 늘 열려 있다. 닫은 작업과 읽기 전용에는 없다', () => {
-    const h = html(task())
+    const h = html(task({ sections: FULL }))
     for (const x of ['요청', '결론', '과정', '남은 문제 · 다음 일']) expect(part(h, x)).toContain('data-ui="절 수정"')
     expect(part(h, '사용자 의견')).toContain('data-ui="작업 글 편집"')
     expect(html(task(), { canWrite: false })).not.toMatch(/절 수정|작업 글 편집/)
@@ -299,7 +327,7 @@ describe('C7 · C8 의견과 닫기', () => {
     expect(c).toContain('확인함')
     // 확인한 뒤에 새 보고가 왔으면 확인한 것이 아니다
     expect(html(task({ claims: [], endConfirmedAt: '2026-12-20 08:30' }))).not.toContain('확인함')
-    const h = html(task({ claims: [], status: { top: 'agent', note: 'first-report', reasons: [] } as never }, { resultAt: undefined }))
+    const h = html(task({ claims: [], sections: { ...FULL, summary: '' }, status: { top: 'agent', note: 'first-report', reasons: [] } as never }, { resultAt: undefined }))
     expect(h).toContain('첫 보고를 기다립니다')
     expect(h).not.toMatch(/<button[^>]*>(완료 조건 확인|확인 취소)/)
   })

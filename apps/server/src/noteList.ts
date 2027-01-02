@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { projectStamp } from './projectReadCache.js'
 import path from 'node:path'
 import { titleLinks } from './noteTitleLinks.js'
-import { appLinkTarget, markdownHrefs, pathLinkTarget, sameNoteFile, topicKey, type BlockStatus, type NoteLinkTarget, isTaskNote } from '@rw/core'
+import { appLinkTarget, linksInOrder, markdownHrefs, nameMap, pathLinkTarget, sameNoteFile, topicKey, type BlockStatus, type NoteLinkTarget, isTaskNote } from '@rw/core'
 import YAML from 'yaml'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { trackedMove } from './writeLog.js'
@@ -26,7 +26,7 @@ import { t } from './i18n.js'
  *   description: |-             # 설명: 여러 줄("- " 목록), 200자까지. 연구노트는 예전 summary:도 설명으로 읽는다
  *     …
  *   star: true                  # 즐겨찾기
- *   task: 2026-12-29-five-color # 나온 작업 (명세 156). 주제가 없으면 작업 노트: 작업의 「읽을 글」에만 보인다
+ *   task: 2026-12-29-five-color # 나온 작업 (명세 156). 주제가 없으면 작업 노트: 작업의 「노트와 작업물」에만 보인다
  * 주제 폴더 배치(10/13): workbench/topics/<주제>/<노트>/의 노트는 그 폴더의 주제가 주인 주제(첫째)다. note.yaml topics:가 달라도 폴더가 이긴다.
  * 주제 폴더를 쓰는 프로젝트에서 주인 주제를 바꾸면 연구노트 폴더를 그 주제 폴더로(주제가 없으면 notes/로) 옮긴다. 계산 노트(calc/)는 옮기지 않는다.
  */
@@ -88,10 +88,29 @@ function sourceOf(wb: Workbench, n: OwnNote, manuscripts: Manuscripts): Source |
       status: meta.state ? STATE_TO_STATUS[meta.state] : 'in-progress', ...(meta.resume && { resume: meta.resume }),
       ...(kind && { kind }), ...(kind && !isNoteCategory(y.kind) && { kindAuto: true as const }),
       ...(meta.summary && { description: meta.summary }), ...(meta.summaryAuto && { descriptionAuto: true as const }),
-      topics: [], ...(typeof y.task === 'string' && y.task && { task: y.task }), star: y.star === true, ...(y.locked === true && { locked: true as const }), ...((review === 'ok' || review === 'changed') && { review, ...(at && { reviewedAt: at }) }), mtime, hash: hashOf(yamlText),
+      topics: [], ...(typeof y.task === 'string' && y.task && { task: y.task, madeAt: madeAt(path.dirname(abs)) || mtime }), star: y.star === true, ...(y.locked === true && { locked: true as const }), ...((review === 'ok' || review === 'changed') && { review, ...(at && { reviewedAt: at }) }), mtime, hash: hashOf(yamlText),
     },
     body, headTopics: uniq([...(n.topic ? [n.topic] : []), ...asList(y.topics)]), concepts: uniq(asList(y.concepts)),
   }
+}
+
+/** 노트 폴더가 생긴 때. 본문 파일은 저장할 때마다 새 파일로 바뀌어 폴더로 본다. 알 수 없는 디스크에서는 0 */
+const madeAt = (dir: string): number => { try { return fs.statSync(dir).birthtimeMs } catch { return 0 } }
+
+/** 보고 노트마다 링크한 같은 작업의 노트를 나온 순서로 (명세 156 C21). 앱 주소는 이 프로젝트를 여는 이름(rid)을 모르므로 노트 파일로만 견준다 */
+function withReads(all: Source[]): NoteRow[] {
+  const names = nameMap(all.map((s) => s.row)), files = all.map((s) => s.row.file)
+  return all.map(({ row, body }) => {
+    if (!row.task || row.kind !== 'summary' || row.format !== 'md') return row
+    const mates = new Set(all.filter((s) => s.row.task === row.task && s.row.file !== row.file).map((s) => s.row.file))
+    if (!mates.size) return row
+    const reads = linksInOrder(body).flatMap((l) => {
+      if ('name' in l) return names.get(topicKey(l.name))?.file ?? []
+      const to = appLinkTarget(l.href) ?? pathLinkTarget('', row.file, l.href, files)
+      return to?.kind === 'note' ? files.find((x) => sameNoteFile(x, to.file)) ?? [] : []
+    })
+    return { ...row, reads: uniq(reads).filter((x) => mates.has(x)) }
+  })
 }
 
 function noteSources(wb: Workbench): Source[] {
@@ -108,6 +127,7 @@ function topicsOf(s: Source, topics: Topic[]): string[] {
 /** 주제와 나온 작업을 지금 있는 것만 남긴 줄. 작업 파일이 없어졌으면 task를 뺀다: 남기면 노트가 어느 화면에도 보이지 않는다 */
 function rowOf(wb: Workbench, s: Source, topics: Topic[]): NoteRow {
   const { task, ...row } = s.row
+  if (task && !taskExists(wb, task)) delete row.madeAt
   return { ...row, topics: topicsOf(s, topics), ...(task && taskExists(wb, task) && { task }) }
 }
 
@@ -118,7 +138,7 @@ function sourcesWithTopics(wb: Workbench, topics = readTopics(wb), fresh = false
 
 /** 프로젝트의 노트 전부. 최근 고친 것부터 */
 export function listNotes(wb: Workbench, fresh = false): NoteRow[] {
-  return sourcesWithTopics(wb, undefined, fresh).map((s) => s.row).sort((a, b) => b.mtime - a.mtime || a.title.localeCompare(b.title))
+  return withReads(sourcesWithTopics(wb, undefined, fresh)).sort((a, b) => b.mtime - a.mtime || a.title.localeCompare(b.title))
 }
 
 /** 노트마다 줄과 본문 파일 글 (노트 문서 · 본문 찾기, 명세 70). fresh면 캐시 없이 새로 읽는다 */
@@ -315,6 +335,60 @@ const linkedNote = ({ id, type, file, title, status, mtime }: NoteRow) => ({ id,
 /** 노트가 놓인 곳: 앱 주소의 프로젝트 id와, 다른 프로젝트를 여는 법 (없으면 다른 프로젝트의 링크는 뺀다) */
 export interface LinkPlace { rid: string; other?(rid: string): Workbench | null }
 
+/** 본문이 가리키는 것을 푸는 법. 이름 표를 한 번만 만들어 여러 노트에 쓴다 */
+function linkReader(wb: Workbench, all: Source[], concepts: ConceptLookup | null, place: LinkPlace) {
+  const files = all.map((s) => s.row.file)
+  const targetsOf = (s: Source): NoteLinkTarget[] => s.row.format !== 'md' ? [] : markdownHrefs(s.body).flatMap((to) => appLinkTarget(to) ?? pathLinkTarget(place.rid, s.row.file, to, files) ?? [])
+  // 같은 이름이면 제목이 폴더 이름보다 먼저
+  const byKey = new Map<string, NoteRow>()
+  for (const key of [(r: NoteRow) => linkKey(r.title), (r: NoteRow) => linkKey(r.id)]) for (const { row } of all) { const k = key(row); if (k && !byKey.has(k)) byKey.set(k, row) }
+
+  const linksOf = (me: Source) => {
+    const found = new Map<string, LinkedConcept>()
+    const notes = new Map<string, NoteLinks['notes'][number]>()
+    const tasks = new Map<string, NoteLinks['tasks'][number]>()
+    const missing = new Set<string>()
+    const addConcept = (c: ConceptHit) => { if (!found.has(c.id)) found.set(c.id, conceptOf(c)) }
+    const addNote = (row: NoteRow) => { if (row.file !== me.row.file) notes.set(row.file, linkedNote(row)) }
+    const byName = (name: string, embed: boolean) => {
+      const own = byKey.get(linkKey(name))
+      if (own) return addNote(own)
+      const hit = concepts?.resolve(name)
+      if (hit) addConcept(hit)
+      else if (!embed) missing.add(name)
+    }
+    for (const name of wikiTargets(me.body)) byName(name, false)
+    // 끼워 넣은 이름은 그림일 수도 있어, 찾지 못해도 없는 노트로 세지 않는다
+    for (const name of wikiTargets(me.body, true)) byName(name, true)
+    for (const to of targetsOf(me)) {
+      if (to.kind === 'concept') { const [hit] = concepts?.rows([to.id]) ?? []; if (hit) addConcept(hit); continue }
+      if (to.kind === 'file') continue
+      const at = to.rid === place.rid ? wb : place.other?.(to.rid)
+      if (!at) continue
+      try {
+        const project = to.rid === place.rid ? undefined : { rid: to.rid, title: at.readResearch().title }
+        if (to.kind === 'note') {
+          const row = findSource(project ? cachedNoteSources(at) : all, to.file)?.row
+          if (row && project) notes.set(`${to.rid}:${row.file}`, { ...linkedNote(row), project })
+          else if (row) addNote(row)
+        } else {
+          const task = scanTasks(at).tasks.find((x) => x.id === to.task)
+          if (task) tasks.set(`${to.rid}:${task.id}`, { id: task.id, title: task.title, ...(project && { project }) })
+        }
+      } catch { /* 읽지 못한 다른 프로젝트의 링크는 뺀다 */ }
+    }
+    return { found, notes, tasks, missing, addConcept }
+  }
+  return { targetsOf, linksOf }
+}
+
+/** 「확인함」인 Markdown 노트마다 본문이 가리키는 노트와 개념노트 (머리말 concepts:는 뺀다). 기댄 글이 바뀌었는지는 leanChanges.ts가 본다 */
+export function canonLinks(wb: Workbench, concepts: ConceptLookup | null, place: LinkPlace): { row: NoteRow; notes: NoteLinks['notes']; concepts: NoteLinks['bodyConcepts'] }[] {
+  const all = sourcesWithTopics(wb)
+  const { linksOf } = linkReader(wb, all, concepts, place)
+  return all.filter((s) => s.row.review === 'ok').map((s) => { const l = linksOf(s); return { row: s.row, notes: [...l.notes.values()], concepts: [...l.found.values()] } })
+}
+
 /**
  * 노트의 링크 (노트 화면 오른쪽 사이드바, 10/5. 12/28부터 앱 주소 · 상대 경로 · 끼워 넣기도).
  * [[이름]]이 프로젝트 노트(제목 또는 폴더·id)와 같으면 그 노트, 아니면 개념노트(제목 > 다른 이름 > 파일 이름).
@@ -324,52 +398,14 @@ export function noteLinks(wb: Workbench, file: string, concepts: ConceptLookup |
   const all = sourcesWithTopics(wb)
   const me = findSource(all, file)
   if (!me) throw new WorkbenchError(404, t(`노트가 아님: ${file}`, `Not a note: ${file}`))
-  const files = all.map((s) => s.row.file)
-  const targetsOf = (s: Source): NoteLinkTarget[] => s.row.format !== 'md' ? [] : markdownHrefs(s.body).flatMap((to) => appLinkTarget(to) ?? pathLinkTarget(place.rid, s.row.file, to, files) ?? [])
-  const keysOf = (r: NoteRow) => new Set([linkKey(r.title), linkKey(r.id)].filter(Boolean))
-  // 같은 이름이면 제목이 폴더 이름보다 먼저
-  const byKey = new Map<string, NoteRow>()
-  for (const key of [(r: NoteRow) => linkKey(r.title), (r: NoteRow) => linkKey(r.id)]) for (const { row } of all) { const k = key(row); if (k && !byKey.has(k)) byKey.set(k, row) }
-
-  const found = new Map<string, LinkedConcept>()
-  const notes = new Map<string, NoteLinks['notes'][number]>()
-  const tasks = new Map<string, NoteLinks['tasks'][number]>()
-  const missing = new Set<string>()
-  const addConcept = (c: ConceptHit) => { if (!found.has(c.id)) found.set(c.id, conceptOf(c)) }
-  const addNote = (row: NoteRow) => { if (row.file !== me.row.file) notes.set(row.file, linkedNote(row)) }
-  const byName = (name: string, embed: boolean) => {
-    const own = byKey.get(linkKey(name))
-    if (own) return addNote(own)
-    const hit = concepts?.resolve(name)
-    if (hit) addConcept(hit)
-    else if (!embed) missing.add(name)
-  }
-  for (const name of wikiTargets(me.body)) byName(name, false)
-  // 끼워 넣은 이름은 그림일 수도 있어, 찾지 못해도 없는 노트로 세지 않는다
-  for (const name of wikiTargets(me.body, true)) byName(name, true)
-  for (const to of targetsOf(me)) {
-    if (to.kind === 'concept') { const [hit] = concepts?.rows([to.id]) ?? []; if (hit) addConcept(hit); continue }
-    if (to.kind === 'file') continue
-    const at = to.rid === place.rid ? wb : place.other?.(to.rid)
-    if (!at) continue
-    try {
-      const project = to.rid === place.rid ? undefined : { rid: to.rid, title: at.readResearch().title }
-      if (to.kind === 'note') {
-        const row = findSource(project ? cachedNoteSources(at) : all, to.file)?.row
-        if (row && project) notes.set(`${to.rid}:${row.file}`, { ...linkedNote(row), project })
-        else if (row) addNote(row)
-      } else {
-        const task = scanTasks(at).tasks.find((x) => x.id === to.task)
-        if (task) tasks.set(`${to.rid}:${task.id}`, { id: task.id, title: task.title, ...(project && { project }) })
-      }
-    } catch { /* 읽지 못한 다른 프로젝트의 링크는 뺀다 */ }
-  }
+  const { targetsOf, linksOf } = linkReader(wb, all, concepts, place)
+  const { found, notes, tasks, missing, addConcept } = linksOf(me)
   const bodyConcepts = [...found.values()]
   const rest = me.concepts.filter((id) => !found.has(id))
   const rows = new Map((concepts?.rows(rest) ?? []).map((r) => [r.id, r]))
   for (const id of rest) addConcept(rows.get(id) ?? { id, title: id })
 
-  const mine = keysOf(me.row)
+  const mine = new Set([linkKey(me.row.title), linkKey(me.row.id)].filter(Boolean))
   const points = (s: Source) => [...wikiTargets(s.body), ...wikiTargets(s.body, true)].some((n) => mine.has(linkKey(n)))
     || targetsOf(s).some((to) => to.kind === 'note' && to.rid === place.rid && sameNoteFile(to.file, me.row.file))
   const citedBy = all.filter((s) => s !== me && points(s)).map((s) => linkedNote(s.row)).sort((a, b) => b.mtime - a.mtime)

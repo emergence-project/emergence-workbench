@@ -47,7 +47,9 @@ export const STATE_NAME: Record<ChatState, string> = {
 export const USER_WAIT = () => t('사용자 대기', 'Your turn')
 const WAIT_HEAD: Record<NonNullable<ChatRow['waiting']>['kind'], () => string> = { ask: () => t('허락', 'Approve'), plan: () => t('계획', 'Plan'), mockup: () => t('시안', 'Mockup'), question: () => t('질문', 'Question') }
 /** 기다리는 카드의 첫 줄에 종류 머리를 붙인 한 줄: 「허락: git push …」 · 「계획: …」 · 「질문: …」 */
-export const waitLine = (w: ChatRow['waiting']) => (w ? `${WAIT_HEAD[w.kind]()}: ${w.text}` : '')
+export const waitLine = (w: ChatRow['waiting']) => (w ? `${WAIT_HEAD[w.kind]()}: ${w.kind === 'question' || w.kind === 'plan' ? plainLine(w.text) : w.text}` : '')
+/** 한 줄 글은 마크다운을 그리지 않으므로 굵게 · 코드 · 링크의 기호를 뺀다 (2027-01-02). 둘째는 글이 길어 잘려 닫는 기호가 없는 굵게. 허락의 명령과 시안 이름은 글자 그대로 보인다 */
+export const plainLine = (s: string) => s.replace(/\*\*(\S(?:.*?\S)?)\*\*/g, '$1').replace(/(^|\s)\*\*(?=\S[^*]*$)/, '$1').replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\([^)\s]*\)/g, '$1')
 /** 줄 선 대화는 「대기 n번째」 (11/20 시안 1절: 상태 이름 「일하는 중」→「작업 중」 · 「끝남」→「종료」 · 「줄 섬」→「대기」) */
 /** 차례를 마치고 사용자 답을 기다리는 피드백 대화 (12/2 「피드백 하나에 대화 하나 · 쉼」, 서버 core feedbackRests): 자리를 차지하지 않고, 답이 오면 같은 대화가 이어 받는다 */
 export const REST_NAME = () => t('쉼', 'Idle')
@@ -265,7 +267,7 @@ export function useAgentNotify(): void {
     if (sound.chime) void soundForUser()
     for (const { c, why } of news) {
       const silent = !(sound.loud.has(c.id) && claimSound())
-      const show = (body: string) => { showOsNotice({ title: c.title, body, tag: `agent-${c.id}`, silent, onClick: () => go({ page: 'agent', id: c.id }) }) }
+      const show = (body: string) => { showOsNotice({ title: c.title, body, tag: `agent-${c.id}`, silent, to: { page: 'agent', id: c.id } }) }
       // 답을 마쳤으면 마지막 글 앞부분을 함께
       if (c.state !== 'idle' || inCloud(c)) { show(why); continue }
       agentChatsApi.get(c.id).then((chat) => {

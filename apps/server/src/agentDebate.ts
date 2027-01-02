@@ -151,6 +151,14 @@ export class DebateChats extends LiftChats {
     return super.send(id, m, prompt)
   }
 
+  /** 「이어 하기」: 멈춘 물음을 그대로 다시 묻는다. 토론은 차례마다 새로 묻는 실행이라 「이어서 해 주세요」를 보내면 그 말이 물음이 되어, 정리와 결론의 줄에서 원래 물음이 사라진다 */
+  override resume(id: string, typed = false): Chat {
+    const c = this.must(id)
+    if (!isDebate(c)) return super.resume(id, typed)
+    const last = [...c.items].reverse().find((x) => x.kind === 'user' && !x.nudge)
+    return this.more(c, { text: last?.kind === 'user' ? last.text : c.debate.q })
+  }
+
   /** 토론에서 더 묻기: 앞 정리를 맥락으로 각자 답부터 */
   private more(c: DStored, m: ChatMessageBody): Chat {
     if (c.state === 'running') throw new WorkbenchError(409, t('토론이 도는 중입니다. 정리가 끝난 뒤 더 물어 주세요', 'The debate is running. Ask more after the summary'))

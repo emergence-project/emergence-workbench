@@ -22,12 +22,15 @@ import { SendBackRow, sendJudgment, TaskCard } from '../WorkTasks'
 import { qk } from '../queries'
 import { ApproveConfirmAll, approveEach } from '../TurnGroup'
 import { usePhone } from '../phoneLayout'
+import { HomeTurnLine } from './HomeTurn'
+import { PhoneLine } from './lines'
 import { MakeSheet } from './MakeSheet'
 import { opens } from './opens'
 import { useScreenBar } from './screen'
 import { Sheet } from './Sheet'
+import { ChatTurnCard, RecordTurnReply, whereLabel, WhereTo } from './TurnReply'
 import { FoldLine, goTurn, Project } from './TurnFold'
-import { emptyTurns, failedIn, feedbackTurns, foldTurns, inOrder, isConfirm, researchTurns, turnPlace, turnPlaces, turnSum, useTurns, type TurnFold, type TurnItem } from './turns'
+import { asksFirst, emptyTurns, failedIn, feedbackTurns, foldTurns, homeTurns, inOrder, isConfirm, isOldTurn, researchTurns, turnPlace, turnPlaces, turnSum, useTurns, type TurnFold, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
 import { Select } from '../parts/Select'
 import { Tag } from '../parts/Tag'
@@ -40,16 +43,16 @@ import { Banner } from '../parts/Banner'
  * 모든 프로젝트에서 나를 기다리는 것을 카드로. 같은 곳 · 같은 종류가 많으면 한 줄로 접는다(TurnFold.tsx). 결과를 알린 피드백은 카드의 승인 · 진행 · 중단을 바로 누르고,
  * 글이 필요한 답(질문 · 반려)과 기록 · 맡긴 일은 폰에서는 카드를 눌러 아래에서 올라오는 시트에서 한다. 시트 안은 맥 화면과 같은 부품이다. 맥에서는 카드를 누르면 그 자리로 간다.
  */
-export function PhoneTurns({ scope: given, max, place: wanted, onSaved }: { scope?: 'research' | 'feedback'; /** 홈: 이만큼의 카드만 보이고 나머지는 「모두 n ›」 */ max?: number; /** 이 곳의 것만 (맥 폭, 주소의 ?place=) */ place?: string; onSaved(m: string): void }) {
+export function PhoneTurns({ scope: given, max, above, place: wanted, old = false, onSaved }: { /** 홈: 바로 위 「허락을 기다림」에 이미 있는 대화. 수는 그대로 센다 */ above?: readonly string[]; scope?: 'research' | 'feedback'; /** 홈: 이만큼의 줄만 보이고 나머지는 「모두 n ›」 */ max?: number; /** 이 곳의 것만 (맥 폭, 주소의 ?place=) */ place?: string; /** 일주일 넘은 것만 (폰, 주소의 ?old=1): 홈의 「일주일 넘은 것 n개」가 연다 */ old?: boolean; onSaved(m: string): void }) {
   const phone = usePhone(), { items: all, loading, failed: unread } = useTurns()
   const scope = given ?? (phone ? 'research' : undefined), [memo, setMemo] = useState(false)
   const failed = failedIn(unread, scope)
   const scoped = scope === 'research' ? researchTurns(all) : scope === 'feedback' ? feedbackTurns(all) : all
   // 고른 곳에 남은 것이 없으면 전체로 돌아간다 (알림 종과 같다)
   const places = turnPlaces(scoped), place = !phone && places.some((p) => p.id === wanted) ? wanted : undefined
-  const items = place ? scoped.filter((x) => turnPlace(x) === place) : scoped
+  const items = place ? scoped.filter((x) => turnPlace(x) === place) : phone && old ? scoped.filter((x) => isOldTurn(x)) : scoped
   const count = turnSum(items)
-  useScreenBar(phone && scope === 'research' && !max ? { title: count ? t(`답할 것 ${count}`, `${count} to answer`) : t('답할 것', 'To answer') } : null)
+  useScreenBar(phone && scope === 'research' && !max ? { title: old ? t(`일주일 넘은 것 ${count}`, `Over a week old ${count}`) : count ? t(`답할 것 ${count}`, `${count} to answer`) : t('답할 것', 'To answer') } : null)
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const [open, setOpen] = useState<string | null>(null)
   // 카드의 「질문」 단추로 연 시트: 의견 종류를 질문으로 골라 둔다
@@ -63,13 +66,14 @@ export function PhoneTurns({ scope: given, max, place: wanted, onSaved }: { scop
   // 「내가 확인」 조건이 남은 피드백은 한꺼번에 승인하지 않는다 (12/28): 보지 않고 확인한 것이 된다
   const bulk = confirm.filter((x) => x.kind !== 'feedback' || !userChecks(x.item).length)
   const client = useQueryClient()
-  const approve = (x: TurnItem): Promise<unknown> => x.kind === 'feedback' ? api.reviewFeedback(x.item.key, '승인')
+  const approve = (x: TurnItem): Promise<unknown> => x.kind === 'feedback' ? api.reviewFeedback(x.item.key, '승인', undefined, x.item.status?.handled_at)
     : x.kind === 'task' ? sendJudgment(x.rid, x.task, 'approve', {}, () => undefined, () => client.invalidateQueries({ queryKey: qk.tasks(x.rid) })) : Promise.resolve()
   const act = (key: string, send: () => Promise<unknown>) => {
     setError(null); setBusy(key)
     send().catch((e: Error) => setError(e.message)).finally(() => setBusy(null))
   }
-  const cards = inOrder(items)
+  // 폰은 허락 카드가 열린 대화부터 (2027-01-02). 맥의 차례는 그대로다
+  const cards = phone ? asksFirst(inOrder(items)) : inOrder(items)
   // 누르면 폰은 시트, 맥은 그 자리 (2027-01-01). 글이 필요한 답의 단추(ask)는 맥에서도 시트에서 적는다
   const show = (x: TurnItem, ask = false) => { if (!ask && (!phone || x.kind === 'notice')) return goTurn(x); setAsking(ask); setOpen(x.key) }
   const card = (x: TurnItem) => x.kind === 'notice' ? <NoticeCard key={x.key} notice={x.notice} projects={projects} /> : <TurnCard key={x.key} x={x} onOpen={(ask) => show(x, ask)} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />
@@ -79,13 +83,18 @@ export function PhoneTurns({ scope: given, max, place: wanted, onSaved }: { scop
     {failed.length > 0 && <Banner danger>{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</Banner>}
   </>
   const answering = sheet && <TurnSheet x={sheet} ask={asking} onClose={() => setOpen(null)} onSaved={onSaved} />
-  // 홈의 맨 위: 카드 몇 장과 「모두 n ›」. 확인만 줄은 「모두」 안에서 본다
+  // 홈의 맨 위: 짧은 줄 몇 개와 「모두 n ›」 (2027-01-02 사용자 승인, 전에는 카드 두 장). 확인만 줄은 「모두」 안에서 본다
+  const home = homeTurns(items), lines = home.shown.filter((x) => x.kind !== 'notice' || !x.notice.chat || !above?.includes(x.notice.chat)).slice(0, max), past = turnSum(home.old)
   if (max) return (
     <section className="ph-lines" data-ui="홈의 답할 것">
       <div className="ph-lines-head"><h2>{t('답할 것', 'To answer')}</h2>{items.length > 0 && <button type="button" className="ph-all" data-ui="답할 것 모두" onClick={() => go({ page: 'turns' })}>{count ? t(`모두 ${count}`, `All ${count}`) : t(`확인 ${confirm.length}`, `Confirm ${confirm.length}`)} ›</button>}</div>
       {alerts}
-      {cards.slice(0, max).map(card)}
-      {!cards.length && <p className="ph-none">{loading ? t('불러오는 중…', 'Loading…') : t('지금 답할 것이 없습니다', 'Nothing to answer right now')}</p>}
+      {lines.length + past > 0 && <div className="ph-lines-box">
+        {/* 수로만 아는 것(수정 검토 · 흐름)은 시트가 없어 그 화면으로 간다 */}
+        {lines.map((x) => <HomeTurnLine key={x.key} x={x} projects={projects} onOpen={() => (x.kind === 'edits' || x.kind === 'flow' ? goTurn(x) : show(x))} />)}
+        {past > 0 && <PhoneLine ui="홈의 오래된 답할 것" title={<span className="muted">{t(`일주일 넘은 것 ${past}개`, `Over a week old: ${past}`)}</span>} onClick={() => go({ page: 'turns', old: true })} />}
+      </div>}
+      {!cards.length &&<p className="ph-none">{loading ? t('불러오는 중…', 'Loading…') : t('지금 답할 것이 없습니다', 'Nothing to answer right now')}</p>}
       {answering}
     </section>
   )
@@ -135,7 +144,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
   const client = useQueryClient()
   // 지시의 의견 보내기: 카드 안 한 줄 입력란 (시트의 지시 카드와 같은 부품 · 같은 판단 보내기)
   const [sendBack, setSendBack] = useState(false)
-  let label: ReactNode, state: ReactNode = null, body: ReactNode, bottom: ReactNode, kind: CardKind | undefined, buttons: ReactNode = null
+  let label: ReactNode, state: ReactNode = null, body: ReactNode, bottom: ReactNode, kind: CardKind | undefined, buttons: ReactNode = null, reply: ReactNode = null
   if (x.kind === 'feedback') {
     const e = x.item
     const part = partlyDone(e), passed = approvableLines(e).length
@@ -149,9 +158,9 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     buttons = <>
       <Button disabled={busy} onClick={() => onOpen(true)}>{REPLY[askOpinion(e)]}</Button>
       {/* 일부 반영은 이미 결과를 알린 답이라 중단이 없다 (서버도 받지 않는다, 12/23). 그 자리에 통과한 조건만 승인 (12/26) */}
-      {!part && <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</Button>}
-      {passed > 0 && <Button data-ui="통과한 조건 승인" disabled={busy} onClick={() => act(() => api.approveFeedbackPart(e.key))}>{t(`${passed}개 승인`, `Approve ${passed}`)}</Button>}
-      <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행'))}>{part ? t(`${part.total - part.met}개 진행`, `Do ${part.total - part.met} left`) : REPLY['진행']}</Button>
+      {!part && <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단', undefined, e.status?.handled_at))}>{REPLY['중단']}</Button>}
+      {passed > 0 && <Button data-ui="통과한 조건 승인" disabled={busy} onClick={() => act(() => api.approveFeedbackPart(e.key, e.status?.handled_at))}>{t(`${passed}개 승인`, `Approve ${passed}`)}</Button>}
+      <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행', undefined, e.status?.handled_at))}>{part ? t(`${part.total - part.met}개 진행`, `Do ${part.total - part.met} left`) : REPLY['진행']}</Button>
     </>
   } else if (x.kind === 'record' || x.kind === 'library') {
     const { entry, file } = x.rec
@@ -161,6 +170,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     if (file.target !== 'project') state = <span className="kcard-m">{recordTitleLabel(file.title)}</span>
     body = <div className={`kcard-text${k === '질문' ? ' is-asked' : ''}`}>{recordLine(entry) || t('(빈 기록)', '(empty)')}</div>
     bottom = <>{entry.by && <span className="record-by"><AgentTag by={entry.by} /></span>}<Project rid={x.rid} name={x.project} /></>
+    reply = <RecordTurnReply rid={x.rid} rec={x.rec} onSaved={onSaved} />
   } else if (x.kind === 'task') {
     kind = 'task'
     label = <CardLabel icon={Icon.send}>{t('작업', 'Task')}</CardLabel>
@@ -180,31 +190,32 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     label = <CardLabel icon={Icon.branch}>{t('흐름', 'Flow')}</CardLabel>
     body = <><div className="kcard-title">{t(`결정을 기다리는 흐름 ${x.n}개`, `${plural(x.n, 'flow')} awaiting your decision`)}</div>
       <div className="ph-body">{t('방향 보고를 보고 계속 · 좁히기 · 종료를 정합니다.', 'Read the direction report and decide to continue, narrow or close.')}</div></>
-    bottom = <Project rid={x.rid} name={x.project} />
+    bottom = <><Project rid={x.rid} name={x.project} /><WhereTo label={t('흐름에서 보기', 'See in Flow')} onOpen={() => goTurn(x)} /></>
   } else {
     label = <CardLabel icon={Icon.review}>{t('수정 검토', 'Edit review')}</CardLabel>
     body = <><div className="kcard-title">{t(`에이전트가 고친 노트 ${x.n}개`, `${plural(x.n, 'note')} edited by agents`)}</div>
       <div className="ph-body">{t('컴퓨터에서 변경사항을 보고 받거나 되돌립니다.', 'Review the changes and keep or undo them.')}</div></>
-    bottom = <Project rid={x.rid} name={x.project} />
+    bottom = <><Project rid={x.rid} name={x.project} /><WhereTo label={t('수정 검토에서 보기', 'See in Edit review')} onOpen={() => goTurn(x)} /></>
   }
   const open = x.kind === 'edits' || x.kind === 'flow' ? () => goTurn(x) : () => onOpen()
   // 판단 단추 줄이 하단줄 아래에 하나 더 있어 Card 대신 틀의 클래스(cardClass)로 그린다: 자리 · 값은 같다
   return (
     <article className={cardClass({ link: true, className: 'ph-card' })} data-kind={kind} data-ui="내 차례 카드" {...opens(open)}>
       <div className="kcard-top"><CardTurn />{label}{state}</div>
-      <div className="kcard-body">{body}</div>
+      <div className="kcard-body">{body}{reply}</div>
       <div className="kcard-bot">{bottom}</div>
       {buttons && <div className={`ph-btns${sendBack ? ' is-form' : ''}`}>{buttons}</div>}
     </article>
   )
 }
 
-/** 폰에 카드가 따로 없는 답할 것 (12/22): 알림 종의 줄을 같은 카드 틀로. 누르면 처리하는 화면으로 간다 */
-function NoticeCard({ notice, projects }: { notice: Notice; projects?: { id: string; title: string }[] }) {
+/** 폰에 카드가 따로 없는 답할 것 (12/22): 알림 종의 줄을 같은 카드 틀로. 누르면 처리하는 화면으로 간다. 대화면 「ㄴ」이 있고, 대화가 없으면 처리하는 화면의 이름이 있다 (2027-01-01) */
+export function NoticeCard({ notice, projects }: { notice: Notice; projects?: { id: string; title: string }[] }) {
+  if (notice.chat && notice.wait) return <ChatTurnCard notice={notice} chat={notice.chat} wait={notice.wait} projects={projects} />
   return (
     <Card link className="ph-card" data-ui="내 차례 카드" {...opens(() => notice.open?.())}
       top={<><CardTurn /><CardLabel>{noticeKindName(notice)}</CardLabel></>}
-      bottom={notice.place && <NoticePlace id={notice.place} projects={projects} />}>
+      bottom={<>{notice.place && <NoticePlace id={notice.place} projects={projects} />}<WhereTo label={whereLabel(notice, placeNameOf(notice.place ?? '', projects))} onOpen={() => notice.open?.()} /></>}>
       <div className="kcard-title">{notice.text}</div>
     </Card>
   )

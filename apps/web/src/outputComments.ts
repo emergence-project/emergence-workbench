@@ -1,5 +1,6 @@
 // 댓글이 가는 곳 (명세 122). 작업물은 그 작업물을 건넨 대화, 문헌 · 자료 · 노트의 PDF는 오른쪽 사이드바에 열린 대화. 없으면 새 대화
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { LIBRARY_RID, studyOfPlace } from '@rw/core'
 import { askNotify } from './AgentChatParts'
 import { agentChatsApi, type Chat, type ChatRow, type OutputRow } from './api'
 import { uploadFiles } from './chatFiles'
@@ -34,7 +35,8 @@ function useCommentTo(rid: string, pick: (chats: readonly ChatRow[]) => ChatRow 
       const to = chat ?? (list.data ? undefined : pick((await agentChatsApi.list()).chats))
       askNotify()
       const said = { ...m, attach: await uploadFiles(m.attach ?? [], to && { chat: to.id }) }
-      const c = await (to ? agentChatsApi.send(to.id, said) : agentChatsApi.create({ rid, ...said, scope: { kind: 'project' } }))
+      // 공부 주제가 가진 작업물의 새 대화는 라이브러리의 대화다 (공부 화면의 에이전트 칸과 같다)
+      const c = await (to ? agentChatsApi.send(to.id, said) : agentChatsApi.create({ rid: studyOfPlace(rid) ? LIBRARY_RID : rid,...said, scope: { kind: 'project' } }))
       if (!to) made?.(c)
       client.setQueryData(qk.agentChat(c.id), c)
       void client.invalidateQueries({ queryKey: qk.agentChatLists })

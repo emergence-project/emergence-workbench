@@ -29,13 +29,12 @@ const ROWS: Record<string, string[]> = {
   '동시 실행 수': ['chats-at-once'], "AgentLimits.tsx: central ? '자동 압축 기준 ": ['compact-central', 'compact-other'], '격리가 없는 대화의 권한': ['outside-permission'],
   '서버와 맞춤': ['server-sync'], '옛 시작 권한 줄': ['start-free-project', 'start-free-app'], '중앙이 쓸 계정': ['central-account'],
   '대화 알림': ['alert-chats'], '피드백 알림': ['alert-feedback'], '소리': ['alert-sound'], '여러 기기로 쓰기': ['multi-device'], '잠자지 않기': ['stay-awake'],
-  '만드는 형식 줄': ['makeReport', 'makeTable', 'makeFigure', 'makeSlides'], 'SyncSettings.tsx: row.ui': ['sync-publish', 'sync-pull', 'app-update'], '에이전트 이어 가기': ['agent-keeper'], '새 버전으로 바꾸는 간격': ['app-restart'],
+  '만드는 형식 줄': ['makeReport', 'makeTable', 'makeFigure', 'makeSlides'], 'SyncSettings.tsx: row.ui': ['sync-publish', 'sync-pull', 'app-update'], '업데이트 중 작업 유지': ['agent-keeper'], '새 버전으로 바꾸는 간격': ['app-restart'],
   // 화면만 여는 설정
   '에이전트 계정': ['agent-sign-in'], '상태 알리기 스위치': ['agent-tools'], '이 컴퓨터에서 찾음': ['agent-tools'], '앱 개발 격리': ['app-isolation'], '계정 저장소': ['backup'], '개인 저장소': ['personal-repo'],
   '달력 주소': ['outside-accounts'], '구글 캘린더': ['outside-accounts'], '구글 클라이언트': ['outside-accounts'], '설정 동기화': ['outside-accounts'],
   '노트와 기록 저장 위치': ['data-places'], '논문 PDF 저장 위치': ['data-places'], '클라우드 줄': ['data-places'], '다른 폴더': ['data-places'], '라이브러리 경로': ['data-places'],
   '새 PDF를 저장하는 폴더': ['data-places'], 'PDF를 더 찾는 폴더': ['data-places'], '다른 컴퓨터에서 쓰는 폴더': ['data-places'],
-  '연결된 폰 줄': ['phone'], '등록한 지문 줄': ['phone'], '이 기기의 지문': ['phone'],
   '이 컴퓨터를 폰에서 열기': ['phone'], 'PhoneSettings.tsx: <>{st.installed ? t(': ['phone'], '저장 공간 줄': ['storage'],
 }
 const SHOWS = '값을 보이기만 한다', PROJECT = '앱의 설정이 아니라 프로젝트 하나의 값이다', LIBRARY = '앱의 설정이 아니라 라이브러리의 내용이다'
@@ -67,8 +66,9 @@ const SAVES: Record<string, string> = {
   'POST /api/account/login': 'outside-accounts', 'POST /api/account/cancel': 'outside-accounts', 'POST /api/account/logout': 'outside-accounts', 'POST /api/account/sync': 'outside-accounts',
   'PUT /api/google/client': 'outside-accounts', 'DELETE /api/google/client': 'outside-accounts', 'POST /api/google/connect': 'outside-accounts', 'POST /api/google/disconnect': 'outside-accounts',
   'POST /api/google/calendars': 'outside-accounts', 'PATCH /api/google/calendars/:x': 'outside-accounts', 'DELETE /api/google/calendars/:x': 'outside-accounts', 'POST /api/google/calendars/sync': 'outside-accounts', 'POST /api/google/sync/push': 'outside-accounts', 'POST /api/google/sync/restore': 'outside-accounts',
-  'POST /api/devices/server': 'devices', 'POST /api/chat-place/go': 'devices', 'PUT /api/chat-place/open': 'devices', 'POST /api/devices/:x/logout': 'devices', 'DELETE /api/devices/:x/logout': 'devices', 'POST /api/devices/:x/account-jobs': 'devices', 'DELETE /api/devices/:x/accounts/:x/:x': 'devices', 'POST /api/devices/:x/update': 'update-now',
+  'POST /api/devices/server': 'devices', 'POST /api/chat-place/go': 'devices', 'PUT /api/chat-place/open': 'devices', 'POST /api/devices/:x/logout': 'devices', 'DELETE /api/devices/:x/logout': 'devices', 'DELETE /api/devices/:x': 'devices', 'POST /api/devices/:x/restore': 'devices','POST /api/devices/:x/account-jobs': 'devices', 'DELETE /api/devices/:x/accounts/:x/:x': 'devices', 'POST /api/devices/:x/update': 'update-now',
   'DELETE /api/phone/links/:x': 'phone', 'DELETE /api/phone/passkeys/:x': 'phone', 'POST /api/phone/passkeys/options': 'phone', 'POST /api/phone/passkeys': 'phone',
+  'DELETE /api/phone/server/links/:x': 'phone', 'DELETE /api/phone/server/passkeys/:x': 'phone',
   'POST /api/phone/on': 'phone', 'POST /api/phone/off': 'phone', 'POST /api/app-key/ticket': 'phone', 'POST /api/app-box/on': 'app-isolation', 'PUT /api/app/folders/work': 'work-folder', 'POST /api/backup': 'backup',
   'POST /api/mcp-servers': 'agent-tools', 'PUT /api/mcp-servers/:x': 'agent-tools', 'DELETE /api/mcp-servers/:x': 'agent-tools', 'POST /api/agent-hooks/install': 'agent-tools', 'POST /api/setup/agents/:x/register': 'agent-tools',
   'PUT /api/setup/git': 'personal-repo', 'POST /api/setup/personal/create': 'personal-repo', 'PUT /api/setup/personal': 'personal-repo', 'PUT /api/setup/library': 'data-places', 'POST /api/setup/library/create': 'data-places',

@@ -60,6 +60,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/library/study/<id>/outline  에이전트와 목차 조율 (명세 181 PR 2)
  *   #/library/study/_new/<대화>   에이전트와 정하는 새 주제. 주제의 id는 _로 시작하지 않는다
  *   #/library/study/<id>/note/<노트 id>[#절]  그 주제에서 다듬는 공부 노트 (명세 175)
+ *   #/library/study/<id>/file/<작업물>  그 주제가 가진 작업물 하나 (2027-01-01)
  *   #/library/learn        옛 "공부할 것" 주소 → 지식 첫 화면 (10/6: 만들기 메뉴와 점검 "초안 검토"로 합침)
  *   #/r/<연구>/c/<id>[#절] 개념노트 (라이브러리)를 이 프로젝트의 작업 화면에서
  *   #/r/<연구>/p/<id>      문헌노트 (라이브러리)를 이 프로젝트의 작업 화면에서
@@ -80,7 +81,7 @@ export type Route =
   | { page: 'account'; part?: 'calendar' }
   /** 에이전트 대화 (10/21). id가 없으면 새 대화. project는 id 'repo'(저장소 쪽, 12/23)가 보일 프로젝트 */
   | { page: 'agent'; id?: string; project?: string }
-  | { page: 'turns'; /** 이 곳의 것만 (프로젝트 id · _app · _library …) */ place?: string }
+  | { page: 'turns'; /** 이 곳의 것만 (프로젝트 id · _app · _library …) */ place?: string; /** 일주일 넘은 것만 (폰의 홈, 2027-01-02) */ old?: true }
   /** 폰의 관리 (홈의 ⚙, 12/26)와 라이브러리 첫 화면 */
   | { page: 'manage' }
   | { page: 'shelves' }
@@ -101,7 +102,7 @@ export type Route =
   | { page: 'library'; topic?: string; section?: string; view?: 'map'; list?: true; subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; showEmpty?: boolean; /** 「프로젝트」 탭: 프로젝트 공통지식만 (명세 165) */ scope?: 'shared' }
   /** 지식 지도 (10/6: 지식 화면의 보기에서 왼쪽 띠의 페이지로, 주소는 그대로) */
   | { page: 'kmap'; topic?: string }
-  | { page: 'study'; list?: true; /** 에이전트와 정하는 중인 새 주제의 대화 */ draft?: string; book?: string; chapter?: number; view?: StudyView; /** 푸는 묶음 (view가 solve일 때) */ set?: string; /** 그 주제의 공부 노트 (명세 175) */ note?: string; section?: string }
+  | { page: 'study'; list?: true; /** 에이전트와 정하는 중인 새 주제의 대화 */ draft?: string; book?: string; chapter?: number; view?: StudyView; /** 푸는 묶음 (view가 solve일 때) */ set?: string; /** 그 주제의 공부 노트 (명세 175) */ note?: string; section?: string; /** 그 주제가 가진 작업물 */ file?: string }
   | { page: 'concept'; rid: string; id: string; section?: string }
   | { page: 'paper'; rid: string; id: string }
   | { page: 'overview'; rid: string; anchor?: string }
@@ -230,7 +231,7 @@ export function parseRoute(hash: string): Route {
   // 피드백 키는 「날짜 시각 대상」이라 proposals로 시작하지 않는다
   if (parts[0] === 'feedback' && parts[1] === 'proposals') return { page: 'feedback', proposals: true, ...(parts[2] && { report: parts[2] }) }
   if (parts[0] === 'feedback') return parts[1] ? { page: 'feedback', key: parts.slice(1).join('/') } : { page: 'feedback' }
-  if (parts[0] === 'turns') { const place = new URLSearchParams(query).get('place'); return { page: 'turns', ...(place && { place }) } }
+  if (parts[0] === 'turns') { const q = new URLSearchParams(query), place = q.get('place'); return { page: 'turns', ...(place && { place }), ...(q.has('old') && { old: true as const }) } }
   if (parts[0] === 'manage') return { page: 'manage' }
   if (parts[0] === 'shelves') return { page: 'shelves' }
   if (parts[0] === 'memos' && parts[1] === 'calendar') return { page: 'memos', calendar: true, ...(parts[2] && { id: parts[2] }) }
@@ -271,6 +272,7 @@ export function parseRoute(hash: string): Route {
       if (parts[2] === 'list') return { page: 'study', list: true }
       if (parts[2] === '_new') return { page: 'study', ...(parts[3] ? { draft: parts[3] } : { list: true }) }
       if (parts[2] && parts[3] === 'note' && raw[4]) { const [note, section] = withSection(raw[4]); return { page: 'study', book: parts[2], note, ...(section && { section }) } }
+      if (parts[2] && parts[3] === 'file' && parts[4]) return { page: 'study', book: parts[2], file: parts[4] }
       const view = STUDY_VIEWS.find((v) => v === parts[3])
       return { page: 'study', ...(parts[2] && { book: parts[2] }), ...(view ? { view, ...(view === 'solve' && parts[4] && { set: parts[4] }) } : Number(parts[3]) > 0 && { chapter: Number(parts[3]) }) }
     }
@@ -313,7 +315,7 @@ export function href(r: Route): string {
     case 'network': return `#/network${r.person ? `/${e(r.person)}` : ''}`
     case 'feedback': return r.proposals ? `#/feedback/proposals${r.report ? '/' + e(r.report) : ''}` : `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
-    case 'turns': return `#/turns${r.place ? `?place=${e(r.place)}` : ''}`
+    case 'turns': return `#/turns${r.place ? `?place=${e(r.place)}` : r.old ? '?old=1' : ''}`
     case 'manage': return '#/manage'
     case 'shelves': return '#/shelves'
     case 'memos': return `#/memos${r.calendar ? '/calendar' : ''}${r.id ? `/${e(r.id)}` : ''}`
@@ -342,7 +344,7 @@ export function href(r: Route): string {
       return r.view === 'map' ? href({ page: 'kmap', ...(r.topic && { topic: r.topic }) }) : `#/library${r.topic ? `/t/${e(r.topic)}${r.section ? `#${e(r.section)}` : ''}` : ''}`
     }
     case 'kmap': return `#/library/map${r.topic ? `/${e(r.topic)}` : ''}`
-    case 'study': return `#/library/study${r.list ? '/list' : r.draft ? `/_new/${e(r.draft)}` : r.book ? `/${e(r.book)}${r.note ? `/note/${e(r.note)}${r.section ? `#${e(r.section)}` : ''}` : r.view ? `/${r.view}${r.view === 'solve' && r.set ? `/${e(r.set)}` : ''}` : r.chapter ? `/${r.chapter}` : ''}` : ''}`
+    case 'study': return `#/library/study${r.list ? '/list' : r.draft ? `/_new/${e(r.draft)}` : r.book ? `/${e(r.book)}${r.note ? `/note/${e(r.note)}${r.section ? `#${e(r.section)}` : ''}` : r.file ? `/file/${e(r.file)}` : r.view ? `/${r.view}${r.view === 'solve' && r.set ? `/${e(r.set)}` : ''}` : r.chapter ? `/${r.chapter}` : ''}` : ''}`
     case 'concept': return `#/r/${e(r.rid)}/c/${e(r.id)}${r.section ? `#${e(r.section)}` : ''}`
     case 'paper': return `#/r/${e(r.rid)}/p/${e(r.id)}`
     case 'overview': return `#/r/${e(r.rid)}${r.anchor ? `?at=${e(r.anchor)}` : ''}`

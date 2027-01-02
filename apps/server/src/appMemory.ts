@@ -100,12 +100,21 @@ export const CHAT_MIN = 3
 export const CHAT_MAX = CHAT_PICK_MAX
 
 /**
- * 이 컴퓨터의 안전 상한: 코어 하나에 대화 하나, 메모리 PER_CHAT_GB에 대화 하나 (16GB · 8코어 → 5, 32GB · 12코어 → 10, 64GB · 18코어 → 18).
- * 평소에는 여유(spare)가 먼저 막는다. 대화가 코어보다 많으면 저마다 한 스레드만 써도 서로 기다리고,
- * 쉬던 대화들이 함께 무거운 일을 시작할 때 메모리가 모자라지 않게 하는 마지막 선이다.
+ * 이 컴퓨터의 안전 상한을 세는 몫: gb = 대화 하나의 메모리, perCore = 코어 하나의 대화 수. 막 연 대화의 몫(PER_CHAT_GB · CHAT_CPUS)과는 따로 정한다.
+ * 32GB부터는 넉넉히 센다 (2027-01-01 사용자 「메모리와 cpu가 많이 남는데 상한을 늘리자.」: 32GB · 12코어에서 11개가 돌 때 메모리 77%가 남고 부하는 2.35였다).
+ * 그보다 작으면 macOS와 앱이 쓰는 몫이 크고 잰 값이 없어 전의 몫을 그대로 둔다.
+ */
+const CAP_BIG_GB = 32
+const CAP_BIG = { gb: 2, perCore: 1.5 }
+const CAP_SMALL = { gb: 3, perCore: 1 }
+
+/**
+ * 이 컴퓨터의 안전 상한 (16GB · 8코어 → 5, 24GB · 12코어 → 8, 32GB · 12코어 → 16, 64GB · 18코어 → 27).
+ * 평소에는 여유(spare)가 먼저 막는다. 쉬던 대화들이 함께 무거운 일을 시작할 때를 위한 마지막 선이다.
  */
 export function chatCap(total = os.totalmem(), cpus = os.availableParallelism()): number {
-  return Math.max(CHAT_MIN, Math.min(CHAT_MAX, Math.floor(total / (PER_CHAT_GB * GB)), cpus))
+  const { gb, perCore } = total >= CAP_BIG_GB * GB ? CAP_BIG : CAP_SMALL
+  return Math.max(CHAT_MIN, Math.min(CHAT_MAX, Math.floor(total / (gb * GB)), Math.floor(cpus * perCore)))
 }
 
 /**

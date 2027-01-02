@@ -311,12 +311,30 @@ export function newSlides(wb: Workbench, from: string | undefined, byUser: boole
     const ext = path.extname(src.name)
     name = `${[...path.basename(src.name, ext)].slice(0, 100).join('')} ${t('사본', 'copy')}${ext}`
   }
-  const id = newId(wb, from === undefined ? 'slides.html' : name), dir = path.join(outputsRoot(wb), id), copy = versionFile(dir, 1, name)
-  fs.mkdirSync(path.dirname(copy), { recursive: true })
-  writeAtomic(path.join(dir, name), text)
-  writeAtomic(copy, text)
-  const at = stamp('t'), sha = shaOf(copy)
-  const raw: RawOutput = { name, state: 'checked', created: at, versions: [{ n: 1, at, by: ME, size: Buffer.byteLength(text), ...(sha && { sha }) }], extra: {} }
+  return putNew(wb, name, Buffer.from(text), from === undefined ? 'slides.html' : name)
+}
+
+/** 사용자가 올린 파일 (2027-01-01, 공부 주제): 언제나 새 작업물이다. 같은 이름의 앞 것을 덮거나 그 판으로 만들지 않는다 */
+export function uploadOutput(wb: Workbench, name: string, data: Buffer): OutputRow {
+  const as = name.normalize('NFC').trim()
+  if (!isName(as)) throw new WorkbenchError(400, t(`파일 이름으로 쓸 수 없음: ${as}`, `Cannot be used as a file name: ${as}`))
+  if (!data.length) throw new WorkbenchError(400, t('빈 파일은 올리지 않습니다', 'An empty file is not uploaded'))
+  return putNew(wb, as, data)
+}
+
+/** 「나」의 판 1이고 확인함인 새 작업물. 10MB가 넘으면 건넨 것과 같이 사본을 두지 않고 git에서 뺀다 */
+function putNew(wb: Workbench, name: string, data: Buffer, slugOf = name): OutputRow {
+  const id = newId(wb, slugOf), dir = path.join(outputsRoot(wb), id), cur = path.join(dir, name), big = data.length > BIG
+  fs.mkdirSync(dir, { recursive: true })
+  if (big) ignoreBig(dir, name)
+  writeAtomic(cur, data)
+  if (!big) {
+    const copy = versionFile(dir, 1, name)
+    fs.mkdirSync(path.dirname(copy), { recursive: true })
+    tracked(copy, () => cloneFile(cur, copy))
+  }
+  const at = stamp('t'), sha = shaOf(cur)
+  const raw: RawOutput = { name, state: 'checked', created: at, versions: [{ n: 1, at, by: ME, size: data.length, ...(sha && { sha }) }], extra: {} }
   return rowOf(wb, id, dir, raw, save(dir, raw), [])
 }
 

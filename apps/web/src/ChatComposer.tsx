@@ -14,11 +14,14 @@ import { isAppFiles } from './appFiles'
 import { RepoPathContext } from './repoPaths'
 import { qk } from './queries'
 import { href, type Route } from './router'
+import { usePhone } from './phoneLayout'
 import { useDismiss } from './useDismiss'
 import { cropSrc } from './attachCrop'
 import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, imageSrc, useInbox, withNote } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { capturePart } from './screenCapture'
+import { canRecord, MAX_SHEETS, recordScreen } from './screenRecord'
+import { flash } from './flash'
 import { useAgentPlace } from './AgentPick'
 import { placeOf, readableHash, screenLine } from './screenView'
 import { fileAttaches, splitFiles, uploadFiles } from './chatFiles'
@@ -125,6 +128,14 @@ export function fillDraft(keep: string, text: string) {
   const had = unsent.get(keep)?.trim(), more = markdownToBullets(text)
   if (!had?.endsWith(more.trim())) unsent.set(keep, `${had ? `${had}\n\n` : ''}${more}`)
   window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
+}
+
+/** 그 입력란(keep)에 그림을 붙인다 (화면 녹화). 녹화하는 동안 다른 화면으로 옮겨 가 입력란이 사라졌어도, 돌아오면 붙어 있다. 한 번에 보내는 수를 넘어 못 붙인 수를 준다 */
+export function addDraftPictures(keep: string, more: Picture[]): number {
+  const had = unsentKit.get(keep), all = [...(had?.images ?? []), ...more]
+  unsentKit.set(keep, { attach: had?.attach ?? [], images: all.slice(0, CHAT_IMAGES_MAX) })
+  syncDraft(keep)
+  return Math.max(0, all.length - CHAT_IMAGES_MAX)
 }
 
 /** 같은 대화의 다른 입력란(그림 + 대화 창)에서 쓴 글을 이 대화의 입력란들이 다시 읽게 한다 (창을 닫을 때, PictureChat) */
@@ -346,10 +357,25 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
     // 복사한 앱 안 링크는 이름만이 아니라 [이름](#/…)로 (12/23, chatPaste.ts), 「- 」 목록은 친 글처럼 「• 」로 (12/26)
     onListPaste(e, pastedText(e.clipboardData.getData('text/plain'), linksIn(e.clipboardData.getData('text/html')), (r) => ROUTE_NAME[r.page]))
   }
+  const record = (to: string) => {
+    if (images.length + MAX_SHEETS > CHAT_IMAGES_MAX) return setFail(t(`녹화는 그림 ${MAX_SHEETS}장까지 만듭니다. 붙인 그림을 ${CHAT_IMAGES_MAX - MAX_SHEETS}장 이하로 줄인 뒤 녹화하세요`, `A recording makes up to ${MAX_SHEETS} images. Keep ${CHAT_IMAGES_MAX - MAX_SHEETS} or fewer attached, then record`))
+    setFail(null)
+    const from = location.hash
+    void recordScreen((pics) => {
+      const left = addDraftPictures(to, pics)
+      flash(left ? t(`녹화를 붙였지만 그림 ${left}장은 자리가 없어 빠졌습니다`, `Recording attached, but ${left} image(s) did not fit`) : t('녹화를 입력란에 붙였습니다. 보내기 전에 눌러서 확인하세요', 'Recording attached to the input box. Click it to check before sending'),
+        location.hash === from ? undefined : { label: t('입력란으로 가기', 'Go to the input box'), run: () => { location.hash = from } })
+    })
+  }
   // 끌어 놓기 (12/2): 입력란이 든 대화 칸 어디에 놓아도 붙이기 · 붙여넣기와 같은 길(addFiles)로 (chatDrop.ts)
   const dropping = useFileDrop(root, (files) => void addFiles(files))
 
   const all = [...(auto && !autoOff ? [auto] : []), ...attach]
+  // 폰의 대화 입력란은 쉬는 동안 한 줄이다 (2027-01-02 사용자 승인 시안 phone-v2, styles/phone.css). 글 칸을 누르면 커지고, 비운 채 바깥을 누르면 돌아간다.
+  // 초점만으로 정하지 않는다: 폰에서는 아래 줄의 단추를 누르는 순간 글 칸이 초점을 잃어, 누르려던 단추가 사라진다
+  const phone = usePhone(), [wide, setWide] = useState(false)
+  useDismiss(phone && wide, root, () => setWide(false), undefined, false)
+  const resting = phone && !wide && !full && !all.length && !images.length && !capture && !hold && !fail && !outerFail && !picking && !sendAt
   /** rest = 바로 보내는 / 명령일 때만: 보낸 뒤 입력란에 남길 글 (명령 뒤에 적어 둔 글). 명령은 첨부를 읽지 않으므로 첨부도 보내지 않고 그 글과 함께 남긴다 */
   const submit = async (value = full, rest?: string) => {
     if (capture) return
@@ -439,7 +465,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
   return (<>
     <NextActions chat={actionChat} blocked={!!(full || busy || onStop || shooting || attach.length || images.length)}
       send={message => void submit(message)} />
-    <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>
+    <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}${resting ? ' resting' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>
       {dropping && <div className="ac-drop-hint" data-ui="파일 놓을 곳" aria-hidden><span className="ac-drop-ico">{Icon.clip}</span>{t('놓으면 파일을 붙입니다', 'Drop to attach files')}</div>}
       {(all.length > 0 || images.length > 0) && (
         <div className="ac-chips ac-tiles" ref={chips}>
@@ -452,7 +478,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
       {voice.panel}
       <div className="ac-input" hidden={!!capture}>
         {calls.length > 0 && <CallChips calls={calls} open={callOpen} setOpen={setCallOpen} hide={scrolled} onWidth={setIndent} onPicked={() => box.current?.focus()} onFail={setFail} />}
-        <textarea ref={box} rows={2} value={text} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus} style={indent ? { textIndent: indent } : undefined}
+        <textarea ref={box} rows={resting ? 1 : 2} onFocus={() => setWide(true)} value={text} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus} style={indent ? { textIndent: indent } : undefined}
           onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)} onChange={(e) => onType(e.target, 'isComposing' in e.nativeEvent && e.nativeEvent.isComposing === true)}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd} onPaste={onPaste} onCopy={onListCopy} onCut={onListCopy} />
         {menu && <CaretMenu box={box} picks={picks} hi={caretMenu.hi} setHi={caretMenu.setHi} command={menu.kind === '/'} ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}
@@ -482,6 +508,7 @@ export function Composer({ actionChat, rid, auto, settings, onSettings, onSubmit
               {item(Icon.clip, t('파일 · 그림 올리기', 'Upload files or images'), () => file.current?.click())}
               {(research || filesRid || claude) && item(Icon.pdf, research ? t('노트 · 프로젝트 파일 추가', 'Add notes or project files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
               {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: readableHash(), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }), undefined, true)}
+              {keep && canRecord() && item(Icon.record, t('화면 녹화 (10초)', 'Record screen (10 s)'), () => record(keep))}
               {item(Icon.command, t('명령 · 스킬 고르기', 'Pick a command or skill'), () => startToken('/'), '/', true)}
             </>
           }}

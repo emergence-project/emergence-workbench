@@ -1,9 +1,11 @@
 /** 에이전트 대화의 항목들: 줄 하나하나 · 할 일 · 바뀐 파일 줄 · 대화 머리 (AgentChats.tsx에서 나눔). 허락 · 계획 · 시안 카드는 AgentAskCards.tsx */
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useBarSlot, useScreenBar } from './phone/screen'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, APP_RID, CENTRAL_RID, type Attach, type Chat, type ChatItem, type Todo } from './api'
-import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_RID, sameNoteFile } from '@rw/core'
 import { josa, t } from './i18n'
 import { Icon } from './icons'
 import { MemoText } from './memo'
@@ -29,7 +31,7 @@ import { Dialog } from './parts/Dialog'
 import { useCloudLift } from './CloudChat'
 import { DebateBrought, DebateEnd, DebateLine, DebateMember } from './Debate'
 import { TRUST_NAME, type Fill } from './ChatComposer'
-import { SentAttach } from './appFiles'
+import { SentAttach, SentImage } from './appFiles'
 import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
@@ -55,7 +57,7 @@ import { TaskCard, TaskCardSpot, taskCardPending } from './AgentTaskCard'
 import { CanonCard, CanonCardSpot, canonCardPending } from './AgentCanonCard'
 import { TopicCard, TopicCardSpot, topicCardPending } from './AgentTopicCard'
 import { Tag } from './parts/Tag'
-import { WorkLink } from './specLink'
+import { specRoute, WorkLink, workName } from './specLink'
 import { isWrongLine } from './studyModel'
 import { QuestionCard } from './AgentQuestionCard'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -134,15 +136,15 @@ function EditLine({ chat, it, onChanges }: { chat: RowChat; it: Extract<ChatItem
 /** 작은 실수의 고침은 버전 기록에서 보므로 줄을 두지 않는다 (명세 136 5). 파일에 쓰지 않고 이 대화의 제안으로 남았을 때만 보인다 */
 function SmallEditLine(p: Parameters<typeof EditLine>[0]) {
   const held = useAgentEdits(p.chat.rid === LIBRARY_RID ? LIBRARY_SCOPE : p.chat.rid).data?.suggestions
-  return held?.some((s) => s.chat === p.chat.id && s.target.kind === 'note' && s.target.file === p.it.file) ? <EditLine {...p} /> : null
+  return held?.some((s) => s.chat === p.chat.id && s.target.kind === 'note' && sameNoteFile(s.target.file, p.it.file)) ? <EditLine {...p} /> : null
 }
 
-function AttachChips({ chat, attach, images, names }: { chat: string; attach?: Attach[]; images?: number; names?: string[] }) { // 그림은 파일 이름으로 (11/20: 「그림 1」이 이름처럼 읽혔다), 이름 없던 지시는 장수로
+function AttachChips({ chat, it: { attach, images, imageNames: names, pics } }: { chat: string; it: Extract<ChatItem, { kind: 'user' }> }) { // 남긴 파일이 있는 그림은 그림으로 (명세 186 PR 5). 그림은 파일 이름으로 (11/20: 「그림 1」이 이름처럼 읽혔다), 이름 없던 지시는 장수로
   if (!attach?.length && !images) return null
   return (
     <div className="ac-chips">
       {attach?.map((a, i) => <SentAttach key={i} a={a} chat={chat} />)}
-      {names?.length ? names.map((n, i) => <Tag key={`i${i}`} title={n}>{t('그림', 'Image')} · {n || i + 1}</Tag>) : !!images && <Tag>{t(`그림 ${images}장`, `${images} image${images > 1 ? 's' : ''}`)}</Tag>}
+      {pics?.length || names?.length ? (pics ?? names ?? []).map((_, i) => <SentImage key={`i${i}`} chat={chat} pic={pics?.[i]} name={names?.[i]} n={i + 1} />) : !!images && <Tag>{t(`그림 ${images}장`, `${images} image${images > 1 ? 's' : ''}`)}</Tag>}
     </div>
   )
 }
@@ -183,12 +185,12 @@ export function ItemView({ chat, it, who, lastReview = false, docked, onError, o
       // 중앙이 전한 말 (11/30 사용자 결정 시안 C-B-B 1절): 내 말풍선과 같은 부품을 왼쪽에, 머리 「중앙이 전함 · 시각」. 되돌리기는 없다
       <li className="ac-relayed" data-ui={it.from ? '다른 대화가 전함' : '중앙이 전함'} title={when}>
         <div className="ac-relay-head">{it.from ? <TalkHead from={it.from} at={it.at} /> : <>{t('중앙이 전함', 'Relayed by Central')} · {hm(it.at)}</>}</div>
-        <div className="ac-me relayed"><MemoText text={it.text} /><AttachChips chat={chat.id} attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></div>
+        <div className="ac-me relayed"><MemoText text={it.text} /><AttachChips chat={chat.id} it={it} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></div>
       </li>
     ) : (() => {
       const said = <>
         {chat.rid === CENTRAL_RID ? <SaidInRoom text={it.text} /> : <MemoText text={it.text} />}
-        <AttachChips chat={chat.id} attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
+        <AttachChips chat={chat.id} it={it} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
         {it.point && onRewind && !isLive(chat.state) && (
           <IconButton sm muted className="ac-rewind" data-ui="여기로 되돌리기" data-tip={t('여기로 되돌리기', 'Rewind to here')} aria-label={t('여기로 되돌리기', 'Rewind to here')} onClick={() => onRewind(it.point!)}>{Icon.revert}</IconButton>
         )}
@@ -322,9 +324,18 @@ export function ChatHead({ chat, onBack, back, mark: place, onWide, more, pane, 
   const tip = [sname, waitLine(chat.waiting)].filter(Boolean).join(' · ')
   // 상태는 제목 앞 점 하나 (11/30 화면 결정 2a A: 대화 목록 줄과 같은 자리, 이름은 가리키면). 차례가 끝난 대화는 점이 없고 옆의 해결 아이콘이 그 뜻
   const shown = shownState(chat)
-  const projects = useProjects()
+  const projects = useProjects(), slot = useBarSlot()
   const mark = asksMe(chat) || fixesMe(chat) ? <span className="turn-dot" role="img" aria-label={tip} title={tip} />
     : shown === 'running' || shown === 'waiting' || shown === 'error' ? <ChatStateMark state={shown} name={!compact && inBackground(chat) ? STATE_NAME.running : tip} /> : null
+  const fresher = fresh && <FreshDialog chat={chat} onClose={() => setFresh(false)} />
+  // 폰의 대화 화면 (2027-01-02 사용자 승인 시안 phone-v2): 머리줄은 폰 머리줄 한 줄뿐이다. 늘 보일 것만 그 줄에 그리고, 나머지는 ⋯ 시트에 (HeadMore · ChatToolsSheet)
+  if (slot && !compact) return (<>
+    {createPortal(<>{mark}{chat.rid === CENTRAL_RID && <CentralBoardButton narrowOnly />}{!chat.machine && <DebateEnd chat={chat} onError={onError} />}</>, slot)}
+    {renaming && <div className="ac-head" data-ui="대화 헤더"><TitleInput value={chat.title} onDone={(v) => { setRenaming(false); if (v !== null) void actions.rename(v) }} /></div>}
+    {tools}
+    {!chat.machine && <HeadMore inBar chat={chat} live={live} more={more} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onArchiveLater={(on) => void archiveLater(on)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} onError={onError} />}
+    {fresher}
+  </>)
   return (<>
     <div className="ac-head" data-ui="대화 헤더">
       {onBack && <BackToList tip={back} onClick={onBack} />}
@@ -354,19 +365,20 @@ export function ChatHead({ chat, onBack, back, mark: place, onWide, more, pane, 
       {!chat.machine && !onPane && <ReviewButton chat={chat} onError={onError} />}{tools}
       {chat.machine ? more && <MoreMenu small ui="대화 더 보기" items={more} /> : <HeadMore chat={chat} live={live} more={more} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onArchiveLater={(on) => void archiveLater(on)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} onError={onError} />}
     </div>
-    {fresh && <FreshDialog chat={chat} onClose={() => setFresh(false)} />}  </>)
+    {fresher}</>)
 }
 
 /**
  * 대화 머리줄 ⋯. 중앙(central)은 보관 대신 「새로 시작」(12/1 사용자 결정 「중앙은 보관을 빼고 새로 시작 하나만」), 보관함의 옛 중앙은 꺼내지 않고 읽기 · 지우기만.
  * 프로젝트의 주 대화와 물러난 옛 주 대화도 같다 (12/15 사용자 「중앙 대화와 동일하게」)
  */
-function HeadMore({ chat, live, more = [], onRename, onArchive, onArchiveLater, onFresh, onRemove, onRecord, onError }: { chat: Chat; live: boolean; more?: MoreItem[] | undefined;onRename(): void; onArchive(v: boolean): void; onArchiveLater(on: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void; onError(m: string): void }) {
+function HeadMore({ inBar = false, chat, live, more = [], onRename, onArchive, onArchiveLater, onFresh, onRemove, onRecord, onError }: { chat: Chat; live: boolean; more?: MoreItem[] | undefined;onRename(): void; onArchive(v: boolean): void; onArchiveLater(on: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void; onError(m: string): void; /** 폰의 대화 화면: 메뉴 대신 폰 머리줄의 ⋯ 시트에 줄을 준다 */ inBar?: boolean }) {
   const lift = useCloudLift(chat, onError)
   // 좁은 화면과 폰에는 오른쪽 칸이 없다: 방의 사람 · 권한 · 초대를 창으로 연다
   const room = useRoom(), narrow = useNarrow(), [manage, setManage] = useState(false)
   const archived = !!chat.archived, main = !!chat.main, central = chat.rid === CENTRAL_RID || main || !!chat.oldMain, blocked = freshBlocked(chat)
-  return <><MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
+  const items: MoreItem[] = [
+    ...(inBar && (chat.spec ?? chat.pr) ? [{ label: workName(chat) ?? '', ui: chat.spec ? '맡은 명세' : '대화 PR', onClick: () => { if (chat.spec) go(specRoute(chat.spec)); else window.open(chat.pr?.url, '_blank', 'noreferrer') } }] : []),
     ...more,
     { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
     { label: t('링크 복사', 'Copy link'), ui: '대화 링크 복사', onClick: () => void copyChatLink(chat) },
@@ -379,7 +391,9 @@ function HeadMore({ chat, live, more = [], onRename, onArchive, onArchiveLater, 
       : !archived && (live || inBackground(chat)) ? [{ label: chat.archiveLater ? t('끝나면 보관 취소', 'Do not archive when done') : ARCHIVE_LATER(), ui: '끝나면 보관', onClick: () => onArchiveLater(!chat.archiveLater) }]
       : [{ label: archived ? t('보관함에서 복원', 'Restore') : t('보관함에 넣기', 'Archive'), onClick: () => onArchive(!archived) }],
     { label: t('삭제', 'Delete'), ui: '대화 지우기', danger: true, disabled: live || !archived, tip: !archived ? t('보관함에 넣은 대화만 지웁니다', 'Only archived conversations can be deleted') : undefined, onClick: onRemove },
-  ]} />
+  ]
+  useScreenBar(inBar ? { title: chat.title, items } : null)
+  return <>{!inBar && <MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={items} />}
   {manage && <Dialog ui="단체방" title={t('단체방 · 토론', 'Group room and debate')} onClose={() => setManage(false)} footer={<Button onClick={() => setManage(false)}>{t('닫기', 'Close')}</Button>}><RoomManage chat={chat} /><VerdictLog /></Dialog>}</>
 }
 

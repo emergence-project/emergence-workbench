@@ -687,10 +687,13 @@ try {
     await page.screenshot({ path: `${out}/feedback-auto-viewer.png` })
     const go = await box.locator('[data-ui="이대로 진행"]').boundingBox(), side = await box.locator('.gallery-head-side').boundingBox()
     assert(go.x + go.width <= side.x, 'Go ahead was not on the picture side')
+    // 버튼에 보이는 시안 이름이 그대로 적히고, 보던 판의 시각이 함께 간다 (1/2)
+    const label = (await box.locator('[data-ui="이대로 진행"]').innerText()).trim()
+    assert.match(label, /^card-keep\S* 진행$/, 'The go-ahead button did not name the mockup')
     await box.locator('[data-ui="이대로 진행"]').click()
     await eventually(() => sent.length === 3, 'Go ahead was not sent')
-    assert.deepEqual([sent[2].path, sent[2].body.verdict], ['/api/feedback/review', '진행'])
-    assert.match(sent[2].body.note,/^시안 card-\S+ 진행$/)
+    assert.deepEqual([sent[2].path, sent[2].body.verdict, sent[2].body.note], ['/api/feedback/review', '진행', `시안 ${label}`])
+    assert(sent[2].body.base, 'Go ahead did not say which version the user saw')
     // 접으면 오른쪽 끝에 띠만 남고, 다시 펼친다
     await box.locator('[data-ui="크게 보기 대화 접기"]').click()
     assert.equal(await box.locator('[data-ui="그림 대화"]').count(), 0, 'Folding left the conversation open')
@@ -708,6 +711,14 @@ try {
       return c.y + c.height <= w.y + w.height + 1
     }, 'The message box was cut off in a narrow window')
     await page.screenshot({ path: `${out}/feedback-auto-narrow.png` })
+    // 화면이 모르는 새 판이 있으면 서버가 거절하고(409), 화면은 새 판을 다시 읽어 「새 판 보기」를 보인다 (1/2)
+    await page.setViewportSize({ width: 1200, height: 760 })
+    await patch(/\/api\/feedback\/all$/, (b) => ({ ...b, entries: b.entries.map((x) => (x.key === '2026-10-04 14:30 홈 › 프로젝트 카드' ? { ...x, status: { ...x.status, handled_at: '2099-01-01T00:00' } } : x)) }))
+    await page.route(/\/api\/feedback\/review$/, (route) => route.fulfill({ status: 409, json: { error: '그 사이 새 판이 생겨 보내지 않았습니다' } }))
+    await box.locator('[data-ui="이대로 진행"]').click()
+    await box.getByText('새 판 보기').waitFor()
+    assert.equal(await box.locator('[data-ui="이대로 진행"]').isDisabled(), true, 'Go ahead stayed enabled on an old version')
+    await page.screenshot({ path: `${out}/feedback-auto-new-version.png` })
   })
   // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 「수정하기」로 고치던 글은 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미루며,
   // 「올리기」는 고친 유형 · 위치 · 본문 그대로 보낸다. 카드를 여는 것만으로는 피드백에 아무것도 생기지 않는다
@@ -851,7 +862,7 @@ try {
     await b.toBody()
     await keys('Enter', '1', '2')
     assert.equal(answers().length, 0, 'A key answered one of two permission cards nobody clicked')
-    await cards.nth(await cards.nth(0).evaluate((el, title) => !!el.closest('[data-ui="작업 현황 줄"]')?.textContent?.includes(title), k2.title) ? 0 : 1).locator('[data-ui="허락 버튼"]').click()
+    await cards.nth(await cards.nth(0).evaluate((el, title) => !!el.closest('[data-ui="작업 설명 줄"]')?.textContent?.includes(title), k2.title) ? 0 : 1).locator('[data-ui="허락 버튼"]').click()
     await eventually(() => answers().length === 1, 'Allowing on the second row did not send an answer')
     assert.deepEqual(answers()[0], { path: `/api/agent-chats/${k2.id}/answer`, body: { ask: k2.ask, answer: 'allow' } })
     // 4) 같은 줄에서 물음이 다른 것으로 바뀌어 카드가 다시 그려진다: 다시 그려질 때도 초점을 가져가지 않고, 답은 새 물음 id로 간다
@@ -880,9 +891,11 @@ try {
     const before = answers().length
     await keys('1')
     for (const w of answers().slice(before)) assert.deepEqual([w.path, w.body.ask], [`/api/agent-chats/${b.central}/answer`, 'central-own'], 'A key meant for Central\'s own card answered a sub-conversation')
-    // 줄 제목을 누르면 전처럼 그 대화로 간다
-    await page.locator('[data-ui="작업 현황 줄 열기"]').filter({ hasText: k1.title }).click()
-    await eventually(() => page.url().includes(`#/agent/${encodeURIComponent(k1.id)}`) || page.url().includes(`#/agent/${k1.id}`), 'The row title did not open the conversation')
+    // 줄을 펼치면 「대화 열기 ›」로 그 대화에 간다 (2027-01-01: 「내 차례」 절을 작업 목록에 합침)
+    const row1 = page.locator('[data-ui="작업 설명 줄"]').filter({ hasText: k1.title })
+    await row1.locator('[data-ui="작업 설명 줄 펼치기"]').click()
+    await row1.locator('[data-ui="작업 현황 대화 열기"]').click()
+    await eventually(() => page.url().includes(`#/agent/${encodeURIComponent(k1.id)}`) || page.url().includes(`#/agent/${k1.id}`), 'The opened row did not lead to the conversation')
     // 진행 중인 줄을 펼쳐 누르는 물어보기는 그 대화를 열고 입력란에 그 작업을 붙인다 (12/23, 명세 127. 12/26부터 펼친 줄에)
     b.view.kids = [{ ...k1, run: true }]
     await page.goBack()

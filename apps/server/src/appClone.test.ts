@@ -225,6 +225,26 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     expect(read(b.dir)).toBe('keep\n')
   })
 
+  it('옛 커밋에 「소개: 그대로」가 있어도 고친 소개 절을 조각에 적고, 그 줄이 있는 커밋만 고친 절은 답에 알린다 (2027-01-02 피드백)', async () => {
+    const about = appWorktrees(root, base, undefined, { ...PROFILE, about: true }, async (_d, args) => {
+      if (args[1] === 'create') prs = [{ number: 5, state: 'OPEN', headRefOid: '', url: 'u', isCrossRepository: false }]
+      return JSON.stringify(args.includes('open') ? prs.filter((p) => p.state === 'OPEN') : prs)
+    })
+    const a = await about.prepare('2027-01-02-aaaaaaaa')
+    const put = (file: string) => { fs.mkdirSync(path.dirname(path.join(a.dir, file)), { recursive: true }); write(a.dir, 'x\n', file); g(a.dir, 'add', '.') }
+    write(a.dir, 'old\n'); g(a.dir, 'commit', '-am', '옛 커밋\n\n소개: 그대로 — 번호만')
+    put('docs/about/notes/moved.md'); g(a.dir, 'commit', '-m', '옮김\n\n소개: 그대로 — 옮김')
+    put('docs/about/notes/info.md')
+    const r = await about.submit(a.dir, a.branch, { title: '고침', body: '' })
+    const frag = 'apps/web/src/about/prs/5.json'
+    expect(g(origin, 'show', `${a.branch}:${frag}`)).toBe('["notes/info"]')
+    expect(r.notes).toEqual([expect.stringContaining('notes/moved')])
+    // 알린 대로 손으로 더하면 다시 올려도 남고, 더 알리지 않는다
+    write(a.dir, '["notes/info","notes/moved"]\n', frag)
+    expect((await about.submit(a.dir, a.branch, { title: '조각', body: '' })).notes).toBeUndefined()
+    expect(g(origin, 'show', `${a.branch}:${frag}`)).toBe('["notes/info","notes/moved"]')
+  })
+
   it('올린 커밋 앞으로 되돌린 뒤 다시 올릴 수 있다. 그 사이 남이 더 올렸으면 덮지 않는다', async () => {
     const a = await w.prepare('2026-12-22-33333333')
     const snap = await w.snapshot!(a.dir)

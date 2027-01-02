@@ -67,7 +67,7 @@ import { createMcpServer } from '../mcp.js'
 import { madeNote } from '../madeNote.js'
 import { commitChecker, mainPrChecker, prChecker, prReader } from '../commitsInApp.js'
 import { ghWaitPrs, sampleWaitPrs } from '../feedbackWaits.js'
-import { ghClosePrs } from '../prClose.js'
+import { registerPrActions } from './prActions.js'
 import { errorLog, repeat } from '../scheduler.js'
 import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
 import { threadEnv, withThreadShare } from '../threadShare.js'
@@ -279,7 +279,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   chats.shareDir = ctx.opts.backup?.dir
   // 피드백이 기다리는 PR (명세 145). 예제 모드는 정해 둔 PR
   chats.waitPrs = ctx.opts.sandbox ? sampleWaitPrs : ctx.opts.appRepo && ghWaitPrs(ctx.opts.appRepo.root)
-  chats.closePrs = ctx.opts.sandbox || !ctx.opts.appRepo ? undefined : ghClosePrs(ctx.opts.appRepo.root) // pr_close. 예제 모드는 닫지 않는다
+  registerPrActions(app, chats, ctx.opts) // pr_close · pr_comment
   chats.retryDocPr = ctx.docRetry // doc_pr_retry (routes/appDocs.ts)
   chats.specTalks = ctx.specTalks // spec_ask와 올리기 전의 검사 (routes/appDocs.ts)
   // 오래된 대화 정리 (11/16 시안 §6): 끝나고 7일 지난 대화를 보관하고 요약 · 압축한다. 1시간마다 (예제 · 시험은 돌리지 않는다)
@@ -347,7 +347,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.addHook('onClose', async () => clearTimeout(resumeTimer))
 
   // 대화를 서버에서 (chatPlace.ts): 이 컴퓨터의 대화는 서버로 넘기지 않고, 서버 목록에 「이 맥」으로 더한다
-  setLocalChats(app, { has: (id) => { try { chats.get(id); return true } catch { return false } }, list: (rid, also) => chats.list(rid, also), find: (q, stopped) => chats.findSaid(q, { here: true, stopped }), kids: () => chats.centralState().kids })
+  setLocalChats(app, { has: (id) => { try { chats.get(id); return true } catch { return false } }, list: (rid, also) => chats.list(rid, also), find: (q, stopped) => chats.findSaid(q, { here: true, stopped }), kids: () => chats.centralState().kids, lost: () => chats.lostIds() })
   registerAgentChatPast(app, chats)
   // also=1: 이 프로젝트를 함께 보는 대화도 (에이전트 칸, 명세 59)
   // part: 보관한 대화를 떼어 보낸다 (agentChatsList.ts)
@@ -391,10 +391,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   /** 댓글로 고른 영역의 그림 (12/28, 웹의 attachCrop.ts): 올리기와 대화에서 보기. 앞 버전의 서버에는 이 길이 없어 404이고, 화면은 그림 없이 보낸다 */
   app.put<{ Querystring: { chat?: string; here?: string }; Body: Buffer }>('/api/agent-chats/files/crop', { bodyLimit: 5 * 1024 * 1024, ...replies(C.ChatFileUp) }, async (req): Promise<C.ChatFileUp> => uploads.add(CROP, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)))
   app.get<{ Querystring: { ref?: string; chat?: string } }>('/api/agent-chats/files/crop', async (req, reply) => {
-    const file = uploads.crop(req.query.ref ?? '', req.query.chat)
-    if (!file) throw new WorkbenchError(404, t('영역 그림이 없습니다', 'No picture of the area'))
+    // 입력란에 붙인 그림도 이 길로 본다 (명세 186 PR 5). 이 컴퓨터에 없는 대화의 것은 백업에서
+    const file = chats.shownFile(req.query.ref ?? '', req.query.chat)
+    if (!file) throw new WorkbenchError(404, t('그림이 없습니다', 'No such picture'))
     // 번호마다 한 번만 쓰는 파일이라 다시 받지 않는다
-    return reply.type('image/jpeg').header('cache-control', 'private, max-age=86400, immutable').send(fs.createReadStream(file))
+    return reply.type(path.extname(file) === '.jpg' ? 'image/jpeg' : `image/${path.extname(file).slice(1)}`).header('cache-control', 'private, max-age=86400, immutable').send(fs.createReadStream(file))
   })
   uploads.sweep()
   app.post('/api/agent-chats', { bodyLimit: C.CHAT_BODY_MAX, ...replies(C.ChatOne) }, async (req): Promise<C.ChatOne> => {
@@ -436,7 +437,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const b = parseBody(C.AskAnswerBody, req.body)
     // 화면에서 누른 답 (다시 켠 뒤 남은 카드의 이어 가는 차례가 업데이트 기다림에 줄 서지 않는다, agentChats.ts answer). MCP가 붙이는 x-rw-agent가 있으면 화면이 아니다
     const pressed = !req.headers['x-rw-agent']
-    return { chat: chats.answer(req.params.id, b.ask, b.answer, { note: b.note, mode: b.mode, choice: b.choice, typed: b.typed, ...(b.answers && { answers: b.answers }), ...(pressed && { pressed: true as const }) }) }
+    return { chat: chats.answer(req.params.id, b.ask, b.answer, { note: b.note, mode: b.mode, choice: b.choice, typed: b.typed, seen: b.seen, ...(b.answers && { answers: b.answers }), ...(pressed && { pressed: true as const }) }) }
   })
   // 시안 카드 (mockup_ask, 11/30 「시안 승인은 사용자만」): 앱 고치기 대화가 열고, 에이전트의 도구가 답을 짧게 거듭 묻는다 (agentMockupAsk.ts)
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/mockup', replies(C.MockupAsked), async (req): Promise<C.MockupAsked> => chats.mockupAsk(req.params.id, parseBody(C.MockupAskBody, req.body)))
@@ -505,7 +506,6 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   /** 앱 고치기 대화: 커밋해 PR 열기 · CI 결과 (에이전트가 앱 MCP app_submit · app_checks로 부른다) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/submit', replies(C.AppSubmitted), async (req): Promise<C.AppSubmitted> => chats.appSubmit(req.params.id, parseBody(C.AppSubmitBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/sync', replies(C.AppSynced), async (req): Promise<C.AppSynced> => chats.appSync(req.params.id))
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/pr-close', replies(C.PrClosed), async (req): Promise<C.PrClosed> => chats.prClose(req.params.id, parseBody(C.PrCloseBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/doc-pr-retry', replies(AppDocRetried), async (req): Promise<AppDocRetried> => chats.docRetry(req.params.id, parseBody(AppDocRetry, req.body).number))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/spec-ask', replies(SpecAsked), async (req): Promise<SpecAsked> => chats.specAsk(req.params.id, parseBody(SpecAskBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/merge',replies(C.AppMerged), async (req): Promise<C.AppMerged> => {

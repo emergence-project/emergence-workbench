@@ -14,6 +14,8 @@ import { isNoteTab, isPdfTab } from './workspaceLayout'
 import { EmptyBox } from './parts/Empty'
 import { IconButton } from './parts/Button'
 import { Tag } from './parts/Tag'
+import { OpenTabs } from './phone/BarAct'
+import { BarShown } from './phone/screen'
 
 /**
  * 작업 화면: 두 칸 + 칸마다 탭 + 오른쪽 사이드바 (예전 이름 "맥락 칸", data-ui는 그대로).
@@ -399,6 +401,7 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
           onFocus={() => focusPane(i)} onActivate={(t) => activate(i, t)} onClose={(t) => void close(t)} onDropTab={(key) => move(key, i)} onSwap={swapPanes}
           divider={two && i === 1 ? <SplitDivider onPointerDown={(e) => dragSplit(e, box, (frac) => setLayout((l) => ({ ...l, frac })), undefined, rightOpen ? ctxW : 0)} /> : null} />
       ))}
+      <OpenTabs tabs={([0, 1] as const).flatMap((i) => layout.panes[i].tabs.map((x) => ({ key: tabKey(x), name: titleOf(x), icon: ICON[x.k], on: !atHome && i === focused && layout.panes[i].active === tabKey(x), open: () => activate(i, x), close: () => void close(x) })))} />
       {rightOpen && <>
         <div className="ws-divider" onPointerDown={(e) => dragSideWidth('right', e)} onDoubleClick={() => resetSideWidth('right')} role="separator" aria-label={t('오른쪽 사이드바 경계 — 끌어서 크기 조절', 'Right sidebar border: drag to resize')} />
         <aside className="ws-ctx" data-ui="맥락 칸">{context}</aside>
@@ -502,7 +505,7 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
             const key = tabKey(t)
             if (!groups.has(key)) groups.set(key, new AutosaveGroup())
             return <AutosaveContext.Provider key={key} value={groups.get(key)!}>
-              <div className="ws-slot" style={{ display: !home && pane.active === key ? 'flex' : 'none' }}>{renderTab(t, { active: visible && !home && pane.active === key, visibleTabs, focused: isFocus && !home && pane.active === key })}</div>
+              <BarShown.Provider value={isFocus && !home && pane.active === key}><div className="ws-slot" style={{ display: !home && pane.active === key ? 'flex' : 'none' }}>{renderTab(t, { active: visible && !home && pane.active === key, visibleTabs, focused: isFocus && !home && pane.active === key })}</div></BarShown.Provider>
             </AutosaveContext.Provider>
           })}
         </div>
