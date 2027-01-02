@@ -94,16 +94,24 @@ summary: "중앙이 앱의 설정 변경을 카드로 제안하고, 사용자가
 
 ## 완료 조건
 
-- C1. 중앙이 기본 계정 변경을 제안하면 카드가 뜨고, 그때 설정은 그대로다 (시험)
-- C2. 승인하면 바뀌고 거절하면 그대로다 (시험 · 사용자 확인)
+- [x] C1. 중앙이 기본 계정 변경을 제안하면 카드가 뜨고, 그때 설정은 그대로다 (시험)
+  - 근거: #2155 · `apps/server/src/agentSettingCard.test.ts`
+- [x] C2. 승인하면 바뀌고 거절하면 그대로다 (시험 · 사용자 확인)
+  - 근거: #2155 · `apps/server/src/agentSettingCard.test.ts` · `apps/web/src/settingCard.test.ts`
   - 해 보기: 중앙에 「기본 계정을 바꾸자고 제안해 줘」라고 말하고 카드에 답한다. 설정의 값이 답과 같은지 본다 · 화면 #/settings/agents
 - C3. 카드로 바꾸는 설정 모두가 제안, 승인, 거절에서 C1 · C2와 같다 (목록을 도는 시험)
-- C4. 에이전트의 표시가 붙은 답은 거절된다. 다른 컴퓨터로 넘기는 길에서도 거절된다 (시험)
-- C5. 목록에 있는 설정을 저장하는 길은 모두 에이전트의 직접 요청을 거절한다 (목록을 도는 시험)
-- C6. 제안한 뒤 값이 바뀌었으면 저장하지 않고 카드에 바뀐 값이 보인다 (시험 · 그림)
-- C7. 돈이 들 수 있는 계정과 권한을 넓히는 값에는 위험이 따로 보인다 (시험 · 그림)
-- C8. 비밀 값은 도구의 답과 카드에 나오지 않는다 (시험)
-- C9. 설정 줄을 하나 더하고 목록에 적지 않으면 시험이 실패한다 (시험)
+- [x] C4. 에이전트의 표시가 붙은 답은 거절된다. 다른 컴퓨터로 넘기는 길에서도 거절된다 (시험)
+  - 근거: #2155 · `apps/server/src/agentSettingCard.test.ts` · `apps/server/src/chatPlace.test.ts`
+- [x] C5. 목록에 있는 설정을 저장하는 길은 모두 에이전트의 직접 요청을 거절한다 (목록을 도는 시험)
+  - 근거: #2382 · `apps/server/src/agentSettingCard.test.ts` · `packages/core/src/setting-list.test.ts`
+- [x] C6. 제안한 뒤 값이 바뀌었으면 저장하지 않고 카드에 바뀐 값이 보인다 (시험 · 그림)
+  - 근거: #2155 · `apps/web/src/settingCard.test.ts` · `scripts/shots/screens.mjs`의 agent-setting-moved
+- [x] C7. 돈이 들 수 있는 계정과 권한을 넓히는 값에는 위험이 따로 보인다 (시험 · 그림)
+  - 근거: #2155 · #2366 · #2382 · `apps/server/src/agentSettingCard.test.ts` · `packages/core/src/setting-list.test.ts` · `apps/web/src/AgentSettingCard.test.tsx` · `scripts/shots/screens.mjs`의 agent-setting-cost, agent-setting-extension, agent-setting-auto
+- [x] C8. 비밀 값은 도구의 답과 카드에 나오지 않는다 (시험)
+  - 근거: #2155 · #2382 · `packages/core/src/setting-list.test.ts` · `apps/web/src/AgentSettingCard.test.tsx` · `apps/server/src/settingsNow.test.ts`
+- [x] C9. 설정 줄을 하나 더하고 목록에 적지 않으면 시험이 실패한다 (시험)
+  - 근거: #2382 · `apps/web/src/settingCovered.test.ts`
 - C10. 소개 글, 도구 설명, 이름 사전이 화면과 맞는다 (검사 · 중앙의 검토)
 
 ## 하지 않을 것

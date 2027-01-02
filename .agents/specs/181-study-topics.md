@@ -141,26 +141,35 @@ notes:                                    # 노트의 복습
 
 ## 8. 완료 조건
 
-- C1. 「목록」을 누르면 목록이 열리고 최근 주제 다섯이 펼쳐진다. 다시 누르면 접힌다. (시험)
-- C2. 목록에서 찾기 · 상태 · 정렬이 맞는 주제만 맞는 차례로 보인다. (시험)
-- C3. 주제의 이름 · 설명 · 끝낼 날을 고치면 그 주제의 파일에 남고, 장의 진도와 공부한 날은 그대로다. 그새 바뀐 파일은 덮어쓰지 않는다. (시험)
-- C4. 지금 있는 책 · 강의와 옛 책 주소가 주제 화면을 열고, 장의 체크가 전처럼 된다. (시험)
+- [x] C1. 「목록」을 누르면 목록이 열리고 최근 주제 다섯이 펼쳐진다. 다시 누르면 접힌다. (시험)
+  - 근거: #2268 · `scripts/shots/study-topic.mjs`의 study-recent
+- [x] C2. 목록에서 찾기 · 상태 · 정렬이 맞는 주제만 맞는 차례로 보인다. (시험)
+  - 근거: #2268 · `apps/web/src/Study.test.ts`
+- [x] C3. 주제의 이름 · 설명 · 끝낼 날을 고치면 그 주제의 파일에 남고, 장의 진도와 공부한 날은 그대로다. 그새 바뀐 파일은 덮어쓰지 않는다. (시험)
+  - 근거: #2268 · `apps/server/src/study.test.ts`
+- [x] C4. 지금 있는 책 · 강의와 옛 책 주소가 주제 화면을 열고, 장의 체크가 전처럼 된다. (시험)
+  - 근거: #2268 · `apps/server/src/study.test.ts` · `apps/web/src/router.test.ts` · `apps/web/src/Study.test.ts`
 - C5. 주제가 없을 때 · 하나 · 60개, 긴 이름, 장 40개인 주제가 넓은 화면 · 좁은 화면 · 폰 · 어두운 화면에서 넘치지 않는다. (그림)
 - C6. 사용자가 실제 책으로 목록과 주제 화면을 본다. (사용자 확인)
   - 해 보기: 레일의 「공부」에서 「목록」을 누르고 주제를 연다 · 화면 #/library/study/list
-- C7. 장에 더한 작업물이 그 장의 내용에 보이고, 누르면 앱 안에서 열린다. (시험)
-  - 근거: `scripts/shots/study-topic.mjs`의 study-outputs, `apps/web/src/Study.test.ts`, `packages/core/src/study.test.ts`
-- C8. 인터뷰의 초안은 「이대로 만들기」를 누르기 전에는 파일로 남지 않는다. (시험)
-  - 근거: `apps/server/src/agentStudyCard.test.ts`, `scripts/shots/study-talk.mjs`의 study-new-topic
-- C9. 목차에서 장을 누르면 오른쪽에 그 장의 내용이 열리고, 목차와 내용은 따로 스크롤된다. (시험)
-- C10. 목차 조율의 제안을 적용해도 있던 장의 상태 · 공부한 날 · 노트가 그대로다. (시험)
-  - 근거: `apps/server/src/agentStudyCard.test.ts`, `scripts/shots/study-talk.mjs`의 study-adjust
-- C11. 이 주제에서 연 대화의 에이전트가 주제 설명을 받는다. (시험)
-- C12. 참고 자료에 이은 것은 라이브러리의 자료를 가리키고, 주제에서 빼도 라이브러리에 남는다. (시험)
-- C13. 답하기 전에는 정답과 풀이가 보이지 않고, 답한 결과와 다음 복습 날짜가 앱을 다시 켜도 남는다. (시험)
-  - 근거: `scripts/shots/study-quiz.mjs`, `scripts/shots/study-solve.mjs`, `apps/web/src/Study.test.ts`, `apps/server/src/studyProblems.test.ts`, `packages/core/src/studyReview.test.ts`
-- C14. 위의 네 칸을 접으면 한 줄이 되고, 다른 주제를 열거나 앱을 다시 켜도 그대로다. (시험)
-- C15. 앱이 모르는 칸이 든 주제 파일을 고치거나 체크해도 그 칸이 남는다. (시험)
+- [x] C7. 장에 더한 작업물이 그 장의 내용에 보이고, 누르면 앱 안에서 열린다. (시험)
+  - 근거: #2272 · `scripts/shots/study-topic.mjs`의 study-outputs · `apps/web/src/Study.test.ts` · `packages/core/src/study.test.ts` · `apps/server/src/mcpLibraryReads.test.ts`
+- [x] C8. 인터뷰의 초안은 「이대로 만들기」를 누르기 전에는 파일로 남지 않는다. (시험)
+  - 근거: #2271 · `apps/server/src/agentStudyCard.test.ts` · `scripts/shots/study-talk.mjs`의 study-new-topic
+- [x] C9. 목차에서 장을 누르면 오른쪽에 그 장의 내용이 열리고, 목차와 내용은 따로 스크롤된다. (시험)
+  - 근거: #2268 · #2395 · `scripts/shots/study-topic.mjs`의 study-panes
+- [x] C10. 목차 조율의 제안을 적용해도 있던 장의 상태 · 공부한 날 · 노트가 그대로다. (시험)
+  - 근거: #2271 · `apps/server/src/agentStudyCard.test.ts` · `scripts/shots/study-talk.mjs`의 study-adjust
+- [x] C11. 이 주제에서 연 대화의 에이전트가 주제 설명을 받는다. (시험)
+  - 근거: #2268 · `scripts/shots/study-topic.mjs`의 study-brief · `apps/server/src/mcpLibraryReads.test.ts`
+- [x] C12. 참고 자료에 이은 것은 라이브러리의 자료를 가리키고, 주제에서 빼도 라이브러리에 남는다. (시험)
+  - 근거: #2268 · `apps/server/src/study.test.ts`
+- [x] C13. 답하기 전에는 정답과 풀이가 보이지 않고, 답한 결과와 다음 복습 날짜가 앱을 다시 켜도 남는다. (시험)
+  - 근거: #2335 · #2373 · `scripts/shots/study-quiz.mjs`의 study-solve · `apps/server/src/studyProblems.test.ts` · `apps/web/src/Study.test.ts` · `scripts/shots/study-solve.mjs` · `packages/core/src/studyReview.test.ts`
+- [x] C14. 위의 네 칸을 접으면 한 줄이 되고, 다른 주제를 열거나 앱을 다시 켜도 그대로다. (시험)
+  - 근거: #2268 · #2317 · `scripts/shots/study-topic.mjs`의 study-fold
+- [x] C15. 앱이 모르는 칸이 든 주제 파일을 고치거나 체크해도 그 칸이 남는다. (시험)
+  - 근거: #2268 · #2335 · `apps/server/src/study.test.ts` · `apps/server/src/studyProblems.test.ts`
 
 ## 9. 하지 않을 것
 
