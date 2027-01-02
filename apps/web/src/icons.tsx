@@ -1,6 +1,10 @@
 /* 첫 목업의 아이콘을 옮겼다. 선 굵기·크기는 CSS가 정한다. */
 export const Icon = {
   manuscript: <svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="1.5" /><path d="M8 3.5v17M11 8h5M11 12h5M11 16h3" /></svg>,
+  /** 폰의 아래 탭 (2027-01-02 사용자가 고른 아이콘 「가」): 대화 · 중앙 · 둘러보기 */
+  chats: <svg viewBox="0 0 24 24"><path d="M4 5.5h10.5A1.5 1.5 0 0 1 16 7v5.5a1.5 1.5 0 0 1-1.5 1.5H8.5L5 17v-3H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5z" /><path d="M19 9.5h1a1.5 1.5 0 0 1 1.5 1.5v5.5A1.5 1.5 0 0 1 20 18h-.5v3L16 18h-4" /></svg>,
+  hub: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" /><circle cx="5" cy="5.5" r="1.8" /><circle cx="19" cy="5.5" r="1.8" /><circle cx="5" cy="18.5" r="1.8" /><circle cx="19" cy="18.5" r="1.8" /><path d="M9.7 9.8 6.3 6.8M14.3 9.8l3.4-3M9.7 14.2l-3.4 3M14.3 14.2l3.4 3" /></svg>,
+  browse: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></svg>,
   home: <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7" /><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5" /></svg>,
   folder: <svg viewBox="0 0 24 24"><path d="M3.5 18.5v-12h6l2 2.5h9v9.5z" /></svg>,
   back: <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>,

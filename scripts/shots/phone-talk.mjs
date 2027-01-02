@@ -5,7 +5,7 @@ import { chromium, request } from 'playwright-core'
 import { caseBrowser } from './boxed.mjs'
 
 // 폰의 대화 화면 (2027-01-02 사용자 승인 시안 phone-v2). 폰 크기 넷에서:
-// - 아래 탭이 없고, 쉬는 입력란은 한 줄이며 누르면 커지고 바깥을 누르면 돌아가는지
+// - 중앙 대화에는 아래 탭이 있고 입력란을 가리지 않으며, 쉬는 입력란은 한 줄이며 누르면 커지고 바깥을 누르면 돌아가는지
 // - 「작업 현황」이 화면 안의 시트로 뜨고, 바깥 · × · 뒤로 가기로 닫히며, 닫은 뒤 다시 열리는지
 assert(process.argv[2], 'Usage: node scripts/shots/phone-talk.mjs <loopback-sandbox-url> [output-directory]')
 const base = new URL(process.argv[2])
@@ -32,7 +32,11 @@ for (const { width, height } of [{ width: 360, height: 780 }, { width: 412, heig
     await page.goto(new URL(`#/agent/${central}`, base).href)
     const input = page.locator('[data-ui="에이전트 입력란"]').filter({ visible: true }), button = page.locator('[data-ui="작업 현황 버튼"]'), sheet = page.locator('[data-ui="작업 현황 시트"]')
     await button.waitFor()
-    assert.equal(await page.locator('[data-ui="폰 탭 바"]').count(), 0, 'The tabs show inside a conversation')
+    const tabs = page.locator('[data-ui="폰 탭 바"]')
+    await tabs.waitFor()
+    assert.equal(await tabs.locator('[aria-current="page"]').getAttribute('data-ui-item'), 'central')
+    const bar = await tabs.boundingBox(), box = await input.boundingBox()
+    assert(bar && box && box.y + box.height <= bar.y + 0.5 && bar.y + bar.height <= height + 0.5, `The tabs cover the input: ${JSON.stringify({ bar, box })}`)
     const tall = async () => (await input.boundingBox())?.height ?? 0
     const rest = await tall()
     assert(rest > 0 && rest <= 60, `The resting input is ${rest}px tall`)

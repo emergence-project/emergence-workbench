@@ -55,7 +55,7 @@ code:
   - packages/core/src/contract/entrust.ts
 ---
 <!-- ko -->
-- 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 홈의 ⚙ 관리나 설정으로 들어갑니다.
+- 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 관리 탭이나 설정으로 들어갑니다.
 - **왼쪽 목록**은 문서 홈 · 개발 현황과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다. 아직 합치지 않은 변경이 있는 글과 폴더에는 점이 붙고, 그동안 글 머리에는 파일의 경로가 보입니다.
   - 문서 홈 바로 아래의 「피드백」 줄은 레일의 「피드백」과 같은 [피드백 화면](#/about/feedback/overview)을 이 목록과 함께 엽니다. 줄의 수는 레일의 피드백 수와 같고, 문서 홈과 레일 「앱 문서」의 수에는 더하지 않습니다. 관리자 앱이 아니어도 이 줄이 있습니다.
   - 「에이전트 지침」을 열면 「환경」 다음에 「라이브러리」 묶음이 있습니다(12/28에 맨 아래에서 옮김). 공유 라이브러리의 지침이고, [라이브러리 설정](#/about/settings/library-admin)와 같은 목록입니다. 에이전트 지침은 「잠긴 글」이지만 이 문서들은 잠겨 있지 않아, 묶음 이름 옆에 「바로 수정」이라고 적습니다. 이 글의 정본은 GitHub의 main이 아니라 라이브러리의 파일입니다. 연필로 고치면 PR 없이 그 파일이 바뀝니다(12/28).
@@ -266,7 +266,7 @@ code:
   - 출처: 명세 133, 사용자 승인
 
 <!-- en -->
-- App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens from Manage behind ⚙ on Home, or through Settings.
+- App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens from the Manage tab, or through Settings.
 - **The left list** holds Docs home, Development status and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree. Files and folders with a change that is not merged yet have a dot, and meanwhile the document header shows the file path.
   - The Feedback row right under Docs home opens the same [Feedback screen](#/about/feedback/overview) as Feedback on the rail, together with this list. Its number equals the feedback number on the rail and is not added to Docs home or to App docs on the rail. An app that is not the admin app has this row too.
   - Opening Agent guides shows a Library group after Environments (moved from the bottom of the list on 12/28). It holds the guidance of the shared library and is the same list as in [Library settings](#/about/settings/library-admin). Agent guides is under Locked, but these documents are not locked, so the group name has "Edit directly" beside it. The source of truth of these documents is the file in the library, not main on GitHub. Editing with the pencil changes that file without a pull request (12/28).

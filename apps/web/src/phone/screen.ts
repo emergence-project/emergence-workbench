@@ -5,39 +5,46 @@ import { go, type Route } from '../router'
 
 /**
  * 폰 화면의 규칙 (12/26 사용자 승인, 시안 https://claude.ai/artifact/8pvs6MCN98Ki3SAMYLnBhq):
- * 아래 탭 넷(홈 · 에이전트 · 라이브러리 · 공부. 프로젝트는 홈 안, 2027-01-02 사용자 승인 시안 phone-tabs), 머리줄은 두 가지(탭의 첫 화면: 큰 이름 · 검색 · ＋ / 안쪽 화면: 뒤로 · 이름 · 자주 쓰는 일 하나 · ⋯, 2027-01-02).
+ * 아래 탭 다섯(홈 · 대화 · 중앙 · 둘러보기 · 관리, 2027-01-02 사용자 승인 시안 phone-tab-icons), 머리줄은 두 가지(탭의 첫 화면: 큰 이름 · 검색 · ＋ / 안쪽 화면: 뒤로 · 이름 · 자주 쓰는 일 하나 · ⋯, 2027-01-02).
  * 여기에는 어느 화면이 어느 탭이고 어디로 돌아가는지와, 화면이 머리줄에 주는 이름 · ⋯ 줄만 둔다. 그리는 것은 PhoneBar.tsx · PhoneTabs.tsx.
  */
-export type TabKey = 'home' | 'agent' | 'library' | 'study'
+export type TabKey = 'home' | 'agent' | 'central' | 'browse' | 'manage'
 
-const LIBRARY: ReadonlySet<Route['page']> = new Set<Route['page']>(['shelves', 'library', 'kmap', 'shelf', 'figures', 'review', 'network'])
+const HOME: ReadonlySet<Route['page']> = new Set<Route['page']>(['home', 'turns', 'memos', 'start'])
+const MANAGE: ReadonlySet<Route['page']> = new Set<Route['page']>(['manage', 'settings', 'docs', 'about', 'feedback', 'account', 'repos'])
 
-/** 이 화면에서 켤 탭. 프로젝트와 그 안의 화면, 앱의 일(설정 · 피드백 · 앱 문서)은 홈에서 들어가므로 홈 */
-export function tabOf(r: Route): TabKey {
-  if (LIBRARY.has(r.page)) return 'library'
-  return r.page === 'agent' ? 'agent' : r.page === 'study' ? 'study' : 'home'
+/** CentralChat.tsx의 CENTRAL_PAGE (서로 부르지 않게 글자로 적고 phoneMemo.test.ts가 견준다) */
+const CENTRAL = 'central'
+/** 중앙 대화인가. central은 지금 중앙 대화의 id (useCentralId) */
+export const isCentral = (r: Route, central?: string): boolean => r.page === 'agent' && !!r.id && (r.id === CENTRAL || r.id === central)
+
+/** 이 화면에서 켤 탭. 프로젝트와 라이브러리와 공부의 화면은 모두 둘러보기 안이다 */
+export function tabOf(r: Route, central?: string): TabKey {
+  if (r.page === 'agent') return isCentral(r, central) ? 'central' : 'agent'
+  return HOME.has(r.page) ? 'home' : MANAGE.has(r.page) ? 'manage' : 'browse'
 }
 
-/** 탭을 누르면 가는 첫 화면 */
-export const TAB_ROOT: Record<TabKey, Route> = { home: { page: 'home' }, agent: { page: 'agent' }, library: { page: 'shelves' }, study: { page: 'study' } }
+/** 탭을 누르면 가는 첫 화면. 중앙은 하던 대화가 있으면 그 대화로 간다 (tabRoute) */
+export const TAB_ROOT: Record<TabKey, Route> = { home: { page: 'home' }, agent: { page: 'agent' }, central: { page: 'agent', id: CENTRAL }, browse: { page: 'shelves' }, manage: { page: 'manage' } }
+export const tabRoute = (k: TabKey, central?: string): Route => (k === 'central' && central ? { page: 'agent', id: central } : TAB_ROOT[k])
 
-/** 대화 하나를 보는 화면인가 (2027-01-02 사용자 승인): 아래 탭을 두지 않고, 대화의 머리줄을 폰 머리줄 한 줄에 합친다 */
+/** 대화 하나를 보는 화면인가 (2027-01-02 사용자 승인): 중앙 말고는 아래 탭을 두지 않고, 대화의 머리줄을 폰 머리줄 한 줄에 합친다 */
 export const isTalk = (r: Route): boolean => r.page === 'agent' && !!r.id && r.id !== CHATS_PAGE && r.id !== OUTPUTS_PAGE && r.id !== REPO_PAGE
 
 /** 탭의 첫 화면인가 (큰 이름의 머리줄) */
-export const isRoot = (r: Route): boolean =>
-  r.page === 'home' || r.page === 'shelves' || (r.page === 'agent' && !r.id) || (r.page === 'study' && !r.book && !r.list && !r.draft)
+export const isRoot = (r: Route, central?: string): boolean =>
+  r.page === 'home' || r.page === 'shelves' || r.page === 'manage' || (r.page === 'agent' && !r.id) || isCentral(r, central)
 
 /** 돌아갈 이력이 없을 때(링크로 바로 연 화면) 「뒤로」가 가는 한 단계 위 */
 export function upOf(r: Route): Route {
   switch (r.page) {
-    case 'projects': return r.tid && r.project ? { page: 'projects', project: r.project } : { page: 'home' }
+    case 'projects': return r.tid && r.project ? { page: 'projects', project: r.project } : { page: 'shelves' }
     case 'memos': return r.id ? { page: 'memos', ...(r.calendar && { calendar: true }) } : { page: 'home' }
     case 'settings': return r.part ? { page: 'settings' } : { page: 'manage' }
     case 'docs': return r.view ? { page: 'docs' } : { page: 'manage' }
     case 'about': return { page: 'docs' }
     case 'feedback': return r.key || r.proposals ? { page: 'feedback' } : { page: 'manage' }
-    case 'study': return r.book ? (r.chapter || r.view || r.note || r.file ? { page: 'study', book: r.book } : { page: 'study', list: true }) : r.draft ? { page: 'study', list: true } : { page: 'study' }
+    case 'study': return r.book ? (r.chapter || r.view || r.note || r.file ? { page: 'study', book: r.book } : { page: 'study', list: true }) : r.draft ? { page: 'study', list: true } : r.list ? { page: 'study' } : { page: 'shelves' }
     case 'account': case 'repos': return { page: 'manage' }
     default: return 'rid' in r && r.rid ? { page: 'projects', project: r.rid } : TAB_ROOT[tabOf(r)]
   }

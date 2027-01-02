@@ -1132,7 +1132,7 @@ export const PHONE_SCREENS = [
   ['phone-make', '#/', '새로 만들기 시트', '[data-ui="새로 만들기"]'],
   ['phone-info-agents', '#/r/{rid}/agents', '글 줄'],
   ['phone-manage', '#/manage', '관리 앱 수정'],
-  ['phone-shelves', '#/shelves', '라이브러리 자료'],
+  ['phone-shelves', '#/shelves', '둘러보기 라이브러리'],
   ['phone-study', '#/library/study', '공부 현황'],
   ['phone-study-merge', '#/library/study/graph-theory', '병합 비교', ['[data-ui="목차 고치기"]', '[data-ui="목차 고치기 창"] .btn.primary']],
   ['phone-study-list', '#/library/study/list', '공부 주제 블럭'],
@@ -1158,12 +1158,12 @@ export const PHONE_SCREENS = [
   ['phone-approve', '#/projects/{rid}/tasks', '맡기기 창', ['[data-ui="판단 카드"][data-ui-item^="2026-10-07-five"]', '[data-ui="고쳐서 승인"]']],
   ['phone-project-chats', '#/projects/{rid}/chats', '폰 프로젝트 대화'],
   ['phone-chats', '#/agent', '폰 대화 목록'],
-  // 「중앙」 줄은 처음 말하는 화면이 아니라 있는 중앙 대화를 연다 (2027-01-01 피드백)
-  ['phone-central', '#/agent', '에이전트 답', '[data-ui="중앙 대화 줄"]'],
+  // 「중앙」 탭은 처음 말하는 화면이 아니라 있는 중앙 대화를 연다 (2027-01-01 피드백)
+  ['phone-central', '#/agent', '에이전트 답', '[data-ui="폰 탭"][data-ui-item="central"]'],
   // 작업 현황이 화면 안에 있는지 phoneFit이 잰다 (2027-01-02: 팝오버의 왼쪽이 화면 밖으로 나갔다). 하위 대화 둘이 허락 카드에서 멈춘 것처럼 보인다
   ['phone-home-asks', '#/', '폰 허락을 기다림'],
   ['phone-chats-asks', '#/agent', '폰 허락을 기다림'],
-  ['phone-central-board', '#/agent', '작업 현황 허락 답하기', ['[data-ui="중앙 대화 줄"]', '[data-ui="작업 현황 버튼"]']],
+  ['phone-central-board', '#/agent', '작업 현황 허락 답하기', ['[data-ui="폰 탭"][data-ui-item="central"]', '[data-ui="작업 현황 버튼"]']],
   ['phone-chat', '#/agent/{done}', '지시 보내기'],
   ['phone-answer', '#/agent/{done}', '에이전트 답'],
   ['phone-chat-find', '#/agent/chats', '대화 찾기'],

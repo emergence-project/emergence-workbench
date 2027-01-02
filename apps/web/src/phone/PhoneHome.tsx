@@ -1,12 +1,11 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { api, googleApi } from '../api'
-import { countBadge, isoDay, monthDay, projectColor } from '../format'
+import { isoDay, monthDay } from '../format'
 import { deadlines, type Loaded } from '../homeData'
 import { t } from '../i18n'
 import { Icon } from '../icons'
 import { memoTitle } from '../memoTitle'
 import { noticeKindName, useNoticeSeen, useNotices } from '../NoticeBell'
-import { useProjectIssues } from '../projectIssues'
 import { qk } from '../queries'
 import { go } from '../router'
 import { useMemos } from '../useMemos'
@@ -17,14 +16,14 @@ import { PhoneTurns } from './PhoneTurns'
 import { isAppNotice } from './turns'
 
 /** 홈에 바로 보일 답할 것 줄의 수. 나머지는 「모두 n ›」 */
-const TURNS = 3
+const TURNS = 6
 const MEMOS = 3
 const NEWS = 5
 
 /**
- * 폰의 홈 (12/26 사용자 승인): 답할 것 · 프로젝트 · 오늘 · 메모 · 소식. 예전의 「차례」 탭과 알림 종을 여기 하나로 합쳤다.
+ * 폰의 홈 (12/26 사용자 승인): 답할 것 · 오늘 · 메모 · 소식. 예전의 「차례」 탭과 알림 종을 여기 하나로 합쳤다.
  * 허락 카드가 열린 동안만 그 대화가 맨 위에 선다 (2027-01-02 사용자 승인, PhoneAsks.tsx). 나머지는
- * 모두 연구 · 지식 · 공부 · 프로젝트의 것이다. 피드백 · 앱 문서 · 새 버전 같은 앱의 일은 ⚙ 관리에 있다. 프로젝트 탭은 없고 여기서 연다 (2027-01-02 사용자 승인).
+ * 모두 연구 · 지식 · 공부 · 프로젝트의 것이다. 피드백 · 앱 문서 · 새 버전 같은 앱의 일은 관리 탭에, 프로젝트 목록은 둘러보기 탭에 있다 (2027-01-02 사용자 승인).
  */
 export function PhoneHome({ onSaved }: { onSaved(m: string): void }) {
   const asks = useOpenAsks()
@@ -32,30 +31,10 @@ export function PhoneHome({ onSaved }: { onSaved(m: string): void }) {
     <main className="stage full ph-turns ph-home" data-ui="폰 홈">
       <PhoneAsks asks={asks} />
       <PhoneTurns scope="research" max={TURNS} above={asks.map((c) => c.id)} onSaved={onSaved} />
-      <Projects />
       <Today />
       <Memos />
       <News />
     </main>
-  )
-}
-
-/** 진행 중인 프로젝트 한 줄씩(색 띠 · 이름 · 내 차례의 수), 멈춘 · 끝난 것은 한 줄로 모아 전체 목록을 연다 */
-function Projects() {
-  const list = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
-  const issues = useProjectIssues(list ?? null)
-  const shown = (list ?? []).filter((r) => r.available), active = shown.filter((r) => r.state === 'active'), rest = shown.length - active.length
-  if (!list) return null
-  if (!shown.length) return <p className="ph-none">{t('프로젝트가 없습니다. 컴퓨터에서 프로젝트를 등록하면 여기에 보입니다.', 'No projects. Register one on a computer and it shows up here.')}</p>
-  return (
-    <PhoneGroup title={t('프로젝트', 'Projects')} ui="홈의 프로젝트">
-      {active.map((r) => {
-        const n = issues.counts[r.id] ?? 0
-        return <PhoneLine key={r.id} ui="홈의 프로젝트 줄" item={r.id} color={projectColor(r.id, r.color)} title={r.title} onClick={() => go({ page: 'projects', project: r.id })}
-          end={n ? <span {...countBadge(n)} aria-label={t(`내 차례 ${n}`, `${n} for you`)} /> : undefined} />
-      })}
-      {rest > 0 && <PhoneLine ui="홈의 멈춘 프로젝트" title={<span className="muted">{t(`멈춘 · 끝난 프로젝트 ${rest}`, `Paused and done: ${rest}`)}</span>} onClick={() => go({ page: 'projects' })} />}
-    </PhoneGroup>
   )
 }
 

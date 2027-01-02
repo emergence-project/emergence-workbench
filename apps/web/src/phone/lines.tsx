@@ -12,7 +12,7 @@ export function PhoneGroup({ title, act, ui, children }: { title?: ReactNode; /*
 
 export function PhoneLine({ icon, color, title, sub, time, dot, end, pale, danger, disabled, plain, ui, item, onClick }: {
   icon?: ReactNode; title: ReactNode; sub?: ReactNode
-  /** 아이콘 자리의 색 띠 (홈의 프로젝트 줄). 이 줄은 이름 하나뿐이라 48px이다 */
+  /** 아이콘 자리의 색 띠 (둘러보기의 프로젝트 줄). 이 줄은 이름 하나뿐이라 48px이다 */
   color?: string
   /** 오른쪽 끝의 때: 아래 줄이 길어도 밀려나지 않는다 (2027-01-02) */
   time?: string
