@@ -191,6 +191,14 @@ await test('turn-page', async () => {
   // 보기 · 곳을 바꿔도 뒤로 한 번이면 홈이다
   await ui('뒤로').tap()
   await ui('홈의 답할 것 줄').waitFor()
+  // 「모두 승인」은 보이는 것을 모두 승인하고 빈 글을 보인다
+  done.clear()
+  await open('#/turns?confirm=1')
+  await row('shot-a').waitFor()
+  await ui('확인만 모두 승인').tap()
+  await row('shot-b').waitFor({ state: 'detached' })
+  assert.deepEqual([...done].sort(), ['shot-a', 'shot-b'])
+  await page.getByText('지금 확인할 것이 없습니다').waitFor()
   await page.unroute(tasks)
   await page.unroute(judge)
 })
