@@ -1152,6 +1152,10 @@ export const PHONE_SCREENS = [
   ['phone-projects', '#/projects', '폰 프로젝트 카드'],
   ['phone-topics', '#/projects/{rid}', '폰 주제'],
   ['phone-topic-notes', '#/projects/{rid}/t/kempe', '폰 노트'],
+  ['phone-project-more', '#/projects/{rid}', '폰 프로젝트 화면', '[data-ui="폰 더 보기"]'],
+  ['phone-topic-more', '#/projects/{rid}/t/kempe', '주제 고치기', '[data-ui="폰 더 보기"]'],
+  ['phone-paper-add', '#/papers/list', 'PDF 파일 고르기', '[data-ui="논문 더하기"] button'],
+  ['phone-note-toc', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '절 목차 줄', ['[data-ui="폰 더 보기"]', '[data-ui="폰 절 목차"]']],
   ['phone-tasks', '#/projects/{rid}/tasks', '폰 프로젝트 보기'],
   // 폰의 프로젝트 화면 (12/26): 기록은 맥의 작은 카드, 「고쳐서 승인」 창, 이 프로젝트의 대화
   ['phone-records', '#/projects/{rid}/records', '폰 기록 목록'],

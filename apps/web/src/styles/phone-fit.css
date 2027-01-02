@@ -53,6 +53,10 @@
   /* 눕힌 폰의 시트: 단추와 고르기를 누르지 않고 시트가 구른다 */
   .ph-sheet-body > * { flex-shrink: 0; }
 
+  /* 논문 추가: 줄이 표만큼 넓어 「PDF 파일 고르기」가 화면 밖에 있었다. 화면 폭에 맞춰 입력란 아래로 접고, 표를 옆으로 밀어도 제자리에 둔다 */
+  .pl-add.as-row.open { position: sticky; left: var(--sp-2); max-width: calc(100vw - 2 * var(--sp-2)); }
+  .pl-add.as-row.open > input:not([hidden]) { flex: 1 0 100%; height: 44px; }
+
   /* 작업물 받은편지함: 이름이 첫 줄, 수 · 크기 · 여는 단추가 다음 줄. 단추의 글이 한 글자씩 세로로 섰다 */
   .ob-proj-head, .ob-chat-head { flex-wrap: wrap; row-gap: 0; }
   .ob-proj-toggle, .ob-chat-toggle { flex: 1 0 100%; min-height: 44px; }

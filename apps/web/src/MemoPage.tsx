@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useProjects } from './AgentChatParts'
 import { dayDigests, type Memo, type ResearchListItem } from './api'
 import { calendarMenu, gcalDay, monthDays, useGcal, useLoaded } from './calendarData'
@@ -37,14 +37,15 @@ export function MemoPage(props: PageProps) {
   return <><MemoStage {...props} memos={memos} /><MoveMemo memos={memos} /></>
 }
 
-interface PageProps { id?: string | undefined; calendar?: boolean | undefined; onSaved(msg: string): void }
+interface PageProps { id?: string | undefined; calendar?: boolean | undefined; /** 달력에서 고른 채 여는 날 */ day?: string | undefined; onSaved(msg: string): void }
 
-function MemoStage({ id, calendar, onSaved, memos }: PageProps & { memos: ReturnType<typeof useMemos> }) {
+function MemoStage({ id, calendar, day: wanted, onSaved, memos }: PageProps & { memos: ReturnType<typeof useMemos> }) {
   const projects = useProjects()
   const narrow = useNarrow(), phone = usePhone()
   const now = new Date(), today = isoDay(now)
   const [month, setMonth] = useState<Month>(() => monthOf(now))
   const [day, setDay] = useState(today)
+  useEffect(() => { if (wanted) { setDay(wanted); setMonth(monthOf(new Date(`${wanted}T00:00`))) } }, [wanted])
   /** 메모 탭에서 고른 날: 그날 메모만 보인다 */
   const [only, setOnly] = useState<string | undefined>(undefined)
   /** 목록에서 고른 태그 (1/1): 두 탭의 목록이 함께 쓴다 */

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ConflictError, notesApi, type NoteRow, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type Topic, type TrashedNote } from './api'
+import { notesApi, type NoteRow, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type Topic, type TrashedNote } from './api'
 import { statusLabel } from './format'
 import { descriptionLines, MathText } from './parts/cardParts'
 import { useConceptMacros } from './conceptMacros'
@@ -19,12 +19,13 @@ import { Clamp } from './parts/Clamp'
 import { Icon } from './icons'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { go } from './router'
-import { askConfirm, askText } from './askText'
+import { askText } from './askText'
+import { useTopicActs } from './topicActs'
 import { ExportLink } from './NoteExport'
 import { StatusDot } from './parts/StatusDot'
-import { eulReul, locale, plural, t as tr } from './i18n'
+import { eulReul, locale, t as tr } from './i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNoteTrash, useTopicsOverview } from './projectQueries'
+import { useNoteTrash } from './projectQueries'
 import { qk } from './queries'
 import { StarIcon } from './marks'
 import { Segmented } from './parts/Segmented'
@@ -115,9 +116,7 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
   const macros = useConceptMacros()
   const api = notesApi(rid)
   const client = useQueryClient()
-  const overview = useTopicsOverview(rid)
-  const data = overview.data ?? null
-  const failed = overview.isError
+  const { data, failed, done, fail, star, remove } = useTopicActs(rid, onChanged, onSaved)
   // 노트 목록은 App이 받아 내려 준다. 같은 캐시 키로 읽지 못한 것만 알아낸다: 받지 못했는데 「노트 0」이라 하면 노트가 없어진 것처럼 읽힌다 (11/21)
   const notesError = useQuery({ queryKey: qk.notes(rid), queryFn: () => api.list() }).error
   const [sort, setSortState] = useState<NoteSort>(() => store.get<NoteSort>('rw-topic-sort', 'recent'))
@@ -139,8 +138,6 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
   if (!data) return body(<p className="muted">{failed ? tr('주제를 읽지 못했습니다.', 'Could not read the topics.') : tr('불러오는 중…', 'Loading…')}</p>)
   if (!loose && !t) return body(<p className="muted">{tr('주제를 찾지 못했습니다. 왼쪽 사이드바에서 다시 고르세요.', 'Topic not found. Pick one again in the left sidebar.')}</p>)
 
-  const done = () => { void client.invalidateQueries({ queryKey: qk.topicsOverview(rid) }); onChanged() }
-  const fail = (e: unknown) => onSaved(e instanceof ConflictError ? tr('다른 곳에서 파일이 바뀌어 고치지 않았습니다. 다시 해 보세요.', 'The file changed elsewhere, so nothing was changed. Try again.') : e instanceof Error ? e.message : String(e))
   const titleOf = (id: string) => topics.find((x) => x.id === id)?.title
   const mine = notesOfTopic(tid, notes, topics.map((x) => x.id))
   /** 주제를 옮기면 함께 가는 노트: 이 주제가 주 주제(있는 주제 가운데 첫째)인 것 */
@@ -155,15 +152,8 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
     ))}
   </span>
 
-  const starTopic = () => t && data && api.patchTopic(t.id, { star: !t.star }, data.hash)
-    .then(() => { done(); onSaved(t.star ? tr(`"${t.title}"${eulReul(t.title)} 즐겨찾기에서 뺐습니다`, `Removed "${t.title}" from favorites`) : tr(`"${t.title}"${eulReul(t.title)} 즐겨찾기에 넣었습니다`, `Added "${t.title}" to favorites`)) }).catch(fail)
   const starNote = (n: NoteRow) => api.setHead(n.file, { star: !n.star }, n.hash)
     .then(() => { onChanged(); onSaved(n.star ? tr(`"${n.title}"${eulReul(n.title)} 즐겨찾기에서 뺐습니다`, `Removed "${n.title}" from favorites`) : tr(`"${n.title}"${eulReul(n.title)} 즐겨찾기에 넣었습니다`, `Added "${n.title}" to favorites`)) }).catch(fail)
-  const removeTopic = async () => {
-    if (!t) return
-    if (!await askConfirm({ title: tr(`주제 "${t.title}"${eulReul(t.title)} 지울까요?`, `Delete topic "${t.title}"?`), hint: tr(`노트 ${mine.length}개는 그대로 남고, 다른 주제가 없는 노트는 "${LOOSE_NOTES_LABEL}"로 갑니다. 원고의 장과 파일은 그대로입니다.`, `The ${plural(mine.length, 'note')} stay. Notes with no other topic go to "${LOOSE_NOTES_LABEL}". Manuscript chapters and files stay.`), ok: tr('삭제', 'Delete') })) return
-    api.deleteTopic(t.id, data?.hash).then(() => { onChanged(); onSaved(tr(`주제 "${t.title}"${eulReul(t.title)} 지웠습니다`, `Deleted topic "${t.title}"`)); go({ page: 'overview', rid }) }).catch(fail)
-  }
   const createNote = () => void createNoteAsk(rapi, rid, loose ? null : { id: tid, title: t!.title }, onChanged, onSaved, fail)
   const card = (n: NoteRow) => <NoteCardView key={n.file} rid={rid} row={n} topicTitle={titleOf} onOpen={() => go(routeOfNote(rid, n))} onStar={() => void starNote(n)} />
   const parts = t ? topicParts(t, manuscripts) : []
@@ -175,11 +165,11 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
     {t && <header className="ts-head" data-ui="주제 머리">
       <div className="ts-title">
         <h1 className="h-title">{t.title}</h1>
-        <IconButton muted className={cx('ts-star', t.star && 'starred')} data-ui="중요 표시" aria-pressed={t.star} title={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기 (주제 목록 앞에 둡니다)', 'Favorite (puts it first in the topic list)')} aria-label={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기', 'Favorite')} onClick={() => void starTopic()}><StarIcon on={t.star} /></IconButton>
+        <IconButton muted className={cx('ts-star', t.star && 'starred')} data-ui="중요 표시" aria-pressed={t.star} title={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기 (주제 목록 앞에 둡니다)', 'Favorite (puts it first in the topic list)')} aria-label={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기', 'Favorite')} onClick={() => void star(t)}><StarIcon on={t.star} /></IconButton>
         <span className="ts-actions" data-ui="주제 머리 행동">
           <IconButton data-ui="주제 고치기" title={tr('수정 — 이름 · 설명 · 카드 미리보기', 'Edit name, description, card preview')} aria-label={tr('주제 수정', 'Edit topic')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>
           <IconButton data-ui="주제 옮기기" title={tr('주제 옮기기 — 노트와 함께 다른 프로젝트로', 'Move topic with its notes to another project')} aria-label={tr('주제 옮기기', 'Move topic')} onClick={() => setMoving(true)}>{Icon.goto}</IconButton>
-          <IconButton data-ui="카드 지우기" title={tr('주제 삭제 — 노트와 파일은 그대로', 'Delete topic. Notes and files stay')} aria-label={tr('주제 삭제', 'Delete topic')} onClick={() => void removeTopic()}>{Icon.trash}</IconButton>
+          <IconButton data-ui="카드 지우기" title={tr('주제 삭제 — 노트와 파일은 그대로', 'Delete topic. Notes and files stay')} aria-label={tr('주제 삭제', 'Delete topic')} onClick={() => void remove(t, mine.length, () => go({ page: 'overview', rid }))}>{Icon.trash}</IconButton>
         </span>
       </div>
       {desc.length > 0 ? (
@@ -269,11 +259,11 @@ export async function createNoteAsk(rapi: ResearchApi, rid: string, topic: { id:
 const NO_TRASH: TrashedNote[] = []
 
 /** 지운 노트 (10/4 17:04): 15일 동안 남겨 두고, 그 안에는 되살린다. 그 뒤에는 서버가 정말 지운다 */
-export function NoteTrash({ rapi, onChanged, onSaved, onOpen }: { rapi: ResearchApi; onChanged(): void; onSaved(m: string): void; /** 펴고 접을 때 (프로젝트 첫 화면 노트 위젯이 칸 안에서 내리게, 12/7) */ onOpen?(open: boolean): void }) {
+export function NoteTrash({ rapi, start = false, onChanged, onSaved, onOpen }: { rapi: ResearchApi; /** 펴서 시작한다 (폰의 시트) */ start?: boolean; onChanged(): void; onSaved(m: string): void;/** 펴고 접을 때 (프로젝트 첫 화면 노트 위젯이 칸 안에서 내리게, 12/7) */ onOpen?(open: boolean): void }) {
   const client = useQueryClient()
   const list = useNoteTrash(rapi.rid).data ?? NO_TRASH
   const setList = (next: (l: TrashedNote[]) => TrashedNote[]) => client.setQueryData(qk.noteTrash(rapi.rid), next(list))
-  const [open, setOpenState] = useState(false)
+  const [open, setOpenState] = useState(start)
   const setOpen = (v: boolean) => { setOpenState(v); onOpen?.(v) }
   // 모두 되살려 목록이 비면 접은 것으로 알린다
   const empty = !list.length

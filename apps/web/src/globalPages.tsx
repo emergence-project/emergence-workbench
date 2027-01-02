@@ -161,7 +161,7 @@ export const GLOBAL_PAGES: {
     render: () => <PhoneBrowse /> },
   // 달력 · 메모 페이지 (12/26 「메모 페이지로 하자」, 12/28 달력 탭): 띠 버튼 없이 홈의 한 일 달력과 달력 메모의 제목에서 연다
   { page: 'memos', label: '메모', name: t('달력 · 메모', 'Calendar and memos'), aria: t('달력 · 메모', 'Calendar and memos'), tip: t('달력 · 메모 — 한 달의 일정 · 한 일과, 프로젝트에 속하지 않는 메모', 'Calendar and memos: a month of events and activity, and memos that belong to no project'), icon: Icon.memo, rail: 'none',
-    render: (p) => p.route.page === 'memos' ? <MemoPage id={p.route.id} calendar={p.route.calendar} onSaved={p.onSaved} /> : null },
+    render: (p) => p.route.page === 'memos' ? <MemoPage id={p.route.id} calendar={p.route.calendar} day={p.route.day} onSaved={p.onSaved} /> : null },
   // 폰의 프로젝트 화면 (10/31 2단계 "프로젝트와 노트 읽기"): 띠 버튼 없이 폰의 둘러보기에서 연다
   { page: 'projects', label: '프로젝트', name: t('프로젝트', 'Projects'), aria: t('프로젝트', 'Projects'), tip: t('프로젝트 — 주제 · 기록 · 흐름', 'Projects: topics, records and flows'), icon: Icon.research, rail: 'none',
     render: (p) => p.route.page === 'projects' ? <PhoneProjects rid={p.route.project} view={p.route.view} tid={p.route.tid} onSaved={p.onSaved} /> : null },

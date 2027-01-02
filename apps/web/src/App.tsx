@@ -349,6 +349,7 @@ export function App() {
         </div>
       )}
       {phone ? <PhoneBar route={route} crumbs={openNote ? [...crumbs, { label: openNote.title.replace(/\$([^$]+)\$/g, '$1') }] : crumbs} heading={!pageH1} left={(!!rid && !globalPage) || (!!globalSide && !(route.page === 'settings' && !route.part))} onLeft={() => setSideOpen(true)}
+        doc={rid && !globalPage && agentNote ? { rid, doc: agentNote } : undefined} onRegister={() => setDialog('register')}
         right={touring || rightAble} onRight={togglePanel} onSearch={() => setSearch(true)} newFeedback={(close) => <NewFeedbackSheet onClose={close} />} /> : <TopBar crumbs={crumbs} heading={!pageH1} home={route.page === 'home'} leftToggle={(!!rid && !globalPage) || !!globalSide} sideOpen={sideOpen} onSide={() => setSideOpen((v) => !v)}
         rightToggle={touring || rightAble}
         rightOpen={touring ? !folded : rightOpen} onRight={togglePanel} search={search} onSearch={() => setSearch(true)}
