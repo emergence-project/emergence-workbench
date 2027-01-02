@@ -24,6 +24,36 @@ it('또 바뀌면 처음 지침과 견준 글로 갈음하고, 같은 지침을 
   expect([/^d$/m.test(next), /^- b$/m.test(next), /^(- )?c$/m.test(next)]).toEqual([true, true, false])
 })
 
+const AGAIN = 'again the ones in your system prompt'
+it('줄이 다른 절로 옮겨지면 옛 절과 새 절을 함께 알린다 (이름이 같은 절이 둘이어도)', async () => {
+  const text = (a: string, b: string) => `## A\n### Rules\na1${a}\n## B\n### Rules\nb1${b}`
+  const k = await known(snapshot(text('\nmoved', '')))
+  const note = guideNotes(k, text('', '\nmoved')).join()
+  expect(note).toContain('## B › ### Rules\nmoved')
+  expect(note).toContain('## A › ### Rules\n- moved')
+  expect(note).not.toContain(AGAIN)
+  expect(note).not.toMatch(/^(- )?[ab]1$/m)
+})
+
+it('두 절에 있던 같은 줄이 한 절에서만 빠지면 그 절의 것만 빠졌다고 알린다', async () => {
+  const note = guideNotes(await known(snapshot('## A\na1\nsame\n## B\nb1\nsame')), '## A\na1\nsame\n## B\nb1').join()
+  expect(note).toContain('## B\n- same')
+  expect([note.includes('## A'), note.includes('New, reworded'), note.includes(AGAIN)]).toEqual([false, false, false])
+})
+
+it('차례만 바뀐 것은 알리지 않는다', async () => {
+  expect(guideNotes(await known(snapshot('## A\na1\na2\n## B\nb1')), '## B\nb1\n## A\na2\na1')).toEqual([])
+})
+
+it('처음 지침으로 돌아왔을 때만 다시 같다고 알리고, 그 뒤에는 알리지 않는다', async () => {
+  const rows = [snapshot('## A\na1\n## B\nb1')]
+  const changed = guideNotes(await known(...rows), '## A\n## B\nb1\na1')
+  expect(changed.join()).not.toContain(AGAIN)
+  const back = guideNotes(await known(...rows, noted(changed)), '## A\na1\n## B\nb1')
+  expect([back.length, back.join().includes(AGAIN)]).toEqual([1, true])
+  expect(guideNotes(await known(...rows, noted(changed), noted(back)), '## A\na1\n## B\nb1')).toEqual([])
+})
+
 it('기록이 없거나, 요약했거나, 하위 에이전트의 것뿐이면 알리지 않는다', async () => {
   for (const rows of [[], [snapshot('a'), { type: 'system', subtype: 'compact_boundary' }], [{ ...snapshot('a'), isSidechain: true }]]) expect(guideNotes(await known(...rows), 'b')).toEqual([])
 })

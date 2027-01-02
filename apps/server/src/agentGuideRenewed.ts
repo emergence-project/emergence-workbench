@@ -22,8 +22,27 @@ const GONE_MAX = 160
 const key = (line: string): string => line.normalize('NFKC').trim()
 /** 제목 짓기 안내는 첫 답까지만 붙는다: 빠진 것을 알릴 까닭이 없다 */
 const TITLE = key(TITLE_BRIEF).slice(0, 40)
-const linesOf = (guide: string): string[] => guide.split('\n').filter((l) => key(l) && !key(l).startsWith(TITLE))
-const markOf = (guide: string): string => crypto.createHash('sha256').update(linesOf(guide).map(key).join('\n')).digest('hex').slice(0, 10)
+/** 지침의 한 줄. at = 그 줄이 든 절 (위 제목부터 이은 것, 제목 줄이면 그 절 자신), text = 줄 (제목 줄이면 없음) */
+interface Line { at: string; text?: string }
+
+/**
+ * 지침의 줄들 (열쇠 → 줄). 열쇠는 절과 줄을 묶은 것이라, 같은 줄이 다른 절로 옮겨지거나 한 절에서만 빠진 것도 가린다.
+ * 표(markOf)와 달라진 줄(guideNotes)이 모두 이 열쇠의 집합만 본다: 표가 다르면 달라진 줄이 반드시 있다.
+ * 줄의 차례는 세지 않는다: 줄마다 홀로 읽히는 규칙이라 뜻이 같고, 알리려면 거의 같은 글을 통째로 다시 보내야 한다
+ */
+function linesOf(guide: string): Map<string, Line> {
+  const out = new Map<string, Line>()
+  let heads: { level: number; text: string }[] = []
+  for (const raw of guide.split('\n')) {
+    const k = key(raw), level = /^(#{1,6}) /.exec(raw)?.[1]?.length
+    if (!k || k.startsWith(TITLE)) continue
+    if (level) heads = [...heads.filter((h) => h.level < level), { level, text: raw.trim() }]
+    const at = heads.map((h) => h.text).join(' › ')
+    out.set(JSON.stringify(level ? [key(at)] : [key(at), k]), level ? { at } : { at, text: raw })
+  }
+  return out
+}
+const markOf = (guide: string): string => crypto.createHash('sha256').update([...linesOf(guide).keys()].sort().join('\n')).digest('hex').slice(0, 10)
 
 /** 모델이 아는 지침: text = 시스템 프롬프트의 것, mark = 그 뒤에 알린 것까지 친 지금의 판 */
 export interface KnownGuide { text: string; mark: string }
@@ -45,17 +64,15 @@ export async function knownGuide(file: string, until?: string): Promise<KnownGui
   return known
 }
 
-/** 새 줄들. 그 줄이 든 절의 제목을 앞에 한 번 적어, 어디의 줄인지 알게 한다 */
-function newLines(now: readonly string[], had: ReadonlySet<string>): string[] {
+/** a에만 있는 줄들. 그 줄이 든 절을 앞에 한 번 적어, 어디의 줄인지 알게 한다 */
+function onlyIn(a: ReadonlyMap<string, Line>, b: ReadonlyMap<string, Line>, show: (text: string) => string): string[] {
   const out: string[] = []
-  let head: string | undefined
-  for (const l of now) {
-    const isHead = /^#{1,6} /.test(l)
-    if (isHead) head = l
-    if (had.has(key(l))) continue
-    if (!isHead && head) out.push(head)
-    out.push(l)
-    head = undefined
+  let at = ''
+  for (const [k, l] of a) {
+    if (b.has(k)) continue
+    if (l.at !== at) out.push(l.at || '(before the first heading)')
+    at = l.at
+    if (l.text !== undefined) out.push(show(l.text))
   }
   return out
 }
@@ -76,13 +93,12 @@ export function guideNotes(known: KnownGuide | undefined, guide: string): string
   const mark = markOf(guide)
   if (!known || known.mark === mark) return []
   const was = linesOf(known.text), is = linesOf(guide)
-  const now = new Set(is.map(key))
-  const added = newLines(is, new Set(was.map(key)))
-  const gone = was.filter((l) => !now.has(key(l))).map((l) => `- ${l.trim().length > GONE_MAX ? `${l.trim().slice(0, GONE_MAX)} …` : l.trim()}`)
-  const body = added.length || gone.length ? [
+  const added = onlyIn(is, was, (l) => l)
+  const gone = onlyIn(was, is, (l) => `- ${l.trim().length > GONE_MAX ? `${l.trim().slice(0, GONE_MAX)} …` : l.trim()}`)
+  const body = mark !== markOf(known.text) ? [
     'The app changed its instructions for this conversation after they were written into your system prompt. Your system prompt still shows the old text. Where the two differ, follow this text. It replaces any earlier note of this kind.',
-    ...(added.length ? ['', 'New or reworded lines, each under the heading it belongs to:', ...added] : []),
-    ...(gone.length ? ['', 'Lines of your system prompt that no longer apply (only the start of a long line is shown; when a new line above covers the same point, it is the new wording):', ...gone] : []),
+    ...(added.length ? ['', 'New, reworded or moved lines, each under the headings it now belongs to:', ...added] : []),
+    ...(gone.length ? ['', 'Lines of your system prompt that no longer apply under the headings shown here; the same line under another heading still applies (only the start of a long line is shown; when a new line above covers the same point, it is the new wording):', ...gone] : []),
   ] : ['The app\'s instructions for this conversation are again the ones in your system prompt. Ignore the earlier notes that said they had changed.']
   const all = partsOf(body, NOTE_MAX - 200), parts = all.slice(0, PARTS)
   return parts.map((p, i) => `[guide ${mark}]${parts.length > 1 ? ` (part ${i + 1} of ${parts.length})` : ''}\n${p}${all.length > PARTS && i === PARTS - 1 ? '\n(The rest did not fit. Call the workbench MCP tool rules for the current rules.)' : ''}`)
