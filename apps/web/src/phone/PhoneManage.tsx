@@ -18,15 +18,15 @@ export function SettingsScreen(p: ComponentProps<typeof SettingsPage>) {
 }
 
 /**
- * 관리 (홈의 ⚙, 12/26 사용자 승인): 설정 먼저, 그 아래 앱 수정(피드백 · 앱 문서 · 개발 현황).
- * 까닭: 이 앱은 지식 · 연구 · 공부 · 프로젝트를 위한 앱이라, 앱 자체의 일은 앞자리에 두지 않는다. 그래서 수도 옅게 보이고 하단바와 ⚙에는 수가 없다.
+ * 관리 탭 (2027-01-02 사용자 승인, 그 전에는 홈의 ⚙): 설정 먼저(계정이 맨 위), 그 아래 앱 수정(피드백 · 앱 문서 · 개발 현황).
+ * 까닭: 이 앱은 지식 · 연구 · 공부 · 프로젝트를 위한 앱이라, 앱 자체의 일은 앞자리에 두지 않는다. 그래서 탭은 맨 끝이고, 수는 이 안에서만 옅게 보인다.
  */
 export function PhoneManage() {
   const feedback = turnSum(feedbackTurns(useTurns().items)), docs = turnCount(useDocTurns())
   return (
     <main className="stage full ph-turns ph-manage" data-ui="관리">
-      <h1 className="sr-only">{t('관리', 'Manage')}</h1>
       <PhoneGroup title={t('설정', 'Settings')} ui="관리 설정">
+        <PhoneLine ui="관리 줄" item="계정" icon={Icon.network} title={t('계정', 'Account')} sub={t('GitHub · 구글 · 캘린더', 'GitHub · Google · calendar')} onClick={() => go({ page: 'account' })} />
         <PhoneLine ui="관리 줄" item="에이전트" icon={Icon.sparkList} title={t('에이전트', 'Agents')} sub={t('계정 · 환경 · 대화', 'Accounts · environments · conversations')} onClick={() => go({ page: 'settings', part: 'agents' })} />
         <PhoneLine ui="관리 줄" item="알림" icon={Icon.bell} title={t('알림', 'Notifications')} onClick={() => go({ page: 'settings', part: 'alerts' })} />
         <PhoneLine ui="관리 줄" item="화면" icon={Icon.screen} title={t('화면', 'Display')} sub={t('언어 · 테마 · 글자 크기', 'Language · theme · text size')} onClick={() => go({ page: 'settings', part: 'screen' })} />
