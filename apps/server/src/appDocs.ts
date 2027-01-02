@@ -15,6 +15,7 @@ import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, doc
 import type { AppDoc, AppDocCheck, AppDocCourse, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDocWrite, AppDraft } from '@rw/core/contract/appDocs'
 import { seenTexts, sha256 } from './appDocsApproval.js'
 import { didReader } from './appDocsDid.js'
+import { foldersInOrder } from './devWork.mjs'
 import { isInside } from './fsutil.js'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { highRiskFiles } from './highRisk.js'
@@ -283,6 +284,10 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
   }
 
   let folders: Promise<Draft[]> | undefined, foldersAt = -Infinity
+  /** 믿는 PR을 맡은 앱 고치기 대화 */
+  const chatOf = (p: OpenPr) => (p.trusted ? branchAgent(p.branch).chat : null)
+  /** 그 초안을 제 PR로 올린 대화의 폴더에 있는 글인가 */
+  const isOwn = (d: Draft) => d.source.kind === 'chat' && prs.some((p) => { const chat = chatOf(p); return !!chat && d.source.name.endsWith(chat) && p.files.includes(d.path) })
   /** 작업 폴더의 초안: 정해진 두 폴더 바로 아래의 보통 파일만 본다. 링크는 따라가지 않는다 */
   async function readFolders(): Promise<Draft[]> {
     const places = [...new Set([root, work?.()].filter((d): d is string => !!d).map(real))]
@@ -291,10 +296,11 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     let ids: string[] = []
     try { if (chats) ids = fs.readdirSync(chats, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => d.name) } catch { /* 앱 고치기 대화가 없다 */ }
     const base = chats && real(chats)
+    // 한도는 갈래마다 따로다: 대화가 많아도 앱 밖 작업 폴더가 빠지지 않는다
     const dirs = [
-      ...ids.map((id) => ({ dir: path.join(base!, id), kind: 'chat' as const })),
-      ...[...new Set([...places, ...listed])].filter((d) => !base || !isInside(base, d)).map((dir) => ({ dir, kind: 'folder' as const })),
-    ].slice(0, MAX_FOLDERS)
+      ...foldersInOrder(ids.map((id) => path.join(base!, id)), prs.flatMap((p) => chatOf(p) ?? [])).slice(0, MAX_FOLDERS).map((dir) => ({ dir, kind: 'chat' as const })),
+      ...foldersInOrder([...new Set([...places, ...listed])].filter((d) => !base || !isInside(base, d))).slice(0, MAX_FOLDERS).map((dir) => ({ dir, kind: 'folder' as const })),
+    ]
     const origin = await read(root, ['remote', 'get-url', 'origin']).catch(() => null)
     const used = new Set<string>()
     const out: Draft[] = []
@@ -453,9 +459,10 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
         const locked = lockedIn(m, p), lockLater = !!applied && admin && lockedBy(applied.locks, p) !== locked, revisit = revisitOf(text, { file: p, ...when })
         return { ...talked(readDoc(p, text, { updated: m.updated.get(p) ?? null, locked, prs: linked(p), locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: pressed && { ...pressed, ...marks?.pressed }, opened: marks?.opened ?? null, judged: judgedOf(m, p), real: m.real, ...(seen && { seen }) })), ...(lockLater && { lockLater }), ...(revisit && { revisit }) }
       }))
-      // 같은 초안이 여러 곳에 있으면 한 줄로 모은다: 믿는 PR의 글(다른 컴퓨터에서도 같다)이 먼저다. 남의 PR은 모으지 않는다
-      const rows = new Map<string, AppDraft>()
-      for (const d of found.sort((a, b) => Number(b.text !== null) - Number(a.text !== null))) {
+      // 같은 초안이 여러 곳에 있으면 한 줄로 모은다: 그 PR을 맡은 대화의 글이 이 컴퓨터에 있으면 그것이 먼저다(앱은 거기서만 견주고 승인한다).
+      // 그다음은 믿는 PR의 글(다른 컴퓨터에서도 같다)이다. 남의 PR은 모으지 않는다
+      const rows = new Map<string, AppDraft>(), turn = (d: Draft) => (d.text === null ? 2 : isOwn(d) ? 0 : 1)
+      for (const d of found.sort((a, b) => turn(a) - turn(b))) {
         const key = d.trusted ? d.path : `${d.source.id}\0${d.path}`, had = rows.get(key)
         if (had) { had.sources.push(d.source); continue }
         const spec = d.text === null ? null : readSpecDoc(shown(d.path, d.text, d.source.id), { file: d.path, prs: linked(d.path), updated: d.updated?.slice(0, 10) ?? null })
@@ -503,7 +510,9 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
         const row = list.docs.find((x) => x.path === rel), copy = row && (await copies(m)).get(rel)?.find((x) => x.draft.source.id === from)?.draft
         const d = copy ?? (await drafts(m)).find((x) => x.source.id === from && x.path === rel && x.trusted)
         if (!d || d.text === null) return null
-        const text = shown(rel, d.text, from), doc = copy && row ? talked({ ...row, spec: readSpecDoc(text, { file: rel, updated: row.updated, pressed: m.pressed(rel) }) }) : list.drafts.find((x) => x.path === rel && x.trusted)
+        // 목록의 줄은 첫 자리의 글로 읽은 것이다: 다른 자리의 글이면 그 글로 다시 읽는다
+        const text = shown(rel, d.text, from), held = list.drafts.find((x) => x.path === rel && x.trusted)
+        const doc = copy && row ? talked({ ...row, spec: readSpecDoc(text, { file: rel, updated: row.updated, pressed: m.pressed(rel) }) }) : held && held.sources[0]?.id !== from ? talked({ ...held, spec: readSpecDoc(text, { file: rel, updated: d.updated?.slice(0, 10) ?? null }) }) : held
         return { path: rel, raw: d.text, text, commit: await draftCommit(d), locked: lockedIn(m, rel), tab: docTabOf(m.tabs, rel), doc, source: d.source, judged: judgedOf(m, rel) }
       }
       const raw = m.texts.get(rel), doc = list.docs.find((x) => x.path === rel)
