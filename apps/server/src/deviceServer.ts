@@ -39,7 +39,7 @@ export function writeServerConfig(dir: string, c: Omit<ServerConfig, 'secret' | 
   const cfg: ServerConfig = { ...c, secret: randomBytes(24).toString('hex'), at: now.toISOString() }
   const file = path.join(dir, SERVER_FILE)
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, `# 서버 컴퓨터 (설정 › 서버). 다른 컴퓨터가 이 주소로 기기 정보를 알린다. 열쇠는 이 비공개 저장소에만\n${YAML.stringify(cfg)}`)
+  writeAtomic(file, `# 서버 컴퓨터 (설정 › 서버). 다른 컴퓨터가 이 주소로 기기 정보를 알린다. 열쇠는 이 비공개 저장소에만\n${YAML.stringify(cfg)}`)
   return cfg
 }
 

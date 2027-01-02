@@ -9,6 +9,7 @@ import type { Device, DeviceAccount, DeviceAccountJob, DeviceAccountRef } from '
 
 export type { DeviceRecord } from '@rw/core/contract/devices'
 import type { DeviceRecord } from '@rw/core/contract/devices'
+import { writeAtomic } from './fsutil.js'
 import { goneList } from './removedDevices.js'
 
 /** 로그인한 계정을 알려 주는 곳 (계정 · Claude 계정 · 구글 라우트가 자기 것을 등록한다) */
@@ -108,7 +109,7 @@ export function writeDevice(dir: string, full: DeviceRecord, now = new Date()): 
     if (JSON.stringify(restOld) === JSON.stringify(restNew) && now.getTime() - Date.parse(a) < REFRESH_MS) return false
   }
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, YAML.stringify(rec))
+  writeAtomic(file, YAML.stringify(rec))
   return true
 }
 
