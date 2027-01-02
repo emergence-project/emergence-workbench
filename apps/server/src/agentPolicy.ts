@@ -376,7 +376,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
   const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)
   if (ctx.rid === CENTRAL_RID) { const v = centralBoxed(ctx, tool, input) ?? judgeCentral(ctx, tool, input); if (v) return v }
   // 격리가 걸린 프로젝트 대화는 폴더 안의 코드와 자료를 고친다. 그 밖은 전처럼 막는다 (명세 136, agentResearchWrite.ts)
-  if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) return judgeResearchWrite(ctx, writePaths(input), PLAN_TOOL)
+  if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) return judgeResearchWrite(ctx, writePaths(input), PLAN_TOOL, { tool, input })
   if (tool.startsWith(MCP)) {
     const name = tool.slice(MCP.length)
     if (!isResearchWrite(name)) return { kind: 'allow' }

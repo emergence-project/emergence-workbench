@@ -5,6 +5,7 @@ import { NOTE_KIND_LABEL } from './NewNote'
 import { Icon } from './icons'
 import { Avatar } from './NetworkPage'
 import { t, plural } from './i18n'
+import { usePhoneBack } from './phoneBack'
 import { obj, store, strings } from './store'
 import { localDate } from '@rw/core'
 import { Empty } from './parts/Empty'
@@ -268,6 +269,7 @@ function usePopover(control?: PopoverControl) {
   const setOpen = (v: boolean | ((x: boolean) => boolean)) => { const next = typeof v === 'function' ? v(open) : v; if (control) control.setOpen(next); else setOwnOpen(next) }
   const wrap = useRef<HTMLSpanElement>(null)
   const pop = useRef<HTMLDivElement>(null)
+  usePhoneBack(() => setOpen(false), { on: open })
   // 가운데 창으로 띄운다 (10/7 19:49 "우측에 앵커된 상자 대신 중앙 팝업"). 바깥(어두운 바탕)을 누르거나 Esc로 닫힌다
   useEffect(() => {
     if (!open) return

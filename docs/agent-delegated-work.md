@@ -82,7 +82,7 @@
 
 MCP 입구 `emergence-workbench`가 있으면 파일을 직접 고치지 않고 `task_report`로 보낸다(10/21): `kind: result`는 결과 칸과 두 절을, `kind: proposal`은 완료 조건 제안(3.1)을 앱이 YAML로 써 넣고 상태를 `result`·`proposed`로 바꾼다. 절에 이미 글이 있으면 지우지 않고 시각 머리 아래 덧붙인다(3.4). 이때는 아래 `agent:check-tasks`를 따로 돌리지 않아도 된다.
 
-제출 전에 Emergence Workbench 앱 폴더에서 다음 읽기 전용 검사를 통과시킨다:
+MCP 없이 파일을 직접 고쳤으면 제출 전에 Emergence Workbench 앱 폴더에서 다음 읽기 전용 검사를 통과시킨다(앱 안 대화는 `project_status`의 section `작업 파일 오류`를 보면 된다):
 
 ```sh
 pnpm agent:check-tasks <연구 저장소 폴더>
@@ -92,7 +92,17 @@ pnpm agent:check-tasks <연구 저장소 폴더>
 
 맡긴 일 밖의 연구 파일도 함께 보려면 `pnpm agent:check <연구 저장소 폴더>`로 검사한다(읽기 전용).
 
-형식 2(`format: 2`, `docs/repo-format.md` §7.1) 작업은 5절의 규칙을 따른다: 이 절까지의 칸과 `kind`가 있는 보고는 옛 형식 작업의 것이다. 형식 2 파일을 직접 고치지 않는다. 깨진 파일과 앱이 모르는 형식(`format` 칸이 있고 `1` · `2`가 아님)의 파일은 앱의 ‘맡긴 일’ 목록에 「읽기 전용」으로 남고 `pnpm agent:status`의 ‘작업 파일 오류’에도 남는다. 앱은 읽기 전용 파일에 쓰지 않는다(`task_report` · `task_checkpoint`와 판단 · 답은 거절된다). 정상 작업은 계속 보이고, 머리말 오류 파일은 판단하거나 답을 쓰기 전에 원문을 고쳐야 한다. 모르는 형식의 파일은 고치지 말고 사용자에게 알린다. 제안 상태(`proposed`)에는 `proposal.end-condition`의 비어 있지 않은 글 목록이 필요하다. 질문(`ask`)은 글 또는 `{ q, options }` 목록으로 3개까지 적는다. YAML 오류 줄의 콜론·쉼표를 먼저 확인한다.
+형식 2(`format: 2`, `docs/repo-format.md` §7.1) 작업은 5절의 규칙을 따른다: 이 절까지의 칸과 `kind`가 있는 보고는 옛 형식 작업의 것이다. 형식 2 파일을 직접 고치지 않는다. 깨진 파일과 앱이 모르는 형식(`format` 칸이 있고 `1` · `2`가 아님)의 파일은 앱의 ‘맡긴 일’ 목록에 「읽기 전용」으로 남고 `pnpm agent:status`의 ‘작업 파일 오류’에도 남는다. 앱은 읽기 전용 파일에 쓰지 않는다(`task_report` · `task_checkpoint`와 판단 · 답은 거절된다). 정상 작업은 계속 보이고, 머리말 오류 파일은 판단하거나 답을 쓰기 전에 원문을 고쳐야 한다(고치는 법은 아래). 모르는 형식의 파일은 고치지 말고 사용자에게 알린다. 제안 상태(`proposed`)에는 `proposal.end-condition`의 비어 있지 않은 글 목록이 필요하다. 질문(`ask`)은 글 또는 `{ q, options }` 목록으로 3개까지 적는다. YAML 오류 줄의 콜론·쉼표를 먼저 확인한다.
+
+**머리말 오류 고치기 (2027-01-02~).** 앱 안 프로젝트 대화는 머리말 오류로 읽기 전용인 옛 형식 작업 파일을 Edit으로 고친다. 앱은 다음을 모두 지킨 Edit만 받고, 아니면 까닭을 알린다.
+
+- 파일이 마지막 커밋 그대로다. 커밋하지 않은 변경이 있거나 git에 없으면 지금 글을 먼저 커밋한다.
+- Edit 한 번의 결과가 정상 머리말이다. 오류가 여럿이면 한 번에 고친다. 머리말이 없으면 첫 줄 앞에 `title` · `task` · `state`가 든 머리말을 더한다.
+- 본문은 그대로다.
+- 사용자가 정하는 값은 더하거나 바꾸거나 빼지 않는다: `end-condition` · `answers` · `judged` · `check.human` · 다음 지시의 `started` · `dropped`. 이미 적힌 `title` · `task` · `avoid` · `priority`도 그대로 둔다. 줄 나눔 · 빈칸 · 빈 칸까지 같아야 한다. 따옴표 없는 콜론으로 깨진 칸은 적힌 글을 따옴표로 감싼다. 없던 `avoid` · `priority`도 더하지 않는다.
+- `state`는 `working` · `proposed` · `result`로만 바꾼다. 사용자가 정한 `done` · `paused` · `stopped`는 바꾸지 않는다.
+
+고친 뒤에는 `project_status`의 section `작업 파일 오류`에서 그 파일이 사라졌는지 본다. 격리된 대화에서는 `pnpm agent:check-tasks`와 `pnpm agent:check`가 돌지 않을 수 있고, 이 확인으로 충분하다. 정상 작업 파일 · 형식 2 파일은 여전히 도구로만 쓴다.
 
 `pnpm agent:status <연구 저장소 폴더>`는 노트 절에 연구노트·계산 노트의 상태와 본문 경로를 보여 주고, 멈춤·폐기 노트의 `note.yaml`에 적힌 `resume`도 함께 보여 준다.
 

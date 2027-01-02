@@ -118,9 +118,9 @@ export function CentralBoardButton({ narrowOnly }: { narrowOnly: boolean }) {
   useDismiss(open && !phone, box, () => { if (!typing()) setOpen(false) })
   // 폰은 아래에서 올라오는 시트로 (2027-01-02 사용자 승인 시안 phone-v2): 좁은 팝오버는 왼쪽이 화면 밖으로 나갔다. 버튼은 머리줄에 있고, 수는 내 차례만
   if (phone) return <>
-    <Button className="ph-bar-work" on={open} data-ui="작업 현황 버튼" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+    <TextButton strong className="ph-bar-work" data-ui="작업 현황 버튼" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
       {t('작업 현황', 'Work status')}{counts.turn > 0 && <span className="rail-count" aria-label={t(`내 차례 ${counts.turn}`, `Your turn: ${counts.turn}`)}>{counts.turn}</span>}
-    </Button>
+    </TextButton>
     {open && <Sheet ui="작업 현황 시트" head={t('작업 현황', 'Work status')} held={typing} onClose={() => setOpen(false)}><span className="cb-sheet" ref={box}><CentralBoard titled={false} grouped onPick={() => setOpen(false)} /></span></Sheet>}
   </>
   return (

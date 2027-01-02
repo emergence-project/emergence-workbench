@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { CHATS_PAGE, OUTPUTS_PAGE, REPO_PAGE } from '../agentChatGroups'
 import type { MoreItem } from '../parts/MoreMenu'
 import { go, type Route } from '../router'
 
 /**
  * 폰 화면의 규칙 (12/26 사용자 승인, 시안 https://claude.ai/artifact/8pvs6MCN98Ki3SAMYLnBhq):
- * 아래 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부), 머리줄은 두 가지(탭의 첫 화면: 큰 이름 · 검색 · ＋ / 안쪽 화면: 뒤로 · 이름 · ⋯).
+ * 아래 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부), 머리줄은 두 가지(탭의 첫 화면: 큰 이름 · 검색 · ＋ / 안쪽 화면: 뒤로 · 이름 · 자주 쓰는 일 하나 · ⋯, 2027-01-02).
  * 여기에는 어느 화면이 어느 탭이고 어디로 돌아가는지와, 화면이 머리줄에 주는 이름 · ⋯ 줄만 둔다. 그리는 것은 PhoneBar.tsx · PhoneTabs.tsx.
  */
 export type TabKey = 'home' | 'projects' | 'agent' | 'library' | 'study'
@@ -66,12 +66,15 @@ const subscribe = (f: () => void) => { listeners.add(f); return () => { listener
 
 const rows = (b: ScreenBar) => (b.items ?? []).filter((x): x is MoreItem => !!x)
 
+/** 지금 보이는 탭 안인가: 작업 화면은 열린 탭을 모두 그려 두고 하나만 보인다 (Workspace.tsx). 숨은 탭은 머리줄에 아무것도 주지 않는다 */
+export const BarShown = createContext(true)
+
 /** 이 화면이 떠 있는 동안 폰 머리줄의 이름과 ⋯ 줄을 준다. null이면 주지 않는다 (맥 폭 · 고치는 중) */
 export function useScreenBar(bar: ScreenBar | null): void {
-  const id = useMemo(() => Symbol('bar'), [])
+  const id = useMemo(() => Symbol('bar'), []), shown = useContext(BarShown)
   const latest = useRef(bar)
   latest.current = bar
-  const key = bar ? JSON.stringify([bar.title, rows(bar).map((x) => [x.label, !!x.disabled, !!x.checked])]) : ''
+  const key = bar && shown ?JSON.stringify([bar.title, rows(bar).map((x) => [x.label, !!x.disabled, !!x.checked])]) : ''
   useEffect(() => {
     if (!key) return
     bars.set(id, () => latest.current ?? {})
@@ -80,7 +83,7 @@ export function useScreenBar(bar: ScreenBar | null): void {
   }, [id, key])
 }
 
-/** 대화 화면에서 머리줄의 이름과 ⋯ 사이 자리: 대화가 늘 보일 단추(작업 현황)를 여기에 그린다. 머리줄이 없으면(맥 폭 · 다른 화면) null */
+/** 머리줄의 이름과 ⋯ 사이 자리: 안쪽 화면이 가장 자주 쓰는 일 하나(중앙의 「작업 현황」, 명세의 「맡기기」)를 여기에 그린다 (phone/BarAct.tsx). 머리줄이 없으면(맥 폭 · 탭의 첫 화면) null */
 let slot: HTMLElement | null = null
 export const setBarSlot = (el: HTMLElement | null): void => { if (slot !== el) { slot = el; emit() } }
 const slotNow = () => slot
