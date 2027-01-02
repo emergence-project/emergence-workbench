@@ -1,9 +1,9 @@
 // ---------- 폰에서 보기 (Tailscale로 이 맥의 앱을 내 기기에서 열기, 서버 phone.ts) ----------
-import type { AppTicket, PhoneLinks, PhoneStatus, ServerPhones } from '@rw/core/contract/phone'
+import type { AppTicket, PhoneAlertKey, PhoneAlertState, PhoneAlertSub, PhoneLinks, PhoneStatus, ServerPhones } from '@rw/core/contract/phone'
 import { sendSecured } from './appPassword'
 import { json, req, send } from './http'
 
-export type { PhoneLink, PhoneLinks, PhonePasskey, PhoneStatus, ServerPhones } from '@rw/core/contract/phone'
+export type { PhoneAlertState, PhoneLink, PhoneLinks, PhonePasskey, PhoneStatus, ServerPhones } from '@rw/core/contract/phone'
 export const phoneApi = {
   status: () => req('/api/phone').then((r) => json<PhoneStatus>(r)),
   on: () => req('/api/phone/on', { method: 'POST' }).then((r) => json<PhoneStatus>(r)),
@@ -22,4 +22,10 @@ export const phoneApi = {
   passkeyOptions: (password: string) => req('/api/phone/passkeys/options', sendSecured('POST', {}, password)).then((r) => json<{ options: PublicKeyCredentialCreationOptionsJSON }>(r)),
   addPasskey: (answer: object) => req('/api/phone/passkeys', send('POST', { answer })).then((r) => json<PhoneLinks>(r)),
   off: () => req('/api/phone/off', { method: 'POST' }).then((r) => json<PhoneStatus>(r)),
+  /** 앱을 닫아도 이 폰에 오는 알림 (명세 194, 서버 routes/phoneAlerts.ts) */
+  alerts: () => req('/api/phone/alerts').then((r) => json<PhoneAlertState>(r)),
+  alertKey: () => req('/api/phone/alerts/key', send('POST', {})).then((r) => json<PhoneAlertKey>(r)),
+  alertsOn: (sub: PhoneAlertSub) => req('/api/phone/alerts', send('PUT', sub)).then((r) => json<PhoneAlertState>(r)),
+  alertsOff: () => req('/api/phone/alerts', send('DELETE', {})).then((r) => json<PhoneAlertState>(r)),
+  alertTest: () => req('/api/phone/alerts/test', send('POST', {})).then((r) => json<PhoneAlertState>(r)),
 }

@@ -3,6 +3,7 @@
 // 이 컴퓨터 앱 서버(127.0.0.1의 그 포트)의 앱 화면에서만 받고, 창이 Rust에서 알림 플러그인을 부른다(12/25 검토: 플러그인 명령은 화면에 열지 않는다).
 // 예전 판 창(명령 없음) · 다른 컴퓨터의 서버 화면(https)에서는 명령이 거절되어 'none': 알림 종 · 레일의 수 · 소리로 알리고 설정 › 알림이 그렇다고 알린다.
 import { go, href, parseRoute, type Route } from './router'
+import { store } from './store'
 
 /** granted · denied · default(아직 묻지 않음 · 맥 앱 창은 아직 확인 전) · none(알림을 띄울 수 없는 곳) */
 export type NotifyPermission = NotificationPermission | 'none'
@@ -101,10 +102,17 @@ export function watchNoticeTaps(workers: Pick<ServiceWorkerContainer, 'addEventL
   })
 }
 
+const PHONE_KEY = 'rw-phone-alerts'
+/** 앱을 닫아도 이 폰에 오는 알림(명세 194, phoneStart.ts)을 켰는가. 그 알림을 쓸 수 없는 화면이면 undefined */
+export const phoneAlertsOn = (): boolean | undefined => store.get<boolean | undefined>(PHONE_KEY, undefined, (v) => (typeof v === 'boolean' ? v : undefined))
+export const setPhoneAlertsOn = (v: boolean | undefined): void => { if (v === undefined) store.remove(PHONE_KEY); else store.set(PHONE_KEY, v) }
+
 /** 맥 알림 하나를 띄운다. 띄울 수 없으면(허락 없음 · 예전 판 창) 아무것도 하지 않는다. 띄웠으면 true.
+ *  서버가 폰에 대화 알림을 보내는 화면에서는 대화의 알림을 띄우지 않는다: 같은 것이 두 번 오고, 끈 뒤에도 오게 된다.
  *  맥 앱 창은 창이 글을 자르고(제목 80자 · 본문 200자) 1초에 하나까지만 띄우며, 소리는 기본음 */
 export function showOsNotice(n: OsNotice): boolean {
   if (notifyPermission() !== 'granted') return false
+  if (n.to.page === 'agent' && phoneAlertsOn() !== undefined) return false
   if (inDesktopWindow()) {
     const invoke = tauriInvoke()
     if (!invoke) return false

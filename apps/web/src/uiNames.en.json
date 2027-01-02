@@ -1052,6 +1052,8 @@
   "사용량": "Usage",
   "피드백 알림": "Feedback alerts",
   "대화 알림": "Conversation alerts",
+  "시험 알림": "Test notification",
+  "시험 알림 보내기": "Send a test notification",
   "앞 내용 요약": "Summary of earlier messages",
   "뒤에서 도는 명령": "Background commands",
   "에이전트 생각": "Agent thinking",

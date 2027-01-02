@@ -61,3 +61,15 @@ export type PasskeyAnswer = z.infer<typeof PasskeyAnswer>
 export const UnlockPassword = z.object({ password: z.string().max(1000) }).strict()
 export const Unlocked = z.object({ ok: z.literal(true) }).strict()
 export type Unlocked = z.infer<typeof Unlocked>
+
+// ---------- 앱을 닫아도 오는 알림 (명세 194, 서버 phoneAlerts.ts) ----------
+
+/** GET · PUT · DELETE /phone/alerts. can = 이 화면을 연 기기가 이어진 폰인가, error = 마지막으로 보내지 못한 까닭 */
+export const PhoneAlertState = z.object({ can: z.boolean(), on: z.boolean(), error: z.string().optional() }).strict()
+export type PhoneAlertState = z.infer<typeof PhoneAlertState>
+/** POST /phone/alerts/key: 폰이 등록할 때 쓰는 공개 열쇠 */
+export const PhoneAlertKey = z.object({ key: z.string() }).strict()
+export type PhoneAlertKey = z.infer<typeof PhoneAlertKey>
+/** PUT /phone/alerts: 브라우저가 준 받는 주소 (PushSubscription의 JSON에서 이 둘만) */
+export const PhoneAlertSub = z.object({ endpoint: z.string().max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }).strict() }).strict()
+export type PhoneAlertSub = z.infer<typeof PhoneAlertSub>

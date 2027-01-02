@@ -41,6 +41,7 @@ const SHOWS = '값을 보이기만 한다', PROJECT = '앱의 설정이 아니�
 const NOT_ROWS: Record<string, string> = {
   'SettingsPage.tsx: name': '화면과 편집기의 줄 모두. 계약 UiSettings의 칸으로 본다',
   '직접 고른 대화': SHOWS, '밖에서 도는 에이전트': SHOWS, '늘 묻는 일': SHOWS, '마지막 백업': SHOWS, '중앙 규칙 링크': SHOWS, '막힌 일': SHOWS, '라이브러리 Git 상태': SHOWS, '개념노트 수': SHOWS, '그림 수': SHOWS,
+  '시험 알림': '한 번 보내 보는 단추다',
   'Obsidian Study': SHOWS, '메모 동기화': SHOWS, '저장 공간 전체 크기': SHOWS, 'AppUpdate.tsx: <>{line': SHOWS,
   '합친 계정 안내': '바뀐 설정의 안내', '합친 값 안내': '바뀐 설정의 안내', '서버와 설정이 다릅니다': '안내. 맞추는 것은 「서버와 맞춤」이다',
   '운영 문서 줄': LIBRARY, '운영 문서 더하기': LIBRARY, '결과물 파일 형식': PROJECT, 'PDF 서식': PROJECT, '새 대화의 에이전트': PROJECT, '새 대화의 권한': PROJECT,
@@ -68,6 +69,7 @@ const SAVES: Record<string, string> = {
   'POST /api/google/calendars': 'outside-accounts', 'PATCH /api/google/calendars/:x': 'outside-accounts', 'DELETE /api/google/calendars/:x': 'outside-accounts', 'POST /api/google/calendars/sync': 'outside-accounts', 'POST /api/google/sync/push': 'outside-accounts', 'POST /api/google/sync/restore': 'outside-accounts',
   'POST /api/devices/server': 'devices', 'POST /api/chat-place/go': 'devices', 'PUT /api/chat-place/open': 'devices', 'POST /api/devices/:x/logout': 'devices', 'DELETE /api/devices/:x/logout': 'devices', 'DELETE /api/devices/:x': 'devices', 'POST /api/devices/:x/restore': 'devices','POST /api/devices/:x/account-jobs': 'devices', 'DELETE /api/devices/:x/accounts/:x/:x': 'devices', 'POST /api/devices/:x/update': 'update-now',
   'DELETE /api/phone/links/:x': 'phone', 'DELETE /api/phone/passkeys/:x': 'phone', 'POST /api/phone/passkeys/options': 'phone', 'POST /api/phone/passkeys': 'phone',
+  'PUT /api/phone/alerts': 'alert-chats', 'DELETE /api/phone/alerts': 'alert-chats', 'POST /api/phone/alerts/key': 'alert-chats', 'POST /api/phone/alerts/test': 'alert-chats',
   'DELETE /api/phone/server/links/:x': 'phone', 'DELETE /api/phone/server/passkeys/:x': 'phone',
   'POST /api/phone/on': 'phone', 'POST /api/phone/off': 'phone', 'POST /api/app-key/ticket': 'phone', 'POST /api/app-box/on': 'app-isolation', 'PUT /api/app/folders/work': 'work-folder', 'POST /api/backup': 'backup',
   'POST /api/mcp-servers': 'agent-tools', 'PUT /api/mcp-servers/:x': 'agent-tools', 'DELETE /api/mcp-servers/:x': 'agent-tools', 'POST /api/agent-hooks/install': 'agent-tools', 'POST /api/setup/agents/:x/register': 'agent-tools', 'PUT /api/setup/outside': 'agent-tools', 'PUT /api/setup/outside/:x': 'agent-tools',

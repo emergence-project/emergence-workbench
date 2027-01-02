@@ -66,7 +66,7 @@ code:
   - 배너를 누르면 종 목록에서 그 줄을 누른 것과 같은 곳으로 갑니다. 배너가 사라지거나 사용자가 닫아도 종 목록에는 그대로 남습니다. 종 목록을 열면 떠 있던 배너는 거둡니다.
   - 같은 대화 · 같은 피드백 항목에서 잇달아 온 것은 한 장으로 겹치고 「n개 더」가 붙습니다. 다른 알림이 사이에 오면 따로 뜹니다.
   - 지금 화면에 열어 둔 대화의 답할 것은 그 대화의 카드가 보이므로 배너를 띄우지 않습니다(12/26). 종 목록과 레일의 수에는 그대로 있습니다. 다른 탭 뒤에 있는 대화는 보이지 않으므로 배너를 띄우고, 그 탭을 앞으로 꺼낼 때 본 것이 됩니다(12/27).
-  - 다른 앱이 앞에 있거나 창이 가려져 있으면 화면 배너 대신 맥 알림이 뜹니다(설정 › 알림).
+  - 다른 앱이 앞에 있거나 창이 가려져 있으면 화면 배너 대신 맥 알림이 뜹니다(설정 › 알림). 폰에는 앱을 닫아도 답할 대화의 알림이 옵니다([자동으로 하는 일과 알림](#/about/settings/automatic-work)).
   - 앱을 열 때 이미 있던 답할 것과, 열고 몇 초 안에 늦게 받은 수(라이브러리 점검 등)는 띄우지 않습니다. 이미 본 답할 것은 이 브라우저가 기억하므로, 앱이 새 버전으로 다시 켜지고 자료가 늦게 와도 다시 띄우지 않습니다(12/31). 수로 아는 알림(판단할 작업 3개 등)은 수가 늘 때만 띄웁니다.
   - 움직임 줄이기를 켠 컴퓨터에서는 움직이지 않고 나타나고 사라집니다. 화면 아래의 저장 · 오류 알림(토스트)은 배너와 따로입니다.
 ### 목적
@@ -162,7 +162,7 @@ code:
   - A click on a banner goes where a click on that line in the bell list goes. When a banner goes away or the user closes it, the line stays in the bell list. Opening the bell list takes down the banners on screen.
   - Notices that come one after another from the same conversation or the same feedback item fold into one banner with "n more". A different notice in between starts a new banner.
   - A conversation open on screen gets no banner for its own thing to answer, because its card is already in view (12/26). It still counts in the bell list and on the rail. A conversation behind another tab is not in view, so it gets a banner, and it counts as seen when its tab comes to the front (12/27).
-  - When another app is in front or the window is hidden, a Mac notification shows instead of the banner (Settings › Notifications).
+  - When another app is in front or the window is hidden, a Mac notification shows instead of the banner (Settings › Notifications). The phone gets a notification for a conversation to answer even with the app closed ([Automatic work and notifications](#/about/settings/automatic-work)).
   - Things to answer that were there when the app opened, and counts that arrive a few seconds late (library checks and so on), get no banner. This browser remembers the things to answer it has already seen, so they show no banner again when the app restarts into a new version, even when data arrives late (12/31). Count notices (3 tasks to decide and so on) show a banner only when the count goes up.
   - With reduced motion on, banners appear and go away without moving. The save and error messages at the bottom of the screen (toasts) are separate from banners.
 ### Purpose
