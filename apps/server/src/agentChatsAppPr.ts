@@ -30,7 +30,7 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     const { c, w } = this.appOf(id)
     const sent = new Set(c.claims)
     if (this.specTalks && !c.scope.app) await refuseRawAsks(c.worktree!, c.branch!, this.specTalks)
-    const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: specBody(c, b.body), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
+    const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: specBody(c, b.body), ...(b.draft && { draft: true }), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
     this.beforePr(c, pr.number)
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
     // 올린 파일은 「지금 고치는 중」에서 뺀다 (12/27 피드백 「파일 잠금」): 합칠 때까지는 열린 PR(branchFiles)이 잡고, 합치면 같은 차례가 이어져도 풀린다.

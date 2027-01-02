@@ -120,6 +120,20 @@ describe('하던 작업 올리기 · 돌려받기', () => {
     expect(g(dir, 'rev-parse', 'HEAD')).toBe(head)
   })
 
+  // 1/2 독립 검토: 클라우드에 다녀오면 앱이 맡은 PR이 되어, 사용자가 초안으로 두라고 한 것을 앱이 풀고 합쳤다
+  it('사용자가 초안으로 두라고 한 PR은 클라우드에 다녀와도 합치지 않고, 그 전에 초안을 풀었으면 앱의 초안으로 다룬다', async () => {
+    put('a.md', '2\n')
+    await w.submit(dir, branch, { title: '표', body: '', draft: true })
+    await lift(); cloud(); await w.takeBack!(dir, branch)
+    await expect(w.merge(dir, branch)).rejects.toThrow(/초안 PR이라 합치지 않았습니다/)
+    expect(prs[0]).toMatchObject({ draft: true, open: true })
+    prs[0]!.draft = false
+    await lift()
+    expect(prs[0]!.draft).toBe(true)
+    await w.merge(dir, branch)
+    expect(prs[0]!.open).toBe(false)
+  })
+
   it('이어받은 브랜치는 올리지 않는다', async () => {
     writeTaken(dir, { branch, taken: true })
     await expect(lift()).rejects.toMatchObject({ status: 409 })

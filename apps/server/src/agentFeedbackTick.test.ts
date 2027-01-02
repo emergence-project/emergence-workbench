@@ -343,6 +343,19 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
     expect(failed.mock.calls).toMatchObject([[{ id }, '사용자가 승인을 취소한 명세의 PR이라 합치지 않습니다', true]])
   })
 
+  // 1/2: 초안으로 두라고 한 PR의 합치기는 관문(appTake.ts readyToMerge)이 거절한다
+  it('초안이라 관문이 거절하는 동안은 합친 것으로 적지 않고, 사용자가 초안을 풀면 다음 1분에 합친다', async () => {
+    settings = { ...settings, merge: 'green' }
+    refused = new WorkbenchError(409, '초안 PR이라 합치지 않았습니다 (#234)')
+    await submit()
+    ci = green()
+    await minutes(5)
+    expect(chats.get(id).merged).toBeUndefined()
+    refused = undefined
+    await minutes(1)
+    expect(chats.get(id).merged).toBe('abc1234def')
+  })
+
   it('사용자가 GitHub에서 직접 합친 PR은 10분 안에 합친 것으로 적는다', async () => {
     await submit()
     ci = green()
