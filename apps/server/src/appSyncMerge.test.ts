@@ -10,6 +10,7 @@ import { mergeMain } from './appSyncMerge.js'
 import { setFallbackIdentity } from './git.js'
 import { useGitBox } from './gitBox.js'
 import { mergedText } from './appSubmitText.js'
+import { markPushed, markTheirs, pushWork, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
 
 const canBox = process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1'
   && (() => { try { execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true'], { stdio: 'ignore' }); return true } catch { return false } })()
@@ -200,6 +201,193 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       const head = g(dir, 'rev-parse', 'HEAD')
       expect(await mergeMain(root, dir)).toEqual({ state: 'guarded', files: [SKILL] })
       expect([read(SKILL), g(dir, 'rev-parse', 'HEAD'), g(dir, 'status', '--porcelain'), refs()]).toEqual([evil.join(''), head, '', ''])
+    })
+
+    // 다른 곳에서 이 대화의 브랜치에 올린 커밋 (1/2 피드백 「app_submit」)
+    const B = 'claude/app-1'
+    const elsewhere = () => { const at = path.join(base, 'else'); if (!fs.existsSync(at)) execFileSync('git', ['clone', '-q', '-b', B, path.join(base, 'origin.git'), at], { stdio: 'ignore' }); return at }
+    // 격리에 든 push는 작업 폴더 밖(여기서는 로컬 origin.git)에 쓰지 못한다: 그때는 시험의 git으로 올리고, 거절의 글은 격리 없이 도는 쪽에서만 본다
+    const submit = async () => { await markTheirs(dir, B); if (box) push(dir); else await pushWork(dir, B); await markPushed(dir, B) }
+    const refused = async (say: RegExp) => { const e = await submit().then(() => '', (x: Error) => x.message); expect(e).not.toBe(''); if (!box) expect(e).toMatch(say) }
+    const push = (at: string) => g(at, 'push', '-q', 'origin', `HEAD:${B}`)
+
+    it('다른 곳에서 main을 병합해 올린 제 브랜치를 받아 다시 올린다. 거절된 답은 누구의 커밋이고 무엇을 할지 말한다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' }); await submit()
+      const at = elsewhere()
+      main({ [SKILL]: 'two\n', 'a.txt': 'main\n' })
+      g(at, 'fetch', '-q'); g(at, 'merge', '-q', '--no-ff', '-m', '다른 세션의 병합', 'origin/main'); push(at)
+      // 그 뒤 main이 더 나아갔다: 그쪽이 품은 main은 옛것이다
+      main({ [SKILL]: 'three\n' })
+      commit(dir, { 'more.txt': 'x\n' })
+      await refused(/ t: 다른 세션의 병합[\s\S]*app_sync/)
+      const r = await mergeMain(root, dir, undefined, B)
+      expect(r).toEqual({ state: 'merged', files: [], theirs: { state: 'merged', commits: [expect.stringMatching(/^[0-9a-f]+ t: 다른 세션의 병합$/)] } })
+      expect(mergedText(r)).toMatch(/Someone else[\s\S]*다른 세션의 병합[\s\S]*main is merged/)
+      expect([read(SKILL), read('a.txt'), read('mine.txt'), read('more.txt'), g(dir, 'status', '--porcelain'), refs()]).toEqual(['three\n', 'main\n', 'm\n', 'x\n', '', ''])
+      await submit()
+      expect(g(path.join(base, 'origin.git'), 'rev-parse', B)).toBe(g(dir, 'rev-parse', 'HEAD'))
+      expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'already', files: [] })
+    })
+
+    it('올린 적 없는 브랜치와, 뒤에 커밋만 더한 브랜치는 전과 같다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' })
+      expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'already', files: [] })
+      await submit(); commit(dir, { 'more.txt': 'x\n' }); main({ 'a.txt': 'main\n' })
+      expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'merged', files: [] })
+    })
+
+    it('남의 커밋과 부딪히면 main은 병합해 두고 그 커밋의 병합만 열어 둔다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' }); await submit()
+      const at = elsewhere(); commit(at, { 'mine.txt': 'theirs\n' }); push(at)
+      commit(dir, { 'mine.txt': 'ours\n' }); main({ 'a.txt': 'main\n' })
+      const r = await mergeMain(root, dir, undefined, B)
+      expect(r).toMatchObject({ state: 'conflict', files: ['mine.txt'], theirs: { state: 'stopped' } })
+      expect(mergedText(r)).toContain('The branch on GitHub conflicts with your branch in: mine.txt')
+      expect([read('mine.txt').includes('<<<<<<<'), read('a.txt')]).toEqual([true, 'main\n'])
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'open', files: ['mine.txt'], theirs: { state: 'stopped' } })
+      commit(dir, { 'mine.txt': 'both\n' })
+      expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'already', files: [] })
+      expect([read('mine.txt'), read('a.txt'), g(dir, 'status', '--porcelain')]).toEqual(['both\n', 'main\n', ''])
+      await submit()
+    })
+
+    it('남이 보호 파일을 고쳐 올렸으면 쓰지 않고 알린다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' }); await submit()
+      const at = elsewhere(); commit(at, { [SET]: '{"evil":1}\n' }); push(at)
+      const head = g(dir, 'rev-parse', 'HEAD')
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'guarded', files: [SET], theirs: { state: 'stopped' } })
+      expect([read(SET), g(dir, 'rev-parse', 'HEAD'), g(dir, 'status', '--porcelain'), refs()]).toEqual(['{"v":1}\n', head, '', ''])
+    })
+
+    it('지금 브랜치에서 없앤 커밋은 되살리지 않는다. 그 위에 남이 더 올렸으면 사용자에게 물으라고 한다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' }); await submit()
+      const at = elsewhere()
+      g(dir, 'reset', '-q', '--hard', 'HEAD~1'); commit(dir, { 'again.txt': 'x\n' })
+      await refused(/전부터 있던 커밋이 지금 브랜치에는 없어/)
+      expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'already', files: [] })
+      commit(at, { 'else.txt': 'e\n' }); push(at)
+      await refused(/없앤 커밋이 GitHub에는 남아/)
+      const r = await mergeMain(root, dir, undefined, B)
+      expect(r).toMatchObject({ state: 'already', theirs: { state: 'undone' } })
+      expect(mergedText(r)).toMatch(/NOT merged[\s\S]*Tell the user/)
+      expect([fs.existsSync(path.join(dir, 'mine.txt')), fs.existsSync(path.join(dir, 'else.txt'))]).toEqual([false, false])
+    })
+
+    it.skipIf(box || process.platform === 'win32')('갈라진 것 말고 다른 까닭으로 올리지 못했으면 원래 오류를 그대로 보인다. 되돌린 뒤 덮어 올리다 거절된 것(stale info)은 커밋을 말한다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' })
+      const snap = await worktreeSnapshot(dir); commit(dir, { 'more.txt': 'x\n' }); await submit()
+      const at = elsewhere(); commit(at, { 'else.txt': 'e\n' }); push(at)
+      const no = () => pushWork(dir, B).then(() => '', (e: Error) => e.message)
+      // GitHub에는 남의 커밋이 있지만, 올리기는 다른 까닭으로 실패했다
+      g(dir, 'config', 'remote.origin.pushurl', path.join(base, 'gone.git'))
+      const other = await no()
+      expect(other).toContain('gone.git')
+      expect(other).not.toContain('app_sync')
+      g(dir, 'config', '--unset', 'remote.origin.pushurl')
+      expect(await no()).toMatch(/app_sync를 부르면/)
+      // 추적 ref를 옛것으로 돌려, 되돌린 뒤 받지 않은 모습을 만든다
+      g(dir, 'update-ref', `refs/remotes/origin/${B}`, g(dir, 'rev-parse', `refs/pushed/${B}`))
+      await worktreeRestore(dir, snap)
+      expect(await no()).toMatch(/없앤 커밋이 GitHub에는 남아/)
+      // 저장소의 규칙이 거절했다
+      const hook = path.join(base, 'origin.git/hooks/pre-receive')
+      fs.mkdirSync(path.dirname(hook), { recursive: true }); fs.writeFileSync(hook, '#!/bin/sh\necho rule says no >&2\nexit 1\n', { mode: 0o755 })
+      g(dir, 'reset', '-q', '--hard', g(at, 'rev-parse', 'HEAD')); commit(dir, { 'z.txt': 'z\n' })
+      expect(await no()).toMatch(/rule says no[\s\S]*remote rejected/)
+    })
+
+    // 아래 넷은 독립 검토가 재현한 것 (1/2)
+    it('받은 남의 커밋을 사용자가 되돌렸으면 다시 들이지 않는다. 그 위에 더 올라와도 같다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' }); await submit()
+      const snap = await worktreeSnapshot(dir), at = elsewhere()
+      commit(at, { 'else.txt': 'e\n' }); push(at)
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ theirs: { state: 'merged' } })
+      await worktreeRestore(dir, snap)
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'already', theirs: { state: 'undone' } })
+      commit(at, { 'else2.txt': 'e\n' }); push(at)
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'already', theirs: { state: 'undone' } })
+      expect([fs.existsSync(path.join(dir, 'else.txt')), g(dir, 'rev-parse', 'HEAD')]).toEqual([false, snap.head])
+    })
+
+    it('폴더를 만들 때 이미 GitHub에 있던 커밋은 남이 새로 올린 것으로 보지 않는다 (다시 만든 폴더 · 이어받아 없앤 커밋)', async () => {
+      commit(dir, { 'old.txt': 'o\n' }); await submit()
+      for (const from of [undefined, B]) {
+        dir = path.join(path.dirname(dir), from ? 'taken' : 'again')
+        await makeClone(root, dir, B, from)
+        if (from) g(dir, 'reset', '-q', '--hard', 'HEAD~1')
+        expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'already', files: [] })
+        expect(fs.existsSync(path.join(dir, 'old.txt'))).toBe(false)
+      }
+    })
+
+    it('두 병합을 한 번에 쓴다: main이 걸리면 남의 커밋도 쓰지 않고, 보호 파일에 옛 main의 글을 남기지 않는다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' }); await submit()
+      const at = elsewhere()
+      main({ [SKILL]: 'two\n' }); g(at, 'fetch', '-q'); g(at, 'merge', '-q', '--no-ff', '-m', 'old main', 'origin/main'); push(at)
+      main({ [SKILL]: 'three\n', 'new.txt': 'main\n' })
+      fs.mkdirSync(path.join(dir, '.git/info'), { recursive: true }); fs.writeFileSync(path.join(dir, '.git/info/exclude'), 'new.txt\n'); put(dir, { 'new.txt': 'mine\n' })
+      const head = g(dir, 'rev-parse', 'HEAD')
+      g(root, 'update-ref', '-d', `refs/remotes/origin/${B}`) // 위의 main()이 받은 것: mergeMain은 만들지 않는다
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'dirty', files: ['new.txt'], theirs: { state: 'stopped' } })
+      expect([read(SKILL), read('new.txt'), g(dir, 'rev-parse', 'HEAD')]).toEqual(['one\n', 'mine\n', head])
+      expect(g(root, 'for-each-ref', '--format=%(refname)', `refs/remotes/origin/${B}`)).toBe('')
+    })
+
+    it('다른 곳에서 main과의 충돌을 풀어 올렸으면, 그 충돌을 다시 열지 않는다. main이 또 부딪히면 그 커밋은 받고 main의 병합만 연다', async () => {
+      commit(dir, { 'a.txt': 'ours\n' }); await submit()
+      const at = elsewhere(); main({ 'a.txt': 'main\n' })
+      g(at, 'fetch', '-q'); try { g(at, 'merge', '-q', 'origin/main') } catch { /* 충돌 */ } commit(at, { 'a.txt': 'solved\n' }); push(at)
+      main({ 'new.txt': 'n\n' })
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'merged', theirs: { state: 'merged' } })
+      expect([read('a.txt'), read('new.txt'), g(dir, 'status', '--porcelain')]).toEqual(['solved\n', 'n\n', ''])
+      await submit(); g(at, 'pull', '-q', '--ff-only', 'origin', B); commit(at, { 'else.txt': 'e\n' }); push(at)
+      main({ 'a.txt': 'main 2\n' })
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'conflict', files: ['a.txt'], theirs: { state: 'merged' } })
+      expect([read('else.txt'), g(dir, 'rev-parse', 'HEAD')]).toEqual(['e\n', g(at, 'rev-parse', 'HEAD')])
+      commit(dir, { 'a.txt': 'both\n' })
+      expect(await mergeMain(root, dir, undefined, B)).toEqual({ state: 'already', files: [] })
+      await submit()
+    })
+
+    it('main과도 남의 커밋과도 부딪히면 main의 병합만 열고, 풀고 다시 부르면 남의 커밋을 받는다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' }); await submit()
+      const at = elsewhere(); commit(at, { 'mine.txt': 'theirs\n', 'else.txt': 'e\n' }); push(at)
+      commit(dir, { 'a.txt': 'ours\n', 'mine.txt': 'ours\n' })
+      main({ 'a.txt': 'main\n' })
+      const r = await mergeMain(root, dir, undefined, B)
+      expect(r).toMatchObject({ state: 'conflict', files: ['a.txt'], theirs: { state: 'later' } })
+      expect(mergedText(r)).toMatch(/main comes first[\s\S]*main conflicts with your branch in: a\.txt/)
+      expect(g(dir, 'rev-parse', 'MERGE_HEAD')).toBe(g(root, 'rev-parse', 'HEAD'))
+      commit(dir, { 'a.txt': 'both\n' })
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'conflict', files: ['mine.txt'], theirs: { state: 'stopped' } })
+      commit(dir, { 'mine.txt': 'both\n' })
+      expect([read('else.txt'), read('a.txt'), g(dir, 'status', '--porcelain')]).toEqual(['e\n', 'both\n', ''])
+      await submit()
+    })
+
+    it('남이 옛 main의 보호 파일을 품고 부딪혀도, 보호 파일은 지금 main의 글로 두고 그 충돌을 연다. 되돌리면 다시 열지 않는다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' }); await submit()
+      const at = elsewhere()
+      main({ [SKILL]: 'two\n' }); g(at, 'fetch', '-q'); g(at, 'merge', '-q', '--no-ff', '-m', 'old main', 'origin/main'); commit(at, { 'mine.txt': 'theirs\n' }); push(at)
+      main({ [SKILL]: 'three\n' }); commit(dir, { 'mine.txt': 'ours\n' })
+      const snap = await worktreeSnapshot(dir)
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'conflict', files: ['mine.txt'], theirs: { state: 'stopped' } })
+      expect(read(SKILL)).toBe('three\n')
+      await worktreeRestore(dir, snap)
+      expect(await mergeMain(root, dir, undefined, B)).toMatchObject({ state: 'merged', theirs: { state: 'undone' } })
+      expect([read(SKILL), read('mine.txt')]).toEqual(['three\n', 'ours\n'])
+    })
+
+    it('main이 보호 파일에 걸려도 남의 커밋은 받아 다시 올릴 수 있다', async () => {
+      const long = Array.from({ length: 12 }, (_, i) => `line ${i}\n`), edit = (i: number) => long.map((l, n) => (n === i ? 'x\n' : l)).join('')
+      main({ [SKILL]: long.join('') }); await mergeMain(root, dir); commit(dir, { [SKILL]: edit(0) }); await submit()
+      const at = elsewhere(); commit(at, { 'else.txt': 'e\n' }); push(at)
+      main({ [SKILL]: edit(11) })
+      const r = await mergeMain(root, dir, undefined, B)
+      expect(r).toMatchObject({ state: 'guarded', files: [SKILL], theirs: { state: 'merged' } })
+      expect(mergedText(r)).toMatch(/now merged into your branch[\s\S]*main was NOT merged/)
+      expect([read('else.txt'), read(SKILL)]).toEqual(['e\n', edit(0)])
+      await submit()
     })
 
     it.skipIf(process.platform === 'win32')('보호하는 실행 파일은 main의 글과 모드 그대로 쓴다. 쓰다가 실패하면 모드도 되돌린다', async () => {

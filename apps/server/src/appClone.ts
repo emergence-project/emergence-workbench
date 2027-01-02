@@ -12,6 +12,11 @@ import { git, GIT_TIMEOUT, sendBoxed } from './git.js'
 
 /** 되돌리기 전의 모습을 남기는 ref (appWorktree.ts의 worktreeRestore) */
 export const REWOUND = 'refs/rewound'
+/**
+ * 폴더를 만들 때 GitHub의 그 브랜치에 이미 있던 끝 커밋 (1/2). 이어받은 것을 에이전트가 없앴거나 끝난 PR의 브랜치가 남아 있을 때, app_sync가 그 커밋을 남이 새로 올린 것으로 보고 되살리지 않게 한다.
+ * refs/pushed에 적지 않는다: 그러면 되돌린 뒤의 올리기(rewoundLease)가 남의 커밋을 덮을 수 있다
+ */
+export const START = 'refs/start'
 
 /** 이 폴더가 제 `.git` 폴더를 가진 clone인가 (12/22 전에 만든 worktree는 `.git`이 파일이다) */
 export function isClone(dir: string): boolean {
@@ -23,7 +28,7 @@ const CARRIED = /^(user|credential|http|url|gpg|commit)\.|^core\.(sshcommand|aut
 
 /**
  * root의 origin/main에서 branch를 연 clone을 dir에 만든다. 다 만든 뒤에 제 이름으로 옮겨, 멈춰도 반쯤 된 폴더가 남지 않는다.
- * from = GitHub에 이미 있는 브랜치에서 시작한다 (이어받기, 명세 133 PR 4): 앱 저장소가 받아 둔 옛 것이 아니라 지금 것을 받는다
+ * from = GitHub에 이미 있는 브랜치에서 시작한다 (이어받기, 명세 133 PR 4): 앱 저장소가 받아 둔 옛 것이 아니라 지금 것을 받는다. 없으면 main에서 시작하고, 같은 이름의 브랜치가 GitHub에 있으면 그 끝만 적어 둔다 (START)
  */
 export async function makeClone(root: string, dir: string, branch: string, from?: string): Promise<void> {
   const own = (await git(root, ['remote', 'get-url', 'origin'], { timeout: GIT_TIMEOUT.read })).trim()
@@ -43,6 +48,9 @@ export async function makeClone(root: string, dir: string, branch: string, from?
     // main만 받는다: 앱 저장소의 다른 브랜치 · 다른 대화의 커밋은 딸려 오지 않는다
     await git(tmp, ['fetch', '--quiet', '--no-tags', '--update-shallow', root, '+refs/remotes/origin/main:refs/remotes/origin/main'], { timeout: GIT_TIMEOUT.clone })
     if (from) await git(tmp, ['fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${from}:refs/remotes/origin/${from}`], { timeout: GIT_TIMEOUT.clone })
+    if (from) await git(tmp, ['update-ref', `${START}/${branch}`, `refs/remotes/origin/${from}`])
+    // 물어보지 못하면 폴더를 만들지 않고 던진다: 부르는 곳(prepare · openTaken)이 바로 앞에서 이미 GitHub의 main을 받아야 지나오므로 막히는 경우가 늘지 않고, 모르는 채 만들면 app_sync가 옛 커밋을 되살릴 수 있다
+    else if (await git(tmp, ['ls-remote', '--heads', 'origin', `refs/heads/${branch}`])) await git(tmp, ['fetch', '--quiet', '--no-tags', '--refmap=', 'origin', `+refs/heads/${branch}:${START}/${branch}`], { timeout: GIT_TIMEOUT.clone })
     await git(tmp, ['checkout', '--quiet', '-B', branch, `refs/remotes/origin/${from ?? 'main'}`])
     // 지우다 멈춰 .git 없이 남은 것은 지우지 않고 비켜 둔다
     if (fs.existsSync(dir)) fs.renameSync(dir, path.join(path.dirname(dir), `.left-${path.basename(dir)}-${randomBytes(4).toString('hex')}`))

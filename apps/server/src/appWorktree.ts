@@ -87,7 +87,7 @@ export interface AppWork {
   /** 하던 것을 모두 올려 초안 PR에 정리한 글을 적는다 · 클라우드가 더한 커밋을 받는다 (명세 167, appLift.ts) */
   lift?(dir: string, branch: string, o: LiftAsk): Promise<Lifted>
   takeBack?(dir: string, branch: string): Promise<void>
-  /** 최신 main을 브랜치에 병합하고(appSyncMerge.ts), 그 main의 꾸러미를 작업 폴더에 넣는다 (appInstall.ts). 격리 안의 대화가 스스로 받지 못하는 것 */
+  /** GitHub의 이 브랜치에 다른 곳에서 올린 커밋과 최신 main을 브랜치에 병합하고(appSyncMerge.ts), 그 main의 꾸러미를 작업 폴더에 넣는다 (appInstall.ts). 격리 안의 대화가 스스로 받지 못하는 것 */
   sync?(dir: string, branch: string): Promise<Synced>
   /** 그 브랜치 PR의 CI. 실패한 것이 있으면 실패 기록 끝부분 */
   checks(dir: string, branch: string): Promise<AppChecks>
@@ -443,7 +443,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         await writeIn(dir, frag.file, frag.text)
         await git(dir, ['add', frag.file])
         await git(dir, ['commit', '-m', `소개 이력: #${pr.number}에서 고친 절`])
-        await git(dir, ['push', 'origin', `HEAD:refs/heads/${branch}`])
+        await pushWork(dir, branch)
         await markPushed(dir, branch)
       }
       return { ...pr, created: !had, ...(notes.length && { notes }), ...(kept && { kept }) }
@@ -452,7 +452,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
     takeBack,
     async sync(dir, branch) {
       const landed = await landedHead(root, dir, branch, ghRun)
-      return atRoot(async () => { await git(root, ['fetch', 'origin', 'main']); return syncClone(root, dir, undefined, landed) })
+      return atRoot(async () => { await git(root, ['fetch', 'origin', 'main']); return syncClone(root, dir, undefined, landed, branch) })
     },
     async checks(dir, branch) {
       const pr = await prOf(dir, branch)
