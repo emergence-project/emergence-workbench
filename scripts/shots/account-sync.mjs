@@ -19,6 +19,16 @@ export async function fakeAccountSync(page, name, en) {
   })
 }
 
+/** 설정 › 동기화의 개인 저장소 줄 (2027-01-02): 글은 다 올라갔고 이 컴퓨터의 커밋만 남은 모양. 예제에는 개인 저장소가 없다 */
+export async function fakePersonalRepo(page) {
+  await page.goto('about:blank')
+  const repo = { state: 'ok', branch: 'main', remote: { name: 'origin', shown: 'example/personal', web: null }, upstream: 'origin/main', dirty: 0, untracked: 0, ahead: 3367, behind: 0 }
+  await page.route(/\/api\/feedback\/personal$/, async (route) => {
+    const res = await route.fetch(), at = Date.now()
+    return route.fulfill({ response: res, json: { ...await res.json(), repo, differs: 0, lastPull: { at, error: null }, lastOk: at } })
+  })
+}
+
 export async function showAccountSync(page) {
   await page.locator('[data-ui="메모 동기화"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'end' }))
   await page.waitForTimeout(300)

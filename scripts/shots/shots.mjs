@@ -11,7 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
-import { ACCOUNT_SYNC, fakeAccountSync, showAccountSync } from './account-sync.mjs'
+import { ACCOUNT_SYNC, fakeAccountSync, fakePersonalRepo, showAccountSync } from './account-sync.mjs'
 import { asMacWindow, expectedRefusal, macWindow, seedAppLink, serverPhones } from './app-link.mjs'
 import { dropWriteCopies, seedWriteCopies } from './write-copies.mjs'
 import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs'
@@ -1276,6 +1276,7 @@ try {
       await page.route(/\/api\/tex\/packages$/, (route) => route.fulfill({ json: list }))
     }
     if (ACCOUNT_SYNC.has(name)) await fakeAccountSync(page, name, options.lang === 'en')
+    if (name === 'repos-personal') await fakePersonalRepo(page)
     // 계정의 시작 준비 (명세 161): 예제에는 프로젝트가 있어 꼭 할 것이 남지 않으므로, 프로젝트가 없는 답으로 바꾼다
     if (name === 'settings-accounts-first') {
       await page.goto('about:blank')
@@ -1998,7 +1999,7 @@ try {
     if (name === 'agent-central-info-call') await page.locator('[data-ui="에이전트 입력란"] textarea').first().press('Backspace')
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-moved' || name.startsWith('agent-library-') || name === 'agent-jobs' || name === 'agent-work-loose' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'repos' || name === 'repos-personal' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.startsWith('app-link-') || name.includes('settings-env-') || name === 'settings-accounts-first' || ACCOUNT_SYNC.has(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
