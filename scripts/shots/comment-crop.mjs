@@ -152,7 +152,16 @@ export async function showCommentCrop(page, chat, en, mockups) {
     await view.locator('.gallery-html iframe').waitFor({ timeout: 10_000 })
   } finally { fs.writeFileSync(svg, first); fs.rmSync(html, { force: true }) }
 
-  // 5. 찍을 모습: 바로 보낸 것, 모아 보낸 것, 입력란에 모은 것
+  // 5. 피드백의 그림 창에서 보낸 말: 서버가 첨부의 경로를 대화가 읽는 사본으로 바꿔 적어도 이름 칩으로 그 그림이 열린다 (1/2)
+  const fb = '2027-01-01-1119-mockup-a.png', isPicture = (/** @type {URL} */ u) => u.pathname === '/api/feedback/picture'
+  await page.route(isPicture, (route) => route.fulfill({ contentType: 'image/svg+xml', body: redrawn(600, 600) }))
+  said.push({ kind: 'user', at: new Date().toISOString(), text: 'copy', attach: [{ kind: 'file', ref: `/tmp/rw/0123456789abcdef/${fb}`, label: 'a ①' }] })
+  await reopen()
+  await view.locator('.memo-path', { hasText: 'a ①' }).last().click({ timeout: 10_000 })
+  await view.locator(`.gallery-media img[src*="/api/feedback/picture"][src*="${fb}"]`).waitFor({ timeout: 10_000 })
+  await page.unroute(isPicture)
+
+  // 6. 찍을 모습: 바로 보낸 것, 모아 보낸 것, 입력란에 모은 것
   said.length = 2
   await reopen()
   await count(3)

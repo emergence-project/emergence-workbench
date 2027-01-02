@@ -2,20 +2,23 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { isFeedbackPicture } from './api'
+import { feedbackPictureOf } from './api'
 import { SentAttach, SentImage } from './appFiles'
 import { backTo } from './PictureChat'
 import { RepoPathContext } from './repoPaths'
 
 const ref = 'pictures/2027-01-01-1119-mockup-a.png'
-const show = (rid: string, crop?: string) => renderToStaticMarkup(
+/** 피드백을 맡은 대화에 보낸 뒤 서버가 적어 둔 경로: 그 대화가 읽는 사본 (agentChatsFeedback.test.ts가 이 꼴을 지킨다) */
+const copied = '/tmp/rw/68690d0880/dc61f31bcdbe626c/2027-01-01-1119-mockup-a.png'
+const show = (rid: string, crop?: string, at = ref) => renderToStaticMarkup(
   <QueryClientProvider client={new QueryClient()}>
-    <RepoPathContext.Provider value={{ rid }}><SentAttach chat="c1" a={{ kind: 'file', ref, label: 'a ①', ...(crop && { crop }) }} /></RepoPathContext.Provider>
+    <RepoPathContext.Provider value={{ rid }}><SentAttach chat="c1" a={{ kind: 'file', ref: at, label: 'a ①', ...(crop && { crop }) }} /></RepoPathContext.Provider>
   </QueryClientProvider>)
 
 describe('보낸 지시의 첨부', () => {
   it('피드백 그림의 칩은 앱 수정 대화에서 눌리는 단추다. 연구 대화에서는 저장소의 파일이라 그대로 둔다', () => {
     expect(show('_app:c1')).toMatch(/^<button[^>]*memo-path/)
+    expect(show('_app:c1', undefined, copied)).toMatch(/^<button[^>]*memo-path/)
     expect(show('demo')).not.toContain('<button')
   })
   it('고른 영역의 그림이 있으면 그 그림도 누른다', () => {
@@ -31,8 +34,8 @@ describe('보낸 지시의 첨부', () => {
     expect(html()).toContain('그림 · 2')
   })
   it('날짜와 시각으로 시작하는 그림만 피드백의 그림이다', () => {
-    expect(isFeedbackPicture(ref)).toBe(true)
-    for (const p of ['pictures/logo.png', 'docs/pictures/2027-01-01-1119-a.png', 'pictures/2027-01-01-1119-a.html', 'pictures/2027-01-01-1119/../a.png']) expect(isFeedbackPicture(p), p).toBe(false)
+    for (const p of [ref, copied, `/home/u/feedback/${ref}`]) expect(feedbackPictureOf(p), p).toBe(ref)
+    for (const p of ['pictures/logo.png', 'docs/pictures/2027-01-01-1119-a.png', 'pictures/2027-01-01-1119-a.html', 'pictures/2027-01-01-1119/../a.png', '/work/docs/2027-01-01-1119-a.png', '/tmp/dc61f31bcdbe626c/a.png']) expect(feedbackPictureOf(p), p).toBeUndefined()
   })
 })
 

@@ -6,7 +6,7 @@
 import { Fragment, useContext, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, cropUrl, mockupUrl, type Attach } from './api'
-import { feedbackPictureUrl, isFeedbackPicture } from './api/feedback'
+import { feedbackPictureOf, feedbackPictureUrl } from './api/feedback'
 import { isAskedFrom } from './askedFrom'
 import { cropSrc } from './attachCrop'
 import { ATTACH_NAME } from './ChatChips'
@@ -127,7 +127,8 @@ export function AttachChip({ a }: { a: Attach }) {
   if (a.note) return <div className="ac-attach-note" data-ui="첨부에 적은 말">{chip}<div>{a.note}</div></div>
   if (!rid || a.kind !== 'file') return chip
   // 피드백의 그림 창에서 단 댓글: 그 그림은 작업 폴더가 아니라 피드백 폴더에 있다
-  if (isFeedbackPicture(a.ref)) return <Chip p={{ src: feedbackPictureUrl(a.ref), label: a.label, alt: a.label, path: a.ref }} path={a.ref} tip={`${a.ref} · ${t('이 대화를 옆에 두고 엽니다', 'Opens with this conversation beside it')}`} text={a.label} />
+  const pic = feedbackPictureOf(a.ref)
+  if (pic) return <Chip p={{ src: feedbackPictureUrl(pic), label: a.label, alt: a.label, path: pic }} path={pic} tip={`${pic} ·${t('이 대화를 옆에 두고 엽니다', 'Opens with this conversation beside it')}`} text={a.label} />
   const mock = MOCKUP.exec(a.ref)?.[1]
   // 맨 위 폴더의 파일(README.md)은 /가 없어도 첨부는 경로다
   return mock ? <MockupChip dir={rid.split(':')[1]!} file={mock} name={a.label} none={chip} /> : <AppFileLink rid={rid} path={a.ref} none={chip} text={a.label} />
