@@ -250,7 +250,9 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     const text = await rulesOf(opts), have = names(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', ...opts }))
     expect(named(text).filter((n) => !have.includes(n))).toEqual([])
     expect(text).not.toContain('Edit repository files directly')
-    for (const x of ['The file editing tools are blocked', 'Only the user approves research results', 'Edit manuscripts only when the user asks', 'locked: true', 'changes only when the user approves']) expect(text, x).toContain(x)
+    for (const x of ['as your opening instructions say', 'Only the user approves research results', 'Edit manuscripts only when the user asks', 'locked: true', 'changes only when the user approves']) expect(text, x).toContain(x)
+    // 쓰기 도구가 열린 대화의 여는 줄(「Edit code and data with Write and Edit.」)과 어긋나지 않게, 막혔다고 단정하지 않는다
+    expect(text).not.toContain('The file editing tools are blocked')
     expect(text).not.toContain('approved: true')
   })
 
